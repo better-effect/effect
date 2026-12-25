@@ -81,7 +81,7 @@ function parse(file: string, text: string): RecordOfFile | undefined {
   const visit = (node: ts.Node) => {
     if (ts.isCallExpression(node)) {
       const name = chain(node.expression);
-      if (name?.startsWith(`${specifier.name.text}.`)) {
+      if (name !== undefined && name.startsWith(`${specifier.name.text}.`)) {
         calls.push({
           line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
           callee: name,
@@ -110,22 +110,47 @@ function schemaRoot(node: ts.Expression, imported: string): boolean {
   return false;
 }
 
-function safeValue(node: ts.Expression, imported: string, names: ReadonlySet<string>): boolean {
+function safeLiteral(node: ts.Expression): boolean {
   if (ts.isStringLiteral(node) || ts.isNumericLiteral(node)) return true;
   if (node.kind === ts.SyntaxKind.TrueKeyword || node.kind === ts.SyntaxKind.FalseKeyword)
     return true;
+  return false;
+}
+
+function safeArray(
+  node: ts.ArrayLiteralExpression,
+  imported: string,
+  names: ReadonlySet<string>,
+): boolean {
+  return node.elements.every((item) => ts.isExpression(item) && safeValue(item, imported, names));
+}
+
+function safeObject(
+  node: ts.ObjectLiteralExpression,
+  imported: string,
+  names: ReadonlySet<string>,
+): boolean {
+  return node.properties.every(
+    (property) =>
+      ts.isPropertyAssignment(property) &&
+      ts.isIdentifier(property.name) &&
+      safeValue(property.initializer, imported, names),
+  );
+}
+
+function safeCall(node: ts.CallExpression, imported: string, names: ReadonlySet<string>): boolean {
+  return (
+    schemaRoot(node.expression, imported) &&
+    node.arguments.every((argument) => safeValue(argument, imported, names))
+  );
+}
+
+function safeValue(node: ts.Expression, imported: string, names: ReadonlySet<string>): boolean {
+  if (safeLiteral(node)) return true;
   if (ts.isIdentifier(node)) return node.text === imported || names.has(node.text);
-  if (ts.isArrayLiteralExpression(node))
-    return node.elements.every((item) => ts.isExpression(item) && safeValue(item, imported, names));
-  if (ts.isObjectLiteralExpression(node))
-    return node.properties.every(
-      (property) =>
-        ts.isPropertyAssignment(property) &&
-        ts.isIdentifier(property.name) &&
-        safeValue(property.initializer, imported, names),
-    );
-  if (!ts.isCallExpression(node) || !schemaRoot(node.expression, imported)) return false;
-  return node.arguments.every((argument) => safeValue(argument, imported, names));
+  if (ts.isArrayLiteralExpression(node)) return safeArray(node, imported, names);
+  if (ts.isObjectLiteralExpression(node)) return safeObject(node, imported, names);
+  return ts.isCallExpression(node) && safeCall(node, imported, names);
 }
 
 function isSimple(node: ts.Expression, imported: string, names: ReadonlySet<string>): boolean {
@@ -324,7 +349,7 @@ async function recordsOf(context: FixContext): Promise<readonly RecordOfFile[]> 
 
 export const schemaCallFixes: FixGenerator = Object.freeze({
   id: 'schema-calls',
-  async generate(context): Promise<readonly FileEdit[]> {
+  async generate(context: FixContext): Promise<readonly FileEdit[]> {
     const records = await recordsOf(context);
     const allowed = eligibility(records);
     const edits: FileEdit[] = [];

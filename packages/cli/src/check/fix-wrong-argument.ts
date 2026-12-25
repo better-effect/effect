@@ -220,7 +220,7 @@ async function filesOf(context: FixContext): Promise<readonly string[]> {
 
 export const wrongArgumentFixes: FixGenerator = Object.freeze({
   id: 'wrong-argument',
-  async generate(context): Promise<readonly FileEdit[]> {
+  async generate(context: FixContext): Promise<readonly FileEdit[]> {
     const edits: FileEdit[] = [];
     for (const file of await filesOf(context)) {
       const edit = await editFile(context, file);

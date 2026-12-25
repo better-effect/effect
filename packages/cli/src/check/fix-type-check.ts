@@ -36,8 +36,8 @@ function absolutePath(file: string): string {
 function stringList(value: unknown): readonly string[] | undefined {
   if (!Array.isArray(value)) return undefined;
   const found: string[] = [];
-  for (let index = 0; index < value.length; index++) {
-    const entry: unknown = value[index];
+  for (const item of value) {
+    const entry: unknown = item;
     if (typeof entry !== 'string') return undefined;
     found.push(entry);
   }
@@ -111,7 +111,7 @@ export function errorsOf(
   host.directoryExists = (directory) => {
     if ([...normalized.keys()].some((file) => file.startsWith(`${absolutePath(directory)}/`)))
       return true;
-    return ts.sys.directoryExists?.(directory) ?? false;
+    return ts.sys.directoryExists(directory);
   };
   let roots = [...program.getRootFileNames()];
   if (addedModule !== undefined && shouldInclude(program, addedModule))
@@ -129,10 +129,10 @@ function shouldInclude(program: ts.Program, file: string): boolean {
   if (typeof configValue !== 'string') return false;
   const host: ts.ParseConfigFileHost = {
     useCaseSensitiveFileNames: ts.sys.useCaseSensitiveFileNames,
-    readDirectory: ts.sys.readDirectory,
-    fileExists: ts.sys.fileExists,
-    readFile: ts.sys.readFile,
-    getCurrentDirectory: ts.sys.getCurrentDirectory,
+    readDirectory: (...args) => ts.sys.readDirectory(...args),
+    fileExists: (path) => ts.sys.fileExists(path),
+    readFile: (path) => ts.sys.readFile(path),
+    getCurrentDirectory: () => ts.sys.getCurrentDirectory(),
     onUnRecoverableConfigFileDiagnostic: () => undefined,
   };
   const parsed = ts.getParsedCommandLineOfConfigFile(configValue, {}, host);

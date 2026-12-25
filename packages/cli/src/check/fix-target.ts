@@ -15,9 +15,23 @@ function inside(path: string): boolean {
   return path !== '' && path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path);
 }
 
+function missingFunction(values: Readonly<Record<string, unknown>>): string | undefined {
+  for (const [name, value] of Object.entries(values)) {
+    if (typeof value !== 'function') return name;
+  }
+  return undefined;
+}
+
+function invalidOptionalFunction(values: Readonly<Record<string, unknown>>): string | undefined {
+  for (const [name, value] of Object.entries(values)) {
+    if (value !== undefined && typeof value !== 'function') return name;
+  }
+  return undefined;
+}
+
 export function capturePorts(ports: Ports): Op<Ports> {
   return op('capturePorts')(async (): Promise<Ports> => {
-    const captured = await attempt(async () => {
+    const captured = await attempt(() => {
       const fs = ports.fs;
       return {
         fs,
@@ -53,25 +67,32 @@ export function capturePorts(ports: Ports): Op<Ports> {
       entryExists,
       createDir,
     } = captured.value;
-    for (const [name, value] of Object.entries({
+    const requiredMissing = missingFunction({
       readText,
       writeText,
       exists,
       list,
       rename,
       remove,
-    })) {
-      if (typeof value !== 'function')
-        return panic(
-          new CheckFixError({ message: `check --fix needs a file system port with ${name}` }),
-        );
-    }
-    for (const [name, value] of Object.entries({ realpath, createText, entryExists, createDir })) {
-      if (value !== undefined && typeof value !== 'function')
-        return panic(
-          new CheckFixError({ message: `check --fix needs a file system port with ${name}` }),
-        );
-    }
+    });
+    if (requiredMissing !== undefined)
+      return panic(
+        new CheckFixError({
+          message: `check --fix needs a file system port with ${requiredMissing}`,
+        }),
+      );
+    const optionalInvalid = invalidOptionalFunction({
+      realpath,
+      createText,
+      entryExists,
+      createDir,
+    });
+    if (optionalInvalid !== undefined)
+      return panic(
+        new CheckFixError({
+          message: `check --fix needs a file system port with ${optionalInvalid}`,
+        }),
+      );
     if (typeof realpath !== 'function' || typeof createText !== 'function') {
       return panic(
         new CheckFixError({
