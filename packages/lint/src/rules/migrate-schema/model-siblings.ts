@@ -49,6 +49,7 @@ function fieldEdits(schema: NodeRecord, bindings: Bindings): readonly Edit[] | u
   if (schemaMember(schema, bindings, 'Schema') === 'String') {
     return [{ range: rangeOf(schema), text: 'z.string()' }];
   }
+  if (isRecord(schema['typeArguments'])) return undefined;
   const callee = childOf(schema, 'callee');
   const argument = onlyArgument(schema);
   if (callee === undefined || argument === undefined) return undefined;

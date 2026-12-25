@@ -1220,7 +1220,7 @@ Retry and repeat schedules become retry and repeat options. Severity: error. Fix
 
 Effect Schema values become `zod/mini` values, and decoding becomes `decode(schema)(input)` from `@better-effect/schema`, an op that fails with `ParseError` (a flat `issues` list and a `message`). A transformation, class, brand or tagged struct has no automatic rewrite and gets a report entry (DL-104, DL-106, D-32). Severity: error. Fix: Write `z.object({ ... })` from `zod/mini`; see `#rule-migrate-schema`.
 
-A `Model.Class` whose fields are all plain becomes four sibling schemas and one type (DL-134). A plain field is `Schema.String`, `Schema.optionalKey(...)` of a plain field, or `Schema.Struct({ ... })` of plain fields, with no chained call. A class `User` with the field `id: Schema.String` becomes:
+A `Model.Class` whose fields are all plain becomes four sibling schemas and one type (DL-134). A plain field is `Schema.String`, `Schema.optionalKey(...)` of a plain field, or `Schema.Struct({ ... })` of plain fields, with no chained call and no explicit type argument. A class `User` with the field `id: Schema.String` becomes:
 
 ```ts
 import { z } from 'zod/mini';
