@@ -1,9 +1,7 @@
-import { spawnSync } from 'node:child_process';
 import type { SpawnSyncReturns } from 'node:child_process';
 import { mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { execPath } from 'node:process';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { ENV_BASE, ENV_PR, ENV_QUEUE_REF } from '../pr-size.ts';
 import {
@@ -12,11 +10,10 @@ import {
   isolatedGitEnvironment,
   writeTree,
 } from '@better-effect/tools-test-support/isolated-git';
-import { SOURCE_CONDITION } from './support/changed-lint.ts';
+import { spawnChangedLint } from './support/changed-lint.ts';
 import type { GitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
-const COMMAND = path.join(ROOT, 'tools/scripts/changed-lint.ts');
 const BASE_REF = 'refs/remotes/origin/main';
 const PROCESS_TIMEOUT_MS = 240_000;
 const TRAILER = 'Mechanical-sweep';
@@ -116,11 +113,7 @@ function run(
   args: readonly string[] = [],
   extra: GitEnvironment = {},
 ): Run {
-  return spawnSync(execPath, [SOURCE_CONDITION, COMMAND, ...args], {
-    cwd: root,
-    env: { ...environment, ...extra },
-    encoding: 'utf8',
-  });
+  return spawnChangedLint({ root, environment: { ...environment, ...extra } }, args);
 }
 
 function linesOf(stdout: string): readonly string[] {
