@@ -15,35 +15,45 @@ import { RetryDelay } from '@better-effect/kernel';
 import { RetryOnError } from '@better-effect/kernel';
 import type { ValueOf } from '@better-effect/core';
 
-// @public (undocumented)
+// @public
 export const DEFAULT_RETRY_AFTER: (failure: unknown) => number | undefined;
+
+// @public
+export const DEFAULT_RETRY_TIMES = 3;
 
 export { Policy }
 
 export { PolicyInfo }
 
-// @public (undocumented)
-export function retry<O extends AnyOp>(target: O, options: RetryOptions<ValueOf<O>, ErrorOf<O>>, ..._idempotency: RetrySafe<O>): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;
+// @public
+export function retry<O extends AnyOp>(target: O, options?: RetryOptions<ValueOf<O>, ErrorOf<O>>, ..._idempotency: RetrySafe<O>): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;
 
 export { RetryDelay }
 
 export { RetryOnError }
 
-// Warning: (ae-forgotten-export) The symbol "RetryBase" needs to be exported by the entry point index.d.ts
-//
-// @public (undocumented)
-export type RetryOptions<A, E> = RetryBase<A, E> & ({
-    readonly times: number;
-    readonly policy?: Policy<E, A>;
-} | {
+// @public
+export type RetryOptions<A, E> = Spacing<E, A> & {
     readonly times?: number;
-    readonly policy: Policy<E, A>;
-});
+    readonly retryAfter?: false | ((error: E) => number | undefined);
+    readonly retryOnError?: RetryOnError<E>;
+    readonly retryIf?: (value: A) => boolean | PromiseLike<boolean>;
+    readonly onAttempt?: (info: PolicyInfo<E, A>) => void;
+};
 
-// @public (undocumented)
+// @public
 export type RetrySafe<O> = 0 extends 1 & ErrorOf<O> ? [] : [Extract<ErrorOf<O>, {
     readonly name: 'TimeoutLimitError';
 }>] extends [never] ? [] : O extends Idempotent ? [] : [markTheOpIdempotent: never];
+
+// @public
+export type Spacing<E, A> = {
+    readonly delay?: number;
+    readonly policy?: never;
+} | {
+    readonly delay?: never;
+    readonly policy?: Policy<E, A>;
+};
 
 // (No @packageDocumentation comment for this package)
 

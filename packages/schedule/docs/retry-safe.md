@@ -1,6 +1,6 @@
 # RetrySafe
 
-No summary yet.
+Requires the `idempotent` marker on an op that can fail with a time limit before it is retried.
 
 ```dts
 export type RetrySafe<O> = 0 extends 1 & ErrorOf<O> ? [

@@ -1,6 +1,6 @@
 import { run } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
-import { thenableOf } from '../../../kernel/test/support/thenable.ts';
+import { thenableOf } from '../../kernel/test/support/thenable.ts';
 import { retry } from '../src/index.ts';
 import { failWith, scripted, sequence, succeed } from './support/ops.ts';
 import { fail } from './support/retry.ts';
