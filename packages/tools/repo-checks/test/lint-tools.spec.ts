@@ -16,6 +16,13 @@ const DELETED_FILES: readonly string[] = [
   'tools/scripts/unused-disables-error.ts',
   'tools/scripts/airlocks/unused-disables-io.ts',
 ];
+const TEMPLATE_RULE = 'no-template-curly-in-string';
+const TEMPLATE_TEXT = "export const label = 'total: ${count}';\n";
+const TEMPLATE_FILES: readonly (readonly [file: string, reported: readonly string[]])[] = [
+  ['tools/total.ts', [TEMPLATE_RULE]],
+  ['tools/total.spec.ts', []],
+  ['tools/test/total.ts', []],
+];
 
 function parseObject(value: unknown): Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -23,13 +30,13 @@ function parseObject(value: unknown): Readonly<Record<string, unknown>> {
     : {};
 }
 
-function parseJson(text: string): Readonly<Record<string, unknown>> {
+function parseJSON(text: string): Readonly<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(text);
   return parseObject(parsed);
 }
 
 function jsonFile(file: string): Readonly<Record<string, unknown>> {
-  return parseJson(readFileSync(path.join(ROOT, file), 'utf8'));
+  return parseJSON(readFileSync(path.join(ROOT, file), 'utf8'));
 }
 
 function child(value: unknown, key: string): unknown {
@@ -48,9 +55,13 @@ describe('[lint-tools][DL-366] lint targets use ESLint and oxlint', () => {
   });
 
   it('[LT-02] every project lint target runs oxlint and ESLint without rslint', () => {
-    const files = [...projectFiles('packages'), ...projectFiles('tools')];
+    const files = [
+      ...projectFiles('packages'),
+      ...projectFiles('tools'),
+      ...projectFiles('ze-factory'),
+    ];
     const results = files.map((file) => {
-      const project = parseJson(readFileSync(file, 'utf8'));
+      const project = parseJSON(readFileSync(file, 'utf8'));
       const lint = parseObject(child(child(project, 'targets'), 'lint'));
       const options = parseObject(child(lint, 'options'));
       const commandList: unknown = child(options, 'commands');
@@ -108,5 +119,21 @@ describe('[lint-tools][DL-366] lint targets use ESLint and oxlint', () => {
     const rules = parseObject(child(config, 'rules'));
     expect(Reflect.get(rules, 'import/no-namespace')).toBeUndefined();
     expect(Reflect.get(rules, 'import/consistent-type-specifier-style')).toBeUndefined();
+  });
+
+  it('[LT-06] [regression] placeholder text in a plain string is reported in a source file and not in a spec file or a test folder', async () => {
+    const eslint = new ESLint({
+      cwd: ROOT,
+      overrideConfigFile: path.join(ROOT, 'eslint.config.ts'),
+      overrideConfig: { languageOptions: { parserOptions: { projectService: false } } },
+      ruleFilter: ({ ruleId }) => ruleId === TEMPLATE_RULE,
+    });
+    const found = await Promise.all(
+      TEMPLATE_FILES.map(async ([file]) => {
+        const results = await eslint.lintText(TEMPLATE_TEXT, { filePath: path.join(ROOT, file) });
+        return [file, results.flatMap(({ messages }) => messages.map(({ ruleId }) => ruleId))];
+      }),
+    );
+    expect(found).toStrictEqual(TEMPLATE_FILES);
   });
 });

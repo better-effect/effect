@@ -13,7 +13,7 @@ import {
   mergeTree,
 } from '../src/airlocks/git.ts';
 import type { MergeCommits } from '../src/airlocks/git.ts';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { valueOf } from '@better-effect/tools-test-support/results';
 import { stubEnvironment, useIsolatedGit } from '@better-effect/tools-test-support/git-environment';
 
 const INSIDE_WORK_TREE = ['rev-parse', '--is-inside-work-tree'];

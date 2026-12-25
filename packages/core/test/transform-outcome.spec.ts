@@ -144,6 +144,18 @@ describe('core/transform', () => {
     });
   }
 
+  it('[B-Effect-coreconc01-56] [regression] a source that aborts its own run and fails stops the mapError callback', async () => {
+    const controller = abortController();
+    const rewrite = spy((error: string) => error);
+    const source: Op<never, string> = op<{ errors: string }>('source')(({ fail }) => {
+      controller.abort('stop');
+      return fail('x');
+    });
+    const outcome = await settledPlain(mapError(source, rewrite.fn), { signal: controller.signal });
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 'stop' });
+    expect(rewrite.calls).toHaveLength(0);
+  });
+
   it('[B-Effect-coreconc01-90] twenty thousand nested orElse layers do not overflow the stack', async () => {
     const last = new Error('LAST');
     let layer: Op<never, number> = failsWith(0);
