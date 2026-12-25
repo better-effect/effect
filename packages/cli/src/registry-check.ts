@@ -80,7 +80,10 @@ function resolvedFinding(
   return { name, version, rule, message: `${name}@${version} ${statement}` };
 }
 
-function readPackument(name: string, answer: Result<unknown, unknown>): Packument | RegistryFinding {
+function readPackument(
+  name: string,
+  answer: Result<unknown, unknown>,
+): Packument | RegistryFinding {
   if (answer.kind !== 'ok') {
     const cause = answer.kind === 'failure' ? errorMessage(answer.error) : answer.kind;
     return registryFinding(name, `could not read ${name} from the registry: ${cause}`);
@@ -139,10 +142,7 @@ function effectFindings(resolved: Resolved): readonly RegistryFinding[] {
   });
 }
 
-function maintainedFinding(
-  addition: Addition,
-  packument: Packument,
-): readonly RegistryFinding[] {
+function maintainedFinding(addition: Addition, packument: Packument): readonly RegistryFinding[] {
   const { name, now, maintainedWithin } = addition;
   let newest = Number.NEGATIVE_INFINITY;
   for (const version of Object.keys(packument.versions)) {
