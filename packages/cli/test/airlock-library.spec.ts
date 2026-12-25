@@ -154,7 +154,13 @@ describe('airlock library', () => {
       });
       await valueOfOp(
         ensureAirlockLibrary(
-          { ...monorepoProject, airlocks: { ...library, packages: [linked.packages[0]!] } },
+          {
+            ...monorepoProject,
+            airlocks: {
+              ...library,
+              packages: [{ folder: 'apps/api', name: '@acme/api', isApp: true }],
+            },
+          },
           [
             {
               module: 'airlocks/unknown.ts',

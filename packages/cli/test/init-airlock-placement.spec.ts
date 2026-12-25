@@ -8,6 +8,7 @@ import { valueOfOp } from './support/op-value.ts';
 import { loadProject } from '../src/project.ts';
 import { runInit } from '../src/init/stage.ts';
 import { cleanupProjects, makeProject, realPorts } from './support/project.ts';
+import type { AirlockPlacement } from '../src/types.ts';
 
 afterAll(cleanupProjects);
 
@@ -138,7 +139,11 @@ describe('airlock placement', () => {
   });
 
   it('[APL-11] broken manifests and marker files give each table placement', async () => {
-    const libraryPlacement = (evidence: string, name: string, isLinked: boolean) => ({
+    const libraryPlacement = (
+      evidence: string,
+      name: string,
+      isLinked: boolean,
+    ): AirlockPlacement => ({
       kind: 'library' as const,
       folder: 'libs/airlocks',
       moduleFolder: 'libs/airlocks/src',
@@ -148,56 +153,58 @@ describe('airlock placement', () => {
       isLinked,
       packages: [],
     });
-    const cases = [
-      { manifest: '', files: {}, expected: ROOT_AIRLOCKS },
-      { manifest: '{', files: {}, expected: ROOT_AIRLOCKS },
-      { manifest: '[1]', files: {}, expected: ROOT_AIRLOCKS },
+    const cases: readonly {
+      readonly manifest: Readonly<Record<string, unknown>>;
+      readonly manifestText: string;
+      readonly files: Readonly<Record<string, string>>;
+      readonly expected: AirlockPlacement;
+    }[] = [
+      { manifest: {}, manifestText: '', files: {}, expected: ROOT_AIRLOCKS },
+      { manifest: {}, manifestText: '{', files: {}, expected: ROOT_AIRLOCKS },
+      { manifest: {}, manifestText: '[1]', files: {}, expected: ROOT_AIRLOCKS },
       {
-        manifest: '{"name":"acme"}',
+        manifest: { name: 'acme' },
+        manifestText: '{"name":"acme"}',
         files: { '/p/pnpm-workspace.yaml': '' },
         expected: libraryPlacement('pnpm-workspace.yaml', '@acme/airlocks', false),
       },
       {
-        manifest: '{"name":"acme"}',
+        manifest: { name: 'acme' },
+        manifestText: '{"name":"acme"}',
         files: { '/p/pnpm-workspace.yaml': 'packages: [' },
         expected: libraryPlacement('pnpm-workspace.yaml', '@acme/airlocks', false),
       },
       {
-        manifest: '{"name":"acme"}',
+        manifest: { name: 'acme' },
+        manifestText: '{"name":"acme"}',
         files: { '/p/nx.json': '{}' },
         expected: libraryPlacement('nx.json', '@acme/airlocks', false),
       },
       {
-        manifest: '{"name":"acme"}',
+        manifest: { name: 'acme' },
+        manifestText: '{"name":"acme"}',
         files: { '/p/turbo.json': '{}' },
         expected: libraryPlacement('turbo.json', '@acme/airlocks', false),
       },
       {
-        manifest: '{',
+        manifest: {},
+        manifestText: '{',
         files: { '/p/nx.json': '{}' },
         expected: libraryPlacement('nx.json', '@workspace/airlocks', false),
       },
       {
-        manifest: '{',
+        manifest: {},
+        manifestText: '{',
         files: { '/p/pnpm-workspace.yaml': "packages: ['libs/*']" },
         expected: libraryPlacement('pnpm-workspace.yaml', '@workspace/airlocks', true),
       },
-    ] as const;
+    ];
     for (const testCase of cases) {
-      let manifest: Readonly<Record<string, unknown>> = {};
-      try {
-        const parsed: unknown = JSON.parse(testCase.manifest);
-        if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
-          manifest = parsed as Readonly<Record<string, unknown>>;
-        }
-      } catch {
-        manifest = {};
-      }
       const world = fakeWorld({
-        files: { '/p/package.json': testCase.manifest, ...testCase.files },
+        files: { '/p/package.json': testCase.manifestText, ...testCase.files },
       });
       await expect(
-        valueOfOp(readAirlockPlacement('/p', manifest, world.ports)),
+        valueOfOp(readAirlockPlacement('/p', testCase.manifest, world.ports)),
       ).resolves.toStrictEqual(testCase.expected);
     }
   });
