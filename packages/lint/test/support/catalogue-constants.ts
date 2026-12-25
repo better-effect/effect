@@ -216,7 +216,6 @@ export const REPO_ONLY_IDS: readonly string[] = [
   'no-runtime-sniffing',
   'kernel-boundary',
   'no-raw-throw',
-  'airlock-at-edges',
   'no-magic-option-values',
   'no-weakmap-side-table',
   'no-io-outside-op',

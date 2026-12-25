@@ -1509,7 +1509,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'syntax',
       fix: 'none',
-      letter: 'flag',
+      letter: 'S',
       docRow: 'D1 DL-196',
       messages: {
         airlockOutsideEdge: [
