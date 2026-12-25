@@ -21,7 +21,7 @@ const GIT_IDENTITY: readonly string[] = [
   'commit.gpgsign=false',
 ];
 const FAILURE_HINT =
-  'jscpd gate failed. A [NEW] clone can also be an edit inside a clone that origin/main already has: remove that duplication (extract a shared helper) instead of working around it. Baseline clean-up: #669, #687-#690.';
+  'Research why this code was copied and which lint rule would prevent it (DL-437).';
 
 type JSONValue = Readonly<Record<string, unknown>>;
 type Files = Readonly<Record<string, string>>;
@@ -75,6 +75,13 @@ function clonePair(): Files {
   };
 }
 
+function toolClonePair(): Files {
+  return {
+    'tools/scripts/script-copy.ts': repeatedBlock(),
+    'tools/lint-local/lint-copy.ts': markedBlock(1),
+  };
+}
+
 function smallSource(): Files {
   return { 'packages/demo/src/index.ts': 'export const answer = 42;' };
 }
@@ -112,6 +119,8 @@ function workspace({ base = {}, change = {}, withBaseRef = true }: WorkspaceOpti
   workspaces.push(root);
   writeFileSync(path.join(root, '.jscpd.json'), readFileSync(CONFIG_PATH, 'utf8'));
   mkdirSync(path.join(root, 'ze-factory'), { recursive: true });
+  mkdirSync(path.join(root, 'tools/scripts'), { recursive: true });
+  mkdirSync(path.join(root, 'tools/lint-local'), { recursive: true });
   writeFiles(root, base);
   git(root, ['init', '-q']);
   git(root, ['add', '.']);
@@ -153,12 +162,15 @@ const target = field(
 const targetCommand = field(field(target, 'options'), 'command');
 
 describe('[jscpd-gate] config and target', () => {
-  it('[JG-01] the config pins the DL-95 flags and the package-source scope', () => {
-    expect(config['minTokens']).toBe(50);
-    expect(config['minLines']).toBe(5);
+  it('[JG-01] the config pins the DL-437 flags and source scope', () => {
+    expect(config['minTokens']).toBe(30);
+    expect(config['minLines']).toBe(3);
     expect(config['format']).toEqual(['typescript']);
-    expect(config['path']).toEqual(['packages', 'ze-factory']);
-    expect(config['pattern']).toBe('*/src/**/*.ts');
+    expect(config['path']).toEqual(['packages', 'ze-factory', 'tools/scripts', 'tools/lint-local']);
+    expect(config['pattern']).toBe('**/*.ts');
+    expect(config['mode']).toBe('mild');
+    expect(config['ignorePattern']).toEqual(['import [^;]*;']);
+    expect(Object.hasOwn(config, 'skipLocal')).toBe(false);
     expect(config['ignore']).toEqual(
       expect.arrayContaining(['**/test/**', '**/*.spec.ts', '**/*.d.ts']),
     );
@@ -297,5 +309,20 @@ describe('[jscpd-gate] behaviour on git fixtures', () => {
       }),
     );
     expect(testsOnly.status).toBe(0);
+  });
+
+  it('[JG-12] a baseline clone across tools folders passes and a later copy fails as new', () => {
+    const root = workspace({ base: { ...smallSource(), ...toolClonePair() } });
+    const existing = runJscpd(root);
+    expect(existing.status).toBe(0);
+    expect(existing.output).toContain('tools/scripts/script-copy.ts');
+    expect(existing.output).toContain('tools/lint-local/lint-copy.ts');
+    expect(existing.output).not.toContain('[NEW]');
+
+    writeFiles(root, { 'tools/lint-local/third-copy.ts': markedBlock(2) });
+    const added = runJscpd(root);
+    expect(added.status).not.toBe(0);
+    expect(added.output).toContain('[NEW]');
+    expect(added.output).toContain('tools/lint-local/third-copy.ts');
   });
 });
