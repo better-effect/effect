@@ -69,7 +69,7 @@ const ROW = {
   ],
 };
 
-describe('github review thread calls: unit tests generated from this BDD description: Given the pull request module and the issue module on a scripted gh runner, When a thread is listed, replied to, resolved or reopened, a PR is converted to draft or the body history is read, Then the exact gh argument list is sent, no token or shell string is used, and a failure reaches the caller with its class', () => {
+describe('github review thread calls: unit tests generated from this BDD description: Given the pull request module and the issue module on a scripted gh runner, When a thread is listed, replied to, resolved or reopened, a PR is converted to draft or the body history is read, or a thread is listed while a bot acts for a login, Then the exact gh argument list is sent, only that bot reads as its login, no token or shell string is used, and a failure reaches the caller with its class', () => {
   it('[ADTH-01] reviewThreads pages the GraphQL query of the PR and decodes the threads with the first and the recent comments (valid)', async () => {
     const { run, seen } = scripted([['graphql', `${JSON.stringify(ROW)}\n`]]);
     expect(await settled(githubPullRequests(context(run)).reviewThreads(9))).toBe(
@@ -89,6 +89,22 @@ describe('github review thread calls: unit tests generated from this BDD descrip
         write: false,
       },
     ]);
+  });
+
+  it('[ADTH-20] with a bot that acts for a login the query asks for the kind of the author, and only that bot reads as the login (valid, invalid)', async () => {
+    const rows = {
+      ...ROW,
+      first: { ...ROW.first, author: 'runner-app[bot]' },
+      recent: ['runner-app', 'other[bot]'].map((author) => ({ ...ROW.first, author })),
+    };
+    const { run, seen } = scripted([['graphql', `${JSON.stringify(rows)}\n`]]);
+    const trust = { trustedLogins: [], actsFor: { 'runner-app[bot]': 'octo' } };
+    const done = await settled(githubPullRequests({ ...context(run), trust }).reviewThreads(9));
+    expect(done).toContain('"first":{"author":"octo"');
+    expect(done).toContain('"author":"runner-app"');
+    expect(done).toContain('"author":"other[bot]"');
+    expect(seen[0]?.args[4]).toContain('author{login __typename}');
+    expect(seen[0]?.args[6]).toContain('if .author.__typename=="Bot" then "[bot]"');
   });
 
   it('[ADTH-02] replyThread sends the thread node id and the body file, never the body in an argument (valid)', async () => {
