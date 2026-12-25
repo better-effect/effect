@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
-import type { CatalogueRow, CompilerFlag, CompilerFlagNeed } from '../src/catalogue.ts';
+import type { CatalogueRow, CompilerFlag, CompilerFlagNeed } from '../src/catalogue/row-types.ts';
 import { filterByCompilerFlags } from '../src/compiler-flags.ts';
 import type { LeftOutRule } from '../src/compiler-flags.ts';
 import { configs, presets } from '../src/presets.ts';

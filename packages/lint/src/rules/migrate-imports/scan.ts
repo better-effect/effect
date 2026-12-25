@@ -5,7 +5,7 @@ import { isInsideEffectGenerator } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { pipeUseOf } from '../migrate-pipe.ts';
 import { BARE_IMPORT_MODULES, fateOf, lookup } from '../../mapping.ts';
-import type { GuideAnchor, MappingEntry } from '../../mapping.ts';
+import type { GuideAnchor, MappingEntry } from '../../mapping/entry-types.ts';
 import {
   GENERATED_BY_NAME,
   knownFor,
@@ -52,6 +52,11 @@ const REWRITTEN_WITHOUT_CALL: ReadonlySet<string> = new Set([
   'Option.isNone',
   'Option.match',
   'Option.getOrElse',
+  'Option.fromNullishOr',
+  'Option.fromUndefinedOr',
+  'Option.fromNullOr',
+  'Option.getOrUndefined',
+  'Option.getOrNull',
 ]);
 
 const REWRITTEN_AS_SUPERCLASS: ReadonlySet<string> = new Set(['Data.Error', 'Data.Class']);

@@ -1,6 +1,6 @@
 # MappingEntry
 
-No summary yet.
+How one Effect export maps to its better-effect replacement.
 
 ```dts
 export interface MappingEntry {
@@ -12,11 +12,11 @@ export interface MappingEntry {
     readonly target: TargetPackage;
     readonly introduces: readonly string[];
     readonly fix: FixKind;
-    readonly rule: RuleId;
+    readonly rule: RuleID;
     readonly anchor: GuideAnchor;
     readonly dual: boolean;
     readonly ownsCallbackReturns: boolean;
-    readonly group: GroupId;
+    readonly group: GroupID;
     readonly outcome: SiteOutcome;
     readonly confidence: Confidence;
     readonly deviations: readonly string[];
@@ -29,4 +29,13 @@ export interface MappingEntry {
 
 ## Examples
 
-No examples yet.
+```ts
+import { strict as assert } from 'node:assert';
+import { MAPPING } from '@better-effect/lint';
+import type { MappingEntry } from '@better-effect/lint';
+
+const entry: MappingEntry | undefined = MAPPING.find(({ key }) => key === 'Effect.mapError');
+
+assert.equal(entry?.replacement, 'mapError(op, f)');
+assert.equal(entry?.target, '@better-effect/core');
+```

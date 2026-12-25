@@ -12,6 +12,7 @@ import {
 } from './directive-scope.ts';
 import type { ReadFile, Remark, Span } from './directive-scope.ts';
 import { aboveDirectives, nextLineDirectives } from './directive-stack.ts';
+import { writesShadowedName } from './shadowed-names.ts';
 import { commentsIn } from './replacement-comments.ts';
 import type { ReadComments } from './replacement-comments.ts';
 import { separateWords } from './separate-words.ts';
@@ -331,6 +332,7 @@ const keeping =
   (fixer) => {
     const fixes = separateWords(host.sourceCode.text, listed(fix(fixer)));
     if (fixes.length === 0) return fixes;
+    if (writesShadowedName(host.sourceCode, fixes)) return null;
     const file = fileOf(host.sourceCode);
     const kept = keptFixes(file, fixes);
     const unsafe =
