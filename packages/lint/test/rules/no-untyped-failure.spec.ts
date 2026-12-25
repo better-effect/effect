@@ -104,6 +104,27 @@ const reportOf = ({ line, column, name, declared }: Expected) => ({
 
 const LOAD_UNKNOWN = "export const load = op<{ errors: unknown }>('load')(async () => 1);";
 
+describe('[no-untyped-failure] unresolved type names and namespace imports', () => {
+  it('[NUF-30] a type name that does not resolve is left to the compiler', () => {
+    const body = lines(
+      "export const a = op<Missing>('a')(async () => 1);",
+      "export const b = op<{ errors: Missing }>('b')(async () => 1);",
+      "export const c = op<{ errors: NotFound | Missing }>('c')(async () => 1);",
+    );
+    expect(reportsOf(lint(body))).toStrictEqual([]);
+  });
+
+  it('[NUF-31] [regression] an op reached through a namespace import is reported', () => {
+    const body = lines(
+      "import * as core from '@better-effect/core';",
+      "export const load = core.op<{ errors: unknown }>('load')(async () => 1);",
+    );
+    expect(reportsOf(lint(body))).toStrictEqual([
+      reportOf({ line: 2, column: 29, name: 'load', declared: 'unknown' }),
+    ]);
+  });
+});
+
 describe('[no-untyped-failure][DL-452] the rule reports an op whose declared failure type is unknown or any', () => {
   it('[NUF-01] errors: unknown is reported on the type argument with the op name', () => {
     expect(reportsOf(lint(LOAD_UNKNOWN))).toStrictEqual([

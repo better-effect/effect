@@ -3,6 +3,8 @@ import { isRecord } from './ast.ts';
 
 export const UNKNOWN_TYPE_TEXT = 'unknown';
 
+const UNRESOLVED_TYPE_NAME = 'error';
+
 export type KnownTypeGetter = 'getAnyType' | 'getNeverType' | 'getNumberType';
 
 export type TypeTest = (type: Type) => boolean;
@@ -25,6 +27,10 @@ export function typeTestOf(checker: TypeChecker, getter: KnownTypeGetter): TypeT
 
 export function isUnknownType(checker: TypeChecker, type: Type): boolean {
   return type.getSymbol() === undefined && checker.typeToString(type) === UNKNOWN_TYPE_TEXT;
+}
+
+export function isUnresolvedType(type: Type): boolean {
+  return 'intrinsicName' in type && type.intrinsicName === UNRESOLVED_TYPE_NAME;
 }
 
 export function isTypeParameterType(type: Type): boolean {
