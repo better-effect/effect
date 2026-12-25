@@ -224,6 +224,18 @@ describe('fakes: unit tests generated from this BDD description: Given each fake
     expect((await value(git.worktrees())).map((tree) => tree.head)).toStrictEqual(['d'.repeat(40)]);
     expect((await go(git.checkoutDetached('/w/none', 'd'.repeat(40)))).kind).toBe('failure');
     expect((await go(git.checkoutDetached('/w/a', 'main'))).kind).toBe('failure');
+    await value(git.checkoutBranch('/w/a', 'issue-2', 'origin/main'));
+    expect(await value(git.worktrees())).toStrictEqual([
+      { path: '/w/a', head: 'c'.repeat(40), branch: 'issue-2' },
+    ]);
+    await value(git.addWorktree({ kind: 'detached', path: '/w/b', commitish: 'origin/main' }));
+    for (const [cwd, branch] of [
+      ['/w/b', 'issue-2'],
+      ['/w/none', 'issue-3'],
+    ] as const) {
+      expect((await go(git.checkoutBranch(cwd, branch))).kind).toBe('failure');
+    }
+    await value(git.removeWorktree('/w/b', true));
     expect(await value(git.revParse('origin/none'))).toBeUndefined();
     git.failNext('fetch', 'cannot lock ref');
     expect((await go(git.fetch())).kind).toBe('failure');

@@ -128,9 +128,18 @@ function stateOf(options: ShareOptions): State {
   };
 }
 
+function unsharedOf(port: TrackerPort): Pick<TrackerPort, 'pausedUntil' | 'pauseUntil' | 'ciRuns'> {
+  const { pausedUntil, pauseUntil, ciRuns } = port;
+  return {
+    ...(pausedUntil === undefined ? {} : { pausedUntil }),
+    ...(pauseUntil === undefined ? {} : { pauseUntil }),
+    ...(ciRuns === undefined ? {} : { ciRuns }),
+  };
+}
+
 export function shareTracker(port: TrackerPort, options: ShareOptions): TrackerShare {
   const state = stateOf(options);
-  const { may, first = port, budget, heldItems, flush, pausedUntil, pauseUntil } = port;
+  const { may, first = port, budget, laneReport, heldItems, flush } = port;
   const shareMs = options.shareMs;
   const heldMs = options.heldEveryMs ?? 0;
   const heldAges: Ages = { call: shareMs, held: heldMs };
@@ -145,10 +154,10 @@ export function shareTracker(port: TrackerPort, options: ShareOptions): TrackerS
     heldAt,
     ...(may === undefined ? {} : { may: viewOver(state, may, NO_AGES) }),
     ...(budget === undefined ? {} : { budget }),
+    ...(laneReport === undefined ? {} : { laneReport }),
     ...(heldItems === undefined ? {} : sharedItemsOf(state, heldItems, shareMs)),
     ...(flush === undefined ? {} : { flush }),
-    ...(pausedUntil === undefined ? {} : { pausedUntil }),
-    ...(pauseUntil === undefined ? {} : { pauseUntil }),
+    ...unsharedOf(port),
   };
   return {
     port: wrapped,

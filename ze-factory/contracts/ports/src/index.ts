@@ -24,11 +24,22 @@ export type {
   RunningJob,
 } from './heavy-jobs.ts';
 export type { OwnerProof, OwnerStanding } from './owner-proof.ts';
+export type {
+  CiJob,
+  CiRun,
+  CiRunsPort,
+  CiStep,
+  GateAnswer,
+  GateAsk,
+  GateExecutor,
+} from './gate-executor.ts';
 export type { FileWatch, FileWatchInput, WatchFile } from './file-watch.ts';
-export type { HeavyLanes, LaneHolder, LaneGroup, LaneTaken } from './heavy-lanes.ts';
+export type { HeavyKind, HeavyLanes, LaneHolder, LaneGroup, LaneTaken } from './heavy-lanes.ts';
 export { GIT_NO_FSMONITOR, GIT_NO_HOOKS } from './git.ts';
 export type {
   BranchCount,
+  MergedBranches,
+  RemovedBranch,
   ChangedPath,
   CommitRange,
   ConfigFinding,
@@ -71,4 +82,4 @@ export type { HeldItem, HeldItems, ItemsOptions } from './held-items.ts';
 export { flushTracker, freshComments, freshItem, prefetchItems } from './fresh-items.ts';
 export type { FreshItem } from './fresh-items.ts';
 export type { PauseEnds, TrackerMethods, TrackerPacing, TrackerPort } from './tracker.ts';
-export type { CallPriority, GhTally, TrackerBudget } from './gh-budget.ts';
+export type { CallPriority, GhTally, TrackerBudget, WriteLaneReport } from './gh-budget.ts';

@@ -129,6 +129,15 @@ function listSkip(line: Pick, slot: SlotRecord, state: DirectorState): Skip | un
     : undefined;
 }
 
+export function samePullSkip(line: Pick, state: DirectorState): Skip | undefined {
+  const holder = state.slots.find(
+    (other) => line.pull !== undefined && other.run?.pull === line.pull,
+  );
+  return holder === undefined
+    ? undefined
+    : skipOf('live-claim', `PR #${String(line.pull)} is held by a run of ${holder.slot}`);
+}
+
 export const RESERVED = 'checked by another slot in this tick';
 
 export function cheapSkip(

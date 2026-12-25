@@ -20,6 +20,7 @@ import type {
 } from '@better-effect/zf-model';
 import { knowledgeOfPlan } from '@better-effect/zf-process-rules';
 import { controlStep } from './loop-control.ts';
+import { liveContext } from './live-context.ts';
 import { newMemory } from './loop-context.ts';
 import type {
   DirectorEnd,
@@ -32,6 +33,7 @@ import { refreshCore } from './loop-core.ts';
 import { keepCurrent } from './loop-current.ts';
 import { cleanAtStartOf } from './loop-heal.ts';
 import { launchAhead } from './loop-ahead.ts';
+import { launchPool } from './loop-pool.ts';
 import { launchHousekeeping } from './loop-housekeeping.ts';
 import { heavyQueueOf } from './loop-heavy.ts';
 import { adoptAtStart } from './loop-jobs.ts';
@@ -58,6 +60,7 @@ import { holdFirst } from './loop-hold.ts';
 import { noteRecovered } from './recovered-file.ts';
 import type { Scope } from '@better-effect/kernel';
 import { stateCell } from '@better-effect/zf-state';
+import { runLog } from './run-log.ts';
 import type { SlotReport } from '@better-effect/zf-sessions';
 
 export type { DirectorEnd, LoopContext, LoopDeps, LoopMemory } from './loop-context.ts';
@@ -82,18 +85,18 @@ function noteReplaced(plan: StartPlan, deps: LoopDeps, previous: DirectorState |
 
 function begin(
   plan: StartPlan,
-  deps: LoopDeps,
+  given: LoopDeps,
   knowledge: Knowledge,
   memory: LoopMemory,
 ): Op<{ readonly context: LoopContext; readonly previous: DirectorState | undefined }, StateError> {
   return op<{ errors: StateError }>('loop-begin')(async (task) => {
-    const git = deps.git(
+    const git = given.git(
       plan.mainClone,
       plan.repository,
       gitExtrasOf(plan.config, plan.defaultBranch),
     );
-    const previous = await task.use(deps.files.state.read());
-    noteReplaced(plan, deps, previous);
+    const previous = await task.use(given.files.state.read());
+    noteReplaced(plan, given, previous);
     memory.previousStart =
       previous === undefined
         ? undefined
@@ -104,15 +107,16 @@ function begin(
     const first = startStateOf({
       plan,
       previous,
-      now: deps.clock.now(),
+      now: given.clock.now(),
       startSha: head.kind === 'ok' ? head.value : '',
       failureWindowMs: knowledge.limits.itemFailureWindow,
       machine: plan.answer.machine,
       prefix: plan.answer.prefix,
     });
-    const cell = deps.cell ?? stateCell(deps.files.state, first, { keepOnFailure: true });
-    if (deps.cell === undefined) await task.use(deps.files.state.write(first));
+    const cell = given.cell ?? stateCell(given.files.state, first, { keepOnFailure: true });
+    if (given.cell === undefined) await task.use(given.files.state.write(first));
     else await task.use(cell.update(() => first));
+    const deps: LoopDeps = { ...given, log: runLog(given.log, cell) };
     const core = deps.core(plan.core);
     const budget = plan.config.ghBudget ?? DEFAULT_GH_BUDGET;
     const share = shareTracker(deps.tracker(plan.repository, plan.config.trustedLogins, budget), {
@@ -135,18 +139,7 @@ function begin(
       commonDir: common.kind === 'ok' ? common.value : path.join(plan.mainClone, '.git'),
     };
     await task.use(adoptAtStart(wiring));
-    const context: LoopContext = {
-      deps,
-      plan,
-      core,
-      tracker,
-      share,
-      git,
-      cell,
-      knowledge,
-      heavy: wiring.heavy,
-      steps: deps.steps(wiring),
-    };
+    const context = liveContext({ deps, core, tracker, share, git, cell }, wiring);
     return { context, previous };
   });
 }
@@ -230,6 +223,7 @@ function noteGhCalls(context: LoopContext, memory: LoopMemory, last = false): vo
       total: context.deps.ghCalls?.(),
       tally: context.deps.ghTally,
       budget: context.tracker.budget?.(),
+      lane: context.tracker.laneReport?.(),
     },
     memory.gh,
   );
@@ -249,6 +243,7 @@ function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefi
     syncResultWatches(context, memory);
     launchClaim(context, memory);
     launchAhead(context, memory);
+    launchPool(context, memory);
     launchHoldProbes(context, memory);
     noteGhCalls(context, memory);
     launchJobs(context, memory);

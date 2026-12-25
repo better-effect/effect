@@ -8,6 +8,7 @@ import type {
   OrderPointer,
   QueueState,
   StateError,
+  WorkOrder,
 } from '@better-effect/zf-model';
 import { collectInputs } from './inputs-collect.ts';
 import { questionCacheOf } from './next-question.ts';
@@ -37,7 +38,7 @@ import { unknownCheckWords } from './snapshot.ts';
 import type { Claimed } from '@better-effect/zf-claims';
 import { orderProblems } from './work-order-schema.ts';
 import { prepareFaultFile } from './prepare-fault.ts';
-import { snapshotOf } from './order-snapshot.ts';
+import { snapshotOf, unreadCauseOf } from './order-snapshot.ts';
 import { codePointers } from './code-pointers.ts';
 import { orderStepsOf } from './order-pack.ts';
 import type { OrderSteps } from './order-pack.ts';
@@ -240,6 +241,14 @@ function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError
   });
 }
 
+function storedOrder(
+  context: PrepareContext,
+  input: Finish,
+  order: WorkOrder,
+): Op<void, StateError> {
+  return writeOrder(context.files, order, input.steps.pack, input.tree.worktree?.steps);
+}
+
 function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, StateError> {
   const aborted = (): boolean => context.signal.aborted;
   const { claimed, snapshot, queue, markers, route, tree } = input;
@@ -265,8 +274,8 @@ function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, State
     const problems = orderProblems(order);
     if (problems.length > 0) return failed('order-invalid', problems.join('; '), worktree?.record);
     if (aborted()) return { kind: 'stopped', worktree: worktree?.record };
-    const stored = await ctx.use(unwritable(writeOrder(context.files, order, input.steps.pack)));
-    if (!stored.ok) return failed('run-folder-unwritable', stored.detail, worktree?.record);
+    const written = await ctx.use(unwritable(storedOrder(context, input, order)));
+    if (!written.ok) return failed('run-folder-unwritable', written.detail, worktree?.record);
     return {
       kind: 'ordered',
       order,
@@ -282,7 +291,8 @@ export function prepareOrder(context: PrepareContext, claimed: Claimed): Op<Prep
   const aborted = (): boolean => context.signal.aborted;
   return op<{ errors: StateError }>('prepare-order')(async (ctx) => {
     const read = await ctx.use(snapshotOf(context, claimed));
-    if (read.kind === 'unreadable') return failed('snapshot-unreadable', read.detail, undefined);
+    if (read.kind === 'unreadable')
+      return failed(unreadCauseOf(read.failure), read.detail, undefined);
     const { snapshot, queue } = read;
     const markers = markersOf(context.markerTexts, snapshot);
     const route = routeOf(routeInputOf(context, { snapshot, queue, markers }));

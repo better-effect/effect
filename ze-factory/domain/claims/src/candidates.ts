@@ -1,4 +1,5 @@
 import { restoreMissingStages } from './restore-stage.ts';
+import { sendOwedNotes } from './escalation.ts';
 import { timeout } from '@better-effect/core';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
@@ -7,6 +8,7 @@ import { isFree, slotReady, wipOf } from './candidate-order.ts';
 import { slotHeld, probeAllowance } from './candidate-holds.ts';
 import { markTerminalGone, probeFreeSlot } from './free-slot.ts';
 import type { BoardRead, CandidatePorts } from './candidate-ports.ts';
+import { seatRoomOf } from './seat-room.ts';
 import { flowStateOf } from './flow-cap.ts';
 import { serveSlot, setPickTime } from './serve-slot.ts';
 import type { Shared } from './candidate-walk.ts';
@@ -38,8 +40,14 @@ function freeSlots(
     const state = ports.state.get();
     const free: SlotRecord[] = [];
     const allowed = probeAllowance(state);
+    const seats = seatRoomOf(state, ports.seats, input.now);
+    const skipped = (slot: SlotRecord): boolean =>
+      input.exclude.includes(slot.slot) ||
+      !slotReady(slot) ||
+      slotHeld(state, slot) ||
+      !seats.has(slot.slot);
     for (const slot of state.slots) {
-      if (input.exclude.includes(slot.slot) || !slotReady(slot) || slotHeld(state, slot)) continue;
+      if (skipped(slot)) continue;
       const probe = await ctx.use(probeFreeSlot(ports, slot.slot));
       if (probe.kind === 'gone') await ctx.use(markTerminalGone(ports, slot));
       if (probe.kind !== 'seen') continue;
@@ -48,7 +56,7 @@ function freeSlots(
         once: ports.once,
         shell: probe.shell,
       });
-      if (open && allowed(slot)) free.push(slot);
+      if (open && seats.take(slot.slot) && allowed(slot)) free.push(slot);
     }
     return free;
   });
@@ -244,6 +252,7 @@ export function claimForFreeSlots(
 ): Op<ClaimTick, StateError> {
   return op<{ errors: StateError }>('candidate-claim-for-free-slots')(async (ctx) => {
     const resumed: string[] = [];
+    await ctx.use(sendOwedNotes(ports, ports.memory.owedNotes));
     for (const slot of ports.state.get().slots) {
       if (slot.role === 'worker' && slot.run !== null && slot.run.claimCommentId === null) {
         const action = await ctx.use(resolvePending(ports, slot));

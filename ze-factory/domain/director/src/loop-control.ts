@@ -22,6 +22,27 @@ function isNewStop(next: StopSignal, previous: StopSignal): boolean {
   return next.kind !== 'none' && (next.kind !== previous.kind || next.reason !== previous.reason);
 }
 
+export function withUpdate(asked: StopSignal, update: StopSignal | undefined): StopSignal {
+  return asked.kind === 'none' && update !== undefined ? update : asked;
+}
+
+function newStopStep(
+  context: LoopContext,
+  memory: LoopMemory,
+  signal: StopSignal,
+  now: number,
+): Op<void, StateError> {
+  return op<{ errors: StateError }>('loop-new-stop')(async (task) => {
+    memory.stopAskedAt ??= now;
+    noteStop(context, signal);
+    memory.signal = signal;
+    if (signal.cap) {
+      context.deps.log.event({ event: 'limit-reached', detail: { ...signal.cap } });
+    }
+    await task.use(context.steps.applyStop({ signal }));
+  });
+}
+
 function noteDrain(context: LoopContext, memory: LoopMemory, next: StopSignal): void {
   const count = countOf(context.deps);
   const fresh = count > memory.signalsSeen;
@@ -101,15 +122,10 @@ export function controlStep(
     const update = await task.use(
       contained(context, 'self-update', () => steps.selfUpdateDue({ now })),
     );
-    const signal = strongest(strongest(read, capped), update);
+    const signal = withUpdate(strongest(read, capped), update);
+    if (signal.kind === 'resume') return task.use(resumeEnd(context, memory, signal));
     noteDrain(context, memory, signal);
-    if (isNewStop(signal, memory.signal)) {
-      memory.stopAskedAt ??= now;
-      noteStop(context, signal);
-      memory.signal = signal;
-      if (signal.cap) deps.log.event({ event: 'limit-reached', detail: { ...signal.cap } });
-      await task.use(steps.applyStop({ signal }));
-    }
+    if (isNewStop(signal, memory.signal)) await task.use(newStopStep(context, memory, signal, now));
     memory.signal = signal.kind === 'none' ? memory.signal : signal;
     await task.use(capDrainBound(context, memory, now));
     await task.use(selfDrainBound(context, memory, now));
