@@ -260,6 +260,7 @@
             "StandardResult",
             "StandardSchema"
           ],
+          "packages/sync/src/gate.ts": ["Gate", "GateOptions", "GateWaitOptions", "gate"],
           "packages/test/src/expect.ts": ["expectFailure", "expectOk"],
           "packages/test/src/fake-clock.ts": [
             "DEFAULT_FAKE_CLOCK_START",
