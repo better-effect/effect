@@ -178,6 +178,7 @@ export {
   GATE_EXECUTOR_KINDS,
   GATE_READ_PRIORITIES,
   GATE_POLL_MIN_SECONDS,
+  DEFAULT_MAX_LOCAL_WAIT_SECONDS,
 } from './gate-executor-config.ts';
 export type {
   GateExecutorConfig,

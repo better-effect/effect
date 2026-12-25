@@ -35,6 +35,7 @@ import type { ShortWidth } from './queue-width.ts';
 import { widthNote } from './queue-width-note.ts';
 import type { WidthView } from './queue-width-note.ts';
 import { cpuLanes } from './cpu-lanes.ts';
+import { expectedWaitOf, runTimes } from './expected-wait.ts';
 import { NO_START, heldDetail, holdOf } from './queue-guard.ts';
 import type { GuardRule } from './queue-guard.ts';
 import type { HeavyGroup, HeavyJob, HeavyRequest, HeavyResult } from './queue-state.ts';
@@ -92,6 +93,7 @@ export interface HeavyQueue {
   ) => Op<Queued<A>, E>;
   readonly waitingSince: (slot: string) => number | undefined;
   readonly spare?: (group: HeavyGroup) => boolean;
+  readonly expectedWaitMs?: (request: Pick<HeavyRequest, 'gate' | 'kind'>) => number;
 }
 
 type Take =
@@ -135,7 +137,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   const { clock, log } = deps;
   const longGates = options.longGates ?? DEFAULT_LONG_GATES;
   const groups = laneGroups(deps, options);
-  const groupOf = (request: HeavyRequest): HeavyGroup => {
+  const groupOf = (request: Pick<HeavyRequest, 'gate' | 'kind'>): HeavyGroup => {
     if (request.gate !== undefined && longGates.includes(request.gate)) return 'long';
     return request.kind === 'prepare' ? groups.prepareGroup : 'short';
   };
@@ -160,6 +162,8 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     load: deps.load,
   };
 
+  const times = runTimes();
+  const startedAt = new Map<number, number>();
   const shortStarts = new Map<number, number>();
   const note = widthNote(options.shortByCores?.widthEverySeconds);
   const busyIn = (group: HeavyGroup): number =>
@@ -251,6 +255,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     const wanted = reruns.map((other) => other.slot);
     windows.keep(job.group, unusedOf(job.group), now, wanted);
     if (job.group === 'long' && job.follows !== true) lastLongStart = now;
+    startedAt.set(job.id, now);
     if (job.group === 'short') shortStarts.set(job.id, now);
     const lanes =
       byCpu !== undefined || (job.group === 'short' && options.shortByCores !== undefined)
@@ -382,7 +387,9 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   ): Promise<void> => {
     state = end(state, job.id);
     shortStarts.delete(job.id);
+    startedAt.delete(job.id);
     const now = clock.now();
+    times.note(job, now - from);
     emit(job, 'heavy-ended', endedDetail(job, from - job.queuedAt, now - from, result));
     await run(taken.release());
     chains.touch(job.sequence, clock.now());
@@ -400,6 +407,11 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
         busyIn(group) + windows.count(group, clock.now()) < widthOf(group) &&
         loadIsLow()
       );
+    },
+    expectedWaitMs: (request) => {
+      const group = groupOf(request);
+      const width = widthOf(group);
+      return expectedWaitOf(times, { state, group, width, startedAt, now: clock.now() });
     },
     run: <A, E>(
       request: HeavyRequest,
