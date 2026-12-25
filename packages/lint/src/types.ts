@@ -1,7 +1,9 @@
-import type { RuleFix, RuleNeeds } from './catalogue.ts';
+import type { RuleFix, RuleNeeds } from './catalogue/row-types.ts';
 
-export type { RuleNeeds };
-
+/**
+ * The name of a rule that the plugin ships, without the plugin prefix.
+ * @see https://better-effect.dev/api/lint/RuleName
+ */
 export type RuleName =
   | 'no-unsafe-transient'
   | 'core-mcwa-only'
@@ -104,10 +106,22 @@ export type RuleName =
   | 'unwrap-at-edges'
   | 'transient-flag';
 
+/**
+ * The name of a rule with the plugin prefix, as a lint config writes it.
+ * @see https://better-effect.dev/api/lint/QualifiedRuleName
+ */
 export type QualifiedRuleName = `@better-effect/${RuleName}`;
 
+/**
+ * The level at which a config reports a rule.
+ * @see https://better-effect.dev/api/lint/Severity
+ */
 export type Severity = 'error' | 'warn' | 'off';
 
+/**
+ * The facts about one rule: its tier, severity, needs and fix.
+ * @see https://better-effect.dev/api/lint/RuleMeta
+ */
 export interface RuleMeta {
   readonly id: RuleName;
   readonly tier: 1 | 2;
@@ -119,6 +133,10 @@ export interface RuleMeta {
   readonly only?: 'migrate-from-effect';
 }
 
+/**
+ * The options of each rule that takes options.
+ * @see https://better-effect.dev/api/lint/RuleOptions
+ */
 export interface RuleOptions {
   'airlock-at-edges': {
     readonly airlockDirs?: readonly string[];
@@ -171,6 +189,10 @@ export interface RuleOptions {
   };
 }
 
+/**
+ * A lint rule in the form that a lint host loads.
+ * @see https://better-effect.dev/api/lint/RuleModule
+ */
 export interface RuleModule {
   readonly meta: {
     readonly type: 'problem' | 'suggestion';
@@ -190,6 +212,10 @@ export interface BetterEffectConfigEntry {
   readonly rules?: Readonly<Record<string, Severity | readonly [Severity, ...unknown[]]>>;
 }
 
+/**
+ * The shape of the lint plugin, with its rules and preset configs.
+ * @see https://better-effect.dev/api/lint/BetterEffectLintPlugin
+ */
 export interface BetterEffectLintPlugin {
   readonly meta: {
     readonly name: '@better-effect/lint';
