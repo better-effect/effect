@@ -11,7 +11,7 @@ import type { Edit } from '../kit/edits.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { localNameOf } from '../kit/core-ops.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
 import { coreCalleeOf } from '../kit/core-callee.ts';
 import type { CoreCallee } from '../kit/core-callee.ts';
@@ -109,7 +109,7 @@ export const migrateLoggingRule: YagniRule = Object.freeze(
       docs: {
         description:
           'Replace Effect log calls and logger layers with the declared logger dependency.',
-        url: guideUrl('logging'),
+        url: guideURL('logging'),
       },
       messages: messagesOf('migrate-logging'),
     },

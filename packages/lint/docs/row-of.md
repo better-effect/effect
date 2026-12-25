@@ -1,6 +1,6 @@
 # rowOf
 
-No summary yet.
+Finds the catalogue row of a rule by its id.
 
 ```dts
 export declare function rowOf(id: string): CatalogueRow | undefined;

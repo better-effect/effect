@@ -1,4 +1,4 @@
-import type { CatalogueRow } from '../../../catalogue.ts';
+import type { CatalogueRow } from '../../row-types.ts';
 import { migrate } from '../factory.ts';
 
 const SEE_RULE = 'see `#rule-migrate-schema`';
