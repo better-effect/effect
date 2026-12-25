@@ -29,6 +29,7 @@ export function scopeFixes(fixes: MechanicalFixes, scope: readonly string[]): Me
     producers: inside(fixes.producers),
     originals: inside(fixes.originals),
     targets: inside(fixes.targets),
+    ...(fixes.importers === undefined ? {} : { importers: inside(fixes.importers) }),
   };
 }
 

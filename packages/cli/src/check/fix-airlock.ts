@@ -187,7 +187,7 @@ function soleRemoval(
   return brace === null ? undefined : { start: first[1], end: brace.range[1], text: '' };
 }
 
-function removalOf(
+export function removalOf(
   declaration: ImportNode,
   specifier: NamedSpecifier,
   sourceCode: SourceCode,
