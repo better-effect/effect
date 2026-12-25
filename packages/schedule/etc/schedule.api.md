@@ -25,7 +25,7 @@ export const DEFAULT_EXPONENTIAL_MAX_DELAY: number;
 export const DEFAULT_RETRY_AFTER: (failure: unknown) => number | undefined;
 
 // @public
-export const exponential: (options: ExponentialOptions) => Policy;
+export function exponential(options: ExponentialOptions): Policy;
 
 // @public
 export interface ExponentialOptions {
@@ -38,7 +38,7 @@ export interface ExponentialOptions {
 }
 
 // @public
-export const jitter: <E, A>(policy: Policy<E, A>, range?: JitterRange) => Policy<E, A>;
+export function jitter<E, A>(policy: Policy<E, A>, range?: JitterRange): Policy<E, A>;
 
 // @public
 export interface JitterRange {
@@ -49,7 +49,7 @@ export interface JitterRange {
 }
 
 // @public
-export const maxElapsed: <E, A>(policy: Policy<E, A>, ms: number) => Policy<E, A>;
+export function maxElapsed<E, A>(policy: Policy<E, A>, ms: number): Policy<E, A>;
 
 export { Policy }
 
