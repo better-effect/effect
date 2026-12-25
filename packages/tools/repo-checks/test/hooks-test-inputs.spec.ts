@@ -58,7 +58,7 @@ describe('the inputs of the test target of tools-hooks', () => {
     expect(testTarget['cache']).not.toBe(false);
   });
 
-  it('[HTI-05] [regression] the lint target names no inputs of its own (valid)', () => {
+  it('[HTI-05] [regression] the targets are lint and test, and lint names no inputs (valid)', () => {
     expect(Object.keys(targets).toSorted()).toStrictEqual(['lint', 'test']);
     expect(Object.hasOwn(recordAt(targets, 'lint'), 'inputs')).toBe(false);
   });
