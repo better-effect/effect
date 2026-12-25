@@ -62,6 +62,12 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
     provedIn: 'packages/kernel/test/options-read-once.spec.ts',
   },
   {
+    packageName: 'test',
+    exportName: 'fakeIds',
+    field: 'seed',
+    provedIn: 'packages/test/test/fake-ids.spec.ts',
+  },
+  {
     packageName: 'wire',
     exportName: 'wire',
     field: 'signal, onBuildFailure',
