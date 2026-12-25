@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { homeOf, instanceIDOf, runFolderOf } from '@better-effect/zf-model';
+import { homeOf, instanceIDOf, runFolderOf, valueOp } from '@better-effect/zf-model';
 import type { DirectorState, SerialLock } from '@better-effect/zf-model';
 import type { GitPort, Log } from '@better-effect/zf-ports';
 import type { RunFiles } from '@better-effect/zf-state';
@@ -17,11 +17,14 @@ import {
 } from '@better-effect/zf-worktrees';
 import type {
   AsidePrune,
+  MergedRule,
   PatchSink,
   ScratchPruneEnd,
   StandingOf,
   TidyNoter,
+  WorkedFolders,
 } from '@better-effect/zf-worktrees';
+import { tailKey } from './finish-tail.ts';
 import type { WiringContext } from './loop-context.ts';
 import { sinkFactoryOf } from './wiring-scratch-patch.ts';
 import type { PruneCounts } from './housekeeping.ts';
@@ -40,6 +43,9 @@ export interface StartPruneInput {
   readonly note?: TidyNoter;
   readonly lockLight?: boolean;
   readonly aside?: AsidePrune;
+  readonly merged?: MergedRule;
+  readonly worked?: WorkedFolders;
+  readonly keepChanges?: ReadonlySet<string>;
 }
 
 export function liveWorktreePaths(state: DirectorState): ReadonlySet<string> {
@@ -59,6 +65,7 @@ export function pruneAtStart(input: StartPruneInput): Op<PruneCounts> {
       standing: input.standing,
       lock: input.lock,
       ...(input.note === undefined ? {} : { note: input.note }),
+      ...(input.merged === undefined ? {} : { merged: input.merged }),
       ...(input.lockLight === true ? { lockLight: true } : {}),
       ...(remoteBranches === undefined ? {} : { remoteBranches }),
     };
@@ -66,6 +73,7 @@ export function pruneAtStart(input: StartPruneInput): Op<PruneCounts> {
       pruneLeftovers(input.git, scope, {
         root: input.root,
         keep,
+        worked: input.worked,
         ...(input.aside === undefined ? {} : { aside: input.aside }),
       }),
     );
@@ -76,6 +84,8 @@ export function pruneAtStart(input: StartPruneInput): Op<PruneCounts> {
         keep,
         legacyRoot: input.legacyRoot,
         sinkOf: input.sinkOf,
+        worked: input.worked,
+        keepChanges: input.keepChanges,
       }),
     );
     for (const each of [...issues, ...rooms]) {
@@ -86,13 +96,23 @@ export function pruneAtStart(input: StartPruneInput): Op<PruneCounts> {
     }
     for (const each of scratches) logScratchEnd(input.log, each);
     const removed = [...issues, ...rooms, ...scratches.filter((each) => each.kind === 'removed')];
-    for (const each of removed) {
-      noteTidy(scope, { path: each.path, outcome: 'removed', why: 'it held no work' });
-    }
+    for (const each of removed) noteRemoved(scope, each);
     return {
       worktrees: issues.length + rooms.length,
       scratch: scratches.filter((each) => each.kind === 'removed').length,
     };
+  });
+}
+
+function noteRemoved(
+  scope: { readonly note?: TidyNoter },
+  each: { readonly path: string; readonly why: string; readonly merged?: boolean },
+): void {
+  noteTidy(scope, {
+    path: each.path,
+    outcome: 'removed',
+    why: each.why,
+    ...(each.merged === true ? { merged: true } : {}),
   });
 }
 
@@ -131,6 +151,10 @@ export function standingOf(c: WiringContext, files: RunFiles): StandingOf {
   });
 }
 
+function tailAware(c: WiringContext, standing: StandingOf): StandingOf {
+  return (runID) => (c.memory.tasks.has(tailKey(runID)) ? valueOp('live') : standing(runID));
+}
+
 export function startPruneOf(c: WiringContext, files: RunFiles): StartPruneInput {
   const { mainClone, config } = c.plan;
   return {
@@ -139,7 +163,7 @@ export function startPruneOf(c: WiringContext, files: RunFiles): StartPruneInput
     log: c.deps.log,
     state: c.cell.get(),
     instance: instanceOf(c),
-    standing: standingOf(c, files),
+    standing: tailAware(c, standingOf(c, files)),
     root: worktreesRootOf(mainClone, config.worktreesFolder),
     legacyRoot: path.join(c.commonDir, config.scratchFolder),
     sinkOf: sinkFactoryOf(files, {

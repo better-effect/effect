@@ -45,6 +45,7 @@ import { claimWalkIn } from './cli-config-claim-walk.ts';
 import { finishPoolIn } from './cli-config-finish.ts';
 import { gateExecutorIn } from './cli-config-gate-executor.ts';
 import { faultsIn } from './cli-config-faults.ts';
+import { cleanupIn } from './cli-config-cleanup.ts';
 import { finishTailIn } from './cli-config-tail.ts';
 import { gateReuseIn } from './cli-config-gate-reuse.ts';
 import { generatorsIn } from './cli-config-generators.ts';
@@ -262,6 +263,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...finishTailIn(root, problems),
     ...finishPoolIn(root, problems),
     ...faultsIn(root, problems),
+    ...cleanupIn(root, problems),
     ...detachedJobsIn(root, problems),
     intake: intakeConfigOf(root, problems),
     ...prepareAheadIn(root, problems),

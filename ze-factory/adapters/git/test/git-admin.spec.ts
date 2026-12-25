@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { op, run } from '@better-effect/kernel';
 import type { GitError } from '@better-effect/zf-model';
-import { ADMIN_CHECK_MS, adminTools } from '../src/git-admin.ts';
+import { ADMIN_CHECK_MS, adminTools, listedAdminsOf } from '../src/git-admin.ts';
 import type { GitCall } from '../src/git-call.ts';
 
 interface World {
@@ -62,7 +62,7 @@ async function adminOf(tools: ReturnType<typeof toolsOf>, folder: string) {
   return result.kind === 'ok' ? path.basename(result.value ?? 'none') : 'failed';
 }
 
-describe('git admin folder: unit tests generated from this BDD description: Given a main clone that lists one worktree and a git that prints the git folder of a worktree, When the adapter asks for the git folder of a folder many times, Then the folder that git printed and the main clone lists is checked once and reused for 30 seconds, it is checked again after that time and after the adapter forgets the folder, a folder that the main clone does not list gives nothing and asks git nothing, and an answer that fails or names another folder is never kept (GADM-01)', () => {
+describe('git admin folder: unit tests generated from this BDD description: Given a main clone that lists one worktree and a git that prints the git folder of a worktree, When the adapter asks for the git folder of a folder many times, Then the folder that git printed and the main clone lists is checked once and reused for 30 seconds, it is checked again after that time and after the adapter forgets the folder, a folder that the main clone does not list gives nothing and asks git nothing, and an answer that fails or names another folder is never kept (GADM-01), and one read of the main clone gives the git folder of every worktree with no git call (GADM-06, GADM-07)', () => {
   const held: { world: World | undefined } = { world: undefined };
   const worldNow = (): World => {
     held.world ??= worldOf();
@@ -130,5 +130,28 @@ describe('git admin folder: unit tests generated from this BDD description: Give
     world.answer.stdout = `${world.admin}\n`;
     expect(await adminOf(tools, world.tree)).toBe('tree');
     expect(world.calls).toHaveLength(3);
+  });
+
+  it('[GADM-06] one read gives the git folder of each listed worktree (valid)', () => {
+    const world = worldNow();
+    const second = path.join(world.main, '.git', 'worktrees', 'second');
+    mkdirSync(second);
+    writeFileSync(path.join(second, 'gitdir'), '/work/second/.git\n');
+    expect(listedAdminsOf(path.join(world.main, '.git'))).toStrictEqual(
+      new Map([
+        [world.tree, world.admin],
+        ['/work/second', second],
+      ]),
+    );
+  });
+
+  it('[GADM-07] a folder that two git folders name, a broken pointer and a clone with no worktree give no entry (invalid, exceptional)', () => {
+    const world = worldNow();
+    const root = path.join(world.main, '.git', 'worktrees');
+    mkdirSync(path.join(root, 'copy'));
+    writeFileSync(path.join(root, 'copy', 'gitdir'), `${path.join(world.tree, '.git')}\n`);
+    mkdirSync(path.join(root, 'empty'));
+    expect(listedAdminsOf(path.join(world.main, '.git')).size).toBe(0);
+    expect(listedAdminsOf(path.join(world.root, 'none')).size).toBe(0);
   });
 });

@@ -214,6 +214,16 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
       inv('diffWorking', [cwd, paths], () => ok(diffText(seed.diffWorking, 'working'))),
     operationIn: (cwd) =>
       inv('operationIn', [cwd], () => ok(seed.operations?.[cwd] ?? seed.operation)),
+    adminDirs: () =>
+      inv('adminDirs', [], () =>
+        ok(
+          new Map(
+            Object.entries(seed.admins ?? {}).flatMap(([folder, admin]) =>
+              admin === null ? [] : [[folder, admin] as const],
+            ),
+          ),
+        ),
+      ),
     adminDir: (folder) =>
       inv('adminDir', [folder], () => {
         const seeded = seed.admins?.[folder];
@@ -370,6 +380,8 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
     readWorktreeMark: (path) => inv('readWorktreeMark', [path], () => ok(marks.get(path))),
     readWorktreeInstance: (path) =>
       inv('readWorktreeInstance', [path], () => ok(instances.get(path))),
+    workedFolders: () =>
+      inv('workedFolders', [], () => ok((path) => (seed.processes?.[path] ?? []).length > 0)),
     processesIn: (path) => inv('processesIn', [path], () => ok(seed.processes?.[path] ?? [])),
     removeWorktree: (path, force) =>
       inv('removeWorktree', [path, force], () => {

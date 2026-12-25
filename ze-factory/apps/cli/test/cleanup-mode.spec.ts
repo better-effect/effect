@@ -9,13 +9,14 @@ import {
   fakeGit,
   sampleConfig,
   sampleFlags,
+  samplePull,
   SAMPLE_MAIN_CLONE,
   sampleState,
 } from '@better-effect/zf-testkit';
 import { parseFlags } from '../src/cli.ts';
 import type { ContributeEnd } from '../src/cli.ts';
 import { cleanupLine } from '../src/cleanup-mode.ts';
-import { filesOf, started, USER_HOME, WITH_CONFIG } from './support/start-rig.ts';
+import { CONFIG_FILE, filesOf, started, USER_HOME, WITH_CONFIG } from './support/start-rig.ts';
 import type { Started } from './support/start-rig.ts';
 
 const ROOT = `${SAMPLE_MAIN_CLONE}/.worktrees`;
@@ -37,6 +38,35 @@ function endOf(found: Started): ContributeEnd {
     : unreachable(`expected an end, got ${found.result.kind}`);
 }
 
+const MAIN_SHA = 'b'.repeat(40);
+const MERGED_TIME = '2026-12-20T10:00:00Z';
+
+function mergedGitOf(): ReturnType<typeof fakeGit> {
+  return fakeGit({
+    commonDir: `${SAMPLE_MAIN_CLONE}/.git`,
+    worktrees: [
+      { path: SAMPLE_MAIN_CLONE, head: MAIN_SHA, branch: 'main' },
+      { path: CLEAN, head: HEAD, branch: 'issue-12' },
+    ],
+    marks: { [CLEAN]: RUN },
+    instances: { [CLEAN]: INSTANCE },
+    remote: { 'origin/main': MAIN_SHA },
+    mergeBases: { [`${CLEAN}|${MAIN_SHA}`]: 'c'.repeat(40) },
+    ranges: { [`${CLEAN} origin/main..HEAD`]: 2 },
+  });
+}
+
+const MERGED_WORLD = Object.freeze({
+  pulls: [
+    samplePull(9, {
+      branch: 'issue-12',
+      state: 'merged',
+      closedAt: MERGED_TIME,
+      mergedAt: MERGED_TIME,
+    }),
+  ],
+});
+
 function gitOf(): ReturnType<typeof fakeGit> {
   const paths = [CLEAN, DIRTY, NO_MARK];
   return fakeGit({
@@ -56,20 +86,27 @@ async function cleanupRunOf(
   args: readonly string[],
   git: ReturnType<typeof fakeGit>,
   holder = false,
+  over: Pick<NonNullable<Parameters<typeof started>[2]>, 'world'> & {
+    readonly texts?: Readonly<Record<string, string>>;
+  } = {},
 ): Promise<Started> {
-  const files = filesOf();
+  const files = filesOf(over.texts);
   await finished(files.state.write(sampleState({ slots: [] })));
   const folder = runFolderOf(`${SAMPLE_MAIN_CLONE}/.git`, sampleConfig().scratchFolder, RUN);
   await finished(files.runs.write(folder, RUN_FILES.ended, endedText(RUN, '2026-12-21T11:00:00Z')));
   if (holder) await finished(files.state.lock());
-  return started([...WITH_CONFIG, ...args], [], { files, git: () => git });
+  return started([...WITH_CONFIG, ...args], [], {
+    files,
+    git: () => git,
+    ...(over.world === undefined ? {} : { world: over.world }),
+  });
 }
 
 function removals(git: ReturnType<typeof fakeGit>): readonly unknown[] {
   return git.calls.filter((call) => call.method === 'removeWorktree').map((call) => call.args);
 }
 
-describe('cleanup flag: unit tests generated from this BDD description: Given pnpm contribute with --cleanup and with --cleanup --apply, When it parses the flags and runs the cleanup alone, Then --cleanup lists what the cleanup would remove and what it keeps with the reason and removes nothing, --apply removes only the owned, ended, clean and pushed worktrees with a plain remove, --apply refuses to run beside a running director, --apply alone and --cleanup with another mode or a run flag are usage errors, and a missing state file is a refusal that changes nothing (ADCF-01 to ADCF-07)', () => {
+describe('cleanup flag: unit tests generated from this BDD description: Given pnpm contribute with --cleanup and with --cleanup --apply, When it parses the flags and runs the cleanup alone, Then --cleanup lists what the cleanup would remove and what it keeps with the reason and removes nothing, --apply removes only the owned, ended, clean and pushed worktrees with a plain remove, --apply refuses to run beside a running director, --apply alone and --cleanup with another mode or a run flag are usage errors, and a missing state file is a refusal that changes nothing (ADCF-01 to ADCF-07), and a worktree with merged work is listed with its proof, unless the config key cleanup.removeMerged is off (ADCF-08, ADCF-09)', () => {
   it('[ADCF-01] --cleanup and --cleanup --apply parse into Flags (valid)', () => {
     expect(parseFlags(['--cleanup'])).toStrictEqual({
       kind: 'ok',
@@ -128,6 +165,28 @@ describe('cleanup flag: unit tests generated from this BDD description: Given pn
     });
     expect(endOf(found)).toStrictEqual({ kind: 'done', code: 1 });
     expect(git.calls.map((call) => call.method)).not.toContain('worktrees');
+  });
+
+  it('[ADCF-08] --cleanup lists a worktree with merged work with the proof that it used, asks the tracker with the login of the state, and removes nothing (valid)', async () => {
+    const git = mergedGitOf();
+    const found = await cleanupRunOf(['--cleanup'], git, false, { world: MERGED_WORLD });
+    expect(found.prompter.said.join('\n')).toMatch(
+      new RegExp(`would remove\t${CLEAN}\t.*pull request #9 is merged`, 'u'),
+    );
+    expect(found.trusted.at(-1)).toContain(sampleState({}).login);
+    expect(removals(git)).toStrictEqual([]);
+  });
+
+  it('[ADCF-09] with cleanup.removeMerged off the same worktree is kept as unpushed and no tracker is made (invalid)', async () => {
+    const git = mergedGitOf();
+    const config = JSON.stringify({ ...sampleConfig(), cleanup: { removeMerged: false } });
+    const found = await cleanupRunOf(['--cleanup', '--apply'], git, false, {
+      world: MERGED_WORLD,
+      texts: { [CONFIG_FILE]: config },
+    });
+    expect(found.prompter.said.join('\n')).toContain(`kept-unpushed\t${CLEAN}`);
+    expect(found.trusted).toStrictEqual([]);
+    expect(removals(git)).toStrictEqual([]);
   });
 
   it('[ADCF-07] a git error while the cleanup lists the worktrees is reported and nothing is removed (exceptional)', async () => {

@@ -55,7 +55,7 @@ Spec: `ze-factory/domain/director/test/health-director.spec.ts`. HLB-40 and HLB-
 | HLB-41 | With no limit in the config the same drain takes longer than 31 minutes                                 | control  | The same incident                                                       |
 | HLB-42 | A self update holds free slots for at most 11 minutes and ends no run                                   | held     | The same incident                                                       |
 | HLB-50 | A generator that fails with the same output runs at most 2 times in one run                             | asserted | One generator failed 4 times with the same output in one run.           |
-| HLB-60 | 56 removable worktrees among 240 are gone after 10 passes of 25                                         | asserted | The cleanup examined 25 worktrees in each pass and removed almost none. |
-| HLB-61 | An empty scratch worktree whose run ended more than 1 hour ago is removed in the first round            | held     | The same incident                                                       |
+| HLB-60 | 56 removable worktrees among 240 are gone after 5 passes of 50                                          | asserted | The cleanup examined 25 worktrees in each pass and removed almost none. |
+| HLB-61 | An empty scratch worktree whose run ended more than 1 hour ago is removed in the first round            | asserted | The same incident                                                       |
 | HLB-70 | One timeout of `git ls-remote`, `git merge-base` or `git fetch` does not end a green hand-off as failed | asserted | One timeout of `git rev-list` ended a run of 34 minutes as failed.      |
 | HLB-71 | One timeout of `git rev-list`, `git rev-parse` or `git status` does not end a green hand-off as failed  | asserted | The same incident                                                       |

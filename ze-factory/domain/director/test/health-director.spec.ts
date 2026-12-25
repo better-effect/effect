@@ -33,6 +33,7 @@ import { drive, TEXTS } from './support/drive.ts';
 import { generatorRounds } from './support/generator-rounds.ts';
 import { repoConfig, repoFaults } from './support/repo-faults.ts';
 import { done, quietSteps } from './support/quiet-steps.ts';
+import { SCRATCH_TREE, scratchRound } from './support/scratch-round.ts';
 
 const MINUTE_MS = 60_000;
 const ROOT = '/main/.worktrees';
@@ -124,6 +125,8 @@ function cleanupOf(removable: ReadonlySet<string>) {
     },
     writeList: () => done(undefined),
     listFile: '/home/kept-worktrees.txt',
+    admins: () => done(new Map<string, string>()),
+    foreign: () => done<string | undefined>(undefined),
     fingerprint: (entry) => done(entry.path),
     live: () => new Set<string>(),
   };
@@ -163,14 +166,14 @@ describe('health of the director: unit tests generated from this BDD description
     expect(events.filter((event) => event.event === 'generate-stuck')).toHaveLength(1);
   });
 
-  it('[HLB-60] 56 removable worktrees among 240 are all gone after 10 passes of 25, wherever they stand in the list (valid)', async () => {
+  it('[HLB-60] 56 removable worktrees among 240 are all gone after 5 passes of 50, wherever they stand in the list (valid)', async () => {
     const every = Math.floor(CANDIDATES / REMOVABLE);
     const removable = new Set(
       Array.from({ length: REMOVABLE }, (_, at) => `${ROOT}/red-${String(1000 + at * every)}`),
     );
     const { standing, step } = cleanupOf(removable);
     const passes = Math.ceil(CANDIDATES / CLEANUP_PASS_LIMIT);
-    expect(passes).toBe(10);
+    expect(passes).toBe(5);
     for (let pass = 0; pass < passes; pass += 1) {
       await run(step({ now: pass * MINUTE_MS, limit: CLEANUP_PASS_LIMIT }));
     }
@@ -178,9 +181,13 @@ describe('health of the director: unit tests generated from this BDD description
     expect(standing.size).toBe(CANDIDATES - REMOVABLE);
   });
 
-  it.todo(
-    '[HLB-61] an empty scratch worktree whose run ended more than 1 hour ago is removed in the first round (waits for the lane clonehealth)',
-  );
+  it('[HLB-61] an empty scratch worktree whose run ended more than 1 hour ago is removed in the first round, and a younger one stays (valid, invalid)', async () => {
+    const candidates = CANDIDATES;
+    expect(await scratchRound({ candidates, endedMinutesAgo: 61 })).toStrictEqual([
+      [SCRATCH_TREE, false],
+    ]);
+    expect(await scratchRound({ candidates, endedMinutesAgo: 59 })).toStrictEqual([]);
+  });
 
   it.each([undefined, 'remoteHead', 'mergeBase', 'fetch'] as const)(
     '[HLB-70] one timeout of the git call %s does not end a green hand-off as failed (exceptional)',

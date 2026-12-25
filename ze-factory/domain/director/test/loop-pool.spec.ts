@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { op, run } from '@better-effect/kernel';
-import { StateError, serialLock } from '@better-effect/zf-model';
+import { RUN_FILES, StateError, runFolderOf, serialLock } from '@better-effect/zf-model';
 import type { RoomPoolConfig } from '@better-effect/zf-model';
 import { memoryFolder } from '@better-effect/zf-state/testkit';
 import { sampleConfig, sampleKnowledge, sampleState } from '@better-effect/zf-testkit';
@@ -9,7 +9,9 @@ import type { LoopContext, LoopMemory, WiringContext } from '../src/loop-context
 import { launchPool } from '../src/loop-pool.ts';
 import type { PoolEntry, PoolReport } from '../src/pool-state.ts';
 import type { Steps } from '../src/steps.ts';
+import { tailKey } from '../src/finish-tail.ts';
 import { cleanupPortsOf } from '../src/wiring-housekeeping.ts';
+import { startPruneOf } from '../src/wiring-leftovers.ts';
 import { poolPortsOf, roomPoolStepOf, takeRoomOf } from '../src/wiring-pool.ts';
 import { testDeps, testHeavy } from './support/context.ts';
 import { quietSteps } from './support/quiet-steps.ts';
@@ -91,7 +93,7 @@ function entryOf(): PoolEntry {
 const quietStep: Steps['roomPool'] = () =>
   op('fake-pool-pass')(async () => Promise.resolve(REPORT));
 
-describe('loop pool: unit tests generated from this BDD description: Given a loop context with a room pool config and a step that makes the rooms, When the loop launches the pool at a tick, Then the pass starts as a task beside the slots only when it is due and no pass runs, a stop signal, a dry run, a hold, a missing key or a missing step starts nothing, a pool with the size 0 runs until it is empty, a step that fails is said as pool-pass-failed, and the wiring gives claims the pool only with a size above 0, queues the heavy steps in the background as the slot pool, and the cleanup counts a room as live (ZLP-01 to ZLP-06)', () => {
+describe('loop pool: unit tests generated from this BDD description: Given a loop context with a room pool config and a step that makes the rooms, When the loop launches the pool at a tick, Then the pass starts as a task beside the slots only when it is due and no pass runs, a stop signal, a dry run, a hold, a missing key or a missing step starts nothing, a pool with the size 0 runs until it is empty, a step that fails is said as pool-pass-failed, and the wiring gives claims the pool only with a size above 0, queues the heavy steps in the background as the slot pool, and the cleanup counts a room as live (ZLP-01 to ZLP-06) and an ended run whose tail is not done as live (ZLP-07)', () => {
   it('[ZLP-01] the pass starts when due, not again within everySeconds, and again after it (valid)', async () => {
     const context = contextOf({ step: quietStep });
     const memory = newMemory();
@@ -181,5 +183,18 @@ describe('loop pool: unit tests generated from this BDD description: Given a loo
     expect(ports.live().has(PATH)).toBe(true);
     c.memory.pool.entries.delete(entry.mark);
     expect(ports.live().has(PATH)).toBe(false);
+  });
+
+  it('[ZLP-07] an ended run whose tail still removes its scratch worktrees counts as live for the cleanup, and as ended after the tail (valid, invalid)', async () => {
+    const c = wiringOf(testDeps(), 2);
+    const runID = 'octo/mbp/mbp-worker-1@20261221T100000Z';
+    const folder = runFolderOf(c.commonDir, c.plan.config.scratchFolder, runID);
+    const files = memoryFolder({ [`${folder}/${RUN_FILES.ended}`]: `${runID}\n` });
+    const { standing } = startPruneOf(c, files);
+    const idle = op('tail')(async () => Promise.resolve(undefined));
+    c.memory.tasks.set(tailKey(runID), { done: run(idle), abort: () => undefined });
+    expect(await run(standing(runID))).toMatchObject({ kind: 'ok', value: 'live' });
+    c.memory.tasks.delete(tailKey(runID));
+    expect(await run(standing(runID))).toMatchObject({ kind: 'ok', value: 'ended' });
   });
 });

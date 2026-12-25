@@ -31,11 +31,16 @@ function realOr(target: string): string {
   return real.kind === 'ok' ? real.value : path.resolve(target);
 }
 
-function pointersTo(common: string, folder: string): readonly string[] {
+interface Pointer {
+  readonly dir: string;
+  readonly folder: string;
+}
+
+function pointersIn(common: string): readonly Pointer[] {
   const root = path.join(common, WORKTREES_FOLDER);
   const listed = listEntries(root);
   if (listed.kind !== 'ok') return [];
-  const found: string[] = [];
+  const found: Pointer[] = [];
   for (const entry of listed.value) {
     if (entry.kind !== 'directory') continue;
     const dir = path.join(root, entry.name);
@@ -43,10 +48,25 @@ function pointersTo(common: string, folder: string): readonly string[] {
     if (text.kind !== 'ok') continue;
     const target = trimmed(text.value);
     const named = path.resolve(dir, target);
-    if (path.basename(named) === '.git' && realOr(path.dirname(named)) === folder) {
-      found.push(dir);
-    }
+    if (path.basename(named) === '.git') found.push({ dir, folder: path.dirname(named) });
   }
+  return found;
+}
+
+function pointersTo(common: string, folder: string): readonly string[] {
+  return pointersIn(common)
+    .filter((pointer) => realOr(pointer.folder) === folder)
+    .map((pointer) => pointer.dir);
+}
+
+export function listedAdminsOf(common: string): ReadonlyMap<string, string> {
+  const found = new Map<string, string>();
+  const twice = new Set<string>();
+  for (const { dir, folder } of pointersIn(common)) {
+    if (found.has(folder)) twice.add(folder);
+    found.set(folder, dir);
+  }
+  for (const folder of twice) found.delete(folder);
   return found;
 }
 

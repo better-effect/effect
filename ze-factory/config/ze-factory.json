@@ -209,6 +209,7 @@
     "requeueSeconds": 60,
     "generateTries": 3
   },
+  "cleanup": { "removeMerged": true },
   "startChecks": { "limitSeconds": 60, "fetchSeconds": 180, "telemetrySeconds": 90, "retries": 1 },
   "ghBudget": {
     "cacheEntries": 1000,
