@@ -35,7 +35,10 @@ interface Rig {
   readonly tokens: { reads: number };
 }
 
-function rigOf(replies: readonly Reply[], options: { on?: boolean; token?: boolean } = {}): Rig {
+function rigOf(
+  replies: readonly Reply[],
+  options: { on?: boolean; token?: boolean; rotates?: boolean } = {},
+): Rig {
   const left = [...replies];
   const requests: HTTPRequest[] = [];
   const spawned: ExecInput[] = [];
@@ -47,6 +50,7 @@ function rigOf(replies: readonly Reply[], options: { on?: boolean; token?: boole
   };
   const exec = httpExec(inner, {
     enabled: () => options.on ?? true,
+    rotates: () => options.rotates ?? false,
     token: () => {
       tokens.reads += 1;
       return async () => Promise.resolve(options.token === false ? err(down) : ok(TOKEN));
@@ -258,5 +262,12 @@ describe('the GitHub client in the process: unit tests generated from this BDD d
     expect((await both).map((each) => each.kind)).toStrictEqual(['ok', 'ok']);
     expect(rig.spawned).toHaveLength(2);
     expect(rig.requests).toStrictEqual([]);
+  });
+
+  it('[GHC-20] a login whose token changes is asked for its token at each call (valid)', async () => {
+    const rig = rigOf([answer(200, {}), answer(200, {})], { rotates: true });
+    await gh(rig, ['api', ISSUE]);
+    await gh(rig, ['api', ISSUE]);
+    expect(rig.tokens.reads).toBe(2);
   });
 });

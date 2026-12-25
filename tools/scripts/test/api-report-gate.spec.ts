@@ -58,6 +58,7 @@ const API_REPORT_SOURCES: string[] = [
   '{workspaceRoot}/tools/scripts/api-report-error.ts',
   '{workspaceRoot}/tools/scripts/api-report-settings.ts',
   '{workspaceRoot}/tools/scripts/airlocks/api-report-io.ts',
+  '{workspaceRoot}/tools/scripts/changed-lint-public.ts',
   '{workspaceRoot}/packages/tools/io/src/**/*',
   '{workspaceRoot}/packages/core/package.json',
   '{workspaceRoot}/packages/core/src/**/*',

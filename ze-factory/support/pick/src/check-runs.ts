@@ -1,3 +1,5 @@
+import { accessOf } from './gh-access.ts';
+import type { GhAccess } from './gh-access.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { Cache } from './cache.ts';
@@ -26,7 +28,7 @@ export function checkRunsDone(
   repository: string,
   sha: string,
   cache: Cache,
-  token: string,
+  access: GhAccess,
   gh: GhOptions = {},
 ): Op<string, GhFailure> {
   return op<{ errors: GhFailure }>('checks-done')(async (ctx) => {
@@ -39,7 +41,7 @@ export function checkRunsDone(
           '--jq',
           CHECK_FIELDS,
         ],
-        { token, ...gh },
+        { ...accessOf(access), ...gh },
       ),
     );
     const statuses = out
