@@ -42,6 +42,32 @@ const EFFECT_LOCK = [
   'packages: {}',
   'snapshots: {}',
 ].join('\n');
+const TRANSITIVE_LOCK = [
+  '---',
+  "lockfileVersion: '9.0'",
+  'importers:',
+  '  .:',
+  '    dependencies:',
+  '      foo:',
+  '        specifier: ^1.0.0',
+  '        version: 1.0.0',
+  'packages:',
+  '  foo@1.0.0:',
+  '    resolution: {integrity: sha512-x}',
+  '  effect@3.10.0:',
+  '    resolution: {integrity: sha512-x}',
+  'snapshots:',
+  '  foo@1.0.0:',
+  '    dependencies:',
+  '      effect: 3.10.0',
+  '  effect@3.10.0: {}',
+  '---',
+  "lockfileVersion: '9.0'",
+  'importers:',
+  '  .: {}',
+  'packages: {}',
+  'snapshots: {}',
+].join('\n');
 const CLEAN_PNPM = [
   '---',
   "lockfileVersion: '9.0'",
@@ -95,12 +121,14 @@ function memoryReader(
   };
 }
 
+interface InputOptions {
+  readonly allowListPath?: string;
+  readonly unreadable?: Readonly<Record<string, string>>;
+}
+
 function input(
   files: Readonly<Record<string, string>>,
-  options: {
-    readonly allowListPath?: string;
-    readonly unreadable?: Readonly<Record<string, string>>;
-  } = {},
+  options: InputOptions = {},
 ): EffectDenyInput {
   return {
     cwd: '/repo',
@@ -108,6 +136,38 @@ function input(
     today,
     read: memoryReader(files, options.unreadable).read,
   };
+}
+
+function acceptsClean(lockfile: string, text: string): void {
+  expect(runEffectDeny(input({ [`/repo/${lockfile}`]: text }))).toEqual({
+    code: ExitCode.OK,
+    lines: [`effect-deny: no Effect package in ${lockfile}`],
+  });
+}
+
+function failsAsUsage(
+  files: Readonly<Record<string, string>>,
+  options: InputOptions,
+  lines: readonly string[],
+): void {
+  expect(runEffectDeny(input(files, options))).toEqual({ code: ExitCode.USAGE, lines });
+}
+
+function rejectsLockfile(
+  files: Readonly<Record<string, string>>,
+  problem: string,
+  reads: readonly string[],
+): void {
+  const reader = memoryReader({ '/repo/effect-allow-list.json': '[]', ...files });
+  expect(
+    runEffectDeny({ cwd: '/repo', allowListPath: undefined, today, read: reader.read }),
+  ).toEqual({
+    code: ExitCode.USAGE,
+    lines: [
+      `effect-deny: cannot read lockfile ${problem}, so it cannot prove the project is free of Effect packages`,
+    ],
+  });
+  expect(reader.calls).toEqual(reads);
 }
 
 const dirs: string[] = [];
@@ -122,22 +182,19 @@ afterAll(() => {
 });
 
 describe('cli/check/effect-deny', () => {
-  it('[ED-01] reports direct and transitive Effect packages in chain order', () => {
+  it('[EDG-01] reports direct and transitive Effect packages in chain order', () => {
     expect(runEffectDeny(input({ '/repo/pnpm-lock.yaml': EFFECT_LOCK }))).toEqual({
       code: ExitCode.FINDINGS,
       lines: [ED_ERROR('@effect/platform@0.70.0'), ED_ERROR('foo@1.0.0 > effect@3.10.0')],
     });
   });
 
-  it.each([
-    [
-      'pnpm v9 with two documents',
-      'pnpm-lock.yaml',
-      CLEAN_PNPM,
-      'effect-deny: no Effect package in pnpm-lock.yaml',
-    ],
-    [
-      'npm v3',
+  it('[EDG-02] accepts a clean pnpm v9 lockfile with two documents', () => {
+    acceptsClean('pnpm-lock.yaml', CLEAN_PNPM);
+  });
+
+  it('[EDG-03] accepts a clean npm v3 lockfile', () => {
+    acceptsClean(
       'package-lock.json',
       JSON.stringify({
         lockfileVersion: 3,
@@ -146,22 +203,14 @@ describe('cli/check/effect-deny', () => {
           'node_modules/foo': { version: '1.0.0' },
         },
       }),
-      'effect-deny: no Effect package in package-lock.json',
-    ],
-    [
-      'yarn berry',
-      'yarn.lock',
-      '__metadata:\n  version: 8\n\n"foo@npm:1.0.0":\n  version: 1.0.0',
-      'effect-deny: no Effect package in yarn.lock',
-    ],
-  ] as const)('[ED-02] accepts a recognised clean lockfile (%s)', (_kind, lockfile, text, line) => {
-    expect(runEffectDeny(input({ [`/repo/${lockfile}`]: text }))).toEqual({
-      code: ExitCode.OK,
-      lines: [line],
-    });
+    );
   });
 
-  it('[ED-03] prints allowed warnings on every run while an unlisted package remains an error', () => {
+  it('[EDG-04] accepts a clean yarn berry lockfile', () => {
+    acceptsClean('yarn.lock', '__metadata:\n  version: 8\n\n"foo@npm:1.0.0":\n  version: 1.0.0');
+  });
+
+  it('[EDG-05] prints allowed warnings on every run while an unlisted package remains an error', () => {
     const run = input({
       '/repo/pnpm-lock.yaml': EFFECT_LOCK,
       '/repo/effect-allow-list.json': JSON.stringify([ENTRY_EFFECT]),
@@ -189,109 +238,110 @@ describe('cli/check/effect-deny', () => {
     });
   });
 
-  it('[ED-04] treats an expired entry as an error and a current entry as a warning', () => {
-    const platform = { ...ENTRY_PLATFORM, until: '2027-01-30' };
+  it('[EDG-06] treats an expired entry as an error and a current entry as a warning', () => {
+    const expired = { ...ENTRY_EFFECT, until: '2027-01-30' };
     expect(
       runEffectDeny(
         input({
           '/repo/pnpm-lock.yaml': EFFECT_LOCK,
-          '/repo/effect-allow-list.json': JSON.stringify([ENTRY_EFFECT, platform]),
+          '/repo/effect-allow-list.json': JSON.stringify([expired, ENTRY_PLATFORM]),
         }),
       ),
     ).toEqual({
       code: ExitCode.FINDINGS,
       lines: [
-        ED_WARNING('@effect/platform@0.70.0', '2027-01-30', platform.reason),
+        ED_WARNING('@effect/platform@0.70.0', '2027-01-31', ENTRY_PLATFORM.reason),
         'effect-deny: ERROR foo@1.0.0 > effect@3.10.0: the allow-list entry for effect expired on 2027-01-30. Remove the package, or set a new date and give a new reason.',
       ],
     });
   });
 
-  it.each([
-    [
-      'malformed allow-list',
+  it('[EDG-07] reports every error of a malformed allow-list', () => {
+    failsAsUsage(
       {
         '/repo/pnpm-lock.yaml': EFFECT_LOCK,
         '/repo/effect-allow-list.json':
           '[{"name":"","until":"bad","reason":""},{"name":"effect","reason":"ok"}]',
       },
-      undefined,
+      {},
       [
         'effect-deny: effect-allow-list.json: entry 0: "name" must be a non-empty string',
         'effect-deny: effect-allow-list.json: entry 0: "until" must be a date YYYY-MM-DD, got "bad"',
         'effect-deny: effect-allow-list.json: entry 0: "reason" must be a non-empty string',
         'effect-deny: effect-allow-list.json: entry 1: "until" must be a date YYYY-MM-DD, got nothing',
       ],
-    ],
-    [
-      'named allow-list missing',
-      { '/repo/pnpm-lock.yaml': CLEAN_PNPM },
-      'config/allow.json',
-      ['effect-deny: allow-list config/allow.json (from EFFECT_ALLOW_LIST) does not exist'],
-    ],
-    [
-      'named allow-list unreadable',
-      { '/repo/pnpm-lock.yaml': CLEAN_PNPM },
-      'config/allow.json',
-      ['effect-deny: cannot read allow-list config/allow.json: EACCES'],
-    ],
-    [
-      'default allow-list unreadable',
-      { '/repo/pnpm-lock.yaml': CLEAN_PNPM },
-      undefined,
-      ['effect-deny: cannot read allow-list effect-allow-list.json: EACCES'],
-    ],
-    [
-      'no lockfile',
-      {},
-      undefined,
-      [
-        'effect-deny: no lockfile in /repo (looked for pnpm-lock.yaml, package-lock.json, yarn.lock)',
-      ],
-    ],
-    [
-      'first lockfile unreadable',
-      {},
-      undefined,
-      [
-        'effect-deny: cannot read lockfile pnpm-lock.yaml: EISDIR, so it cannot prove the project is free of Effect packages',
-      ],
-    ],
-  ] as const)(
-    '[ED-05] fails closed on exceptional input (%s)',
-    (kind, files, allowListPath, lines) => {
-      let unreadable: Readonly<Record<string, string>> | undefined;
-      if (kind === 'named allow-list unreadable' || kind === 'default allow-list unreadable') {
-        unreadable = {
-          '/repo/config/allow.json': 'EACCES',
-          '/repo/effect-allow-list.json': 'EACCES',
-        };
-      } else if (kind === 'first lockfile unreadable') {
-        unreadable = { '/repo/pnpm-lock.yaml': 'EISDIR' };
-      }
-      const reader = memoryReader(files, unreadable);
-      expect(runEffectDeny({ cwd: '/repo', allowListPath, today, read: reader.read })).toEqual({
-        code: ExitCode.USAGE,
-        lines,
-      });
-    },
-  );
+    );
+  });
 
-  it('[ED-06] resolves default, relative and absolute allow-list paths without changing their diagnostic spelling', () => {
+  it('[EDG-08] fails when the named allow-list is missing', () => {
+    failsAsUsage({ '/repo/pnpm-lock.yaml': CLEAN_PNPM }, { allowListPath: 'config/allow.json' }, [
+      'effect-deny: allow-list config/allow.json (from EFFECT_ALLOW_LIST) does not exist',
+    ]);
+  });
+
+  it('[EDG-09] fails when the named allow-list is unreadable', () => {
+    failsAsUsage(
+      { '/repo/pnpm-lock.yaml': CLEAN_PNPM },
+      {
+        allowListPath: 'config/allow.json',
+        unreadable: { '/repo/config/allow.json': 'EACCES' },
+      },
+      ['effect-deny: cannot read allow-list config/allow.json: EACCES'],
+    );
+  });
+
+  it('[EDG-10] fails when the default allow-list is unreadable', () => {
+    failsAsUsage(
+      { '/repo/pnpm-lock.yaml': CLEAN_PNPM },
+      { unreadable: { '/repo/effect-allow-list.json': 'EACCES' } },
+      ['effect-deny: cannot read allow-list effect-allow-list.json: EACCES'],
+    );
+  });
+
+  it('[EDG-11] fails when the directory has no lockfile', () => {
+    failsAsUsage({}, {}, [
+      'effect-deny: no lockfile in /repo (looked for pnpm-lock.yaml, package-lock.json, yarn.lock)',
+    ]);
+  });
+
+  it('[EDG-12] fails when the first present lockfile is unreadable', () => {
+    failsAsUsage({}, { unreadable: { '/repo/pnpm-lock.yaml': 'EISDIR' } }, [
+      'effect-deny: cannot read lockfile pnpm-lock.yaml: EISDIR, so it cannot prove the project is free of Effect packages',
+    ]);
+  });
+
+  it('[EDG-13] resolves default, relative and absolute allow-list paths without changing their diagnostic spelling', () => {
+    const clean = {
+      code: ExitCode.OK,
+      lines: ['effect-deny: no Effect package in pnpm-lock.yaml'],
+    };
+    const missing = (spelling: string) => ({
+      code: ExitCode.USAGE,
+      lines: [`effect-deny: allow-list ${spelling} (from EFFECT_ALLOW_LIST) does not exist`],
+    });
     const cases = [
-      { allowListPath: undefined, expected: '/repo/effect-allow-list.json' },
-      { allowListPath: '', expected: '/repo/effect-allow-list.json' },
-      { allowListPath: 'config/allow.json', expected: '/repo/config/allow.json' },
-      { allowListPath: '/tmp/allow.json', expected: '/tmp/allow.json' },
-    ] as const;
-    for (const { allowListPath, expected } of cases) {
+      { allowListPath: undefined, file: '/repo/effect-allow-list.json', outcome: clean },
+      { allowListPath: '', file: '/repo/effect-allow-list.json', outcome: clean },
+      {
+        allowListPath: 'config/allow.json',
+        file: '/repo/config/allow.json',
+        outcome: missing('config/allow.json'),
+      },
+      {
+        allowListPath: '/tmp/allow.json',
+        file: '/tmp/allow.json',
+        outcome: missing('/tmp/allow.json'),
+      },
+    ];
+    for (const { allowListPath, file, outcome } of cases) {
       const reader = memoryReader({ '/repo/pnpm-lock.yaml': CLEAN_PNPM });
-      runEffectDeny({ cwd: '/repo', allowListPath, today, read: reader.read });
-      expect(reader.calls[0]).toBe(expected);
+      const actual = runEffectDeny({ cwd: '/repo', allowListPath, today, read: reader.read });
+      expect(actual).toEqual(outcome);
+      expect(reader.calls[0]).toBe(file);
     }
   });
 
-  it('[ED-07] checks only the first present lockfile in LOCKFILES order', () => {
+  it('[EDG-14] checks only the first present lockfile in LOCKFILES order', () => {
     const reader = memoryReader({
       '/repo/effect-allow-list.json': '[]',
       '/repo/pnpm-lock.yaml': CLEAN_PNPM,
@@ -307,41 +357,39 @@ describe('cli/check/effect-deny', () => {
     expect(reader.calls).toEqual(['/repo/effect-allow-list.json', '/repo/pnpm-lock.yaml']);
   });
 
-  it.each([
-    ['package-lock.json', '{', 'not valid JSON', undefined],
-    [
-      'pnpm-lock.yaml',
-      'hello world',
-      'document 1 has no top-level lockfileVersion',
-      '__metadata:\n  version: 8',
-    ],
-    [
-      'yarn.lock',
-      '__metadata:\n  version: 99',
-      '__metadata version 99 is not supported (4 to 8)',
-      undefined,
-    ],
-  ] as const)(
-    '[ED-08] reports the reason for an invalid selected lockfile (%s)',
-    (lockfile, text, reason, later) => {
-      const reader = memoryReader({
-        '/repo/effect-allow-list.json': '[]',
-        [`/repo/${lockfile}`]: text,
-        ...(later !== undefined ? { '/repo/yarn.lock': later } : {}),
-      });
-      expect(
-        runEffectDeny({ cwd: '/repo', allowListPath: undefined, today, read: reader.read }),
-      ).toEqual({
-        code: ExitCode.USAGE,
-        lines: [
-          `effect-deny: cannot read lockfile ${lockfile}: ${reason}, so it cannot prove the project is free of Effect packages`,
-        ],
-      });
-      expect(reader.calls).toEqual(['/repo/effect-allow-list.json', `/repo/${lockfile}`]);
-    },
-  );
+  it('[EDG-15] reports why the selected npm lockfile is invalid', () => {
+    rejectsLockfile({ '/repo/package-lock.json': '{' }, 'package-lock.json: not valid JSON', [
+      '/repo/effect-allow-list.json',
+      '/repo/pnpm-lock.yaml',
+      '/repo/package-lock.json',
+    ]);
+  });
 
-  it('[ED-09] runs a copied committed bundle with plain node outside the checkout', () => {
+  it('[EDG-16] reports why the selected pnpm lockfile is invalid and tries no later lockfile', () => {
+    rejectsLockfile(
+      {
+        '/repo/pnpm-lock.yaml': 'hello world',
+        '/repo/yarn.lock': '__metadata:\n  version: 8',
+      },
+      'pnpm-lock.yaml: document 1 has no top-level lockfileVersion',
+      ['/repo/effect-allow-list.json', '/repo/pnpm-lock.yaml'],
+    );
+  });
+
+  it('[EDG-17] reports why the selected yarn lockfile is invalid', () => {
+    rejectsLockfile(
+      { '/repo/yarn.lock': '__metadata:\n  version: 99' },
+      'yarn.lock: __metadata version 99 is not supported (4 to 8)',
+      [
+        '/repo/effect-allow-list.json',
+        '/repo/pnpm-lock.yaml',
+        '/repo/package-lock.json',
+        '/repo/yarn.lock',
+      ],
+    );
+  });
+
+  it('[EDG-18] runs a copied committed bundle with plain node outside the checkout', () => {
     const gateDir = tempDir();
     const cwd = tempDir();
     const bundle = path.join(gateDir, 'effect-deny.mjs');
@@ -359,9 +407,10 @@ describe('cli/check/effect-deny', () => {
     ]);
   });
 
-  it('[ED-10] runs the committed bundle from the repository root with no default allow-list', () => {
+  it('[EDG-19] runs the committed bundle from the repository root with no default allow-list', () => {
     const cwd = path.resolve(import.meta.dirname, '../../..');
-    expect(() => lstatSync(path.join(cwd, 'effect-allow-list.json'))).toThrow();
+    const defaultList = path.join(cwd, 'effect-allow-list.json');
+    expect(lstatSync(defaultList, { throwIfNoEntry: false })).toBeUndefined();
     const result = spawnSync(process.execPath, [BUNDLE], {
       cwd,
       env: { PATH: process.env['PATH'] ?? '' },
@@ -371,7 +420,7 @@ describe('cli/check/effect-deny', () => {
     expect(result.stdout).toBe('effect-deny: no Effect package in pnpm-lock.yaml\n');
   });
 
-  it('[ED-11] matches an npm alias by its real package name, not the alias', () => {
+  it('[EDG-20] matches an npm alias by its real package name, not the alias', () => {
     const aliasLock = JSON.stringify({
       lockfileVersion: 3,
       packages: {
@@ -403,7 +452,7 @@ describe('cli/check/effect-deny', () => {
     });
   });
 
-  it('[ED-12] reports an unreadable default allow-list directory', () => {
+  it('[EDG-21] reports an unreadable default allow-list directory', () => {
     const cwd = tempDir();
     writeFileSync(path.join(cwd, 'pnpm-lock.yaml'), CLEAN_PNPM);
     const allowDir = path.join(cwd, 'effect-allow-list.json');
@@ -419,13 +468,12 @@ describe('cli/check/effect-deny', () => {
     );
   });
 
-  it('[ED-13] renders a line break in a reason as a visible escape in plain-node output', () => {
+  it('[EDG-22] renders a line break in a reason as a visible escape in plain-node output', () => {
     const cwd = tempDir();
-    writeFileSync(path.join(cwd, 'pnpm-lock.yaml'), EFFECT_LOCK);
+    writeFileSync(path.join(cwd, 'pnpm-lock.yaml'), TRANSITIVE_LOCK);
     writeFileSync(
       path.join(cwd, 'named.json'),
       JSON.stringify([
-        { name: '@effect/platform', until: '9999-12-31', reason: 'migration\nbilling service' },
         { name: 'effect', until: '9999-12-31', reason: 'migration\nbilling service' },
       ]),
     );
@@ -435,13 +483,15 @@ describe('cli/check/effect-deny', () => {
       encoding: 'utf8',
     });
     expect(result.status).toBe(0);
-    expect(result.stdout.trimEnd().split('\n')).toEqual([
-      ED_WARNING('@effect/platform@0.70.0', '9999-12-31', 'migration\\u000abilling service'),
-      ED_WARNING('foo@1.0.0 > effect@3.10.0', '9999-12-31', 'migration\\u000abilling service'),
-    ]);
+    const warning = ED_WARNING(
+      'foo@1.0.0 > effect@3.10.0',
+      '9999-12-31',
+      'migration\\u000abilling service',
+    );
+    expect(result.stdout).toBe(`${warning}\n`);
   });
 
-  it('[ED-14] escapes a control character in a named allow-list path', () => {
+  it('[EDG-23] escapes a control character in a named allow-list path', () => {
     expect(
       runEffectDeny(
         input({ '/repo/pnpm-lock.yaml': CLEAN_PNPM }, { allowListPath: 'bad\tlist.json' }),
@@ -454,7 +504,7 @@ describe('cli/check/effect-deny', () => {
     });
   });
 
-  it('[ED-15] reads input properties through a proxy once and in the declared order', () => {
+  it('[EDG-24] reads input properties through a proxy once and in the declared order', () => {
     const seen: string[] = [];
     const base: EffectDenyInput = {
       cwd: '/repo',
@@ -479,7 +529,7 @@ describe('cli/check/effect-deny', () => {
     expect(seen).toEqual(['cwd']);
   });
 
-  it('[ED-16] reports the name of a throwing input getter without stringifying its value', () => {
+  it('[EDG-25] reports the name of a throwing input getter without stringifying its value', () => {
     const hostile: EffectDenyInput = Object.defineProperty(
       {
         cwd: '/repo',
@@ -496,7 +546,7 @@ describe('cli/check/effect-deny', () => {
     });
   });
 
-  it('[ED-17] snapshots changing input getters once before reading files', () => {
+  it('[EDG-26] snapshots changing input getters once before reading files', () => {
     const reads = { cwd: 0, allowListPath: 0, today: 0, read: 0 };
     const hostile: EffectDenyInput = Object.defineProperties(
       {

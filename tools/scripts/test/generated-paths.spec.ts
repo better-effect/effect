@@ -40,6 +40,7 @@ const REAL_PATTERNS: readonly string[] = [
   '/packages/*/tsconfig.lib.json',
   'packages/*/docs/*.md',
   'docs/agent-guide/llms-migration.txt',
+  'tools/gates/effect-deny.mjs',
 ];
 const SAMPLE_PATHS: readonly string[] = [
   'docs/migration/exports/core.md',
@@ -52,6 +53,7 @@ const SAMPLE_PATHS: readonly string[] = [
   'packages/core/tsconfig.lib.json',
   'packages/cache/docs/memo.md',
   'docs/agent-guide/llms-migration.txt',
+  'tools/gates/effect-deny.mjs',
 ];
 const temporary: string[] = [];
 const captured = useConsoleCapture();

@@ -73,7 +73,7 @@ function imports(file: string): readonly string[] {
 }
 
 describe('cli/effect-deny bundle', () => {
-  it('[EB-01] fresh and committed bundles import only node modules', () => {
+  it('[EDB-01] fresh and committed bundles import only node modules', () => {
     const fresh = buildFreshBundle();
     for (const file of [fresh, BUNDLE]) {
       const specifiers = imports(file);
@@ -82,7 +82,7 @@ describe('cli/effect-deny bundle', () => {
     }
   });
 
-  it('[EB-02] the committed bundle matches a fresh build', () => {
+  it('[EDB-02] the committed bundle matches a fresh build', () => {
     const fresh = buildFreshBundle();
     const same = readFileSync(fresh).equals(readFileSync(BUNDLE));
     expect(
@@ -91,7 +91,7 @@ describe('cli/effect-deny bundle', () => {
     ).toBe(true);
   });
 
-  it('[EB-03] the Nx target uses the pinned local esbuild options and does not cache', () => {
+  it('[EDB-03] the Nx target uses the pinned local esbuild options and does not cache', () => {
     const target = targetConfig();
     expect(target?.executor).toBe('nx:run-commands');
     expect(target?.cache).toBe(false);
@@ -100,7 +100,7 @@ describe('cli/effect-deny bundle', () => {
     );
   });
 
-  it('[EB-04] marks the generated bundle and its formatting exception with this spec as the gate', () => {
+  it('[EDB-04] marks the generated bundle and its formatting exception with this spec as the gate', () => {
     const attributes = readFileSync(path.join(ROOT, '.gitattributes'), 'utf8');
     const line = attributes
       .split('\n')
