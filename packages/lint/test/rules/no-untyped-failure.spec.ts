@@ -285,13 +285,6 @@ describe('[no-untyped-failure][DL-452] the rule reports an op whose declared fai
     ]);
   });
 
-  it('[NUF-30] a name that does not resolve is not reported, because the compiler reports it', () => {
-    const member = "export const load = op<{ errors: Missing }>('load')(async () => 1);";
-    const union = "export const load = op<{ errors: NotFound | Missing }>('load')(async () => 1);";
-    const spec = "export const load = op<Missing>('load')(async () => 1);";
-    expect([member, union, spec].map((body) => reportsOf(lint(body)))).toStrictEqual([[], [], []]);
-  });
-
   it('[NUF-31] [regression] an op reached through a namespace import is reported', () => {
     const body = lines(
       "import * as core from '@better-effect/core';",
@@ -310,5 +303,14 @@ describe('[no-untyped-failure][DL-452] the rule reports an op whose declared fai
     expect(reportsOf(lint(body))).toStrictEqual([
       reportOf({ line: 2, column: 24, name: 'load', declared: 'any' }),
     ]);
+  });
+});
+
+describe('[no-untyped-failure] a failure type that does not resolve', () => {
+  it('[NUF-30] a name that does not resolve is not reported, because the compiler reports it', () => {
+    const member = "export const load = op<{ errors: Missing }>('load')(async () => 1);";
+    const union = "export const load = op<{ errors: NotFound | Missing }>('load')(async () => 1);";
+    const spec = "export const load = op<Missing>('load')(async () => 1);";
+    expect([member, union, spec].map((body) => reportsOf(lint(body)))).toStrictEqual([[], [], []]);
   });
 });
