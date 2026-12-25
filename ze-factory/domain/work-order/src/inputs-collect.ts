@@ -39,6 +39,7 @@ export interface CollectInput {
   readonly branch: string;
   readonly questionQueue: number;
   readonly questionCache?: QuestionCache;
+  readonly questionWaitMs?: number;
 }
 
 function readLog(tracker: PullRequestPort, run: number): Op<string> {
@@ -168,7 +169,12 @@ export function collectInputs(
           logs: readLogs(tracker, input),
           diff: diffAndBranch(git, input),
           linked: linkedOf(tracker, input),
-          nextQuestion: nextQuestionText(tracker, input.questionQueue, input.questionCache),
+          nextQuestion: nextQuestionText(
+            tracker,
+            input.questionQueue,
+            input.questionCache,
+            input.questionWaitMs,
+          ),
           threads: wantsThreads(input.state, pull) ? threadsText(tracker, pull) : none,
           history: wantsHistory(input.state)
             ? historyText(tracker, input.snapshot.issue.number)

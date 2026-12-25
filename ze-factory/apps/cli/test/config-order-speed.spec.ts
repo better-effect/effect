@@ -14,7 +14,7 @@ function messageOf(patch: Record<string, unknown>): string | undefined {
 
 const DEFAULT = { nextQuestionCacheMs: 0, upfrontScratch: true };
 
-describe('config key orderSpeed: unit tests generated from this BDD description: Given the text of a config file with or without the key orderSpeed, When the start decodes the config, Then a missing key leaves the section out, a missing field gives its default (no question cache, the upfront scratch on), the values are kept with no ceiling on the milliseconds, a negative, fractional or non-number time names orderSpeed.nextQuestionCacheMs, a flag that is no boolean names orderSpeed.upfrontScratch, a section that is no object names orderSpeed, and wrong fields are named in one line (CFOS-01 to CFOS-06), and the list lazyRoomHarnesses is kept when it names harness ids once each and is refused by name in any other case (CFOS-07, CFOS-08), and prepareSteps is kept for the two review states of code with known steps and is refused by name in any other case (CFOS-09, CFOS-10)', () => {
+describe('config key orderSpeed: unit tests generated from this BDD description: Given the text of a config file with or without the key orderSpeed, When the start decodes the config, Then a missing key leaves the section out, a missing field gives its default (no question cache, the upfront scratch on), the values are kept with no ceiling on the milliseconds, a negative, fractional or non-number time names orderSpeed.nextQuestionCacheMs, a flag that is no boolean names orderSpeed.upfrontScratch, a section that is no object names orderSpeed, and wrong fields are named in one line (CFOS-01 to CFOS-06), and the list lazyRoomHarnesses is kept when it names harness ids once each and is refused by name in any other case (CFOS-07, CFOS-08), and prepareSteps is kept for the two review states of code with known steps and is refused by name in any other case (CFOS-09, CFOS-10), and nextQuestionWaitMs is kept as a whole number of 0 or more (CFOS-11, CFOS-12)', () => {
   it('[CFOS-01] a config with no orderSpeed key has no orderSpeed, and an empty section gives the defaults (valid)', () => {
     expect(speedOf({})).toBeUndefined();
     expect(speedOf({ orderSpeed: {} })).toStrictEqual(DEFAULT);
@@ -106,5 +106,22 @@ describe('config key orderSpeed: unit tests generated from this BDD description:
     expect(messageOf({ orderSpeed: { nextQuestionCacheMs: -3, upfrontScratch: 'x' } })).toBe(
       'the config file has no valid orderSpeed.nextQuestionCacheMs, orderSpeed.upfrontScratch',
     );
+  });
+
+  it('[CFOS-11] a wait for the next question is kept, also 0, and a missing one leaves the field out (valid)', () => {
+    for (const nextQuestionWaitMs of [0, 3000]) {
+      expect(speedOf({ orderSpeed: { nextQuestionWaitMs } })).toStrictEqual({
+        ...DEFAULT,
+        nextQuestionWaitMs,
+      });
+    }
+  });
+
+  it('[CFOS-12] a wait that is negative, fractional or no number is refused with orderSpeed.nextQuestionWaitMs named (invalid)', () => {
+    for (const nextQuestionWaitMs of [-1, 1.5, '3000', null]) {
+      expect(messageOf({ orderSpeed: { nextQuestionWaitMs } })).toBe(
+        'the config file has no valid orderSpeed.nextQuestionWaitMs',
+      );
+    }
   });
 });

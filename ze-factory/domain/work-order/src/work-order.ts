@@ -11,7 +11,7 @@ import type {
   WorkOrder,
 } from '@better-effect/zf-model';
 import { collectInputs } from './inputs-collect.ts';
-import { questionCacheOf } from './next-question.ts';
+import { questionCacheOf, questionWaitOf } from './next-question.ts';
 import { DIFF_FILE, INPUTS_FOLDER, writeInputs } from './inputs.ts';
 import type { InputFile } from './inputs.ts';
 import { MEASURE_STATES } from './measure-kit.ts';
@@ -184,6 +184,7 @@ function collectOf(context: PrepareContext, input: Collecting): Collect {
     branch: input.branch,
     questionQueue: context.questionQueue,
     ...questionCacheOf(context),
+    ...questionWaitOf(context),
   });
 }
 

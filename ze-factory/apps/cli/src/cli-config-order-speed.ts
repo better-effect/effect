@@ -26,6 +26,18 @@ function millisecondsIn(source: Record<string, unknown>, problems: string[]): nu
   return found ?? DEFAULT_ORDER_SPEED[key];
 }
 
+function questionWaitIn(
+  source: Record<string, unknown>,
+  problems: string[],
+): Pick<OrderSpeedConfig, 'nextQuestionWaitMs'> {
+  const key = 'nextQuestionWaitMs';
+  if (!Object.hasOwn(source, key)) return {};
+  const nextQuestionWaitMs = wholeIn(source, key, 0, 0);
+  if (nextQuestionWaitMs !== undefined) return { nextQuestionWaitMs };
+  problems.push(`${KEY}.${key}`);
+  return {};
+}
+
 function lazyRoomIn(
   source: Record<string, unknown>,
   problems: string[],
@@ -60,6 +72,7 @@ export function orderSpeedIn(
     orderSpeed: {
       nextQuestionCacheMs: millisecondsIn(section, problems),
       upfrontScratch: flagIn(section, 'upfrontScratch', problems),
+      ...questionWaitIn(section, problems),
       ...lazyRoomIn(section, problems),
       ...prepareStepsIn(section, problems),
     },

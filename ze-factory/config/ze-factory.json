@@ -198,6 +198,7 @@
   "sandboxWorkOrders": false,
   "permissionPrompts": { "graceSeconds": 0 },
   "orderSpeed": {
+    "nextQuestionWaitMs": 3000,
     "lazyRoomHarnesses": ["claude", "grok"],
     "prepareSteps": { "code-review": [], "red-review": ["install", "build-lint"] }
   },

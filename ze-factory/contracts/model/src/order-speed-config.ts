@@ -3,6 +3,7 @@ import type { HarnessID } from './model.ts';
 export interface OrderSpeedConfig {
   readonly nextQuestionCacheMs: number;
   readonly upfrontScratch: boolean;
+  readonly nextQuestionWaitMs?: number;
   readonly lazyRoomHarnesses?: readonly HarnessID[];
   readonly prepareSteps?: Readonly<Record<string, readonly string[]>>;
 }
