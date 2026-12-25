@@ -80,17 +80,18 @@
     "maxAgeMinutes": 180,
     "minFreeGb": 40
   },
-  "flow": { "maxOpenPrs": 0, "softOpenPrs": 0, "planBuffer": 0 },
+  "flow": { "maxOpenPrs": 0, "softOpenPrs": 0, "planBuffer": 0, "latestFirst": true },
   "changeFeed": { "enabled": false, "everySeconds": 15, "maxAgeSeconds": 600 },
   "stall": {
     "afterMinutes": 10,
     "maxRuns": 2,
     "withoutLimit": true,
-    "rootsFirst": false,
-    "unblock": { "enabled": false, "perPass": 0 },
+    "rootsFirst": true,
+    "unblock": { "enabled": true, "perPass": 0 },
     "ownerWaits": 20
   },
   "prLines": { "everyMinutes": 15 },
+  "stageViews": { "perPass": 0 },
   "jobTasks": {
     "sweep": "ai-sdlc/tasks/run-a-sweep.md",
     "watch": "ai-sdlc/tasks/watch-the-team.md",
