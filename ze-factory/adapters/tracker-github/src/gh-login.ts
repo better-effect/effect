@@ -42,6 +42,7 @@ export interface GhLogin {
   readonly use: (config: GithubConfig | undefined) => void;
   readonly named: () => boolean;
   readonly inProcess: () => boolean;
+  readonly writesInProcess: () => boolean;
   readonly token: () => Op<string, TrackerError>;
   readonly wrap: (inner: Exec) => Exec;
   readonly rotates: () => boolean;
@@ -205,6 +206,7 @@ export function ghLogin(input: GhLoginInput): GhLogin {
   let actsFor: ActsFor = {};
   let kept = '';
   let http = false;
+  let httpWrites = false;
   const userToken = (): Op<string, TrackerError> =>
     op<{ errors: TrackerError }>('gh-login')(async (ctx) => {
       if (source === undefined) return ctx.use(fallback());
@@ -230,12 +232,14 @@ export function ghLogin(input: GhLoginInput): GhLogin {
   return {
     use: (config) => {
       http = config?.client === 'http';
+      httpWrites = config?.writes === 'http';
       actsFor = config?.actsFor ?? {};
       if (!sameApp(app, config)) app = appSide(input, config);
       useUser(sourceOf(config));
     },
     named: () => app !== undefined || source !== undefined,
     inProcess: () => http,
+    writesInProcess: () => httpWrites,
     rotates: () => app !== undefined,
     token: () => app?.login.token() ?? userToken(),
     actor: () => app?.login.actor(),
