@@ -8750,7 +8750,7 @@ Dropped proposal: `explicit-concurrency` (asked every `all` call to state `concu
 
 | Rule | Tier | Severity | Needs | Fix | Flags | Why (cites) | Fix text |
 |---|---|---|---|---|---|---|---|
-| `@better-effect/no-suspicious-duration` | 1 | warn | syntax | suggestion | A numeric literal below `minMs` (default 50, but not 0) given to a millisecond parameter: `sleep`, `timeout`, `delay`, `maxDelay`, `base`, `ttl`, `window`, `idleTtl`, `maxWait`, `exponential({ base })`. | Durations are millisecond numbers only (D-21). `timeout(op, 30)` is almost always "30 seconds" written by someone used to a duration type. (D-21, S-core-44, S-schedule-04) | Rewrite as `30_000` (suggestion). |
+| `@better-effect/no-suspicious-duration` | 1 | warn | syntax | suggestion | A numeric literal below `minimum` (default 50, but not 0) given to a millisecond parameter: `sleep`, `timeout`, `delay`, `maxDelay`, `base`, `ttl`, `window`, `idleTtl`, `maxWait`, `exponential({ base })`. | Durations are millisecond numbers only (D-21). `timeout(op, 30)` is almost always "30 seconds" written by someone used to a duration type. (D-21, S-core-44, S-schedule-04) | Rewrite as `30_000` (suggestion). |
 
 #### Wiring and dependencies
 
@@ -8893,7 +8893,7 @@ The upstream tooling rows that point here, from the ledgers: `packages/tools/doc
 3. `no-ambient-clock` is noisy in code that is not an op body. The rule only looks inside bodies that are the callback of `op(...)`. Source type: our analysis. Question: also flag helpers called from ops?
 4. Rules cannot see through dynamic calls (an op stored in a map, a `use` passed as a callback). Treat the plugin as a net, not a proof. Source type: AST limits.
 5. `no-throw-in-op` and `no-instanceof-failure` both look at `NamedError` subclasses; with `syntax-subset` they see classes imported from the same file or package only. Source type: our analysis.
-6. Duration literals under 50 ms are legitimate in tests (`sleep(10)` under `fakeClock`). Suggest `minMs: 0` for test files. Source type: S-test-10.
+6. Duration literals under 50 ms are legitimate in tests (`sleep(10)` under `fakeClock`). Suggest `minimum: 0` for test files. Source type: S-test-10.
 7. The rule count is a cost: every rule needs docs, a test file and a place in "Tooling". Tier 2 should earn its place from the pilot's findings. Source type: our analysis (D-37 rationale).
 
 ## Use these instead
