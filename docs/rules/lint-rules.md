@@ -259,8 +259,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Convert the generator by hand and apply the extra step to the resulting `op`; see `#generators`
 - An inner generator or pipeline is not converted yet
   - Fix: Keep this call as it is, because the inner one is rewritten first, then run `better-effect check --fix` again
-- The spec of this op depends on a callee that is not an op yet
-  - Fix: Convert the callee first, then run `better-effect check --fix` again; see `#generators`
+- The spec of this op waits on a callee that is not an op yet: {{callees}}
+  - Fix: Run `better-effect check --fix` again; a callee that this report still names after that run never becomes an op, so write it as an `op` by hand and give a callback parameter its `Op` type; see `#generators`
 - The op context destructures a member the body never reads, or a member that hides a name of an enclosing scope
   - Fix: Drop the members the body never reads, and give a member that hides an outer name (a nested op inside an op) a fresh name such as `use2`; see `#generators`
 
@@ -274,6 +274,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Remove `{{name}}` from the import
 - `{{api}}` has no automatic migration
   - Fix: Rewrite `{{api}}` by hand; see `#{{anchor}}`
+- `{{api}}` has no automatic migration
+  - Fix: Rewrite `{{api}}` by hand with the replacement of `{{module}}`: {{replacement}}; see `#{{anchor}}`
 - `{{api}}` has no automatic migration
   - Fix: Rewrite it by hand: build one module-level `wire(map)` and run each op with `run(op, deps)` over the deps it builds (DL-221); see `#runtime-lazy`
 - The effect module `{{module}}` has no automatic path ({{fate}})
@@ -627,7 +629,7 @@ Severity: error. Autofix: none. Presets: none.
 Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
 
 - Work is started outside the structured scope (`queueMicrotask`, `setTimeout` or `setImmediate` callbacks that call ops, `void run(...)`), so nobody waits for it or cancels it
-  - Fix: Use `s.spawn` inside a scope
+  - Fix: Use `waitUntil(op)` on the op context so the app owns the work; where no op context exists, give `run` a `waitUntil` sink
 
 ## no-duplicate-error-name
 
@@ -1282,6 +1284,8 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 
 - `{{name}}` can be returned by an airlock `classify` and does not declare `transient`, so nobody has decided whether the call may be repeated
   - Fix: Declare `readonly transient = true` in the class when a repeat is safe and may succeed, else `readonly transient = false`
+- The deadlock or serialization failure `{{name}}` has `transient = true`, so each airlock that classifies into it retries it by default, and an airlock that wraps one SQL statement would repeat one statement of a lost transaction
+  - Fix: Declare `readonly transient = false` in `{{name}}`, and name it in the `retryOnError` of the airlock that wraps the whole transaction, as in `retryOnError: ['{{name}}']`
 
 ## unwrap-at-edges
 

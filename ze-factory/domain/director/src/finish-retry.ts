@@ -13,7 +13,9 @@ export function noteFinishWait(
   until?: number,
 ): void {
   const before = memory.finishRetry.get(slot);
-  const wait = before === undefined ? FIRST_WAIT_MS : Math.min(before.wait * 2, LONGEST_WAIT_MS);
+  const grown = until === undefined ? 2 : 1;
+  const wait =
+    before === undefined ? FIRST_WAIT_MS : Math.min(before.wait * grown, LONGEST_WAIT_MS);
   memory.finishRetry.set(slot, { at: Math.max(now + wait, until ?? 0), wait });
 }
 

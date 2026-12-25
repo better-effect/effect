@@ -26,6 +26,7 @@ async function counted(run: Partial<RunRecord>, beatFails = false): Promise<Coun
                 : { kind: 'beaten' as const, leaseUntil: '2026-12-18T10:30:00Z' },
             );
           },
+          hold: (work) => work,
           ownership: () => (beatFails ? 'unknown' : 'verified'),
           stop: () => undefined,
         };

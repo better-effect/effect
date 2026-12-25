@@ -21,6 +21,7 @@ import { healMainClone } from '@better-effect/zf-worktrees';
 import { prepareOrder, answerRequests } from '@better-effect/zf-work-order';
 import { standStepOf } from './wiring-stand.ts';
 import { selfUpdateSignal } from './self-update.ts';
+import { codeCheckOf } from './self-update-check.ts';
 import { watchSlot } from './watch-slot.ts';
 import type { SlotView } from './watch-slot.ts';
 import { memoryOf, runViewOf } from './watch.ts';
@@ -44,7 +45,7 @@ import { housekeepingOf } from './wiring-housekeeping.ts';
 import { finishDepsOf, orderOfRun } from './wiring-finish.ts';
 import { recoverTailsOf } from './wiring-tail.ts';
 import { postHoldEscalationOf, probeHoldOf } from './wiring-holds.ts';
-import { endAllRetiringRooms } from './wiring-leftovers.ts';
+import { endAllRetiringRooms } from './wiring-rooms-end.ts';
 import { plannedPlaceFor } from './wiring-planned.ts';
 import { prepareAheadStepOf } from './wiring-ahead.ts';
 import { sessionChecksOf } from './session-checks.ts';
@@ -176,7 +177,10 @@ export function stepsOf(c: WiringContext): Steps {
     endAll: (input) => endAllRetiringRooms(c, endAll(stop, input)),
     standOnBase: stand,
     healMainClone: heal,
-    prepareOrder: (input) => prepareOrder(prepareContextOf(c, input), input.claimed),
+    prepareOrder: (input) => {
+      c.memory.heldRuns.add(input.claimed.runId);
+      return prepareOrder(prepareContextOf(c, input), input.claimed);
+    },
     answerRequests: (input) =>
       op<{ errors: StateError }>('wiring-answer-requests')(async (ctx) => {
         const record = c.cell.get().slots.find((each) => each.slot === input.slot);
@@ -205,6 +209,7 @@ export function stepsOf(c: WiringContext): Steps {
     finishRun: (input) => finishRun(finish, input),
     tickJobs: tickJobsOf(jobPorts),
     selfUpdateDue: () => valueOp(selfUpdateSignal(c.plan, c.cell.get())),
+    checkNewCode: codeCheckOf(c),
     probeHold: probeHoldOf(c),
     postHoldEscalation: postHoldEscalationOf(c),
     housekeeping: housekeepingOf(c, files),
