@@ -99,12 +99,12 @@ function rulesAt(tier: string, index: number): Readonly<Record<string, RuleEntry
 
 describe('user preset tiers', () => {
   it('[TN-01] configs holds the six tiers and no typed', () => {
-    expect(Object.keys(configs).toSorted()).toEqual(TIERS);
+    expect(Object.keys(configs).toSorted()).toStrictEqual(TIERS);
     expect(Object.keys(configs)).not.toContain('typed');
   });
 
   it('[TN-02] presets holds the six tiers and no internal', () => {
-    expect(Object.keys(presets).toSorted()).toEqual(TIERS);
+    expect(Object.keys(presets).toSorted()).toStrictEqual(TIERS);
   });
 
   it('[TN-03] recommended-type-checked repeats every recommended rule and adds the type rows of recommended', () => {
@@ -160,8 +160,8 @@ describe('user preset tiers', () => {
 
   it('[TN-07] a row that lists adopt is in adopt at warn', () => {
     const result: RuleMap = buildPresets([rowWith('adopt-only-row', ['adopt'])]);
-    expect(result['adopt']).toEqual({ [full('adopt-only-row')]: 'warn' });
-    expect(result['recommended']).toEqual({});
+    expect(result['adopt']).toStrictEqual({ [full('adopt-only-row')]: 'warn' });
+    expect(result['recommended']).toStrictEqual({});
   });
 
   it('[TN-08] a row that names the retired preset typed is left out of every preset (invalid)', () => {
@@ -181,7 +181,7 @@ describe('user preset tiers', () => {
   });
 
   it('[TN-10][regression] the oxlint files and OXLINT_PRESET_FILES are unchanged (exceptional: adopt and the type-checked tiers have no oxlint file)', () => {
-    expect(OXLINT_PRESET_FILES).toEqual(['recommended', 'migrate-from-effect']);
+    expect(OXLINT_PRESET_FILES).toStrictEqual(['recommended', 'migrate-from-effect']);
     for (const name of OXLINT_PRESET_FILES) {
       const shipped = readFileSync(path.join(PACKAGE_ROOT, `presets/oxlint/${name}.json`), 'utf8');
       expect(shipped, name).toBe(renderOxlintPreset(name));
@@ -197,7 +197,7 @@ describe('user preset tiers', () => {
   });
 
   it('[TN-12] the plugin configs hold the six tier keys and no typed or all', () => {
-    expect(Object.keys(plugin.configs).toSorted()).toEqual(TIERS);
+    expect(Object.keys(plugin.configs).toSorted()).toStrictEqual(TIERS);
   });
 
   it('[TN-13][regression] recommended, strict, migrate-from-effect and adopt hold neither promise rule, and no oxlint render names them', () => {

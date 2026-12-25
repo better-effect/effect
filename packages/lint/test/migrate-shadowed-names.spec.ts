@@ -222,7 +222,7 @@ describe('migrate rules and shadowed names', () => {
     it(`[SHN-01] ${rule} reports without a fix when ${name} is shadowed`, () => {
       const code = fileOf(name, `export const sample = (start: number) => ${call};`);
 
-      expect(migrated(rule, code)).toEqual({ output: code, reported: true });
+      expect(migrated(rule, code)).toStrictEqual({ output: code, reported: true });
     });
 
     it(`[SHN-02] [regression] ${rule} writes the imported ${name} when it is visible`, () => {
@@ -236,7 +236,7 @@ describe('migrate rules and shadowed names', () => {
     it(`[SHN-03] ${rule} reports without a fix when a callback parameter shadows ${name}`, () => {
       const code = fileOf(name, body('start'));
 
-      expect(migrated(rule, code)).toEqual({ output: code, reported: true });
+      expect(migrated(rule, code)).toStrictEqual({ output: code, reported: true });
     });
 
     it(`[SHN-04] [regression] ${rule} writes the imported ${name} next to another parameter`, () => {
@@ -259,13 +259,13 @@ describe('migrate rules and shadowed names', () => {
       'export const sample = Effect.gen(function* () { const start = yield* program; return start; });',
     );
 
-    expect(migrated('migrate-gen', code)).toEqual({ output: code, reported: true });
+    expect(migrated('migrate-gen', code)).toStrictEqual({ output: code, reported: true });
   });
 
   it('[SHN-07] a fix that ends inside a function whose parameter shadows the name is withheld', () => {
     const code = runtimeFileOf('start');
 
-    expect(migrated('migrate-services', code)).toEqual({ output: code, reported: true });
+    expect(migrated('migrate-services', code)).toStrictEqual({ output: code, reported: true });
   });
 
   it('[SHN-08] [regression] a fix that ends inside a function with another parameter is written', () => {
@@ -278,7 +278,7 @@ describe('migrate rules and shadowed names', () => {
     it(`[SHN-09] ${rule} reports without a fix when ${title} and the name is shadowed`, () => {
       const code = fileOf(name, body);
 
-      expect(migrated(rule, code)).toEqual({ output: code, reported: true });
+      expect(migrated(rule, code)).toStrictEqual({ output: code, reported: true });
     });
   }
 
@@ -297,7 +297,7 @@ describe('migrate rules and shadowed names', () => {
     it(`[SHN-11] ${rule} reports without a fix when ${title} also holds the shadowed name`, () => {
       const code = fileOf(name, body);
 
-      expect(migrated(rule, code)).toEqual({ output: code, reported: true });
+      expect(migrated(rule, code)).toStrictEqual({ output: code, reported: true });
     });
   }
 
@@ -306,7 +306,7 @@ describe('migrate rules and shadowed names', () => {
       fileOf('run', 'export const sample = (start: number) => Effect.runPromiseExit(program);'),
     );
 
-    expect(migrated('migrate-run', code)).toEqual({ output: code, reported: true });
+    expect(migrated('migrate-run', code)).toStrictEqual({ output: code, reported: true });
   });
 
   it('[SHN-13] [regression] a visible name with a letter outside ASCII is written', () => {
@@ -320,7 +320,10 @@ describe('migrate rules and shadowed names', () => {
   it('[SHN-14] a shadowed call after a spread withholds the fix', () => {
     const code = fileOf('causeOf', spreadBody('start'));
 
-    expect(migrated('migrate-error-handling', code)).toEqual({ output: code, reported: true });
+    expect(migrated('migrate-error-handling', code)).toStrictEqual({
+      output: code,
+      reported: true,
+    });
   });
 
   it('[SHN-15] [regression] a visible call after a spread is written', () => {
@@ -332,13 +335,19 @@ describe('migrate rules and shadowed names', () => {
   it('[SHN-16] identical callbacks in the operand and handler cannot share one copy', () => {
     const code = fileOf('causeOf', twinBody('start'));
 
-    expect(migrated('migrate-error-handling', code)).toEqual({ output: code, reported: true });
+    expect(migrated('migrate-error-handling', code)).toStrictEqual({
+      output: code,
+      reported: true,
+    });
   });
 
   it('[SHN-17] quoted source cannot stand for an unchanged callback', () => {
     const code = fileOf('causeOf', QUOTED_BODY);
 
-    expect(migrated('migrate-error-handling', code)).toEqual({ output: code, reported: true });
+    expect(migrated('migrate-error-handling', code)).toStrictEqual({
+      output: code,
+      reported: true,
+    });
   });
 
   it('[SHN-18] [regression] a rewritten handler callback with another parameter keeps the fix', () => {
@@ -373,7 +382,10 @@ describe('migrate rules and shadowed names', () => {
     it(`[SHN-21] a handler with the parameter ${name} is no copy of a handler with the shadowed name`, () => {
       const code = fileOf('op', handlersBody('start', name));
 
-      expect(migrated('migrate-error-handling', code)).toEqual({ output: code, reported: true });
+      expect(migrated('migrate-error-handling', code)).toStrictEqual({
+        output: code,
+        reported: true,
+      });
     });
   }
 
@@ -408,7 +420,10 @@ describe('migrate rules and shadowed names', () => {
   it('[SHN-25] [regression] a rewritten method whose parameter shadows the name withholds the fix', () => {
     const code = fileOf('causeOf', methodBody('start'));
 
-    expect(migrated('migrate-error-handling', code)).toEqual({ output: code, reported: true });
+    expect(migrated('migrate-error-handling', code)).toStrictEqual({
+      output: code,
+      reported: true,
+    });
   });
 
   it('[SHN-26] [regression] a rewritten method with another parameter keeps the fix', () => {
@@ -423,7 +438,10 @@ describe('migrate rules and shadowed names', () => {
     it(`[SHN-27] [regression] a longer name whose end overlaps a shadowing function that ends in ${end} withholds the fix`, () => {
       const code = fileOf('causeOf', overlapBody('start', end));
 
-      expect(migrated('migrate-error-handling', code)).toEqual({ output: code, reported: true });
+      expect(migrated('migrate-error-handling', code)).toStrictEqual({
+        output: code,
+        reported: true,
+      });
     });
   }
 
@@ -439,7 +457,10 @@ describe('migrate rules and shadowed names', () => {
     it(`[SHN-29] a handler with the escaped parameter ${second} is no copy of a handler with ${first}`, () => {
       const code = fileOf('op', handlersBody(first, second));
 
-      expect(migrated('migrate-error-handling', code)).toEqual({ output: code, reported: true });
+      expect(migrated('migrate-error-handling', code)).toStrictEqual({
+        output: code,
+        reported: true,
+      });
     });
 
     it(`[SHN-30] [regression] a rewritten handler with another parameter keeps the fix beside ${second}`, () => {
@@ -453,7 +474,10 @@ describe('migrate rules and shadowed names', () => {
     it(`[SHN-31] a handler with the return type ${returned} is no copy of a handler with the shadowed name`, () => {
       const code = fileOf('op', handlersBody('start', `(other): ${returned}`));
 
-      expect(migrated('migrate-error-handling', code)).toEqual({ output: code, reported: true });
+      expect(migrated('migrate-error-handling', code)).toStrictEqual({
+        output: code,
+        reported: true,
+      });
     });
 
     it(`[SHN-32] [regression] a rewritten handler with another parameter keeps the fix beside the return type ${returned}`, () => {
@@ -469,7 +493,10 @@ describe('migrate rules and shadowed names after a comment or typeof', () => {
     it(`[SHN-33] [regression] a shadowing handler below the line comment "${comment}" withholds the fix`, () => {
       const code = fileOf('op', handlersBody(commented(comment, 'start'), 'other'));
 
-      expect(migrated('migrate-error-handling', code)).toEqual({ output: code, reported: true });
+      expect(migrated('migrate-error-handling', code)).toStrictEqual({
+        output: code,
+        reported: true,
+      });
     });
   }
 
@@ -483,7 +510,10 @@ describe('migrate rules and shadowed names after a comment or typeof', () => {
     it(`[SHN-35] [regression] a rewritten operand of typeof withholds the fix: ${operand}`, () => {
       const code = fileOf('causeOf', typeofBody(operand));
 
-      expect(migrated('migrate-error-handling', code)).toEqual({ output: code, reported: true });
+      expect(migrated('migrate-error-handling', code)).toStrictEqual({
+        output: code,
+        reported: true,
+      });
     });
   }
 

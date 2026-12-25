@@ -346,7 +346,7 @@ describe('type flags on real TypeScript types', () => {
 
   for (const [name, answer] of Object.entries(EXPECTED)) {
     it(`[TF-01] the tests and helpers answer for the real type of ${name}`, () => {
-      expect(answerOf(CHECKER, sampleOf(samples, name))).toEqual(answer);
+      expect(answerOf(CHECKER, sampleOf(samples, name))).toStrictEqual(answer);
     });
   }
 
@@ -367,14 +367,14 @@ describe('type flags with other flag numbers', () => {
   it('[TF-05] the answers hold with the flag numbers of TypeScript 6.0.3', () => {
     const stubs = stubsFor(TYPESCRIPT_6_0_3);
 
-    expect(answersOf(stubs.checker, stubs.samples)).toEqual(EXPECTED);
+    expect(answersOf(stubs.checker, stubs.samples)).toStrictEqual(EXPECTED);
   });
 
   for (const seed of SEEDS) {
     it(`[TF-06] the answers hold with the flag numbers shuffled by seed ${String(seed)}`, () => {
       const stubs = stubsFor(scrambled(seed));
 
-      expect(answersOf(stubs.checker, stubs.samples)).toEqual(EXPECTED);
+      expect(answersOf(stubs.checker, stubs.samples)).toStrictEqual(EXPECTED);
     });
   }
 });
@@ -384,7 +384,9 @@ describe('type flags on a checker that cannot answer', () => {
     it(`[TF-07] without ${getter} only that test is missing`, () => {
       const { checker } = stubsFor(TYPESCRIPT_6_0_3, [getter]);
 
-      expect(GETTERS.filter((other) => typeTestOf(checker, other) === undefined)).toEqual([getter]);
+      expect(GETTERS.filter((other) => typeTestOf(checker, other) === undefined)).toStrictEqual([
+        getter,
+      ]);
     });
 
     it(`[TF-08] a known type of ${getter} without numeric flags gives no test`, () => {
@@ -398,7 +400,9 @@ describe('type flags on a checker that cannot answer', () => {
   it('[TF-09] without getUnknownType all three tests are there and unknown is still recognised', () => {
     const stubs = stubsFor(TYPESCRIPT_6_0_3, ['getUnknownType']);
 
-    expect(GETTERS.filter((getter) => typeTestOf(stubs.checker, getter) === undefined)).toEqual([]);
+    expect(
+      GETTERS.filter((getter) => typeTestOf(stubs.checker, getter) === undefined),
+    ).toStrictEqual([]);
     expect(isUnknownType(stubs.checker, sampleOf(stubs.samples, 'unknownValue'))).toBe(true);
     expect(isUnknownType(stubs.checker, sampleOf(stubs.samples, 'word'))).toBe(false);
   });
@@ -407,7 +411,7 @@ describe('type flags on a checker that cannot answer', () => {
     const stubs = stubsFor(TYPESCRIPT_6_0_3);
 
     expect(isUnknownType(stubs.checker, sampleOf(stubs.samples, 'box'))).toBe(false);
-    expect(stubs.printed).toEqual([]);
+    expect(stubs.printed).toStrictEqual([]);
   });
 
   it('[TF-13] a type without a target is never read as a reference', () => {
@@ -416,8 +420,8 @@ describe('type flags on a checker that cannot answer', () => {
 
     expect(
       typeArgumentsOf(stubs.checker, wrapped).map((one) => stubs.checker.typeToString(one)),
-    ).toEqual(['string']);
-    expect(stubs.called).toEqual([]);
+    ).toStrictEqual(['string']);
+    expect(stubs.called).toStrictEqual([]);
   });
 });
 
@@ -447,7 +451,7 @@ describe('flag numbers in the lint sources', () => {
     });
 
     expect(scannedFiles()).toContain('rules/no-floating-op.ts');
-    expect(offending).toEqual([]);
+    expect(offending).toStrictEqual([]);
   });
 });
 
