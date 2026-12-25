@@ -18,6 +18,7 @@
   "dependencies": {
     "@better-effect/kernel": "workspace:*",
     "@better-effect/tools-io": "workspace:*",
+    "@better-effect/tools-pick": "workspace:*",
     "typescript": "catalog:"
   },
   "engines": {

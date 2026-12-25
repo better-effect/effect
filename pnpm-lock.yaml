@@ -683,6 +683,9 @@ importers:
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../../../ze-factory/support/pick
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
