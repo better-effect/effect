@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import process, { argv } from 'node:process';
 import { pathToFileURL } from 'node:url';
-import { ESLint } from 'eslint';
-import type { Linter } from 'eslint';
+import { ESLint, Linter } from 'eslint';
+import tseslint from 'typescript-eslint';
 import local from '../../../lint-local/local.plugin.ts';
 import { pagePathsOf } from '../../changed-lint-pages.ts';
 import { publicExportsOf } from '../../changed-lint-public.ts';
@@ -17,13 +17,17 @@ const MISSING_CONFIG = 'eslint.config.ts did not load';
 const MISSING_LINT = 'packages/lint/src/lint.plugin.ts did not load';
 const INLINE_DISABLE = 'inline disable';
 const DIRECTIVE_NAMES: readonly string[] = [
-  ['eslint', 'disable'].join('-'),
-  ['oxlint', 'disable'].join('-'),
-  ['rslint', 'disable'].join('-'),
-  ['@ts', 'ignore'].join('-'),
-  ['@ts', 'expect-error'].join('-'),
-  ['@ts', 'nocheck'].join('-'),
+  'eslint-disable',
+  'oxlint-disable',
+  'rslint-disable',
+  '@ts-ignore',
+  '@ts-expect-error',
+  '@ts-nocheck',
 ];
+const PARSE_ONLY: Linter.Config = {
+  files: ['**/*.ts'],
+  languageOptions: { parser: tseslint.parser },
+};
 
 function isConfigList(value: unknown): value is readonly Linter.Config[] {
   return Array.isArray(value) && value.every(isRecord);
@@ -33,9 +37,19 @@ function isPlugin(value: unknown): value is ESLint.Plugin {
   return isRecord(value) && isRecord(value['rules']);
 }
 
+function commentsOf(file: string): readonly string[] {
+  const filename = path.resolve(ROOT, file);
+  const linter = new Linter({ cwd: ROOT });
+  const messages = linter.verify(readFileSync(filename, 'utf8'), PARSE_ONLY, { filename });
+  if (messages.some(({ fatal }) => fatal === true)) return [];
+  return linter
+    .getSourceCode()
+    .getAllComments()
+    .map(({ value }) => value);
+}
+
 function hasDirective(file: string): boolean {
-  const text = readFileSync(path.resolve(ROOT, file), 'utf8');
-  return DIRECTIVE_NAMES.some((name) => text.includes(name));
+  return commentsOf(file).some((text) => DIRECTIVE_NAMES.some((name) => text.includes(name)));
 }
 
 async function findingsOf(files: readonly string[]): Promise<readonly string[]> {

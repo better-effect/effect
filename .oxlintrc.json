@@ -327,7 +327,11 @@
     "@better-effect/unwrap-at-edges": [
       "error",
       {
-        "unwrapModules": ["packages/core/src/result", "packages/core/src/index"]
+        "unwrapModules": [
+          "packages/kernel/src/result",
+          "packages/kernel/src/index",
+          "packages/core/src/index"
+        ]
       }
     ],
     "@better-effect/no-renamed-api": "error",

@@ -9,7 +9,7 @@ declare const needsDb: Op<string, never, { db: { url: string } }>;
 // Deps may be omitted when none are required.
 const p1: Promise<number> = runMain(noDeps);
 void p1;
-runMain(noDeps, {}, { exitTimeoutMs: 1000 });
+runMain(noDeps, {}, { exitTimeout: 1000 });
 
 // Deps are required when the op declares them.
 // @ts-expect-error missing deps
@@ -39,7 +39,7 @@ runMain(noDeps, {}, { signals: ["SIGTERM", "SIGHUP"] });
 runMain(noDeps, {}, { signals: ["SIGKILL"] });
 
 // Named defaults are literal types.
-const t: 5000 = RUN_MAIN_DEFAULTS.exitTimeoutMs;
+const t: 5000 = RUN_MAIN_DEFAULTS.exitTimeout;
 void t;
 
 // A plain op with no spec runs with no deps.
