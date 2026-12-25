@@ -1,5 +1,4 @@
 import { NamedError } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
 
 /** Which rule of the database a ConstraintViolation broke. @see https://better-effect.dev/api/sql-pg/ConstraintKind */
 export type ConstraintKind =
@@ -41,60 +40,79 @@ export interface ClassifyOptions {
   readonly commitSent?: boolean;
 }
 
+function wireOf<Tag extends string>(
+  failure: ConstraintFields & { readonly name: Tag; readonly message: string },
+): DatabaseFailureJSON<Tag> {
+  const { name, message, code, constraint } = failure;
+  return {
+    name,
+    message,
+    ...(code === undefined ? {} : { code }),
+    ...(constraint === undefined ? {} : { constraint }),
+  };
+}
+
 /** A unique or primary key already holds the value. @see https://better-effect.dev/api/sql-pg/UniqueViolation */
 export class UniqueViolation extends NamedError('UniqueViolation')<ConstraintFields> {
   override toJSON(): DatabaseFailureJSON<'UniqueViolation'> {
-    return notImplemented();
+    return wireOf(this);
   }
 }
+
 /** Another constraint of the database was broken. @see https://better-effect.dev/api/sql-pg/ConstraintViolation */
 export class ConstraintViolation extends NamedError(
   'ConstraintViolation',
 )<ConstraintViolationFields> {
   override toJSON(): DatabaseFailureJSON<'ConstraintViolation'> {
-    return notImplemented();
+    return wireOf(this);
   }
 }
+
 /** The database ended this transaction to break a deadlock. @see https://better-effect.dev/api/sql-pg/Deadlock */
 export class Deadlock extends NamedError('Deadlock')<DatabaseFailureFields> {
   override toJSON(): DatabaseFailureJSON<'Deadlock'> {
-    return notImplemented();
+    return wireOf(this);
   }
 }
+
 /** The transaction could not be serialised with the others. @see https://better-effect.dev/api/sql-pg/SerializationFailure */
 export class SerializationFailure extends NamedError(
   'SerializationFailure',
 )<DatabaseFailureFields> {
   override toJSON(): DatabaseFailureJSON<'SerializationFailure'> {
-    return notImplemented();
+    return wireOf(this);
   }
 }
+
 /** A statement or a lock wait ran out of time; safe to repeat. @see https://better-effect.dev/api/sql-pg/DatabaseTimeout */
 export class DatabaseTimeout extends NamedError('DatabaseTimeout')<DatabaseFailureFields> {
-  declare readonly transient: true;
+  readonly transient = true;
   override toJSON(): DatabaseFailureJSON<'DatabaseTimeout'> {
-    return notImplemented();
+    return wireOf(this);
   }
 }
+
 /** The database could not be reached or the connection was lost; safe to repeat. @see https://better-effect.dev/api/sql-pg/ConnectionFailed */
 export class ConnectionFailed extends NamedError('ConnectionFailed')<DatabaseFailureFields> {
-  declare readonly transient: true;
+  readonly transient = true;
   override toJSON(): DatabaseFailureJSON<'ConnectionFailed'> {
-    return notImplemented();
+    return wireOf(this);
   }
 }
+
 /** The connection was lost after COMMIT was sent: check whether it landed before repeating. @see https://better-effect.dev/api/sql-pg/CommitOutcomeUnknown */
 export class CommitOutcomeUnknown extends NamedError(
   'CommitOutcomeUnknown',
 )<DatabaseFailureFields> {
   override toJSON(): DatabaseFailureJSON<'CommitOutcomeUnknown'> {
-    return notImplemented();
+    return wireOf(this);
   }
 }
+
 /** Every other database failure. @see https://better-effect.dev/api/sql-pg/DatabaseError */
 export class DatabaseError extends NamedError('DatabaseError')<DatabaseFailureFields> {
   override toJSON(): DatabaseFailureJSON<'DatabaseError'> {
-    return notImplemented();
+    return wireOf(this);
   }
 }
 

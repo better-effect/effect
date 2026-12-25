@@ -1,4 +1,5 @@
 import { defineConfig } from '@rslib/core';
+// workaround: #917
 import loweredUsing from '../../tools/rslib/lowered-using.json' with { type: 'json' };
 
 export default defineConfig({

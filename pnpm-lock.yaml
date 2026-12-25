@@ -418,6 +418,9 @@ importers:
       '@better-effect/lint':
         specifier: workspace:*
         version: link:../lint
+      '@better-effect/sql-pg':
+        specifier: workspace:*
+        version: link:../sql-pg
       '@rslib/core':
         specifier: 'catalog:'
         version: 1.0.7(@microsoft/api-extractor@7.60.2(@types/node@24.19.4))(typescript@5.9.3)
@@ -517,10 +520,6 @@ importers:
         version: 4.6.7
 
   packages/sql-pg:
-    dependencies:
-      '@better-effect/kernel':
-        specifier: workspace:*
-        version: link:../kernel
     devDependencies:
       '@better-effect/core':
         specifier: workspace:*

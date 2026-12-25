@@ -27,7 +27,7 @@ export class ConnectionFailed extends ConnectionFailed_base<DatabaseFailureField
     // (undocumented)
     toJSON(): DatabaseFailureJSON<'ConnectionFailed'>;
     // (undocumented)
-    readonly transient: true;
+    readonly transient = true;
 }
 
 // @public
@@ -95,7 +95,7 @@ export class DatabaseTimeout extends DatabaseTimeout_base<DatabaseFailureFields>
     // (undocumented)
     toJSON(): DatabaseFailureJSON<'DatabaseTimeout'>;
     // (undocumented)
-    readonly transient: true;
+    readonly transient = true;
 }
 
 // Warning: (ae-forgotten-export) The symbol "Deadlock_base" needs to be exported by the entry point index.d.ts
@@ -115,7 +115,7 @@ export class SerializationFailure extends SerializationFailure_base<DatabaseFail
 }
 
 // @public
-export const toDatabaseFailure: (thrown: unknown, options?: ClassifyOptions) => DatabaseFailure;
+export function toDatabaseFailure(thrown: unknown, options?: ClassifyOptions): DatabaseFailure;
 
 // Warning: (ae-forgotten-export) The symbol "UniqueViolation_base" needs to be exported by the entry point index.d.ts
 //

@@ -4,7 +4,7 @@ A statement or a lock wait ran out of time; safe to repeat.
 
 ```dts
 export declare class DatabaseTimeout extends DatabaseTimeout_base<DatabaseFailureFields> {
-    readonly transient: true;
+    readonly transient = true;
     toJSON(): DatabaseFailureJSON<'DatabaseTimeout'>;
 }
 ```

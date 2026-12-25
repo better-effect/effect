@@ -29,9 +29,6 @@
       "./package.json": "./package.json"
     }
   },
-  "dependencies": {
-    "@better-effect/kernel": "workspace:*"
-  },
   "devDependencies": {
     "@better-effect/core": "workspace:*"
   },
