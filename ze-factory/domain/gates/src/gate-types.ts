@@ -7,6 +7,7 @@ import type {
   GateReuseConfig,
   GateFinding,
   GateTimes,
+  LintPartsConfig,
   StateError,
   TrackerError,
 } from '@better-effect/zf-model';
@@ -35,6 +36,7 @@ export interface GateDeps {
   readonly runner: string | undefined;
   readonly reuse?: GateReuseConfig;
   readonly lanes?: GateLanesConfig;
+  readonly lintParts?: LintPartsConfig;
   readonly now: () => number;
   readonly log: Log;
   readonly mainSides?: (files: readonly string[]) => Op<void, StateError>;

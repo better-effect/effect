@@ -157,6 +157,8 @@ export type { GithubConfig } from './github-config.ts';
 export { gateLanesProblem } from './gate-lanes-config.ts';
 export type { GateLanesConfig } from './gate-lanes-config.ts';
 export { DEFAULT_GATE_JUDGE } from './gate-judge-config.ts';
+export { DEFAULT_LINT_PARTS } from './lint-parts-config.ts';
+export type { LintPartsConfig } from './lint-parts-config.ts';
 export type { GateJudgeConfig } from './gate-judge-config.ts';
 export { DEFAULT_WARM_START } from './warm-start-config.ts';
 export type { WarmStartConfig } from './warm-start-config.ts';

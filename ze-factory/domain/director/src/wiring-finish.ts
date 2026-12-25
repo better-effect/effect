@@ -112,6 +112,7 @@ function finishPoolOf(c: WiringContext): Pick<FinishDeps, 'pool'> {
     pool: {
       entered: () => {
         if (c.memory.claimTask !== undefined) c.memory.freedInClaim = true;
+        c.memory.claimSoon();
         c.memory.wake.wake();
       },
     },
