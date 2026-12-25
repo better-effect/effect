@@ -14,7 +14,7 @@ function messageOf(patch: Record<string, unknown>): string | undefined {
   return found.kind === 'failure' ? found.error.message : undefined;
 }
 
-describe('config key flow: unit tests generated from this BDD description: Given the text of a config file with or without the key flow, When the start decodes the config, Then a missing key leaves the limits off, an empty section gives 0 for each limit, whole numbers from 0 are kept, a wrong value is refused and named, a soft level above the maximum is refused, and the file of the repository turns each limit off', () => {
+describe('config key flow: unit tests generated from this BDD description: Given the text of a config file with or without the key flow, When the start decodes the config, Then a missing key leaves the limits off, an empty section gives 0 for each limit, whole numbers from 0 are kept, a wrong value is refused and named, a soft level above the maximum is refused, and the file of the repository turns the three limits off', () => {
   it('[CFFL-01] a config with no flow key has no field, and an empty section turns each limit off (valid)', () => {
     expect(flowOf({})).toBeUndefined();
     expect(flowOf({ flow: {} })).toStrictEqual({ maxOpenPrs: 0, softOpenPrs: 0, planBuffer: 0 });
@@ -49,7 +49,7 @@ describe('config key flow: unit tests generated from this BDD description: Given
     );
   });
 
-  it('[CFFL-05] the repository config sets each limit to 0, so no limit holds back work (exceptional)', () => {
+  it('[CFFL-05] the repository config turns the three flow limits off (exceptional)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind === 'ok' ? found.value.flow : undefined).toStrictEqual({

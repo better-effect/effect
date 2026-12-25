@@ -153,6 +153,7 @@ interface Walk {
   readonly deferred: IntakeDeferred[];
   readonly skipped: IntakeSkipped[];
   attempts: number;
+  counted: number;
 }
 
 function noteVerdict(walk: Walk, number: number, verdict: Verdict): boolean {
@@ -176,19 +177,33 @@ function logResult(ports: TakePorts, walk: Walk): void {
   });
 }
 
+function unblocks(issue: BoardIssue): boolean {
+  return issue.blocking > 0;
+}
+
+function hasRoom(issue: BoardIssue, walk: Walk, room: number): boolean {
+  if (unblocks(issue)) return true;
+  return walk.counted < room && walk.attempts < room * ATTEMPT_FACTOR;
+}
+
+function noteTried(walk: Walk, issue: BoardIssue, verdict: Verdict): void {
+  if (unblocks(issue)) return;
+  walk.attempts += 1;
+  if (verdict.kind === 'taken') walk.counted += 1;
+}
+
 export function takeIntake(ports: TakePorts, input: TakeInput): Op<IntakeTake> {
   return op('intake-take')(async (ctx): Promise<IntakeTake> => {
-    const walk: Walk = { taken: [], deferred: [], skipped: [], attempts: 0 };
-    const attemptsMax = input.room * ATTEMPT_FACTOR;
+    const walk: Walk = { taken: [], deferred: [], skipped: [], attempts: 0, counted: 0 };
     for (const issue of input.pool) {
-      if (walk.taken.length >= input.room || walk.attempts >= attemptsMax) break;
+      if (!hasRoom(issue, walk, input.room)) continue;
       const why = deferReasonOf(issue);
       if (why !== undefined) {
         walk.deferred.push(deferredOf(issue, why));
         continue;
       }
-      walk.attempts += 1;
       const verdict = await ctx.use(takeOne(ports, issue));
+      noteTried(walk, issue, verdict);
       if (noteVerdict(walk, issue.number, verdict)) continue;
       if (verdict.kind === 'failed') {
         ports.log.event({ event: FAILED_EVENT, detail: { issue: issue.number, why: verdict.why } });

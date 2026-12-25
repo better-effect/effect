@@ -312,6 +312,6 @@
     "mergedBranches": [],
     "mergedBranchDays": 7
   },
-  "intake": { "runnerTakes": true, "skipIdlePass": true, "blockersFirst": true },
+  "intake": { "runnerTakes": true, "skipIdlePass": true },
   "jobs": { "fromAnswer": true }
 }
