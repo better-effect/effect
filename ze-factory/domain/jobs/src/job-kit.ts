@@ -109,8 +109,8 @@ export interface JobTraceState {
   newest: NewestPass | undefined;
 }
 export interface OwedTrace {
-  readonly issue: number;
-  readonly body: string;
+  readonly facts: JobTraceFacts;
+  readonly usage: Usage;
 }
 export interface JobMemory {
   readonly lease: LeaseMemory;

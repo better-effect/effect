@@ -2,9 +2,10 @@ import { err, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { TrackerError } from '@better-effect/zf-model';
 import { SAMPLE_ISSUE } from '@better-effect/zf-testkit';
+import { sendStoredNotice } from '../src/effect-notice.ts';
 import { runEffects } from '../src/effects.ts';
 import type { EffectDeps } from '../src/effect-types.ts';
-import { runBench, seedBench } from '../src/testkit/effects-bench.ts';
+import { claimComment, runBench, seedBench } from '../src/testkit/effects-bench.ts';
 import type { Bench } from '../src/testkit/effects-bench.ts';
 
 const REFUSED = '! [remote rejected] HEAD -> issue-3562 (pre-receive hook declined)';
@@ -19,21 +20,21 @@ function pushBench() {
   });
 }
 
-function contentFailure(bench: Bench): void {
-  bench.git.failNext('pushSha', 'declined', 'push-content-refused');
-}
-
 function contentBench(): Bench {
   const bench = pushBench();
-  contentFailure(bench);
+  bench.git.failNext('pushSha', 'declined', 'push-content-refused');
   return bench;
 }
 
-function needsHuman(bench: Bench): readonly string[] {
+function pushesOf(bench: Bench): number {
+  return bench.git.calls.filter((call) => call.method === 'pushSha').length;
+}
+
+function noticesOf(bench: Bench, head: string): readonly string[] {
   return bench.tracker
     .commentsOf(SAMPLE_ISSUE)
     .map((comment) => comment.body)
-    .filter((body) => body.startsWith('NEEDS-HUMAN'));
+    .filter((body) => body.startsWith(head));
 }
 
 function refusing(bench: Bench, method: 'postComment' | 'addLabel'): EffectDeps {
@@ -50,7 +51,7 @@ function refusing(bench: Bench, method: 'postComment' | 'addLabel'): EffectDeps 
   return { ...bench.deps, tracker: { ...tracker, [method]: refused } };
 }
 
-describe('push failure classes: unit tests generated from this BDD description: Given a push that the remote refuses, When the stderr names a remote rejection (a hook, a protected branch), Then the effect ends blocked with permission-denied and the push is not repeated (PSH-01); When the stderr names a rejected non-fast-forward or fetch first, Then the effect ends failed with stale (PSH-02, PSH-04); When the push works, Then it is written once (PSH-03); When the stderr names push protection (GH013) or a size limit (GH001), Then the item is blocked with a NEEDS-HUMAN line and no permission-denied (PSH-09, PSH-10, PSH-11); a NEEDS-HUMAN line that the write lane refuses keeps the run waiting and is posted by the next finish, once (PSH-12, PSH-13)', () => {
+describe('push failure classes: unit tests generated from this BDD description: Given a push that the remote refuses, When the stderr names a remote rejection (a hook, a protected branch), Then the effect ends blocked with permission-denied and the push is not repeated (PSH-01); When the stderr names a rejected non-fast-forward or fetch first, Then the effect ends failed with stale (PSH-02, PSH-04); When the push works, Then it is written once (PSH-03); When the stderr names push protection (GH013) or a size limit (GH001), Then the item is blocked with a NEEDS-HUMAN line and no permission-denied (PSH-09, PSH-10, PSH-11); a NEEDS-HUMAN or QUESTION line that the write lane refuses keeps the blocked end, and the next finish sends only the missing notice, with no second push (PSH-12 to PSH-15), after an ownership check (PSH-16), also from the run folder after the run closed (PSH-17)', () => {
   it('[PSH-01] a push refused by a hook is permission-denied and blocked, and it is tried once (invalid)', async () => {
     const bench = pushBench();
     bench.git.failNext('pushSha', REFUSED);
@@ -162,27 +163,80 @@ describe('push failure classes: unit tests generated from this BDD description: 
     expect(comments.some((body) => body.startsWith('NEEDS-HUMAN'))).toBe(false);
   });
 
-  it('[PSH-12] a NEEDS-HUMAN line that the lane refuses is posted by the next finish (exceptional)', async () => {
+  it('[PSH-12] a NEEDS-HUMAN line that the lane refuses is sent by the next finish, with one push in all (exceptional)', async () => {
     const bench = contentBench();
-    const end = await run(runEffects(refusing(bench, 'postComment'), bench.input));
-    expect(end).toMatchObject({
+    const first = await run(runEffects(refusing(bench, 'postComment'), bench.input));
+    expect(first).toMatchObject({
       kind: 'ok',
-      value: { kind: 'kept', cause: 'rate-limited', retryAfterMs: 60_000 },
+      value: { kind: 'blocked', held: { refused: 'lane', retryAfterMs: 60_000 } },
     });
-    expect(needsHuman(bench)).toHaveLength(0);
-    contentFailure(bench);
-    expect(await runBench(bench)).toMatchObject({ kind: 'blocked' });
-    expect(needsHuman(bench)).toHaveLength(1);
+    expect(noticesOf(bench, 'NEEDS-HUMAN')).toHaveLength(0);
+    const second = await runBench(bench);
+    expect(second).toMatchObject({ kind: 'blocked', cause: 'push-content-refused' });
+    expect(second).not.toHaveProperty('held');
+    expect(pushesOf(bench)).toBe(1);
+    expect(noticesOf(bench, 'NEEDS-HUMAN')).toHaveLength(1);
     expect(bench.tracker.labelsOf(SAMPLE_ISSUE)).toContain('wait:owner');
   });
 
-  it('[PSH-13] a label that is refused after its line was sent posts no second line (exceptional)', async () => {
+  it('[PSH-13] a label that is refused after its line was sent adds the label only (exceptional)', async () => {
     const bench = contentBench();
-    const end = await run(runEffects(refusing(bench, 'addLabel'), bench.input));
-    expect(end).toMatchObject({ kind: 'ok', value: { kind: 'kept' } });
-    contentFailure(bench);
+    await run(runEffects(refusing(bench, 'addLabel'), bench.input));
     await runBench(bench);
-    expect(needsHuman(bench)).toHaveLength(1);
+    expect(pushesOf(bench)).toBe(1);
+    expect(noticesOf(bench, 'NEEDS-HUMAN')).toHaveLength(1);
     expect(bench.tracker.labelsOf(SAMPLE_ISSUE)).toContain('wait:owner');
+  });
+
+  it('[PSH-14] a refused QUESTION or label of a permission-denied push is sent later, with one push in all (exceptional)', async () => {
+    for (const method of ['postComment', 'addLabel'] as const) {
+      const bench = pushBench();
+      bench.git.failNext('pushSha', REFUSED);
+      const first = await run(runEffects(refusing(bench, method), bench.input));
+      expect(first).toMatchObject({ kind: 'ok', value: { kind: 'blocked' } });
+      expect(await runBench(bench)).toMatchObject({ kind: 'blocked', cause: 'permission-denied' });
+      expect(pushesOf(bench)).toBe(1);
+      expect(noticesOf(bench, 'QUESTION')).toHaveLength(1);
+      expect(bench.tracker.labelsOf(SAMPLE_ISSUE)).toContain('wait:owner');
+    }
+  });
+
+  it('[PSH-15] a notice that is refused again stays owed and pushes nothing (exceptional)', async () => {
+    const bench = contentBench();
+    const deps = refusing(bench, 'postComment');
+    await run(runEffects(deps, bench.input));
+    const again = await run(runEffects(deps, bench.input));
+    expect(again).toMatchObject({ kind: 'ok', value: { kind: 'blocked', held: {} } });
+    expect(pushesOf(bench)).toBe(1);
+  });
+
+  it('[PSH-16] an owed notice of a run that lost its claim is not sent (invalid)', async () => {
+    const bench = contentBench();
+    await run(runEffects(refusing(bench, 'postComment'), bench.input));
+    bench.tracker.addComment(SAMPLE_ISSUE, {
+      ...claimComment(950, 'someone/else/slot@20261218T095500Z', 'green'),
+      author: 'someone',
+      createdAt: '2026-12-18T10:00:30Z',
+    });
+    expect(await runBench(bench)).toMatchObject({ kind: 'ownership-lost' });
+    expect(noticesOf(bench, 'NEEDS-HUMAN')).toHaveLength(0);
+    expect(pushesOf(bench)).toBe(1);
+  });
+
+  it('[PSH-17] the stored notice of a closed run is sent once, and dropped when another run has the claim (valid, invalid)', async () => {
+    for (const taken of [false, true]) {
+      const bench = contentBench();
+      await run(runEffects(refusing(bench, 'postComment'), bench.input));
+      if (taken) {
+        bench.tracker.addComment(SAMPLE_ISSUE, {
+          ...claimComment(950, 'someone/else/slot@20261218T095500Z', 'green'),
+          author: 'someone',
+          createdAt: '2026-12-18T10:00:30Z',
+        });
+      }
+      await run(sendStoredNotice(bench.deps, bench.runDir));
+      await run(sendStoredNotice(bench.deps, bench.runDir));
+      expect(noticesOf(bench, 'NEEDS-HUMAN')).toHaveLength(taken ? 0 : 1);
+    }
   });
 });

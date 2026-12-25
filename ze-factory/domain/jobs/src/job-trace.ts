@@ -45,13 +45,13 @@ function postTrace(
   ports: JobPorts,
   facts: JobTraceFacts,
   body: string,
-  owed?: JobMemory['owed'],
+  owing?: { readonly usage: Usage; readonly owed: JobMemory['owed'] },
 ): Op<number | undefined> {
   return op('job-post-trace-comment')(async (ctx) => {
     const { record, run } = facts;
     const posted = await ctx.use(tried(ports.tracker.postComment(run.issue, body)));
     if (posted.ok) return posted.value.id;
-    if (isUnsent(posted.error)) owed?.set(run.runId, { issue: run.issue, body });
+    if (isUnsent(posted.error)) owing?.owed.set(run.runId, { facts, usage: owing.usage });
     ports.log.event({
       slot: record.slot,
       runId: run.runId,
@@ -107,13 +107,17 @@ function ownTrace(
   return op('job-own-trace')(async (ctx) => {
     const { usage, owed } = input;
     const body = jobTraceBody(facts, usage);
-    const commentID = await ctx.use(postTrace(ports, facts, body, owed));
-    if (commentID === undefined) return;
-    const late = lateOf(ports, { facts, usage, commentID }, (filled) =>
-      jobTraceBody(facts, filled),
-    );
-    await ctx.use(ports.tracePosted(late));
+    const commentID = await ctx.use(postTrace(ports, facts, body, { usage, owed }));
+    if (commentID !== undefined) await ctx.use(lateFill(ports, { facts, usage, commentID }));
   });
+}
+
+function lateFill(
+  ports: JobPorts,
+  input: { readonly facts: JobTraceFacts; readonly usage: Usage; readonly commentID: number },
+): Op<void> {
+  const late = lateOf(ports, input, (filled) => jobTraceBody(input.facts, filled));
+  return ports.tracePosted(late);
 }
 
 function keptBody(state: JobTraceState, fallback: JobTraceFacts, usage: Usage): string {
@@ -147,9 +151,14 @@ function keptTrace(
 
 function sendOwed(ports: JobPorts, owed: JobMemory['owed']): Op<void> {
   return op('job-owed-traces')(async (ctx) => {
-    for (const [runID, { issue, body }] of owed) {
-      const sent = await ctx.use(tried(ports.tracker.postComment(issue, body)));
-      if (sent.ok || !isUnsent(sent.error)) owed.delete(runID);
+    for (const [runID, entry] of Array.from(owed)) {
+      if (!owed.delete(runID)) continue;
+      const { facts, usage } = entry;
+      const body = jobTraceBody(facts, usage);
+      const sent = await ctx.use(tried(ports.tracker.postComment(facts.run.issue, body)));
+      if (sent.ok) {
+        await ctx.use(lateFill(ports, { facts, usage, commentID: sent.value.id }));
+      } else if (isUnsent(sent.error)) owed.set(runID, entry);
     }
   });
 }

@@ -61,7 +61,10 @@ export function ownerOf(markers: readonly ParsedMarker[], run: string): OwnerRea
   };
 }
 
-export function readOwner(tracker: IssueTrackerPort, run: RunRecord): Op<OwnerRead, TrackerError> {
+export function readOwner(
+  tracker: IssueTrackerPort,
+  run: Pick<RunRecord, 'issue' | 'runId'>,
+): Op<OwnerRead, TrackerError> {
   return op<{ errors: TrackerError }>('read-owner')(async (ctx) =>
     ownerOf(claimMarkersOf(await ctx.use(freshComments(tracker, run.issue))), run.runId),
   );

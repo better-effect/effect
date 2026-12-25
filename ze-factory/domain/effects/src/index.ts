@@ -10,7 +10,7 @@ export type {
 export { settleLinks } from './effect-link.ts';
 export { ownerProven } from './owner-proof.ts';
 export { readLedger } from './ledger-safe.ts';
-export { notifyOwner } from './effect-notice.ts';
+export { owedNoticeOf, sendStoredNotice } from './effect-notice.ts';
 export { runEffects } from './effects.ts';
 export { allowedEffectsOf, checkSequence, releasePlan, tableOf } from './transitions.ts';
 export { disputeHandoff, planGapHandoff } from './plan-gap-handoff.ts';

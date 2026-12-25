@@ -29,7 +29,7 @@ import { followOn } from './effect-follow.ts';
 import { withParent } from './effect-link.ts';
 import { pushProblem } from './effect-push-plan.ts';
 import { swapLanded } from './effect-write.ts';
-import { heldNotice, notifyOwner } from './effect-notice.ts';
+import { tellOwner } from './effect-notice.ts';
 import { CONTENT_REFUSED_WORD } from './git-words.ts';
 
 const GUARDED_MARKERS: readonly string[] = Object.freeze([
@@ -226,6 +226,29 @@ function refusedWrite(s: Step, detail: string | undefined): Op<EffectEnd, StateE
   });
 }
 
+function deniedEnd(
+  s: Step,
+  cls: FailureClass,
+  retry: string,
+  detail: string | undefined,
+): Op<EffectEnd> {
+  const more = detailed(detail);
+  if (cls === 'permission-denied') {
+    const text = `QUESTION: the tracker refused a write of run ${s.i.run.runId} (${cls}). A person must look at the permissions.`;
+    return tellOwner(s.d, s.run, { index: s.index, cause: cls, retry, text, ...more });
+  }
+  return op('effect-denied')(async () =>
+    Promise.resolve({
+      kind: 'blocked',
+      index: s.index,
+      cause: cls,
+      retry,
+      stop: undefined,
+      ...more,
+    }),
+  );
+}
+
 function usedUp(
   s: Step,
   used: {
@@ -243,8 +266,7 @@ function usedUp(
     if (used.unwritten === true) {
       await ctx.use(dropIntent(s.d.files, s.i.run.runDir, s.index, 'newest'));
     }
-    if (BLOCKED.includes(cls))
-      return { kind: 'blocked', index: s.index, cause: cls, retry, stop: undefined, ...more };
+    if (BLOCKED.includes(cls)) return ctx.use(deniedEnd(s, cls, retry, detail));
     if (cls === 'rate-limited')
       return {
         kind: 'kept',
@@ -287,11 +309,8 @@ function contentBlocked(s: Step, why: string): Op<EffectEnd> {
     if (gate.kind !== 'verified') {
       return { kind: 'failed-no-write', index: s.index, cause, retry: undefined, stop: undefined };
     }
-    const issue = s.i.order.issue.number;
     const text = `NEEDS-HUMAN push-content-refused: the remote refused the push of run ${s.i.run.runId} by a content rule of the repository (${why === '' ? 'GH013 or GH001' : why}). The commits stay in the worktree. A person must remove the secret or the large file from the commits, or allow the push in the repository settings.`;
-    const held = await ctx.use(notifyOwner(s.d.tracker, issue, text));
-    if (held !== undefined) return heldNotice(s.index, held);
-    return { kind: 'blocked', index: s.index, cause, retry: undefined, stop: undefined };
+    return ctx.use(tellOwner(s.d, s.run, { index: s.index, cause, text }));
   });
 }
 

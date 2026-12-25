@@ -14,6 +14,7 @@ import {
 } from './effect-own.ts';
 import { knownAfter, knownBefore, youngOf } from './effect-known.ts';
 import type { Gathered } from './effect-gather.ts';
+import { owedNoticeOf, resumeNotice } from './effect-notice.ts';
 import { resolveEffects } from './effect-resolve.ts';
 import type { Resolved } from './effect-resolve.ts';
 import { threadsOnce } from './effect-thread.ts';
@@ -197,6 +198,14 @@ function skipPush(step: Step): Op<void, StateError> {
 
 export function runEffects(d: EffectDeps, given: EffectInput): Op<EffectEnd, StateError> {
   return op<{ errors: StateError }>('run-effects')(async (ctx) => {
+    const run = currentRun(d, given);
+    const owed = await ctx.use(owedNoticeOf(d, run.runDir));
+    return ctx.use(owed === undefined ? applyEffects(d, given) : resumeNotice(d, run, owed));
+  });
+}
+
+function applyEffects(d: EffectDeps, given: EffectInput): Op<EffectEnd, StateError> {
+  return op<{ errors: StateError }>('apply-effects')(async (ctx) => {
     const backed: Backed = { done: false };
     const begun = await ctx.use(begin(d, given, backed));
     if (begun.end !== undefined) return begun.end;
@@ -207,15 +216,15 @@ export function runEffects(d: EffectDeps, given: EffectInput): Op<EffectEnd, Sta
     for (let index = start; index < effects.length; index += 1) {
       const effect = effects[index];
       if (effect === undefined) break;
-      const run = currentRun(d, i);
-      const ledger: readonly LedgerEntry[] = await ctx.use(readLedger(d.files, run.runDir));
+      const now = currentRun(d, i);
+      const ledger: readonly LedgerEntry[] = await ctx.use(readLedger(d.files, now.runDir));
       const step: Step = {
         d,
         i,
         index,
         effect,
         ledger,
-        run,
+        run: now,
         threads,
         known: knownBefore(known, effect),
         backed,

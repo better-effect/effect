@@ -6,6 +6,7 @@ import { attempt, isUnsent, RUN_FILES, withBudget } from '@better-effect/zf-mode
 import type { StateError } from '@better-effect/zf-model';
 import { parseMarker } from '@better-effect/zf-process-rules';
 import type { EndedFacts } from './finish-ended.ts';
+import { owedNoticeOf, sendStoredNotice } from '@better-effect/zf-effects';
 import { keepUnposted, tracePostedEvent } from './finish-post.ts';
 import type { PostDeps } from './finish-post.ts';
 import {
@@ -158,6 +159,17 @@ export function recoveredTail(d: PostDeps, dir: string, record: TailRecord): Op<
   });
 }
 
+function recoverNotice(d: PostDeps, input: RecoverTailsInput, dir: string): Op<void> {
+  return op('tail-recover-notice')(async (ctx) => {
+    if (input.live().has(dir)) return;
+    const notice = await ctx.use(owedNoticeOf(d, dir));
+    if (notice === undefined || notice.sent === true) return;
+    const key = `notice:${notice.runId}`;
+    if (input.has(key) || !(await ctx.use(ownRun(d, dir, notice.runId)))) return;
+    input.start(key, sendStoredNotice(d, dir));
+  });
+}
+
 function recoverOne(d: PostDeps, input: RecoverTailsInput, dir: string): Op<number> {
   return op('tail-recover-one')(async (ctx) => {
     if (input.live().has(dir)) return 0;
@@ -182,7 +194,10 @@ export function recoverTails(d: PostDeps, input: RecoverTailsInput): Op<number> 
     for (const root of input.roots) {
       const rows = await ctx.use(settle(d.files.listRuns(root)));
       if (rows.kind !== 'ok') continue;
-      for (const row of rows.value) count += await ctx.use(recoverOne(d, input, row.dir));
+      for (const row of rows.value) {
+        await ctx.use(recoverNotice(d, input, row.dir));
+        count += await ctx.use(recoverOne(d, input, row.dir));
+      }
     }
     d.log.event({ event: 'tails-recovered', detail: { count } });
     return count;

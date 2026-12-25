@@ -70,11 +70,13 @@ function stageSwap(job: WriteJob, e: EffectOf<'swap-state-label'>): Out {
     const before = job.again === true ? await ctx.use(tracker.issue(n)) : undefined;
     const swaps = before === undefined || !swapLanded(before.labels, e);
     if (swaps) await ctx.use(tracker.swapLabel(n, `${STAGE}${e.from}`, `${STAGE}${e.to}`));
-    const then = <A>(work: Op<A, TrackerError>) => (swaps ? afterSent(work) : work);
+    let wrote = swaps;
+    const then = <A>(work: Op<A, TrackerError>) => (wrote ? afterSent(work) : work);
     const issue = await ctx.use(then(tracker.issue(n)));
     for (const label of issue.labels) {
       if (label.startsWith(STAGE) && label !== `${STAGE}${e.to}`) {
         await ctx.use(then(tracker.removeLabel(n, label)));
+        wrote = true;
       }
     }
     return {};
