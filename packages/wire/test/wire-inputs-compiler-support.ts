@@ -102,25 +102,25 @@ declare const indexedReserved: Record<string, () => number> & { background: () =
 const hidden = wire(indexedReserved);
 export const hb = hidden.built; // refuse:indexed-background
 
-declare const indexedMissing: Record<string, (deps: never) => unknown> & {
+declare const indexedMissing: Record<string, () => number> & {
   users: (deps: { clock: number }) => number;
 };
 const missingIndexed = wire(indexedMissing);
-export const indexedMissingDeps = missingIndexed.deps; // refuse:indexed-missing
+export const indexedMissingBuilt = missingIndexed.built; // refuse:indexed-missing
 
 declare const namedFirstMissing: { users: (deps: { clock: number }) => number } & Record<
   string,
-  (deps: never) => unknown
+  () => number
 >;
 const missingNamedFirst = wire(namedFirstMissing);
-export const namedFirstMissingDeps = missingNamedFirst.deps; // refuse:indexed-missing-first
+export const namedFirstMissingBuilt = missingNamedFirst.built; // refuse:indexed-missing-first
 
-declare const indexedWrong: Record<string, (deps: never) => unknown> & {
+declare const indexedWrong: Record<string, () => unknown> & {
   clock: () => string;
   users: (deps: { clock: number }) => number;
 };
 const wrongIndexed = wire(indexedWrong);
-export const indexedWrongDeps = wrongIndexed.deps; // refuse:indexed-wrong
+export const indexedWrongBuilt = wrongIndexed.built; // refuse:indexed-wrong
 `;
 
 export const STORED_SOURCE = `import { op } from '@better-effect/core';
@@ -197,18 +197,18 @@ expectMutual<BadInputs<typeof indexedOp>, never>();
 export const KEYS_SOURCE = `import type { BadInputs } from '../../src/index.ts';
 import { expectMutual } from '../../test/support/types.ts';
 
-declare const indexedMissing: Record<string, (deps: never) => unknown> & {
+declare const indexedMissing: Record<string, () => number> & {
   users: (deps: { clock: number }) => number;
 };
 expectMutual<BadInputs<typeof indexedMissing>, 'users'>();
 
 declare const namedFirstMissing: { users: (deps: { clock: number }) => number } & Record<
   string,
-  (deps: never) => unknown
+  () => number
 >;
 expectMutual<BadInputs<typeof namedFirstMissing>, 'users'>();
 
-declare const indexedWrong: Record<string, (deps: never) => unknown> & {
+declare const indexedWrong: Record<string, () => unknown> & {
   clock: () => string;
   users: (deps: { clock: number }) => number;
 };
