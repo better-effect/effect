@@ -220,10 +220,8 @@ describe('typed error rules', () => {
       const allKeys = Object.keys(rules);
       expect(allKeys.includes(ASSERTION_ID), tier).toBe(tier === 'strict-type-checked');
       expect(allKeys.includes(STRICT_BOOLEAN_ID), tier).toBe(tier === 'strict-type-checked');
-      if (tier === 'strict-type-checked') {
-        expect(allKeys.at(-1), tier).toBe(STRICT_BOOLEAN_ID);
-        expect(allKeys.at(-2), tier).toBe(ASSERTION_ID);
-      }
+      const lastKeys = tier === 'strict-type-checked' ? [ASSERTION_ID, STRICT_BOOLEAN_ID] : [];
+      expect(allKeys.slice(allKeys.length - lastKeys.length), tier).toStrictEqual(lastKeys);
       const keys = allKeys.filter(
         (key) => key !== NAMING_ID && key !== ASSERTION_ID && key !== STRICT_BOOLEAN_ID,
       );

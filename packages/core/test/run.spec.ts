@@ -7,7 +7,7 @@ import { run } from '../../kernel/src/run.ts';
 import { NamedError } from '../../kernel/src/named-error.ts';
 import type { Op, RunContext } from '../../kernel/src/types.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
-import { throwNow } from '../../kernel/test/support/ops.ts';
+import { failureOf, throwNow } from '../../kernel/test/support/ops.ts';
 
 class NotFound extends NamedError('NotFound')<{
   message: string;
@@ -132,13 +132,10 @@ describe('core/run', () => {
     });
     const outcome = await run(failed);
     expect(outcome).toStrictEqual({ kind: 'failure', error: failure });
-    if (outcome.kind === 'failure') {
-      expect(Object.is(outcome.error, failure)).toBe(true);
-      expect(outcome.error.name).toBe('NotFound');
-      expect(outcome.error.message).toBe('no such user');
-    } else {
-      expect.unreachable('expected a failure outcome');
-    }
+    const error = failureOf(outcome);
+    expect(Object.is(error, failure)).toBe(true);
+    expect(error.name).toBe('NotFound');
+    expect(error.message).toBe('no such user');
   });
 
   it('[B-Result-coreother04-04] a Result unwrapped by hand throws whatever the caller throws', async () => {

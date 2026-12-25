@@ -7,6 +7,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { ok } from 'node:assert/strict';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { run } from '@better-effect/kernel';
@@ -281,7 +282,8 @@ describe('otel targets: unit tests generated from this BDD description: Given a 
     writeFile(paths.claude, '{ not json');
     const result = await ran(claudeTarget, 'check', bed);
     expect(result.kind).toBe('failure');
-    if (result.kind === 'failure') expect(result.error.message).toContain(paths.claude);
+    ok(result.kind === 'failure');
+    expect(result.error.message).toContain(paths.claude);
     const enabled = await ran(claudeTarget, 'enable', bed);
     expect(enabled.kind).toBe('failure');
     expect(readFileSync(paths.claude, 'utf8')).toBe('{ not json');

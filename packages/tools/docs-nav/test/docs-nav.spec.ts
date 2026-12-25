@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -200,11 +201,10 @@ describe('tools/docs-nav', () => {
     );
     const answer = writeNav(root, PATHS);
     expect(answer.kind).toBe('failure');
-    if (answer.kind === 'failure') {
-      expect(answer.error.message).toBe(
-        'error-management/retrying is missing from docs/site/nav-order.json',
-      );
-    }
+    ok(answer.kind === 'failure');
+    expect(answer.error.message).toBe(
+      'error-management/retrying is missing from docs/site/nav-order.json',
+    );
     expect(NAV_PATHS.some((file) => existsSync(path.join(root, file)))).toBe(false);
   });
 
@@ -228,11 +228,10 @@ describe('tools/docs-nav', () => {
     );
     const answer = writeNav(root, PATHS);
     expect(answer.kind).toBe('failure');
-    if (answer.kind === 'failure') {
-      expect(answer.error.message).toBe(
-        'docs/site/nav-order.json lists error-management/extra, which no page of P01-P03 has',
-      );
-    }
+    ok(answer.kind === 'failure');
+    expect(answer.error.message).toBe(
+      'docs/site/nav-order.json lists error-management/extra, which no page of P01-P03 has',
+    );
     expect(NAV_PATHS.some((file) => existsSync(path.join(root, file)))).toBe(false);
   });
 
@@ -275,12 +274,11 @@ describe('tools/docs-nav', () => {
     );
     const answer = writeNav(root, PATHS);
     expect(answer.kind).toBe('failure');
-    if (answer.kind === 'failure') {
-      expect(answer.error).toBeInstanceOf(DocsNavError);
-      expect(answer.error.message).toBe(
-        'P04-site-pages.md: slug pages/rss.xml is built from both web/pages/rss.xml.ts.md and web/pages/rss.xml.mdx.md',
-      );
-    }
+    ok(answer.kind === 'failure');
+    expect(answer.error).toBeInstanceOf(DocsNavError);
+    expect(answer.error.message).toBe(
+      'P04-site-pages.md: slug pages/rss.xml is built from both web/pages/rss.xml.ts.md and web/pages/rss.xml.mdx.md',
+    );
     expect(NAV_PATHS.some((file) => existsSync(path.join(root, file)))).toBe(false);
   });
 

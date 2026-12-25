@@ -108,14 +108,16 @@ describe('order-example: unit tests generated from this BDD description: Given t
   });
 
   it('[DOE-03] with changed files the example of each state passes the intake and the proposal rules, a code state gets its commit, and the example of a plan, a plan review and a green state hands off (valid)', async () => {
+    const ends = new Map<WorkState, unknown>();
     for (const state of WORK_STATE_NAMES) {
       const { bench, end, said } = await finished(state, true);
       expect(said, state).not.toContain(DIRTY_TEXT);
       expect(said, state).not.toContain('Your result file has');
       expect(commitsOf(bench), state).toBe(state === 'red' || state === 'green' ? 1 : 0);
-      if (HANDED_OFF.includes(state)) {
-        expect(end, state).toMatchObject({ summary: { outcome: 'handed-off' } });
-      }
+      ends.set(state, end);
+    }
+    for (const state of HANDED_OFF) {
+      expect(ends.get(state), state).toMatchObject({ summary: { outcome: 'handed-off' } });
     }
   });
 

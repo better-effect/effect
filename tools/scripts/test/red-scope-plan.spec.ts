@@ -122,11 +122,10 @@ describe('red-scope-plan: where to look', () => {
     for (const [environment, body, mention] of cases) {
       const outcome = targetOf(environment, body);
       expect(outcome.kind).toBe('failure');
-      if (outcome.kind === 'failure') {
-        expect(outcome.error).toBeInstanceOf(PlanEvidenceError);
-        expect(outcome.error.message).toContain(mention);
-        expect(outcome.error.message).not.toContain(TOKEN);
-      }
+      assert(outcome.kind === 'failure');
+      expect(outcome.error).toBeInstanceOf(PlanEvidenceError);
+      expect(outcome.error.message).toContain(mention);
+      expect(outcome.error.message).not.toContain(TOKEN);
     }
   });
 

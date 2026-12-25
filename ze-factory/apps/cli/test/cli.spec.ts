@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -73,7 +74,7 @@ function flagsOf(args: readonly string[]): ReturnType<typeof parseFlags> {
   return parseFlags(args);
 }
 
-describe('cli: unit tests generated from this BDD description: Given the flags and the ports of a machine, When pnpm contribute parses the flags and runs the flow up to go, Then each wrong flag is a usage error, the checks and the questions come in order, a config that names a harness that is not registered stops the flow before any port is used, the heavy queue section of the config defaults to width 1 and 10 minutes and refuses a width that is no whole number from 1 up, and nothing is written before go', () => {
+describe('cli: unit tests generated from this BDD description: Given the flags and the ports of a machine, When pnpm contribute parses the flags and runs the flow up to go, Then each wrong flag is a usage error, the checks and the questions come in order, and a config that names a harness that is not registered stops the flow before any port is used', () => {
   it('[AD-CLI-01] every flag parses into Flags; --stop gives drain, --stop resume gives resume and --stop now gives now (valid)', () => {
     expect(flagsOf([])).toStrictEqual({ kind: 'ok', value: sampleFlags() });
     expect(
@@ -166,7 +167,8 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     ]) {
       const result = flagsOf(args);
       expect(result.kind).toBe('failure');
-      if (result.kind === 'failure') expect(result.error).toBeInstanceOf(UsageError);
+      assert(result.kind === 'failure');
+      expect(result.error).toBeInstanceOf(UsageError);
     }
   });
 
@@ -312,7 +314,8 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     });
     const error = errorOf(found);
     expect(error).toBeInstanceOf(DirectorRunning);
-    if (error instanceof DirectorRunning) expect(error.pid).toBe(777);
+    assert(error instanceof DirectorRunning);
+    expect(error.pid).toBe(777);
     expect(found.w.core.calls).toStrictEqual([]);
     expect(found.w.tracker.calls).toStrictEqual([]);
   });
@@ -361,7 +364,8 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     const second = await started([...WITH_CONFIG, '--dry-run'], REPLIES, { files });
     const error = errorOf(second);
     expect(error).toBeInstanceOf(DirectorRunning);
-    if (error instanceof DirectorRunning) expect(error.pid).toBe(FAKE_PID);
+    assert(error instanceof DirectorRunning);
+    expect(error.pid).toBe(FAKE_PID);
   });
 
   it('[AD-CLI-39] the lock removes a stop file of an earlier runner, so the new start works and is not stopped at once (exceptional)', async () => {
@@ -471,10 +475,9 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     );
     if (result.kind !== 'failure') return unreachable('expected a failure');
     expect(result.error).toBeInstanceOf(CheckFailed);
-    if (result.error instanceof CheckFailed) {
-      expect(result.error.message).toBe('herdr-core installed: hc is not installed');
-      expect(result.error.fix).toBe('install herdr-core (the hc command)');
-    }
+    assert(result.error instanceof CheckFailed);
+    expect(result.error.message).toBe('herdr-core installed: hc is not installed');
+    expect(result.error.fix).toBe('install herdr-core (the hc command)');
     expect(prompter.said).toContain(
       'FAIL herdr-core installed: hc is not installed. Fix: install herdr-core (the hc command)',
     );
@@ -514,8 +517,8 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     const found = await started([], []);
     const error = errorOf(found);
     expect(error).toBeInstanceOf(UsageError);
-    if (error instanceof UsageError)
-      expect(error.message).toBe('--config is missing: run pnpm contribute');
+    assert(error instanceof UsageError);
+    expect(error.message).toBe('--config is missing: run pnpm contribute');
     const missing = await started(['--config', '/nope.json'], []);
     expect(errorOf(missing)).toBeInstanceOf(UsageError);
     const bad = await started(WITH_CONFIG, [], {
@@ -525,9 +528,8 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     });
     const badError = errorOf(bad);
     expect(badError).toBeInstanceOf(UsageError);
-    if (badError instanceof UsageError) {
-      expect(badError.message).toBe('the config file has no valid repositoryFile');
-    }
+    assert(badError instanceof UsageError);
+    expect(badError.message).toBe('the config file has no valid repositoryFile');
   });
 
   it('[AD-CLI-14] decodeConfig accepts the sample config and refuses a text that is no object (valid, invalid)', () => {
@@ -627,7 +629,9 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(text).toContain('codex');
     expect(text).not.toContain('claude');
   });
+});
 
+describe('cli settings, start and report: unit tests generated from this BDD description: Given a config file and the ports of a machine, When pnpm contribute reads the settings, starts or prints a report, Then the heavy queue section of the config defaults to width 1 and 10 minutes and refuses a width that is no whole number from 1 up, a report starts nothing, and nothing is written before go', () => {
   it('[AD-CLI-28] decodeConfig keeps the heavy queue section of the file, and gives width 1, short width 1, the long gates preflight and 10 minutes when a key or the section is missing (valid)', () => {
     const without = Object.fromEntries(
       Object.entries(sampleConfig()).filter(([key]) => key !== 'heavyQueue'),
@@ -780,7 +784,8 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
       expect(found.kind === 'failure' ? found.error.message : 'ok').toBe(
         'the config file has no valid sandboxWorkOrders',
       );
-      if (found.kind === 'failure') expect(found.error).toBeInstanceOf(UsageError);
+      assert(found.kind === 'failure');
+      expect(found.error).toBeInstanceOf(UsageError);
     }
   });
 
@@ -817,8 +822,8 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     );
     if (result.kind !== 'failure') return unreachable('expected a failure');
     expect(result.error).toBeInstanceOf(CheckFailed);
-    if (result.error instanceof CheckFailed)
-      expect(result.error.message).toBe('not inside the repository');
+    assert(result.error instanceof CheckFailed);
+    expect(result.error.message).toBe('not inside the repository');
     return undefined;
   });
 
@@ -1166,7 +1171,8 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     const found = await started([...WITH_CONFIG, '--dry-run'], REPLIES, { files });
     const error = errorOf(found);
     expect(error).toBeInstanceOf(DirectorRunning);
-    if (error instanceof DirectorRunning) expect(error.pid).toBe(777);
+    assert(error instanceof DirectorRunning);
+    expect(error.pid).toBe(777);
     expect(found.prompter.asked).toStrictEqual([]);
     const again = await started([...WITH_CONFIG, '--dry-run'], REPLIES, { files });
     expect(errorOf(again)).toBeInstanceOf(DirectorRunning);

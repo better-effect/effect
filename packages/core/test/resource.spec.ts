@@ -120,9 +120,7 @@ describe('core/resource', () => {
         const outcome = await pending;
         expect(release.calls).toHaveLength(1);
         expect(outcome).toStrictEqual(row.expected(thrown));
-        if (outcome.kind === 'defect') {
-          expect(defectOf(outcome)).toBe(thrown);
-        }
+        expect(outcome.kind !== 'defect' || Object.is(outcome.defect, thrown)).toBe(true);
       },
       SPEC_TIMEOUT_MS,
     );

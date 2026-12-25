@@ -175,9 +175,9 @@ describe('mapping table', () => {
     for (const entry of MAPPING) {
       expect(RULE_IDS.has(entry.rule), entry.key).toBe(true);
       expect(FIX_KINDS.has(entry.fix), entry.key).toBe(true);
-      if (entry.fix === 'auto') {
-        expect(entry.replacement.trim().length, entry.key).toBeGreaterThan(0);
-      }
+    }
+    for (const entry of MAPPING.filter((found) => found.fix === 'auto')) {
+      expect(entry.replacement.trim().length, entry.key).toBeGreaterThan(0);
     }
   });
 
@@ -204,17 +204,15 @@ describe('mapping table', () => {
 
   it('[mapping] dual is true only for allow-listed functions', () => {
     expect(MAPPING.length).toBeGreaterThan(0);
-    for (const entry of MAPPING) {
-      if (entry.dual) {
-        expect(DUAL_ALLOW_LIST.has(entry.key), `${entry.key} must not be dual`).toBe(true);
-      }
+    for (const entry of MAPPING.filter((found) => found.dual)) {
+      expect(DUAL_ALLOW_LIST.has(entry.key), `${entry.key} must not be dual`).toBe(true);
     }
-    for (const key of DUAL_ALLOW_LIST) {
+    const allowed = [...DUAL_ALLOW_LIST].map((key) => {
       const dot = key.indexOf('.');
-      const entry = lookup(key.slice(0, dot), key.slice(dot + 1));
-      if (entry !== undefined) {
-        expect(entry.dual, key).toBe(true);
-      }
+      return { key, entry: lookup(key.slice(0, dot), key.slice(dot + 1)) };
+    });
+    for (const { key, entry } of allowed.filter((found) => found.entry !== undefined)) {
+      expect(entry?.dual, key).toBe(true);
     }
     expect(MAPPING.some((entry) => entry.dual)).toBe(true);
   });

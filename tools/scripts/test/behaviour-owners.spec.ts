@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { ownersOf, parseEntries, parseRules } from '../behaviour-owners.ts';
 import type { LedgerEntry, OwnerPackage, OwnerRules, OwnerTopic } from '../behaviour-owners.ts';
@@ -126,11 +127,10 @@ describe('behaviour-owners', () => {
     const rows = [specEntry('B-orphan-row-01', 'a row that names no package', 'Unknown', '')];
     const result = ownersOf(rows, rulesOf({ cache: packageOf(538) }, {}));
     expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.problems).toHaveLength(1);
-      const [problem] = result.problems;
-      expect(problem).toContain('B-orphan-row-01');
-    }
+    ok(!result.ok);
+    expect(result.problems).toHaveLength(1);
+    const [problem] = result.problems;
+    expect(problem).toContain('B-orphan-row-01');
   });
 
   it('[BO-10] a null, n/a or - beTarget takes the family rules', () => {
@@ -152,12 +152,11 @@ describe('behaviour-owners', () => {
     const rows = [specEntry('B-nosuch-pkg-01', '@better-effect/nosuch: a row', 'Known', '')];
     const result = ownersOf(rows, rulesOf({ cache: packageOf(538) }, {}));
     expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.problems).toHaveLength(1);
-      const [problem] = result.problems;
-      expect(problem).toContain('B-nosuch-pkg-01');
-      expect(problem).toContain('nosuch');
-    }
+    ok(!result.ok);
+    expect(result.problems).toHaveLength(1);
+    const [problem] = result.problems;
+    expect(problem).toContain('B-nosuch-pkg-01');
+    expect(problem).toContain('nosuch');
   });
 
   it('[BO-12] the first matching topic decides', () => {
@@ -221,9 +220,8 @@ describe('behaviour-owners', () => {
     });
     const result = parseRules(text);
     expect(typeof result).toBe('string');
-    if (typeof result === 'string') {
-      expect(result).toContain('default');
-    }
+    ok(typeof result === 'string');
+    expect(result).toContain('default');
   });
 
   it('[BO-17] invalid: a pattern that is not a regular expression, or a family with an unknown package, names the field', () => {
@@ -235,9 +233,8 @@ describe('behaviour-owners', () => {
     });
     const patternResult = parseRules(badPattern);
     expect(typeof patternResult).toBe('string');
-    if (typeof patternResult === 'string') {
-      expect(patternResult).toContain('pattern');
-    }
+    ok(typeof patternResult === 'string');
+    expect(patternResult).toContain('pattern');
     const badFamily = JSON.stringify({
       aliases: {},
       recipePattern: RECIPE_PATTERN,
@@ -246,9 +243,8 @@ describe('behaviour-owners', () => {
     });
     const familyResult = parseRules(badFamily);
     expect(typeof familyResult).toBe('string');
-    if (typeof familyResult === 'string') {
-      expect(familyResult).toContain('families');
-    }
+    ok(typeof familyResult === 'string');
+    expect(familyResult).toContain('families');
   });
 
   it('[BO-22] all problems are collected, not only the first', () => {
@@ -258,12 +254,11 @@ describe('behaviour-owners', () => {
     ];
     const result = ownersOf(rows, rulesOf({ cache: packageOf(538) }, {}));
     expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.problems).toHaveLength(2);
-      const joined = result.problems.join('\n');
-      expect(joined).toContain('B-nosuch-pkg-01');
-      expect(joined).toContain('B-orphan-row-02');
-    }
+    ok(!result.ok);
+    expect(result.problems).toHaveLength(2);
+    const joined = result.problems.join('\n');
+    expect(joined).toContain('B-nosuch-pkg-01');
+    expect(joined).toContain('B-orphan-row-02');
   });
 
   it('[BO-23] a row line that is not JSON names file and line', () => {

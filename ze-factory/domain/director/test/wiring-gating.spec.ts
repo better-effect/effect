@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { ok, panic, run } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
@@ -303,7 +304,7 @@ describe('wiring gating: unit tests generated from this BDD description: Given a
         plan: { ...c.plan, config },
         tracker: { ...c.tracker, ciRuns },
       });
-      if (executor === undefined) expect.unreachable('the config names no executor');
+      assert(executor !== undefined, 'the config names no executor');
       await run(executor.run(ask));
     }
     expect(seen).toStrictEqual(['must', 'low', 'low', 'low']);
@@ -344,7 +345,7 @@ describe('wiring gating: unit tests generated from this BDD description: Given a
           ...(waitS === undefined ? {} : { expectedWaitMs: () => waitS * 1000 }),
         },
       });
-      if (executor === undefined) expect.unreachable('the config names no executor');
+      assert(executor !== undefined, 'the config names no executor');
       const before = reads;
       await run(executor.run(ask));
       return reads > before;

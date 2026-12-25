@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { run } from '@better-effect/kernel';
@@ -72,7 +73,8 @@ describe('restart with a harness that its checks left out: unit tests generated 
   it('[AD-RST-22] the saved answer keeps the lines of a left-out harness and says that its slots wait (valid)', async () => {
     const { read, said } = await restartRead(ANSWER, ['grok']);
     expect(read.kind).toBe('ok');
-    if (read.kind === 'ok') expect(read.value).toStrictEqual(ANSWER);
+    ok(read.kind === 'ok');
+    expect(read.value).toStrictEqual(ANSWER);
     expect(said.some((line) => line.includes('grok is left out'))).toBe(true);
   });
 

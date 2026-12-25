@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
@@ -45,10 +46,10 @@ describe('[lint-config] the repository lint config joins the rows with the repos
     const generated: unknown = JSON.parse(renderOxlintrc());
     const checkedIn: unknown = JSON.parse(checkedInText());
     expect(isRecord(generated) && isRecord(checkedIn)).toBe(true);
-    if (isRecord(generated) && isRecord(checkedIn)) {
-      for (const key of STATIC_OXLINT_KEYS) {
-        expect({ key, value: generated[key] }).toStrictEqual({ key, value: checkedIn[key] });
-      }
+    ok(isRecord(generated));
+    ok(isRecord(checkedIn));
+    for (const key of STATIC_OXLINT_KEYS) {
+      expect({ key, value: generated[key] }).toStrictEqual({ key, value: checkedIn[key] });
     }
   });
 

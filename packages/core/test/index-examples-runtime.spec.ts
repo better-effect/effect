@@ -6,7 +6,14 @@ import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { classifyingAirlock } from '../../kernel/test/support/classifying-airlock.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
-import { flush, flushAll, untilAborted } from '../../kernel/test/support/ops.ts';
+import {
+  defectOf,
+  failureOf,
+  flush,
+  flushAll,
+  untilAborted,
+  valueOf,
+} from '../../kernel/test/support/ops.ts';
 import { NotFound, entryNamespace } from './support/entry-fixtures.ts';
 import type { DbError } from './support/entry-fixtures.ts';
 
@@ -61,9 +68,7 @@ describe('core/index', () => {
       await clock.advance(10);
       const outcome = await pending;
       expect(outcome.kind).toBe('ok');
-      if (outcome.kind === 'ok') {
-        expect(outcome.value.users).toStrictEqual([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
-      }
+      expect(valueOf(outcome).users).toStrictEqual([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
       expect(log.peak).toBeLessThanOrEqual(4);
     });
 
@@ -74,7 +79,7 @@ describe('core/index', () => {
       await clock.advance(2000);
       const outcome = await pending;
       expect(outcome.kind).toBe('ok');
-      if (outcome.kind === 'ok') expect(outcome.value.first).toBeUndefined();
+      expect(valueOf(outcome).first).toBeUndefined();
       expect(log.stopped).toContain('slow');
       expect(log.inFlight).toBe(0);
     });
@@ -139,10 +144,8 @@ describe('core/index', () => {
       await clock.advance(STUBBORN_ABANDON_MS);
       const outcome = await pending;
       expect(outcome.kind).toBe('defect');
-      if (outcome.kind === 'defect') {
-        expect(outcome.defect).toBeInstanceOf(AbandonedWork);
-        expect(outcome.defect).toMatchObject({ names: ['stuck'], ms: STUBBORN_ABANDON_MS });
-      }
+      expect(defectOf(outcome)).toBeInstanceOf(AbandonedWork);
+      expect(defectOf(outcome)).toMatchObject({ names: ['stuck'], ms: STUBBORN_ABANDON_MS });
       gate.resolve(undefined);
       await flush();
     });
@@ -213,10 +216,8 @@ describe('core/index', () => {
       const { ConnectFailed, countUsers } = ex5(async () => Promise.reject(refused));
       const outcome = await run(countUsers);
       expect(outcome.kind).toBe('failure');
-      if (outcome.kind === 'failure') {
-        expect(outcome.error).toBeInstanceOf(ConnectFailed);
-        expect(outcome.error).toHaveProperty('cause', refused);
-      }
+      expect(failureOf(outcome)).toBeInstanceOf(ConnectFailed);
+      expect(failureOf(outcome)).toHaveProperty('cause', refused);
       expect(c.closed.count).toBe(0);
     });
   });
@@ -252,6 +253,6 @@ describe('core/index', () => {
     });
     const outcome = await run(measured);
     expect(outcome.kind).toBe('ok');
-    if (outcome.kind === 'ok') expect(outcome.value).toBeGreaterThanOrEqual(0);
+    expect(valueOf(outcome)).toBeGreaterThanOrEqual(0);
   });
 });

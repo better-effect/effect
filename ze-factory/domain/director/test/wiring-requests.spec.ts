@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { ok, run } from '@better-effect/kernel';
 import { DEFAULT_REQUEST_EXECUTOR, serialLock } from '@better-effect/zf-model';
@@ -58,7 +59,7 @@ describe('the wiring of the CI executor of session requests: unit tests generate
   it('[WRQ-04] a tree that cannot be made is a fallback with a line in the event log (exceptional)', async () => {
     const { c, log } = rigOf('ci');
     const { requestExecutor } = requestExecutorOf(c);
-    if (requestExecutor === undefined) expect.unreachable('the executor is there');
+    assert(requestExecutor !== undefined, 'the executor is there');
     const answer = await run(
       requestExecutor.run({
         agentId: 'ze/worker/1',

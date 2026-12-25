@@ -102,9 +102,7 @@ describe('core/shield', () => {
       const plain = await settledPlain(row.source());
       expect(shielded).toStrictEqual(row.expected);
       expect(shielded).toStrictEqual(plain);
-      if (row.expected.kind === 'defect') {
-        expect(defectOf(shielded)).toBe(failureX);
-      }
+      expect(row.expected.kind !== 'defect' || Object.is(defectOf(shielded), failureX)).toBe(true);
       expect(keysOf(shielded)).toStrictEqual(keysOf(row.expected));
     });
   }

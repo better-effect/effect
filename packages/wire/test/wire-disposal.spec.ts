@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unused-vars -- factory parameters name the keys a factory reads */
+import { ok } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { panic, run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
@@ -109,10 +110,9 @@ describe('wire/build', () => {
     });
     const defect = defectOf(await run(app));
     expect(defect).toBeInstanceOf(SuppressedError);
-    if (defect instanceof SuppressedError) {
-      expect(defect.error).toBe('cleanup bad');
-      expect(defect.suppressed).toBe('build bad');
-    }
+    ok(defect instanceof SuppressedError);
+    expect(defect.error).toBe('cleanup bad');
+    expect(defect.suppressed).toBe('build bad');
 
     const order: string[] = [];
     const chained = wire({
@@ -236,13 +236,12 @@ describe('wire/build', () => {
     valueOf(await run(app));
     await app[Symbol.asyncDispose]();
     const outcome = await run(app);
-    if (outcome.kind === 'defect') {
-      expect(
-        String(outcome.defect instanceof Error ? outcome.defect.message : outcome.defect),
-      ).toContain('disposed');
-    } else {
-      expect(outcome.kind).toBe('aborted');
-    }
+    const refused =
+      outcome.kind === 'defect' &&
+      String(outcome.defect instanceof Error ? outcome.defect.message : outcome.defect).includes(
+        'disposed',
+      );
+    expect(refused || outcome.kind === 'aborted').toBe(true);
     expect(factoryRuns).toBe(1);
   });
 

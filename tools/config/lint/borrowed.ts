@@ -272,6 +272,8 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     specRule('jest/prefer-to-be'),
     specRule('jest/prefer-to-have-length'),
     specRule('jest/valid-title', [{ ignoreTypeOfDescribeName: true, ignoreTypeOfTestName: true }]),
+    specRule('jest/no-conditional-expect'),
+    specRule('jest/require-to-throw-message'),
     ...PRESET_ROWS,
   ]),
 );

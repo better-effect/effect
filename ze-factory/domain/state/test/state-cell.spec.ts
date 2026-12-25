@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { panic } from '@better-effect/kernel';
 import type { StateError } from '@better-effect/zf-model';
@@ -57,10 +58,9 @@ describe('state cell: unit tests generated from this BDD description: Given a ce
     files.failNextWrite();
     const failed = await patchSlot(cell, 'mbp-worker-1', (slot) => ({ ...slot, runsDone: 5 }))({});
     expect(failed.kind).toBe('failure');
-    if (failed.kind === 'failure') {
-      const error: StateError = failed.error;
-      expect(error.name).toBe('StateError');
-    }
+    ok(failed.kind === 'failure');
+    const error: StateError = failed.error;
+    expect(error.name).toBe('StateError');
     expect(cell.get()).toBe(initial);
     const next = await patchSlot(cell, 'mbp-worker-1', (slot) => ({ ...slot, runsDone: 6 }))({});
     expect(next.kind).toBe('ok');

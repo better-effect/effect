@@ -167,12 +167,10 @@ describe('core/resource', () => {
         gates['release']?.resolve(undefined);
         const outcome = await pending;
         expect(log).toStrictEqual(['release end']);
-        if (outcome.kind === 'ok') {
-          expect(outcome.value).toBe('done');
-        } else {
-          expect(outcome.kind).toBe('aborted');
-          expect(reasonOf(outcome)).toBe('halt');
-        }
+        expect([
+          { kind: 'ok', value: 'done' },
+          { kind: 'aborted', reason: 'halt' },
+        ]).toContainEqual(outcome);
       });
     },
     SPEC_TIMEOUT_MS,

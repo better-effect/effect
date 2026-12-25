@@ -315,8 +315,8 @@ describe('tools/doc-pages-render', () => {
 
   it('[DP-06] the title of a page names its owner, and a text without a title line is rejected', () => {
     expect(titleOf('# FakeClock\n\nA clock.\n')).toBe('FakeClock');
-    expect(() => titleOf('A clock.\n\n# FakeClock\n')).toThrow();
-    expect(() => titleOf('')).toThrow();
+    expect(() => titleOf('A clock.\n\n# FakeClock\n')).toThrow('the page has no title line');
+    expect(() => titleOf('')).toThrow('the page has no title line');
   });
 
   it('[DP-08] a page splits before the examples heading and keeps the tail byte for byte', () => {

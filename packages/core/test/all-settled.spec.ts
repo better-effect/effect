@@ -153,14 +153,13 @@ describe('core/all', () => {
       kind: 'ok',
       value: { a: ok(1), b: err('boom'), c: ok(true) },
     });
-    if (result.kind === 'ok') {
-      expectType<{
-        a: Result<number, never>;
-        b: Result<never, string>;
-        c: Result<boolean, never>;
-      }>()(result.value);
-      expect(Object.keys(result.value)).toStrictEqual(['a', 'b', 'c']);
-    }
+    const value = valueOf(result);
+    expectType<{
+      a: Result<number, never>;
+      b: Result<never, string>;
+      c: Result<boolean, never>;
+    }>()(value);
+    expect(Object.keys(value)).toStrictEqual(['a', 'b', 'c']);
   });
 
   const partitionRows: readonly {
