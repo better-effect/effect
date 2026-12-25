@@ -20,6 +20,8 @@ interface World {
   readonly calls: string[];
   readonly events: { name: string; detail: Readonly<Record<string, JSONValue>> }[];
   readonly said: string[];
+  readonly installs: string[];
+  bad: string | undefined;
 }
 
 function worldOf(head: string, tip: string | undefined = head): World {
@@ -32,6 +34,8 @@ function worldOf(head: string, tip: string | undefined = head): World {
     calls: [],
     events: [],
     said: [],
+    installs: [],
+    bad: undefined,
   };
 }
 
@@ -80,6 +84,14 @@ function healerOf(world: World, open?: () => HealTarget | undefined): ReturnType
     say: (line) => {
       world.said.push(line);
     },
+    install: () =>
+      op('fake-install')(async () => {
+        world.installs.push(world.head);
+        return Promise.resolve(undefined);
+      }),
+    onBad: (sha) => {
+      world.bad = sha;
+    },
   });
 }
 
@@ -96,18 +108,26 @@ async function beforeAll(
   }
 }
 
-describe('supervisor heal: unit tests generated from this BDD description: Given a supervisor that restarts the runner, When a restart ends fast, Then the main clone is fetched and fast-forwarded when its tree is clean, and after 3 fast failures on one head it goes back to the last head that lived long enough', () => {
+describe('supervisor heal: unit tests generated from this BDD description: Given a supervisor that restarts the runner, When a restart ends fast, Then the main clone is fetched and fast-forwarded when its tree is clean, and after 3 fast failures on one head it goes back to the last head that lived long enough, installs there and names the bad commit', () => {
   it('[AD-HEAL-01] a fast end fetches the base branch and fast-forwards a clean clone (valid)', async () => {
     const world = worldOf('aaa', 'bbb');
     await beforeAll(healerOf(world), [undefined, endOf(5000)]);
     expect(world.calls).toStrictEqual(['fetch main', 'merge origin/main ff-only']);
     expect(world.head).toBe('bbb');
-    expect(world.events.map((event) => event.name)).toStrictEqual(['supervisor-heal-moved']);
+    expect(world.events.map((event) => event.name)).toStrictEqual([
+      'supervisor-heal-moved',
+      'supervisor-heal-installed',
+    ]);
   });
 
   it('[AD-HEAL-02] a child that lived long enough or the first start fetches nothing (valid)', async () => {
     const world = worldOf('aaa', 'bbb');
-    await beforeAll(healerOf(world), [undefined, endOf(2 * MINUTE), endOf(40 * MINUTE, 75)]);
+    await beforeAll(healerOf(world), [
+      undefined,
+      endOf(12 * MINUTE),
+      endOf(2 * MINUTE, 75),
+      endOf(40 * MINUTE, 75),
+    ]);
     expect(world.calls).toStrictEqual([]);
     expect(world.head).toBe('aaa');
   });
@@ -118,6 +138,43 @@ describe('supervisor heal: unit tests generated from this BDD description: Given
     await beforeAll(healerOf(world), ends);
     expect(world.calls).toStrictEqual([]);
     expect(world.head).toBe('old');
+  });
+
+  it('[ADSU-40] a runner that lived 30 minutes and ended with 76 for a self update leaves a good head, so 3 fast failures of the next code go back to it (valid)', async () => {
+    const world = worldOf('good', 'good');
+    const before = healerOf(world);
+    await beforeAll(before, [undefined]);
+    world.head = 'bad';
+    world.tip = 'bad';
+    await run(before({ restart: 1, last: endOf(40 * MINUTE, 76) }));
+    for (const restart of [2, 3, 4]) await run(before({ restart, last: endOf(2000) }));
+    expect(world.head).toBe('good');
+  });
+
+  it('[ADSU-45] three starts that end after 3 minutes each go back to the last good commit, name the bad one for the next child and install once for each head (valid)', async () => {
+    const world = worldOf('good', 'good');
+    const before = healerOf(world);
+    await beforeAll(before, [undefined]);
+    world.head = 'bad';
+    world.tip = 'bad';
+    await run(before({ restart: 1, last: endOf(12 * MINUTE, 76) }));
+    expect(world.bad).toBeUndefined();
+    for (const restart of [2, 3, 4]) await run(before({ restart, last: endOf(3 * MINUTE) }));
+    expect(world.head).toBe('good');
+    expect(world.bad).toBe('bad');
+    expect(world.installs).toStrictEqual(['bad', 'good']);
+  });
+
+  it('[ADSU-46] a runner that ended with 76 before 10 minutes leaves no good head (invalid)', async () => {
+    const world = worldOf('young', 'young');
+    const before = healerOf(world);
+    await beforeAll(before, [undefined]);
+    world.head = 'bad';
+    world.tip = 'bad';
+    await run(before({ restart: 1, last: endOf(9 * MINUTE, 76) }));
+    for (const restart of [2, 3, 4]) await run(before({ restart, last: endOf(2000) }));
+    expect(world.head).toBe('bad');
+    expect(world.bad).toBeUndefined();
   });
 
   it('[AD-HEAL-03] a dirty clone is neither fetched nor moved, and an event says why (invalid)', async () => {

@@ -59,6 +59,7 @@ export const RECOVER_FACTS_WIDTH = 6;
 export const RECOVER_WIDTH = 6;
 export const REF_KEPT = 'claim-ref-kept';
 const REF_KEPT_WHY = 'the own claim ref is not deleted yet';
+const OVERTAKEN_WHY = 'a newer marker ended the own claim';
 const OUTAGE_CLASSES: readonly FailureClass[] = Object.freeze([
   'outage',
   'rate-limited',
@@ -88,7 +89,9 @@ function pendingPlan(slot: SlotRecord, run: RunRecord, facts: RecoverFacts): Rec
   if (facts.readFailed) return unreadPlan(slot, run, facts);
   const own = ownClaim(facts.markers, run.runId);
   if (own !== undefined) {
-    return { action: { kind: 'continue', slot: slot.slot, phase: 'claimed' }, foundId: own.id };
+    return isOwned(facts.markers, run.runId)
+      ? { action: { kind: 'continue', slot: slot.slot, phase: 'claimed' }, foundId: own.id }
+      : { action: { kind: 'drop', slot: slot.slot, why: OVERTAKEN_WHY } };
   }
   const started = Date.parse(run.phaseAt);
   const newer = facts.markers.some(

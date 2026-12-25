@@ -577,6 +577,22 @@ describe('recover: unit tests generated from this BDD description: Given the sta
     expect(s.r.cell.get().slots[0]?.run?.cause).toBeNull();
     expect(keepsOnlyRef(s.r.cell.get().slots[0]?.run ?? null)).toBe(false);
   });
+
+  it('[ADRC-32] a kept run with an older own marker yields to the newer claimant: the record is dropped with no delete (exceptional)', async () => {
+    const newer = claimBody({ stage: 'red', run: OTHER_RUN, leaseUntil: LEASE });
+    const s = await setup({
+      slot: slotOf('free', { claimCommentId: null, cause: 'claim-ref-kept' }),
+      comments: [
+        comment(CLAIM_ID, isoOf(SAMPLE_TIME), ownBody()),
+        comment(310, isoOf(SAMPLE_TIME + MIN), newer),
+      ],
+      runFiles: ['ref-created'],
+    });
+    expect((await resolve(s))?.kind).toBe('drop');
+    expect(s.r.cell.get().slots[0]?.run).toBeNull();
+    expect(count(s, 'deleteRef')).toBe(0);
+    expect(s.r.tracker.refs()).toStrictEqual([REF]);
+  });
 });
 
 describe('the shared view of the recovery: unit tests generated from this BDD description: Given a tracker port with a shared view that answers from the snapshot of the held items taken just before the recovery, When recoverAll reads the markers of a recorded run, Then it reads them through the shared view, and the late beat and a port with no view keep their reads', () => {

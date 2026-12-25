@@ -133,7 +133,7 @@ function count(r: Rig, method: string): number {
   return r.tracker.calls.filter((call) => call.method === method).length;
 }
 
-describe('the read back after a claim: unit tests generated from this BDD description: Given a claim whose marker is posted, When the claim is read back, Then the newest marker decides who holds the item, also when the claim ref exists: a newer claim of another run is a lost claim (CNM-01), of two takeovers of one expired claim that both post their marker one is claimed (CNM-02), an own newest marker stays claimed (CNM-03), and a list that does not show the own marker, or that cannot be read, decides nothing (CNM-04 and CNM-05)', () => {
+describe('the read back after a claim', () => {
   it('[CNM-01] the ref exists and another run posted a newer claim: the claim is lost and its ref stays (invalid)', async () => {
     const r = rig();
     r.tracker.before('comments', () => undefined);
@@ -187,5 +187,19 @@ describe('the read back after a claim: unit tests generated from this BDD descri
       r.tracker.failNext('comments', 'permission-denied');
     });
     expect((await claim(r.ports, inputOf(SAMPLE_AGENT))).kind).toBe('claimed');
+  });
+
+  it('[CNM-06] a missing ref and stale lists leave ownership undecided: the claim stays, with no second create (exceptional)', async () => {
+    const r = rig();
+    r.tracker.before('claimRefs', async () => {
+      await r.tracker.deleteRef(REF)({});
+    });
+    const stale: ClaimPorts['tracker'] = {
+      ...r.ports.tracker,
+      comments: () => async () => Promise.resolve({ kind: 'ok', value: [] }),
+    };
+    const result = await claim({ ...r.ports, tracker: stale }, inputOf(SAMPLE_AGENT));
+    expect(result.kind).toBe('claimed');
+    expect(count(r, 'createRef')).toBe(1);
   });
 });

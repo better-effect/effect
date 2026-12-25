@@ -78,6 +78,7 @@ function rebuildPass(ports: RebuildPorts, board: Board, cap: number): Op<void> {
           { issue: drift.issue, pull: drift.pull, source: 'rebuild' },
         ),
       );
+      if (end === 'unsent') return;
       if (end === undefined) {
         failedAgain(ports, drift.key);
         return;

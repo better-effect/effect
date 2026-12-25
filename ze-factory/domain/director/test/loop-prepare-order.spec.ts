@@ -40,6 +40,7 @@ function slowBeat(calls: string[], parts: () => ReturnType<typeof build>): Steps
           calls.push('beat-ended');
           return { kind: 'beaten' as const, leaseUntil: 'x' };
         }),
+      hold: (work) => work,
       ownership: () => 'verified',
       stop: () => undefined,
     };

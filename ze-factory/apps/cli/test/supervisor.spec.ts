@@ -240,7 +240,8 @@ describe('supervisor: unit tests generated from this BDD description: Given a su
   it('[AD-SUP-11] the role is direct for the read-only flags, child when the variable is 1, else supervisor (valid)', () => {
     expect(roleOf({}, ['--stop'])).toBe('direct');
     expect(roleOf({ AGENT_DIRECTOR_CHILD: '1' }, ['--status'])).toBe('direct');
-    for (const flag of ['--help', '-h', '--report', '--check-core', '--dry-run']) {
+    expect(roleOf({ AGENT_DIRECTOR_CHILD: '1' }, ['--dry-start'])).toBe('direct');
+    for (const flag of ['--help', '-h', '--report', '--check-core', '--dry-run', '--login']) {
       expect(roleOf({}, [flag])).toBe('direct');
     }
     expect(roleOf({ AGENT_DIRECTOR_CHILD: '1' }, ['--once'])).toBe('child');
@@ -259,6 +260,14 @@ describe('supervisor: unit tests generated from this BDD description: Given a su
       PATH: '/bin',
       AGENT_DIRECTOR_CHILD: '1',
       AGENT_DIRECTOR_RESTART: '3',
+    });
+  });
+
+  it('[ADSU-47] a commit that the supervisor went back from is named to the child (valid)', () => {
+    expect(childEnvOf({}, 4, 'bad')).toStrictEqual({
+      AGENT_DIRECTOR_CHILD: '1',
+      AGENT_DIRECTOR_RESTART: '4',
+      AGENT_DIRECTOR_BAD_COMMIT: 'bad',
     });
   });
 

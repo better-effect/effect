@@ -1,7 +1,8 @@
+import { map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attemptGit } from '@better-effect/zf-model';
-import type { SerialLock, StateError } from '@better-effect/zf-model';
+import type { GitError, SerialLock, StateError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { isBuildDaemon } from './daemon.ts';
 import { workIgnored } from './ignored.ts';
@@ -24,6 +25,10 @@ export type RoomRemoved =
   | { readonly kind: 'removed' }
   | { readonly kind: 'kept'; readonly reason: string };
 
+export interface RoomLeft {
+  readonly kind: 'left';
+}
+
 export type RoomVerdict = { readonly ok: true } | { readonly ok: false; readonly reason: string };
 type Verdict = RoomVerdict;
 
@@ -42,24 +47,55 @@ function quoted(value: string | undefined): string {
   return value === undefined ? 'missing' : `"${value}"`;
 }
 
-export function ownerOfRoom(git: GitPort, path: string, owner: RoomOwner): Op<Verdict> {
-  return op('check-room-owner')(async (ctx) => {
+function firstRefusal(
+  checks: readonly Op<Verdict>[],
+  inTime: () => boolean,
+): Op<Verdict | undefined> {
+  return op('first-room-refusal')(async (ctx) => {
+    for (const check of checks) {
+      if (!inTime()) return undefined;
+      const verdict = await ctx.use(check);
+      if (!verdict.ok) return verdict;
+    }
+    return PASSED;
+  });
+}
+
+function allPassed(checks: readonly Op<Verdict>[]): Op<Verdict> {
+  return map(
+    firstRefusal(checks, () => true),
+    (verdict) => verdict ?? refused('the room was not checked'),
+  );
+}
+
+function markOfRoom(git: GitPort, path: string, runID: string): Op<Verdict> {
+  return op('check-room-mark')(async (ctx) => {
     const mark = await ctx.use(attemptGit(git.readWorktreeMark(path)));
     if (!mark.ok) return refused(`the mark of the room ${path} cannot be read: ${mark.detail}`);
-    if (mark.value !== owner.runID) {
-      return refused(`the mark of the room ${path} is ${quoted(mark.value)}, not this run`);
-    }
+    return mark.value === runID
+      ? PASSED
+      : refused(`the mark of the room ${path} is ${quoted(mark.value)}, not this run`);
+  });
+}
+
+function instanceOfRoom(git: GitPort, path: string, own: string): Op<Verdict> {
+  return op('check-room-instance')(async (ctx) => {
     const instance = await ctx.use(attemptGit(git.readWorktreeInstance(path)));
     if (!instance.ok) {
       return refused(`the instance of the room ${path} cannot be read: ${instance.detail}`);
     }
-    if (instance.value !== owner.instance) {
-      return refused(
-        `the instance of the room ${path} is ${quoted(instance.value)}, not this runner`,
-      );
-    }
-    return PASSED;
+    return instance.value === own
+      ? PASSED
+      : refused(`the instance of the room ${path} is ${quoted(instance.value)}, not this runner`);
   });
+}
+
+function ownerChecks(git: GitPort, path: string, owner: RoomOwner): readonly Op<Verdict>[] {
+  return [markOfRoom(git, path, owner.runID), instanceOfRoom(git, path, owner.instance)];
+}
+
+export function ownerOfRoom(git: GitPort, path: string, owner: RoomOwner): Op<Verdict> {
+  return allPassed(ownerChecks(git, path, owner));
 }
 
 function reuseOrRefuse(git: GitPort, input: RoomInput): Op<RoomMade> {
@@ -118,15 +154,24 @@ export function processesOfRoom(git: GitPort, path: string): Op<Verdict> {
   });
 }
 
-export function changesOfRoom(git: GitPort, path: string): Op<Verdict> {
-  return op('check-room-changes')(async (ctx) => {
+function statusOfRoom(git: GitPort, path: string): Op<Verdict> {
+  return op('check-room-status')(async (ctx) => {
     const dirty = await ctx.use(attemptGit(git.status(path)));
     if (!dirty.ok) return refused(`the status of the room ${path} cannot be read: ${dirty.detail}`);
-    if (dirty.value.length > 0) {
-      return refused(`the room ${path} holds ${String(dirty.value.length)} changed paths`);
-    }
-    const hidden = await ctx.use(hiddenReason(git, path));
-    if (hidden !== undefined) return refused(hidden);
+    return dirty.value.length === 0
+      ? PASSED
+      : refused(`the room ${path} holds ${String(dirty.value.length)} changed paths`);
+  });
+}
+
+function hiddenOfRoom(git: GitPort, path: string): Op<Verdict> {
+  return map(hiddenReason(git, path), (hidden) =>
+    hidden === undefined ? PASSED : refused(hidden),
+  );
+}
+
+function ignoredOfRoom(git: GitPort, path: string): Op<Verdict> {
+  return op('check-room-ignored')(async (ctx) => {
     const ignored = await ctx.use(attemptGit(git.ignored(path)));
     if (!ignored.ok) {
       return refused(`the ignored files of the room ${path} cannot be read: ${ignored.detail}`);
@@ -136,6 +181,14 @@ export function changesOfRoom(git: GitPort, path: string): Op<Verdict> {
       ? PASSED
       : refused(`the room ${path} holds ${String(work.length)} ignored work paths`);
   });
+}
+
+function changeChecks(git: GitPort, path: string): readonly Op<Verdict>[] {
+  return [statusOfRoom(git, path), hiddenOfRoom(git, path), ignoredOfRoom(git, path)];
+}
+
+export function changesOfRoom(git: GitPort, path: string): Op<Verdict> {
+  return allPassed(changeChecks(git, path));
 }
 
 function commitsOfRoom(git: GitPort, path: string): Op<Verdict> {
@@ -148,18 +201,52 @@ function commitsOfRoom(git: GitPort, path: string): Op<Verdict> {
   });
 }
 
-function verdictOfRoom(git: GitPort, path: string, owner: RoomOwner): Op<Verdict> {
-  return op('check-room-before-removal')(async (ctx) => {
-    for (const check of [
-      ownerOfRoom(git, path, owner),
+function verdictOfRoom(
+  git: GitPort,
+  path: string,
+  owner: RoomOwner,
+  inTime: () => boolean,
+): Op<Verdict | undefined> {
+  return firstRefusal(
+    [
+      ...ownerChecks(git, path, owner),
       commitsOfRoom(git, path),
-      changesOfRoom(git, path),
+      ...changeChecks(git, path),
       processesOfRoom(git, path),
-    ]) {
-      const verdict = await ctx.use(check);
-      if (!verdict.ok) return verdict;
-    }
-    return PASSED;
+    ],
+    inTime,
+  );
+}
+
+function removedInTime(
+  git: GitPort,
+  input: RoomInput & { readonly inTime: () => boolean },
+): Op<RoomRemoved | RoomLeft, GitError> {
+  const { path, inTime } = input;
+  return op<{ errors: GitError }>('remove-room-in-time')(async (ctx) => {
+    const owned = await ctx.use(firstRefusal(ownerChecks(git, path, input), inTime));
+    if (owned === undefined) return { kind: 'left' };
+    if (!owned.ok) return { kind: 'kept', reason: owned.reason };
+    if (!inTime()) return { kind: 'left' };
+    await ctx.use(git.removeWorktree(path, false));
+    return { kind: 'removed' };
+  });
+}
+
+export function removeRoomInTime(
+  git: GitPort,
+  lock: SerialLock,
+  input: RoomInput & { readonly inTime: () => boolean },
+): Op<RoomRemoved | RoomLeft, StateError> {
+  const { path, inTime } = input;
+  return op<{ errors: StateError }>('remove-room')(async (ctx) => {
+    const verdict = await ctx.use(verdictOfRoom(git, path, input, inTime));
+    if (verdict === undefined) return { kind: 'left' };
+    if (!verdict.ok) return { kind: 'kept', reason: verdict.reason };
+    const removed = await ctx.use(attemptGit(lock.run(removedInTime(git, input))));
+    return removed.ok
+      ? removed.value
+      : { kind: 'kept', reason: `the room ${path} was not removed: ${removed.detail}` };
   });
 }
 
@@ -169,12 +256,9 @@ export function removeRoom(
   path: string,
   owner: RoomOwner,
 ): Op<RoomRemoved, StateError> {
-  return op<{ errors: StateError }>('remove-room')(async (ctx) => {
-    const verdict = await ctx.use(verdictOfRoom(git, path, owner));
-    if (!verdict.ok) return { kind: 'kept', reason: verdict.reason };
-    const removed = await ctx.use(attemptGit(lock.run(git.removeWorktree(path, false))));
-    return removed.ok
-      ? { kind: 'removed' }
-      : { kind: 'kept', reason: `the room ${path} was not removed: ${removed.detail}` };
-  });
+  return map(
+    removeRoomInTime(git, lock, { ...owner, path, inTime: () => true }),
+    (end): RoomRemoved =>
+      end.kind === 'left' ? { kind: 'kept', reason: `the room ${path} was not checked` } : end,
+  );
 }
