@@ -88,7 +88,7 @@ const THREE = [
   ['r3', 3, 'red', 'failed', 'session-stuck'],
 ] as const;
 
-describe('item escalation: unit tests generated from this BDD description: Given an item with failed or expired runs or many review rounds in one stage, When a slot checks the line before the claim, Then at the limit the runner adds wait:owner and posts one NEEDS-HUMAN comment and skips the line, transient causes and old runs and runs before the newest escalation do not count, a failed label write skips the line as unknown, and a failed note keeps the label, a note that the write lane refuses is posted by a later pass (ADES-22) and only once (ADES-23); an older note with the same text is no proof of delivery, for an owed note (ADES-24) or a failed write (ADES-26), and an unread comment list keeps the note owed (ADES-25)', () => {
+describe('item escalation: unit tests generated from this BDD description: Given an item with failed or expired runs or many review rounds in one stage, When a slot checks the line before the claim, Then at the limit the runner adds wait:owner and posts one NEEDS-HUMAN comment and skips the line, transient causes and old runs and runs before the newest escalation do not count, a failed label write skips the line as unknown, and a failed note keeps the label, a note that the write lane refuses is posted by a later pass (ADES-22) and only once (ADES-23); an older note with the same text is no proof of delivery, for an owed note (ADES-24) or a failed write (ADES-26), and an unread comment list keeps the note owed (ADES-25); a note that landed before the last refusal is not posted again (ADES-27)', () => {
   it('[ADES-01] 3 failed traces of red within 7 days add wait:owner and post one NEEDS-HUMAN escalation with the causes (valid)', async () => {
     const r = rigOf({ comments: traces(THREE) });
     await tick(r);
@@ -476,5 +476,27 @@ describe('item escalation: unit tests generated from this BDD description: Given
       r.tracker.failNext('postComment', 'ambiguous-write');
     await tick(r);
     expect(eventsOf(r, 'escalation-note-failed')).toHaveLength(1);
+  });
+
+  it('[ADES-27] a note created between the start and the refusal counts as delivered (valid)', async () => {
+    const r = rigOf({ comments: traces(THREE) });
+    const { tracker } = r.ports;
+    const error = new TrackerError({
+      message: 'lane',
+      class: 'rate-limited',
+      status: undefined,
+      write: true,
+      refused: 'lane',
+    });
+    const postComment = (n: number, body: string) =>
+      op<{ errors: TrackerError }>('landed-then-refused')(async (ctx) => {
+        await ctx.use(tracker.postComment(n, body));
+        await r.clock.advance(10_000);
+        return ctx.fail(error);
+      });
+    await tick({ ...r, ports: { ...r.ports, tracker: { ...tracker, postComment } } });
+    await tick(r);
+    expect(posted(r)).toHaveLength(1);
+    expect(r.ports.memory.owedNotes.size).toBe(0);
   });
 });

@@ -66,7 +66,7 @@ export type PostDeps = Pick<
   | 'pricesChecked'
 >;
 
-export type Presence = 'present' | 'absent' | 'unreadable';
+export type Presence = 'present' | 'absent' | 'unsent' | 'unreadable';
 
 export interface TraceOf {
   readonly issue: number;
@@ -79,7 +79,7 @@ export function presenceOf(d: PostDeps, of: TraceOf, budgeted: boolean): Op<Pres
     const comments = await ctx.use(
       attempt(budgeted ? withBudget(read, { budgets: d.budgets, wait: d.wait }) : read()),
     );
-    if (comments.kind === 'failed') return 'unreadable';
+    if (comments.kind === 'failed') return isUnsent(comments.error) ? 'unsent' : 'unreadable';
     const found = comments.value.some((comment) => {
       const marker = parseMarker(comment);
       return marker?.kind === 'trace' && marker.run === of.runId;
@@ -140,9 +140,9 @@ export function postBody(d: PostDeps, p: PostInput): Op<Posted> {
     const presence = await ctx.use(presenceOf(d, of, !p.noWrite));
     if (presence === 'present') return 'present';
     const at = { slot: p.slot, runId: held.run.runId, runDir: held.run.runDir };
-    if (presence === 'unreadable') {
+    if (presence === 'unreadable' || presence === 'unsent') {
       await ctx.use(keepUnposted(d, at, 'presence-unreadable', p.body(p.usage)));
-      return 'kept';
+      return presence === 'unsent' ? 'owed' : 'kept';
     }
     const posted = await ctx.use(attempt(d.tracker.postComment(held.run.issue, p.body(p.usage))));
     if (posted.kind === 'failed') {

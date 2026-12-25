@@ -244,7 +244,7 @@ export function escalateItem(ports: ClaimPorts, input: Escalation): Op<'escalate
       ),
     );
     if (!posted.ok) {
-      if (isUnsent(posted.error)) input.owed?.set(issue, { body, at: ports.clock.now() });
+      if (isUnsent(posted.error)) input.owed?.set(issue, { body, at: started });
       ports.log.event({
         slot: input.slot,
         event: 'escalation-note-failed',
