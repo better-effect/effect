@@ -1,3 +1,4 @@
+import type { CloneCareConfig } from './clone-care-config.ts';
 import type { IntakeConfig } from './intake-config.ts';
 import type { StartChecksConfig } from './start-checks-config.ts';
 import type { GhBudgetConfig } from './gh-budget-config.ts';
@@ -247,6 +248,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly finishTail?: FinishTailConfig;
   readonly detachedJobs?: DetachedJobsConfig;
   readonly intake?: IntakeConfig;
+  readonly cloneCare?: CloneCareConfig;
   readonly startChecks?: StartChecksConfig;
   readonly ghBudget?: GhBudgetConfig;
   readonly github?: GithubConfig;

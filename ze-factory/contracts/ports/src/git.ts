@@ -53,6 +53,11 @@ export interface BranchCount {
   readonly all: number;
   readonly merged: number;
 }
+export interface MergedBranches {
+  readonly patterns: readonly string[];
+  readonly mergedInto: string;
+  readonly before: number;
+}
 export interface ChangedPath {
   readonly path: string;
   readonly regular: boolean;
@@ -135,5 +140,7 @@ export interface GitPort {
   listCommits: (cwd: string, range: CommitRange) => Op<readonly string[], GitError>;
   parentsOf: (cwd: string, sha: string) => Op<readonly string[], GitError>;
   branchCount: (pattern: string, mergedInto: string) => Op<BranchCount, GitError>;
+  maintain: () => Op<void, GitError>;
+  removeMergedBranches: (ask: MergedBranches) => Op<readonly string[], GitError>;
   mergedCommit: (ours: string, theirs: string, message: string) => Op<MergedCommit, GitError>;
 }

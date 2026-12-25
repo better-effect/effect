@@ -36,6 +36,7 @@ import type {
 import { namesIn } from './cli-config-names.ts';
 import { localGatesOf } from './cli-config-gates.ts';
 import { followWindowIn } from './cli-config-follow.ts';
+import { cloneCareIn } from './cli-config-clone-care.ts';
 import { intakeConfigOf } from './cli-config-intake.ts';
 import { warmStartIn } from './cli-config-warm.ts';
 import { detachedJobsIn } from './cli-config-detached.ts';
@@ -251,6 +252,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...finishTailIn(root, problems),
     ...detachedJobsIn(root, problems),
     intake: intakeConfigOf(root, problems),
+    ...cloneCareIn(root, problems),
     ...prepareAheadIn(root, problems),
     ...startChecksIn(root, problems),
     ...orderSpeedIn(root, problems),

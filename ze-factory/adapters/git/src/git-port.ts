@@ -26,6 +26,7 @@ import {
   parentsOfCommit,
 } from './git-merge-check.ts';
 import { pushShaOf } from './git-push.ts';
+import { careMethods } from './git-care.ts';
 import { editMethods } from './git-edit.ts';
 import { stageMethods } from './git-stage.ts';
 import { ignoredOf, isMissingFile, linesOf, nulListOf, worktreesOf } from './git-parse.ts';
@@ -316,6 +317,10 @@ export function gitPort(input: GitInput): GitPort {
     listCommits: listCommitsOf(out),
     parentsOf: parentsOfCommit(out),
     branchCount: branchCountOf(out, mainClone),
+    ...careMethods({
+      checked: (args, extra) => checkedCall(mainClone, args, extra),
+      defaultBranch: input.defaultBranch,
+    }),
     mergedCommit: mergedCommitOf({ mainClone, raw, out, guard }),
     readGitFile,
     writeGitFile,

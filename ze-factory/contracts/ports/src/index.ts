@@ -29,6 +29,7 @@ export type { HeavyLanes, LaneHolder, LaneGroup, LaneTaken } from './heavy-lanes
 export { GIT_NO_FSMONITOR, GIT_NO_HOOKS } from './git.ts';
 export type {
   BranchCount,
+  MergedBranches,
   ChangedPath,
   CommitRange,
   ConfigFinding,

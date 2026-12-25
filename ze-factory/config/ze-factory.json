@@ -233,5 +233,10 @@
     "installOnMove": true,
     "selfUpdateDrainMinutes": 30
   },
+  "cloneCare": {
+    "everyHours": 6,
+    "mergedBranches": ["issue-*", "worktree-agent-*"],
+    "mergedBranchDays": 7
+  },
   "intake": { "runnerTakes": true, "skipIdlePass": true }
 }

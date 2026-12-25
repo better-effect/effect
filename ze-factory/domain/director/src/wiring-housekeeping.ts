@@ -11,6 +11,7 @@ import {
   isTidyCandidate,
 } from '@better-effect/zf-worktrees';
 import type { AsidePrune } from '@better-effect/zf-worktrees';
+import { cloneCareOf } from './clone-care.ts';
 import { dailyChecksStepOf } from './daily-checks.ts';
 import { liveRunDirs, removeOldRunFolders } from './housekeeping-runs.ts';
 import type { Log } from '@better-effect/zf-ports';
@@ -178,6 +179,21 @@ export function housekeepingPortsOf(c: WiringContext, files: RunFiles): Housekee
     runFolders: (now) => runFoldersOf(c, now),
     cleanup: worktreeCleanupOf(cleanupPortsOf(c, files), newCleanupMemory()),
     branches: () => c.git.branchCount('*', c.plan.flags.baseRef),
+    ...(c.plan.config.cloneCare === undefined
+      ? {}
+      : {
+          cloneCare: cloneCareOf(
+            {
+              git: c.git,
+              lock: c.lock,
+              log: c.deps.log,
+              now: () => c.deps.clock.now(),
+              baseRef: c.plan.flags.baseRef,
+              config: c.plan.config.cloneCare,
+            },
+            { dueAt: undefined },
+          ),
+        }),
     freeBytes: () => c.deps.files.freeBytes(c.plan.mainClone),
     minFreeGb: c.plan.config.disk.minFreeGb,
     holdDiskLow: (evidence) =>

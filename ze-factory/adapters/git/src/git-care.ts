@@ -1,0 +1,73 @@
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import type { GitError } from '@better-effect/zf-model';
+import type { GitPort, MergedBranches } from '@better-effect/zf-ports';
+import type { GitCall } from './git-call.ts';
+import { refsFault } from './git-merge-check.ts';
+import { linesOf } from './git-parse.ts';
+
+export const MAINTAIN_LIMIT_MS = 600_000;
+const MAINTAIN_ROUNDS: readonly (readonly string[])[] = Object.freeze([
+  Object.freeze(['--task=commit-graph', '--task=loose-objects']),
+  Object.freeze(['--task=incremental-repack', '--task=pack-refs']),
+]);
+const HEADS = 'refs/heads/';
+const PROTECTED: readonly string[] = Object.freeze(['main', 'master']);
+const BRANCH_LINE: Readonly<RegExp> = Object.freeze(
+  /^(?<sha>[0-9a-f]{40}) (?<at>\d+) (?<ref>refs\/heads\/\S+) (?<tree>.*)$/u,
+);
+
+export interface CareInput {
+  readonly checked: (
+    args: readonly string[],
+    extra?: Pick<GitCall, 'timeout' | 'stdin'>,
+  ) => Op<string, GitError>;
+  readonly defaultBranch: string | undefined;
+}
+
+interface Free {
+  readonly branch: string;
+  readonly sha: string;
+}
+
+function freeIn(line: string, before: number, kept: readonly string[]): readonly Free[] {
+  const found = BRANCH_LINE.exec(`${line} `)?.groups;
+  if (found === undefined) return [];
+  const { sha = '', at = '', ref = '', tree = '' } = found;
+  const branch = ref.slice(HEADS.length);
+  const isOld = Number(at) * 1000 < before;
+  return tree.trim() === '' && isOld && !kept.includes(branch) ? [{ branch, sha }] : [];
+}
+
+export function careMethods(input: CareInput): Pick<GitPort, 'maintain' | 'removeMergedBranches'> {
+  const kept = [...PROTECTED, ...(input.defaultBranch === undefined ? [] : [input.defaultBranch])];
+  return {
+    maintain: () =>
+      op<{ errors: GitError }>('git-maintain')(async (ctx) => {
+        for (const tasks of MAINTAIN_ROUNDS) {
+          const args = ['maintenance', 'run', '--quiet', ...tasks];
+          await ctx.use(input.checked(args, { timeout: MAINTAIN_LIMIT_MS }));
+        }
+      }),
+    removeMergedBranches: (ask: MergedBranches) =>
+      op<{ errors: GitError }>('git-remove-merged-branches')(async (ctx) => {
+        const fault = refsFault([ask.mergedInto, ...ask.patterns]);
+        if (fault !== undefined) return ctx.fail(fault);
+        if (ask.patterns.length === 0) return [];
+        const listed = await ctx.use(
+          input.checked([
+            'for-each-ref',
+            '--format=%(objectname) %(committerdate:unix) %(refname) %(worktreepath)',
+            '--merged',
+            ask.mergedInto,
+            ...ask.patterns.map((pattern) => `${HEADS}${pattern}`),
+          ]),
+        );
+        const free = linesOf(listed).flatMap((line) => freeIn(line, ask.before, kept));
+        if (free.length === 0) return [];
+        const stdin = free.map(({ branch, sha }) => `delete ${HEADS}${branch} ${sha}\n`).join('');
+        await ctx.use(input.checked(['update-ref', '--stdin'], { stdin }));
+        return free.map(({ branch }) => branch);
+      }),
+  };
+}
