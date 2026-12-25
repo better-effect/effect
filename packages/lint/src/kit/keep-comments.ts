@@ -2,9 +2,10 @@ import type { Context, Diagnostic, Fix, FixFn, Rule, SourceCode } from '@oxlint/
 import { asRecord, isNode, isRecord, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { aboveDirectives, nextLineDirectives } from './directive-stack.ts';
+import { writesShadowedName } from './shadowed-names.ts';
 import { commentsIn } from './replacement-comments.ts';
 import type { ReadComments } from './replacement-comments.ts';
-import { writesShadowedName } from './shadowed-names.ts';
+import { separateWords } from './separate-words.ts';
 
 export const MIGRATION_RULE_PREFIX = 'migrate-';
 
@@ -349,7 +350,7 @@ function listed(result: ReturnType<FixFn>): Fix[] {
 const keeping =
   (host: Context, fix: FixFn): FixFn =>
   (fixer) => {
-    const fixes = listed(fix(fixer));
+    const fixes = separateWords(host.sourceCode.text, listed(fix(fixer)));
     if (fixes.length === 0) return fixes;
     if (writesShadowedName(host.sourceCode, fixes)) return null;
     const file = fileOf(host.sourceCode);
