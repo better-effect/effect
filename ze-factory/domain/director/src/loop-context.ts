@@ -89,6 +89,7 @@ export interface WiringContext {
   readonly deps: Omit<LoopDeps, 'steps'>;
   readonly core: SessionHost;
   readonly tracker: TrackerPort;
+  readonly urgent?: TrackerPort;
   readonly git: GitPort;
   readonly cell: StateCell;
   readonly knowledge: Knowledge;
@@ -118,7 +119,11 @@ export interface LoopDeps {
   readonly git: (mainClone: string, repository: string, extras?: GitExtras) => GitPort;
   readonly tools: ToolEntries;
   readonly cell?: StateCell;
-  readonly board: (repository: string, trustedLogins: readonly string[]) => BoardSource;
+  readonly board: (
+    repository: string,
+    trustedLogins: readonly string[],
+    tracker?: Pick<TrackerPort, 'ghRead' | 'heldItems'>,
+  ) => BoardSource;
   readonly attempts: AttemptLedgerOf;
   readonly lanes: (width: number, group: LaneGroup) => HeavyLanes;
   readonly jobs?: HeavyJobs;
@@ -171,6 +176,7 @@ export interface SelfUpdateMemory {
 
 export interface ClaimFirstMemory {
   on: boolean;
+  walked: boolean;
   left: (() => Op<void>) | undefined;
 }
 
@@ -182,6 +188,7 @@ export interface LoopMemory {
   onResult: (slot: string) => void;
   afterTask: (key: string, hadRun: boolean) => void;
   freedInClaim: boolean;
+  claimSoon: () => void;
   tasks: Map<string, Task<void, never>>;
   start: (key: string, step: Op<void, StateError>) => void;
   spawn: <A>(work: Op<A>) => Task<A, never>;
@@ -287,13 +294,14 @@ export const NO_STOP: StopSignal = Object.freeze({
 
 export function newMemory(): LoopMemory {
   return {
-    claimFirst: { on: false, left: undefined },
+    claimFirst: { on: false, walked: false, left: undefined },
     wake: newWake(),
     slotWakes: new Set(),
     resultWatches: new Map(),
     onResult: () => undefined,
     afterTask: () => undefined,
     freedInClaim: false,
+    claimSoon: () => undefined,
     tasks: new Map(),
     start: () => undefined,
     spawn: () =>

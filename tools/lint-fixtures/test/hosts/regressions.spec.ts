@@ -59,13 +59,16 @@ describe('lint hosts', () => {
     ).toEqual([]);
   });
 
-  it('[LH-13] string-typed handler of setTimeout is reported by ESLint only', () => {
+  it('[LH-13] [regression] string-typed handler of setTimeout is reported by ESLint only', () => {
     expectRowReported({
       id: 'LH-13',
       file: 'implied-eval-variable.ts',
       title: 'string-typed handler of setTimeout is reported by ESLint only',
       owner: 'eslint',
-      rules: { eslint: '@typescript-eslint/no-implied-eval' },
+      rules: {
+        oxlint: 'typescript(no-implied-eval)',
+        eslint: '@typescript-eslint/no-implied-eval',
+      },
     });
   });
 
