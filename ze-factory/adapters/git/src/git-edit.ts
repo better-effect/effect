@@ -44,6 +44,7 @@ export const RESTORE_UNSTAGED_ARGS: readonly string[] = Object.freeze([
   '--',
 ]);
 
+export const SWITCH_ARGS: readonly string[] = Object.freeze(['switch', '--quiet']);
 export const DETACH_ARGS: readonly string[] = Object.freeze(['checkout', '--detach', '--quiet']);
 const SHA_FORM = Object.freeze(/^[0-9a-f]{40}$/u);
 const ABSENT = '000000';
@@ -65,6 +66,7 @@ export type EditMethods = Pick<
   | 'restoreUnstaged'
   | 'removePaths'
   | 'checkoutDetached'
+  | 'checkoutBranch'
 >;
 
 export interface EditInput {
@@ -205,5 +207,21 @@ export function editMethods(input: EditInput): EditMethods {
       }
       await ctx.use(checked(cwd, [...DETACH_ARGS, sha, '--']));
     });
-  return { changedPaths, stagedPaths, stagePaths, restoreUnstaged, removePaths, checkoutDetached };
+  const checkoutBranch: GitPort['checkoutBranch'] = (cwd, branch, base) =>
+    op<{ errors: GitError }>('git-checkout-branch')(async (ctx) => {
+      const words = base === undefined ? [branch] : ['-c', branch, base];
+      if ([branch, base ?? branch].some((word) => word === '' || word.startsWith('-'))) {
+        return ctx.fail(gitFailure([...SWITCH_ARGS, ...words], '', 'git-switch-name-refused'));
+      }
+      await ctx.use(checked(cwd, [...SWITCH_ARGS, ...words]));
+    });
+  return {
+    changedPaths,
+    stagedPaths,
+    stagePaths,
+    restoreUnstaged,
+    removePaths,
+    checkoutDetached,
+    checkoutBranch,
+  };
 }

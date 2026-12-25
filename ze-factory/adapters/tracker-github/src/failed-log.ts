@@ -36,7 +36,7 @@ function jobsOf(lines: readonly string[]): ReadonlyMap<string, readonly string[]
   );
 }
 
-function textOf(row: string): string {
+export function logLineOf(row: string): string {
   const [, , ...rest] = row.split('\t');
   const text = rest.length === 0 ? row : rest.join('\t');
   return stripVTControlCharacters(text.replace(STAMP, '').replaceAll(CARET, ESCAPE)).trimEnd();
@@ -91,7 +91,7 @@ interface Part extends Split {
 }
 
 function partOf(job: string, rows: readonly string[]): Part {
-  return { job, rows, ...splitOf(rows.map(textOf)) };
+  return { job, rows, ...splitOf(rows.map(logLineOf)) };
 }
 
 function smallestOf(group: Group): number {

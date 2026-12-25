@@ -55,12 +55,15 @@ export function lanesBeside(
     readonly width: number;
     readonly longGates: readonly string[];
     readonly group: LaneGroup;
+    readonly preparesApart?: boolean;
   },
 ): HeavyLanes {
   const { jobs, width, longGates, group } = input;
   if (jobs === undefined) return lanes;
-  const groupOf = (gate: string | undefined): LaneGroup =>
-    gate !== undefined && longGates.includes(gate) ? 'long' : 'short';
+  const groupOf = (gate: string | undefined): LaneGroup => {
+    if (gate !== undefined && longGates.includes(gate)) return 'long';
+    return gate === undefined && input.preparesApart === true ? 'prepare' : 'short';
+  };
   let held = 0;
   return {
     take: (holder) =>

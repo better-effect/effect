@@ -44,6 +44,7 @@ export interface CommitRange {
   readonly include: string;
   readonly exclude: readonly string[];
   readonly noMerges: boolean;
+  readonly since?: string;
 }
 export interface MergedCommit {
   readonly sha: string;
@@ -52,6 +53,16 @@ export interface MergedCommit {
 export interface BranchCount {
   readonly all: number;
   readonly merged: number;
+}
+export interface MergedBranches {
+  readonly patterns: readonly string[];
+  readonly mergedInto: string;
+  readonly before: number;
+  readonly keep: readonly string[];
+}
+export interface RemovedBranch {
+  readonly branch: string;
+  readonly sha: string;
 }
 export interface ChangedPath {
   readonly path: string;
@@ -74,6 +85,7 @@ export interface GitPort {
   diffWorking: (cwd: string, paths?: readonly string[]) => Op<string, GitError>;
   operationIn: (cwd: string) => Op<string | undefined, GitError>;
   adminDir: (folder: string) => Op<string | undefined, GitError>;
+  adminDirs: () => Op<ReadonlyMap<string, string>, GitError>;
   stageCopy: (cwd: string) => Op<string, GitError>;
   dropStage: (index: string) => Op<void, GitError>;
   diffCachedRaw: (cwd: string, index?: string) => Op<string, GitError>;
@@ -104,6 +116,7 @@ export interface GitPort {
   removePaths: (cwd: string, paths: readonly string[]) => Op<void, GitError>;
   head: (cwd: string) => Op<string, GitError>;
   checkoutDetached: (cwd: string, sha: string) => Op<void, GitError>;
+  checkoutBranch: (cwd: string, branch: string, base?: string) => Op<void, GitError>;
   standOn: (ref: string) => Op<string, GitError>;
   revParse: (ref: string, cwd?: string) => Op<string | undefined, GitError>;
   mergeBase: (cwd: string, ref: string) => Op<string | undefined, GitError>;
@@ -123,6 +136,7 @@ export interface GitPort {
   readWorktreeMark: (path: string) => Op<string | undefined, GitError>;
   readWorktreeInstance: (path: string) => Op<string | undefined, GitError>;
   processesIn: (path: string) => Op<readonly ProcessEntry[], GitError>;
+  workedFolders: () => Op<(path: string) => boolean, GitError>;
   removeWorktree: (path: string, force: boolean) => Op<void, GitError>;
   moveWorktree: (from: string, to: string) => Op<void, GitError>;
   merge: (cwd: string, ref: string, mode: MergeMode) => Op<'merged' | 'conflict', GitError>;
@@ -135,5 +149,7 @@ export interface GitPort {
   listCommits: (cwd: string, range: CommitRange) => Op<readonly string[], GitError>;
   parentsOf: (cwd: string, sha: string) => Op<readonly string[], GitError>;
   branchCount: (pattern: string, mergedInto: string) => Op<BranchCount, GitError>;
+  maintain: () => Op<void, GitError>;
+  removeMergedBranches: (ask: MergedBranches) => Op<readonly RemovedBranch[], GitError>;
   mergedCommit: (ours: string, theirs: string, message: string) => Op<MergedCommit, GitError>;
 }

@@ -3,6 +3,7 @@ import { err, NamedError, ok } from '@better-effect/kernel';
 import type { Op, Result, SyncResult } from '@better-effect/kernel';
 import { exitCodeOf, failLine, HOME_FILES, instanceIDOf } from '@better-effect/zf-model';
 import type {
+  Command,
   DeniedVariables,
   Environment,
   GitError,
@@ -17,7 +18,7 @@ import type { Exec, TrackerPort } from '@better-effect/zf-ports';
 import { instanceHomeOf } from '@better-effect/zf-director';
 import type { DailyReport } from '@better-effect/zf-director';
 import { withOwnLogin } from '@better-effect/tools-pick';
-import { gitPort, mainCloneOf } from '@better-effect/zf-git';
+import { PLAIN_GIT, gitPort, mainCloneOf } from '@better-effect/zf-git';
 import type { GitInput } from '@better-effect/zf-git';
 import type { HostConnectInput } from '@better-effect/zf-session-host-contract';
 import type { BoardInput, GhLogin, TrackerInput } from '@better-effect/zf-tracker-github';
@@ -179,16 +180,18 @@ export function retentionOf(retention: Pick<RetentionConfig, 'eventsRotateMb' | 
 export function gitMakerOf(parts: {
   readonly exec: Exec;
   readonly env: Environment;
+  readonly program?: Command;
 }): ContributeDeps['git'] {
   return (clone, repository, extras) =>
-    gitPort(
-      gitInputOf(
+    gitPort({
+      ...gitInputOf(
         { mainClone: clone, exec: parts.exec, env: parts.env },
         repository,
         extras?.times,
         extras?.defaultBranch,
       ),
-    );
+      command: extras?.times?.direct === true ? (parts.program ?? PLAIN_GIT) : PLAIN_GIT,
+    });
 }
 
 export interface DailyWiringInput {
