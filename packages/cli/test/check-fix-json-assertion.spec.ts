@@ -116,6 +116,21 @@ describe('check --fix: type assertions on JSON.parse', () => {
     });
   }
 
+  it('[CFJ-03] names each independent JSON.parse assertion in the file', async () => {
+    const original = sourceOf([
+      'const chained = JSON.parse(text) as unknown as Foo;',
+      'const separate = JSON.parse(text) as Foo;',
+      'use(chained);',
+      'use(separate);',
+    ]);
+    const observed = await observe(TEST_FILE, original);
+    expect(observed.text).toBe(original);
+    expect(observed.siteLines).toEqual([
+      `check --fix: ${TEST_FILE}:${String(SITE_LINE)} ${RULE}: ${LEFT_JSON}`,
+      `check --fix: ${TEST_FILE}:${String(SITE_LINE + 1)} ${RULE}: ${LEFT_JSON}`,
+    ]);
+  });
+
   for (const [id, title, file, body] of NOT_A_SITE) {
     it(`[${id}] [regression] ${title}`, async () => {
       const original = sourceOf(body);
@@ -124,4 +139,17 @@ describe('check --fix: type assertions on JSON.parse', () => {
       expect(observed.siteLines).toEqual([]);
     });
   }
+
+  it('[CFJ-08] names a global JSON.parse call inside a function without a JSON binding', async () => {
+    const original = sourceOf([
+      'export function read(): Foo {',
+      '  return JSON.parse(text) as Foo;',
+      '}',
+    ]);
+    const observed = await observe(TEST_FILE, original);
+    expect(observed.text).toBe(original);
+    expect(observed.siteLines).toEqual([
+      `check --fix: ${TEST_FILE}:${String(SITE_LINE + 1)} ${RULE}: ${LEFT_JSON}`,
+    ]);
+  });
 });
