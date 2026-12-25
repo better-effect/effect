@@ -344,6 +344,10 @@ function oxlintTypescriptRules(name: PresetName): Readonly<Record<string, RuleEn
   );
 }
 
+function withShortEntriesOnOneLine(text: string): string {
+  return text.replaceAll(/\[\n\s+("\w+"),\n\s+([\w"-]+)\n\s+\]/g, '[$1, $2]');
+}
+
 /**
  * Writes the oxlint config file of a preset as JSON text.
  * @see https://better-effect.dev/api/lint/renderOxlintPreset
@@ -353,7 +357,7 @@ export function renderOxlintPreset(name: PresetName): string {
     jsPlugins: [{ name: PLUGIN_PREFIX, specifier: '@better-effect/lint' }],
     rules: { ...oxlintRules(name), ...coreBorrowedRules(name), ...oxlintTypescriptRules(name) },
   };
-  return `${JSON.stringify(json, null, 2)}\n`;
+  return `${withShortEntriesOnOneLine(JSON.stringify(json, null, 2))}\n`;
 }
 
 /**
