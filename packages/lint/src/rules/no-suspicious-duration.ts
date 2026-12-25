@@ -36,7 +36,7 @@ function hasUnitCommentAt(text: string, end: number): boolean {
 }
 
 export interface NoSuspiciousDurationOptions {
-  readonly minMs?: number;
+  readonly minimum?: number;
 }
 
 export const noSuspiciousDurationRule: YagniRule = Object.freeze(
@@ -48,7 +48,7 @@ export const noSuspiciousDurationRule: YagniRule = Object.freeze(
       schema: [
         {
           type: 'object',
-          properties: { minMs: { type: 'number', minimum: 0 } },
+          properties: { minimum: { type: 'number', minimum: 0 } },
           additionalProperties: false,
         },
       ],
@@ -64,15 +64,15 @@ export const noSuspiciousDurationRule: YagniRule = Object.freeze(
           'The number is meant in milliseconds. Fix: Add the unit comment `/* ms */` right after the number',
       },
     },
-    defaultOptions: [{ minMs: DEFAULT_MIN_MS }],
+    defaultOptions: [{ minimum: DEFAULT_MIN_MS }],
     createOnce: (context) => {
-      let minMs = DEFAULT_MIN_MS;
+      let minimum = DEFAULT_MIN_MS;
       return {
         before(): void {
           const [options] = readOptions<readonly [NoSuspiciousDurationOptions]>(context, [
-            { minMs: DEFAULT_MIN_MS },
+            { minimum: DEFAULT_MIN_MS },
           ]);
-          minMs = options.minMs ?? DEFAULT_MIN_MS;
+          minimum = options.minimum ?? DEFAULT_MIN_MS;
         },
         Program(program: Node): void {
           const names = betterEffectNames(program);
@@ -99,7 +99,7 @@ export const noSuspiciousDurationRule: YagniRule = Object.freeze(
           const check = (value: unknown): void => {
             if (!isRecord(value) || value['type'] !== 'Literal') return;
             const number = value['value'];
-            if (typeof number !== 'number' || !(number > 0 && number < minMs)) return;
+            if (typeof number !== 'number' || !(number > 0 && number < minimum)) return;
             if (hasUnitCommentAt(sourceCode.text, rangeOf(value)[1])) return;
             const replacement = thousandfold(sourceCode.getText(asNode(value)));
             const marked = {
