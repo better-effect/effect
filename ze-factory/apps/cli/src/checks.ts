@@ -59,6 +59,7 @@ export interface CheckDeps {
   readonly exec: Exec;
   readonly harnesses: (listedIDs: readonly string[]) => readonly HarnessPlugin[];
   readonly gateStart?: StartDeps;
+  readonly say?: (line: string) => void;
 }
 export interface MachineReport {
   readonly lines: readonly CheckLine[];
@@ -226,6 +227,10 @@ function gitChain(
   });
 }
 
+function sayOf(deps: CheckDeps): Pick<CheckLimit, 'say'> {
+  return deps.say === undefined ? {} : { say: deps.say };
+}
+
 export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport> {
   return op('run-checks')(async (ctx) => {
     const limits = limitsOf(input.config);
@@ -234,7 +239,7 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
     const [core, gh, git] = await ctx.use(
       all([
         coreChain(deps, input.dryRun, limits.general),
-        ghChain(deps, input.repository, limits.general, input.outage),
+        ghChain(deps, input.repository, { ...limits.general, ...sayOf(deps) }, input.outage),
         gitChain(input, deps, limits),
       ]),
     );
