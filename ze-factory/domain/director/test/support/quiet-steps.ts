@@ -71,6 +71,7 @@ export function quietSteps(): Steps {
       done({ claimed: [], idle: [], resumed: [], boardFailure: undefined, fatal: undefined }),
     startBeat: () => ({
       beatNow: () => done({ kind: 'stopped' }),
+      hold: (work) => work,
       ownership: () => 'verified',
       stop: () => undefined,
     }),
@@ -118,6 +119,7 @@ export function quietSteps(): Steps {
     finishRun: () => done({ kind: 'no-run' }),
     tickJobs: () => done(undefined),
     selfUpdateDue: () => done(undefined),
+    checkNewCode: () => done({ sha: 'b'.repeat(40), problems: [] }),
     probeHold: () => done({ kind: 'passed' }),
     postHoldEscalation: () => done(true),
     housekeeping: () => done(QUIET_REPORT),

@@ -1,5 +1,9 @@
 import { isBoolean, isNumber, isRecord, propertyOf } from '@better-effect/kernel/guards';
-import { DEFAULT_GATE_TIMES, DEFAULT_TUNING } from '@better-effect/zf-model';
+import {
+  DEFAULT_GATE_TIMES,
+  DEFAULT_HOT_RELOAD_WAIT_MINUTES,
+  DEFAULT_TUNING,
+} from '@better-effect/zf-model';
 import type {
   BaseFollowConfig,
   BreakerConfig,
@@ -9,6 +13,7 @@ import type {
   RetentionConfig,
   RunnerTuning,
   SessionTimes,
+  SelfUpdateStop,
   TrackerTimes,
 } from '@better-effect/zf-model';
 
@@ -30,9 +35,12 @@ export function fractionIn(source: unknown, key: string, fallback: number): numb
   return found !== undefined && found >= 0 && found <= 1 ? found : undefined;
 }
 
+const SELF_UPDATE_STOPS: readonly SelfUpdateStop[] = Object.freeze(['resume', 'drain']);
+
 interface Section {
   readonly whole: (key: string, fallback: number) => number;
   readonly flag: (key: string, fallback: boolean) => boolean;
+  readonly word: <W extends string>(key: string, words: readonly W[], fallback: W) => W;
   readonly part: (key: string) => Section;
 }
 
@@ -47,6 +55,12 @@ function sectionOf(source: unknown, path: string, problems: string[]): Section {
     flag: (key, fallback) => {
       if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
       const found = propertyOf(source, key, isBoolean);
+      if (found === undefined) problems.push(named(key));
+      return found ?? fallback;
+    },
+    word: (key, words, fallback) => {
+      if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
+      const found = words.find((word) => word === source[key]);
       if (found === undefined) problems.push(named(key));
       return found ?? fallback;
     },
@@ -101,6 +115,7 @@ function gitOf(at: Section): GitTimes {
     callSeconds: at.whole('callSeconds', was.callSeconds),
     fetchSeconds: at.whole('fetchSeconds', was.fetchSeconds),
     pushMinutes: at.whole('pushMinutes', was.pushMinutes),
+    ...(at.flag('direct', false) ? { direct: true } : {}),
   };
 }
 
@@ -127,11 +142,18 @@ function trackerOf(at: Section): TrackerTimes {
 function baseOf(at: Section): BaseFollowConfig {
   const was = DEFAULT_TUNING.base;
   const drain = at.whole('selfUpdateDrainMinutes', 0);
+  const hot = at.flag('hotReload', false);
+  const team = at.flag('hotReloadTeam', hot);
+  const wait = at.whole('hotReloadWaitMinutes', DEFAULT_HOT_RELOAD_WAIT_MINUTES);
   return {
     follow: at.flag('follow', was.follow),
     maxLagHours: at.whole('maxLagHours', was.maxLagHours),
     installOnMove: at.flag('installOnMove', was.installOnMove),
+    selfUpdateStop: at.word('selfUpdateStop', SELF_UPDATE_STOPS, was.selfUpdateStop),
+    selfUpdateWaitMinutes: at.whole('selfUpdateWaitMinutes', was.selfUpdateWaitMinutes),
     ...(drain > 0 ? { selfUpdateDrainMinutes: drain } : {}),
+    ...(hot ? { hotReload: hot, hotReloadWaitMinutes: wait } : {}),
+    ...(team === hot ? {} : { hotReloadTeam: team }),
   };
 }
 

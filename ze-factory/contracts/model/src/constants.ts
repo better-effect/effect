@@ -36,6 +36,8 @@ export const EXIT = Object.freeze({
   interrupted: 130,
 } as const);
 
+export const DRY_START_PROBLEM = 'dry-start: ';
+
 export const TICK_MS = 15_000;
 export const BEAT_EVERY_MS = 240_000;
 export const BEAT_RETRY_MS = 30_000;
@@ -63,7 +65,8 @@ export const HOME_FOLDER = '.better-effect/agent-director';
 export const HOME_VARIABLE = 'AGENT_DIRECTOR_HOME';
 export const CHILD_VARIABLE = 'AGENT_DIRECTOR_CHILD';
 export const RESTART_VARIABLE = 'AGENT_DIRECTOR_RESTART';
-export const STATE_VERSION = 3;
+export const BAD_COMMIT_VARIABLE = 'AGENT_DIRECTOR_BAD_COMMIT';
+export const STATE_VERSION = 4;
 export const HEAVY_LANES_FOLDER = '.better-effect/heavy-lanes';
 export const SLOT_VARIABLE = 'AGENT_DIRECTOR_SLOT';
 export const NO_PUSH_URL = 'no-push://agent-director';
@@ -108,6 +111,7 @@ export const RUN_FILES = Object.freeze({
   transcript: 'transcript.txt',
   startScreen: 'start-screen.txt',
   ended: 'run-ended.json',
+  treeSteps: 'tree-steps.json',
 } as const);
 export const SLOT_NAME_PATTERN: Readonly<RegExp> = Object.freeze(/^[a-z][a-z0-9_-]{0,31}$/u);
 export const MACHINE_PATTERN: Readonly<RegExp> = Object.freeze(/^[a-z][a-z0-9-]{0,15}$/u);

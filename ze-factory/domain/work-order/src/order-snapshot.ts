@@ -28,6 +28,10 @@ export const RESET_WAIT_MAX_MS = LEASE_MS - RESET_LEASE_MARGIN_MS;
 export const RESET_SLICE_MS = 5000;
 const TRANSIENT: readonly FailureClass[] = Object.freeze(['outage', 'rate-limited']);
 
+export function unreadCauseOf(failure: FailureClass): string {
+  return failure === 'rate-limited' ? failure : 'snapshot-unreadable';
+}
+
 export type SnapshotContext = Pick<
   PrepareContext,
   'tracker' | 'now' | 'signal' | 'log' | 'snapshotRetry' | 'leaseUntil'

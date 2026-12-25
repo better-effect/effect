@@ -1108,13 +1108,13 @@ describe('finish: invalid input and refusals', () => {
     expect(bodies(bench).at(-1)).toContain('cause: paused-too-often');
   });
 
-  it('[FIN-28] stops the beat before the ref is deleted', async () => {
+  it('[FIN-28] holds the beat before the ref is deleted and stops it after the release (valid)', async () => {
     const bench = await started(completedSeed());
     bench.tracker.before('deleteRef', () => {
       bench.beatLog.push('deleteRef');
     });
     await runFinish(bench);
-    expect(bench.beatLog.indexOf('stop')).toBeLessThan(bench.beatLog.indexOf('deleteRef'));
+    expect(bench.beatLog.slice(0, 3)).toStrictEqual(['hold', 'deleteRef', 'stop']);
   });
 
   it('[FIN-29] a tracker that refuses every release write past the lease posts no release, tries the TRACE once and still frees the slot', async () => {

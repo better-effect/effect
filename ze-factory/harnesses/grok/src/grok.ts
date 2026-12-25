@@ -15,6 +15,7 @@ import {
 import { grokTarget, grokTelemetry } from './otel/index.ts';
 import { GROK_BINARY } from './binary.ts';
 import { grokBare } from './bare.ts';
+import { grokProfile } from './profile.ts';
 import { grokDenyWords } from './deny-rules.ts';
 import { GROK_INPUT_BOX } from './input-box.ts';
 
@@ -91,6 +92,8 @@ export const grokHarness: HarnessFactory = (host) =>
     ],
     startEnv: noEnv,
     bare: grokBare,
+    profile: grokProfile(host),
+    profileHome: host.profileHome,
     exitKeys: EXIT_TWICE,
     reportsStatus: true,
     inputBox: GROK_INPUT_BOX,

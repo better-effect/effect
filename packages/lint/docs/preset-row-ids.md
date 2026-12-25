@@ -1,6 +1,6 @@
 # presetRowIds
 
-No summary yet.
+Lists the ids of the rules that belong to a preset.
 
 ```dts
 export declare function presetRowIds(name: PresetName): readonly string[];

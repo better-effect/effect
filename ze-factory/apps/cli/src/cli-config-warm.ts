@@ -2,9 +2,7 @@ import { isArray, isBoolean, isRecord } from '@better-effect/kernel/guards';
 import { DEFAULT_WARM_START, isHarnessID } from '@better-effect/zf-model';
 import type { HarnessID, WarmStartConfig } from '@better-effect/zf-model';
 
-function harnessesIn(section: Record<string, unknown>): readonly HarnessID[] | undefined {
-  if (!Object.hasOwn(section, 'harnesses')) return DEFAULT_WARM_START.harnesses;
-  const found = section['harnesses'];
+export function harnessListOf(found: unknown): readonly HarnessID[] | undefined {
   if (!isArray(found)) return undefined;
   const names: HarnessID[] = [];
   for (const item of found) {
@@ -12,6 +10,12 @@ function harnessesIn(section: Record<string, unknown>): readonly HarnessID[] | u
     names.push(item);
   }
   return names;
+}
+
+function harnessesIn(section: Record<string, unknown>): readonly HarnessID[] | undefined {
+  return Object.hasOwn(section, 'harnesses')
+    ? harnessListOf(section['harnesses'])
+    : DEFAULT_WARM_START.harnesses;
 }
 
 function enabledIn(section: Record<string, unknown>): boolean | undefined {

@@ -37,7 +37,7 @@ import type { Op, Result } from "./core.js";
  * Every default of `runMain`, by name. Values marked "proposed" are not decided.
  *
  * - `signals`: the process signals that start a graceful shutdown (⚑ D-25: SIGINT and SIGTERM).
- * - `exitTimeoutMs`: upper bound for `onShutdown`, in ms (⚑ Q-B-misc01-02; 5 000 as assumed by
+ * - `exitTimeout`: upper bound for `onShutdown`, in ms (⚑ Q-B-misc01-02; 5 000 as assumed by
  *   B-OtlpExporter-misc01-03, not decided).
  * - `failureExitCode`: exit code for a typed failure, a defect, or an abort that no signal
  *   caused (⚑ D-25 / Q-U-P02-26: 1).
@@ -46,7 +46,7 @@ import type { Op, Result } from "./core.js";
  */
 export declare const RUN_MAIN_DEFAULTS: {
   readonly signals: readonly ["SIGINT", "SIGTERM"];
-  readonly exitTimeoutMs: 5000;
+  readonly exitTimeout: 5000;
   readonly failureExitCode: 1;
   readonly signalExitBase: 128;
 };
@@ -81,7 +81,7 @@ export interface ExitContext<A, E> {
   /** The exit code that will be set. */
   readonly code: number;
   /**
-   * Aborts when `exitTimeoutMs` has passed (reason: a `DOMException` named `TimeoutError`).
+   * Aborts when `exitTimeout` has passed (reason: a `DOMException` named `TimeoutError`).
    * Pass it to anything `onShutdown` waits on, such as an exporter's flush, so the wait can end.
    */
   readonly signal: AbortSignal;
@@ -89,7 +89,7 @@ export interface ExitContext<A, E> {
 
 /**
  * Options of `runMain` (⚑ D-25 / Q-U-P02-26 named `exitCode` and a cleanup callback, which is `onShutdown` since DL-55; `report` and
- * `exitTimeoutMs` are added here: ⚑ Q-API-recipe-node-01, Q-B-misc01-02; `signals` is
+ * `exitTimeout` are added here: ⚑ Q-API-recipe-node-01, Q-B-misc01-02; `signals` is
  * ⚑ Q-API-recipe-node-03). All optional.
  */
 export interface RunMainOptions<A, E> {
@@ -111,16 +111,16 @@ export interface RunMainOptions<A, E> {
   /**
    * Last step before the exit code is set: flush telemetry, close a log file
    * (`onShutdown: () => sdk.shutdown()`). Runs once, after the op has settled and the deps have
-   * been disposed, whatever the outcome (⚑ D-25 / Q-C24-01). Bounded by `exitTimeoutMs`.
+   * been disposed, whatever the outcome (⚑ D-25 / Q-C24-01). Bounded by `exitTimeout`.
    * A throw or rejection is written to stderr and turns an exit code of 0 into `failureExitCode`.
    */
   readonly onShutdown?: (exit: ExitContext<A, E>) => void | PromiseLike<void>;
   /**
-   * Ms that `runMain` waits for `onShutdown`. Default `RUN_MAIN_DEFAULTS.exitTimeoutMs`.
+   * Ms that `runMain` waits for `onShutdown`. Default `RUN_MAIN_DEFAULTS.exitTimeout`.
    * After it, `ExitContext.signal` aborts and `runMain` goes on without waiting further.
    * ⚑ Q-B-misc01-02 (option name and default 5 000 assumed by the batch, not decided).
    */
-  readonly exitTimeoutMs?: number;
+  readonly exitTimeout?: number;
   /** Signals that start a graceful shutdown. Default `RUN_MAIN_DEFAULTS.signals`. ⚑ Q-API-recipe-node-03. */
   readonly signals?: readonly ShutdownSignal[];
 }
@@ -151,7 +151,7 @@ export type RunMainArgs<A, E, R> = {} extends R
  * 5. The deps are disposed if they are `AsyncDisposable` or `Disposable` (for example from
  *    `@better-effect/wire`). A disposal error is reported and turns exit code 0 into
  *    `failureExitCode` (⚑ Q-API-recipe-node-05).
- * 6. `onShutdown` runs, bounded by `exitTimeoutMs`.
+ * 6. `onShutdown` runs, bounded by `exitTimeout`.
  * 7. `process.exitCode` is set, the signal listeners are removed, and the returned promise
  *    resolves to the code. `runMain` never calls `process.exit` on this path, so buffered
  *    stdout and stderr are written out (⚑ Q-API-recipe-node-06).
