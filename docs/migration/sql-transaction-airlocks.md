@@ -72,7 +72,10 @@ function guarded<Db extends object>(db: Db, state: TransactionState): Db {
       if (key === TRANSACTION) return state;
       if (hasEnded(state) && key !== 'then' && typeof key !== 'symbol') throw endedError();
       const member: unknown = Reflect.get(target, key, target);
-      return typeof member === 'function' ? member.bind(target) : member;
+      if (typeof member !== 'function') return member;
+      return new Proxy(member, {
+        apply: (method, _self, args: unknown[]): unknown => Reflect.apply(method, target, args),
+      });
     },
   });
 }
@@ -381,7 +384,10 @@ function guarded<Db extends object>(db: Db, state: TransactionState): Db {
       if (key === TRANSACTION) return state;
       if (hasEnded(state) && key !== 'then' && typeof key !== 'symbol') throw endedError();
       const member: unknown = Reflect.get(target, key, target);
-      return typeof member === 'function' ? member.bind(target) : member;
+      if (typeof member !== 'function') return member;
+      return new Proxy(member, {
+        apply: (method, _self, args: unknown[]): unknown => Reflect.apply(method, target, args),
+      });
     },
   });
 }
