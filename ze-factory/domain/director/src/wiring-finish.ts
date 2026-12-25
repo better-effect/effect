@@ -220,6 +220,9 @@ export function finishDepsOf(
       preflight: c.plan.config.preflight,
       planBase: c.plan.config.planBase,
       frozenPaths: c.plan.config.frozenPaths,
+      ...(c.plan.config.closedFolders === undefined
+        ? {}
+        : { closedFolders: c.plan.config.closedFolders }),
       exactJudge: c.plan.config.gateJudge?.exact === true,
     },
     selfCheckCommand: ['node', c.deps.tools.worker],

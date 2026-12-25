@@ -126,6 +126,8 @@
       "clean-tree",
       "has-commits",
       "remote-moved",
+      "main-merge",
+      "closed-folders",
       "red-scope",
       "clean-room",
       "vocabulary",
@@ -138,6 +140,7 @@
       "has-commits",
       "remote-moved",
       "main-merge",
+      "closed-folders",
       "frozen-paths",
       "clean-room",
       "vocabulary",
@@ -315,6 +318,7 @@
     "{mainClone}",
     "--file"
   ],
+  "closedFolders": "tools/config/closed-folders/closed-folders.json",
   "roomPrepareStages": [],
   "frozenPaths": [
     "(^|/)(fixtures|fixture|__snapshots__)/",

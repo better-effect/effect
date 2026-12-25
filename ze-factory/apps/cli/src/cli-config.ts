@@ -44,6 +44,7 @@ import { shortByCoresIn } from './cli-config-short-cores.ts';
 import { cloneCareIn } from './cli-config-clone-care.ts';
 import { intakeConfigOf } from './cli-config-intake.ts';
 import { jobsConfigIn } from './cli-config-jobs.ts';
+import { closedFoldersIn } from './cli-config-closed-folders.ts';
 import { gateJudgeIn } from './cli-config-gate-judge.ts';
 import { gateLanesIn } from './cli-config-gate-lanes.ts';
 import { lintPartsIn } from './cli-config-lint-parts.ts';
@@ -304,6 +305,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...generatorsIn(root, problems),
     ...gateReuseIn(root, problems),
     ...gateJudgeIn(root, problems),
+    ...closedFoldersIn(root, problems),
     ...gateLanesIn(root, problems),
     ...lintPartsIn(root, problems),
     healMainClone: healOf(root, problems),

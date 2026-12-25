@@ -11,6 +11,8 @@ export { frozenChangesOf, frozenPaths, OWN_COMMIT_LIMIT } from './gate-frozen.ts
 export type { FrozenChanges, FrozenRange, FrozenRead, FrozenSite } from './gate-frozen.ts';
 export { ciExecutor } from './ci-executor.ts';
 export type { CiExecutorInput } from './ci-executor.ts';
+export { closedFoldersInPlan } from './gate-closed-folders.ts';
+export type { ClosedPlan } from './gate-closed-folders.ts';
 export { planBaseGate } from './gate-plan-base.ts';
 export type { PlanBaseInput } from './gate-plan-base.ts';
 export { runGates, sessionPushCheck } from './gates.ts';
