@@ -215,21 +215,21 @@ function isMemberWrite(member: NodeRecord): boolean {
   }
 }
 
-function mayBeUse(member: NodeRecord): boolean {
+function mayName(member: NodeRecord, name: string): boolean {
   const property = member['property'];
-  if (member['computed'] !== true) return isRecord(property) && property['name'] === 'use';
+  if (member['computed'] !== true) return isRecord(property) && property['name'] === name;
   const text = literalOf(property);
-  return text === undefined || text === 'use';
+  return text === undefined || text === name;
 }
 
-function replacesUse(variable: ScopeVariable): boolean {
+export function replacesMember(variable: ScopeVariable, name: string): boolean {
   return variable.references.some((reference) => {
     const object = outermostWrapper(asRecord(reference.identifier));
     const member = parentOf(object);
     return (
       member?.['type'] === 'MemberExpression' &&
       member['object'] === object &&
-      mayBeUse(member) &&
+      mayName(member, name) &&
       isMemberWrite(outermostWrapper(member))
     );
   });
@@ -256,7 +256,7 @@ export function stableOpContext(
   if (bound === undefined) return undefined;
   const variable = visibleVariable(scopeOf(sourceCode, node), bound.access.name);
   if (variable === undefined || writtenApartFromDeclaration(variable)) return undefined;
-  return bound.access.kind === 'member' && replacesUse(variable) ? undefined : bound;
+  return bound.access.kind === 'member' && replacesMember(variable, 'use') ? undefined : bound;
 }
 
 export function floatingOwnedCall(

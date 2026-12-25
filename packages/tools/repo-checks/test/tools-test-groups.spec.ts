@@ -15,10 +15,12 @@ const SUPPORT = path.resolve(TOOLS_ROOT, '../ze-factory/support');
 const PICK = path.join(SUPPORT, 'pick');
 const PROCESS_DOCS = path.join(SUPPORT, 'process-docs');
 const PICK_SUITES: readonly string[] = [
+  'author-trust',
   'decide-rule',
   'limits-file',
   'model-family',
   'pick',
+  'pick-access',
   'pick-approved',
   'pick-board',
   'pick-board-speed',

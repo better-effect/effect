@@ -1,16 +1,21 @@
 import { describe, expect, it } from '@rstest/core';
-import { err, op, run } from '@better-effect/kernel';
+import { err, op, panic, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { DEFAULT_START, HOME_FILES, LEASE_MS, StateError } from '@better-effect/zf-model';
-import type { DirectorState, StartConfig } from '@better-effect/zf-model';
+import type { DirectorState, SlotRecord, StartConfig } from '@better-effect/zf-model';
+import { slotReady } from '@better-effect/zf-claims';
+import { patchSlot } from '@better-effect/zf-state';
 import { sampleClaimed } from '@better-effect/zf-claims/testkit';
 import {
   sampleConfig,
+  sampleKnowledge,
   sampleRun,
   sampleSlot,
   sampleState,
   SAMPLE_TIME,
 } from '@better-effect/zf-testkit';
+import { newMemory } from '../src/loop-context.ts';
+import { claimSoon } from '../src/loop-work.ts';
 import type { Steps } from '../src/steps.ts';
 import type { TestDeps } from './support/context.ts';
 import { SECOND, build, drive } from './support/drive.ts';
@@ -22,12 +27,20 @@ const COST = Object.freeze({ hold: 3000, slots: 3000, recover: 5000, line: 6000,
 
 type ClaimInput = Parameters<Steps['claimForFreeSlots']>[0];
 
+interface Walk extends ClaimInput {
+  readonly mayClaim?: readonly string[];
+}
+
 interface Seen {
   readonly order: string[];
-  readonly claims: ClaimInput[];
+  readonly claims: Walk[];
   readonly ensured: Parameters<Steps['ensureSlots']>[0][];
   readonly recovered: Parameters<Steps['recoverAll']>[0][];
   readonly holds: unknown[];
+}
+
+function mayClaimOf(walk: Walk): readonly string[] {
+  return walk.mayClaim ?? [];
 }
 
 function newSeen(): Seen {
@@ -112,7 +125,76 @@ function claimedAt(seen: Seen): number {
   return first === undefined ? Number.POSITIVE_INFINITY : first.now - SAMPLE_TIME;
 }
 
-describe('claim first after a resume: unit tests generated from this BDD description: Given start.claimFirst and a resume restart, When the runner starts, Then the holds, the slots and the read of the held items run at the same time and the free slots claim as soon as the slots are open, beside the recovery of the runs (CLF-01); the start line and the read of the team stop never come before the first claim (CLF-02); the first claim may use an old board, the names are not checked again and the recovery gets only the slots that had a run (CLF-03); When the key is off, the start is no resume, a hold stands, the stop was a drain or the pause was longer than a lease, Then the start goes step by step as before (CLF-04); When a start line fails, Then a later tick posts it (CLF-05); When the slots cannot be written, Then nothing is claimed (CLF-06); and a replay of the measured step times gives a first claim in seconds and not after the sum of all steps (CLF-07)', () => {
+const START_MS = 16_000;
+const TICK_WAIT_MS = 40_000;
+const ON_READY: StartConfig = { ...DEFAULT_START, claimFirst: true, claimOnReady: true };
+
+function notStarted(slot: string): SlotRecord {
+  const plain = sampleSlot({ slot, agentId: `octo/mbp/${slot}` });
+  return { ...plain, session: { ...plain.session, state: 'not-started' } };
+}
+
+function readyWorld(
+  seen: Seen,
+  start: StartConfig,
+  given: {
+    readonly state?: DirectorState;
+    readonly claimMs?: number;
+    readonly starts?: boolean;
+    readonly onPrepare?: (at: number) => void;
+  } = {},
+): TestDeps {
+  const cell: { parts?: TestDeps } = {};
+  const slots = [sampleSlot({ phase: 'running', run: sampleRun() }), notStarted(SECOND)];
+  const parts = world(
+    { ...seen, claims: [] },
+    {
+      readTeamStop: () =>
+        op('slow-tick')(async (task) => {
+          await cell.parts?.clock.sleep(TICK_WAIT_MS, { signal: task.signal });
+          return undefined;
+        }),
+      retryStart: ({ slot }) =>
+        op<{ errors: StateError }>('session')(async (task) => {
+          seen.order.push('session');
+          await cell.parts?.clock.sleep(START_MS, { signal: task.signal });
+          seen.order.push('session-end');
+          if (given.starts === false || cell.parts === undefined) {
+            return { start: 'not-started' as const, why: 'no answer' };
+          }
+          await task.use(
+            patchSlot(cell.parts.cell, slot, (record) => ({
+              ...record,
+              session: { ...record.session, state: 'cleared' },
+            })),
+          );
+          return { start: 'ready' as const };
+        }),
+      prepareOrder: () => {
+        given.onPrepare?.(cell.parts?.clock.now() ?? 0);
+        return done({ kind: 'stopped' as const, worktree: undefined });
+      },
+      claimForFreeSlots: (input) =>
+        op('claim')(async (task) => {
+          const free = cell.parts?.cell.get().slots.filter(slotReady) ?? [];
+          const mayClaim = free
+            .map((record) => record.slot)
+            .filter((slot) => !input.exclude.includes(slot));
+          seen.claims.push({ ...input, mayClaim });
+          if (mayClaim.length > 0 && given.claimMs !== undefined) {
+            await cell.parts?.clock.sleep(given.claimMs, { signal: task.signal });
+          }
+          return EMPTY;
+        }),
+    },
+    start,
+    given.state ?? stateWith({ slots }),
+  );
+  cell.parts = parts;
+  return parts;
+}
+
+describe('claim first after a resume: unit tests generated from this BDD description: Given start.claimFirst and a resume restart, When the runner starts, Then the holds, the slots and the read of the held items run at the same time and the free slots claim as soon as the slots are open, beside the recovery of the runs (CLF-01); the start line and the read of the team stop never come before the first claim (CLF-02); the first claim may use an old board, the names are not checked again and the recovery gets only the slots that had a run (CLF-03); When the key is off, the start is no resume, a hold stands, the stop was a drain or the pause was longer than a lease, Then the start goes step by step as before (CLF-04); When a start line fails, Then a later tick posts it (CLF-05); When the slots cannot be written, Then nothing is claimed (CLF-06); and a replay of the measured step times gives a first claim in seconds and not after the sum of all steps (CLF-07); Given start.claimOnReady too, When the session of a free slot must start and a tick waits for a slow read, Then the session starts as soon as the slots are open and the slot claims at the moment its session is ready, with the old board, and with the key off it claims only at a tick after the slow read (CLF-08); a slot that gets ready while a claim runs claims right after that claim (CLF-09); a session that does not start, a stop and a hold claim nothing (CLF-10); and a run that enters the finish pool lets a ready slot claim at once (CLF-11); and a recovered slot that waited for the end of that claim goes on right after it (CLF-12)', () => {
   it('[CLF-01] the claim starts while the recovery still runs, and the holds and the slots start together (valid)', async () => {
     const seen = newSeen();
     const parts = world(seen);
@@ -236,5 +318,118 @@ describe('claim first after a resume: unit tests generated from this BDD descrip
     expect(slow).toBeGreaterThanOrEqual(
       COST.hold + COST.slots + COST.stop + COST.line + COST.recover,
     );
+  });
+
+  it('[CLF-08] with the measured times the ready slot claims at once, and with the key off only after the tick that waits (valid)', async () => {
+    const found: number[] = [];
+    for (const claimOnReady of [true, false]) {
+      const seen = newSeen();
+      const parts = readyWorld(seen, { ...ON_READY, claimOnReady });
+      await resumed(parts);
+      void drive(parts);
+      await seconds(parts, 120);
+      const useful = seen.claims.filter((each) => mayClaimOf(each).length > 0);
+      found.push((useful[0]?.now ?? Number.POSITIVE_INFINITY) - SAMPLE_TIME);
+      if (!claimOnReady) continue;
+      expect(useful[0]?.first).toStrictEqual({ boardAgeMs: 900_000 });
+      expect(useful.slice(1).some((each) => each.first !== undefined)).toBe(false);
+      expect(seen.order.filter((name) => name === 'session')).toHaveLength(1);
+      expect(seen.order.indexOf('session')).toBeLessThan(seen.order.indexOf('recover-end'));
+    }
+    const [quick = 0, slow = 0] = found;
+    expect(quick).toBeLessThanOrEqual(COST.slots + START_MS + 1000);
+    expect(slow).toBeGreaterThanOrEqual(TICK_WAIT_MS);
+  });
+
+  it('[CLF-09] a slot that gets ready while a claim runs claims right after that claim, and not at the next tick (valid)', async () => {
+    const seen = newSeen();
+    const third = notStarted('mbp-worker-3');
+    const parts = readyWorld(seen, ON_READY, {
+      state: stateWith({ slots: [...stateWith().slots, third] }),
+      claimMs: 30_000,
+    });
+    await resumed(parts);
+    void drive(parts);
+    await seconds(parts, 45);
+    const atSecond = (at: number): number => Math.floor((at - SAMPLE_TIME) / 1000);
+    expect(seen.claims.map((each) => [atSecond(each.now), mayClaimOf(each)])).toStrictEqual([
+      [3, [SECOND]],
+      [33, [SECOND, third.slot]],
+    ]);
+  });
+
+  it('[CLF-10] a session that does not start, a stop and a hold claim nothing (invalid, exceptional)', async () => {
+    const failing = newSeen();
+    const failed = readyWorld(failing, ON_READY, { starts: false });
+    await resumed(failed);
+    void drive(failed);
+    await seconds(failed, 30);
+    expect(failing.order).toContain('session-end');
+    expect(failing.claims.flatMap(mayClaimOf)).toStrictEqual([]);
+    for (const stop of ['hold', 'signal'] as const) {
+      const seen = newSeen();
+      const parts = readyWorld(seen, ON_READY);
+      await resumed(parts);
+      void drive(parts);
+      await seconds(parts, 8);
+      if (stop === 'signal') parts.signals.send('SIGINT');
+      else {
+        const hold = { at: '2026-12-18T09:00:00Z', by: 'sweep-log' as const };
+        await run(parts.cell.update((state) => ({ ...state, hold })));
+      }
+      await seconds(parts, 20);
+      expect(seen.order).toContain('session-end');
+      expect(seen.claims.flatMap(mayClaimOf)).toStrictEqual([]);
+    }
+  });
+
+  it('[CLF-12] a recovered claimed slot, which waits while a claim runs, goes on when that claim ends and not a tick later (valid)', async () => {
+    const seen = newSeen();
+    const prepared: number[] = [];
+    const recovered = sampleSlot({
+      slot: 'mbp-worker-3',
+      agentId: 'octo/mbp/mbp-worker-3',
+      phase: 'claimed',
+      run: sampleRun({ issue: 77 }),
+    });
+    const parts = readyWorld(seen, ON_READY, {
+      state: stateWith({ slots: [...stateWith().slots, recovered] }),
+      claimMs: 30_000,
+      onPrepare: (at) => prepared.push(at),
+    });
+    await resumed(parts);
+    void drive(parts);
+    await seconds(parts, 45);
+    expect(prepared.map((at) => Math.floor((at - SAMPLE_TIME) / 1000))).toStrictEqual([33]);
+  });
+
+  it('[CLF-11] an open seat lets a ready slot claim at once, and with no ready slot, with the key off or while the loop ends it starts no claim (valid, invalid)', () => {
+    const cases = [
+      { start: ON_READY, state: stateWith(), claims: 1 },
+      { start: { ...ON_READY, claimOnReady: false }, state: stateWith(), claims: 0 },
+      { start: ON_READY, state: stateWith({ slots: [notStarted(SECOND)] }), claims: 0 },
+      { start: ON_READY, state: stateWith(), claims: 0, ending: true },
+      { start: ON_READY, state: stateWith(), claims: 0, resuming: true },
+    ];
+    for (const { start, state, claims, ending = false, resuming = false } of cases) {
+      const parts = world(newSeen(), {}, start, state);
+      const memory = newMemory();
+      Object.assign(memory, { ending, resuming });
+      let spawned = 0;
+      memory.spawn = () => {
+        spawned += 1;
+        return panic(new Error('spawned'));
+      };
+      const { plan, core, tracker, git, cell, steps, deps } = parts;
+      const knowledge = sampleKnowledge();
+      const context = { deps, plan, core, tracker, git, cell, steps, knowledge };
+      if (claims === 0) claimSoon(context, memory);
+      else {
+        expect(() => {
+          claimSoon(context, memory);
+        }).toThrow('spawned');
+      }
+      expect(spawned).toBe(claims);
+    }
   });
 });
