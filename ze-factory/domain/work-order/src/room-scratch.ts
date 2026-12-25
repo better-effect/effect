@@ -10,6 +10,7 @@ import {
 } from '@better-effect/zf-worktrees';
 import type { RoomAcquired, RoomHow, RoomPrepare } from '@better-effect/zf-worktrees';
 import { MEASURE_BASE } from './measure-kit.ts';
+import { scratchStepsOf } from './prepare-steps.ts';
 import type { Scratched } from './request-kinds.ts';
 import { headOfScratch, listScratch, scratchFailure } from './scratch-request.ts';
 import type { ListedScratch, ScratchContext, ScratchTarget } from './scratch-request.ts';
@@ -63,6 +64,7 @@ function forcedPrepareOf(context: ScratchContext, target: ScratchTarget): RoomPr
       runDir: target.runDir,
       signal: context.signal,
       times: context.prepare,
+      steps: scratchStepsOf(context.orderSpeed, target.state),
     },
   };
 }

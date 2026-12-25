@@ -1,13 +1,14 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type {
+  Attempt,
   GitError,
   StateError,
   WorkState,
   WorktreeRecord,
   SerialLock,
 } from '@better-effect/zf-model';
-import type { GitPort } from '@better-effect/zf-ports';
+import type { GitPort, WorktreeAdd } from '@better-effect/zf-ports';
 import type { RunFiles } from '@better-effect/zf-state';
 import { sameSha, attemptGit } from '@better-effect/zf-model';
 import { NETWORK_WAITS_MS, retryGit, tryGitAgain } from './git-retry.ts';
@@ -17,6 +18,7 @@ import { asideAt, setAside } from './leftover-aside.ts';
 import { divergedRemoteOf } from './leftover-diverged.ts';
 import { readLeftovers, resumedAfterMerges } from './leftover.ts';
 import type { LeftoverRead } from './leftover.ts';
+import type { PoolNote } from './room-pool-text.ts';
 import type {
   Continued,
   FactsInput,
@@ -301,6 +303,22 @@ function headProblem(
     : `the worktree is at ${head}, not at the pull head ${plan.expectHead}`;
 }
 
+function placedTree(
+  git: GitPort,
+  lock: SerialLock,
+  input: MakeInput,
+  add: WorktreeAdd,
+): Op<Attempt<{ readonly room?: PoolNote }>, StateError> {
+  const { takeRoom, runId, instance } = input;
+  return op<{ errors: StateError }>('placed-tree')(async (ctx) => {
+    const room =
+      takeRoom === undefined ? undefined : await ctx.use(takeRoom({ add, runId, instance }));
+    if (room !== undefined) return { ok: true, value: { room } };
+    const added = await ctx.use(attemptGit(lock.run(git.addWorktree(add))));
+    return added.ok ? { ok: true, value: {} } : added;
+  });
+}
+
 function addWorktree(
   git: GitPort,
   lock: SerialLock,
@@ -311,8 +329,8 @@ function addWorktree(
     const { path } = plan.add;
     const refused = await ctx.use(fetchFirst(git, plan, input.waitsMs ?? NETWORK_WAITS_MS));
     if (refused !== undefined) return refused;
-    const added = await ctx.use(attemptGit(lock.run(git.addWorktree(plan.add))));
-    if (!added.ok) return failed('worktree-add-failed', added.detail, undefined);
+    const placed = await ctx.use(placedTree(git, lock, input, plan.add));
+    if (!placed.ok) return failed('worktree-add-failed', placed.detail, undefined);
     const record = recordOf(plan, path, input.scratch);
     const marked = await ctx.use(attemptGit(git.markWorktree(path, input.runId, input.instance)));
     await ctx.use(input.record(record));
@@ -329,7 +347,14 @@ function addWorktree(
     if (!head.ok) return failed('worktree-add-failed', head.detail, record);
     const wrong = headProblem(plan, head.value);
     if (wrong !== undefined) return failed('worktree-add-failed', wrong, record);
-    return { kind: 'made', record, baseSha: head.value, note: plan.note, ...caught };
+    return {
+      kind: 'made',
+      record,
+      baseSha: head.value,
+      note: plan.note,
+      ...caught,
+      ...placed.value,
+    };
   });
 }
 

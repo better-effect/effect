@@ -6,6 +6,7 @@ import { shaBaseOf } from '@better-effect/zf-worktrees';
 import type { ScratchBase } from '@better-effect/zf-worktrees';
 import type { RequestContext, RequestRun, Scratched } from './request-kinds.ts';
 import { patchedBuildBase } from './patched-target.ts';
+import { builtOrderTree } from './order-tree-build.ts';
 import { installedScratchOf } from './room-scratch.ts';
 import { scratchOf, scratchTargetOf } from './scratch-request.ts';
 import type { ScratchTarget } from './scratch-request.ts';
@@ -171,6 +172,8 @@ export function runTreeOf(
     const choice = await ctx.use(choiceOf(context, run.order, { target, place }));
     if (choice.kind === 'refused') return choice;
     if (choice.kind === 'order') {
+      const built = await ctx.use(builtOrderTree(context, run.order));
+      if (built.kind !== 'built') return built;
       return {
         kind: 'tree',
         path: choice.path,

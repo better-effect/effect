@@ -4,6 +4,7 @@ import type { Op } from '@better-effect/kernel';
 import { EXIT } from '@better-effect/zf-model';
 import type { DirectorState, SlotRecord } from '@better-effect/zf-model';
 import type { DirectorEnd, LoopContext, LoopMemory } from './loop-context.ts';
+import { abortPool } from './pool-state.ts';
 import { quietSlots } from './loop-results.ts';
 import { writeResume } from './resume-file.ts';
 import type { LiveClaim, StopSignal } from './steps.ts';
@@ -36,6 +37,7 @@ function stoppables(memory: LoopMemory): readonly Stoppable[] {
     memory.telemetryTask,
     memory.startBeat.task,
     memory.ahead.task,
+    memory.pool.task,
   ];
   return [
     ...memory.tasks.values(),
@@ -46,6 +48,7 @@ function stoppables(memory: LoopMemory): readonly Stoppable[] {
 function abortAll(memory: LoopMemory): readonly Stoppable[] {
   const tasks = stoppables(memory);
   for (const entry of memory.ahead.entries.values()) entry.flag.aborted = true;
+  abortPool(memory.pool);
   for (const task of tasks) task.abort('stop resume');
   return tasks;
 }

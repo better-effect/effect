@@ -4,11 +4,13 @@ import { DEFAULT_GH_BUDGET } from '@better-effect/zf-model';
 import type { Command, GhBudgetConfig } from '@better-effect/zf-model';
 import type {
   CallPriority,
+  CiRunsPort,
   Exec,
   PauseEnds,
   TrackerMethods,
   TrackerPort,
 } from '@better-effect/zf-ports';
+import { githubCiRuns } from './github-ci-runs.ts';
 import { githubClaimRefs } from './github-claim-refs.ts';
 import type { RemoteRefs } from './github-claim-refs.ts';
 import { githubIssues } from './github-issues.ts';
@@ -44,6 +46,11 @@ function trustOf(input: TrackerInput): AuthorTrust {
   return { trustedLogins: input.trustedLogins };
 }
 
+function ciRunsOf(input: TrackerInput, run: GhRun): CiRunsPort {
+  const low: GhRun = (args, options) => run(args, { ...options, priority: 'may' });
+  return githubCiRuns({ run: low, repository: input.repository, trust: trustOf(input) });
+}
+
 function methodsOf(input: TrackerInput, run: GhRun, held: HeldReader): TrackerMethods {
   const context = { run, repository: input.repository, trust: trustOf(input) };
   const issues = githubIssues(context);
@@ -75,7 +82,8 @@ export function trackerPort(input: TrackerInput): TrackerPort {
   if (budget === undefined) {
     const plain = runnerOf({ ...common, pause });
     const held = heldReader(plain, input.repository, trustOf(input));
-    return { ...methodsOf(input, plain, held), heldItems: held.heldItems, ...pausing };
+    const ciRuns = ciRunsOf(input, plain);
+    return { ...methodsOf(input, plain, held), heldItems: held.heldItems, ciRuns, ...pausing };
   }
   const pace = ghPace(budget.reservePercent);
   const now = input.now ?? (() => DEFAULT_CLOCK.now());
@@ -94,6 +102,7 @@ export function trackerPort(input: TrackerInput): TrackerPort {
     may: viewOf('may'),
     first: viewOf('first'),
     budget: () => pace.budget(now()),
+    ciRuns: ciRunsOf(input, run),
     laneReport: () => lane.report(now()),
     heldItems: held.heldItems,
     ...pausing,
