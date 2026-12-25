@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { chooseWhole } from '@better-effect/tools-pick';
-import type { Pick } from '@better-effect/tools-pick';
+import type { Pick, Progress } from '@better-effect/tools-pick';
 import { DEFAULT_CLAIM_WALK, isoOf, runIDOf } from '@better-effect/zf-model';
 import type { SlotRecord, StateError } from '@better-effect/zf-model';
 import { PICK_LIMIT, heldLimitsOf, missingFirst, orderLines } from './candidate-order.ts';
@@ -66,6 +66,7 @@ interface PagedWalk {
   readonly reasons: ReadonlyMap<string, number>;
   readonly byIssue: ReadonlyMap<number, string>;
   readonly ordered: readonly Pick[];
+  readonly progress: ReadonlyMap<number, Progress>;
 }
 
 function noteStops(
@@ -105,7 +106,7 @@ function walkPages(
     let limit = ports.first.length === 0 ? PICK_LIMIT : Number.MAX_SAFE_INTEGER;
     for (;;) {
       const page = flowPage(shared.board, worker, shared.flow, limit);
-      const { counts, byIssue, trace } = pickRefusals();
+      const { counts, byIssue, progress, trace } = pickRefusals();
       const chosen = await ctx.use(
         chooseWhole(
           page.board,
@@ -116,6 +117,7 @@ function walkPages(
           undefined,
           held,
           ports.warmWidth,
+          shared.flow.config.startedFirst,
         ),
       );
       if (shared.keepGoing?.() === false) {
@@ -126,6 +128,7 @@ function walkPages(
           reasons: counts,
           byIssue,
           ordered: [],
+          progress,
         };
       }
       const picks = chosen.filter((pick) => wanted(pick));
@@ -144,6 +147,7 @@ function walkPages(
           reasons: counts,
           byIssue,
           ordered: lines,
+          progress,
         };
       }
       for (const line of lines) seen.add(keyOf(line));
@@ -185,6 +189,7 @@ export function serveSlot(
         claimed: walked.claimed,
         lines: paged.ordered,
         byIssue: paged.byIssue,
+        progress: paged.progress,
         takes: (line) => quickSkip(ports, shared, slot, line) === undefined,
       });
     }

@@ -148,5 +148,6 @@ export {
   scanPool,
 } from './room-pool.ts';
 export type { PoolDeps, PoolFound, PoolRoomInput, PoolRoomMade } from './room-pool.ts';
+export type { PoolSeed } from './room-clone.ts';
 export { takePoolRoom } from './room-pool-take.ts';
 export type { PoolTaken, PoolTakeInput, TakeRoom, TakeRoomAsk } from './room-pool-take.ts';
