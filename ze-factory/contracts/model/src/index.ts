@@ -1,4 +1,6 @@
 export { attempt } from './attempt.ts';
+export { decodeEvent, eventDetails, EVENT_VERSION, eventProblems } from './event-log.ts';
+export type { LoggedEvent } from './event-log.ts';
 export {
   LOCAL_GATE_NAMES,
   LOCAL_GATE_STAGES,
@@ -50,6 +52,8 @@ export {
 } from './director-fault.ts';
 export type { ClampTimes, DirectorMoment, FailureCounts, FailureWindow } from './director-fault.ts';
 export type { Cooldown, DirectorFailures, Hold, HoldBy } from './cooldown.ts';
+export { DEFAULT_CLONE_CARE } from './clone-care-config.ts';
+export type { CloneCareConfig } from './clone-care-config.ts';
 export { DEFAULT_INTAKE } from './intake-config.ts';
 export type { IntakeConfig } from './intake-config.ts';
 export {
@@ -60,6 +64,13 @@ export {
   DEFAULT_PREPARE_AHEAD,
 } from './prepare-ahead-config.ts';
 export type { AheadState, PrepareAheadConfig } from './prepare-ahead-config.ts';
+export {
+  DEFAULT_ROOM_POOL,
+  POOL_AGE_MIN,
+  POOL_DISK_MIN,
+  POOL_EVERY_MIN,
+} from './room-pool-config.ts';
+export type { RoomPoolConfig } from './room-pool-config.ts';
 export type {
   BaseFollowConfig,
   SelfUpdateStop,
@@ -77,6 +88,19 @@ export type {
   SessionTimes,
   TrackerTimes,
 } from './director-config.ts';
+export { CAP_STOP_CAUSE, SELF_UPDATE_CUT_CAUSE, stopCauseOf } from './stop-cause.ts';
+export type { StopSource } from './stop-cause.ts';
+export { FAULTS_OFF } from './faults-config.ts';
+export type { FaultsConfig } from './faults-config.ts';
+export {
+  INFRA_PREFIX,
+  hostFaultText,
+  infraCauseOf,
+  infraWhyOf,
+  isHostFault,
+  isInfraCause,
+  isLockFault,
+} from './host-fault.ts';
 export { DEFAULT_START_CHECKS } from './start-checks-config.ts';
 export type { StartChecksConfig } from './start-checks-config.ts';
 export {
@@ -115,6 +139,19 @@ export { DEFAULT_DETACHED_JOBS } from './detached-jobs-config.ts';
 export type { DetachedJobsConfig } from './detached-jobs-config.ts';
 export { DEFAULT_CLAIM_WALK } from './claim-walk-config.ts';
 export type { ClaimWalkConfig } from './claim-walk-config.ts';
+export { DEFAULT_FINISH_POOL, inFinishPool } from './finish-pool-config.ts';
+export type { FinishPoolConfig, SeatLine } from './finish-pool-config.ts';
+export { DEFAULT_GATE_REUSE, GATE_REUSE_KEYS, GATE_REUSE_UNITS } from './gate-reuse-config.ts';
+export type { GateReuseConfig, GateReuseKey } from './gate-reuse-config.ts';
+export {
+  CI_EXECUTOR_GATES,
+  DEFAULT_GATE_EXECUTOR,
+  GATE_EXECUTOR_KINDS,
+  GATE_POLL_MIN_SECONDS,
+} from './gate-executor-config.ts';
+export type { GateExecutorConfig, GateExecutorKind } from './gate-executor-config.ts';
+export { DEFAULT_CLEANUP } from './cleanup-config.ts';
+export type { CleanupConfig } from './cleanup-config.ts';
 export { DEFAULT_FINISH_TAIL } from './finish-tail-config.ts';
 export type { FinishTailConfig } from './finish-tail-config.ts';
 export {
@@ -166,6 +203,7 @@ export {
   DEFAULT_DECIDE,
   DEFAULT_QUESTIONS_TO_QUORUM,
   DEFAULT_HEAL_MAIN_CLONE,
+  DEFAULT_HOT_RELOAD_WAIT_MINUTES,
   DEFAULT_PERMISSION_PROMPTS,
   DEFAULT_SANDBOX_WORK_ORDERS,
   DEFAULT_HEAVY_QUEUE,
@@ -361,6 +399,7 @@ export type {
   ResultOutcome,
   RetryBudget,
   RunOutcome,
+  GenerateFailure,
   RunRecord,
   SessionRecord,
   SlotPhase,
@@ -397,7 +436,7 @@ export {
 export { opMeter, timedBy } from './op-times.ts';
 export type { OpMeter } from './op-times.ts';
 export { attemptGit, serialLock } from './serial-lock.ts';
-export type { SerialLock } from './serial-lock.ts';
+export type { Attempt, SerialLock } from './serial-lock.ts';
 export { sameSha } from './sha.ts';
 export { SKIP_CODES, isSkipCode, skipOf } from './skip-code.ts';
 export type { Skip, SkipCode } from './skip-code.ts';

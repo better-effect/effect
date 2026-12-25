@@ -8,6 +8,7 @@ import type {
   OrderPointer,
   QueueState,
   StateError,
+  WorkOrder,
 } from '@better-effect/zf-model';
 import { collectInputs } from './inputs-collect.ts';
 import { questionCacheOf } from './next-question.ts';
@@ -240,6 +241,14 @@ function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError
   });
 }
 
+function storedOrder(
+  context: PrepareContext,
+  input: Finish,
+  order: WorkOrder,
+): Op<void, StateError> {
+  return writeOrder(context.files, order, input.steps.pack, input.tree.worktree?.steps);
+}
+
 function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, StateError> {
   const aborted = (): boolean => context.signal.aborted;
   const { claimed, snapshot, queue, markers, route, tree } = input;
@@ -265,8 +274,8 @@ function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, State
     const problems = orderProblems(order);
     if (problems.length > 0) return failed('order-invalid', problems.join('; '), worktree?.record);
     if (aborted()) return { kind: 'stopped', worktree: worktree?.record };
-    const stored = await ctx.use(unwritable(writeOrder(context.files, order, input.steps.pack)));
-    if (!stored.ok) return failed('run-folder-unwritable', stored.detail, worktree?.record);
+    const written = await ctx.use(unwritable(storedOrder(context, input, order)));
+    if (!written.ok) return failed('run-folder-unwritable', written.detail, worktree?.record);
     return {
       kind: 'ordered',
       order,
