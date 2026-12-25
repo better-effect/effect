@@ -17,13 +17,15 @@ import { memorySetup } from '../src/testkit/index.ts';
 const HOME = '/person';
 const KIT = { id: 'kit', variable: 'KIT_HOME', folder: '.kit' };
 const FILES = ['/a', '/b', '/none', '/a'];
+const BLOCK = '# >>> better-effect kit\nours = 1\n# <<< better-effect kit\n';
 const REMOVAL: Omit<BlockRemoval, 'texts'> = {
   name: 'Kit',
   what: 'removed Kit',
   section: 'kit-block',
   owned: [{ path: ['ours'] }, { path: ['mine'] }],
-  hasBlock: (text) => text.includes('ours'),
-  without: (text, saved) => `${text.replace('ours = 1\n', '')}${saved}`,
+  marker: 'better-effect kit',
+  hasBlock: (text) => text.includes('# >>> better-effect kit'),
+  without: (text, saved) => `${text.replace(BLOCK, '')}${saved}`,
 };
 
 async function removeAll(setup: OtelSetup): Promise<string> {
@@ -35,7 +37,7 @@ async function removeAll(setup: OtelSetup): Promise<string> {
 
 const DENIED = err(new SetupError({ message: 'denied', code: 1 }));
 
-describe('block homes: unit tests generated from this BDD description: Given telemetry blocks in more than one home of a harness, When they are recorded and removed and the session folders are listed, Then a saved text belongs to its own file and no later text replaces it (BLH-01), the removal goes through each file once and forgets it (BLH-02), a file that cannot be read or written, or that has lost a marker, keeps its text and its record until a retry (BLH-03), and the session folders are the ones of the named home, the standard home and the profile, each once (BLH-04), and a record that is there but cannot be read, is empty or does not parse stops each change (BLH-05), and keys that were moved outside the markers keep the file and the record with a failure line until they are gone (BLH-06), and two names of one real file are removed once and both records go, while a name that cannot be resolved counts as itself (BLH-07), and a list of paths keeps the first name of each real path (BLH-08)', () => {
+describe('block homes: unit tests generated from this BDD description: Given telemetry blocks in more than one home of a harness, When they are recorded and removed and the session folders are listed, Then a saved text belongs to its own file and no later text replaces it (BLH-01), the removal goes through each file once and forgets it (BLH-02), a file that cannot be read or written, or that has lost a marker, keeps its text and its record until a retry (BLH-03), and the session folders are the ones of the named home, the standard home and the profile, each once (BLH-04), and a record that is there but cannot be read, is empty or does not parse stops each change (BLH-05), and keys that were moved outside the markers keep the file and the record with a failure line until they are gone (BLH-06), and two names of one real file are removed once and both records go, while a name that cannot be resolved counts as itself (BLH-07), and a list of paths keeps the first name of each real path (BLH-08), and two names of one file with different saved texts keep the file and both records (BLH-09)', () => {
   it('[BLH-01] each file keeps the first text that was saved for it (valid, exceptional)', async () => {
     const { setup } = memorySetup({});
     for (const [file, saved] of [
@@ -55,7 +57,7 @@ describe('block homes: unit tests generated from this BDD description: Given tel
   });
 
   it('[BLH-02] the block leaves each file, and the record is empty after that (valid)', async () => {
-    const { setup, files, lines } = memorySetup({ '/a': 'ours = 1\na = 1\n', '/b': 'b = 1\n' });
+    const { setup, files, lines } = memorySetup({ '/a': `${BLOCK}a = 1\n`, '/b': 'b = 1\n' });
     await run(rememberBlock(setup, 'kit-block', '/a', ''));
     expect(await removeAll(setup)).toBe('ok');
     expect([files.get('/a'), files.get('/b')]).toStrictEqual(['a = 1\n', 'b = 1\n']);
@@ -64,7 +66,7 @@ describe('block homes: unit tests generated from this BDD description: Given tel
   });
 
   it('[BLH-03] a damaged file keeps every file and every record, and the retry ends the removal (invalid, exceptional)', async () => {
-    const good = 'ours = 1\na = 1\n';
+    const good = `${BLOCK}a = 1\n`;
     const start = '# >>> better-effect kit\n';
     const { setup, files, lines } = memorySetup({ '/a': good, '/b': good });
     await run(rememberBlock(setup, 'kit-block', '/a', 'mine = 1\n'));
@@ -77,7 +79,7 @@ describe('block homes: unit tests generated from this BDD description: Given tel
       'kept',
     );
     expect(lines.at(-1)).toBe('FAIL Kit (/b is left as it is: it cannot be read)');
-    files.set('/b', `${start}${good}`);
+    files.set('/b', `${start}a = 1\n`);
     expect(await removeAll(setup)).toBe('kept');
     expect(lines.at(-1)).toContain('has no closing marker');
     files.set('/b', good);
@@ -113,7 +115,7 @@ describe('block homes: unit tests generated from this BDD description: Given tel
   });
 
   it('[BLH-05] a record that cannot be read, is empty or does not parse is never written again (invalid, exceptional)', async () => {
-    const { setup, files } = memorySetup({ '/a': 'ours = 1\n', '/c.json': '{}' });
+    const { setup, files } = memorySetup({ '/a': BLOCK, '/c.json': '{}' });
     const { prior } = setup.paths;
     await run(rememberBlock(setup, 'kit-block', '/a', 'mine = 1\n'));
     const good = files.get(prior) ?? '';
@@ -147,12 +149,13 @@ describe('block homes: unit tests generated from this BDD description: Given tel
     const removal: BlockRemoval = {
       ...REMOVAL,
       texts: new Map([['/a', moved]]),
-      hasBlock: (text) => text.includes('# >>>'),
       without: (text) => text.replaceAll(/# (?:>>>|<<<).*\n/gu, ''),
     };
     expect((await run(removeBlocks(setup, removal))).kind).toBe('ok');
     expect(setup.report.failed).toBe(true);
-    expect(lines.at(-1)).toContain('FAIL Kit (/a has settings of the director outside its markers');
+    expect(lines.at(-1)).toContain(
+      'FAIL Kit (/a is left as it is: it has settings of the director outside its markers',
+    );
     expect(files.get('/a')).toBe(moved);
     expect(await run(savedBlocks(setup, 'kit-block'))).toStrictEqual(kept);
     const empty = moved.replace('ours = 1\n', '');
@@ -163,7 +166,7 @@ describe('block homes: unit tests generated from this BDD description: Given tel
   });
 
   it('[BLH-07] two names of one real file are removed once with the saved text, and both records go (valid, exceptional)', async () => {
-    const block = 'ours = 1\na = 1\n';
+    const block = `${BLOCK}a = 1\n`;
     const { setup, files, lines } = memorySetup({ '/real': block, '/link': block });
     await run(rememberBlock(setup, 'kit-block', '/link', undefined));
     await run(rememberBlock(setup, 'kit-block', '/real', 'mine = 1\n'));
@@ -172,8 +175,8 @@ describe('block homes: unit tests generated from this BDD description: Given tel
     const texts = wholeTexts(aliased, 'Kit', ['/link', '/real', '/link']);
     expect([...(texts?.keys() ?? [])]).toStrictEqual(['/link']);
     await run(removeBlocks(aliased, { ...REMOVAL, texts: texts ?? new Map() }));
-    expect(files.get('/link')).toBe('a = 1\nmine = 1\n');
-    expect(lines).toStrictEqual(['changed: removed Kit (/link)']);
+    expect(files.get('/real')).toBe('a = 1\nmine = 1\n');
+    expect(lines).toStrictEqual(['changed: removed Kit (/real)']);
     expect(await run(savedBlocks(setup, 'kit-block'))).toStrictEqual(ok(new Map()));
   });
 
@@ -186,5 +189,21 @@ describe('block homes: unit tests generated from this BDD description: Given tel
       '/b',
     ]);
     expect(uniqueByRealPath([], realPath)).toStrictEqual([]);
+  });
+
+  it('[BLH-09] two names of one file with different saved texts keep the file and both records (invalid, exceptional)', async () => {
+    const block = `${BLOCK}a = 1\n`;
+    const { setup, files, lines } = memorySetup({ '/real': block });
+    await run(rememberBlock(setup, 'kit-block', '/link', 'mine = 1\n'));
+    await run(rememberBlock(setup, 'kit-block', '/real', 'mine = 2\n'));
+    const kept = await run(savedBlocks(setup, 'kit-block'));
+    const realPath = (file: string) => ok(file === '/link' ? '/real' : file);
+    const aliased = { ...setup, system: { ...setup.system, realPath } };
+    await run(removeBlocks(aliased, { ...REMOVAL, texts: new Map([['/real', block]]) }));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('FAIL Kit (/real and /link are one file');
+    expect(lines[0]).toContain('saved settings differ');
+    expect(files.get('/real')).toBe(block);
+    expect(await run(savedBlocks(setup, 'kit-block'))).toStrictEqual(kept);
   });
 });

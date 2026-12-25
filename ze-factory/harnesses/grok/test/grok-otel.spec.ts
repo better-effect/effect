@@ -265,7 +265,9 @@ describe('grok otel: unit tests generated from this BDD description: Given the G
       bed.lines.length = 0;
       await run(grokTarget.disable(bed.setup));
       expect(bed.lines).toHaveLength(1);
-      expect(bed.lines[0]).toContain(`FAIL Grok (${CONFIG} has settings of the director outside`);
+      expect(bed.lines[0]).toContain(
+        `FAIL Grok (${CONFIG} is left as it is: it has settings of the director outside`,
+      );
       expect(bed.files.get(CONFIG)).toBe(moved);
       expect(bed.files.get(bed.setup.paths.prior)).toBe(prior);
     }
@@ -287,7 +289,7 @@ describe('grok otel: unit tests generated from this BDD description: Given the G
     );
     const system = {
       ...bed.setup.system,
-      realPath: (target: string) => ok(target.replace('/link/', '/.grok/')),
+      realPath: (target: string) => ok(target.replace(/\/link(?=\/|$)/u, '/.grok')),
     };
     await run(grokTarget.disable({ ...bed.setup, system }));
     expect(bed.lines).toStrictEqual([`changed: removed Grok otel keys (${linked})`]);

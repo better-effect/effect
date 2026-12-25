@@ -18,6 +18,7 @@ import {
 } from '@better-effect/zf-harness-contract/otel';
 import type { OtelSetup, OtelTarget, SetupError } from '@better-effect/zf-harness-contract/otel';
 import {
+  GROK_BLOCK_NAME,
   grokTelemetryKept,
   hasGrokBlock,
   hasTelemetryTable,
@@ -107,6 +108,7 @@ function disable(setup: OtelSetup): Op<void, SetupError> {
         what: `removed ${NAME} otel keys`,
         section: BLOCKS,
         owned: TELEMETRY_OWNED,
+        marker: GROK_BLOCK_NAME,
         texts,
         hasBlock: hasGrokBlock,
         without: withoutGrokBlock,

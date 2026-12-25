@@ -29,6 +29,7 @@ import type {
 } from '@better-effect/zf-harness-contract/otel';
 import {
   CODEX_BLOCK,
+  CODEX_BLOCK_NAME,
   codexTelemetryKept,
   hasBlock,
   OTEL_OWNED,
@@ -132,6 +133,7 @@ function disable(setup: OtelSetup): Op<void, SetupError> {
         what: `removed ${NAME} [otel]`,
         section: BLOCKS,
         owned: OTEL_OWNED,
+        marker: CODEX_BLOCK_NAME,
         texts,
         hasBlock,
         without: (text, before) => {
