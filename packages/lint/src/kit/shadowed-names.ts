@@ -2,8 +2,27 @@ import type { Fix, SourceCode } from '@oxlint/plugins';
 import { importedNames } from './imports.ts';
 
 const BETTER_EFFECT_SCOPE = '@better-effect/';
+const IDENTIFIER_AT_START = Object.freeze(/^(?:[\p{ID_Start}$_]|\\u)/u);
+const TYPEOF_OPERAND_AT_START = Object.freeze(
+  /^(?:async(?!\s*=>)|class|function)(?![\p{ID_Continue}$])/u,
+);
+const NAME_AT_END = Object.freeze(
+  /(?:[\p{ID_Continue}$\u200C\u200D]|\\u\{[0-9a-fA-F]+\}|(?<!\.\.)\.[^\S\n\r\u2028\u2029]*)$/u,
+);
+const TYPEOF_AT_END = Object.freeze(/(?<![\p{ID_Continue}$.])typeof[^\S\n\r\u2028\u2029]+$/u);
 
-const copiesOf = (text: string, part: string): number => text.split(part).length - 1;
+function copiesOf(text: string, part: string): number {
+  const startsAsWord = IDENTIFIER_AT_START.test(part);
+  const canFollowTypeof = TYPEOF_OPERAND_AT_START.test(part);
+  let copies = 0;
+  for (let at = text.indexOf(part); at !== -1; at = text.indexOf(part, at + 1)) {
+    const before = text.slice(0, at);
+    const isInsideName = startsAsWord && NAME_AT_END.test(before);
+    const isInType = startsAsWord && !canFollowTypeof && TYPEOF_AT_END.test(before);
+    if (!isInsideName && !isInType) copies += 1;
+  }
+  return copies;
+}
 
 function mentions(text: string, name: string): boolean {
   const words = text.matchAll(
