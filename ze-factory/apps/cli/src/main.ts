@@ -39,6 +39,7 @@ import {
 } from '@better-effect/zf-host-node';
 import {
   EXIT,
+  gitExtrasOf,
   HANDOVER_VARIABLE,
   HEAVY_LANES_FOLDER,
   HOME_FILES,
@@ -56,11 +57,14 @@ import {
   httpExec,
   trackerPort,
 } from '@better-effect/zf-tracker-github';
+import type { BoardInput } from '@better-effect/zf-tracker-github';
 import { programLookup } from './cli-harnesses.ts';
 import { endMoveOf, installClone, moveAfterDrain, RESUME_INSTALL_MS } from './main-install.ts';
 import { contribute } from './cli.ts';
 import { readDefaultBranch } from './default-branch.ts';
 import type { ContributeDeps, ContributeEnd } from './cli.ts';
+import { claimRefsWiring } from './claim-refs-wiring.ts';
+import type { ClaimRefsParts } from './claim-refs-wiring.ts';
 import { runPlan } from './contribute-run.ts';
 import { claimsLive } from './live-claims.ts';
 import { finishLines } from './main-finish.ts';
@@ -76,6 +80,7 @@ import { handoverOf, renewer, orphanWatch, settingsOf, ownEnv } from './supervis
 import type { Handover, OrphanWatch } from './supervisor-renew.ts';
 import { healOpenOf } from './supervisor-heal-open.ts';
 import {
+  appPartOf,
   boardInputOf,
   ContributeExit,
   dailyChecksFor,
@@ -145,13 +150,16 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
       forget: (name) => {
         Reflect.deleteProperty(env, name);
       },
+      app: { call: httpCallOf(), home: homedir(), repositories: () => [mainClone, cwd()] },
     });
     const ghExec = login.wrap(exec);
     const trackerExec = httpExec(ghExec, {
       call: httpCallOf(),
       token: login.token,
       enabled: login.inProcess,
+      rotates: login.rotates,
     });
+    const userExec = counter.wrapUser(login.asUser(exec));
     const home = homeOf(base, homedir());
     const nothing = op('nothing')(async () => Promise.resolve(undefined));
     const mainClone = await ctx.use(
@@ -184,20 +192,22 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
       file: DEFAULT_PRICES,
       read: () => readPrices(DEFAULT_PRICES),
     };
-    const tracker: ContributeDeps['tracker'] = (repository, trustedLogins, budget) =>
-      trackerPort(
-        trackerInputOf(
-          {
-            home,
-            exec: counter.wrap(trackerExec),
-            remoteRefs: git(mainClone, repository).remoteRefs,
-          },
-          repository,
-          trustedLogins,
-          undefined,
-          budget,
-        ),
-      );
+    const trackerOver =
+      (refsOf: (repository: string) => ClaimRefsParts): ContributeDeps['tracker'] =>
+      (repository, trustedLogins, budget) =>
+        trackerPort({
+          ...trackerInputOf(
+            { home, exec: counter.wrap(trackerExec), ...refsOf(repository) },
+            repository,
+            trustedLogins,
+            undefined,
+            budget,
+          ),
+          ...appPartOf(login, userExec),
+        });
+    const tracker = trackerOver((repository) => ({
+      remoteRefs: git(mainClone, repository).remoteRefs,
+    }));
     const prompter = terminalPrompter({ input: stdin, output: stdout });
     const deps: ContributeDeps = {
       env: base,
@@ -219,6 +229,7 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
       core,
       tracker,
       useLogin: login.use,
+      checkApp: login.checkApp,
       gatePrograms: programFoundOf(base['PATH'], (file) => files.exists(file)),
       prices,
       defaultBranch: (repository) => readDefaultBranch(ghExec, repository),
@@ -267,6 +278,13 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
         headOf: (folder) => git(end.plan.mainClone, end.plan.repository).head(folder),
         home,
       });
+      const { config, defaultBranch, repository: planned } = end.plan;
+      const claimRefs = claimRefsWiring({
+        claims: config.claims,
+        repository: planned,
+        git: git(end.plan.mainClone, planned, gitExtrasOf(config, defaultBranch)),
+        log,
+      });
       const startedAt = DEFAULT_CLOCK.now();
       const machineBusy = loadGate({
         load: () => loadavg()[0] ?? 0,
@@ -314,12 +332,23 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
               telemetry: (scope) =>
                 telemetryReader({ ...scope, exec, entry: otel, clock: () => DEFAULT_CLOCK.now() }),
               core,
-              tracker: withLogin(tracker, end.plan.login),
+              tracker: withLogin(
+                trackerOver(() => claimRefs.tracker),
+                end.plan.login,
+              ),
               git,
               board: withLogin(
-                (repository, trustedLogins) =>
+                (repository, trustedLogins, reader?: BoardInput['tracker']) =>
                   pickBoardSource(
-                    boardInputOf(base, repository, trustedLogins, login, end.plan.config.tracker),
+                    boardInputOf(
+                      base,
+                      repository,
+                      trustedLogins,
+                      login,
+                      end.plan.config.tracker,
+                      reader,
+                    ),
+                    claimRefs.board,
                   ),
                 end.plan.login,
               ),

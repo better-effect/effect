@@ -5,6 +5,7 @@ import {
   GITHUB_API_ORIGIN,
   REPOSITORY_PATTERN,
 } from '@better-effect/tools-queue-verdict/queue-verdict';
+import { parseJson } from '@better-effect/tools-io';
 import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 
 export const COMMENT_PAGE_SIZE = 100;
@@ -17,6 +18,7 @@ const BRANCH_PATTERN = /^issue-(\d+)$/u;
 const VERDICT_START = /^VERDICT: (APPROVED|CHANGES_REQUESTED)\b/u;
 const VERDICT_STAGE = /^stage=plan-review\b/mu;
 const PLAN_READY_START = /^PLAN READY\b/u;
+const BOT_SUFFIX = '[bot]';
 const APPROVED = 'APPROVED';
 const MISSING_VERDICT = 'no VERDICT: APPROVED for stage=plan-review from a MEMBER or OWNER';
 const MISSING_PLAN = 'no PLAN READY comment from a MEMBER or OWNER before the approving verdict';
@@ -25,7 +27,7 @@ export class PlanEvidenceError extends NamedError('PlanEvidenceError')<{
   readonly message: string;
 }> {}
 
-export type GetJson = (
+export type GetJSON = (
   origin: string,
   path: string,
   token: string,
@@ -36,6 +38,7 @@ export interface PlanTarget {
   readonly repository: string;
   readonly token: string;
   readonly issue: number;
+  readonly bots?: readonly string[];
 }
 
 export interface ApprovedPlan {
@@ -107,33 +110,46 @@ export function targetOf(env: Variables, body: string): Result<PlanTarget, PlanE
   return ok({ origin: origin.value, repository, token, issue: issue.value });
 }
 
-function commentOf(entry: unknown): Comment | undefined {
+export function botsOfConfig(text: string): readonly string[] {
+  const parsed = parseJson(text);
+  const github =
+    parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value['github'] : undefined;
+  const actsFor = isRecord(github) ? github['actsFor'] : undefined;
+  return isRecord(actsFor) ? Object.keys(actsFor).filter((name) => name.endsWith(BOT_SUFFIX)) : [];
+}
+
+function isTrusted(entry: Readonly<Record<string, unknown>>, bots: readonly string[]): boolean {
+  const { author_association: association, user } = entry;
+  if (isString(association) && TRUSTED_ASSOCIATIONS.includes(association)) return true;
+  const login = isRecord(user) ? user['login'] : undefined;
+  return isString(login) && login.endsWith(BOT_SUFFIX) && bots.includes(login);
+}
+
+function commentOf(entry: unknown, bots: readonly string[]): Comment | undefined {
   if (!isRecord(entry)) return undefined;
   const { id, body, created_at: createdAt, updated_at: updatedAt } = entry;
-  const association = entry['author_association'];
   if (typeof id !== 'number' || !isString(body) || !isString(createdAt) || !isString(updatedAt)) {
     return undefined;
   }
   const created = Date.parse(createdAt);
-  const trusted = isString(association) && TRUSTED_ASSOCIATIONS.includes(association);
-  return trusted && !Number.isNaN(created)
+  return isTrusted(entry, bots) && !Number.isNaN(created)
     ? { id, body, createdAt, updatedAt, created }
     : undefined;
 }
 
 async function commentsOf(
-  getJson: GetJson,
+  getJSON: GetJSON,
   target: PlanTarget,
 ): Promise<Result<readonly Comment[], PlanEvidenceError>> {
   const comments: Comment[] = [];
   const base = `/repos/${target.repository}/issues/${String(target.issue)}/comments?per_page=${String(COMMENT_PAGE_SIZE)}`;
   for (let page = 1; page <= MAX_COMMENT_PAGES; page += 1) {
-    const reply = await getJson(target.origin, `${base}&page=${String(page)}`, target.token);
+    const reply = await getJSON(target.origin, `${base}&page=${String(page)}`, target.token);
     if (reply.kind === 'failure') return refuse(reply.error.message);
     if (reply.kind !== 'ok') return reply;
     if (!Array.isArray(reply.value)) return refuse('the comments answer is not a list');
     for (const entry of reply.value) {
-      const comment = commentOf(entry);
+      const comment = commentOf(entry, target.bots ?? []);
       if (comment !== undefined) comments.push(comment);
     }
     if (reply.value.length < COMMENT_PAGE_SIZE) return ok(comments);
@@ -165,10 +181,10 @@ function newestPlanBefore(comments: readonly Comment[], verdict: Comment): Comme
 }
 
 export async function approvedRedFiles(
-  getJson: GetJson,
+  getJSON: GetJSON,
   target: PlanTarget,
 ): Promise<Result<ApprovedPlan, PlanEvidenceError>> {
-  const comments = await commentsOf(getJson, target);
+  const comments = await commentsOf(getJSON, target);
   if (comments.kind !== 'ok') return comments;
   const verdict = newestVerdict(comments.value);
   if (verdict === undefined) return refuse(MISSING_VERDICT);
