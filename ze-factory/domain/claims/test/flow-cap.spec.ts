@@ -14,8 +14,8 @@ const NOW = Date.parse('2026-12-18T09:00:00Z');
 const FLOW: FlowConfig = { maxOpenPrs: 3, softOpenPrs: 2, planBuffer: 2 };
 const NONE: ReadonlySet<number> = new Set();
 
-function issue(number: number, labels: readonly string[]): Issue {
-  return { number, title: '', labels, createdAt: OLD_ISO, body: '', blockedBy: 0, blocking: 0 };
+function issue(number: number, labels: readonly string[], blocking = 0): Issue {
+  return { number, title: '', labels, createdAt: OLD_ISO, body: '', blockedBy: 0, blocking };
 }
 
 function pull(number: number, closes?: number): PullRequest {
@@ -67,7 +67,7 @@ function skipsOf(r: CandidateRig): readonly unknown[] {
     .map((event) => event.detail);
 }
 
-describe('flow cap: unit tests generated from this BDD description: Given a board with the open PRs of the whole repository, the red claims that have no PR yet and the approved plans that wait for red, When a slot reads a line, Then at the maximum no line of plan, plan review or red without a PR is taken, the lines that close a PR stay free and go in the order of the latest stage first, at the soft level new work waits for all other lines, a full plan buffer stops new plans only, and an urgent line, a line with a PR and the own claim of the slot are never stopped; a limit of 0 is off; and two slots of one tick do not pass the maximum together', () => {
+describe('flow cap: unit tests generated from this BDD description: Given a board with the open PRs of the whole repository, the red claims that have no PR yet and the approved plans that wait for red, When a slot reads a line, Then at the maximum no line of plan, plan review or red without a PR is taken, the lines that close a PR stay free and go in the order of the latest stage first, at the soft level new work waits for all other lines, a full plan buffer stops new plans only, and an urgent line, a line with a PR and the own claim of the slot are never stopped; a limit of 0 is off; a line whose issue blocks another issue is never stopped, so the cap cannot hold the work that an open PR waits for; and two slots of one tick do not pass the maximum together', () => {
   it('[ADCA-123] the load counts every open PR, a red claim with no PR once, and the approved plans that nobody holds (valid)', () => {
     const issues = [
       issue(1, ['stage:red']),
@@ -121,6 +121,30 @@ describe('flow cap: unit tests generated from this BDD description: Given a boar
       skip: { code: 'flow-limit', why: 'approved plans 2, the limit is 2' },
     });
     expect(flowCheck(line(), load, NONE, FLOW)).toStrictEqual({ kind: 'free' });
+  });
+
+  it('[ADCA-141] at the maximum a new line whose issue blocks another issue is free in plan, plan review and red (valid)', () => {
+    const load = flowLoadOf(boardOf([issue(7, ['stage:plan'], 2)], pullsOf(9)));
+    expect([...load.unblockers]).toStrictEqual([7]);
+    for (const state of ['plan', 'plan-review', 'red']) {
+      expect(flowCheck(line({ state }), load, NONE, FLOW)).toStrictEqual({ kind: 'free' });
+    }
+  });
+
+  it('[ADCA-142] at the maximum a new line that blocks nothing still stops beside one that blocks (invalid)', () => {
+    const load = flowLoadOf(
+      boardOf([issue(7, ['stage:red'], 1), issue(8, ['stage:red'])], pullsOf(3)),
+    );
+    expect(flowCheck(line({ number: 8 }), load, NONE, FLOW).kind).toBe('stop');
+    expect(flowCheck(line({ number: 7 }), load, NONE, FLOW)).toStrictEqual({ kind: 'free' });
+  });
+
+  it('[ADCA-143] a full plan buffer and the soft level do not hold a line that blocks another issue, and a board with no blocking issue has no such line (exceptional)', () => {
+    const issues = [issue(1, ['stage:red']), issue(2, ['stage:red']), issue(7, ['stage:plan'], 1)];
+    const full = flowLoadOf(boardOf(issues, pullsOf(2)));
+    expect(flowCheck(line({ state: 'plan' }), full, NONE, FLOW)).toStrictEqual({ kind: 'free' });
+    expect(flowCheck(line({ number: 9, state: 'plan' }), full, NONE, FLOW).kind).toBe('stop');
+    expect(flowLoadOf(boardOf([issue(1, ['stage:red'])], [])).unblockers.size).toBe(0);
   });
 
   it('[ADCA-128] at the maximum the latest stage comes first after the own claim, and below it the order stays (valid)', () => {
