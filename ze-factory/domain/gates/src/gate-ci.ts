@@ -5,7 +5,8 @@ import type { CiGateName } from './gate-ci-names.ts';
 import { faultOf, nxFailedIn, verdictLess } from './gate-fault.ts';
 import { failedTasksOf, uncolored } from './gate-parse.ts';
 import { findingOf } from './gate-findings.ts';
-import { followUp, runOf } from './gate-run.ts';
+import { executedOf } from './gate-executed.ts';
+import { followUp } from './gate-run.ts';
 import type { Gate, Ran } from './gate-run.ts';
 import { taskTextOf } from './gate-task-lines.ts';
 import type { Step } from './gate-types.ts';
@@ -37,7 +38,7 @@ function failureOf(gate: CiGateName, ran: Ran): Failure | Step {
 
 export function apiReport(g: Gate): Op<Step> {
   return op('gate-api-report')(async (ctx) => {
-    const ran = await ctx.use(runOf(g, 'api-report', API_REPORT_COMMAND, { heavy: true }));
+    const ran = await ctx.use(executedOf(g, 'api-report', API_REPORT_COMMAND));
     const found = failureOf('api-report', ran);
     if ('kind' in found) return found;
     const tasks = found.tasks.map((task) => taskTextOf(found.text, task));
@@ -108,7 +109,7 @@ function redStep(found: Failure, frozen: (file: string) => boolean): Step {
 
 export function redRepository(g: Gate): Op<Step> {
   return op('gate-red-repository')(async (ctx) => {
-    const ran = await ctx.use(runOf(g, 'red-repository', RED_REPOSITORY_COMMAND, { heavy: true }));
+    const ran = await ctx.use(executedOf(g, 'red-repository', RED_REPOSITORY_COMMAND));
     const found = failureOf('red-repository', ran);
     return 'kind' in found ? found : redStep(found, matcherOf(g.i.commands.frozenPaths));
   });

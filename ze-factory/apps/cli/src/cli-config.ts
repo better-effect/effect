@@ -40,6 +40,7 @@ import { intakeConfigOf } from './cli-config-intake.ts';
 import { warmStartIn } from './cli-config-warm.ts';
 import { detachedJobsIn } from './cli-config-detached.ts';
 import { claimWalkIn } from './cli-config-claim-walk.ts';
+import { gateExecutorIn } from './cli-config-gate-executor.ts';
 import { finishTailIn } from './cli-config-tail.ts';
 import { generatorsIn } from './cli-config-generators.ts';
 import { prepareAheadIn } from './cli-config-ahead.ts';
@@ -241,6 +242,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     selfPaths: list(root, 'selfPaths'),
     heavyQueue: heavyQueueOf(root, problems),
     ...localGatesOf(root, problems),
+    ...gateExecutorIn(root, problems),
     ...generatorsIn(root, problems),
     healMainClone: healOf(root, problems),
     sandboxWorkOrders: sandboxOf(root, problems),

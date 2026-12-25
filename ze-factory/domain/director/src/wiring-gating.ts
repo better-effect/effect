@@ -1,7 +1,8 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { memoryPassStore } from '@better-effect/zf-gates';
+import { ciExecutor, memoryPassStore } from '@better-effect/zf-gates';
 import { attempt } from '@better-effect/zf-model';
+import type { GateExecutor } from '@better-effect/zf-ports';
 import type { GateRuntime } from './finish-types.ts';
 import { detachedOf } from './loop-jobs.ts';
 import type { WiringContext } from './loop-context.ts';
@@ -66,12 +67,29 @@ export function runnerOf(c: WiringContext): () => Op<string | undefined> {
     });
 }
 
+export function executorOf(
+  c: Pick<WiringContext, 'git' | 'plan' | 'tracker'>,
+): GateExecutor | undefined {
+  const config = c.plan.config.gateExecutor;
+  const ci = c.tracker.ciRuns;
+  if (config?.kind !== 'ci' || ci === undefined) return undefined;
+  return ciExecutor({
+    ci,
+    git: c.git,
+    deleteRef: (ref) => c.tracker.deleteRef(ref),
+    repository: c.plan.repository,
+    config,
+  });
+}
+
 export function gatingOf(c: WiringContext): GateRuntime {
   const jobs = detachedOf(c.plan.config, c.deps);
+  const executor = executorOf(c);
   return {
     queue: c.heavy,
     passes: memoryPassStore(),
     runner: runnerOf(c),
     ...(jobs === undefined ? {} : { jobs }),
+    ...(executor === undefined ? {} : { executor }),
   };
 }

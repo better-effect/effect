@@ -48,7 +48,7 @@ function errorOf(result: {
     : { message: result.kind, stderr: '' };
 }
 
-describe('git push by sha: unit tests generated from this BDD description: Given a main clone, a bare remote and a sha that the gates passed, When the runner pushes the sha to a branch, Then the remote branch and the tracking ref hold the sha (ZGP-01), a moved remote answers remote-moved (ZGP-02), a refusing hook answers remote-refused (ZGP-03), a bad input answers push-input-invalid and starts no push (ZGP-04), a time limit answers push-timeout and a long stderr is cut (ZGP-05), and a local credential helper stops the push before it starts (ZGP-06)', () => {
+describe('git push by sha: unit tests generated from this BDD description: Given a main clone, a bare remote and a sha that the gates passed, When the runner pushes the sha to a branch, Then the remote branch and the tracking ref hold the sha (ZGP-01), a moved remote answers remote-moved (ZGP-02), a refusing hook answers remote-refused (ZGP-03), a bad input answers push-input-invalid and starts no push (ZGP-04), a time limit answers push-timeout and a long stderr is cut (ZGP-05), and a local credential helper stops the push before it starts (ZGP-06), and a gate branch is pushed with no tracking ref (ZGP-14)', () => {
   let lab: Lab;
   beforeEach(() => {
     lab = makeLab();
@@ -79,6 +79,23 @@ describe('git push by sha: unit tests generated from this BDD description: Given
       ]);
       for (const bad of ['--force', '-f', '--mirror', '--tags', '--delete', '--force-with-lease']) {
         expect(words).not.toContain(bad);
+      }
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZGP-14] a gate branch of the runner is pushed with no tracking ref, and a branch that only looks like one is refused (valid, invalid)',
+    async () => {
+      const world = build(lab);
+      const sha = commit(lab, world.main, 'g.txt', 'two\n', 'second');
+      const branch = `zf-gates/green/${sha.slice(0, 12)}/issue-7`;
+      expect((await run(world.port().pushSha({ sha, branch }))).kind).toBe('ok');
+      expect(sh(lab, world.remote, 'rev-parse', `refs/heads/${branch}`)).toBe(sha);
+      expect(sh(lab, world.main, 'for-each-ref', 'refs/remotes/origin/zf-gates')).toBe('');
+      for (const bad of ['zf-gates/issue-7', 'zf-gates/blue/0123456789ab/issue-7', `${branch}x`]) {
+        const failure = errorOf(await run(world.port().pushSha({ sha, branch: bad })));
+        expect(failure.message).toBe('push-input-invalid');
       }
     },
     LAB_TEST_MS,

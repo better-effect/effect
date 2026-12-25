@@ -112,6 +112,13 @@ export { DEFAULT_DETACHED_JOBS } from './detached-jobs-config.ts';
 export type { DetachedJobsConfig } from './detached-jobs-config.ts';
 export { DEFAULT_CLAIM_WALK } from './claim-walk-config.ts';
 export type { ClaimWalkConfig } from './claim-walk-config.ts';
+export {
+  CI_EXECUTOR_GATES,
+  DEFAULT_GATE_EXECUTOR,
+  GATE_EXECUTOR_KINDS,
+  GATE_POLL_MIN_SECONDS,
+} from './gate-executor-config.ts';
+export type { GateExecutorConfig, GateExecutorKind } from './gate-executor-config.ts';
 export { DEFAULT_FINISH_TAIL } from './finish-tail-config.ts';
 export type { FinishTailConfig } from './finish-tail-config.ts';
 export {

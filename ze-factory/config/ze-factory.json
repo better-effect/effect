@@ -112,6 +112,15 @@
       "api-report"
     ]
   },
+  "gateExecutor": {
+    "kind": "local",
+    "ciGates": ["vocabulary", "lint-types", "red-lint-types", "red-repository", "api-report"],
+    "workflow": ".github/workflows/runner-gates.yml",
+    "reuseWorkflows": [".github/workflows/ci.yml"],
+    "startSeconds": 90,
+    "limitMinutes": 20,
+    "pollSeconds": 20
+  },
   "sessionChecks": {
     "enabled": false,
     "width": 2,

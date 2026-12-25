@@ -7,7 +7,8 @@ import { faultOf, nxFailedIn, nxHeadlineOf, nxOutOfSync, verdictLess } from './g
 import { findingsFollowUp } from './gate-findings.ts';
 import { LINT_TYPES_AFFECTED_COMMAND, LINT_TYPES_REPOSITORY_COMMAND } from './gate-parse.ts';
 import type { GateName } from './gate-parse.ts';
-import { followUp, runOf } from './gate-run.ts';
+import { executedOf } from './gate-executed.ts';
+import { followUp } from './gate-run.ts';
 import type { Gate, Ran } from './gate-run.ts';
 import type { Step } from './gate-types.ts';
 
@@ -58,7 +59,7 @@ function judged(
 
 export function plain(g: Gate, name: GateName, command: Command): Op<Step> {
   return op('gate-plain')(async (ctx) => {
-    const ran = await ctx.use(runOf(g, name, command, { heavy: true }));
+    const ran = await ctx.use(executedOf(g, name, command));
     return ctx.use(judged(g, name, ran));
   });
 }
@@ -93,7 +94,7 @@ export function lintTypes(g: Gate): Op<Step> {
     const late: string[] = [];
     for (const [log, command] of LINT_TYPES_PARTS) {
       if (g.i.stopped()) break;
-      const ran = await ctx.use(runOf(g, log, command, { heavy: true, gate: 'lint-types' }));
+      const ran = await ctx.use(executedOf(g, log, command, 'lint-types'));
       if (overLimit(ran)) late.push(log);
       else steps.push(await ctx.use(judged(g, 'lint-types', ran, codeFindings)));
     }

@@ -1,0 +1,81 @@
+name: Runner gates
+
+# The gates of the agent runner, on a machine of GitHub. The runner pushes the head of an item to
+# zf-gates/<stage>/<sha>/issue-<n>, reads the result of each step from the API, and deletes the branch.
+# The key gateExecutor of ze-factory/config/ze-factory.json turns this on; no other event starts it.
+# The name of a step and the lines `runner-gate:` and `runner-gate-root:` are read by ze-factory/domain/gates/src/ci-trust.ts.
+# Each command is the command of the local gate: ze-factory/domain/gates/test/ci-workflow-steps.spec.ts
+# fails when they differ. A step runs also when an earlier gate failed, so one run answers every gate.
+
+on:
+  push:
+    branches: ['zf-gates/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runner-gates-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    name: Runner gates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      FORCE_COLOR: '0'
+      NX_DAEMON: 'false'
+      # Nx then prints a failed task as it does on the machine of the runner.
+      NX_SKIP_LOG_GROUPING: 'true'
+    steps:
+      # The full history gives `nx affected` and changed-lint their base, origin/main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: setup
+        uses: ./.github/actions/setup
+
+      - name: Runner gate vocabulary
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          echo 'runner-gate: vocabulary'
+          echo "runner-gate-root: $PWD"
+          pnpm nx run-many -t vocabulary -p tools --output-style=static
+
+      - name: Runner gate red-repository
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && startsWith(github.ref_name, 'zf-gates/red/') }}
+        run: |
+          echo 'runner-gate: red-repository'
+          echo "runner-gate-root: $PWD"
+          pnpm nx run-many -t format-check,changed-lint -p tools --output-style=static
+
+      - name: Runner gate lint-types-repository
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && startsWith(github.ref_name, 'zf-gates/green/') }}
+        run: |
+          echo 'runner-gate: lint-types-repository'
+          echo "runner-gate-root: $PWD"
+          pnpm nx run-many -t format-check,changed-lint -p tools --output-style=static
+
+      - name: Runner gate red-lint-types
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && startsWith(github.ref_name, 'zf-gates/red/') }}
+        run: |
+          echo 'runner-gate: red-lint-types'
+          echo "runner-gate-root: $PWD"
+          pnpm nx affected -t lint,typecheck,build --base=origin/main
+
+      - name: Runner gate lint-types
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && startsWith(github.ref_name, 'zf-gates/green/') }}
+        run: |
+          echo 'runner-gate: lint-types'
+          echo "runner-gate-root: $PWD"
+          pnpm nx affected -t lint,typecheck --base=origin/main --output-style=static
+
+      - name: Runner gate api-report
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && startsWith(github.ref_name, 'zf-gates/green/') }}
+        run: |
+          echo 'runner-gate: api-report'
+          echo "runner-gate-root: $PWD"
+          pnpm nx affected -t api-report --base=origin/main --output-style=static

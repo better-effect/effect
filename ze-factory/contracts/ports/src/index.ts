@@ -24,6 +24,15 @@ export type {
   RunningJob,
 } from './heavy-jobs.ts';
 export type { OwnerProof, OwnerStanding } from './owner-proof.ts';
+export type {
+  CiJob,
+  CiRun,
+  CiRunsPort,
+  CiStep,
+  GateAnswer,
+  GateAsk,
+  GateExecutor,
+} from './gate-executor.ts';
 export type { FileWatch, FileWatchInput, WatchFile } from './file-watch.ts';
 export type { HeavyLanes, LaneHolder, LaneGroup, LaneTaken } from './heavy-lanes.ts';
 export { GIT_NO_FSMONITOR, GIT_NO_HOOKS } from './git.ts';
