@@ -258,6 +258,7 @@ function entryOf(): Op<number, ContributeExit> {
               host: { pid: process.pid, hostName: hostname(), userHome: homedir(), load: coreLoad },
               env: base,
               harnesses: end.harnesses,
+              reload: end.reload,
               steps: stepsOf,
               tools: { otel, worker: workerEntry((specifier) => import.meta.resolve(specifier)) },
               jobs,

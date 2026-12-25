@@ -234,7 +234,9 @@
     "installOnMove": true,
     "selfUpdateStop": "resume",
     "selfUpdateWaitMinutes": 10,
-    "selfUpdateDrainMinutes": 30
+    "selfUpdateDrainMinutes": 30,
+    "hotReload": true,
+    "hotReloadWaitMinutes": 10
   },
   "intake": { "runnerTakes": true, "skipIdlePass": true }
 }

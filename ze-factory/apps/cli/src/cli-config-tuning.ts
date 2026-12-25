@@ -1,5 +1,9 @@
 import { isBoolean, isNumber, isRecord, propertyOf } from '@better-effect/kernel/guards';
-import { DEFAULT_GATE_TIMES, DEFAULT_TUNING } from '@better-effect/zf-model';
+import {
+  DEFAULT_GATE_TIMES,
+  DEFAULT_HOT_RELOAD_WAIT_MINUTES,
+  DEFAULT_TUNING,
+} from '@better-effect/zf-model';
 import type {
   BaseFollowConfig,
   BreakerConfig,
@@ -137,6 +141,8 @@ function trackerOf(at: Section): TrackerTimes {
 function baseOf(at: Section): BaseFollowConfig {
   const was = DEFAULT_TUNING.base;
   const drain = at.whole('selfUpdateDrainMinutes', 0);
+  const hot = at.flag('hotReload', false);
+  const wait = at.whole('hotReloadWaitMinutes', DEFAULT_HOT_RELOAD_WAIT_MINUTES);
   return {
     follow: at.flag('follow', was.follow),
     maxLagHours: at.whole('maxLagHours', was.maxLagHours),
@@ -144,6 +150,7 @@ function baseOf(at: Section): BaseFollowConfig {
     selfUpdateStop: at.word('selfUpdateStop', SELF_UPDATE_STOPS, was.selfUpdateStop),
     selfUpdateWaitMinutes: at.whole('selfUpdateWaitMinutes', was.selfUpdateWaitMinutes),
     ...(drain > 0 ? { selfUpdateDrainMinutes: drain } : {}),
+    ...(hot ? { hotReload: hot, hotReloadWaitMinutes: wait } : {}),
   };
 }
 

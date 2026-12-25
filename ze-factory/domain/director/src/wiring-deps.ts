@@ -46,6 +46,10 @@ import { stopFinishOf } from './loop-memory.ts';
 import { startBeatFor } from './loop-memory.ts';
 import { tuningOf } from './wiring-tuning.ts';
 import { adoptOf } from './wiring-ahead.ts';
+import { keptFor } from './kept.ts';
+
+const launchMemoryFor = Object.freeze(keptFor(launchMemory));
+const stopMemoryFor = Object.freeze(keptFor(createStopMemory));
 
 export const DOUBLE_MODEL_PROOF: Readonly<RegExp> = Object.freeze(
   /^core-double model (?<model>\S+)$/mu,
@@ -209,7 +213,7 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
 export function stopPortsOf(
   c: WiringContext,
   input: { readonly session: SessionDeps; readonly finish: FinishDeps },
-  stopMemory = createStopMemory(),
+  stopMemory = stopMemoryFor(c.memory),
 ): StopPorts {
   return {
     ...claimPortsOf(c),
@@ -232,7 +236,7 @@ export function launchDepsOf(c: WiringContext, session: SessionDeps): LaunchDeps
   return {
     ...session,
     exists: (file) => c.deps.files.exists(file),
-    memory: launchMemory(),
+    memory: launchMemoryFor(c.memory),
     silenceMs: c.knowledge.limits.silence,
     denyGraceMs: c.plan.config.permissionPrompts.graceSeconds * 1000,
   };

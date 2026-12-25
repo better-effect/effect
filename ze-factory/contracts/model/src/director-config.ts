@@ -131,7 +131,10 @@ export interface BaseFollowConfig {
   readonly selfUpdateStop: SelfUpdateStop;
   readonly selfUpdateWaitMinutes: number;
   readonly selfUpdateDrainMinutes?: number;
+  readonly hotReload?: boolean;
+  readonly hotReloadWaitMinutes?: number;
 }
+export const DEFAULT_HOT_RELOAD_WAIT_MINUTES = 10;
 export interface RunnerTuning {
   readonly breakers: BreakerConfig;
   readonly retention: RetentionConfig;

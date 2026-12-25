@@ -4,10 +4,12 @@ import { memoryPassStore } from '@better-effect/zf-gates';
 import { attempt } from '@better-effect/zf-model';
 import type { GateRuntime } from './finish-types.ts';
 import { detachedOf } from './loop-jobs.ts';
+import { keptFor } from './kept.ts';
 import type { WiringContext } from './loop-context.ts';
 
 const TOOLCHAIN: readonly string[] = Object.freeze(['node', 'pnpm']);
 const VERSION_TIMEOUT_MS = 60_000;
+const passesFor = Object.freeze(keptFor(memoryPassStore));
 
 function treeOf(c: WiringContext, startSha: string, file: string): Op<string | undefined> {
   return op('wiring-runner-tree')(async (ctx) => {
@@ -70,7 +72,7 @@ export function gatingOf(c: WiringContext): GateRuntime {
   const jobs = detachedOf(c.plan.config, c.deps);
   return {
     queue: c.heavy,
-    passes: memoryPassStore(),
+    passes: passesFor(c.memory),
     runner: runnerOf(c),
     ...(jobs === undefined ? {} : { jobs }),
   };
