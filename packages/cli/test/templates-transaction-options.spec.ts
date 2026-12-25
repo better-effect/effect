@@ -37,10 +37,11 @@ const NESTED_FIELDS = Object.freeze({
   },
 });
 
+const containing = (text: string): unknown => expect.stringContaining(text);
 const namedTypeError = (option: string) => ({
   kind: 'defect',
   name: 'TypeError',
-  message: expect.stringContaining(option),
+  message: containing(option),
 });
 
 async function expectConfig(id: string, config: object): Promise<void> {

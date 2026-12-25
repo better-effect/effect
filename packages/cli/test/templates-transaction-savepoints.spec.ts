@@ -7,7 +7,8 @@ const TIMEOUT = Object.freeze({ timeout: PIPELINE_TEST_TIMEOUT_MS });
 const at = scenariosOf(SAVEPOINT_PROBE);
 
 const OPENED = ['begin', 'body'];
-const ENDED = expect.stringContaining('already ended');
+const containing = (text: string): unknown => expect.stringContaining(text);
+const ENDED = containing('already ended');
 const REFUSED_HANDLE = [ENDED, ENDED, ENDED];
 const KYSELY_RELEASED = [...OPENED, 'savepoint be_sp_1', 'sub', 'release be_sp_1', 'commit'];
 const KYSELY_UNDONE = [
@@ -216,7 +217,7 @@ describe('cli/templates-transaction: the savepoint commands of each library', ()
         nested: {
           kind: 'defect',
           name: 'Error',
-          message: expect.stringContaining('savepoints'),
+          message: containing('savepoints'),
           causeMessage: 'The `savepoint` method is not supported by this driver',
         },
         log: [...OPENED, 'commit'],
@@ -248,7 +249,7 @@ describe('cli/templates-transaction: the savepoint commands of each library', ()
       expect(await at('kysely:foreign')).toMatchObject({
         kind: 'defect',
         name: 'Error',
-        message: expect.stringContaining('call transaction on the database'),
+        message: containing('call transaction on the database'),
         causeMessage: 'calling the connection method for a Transaction is not supported',
         log: [],
       });

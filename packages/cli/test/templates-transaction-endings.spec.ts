@@ -5,6 +5,7 @@ import { LIBRARIES, scenariosOf } from './support/templates-transaction-fixture.
 
 const TIMEOUT = Object.freeze({ timeout: PIPELINE_TEST_TIMEOUT_MS });
 const at = scenariosOf(ENDINGS_PROBE);
+const containing = (text: string): unknown => expect.stringContaining(text);
 
 afterAll(cleanupProjects);
 
@@ -77,7 +78,7 @@ describe('cli/templates-transaction: endings of one library', () => {
         expect(await at(`drizzle:driver:${driver}`)).toMatchObject({
           kind: 'defect',
           name: 'Error',
-          message: expect.stringContaining(name),
+          message: containing(name),
           log: [],
           configs: [],
         });
