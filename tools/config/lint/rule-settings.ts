@@ -2,7 +2,15 @@ import path from 'node:path';
 import { NAMING_OPTIONS } from '@better-effect/lint/internal';
 import type { InternalSetting } from '@better-effect/lint/internal';
 import { publicExportsOf } from '../../scripts/changed-lint-public.ts';
-import { CHANGED_SOURCES, KERNEL, PACKAGE_SRC, SRC, TS, ref } from './scope-names.ts';
+import {
+  CHANGED_SOURCES,
+  KERNEL,
+  PACKAGE_SRC,
+  SRC,
+  THROW_FIXTURES,
+  TS,
+  ref,
+} from './scope-names.ts';
 import {
   CHANGED_ON,
   ROOT_ERROR,
@@ -12,7 +20,7 @@ import {
   on,
   rootOff,
 } from '@better-effect/tools-lint-config';
-import { RUNTIME_SOURCES_ONLY, SOURCES_ONLY, TEST_SHAPES_REASON, testOff } from './settings.ts';
+import { RUNTIME_SOURCES_ONLY, SOURCES_ONLY, THROW_FIXTURES_REASON } from './settings.ts';
 
 const BORDER = ref('kernel-folder');
 
@@ -60,7 +68,6 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
   'no-duplicate-error-name': [
     on(SRC, [{ platformNames: 'all', namedErrorModules: ref('named-error-modules') }]),
   ],
-  'no-name-class-mismatch': [testOff(TEST_SHAPES_REASON)],
   'no-tag-on-data': [ROOT_WARN, CHANGED_ON],
   'no-unbounded-capacity': [ROOT_WARN, CHANGED_ON],
   'no-unlisted-secret': [ROOT_WARN, CHANGED_ON],
@@ -75,7 +82,6 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
   'see-link-resolves': [ROOT_ERROR],
   'suggest-extract': [ROOT_WARN_ALL, CHANGED_ON],
   'no-effect-import': [ROOT_ERROR],
-  'no-effect-data-shape': [testOff(TEST_SHAPES_REASON)],
   'core-mcwa-only': bothGates(RUNTIME_SOURCES_ONLY),
   'no-top-level-await': bothGates(SOURCES_ONLY),
   'no-runtime-sniffing': bothGates(RUNTIME_SOURCES_ONLY),
@@ -86,7 +92,11 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
     CHANGED_ON,
     { gate: 'changed', level: 'off', files: KERNEL },
   ],
-  'no-raw-throw': [on(TS)],
+  'no-raw-throw': [
+    on(TS),
+    rootOff(THROW_FIXTURES, THROW_FIXTURES_REASON),
+    { gate: 'changed', level: 'off', files: THROW_FIXTURES },
+  ],
   'no-weakmap-side-table': bothGates(SOURCES_ONLY),
   'airlock-at-edges': bothGates([
     changedError({
