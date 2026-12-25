@@ -2,8 +2,8 @@ import path from 'node:path';
 import { ok, op, panic, yieldNow } from '@better-effect/kernel';
 import type { Op, SyncResult } from '@better-effect/kernel';
 import { SetupError } from './errors.ts';
-import { isFileLink, realPathOr } from './session-files.ts';
-import { createdNames, forgetCreated, markCreated, priorOf, wasCreated } from './setup-merges.ts';
+import { isFileLink } from './session-files.ts';
+import { forgetCreated, markCreated, priorOf, wasCreated } from './setup-merges.ts';
 import type { Doc, Prior } from './setup-merges.ts';
 import { PRIVATE_FILE } from './target.ts';
 import type { Answer, FileState, OtelSetup, OtelTarget, SetupSystem } from './target.ts';
@@ -199,34 +199,28 @@ export function rememberAbsent(setup: OtelSetup, file: string): Op<void, SetupEr
   });
 }
 
-function createdAs(system: SetupSystem, prior: Prior, file: string): readonly string[] {
-  const real = realPathOr(system.realPath, file);
-  return createdNames(prior).filter(
-    (name) => name === file || realPathOr(system.realPath, name) === real,
-  );
-}
-
 export function restoreText(
   setup: OtelSetup,
   file: string,
   content: string,
   what: string,
+  names: readonly string[] = [file],
 ): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-restore-text')(async (ctx) => {
     const { system } = setup;
     const prior = await ctx.use(readPrior(setup));
-    const names = createdAs(system, prior, file);
+    const created = names.filter((name) => wasCreated(prior, name));
     const removable =
-      names.length > 0 &&
+      names.length === 1 &&
+      created.length === 1 &&
       trimmed(content) === '' &&
-      !fileIs(system.fileState(file), 'missing') &&
-      ![file, ...names].some((name) => isFileLink(system.realPath, name));
+      !fileIs(system.fileState(file), 'missing');
     if (removable) {
       await ctx.use(step(system.removePath(file)));
       setup.report.change(`${what} (${file})`);
     } else await ctx.use(writeIfChanged(setup, file, content, what));
-    if (names.length === 0) return;
-    for (const name of names) forgetCreated(prior, name);
+    if (created.length === 0) return;
+    for (const name of created) forgetCreated(prior, name);
     await ctx.use(writePrior(setup, prior));
   });
 }

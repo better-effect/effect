@@ -150,7 +150,7 @@ afterEach(() => {
   for (const home of homes.splice(0)) rmSync(home, { recursive: true, force: true });
 });
 
-describe('[setup-otel-links] unit tests generated from this BDD description: Given a Codex config with our block, a link to its folder, a link to the file or no link, its keys inside the markers or moved outside them, and one record, two equal records or two different records, When the telemetry is removed, Then an intact block leaves each file with its own saved settings and every link stays, a setting outside the markers keeps every file and record with a failure line, and two names of one file with different saved settings keep them with a failure line (OLK-01 to OLK-27), and a remove or an enable keeps the mode 0600 of a plain file, a linked file and a file in a linked folder and keeps every link (OLK-28 to OLK-33), and a config that setup created is removed at its path, but stays as a link and an empty target after the person moved it behind a link, with no creation record left (OLK-34, OLK-35)', () => {
+describe('[setup-otel-links] unit tests generated from this BDD description: Given a Codex config with our block, a link to its folder, a link to the file or no link, its keys inside the markers or moved outside them, and one record, two equal records or two different records, When the telemetry is removed, Then an intact block leaves each file with its own saved settings and every link stays, a setting outside the markers keeps every file and record with a failure line, and two names of one file with different saved settings keep them with a failure line (OLK-01 to OLK-27), and a remove or an enable keeps the mode 0600 of a plain file, a linked file and a file in a linked folder and keeps every link (OLK-28 to OLK-33), and a config that setup created is removed at its path, but stays as a link and an empty target after the person moved it behind a link, with no creation record left (OLK-34, OLK-35), and a created config that the config of another home links to is emptied and never deleted (OLK-36)', () => {
   for (const [id, alias, keys, records, outcome] of ROWS) {
     it(`[${id}] alias ${alias}, keys ${keys}, records ${records}: ${outcome} (${outcome === 'removed' ? 'valid' : 'invalid'})`, async () => {
       const home = temp();
@@ -231,4 +231,23 @@ describe('[setup-otel-links] unit tests generated from this BDD description: Giv
       expect(left).toStrictEqual({ 'codex-block': {} });
     });
   }
+
+  it('[OLK-36] a created config that another home links to is emptied, and the link still resolves (exceptional)', async () => {
+    const home = temp();
+    const file = path.join(home, 'link', 'config.toml');
+    const other = path.join(home, '.codex', 'config.toml');
+    mkdirSync(path.dirname(file));
+    mkdirSync(path.dirname(other));
+    const lines: string[] = [];
+    const setup = setupOf(home, lines, { CODEX_HOME: path.dirname(file) });
+    await run(codexTarget.enable(setup));
+    symlinkSync(file, other);
+    expect((await run(codexTarget.disable(setup))).kind).toBe('ok');
+    expect(setup.report.failed).toBe(false);
+    expect(lstatSync(other).isSymbolicLink()).toBe(true);
+    expect([existsSync(file), existsSync(other)]).toStrictEqual([true, true]);
+    expect(readFileSync(other, 'utf8').trim()).toBe('');
+    const left: unknown = JSON.parse(readFileSync(setup.paths.prior, 'utf8'));
+    expect(left).toStrictEqual({ 'codex-block': {} });
+  });
 });

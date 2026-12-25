@@ -39,7 +39,7 @@ const COMPLETED = {
   output_token_count: 9,
 };
 
-describe('codex otel: unit tests generated from this BDD description: Given the Codex event mapper, the usage reader and the setup target, When a record, a CODEX_HOME or a config file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing conversation, a record of another kind or a second otel table gives nothing or a failure line, and a config with the block of the old shell script passes the check, gets one block with the new marker on enable and loses every marker line on disable, and a block whose settings are lost, changed or false fails the check until enable repairs it (CDO-10), and each Codex home gets its own otel table back when the home variable changes between two installs and the removal (CDO-11), while the saved text of an old install goes only to a home that is sure (CDO-12), and a config that cannot be read is not written (CDO-13), and a block that lost a marker keeps the saved text until it is whole again (CDO-14), and two names of one home give its text back once (CDO-15), and a config with no markers keeps its record while a setting of the director is there (CDO-16), and an [otel] table or key that was moved outside the markers stays with its record (CDO-17) (CDO-01, CDO-02, CDO-03, CDO-04, CDO-05, CDO-06, CDO-07, CDO-08, CDO-09)', () => {
+describe('codex otel: unit tests generated from this BDD description: Given the Codex event mapper, the usage reader and the setup target, When a record, a CODEX_HOME or a config file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing conversation, a record of another kind or a second otel table gives nothing or a failure line, and a config with the block of the old shell script passes the check, gets one block with the new marker on enable and loses every marker line on disable, and a block whose settings are lost, changed or false fails the check until enable repairs it (CDO-10), and each Codex home gets its own otel table back when the home variable changes between two installs and the removal (CDO-11), while the saved text of an old install goes only to a home that is sure (CDO-12), and a config that cannot be read is not written (CDO-13), and a block that lost a marker keeps the saved text until it is whole again (CDO-14), and two names of one home give its text back once (CDO-15), and a config with no markers keeps its record while a setting of the director is there (CDO-16), and an [otel] table or key that was moved outside the markers stays with its record (CDO-17), and the check asks for the keys inside the markers as the removal does (CDO-18) (CDO-01, CDO-02, CDO-03, CDO-04, CDO-05, CDO-06, CDO-07, CDO-08, CDO-09)', () => {
   it('[CDO-01] the entry names the harness, its vendor, both service names, its session key and both quirks (valid)', () => {
     expect(codexTelemetry.harness).toBe('codex');
     expect(codexTelemetry.vendor).toBe('openai');
@@ -393,5 +393,25 @@ describe('codex otel: unit tests generated from this BDD description: Given the 
     bed.files.set(CONFIG, whole);
     await run(codexTarget.disable(bed.setup));
     expect(bed.files.get(CONFIG)).toBe(own);
+  });
+
+  it('[CDO-18] the check and the removal agree on a block with a key outside its markers (valid, invalid)', async () => {
+    const moved = CODEX_BLOCK.replace(
+      /(log_user_prompt = true)\n([\s\S]*)\n(# <<<.*)$/u,
+      '$2\n$3\n$1',
+    );
+    expect(moved).not.toBe(CODEX_BLOCK);
+    for (const [text, line] of [
+      [CODEX_BLOCK, `OK   Codex (${CONFIG}, one [otel] table)`],
+      [moved, `FAIL Codex (${CONFIG} is left as it is: it has settings of the director outside`],
+    ] as const) {
+      const bed = memorySetup({ [CONFIG]: `${text}\n` });
+      await run(codexTarget.check(bed.setup));
+      expect(bed.lines).toHaveLength(1);
+      expect(bed.lines[0]).toContain(line);
+      const checked = bed.lines[0]?.startsWith('FAIL') === true;
+      await run(codexTarget.disable(bed.setup));
+      expect(bed.lines.some((each, at) => at > 0 && each.startsWith('FAIL'))).toBe(checked);
+    }
   });
 });

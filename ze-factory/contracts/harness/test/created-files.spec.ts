@@ -107,7 +107,7 @@ describe('created files: unit tests generated from this BDD description: Given a
     bed.files.set(TOML, 'block\n');
     const realPath = (file: string) => ok(file.replace(/config\.toml$|settings\.json$/u, 'moved'));
     const linked = { ...bed.setup, system: { ...bed.setup.system, realPath } };
-    await run(restoreText(linked, TOML, '', 'removed block'));
+    await run(restoreText(linked, TOML, '', 'removed block', [TOML, '/home/kit/.pi/moved']));
     await run(mergeIfPresent(linked, FILE, unset, 'removed env'));
     expect(bed.files.get(TOML)).toBe('\n');
     expect(bed.files.get(FILE)).toBe('{}\n');

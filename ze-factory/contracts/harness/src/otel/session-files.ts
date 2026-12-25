@@ -37,6 +37,21 @@ export function isFileLink(realPath: RealPath, file: string): boolean {
   return real !== file && real !== inFolder;
 }
 
+export function namesByFile(
+  realPath: RealPath,
+  discovered: readonly string[],
+): ReadonlyMap<string, readonly string[]> {
+  const found = new Map<string, Set<string>>();
+  for (const name of discovered) {
+    const real = realPathOr(realPath, name);
+    const names = found.get(real) ?? new Set<string>();
+    names.add(name);
+    if (isFileLink(realPath, name)) names.add(real);
+    found.set(real, names);
+  }
+  return new Map([...found].map(([real, names]) => [real, [...names]]));
+}
+
 export function uniqueByRealPath(
   targets: readonly string[],
   realPath: RealPath,

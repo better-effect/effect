@@ -10,6 +10,7 @@ export {
   headDirectory,
   HEAD_SIZE,
   realPathOr,
+  namesByFile,
   SESSION_NAME,
   sessionRootsOf,
   uniqueByRealPath,
@@ -63,7 +64,9 @@ export {
 } from './setup-files.ts';
 export type { DocChange } from './setup-files.ts';
 export {
+  checkToml,
   lostMarkers,
+  markedProblem,
   rememberBlock,
   removeBlocks,
   savedBlocks,
