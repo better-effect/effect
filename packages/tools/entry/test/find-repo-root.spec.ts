@@ -1,10 +1,10 @@
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { Result } from '@better-effect/core';
+import { ok } from '@better-effect/kernel';
+import type { Result } from '@better-effect/kernel';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { RepoRootNotFoundError, findRepoRoot } from '../../../packages/tools/entry/src/index.ts';
-import { valueOf } from '@better-effect/tools-test-support/results';
+import { RepoRootNotFoundError, findRepoRoot } from '../src/index.ts';
 
 const ERROR_NAME = 'RepoRootNotFoundError';
 const TEMP_PREFIX = 'entry-find-repo-root-';
@@ -59,34 +59,34 @@ afterEach(() => {
 });
 
 describe('findRepoRoot', () => {
-  it('[FRR-01] a .git folder in cwd gives cwd', () => {
+  it('[NGE-01] a .git folder in cwd gives cwd', () => {
     folder('repo', GIT_NAME);
     const cwd = folder('repo');
-    expect(valueOf(findRepoRoot(cwd))).toBe(cwd);
+    expect(findRepoRoot(cwd)).toStrictEqual(ok(cwd));
   });
 
-  it('[FRR-02] a .git folder two levels up gives that folder', () => {
+  it('[NGE-02] a .git folder two levels up gives that folder', () => {
     folder('repo', GIT_NAME);
     const cwd = folder('repo', 'first', 'second');
-    expect(valueOf(findRepoRoot(cwd))).toBe(folder('repo'));
+    expect(findRepoRoot(cwd)).toStrictEqual(ok(folder('repo')));
   });
 
-  it('[FRR-03] a .git file, as in a linked worktree, gives the folder that holds it', () => {
+  it('[NGE-03] a .git file, as in a linked worktree, gives the folder that holds it', () => {
     const worktree = folder('worktree');
     worktreeFile(worktree);
     const cwd = folder('worktree', 'source');
-    expect(valueOf(findRepoRoot(cwd))).toBe(worktree);
+    expect(findRepoRoot(cwd)).toStrictEqual(ok(worktree));
   });
 
-  it('[FRR-04] a .git file in a nearer folder wins over a .git folder above', () => {
+  it('[NGE-04] a .git file in a nearer folder wins over a .git folder above', () => {
     folder('checkout', GIT_NAME);
     const worktree = folder('checkout', 'worktree');
     worktreeFile(worktree);
     const cwd = folder('checkout', 'worktree', 'source');
-    expect(valueOf(findRepoRoot(cwd))).toBe(worktree);
+    expect(findRepoRoot(cwd)).toStrictEqual(ok(worktree));
   });
 
-  it('[FRR-05] a tree with no .git entry fails with RepoRootNotFoundError', () => {
+  it('[NGE-05] a tree with no .git entry fails with RepoRootNotFoundError', () => {
     const cwd = folder('plain');
     const above = nearestGitFolder(cwd);
     const expected =
@@ -96,11 +96,9 @@ describe('findRepoRoot', () => {
     expect(outcomeOf(findRepoRoot(cwd))).toEqual(expected);
   });
 
-  it('[FRR-06] a relative cwd gives an absolute root', () => {
+  it('[NGE-06] a relative cwd gives an absolute root', () => {
     folder('repo', GIT_NAME);
     const cwd = folder('repo');
-    const found = valueOf(findRepoRoot(path.relative(process.cwd(), cwd)));
-    expect(path.isAbsolute(found)).toBe(true);
-    expect(found).toBe(cwd);
+    expect(findRepoRoot(path.relative(process.cwd(), cwd))).toStrictEqual(ok(cwd));
   });
 });
