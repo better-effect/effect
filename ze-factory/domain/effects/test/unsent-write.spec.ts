@@ -131,7 +131,7 @@ async function openByOther(bench: Bench): Promise<void> {
   expect(made.kind).toBe('ok');
 }
 
-describe('writes that were never sent: unit tests generated from this BDD description: Given an effect whose write the lane, a pause or a low budget refuses before it is sent, When the finish waits and applies the effects again, Then no intent and no attempt of that call is left, so a pull request that a person opened meanwhile is refused and not taken as the own one (UWR-01, UWR-02), a write whose answer was lost keeps its intent (UWR-03), an earlier intent stays when a later try is refused (UWR-04), the full budget is left for the first real send and sent attempts still count (UWR-05, UWR-06), an effect that was sent in part counts as sent (UWR-07, UWR-11), only the newest intent of the index is dropped (UWR-08), and the create of a missing claim ref is tried again when it was refused (UWR-09), and with no other PR the run opens its own (UWR-10); a machine that has no gh leaves no trace either, but ends the run as blocked (UWR-12); a label swap whose cleanup was refused is not complete while another stage label stands, so the next finish does the cleanup (UWR-14, UWR-15), also when it is refused again (UWR-16), and a cleanup that removed one label before a refusal counts as sent (UWR-17); a resumed cleanup removes nothing and does not succeed when the target stage is gone (UWR-18) or the item cannot be read (UWR-19)', () => {
+describe('writes that were never sent: unit tests generated from this BDD description: Given an effect whose write the lane, a pause or a low budget refuses before it is sent, When the finish waits and applies the effects again, Then no intent and no attempt of that call is left, so a pull request that a person opened meanwhile is refused and not taken as the own one (UWR-01, UWR-02), a write whose answer was lost keeps its intent (UWR-03), an earlier intent stays when a later try is refused (UWR-04), the full budget is left for the first real send and sent attempts still count (UWR-05, UWR-06), an effect that was sent in part counts as sent (UWR-07, UWR-11), only the newest intent of the index is dropped (UWR-08), and the create of a missing claim ref is tried again when it was refused (UWR-09), and with no other PR the run opens its own (UWR-10); a machine that has no gh leaves no trace either, but ends the run as blocked (UWR-12); a label swap whose cleanup was refused is not complete while another stage label stands, so the next finish does the cleanup (UWR-14, UWR-15), also when it is refused again (UWR-16), and a cleanup that removed one label before a refusal counts as sent (UWR-17); a resumed cleanup removes nothing and does not succeed when the target stage is gone (UWR-18) or the item cannot be read (UWR-19); a move to a third stage after the swap gets no further write (UWR-20), a swap goes out only from the source stage, and a landed one is only cleaned up (UWR-21)', () => {
   it('[UWR-01] a refused open-pr leaves no intent, and a PR that a person opens during the wait is refused and not recorded (exceptional)', async () => {
     for (const refused of ['lane', 'paused', 'budget-low'] as const) {
       const bench = await redBench();
@@ -357,5 +357,40 @@ describe('writes that were never sent: unit tests generated from this BDD descri
     const end = await ended(bench, { ...bench.deps, tracker: { ...tracker, issue } });
     expect(end).not.toMatchObject({ kind: 'done' });
     expect(stagesOf(bench)).toStrictEqual(['stage:plan-review', 'stage:red']);
+  });
+
+  it('[UWR-20] a move to a third stage after the swap ends stale with one swap and keeps that stage (invalid)', async () => {
+    const bench = seedBench({ state: 'plan', labels: ['stage:plan'], effects: [SWAP] });
+    const { tracker } = bench.deps;
+    let swaps = 0;
+    const swapLabel = (n: number, from: string, to: string) =>
+      op<{ errors: TrackerError }>('moved-on')(async (ctx) => {
+        swaps += 1;
+        await ctx.use(tracker.swapLabel(n, from, to));
+        await ctx.use(tracker.swapLabel(n, to, 'stage:red'));
+      });
+    const deps = {
+      ...bench.deps,
+      budgets: { ...bench.deps.budgets, stale: 3 },
+      tracker: { ...tracker, swapLabel },
+    };
+    const written = await run(writeRetrying(jobOf(bench, deps, SWAP), 'swap'));
+    expect(written).toMatchObject({ kind: 'ok', value: { kind: 'used-up', cls: 'stale' } });
+    expect(swaps).toBe(1);
+    expect(stagesOf(bench)).toStrictEqual(['stage:red']);
+  });
+
+  it('[UWR-21] the source stage gets the swap, and the target stage gets the cleanup only (valid)', async () => {
+    for (const [labels, sent] of [
+      [['stage:plan'], 1],
+      [['stage:plan-review', 'stage:red'], 0],
+    ] as const) {
+      const bench = seedBench({ state: 'plan', labels: [...labels] });
+      const written = await run(writeRetrying(jobOf(bench, bench.deps, SWAP), 'swap'));
+      expect(written).toMatchObject({ kind: 'ok', value: { kind: 'ok' } });
+      const calls = bench.tracker.calls.filter((call) => call.method === 'swapLabel');
+      expect(calls).toHaveLength(sent);
+      expect(stagesOf(bench)).toStrictEqual(['stage:plan-review']);
+    }
   });
 });

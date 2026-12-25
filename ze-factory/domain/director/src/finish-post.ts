@@ -61,6 +61,7 @@ export type PostDeps = Pick<
   | 'clock'
   | 'later'
   | 'usageUnknown'
+  | 'unmarkedEnds'
   | 'stopping'
   | 'usageOf'
   | 'pricesChecked'

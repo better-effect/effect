@@ -7,7 +7,7 @@ import { detailOf } from './effect-detail.ts';
 import { readBack } from './effect-back.ts';
 import { ownershipGate, unknownCauseOf } from './effect-own.ts';
 import { ownerNow } from './effect-recheck.ts';
-import { writeEffect } from './effect-write.ts';
+import { isLeftStage, writeEffect } from './effect-write.ts';
 import { CONTENT_REFUSED_WORD, defectOf, GIT_CLASS } from './git-words.ts';
 
 import type { StateError, FailureClass, WorkState } from '@better-effect/zf-model';
@@ -78,7 +78,8 @@ function sentCount(job: WriteJob, action: string, error: WriteFailure): Op<numbe
   return isUnsent(error) ? attempts.read(issue, action) : attempts.count(issue, action);
 }
 
-function earlyEnd(error: WriteFailure): Written | undefined {
+function earlyEnd(error: WriteFailure, sent: number): Written | undefined {
+  if (isLeftStage(error)) return { kind: 'used-up', cls: 'stale', attempts: sent };
   const why = contentWhy(error);
   if (why !== undefined) return { kind: 'content-refused', why };
   const defect = defectOfFailure(error);
@@ -116,12 +117,11 @@ export function writeRetrying(job: WriteJob, action: string): Op<Written, StateE
       if (stopped !== undefined) {
         return stopped.kind === 'unowned' ? { ...stopped, unwritten } : stopped;
       }
-      const sent = errors.length === 0 ? job : { ...job, again: true };
-      const tried = await ctx.use(attempt(writeEffect(sent)));
+      const tried = await ctx.use(attempt(writeEffect(job)));
       if (tried.kind === 'ok') return { kind: 'ok', receipt: tried.value };
       errors.push(tried.error);
       const count = await ctx.use(sentCount(job, action, tried.error));
-      const early = earlyEnd(tried.error);
+      const early = earlyEnd(tried.error, count);
       if (early !== undefined) return early;
       const cls = classOf(tried.error);
       const settled =

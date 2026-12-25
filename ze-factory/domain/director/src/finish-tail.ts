@@ -5,7 +5,13 @@ import type { StateError, Usage } from '@better-effect/zf-model';
 import type { Held } from './finish-common.ts';
 import { endedFactsOf, logEnded } from './finish-ended.ts';
 import type { EndedFacts } from './finish-ended.ts';
-import { postBody, postTrace, tracePostedEvent, traceTextOf } from './finish-post.ts';
+import {
+  postBody,
+  postTrace,
+  tracePostedEvent,
+  traceTextOf,
+  TRACE_UNPOSTED_FILE,
+} from './finish-post.ts';
 import type { PostDeps } from './finish-post.ts';
 import type { CloseInput } from './finish-types.ts';
 import { usageOfEnding } from './finish-usage.ts';
@@ -114,7 +120,9 @@ export function closeTail(d: PostDeps, end: TailEnd): Op<void> {
       stepped(d, at, 'rename', d.files.rename(at.runDir, TAIL_FILE, TAIL_DONE_FILE)),
     );
     if (renamed.kind === 'aborted') return;
-    if (end.ended !== true) logEnded(d.log, end.facts, end.usage);
+    const unmarked = d.unmarkedEnds.has(at.runId);
+    if (renamed.kind === 'ok') d.unmarkedEnds.delete(at.runId);
+    if (end.ended !== true && !unmarked) logEnded(d.log, end.facts, end.usage);
     d.log.event({
       slot: at.slot,
       runId: at.runId,
@@ -127,6 +135,32 @@ export function closeTail(d: PostDeps, end: TailEnd): Op<void> {
         totalMs: d.clock.now() - end.startedAt,
       },
     });
+  });
+}
+
+function logUnwritten(d: PostDeps, at: TailAt, why: string, kept?: string): void {
+  d.log.event({
+    slot: at.slot,
+    runId: at.runId,
+    event: 'tail-unwritten',
+    detail: { runId: at.runId, why, ...(kept === undefined ? {} : { kept }) },
+  });
+}
+
+function keptOwed(d: PostDeps, t: LiveTail, usage: Usage): Op<boolean> {
+  return op('finish-tail-owed')(async (ctx) => {
+    const owed = { ...t, record: { ...t.record, ended: true } };
+    const written = await ctx.use(settle(writeTail(d, owed, usage)));
+    if (written.kind === 'ok') return true;
+    logUnwritten(d, t.at, messageOf(written).slice(0, WHY_MAX), TRACE_UNPOSTED_FILE);
+    return false;
+  });
+}
+
+function endOwed(d: PostDeps, t: LiveTail, usage: Usage): Op<void> {
+  return op('finish-tail-end-owed')(async (ctx) => {
+    if (!(await ctx.use(keptOwed(d, t, usage)))) d.unmarkedEnds.add(t.at.runId);
+    logEnded(d.log, t.record.facts, usage);
   });
 }
 
@@ -153,8 +187,7 @@ function liveTail(d: PostDeps, t: LiveTail): Op<void, StateError> {
     if (posted.kind !== 'ok') return;
     const outcome = posted.value;
     if (outcome === 'owed') {
-      logEnded(d.log, record.facts, usage);
-      await ctx.use(settle(writeTail(d, { ...t, record: { ...record, ended: true } }, usage)));
+      await ctx.use(endOwed(d, t, usage));
       return;
     }
     if (outcome !== 'kept') tracePostedEvent(d, at.slot, at.runId);
@@ -193,13 +226,7 @@ function detach(c: CloseInput, held: Held, input: CloseFacts): Op<boolean> {
     const usage = provisionalUsage(d.pricesChecked, tail.record.made);
     const written = await ctx.use(settle(writeTail(d, tail, usage)));
     if (written.kind !== 'ok') {
-      const why = messageOf(written).slice(0, WHY_MAX);
-      d.log.event({
-        slot: at.slot,
-        runId: at.runId,
-        event: 'tail-unwritten',
-        detail: { runId: at.runId, why },
-      });
+      logUnwritten(d, at, messageOf(written).slice(0, WHY_MAX));
       return false;
     }
     d.later(tailKey(at.runId), liveTail(d, tail));
@@ -223,8 +250,7 @@ export function traceStep(
     const posted = await ctx.use(postTrace(c, held, input));
     if (posted.owedSince !== undefined) {
       const tail = tailOf(c, held, input, posted.owedSince);
-      const owed = { ...tail, record: { ...tail.record, ended: true } };
-      await ctx.use(settle(writeTail(c.d, owed, posted.usage)));
+      await ctx.use(keptOwed(c.d, tail, posted.usage));
     }
     return posted.usage;
   });

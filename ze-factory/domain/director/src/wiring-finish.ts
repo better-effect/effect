@@ -137,6 +137,7 @@ export function finishDepsOf(
     },
     detachTail: c.plan.config.finishTail?.detach ?? DEFAULT_FINISH_TAIL.detach,
     usageUnknown: c.memory.usageUnknown,
+    unmarkedEnds: c.memory.unmarkedEnds,
     stopping: () => c.memory.signal.kind !== 'none',
     pricesChecked: c.plan.pricesChecked,
     continuePaused: continueOf(c),

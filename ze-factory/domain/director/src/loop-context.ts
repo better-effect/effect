@@ -176,6 +176,7 @@ export interface LoopMemory {
   readonly heldRuns: Set<string>;
   finishing: Set<string>;
   usageUnknown: Set<string>;
+  unmarkedEnds: Set<string>;
   endTranscript: Map<string, string>;
   follows: Map<string, FollowUp>;
   begun: Map<string, { readonly followUp: FollowUp; readonly turn: number | undefined }>;
@@ -278,6 +279,7 @@ export function newMemory(): LoopMemory {
     heldRuns: new Set(),
     finishing: new Set(),
     usageUnknown: new Set(),
+    unmarkedEnds: new Set(),
     endTranscript: new Map(),
     follows: new Map(),
     begun: new Map(),

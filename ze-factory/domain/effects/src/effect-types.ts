@@ -116,6 +116,5 @@ export interface WriteJob {
   readonly claimAt?: string | undefined;
   readonly signed?: readonly string[] | undefined;
   readonly backed?: Backed | undefined;
-  readonly again?: boolean;
   readonly swept?: boolean;
 }

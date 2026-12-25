@@ -63,34 +63,34 @@ export function swapLanded(labels: readonly string[], e: EffectOf<'swap-state-la
   return labels.includes(`${STAGE}${e.to}`) && !labels.includes(`${STAGE}${e.from}`);
 }
 
+const LEFT_STAGE = 'no stage label was written';
+
+export function isLeftStage(error: unknown): boolean {
+  return error instanceof TrackerError && error.message.startsWith(LEFT_STAGE);
+}
+
 function leftStage(to: string): TrackerError {
   return new TrackerError({
-    message: `the item left ${to} and no stage label was removed`,
+    message: `${LEFT_STAGE}: the item left ${to}`,
     class: 'stale',
     status: undefined,
     write: false,
   });
 }
 
-function needsSwap(job: WriteJob, e: EffectOf<'swap-state-label'>): Op<boolean, TrackerError> {
-  return op<{ errors: TrackerError }>('swap-needed')(async (ctx) => {
-    if (job.swept === true) return false;
-    if (job.again !== true) return true;
-    const issue = await ctx.use(job.d.tracker.issue(job.i.order.issue.number));
-    return !swapLanded(issue.labels, e);
-  });
-}
-
 function stageSwap(job: WriteJob, e: EffectOf<'swap-state-label'>): Out {
   const n = job.i.order.issue.number;
+  const from = `${STAGE}${e.from}`;
   const to = `${STAGE}${e.to}`;
   return op<{ errors: TrackerError }>('write-swap')(async (ctx) => {
     const { tracker } = job.d;
-    const swaps = await ctx.use(needsSwap(job, e));
-    if (swaps) await ctx.use(tracker.swapLabel(n, `${STAGE}${e.from}`, to));
+    const before = await ctx.use(tracker.issue(n));
+    const swaps = job.swept !== true && before.labels.includes(from);
+    if (!swaps && !before.labels.includes(to)) return ctx.fail(leftStage(to));
+    if (swaps) await ctx.use(tracker.swapLabel(n, from, to));
     let wrote = swaps;
     const then = <A>(work: Op<A, TrackerError>) => (wrote ? afterSent(work) : work);
-    const issue = await ctx.use(then(tracker.issue(n)));
+    const issue = swaps ? await ctx.use(then(tracker.issue(n))) : before;
     if (!issue.labels.includes(to)) return ctx.fail(leftStage(to));
     for (const label of issue.labels) {
       if (label.startsWith(STAGE) && label !== to) {
