@@ -67,13 +67,17 @@
     },
     "lint": {
       "cache": true,
-      "dependsOn": ["^typecheck", { "projects": ["core"], "target": "build" }],
       "inputs": [
         "default",
         "lintConfig",
         "^production",
         { "input": "production", "projects": ["lint"] }
-      ]
+      ],
+      "options": {
+        "env": {
+          "NODE_OPTIONS": "--conditions=@better-effect/source"
+        }
+      }
     },
     "size": {
       "cache": true,
