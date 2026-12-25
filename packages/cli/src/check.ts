@@ -467,6 +467,12 @@ const withSites =
       return { ...result, findings: [...result.findings, ...sites], exitCode: 1 };
     });
 
+async function realAirlocksDir(cwd: string, ports: Ports): Promise<string> {
+  const path = join(cwd, AIRLOCK_DIR);
+  if (!(await ports.fs.exists(path))) return path;
+  return (await ports.fs.realpath?.(path)) ?? path;
+}
+
 const applyFixes = (
   project: ProjectInfo,
   ports: Ports,
@@ -478,12 +484,7 @@ const applyFixes = (
     const collected = await ctx.use(
       collectMechanicalFixes(project.cwd, ports, hooks?.generators ?? FIX_GENERATORS, scope),
     );
-    const airlocksPath = join(project.cwd, AIRLOCK_DIR);
-    const realAirlocks = (await ports.fs.exists(airlocksPath))
-      ? await ports.fs.realpath?.(airlocksPath)
-      : undefined;
-    const airlocksDir = realAirlocks ?? airlocksPath;
-    const held = holdAirlocks(collected, airlocksDir);
+    const held = holdAirlocks(collected, await realAirlocksDir(project.cwd, ports));
     const fixes = scopeFixes(held.fixes, scope);
     const siteLines = (held.fixes.sites ?? []).map(siteLine);
     const leftOut = [...leftOutLines(held.fixes, scope), ...held.lines];
