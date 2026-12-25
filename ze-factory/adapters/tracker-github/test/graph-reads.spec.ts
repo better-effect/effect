@@ -74,7 +74,7 @@ describe('GraphQL reads with full ids, blockers and partial answers: unit tests 
     const query = heldQuery([12, 13], [12]);
     expect(query).toContain('fullDatabaseId');
     expect(query).not.toMatch(/\bdatabaseId\b/u);
-    expect(query.match(/blockedBy\(first:100\)/gu)?.length).toBe(1);
+    expect(query.match(/blockedBy\(first:20\)/gu)?.length).toBe(1);
     expect(query.indexOf('blockedBy')).toBeLessThan(query.indexOf('i13:'));
   });
 

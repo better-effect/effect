@@ -9,6 +9,7 @@ import { DONE } from './cli-types.ts';
 import type { ContributeDeps, ContributeEnd } from './cli-types.ts';
 import { cleanupMode } from './cleanup-mode.ts';
 import { dryStart } from './dry-start.ts';
+import { dryApp } from './dry-app.ts';
 import { loginRun } from './profiles.ts';
 import { reportLines, sinceOf } from './report-run.ts';
 import { statusLines } from './summary.ts';
@@ -89,6 +90,7 @@ function dryStartRun(flags: Flags, deps: ContributeDeps): Op<ContributeEnd> {
     const problems = [
       ...(await ctx.use(dryStart(deps, readConfig(flags, deps)))),
       ...(await ctx.use(knowledgeProblems(flags, deps))),
+      ...(await ctx.use(dryApp(deps, readConfig(flags, deps)))),
     ];
     if (problems.length === 0) {
       deps.prompter.say(DRY_START_OK);

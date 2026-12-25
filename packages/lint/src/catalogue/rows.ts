@@ -1438,6 +1438,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
           'a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
           'read the outcome with `settle`',
         ],
+        rawCatchSync: [
+          'a `catch` clause around a synchronous call is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
+          'move the call into a file under `airlocks/`, wrap it there in `airlockSync(call, toFailure)`, and rethrow through `panic()`, never with `throw`. Guide: https://better-effect.dev/api/core/airlockSync',
+        ],
         promiseCatch: [
           '`.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)',
           'remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option',
