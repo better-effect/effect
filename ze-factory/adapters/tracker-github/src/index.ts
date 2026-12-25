@@ -1,5 +1,6 @@
 export { ghLogin } from './gh-login.ts';
 export type { GhLogin } from './gh-login.ts';
+export type { AppCheck } from './app-login.ts';
 export { pickBoardSource } from './board-source.ts';
 export type { BoardInput } from './board-source.ts';
 export { ghCounter } from './gh-count.ts';

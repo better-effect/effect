@@ -12,7 +12,7 @@ import {
   trackerDetails,
 } from '@better-effect/tools-pick';
 import type { AuthorTrust, Board, Cache, Details, GhFailure } from '@better-effect/tools-pick';
-import type { TrackerError } from '@better-effect/zf-model';
+import type { ActsFor, TrackerError } from '@better-effect/zf-model';
 import type { BoardSource } from '@better-effect/zf-ports';
 
 export interface BoardClient {
@@ -47,6 +47,7 @@ export interface BoardInput {
   readonly repository: string;
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly trustedLogins: readonly string[];
+  readonly actsFor?: ActsFor;
   readonly token?: () => Op<string, TrackerError>;
 }
 
@@ -60,13 +61,15 @@ export function pickBoardSource(
   input: BoardInput,
   client: BoardClient = GH_BOARD_CLIENT,
 ): BoardSource {
-  const trust: AuthorTrust = { trustedLogins: input.trustedLogins };
+  const { trustedLogins, actsFor } = input;
+  const trust: AuthorTrust = { trustedLogins, ...(actsFor === undefined ? {} : { actsFor }) };
   let token: string | undefined;
   let cache: Cache | undefined;
   return {
     board: (now) =>
       op<{ errors: GhFailure }>('pick-board')(async (ctx) => {
-        const current = token ?? (await ctx.use(tokenRead(input, client)));
+        const known = input.token === undefined ? token : undefined;
+        const current = known ?? (await ctx.use(tokenRead(input, client)));
         token = current;
         cache ??= client.openCache();
         const open = cache;

@@ -1,7 +1,7 @@
-import { DEFAULT_CLOCK } from '@better-effect/kernel';
+import { DEFAULT_CLOCK, op } from '@better-effect/kernel';
 import type { AuthorTrust } from '@better-effect/tools-pick';
-import { DEFAULT_GH_BUDGET } from '@better-effect/zf-model';
-import type { Command, GhBudgetConfig } from '@better-effect/zf-model';
+import { DEFAULT_GH_BUDGET, TrackerError } from '@better-effect/zf-model';
+import type { ActsFor, Command, GhBudgetConfig } from '@better-effect/zf-model';
 import type {
   CallPriority,
   CiRunsPort,
@@ -21,6 +21,9 @@ import { ghPace } from './gh-pace.ts';
 import { writeLane } from './write-lane.ts';
 import { newPause } from './rate-pause.ts';
 import { runnerOf } from './tracker-run.ts';
+import type { RunnerInput } from './tracker-run.ts';
+import { splitRun } from './user-calls.ts';
+import type { AppSideInput } from './user-calls.ts';
 import { graphEdit, heldReader } from './held-items.ts';
 import type { HeldReader } from './held-items.ts';
 import { etagStore } from './etag-file.ts';
@@ -35,6 +38,8 @@ export interface TrackerInput {
   readonly bodyFolder: string;
   readonly exec: Exec;
   readonly trustedLogins: readonly string[];
+  readonly actsFor?: ActsFor;
+  readonly app?: AppSideInput;
   readonly timeout?: number;
   readonly budget?: Pick<GhBudgetConfig, 'cacheEntries' | 'reservePercent'> &
     Partial<Pick<GhBudgetConfig, 'etagSaveMs' | 'writeGapMs' | 'createsPerHour'>>;
@@ -43,7 +48,8 @@ export interface TrackerInput {
 }
 
 function trustOf(input: TrackerInput): AuthorTrust {
-  return { trustedLogins: input.trustedLogins };
+  const { trustedLogins, actsFor } = input;
+  return { trustedLogins, ...(actsFor === undefined ? {} : { actsFor }) };
 }
 
 function ciRunsOf(input: TrackerInput, run: GhRun): CiRunsPort {
@@ -51,11 +57,42 @@ function ciRunsOf(input: TrackerInput, run: GhRun): CiRunsPort {
   return githubCiRuns({ run: low, repository: input.repository, trust: trustOf(input) });
 }
 
+function appLoginOf(
+  input: TrackerInput,
+  app: AppSideInput,
+  run: GhRun,
+  user: TrackerMethods['login'],
+): TrackerMethods['login'] {
+  return () =>
+    op<{ errors: TrackerError }>('github-app-actor')(async (ctx) => {
+      await ctx.use(run(['api', `repos/${input.repository}`, '--jq', '.id'], { write: false }));
+      const login = await ctx.use(user());
+      const actor = app.actor();
+      if (actor === login) return login;
+      return ctx.fail(
+        new TrackerError({
+          message: `github.actsFor names ${actor ?? 'nobody'}, and the user token is the login ${login}`,
+          class: 'credentials-lost',
+          status: undefined,
+          write: false,
+        }),
+      );
+    });
+}
+
+function userSplit(input: TrackerInput, run: GhRun, base: RunnerInput): GhRun {
+  if (input.app === undefined) return run;
+  return splitRun(run, runnerOf({ ...base, exec: input.app.userExec, pause: newPause() }));
+}
+
 function methodsOf(input: TrackerInput, run: GhRun, held: HeldReader): TrackerMethods {
-  const context = { run, repository: input.repository, trust: trustOf(input) };
+  const { app, repository } = input;
+  const base = { run, repository, trust: trustOf(input) };
+  const context = app === undefined ? base : { ...base, actor: app.actor };
   const issues = githubIssues(context);
   return {
     ...issues,
+    ...(app === undefined ? {} : { login: appLoginOf(input, app, run, issues.login) }),
     editComment: graphEdit(run, held, issues.editComment),
     ...githubClaimRefs({ ...context, remoteRefs: input.remoteRefs }),
     ...githubPullRequests(context),
@@ -80,7 +117,7 @@ export function trackerPort(input: TrackerInput): TrackerPort {
     },
   };
   if (budget === undefined) {
-    const plain = runnerOf({ ...common, pause });
+    const plain = userSplit(input, runnerOf({ ...common, pause }), common);
     const held = heldReader(plain, input.repository, trustOf(input));
     const ciRuns = ciRunsOf(input, plain);
     return { ...methodsOf(input, plain, held), heldItems: held.heldItems, ciRuns, ...pausing };
@@ -93,7 +130,12 @@ export function trackerPort(input: TrackerInput): TrackerPort {
     gapMs: budget.writeGapMs ?? DEFAULT_GH_BUDGET.writeGapMs,
     createsPerHour: budget.createsPerHour ?? DEFAULT_GH_BUDGET.createsPerHour,
   });
-  const run = runnerOf({ ...common, conditional, pace, pause, lane });
+  const run = userSplit(input, runnerOf({ ...common, conditional, pace, pause, lane }), {
+    ...common,
+    conditional: { entries: budget.cacheEntries },
+    pace: ghPace(budget.reservePercent),
+    lane,
+  });
   const held = heldReader(run, input.repository, trustOf(input));
   const viewOf = (priority: CallPriority): TrackerMethods =>
     methodsOf(input, (args, options) => run(args, { ...options, priority }), held);

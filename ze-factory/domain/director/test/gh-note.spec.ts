@@ -130,7 +130,7 @@ describe('gh notes with the graphql budget: unit tests generated from this BDD d
   });
 });
 
-describe('the gh-calls event once a minute: unit tests generated from this BDD description: Given ticks that come faster than once a minute, When each tick notes the gh calls, Then the first one logs at once, the calls of the next minute are kept and logged in one event with nothing lost, the last note of the loop logs what is left, and the event carries the 304 answers per kind and the reset of the graphql budget', () => {
+describe('the gh-calls event once a minute: unit tests generated from this BDD description: Given ticks that come faster than once a minute, When each tick notes the gh calls, Then the first one logs at once, the calls of the next minute are kept and logged in one event with nothing lost, the last note of the loop logs what is left, and the event carries the 304 answers per kind, the calls that the user sent for the App and the reset of the graphql budget', () => {
   it('[GHM-01] the calls between two events are summed and logged after one minute (valid)', () => {
     const events: LogEvent[] = [];
     const memory = newGhNote();
@@ -167,17 +167,19 @@ describe('the gh-calls event once a minute: unit tests generated from this BDD d
     expect(events.map((entry) => entry.event)).toStrictEqual(['gh-calls', 'gh-budget-low']);
   });
 
-  it('[GHM-04] the event carries the 304 answers per kind and the reset of the graphql budget (valid)', () => {
+  it('[GHM-04] the event carries the 304 answers per kind, the calls that the user sent for the App and the reset of the graphql budget (valid)', () => {
     const events: LogEvent[] = [];
     const tally = () => ({
       kinds: { 'issues.get': 3 },
       notModified: 2,
       notModifiedKinds: { 'issues.get': 2 },
+      userKinds: { 'pr.merge': 1 },
     });
     const budget = { ...budgetOf(false), graphqlRemaining: 9, graphqlResetAt: RESET + 5 };
     noteGh(inputOf(events, { total: 3, tally, budget }), newGhNote());
     expect(events[0]?.detail).toMatchObject({
       notModifiedKinds: { 'issues.get': 2 },
+      userKinds: { 'pr.merge': 1 },
       graphqlRemaining: 9,
       graphqlResetAt: RESET + 5,
     });

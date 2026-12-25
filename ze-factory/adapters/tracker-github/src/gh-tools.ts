@@ -24,6 +24,7 @@ export interface GhContext {
   readonly run: GhRun;
   readonly repository: string;
   readonly trust: AuthorTrust;
+  readonly actor?: () => string | undefined;
 }
 
 export interface GhTools {

@@ -173,4 +173,31 @@ describe('board source: unit tests generated from this BDD description: Given a 
       ['octo-bot', 'dev2'],
     ]);
   });
+
+  it('[BSR-20] a named login is asked for its token at each read, and the bot of the config reaches the trust (valid)', async () => {
+    const { client, seen } = clientOf({});
+    const tokens = ['one', 'two'];
+    const actsFor = { 'runner-app[bot]': 'octo' };
+    const trusts: unknown[] = [];
+    const source = pickBoardSource(
+      {
+        repository: REPOSITORY,
+        env: {},
+        trustedLogins: [],
+        actsFor,
+        token: () => async () => Promise.resolve(ok(tokens.shift() ?? 'none')),
+      },
+      {
+        ...client,
+        loadBoard: (repository, now, cache, token, trust) => {
+          trusts.push(trust.actsFor);
+          return client.loadBoard(repository, now, cache, token, trust);
+        },
+      },
+    );
+    await run(source.board(NOW));
+    await run(source.board(NOW + 1));
+    expect(seen.loads.map((load) => load.token)).toStrictEqual(['one', 'two']);
+    expect(trusts).toStrictEqual([actsFor, actsFor]);
+  });
 });

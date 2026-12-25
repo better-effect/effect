@@ -50,9 +50,9 @@ async function settled<A>(operation: Op<A, TrackerError>): Promise<string> {
 const context = (run: GhRun) => ({ run, repository: REPOSITORY, trust: NO_TRUSTED_LOGINS });
 
 const THREADS_QUERY =
-  'query($endCursor:String){repository(owner:"octo",name:"repo"){pullRequest(number:9){reviewThreads(first:100,after:$endCursor){nodes{id isResolved path first:comments(first:1){nodes{author{login} body createdAt}} recent:comments(last:20){nodes{author{login} body createdAt}}} pageInfo{hasNextPage endCursor}}}}}';
+  'query($endCursor:String){repository(owner:"octo",name:"repo"){pullRequest(number:9){reviewThreads(first:100,after:$endCursor){nodes{id isResolved path first:comments(first:1){nodes{author{login __typename} body createdAt}} recent:comments(last:20){nodes{author{login __typename} body createdAt}}} pageInfo{hasNextPage endCursor}}}}}';
 const THREADS_FILTER =
-  '.data.repository.pullRequest.reviewThreads.nodes[]|{id,isResolved,path,first:(.first.nodes[0]|{author:(.author.login // ""),body:(.body // ""),createdAt:(.createdAt // "")}),recent:[.recent.nodes[]|{author:(.author.login // ""),body:(.body // ""),createdAt:(.createdAt // "")}]}';
+  '.data.repository.pullRequest.reviewThreads.nodes[]|{id,isResolved,path,first:(.first.nodes[0]|{author:((.author.login // "")+(if .author.__typename=="Bot" then "[bot]" else "" end)),body:(.body // ""),createdAt:(.createdAt // "")}),recent:[.recent.nodes[]|{author:((.author.login // "")+(if .author.__typename=="Bot" then "[bot]" else "" end)),body:(.body // ""),createdAt:(.createdAt // "")}]}';
 const HISTORY_QUERY =
   'query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n){newest:userContentEdits(first:30){totalCount nodes{id editedAt diff}} oldest:userContentEdits(last:1){nodes{id editedAt diff}}}}}';
 const HISTORY_FILTER =

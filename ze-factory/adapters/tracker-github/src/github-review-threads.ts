@@ -10,8 +10,9 @@ export type ReviewThreadMethods = Pick<
   'reviewThreads' | 'replyThread' | 'resolveThread' | 'unresolveThread' | 'convertToDraft'
 >;
 
-const THREADS_FILTER =
-  '.data.repository.pullRequest.reviewThreads.nodes[]|{id,isResolved,path,first:(.first.nodes[0]|{author:(.author.login // ""),body:(.body // ""),createdAt:(.createdAt // "")}),recent:[.recent.nodes[]|{author:(.author.login // ""),body:(.body // ""),createdAt:(.createdAt // "")}]}';
+const COMMENT_SHAPE =
+  '{author:((.author.login // "")+(if .author.__typename=="Bot" then "[bot]" else "" end)),body:(.body // ""),createdAt:(.createdAt // "")}';
+const THREADS_FILTER = `.data.repository.pullRequest.reviewThreads.nodes[]|{id,isResolved,path,first:(.first.nodes[0]|${COMMENT_SHAPE}),recent:[.recent.nodes[]|${COMMENT_SHAPE}]}`;
 const REPLY_MUTATION =
   'mutation($id:ID!,$body:String!){addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$id,body:$body}){comment{id}}}';
 const RESOLVE_MUTATION =
@@ -22,7 +23,7 @@ const DRAFT_MUTATION =
   'mutation($id:ID!){convertPullRequestToDraft(input:{pullRequestId:$id}){pullRequest{isDraft}}}';
 
 function threadsQuery(owner: string, name: string, pr: number): string {
-  return `query($endCursor:String){repository(owner:"${owner}",name:"${name}"){pullRequest(number:${String(pr)}){reviewThreads(first:100,after:$endCursor){nodes{id isResolved path first:comments(first:1){nodes{author{login} body createdAt}} recent:comments(last:20){nodes{author{login} body createdAt}}} pageInfo{hasNextPage endCursor}}}}}`;
+  return `query($endCursor:String){repository(owner:"${owner}",name:"${name}"){pullRequest(number:${String(pr)}){reviewThreads(first:100,after:$endCursor){nodes{id isResolved path first:comments(first:1){nodes{author{login __typename} body createdAt}} recent:comments(last:20){nodes{author{login __typename} body createdAt}}} pageInfo{hasNextPage endCursor}}}}}`;
 }
 
 export function githubReviewThreads(context: GhContext): ReviewThreadMethods {
@@ -42,7 +43,7 @@ export function githubReviewThreads(context: GhContext): ReviewThreadMethods {
           '--jq',
           THREADS_FILTER,
         ],
-        (lines) => decodeAll(lines, toThread),
+        (lines) => decodeAll(lines, (line) => toThread(line, context.trust)),
       ),
     replyThread: (thread, body) =>
       done(
