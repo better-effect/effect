@@ -106,7 +106,7 @@ describe('queued exec: unit tests generated from this BDD description: Given an 
       log.events.map((event) => [event.slot, event.event, event.detail?.['label']]),
     ).toStrictEqual([
       ['one', 'heavy-queued', 'gate-1.log'],
-      ['one', 'heavy-started', undefined],
+      ['one', 'heavy-started', 'gate-1.log'],
       ['one', 'heavy-ended', undefined],
     ]);
     expect(log.events[0]?.detail).toStrictEqual({

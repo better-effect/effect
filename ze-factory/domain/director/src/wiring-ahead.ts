@@ -1,9 +1,8 @@
-import path from 'node:path';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
 import { DEFAULT_PREPARE_AHEAD, runFolderOf } from '@better-effect/zf-model';
 import type { CandidatePorts } from '@better-effect/zf-claims';
 import { runFilesOf } from '@better-effect/zf-state';
-import { AHEAD_SLOT } from '@better-effect/zf-worktrees';
+import { AHEAD_SLOT, worktreesRootOf } from '@better-effect/zf-worktrees';
 import { aheadPass } from './ahead-pass.ts';
 import type { AdoptPorts, AheadPorts } from './ahead-pass.ts';
 import { adoptFor } from './ahead-adopt.ts';
@@ -45,7 +44,7 @@ export function aheadPortsOf(c: WiringContext, candidates: CandidatePorts): Ahea
     candidates,
     login: () => c.cell.get().login,
     machine: () => c.cell.get().machine,
-    root: path.join(mainClone, config.worktreesFolder),
+    root: worktreesRootOf(mainClone, config.worktreesFolder),
     mainClone,
     nxCacheFolder: config.nxCacheFolder,
     times: tuningOf(c).prepare,

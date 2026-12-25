@@ -256,14 +256,17 @@ describe('detached jobs in the director: unit tests generated from this BDD desc
     expect(order).toStrictEqual(['adopt', 'recover']);
   });
 
-  it('[LPJ-08] a heavy command of a session check is queued and runs on the plain exec, with the jobs given too (exceptional)', async () => {
-    const queued: string[] = [];
-    const plain = fakeExec([{ match: [HEAVY_PROGRAM] }]);
-    const { jobs, calls } = fakeJobs({ had: 'adopted' });
-    const owner = { ...OWNER, kind: 'check' } as const;
-    await run(runExecOf(queueOf(queued), owner, plain, { jobs, run: RUN })(HEAVY));
-    expect(queued).toStrictEqual(['w-1']);
-    expect(plain.calls).toHaveLength(1);
-    expect(calls).toStrictEqual({ adopts: [], collects: [], starts: [] });
-  });
+  it.each(['check', 'request', 'upkeep'] as const)(
+    '[LPJ-08] a heavy command of the kind %s is queued and runs on the plain exec, with the jobs given too (exceptional)',
+    async (kind) => {
+      const queued: string[] = [];
+      const plain = fakeExec([{ match: [HEAVY_PROGRAM] }]);
+      const { jobs, calls } = fakeJobs({ had: 'adopted' });
+      const owner = { ...OWNER, kind };
+      await run(runExecOf(queueOf(queued), owner, plain, { jobs, run: RUN })(HEAVY));
+      expect(queued).toStrictEqual(['w-1']);
+      expect(plain.calls).toHaveLength(1);
+      expect(calls).toStrictEqual({ adopts: [], collects: [], starts: [] });
+    },
+  );
 });
