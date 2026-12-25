@@ -49,7 +49,7 @@ async function textOf(
   return { text: made[0]?.text ?? '', files };
 }
 
-describe('conflict with main in the order: unit tests generated from this BDD description: Given a branch whose merge with main has a conflict and a session that may run no git command, When the order is made, Then the order names the files, an input says how the conflict is cleared with file tools and holds the text of main for each file, a file that main deleted is to be named in remove, one that cannot be read is named as such, and a gate on a moved remote branch names one exit that needs no person', () => {
+describe('conflict with main in the order', () => {
   it('[MCF-01] each file gets a copy of the text of main in the run folder, and the input names it (valid)', async () => {
     const git = fakeGit({ files: { 'origin/main:tools/project.json': '{"main":true}\n' } });
     const { text, files } = await textOf(git, ['tools/project.json']);
@@ -182,6 +182,17 @@ describe('conflict with main in the order: unit tests generated from this BDD de
     for (const off of [await inputOf(false), await inputOf()]) {
       expect(off).toContain('The next run of this item merges main before it starts.');
       expect(off).not.toContain('in this same run');
+    }
+  });
+
+  it('[MCF-11] the input asks for no request that runs a generator and says that the director runs a listed one after the merge (valid)', async () => {
+    const git = fakeGit({ files: { 'origin/main:a.json': '{}\n' } });
+    for (const mergeInRun of [true, false]) {
+      const context = { git, files: memoryFolder(), mergeInRun };
+      const made = valueOf(await run(mainConflictInputs(context, RUN_DIR, ['a.json'])));
+      const text = made[0]?.text ?? '';
+      expect(text).not.toContain('run-target');
+      expect(text).toContain('the agent-director runs it after main is merged');
     }
   });
 });

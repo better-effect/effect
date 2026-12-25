@@ -25,6 +25,7 @@ interface Case {
   readonly own?: string;
   readonly mainChanged?: readonly string[];
   readonly writes?: string;
+  readonly file?: string;
   readonly diffFails?: boolean;
 }
 
@@ -33,12 +34,12 @@ function gitFault(): GitError {
 }
 
 async function made(input: Case): Promise<{ done: Regenerated; bench: FinishBench; ran: boolean }> {
-  const { keep = true, onMain = 'main', own = 'main', writes = CONFIG } = input;
+  const { keep = true, onMain = 'main', own = 'main', writes = CONFIG, file = CONFIG } = input;
   const bench = finishBench({
     state: 'green',
-    git: { files: { [`origin/main:${CONFIG}`]: onMain } },
+    git: { files: { [`origin/main:${file}`]: onMain } },
     rules: [{ match: COMMAND }],
-    texts: { [`${WORKTREE}/${CONFIG}`]: own },
+    texts: { [`${WORKTREE}/${file}`]: own },
   });
   const diff: GitPort['diff'] = (_cwd, range) => async () =>
     Promise.resolve(
@@ -105,7 +106,7 @@ function toldOf(bench: FinishBench): string {
   return bench.followUps.flatMap((each) => each.lines).join(' ');
 }
 
-describe('a generated file that holds the text of main: unit tests generated from this BDD description: Given the config key faults.keepMainOutputs and a branch that conflicted with main in a generated file, When the model wrote the text of main into it and the director commits, Then the generator of that file does not run and the model gets the reason (GMT-01), a file with another text, a file that main did not change and a folder are written as before (GMT-02), with the key off the generator runs (GMT-03), git that cannot be read lets the generator run (GMT-04), and a commit that fails with an empty index is a follow-up, but one with a staged file or with the key off ends the run (GMT-05, GMT-06), and with faults.mergeMainInRun on the note names the merge of the same run (GMT-07)', () => {
+describe('a generated file that holds the text of main', () => {
   it('[GMT-01] a file with the text of main that main changed after the merge base is kept, and the note names the file and the exit (valid)', async () => {
     const { done, bench, ran } = await made({});
     expect(ran).toBe(false);
@@ -120,7 +121,7 @@ describe('a generated file that holds the text of main: unit tests generated fro
     );
   });
 
-  it('[GMT-02] a file with another text than main, a file that main did not change and an output folder are written (invalid)', async () => {
+  it('[GMT-02] a file with another text than main, a file that main did not change and an output folder with no file that holds the text of main are written (invalid)', async () => {
     const cases: readonly Case[] = [
       { own: 'branch' },
       { mainChanged: ['packages/a/b.ts'] },
@@ -153,5 +154,17 @@ describe('a generated file that holds the text of main: unit tests generated fro
     const note = done.kind === 'done' ? done.notes.join(' ') : '';
     expect(note).toContain('The director merges main in this run');
     expect(note).not.toContain('the next run merges main');
+  });
+
+  it('[GMT-08] a folder with one file that holds the text of main is kept, and the note and the event name that file (valid)', async () => {
+    const file = 'packages/lint/docs/a.md';
+    const mainChanged = ['packages/lint/docs/b.md', file];
+    const { done, bench, ran } = await made({ writes: 'packages/lint/docs/', file, mainChanged });
+    expect(ran).toBe(false);
+    expect(done).toMatchObject({ kind: 'done', written: [] });
+    expect(done.kind === 'done' ? done.notes.join(' ') : '').toContain(file);
+    expect(bench.log.events.find((event) => event.event === 'generate-held')?.detail).toStrictEqual(
+      { command: COMMAND.join(' '), file },
+    );
   });
 });
