@@ -2,15 +2,7 @@ import path from 'node:path';
 import { NAMING_OPTIONS } from '@better-effect/lint/internal';
 import type { InternalSetting } from '@better-effect/lint/internal';
 import { publicExportsOf } from '../../scripts/changed-lint-public.ts';
-import {
-  CHANGED_SOURCES,
-  KERNEL,
-  PACKAGE_SRC,
-  SRC,
-  THROW_FIXTURES,
-  TS,
-  ref,
-} from './scope-names.ts';
+import { CHANGED_SOURCES, KERNEL, PACKAGE_SRC, SRC, TS, ref } from './scope-names.ts';
 import {
   CHANGED_ON,
   ROOT_ERROR,
@@ -20,7 +12,7 @@ import {
   on,
   rootOff,
 } from '@better-effect/tools-lint-config';
-import { RUNTIME_SOURCES_ONLY, SOURCES_ONLY, THROW_FIXTURES_REASON } from './settings.ts';
+import { RUNTIME_SOURCES_ONLY, SOURCES_ONLY } from './settings.ts';
 
 const BORDER = ref('kernel-folder');
 
@@ -92,11 +84,7 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
     CHANGED_ON,
     { gate: 'changed', level: 'off', files: KERNEL },
   ],
-  'no-raw-throw': [
-    on(TS),
-    rootOff(THROW_FIXTURES, THROW_FIXTURES_REASON),
-    { gate: 'changed', level: 'off', files: THROW_FIXTURES },
-  ],
+  'no-raw-throw': [on(TS)],
   'no-weakmap-side-table': bothGates(SOURCES_ONLY),
   'airlock-at-edges': bothGates([
     changedError({
