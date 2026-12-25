@@ -293,17 +293,18 @@ describe('plan-readers', () => {
     expect(mentions(outcome, INDEX)).toBe(true);
   });
 
-  it('[PLR-10] a bad option, no guide, a missing plan or an unreadable path exits 2 with the usage', async () => {
+  it('[PLR-10] a bad or repeated option, no guide, a missing plan or an unreadable path exits 2 with the usage', async () => {
     const root = repository(baseFiles());
     const missingPlan = path.join(tempFolder(), 'absent.md');
     const badOption = await outcomeOf(['--bogus', 'value'], root);
+    const repeated = await outcomeOf(['--paths', CHANGED, '--paths', CHANGED], root);
     const noInput = await outcomeOf([], root);
     const noFile = await outcomeOf(['--plan', missingPlan], root);
     const untracked = await outcomeOf(['--paths', 'packages/a/src/never-added.ts'], root);
     const noGuide = valueOf(
       await runOp(run(['--paths', CHANGED, '--root', root], diskSources(''))),
     );
-    for (const outcome of [badOption, noInput, noFile, untracked, noGuide]) {
+    for (const outcome of [badOption, repeated, noInput, noFile, untracked, noGuide]) {
       expect(outcome.code).toBe(2);
       expect(outcome.lines.join('\n')).toContain('usage');
     }
