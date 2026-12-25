@@ -103,4 +103,20 @@ describe('clean-room-check', () => {
       expect(outputText()).toContain(message);
     }
   });
+
+  it('[CRJ-15][regression] the removed --allow flag is rejected as an unknown option', async () => {
+    const result = await run(makeLayout(), ['--allow', 'allow.json']);
+    expect(result.code).toBe(2);
+    expect(result.text).toContain('unknown option: --allow');
+  });
+
+  it('[CRJ-16][regression] a block copied from upstream is reported with only the required options', async () => {
+    const layout = makeLayout();
+    write(layout.ours, 'a.ts', BLOCK);
+    write(layout.upstream, 'b.ts', BLOCK);
+    const result = await run(layout);
+    expect(result.code).toBe(1);
+    expect(result.text).toContain('copies upstream');
+    expect(result.text).toMatch(/clean-room: [1-9]\d* shared lines/);
+  });
 });

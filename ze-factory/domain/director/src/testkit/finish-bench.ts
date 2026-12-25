@@ -86,6 +86,7 @@ export interface FinishSeed extends BenchSeed {
   readonly pausedRounds?: number;
   readonly continued?: ContinueResult;
   readonly localGates?: LocalGatesConfig;
+  readonly gateLanes?: GateRuntime['lanes'];
   readonly questionsToQuorum?: boolean;
 }
 
@@ -234,6 +235,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     passes: seed.passes ?? memoryPasses(),
     runner: () => valueOp(seed.runner),
     remoteWaitsMs: seed.remoteWaitsMs ?? [0, 0, 0],
+    ...(seed.gateLanes === undefined ? {} : { lanes: seed.gateLanes }),
   };
   const running = new Set<string>();
   const deps: FinishDeps = {

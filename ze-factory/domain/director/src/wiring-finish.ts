@@ -164,6 +164,7 @@ export function finishDepsOf(
     detachTail: c.plan.config.finishTail?.detach ?? DEFAULT_FINISH_TAIL.detach,
     ...finishPoolOf(c),
     lateScratches: c.plan.config.finishTail?.scratches ?? false,
+    carryFacts: c.plan.config.finish?.carryFacts === true,
     usageUnknown: c.memory.usageUnknown,
     unmarkedEnds: c.memory.unmarkedEnds,
     stopping: () => c.memory.signal.kind !== 'none',

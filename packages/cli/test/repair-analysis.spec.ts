@@ -46,6 +46,18 @@ const DECLARED_SOURCE = source(
   "export const main = op<{ errors: NotFound }>('main')(async ({ use }) => use(load('x')));",
 );
 
+const HELPER_SOURCE = source(
+  "import type { OpContext } from '@better-effect/core';",
+  ...LOAD,
+  "export const helper = async (ctx: OpContext<never, {}>) => ctx.use(load('x'));",
+);
+
+const WAIT_UNTIL_SOURCE = source(
+  'export const query = (sql: string) =>',
+  "  op<{ deps: { db: { run(sql: string): string } } }>('query')(async ({ deps }) => deps.db.run(sql));",
+  "export const main = op<{ deps: { log: object } }>('main')(async (ctx) => ctx.waitUntil(query('select 1')));",
+);
+
 const CHAIN_SOURCE = source(
   ...LOAD,
   "export const middle = op<{ errors: never }>('middle')(async ({ use }) => use(load('x')));",
@@ -144,6 +156,29 @@ describe('repair reads undeclared uses from the analysis', () => {
       const done = await repaired(marked, scripted(FILE, ERROR_SOURCE, "load('x')));"));
       expect(done.text.startsWith(BYTE_ORDER_MARK)).toBe(true);
       expect(done.text).toContain('ErrorOf<ReturnType<typeof load>>');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[RA-11] [regression] an undeclared use in a helper without an op writes nothing',
+    async () => {
+      const done = await repaired(HELPER_SOURCE, scripted(FILE, HELPER_SOURCE, "load('x'));"));
+      expect(done.text).toBe(HELPER_SOURCE);
+      expect(done.result.changedFiles).toStrictEqual([]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[RA-12] a missing dep of a sub-op in waitUntil is added from the analysis',
+    async () => {
+      const done = await repaired(
+        WAIT_UNTIL_SOURCE,
+        scripted(FILE, WAIT_UNTIL_SOURCE, "query('select 1')"),
+      );
+      expect(done.text).toContain('Deps<ReturnType<typeof query>>');
+      expect(done.result.exitCode).toBe(0);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
