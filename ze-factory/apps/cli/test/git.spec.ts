@@ -860,7 +860,7 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
     );
   });
 
-  it('[ADG-48] one save resolves the common git folder once and the admin folder of the worktree once, because stageCopy remembers it until dropStage, and after dropStage it is resolved again (valid)', async () => {
+  it('[ADG-48] one save asks git for the common git folder once and never for the admin folder of the worktree, which is read from the git file, also after dropStage (valid)', async () => {
     const scratch = await stagedScratch('scratch-once');
     writeFileSync(path.join(scratch, 'n.txt'), 'x\n');
     const spy = recorded();
@@ -873,10 +873,10 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
     const stagePatch = valueOf(await port.writePatch(scratch, index)({}));
     valueOf(await port.checkPatchApplied(scratch, stagePatch, index)({}));
     expect(asked('--git-common-dir')).toBe(1);
-    expect(asked('--absolute-git-dir')).toBe(1);
+    expect(asked('--absolute-git-dir')).toBe(0);
     valueOf(await port.dropStage(index)({}));
     valueOf(await port.status(scratch)({}));
-    expect(asked('--absolute-git-dir')).toBe(2);
+    expect(asked('--absolute-git-dir')).toBe(0);
     expect(asked('--git-common-dir')).toBe(1);
   });
 

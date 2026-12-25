@@ -947,7 +947,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       goal: 'Our own code carries no comments except workaround links, tool directives with a reason and DL-217 doc blocks on public exports (DL-216, DL-217)',
       severity: 'error',
       needs: 'syntax',
-      fix: 'none',
+      fix: 'fix',
       letter: 'flag',
       messages: {
         comment: [

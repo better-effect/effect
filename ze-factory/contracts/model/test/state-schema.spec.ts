@@ -14,7 +14,7 @@ const HOLD = {
 };
 
 const BASE = {
-  version: 3,
+  version: 4,
   repository: 'o/r',
   mainClone: '/m',
   baseRef: 'main',

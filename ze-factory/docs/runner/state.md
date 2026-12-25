@@ -23,7 +23,8 @@ This file says what the runner keeps on disk between ticks and between starts. P
 ## The state file
 
 - `state.json` holds the repository, the main clone, the base ref, the login, the machine and the prefix, the start id, the start sha, the caps and the counters, the cooldowns, the hold, the holds, the sweep log issue and its comment ids, and one record for each slot with its run.
-- The file has a version. The runner reads versions 2 and 3 and writes version 3. A file of an older version or of a newer one is refused with a message and a fix line.
+- A run in the finishing pool has the optional field `pooledAt`, the time when its result was accepted. A run is in the pool only when its slot is in the phase `finishing` and the field holds a time. A start keeps the field and goes on with the finish. A runner from before the field refuses a state file that has it. So a person who goes back to such a runner first sets `finish.holdSlot` to `true` and lets the runs with the field end.
+- The file has a version. The runner reads versions 2, 3 and 4 and writes version 4. A file of an older version or of a newer one is refused with a message and a fix line. Version 4 adds optional fields only: `infraWaits`, `generateFailures` and `pooledAt` of a run, and `issue` of an environment end. A runner that writes version 3 refuses a version 4 file and names the newer runner. It does not read the file as broken and does not start from the backup. So a rollback to such a runner needs `state.json` and `state.json.bak` deleted once no runner runs.
 - A file that is not JSON, that holds a field the runner does not know or that misses a field is invalid. The runner never repairs a state file.
 - The runner writes the file whole. It writes a temp file, syncs it to the disk (fsync), renames the old `state.json` to `state.json.bak` when it exists, and renames the temp file to `state.json`. A crash in the middle of a write leaves a temp file and a whole old state, or no `state.json` and a whole `state.json.bak`. A write that fails (the sync, the backup or the rename) leaves the old file in place.
 - The read falls back to the backup when `state.json` is missing, empty, not JSON or invalid, and `state.json.bak` is valid. The runner then logs the event `state-restored` with the problems of the main file. A file of another version is refused with its own line and no fallback.
@@ -42,7 +43,7 @@ What a new start resets:
 
 - the counters `runs` and `prsOpened`. The windows `failedAt`, `environmentEnds` and the gate fault count stay, and their windows trim them,
 - the caps (they come from the flags of this start),
-- the start id, the start time and the start sha,
+- the start id, the start time and the start sha (a reload without a restart sets the start sha too),
 - `failedInRow` and `stuckInRow` of each slot,
 - `runsDone` of each slot: 1 for a slot that keeps a run, 0 for a slot with no run,
 - the two comment ids of the sweep log, so a crash before the START line of this start closes no start that did not post.
@@ -67,6 +68,7 @@ What a new start resets:
 ## The event log
 
 - `events.jsonl` holds one JSON object on each line: the events of the runner and, after a signal that closes the terminal, the lines that it could not print (event `console`).
+- Each event has the time `at`, the version `v` (2) and the name `event`. An event of a slot that holds a run also has `runId`, `issue` and `state`; the director adds them in one place (`ze-factory/domain/director/src/run-log.ts`), and it writes `run-started` with the harness and the model before the first event of a run. The schema is `ze-factory/contracts/model/src/event-log.ts`. A line without `v` is an older line and stays readable.
 - A log that would pass 50 MB (`retention.eventsRotateMb`) is rotated before the next line is appended, while the runner runs and at the lock. The runner renames `events.(k-1).jsonl` to `events.k.jsonl` from the top down and then `events.jsonl` to `events.1.jsonl`. It keeps `retention.eventsKeep` (5) rotated files, so the folder holds at most 6 event files. The oldest file is replaced by the one before it. A rename that fails does not stop the append.
 - `pnpm contribute --report` reads the rotated files from the oldest to the newest and then `events.jsonl`. It skips a rotated file whose last change is older than the window, and the files older than that one. So a rotation loses no run of the window. A line that cannot be read is counted as unreadable and does not stop the report. The report is in `ze-factory/docs/runner/report.md`.
 - A secret never goes into the log, the state file or a comment.
@@ -80,5 +82,9 @@ What a new start resets:
 - With a run folder the job removes the private job folder of that run, `<home>/jobs/<run id>/`, first. When that fails, the run folder stays for the next pass.
 - The job never removes the run folder of a run that the state holds. It never removes a run folder that holds a `scratch-worktrees` folder with a `.git` entry inside. That legacy scratch worktree belongs to a person.
 - A removal is logged as the event `run-folder-removed` with the folder, the mark `failed` and the age in days. One `housekeeping` event ends each pass. Its `steps` field gives the milliseconds of each step that ran.
-- The job deletes no branch. It counts the local branches and the branches merged into the base ref, and logs the two numbers.
+- The step `branches` deletes no branch. It counts the local branches and the branches merged into the base ref, and logs the two numbers.
+- The step `clone-care` keeps the main clone fast (`ze-factory/domain/director/src/clone-care.ts`, `ze-factory/adapters/git/src/git-care.ts`). It runs in a full pass, first an hour after the start and then every `cloneCare.everyHours` hours. A pass with low disk space skips it. The runner turns the automatic git upkeep off for its own calls, so this step does that work.
+  - It deletes the local branches that match `cloneCare.mergedBranches`, that no worktree has checked out, whose last commit is in the base ref and is older than `cloneCare.mergedBranchDays` days. The delete names the commit that was read. When one of the branches moved, git deletes none of them, and the next run tries again. A branch with a commit of its own, `main`, `master`, the default branch and the branches of the runs that the state holds always stay. The runner cannot see that a branch belongs to a runner with another home when no worktree has it checked out. For this reason the repo file names no pattern, and the step deletes no branch until a person adds one.
+  - Then it runs `git maintenance run` with the tasks `commit-graph`, `loose-objects`, `incremental-repack` and `pack-refs`. The loose objects are packed in a first call, because the repack fails in a clone that has no pack. None of them removes an object that nothing points to.
+  - The event `clone-care` holds the number of the deleted branches and the milliseconds. The event `clone-branches-removed` comes right after the delete and names each deleted branch with its last commit, at most 100 in one event. `git branch <name> <sha>` brings a branch back. The time is also in `steps.cloneCare` of the `housekeeping` event.
 - The keys are in the table of `ze-factory/docs/runner/README.md`.
