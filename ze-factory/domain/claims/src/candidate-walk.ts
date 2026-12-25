@@ -2,7 +2,7 @@ import type { Op } from '@better-effect/kernel';
 import type { Board, Details, Pick } from '@better-effect/tools-pick';
 import { NO_CHECKS_WHY, checkLine, workStateOf } from './candidate-check.ts';
 import type { Deferral, LineCheck } from './candidate-check.ts';
-import { cheapSkip, holdOf, samePullSkip } from './candidate-order.ts';
+import { cheapSkip, hardSkip, holdOf, samePullSkip } from './candidate-order.ts';
 import type { Wip } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
 import { PREFETCH_LIMIT, prefetchSnapshots } from './candidate-prefetch.ts';
@@ -404,13 +404,15 @@ export function walkLines(
       const flow = flowWalk(line, shared.flow);
       if (flow.kind === 'stop')
         return skippedStop(ports, shared.flow.told, { slot, line, skip: flow.skip });
-      if (flow.kind === 'later' && !held) {
+      const hold = held ? ({ kind: 'free' } as const) : holdOf(line, shared.board, shared.wip);
+      const full = hardSkip(hold, ports.state.get());
+      if (full !== undefined) return skipped(ports, slot, line, full);
+      if (hold.kind !== 'free') {
+        heldEvent(ports, slot, line, hold);
         heldLines.push(line);
         return { kind: 'next' };
       }
-      const hold = held ? ({ kind: 'free' } as const) : holdOf(line, shared.board, shared.wip);
-      if (hold.kind !== 'free') {
-        heldEvent(ports, slot, line, hold);
+      if (flow.kind === 'later' && !held) {
         heldLines.push(line);
         return { kind: 'next' };
       }

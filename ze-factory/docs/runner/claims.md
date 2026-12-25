@@ -147,18 +147,19 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 
 1. The runner reads the board once for the tick and reads the limits `wip-plan` and `wip-code` from the limits file. An invalid limit holds the line: see the section on valid limits.
 2. For each line in the pick order it counts the guarded stages on that board. Below the limit, the line is free: the runner checks and claims it.
-3. At the limit or above it, the line is held. The runner does not run the pick tool again. It keeps the held line and goes on with the next lines.
-4. After every line that is not held is tried, the runner tries the held lines in their order. The hold is soft: a held line is better than no work. This holds over all pages of the list: the runner gives its limits to the pick tool, which sorts the held lines behind every line that is not held. An invalid limit counts as reached there.
+3. At the limit or above it, the line is held. The runner does not run the pick tool again.
+4. The hold of `wip-plan` is hard. The runner skips the plan line with the code `not-pickable` and the text `plan review is full: <count> of <limit>`, and does not come back to it. The hard hold counts only the issues in plan review with no open dependency: a blocked review cannot end, so it must not stop the planning of the work that it waits for. When the count reaches the limit only with blocked issues, the hold is soft. A run with `--only` has the soft hold too, because a person named the items.
+5. The hold of `wip-code` is soft. The runner keeps the held line and goes on with the next lines. After every line that is not held is tried, it tries the held lines in their order: a held line is better than no work. This holds over all pages of the list: the runner gives its limits to the pick tool, which sorts the held lines behind every line that is not held. An invalid limit counts as reached there.
 
-- An invalid limit writes the event `limit-invalid` for the line.
-- The board is the one read at the start of the tick. Two workers can pass the check at the same moment, and a stage can go one item over its limit. That is accepted: the limit is soft.
+- An invalid limit writes the event `limit-invalid` for the line. Its hold is soft for both limits, so a wrong character in the limits file does not stop the planning.
+- The board is the one read at the start of the tick. Two workers can pass the check at the same moment, and a stage can go one item over its limit. That is accepted.
 
 ## Flow limits: open PRs and approved plans
 
 - The key `flow` of the config holds three limits (`ze-factory/domain/claims/src/flow-cap.ts`): `maxOpenPrs`, `softOpenPrs` and `planBuffer`. 0 turns a limit off.
 - The count of open PRs is every open PR of the repository on the board of the tick, plus each issue in red that has a claim ref and no PR. So the PRs and the red claims of other machines count too.
 - At `maxOpenPrs` a line of plan, plan review or red on an issue with no PR is skipped with the code `flow-limit`, in the first pass and in the pass of the held lines. The other lines go in the order of the latest stage first.
-- At `softOpenPrs` such a line goes to the held lines.
+- At `softOpenPrs` such a line goes to the held lines. The check of the WIP limits comes before this: a plan line that the hard hold of `wip-plan` stops does not go to the held lines, and an invalid limit still writes its event.
 - At `planBuffer` a new plan is skipped. The count is the issues in red with no PR and no claim ref.
 - A line with a PR, a line with the priority hotfix or P0, and the own claim of the slot are never stopped. A stop of a line with a PR would keep that PR open for ever.
 - A line whose issue blocks another issue is never stopped and never held, also not by `planBuffer`. The board gives the count of the issues that an issue blocks. The reason: an item with an open PR can wait for an issue that has no PR yet. A stop of that issue would keep the PR open, and the open PR would keep the stop.
@@ -175,7 +176,7 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 ## WIP limits: samples of the check
 
 - The limit of plan review is 15, and 15 issues are in plan review. A planner's list starts with a P2 plan line with no PR. The line is held. The planner runs the pick tool again with `--no-cache`. The new list has a plan review line, which is not held, and the planner's states include plan review: the planner takes that line.
-- The same case, and the planner works only plan. The new list has no line that is not held. The planner claims the held P2 plan line.
+- The same case, and the planner works only plan. There is no line that is not held. The planner claims nothing and picks again after `limits:pick-wait`.
 
 ## Use the pick list
 

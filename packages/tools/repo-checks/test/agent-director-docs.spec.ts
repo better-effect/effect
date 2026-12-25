@@ -655,7 +655,7 @@ describe('agent-director docs: unit tests generated from this BDD description: G
       .split('\n')
       .find((entry) => entry.startsWith('- `intake`:'));
     expect(intake).toBe(
-      '- `intake`: At most 60 pickable issues in plan. At least 2 for each active planner. The room of one pass is 20 new ones in one pass of the triage, or 2 for each active planner when that is more, and never more than the first limit leaves. A pass of the sweep takes at most 5. An active planner is a worker slot of the run that may take the plan stage.',
+      '- `intake`: At most 15 pickable issues in plan. At least 2 for each active planner. The room of one pass is 20 new ones in one pass of the triage, or 2 for each active planner when that is more, and never more than the first limit leaves. A pass of the sweep takes at most 5. An active planner is a worker slot of the run that may take the plan stage.',
     );
   });
 
