@@ -288,7 +288,7 @@ describe('doc sample run: pages with nothing to run', () => {
     });
     expect(report.pages).toBe(1);
     expect(report.samples).toBe(1);
-    expect(problemsOf(report, 'docs/deep/er/page.md')).toStrictEqual([]);
+    expect(report.problems).toStrictEqual([]);
   });
 
   it('[DOCI-12] acceptance DC-12: main reports reference blocks before the unchanged summary', () => {

@@ -16,6 +16,14 @@ const lockText = (entries: string): string =>
 const dependencyEntry = (name: string, specifier: string, version = specifier): string =>
   `      ${name}:\n        specifier: ${specifier}\n        version: ${version}\n`;
 
+const importerEntry = (specifier: string): string =>
+  `    dependencies:\n${dependencyEntry('zod', specifier, '1.2.3')}`;
+
+const importersText = (importers: Readonly<Record<string, string>>): string => {
+  const blocks = Object.entries(importers).map(([key, entries]) => `  ${key}:\n${entries}`);
+  return `lockfileVersion: '9.0'\nimporters:\n${blocks.join('')}`;
+};
+
 describe('docs CI recipe dependency pins', () => {
   it('[DOCI-03] acceptance DC-03: exact pins match both lockfile fields and ranges or stale lock data name the package and kind', () => {
     const manifest = manifestText({
@@ -218,5 +226,37 @@ describe('docs CI recipe dependency pins', () => {
     expect(otherImporter).toContain('dependencies');
 
     expect(checkRecipePins(manifest, lock, 'box/none').join('\n')).toContain('zod');
+
+    const root = mkdtempSync(path.join(tmpdir(), 'docs-ci-pins-'));
+    const recipesFolder = path.join(root, IMPORTER);
+    const boxLockFile = path.join(root, 'box', 'pnpm-lock.yaml');
+    const localLockFile = path.join(recipesFolder, 'pnpm-lock.yaml');
+    const exact = importerEntry('1.2.3');
+    const stale = importerEntry('^1.2.3');
+    const lines: string[] = [];
+    const log = (line: string): void => {
+      lines.push(line);
+    };
+    try {
+      mkdirSync(recipesFolder, { recursive: true });
+      writeFileSync(path.join(recipesFolder, 'package.json'), manifest);
+      writeFileSync(path.join(root, 'pnpm-lock.yaml'), importersText({ [IMPORTER]: stale }));
+      writeFileSync(boxLockFile, importersText({ other: stale, recipes: exact }));
+      expect(main([IMPORTER], root, log)).toBe(0);
+      expect(lines).toStrictEqual([]);
+
+      writeFileSync(localLockFile, importersText({ '.': stale }));
+      expect(main([IMPORTER], root, log)).toBe(1);
+      expect(
+        lines.filter((line) => line.includes('zod') && line.includes('dependencies')),
+      ).not.toStrictEqual([]);
+
+      lines.splice(0);
+      writeFileSync(localLockFile, importersText({ '.': exact }));
+      expect(main([IMPORTER], root, log)).toBe(0);
+      expect(lines).toStrictEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

@@ -55,9 +55,15 @@ describe('docs CI repository wiring', () => {
     expect(manifest['main']).toBeUndefined();
     expect(manifest['bin']).toBeUndefined();
     expect(manifestText).not.toContain('jest');
-    const project = readRepoFile('packages/recipes/project.json');
-    expect(project).toContain('"test"');
-    expect(project).toContain('"command": "rstest run"');
+    expect(readRepoJSON('packages/recipes/project.json')).toMatchObject({
+      name: 'recipes',
+      targets: {
+        test: {
+          executor: 'nx:run-commands',
+          options: { command: 'rstest run', cwd: '{projectRoot}' },
+        },
+      },
+    });
     expect(readRepoFile('packages/recipes/rstest.config.ts')).toContain('passWithNoTests: true');
   });
 

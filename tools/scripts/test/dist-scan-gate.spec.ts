@@ -138,7 +138,7 @@ describe('dist scan gate wiring', () => {
   });
 
   it(
-    '[DG-14] every build and the size measure target ES2022 (valid)',
+    '[DG-14] [regression] every build and the size measure target ES2022 (valid)',
     async () => {
       const built = packageFolders().filter((folder) => targetOf(folder, BUILD_TASK) !== undefined);
       expect(built.length).toBeGreaterThanOrEqual(PUBLISHED_PACKAGES_AT_LEAST);
