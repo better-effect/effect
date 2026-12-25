@@ -76,7 +76,7 @@ type LiteralKeyMembers<F> = {
 };
 
 type UnsatisfiedLiteralKeys<F> = {
-  [K in keyof F as LiteralKey<K>]: WiredDeps<F> extends InputOf<F[K]> ? never : K;
+  [K in keyof F as LiteralKey<K>]-?: WiredDeps<F> extends InputOf<F[K]> ? never : K;
 };
 
 /**
