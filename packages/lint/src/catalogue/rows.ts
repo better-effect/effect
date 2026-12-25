@@ -173,6 +173,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
           "this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect",
           "use this op's own `fail` and declare the error in this op's spec",
         ],
+        foreignUse: [
+          "this `use(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so a failure of its sub-op ends the run as a defect",
+          "use this op's own `use` and declare the errors and deps of the sub-op in this op's spec",
+        ],
       },
     }),
   ),
@@ -1437,6 +1441,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         rawCatch: [
           'a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
           'read the outcome with `settle`',
+        ],
+        rawCatchSync: [
+          'a `catch` clause around a synchronous call is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
+          'move the call into a file under `airlocks/`, wrap it there in `airlockSync(call, toFailure)`, and rethrow through `panic()`, never with `throw`. Guide: https://better-effect.dev/api/core/airlockSync',
         ],
         promiseCatch: [
           '`.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)',
