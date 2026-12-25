@@ -279,13 +279,11 @@
           "packages/lint/src/mapping/site-keys.ts": ["MESSAGE_KEYS", "MESSAGE_KEY_WINS"],
           "packages/lint/src/presets.ts": [
             "BORROWED_TYPESCRIPT_FILES",
-            "BorrowedRule",
             "FlatConfigEntry",
             "OXLINT_PRESET_FILES",
             "PLUGIN_PREFIX",
             "PresetRules",
             "YagniPlugin",
-            "borrowed",
             "buildPresets",
             "configs",
             "plugin",
@@ -293,6 +291,7 @@
             "presets",
             "renderOxlintPreset"
           ],
+          "packages/lint/src/presets/borrowed.ts": ["BorrowedRule", "borrowed"],
           "packages/lint/src/rules/migrate-combinators/suggest.ts": [
             "CallSpec",
             "TextOf",

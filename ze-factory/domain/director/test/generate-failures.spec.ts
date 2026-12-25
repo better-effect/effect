@@ -82,7 +82,7 @@ function rig(outputs: ExecRule['outputs'], tries = 3, memory = false): Rig {
 const BAD = { code: 1, stdout: [...HEAD_LINES, FAULT, 'Failed tasks:', '- lint:x'].join('\n') };
 const notesOf = (made: Regenerated): string => (made.kind === 'done' ? made.notes.join(' ') : '');
 
-describe('a generator that keeps failing: unit tests generated from this BDD description: Given a config with faults.generateTries 3, When a generator fails, Then the text holds the lines of the fault and not the headlines (GMM-01), the same files give the stored text with no run and no count (GMM-02), only a real run counts, so a session that asks for a new run gets the last chance after the second failure and the end as stuck after the third, also when the files changed in between and came back (GMM-03, GMM-04), another content or another text starts the count again (GMM-05), a generator that ran out of time is never counted (GMM-06), with the count off each round runs the command as before (GMM-07), and with the pass memory of the gates on, a failure that it knows still counts and ends as stuck, a success that it knows is reused, and only with the count off the known failure comes back with no count (GMM-08), and a command that was cut is run again (GMM-09)', () => {
+describe('a generator that keeps failing: unit tests generated from this BDD description: Given a config with faults.generateTries 3, When a generator fails, Then the text holds the lines of the fault and not the headlines (GMM-01), the same files give the stored text with no run and no count (GMM-02), only a real run counts, so a session that asks for a new run gets the last chance after the second failure and the end as stuck after the third, also when the files changed in between and came back (GMM-03, GMM-04), another content or another text starts the count again (GMM-05), a generator that ran out of time is never counted (GMM-06), with the count off each round runs the command as before (GMM-07), and with the pass memory of the gates on, a failure that it knows still counts and ends as stuck, a success that it knows is reused, and only with the count off the known failure comes back with no count (GMM-08), and a command that was cut is run again (GMM-09), and the lines that fail the command hide the warnings (GMM-10)', () => {
   it('[GMM-01] the text has the fault and no headline, and a text with no fault gives its last lines (valid)', () => {
     const output = { ...BAD, stderr: '' };
     expect(faultLines({ kind: 'ran', output })).toBe(FAULT);
@@ -91,6 +91,19 @@ describe('a generator that keeps failing: unit tests generated from this BDD des
     expect(last.startsWith('line 4 | ')).toBe(true);
     expect(last.endsWith('line 11')).toBe(true);
     expect(faultLines({ kind: 'error', text: 'spawn failed' })).toBe('spawn failed');
+  });
+
+  it('[GMM-10] a line that fails the command comes before the warnings of files that the branch did not touch, also when the warnings are many, and with only warnings they are shown (valid, invalid)', () => {
+    const old = Array.from(
+      { length: 40 },
+      (_none, at) => `warning: dist/old.d.ts:${String(at)}: ae-undocumented Missing documentation`,
+    );
+    const own = 'dist/presets.d.ts:3: ae-undocumented Missing documentation for "Preset".';
+    const tail = 'Warning: command "node api-report.ts lint --write" exited with non-zero status';
+    const textOf = (lines: readonly string[]): string =>
+      faultLines({ kind: 'ran', output: { code: 1, stdout: lines.join('\n'), stderr: '' } });
+    expect(textOf([...old, own, tail])).toBe(own);
+    expect(textOf([...old, tail]).startsWith('warning: dist/old.d.ts:0')).toBe(true);
   });
 
   it('[GMM-02] the same files give the stored text with no run and no count, however often the session sends them (valid)', async () => {

@@ -24,6 +24,7 @@ export {
   MAIN_REF,
   SCRATCH_SUBFOLDER,
   scratchPlan,
+  reviewTreePathOf,
   scratchRootOf,
   worktreePlan,
 } from './worktree-plan.ts';

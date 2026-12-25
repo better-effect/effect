@@ -121,6 +121,7 @@ export interface Details {
   ) => Op<readonly Comment[]>;
   readonly checksDone: (sha: string) => Op<boolean>;
   readonly blockers: (issue: number) => Op<readonly Blocker[]>;
+  readonly knownBlockers?: (issue: number) => readonly Blocker[] | undefined;
   readonly conflicted?: (pull: PullRequest) => Op<boolean>;
 }
 

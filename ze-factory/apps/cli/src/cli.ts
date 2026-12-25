@@ -248,16 +248,20 @@ function answerOf(
   );
 }
 
+function restartOf(deps: ContributeDeps): { readonly restart?: true } {
+  return deps.restart > 0 ? { restart: true } : {};
+}
+
 function jobDepsOf(
   deps: ContributeDeps,
   tracker: TrackerPort,
   ask: AskDeps,
 ): Parameters<typeof readJobs>[1] {
-  const base = { files: deps.files, tracker, ask };
-  if (deps.restart <= 0) return base;
   return {
-    ...base,
-    restart: true,
+    files: deps.files,
+    tracker,
+    ask,
+    ...restartOf(deps),
     event: (line) => recover(deps.files.appendEvent(line), { StateError: () => undefined }),
   };
 }
@@ -271,12 +275,9 @@ function answerInputOf(input: {
   return { flags, login, usable: report.usable, leftOut: report.leftOut ?? [] };
 }
 
-function restartOf(deps: ContributeDeps): { readonly restart?: true } {
-  return deps.restart > 0 ? { restart: true } : {};
-}
-
 function leftOutOf(report: MachineReport, answer: Answer): readonly string[] {
-  return (report.leftOut ?? []).filter((id) => answer.lines.some((line) => line.harness === id));
+  const lines = [...answer.lines, ...answer.jobs];
+  return (report.leftOut ?? []).filter((id) => lines.some((line) => line.harness === id));
 }
 
 function startPlan(
@@ -322,7 +323,7 @@ function startPlan(
     const ask = askDepsOf(deps);
     const read = await ctx.use(answerOf(answerInputOf({ flags, login, report }), deps, ask));
     const tracker = leaseTrackerOf(deps, { flags, config, repository, login, read }, checkTracker);
-    const { answer, summary } = await ctx.use(
+    const { answer, summary, jobs } = await ctx.use(
       readJobs(
         { flags, config, mainClone, answer: read, report, repository },
         jobDepsOf(deps, tracker, ask),
@@ -377,6 +378,7 @@ function startPlan(
         placement,
         pricesChecked: priced.checked,
         leftOut: leftOutOf(report, answer),
+        jobs,
         ...restartOf(deps),
         ...branchPart(defaultBranch),
       },
