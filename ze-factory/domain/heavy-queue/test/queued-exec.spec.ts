@@ -246,6 +246,52 @@ describe('memory lanes: unit tests generated from this BDD description: Given in
     expect(waits).toStrictEqual([0, 2001]);
   });
 
+  it('[HVQ-151] an owner whose jobs run beside each other gets the wait and the run time of each, and an owner with no flag runs them one by one (valid, invalid)', async () => {
+    for (const [beside, second] of [
+      [true, 0],
+      [false, 2001],
+    ] as const) {
+      const clock = fakeClock();
+      const queue = heavyQueue(
+        {
+          clock,
+          log: fakeLog(),
+          lanes: memoryLanes(1),
+          shortLanes: memoryLanes(2),
+          pid: 1,
+          home: '/h',
+        },
+        { width: 1, shortWidth: 2, slowWaitMs: 600_000, pollMs: 1 },
+      );
+      const noted: (readonly [number, number])[] = [];
+      const owner: QueuedOwner = {
+        kind: 'request',
+        slot: 'one',
+        issue: 7,
+        cancelled: () => false,
+        beside,
+        noteWait: (waitMs, runMs) =>
+          op('note-both')(async () => {
+            noted.push([waitMs, runMs]);
+            return Promise.resolve();
+          }),
+      };
+      const wrapped = queuedExec(queue, owner, () =>
+        op('slow')(async () => {
+          await clock.sleep(2000);
+          return { code: 0, stdout: '', stderr: '' };
+        }),
+      );
+      const jobs = [run(wrapped(input('pnpm', ['a']))), run(wrapped(input('pnpm', ['b'])))];
+      for (const ms of [0, 0, 2000, 1, 0, 2000]) await clock.advance(ms);
+      await Promise.all(jobs);
+      expect(noted).toStrictEqual([
+        [0, 2000],
+        [second, 2000],
+      ]);
+    }
+  });
+
   it('[HVQ-28] a command that is not heavy and a command that is dropped report no wait, and an owner with no noteWait runs as before (invalid)', async () => {
     const { clock, queue, exec, waits, noteWait } = slowRig();
     const owner: QueuedOwner = {

@@ -27,6 +27,10 @@ import type { GateJudgeConfig } from './gate-judge-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
 import type { RoomPoolConfig } from './room-pool-config.ts';
 
+export interface ShortByCoresConfig {
+  readonly loadPerCore: number;
+  readonly minFreeMemoryPercent: number;
+}
 export interface HeavyQueueConfig {
   readonly width: number;
   readonly shortWidth: number;
@@ -36,6 +40,7 @@ export interface HeavyQueueConfig {
   readonly staggerSeconds: number;
   readonly followWindowSeconds?: number;
   readonly prepareWidth?: number;
+  readonly shortByCores?: ShortByCoresConfig;
 }
 export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
   width: 1,

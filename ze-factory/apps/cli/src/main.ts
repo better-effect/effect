@@ -1,5 +1,5 @@
 import { writeSync } from 'node:fs';
-import { availableParallelism, homedir, hostname, loadavg } from 'node:os';
+import { availableParallelism, homedir, hostname, loadavg, totalmem } from 'node:os';
 import path from 'node:path';
 import process, { argv, cwd, env, stderr, stdin, stdout } from 'node:process';
 import { mapError, orElse } from '@better-effect/core';
@@ -82,6 +82,10 @@ function workerEntry(resolve: (specifier: string) => string): string {
 
 function coreLoad(): number {
   return (loadavg()[0] ?? 0) / availableParallelism();
+}
+
+function freeMemory(): number {
+  return process.availableMemory() / totalmem();
 }
 
 function isAlive(pid: number): boolean {
@@ -257,7 +261,14 @@ function entryOf(): Op<number, ContributeExit> {
               signals,
               watchFile,
               log,
-              host: { pid: process.pid, hostName: hostname(), userHome: homedir(), load: coreLoad },
+              host: {
+                pid: process.pid,
+                hostName: hostname(),
+                userHome: homedir(),
+                load: coreLoad,
+                cores: availableParallelism(),
+                freeMemory,
+              },
               env: base,
               harnesses: end.harnesses,
               reload: end.reload,

@@ -313,6 +313,10 @@ export function privateDirOf(c: WiringContext, runID: string): string {
   return privateFolderOf(homeOf(c.deps.env, c.deps.host.userHome), runID);
 }
 
+function runsParallel(c: WiringContext): boolean {
+  return c.plan.config.orderSpeed?.parallelRuns === true;
+}
+
 export function prepareContextOf(
   c: WiringContext,
   input: {
@@ -334,6 +338,7 @@ export function prepareContextOf(
         issue: input.claimed.issue,
         claimedAt: record?.run?.phaseAt,
         cancelled: () => false,
+        beside: runsParallel(c),
         noteWait: waitNoted(c, input.claimed.slot),
       },
       c.deps.exec,
@@ -374,7 +379,28 @@ export function prepareContextOf(
   };
 }
 
+type Interval = readonly [number, number];
+
+export function waitUnion(): (from: number, to: number) => number {
+  let known: readonly Interval[] = [];
+  const lengthOf = (spans: readonly Interval[]): number =>
+    spans.reduce((sum, [start, end]) => sum + end - start, 0);
+  return (from, to) => {
+    const before = lengthOf(known);
+    const touching = known.filter(([start, end]) => start <= to && end >= from);
+    const joined: Interval = [
+      Math.min(from, ...touching.map(([start]) => start)),
+      Math.max(to, ...touching.map(([, end]) => end)),
+    ];
+    known = [...known.filter((span) => !touching.includes(span)), joined];
+    return lengthOf(known) - before;
+  };
+}
+
 function requestExecOf(c: WiringContext, slot: string): Exec {
+  const beside = runsParallel(c);
+  const note = waitNoted(c, slot);
+  const added = waitUnion();
   const queued = queuedExec(
     c.heavy,
     {
@@ -382,7 +408,11 @@ function requestExecOf(c: WiringContext, slot: string): Exec {
       slot,
       issue: recordOf(c, slot)?.run?.issue ?? 0,
       cancelled: () => false,
-      noteWait: waitNoted(c, slot),
+      beside,
+      noteWait: (waitMs, runMs) => {
+        const to = c.deps.clock.now() - runMs;
+        return note(beside ? added(to - waitMs, to) : waitMs);
+      },
     },
     c.deps.exec,
   );
