@@ -27,6 +27,8 @@ The check command verifies a migrated tree.
 
 Scope is the whole project, or the `files` arguments of `check --fix`. A plain file in scope gets `strict` even when another file of the project imports Effect. The `upgrade` command runs its check stage with `migrate-from-effect` only. When the CLI runs the agent step, each check runs in a child process that has no file arguments. The CLI then keeps only the findings of the rules that the presets of the scope turn on, so the agent step and the final run use the same presets.
 
+The comment `// eslint-disable-next-line @better-effect/<rule> -- <reason>` silences a finding of that rule on the next line, and `check --fix` does not apply the fix of that rule there. A disable of a rule of another tool is ignored. `check --fix` never removes a disable comment, also when the comment silences nothing in the run.
+
 The presets that ran are named in three places:
 
 - the text report has one `presets: strict` or `presets: migrate-from-effect, strict` line before the progress line;

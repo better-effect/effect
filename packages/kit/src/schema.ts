@@ -1,4 +1,13 @@
-export { ParseError, codec, decode, encode, formatIssues, jsonSchema } from '@better-effect/schema';
+export {
+  ParseError,
+  codec,
+  decode,
+  decodeJSON,
+  encode,
+  encodeJSON,
+  formatIssues,
+  jsonSchema,
+} from '@better-effect/schema';
 export type {
   Decoder,
   Encoder,

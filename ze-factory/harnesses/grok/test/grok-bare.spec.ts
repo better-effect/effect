@@ -24,7 +24,7 @@ const REPLY: HarnessPlace = {
 };
 const input = (place: HarnessPlace) => ({ model: 'm', slot: 's', place });
 
-describe('grok bare start: unit tests generated from this BDD description: Given a work order place and a text reply place, When Grok builds its start command and its start environment, Then the memory is turned off by its flag in both starts (GKB-01), the Claude and Cursor skills, hooks, MCP servers, rules and instruction files are turned off by ten environment variables (GKB-02), the environment holds no key, no config overlay and no relocated home (GKB-03), the model and the working root are kept (GKB-04), the notice says what stays loaded (GKB-05), and the variables are the same for every model and every place (GKB-06)', () => {
+describe('grok bare start: unit tests generated from this BDD description: Given a work order place and a text reply place, When Grok builds its start command and its start environment, Then the memory is turned off by its flag in both starts (GKB-01), the Claude and Cursor skills, hooks, MCP servers, rules and instruction files are turned off by ten environment variables and the prompt suggestions by one more (GKB-02), the environment holds no key, no config overlay and no relocated home (GKB-03), the model and the working root are kept (GKB-04), the notice says what stays loaded (GKB-05), and the variables are the same for every model and every place (GKB-06)', () => {
   const grok = grokHarness(HOST);
 
   it('[GKB-01] the memory flag is in the work order start and in the text reply start (valid)', () => {
@@ -33,7 +33,7 @@ describe('grok bare start: unit tests generated from this BDD description: Given
     expect(GROK_NO_MEMORY).toBe('--no-memory');
   });
 
-  it('[GKB-02] ten variables turn off the Claude and Cursor sources, each to false (valid)', () => {
+  it('[GKB-02] ten variables turn off the Claude and Cursor sources and one the prompt suggestions, each to false (valid)', () => {
     const env = grok.session.startEnv('m');
     expect(Object.keys(env).toSorted()).toStrictEqual([
       'GROK_CLAUDE_AGENTS_ENABLED',
@@ -46,6 +46,7 @@ describe('grok bare start: unit tests generated from this BDD description: Given
       'GROK_CURSOR_MCPS_ENABLED',
       'GROK_CURSOR_RULES_ENABLED',
       'GROK_CURSOR_SKILLS_ENABLED',
+      'GROK_PROMPT_SUGGESTIONS',
     ]);
     expect(new Set(Object.values(env))).toStrictEqual(new Set(['false']));
   });
@@ -80,6 +81,7 @@ describe('grok bare start: unit tests generated from this BDD description: Given
     expect(grok.session.startNotice).toBe(GROK_BARE_NOTICE);
     expect(GROK_BARE_NOTICE).toContain('~/.grok/skills');
     expect(GROK_BARE_NOTICE).toContain('config.toml');
+    expect(GROK_BARE_NOTICE).toContain('prompt suggestions');
   });
 
   it('[GKB-06] the variables do not depend on the model or the place (exceptional)', () => {

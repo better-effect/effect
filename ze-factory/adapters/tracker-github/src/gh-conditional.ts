@@ -1,6 +1,6 @@
 import type { ExecOutput } from '@better-effect/zf-ports';
-import { answerOf, etagOf, rateOf, retryAfterOf } from './gh-answer.ts';
-import type { GhAnswer, GhRate } from './gh-answer.ts';
+import { answerOf, etagOf, rateOf, throttleOf } from './gh-answer.ts';
+import type { GhAnswer, GhRate, GhThrottle } from './gh-answer.ts';
 import { apiCallOf } from './gh-kind.ts';
 import type { EtagMemory, Kept } from './etag-memory.ts';
 
@@ -30,7 +30,7 @@ export type Settled =
       readonly kind: 'answer';
       readonly output: ExecOutput;
       readonly rate: GhRate | undefined;
-      readonly retryAfterMs: number | undefined;
+      readonly throttle: GhThrottle | undefined;
     };
 
 function includable(args: readonly string[], shape: ReadShape): boolean | undefined {
@@ -41,9 +41,10 @@ function includable(args: readonly string[], shape: ReadShape): boolean | undefi
   return call.paged;
 }
 
-function headedGraph(args: readonly string[]): boolean {
+function headedPlain(args: readonly string[], write: boolean): boolean {
   const call = apiCallOf(args);
-  return call?.path === GRAPHQL_PATH && !call.paged;
+  if (call === undefined || call.paged) return false;
+  return call.path === GRAPHQL_PATH || write;
 }
 
 function plain(args: readonly string[], headed: boolean): Prepared {
@@ -64,7 +65,7 @@ export function prepare(
 ): Prepared {
   if (memory === undefined) return plain(args, false);
   const paged = includable(args, shape);
-  if (paged === undefined) return plain(args, headedGraph(args));
+  if (paged === undefined) return plain(args, headedPlain(args, shape.write));
   const key = args.join(KEY_JOIN);
   const found = memory.get(key);
   const header = found === undefined ? [] : ['-H', `If-None-Match: ${found.etag}`];
@@ -102,7 +103,7 @@ function bodyOf(output: ExecOutput, answer: GhAnswer): Settled {
     kind: 'answer',
     output: { ...output, stdout: answer.body },
     rate: rateOfLast(answer),
-    retryAfterMs: last === undefined ? undefined : retryAfterOf(last),
+    throttle: last === undefined ? undefined : throttleOf(last),
   };
 }
 
@@ -114,7 +115,7 @@ export function settleAnswer(
   const { key } = prepared;
   const answer = prepared.headed ? answerOf(output.stdout, prepared.paged) : undefined;
   if (answer === undefined) {
-    return { kind: 'answer', output, rate: undefined, retryAfterMs: undefined };
+    return { kind: 'answer', output, rate: undefined, throttle: undefined };
   }
   if (key === undefined || memory === undefined) return bodyOf(output, answer);
   if (answer.heads[0]?.status === NOT_MODIFIED && prepared.kept !== undefined) {

@@ -74,7 +74,7 @@ export const BUNDLE_C08_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Cause',
     disposition: 'not-needed',
     target:
-      'no cause tree (DL-07, CC-01); typed failures are `Result` errors, defects are native throws, interruption is an `AbortSignal` reason, and `settle` in `@better-…',
+      'the `kind` of the `Result` that `run` and `settle` return: `ok`, `failure`, `defect` or `aborted` (no cause tree: DL-27, CC-01)',
     anchor: 'error-handling',
     source: 'C08:899',
   }),
@@ -153,7 +153,7 @@ export const BUNDLE_C08_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Context',
     disposition: 'not-needed',
     target:
-      'a plain deps object type declared per op (`{ db: Db; log: Log }`), built once by `@better-effect/wire` `wire()` and narrowed with `provide` from `@better-effec…',
+      'a plain deps object type declared per op (`{ db: Db; log: Log }`), built once by `wire` of `@better-effect/wire` and narrowed with `provide` (CC-03)',
     anchor: 'services-wire',
     source: 'C08:1848',
   }),
@@ -208,7 +208,7 @@ export const BUNDLE_C08_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Effect',
     disposition: 'core',
     target:
-      '`@better-effect/core`: `Op`, `op`, `use`, `fail`, `recover`, `mapError`, `map`, `tap`, `orElse`, `provide`, `scope`/`spawn`, `all`, `race`, `timeout`, `settle`…',
+      '`@better-effect/core`: `op` with `use` and `fail`, `run`, `recover`, `mapError`, `map`, `tap`, `orElse`, `provide`, `scope`, `all`, `race`, `timeout`, `settle`',
     anchor: 'generators',
     source: 'C08:2460',
   }),

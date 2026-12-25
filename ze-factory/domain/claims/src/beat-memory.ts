@@ -7,8 +7,8 @@ import {
   ownerWaits,
 } from '@better-effect/zf-model';
 import type { FailureClass } from '@better-effect/zf-model';
-import type { Log } from '@better-effect/zf-ports';
-import { giveUpDue, leaseEndOf, ownerWaitMs, retryWait } from './beat-lease.ts';
+import type { Log, OwnerProof, OwnerStanding } from '@better-effect/zf-ports';
+import { giveUpAt, giveUpDue, leaseEndOf, ownerWaitMs, retryWait } from './beat-lease.ts';
 import type { BeatEnd, BeatResult } from './claim-types.ts';
 
 export const QUICK_UNKNOWN_READS = 2;
@@ -16,7 +16,9 @@ export const QUICK_UNKNOWN_READS = 2;
 export interface Step {
   readonly result: BeatResult;
   readonly failed: FailureClass | undefined;
+  readonly at?: number;
   readonly retryAfterMs?: number | undefined;
+  readonly unsent?: boolean;
 }
 
 export interface Memory {
@@ -28,6 +30,9 @@ export interface Memory {
   waiting: boolean;
   retryAt: number | undefined;
   leaseEnd: number;
+  beatenAt: number | undefined;
+  proof: OwnerProof | undefined;
+  brokenAt: number | undefined;
   tail: Promise<void>;
   tasks: Scope<never, object> | undefined;
   background: Promise<unknown> | undefined;
@@ -55,6 +60,9 @@ export function newMemory(leaseEnd: number): Memory {
     waiting: false,
     retryAt: undefined,
     leaseEnd,
+    beatenAt: undefined,
+    proof: undefined,
+    brokenAt: undefined,
     tail: Promise.resolve(),
     tasks: undefined,
     background: undefined,
@@ -67,7 +75,7 @@ export function abortLoop(memory: Memory, why: string): void {
   if (tasks !== undefined) memory.aborting = run(op('beat-abort')(async () => tasks.abort(why)));
 }
 
-function beaten(memory: Memory, input: MemoryInput, leaseUntil: string): void {
+function beaten(memory: Memory, input: MemoryInput, leaseUntil: string, at: number): void {
   if (memory.waiting) {
     input.log.event({
       slot: input.slot,
@@ -82,6 +90,7 @@ function beaten(memory: Memory, input: MemoryInput, leaseUntil: string): void {
   memory.waiting = false;
   memory.retryAt = undefined;
   memory.leaseEnd = leaseEndOf(leaseUntil, memory.leaseEnd);
+  memory.beatenAt = at;
 }
 
 function waitStarted(memory: Memory, input: MemoryInput, cls: FailureClass): void {
@@ -110,7 +119,7 @@ function gaveUp(memory: Memory, input: MemoryInput, failed: FailureClass | undef
 function unknownRead(memory: Memory, input: MemoryInput, step: Step): BeatResult {
   const now = input.clock.now();
   memory.status = 'unknown';
-  memory.failures += 1;
+  if (step.unsent !== true) memory.failures += 1;
   memory.failed = step.failed;
   memory.retryAt = step.retryAfterMs === undefined ? undefined : now + step.retryAfterMs;
   const due = giveUpDue({
@@ -128,22 +137,82 @@ function unknownRead(memory: Memory, input: MemoryInput, step: Step): BeatResult
   return { kind: 'unknown', failures: memory.failures };
 }
 
-export function applied(memory: Memory, input: MemoryInput, step: Step): BeatResult {
+export function proofOf(memory: Memory): OwnerProof | undefined {
+  return memory.stopped || memory.status !== 'verified' ? undefined : memory.proof;
+}
+
+function leaseHolds(memory: Memory, now: number): boolean {
+  return now < giveUpAt(memory.leaseEnd);
+}
+
+export function standingOf(memory: Memory, now: number): OwnerStanding {
+  if (memory.status === 'lost') return 'lost';
+  const known = !memory.stopped && memory.status === 'verified';
+  return known && memory.brokenAt === undefined && leaseHolds(memory, now) ? 'sound' : 'broken';
+}
+
+function renewed(
+  memory: Memory,
+  input: MemoryInput,
+  lease: { readonly until: string; readonly at: number | undefined },
+  readAt: number | undefined,
+): void {
+  const now = input.clock.now();
+  const held = leaseHolds(memory, now);
+  beaten(memory, input, lease.until, lease.at ?? now);
+  if (!held) {
+    memory.brokenAt = now;
+    return;
+  }
+  const { brokenAt } = memory;
+  if (readAt === undefined || (brokenAt !== undefined && readAt - brokenAt < BEAT_RETRY_MS)) return;
+  memory.brokenAt = undefined;
+  memory.proof = { at: readAt, leaseEnd: memory.leaseEnd };
+}
+
+export function markLost(memory: Memory): void {
+  memory.status = 'lost';
+  memory.proof = undefined;
+}
+
+export function applied(
+  memory: Memory,
+  input: MemoryInput,
+  step: Step,
+  readAt?: number,
+): BeatResult {
   const { result } = step;
+  memory.proof = undefined;
   if (result.kind === 'beaten') {
-    beaten(memory, input, result.leaseUntil);
+    renewed(memory, input, { until: result.leaseUntil, at: step.at }, readAt);
   } else if (result.kind === 'lost') {
-    memory.status = 'lost';
+    markLost(memory);
     abortLoop(memory, 'ownership lost');
   } else if (result.kind === 'unknown') {
     return unknownRead(memory, input, step);
+  } else {
+    memory.stopped = true;
+    abortLoop(memory, 'claim released');
   }
   return result;
 }
 
+function untilNextBeat(memory: Memory, input: MemoryInput): number {
+  const every = input.intervalMs ?? BEAT_EVERY_MS;
+  if (memory.beatenAt === undefined) return every;
+  const rest = memory.beatenAt + every - input.clock.now();
+  return Math.max(0, Math.min(rest, every));
+}
+
+export function beatStands(memory: Memory, input: MemoryInput): boolean {
+  if (memory.status === 'unknown' || memory.beatenAt === undefined) return false;
+  const age = input.clock.now() - memory.beatenAt;
+  return age >= 0 && age < (input.intervalMs ?? BEAT_EVERY_MS);
+}
+
 export function waitOf(memory: Memory, input: MemoryInput): number {
   const now = input.clock.now();
-  if (memory.status !== 'unknown') return input.intervalMs ?? BEAT_EVERY_MS;
+  if (memory.status !== 'unknown') return untilNextBeat(memory, input);
   if (!ownerWaits(memory.failed)) {
     return retryWait({ base: BEAT_RETRY_MS, now, leaseEnd: memory.leaseEnd });
   }

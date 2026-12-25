@@ -239,7 +239,9 @@
             "RetrySafe",
             "retry"
           ],
+          "packages/schema/src/decode-json.ts": ["decodeJSON"],
           "packages/schema/src/decode.ts": ["Decoder", "decode"],
+          "packages/schema/src/encode-json.ts": ["encodeJSON"],
           "packages/schema/src/encode.ts": ["Encoder", "codec", "encode"],
           "packages/schema/src/json-schema.ts": ["jsonSchema"],
           "packages/schema/src/parse-error.ts": ["ParseError", "formatIssues"],
@@ -461,6 +463,7 @@
         "ze-factory/apps/cli/src/**/*.ts",
         "ze-factory/apps/factory-board/src/**/*.ts",
         "ze-factory/apps/registry/src/**/*.ts",
+        "ze-factory/apps/session-check/src/**/*.ts",
         "ze-factory/apps/tap-bridge/src/**/*.ts",
         "ze-factory/apps/worker-report/src/**/*.ts",
         "ze-factory/contracts/harness/src/**/*.ts",

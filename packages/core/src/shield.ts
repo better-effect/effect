@@ -18,6 +18,10 @@ function forwardEnding<A, E>(ctx: RunContext | undefined, outcome: Result<A, E>)
   }
 }
 
+/**
+ * Runs an op to its end without passing it the abort signal of the caller.
+ * @see https://better-effect.dev/api/core/shield
+ */
 export function shield<A, E, R>(target: Op<A, E, R>): NoInfer<Op<A, E, R>> {
   return async (deps: R, ctx?: RunContext): Promise<OpResult<A, E>> => {
     const caller = ctx?.signal;
