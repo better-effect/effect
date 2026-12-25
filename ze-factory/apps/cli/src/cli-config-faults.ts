@@ -1,4 +1,4 @@
-import { isArray, isNumber } from '@better-effect/kernel/guards';
+import { isArray, isBoolean, isNumber } from '@better-effect/kernel/guards';
 import { FAULTS_OFF } from '@better-effect/zf-model';
 import type { FaultsConfig } from '@better-effect/zf-model';
 import { sectionRecordIn } from './cli-config-section.ts';
@@ -6,6 +6,7 @@ import { wholeIn } from './cli-config-tuning.ts';
 
 const KEY = 'faults';
 const WAITS_KEY = 'retryWaitsSeconds';
+const KEEP_KEY = 'keepMainOutputs';
 
 function waitsIn(source: Record<string, unknown>, problems: string[]): readonly number[] {
   if (!Object.hasOwn(source, WAITS_KEY)) return FAULTS_OFF.retryWaitsSeconds;
@@ -17,6 +18,14 @@ function waitsIn(source: Record<string, unknown>, problems: string[]): readonly 
     waits.every((wait) => Number.isInteger(wait) && wait >= 0);
   if (!valid) problems.push(`${KEY}.${WAITS_KEY}`);
   return valid ? waits : FAULTS_OFF.retryWaitsSeconds;
+}
+
+function keepIn(source: Record<string, unknown>, problems: string[]): boolean {
+  if (!Object.hasOwn(source, KEEP_KEY)) return false;
+  const found = source[KEEP_KEY];
+  if (isBoolean(found)) return found;
+  problems.push(`${KEY}.${KEEP_KEY}`);
+  return false;
 }
 
 function sectionOf(source: Record<string, unknown>, problems: string[]): FaultsConfig {
@@ -31,6 +40,7 @@ function sectionOf(source: Record<string, unknown>, problems: string[]): FaultsC
     requeues: whole('requeues', 0),
     requeueSeconds: whole('requeueSeconds', 1),
     generateTries: whole('generateTries', 0),
+    keepMainOutputs: keepIn(source, problems),
   };
 }
 

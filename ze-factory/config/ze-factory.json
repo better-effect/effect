@@ -65,6 +65,7 @@
     "minFreeGb": 40
   },
   "flow": { "maxOpenPrs": 0, "softOpenPrs": 0, "planBuffer": 0 },
+  "stall": { "afterMinutes": 10, "maxRuns": 2 },
   "jobTasks": {
     "sweep": "ai-sdlc/tasks/run-a-sweep.md",
     "watch": "ai-sdlc/tasks/watch-the-team.md",
@@ -194,6 +195,7 @@
       ]
     }
   },
+  "gateJudge": { "exact": true },
   "healMainClone": false,
   "sandboxWorkOrders": false,
   "permissionPrompts": { "graceSeconds": 0 },
@@ -201,9 +203,9 @@
     "lazyRoomHarnesses": ["claude", "grok"],
     "prepareSteps": { "code-review": [], "red-review": ["install", "build-lint"] }
   },
-  "warmStart": { "enabled": true, "harnesses": ["claude", "grok"] },
+  "warmStart": { "enabled": true, "harnesses": ["claude", "grok"], "reviewTrees": true },
   "profiles": { "harnesses": [] },
-  "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true },
+  "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true, "unstaffedMinutes": 30 },
   "claimWalk": { "freshReads": 40, "queueWaitMinutes": 5 },
   "finishTail": { "detach": true, "scratches": true },
   "finish": { "holdSlot": false, "poolSize": 6 },
@@ -212,7 +214,8 @@
     "retryWaitsSeconds": [2, 10, 30],
     "requeues": 3,
     "requeueSeconds": 60,
-    "generateTries": 3
+    "generateTries": 3,
+    "keepMainOutputs": true
   },
   "cleanup": { "removeMerged": true },
   "startChecks": { "limitSeconds": 60, "fetchSeconds": 180, "telemetrySeconds": 90, "retries": 1 },
@@ -302,5 +305,6 @@
     "mergedBranches": [],
     "mergedBranchDays": 7
   },
-  "intake": { "runnerTakes": true, "skipIdlePass": true }
+  "intake": { "runnerTakes": true, "skipIdlePass": true },
+  "jobs": { "fromAnswer": true }
 }
