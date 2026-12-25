@@ -15,6 +15,7 @@ import { filterCheck, filterParts } from './migrate-schema/filter.ts';
 import { collectFormatters, isIssueRead } from './migrate-schema/formatter.ts';
 import type { Formatter } from './migrate-schema/formatter.ts';
 import { isInsideModelClass, isModelClass } from './migrate-schema/model-class.ts';
+import { siblingRewrite } from './migrate-schema/model-siblings.ts';
 import {
   SYNC_DECODE_MEMBERS,
   TRANSFORM_MEMBERS,
@@ -69,7 +70,18 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
         context.report({ node, messageId });
       };
       const noteModelClass = (node: NodeRecord): void => {
-        if (isHostNode(node)) context.report({ node, messageId: 'fallbackModelClass' });
+        if (!isHostNode(node)) return;
+        const rewrite = siblingRewrite(context.sourceCode, node, bindings);
+        if (rewrite === undefined) {
+          context.report({ node, messageId: 'fallbackModelClass' });
+          return;
+        }
+        const [start, end] = rewrite.range;
+        context.report({
+          node,
+          messageId: 'autoModelClass',
+          fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], rewrite.text),
+        });
       };
 
       const annotatePrimitive = (chain: Chain, annotation: Annotation): void => {
