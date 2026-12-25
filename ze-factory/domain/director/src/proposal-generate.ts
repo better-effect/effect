@@ -144,9 +144,10 @@ function generated(a: ActInput, held: Held, one: OneGenerator): Op<Made, StateEr
 }
 
 export interface GenerateInput extends UpkeepInput {
+  readonly batch?: boolean;
   readonly failedTasks?: readonly string[];
   readonly fresh?: boolean;
-  readonly batch?: boolean;
+  readonly beside?: Op<void>;
 }
 
 function runsOf(a: ActInput, input: GenerateInput): Op<readonly GeneratorRun[]> {
@@ -331,6 +332,17 @@ function wholeBatch(a: ActInput, path: string, all: AllMade): Op<Regenerated> {
   });
 }
 
+function settledAll(
+  a: ActInput,
+  work: { readonly path: string; readonly batch: boolean },
+  all: AllMade,
+): Op<Regenerated> {
+  return op('generated-settled')(async (inner) => {
+    if (work.batch) return inner.use(wholeBatch(a, work.path, all));
+    return all.end ?? { kind: 'done', written: all.written, notes: all.notes };
+  });
+}
+
 export function regenerated(
   a: ActInput,
   held: Held,
@@ -345,13 +357,12 @@ export function regenerated(
     if (runs.length === 0) return { kind: 'done', written: [], notes: kept.notes };
     const status = await inner.use(attempt(d.git.status(path)));
     if (status.kind !== 'ok') return FAILED;
+    if (input.beside !== undefined) await inner.use(input.beside);
     const source = await inner.use(sourcesFor(a, input, runs));
     const work = { path, runs, source, before: status.value, fresh, batch };
     const all = await inner.use(madeAll(a, held, work));
     const notes = [...kept.notes, ...all.notes];
-    const made: Regenerated = batch
-      ? await inner.use(wholeBatch(a, path, { ...all, notes }))
-      : (all.end ?? { kind: 'done', written: all.written, notes });
+    const made = await inner.use(settledAll(a, work, { ...all, notes }));
     if (made.kind === 'done' && made.written.length > 0) {
       d.log.event({
         slot: held.slot.slot,
