@@ -57,7 +57,6 @@ export {
   candidates,
   claimRef,
   closesLineOf,
-  CODE_QUEUE_LIMIT,
   DEFAULT_LEASE_MS,
   DEFAULT_LIMIT,
   DEFAULT_PRIORITY,
@@ -68,7 +67,6 @@ export {
   OWN_HINT,
   STALE_HINT,
   UNMOVED_HINT,
-  PLAN_REVIEW_LIMIT,
   PRIORITY_ORDER,
   pullsByIssue,
   REVIEW_STATES,
@@ -79,6 +77,7 @@ export {
   WAIT_LABEL,
   WORK_STATES,
 } from './model.ts';
+export { heldLimitsFromFile, heldLimitsOfText } from './limits-file.ts';
 export { modelsSetupOf, sameVendorReviewersFromFile, vendorRulesFromFile } from './models-file.ts';
 export type { ModelsSetup } from './models-file.ts';
 export {

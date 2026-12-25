@@ -9,6 +9,8 @@ import { INPUTS_FOLDER } from './inputs.ts';
 import type { InputFile } from './inputs.ts';
 
 export const CONFLICT_FILE = 'main-conflicts.md';
+export const MAIN_CONFLICT_PATH = `${INPUTS_FOLDER}/${CONFLICT_FILE}`;
+export const MAIN_CLEARED_CAUSE = 'environment: the conflict with main is cleared';
 export const MAIN_SIDE_FOLDER = 'main-side';
 export const MAIN_SIDES_MAX = 40;
 const NAMES_LIMIT = 10;
@@ -24,8 +26,16 @@ const STEPS: readonly string[] = Object.freeze([
   '4. A file that main deleted: do not edit it. Name it in `remove` of your `change`. Find the new place of its code on main and put your change there.',
   '5. A frozen test in green: change nothing in it. Go on as `ai-sdlc/responsibilities/green/dispute-a-frozen-test.md` says.',
   '',
+]);
+const NEXT_RUN: readonly string[] = Object.freeze([
   'Send the files with the `change` of your result. The next run of this item merges main before it starts.',
-  'When a step needs the code of main now, send the `change` with `needs-input` first. In the result after it, end with the outcome `failed`, the reason `stopped` and the cause `environment: the conflict with main is cleared, the next run merges main`. The worktree stays for the next run, and the item gets no failed try.',
+  `When a step needs the code of main now, send the \`change\` with \`needs-input\` first. In the result after it, end with the outcome \`failed\`, the reason \`stopped\` and the cause \`${MAIN_CLEARED_CAUSE}, the next run merges main\`. The worktree stays for the next run, and the item gets no failed try.`,
+]);
+const IN_RUN: readonly string[] = Object.freeze([
+  'Send the files with the `change` of your result. When git then finds no conflict, the agent-director merges main into your worktree in this same run, before the checks. The next follow-up names the new head.',
+  `When a step needs the code of main now, send the \`change\` with \`needs-input\` first, and go on after the follow-up. Do not end the run for the merge. When no follow-up says that main is merged and you can do no more work, end with the outcome \`failed\`, the reason \`stopped\` and the cause \`${MAIN_CLEARED_CAUSE}, the next run merges main\`. The agent-director then tries the merge again before it ends the run.`,
+]);
+const LAST_STEPS: readonly string[] = Object.freeze([
   'When your change must be on a line that main changed, the conflict cannot be cleared this way. Do the work that does not need main. When no such work is left, end with the outcome `blocked`, name the file and the line in `cause`, and add the record of a blocked case.',
 ]);
 
@@ -37,6 +47,7 @@ type Side =
 export interface ConflictContext {
   readonly git: Pick<GitPort, 'revParse' | 'showFile'>;
   readonly files: Pick<RunFiles, 'writeText'>;
+  readonly mergeInRun?: boolean;
 }
 
 function isInside(file: string): boolean {
@@ -94,6 +105,8 @@ export function mainConflictInputs(
       '# Your branch conflicts with main',
       '',
       ...STEPS,
+      ...(context.mergeInRun === true ? IN_RUN : NEXT_RUN),
+      ...LAST_STEPS,
       '',
       '## The files',
       '',

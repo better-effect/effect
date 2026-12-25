@@ -17,6 +17,7 @@ export interface ChainInput {
   readonly board: Board;
   readonly blockers: (issue: number) => readonly Blocker[] | undefined;
   readonly cooling: (line: { readonly number: number; readonly state: string }) => boolean;
+  readonly throughUnstaged?: boolean;
 }
 
 export interface ChainRoot {
@@ -54,12 +55,14 @@ function ownCode(input: ChainInput, item: Labelled): RootCode | undefined {
 
 function holdOn(input: ChainInput, item: Labelled, issue: Issue | undefined): Hold {
   const own = ownCode(input, item);
-  if (own !== undefined) return { kind: 'root', code: own };
-  if (issue === undefined || issue.blockedBy === 0) return { kind: 'root', code: 'in-stage' };
+  const passes = own === 'no-stage' && input.throughUnstaged === true;
+  if (own !== undefined && !passes) return { kind: 'root', code: own };
+  const code = own ?? 'in-stage';
+  if (issue === undefined || issue.blockedBy === 0) return { kind: 'root', code };
   const read = input.blockers(item.number);
   if (read === undefined) return { kind: 'root', code: 'blockers-unread' };
   const by = read.filter((blocker) => blocker.open && !isModelDecision(blocker));
-  return by.length === 0 ? { kind: 'root', code: 'in-stage' } : { kind: 'blocked', by };
+  return by.length === 0 ? { kind: 'root', code } : { kind: 'blocked', by };
 }
 
 function reasonOf(hold: Hold): HoldCode {
@@ -95,6 +98,14 @@ function rootsUnder(
 
 function byHolds(left: ChainRoot, right: ChainRoot): number {
   return left.holds === right.holds ? left.issue - right.issue : right.holds - left.holds;
+}
+
+export function blockerRootsOf(
+  board: Pick<Board, 'pulls'>,
+  roots: readonly ChainRoot[],
+): readonly ChainRoot[] {
+  const pulls = pullsByIssue(board.pulls);
+  return roots.filter(({ issue, holds }) => holds > Number(pulls.has(issue)));
 }
 
 export function flowChainOf(input: ChainInput): FlowChain {

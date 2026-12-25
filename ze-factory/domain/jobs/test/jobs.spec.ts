@@ -4,7 +4,7 @@ import { jobRef, leaseSelfOf } from '../src/job-lease.ts';
 import { endPass } from '../src/job-pass.ts';
 import { takeLease } from '../src/job-take.ts';
 import { dueJobs, jobIntervals, jobMemory, passLimitMs, tickJobs } from '../src/jobs.ts';
-import { isoOf } from '@better-effect/zf-model';
+import { NO_LIMIT, isoOf } from '@better-effect/zf-model';
 import type { DirectorState, JobName, SlotRecord } from '@better-effect/zf-model';
 import {
   sampleIssue,
@@ -700,6 +700,16 @@ describe('jobs: unit tests generated from this BDD description: Feature: the age
     expect(rig.sim.sends).toHaveLength(1);
     expect(rig.memory.running.size).toBe(0);
     expect(jobMemory().running.size).toBe(0);
+  });
+
+  it('[JOB-60] with no limit a job slot rests when one cause of a failed pass comes back, after two sends (valid)', async () => {
+    const { world, node, rig } = one('sweep', { passMs: MINUTE });
+    const open = { ...rig, ports: { ...rig.ports, failedPasses: NO_LIMIT } };
+    rig.sim.result = 'failed';
+    await runFor(world, [open], 20 * MINUTE);
+    expect(rig.sim.sends).toHaveLength(2);
+    expect(slotOf(node).session.state).toBe('needs-person');
+    expect(node.cell.get().holds?.[0]?.evidence).toContain('came back with no good pass between');
   });
 
   it('[JOB-37] the failed passes that trip a slot are the number of the ports: 2 failed passes trip it after two sends and the default of 3 does not (valid, exceptional)', async () => {

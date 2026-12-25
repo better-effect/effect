@@ -833,17 +833,26 @@ export declare function allSettled<A, E, R>(
   options?: AllOptions,
 ): Op<Result<A, E>[], never, R>;
 
+export interface RaceOptions {
+  readonly startLazily?: boolean;
+}
+
 /**
  * First to settle wins, success or typed failure, like `Promise.race` (decided 30 Nov, DL-59:
  * `race` keeps the JavaScript meaning and `any` is exported next to it). The losers are
- * aborted and awaited before `race` ends. Ops are started in order; once the race is
- * decided, ops not yet started never start. An empty input is a defect (`RangeError`).
+ * aborted and awaited before `race` ends. Ops are started in order, an array in one
+ * synchronous pass; a race that the caller aborts during the start pass starts no further
+ * op. An empty input is a defect (`RangeError`).
  * Effect's `race` waits for the first success: the migration writes `any` for it (DL-56).
  */
 export declare function race<const T extends readonly AnyOp[]>(
   ops: T,
+  options?: RaceOptions,
 ): Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>;
-export declare function race<A, E, R>(ops: Iterable<Op<A, E, R>>): Op<A, E, R>;
+export declare function race<A, E, R>(
+  ops: Iterable<Op<A, E, R>>,
+  options?: RaceOptions,
+): Op<A, E, R>;
 
 /**
  * First success wins, like `Promise.any`; a typed failure does not end the race. The losers
