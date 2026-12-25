@@ -1,3 +1,5 @@
+export { DEFAULT_BATCH_WINDOW, DEFAULT_MAX_BATCH, batch } from './batch.ts';
+export type { BatchLoader, BatchOptions, BatchResult, LoaderContext } from './batch.ts';
 export { DEFAULT_MEMO_CAPACITY, DEFAULT_MEMO_IN_FLIGHT, memo } from './memo.ts';
 export type {
   BaseMemoOptions,

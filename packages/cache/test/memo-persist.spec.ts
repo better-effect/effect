@@ -229,11 +229,14 @@ describe('cache/memo-persist', () => {
     },
   );
 
-  it('[MPR-18] the entry has the same three runtime keys [regression]', async () => {
+  it('[MPR-18] the entry has exactly its runtime keys [regression]', async () => {
     const entry = await import('../src/index.ts');
     expect(Object.keys(entry).toSorted()).toEqual([
+      'DEFAULT_BATCH_WINDOW',
+      'DEFAULT_MAX_BATCH',
       'DEFAULT_MEMO_CAPACITY',
       'DEFAULT_MEMO_IN_FLIGHT',
+      'batch',
       'memo',
     ]);
   });

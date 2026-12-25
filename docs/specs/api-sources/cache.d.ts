@@ -6,7 +6,7 @@
  * Clean room (ST-46): written from the better-effect design docs and behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 2 (proposed budget 12, Q-API-schedule-04). Type-only exports: 12.
+ * Runtime exports: 4 (proposed budget 12, Q-API-schedule-04). Type-only exports: 13.
  * Keyed resources with leases (upstream ScopedCache) live in `@better-effect/wire` `keyed` (N-C09-04).
  */
 import type { Clock, Op, Result, RunOptions } from "./core.js";
@@ -160,30 +160,39 @@ export declare function memo<Args extends readonly [] | readonly [key: MemoKey],
  * array (a whole-batch typed failure is `err(e)`), which is also what `run` resolves to for an
  * op that yields that array, so that `run(loadOp(keys), deps, { signal })` is a loader as it
  * stands (DL-27, DL-62: one result type). For the wrapped form: `failure` is the whole-batch
- * typed failure; `defect` ends every waiting call with that defect (same object); `aborted` is
- * treated as the loader's abort. A per-key result of kind `defect` or `aborted` ends that
- * key's callers the same way (⚑ D-49 / Q-C11-02; the wrapped form is ⚑ Q-API-cache-01).
+ * typed failure. In both forms, a `defect` ends the callers that it answers with the same defect
+ * (same object). An `aborted` result, while the shared signal is not aborted, ends them as
+ * `defect` with the abort reason (⚑ Q-API-cache-08). The per-key form is ⚑ D-49 / Q-C11-02; the
+ * wrapped form is ⚑ Q-API-cache-01.
  */
 export type BatchResult<V, E> =
   | readonly Result<V, E>[]
   | Result<readonly Result<V, E>[], E>;
 
-/**
- * What a loader is told about the call that opened its window: that call's run context without
- * its signal (the loader gets the shared signal separately). Fields that other packages add to
- * `RunOptions` travel with it, such as `otelContext` from `@better-effect/opentelemetry`, so
- * `run(withSpan('users.batch', load(keys)), deps, { ...ctx, signal })` parents the loader's span under
- * the first caller's span on every runtime. Later callers in the same window do not change it.
- * ⚑ Q-API-cache-10 (new, consistency pass 29 Nov; recommended, not decided).
- */
-export type LoaderContext = Omit<RunOptions, "signal">;
+/** Default of `maxBatch`: no limit on the keys of one loader call. */
+export declare const DEFAULT_MAX_BATCH: number;
+
+/** Default of `window` in ms: one macrotask turn. */
+export declare const DEFAULT_BATCH_WINDOW = 0;
 
 /**
- * The loader: a plain function of the keys, one shared signal and the opening call's context,
- * built where its deps are known (inside a `wire` factory) (⚑ D-49 / Q-C11-02, Q-C20-02).
- * A loader written with two parameters fits as well.
+ * What a loader gets next to its keys, in one object (DL-348): the shared signal of the loader
+ * call, and the clock and random source of the call that opened the window. It fits the third
+ * argument of `run`, so `run(load(keys), deps, context)` works as it stands. Later callers in
+ * the same window do not change it (⚑ Q-API-cache-10).
  */
-export type BatchLoader<K, V, E> = (keys: readonly K[], signal: AbortSignal, ctx: LoaderContext) => PromiseLike<BatchResult<V, E>>;
+export interface LoaderContext {
+  readonly signal: AbortSignal;
+  readonly clock?: Clock;
+  readonly random?: () => number;
+}
+
+/**
+ * The loader: a plain function of the keys and one context object that holds the shared signal
+ * (DL-348), built where its deps are known (inside a `wire` factory) (⚑ D-49 / Q-C11-02, Q-C20-02).
+ * A loader that needs no context leaves the second parameter out.
+ */
+export type BatchLoader<K, V, E> = (keys: readonly K[], context: LoaderContext) => PromiseLike<BatchResult<V, E>>;
 
 /** Options of `batch`. */
 export interface BatchOptions<K> {
