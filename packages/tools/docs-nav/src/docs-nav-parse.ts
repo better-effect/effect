@@ -33,6 +33,8 @@ const V3_PREFIX = 'web/content/docs/v3/';
 const BLOG_HEADER = '| Path | Disposition | Target | Reason |';
 const HEADING: Readonly<RegExp> = Object.freeze(/^# (.+?) → better-effect[ \t]*$/m);
 const LAST_EXTENSION: Readonly<RegExp> = Object.freeze(/\.[^./]+$/);
+const DELIMITER_CELL: Readonly<RegExp> = Object.freeze(/^:?-+:?$/);
+const BLOG_COLUMNS = 4;
 const MARKDOWN_SUFFIX = '.md';
 
 export type Outcome<A> = Ok<A> | Err<DocsNavError>;
@@ -97,15 +99,23 @@ function blogPage(path: string): SourcePage {
   return { slug, title: slug.slice(slug.lastIndexOf('/') + 1), source: `${BLOG_ROOT}${path}` };
 }
 
+const isBlogHeader = (line: string | undefined): boolean => line?.trim() === BLOG_HEADER;
+
+function isDelimiterRow(line: string): boolean {
+  const cells = splitRow(line);
+  return cells.length === BLOG_COLUMNS && cells.every((cell) => DELIMITER_CELL.test(cell));
+}
+
 function parseBlog(text: string): Parsed<readonly SourcePage[]> {
   const pages: SourcePage[] = [];
+  const lines = text.split('\n');
   let inTable = false;
-  for (const line of text.split('\n')) {
-    if (line.trim() === BLOG_HEADER) {
+  for (const [index, line] of lines.entries()) {
+    if (isBlogHeader(line)) {
       inTable = true;
     } else if (inTable && !line.startsWith('|')) {
       inTable = false;
-    } else if (inTable && !line.startsWith('|--')) {
+    } else if (inTable && !(isBlogHeader(lines[index - 1]) && isDelimiterRow(line))) {
       const cells = splitRow(line);
       const path = (cells[0] ?? '').replace(/^`+/, '').replace(/`+$/, '').trim();
       if (path === '') {
@@ -199,12 +209,12 @@ export function parseTitles(text: string): Parsed<Readonly<Record<string, string
   const parsed = parseJsonSync(text, 'nav-titles.json');
   if (parsed.kind !== 'ok') return failure('nav-titles.json is not valid JSON');
   const entries = isRecord(parsed.value) ? Object.entries(parsed.value) : [];
-  const titles: Record<string, string> = {};
+  const titles: (readonly [string, string])[] = [];
   for (const [slug, title] of entries) {
     if (typeof title !== 'string') return failure(`nav-titles.json: ${slug} is not a title string`);
-    titles[slug] = title;
+    titles.push([slug, title]);
   }
   return isRecord(parsed.value)
-    ? ok(titles)
+    ? ok(Object.fromEntries(titles))
     : failure('nav-titles.json must map a slug to a title string');
 }

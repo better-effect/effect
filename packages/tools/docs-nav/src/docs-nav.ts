@@ -228,11 +228,14 @@ function runCheck(cwd: string, paths: NavPaths): number {
   return found.value.length === 0 ? EXIT_CLEAN : EXIT_FINDINGS;
 }
 
+const isFolder = (value: string | undefined): value is string =>
+  value !== undefined && value !== '';
+
 function parseOptions(args: readonly string[]): Options | undefined {
   const bundles = takeOption(args, BUNDLES_OPTION);
   const site = takeOption(bundles.rest, SITE_OPTION);
   const [flag, ...extra] = site.rest;
-  if (bundles.value === undefined || site.value === undefined) return undefined;
+  if (!isFolder(bundles.value) || !isFolder(site.value)) return undefined;
   if (extra.length > 0 || (flag !== undefined && flag !== WRITE_FLAG)) return undefined;
   return { paths: { bundles: bundles.value, site: site.value }, write: flag === WRITE_FLAG };
 }
