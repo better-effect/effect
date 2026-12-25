@@ -27,6 +27,12 @@ import type { Bindings } from './model.ts';
 
 const SIBLING_SUFFIXES: readonly string[] = Object.freeze(['Insert', 'Update', 'Json']);
 
+const TYPE_USE_PARENTS: ReadonlySet<unknown> = new Set([
+  'TSTypeReference',
+  'TSInterfaceHeritage',
+  'TSClassImplements',
+]);
+
 interface ModelClass {
   readonly name: string;
   readonly declaration: NodeRecord;
@@ -115,7 +121,7 @@ function modelClassAt(member: NodeRecord): ModelClass | undefined {
 
 function isKeptUse(identifier: unknown, bindings: Bindings): boolean {
   const parent = isRecord(identifier) ? parentOf(identifier) : undefined;
-  if (parent?.['type'] === 'TSTypeReference') return true;
+  if (TYPE_USE_PARENTS.has(parent?.['type'])) return true;
   return (
     parent?.['type'] === 'CallExpression' &&
     parent['callee'] !== identifier &&
