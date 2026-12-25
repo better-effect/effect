@@ -19,12 +19,12 @@ export const UNNAMED_OP = 'an op without a name';
 
 type ContextMember = 'fail' | 'use';
 
-const MEMBERS: readonly ContextMember[] = ['fail', 'use'];
+const MEMBERS: readonly ContextMember[] = Object.freeze(['fail', 'use']);
 
-const MESSAGE_IDS: Readonly<Record<ContextMember, 'foreignFail' | 'foreignUse'>> = {
+const MESSAGE_IDS: Readonly<Record<ContextMember, 'foreignFail' | 'foreignUse'>> = Object.freeze({
   fail: 'foreignFail',
   use: 'foreignUse',
-};
+});
 
 interface ForeignCall {
   readonly outer: NodeRecord;
