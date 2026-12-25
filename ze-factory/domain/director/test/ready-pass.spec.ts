@@ -93,7 +93,7 @@ function writes(rig: Rig): readonly string[] {
     .filter((method) => /post|label|createRef|deleteRef|edit|close/iu.test(method));
 }
 
-describe('ready pass: unit tests generated from this BDD description: Given a ready buffer config, a team and a board of items, When the pass runs beside the slots, Then it fills the buffer to its size with several items at once and writes nothing to the tracker, it reads no board when the buffer is full, it refreshes the items when main moves or when they are half as old as the limit, it drops an item that a slot runs or that left the list, it holds on a low GitHub budget or a rate limit, a failed fill is not tried again at once, and a claim takes an item once and tells the saved time', () => {
+describe('ready pass: unit tests generated from this BDD description: Given a ready buffer config, a team and a board of items, When the pass runs beside the slots, Then it fills the buffer to its size with several items at once and writes nothing to the tracker, it reads no board when the buffer is full, it refreshes the items when main moves or when they are half as old as the limit, it drops an item that a slot runs or that left the list, it holds on a low GitHub budget or a rate limit, also when the budget gets low during the pass, a failed fill is not tried again at once, and a claim takes an item once and tells the saved time', () => {
   it('[RDP-01] the first pass fills the buffer to its size, two at a time, and writes nothing to the tracker (valid)', async () => {
     const rig = rigOf();
     const { report, memory } = await pass(rig);
@@ -185,6 +185,61 @@ describe('ready pass: unit tests generated from this BDD description: Given a re
     await pass(rig, memory, 1000);
     expect(rig.r.reads.count).toBe(0);
     expect(events(rig, 'ready-held')).toStrictEqual([{ why: 'github-budget', level: 0 }]);
+  });
+
+  it('[RDP-14] a full buffer refreshes nothing while the budget is low, keeps its items, and refreshes them when the budget is back (exceptional)', async () => {
+    const head = { sha: MAIN };
+    const budget = { low: false };
+    const rig = rigOf({ main: () => head.sha, low: () => budget.low });
+    const { memory } = await pass(rig);
+    head.sha = MOVED;
+    budget.low = true;
+    const held = await pass(rig, memory, maxAgeMsOf(ON));
+    expect(held.report).toStrictEqual({ made: 0, refreshed: 0, dropped: 0, level: 2 });
+    expect(rig.asks).toHaveLength(2);
+    expect(rig.r.reads.count).toBe(1);
+    budget.low = false;
+    expect((await pass(rig, memory, maxAgeMsOf(ON))).report.refreshed).toBe(2);
+  });
+
+  it('[RDP-15] a budget that gets low during the refresh stops the items that wait and keeps them (exceptional)', async () => {
+    const head = { sha: MAIN };
+    const budget = { low: false };
+    const rig = rigOf({
+      config: { ...ON, parallel: 1 },
+      main: () => head.sha,
+      low: () => budget.low,
+      fill: () => {
+        budget.low = head.sha === MOVED;
+        return FILLED;
+      },
+    });
+    const { memory } = await pass(rig);
+    head.sha = MOVED;
+    const { report } = await pass(rig, memory, 1000);
+    expect(report).toStrictEqual({ made: 0, refreshed: 1, dropped: 0, level: 2 });
+    expect(rig.asks).toHaveLength(3);
+    expect(events(rig, 'ready-dropped')).toStrictEqual([]);
+  });
+
+  it('[RDP-16] a new item whose read fails on a low budget goes with no skip time, and the next item is not read (exceptional)', async () => {
+    const budget = { low: false };
+    const rig = rigOf({
+      config: { ...ON, parallel: 1 },
+      low: () => budget.low,
+      fill: () => {
+        budget.low = true;
+        return { kind: 'failed', why: 'issue: budget' };
+      },
+    });
+    const { memory } = await pass(rig);
+    expect(rig.asks).toHaveLength(1);
+    expect(memory.entries.size).toBe(0);
+    expect(memory.skipUntil.size).toBe(0);
+    expect(events(rig, 'ready-dropped')).toMatchObject([
+      { issue: 7, why: 'the GitHub budget is low' },
+      { issue: 8, why: 'the GitHub budget is low' },
+    ]);
   });
 
   it('[RDP-10] a rate limited board read holds the pass for the breaker time, and another failure does not (exceptional)', async () => {

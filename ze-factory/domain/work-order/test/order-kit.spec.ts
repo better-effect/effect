@@ -94,7 +94,7 @@ function count(b: ReturnType<typeof bed>, method: string): number {
   return b.tracker.calls.filter((call) => call.method === method).length;
 }
 
-describe('order kit: unit tests generated from this BDD description: Given a kit that holds the parts of an order that were read ahead, When a part is asked with its fingerprint, Then a part with the same fingerprint that is not too old is reused with no read, a part with another fingerprint, a part that is too old or a part that failed is read again, no kit reads as before, the saved time counts what ran in parallel once, and filling a kit reads only, runs the base check once in the main clone, leaves no file and stops on an abort', () => {
+describe('order kit: unit tests generated from this BDD description: Given a kit that holds the parts of an order that were read ahead, When a part is asked with its fingerprint, Then a part with the same fingerprint that is not too old is reused with no read, a part with another fingerprint, a part that is too old or a part that failed is read again, no kit reads as before, the saved time counts what ran in parallel once, and filling a kit reads only, runs the base check once in the main clone as a job of the heavy queue whose wait is not counted, leaves no file and stops on an abort', () => {
   it('[ORK-01] the same fingerprint is read once, and another fingerprint reads that part again (valid)', async () => {
     const kit = newKit(() => 1000, MAX_AGE);
     const calls: string[] = [];
@@ -179,6 +179,26 @@ describe('order kit: unit tests generated from this BDD description: Given a kit
       'baseCheck',
       'diff',
     ]);
+  });
+
+  it('[ORK-08] the base check of a fill asks for the heavy queue, and the wait there is not part of its time (valid, exceptional)', async () => {
+    const b = bed();
+    const kit = newKit(b.now, MAX_AGE);
+    await run(fillKit(b.context, ASK, kit));
+    expect(b.exec.calls[0]?.heavy).toBe(true);
+    const time = { now: 0 };
+    const slow = newKit(() => time.now, MAX_AGE);
+    slow.waited.ms = 500;
+    const waits = (waitMs: number, tookMs: number): Op<string> =>
+      op('waited-read')(async () => {
+        slow.waited.ms += waitMs;
+        time.now += tookMs;
+        return Promise.resolve('text');
+      });
+    const good = (): boolean => true;
+    await run(fromKit(slow, { part: 'history', print: 'a', good, make: waits(9000, 10_000) }));
+    await run(fromKit(slow, { part: 'planChanges', print: 'a', good, make: waits(50, 20) }));
+    expect(slow.uses.map((use) => use.ms)).toStrictEqual([1000, 0]);
   });
 
   it('[ORK-07] an unreadable issue ends as failed with the reason, and an abort ends as stopped with no base check (exceptional)', async () => {

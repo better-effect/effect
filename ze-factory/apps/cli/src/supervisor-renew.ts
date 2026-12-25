@@ -2,6 +2,7 @@ import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
+import { SPAWN_FAILED } from '@better-effect/zf-host-node';
 import type { ChildEnd } from '@better-effect/zf-host-node';
 import {
   BAD_COMMIT_VARIABLE,
@@ -157,11 +158,12 @@ function loadProblem(input: RenewInput): Op<string | undefined> {
   });
 }
 
-function launch(input: RenewInput, first: string, next: NextSupervisor): Op<number> {
+function launch(input: RenewInput, first: string, next: NextSupervisor): Op<number | undefined> {
   return op('supervisor-launch')(async (ctx) => {
     let text = first;
     while (!next.personStopped()) {
       const end = await ctx.use(next.start({ ...ownEnv(input.env), [HANDOVER_VARIABLE]: text }));
+      if (end.signal === SPAWN_FAILED) return undefined;
       if (end.code !== EXIT.renew) return end.code ?? EXIT.check;
       const read = await ctx.use(settle(input.file.read()));
       text = (read.kind === 'ok' ? read.value : undefined) ?? '';
@@ -184,7 +186,13 @@ export function renewer(
         return undefined;
       }
       const text = JSON.stringify({ ...place, heal: input.heal });
-      if (!input.launched()) return ctx.use(launch(input, text, next));
+      if (!input.launched()) {
+        const code = await ctx.use(launch(input, text, next));
+        if (code !== undefined) return code;
+        const why = 'the new supervisor cannot be started';
+        input.event('supervisor-renew-refused', { restart: place.restart, why });
+        return undefined;
+      }
       const written = await ctx.use(settle(input.file.write(text)));
       if (written.kind === 'ok') return EXIT.renew;
       const why = 'the handover file cannot be written';

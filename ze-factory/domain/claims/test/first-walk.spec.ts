@@ -5,8 +5,16 @@ import type { Agent } from '@better-effect/zf-session-host-contract';
 import { PROBE_WIDTH, claimForFreeSlots } from '../src/candidates.ts';
 import type { BoardSource, CandidatePorts } from '../src/candidates.ts';
 import { recoverAll } from '../src/recover.ts';
-import { candidateRig, redIssue, twoSlots } from '../src/testkit/candidate-rig.ts';
+import {
+  candidateRig,
+  claimBody,
+  comment,
+  redIssue,
+  twoSlots,
+} from '../src/testkit/candidate-rig.ts';
 import type { CandidateRig } from '../src/testkit/candidate-rig.ts';
+import { EXPIRED_LEASE, OTHER_RUN } from '../src/testkit/claim-rig.ts';
+import { sampleRun, sampleSlot, sampleState } from '@better-effect/zf-testkit';
 import { recoverWorld, slotName, slotWith } from './support/recover-world.ts';
 
 const FIRST = Object.freeze({ boardAgeMs: 900_000 });
@@ -22,7 +30,7 @@ function asked(r: CandidateRig): { readonly ports: CandidatePorts; readonly asks
   return { ports: { ...r.ports, source }, asks };
 }
 
-describe('first claim walk of a resume: unit tests generated from this BDD description: Given a runner that has just restarted, When its first claim walk runs, Then it asks for a board of the last minutes, claims before the repair of issues with no stage label (CLF-20), a later walk asks for the normal board and repairs (CLF-21), a board that cannot be read claims nothing (CLF-22), the free slots are probed at the same time up to the width (CLF-23), and a recovery that is given the slots with a run leaves a free slot alone (CLF-24)', () => {
+describe('first claim walk of a resume: unit tests generated from this BDD description: Given a runner that has just restarted, When its first claim walk runs, Then it asks for a board of the last minutes, claims before the repair of issues with no stage label (CLF-20), a later walk asks for the normal board and repairs (CLF-21), a board that cannot be read claims nothing (CLF-22), the free slots are probed at the same time up to the width (CLF-23), a recovery that is given the slots with a run leaves a free slot alone (CLF-24), an item that a recovered run of this runner holds is never claimed or taken over (CLF-25), and an item that moved on after an old board was read is not claimed (CLF-26)', () => {
   it('[CLF-20] the first walk takes an old board and claims with no read of an unstaged issue (valid)', async () => {
     const r = candidateRig({ numbers: [7, 8], issues: [redIssue(7), redIssue(8, [])] });
     const { ports, asks } = asked(r);
@@ -93,5 +101,54 @@ describe('first claim walk of a resume: unit tests generated from this BDD descr
     expect(done.kind === 'ok' ? done.value.map((action) => action.slot) : []).toStrictEqual([
       slotName(1),
     ]);
+  });
+
+  it('[CLF-25] a free slot never takes an item that a recovered run of another slot holds, also when the claim marker has expired; with no such run it is taken over (valid, invalid)', async () => {
+    const claimOf = (holds: boolean) => {
+      const busy = sampleSlot({ phase: 'running', run: sampleRun({ issue: 7 }) });
+      const free = sampleSlot({ slot: 'mbp-worker-2', agentId: 'octo/mbp/mbp-worker-2' });
+      return candidateRig({
+        state: sampleState({ slots: holds ? [busy, free] : [free] }),
+        comments: {
+          7: [
+            comment(
+              500,
+              '2026-12-18T08:30:00Z',
+              claimBody({ stage: 'red', run: OTHER_RUN, leaseUntil: EXPIRED_LEASE }),
+            ),
+          ],
+        },
+        refs: ['claim/red-7'],
+      });
+    };
+    const walk = async (r: CandidateRig) => {
+      const done = await run(
+        claimForFreeSlots(r.ports, { now: r.clock.now(), exclude: [], first: FIRST }),
+      );
+      return done.kind === 'ok' ? done.value.claimed.map((each) => each.issue) : undefined;
+    };
+    const held = claimOf(true);
+    expect(await walk(held)).toStrictEqual([]);
+    expect(held.tracker.refs()).toContain('claim/red-7');
+    expect(held.tracker.commentsOf(7)).toHaveLength(1);
+    expect(await walk(claimOf(false))).toStrictEqual([7]);
+  });
+
+  it('[CLF-26] an old board still names an item whose stage moved on: the claim check reads the issue again and claims nothing (exceptional)', async () => {
+    const r = candidateRig({ numbers: [7] });
+    const old = await run(r.ports.source.board(r.clock.now()));
+    const moved = candidateRig({ numbers: [7], issues: [redIssue(7, ['stage:red-review'])] });
+    const source: BoardSource = {
+      board: () => async () => Promise.resolve(old),
+    };
+    const done = await run(
+      claimForFreeSlots(
+        { ...moved.ports, source },
+        { now: moved.clock.now(), exclude: [], first: FIRST },
+      ),
+    );
+    expect(done.kind === 'ok' ? done.value.claimed : undefined).toStrictEqual([]);
+    expect(moved.tracker.refs()).toStrictEqual([]);
+    expect(moved.tracker.calls.some((call) => call.method === 'issue')).toBe(true);
   });
 });

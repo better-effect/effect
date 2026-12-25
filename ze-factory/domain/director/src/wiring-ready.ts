@@ -8,7 +8,7 @@ import { mayOf } from '@better-effect/zf-ports';
 import { markerPrefixesOf } from '@better-effect/zf-process-rules';
 import { runFilesOf } from '@better-effect/zf-state';
 import { fillKit, prepareOrder } from '@better-effect/zf-work-order';
-import type { FillContext, PrepareContext, Prepared } from '@better-effect/zf-work-order';
+import type { FillContext, OrderKit, PrepareContext, Prepared } from '@better-effect/zf-work-order';
 import type { WiringContext } from './loop-context.ts';
 import { noteKit, takeKit } from './ready-adopt.ts';
 import type { AdoptKitPorts } from './ready-adopt.ts';
@@ -20,7 +20,11 @@ import { backgroundPlaceOf } from './wiring-background.ts';
 import { instanceOf } from './wiring-leftovers.ts';
 import { orderConfigOf, orderTimesOf } from './wiring-order-tuning.ts';
 
-function fillContextOf(c: WiringContext, entry: Pick<ReadyEntry, 'issue' | 'flag'>): FillContext {
+function fillContextOf(
+  c: WiringContext,
+  entry: Pick<ReadyEntry, 'issue' | 'flag'>,
+  kit: OrderKit,
+): FillContext {
   const { config, mainClone, repository } = c.plan;
   const { measureMs } = orderTimesOf(c);
   return {
@@ -29,11 +33,17 @@ function fillContextOf(c: WiringContext, entry: Pick<ReadyEntry, 'issue' | 'flag
     exec: queuedExec(
       c.heavy,
       {
-        kind: 'prepare',
+        kind: 'upkeep',
         slot: READY_SLOT,
         issue: entry.issue,
         cancelled: () => entry.flag.aborted,
         background: () => true,
+        beside: true,
+        noteWait: (waitMs) =>
+          op('ready-note-wait')(async () => {
+            kit.waited.ms += waitMs;
+            return Promise.resolve();
+          }),
       },
       c.deps.exec,
     ),
@@ -71,7 +81,7 @@ export function readyPortsOf(c: WiringContext, candidates: CandidatePorts): Read
     log: c.deps.log,
     now,
     runDir: runDirOf(runIDOf(agentIDOf(login(), machine(), READY_SLOT), now())),
-    fill: (entry, ask, kit) => fillKit(fillContextOf(c, entry), ask, kit),
+    fill: (entry, ask, kit) => fillKit(fillContextOf(c, entry, kit), ask, kit),
   };
 }
 

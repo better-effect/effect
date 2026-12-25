@@ -1,5 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
+import { unreachable } from '@better-effect/core';
 import { op, run } from '@better-effect/kernel';
+import { SPAWN_FAILED } from '@better-effect/zf-host-node';
 import { DEFAULT_START, StateError } from '@better-effect/zf-model';
 import type { JSONValue } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
@@ -13,6 +15,10 @@ import {
   settingsOf,
   startsAgain,
 } from '../src/supervisor-renew.ts';
+import type { RenewInput } from '../src/supervisor-renew.ts';
+import type { NextSupervisor } from '../src/supervisor-entry.ts';
+import { supervise } from '../src/supervisor.ts';
+import type { SupervisorPorts } from '../src/supervisor.ts';
 
 const VARIABLE = 'AGENT_DIRECTOR_HANDOVER';
 const PLACE = Object.freeze({ restart: 4, last: { code: 76, signal: null, livedMs: 900_000 } });
@@ -25,6 +31,7 @@ interface Case {
   readonly launched?: boolean;
   readonly writes?: boolean;
   readonly ends?: readonly (number | null)[];
+  readonly signal?: string;
   readonly stopped?: boolean;
   readonly kept?: string;
 }
@@ -75,7 +82,7 @@ async function renewed(given: Case): Promise<Tried> {
         op('fake-start')(async () => {
           tried.envs.push(env);
           const code = ends[tried.envs.length - 1] ?? null;
-          return Promise.resolve({ code, signal: null, livedMs: 1 });
+          return Promise.resolve({ code, signal: given.signal ?? null, livedMs: 1 });
         }),
       personStopped: () => given.stopped ?? false,
     }),
@@ -83,7 +90,28 @@ async function renewed(given: Case): Promise<Tried> {
   return { ...tried, code: result.kind === 'ok' ? result.value : undefined };
 }
 
-describe('renewal of the supervisor: unit tests generated from this BDD description: Given a supervisor whose child ended for newer code, When start.renewSupervisor is on and the new code loads, Then the first supervisor starts a new one with the restart number, the last end and the state of the heal, waits for it and ends with its code, and a later one hands over with a file and code 78; When the code does not load, the setting is off or the file cannot be written, Then the old supervisor goes on; When a child has lost its supervisor and ends for a restart, Then it may become one', () => {
+function renewInput(launched: boolean): Omit<RenewInput, 'event'> {
+  const kept: { text: string | undefined } = { text: undefined };
+  return {
+    env: {},
+    entry: ENTRY,
+    exec: () => op('loads')(async () => Promise.resolve({ code: 0, stdout: '', stderr: '' })),
+    settings: () =>
+      op('settings')(async () => Promise.resolve({ ...DEFAULT_START, renewSupervisor: true })),
+    heal: heal(),
+    file: {
+      read: () => op('read')(async () => Promise.resolve(kept.text)),
+      write: (text) =>
+        op('write')(async () => {
+          kept.text = text;
+          return Promise.resolve();
+        }),
+    },
+    launched: () => launched,
+  };
+}
+
+describe('renewal of the supervisor: unit tests generated from this BDD description: Given a supervisor whose child ended for newer code, When start.renewSupervisor is on and the new code loads, Then the first supervisor starts a new one with the restart number, the last end and the state of the heal, waits for it and ends with its code, and a later one hands over with a file and code 78; When the code does not load, the new supervisor cannot be started, the setting is off or the file cannot be written, Then the old supervisor goes on; When a child has lost its supervisor and ends for a restart, Then it may become one', () => {
   it('[RNW-01] the new code is loaded first, then a new supervisor gets the handover and no mark of the old one, and its code is the end (valid)', async () => {
     const tried = await renewed({ ends: [130] });
     expect(tried.loads).toStrictEqual(['main.ts --help']);
@@ -126,6 +154,63 @@ describe('renewal of the supervisor: unit tests generated from this BDD descript
   it('[RNW-15] a stop of a person starts no new supervisor, and one that a signal killed ends with 1 (exceptional)', async () => {
     expect(await renewed({ stopped: true })).toMatchObject({ envs: [], code: 130 });
     expect((await renewed({ ends: [null] })).code).toBe(1);
+  });
+
+  it('[RNW-16] when the new supervisor cannot be started, the old one goes on and says why; one that a signal killed is not replaced (invalid, exceptional)', async () => {
+    const failed = await renewed({ ends: [null], signal: SPAWN_FAILED });
+    expect(failed.code).toBeUndefined();
+    expect(failed.events).toStrictEqual([
+      {
+        name: 'supervisor-renew-refused',
+        detail: { restart: 4, why: 'the new supervisor cannot be started' },
+      },
+    ]);
+    expect((await renewed({ ends: [null], signal: 'SIGKILL' })).code).toBe(1);
+  });
+
+  it('[RNW-17] over three renewals one supervisor at a time runs a child, because the first one waits and each later one ends before the next starts (valid)', async () => {
+    const live = { count: 0, peak: 0 };
+    const supervisors: SupervisorPorts['start'][] = [];
+    const child =
+      (code: number): SupervisorPorts['start'] =>
+      () =>
+        op('fake-child')(async (ctx) => {
+          live.count += 1;
+          live.peak = Math.max(live.peak, live.count);
+          await ctx.sleep(1);
+          live.count -= 1;
+          return { code, signal: null, livedMs: 1_000_000 };
+        });
+    const supervised = async (code: number, launched: boolean, next?: NextSupervisor['start']) => {
+      const start = child(code);
+      supervisors.push(start);
+      const renew = renewer({ ...renewInput(launched), event: () => undefined });
+      const ended = await run(
+        supervise({
+          start,
+          sleep: () => op('no-wait')(async () => Promise.resolve()),
+          personStopped: () => false,
+          event: () => undefined,
+          renew: (place) =>
+            renew(place, {
+              start: next ?? (() => unreachable('a launched supervisor starts no other one')),
+              personStopped: () => false,
+            }),
+        }),
+      );
+      return ended.kind === 'ok' ? ended.value : null;
+    };
+    const codes = [76, 75, 0];
+    const first = await supervised(76, false, () =>
+      op('launched-supervisor')(async () => ({
+        code: await supervised(codes[supervisors.length - 1] ?? 0, true),
+        signal: null,
+        livedMs: 1,
+      })),
+    );
+    expect(first).toBe(0);
+    expect(supervisors).toHaveLength(4);
+    expect(live).toStrictEqual({ count: 0, peak: 1 });
   });
 
   it('[RNW-05] a broken handover is a restart too, so it never waits for a go; no handover is a first start (exceptional)', () => {

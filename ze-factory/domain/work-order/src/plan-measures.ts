@@ -53,6 +53,7 @@ function ranIn(
   cwd: string,
   command: string,
   args: readonly string[],
+  heavy?: boolean,
 ): Op<Ran> {
   return ranOf(
     context.exec({
@@ -62,6 +63,7 @@ function ranIn(
       env: prepareEnv(context.mainClone, context.nxCacheFolder),
       timeout: context.measureMs ?? MEASURE_LIMIT_MS,
       abort: context.signal,
+      ...(heavy === undefined ? {} : { heavy }),
     }),
   );
 }
@@ -93,6 +95,7 @@ interface SourceRun {
   readonly cwd: string;
   readonly issueFile: string;
   readonly issueText: string;
+  readonly heavy?: boolean;
 }
 
 function sourceOf(context: ScratchContext, run: Pick<SourceRun, 'cwd' | 'issueFile'>) {
@@ -118,7 +121,7 @@ export function sourceBaseCheck(context: ScratchContext, run: SourceRun): Op<Ran
         part: 'baseCheck',
         print: sha === undefined ? undefined : JSON.stringify([sha, run.issueText]),
         good: (ran) => ran.kind === 'ran' && !context.signal.aborted,
-        make: ranIn(context, run.cwd, program, words),
+        make: ranIn(context, run.cwd, program, words, run.heavy),
       }),
     );
   });

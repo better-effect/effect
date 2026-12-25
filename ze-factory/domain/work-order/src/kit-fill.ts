@@ -37,7 +37,7 @@ function checkAhead(
       await ctx.use(
         sourceBaseCheck(
           { ...context, kit },
-          { cwd: context.mainClone, issueFile, issueText: text },
+          { cwd: context.mainClone, issueFile, issueText: text, heavy: true },
         ),
       );
     } finally {

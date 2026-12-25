@@ -205,6 +205,11 @@ function askOf(ports: ReadyPorts, entry: ReadyEntry): FillAsk {
   };
 }
 
+function leftForLater(ports: ReadyPorts, memory: ReadyMemory, entry: ReadyEntry): false {
+  if (!entry.ready) drop(ports, memory, entry, 'the GitHub budget is low');
+  return false;
+}
+
 function fillOne(
   ports: ReadyPorts,
   memory: ReadyMemory,
@@ -213,8 +218,9 @@ function fillOne(
 ): Op<boolean> {
   return op('ready-fill-one')(async (ctx) => {
     if (entry.flag.aborted || memory.entries.get(entry.issue) !== entry) return false;
-    const from = ports.now();
     const fresh = !entry.ready;
+    if (ports.budgetLow()) return leftForLater(ports, memory, entry);
+    const from = ports.now();
     entry.filling = true;
     const kit = newKit(ports.now, maxAgeMsOf(ports.config) * REFRESH_PART, entry.cells);
     try {
@@ -225,6 +231,7 @@ function fillOne(
           ? done.value
           : { kind: 'failed', why: messageOf(done).slice(0, REASON_LIMIT) };
       if (filled.kind !== 'filled') {
+        if (ports.budgetLow()) return leftForLater(ports, memory, entry);
         const why = filled.kind === 'failed' ? filled.why : 'stopped';
         memory.skipUntil.set(entry.issue, ports.now() + READY_SKIP_MS);
         drop(ports, memory, entry, why);

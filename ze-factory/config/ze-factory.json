@@ -323,8 +323,8 @@
     "selfUpdateStop": "resume",
     "selfUpdateWaitMinutes": 10,
     "selfUpdateDrainMinutes": 30,
-    "selfUpdateQuietMinutes": 25,
-    "selfUpdateMaxWaitMinutes": 60,
+    "selfUpdateQuietMinutes": 10,
+    "selfUpdateMaxWaitMinutes": 30,
     "hotReload": false,
     "hotReloadTeam": true,
     "hotReloadConfig": true

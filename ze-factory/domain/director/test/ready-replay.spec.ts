@@ -132,7 +132,7 @@ function spawning(memory: LoopMemory): { readonly count: () => number } {
   return { count: () => count };
 }
 
-describe('ready buffer replay: unit tests generated from this BDD description: Given a plan item whose tracker reads take 2 s and whose base check takes 14 s, When a slot claims it with and without a ready item, Then the order of a ready item comes in under a second and tells the saved time, an item with no kit takes the whole time, a new head of main makes only the base check run again, the switch off changes nothing, and the loop starts the pass only when it is due and no stop, dry run or running pass is there', () => {
+describe('ready buffer replay: unit tests generated from this BDD description: Given a plan item whose tracker reads take 2 s and whose base check takes 14 s, When a slot claims it with and without a ready item, Then the order of a ready item comes in under a second and tells the saved time, an item with no kit takes the whole time, a new head of main makes only the base check run again, the check of the pass is a background job of the short group, the switch off changes nothing, and the loop starts the pass only when it is due and no stop, dry run or running pass is there', () => {
   it('[RDY-01] without a ready item the order waits for the reads and the check (valid)', async () => {
     const w = world(ON);
     expect(await finished(w, order(w))).toBeGreaterThanOrEqual(READ_MS + CHECK_MS);
@@ -160,6 +160,17 @@ describe('ready buffer replay: unit tests generated from this BDD description: G
     expect(took).toBeGreaterThanOrEqual(CHECK_MS);
     expect(took).toBeLessThan(READ_MS + CHECK_MS);
     expect(w.checks).toHaveLength(2);
+  });
+
+  it('[RDY-08] the check of the pass takes a short lane as a background job, and the check of a claimed run takes none (valid, invalid)', async () => {
+    const w = world(ON);
+    await finished(w, fill(w));
+    const queued = w.log.events.filter((event) => event.event === 'heavy-queued');
+    expect(queued.map((event) => event.detail)).toMatchObject([{ kind: 'upkeep', group: 'short' }]);
+    const alone = world(ON);
+    await finished(alone, order(alone));
+    expect(alone.checks).toHaveLength(1);
+    expect(alone.log.events.some((event) => event.event === 'heavy-queued')).toBe(false);
   });
 
   it('[RDY-04] with no readyBuffer key there is no step and no event, and the order is as before (invalid)', async () => {

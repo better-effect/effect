@@ -43,12 +43,13 @@ export interface KitUse {
 export interface OrderKit {
   readonly cells: KitCells;
   readonly uses: KitUse[];
+  readonly waited: { ms: number };
   readonly now: () => number;
   readonly maxAgeMs: number;
 }
 
 export function newKit(now: () => number, maxAgeMs: number, cells: KitCells = {}): OrderKit {
-  return { cells, uses: [], now, maxAgeMs };
+  return { cells, uses: [], waited: { ms: 0 }, now, maxAgeMs };
 }
 
 export interface KitAsk<Part extends KitPart> {
@@ -65,15 +66,16 @@ export function fromKit<Part extends KitPart>(
   const { part, print, good, make } = ask;
   if (kit === undefined || print === undefined) return make;
   return op('from-order-kit')(async (ctx) => {
-    const { cells, uses, maxAgeMs } = kit;
+    const { cells, uses, waited, maxAgeMs } = kit;
     const held: Kept<KitParts[Part]> | undefined = cells[part];
     const from = kit.now();
     if (held?.print === print && from - held.at < maxAgeMs) {
       uses.push({ part, kept: true, ms: held.ms });
       return held.value;
     }
+    const waitedBefore = waited.ms;
     const value = await ctx.use(make);
-    const ms = kit.now() - from;
+    const ms = Math.max(0, kit.now() - from - (waited.ms - waitedBefore));
     uses.push({ part, kept: false, ms });
     const cell: Kept<KitParts[Part]> = { print, value, at: from, ms };
     if (good(value)) Object.assign(cells, { [part]: cell });
