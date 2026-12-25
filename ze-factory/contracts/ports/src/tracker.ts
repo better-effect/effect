@@ -1,7 +1,7 @@
 import type { Op } from '@better-effect/kernel';
 import type { TrackerError } from '@better-effect/zf-model';
 import type { ChangeFeedPort } from './change-feed.ts';
-import type { ClaimRefsPort } from './claim-refs-port.ts';
+import type { ClaimRefReads, ClaimRefsPort } from './claim-refs-port.ts';
 import type { CiRunsPort } from './gate-executor.ts';
 import type { TrackerBudget, WriteLaneReport } from './gh-budget.ts';
 import type { HeldItems, ItemsOptions } from './held-items.ts';
@@ -40,7 +40,7 @@ export interface TrackerPacing {
   readonly changes?: ChangeFeedPort;
 }
 
-export type TrackerPort = TrackerMethods & TrackerPacing;
+export type TrackerPort = TrackerMethods & TrackerPacing & ClaimRefReads;
 
 const PACING_KEYS: readonly string[] = Object.freeze([
   'may',

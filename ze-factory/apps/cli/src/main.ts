@@ -157,6 +157,7 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
       call: httpCallOf(),
       token: login.token,
       enabled: login.inProcess,
+      writes: login.writesInProcess,
       rotates: login.rotates,
     });
     const userExec = counter.wrapUser(login.asUser(exec));
@@ -281,6 +282,7 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
       const { config, defaultBranch, repository: planned } = end.plan;
       const claimRefs = claimRefsWiring({
         claims: config.claims,
+        github: config.github,
         repository: planned,
         git: git(end.plan.mainClone, planned, gitExtrasOf(config, defaultBranch)),
         log,
