@@ -68,6 +68,16 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
     pagedRows,
     commentsOf,
   } = ghTools(context);
+  const readLogin = (): Op<string, TrackerError> =>
+    text('login', ['api', 'user', '--jq', '.login']);
+  let ownLogin: string | undefined;
+  const assignByRest = (n: number): Op<void, TrackerError> =>
+    op<{ errors: TrackerError }>('assign-by-rest')(async (ctx) => {
+      const who = context.actor?.() ?? ownLogin ?? (await ctx.use(readLogin()));
+      ownLogin = who;
+      const field = `assignees[]=${who}`;
+      await ctx.use(call(['api', `${api}/issues/${String(n)}/assignees`, '-f', field]));
+    });
   const issueEdit = (n: number, flags: readonly string[]): Op<void, TrackerError> =>
     done(call(['issue', 'edit', String(n), '-R', repository, ...flags]));
   const idOf = (n: number): Op<number, TrackerError> =>
@@ -239,7 +249,7 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
     removeDependency,
     newestQuestion,
     sweepLog,
-    login: () => text('login', ['api', 'user', '--jq', '.login']),
+    login: readLogin,
     canWrite: () =>
       op<{ errors: TrackerError }>('can-write')(
         async (ctx) =>
@@ -319,7 +329,10 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
       ),
     deleteComment: (id) =>
       done(call(['api', '-X', 'DELETE', `${api}/issues/comments/${String(id)}`])),
-    assign: (n) => issueEdit(n, ['--add-assignee', context.actor?.() ?? '@me']),
+    assign: (n) =>
+      context.restAssign === true
+        ? assignByRest(n)
+        : issueEdit(n, ['--add-assignee', context.actor?.() ?? '@me']),
     swapLabel: (n, from, to) =>
       from === to
         ? done(refused('swap-state-label: the old and the new label are the same'))

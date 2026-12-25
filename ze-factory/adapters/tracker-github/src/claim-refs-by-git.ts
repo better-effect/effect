@@ -6,6 +6,7 @@ import type { GitPort } from '@better-effect/zf-ports';
 
 export const GIT_REST_MS = 60_000;
 const RUNNER_REF: Readonly<RegExp> = Object.freeze(/^refs\/heads\/(?:claim|zf-gates)\//u);
+const CLAIM_REF = 'refs/heads/claim/';
 const RESTING = 'git rests after a failure';
 
 export type ClaimRefAnswer = 'created' | 'exists' | 'deleted' | 'gone' | 'moved';
@@ -22,6 +23,7 @@ export interface ClaimRefNote {
 export interface ClaimRefWrites {
   readonly git?: Pick<GitPort, 'createRemoteRef' | 'deleteRemoteRef'>;
   readonly note?: (note: ClaimRefNote) => void;
+  readonly createsByAPI?: boolean;
 }
 
 export type ByGit<A> =
@@ -29,7 +31,8 @@ export type ByGit<A> =
   | { readonly kind: 'unclear' | 'api'; readonly why: string | undefined };
 
 export interface ClaimRefWriter {
-  readonly takes: (ref: string) => boolean;
+  readonly takes: (ref: string, op: ClaimRefNote['op']) => boolean;
+  readonly createsByAPI: boolean;
   readonly create: (ref: string, sha: string) => Op<ByGit<'created' | 'exists'>>;
   readonly remove: (ref: string) => Op<ByGit<'deleted' | 'gone' | 'moved'>>;
   readonly made: (ref: string, sha: string) => void;
@@ -46,7 +49,7 @@ function whyOf(error: GitError): string {
 }
 
 export function claimRefWriter(writes: ClaimRefWrites = {}): ClaimRefWriter {
-  const { git } = writes;
+  const { git, createsByAPI = false } = writes;
   const shas = new Map<string, string>();
   const rest = { until: 0 };
   const settled = <A>(name: string, made: Op<A, GitError>): Op<ByGit<A>> =>
@@ -64,7 +67,11 @@ export function claimRefWriter(writes: ClaimRefWrites = {}): ClaimRefWriter {
     Promise.resolve({ kind: 'api', why: undefined } as const),
   );
   return {
-    takes: (ref) => git !== undefined && RUNNER_REF.test(ref),
+    takes: (ref, kind) => {
+      if (git === undefined || !RUNNER_REF.test(ref)) return false;
+      return !(createsByAPI && kind === 'create' && ref.startsWith(CLAIM_REF));
+    },
+    createsByAPI,
     create: (ref, sha) =>
       git === undefined ? off : settled('claim-ref-create', git.createRemoteRef({ ref, sha })),
     remove: (ref) =>

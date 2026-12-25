@@ -21,6 +21,7 @@ export interface GhRequest {
   readonly paged: boolean;
   readonly project: Project;
   readonly filtered: boolean;
+  readonly write?: boolean;
 }
 
 type Field = string | number | boolean | null;

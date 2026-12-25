@@ -39,6 +39,7 @@ export interface ShortByCoresConfig {
   readonly loadPerCore: number;
   readonly minFreeMemoryPercent: number;
   readonly ownJobLanes?: number;
+  readonly widthEverySeconds?: number;
 }
 export interface HeavyQueueConfig {
   readonly width: number;
@@ -313,6 +314,8 @@ export interface DirectorConfig extends RunnerTuning {
   readonly github?: GithubConfig;
   readonly prepareAhead?: PrepareAheadConfig;
   readonly roomPool?: RoomPoolSetting;
+  readonly leanPnpm?: boolean;
+  readonly dropEmptyHooks?: boolean;
   readonly readyBuffer?: ReadyBufferConfig;
   readonly orderSpeed?: OrderSpeedConfig;
   readonly flow?: FlowConfig;

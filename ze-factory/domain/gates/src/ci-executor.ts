@@ -5,7 +5,7 @@ import type { GateExecutorConfig, SerialLock, TrackerError } from '@better-effec
 import type {
   CiJob,
   CiRun,
-  CiRunsPort,
+  CiRunReads,
   GateAnswer,
   GateAsk,
   GateExecutor,
@@ -27,15 +27,21 @@ import type { RunTrust } from './ci-trust.ts';
 const SECOND_MS = 1000;
 const MINUTE_MS = 60_000;
 const READ_FAILURES_MAX = 3;
+const FRESH_PART = 0.5;
 const WHY_LIMIT = 300;
 const BRANCH_MOVED = 'remote-moved';
 
 export interface CiExecutorInput {
-  readonly ci: CiRunsPort;
+  readonly ci: CiRunReads;
   readonly git: Pick<GitPort, 'diff' | 'head' | 'pushSha' | 'showFile'>;
   readonly deleteRef: TrackerMethods['deleteRef'];
   readonly repository: string;
   readonly config: GateExecutorConfig;
+}
+
+interface Seen {
+  readonly at: number;
+  readonly jobs: readonly CiJob[];
 }
 
 interface Stand {
@@ -43,8 +49,10 @@ interface Stand {
   readonly source: 'started' | 'reused';
   readonly startBy: number;
   readonly deadline: number;
+  readonly reads: SerialLock;
   run: CiRun | undefined;
   lost: string | undefined;
+  seen: Seen | undefined;
 }
 
 interface Item {
@@ -115,8 +123,10 @@ function opened(input: CiExecutorInput, ask: GateAsk, sha: string): Op<Opened> {
         source: reused === undefined ? 'started' : 'reused',
         startBy: now + config.startSeconds * SECOND_MS,
         deadline: now + config.limitMinutes * MINUTE_MS,
+        reads: serialLock(),
         run,
         lost: undefined,
+        seen: undefined,
       },
     };
   });
@@ -178,6 +188,26 @@ type Look =
   | { readonly kind: 'read'; readonly answer: GateAnswer | undefined }
   | { readonly kind: 'unread'; readonly error: TrackerError };
 
+type JobsRead =
+  | { readonly kind: 'ok'; readonly value: readonly CiJob[] }
+  | { readonly kind: 'failed'; readonly error: TrackerError };
+
+function jobsRead(input: CiExecutorInput, stand: Stand, run: CiRun): Op<JobsRead> {
+  const { shareReads = false, pollSeconds } = input.config;
+  if (!shareReads) return attempt(input.ci.jobsOf(run.id));
+  return stand.reads.run(
+    op('ci-gate-shared-read')(async (ctx): Promise<JobsRead> => {
+      const { seen } = stand;
+      if (seen !== undefined && ctx.now() - seen.at < pollSeconds * SECOND_MS * FRESH_PART) {
+        return { kind: 'ok', value: seen.jobs };
+      }
+      const jobs = await ctx.use(attempt(input.ci.jobsOf(run.id)));
+      if (jobs.kind === 'ok') stand.seen = { at: ctx.now(), jobs: jobs.value };
+      return jobs;
+    }),
+  );
+}
+
 function looked(input: CiExecutorInput, ask: GateAsk, stand: Stand): Op<Look> {
   return op('ci-gate-look')(async (ctx) => {
     if (!hasRun(stand)) {
@@ -186,7 +216,11 @@ function looked(input: CiExecutorInput, ask: GateAsk, stand: Stand): Op<Look> {
       stand.run = startedRunOf(runs.value, stand.trust);
     }
     if (!hasRun(stand)) return { kind: 'read', answer: undefined };
-    const jobs = await ctx.use(attempt(input.ci.jobsOf(stand.run.id)));
+    if (stand.seen !== undefined) {
+      const known = await ctx.use(judged(input, ask, stand, stand.seen.jobs));
+      if (known !== undefined) return { kind: 'read', answer: known };
+    }
+    const jobs = await ctx.use(jobsRead(input, stand, stand.run));
     if (jobs.kind === 'failed') return { kind: 'unread', error: jobs.error };
     return { kind: 'read', answer: await ctx.use(judged(input, ask, stand, jobs.value)) };
   });
