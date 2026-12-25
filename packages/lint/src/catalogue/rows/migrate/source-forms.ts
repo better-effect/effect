@@ -191,7 +191,7 @@ export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
       ],
       fallbackUnlistedModule: [
         '`{{api}}` belongs to an effect module that the migration table does not list',
-        "Write an op that does the work of `{{api}}`: `op('name')(async ({ use }) => { … })`; see `#not-yet-covered`",
+        "Write an op that does the work of `{{api}}`: `op('callService')(async ({ use }) => { … })`; see `#not-yet-covered`",
       ],
       fallbackManagedRuntime: [
         '`{{api}}` has no automatic migration',

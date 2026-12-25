@@ -4,7 +4,7 @@ import { E, build, many } from './seed-build.ts';
 function effectEntries(): readonly MappingEntry[] {
   return [
     ...many(E, ['gen'], {
-      replacement: "op<Spec>('name')(async (ctx) => …)",
+      replacement: "op<Spec>('loadUser')(async (ctx) => …)",
       introduces: ['op', 'use'],
       fix: 'auto',
       rule: 'migrate-gen',
@@ -12,7 +12,7 @@ function effectEntries(): readonly MappingEntry[] {
       source: 'C08:2502',
     }),
     ...many(E, ['fn', 'fnUntraced'], {
-      replacement: "(args) => op<Spec>('name')(…)",
+      replacement: "(args) => op<Spec>('loadUser')(…)",
       introduces: ['op'],
       fix: 'auto',
       rule: 'migrate-gen',
@@ -56,7 +56,8 @@ function effectEntries(): readonly MappingEntry[] {
       source: 'C08:2474',
     }),
     ...many(E, ['succeed', 'sync'], {
-      replacement: "a plain value or statement; standalone use becomes op('name')(async () => v)",
+      replacement:
+        "a plain value or statement; standalone use becomes op('loadDefault')(async () => v)",
       introduces: ['op'],
       fix: 'auto',
       rule: 'migrate-combinators',

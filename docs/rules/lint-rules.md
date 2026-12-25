@@ -277,7 +277,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - `{{api}}` has no automatic migration
   - Fix: Rewrite `{{api}}` by hand with the replacement of `{{module}}`: {{replacement}}; see `#{{anchor}}`
 - `{{api}}` belongs to an effect module that the migration table does not list
-  - Fix: Write an op that does the work of `{{api}}`: `op('name')(async ({ use }) => { … })`; see `#not-yet-covered`
+  - Fix: Write an op that does the work of `{{api}}`: `op('callService')(async ({ use }) => { … })`; see `#not-yet-covered`
 - `{{api}}` has no automatic migration
   - Fix: Rewrite it by hand: build one module-level `wire(map)` and run each op with `run(op, deps)` over the deps it builds (DL-221); see `#runtime-lazy`
 - The effect module `{{module}}` has no automatic path ({{fate}})
