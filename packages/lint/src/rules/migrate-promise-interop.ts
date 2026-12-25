@@ -15,7 +15,7 @@ import {
 import { importLineEdit } from '../kit/edits.ts';
 import { bindingsOfProgram } from '../kit/global-bindings.ts';
 import { returnedExpressions } from '../kit/scan.ts';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
 import { signalGaps } from './migrate-promise-interop/signal-note.ts';
 import { callbackReplacement } from './migrate-promise-interop/callback.ts';
 import { messagesOf } from '../catalogue.ts';
@@ -97,7 +97,7 @@ export const migratePromiseInteropRule: YagniRule = Object.freeze(
       schema: [],
       docs: {
         description: 'Replace Effect promise interop constructors with inline airlock calls.',
-        url: guideUrl('promise-interop'),
+        url: guideURL('promise-interop'),
       },
       messages: messagesOf('migrate-promise-interop'),
     },

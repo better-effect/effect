@@ -90,18 +90,27 @@ export function missingFirst(picks: readonly Pick[], first: readonly number[]): 
   return first.filter((number) => !picks.some((pick) => pick.number === number));
 }
 
-function movedLabel(cooldown: Cooldown, line: Pick): boolean {
+export interface StageLine {
+  readonly number: number;
+  readonly state: string;
+}
+
+function movedLabel(cooldown: Cooldown, line: StageLine): boolean {
   return cooldown.stage !== undefined && cooldown.stage !== line.state;
 }
 
-function afterMove(cooldown: Cooldown, line: Pick): Cooldown {
+function afterMove(cooldown: Cooldown, line: StageLine): Cooldown {
   const model = movedLabel(cooldown, line) ? { ...cooldown, failures: 0 } : cooldown;
   const { director, ...rest } = model;
   const moved = director?.stage !== undefined && director.stage !== line.state;
   return moved ? rest : model;
 }
 
-function cooldownSkip(line: Pick, state: DirectorState, window: FailureWindow): Skip | undefined {
+export function cooldownSkip(
+  line: StageLine,
+  state: DirectorState,
+  window: FailureWindow,
+): Skip | undefined {
   const cooldown = state.cooldowns.find((each) => each.issue === line.number);
   if (cooldown === undefined) return undefined;
   const why =
@@ -127,6 +136,15 @@ function listSkip(line: Pick, slot: SlotRecord, state: DirectorState): Skip | un
   return state.caps.only !== null && !state.caps.only.includes(line.number)
     ? skipOf('not-pickable', 'not on --only')
     : undefined;
+}
+
+export function samePullSkip(line: Pick, state: DirectorState): Skip | undefined {
+  const holder = state.slots.find(
+    (other) => line.pull !== undefined && other.run?.pull === line.pull,
+  );
+  return holder === undefined
+    ? undefined
+    : skipOf('live-claim', `PR #${String(line.pull)} is held by a run of ${holder.slot}`);
 }
 
 export const RESERVED = 'checked by another slot in this tick';

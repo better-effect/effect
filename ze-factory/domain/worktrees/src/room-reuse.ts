@@ -222,7 +222,7 @@ function placeRoom(
   });
 }
 
-function modulesHashOf(files: RunFiles, path: string): Op<string | undefined> {
+export function modulesHashOf(files: RunFiles, path: string): Op<string | undefined> {
   return op('room-modules-hash')(async (ctx) => {
     const text = await ctx.use(
       recover(files.readText(`${path}/${MODULES_FILE}`), {
@@ -233,7 +233,7 @@ function modulesHashOf(files: RunFiles, path: string): Op<string | undefined> {
   });
 }
 
-function builtThere(files: RunFiles, path: string, built: readonly string[]): Op<boolean> {
+export function builtThere(files: RunFiles, path: string, built: readonly string[]): Op<boolean> {
   return op('room-built-there')(async (ctx) => {
     for (const entry of built) {
       const there = await ctx.use(

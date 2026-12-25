@@ -15,6 +15,7 @@ export type {
   StageRepair,
 } from './stage-copy.ts';
 export { knowledgeOfPlan } from './knowledge.ts';
+export type { KnowledgeFiles } from './knowledge.ts';
 export { DEFAULT_RETRY, intakeOf, limitCountOf, limitOf, limitsOf } from './limits.ts';
 export type { IntakeLimits, LimitRead } from './limits.ts';
 export {

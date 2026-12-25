@@ -552,6 +552,16 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
+    devDependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@better-effect/tools-repo-checks':
+        specifier: workspace:*
+        version: link:../repo-checks
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
 
   packages/tools/check-boundaries:
     dependencies:

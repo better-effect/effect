@@ -47,27 +47,41 @@ export function ownMarkerIsUntrusted(
   return comments.ok && comments.value.some((each) => each.id === commentID && !each.trusted);
 }
 
+type Standing = 'own' | 'overtaken' | 'unknown';
+
+function standingOf(
+  comments: Got<readonly TrackerComment[]>,
+  own: { readonly runId: string; readonly id: number },
+): Standing {
+  if (!comments.ok || !comments.value.some((each) => each.id === own.id)) return 'unknown';
+  const newest = newestOf(markersOf(comments.value));
+  return newest?.kind === 'claim' && newest.run === own.runId ? 'own' : 'overtaken';
+}
+
 export function readBack(
   ports: ClaimPorts,
   input: ClaimInput,
   started: Started,
-  seen: { readonly sha: string | undefined; readonly refs: Got<readonly string[]> },
+  seen: Pick<PostReads, 'comments' | 'refs'> & {
+    readonly sha: string | undefined;
+    readonly commentId: number;
+  },
 ): Op<'claimed' | 'lost'> {
   return op('claim-read-back')(async (ctx) => {
     const { sha, refs } = seen;
+    const own = { runId: started.runId, id: seen.commentId };
+    if (standingOf(seen.comments, own) === 'overtaken') return 'lost';
     if (!refs.ok || refIsIn(refs.value, started.ref) || sha === undefined) return 'claimed';
-    const owns = async (): Promise<boolean | undefined> => {
+    const standing = async (): Promise<Standing> => {
       const read = await ctx.use(tried(ports, () => freshComments(ports.tracker, input.issue)));
-      if (!read.ok) return undefined;
-      const newest = newestOf(markersOf(read.value));
-      return newest?.kind === 'claim' && newest.run === started.runId;
+      return standingOf(read, own);
     };
-    const first = await owns();
-    if (first !== true) return first === false ? 'lost' : 'claimed';
+    const first = await standing();
+    if (first !== 'own') return first === 'overtaken' ? 'lost' : 'claimed';
     const again = await ctx.use(
       tried(limitedOnce(ports), () => ports.tracker.createRef(started.ref, sha), false),
     );
     if (!again.ok || again.value === 'created') return 'claimed';
-    return (await owns()) === false ? 'lost' : 'claimed';
+    return (await standing()) === 'overtaken' ? 'lost' : 'claimed';
   });
 }

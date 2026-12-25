@@ -1,10 +1,14 @@
+import type { CloneCareConfig } from './clone-care-config.ts';
 import type { IntakeConfig } from './intake-config.ts';
+import type { JobsConfig } from './jobs-config.ts';
 import type { StartChecksConfig } from './start-checks-config.ts';
 import type { GhBudgetConfig } from './gh-budget-config.ts';
 import type { FlowConfig } from './flow-config.ts';
+import type { StallConfig } from './stall-config.ts';
 import type { GithubConfig } from './github-config.ts';
 import { TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
+import type { GateReuseConfig } from './gate-reuse-config.ts';
 import type { GeneratorConfig } from './generators.ts';
 import type { LocalGatesConfig } from './local-gates.ts';
 import type { Command, HarnessID, JobName, WorkState } from './model.ts';
@@ -14,8 +18,14 @@ import type { SessionChecksConfig } from './session-check.ts';
 import type { WarmStartConfig } from './warm-start-config.ts';
 import type { DetachedJobsConfig } from './detached-jobs-config.ts';
 import type { ClaimWalkConfig } from './claim-walk-config.ts';
+import type { FinishPoolConfig } from './finish-pool-config.ts';
+import type { FaultsConfig } from './faults-config.ts';
+import type { CleanupConfig } from './cleanup-config.ts';
 import type { FinishTailConfig } from './finish-tail-config.ts';
+import type { GateExecutorConfig } from './gate-executor-config.ts';
+import type { GateJudgeConfig } from './gate-judge-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
+import type { RoomPoolConfig } from './room-pool-config.ts';
 
 export interface HeavyQueueConfig {
   readonly width: number;
@@ -25,6 +35,7 @@ export interface HeavyQueueConfig {
   readonly loadLimit: number;
   readonly staggerSeconds: number;
   readonly followWindowSeconds?: number;
+  readonly prepareWidth?: number;
 }
 export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
   width: 1,
@@ -44,9 +55,11 @@ export const DEFAULT_PERMISSION_PROMPTS: PermissionPromptsConfig = Object.freeze
 });
 export const DECIDE_MODEL_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9._:-]{1,100}$/u);
 export const DEFAULT_QUESTIONS_TO_QUORUM = false;
+export const DEFAULT_UNSTAFFED_MINUTES = 0;
 export interface DecideConfig {
   readonly excludedModels: readonly string[];
   readonly questionsToQuorum: boolean;
+  readonly unstaffedMinutes?: number;
 }
 export const DEFAULT_DECIDE: DecideConfig = Object.freeze({
   excludedModels: Object.freeze([]),
@@ -103,6 +116,7 @@ export interface GitTimes {
   readonly callSeconds: number;
   readonly fetchSeconds: number;
   readonly pushMinutes: number;
+  readonly direct?: boolean;
 }
 export interface GitExtras {
   readonly times?: GitTimes;
@@ -131,7 +145,11 @@ export interface BaseFollowConfig {
   readonly selfUpdateStop: SelfUpdateStop;
   readonly selfUpdateWaitMinutes: number;
   readonly selfUpdateDrainMinutes?: number;
+  readonly hotReload?: boolean;
+  readonly hotReloadTeam?: boolean;
+  readonly hotReloadWaitMinutes?: number;
 }
+export const DEFAULT_HOT_RELOAD_WAIT_MINUTES = 10;
 export interface RunnerTuning {
   readonly breakers: BreakerConfig;
   readonly retention: RetentionConfig;
@@ -255,14 +273,21 @@ export interface DirectorConfig extends RunnerTuning {
   readonly decide: DecideConfig;
   readonly claimWalk?: ClaimWalkConfig;
   readonly finishTail?: FinishTailConfig;
+  readonly finish?: FinishPoolConfig;
+  readonly faults?: FaultsConfig;
+  readonly cleanup?: CleanupConfig;
   readonly detachedJobs?: DetachedJobsConfig;
   readonly intake?: IntakeConfig;
+  readonly jobs?: JobsConfig;
+  readonly cloneCare?: CloneCareConfig;
   readonly startChecks?: StartChecksConfig;
   readonly ghBudget?: GhBudgetConfig;
   readonly github?: GithubConfig;
   readonly prepareAhead?: PrepareAheadConfig;
+  readonly roomPool?: RoomPoolConfig;
   readonly orderSpeed?: OrderSpeedConfig;
   readonly flow?: FlowConfig;
+  readonly stall?: StallConfig;
   readonly sessionChecks?: SessionChecksConfig;
   readonly trustedLogins: readonly string[];
   readonly preflight: Command;
@@ -270,7 +295,10 @@ export interface DirectorConfig extends RunnerTuning {
   readonly roomPrepareStages: readonly WorkState[];
   readonly frozenPaths: readonly string[];
   readonly localGates?: LocalGatesConfig;
+  readonly gateExecutor?: GateExecutorConfig;
   readonly generators?: readonly GeneratorConfig[];
+  readonly gateReuse?: GateReuseConfig;
+  readonly gateJudge?: GateJudgeConfig;
 }
 
 export function gitExtrasOf(

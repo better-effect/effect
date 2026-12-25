@@ -31,7 +31,7 @@ function noDecisionOf(config: ReturnType<typeof sampleConfig>): readonly string[
   return portsOf(config).noDecision;
 }
 
-describe('wiring no decision: unit tests generated from this BDD description: Given a director config with decide.excludedModels, When the director builds the candidate ports, Then the ports carry the excluded models, an empty list for the default, and the list in its order (ADWN-01 to ADWN-03); When the config holds or lacks claimWalk.freshReads, Then the ports carry that cap or the default (ADWN-04)', () => {
+describe('wiring no decision: unit tests generated from this BDD description: Given a director config with decide.excludedModels, When the director builds the candidate ports, Then the ports carry the excluded models, an empty list for the default, and the list in its order (ADWN-01 to ADWN-03); When the config holds or lacks claimWalk.freshReads, Then the ports carry that cap or the default (ADWN-04); When it holds or lacks decide.unstaffedMinutes, Then the ports carry that time or 0 (ADWN-05); When it holds or lacks flow and stall, Then the ports carry each key that is there and no other (ADWN-06)', () => {
   it('[ADWN-01] the default config gives an empty list (valid)', () => {
     expect(noDecisionOf(sampleConfig())).toStrictEqual([]);
   });
@@ -59,5 +59,21 @@ describe('wiring no decision: unit tests generated from this BDD description: Gi
   it('[ADWN-04] the cap of new snapshot reads comes from the config, and a config without it gives 40 (valid, exceptional)', () => {
     expect(portsOf(sampleConfig({ claimWalk: { freshReads: 7 } })).freshReads).toBe(7);
     expect(portsOf(sampleConfig()).freshReads).toBe(40);
+  });
+
+  it('[ADWN-05] the time of the event decide-unstaffed comes from the config, and a config without it gives 0 (valid, exceptional)', () => {
+    const decide = { excludedModels: [], questionsToQuorum: false, unstaffedMinutes: 30 };
+    expect(portsOf(sampleConfig({ decide })).unstaffedMinutes).toBe(30);
+    expect(portsOf(sampleConfig()).unstaffedMinutes).toBe(0);
+  });
+
+  it('[ADWN-06] the flow and the stall keys reach the ports, and a config without them gives neither (valid, exceptional)', () => {
+    const flow = { maxOpenPrs: 15, softOpenPrs: 10, planBuffer: 10 };
+    const stall = { afterMinutes: 10, maxRuns: 2 };
+    expect(portsOf(sampleConfig({ flow, stall }))).toMatchObject({ flow, stall });
+    const { flow: noFlow, stall: noStall, ...bare } = sampleConfig();
+    expect([noFlow, noStall]).toStrictEqual([undefined, undefined]);
+    expect(portsOf(bare)).not.toHaveProperty('stall');
+    expect(portsOf(bare)).not.toHaveProperty('flow');
   });
 });

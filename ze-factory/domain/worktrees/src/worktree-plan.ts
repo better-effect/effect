@@ -1,6 +1,7 @@
 import type { Op } from '@better-effect/kernel';
 import type {
   Continuation,
+  RunRecord,
   SerialLock,
   StateError,
   WorkState,
@@ -9,6 +10,8 @@ import type {
 import type { MergedMain } from './main-merge.ts';
 import type { ResumeFacts } from './leftover-text.ts';
 import type { StandingOf } from './standing.ts';
+import type { TakeRoom } from './room-pool-take.ts';
+import type { PoolNote } from './room-pool-text.ts';
 import type { LocalBranch, WorktreeAdd } from '@better-effect/zf-ports';
 import { worktreesRootOf } from './worktrees-root.ts';
 import { shaOfBase } from './scratch-base.ts';
@@ -35,6 +38,7 @@ export interface Pruned {
   readonly path: string;
   readonly name: string;
   readonly why: string;
+  readonly merged?: boolean;
 }
 export interface PullHead {
   readonly number: number;
@@ -95,6 +99,7 @@ export type WorktreeMade =
       readonly mergedMain?: MergedMain;
       readonly mainConflicts?: readonly string[];
       readonly aside?: Pruned;
+      readonly room?: PoolNote;
     }
   | {
       readonly kind: 'failed';
@@ -127,6 +132,7 @@ export interface MakeInput {
   readonly instance: string;
   readonly scratch: boolean;
   readonly record: (worktree: WorktreeRecord) => Op<void, StateError>;
+  readonly takeRoom?: TakeRoom | undefined;
   readonly holdHead?: boolean;
   readonly waitsMs?: readonly number[];
 }
@@ -155,6 +161,19 @@ export const NO_WORKTREE_STATES: readonly WorkState[] = Object.freeze([
   'merge',
 ]);
 export const DETACHED_STATES: readonly WorkState[] = Object.freeze(['red-review', 'code-review']);
+
+function baseNameOf(state: RunRecord['state'], issue: number): string {
+  return `${state}-${String(issue)}`;
+}
+
+export function reviewTreePathOf(
+  root: string,
+  run: Pick<RunRecord, 'state' | 'issue'>,
+): string | undefined {
+  return DETACHED_STATES.some((state) => state === run.state)
+    ? `${root}/${baseNameOf(run.state, run.issue)}`
+    : undefined;
+}
 
 export function nameOf(base: string, taken: ReadonlySet<string>): string | undefined {
   if (!taken.has(base)) return base;
@@ -264,7 +283,7 @@ function reviewPlan(facts: WorktreeFacts, name: string): WorktreePlan {
 }
 
 function freshPlan(facts: WorktreeFacts): WorktreePlan {
-  const name = nameOf(`${facts.state}-${String(facts.issue)}`, facts.taken);
+  const name = nameOf(baseNameOf(facts.state, facts.issue), facts.taken);
   if (name === undefined) return { kind: 'no-name' };
   if (DETACHED_STATES.includes(facts.state)) return reviewPlan(facts, name);
   if (facts.local === undefined) {

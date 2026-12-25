@@ -17,7 +17,7 @@ function messageOf(patch: Record<string, unknown>): string | undefined {
 
 const FULL = { count: 3, states: ['green'], everySeconds: 60, maxAgeMinutes: 30, minFreeGb: 5 };
 
-describe('config key prepareAhead: unit tests generated from this BDD description: Given the text of a config file with or without the key prepareAhead, When the start decodes the config, Then a missing key gives no prepareAhead field so that the director keeps the code default of count 0, a full block is kept, a part block gets the defaults for the keys it lacks, no key has an upper bound, a count below 0, a number that is no whole number, a time or a disk size below its lower bound, and a states list that is empty, holds another state or repeats one each name prepareAhead and the key, all problems come in one line, a block that is no object names prepareAhead, and the file of the repository turns it on with a count of 2 for red and green', () => {
+describe('config key prepareAhead: unit tests generated from this BDD description: Given the text of a config file with or without the key prepareAhead, When the start decodes the config, Then a missing key gives no prepareAhead field so that the director keeps the code default of count 0, a full block is kept, a part block gets the defaults for the keys it lacks, no key has an upper bound, a count below 0, a number that is no whole number, a time or a disk size below its lower bound, and a states list that is empty, holds another state or repeats one each name prepareAhead and the key, all problems come in one line, a block that is no object names prepareAhead, and the file of the repository turns it off with a count of 0, because the room pool prepares the worktrees', () => {
   it('[AD-CAH-01] a config with no prepareAhead key gives no prepareAhead field, and the code default is off (valid)', () => {
     const text = JSON.stringify(
       Object.fromEntries(Object.entries(sampleConfig()).filter(([key]) => key !== 'prepareAhead')),
@@ -71,11 +71,11 @@ describe('config key prepareAhead: unit tests generated from this BDD descriptio
     }
   });
 
-  it('[AD-CAH-05] the config file of the repository turns it on with a count of 2 for red and green (valid)', () => {
+  it('[AD-CAH-05] the config file of the repository turns it off with a count of 0 and keeps the other keys (valid)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind === 'ok' ? found.value.prepareAhead : undefined).toStrictEqual({
-      count: 2,
+      count: 0,
       states: ['red', 'green'],
       everySeconds: 120,
       maxAgeMinutes: 180,
