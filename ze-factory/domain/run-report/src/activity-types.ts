@@ -49,6 +49,21 @@ export interface IdleRow {
   readonly reason: string;
   readonly ms: number;
 }
+export interface StallRoot {
+  readonly issue: number;
+  readonly code: string;
+  readonly holds: number;
+}
+export interface StallRow extends Span {
+  readonly open: boolean;
+  readonly maxRuns: number;
+  readonly openPrs: number;
+  readonly limit: number;
+  readonly issues: number;
+  readonly reasons: readonly (readonly [string, number])[];
+  readonly rootCount: number;
+  readonly roots: readonly StallRoot[];
+}
 export interface LaneRow {
   readonly lane: string;
   readonly jobs: number;
@@ -88,6 +103,7 @@ export interface Activity {
   readonly unreadable: number;
   readonly runs: readonly RunRow[];
   readonly director: DirectorPart;
+  readonly stalls: readonly StallRow[];
   readonly health: Health;
   readonly anomalies: readonly Anomaly[];
 }

@@ -190,6 +190,16 @@ export function recoverPortsOf(c: WiringContext, session: SessionDeps): RecoverP
   };
 }
 
+function flowPortsOf({
+  flow,
+  stall,
+}: WiringContext['plan']['config']): Pick<CandidatePorts, 'flow' | 'stall'> {
+  return {
+    ...(flow === undefined ? {} : { flow }),
+    ...(stall === undefined ? {} : { stall }),
+  };
+}
+
 export function candidatePortsOf(c: WiringContext): CandidatePorts {
   const candidates = c.memory.candidates;
   const startRefusal = startRefusalOf(c);
@@ -209,7 +219,7 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
     slotStates: (slot) => lineStates.get(slot),
     noDecision: c.plan.config.decide.excludedModels,
     unstaffedMinutes: c.plan.config.decide.unstaffedMinutes ?? DEFAULT_UNSTAFFED_MINUTES,
-    ...(c.plan.config.flow === undefined ? {} : { flow: c.plan.config.flow }),
+    ...flowPortsOf(c.plan.config),
     freshReads: c.plan.config.claimWalk?.freshReads ?? DEFAULT_CLAIM_WALK.freshReads,
     mergeQueue: c.tracker,
     queueWaitMs: (c.plan.config.claimWalk?.queueWaitMinutes ?? 0) * 60_000,

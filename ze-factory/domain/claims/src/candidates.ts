@@ -11,6 +11,7 @@ import type { BoardRead, CandidatePorts } from './candidate-ports.ts';
 import { seatRoomOf } from './seat-room.ts';
 import { flowStateOf } from './flow-cap.ts';
 import { noteDecideGap } from './decide-gap.ts';
+import { noteStall, watchRuns } from './flow-stall.ts';
 import { serveSlot, setPickTime } from './serve-slot.ts';
 import type { Shared } from './candidate-walk.ts';
 import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
@@ -239,6 +240,8 @@ function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateE
     const tick = await ctx.use(serveSlots(ports, shared, free));
     if (tick.fatal === undefined && tick.boardFailure === undefined) {
       ports.memory.rebuild.at = input.now;
+      watchRuns(ports, input.now);
+      noteStall(ports, shared);
       await ctx.use(
         tick.claimed.length === 0
           ? rebuildStageViews(ports, shared.board)
@@ -262,6 +265,7 @@ export function claimForFreeSlots(
         if (action.kind === 'continue') resumed.push(slot.slot);
       }
     }
+    watchRuns(ports, input.now);
     const tick = await ctx.use(walkFree(ports, input));
     return resumed.length === 0 ? tick : { ...tick, resumed };
   });

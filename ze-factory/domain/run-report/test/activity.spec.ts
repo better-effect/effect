@@ -273,9 +273,9 @@ describe('activity of the director: unit tests generated from this BDD descripti
 });
 
 describe('activity text: unit tests generated from this BDD description: Given an activity, When it is printed, Then the runs, the director, the health and the anomalies have a part each, a broken line is skipped and counted, and an empty window is one clear line', () => {
-  it('[ACT-20] the text has the four parts and the sums (valid)', () => {
+  it('[ACT-20] the text has the five parts and the sums (valid)', () => {
     const lines = renderActivity(activityOf(OLD_RUN));
-    for (const part of ['Runs, in minutes', 'Director', 'Health', 'Anomalies']) {
+    for (const part of ['Runs, in minutes', 'Director', 'Why idle', 'Health', 'Anomalies']) {
       expect(lines).toContain(part);
     }
     const [row] = lines.filter((line) => line.startsWith('#7'));
