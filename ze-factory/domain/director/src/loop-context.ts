@@ -161,11 +161,19 @@ export interface StartBeatMemory {
 
 export interface SelfUpdateMemory {
   dueAt: number | undefined;
+  firstAt: number | undefined;
+  lookedAt: string | undefined;
   refused: string | undefined;
   moveTo: string | undefined;
 }
 
+export interface ClaimFirstMemory {
+  on: boolean;
+  left: (() => Op<void>) | undefined;
+}
+
 export interface LoopMemory {
+  readonly claimFirst: ClaimFirstMemory;
   readonly wake: Wake;
   readonly slotWakes: Set<string>;
   readonly resultWatches: Map<string, ResultWatch>;
@@ -276,6 +284,7 @@ export const NO_STOP: StopSignal = Object.freeze({
 
 export function newMemory(): LoopMemory {
   return {
+    claimFirst: { on: false, left: undefined },
     wake: newWake(),
     slotWakes: new Set(),
     resultWatches: new Map(),
@@ -348,7 +357,13 @@ export function newMemory(): LoopMemory {
     ledgerCounts: new Map(),
     clockAt: undefined,
     selfUpdateSaid: false,
-    selfUpdate: { dueAt: undefined, refused: undefined, moveTo: undefined },
+    selfUpdate: {
+      dueAt: undefined,
+      firstAt: undefined,
+      lookedAt: undefined,
+      refused: undefined,
+      moveTo: undefined,
+    },
     reload: newReloadMemory(),
     baseCheckAt: undefined,
     laggingSince: undefined,

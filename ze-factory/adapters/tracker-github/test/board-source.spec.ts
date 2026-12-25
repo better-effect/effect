@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { err, ok, run } from '@better-effect/kernel';
+import { err, ok, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { PickError } from '@better-effect/tools-pick';
 import { TrackerError } from '@better-effect/zf-model';
@@ -59,7 +59,7 @@ function clientOf(patch: {
   return { client, seen };
 }
 
-describe('board source: unit tests generated from this BDD description: Given a GitHub token and the gh client of pick, When the board is read for a repository, Then the source loads the board with the token and a cache, gives the details and the load counts, keeps the token and the cache for the next read, and fails with the failure of the client instead of a board', () => {
+describe('board source: unit tests generated from this BDD description: Given a GitHub token and the gh client of pick, When the board is read for a repository, Then the source loads the board with the token and a cache, gives the details and the load counts, keeps the token and the cache for the next read, and fails with the failure of the client instead of a board; When the caller takes an older board, Then the reads of the board accept that age and a read with no age limit keeps it (BSR-20, BSR-21)', () => {
   it('[BSR-01] reads the board with the token of the environment and gives the details and the load counts (valid)', async () => {
     const { client, seen } = clientOf({});
     const source = pickBoardSource(
@@ -172,5 +172,44 @@ describe('board source: unit tests generated from this BDD description: Given a 
       ['octo-bot', 'dev2'],
       ['octo-bot', 'dev2'],
     ]);
+  });
+
+  const agesFor = async (ask?: { readonly maxAgeMs?: number }): Promise<unknown[]> => {
+    const ages: unknown[] = [];
+    const { client } = clientOf({});
+    const cache: Cache = {
+      remember: (_key, maxAge) => {
+        ages.push(maxAge);
+        return async () => Promise.resolve(ok(''));
+      },
+      stats: () => STATS,
+    };
+    const source = pickBoardSource(
+      { repository: REPOSITORY, env: {}, trustedLogins: [] },
+      {
+        ...client,
+        openCache: () => cache,
+        loadBoard: (_repository, _now, given) =>
+          op<{ errors: GhFailure }>('aged-board')(async (ctx) => {
+            await ctx.use(given.remember('a', 120_000, () => async () => Promise.resolve(ok(''))));
+            await ctx.use(
+              given.remember('b', undefined, () => async () => Promise.resolve(ok(''))),
+            );
+            return BOARD;
+          }),
+      },
+    );
+    await run(source.board(NOW, ask));
+    return ages;
+  };
+
+  it('[BSR-20] an older board is taken up to the asked age, and never a shorter one than the normal (valid, invalid)', async () => {
+    expect(await agesFor({ maxAgeMs: 900_000 })).toStrictEqual([900_000, undefined]);
+    expect(await agesFor({ maxAgeMs: 5 })).toStrictEqual([120_000, undefined]);
+  });
+
+  it('[BSR-21] a read with no asked age keeps the normal age (exceptional)', async () => {
+    expect(await agesFor()).toStrictEqual([120_000, undefined]);
+    expect(await agesFor({})).toStrictEqual([120_000, undefined]);
   });
 });

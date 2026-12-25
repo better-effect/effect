@@ -8,6 +8,8 @@ import type {
   Claimed,
   ClaimTick,
   RecoverAction,
+  HoldInput,
+  TickInput,
 } from '@better-effect/zf-claims';
 import type {
   FollowUp,
@@ -163,17 +165,14 @@ export interface Steps {
     input: SendInput & FollowSend & { readonly followUp: FollowUp },
   ) => Op<SendOutcome, StateError>;
   answerDialog: (input: { readonly slot: string }) => Op<DialogOutcome, StateError>;
-  holdAll: () => Op<ReadonlySet<string>>;
+  holdAll: (input?: HoldInput) => Op<ReadonlySet<string>>;
+  refreshBoard?: () => Op<void>;
   recoverAll: (input: {
     readonly now: number;
     readonly held?: ReadonlySet<string>;
+    readonly only?: ReadonlySet<string>;
   }) => Op<readonly RecoverAction[], StateError>;
-  claimForFreeSlots: (input: {
-    readonly now: number;
-    readonly exclude: readonly string[];
-    readonly keepGoing?: () => boolean;
-    readonly onClaimed?: (claimed: Claimed) => void;
-  }) => Op<ClaimTick, StateError>;
+  claimForFreeSlots: (input: TickInput) => Op<ClaimTick, StateError>;
   startBeat: (input: {
     readonly claimed: Claimed;
     readonly onEnd: (end: BeatEnd) => void;
@@ -214,6 +213,7 @@ export interface Steps {
   readRules?: (input: {
     readonly sha: string;
     readonly paths: readonly string[];
+    readonly inPlace?: boolean;
   }) => Op<RulesRead, GitError>;
   moveClone?: (input: { readonly sha: string }) => Op<'moved' | 'dirty', GitError>;
   probeHold: (input: { readonly record: HoldRecord; readonly now: number }) => Op<ProbeResult>;

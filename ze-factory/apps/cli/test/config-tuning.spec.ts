@@ -113,6 +113,9 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
         ...DEFAULT_TUNING.base,
         selfUpdateDrainMinutes: 30,
         hotReloadTeam: true,
+        selfUpdateQuietMinutes: 25,
+        selfUpdateMaxWaitMinutes: 60,
+        hotReloadConfig: true,
       },
       git: { ...DEFAULT_TUNING.git, direct: true },
     });
@@ -283,5 +286,28 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     const config = found.kind === 'ok' ? found.value : undefined;
     expect(config?.sessions).toStrictEqual({ ...DEFAULT_TUNING.sessions, startTries: 5 });
     expect(config?.git).toStrictEqual(DEFAULT_TUNING.git);
+  });
+
+  it('[AD-CFT-30] base.selfUpdateQuietMinutes and base.hotReloadConfig are absent by default and with their off values; the longest wait is 60 by default and comes only with a quiet time; wrong values are refused (valid, invalid, exceptional)', () => {
+    const baseOf = (base: Record<string, unknown>): unknown => {
+      const found = decodeConfig(JSON.stringify({ ...sampleConfig(), base }));
+      return found.kind === 'ok' ? found.value.base : undefined;
+    };
+    expect(
+      baseOf({ selfUpdateQuietMinutes: 0, selfUpdateMaxWaitMinutes: 9, hotReloadConfig: false }),
+    ).toStrictEqual(DEFAULT_TUNING.base);
+    expect(baseOf({ selfUpdateQuietMinutes: 25, hotReloadConfig: true })).toStrictEqual({
+      ...DEFAULT_TUNING.base,
+      selfUpdateQuietMinutes: 25,
+      selfUpdateMaxWaitMinutes: 60,
+      hotReloadConfig: true,
+    });
+    for (const [key, bad] of [
+      ['selfUpdateQuietMinutes', -1],
+      ['selfUpdateMaxWaitMinutes', 0],
+      ['hotReloadConfig', 'yes'],
+    ] as const) {
+      expect(problemOf({ base: { [key]: bad } })).toBe(invalidText(`base.${key}`));
+    }
   });
 });

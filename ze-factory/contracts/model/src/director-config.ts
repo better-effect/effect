@@ -2,6 +2,7 @@ import type { CloneCareConfig } from './clone-care-config.ts';
 import type { IntakeConfig } from './intake-config.ts';
 import type { JobsConfig } from './jobs-config.ts';
 import type { StartChecksConfig } from './start-checks-config.ts';
+import type { StartConfig } from './start-config.ts';
 import type { GhBudgetConfig } from './gh-budget-config.ts';
 import type { FlowConfig } from './flow-config.ts';
 import type { StallConfig } from './stall-config.ts';
@@ -150,11 +151,15 @@ export interface BaseFollowConfig {
   readonly selfUpdateStop: SelfUpdateStop;
   readonly selfUpdateWaitMinutes: number;
   readonly selfUpdateDrainMinutes?: number;
+  readonly selfUpdateQuietMinutes?: number;
+  readonly selfUpdateMaxWaitMinutes?: number;
+  readonly hotReloadConfig?: boolean;
   readonly hotReload?: boolean;
   readonly hotReloadTeam?: boolean;
   readonly hotReloadWaitMinutes?: number;
 }
 export const DEFAULT_HOT_RELOAD_WAIT_MINUTES = 10;
+export const DEFAULT_MAX_WAIT_MINUTES = 60;
 export interface RunnerTuning {
   readonly breakers: BreakerConfig;
   readonly retention: RetentionConfig;
@@ -286,6 +291,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly jobs?: JobsConfig;
   readonly cloneCare?: CloneCareConfig;
   readonly startChecks?: StartChecksConfig;
+  readonly start?: StartConfig;
   readonly ghBudget?: GhBudgetConfig;
   readonly github?: GithubConfig;
   readonly prepareAhead?: PrepareAheadConfig;

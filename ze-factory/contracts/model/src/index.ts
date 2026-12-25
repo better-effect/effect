@@ -73,6 +73,8 @@ export {
   POOL_EVERY_MIN,
 } from './room-pool-config.ts';
 export type { RoomPoolConfig } from './room-pool-config.ts';
+export { DEFAULT_START } from './start-config.ts';
+export type { StartConfig } from './start-config.ts';
 export type {
   BaseFollowConfig,
   SelfUpdateStop,
@@ -212,6 +214,7 @@ export {
   DEFAULT_UNSTAFFED_MINUTES,
   DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_HOT_RELOAD_WAIT_MINUTES,
+  DEFAULT_MAX_WAIT_MINUTES,
   DEFAULT_PERMISSION_PROMPTS,
   DEFAULT_SANDBOX_WORK_ORDERS,
   DEFAULT_HEAVY_QUEUE,
@@ -238,6 +241,7 @@ export {
   HEAL_EVERY_MS,
   HEAVY_LANES_FOLDER,
   HOME_FILES,
+  HANDOVER_VARIABLE,
   HOME_VARIABLE,
   BAD_COMMIT_VARIABLE,
   CHILD_VARIABLE,

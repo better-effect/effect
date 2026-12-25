@@ -126,6 +126,7 @@ export function ensureSlotsRetrying(
             coreId: memory.coreID,
             jobs: jobsOfPlan(plan),
             leftOut: plan.leftOut ?? [],
+            ...(memory.claimFirst.on ? { resumed: true } : {}),
           }),
         ),
       );

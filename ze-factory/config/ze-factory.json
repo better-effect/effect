@@ -214,6 +214,13 @@
     "keepMainOutputs": true
   },
   "cleanup": { "removeMerged": true },
+  "start": {
+    "claimFirst": true,
+    "boardMaxAgeMinutes": 15,
+    "savedLogin": true,
+    "renewSupervisor": true,
+    "healthyMinutes": 10
+  },
   "startChecks": { "limitSeconds": 60, "fetchSeconds": 180, "telemetrySeconds": 90, "retries": 1 },
   "ghBudget": {
     "cacheEntries": 1000,
@@ -293,8 +300,11 @@
     "selfUpdateStop": "resume",
     "selfUpdateWaitMinutes": 10,
     "selfUpdateDrainMinutes": 30,
+    "selfUpdateQuietMinutes": 25,
+    "selfUpdateMaxWaitMinutes": 60,
     "hotReload": false,
-    "hotReloadTeam": true
+    "hotReloadTeam": true,
+    "hotReloadConfig": true
   },
   "cloneCare": {
     "everyHours": 6,

@@ -2,6 +2,7 @@ import { isBoolean, isNumber, isRecord, propertyOf } from '@better-effect/kernel
 import {
   DEFAULT_GATE_TIMES,
   DEFAULT_HOT_RELOAD_WAIT_MINUTES,
+  DEFAULT_MAX_WAIT_MINUTES,
   DEFAULT_TUNING,
 } from '@better-effect/zf-model';
 import type {
@@ -38,7 +39,7 @@ export function fractionIn(source: unknown, key: string, fallback: number): numb
 const SELF_UPDATE_STOPS: readonly SelfUpdateStop[] = Object.freeze(['resume', 'drain']);
 
 interface Section {
-  readonly whole: (key: string, fallback: number) => number;
+  readonly whole: (key: string, fallback: number, min?: number) => number;
   readonly flag: (key: string, fallback: boolean) => boolean;
   readonly word: <W extends string>(key: string, words: readonly W[], fallback: W) => W;
   readonly part: (key: string) => Section;
@@ -47,8 +48,8 @@ interface Section {
 function sectionOf(source: unknown, path: string, problems: string[]): Section {
   const named = (key: string): string => (path === '' ? key : `${path}.${key}`);
   return {
-    whole: (key, fallback) => {
-      const found = wholeIn(source, key, fallback);
+    whole: (key, fallback, min) => {
+      const found = wholeIn(source, key, fallback, min);
       if (found === undefined) problems.push(named(key));
       return found ?? fallback;
     },
@@ -142,6 +143,8 @@ function trackerOf(at: Section): TrackerTimes {
 function baseOf(at: Section): BaseFollowConfig {
   const was = DEFAULT_TUNING.base;
   const drain = at.whole('selfUpdateDrainMinutes', 0);
+  const quiet = at.whole('selfUpdateQuietMinutes', 0, 0);
+  const longest = at.whole('selfUpdateMaxWaitMinutes', DEFAULT_MAX_WAIT_MINUTES);
   const hot = at.flag('hotReload', false);
   const team = at.flag('hotReloadTeam', hot);
   const wait = at.whole('hotReloadWaitMinutes', DEFAULT_HOT_RELOAD_WAIT_MINUTES);
@@ -152,6 +155,8 @@ function baseOf(at: Section): BaseFollowConfig {
     selfUpdateStop: at.word('selfUpdateStop', SELF_UPDATE_STOPS, was.selfUpdateStop),
     selfUpdateWaitMinutes: at.whole('selfUpdateWaitMinutes', was.selfUpdateWaitMinutes),
     ...(drain > 0 ? { selfUpdateDrainMinutes: drain } : {}),
+    ...(quiet > 0 ? { selfUpdateQuietMinutes: quiet, selfUpdateMaxWaitMinutes: longest } : {}),
+    ...(at.flag('hotReloadConfig', false) ? { hotReloadConfig: true } : {}),
     ...(hot ? { hotReload: hot, hotReloadWaitMinutes: wait } : {}),
     ...(team === hot ? {} : { hotReloadTeam: team }),
   };
