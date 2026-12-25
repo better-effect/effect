@@ -74,7 +74,7 @@ describe('[catalogue-define-row][DL-427] a rule folder holds a typed row and the
     expect(defineRow(input)).toBe(input);
   });
 
-  it('[CDR-02] defineRow keeps the literal types of the fields it receives', () => {
+  it('[CDR-02][regression] defineRow keeps the literal types of the fields it receives', () => {
     const defined = defineRow({
       ...fixtureRow('alpha-rule'),
       id: 'alpha-rule',
