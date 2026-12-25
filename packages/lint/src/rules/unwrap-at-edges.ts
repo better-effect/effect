@@ -13,6 +13,7 @@ import {
   coreExportOf,
   coreNames,
   isAirlockCallback,
+  isAirlockSyncCallback,
   isFunctionNode,
   isOpBody,
   opBodyAt,
@@ -175,7 +176,9 @@ function unwrapAtEdges(): YagniRule {
         while (isRecord(current)) {
           if (
             isFunctionNode(current) &&
-            (isOpBody(current, names) || isAirlockCallback(context.sourceCode, current, names))
+            (isOpBody(current, names) ||
+              isAirlockCallback(context.sourceCode, current, names) ||
+              isAirlockSyncCallback(context.sourceCode, current, names))
           ) {
             return true;
           }
