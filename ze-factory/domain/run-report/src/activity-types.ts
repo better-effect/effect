@@ -116,14 +116,18 @@ export interface FlowHour extends Span {
   readonly openPrs: number | undefined;
   readonly newWork: number;
   readonly missed: number;
+  readonly fresh: number;
+  readonly startedLeft: number;
 }
 export interface PrFlow {
   readonly hours: readonly FlowHour[];
   readonly newest: ReportEvent | undefined;
+  readonly newestFresh: ReportEvent | undefined;
 }
 export interface Anomaly {
   readonly kind:
     | 'new-work-first'
+    | 'fresh-work-first'
     | 'long-run'
     | 'same-failure'
     | 'gate-twice'

@@ -1,6 +1,6 @@
 # Runner: telemetry, trace note and usage
 
-Package: `ze-factory/domain/director`. It does the trace note, the usage of a run and the telemetry self-check, as steps of the finish of a run. `ze-factory/adapters/telemetry` holds the OTel report and the usage reader of the runner. The OTel setup lives in `ze-factory/adapters/otel-setup` (`@better-effect/zf-otel-setup`).
+Package: `ze-factory/domain/director`. It does the trace note, the usage of a run and the telemetry self-check, as steps of the finish of a run. `ze-factory/adapters/telemetry` holds the OTel report and the usage reader of the runner. The OTel setup lives in `ze-factory/adapters/otel-setup` (`@better-effect/zf-otel-setup`). Its collector sends the traces of the service `zf-director` to their own file with no filter, and to the local viewer when `pnpm setup-otel --viewer` installed it. A viewer that is down gives `SKIP` in the telemetry check, so it never stops a start.
 
 ## The trace note: one note for each run
 

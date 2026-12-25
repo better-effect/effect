@@ -1,4 +1,4 @@
-import { heavyQueue } from '@better-effect/zf-heavy-queue';
+import { heavyQueue, mostLanesOf } from '@better-effect/zf-heavy-queue';
 import type { HeavyQueue } from '@better-effect/zf-heavy-queue';
 import { homeOf } from '@better-effect/zf-model';
 import type { DirectorConfig } from '@better-effect/zf-model';
@@ -9,6 +9,28 @@ import { detachedOf, lanesBeside } from './loop-jobs.ts';
 export const MS_PER_MINUTE = 60_000;
 const MS_PER_SECOND = 1000;
 
+type QueueConfig = DirectorConfig['heavyQueue'];
+type CpuRule = Pick<QueueConfig, 'cpuTarget'> & { readonly most: number };
+
+function cpuRuleOf(config: QueueConfig, host: LoopDeps['host']): CpuRule {
+  const { cpuTarget } = config;
+  const { cores, cpuTimes } = host;
+  if (cpuTarget === undefined || cores === undefined || cpuTimes === undefined) return { most: 0 };
+  return { cpuTarget, most: mostLanesOf({ ...cpuTarget, cores }) };
+}
+
+function hostReadsOf(
+  host: LoopDeps['host'],
+): Pick<LoopDeps['host'], 'load' | 'cores' | 'freeMemory' | 'cpuTimes'> {
+  const { load, cores, freeMemory, cpuTimes } = host;
+  return {
+    ...(load === undefined ? {} : { load }),
+    ...(cores === undefined ? {} : { cores }),
+    ...(freeMemory === undefined ? {} : { freeMemory }),
+    ...(cpuTimes === undefined ? {} : { cpuTimes }),
+  };
+}
+
 export function heavyQueueOf(
   config: Pick<DirectorConfig, 'heavyQueue' | 'detachedJobs'>,
   deps: Pick<LoopDeps, 'clock' | 'log' | 'lanes' | 'host' | 'env' | 'jobs'>,
@@ -18,12 +40,17 @@ export function heavyQueueOf(
   const prepareWidth = config.heavyQueue.prepareWidth ?? 0;
   const jobs = detachedOf(config, deps);
   const beside = { jobs, longGates, preparesApart: prepareWidth > 0 };
-  const { shortByCores } = config.heavyQueue;
-  const { load, cores, freeMemory } = deps.host;
+  const { shortByCores, backgroundAgeSeconds } = config.heavyQueue;
+  const { cores } = deps.host;
+  const { most, ...cpuTarget } = cpuRuleOf(config.heavyQueue, deps.host);
   const shortLanes =
     shortByCores === undefined ? shortWidth : Math.max(shortWidth, cores ?? shortWidth);
   const lanesOf = (laneWidth: number, group: LaneGroup): HeavyLanes =>
-    lanesBeside(deps.lanes(laneWidth, group), { ...beside, width: laneWidth, group });
+    lanesBeside(deps.lanes(Math.max(laneWidth, most), group), {
+      ...beside,
+      width: Math.max(laneWidth, most),
+      group,
+    });
   return heavyQueue(
     {
       clock: deps.clock,
@@ -33,9 +60,7 @@ export function heavyQueueOf(
       ...(prepareWidth > 0 ? { prepareLanes: lanesOf(prepareWidth, 'prepare') } : {}),
       pid: deps.host.pid,
       home: homeOf(deps.env, deps.host.userHome),
-      ...(load === undefined ? {} : { load }),
-      ...(cores === undefined ? {} : { cores }),
-      ...(freeMemory === undefined ? {} : { freeMemory }),
+      ...hostReadsOf(deps.host),
     },
     {
       width,
@@ -46,6 +71,10 @@ export function heavyQueueOf(
       loadLimit,
       staggerMs: staggerSeconds * MS_PER_SECOND,
       ...(shortByCores === undefined ? {} : { shortByCores }),
+      ...cpuTarget,
+      ...(backgroundAgeSeconds === undefined
+        ? {}
+        : { backgroundAgeMs: backgroundAgeSeconds * MS_PER_SECOND }),
       followWindowMs: (config.heavyQueue.followWindowSeconds ?? 0) * MS_PER_SECOND,
     },
   );

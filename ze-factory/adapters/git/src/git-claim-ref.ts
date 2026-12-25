@@ -1,6 +1,6 @@
 import { asResult, causeOf, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { GitError } from '@better-effect/zf-model';
+import { GitError, REQUEST_BRANCH_WORDS } from '@better-effect/zf-model';
 import { CLAIM_REF_UNCLEAR } from '@better-effect/zf-ports';
 import type { ExecOutput, GitPort, RemoteRefMake } from '@better-effect/zf-ports';
 import { GIT_FETCH_LIMIT_MS } from './git-fetch.ts';
@@ -15,7 +15,10 @@ export const CLAIM_REF_REFUSED = 'claim-ref-refused';
 const DETAIL_LIMIT = 4096;
 const SHA_FORM: Readonly<RegExp> = Object.freeze(/^[0-9a-f]{40}$/u);
 const RUNNER_REF: Readonly<RegExp> = Object.freeze(
-  /^refs\/heads\/(?:claim\/[a-z0-9]+(?:-[a-z0-9]+)*|zf-gates\/(?:red|green)\/issue-[0-9]+)$/u,
+  new RegExp(
+    `^refs/heads/(?:claim/[a-z0-9]+(?:-[a-z0-9]+)*|zf-gates/(?:red|green)/issue-[0-9]+|${REQUEST_BRANCH_WORDS})$`,
+    'u',
+  ),
 );
 const NOT_CONNECTED: Readonly<RegExp> = Object.freeze(
   /Could not read from remote repository|hung up upon initial contact|does not appear to be a git repository|unable to access|could not read Username|Authentication failed|Permission denied/u,
@@ -62,7 +65,9 @@ export function claimRefMethods(
   const target = (ref: string, sha: string | undefined): Op<Remote, GitError> =>
     op<{ errors: GitError }>('git-claim-ref-target')(async (ctx) => {
       if (!RUNNER_REF.test(ref)) {
-        return ctx.fail(failure(CLAIM_REF_INVALID, 'the ref is no claim ref and no gate branch'));
+        return ctx.fail(
+          failure(CLAIM_REF_INVALID, 'the ref is no claim ref, no gate branch and no test branch'),
+        );
       }
       if (sha !== undefined && !SHA_FORM.test(sha)) {
         return ctx.fail(failure(CLAIM_REF_INVALID, 'sha is not 40 lowercase hex'));

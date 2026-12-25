@@ -87,6 +87,7 @@ describe('github tracker modules: unit tests generated from this BDD description
         ...Object.keys(TRACKER_METHODS),
         'changes',
         'ciRuns',
+        'ciTexts',
         'heldItems',
         'pauseUntil',
         'pausedUntil',

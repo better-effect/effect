@@ -2,6 +2,7 @@ import { isBoolean, isString, propertyOf } from '@better-effect/kernel/guards';
 import {
   CI_EXECUTOR_GATES,
   DEFAULT_GATE_EXECUTOR,
+  DEFAULT_MAX_LOCAL_WAIT_SECONDS,
   GATE_EXECUTOR_KINDS,
   GATE_POLL_MIN_SECONDS,
   GATE_READ_PRIORITIES,
@@ -53,6 +54,24 @@ function readsIn(
   };
 }
 
+function overflowIn(
+  section: Record<string, unknown>,
+  problems: string[],
+): Pick<GateExecutorConfig, 'maxLocalWaitSeconds' | 'alwaysCi'> {
+  const seconds = wholeIn(section, 'maxLocalWaitSeconds', DEFAULT_MAX_LOCAL_WAIT_SECONDS, 0);
+  const names = namesIn(section, 'alwaysCi', []);
+  const alwaysCi =
+    names?.every((name) => CI_EXECUTOR_GATES.includes(name)) === true ? names : undefined;
+  if (seconds === undefined) problems.push(`${KEY}.maxLocalWaitSeconds`);
+  if (alwaysCi === undefined) problems.push(`${KEY}.alwaysCi`);
+  return {
+    ...(Object.hasOwn(section, 'maxLocalWaitSeconds') && seconds !== undefined
+      ? { maxLocalWaitSeconds: seconds }
+      : {}),
+    ...(Object.hasOwn(section, 'alwaysCi') && alwaysCi !== undefined ? { alwaysCi } : {}),
+  };
+}
+
 export function gateExecutorIn(
   root: unknown,
   problems: string[],
@@ -84,6 +103,7 @@ export function gateExecutorIn(
       limitMinutes: whole('limitMinutes', 1),
       pollSeconds: whole('pollSeconds', GATE_POLL_MIN_SECONDS),
       ...readsIn(section, problems),
+      ...overflowIn(section, problems),
     },
   };
 }

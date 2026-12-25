@@ -1,8 +1,7 @@
-import path from 'node:path';
-import { patchSlot, runFilesOf } from '@better-effect/zf-state';
+import { patchSlot } from '@better-effect/zf-state';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { GATE_REMOTE_UNREACHABLE, STOP_CAUSE, withGates, withWait } from '@better-effect/zf-model';
+import { GATE_REMOTE_UNREACHABLE, STOP_CAUSE, withGates } from '@better-effect/zf-model';
 import type { OrderInput, StateError } from '@better-effect/zf-model';
 import { reportsWritten } from './finish-gate-reports.ts';
 import { endingOf, heldOf, patchRun, roundOrFail, timed } from './finish-common.ts';
@@ -11,12 +10,12 @@ import { gateInputOf, gateStateOf, pullOf } from './finish-gate-input.ts';
 import { dirtyHandoff } from './finish-clean.ts';
 import { planBaseStep, planGateWanted } from './finish-gate-plan.ts';
 import { GO } from './finish-stage.ts';
-import { runExecOf } from './loop-jobs.ts';
-import { waitUnion } from './wait-union.ts';
+import { gateDepsOf, newTally } from './finish-gate-deps.ts';
+import type { Tally } from './finish-gate-deps.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
 import { GATE_TOOL_FAULT, gatesLeftOut, runGates } from '@better-effect/zf-gates';
-import type { GateDeps, GateResult } from '@better-effect/zf-gates';
-import { isChangeHandoff, refreshMainConflicts } from '@better-effect/zf-work-order';
+import type { GateResult } from '@better-effect/zf-gates';
+import { isChangeHandoff } from '@better-effect/zf-work-order';
 import { handoffVerified } from './change-handoff.ts';
 
 function gateFollow(
@@ -43,81 +42,6 @@ function gateFollow(
     files,
     gate: { name: gate.gate, findings: [...gate.findings, ...notes] },
   });
-}
-
-interface Tally {
-  waitedMs: number;
-  readonly added: (from: number, to: number) => number;
-}
-
-function newTally(): Tally {
-  return { waitedMs: 0, added: waitUnion() };
-}
-
-function gateDepsOf(
-  a: ActInput,
-  held: Held,
-  input: { readonly runner: string | undefined; readonly tally: Tally },
-): GateDeps {
-  const { d } = a;
-  const slot = held.slot.slot;
-  const { runner, tally } = input;
-  const beside = d.gating.lanes !== undefined || d.gating.lintParts?.beside === true;
-  return {
-    exec: runExecOf(
-      d.gating.queue,
-      {
-        kind: 'gate',
-        slot,
-        issue: held.run.issue,
-        claimedAt: held.run.phaseAt,
-        cancelled: () => d.stopped(slot),
-        beside,
-        noteWait: (waitMs, runMs) => {
-          const to = d.clock.now() - runMs;
-          const added = beside ? tally.added(to - waitMs, to) : waitMs;
-          tally.waitedMs += added;
-          return patchRun(d, slot, (run) => timed(run, withWait(run.timing, added)));
-        },
-      },
-      d.exec,
-      { jobs: d.gating.jobs, run: held.run },
-    ),
-    git: d.git,
-    mainSides: (files) =>
-      refreshMainConflicts(
-        {
-          git: d.git,
-          files: runFilesOf(d.files),
-          mergeInRun: d.faults?.mergeMainInRun === true,
-        },
-        held.run.runDir,
-        files,
-      ),
-    readText: d.readText,
-    exists: d.exists,
-    clearLog: (file) => d.files.write(path.dirname(file), path.basename(file), ''),
-    env: d.env,
-    denied: d.denied,
-    passes: d.gating.passes,
-    runner,
-    ...(d.gating.reuse === undefined ? {} : { reuse: d.gating.reuse }),
-    ...(d.gating.lanes === undefined ? {} : { lanes: d.gating.lanes }),
-    ...(d.gating.lintParts === undefined ? {} : { lintParts: d.gating.lintParts }),
-    now: () => d.clock.now(),
-    log: d.log,
-    ...(d.gating.remoteWaitsMs === undefined ? {} : { remoteWaitsMs: d.gating.remoteWaitsMs }),
-    ...(d.gating.executor === undefined
-      ? {}
-      : {
-          remote: {
-            executor: d.gating.executor,
-            writeLog: (file: string, text: string) =>
-              d.files.write(path.dirname(file), path.basename(file), text),
-          },
-        }),
-    times: d.times,
-  };
 }
 
 function gatesTimed(

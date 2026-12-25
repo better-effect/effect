@@ -1,6 +1,7 @@
 import { STRICT_BOOLEAN_OPTIONS } from '../catalogue/strict-boolean.ts';
 import { NAMING_OPTIONS } from '../catalogue/rows/naming.ts';
 import { STRICT_TYPE_CHECKED_BORROWED } from '../catalogue/rows/strict-type-checked/table.ts';
+import { LIMIT_RULES } from '../limits.ts';
 import type { Severity } from '../types.ts';
 
 /**
@@ -11,6 +12,7 @@ export interface BorrowedRule {
   readonly id: string;
   readonly level: Severity;
   readonly options: readonly unknown[];
+  readonly strict?: { readonly level: Severity; readonly options: readonly unknown[] };
   readonly note: string;
 }
 
@@ -86,6 +88,7 @@ export const borrowed: Borrowed = Object.freeze({
       ]),
       note: 'A type is imported as a value; use a top-level "import type" statement so the import is erased.',
     }),
+    ...LIMIT_RULES,
   ]),
   typed: Object.freeze([
     Object.freeze({

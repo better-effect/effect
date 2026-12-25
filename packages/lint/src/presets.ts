@@ -4,6 +4,7 @@ import type { CatalogueRow, PresetName } from './catalogue/row-types.ts';
 import { BORDER_FOLDER } from './kit/airlock-border.ts';
 import type { YagniRule } from './kit/create-rule.ts';
 import { hostSafe } from './kit/host-safe.ts';
+import { tierOf } from './limits.ts';
 import { borrowed } from './presets/borrowed.ts';
 import type { Borrowed, BorrowedRule } from './presets/borrowed.ts';
 import type { Severity } from './types.ts';
@@ -159,7 +160,7 @@ export const plugin: YagniPlugin = Object.freeze({
 
 function borrowedLevel(
   name: PresetName,
-  rule: BorrowedRule,
+  rule: Pick<BorrowedRule, 'level'>,
   row: CatalogueRow,
   levelFromRow: boolean,
 ): Severity {
@@ -182,11 +183,12 @@ function switchedOn(
     const enabled =
       row.presets.includes(name) || (name === 'adopt' && row.presets.includes('strict'));
     if (!enabled) continue;
-    const level = borrowedLevel(name, rule, row, levelFromRow);
+    const tier = tierOf(name, rule);
+    const level = borrowedLevel(name, tier, row, levelFromRow);
     out[rule.id] =
-      rule.options.length === 0
+      tier.options.length === 0
         ? level
-        : Object.freeze<[Severity, ...unknown[]]>([level, ...rule.options]);
+        : Object.freeze<[Severity, ...unknown[]]>([level, ...tier.options]);
   }
   return Object.freeze(out);
 }
@@ -272,6 +274,10 @@ function oxlintTypescriptRules(name: PresetName): Readonly<Record<string, RuleEn
   );
 }
 
+function withShortEntriesOnOneLine(text: string): string {
+  return text.replaceAll(/\[\n\s+("\w+"),\n\s+([\w"-]+)\n\s+\]/g, '[$1, $2]');
+}
+
 /**
  * Writes the oxlint config file of a preset as JSON text.
  * @see https://better-effect.dev/api/lint/renderOxlintPreset
@@ -285,7 +291,7 @@ export function renderOxlintPreset(name: PresetName): string {
       ...oxlintTypescriptRules(name),
     },
   };
-  return `${JSON.stringify(json, null, 2)}\n`;
+  return `${withShortEntriesOnOneLine(JSON.stringify(json, null, 2))}\n`;
 }
 
 /**

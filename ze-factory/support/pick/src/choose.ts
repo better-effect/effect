@@ -20,6 +20,8 @@ import {
   wholePicks,
 } from './model.ts';
 import { decideFirst } from './choose-decide.ts';
+import { startedOrder } from './choose-started.ts';
+import type { StartedOrder } from './choose-started.ts';
 import { vendorOf } from './vendors.ts';
 import type { Board, Candidate, Details, HeldLimits, Pick, PickTrace, Worker } from './model.ts';
 import { lateRound, verdictsOfStage } from './verdicts.ts';
@@ -408,6 +410,7 @@ interface ChooseInput {
   readonly pool?: PickPool;
   readonly wip: HeldLimits;
   readonly warmWidth: number | undefined;
+  readonly startedFirst: boolean;
 }
 
 type ChooseArgs = readonly [
@@ -419,11 +422,14 @@ type ChooseArgs = readonly [
   pool?: PickPool,
   wip?: HeldLimits,
   warmWidth?: number,
+  startedFirst?: boolean,
 ];
 
 function chooseOf(whole: boolean, args: ChooseArgs): Op<readonly Pick[]> {
-  const [board, worker, details, limit = DEFAULT_LIMIT, trace, pool, wip = {}, warmWidth] = args;
-  return chooseBy(inputOf({ board, worker, details, limit, whole, wip, warmWidth }, trace, pool));
+  const [board, worker, details, limit = DEFAULT_LIMIT, trace, pool, wip = {}, ...more] = args;
+  const [warmWidth, startedFirst = false] = more;
+  const input = { board, worker, details, limit, whole, wip, warmWidth, startedFirst };
+  return chooseBy(inputOf(input, trace, pool));
 }
 
 export function choose(...args: ChooseArgs): Op<readonly Pick[]> {
@@ -442,13 +448,23 @@ function inputOf(input: ChooseInput, trace?: PickTrace, pool?: PickPool): Choose
   };
 }
 
+function orderOf(ranked: readonly Candidate[], input: ChooseInput): Op<StartedOrder> {
+  return op('order-of')(async (ctx) => {
+    const listed = await ctx.use(decideFirst(ranked, input.worker, input.details));
+    if (!input.startedFirst) return { listed, progress: new Map() };
+    const order = await ctx.use(startedOrder(listed, input.details, input.warmWidth));
+    for (const [issue, progress] of order.progress) input.trace?.progress?.(issue, progress);
+    return order;
+  });
+}
+
 function chooseBy(input: ChooseInput): Op<readonly Pick[]> {
   const { board, worker, details, limit, trace, wip } = input;
   return op('choose')(async (ctx) => {
     const ranked = await ctx.use(
       conflictFirst(candidates(board, worker, trace, wip), details, trace),
     );
-    const listed = await ctx.use(decideFirst(ranked, worker, details));
+    const { listed, progress } = await ctx.use(orderOf(ranked, input));
     trace?.ranked?.(listed);
     const claimed = listed.filter((candidate) =>
       stagesOf(candidate.state).some((stage) =>
@@ -471,7 +487,9 @@ function chooseBy(input: ChooseInput): Op<readonly Pick[]> {
       const key = `${String(pick.number)}:${pick.state}`;
       if (seen.has(key)) return;
       seen.add(key);
-      (pick.hint === OWN_HINT ? own : others).push(pick);
+      const known = progress.get(pick.number);
+      const told = known === undefined ? pick : { ...pick, progress: known };
+      (pick.hint === OWN_HINT ? own : others).push(told);
     };
     for (const candidate of claimed) {
       for (const pick of await picksFor(candidate)) if (pick.hint === OWN_HINT) add(pick);

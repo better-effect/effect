@@ -3,6 +3,7 @@ import type { TrackerError } from '@better-effect/zf-model';
 import type { ChangeFeedPort } from './change-feed.ts';
 import type { ClaimRefReads, ClaimRefsPort } from './claim-refs-port.ts';
 import type { CiRunsPort } from './gate-executor.ts';
+import type { CiTextsPort } from './request-executor.ts';
 import type { TrackerBudget, WriteLaneReport } from './gh-budget.ts';
 import type { HeldItems, ItemsOptions } from './held-items.ts';
 import type { IssueTrackerPort } from './issue-tracker-port.ts';
@@ -37,6 +38,7 @@ export interface TrackerPacing {
   readonly pausedUntil?: () => PauseEnds;
   readonly pauseUntil?: (ends: PauseEnds) => void;
   readonly ciRuns?: CiRunsPort;
+  readonly ciTexts?: CiTextsPort;
   readonly changes?: ChangeFeedPort;
 }
 
@@ -58,6 +60,7 @@ const PACING_KEYS: readonly string[] = Object.freeze([
   'pausedUntil',
   'pauseUntil',
   'ciRuns',
+  'ciTexts',
   'changes',
 ]);
 
