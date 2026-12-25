@@ -14,6 +14,7 @@ import type { Annotation, Chain } from './migrate-schema/chain.ts';
 import { filterCheck, filterParts } from './migrate-schema/filter.ts';
 import { collectFormatters, isIssueRead } from './migrate-schema/formatter.ts';
 import type { Formatter } from './migrate-schema/formatter.ts';
+import { isInsideModelClass, isModelClass } from './migrate-schema/model-class.ts';
 import {
   SYNC_DECODE_MEMBERS,
   TRANSFORM_MEMBERS,
@@ -56,7 +57,7 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
         range: readonly [number, number],
         replacement: string,
       ): void => {
-        if (!isHostNode(node)) return;
+        if (!isHostNode(node) || isInsideModelClass(asRecord(node), bindings)) return;
         context.report({
           node,
           messageId,
@@ -64,8 +65,11 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
         });
       };
       const note = (node: Node | NodeRecord, messageId: string): void => {
-        if (!isHostNode(node)) return;
+        if (!isHostNode(node) || isInsideModelClass(asRecord(node), bindings)) return;
         context.report({ node, messageId });
+      };
+      const noteModelClass = (node: NodeRecord): void => {
+        if (isHostNode(node)) context.report({ node, messageId: 'fallbackModelClass' });
       };
 
       const annotatePrimitive = (chain: Chain, annotation: Annotation): void => {
@@ -228,7 +232,15 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
         },
         CallExpression(node: Node): void {
           const call = asRecord(node);
-          const member = schemaMember(call['callee'], bindings, 'Schema');
+          const callee = call['callee'];
+          if (
+            isRecord(callee) &&
+            callee['type'] === 'Identifier' &&
+            isModelClass(callee, bindings)
+          ) {
+            noteModelClass(callee);
+          }
+          const member = schemaMember(callee, bindings, 'Schema');
           if (member === undefined) visitFormatterUse(call);
           else visitSchemaCall(call, member);
         },
@@ -238,6 +250,7 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
           if (used === 'String') visitHead(member, false);
           else if (used !== undefined && TRANSFORM_MEMBERS.has(used))
             note(member, 'fallbackTransform');
+          else if (isModelClass(member, bindings)) noteModelClass(member);
           else if (isIssueRead(member)) visitIssueRead(member);
         },
         TSQualifiedName(node: Node): void {

@@ -1211,6 +1211,8 @@ Retry and repeat schedules become retry and repeat options. Severity: error. Fix
 
 Effect Schema values become `zod/mini` values, and decoding becomes `decode(schema)(input)` from `@better-effect/schema`, an op that fails with `ParseError` (a flat `issues` list and a `message`). A transformation, class, brand or tagged struct has no automatic rewrite and gets a report entry (DL-104, DL-106, D-32). Severity: error. Fix: Write `z.object({ ... })` from `zod/mini`; see `#rule-migrate-schema`.
 
+A `Model.Class` is reported, keeps its text and has no automatic rewrite yet (DL-134). Write its four sibling schemas by hand: `User`, `UserInsert`, `UserUpdate` and `UserJson`. A field schema that is declared outside the class, such as `const id = Schema.String`, is still rewritten to its `zod/mini` form. The class then holds a zod value, so the type check fails there until you write the siblings.
+
 ### rule-migrate-services
 
 Service classes, layers and runtimes become interfaces, factories and wire. Severity: error. Fix: Declare an interface and read it as `deps.<key>`; see `#services-wire`.
