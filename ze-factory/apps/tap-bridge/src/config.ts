@@ -1,5 +1,6 @@
-export const POLL_MS = 3000;
-export const FAILURE_WAIT_MS = 15_000;
+export const SECOND_MS = 1000;
+export const GH_TIMEOUT_MS = 10_000;
+export const DESK_CHECKS = 3;
 export const PAGE_LIMIT = 50;
 export const MAX_PAGES = 20;
 export const OWN_KEPT = 200;
@@ -24,6 +25,7 @@ export const CLIENT_NAME = 'better-effect-chat-bridge';
 export const CALL_TIMEOUT_MS = 30_000;
 export const SIGN_IN_TIMEOUT_MS = 300_000;
 export const PAIR_TRIES = 100;
+export const PAIR_WAIT_MS = 3000;
 export const START_SESSION = 'bridge-start';
 export const MENTION: Readonly<RegExp> = Object.freeze(/^@director\b[\s,:]*/iu);
 export const QUESTION_LABELS: readonly string[] = Object.freeze(['wait:owner']);
@@ -36,8 +38,7 @@ export const CLOSE_STEP_MS = 700;
 export const CLOSE_TRIES = 5;
 export const RESUME_PROMPT =
   'The chat bridge started again. Show the question that waits for the owner now, in one message.';
-export const STATUS_MS = 30_000;
-export const RUNNERS_MS = 10_000;
+export const EVENTS_PAGE = 100;
 export const TOOL_SERVER = 'github';
 export const READ_TOOLS: readonly string[] = Object.freeze([
   'get_me',

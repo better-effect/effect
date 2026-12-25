@@ -1,11 +1,12 @@
 import { describe, expect, it } from '@rstest/core';
-import { passOnce, runBridge } from '../src/bridge.ts';
+import { failureWait, passOnce, runBridge } from '../src/bridge.ts';
 import type { BridgeDeps } from '../src/bridge.ts';
-import { FAILURE_WAIT_MS, POLL_MS, POST_MAX } from '../src/config.ts';
+import { POST_MAX } from '../src/config.ts';
 import { done, failed } from '../src/model/types.ts';
 import type { BridgeState, ChatEntry, ChatPage, Outcome, Reply } from '../src/model/types.ts';
 
 const OWNER = 'user-owner';
+const PACE = Object.freeze({ pollMs: 3000, failureMs: 5000, failureMaxMs: 20_000 });
 
 interface World {
   readonly deps: BridgeDeps;
@@ -26,6 +27,7 @@ interface Setup {
   readonly failSave?: boolean;
   readonly passes?: number;
   readonly feed?: BridgeDeps['feed'];
+  readonly feeds?: BridgeDeps['feeds'];
 }
 
 function message(seq: number, author: string, text: string): ChatEntry {
@@ -90,6 +92,8 @@ function world(setup: Setup): World {
       return left >= 0;
     },
     feed: setup.feed,
+    feeds: setup.feeds,
+    pace: PACE,
   };
   return { deps, sent, posted, removed, saved, lines, waits };
 }
@@ -195,10 +199,10 @@ describe('bridge loop: unit tests generated from this BDD description: Given a c
     expect(run.lines).toEqual(['the chat started its own agent on a bridge line']);
   });
 
-  it('[BR-12] the loop waits the short time after a good pass and the long time after a failure, and stops when asked (valid, exceptional)', async () => {
+  it('[BR-12] the loop waits the poll time after a good pass and the failure time after a failure, and stops when asked (valid, exceptional)', async () => {
     const run = world({ pages: [page([]), failed('timeout')], passes: 2 });
     const state = await runBridge(run.deps, { after: 5, own: [] });
-    expect(run.waits).toEqual([POLL_MS, FAILURE_WAIT_MS]);
+    expect(run.waits).toEqual([PACE.pollMs, PACE.failureMs]);
     expect(run.lines).toEqual(['read: timeout']);
     expect(state).toEqual({ after: 5, own: [] });
   });
@@ -243,5 +247,86 @@ describe('bridge loop: unit tests generated from this BDD description: Given a c
     });
     await passOnce(run.deps, { after: 5, own: [] });
     expect(ran).toBe(0);
+  });
+
+  it('[BR-16] the wait doubles with each failure in a row up to its maximum, a good pass resets it, and the same failure is told one time (valid, exceptional)', async () => {
+    const down = failed('timeout');
+    const run = world({ pages: [down, down, down, down, page([]), down], passes: 6 });
+    await runBridge(run.deps, { after: 5, own: [] });
+    expect(run.waits).toEqual([5000, 10_000, 20_000, 20_000, 3000, 5000]);
+    expect(run.lines).toEqual([
+      'read: timeout',
+      'works again after: read: timeout',
+      'read: timeout',
+    ]);
+    expect(failureWait(5000, PACE)).toBe(PACE.failureMaxMs);
+  });
+
+  it('[BR-17] a slow or a failing feed does not hold the desk or the other feed, and each keeps its own part of the state (valid)', async () => {
+    const pages = [page([message(6, OWNER, 'one')]), page([message(7, OWNER, 'two')])];
+    let release: () => void = () => undefined;
+    const slow = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const run = world({
+      pages,
+      feeds: [
+        async (state) => {
+          await slow;
+          return { state: { ...state, after: 1, events: 9 }, failure: undefined };
+        },
+        async (state) => Promise.resolve({ state, failure: 'runners: offline' }),
+      ],
+    });
+    const deps = {
+      ...run.deps,
+      running: () => run.sent.length < 2,
+      terminal: {
+        send: async (text: string) => {
+          if (text === 'two') release();
+          return run.deps.terminal.send(text);
+        },
+      },
+    };
+    const state = await runBridge(deps, { after: 5, own: [] });
+    expect(run.sent).toEqual(['one', 'two']);
+    expect(state).toEqual({ after: 7, own: [], events: 9, traces: undefined });
+    expect(run.saved.at(-1)).toEqual(state);
+    expect(run.lines).toEqual(['runners: offline']);
+  });
+
+  it('[BR-18] the desk rests with the bell after a good pass and with the plain wait after a failure (valid, invalid)', async () => {
+    const run = world({ pages: [page([]), failed('timeout')], passes: 2 });
+    const rests: number[] = [];
+    const rest = async (ms: number): Promise<void> => {
+      rests.push(ms);
+      return Promise.resolve();
+    };
+    await runBridge({ ...run.deps, rest }, { after: 5, own: [] });
+    expect(rests).toEqual([PACE.pollMs]);
+    expect(run.waits).toEqual([PACE.failureMs]);
+  });
+
+  it('[BR-19] a desk session that can not start again is the failure of the pass, and no message of the chat is read and lost (exceptional)', async () => {
+    const run = world({ pages: [page([message(6, OWNER, 'A')])] });
+    const terminal = { ...run.deps.terminal, tend: async () => Promise.resolve(failed('gone')) };
+    const start: BridgeState = { after: 5, own: [] };
+    expect(await passOnce({ ...run.deps, terminal }, start)).toEqual({
+      state: start,
+      failure: 'desk: gone',
+    });
+    expect(run.sent).toEqual([]);
+  });
+
+  it('[BR-20] a failed save of a feed is a failure of that feed (exceptional)', async () => {
+    const run = world({
+      failSave: true,
+      feeds: [
+        async (state) => Promise.resolve({ state: { ...state, events: 9 }, failure: undefined }),
+      ],
+      passes: 2,
+    });
+    await runBridge(run.deps, { after: 5, own: [] });
+    expect(run.lines).toEqual(['state: disk full']);
   });
 });
