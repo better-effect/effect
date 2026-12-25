@@ -3,11 +3,27 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
-import { DocsNavError } from '../docs-nav-error.ts';
-import type { NavOrder, NavPage } from '../docs-nav-model.ts';
-import { checkNav, main, NAV_FILES, ORDER_FILE, TITLES_FILE, writeNav } from '../docs-nav.ts';
+import { DocsNavError } from '../src/docs-nav-error.ts';
+import type { NavOrder, NavPage, NavPaths } from '../src/docs-nav-model.ts';
+import {
+  checkNav,
+  main,
+  NAV_FILES,
+  ORDER_FILE,
+  TITLES_FILE,
+  USAGE,
+  writeNav,
+} from '../src/docs-nav.ts';
 
 const TEACHES = 'MARKETING SENTENCE never in nav';
+
+const PATHS: NavPaths = { bundles: 'docs/conversion', site: 'docs/site' };
+
+const CHECK_ARGS: readonly string[] = ['--bundles', PATHS.bundles, '--site', PATHS.site];
+
+const siteFile = (name: string): string => `${PATHS.site}/${name}`;
+
+const NAV_PATHS: readonly string[] = Object.values(NAV_FILES).map(siteFile);
 
 const BUNDLE_NAMES: readonly string[] = [
   'P01-docs-v4.md',
@@ -86,8 +102,8 @@ const repo = (
   for (const name of BUNDLE_NAMES) {
     write(root, `docs/conversion/${name}`, bundles[name] ?? '');
   }
-  write(root, ORDER_FILE, JSON.stringify(order));
-  write(root, TITLES_FILE, JSON.stringify(titles));
+  write(root, siteFile(ORDER_FILE), JSON.stringify(order));
+  write(root, siteFile(TITLES_FILE), JSON.stringify(titles));
   return root;
 };
 
@@ -100,16 +116,13 @@ const readValue = (root: string, file: string): unknown => {
 };
 
 const readNav = (root: string): unknown => ({
-  guide: readValue(root, NAV_FILES.guide),
-  site: readValue(root, NAV_FILES.site),
-  v3: readValue(root, NAV_FILES.v3),
-  blog: readValue(root, NAV_FILES.blog),
+  guide: readValue(root, siteFile(NAV_FILES.guide)),
+  site: readValue(root, siteFile(NAV_FILES.site)),
+  v3: readValue(root, siteFile(NAV_FILES.v3)),
+  blog: readValue(root, siteFile(NAV_FILES.blog)),
 });
 
-const navBytes = (root: string): string =>
-  Object.values(NAV_FILES)
-    .map((file) => readText(root, file))
-    .join('\0');
+const navBytes = (root: string): string => NAV_PATHS.map((file) => readText(root, file)).join('\0');
 
 const WROTE: { readonly kind: 'ok'; readonly value: undefined } = { kind: 'ok', value: undefined };
 
@@ -162,21 +175,21 @@ describe('tools/docs-nav', () => {
 
   it('[NV-01] writeNav writes the pages in the order of the section slugs, twice the same bytes', () => {
     const root = repo({ 'P01-docs-v4.md': P01_BOTH }, ERROR_MANAGEMENT_ORDER, {});
-    expect(writeNav(root)).toEqual(WROTE);
-    expect(readText(root, NAV_FILES.guide)).toBe(TWO_PAGES_GUIDE);
-    expect(readText(root, NAV_FILES.site)).toBe(NO_PAGES);
-    expect(readText(root, NAV_FILES.v3)).toBe(NO_PAGES);
-    expect(readText(root, NAV_FILES.blog)).toBe(NO_PAGES);
+    expect(writeNav(root, PATHS)).toEqual(WROTE);
+    expect(readText(root, siteFile(NAV_FILES.guide))).toBe(TWO_PAGES_GUIDE);
+    expect(readText(root, siteFile(NAV_FILES.site))).toBe(NO_PAGES);
+    expect(readText(root, siteFile(NAV_FILES.v3))).toBe(NO_PAGES);
+    expect(readText(root, siteFile(NAV_FILES.blog))).toBe(NO_PAGES);
     const first = navBytes(root);
-    expect(writeNav(root)).toEqual(WROTE);
+    expect(writeNav(root, PATHS)).toEqual(WROTE);
     expect(navBytes(root)).toBe(first);
   });
 
   it('[NV-02] checkNav after a write reports no findings and the check exits 0', () => {
     const root = repo({ 'P01-docs-v4.md': P01_BOTH }, ERROR_MANAGEMENT_ORDER, {});
-    expect(writeNav(root)).toEqual(WROTE);
-    expect(checkNav(root)).toEqual({ kind: 'ok', value: [] });
-    expect(main([], root)).toBe(0);
+    expect(writeNav(root, PATHS)).toEqual(WROTE);
+    expect(checkNav(root, PATHS)).toEqual({ kind: 'ok', value: [] });
+    expect(main(CHECK_ARGS, root)).toBe(0);
   });
 
   it('[NV-03] a page whose slug is missing from the order table fails and writes nothing', () => {
@@ -185,14 +198,14 @@ describe('tools/docs-nav', () => {
       orderOf([], [{ id: 'error-management', slugs: ['error-management/basics'] }]),
       {},
     );
-    const answer = writeNav(root);
+    const answer = writeNav(root, PATHS);
     expect(answer.kind).toBe('failure');
     if (answer.kind === 'failure') {
       expect(answer.error.message).toBe(
         'error-management/retrying is missing from docs/site/nav-order.json',
       );
     }
-    expect(Object.values(NAV_FILES).some((file) => existsSync(path.join(root, file)))).toBe(false);
+    expect(NAV_PATHS.some((file) => existsSync(path.join(root, file)))).toBe(false);
   });
 
   it('[NV-04] an order-table slug that no page has fails and writes nothing', () => {
@@ -213,20 +226,20 @@ describe('tools/docs-nav', () => {
       ),
       {},
     );
-    const answer = writeNav(root);
+    const answer = writeNav(root, PATHS);
     expect(answer.kind).toBe('failure');
     if (answer.kind === 'failure') {
       expect(answer.error.message).toBe(
         'docs/site/nav-order.json lists error-management/extra, which no page of P01-P03 has',
       );
     }
-    expect(Object.values(NAV_FILES).some((file) => existsSync(path.join(root, file)))).toBe(false);
+    expect(NAV_PATHS.some((file) => existsSync(path.join(root, file)))).toBe(false);
   });
 
   it('[NV-05] a root without the conversion directory returns 2 and names it', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'docs-nav-empty-'));
     tempDirs.push(root);
-    expect(main([], root)).toBe(2);
+    expect(main(CHECK_ARGS, root)).toBe(2);
     expect(capture.errors.join('\n')).toContain('docs/conversion');
   });
 
@@ -236,7 +249,7 @@ describe('tools/docs-nav', () => {
       orderOf([], []),
       {},
     );
-    expect(main([], root)).toBe(2);
+    expect(main(CHECK_ARGS, root)).toBe(2);
     const errors = capture.errors.join('\n');
     expect(errors).toContain('P06-blog.md');
     expect(errors).toMatch(/1/);
@@ -260,7 +273,7 @@ describe('tools/docs-nav', () => {
       orderOf([], []),
       {},
     );
-    const answer = writeNav(root);
+    const answer = writeNav(root, PATHS);
     expect(answer.kind).toBe('failure');
     if (answer.kind === 'failure') {
       expect(answer.error).toBeInstanceOf(DocsNavError);
@@ -268,7 +281,7 @@ describe('tools/docs-nav', () => {
         'P04-site-pages.md: slug pages/rss.xml is built from both web/pages/rss.xml.ts.md and web/pages/rss.xml.mdx.md',
       );
     }
-    expect(Object.values(NAV_FILES).some((file) => existsSync(path.join(root, file)))).toBe(false);
+    expect(NAV_PATHS.some((file) => existsSync(path.join(root, file)))).toBe(false);
   });
 
   it('[NV-09] the title comes from the heading, the override table wins, and the body text stays out', () => {
@@ -280,7 +293,7 @@ describe('tools/docs-nav', () => {
     };
     const cachingOrder: NavOrder = orderOf([], [{ id: 'caching', slugs: ['caching/cache'] }]);
     const headed = repo({ 'P01-docs-v4.md': fileBlock(cache) }, cachingOrder, {});
-    expect(writeNav(headed)).toEqual(WROTE);
+    expect(writeNav(headed, PATHS)).toEqual(WROTE);
     expect(readNav(headed)).toEqual({
       guide: {
         root: [],
@@ -294,7 +307,7 @@ describe('tools/docs-nav', () => {
     const overridden = repo({ 'P01-docs-v4.md': fileBlock(cache) }, cachingOrder, {
       'caching/cache': 'Memo',
     });
-    expect(writeNav(overridden)).toEqual(WROTE);
+    expect(writeNav(overridden, PATHS)).toEqual(WROTE);
     expect(readNav(overridden)).toEqual({
       guide: {
         root: [],
@@ -379,7 +392,7 @@ describe('tools/docs-nav', () => {
       orderOf([], [{ id: 'onboarding', slugs: ['onboarding/install'] }]),
       {},
     );
-    expect(writeNav(root)).toEqual(WROTE);
+    expect(writeNav(root, PATHS)).toEqual(WROTE);
     expect(readNav(root)).toEqual({
       guide: {
         root: [],
@@ -404,5 +417,12 @@ describe('tools/docs-nav', () => {
         },
       ],
     });
+  });
+
+  it('[NV-13] a missing folder option or an unknown word returns 2 and prints the usage line', () => {
+    for (const args of [[], ['--bundles', PATHS.bundles], [...CHECK_ARGS, '--fix']]) {
+      expect(main(args, tmpdir())).toBe(2);
+    }
+    expect(capture.errors).toEqual([USAGE, USAGE, USAGE]);
   });
 });

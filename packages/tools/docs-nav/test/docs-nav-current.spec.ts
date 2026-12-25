@@ -3,10 +3,15 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { isRecord } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
-import { checkNav, NAV_FILES, writeNav } from '../docs-nav.ts';
+import type { NavPaths } from '../src/docs-nav-model.ts';
+import { checkNav, NAV_FILES, writeNav } from '../src/docs-nav.ts';
 
-const REPOSITORY = path.resolve(import.meta.dirname, '../../..');
+const REPOSITORY = path.resolve(import.meta.dirname, '../../../..');
 const CONVERSION = path.join(REPOSITORY, 'docs', 'conversion');
+
+const PATHS: NavPaths = { bundles: 'docs/conversion', site: 'docs/site' };
+
+const siteFile = (name: string): string => `${PATHS.site}/${name}`;
 
 const GUIDE_BUNDLES: readonly string[] = ['P01-docs-v4.md', 'P02-docs-v4.md', 'P03-docs-v4.md'];
 
@@ -80,10 +85,10 @@ const readValue = (file: string): unknown => {
 
 const nav = (): NavLike => {
   const parsed: unknown = {
-    guide: readValue(NAV_FILES.guide),
-    site: readValue(NAV_FILES.site),
-    v3: readValue(NAV_FILES.v3),
-    blog: readValue(NAV_FILES.blog),
+    guide: readValue(siteFile(NAV_FILES.guide)),
+    site: readValue(siteFile(NAV_FILES.site)),
+    v3: readValue(siteFile(NAV_FILES.v3)),
+    blog: readValue(siteFile(NAV_FILES.blog)),
   };
   expect(isNav(parsed), 'the four docs/site/nav files parse to the nav tree').toBe(true);
   return isNav(parsed) ? parsed : { guide: { root: [], sections: [] }, site: [], v3: [], blog: [] };
@@ -98,9 +103,9 @@ describe('tools/docs-nav-current', () => {
     expect(fileComments('P04-site-pages.md')).toBe(53);
     expect(fileComments('P05-docs-v3.md')).toBe(124);
     expect(blogRows()).toBe(256);
-    expect(checkNav(REPOSITORY)).toEqual({ kind: 'ok', value: [] });
-    expect(writeNav(REPOSITORY)).toEqual({ kind: 'ok', value: undefined });
-    expect(checkNav(REPOSITORY)).toEqual({ kind: 'ok', value: [] });
+    expect(checkNav(REPOSITORY, PATHS)).toEqual({ kind: 'ok', value: [] });
+    expect(writeNav(REPOSITORY, PATHS)).toEqual({ kind: 'ok', value: undefined });
+    expect(checkNav(REPOSITORY, PATHS)).toEqual({ kind: 'ok', value: [] });
     const tree = nav();
     expect(tree.guide.root.map((page) => page.slug)).toEqual([
       'batching',
@@ -146,13 +151,13 @@ describe('tools/docs-nav-current', () => {
       expect(new Set(pages.map((page) => page.slug)).size).toBe(pages.length);
       for (const page of pages) expect(Object.keys(page)).toEqual(['slug', 'title']);
     }
-    expect([NAV_FILES.guide, NAV_FILES.site, NAV_FILES.v3, NAV_FILES.blog].map(lineCount)).toEqual([
-      152, 55, 126, 258,
-    ]);
+    expect(
+      [NAV_FILES.guide, NAV_FILES.site, NAV_FILES.v3, NAV_FILES.blog].map(siteFile).map(lineCount),
+    ).toEqual([152, 55, 126, 258]);
   });
 
   it('[NV-11] the four generated nav files declare their generator and gate', () => {
-    for (const file of Object.values(NAV_FILES)) {
+    for (const file of Object.values(NAV_FILES).map(siteFile)) {
       const answer = spawnSync(
         'git',
         ['check-attr', 'linguist-generated', 'generator', 'gate', '--', file],
@@ -162,7 +167,7 @@ describe('tools/docs-nav-current', () => {
         [
           `${file}: linguist-generated: true`,
           `${file}: generator: nx:docs-nav`,
-          `${file}: gate: spec:tools/scripts/test/docs-nav-current.spec.ts`,
+          `${file}: gate: spec:packages/tools/docs-nav/test/docs-nav-current.spec.ts`,
           '',
         ].join('\n'),
       );

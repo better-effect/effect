@@ -592,6 +592,22 @@ importers:
         specifier: workspace:*
         version: link:../../../ze-factory/support/pick
 
+  packages/tools/docs-nav:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
+
   packages/tools/entry:
     dependencies:
       '@better-effect/kernel':

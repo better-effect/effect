@@ -27,6 +27,11 @@ export interface SourcePage extends NavPage {
   readonly source: string;
 }
 
+export interface NavPaths {
+  readonly bundles: string;
+  readonly site: string;
+}
+
 export interface NavOrder {
   readonly pin: {
     readonly repository: string;
