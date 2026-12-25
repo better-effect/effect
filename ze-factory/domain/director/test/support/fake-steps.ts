@@ -48,6 +48,7 @@ export function fakeSteps(set: Partial<Steps>): FakeSteps {
     finishRun: hook('finishRun', set.finishRun),
     tickJobs: hook('tickJobs', set.tickJobs),
     selfUpdateDue: hook('selfUpdateDue', set.selfUpdateDue),
+    checkNewCode: () => hook('checkNewCode', set.checkNewCode)(undefined),
     probeHold: hook('probeHold', set.probeHold),
     postHoldEscalation: hook('postHoldEscalation', set.postHoldEscalation),
     housekeeping: hook('housekeeping', set.housekeeping ?? (() => done(QUIET_REPORT))),
