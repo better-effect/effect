@@ -1,6 +1,6 @@
 # BadInputs
 
-No summary yet.
+The keys of the factories whose input the built dependencies do not match.
 
 ```dts
 export type BadInputs<F> = {

@@ -11,6 +11,8 @@ export type { ClaimRefsContext, RemoteRefs } from './github-claim-refs.ts';
 export { githubIssues } from './github-issues.ts';
 export { githubMergeQueue } from './github-merge-queue.ts';
 export { githubPullRequests } from './github-pull-requests.ts';
+export { etagMemory } from './etag-memory.ts';
+export { prepare, settleAnswer } from './gh-conditional.ts';
 export { classOf, retryAfterMsOf } from './tracker-decode.ts';
 export { httpCallOf, httpExec } from './http-exec.ts';
 export { trackerPort } from './tracker-port.ts';
