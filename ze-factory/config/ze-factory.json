@@ -77,14 +77,8 @@
     "width": 3,
     "shortWidth": 5,
     "prepareWidth": 3,
-    "longGates": [
-      "preflight",
-      "red-proof",
-      "red-lint-types",
-      "lint-types",
-      "red-repository",
-      "api-report"
-    ],
+    "shortByCores": { "loadPerCore": 1.5, "minFreeMemoryPercent": 10 },
+    "longGates": ["preflight", "red-lint-types", "lint-types"],
     "slowWaitMinutes": 10,
     "loadLimit": 0,
     "staggerSeconds": 15,
@@ -199,7 +193,9 @@
   "permissionPrompts": { "graceSeconds": 0 },
   "orderSpeed": {
     "lazyRoomHarnesses": ["claude", "grok"],
-    "prepareSteps": { "code-review": [], "red-review": ["install", "build-lint"] }
+    "prepareSteps": { "code-review": [], "red-review": ["install", "build-lint"] },
+    "parallelRuns": true,
+    "requestSteps": ["install", "build-lint"]
   },
   "warmStart": { "enabled": true, "harnesses": ["claude", "grok"] },
   "profiles": { "harnesses": [] },

@@ -27,7 +27,7 @@ export {
   scratchRootOf,
   worktreePlan,
 } from './worktree-plan.ts';
-export type { PullHead, WorktreeFacts } from './worktree-plan.ts';
+export type { PullHead, WorktreeFacts, WorktreeMade } from './worktree-plan.ts';
 export { isSamePath, worktreesRootOf } from './worktrees-root.ts';
 export { factsReadOf } from './facts-read.ts';
 export type { FactsRead } from './facts-read.ts';
@@ -131,6 +131,7 @@ export {
   GRAPH_FILE,
   POOL_FILE,
   POOL_SLOT,
+  isManifest,
   isPoolMark,
   parsePoolNote,
   poolMarkOf,

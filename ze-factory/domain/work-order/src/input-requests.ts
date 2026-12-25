@@ -2,7 +2,14 @@ import { all, map, recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { StateError } from '@better-effect/zf-model';
-import { ANSWER_CONCURRENCY, isSerialRequest, mergedInOrder, plannedOf } from './answer-plan.ts';
+import {
+  ANSWER_CONCURRENCY,
+  isSerialRequest,
+  mergedInOrder,
+  plannedOf,
+  treeGroupsOf,
+} from './answer-plan.ts';
+import { requestStepsOf } from './prepare-steps.ts';
 import type { Planned } from './answer-plan.ts';
 import { asked, gatherIssue, gatherPull } from './gather-reads.ts';
 import { collectInputs } from './inputs-collect.ts';
@@ -10,7 +17,7 @@ import { questionCacheOf } from './next-question.ts';
 import { decideCommentFiles, writeInputs } from './inputs.ts';
 import type { InputFile } from './inputs.ts';
 import { logTail } from './input-cut.ts';
-import { MAX_INPUT_ROUNDS, readOf } from '@better-effect/zf-model';
+import { MAX_INPUT_ROUNDS, readOf, serialLock } from '@better-effect/zf-model';
 import {
   askedOf,
   input,
@@ -172,7 +179,13 @@ function answerOne(
   return op<{ errors: StateError }>('answer-one')(async (ctx) => {
     if (request.kind === 'scratch-worktree') {
       const scratch = await ctx.use(
-        scratchOf(context, scratchTargetOf(run.order), request.base, true),
+        scratchOf(
+          context,
+          scratchTargetOf(run.order),
+          request.base,
+          true,
+          requestStepsOf(context.orderSpeed, request),
+        ),
       );
       if (scratch.stopped) return { kind: 'stopped' };
       return { kind: 'gathered', gathered: scratchGathered(request, scratch), scratch };
@@ -217,6 +230,28 @@ function inOrder(
   });
 }
 
+const STOPPED: Stopped = Object.freeze({ kind: 'stopped' });
+
+function byTree(
+  context: RequestContext,
+  run: RequestRun,
+  items: readonly Planned[],
+  open: OpenRound,
+): Op<readonly (Step | Stopped)[], StateError> {
+  const { orderSpeed } = context;
+  if (orderSpeed?.parallelRuns !== true) return inOrder(context, run, items, open);
+  const making = { ...context, making: serialLock() };
+  return op<{ errors: StateError }>('answer-by-tree')(async (ctx) => {
+    const groups = treeGroupsOf(run.order, items);
+    const done = await ctx.use(all(groups.map((group) => inOrder(making, run, group, open))));
+    const steps = new Map<Planned, Step | Stopped>();
+    for (const [at, group] of groups.entries()) {
+      for (const [place, item] of group.entries()) steps.set(item, done[at]?.[place] ?? STOPPED);
+    }
+    return items.map((item) => steps.get(item) ?? STOPPED);
+  });
+}
+
 function answerAll(
   context: RequestContext,
   run: RequestRun,
@@ -232,7 +267,7 @@ function answerAll(
           reading.map((item) => answerOne(context, run, item, given.open)),
           { concurrency: ANSWER_CONCURRENCY },
         ),
-        serial: inOrder(context, run, serial, given.open),
+        serial: byTree(context, run, serial, given.open),
       }),
     );
     const steps = mergedInOrder(planned, done);

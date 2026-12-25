@@ -5,6 +5,8 @@ export interface OrderSpeedConfig {
   readonly upfrontScratch: boolean;
   readonly lazyRoomHarnesses?: readonly HarnessID[];
   readonly prepareSteps?: Readonly<Record<string, readonly string[]>>;
+  readonly parallelRuns?: boolean;
+  readonly requestSteps?: readonly string[];
 }
 
 export const DEFAULT_ORDER_SPEED: OrderSpeedConfig = Object.freeze({

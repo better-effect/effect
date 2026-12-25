@@ -82,6 +82,7 @@ export type {
   GitExtras,
   GitTimes,
   HeavyQueueConfig,
+  ShortByCoresConfig,
   PermissionPromptsConfig,
   RetentionConfig,
   RunnerTuning,

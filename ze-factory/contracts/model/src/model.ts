@@ -411,6 +411,8 @@ export interface HostInfo {
   readonly hostName: string;
   readonly userHome: string;
   readonly load?: () => number;
+  readonly cores?: number;
+  readonly freeMemory?: () => number;
 }
 export interface Limits {
   readonly lease: number;
