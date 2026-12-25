@@ -1,10 +1,9 @@
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
-import { NamedError, op, panic } from '@better-effect/core';
+import { causeOf, NamedError, op, panic, run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
 import { writeAtomic } from './atomic-write.ts';
-import { promiseOfOp } from './airlocks/op-promise.ts';
 import type { ExecResult, Ports } from './ports.ts';
 import { undeclaredUsesByFile } from './repair-analysis.ts';
 import type { FileUses } from './repair-analysis.ts';
@@ -57,7 +56,7 @@ export const tscCommand = async (
   cwd: string,
 ): Promise<{ readonly command: string; readonly args: readonly string[] }> => {
   const execPath = process.execPath;
-  return promiseOfOp(
+  const resolved = await run(
     op('tscCommand')(
       async (): Promise<{ readonly command: string; readonly args: readonly string[] }> => {
         for (const root of [join(cwd, 'package.json'), import.meta.url]) {
@@ -70,6 +69,7 @@ export const tscCommand = async (
       },
     ),
   );
+  return resolved.kind === 'ok' ? resolved.value : panic(causeOf(resolved));
 };
 
 export async function runTsc(

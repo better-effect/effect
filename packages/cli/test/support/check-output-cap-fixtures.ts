@@ -3,7 +3,7 @@ import { check, formatFinding, sortFindings } from '../../src/check.ts';
 import type { Exec, ExecResult, Ports } from '../../src/ports.ts';
 import type { CheckFinding, CheckResult, ProjectInfo } from '../../src/types.ts';
 import { failingWritePorts, makeProject, projectInfo, readFileText, realPorts } from './project.ts';
-import { promiseOfOp } from '../../src/airlocks/op-promise.ts';
+import { valueOfOp } from './op-value.ts';
 
 export const OUTPUT_LIMIT = 200;
 export const REPORT_FILE = 'be-check.jsonl';
@@ -67,7 +67,7 @@ interface Fixture {
 export async function fixtureOf(files: Readonly<Record<string, string>>): Promise<Fixture> {
   const dir = await makeProject(files);
   const project = await projectInfo(dir);
-  const result = await promiseOfOp(check(project, { strict: false, json: false }, ports));
+  const result = await valueOfOp(check(project, { strict: false, json: false }, ports));
   return { dir, project, result };
 }
 

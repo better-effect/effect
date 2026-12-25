@@ -1,12 +1,12 @@
-> Synced from Google Drive (master) on 2026-12-12 (D1 up to DL-469, R5 decisions up to D-184); do not edit here — edit on Drive.
+> Synced from Google Drive (master) on 2026-12-16 (D1 up to DL-550, R5 decisions up to D-184); do not edit here — edit on Drive.
 
 # better-effect architecture docs (mirror of Google Drive)
 
-Google Drive folder "Better-effect" (`1mVZMbXs9ysj9YtgQJUI6BVf723kv61T5`) is the master. Start at "G0 Index" (`1potqmB_egmw5I0GSb2ziFsalNhMd3xvDx06O4tcQZ84`) and the newest handoff (H13, `1j2gvLYnMB54JqE4h-_oMiilc2wzFJl4MAjiGkkpsJvg`). This folder holds the Markdown sources the Drive docs are built from, one file per doc (the Drive copies are split into an index doc plus parts of at most 30 kB, DL-64). State: decisions D1 up to DL-222 (D1 sections 2f to 2j, parts 4 to 6, synced 2026-12-04; G0 and effect-deviations synced 2026-12-04; the other docs are still at H12/H13); Memory part 4 holds the voice decisions of 1 Dec.
+Google Drive folder "Better-effect" (`1mVZMbXs9ysj9YtgQJUI6BVf723kv61T5`) is the master. Start at "G0 Index" (`1potqmB_egmw5I0GSb2ziFsalNhMd3xvDx06O4tcQZ84`) and the newest handoff (H13, `1j2gvLYnMB54JqE4h-_oMiilc2wzFJl4MAjiGkkpsJvg`). This folder holds the Markdown sources the Drive docs are built from, one file per doc (the Drive copies are split into an index doc plus parts of at most 30 kB, DL-64). State: synced 2026-12-16. Decisions D1 up to DL-550 (section 2o, part 12). The 14 `ts reference` code fences in G2, G3, G8, the lint and tooling plan, the migration plan and the recipes plan come from Drive (DL-550). The other docs are as of the sync of 2026-12-12; Memory part 4 holds the voice decisions of 1 Dec.
 
 | Folder | Content |
 |---|---|
-| `arc42/` | G0 (Drive index), G1, G2, G3, G4 glossary, G6, G8, R1, R4, D1 decision log (DL-01..469), CHANGES, VOICE-DECISIONS, effect-deviations (+ part 2, DV-47..50), runtime-compat-matrix |
+| `arc42/` | G0 (Drive index), G1, G2, G3, G4 glossary, G6, G8, R1, R4, D1 decision log (DL-01..550), CHANGES, VOICE-DECISIONS, effect-deviations (+ part 2, DV-47..50), runtime-compat-matrix |
 | `plans/` | lint and tooling plan, migration (fully automatic) + supplement SP-34..41, recipes plan |
 | `decisions/` | R5 decision list, D-01..D-184 |
 

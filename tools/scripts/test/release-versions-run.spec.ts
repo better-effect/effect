@@ -1,10 +1,7 @@
 import { existsSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import {
-  bootstrapAlpha,
-  releaseVersion,
-} from '../../../packages/tools/release-version/src/index.ts';
+import { bootstrapAlpha } from '../../../packages/tools/release-version/src/index.ts';
 import type { VersionRunner } from '../../../packages/tools/release-version/src/index.ts';
 import {
   REPO_ROOT,
@@ -40,6 +37,8 @@ import {
   copyFromRepo,
   copyWorkspace,
   removeTempDirs,
+  treeAt,
+  releaseOf,
 } from './support/release-versions-tree.ts';
 import type { Files } from './support/release-versions-tree.ts';
 
@@ -61,11 +60,11 @@ function siteWithout(version: string, file: string, name: string): Files {
 }
 
 describe('release-versions: a release run', () => {
-  it('[RV-10] calls the runner once and then moves the literals', () => {
+  it('[RV-10] calls the runner once and then moves the literals', async () => {
     const root = makeTree(releaseTree(OLD));
     const calls: string[] = [];
     const result = stepValue(
-      releaseVersion(root, (cwd) => {
+      await releaseOf(root, (cwd) => {
         calls.push(path.resolve(cwd));
         consume(cwd, NEXT);
       }),
@@ -78,7 +77,7 @@ describe('release-versions: a release run', () => {
     expect(existsSync(path.join(root, CONSUMED))).toBe(true);
   });
 
-  it('[RV-10] runs the real changeset version when no runner is given', () => {
+  it('[RV-10] runs the real changeset version when no runner is given', async () => {
     const root = copyWorkspace();
     for (const file of SITES) {
       copyFromRepo(root, file);
@@ -86,7 +85,7 @@ describe('release-versions: a release run', () => {
     symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(root, 'node_modules'), 'dir');
     write(root, PENDING, PATCH);
     const expected = nextAlpha(singleVersion(root));
-    expect(stepValue(releaseVersion(root))).toBe(expected);
+    expect(stepValue(await releaseOf(root))).toBe(expected);
     expect(publicVersions(root)).toStrictEqual([expected]);
     expect([...new Set(spelledLiterals(root))]).toStrictEqual([expected]);
     expect(existsSync(path.join(root, CONSUMED))).toBe(true);
@@ -174,12 +173,12 @@ describe('release-versions: a release run', () => {
     },
   ];
   for (const refusal of refusals) {
-    it(`[RV-10] refuses ${refusal.label} before the runner`, () => {
+    it(`[RV-10] refuses ${refusal.label} before the runner`, async () => {
       const root = makeTree(refusal.files);
       const before = snapshot(root);
       let calls = 0;
-      const message = errorOf(() =>
-        releaseVersion(root, () => {
+      const message = errorOf(
+        await releaseOf(root, () => {
           calls += 1;
         }),
       );
@@ -223,11 +222,11 @@ describe('release-versions: a release run', () => {
     ],
   ];
   for (const [label, runner, reason] of failures) {
-    it(`[RV-14] restores the tree byte for byte when ${label}`, () => {
+    it(`[RV-14] restores the tree byte for byte when ${label}`, async () => {
       const edited = `// uncommitted edit\n${String(literalSites(OLD, OLD)[DEPS])}`;
       const root = makeTree(releaseTree(OLD, { [DEPS]: edited }));
       const before = snapshot(root);
-      expect(errorOf(() => releaseVersion(root, runner))).toMatch(reason);
+      expect(errorOf(await releaseOf(root, runner))).toMatch(reason);
       expect(snapshot(root)).toStrictEqual(before);
     });
   }
@@ -272,16 +271,16 @@ describe('release-versions: the bootstrap', () => {
     it(`[RV-13] refuses ${refusal.label} and writes nothing`, () => {
       const root = makeTree(refusal.files);
       const before = snapshot(root);
-      expect(errorOf(() => bootstrapAlpha(root))).toMatch(refusal.reason);
+      expect(errorOf(() => bootstrapAlpha(treeAt(root)))).toMatch(refusal.reason);
       expect(snapshot(root)).toStrictEqual(before);
     });
   }
 
   it('[RV-13] refuses a second run and writes nothing', () => {
     const root = makeTree(base());
-    stepValue(bootstrapAlpha(root));
+    stepValue(bootstrapAlpha(treeAt(root)));
     const before = snapshot(root);
-    expect(errorOf(() => bootstrapAlpha(root))).toMatch(/0\.1\.0/);
+    expect(errorOf(() => bootstrapAlpha(treeAt(root)))).toMatch(/0\.1\.0/);
     expect(snapshot(root)).toStrictEqual(before);
   });
 });

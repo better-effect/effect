@@ -113,6 +113,7 @@ const PLATFORM_BASES = [
 const FAILED_CLASS = (base: string): string => `export class Failed extends ${base} {}`;
 
 const KERNEL_SCOPE_FILE = 'packages/kernel/src/scope.ts';
+const KERNEL_OPTIONS: unknown[] = [{ kernelDirs: ['packages/kernel'] }];
 
 const invalid: readonly InvalidCase[] = [
   reported(
@@ -276,20 +277,35 @@ const invalid: readonly InvalidCase[] = [
     'Failed',
     'Error',
   ),
+  {
+    ...reportedClass(
+      'a folder that only starts with packages/kernel is not exempt',
+      FAILED_CLASS('Error'),
+      1,
+      8,
+      'Failed',
+      'Error',
+      'packages/kernel-tools/src/x.ts',
+    ),
+    options: KERNEL_OPTIONS,
+  },
+  {
+    ...reported(
+      '[regression] the kernel exemption does not cover `new Error`',
+      "export const failure = new Error('x');",
+      1,
+      24,
+      KERNEL_SCOPE_FILE,
+    ),
+    options: KERNEL_OPTIONS,
+  },
   reportedClass(
-    'a folder that only starts with packages/kernel is not exempt',
+    'without kernelDirs no folder is exempt, so the rule holds no path of a repository',
     FAILED_CLASS('Error'),
     1,
     8,
     'Failed',
     'Error',
-    'packages/kernel-tools/src/x.ts',
-  ),
-  reported(
-    '[regression] the kernel exemption does not cover `new Error`',
-    "export const failure = new Error('x');",
-    1,
-    24,
     KERNEL_SCOPE_FILE,
   ),
 ];
@@ -349,21 +365,30 @@ const valid: readonly ValidCase[] = [
         filename,
       ),
   ),
-  accepted(
-    '[regression] valid, a class that extends Error is exempt in the kernel',
-    FAILED_CLASS('Error'),
-    KERNEL_SCOPE_FILE,
-  ),
-  accepted(
-    '[regression] valid, a class that extends TypeError is exempt in the kernel',
-    FAILED_CLASS('TypeError'),
-    KERNEL_SCOPE_FILE,
-  ),
-  accepted(
-    '[regression] valid, a class that extends Error is exempt in a nested kernel folder',
-    FAILED_CLASS('Error'),
-    'packages/kernel/src/deep/nested.ts',
-  ),
+  {
+    ...accepted(
+      '[regression] valid, a class that extends Error is exempt in a kernelDirs folder',
+      FAILED_CLASS('Error'),
+      KERNEL_SCOPE_FILE,
+    ),
+    options: KERNEL_OPTIONS,
+  },
+  {
+    ...accepted(
+      '[regression] valid, a class that extends TypeError is exempt in a kernelDirs folder',
+      FAILED_CLASS('TypeError'),
+      KERNEL_SCOPE_FILE,
+    ),
+    options: KERNEL_OPTIONS,
+  },
+  {
+    ...accepted(
+      '[regression] valid, a class that extends Error is exempt in a nested kernelDirs folder',
+      FAILED_CLASS('Error'),
+      'packages/kernel/src/deep/nested.ts',
+    ),
+    options: KERNEL_OPTIONS,
+  },
   accepted(
     'valid, the `unreachable` form of that throw',
     lines(
@@ -565,11 +590,15 @@ describe('no-generic-error beyond the case table', () => {
     ).toStrictEqual([]);
   });
 
-  it('[no-generic-error] [regression] the options schema rejects any option', () => {
+  it('[no-generic-error] [regression] the options schema takes kernelDirs and rejects any other option', () => {
     expect(optionsError('no-generic-error', schemaProbe, [{ allow: ['Error'] }])).toMatch(
-      /should NOT have more than 0 items/,
+      /should NOT have additional properties/,
+    );
+    expect(optionsError('no-generic-error', schemaProbe, [{ kernelDirs: [''] }])).toMatch(
+      /should NOT be shorter than 1 characters/,
     );
     expect(optionsError('no-generic-error', schemaProbe, [])).toBeUndefined();
+    expect(optionsError('no-generic-error', schemaProbe, KERNEL_OPTIONS)).toBeUndefined();
   });
 
   it('[no-generic-error] the rule loads with no options', () => {

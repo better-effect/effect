@@ -1,4 +1,4 @@
-import type { CatalogueRow } from '../../catalogue.ts';
+import type { CatalogueRow } from '../../catalogue/row-types.ts';
 import { defineRow } from '../../internal/define-row.ts';
 
 export const row: CatalogueRow = Object.freeze(
@@ -11,10 +11,6 @@ export const row: CatalogueRow = Object.freeze(
     engine: 'L1+L3',
     presets: ['recommended', 'strict', 'migrate-from-effect'],
     host: ['oxlint'],
-    internal: [
-      { gate: 'root', level: 'error' },
-      { gate: 'changed', level: 'error' },
-    ],
     status: 'built',
     goal: 'A value cached with an age limit comes from memo (DL-34, QG-11)',
     messages: {

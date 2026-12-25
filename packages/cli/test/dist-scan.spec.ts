@@ -4,11 +4,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { attempt } from '../src/airlocks/attempt.ts';
-import { nodeDistFs } from '../src/airlocks/node.ts';
+import { nodeDistFs } from '../src/node-host.ts';
 import { scanDist } from '../src/dist-scan.ts';
 import type { DistFinding, DistFs, EntryKind } from '../src/dist-scan.ts';
 import { awaitAt, sideFinding } from './support/dist-scan-fixtures.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const NO_DIST_ID = 'be/no-dist';
 const CLEAN = 'export const answer = 42;';
@@ -127,7 +127,7 @@ function touched(fs: MemoryFs, name: string): readonly string[] {
 }
 
 async function expectFault(fs: DistFs, message: string): Promise<void> {
-  const error = await rejectionOf(promiseOfOp(scanDist(PKG, fs)));
+  const error = await rejectionOf(valueOfOp(scanDist(PKG, fs)));
   expect(error.message).toBe(message);
   expect(error.cause).toBe(FAULT);
 }
@@ -157,28 +157,28 @@ function realBuiltPackage(files: Readonly<Record<string, string>> = {}): string 
 describe('scanDist', () => {
   it('[DS-09] the named side-effect file must be one real file of the package', async () => {
     const inside = memoryFs(namingPackage('./dist/setup.js', { 'dist/setup.js': CLEAN }));
-    expect(await promiseOfOp(scanDist(PKG, inside))).toStrictEqual([]);
+    expect(await valueOfOp(scanDist(PKG, inside))).toStrictEqual([]);
     const dotted = memoryFs(namingPackage('./..setup.js', { '..setup.js': CLEAN }));
-    expect(await promiseOfOp(scanDist(PKG, dotted))).toStrictEqual([]);
+    expect(await valueOfOp(scanDist(PKG, dotted))).toStrictEqual([]);
 
     const absent = memoryFs(namingPackage('./dist/setup.js'));
-    expect(await promiseOfOp(scanDist(PKG, absent))).toStrictEqual([
+    expect(await valueOfOp(scanDist(PKG, absent))).toStrictEqual([
       sideFinding('sideEffects lists ./dist/setup.js, but the package has no such file'),
     ]);
     const folder = memoryFs(namingPackage('./dist/setup.js', { 'dist/setup.js/inner.js': CLEAN }));
-    expect(await promiseOfOp(scanDist(PKG, folder))).toStrictEqual([
+    expect(await valueOfOp(scanDist(PKG, folder))).toStrictEqual([
       sideFinding('sideEffects lists ./dist/setup.js, which is a folder, not a file'),
     ]);
     const device = memoryFs(namingPackage('./dist/setup.js'), {
       kinds: { [`${PKG}/dist/setup.js`]: 'other' },
     });
-    expect(await promiseOfOp(scanDist(PKG, device))).toStrictEqual([
+    expect(await valueOfOp(scanDist(PKG, device))).toStrictEqual([
       sideFinding('sideEffects lists ./dist/setup.js, which is not a regular file'),
     ]);
 
     const atRoot = namingPackage('./setup.js', { 'setup.js': CLEAN });
     const outside = memoryFs(atRoot, { realpaths: { [`${PKG}/setup.js`]: '/elsewhere/setup.js' } });
-    expect(await promiseOfOp(scanDist(PKG, outside))).toStrictEqual([
+    expect(await valueOfOp(scanDist(PKG, outside))).toStrictEqual([
       sideFinding('sideEffects lists ./setup.js, which resolves outside the package'),
     ]);
     const faults: readonly Faults[] = [
@@ -196,15 +196,15 @@ describe('scanDist', () => {
 
   it('[DS-10] a missing or unusable dist is never a pass', async () => {
     const unbuilt = inPackage({ 'package.json': manifest(false) });
-    expect(await promiseOfOp(scanDist(PKG, memoryFs(unbuilt)))).toStrictEqual([
+    expect(await valueOfOp(scanDist(PKG, memoryFs(unbuilt)))).toStrictEqual([
       noDist('no dist folder; build the package first'),
     ]);
     const asFile = inPackage({ 'package.json': manifest(false), dist: CLEAN });
-    expect(await promiseOfOp(scanDist(PKG, memoryFs(asFile)))).toStrictEqual([
+    expect(await valueOfOp(scanDist(PKG, memoryFs(asFile)))).toStrictEqual([
       noDist('dist is not a folder; build the package first'),
     ]);
     const asDevice = memoryFs(unbuilt, { kinds: { [`${PKG}/dist`]: 'other' } });
-    expect(await promiseOfOp(scanDist(PKG, asDevice))).toStrictEqual([
+    expect(await valueOfOp(scanDist(PKG, asDevice))).toStrictEqual([
       noDist('dist is not a folder; build the package first'),
     ]);
     const blind = memoryFs(builtPackage(), { faults: { uninspectable: `${PKG}/dist` } });
@@ -219,12 +219,12 @@ describe('scanDist', () => {
         'dist/index.js.map': AWAITS,
       }),
     );
-    expect(await promiseOfOp(scanDist(PKG, fs))).toStrictEqual([awaitAt('dist/sub/deep.mjs', 1)]);
+    expect(await valueOfOp(scanDist(PKG, fs))).toStrictEqual([awaitAt('dist/sub/deep.mjs', 1)]);
   });
 
   it('[DS-12] a folder whose name ends in .js is walked', async () => {
     const fs = memoryFs(builtPackage({ 'dist/chunks.js/inner.js': AWAITS }));
-    expect(await promiseOfOp(scanDist(PKG, fs))).toStrictEqual([
+    expect(await valueOfOp(scanDist(PKG, fs))).toStrictEqual([
       awaitAt('dist/chunks.js/inner.js', 1),
     ]);
     expect(fs.reads).not.toContain(`${PKG}/dist/chunks.js`);
@@ -249,13 +249,13 @@ describe('scanDist', () => {
       await expectFault(memoryFs(files, { faults }), message);
     }
     const gone = memoryFs(files, { faults: { vanished: `${PKG}/dist/index.js` } });
-    const error = await rejectionOf(promiseOfOp(scanDist(PKG, gone)));
+    const error = await rejectionOf(valueOfOp(scanDist(PKG, gone)));
     expect(error.message).toBe('dist scan: dist/index.js disappeared during the scan');
 
     const skipped = memoryFs(builtPackage({ 'dist/README.md': AWAITS }), {
       kinds: { [`${PKG}/dist/pipe.js`]: 'other' },
     });
-    expect(await promiseOfOp(scanDist(PKG, skipped))).toStrictEqual([]);
+    expect(await valueOfOp(scanDist(PKG, skipped))).toStrictEqual([]);
     expect(skipped.reads).not.toContain(`${PKG}/dist/pipe.js`);
   });
 
@@ -263,7 +263,7 @@ describe('scanDist', () => {
     const folderOut = memoryFs(builtPackage({ 'dist/vendor/lib.js': CLEAN }), {
       realpaths: { [`${PKG}/dist/vendor`]: '/elsewhere/vendor' },
     });
-    expect((await rejectionOf(promiseOfOp(scanDist(PKG, folderOut)))).message).toBe(
+    expect((await rejectionOf(valueOfOp(scanDist(PKG, folderOut)))).message).toBe(
       linkMessage('dist/vendor'),
     );
     expect(touched(folderOut, 'vendor')).toStrictEqual([]);
@@ -271,7 +271,7 @@ describe('scanDist', () => {
     const cycle = memoryFs(builtPackage({ 'dist/loop/index.js': CLEAN }), {
       realpaths: { [`${PKG}/dist/loop`]: `${PKG}/dist` },
     });
-    expect((await rejectionOf(promiseOfOp(scanDist(PKG, cycle)))).message).toBe(
+    expect((await rejectionOf(valueOfOp(scanDist(PKG, cycle)))).message).toBe(
       linkMessage('dist/loop'),
     );
     expect(cycle.lists).not.toContain(`${PKG}/dist/loop`);
@@ -279,7 +279,7 @@ describe('scanDist', () => {
     const fileOut = memoryFs(builtPackage({ 'dist/linked.js': CLEAN }), {
       realpaths: { [`${PKG}/dist/linked.js`]: '/elsewhere/linked.js' },
     });
-    expect((await rejectionOf(promiseOfOp(scanDist(PKG, fileOut)))).message).toBe(
+    expect((await rejectionOf(valueOfOp(scanDist(PKG, fileOut)))).message).toBe(
       linkMessage('dist/linked.js'),
     );
     expect(touched(fileOut, 'linked.js')).toStrictEqual([]);
@@ -287,7 +287,7 @@ describe('scanDist', () => {
     const readme = memoryFs(builtPackage({ 'dist/README.md': CLEAN }), {
       realpaths: { [`${PKG}/dist/README.md`]: '/elsewhere/README.md' },
     });
-    expect(await promiseOfOp(scanDist(PKG, readme))).toStrictEqual([]);
+    expect(await valueOfOp(scanDist(PKG, readme))).toStrictEqual([]);
     expect(touched(readme, 'README.md')).toStrictEqual([]);
   });
 });
@@ -308,40 +308,40 @@ describe('scanDist with the Node port', () => {
     const elsewhere = realFolder({ 'setup.js': CLEAN });
     const linked = realBuiltPackage({ 'package.json': manifest(['./setup.js']) });
     symlinkSync(join(elsewhere, 'setup.js'), join(linked, 'setup.js'));
-    expect(await promiseOfOp(scanDist(linked, nodeDistFs))).toStrictEqual([
+    expect(await valueOfOp(scanDist(linked, nodeDistFs))).toStrictEqual([
       sideFinding('sideEffects lists ./setup.js, which resolves outside the package'),
     ]);
     const regular = realBuiltPackage({
       'package.json': manifest(['./setup.js']),
       'setup.js': CLEAN,
     });
-    expect(await promiseOfOp(scanDist(regular, nodeDistFs))).toStrictEqual([]);
+    expect(await valueOfOp(scanDist(regular, nodeDistFs))).toStrictEqual([]);
     const dotted = realBuiltPackage({
       'package.json': manifest(['./..setup.js']),
       '..setup.js': CLEAN,
     });
-    expect(await promiseOfOp(scanDist(dotted, nodeDistFs))).toStrictEqual([]);
+    expect(await valueOfOp(scanDist(dotted, nodeDistFs))).toStrictEqual([]);
   });
 
   it('[DS-18] real build folders with and without links', async () => {
     const nested = { 'dist/sub/deep.js': CLEAN };
-    expect(await promiseOfOp(scanDist(realBuiltPackage(nested), nodeDistFs))).toStrictEqual([]);
+    expect(await valueOfOp(scanDist(realBuiltPackage(nested), nodeDistFs))).toStrictEqual([]);
 
     const looping = realBuiltPackage(nested);
     symlinkSync('..', join(looping, 'dist', 'sub', 'up'));
-    expect((await rejectionOf(promiseOfOp(scanDist(looping, nodeDistFs)))).message).toBe(
+    expect((await rejectionOf(valueOfOp(scanDist(looping, nodeDistFs)))).message).toBe(
       linkMessage('dist/sub/up'),
     );
 
     const vendored = realBuiltPackage();
     symlinkSync(realFolder({ 'lib.js': CLEAN }), join(vendored, 'dist', 'vendor'));
-    expect((await rejectionOf(promiseOfOp(scanDist(vendored, nodeDistFs)))).message).toBe(
+    expect((await rejectionOf(valueOfOp(scanDist(vendored, nodeDistFs)))).message).toBe(
       linkMessage('dist/vendor'),
     );
 
     const relinked = realFolder({ 'package.json': manifest(false), 'out/a.js': AWAITS });
     symlinkSync(join(relinked, 'out'), join(relinked, 'dist'));
-    expect(await promiseOfOp(scanDist(relinked, nodeDistFs))).toStrictEqual([
+    expect(await valueOfOp(scanDist(relinked, nodeDistFs))).toStrictEqual([
       awaitAt('dist/a.js', 1),
     ]);
   });

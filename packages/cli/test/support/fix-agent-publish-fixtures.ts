@@ -8,7 +8,7 @@ import type { CheckAgentHooks } from '../../src/check/fix-agent.ts';
 import type { PolishHarness, PolishRequest } from '../../src/polish.ts';
 import type { ExecResult, Ports } from '../../src/ports.ts';
 import { makeProject, projectInfo, readFileText, realPorts, writeTree } from './project.ts';
-import { promiseOfOp } from '../../src/airlocks/op-promise.ts';
+import { valueOfOp } from './op-value.ts';
 
 const FIXTURE_GIT_CONFIG =
   '[user]\n\tname = Fixture\n\temail = fixture@example.invalid\n[commit]\n\tgpgsign = false\n';
@@ -96,8 +96,22 @@ export async function expectBytes(
   }
 }
 
-export const noProgressLine = (batch: number): string =>
-  `check --fix: batch ${String(batch)} stopped: no progress; rolled back`;
+export const changeDetail = (
+  counts: readonly [number, number],
+  files: readonly string[] = [],
+): string => {
+  const [before, after] = counts;
+  const change =
+    files.length > 0 ? `the agent changed ${files.join(', ')}` : 'the agent changed no files';
+  return `${change}; findings ${String(before)} before, ${String(after)} after`;
+};
+
+export const noProgressLine = (
+  batch: number,
+  counts: readonly [number, number],
+  files: readonly string[] = [],
+): string =>
+  `check --fix: batch ${String(batch)} stopped: no progress; rolled back; ${changeDetail(counts, files)}`;
 
 interface ExecCall {
   readonly command: string;
@@ -151,7 +165,7 @@ export async function drive(fixture: PublicationFixture): Promise<Driven> {
   };
   const env = { PATH: await makeProject({ claude: '' }) };
   const ports = fixture.ports?.(dir) ?? interceptingPorts(async () => Promise.resolve(undefined));
-  const outcome = await promiseOfOp(
+  const outcome = await valueOfOp(
     runCheckCommand(['--fix', '--yes', '--agent=claude'], await projectInfo(dir), ports, {
       harness,
       env,

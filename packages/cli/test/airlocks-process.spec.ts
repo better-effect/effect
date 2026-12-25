@@ -1,15 +1,14 @@
 import { fail } from 'node:assert/strict';
 import process from 'node:process';
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
-import { NamedError, settleSync } from '@better-effect/core';
+import { NamedError } from '@better-effect/core';
+import { workingDirectory, writeStderr } from '../src/airlocks/process.ts';
 import {
   commandLineArgs,
   entryPath,
   executablePath,
   runtimeVersions,
-  workingDirectory,
-  writeStderr,
-} from '../src/airlocks/process.ts';
+} from '../src/process-info.ts';
 
 class FolderGone extends NamedError('FolderGone')<{ readonly message: string }> {}
 
@@ -32,7 +31,7 @@ describe('[airlocks/process]', () => {
   });
 
   it('[PS-03] the working directory is the current folder', () => {
-    expect(workingDirectory()).toBe(process.cwd());
+    expect(workingDirectory()).toStrictEqual({ kind: 'ok', value: process.cwd() });
   });
 
   it('[PS-04] the runtime versions are those of the running Node and V8', () => {
@@ -41,15 +40,18 @@ describe('[airlocks/process]', () => {
 
   it('[PS-05] error text goes to the error stream once, unchanged', () => {
     const write = rs.spyOn(process.stderr, 'write').mockImplementation(() => true);
-    writeStderr('text');
+    expect(writeStderr('text').kind).toBe('ok');
     expect(write.mock.calls).toStrictEqual([['text']]);
   });
 
-  it('[PS-06] a host that cannot name its folder throws its own error', () => {
+  it('[PS-06] a host that cannot name its folder gives a defect of its own error', () => {
     const gone = new FolderGone({ message: 'the folder is gone' });
     rs.spyOn(process, 'cwd').mockImplementation((): never => fail(gone));
-    const outcome = settleSync(() => workingDirectory());
-    expect(outcome.kind === 'defect' ? outcome.defect : outcome).toBe(gone);
+    const outcome = workingDirectory();
+    expect(outcome.kind === 'failure' ? outcome.error.operation : outcome.kind).toBe('cwd');
+    expect(outcome.kind === 'failure' ? outcome.error.message : outcome.kind).toBe(
+      'cwd failed: the folder is gone',
+    );
   });
 
   it('[PS-44] the executable path is the one of the running Node', () => {

@@ -1,0 +1,312 @@
+import { describe, expect, it } from '@rstest/core';
+import { run } from '@better-effect/kernel';
+import type { GateAnswer, GateAsk } from '@better-effect/zf-ports';
+import { FAKE_SHA } from '@better-effect/zf-testkit';
+import {
+  BRANCH,
+  ISSUE,
+  LINT_RED_LOG,
+  LINT_RED_SECTION,
+  askOf,
+  ciBench,
+  jobRow,
+  runRow,
+  stepRow,
+  trackerFault,
+} from './support/ci-bench.ts';
+import type { CiSeed } from './support/ci-bench.ts';
+
+const STEP = 'Runner gate lint-types';
+const OTHER_SHA = 'e'.repeat(40);
+const PR_STEP =
+  'Affected projects (pnpm nx affected -t lint,typecheck,build,size,dist-scan,api-report --base=origin/main)';
+const PR_RUN = runRow({
+  id: 12,
+  path: '.github/workflows/ci.yml',
+  event: 'pull_request',
+  headBranch: 'issue-3570',
+});
+
+async function asked(bench: ReturnType<typeof ciBench>, patch: Partial<GateAsk> = {}) {
+  const done = await run(bench.executor.run(askOf(patch)), {}, { clock: bench.clock });
+  const answer: GateAnswer | undefined = done.kind === 'ok' ? done.value : undefined;
+  return answer;
+}
+
+async function answered(seed: CiSeed, patch: Partial<GateAsk> = {}) {
+  const bench = ciBench(seed);
+  return { bench, answer: await asked(bench, patch) };
+}
+
+function pushesOf(bench: ReturnType<typeof ciBench>): number {
+  return bench.git.calls.filter((call) => call.method === 'pushSha').length;
+}
+
+describe('the CI executor of a gate: unit tests generated from this BDD description: Given a gate that the config sends to CI, When no run exists for the head, Then the runner pushes the head to a gate branch, waits for the step of the gate and passes with it, and a second gate of the head starts no second run (CIX-01, CIX-02), a failed step gives its own part of the log (CIX-03), and a run that PR CI made for the head is used and nothing is pushed (CIX-04); When a run is of another sha, repository, event, workflow or branch, Then it is refused (CIX-05, CIX-06); When no run starts, the run is late, the step is skipped or cancelled, or the PR step failed, Then the answer is a fallback with its cause (CIX-07 to CIX-10); When the branch changes .github, holds no workflow, cannot be pushed or the tracker refuses a read, Then the answer is a fallback (CIX-11 to CIX-13); When a gate is not listed or the run is stopped, Then CI is not asked or no longer awaited (CIX-14, CIX-15); When the round ends, Then only a branch that this runner pushed is deleted (CIX-16); When an older gate branch of the item refuses the push, Then it is deleted and the head is pushed once more (CIX-17); When two gates of one item ask at the same time, Then they share one push (CIX-18); When the workflow has two jobs, Then a step is found in either job, and a failed step is answered when its own job ended while the other job still runs (CIX-19)', () => {
+  it('[CIX-01] a passing step of the started run is a pass with code 0, and the log is not read (valid)', async () => {
+    const { bench, answer } = await answered({
+      runs: [[], [], [runRow()]],
+      jobs: [[jobRow([stepRow(STEP, '')], { done: false })], [jobRow([stepRow(STEP)])]],
+    });
+    expect(answer).toStrictEqual({ kind: 'ran', code: 0, log: '', runId: 41, source: 'started' });
+    const push = bench.git.calls.find((call) => call.method === 'pushSha');
+    expect(push?.args).toStrictEqual([{ sha: FAKE_SHA, branch: BRANCH }]);
+    expect(bench.calls.filter((call) => call.startsWith('log'))).toStrictEqual([]);
+  });
+
+  it('[CIX-02] the second gate of the same head uses the run of the first and pushes nothing (valid)', async () => {
+    const bench = ciBench({
+      runs: [[], [runRow()]],
+      jobs: [[jobRow([stepRow(STEP), stepRow('Runner gate vocabulary')])]],
+    });
+    expect(await asked(bench)).toMatchObject({ kind: 'ran', code: 0 });
+    const second = await asked(bench, { gate: 'vocabulary', step: 'vocabulary' });
+    expect(second).toMatchObject({ kind: 'ran', code: 0, runId: 41 });
+    expect(pushesOf(bench)).toBe(1);
+  });
+
+  it('[CIX-03] a failed step gives code 1 and only the part of the log of that gate (invalid)', async () => {
+    const log = `setup text\nrunner-gate: vocabulary\nold words\n${LINT_RED_SECTION}\nrunner-gate: api-report\nreport text`;
+    const { answer } = await answered({
+      runs: [[runRow()]],
+      jobs: [
+        [jobRow([stepRow(STEP, 'failure')], { done: false })],
+        [jobRow([stepRow(STEP, 'failure')])],
+      ],
+      log,
+    });
+    expect(answer).toMatchObject({ kind: 'ran', code: 1, runId: 41 });
+    expect(answer?.kind === 'ran' ? answer.log : '').toBe(LINT_RED_LOG);
+  });
+
+  it('[CIX-04] a step of PR CI that covers the command for the same head is awaited, and no run is started (valid)', async () => {
+    const { bench, answer } = await answered({
+      runs: [[PR_RUN]],
+      jobs: [[jobRow([stepRow(PR_STEP, '')], { done: false })], [jobRow([stepRow(PR_STEP)])]],
+    });
+    expect(answer).toStrictEqual({ kind: 'ran', code: 0, log: '', runId: 12, source: 'reused' });
+    expect(pushesOf(bench)).toBe(0);
+  });
+
+  it('[CIX-05] a run of another sha, repository, event, workflow or branch is refused (invalid)', async () => {
+    const wrong = [
+      { headSha: OTHER_SHA },
+      { headRepository: 'fork/effect' },
+      { event: 'workflow_dispatch' },
+      { path: '.github/workflows/other.yml' },
+      { headBranch: 'zf-gates/green/issue-1' },
+    ];
+    for (const patch of wrong) {
+      const { bench, answer } = await answered({
+        runs: [[runRow(patch)]],
+        jobs: [[jobRow([stepRow(STEP)])]],
+      });
+      expect(answer).toStrictEqual({
+        kind: 'fallback',
+        why: 'no workflow run started in time',
+      });
+      expect(bench.calls.filter((call) => call.startsWith('jobs'))).toStrictEqual([]);
+    }
+  });
+
+  it('[CIX-06] a job that names another sha than its run is refused (invalid)', async () => {
+    const { answer } = await answered({
+      runs: [[runRow()]],
+      jobs: [[jobRow([stepRow(STEP)], { headSha: OTHER_SHA })]],
+    });
+    expect(answer).toStrictEqual({
+      kind: 'fallback',
+      why: 'run 41 has no step for lint-types',
+    });
+  });
+
+  it('[CIX-07] a run that does not start in time falls back, and the next gate of the head does not wait again (exceptional)', async () => {
+    const bench = ciBench();
+    expect(await asked(bench)).toMatchObject({ why: 'no workflow run started in time' });
+    const slept = bench.clock.slept.length;
+    expect(await asked(bench, { step: 'lint-types-repository' })).toMatchObject({
+      kind: 'fallback',
+    });
+    expect(bench.clock.slept).toHaveLength(slept);
+  });
+
+  it('[CIX-08] a run that does not end in time falls back (exceptional)', async () => {
+    const { bench, answer } = await answered({
+      runs: [[runRow()]],
+      jobs: [[jobRow([stepRow(STEP, '')], { done: false })]],
+      config: { limitMinutes: 2, pollSeconds: 20 },
+    });
+    expect(answer).toStrictEqual({ kind: 'fallback', why: 'the workflow run is late' });
+    expect(bench.clock.slept).toHaveLength(6);
+  });
+
+  it('[CIX-09] a step that is skipped or cancelled, or that did not end, is no verdict (invalid)', async () => {
+    for (const conclusion of ['skipped', 'cancelled', '']) {
+      const { answer } = await answered({
+        runs: [[runRow()]],
+        jobs: [[jobRow([stepRow(STEP, conclusion)])]],
+      });
+      expect(answer?.kind).toBe('fallback');
+    }
+  });
+
+  it('[CIX-10] a failed step of PR CI is no finding, because the step holds other targets too (invalid)', async () => {
+    const { answer } = await answered({
+      runs: [[PR_RUN]],
+      jobs: [[jobRow([stepRow(PR_STEP, 'failure')])]],
+    });
+    expect(answer).toStrictEqual({
+      kind: 'fallback',
+      why: 'the step of lint-types in run 12 is failure',
+    });
+  });
+
+  it('[CIX-11] a branch that changes a file under .github is never judged by its own workflow (invalid)', async () => {
+    const { bench, answer } = await answered({
+      git: { diff: 'packages/core/src/a.ts\n.github/actions/setup/action.yml\n' },
+      runs: [[runRow()]],
+      jobs: [[jobRow([stepRow(STEP)])]],
+    });
+    expect(answer).toStrictEqual({
+      kind: 'fallback',
+      why: 'the branch changes a file under .github/',
+    });
+    expect(bench.calls).toStrictEqual([]);
+  });
+
+  it('[CIX-12] a commit with no workflow file is not pushed, and a refused push falls back (invalid, exceptional)', async () => {
+    const old = await answered({ holdsWorkflow: false });
+    expect(old.answer).toMatchObject({
+      why: 'the commit holds no .github/workflows/runner-gates.yml',
+    });
+    expect(pushesOf(old.bench)).toBe(0);
+    const refused = await answered({
+      tweak: (git) => {
+        git.failNext('pushSha', 'denied', 'push-auth');
+      },
+    });
+    expect(refused.answer).toStrictEqual({
+      kind: 'fallback',
+      why: 'the gate branch was not pushed: push-auth',
+    });
+  });
+
+  it('[CIX-13] a paused or low budget falls back at once, and one lost read is tried again (exceptional)', async () => {
+    const low = await answered({
+      runs: [trackerFault({ class: 'rate-limited', refused: 'budget-low' })],
+    });
+    expect(low.answer?.kind).toBe('fallback');
+    expect(pushesOf(low.bench)).toBe(0);
+    const paused = await answered({
+      runs: [[runRow()]],
+      jobs: [trackerFault({ class: 'rate-limited', refused: 'paused' })],
+    });
+    expect(paused.answer?.kind).toBe('fallback');
+    expect(paused.bench.clock.slept).toStrictEqual([]);
+    const lost = await answered({
+      runs: [[runRow()]],
+      jobs: [trackerFault(), [jobRow([stepRow(STEP)])]],
+    });
+    expect(lost.answer).toMatchObject({ kind: 'ran', code: 0 });
+    const down = await answered({ runs: [[runRow()]], jobs: [trackerFault()] });
+    expect(down.answer).toStrictEqual({
+      kind: 'fallback',
+      why: 'the run cannot be read: gh: HTTP 502',
+    });
+    expect(down.bench.clock.slept).toHaveLength(2);
+  });
+
+  it('[CIX-14] a gate that the config does not list is not asked, and nothing is read or pushed (valid)', async () => {
+    const { bench, answer } = await answered({ config: { ciGates: ['vocabulary'] } });
+    expect(answer).toStrictEqual({ kind: 'not-asked' });
+    expect(bench.calls).toStrictEqual([]);
+    expect(bench.git.calls).toStrictEqual([]);
+  });
+
+  it('[CIX-15] a stopped run waits no longer, and a log that is lost or has no part of the gate falls back (exceptional)', async () => {
+    const stopped = await answered({ runs: [[runRow()]] }, { stopped: () => true });
+    expect(stopped.answer).toStrictEqual({ kind: 'fallback', why: 'the run is stopped' });
+    for (const log of [trackerFault(), 'no mark in this text']) {
+      const { answer } = await answered({
+        runs: [[runRow()]],
+        jobs: [[jobRow([stepRow(STEP, 'failure')])]],
+        log,
+      });
+      expect(answer?.kind).toBe('fallback');
+    }
+  });
+
+  it('[CIX-16] the end of the round always tries to delete the gate branch, also when this process started no run, a failed delete ends the round all the same, and a config with no CI gate deletes nothing (valid, exceptional)', async () => {
+    const own = await answered({ runs: [[], [runRow()]], jobs: [[jobRow([stepRow(STEP)])]] });
+    await run(own.bench.executor.close({ stage: 'green', issue: ISSUE }));
+    expect(own.bench.deleted).toStrictEqual([BRANCH]);
+    const restarted = ciBench();
+    const closed = await run(restarted.executor.close({ stage: 'green', issue: ISSUE }));
+    expect(closed.kind).toBe('ok');
+    expect(restarted.deleted).toStrictEqual([BRANCH]);
+    const off = ciBench({ config: { ciGates: [] } });
+    await run(off.executor.close({ stage: 'green', issue: ISSUE }));
+    expect(off.deleted).toStrictEqual([]);
+  });
+
+  it('[CIX-17] an older gate branch that refuses the push is deleted and the head is pushed once more, and a second refusal falls back (valid, exceptional)', async () => {
+    const moved = await answered({
+      runs: [[], [runRow()]],
+      jobs: [[jobRow([stepRow(STEP)])]],
+      tweak: (git) => {
+        git.failNext('pushSha', 'fetch first', 'remote-moved');
+      },
+    });
+    expect(moved.answer).toMatchObject({ kind: 'ran', code: 0 });
+    expect(moved.bench.deleted).toStrictEqual([BRANCH]);
+    expect(pushesOf(moved.bench)).toBe(2);
+    const twice = await answered({
+      tweak: (git) => {
+        git.failNext('pushSha', 'fetch first', 'remote-moved');
+        git.failNext('pushSha', 'fetch first', 'remote-moved');
+      },
+    });
+    expect(twice.answer).toStrictEqual({
+      kind: 'fallback',
+      why: 'the gate branch was not pushed: remote-moved',
+    });
+    expect(pushesOf(twice.bench)).toBe(2);
+  });
+
+  it('[CIX-18] two gates of one item that ask at the same time share one push and one run (valid)', async () => {
+    const bench = ciBench({
+      config: { ciGates: ['lint-types', 'vocabulary'] },
+      runs: [[], [], [runRow()]],
+      jobs: [[jobRow([stepRow(STEP), stepRow('Runner gate vocabulary')])]],
+    });
+    const both = await Promise.all([
+      asked(bench),
+      asked(bench, { gate: 'vocabulary', step: 'vocabulary' }),
+    ]);
+    expect(both).toMatchObject([
+      { kind: 'ran', code: 0, runId: 41 },
+      { kind: 'ran', code: 0, runId: 41 },
+    ]);
+    expect(pushesOf(bench)).toBe(1);
+  });
+
+  it('[CIX-19] the step is found in the second job, and a failure needs only the end of its own job (valid, invalid)', async () => {
+    const other = jobRow([stepRow('Runner gate lint-types-repository')], { id: 6, done: true });
+    const second = await answered({ runs: [[runRow()]], jobs: [[other, jobRow([stepRow(STEP)])]] });
+    expect(second.answer).toMatchObject({ kind: 'ran', code: 0, runId: 41 });
+    const failed = await answered({
+      runs: [[runRow()]],
+      jobs: [[jobRow([], { id: 6, done: false }), jobRow([stepRow(STEP, 'failure')])]],
+      log: LINT_RED_SECTION,
+    });
+    expect(failed.answer).toMatchObject({ kind: 'ran', code: 1, log: LINT_RED_LOG });
+    const queued = await answered({
+      runs: [[runRow()]],
+      jobs: [
+        [other, jobRow([], { done: false })],
+        [other, jobRow([stepRow(STEP)])],
+      ],
+    });
+    expect(queued.answer).toMatchObject({ kind: 'ran', code: 0 });
+  });
+});

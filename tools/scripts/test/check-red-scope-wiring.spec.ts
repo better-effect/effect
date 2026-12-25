@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
-import { jsonAt, readRepo, readRepoJson } from './support/no-stubs-fixtures.ts';
+import { jsonAt, readRepo, readRepoJSON } from './support/no-stubs-fixtures.ts';
 
 const STEP_NAME = 'RED scope (pnpm nx run-many -t red-scope -p tools)';
 
@@ -30,7 +30,7 @@ function workflowStep(name: string): readonly string[] {
 
 describe('tools/check-red-scope wiring', () => {
   it('[RW-01] the tools project has a red-scope target that runs the script, without cache (valid)', () => {
-    const targets = jsonAt(readRepoJson('tools/project.json')['targets'], 'targets');
+    const targets = jsonAt(readRepoJSON('tools/project.json')['targets'], 'targets');
     expect(jsonAt(targets['red-scope'], 'targets.red-scope')).toMatchObject({
       executor: 'nx:run-commands',
       cache: false,
@@ -41,7 +41,7 @@ describe('tools/check-red-scope wiring', () => {
   });
 
   it('[RW-02] the check script of package.json lists red-scope and ci.yml has a step whose run line is exactly pnpm nx run-many -t red-scope -p tools --output-style=static (valid)', () => {
-    const scripts = jsonAt(readRepoJson('package.json')['scripts'], 'scripts');
+    const scripts = jsonAt(readRepoJSON('package.json')['scripts'], 'scripts');
     const check = textAt(scripts['check'], 'scripts.check');
     expect(/\brun-many -t (\S+)/.exec(check)?.[1]?.split(',')).toContain('red-scope');
     expect(workflowStep(STEP_NAME).filter((line) => line.startsWith('run:'))).toEqual([STEP_RUN]);

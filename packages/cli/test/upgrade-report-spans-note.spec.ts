@@ -13,7 +13,7 @@ import {
   writeTree,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const NOTE =
   'Every migrated op is named where it is defined and now records a span of that name; the old code recorded spans only where it asked for them, so with tracing on a trace holds more spans than before.';
@@ -116,7 +116,7 @@ interface Outcome {
 }
 
 async function migrate(dir: string, scenario: Scenario): Promise<Outcome> {
-  const code = await promiseOfOp(
+  const code = await valueOfOp(
     upgrade(
       {
         cwd: dir,
@@ -261,6 +261,21 @@ describe('upgrade report: the note about more spans', () => {
   it('[SN-11] a file the run created that defines an op gives the note', async () => {
     const dir = await project({ 'src/index.ts': OLD });
     expectNote(await migrate(dir, { after: { 'src/created.ts': ONE_OP } }));
+  });
+
+  it('[SN-15] [regression] a changed TSX file with an op whose body returns JSX gives one note', async () => {
+    const out = await rewritten({
+      'src/view.tsx': `${CORE}export const view = op('view')(() => <div />);\n`,
+    });
+    expectNote(out);
+    expect(JSON.stringify(out.report).split(NOTE)).toHaveLength(2);
+  });
+
+  it('[SN-16] [regression] a changed .ts file with an angle-bracket assertion next to an op gives the note', async () => {
+    const out = await rewritten({
+      'src/index.ts': `${CORE}declare const value: unknown;\nexport const count = <number>value;\nexport const load = op('load')(async () => count);\n`,
+    });
+    expectNote(out);
   });
 });
 

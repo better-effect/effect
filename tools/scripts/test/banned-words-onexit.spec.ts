@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { BANNED_WORDS, main } from '../../../packages/tools/banned-words/src/index.ts';
-import { useBannedWorkspaces } from './support/banned-words-workspace.ts';
-import { useConsoleCapture } from './support/console-capture.ts';
+import { BANNED_ARGS, useBannedWorkspaces } from './support/banned-words-workspace.ts';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console-capture';
 
 interface Output {
   readonly code: number;
@@ -14,7 +14,7 @@ const workspace = useBannedWorkspaces();
 
 function run(root: string, args: readonly string[] = []): Output {
   capture.lines.splice(0);
-  const code = main(args, root);
+  const code = main([...BANNED_ARGS, ...args], root);
   return { code, text: capture.lines.join('\n') };
 }
 

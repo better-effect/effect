@@ -2,7 +2,6 @@ export {
   EXIT_FAILURE,
   EXIT_PASS,
   EXIT_USAGE,
-  GUIDE,
   LINE_PREFIX,
   parseOptions,
   planBaseCheck,

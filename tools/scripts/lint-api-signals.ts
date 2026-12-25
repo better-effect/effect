@@ -1,5 +1,5 @@
 import ts from 'typescript';
-import type { ApiEntry, PublicApi } from './lint-api.ts';
+import type { ApiEntry, PublicApi } from './lint-api-types.ts';
 import {
   MAX_RECURSIVE_EXPANSIONS,
   addSite,

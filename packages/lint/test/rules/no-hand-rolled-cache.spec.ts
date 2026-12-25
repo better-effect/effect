@@ -328,7 +328,7 @@ const valid: ValidCase[] = [
 runRuleCases(ID, noHandRolledCacheRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
 
 describe('[no-hand-rolled-cache] the catalogue row and the message', () => {
-  it('[HRC-18] the row has the kind, severity, presets, host and gates of the plan', () => {
+  it('[HRC-18] the row has the kind, severity, presets and host of the plan', () => {
     const row = rowOf(ID);
     expect(row).toMatchObject({
       id: ID,
@@ -340,10 +340,6 @@ describe('[no-hand-rolled-cache] the catalogue row and the message', () => {
       presets: ['recommended', 'strict', 'migrate-from-effect'],
       host: ['oxlint'],
       status: 'built',
-      internal: [
-        { gate: 'root', level: 'error' },
-        { gate: 'changed', level: 'error' },
-      ],
       docRow: 'D1 DL-34',
       goal: 'A value cached with an age limit comes from memo (DL-34, QG-11)',
     });

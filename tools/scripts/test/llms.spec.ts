@@ -17,11 +17,12 @@ import { panic, settleSync } from '@better-effect/kernel';
 import { SOURCE_CONDITION } from '../lint-api.ts';
 import type { ApiEntry } from '../lint-api.ts';
 import { ManifestError, buildManifest, main, renderLlms } from '../llms.ts';
-import { baseCompilerOptions, programOf } from '../typescript-source.ts';
+import { baseCompilerOptions, programOf } from '@better-effect/tools-io/typescript-source';
 import type { ApiManifest, ManifestExport } from '../llms.ts';
 import { entriesOk } from './support/lint-api-entries.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import type { FixturePackage } from './support/lint-api-root.ts';
+import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const GUIDE = 'docs/agent-guide/llms-migration.txt';
@@ -34,6 +35,9 @@ const LOAD_VALUES = [
 const GUIDE_TEXT = '# Migrating\r\nkeep every byte: é\n';
 const RELEASE_FILES = ['api-manifest.json', 'llms-migration.txt', 'llms.txt'];
 const DEFAULT_OUT = 'dist/llms';
+const KERNEL = '@better-effect/kernel';
+const KERNEL_SOURCE = 'export const DEFAULT_HOOKS = { run: (): number => 1 };\n';
+const NO_LISTED_PACKAGE = `llms: no published package is left to list; the internal packages (${KERNEL}) are left out`;
 const SUMMARY =
   'Typed errors, typed dependencies, structured concurrency and cancellation on native async/await.';
 const NOTE =
@@ -139,10 +143,6 @@ afterEach(() => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
   rs.restoreAllMocks();
 });
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
-}
 
 function readRecord(file: string): Readonly<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
@@ -320,7 +320,7 @@ describe('llms manifest', () => {
     const root = createFixtureRoot({
       gamma: {
         files: { 'src/index.ts': ONE },
-        packageJson: {
+        manifest: {
           name: '@better-effect/gamma',
           private: true,
           exports: { '.': './src/index.ts' },
@@ -390,6 +390,38 @@ describe('llms manifest', () => {
       expect(JSON.stringify(manifest, null, 2)).toBe(first);
       expect(renderLlms(manifest)).toBe(text);
     }
+  });
+
+  it('[LL-13] the internal kernel is left out of the manifest, llms.txt and the printed lines (valid)', () => {
+    const withKernel = writeGuide(
+      createFixtureRoot({
+        alpha: versioned(ONE, '0.1.0'),
+        kernel: versioned(KERNEL_SOURCE, '0.1.0'),
+      }),
+    );
+    const manifest = buildManifest(withKernel);
+    expect(manifest.packages).toEqual(
+      buildManifest(createFixtureRoot({ alpha: versioned(ONE, '0.1.0') })).packages,
+    );
+    expect(renderLlms(manifest)).not.toContain(KERNEL);
+    const out = outFolder();
+    const printed = captureConsole();
+    expect(main(['--out', out], { root: withKernel })).toBe(0);
+    for (const file of ['api-manifest.json', 'llms.txt']) {
+      expect(readFileSync(path.join(out, '0.1.0', file), 'utf8')).not.toContain('kernel');
+    }
+    expect(printed.all()).not.toContain('kernel');
+  });
+
+  it('[LL-14] [regression] a package whose name only starts with kernel stays listed (valid)', () => {
+    const root = createFixtureRoot({
+      alpha: versioned(ONE, '0.1.0'),
+      'kernel-tools': versioned(ONE, '0.1.0'),
+    });
+    expect(buildManifest(root).packages.map((found) => found.name)).toEqual([
+      '@better-effect/alpha',
+      '@better-effect/kernel-tools',
+    ]);
   });
 });
 
@@ -462,12 +494,28 @@ describe('llms command', () => {
     expect(printed.all()).toContain(GUIDE_MISSING);
     expect(existsSync(out)).toBe(false);
   });
+
+  it('[LL-15] a root whose only published package is the kernel fails and writes nothing (exceptional)', () => {
+    const root = writeGuide(createFixtureRoot({ kernel: versioned(KERNEL_SOURCE, '0.1.0') }));
+    const error = errorOf(() => buildManifest(root));
+    expect(error).toBeInstanceOf(ManifestError);
+    expect(error).toMatchObject({ message: NO_LISTED_PACKAGE });
+    const out = outFolder();
+    const printed = captureConsole();
+    expect(main(['--out', out], { root })).toBe(2);
+    expect(printed.all()).toContain(NO_LISTED_PACKAGE);
+    expect(existsSync(out)).toBe(false);
+    expect(existsSync(path.join(root, 'dist'))).toBe(false);
+  });
 });
 
 describe('llms on the repository', () => {
-  it('[LL-09] on the repository the manifest lists the whole public surface with the shipped values (valid) [CC-15]', () => {
+  it('[LL-09] on the repository the manifest lists the whole public surface except the internal kernel, with the shipped values (valid) [CC-15]', () => {
     const manifest = buildManifest(REPO_ROOT);
-    const entries = entriesOk(REPO_ROOT);
+    const published = entriesOk(REPO_ROOT);
+    expect(published.some((entry) => entry.packageName === KERNEL)).toBe(true);
+    expect(manifest.packages.map((found) => found.name)).not.toContain(KERNEL);
+    const entries = published.filter((entry) => entry.packageName !== KERNEL);
     expect(manifest.packages.map((found) => found.name)).toEqual(
       [...new Set(entries.map((entry) => entry.packageName))].toSorted(),
     );

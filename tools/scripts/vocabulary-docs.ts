@@ -1,6 +1,6 @@
 import path from 'node:path';
 import ts from 'typescript';
-import { parseSource } from './typescript-source.ts';
+import { parseSource } from '@better-effect/tools-io/typescript-source';
 import { fencedBlocks } from './vocabulary-markdown.ts';
 import type { Block } from './vocabulary-markdown.ts';
 import { PACKAGE_PREFIX, isRecord } from './vocabulary-model.ts';

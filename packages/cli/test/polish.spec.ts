@@ -19,7 +19,7 @@ import {
   testRound,
 } from './support/polish-fake.ts';
 import type { Script } from './support/polish-fake.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const FLAT: Script = { after: 10 };
 
@@ -56,7 +56,7 @@ describe('[polish]', () => {
   it('[DL-31] the loop is off by default and never runs the harness', async () => {
     for (const options of [{ cwd: CWD }, { cwd: CWD, harness: 'off' as const }]) {
       const f = fake({ initial: 5, scripts: [] });
-      expect(await promiseOfOp(runPolish(options, f.deps))).toBeUndefined();
+      expect(await valueOfOp(runPolish(options, f.deps))).toBeUndefined();
       expect(f.requests).toEqual([]);
       expect(f.state.batchReads).toBe(0);
       expect(f.commits).toEqual([]);
@@ -263,9 +263,9 @@ describe('[polish]', () => {
 
   it('[PL-10] [DL-31] [regression] a failing batch source or a failing commit is not swallowed', async () => {
     const broken = fake({ initial: 5, scripts: [], batchThrows: true });
-    await expect(promiseOfOp(runPolish(ON, broken.deps))).rejects.toThrow('check failed');
+    await expect(valueOfOp(runPolish(ON, broken.deps))).rejects.toThrow('check failed');
     const noCommit = fake({ initial: 5, scripts: [{ after: 1 }], commitThrows: true });
-    await expect(promiseOfOp(runPolish(ON, noCommit.deps))).rejects.toThrow('commit failed');
+    await expect(valueOfOp(runPolish(ON, noCommit.deps))).rejects.toThrow('commit failed');
   });
 
   it('[DL-49 SP-agent-order] the batch text is the first 10 findings in stable order plus the number left', () => {

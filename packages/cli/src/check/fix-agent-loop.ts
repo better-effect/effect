@@ -10,6 +10,7 @@ import type { Ports } from '../ports.ts';
 import { REPORT_DIR } from '../report.ts';
 import type { CheckFinding, CheckResult, ProjectInfo } from '../types.ts';
 import { companionLine, companionsOf, neededBy } from './fix-agent-companions.ts';
+import type { CompanionRules } from './fix-agent-companions.ts';
 import {
   UNREADABLE_MODES,
   addCheckout,
@@ -20,7 +21,7 @@ import {
   rollBackTree,
   snapshotOf,
 } from './fix-agent-git.ts';
-import type { ChangedEntry } from './fix-agent-git.ts';
+import type { ChangedEntry, Snapshot } from './fix-agent-git.ts';
 import { escapes, insideOf, isInScope } from './fix-agent-scope.ts';
 import { errorMessage } from '@better-effect/kernel/guards';
 
@@ -39,6 +40,7 @@ export interface AgentRun {
   readonly scope: readonly string[];
   readonly allowed: readonly string[];
   readonly companions: readonly string[];
+  readonly companionRules: CompanionRules;
   readonly blockedRules: ReadonlySet<string>;
   readonly runCheck: typeof check;
   readonly tools: AgentTools;
@@ -59,6 +61,12 @@ interface EntryRefusal {
   readonly blockedRule?: string;
 }
 
+interface BatchChange {
+  readonly files: readonly string[];
+  readonly before: number;
+  readonly after: number;
+}
+
 interface BatchContext {
   readonly live: ScopedCheck;
   readonly batch: number;
@@ -76,8 +84,16 @@ export const BETWEEN_LINE = 'check --fix: the working tree changed between batch
 export const confinementLine = (agent: string, flags: string): string =>
   `check --fix: ${agent} edits an isolated checkout under its own sandbox (${flags}); better-effect commits only a verified change`;
 
-const noProgressLine = (batch: number): string =>
-  `check --fix: batch ${String(batch)} stopped: no progress; rolled back`;
+const changeDetail = (change: BatchChange): string => {
+  const listed =
+    change.files.length > 0
+      ? `the agent changed ${change.files.join(', ')}`
+      : 'the agent changed no files';
+  return `${listed}; findings ${String(change.before)} before, ${String(change.after)} after`;
+};
+
+const noProgressLine = (batch: number, change: BatchChange): string =>
+  `check --fix: batch ${String(batch)} stopped: no progress; rolled back; ${changeDetail(change)}`;
 
 const stoppedLine = (batch: number, reason: string): string =>
   `check --fix: batch ${String(batch)} stopped: ${reason}`;
@@ -117,7 +133,9 @@ function entryRefusal(
   }
   if (escapes(entry.file)) return { line: `${entry.file} is outside the project` };
   if (isInScope(entry.file, run.scope) || run.allowed.includes(entry.file)) return undefined;
-  const rule = run.companions.includes(entry.file) ? neededBy(entry.file, findings) : undefined;
+  const rule = run.companions.includes(entry.file)
+    ? neededBy(entry.file, findings, run.companionRules)
+    : undefined;
   return {
     line:
       rule === undefined
@@ -168,14 +186,14 @@ async function linkDependencies(run: AgentRun, dir: string): Promise<void> {
 const publish = (
   run: AgentRun,
   ctx: BatchContext,
-  tree: string,
+  snapshot: Snapshot,
   counts: { readonly before: number; readonly after: number },
 ) =>
   op('publish')(async (opCtx): Promise<BatchResult> => {
     const { ports, project } = run;
     const message = `check --fix agent batch ${String(ctx.batch)}: ${String(counts.before)} to ${String(counts.after)} findings`;
     const outcome = await publishTree(ports, project.cwd, {
-      tree,
+      tree: snapshot.tree,
       start: ctx.start,
       message,
       batch: ctx.batch,
@@ -188,7 +206,16 @@ const publish = (
       start: ctx.start,
       batch: ctx.batch,
     });
-    return stopped(trouble ?? noProgressLine(ctx.batch));
+    const change: BatchChange = {
+      files: snapshot.entries.map((entry) => entry.file),
+      before: counts.before,
+      after: live.total,
+    };
+    const line =
+      trouble === undefined
+        ? noProgressLine(ctx.batch, change)
+        : `${trouble}; ${changeDetail(change)}`;
+    return stopped(line);
   });
 
 const verified = (run: AgentRun, ctx: BatchContext, before: number) =>
@@ -202,9 +229,17 @@ const verified = (run: AgentRun, ctx: BatchContext, before: number) =>
     if (refusal !== undefined)
       return stopped(stoppedLine(ctx.batch, refusal.line), refusal.blockedRule);
     const after = (await opCtx.use(scopedCheck(run, { ...project, cwd: ctx.dir }))).total;
-    if (after >= before) return stopped(noProgressLine(ctx.batch));
+    if (after >= before) {
+      return stopped(
+        noProgressLine(ctx.batch, {
+          files: snapshot.entries.map((entry) => entry.file),
+          before,
+          after,
+        }),
+      );
+    }
     if (!(await isUnchanged(run, ctx.start))) return stopped(whileCheckedLine(ctx.batch));
-    return opCtx.use(publish(run, ctx, snapshot.tree, { before, after }));
+    return opCtx.use(publish(run, ctx, snapshot, { before, after }));
   });
 
 const inCheckout = (run: AgentRun, ctx: BatchContext) =>
@@ -258,6 +293,7 @@ export const runAgentStep = (run: AgentRun, first: ScopedCheck): Op<readonly str
         scope: run.scope,
         allowed: await companionsOf(live.findings, run.project, run.ports),
         companions: run.companions,
+        companionRules: run.companionRules,
         blockedRules: blocked,
         runCheck: run.runCheck,
         tools: run.tools,

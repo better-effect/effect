@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 import { join, posix } from 'node:path';
-import { causeOf, NamedError, op, runMain } from '@better-effect/core';
+import { causeOf, NamedError, op, panic, runMain } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
-import { promiseOfOp } from './airlocks/op-promise.ts';
-import { nodeIo } from './airlocks/node.ts';
-import { commandLineArgs, entryPath, workingDirectory, writeStderr } from './airlocks/process.ts';
+import { nodeIo } from './node-host.ts';
+import { workingDirectory, writeStderr } from './airlocks/process.ts';
+import { commandLineArgs, entryPath } from './process-info.ts';
 import { runCheckCommand, parseCheckArgs } from './check.ts';
 import { childCheck } from './check/child-check.ts';
 import { ExitCode } from './exit-codes.ts';
@@ -153,13 +153,20 @@ export const exitCodeOf = (pending: Promise<number>, report: (text: string) => v
   });
 
 const runCli = (): Op<number> =>
-  op('runCli')(async (ctx): Promise<number> =>
-    ctx.use(main(commandLineArgs(), nodeIo(workingDirectory()))),
-  );
+  op('runCli')(async (ctx): Promise<number> => {
+    const cwd = workingDirectory();
+    if (cwd.kind !== 'ok') return panic(causeOf(cwd));
+    return ctx.use(main(commandLineArgs(), nodeIo(cwd.value)));
+  });
 
 const startCli = (): Op<number> =>
   op('startCli')(async (ctx): Promise<number> =>
-    ctx.use(exitCodeOf(promiseOfOp(runCli()), writeStderr)),
+    ctx.use(
+      exitCodeOf(ctx.use(runCli()), (text) => {
+        const written = writeStderr(text);
+        if (written.kind !== 'ok') panic(causeOf(written));
+      }),
+    ),
   );
 
 if (entryPath() === import.meta.filename) {

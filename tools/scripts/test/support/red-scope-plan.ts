@@ -1,12 +1,8 @@
-import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
-import { execPath } from 'node:process';
 import { ok } from '@better-effect/core';
-import type { GetJson } from '../../red-scope-plan.ts';
-import { NODE_ARGS, cleanEnv } from './pr-frozen.ts';
-import type { ProcessResult, Repo, Variables } from './pr-frozen.ts';
-import { RED_SCOPE_SCRIPT } from './red-scope.ts';
+import type { GetJSON } from '../../red-scope-plan.ts';
+import type { Variables } from './pr-frozen.ts';
 
 export const NOTE_PREFIX = 'RED scope (DL-423): the approved red-files list was not read: ';
 
@@ -22,7 +18,7 @@ export const VERDICT_AT = '2026-12-10T03:16:00Z';
 
 export const EDITED_AT = '2026-12-10T05:00:00Z';
 
-export const LISTED_JSON = 'tools/scripts/clean-room-allow.json';
+export const LISTED_JSON = 'tools/scripts/example-list.json';
 
 export const UNLISTED_JSON = 'tools/tsconfig.spec.json';
 
@@ -30,6 +26,7 @@ export interface FakeComment {
   readonly id: number;
   readonly body: string;
   readonly author_association: string;
+  readonly user?: { readonly login: string };
   readonly created_at: string;
   readonly updated_at: string;
 }
@@ -132,7 +129,7 @@ export function pageNumberOf(path: string): number {
   return found === null ? 1 : Number(found[1]);
 }
 
-export function readerOf(pages: (page: number) => unknown, calls: Call[] = []): GetJson {
+export function readerOf(pages: (page: number) => unknown, calls: Call[] = []): GetJSON {
   return async (origin, path, token) => {
     calls.push({ origin, path, token });
     return await Promise.resolve(ok(pages(pageNumberOf(path))));
@@ -193,43 +190,9 @@ export async function startGithubFake(
   };
 }
 
-function plainEnv(variables: Variables): NodeJS.ProcessEnv {
-  const inherited = Object.fromEntries(
-    Object.entries(cleanEnv()).filter(
-      ([name]) => !name.startsWith('GITHUB_') && !name.startsWith('RED_SCOPE_'),
-    ),
-  );
-  return { ...inherited, RED_SCOPE_BASE: 'main', ...variables };
-}
-
-export async function runRedScopeAsync(
-  repo: Pick<Repo, 'cwd'>,
-  args: readonly string[],
-  variables: Variables = {},
-): Promise<ProcessResult> {
-  return await new Promise<ProcessResult>((resolve, reject) => {
-    const child = spawn(execPath, [...NODE_ARGS, RED_SCOPE_SCRIPT, ...args], {
-      cwd: repo.cwd,
-      env: plainEnv(variables),
-    });
-    const stdout: Buffer[] = [];
-    const stderr: Buffer[] = [];
-    child.stdout.on('data', (chunk: Buffer) => {
-      stdout.push(chunk);
-    });
-    child.stderr.on('data', (chunk: Buffer) => {
-      stderr.push(chunk);
-    });
-    child.on('error', reject);
-    child.on('close', (status) => {
-      const out = Buffer.concat(stdout).toString('utf8');
-      resolve({ status, stdout: out, output: `${out}${Buffer.concat(stderr).toString('utf8')}` });
-    });
-  });
-}
-
 export function gateVariables(origin: string, body: string, overrides: Variables = {}): Variables {
   return {
+    RED_SCOPE_BASE: 'main',
     PR_BODY: body,
     GITHUB_TOKEN: TOKEN,
     GITHUB_REPOSITORY: REPOSITORY,

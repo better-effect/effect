@@ -304,6 +304,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       '`{{name}}` can be returned by an airlock `classify` and does not declare `transient`, so nobody has decided whether the call may be repeated',
       'Declare `readonly transient = true` in the class when a repeat is safe and may succeed, else `readonly transient = false`',
     ],
+    transientDeadlock: [
+      'The deadlock or serialization failure `{{name}}` has `transient = true`, so each airlock that classifies into it retries it by default, and an airlock that wraps one SQL statement would repeat one statement of a lost transaction',
+      "Declare `readonly transient = false` in `{{name}}`, and name it in the `retryOnError` of the airlock that wraps the whole transaction, as in `retryOnError: ['{{name}}']`",
+    ],
   },
   'no-mixed-breakers': {
     mixedBreakers: [
@@ -321,6 +325,20 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     handRolledCache: [
       '`{{entry}}` is returned only while its stored time `{{time}}` is younger than the clock, so this op holds a hand-written time-to-live cache, which only a cache that other processes share (a file store) may keep, with an inline disable that gives the reason (DL-368)',
       'move the load into an op factory and wrap it in `memo` from `@better-effect/cache`: `const loadUser = memo((id: string) => fetchUser(id), { key: (id) => id, ttl: 60_000 })`, where `fetchUser` returns an op',
+    ],
+  },
+  'fallible-returns-result': {
+    fallibleNotResult: [
+      'The exported function `{{fn}}` can fail ({{reason}}), but its return type is not a `Result` or an op, so a caller cannot see the failure in the signature',
+      'declare `Result<T, E>` as the return type of `{{fn}}`, return `ok(...)` for a value and `err(...)` for a failure, and keep `panic` for a defect',
+    ],
+    airlockNotResult: [
+      'The function `{{fn}}` is in an airlock file, but its return type is not a `Result` or an op, so a failure can leave the border as a throw',
+      'declare `Result<T, E>` as the return type of `{{fn}}`',
+    ],
+    airlockWrapper: [
+      'The function `{{fn}}` only passes its parameters on to `{{callee}}`, so it adds a name and no behaviour',
+      'call `{{callee}}` directly and delete `{{fn}}`',
     ],
   },
   'no-io-outside-op': {

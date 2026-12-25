@@ -4,44 +4,58 @@ import process, { argv, cwd, env } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
-import local from '../lint-local/plugin.ts';
-import { createSweeper } from './airlocks/eslint-fix.ts';
-import { OXLINT_SUFFIX } from './airlocks/oxlint-fix.ts';
+import local from '../lint-local/local.plugin.ts';
 import {
   DEFAULT_BASE,
   EXIT_FINDINGS,
   EXIT_SETUP,
+  GUEST_GIT_DIR,
   changedFiles,
+  inScope,
   sweepRange,
 } from './changed-lint-files.ts';
-import type { SweepRange } from './changed-lint-files.ts';
-import { directiveFindings, readListed } from './changed-lint-listed.ts';
+import type { Environment, SweepRange } from './changed-lint-files.ts';
 import { oxlintDirectiveSet } from './changed-lint-oxlint-directives.ts';
 import { publicExportsOf } from './changed-lint-public.ts';
+import { pagePathsOf } from './changed-lint-pages.ts';
 import { changedBlocks, changedHints, changedSet } from './changed-lint-rules.ts';
-import { SWEEP_TRAILER, missingFixOf, settled, verifySweeps } from './changed-lint-sweep.ts';
+import {
+  OXLINT_SUFFIX,
+  SWEEP_TRAILER,
+  createSweeper,
+  missingFixOf,
+  settled,
+  verifySweeps,
+} from './changed-lint-sweep.ts';
 import type { Outcome } from './changed-lint-sweep.ts';
 import { isRecordOrArray } from '@better-effect/kernel/guards';
 
 const NAME = 'changed-lint';
 const NOT_ENFORCED = `${NAME}: not enforced until packages/kernel is on the base (DL-224)`;
 const BASE_FLAG = '--base';
+const FILES_FLAG = '--files';
 const SWEEP_FLAG = '--sweep';
 const OXLINT_SWEEP_FLAG = '--sweep-oxlint';
-const USAGE = `${NAME}: usage: node --conditions=@better-effect/source tools/scripts/changed-lint.ts [${BASE_FLAG} <ref>] | ${SWEEP_FLAG} <rule id> <file>... | ${OXLINT_SWEEP_FLAG} <rule id> <file>...`;
+const GUEST_FLAG = '--guest-git-dir';
+const USAGE = `${NAME}: usage: node --conditions=@better-effect/source tools/scripts/changed-lint.ts [${GUEST_FLAG} <git dir>] [${BASE_FLAG} <ref>] | ${FILES_FLAG} <file>... | ${SWEEP_FLAG} <rule id> <file>... | ${OXLINT_SWEEP_FLAG} <rule id> <file>...`;
 const CONFIG_FILE = 'eslint.config.ts';
-const LINT_ENTRY = path.resolve(import.meta.dirname, '../../packages/lint/src/index.ts');
+const OWN_ROOT = path.resolve(import.meta.dirname, '../..');
+const LINT_ENTRY = path.join(OWN_ROOT, 'packages/lint/src/lint.plugin.ts');
 
 type Configured =
   | {
       readonly ok: true;
       readonly changed: Pass;
-      readonly listed: Pass;
     }
   | { readonly ok: false; readonly reason: string };
 
-interface Pass {
+interface Place {
   readonly root: string;
+  readonly configRoot: string;
+  readonly environment: Environment;
+}
+
+interface Pass extends Place {
   readonly config: readonly Linter.Config[];
   readonly hints: Readonly<Record<string, string>>;
 }
@@ -58,6 +72,7 @@ interface Target {
 
 type Command =
   | { readonly kind: 'base'; readonly base: string }
+  | { readonly kind: 'files'; readonly files: readonly string[] }
   | { readonly kind: 'sweep'; readonly rule: string; readonly files: readonly string[] };
 
 interface LintEntry {
@@ -119,8 +134,9 @@ function report(pass: Pass, results: readonly ESLint.LintResult[]): readonly str
   });
 }
 
-async function configOf(root: string): Promise<Configured> {
-  const configFile = path.join(root, CONFIG_FILE);
+async function configOf(place: Place): Promise<Configured> {
+  const { root, configRoot } = place;
+  const configFile = path.join(configRoot, CONFIG_FILE);
   if (!existsSync(configFile)) return { ok: false, reason: `${configFile} is missing` };
   const base: unknown = Reflect.get(Object(await load(configFile)), 'default');
   if (!isConfigList(base)) {
@@ -133,15 +149,19 @@ async function configOf(root: string): Promise<Configured> {
       reason: `the rule plugins of ${LINT_ENTRY} and tools/lint-local cannot be read`,
     };
   }
-  const sources = { ours: entry.default, local, publicExports: publicExportsOf(root) };
+  const sources = {
+    ours: entry.default,
+    local,
+    publicExports: publicExportsOf(root),
+    pagePaths: pagePathsOf(root),
+  };
   const blocks = await changedBlocks([]);
   const hints = await changedHints();
   const rules = changedSet({ ...sources, blocks });
   const directives = oxlintDirectiveSet();
   return {
     ok: true,
-    changed: { root, config: [...base, ...rules, ...directives], hints },
-    listed: { root, config: [...base, ...rules, ...directives], hints },
+    changed: { ...place, config: [...base, ...rules, ...directives], hints },
   };
 }
 
@@ -170,34 +190,14 @@ async function lintChanged(
     say(`${NAME}: 0 files`);
     return { ok: true, value: { code: 0, remaining: [] } };
   }
-  const sweeper = createSweeper(pass.config, pass.root);
-  const verified = await verifySweeps({ root: pass.root, range, environment: env, sweeper }, files);
+  const { root, environment } = pass;
+  const sweeper = createSweeper(pass.config, root, pass.configRoot);
+  const verified = await verifySweeps({ root, range, environment, sweeper }, files);
   if (!verified.ok) return verified;
   const { notices, failures, remaining } = verified.value;
   for (const line of [...notices, ...failures]) say(line);
   const code = await lint(pass, remaining);
   return { ok: true, value: { code: failures.length > 0 ? EXIT_FINDINGS : code, remaining } };
-}
-
-async function lintListed(
-  pass: Pass,
-  listed: readonly string[],
-  linted: readonly string[],
-): Promise<number> {
-  const problems = await directiveFindings(pass.root, listed);
-  const present = listed.filter(
-    (file) => existsSync(path.join(pass.root, file)) && !linted.includes(file),
-  );
-  const eslint = new ESLint({
-    cwd: pass.root,
-    overrideConfigFile: true,
-    overrideConfig: [...pass.config],
-  });
-  const results = present.length === 0 ? [] : await eslint.lintFiles([...present]);
-  const lines = [...problems, ...report(pass, results)];
-  for (const line of lines) say(line);
-  say(`${NAME}: listed ${String(listed.length)} files, ${String(lines.length)} findings`);
-  return lines.length === 0 ? 0 : EXIT_FINDINGS;
 }
 
 function isOutside(root: string, target: string): boolean {
@@ -222,10 +222,33 @@ function targetsOf(root: string, files: readonly string[]): Outcome<readonly Tar
   return { ok: true, value };
 }
 
-async function sweepFiles(root: string, rule: string, files: readonly string[]): Promise<number> {
-  const configured = await configOf(root);
+async function countFiles(place: Place, files: readonly string[]): Promise<number> {
+  const { root } = place;
+  const targets = targetsOf(root, files);
+  if (!targets.ok) return refuse(targets.reason);
+  const ordered = [...new Map(targets.value.map(({ file, target }) => [target, file]))];
+  const outside = ordered.find(([, file]) => !inScope(file));
+  if (outside !== undefined) return refuse(`${outside[1]} is outside the changed-lint scope`);
+  const configured = await configOf(place);
   if (!configured.ok) return refuse(configured.reason);
-  const sweeper = createSweeper(configured.changed.config, root);
+  const eslint = new ESLint({
+    cwd: root,
+    overrideConfigFile: true,
+    overrideConfig: [...configured.changed.config],
+  });
+  const results = await eslint.lintFiles(ordered.map(([target]) => target));
+  const counts = new Map(results.map(({ filePath, messages }) => [filePath, messages.length]));
+  for (const [target, file] of ordered) {
+    say(`${NAME}: ${file} ${String(counts.get(target) ?? 0)} findings`);
+  }
+  return 0;
+}
+
+async function sweepFiles(place: Place, rule: string, files: readonly string[]): Promise<number> {
+  const { root, configRoot } = place;
+  const configured = await configOf(place);
+  if (!configured.ok) return refuse(configured.reason);
+  const sweeper = createSweeper(configured.changed.config, root, configRoot);
   const targets = targetsOf(root, files);
   if (!targets.ok) return refuse(targets.reason);
   for (const { file } of targets.value) {
@@ -253,6 +276,9 @@ async function sweepFiles(root: string, rule: string, files: readonly string[]):
 
 function commandOf(args: readonly string[]): Command | undefined {
   const [flag, rule, ...files] = args;
+  if (flag === FILES_FLAG) {
+    return rule === undefined ? undefined : { kind: 'files', files: [rule, ...files] };
+  }
   if (flag === SWEEP_FLAG || flag === OXLINT_SWEEP_FLAG) {
     if (rule === undefined || files.length === 0) return undefined;
     const entry = flag === OXLINT_SWEEP_FLAG ? `${rule}${OXLINT_SUFFIX}` : rule;
@@ -262,45 +288,48 @@ function commandOf(args: readonly string[]): Command | undefined {
   return base === undefined ? undefined : { kind: 'base', base };
 }
 
-async function lintRun(root: string, range: SweepRange, files: readonly string[]): Promise<number> {
-  const listed = await readListed(root);
-  if (!listed.ok) return refuse(listed.reason);
-  if (files.length === 0 && listed.files.length === 0) {
-    say(`${NAME}: 0 files`);
+async function lintRun(place: Place, range: SweepRange, files: readonly string[]): Promise<number> {
+  if (files.length === 0) {
+    say(`${NAME}: 0 files, 0 findings`);
     return 0;
   }
-  const configured = await configOf(root);
+  const configured = await configOf(place);
   if (!configured.ok) return refuse(configured.reason);
   const outcome = await lintChanged(configured.changed, range, files);
   if (!outcome.ok) return refuse(outcome.reason);
-  const { code, remaining } = outcome.value;
-  if (listed.files.length === 0) return code;
-  const second = await lintListed(configured.listed, listed.files, remaining);
-  return code === 0 ? second : EXIT_FINDINGS;
+  return outcome.value.code;
 }
 
-async function changedRun(root: string, base: string): Promise<number> {
-  const range = sweepRange(root, base, env);
+async function changedRun(place: Place, base: string): Promise<number> {
+  const { root, environment } = place;
+  const range = sweepRange(root, base, environment);
   if (!range.ok) return refuse(range.reason);
   const { base: from, head, queue } = range.range;
-  const changed = queue ? changedFiles(root, from, env, head) : changedFiles(root, base, env);
+  const changed = queue
+    ? changedFiles(root, from, environment, head)
+    : changedFiles(root, base, environment);
   if (!changed.ok) return refuse(changed.reason);
   if (!changed.enforced) {
     say(NOT_ENFORCED);
     return 0;
   }
-  return await lintRun(root, range.range, changed.files);
+  return await lintRun(place, range.range, changed.files);
 }
 
 async function main(args: readonly string[], root: string): Promise<number> {
-  const command = commandOf(args);
+  const [flag, gitDir = '', ...rest] = args;
+  const guest = flag === GUEST_FLAG;
+  const command = guest && gitDir === '' ? undefined : commandOf(guest ? rest : args);
   if (command === undefined) {
     process.stderr.write(`${USAGE}\n`);
     return EXIT_SETUP;
   }
-  return command.kind === 'sweep'
-    ? await sweepFiles(root, command.rule, command.files)
-    : await changedRun(root, command.base);
+  const place: Place = guest
+    ? { root, configRoot: OWN_ROOT, environment: { ...env, [GUEST_GIT_DIR]: gitDir } }
+    : { root, configRoot: root, environment: env };
+  if (command.kind === 'sweep') return await sweepFiles(place, command.rule, command.files);
+  if (command.kind === 'files') return await countFiles(place, command.files);
+  return await changedRun(place, command.base);
 }
 
 process.exitCode = await main(argv.slice(2), cwd());

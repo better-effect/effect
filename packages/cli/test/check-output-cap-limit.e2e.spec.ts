@@ -11,7 +11,7 @@ import {
   printedOf,
   projectWith,
 } from './support/check-output-cap-fixtures.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -20,7 +20,7 @@ describe('check text output cap and be-check.jsonl', () => {
     '[CO-01] 300 findings print 200 lines, one note with per-rule counts and a summary that counts all',
     async () => {
       const { project, result } = await projectWith(300, 0);
-      const outcome = await promiseOfOp(runCheckCommand([], project, ports));
+      const outcome = await valueOfOp(runCheckCommand([], project, ports));
       const printed = printedOf(result);
       expect(outcome.lines.slice(0, OUTPUT_LIMIT)).toStrictEqual(printed.slice(0, OUTPUT_LIMIT));
       expect(outcome.lines[OUTPUT_LIMIT]).toBe(noteOf(100, WRITTEN, `${SOURCE_RULE} ×100`));
@@ -36,13 +36,13 @@ describe('check text output cap and be-check.jsonl', () => {
     '[CO-02] exactly 200 findings print with no note, and 201 print 200 with a note for the one left',
     async () => {
       const exact = await projectWith(OUTPUT_LIMIT, 0);
-      const full = await promiseOfOp(runCheckCommand([], exact.project, ports));
+      const full = await valueOfOp(runCheckCommand([], exact.project, ports));
       expect(full.lines.slice(0, OUTPUT_LIMIT)).toStrictEqual(printedOf(exact.result));
       expect(full.lines).toHaveLength(OUTPUT_LIMIT + 3);
       expect(full.lines.some((line) => line.includes('more not shown'))).toBe(false);
 
       const over = await projectWith(OUTPUT_LIMIT + 1, 0);
-      const capped = await promiseOfOp(runCheckCommand([], over.project, ports));
+      const capped = await valueOfOp(runCheckCommand([], over.project, ports));
       expect(capped.lines.slice(0, OUTPUT_LIMIT)).toStrictEqual(
         printedOf(over.result).slice(0, OUTPUT_LIMIT),
       );

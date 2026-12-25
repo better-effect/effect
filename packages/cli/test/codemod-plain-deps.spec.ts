@@ -9,7 +9,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -139,7 +139,7 @@ describe('codemod with plain deps imports', () => {
         'src/app.ts': APP_SRC,
       });
       const plugin = await loadRealPlugin();
-      const result = await promiseOfOp(
+      const result = await valueOfOp(
         runCodemod(
           { cwd: dir, files: ['src/store.ts', 'src/provide.ts', 'src/app.ts'], plugin },
           realPorts,

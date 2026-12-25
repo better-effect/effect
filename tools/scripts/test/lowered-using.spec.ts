@@ -16,6 +16,8 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
 import { renderPackage } from '../new-package.ts';
+import type { PackageOptions } from '../new-package.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const PACKAGES_DIR = path.join(ROOT, 'packages');
@@ -23,9 +25,11 @@ const CONFIG_NAME = 'rslib.config.ts';
 const DEFINITION = 'tools/rslib/lowered-using.json';
 const JSON_IMPORT = `import loweredUsing from '../../${DEFINITION}' with { type: 'json' };`;
 const READ_PATTERNS = [/readFileSync/, /JSON\.parse/, / as /];
+const MARKER = '// workaround: #917';
 const RSLIB_BIN = path.join(ROOT, 'node_modules/@rslib/core/bin/rslib.js');
 const PROBE_DIR = 'packages/probe';
 const LIB_CONFIG = 'tsconfig.lib.json';
+const OTHER_BUILD_CONFIG = /^tsconfig\.(?!lib\.|spec\.).+\.json$/;
 const KERNEL_REFERENCE = { path: '../kernel/tsconfig.lib.json' };
 const LIB_CONFIG_FIXTURE = {
   extends: '../../tsconfig.base.json',
@@ -137,9 +141,6 @@ const evaluate = (script: string, cwd: string): unknown => {
   return parsed;
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 function parseRecord(config: string): Record<string, unknown> {
   let parsed: unknown;
   assert.doesNotThrow(() => {
@@ -174,6 +175,10 @@ function buildProbe(config: string, libConfig: string = coreLibConfig()): string
   symlinkSync(path.join(ROOT, 'node_modules'), path.join(workspace, 'node_modules'), 'dir');
   writeFileSync(path.join(workspace, 'tsconfig.base.json'), probeBaseConfig());
   writeFileSync(path.join(probe, LIB_CONFIG), probeLibConfig(libConfig));
+  const core = path.join(PACKAGES_DIR, 'core');
+  for (const name of readdirSync(core).filter((file) => OTHER_BUILD_CONFIG.test(file))) {
+    copyFileSync(path.join(core, name), path.join(probe, name));
+  }
   if (existsSync(path.join(ROOT, DEFINITION))) {
     mkdirSync(path.dirname(path.join(workspace, DEFINITION)), { recursive: true });
     copyFileSync(path.join(ROOT, DEFINITION), path.join(workspace, DEFINITION));
@@ -224,8 +229,19 @@ function call(built: string, name: ProbeName, host: HostClass = 'kept'): unknown
 
 const configOf = (folder: string): string => path.join(PACKAGES_DIR, folder, CONFIG_NAME);
 
-function renderedConfig(): string {
-  const files = renderPackage({ name: 'probe', kind: 'package', peers: [], description: '' });
+const linesBelowMarker = (config: string): readonly (string | undefined)[] => {
+  const lines = config.split('\n');
+  return lines.flatMap((line, index) => (line === MARKER ? [lines[index + 1]] : []));
+};
+
+function renderedConfig(overrides: Partial<PackageOptions> = {}): string {
+  const files = renderPackage({
+    name: 'probe',
+    kind: 'package',
+    peers: [],
+    description: '',
+    ...overrides,
+  });
   const config = files.find((file) => file.path === `${PROBE_DIR}/${CONFIG_NAME}`);
   if (config === undefined) {
     assert.fail(`the generator renders no ${CONFIG_NAME}`);
@@ -233,7 +249,7 @@ function renderedConfig(): string {
   return config.content;
 }
 
-const readJson = (file: string): unknown => {
+const readJSON = (file: string): unknown => {
   const parsed: unknown = JSON.parse(readFileSync(path.join(ROOT, file), 'utf8'));
   return parsed;
 };
@@ -302,7 +318,7 @@ describe('the one definition of the lowered helper name', () => {
       '}',
       'process.stdout.write(JSON.stringify(found));',
     ].join('\n');
-    const definition = readJson(DEFINITION);
+    const definition = readJSON(DEFINITION);
     expect(evaluate(script, ROOT)).toEqual(
       Object.fromEntries(folders.map((folder) => [folder, definition])),
     );
@@ -310,7 +326,7 @@ describe('the one definition of the lowered helper name', () => {
 
   it('[LU-08] is a shared input of every cached target', () => {
     const sharedGlobals: unknown = expect.arrayContaining([`{workspaceRoot}/${DEFINITION}`]);
-    expect(readJson('nx.json')).toMatchObject({ namedInputs: { sharedGlobals } });
+    expect(readJSON('nx.json')).toMatchObject({ namedInputs: { sharedGlobals } });
   });
 
   it('[LU-13] is read by the generated config through a JSON import and nothing else', () => {
@@ -331,9 +347,28 @@ describe('the one definition of the lowered helper name', () => {
       for (const pattern of READ_PATTERNS) {
         expect(config, folder).not.toMatch(pattern);
       }
-      expect(readJson(`packages/${folder}/project.json`), folder).toMatchObject({
+      expect(readJSON(`packages/${folder}/project.json`), folder).toMatchObject({
         implicitDependencies: ['!tools'],
       });
+    }
+  });
+});
+
+describe('the marker of the lowered helper workaround', () => {
+  it('[LU-15] stands once, directly above the JSON import, in every package config', () => {
+    const folders = readdirSync(PACKAGES_DIR).filter((folder) => existsSync(configOf(folder)));
+    expect(folders).toContain('core');
+    const found = folders.map((folder) => [
+      folder,
+      linesBelowMarker(readFileSync(configOf(folder), 'utf8')),
+    ]);
+    expect(found).toEqual(folders.map((folder) => [folder, [JSON_IMPORT]]));
+  });
+
+  it('[LU-16] stands once, directly above the JSON import, in a generated package of every kind', () => {
+    for (const kind of ['core', 'package', 'plugin', 'kit'] as const) {
+      const config = renderedConfig({ kind, peers: kind === 'kit' ? ['core'] : [] });
+      expect(linesBelowMarker(config), kind).toEqual([JSON_IMPORT]);
     }
   });
 });

@@ -4,6 +4,7 @@ import type { PresetRules } from '../../src/presets.ts';
 export const RECOMMENDED_IDS: readonly string[] = [
   'no-unsafe-transient',
   'explicit-scope-exit',
+  'fallible-returns-result',
   'forward-signal',
   'check-signal-in-loops',
   'max-wrapper-depth',
@@ -65,6 +66,7 @@ export const RECOMMENDED_IDS: readonly string[] = [
 
 export const RECOMMENDED_WARN: readonly string[] = [
   'check-signal-in-loops',
+  'fallible-returns-result',
   'no-ambient-clock',
   'no-ambient-deps',
   'no-escaping-lease-value',
@@ -86,6 +88,7 @@ export const RECOMMENDED_WARN: readonly string[] = [
 ];
 
 export const STRICT_EXTRA: readonly string[] = [
+  'airlock-at-edges',
   'explicit-return-type',
   'no-dynamic-span-name',
   'no-leaky-failure-body',
@@ -125,10 +128,10 @@ export const INTERNAL_EXTRA: readonly string[] = [
   'no-runtime-sniffing',
   'kernel-boundary',
   'no-raw-throw',
-  'airlock-at-edges',
   'no-magic-option-values',
   'no-weakmap-side-table',
   'no-io-outside-op',
+  'no-repo-paths',
 ];
 
 export const TYPES_ROWS: readonly string[] = [

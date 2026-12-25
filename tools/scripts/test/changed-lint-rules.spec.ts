@@ -5,11 +5,13 @@ import type { Linter } from 'eslint';
 import { NO_PUBLIC_EXPORTS } from '../changed-lint-public.ts';
 import type { PublicExports } from '../changed-lint-public.ts';
 import { changedBlocks, changedHints, changedSet } from '../changed-lint-rules.ts';
-import { gateBlocks } from '../../../packages/lint/src/repo/repo-configs.ts';
+import { repoLint } from '@better-effect/tools-lint-config';
+import { LINT_CONFIG } from '../../config/lint/index.ts';
 import type { RuleEntry } from '../../../packages/lint/src/presets.ts';
 import type { ChangedBlock, ChangedSources, RepoRow } from '../changed-lint-rules.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
+const { gateBlocks } = repoLint(ROOT, LINT_CONFIG);
 const ERROR = 2;
 const WARN = 1;
 const OFF = 0;
@@ -43,6 +45,7 @@ const STRICT_BOOLEAN_OPTIONS = {
   allowAny: false,
 };
 const PUBLIC_EXPORTS: PublicExports = { 'packages/kernel/src/a.ts': ['a'] };
+const PAGE_PATHS: readonly string[] = ['/api/kernel/a'];
 const TYPE_ASSERTION_RULE = `${TYPESCRIPT}/consistent-type-assertions`;
 const RETIRED_ASSERTION_EXPORTS: readonly string[] = [
   'TYPE_ASSERTION_RULE',
@@ -61,6 +64,16 @@ const BORDER_OPTIONS = {
   allowDirs: ['packages/kernel'],
   airlockDirs: ['tools/scripts/airlocks'],
 };
+const AIRLOCK_MODULES: readonly string[] = [
+  'packages/kernel/src/airlock',
+  'packages/kernel/src/airlock-sync',
+  'packages/core/src/index',
+];
+const UNWRAP_MODULES: readonly string[] = [
+  'packages/kernel/src/result',
+  'packages/kernel/src/index',
+  'packages/core/src/index',
+];
 const SCOPED_OPTIONS = { depth: 2 };
 const SCOPED_ROW: RepoRow = {
   id: SCOPED_RULE,
@@ -69,11 +82,11 @@ const SCOPED_ROW: RepoRow = {
     {
       gate: 'changed',
       level: 'error',
-      files: ['packages/*/src/**/*.ts'],
+      files: ['src'],
       options: [SCOPED_OPTIONS],
     },
-    { gate: 'changed', level: 'off', files: [KERNEL_GLOB] },
-    { gate: 'root', level: 'warn', files: ['tools/scripts/**/*.ts'] },
+    { gate: 'changed', level: 'off', files: ['kernel'] },
+    { gate: 'root', level: 'warn', files: ['tool-scripts'] },
   ],
 };
 type RuleModule = NonNullable<ESLint.Plugin['rules']>[string];
@@ -245,6 +258,37 @@ describe('[changed-lint-rules] the full rule set', () => {
     }
   });
 
+  it('[CLR-14] pagePaths reaches only a rule whose schema declares it, next to publicExports, and an empty list adds no option', async () => {
+    const border = { allowDirs: BORDER_DIRS };
+    const ours = plugin({
+      linked: rule('allowDirs', 'publicExports', 'pagePaths'),
+      documented: rule('allowDirs', 'publicExports'),
+    });
+    const blocks: readonly ChangedBlock[] = [
+      {
+        rules: {
+          [`${OURS}/linked`]: ['error', border],
+          [`${OURS}/documented`]: ['error', border],
+        },
+      },
+      { files: [KERNEL_GLOB], rules: { [`${OURS}/linked`]: 'off' } },
+    ];
+    const sources: ChangedSources = { ...SOURCES, ours, blocks, publicExports: PUBLIC_EXPORTS };
+    const given: ChangedSources = { ...sources, pagePaths: PAGE_PATHS };
+    const rules = await rulesAt(CORE_FILE, given);
+    expect(options(rules[`${OURS}/linked`])).toStrictEqual([
+      { ...border, publicExports: PUBLIC_EXPORTS, pagePaths: PAGE_PATHS },
+    ]);
+    expect(options(rules[`${OURS}/documented`])).toStrictEqual([
+      { ...border, publicExports: PUBLIC_EXPORTS },
+    ]);
+    expect(severity((await rulesAt(KERNEL_FILE, given))[`${OURS}/linked`])).toBe(OFF);
+    const empty = await rulesAt(CORE_FILE, { ...sources, pagePaths: [] });
+    expect(options(empty[`${OURS}/linked`])).toStrictEqual([
+      { ...border, publicExports: PUBLIC_EXPORTS },
+    ]);
+  });
+
   it('[CLR-5] a rule that no plugin of ours has gets no injected option', () => {
     const rules = { 'no-eval': 'error', [`${OURS}/absent`]: 'error' } as const;
     const set = changedSet({ ...SOURCES, blocks: [{ rules }], publicExports: PUBLIC_EXPORTS });
@@ -326,9 +370,11 @@ describe('[changed-lint-rules] the full rule set', () => {
     const blocks = await realBlocks([], [AIRLOCK_AT_EDGES, UNWRAP_AT_EDGES]);
     const entries = (id: string): readonly unknown[] =>
       blocks.flatMap((block) => (id in block.rules ? [block.rules[id]] : []));
-    expect(entries(AIRLOCK_AT_EDGES)).toStrictEqual([['error', BORDER_OPTIONS]]);
+    expect(entries(AIRLOCK_AT_EDGES)).toStrictEqual([
+      ['error', { ...BORDER_OPTIONS, airlockModules: AIRLOCK_MODULES }],
+    ]);
     expect(entries(UNWRAP_AT_EDGES)).toStrictEqual([
-      ['error', { anywhere: true, ...BORDER_OPTIONS }],
+      ['error', { ...BORDER_OPTIONS, anywhere: true, unwrapModules: UNWRAP_MODULES }],
     ]);
   });
 

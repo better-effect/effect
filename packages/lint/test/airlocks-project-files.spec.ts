@@ -1,10 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import {
-  BorderConfigError,
-  parseJsonText,
-  readProjectFile,
-} from '../src/airlocks/project-files.ts';
+import { parseJsonText, readProjectFile } from '../src/airlocks/project-files.ts';
+import { BorderConfigError } from '../src/kit/border-config-error.ts';
 import { makeProjects, removeProjects } from './support/airlock-projects.ts';
 
 const projects = makeProjects();

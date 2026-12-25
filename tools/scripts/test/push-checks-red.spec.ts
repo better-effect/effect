@@ -1,17 +1,17 @@
 import { rmSync } from 'node:fs';
 import { ok } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { main } from '../push-checks.ts';
-import type { Environment, PushedRef, Tools } from '../push-checks.ts';
+import { main } from '@better-effect/tools-hooks/push-checks';
+import type { Environment, PushedRef, Tools } from '@better-effect/tools-hooks/push-checks';
 import {
   isRedSubject,
   redCommitOfPush,
   redScopeEnvironment,
   repositoryOf,
-} from '../push-red-scope.ts';
+} from '@better-effect/tools-hooks/push-red-scope';
 import { commit, git, makeRepo, mergeMain, tempDir, tempDirs } from './support/pr-frozen.ts';
 import type { Repo } from './support/pr-frozen.ts';
-import { isolatedGitEnvironment } from './support/isolated-git.ts';
+import { isolatedGitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 
 const ZERO = '0'.repeat(40);
 
@@ -19,12 +19,22 @@ const RED_SUBJECT = 'test(tools): x red';
 
 const FEAT_SUBJECT = 'feat(tools): x';
 
+const CHECK_SCRIPT = 'scripts/check-red-scope.ts';
+const SETTINGS = {
+  base: 'origin/main',
+  buildProject: 'lint',
+  pushTargets: 'lint,typecheck',
+  redScopeScript: CHECK_SCRIPT,
+};
+
 const CHECK_LINE = (sha: string): string =>
-  `node --conditions=@better-effect/source tools/scripts/check-red-scope.ts ${sha}`;
+  `node --conditions=@better-effect/source ${CHECK_SCRIPT} ${sha}`;
 
 const BUILD_LINE = 'pnpm nx run-many -t build -p lint --output-style=static';
 
 const AFFECTED_LINE = 'pnpm nx affected -t lint,typecheck --base=origin/main --output-style=static';
+
+const CHANGED_LINT_LINE = 'pnpm nx run tools:changed-lint --output-style=static';
 
 const ORIGIN_URL = 'git@github.com:owner/repo.git';
 
@@ -75,7 +85,7 @@ afterAll(() => {
 });
 
 describe('[push-checks-red] a RED push runs check-red-scope before the build', () => {
-  it('[PC-RED-01] a push of issue-12 whose tip is a RED commit runs the check, then build and affected (valid)', async () => {
+  it('[PC-RED-01] a push of issue-12 whose tip is a RED commit runs the check, then build, affected and changed-lint (valid)', async () => {
     const repo = redRepo();
     const tip = redCommitOn(repo);
     const { tools, commands } = recorder();
@@ -85,9 +95,10 @@ describe('[push-checks-red] a RED push runs check-red-scope before the build', (
       tools,
       environmentFor(),
       stdinOf([pushedRef('refs/heads/issue-12', tip)]),
+      SETTINGS,
     );
     expect(status).toBe(0);
-    expect(commands).toEqual([CHECK_LINE(tip), BUILD_LINE, AFFECTED_LINE]);
+    expect(commands).toEqual([CHECK_LINE(tip), BUILD_LINE, AFFECTED_LINE, CHANGED_LINT_LINE]);
   });
 
   it('[PC-RED-02] a RED push whose check exits 1 stops before the build (invalid)', async () => {
@@ -107,12 +118,13 @@ describe('[push-checks-red] a RED push runs check-red-scope before the build', (
       tools,
       environmentFor(),
       stdinOf([pushedRef('refs/heads/issue-12', tip)]),
+      SETTINGS,
     );
     expect(status).toBe(1);
     expect(commands).toEqual([CHECK_LINE(tip)]);
   });
 
-  it('[PC-RED-03] [regression] a non-RED push runs no check: another branch, a feat tip, a tag and a deletion (valid)', async () => {
+  it('[PC-RED-03] a non-RED push runs no check: another branch, a feat tip, a tag and a deletion (valid)', async () => {
     const repo = redRepo();
     const red = redCommitOn(repo);
     const feat = commit(repo.cwd, FEAT_SUBJECT, {
@@ -130,10 +142,11 @@ describe('[push-checks-red] a RED push runs check-red-scope before the build', (
         pushedRef('refs/tags/v1', red),
         { localRef: '(delete)', localSha: ZERO, remoteRef: 'refs/heads/old', remoteSha: red },
       ]),
+      SETTINGS,
     );
     expect(status).toBe(0);
     expect(commands.filter((line) => line.includes('check-red-scope'))).toEqual([]);
-    expect(commands).toEqual([BUILD_LINE, AFFECTED_LINE]);
+    expect(commands).toEqual([BUILD_LINE, AFFECTED_LINE, CHANGED_LINT_LINE]);
   });
 
   it('[PC-RED-04] a RED commit followed by a merge of main as the tip still finds the RED commit (edge)', async () => {
@@ -148,6 +161,7 @@ describe('[push-checks-red] a RED push runs check-red-scope before the build', (
       tools,
       environmentFor(),
       stdinOf([pushedRef('refs/heads/issue-12', headSha)]),
+      SETTINGS,
     );
     expect(commands[0]).toBe(CHECK_LINE(red));
   });

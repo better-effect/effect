@@ -1,4 +1,3 @@
-import type { Stats } from 'node:fs';
 import {
   lstatSync,
   mkdirSync,
@@ -10,8 +9,9 @@ import {
 } from 'node:fs';
 import { airlockSync } from '@better-effect/core';
 import type { SyncResult } from '@better-effect/core';
-import { errorCode } from '@better-effect/kernel/guards';
+import { errorMessage } from '@better-effect/kernel/guards';
 import { EntryReadError, readPageSpecs } from '../doc-pages-exports.ts';
+import { failing, readFailure } from '../doc-pages-model.ts';
 import type { EntryRead, PageProblem } from '../doc-pages-model.ts';
 import { PageTitleError, titleOf } from '../doc-pages-render.ts';
 
@@ -20,29 +20,6 @@ export type EntryKind = 'file' | 'folder' | 'link' | 'other';
 export interface EntryStat {
   readonly kind: EntryKind;
   readonly links: number;
-}
-
-const SYSTEM_CALL_FIELD = 'syscall';
-
-function failing(message: string): PageProblem {
-  return { message, failing: true };
-}
-
-function systemErrorCode(thrown: unknown): string | undefined {
-  return thrown instanceof Error && SYSTEM_CALL_FIELD in thrown ? errorCode(thrown) : undefined;
-}
-
-function readFailure(folder: string, file: string): (thrown: unknown) => PageProblem | undefined {
-  return (thrown) => {
-    const code = systemErrorCode(thrown);
-    return code === undefined ? undefined : failing(`${folder}: cannot read ${file} (${code})`);
-  };
-}
-
-function kindOf(info: Stats): EntryKind {
-  if (info.isSymbolicLink()) return 'link';
-  if (info.isDirectory()) return 'folder';
-  return info.isFile() ? 'file' : 'other';
 }
 
 export function readText(folder: string, file: string): SyncResult<string, PageProblem> {
@@ -63,7 +40,12 @@ export function statEntry(
   return airlockSync(
     () => {
       const info = lstatSync(file, { throwIfNoEntry: false });
-      return info === undefined ? undefined : { kind: kindOf(info), links: info.nlink };
+      if (info === undefined) return undefined;
+      let kind: EntryKind = 'other';
+      if (info.isSymbolicLink()) kind = 'link';
+      else if (info.isDirectory()) kind = 'folder';
+      else if (info.isFile()) kind = 'file';
+      return { kind, links: info.nlink };
     },
     readFailure(folder, file),
   );
@@ -97,14 +79,29 @@ export function readTitle(
   );
 }
 
-export function makeFolder(directory: string): void {
-  mkdirSync(directory, { recursive: true });
+export function makeFolder(directory: string): SyncResult<void, PageProblem> {
+  return airlockSync(
+    () => {
+      mkdirSync(directory, { recursive: true });
+    },
+    (thrown) => failing(errorMessage(thrown)),
+  );
 }
 
-export function writeText(file: string, text: string): void {
-  writeFileSync(file, text);
+export function writeText(file: string, text: string): SyncResult<void, PageProblem> {
+  return airlockSync(
+    () => {
+      writeFileSync(file, text);
+    },
+    (thrown) => failing(errorMessage(thrown)),
+  );
 }
 
-export function removeFile(file: string): void {
-  rmSync(file);
+export function removeFile(file: string): SyncResult<void, PageProblem> {
+  return airlockSync(
+    () => {
+      rmSync(file);
+    },
+    (thrown) => failing(errorMessage(thrown)),
+  );
 }

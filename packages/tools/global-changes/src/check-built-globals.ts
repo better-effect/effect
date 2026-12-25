@@ -8,13 +8,13 @@ import { pathExists } from './airlocks/global-changes-io.ts';
 import { GlobalProbeError } from './errors.ts';
 import { globalChanges, packageEntries } from './global-changes.ts';
 
-export const PACKAGES_DIR = 'packages';
 export const NODE_OPTIONS_VARIABLE = 'NODE_OPTIONS';
 export const EXIT_FINDINGS = 1;
 export const EXIT_ERROR = 2;
 
 const EXIT_CLEAN = 0;
-const USAGE = 'usage: check-built-globals.ts (no arguments)';
+const PACKAGES_FLAG = '--packages';
+export const USAGE = `usage: check-built-globals.ts ${PACKAGES_FLAG} <folder of the packages>`;
 const CLOSING = 'built-globals: importing a built entry must change no global (G8 PC-056)';
 
 const shownPath = (cwd: string, url: string): string =>
@@ -33,14 +33,15 @@ const missingEntries = (
     return Promise.resolve(ok(missing));
   });
 
-const builtEntries = (cwd: string): Op<SyncResult<readonly string[], GlobalProbeError>> =>
+const builtEntries = (
+  cwd: string,
+  packages: string,
+): Op<SyncResult<readonly string[], GlobalProbeError>> =>
   op('builtEntries')(async (ctx) => {
-    const entries = await ctx.use(
-      packageEntries(path.resolve(cwd, PACKAGES_DIR), { published: true }),
-    );
+    const entries = await ctx.use(packageEntries(path.resolve(cwd, packages), { published: true }));
     if (entries.kind !== 'ok') return entries;
     if (entries.value.length === 0) {
-      return err(new GlobalProbeError(`no published entry under ${PACKAGES_DIR}`));
+      return err(new GlobalProbeError(`no published entry under ${packages}`));
     }
     const missing = await ctx.use(missingEntries(entries.value));
     if (missing.kind !== 'ok') return missing;
@@ -91,9 +92,9 @@ function report(count: number, findings: readonly string[]): number {
   return EXIT_FINDINGS;
 }
 
-const runGate = (cwd: string): Op<SyncResult<number, GlobalProbeError>> =>
+const runGate = (cwd: string, packages: string): Op<SyncResult<number, GlobalProbeError>> =>
   op('runGate')(async (ctx) => {
-    const entries = await ctx.use(builtEntries(cwd));
+    const entries = await ctx.use(builtEntries(cwd, packages));
     if (entries.kind !== 'ok') return entries;
     const findings = await ctx.use(allFindings(cwd, entries.value));
     if (findings.kind !== 'ok') return findings;
@@ -102,11 +103,12 @@ const runGate = (cwd: string): Op<SyncResult<number, GlobalProbeError>> =>
 
 export const main: (args: readonly string[], cwd: string) => Op<number> = (args, cwd) =>
   op('main')(async (ctx) => {
-    if (args.length > 0) {
+    const [flag, packages, ...rest] = args;
+    if (flag !== PACKAGES_FLAG || packages === undefined || packages === '' || rest.length > 0) {
       console.error(USAGE);
       return EXIT_ERROR;
     }
-    const settled = await ctx.use(runGate(cwd));
+    const settled = await ctx.use(runGate(cwd, packages));
     if (settled.kind === 'ok') return settled.value;
     console.error(
       settled.kind === 'failure' ? settled.error.message : errorMessage(settled.defect),

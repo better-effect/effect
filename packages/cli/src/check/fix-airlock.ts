@@ -1,8 +1,8 @@
-import { posix, relative, sep } from 'node:path';
+import { causeOf, panic, run } from '@better-effect/core';
+import { posix } from 'node:path';
 import type { ESLint, Rule, Scope, SourceCode } from 'eslint';
-import { promiseOfOp } from '../airlocks/op-promise.ts';
 import type { FileEdit, FixContext, FixGenerator, FixSite } from './fix.ts';
-import { HELPER_FILE, helperFor, importPathOf } from './fix-airlock-helper.ts';
+import { HELPER_FILE, helperFor, importPathOf, owningPackageOf } from './fix-airlock-helper.ts';
 import {
   AIRLOCK_RULE,
   LEFT_CLASSIFY_OPTIONS,
@@ -48,6 +48,7 @@ type CallPlan =
   | { readonly kind: 'left'; readonly line: number; readonly suggestion: string };
 
 interface SpecifierGroup {
+  readonly source: string;
   readonly variable: Scope.Variable;
   readonly declaration: Range;
   readonly removal: TextEdit;
@@ -63,7 +64,7 @@ interface FileRecord {
   readonly text: string;
 }
 
-export { HELPER_FILE, HELPER_PATH, KERNEL_DIRECTORY, SPEC_CONFIG } from './fix-airlock-helper.ts';
+export { HELPER_FILE, HELPER_PATH, SPEC_CONFIG } from './fix-airlock-helper.ts';
 
 export const HELPER_NAME = 'classifyingAirlock';
 
@@ -71,10 +72,6 @@ export const AIRLOCK_PACKAGES: readonly string[] = Object.freeze([
   '@better-effect/core',
   '@better-effect/kernel',
 ]);
-
-export const AIRLOCK_SOURCE: RegExp = Object.freeze(
-  /(?:^|\/)packages\/(?:core|kernel)\/src\/(?:airlock|index)(?:\.[cm]?[jt]s)?$/u,
-);
 
 const RECORDER_PLUGIN = 'be-fix';
 
@@ -149,10 +146,19 @@ function callPlanOf(node: CallNode, sourceCode: SourceCode): CallPlan {
   };
 }
 
-function isAirlockSource(source: string, file: string): boolean {
+function isCandidateSource(source: string): boolean {
+  return AIRLOCK_PACKAGES.includes(source) || source.startsWith('.');
+}
+
+async function isAirlockSource(
+  context: FixContext,
+  file: string,
+  source: string,
+): Promise<boolean> {
   if (AIRLOCK_PACKAGES.includes(source)) return true;
-  if (!source.startsWith('.')) return false;
-  return AIRLOCK_SOURCE.test(posix.normalize(posix.join(posix.dirname(file), source)));
+  const target = posix.normalize(posix.join(posix.dirname(file), source));
+  const owner = await owningPackageOf(context, target);
+  return owner !== undefined && AIRLOCK_PACKAGES.includes(owner);
 }
 
 function neighboursOf(
@@ -205,6 +211,7 @@ function groupOf(
   const range = declaration.range;
   if (variable === undefined || removal === undefined || range === undefined) return undefined;
   return {
+    source: String(declaration.source.value),
     variable,
     declaration: range,
     removal,
@@ -217,7 +224,6 @@ function groupOf(
 function groupsOf(
   program: ProgramNode,
   sourceCode: SourceCode,
-  file: string,
 ): {
   readonly groups: SpecifierGroup[];
   readonly lastImportEnd: number;
@@ -231,7 +237,7 @@ function groupsOf(
     lastImportEnd = Math.max(lastImportEnd, statement.range?.[1] ?? 0);
     hasHelper ||= statement.specifiers.some((entry) => entry.local.name === HELPER_NAME);
     for (const specifier of statement.specifiers) {
-      if (specifier.type !== 'ImportSpecifier' || !isAirlockImport(statement, specifier, file)) {
+      if (specifier.type !== 'ImportSpecifier' || !isAirlockImport(statement, specifier)) {
         continue;
       }
       const group = groupOf(statement, specifier, sourceCode);
@@ -241,18 +247,14 @@ function groupsOf(
   return { groups, lastImportEnd, hasHelper };
 }
 
-function isAirlockImport(
-  declaration: ImportNode,
-  specifier: NamedSpecifier,
-  file: string,
-): boolean {
+function isAirlockImport(declaration: ImportNode, specifier: NamedSpecifier): boolean {
   if (isTypeOnly(declaration)) return false;
   if (isTypeOnly(specifier) || typeof declaration.source.value !== 'string') return false;
   const { imported } = specifier;
   return (
     imported.type === 'Identifier' &&
     imported.name === 'airlock' &&
-    isAirlockSource(declaration.source.value, file)
+    isCandidateSource(declaration.source.value)
   );
 }
 
@@ -261,7 +263,6 @@ function recorderRule(found: FileRecord[]): Rule.RuleModule {
     meta: { schema: [] },
     create: (context) => {
       const { sourceCode } = context;
-      const file = relative(context.cwd, context.filename).split(sep).join('/');
       const state: { groups: SpecifierGroup[]; lastImportEnd: number; hasHelper: boolean } = {
         groups: [],
         lastImportEnd: 0,
@@ -269,7 +270,7 @@ function recorderRule(found: FileRecord[]): Rule.RuleModule {
       };
       return {
         Program: (node) => {
-          Object.assign(state, groupsOf(node, sourceCode, file));
+          Object.assign(state, groupsOf(node, sourceCode));
         },
         CallExpression: (node) => {
           if (node.callee.type !== 'Identifier') return;
@@ -327,6 +328,18 @@ function importEdits(record: FileRecord, importLine: string): readonly TextEdit[
   return edits;
 }
 
+async function withAirlockGroups(
+  context: FixContext,
+  file: string,
+  record: FileRecord,
+): Promise<FileRecord> {
+  const groups: SpecifierGroup[] = [];
+  for (const group of record.groups) {
+    if (await isAirlockSource(context, file, group.source)) groups.push(group);
+  }
+  return { ...record, groups };
+}
+
 async function editOf(
   context: FixContext,
   eslint: ESLint,
@@ -337,7 +350,9 @@ async function editOf(
   if (text === undefined) return undefined;
   found.length = 0;
   await lintSiteFile(eslint, context.cwd, file, text);
-  const [record] = found;
+  const [recorded] = found;
+  const record =
+    recorded === undefined ? undefined : await withAirlockGroups(context, file, recorded);
   const plans = record?.groups.flatMap((group) => group.calls) ?? [];
   if (record === undefined || plans.length === 0) return undefined;
   const helper = plans.some((plan) => plan.kind === 'site')
@@ -353,9 +368,9 @@ async function editOf(
 export const airlockFixes: FixGenerator = Object.freeze<FixGenerator>({
   id: 'airlock',
   generate: async (context) => {
-    const files = (await promiseOfOp(testFilesOf(context))).filter(
-      (file) => posix.basename(file) !== HELPER_FILE,
-    );
+    const listed = await run(testFilesOf(context));
+    if (listed.kind !== 'ok') return panic(causeOf(listed));
+    const files = listed.value.filter((file) => posix.basename(file) !== HELPER_FILE);
     if (files.length === 0) return [];
     const found: FileRecord[] = [];
     const eslint = siteLinter(context.cwd, {

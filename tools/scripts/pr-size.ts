@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -20,8 +21,6 @@ import {
 import type { Context, FormatterClaim, PrSizeEnvironment, Result } from './pr-size-claims.ts';
 import { RENAME_REFUSAL_MARK, renameCredit, renameLines, verifyRenames } from './pr-size-rename.ts';
 import type { RenameClaim } from './pr-size-rename.ts';
-import { SIZE_EXCEPTIONS } from './size-exceptions.ts';
-import type { SizeException } from './size-exceptions.ts';
 
 export {
   countAddedLines,
@@ -39,6 +38,8 @@ export const ENV_BASE = 'PR_SIZE_BASE';
 export const ENV_PR = 'PR_NUMBER';
 export const ENV_QUEUE_REF = 'PR_SIZE_QUEUE_REF';
 export const ENV_REPOSITORY = 'GITHUB_REPOSITORY';
+export const ENV_LABELS = 'PR_SIZE_LABELS';
+export const EXEMPT_LABEL = 'epic-merge';
 export const QUEUE_REMOTE = 'origin';
 const EXIT_PASS = 0;
 const EXIT_VIOLATION = 1;
@@ -49,6 +50,7 @@ const PR_NUMBER = /^[1-9][0-9]*$/u;
 const WARNING_MARK = 'is above 1000;';
 const FAILURE_MARK = 'is above the limit of';
 const REFUSAL_MARK = 'Formatter-only claim does not hold';
+const EXEMPT_MARK = 'lifts the limit of';
 
 export interface Reconciliation {
   readonly total: number;
@@ -63,9 +65,6 @@ export interface PrIdentity {
 
 export interface VerdictInput {
   readonly added: number;
-  readonly repository: string | undefined;
-  readonly pr: number | undefined;
-  readonly exceptions: readonly SizeException[];
 }
 
 export interface Verdict {
@@ -105,24 +104,13 @@ export const prIdentity = (env: PrSizeEnvironment): PrIdentity => {
     : none(false, `${ENV_PR} is not a pull request number`);
 };
 
-export const evaluate = ({ added, repository, pr, exceptions }: VerdictInput): Verdict => {
-  const granted =
-    repository === undefined || pr === undefined
-      ? undefined
-      : exceptions.find((entry) => entry.repository === repository && entry.pr === pr);
-  const limit = granted?.limit ?? PR_SIZE_MAX_LINES;
-  const notice =
-    granted !== undefined && added > PR_SIZE_MAX_LINES
-      ? [
-          `pr-size: exception ${granted.decision} for PR #${String(granted.pr)} (issue #${String(granted.issue)}, limit ${String(limit)}): ${granted.reason}`,
-        ]
-      : [];
+export const evaluate = ({ added }: VerdictInput): Verdict => {
+  const limit = PR_SIZE_MAX_LINES;
   if (added > limit) {
     return {
       code: EXIT_VIOLATION,
       lines: [
-        ...notice,
-        `pr-size: ${String(added)} added lines ${FAILURE_MARK} ${String(limit)}; split the PR (ai-sdlc/responsibilities/plan/split-a-large-issue.md) or ask the owner for an entry in tools/scripts/size-exceptions.ts`,
+        `pr-size: ${String(added)} added lines ${FAILURE_MARK} ${String(limit)}; split the PR (ai-sdlc/responsibilities/plan/split-a-large-issue.md)`,
       ],
     };
   }
@@ -130,7 +118,6 @@ export const evaluate = ({ added, repository, pr, exceptions }: VerdictInput): V
     return {
       code: EXIT_PASS,
       lines: [
-        ...notice,
         `pr-size: ${String(added)} added lines ${WARNING_MARK} aim to split (limit ${String(limit)})`,
       ],
     };
@@ -282,17 +269,54 @@ function measure(context: Context, formatter: string): Result<Measurement> {
   });
 }
 
+const LABEL_READ_MS = 30_000;
+const REPOSITORY_NAME = /^[\w.-]+\/[\w.-]+$/u;
+
+export type LabelReader = (repository: string, pr: number, env: PrSizeEnvironment) => string;
+
+export const ghLabels: LabelReader = (repository, pr, env) => {
+  const result = spawnSync(
+    'gh',
+    ['api', '--paginate', `repos/${repository}/issues/${String(pr)}/labels`, '--jq', '.[].name'],
+    { env, encoding: 'utf8', timeout: LABEL_READ_MS },
+  );
+  return result.status === 0 ? result.stdout.replaceAll('\n', ',') : '';
+};
+
+export function labelsOf(
+  env: PrSizeEnvironment,
+  identity: PrIdentity,
+  read: LabelReader = ghLabels,
+): string {
+  const given = env[ENV_LABELS];
+  if (given !== undefined) return given;
+  const repository = env[ENV_REPOSITORY] ?? '';
+  if (identity.pr === undefined || !REPOSITORY_NAME.test(repository)) return '';
+  return read(repository, identity.pr, env);
+}
+
+export const isExempt = (labels: string): boolean =>
+  labels
+    .split(',')
+    .map((name) => name.trim())
+    .includes(EXEMPT_LABEL);
+
+function verdictOf(env: PrSizeEnvironment, identity: PrIdentity, added: number): Verdict {
+  const verdict = evaluate({ added });
+  if (verdict.code === EXIT_PASS || !isExempt(labelsOf(env, identity))) return verdict;
+  return {
+    code: EXIT_PASS,
+    lines: [
+      `pr-size: ${String(added)} added lines; the label ${EXEMPT_LABEL} ${EXEMPT_MARK} ${String(PR_SIZE_MAX_LINES)} for this pull request`,
+    ],
+  };
+}
+
 function report(
   context: Context,
-  exceptions: readonly SizeException[],
   { identity, claims, renames, counted, renamed, specLines }: Measurement,
 ): number {
-  const verdict = evaluate({
-    added: counted.total,
-    repository: context.env[ENV_REPOSITORY],
-    pr: identity.pr,
-    exceptions,
-  });
+  const verdict = verdictOf(context.env, identity, counted.total);
   const note =
     identity.note === undefined
       ? []
@@ -314,18 +338,13 @@ function report(
   return refused ? EXIT_VIOLATION : verdict.code;
 }
 
-function gate(context: Context, exceptions: readonly SizeException[], formatter: string): number {
+function gate(context: Context, formatter: string): number {
   const measured = measure(context, formatter);
-  return measured.ok ? report(context, exceptions, measured.value) : stop(measured.message);
+  return measured.ok ? report(context, measured.value) : stop(measured.message);
 }
 
-export function main(
-  env: PrSizeEnvironment,
-  cwd: string,
-  exceptions: readonly SizeException[] = SIZE_EXCEPTIONS,
-  formatter: string = oxfmtBin(),
-): number {
-  return gate({ env, cwd }, exceptions, formatter);
+export function main(env: PrSizeEnvironment, cwd: string, formatter: string = oxfmtBin()): number {
+  return gate({ env, cwd }, formatter);
 }
 
 if (argv[1] !== undefined && realpathSync(argv[1]) === import.meta.filename) {

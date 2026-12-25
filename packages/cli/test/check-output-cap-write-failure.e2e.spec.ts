@@ -21,7 +21,7 @@ import {
   printedOf,
   projectWith,
 } from './support/check-output-cap-fixtures.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -30,10 +30,10 @@ describe('check text output cap and be-check.jsonl', () => {
     '[CO-09] a file that cannot be written leaves findings and exit code alone and adds one warning line',
     async () => {
       const { dir, project, result } = await projectWith(5, 0);
-      const plain = await promiseOfOp(runCheckCommand([], project, ports));
+      const plain = await valueOfOp(runCheckCommand([], project, ports));
       await writeTree(dir, { [REPORT_FILE]: STALE_REPORT });
       const asked: string[] = [];
-      const outcome = await promiseOfOp(runCheckCommand([], project, failingReport(asked)));
+      const outcome = await valueOfOp(runCheckCommand([], project, failingReport(asked)));
       expect(asked.length).toBeGreaterThan(0);
       expect(asked.some((path) => path.includes(REPORT_FILE))).toBe(true);
       expect(outcome.exitCode).toBe(plain.exitCode);
@@ -50,9 +50,9 @@ describe('check text output cap and be-check.jsonl', () => {
     '[CO-09] agent output ends with the same warning line after its last line',
     async () => {
       const { project } = await projectWith(5, 0);
-      const plain = await promiseOfOp(runCheckCommand(['--format=agent'], project, ports));
+      const plain = await valueOfOp(runCheckCommand(['--format=agent'], project, ports));
       const asked: string[] = [];
-      const outcome = await promiseOfOp(
+      const outcome = await valueOfOp(
         runCheckCommand(['--format=agent'], project, failingReport(asked)),
       );
       expect(asked.some((path) => path.includes(REPORT_FILE))).toBe(true);
@@ -68,7 +68,7 @@ describe('check text output cap and be-check.jsonl', () => {
     async () => {
       const { project, result } = await projectWith(5, 0);
       const asked: string[] = [];
-      const outcome = await promiseOfOp(
+      const outcome = await valueOfOp(
         runCheckCommand(['--format=json'], project, failingReport(asked)),
       );
       expect(outcome.exitCode).toBe(1);
@@ -83,7 +83,7 @@ describe('check text output cap and be-check.jsonl', () => {
       const { dir, project, result } = await projectWith(300, 0);
       await writeTree(dir, { [REPORT_FILE]: STALE_REPORT });
       const asked: string[] = [];
-      const outcome = await promiseOfOp(runCheckCommand([], project, failingReport(asked)));
+      const outcome = await valueOfOp(runCheckCommand([], project, failingReport(asked)));
       expect(asked.some((path) => path.includes(REPORT_FILE))).toBe(true);
       expect(outcome.lines.slice(0, OUTPUT_LIMIT)).toStrictEqual(
         printedOf(result).slice(0, OUTPUT_LIMIT),
@@ -95,9 +95,7 @@ describe('check text output cap and be-check.jsonl', () => {
       expect(outcome.exitCode).toBe(1);
       await expect(readFileText(dir, REPORT_FILE)).resolves.toBe(STALE_REPORT);
 
-      const json = await promiseOfOp(
-        runCheckCommand(['--format=json'], project, failingReport([])),
-      );
+      const json = await valueOfOp(runCheckCommand(['--format=json'], project, failingReport([])));
       expect(json.lines).toStrictEqual([jsonLine(result)]);
     },
     PIPELINE_TEST_TIMEOUT_MS,

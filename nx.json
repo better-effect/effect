@@ -2,14 +2,13 @@
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
   "defaultBase": "main",
   "analytics": false,
+  "useDaemonProcess": false,
   "tui": {
     "enabled": false
   },
   "namedInputs": {
     "sharedGlobals": [
       "{workspaceRoot}/tsconfig.base.json",
-      "{workspaceRoot}/pnpm-workspace.yaml",
-      "{workspaceRoot}/package.json",
       "{workspaceRoot}/tools/rslib/lowered-using.json"
     ],
     "default": ["{projectRoot}/**/*", "sharedGlobals"],
@@ -24,7 +23,13 @@
     "lintConfig": [
       "{workspaceRoot}/.oxlintrc.json",
       "{workspaceRoot}/eslint.config.ts",
-      "{workspaceRoot}/tools/lint-local/**/*"
+      "{workspaceRoot}/tools/lint-local/**/*",
+      "{workspaceRoot}/tools/config/lint/**/*",
+      "{workspaceRoot}/packages/tools/lint-config/src/**/*",
+      "{workspaceRoot}/packages/tools/io/src/**/*",
+      "{workspaceRoot}/pnpm-workspace.yaml",
+      "{workspaceRoot}/packages/*/package.json",
+      "{workspaceRoot}/ze-factory/*/*/package.json"
     ]
   },
   "plugins": [
@@ -41,6 +46,7 @@
   "sync": {
     "applyChanges": true
   },
+  "parallel": 4,
   "targetDefaults": {
     "typecheck": {
       "cache": true,
@@ -61,8 +67,17 @@
     },
     "lint": {
       "cache": true,
-      "dependsOn": ["^typecheck"],
-      "inputs": ["default", "lintConfig", "^production"]
+      "inputs": [
+        "default",
+        "lintConfig",
+        "^production",
+        { "input": "production", "projects": ["lint", "kernel"] }
+      ],
+      "options": {
+        "env": {
+          "NODE_OPTIONS": "--conditions=@better-effect/source"
+        }
+      }
     },
     "size": {
       "cache": true,
@@ -76,8 +91,7 @@
         "{workspaceRoot}/tools/scripts/size-check.ts",
         "{workspaceRoot}/tools/scripts/size-check-error.ts",
         "{workspaceRoot}/tools/scripts/airlocks/size-check-io.ts",
-        "{workspaceRoot}/tools/scripts/airlocks/script-io.ts",
-        "{workspaceRoot}/tools/scripts/script-io-error.ts",
+        "{workspaceRoot}/packages/tools/io/src/**/*",
         "{workspaceRoot}/tools/scripts/size-budgets.json",
         "{workspaceRoot}/pnpm-lock.yaml"
       ]
@@ -97,9 +111,8 @@
         "{workspaceRoot}/tools/scripts/api-report-error.ts",
         "{workspaceRoot}/tools/scripts/api-report-settings.ts",
         "{workspaceRoot}/tools/scripts/airlocks/api-report-io.ts",
-        "{workspaceRoot}/tools/scripts/airlocks/git.ts",
-        "{workspaceRoot}/tools/scripts/airlocks/script-io.ts",
-        "{workspaceRoot}/tools/scripts/script-io-error.ts",
+        "{workspaceRoot}/tools/scripts/changed-lint-public.ts",
+        "{workspaceRoot}/packages/tools/io/src/**/*",
         "{workspaceRoot}/pnpm-lock.yaml"
       ]
     },
@@ -129,9 +142,6 @@
       "cache": false
     },
     "behaviour-owners": {
-      "cache": false
-    },
-    "frozen-tests": {
       "cache": false
     },
     "pack": {

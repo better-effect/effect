@@ -6,12 +6,12 @@ import type { ValueOf } from '@better-effect/core';
 import { expect } from '@rstest/core';
 import { check, runCheckCommand } from '../../src/check.ts';
 import type { CheckAgentHooks } from '../../src/check/fix-agent.ts';
-import { nodeExec } from '../../src/airlocks/node.ts';
+import { nodeExec } from '../../src/node-host.ts';
 import type { HarnessName, PolishHarness, PolishRequest } from '../../src/polish.ts';
 import type { ExecResult, Ports } from '../../src/ports.ts';
 import type { CheckResult } from '../../src/types.ts';
 import { makeProject, projectInfo, readFileText, realPorts, writeTree } from './project.ts';
-import { promiseOfOp } from '../../src/airlocks/op-promise.ts';
+import { valueOfOp } from './op-value.ts';
 
 export const AGENT_TEST_TIMEOUT_MS = 300_000;
 
@@ -142,7 +142,7 @@ export async function runAgent(
   hooks: CheckAgentHooks,
   ports: Ports = quickPorts,
 ): Promise<ValueOf<ReturnType<typeof runCheckCommand>>> {
-  return promiseOfOp(runCheckCommand(args, await projectInfo(dir), ports, hooks));
+  return valueOfOp(runCheckCommand(args, await projectInfo(dir), ports, hooks));
 }
 
 export const isCheckout = (cwd: string): boolean => basename(cwd).startsWith('.be-agent-');
@@ -206,8 +206,16 @@ export function checkAfter(before: (cwd: string) => Promise<void> | void): typeo
     });
 }
 
-export const noProgressLine = (batch: number): string =>
-  `check --fix: batch ${String(batch)} stopped: no progress; rolled back`;
+export const noProgressLine = (
+  batch: number,
+  counts: readonly [number, number],
+  files: readonly string[] = [],
+): string => {
+  const [before, after] = counts;
+  const change =
+    files.length > 0 ? `the agent changed ${files.join(', ')}` : 'the agent changed no files';
+  return `check --fix: batch ${String(batch)} stopped: no progress; rolled back; ${change}; findings ${String(before)} before, ${String(after)} after`;
+};
 
 export const CONFINEMENT = 'edits an isolated checkout';
 

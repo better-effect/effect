@@ -2,7 +2,7 @@ import type { ValueOf } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { check } from '../src/check.ts';
 import { cleanupProjects, makeProject, projectInfo, realPorts } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const PACKAGE_JSON = JSON.stringify({
   name: 'fixture',
@@ -17,7 +17,7 @@ const CORE_SCOPE = [
 
 async function checkFiles(files: Readonly<Record<string, string>>) {
   const dir = await makeProject({ ...files, 'package.json': PACKAGE_JSON });
-  return promiseOfOp(
+  return valueOfOp(
     check(await projectInfo(dir), { strict: false, json: false, duplicates: false }, realPorts),
   );
 }

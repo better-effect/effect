@@ -26,8 +26,11 @@ export interface GlobalChangesOptions {
   readonly env?: Readonly<Record<string, string | undefined>>;
 }
 
+const DIRECT_GROUP = '.';
+
 export interface PackageEntriesOptions {
   readonly published?: boolean;
+  readonly groups?: readonly string[];
 }
 
 type ProbeSettings = Required<GlobalChangesOptions>;
@@ -252,7 +255,7 @@ export const packageEntries: (
     const published = options?.published ?? false;
     const directories = listPackageDirectories(
       packagesDir,
-      ['.', ...(published ? [] : ['tools'])],
+      options?.groups ?? [DIRECT_GROUP],
       MANIFEST_FILE,
     );
     if (directories.kind !== 'ok') return directories;
