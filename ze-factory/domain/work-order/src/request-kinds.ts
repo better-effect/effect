@@ -44,11 +44,15 @@ export interface RequestContext extends OrderTuning {
   readonly record: (patch: {
     readonly worktree?: WorktreeRecord;
     readonly rounds?: number;
+    readonly progressMarks?: readonly string[];
+    readonly inputRepeated?: boolean;
   }) => Op<void, StateError>;
 }
 export interface RequestRun {
   readonly order: WorkOrder;
   readonly rounds: number;
+  readonly marks?: readonly string[];
+  readonly repeated?: boolean;
   readonly pickPosted: boolean;
   readonly claimed: Claimed;
 }
@@ -61,7 +65,11 @@ export type Answered =
     }
   | {
       readonly kind: 'failed';
-      readonly cause: 'too-many-input-rounds' | 'result-invalid' | 'run-folder-unwritable';
+      readonly cause:
+        | 'too-many-input-rounds'
+        | 'input-repeated'
+        | 'result-invalid'
+        | 'run-folder-unwritable';
       readonly detail: string;
     }
   | { readonly kind: 'stopped' };

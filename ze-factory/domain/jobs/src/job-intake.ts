@@ -3,7 +3,7 @@ import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { PRIORITY_ORDER, pickableIn } from '@better-effect/tools-pick';
 import { UNSTAGED_EXCLUDED_LABELS } from '@better-effect/zf-claims';
-import { isoOf } from '@better-effect/zf-model';
+import { NO_LIMIT, isoOf } from '@better-effect/zf-model';
 import type { BoardFailure, BoardIssue, DirectorState, SlotRecord } from '@better-effect/zf-model';
 import { STAGE_PREFIX } from '@better-effect/zf-process-rules';
 import type { IntakeLimits } from '@better-effect/zf-process-rules';
@@ -43,11 +43,11 @@ export interface IntakeFile {
   readonly at: string;
   readonly stage: typeof INTAKE_STAGE;
   readonly pickableInPlan: number;
-  readonly limit: number;
-  readonly perPass: number;
-  readonly perPlanner: number;
+  readonly limit?: number;
+  readonly perPass?: number;
+  readonly perPlanner?: number;
   readonly planners: number;
-  readonly room: number;
+  readonly room?: number;
   readonly candidates: readonly IntakeCandidate[];
   readonly candidatesTotal: number;
   readonly unprioritized: readonly number[];
@@ -131,6 +131,14 @@ export function candidatePoolOf(issues: readonly BoardIssue[]): readonly BoardIs
   return issues.filter(isCandidate).toSorted(byRank);
 }
 
+function countsOf(
+  limits: IntakeLimits,
+  room: number,
+): Pick<IntakeFile, 'limit' | 'perPass' | 'perPlanner' | 'room'> {
+  const { limit, perPass, perPlanner } = limits;
+  return limit === NO_LIMIT ? {} : { limit, perPass, perPlanner, room };
+}
+
 export function intakeFileOf(input: IntakeBuild): IntakeFile {
   const candidates = candidatePoolOf(input.issues);
   const unprioritized = input.issues.filter(lacksPriority).toSorted(byAge);
@@ -140,11 +148,8 @@ export function intakeFileOf(input: IntakeBuild): IntakeFile {
     at: input.at,
     stage: INTAKE_STAGE,
     pickableInPlan: input.pickableInPlan,
-    limit: input.limits.limit,
-    perPass: input.limits.perPass,
-    perPlanner: input.limits.perPlanner,
+    ...countsOf(input.limits, room),
     planners: input.planners,
-    room,
     candidates: candidates.slice(0, Math.max(CANDIDATE_MAX, room)).map(candidateOf),
     candidatesTotal: candidates.length,
     unprioritized: unprioritized.slice(0, UNPRIORITIZED_MAX).map((issue) => issue.number),
@@ -160,7 +165,7 @@ export function applyTake(file: IntakeFile, take: IntakeTake): IntakeFile {
   return {
     ...file,
     pickableInPlan: file.pickableInPlan + count,
-    room: Math.max(0, file.room - count),
+    ...(file.room === undefined ? {} : { room: Math.max(0, file.room - count) }),
     candidates: [],
     candidatesTotal: Math.max(0, file.candidatesTotal - count),
     taken: take.taken,

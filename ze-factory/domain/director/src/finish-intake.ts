@@ -109,6 +109,7 @@ function checked(
         roundOrFail(d, held.slot.slot, held.run, {
           cause: 'result-invalid',
           budget: 'intake',
+          facts: problems.map((problem) => JSON.stringify(problem)),
           lines: [problemsText(problems, (held.run.intakeRounds ?? 0) + 1)],
           files: [],
           effectsDone: held.run.effectsDone,
@@ -157,6 +158,7 @@ function readStep(d: FinishDeps, held: Held, order: WorkOrder): Op<Intake, State
       roundOrFail(d, held.slot.slot, held.run, {
         cause: 'result-invalid',
         budget: 'intake',
+        facts: read.problems.map((problem) => JSON.stringify(problem)),
         lines: [problemsText(read.problems, (held.run.intakeRounds ?? 0) + 1)],
         files: [],
         effectsDone: held.run.effectsDone,

@@ -305,4 +305,17 @@ describe('intake take: unit tests generated from this BDD description: Given the
     expect(result.taken).toStrictEqual([{ number: 1 }]);
     expect(result.deferred).toStrictEqual([]);
   });
+
+  it('[JIT-17] a room with no limit takes the whole pool, and a walk whose time is over stops before the next issue and writes no more (valid, exceptional)', async () => {
+    const snapshots = Array.from({ length: 60 }, (_, at) => issueOf(at + 1, ['priority:P2']));
+    const all = rig(snapshots);
+    const room = Number.MAX_SAFE_INTEGER;
+    const taken = await value(takeIntake(all.ports, { pool: poolOf(snapshots), room }));
+    expect(taken.taken).toHaveLength(60);
+    const timed = rig(snapshots);
+    const mayGoOn = (): boolean => writes(timed.tracker).length < 7;
+    const cut = await value(takeIntake(timed.ports, { pool: poolOf(snapshots), room, mayGoOn }));
+    expect(cut.taken).toHaveLength(7);
+    expect(writes(timed.tracker)).toHaveLength(7);
+  });
 });
