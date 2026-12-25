@@ -61,6 +61,7 @@ export type {
   MergedBranches,
   RemovedBranch,
   ChangedPath,
+  CommitFacts,
   CommitRange,
   ConfigFinding,
   GitPort,
