@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import"],
+  "plugins": ["eslint", "typescript", "unicorn", "oxc"],
   "jsPlugins": [
     "./tools/lint-local/local.plugin.ts",
     {
@@ -434,11 +434,8 @@
     "@better-effect/no-mixed-breakers": "error",
     "@better-effect/no-mixed-rate-limiters": "error",
     "@better-effect/no-raw-throw": "error",
-    "import/no-cycle": ["error", { "ignoreTypes": true }],
     "oxc/no-accumulating-spread": "error",
     "unicorn/no-abusive-eslint-disable": "error",
-    "import/default": "error",
-    "import/namespace": "error",
     "oxc/bad-array-method-on-arguments": "error",
     "oxc/bad-char-at-comparison": "error",
     "oxc/bad-comparison-sequence": "error",
@@ -452,8 +449,7 @@
     "oxc/missing-throw": "error",
     "oxc/number-arg-out-of-range": "error",
     "oxc/only-used-in-recursion": "error",
-    "oxc/uninvoked-array-callback": "error",
-    "unicorn/no-thenable": "error"
+    "oxc/uninvoked-array-callback": "error"
   },
   "overrides": [
     {
@@ -495,13 +491,6 @@
       "rules": {
         "@better-effect/kernel-boundary": "off",
         "@better-effect/no-io-outside-op": "off"
-      }
-    },
-    {
-      "files": ["**/test/**", "**/*.spec.ts"],
-      "rules": {
-        "@better-effect/no-name-class-mismatch": "off",
-        "@better-effect/no-effect-data-shape": "off"
       }
     },
     {

@@ -12,6 +12,7 @@ import { dryStart } from './dry-start.ts';
 import { dryApp } from './dry-app.ts';
 import { loginRun } from './profiles.ts';
 import { reportLines, sinceOf } from './report-run.ts';
+import { spansRun } from './report-spans.ts';
 import { statusLines } from './summary.ts';
 
 export const CONFIG_MISSING = '--config is missing: run pnpm contribute';
@@ -112,6 +113,9 @@ function scratchRoot(flags: Flags, deps: ContributeDeps): Op<string | undefined>
 
 function reportRun(flags: Flags, deps: ContributeDeps): Op<ContributeEnd> {
   return op('report-run')(async (ctx) => {
+    if (flags.otlp === true || flags.otlpFile !== undefined) {
+      return ctx.use(spansRun(flags, deps));
+    }
     const root = await ctx.use(scratchRoot(flags, deps));
     const lines = await ctx.use(
       reportLines(deps, {

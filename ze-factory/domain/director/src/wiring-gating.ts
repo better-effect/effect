@@ -1,7 +1,11 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { ciExecutor, memoryPassStore } from '@better-effect/zf-gates';
-import { DEFAULT_GATE_REUSE, attempt } from '@better-effect/zf-model';
+import { ciExecutor, memoryPassStore, overflowExecutor } from '@better-effect/zf-gates';
+import {
+  DEFAULT_GATE_REUSE,
+  DEFAULT_MAX_LOCAL_WAIT_SECONDS,
+  attempt,
+} from '@better-effect/zf-model';
 import type { GateExecutor } from '@better-effect/zf-ports';
 import type { GateRuntime } from './finish-types.ts';
 import { memoryGenerated } from './generate-memory.ts';
@@ -71,17 +75,28 @@ export function runnerOf(c: WiringContext): () => Op<string | undefined> {
 }
 
 export function executorOf(
-  c: Pick<WiringContext, 'git' | 'plan' | 'tracker'>,
+  c: Pick<WiringContext, 'git' | 'plan' | 'tracker' | 'heavy'> & {
+    readonly deps: Pick<WiringContext['deps'], 'log'>;
+  },
 ): GateExecutor | undefined {
   const config = c.plan.config.gateExecutor;
   const ci = c.tracker.ciRuns;
-  if (config?.kind !== 'ci' || ci === undefined) return undefined;
-  return ciExecutor({
-    ci,
+  if (config === undefined || config.kind === 'local' || ci === undefined) return undefined;
+  const inCi = ciExecutor({
+    ci: config.readPriority === 'must' ? (ci.must ?? ci) : ci,
     git: c.git,
     deleteRef: (ref) => c.tracker.deleteRef(ref),
     repository: c.plan.repository,
     config,
+  });
+  if (config.kind === 'ci') return inCi;
+  return overflowExecutor({
+    ci: inCi,
+    ciGates: config.ciGates,
+    alwaysCi: config.alwaysCi ?? [],
+    maxLocalWaitSeconds: config.maxLocalWaitSeconds ?? DEFAULT_MAX_LOCAL_WAIT_SECONDS,
+    expectedWaitMs: (gate) => c.heavy.expectedWaitMs?.({ kind: 'gate', gate }) ?? 0,
+    log: c.deps.log,
   });
 }
 

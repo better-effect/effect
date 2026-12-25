@@ -1,10 +1,10 @@
 import { emittedName } from '../../kit/emitted-names.ts';
 import {
   asNode,
-  childNodes,
   identifierName,
   isRecord,
   parentOf,
+  pushChildNodes,
   rangeOf,
   nodesOf,
 } from '../../kit/ast.ts';
@@ -217,7 +217,7 @@ function countUses(root: NodeRecord, useName: string, ignored: ReadonlySet<NodeR
     const current = stack.pop();
     if (current === undefined) break;
     if (isUseReference(current, useName, ignored)) count += 1;
-    stack.push(...childNodes(current));
+    pushChildNodes(stack, current);
   }
   return count;
 }
@@ -316,7 +316,7 @@ export function planMovers(
   while (stack.length > 0) {
     const current = stack.pop();
     if (current === undefined) break;
-    stack.push(...childNodes(current));
+    pushChildNodes(stack, current);
     if (
       !isMoverCall(current, context) ||
       isInsideEffectGenerator(asNode(current), context.bindings)
