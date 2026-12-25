@@ -10,7 +10,7 @@
 
 The tables:
 
-- Orders by state and outcome: `handed-off`, `completed`, `failed`, `blocked` and `stopped`. A run that ends with another outcome counts as `other`. The state is the state in the `run-ended` event, or else the state in `work-order.json`. The causes of the failed and blocked orders are counted by their first 60 characters.
+- Orders by state and outcome: `handed-off`, `no-turn`, `completed`, `failed`, `blocked` and `stopped`. The outcome `no-turn` is a run that released its item with no model turn and with no move of the item, for example a merge run whose PR waits in the merge queue. Its TRACE comment still says `handed-off`, so that an older runner can read it. A run that ends with another outcome counts as `other`. The state is the state in the `run-ended` event, or else the state in `work-order.json`. The causes of the failed and blocked orders are counted by their first 60 characters.
 - Time per state in minutes, as median and maximum: claim to order, order to first result, first result to accepted, accepted to run ended. The times are the time inside the run id and the file times of `work-order.md`, the first result file (`result-1.json`, or else `result.json`), `result-accepted.json` and `run-ended.json`.
 - Extra rounds: line 3 of each `work-order-N.md`, with each 40 hex sha as `<sha>` and each number as `N`. The groups are `refused effect`, `result file problems`, `gate failed` (counted by the name of the gate), `input request` and `other`.
 - Verdicts by review state and model: one row for each review state (`plan-review`, `red-review`, `code-review`) and each model that worked in it. The code is `ze-factory/domain/run-report/src/verdicts.ts`.

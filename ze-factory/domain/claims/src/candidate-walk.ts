@@ -33,6 +33,7 @@ import { startRefusedOf } from './candidate-gate-start.ts';
 import { op } from '@better-effect/kernel';
 import { checkLimitsOf } from './candidate-limits.ts';
 import { slotWorkerOf } from './candidate-worker.ts';
+import { knownQueued, queuedSkipOf } from './candidate-queued.ts';
 import { knownRefusal, noteUnclear, rememberRefusal } from './candidate-refusals.ts';
 import type { ReadBudget, TickReads } from './tick-reads.ts';
 
@@ -133,6 +134,8 @@ function passed(
     if (claimInput === undefined) return skipped(ports, slot, line, unknownState());
     const refused = await ctx.use(startRefusedOf(ports, { slot, line, state: claimInput.state }));
     if (refused !== undefined) return refused;
+    const queued = await ctx.use(queuedSkipOf(ports, input));
+    if (queued !== undefined) return skipped(ports, slot, line, queued);
     if (check.ref === 'expired' && check.expired !== undefined) {
       const taken = await ctx.use(
         takeOverExpired(ports, { ...claimInput, expired: check.expired }),
@@ -271,6 +274,7 @@ function quickSkip(
   const window = { now: shared.now, ms: ports.limits.itemFailureWindow };
   return (
     cheapSkip(line, slot, ports.state.get(), shared.reserved, window) ??
+    knownQueued(ports.memory, { board: shared.board, line, now: shared.now }) ??
     knownRefusal(ports.memory, { board: shared.board, line, worker: slot.agentId, now: shared.now })
   );
 }

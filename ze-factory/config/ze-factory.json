@@ -154,7 +154,7 @@
   "warmStart": { "enabled": true, "harnesses": ["claude", "grok"] },
   "profiles": { "harnesses": [] },
   "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true },
-  "claimWalk": { "freshReads": 40 },
+  "claimWalk": { "freshReads": 40, "queueWaitMinutes": 5 },
   "finishTail": { "detach": true },
   "startChecks": { "limitSeconds": 60, "fetchSeconds": 180, "telemetrySeconds": 90, "retries": 1 },
   "ghBudget": {

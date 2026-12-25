@@ -157,7 +157,7 @@ function finished(
         slot: c.slot,
         issue: held.run.issue,
         state: held.run.state,
-        outcome: ending.outcome,
+        outcome: facts.outcome,
         minutes: facts.minutes,
         tokens: usage === undefined || usage.tokens === 'unknown' ? undefined : usage.tokens,
       },

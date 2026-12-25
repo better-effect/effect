@@ -195,6 +195,8 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
     noDecision: c.plan.config.decide.excludedModels,
     ...(c.plan.config.flow === undefined ? {} : { flow: c.plan.config.flow }),
     freshReads: c.plan.config.claimWalk?.freshReads ?? DEFAULT_CLAIM_WALK.freshReads,
+    mergeQueue: c.tracker,
+    queueWaitMs: (c.plan.config.claimWalk?.queueWaitMinutes ?? 0) * 60_000,
     memory: candidates,
     startFinding: {
       at: () => c.memory.startCheckFailedAt,
