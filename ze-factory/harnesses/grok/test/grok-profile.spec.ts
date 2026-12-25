@@ -168,6 +168,7 @@ describe('grok profile: unit tests generated from this BDD description: Given a 
         return ok([]);
       },
       readLines: () => ok(undefined),
+      realPath: (target: string) => ok(target),
     };
     const env = { HOME, AGENT_DIRECTOR_HOME: '/director' };
     for (const source of grokSources(env, usage)) await run(source(0));
