@@ -41,6 +41,8 @@ import { followWindowIn } from './cli-config-follow.ts';
 import { machineLoadIn } from './cli-config-machine-load.ts';
 import { prepareWidthIn } from './cli-config-prepare-width.ts';
 import { shortByCoresIn } from './cli-config-short-cores.ts';
+import { cpuTargetIn } from './cli-config-cpu-target.ts';
+import { backgroundAgeIn } from './cli-config-background-age.ts';
 import { cloneCareIn } from './cli-config-clone-care.ts';
 import { intakeConfigOf } from './cli-config-intake.ts';
 import { jobsConfigIn } from './cli-config-jobs.ts';
@@ -54,7 +56,9 @@ import { stageViewsIn } from './cli-config-stage-views.ts';
 import { claimWalkIn } from './cli-config-claim-walk.ts';
 import { claimsIn } from './cli-config-claims.ts';
 import { finishPoolIn } from './cli-config-finish.ts';
+import { toolStartsIn } from './cli-config-tool-starts.ts';
 import { gateExecutorIn } from './cli-config-gate-executor.ts';
+import { requestExecutorIn } from './cli-config-request-executor.ts';
 import { faultsIn } from './cli-config-faults.ts';
 import { cleanupIn } from './cli-config-cleanup.ts';
 import { finishTailIn } from './cli-config-tail.ts';
@@ -137,6 +141,8 @@ function heavyQueueOf(root: unknown, problems: string[]): HeavyQueueConfig {
     ...prepareWidthIn(found, problems),
     ...shortByCoresIn(found, problems),
     ...machineLoadIn(found, problems),
+    ...cpuTargetIn(found, problems),
+    ...backgroundAgeIn(found, problems),
   };
 }
 
@@ -301,6 +307,8 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     heavyQueue: heavyQueueOf(root, problems),
     ...localGatesOf(root, problems),
     ...gateExecutorIn(root, problems),
+    ...toolStartsIn(root, problems),
+    ...requestExecutorIn(root, problems),
     ...generatorsIn(root, problems),
     ...gateReuseIn(root, problems),
     ...gateJudgeIn(root, problems),
