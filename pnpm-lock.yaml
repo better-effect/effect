@@ -786,13 +786,14 @@ importers:
         version: 0.12.6
 
   packages/wire:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:^
+        version: link:../kernel
     devDependencies:
       '@better-effect/core':
         specifier: workspace:*
         version: link:../core
-      '@better-effect/kernel':
-        specifier: workspace:*
-        version: link:../kernel
 
   ze-factory/adapters/git:
     dependencies:

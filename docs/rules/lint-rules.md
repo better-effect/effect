@@ -139,6 +139,8 @@ Severity: error. Autofix: none. Presets: none.
 - `.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)
   - Fix: remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option
 - `{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)
+  - Fix: call `cancellation()` from `@better-effect/kernel/internal` and pass its `signal` to the work
+- `{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)
   - Fix: use `ctx.signal` from the op context
 - `{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)
   - Fix: use `timeout` from `@better-effect/core` to bound the work
