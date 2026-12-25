@@ -29,7 +29,7 @@ rslint --max-warnings 0 .
 Severity: error. Autofix: none. Presets: strict.
 
 - `airlock(...)` or `airlockSync(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place
-  - Fix: move the call into a file under `{{borders}}`, export the op or the function from there and import it where it is used
+  - Fix: move the call into a file under `{{borders}}`, export the function that holds the call from there and import it where it is used
 - `airlock(...)` or `airlockSync(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}
   - Fix: make `{{config}}` valid JSON; comments are allowed in it
 
