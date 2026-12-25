@@ -166,8 +166,12 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
       ),
     dependencies: (n) => inv('dependencies', [n], () => ok(blockers.get(n) ?? [])),
     claimRefs: () => inv('claimRefs', [], () => ok(refs.claims())),
-    createRef: (ref, sha) => inv('createRef', [ref, sha], () => ok(refs.create(ref))),
-    deleteRef: (ref) => inv('deleteRef', [ref], () => ok(refs.remove(ref))),
+    createRef: (ref, sha, after) =>
+      inv('createRef', after === undefined ? [ref, sha] : [ref, sha, after], () =>
+        ok(refs.create(ref)),
+      ),
+    deleteRef: (ref, after) =>
+      inv('deleteRef', after === undefined ? [ref] : [ref, after], () => ok(refs.remove(ref))),
     postComment: (n, body) => inv('postComment', [n, body], () => ok(post(n, body))),
     editComment: (id, body) =>
       inv('editComment', [id, body], () => {
@@ -299,7 +303,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
           createdAt: now(),
           assignees: [],
         });
-        return ok({ number: numberCount, restId: 100_000 + numberCount });
+        return ok({ number: numberCount });
       }),
     addSubIssue: (parent, childRestID) => inv('addSubIssue', [parent, childRestID], () => done),
     addDependency: (n, blocker) =>
@@ -321,10 +325,9 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
         );
         return done;
       }),
-    closeIssue: (n, reason, comment) =>
-      inv('closeIssue', [n, reason, comment], () =>
+    closeIssue: (n, reason) =>
+      inv('closeIssue', [n, reason], () =>
         withIssue(n, true, () => {
-          post(n, comment);
           patchIssue(n, { state: 'closed' });
         }),
       ),

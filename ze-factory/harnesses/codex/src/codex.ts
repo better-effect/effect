@@ -17,6 +17,7 @@ import { codexTarget, codexTelemetry } from './otel/index.ts';
 import { CODEX_BINARY } from './binary.ts';
 import { codexSandboxWords } from './codex-sandbox.ts';
 import { codexBareOf } from './bare.ts';
+import { codexProfile } from './profile.ts';
 import { CODEX_DISABLED_FEATURES } from './features.ts';
 import { CODEX_INPUT_BOX } from './input-box.ts';
 
@@ -93,6 +94,8 @@ export const codexHarness: HarnessFactory = (host) =>
     ],
     startEnv: noEnv,
     bare: codexBareOf(host),
+    profile: codexProfile(host),
+    profileHome: host.profileHome,
     exitKeys: EXIT_TWICE,
     reportsStatus: true,
     inputBox: CODEX_INPUT_BOX,

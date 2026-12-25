@@ -1,14 +1,28 @@
+import type { CloneCareConfig } from './clone-care-config.ts';
 import type { IntakeConfig } from './intake-config.ts';
 import type { StartChecksConfig } from './start-checks-config.ts';
 import type { GhBudgetConfig } from './gh-budget-config.ts';
+import type { FlowConfig } from './flow-config.ts';
+import type { GithubConfig } from './github-config.ts';
 import { TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
+import type { GateReuseConfig } from './gate-reuse-config.ts';
+import type { GeneratorConfig } from './generators.ts';
 import type { LocalGatesConfig } from './local-gates.ts';
 import type { Command, HarnessID, JobName, WorkState } from './model.ts';
 import type { OrderSpeedConfig } from './order-speed-config.ts';
+import type { ProfilesConfig } from './profiles-config.ts';
+import type { SessionChecksConfig } from './session-check.ts';
 import type { WarmStartConfig } from './warm-start-config.ts';
+import type { DetachedJobsConfig } from './detached-jobs-config.ts';
+import type { ClaimWalkConfig } from './claim-walk-config.ts';
+import type { FinishPoolConfig } from './finish-pool-config.ts';
+import type { FaultsConfig } from './faults-config.ts';
+import type { CleanupConfig } from './cleanup-config.ts';
 import type { FinishTailConfig } from './finish-tail-config.ts';
+import type { GateExecutorConfig } from './gate-executor-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
+import type { RoomPoolConfig } from './room-pool-config.ts';
 
 export interface HeavyQueueConfig {
   readonly width: number;
@@ -18,6 +32,7 @@ export interface HeavyQueueConfig {
   readonly loadLimit: number;
   readonly staggerSeconds: number;
   readonly followWindowSeconds?: number;
+  readonly prepareWidth?: number;
 }
 export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
   width: 1,
@@ -96,6 +111,7 @@ export interface GitTimes {
   readonly callSeconds: number;
   readonly fetchSeconds: number;
   readonly pushMinutes: number;
+  readonly direct?: boolean;
 }
 export interface GitExtras {
   readonly times?: GitTimes;
@@ -116,12 +132,19 @@ export interface SessionTimes {
 export interface TrackerTimes {
   readonly callSeconds: number;
 }
+export type SelfUpdateStop = 'resume' | 'drain';
 export interface BaseFollowConfig {
   readonly follow: boolean;
   readonly maxLagHours: number;
   readonly installOnMove: boolean;
+  readonly selfUpdateStop: SelfUpdateStop;
+  readonly selfUpdateWaitMinutes: number;
   readonly selfUpdateDrainMinutes?: number;
+  readonly hotReload?: boolean;
+  readonly hotReloadTeam?: boolean;
+  readonly hotReloadWaitMinutes?: number;
 }
+export const DEFAULT_HOT_RELOAD_WAIT_MINUTES = 10;
 export interface RunnerTuning {
   readonly breakers: BreakerConfig;
   readonly retention: RetentionConfig;
@@ -169,7 +192,13 @@ export const DEFAULT_TUNING: RunnerTuning = Object.freeze({
   }),
   tracker: Object.freeze({ callSeconds: 60 }),
   measureMinutes: 10,
-  base: Object.freeze({ follow: true, maxLagHours: 12, installOnMove: true }),
+  base: Object.freeze({
+    follow: true,
+    maxLagHours: 12,
+    installOnMove: true,
+    selfUpdateStop: 'resume',
+    selfUpdateWaitMinutes: 10,
+  }),
 });
 const MINUTE_MS = 60_000;
 const HOUR_MS = 3_600_000;
@@ -235,19 +264,33 @@ export interface DirectorConfig extends RunnerTuning {
   readonly sandboxWorkOrders: boolean;
   readonly permissionPrompts: PermissionPromptsConfig;
   readonly warmStart: WarmStartConfig;
+  readonly profiles?: ProfilesConfig;
   readonly decide: DecideConfig;
+  readonly claimWalk?: ClaimWalkConfig;
   readonly finishTail?: FinishTailConfig;
+  readonly finish?: FinishPoolConfig;
+  readonly faults?: FaultsConfig;
+  readonly cleanup?: CleanupConfig;
+  readonly detachedJobs?: DetachedJobsConfig;
   readonly intake?: IntakeConfig;
+  readonly cloneCare?: CloneCareConfig;
   readonly startChecks?: StartChecksConfig;
   readonly ghBudget?: GhBudgetConfig;
+  readonly github?: GithubConfig;
   readonly prepareAhead?: PrepareAheadConfig;
+  readonly roomPool?: RoomPoolConfig;
   readonly orderSpeed?: OrderSpeedConfig;
+  readonly flow?: FlowConfig;
+  readonly sessionChecks?: SessionChecksConfig;
   readonly trustedLogins: readonly string[];
   readonly preflight: Command;
   readonly planBase: Command;
   readonly roomPrepareStages: readonly WorkState[];
   readonly frozenPaths: readonly string[];
   readonly localGates?: LocalGatesConfig;
+  readonly gateExecutor?: GateExecutorConfig;
+  readonly generators?: readonly GeneratorConfig[];
+  readonly gateReuse?: GateReuseConfig;
 }
 
 export function gitExtrasOf(

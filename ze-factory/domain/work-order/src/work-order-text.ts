@@ -1,50 +1,30 @@
+import { preparedText } from './prepare-steps.ts';
+import { CHANGE_HANDOFF_LINE, CODE_CHANGE_TEXT } from './change-handoff-text.ts';
 import { workflowCheck, isWorkflow, STAGES } from '@better-effect/tools-pick';
-import type { OrderInput, WorkOrder, WorkState } from '@better-effect/zf-model';
+import type { OrderInput, WorkOrder } from '@better-effect/zf-model';
+import { failedChecksText } from './failed-checks.ts';
 import { GATE_LOG_INDEX } from './gate-log-inputs.ts';
 import { MEASURE_INDEX } from './measure-kit.ts';
+import { LIST_NOTE } from './input-cut.ts';
+import { changeBaseOf, evidenceLines, exampleLines, swapExampleOf } from './result-example.ts';
+import { mainConflictLines } from './main-conflict.ts';
+import { mergedMainLines } from './merged-main-text.ts';
 import { BODY_MAX } from './result-files.ts';
-import { routeSteps, allowedMarkersOf } from '@better-effect/zf-process-rules';
+import { packLines, routeSteps } from '@better-effect/zf-process-rules';
+import type { StatePack } from '@better-effect/zf-process-rules';
 import { PREPARE_FAULT_FILE, RESUMED_FILE } from '@better-effect/zf-worktrees';
-import { DATA_RULE, orderKindOf } from './order-rules.ts';
+import { DATA_RULE } from './order-rules.ts';
+import { markerLines } from './marker-lines.ts';
+import { pointerLines } from './pointer-lines.ts';
 import { TEST_REPORT_FILE } from './test-report.ts';
 import { threadLines } from './thread-lines.ts';
 
-interface SwapExample {
-  readonly to: string;
-  readonly row: string;
-}
-
-function swapExampleOfState(state: WorkState): SwapExample | undefined {
-  switch (state) {
-    case 'plan':
-      return { to: 'plan-review', row: 'plan-handoff' };
-    case 'plan-review':
-      return { to: 'plan', row: 'plan-changes' };
-    case 'red':
-      return { to: 'red-review', row: 'red-handoff' };
-    case 'red-review':
-      return { to: 'red', row: 'tests-changes' };
-    case 'green':
-      return { to: 'code-review', row: 'green-handoff' };
-    case 'code-review':
-      return { to: 'green', row: 'code-changes' };
-    case 'merge':
-      return { to: 'green', row: 'merge-return' };
-    case 'decide':
-      return undefined;
-    default:
-      return state satisfies never;
-  }
-}
-
-export function swapExampleOf(state: WorkState): string | undefined {
-  const example = swapExampleOfState(state);
-  return example === undefined
-    ? undefined
-    : JSON.stringify({ kind: 'swap-state-label', from: state, to: example.to, row: example.row });
-}
-
 const NONE = 'none';
+
+function inRunFolder(order: WorkOrder, path: string): string {
+  const folder = `${order.runDir}/`;
+  return path.startsWith(folder) ? path.slice(folder.length) : path;
+}
 
 function oneLine(text: string): string {
   return text.replaceAll(/\s+/gu, ' ').replaceAll('`', "'").trim();
@@ -65,6 +45,11 @@ function whoLines(order: WorkOrder): readonly string[] {
     `You are worker ${order.agentId}, model ${order.model}, vendor ${order.vendor}. This is run ${order.runId} on issue #${String(order.issue.number)} "${titleLine(order.issue.title)}" (${order.issue.url}) of ${order.repository}, state \`${order.state}\`, round ${round}.`,
     'The agent-director claimed this item for you and beats the claim while you work. It posts nothing that your result file does not ask for.',
   ];
+}
+
+function inputLine(order: WorkOrder, input: OrderInput): string {
+  const size = input.bytes === undefined ? '' : ` (${String(input.bytes)} bytes)`;
+  return `- \`${inRunFolder(order, input.path)}\`${size}: ${input.what}`;
 }
 
 function measured(order: WorkOrder): OrderInput | undefined {
@@ -100,6 +85,8 @@ function pullLines(order: WorkOrder): readonly string[] {
 
 function behindLines(order: WorkOrder): readonly string[] {
   const behind = order.worktree?.behindMain ?? 0;
+  const conflicts = mainConflictLines(order);
+  if (conflicts.length > 0) return conflicts;
   if (behind <= 0) return [];
   const commits = `${String(behind)} commits behind origin/main`;
   return order.allowedEffects.includes('push')
@@ -109,7 +96,7 @@ function behindLines(order: WorkOrder): readonly string[] {
     : [`The worktree is ${commits}.`];
 }
 
-function whereLines(order: WorkOrder): readonly string[] {
+function whereLines(order: WorkOrder, steps?: readonly string[]): readonly string[] {
   const { worktree, pull } = order;
   const lines: string[] = ['## Where you work', ''];
   const index = measured(order);
@@ -129,8 +116,9 @@ function whereLines(order: WorkOrder): readonly string[] {
       : 'detached; nothing in it is pushed';
     const where = worktree.branch === null ? detached : `on the branch \`${worktree.branch}\``;
     lines.push(
-      `Your worktree is \`${worktree.path}\`, ${where}, at \`${worktree.baseSha}\`. It is installed and built, and its hooks are installed.`,
+      `Your worktree is \`${worktree.path}\`, ${where}, at \`${worktree.baseSha}\`. ${preparedText(steps)}`,
       ...behindLines(order),
+      ...mergedMainLines(order),
       ...resumedLines(order),
       ...prepareFaultLines(order),
     );
@@ -144,13 +132,14 @@ function whereLines(order: WorkOrder): readonly string[] {
 
 const NO_PR_STATES: readonly string[] = Object.freeze(['red', 'green', 'code-review', 'merge']);
 const GATE_NAMES: Readonly<Record<string, string>> = Object.freeze({
-  red: 'clean-tree, has-commits, remote-moved, red-scope, clean-room, vocabulary, red-proof, red-lint-types',
-  green: 'clean-tree, has-commits, remote-moved, main-merge, frozen-paths, clean-room, vocabulary',
+  red: 'clean-tree, has-commits, remote-moved, red-scope, clean-room, vocabulary, red-proof, red-lint-types, red-repository',
+  green:
+    'clean-tree, has-commits, remote-moved, main-merge, frozen-paths, clean-room, vocabulary, lint-types, api-report',
 });
 const CI_NOTES: Readonly<Record<string, string>> = Object.freeze({
   red: ' The gate red-proof runs only the specs that your RED commits change. Each new case must fail on a stub or on an assertion. The full preflight runs in CI at GREEN.',
   green:
-    ' The preflight runs in CI on the pushed head, not in the runner. A red CI sends the item back to green.',
+    ' The gate lint-types runs the lint, the type check, changed-lint and the format check. The preflight runs in CI on the pushed head, not in the runner. A red CI sends the item back to green.',
 });
 
 function followUpLine(order: WorkOrder): string {
@@ -162,6 +151,14 @@ function followUpLine(order: WorkOrder): string {
   return names === undefined
     ? `- A refused effect comes back to you as a follow-up, at most ${max} times in one run. ${file}`
     : `- After your result the agent-director runs the gates of ${order.state}: ${names}. A failed gate or a refused effect comes back to you as a follow-up. These share at most ${max} follow-ups in one run.${ci} ${file}`;
+}
+
+function mainLine(order: WorkOrder): readonly string[] {
+  const { originMain } = order;
+  if (originMain === undefined) return [];
+  const clone =
+    originMain === order.mainSha ? '' : `. The main clone stands on \`${order.mainSha}\``;
+  return [`- \`origin/main\`: \`${originMain}\`${clone}`];
 }
 
 function factLines(order: WorkOrder): readonly string[] {
@@ -176,14 +173,15 @@ function factLines(order: WorkOrder): readonly string[] {
     .join(', ');
   const lines = [
     `- Stage label: \`${facts.stageLabel}\``,
+    ...mainLine(order),
     `- ${newest}`,
     `- Merge state: ${facts.mergeState ?? NONE}`,
-    `- Failed checks: ${facts.failedChecks.length === 0 ? NONE : facts.failedChecks.join(', ')}. Checks that still run: ${String(facts.runningChecks)}`,
+    `- Failed checks: ${failedChecksText(facts.failedChecks)}. Checks that still run: ${String(facts.runningChecks)}`,
     `- Frozen commit: ${facts.frozenSha ?? NONE}`,
   ];
   if (facts.independence !== null) {
     lines.push(
-      `- Independence of your review: ${facts.independence}. Write it as it stands into the third line of your verdict. The agent-director already judged who may review this item, with the caps of this run. Do not judge the vendor rule again, and do not refuse this review for its independence.`,
+      `- Independence of your review: ${facts.independence}. The agent-director writes it into the third line of your verdict, with \`author-model=\`: leave both fields out. A \`granted\` review names the link of the grant in the text of the verdict. The agent-director already judged who may review this item, with the caps of this run. Do not judge the vendor rule again, and do not refuse this review for its independence.`,
     );
   }
   if (facts.independence === 'waived') {
@@ -198,11 +196,10 @@ function factLines(order: WorkOrder): readonly string[] {
   return lines;
 }
 
-function commentLines(order: WorkOrder): readonly string[] {
+function commentLines(): readonly string[] {
   return [
-    `- A \`comment\` effect has \`on\`, \`marker\` and \`bodyFile\`. \`marker\` is a key from this list, never the text of a marker: ${allowedMarkersOf(order.state).join(', ')}. The key \`none\` is for a comment that starts with no marker word.`,
-    '- `bodyFile` is a path relative to the run folder, for example `bodies/settled.md`. The first line of that file is the text that `ai-sdlc/common-knowledge/tracker/markers.md` gives for the key.',
-    '- Example of a comment effect: `{"kind":"comment","on":"issue","marker":"settled","bodyFile":"bodies/settled.md"}`. The file `bodies/settled.md` starts with the line `SETTLED by DL-27: answer-plan-findings` and holds the text of the comment below it.',
+    `- A \`comment\` effect has \`on\`, \`marker\` and \`bodyFile\`. \`marker\` is a key of the list "The markers of this state", never the text of a marker.`,
+    '- `bodyFile` is a path relative to the run folder, for example `bodies/settled.md`. The first line of that file is the text of the key in the list below. The text of the comment stands below it.',
   ];
 }
 
@@ -249,25 +246,13 @@ function measureLines(order: WorkOrder): readonly string[] {
   ];
 }
 
-function checkLines(order: WorkOrder): readonly string[] {
-  if (orderKindOf(order) !== 'write') {
-    return [
-      'The agent-director checks the file at the intake: it prints each schema problem and each effect rule problem back to you in a follow-up. Run no command to check it.',
-    ];
-  }
-  return [
-    `Check the file before the rename: \`pnpm --dir ${order.mainClone} check-result ${order.runDir}/result.json.tmp\`. It prints each schema problem and each effect rule problem, with no network and no write, and ends with code 0 when the file is good. It does not check marker fields, targets, the push or the gates: the agent-director does. When the command itself cannot start or ends with an error of pnpm and prints no problem of the file, skip the check: the agent-director checks the result at the intake and sends each problem back. This is no reason to end as blocked.`,
-  ];
-}
-
 function changeLines(order: WorkOrder): readonly string[] {
-  const base = order.worktree?.baseSha;
-  if (order.workflow === undefined || STAGES[order.state]?.code !== true || base === undefined) {
-    return [];
-  }
+  const base = changeBaseOf(order);
+  if (base === undefined) return [];
   return [
-    '- `change`, only with `needs-input`, no effects and no requests: `base` is the head that this order names, `message` is one commit subject on one line, at most 200 characters. Send no `patch`: the director stages every changed file of the worktree, commits it and runs the gates. A follow-up names the new head: use it as `base` of your next `change`. Your tools cannot delete a file: to delete files, add `remove` to `change`, a list of at most 100 paths from the root of the worktree. The director removes them before it stages the rest. A new package needs no lockfile edit and no `nx sync` from you: the director does both before it commits, and it refuses a new external dependency.',
-    `- Example of a change: \`{"outcome":"needs-input","effects":[],"change":{"base":"${base}","message":"Add the parser for the plan file"}}\`. The file has the other fields too.`,
+    '- `change`, with no requests: `base` is the head that this order names, `message` is one commit subject on one line, at most 200 characters. Send no `patch`: the director stages every changed file of the worktree, commits it and runs the gates. A follow-up names the new head: use it as `base` of your next `change`. Your tools cannot delete a file: to delete files, add `remove` to `change`, a list of at most 100 paths from the root of the worktree. The director removes them before it stages the rest. A new package needs no lockfile edit and no `nx sync` from you: the director does both before it commits, and it refuses a new external dependency.',
+    CHANGE_HANDOFF_LINE,
+    `- Example of a change with no hand-off: \`{"outcome":"needs-input","effects":[],"change":{"base":"${base}","message":"Add the parser for the plan file"}}\`. The file has the other fields too.`,
   ];
 }
 
@@ -275,21 +260,21 @@ function answerLines(order: WorkOrder): readonly string[] {
   const lines = [
     '## How you answer',
     '',
-    `Write \`${order.runDir}/result.json.tmp\`, rename it to \`${order.resultFile}\`, then end your turn. The schema is \`${order.resultSchema}\`.`,
-    ...checkLines(order),
+    `Write each body file first. Then write \`${order.resultFile}\` in one write, as the last file. Then end your turn. The agent-director checks the file at the intake and sends each problem back in a follow-up. Run no command to check it.`,
     '',
     `- \`version\` 1, \`runId\` \`${order.runId}\`.`,
     '- `outcome` with `releaseReason`: `completed` with `done`; `handed-off` with `handoff` or `waiting`; `blocked` with `blocked`; `failed` with `stopped`; `paused` and `needs-input` with none.',
     '- `step`: the responsibility file that you worked in last, without `.md`. `summary`: at most 500 characters. `cause`: why, for `blocked`, `paused`, `failed`.',
+    ...evidenceLines(order),
     `- \`effects\`: in order, at most 30, of these kinds only: ${order.allowedEffects.join(', ')}. Never \`claim\`, \`released\` or \`trace\`.`,
-    ...commentLines(order),
+    ...commentLines(),
     ...swapLines(order),
     ...threadLines(order),
     ...directorLines(order),
     ...bodyLines(),
     ...changeLines(order),
-    `- \`requests\`, only with \`needs-input\`, at most 10: \`issue\` or \`pr\` with \`number\`; \`search\` with \`query\` (GitHub search words, for example \`is:pr head:issue-391\`, at most 20 issues or PRs); \`failed-log\` with \`run\`; \`scratch-worktree\` with \`base\` \`origin/main\`, \`issue-branch\` or \`issue-branch-merged-with-main\`; \`run-tests\` with \`specs\` (1 to 10 relative paths of \`.spec.ts\` files in the repository, no \`..\`), optionally \`at\` (a commit of the branch) or \`base\` (the base of a scratch worktree, as for \`scratch-worktree\`), and \`patch\` (a git text diff that the agent-director applies in a scratch worktree before the run); \`run-target\` with \`target\` (\`test\`, \`typecheck\`, \`lint\` or \`build\`) and \`project\` (an Nx project name). The agent-director runs each spec or target and answers with a follow-up that names the report files. At most ${String(order.limits.inputRounds)} rounds in this run.`,
-    '- `trace.read`: each process file that you read, in order, as a path relative to the main clone, for example `ai-sdlc/routes/in-red.md`. The agent-director cuts the prefix of the main clone and of your worktree from an absolute path; a path with `..` is refused. `trace.offPath`: each place where a file did not say what to do: `guess`, `search` or `stop`, the file, what was missing.',
+    `- \`requests\`, only with \`needs-input\`, at most 10: \`issue\` or \`pr\` with \`number\`; \`search\` with \`query\` (GitHub search words, for example \`is:pr head:issue-391\`, at most 20 issues or PRs); \`failed-log\` with \`run\`; \`scratch-worktree\` with \`base\` \`origin/main\`, \`issue-branch\` or \`issue-branch-merged-with-main\`; \`run-tests\` with \`specs\` (1 to 10 relative paths of \`.spec.ts\` files in the repository, no \`..\`), optionally \`at\` (a commit of the branch) or \`base\` (the base of a scratch worktree, as for \`scratch-worktree\`), and \`patch\` (a git text diff that the agent-director applies in a scratch worktree before the run); \`run-target\` with \`target\` (\`test\`, \`typecheck\`, \`lint\`, \`build\`, \`changed-lint\` or a test group \`test-<name>\`) and \`project\` (an Nx project name), optionally \`base\` and \`patch\` as for \`run-tests\`. The agent-director runs each spec or target and answers with a follow-up that names the report files. At most ${String(order.limits.inputRounds)} rounds in this run.`,
+    `- \`trace.read\`: each process file that you ${order.pack === undefined ? 'read' : 'opened'}, in order,${order.pack === undefined ? '' : ' with no entry for a file that this order copies,'} as a path relative to the main clone, for example \`ai-sdlc/routes/in-red.md\`. The agent-director cuts the prefix of the main clone and of your worktree from an absolute path; a path with \`..\` is refused. \`trace.offPath\`: each place where a file did not say what to do: \`{"kind":"guess","file":"<path>","missing":"<what was missing>"}\`, with the kind \`guess\`, \`search\` or \`stop\`, and no other field.`,
   ];
   if (order.state !== 'decide') {
     lines.push(
@@ -306,35 +291,53 @@ function answerLines(order: WorkOrder): readonly string[] {
       `- Your first result has the outcome \`needs-input\` and exactly: one \`comment\` with the marker \`pick\`, one \`add-label\` \`picked-by:${order.vendor}\`, one request \`issue ${String(order.issue.number)}\`. The agent-director posts your pick, then gives you the comments of the issue. Your second result ends the run.`,
     );
   }
-  lines.push(followUpLine(order));
+  lines.push(followUpLine(order), ...markerLines(order), ...exampleLines(order));
   return lines;
 }
 
-export function renderOrder(order: WorkOrder): string {
+function entryLines(order: WorkOrder): readonly string[] {
+  const line = `The agent-director chose this route line from the data of the tracker: ${oneLine(order.entry.line)}.`;
+  return order.pack === undefined
+    ? [
+        `Read \`${order.mainClone}/${order.entry.path}\` and follow it from there.`,
+        `${line} Start at the entry file.`,
+      ]
+    : [
+        `Follow "The steps" above. They start with \`${order.entry.path}\`. A file that this order names and does not copy is in the main clone \`${order.mainClone}\`.`,
+        line,
+      ];
+}
+
+function headLines(order: WorkOrder, pack: StatePack | undefined): readonly string[] {
+  return pack === undefined
+    ? [`# Work order ${order.runId}`, '']
+    : ['# Work order', '', ...packLines(pack), '', `# The item of run ${order.runId}`, ''];
+}
+
+export function renderOrder(order: WorkOrder, pack?: StatePack, steps?: readonly string[]): string {
   const sections: (readonly string[])[] = [
-    [`# Work order ${order.runId}`, ''],
+    headLines(order, pack),
     whoLines(order),
-    ['', ...whereLines(order)],
+    ['', ...whereLines(order, steps)],
     [
       '',
       '## What you do',
       ...(order.workflow && isWorkflow(order.workflow.name)
         ? [
-            `Possible steps in this stage (follow the matching instruction) — ${routeSteps(
-              order.state,
-            ).join(', ')}`,
-            workflowCheck(order.workflow.name, order.state, order.workflow.expedited),
-            'For a handoff, push, close or merge include verification, a short description of the evidence you checked. Never invent passing tests.',
-            ...(STAGES[order.state]?.code === true
+            ...(order.pack === undefined
               ? [
-                  'For code changes edit the files of the worktree with your file tools. Then return the outcome `needs-input` with effects [] and a `change` object instead of requests. Set `change.base` to the head that this order names and `change.message` to one commit subject. Send no patch. The director stages every changed file of the worktree, commits it and runs the gates. It reports the gates in a follow-up. Only then return the normal push and review effects using the confirmed commit.',
+                  `Possible steps in this stage (follow the matching instruction) — ${routeSteps(
+                    order.state,
+                  ).join(', ')}`,
                 ]
               : []),
+            workflowCheck(order.workflow.name, order.state, order.workflow.expedited),
+            'Never invent passing tests.',
+            ...(STAGES[order.state]?.code === true ? [CODE_CHANGE_TEXT] : []),
           ]
         : []),
       '',
-      `Read \`${order.mainClone}/${order.entry.path}\` and follow it from there.`,
-      `The agent-director chose this route line from the data of the tracker: ${oneLine(order.entry.line)}. Start at the entry file.`,
+      ...entryLines(order),
       '',
       ...factLines(order),
     ],
@@ -344,9 +347,16 @@ export function renderOrder(order: WorkOrder): string {
       '',
       ...(order.inputs.length === 0
         ? [NONE]
-        : [...order.inputs.map((input) => `- \`${input.path}\`: ${input.what}`), '', DATA_RULE]),
+        : [
+            `Each path is relative to the run folder \`${order.runDir}\`. ${LIST_NOTE}`,
+            '',
+            ...order.inputs.map((input) => inputLine(order, input)),
+            '',
+            DATA_RULE,
+          ]),
       ...measureLines(order),
     ],
+    pointerLines(order),
     ['', '## Rules', '', ...order.rules.map((rule, at) => `${String(at + 1)}. ${rule}`)],
     ['', ...answerLines(order)],
   ];

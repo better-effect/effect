@@ -4,7 +4,7 @@ import { slotParked } from '@better-effect/zf-model';
 import type { RunRecord, SlotRecord, StateError } from '@better-effect/zf-model';
 import type { HarnessPlace } from '@better-effect/zf-harness-contract';
 import { holdsOf } from '@better-effect/zf-state';
-import { rememberLaunch } from './launch-key.ts';
+import { forgetLaunch, rememberLaunch } from './launch-key.ts';
 import type { LaunchDeps } from './launch-kit.ts';
 import { startOutcomeOf } from './launch-start-outcome.ts';
 import { occupantOf } from './session-occupant.ts';
@@ -81,7 +81,7 @@ export function warmStart(deps: LaunchDeps, input: WarmInput): Op<WarmResult, St
     const seen = await ctx.use(occupantOf(deps, slot));
     if (!seen.ok || seen.agent !== undefined) return 'skipped';
     const { record } = at;
-    deps.memory.launchKeys.delete(slot);
+    forgetLaunch(deps, slot);
     const started = await ctx.use(
       startSession(deps, {
         slot,

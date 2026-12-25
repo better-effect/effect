@@ -1,7 +1,7 @@
 import { fakeClock } from '@better-effect/kernel';
 import type { FakeClock } from '@better-effect/kernel';
 import type { CheckDeps, CheckInput } from '../../src/checks.ts';
-import type { HarnessID, StartChecksConfig } from '@better-effect/zf-model';
+import type { HarnessID, PullSnapshot, StartChecksConfig } from '@better-effect/zf-model';
 import type { ConfigFinding } from '@better-effect/zf-ports';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import {
@@ -27,7 +27,7 @@ export const POLICY_TEXT = [
   '',
   '- The plan model: `claude-opus-5-5`.',
   '- The author model of RED and GREEN: `claude-sonnet-5-5`.',
-  '- The review model: `gpt-6-luna`, with reasoning effort `high`. Every GPT session runs it. Never start or wake another GPT model.',
+  '- The review model: `gpt-6-luna`, with reasoning effort `high`. A person may choose another GPT model that the harness lists for a line in the questions of the start. A model does not start or wake another GPT model by itself.',
   '- Every model may take every state. No model has a tier.',
   '- The fallback reviewers are Grok and DeepSeek.',
   '- A plan that an OpenAI model wrote goes to a Claude plan reviewer.',
@@ -63,6 +63,7 @@ export interface WorldOverrides {
   readonly contract?: CoreContract;
   readonly canWrite?: boolean;
   readonly sweepLog?: number;
+  readonly pulls?: readonly PullSnapshot[];
   readonly env?: Readonly<Record<string, string | undefined>>;
 }
 
@@ -114,7 +115,7 @@ const ANY_TEXT = /\S/u;
 function harnessesOf(over: WorldOverrides): readonly HarnessPlugin[] {
   const seeds: Record<HarnessID, FakeSeed> = {
     claude: { models: ['claude-sonnet-5-5', 'claude-opus-5-5'], modelProof: ANY_TEXT },
-    codex: { models: ['gpt-6-luna', 'gpt-6-sol'], modelProof: ANY_TEXT },
+    codex: { models: ['gpt-6-luna'], modelProof: ANY_TEXT },
     opencode: { version: null, modelProof: ANY_TEXT },
     grok: { version: null, modelProof: ANY_TEXT },
   };
@@ -148,6 +149,7 @@ export function world(over: WorldOverrides = {}): World {
       login: 'octo',
       canWrite: over.canWrite ?? true,
       ...(over.sweepLog === undefined ? {} : { sweepLog: over.sweepLog }),
+      ...(over.pulls === undefined ? {} : { pulls: over.pulls }),
     },
     clock,
   );

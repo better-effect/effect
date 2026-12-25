@@ -1,6 +1,5 @@
-import path from 'node:path';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
-import { DEFAULT_PREPARE_AHEAD, runFolderOf } from '@better-effect/zf-model';
+import { DEFAULT_PREPARE_AHEAD } from '@better-effect/zf-model';
 import type { CandidatePorts } from '@better-effect/zf-claims';
 import { runFilesOf } from '@better-effect/zf-state';
 import { AHEAD_SLOT } from '@better-effect/zf-worktrees';
@@ -10,7 +9,7 @@ import { adoptFor } from './ahead-adopt.ts';
 import type { WiringContext } from './loop-context.ts';
 import type { Steps } from './steps.ts';
 import { instanceOf } from './wiring-leftovers.ts';
-import { tuningOf } from './wiring-tuning.ts';
+import { backgroundPlaceOf } from './wiring-background.ts';
 
 function adoptPortsOf(c: WiringContext): AdoptPorts {
   return {
@@ -24,9 +23,10 @@ function adoptPortsOf(c: WiringContext): AdoptPorts {
 }
 
 export function aheadPortsOf(c: WiringContext, candidates: CandidatePorts): AheadPorts {
-  const { mainClone, config } = c.plan;
+  const { config } = c.plan;
   return {
     ...adoptPortsOf(c),
+    ...backgroundPlaceOf(c),
     config: config.prepareAhead ?? DEFAULT_PREPARE_AHEAD,
     files: runFilesOf(c.deps.files.runs),
     execFor: (entry) =>
@@ -43,14 +43,6 @@ export function aheadPortsOf(c: WiringContext, candidates: CandidatePorts): Ahea
       ),
     heavy: c.heavy,
     candidates,
-    login: () => c.cell.get().login,
-    machine: () => c.cell.get().machine,
-    root: path.join(mainClone, config.worktreesFolder),
-    mainClone,
-    nxCacheFolder: config.nxCacheFolder,
-    times: tuningOf(c).prepare,
-    freeBytes: () => c.deps.files.freeBytes(mainClone),
-    runDirOf: (mark) => runFolderOf(c.commonDir, config.scratchFolder, mark),
     breakerMs: c.knowledge.limits.breaker,
   };
 }

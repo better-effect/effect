@@ -10,6 +10,7 @@ import type {
   Dialog,
   HarnessBare,
   HarnessPlugin,
+  HarnessProfile,
   HarnessStartInput,
   ModelProof,
   PlaceKeyKind,
@@ -18,6 +19,7 @@ import type {
 import type { HarnessTelemetry, OtelTarget } from './otel/index.ts';
 import type { InputBoxShape } from './input-box.ts';
 import { inputBoxPart } from './input-box.ts';
+import { loginFixOf, profilePart, startBareOf } from './profile.ts';
 
 export const HARNESS_COMMAND_LIMIT_MS = CHECK_LIMIT_MS - 2000;
 export const ESCAPE_CODE = 27;
@@ -98,6 +100,8 @@ export interface PluginSeed {
   readonly sandbox: SandboxSupport;
   readonly startNotice?: string;
   readonly bare?: HarnessBare;
+  readonly profile?: HarnessProfile;
+  readonly profileHome?: string | undefined;
   readonly inputBox?: InputBoxShape;
   readonly telemetry: OtelTarget;
   readonly usage: HarnessTelemetry;
@@ -114,7 +118,8 @@ function identity(model: string): string {
 }
 
 export function pluginOf(seed: PluginSeed): HarnessPlugin {
-  const bare = seed.bare ?? NO_BARE;
+  const profile = profilePart(seed);
+  const bare = startBareOf(profile, seed.bare ?? NO_BARE);
   return {
     id: seed.id,
     displayName: seed.displayName,
@@ -125,7 +130,7 @@ export function pluginOf(seed: PluginSeed): HarnessPlugin {
     },
     auth: {
       loginKind: seed.loginKind,
-      loginFix: seed.loginFix,
+      loginFix: loginFixOf(profile, seed),
       keyVariables: seed.keyVariables,
       deniedVariables: seed.deniedVariables ?? NO_DENIED,
       placeKeyFiles: seed.placeKeyFiles ?? noFiles,
@@ -142,6 +147,7 @@ export function pluginOf(seed: PluginSeed): HarnessPlugin {
       sandbox: seed.sandbox,
       startNotice: seed.startNotice ?? bare.kept,
       bare,
+      ...profile,
       ...inputBoxPart(seed.inputBox),
     },
     telemetry: seed.telemetry,

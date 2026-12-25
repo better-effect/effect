@@ -9,7 +9,9 @@ Packages: `ze-factory/support/pick` and `ze-factory/domain/claims`. Each table l
 | More than 100 items                   | valid       | `loadBoard` with `--paginate`   | the board holds every page                                                            | PKG-12           |
 | Hundreds of items stall the tick      | valid       | the soft budget `keepGoing`     | the walk takes no new line after the budget, and the loop goes on                     | ADCA-78, ADCA-91 |
 | An item has two stage labels          | invalid     | `stageCheck` and `escalateItem` | `wait:owner` and one `NEEDS-HUMAN stage-conflict` comment, then the skip `wait-owner` | ADES-08          |
-| A PR has no `Closes #n` on line 1     | invalid     | `issueOfPull`                   | the PR belongs to no issue                                                            | PK-81            |
+| A PR has no line `Closes #n`          | invalid     | `issueOfPull`                   | the PR belongs to no issue                                                            | PK-81            |
+| The line `Closes #n` is not line 1    | valid       | `closesLineOf`                  | the PR belongs to the one issue that such lines name outside code blocks              | PK-149, PK-152   |
+| Such lines name two issues            | invalid     | `closesLineOf`                  | the PR belongs to no issue                                                            | PK-150           |
 | Two open PRs close one issue          | invalid     | `pullsByIssue`                  | the PR on the branch `issue-<n>`, else the lowest number                              | PK-80, ADSR-31   |
 | A PR of an outside author             | invalid     | `issueOfPull` with `trusted`    | it maps only when its branch is `issue-<n>`                                           | PK-81, PK-83     |
 | The board read does not end in 300 s  | exceptional | `readBoard`                     | every free slot waits `pick-wait`                                                     | FBD-03 (zf-cli)  |
@@ -32,6 +34,8 @@ Packages: `ze-factory/support/pick` and `ze-factory/domain/claims`. Each table l
 | An item has 6 verdicts with findings, or 6 `DISPUTE` markers                    | exceptional | `escalationCheck`                       | the same escalation                                                                                                | ADES-10, ADES-11          |
 | The pick tool does not know the vendor of a model                               | invalid     | `vendorRulesOf` from the models file    | the vendor is read from the line of `models.md`                                                                    | PK-98, PK-99              |
 | A code review has an approved verdict that no newer marker ends                 | valid       | `approvedOpen`                          | the line stays in the list with the hint `approved: move to merge when the checks pass`                            | PK-105, ADCA-99           |
+| A PR in code review or merge has a head with no check yet                       | exceptional | `snapshotDetails`                       | the line is skipped as `not-pickable` with the text `checks pending: ...`                                          | ADCA-130, ADCA-132        |
+| A PR with a conflict has no check                                               | exceptional | `pullReady`                             | the line stays in the list, and a worker returns the PR                                                            | PCK-02, ADCA-131          |
 | A code review, plan review or red review has a verdict that asks for changes    | invalid     | `reviewDone`                            | the line is hidden until the label moves                                                                           | PK-106, PK-117, ADCA-101  |
 | A plan review or red review has an approving verdict and the label did not move | valid       | `approvedOpen`                          | the line stays in the list with the hint `approved: the label did not move`, and the repair line of the route runs | PK-111, PK-118, ADCA-103  |
 | A repair run of such a line moves no label                                      | exceptional | `setsCooldown`                          | the cooldown `item-cooldown` holds the line                                                                        | FST-24, ADCA-104          |
@@ -39,16 +43,18 @@ Packages: `ze-factory/support/pick` and `ze-factory/domain/claims`. Each table l
 
 ## Step 3: what a slot may work
 
-| Scenario                                                | Kind        | Handled by                      | End state                                    | Test                      |
-| ------------------------------------------------------- | ----------- | ------------------------------- | -------------------------------------------- | ------------------------- |
-| `--any-reviewer`, an OpenAI reviewer of an OpenAI plan  | valid       | `levelOf`                       | the level `waived`                           | ADEL-60, ADEL-61          |
-| `--any-reviewer` and the record of the review           | invalid     | the order carries `waived`      | the verdict line holds `independence=waived` | ADEL-65                   |
-| `--any-reviewer` and no author model                    | invalid     | `noAuthorModel`                 | `waived`, or `granted` with a usable grant   | ADEL-39D                  |
-| `--any-reviewer` and an author marker with no worker id | invalid     | `knownContributors`             | `waived`                                     | ADEL-39B, ADEL-39C        |
-| A waived verdict and a grant                            | valid       | `grantUsable`                   | the grant stays usable                       | ADEL-64                   |
-| A waived verdict in a run with no waiver                | exceptional | `reviewedBefore`                | it counts as no verdict                      | ADEL-66, PK-94            |
-| The models file changes during a run                    | valid       | read once at the start          | the old policy holds until the next start    | doc                       |
-| A forged VERDICT, REVIEW GRANT or READY marker          | invalid     | the trust filter of the markers | ignored                                      | ADAT-04, ADAT-05, ADMK-64 |
+| Scenario                                                                           | Kind        | Handled by                      | End state                                                                                          | Test                      |
+| ---------------------------------------------------------------------------------- | ----------- | ------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------- |
+| The models file names Anthropic as a same-vendor reviewer and every line is Claude | valid       | `sameVendorReviewersOf`         | the reviews of Claude work are in the list with no flag, and the merges too                        | PK-141, PK-145, ADCA-105  |
+| The repository holds its limit of open PRs                                         | invalid     | `flowCheck`                     | plan, plan review and red with no PR are skipped as `flow-limit`, and the latest stage comes first | ADCA-123 to ADCA-134      |
+| `--any-reviewer`, an OpenAI reviewer of an OpenAI plan                             | valid       | `levelOf`                       | the level `waived`                                                                                 | ADEL-60, ADEL-61          |
+| `--any-reviewer` and the record of the review                                      | invalid     | the order carries `waived`      | the verdict line holds `independence=waived`                                                       | ADEL-65                   |
+| `--any-reviewer` and no author model                                               | invalid     | `noAuthorModel`                 | `waived`, or `granted` with a usable grant                                                         | ADEL-39D                  |
+| `--any-reviewer` and an author marker with no worker id                            | invalid     | `knownContributors`             | `waived`                                                                                           | ADEL-39B, ADEL-39C        |
+| A waived verdict and a grant                                                       | valid       | `grantUsable`                   | the grant stays usable                                                                             | ADEL-64                   |
+| A waived verdict in a run with no waiver                                           | exceptional | `reviewedBefore`                | it counts as no verdict                                                                            | ADEL-66, PK-94            |
+| The models file changes during a run                                               | valid       | read once at the start          | the old policy holds until the next start                                                          | doc                       |
+| A forged VERDICT, REVIEW GRANT or READY marker                                     | invalid     | the trust filter of the markers | ignored                                                                                            | ADAT-04, ADAT-05, ADMK-64 |
 
 ## Step 4: claim
 
@@ -58,6 +64,10 @@ Packages: `ze-factory/support/pick` and `ze-factory/domain/claims`. Each table l
 | A crash before `ref-created`                           | exceptional | not done                                  | a quarantined ref. A person or the heal pass deletes it                                                         | ADRC-12          |
 | A ref `claim/job-<job>`                                | valid       | the name check of the ref                 | ignored                                                                                                         | PK-40            |
 | The own claim marker reads as untrusted                | exceptional | `claim` after the read back               | the own comment is deleted, the ref is given back, one event is written, and no slot claims again in that start | ADCL-52, ADCA-92 |
+| The label `wait:owner` arrives before the marker       | exceptional | `verdictOf` after the create              | the ref is given back and the line is skipped as `wait-owner`                                                   | ADCL-55, ADCL-56 |
+| Two takeovers of one expired claim                     | exceptional | `standingOf` after the post               | the newest marker holds the item. The other claim is lost and deletes no ref                                    | CNM-01, CNM-02   |
+| The delete of an own ref with no marker fails          | exceptional | `applyDrop` in the recovery               | the run record stays, one event is written, and the next tick deletes the ref                                   | ADRC-27, ADST-90 |
+| The runner ends while a slot keeps such a ref          | exceptional | `settledSlot` at the end                  | no finish runs, no live claim is named, and the record stays for the next start                                 | ADST-91..93      |
 
 ## Step 5: the holder and the beat
 
