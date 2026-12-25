@@ -40,7 +40,7 @@ const reportsOf = (piece: string, code: string) =>
 const flatRules = (entries: readonly FlatConfigEntry[]): Readonly<Record<string, unknown>> =>
   Object.fromEntries(entries.flatMap((entry) => Object.entries(entry.rules)));
 
-describe('[no-legacy][DL-236] one migrate rule per compat piece', () => {
+describe('[no-legacy-sequential-concurrency][no-legacy-airlock-no-retry][no-legacy-build-not-retried][no-legacy-fixed-window][no-legacy-wire-tag][no-legacy-tag-kind-codec][no-legacy-unbounded-capacity][no-legacy-unbounded-retry][DL-236] one migrate rule per compat piece', () => {
   it('[NLR-01] the rule of a piece reports a doc comment that holds its marker, at the marker', () => {
     const marker = markerOf(FIRST);
     const column = '/** '.length + 1;
