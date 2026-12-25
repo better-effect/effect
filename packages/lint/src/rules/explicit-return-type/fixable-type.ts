@@ -39,7 +39,7 @@ interface Place {
 
 function meantSymbol(checker: TypeChecker, found: TsSymbol): TsSymbol {
   const followed =
-    (found.flags & SymbolFlags.Alias) === 0 ? found : checker.getAliasedSymbol(found);
+    (found.getFlags() & SymbolFlags.Alias) === 0 ? found : checker.getAliasedSymbol(found);
   return checker.getExportSymbolOfSymbol(followed);
 }
 
@@ -59,7 +59,7 @@ function namesSymbolAt(checker: TypeChecker, symbol: TsSymbol, location: TsNode)
 
 function isNamed(at: Place, symbol: TsSymbol, parts: readonly Type[]): boolean {
   const { checker, declaration } = at;
-  const isTypeParameter = (symbol.flags & SymbolFlags.TypeParameter) !== 0;
+  const isTypeParameter = (symbol.getFlags() & SymbolFlags.TypeParameter) !== 0;
   const locations = isTypeParameter ? [declaration] : [declaration, declaration.parent];
   return (
     locations.every((location) => namesSymbolAt(checker, symbol, location)) &&
