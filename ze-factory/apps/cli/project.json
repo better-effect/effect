@@ -1,0 +1,51 @@
+{
+  "name": "zf-cli",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "ze-factory/apps/cli/src",
+  "tags": ["scope:tooling", "zf:app"],
+  "implicitDependencies": ["!tools"],
+  "targets": {
+    "run": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "node --conditions=@better-effect/source ze-factory/apps/cli/src/main.ts --config ze-factory/config/ze-factory.json",
+        "cwd": "{workspaceRoot}"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "inputs": [
+        "default",
+        "^production",
+        {
+          "env": "FORCE_COLOR"
+        },
+        {
+          "env": "NO_COLOR"
+        },
+        "{workspaceRoot}/package.json",
+        "{workspaceRoot}/pnpm-workspace.yaml"
+      ],
+      "options": {
+        "command": "rstest run",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "lint": {
+      "dependsOn": [
+        "^typecheck",
+        {
+          "projects": ["core"],
+          "target": "build"
+        }
+      ],
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": ["oxlint {projectRoot}", "eslint {projectRoot}"],
+        "parallel": false
+      }
+    }
+  }
+}

@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import local from '../../../lint-local/local.plugin.ts';
+import { pagePathsOf } from '../../changed-lint-pages.ts';
 import { publicExportsOf } from '../../changed-lint-public.ts';
 import { changedBlocks, changedSet } from '../../changed-lint-rules.ts';
 import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
@@ -54,6 +55,7 @@ async function findingsOf(files: readonly string[]): Promise<readonly string[]> 
         local,
         blocks: await changedBlocks([]),
         publicExports: publicExportsOf(ROOT),
+        pagePaths: pagePathsOf(ROOT),
       }),
     ],
   });

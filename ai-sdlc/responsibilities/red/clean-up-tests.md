@@ -9,7 +9,7 @@
 <do>
 
 - Make one commit. Add no new case.
-- Put the evidence in the PR body: what the commit removes, and the same spec names and passing count before and after.
+- Put the evidence in the PR body with the effect `edit-pr-body` (the whole new body in a file of the run folder): what the commit removes, and the same spec names and passing count before and after.
 
 </do>
 

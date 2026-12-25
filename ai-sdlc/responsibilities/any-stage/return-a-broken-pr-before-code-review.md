@@ -11,7 +11,7 @@
 <do>
 
 - Post the "failed check" or the <fact>tracker.markers:conflict</fact> marker.
-- From plan review, move the issue back to plan. From red review, move it back to red.
+- From plan review, move the issue back to plan. From red review, move it back to red. This is the row `broken-pr-return`.
 
 </do>
 
