@@ -162,7 +162,7 @@ function spawned(
           input.exec({
             command: program,
             args: [...fixed, ...substitute(call.args, file)],
-            timeout: input.timeout,
+            timeout: options.timeoutMs ?? input.timeout,
           }),
         ),
       );

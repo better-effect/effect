@@ -156,7 +156,9 @@ function readBoard(
     if (read.kind === 'failure') {
       const limited = read.error instanceof GhRateLimitError;
       ports.log.warn(`contribute: ${read.error.message}`);
-      const gap = limited ? ports.limits.breaker : ports.limits.pickWait;
+      const gap = limited
+        ? Math.min(read.error.retryAfter ?? ports.limits.breaker, ports.limits.breaker)
+        : ports.limits.pickWait;
       const tick = await ctx.use(
         boardFailed(ports, free, now + gap, limited ? 'rate-limited' : 'pick'),
       );
@@ -215,6 +217,7 @@ function serveSlots(
 interface TickInput {
   readonly now: number;
   readonly exclude: readonly string[];
+  readonly resumeOnly?: boolean;
   readonly keepGoing?: () => boolean;
   readonly onClaimed?: (claimed: Claimed) => void;
 }
@@ -273,7 +276,7 @@ export function claimForFreeSlots(
       }
     }
     watchRuns(ports, input.now);
-    const tick = await ctx.use(walkFree(ports, input));
+    const tick = input.resumeOnly === true ? EMPTY : await ctx.use(walkFree(ports, input));
     return resumed.length === 0 ? tick : { ...tick, resumed };
   });
 }

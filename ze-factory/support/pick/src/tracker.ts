@@ -6,6 +6,8 @@ import { op } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import { env } from 'node:process';
 import { readAuthToken, tokenOf } from './airlocks/gh.ts';
+import { accessOf } from './gh-access.ts';
+import type { GhAccess } from './gh-access.ts';
 import { cacheFolder, fileStore } from './file-store.ts';
 import { BOARD_MAX_AGE, openCache, statsLine } from './cache.ts';
 import type { Cache } from './cache.ts';
@@ -52,7 +54,7 @@ function withHeads(
   repository: string,
   pulls: readonly PullRequest[],
   cache: Cache,
-  token: string,
+  access: GhAccess,
   fresh: boolean,
 ): Op<readonly PullRequest[]> {
   return op('pick-head-signals')(async (ctx) => {
@@ -60,7 +62,7 @@ function withHeads(
     const query = cache.remember(
       `${repository}/board-heads`,
       BOARD_MAX_AGE,
-      () => ghCallWithRetry(headArgs(repository), { token }),
+      () => ghCallWithRetry(headArgs(repository), accessOf(access)),
       fresh,
     );
     const heads = await ctx.use(orValue(rowsOf(query), []));
@@ -72,7 +74,7 @@ function withHeads(
 function boardPulls(
   repository: string,
   cache: Cache,
-  token: string,
+  access: GhAccess,
   trust: AuthorTrust,
   fresh: boolean,
 ): Op<readonly PullRequest[], GhFailure> {
@@ -85,13 +87,13 @@ function boardPulls(
           BOARD_MAX_AGE,
           `repos/${repository}/pulls?state=open&${PAGE}`,
           PULL_FIELDS,
-          token,
+          access,
           fresh,
         ),
       ),
     );
     const pulls = found.map((row) => toPull(row, trust, repository));
-    return await ctx.use(withHeads(repository, pulls, cache, token, fresh));
+    return await ctx.use(withHeads(repository, pulls, cache, access, fresh));
   });
 }
 
@@ -99,7 +101,7 @@ export function loadBoard(
   repository: string,
   now: number,
   cache: Cache,
-  token: string,
+  access: GhAccess,
   trust: AuthorTrust,
   fresh = false,
 ): Op<Board, GhFailure> {
@@ -111,18 +113,18 @@ export function loadBoard(
           cache.remember(
             issuesKey,
             BOARD_MAX_AGE,
-            () => issueBoardRead(repository, cache, token, issuesKey),
+            () => issueBoardRead(repository, cache, access, issuesKey),
             fresh,
           ),
         ),
-        pulls: boardPulls(repository, cache, token, trust, fresh),
+        pulls: boardPulls(repository, cache, access, trust, fresh),
         refs: read(
           cache,
           `${repository}/board-claims`,
           BOARD_MAX_AGE,
           `repos/${repository}/git/matching-refs/heads/claim`,
           CLAIM_FIELDS,
-          token,
+          access,
           fresh,
         ),
       }),
@@ -151,10 +153,11 @@ function keptWhenRead(result: Result<unknown, unknown>): number {
 export function trackerDetails(
   repository: string,
   cache: Cache,
-  token: string,
+  access: GhAccess,
   board: Board,
   trust: AuthorTrust,
 ): Details {
+  const kept = accessOf(access).held === undefined ? '' : 'held-';
   const updated = updatedTimes(board);
   const blockedBy = new Map(board.issues.map((issue) => [issue.number, issue.blockedBy]));
   const stamp = (item: number): string => updated.get(item) ?? '';
@@ -164,12 +167,13 @@ export function trackerDetails(
         rowsOf(
           read(
             cache,
-            `${repository}/comments-v2-${String(item)}-${stamp(item)}`,
+            `${repository}/comments-v2-${kept}${String(item)}-${stamp(item)}`,
             undefined,
             `repos/${repository}/issues/${String(item)}/comments?${PAGE}`,
             COMMENT_FIELDS,
-            token,
+            access,
             fresh,
+            { item, part: 'comments' },
           ),
         ),
         (found) => found.map((row) => toComment(row, trust)),
@@ -191,7 +195,9 @@ export function trackerDetails(
             undefined,
             `repos/${repository}/issues/${String(issue)}/dependencies/blocked_by?${PAGE}`,
             BLOCKER_FIELDS,
-            token,
+            access,
+            false,
+            { item: issue, part: 'blockers' },
           ),
         ),
         (found) => found.map(toBlocker),
@@ -207,7 +213,7 @@ export function trackerDetails(
         cache.remember(`${repository}/merge-state-${String(pull)}-${headSha}`, BOARD_MAX_AGE, () =>
           ghCallWithRetry(
             ['api', `repos/${repository}/pulls/${String(pull)}`, '--jq', MERGE_STATE_FIELD],
-            { token },
+            accessOf(access),
           ),
         ),
         isConflicted,
@@ -218,7 +224,7 @@ export function trackerDetails(
     (sha: string): Op<boolean, GhFailure> =>
       map(
         cache.remember(`${repository}/checks-done-${sha}`, undefined, () =>
-          checkRunsDone(repository, sha, cache, token),
+          checkRunsDone(repository, sha, cache, access),
         ),
         () => true,
       ),

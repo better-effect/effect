@@ -1,4 +1,10 @@
-import type { GhTally, Log, TrackerBudget, WriteLaneReport } from '@better-effect/zf-ports';
+import type {
+  BudgetLevel,
+  GhTally,
+  Log,
+  TrackerBudget,
+  WriteLaneReport,
+} from '@better-effect/zf-ports';
 
 export const GH_CALLS_EVENT = 'gh-calls';
 export const GH_BUDGET_LOW_EVENT = 'gh-budget-low';
@@ -6,11 +12,13 @@ export const GH_BUDGET_OK_EVENT = 'gh-budget-ok';
 export const GH_WRITE_LANE_EVENT = 'gh-write-lane';
 
 export const GH_CALLS_EVERY_MS = 60_000;
+const WINDOW_MS = 1_800_000;
 
 export interface GhNoteMemory {
   seen: number;
   notedAt: number | undefined;
   lowFor: number | undefined;
+  step: number;
   open: boolean;
 }
 
@@ -26,7 +34,28 @@ export interface GhNoteInput {
 }
 
 export function newGhNote(): GhNoteMemory {
-  return { seen: 0, notedAt: undefined, lowFor: undefined, open: false };
+  return { seen: 0, notedAt: undefined, lowFor: undefined, step: 0, open: false };
+}
+
+const WAITING: readonly string[] = Object.freeze([
+  'low-value reads',
+  'new claims',
+  'every read that guards no write',
+]);
+const STEPS: Readonly<Record<BudgetLevel, number>> = Object.freeze({
+  ok: 0,
+  slow: 1,
+  'no-claims': 2,
+  'first-only': 3,
+});
+
+export function claimsWait(budget: TrackerBudget | undefined): boolean {
+  return STEPS[budget?.level ?? 'ok'] >= STEPS['no-claims'];
+}
+
+function levelFields(budget: TrackerBudget): Readonly<Record<string, string | readonly string[]>> {
+  const { level } = budget;
+  return level === undefined ? {} : { level, waiting: WAITING.slice(0, STEPS[level]) };
 }
 
 function budgetFields(budget: TrackerBudget | undefined): Readonly<Record<string, number>> {
@@ -73,13 +102,17 @@ function noteCalls(input: GhNoteInput, memory: GhNoteMemory): void {
 function noteBudget(input: GhNoteInput, memory: GhNoteMemory): void {
   const { budget } = input;
   if (budget === undefined) return;
-  if (budget.low && memory.lowFor !== budget.resetAt) {
-    input.log.event({ event: GH_BUDGET_LOW_EVENT, detail: budgetFields(budget) });
+  const step = STEPS[budget.level ?? (budget.low ? 'slow' : 'ok')];
+  const past = budget.resetAt - (memory.lowFor ?? -Infinity) >= WINDOW_MS;
+  if (step > 0 && (past || step > memory.step)) {
+    const detail = { ...budgetFields(budget), ...levelFields(budget) };
+    input.log.event({ event: GH_BUDGET_LOW_EVENT, detail });
     memory.lowFor = budget.resetAt;
+    memory.step = step;
     memory.open = true;
     return;
   }
-  if (!budget.low && memory.open) {
+  if (step === 0 && memory.open) {
     input.log.event({ event: GH_BUDGET_OK_EVENT, detail: budgetFields(budget) });
     memory.open = false;
   }

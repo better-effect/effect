@@ -6,6 +6,7 @@ import type {
   CallPriority,
   CiRunsPort,
   Exec,
+  GhRead,
   PauseEnds,
   TrackerMethods,
   TrackerPort,
@@ -23,10 +24,13 @@ import { newPause } from './rate-pause.ts';
 import { runnerOf } from './tracker-run.ts';
 import { graphEdit, heldReader } from './held-items.ts';
 import type { HeldReader } from './held-items.ts';
+import { batchedItems } from './held-batch.ts';
+import { batchedEdits } from './edit-batch.ts';
 import { etagStore } from './etag-file.ts';
 import type { EtagMemory } from './etag-memory.ts';
 
 export const TRACKER_LIMIT_MS = 60_000;
+const EDIT_GAPS = 2;
 
 export interface TrackerInput {
   readonly repository: string;
@@ -37,7 +41,12 @@ export interface TrackerInput {
   readonly trustedLogins: readonly string[];
   readonly timeout?: number;
   readonly budget?: Pick<GhBudgetConfig, 'cacheEntries' | 'reservePercent'> &
-    Partial<Pick<GhBudgetConfig, 'etagSaveMs' | 'writeGapMs' | 'createsPerHour'>>;
+    Partial<
+      Pick<
+        GhBudgetConfig,
+        'etagSaveMs' | 'writeGapMs' | 'createsPerHour' | 'claimPercent' | 'firstPercent' | 'batchMs'
+      >
+    >;
   readonly etagFile?: string;
   readonly now?: () => number;
 }
@@ -51,12 +60,28 @@ function ciRunsOf(input: TrackerInput, run: GhRun): CiRunsPort {
   return githubCiRuns({ run: low, repository: input.repository, trust: trustOf(input) });
 }
 
-function methodsOf(input: TrackerInput, run: GhRun, held: HeldReader): TrackerMethods {
+function editOf(input: TrackerInput, run: GhRun, held: HeldReader): TrackerMethods['editComment'] {
   const context = { run, repository: input.repository, trust: trustOf(input) };
-  const issues = githubIssues(context);
+  const rest = githubIssues(context).editComment;
+  const gapMs = batchMsOf(input) * EDIT_GAPS;
+  return gapMs > 0
+    ? batchedEdits({ run, nodeOf: held.nodeOf, rest, gapMs })
+    : graphEdit(run, held, rest);
+}
+
+function batchMsOf(input: TrackerInput): number {
+  return input.budget === undefined ? 0 : (input.budget.batchMs ?? DEFAULT_GH_BUDGET.batchMs);
+}
+
+function methodsOf(
+  input: TrackerInput,
+  run: GhRun,
+  editComment: TrackerMethods['editComment'],
+): TrackerMethods {
+  const context = { run, repository: input.repository, trust: trustOf(input) };
   return {
-    ...issues,
-    editComment: graphEdit(run, held, issues.editComment),
+    ...githubIssues(context),
+    editComment,
     ...githubClaimRefs({ ...context, remoteRefs: input.remoteRefs }),
     ...githubPullRequests(context),
     ...githubMergeQueue(context),
@@ -83,9 +108,13 @@ export function trackerPort(input: TrackerInput): TrackerPort {
     const plain = runnerOf({ ...common, pause });
     const held = heldReader(plain, input.repository, trustOf(input));
     const ciRuns = ciRunsOf(input, plain);
-    return { ...methodsOf(input, plain, held), heldItems: held.heldItems, ciRuns, ...pausing };
+    const edit = editOf(input, plain, held);
+    return { ...methodsOf(input, plain, edit), heldItems: held.heldItems, ciRuns, ...pausing };
   }
-  const pace = ghPace(budget.reservePercent);
+  const pace = ghPace(budget.reservePercent, {
+    claimPercent: budget.claimPercent ?? DEFAULT_GH_BUDGET.claimPercent,
+    firstPercent: budget.firstPercent ?? DEFAULT_GH_BUDGET.firstPercent,
+  });
   const now = input.now ?? (() => DEFAULT_CLOCK.now());
   const store = storeOf(input, budget, now);
   const conditional = { entries: budget.cacheEntries, ...store };
@@ -95,19 +124,25 @@ export function trackerPort(input: TrackerInput): TrackerPort {
   });
   const run = runnerOf({ ...common, conditional, pace, pause, lane });
   const held = heldReader(run, input.repository, trustOf(input));
+  const edit = editOf(input, run, held);
   const viewOf = (priority: CallPriority): TrackerMethods =>
-    methodsOf(input, (args, options) => run(args, { ...options, priority }), held);
+    methodsOf(input, (args, options) => run(args, { ...options, priority }), edit);
   return {
-    ...methodsOf(input, run, held),
+    ...methodsOf(input, run, edit),
     may: viewOf('may'),
     first: viewOf('first'),
     budget: () => pace.budget(now()),
     ciRuns: ciRunsOf(input, run),
     laneReport: () => lane.report(now()),
-    heldItems: held.heldItems,
+    ...(batchMsOf(input) > 0 ? { ghRead: ghReadOf(run) } : {}),
+    heldItems: batchedItems(held.heldItems, batchMsOf(input)),
     ...pausing,
     ...(store === undefined ? {} : { flush: () => void store.flush() }),
   };
+}
+
+function ghReadOf(run: GhRun): GhRead {
+  return (args, options) => run(args, { write: false, ...options });
 }
 
 function storeOf(

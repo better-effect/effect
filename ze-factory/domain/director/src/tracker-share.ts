@@ -18,6 +18,7 @@ export interface ShareOptions {
 
 export interface TrackerShare {
   readonly port: TrackerPort;
+  readonly urgent: TrackerPort;
   readonly newTick: () => void;
   readonly refreshHeld: (numbers: readonly number[]) => Op<void>;
   readonly size: () => number;
@@ -128,9 +129,12 @@ function stateOf(options: ShareOptions): State {
   };
 }
 
-function unsharedOf(port: TrackerPort): Pick<TrackerPort, 'pausedUntil' | 'pauseUntil' | 'ciRuns'> {
-  const { pausedUntil, pauseUntil, ciRuns } = port;
+function unsharedOf(
+  port: TrackerPort,
+): Pick<TrackerPort, 'pausedUntil' | 'pauseUntil' | 'ciRuns' | 'ghRead'> {
+  const { pausedUntil, pauseUntil, ciRuns, ghRead } = port;
   return {
+    ...(ghRead === undefined ? {} : { ghRead }),
     ...(pausedUntil === undefined ? {} : { pausedUntil }),
     ...(pauseUntil === undefined ? {} : { pauseUntil }),
     ...(ciRuns === undefined ? {} : { ciRuns }),
@@ -147,9 +151,9 @@ export function shareTracker(port: TrackerPort, options: ShareOptions): TrackerS
     const { comments: shelf, heldComments: held } = state.shelves;
     return keptOf(state, { shelf, held, key: `${String(n)}|` }, heldAges)?.at;
   };
-  const wrapped: TrackerPort = {
-    ...viewOver(state, port, NO_AGES),
-    shared: viewOver(state, port, { call: shareMs, held: Math.min(shareMs, heldMs) }),
+  const wrappedOver = (base: TrackerMethods): TrackerPort => ({
+    ...viewOver(state, base, NO_AGES),
+    shared: viewOver(state, base, { call: shareMs, held: Math.min(shareMs, heldMs) }),
     held: viewOver(state, first, heldAges),
     heldAt,
     ...(may === undefined ? {} : { may: viewOver(state, may, NO_AGES) }),
@@ -158,9 +162,10 @@ export function shareTracker(port: TrackerPort, options: ShareOptions): TrackerS
     ...(heldItems === undefined ? {} : sharedItemsOf(state, heldItems, shareMs)),
     ...(flush === undefined ? {} : { flush }),
     ...unsharedOf(port),
-  };
+  });
   return {
-    port: wrapped,
+    port: wrappedOver(port),
+    urgent: wrappedOver(first),
     newTick: () => {
       for (const shelf of callShelves(state)) shelf.clear();
     },

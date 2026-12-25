@@ -21,6 +21,7 @@ import { teamChanging, teamWaits } from './reload-team.ts';
 import { slotTask } from './loop-slot.ts';
 import { finishWaitOver } from './finish-retry.ts';
 import { noteStartTiming } from './start-timing.ts';
+import { claimsWait } from './gh-note.ts';
 import { coreHealthOf } from './watch.ts';
 import type { CoreHealth } from './watch.ts';
 
@@ -146,6 +147,7 @@ export function launchClaim(context: LoopContext, memory: LoopMemory): void {
         settle(
           context.steps.claimForFreeSlots({
             now: startedAt,
+            resumeOnly: claimsWait(context.tracker.budget?.()),
             exclude: [...memory.retiring, ...memory.reload.team.changing, ...memory.tasks.keys()],
             keepGoing,
             onClaimed: (claimed) => {

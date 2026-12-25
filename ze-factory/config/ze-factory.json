@@ -129,7 +129,7 @@
     "reuseWorkflows": [".github/workflows/ci.yml"],
     "startSeconds": 90,
     "limitMinutes": 20,
-    "pollSeconds": 20
+    "pollSeconds": 40
   },
   "sessionChecks": {
     "enabled": false,
@@ -232,14 +232,24 @@
     "mergeMainInRun": true
   },
   "cleanup": { "removeMerged": true },
-  "startChecks": { "limitSeconds": 60, "fetchSeconds": 180, "telemetrySeconds": 90, "retries": 1 },
+  "startChecks": {
+    "limitSeconds": 60,
+    "fetchSeconds": 180,
+    "telemetrySeconds": 90,
+    "retries": 1,
+    "rateLimitMinutes": 1440
+  },
   "ghBudget": {
     "cacheEntries": 1000,
     "reservePercent": 15,
     "shareMs": 15000,
     "heldEveryMs": 60000,
     "writeGapMs": 1000,
-    "createsPerHour": 400
+    "createsPerHour": 400,
+    "claimPercent": 10,
+    "firstPercent": 4,
+    "batchMs": 500,
+    "beatGridMs": 30000
   },
   "trustedLogins": [],
   "preflight": [

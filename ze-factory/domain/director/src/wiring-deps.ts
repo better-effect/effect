@@ -25,6 +25,7 @@ import type { WiringContext } from './loop-context.ts';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
 import {
   DEFAULT_CLAIM_WALK,
+  DEFAULT_GH_BUDGET,
   DEFAULT_UNSTAFFED_MINUTES,
   homeOf,
   privateFolderOf,
@@ -155,6 +156,7 @@ export function beatPortsOf(c: WiringContext): BeatPorts {
     leaseMs: c.knowledge.limits.lease,
     retry: c.knowledge.limits.retry,
     breakerMs: c.knowledge.limits.breaker,
+    gridMs: (c.plan.config.ghBudget ?? DEFAULT_GH_BUDGET).beatGridMs,
   };
 }
 
@@ -210,7 +212,7 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
   return {
     ...claimPortsOf(c),
     core: c.core,
-    source: c.deps.board(c.plan.repository, c.plan.config.trustedLogins),
+    source: c.deps.board(c.plan.repository, c.plan.config.trustedLogins, c.tracker),
     policy: c.plan.vendorPolicy,
     limits: c.knowledge.limits,
     limitsText: c.knowledge.limitsText,

@@ -10,6 +10,7 @@ import type {
   SessionHostProfile,
 } from '@better-effect/zf-session-host-contract';
 import { checked, constant, firstLine, lateLine, lineOf, within } from './check-line.ts';
+import { pastRateLimit } from './check-rate-limit.ts';
 import type { CheckLimit, CheckLine } from './check-line.ts';
 
 export const LOGIN_FIX = 'gh auth login';
@@ -80,16 +81,13 @@ function coreContract(core: SessionHost, host: HostWords, limit: CheckLimit): Op
 
 function ghLogin(tracker: GhDeps['tracker'], limit: CheckLimit): Op<CheckLine> {
   const name = 'gh login';
-  return checked(
-    '3',
-    name,
+  return pastRateLimit(
+    { id: '3', name, fix: LOGIN_FIX, limit },
     map(tracker.login(), (login) =>
       login.trim() === ''
         ? lineOf('3', name, 'FAIL', 'gh has no login', LOGIN_FIX)
         : lineOf('3', name, 'OK', login),
     ),
-    LOGIN_FIX,
-    limit,
   );
 }
 
@@ -101,16 +99,13 @@ function ghWrite(
 ): Op<CheckLine> {
   const name = 'gh may write';
   const fix = `ask an owner of ${repository} for write access`;
-  return checked(
-    '4',
-    name,
+  return pastRateLimit(
+    { id: '4', name, fix, limit },
     map(tracker.canWrite(), (may) =>
       may
         ? lineOf('4', name, 'OK', `${login} may push to ${repository}`)
         : lineOf('4', name, 'FAIL', `${login} may not push to ${repository}`, fix),
     ),
-    fix,
-    limit,
   );
 }
 

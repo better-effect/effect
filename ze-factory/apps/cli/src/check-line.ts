@@ -71,6 +71,8 @@ export function constant<A>(name: string, value: A): Op<A> {
 export interface CheckLimit {
   readonly ms: number;
   readonly retries: number;
+  readonly rateLimitMs?: number;
+  readonly say?: (line: string) => void;
 }
 
 export interface CheckLimits {
@@ -82,6 +84,7 @@ export interface CheckLimits {
 export const SHORT_LIMIT: CheckLimit = Object.freeze({ ms: CHECK_LIMIT_MS, retries: 0 });
 
 const MS_A_SECOND = 1000;
+const MS_A_MINUTE = 60_000;
 
 export function limitsOf(config: { readonly startChecks?: StartChecksConfig }): CheckLimits {
   const section = config.startChecks ?? DEFAULT_START_CHECKS;
@@ -89,8 +92,9 @@ export function limitsOf(config: { readonly startChecks?: StartChecksConfig }): 
     ms: seconds * MS_A_SECOND,
     retries: section.retries,
   });
+  const rateLimitMs = (section.rateLimitMinutes ?? 0) * MS_A_MINUTE;
   return {
-    general: limit(section.limitSeconds),
+    general: { ...limit(section.limitSeconds), rateLimitMs },
     fetch: limit(section.fetchSeconds),
     telemetry: limit(section.telemetrySeconds),
   };
