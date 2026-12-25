@@ -1,6 +1,5 @@
-import { op, panic } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
-import type { Policy, PolicyInfo, RetryOnError } from '@better-effect/kernel';
+import { DEFAULT_CLOCK, op, panic } from '@better-effect/core';
+import type { Clock, Policy, PolicyInfo, RetryOnError } from '@better-effect/kernel';
 import {
   isNonNegativeFinite,
   isNonNegativeInteger,
@@ -22,6 +21,7 @@ import type {
 
 const INVALID_TIMES_MESSAGE = 'retry needs times of 0 or more, as a whole number';
 const INVALID_DELAY_MESSAGE = 'retry needs a delay of 0 or more whole milliseconds';
+const INVALID_SPACING_MESSAGE = 'retry takes a delay or a policy, not both';
 const INVALID_POLICY_RESULT_MESSAGE =
   'retry needs a policy result of 0 or more milliseconds, or undefined to stop';
 
@@ -114,14 +114,35 @@ function isRetriable<A, E>(result: Result<A, E>): result is Retriable<A, E> {
   return result.kind === 'ok' || result.kind === 'failure';
 }
 
+function monotonicOf(clock: Clock): number {
+  return clock.monotonic === undefined ? clock.now() : clock.monotonic();
+}
+
+function elapsedReader(ctx?: RunContext): () => number {
+  const clock = ctx?.clock ?? DEFAULT_CLOCK;
+  const begun = monotonicOf(clock);
+  return () => monotonicOf(clock) - begun;
+}
+
 function infoOf<A, E>(
   result: Retriable<A, E>,
   attempt: number,
+  elapsed: number,
   startedAt: number,
   rc: Rc,
 ): PolicyInfo<E, A> {
-  const base = { attempt, elapsed: rc.now() - startedAt, startedAt, random: () => rc.random() };
+  const base = { attempt, elapsed, startedAt, random: () => rc.random() };
   return result.kind === 'ok' ? { ...base, value: result.value } : { ...base, error: result.error };
+}
+
+function givesBoth({
+  delay,
+  policy,
+}: {
+  readonly delay?: unknown;
+  readonly policy?: unknown;
+}): boolean {
+  return delay !== undefined && policy !== undefined;
 }
 
 interface Waits<A, E> {
@@ -167,31 +188,32 @@ export function retry<O extends AnyOp>(
   options?: RetryOptions<ValueOf<O>, ErrorOf<O>>,
   ..._idempotency: RetrySafe<O>
 ): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;
-export function retry<A, E, R>(
-  target: Op<A, E, R>,
-  options: RetryOptions<A, E> = notImplemented(),
-): Op<A, E, R> {
-  const { times, delay, onAttempt, policy, retryAfter, retryIf } = options;
+export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E> = {}): Op<A, E, R> {
+  const { times = DEFAULT_RETRY_TIMES, delay, onAttempt, policy, retryAfter, retryIf } = options;
   const retryOnError = tagsOf(options.retryOnError);
   const waits: Waits<A, E> = { delay, policy, retryAfter };
   const wants: Wants<A, E> = { retryIf, retryOnError };
-  if (times !== undefined && !isNonNegativeSafeInteger(times)) {
+  if (!isNonNegativeSafeInteger(times)) {
     return panic(new RangeError(INVALID_TIMES_MESSAGE));
   }
   if (delay !== undefined && !isNonNegativeInteger(delay)) {
     return panic(new RangeError(INVALID_DELAY_MESSAGE));
   }
+  if (givesBoth({ delay, policy })) {
+    return panic(new RangeError(INVALID_SPACING_MESSAGE));
+  }
   return async (deps: R, ctx?: RunContext) => {
     const seen = await readEnvironment({}, ctx);
     if (seen.kind !== 'ok') return seen;
     const rc = seen.value;
+    const elapsed = elapsedReader(ctx);
     const start = rc.now();
     for (let attempt = 1; ; attempt += 1) {
       const result = await target(deps, { ...ctx, attempt });
       if (!isRetriable(result)) return result;
       if (!(await wantsAgain(result, wants))) return result;
-      if (times !== undefined && attempt > times) return result;
-      const info = infoOf(result, attempt, start, rc);
+      if (attempt > times) return result;
+      const info = infoOf(result, attempt, elapsed(), start, rc);
       onAttempt?.(info);
       const wait = waitOf(result, info, waits);
       if (wait === undefined) return result;
