@@ -95,6 +95,7 @@ export interface Setup {
   readonly passes?: GatePassStore;
   readonly reuse?: GateDeps['reuse'];
   readonly lanes?: GateDeps['lanes'];
+  readonly lintParts?: GateDeps['lintParts'];
   readonly mainSides?: GateDeps['mainSides'];
 }
 
@@ -107,10 +108,11 @@ export interface Made {
   readonly passes: GatePassStore;
 }
 
-function reuseOf(s: Setup): Pick<GateDeps, 'lanes' | 'reuse'> {
+function reuseOf(s: Setup): Pick<GateDeps, 'lanes' | 'lintParts' | 'reuse'> {
   return {
     ...(s.reuse === undefined ? {} : { reuse: s.reuse }),
     ...(s.lanes === undefined ? {} : { lanes: s.lanes }),
+    ...(s.lintParts === undefined ? {} : { lintParts: s.lintParts }),
   };
 }
 
