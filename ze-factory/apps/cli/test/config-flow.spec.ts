@@ -49,13 +49,14 @@ describe('config key flow: unit tests generated from this BDD description: Given
     );
   });
 
-  it('[CFFL-05] the repository config turns the three flow limits off (exceptional)', () => {
+  it('[CFFL-05] the repository config turns the three flow limits off and sorts the open PRs by stage (exceptional)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind === 'ok' ? found.value.flow : undefined).toStrictEqual({
       maxOpenPrs: 0,
       softOpenPrs: 0,
       planBuffer: 0,
+      latestFirst: true,
     });
   });
 
