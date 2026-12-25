@@ -18,7 +18,8 @@ import type { Gathered, InputRequest, RequestContext, Scratched } from './reques
 import type { Log } from '@better-effect/zf-ports';
 import type { RunFiles } from '@better-effect/zf-state';
 import { RUNNER_FILE_MAX } from './result-files.ts';
-import type { ScratchBase } from '@better-effect/zf-worktrees';
+import type { PoolNote, ScratchBase } from '@better-effect/zf-worktrees';
+import { readyStepsOf } from './room-steps.ts';
 
 export type ScratchRequest = Extract<InputRequest, { kind: 'scratch-worktree' }>;
 export type ScratchContext = Pick<
@@ -40,6 +41,7 @@ export type ScratchContext = Pick<
   | 'frozenPaths'
   | 'planBase'
   | 'orderSpeed'
+  | 'takeRoom'
 > & { readonly log?: Log };
 export interface ScratchTarget {
   readonly slot?: string;
@@ -248,21 +250,36 @@ export function scratchOf(
         runId: target.runId,
         instance: context.instance,
         scratch: true,
+        takeRoom: context.takeRoom,
         record: noRecord,
       }),
     );
     if (made.kind !== 'made')
       return scratchFailure(made.kind === 'failed' ? made.detail : 'no scratch worktree');
     const conflicts = merged.kind === 'made' ? merged.conflicts : [];
-    return ctx.use(preparedScratch(context, target, { path: made.record.path, base, conflicts }));
+    return ctx.use(
+      preparedScratch(context, target, {
+        path: made.record.path,
+        base,
+        conflicts,
+        room: made.room,
+        head: made.baseSha,
+      }),
+    );
   });
+}
+
+interface ScratchMade extends Pick<ListedScratch, 'path' | 'base' | 'conflicts'> {
+  readonly room: PoolNote | undefined;
+  readonly head: string;
 }
 
 function preparedScratch(
   context: ScratchContext,
   target: ScratchTarget,
-  made: Pick<ListedScratch, 'path' | 'base' | 'conflicts'>,
+  scratch: ScratchMade,
 ): Op<Scratched, StateError> {
+  const { room, head: at, ...made } = scratch;
   return op<{ errors: StateError }>('scratch-prepared')(async (ctx) => {
     const prepared =
       made.conflicts.length > 0
@@ -276,6 +293,7 @@ function preparedScratch(
               runDir: target.runDir,
               signal: context.signal,
               times: context.prepare,
+              skip: await ctx.use(readyStepsOf(context, { room, head: at })),
             }),
           );
     if (prepared?.kind === 'stopped') return { info: undefined, failed: [], stopped: true };

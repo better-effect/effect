@@ -25,6 +25,7 @@ import {
 import { SYNC_ARGS, SYNC_STEP_MS, syncMismatch, tsconfigPath } from './sync-repair.ts';
 import { branchFaultOf } from './prepare-branch-fault.ts';
 import { doneStepsOf } from './prepare-done.ts';
+import type { DoneSteps } from './prepare-done.ts';
 
 export interface PrepareStep {
   readonly key: string;
@@ -50,6 +51,7 @@ export interface PrepareInput {
   readonly git?: Pick<GitPort, 'status'>;
   readonly times?: PrepareTimes | undefined;
   readonly changed?: readonly string[] | undefined;
+  readonly skip?: readonly string[] | undefined;
 }
 export interface PrepareTimes {
   readonly stepMs: Readonly<Record<string, number>>;
@@ -317,6 +319,11 @@ function noteRepair(repairs: Repairs, end: StepEnd): void {
 
 const STOPPED: PrepareOutcome = Object.freeze({ kind: 'stopped' });
 
+function sparedWhy(input: PrepareInput, done: DoneSteps, step: PrepareStep): string | undefined {
+  if (done.has(step.args)) return 'done before the restart';
+  return input.skip?.includes(step.key) === true ? 'ready in the room pool' : undefined;
+}
+
 function runSteps(
   exec: Exec,
   files: RunFiles,
@@ -332,8 +339,10 @@ function runSteps(
     for (const [at, step] of stepsOf(input.times).entries()) {
       const log = `${input.runDir}/logs/prepare-${String(at + 1)}.log`;
       logs.push(log);
-      if (done.has(step.args)) {
-        await ctx.use(tryAppend(files, log, `=== ${step.key} skipped: done before the restart\n`));
+      const spared = sparedWhy(input, done, step);
+      if (spared !== undefined) {
+        await ctx.use(tryAppend(files, log, `=== ${step.key} skipped: ${spared}\n`));
+        await ctx.use(done.add(step.args));
         continue;
       }
       const syncOpen = !repairs.sync;

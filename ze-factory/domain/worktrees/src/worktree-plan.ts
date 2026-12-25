@@ -9,6 +9,8 @@ import type {
 import type { MergedMain } from './main-merge.ts';
 import type { ResumeFacts } from './leftover-text.ts';
 import type { StandingOf } from './standing.ts';
+import type { TakeRoom } from './room-pool-take.ts';
+import type { PoolNote } from './room-pool-text.ts';
 import type { LocalBranch, WorktreeAdd } from '@better-effect/zf-ports';
 import { shaOfBase } from './scratch-base.ts';
 import type { ScratchBase } from './scratch-base.ts';
@@ -94,6 +96,7 @@ export type WorktreeMade =
       readonly mergedMain?: MergedMain;
       readonly mainConflicts?: readonly string[];
       readonly aside?: Pruned;
+      readonly room?: PoolNote;
     }
   | {
       readonly kind: 'failed';
@@ -126,6 +129,7 @@ export interface MakeInput {
   readonly instance: string;
   readonly scratch: boolean;
   readonly record: (worktree: WorktreeRecord) => Op<void, StateError>;
+  readonly takeRoom?: TakeRoom | undefined;
   readonly holdHead?: boolean;
   readonly waitsMs?: readonly number[];
 }

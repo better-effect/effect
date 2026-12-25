@@ -15,6 +15,7 @@ import type { DetachedJobsConfig } from './detached-jobs-config.ts';
 import type { ClaimWalkConfig } from './claim-walk-config.ts';
 import type { FinishTailConfig } from './finish-tail-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
+import type { RoomPoolConfig } from './room-pool-config.ts';
 
 export interface HeavyQueueConfig {
   readonly width: number;
@@ -251,6 +252,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly ghBudget?: GhBudgetConfig;
   readonly github?: GithubConfig;
   readonly prepareAhead?: PrepareAheadConfig;
+  readonly roomPool?: RoomPoolConfig;
   readonly orderSpeed?: OrderSpeedConfig;
   readonly flow?: FlowConfig;
   readonly sessionChecks?: SessionChecksConfig;

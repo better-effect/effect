@@ -2,12 +2,18 @@ import { unreachable } from '@better-effect/core';
 import { fakeClock, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { WORK_STATE_NAMES, serialLock, valueOp } from '@better-effect/zf-model';
+import { WORK_STATE_NAMES, attemptGit, serialLock, valueOp } from '@better-effect/zf-model';
 import type { ExecError } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
 import type { PullCheck, QueueState, TrackerComment, WorkState } from '@better-effect/zf-model';
 import { HOOK_FILE } from '@better-effect/zf-worktrees';
-import type { AdoptAsk, AheadTaken, RunStanding } from '@better-effect/zf-worktrees';
+import type {
+  AdoptAsk,
+  AheadTaken,
+  PoolNote,
+  RunStanding,
+  TakeRoom,
+} from '@better-effect/zf-worktrees';
 import { RESULT_SCHEMA } from '../src/result-schema.ts';
 import type { Marker } from '@better-effect/zf-process-rules';
 import {
@@ -1240,6 +1246,35 @@ describe('work-order tree facts: unit tests generated from this BDD description:
     expect(out.kind).toBe('ordered');
     expect('adopt' in b.context).toBe(false);
     expect(b.exec.calls).toHaveLength(4);
+  });
+
+  it('[ADWO-121] a claim with a ready room of the pool runs no install and no build, a room over a changed source file runs only the build, and a room over a changed manifest runs every step (valid, invalid)', async () => {
+    const room: PoolNote = {
+      sha: 'e'.repeat(40),
+      at: '2026-12-24T10:00:00.000Z',
+      modules: 'm',
+      projects: ['packages/core', 'packages/schema'],
+      steps: { 'build-lint': ['packages/core'], 'sync-website': [] },
+    };
+    for (const [changed, count] of [
+      [['packages/schema/src/a.ts'], 0],
+      [['packages/core/src/a.ts'], 1],
+      [['package.json'], 4],
+    ] as const) {
+      const b = bed({ state: 'red' });
+      const git = { ...b.context.git, changedFiles: () => valueOp(changed) };
+      const takeRoom: TakeRoom = ({ add }) =>
+        op('room-given')(async (ctx) => {
+          await ctx.use(attemptGit(b.context.git.addWorktree(add)));
+          b.files.texts.set(`${add.path}/${HOOK_FILE}`, 'hook');
+          return room;
+        });
+      const context: PrepareContext = { ...b.context, git, takeRoom };
+      const out = valueOf(await run(prepareOrder(context, b.claimed)));
+      expect(out.kind).toBe('ordered');
+      expect(METHODS(b).filter((name) => name === 'addWorktree')).toHaveLength(1);
+      expect(b.exec.calls).toHaveLength(count);
+    }
   });
 });
 

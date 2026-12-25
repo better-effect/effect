@@ -57,6 +57,8 @@ import type { ResultWatch } from './loop-results.ts';
 import { newGhNote } from './gh-note.ts';
 import type { GhNoteMemory } from './gh-note.ts';
 import type { AheadMemory } from './ahead-state.ts';
+import { newPoolMemory } from './pool-state.ts';
+import type { PoolMemory } from './pool-state.ts';
 
 export interface ToolEntries {
   readonly otel: string;
@@ -175,6 +177,7 @@ export interface LoopMemory {
   defected: Map<string, string>;
   readonly candidates: CandidateMemory;
   readonly ahead: AheadMemory;
+  readonly pool: PoolMemory;
   readonly startBeat: StartBeatMemory;
   ledger: RunSummary[];
   tick: number;
@@ -275,6 +278,7 @@ export function newMemory(): LoopMemory {
     defected: new Map(),
     candidates: createCandidateMemory(),
     ahead: newAheadMemory(),
+    pool: newPoolMemory(),
     startBeat: {
       fields: undefined,
       gone: false,

@@ -44,6 +44,7 @@ import { claimWalkIn } from './cli-config-claim-walk.ts';
 import { finishTailIn } from './cli-config-tail.ts';
 import { generatorsIn } from './cli-config-generators.ts';
 import { prepareAheadIn } from './cli-config-ahead.ts';
+import { roomPoolIn } from './cli-config-pool.ts';
 import { startChecksIn } from './cli-config-start-checks.ts';
 import { flowIn } from './cli-config-flow.ts';
 import { orderSpeedIn } from './cli-config-order-speed.ts';
@@ -254,6 +255,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...detachedJobsIn(root, problems),
     intake: intakeConfigOf(root, problems),
     ...prepareAheadIn(root, problems),
+    ...roomPoolIn(root, problems),
     ...startChecksIn(root, problems),
     ...orderSpeedIn(root, problems),
     ...flowIn(root, problems),
