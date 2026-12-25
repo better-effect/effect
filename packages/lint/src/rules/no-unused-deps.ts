@@ -1,7 +1,7 @@
 import type { Context, Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, rangeOf, stringTextOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { coreExportOf, coreNames, isFunctionNode } from '../kit/core-ops.ts';
+import { coreBuilderOf, coreNames, isFunctionNode } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -31,7 +31,7 @@ function membersOf(literal: NodeRecord): readonly NodeRecord[] {
 }
 
 function depsLiteralOf(factory: NodeRecord, names: CoreNames): NodeRecord | undefined {
-  if (coreExportOf(factory['callee'], names) !== 'op') return undefined;
+  if (coreBuilderOf(factory['callee'], names) !== 'op') return undefined;
   const typeArguments = factory['typeArguments'] ?? factory['typeParameters'];
   const params = isRecord(typeArguments) ? typeArguments['params'] : undefined;
   const spec: unknown = Array.isArray(params) ? params[0] : undefined;
@@ -108,7 +108,6 @@ export const noUnusedDepsRule: YagniRule = Object.freeze(
           names = coreNames(program);
         },
         CallExpression(node: Node): void {
-          if (names.size === 0) return;
           const call = asRecord(node);
           const factory = call['callee'];
           const args = call['arguments'];
