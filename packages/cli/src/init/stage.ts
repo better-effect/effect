@@ -16,6 +16,4 @@ export interface InitResult {
   readonly lines: readonly string[];
 }
 
-export const runInit = (cwd: string, ports: Ports): Op<InitResult> => {
-  return notImplemented();
-};
+export const runInit: (cwd: string, ports: Ports) => Op<InitResult> = notImplemented;

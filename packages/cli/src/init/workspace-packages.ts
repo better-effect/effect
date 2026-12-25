@@ -3,17 +3,13 @@ import type { Op } from '@better-effect/core';
 import type { Ports } from '../ports.ts';
 import type { WorkspacePackage } from '../types.ts';
 
-export function workspacePatterns(
+export const workspacePatterns: (
   manifest: Readonly<Record<string, unknown>>,
   workspaceText: string | undefined,
-): readonly string[] {
-  return notImplemented();
-}
+) => readonly string[] = notImplemented;
 
-export function readWorkspacePackages(
+export const readWorkspacePackages: (
   cwd: string,
   patterns: readonly string[],
   ports: Ports,
-): Op<readonly WorkspacePackage[]> {
-  return notImplemented();
-}
+) => Op<readonly WorkspacePackage[]> = notImplemented;

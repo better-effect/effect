@@ -16,10 +16,8 @@ export interface UnknownFixContext extends FixContext {
   readonly airlocks: AirlockPlacement;
 }
 
-export function fixUnknownFailure(
+export const fixUnknownFailure: (
   source: string,
   diagnostics: readonly TsDiagnostic[],
   context: UnknownFixContext,
-): FileFix {
-  return notImplemented();
-}
+) => FileFix = notImplemented;

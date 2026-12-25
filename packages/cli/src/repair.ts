@@ -140,9 +140,7 @@ function rewriter(project: ProjectInfo, ports: Ports, changed: Set<string>): Rew
     });
 }
 
-function fixContextOf(project: ProjectInfo, file: string): UnknownFixContext {
-  return notImplemented();
-}
+const fixContextOf: (project: ProjectInfo, file: string) => UnknownFixContext = notImplemented;
 
 function widening(found: FileUses, context: FixContext): (source: string) => string | undefined {
   return (source) => {

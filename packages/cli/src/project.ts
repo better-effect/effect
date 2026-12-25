@@ -26,9 +26,8 @@ const SOURCE_FILE = Object.freeze(/\.(?:ts|tsx|mts|cts)$/);
 const LINT_FILE = Object.freeze(/\.(?:[cm]?[jt]s|[jt]sx)$/);
 const DECLARATION_FILE = Object.freeze(/\.d\.(?:ts|mts|cts)$/);
 
-export const readManifest = (cwd: string, ports: Ports): Op<Readonly<Record<string, unknown>>> => {
-  return notImplemented();
-};
+export const readManifest: (cwd: string, ports: Ports) => Op<Readonly<Record<string, unknown>>> =
+  notImplemented;
 
 export const bundlerEntriesOf = (cwd: string, ports: Ports): Op<readonly string[]> =>
   op('bundlerEntriesOf')(async (ctx): Promise<readonly string[]> => {
@@ -38,14 +37,12 @@ export const bundlerEntriesOf = (cwd: string, ports: Ports): Op<readonly string[
     return entries.kind === 'ok' ? Object.values(entries.value) : [];
   });
 
-export const loadProject = (
+export const loadProject: (
   cwd: string,
   importStyle: ImportStyle,
   ports: Ports,
-  bundlerEntries: readonly string[] = [],
-): Op<ProjectInfo> => {
-  return notImplemented();
-};
+  bundlerEntries?: readonly string[],
+) => Op<ProjectInfo> = notImplemented;
 
 function isSourceFile(name: string): boolean {
   return SOURCE_FILE.test(name) && !DECLARATION_FILE.test(name);
