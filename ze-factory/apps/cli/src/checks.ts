@@ -23,14 +23,14 @@ import type { SessionHost, SessionHostProfile } from '@better-effect/zf-session-
 import { cleanEnvironmentLine, shellLine } from './check-env-lines.ts';
 import { coreChain, ghChain } from './check-core-gh.ts';
 import type { Chain } from './check-core-gh.ts';
-import { telemetryStep } from './telemetry-check.ts';
+import { telemetryRoster, telemetrySkips, telemetryStep } from './telemetry-check.ts';
 import { gateStartLine } from './gate-start-line.ts';
 import type { StartDeps } from '@better-effect/zf-gates';
 
 export type { CheckID, CheckLevel, CheckLine } from './check-line.ts';
 export type { UsableHarness } from './harness-checks.ts';
 export { LOGIN_FIX } from './check-core-gh.ts';
-export { cleanEnvironmentLine, ENV_FIX, SHELL_FIX, shellLine } from './check-env-lines.ts';
+export { cleanEnvironmentLine, SHELL_FIX, shellLine } from './check-env-lines.ts';
 
 export const BASE_REF_FIX = 'git fetch origin, or pass --base-ref with a ref that holds this file';
 export const DIRTY_LINES = 10;
@@ -259,8 +259,9 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
           config: input.config,
           mainClone: input.mainClone,
           dryRun: input.dryRun,
-          roster: harnesses.usable.map((item) => item.harness.displayName),
+          roster: telemetryRoster(harnesses.usable.map((item) => item.harness)),
           known: registry.map((item) => item.displayName),
+          skips: telemetrySkips(registry),
           limit: limits.telemetry,
         },
         deps.exec,

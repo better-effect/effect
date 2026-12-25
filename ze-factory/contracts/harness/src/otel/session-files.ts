@@ -1,3 +1,8 @@
+import { join, resolve } from 'node:path';
+import { homeOf, profileFolderOf } from '@better-effect/zf-model';
+import type { HarnessID } from '@better-effect/zf-model';
+import type { Env } from './target.ts';
+
 export const HEAD_SIZE = 65_536;
 export const SESSION_NAME: Readonly<RegExp> = Object.freeze(/^[\w-]+$/u);
 
@@ -15,7 +20,31 @@ export type SessionDirectory = (
   home: string,
   session: string,
   now: number,
+  root?: string,
 ) => string | undefined;
+
+export function harnessHomeOf(input: {
+  readonly named?: string | undefined;
+  readonly userHome: string;
+  readonly folder: string;
+}): string {
+  const named = (input.named ?? '').trim();
+  return named === '' ? join(input.userHome, input.folder) : named;
+}
+
+export function sessionRootsOf(
+  harness: { readonly id: HarnessID; readonly variable: string; readonly folder: string },
+  env: Env,
+  userHome: string,
+): readonly string[] {
+  const { id, variable, folder } = harness;
+  const homes = [
+    harnessHomeOf({ named: env[variable], userHome, folder }),
+    join(userHome, folder),
+    profileFolderOf(homeOf(env, userHome), id),
+  ];
+  return [...new Set(homes.map((home) => resolve(home, 'sessions')))];
+}
 
 export function directoryIn(text: string): string | undefined {
   const found = DIRECTORY_FIELD.exec(text)?.groups?.['directory'];

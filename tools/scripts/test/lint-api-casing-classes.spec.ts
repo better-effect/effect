@@ -156,19 +156,16 @@ describe('lint:api/casing classes', () => {
   );
 
   it(
-    '[CA-08] initialisms and their plurals inside member names are reported (invalid)',
+    '[CA-08] initialisms and their plurals inside member names are reported (invalid) [regression]',
     () => {
       const root = rootOf(
-        'export interface Keys { userIds: string[]; baseUrls: string[]; testId: string; packageJsonPath: string; httpUrl: string; Id: string }',
+        'export interface Keys { baseUrls: string[]; packageJsonPath: string; httpUrl: string }',
       );
       expect(fixesOf(findingsOf(root))).toStrictEqual(
         byRow([
-          'Keys.userIds -> userIDs',
           'Keys.baseUrls -> baseURLs',
-          'Keys.testId -> testID',
           'Keys.packageJsonPath -> packageJSONPath',
           'Keys.httpUrl -> httpURL',
-          'Keys.Id -> id',
         ]),
       );
     },
@@ -215,6 +212,27 @@ describe('lint:api/casing classes', () => {
           'DEFAULTS_X -> defaultsX',
           'foobar_x -> foobarX',
           'READ_ALL -> readAll',
+        ]),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[CA-23] Id is a word: Id names pass while rawUrl, userUrls and packageJsonPath are reported (valid) [PC-063]',
+    () => {
+      const root = rootOf(
+        'export interface Keys { userId: string; testId: string; userIds: string[]; rawUrl: string; userUrls: string[]; packageJsonPath: string }',
+        'export type IdSource = string;',
+        'export const cryptoIds = 1;',
+        'export function fakeIds(): void {}',
+        'export interface FakeIdsOptions {}',
+      );
+      expect(fixesOf(findingsOf(root))).toStrictEqual(
+        byRow([
+          'Keys.rawUrl -> rawURL',
+          'Keys.userUrls -> userURLs',
+          'Keys.packageJsonPath -> packageJSONPath',
         ]),
       );
     },

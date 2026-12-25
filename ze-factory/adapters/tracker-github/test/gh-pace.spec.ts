@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { ok } from '@better-effect/kernel';
+import { ok, panic } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import type { TrackerError } from '@better-effect/zf-model';
 import type { Exec, ExecInput, ExecOutput } from '@better-effect/zf-ports';
@@ -165,9 +165,9 @@ describe('REST budget pacing: unit tests generated from this BDD description: Gi
       stderr: 'gh: API rate limit exceeded for user ID 1. (HTTP 403)',
     });
     expect(await outcome(rig, rig.port.issue(1))).toBe('rate-limited:none');
-    expect(await outcome(rig, rig.port.issue(1))).toBe('rate-limited:none');
+    expect(await outcome(rig, rig.port.issue(1))).toBe('rate-limited:paused');
     expect(rig.port.may === undefined ? 'none' : await outcome(rig, rig.port.may.issue(1))).toBe(
-      'rate-limited:none',
+      'rate-limited:paused',
     );
     expect(rig.spawned).toHaveLength(1);
   });
@@ -221,6 +221,7 @@ describe('core and graphql budgets apart: unit tests generated from this BDD des
       resetAt: RESET,
       low: true,
       graphqlRemaining: 3742,
+      graphqlResetAt: RESET,
     });
     pace.observe(rate(261), START + 2000, ISSUE);
     expect(pace.budget(START + 2000)?.remaining).toBe(261);
@@ -284,10 +285,66 @@ describe('core and graphql budgets apart: unit tests generated from this BDD des
       resetAt: RESET,
       low: true,
       graphqlRemaining: 3742,
+      graphqlResetAt: RESET,
     });
     const paged = [...GRAPH, '--paginate'];
     const pages = await run(paged, { write: false })({}, { clock: time });
     expect(pages.kind === 'ok' ? pages.value : pages.kind).toBe('{"data":{"page":1}}');
     expect(spawned[2]?.args).toStrictEqual(paged);
+  });
+});
+
+describe('the last calls of a budget: unit tests generated from this BDD description: Given a budget with less than 2 % of its limit left, When calls of the three priorities ask to go, Then the beats, the held items and the writes still go, a normal and a low-value read wait until the reset with the time left and start no gh, the two budgets are judged apart, and every call goes again after the reset', () => {
+  let folder = '';
+
+  beforeEach(() => {
+    folder = mkdtempSync(path.join(tmpdir(), 'ad-gh-first-'));
+  });
+
+  afterEach(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  it('[GHF-01] under the floor only a first call goes, and the wait is the time to the reset (valid)', () => {
+    const pace = ghPace(15);
+    pace.observe(rate(99), START, ISSUE);
+    expect(pace.keptFor('first', ISSUE, START)).toBeUndefined();
+    expect(pace.keptFor('must', ISSUE, START)).toBe(HOUR);
+    expect(pace.keptFor('may', ISSUE, START + 1000)).toBe(HOUR - 1000);
+    expect(pace.keptFor('must', GRAPH, START)).toBeUndefined();
+  });
+
+  it('[GHF-02] at the floor, with no sample or after the reset every call goes (invalid)', () => {
+    const pace = ghPace(15);
+    expect(pace.keptFor('must', ISSUE, START)).toBeUndefined();
+    pace.observe(rate(100), START, ISSUE);
+    expect(pace.keptFor('must', ISSUE, START)).toBeUndefined();
+    pace.observe(rate(1), START, ISSUE);
+    expect(pace.keptFor('must', ISSUE, RESET)).toBeUndefined();
+  });
+
+  it('[GHF-03] a low graphql budget keeps back a normal graphql read and no REST read (valid)', () => {
+    const pace = ghPace(15);
+    pace.observe(rate(5, RESET, 'graphql'), START, GRAPH);
+    expect(pace.keptFor('must', GRAPH, START)).toBe(HOUR);
+    expect(pace.keptFor('first', GRAPH, START)).toBeUndefined();
+    expect(pace.keptFor('must', ISSUE, START)).toBeUndefined();
+  });
+
+  it('[GHF-04] the port sends the first view, the held items and a write, and holds a normal read until the reset (exceptional)', async () => {
+    const rig = rigOf(folder);
+    const { first, heldItems } = rig.port;
+    if (first === undefined || heldItems === undefined) return panic('no first view');
+    const low = { code: 0, stdout: `${head(40)}${ISSUE_JSON}`, stderr: '' };
+    rig.answers.push(low, low, { code: 0, stdout: '', stderr: '' });
+    expect(await outcome(rig, rig.port.issue(1))).toBe('ok');
+    expect(await outcome(rig, rig.port.issue(1))).toBe('rate-limited:budget-low');
+    expect(rig.spawned).toHaveLength(1);
+    expect(await outcome(rig, first.issue(1))).toBe('ok');
+    expect(await outcome(rig, rig.port.deleteRef('claim/red-1'))).toBe('ok');
+    await outcome(rig, heldItems([1]));
+    expect(rig.spawned).toHaveLength(4);
+    rig.clock.now = RESET;
+    expect(await outcome(rig, rig.port.issue(1))).toBe('ok');
   });
 });

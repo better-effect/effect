@@ -20,7 +20,7 @@ const ALL = {
 const HOOKED = { [`${WORKTREE}/${HOOK_FILE}`]: 'hook' };
 const INSTALL = 'pnpm install --frozen-lockfile --prefer-offline';
 const REPAIR = 'pnpm install --lockfile-only --offline --ignore-scripts';
-const BUILD_LINT = 'pnpm nx run-many -t build -p lint';
+const BUILD_LINT = 'pnpm nx run-many -t build -p lint,core';
 const NO_IMPORTER =
   'Error: ERR_PNPM_PACKAGE_MANAGER_NO_IMPORTER\n  pnpm-lock.yaml has no importers["packages/tools/plan-shape"] entry.';
 const OUTDATED =
@@ -39,14 +39,14 @@ function words(exec: { readonly calls: readonly { command: string; args: readonl
 }
 
 describe('prepare repair of the lockfile: unit tests generated from this BDD description: Given a worktree whose branch holds a manifest that the lockfile does not match, When prepareWorktree runs, Then an install that fails with ERR_PNPM_PACKAGE_MANAGER_NO_IMPORTER or ERR_PNPM_OUTDATED_LOCKFILE gets one lockfile-only offline run and one more install, and the later steps go on (ADPR-28, ADPR-29), the repaired lockfile is no change that fails the dirty check, while any other tracked change still fails it (ADPR-30, ADPR-31), a failed repair and a second failed install end the prepare as failed with no loop (ADPR-32, ADPR-33), another install error, the same text in another step and a plain failure are not repaired (ADPR-34, ADPR-35), a stop during the repair ends the run as stopped (ADPR-36), and the repair command runs in the worktree with the environment of the prepare steps and its own time limit (ADPR-37)', () => {
-  it('[ADPR-28] install fails with no importer: the lockfile-only command runs once in the worktree, install runs again and passes, and the other four steps follow (valid)', async () => {
+  it('[ADPR-28] install fails with no importer: the lockfile-only command runs once in the worktree, install runs again and passes, and the other three steps follow (valid)', async () => {
     const exec = scriptedExec({ [INSTALL]: [1, 0] }, { stdout: { [INSTALL]: NO_IMPORTER } });
     const files = memoryFolder(HOOKED);
     const out = valueOf(
       await run(prepareWorktree(exec, files, { ...ALL, signal: stopper().signal })),
     );
     expect(words(exec).slice(0, 3)).toStrictEqual([INSTALL, REPAIR, INSTALL]);
-    expect(exec.calls).toHaveLength(7);
+    expect(exec.calls).toHaveLength(6);
     expect(out.kind).toBe('ready');
     const log = files.texts.get(`${RUN_DIR}/logs/prepare-1.log`) ?? '';
     expect(log).toContain('=== install attempt 1 exit 1');

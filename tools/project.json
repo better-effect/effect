@@ -516,9 +516,11 @@
     },
     "banned-words": {
       "cache": false,
+      "dependsOn": [{ "projects": ["kernel", "core"], "target": "build" }],
       "executor": "nx:run-commands",
       "options": {
-        "command": "nx run tools-banned-words:run"
+        "command": "nx run tools-banned-words:run",
+        "args": "--excludeTaskDependencies --output-style=static"
       }
     },
     "process-docs": {

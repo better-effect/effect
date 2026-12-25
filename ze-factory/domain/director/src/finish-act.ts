@@ -1,18 +1,39 @@
 import { proposal } from './proposal.ts';
+import { settledHandoff } from './change-handoff.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, CORE_LABELS, PR_CAP_CAUSE, holdPolicyOf } from '@better-effect/zf-model';
-import type { EffectKind, HoldScope, ResultEffect, StateError } from '@better-effect/zf-model';
-import { ownershipGate, readLedger, runEffects, releasePlan } from '@better-effect/zf-effects';
-import type { EffectDeps, EffectEnd, PushPlan } from '@better-effect/zf-effects';
+import { attempt, CORE_LABELS, PR_CAP_CAUSE, holdPolicyOf, timedBy } from '@better-effect/zf-model';
+import type {
+  EffectKind,
+  HoldScope,
+  ReleaseReason,
+  ResultEffect,
+  StateError,
+} from '@better-effect/zf-model';
+import {
+  ownerProven,
+  ownershipGate,
+  readLedger,
+  runEffects,
+  releasePlan,
+  settleLinks,
+} from '@better-effect/zf-effects';
+import type {
+  EffectDeps,
+  EffectEnd,
+  Gate,
+  PushPlan,
+  ReleaseOutcome,
+} from '@better-effect/zf-effects';
 import { endingOf, heldOf, roundOrFail } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
 import { cleanBefore, dirtyHandoff } from './finish-clean.ts';
 import { disputePatch } from './finish-dispute-patch.ts';
 import { gates } from './finish-gate-stage.ts';
 import { releaseClaim } from './finish-release.ts';
+import { capEnding, capReached, resultRules } from './finish-rules.ts';
 import { GO } from './finish-stage.ts';
-import { ownerWait, ownerWaitOfCause } from './finish-owner-wait.ts';
+import { limitWait, ownerWait, ownerWaitOfCause } from './finish-owner-wait.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
 import { scratchBasesOf } from './finish-scratch-bases.ts';
 import { RELEASE_REASON_OF } from './finish-state.ts';
@@ -43,9 +64,15 @@ export function lostEnding(
 
 const ownership: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-ownership')(async (ctx) => {
-    const gate = await ctx.use(ownershipGate(a.d, held.run));
+    const beat = a.d.beatOf(held.slot.slot);
+    const deps = { ...a.d, proof: () => beat?.proof?.(), standing: () => beat?.standing?.() };
+    const proven = ownerProven(deps, held.run);
+    const gate: Gate = proven ? { kind: 'verified' } : await ctx.use(ownershipGate(a.d, held.run));
     if (gate.kind === 'lost') return ctx.use(lostEnding(a.d, held, gate.holderState));
-    if (gate.kind === 'verified') return GO;
+    if (gate.kind === 'verified') {
+      await ctx.use(settleLinks(a.d, { slot: held.slot.slot, run: held.run }));
+      return GO;
+    }
     return (
       ownerWait(a, gate) ?? {
         kind: 'ending',
@@ -116,34 +143,36 @@ const sessionPush: Stage = (a, held) =>
     };
   });
 
-function capEnding(): Step {
-  return {
-    kind: 'ending',
-    ending: endingOf({
-      outcome: 'stopped',
-      releaseReason: 'stopped',
-      cause: PR_CAP_CAUSE,
-      keepWorktree: true,
-    }),
-  };
-}
-
 const prCap: Stage = (a, held) =>
-  op<{ errors: StateError }>('finish-pr-cap')(async () => {
-    const { caps, counters } = a.d.state.get();
-    const opensAt = a.result.effects.findIndex((effect) => effect.kind === 'open-pr');
-    const waiting = opensAt >= 0 && opensAt >= held.run.effectsDone;
-    const reached = caps.maxPrs !== null && counters.prsOpened >= caps.maxPrs;
-    return Promise.resolve(waiting && reached ? capEnding() : GO);
+  op<{ errors: StateError }>('finish-pr-cap')(async () =>
+    Promise.resolve(capReached(a, held) ? capEnding() : GO),
+  );
+
+const RELEASED: readonly ReleaseOutcome[] = Object.freeze(['released', 'already']);
+
+function releaseEarly(
+  a: ActInput,
+  held: Held,
+  reason: ReleaseReason,
+): Op<ReleaseOutcome, StateError> {
+  return op<{ errors: StateError }>('finish-release-early')(async (ctx) => {
+    const outcome = await ctx.use(
+      releaseClaim(a.d, held.slot.slot, held.run, reason, dirtyHandoff(a.result.effects)),
+    );
+    if (RELEASED.includes(outcome) && a.r.stopping !== 'now') a.d.early?.start();
+    return outcome;
   });
+}
 
 function effectDeps(a: ActInput, held: Held): EffectDeps {
   const { d } = a;
   return {
     ...d,
-    scratchBases: (run) => scratchBasesOf(d, run),
-    release: (reason) =>
-      releaseClaim(d, held.slot.slot, held.run, reason, dirtyHandoff(a.result.effects)),
+    meter: d.meterOf?.(held.slot.slot),
+    proof: () => d.beatOf(held.slot.slot)?.proof?.(),
+    standing: () => d.beatOf(held.slot.slot)?.standing?.(),
+    scratchBases: (run) => scratchBasesOf(d, run, held.slot.slot),
+    release: (reason) => releaseEarly(a, held, reason),
     beatNow: () => {
       const beat = d.beatOf(held.slot.slot);
       return beat === undefined
@@ -255,6 +284,11 @@ function endOf(
   });
 }
 
+function waitOfEnd(a: ActInput, end: EffectEnd): Step | undefined {
+  if (end.kind === 'kept') return limitWait(a, end);
+  return end.kind === 'failed-no-write' ? ownerWaitOfCause(a, end.cause) : undefined;
+}
+
 const effects: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-effects')(async (ctx) => {
     const plan = releasePlan(a.result.effects, a.d.table, a.result);
@@ -269,19 +303,20 @@ const effects: Stage = (a, held) =>
       }),
     );
     if (end.kind === 'done') return GO;
-    const waiting = end.kind === 'failed-no-write' ? ownerWaitOfCause(a, end.cause) : undefined;
+    const waiting = waitOfEnd(a, end);
     return waiting ?? ctx.use(endOf(a, held, end));
   });
 
-const STAGES: readonly Stage[] = Object.freeze([
-  ownership,
-  sessionPush,
-  prCap,
-  proposal,
-  cleanBefore,
-  disputePatch,
-  gates,
-  effects,
+const STAGES: readonly (readonly [string, Stage])[] = Object.freeze([
+  Object.freeze(['rules', resultRules] as const),
+  Object.freeze(['ownership', ownership] as const),
+  Object.freeze(['session-push', sessionPush] as const),
+  Object.freeze(['pr-cap', prCap] as const),
+  Object.freeze(['proposal', proposal] as const),
+  Object.freeze(['clean-before', cleanBefore] as const),
+  Object.freeze(['dispute-patch', disputePatch] as const),
+  Object.freeze(['gates', gates] as const),
+  Object.freeze(['effects', effects] as const),
 ]);
 
 function closing(a: ActInput, notes: readonly string[]): Op<Step, StateError> {
@@ -328,14 +363,19 @@ function withResultTrace(a: ActInput, ending: Ending): Ending {
   };
 }
 
-export function act(a: ActInput): Op<Step, StateError> {
+export function act(input: ActInput): Op<Step, StateError> {
   return op<{ errors: StateError }>('finish-act')(async (ctx) => {
+    const a = settledHandoff(input);
     const notes: string[] = [];
     let push: PushPlan | undefined;
-    for (const stage of STAGES) {
+    for (const [name, stage] of STAGES) {
       const held = heldOf(a.d, a.r.slot);
       if (held === undefined) return { kind: 'out', value: { kind: 'no-run' } };
-      const step = await ctx.use(stage(push === undefined ? a : { ...a, push }, held));
+      const work = stage(
+        { ...a, notes: [...notes], ...(push === undefined ? {} : { push }) },
+        held,
+      );
+      const step = await ctx.use(timedBy(a.d.meterOf?.(a.r.slot), `finish:${name}`, work));
       if (step.kind === 'ending')
         return { kind: 'ending', ending: withResultTrace(a, step.ending) };
       if (step.kind !== 'go') return step;

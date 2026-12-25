@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { DEFAULT_GH_BUDGET } from '@better-effect/zf-model';
+import { CREATES_MIN, DEFAULT_GH_BUDGET } from '@better-effect/zf-model';
 import { sampleConfig } from '@better-effect/zf-testkit';
 import { decodeConfig } from '../src/cli-config.ts';
 
@@ -15,7 +15,7 @@ function messageOf(patch: Record<string, unknown>): string | undefined {
   return found.kind === 'failure' ? found.error.message : undefined;
 }
 
-describe('config key ghBudget: unit tests generated from this BDD description: Given the text of a config file with or without the key ghBudget, When the start decodes the config, Then a missing key gives no ghBudget field so that the loop takes the code defaults, a full block is kept with no ceiling on a value and the time between saves of the ETag file is one of its keys, a part block gets the defaults for the keys it lacks, a value under its floor or no whole number and a block that is no object are named in one line, and the file of the repository sets the key', () => {
+describe('config key ghBudget: unit tests generated from this BDD description: Given the text of a config file with or without the key ghBudget, When the start decodes the config, Then a missing key gives no ghBudget field so that the loop takes the code defaults, a full block is kept with no ceiling on a value and the time between saves of the ETag file is one of its keys, a part block gets the defaults for the keys it lacks, a budget of creates too small for one operation is refused with the reason, a value under its floor or no whole number and a block that is no object are named in one line, and the file of the repository sets the key', () => {
   it('[AD-CGB-01] a config with no ghBudget key gives no ghBudget field (valid)', () => {
     const text = JSON.stringify(
       Object.fromEntries(Object.entries(sampleConfig()).filter(([key]) => key !== 'ghBudget')),
@@ -31,6 +31,8 @@ describe('config key ghBudget: unit tests generated from this BDD description: G
       shareMs: 900_000_000,
       heldEveryMs: 7,
       etagSaveMs: 800_000_000,
+      writeGapMs: 700_000_000,
+      createsPerHour: 600_000_000,
     };
     expect(budgetOf({ ghBudget: full })).toStrictEqual(full);
     expect(budgetOf({ ghBudget: { cacheEntries: 0 } })).toStrictEqual({
@@ -53,6 +55,9 @@ describe('config key ghBudget: unit tests generated from this BDD description: G
       [{ heldEveryMs: 'often' }, 'ghBudget.heldEveryMs'],
       [{ etagSaveMs: -1 }, 'ghBudget.etagSaveMs'],
       [{ etagSaveMs: 2.5 }, 'ghBudget.etagSaveMs'],
+      [{ writeGapMs: -1 }, 'ghBudget.writeGapMs'],
+      [{ createsPerHour: 1.5 }, 'ghBudget.createsPerHour'],
+      [{ createsPerHour: 'all' }, 'ghBudget.createsPerHour'],
     ];
     for (const [block, name] of bad) {
       expect(messageOf({ ghBudget: block })).toBe(`the config file has no valid ${name}`);
@@ -60,6 +65,15 @@ describe('config key ghBudget: unit tests generated from this BDD description: G
     expect(messageOf({ ghBudget: { cacheEntries: -1, reservePercent: -1 } })).toBe(
       'the config file has no valid ghBudget.cacheEntries, ghBudget.reservePercent',
     );
+  });
+
+  it('[AD-CGB-06] a budget of 1 create is refused with the reason, for a new issue with a parent needs 2, and 0 and 2 are kept (invalid, valid)', () => {
+    expect(messageOf({ ghBudget: { createsPerHour: 1 } })).toBe(
+      'the config file has no valid ghBudget.createsPerHour (use 0 for no limit, or at least 2: a new issue with a parent needs 2 creates)',
+    );
+    for (const createsPerHour of [0, CREATES_MIN]) {
+      expect(budgetOf({ ghBudget: { createsPerHour } })).toMatchObject({ createsPerHour });
+    }
   });
 
   it('[AD-CGB-04] a block that is no object names ghBudget (exceptional)', () => {
@@ -77,6 +91,8 @@ describe('config key ghBudget: unit tests generated from this BDD description: G
       shareMs: 15_000,
       heldEveryMs: 60_000,
       etagSaveMs: 60_000,
+      writeGapMs: 1000,
+      createsPerHour: 400,
     });
   });
 });

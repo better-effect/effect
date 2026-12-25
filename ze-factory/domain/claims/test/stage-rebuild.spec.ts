@@ -6,7 +6,7 @@ import { sampleSnapshot } from '@better-effect/zf-testkit';
 import { err, ok, op, panic } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { PickError } from '@better-effect/tools-pick';
-import type { TrackerError } from '@better-effect/zf-model';
+import { TrackerError } from '@better-effect/zf-model';
 import { sampleIssue } from '@better-effect/zf-testkit';
 import { claimForFreeSlots } from '../src/candidates.ts';
 import {
@@ -476,5 +476,23 @@ describe('issue stage recovery before the worker shortlist', () => {
       comment(2, '2026-12-17T11:00:00Z', 'PLAN GAP: issue=#22'),
     ];
     expect(historyStage(sampleSnapshot({ issue: hotfix, issueComments }))).toBe('green');
+  });
+
+  it('[ADSR-40] a copy that was never sent starts no backoff, and the next pass repairs the PR; an outage starts one (valid, exceptional)', async () => {
+    const r = rebuildRig([redIssue(7)], [pullSnapshot(61, 7)], { 61: [] });
+    const board = boardOf([redIssue(7)], [boardPull(61, 7)]);
+    const unsent = new TrackerError({
+      message: 'low',
+      class: 'rate-limited',
+      status: undefined,
+      write: true,
+      refused: 'budget-low',
+    });
+    const held = portsWith(r, { labelPull: () => async () => Promise.resolve(err(unsent)) });
+    await rebuildStageViews(held, board)({});
+    expect(r.memory.stageFailed.size).toBe(0);
+    expect(r.memory.stageSeen.size).toBe(0);
+    await rebuild(r, board);
+    expect(r.tracker.pullLabelsOf(61)).toStrictEqual(['stage:red']);
   });
 });

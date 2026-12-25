@@ -1,4 +1,4 @@
-import { vendorRulesFromFile } from './models-file.ts';
+import { sameVendorReviewersFromFile, vendorRulesFromFile } from './models-file.ts';
 import { memo } from '@better-effect/cache';
 import { all, map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
@@ -275,5 +275,6 @@ export function trackerSources(): Sources {
       ),
     summary: () => statsLine(cache?.stats() ?? { hits: 0, calls: 0 }),
     vendorRules: (file) => (file === undefined ? [] : vendorRulesFromFile(file)),
+    sameVendorReviewers: (file) => (file === undefined ? [] : sameVendorReviewersFromFile(file)),
   };
 }

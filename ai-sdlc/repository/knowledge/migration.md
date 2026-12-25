@@ -12,7 +12,7 @@ This is the one place for these rules. The planning, plan-review, RED, RED-revie
 
 A PR that edits a file not yet converted converts the whole file in the same PR, so the file passes every rule (the full rule set on changed files). The changed-files full lint is the gate. The conversion counts toward the PR size (its added lines). If it would take the PR over the size limit, the file's dogfood child issue (epic), or else a new conversion issue, is pulled forward and merged first, and the feature issue names it on its `Depends on` line. An open PR that touches an unconverted file its plan does not list converts it too. The planner adds the file without a new plan round ("report a lint plan gap", "add files for a plan gap", ). New files pass every rule from the start and never join `pending`. A spec change is still a RED commit.
 
-To measure the conversion of a file, read `inputs/changed-lint.txt`: the director added an empty line to each existing file of the plan and ran <action>build:changed-lint</action> in a scratch worktree. The check reads the uncommitted tree and lists the findings of each changed file. Compare the file count that it prints with your list: "0 files" reads like a pass.
+To measure the conversion of a file, read `inputs/changed-lint.txt`. It holds the run of <action>build:changed-lint</action> with one empty line added to each existing file of the plan, or it says that the check did not run. When it did not run, ask for it with a `run-target` request: `ai-sdlc/repository/knowledge/checks.md`. The check reads the uncommitted tree and lists the findings of each changed file. Compare the file count that it prints with your list: "0 files" reads like a pass.
 
 ## Convert with our own tools
 
@@ -34,7 +34,7 @@ Every new lint rule or feature lands with a sweep issue under its epic. The swee
 
 - Convert on touch applies to every plan. Mark each touched file that is not converted, and plan its whole conversion.
 - New files follow every rule from the start.
-- Count the conversion in the size estimate. To measure it, read the findings for each file in `inputs/changed-lint.txt`, which the director made with one added line in each existing file of the plan.
+- Count the conversion in the size estimate. To measure it, read the findings for each file in `inputs/changed-lint.txt`. When that file says that the check did not run, read the log of your `run-target` request for `changed-lint`.
 - When the conversion goes over <fact>limits:pr-size</fact>: name the dogfood child of the file on the dependency line instead.
 - Plan each `airlock(...)` and `unwrap(...)` call inside `src/airlocks/**` or the kernel package.
 - Put a touched test file that is not converted in the list of test files.
