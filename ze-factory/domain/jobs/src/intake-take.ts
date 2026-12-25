@@ -39,6 +39,7 @@ export interface TakePorts {
 export interface TakeInput {
   readonly pool: readonly BoardIssue[];
   readonly room: number;
+  readonly mayGoOn?: () => boolean;
 }
 
 export type Verdict =
@@ -181,7 +182,8 @@ function unblocks(issue: BoardIssue): boolean {
   return issue.blocking > 0;
 }
 
-function hasRoom(issue: BoardIssue, walk: Walk, room: number): boolean {
+function hasRoom(issue: BoardIssue, walk: Walk, { room, mayGoOn }: TakeInput): boolean {
+  if (mayGoOn?.() === false) return false;
   if (unblocks(issue)) return true;
   return walk.counted < room && walk.attempts < room * ATTEMPT_FACTOR;
 }
@@ -196,7 +198,7 @@ export function takeIntake(ports: TakePorts, input: TakeInput): Op<IntakeTake> {
   return op('intake-take')(async (ctx): Promise<IntakeTake> => {
     const walk: Walk = { taken: [], deferred: [], skipped: [], attempts: 0, counted: 0 };
     for (const issue of input.pool) {
-      if (!hasRoom(issue, walk, input.room)) continue;
+      if (!hasRoom(issue, walk, input)) continue;
       const why = deferReasonOf(issue);
       if (why !== undefined) {
         walk.deferred.push(deferredOf(issue, why));
