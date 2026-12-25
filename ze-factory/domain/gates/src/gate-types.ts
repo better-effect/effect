@@ -20,6 +20,7 @@ export interface GateCommands {
   readonly preflight: Command;
   readonly planBase: Command;
   readonly frozenPaths: readonly string[];
+  readonly exactJudge?: boolean;
 }
 export interface GateDeps {
   readonly exec: Exec;
