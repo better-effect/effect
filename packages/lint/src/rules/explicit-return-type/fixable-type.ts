@@ -86,8 +86,7 @@ function printedMembers(type: UnionType): readonly Type[] | undefined {
 }
 
 function isNameableUnion(at: Place, type: UnionType): boolean {
-  const members = printedMembers(type);
-  return members !== undefined && members.every((part) => isNameablePart(at, part));
+  return printedMembers(type)?.every((part) => isNameablePart(at, part)) ?? false;
 }
 
 function isNameable(at: Place, type: Type): boolean {
