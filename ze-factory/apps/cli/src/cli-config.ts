@@ -52,6 +52,7 @@ import { profilesIn } from './cli-config-profiles.ts';
 import { detachedJobsIn } from './cli-config-detached.ts';
 import { stageViewsIn } from './cli-config-stage-views.ts';
 import { claimWalkIn } from './cli-config-claim-walk.ts';
+import { claimsIn } from './cli-config-claims.ts';
 import { finishPoolIn } from './cli-config-finish.ts';
 import { gateExecutorIn } from './cli-config-gate-executor.ts';
 import { faultsIn } from './cli-config-faults.ts';
@@ -312,6 +313,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     decide: decideOf(root, problems),
     ...claimWalkIn(root, problems),
     ...stageViewsIn(root, problems),
+    ...claimsIn(root, problems),
     ...finishTailIn(root, problems),
     ...finishPoolIn(root, problems),
     ...faultsIn(root, problems),

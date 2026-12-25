@@ -64,4 +64,43 @@ describe('config key github: unit tests generated from this BDD description: Giv
     await started(STUB_RUN, [...REPLIES, 'go'], { useLogin });
     expect(used).toStrictEqual([github, undefined]);
   });
+
+  it('[AD-CGH-06] an App with a key file or a key variable and the login of its bot is kept (valid)', () => {
+    const ids = { appId: 11, installationId: 22 };
+    const actsFor = { 'runner-app[bot]': 'octo' };
+    for (const key of [{ privateKeyFile: '~/keys/app.pem' }, { privateKeyEnv: 'APP_KEY' }]) {
+      const block = { app: { ...ids, ...key }, actsFor, tokenEnv: 'USER_TOKEN' };
+      expect(githubOf(block)).toStrictEqual(block);
+    }
+    expect(githubOf({ actsFor })).toStrictEqual({ actsFor });
+  });
+
+  it('[AD-CGH-07] an App with a wrong id, no key, two keys, an unknown key or no login of its bot names the key (invalid)', () => {
+    const app = { appId: 11, installationId: 22, privateKeyFile: '/keys/app.pem' };
+    const actsFor = { 'runner-app[bot]': 'octo' };
+    const { privateKeyFile, ...noKey } = app;
+    const bad: readonly [Record<string, unknown>, string][] = [
+      [{ app: { ...app, appId: '11' }, actsFor }, 'github.app.appId'],
+      [{ app: { ...app, installationId: 0 }, actsFor }, 'github.app.installationId'],
+      [{ app: noKey, actsFor }, 'github.app.privateKeyFile'],
+      [{ app: { ...app, privateKeyEnv: 'APP_KEY' }, actsFor }, 'github.app.privateKeyFile'],
+      [{ app: { ...app, privateKeyFile: 'app.pem' }, actsFor }, 'github.app.privateKeyFile'],
+      [{ app: { ...app, key: 'x' }, actsFor }, 'github.app'],
+      [{ app: 5, actsFor }, 'github.app'],
+      [{ app }, 'github.actsFor'],
+      [{ app, actsFor: {} }, 'github.actsFor'],
+      [{ actsFor: { 'runner-app': 'octo' } }, 'github.actsFor'],
+      [{ actsFor: { 'runner-app[bot]': 7 } }, 'github.actsFor'],
+    ];
+    expect(privateKeyFile).toBe('/keys/app.pem');
+    for (const [block, name] of bad) {
+      expect(messageOf(block)).toBe(`the config file has no valid ${name}`);
+    }
+  });
+
+  it('[AD-CGH-08] a key written in place of a file name is refused and is not in the message (exceptional)', () => {
+    const app = { appId: 11, installationId: 22, privateKeyFile: 'KEY TEXT\nsecret' };
+    const message = messageOf({ app, actsFor: { 'runner-app[bot]': 'octo' } });
+    expect(message).toBe('the config file has no valid github.app.privateKeyFile');
+  });
 });

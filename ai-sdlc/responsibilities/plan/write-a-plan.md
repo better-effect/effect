@@ -17,7 +17,7 @@
 - When the issue holds a draft table that says which rule or code covers each case, check each row against the code. To run the rule on a case, send a throwaway spec as the `patch` of a `run-tests` request. The director discards it. Correct each wrong row in the plan, and name the change for plan review.
 - When the issue is not needed, replace the plan with a short conclusion that gives the reason and the decision it rests on. Replace only the plan sections: keep the text of the request and its tables of sources above the conclusion.
 - For each new public name, say in one line why an agent reads it correctly.
-- Plan a break of existing callers as a break. Add no shim.
+- Plan a break of existing callers as a break. Add no shim. A backbone type that takes both shapes is no shim: GREEN removes the old shape in the same PR.
 - When an acceptance criterion contradicts the issue's Out of scope list or another criterion: plan the reworded form, and give the old and the new text in the plan for plan review. Plan review records an agreed rewording; dropping or weakening a criterion needs a question.
 
 </do>

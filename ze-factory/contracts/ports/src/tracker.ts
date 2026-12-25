@@ -13,6 +13,11 @@ export type TrackerMethods = IssueTrackerPort & ClaimRefsPort & PullRequestPort 
 
 export type PauseEnds = Readonly<Record<string, number>>;
 
+export type GhRead = (
+  args: readonly string[],
+  options: { readonly timeoutMs: number; readonly pageRows?: number },
+) => Op<string, TrackerError>;
+
 export interface TrackerPacing {
   readonly may?: TrackerMethods;
   readonly first?: TrackerMethods;
@@ -28,6 +33,7 @@ export interface TrackerPacing {
   ) => Op<HeldItems, TrackerError>;
   readonly prefetch?: (numbers: readonly number[], options?: ItemsOptions) => Op<void>;
   readonly flush?: () => void;
+  readonly ghRead?: GhRead;
   readonly pausedUntil?: () => PauseEnds;
   readonly pauseUntil?: (ends: PauseEnds) => void;
   readonly ciRuns?: CiRunsPort;
@@ -48,6 +54,7 @@ const PACING_KEYS: readonly string[] = Object.freeze([
   'heldItems',
   'prefetch',
   'flush',
+  'ghRead',
   'pausedUntil',
   'pauseUntil',
   'ciRuns',
