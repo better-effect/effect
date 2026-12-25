@@ -41,6 +41,7 @@ export const DEFAULT_POLL_MS = 500;
 export const DEFAULT_BEAT_MS = 30_000;
 const DEFAULT_SHORT_WIDTH = 1;
 const DEFAULT_LONG_GATES: readonly string[] = Object.freeze(['preflight']);
+const GROUPS: readonly HeavyGroup[] = Object.freeze(['long', 'short', 'prepare']);
 export const NO_LANE = -1;
 const LIFE_RADIX = 36;
 
@@ -79,6 +80,13 @@ export interface HeavyQueueOptions {
 export type Queued<A> =
   | { readonly kind: 'ran'; readonly value: A; readonly waitMs: number; readonly runMs: number }
   | { readonly kind: 'dropped' };
+export interface GroupDepth {
+  readonly group: HeavyGroup;
+  readonly width: number;
+  readonly running: number;
+  readonly waiting: number;
+  readonly oldestMs: number;
+}
 export interface HeavyQueue {
   readonly run: <A, E>(
     request: HeavyRequest,
@@ -87,6 +95,7 @@ export interface HeavyQueue {
   ) => Op<Queued<A>, E>;
   readonly waitingSince: (slot: string) => number | undefined;
   readonly spare?: (group: HeavyGroup) => boolean;
+  readonly depths?: () => readonly GroupDepth[];
 }
 
 type Take =
@@ -159,7 +168,9 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   const busyIn = (group: HeavyGroup): number =>
     runningIn(state, group) + claimsIn(state, group).length;
 
+  let shortNow = groups.widths.short;
   const noted = (width: ShortWidth, view: WidthView, now: number): number => {
+    shortNow = width.lanes;
     const waiting = state.waiting.filter(({ group }) => group === 'short').length;
     const detail = note.told(width, view, { now, waiting });
     if (detail !== undefined) log.event({ event: 'heavy-width', detail });
@@ -380,7 +391,20 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     turns.wake();
   };
 
+  const depthOf = (group: HeavyGroup): GroupDepth => {
+    const waiting = state.waiting.filter((job) => job.group === group);
+    const now = clock.now();
+    return {
+      group,
+      width: group === 'short' ? shortNow : groups.widths[group],
+      running: runningIn(state, group),
+      waiting: waiting.length,
+      oldestMs: Math.max(0, ...waiting.map((job) => now - job.queuedAt)),
+    };
+  };
+
   return {
+    depths: () => GROUPS.map(depthOf),
     waitingSince: (slot) => waitingSinceOf(state, slot),
     spare: (asked) => {
       const group = asked === 'prepare' ? groups.prepareGroup : asked;

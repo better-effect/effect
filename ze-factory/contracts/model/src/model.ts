@@ -373,6 +373,8 @@ export interface Flags {
   readonly json?: boolean;
   readonly otlp?: boolean;
   readonly otlpFile?: string;
+  readonly otlpAll?: boolean;
+  readonly otel?: boolean;
   readonly first: readonly number[];
   readonly only: readonly number[] | undefined;
   readonly states: readonly WorkState[] | undefined;

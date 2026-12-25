@@ -165,4 +165,31 @@ describe('event log schema: unit tests generated from this BDD description: Give
     expect(eventProblems({ ...event, detail })).toStrictEqual([]);
     expect(eventProblems({ ...event, detail: { ...detail, savedMs: undefined } })).toHaveLength(1);
   });
+
+  it('[EVL-14] the events of the times and of the gauges take their fields, an old op-times line with no places is still right, and a missing count is a problem (valid, invalid)', () => {
+    const lineOf = (event: string, detail: Readonly<Record<string, unknown>>) => ({
+      at: AT,
+      v: EVENT_VERSION,
+      event,
+      detail,
+    });
+    const times = { totalMs: 5, steps: { a: 5 }, from: 1, spans: [['a', 0, 5]] };
+    const good = [
+      lineOf('op-times', { totalMs: 5, steps: { a: 5 } }),
+      lineOf('op-times', times),
+      lineOf('tick-times', { ...times, tick: 3 }),
+      lineOf('claim-times', { ...times, claimed: 0 }),
+      lineOf('start-timing', { step: 'slots-open', ms: 4 }),
+      lineOf('start-timing', { step: 'first-claim', ms: 4, from: 1, issue: 7 }),
+      lineOf('loop-blocked', { ms: 300, from: 1, more: 0 }),
+      lineOf('call-times', { from: 1, calls: [['git.fetch', 0, 5]], dropped: 0 }),
+      lineOf('op-counts', { ops: 2, names: 1, top: [['a', 2, 0.1]] }),
+      lineOf('otel-started', { sample: 1, minSpanMs: 20 }),
+      lineOf('otel-spans', { made: 1, sent: 1, failed: 0, dropped: 0, queued: 0 }),
+    ];
+    for (const line of good) expect(eventProblems(line)).toStrictEqual([]);
+    expect(eventProblems(lineOf('tick-times', times))).toHaveLength(1);
+    expect(eventProblems(lineOf('otel-spans', { made: 1 }))).toHaveLength(4);
+    expect(eventProblems(lineOf('gauges', {}))).toHaveLength(6);
+  });
 });

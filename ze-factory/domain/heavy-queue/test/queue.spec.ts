@@ -845,4 +845,28 @@ describe('heavy queue: unit tests generated from this BDD description: Given a h
     const rig = spareRig(0.75, () => panic(new Error('no load')));
     expect(rig.queue.spare?.('short')).toBe(false);
   });
+
+  it('[HVQ-93] the depths name each group with its width, its running and its waiting jobs and the age of the oldest one (valid)', async () => {
+    const rig = spareRig(0, () => 0);
+    expect(rig.queue.depths?.()).toStrictEqual(
+      ['long', 'short', 'prepare'].map((group) => ({
+        group,
+        width: group === 'prepare' ? 0 : 1,
+        running: 0,
+        waiting: 0,
+        oldestMs: 0,
+      })),
+    );
+    const first = run(rig.queue.run(prepareRequest('one'), NEVER, rig.sleeping(1000)));
+    await rig.clock.advance(0);
+    const second = run(rig.queue.run(prepareRequest('two'), NEVER, rig.sleeping(1)));
+    await rig.clock.advance(400);
+    const busy = rig.queue.depths?.().filter((depth) => depth.running + depth.waiting > 0);
+    expect(busy).toHaveLength(1);
+    expect(busy?.[0]).toMatchObject({ running: 1, waiting: 1, oldestMs: 400 });
+    await rig.clock.advance(1000);
+    await rig.clock.advance(POLL);
+    await rig.clock.advance(1);
+    expect([(await first).kind, (await second).kind]).toStrictEqual(['ok', 'ok']);
+  });
 });

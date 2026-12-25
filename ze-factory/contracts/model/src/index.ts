@@ -141,6 +141,19 @@ export type {
 } from './session-check.ts';
 export { DEFAULT_FLOW } from './flow-config.ts';
 export type { FlowConfig } from './flow-config.ts';
+export { DEFAULT_GAUGES, DEFAULT_OTEL, tracesURLOf } from './otel-config.ts';
+export type { GaugesConfig, OtelConfig } from './otel-config.ts';
+export { childIDOf, otherTraceOf, runTraceOf } from './trace-ids.ts';
+export type { TraceIDs } from './trace-ids.ts';
+export {
+  attributesOfSpan,
+  gateOfLabel,
+  OUTCOME_COLUMNS,
+  programOfLabel,
+  stepNameOf,
+  wordOr,
+} from './span-attributes.ts';
+export type { RawAttributes, SpanAttributes, SpanValue } from './span-attributes.ts';
 export { DEFAULT_CHANGE_FEED } from './change-feed-config.ts';
 export type { ChangeFeedConfig } from './change-feed-config.ts';
 export { DEFAULT_STALL, DEFAULT_UNBLOCK } from './stall-config.ts';
@@ -473,8 +486,8 @@ export {
   text,
   whole,
 } from './schema-kit.ts';
-export { opMeter, timedBy } from './op-times.ts';
-export type { OpMeter } from './op-times.ts';
+export { insideBy, opMeter, opTimesOf, STEP_SPANS_MAX, timedBy } from './op-times.ts';
+export type { OpMeter, OpTimes, TimedSpan } from './op-times.ts';
 export { attemptGit, serialLock } from './serial-lock.ts';
 export type { Attempt, SerialLock } from './serial-lock.ts';
 export { sameSha } from './sha.ts';

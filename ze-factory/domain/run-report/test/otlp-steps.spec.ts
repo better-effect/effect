@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
-import { runTraceOf } from '../src/otlp-ids.ts';
-import { addSteps } from '../src/otlp-steps.ts';
+import { runTraceOf } from '@better-effect/zf-model';
+import { addPlaced, addSteps } from '../src/otlp-steps.ts';
 import { traceDraft } from '../src/otlp-trace.ts';
 import type { SpanRecord } from '../src/otlp-trace.ts';
 import { RUN } from './support/activity.ts';
@@ -73,5 +73,37 @@ describe('the steps of an operation: unit tests generated from this BDD descript
       ['send', 1000, 1500],
     ]);
     expect(spans[0]?.parentID).toBe('op');
+  });
+
+  it('[OTS-09] steps with a place of their own keep it, hang under the step that held them and are not approximate (valid)', () => {
+    const draft = traceDraft(IDS);
+    const row = (step: string, from: number, to: number) => ({ step, from, to });
+    addPlaced(
+      draft,
+      { from: 1000, to: 1100, id: 'op' },
+      [
+        row('order:tree', 1010, 1050),
+        row('warm', 1000, 1030),
+        row('order', 1005, 1060),
+        row('result-wait', 990, 1000),
+        row('a sentence', 1000, 1100),
+        row('send', 1060, 1060),
+      ],
+      'op',
+    );
+    const spans = draft.spans();
+    expect(rowsOf(spans)).toStrictEqual([
+      ['result-wait', 990, 1000],
+      ['warm', 1000, 1030],
+      ['order', 1005, 1060],
+      ['order:tree', 1010, 1050],
+    ]);
+    expect(spans.map((span) => span.parentID)).toStrictEqual([
+      IDS.rootID,
+      'op',
+      'op',
+      spans[2]?.spanID,
+    ]);
+    expect(spans.every((span) => span.attributes['approx'] === undefined)).toBe(true);
   });
 });
