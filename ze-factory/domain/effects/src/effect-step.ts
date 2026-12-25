@@ -20,15 +20,13 @@ import { guardOf } from './effect-guard.ts';
 import { intentSignOf, keptEnd, signatureOf } from './effect-applied.ts';
 import { bodySigOf } from './effect-normalize.ts';
 import { prepare } from './effect-prepare.ts';
-import { filedOf, LINK_ACTION, linkParent } from './effect-parent.ts';
-import { lookBack, retryLine, writeRetrying } from './effect-retry.ts';
-import type { Looked, Written } from './effect-retry.ts';
+import { retryLine, writeRetrying } from './effect-retry.ts';
 import type { EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
+import { readBack } from './effect-back.ts';
 import { followOn } from './effect-follow.ts';
 import { pushProblem } from './effect-push-plan.ts';
 import { CONTENT_REFUSED_WORD } from './git-words.ts';
 
-const READ_BACK = 'read-back';
 const GUARDED_MARKERS: readonly string[] = Object.freeze([
   'verdict-approved',
   'verdict-changes-requested',
@@ -214,10 +212,9 @@ function refusedWrite(s: Step, detail: string | undefined): Op<EffectEnd, StateE
 function usedUp(
   s: Step,
   used: { readonly cls: FailureClass; readonly attempts: number; readonly detail?: string },
-  action: string,
 ): Op<EffectEnd, StateError> {
   const { cls, detail } = used;
-  const retry = retryLine(cls, action, used.attempts, s.d.budgets[cls]);
+  const retry = retryLine(cls, s.effect.kind, used.attempts, s.d.budgets[cls]);
   const more = detailed(detail);
   return op<{ errors: StateError }>('effect-used-up')(async (ctx) => {
     if (BLOCKED.includes(cls))
@@ -264,49 +261,6 @@ function contentBlocked(s: Step, why: string): Op<EffectEnd> {
   });
 }
 
-function unwritten(
-  s: Step,
-  done: Exclude<Written, { kind: 'ok' }>,
-  action: string,
-): Op<EffectEnd, StateError> {
-  return op<{ errors: StateError }>('effect-unwritten')(async (ctx) => {
-    switch (done.kind) {
-      case 'lost':
-        return { kind: 'ownership-lost', index: s.index, holderState: done.holderState };
-      case 'defect':
-        return failedEnd(s.index, done.cause);
-      case 'content-refused':
-        return ctx.use(contentBlocked(s, done.why));
-      case 'used-up':
-        return ctx.use(usedUp(s, done, action));
-      default:
-        return done satisfies never;
-    }
-  });
-}
-
-function parentStep(
-  s: Step,
-  job: WriteJob,
-  receipt: Receipt,
-  isRecorded: boolean,
-): Op<EffectEnd | undefined, StateError> {
-  return op<{ errors: StateError }>('effect-parent-step')(async (ctx) => {
-    const { effect, index, d } = s;
-    const child = receipt.issue;
-    if (effect.kind !== 'file-issue' || effect.parent === undefined || child === undefined) {
-      return undefined;
-    }
-    if (!isRecorded) {
-      const at = isoOf(d.clock.now());
-      const filed: LedgerEntry = { index, phase: 'filed', kind: effect.kind, at, receipt };
-      await ctx.use(appendLedger(d.files, s.i.run.runDir, filed));
-    }
-    const linked = await ctx.use(linkParent(job, { parent: effect.parent, child }));
-    return linked.kind === 'ok' ? undefined : ctx.use(unwritten(s, linked, LINK_ACTION));
-  });
-}
-
 function givenOf(s: Step): ResultEffect {
   return s.i.result.effects[s.index] ?? s.effect;
 }
@@ -340,9 +294,12 @@ function writeStep(
       }),
     );
     const done = await ctx.use(writeRetrying(job, `${effect.kind}-${String(index)}`));
-    if (done.kind !== 'ok') return ctx.use(unwritten(s, done, effect.kind));
-    const unlinked = await ctx.use(parentStep(s, job, done.receipt, false));
-    if (unlinked !== undefined) return unlinked;
+    if (done.kind === 'lost') {
+      return { kind: 'ownership-lost', index, holderState: done.holderState };
+    }
+    if (done.kind === 'defect') return failedEnd(index, done.cause);
+    if (done.kind === 'content-refused') return ctx.use(contentBlocked(s, done.why));
+    if (done.kind === 'used-up') return ctx.use(usedUp(s, done));
     await ctx.use(
       appendLedger(d.files, i.run.runDir, {
         index,
@@ -398,23 +355,17 @@ export function landedEntry(s: Step, receipt: Receipt, fresh: boolean): Op<void,
   });
 }
 
-function afterIntent(s: Step, job: WriteJob): Op<Stop | 'open', StateError> {
+function afterIntent(s: Step, job: WriteJob, wrote: boolean): Op<Stop | 'open', StateError> {
   return op<{ errors: StateError }>('effect-after-intent')(async (ctx) => {
-    if (!entryFor(s.ledger, s.index).intent) return 'open';
-    const filed = filedOf(s.ledger, s.index);
+    if (!wrote) return 'open';
     const signed = intentSignOf(s.ledger, s.index);
     if (signed !== undefined && signed !== (await ctx.use(signatureOf(s.d, s.i, givenOf(s))))) {
       return { end: keptEnd(s.index) };
     }
-    const looked: Looked =
-      filed === undefined ? await ctx.use(lookBack(job)) : { kind: 'read', receipt: filed.receipt };
-    if (looked.kind === 'used-up') return { end: await ctx.use(unwritten(s, looked, READ_BACK)) };
-    const landed = looked.receipt;
-    if (landed === undefined) return 'open';
-    const unlinked = await ctx.use(parentStep(s, job, landed, filed !== undefined));
-    if (unlinked !== undefined) return { end: unlinked };
-    await ctx.use(landedEntry(s, landed, true));
-    await ctx.use(followOn(job, landed));
+    const back = await ctx.use(attempt(readBack(job)));
+    if (back.kind !== 'ok' || back.value === undefined) return 'open';
+    await ctx.use(landedEntry(s, back.value, true));
+    await ctx.use(followOn(job, back.value));
     return undefined;
   });
 }
@@ -472,7 +423,7 @@ export function oneEffect(s: Step, first: { guarded: boolean }): Op<Stop, StateE
     const t: Step = { ...s, effect: prepared.effect };
     const signed = [bodySigOf(raw), bodySigOf(body), ...bodySigsIn(s.ledger, s.index)];
     const job = jobOf(t, g, body, refs, signed);
-    const resumed = await ctx.use(afterIntent(s, job));
+    const resumed = await ctx.use(afterIntent(s, job, mine.intent));
     if (resumed !== 'open') return resumed;
     if (prepared.notes.length > 0) {
       s.d.log.event({

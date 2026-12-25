@@ -15,7 +15,7 @@ export interface Receipt {
 }
 export interface LedgerEntry {
   readonly index: number;
-  readonly phase: 'intent' | 'filed' | 'done';
+  readonly phase: 'intent' | 'done';
   readonly kind: string;
   readonly at: string;
   readonly receipt: Receipt;
@@ -24,7 +24,6 @@ export interface LedgerEntry {
 }
 
 export const LEDGER_FILE = 'effects.jsonl';
-const PHASES: readonly LedgerEntry['phase'][] = Object.freeze(['intent', 'filed', 'done']);
 
 function receiptOf(raw: unknown): Receipt {
   if (!isRecord(raw)) return {};
@@ -39,19 +38,14 @@ function receiptOf(raw: unknown): Receipt {
   };
 }
 
-function phaseOf(row: Readonly<Record<string, unknown>>): LedgerEntry['phase'] | undefined {
-  return PHASES.find((name) => name === row['phase']);
-}
-
 function entryOf(line: string): LedgerEntry | undefined {
   const parsed = parseJson(line);
   if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
-  const { index, kind, at, sig, bodySig } = parsed.value;
-  const phase = phaseOf(parsed.value);
+  const { index, phase, kind, at, sig, bodySig } = parsed.value;
   if (typeof index !== 'number' || typeof kind !== 'string' || typeof at !== 'string') {
     return undefined;
   }
-  if (phase === undefined) return undefined;
+  if (phase !== 'intent' && phase !== 'done') return undefined;
   return {
     index,
     phase,
