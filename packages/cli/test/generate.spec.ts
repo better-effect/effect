@@ -28,7 +28,6 @@ import { NamedError } from '@better-effect/core';
 import { wire } from '@better-effect/wire';
 import { UnknownFailure } from './airlocks/unknown.ts';
 import { lambdaHandler } from './airlocks/lambda.ts';
-import { runMain } from './airlocks/main.ts';
 import { flip } from './src/migrated/flip.ts';
 import { parseDurationMs } from './src/migrated/duration.ts';
 import { consoleLogger } from './src/migrated/log.ts';
@@ -78,8 +77,6 @@ const lambda = {
   defect: await settled(defectHandler(event, context(1000))),
   hang: await Promise.race([settled(hangHandler(event, context(60))), sleep(3000).then(() => 'stuck')]),
 };
-
-void runMain;
 
 process.stdout.write(JSON.stringify({
   unknown: { tag: unknown.name, isError: unknown instanceof Error, sameCause: unknown.cause === thrown },
