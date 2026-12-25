@@ -90,6 +90,7 @@ function boardPullOf(pull: PullSnapshot): PullRequest {
     body: pull.body,
     trusted: true,
     sameRepository: true,
+    updatedAt: AT,
   };
 }
 

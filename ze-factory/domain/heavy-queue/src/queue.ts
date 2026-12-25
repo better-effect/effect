@@ -29,6 +29,7 @@ import {
 import { turnWake } from './queue-wake.ts';
 import { followWindow } from './queue-follow.ts';
 import { DEFAULT_SEQUENCE_GAP_MS, sequences } from './queue-sequence.ts';
+import { LOAD_RENEW_MS, shortWidthOf } from './queue-width.ts';
 import { NO_START, heldDetail, holdOf } from './queue-guard.ts';
 import type { GuardRule } from './queue-guard.ts';
 import type { HeavyGroup, HeavyJob, HeavyRequest, HeavyResult } from './queue-state.ts';
@@ -49,6 +50,8 @@ export interface HeavyQueueDeps {
   readonly pid: number;
   readonly home: string;
   readonly load?: () => number;
+  readonly cores?: number;
+  readonly freeMemory?: () => number;
 }
 export interface HeavyQueueOptions {
   readonly width: number;
@@ -63,6 +66,10 @@ export interface HeavyQueueOptions {
   readonly followWindowMs?: number;
   readonly sequenceGapMs?: number;
   readonly maxPassed?: number;
+  readonly shortByCores?: {
+    readonly loadPerCore: number;
+    readonly minFreeMemoryPercent: number;
+  };
 }
 export type Queued<A> =
   | { readonly kind: 'ran'; readonly value: A; readonly waitMs: number; readonly runMs: number }
@@ -123,7 +130,6 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     return request.kind === 'prepare' ? groups.prepareGroup : 'short';
   };
   const lanesOf = (group: HeavyGroup): HeavyLanes => groups.lanes[group];
-  const widthOf = (group: HeavyGroup): number => groups.widths[group];
   const poll = options.pollMs ?? DEFAULT_POLL_MS;
   const beat = options.beatMs ?? DEFAULT_BEAT_MS;
   let state = emptyQueue(options.maxPassed);
@@ -142,6 +148,33 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     staggerMs: options.staggerMs ?? 0,
     load: deps.load,
   };
+
+  const shortStarts = new Map<number, number>();
+  const busyIn = (group: HeavyGroup): number =>
+    runningIn(state, group) + claimsIn(state, group).length;
+
+  const shortByCores = (): number => {
+    const floor = groups.widths.short;
+    const { shortByCores: byCores } = options;
+    const { cores, load, freeMemory } = deps;
+    if (byCores === undefined || cores === undefined || load === undefined) return floor;
+    const now = clock.now();
+    const read = settleSync(() => ({ load: load(), freeMemory: freeMemory?.() ?? 1 }));
+    if (read.kind !== 'ok') return floor;
+    const started = [...shortStarts.values()].filter((at) => now - at < LOAD_RENEW_MS).length;
+    return shortWidthOf(
+      { cores, floor, ...byCores },
+      {
+        running: busyIn('short'),
+        young: started + claimsIn(state, 'short').length,
+        others: busyIn('long') + busyIn('prepare'),
+        ...read.value,
+      },
+    );
+  };
+
+  const widthOf = (group: HeavyGroup): number =>
+    group === 'short' ? shortByCores() : groups.widths[group];
 
   const loadIsLow = (): boolean => {
     const { load, loadLimit } = rule;
@@ -197,10 +230,15 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     const wanted = reruns.map((other) => other.slot);
     windows.keep(job.group, unusedOf(job.group), now, wanted);
     if (job.group === 'long' && job.follows !== true) lastLongStart = now;
+    if (job.group === 'short') shortStarts.set(job.id, now);
+    const lanes =
+      job.group === 'short' && options.shortByCores !== undefined
+        ? { lanes: widthOf('short') }
+        : {};
     emit(
       job,
       'heavy-started',
-      startedDetail(latest, { waitMs: now - job.queuedAt, lane: taken.lane }),
+      startedDetail(latest, { waitMs: now - job.queuedAt, lane: taken.lane, ...lanes }),
     );
     return { kind: 'turn', taken };
   };
@@ -321,6 +359,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     result: HeavyResult,
   ): Promise<void> => {
     state = end(state, job.id);
+    shortStarts.delete(job.id);
     const now = clock.now();
     emit(job, 'heavy-ended', endedDetail(job, startedAt - job.queuedAt, now - startedAt, result));
     await run(taken.release());
@@ -336,10 +375,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
       const group = asked === 'prepare' ? groups.prepareGroup : asked;
       return (
         !hasWaiting(state, group) &&
-        runningIn(state, group) +
-          claimsIn(state, group).length +
-          windows.count(group, clock.now()) <
-          widthOf(group) &&
+        busyIn(group) + windows.count(group, clock.now()) < widthOf(group) &&
         loadIsLow()
       );
     },

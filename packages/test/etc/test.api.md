@@ -8,6 +8,7 @@ import { DEFAULT_FAKE_CLOCK_START } from '@better-effect/kernel';
 import { FakeClock } from '@better-effect/kernel';
 import { fakeClock } from '@better-effect/kernel';
 import { FakeClockOptions } from '@better-effect/kernel';
+import type { IdSource } from '@better-effect/core';
 import type { NameOf } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 
@@ -26,6 +27,15 @@ export { FakeClock }
 export { fakeClock }
 
 export { FakeClockOptions }
+
+// @public
+export function fakeIds(options: FakeIdsOptions): IdSource;
+
+// @public
+export interface FakeIdsOptions {
+    // (undocumented)
+    readonly seed: number;
+}
 
 // (No @packageDocumentation comment for this package)
 

@@ -1,6 +1,11 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
-import { CORE_LABELS, TEAM_STOP_READ_EVERY_MS, holdPolicyOf } from '@better-effect/zf-model';
+import {
+  CORE_LABELS,
+  NO_LIMIT,
+  TEAM_STOP_READ_EVERY_MS,
+  holdPolicyOf,
+} from '@better-effect/zf-model';
 import type {
   StateError,
   DirectorState,
@@ -171,13 +176,19 @@ export function applyStop(
   });
 }
 
+function tripText(ports: StopPorts, slot: SlotRecord): string {
+  return ports.slotInRow === NO_LIMIT
+    ? `the model failure ${slot.repeatedCause ?? 'unrecognized'} came back with no good run between`
+    : `${String(ports.slotInRow)} model failures in a row`;
+}
+
 function tellTripped(ports: StopPorts, slot: SlotRecord): Op<string> {
   return op('stop-tell-tripped')(async (ctx) => {
     const record = holdsOf(ports.state.get()).find(
       (each) => each.scope === `slot:${slot.slot}` && each.cause === 'model-failures',
     );
     const until = record === undefined ? 'its wait' : record.nextProbeAt;
-    const line = `${slot.slot}: ${String(ports.slotInRow)} model failures in a row. The slot rests until ${until}.`;
+    const line = `${slot.slot}: ${tripText(ports, slot)}. The slot rests until ${until}.`;
     await ctx.use(
       settle(ports.core.label(slot.slot, { [CORE_LABELS.summary]: 'parked: model-failures' })),
     );
@@ -209,7 +220,7 @@ export function checkBreakers(
         parkSlot(ports.state, {
           slot: slot.slot,
           cause: 'model-failures',
-          evidence: `${String(ports.slotInRow)} model failures in a row`,
+          evidence: tripText(ports, slot),
           now: input.now,
           policy: holdPolicyOf(ports.breakers, scope, 'model-failures'),
         }),

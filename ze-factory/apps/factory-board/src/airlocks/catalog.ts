@@ -54,6 +54,10 @@ function readSetup(): Op<Setup, BoardError> {
         ? fileURLToPath(new URL(`../../../../../${modelsFile}`, import.meta.url))
         : undefined,
     );
+    const decide = config['decide'];
+    const top =
+      isRecord(decide) && decide['quorum'] === 'top-models' ? models.topModels : undefined;
+    const { vendors, reviewers } = models;
     const entries = await Promise.all(
       [
         ...STAGE_ORDER,
@@ -81,7 +85,12 @@ function readSetup(): Op<Setup, BoardError> {
         return [name, rules] as const;
       }),
     );
-    return { routes: Object.fromEntries(entries), ...models };
+    return {
+      routes: Object.fromEntries(entries),
+      vendors,
+      reviewers,
+      ...(top === undefined ? {} : { topModels: top }),
+    };
   });
 }
 
@@ -107,7 +116,9 @@ export function workspaceReader(): Op<ReadWorkspace, BoardError> {
   })(async () => {
     const setup = await run(readSetup());
     const routes = setup.kind === 'ok' ? setup.value.routes : {};
-    const { vendors, reviewers } = setup.kind === 'ok' ? setup.value : modelsSetupOf(undefined);
+    const { vendors, reviewers, topModels } =
+      setup.kind === 'ok' ? setup.value : modelsSetupOf(undefined);
+    const topPart = topModels === undefined ? {} : { topModels };
     const load = async () => {
       const ports = trackerSources();
       const result = await run(ports.board(BOARD_CONFIG.repo));
@@ -122,6 +133,7 @@ export function workspaceReader(): Op<ReadWorkspace, BoardError> {
           states: [...WORK_STATES, 'decide'],
           vendorRules: vendors,
           sameVendorReviewer: reviewers.includes(vendorOf(model, vendors)),
+          ...topPart,
         }));
 
         const report = await run(pickReport(board, workers ? { details, workers } : undefined));
@@ -187,6 +199,7 @@ export function workspaceReader(): Op<ReadWorkspace, BoardError> {
         states: [...WORK_STATES, 'decide'],
         vendorRules: vendors,
         sameVendorReviewer: reviewers.includes(vendorOf(model, vendors)),
+        ...topPart,
       };
       if (preview) {
         const items = candidates(data.board, profile)

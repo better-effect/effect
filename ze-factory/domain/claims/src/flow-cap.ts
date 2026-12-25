@@ -112,7 +112,10 @@ export function flowWalk(line: Pick, flow: FlowState): FlowCheck {
 }
 
 export function latestFirst(lines: readonly Pick[], flow: FlowState): readonly Pick[] {
-  return atMaxPrs(flow.load, flow.started, flow.config) ? latestStageFirst(lines) : lines;
+  if (atMaxPrs(flow.load, flow.started, flow.config)) return latestStageFirst(lines);
+  if (flow.config.latestFirst !== true) return lines;
+  const isOpen = (line: Pick): boolean => line.pull !== undefined || line.hint === OWN_HINT;
+  return [...latestStageFirst(lines.filter(isOpen)), ...lines.filter((line) => !isOpen(line))];
 }
 
 export function startsPr(line: Pick): boolean {

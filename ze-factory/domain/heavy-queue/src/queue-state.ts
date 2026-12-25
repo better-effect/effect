@@ -13,6 +13,7 @@ export interface HeavyRequest {
   readonly gate?: string;
   readonly follows?: boolean;
   readonly background?: boolean;
+  readonly beside?: boolean;
   readonly sequence?: object;
   readonly claimedAt?: number;
 }
@@ -147,12 +148,17 @@ function startable(
     const kept = reserved.filter((slot) => slot !== own && !used.has(slot)).length;
     return width - busy.length - chosen.length - (isOverdue(state, job) ? 0 : kept);
   };
-  for (const job of inOrder(state)) {
-    if (!sameGroup(job, group) || taken.has(job.slot)) continue;
-    if (lanesFor(job) <= 0 || mustWait(state, job)) continue;
+  const choose = (job: HeavyJob): void => {
+    if (lanesFor(job) <= 0 || mustWait(state, job)) return;
     taken.add(job.slot);
     if (job.follows === true) used.add(job.slot);
     chosen.push(job);
+  };
+  const ordered = inOrder(state).filter((job) => sameGroup(job, group));
+  for (const job of ordered) if (!taken.has(job.slot)) choose(job);
+  for (const job of ordered) {
+    const asks = busy.some((other) => other.id === job.id);
+    if (job.beside === true && !asks && !chosen.includes(job)) choose(job);
   }
   return chosen;
 }
@@ -261,7 +267,7 @@ export function queuedDetail(job: HeavyJob, ahead: number): Record<string, JSONV
 
 export function startedDetail(
   job: HeavyJob,
-  started: { readonly waitMs: number; readonly lane: number },
+  started: { readonly waitMs: number; readonly lane: number; readonly lanes?: number },
 ): Record<string, JSONValue> {
   return {
     ...jobDetail(job),

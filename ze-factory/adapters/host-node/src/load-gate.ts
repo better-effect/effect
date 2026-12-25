@@ -6,14 +6,16 @@ export const LOAD_MAX_WAIT_MS = 600_000;
 export interface LoadGateInput {
   readonly load: () => number;
   readonly cores: number;
+  readonly perCore?: number | undefined;
   readonly clock: Clock;
 }
 
 export function loadGate(input: LoadGateInput): () => boolean {
+  const { cores, perCore = LOAD_FACTOR } = input;
   let busySince: number | undefined;
   return (): boolean => {
     const reading = input.load();
-    if (!(reading > LOAD_FACTOR * input.cores)) {
+    if (perCore <= 0 || !(reading > perCore * cores)) {
       busySince = undefined;
       return false;
     }
