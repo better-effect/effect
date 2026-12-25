@@ -78,6 +78,23 @@ describe('event log schema: unit tests generated from this BDD description: Give
     expect(eventProblems({ ...moving, detail: { minutes: 12 } })).toHaveLength(1);
   });
 
+  it('[EVL-08] an unblock take needs its issue and its count, and an unblock pass needs its counts, its reasons and its list, with the reason of a pass that did not run left out (valid, invalid)', () => {
+    const take = { at: AT, v: EVENT_VERSION, event: 'unblock-take' };
+    expect(eventProblems({ ...take, detail: { issue: 9, holds: 17 } })).toStrictEqual([]);
+    expect(eventProblems({ ...take, detail: { issue: 9 } })).toHaveLength(1);
+    const detail = {
+      roots: 2,
+      taken: 1,
+      reasons: { 'no-priority': 1 },
+      left: [{ issue: 8, why: 'no-priority' }],
+    };
+    const pass = { at: AT, v: EVENT_VERSION, event: 'unblock-pass', detail };
+    expect(eventProblems(pass)).toStrictEqual([]);
+    expect(eventProblems({ ...pass, detail: { ...detail, why: 'no-lease' } })).toStrictEqual([]);
+    expect(eventProblems({ ...pass, detail: { ...detail, left: [{ issue: 8 }] } })).toHaveLength(1);
+    expect(eventProblems({ ...pass, detail: {} })).toHaveLength(4);
+  });
+
   it('[EVL-04] an unknown field, a bad name and a bad time are problems, and a value that is no object is told (invalid, exceptional)', () => {
     expect(eventProblems({ at: 'soon', event: 'Bad Name', extra: 1 })).toHaveLength(3);
     expect(eventProblems('text')).toStrictEqual(['#: expected type object']);

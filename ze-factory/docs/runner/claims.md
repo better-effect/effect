@@ -186,6 +186,9 @@ The pick tool sorts held lines last, but its lines do not say which line is held
   - `in-stage`: the board shows no cause. The cause is then a rule of the pick, for example the vendor of the reviewer or a check that runs.
 - `roots` holds the 10 issues that hold back the most issues with an open PR, over all links of the blocker chain. An issue with a cause of its own ends the chain. `holds` is the count, and it includes the issue itself when it has an open PR.
 - To end a stall, start with the first root: give a `no-stage` issue its stage, answer an `open-decision` or a `wait-owner`, and look for a slot that can take an `in-stage` issue.
+- The unblock pass can take the `no-stage` roots into plan by itself (config `stall.unblock`, off by default): [jobs.md](jobs.md), section "The unblock pass".
+- With `stall.rootsFirst`, the lines of the roots come first in the list of a slot while a stall is told, the root that holds back the most first (`firstLinesOf` in `ze-factory/domain/claims/src/flow-stall.ts`). The own claim of the slot and the lines of `--first` stay before them. The list of the roots is the one of the newest `flow-stalled` event. An issue with an open PR that holds back only itself is no root here.
+- `stall.rootsFirst` is off in code and in the repository file. `ai-sdlc/common-knowledge/claiming/pick-order.md` is the one order of the pick list. It sorts by stage alone at the limit of open PRs, and it says that a blocked issue does not raise its blocker. So the key needs a process change before a person turns it on.
 
 ## WIP limits: an invalid limit
 

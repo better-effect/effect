@@ -1,4 +1,4 @@
-import type { Activity, Health, RunRow, StallRow } from './activity-types.ts';
+import type { Activity, Health, RunRow, StallRow, UnblockPart } from './activity-types.ts';
 import { PARTS } from './run-split.ts';
 import type { Part } from './run-split.ts';
 import { sumOf } from './stats.ts';
@@ -101,6 +101,16 @@ function directorLines({ director }: Activity): readonly string[] {
   ];
 }
 
+function unblockLines({ taken, left, why }: UnblockPart): readonly string[] {
+  const issues = taken.map(({ issue, holds }) => `#${String(issue)} (holds back ${String(holds)})`);
+  const codes = left.map(([code, count]) => `${code} ${String(count)}`).join(', ');
+  return [
+    ...(issues.length === 0 ? [] : [`  the director took into plan: ${issues.join(', ')}`]),
+    ...(codes === '' ? [] : [`  roots that the director did not take: ${codes}`]),
+    ...(why === undefined ? [] : [`  the last unblock pass did not run: ${why}`]),
+  ];
+}
+
 function stallLines(stall: StallRow): readonly string[] {
   const { from, to, open, maxRuns, openPrs, limit, issues, reasons, roots, rootCount } = stall;
   const codes = reasons.map(([code, count]) => `${code} ${String(count)}`).join(', ');
@@ -111,6 +121,7 @@ function stallLines(stall: StallRow): readonly string[] {
     ...roots.map(
       (root) => `    #${String(root.issue)} ${root.code}, holds back ${String(root.holds)}`,
     ),
+    ...unblockLines(stall.unblock),
   ];
 }
 

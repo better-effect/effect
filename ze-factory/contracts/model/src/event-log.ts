@@ -79,6 +79,17 @@ export function eventDetails(): Readonly<Record<string, JSONValue>> {
       roots: listOf(open({ issue: whole(), code: text(), holds: whole() })),
     }),
     'flow-moving': open({ minutes: whole(), slots: whole() }),
+    'unblock-take': open({ issue: whole(), holds: whole() }),
+    'unblock-pass': open(
+      {
+        roots: whole(),
+        taken: whole(),
+        reasons: COUNTS,
+        left: listOf(open({ issue: whole(), why: text() })),
+        why: text(),
+      },
+      ['why'],
+    ),
     'gh-calls': open({ calls: whole(), total: whole(), kinds: COUNTS }, ['kinds']),
     'gate-ran': open({
       gate: text(),

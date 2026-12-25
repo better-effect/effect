@@ -12,6 +12,7 @@ export interface BoardKit {
   pulls: readonly BoardPull[];
   readonly blockers: Map<number, readonly Blocker[]>;
   failure: string | undefined;
+  claimRefs: readonly string[];
   reads: number;
 }
 
@@ -21,6 +22,7 @@ export function boardKit(issues: readonly BoardIssue[] = []): BoardKit {
     pulls: [],
     blockers: new Map<number, readonly Blocker[]>(),
     failure: undefined,
+    claimRefs: [],
     reads: 0,
   };
 }
@@ -61,7 +63,7 @@ export function kitBoard(kit: BoardKit): BoardSource['board'] {
       return Promise.resolve(err(new PickError({ message: kit.failure })));
     return Promise.resolve(
       ok({
-        board: { issues: kit.issues, pulls: kit.pulls, claimRefs: new Set<string>(), now: 0 },
+        board: { issues: kit.issues, pulls: kit.pulls, claimRefs: new Set(kit.claimRefs), now: 0 },
         details: {
           comments: () => async () => Promise.resolve(ok([])),
           checksDone: () => async () => Promise.resolve(ok(true)),

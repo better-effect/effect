@@ -4,7 +4,7 @@ import { cooldownSkip } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
 import type { Shared } from './candidate-walk.ts';
 import { atMaxPrs, prCountOf } from './flow-cap.ts';
-import { flowChainOf } from './flow-chain.ts';
+import { blockerRootsOf, flowChainOf } from './flow-chain.ts';
 
 export const STALL_ROOTS = 10;
 export const STALL_REPEAT_MS = 1_800_000;
@@ -45,6 +45,13 @@ export function watchRuns(ports: CandidatePorts, now: number): void {
   stall.idleSince = undefined;
 }
 
+export function firstLinesOf(
+  ports: Pick<CandidatePorts, 'first' | 'memory' | 'stall'>,
+): readonly number[] {
+  const roots = ports.stall?.rootsFirst === true ? ports.memory.stall.said?.roots : undefined;
+  return roots === undefined ? ports.first : [...new Set([...ports.first, ...roots])];
+}
+
 export function noteStall(ports: CandidatePorts, shared: Shared): void {
   const { stall } = ports.memory;
   const { board, details, flow, now } = shared;
@@ -69,7 +76,11 @@ export function noteStall(ports: CandidatePorts, shared: Shared): void {
   const picture = JSON.stringify(told);
   const { said } = stall;
   if (said?.picture === picture && now - said.at < STALL_REPEAT_MS) return;
-  stall.said = { at: now, picture };
+  stall.said = {
+    at: now,
+    picture,
+    roots: blockerRootsOf(board, roots).map(({ issue }) => issue),
+  };
   ports.log.event({
     event: 'flow-stalled',
     detail: {

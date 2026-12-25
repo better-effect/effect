@@ -54,6 +54,11 @@ export interface StallRoot {
   readonly code: string;
   readonly holds: number;
 }
+export interface UnblockPart {
+  readonly taken: readonly { readonly issue: number; readonly holds: number }[];
+  readonly left: readonly (readonly [string, number])[];
+  readonly why: string | undefined;
+}
 export interface StallRow extends Span {
   readonly open: boolean;
   readonly maxRuns: number;
@@ -63,6 +68,7 @@ export interface StallRow extends Span {
   readonly reasons: readonly (readonly [string, number])[];
   readonly rootCount: number;
   readonly roots: readonly StallRoot[];
+  readonly unblock: UnblockPart;
 }
 export interface LaneRow {
   readonly lane: string;

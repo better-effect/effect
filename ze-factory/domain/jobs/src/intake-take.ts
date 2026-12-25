@@ -41,7 +41,7 @@ export interface TakeInput {
   readonly room: number;
 }
 
-type Verdict =
+export type Verdict =
   | { readonly kind: 'taken' }
   | { readonly kind: 'skipped'; readonly why: SkipReason }
   | { readonly kind: 'failed'; readonly why: string; readonly skip?: SkipReason };
@@ -62,7 +62,7 @@ export function deferReasonOf(facts: Facts): DeferReason | undefined {
   return BODY_KIND.test(text) ? 'body-says-kind' : undefined;
 }
 
-function unstaged(labels: readonly string[]): boolean {
+export function unstaged(labels: readonly string[]): boolean {
   return !labels.some(
     (label) => label.startsWith(STAGE_PREFIX) || UNSTAGED_EXCLUDED_LABELS.includes(label),
   );
@@ -133,7 +133,7 @@ function writeAndVerify(ports: TakePorts, number: number): Op<Verdict> {
   });
 }
 
-function takeOne(ports: TakePorts, issue: BoardIssue): Op<Verdict> {
+export function takeOne(ports: TakePorts, issue: BoardIssue): Op<Verdict> {
   return op('intake-take-one')(async (ctx): Promise<Verdict> => {
     const checks = [
       () => recheck(ports, issue),

@@ -7,7 +7,7 @@ import type { FlowConfig, SlotRecord, StallConfig } from '@better-effect/zf-mode
 import { sampleRun, sampleSlot, sampleState } from '@better-effect/zf-testkit';
 import { claimForFreeSlots } from '../src/candidates.ts';
 import type { CandidatePorts } from '../src/candidates.ts';
-import { STALL_REPEAT_MS, STALL_ROOTS } from '../src/flow-stall.ts';
+import { STALL_REPEAT_MS, STALL_ROOTS, firstLinesOf } from '../src/flow-stall.ts';
 import { candidateRig, redIssue } from '../src/testkit/candidate-rig.ts';
 import type { CandidateRig } from '../src/testkit/candidate-rig.ts';
 
@@ -118,7 +118,7 @@ function stage(stall?: StallConfig, count = 1): Stage {
   };
 }
 
-describe('flow stall: unit tests generated from this BDD description: Given a runner with no more slots at work than stall.maxRuns while the open PRs are at the limit, When the board is read again after the time of the config, Then one event tells the counts and the roots, the same picture is told again only after 30 minutes, a new picture is told at once, one run more than allowed is told as moving, and so is a count of open PRs that falls below the limit; a red claim with no PR counts as an open PR; below the limit, with the detector off or before the time nothing is told', () => {
+describe('flow stall: unit tests generated from this BDD description: Given a runner with no more slots at work than stall.maxRuns while the open PRs are at the limit, When the board is read again after the time of the config, Then one event tells the counts and the roots, the same picture is told again only after 30 minutes, a new picture is told at once, one run more than allowed is told as moving, and so is a count of open PRs that falls below the limit; a red claim with no PR counts as an open PR; below the limit, with the detector off or before the time nothing is told; and with rootsFirst the roots of a told stall come after the first lines of the person and before all other lines', () => {
   it('[FST-01] nothing is told before 10 minutes, then one event has the counts and the roots with no title (valid)', async () => {
     const s = stage();
     await s.tick();
@@ -249,6 +249,41 @@ describe('flow stall: unit tests generated from this BDD description: Given a ru
     await s.r.clock.advance(12 * MINUTE);
     await s.tick(patch);
     expect(s.told('flow-stalled')).toMatchObject([{ openPrs: 3, limit: 3 }]);
+  });
+
+  it('[FST-10] rootsFirst puts the roots after the lines that a person put first, once each, and only in a told stall (valid, invalid)', () => {
+    const { memory } = stage().r;
+    const stall = { afterMinutes: 10, maxRuns: 0, rootsFirst: true };
+    expect(firstLinesOf({ first: [5], memory, stall })).toStrictEqual([5]);
+    memory.stall.said = { at: 1, picture: '', roots: [9, 5, 3] };
+    expect(firstLinesOf({ first: [5], memory, stall })).toStrictEqual([5, 9, 3]);
+    expect(firstLinesOf({ first: [5], memory })).toStrictEqual([5]);
+    const off = { ...stall, rootsFirst: false };
+    expect(firstLinesOf({ first: [5], memory, stall: off })).toStrictEqual([5]);
+  });
+
+  it('[FST-11] a told stall keeps no issue with a PR that holds back only itself as a root for the order (exceptional)', async () => {
+    const s = stage();
+    await s.tick();
+    await s.r.clock.advance(10 * MINUTE);
+    await s.tick();
+    expect(s.told('flow-stalled')).toHaveLength(1);
+    expect(s.r.memory.stall.said?.roots).toStrictEqual([]);
+  });
+
+  it('[FST-12] in a told stall a slot takes the line of a root before an older line of the same stage only with rootsFirst (valid, invalid)', async () => {
+    for (const [rootsFirst, issue] of [
+      [true, 8],
+      [false, 7],
+    ] as const) {
+      const r = candidateRig({ issues: [redIssue(7), redIssue(8)], numbers: [7, 8] });
+      r.memory.stall.said = { at: 0, picture: '', roots: [8] };
+      const ports = { ...r.ports, stall: { afterMinutes: 0, maxRuns: 0, rootsFirst } };
+      const result = await run(claimForFreeSlots(ports, { now: r.clock.now(), exclude: [] }));
+      expect(
+        result.kind === 'ok' ? result.value.claimed.map((each) => each.issue) : [],
+      ).toStrictEqual([issue]);
+    }
   });
 
   it('[FST-05] the event holds the 10 largest roots and the count of all, and a failed board read tells nothing (exceptional)', async () => {

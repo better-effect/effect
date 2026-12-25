@@ -53,7 +53,7 @@ async function valueOf<A, E>(operation: Op<A, E>): Promise<Result<A, E>> {
   return run(operation);
 }
 
-describe('wiring jobs intake: unit tests generated from this BDD description: Given the limits file of the knowledge and the board source of the loop, When the job ports are built, Then the intake port holds the numbers of the intake line, an intake line that is not valid gives no limits, the board of the port is the board source of the loop, a worker slot may plan unless the run-wide stage flag leaves plan out, the intake config of the plan reaches the job config, and a result repair follow-up names the problems file (ADJI-01 to ADJI-06)', () => {
+describe('wiring jobs intake: unit tests generated from this BDD description: Given the limits file of the knowledge and the board source of the loop, When the job ports are built, Then the intake port holds the numbers of the intake line, an intake line that is not valid gives no limits, the board of the port is the board source of the loop, a worker slot may plan unless the run-wide stage flag leaves plan out, the intake config of the plan reaches the job config, and a result repair follow-up names the problems file and the unblock pass reaches the ports only with its key on (ADJI-01 to ADJI-07)', () => {
   it('[ADJI-01] the intake line gives the limit, the pass count and the count for each planner (valid)', () => {
     expect(portsOf(LIMITS_TEXT).intake.limits).toStrictEqual({
       limit: 60,
@@ -108,6 +108,17 @@ describe('wiring jobs intake: unit tests generated from this BDD description: Gi
     });
     expect(portsOf(LIMITS_TEXT, { config: bare }).intake.blockersFirst).toBe(false);
     expect(portsOf(LIMITS_TEXT, { config: bare }).config.intake).toBeUndefined();
+  });
+
+  it('[ADJI-07] the job ports carry the unblock pass only when stall.unblock is on, with its count and no time while no stall is told (valid, invalid, exceptional)', () => {
+    const stall = { afterMinutes: 10, maxRuns: 2 };
+    const portsWith = (unblock: { enabled: boolean; perPass: number }) =>
+      portsOf(LIMITS_TEXT, { config: { ...sampleConfig(), stall: { ...stall, unblock } } });
+    const on = portsWith({ enabled: true, perPass: 3 }).unblock;
+    expect(on?.perPass).toBe(3);
+    expect(on?.stalledAt()).toBeUndefined();
+    expect(portsWith({ enabled: false, perPass: 3 })).not.toHaveProperty('unblock');
+    expect(portsOf(LIMITS_TEXT)).not.toHaveProperty('unblock');
   });
 
   it('[ADJI-06] a nudge with no problems file is the nudge follow-up, one with a problems file is the refused follow-up, and its line is safe (valid, invalid, exceptional)', () => {

@@ -20,7 +20,9 @@ export interface StageFailure {
 
 export interface StallMemory {
   idleSince: number | undefined;
-  said: { readonly at: number; readonly picture: string } | undefined;
+  said:
+    | { readonly at: number; readonly picture: string; readonly roots: readonly number[] }
+    | undefined;
 }
 
 export interface CandidateMemory {
