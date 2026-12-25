@@ -7,6 +7,7 @@ import {
   MAX_COMMENT_PAGES,
   PlanEvidenceError,
   approvedRedFiles,
+  botsOfConfig,
   redFilesOf,
   targetOf,
 } from '../red-scope-plan.ts';
@@ -338,5 +339,27 @@ describe('red-scope-plan: the approved plan', () => {
         token: TOKEN,
       },
     ]);
+  });
+
+  it('[RSP-22] a plan and a verdict of the bot that the runner config lists are read, and another bot or a user with its name is not (valid, invalid)', async () => {
+    const bots = botsOfConfig('{"github":{"actsFor":{"runner-app[bot]":"octo"}}}');
+    const kindOf = async (login: string, listed: readonly string[]): Promise<string> => {
+      const by = { author_association: 'NONE', user: { login } };
+      const comments = [
+        { ...planReadyComment(FIRST_FILES), ...by },
+        { ...verdictComment(), ...by },
+      ];
+      const reader = readerOf(pagesOf(comments, COMMENT_PAGE_SIZE), []);
+      return (await approvedRedFiles(reader, { ...TARGET, bots: listed })).kind;
+    };
+    expect(await kindOf('runner-app[bot]', bots)).toBe('ok');
+    expect(await kindOf('other[bot]', bots)).toBe('failure');
+    expect(await kindOf('runner-app', ['runner-app'])).toBe('failure');
+    expect(await kindOf('runner-app[bot]', [])).toBe('failure');
+  });
+
+  it('[RSP-23] an odd runner config lists no bot (exceptional)', () => {
+    const odd = ['', '{', '{}', '{"github":{"actsFor":[]}}', '{"github":{"actsFor":{"a":"b"}}}'];
+    for (const text of odd) expect(botsOfConfig(text)).toStrictEqual([]);
   });
 });

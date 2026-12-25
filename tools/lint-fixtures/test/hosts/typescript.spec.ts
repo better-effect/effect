@@ -36,9 +36,10 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-1787',
     file: 'prefer-nullish-coalescing.ts',
-    title: 'a nullable default written with || is reported by its owning tool',
+    title: '[regression] a nullable default written with || is reported by its owning tool',
     owner: 'eslint',
     rules: {
+      oxlint: 'typescript(prefer-nullish-coalescing)',
       eslint: '@typescript-eslint/prefer-nullish-coalescing',
     },
   },
