@@ -78,7 +78,7 @@ describe('lint-parity package', () => {
     expect(stray).toStrictEqual([]);
   });
 
-  it('[LPP-03] the import check flags a path outside the package and a path under tools/scripts (invalid)', () => {
+  it('[LPP-05] [regression] the import check flags a path outside the package and a path under tools/scripts (invalid)', () => {
     const file = `${PACKAGE}/src/hosts.ts`;
     expect(strayImports(file, "import { a } from '../../../scripts/a.ts';")).toStrictEqual([
       '../../../scripts/a.ts',

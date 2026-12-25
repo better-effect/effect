@@ -149,6 +149,10 @@ async function wantsAgain<A, E>(
   return wanted(retryOnError, result.error);
 }
 
+function notify<A, E>(hook: (info: PolicyInfo<E, A>) => void, info: PolicyInfo<E, A>): void {
+  hook(info);
+}
+
 /**
  * Runs an op again after a failure, or after a value that `retryIf` picks, until a result is good or the options say stop.
  * @see https://better-effect.dev/api/schedule/retry
@@ -180,7 +184,7 @@ export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>)
       if (!(await wantsAgain(result, wants))) return result;
       if (times !== undefined && attempt > times) return result;
       const info = infoOf(result, attempt, start, rc);
-      onAttempt?.(info);
+      if (onAttempt !== undefined) notify(onAttempt, info);
       const wait = waitOf(result, info, waits);
       if (wait === undefined) return result;
       if (wait > 0) await rc.sleep(wait, { signal: rc.signal });
