@@ -62,7 +62,7 @@ function gateDepsOf(
   const { d } = a;
   const slot = held.slot.slot;
   const { runner, tally } = input;
-  const beside = d.gating.lanes !== undefined;
+  const beside = d.gating.lanes !== undefined || d.gating.lintParts?.beside === true;
   return {
     exec: runExecOf(
       d.gating.queue,
@@ -103,6 +103,7 @@ function gateDepsOf(
     runner,
     ...(d.gating.reuse === undefined ? {} : { reuse: d.gating.reuse }),
     ...(d.gating.lanes === undefined ? {} : { lanes: d.gating.lanes }),
+    ...(d.gating.lintParts === undefined ? {} : { lintParts: d.gating.lintParts }),
     now: () => d.clock.now(),
     log: d.log,
     ...(d.gating.remoteWaitsMs === undefined ? {} : { remoteWaitsMs: d.gating.remoteWaitsMs }),
