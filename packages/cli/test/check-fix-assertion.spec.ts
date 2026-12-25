@@ -117,7 +117,7 @@ const NOT_A_SITE: readonly (readonly [string, string])[] = [
       [
         'export const held: string = text as string;',
         'take(text as string);',
-        'export const later = () => text as string;',
+        'const later = () => text as string;',
       ],
     ),
   ],
