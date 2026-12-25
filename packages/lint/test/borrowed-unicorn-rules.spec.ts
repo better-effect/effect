@@ -25,8 +25,8 @@ function reportedIDs(code: string): readonly (string | null)[] {
 
 describe('borrowed unicorn rules', () => {
   it('[UL-01] borrowed.unicorn holds the 21 rules, each once, at error, with a note', () => {
-    expect(RULES.map(({ id, note }) => [id, note])).toStrictEqual(
-      UNICORN_SAMPLES.map(({ name, note }) => [`unicorn/${name}`, note]),
+    expect(RULES.map(({ id, note }) => ({ id, note }))).toStrictEqual(
+      UNICORN_SAMPLES.map(({ name, note }) => ({ id: `unicorn/${name}`, note })),
     );
     expect(new Set(RULES.map((rule) => rule.id)).size).toBe(21);
     for (const rule of RULES) {
