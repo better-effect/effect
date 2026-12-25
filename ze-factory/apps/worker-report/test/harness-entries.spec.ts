@@ -53,7 +53,7 @@ afterEach(() => {
   for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
 });
 
-describe('harness entries in worker-report: unit tests generated from this BDD description: Given the usage entries that the caller passes to worker-report and no name of a harness in its code, When processes are listed, a session is judged alive, session files are looked up and the silent harnesses of a cost view are named, Then each process takes the harness of the entry that names its command and a command of no entry is dropped (HER-01), a session is alive by its own folder unless the entry says its harness shares one process (HER-02), a harness that no entry names has no session files, also when the Codex day folders hold its session, and a lookup that fails on the disk is a failure (HER-03), and the silent harnesses are the ones of the list that sends no tokens (HER-04)', () => {
+describe('harness entries in worker-report: unit tests generated from this BDD description: Given the usage entries that the caller passes to worker-report and no name of a harness in its code, When processes are listed, a session is judged alive, session files are looked up and the silent harnesses of a cost view are named, Then each process takes the harness of the entry that names its command and a command of no entry is dropped (HER-01), a session is alive by its own folder unless the entry says its harness shares one process (HER-02), a harness that no entry names has no session files, also when the Codex day folders hold its session, and a lookup that fails on the disk is a failure (HER-03), but a profile that cannot be read does not hide a session in the home of the person (HER-05), and a home that the variable of the harness names is searched too (HER-06), and the silent harnesses are the ones of the list that sends no tokens (HER-04)', () => {
   it('[HER-01] a process takes the harness of the entry that names its command, and an unknown command, an empty text and an empty entry list give nothing (valid, invalid, exceptional)', () => {
     const text = ' 10 /bin/pi --x\n 11 /usr/bin/pi-agent\n 12 /bin/po\n 13 /bin/sh -c x\n';
     expect(parseProcessList(text, [PI, PO])).toStrictEqual([
@@ -99,6 +99,15 @@ describe('harness entries in worker-report: unit tests generated from this BDD d
       kind: 'ok',
       value: undefined,
     });
+    const profile = path.join(home, 'profiles', 'codex');
+    const mine = '019b0000-aaaa-7000-8000-000000000003';
+    const other = path.join(profile, 'sessions', '2026', '12', '21');
+    mkdirSync(other, { recursive: true });
+    writeFileSync(path.join(other, `rollout-${mine}.jsonl`), '{"cwd":"/work/profile"}\n');
+    const inProfile = (sessionID: string) =>
+      sessionDirectory(OTEL_ENTRIES, home, 'codex', sessionID, NOW, { AGENT_DIRECTOR_HOME: home });
+    expect(inProfile(mine)).toStrictEqual({ kind: 'ok', value: '/work/profile' });
+    expect(inProfile(name)).toStrictEqual({ kind: 'ok', value: '/work/x' });
     const seen: string[] = [];
     const recording = entry('pi', {
       sessionDirectory: (_files, given, text) => {
@@ -143,5 +152,54 @@ describe('harness entries in worker-report: unit tests generated from this BDD d
     ]);
     expect(costView({ ...input, harnesses: ['pi'] }).noTokens).toStrictEqual([]);
     expect(costView({ ...input, harnesses: [] }).noTokens).toStrictEqual([]);
+  });
+
+  it('[HER-05] a profile that cannot be read does not stop the lookup in the home, and its failure shows when the home has nothing (invalid, exceptional)', () => {
+    const home = mkdtempSync(path.join(tmpdir(), 'worker-report-profile-'));
+    folders.push(home);
+    const profile = path.join(home, 'profiles', 'codex');
+    mkdirSync(profile, { recursive: true });
+    writeFileSync(path.join(profile, 'sessions'), 'no folder');
+    const name = '019b0000-aaaa-7000-8000-000000000004';
+    const find = () =>
+      sessionDirectory(OTEL_ENTRIES, home, 'codex', name, NOW, { AGENT_DIRECTOR_HOME: home });
+    expect(find().kind).toBe('failure');
+    const day = path.join(home, '.codex', 'sessions', '2026', '12', '20');
+    mkdirSync(day, { recursive: true });
+    writeFileSync(path.join(day, `rollout-${name}.jsonl`), '{"cwd":"/work/home"}\n');
+    expect(find()).toStrictEqual({ kind: 'ok', value: '/work/home' });
+  });
+
+  it('[HER-06] a session is found in the home that CODEX_HOME or GROK_HOME names, in the standard home too, and with GROK_SESSIONS only there (valid, invalid, exceptional)', () => {
+    const base = mkdtempSync(path.join(tmpdir(), 'worker-report-named-'));
+    folders.push(base);
+    const named = path.join(base, 'named');
+    const find = (harness: string, name: string, env: Record<string, string>) =>
+      sessionDirectory(OTEL_ENTRIES, base, harness, name, NOW, {
+        AGENT_DIRECTOR_HOME: path.join(base, 'director'),
+        ...env,
+      });
+    const missing = { kind: 'ok', value: undefined };
+    mkdirSync(path.join(named, 'sessions', '%2Fwork%2Fgrok', 'ses-1'), { recursive: true });
+    mkdirSync(path.join(base, '.grok', 'sessions', '%2Fwork%2Fold', 'ses-3'), { recursive: true });
+    expect(find('grok', 'ses-1', { GROK_HOME: named })).toStrictEqual({
+      kind: 'ok',
+      value: '/work/grok',
+    });
+    expect(find('grok', 'ses-3', { GROK_HOME: named })).toStrictEqual({
+      kind: 'ok',
+      value: '/work/old',
+    });
+    expect(find('grok', 'ses-1', {})).toStrictEqual(missing);
+    const only = { GROK_SESSIONS: path.join(named, 'sessions') };
+    expect(find('grok', 'ses-1', only)).toStrictEqual({ kind: 'ok', value: '/work/grok' });
+    expect(find('grok', 'ses-3', only)).toStrictEqual(missing);
+    const day = path.join(named, 'sessions', '2026', '12', '20');
+    mkdirSync(day, { recursive: true });
+    writeFileSync(path.join(day, 'rollout-ses-2.jsonl'), '{"cwd":"/work/codex"}\n');
+    expect(find('codex', 'ses-2', { CODEX_HOME: named })).toStrictEqual({
+      kind: 'ok',
+      value: '/work/codex',
+    });
   });
 });

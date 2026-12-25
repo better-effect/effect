@@ -277,9 +277,13 @@ describe('proposal of an edited worktree: unit tests generated from this BDD des
     expect(called(bad, 'stagePaths')).toBe(false);
   });
 
-  it('[PRE-07] a verified proposal gets a follow-up and the round limit ends the run before any stage (invalid, exceptional)', async () => {
+  it('[PRE-07] a change on the old base of a verified proposal gets a follow-up and the round limit ends the run before any stage (invalid, exceptional)', async () => {
     const verified = await started(
-      seedOf({ run: { proposal: { base, head: base, digest: 'd', verified: true } } }),
+      seedOf({
+        run: { proposal: { base: after, head: base, digest: 'd', verified: true } },
+        result: { outcome: 'needs-input', change: { ...change, base: after } },
+      }),
+      { ...RESULT_BASE, change: { ...change, base: after } },
     );
     await runFinish(committing(verified));
     expect(said(verified)).toContain('The director already verified');

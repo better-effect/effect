@@ -40,7 +40,7 @@ const CODE_RUN = sampleRun({
 });
 
 function config(maxLagHours: number) {
-  return { ...sampleConfig(), base: { follow: true, maxLagHours, installOnMove: true } };
+  return { ...sampleConfig(), base: { ...sampleConfig().base, maxLagHours } };
 }
 
 function rig(

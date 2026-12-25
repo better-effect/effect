@@ -38,10 +38,14 @@ import { localGatesOf } from './cli-config-gates.ts';
 import { followWindowIn } from './cli-config-follow.ts';
 import { intakeConfigOf } from './cli-config-intake.ts';
 import { warmStartIn } from './cli-config-warm.ts';
+import { profilesIn } from './cli-config-profiles.ts';
 import { detachedJobsIn } from './cli-config-detached.ts';
+import { claimWalkIn } from './cli-config-claim-walk.ts';
 import { finishTailIn } from './cli-config-tail.ts';
+import { generatorsIn } from './cli-config-generators.ts';
 import { prepareAheadIn } from './cli-config-ahead.ts';
 import { startChecksIn } from './cli-config-start-checks.ts';
+import { flowIn } from './cli-config-flow.ts';
 import { orderSpeedIn } from './cli-config-order-speed.ts';
 import { sessionChecksIn } from './cli-config-session-checks.ts';
 import { ghBudgetIn } from './cli-config-gh-budget.ts';
@@ -238,17 +242,21 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     selfPaths: list(root, 'selfPaths'),
     heavyQueue: heavyQueueOf(root, problems),
     ...localGatesOf(root, problems),
+    ...generatorsIn(root, problems),
     healMainClone: healOf(root, problems),
     sandboxWorkOrders: sandboxOf(root, problems),
     permissionPrompts: permissionPromptsOf(root, problems),
     warmStart: warmStartIn(root, problems),
+    ...profilesIn(root, problems),
     decide: decideOf(root, problems),
+    ...claimWalkIn(root, problems),
     ...finishTailIn(root, problems),
     ...detachedJobsIn(root, problems),
     intake: intakeConfigOf(root, problems),
     ...prepareAheadIn(root, problems),
     ...startChecksIn(root, problems),
     ...orderSpeedIn(root, problems),
+    ...flowIn(root, problems),
     ...sessionChecksIn(root, problems),
     ...ghBudgetIn(root, problems),
     ...githubIn(root, problems),
