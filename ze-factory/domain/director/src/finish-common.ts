@@ -11,6 +11,8 @@ import type {
 } from '@better-effect/zf-model';
 import type { PushPlan } from '@better-effect/zf-effects';
 import type { Ending, FinishDeps, FinishResult } from './finish-types.ts';
+import { NO_LIMIT } from '@better-effect/zf-model';
+import { isKnownMark, noteStuck, roundMarkOf, withMark } from './progress.ts';
 import { patchSlot } from '@better-effect/zf-state';
 import { RUNNER_FILE_MAX } from '@better-effect/zf-work-order';
 
@@ -78,6 +80,32 @@ export type Step =
 
 export type Refusal = Exclude<Step, { readonly kind: 'go' }>;
 
+function refusedEnding(input: {
+  readonly cause: string;
+  readonly lines: readonly string[];
+}): Refusal {
+  return {
+    kind: 'ending',
+    ending: endingOf({
+      outcome: 'failed',
+      releaseReason: 'stopped',
+      cause: input.cause,
+      reason: input.lines.join(' '),
+      keepWorktree: true,
+    }),
+  };
+}
+
+function budgetOf(
+  d: FinishDeps,
+  run: RunRecord,
+  intake: boolean,
+): { readonly limit: number; readonly before: number } {
+  return intake
+    ? { limit: d.rounds.inputRounds, before: run.intakeRounds ?? 0 }
+    : { limit: d.rounds.gateRounds, before: run.gateRounds };
+}
+
 export function roundOrFail(
   d: FinishDeps,
   slot: string,
@@ -88,29 +116,21 @@ export function roundOrFail(
     readonly files: readonly OrderInput[];
     readonly effectsDone?: number;
     readonly gate?: RoundGate;
+    readonly facts?: readonly string[];
     readonly budget?: 'intake';
   },
 ): Op<Refusal, StateError> {
   return op<{ errors: StateError }>('finish-round')(async (ctx) => {
     const intake = input.budget === 'intake';
-    const round = (intake ? (run.intakeRounds ?? 0) : run.gateRounds) + 1;
-    if (round > (intake ? d.rounds.inputRounds : d.rounds.gateRounds)) {
-      return {
-        kind: 'ending',
-        ending: endingOf({
-          outcome: 'failed',
-          releaseReason: 'stopped',
-          cause: input.cause,
-          reason: input.lines.join(' '),
-          keepWorktree: true,
-        }),
-      };
+    const { limit, before } = budgetOf(d, run, intake);
+    const mark = limit === NO_LIMIT ? await ctx.use(roundMarkOf(d, run, input)) : undefined;
+    const round = before + 1;
+    if (round > limit || isKnownMark(run, mark)) {
+      if (mark !== undefined) noteStuck(d, slot, run, input.cause);
+      return refusedEnding(input);
     }
-    await ctx.use(
-      patchRun(d, slot, (record) =>
-        intake ? { ...record, intakeRounds: round } : { ...record, gateRounds: round },
-      ),
-    );
+    const count = intake ? { intakeRounds: round } : { gateRounds: round };
+    await ctx.use(patchRun(d, slot, (record) => withMark({ ...record, ...count }, mark)));
     await ctx.use(patchSlot(d.state, slot, (record) => ({ ...record, phase: 'running' })));
     const followUp = await ctx.use(
       d.followUp({

@@ -157,6 +157,7 @@ function directorKept(old: DirectorFailures, moment: DirectorMoment): boolean {
 export interface FailureWindow {
   readonly now: number;
   readonly ms: number;
+  readonly skip?: boolean;
 }
 
 const HOUR_MS = 3_600_000;
@@ -192,6 +193,7 @@ function modelSkipWhy(cooldown: Cooldown, window: FailureWindow): string {
 }
 
 export function skipWhyOf(cooldown: Cooldown, window: FailureWindow): string | undefined {
+  if (window.skip === false) return undefined;
   const expired = failureExpired(cooldown, window);
   const counts = countsOf(expired ? { ...cooldown, failures: 0 } : cooldown, window);
   return counts.model >= FAILURES_BEFORE_SKIP ? modelSkipWhy(cooldown, window) : undefined;

@@ -19,6 +19,7 @@ const BASE = 'b'.repeat(40);
 const NOTHING_LEFT = 'left no change to commit';
 
 interface Case {
+  readonly inRun?: boolean;
   readonly keep?: boolean;
   readonly onMain?: string;
   readonly own?: string;
@@ -48,7 +49,7 @@ async function made(input: Case): Promise<{ done: Regenerated; bench: FinishBenc
   const deps = {
     ...bench.deps,
     git: { ...bench.deps.git, diff },
-    faults: { ...FAULTS, keepMainOutputs: keep },
+    faults: { ...FAULTS, keepMainOutputs: keep, mergeMainInRun: input.inRun === true },
     generators: [{ when: '^packages/lint/src/', writes, command: COMMAND }],
     exists: () => async () => Promise.resolve(ok(true)),
   };
@@ -104,7 +105,7 @@ function toldOf(bench: FinishBench): string {
   return bench.followUps.flatMap((each) => each.lines).join(' ');
 }
 
-describe('a generated file that holds the text of main: unit tests generated from this BDD description: Given the config key faults.keepMainOutputs and a branch that conflicted with main in a generated file, When the model wrote the text of main into it and the director commits, Then the generator of that file does not run and the model gets the reason (GMT-01), a file with another text, a file that main did not change and a folder are written as before (GMT-02), with the key off the generator runs (GMT-03), git that cannot be read lets the generator run (GMT-04), and a commit that fails with an empty index is a follow-up, but one with a staged file or with the key off ends the run (GMT-05, GMT-06)', () => {
+describe('a generated file that holds the text of main: unit tests generated from this BDD description: Given the config key faults.keepMainOutputs and a branch that conflicted with main in a generated file, When the model wrote the text of main into it and the director commits, Then the generator of that file does not run and the model gets the reason (GMT-01), a file with another text, a file that main did not change and a folder are written as before (GMT-02), with the key off the generator runs (GMT-03), git that cannot be read lets the generator run (GMT-04), and a commit that fails with an empty index is a follow-up, but one with a staged file or with the key off ends the run (GMT-05, GMT-06), and with faults.mergeMainInRun on the note names the merge of the same run (GMT-07)', () => {
   it('[GMT-01] a file with the text of main that main changed after the merge base is kept, and the note names the file and the exit (valid)', async () => {
     const { done, bench, ran } = await made({});
     expect(ran).toBe(false);
@@ -145,5 +146,12 @@ describe('a generated file that holds the text of main: unit tests generated fro
       expect(toldOf(bench)).not.toContain(NOTHING_LEFT);
       expect(bench.followUps).toStrictEqual([]);
     }
+  });
+
+  it('[GMT-07] with the merge in the same run the note names that merge and no exit (valid)', async () => {
+    const { done } = await made({ inRun: true });
+    const note = done.kind === 'done' ? done.notes.join(' ') : '';
+    expect(note).toContain('The director merges main in this run');
+    expect(note).not.toContain('the next run merges main');
   });
 });

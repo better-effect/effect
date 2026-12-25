@@ -26,7 +26,7 @@ function minutesOf(patch: Record<string, unknown>): number | undefined {
 
 const PROBLEM = 'the config file has no valid decide.excludedModels';
 
-describe('config key decide: unit tests generated from this BDD description: Given the text of a config file with or without the key decide, When the start decodes the config, Then a missing key or a missing excludedModels gives an empty list, an array of non-empty model ids (no cap on the count) with the characters letters, digits, dot, underscore, colon and dash is kept, any other value names decide.excludedModels, a section that is no object names decide, and the file of the repository names the family haiku (AD-CDX-01 to AD-CDX-07), and the key questionsToQuorum is a boolean that is false when it is missing, is kept when it is valid, names decide.questionsToQuorum when it is not a boolean, and is true in the file of the repository (AD-CDX-08 to AD-CDX-10)', () => {
+describe('config key decide: unit tests generated from this BDD description: Given the text of a config file with or without the key decide, When the start decodes the config, Then a missing key or a missing excludedModels gives an empty list, an array of non-empty model ids (no cap on the count) with the characters letters, digits, dot, underscore, colon and dash is kept, any other value names decide.excludedModels, a section that is no object names decide, and the file of the repository names the family haiku (AD-CDX-01 to AD-CDX-07), and the key questionsToQuorum is a boolean that is false when it is missing, is kept when it is valid, names decide.questionsToQuorum when it is not a boolean, and is true in the file of the repository (AD-CDX-08 to AD-CDX-10), and checkAsker is read the same way (AD-CDX-13)', () => {
   it('[AD-CDX-01] a config with no decide key, or a decide section with no excludedModels, gives an empty list (valid)', () => {
     const text = JSON.stringify(
       Object.fromEntries(Object.entries(sampleConfig()).filter(([key]) => key !== 'decide')),
@@ -86,6 +86,7 @@ describe('config key decide: unit tests generated from this BDD description: Giv
       excludedModels: ['haiku'],
       questionsToQuorum: true,
       unstaffedMinutes: 30,
+      checkAsker: true,
     });
   });
 
@@ -126,5 +127,20 @@ describe('config key decide: unit tests generated from this BDD description: Giv
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const repo = decodeConfig(readFileSync(file, 'utf8'));
     expect(repo.kind === 'ok' ? repo.value.decide.questionsToQuorum : undefined).toBe(true);
+  });
+
+  it('[AD-CDX-13] checkAsker is off with no value, is kept as written, and is refused by its name when it is no boolean (valid, invalid)', () => {
+    const checkOf = (decide: Record<string, unknown>): unknown => {
+      const found = decodeConfig(JSON.stringify({ ...sampleConfig(), decide }));
+      return found.kind === 'ok' ? found.value.decide.checkAsker : undefined;
+    };
+    expect(checkOf({})).toBeUndefined();
+    expect(checkOf({ checkAsker: false })).toBeUndefined();
+    expect(checkOf({ checkAsker: true })).toBe(true);
+    for (const value of ['yes', 1, null]) {
+      expect(messageOf({ decide: { checkAsker: value } })).toBe(
+        'the config file has no valid decide.checkAsker',
+      );
+    }
   });
 });

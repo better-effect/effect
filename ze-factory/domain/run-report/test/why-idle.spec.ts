@@ -31,10 +31,10 @@ function moving(clock: string): EventSeed {
 
 function whyIdle(seeds: readonly EventSeed[], from?: string): readonly string[] {
   const lines = renderActivity(activityOf(seeds, from));
-  return lines.slice(lines.indexOf('Why idle') + 1, lines.indexOf('Health') - 1);
+  return lines.slice(lines.indexOf('Why idle') + 1, lines.indexOf('Waits for the owner') - 1);
 }
 
-describe('why idle: unit tests generated from this BDD description: Given the stall events of a runner, When the report is built, Then a stall starts when no more slots than the limit held a run and ends when more slots do or the runner stops, it shows the counts and the roots of its newest event, a stall that ended before the window is left out, no stall prints none, and a detail of a wrong form gives no root', () => {
+describe('why idle: unit tests generated from this BDD description: Given the stall events of a runner, When the report is built, Then a stall starts when no more slots than the limit held a run and ends when more slots do or the runner stops, it shows the counts and the roots of its newest event, a stall that ended before the window is left out, no stall prints none, a detail of a wrong form gives no root, and the unblock passes of a stall show what the director took and what it left', () => {
   it('[WHY-01] a stall that ended shows its length, the reasons with the largest first and the roots of the newest event (valid)', () => {
     const seeds = [
       stalled('10:20:00', { roots: [] }),
@@ -64,6 +64,44 @@ describe('why idle: unit tests generated from this BDD description: Given the st
     expect(whyIdle([stalled('10:20:00', { maxRuns: 2 })])[0]).toBe(
       'at most 2 slots held a run since 2026-12-24T10:10:00Z, 50.0 min so far: open PRs 72, the limit is 15',
     );
+  });
+
+  it('[WHY-06] the takes of all passes and the reasons of the newest pass stay with the stall, also after a new picture (valid)', () => {
+    const take = (clock: string, issue: number, holds: number): EventSeed => ({
+      at: at(clock),
+      event: 'unblock-take',
+      detail: { issue, holds },
+    });
+    const pass = (clock: string, detail: Readonly<Record<string, unknown>>): EventSeed => ({
+      at: at(clock),
+      event: 'unblock-pass',
+      detail,
+    });
+    const lines = whyIdle([
+      stalled('10:20:00'),
+      take('10:20:10', 41, 17),
+      pass('10:20:20', { reasons: { 'wait-owner': 9 } }),
+      stalled('10:24:00', { roots: [] }),
+      take('10:24:10', 43, 2),
+      pass('10:24:20', { reasons: { 'no-priority': 1, 'wait-owner': 2 } }),
+    ]);
+    expect(lines.slice(3)).toStrictEqual([
+      '  the director took into plan: #41 (holds back 17), #43 (holds back 2)',
+      '  roots that the director did not take: wait-owner 2, no-priority 1',
+    ]);
+  });
+
+  it('[WHY-07] a pass that did not run shows why, and a take with no issue or with no stall shows nothing (invalid, exceptional)', () => {
+    const missed: EventSeed = {
+      at: at('10:21:00'),
+      event: 'unblock-pass',
+      detail: { reasons: {}, why: 'no-lease' },
+    };
+    const bare: EventSeed = { at: at('10:21:30'), event: 'unblock-take', detail: {} };
+    expect(whyIdle([stalled('10:20:00', { roots: [] }), missed, bare]).slice(3)).toStrictEqual([
+      '  the last unblock pass did not run: no-lease',
+    ]);
+    expect(whyIdle([missed, bare])).toStrictEqual(['none']);
   });
 
   it('[WHY-03] no stall, a moving event alone and a stall that ended before the window print none (invalid)', () => {
