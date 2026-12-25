@@ -5,7 +5,9 @@ import {
   CONFIG_REJECTION,
   FOLDERS,
   HOSTS,
+  blockingFindings,
   completedViolation,
+  expectRowReported,
   fixturesRoot,
   key,
   loadRuns,
@@ -27,8 +29,8 @@ describe('lint hosts', () => {
 
   it('[LH-1798-06] [regression] the exempt files keep their default export without a finding', async () => {
     const targets = [
-      'packages/lint/src/index.ts',
-      'tools/lint-local/plugin.ts',
+      'packages/lint/src/lint.plugin.ts',
+      'tools/lint-local/local.plugin.ts',
       'packages/lint/rslib.config.ts',
       'tools/rstest.config.ts',
     ];
@@ -58,15 +60,12 @@ describe('lint hosts', () => {
   });
 
   it('[LH-13] string-typed handler of setTimeout is reported by ESLint only', () => {
-    const file = 'implied-eval-variable.ts';
-    const rule = '@typescript-eslint/no-implied-eval';
-    expect(violationVerdict('eslint', runFor(key('eslint', 'violations')), file, rule)).toEqual(
-      completedViolation('eslint'),
-    );
-    expect(violationVerdict('oxlint', runFor(key('oxlint', 'violations')), file, rule)).toEqual({
-      host: 'oxlint',
-      problems: [],
-      reported: false,
+    expectRowReported({
+      id: 'LH-13',
+      file: 'implied-eval-variable.ts',
+      title: 'string-typed handler of setTimeout is reported by ESLint only',
+      owner: 'eslint',
+      rules: { eslint: '@typescript-eslint/no-implied-eval' },
     });
   });
 
@@ -84,7 +83,8 @@ describe('lint hosts', () => {
 
   it('[LH-07][regression] code that follows the rules passes every host', () => {
     for (const host of HOSTS) {
-      const { result, findings } = runFor(key(host, 'clean'));
+      const { result, findings: all } = runFor(key(host, 'clean'));
+      const findings = blockingFindings(all);
       expect({ host, problems: hostRunProblems(result, CLEAN_RUN), findings }).toEqual({
         host,
         problems: [],

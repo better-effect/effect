@@ -3,13 +3,13 @@
 <when>
 
 - A new handoff exists, a spec on Drive changed, or a person asks.
-- You hold the sync claim.
+- No PR of a `sync/` branch is open: one sync runs at a time.
 
 </when>
 
 <do>
 
-- Compare the newest handoff with the first line of the mirror. When nothing is newer, release the claim: there is no work.
+- Compare the newest handoff with the first line of the mirror. When nothing is newer, there is no work: go back to your task.
 - Make the sync branch in a worktree.
 - Regenerate the mirror from the Drive sources, one file for each doc.
 - Update the first line and the state paragraph of the mirror.

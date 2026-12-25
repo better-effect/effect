@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { compatDeprecatedText, compatMarker, compatTable } from '../../src/compat/table.ts';
-import { guideUrl } from '../../src/mapping.ts';
+import { guideURL } from '../../src/mapping.ts';
 
 const PIECE_IDS = [
   'sequential-concurrency',
@@ -16,9 +16,9 @@ const PIECE_IDS = [
 ];
 
 const EXPECTED_EMITTERS: Readonly<Record<string, string>> = {
-  'sequential-concurrency': 'packages/lint/src/rules/migrate-concurrency/options.ts',
-  'airlock-no-retry': 'packages/lint/src/kit/airlock-text.ts',
-  'build-not-retried': 'packages/lint/src/kit/wire-options.ts',
+  'sequential-concurrency': 'src/rules/migrate-concurrency/options.ts',
+  'airlock-no-retry': 'src/kit/airlock-text.ts',
+  'build-not-retried': 'src/kit/wire-options.ts',
   'fixed-window': '#345',
   'wire-tag': '#348',
   'tag-kind-codec': '#1472',
@@ -30,7 +30,7 @@ const LANDED_EMITTER_IDS = ['sequential-concurrency', 'airlock-no-retry', 'build
 
 const DECISION_PATTERN = /^(DL|SP|DV)-\d+$/;
 
-const REPO_ROOT = resolve(import.meta.dirname, '../../../..');
+const PACKAGE_ROOT = resolve(import.meta.dirname, '../..');
 
 const DEPRECATED_TEXT = 'kept for Effect behaviour; remove when no longer needed';
 
@@ -62,7 +62,7 @@ describe('compat table', () => {
 
   it('[DL-236] points each docPage at the guide anchor of its rule id', () => {
     for (const row of compatTable()) {
-      expect(row.docPage).toBe(guideUrl(`rule-${row.ruleId}`));
+      expect(row.docPage).toBe(guideURL(`rule-${row.ruleId}`));
     }
   });
 
@@ -87,13 +87,13 @@ describe('compat table', () => {
   it('[DL-236] finds each landed emitter file in the repository', () => {
     for (const id of LANDED_EMITTER_IDS) {
       const row = compatTable().find((candidate) => candidate.id === id);
-      expect(existsSync(resolve(REPO_ROOT, row?.emitter ?? ''))).toBe(true);
+      expect(existsSync(resolve(PACKAGE_ROOT, row?.emitter ?? ''))).toBe(true);
     }
   });
 
-  it('[DL-236] refuses an emitter that is neither a file path nor an issue reference', () => {
+  it('[DL-236] refuses an emitter that is neither a path in the lint package nor an issue reference', () => {
     const bad = compatTable().filter(
-      (row) => !row.emitter.startsWith('packages/') && !/^#\d+$/.test(row.emitter),
+      (row) => !row.emitter.startsWith('src/') && !/^#\d+$/.test(row.emitter),
     );
     expect(bad).toEqual([]);
   });

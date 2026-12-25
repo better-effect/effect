@@ -7,7 +7,7 @@ import type { FixGenerator } from '../src/check/fix.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
 import { PACKAGE_JSON, cleanupProjects, usePipelineTimeout } from './support/check-fix-sites.ts';
 import { makeProject, projectInfo, readFileText, realPorts } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const SOURCES = {
   'src/a.ts': 'export const a = 1;\n',
@@ -57,7 +57,7 @@ async function runFix(
       ? {}
       : { interaction: { interactive: true, ask: async () => answer(dir) } }),
   };
-  const outcome = await promiseOfOp(
+  const outcome = await valueOfOp(
     runCheckCommand(['--fix', ...args], await projectInfo(dir), quiet, hooks),
   );
   const report = outcome.lines.filter(

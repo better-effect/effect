@@ -1,4 +1,4 @@
-import type { ApiFinding, ApiRule, PublicParameter, PublicSignature } from './lint-api.ts';
+import type { ApiFinding, ApiRule, PublicParameter, PublicSignature } from './lint-api-types.ts';
 
 export const NO_BARE_UNKNOWN_RULE = 'no-bare-unknown';
 

@@ -1,11 +1,17 @@
 import { spawnSync } from 'node:child_process';
+import type { SpawnSyncReturns } from 'node:child_process';
 import { mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execPath } from 'node:process';
 import { expect } from '@rstest/core';
-import { commitAll, fixtureGit, isolatedGitEnvironment, writeTree } from './isolated-git.ts';
-import type { GitEnvironment } from './isolated-git.ts';
+import {
+  commitAll,
+  fixtureGit,
+  isolatedGitEnvironment,
+  writeTree,
+} from '@better-effect/tools-test-support/isolated-git';
+import type { GitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
 
@@ -18,6 +24,8 @@ export const BASE_REF = 'refs/remotes/origin/main';
 export const NO_CONFIG = '';
 
 export const PROCESS_TIMEOUT_MS = 240_000;
+
+export const CLI_TIMEOUT_MS = 120_000;
 
 const CONFIG_FILE = 'eslint.config.ts';
 
@@ -175,6 +183,24 @@ export function expectRefusal(result: Run, message: RegExp): void {
   expect(result.status, result.stderr).toBe(2);
 }
 
+export function spawnChangedLint(
+  { root, environment }: Pick<Fixture, 'environment' | 'root'>,
+  args: readonly string[] = [],
+  timeoutMs: number = CLI_TIMEOUT_MS,
+): SpawnSyncReturns<string> {
+  const result = spawnSync(execPath, [SOURCE_CONDITION, COMMAND, ...args], {
+    cwd: root,
+    env: environment,
+    encoding: 'utf8',
+    timeout: timeoutMs,
+    killSignal: 'SIGKILL',
+  });
+  const command = ['changed-lint.ts', ...args].join(' ');
+  const failure = result.error === undefined ? '' : result.error.message;
+  expect(failure, `${command} (deadline ${String(timeoutMs)} ms)\n${failure}`).toBe('');
+  return result;
+}
+
 interface FixtureSet {
   readonly repository: (
     files?: Readonly<Record<string, string>>,
@@ -219,12 +245,8 @@ export function createFixtures(): FixtureSet {
     return fixture;
   }
 
-  function run({ root, environment }: Fixture, ...args: readonly string[]): Run {
-    const result = spawnSync(execPath, [SOURCE_CONDITION, COMMAND, ...args], {
-      cwd: root,
-      env: environment,
-      encoding: 'utf8',
-    });
+  function run(fixture: Fixture, ...args: readonly string[]): Run {
+    const result = spawnChangedLint(fixture, args);
     return { status: result.status, stdout: result.stdout, stderr: result.stderr };
   }
 

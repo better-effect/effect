@@ -46,6 +46,7 @@ import {
   stepValue,
   copyWorkspace,
   removeTempDirs,
+  treeAt,
 } from './support/release-versions-tree.ts';
 
 const CHANGESET_BIN = path.join(REPO_ROOT, 'node_modules/@changesets/cli/bin.js');
@@ -73,7 +74,7 @@ describe('release-versions: the repository', () => {
   it('[RV-02] holds one alpha version in every public package', () => {
     const version = singleVersion(REPO_ROOT);
     expect(version).toMatch(ALPHA_LINE);
-    expect(stepValue(readGroupVersion(REPO_ROOT))).toBe(version);
+    expect(stepValue(readGroupVersion(treeAt(REPO_ROOT)))).toBe(version);
   });
 
   it('[RV-05] has no pending major changeset', () => {
@@ -81,8 +82,8 @@ describe('release-versions: the repository', () => {
   });
 
   it('[RV-08] spells the group version in every literal', () => {
-    const version = stepValue(readGroupVersion(REPO_ROOT));
-    const constants = stepValue(readVersionConstants(REPO_ROOT));
+    const version = stepValue(readGroupVersion(treeAt(REPO_ROOT)));
+    const constants = stepValue(readVersionConstants(treeAt(REPO_ROOT)));
     expect(
       relativeSorted(REPO_ROOT, [...new Set(constants.map((entry) => entry.file))]),
     ).toStrictEqual([...SITES].toSorted());
@@ -153,7 +154,7 @@ describe('release-versions: the real changeset version', () => {
     }
     write(root, PENDING, PATCH);
     const before = snapshot(root);
-    const changed = stepValue(bootstrapAlpha(root));
+    const changed = stepValue(bootstrapAlpha(treeAt(root)));
     const after = snapshot(root);
     const expected = [...members, ...SITES].toSorted();
     expect(relativeSorted(root, changed)).toStrictEqual(expected);
@@ -200,31 +201,31 @@ describe('release-versions: reading', () => {
       'packages/core/package.json': packageManifest('core', '0.1.0-alpha.1'),
       'packages/wire/package.json': packageManifest('wire', '0.1.0-alpha.2'),
     });
-    const message = errorOf(() => readGroupVersion(root));
+    const message = errorOf(() => readGroupVersion(treeAt(root)));
     expect(message).toContain('@better-effect/core');
     expect(message).toContain('@better-effect/wire');
   });
 
   it('[ACL-56] readGroupVersion of a folder with no manifest is a failure, not a throw', () => {
     const root = makeTree({});
-    expect(() => readGroupVersion(root)).not.toThrow();
-    expect(readGroupVersion(root).kind).toBe('failure');
+    expect(() => readGroupVersion(treeAt(root))).not.toThrow();
+    expect(readGroupVersion(treeAt(root)).kind).toBe('failure');
   });
 
   it('[RV-06] ignores a private package', () => {
-    expect(stepValue(readGroupVersion(makeTree(releaseTree(OLD))))).toBe(OLD);
+    expect(stepValue(readGroupVersion(treeAt(makeTree(releaseTree(OLD)))))).toBe(OLD);
   });
 
   it('[RV-23] [regression] ignores a private tool package under packages/tools', () => {
     const root = makeTree(releaseTree(OLD, nestedTool('0.1.0-alpha.0')));
-    expect(stepValue(readGroupVersion(root))).toBe(OLD);
+    expect(stepValue(readGroupVersion(treeAt(root)))).toBe(OLD);
   });
 });
 
 describe('release-versions: the literal sync', () => {
   it('[RV-07] rewrites every literal and nothing else', () => {
     const root = makeTree(literalSites(OLD, OLD));
-    const changed = stepValue(syncVersionConstants(root, NEXT));
+    const changed = stepValue(syncVersionConstants(treeAt(root), NEXT));
     expect(relativeSorted(root, changed)).toStrictEqual([...SITES].toSorted());
     for (const [file, content] of Object.entries(literalSites(NEXT, OLD))) {
       expect(read(root, file)).toBe(content);
@@ -242,14 +243,18 @@ describe('release-versions: the literal sync', () => {
       const sites = literalSites(OLD, OLD);
       const root = makeTree({ ...sites, [file]: String(sites[file]).replaceAll(name, 'MOVED') });
       const before = snapshot(root);
-      expect(errorOf(() => syncVersionConstants(root, NEXT))).toContain(path.basename(file));
+      expect(errorOf(() => syncVersionConstants(treeAt(root), NEXT))).toContain(
+        path.basename(file),
+      );
       expect(snapshot(root)).toStrictEqual(before);
     });
 
     it(`[RV-09] writes nothing when the file of ${name} is missing`, () => {
       const root = makeTree({ ...literalSites(OLD, OLD), [file]: null });
       const before = snapshot(root);
-      expect(errorOf(() => syncVersionConstants(root, NEXT))).toContain(path.basename(file));
+      expect(errorOf(() => syncVersionConstants(treeAt(root), NEXT))).toContain(
+        path.basename(file),
+      );
       expect(snapshot(root)).toStrictEqual(before);
     });
   }
@@ -264,13 +269,13 @@ describe('release-versions: the literal sync', () => {
       '',
     ].join('\n');
     const root = makeTree({ ...literalSites(OLD, OLD), [DEPS]: frozenRecord });
-    stepValue(syncVersionConstants(root, NEXT));
+    stepValue(syncVersionConstants(treeAt(root), NEXT));
     expect(read(root, DEPS)).toBe(frozenRecord.replaceAll(`'${OLD}'`, `'${NEXT}'`));
   });
 
   it('[RV-25] [regression] a plain object record still ends at its closing brace', () => {
     const root = makeTree(literalSites(OLD, OLD));
-    stepValue(syncVersionConstants(root, NEXT));
+    stepValue(syncVersionConstants(treeAt(root), NEXT));
     expect(read(root, DEPS)).toBe(literalSites(NEXT, OLD)[DEPS]);
   });
 });

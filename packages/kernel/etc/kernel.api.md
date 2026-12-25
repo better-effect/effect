@@ -4,7 +4,7 @@
 
 ```ts
 
-// @public (undocumented)
+// @public
 export class AbandonedWork extends Error {
     constructor(fields: {
         readonly names: readonly string[];
@@ -69,14 +69,14 @@ export function causeOf(result: Exclude<Result<unknown, unknown>, Ok<unknown>>):
 // @public (undocumented)
 export interface Clock {
     // (undocumented)
-    monotonic?(): number;
+    readonly monotonic?: () => number;
     // (undocumented)
-    now(): number;
+    readonly now: () => number;
     // (undocumented)
-    sleep(ms: number, options?: SleepOptions): Promise<void>;
+    readonly sleep: (ms: number, options?: SleepOptions) => Promise<void>;
 }
 
-// @public (undocumented)
+// @public
 export const DEFAULT_ABANDON_AFTER: number;
 
 // @public (undocumented)
@@ -88,13 +88,13 @@ export const DEFAULT_CLOCK: Clock;
 // @public (undocumented)
 export const DEFAULT_DETACH_GRACE = 30000;
 
-// @public (undocumented)
+// @public
 export const DEFAULT_EXIT_TIMEOUT = 10000;
 
 // @public (undocumented)
 export const DEFAULT_FAKE_CLOCK_START = 0;
 
-// @public (undocumented)
+// @public
 export const DEFAULT_ON_EXIT = "abort";
 
 // @public (undocumented)
@@ -103,7 +103,7 @@ export const DEFAULT_RANDOM: () => number;
 // @public (undocumented)
 export const DEFAULT_SIGNAL: AbortSignal;
 
-// @public (undocumented)
+// @public
 export const DEFAULT_SIGNALS: readonly MainSignal[];
 
 // @public (undocumented)
@@ -134,13 +134,13 @@ export type FailureClass = abstract new (...args: never[]) => unknown;
 // @public (undocumented)
 export interface FakeClock extends Clock {
     // (undocumented)
-    advance(ms: number): Promise<void>;
+    readonly advance: (ms: number) => Promise<void>;
     // (undocumented)
-    monotonic(): number;
+    readonly monotonic: () => number;
     // (undocumented)
     readonly pending: readonly number[];
     // (undocumented)
-    set(time: number): Promise<void>;
+    readonly set: (time: number) => Promise<void>;
 }
 
 // @public (undocumented)
@@ -172,21 +172,21 @@ export type HookFields = Omit<RunContext, 'runHook' | 'signal' | 'shutdown' | 'w
 // @public (undocumented)
 export type Intersect<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void ? I : never;
 
-// @public (undocumented)
+// @public
 export const INVALID_ABANDON_AFTER_MESSAGE = "abandonAfter must be a positive number of milliseconds, or Infinity";
 
-// @public (undocumented)
+// @public
 export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
 
 // @public (undocumented)
 export const isTransient: (failure: unknown) => boolean;
 
-// @public (undocumented)
+// @public
 export type MainArgs<A, E, R> = {} extends R ? [options?: MainOptions<A, E, R>] : [options: MainOptions<A, E, R> & {
     readonly deps: R;
 }];
 
-// @public (undocumented)
+// @public
 export interface MainOptions<A, E, R> {
     // (undocumented)
     readonly deps?: R;
@@ -202,7 +202,7 @@ export interface MainOptions<A, E, R> {
     readonly signals?: readonly MainSignal[];
 }
 
-// @public (undocumented)
+// @public
 export type MainSignal = 'SIGINT' | 'SIGTERM' | 'SIGHUP' | 'SIGQUIT' | 'SIGBREAK';
 
 // @public (undocumented)
@@ -260,19 +260,19 @@ export interface OpContext<E, R> {
     // (undocumented)
     readonly deps: R;
     // (undocumented)
-    fail(error: E): never;
+    readonly fail: (error: E) => never;
     // (undocumented)
-    now(): number;
+    readonly now: () => number;
     // (undocumented)
-    random(): number;
+    readonly random: () => number;
     // (undocumented)
     readonly signal: AbortSignal;
     // (undocumented)
-    sleep(ms: number, options?: SleepOptions): Promise<void>;
+    readonly sleep: (ms: number, options?: SleepOptions) => Promise<void>;
     // (undocumented)
-    use<A>(sub: Op<A, E, R>): Promise<A>;
+    readonly use: <A>(sub: Op<A, E, R>) => Promise<A>;
     // (undocumented)
-    waitUntil(sub: Op<unknown, unknown, R>): void;
+    readonly waitUntil: (sub: Op<unknown, unknown, R>) => void;
 }
 
 // @public (undocumented)
@@ -394,7 +394,7 @@ export interface RunContext {
 // @public (undocumented)
 export type RunHook = <A, E, R>(name: string, deps: R, ctx: RunContext, next: (deps: R, fields?: HookFields) => Promise<Ok<A> | Err<E>>) => Promise<Ok<A> | Err<E>>;
 
-// @public (undocumented)
+// @public
 export function runMain<A, E, R>(main: Op<A, E, R>, ...args: MainArgs<A, E, R>): void;
 
 // @public (undocumented)
@@ -403,19 +403,19 @@ export type RunnableOp = Op<unknown, unknown, unknown>;
 // @public (undocumented)
 export interface Scope<E, R> {
     // (undocumented)
-    abort(reason?: unknown): Promise<void>;
+    readonly abort: (reason?: unknown) => Promise<void>;
     // (undocumented)
     readonly signal: AbortSignal;
     // (undocumented)
     readonly size: number;
     // (undocumented)
-    spawn<A>(op: Op<A, E, R>, options?: SpawnOptions): Task<A, E>;
+    readonly spawn: <A>(op: Op<A, E, R>, options?: SpawnOptions) => Task<A, E>;
 }
 
-// @public (undocumented)
+// @public
 export function scope<A, E = never, R = {}>(body: (s: Scope<E, R>) => Promise<A>, options?: ScopeOptions): Op<A, E, R>;
 
-// @public (undocumented)
+// @public
 export interface ScopeOptions {
     // (undocumented)
     readonly abandonAfter?: number;
@@ -464,7 +464,7 @@ export type SyncResult<A, E> = Exclude<Result<A, E>, {
 // @public (undocumented)
 export interface Task<A, E> {
     // (undocumented)
-    abort(reason?: unknown): void;
+    readonly abort: (reason?: unknown) => void;
     // (undocumented)
     readonly done: Promise<Result<A, E>>;
 }

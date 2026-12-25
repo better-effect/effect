@@ -26,7 +26,7 @@ import {
   reportOf,
   rootSources,
 } from './support/check-output-cap-fixtures.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -52,7 +52,7 @@ describe('check text output cap and be-check.jsonl', () => {
         ...sortFindings(result.warnings).map((warning) => ({ severity: 'warn', ...warning })),
       ];
 
-      const text = await promiseOfOp(runCheckCommand([], project, ports));
+      const text = await valueOfOp(runCheckCommand([], project, ports));
       const fromText = await reportOf(dir);
       expect(fromText.map((line): unknown => JSON.parse(line))).toStrictEqual(expected);
       expect(text.lines.slice(0, OUTPUT_LIMIT)).toStrictEqual(
@@ -66,7 +66,7 @@ describe('check text output cap and be-check.jsonl', () => {
 
       for (const format of ['--format=json', '--format=agent']) {
         await writeTree(dir, { [REPORT_FILE]: STALE_REPORT });
-        await promiseOfOp(runCheckCommand([format], project, ports));
+        await valueOfOp(runCheckCommand([format], project, ports));
         expect(await reportOf(dir)).toStrictEqual(fromText);
       }
     },
@@ -83,7 +83,7 @@ describe('check text output cap and be-check.jsonl', () => {
         }),
         'src/late.ts': LATE_SOURCE,
       });
-      await promiseOfOp(runCheckCommand([], project, ports));
+      await valueOfOp(runCheckCommand([], project, ports));
       const entries = (await reportOf(dir)).map((line): Record<string, unknown> => {
         const parsed: unknown = JSON.parse(line);
         return typeof parsed === 'object' && parsed !== null ? { ...parsed } : {};
@@ -106,7 +106,7 @@ describe('check text output cap and be-check.jsonl', () => {
       const { dir, project, result } = await projectWith(0, 0);
       expect(result.clean).toBe(true);
       await writeTree(dir, { [REPORT_FILE]: STALE_REPORT });
-      const outcome = await promiseOfOp(runCheckCommand([], project, ports));
+      const outcome = await valueOfOp(runCheckCommand([], project, ports));
       expect(outcome.exitCode).toBe(0);
       await expect(readFileText(dir, REPORT_FILE)).resolves.toBe('');
     },
@@ -117,9 +117,9 @@ describe('check text output cap and be-check.jsonl', () => {
     '[CO-06] checking the same project twice writes byte-identical files',
     async () => {
       const { dir, project } = await projectWith(5, 3);
-      await promiseOfOp(runCheckCommand([], project, ports));
+      await valueOfOp(runCheckCommand([], project, ports));
       const first = await readFileText(dir, REPORT_FILE);
-      await promiseOfOp(runCheckCommand([], project, ports));
+      await valueOfOp(runCheckCommand([], project, ports));
       const second = await readFileText(dir, REPORT_FILE);
       expect(first).not.toBe('');
       expect(second).toBe(first);
@@ -132,7 +132,7 @@ describe('check text output cap and be-check.jsonl', () => {
     async () => {
       const { project, result } = await projectWith(0, 3);
       expect(result.exitCode).toBe(0);
-      const outcome = await promiseOfOp(runCheckCommand([], project, ports));
+      const outcome = await valueOfOp(runCheckCommand([], project, ports));
       expect(outcome.exitCode).toBe(0);
       expect(outcome.lines.filter((line) => line.startsWith('warning: '))).toHaveLength(3);
     },
@@ -148,12 +148,12 @@ describe('check text output cap and be-check.jsonl', () => {
       `[CO-08] [regression] ${name} exits 2 and neither writes nor changes the file`,
       async () => {
         const { dir, project } = await projectWith(3, 0);
-        const before = await promiseOfOp(runCheckCommand(args, project, ports));
+        const before = await valueOfOp(runCheckCommand(args, project, ports));
         expect(before.exitCode).toBe(2);
         expect(await listDir(dir, '.')).not.toContain(REPORT_FILE);
 
         await writeTree(dir, { [REPORT_FILE]: STALE_REPORT });
-        const after = await promiseOfOp(runCheckCommand(args, project, ports));
+        const after = await valueOfOp(runCheckCommand(args, project, ports));
         expect(after.exitCode).toBe(2);
         await expect(readFileText(dir, REPORT_FILE)).resolves.toBe(STALE_REPORT);
       },
@@ -175,7 +175,7 @@ describe('check text output cap and be-check.jsonl', () => {
         ],
       };
       const hooks: CheckFixHooks = { generators: [drop] };
-      const outcome = await promiseOfOp(runCheckCommand(['--fix', '--yes'], project, ports, hooks));
+      const outcome = await valueOfOp(runCheckCommand(['--fix', '--yes'], project, ports, hooks));
       expect(outcome.lines[0]).toBe('fixed: f001.ts (drop)');
       expect(outcome.lines.slice(1, OUTPUT_LIMIT + 1).every((line) => line.startsWith('f'))).toBe(
         true,

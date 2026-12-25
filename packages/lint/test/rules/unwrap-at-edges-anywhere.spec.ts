@@ -18,6 +18,9 @@ const DEFAULT_BORDERS = 'src/airlocks';
 const FILE = 'src/policy.ts';
 const OP_FILE = 'src/f.ts';
 const ANY: unknown[] = [{ anywhere: true }];
+const REPO_MODULES: unknown[] = [
+  { anywhere: true, unwrapModules: ['packages/core/src/result', 'packages/core/src/index'] },
+];
 const KERNEL: unknown[] = [{ anywhere: true, allowDirs: ['packages/kernel'] }];
 const GATEWAYS: unknown[] = [{ anywhere: true, airlockDirs: ['src/gateways'] }];
 
@@ -55,6 +58,7 @@ const BEHAVIOURS = {
   'UE-15': 'use is offered only where the new text binds the same way',
   'UE-16': 'a project whose configuration cannot be read is reported with the reason',
   'UE-17': 'without anywhere an unreadable configuration changes nothing',
+  'UE-27': 'inside an op an unreadable configuration is reported in place of the op report',
 } as const;
 
 type Behaviour = keyof typeof BEHAVIOURS;
@@ -88,7 +92,7 @@ const reported = (
 
 const pinned = (id: Behaviour, entry: InvalidCase, what: string): InvalidCase => ({
   ...entry,
-  name: `[${id}][regression] ${BEHAVIOURS[id]} (invalid), ${what}`,
+  name: `[${id}][regression] ${what} (invalid)`,
 });
 
 const outside = (line: number, column: number, borders: string = DEFAULT_BORDERS) =>
@@ -193,6 +197,11 @@ const places: readonly InvalidCase[] = [
   ),
   reported('UE-16', projects.at('broken', 'src/x.ts'), TOP, [reportAt(UNREADABLE, 2, 22)]),
   reported('UE-16', projects.at('unreadable', 'src/x.ts'), TOP, [reportAt(UNREADABLE, 2, 22)]),
+  pinned(
+    'UE-27',
+    reported('UE-27', projects.at('broken', 'src/x.ts'), withUse, [reportAt(UNREADABLE, 2, 42)]),
+    'a call inside an op of a broken project',
+  ),
   reported(
     'UE-05',
     FILE,
@@ -219,15 +228,27 @@ const places: readonly InvalidCase[] = [
       lines(NAMESPACE, 'const { unwrap: open } = be;', 'export const delay = open(check(1));'),
       [outside(3, 22)],
     ),
-    'a namespace object pattern',
+    'unwrap destructured from a core namespace import is reported outside an edge',
   ),
-  reported('UE-06', 'packages/core/test/a.spec.ts', bareFrom('../src/index.ts'), [outside(2, 1)]),
-  reported('UE-06', 'packages/core/src/scope.ts', bareFrom('./result.ts'), [outside(2, 1)]),
+  reported(
+    'UE-06',
+    'packages/core/test/a.spec.ts',
+    bareFrom('../src/index.ts'),
+    [outside(2, 1)],
+    REPO_MODULES,
+  ),
+  reported(
+    'UE-06',
+    'packages/core/src/scope.ts',
+    bareFrom('./result.ts'),
+    [outside(2, 1)],
+    REPO_MODULES,
+  ),
   reported('UE-08', OP_FILE, withUse, [OFFERED_AT]),
   pinned(
     'UE-08',
     reported('UE-08', FILE, AIRLOCK_CALL, [AIRLOCK_AT]),
-    'inside an airlock callback',
+    'unwrap inside an airlock callback is reported with no suggestion',
   ),
 ];
 

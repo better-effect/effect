@@ -11,8 +11,8 @@ import {
   isolatedGitEnvironment,
   repositoryState,
   writeTree,
-} from './support/isolated-git.ts';
-import type { GitEnvironment } from './support/isolated-git.ts';
+} from '@better-effect/tools-test-support/isolated-git';
+import type { GitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 
 const BASE = 'origin/main';
 const GIT_TIMEOUT_MS = 240_000;
@@ -102,6 +102,39 @@ describe('[changed-lint-files] the files a change touches', () => {
       'packages/tools/a/rslib.config.ts',
       'packages/tools/a/README.md',
       'packages/tools/a/src/fixtures/x.ts',
+    ];
+    expect(inside.filter(inScope)).toStrictEqual(inside);
+    expect(outside.filter(inScope)).toStrictEqual([]);
+  });
+
+  it('[CLF-12] sources and tests of the support packages pick and process-docs under ze-factory/support are in scope, their config is not, and the old place is no longer a source', () => {
+    const inside = [
+      'ze-factory/support/pick/src/x.ts',
+      'ze-factory/support/pick/src/airlocks/b.ts',
+      'ze-factory/support/process-docs/test/x.spec.ts',
+      'ze-factory/support/pick/test/support/y.ts',
+    ];
+    const outside = [
+      'ze-factory/support/pick/rstest.config.ts',
+      'ze-factory/support/pick/project.json',
+      'ze-factory/legacy/test/x.spec.ts',
+      'packages/ai-sdlc/tools/pick/src/x.ts',
+    ];
+    expect(inside.filter(inScope)).toStrictEqual(inside);
+    expect(outside.filter(inScope)).toStrictEqual([]);
+  });
+
+  it('[CLF-13] sources and tests of a ze-factory package are in scope, their config, manifests and a third level are not', () => {
+    const inside = [
+      'ze-factory/contracts/model/test/x.spec.ts',
+      'ze-factory/contracts/model/src/airlocks/b.ts',
+    ];
+    const outside = [
+      'ze-factory/contracts/model/rstest.config.ts',
+      'ze-factory/contracts/model/project.json',
+      'ze-factory/README.md',
+      'ze-factory/a/b/c/src/x.ts',
+      'ze-factory/x.ts',
     ];
     expect(inside.filter(inScope)).toStrictEqual(inside);
     expect(outside.filter(inScope)).toStrictEqual([]);

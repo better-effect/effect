@@ -1,7 +1,6 @@
-import { causeOf, op } from '@better-effect/core';
+import { causeOf, op, panic, run as runOp } from '@better-effect/core';
 import type { Op, RunContext, ValueOf } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
-import { promisedOp } from './airlocks/op-promise.ts';
 import { check } from './check.ts';
 import { runCodemod } from './codemod.ts';
 import { compose } from './compose.ts';
@@ -47,20 +46,27 @@ export interface UpgradeStages {
   readonly writeReport: Promised<typeof writeReport>;
 }
 
+const promised =
+  <Args extends readonly unknown[], Value>(build: (...args: Args) => Op<Value>) =>
+  async (...args: Args): Promise<Value> => {
+    const result = await runOp(build(...args));
+    return result.kind === 'ok' ? result.value : panic(causeOf(result));
+  };
+
 export const DEFAULT_STAGES: UpgradeStages = Object.freeze({
-  preflight: Object.freeze(promisedOp(preflight)),
-  init: Object.freeze(promisedOp(runInit)),
-  codemod: Object.freeze(promisedOp(runCodemod)),
-  compose: Object.freeze(promisedOp(compose)),
+  preflight: Object.freeze(promised(preflight)),
+  init: Object.freeze(promised(runInit)),
+  codemod: Object.freeze(promised(runCodemod)),
+  compose: Object.freeze(promised(compose)),
   generate: generateModules,
   planDependencies,
-  applyDependencies: Object.freeze(promisedOp(applyDependencies)),
-  repair: Object.freeze(promisedOp(repairLoop)),
-  check: Object.freeze(promisedOp(check)),
-  polish: Object.freeze(promisedOp(runPolish)),
-  harness: Object.freeze(promisedOp(runHarness)),
+  applyDependencies: Object.freeze(promised(applyDependencies)),
+  repair: Object.freeze(promised(repairLoop)),
+  check: Object.freeze(promised(check)),
+  polish: Object.freeze(promised(runPolish)),
+  harness: Object.freeze(promised(runHarness)),
   buildReport,
-  writeReport: Object.freeze(promisedOp(writeReport)),
+  writeReport: Object.freeze(promised(writeReport)),
 });
 
 export interface UpgradePolish {

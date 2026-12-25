@@ -6,7 +6,7 @@ import type { ESLint } from 'eslint';
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { NamedError, panic } from '@better-effect/core';
 import { attempt } from '../../src/airlocks/attempt.ts';
-import { nodeExec, nodeFs, nodeGit } from '../../src/airlocks/node.ts';
+import { nodeExec, nodeFs, nodeGit } from '../../src/node-host.ts';
 import type { Fs, Ports } from '../../src/ports.ts';
 import type { ProjectInfo } from '../../src/types.ts';
 

@@ -35,7 +35,7 @@ export type TargetPackage =
   | "recipe-mcp";
 
 /** Ledger dispositions that carry a concrete replacement and therefore a mapping row. */
-export type MappedDisposition = "core" | "package" | "adapter" | "new-in-be";
+export type MappedDisposition = "core" | "package" | "new-in-be";
 
 /** Ledger dispositions the tool handles at import level only (delete, or a native expression). */
 export type ImportLevelDisposition = "not-needed" | "platform" | "standard";

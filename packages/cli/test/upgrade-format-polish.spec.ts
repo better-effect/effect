@@ -27,7 +27,7 @@ import {
 } from './support/upgrade-format.ts';
 import type { StageChoices } from './support/upgrade-format.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -99,7 +99,7 @@ describe('[upgrade-format-polish] polish rounds with fake ports', () => {
     const state = { findings: 3 };
     const w = formatterWorld(log, ['oxfmt']);
     const polish = scriptedPolish(log, state, [{ file: 'src/polished.ts', findingsAfter: 0 }]);
-    const code = await promiseOfOp(
+    const code = await valueOfOp(
       upgrade({ ...FAKE_BASE, stages: fakeStages(log, state, POLISH_CHOICES), polish }, w.ports),
     );
     expect(code).toBe(ExitCode.OK);
@@ -119,7 +119,7 @@ describe('[upgrade-format-polish] polish rounds with fake ports', () => {
     const state = { findings: 3 };
     const w = formatterWorld(log, ['oxfmt']);
     const polish = scriptedPolish(log, state, MIXED_SCRIPT);
-    const code = await promiseOfOp(
+    const code = await valueOfOp(
       upgrade({ ...FAKE_BASE, stages: fakeStages(log, state, NO_EARLIER_CHANGE), polish }, w.ports),
     );
     expect(log.filter((entry) => entry === 'fix')).toHaveLength(MIXED_SCRIPT.length);
@@ -140,7 +140,7 @@ describe('[upgrade-format-polish] polish rounds with fake ports', () => {
         : Promise.resolve(withFindings(state.findings));
     };
     const stages = { ...fakeStages(log, state, NO_EARLIER_CHANGE), check };
-    const code = await promiseOfOp(upgrade({ ...FAKE_BASE, stages, polish }, w.ports));
+    const code = await valueOfOp(upgrade({ ...FAKE_BASE, stages, polish }, w.ports));
     expect(code).toBe(ExitCode.INTERNAL);
     const calls = formattedArgs(w);
     expect(calls).toHaveLength(3);
@@ -156,7 +156,7 @@ describe('[upgrade-format-polish] polish rounds with fake ports', () => {
     const w = formatterWorld(log, ['oxfmt'], BOOM);
     const polish = scriptedPolish(log, state, [{ file: 'src/polished.ts', findingsAfter: 0 }]);
     const choices: StageChoices = { ...POLISH_CHOICES, codemodChanged: [] };
-    const code = await promiseOfOp(
+    const code = await valueOfOp(
       upgrade({ ...FAKE_BASE, stages: fakeStages(log, state, choices), polish }, w.ports),
     );
     expect(code).toBe(ExitCode.OK);
@@ -210,7 +210,7 @@ describe('[upgrade-format-polish] with the real oxfmt', () => {
       const dir = await oxfmtProject();
       expect((await formatCheck(dir)).code).toBe(0);
       const ports = projectPorts();
-      expect(await promiseOfOp(upgrade(polishOptions(dir, ports), ports))).toBe(ExitCode.OK);
+      expect(await valueOfOp(upgrade(polishOptions(dir, ports), ports))).toBe(ExitCode.OK);
       expect(await readFileText(dir, 'src/polished.ts')).toContain('Polished');
       await expectFormatCheckPasses(dir);
     },
@@ -222,9 +222,9 @@ describe('[upgrade-format-polish] with the real oxfmt', () => {
     async () => {
       const dir = await oxfmtProject();
       const ports = projectPorts();
-      await promiseOfOp(upgrade(polishOptions(dir, ports), ports));
+      await valueOfOp(upgrade(polishOptions(dir, ports), ports));
       const first = await sourceTree(dir);
-      expect(await promiseOfOp(upgrade(polishOptions(dir, ports), ports))).toBe(ExitCode.OK);
+      expect(await valueOfOp(upgrade(polishOptions(dir, ports), ports))).toBe(ExitCode.OK);
       expect(await sourceTree(dir)).toEqual(first);
       await expectFormatCheckPasses(dir);
     },

@@ -5,9 +5,7 @@
   "semi": true,
   "trailingComma": "all",
   "ignorePatterns": [
-    "docs/api-map/**",
     "docs/migration/exports/**",
-    "tools/gates/**",
     "/pnpm-lock.yaml",
     "**/__snapshots__/**",
     "/packages/kit/src/**",
@@ -18,6 +16,7 @@
     "/packages/*/tsconfig.lib.json",
     "packages/*/docs/*.md",
     "docs/agent-guide/llms-migration.txt",
+    "docs/site/nav/*.json",
     "docs/architecture/**",
     "docs/conversion/**",
     "docs/specs/**",

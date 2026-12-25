@@ -112,24 +112,24 @@ export { AirlockOptions }
 
 export { airlockSync }
 
-// @public (undocumented)
+// @public
 export function all<const T extends OpCollection>(ops: T, options?: AllOptions): NoInfer<Op<ValuesOf<T>, ErrorOf<MemberOf<T>>, DepsOfAll<T>>>;
 
-// @public (undocumented)
+// @public
 export function all<A, E, R>(ops: Iterable<Op<A, E, R>>, options?: AllOptions): NoInfer<Op<A[], E, R>>;
 
 export { AllOptions }
 
-// @public (undocumented)
+// @public
 export function allSettled<const T extends OpCollection>(ops: T, options?: AllOptions): NoInfer<Op<ResultsOf<T>, never, DepsOfAll<T>>>;
 
-// @public (undocumented)
+// @public
 export function allSettled<A, E, R>(ops: Iterable<Op<A, E, R>>, options?: AllOptions): NoInfer<Op<Result<A, E>[], never, R>>;
 
-// @public (undocumented)
+// @public
 export function any<const T extends readonly AnyOp[]>(ops: T): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
 
-// @public (undocumented)
+// @public
 export function any<A, E, R>(ops: Iterable<Op<A, E, R>>): NoInfer<Op<A, E, R>>;
 
 export { AnyOp }
@@ -140,13 +140,16 @@ export { causeOf }
 
 export { Clock }
 
+// @public
+export const cryptoIds: IdSource;
+
 export { DEFAULT_ABANDON_AFTER }
 
 export { DEFAULT_ATTEMPT }
 
 export { DEFAULT_CLOCK }
 
-// @public (undocumented)
+// @public
 export const DEFAULT_CONCURRENCY = "unbounded";
 
 export { DEFAULT_DETACH_GRACE }
@@ -157,7 +160,7 @@ export { DEFAULT_ON_EXIT }
 
 export { DEFAULT_RANDOM }
 
-// @public (undocumented)
+// @public
 export const DEFAULT_RELEASE_DEADLINE_MS = 30000;
 
 export { DEFAULT_SIGNAL }
@@ -182,14 +185,22 @@ export { Handlers }
 
 export { HookFields }
 
-// @public (undocumented)
+// @public
 export interface Idempotent {
     // (undocumented)
     readonly idempotent: true;
 }
 
-// @public (undocumented)
+// @public
 export function idempotent<A, E, R>(op: Op<A, E, R>): Op<A, E, R> & Idempotent;
+
+// @public
+export interface IdSource {
+    // (undocumented)
+    readonly randomBytes: (length: number) => Uint8Array;
+    // (undocumented)
+    readonly randomUUID: () => string;
+}
 
 export { Intersect }
 
@@ -201,10 +212,10 @@ export { MainOptions }
 
 export { MainSignal }
 
-// @public (undocumented)
+// @public
 export function map<A, E, R, B>(op: Op<A, E, R>, f: (value: A) => B): NoInfer<Op<B, E, R>>;
 
-// @public (undocumented)
+// @public
 export function mapError<A, E, R, E2>(op: Op<A, E, R>, f: (error: E) => E2): NoInfer<Op<A, E2, R>>;
 
 export { MemberOf }
@@ -229,7 +240,7 @@ export { OpContext }
 
 export { OpSpec }
 
-// @public (undocumented)
+// @public
 export function orElse<A, E, R, X extends AnyOp>(op: Op<A, E, R>, handler: (error: E) => X): NoInfer<Op<A | ReturnedValue<X>, ReturnedError<X>, R & ReturnedDeps<X>>>;
 
 export { panic }
@@ -238,23 +249,29 @@ export { Policy }
 
 export { PolicyInfo }
 
-// @public (undocumented)
+// @public
 export function provide<A, E, R, P extends Partial<R>>(op: Op<A, E, R>, deps: P): NoInfer<Op<A, E, Omit<R, keyof P>>>;
 
-// @public (undocumented)
-export function race<const T extends readonly AnyOp[]>(ops: T): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
+// @public
+export function race<const T extends readonly AnyOp[]>(ops: T, options?: RaceOptions): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
 
-// @public (undocumented)
-export function race<A, E, R>(ops: Iterable<Op<A, E, R>>): NoInfer<Op<A, E, R>>;
+// @public
+export function race<A, E, R>(ops: Iterable<Op<A, E, R>>, options?: RaceOptions): NoInfer<Op<A, E, R>>;
 
-// @public (undocumented)
+// @public
+export interface RaceOptions {
+    // (undocumented)
+    readonly startLazily?: boolean;
+}
+
+// @public
 export function recover<A, E, R, H extends Handlers<E>>(op: Op<A, E, R>, handlers: H & ValueHandlers<H>, ..._unknownTags: UnknownTags<E, H>): NoInfer<Recovered<Op<A, E, R>, H>>;
 
 export { Recovered }
 
 export { Resource }
 
-// @public (undocumented)
+// @public
 export function resource<T, E, R>(acquire: Op<T, E, R>, release: (value: T) => void | PromiseLike<void>, options?: ResourceOptions): Op<Resource<T>, E, R>;
 
 export { ResourceOptions }
@@ -293,7 +310,7 @@ export { settle }
 
 export { settleSync }
 
-// @public (undocumented)
+// @public
 export function shield<A, E, R>(target: Op<A, E, R>): NoInfer<Op<A, E, R>>;
 
 export { SleepOptions }
@@ -306,18 +323,18 @@ export { SpecErrors }
 
 export { SyncResult }
 
-// @public (undocumented)
+// @public
 export function tap<A, E, R>(op: Op<A, E, R>, f: (value: A) => unknown): NoInfer<Op<A, E, R>>;
 
 export { Task }
 
-// @public (undocumented)
+// @public
 export function timeout<A, E, R>(op: Op<A, E, R> & Idempotent, ms: number): NoInfer<Op<A, E | TimeoutLimitError, R> & Idempotent>;
 
-// @public (undocumented)
+// @public
 export function timeout<A, E, R>(op: Op<A, E, R>, ms: number): NoInfer<Op<A, E | TimeoutLimitError, R>>;
 
-// @public (undocumented)
+// @public
 export function timeout<A, E, R, X extends AnyOp>(op: Op<A, E, R>, ms: number, options: TimeoutOptions<X>): NoInfer<Op<A | ReturnedValue<X>, E | ReturnedError<X>, R & ReturnedDeps<X>>>;
 
 export { TimeoutLimitError }

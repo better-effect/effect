@@ -10,6 +10,10 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
       '`.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)',
       'remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option',
     ],
+    cancellationController: [
+      '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
+      'call `cancellation()` from `@better-effect/kernel/internal` and pass its `signal` to the work',
+    ],
     cancellationGraph: [
       '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
       'use `ctx.signal` from the op context',
@@ -119,7 +123,7 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
   'no-detached-work': {
     detachedWork: [
       'Work is started outside the structured scope (`queueMicrotask`, `setTimeout` or `setImmediate` callbacks that call ops, `void run(...)`), so nobody waits for it or cancels it',
-      'Use `s.spawn` inside a scope',
+      'Use `waitUntil(op)` on the op context so the app owns the work; where no op context exists, give `run` a `waitUntil` sink',
     ],
   },
   'no-dynamic-span-name': {
@@ -149,7 +153,7 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
   'no-generic-error': {
     genericError: [
       'A bare `new Error(...)` in app code has no name to recover by and no typed fields',
-      "Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; `new TypeError(...)` / `new AggregateError(...)` stay allowed, and tests are exempt",
+      "Declare `class X extends NamedError('X')<{ ... }> {}` in the same file, under a short name that says what went wrong, and `fail(new X(...))`; `new TypeError(...)` / `new AggregateError(...)` stay allowed, and tests are exempt",
     ],
     platformErrorSubclass: [
       '`class {{name}} extends {{base}}` has no literal `name` and no typed fields, so callers cannot match it exhaustively',

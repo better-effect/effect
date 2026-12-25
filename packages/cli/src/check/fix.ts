@@ -1,14 +1,14 @@
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { causeOf, NamedError, op, panic } from '@better-effect/core';
+import { causeOf, NamedError, op, panic, run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
-import { promiseOfOp } from '../airlocks/op-promise.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { Ports } from '../ports.ts';
 import { airlockFixes } from './fix-airlock.ts';
 import { requireAwaitFixes } from './fix-require-await.ts';
 import { lintFixes } from './lint.ts';
 import { missingNamedErrorGenerator } from './named-error-generator.ts';
+import { emptyAssertionFixes } from './fix-empty-assertion.ts';
 import { errorCode, errorMessage } from '@better-effect/kernel/guards';
 
 export interface FileEdit {
@@ -63,6 +63,7 @@ export const FIX_GENERATORS: readonly FixGenerator[] = Object.freeze([
   requireAwaitFixes,
   airlockFixes,
   missingNamedErrorGenerator,
+  emptyAssertionFixes,
 ]);
 
 export const CONFIRM_ANSWERS: readonly string[] = Object.freeze(['y', 'yes']);
@@ -150,7 +151,12 @@ function snapshotReader(
       read.add(key);
       return pending;
     }
-    const base = collected.snapshot.get(key) ?? promiseOfOp(firstRead(key, file));
+    const base =
+      collected.snapshot.get(key) ??
+      (async () => {
+        const first = await run(firstRead(key, file));
+        return first.kind === 'ok' ? first.value : panic(causeOf(first));
+      })();
     collected.snapshot.set(key, base);
     const text = await base;
     read.add(key);

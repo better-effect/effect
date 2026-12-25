@@ -9,7 +9,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const TSCONFIG = JSON.stringify({
   compilerOptions: {
@@ -70,7 +70,7 @@ describe('consistent dep names', () => {
         'package.json': PACKAGE,
         ...files,
       });
-      const whole = await promiseOfOp(
+      const whole = await valueOfOp(
         check(await projectInfo(dir), { strict: false, json: false }, realPorts),
       );
       expect(whole.exitCode).toBe(1);

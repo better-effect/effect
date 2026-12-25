@@ -1,7 +1,7 @@
 import { err, ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import ts from 'typescript';
-import { parseSource } from './typescript-source.ts';
+import { parseSource } from '@better-effect/tools-io/typescript-source';
 import type { TreeError } from './export-drift-error.ts';
 import type { ModuleFile, PinnedTree } from './export-drift-tree.ts';
 
@@ -237,13 +237,21 @@ function candidates(release: Release, file: string, visited: Set<string>): reado
   ];
 }
 
+function reachesOutside(release: Release, file: string, visited: Set<string>): boolean {
+  if (visited.has(file)) return false;
+  visited.add(file);
+  return starTargets(release, file).some(
+    (target) => target === undefined || reachesOutside(release, target, visited),
+  );
+}
+
 function exportsOf(release: Release, file: string): ModuleExports {
   const names = new Set(candidates(release, file, new Set()));
   const resolved = [...names].flatMap((name) => {
     const result = resolveExport(release, file, name, new Set());
     return typeof result === 'object' ? [[name, result.internal] as const] : [];
   });
-  return { names: new Map(resolved), outside: starTargets(release, file).includes(undefined) };
+  return { names: new Map(resolved), outside: reachesOutside(release, file, new Set()) };
 }
 
 export function releaseExports(

@@ -1,16 +1,18 @@
-import { spawnSync } from 'node:child_process';
 import type { SpawnSyncReturns } from 'node:child_process';
 import { mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { execPath } from 'node:process';
 import { ENV_BASE, ENV_PR, ENV_QUEUE_REF } from '../../pr-size.ts';
-import { BASE_REF, SOURCE_CONDITION } from './changed-lint.ts';
-import { commitAll, fixtureGit, isolatedGitEnvironment, writeTree } from './isolated-git.ts';
-import type { GitEnvironment } from './isolated-git.ts';
+import { BASE_REF, spawnChangedLint } from './changed-lint.ts';
+import {
+  commitAll,
+  fixtureGit,
+  isolatedGitEnvironment,
+  writeTree,
+} from '@better-effect/tools-test-support/isolated-git';
+import type { GitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 
 export const ROOT = path.resolve(import.meta.dirname, '../../../..');
-export const COMMAND = path.join(ROOT, 'tools/scripts/changed-lint.ts');
 export const TRAILER = 'Mechanical-sweep';
 export const SUFFIX = ' (oxlint --fix-suggestions)';
 export const SORT = 'unicorn/no-array-sort';
@@ -102,12 +104,8 @@ export function revision({ root, environment }: Fixture, ...args: readonly strin
   return fixtureGit(root, ['rev-parse', ...args], environment).trim();
 }
 
-export function run({ root, environment }: Fixture, args: readonly string[] = []): Run {
-  return spawnSync(execPath, [SOURCE_CONDITION, COMMAND, ...args], {
-    cwd: root,
-    env: environment,
-    encoding: 'utf8',
-  });
+export function run(fixture: Fixture, args: readonly string[] = []): Run {
+  return spawnChangedLint(fixture, args);
 }
 
 export function linesOf(stdout: string): readonly string[] {

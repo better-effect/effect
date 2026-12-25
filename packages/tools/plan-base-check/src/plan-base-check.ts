@@ -18,11 +18,10 @@ export const EXIT_PASS = 0;
 export const EXIT_FAILURE = 1;
 export const EXIT_USAGE = 2;
 export const LINE_PREFIX = 'plan-base-check:';
-export const GUIDE = 'ai-sdlc/common-knowledge/planning/plan-sections.md';
 export const DEFAULT_REPOSITORY = 'better-effect/effect';
 export const SHORT_SHA_LENGTH = 8;
 export const USAGE =
-  'usage: plan-base-check (--file <path> | --issue <n>) [--repo <owner/name>] [--cwd <dir>]';
+  'usage: plan-base-check --guide <path> (--file <path> | --issue <n>) [--repo <owner/name>] [--cwd <dir>]';
 export const FIX_LINE =
   'Fix: read each file on origin/main, update its block in the plan, then set "Base:" to the new sha.';
 export const NO_BASE_LINE = `${LINE_PREFIX} the plan has no "Base:" line.`;
@@ -30,7 +29,13 @@ export const ADD_BASE_FIX =
   'Fix: add a line "Base: <sha>" with the output of: git rev-parse origin/main';
 export const UNKNOWN_BASE_FIX =
   'Fix: set "Base:" to a sha on origin/main, for example the output of: git rev-parse origin/main';
-const OPTION_NAMES: readonly string[] = Object.freeze(['--file', '--issue', '--repo', '--cwd']);
+const OPTION_NAMES: readonly string[] = Object.freeze([
+  '--file',
+  '--issue',
+  '--repo',
+  '--cwd',
+  '--guide',
+]);
 const ISSUE_NUMBER: Readonly<RegExp> = Object.freeze(/^[1-9]\d*$/);
 
 export type PlanInput =
@@ -40,6 +45,7 @@ export type PlanInput =
 export interface Options {
   readonly input: PlanInput;
   readonly cwd: string;
+  readonly guide: string;
 }
 
 export interface Outcome {
@@ -98,11 +104,13 @@ function optionsOf(values: ReadonlyMap<string, string>): Options | undefined {
   const file = values.get('--file');
   const issue = values.get('--issue');
   if ((file === undefined) === (issue === undefined)) return undefined;
+  const guide = values.get('--guide');
+  if (guide === undefined || guide === '') return undefined;
   const cwd = values.get('--cwd') ?? process.cwd();
-  if (file !== undefined) return { input: { kind: 'file', path: file }, cwd };
+  if (file !== undefined) return { input: { kind: 'file', path: file }, cwd, guide };
   if (issue === undefined || !ISSUE_NUMBER.test(issue)) return undefined;
   const repository = values.get('--repo') ?? DEFAULT_REPOSITORY;
-  return { input: { kind: 'issue', number: Number(issue), repository }, cwd };
+  return { input: { kind: 'issue', number: Number(issue), repository }, cwd, guide };
 }
 
 export function parseOptions(args: readonly string[]): Options | undefined {
@@ -128,7 +136,7 @@ function changedLine(path: string, pullRequest: number | undefined): string {
   return pullRequest === undefined ? `  ${path}` : `  ${path} (changed in #${String(pullRequest)})`;
 }
 
-function checkPlan(cwd: string, text: string): Op<Outcome> {
+function checkPlan(cwd: string, text: string, guide: string): Op<Outcome> {
   return op('check-plan')(async (ctx) => {
     if (!(await ctx.use(isInsideRepository(cwd)))) {
       return failure([`${LINE_PREFIX} ${cwd} is not a git repository.`]);
@@ -137,12 +145,12 @@ function checkPlan(cwd: string, text: string): Op<Outcome> {
       return failure([`${LINE_PREFIX} there is no ${MAIN_REF} ref. Fix: run git fetch origin.`]);
     }
     const base = readBase(text);
-    if (base === undefined) return failure([NO_BASE_LINE, ADD_BASE_FIX, `Guide: ${GUIDE}`]);
+    if (base === undefined) return failure([NO_BASE_LINE, ADD_BASE_FIX, `Guide: ${guide}`]);
     if (!(await ctx.use(isCommit(cwd, base))) || !(await ctx.use(isOnMain(cwd, base)))) {
       return failure([
         `${LINE_PREFIX} "Base:" names ${base}, which is not a commit on ${MAIN_REF}.`,
         UNKNOWN_BASE_FIX,
-        `Guide: ${GUIDE}`,
+        `Guide: ${guide}`,
       ]);
     }
     const changed = await ctx.use(settle(changedPaths(cwd, base)));
@@ -164,7 +172,7 @@ function checkPlan(cwd: string, text: string): Op<Outcome> {
       `${LINE_PREFIX} ${String(listed.length)} listed ${countWord(listed.length)} changed on main since the plan base ${shortBase}.`,
       FIX_LINE,
       ...details,
-      `Guide: ${GUIDE}`,
+      `Guide: ${guide}`,
     ]);
   });
 }
@@ -176,6 +184,6 @@ export function planBaseCheck(args: readonly string[], source: PlanSource = SOUR
     const text = await ctx.use(settle(source(options)));
     if (text.kind === 'failure') return failure([`${LINE_PREFIX} ${text.error.message}.`]);
     if (text.kind !== 'ok') return panic(causeOf(text));
-    return ctx.use(checkPlan(options.cwd, text.value));
+    return ctx.use(checkPlan(options.cwd, text.value, options.guide));
   });
 }

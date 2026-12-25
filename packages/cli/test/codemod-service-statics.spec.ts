@@ -9,7 +9,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -190,7 +190,7 @@ describe('codemod with service imports', () => {
         ].join('\n'),
       });
       const plugin = await loadRealPlugin();
-      const result = await promiseOfOp(
+      const result = await valueOfOp(
         runCodemod({ cwd: dir, files: ['src/delivery.ts', 'src/handler.ts'], plugin }, realPorts),
       );
       expect(result.errors).toStrictEqual([]);
@@ -234,13 +234,13 @@ describe('codemod service import beside a generator rewrite', () => {
       });
       const plugin = await loadRealPlugin();
       const files = ['src/delivery.ts', 'src/config.ts', 'src/handler.ts'];
-      const result = await promiseOfOp(runCodemod({ cwd: dir, files, plugin }, realPorts));
+      const result = await valueOfOp(runCodemod({ cwd: dir, files, plugin }, realPorts));
       expect(result.errors).toStrictEqual([]);
       const handler = await readFileText(dir, 'src/handler.ts');
       expect(handler).toContain('= deliveryAlb');
       expect(handler).not.toContain('Delivery.alb');
       expect(handler).toMatch(/import \{[^}]*\bdeliveryAlb\b[^}]*\} from '\.\/delivery\.ts'/);
-      const again = await promiseOfOp(runCodemod({ cwd: dir, files, plugin }, realPorts));
+      const again = await valueOfOp(runCodemod({ cwd: dir, files, plugin }, realPorts));
       expect(again.errors).toStrictEqual([]);
       expect(await readFileText(dir, 'src/handler.ts')).toBe(handler);
     },

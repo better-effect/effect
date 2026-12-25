@@ -12,12 +12,14 @@ export interface LedgerRow {
   readonly kind: RowKind;
 }
 
+export interface PackageRow extends LedgerRow {
+  readonly target: string | undefined;
+}
+
 export interface PackageCoverage {
   readonly name: string;
-  readonly enforced: boolean;
   readonly spec: number;
   readonly covered: number;
-  readonly allowed: number;
   readonly uncovered: readonly string[];
   readonly open: number;
   readonly na: number;
@@ -25,13 +27,18 @@ export interface PackageCoverage {
 
 export interface CoverageInput {
   readonly rowsByPackage: ReadonlyMap<string, readonly LedgerRow[]>;
-  readonly specIds: ReadonlySet<string>;
-  readonly allowed: ReadonlySet<string>;
-  readonly enforced: ReadonlySet<string>;
+  readonly specIDs: ReadonlySet<string>;
 }
 
 export const LEDGER_ID_PATTERN: Readonly<RegExp> = Object.freeze(/^B-[A-Za-z0-9-]+$/);
-export const OUT_OF_SCOPE_PREFIX = 'out-of-scope-';
+export const TARGET_SEPARATOR = ' + ';
+
+const TARGET_NAME = Object.freeze(
+  String.raw`(?:[a-z][a-z0-9-]*#)?[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)?`,
+);
+const TARGET_PATTERN: Readonly<RegExp> = Object.freeze(
+  new RegExp(String.raw`^${TARGET_NAME}(?: \+ ${TARGET_NAME})*$`),
+);
 
 function isRowKind(value: unknown): value is RowKind {
   return value === 'spec' || value === 'open' || value === 'na';
@@ -53,18 +60,50 @@ function parseRow(raw: string, location: string): Result<LedgerRow, RowParseErro
   return ok({ id, kind });
 }
 
-export function parseRows(text: string, file: string): Result<readonly LedgerRow[], RowParseError> {
-  const rows: LedgerRow[] = [];
+function targetOf(raw: string): string | undefined {
+  const parsed = parseJson(raw);
+  const value = parsed.kind === 'ok' ? parsed.value : undefined;
+  const target = isRecord(value) ? value['target'] : undefined;
+  return typeof target === 'string' && TARGET_PATTERN.test(target) ? target : undefined;
+}
+
+function parsePackageRow(raw: string, location: string): Result<PackageRow, RowParseError> {
+  const row = parseRow(raw, location);
+  if (row.kind !== 'ok') return row;
+  const { id, kind } = row.value;
+  if (kind !== 'spec') return ok({ id, kind, target: undefined });
+  const target = targetOf(raw);
+  if (target === undefined) return badRow(location, `spec row ${id} needs a valid "target"`);
+  return ok({ id, kind, target });
+}
+
+function parseLines<Row>(
+  text: string,
+  file: string,
+  parse: (raw: string, location: string) => Result<Row, RowParseError>,
+): Result<readonly Row[], RowParseError> {
+  const rows: Row[] = [];
   for (const [index, raw] of text.split('\n').entries()) {
     if (raw.trim() === '') continue;
-    const row = parseRow(raw, `${file}:${String(index + 1)}`);
+    const row = parse(raw, `${file}:${String(index + 1)}`);
     if (row.kind !== 'ok') return row;
     rows.push(row.value);
   }
   return ok(rows);
 }
 
-export function scanSpecIds(text: string): readonly string[] {
+export function parseRows(text: string, file: string): Result<readonly LedgerRow[], RowParseError> {
+  return parseLines(text, file, parseRow);
+}
+
+export function parsePackageRows(
+  text: string,
+  file: string,
+): Result<readonly PackageRow[], RowParseError> {
+  return parseLines(text, file, parsePackageRow);
+}
+
+export function scanSpecIDs(text: string): readonly string[] {
   const found = new Set<string>();
   for (const match of text.matchAll(/\[(B-[A-Za-z0-9-]+)\]/g)) {
     const id = match[1];
@@ -78,7 +117,6 @@ export function scanSpecIds(text: string): readonly string[] {
 interface Tally {
   spec: number;
   covered: number;
-  allowed: number;
   open: number;
   na: number;
 }
@@ -93,10 +131,8 @@ function tallyRow(row: LedgerRow, input: CoverageInput, tally: Tally, uncovered:
     return;
   }
   tally.spec++;
-  if (input.specIds.has(row.id)) {
+  if (input.specIDs.has(row.id)) {
     tally.covered++;
-  } else if (input.allowed.has(row.id)) {
-    tally.allowed++;
   } else {
     uncovered.push(row.id);
   }
@@ -107,17 +143,15 @@ function coverageOf(
   rows: readonly LedgerRow[],
   input: CoverageInput,
 ): PackageCoverage {
-  const tally = { spec: 0, covered: 0, allowed: 0, open: 0, na: 0 };
+  const tally = { spec: 0, covered: 0, open: 0, na: 0 };
   const uncovered: string[] = [];
   for (const row of rows) {
     tallyRow(row, input, tally, uncovered);
   }
   return {
     name,
-    enforced: input.enforced.has(name),
     spec: tally.spec,
     covered: tally.covered,
-    allowed: tally.allowed,
     uncovered,
     open: tally.open,
     na: tally.na,

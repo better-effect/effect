@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { rowOf } from '../src/catalogue.ts';
-import type { CatalogueRow } from '../src/catalogue.ts';
+import type { CatalogueRow } from '../src/catalogue/row-types.ts';
 import { plan } from '../src/catalogue/rows/factory.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import {
@@ -55,7 +55,6 @@ const BASE_ROW: CatalogueRow = {
   status: 'built',
   docRow: 'test',
   host: ['eslint', 'oxlint'],
-  internal: [],
 };
 
 type EntryMap = Readonly<Record<string, readonly FlatConfigEntry[] | undefined>>;

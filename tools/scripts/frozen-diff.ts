@@ -1,7 +1,7 @@
 import { err, NamedError, ok } from '@better-effect/core';
 import type { Err, Result } from '@better-effect/core';
-import { git } from './airlocks/git.ts';
-import type { GitError } from './airlocks/git.ts';
+import { git } from '@better-effect/tools-io/git';
+import type { GitError } from '@better-effect/tools-io/git';
 
 export const FROZEN_PATTERNS: readonly RegExp[] = [
   /(^|\/)(fixtures|fixture|__snapshots__)\//,

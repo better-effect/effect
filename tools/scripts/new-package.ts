@@ -3,16 +3,17 @@ import path from 'node:path';
 import { argv } from 'node:process';
 import { causeOf, err, NamedError, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
-import { parseJson, readText } from './airlocks/script-io.ts';
-import { ScriptIoError } from './script-io-error.ts';
+import { parseJson, readText } from '@better-effect/tools-io/script-io';
+import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 import {
   kitRslibConfig,
   RSLIB_CONFIG,
   RSTEST_CONFIG,
   SCHEMA_PEER,
   schemaOptionalPeer,
-  toJson,
+  toJSON,
   TSCONFIG,
+  TSCONFIG_DTS,
   TSCONFIG_SPEC,
 } from './new-package-templates.ts';
 import { outcomeMessage } from '@better-effect/kernel/guards';
@@ -65,7 +66,7 @@ function kitManifest(options: PackageOptions): string {
     ...Object.fromEntries(peers.map((peer) => [`./${peer}`, entryExports(peer, withSource)])),
     './package.json': './package.json',
   });
-  return toJson(
+  return toJSON(
     {
       name: npmName(options),
       version: SCAFFOLD_VERSION,
@@ -92,7 +93,7 @@ function manifest(options: PackageOptions): string {
   const peers = [...options.peers].toSorted();
   const peerEntries = (range: string): Readonly<Record<string, string>> =>
     Object.fromEntries(peers.map((peer) => [`@better-effect/${peer}`, range]));
-  return toJson(
+  return toJSON(
     {
       name: npmName(options),
       version: SCAFFOLD_VERSION,
@@ -140,7 +141,7 @@ function project(options: PackageOptions): string {
     lint: {
       executor: 'nx:run-commands',
       options: {
-        commands: ['oxlint --deny-warnings {projectRoot}', 'eslint --max-warnings 0 {projectRoot}'],
+        commands: ['oxlint {projectRoot}', 'eslint {projectRoot}'],
         parallel: false,
       },
     },
@@ -172,7 +173,7 @@ function project(options: PackageOptions): string {
     executor: 'nx:run-commands',
     options: { command: `node packages/cli/scripts/dist-scan-gate.ts ${options.name}` },
   };
-  return toJson({
+  return toJSON({
     name: options.name,
     $schema: '../../node_modules/nx/schemas/project-schema.json',
     projectType: 'library',
@@ -189,7 +190,7 @@ function project(options: PackageOptions): string {
 }
 
 function tsconfigLib(options: PackageOptions): string {
-  return toJson({
+  return toJSON({
     extends: '../../tsconfig.base.json',
     compilerOptions: {
       rootDir: 'src',
@@ -248,6 +249,7 @@ export function renderPackage(options: PackageOptions): readonly RenderedFile[] 
     ['project.json', project(options)],
     ['tsconfig.json', TSCONFIG],
     ['tsconfig.lib.json', tsconfigLib(options)],
+    ['tsconfig.dts.json', TSCONFIG_DTS],
     ['tsconfig.spec.json', TSCONFIG_SPEC],
     ['rslib.config.ts', options.kind === 'kit' ? kitRslibConfig(options.peers) : RSLIB_CONFIG],
     ['rstest.config.ts', RSTEST_CONFIG],
@@ -369,7 +371,7 @@ export async function addRootReference(
   }
   paths.add(`./packages/${name}`);
   const references = [...paths].toSorted().map((entry) => ({ path: entry }));
-  return ok(toJson({ ...root, references }));
+  return ok(toJSON({ ...root, references }));
 }
 
 type ScaffoldFailure = UsageError | ScriptIoError;

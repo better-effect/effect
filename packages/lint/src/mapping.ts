@@ -2,137 +2,23 @@ import { createHash } from 'node:crypto';
 import { EFFECT_ROWS } from './mapping/entries-effect.ts';
 import { MODULE_FATES_TABLE } from './mapping/module-fates.ts';
 import { SEED_ENTRIES, build } from './mapping/seed.ts';
+import type {
+  GeneratedModuleID,
+  GeneratedName,
+  GuideAnchor,
+  KnownName,
+  MappingEntry,
+  ModuleFate,
+} from './mapping/entry-types.ts';
 
-export type FixKind = 'auto' | 'suggest' | 'manual';
+export const GUIDE_URL_BASE =
+  // oxlint-disable-next-line @better-effect/no-repo-paths -- the docs site does not publish this page yet, so the public link points at the file on GitHub
+  'https://github.com/better-effect/effect/blob/main/docs/migration/effect-to-better-effect.md';
 
-export type RuleId =
-  | 'migrate-imports'
-  | 'migrate-pipe'
-  | 'migrate-tagged-error'
-  | 'migrate-gen'
-  | 'migrate-promise-interop'
-  | 'migrate-combinators'
-  | 'migrate-error-handling'
-  | 'migrate-time'
-  | 'migrate-concurrency'
-  | 'migrate-schedule'
-  | 'migrate-cache'
-  | 'migrate-services'
-  | 'migrate-run'
-  | 'migrate-resources'
-  | 'migrate-logging'
-  | 'migrate-option'
-  | 'migrate-schema';
-
-export type GroupId = `MG-${string}` | `OQ:D-${string}` | `OS-${string}` | `TL-${string}` | 'IL';
-
-export type SiteOutcome = 'exact' | 'inferred' | 'defaulted' | 'fallback';
-
-export type Confidence = 'high' | 'medium' | 'low';
-
-export type GeneratedModuleId =
-  | 'airlocks/unknown.ts'
-  | 'src/migrated/flip.ts'
-  | 'src/migrated/duration.ts'
-  | 'src/migrated/log.ts';
-
-export type TargetPackage =
-  | '@better-effect/core'
-  | '@better-effect/schedule'
-  | '@better-effect/cache'
-  | '@better-effect/wire'
-  | '@better-effect/test'
-  | '@better-effect/schema'
-  | 'platform';
-
-export type GuideAnchor =
-  | 'workflow'
-  | 'hosts'
-  | 'imports'
-  | 'tagged-errors'
-  | 'generators'
-  | 'combinators'
-  | 'flip'
-  | 'pipe'
-  | 'recover'
-  | 'promise-interop'
-  | 'error-handling'
-  | 'compensation-settle'
-  | 'time'
-  | 'concurrency'
-  | 'timeout'
-  | 'retry'
-  | 'retry-on-value'
-  | 'cache-memo'
-  | 'services-wire'
-  | 'runtime-lazy'
-  | 'running'
-  | 'resources'
-  | 'logging'
-  | 'pr55-worked-example'
-  | 'offline-install'
-  | 'not-yet-covered'
-  | `rule-${string}`;
-
-export interface MappingEntry {
-  readonly key: string;
-  readonly module: string;
-  readonly member: string;
-  readonly kind: 'value' | 'type';
-  readonly replacement: string;
-  readonly target: TargetPackage;
-  readonly introduces: readonly string[];
-  readonly fix: FixKind;
-  readonly rule: RuleId;
-  readonly anchor: GuideAnchor;
-  readonly dual: boolean;
-  readonly ownsCallbackReturns: boolean;
-  readonly group: GroupId;
-  readonly outcome: SiteOutcome;
-  readonly confidence: Confidence;
-  readonly deviations: readonly string[];
-  readonly semantics: readonly string[];
-  readonly decisions: readonly string[];
-  readonly testOnlyIntroduces: readonly string[];
-  readonly source: string;
-}
-
-export interface ModuleFate {
-  readonly module: string;
-  readonly disposition:
-    | 'core'
-    | 'package'
-    | 'platform'
-    | 'standard'
-    | 'not-needed'
-    | 'out-of-scope'
-    | 'new-in-be'
-    | 'adapter'
-    | 'tooling'
-    | 'open';
-  readonly target: string;
-  readonly anchor: GuideAnchor;
-  readonly source: string;
-}
-
-export interface KnownName {
-  readonly name: string;
-  readonly from: Exclude<TargetPackage, 'platform'>;
-  readonly typeOnly: boolean;
-}
-
-export interface GeneratedName {
-  readonly name: string;
-  readonly module: GeneratedModuleId;
-  readonly typeOnly: boolean;
-}
-
-export const GUIDE_PATH = 'docs/migration/effect-to-better-effect.md';
-
-export const GUIDE_REPO_URL = 'https://github.com/better-effect/effect/blob/main/';
-
-export const GUIDE_URL_BASE = `${GUIDE_REPO_URL}${GUIDE_PATH}`;
-
+/**
+ * The better-effect exports that the migration can import.
+ * @see https://better-effect.dev/api/lint/KNOWN_NAMES
+ */
 export const KNOWN_NAMES: readonly KnownName[] = Object.freeze([
   ...Object.freeze(
     [
@@ -217,6 +103,10 @@ export const RETIRED_NAMES: readonly string[] = Object.freeze([
   'lazy',
 ]);
 
+/**
+ * The names that the generated migration modules export.
+ * @see https://better-effect.dev/api/lint/GENERATED_NAMES
+ */
 export const GENERATED_NAMES: readonly GeneratedName[] = Object.freeze([
   Object.freeze({ name: 'UnknownFailure', module: 'airlocks/unknown.ts', typeOnly: false }),
   Object.freeze({ name: 'flip', module: 'src/migrated/flip.ts', typeOnly: false }),
@@ -225,7 +115,7 @@ export const GENERATED_NAMES: readonly GeneratedName[] = Object.freeze([
   Object.freeze({ name: 'MigratedLogger', module: 'src/migrated/log.ts', typeOnly: true }),
 ]);
 
-const generatedByName: ReadonlyMap<string, GeneratedModuleId> = new Map(
+const generatedByName: ReadonlyMap<string, GeneratedModuleID> = new Map(
   GENERATED_NAMES.map((entry) => [entry.name, entry.module]),
 );
 
@@ -270,7 +160,7 @@ const importSiteEntries: readonly MappingEntry[] = Object.freeze([
       fix: 'auto',
       rule: 'migrate-imports',
       anchor: 'not-yet-covered',
-      source: 'docs/architecture/plans/migration-automatic.md',
+      source: 'migration-automatic',
     }),
   ),
   Object.freeze(
@@ -280,7 +170,7 @@ const importSiteEntries: readonly MappingEntry[] = Object.freeze([
       fix: 'auto',
       rule: 'migrate-imports',
       anchor: 'not-yet-covered',
-      source: 'docs/architecture/plans/migration-automatic.md',
+      source: 'migration-automatic',
     }),
   ),
 ]);
@@ -303,6 +193,10 @@ export const BARE_IMPORT_MODULES: ReadonlySet<string> = new Set(
   bareImportEntries.map((entry) => entry.module),
 );
 
+/**
+ * The table that maps each known Effect export to its replacement.
+ * @see https://better-effect.dev/api/lint/MAPPING
+ */
 export const MAPPING: readonly MappingEntry[] = Object.freeze([
   ...SEED_ENTRIES,
   ...effectEntries,
@@ -311,6 +205,10 @@ export const MAPPING: readonly MappingEntry[] = Object.freeze([
   ...runSiteEntries,
 ]);
 
+/**
+ * The SHA-256 hash of the mapping table.
+ * @see https://better-effect.dev/api/lint/MAPPING_HASH
+ */
 export const MAPPING_HASH: string = Object.freeze(
   createHash('sha256').update(JSON.stringify(MAPPING)).digest('hex'),
 );
@@ -324,7 +222,7 @@ const fateByModule: ReadonlyMap<string, ModuleFate> = new Map(
   MODULE_FATES.map((fate) => [fate.module, fate]),
 );
 
-export function guideUrl(anchor: GuideAnchor): string {
+export function guideURL(anchor: GuideAnchor): string {
   return `${GUIDE_URL_BASE}#${anchor}`;
 }
 
@@ -336,6 +234,6 @@ export function fateOf(module: string): ModuleFate | undefined {
   return fateByModule.get(module);
 }
 
-export function generatedModuleOf(name: string): GeneratedModuleId | undefined {
+export function generatedModuleOf(name: string): GeneratedModuleID | undefined {
   return generatedByName.get(name);
 }

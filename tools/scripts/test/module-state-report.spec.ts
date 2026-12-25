@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const WORKSPACE = path.resolve(import.meta.dirname, '../../..');
 const SCRIPT = path.join(WORKSPACE, 'tools/scripts/module-state-report.ts');
@@ -92,10 +93,6 @@ function bytesOf(
 
 function read(file: string): string {
   return readFileSync(path.join(WORKSPACE, file), 'utf8');
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
 }
 
 function jsonValue(file: string, ...keys: readonly string[]): unknown {

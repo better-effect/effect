@@ -9,8 +9,8 @@ import {
   fail,
   isRecord,
 } from './vocabulary-model.ts';
-import { baseCompilerOptions, programOf } from './typescript-source.ts';
-import type { Json, Occurrence, ScopeKind } from './vocabulary-model.ts';
+import { baseCompilerOptions, programOf } from '@better-effect/tools-io/typescript-source';
+import type { JSONValue, Occurrence, ScopeKind } from './vocabulary-model.ts';
 
 export interface Declared {
   readonly at: ts.Node;
@@ -321,7 +321,7 @@ export interface Published {
   readonly short: string;
   readonly name: string;
   readonly file: string;
-  readonly manifest: Json;
+  readonly manifest: JSONValue;
   readonly text: string;
 }
 

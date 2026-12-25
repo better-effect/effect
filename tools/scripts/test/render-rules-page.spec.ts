@@ -24,7 +24,7 @@ const SPAWN_TIMEOUT_MS = 30_000;
 const THIRD_PARTY = 'A configured third-party rule.';
 const FRONT_MATTER = /^---\ntitle: Lint rules\n(?:.*\n)*?---\n/;
 const SECTION_START = /^## /m;
-const OFF_AT_ROOT = 'Rules that are off at the repository root';
+const OFF_AT_ROOT = 'Rules that warn at the repository root';
 const USAGE = /usage:/i;
 const FENCE = /```[^\n]*\n([\s\S]*?)```/g;
 const QUIET_FLAG = /--quiet/g;
@@ -221,16 +221,20 @@ describe('render-rules-page text', () => {
     expect(prose).toMatch(WARNING_WORD);
   });
 
-  it('[RP-13] each built row that is off at the root for the whole repo gets one table row with its reason, sorted by id', () => {
+  it('[RP-13] each built row that warns at the root for the whole repo gets one table row with its reason, sorted by id', () => {
     const text = textOf(
       renderRulesPage([
         row('later-rule', { status: 'backlog' }),
         row('foreign-rule', { kind: 'borrowed' }),
         row('z-kept-rule', {
-          internal: [{ gate: 'root', level: 'off', reason: 'findings on main; turns on in #3128' }],
+          internal: [
+            { gate: 'root', level: 'warn', reason: 'findings on main; turns on in #3128' },
+          ],
         }),
         row('a-kept-rule', {
-          internal: [{ gate: 'root', level: 'off', reason: 'findings on main; turns on in #3127' }],
+          internal: [
+            { gate: 'root', level: 'warn', reason: 'findings on main; turns on in #3127' },
+          ],
         }),
         row('plain-rule'),
       ]),
@@ -243,46 +247,40 @@ describe('render-rules-page text', () => {
     ]);
   });
 
-  it('[RP-14] [regression] the off-at-root table is absent when no built row is off at the root for the whole repo', () => {
+  it('[RP-14] [regression] the warn-at-root table is absent when no built row warns at the root', () => {
     const text = textOf(
       renderRulesPage([
         row('changed-only', { internal: [{ gate: 'changed', level: 'error' }] }),
-        row('filed-off', {
-          internal: [
-            {
-              gate: 'root',
-              level: 'off',
-              files: ['packages/kernel/**'],
-              reason: 'turns on in #3126',
-            },
-          ],
-        }),
         row('plain-rule'),
       ]),
     );
     expect(sectionOf(text, OFF_AT_ROOT)).toEqual([]);
   });
 
-  it('[RP-15] [regression] a row off at the root for a file list keeps its own section and stays out of the table', () => {
+  it('[RP-15] [regression] a row that warns at the root for a file list is in the table with its scopes', () => {
     const text = textOf(
       renderRulesPage([
         row('filed-off', {
           internal: [
             {
               gate: 'root',
-              level: 'off',
+              level: 'warn',
               files: ['packages/kernel/**'],
               reason: 'turns on in #3126',
             },
           ],
         }),
         row('whole-off', {
-          internal: [{ gate: 'root', level: 'off', reason: 'findings on main; turns on in #3128' }],
+          internal: [
+            { gate: 'root', level: 'warn', reason: 'findings on main; turns on in #3128' },
+          ],
         }),
       ]),
     );
     expect(sectionOf(text, 'filed-off').length).toBeGreaterThan(0);
-    expect(tableLinesOf(text).some((line) => line.includes('filed-off'))).toBe(false);
+    expect(tableLinesOf(text)).toContain(
+      '| `filed-off` | turns on in #3126; in `packages/kernel/**` |',
+    );
   });
 
   it('[RP-16] a pipe in a reason is escaped so the table keeps its columns', () => {
@@ -290,7 +288,7 @@ describe('render-rules-page text', () => {
       renderRulesPage([
         row('piped-rule', {
           internal: [
-            { gate: 'root', level: 'off', reason: 'findings on main | more; turns on in #3127' },
+            { gate: 'root', level: 'warn', reason: 'findings on main | more; turns on in #3127' },
           ],
         }),
       ]),

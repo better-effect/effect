@@ -5,7 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
-import { parseSource } from '../typescript-source.ts';
+import { parseSource } from '@better-effect/tools-io/typescript-source';
 
 const WORKSPACE = path.resolve(import.meta.dirname, '../../..');
 const PACKAGES = 'packages';

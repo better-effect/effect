@@ -20,7 +20,7 @@ const BAD = 'bad';
 const WON = 'won';
 const ATTEMPT = 3;
 
-type Combinator = typeof race | typeof any;
+type Combinator = typeof any;
 
 const COMBINATORS: readonly (readonly [string, Combinator])[] = [
   ['race', race],

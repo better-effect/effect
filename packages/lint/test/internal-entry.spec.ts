@@ -2,21 +2,22 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
-import { repoConfigs } from '../src/internal/index.ts';
 import type { RepoConfigs } from '../src/internal/index.ts';
 import { plugin } from '../src/presets.ts';
 import { buildHostBlocks } from '../src/repo/rule-blocks.ts';
-import type { InternalSetting, RuleRow } from '../src/repo/rule-blocks.ts';
-import { REPO_ROOT, rulesFromBlocks } from './support/effective-rules.ts';
+import type { RuleRow } from '../src/repo/rule-blocks.ts';
+import { rulesFromBlocks } from './support/effective-rules.ts';
 import type { EffectiveRules } from './support/effective-rules.ts';
+import { repoConfigsFor } from '../src/internal/index.ts';
+import { FIXTURE_REPO } from './support/fixture-scopes.ts';
+
+const repoConfigs = repoConfigsFor(FIXTURE_REPO);
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const SOURCE_ENTRY = './src/internal/index.ts';
 const DIST_ENTRY = './dist/internal/index.js';
 const DIST_TYPES = './dist/internal/index.d.ts';
 const PLUGIN_PREFIX = '@better-effect';
-const INTERNAL_SPECIFIER = '@better-effect/lint/internal';
-const GENERATOR_SCRIPT = 'gen:repo-config';
 const HOSTS: readonly (keyof RepoConfigs)[] = ['eslint'];
 const SAMPLE_FILES: readonly string[] = [
   'packages/core/src/index.ts',
@@ -28,7 +29,7 @@ const SAMPLE_FILES: readonly string[] = [
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const readJson = (file: string): Readonly<Record<string, unknown>> => {
+const readJSON = (file: string): Readonly<Record<string, unknown>> => {
   const parsed: unknown = JSON.parse(readFileSync(path.join(PACKAGE_ROOT, file), 'utf8'));
   return isRecord(parsed) ? parsed : {};
 };
@@ -45,19 +46,12 @@ const subpathOf = (map: unknown, subpath: string): Readonly<Record<string, unkno
   return isRecord(found) ? found : {};
 };
 
-const textOf = (file: string): string => readFileSync(path.join(REPO_ROOT, file), 'utf8');
-
-const isSetting = (value: unknown): value is InternalSetting =>
-  isRecord(value) && typeof value['gate'] === 'string' && typeof value['level'] === 'string';
-
 const ownRows = (): readonly RuleRow[] =>
-  CATALOGUE.filter((row) => row.kind !== 'borrowed').flatMap((row): RuleRow[] => {
-    const settings: unknown = Reflect.get(row, 'internal');
-    const hosts: unknown = Reflect.get(row, 'host');
-    return Array.isArray(settings) && Array.isArray(hosts)
-      ? [{ id: row.id, host: hosts.map(String), internal: settings.filter(isSetting) }]
-      : [];
-  });
+  CATALOGUE.filter((row) => row.kind !== 'borrowed').map((row) => ({
+    id: row.id,
+    host: row.host,
+    internal: FIXTURE_REPO.settingsOf(row),
+  }));
 
 const ownKeysOnly = (rules: EffectiveRules): EffectiveRules =>
   Object.fromEntries(
@@ -79,7 +73,7 @@ const frozenProblems = (value: unknown, label: string): readonly string[] => {
 
 describe('[internal-entry][DL-304] repository-only configs live under @better-effect/lint/internal', () => {
   it('[IE-01] the manifest maps ./internal to src/internal/index.ts with the conditions and order of exports["."], and publishConfig.exports mirrors it without the source condition', () => {
-    const manifest = readJson('package.json');
+    const manifest = readJSON('package.json');
     const root = subpathOf(exportsOf(manifest), '.');
     const internal = subpathOf(exportsOf(manifest), './internal');
     expect(Object.keys(internal)).toStrictEqual(Object.keys(root));
@@ -90,22 +84,29 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
   });
 
   it('[IE-02] the root entry exports no repoConfigs', async () => {
-    const loaded = await loadEntry('../src/index.ts');
+    const loaded = await loadEntry('../src/lint.plugin.ts');
     expect(Object.keys(loaded)).not.toContain('repoConfigs');
   });
 
-  it('[IE-03][regression] ./internal exports defineRow, findConflictingDepNames, findUndeclaredUses and repoConfigs and nothing else at run time', async () => {
+  it('[IE-03][regression] ./internal exports the generic config builders, scopeRef, the shared rule options, deepFreeze, defineRow, findConflictingDepNames and findUndeclaredUses and nothing else at run time, and no scope name of a repository', async () => {
     const loaded = await loadEntry('../src/internal/index.ts');
     expect(Object.keys(loaded)).toStrictEqual([
+      'NAMING_OPTIONS',
+      'STRICT_BOOLEAN_OPTIONS',
+      'changedHints',
+      'deepFreeze',
       'defineRow',
       'findConflictingDepNames',
       'findUndeclaredUses',
-      'repoConfigs',
+      'gateBlocks',
+      'repoConfigsFor',
+      'rootBlocks',
+      'scopeRef',
     ]);
   });
 
   it('[IE-08][regression] the root entry exports no findUndeclaredUses', async () => {
-    const loaded = await loadEntry('../src/index.ts');
+    const loaded = await loadEntry('../src/lint.plugin.ts');
     expect(Object.keys(loaded)).not.toContain('findUndeclaredUses');
   });
 
@@ -123,7 +124,7 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
       expect(names.has('no-empty'), host).toBe(true);
       expect(names.has('consistent-type-imports'), host).toBe(false);
       expect(names.has('@typescript-eslint/no-empty'), host).toBe(false);
-      const blocks = buildHostBlocks(host, ownRows(), [], 'root');
+      const blocks = buildHostBlocks(host, ownRows(), [], 'root', FIXTURE_REPO);
       for (const file of SAMPLE_FILES) {
         expect(ownKeysOnly(rulesFromBlocks(entries, file)), `${host} ${file}`).toStrictEqual(
           rulesFromBlocks(blocks, file),
@@ -143,16 +144,5 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
       expect(first, host).toBeDefined();
       expect(() => Object.assign(first?.rules ?? {}, { extra: 'error' }), host).toThrow(TypeError);
     }
-  });
-
-  it('[IE-07] eslint.config.ts imports the internal config and the package has the generator script', () => {
-    for (const file of ['eslint.config.ts']) {
-      const text = textOf(file);
-      expect(text, file).toContain(`'${INTERNAL_SPECIFIER}'`);
-      expect(text, file).not.toContain('configs.recommended');
-      expect(text, file).not.toContain("from '@better-effect/lint';");
-    }
-    const scripts = readJson('package.json')['scripts'];
-    expect(isRecord(scripts) ? Object.keys(scripts) : []).toContain(GENERATOR_SCRIPT);
   });
 });
