@@ -7,6 +7,7 @@ import {
   ResultInvalid,
   HOME_FILES,
   LEASE_MS,
+  NO_LIMIT,
   isoOf,
   tried,
 } from '@better-effect/zf-model';
@@ -241,7 +242,7 @@ function finishIntake(
         { tracker: ports.tracker, log: ports.log },
         {
           pool: read.pool,
-          room: read.file.room,
+          room: read.file.room ?? NO_LIMIT,
           mayGoOn: () => ports.clock.now() - start < TAKE_LIMIT_MS,
         },
       ),

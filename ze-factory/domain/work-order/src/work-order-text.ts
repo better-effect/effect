@@ -168,6 +168,12 @@ function followUpLine(order: WorkOrder): string {
     : `- After your result the agent-director runs the gates of ${order.state}: ${names}. A failed gate or a refused effect comes back to you as a follow-up. ${shared}${ci} ${file}`;
 }
 
+function roundsLine({ limits }: WorkOrder): string {
+  return limits.inputRounds === NO_LIMIT
+    ? SAME_INPUTS
+    : `At most ${String(limits.inputRounds)} rounds in this run.`;
+}
+
 function mainLine(order: WorkOrder): readonly string[] {
   const { originMain } = order;
   if (originMain === undefined) return [];
@@ -288,7 +294,7 @@ function answerLines(order: WorkOrder): readonly string[] {
     ...directorLines(order),
     ...bodyLines(),
     ...changeLines(order),
-    `- \`requests\`, only with \`needs-input\`, at most 10: \`issue\` or \`pr\` with \`number\`; \`search\` with \`query\` (GitHub search words, for example \`is:pr head:issue-391\`, at most 20 issues or PRs); \`failed-log\` with \`run\`; \`scratch-worktree\` with \`base\` \`origin/main\`, \`issue-branch\` or \`issue-branch-merged-with-main\`; \`run-tests\` with \`specs\` (1 to 10 relative paths of \`.spec.ts\` files in the repository, no \`..\`), optionally \`at\` (a commit of the branch) or \`base\` (the base of a scratch worktree, as for \`scratch-worktree\`), and \`patch\` (a git text diff that the agent-director applies in a scratch worktree before the run); \`run-target\` with \`target\` (\`test\`, \`typecheck\`, \`lint\`, \`build\`, \`changed-lint\` or a test group \`test-<name>\`) and \`project\` (an Nx project name), optionally \`base\` and \`patch\` as for \`run-tests\`. The agent-director runs each spec or target and answers with a follow-up that names the report files. At most ${String(order.limits.inputRounds)} rounds in this run.`,
+    `- \`requests\`, only with \`needs-input\`, at most 10: \`issue\` or \`pr\` with \`number\`; \`search\` with \`query\` (GitHub search words, for example \`is:pr head:issue-391\`, at most 20 issues or PRs); \`failed-log\` with \`run\`; \`scratch-worktree\` with \`base\` \`origin/main\`, \`issue-branch\` or \`issue-branch-merged-with-main\`; \`run-tests\` with \`specs\` (1 to 10 relative paths of \`.spec.ts\` files in the repository, no \`..\`), optionally \`at\` (a commit of the branch) or \`base\` (the base of a scratch worktree, as for \`scratch-worktree\`), and \`patch\` (a git text diff that the agent-director applies in a scratch worktree before the run); \`run-target\` with \`target\` (\`test\`, \`typecheck\`, \`lint\`, \`build\`, \`changed-lint\` or a test group \`test-<name>\`) and \`project\` (an Nx project name), optionally \`base\` and \`patch\` as for \`run-tests\`. The agent-director runs each spec or target and answers with a follow-up that names the report files. ${roundsLine(order)}`,
     `- \`trace.read\`: each process file that you ${order.pack === undefined ? 'read' : 'opened'}, in order,${order.pack === undefined ? '' : ' with no entry for a file that this order copies,'} as a path relative to the main clone, for example \`ai-sdlc/routes/in-red.md\`. The agent-director cuts the prefix of the main clone and of your worktree from an absolute path; a path with \`..\` is refused. \`trace.offPath\`: each place where a file did not say what to do: \`{"kind":"guess","file":"<path>","missing":"<what was missing>"}\`, with the kind \`guess\`, \`search\` or \`stop\`, and no other field.`,
   ];
   if (order.state !== 'decide') {

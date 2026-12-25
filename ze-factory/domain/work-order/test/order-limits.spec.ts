@@ -51,4 +51,15 @@ describe('the round limits of a work order: unit tests generated from this BDD d
     expect(text).toContain('at most 4 follow-ups in one run');
     expect(text).toContain('At most 7 rounds in this run.');
   });
+
+  it('[OLM-05] an order with no limit names no number of rounds and tells what ends the run (exceptional)', () => {
+    const order = sampleOrder({
+      state: 'red',
+      limits: { inputRounds: NO_LIMIT, gateRounds: NO_LIMIT },
+    });
+    const text = renderOrder(order);
+    expect(text).not.toContain(String(NO_LIMIT));
+    expect(text).not.toContain('rounds in this run');
+    expect(text).toContain('Two rounds in a row that ask only for inputs that you already have');
+  });
 });
