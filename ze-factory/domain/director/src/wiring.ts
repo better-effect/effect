@@ -27,6 +27,7 @@ import { rulesStepsOf } from './wiring-reload.ts';
 import { watchSlot } from './watch-slot.ts';
 import type { SlotView } from './watch-slot.ts';
 import { memoryOf, runViewOf } from './watch.ts';
+import { jobsOfPlan } from './pool-plan.ts';
 import type { Steps } from './steps.ts';
 import { jobPortsOf, reportMissingLimits, tickJobsOf } from './wiring-jobs.ts';
 import { reportMissingKeys } from './wiring-tuning.ts';
@@ -157,7 +158,7 @@ export function stepsOf(c: WiringContext): Steps {
   const prepareAhead = prepareAheadStepOf(c, candidates);
   const watch = watchStepOf(c);
   const jobPorts = jobPortsOf(c, { session, launch, watch, stand });
-  if (c.plan.flags.jobs.length > 0) reportMissingLimits(c, jobPorts);
+  if (jobsOfPlan(c.plan).length > 0) reportMissingLimits(c, jobPorts);
   return {
     ensureSlots: (input) => ensureSlots(session, input),
     retryStart: (input) => retryStart(session, input),

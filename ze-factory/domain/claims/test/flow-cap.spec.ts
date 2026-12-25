@@ -67,7 +67,7 @@ function skipsOf(r: CandidateRig): readonly unknown[] {
     .map((event) => event.detail);
 }
 
-describe('flow cap: unit tests generated from this BDD description: Given a board with the open PRs of the whole repository, the red claims that have no PR yet and the approved plans that wait for red, When a slot reads a line, Then at the maximum no line of plan, plan review or red without a PR is taken, the lines that close a PR stay free and go in the order of the latest stage first, at the soft level new work waits for all other lines, a full plan buffer stops new plans only, and an urgent line, a line with a PR and the own claim of the slot are never stopped; a limit of 0 is off; a line whose issue blocks another issue is never stopped, so the cap cannot hold the work that an open PR waits for; and two slots of one tick do not pass the maximum together', () => {
+describe('flow cap: unit tests generated from this BDD description: Given a board with the open PRs of the whole repository, the red claims that have no PR yet and the approved plans that wait for red, When a slot reads a line, Then at the maximum no line of plan, plan review or red without a PR is taken, the lines that close a PR stay free and go in the order of the latest stage first, at the soft level new work waits for all other lines, a full plan buffer stops new plans only, and an urgent line, a line with a PR and the own claim of the slot are never stopped; a limit of 0 is off; a line whose issue blocks another issue is never stopped, so the cap cannot hold the work that an open PR waits for, over each link of a chain; and two slots of one tick do not pass the maximum together', () => {
   it('[ADCA-123] the load counts every open PR, a red claim with no PR once, and the approved plans that nobody holds (valid)', () => {
     const issues = [
       issue(1, ['stage:red']),
@@ -145,6 +145,27 @@ describe('flow cap: unit tests generated from this BDD description: Given a boar
     expect(flowCheck(line({ state: 'plan' }), full, NONE, FLOW)).toStrictEqual({ kind: 'free' });
     expect(flowCheck(line({ number: 9, state: 'plan' }), full, NONE, FLOW).kind).toBe('stop');
     expect(flowLoadOf(boardOf([issue(1, ['stage:red'])], [])).unblockers.size).toBe(0);
+  });
+
+  it('[ADCA-144] each link of a chain that ends at an issue with an open PR is free at the maximum and with a full plan buffer, also as a plan line, and a plan beside the chain stops (valid, invalid)', () => {
+    const chain = [
+      { ...issue(1, ['stage:green']), blockedBy: 1 },
+      { ...issue(2, ['stage:red'], 1), blockedBy: 1 },
+      issue(3, ['stage:plan'], 1),
+    ];
+    const waiting = [issue(4, ['stage:red']), issue(5, ['stage:red'])];
+    const board = boardOf(
+      [...chain, ...waiting, issue(6, ['stage:plan'])],
+      [...pullsOf(8), pull(200, 1)],
+    );
+    const load = flowLoadOf(board);
+    expect(load.approvedPlans).toBeGreaterThanOrEqual(FLOW.planBuffer);
+    for (const flow of [FLOW, { ...FLOW, maxOpenPrs: 0, softOpenPrs: 0 }]) {
+      expect(flowCheck(line({ number: 2 }), load, NONE, flow)).toStrictEqual({ kind: 'free' });
+      const plan = flowCheck(line({ number: 3, state: 'plan' }), load, NONE, flow);
+      expect(plan).toStrictEqual({ kind: 'free' });
+      expect(flowCheck(line({ number: 6, state: 'plan' }), load, NONE, flow).kind).toBe('stop');
+    }
   });
 
   it('[ADCA-128] at the maximum the latest stage comes first after the own claim, and below it the order stays (valid)', () => {

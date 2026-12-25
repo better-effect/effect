@@ -37,7 +37,7 @@ import { breakerHolds, countersCleared, failedRunsPassed } from './breakers.ts';
 import type { HoldStart } from './breakers.ts';
 import { escalationPending, heldMinutes, holdEvent } from './hold-report.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
-import { poolPlanOf } from './pool-plan.ts';
+import { jobsOfPlan, poolPlanOf } from './pool-plan.ts';
 import { FATAL_CLASSES } from './stop-policy.ts';
 import type { ProbeResult } from './steps.ts';
 import type { WatchMemory } from './watch.ts';
@@ -517,7 +517,7 @@ function coreProbe(context: LoopContext, memory: LoopMemory): Op<ProbeResult, St
         context.steps.ensureSlots({
           answer: poolPlanOf(plan).answer,
           coreId: memory.coreID,
-          jobs: plan.flags.jobs,
+          jobs: jobsOfPlan(plan),
         }),
       ),
     );

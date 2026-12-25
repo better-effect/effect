@@ -56,6 +56,8 @@ export { DEFAULT_CLONE_CARE } from './clone-care-config.ts';
 export type { CloneCareConfig } from './clone-care-config.ts';
 export { DEFAULT_INTAKE } from './intake-config.ts';
 export type { IntakeConfig } from './intake-config.ts';
+export { DEFAULT_JOBS } from './jobs-config.ts';
+export type { JobsConfig } from './jobs-config.ts';
 export {
   AHEAD_AGE_MIN,
   AHEAD_DISK_MIN,
@@ -126,6 +128,8 @@ export type {
 } from './session-check.ts';
 export { DEFAULT_FLOW } from './flow-config.ts';
 export type { FlowConfig } from './flow-config.ts';
+export { DEFAULT_STALL } from './stall-config.ts';
+export type { StallConfig } from './stall-config.ts';
 export { DEFAULT_ORDER_SPEED } from './order-speed-config.ts';
 export type { OrderSpeedConfig } from './order-speed-config.ts';
 export { CREATES_MIN, DEFAULT_GH_BUDGET } from './gh-budget-config.ts';
@@ -133,6 +137,8 @@ export type { GhBudgetConfig } from './gh-budget-config.ts';
 export { DEFAULT_PROFILES, PROFILES_FOLDER, profileFolderOf } from './profiles-config.ts';
 export type { ProfilesConfig } from './profiles-config.ts';
 export type { GithubConfig } from './github-config.ts';
+export { DEFAULT_GATE_JUDGE } from './gate-judge-config.ts';
+export type { GateJudgeConfig } from './gate-judge-config.ts';
 export { DEFAULT_WARM_START } from './warm-start-config.ts';
 export type { WarmStartConfig } from './warm-start-config.ts';
 export { DEFAULT_DETACHED_JOBS } from './detached-jobs-config.ts';
@@ -202,6 +208,7 @@ export {
   DECIDE_MODEL_PATTERN,
   DEFAULT_DECIDE,
   DEFAULT_QUESTIONS_TO_QUORUM,
+  DEFAULT_UNSTAFFED_MINUTES,
   DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_HOT_RELOAD_WAIT_MINUTES,
   DEFAULT_PERMISSION_PROMPTS,
