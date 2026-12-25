@@ -233,6 +233,15 @@
           ],
           "packages/kernel/src/unreachable.ts": ["unreachable"],
           "packages/kernel/src/yield-now.ts": ["yieldNow"],
+          "packages/schedule/src/policies.ts": [
+            "DEFAULT_EXPONENTIAL_FACTOR",
+            "DEFAULT_EXPONENTIAL_MAX_DELAY",
+            "ExponentialOptions",
+            "JitterRange",
+            "exponential",
+            "jitter",
+            "maxElapsed"
+          ],
           "packages/schedule/src/retry.ts": [
             "DEFAULT_RETRY_AFTER",
             "RetryOptions",
