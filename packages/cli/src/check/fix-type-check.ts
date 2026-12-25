@@ -4,7 +4,45 @@ import { matchesGlob } from 'node:path';
 import { siteLinter } from './fix-sites.ts';
 import type { TextEdit } from './fix-sites.ts';
 
-type ProgramServices = { readonly program?: ts.Program };
+interface ProgramServices {
+  readonly program?: unknown;
+}
+
+function isProgram(value: unknown): value is ts.Program {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'getSourceFiles' in value &&
+    typeof value.getSourceFiles === 'function' &&
+    'getCompilerOptions' in value &&
+    typeof value.getCompilerOptions === 'function'
+  );
+}
+
+function programServices(value: unknown): ProgramServices | undefined {
+  if (typeof value !== 'object' || value === null || !('program' in value)) return undefined;
+  const program: unknown = value.program;
+  return isProgram(program) ? { program } : undefined;
+}
+
+export function sourceFileOf(file: string, text: string): ts.SourceFile {
+  return ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+}
+
+function absolutePath(file: string): string {
+  return ts.sys.resolvePath(file);
+}
+
+function stringList(value: unknown): readonly string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const found: string[] = [];
+  for (let index = 0; index < value.length; index++) {
+    const entry: unknown = value[index];
+    if (typeof entry !== 'string') return undefined;
+    found.push(entry);
+  }
+  return found;
+}
 
 export async function programOf(
   cwd: string,
@@ -14,12 +52,8 @@ export async function programOf(
   let program: ts.Program | undefined;
   const rule: Rule.RuleModule = {
     create(context) {
-      const services = (
-        context.sourceCode as typeof context.sourceCode & {
-          readonly parserServices?: ProgramServices;
-        }
-      ).parserServices;
-      program = services?.program;
+      const services = programServices(Reflect.get(context.sourceCode, 'parserServices'));
+      if (services !== undefined && isProgram(services.program)) program = services.program;
       return {};
     },
   };
@@ -65,17 +99,17 @@ export function errorsOf(
   const originalRead = host.readFile.bind(host);
   const originalExists = host.fileExists.bind(host);
   const originalGetSource = host.getSourceFile.bind(host);
-  const normalized = new Map([...texts].map(([file, text]) => [ts.sys.resolvePath(file), text]));
-  host.readFile = (file) => normalized.get(ts.sys.resolvePath(file)) ?? originalRead(file);
-  host.fileExists = (file) => normalized.has(ts.sys.resolvePath(file)) || originalExists(file);
+  const normalized = new Map([...texts].map(([file, text]) => [absolutePath(file), text]));
+  host.readFile = (file) => normalized.get(absolutePath(file)) ?? originalRead(file);
+  host.fileExists = (file) => normalized.has(absolutePath(file)) || originalExists(file);
   host.getSourceFile = (file, languageVersion, onError, shouldCreateNewSourceFile) => {
-    const text = normalized.get(ts.sys.resolvePath(file));
+    const text = normalized.get(absolutePath(file));
     return text === undefined
       ? originalGetSource(file, languageVersion, onError, shouldCreateNewSourceFile)
       : ts.createSourceFile(file, text, languageVersion);
   };
   host.directoryExists = (directory) => {
-    if ([...normalized.keys()].some((file) => file.startsWith(`${ts.sys.resolvePath(directory)}/`)))
+    if ([...normalized.keys()].some((file) => file.startsWith(`${absolutePath(directory)}/`)))
       return true;
     return ts.sys.directoryExists?.(directory) ?? false;
   };
@@ -91,31 +125,30 @@ export function errorsOf(
 }
 
 function shouldInclude(program: ts.Program, file: string): boolean {
-  const config = program.getCompilerOptions().configFilePath;
-  if (config === undefined) return false;
-  const parsed = ts.getParsedCommandLineOfConfigFile(
-    config,
-    {},
-    {
-      ...ts.sys,
-      onUnRecoverableConfigFileDiagnostic: () => undefined,
-    },
-  );
-  const raw = parsed?.raw as
-    | { readonly include?: readonly string[]; readonly exclude?: readonly string[] }
-    | undefined;
-  if (raw?.include === undefined) return false;
-  const path = ts.sys.resolvePath(file);
+  const configValue = program.getCompilerOptions()['configFilePath'];
+  if (typeof configValue !== 'string') return false;
+  const host: ts.ParseConfigFileHost = {
+    useCaseSensitiveFileNames: ts.sys.useCaseSensitiveFileNames,
+    readDirectory: ts.sys.readDirectory,
+    fileExists: ts.sys.fileExists,
+    readFile: ts.sys.readFile,
+    getCurrentDirectory: ts.sys.getCurrentDirectory,
+    onUnRecoverableConfigFileDiagnostic: () => undefined,
+  };
+  const parsed = ts.getParsedCommandLineOfConfigFile(configValue, {}, host);
+  const raw: unknown = parsed?.raw;
+  if (typeof raw !== 'object' || raw === null) return false;
+  const includes = stringList(Reflect.get(raw, 'include'));
+  const excluded = stringList(Reflect.get(raw, 'exclude')) ?? [];
+  if (includes === undefined) return false;
+  const config = configValue;
+  const path = absolutePath(file);
   const matches = (entry: string) => {
     if (/[{[(!]/u.test(entry)) return false;
-    const absolute = ts.sys.resolvePath(`${config.slice(0, config.lastIndexOf('/'))}/${entry}`);
-    try {
-      return matchesGlob(path, absolute) || matchesGlob(path, `${absolute}/**/*`);
-    } catch {
-      return false;
-    }
+    const absolute = absolutePath(`${config.slice(0, config.lastIndexOf('/'))}/${entry}`);
+    return matchesGlob(path, absolute) || matchesGlob(path, `${absolute}/**/*`);
   };
-  return raw.include.some(matches) && !(raw.exclude ?? []).some(matches);
+  return includes.some(matches) && !excluded.some(matches);
 }
 
 function mapped(start: number, edits: readonly TextEdit[]): number {
@@ -136,9 +169,8 @@ export function sameErrors(
   return before.every((error, index) => {
     const next = after[index];
     return (
-      next !== undefined &&
-      error.code === next.code &&
-      error.message === next.message &&
+      next?.code === error.code &&
+      next.message === error.message &&
       mapped(error.start, edits) === next.start &&
       error.file === next.file
     );

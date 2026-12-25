@@ -7,8 +7,6 @@ import type { Ports } from '../ports.ts';
 
 export class CheckFixError extends NamedError('CheckFixError')<{ readonly message: string }> {}
 
-type Realpath = NonNullable<Ports['fs']['realpath']>;
-
 function missing(error: unknown): boolean {
   return errorCode(error) === 'ENOENT';
 }
@@ -19,36 +17,42 @@ function inside(path: string): boolean {
 
 export function capturePorts(ports: Ports): Op<Ports> {
   return op('capturePorts')(async (): Promise<Ports> => {
-    let fs: Ports['fs'];
-    let readText: Ports['fs']['readText'];
-    let writeText: Ports['fs']['writeText'];
-    let exists: Ports['fs']['exists'];
-    let list: Ports['fs']['list'];
-    let rename: Ports['fs']['rename'];
-    let remove: Ports['fs']['remove'];
-    let realpath: Ports['fs']['realpath'];
-    let createText: Ports['fs']['createText'];
-    let entryExists: Ports['fs']['entryExists'];
-    let createDir: Ports['fs']['createDir'];
-    try {
-      fs = ports.fs;
-      readText = fs.readText;
-      writeText = fs.writeText;
-      exists = fs.exists;
-      list = fs.list;
-      rename = fs.rename;
-      remove = fs.remove;
-      realpath = fs.realpath;
-      createText = fs.createText;
-      entryExists = fs.entryExists;
-      createDir = fs.createDir;
-    } catch (cause) {
+    const captured = await attempt(async () => {
+      const fs = ports.fs;
+      return {
+        fs,
+        readText: fs.readText,
+        writeText: fs.writeText,
+        exists: fs.exists,
+        list: fs.list,
+        rename: fs.rename,
+        remove: fs.remove,
+        realpath: fs.realpath,
+        createText: fs.createText,
+        entryExists: fs.entryExists,
+        createDir: fs.createDir,
+      };
+    });
+    if (captured.kind !== 'ok') {
       return panic(
         new CheckFixError({
-          message: `check --fix could not read file system port: ${errorMessage(cause)}`,
+          message: `check --fix could not read file system port: ${errorMessage(causeOf(captured))}`,
         }),
       );
     }
+    const {
+      fs,
+      readText,
+      writeText,
+      exists,
+      list,
+      rename,
+      remove,
+      realpath,
+      createText,
+      entryExists,
+      createDir,
+    } = captured.value;
     for (const [name, value] of Object.entries({
       readText,
       writeText,
@@ -78,37 +82,36 @@ export function capturePorts(ports: Ports): Op<Ports> {
     return {
       ...ports,
       fs: {
-        readText: (path) => readText.call(fs, path),
-        writeText: (path, text) => writeText.call(fs, path, text),
-        exists: (path) => exists.call(fs, path),
-        list: (path) => list.call(fs, path),
-        rename: (from, to) => rename.call(fs, from, to),
-        remove: (path) => remove.call(fs, path),
-        realpath: (path) => realpath.call(fs, path),
-        createText: (path, text) => createText.call(fs, path, text),
+        readText: async (path) => readText.call(fs, path),
+        writeText: async (path, text) => writeText.call(fs, path, text),
+        exists: async (path) => exists.call(fs, path),
+        list: async (path) => list.call(fs, path),
+        rename: async (from, to) => rename.call(fs, from, to),
+        remove: async (path) => remove.call(fs, path),
+        realpath: async (path) => realpath.call(fs, path),
+        createText: async (path, text) => createText.call(fs, path, text),
         ...(entryExists === undefined
           ? {}
-          : { entryExists: (path: string) => entryExists.call(fs, path) }),
+          : { entryExists: async (path: string) => entryExists.call(fs, path) }),
         ...(createDir === undefined
           ? {}
-          : { createDir: (path: string) => createDir.call(fs, path) }),
+          : { createDir: async (path: string) => createDir.call(fs, path) }),
       },
     };
   });
 }
 
-export async function hasEntry(ports: Ports, target: string): Promise<boolean> {
-  if (ports.fs.entryExists !== undefined) return ports.fs.entryExists(target);
-  try {
-    return (await ports.fs.list(dirname(target))).includes(basename(target));
-  } catch (cause) {
-    if (missing(cause)) return false;
-    throw cause;
-  }
-}
+export const hasEntry = (ports: Ports, target: string): Op<boolean> =>
+  op('hasEntry')(async (): Promise<boolean> => {
+    if (ports.fs.entryExists !== undefined) return ports.fs.entryExists(target);
+    const listed = await attempt(async () => ports.fs.list(dirname(target)));
+    if (listed.kind === 'ok') return listed.value.includes(basename(target));
+    if (missing(causeOf(listed))) return false;
+    return panic(causeOf(listed));
+  });
 
 export const resolveTarget = (ports: Ports, file: string): Op<string> =>
-  op('resolveTarget')(async (): Promise<string> => {
+  op('resolveTarget')(async (ctx): Promise<string> => {
     const realpath = ports.fs.realpath;
     if (realpath === undefined)
       return panic(
@@ -120,12 +123,12 @@ export const resolveTarget = (ports: Ports, file: string): Op<string> =>
     const folder = dirname(file);
     const parent = await attempt(async () => realpath(folder));
     if (parent.kind === 'ok') {
-      if (await hasEntry(ports, file))
+      if (await ctx.use(hasEntry(ports, file)))
         return panic(new CheckFixError({ message: `check --fix target already exists: ${file}` }));
       return join(parent.value, basename(file));
     }
     if (!missing(causeOf(parent))) return panic(causeOf(parent));
-    if (await hasEntry(ports, folder))
+    if (await ctx.use(hasEntry(ports, folder)))
       return panic(
         new CheckFixError({
           message: `check --fix target folder is an unresolved entry: ${folder}`,

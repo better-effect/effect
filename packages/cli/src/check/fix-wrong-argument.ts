@@ -1,5 +1,6 @@
+import { causeOf, panic, run } from '@better-effect/core';
 import ts from 'typescript';
-import type { FileEdit, FixGenerator, FixSite } from './fix.ts';
+import type { FileEdit, FixContext, FixGenerator } from './fix.ts';
 import {
   EMPTY_ASSERTION_RULE,
   LEFT_CAST_EXPORTED,
@@ -13,7 +14,7 @@ import {
   testFilesOf,
 } from './fix-sites.ts';
 import type { TextEdit } from './fix-sites.ts';
-import { errorsOf, programOf, sameErrors } from './fix-type-check.ts';
+import { errorsOf, programOf, sameErrors, sourceFileOf } from './fix-type-check.ts';
 
 interface Candidate {
   readonly cast: ts.AsExpression | ts.TypeAssertion;
@@ -33,165 +34,198 @@ function calleeText(node: ts.Expression, source: ts.SourceFile): string {
   if (
     ts.isPropertyAccessExpression(node) &&
     (ts.isIdentifier(node.expression) || ts.isPropertyAccessExpression(node.expression))
-  ) {
+  )
     return node.getText(source);
-  }
   return 'the call';
 }
 
-function candidateOf(node: ts.Node, source: ts.SourceFile): Candidate[] {
-  if (!ts.isCallExpression(node) && !ts.isNewExpression(node)) return [];
-  return (node.arguments ?? []).flatMap((argument) => {
-    if (!neverCast(argument)) return [];
+function isExported(node: ts.Node): boolean {
+  let current: ts.Node | undefined = node;
+  while (current !== undefined && !ts.isSourceFile(current)) {
     if (
-      ts.isArrayLiteralExpression(argument.expression) &&
-      argument.expression.elements.length === 0
+      ts.canHaveModifiers(current) &&
+      ts
+        .getModifiers(current)
+        ?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword) === true
     )
-      return [];
-    let parent = node.parent;
-    let exported = false;
-    while (parent !== undefined && !ts.isSourceFile(parent)) {
-      if (
-        (ts.isFunctionDeclaration(parent) || ts.isVariableStatement(parent)) &&
-        parent.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
-      )
-        exported = true;
-      parent = parent.parent;
-    }
-    const position = source.getLineAndCharacterOfPosition(argument.getStart(source));
-    return [
-      {
-        cast: argument,
-        argument: argument.expression,
-        callee: calleeText(node.expression, source),
-        line: position.line + 1,
-        exported,
-      },
-    ];
-  });
+      return true;
+    current = current.parent;
+  }
+  return false;
 }
 
-function candidatesOf(text: string, file: string): Candidate[] {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+function candidatesOf(file: string, text: string): readonly Candidate[] {
+  const source = sourceFileOf(file, text);
   const found: Candidate[] = [];
   const visit = (node: ts.Node) => {
-    found.push(...candidateOf(node, source));
+    if (!ts.isCallExpression(node) && !ts.isNewExpression(node)) {
+      ts.forEachChild(node, visit);
+      return;
+    }
+    const args = node.arguments;
+    if (args !== undefined) {
+      for (const cast of args) {
+        if (!neverCast(cast)) continue;
+        const expression = cast.expression;
+        if (ts.isArrayLiteralExpression(expression) && expression.elements.length === 0) continue;
+        const location = source.getLineAndCharacterOfPosition(cast.getStart(source));
+        found.push({
+          cast,
+          argument: expression,
+          callee: calleeText(node.expression, source),
+          line: location.line + 1,
+          exported: isExported(node),
+        });
+      }
+    }
     ts.forEachChild(node, visit);
   };
   visit(source);
   return found;
 }
 
-export const wrongArgumentFixes: FixGenerator = {
+function keyFor(program: ts.Program, cwd: string, file: string): string {
+  return (
+    program.getSourceFiles().find((entry) => entry.fileName.endsWith(file))?.fileName ??
+    `${cwd}/${file}`
+  );
+}
+
+function removedText(
+  source: string,
+  candidates: readonly Candidate[],
+): { readonly text: string; readonly edits: readonly TextEdit[] } {
+  const edits = candidates.map(({ cast }) => ({
+    start: cast.getStart(),
+    end: cast.end,
+    text: cast.expression.getText(),
+  }));
+  return { text: applyEdits(source, edits), edits };
+}
+
+function candidateReason(
+  candidate: Candidate,
+  all: readonly Candidate[],
+  errors: ReturnType<typeof errorsOf>,
+  file: string,
+): string | undefined {
+  if (candidate.exported) return LEFT_CAST_EXPORTED;
+  if (ts.isAsExpression(candidate.argument) || ts.isTypeAssertionExpression(candidate.argument))
+    return LEFT_CAST_SHAPE;
+  if (/\/\/|\/\*/u.exec(candidate.cast.getText()) !== null) return LEFT_CAST_SHAPE;
+  if (all.filter((entry) => entry.line === candidate.line).length > 1) return LEFT_CAST_SAME_LINE;
+  const relevant = errors.filter(
+    (error) => error.file.endsWith(file) && error.start === candidate.argument.getStart(),
+  );
+  if (relevant.length === 0) return LEFT_CAST_NOT_NEEDED;
+  if (
+    !relevant.some((error) => error.code === 2345 && error.length === candidate.argument.getWidth())
+  )
+    return LEFT_CAST_NOT_ARGUMENT;
+  return undefined;
+}
+
+function lineStart(text: string, position: number): number {
+  return text.lastIndexOf('\n', position - 1) + 1;
+}
+
+function directive(candidate: Candidate, source: string): TextEdit {
+  const start = lineStart(source, candidate.cast.getStart());
+  const prefix = source.slice(start, candidate.cast.getStart());
+  const indent = /^[\t ]*/u.exec(prefix)?.[0] ?? '';
+  const newline = source.includes('\r\n') ? '\r\n' : '\n';
+  return {
+    start,
+    end: start,
+    text: `${indent}// @ts-expect-error -- \`${candidate.callee}\` gets an argument of the wrong type, on purpose${newline}`,
+  };
+}
+
+async function editFile(context: FixContext, file: string): Promise<FileEdit | undefined> {
+  const text = await context.read(file);
+  if (text === undefined) return undefined;
+  const candidates = candidatesOf(file, text);
+  if (candidates.length === 0) return undefined;
+  const program = await programOf(context.cwd, file, text);
+  if (program === undefined) {
+    for (const candidate of candidates)
+      context.site({
+        file,
+        line: candidate.line,
+        rule: EMPTY_ASSERTION_RULE,
+        outcome: 'left',
+        suggestion: LEFT_CAST_NO_PROJECT,
+      });
+    return undefined;
+  }
+  const sourceKey = keyFor(program, context.cwd, file);
+  const before = errorsOf(program, new Map([[sourceKey, text]]));
+  const removed = removedText(text, candidates);
+  const after = errorsOf(program, new Map([[sourceKey, removed.text]]));
+  const accepted: Candidate[] = [];
+  for (const candidate of candidates) {
+    const reason = candidateReason(candidate, candidates, after, file);
+    if (reason === undefined) accepted.push(candidate);
+    else
+      context.site({
+        file,
+        line: candidate.line,
+        rule: EMPTY_ASSERTION_RULE,
+        outcome: 'left',
+        suggestion: reason,
+      });
+  }
+  return finishFile(context, file, text, sourceKey, program, before, accepted);
+}
+
+function finishFile(
+  context: FixContext,
+  file: string,
+  text: string,
+  sourceKey: string,
+  program: ts.Program,
+  before: ReturnType<typeof errorsOf>,
+  candidates: readonly Candidate[],
+): FileEdit | undefined {
+  if (candidates.length === 0) return undefined;
+  const edits: TextEdit[] = candidates.map(({ cast }) => ({
+    start: cast.getStart(),
+    end: cast.end,
+    text: cast.expression.getText(),
+  }));
+  const directives = candidates.map((candidate) => directive(candidate, text));
+  const output = applyEdits(text, [...edits, ...directives]);
+  const after = errorsOf(program, new Map([[sourceKey, output]]));
+  if (!sameErrors(before, after, [...edits, ...directives])) {
+    for (const candidate of candidates)
+      context.site({
+        file,
+        line: candidate.line,
+        rule: EMPTY_ASSERTION_RULE,
+        outcome: 'left',
+        suggestion: LEFT_CAST_OTHER_ERROR,
+      });
+    return undefined;
+  }
+  for (const candidate of candidates)
+    context.site({ file, line: candidate.line, rule: EMPTY_ASSERTION_RULE, outcome: 'mechanical' });
+  return { file, text: output };
+}
+
+async function filesOf(context: FixContext): Promise<readonly string[]> {
+  const listed = await run(testFilesOf(context));
+  if (listed.kind !== 'ok') return panic(causeOf(listed));
+  return listed.value;
+}
+
+export const wrongArgumentFixes: FixGenerator = Object.freeze({
   id: 'wrong-argument',
   async generate(context): Promise<readonly FileEdit[]> {
-    const files = await testFilesOf(context);
     const edits: FileEdit[] = [];
-    for (const file of files) {
-      const source = await context.read(file);
-      if (source === undefined) continue;
-      const candidates = candidatesOf(source, file);
-      if (candidates.length === 0) continue;
-      const program = await programOf(context.cwd, file, source);
-      const before =
-        program === undefined
-          ? []
-          : errorsOf(
-              program,
-              new Map([
-                [
-                  program.getSourceFiles().find((entry) => entry.fileName.endsWith(file))
-                    ?.fileName ?? file,
-                  source,
-                ],
-              ]),
-            );
-      const removalEdits: TextEdit[] = candidates.map(({ cast }) => ({
-        start: cast.getStart(),
-        end: cast.end,
-        text: cast.expression.getText(),
-      }));
-      const without = applyEdits(source, removalEdits);
-      const changedText = new Map([
-        [
-          program?.getSourceFiles().find((entry) => entry.fileName.endsWith(file))?.fileName ??
-            file,
-          without,
-        ],
-      ]);
-      const after = program === undefined ? [] : errorsOf(program, changedText);
-      const accepted: Candidate[] = [];
-      for (let index = 0; index < candidates.length; index++) {
-        const site = candidates[index];
-        if (site === undefined) continue;
-        let suggestion = LEFT_CAST_NOT_ARGUMENT;
-        if (program === undefined) suggestion = LEFT_CAST_NO_PROJECT;
-        else if (site.exported) suggestion = LEFT_CAST_EXPORTED;
-        else if (ts.isAsExpression(site.argument) || ts.isTypeAssertionExpression(site.argument))
-          suggestion = LEFT_CAST_SHAPE;
-        else {
-          const own = after.filter(
-            (error) =>
-              error.file.endsWith(file) &&
-              error.code === 2345 &&
-              error.start === site.argument.getStart(),
-          );
-          if (own.length === 0) suggestion = LEFT_CAST_NOT_NEEDED;
-          else if (candidates.filter((other) => other.line === site.line).length > 1)
-            suggestion = LEFT_CAST_SAME_LINE;
-          else if (/\/\/|\/\*/u.test(source.slice(site.argument.getEnd(), site.cast.end)))
-            suggestion = LEFT_CAST_SHAPE;
-          else if (
-            after.some(
-              (error) =>
-                error.file.endsWith(file) &&
-                error.start === site.argument.getStart() &&
-                (error.code !== 2345 || error.length !== site.argument.getWidth()),
-            )
-          )
-            suggestion = LEFT_CAST_NOT_ARGUMENT;
-          else accepted.push(site);
-        }
-        context.site({
-          file,
-          line: site.line,
-          rule: EMPTY_ASSERTION_RULE,
-          outcome: 'left',
-          suggestion,
-        });
-      }
-      if (accepted.length === 0 || program === undefined) continue;
-      const acceptedEdits = accepted.map(({ cast }) => ({
-        start: cast.getStart(),
-        end: cast.end,
-        text: cast.expression.getText(),
-      }));
-      const directives = accepted.map((site) => {
-        const start = source.lastIndexOf('\n', site.cast.getStart() - 1) + 1;
-        const indent = source.slice(start, site.cast.getStart()).match(/^[\t ]*/u)?.[0] ?? '';
-        const newline = source.includes('\r\n') ? '\r\n' : '\n';
-        return {
-          start,
-          end: start,
-          text: `${indent}// @ts-expect-error -- \`${site.callee}\` gets an argument of the wrong type, on purpose${newline}`,
-        };
-      });
-      const finalText = applyEdits(source, [...acceptedEdits, ...directives]);
-      const finalErrors = errorsOf(
-        program,
-        new Map([
-          [
-            program.getSourceFiles().find((entry) => entry.fileName.endsWith(file))?.fileName ??
-              file,
-            finalText,
-          ],
-        ]),
-      );
-      if (!sameErrors(before, finalErrors, [...acceptedEdits, ...directives])) continue;
-      for (const site of accepted)
-        context.site({ file, line: site.line, rule: EMPTY_ASSERTION_RULE, outcome: 'mechanical' });
-      edits.push({ file, text: finalText });
+    for (const file of await filesOf(context)) {
+      const edit = await editFile(context, file);
+      if (edit !== undefined) edits.push(edit);
     }
     return edits;
   },
-};
+});

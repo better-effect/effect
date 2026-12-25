@@ -84,6 +84,7 @@ interface Collected {
   readonly producers: Map<string, string[]>;
   readonly snapshot: Snapshot;
   readonly sites: FixSite[];
+  readonly importers: Map<string, string>;
 }
 
 function keyOf(cwd: string, file: string): string {
@@ -173,13 +174,19 @@ const runGenerator = (
       const current = collected.texts.get(key) ?? (await collected.snapshot.get(key));
       if (edit.text === current) continue;
       collected.texts.set(key, edit.text);
-      if (edit.importer !== undefined) importers.set(key, keyOf(cwd, edit.importer));
+      if (edit.importer !== undefined) collected.importers.set(key, keyOf(cwd, edit.importer));
       addProducer(collected.producers, key, generator.id);
     }
   });
 
 function emptyCollected(): Collected {
-  return { texts: new Map(), producers: new Map(), snapshot: new Map(), sites: [] };
+  return {
+    texts: new Map(),
+    producers: new Map(),
+    snapshot: new Map(),
+    sites: [],
+    importers: new Map(),
+  };
 }
 
 function sortedSites(sites: readonly FixSite[]): readonly FixSite[] {
@@ -244,7 +251,6 @@ export const collectMechanicalFixes = (
   op('collectMechanicalFixes')(async (ctx): Promise<MechanicalFixes> => {
     const collected = emptyCollected();
     const captured = await ctx.use(capturePorts(ports));
-    const importers = new Map<string, string>();
     for (const [key, fix] of await ctx.use(lintFixes(cwd, captured, scope))) {
       collected.texts.set(key, fix.text);
       collected.snapshot.set(key, Promise.resolve(fix.base));
@@ -264,7 +270,7 @@ export const collectMechanicalFixes = (
       producers: collected.producers,
       originals,
       targets,
-      importers,
+      importers: collected.importers,
       sites: sortedSites(collected.sites),
     };
   });

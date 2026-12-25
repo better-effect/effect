@@ -1,6 +1,7 @@
-import ts from 'typescript';
+import { causeOf, panic, run } from '@better-effect/core';
 import { posix } from 'node:path';
-import type { FileEdit, FixGenerator } from './fix.ts';
+import ts from 'typescript';
+import type { FileEdit, FixContext, FixGenerator } from './fix.ts';
 import {
   LEFT_SCHEMA_NOT_PLAIN,
   LEFT_SCHEMA_TARGET_EXISTS,
@@ -10,7 +11,8 @@ import {
   applyEdits,
   testFilesOf,
 } from './fix-sites.ts';
-import { errorsOf, programOf, sameErrors } from './fix-type-check.ts';
+import type { TextEdit } from './fix-sites.ts';
+import { errorsOf, programOf, sameErrors, sourceFileOf } from './fix-type-check.ts';
 
 export const SCHEMA_LIBRARIES: readonly string[] = Object.freeze([
   'zod',
@@ -22,275 +24,311 @@ export const SCHEMA_LIBRARIES: readonly string[] = Object.freeze([
 export const MIN_SCHEMA_REPEATS = 3;
 
 interface Site {
-  readonly file: string;
   readonly line: number;
   readonly callee: string;
   readonly position: number;
 }
-
-interface FileInfo {
+interface RecordOfFile {
+  readonly file: string;
   readonly text: string;
   readonly source: ts.SourceFile;
-  readonly import: ts.ImportDeclaration;
   readonly imported: string;
+  readonly import: ts.ImportDeclaration;
   readonly variables: readonly ts.VariableDeclaration[];
   readonly calls: readonly Site[];
 }
+interface Selection {
+  readonly declarations: readonly ts.VariableDeclaration[];
+  readonly calls: readonly Site[];
+  readonly left: readonly Site[];
+}
 
-const chain = (node: ts.Expression): string | undefined => {
+function chain(node: ts.Expression): string | undefined {
   if (ts.isIdentifier(node)) return node.text;
-  if (ts.isPropertyAccessExpression(node)) {
-    const root = chain(node.expression);
-    return root === undefined ? undefined : `${root}.${node.name.text}`;
-  }
-  return undefined;
-};
+  if (!ts.isPropertyAccessExpression(node)) return undefined;
+  const root = chain(node.expression);
+  return root === undefined ? undefined : `${root}.${node.name.text}`;
+}
 
-function parse(file: string, text: string): FileInfo | undefined {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-  const imports = source.statements.filter(
-    (statement): statement is ts.ImportDeclaration =>
+function namedImport(statement: ts.ImportDeclaration): boolean {
+  const bindings = statement.importClause?.namedBindings;
+  return bindings !== undefined && ts.isNamedImports(bindings);
+}
+
+function isVariable(statement: ts.Statement): statement is ts.VariableStatement {
+  return (
+    ts.isVariableStatement(statement) &&
+    (statement.declarationList.flags & ts.NodeFlags.Const) !== 0
+  );
+}
+
+function parse(file: string, text: string): RecordOfFile | undefined {
+  const source = sourceFileOf(file, text);
+  const imported = source.statements.find(
+    (statement) =>
       ts.isImportDeclaration(statement) &&
       ts.isStringLiteral(statement.moduleSpecifier) &&
-      SCHEMA_LIBRARIES.includes(statement.moduleSpecifier.text),
+      SCHEMA_LIBRARIES.includes(statement.moduleSpecifier.text) &&
+      namedImport(statement),
   );
-  const declaration = imports.find(
-    (entry) =>
-      entry.importClause?.namedBindings !== undefined &&
-      ts.isNamedImports(entry.importClause.namedBindings),
-  );
-  if (
-    declaration === undefined ||
-    declaration.importClause?.namedBindings === undefined ||
-    !ts.isNamedImports(declaration.importClause.namedBindings)
-  )
+  if (imported === undefined || !ts.isImportDeclaration(imported) || !namedImport(imported))
     return undefined;
-  const [specifier] = declaration.importClause.namedBindings.elements;
-  if (specifier === undefined || specifier.propertyName !== undefined) return undefined;
-  const imported = specifier.name.text;
-  const variables = source.statements.flatMap((statement) => {
-    if (
-      !ts.isVariableStatement(statement) ||
-      !statement.declarationList.flags ||
-      (statement.declarationList.flags & ts.NodeFlags.Const) === 0
-    )
-      return [];
-    return statement.declarationList.declarations.filter(
-      (item) =>
-        ts.isIdentifier(item.name) && item.type === undefined && item.initializer !== undefined,
-    );
-  });
+  const bindings = imported.importClause?.namedBindings;
+  if (bindings === undefined || !ts.isNamedImports(bindings)) return undefined;
+  const specifier = bindings.elements[0];
+  if (specifier === undefined || specifier.propertyName != null) return undefined;
   const calls: Site[] = [];
   const visit = (node: ts.Node) => {
     if (ts.isCallExpression(node)) {
       const name = chain(node.expression);
-      if (name?.startsWith(`${imported}.`))
+      if (name?.startsWith(`${specifier.name.text}.`)) {
         calls.push({
-          file,
           line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
           callee: name,
           position: node.getStart(source),
         });
+      }
     }
     ts.forEachChild(node, visit);
   };
   visit(source);
-  return { text, source, import: declaration, imported, variables, calls };
+  const variables = source.statements
+    .filter(isVariable)
+    .flatMap((statement) =>
+      statement.declarationList.declarations.filter(
+        (item) =>
+          ts.isIdentifier(item.name) && item.type === undefined && item.initializer !== undefined,
+      ),
+    );
+  return { file, text, source, imported: specifier.name.text, import: imported, variables, calls };
 }
 
-function plain(node: ts.Expression, imported: string): boolean {
-  if (ts.isCallExpression(node))
-    return (
-      chain(node.expression)?.startsWith(`${imported}.`) === true &&
-      node.arguments.every(
-        (argument) =>
-          ts.isStringLiteral(argument) ||
-          ts.isNumericLiteral(argument) ||
-          ts.isBooleanLiteral(argument),
-      )
-    );
-  if (ts.isPropertyAccessExpression(node)) return plain(node.expression, imported);
+function schemaRoot(node: ts.Expression, imported: string): boolean {
   if (ts.isIdentifier(node)) return node.text === imported;
-  if (ts.isStringLiteral(node) || ts.isNumericLiteral(node) || ts.isBooleanLiteral(node))
-    return true;
+  if (ts.isPropertyAccessExpression(node)) return schemaRoot(node.expression, imported);
+  if (ts.isCallExpression(node)) return schemaRoot(node.expression, imported);
   return false;
 }
 
-function relImport(file: string): string {
-  const parts = file.split('/');
-  const index = parts.findIndex(
-    (part) => part === 'test' || part === 'tests' || part === '__tests__',
-  );
-  const root = index < 0 ? posix.dirname(file) : parts.slice(0, index + 1).join('/');
-  const name = parts.at(-1)?.replace(/\.(?:spec|test)\.tsx?$/u, '') ?? 'test';
-  const target = posix.relative(posix.dirname(file), `${root}/airlocks/${name}-schemas.ts`);
-  return target.startsWith('.') ? target : `./${target}`;
+function safeValue(node: ts.Expression, imported: string, names: ReadonlySet<string>): boolean {
+  if (ts.isStringLiteral(node) || ts.isNumericLiteral(node)) return true;
+  if (node.kind === ts.SyntaxKind.TrueKeyword || node.kind === ts.SyntaxKind.FalseKeyword)
+    return true;
+  if (ts.isIdentifier(node)) return node.text === imported || names.has(node.text);
+  if (ts.isArrayLiteralExpression(node))
+    return node.elements.every((item) => ts.isExpression(item) && safeValue(item, imported, names));
+  if (ts.isObjectLiteralExpression(node))
+    return node.properties.every(
+      (property) =>
+        ts.isPropertyAssignment(property) &&
+        ts.isIdentifier(property.name) &&
+        safeValue(property.initializer, imported, names),
+    );
+  if (!ts.isCallExpression(node) || !schemaRoot(node.expression, imported)) return false;
+  return node.arguments.every((argument) => safeValue(argument, imported, names));
 }
 
-export const schemaCallFixes: FixGenerator = {
+function isSimple(node: ts.Expression, imported: string, names: ReadonlySet<string>): boolean {
+  return (
+    ts.isCallExpression(node) &&
+    schemaRoot(node.expression, imported) &&
+    safeValue(node, imported, names)
+  );
+}
+
+function targetImport(file: string): string {
+  const parts = file.split('/');
+  const folder = parts.findIndex(
+    (part) => part === 'test' || part === 'tests' || part === '__tests__',
+  );
+  const root = folder < 0 ? posix.dirname(file) : parts.slice(0, folder + 1).join('/');
+  const stem = parts.at(-1)?.replace(/\.(?:spec|test)\.tsx?$/u, '') ?? 'test';
+  const relative = posix.relative(posix.dirname(file), `${root}/airlocks/${stem}-schemas.ts`);
+  return relative.startsWith('.') ? relative : `./${relative}`;
+}
+
+function eligibility(records: readonly RecordOfFile[]): ReadonlyMap<string, ReadonlySet<number>> {
+  const counts = new Map<string, number>();
+  const result = new Map<string, Set<number>>();
+  const ordered = records.toSorted((left, right) => left.file.localeCompare(right.file));
+  for (const record of ordered) {
+    for (const call of record.calls) {
+      const count = (counts.get(call.callee) ?? 0) + 1;
+      counts.set(call.callee, count);
+      if (count < MIN_SCHEMA_REPEATS) continue;
+      const positions = result.get(record.file) ?? new Set<number>();
+      positions.add(call.position);
+      result.set(record.file, positions);
+    }
+  }
+  return result;
+}
+
+function select(
+  record: RecordOfFile,
+  allowed: ReadonlyMap<string, ReadonlySet<number>>,
+): Selection {
+  const declarations: ts.VariableDeclaration[] = [];
+  const calls: Site[] = [];
+  const names = new Set(
+    record.variables.flatMap((variable) => {
+      const name = nameOf(variable);
+      return name === undefined ? [] : [name];
+    }),
+  );
+  const left: Site[] = [];
+  for (const variable of record.variables) {
+    const initializer = variable.initializer;
+    if (initializer === undefined) continue;
+    const found = record.calls.filter(
+      (call) =>
+        allowed.get(record.file)?.has(call.position) === true &&
+        initializer.getStart(record.source) <= call.position &&
+        initializer.end >= call.position,
+    );
+    if (found.length === 0) continue;
+    if (!isSimple(initializer, record.imported, names)) {
+      left.push(...found);
+      continue;
+    }
+    declarations.push(variable);
+    calls.push(...found);
+  }
+  return { declarations, calls, left };
+}
+
+function mark(
+  context: FixContext,
+  file: string,
+  calls: readonly Site[],
+  suggestion?: string,
+): void {
+  for (const call of calls) {
+    context.site({
+      file,
+      line: call.line,
+      rule: SUGGEST_EXTRACT_RULE,
+      outcome: suggestion === undefined ? 'mechanical' : 'left',
+      ...(suggestion === undefined ? {} : { suggestion }),
+    });
+  }
+}
+
+function nameOf(variable: ts.VariableDeclaration): string | undefined {
+  return ts.isIdentifier(variable.name) ? variable.name.text : undefined;
+}
+
+function importEdit(
+  record: RecordOfFile,
+  selected: readonly ts.VariableDeclaration[],
+  target: string,
+): { readonly rewritten: string; readonly edits: readonly TextEdit[] } | undefined {
+  const names = selected.map(nameOf);
+  if (names.some((name) => name === undefined)) return undefined;
+  const goodNames = names.filter((name): name is string => name !== undefined);
+  const ranges = selected.map((variable) => {
+    const statement = variable.parent.parent;
+    return { start: statement.getStart(record.source), end: statement.end, text: '' };
+  });
+  const without = applyEdits(record.text, ranges);
+  const remainingUse = without
+    .replace(record.import.getText(record.source), '')
+    .includes(record.imported);
+  const newline = record.text.includes('\r\n') ? '\r\n' : '\n';
+  const newImport = `import { ${goodNames.join(', ')} } from '${target}';`;
+  const last = record.source.statements.filter(ts.isImportDeclaration).at(-1);
+  const add = remainingUse
+    ? {
+        start: last?.end ?? record.import.end,
+        end: last?.end ?? record.import.end,
+        text: `${newline}${newImport}`,
+      }
+    : { start: record.import.getStart(record.source), end: record.import.end, text: newImport };
+  const edits = [...ranges, add];
+  return { rewritten: applyEdits(record.text, edits), edits };
+}
+
+function outputModule(record: RecordOfFile, selected: readonly ts.VariableDeclaration[]): string {
+  const lines = selected.map((variable) => `export const ${variable.getText(record.source)};`);
+  return `${record.import.getText(record.source)}\n${lines.join('\n')}\n`;
+}
+
+function inScope(context: FixContext, file: string): boolean {
+  return (
+    context.scope.length === 0 || context.scope.some((entry) => entry === '' || entry === file)
+  );
+}
+
+async function editRecord(
+  context: FixContext,
+  record: RecordOfFile,
+  allowed: ReadonlyMap<string, ReadonlySet<number>>,
+): Promise<readonly FileEdit[]> {
+  const selected = select(record, allowed);
+  mark(context, record.file, selected.left, LEFT_SCHEMA_NOT_PLAIN);
+  if (selected.declarations.length === 0) return [];
+  const target = targetImport(record.file);
+  const modulePath = posix.normalize(posix.join(posix.dirname(record.file), target));
+  if (!inScope(context, modulePath)) {
+    mark(context, record.file, selected.calls, LEFT_SCHEMA_TARGET_NOT_SELECTED);
+    return [];
+  }
+  const existing = await context.read(modulePath);
+  if (existing !== undefined) {
+    mark(context, record.file, selected.calls, LEFT_SCHEMA_TARGET_EXISTS);
+    return [];
+  }
+  const rewritten = importEdit(record, selected.declarations, target);
+  if (rewritten === undefined) {
+    mark(context, record.file, selected.calls, LEFT_SCHEMA_NOT_PLAIN);
+    return [];
+  }
+  const moduleText = outputModule(record, selected.declarations);
+  const program = await programOf(context.cwd, record.file, record.text);
+  if (program === undefined) {
+    mark(context, record.file, selected.calls, LEFT_SCHEMA_TYPE_CHECK);
+    return [];
+  }
+  const before = errorsOf(program, new Map([[`${context.cwd}/${record.file}`, record.text]]));
+  const after = errorsOf(
+    program,
+    new Map([
+      [`${context.cwd}/${record.file}`, rewritten.rewritten],
+      [`${context.cwd}/${modulePath}`, moduleText],
+    ]),
+    `${context.cwd}/${modulePath}`,
+  );
+  if (!sameErrors(before, after, rewritten.edits)) {
+    mark(context, record.file, selected.calls, LEFT_SCHEMA_TYPE_CHECK);
+    return [];
+  }
+  mark(context, record.file, selected.calls);
+  return [
+    { file: modulePath, text: moduleText, importer: record.file },
+    { file: record.file, text: rewritten.rewritten },
+  ];
+}
+
+async function recordsOf(context: FixContext): Promise<readonly RecordOfFile[]> {
+  const result = await run(testFilesOf(context));
+  if (result.kind !== 'ok') return panic(causeOf(result));
+  const records: RecordOfFile[] = [];
+  for (const file of result.value) {
+    const text = await context.read(file);
+    if (text === undefined) continue;
+    const parsed = parse(file, text);
+    if (parsed !== undefined) records.push(parsed);
+  }
+  return records;
+}
+
+export const schemaCallFixes: FixGenerator = Object.freeze({
   id: 'schema-calls',
   async generate(context): Promise<readonly FileEdit[]> {
-    const files = await testFilesOf(context);
-    const records: FileInfo[] = [];
-    for (const file of files) {
-      const text = await context.read(file);
-      if (text === undefined) continue;
-      const record = parse(file, text);
-      if (record !== undefined) records.push(record);
-    }
-    const counts = new Map<string, number>();
-    const eligible = new Map<string, Set<number>>();
-    for (const record of records.toSorted((a, b) =>
-      a.source.fileName < b.source.fileName ? -1 : 1,
-    )) {
-      for (const call of record.calls) {
-        const count = (counts.get(call.callee) ?? 0) + 1;
-        counts.set(call.callee, count);
-        if (count >= MIN_SCHEMA_REPEATS) {
-          const positions = eligible.get(call.file) ?? new Set<number>();
-          positions.add(call.position);
-          eligible.set(call.file, positions);
-        }
-      }
-    }
+    const records = await recordsOf(context);
+    const allowed = eligibility(records);
     const edits: FileEdit[] = [];
-    for (const record of records) {
-      const selected: ts.VariableDeclaration[] = [];
-      const movingCalls = new Set<string>();
-      for (const variable of record.variables) {
-        const initializer = variable.initializer;
-        if (initializer === undefined) continue;
-        const name = ts.isIdentifier(variable.name) ? variable.name.text : '';
-        const calls = record.calls.filter(
-          (call) =>
-            eligible.get(call.file)?.has(call.position) === true &&
-            initializer.getStart(record.source) <= call.position &&
-            initializer.end >= call.position,
-        );
-        if (calls.length > 0) {
-          if (plain(initializer, record.imported)) {
-            selected.push(variable);
-            for (const call of calls) movingCalls.add(`${call.line}:${call.callee}`);
-          } else
-            for (const call of calls)
-              context.site({
-                file: record.source.fileName,
-                line: call.line,
-                rule: SUGGEST_EXTRACT_RULE,
-                outcome: 'left',
-                suggestion: LEFT_SCHEMA_NOT_PLAIN,
-              });
-        }
-        void name;
-      }
-      if (selected.length === 0) continue;
-      const file = record.source.fileName;
-      const target = relImport(file);
-      const modulePath = posix.normalize(posix.join(posix.dirname(file), target));
-      if (
-        !context.scope.some(
-          (entry) => entry === '' || entry === file || modulePath.startsWith(entry),
-        )
-      ) {
-        for (const key of movingCalls) {
-          const [line] = key.split(':');
-          context.site({
-            file,
-            line: Number(line),
-            rule: SUGGEST_EXTRACT_RULE,
-            outcome: 'left',
-            suggestion: LEFT_SCHEMA_TARGET_NOT_SELECTED,
-          });
-        }
-        continue;
-      }
-      const existing = await context.read(modulePath);
-      if (existing !== undefined) {
-        for (const key of movingCalls) {
-          const [line] = key.split(':');
-          context.site({
-            file,
-            line: Number(line),
-            rule: SUGGEST_EXTRACT_RULE,
-            outcome: 'left',
-            suggestion: LEFT_SCHEMA_TARGET_EXISTS,
-          });
-        }
-        continue;
-      }
-      const moduleText = `${record.import.getText(record.source)}\n${selected.map((item) => `export const ${item.getText(record.source)};`).join('\n')}\n`;
-      const ranges = selected.map((item) => {
-        const statement = item.parent.parent;
-        return { start: statement.getStart(record.source), end: statement.end, text: '' };
-      });
-      const importLine = `import { ${selected.map((item) => (item.name as ts.Identifier).text).join(', ')} } from '${target}';\n`;
-      const bodyWithoutMoves = applyEdits(record.text, ranges);
-      const importText = record.import.getText(record.source);
-      const importedStillUsed = bodyWithoutMoves.replace(importText, '').includes(record.imported);
-      const newline = record.text.includes('\r\n') ? '\r\n' : '\n';
-      const lastImport = record.source.statements.filter(ts.isImportDeclaration).at(-1);
-      const importEdit = importedStillUsed
-        ? {
-            start: lastImport?.end ?? record.import.end,
-            end: lastImport?.end ?? record.import.end,
-            text: `${newline}${importLine}`,
-          }
-        : {
-            start: record.import.getStart(record.source),
-            end: record.import.end,
-            text: importLine.trimEnd(),
-          };
-      const rewritten = applyEdits(record.text, [...ranges, importEdit]);
-      const program = await programOf(context.cwd, file, record.text);
-      const before =
-        program === undefined
-          ? []
-          : errorsOf(program, new Map([[`${context.cwd}/${file}`, record.text]]));
-      const after =
-        program === undefined
-          ? []
-          : errorsOf(
-              program,
-              new Map([
-                [`${context.cwd}/${file}`, rewritten],
-                [`${context.cwd}/${modulePath}`, moduleText],
-              ]),
-              `${context.cwd}/${modulePath}`,
-            );
-      if (
-        program === undefined ||
-        !sameErrors(before, after, [
-          ...ranges,
-          {
-            start: record.import.getStart(record.source),
-            end: record.import.getStart(record.source),
-            text: importLine,
-          },
-        ])
-      ) {
-        for (const key of movingCalls) {
-          const [line] = key.split(':');
-          context.site({
-            file,
-            line: Number(line),
-            rule: SUGGEST_EXTRACT_RULE,
-            outcome: 'left',
-            suggestion: LEFT_SCHEMA_TYPE_CHECK,
-          });
-        }
-        continue;
-      }
-      for (const key of movingCalls) {
-        const [line] = key.split(':');
-        context.site({
-          file,
-          line: Number(line),
-          rule: SUGGEST_EXTRACT_RULE,
-          outcome: 'mechanical',
-        });
-      }
-      edits.push({ file: modulePath, text: moduleText, importer: file }, { file, text: rewritten });
-    }
+    for (const record of records) edits.push(...(await editRecord(context, record, allowed)));
     return edits;
   },
-};
+});
