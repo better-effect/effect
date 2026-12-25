@@ -264,8 +264,8 @@ describe('file lanes: unit tests generated from this BDD description: Given a la
     if (taken !== undefined) valueOf(await runOp(taken.refresh()));
     expect(existsSync(laneFile(0))).toBe(false);
   });
-  it('[HLN-13] the lanes of the long group and of the short group use files with different names, so two takers of one width never collide, and an old runner that knows only lane-N files is not touched (valid, exceptional)', async () => {
-    const make = (group: 'long' | 'short' | undefined, pid = OWN_PID) =>
+  it('[HLN-13] the lanes of the long group, of the short group and of the session checks use files with different names, so two takers of one width never collide, and an old runner that knows only lane-N files is not touched (valid, exceptional)', async () => {
+    const make = (group: 'long' | 'short' | 'check' | undefined, pid = OWN_PID) =>
       fileLanes({
         folder: lanesFolder,
         width: 1,
@@ -282,6 +282,9 @@ describe('file lanes: unit tests generated from this BDD description: Given a la
     expect(readdirSync(lanesFolder).toSorted()).toStrictEqual(['lane-0.json', 'short-lane-0.json']);
     expect(valueOf(await runOp(make('short', OTHER_PID).take(holder())))).toBeUndefined();
     expect(valueOf(await runOp(make(undefined, OTHER_PID).take(holder())))).toBeUndefined();
+    const check = valueOf(await runOp(make('check').take({ ...holder('one'), kind: 'check' })));
+    expect(readdirSync(lanesFolder)).toContain('check-lane-0.json');
+    if (check !== undefined) valueOf(await runOp(check.release()));
     if (short !== undefined) valueOf(await runOp(short.release()));
     expect(readdirSync(lanesFolder)).toStrictEqual(['lane-0.json']);
     expect(laneRecord(0)['slot']).toBe('one');

@@ -248,6 +248,9 @@ catalogs:
     pako:
       specifier: 2.1.0
       version: 2.1.0
+    smol-toml:
+      specifier: 1.9.1
+      version: 1.9.1
     typescript:
       specifier: 5.9.3
       version: 5.9.3
@@ -1092,6 +1095,18 @@ importers:
         specifier: workspace:*
         version: link:../../support/testkit
 
+  ze-factory/apps/session-check:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/zf-host-node':
+        specifier: workspace:*
+        version: link:../../adapters/host-node
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../../contracts/model
+
   ze-factory/apps/tap-bridge:
     dependencies:
       '@better-effect/core':
@@ -1160,6 +1175,9 @@ importers:
       '@better-effect/zf-ports':
         specifier: workspace:*
         version: link:../ports
+      smol-toml:
+        specifier: 'catalog:'
+        version: 1.9.1
 
   ze-factory/contracts/model:
     dependencies:

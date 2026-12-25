@@ -52,15 +52,18 @@ export function githubClaimRefs(context: ClaimRefsContext): ClaimRefsPort {
         if (read.kind === 'ok') return read.value;
         return read.kind === 'failure' ? ctx.fail(lostRead(read.error)) : panic(causeOf(read));
       }),
-    createRef: (ref, sha) =>
+    createRef: (ref, sha, createsAfter) =>
       recovering<'created', 'exists'>(
-        call(['api', `${api}/git/refs`, '-f', `ref=${refOf(ref)}`, '-f', `sha=${sha}`]),
+        call(
+          ['api', `${api}/git/refs`, '-f', `ref=${refOf(ref)}`, '-f', `sha=${sha}`],
+          createsAfter,
+        ),
         'created',
         refusedAs(REF_EXISTS, 'exists' as const),
       ),
-    deleteRef: (ref) =>
+    deleteRef: (ref, createsAfter) =>
       recovering<'deleted', 'gone'>(
-        call(['api', '-X', 'DELETE', `${api}/git/${refOf(ref)}`]),
+        call(['api', '-X', 'DELETE', `${api}/git/${refOf(ref)}`], createsAfter),
         'deleted',
         refusedAs(REF_MISSING, 'gone' as const),
       ),

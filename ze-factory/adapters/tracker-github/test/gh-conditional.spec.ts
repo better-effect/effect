@@ -134,7 +134,7 @@ describe('conditional reads of the tracker: unit tests generated from this BDD d
     expect(sentHeader(rig.spawned[2])).toBe('If-None-Match: "e2"');
   });
 
-  it('[GHE-03] a write keeps the kept entries, so the next read still asks with If-None-Match, writes and paged graphql calls never ask with --include, and a graphql call that is not paged asks with --include only to read its rate headers (valid)', async () => {
+  it('[GHE-03] a write keeps the kept entries, so the next read still asks with If-None-Match, a write by a gh command and a paged graphql call never ask with --include, and a REST write and a graphql call that is not paged ask with --include only to read their rate headers (valid)', async () => {
     const rig = rigOf(folder, 10);
     rig.answers.push(fine('"e1"', 'old'), { code: 0, stdout: '', stderr: '' }, fine('"e2"', 'new'));
     await call(rig);
@@ -146,6 +146,8 @@ describe('conditional reads of the tracker: unit tests generated from this BDD d
     expect(rig.spawned[3]?.args).toStrictEqual(['api', '-i', 'graphql', '-f', 'query=q']);
     await call(rig, ['api', 'graphql', '--paginate', '-f', 'query=q']);
     expect(rig.spawned[4]?.args).toStrictEqual(['api', 'graphql', '--paginate', '-f', 'query=q']);
+    await call(rig, ['api', '-X', 'POST', 'repos/o/r/git/refs'], { write: true });
+    expect(rig.spawned[5]?.args).toStrictEqual(['api', '-i', '-X', 'POST', 'repos/o/r/git/refs']);
   });
 
   it('[GHE-04] an answer with no head or no ETag is given as it came and nothing is kept (invalid)', async () => {

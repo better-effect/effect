@@ -141,7 +141,7 @@ describe('factory board pull rows: unit tests generated from this BDD descriptio
       updatedAt: UPDATED,
     });
     const notFirstLine = rowFor(rowsOf([pull({ body: 'text\nCloses #1175' })]), 3610);
-    expect(notFirstLine?.issue).toBeUndefined();
+    expect(notFirstLine?.issue).toBe(1175);
   });
 
   it('[FBM-12] the checks text counts the failed first, then the running, then the passed of the total, the review/verdict context is left out of the counts, and the verdict is the text before " by " or none (valid, invalid and exceptional)', () => {

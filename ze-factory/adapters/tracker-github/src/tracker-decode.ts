@@ -109,10 +109,14 @@ function byText(text: string, write: boolean): FailureClass {
   return write ? 'ambiguous-write' : 'unrecognized';
 }
 
-export function classOf(failure: ExecOutput | ExecError, write: boolean): FailureClass {
+export function classOf(
+  failure: ExecOutput | ExecError,
+  write: boolean,
+  headed?: number,
+): FailureClass {
   if (failure instanceof ExecError && failure.reason === 'timeout') return lostAnswer(write);
   const text = textOf(failure);
-  const status = statusOf(text);
+  const status = headed ?? statusOf(text);
   if (status === undefined) return byText(text, write);
   const known = byStatus(status, text, write);
   return known === 'unrecognized' ? byText(text, write) : known;

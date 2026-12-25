@@ -11,6 +11,7 @@ export const SKIP_CODES = Object.freeze([
   'not-pickable',
   'unknown',
   'empty-list',
+  'flow-limit',
 ] as const);
 
 export type SkipCode = (typeof SKIP_CODES)[number];

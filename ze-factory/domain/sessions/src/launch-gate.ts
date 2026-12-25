@@ -7,7 +7,13 @@ import { answerDialog } from './launch-dialog.ts';
 import { failed, keyOf, lineOf, runFile, soft, waiting } from './launch-kit.ts';
 import type { LaunchDeps, Mode, Target } from './launch-kit.ts';
 import { noteBoxBefore } from './launch-box.ts';
-import { launchKeyOf, rememberLaunch } from './launch-key.ts';
+import {
+  forgetLaunch,
+  launchDiffOf,
+  launchFactsOf,
+  launchKeyOf,
+  rememberLaunch,
+} from './launch-key.ts';
 import { forgetEndedRuns } from './launch-memory.ts';
 import { startOutcomeOf } from './launch-start-outcome.ts';
 import { endSession } from './session-end.ts';
@@ -99,7 +105,7 @@ function begin(deps: LaunchDeps, facts: Facts): Op<SendOutcome | undefined, Stat
       );
     }
     deps.memory.starts.set(facts.target.key, tries + 1);
-    deps.memory.launchKeys.delete(input.slot);
+    forgetLaunch(deps, input.slot);
     const place = await ctx.use(deps.placeOf(input.slot));
     if (place === undefined) return startSoft(deps, facts, 'no folder for the run');
     const started = await ctx.use(
@@ -175,15 +181,21 @@ function launchKeyCheck(deps: LaunchDeps, facts: Facts): Op<SendOutcome | undefi
       const place = await ctx.use(deps.placeOf(slot));
       if (place === undefined) return softOf(deps, facts, 'no folder for the run');
       const { harness, model, role } = facts.record;
-      const key = launchKeyOf(deps, { slot, harness, model, role, place });
+      const launch = { slot, harness, model, role, place };
+      const key = launchKeyOf(deps, launch);
       const hit = key === stored;
       deps.log.event({
         slot,
         event: hit ? 'session-warm-hit' : 'session-launch-mismatch',
-        detail: { harness },
+        detail: hit
+          ? { harness }
+          : {
+              harness,
+              differs: launchDiffOf(deps.memory.launchFacts.get(slot), launchFactsOf(launch)),
+            },
       });
       if (!hit) return ctx.use(reborn(deps, facts));
-      deps.memory.launchKeys.delete(slot);
+      forgetLaunch(deps, slot);
       return undefined;
     },
   );
