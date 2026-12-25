@@ -150,6 +150,7 @@ const RUN = Object.freeze(
       intakeRounds: whole(),
       infraWaits: whole(),
       generateFailures: listOf(GENERATE_FAILURE),
+      mainMerge: text(),
       orderDigest: text(),
       plainOrderDigest: text(),
       proposal: record(
@@ -185,6 +186,7 @@ const RUN = Object.freeze(
       'intakeRounds',
       'infraWaits',
       'generateFailures',
+      'mainMerge',
       'proposal',
       'orderDigest',
       'plainOrderDigest',

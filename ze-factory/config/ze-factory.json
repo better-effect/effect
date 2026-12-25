@@ -205,8 +205,12 @@
   },
   "warmStart": { "enabled": true, "harnesses": ["claude", "grok"], "reviewTrees": true },
   "profiles": { "harnesses": [] },
-  "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true, "unstaffedMinutes": 30 },
-  "claimWalk": { "freshReads": 40, "queueWaitMinutes": 5 },
+  "decide": {
+    "excludedModels": ["haiku"],
+    "questionsToQuorum": true,
+    "unstaffedMinutes": 30,
+    "checkAsker": true
+  },
   "claimWalk": { "freshReads": 40, "queueWaitMinutes": 5, "findPull": true },
   "finishTail": { "detach": true, "scratches": true },
   "finish": { "holdSlot": false, "poolSize": 6 },
@@ -216,7 +220,8 @@
     "requeues": 3,
     "requeueSeconds": 60,
     "generateTries": 3,
-    "keepMainOutputs": true
+    "keepMainOutputs": true,
+    "mergeMainInRun": true
   },
   "cleanup": { "removeMerged": true },
   "startChecks": { "limitSeconds": 60, "fetchSeconds": 180, "telemetrySeconds": 90, "retries": 1 },

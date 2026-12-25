@@ -269,6 +269,7 @@ export interface RunRecord {
   readonly intakeRounds?: number;
   readonly infraWaits?: number;
   readonly generateFailures?: readonly GenerateFailure[];
+  readonly mainMerge?: string;
   readonly pausedRounds: number;
   readonly dialogAnswers: number;
   readonly lastActivityAt: string | null;

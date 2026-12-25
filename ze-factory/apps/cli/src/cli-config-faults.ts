@@ -6,7 +6,6 @@ import { wholeIn } from './cli-config-tuning.ts';
 
 const KEY = 'faults';
 const WAITS_KEY = 'retryWaitsSeconds';
-const KEEP_KEY = 'keepMainOutputs';
 
 function waitsIn(source: Record<string, unknown>, problems: string[]): readonly number[] {
   if (!Object.hasOwn(source, WAITS_KEY)) return FAULTS_OFF.retryWaitsSeconds;
@@ -20,11 +19,15 @@ function waitsIn(source: Record<string, unknown>, problems: string[]): readonly 
   return valid ? waits : FAULTS_OFF.retryWaitsSeconds;
 }
 
-function keepIn(source: Record<string, unknown>, problems: string[]): boolean {
-  if (!Object.hasOwn(source, KEEP_KEY)) return false;
-  const found = source[KEEP_KEY];
+function flagIn(
+  source: Record<string, unknown>,
+  key: 'keepMainOutputs' | 'mergeMainInRun',
+  problems: string[],
+): boolean {
+  if (!Object.hasOwn(source, key)) return false;
+  const found = source[key];
   if (isBoolean(found)) return found;
-  problems.push(`${KEY}.${KEEP_KEY}`);
+  problems.push(`${KEY}.${key}`);
   return false;
 }
 
@@ -40,7 +43,8 @@ function sectionOf(source: Record<string, unknown>, problems: string[]): FaultsC
     requeues: whole('requeues', 0),
     requeueSeconds: whole('requeueSeconds', 1),
     generateTries: whole('generateTries', 0),
-    keepMainOutputs: keepIn(source, problems),
+    keepMainOutputs: flagIn(source, 'keepMainOutputs', problems),
+    mergeMainInRun: flagIn(source, 'mergeMainInRun', problems),
   };
 }
 
