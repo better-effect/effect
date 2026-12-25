@@ -177,7 +177,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     }
   });
 
-  it('[BR-8] local/no-file-wide-disable is an oxlint-only row with one root setting for the sources and tools and no changed setting', () => {
+  it('[BR-21] [regression] local/no-file-wide-disable is an oxlint-only row with one root setting for the sources and tools and no changed setting', () => {
     const found = rowOf(FILE_WIDE);
     expect(found?.host).toStrictEqual(['oxlint']);
     expect(found?.internal).toMatchObject([
@@ -199,7 +199,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(oxlintRoot).not.toContain(EXACT_MESSAGE);
   });
 
-  it('[BR-9] unicorn/no-abusive-eslint-disable is an oxlint-only row at error for every ts file', () => {
+  it('[BR-22] [regression] unicorn/no-abusive-eslint-disable is an oxlint-only row at error for every ts file', () => {
     const found = rowOf(ABUSIVE);
     expect(found?.host).toStrictEqual(['oxlint']);
     expect(found?.internal).toMatchObject([{ gate: 'root', level: 'error', files: EVERY_TS }]);
