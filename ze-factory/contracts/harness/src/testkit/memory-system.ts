@@ -39,6 +39,7 @@ export function memorySystem(
       const text = files.get(file);
       return text === undefined ? err(missing(file)) : ok(text);
     },
+    realPath: (target) => (stateOf(target) === 'missing' ? err(missing(target)) : ok(target)),
     writeText: (file, content) => {
       files.set(file, content);
       return ok(undefined);
