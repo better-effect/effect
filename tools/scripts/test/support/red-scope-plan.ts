@@ -1,8 +1,8 @@
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { ok } from '@better-effect/core';
-import type { GetJson } from '../../red-scope-plan.ts';
-import type { Variables } from '@better-effect/tools-test-support/pr-frozen';
+import type { GetJSON } from '../../red-scope-plan.ts';
+import type { Variables } from './pr-frozen.ts';
 
 export const NOTE_PREFIX = 'RED scope (DL-423): the approved red-files list was not read: ';
 
@@ -26,6 +26,7 @@ export interface FakeComment {
   readonly id: number;
   readonly body: string;
   readonly author_association: string;
+  readonly user?: { readonly login: string };
   readonly created_at: string;
   readonly updated_at: string;
 }
@@ -128,7 +129,7 @@ export function pageNumberOf(path: string): number {
   return found === null ? 1 : Number(found[1]);
 }
 
-export function readerOf(pages: (page: number) => unknown, calls: Call[] = []): GetJson {
+export function readerOf(pages: (page: number) => unknown, calls: Call[] = []): GetJSON {
   return async (origin, path, token) => {
     calls.push({ origin, path, token });
     return await Promise.resolve(ok(pages(pageNumberOf(path))));
