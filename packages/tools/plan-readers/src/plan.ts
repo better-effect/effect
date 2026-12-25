@@ -13,10 +13,12 @@ const TITLE_PREFIX: Readonly<RegExp> = Object.freeze(/^[^\p{L}]+/u);
 const READERS_TITLE = 'Readers';
 const SECTION_LEVEL = 2;
 const BLOCK_LEVEL = 3;
+const GROUP_LIMIT = 4;
 const LABEL: Readonly<RegExp> = Object.freeze(/^[A-Za-z][A-Za-z ]*:\s+/);
-const TRAILING_NOTE: Readonly<RegExp> = Object.freeze(/\s*\([^()]*\)\s*$/);
+const NOTE: Readonly<RegExp> = Object.freeze(/\s+\([^()]*\)|\([^()]*\)\s*$/);
 const SEPARATOR: Readonly<RegExp> = Object.freeze(/,\s*|\s+and\s+/);
 const EXTENSION: Readonly<RegExp> = Object.freeze(/\.[A-Za-z0-9]+$/);
+const LINE_SUFFIX: Readonly<RegExp> = Object.freeze(/:\d+(?:-\d+)?$/);
 const SPACE: Readonly<RegExp> = Object.freeze(/\s/);
 const BRACE: Readonly<RegExp> = Object.freeze(/[{}]/);
 const FILE_LINE: Readonly<RegExp> = Object.freeze(/^\s*- \[[ xX]\]\s/);
@@ -85,21 +87,29 @@ function isPathShaped(part: string): boolean {
   return part.includes('/') || EXTENSION.test(part);
 }
 
+function withoutLine(part: string): string {
+  return part.replace(LINE_SUFFIX, '');
+}
+
 function withoutNotes(value: string): string {
   let rest = value;
-  while (TRAILING_NOTE.test(rest)) rest = rest.replace(TRAILING_NOTE, '');
+  while (NOTE.test(rest)) rest = rest.replace(NOTE, '');
   return rest;
 }
 
 function expandGroups(value: string): string {
-  return value.replaceAll(
-    /([^\s{},]*)\{([^{}]*)\}([^\s{},]*)/g,
-    (_match: string, before: string, inside: string, after: string) =>
-      inside
-        .split(',')
-        .map((part) => `${before}${part.trim()}${after}`)
-        .join(', '),
-  );
+  let expanded = value;
+  for (let pass = 0; pass < GROUP_LIMIT; pass += 1) {
+    expanded = expanded.replaceAll(
+      /([^\s{},]*)\{([^{}]*)\}((?:[^\s{},]|\{[^{}]*\})*)/g,
+      (_match: string, before: string, inside: string, after: string) =>
+        inside
+          .split(',')
+          .map((part) => `${before}${part.trim()}${after}`)
+          .join(', '),
+    );
+  }
+  return expanded;
 }
 
 function folderFor(parts: readonly string[], position: number): string | undefined {
@@ -130,7 +140,7 @@ function readHeading(text: string, tracked: ReadonlySet<string>): Heading {
   const value = expandGroups(withoutNotes(plain));
   const parts = value
     .split(SEPARATOR)
-    .map((part) => part.trim())
+    .map((part) => withoutLine(part.trim()))
     .filter((part) => isPathShaped(part));
   if (BRACE.test(value)) return { paths: [], unparsed: parts.length > 0 };
   const paths = parts.flatMap((_part, position) =>
@@ -141,7 +151,7 @@ function readHeading(text: string, tracked: ReadonlySet<string>): Heading {
 
 function codePaths(line: string): readonly string[] {
   return [...line.matchAll(/`([^`]+)`/g)]
-    .map((found) => found[1] ?? '')
+    .map((found) => withoutLine(found[1] ?? ''))
     .filter((part) => isPathShaped(part));
 }
 
@@ -149,7 +159,7 @@ function readerOf(line: string): string | undefined {
   const item = LIST_ITEM.exec(line)?.[1];
   if (item === undefined) return undefined;
   for (const found of item.matchAll(/`([^`]+)`|([^\s`]+)/g)) {
-    const candidate = (found[1] ?? found[2] ?? '').replace(/[.,:;]+$/, '');
+    const candidate = withoutLine((found[1] ?? found[2] ?? '').replace(/[.,:;]+$/, ''));
     if (!isPathShaped(candidate)) continue;
     const rest = item.slice(found.index + found[0].length);
     return WORD_TEXT.test(rest) ? candidate : undefined;
