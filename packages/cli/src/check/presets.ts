@@ -1,5 +1,6 @@
 import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { relative, resolve, sep } from 'node:path';
 import { filesImportingEffect, listLintableFiles } from '../project.ts';
@@ -84,6 +85,11 @@ function configEntries(plugin: Readonly<Record<string, unknown>>, preset: CheckP
   const configs = plugin['configs'];
   return isRecord(configs) ? configs[preset] : undefined;
 }
+
+export const mergedOptions: (
+  plugin: Readonly<Record<string, unknown>>,
+  presets: readonly CheckPreset[],
+) => ReadonlyMap<string, readonly unknown[]> = notImplemented;
 
 export function mergedLevels(
   plugin: Readonly<Record<string, unknown>>,
