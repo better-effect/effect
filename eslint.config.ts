@@ -1,5 +1,5 @@
 import { defineConfig, globalIgnores } from 'eslint/config';
-import { importX } from 'eslint-plugin-import-x';
+import { createNodeResolver, importX } from 'eslint-plugin-import-x';
 import jest from 'eslint-plugin-jest';
 import node from 'eslint-plugin-n';
 import promise from 'eslint-plugin-promise';
@@ -18,6 +18,19 @@ const COMMONJS_GLOBALS = {
   module: 'writable',
   require: 'readonly',
 } as const;
+
+const MODULE_EXTENSIONS = ['.ts', '.js', '.mjs', '.cjs'];
+
+const IMPORT_SETTINGS = {
+  'import-x/extensions': MODULE_EXTENSIONS,
+  'import-x/ignore': ['node_modules'],
+  'import-x/resolver-next': [
+    createNodeResolver({
+      extensions: MODULE_EXTENSIONS,
+      conditionNames: ['@better-effect/source', 'node', 'import', 'require', 'default'],
+    }),
+  ],
+};
 
 const { repoConfigs } = repoLint(import.meta.dirname, LINT_CONFIG);
 
@@ -46,6 +59,7 @@ export default defineConfig([
   {
     files: ['**/*.ts'],
     plugins: { import: importX, local: localEslintPlugin, node, promise, unicorn },
+    settings: IMPORT_SETTINGS,
   },
   { files: ['**/*.ts'], languageOptions: { globals: COMMONJS_GLOBALS } },
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },

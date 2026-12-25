@@ -48,7 +48,7 @@ Clean room (C-05, ST-46): every statement is written in our own words from the b
 | Deadlines | core `timeout(op, ms)`; stream idle limits `idleTimeout` of `@better-effect/stream` | DL-04, ⚑ D-03, ⚑ Q-API-ai-05 |
 | GenAI telemetry | the SDK integration `registerTelemetry(new OpenTelemetry())` (`ai` + `@ai-sdk/otel`) at the composition root, parented by `withSpan` | ⚑ D-58 / Q-C07-05, ⚑ D-42 |
 | Coalescing single embeds | `batch` of `@better-effect/cache` | ⚑ Q-C11-02, ⚑ D-49 |
-| Conversation state | an array the caller owns, stored through the `Kv` port of `@better-effect/cache` and read back with `decode(z.array())` | ⚑ D-58 / Q-C07-06, ⚑ D-23 |
+| Conversation state | an array the caller owns, stored through the `KeyValueStore` port of `@better-effect/cache` and read back with `decode(z.array())` | ⚑ D-58 / Q-C07-06, ⚑ D-23 |
 | Workload-identity token exchange | recipe: `memo` (or `lazy()`) around a `fetch` POST, or the provider SDK's native credentials (S-ai-22) | ⚑ D-28 / Q-C03-01, Q-C04-03 (user-owned) |
 | Decision, extraction, evaluation APIs (experimental in the SDK) | `airlock({ classify: toAiFailure })((signal) => experimental_decide({ …, abortSignal: signal, maxRetries: 0 }))` | ⚑ D-28 / Q-C07-08 |
 | Agent-UI protocols (AG-UI), tokenizers, skills | recipes on "Agent UIs: bring a protocol package" and the AI page | ⚑ D-14 / Q-C07-07, C07 |
@@ -418,7 +418,7 @@ Read and recorded by the behaviour batches as standard, platform, library-owned,
 | B-McpClient-ai01-04 | McpClient stdio transport lifecycle | n/a: standard / library-owned: spawning, closing the process at scope end, default deadlines for discovery and none for calls, and server r… |
 | B-McpClient-ai01-05 | McpClient skills extension | n/a: out-of-scope: the MCP skills extension (listing, digest checks, directory reads, frontmatter rules) is Skill, which is a recipe (C07);… |
 | B-Chat-ai01-01 | Chat#empty / fromPrompt / exportJson / fromJson / export / … | n/a: not-needed: history is a `ModelMessage[]` the caller owns (R5 D-58 option a, Q-C07-06). Round trips of file parts through JSON are `de… |
-| B-Chat-ai01-02 | Chat.Persistence (store, ttl, ids, missing and invalid chat… | n/a: not-needed: nothing ships; the app saves with `deps.kv.set(key, JSON.stringify(history), ttl)`. A missing chat is an app-declared `C… |
+| B-Chat-ai01-02 | Chat.Persistence (store, ttl, ids, missing and invalid chat… | n/a: not-needed: nothing ships; the app saves with `deps.store.set(key, JSON.stringify(history), ttl)`. A missing chat is an app-declared `C… |
 | B-DecisionModel-ai01-01 | DecisionModel (decide, decideSettled, Decision constructors) | n/a: not-needed: R5 Q-C07-08 recommends no wrapper over the SDK's experimental decision API; the page shows an inline airlock, `airlock({ c… |
 | B-AgUi-ai01-01 | AgUi | n/a: out-of-scope: R5 Q-C07-07 recommends a recipe (the forty-line mapper on "Agent UIs: bring a protocol package") over an AG-UI integrati… |
 | B-AgUiSchema-ai01-01 | AgUiSchema#RunAgentInput | n/a: out-of-scope: AG-UI protocol schema; with the recipe the app uses the protocol package's own types. If a valibot schema is hand-writte… |
@@ -609,7 +609,7 @@ if (r.isError) return fail(new McpToolError({ result: r }));
 |---|---|
 | Choose a provider | `wire({ model: () => anthropic(config.modelId) })`; any `LanguageModel` (or gateway id string) |
 | A system prompt | `instructions: "…"` on `generate` / `stream` |
-| Conversation history | an array: `history.push(...r.responseMessages)`; stored via the `Kv` port; read back with `decode(z.array(...))` |
+| Conversation history | an array: `history.push(...r.responseMessages)`; stored via the `KeyValueStore` port; read back with `decode(z.array(...))` |
 | Stop after n tool rounds | `stopWhen: isStepCount(n)` |
 | Approve a dangerous tool | `toolApproval: { deleteInvoice: "user-approval" }` (call-level, `ai` 7) |
 | Response-id reuse | `providerOptions: { openai: { previousResponseId } }`; fallback with `recover` |
@@ -705,7 +705,7 @@ Rows of disposition `adapter` in C01–C04 and C07 whose replacement is the SDK'
 | C07:137 | `effect/ai/Tool#FailureMode` | ⚑ D-58 / Q-C07-04: `failures` renders every declared failure; no per-tool fail mode (S-ai-14). |
 | C07:184 | `effect/ai/Tool#getJsonSchema` | ⚑ D-33 / Q-C11-08: `jsonSchema` of `@better-effect/schema`, or the validator's own Standard JSON Schema (`draft-2020-12`, input side; S-ai-17). |
 | C07:185 | `effect/ai/Tool#getJsonSchemaFromSchema` | As C07:184. |
-| C07:230 | `effect/ai/Chat#Persistence` | ⚑ D-58 / Q-C07-06: nothing ships; `Kv` port of `@better-effect/cache` (⚑ D-23) and `decode(z.array())` on read. |
+| C07:230 | `effect/ai/Chat#Persistence` | ⚑ D-58 / Q-C07-06: nothing ships; `KeyValueStore` port of `@better-effect/cache` (⚑ D-23) and `decode(z.array())` on read. |
 | C07:776 | `effect/ai/McpClientError#McpClientErrorReason` | ⚑ D-24: `McpFailureWire` hand-written variant schema; `cause` never on the wire. |
 | C07:922 | `effect/ai/index#AgUiServer` | ⚑ D-14 / Q-C07-07: recipe on "Agent UIs: bring a protocol package". |
 | C07:923 | `effect/ai/index#AiError` | ⚑ D-58 / Q-C07-03: the eight tags and `toAiFailure` (this spec §5). |
@@ -733,7 +733,7 @@ Rows of disposition `adapter` in C01–C04 and C07 whose replacement is the SDK'
 | ⚑ D-10, D-32 | curried `decode(schema)(input)` with `ParseError` | Examples 1, S-ai-13, S-mcp-17 re-spell. |
 | ⚑ D-33 / Q-C11-08 | JSON Schema from the validator's Standard JSON Schema (input side) | — |
 | ⚑ D-52, D-12 | `times` = retries; 1-based attempts | S-ai-02 counts. |
-| ⚑ D-49 / Q-C11-02, ⚑ D-23 | `batch` loader contract; `Kv` port | S-ai-20, conversation recipe. |
+| ⚑ D-49 / Q-C11-02, ⚑ D-23 | `batch` loader contract; `KeyValueStore` port | S-ai-20, conversation recipe. |
 | ⚑ D-42 | `withSpan` options (`kind`, `attributes`, `parent`, `expected`) | S-mcp-15. |
 | D-13 (**decided 29 Nov evening, DL-36**) | Node ≥ 24 | — |
 | ⚑ D-26, D-36 | flat named exports; type-only exports do not count | §2.3. |
@@ -5468,12 +5468,12 @@ Generated from `ledger/conv-*.jsonl`: every row with disposition `core`, `packag
 | C09:754 | `effect/index#Request` | package | `batch` |  |
 | C09:755 | `effect/index#RequestResolver` | package | `batch` |  |
 | C09:769 | `effect/index#ScopedCache` | package | `memo` |  |
-| C25:46 | `effect/persistence/KeyValueStore#KeyValueStoreError` | core | `Kv` |  |
-| C25:55 | `effect/persistence/KeyValueStore#SchemaStore` | package | `Kv` |  |
-| C25:56 | `effect/persistence/KeyValueStore#toSchemaStore` | package | `Kv` |  |
+| C25:46 | `effect/persistence/KeyValueStore#KeyValueStoreError` | core | `KeyValueStore` |  |
+| C25:55 | `effect/persistence/KeyValueStore#SchemaStore` | package | `KeyValueStore` |  |
+| C25:56 | `effect/persistence/KeyValueStore#toSchemaStore` | package | `KeyValueStore` |  |
 | C25:69 | `effect/persistence/Persistable#TimeToLiveFn` | package | `MemoOptions`, `memo` |  |
-| C25:73 | `effect/persistence/Persistable#deserializeExit` | package | `Kv` |  |
-| C25:99 | `effect/persistence/Persistence#PersistenceStore` | package | `Kv` |  |
+| C25:73 | `effect/persistence/Persistable#deserializeExit` | package | `KeyValueStore` |  |
+| C25:99 | `effect/persistence/Persistence#PersistenceStore` | package | `KeyValueStore` |  |
 | C29:64 | `effect/sql/SqlModel#makeResolvers` | package | `batch` |  |
 | C29:65 | `effect/sql/SqlResolver` | package | `batch` |  |
 | C29:69 | `effect/sql/SqlResolver#ordered` | package | `batch` |  |
@@ -5531,14 +5531,14 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 - C09:769 maps upstream `ScopedCache` to "`memo` with a dispose hook"; CONVENTIONS and C11:284 map it to `@better-effect/wire` `keyed`. This spec follows CONVENTIONS: `memo` has no dispose hook.
 - Q-B-coreother04-06 and Q-B-coreconc03-12 assumed "first caller's deps"; R5 D-49 and D-40 recommend "closes over deps". This spec follows R5 and lists the statements to re-base.
 - Batch loader spellings in the ledgers vary (op-shaped loaders in C11 and C20, plain values in C08:1245). §7 marks each row that needs re-spelling.
-- C25 assumed `Kv` with string values; D-23 and this spec make it generic in the value type.
+- C25 assumed `KeyValueStore` with string values; D-23 and this spec make it generic in the value type.
 
 ### 8.4 Needs from other packages (flags, no edits made)
 
 - `@better-effect/core`: none required. Uses `Clock`, `Op`, `Result` as exported today. A shared "real clock" value is internal to each package; if core exported one (for example `realClock`), `memo` would use it as the default of `clock`. Flag only, not needed.
 - `@better-effect/wire` (written in parallel by another agent; `wire.d.ts` read, not edited): `keyed` owns the ScopedCache rows; loaders are built inside `wire` factories (S-cache-17); a store-backed stale-while-revalidate would need the `background` scope (⚑ D-05). Referenced by name only.
 - `@better-effect/opentelemetry`: loader spans via `withSpan` (example 4), parented through the first caller's `otelContext` that `LoaderContext` carries (⚑ Q-API-cache-10); parenting rows are in §4 "Out of package".
-- `@better-effect/test` (`test.d.ts`, read, not edited): `FakeClock` extends core `Clock`, so it can be passed as `memo`'s `clock` (⚑ D-53). The `Kv` shared check (S-cache-21) could ship there as a helper (open, with D-53).
+- `@better-effect/test` (`test.d.ts`, read, not edited): `FakeClock` extends core `Clock`, so it can be passed as `memo`'s `clock` (⚑ D-53). The `KeyValueStore` shared check (S-cache-21) could ship there as a helper (open, with D-53).
 
 ## 9. Best practices and caveats (to discuss)
 
@@ -9794,8 +9794,9 @@ export type RetryOptions<A, E> = Spacing<E, A> & {
    * Number of extra tries after the first run, so at most `times + 1` runs (DL-33: decided,
    * like Effect; was ⚑ D-52 / Q-B-coreconc01-08).
    * Default 3 (⚑ Q-API-schedule-01: the number is proposed, not decided). A non-negative safe
-   * integer; anything else (including `Infinity`) throws `RangeError` when `retry(…)` is
-   * called: every retry is bounded (CC-06).
+   * integer or `Infinity`; anything else throws `RangeError` when `retry(…)` is called.
+   * `Infinity` is for migrated code (DL-463): `no-unbounded-retry` reports it outside
+   * `@deprecated` code (CC-06).
    */
   readonly times?: number;
   /** Failures that may be retried. A predicate that throws or rejects is a defect. */
@@ -10056,7 +10057,7 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it. A B-id
 
 ### Counting runs
 
-- **S-schedule-01** `retry(op, { times })` runs `op` at most `times + 1` times: `times` counts extra tries after the first run (decided, DL-33, like Effect; was ⚑ D-52 / Q-B-coreconc01-08). It stops early at the first run that is not retryable (success, non-retryable failure, defect, abort). `times` defaults to 3 (the number is ⚑ Q-API-schedule-01, not decided); it must be a non-negative safe integer, otherwise `retry(…)` throws `RangeError` when called (misuse is a defect, DL-27; like ⚑ D-48 / Q-B-coreconc03-01). `Infinity` is refused: CC-06 says every retry is bounded. When both `times` and a stopping policy (for example `maxElapsed`) are present, whichever is exhausted first stops the loop. B-ids: B-Effect-coreconc01-39, B-Effect-coreconc01-41, B-Schedule-coreconc03-04, B-Schedule-coreconc03-06.
+- **S-schedule-01** `retry(op, { times })` runs `op` at most `times + 1` times: `times` counts extra tries after the first run (decided, DL-33, like Effect; was ⚑ D-52 / Q-B-coreconc01-08). It stops early at the first run that is not retryable (success, non-retryable failure, defect, abort). `times` defaults to 3 (the number is ⚑ Q-API-schedule-01, not decided); it must be a non-negative safe integer or `Infinity`, otherwise `retry(…)` throws `RangeError` when called (misuse is a defect, DL-27; like ⚑ D-48 / Q-B-coreconc03-01). `Infinity` is accepted since DL-463: the migration of an Effect retry with no count writes it, and `no-unbounded-retry` reports it outside `@deprecated` code (CC-06). When both `times` and a stopping policy (for example `maxElapsed`) are present, whichever is exhausted first stops the loop. B-ids: B-Effect-coreconc01-39, B-Effect-coreconc01-41, B-Schedule-coreconc03-04, B-Schedule-coreconc03-06.
 - **S-schedule-02** `repeat(op, { times })` runs `op` at most `times + 1` times (one run plus `times` repeats); `times: 1` means two runs with no delay unless one is given. `times` defaults to `Infinity` for `repeat` only (⚑ D-52 / Q-U-P02-41): the loop then ends by `until`, the policy, a failure or the signal. B-ids: B-Effect-coreconc01-34, B-Schedule-coreconc03-05, B-Resource-coreother04-05.
 
 ### Policies
@@ -10165,7 +10166,7 @@ These statements were written for another answer than the one used here. The beh
 
 | Defect | When |
 |---|---|
-| `RangeError` | At construction: `times` not a non-negative safe integer (or `Infinity` for `retry`); empty `fallback` steps; `exponential` with `base ≤ 0`, `factor < 1` or a non-number; `maxElapsed` with a negative or `NaN` limit. At run time: a policy returned a negative, `NaN` or infinite delay |
+| `RangeError` | At construction: `times` not a non-negative safe integer (`retry` also accepts `Infinity`); empty `fallback` steps; `exponential` with `base ≤ 0`, `factor < 1` or a non-number; `maxElapsed` with a negative or `NaN` limit. At run time: a policy returned a negative, `NaN` or infinite delay |
 | `TypeError` | At construction: `delay` and `policy` both given (only reachable from untyped code) |
 | The thrown value itself | A policy, `retryIf`, `retryOnError` or `until` threw or rejected; the op threw (passed through, never retried) |
 
@@ -10972,7 +10973,7 @@ These statements have another package or a recipe as their target, so that spec 
 | B-HttpApiBuilder-http02-01 | the oRPC recipes R-14 and R-06 (was `adapter-orpc`, DL-05), the Hono route recipe R-12 (was `adapter-hono`, DL-05) (⚑ D-54) | S-schema-06, S-schema-08 | partly | All issues, abort-early in the schema and strict objects hold; `slot: 'body'` as above (Q-API-schema-08). |
 | B-OpenApi-http03-{01, 03} | docs recipe for the oRPC recipes R-14 and R-06 (was `adapter-orpc`, DL-05) (⚑ D-33) | S-schema-20, S-schema-22, S-schema-23 | yes | Wire side by default; a validator without the interface fails loudly. They spell the function `jsonSchema` (R5 wording); this spec spells it `jsonSchema` (Q-API-schema-01). |
 | B-OpenApi-http03-02 | docs recipe for the oRPC recipes R-14 and R-06 (was `adapter-orpc`, DL-05) | none | n/a | Duplicate-route guard test over the generated document; no schema rule involved. |
-| B-KeyValueStore-misc01-03 | recipe (typed key-value wrapper; `Kv` port of `@better-effect/cache`, ⚑ D-23) | S-schema-05, S-schema-30 | yes | Write with `JSON.stringify`, read with `decode(schema)(JSON.parse(text))`; no encode direction (⚑ D-07). |
+| B-KeyValueStore-misc01-03 | recipe (typed key-value wrapper; `KeyValueStore` port of `@better-effect/cache`, ⚑ D-23) | S-schema-05, S-schema-30 | yes | Write with `JSON.stringify`, read with `decode(schema)(JSON.parse(text))`; no encode direction (⚑ D-07). |
 | B-AgUiSchema-ai01-01 | recipe (Q-C07-07), AI recipe docs | S-schema-05, S-schema-08 | yes | Lenient decoding is a looser schema (`z.looseObject`), not a `decode` option. |
 | B-Redacted-schema05-01; B-Redacted-schema06-{01, 02} | `@better-effect/config` (`redacted`, `reveal`, ⚑ D-50 / Q-C11-01) | S-schema-07, S-schema-19 | yes | B-Redacted-schema05-01 names `@better-effect/core redacted`; `redacted` is a config export (core.md §4 lists it the same way). The schema side: issues and messages never hold the raw value. |
 
@@ -11328,7 +11329,7 @@ Questions of the behaviour batches that R5 does not cover and that this spec ans
 |---|---|---|
 | `@better-effect/config` | `Issue`, `formatIssues`, `StandardSchema` | `ConfigError` issue shape (⚑ D-51) reuses `Issue`; `secret(schema)` (⚑ D-50) wraps a `StandardSchema` and must keep S-schema-07 |
 | `@better-effect/stream` | `Decoder<Out>` | A stage such as `map(decode(User), { use })` relies on the curried shape (⚑ user-owned D-10) |
-| `@better-effect/cache` | S-schema-31 wire rules | `memo` `store: Kv` (⚑ D-23) serialises values and failures as `{ name, ...fields }` (⚑ user-owned D-24) |
+| `@better-effect/cache` | S-schema-31 wire rules | `memo` `store: KeyValueStore` (⚑ D-23) serialises values and failures as `{ name, ...fields }` (⚑ user-owned D-24) |
 | `@better-effect/schedule` | `ParseError` | Nothing to retry: a `ParseError` is deterministic; `retry` options should not list it (docs note) |
 | `@better-effect/sync`, `@better-effect/wire` | — | None |
 | `@better-effect/core` | `Op`, `NamedErrorConstructor`, `NamedError` rules, `run` → `Result` with four kinds (DL-27) | Core's examples now import this `schema.d.ts` itself (the stub `stubs/be-schema.d.ts` was removed in the consistency pass, 29 Nov) |
@@ -13997,7 +13998,7 @@ Batch questions used that R5 does not cover:
 - BP-02 Start the run, then move the clock, then await the run. Source type: platform semantics (a run that sleeps never settles until moved). `await run(…)` before `advance` hangs until the runner's timeout; the docs must show the three-step order (§6 example 1).
 - BP-03 Timers outside the run are real. Source type: S-test-11. A library that calls `setTimeout` itself (an HTTP client's own timeout) is not controlled by `fakeClock`; pass the op's signal instead, or use the runner's fake timers for that library alone. Mixing both in one test is a smell. Question: should `@better-effect/lint` flag `setTimeout` inside op bodies (⚑ D-37)?
 - BP-04 Macrotask yields are not awaited. Source type: behaviour spec (B-TestClock-coreconc05-15/-16 open) and Q-API-test-02. Code that yields with `setTimeout(0)` after waking may not have finished when `advance` resolves; tests should await the run, not the clock, for final assertions.
-- BP-05 Fakes are plain objects. Source type: G1 parity row "Testing" and CONVENTIONS. `fakeDeps` adds only the loud failure; prefer writing a small in-memory port (a `Map`-backed `Kv`, an array-backed logger) over spies when behaviour matters.
+- BP-05 Fakes are plain objects. Source type: G1 parity row "Testing" and CONVENTIONS. `fakeDeps` adds only the loud failure; prefer writing a small in-memory port (a `Map`-backed `KeyValueStore`, an array-backed logger) over spies when behaviour matters.
 - BP-06 Await the run in tests that pass the test signal. Source type: behaviour spec (B-runInTest-misc02-01) and runner behaviour (vitest does not wait for a timed-out test body). Otherwise cleanup of a cancelled op can overlap the next test.
 - BP-07 Property tests need generators. Source type: behaviour spec B-misc-02 caveat and C28. Standard Schema validators cannot produce values; use `fast-check` 4.11.0 (MIT, verified with `npm view`) arbitraries or `@fast-check/vitest` 0.6.0 (MIT).
 - BP-08 Seeded sequences in snapshots. Source type: Q-API-test-03. Literal expected values tie tests to the algorithm; comparing two runs with each other does not. Question: which style should the docs show?

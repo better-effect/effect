@@ -215,7 +215,7 @@ const invalid: InvalidCase[] = [
       'void pending.then(load);',
       'void pending.finally(load);',
     ),
-    [reportAt('rawCatch', 4, 19), rejection(8, 14, 'catch'), rejection(9, 14, 'then')],
+    [reportAt('rawCatchSync', 4, 19), rejection(8, 14, 'catch'), rejection(9, 14, 'then')],
   ),
   reported(
     '[KB-09] a rethrow in an op body keeps the catch finding, and no-raw-throw reports the throw',
@@ -229,7 +229,7 @@ const invalid: InvalidCase[] = [
       '  }',
       '});',
     ),
-    [reportAt('rawCatch', 5, 5)],
+    [reportAt('rawCatchSync', 5, 5)],
   ),
   reported(
     '[KB-09] a swallowing catch clause without a binding in an op body is reported',
@@ -243,7 +243,7 @@ const invalid: InvalidCase[] = [
       '  }',
       '});',
     ),
-    [reportAt('rawCatch', 5, 5)],
+    [reportAt('rawCatchSync', 5, 5)],
   ),
   reported(
     '[KB-11] the rule itself does not exempt the kernel folder',

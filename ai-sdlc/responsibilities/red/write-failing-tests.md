@@ -11,20 +11,18 @@
 
 - inputs: the approved plan, and the red-files block of its <fact>tracker.markers:plan-ready</fact> marker: the issue.
 - changes:
-  - merge: main into the work branch.
-  - artifact: the test files and the stubs that the plan lists, on the work branch.
-- retry: read-back: the branch log before a second merge, and the files of your worktree before a second write.
+  - artifact: the test files that the plan lists, on the work branch.
+- retry: read-back: the files of your worktree before a second write.
 - judgment: model: one case for each behaviour of the acceptance criteria.
 
 </contract>
 
 <do>
 
-- Work in the worktree of your work order. The runner made it on the work branch of the issue.
-- When the plan asks for a merge of main, or the draft PR shows a conflict with main, merge main now, before the first test (`ai-sdlc/common-knowledge/commands/merge-main.md`).
+- Work in the worktree of your work order.
 - Read the RED section of the plan and the red-files block of its PLAN READY comment. Change only the files that they list.
-- Write the spec from the acceptance criteria.
-- Write one case for each behaviour. Give it a title in plain words, in our own words.
+- Write one case for each behaviour of the acceptance criteria. Give it a title in plain words, in our own words.
+- Use only the new shape of a changed type, also in each helper and fixture that the plan lists.
 - Cover the valid, the invalid and the exceptional paths.
 - Put the reference to the source behaviour in the title or in the ledger row.
 

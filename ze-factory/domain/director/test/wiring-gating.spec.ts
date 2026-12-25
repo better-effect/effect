@@ -265,6 +265,50 @@ describe('wiring gating: unit tests generated from this BDD description: Given a
     expect(gatingOf(withConfig(undefined, true))).not.toHaveProperty('executor');
   });
 
+  it('[ADWG-15] the executor reads CI with the must reads when the config says so, and with the low reads for no key and for a port that has no must reads (valid, invalid, exceptional)', async () => {
+    const { c } = contextOf();
+    const seen: string[] = [];
+    const readsOf = (name: string): CiRunsPort => ({
+      runsOf: () => async () => {
+        seen.push(name);
+        return Promise.resolve(ok([]));
+      },
+      jobsOf: () => async () => Promise.resolve(ok([])),
+      jobLog: () => async () => Promise.resolve(ok('')),
+    });
+    const both: CiRunsPort = { ...readsOf('low'), must: readsOf('must') };
+    const ask = {
+      stage: 'green',
+      issue: 7,
+      gate: 'vocabulary',
+      step: 'vocabulary',
+      command: ['pnpm'],
+      worktree: '/w',
+      stopped: () => true,
+    } as const;
+    for (const [ciRuns, readPriority] of [
+      [both, 'must'],
+      [both, 'may'],
+      [both, undefined],
+      [readsOf('low'), 'must'],
+    ] as const) {
+      const gateExecutor = {
+        ...DEFAULT_GATE_EXECUTOR,
+        kind: 'ci',
+        ...(readPriority === undefined ? {} : { readPriority }),
+      } as const;
+      const config = { ...c.plan.config, gateExecutor };
+      const executor = executorOf({
+        ...c,
+        plan: { ...c.plan, config },
+        tracker: { ...c.tracker, ciRuns },
+      });
+      if (executor === undefined) expect.unreachable('the config names no executor');
+      await run(executor.run(ask));
+    }
+    expect(seen).toStrictEqual(['must', 'low', 'low', 'low']);
+  });
+
   it('[ADWG-12] the parts of a lint gate reach the gates as the config has them, and a missing key gives none (valid, invalid)', () => {
     const { c } = contextOf();
     expect(gatingOf(c)).not.toHaveProperty('lintParts');
