@@ -299,14 +299,14 @@ const ALIASED_NAMED_ERROR_TEXT = ALIASED_NAMED_ERROR_SOURCE.replace(
 
 async function expectOneEdit(dir: string, file: string, text: string): Promise<void> {
   const texts = await generate(dir);
-  expect([...texts.keys()]).toEqual([file]);
+  expect([...texts.keys()]).toStrictEqual([file]);
   expect(texts.get(file)).toBe(text);
 }
 
 async function expectCompiledEdit(dir: string, file: string, text: string): Promise<void> {
   await expectOneEdit(dir, file, text);
   await writeTree(dir, { [file]: text });
-  expect(diagnosticsOf(dir, file)).toEqual([]);
+  expect(diagnosticsOf(dir, file)).toStrictEqual([]);
 }
 
 describe(
@@ -316,8 +316,8 @@ describe(
       const dir = await coreProject({ 'src/find.ts': FIND_SOURCE });
       await expectOneEdit(dir, 'src/find.ts', NE01_TEXT);
       await writeTree(dir, { 'src/find.ts': NE01_TEXT });
-      expect(diagnosticsOf(dir, 'src/find.ts')).toEqual([]);
-      expect(await generate(dir)).toEqual(new Map());
+      expect(diagnosticsOf(dir, 'src/find.ts')).toStrictEqual([]);
+      expect(await generate(dir)).toStrictEqual(new Map());
     });
 
     it('[NE-02] field types come from the checker, and names the top of the file cannot see become unknown', async () => {
@@ -355,17 +355,17 @@ describe(
 
     it.each(NOTHING_ROWS)('[NE-07] %s edits nothing', async (_, files) => {
       const dir = await coreProject(files);
-      expect(await generate(dir)).toEqual(new Map());
+      expect(await generate(dir)).toStrictEqual(new Map());
     });
 
     it.each(SHAPE_ROWS)('[NE-08] %s edits nothing', async (_, files) => {
       const dir = await coreProject(files);
-      expect(await generate(dir)).toEqual(new Map());
+      expect(await generate(dir)).toStrictEqual(new Map());
     });
 
     it.each(TAKEN_ROWS)('[NE-09] %s of NamedError leaves the file alone', async (_, files) => {
       const dir = await coreProject(files);
-      expect(await generate(dir)).toEqual(new Map());
+      expect(await generate(dir)).toStrictEqual(new Map());
     });
 
     it('[NE-09] an aliased core import of NamedError gains a second specifier and compiles', async () => {

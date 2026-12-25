@@ -47,10 +47,10 @@ describe('cli/templates-hash-ring', () => {
   it('[HR-01] src/migrated/hash-ring.ts writes one import-free template for both import styles', async () => {
     const packages = await writeRing('packages');
     const kit = await writeRing('kit');
-    expect(packages.generated).toEqual([
+    expect(packages.generated).toStrictEqual([
       { module: HASH_RING_ID, path: HASH_RING_ID, status: 'written' },
     ]);
-    expect(kit.generated).toEqual(packages.generated);
+    expect(kit.generated).toStrictEqual(packages.generated);
     const packagesText = await readFileText(packages.dir, HASH_RING_ID);
     const kitText = await readFileText(kit.dir, HASH_RING_ID);
     expect(packagesText).toBe(kitText);
@@ -60,13 +60,17 @@ describe('cli/templates-hash-ring', () => {
   it('[HR-02] an existing hash ring file stays unchanged', async () => {
     const dir = await makeProject({ 'src/input.ts': IMPORT, [HASH_RING_ID]: 'mine\n' });
     const generated = await generateModules(await projectInfo(dir), ['src/input.ts'], realPorts);
-    expect(generated).toEqual([{ module: HASH_RING_ID, path: HASH_RING_ID, status: 'present' }]);
+    expect(generated).toStrictEqual([
+      { module: HASH_RING_ID, path: HASH_RING_ID, status: 'present' },
+    ]);
     expect(await readFileText(dir, HASH_RING_ID)).toBe('mine\n');
   });
 
   it('[HR-03] equal rings choose the same member for each key in either add order', async () => {
     const { dir, generated } = await writeRing();
-    expect(generated).toEqual([{ module: HASH_RING_ID, path: HASH_RING_ID, status: 'written' }]);
+    expect(generated).toStrictEqual([
+      { module: HASH_RING_ID, path: HASH_RING_ID, status: 'written' },
+    ]);
     const result = await probe(
       dir,
       `const keys = ${JSON.stringify(KEYS)};
@@ -87,7 +91,9 @@ const result = { same: JSON.stringify(answers) === JSON.stringify(keys.map((key)
 
   it('[HR-04] empty rings and deleted members follow set behavior', async () => {
     const { dir, generated } = await writeRing();
-    expect(generated).toEqual([{ module: HASH_RING_ID, path: HASH_RING_ID, status: 'written' }]);
+    expect(generated).toStrictEqual([
+      { module: HASH_RING_ID, path: HASH_RING_ID, status: 'written' },
+    ]);
     const result = await probe(
       dir,
       `const ring = hashRing();
@@ -105,7 +111,9 @@ const result = { empty, present, deleted };`,
 
   it('[HR-05] adding and deleting a member changes only the keys it owns', async () => {
     const { dir, generated } = await writeRing();
-    expect(generated).toEqual([{ module: HASH_RING_ID, path: HASH_RING_ID, status: 'written' }]);
+    expect(generated).toStrictEqual([
+      { module: HASH_RING_ID, path: HASH_RING_ID, status: 'written' },
+    ]);
     const result = await probe(
       dir,
       `const keys = ${JSON.stringify(KEYS)};
@@ -129,7 +137,9 @@ const result = { changedKeysBelongToNewMember, unchangedKeysKeptOwners };`,
 
   it('[HR-06] equal weights share keys and triple weight earns a bounded larger share', async () => {
     const { dir, generated } = await writeRing();
-    expect(generated).toEqual([{ module: HASH_RING_ID, path: HASH_RING_ID, status: 'written' }]);
+    expect(generated).toStrictEqual([
+      { module: HASH_RING_ID, path: HASH_RING_ID, status: 'written' },
+    ]);
     const result = await probe(
       dir,
       `const keys = ${JSON.stringify(MANY_KEYS)};
@@ -159,7 +169,9 @@ const result = { balanced: shares.every((share) => share >= 0.15 && share <= 0.3
 
   it('[HR-07] adding a member again replaces its weight', async () => {
     const { dir, generated } = await writeRing();
-    expect(generated).toEqual([{ module: HASH_RING_ID, path: HASH_RING_ID, status: 'written' }]);
+    expect(generated).toStrictEqual([
+      { module: HASH_RING_ID, path: HASH_RING_ID, status: 'written' },
+    ]);
     const result = await probe(
       dir,
       `const keys = ${JSON.stringify(KEYS)};
@@ -178,7 +190,9 @@ const result = { same: keys.every((key) => updated.get(key) === fresh.get(key)),
 
   it('[HR-08] invalid replica counts and weights fail without changing the ring', async () => {
     const { dir, generated } = await writeRing();
-    expect(generated).toEqual([{ module: HASH_RING_ID, path: HASH_RING_ID, status: 'written' }]);
+    expect(generated).toStrictEqual([
+      { module: HASH_RING_ID, path: HASH_RING_ID, status: 'written' },
+    ]);
     const result = await probe(
       dir,
       `const capture = (value, run) => {
@@ -201,7 +215,9 @@ const result = { replicaErrors, weightErrors, unchanged: JSON.stringify(before) 
 
   it('[HR-09] changing one ring leaves another ring unchanged', async () => {
     const { dir, generated } = await writeRing();
-    expect(generated).toEqual([{ module: HASH_RING_ID, path: HASH_RING_ID, status: 'written' }]);
+    expect(generated).toStrictEqual([
+      { module: HASH_RING_ID, path: HASH_RING_ID, status: 'written' },
+    ]);
     const result = await probe(
       dir,
       `const keys = ${JSON.stringify(KEYS)};
@@ -223,7 +239,9 @@ const result = { unchanged };`,
 
   it('[HR-10] empty and non-ASCII keys and members work consistently', async () => {
     const { dir, generated } = await writeRing();
-    expect(generated).toEqual([{ module: HASH_RING_ID, path: HASH_RING_ID, status: 'written' }]);
+    expect(generated).toStrictEqual([
+      { module: HASH_RING_ID, path: HASH_RING_ID, status: 'written' },
+    ]);
     const result = await probe(
       dir,
       `const ring = hashRing();

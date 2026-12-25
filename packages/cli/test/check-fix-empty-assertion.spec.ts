@@ -484,7 +484,7 @@ describe('check --fix: empty-array type assertions', () => {
   });
 
   it('[CFE-11] puts the empty-assertion step last in the default registry', () => {
-    expect(FIX_GENERATORS.map((generator) => generator.id)).toEqual([
+    expect(FIX_GENERATORS.map((generator) => generator.id)).toStrictEqual([
       'require-await',
       'airlock',
       'missing-named-error',

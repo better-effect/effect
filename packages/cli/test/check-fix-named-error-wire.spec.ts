@@ -93,10 +93,10 @@ async function wireProject(
 }
 
 async function expectCompiledEdit(dir: string, text: string): Promise<void> {
-  expect(await generate(dir)).toEqual(new Map([[FILE, text]]));
+  expect(await generate(dir)).toStrictEqual(new Map([[FILE, text]]));
   await writeTree(dir, { [FILE]: text });
-  expect(diagnosticsOf(dir, FILE)).toEqual([]);
-  expect(await generate(dir)).toEqual(new Map());
+  expect(diagnosticsOf(dir, FILE)).toStrictEqual([]);
+  expect(await generate(dir)).toStrictEqual(new Map());
 }
 
 describe(
@@ -118,12 +118,14 @@ describe(
 
     it.each(OTHER_ROWS)('[WF-04] %s edits nothing [regression]', async (_, source) => {
       const dir = await wireProject({ [FILE]: source });
-      expect(await generate(dir)).toEqual(new Map());
+      expect(await generate(dir)).toStrictEqual(new Map());
     });
 
     it('[WF-05] a project that cannot resolve core gets no edit [regression]', async () => {
       const source = factory('{ fail }', `fail(${CREATION})`);
-      expect(await generate(await wireProject({ [FILE]: source }, ['wire']))).toEqual(new Map());
+      expect(await generate(await wireProject({ [FILE]: source }, ['wire']))).toStrictEqual(
+        new Map(),
+      );
     });
   },
   PIPELINE_TEST_TIMEOUT_MS,

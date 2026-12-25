@@ -41,7 +41,7 @@ describe('repair', () => {
     const dir = await makeProject({ 'src/a.ts': NOT_FOUND_SOURCE });
     const { ports, calls } = scriptedTsc(['']);
     const result = await valueOfOp(repairLoop(await projectInfo(dir), ports));
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       rounds: 0,
       changedFiles: [],
       remaining: [],
@@ -49,7 +49,7 @@ describe('repair', () => {
       exitCode: 0,
     });
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toEqual(expect.arrayContaining(['--noEmit', '-p', 'tsconfig.json']));
+    expect(calls[0]).toStrictEqual(expect.arrayContaining(['--noEmit', '-p', 'tsconfig.json']));
   });
 
   it('[repair] an unrelated type error is left, reported, and ends with exit code 3', async () => {
@@ -64,8 +64,8 @@ describe('repair', () => {
     const result = await valueOfOp(repairLoop(await projectInfo(dir), ports));
     expect(result.exitCode).toBe(3);
     expect(result.rounds).toBe(0);
-    expect(result.changedFiles).toEqual([]);
-    expect(result.remaining).toEqual([
+    expect(result.changedFiles).toStrictEqual([]);
+    expect(result.remaining).toStrictEqual([
       {
         file: 'src/a.ts',
         line: 7,
@@ -91,7 +91,7 @@ describe('repair', () => {
     const text = await readFileText(dir, 'src/a.ts');
     expect(text).toMatch(/classify: \(cause\) => new UnknownFailure\(\{ cause \}\)/);
     expect(text).toMatch(/import \{ UnknownFailure \} from '[./]*airlocks\/unknown\.ts';/);
-    expect(result.unknownFailureSites).toEqual([{ file: 'src/a.ts', line: 3 }]);
+    expect(result.unknownFailureSites).toStrictEqual([{ file: 'src/a.ts', line: 3 }]);
     expect(result.exitCode).toBe(0);
   });
 
@@ -115,7 +115,7 @@ describe('repair', () => {
       'Found 2 errors in 2 files.',
       '',
     ].join('\n');
-    expect(parseTscOutput(text)).toEqual([
+    expect(parseTscOutput(text)).toStrictEqual([
       {
         file: 'src/a.ts',
         line: 3,
@@ -131,6 +131,6 @@ describe('repair', () => {
         message: "Cannot find name 'z'.",
       },
     ]);
-    expect(parseTscOutput('')).toEqual([]);
+    expect(parseTscOutput('')).toStrictEqual([]);
   });
 });
