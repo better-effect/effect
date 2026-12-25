@@ -42,7 +42,7 @@ function build(lab: Lab): {
   return { main, tree, port };
 }
 
-describe('git edit calls: unit tests generated from this BDD description: Given a worktree of a real repository in which a model edited files, When the runner reads the changed paths and stages exactly those paths, Then an edit, an added file, a deleted file and a rename are listed sorted as regular paths with a rename as a delete and an add (ZGD-01), a clean worktree lists nothing (ZGD-02), a symlink, an executable new file, a mode change, a nested repository and a gitlink are listed as not regular (ZGD-03), a path with a space, a dash or a line break is listed whole (ZGD-04), only the named paths are staged with their deletions and a glob word is a literal name (ZGD-05), no path stages nothing (ZGD-06), a folder that is not a worktree of the main clone fails (ZGD-07), a filter in the local config refuses the call before git runs it (ZGD-08), the status parser keeps the rename, unmerged and unknown records apart (ZGD-09), the mode rule accepts a plain file, a kept executable and a delete only (ZGD-10), a clean worktree moves to a full sha with a detached checkout that touches no other worktree (ZGD-11), a word that is no full sha is refused and a checkout that would overwrite a changed file fails and leaves the file and the head (ZGD-12), and a hook of the local config does not run, a folder that the main clone does not list fails and the call has no reset, clean, stash or force word (ZGD-13), and a restore of unstaged files brings back the staged text and leaves other files, with a failure for a path that git does not know (ZGD-14), and the staged paths are the paths of the index only, a staged link is not regular (ZGD-15)', () => {
+describe('git edit calls: unit tests generated from this BDD description: Given a worktree of a real repository in which a model edited files, When the runner reads the changed paths and stages exactly those paths, Then an edit, an added file, a deleted file and a rename are listed sorted as regular paths with a rename as a delete and an add (ZGD-01), a clean worktree lists nothing (ZGD-02), a symlink, an executable new file, a mode change, a nested repository and a gitlink are listed as not regular (ZGD-03), a path with a space, a dash or a line break is listed whole (ZGD-04), only the named paths are staged with their deletions and a glob word is a literal name (ZGD-05), no path stages nothing (ZGD-06), a folder that is not a worktree of the main clone fails (ZGD-07), a filter in the local config refuses the call before git runs it (ZGD-08), the status parser keeps the rename, unmerged and unknown records apart (ZGD-09), the mode rule accepts a plain file, a kept executable and a delete only (ZGD-10), a clean worktree moves to a full sha with a detached checkout that touches no other worktree (ZGD-11), a word that is no full sha is refused and a checkout that would overwrite a changed file fails and leaves the file and the head (ZGD-12), and a hook of the local config does not run, a folder that the main clone does not list fails and the call has no reset, clean, stash or force word (ZGD-13), and a restore of unstaged files brings back the staged text and leaves other files, with a failure for a path that git does not know (ZGD-14), and the staged paths are the paths of the index only, a staged link is not regular (ZGD-15), and a detached worktree switches to a new branch at a base and to a branch that is there, and an option word, an empty name, a branch of another worktree and a changed file that the switch would overwrite are refused with no change (ZGD-16)', () => {
   let lab: Lab;
   beforeEach(() => {
     lab = makeLab();
@@ -358,6 +358,36 @@ describe('git edit calls: unit tests generated from this BDD description: Given 
         { path: 'link', regular: false },
         { path: 'üñí new.txt', regular: true },
       ]);
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZGD-16] a detached worktree switches to a new branch at a base and to a branch that is there, and a bad name, a taken branch and a changed file refuse the switch (valid, invalid)',
+    async () => {
+      const { main, tree, port } = build(lab);
+      const base = sh(lab, main, 'rev-parse', 'HEAD~1');
+      const tip = sh(lab, main, 'rev-parse', 'HEAD');
+      sh(lab, tree, 'switch', '-q', '--detach', tip);
+      expect((await run(port.checkoutBranch(tree, 'issue-7', base))).kind).toBe('ok');
+      expect(sh(lab, tree, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('issue-7');
+      expect(sh(lab, tree, 'rev-parse', 'HEAD')).toBe(base);
+      expect((await run(port.checkoutBranch(tree, 'work'))).kind).toBe('ok');
+      expect(sh(lab, tree, 'rev-parse', 'HEAD')).toBe(tip);
+      const taken = sh(lab, main, 'rev-parse', '--abbrev-ref', 'HEAD');
+      for (const [branch, from] of [
+        ['--force', undefined],
+        ['', undefined],
+        ['issue-8', '--force'],
+        [taken, undefined],
+        ['issue-7', tip],
+      ] as const) {
+        expect((await run(port.checkoutBranch(tree, branch, from))).kind).toBe('failure');
+      }
+      writeFileSync(path.join(tree, 'old-name.txt'), 'mine\n');
+      expect((await run(port.checkoutBranch(tree, 'issue-7'))).kind).toBe('failure');
+      expect(sh(lab, tree, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('work');
+      expect(sh(lab, tree, 'diff', '--name-only')).toBe('old-name.txt');
     },
     LAB_TEST_MS,
   );

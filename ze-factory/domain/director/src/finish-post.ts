@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, withBudget } from '@better-effect/zf-model';
+import { attempt, isUnsent, withBudget } from '@better-effect/zf-model';
 import type { StateError, Usage } from '@better-effect/zf-model';
 import { freshComments } from '@better-effect/zf-ports';
 import { parseMarker } from '@better-effect/zf-process-rules';
@@ -61,12 +61,13 @@ export type PostDeps = Pick<
   | 'clock'
   | 'later'
   | 'usageUnknown'
+  | 'unmarkedEnds'
   | 'stopping'
   | 'usageOf'
   | 'pricesChecked'
 >;
 
-export type Presence = 'present' | 'absent' | 'unreadable';
+export type Presence = 'present' | 'absent' | 'unsent' | 'unreadable';
 
 export interface TraceOf {
   readonly issue: number;
@@ -79,7 +80,7 @@ export function presenceOf(d: PostDeps, of: TraceOf, budgeted: boolean): Op<Pres
     const comments = await ctx.use(
       attempt(budgeted ? withBudget(read, { budgets: d.budgets, wait: d.wait }) : read()),
     );
-    if (comments.kind === 'failed') return 'unreadable';
+    if (comments.kind === 'failed') return isUnsent(comments.error) ? 'unsent' : 'unreadable';
     const found = comments.value.some((comment) => {
       const marker = parseMarker(comment);
       return marker?.kind === 'trace' && marker.run === of.runId;
@@ -119,7 +120,7 @@ export interface PostInput {
   readonly usage: Usage;
 }
 
-export type Posted = 'posted' | 'present' | 'kept';
+export type Posted = 'posted' | 'present' | 'kept' | 'owed';
 
 function postedOf(d: PostDeps, p: PostInput, commentID: number): PostedTrace {
   return {
@@ -140,30 +141,35 @@ export function postBody(d: PostDeps, p: PostInput): Op<Posted> {
     const presence = await ctx.use(presenceOf(d, of, !p.noWrite));
     if (presence === 'present') return 'present';
     const at = { slot: p.slot, runId: held.run.runId, runDir: held.run.runDir };
-    if (presence === 'unreadable') {
+    if (presence === 'unreadable' || presence === 'unsent') {
       await ctx.use(keepUnposted(d, at, 'presence-unreadable', p.body(p.usage)));
-      return 'kept';
+      return presence === 'unsent' ? 'owed' : 'kept';
     }
     const posted = await ctx.use(attempt(d.tracker.postComment(held.run.issue, p.body(p.usage))));
     if (posted.kind === 'failed') {
       await ctx.use(keepUnposted(d, at, posted.error.class, p.body(p.usage)));
-      return 'kept';
+      return isUnsent(posted.error) ? 'owed' : 'kept';
     }
     await ctx.use(afterPosted(d, postedOf(d, p, posted.value.id)));
     return 'posted';
   });
 }
 
+export interface TracePost {
+  readonly usage: Usage;
+  readonly owedSince?: number;
+}
+
 export function postTrace(
   c: CloseInput,
   held: Held,
   input: { readonly check: string; readonly ends: readonly WorktreeEnd[] },
-): Op<Usage, StateError> {
+): Op<TracePost, StateError> {
   return op<{ errors: StateError }>('finish-post-trace')(async (ctx) => {
     const { d } = c;
     const endedAt = d.clock.now();
     const usage = await ctx.use(usageOfEnding(d, held, { made: c.ending.made, endedAt }));
-    if (held.run.finish.tracePosted) return usage;
+    if (held.run.finish.tracePosted) return { usage };
     const body = traceTextOf(c, held, { ...input, endedAt });
     const posted = await ctx.use(
       postBody(d, {
@@ -176,11 +182,12 @@ export function postTrace(
         usage,
       }),
     );
-    if (posted === 'kept') return usage;
+    if (posted === 'owed') return { usage, owedSince: endedAt };
+    if (posted === 'kept') return { usage };
     await ctx.use(
       patchRun(d, c.slot, (run) => ({ ...run, finish: { ...run.finish, tracePosted: true } })),
     );
     tracePostedEvent(d, c.slot, held.run.runId);
-    return usage;
+    return { usage };
   });
 }

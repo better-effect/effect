@@ -3,6 +3,7 @@ import type { ReportEvent } from './events.ts';
 
 export const OUTCOME_COLUMNS: readonly string[] = Object.freeze([
   'handed-off',
+  'no-turn',
   'completed',
   'failed',
   'blocked',

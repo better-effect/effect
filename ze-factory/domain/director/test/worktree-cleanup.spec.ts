@@ -66,6 +66,8 @@ function rigOf(
       return done(undefined);
     },
     listFile: LIST_FILE,
+    admins: () => done(new Map(entries.map((entry) => [entry.path, `/admin${entry.path}`]))),
+    foreign: () => done<string | undefined>(undefined),
     fingerprint: (entry) => {
       printed.push(entry.path);
       return done(prints.has(entry.path) ? prints.get(entry.path) : `print ${entry.path}`);
@@ -86,7 +88,7 @@ function detailOf(rig: Rig, at = 0): Readonly<Record<string, unknown>> {
   return rig.log.events.filter((event) => event.event === 'worktree-cleanup')[at]?.detail ?? {};
 }
 
-describe('worktree cleanup: unit tests generated from this BDD description: Given the worktrees of the director in one clone and a bound for one pass, When the cleanup pass runs at the start and then on a period, Then it examines at most the bound and goes on after the cursor in the next pass, one event holds the counts by outcome (removed, kept-dirty, kept-unpushed, kept-not-owned, kept-in-use, kept-unread), the worktrees that only a person can decide on are listed in one file that changes only when the list changes, a line in the contribute log says how many there are and where the list is, once a day and only after one full round, and a git error while it lists the worktrees changes nothing (ADWC-01 to ADWC-08), and a worktree that only a person can decide on and whose fingerprint (the head, the times of its git files) is the same is not examined again for six hours, so a second pass over unchanged kept worktrees makes no per-worktree call, a changed fingerprint, a fingerprint that cannot be read, an outcome that is not a person outcome and a note older than six hours are examined in full, a worktree of a live slot is skipped before any call, the examined ones are the next ones that are not remembered so that worktrees beyond the first bound are reached, and a remembered worktree is always in the skip set so that no stale note can lead to a removal (ADWC-09 to ADWC-16)', () => {
+describe('worktree cleanup: unit tests generated from this BDD description: Given the worktrees of the director in one clone and a bound for one pass, When the cleanup pass runs at the start and then on a period, Then it examines at most the bound and goes on after the cursor in the next pass, one event holds the counts by outcome (removed, kept-dirty, kept-unpushed, kept-not-owned, kept-in-use, kept-unread), the worktrees that only a person can decide on are listed in one file that changes only when the list changes, a line in the contribute log says how many there are and where the list is, once a day and only after one full round, and a git error while it lists the worktrees changes nothing (ADWC-01 to ADWC-08), and a worktree that only a person can decide on and whose fingerprint (the head, the times of its git files) is the same is not examined again for six hours, so a second pass over unchanged kept worktrees makes no per-worktree call, a changed fingerprint, a fingerprint that cannot be read, an outcome that is not a person outcome and a note older than six hours are examined in full, a worktree of a live slot is skipped before any call, the examined ones are the next ones that are not remembered so that worktrees beyond the first bound are reached, and a remembered worktree is always in the skip set so that no stale note can lead to a removal (ADWC-09 to ADWC-16), and a worktree whose mark names another runner is counted as not owned with no place in the slice, a git folder that is not known gets the full examination, the slice advances over the whole list, the worktrees that the bound left out are counted as waiting, and a young worktree and a scratch worktree with young changes have counts of their own (ADWC-17 to ADWC-21)', () => {
   it('[ADWC-01] a pass removes the owned, ended, clean and pushed worktree and the event counts it (valid)', async () => {
     const [first = '', second = ''] = pathsOf(2);
     const rig = rigOf([first, second], { [first]: 'removed', [second]: 'kept-in-use' });
@@ -106,7 +108,7 @@ describe('worktree cleanup: unit tests generated from this BDD description: Give
     expect(rig.log.events.filter((event) => event.event === 'worktree-cleanup')).toHaveLength(1);
   });
 
-  it('[ADWC-02] dirty, unpushed, not owned and in-use worktrees are each counted with the right outcome, and a worktree with no note is in use (invalid)', async () => {
+  it('[ADWC-02] dirty, unpushed, not owned and in-use worktrees are each counted with the right outcome, and a worktree with no note is not judged and never counted as in use (invalid)', async () => {
     const [a = '', b = '', c = '', d = '', e = ''] = pathsOf(5);
     const rig = rigOf([a, b, c, d, e], {
       [a]: 'kept-dirty',
@@ -123,7 +125,8 @@ describe('worktree cleanup: unit tests generated from this BDD description: Give
       keptUnpushed: 1,
       keptNotOwned: 1,
       keptUnread: 1,
-      keptInUse: 1,
+      keptInUse: 0,
+      notJudged: 1,
       needPerson: 3,
     });
   });
@@ -357,5 +360,92 @@ describe('worktree cleanup: unit tests generated from this BDD description: Give
     await run(step({ now: 60_000, limit: 25 }));
     expect(rig.tidied).toHaveLength(1);
     expect(rig.tidied[0]?.slice).toStrictEqual([a]);
+  });
+
+  it('[ADWC-17] a worktree of another runner is counted and listed as not owned in every pass and never takes a place in the slice (valid)', async () => {
+    const paths = pathsOf(4);
+    const [mine = '', ...others] = paths;
+    const rig = rigOf(
+      paths,
+      { [mine]: 'kept-in-use' },
+      {
+        foreign: (admin) =>
+          done(admin === `/admin${mine}` ? undefined : 'its mark names another login'),
+      },
+    );
+    const step = worktreeCleanupOf(rig.ports, newCleanupMemory());
+    await run(step({ now: 0, limit: 1 }));
+    await run(step({ now: 60_000, limit: 1 }));
+    expect(rig.tidied.map((input) => input.slice)).toStrictEqual([[mine], [mine]]);
+    for (const at of [0, 1]) {
+      expect(detailOf(rig, at)).toMatchObject({
+        candidates: 4,
+        examined: 1,
+        keptNotOwned: 3,
+        keptInUse: 1,
+        waiting: 0,
+        needPerson: 3,
+      });
+    }
+    for (const path of others) expect(rig.written[0]).toContain(`kept-not-owned\t${path}`);
+    expect(rig.printed).toStrictEqual([mine, mine]);
+  });
+
+  it('[ADWC-18] the slice advances over the whole list when no verdict is remembered, and the event counts the ones that wait (valid)', async () => {
+    const paths = pathsOf(7);
+    const rig = rigOf(paths, Object.fromEntries(paths.map((path) => [path, 'kept-in-use'])));
+    const step = worktreeCleanupOf(rig.ports, newCleanupMemory());
+    for (let pass = 0; pass < 3; pass += 1) await run(step({ now: pass, limit: 3 }));
+    expect(rig.tidied.map((input) => input.slice)).toStrictEqual([
+      paths.slice(0, 3),
+      paths.slice(3, 6),
+      [...paths.slice(6), ...paths.slice(0, 2)],
+    ]);
+    expect(rig.tidied[1]?.entries.map((entry) => entry.path)).toStrictEqual(paths.slice(3, 6));
+    expect(detailOf(rig)).toMatchObject({ examined: 3, waiting: 4, notJudged: 0 });
+  });
+
+  it('[ADWC-19] a young worktree is looked at again in the next pass, and a scratch worktree with young changes is remembered and is not for a person (valid)', async () => {
+    const [young = '', changed = ''] = pathsOf(2);
+    const rig = rigOf([young, changed], { [young]: 'kept-recent', [changed]: 'kept-changes' });
+    const step = worktreeCleanupOf(rig.ports, newCleanupMemory());
+    await run(step({ now: 0, limit: 25 }));
+    await run(step({ now: 60_000, limit: 25 }));
+    expect(detailOf(rig)).toMatchObject({
+      keptRecent: 1,
+      keptChanges: 1,
+      keptInUse: 0,
+      needPerson: 0,
+    });
+    expect(rig.tidied[1]?.slice).toStrictEqual([young]);
+    expect(detailOf(rig, 1)).toMatchObject({ remembered: 1 });
+  });
+
+  it('[ADWC-20] a mark that cannot be read gives the full examination and no verdict of its own (exceptional)', async () => {
+    const [a = ''] = pathsOf(1);
+    const rig = rigOf(
+      [a],
+      { [a]: 'removed' },
+      {
+        foreign: () =>
+          op<{ errors: StateError }>('mark-fails')(async (task) =>
+            Promise.resolve(
+              task.fail(new StateError({ message: 'no read', file: a, problems: [] })),
+            ),
+          ),
+      },
+    );
+    await run(worktreeCleanupOf(rig.ports, newCleanupMemory())({ now: 0, limit: 25 }));
+    expect(detailOf(rig)).toMatchObject({ examined: 1, removed: 1, keptNotOwned: 0 });
+  });
+
+  it('[ADWC-21] git folders that cannot be listed give every worktree the full examination and remember nothing (exceptional)', async () => {
+    const [a = ''] = pathsOf(1);
+    const rig = rigOf([a], { [a]: 'kept-dirty' }, { admins: () => failingGit('no folder') });
+    const step = worktreeCleanupOf(rig.ports, newCleanupMemory());
+    await run(step({ now: 0, limit: 25 }));
+    await run(step({ now: 60_000, limit: 25 }));
+    expect(rig.printed).toStrictEqual([]);
+    expect(rig.tidied.map((input) => input.slice)).toStrictEqual([[a], [a]]);
   });
 });

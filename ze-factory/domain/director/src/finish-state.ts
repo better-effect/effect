@@ -15,6 +15,7 @@ import {
   isDirectorSideCause,
   isVendorScopedCause,
   isGateFaultCause,
+  isInfraCause,
   isoOf,
   runEndClassOf,
 } from '@better-effect/zf-model';
@@ -192,7 +193,8 @@ function cooldownsOf(
   end: AfterEnd,
   times: Times,
 ): DirectorState['cooldowns'] {
-  if (end.outcome === 'stopped' && !isCapCut(end)) return state.cooldowns;
+  const asked = end.outcome === 'stopped' && endClassOf(end) !== 'environment';
+  if (asked && !isCapCut(end)) return state.cooldowns;
   const kept = movesLabel(end) ? resetCount(state.cooldowns, issue) : state.cooldowns;
   if (!setsCooldown(end)) return kept;
   const old = kept.find((cooldown) => cooldown.issue === issue);
@@ -227,11 +229,17 @@ function environmentEndsAfter(
   end: AfterEnd,
   now: number,
   ms: number,
+  issue: number,
 ): Counters['environmentEnds'] {
-  const kept = counters.environmentEnds ?? [];
+  const once = isInfraCause(end.cause);
+  const kept = (counters.environmentEnds ?? []).filter((each) => !once || each.issue !== issue);
   const isEnvironment = endClassOf(end) === 'environment' && !isVendorScopedCause(end.cause);
   if (!isEnvironment && counters.environmentEnds === undefined) return undefined;
-  const entry = { at: isoOf(now), cause: boundedEvidence(end.cause ?? 'unrecognized') };
+  const entry = {
+    at: isoOf(now),
+    cause: boundedEvidence(end.cause ?? 'unrecognized'),
+    ...(once ? { issue } : {}),
+  };
   const added = isEnvironment ? [...kept, entry] : kept;
   return added.filter((each) => withinWindow(each.at, now, ms)).slice(-ENVIRONMENT_ENDS_MAX);
 }
@@ -258,7 +266,13 @@ function countersAfter(
   windows: EndWindows,
   issue: number,
 ): Counters {
-  const environmentEnds = environmentEndsAfter(counters, end, now, windows.environmentWindowMs);
+  const environmentEnds = environmentEndsAfter(
+    counters,
+    end,
+    now,
+    windows.environmentWindowMs,
+    issue,
+  );
   const failedAt = failedAtAfter(counters, endClassOf(end), now, windows.runnerWindowMs);
   const base = {
     ...counters,
