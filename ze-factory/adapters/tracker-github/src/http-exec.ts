@@ -31,6 +31,7 @@ export interface HTTPExecInput {
   readonly call: HTTPCall;
   readonly token: () => Op<string, TrackerError>;
   readonly enabled: () => boolean;
+  readonly rotates?: () => boolean;
 }
 
 interface Client {
@@ -156,7 +157,7 @@ export function httpExec(inner: Exec, input: HTTPExecInput): Exec {
     const request = requestOf(call.args);
     if (request === undefined) return inner(call);
     return op<{ errors: ExecError }>('github-http-exec')(async (ctx) => {
-      if (client.token === '') {
+      if (client.token === '' || input.rotates?.() === true) {
         const read = await ctx.use(asResult(input.token()));
         if (read.kind === 'defect' || read.kind === 'aborted') return panic(causeOf(read));
         if (read.kind === 'failure') return ctx.use(inner(call));

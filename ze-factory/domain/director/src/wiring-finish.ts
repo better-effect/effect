@@ -119,13 +119,24 @@ function finishPoolOf(c: WiringContext): Pick<FinishDeps, 'pool'> {
   };
 }
 
+function finishTailOf(
+  config: WiringContext['plan']['config'],
+): Pick<FinishDeps, 'detachTail' | 'lateScratches' | 'carryFacts'> {
+  const { finish, finishTail } = config;
+  return {
+    detachTail: finishTail?.detach ?? DEFAULT_FINISH_TAIL.detach,
+    lateScratches: finishTail?.scratches ?? false,
+    carryFacts: finish?.carryFacts === true,
+  };
+}
+
 export function finishDepsOf(
   c: WiringContext,
   input: { readonly commonDir: string; readonly session: SessionDeps },
 ): FinishDeps {
   const { limits } = c.knowledge;
   return {
-    tracker: c.tracker,
+    tracker: c.urgent ?? c.tracker,
     git: c.git,
     gitLock: c.lock,
     files: c.deps.files.runs,
@@ -162,10 +173,8 @@ export function finishDepsOf(
       if (!c.memory.tasks.has(key)) c.memory.start(key, work);
     },
     ...(c.plan.config.faults === undefined ? {} : { faults: c.plan.config.faults }),
-    detachTail: c.plan.config.finishTail?.detach ?? DEFAULT_FINISH_TAIL.detach,
     ...finishPoolOf(c),
-    lateScratches: c.plan.config.finishTail?.scratches ?? false,
-    carryFacts: c.plan.config.finish?.carryFacts === true,
+    ...finishTailOf(c.plan.config),
     usageUnknown: c.memory.usageUnknown,
     unmarkedEnds: c.memory.unmarkedEnds,
     stopping: () => c.memory.signal.kind !== 'none',

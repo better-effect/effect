@@ -52,7 +52,7 @@ The runner reads the team state before it writes a job order, and it writes it t
 ### The unblock pass
 
 - A stall ends only when the issues at the end of the blocker chains move. The runner take moves an issue that blocks another issue in the next triage pass, also with no room, but in the order of the priority. The unblock pass takes these root blockers into plan as soon as a stall is told, and ahead of a higher priority.
-- The config block is `stall.unblock` with `enabled` and `perPass` (5 in code). It is off in code and in the repository file. The process files say "When `room` is 0, take none" and order the take by priority first. So a person merges the process change before the key goes on.
+- The config block is `stall.unblock` with `enabled` and `perPass` (5 in code). It is off in code and on in the repository file. The exception for the runner is in `ai-sdlc/responsibilities/backlog/take-an-issue-into-planning.md`.
 - The trigger is the event `flow-stalled` ([claims.md](claims.md), section "A stall at the limit of open PRs"). Each event gives one pass. A pass that took an issue changes the roots, so the next board read tells the stall again and gives the next pass.
 - Only the slot that holds the triage lease runs the pass (`ze-factory/domain/jobs/src/unblock-tick.ts`). It renews the lease first and stops when the lease is not held. While the model works on a triage pass, the unblock pass waits for its end.
 - With no triage lease on this runner, the event `unblock-pass` has the reason `no-lease`, once for each told stall. The runner takes no lease for this pass: a triage job slot must run.

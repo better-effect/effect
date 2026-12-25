@@ -28,6 +28,7 @@ export interface ShareOptions {
 
 export interface TrackerShare {
   readonly port: TrackerPort;
+  readonly urgent: TrackerPort;
   readonly newTick: () => void;
   readonly feedReport: () => FeedReport | undefined;
   readonly refreshHeld: (numbers: readonly number[]) => Op<void>;
@@ -149,9 +150,12 @@ function stateOf(port: TrackerPort, options: ShareOptions): State {
   };
 }
 
-function unsharedOf(port: TrackerPort): Pick<TrackerPort, 'pausedUntil' | 'pauseUntil' | 'ciRuns'> {
-  const { pausedUntil, pauseUntil, ciRuns } = port;
+function unsharedOf(
+  port: TrackerPort,
+): Pick<TrackerPort, 'pausedUntil' | 'pauseUntil' | 'ciRuns' | 'ghRead'> {
+  const { pausedUntil, pauseUntil, ciRuns, ghRead } = port;
   return {
+    ...(ghRead === undefined ? {} : { ghRead }),
     ...(pausedUntil === undefined ? {} : { pausedUntil }),
     ...(pauseUntil === undefined ? {} : { pauseUntil }),
     ...(ciRuns === undefined ? {} : { ciRuns }),
@@ -175,10 +179,10 @@ export function shareTracker(port: TrackerPort, options: ShareOptions): TrackerS
     const unchanged = unchangedOf(state, where);
     return unchanged && Math.max(unchanged.at, feed?.provenAt() ?? unchanged.at);
   };
-  const wrapped: TrackerPort = {
-    ...viewOver(state, port, NO_AGES),
-    shared: viewOver(state, port, sharedAges),
-    ...(watched ? { watched: viewOver(state, port, { ...sharedAges, watched }) } : {}),
+  const wrappedOver = (base: TrackerMethods): TrackerPort => ({
+    ...viewOver(state, base, NO_AGES),
+    shared: viewOver(state, base, sharedAges),
+    ...(watched ? { watched: viewOver(state, base, { ...sharedAges, watched }) } : {}),
     held: viewOver(state, first, heldAges),
     heldAt,
     ...(may === undefined ? {} : { may: viewOver(state, may, NO_AGES) }),
@@ -187,9 +191,10 @@ export function shareTracker(port: TrackerPort, options: ShareOptions): TrackerS
     ...(heldItems === undefined ? {} : sharedItemsOf(state, heldItems, shareMs)),
     ...(flush === undefined ? {} : { flush }),
     ...unsharedOf(port),
-  };
+  });
   return {
-    port: wrapped,
+    port: wrappedOver(port),
+    urgent: wrappedOver(first),
     newTick: () => {
       for (const shelf of callShelves(state)) {
         if (feed === undefined) shelf.clear();
