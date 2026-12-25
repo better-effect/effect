@@ -43,5 +43,6 @@ allowBuilds:
   nx: true
   esbuild: true
   sharp: true
+  protobufjs: false
 
 engineStrict: true
