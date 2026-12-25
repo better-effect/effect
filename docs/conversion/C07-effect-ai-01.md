@@ -624,7 +624,7 @@ A schema-to-schema compiler so that a schema library can talk to Anthropic. Pass
 
 Upstream purpose: A stateful conversation: a mutable history plus `generateText`, `streamText` and `generateObject` methods that append the user's input and the model's reply to that history, one call at a time. A chat can be exported to and restored from a structure or JSON. A second service persists chats in a key-value backing store by id, with optional time-to-live, and returns chats that save themselves after each call.
 
-Module disposition: not-needed → nothing to write: the history is a `ModelMessage[]` the caller owns; after each call `history.push(...result.responseMessages)`; export is `JSON.stringify`, import is `decode(z.array(modelMessageSchema))`; persistence is the app's `Kv` port. Whether a helper ships is Q-C07-06
+Module disposition: not-needed → nothing to write: the history is a `ModelMessage[]` the caller owns; after each call `history.push(...result.responseMessages)`; export is `JSON.stringify`, import is `decode(z.array(modelMessageSchema))`; persistence is the app's `KeyValueStore` port. Whether a helper ships is Q-C07-06
 
 Package fate: see package summary (`ai/index`): the `effect/unstable/ai` subpath becomes the AI recipe (`airlocks/ai.ts`) over the Vercel AI SDK (proposed, N-C07-01) and the MCP recipes (`airlocks/mcp-client.ts`, `airlocks/mcp-server.ts`) over the official MCP SDK (proposed, N-C07-06); AG-UI, tokenizers and agent frameworks are out of scope. There is no `@better-effect/ai` (DL-05)
 
@@ -642,10 +642,10 @@ Package fate: see package summary (`ai/index`): the `effect/unstable/ai` subpath
 | `fromExport` | const | `package` | `const history = await use(decode(z.array(modelMessageSchema))(data))` (`@better-effect/schema`, with the SDK's `modelMessageSchema`) | Validate anything that comes back from storage; `ParseError` on mismatch |
 | `fromJson` | const | `package` | `const history = await use(decode(z.array(modelMessageSchema))(JSON.parse(text)))` | Same, after `JSON.parse`. Invalid JSON is a `SyntaxError`; catch it and `fail` if the text is untrusted |
 | `ChatNotFoundError` | class | `core` | `class ConversationNotFound extends NamedError('ConversationNotFound')<{ id: string }> {}` | An app-declared failure |
-| `Persistence` | class | `open` | Q-C07-06. Today: `await deps.kv.set('chat:' + id, JSON.stringify(history), ttlMs)` and `const text = await deps.kv.get('chat:' + id)` on the app's `Kv` port | Q-C07-06: conversation state. Upstream ships a stateful `Chat` with history, export / import and a persistence service. The AI SDK keeps history as a plain `ModelMessage[]` that the caller owns. Candidates: (a) nothing ships: an array in a variable, `JSON.stringify` to the app's own `Kv` port (this file set assumes this); (b) a small `conversation(store, id)` helper in the AI recipe (`airlocks/ai.ts`) that loads, appends `result.responseMessages` and saves, which needs the general KV port of Q-C25-01 and the stored-failure answer of Q-C11-09 |
-| `Persistence` | namespace | `not-needed` | Nothing to write; the port type is `Kv` (`get`, `set(key, value, ttlMs?)`, `delete`), see C25 | No namespaces (C-09 erasable syntax) |
-| `Persisted` | interface | `not-needed` | Nothing to write; save after the turn, as in the recipe | A chat object that saves itself is a turn function that ends with `kv.set` |
-| `makePersisted` | const | `package` | `wire({ kv: () => new Keyv(config.redisUrl) })` (`@better-effect/wire`); the turn op declares `deps: { kv: Kv }` | The store is a dep. Whether better-effect exports the `Kv` port type is Q-C25-01 |
+| `Persistence` | class | `open` | Q-C07-06. Today: `await deps.store.set('chat:' + id, JSON.stringify(history), ttlMs)` and `const text = await deps.store.get('chat:' + id)` on the app's `KeyValueStore` port | Q-C07-06: conversation state. Upstream ships a stateful `Chat` with history, export / import and a persistence service. The AI SDK keeps history as a plain `ModelMessage[]` that the caller owns. Candidates: (a) nothing ships: an array in a variable, `JSON.stringify` to the app's own `KeyValueStore` port (this file set assumes this); (b) a small `conversation(store, id)` helper in the AI recipe (`airlocks/ai.ts`) that loads, appends `result.responseMessages` and saves, which needs the general KV port of Q-C25-01 and the stored-failure answer of Q-C11-09 |
+| `Persistence` | namespace | `not-needed` | Nothing to write; the port type is `KeyValueStore` (`get`, `set(key, value, ttlMs?)`, `delete`), see C25 | No namespaces (C-09 erasable syntax) |
+| `Persisted` | interface | `not-needed` | Nothing to write; save after the turn, as in the recipe | A chat object that saves itself is a turn function that ends with `store.set` |
+| `makePersisted` | const | `package` | `wire({ store: () => new Keyv(config.redisUrl) })` (`@better-effect/wire`); the turn op declares `deps: { store: KeyValueStore }` | The store is a dep. Whether better-effect exports the `KeyValueStore` port type is Q-C25-01 |
 | `layerPersisted` | const | `not-needed` | Nothing to write; see `makePersisted` | No layers (CC-03 Dependencies) |
 
 ## You already have this
@@ -662,7 +662,7 @@ A service that owns an array so that it can push to it for you, with a semaphore
 - `Chat.Chat (const)` → `const history: ModelMessage[] = []` in the scope that owns the conversation (a request handler, a Durable Object, a UI store)
 - `Chat.TypeId (type)` → Nothing to write
 - `Chat.TypeId (const)` → Nothing to write
-- `Chat.Persistence (namespace)` → Nothing to write; the port type is `Kv` (`get`, `set(key, value, ttlMs?)`, `delete`), see C25
+- `Chat.Persistence (namespace)` → Nothing to write; the port type is `KeyValueStore` (`get`, `set(key, value, ttlMs?)`, `delete`), see C25
 - `Chat.Persisted` → Nothing to write; save after the turn, as in the recipe
 - `Chat.layerPersisted` → Nothing to write; see `makePersisted`
 
@@ -679,18 +679,18 @@ A service that owns an array so that it can push to it for you, with a semaphore
 
 - `Chat.fromExport` → `const history = await use(decode(z.array(modelMessageSchema))(data))` (`@better-effect/schema`, with the SDK's `modelMessageSchema`)
 - `Chat.fromJson` → `const history = await use(decode(z.array(modelMessageSchema))(JSON.parse(text)))`
-- `Chat.makePersisted` → `wire({ kv: () => new Keyv(config.redisUrl) })` (`@better-effect/wire`); the turn op declares `deps: { kv: Kv }`
+- `Chat.makePersisted` → `wire({ store: () => new Keyv(config.redisUrl) })` (`@better-effect/wire`); the turn op declares `deps: { store: KeyValueStore }`
 
 **Still open; what you write today** (`open`, 1)
 
-- `Chat.Persistence (class)` → Q-C07-06. Today: `await deps.kv.set('chat:' + id, JSON.stringify(history), ttlMs)` and `const text = await deps.kv.get('chat:' + id)` on the app's `Kv` port
+- `Chat.Persistence (class)` → Q-C07-06. Today: `await deps.store.set('chat:' + id, JSON.stringify(history), ttlMs)` and `const text = await deps.store.get('chat:' + id)` on the app's `KeyValueStore` port
 
 ## Use these instead
 
 `Chat`: an array of messages and a place to save it.
 
 - [ai](https://www.npmjs.com/package/ai): `ModelMessage`, `result.responseMessages`, `modelMessageSchema`, `pruneMessages`. Fits because: history is plain JSON data you own, so storing and trimming are ordinary code
-- [keyv](https://www.npmjs.com/package/keyv): key-value storage with TTL and many backends. Fits because: structurally the `Kv` port from C25; or use the port directly
+- [keyv](https://www.npmjs.com/package/keyv): key-value storage with TTL and many backends. Fits because: structurally the `KeyValueStore` port from C25; or use the port directly
 - [@ai-sdk/react](https://www.npmjs.com/package/@ai-sdk/react): `useChat` when the conversation lives in a browser UI. Fits because: talks to a route that returns `result.toUIMessageStreamResponse()`; the server side stays an op
 
 ### Recipe: a conversation turn with saved history
@@ -703,14 +703,14 @@ import * as z from "zod/mini"; // the SDK's message schema is a Zod schema; Zod 
 class ConversationNotFound extends NamedError('ConversationNotFound')<{ id: string }> {}
 
 export const turn = (id: string, userText: string) =>
-  op<{ errors: AiFailure | ConversationNotFound | ParseError; deps: { model: LanguageModel; kv: Kv } }>('turn')(async ({ use, deps, fail }) => {
-    const saved = await deps.kv.get(`chat:${id}`);
+  op<{ errors: AiFailure | ConversationNotFound | ParseError; deps: { model: LanguageModel; store: KeyValueStore } }>('turn')(async ({ use, deps, fail }) => {
+    const saved = await deps.store.get(`chat:${id}`);
     if (saved === undefined) return fail(new ConversationNotFound({ id }));
     const history: ModelMessage[] = await use(decode(z.array(modelMessageSchema))(JSON.parse(saved)));
     history.push({ role: 'user', content: userText });
     const result = await use(generate({ messages: history }));
     history.push(...result.responseMessages);
-    await deps.kv.set(`chat:${id}`, JSON.stringify(history), 30 * 24 * 60 * 60 * 1000);
+    await deps.store.set(`chat:${id}`, JSON.stringify(history), 30 * 24 * 60 * 60 * 1000);
     return result.text;
   });
 ```
@@ -721,7 +721,7 @@ export const turn = (id: string, userText: string) =>
 - What is stored: `ModelMessage[]` is the model-facing history. UI-facing history (`UIMessage[]`, with tool states and data parts) is a different shape; convert with `convertToModelMessages` at the route.
 - History growth: trim with `pruneMessages` or summarise older turns; see `ai/Tokenizer`.
 - Stored failures: if a turn that failed is recorded in the history store, its encoding is Q-C11-09.
-- Open (`Persistence (class)`): Q-C07-06: conversation state. Upstream ships a stateful `Chat` with history, export / import and a persistence service. The AI SDK keeps history as a plain `ModelMessage[]` that the caller owns. Candidates: (a) nothing ships: an array in a variable, `JSON.stringify` to the app's own `Kv` port (this file set assumes this); (b) a small `conversation(store, id)` helper in the AI recipe (`airlocks/ai.ts`) that loads, appends `result.responseMessages` and saves, which needs the general KV port of Q-C25-01 and the stored-failure answer of Q-C11-09
+- Open (`Persistence (class)`): Q-C07-06: conversation state. Upstream ships a stateful `Chat` with history, export / import and a persistence service. The AI SDK keeps history as a plain `ModelMessage[]` that the caller owns. Candidates: (a) nothing ships: an array in a variable, `JSON.stringify` to the app's own `KeyValueStore` port (this file set assumes this); (b) a small `conversation(store, id)` helper in the AI recipe (`airlocks/ai.ts`) that loads, appends `result.responseMessages` and saves, which needs the general KV port of Q-C25-01 and the stored-failure answer of Q-C11-09
 
 ---
 <!-- file: api/packages/effect/ai/Decision.md -->
@@ -2434,7 +2434,7 @@ Ninety-nine exports to describe `{ role, content }`. Each part has a type, an en
 - System text: upstream keeps system messages inside the prompt and offers three combinators to edit them. The SDK takes `instructions` beside the messages (system messages inside `messages` need `allowSystemInMessages`), so stored history stays free of instructions and the combinators become string concatenation.
 - Images: upstream models images as file parts. The SDK has both `{ type: 'image', image }` and `{ type: 'file', data, mediaType }`; either works for image input.
 - Binary data and storage: a `Uint8Array` inside a file part does not survive `JSON.stringify`. Store a base64 string (`bytes.toBase64()` on ES2026 runtimes, `Buffer.from(bytes).toString('base64')` on Node 24; C17 runtime-floor note) or a URL.
-- Related: conversation state is Q-C07-06: conversation state. Upstream ships a stateful `Chat` with history, export / import and a persistence service. The AI SDK keeps history as a plain `ModelMessage[]` that the caller owns. Candidates: (a) nothing ships: an array in a variable, `JSON.stringify` to the app's own `Kv` port (this file set assumes this); (b) a small `conversation(store, id)` helper in the AI recipe (`airlocks/ai.ts`) that loads, appends `result.responseMessages` and saves, which needs the general KV port of Q-C25-01 and the stored-failure answer of Q-C11-09
+- Related: conversation state is Q-C07-06: conversation state. Upstream ships a stateful `Chat` with history, export / import and a persistence service. The AI SDK keeps history as a plain `ModelMessage[]` that the caller owns. Candidates: (a) nothing ships: an array in a variable, `JSON.stringify` to the app's own `KeyValueStore` port (this file set assumes this); (b) a small `conversation(store, id)` helper in the AI recipe (`airlocks/ai.ts`) that loads, appends `result.responseMessages` and saves, which needs the general KV port of Q-C25-01 and the stored-failure answer of Q-C11-09
 
 ---
 <!-- file: api/packages/effect/ai/Response.md -->
@@ -2739,12 +2739,12 @@ A mutable service that tracks object identities of prompt parts to work out what
 
 - [@ai-sdk/openai](https://www.npmjs.com/package/@ai-sdk/openai): the provider whose Responses API has `previousResponseId`. Fits because: set through `providerOptions.openai`, read back from `result.providerMetadata`
 - [openai](https://www.npmjs.com/package/openai): the vendor SDK, when you want the Responses or Conversations API without a neutral layer. Fits because: Promise API with `signal`
-- [keyv](https://www.npmjs.com/package/keyv): somewhere to keep `{ conversationId → lastResponseId }` between requests. Fits because: a get / set store; or the app's own `Kv` port (Q-C25-01)
+- [keyv](https://www.npmjs.com/package/keyv): somewhere to keep `{ conversationId → lastResponseId }` between requests. Fits because: a get / set store; or the app's own `KeyValueStore` port (Q-C25-01)
 
 ## Notes and gaps
 
 - Field names under `providerOptions.openai` and `providerMetadata.openai` belong to the provider package and are documented there; treat the snippet as the shape, not a contract of better-effect.
-- Related: where the conversation itself lives is Q-C07-06: conversation state. Upstream ships a stateful `Chat` with history, export / import and a persistence service. The AI SDK keeps history as a plain `ModelMessage[]` that the caller owns. Candidates: (a) nothing ships: an array in a variable, `JSON.stringify` to the app's own `Kv` port (this file set assumes this); (b) a small `conversation(store, id)` helper in the AI recipe (`airlocks/ai.ts`) that loads, appends `result.responseMessages` and saves, which needs the general KV port of Q-C25-01 and the stored-failure answer of Q-C11-09
+- Related: where the conversation itself lives is Q-C07-06: conversation state. Upstream ships a stateful `Chat` with history, export / import and a persistence service. The AI SDK keeps history as a plain `ModelMessage[]` that the caller owns. Candidates: (a) nothing ships: an array in a variable, `JSON.stringify` to the app's own `KeyValueStore` port (this file set assumes this); (b) a small `conversation(store, id)` helper in the AI recipe (`airlocks/ai.ts`) that loads, appends `result.responseMessages` and saves, which needs the general KV port of Q-C25-01 and the stored-failure answer of Q-C11-09
 
 ---
 <!-- file: api/packages/effect/ai/Skill.md -->
