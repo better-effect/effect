@@ -1,6 +1,6 @@
 import path from 'node:path';
-import { causeOf, op, panic, settle } from '@better-effect/kernel';
-import type { Op } from '@better-effect/kernel';
+import { causeOf, ok, op, panic, settle } from '@better-effect/kernel';
+import type { Op, SyncResult } from '@better-effect/kernel';
 import { git, mapIoError, readText } from '@better-effect/tools-io';
 import { DEFAULT_REPOSITORY, ghCallWithRetry } from '@better-effect/tools-pick';
 import { PlanReadersError } from './errors.ts';
@@ -43,28 +43,37 @@ interface Options {
   readonly root: string;
 }
 
-function fileText(file: string): Op<string, PlanReadersError> {
-  return op<{ errors: PlanReadersError }>('file-text')(async (ctx) => {
-    const read = mapIoError(
-      readText(file),
-      (error) =>
-        new PlanReadersError({ message: `cannot read ${file}: ${error.message}`, cause: error }),
-    );
-    if (read.kind === 'ok') return Promise.resolve(read.value);
-    return read.kind === 'failure' ? ctx.fail(read.error) : panic(read.defect);
+function readOnce<A>(
+  name: string,
+  read: () => SyncResult<A, PlanReadersError>,
+): Op<A, PlanReadersError> {
+  return op<{ errors: PlanReadersError }>(name)(async (ctx) => {
+    const answer = read();
+    if (answer.kind === 'failure') return ctx.fail(answer.error);
+    if (answer.kind === 'defect') return panic(answer.defect);
+    return Promise.resolve(answer.value);
   });
 }
 
+function fileText(file: string): Op<string, PlanReadersError> {
+  return readOnce('file-text', () =>
+    mapIoError(
+      readText(file),
+      (error) =>
+        new PlanReadersError({ message: `cannot read ${file}: ${error.message}`, cause: error }),
+    ),
+  );
+}
+
 function trackedPaths(root: string): Op<readonly string[], PlanReadersError> {
-  return op<{ errors: PlanReadersError }>('tracked-paths')(async (ctx) => {
+  return readOnce('tracked-paths', () => {
     const listed = mapIoError(
       git(root, ['ls-files', '-z']),
       (error) => new PlanReadersError({ message: error.message, cause: error }),
     );
-    if (listed.kind === 'failure') return ctx.fail(listed.error);
-    if (listed.kind !== 'ok') return panic(listed.defect);
+    if (listed.kind !== 'ok') return listed;
     const names = listed.value.toString('utf8').split('\0');
-    return Promise.resolve(names.filter((name) => name !== ''));
+    return ok(names.filter((name) => name !== ''));
   });
 }
 
@@ -97,14 +106,16 @@ function inputOf(values: ReadonlyMap<string, string>): PlanInput | undefined {
   return paths.length === 0 ? undefined : { kind: 'paths', paths };
 }
 
+function optionValues(args: readonly string[]): ReadonlyMap<string, string> | undefined {
+  const names = args.filter((_entry, at) => at % 2 === 0);
+  if (args.length % 2 !== 0 || new Set(names).size !== names.length) return undefined;
+  if (!names.every((name) => OPTION_NAMES.includes(name))) return undefined;
+  return new Map(names.map((name, at) => [name, args[at * 2 + 1] ?? ''] as const));
+}
+
 function parseOptions(args: readonly string[]): Options | undefined {
-  const values = new Map<string, string>();
-  for (let index = 0; index < args.length; index += 2) {
-    const name = args[index];
-    const value = args[index + 1];
-    if (name === undefined || value === undefined || !OPTION_NAMES.includes(name)) return undefined;
-    values.set(name, value);
-  }
+  const values = optionValues(args);
+  if (values === undefined) return undefined;
   const input = inputOf(values);
   const guide = values.get('--guide');
   if (input === undefined || guide === undefined || guide === '') return undefined;
