@@ -42,6 +42,7 @@ export function holdOf(job: HeavyJob, rule: GuardRule, view: GuardView): Hold | 
 
 export function heldDetail(job: HeavyJob, hold: Hold): Record<string, JSONValue> {
   return {
+    job: job.ref,
     label: job.label,
     why: hold.why,
     load: Math.round(hold.load * LOAD_DIGITS) / LOAD_DIGITS,

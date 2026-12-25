@@ -1,4 +1,4 @@
-import type { CatalogueRow } from '../../../catalogue.ts';
+import type { CatalogueRow } from '../../row-types.ts';
 import { migrate } from '../factory.ts';
 
 export const COMPOSITION_ROWS: readonly CatalogueRow[] = Object.freeze([

@@ -5,6 +5,8 @@ import {
   GATE_REMOTE_UNREACHABLE,
   isDirectorSideCause,
 } from './director-fault.ts';
+import { INFRA_PREFIX, isInfraCause } from './host-fault.ts';
+import { CAP_STOP_CAUSE, isRunnerStopCause } from './stop-cause.ts';
 import type { RunOutcome } from './model.ts';
 
 export const PR_CAP_CAUSE = 'pr-cap';
@@ -23,6 +25,7 @@ export const TRACE_CLASSES = Object.freeze([
   'model-reported',
   'stopped-by-person',
   'cap-stop',
+  'runner-stop',
   'needs-person',
   'none',
 ] as const);
@@ -86,6 +89,7 @@ const BY_PREFIX: readonly PrefixRow[] = Object.freeze([
   Object.freeze({ prefix: 'ownership-unknown: ', class: 'lease-expired' }),
   Object.freeze({ prefix: 'pull-head-in-fork:', class: 'needs-person' }),
   Object.freeze({ prefix: ENVIRONMENT_PREFIX, class: 'environment' }),
+  Object.freeze({ prefix: INFRA_PREFIX, class: 'environment' }),
   Object.freeze({ prefix: GATE_REMOTE_UNREACHABLE, class: 'environment' }),
 ]);
 
@@ -120,7 +124,10 @@ function modelClassOf(outcome: RunOutcome, cause: string | undefined): TraceClas
 }
 
 function stoppedClassOf(cause: string | undefined): TraceClass {
-  return cause === CAP_DRAIN_CAUSE || cause === PR_CAP_CAUSE ? 'cap-stop' : 'stopped-by-person';
+  if (isInfraCause(cause)) return 'environment';
+  if (isRunnerStopCause(cause)) return 'runner-stop';
+  const caps: readonly (string | undefined)[] = [CAP_DRAIN_CAUSE, CAP_STOP_CAUSE, PR_CAP_CAUSE];
+  return caps.includes(cause) ? 'cap-stop' : 'stopped-by-person';
 }
 
 function fixedClassOf(outcome: RunOutcome, cause: string | undefined): TraceClass | undefined {

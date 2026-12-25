@@ -83,9 +83,19 @@ function gateDepsOf(
     denied: d.denied,
     passes: d.gating.passes,
     runner,
+    ...(d.gating.reuse === undefined ? {} : { reuse: d.gating.reuse }),
     now: () => d.clock.now(),
     log: d.log,
     ...(d.gating.remoteWaitsMs === undefined ? {} : { remoteWaitsMs: d.gating.remoteWaitsMs }),
+    ...(d.gating.executor === undefined
+      ? {}
+      : {
+          remote: {
+            executor: d.gating.executor,
+            writeLog: (file: string, text: string) =>
+              d.files.write(path.dirname(file), path.basename(file), text),
+          },
+        }),
     times: d.times,
   };
 }

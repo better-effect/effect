@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { compatDeprecatedText, compatMarker, compatTable } from '../../src/compat/table.ts';
-import { guideUrl } from '../../src/mapping.ts';
+import { guideURL } from '../../src/mapping.ts';
 
 const PIECE_IDS = [
   'sequential-concurrency',
@@ -62,7 +62,7 @@ describe('compat table', () => {
 
   it('[DL-236] points each docPage at the guide anchor of its rule id', () => {
     for (const row of compatTable()) {
-      expect(row.docPage).toBe(guideUrl(`rule-${row.ruleId}`));
+      expect(row.docPage).toBe(guideURL(`rule-${row.ruleId}`));
     }
   });
 

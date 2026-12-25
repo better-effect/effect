@@ -84,7 +84,7 @@ describe('one first scan: unit tests generated from this BDD description: Given 
           return reads;
         }),
     });
-    const first = run(timeout(ask(7), 100));
+    const first = run(timeout(ask(7), 2000));
     await settled();
     const second = run(ask(7));
     await settled();

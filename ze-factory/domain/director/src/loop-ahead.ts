@@ -12,14 +12,16 @@ function stopAbort(memory: LoopMemory): void {
   }
 }
 
+export function backgroundBarred(context: LoopContext, memory: LoopMemory): boolean {
+  if (context.plan.flags.dryRun) return true;
+  const state = context.cell.get();
+  return state.hold !== null || runnerHeld(holdsOf(state)) || memory.candidates.own.untrusted;
+}
+
 function quiet(context: LoopContext, memory: LoopMemory, now: number): boolean {
   const { prepareAhead } = context.plan.config;
   if (prepareAhead === undefined || prepareAhead.count <= 0) return true;
-  if (memory.ahead.task !== undefined || context.plan.flags.dryRun) return true;
-  const state = context.cell.get();
-  if (state.hold !== null || runnerHeld(holdsOf(state)) || memory.candidates.own.untrusted) {
-    return true;
-  }
+  if (memory.ahead.task !== undefined || backgroundBarred(context, memory)) return true;
   const last = memory.ahead.lastPassAt;
   return last !== undefined && now - last < prepareAhead.everySeconds * MS_PER_SECOND;
 }

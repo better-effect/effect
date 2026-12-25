@@ -1,4 +1,4 @@
-import type { LintHost } from '../catalogue.ts';
+import type { LintHost } from '../catalogue/row-types.ts';
 
 export const TYPESCRIPT_ESLINT_PREFIX = '@typescript-eslint/';
 const OXLINT_TYPESCRIPT_PREFIX = 'typescript/';
