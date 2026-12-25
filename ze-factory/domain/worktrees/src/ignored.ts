@@ -25,6 +25,10 @@ function isBuildOutput(path: string): boolean {
   );
 }
 
+export function isClonedOutput(path: string): boolean {
+  return isBuildOutput(path) && !BUILD_FILES.includes(path);
+}
+
 export function workIgnored(paths: readonly string[]): readonly string[] {
   return paths.filter((each) => !isBuildOutput(each));
 }
