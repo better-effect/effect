@@ -84,6 +84,13 @@ function validBlock(name = 'packages/tools/plan-shape/src/index.ts'): string {
   ]);
 }
 
+function arrayProperty(target: readonly string[], key: string | symbol): unknown {
+  if (key === 'length') return target.length;
+  if (typeof key !== 'string') return undefined;
+  const index = Number(key);
+  return Number.isInteger(index) && index >= 0 && String(index) === key ? target[index] : undefined;
+}
+
 describe('plan-shape', () => {
   it('[PSH-01] reports a file block that has no How line with its block guide', async () => {
     const outcome = await runShape(
@@ -382,9 +389,9 @@ describe('plan-shape', () => {
   it('[PSH-16] reads caller arguments once and calls the source once', async () => {
     let first = true;
     const changing = new Proxy(
-      ['--file', 'plan.md', '--guide', GUIDE, '--block-guide', BLOCK_GUIDE] as readonly string[],
+      ['--file', 'plan.md', '--guide', GUIDE, '--block-guide', BLOCK_GUIDE],
       {
-        get(target, key, receiver) {
+        get(target, key) {
           if (key === '0') {
             if (first) {
               first = false;
@@ -392,7 +399,7 @@ describe('plan-shape', () => {
             }
             return '--issue';
           }
-          return Reflect.get(target, key, receiver) as unknown;
+          return arrayProperty(target, key);
         },
       },
     );
@@ -409,17 +416,17 @@ describe('plan-shape', () => {
     expect(calls).toBe(1);
     const callsBeforeBadArgs = calls;
     for (const args of [
-      new Proxy([] as readonly string[], {
+      new Proxy([], {
         get: () => panic(new Error('args')),
       }),
-      new Proxy(['x'] as readonly string[], {
+      new Proxy(['x'], {
         get: (target, key) =>
-          key === '0' ? panic(new Error('index')) : (Reflect.get(target, key) as unknown),
+          key === '0' ? panic(new Error('index')) : arrayProperty(target, key),
       }),
-      new Proxy([] as readonly string[], {
+      new Proxy([], {
         get: (_target, key) => (key === 'length' ? 65 : undefined),
       }),
-      new Proxy([] as readonly string[], {
+      new Proxy([], {
         get: (_target, key) => (key === 'length' ? 1.5 : undefined),
       }),
     ]) {
