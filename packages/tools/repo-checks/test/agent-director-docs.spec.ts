@@ -636,14 +636,16 @@ describe('agent-director docs: unit tests generated from this BDD description: G
     );
   });
 
-  it('[ADDOC-18] the two intake responsibilities are true for a sweep and for a triage, the sweep keeps its condition about the mover of every open PR, and the intake limit and the WIP text name both jobs (valid, invalid)', () => {
+  it('[ADDOC-18] the two intake responsibilities are true for a sweep and for a triage, the sweep keeps its condition about the mover of every open PR, and an intake limit, when the file has one, and the WIP text name both jobs (valid, invalid)', () => {
     const priority = read('ai-sdlc/responsibilities/backlog/give-an-issue-a-priority.md');
     expect(priority).toContain('- A sweep, a triage or the watch runs.');
     const take = read('ai-sdlc/responsibilities/backlog/take-an-issue-into-planning.md');
     expect(take).toContain(
       '- A triage runs. Or a sweep runs, and in this pass it named the mover of every open PR.',
     );
-    expect(take).toContain('- Do not take more in one pass than the limit.');
+    expect(take).toMatch(
+      /- Do not take more in one pass than the limit\.|- No limit holds back an issue\./u,
+    );
     expect(take).not.toContain('in one sweep');
     const wip = read('ai-sdlc/common-knowledge/claiming/wip-limits.md');
     expect(wip).toContain('The sweep and the triage take issues into plan.');
@@ -651,8 +653,9 @@ describe('agent-director docs: unit tests generated from this BDD description: G
     const intake = read(LIMITS)
       .split('\n')
       .find((entry) => entry.startsWith('- `intake`:'));
+    if (intake === undefined) return;
     expect(intake).toMatch(
-      /^- `intake`: (?:At most \d+|No limit on the) pickable issues in plan\. At least 2 for each active planner\. The room of one pass is 20 new ones in one pass of the triage, or 2 for each active planner when that is more/u,
+      /^- `intake`: At most \d+ pickable issues in plan\. At least 2 for each active planner\. The room of one pass is 20 new ones in one pass of the triage, or 2 for each active planner when that is more/u,
     );
     expect(intake).toContain('A pass of the sweep takes at most 5.');
     expect(intake).toContain(

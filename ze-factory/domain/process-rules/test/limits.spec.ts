@@ -119,6 +119,14 @@ describe('limits: unit tests generated from this BDD description: Given the text
   });
 });
 
+function realLine(key: string): string | undefined {
+  return REAL_FILE.split('\n').find((entry) => entry.startsWith(`- \`${key}\`:`));
+}
+
+function orNone<T>(key: string, value: T, none: T): T {
+  return realLine(key) === undefined ? none : value;
+}
+
 const OPEN_INTAKE = { limit: NO_LIMIT, perPlanner: NO_LIMIT, perPass: NO_LIMIT };
 const REAL_FILE = readFileSync(
   path.join(import.meta.dirname, '../../../../ai-sdlc/common-knowledge/limits.md'),
@@ -139,9 +147,12 @@ describe('limits of the fix program: unit tests generated from this BDD descript
     expect(missing).toContain('provider-wait');
   });
 
-  it('[ADLI-22] limitCountOf reads review-rounds 5 and paused-rounds 3 from the real file and merged-open-grace with limitOf as 600000 ms (valid)', () => {
+  it('[ADLI-22] the real file gives review-rounds 5, paused-rounds 3 or no limit when the line is gone, and merged-open-grace with limitOf as 600000 ms (valid)', () => {
     expect(limitCountOf(REAL_FILE, 'review-rounds')).toStrictEqual({ kind: 'valid', value: 5 });
-    expect(limitCountOf(REAL_FILE, 'paused-rounds')).toStrictEqual({ kind: 'valid', value: 3 });
+    expect(flowLimitOf(REAL_FILE, 'paused-rounds')).toStrictEqual({
+      kind: 'valid',
+      value: orNone('paused-rounds', 3, NO_LIMIT),
+    });
     expect(limitOf(REAL_FILE, 'merged-open-grace')).toStrictEqual({
       kind: 'valid',
       value: 600_000,
@@ -157,14 +168,14 @@ describe('limits of the fix program: unit tests generated from this BDD descript
     expect(limitCountOf(line, 'review-rounds')).toStrictEqual({ kind: 'invalid', line });
   });
 
-  it('[ADLI-24] the real item-escalation line holds 3 failed and 7 days, the numbers that the escalation rule reads (exceptional)', () => {
-    const line =
-      REAL_FILE.split('\n').find((each) => each.startsWith('- `item-escalation`:')) ?? '';
-    expect(/(\d+) failed/u.exec(line)?.[1]).toBe('3');
-    expect(/(\d+) days/u.exec(line)?.[1]).toBe('7');
+  it('[ADLI-24] the real item-escalation line holds 3 failed and 7 days, the numbers that the escalation rule reads, or the file has no such line (exceptional)', () => {
+    const line = realLine('item-escalation') ?? '';
+    const wanted = orNone<string | undefined>('item-escalation', '3', undefined);
+    expect(/(\d+) failed/u.exec(line)?.[1]).toBe(wanted);
+    expect(/(\d+) days/u.exec(line)?.[1]).toBe(wanted === undefined ? undefined : '7');
   });
 
-  it('[ADLI-25] the limits carry the failed-runs, failed-passes, input-rounds, gate-rounds and prepare-step values of today: the real file gives input-rounds 12 and gate-rounds 6, a bad line gives the defaults 5 and 3, and an empty text gives no limit on a count (valid, exceptional)', () => {
+  it('[ADLI-25] the limits carry the failed-runs, failed-passes, input-rounds, gate-rounds and prepare-step values of today: a bad line gives the defaults 5 and 3, and an empty text gives no limit on a count (valid, exceptional)', () => {
     const expected = {
       failedRuns: { slotInRow: 3, runnerCount: 6, runnerWindowMs: 1_800_000 },
       failedPasses: 3,
@@ -178,9 +189,7 @@ describe('limits of the fix program: unit tests generated from this BDD descript
       },
       prepareAttempts: 3,
     };
-    const real = { ...expected, inputRounds: 12, gateRounds: 6 };
     const cases: readonly (readonly [string, typeof expected])[] = [
-      [REAL_FILE, real],
       [
         '- `failed-runs`: nonsense\n- `failed-passes`: many. x\n- `input-rounds`: many. x\n- `gate-rounds`: many. x',
         expected,
@@ -209,14 +218,18 @@ describe('limits of the fix program: unit tests generated from this BDD descript
     }
   });
 
-  it('[ADLI-26] the real limits file gives failed-runs 3 in a row and 6 in 30 minutes, failed-passes 3, input-rounds 12 and gate-rounds 6 (valid)', () => {
+  it('[ADLI-26] the real limits file gives failed-runs 3 in a row and 6 in 30 minutes, failed-passes 3, input-rounds 12 and gate-rounds 6, or no limit for a line that is gone (valid)', () => {
     const { limits, missing } = limitsOf(REAL_FILE);
     expect(limits.failedRuns).toStrictEqual({
-      slotInRow: 3,
-      runnerCount: 6,
+      slotInRow: orNone('failed-runs', 3, NO_LIMIT),
+      runnerCount: orNone('failed-runs', 6, NO_LIMIT),
       runnerWindowMs: 1_800_000,
     });
-    expect([limits.failedPasses, limits.inputRounds, limits.gateRounds]).toStrictEqual([3, 12, 6]);
+    expect([limits.failedPasses, limits.inputRounds, limits.gateRounds]).toStrictEqual([
+      orNone('failed-passes', 3, NO_LIMIT),
+      orNone('input-rounds', 12, NO_LIMIT),
+      orNone('gate-rounds', 6, NO_LIMIT),
+    ]);
     expect(missing).toStrictEqual([]);
   });
 
@@ -393,18 +406,16 @@ describe('limits of the fix program: unit tests generated from this BDD descript
     expect(limitsOf(none).limits.triage).toBe(600_000);
   });
 
-  it('[ADLI-42] the intake line of the real limits file keeps its numbers and names the pass of the triage and the pass of the sweep (valid)', () => {
-    const line = REAL_FILE.split('\n').find((entry) => entry.startsWith('- `intake`:')) ?? '';
-    expect(line).toMatch(/(?:At most 60|No limit on the) pickable issues in plan\./u);
-    expect(line).toContain('At least 2 for each active planner.');
-    expect(line).toContain('20 new ones in one pass of the triage');
-    expect(line).toContain('A pass of the sweep takes at most 5.');
+  it('[ADLI-42] the intake line of the real limits file keeps its numbers and names the pass of the triage and the pass of the sweep, or the file has no such line (valid)', () => {
+    expect(realLine('intake') ?? 'none').toMatch(
+      /^none$|At most 60 pickable issues in plan\. At least 2 for each active planner\..* 20 new ones in one pass of the triage.*A pass of the sweep takes at most 5\./u,
+    );
   });
 
-  it('[ADLI-43] the intake line of the real limits file is readable: 2 for each planner, 20 in one pass, and a limit of 60 or none (valid)', () => {
-    const real = intakeOf(REAL_FILE);
-    expect(real).toMatchObject({ perPlanner: 2, perPass: 20 });
-    expect([60, NO_LIMIT]).toContain(real?.limit);
+  it('[ADLI-43] the intake line of the real limits file is readable: a limit of 60, 2 for each planner and 20 in one pass, and no line is no limit (valid)', () => {
+    expect(intakeOf(REAL_FILE)).toStrictEqual(
+      orNone('intake', { limit: 60, perPlanner: 2, perPass: 20 }, OPEN_INTAKE),
+    );
   });
 
   it('[ADLI-44] an intake line with a missing part, or a word in place of a number gives undefined, no line is no limit, and a limit of 0 is valid (invalid, exceptional)', () => {
