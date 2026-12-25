@@ -2,6 +2,7 @@ import type { CapReading } from '@better-effect/zf-process-rules';
 import { all, any, timeout } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { keepsOnlyRef } from '@better-effect/zf-claims';
 import { CORE_LABELS, endedText, isoOf, RUN_FILES } from '@better-effect/zf-model';
 import type { StateError, EndReason, SlotRecord } from '@better-effect/zf-model';
 import {
@@ -10,6 +11,7 @@ import {
   SIGNAL_POLL_MS,
   endLineInputOf,
   exitCodeOf,
+  holdsWork,
   liveClaimLine,
   runTable,
 } from './stop-policy.ts';
@@ -83,14 +85,18 @@ function watching(ports: StopPorts, signalsAtStart: number): Op<NowDone> {
   });
 }
 
-function unreleasedClaims(ports: StopPorts): readonly LiveClaim[] {
+function unreleased(ports: StopPorts): readonly SlotRecord[] {
   return ports.state
     .get()
-    .slots.flatMap((slot) =>
-      slot.role !== 'worker' || slot.run === null || slot.run.finish.released
-        ? []
-        : [{ issue: slot.run.issue, ref: slot.run.claimRef, leaseUntil: slot.run.leaseUntil }],
+    .slots.filter(
+      (slot) => slot.role === 'worker' && holdsWork(slot) && slot.run?.finish.released === false,
     );
+}
+
+function unreleasedClaims(ports: StopPorts): readonly LiveClaim[] {
+  return unreleased(ports).flatMap(({ run }) =>
+    run === null ? [] : [{ issue: run.issue, ref: run.claimRef, leaseUntil: run.leaseUntil }],
+  );
 }
 
 export function stopNow(
@@ -100,7 +106,7 @@ export function stopNow(
   return op<{ errors: StateError }>('stop-now')(async (ctx) => {
     const slots = ports.state
       .get()
-      .slots.filter((slot) => slot.role === 'worker' && slot.run !== null);
+      .slots.filter((slot) => slot.role === 'worker' && holdsWork(slot));
     const winner = await ctx.use(
       any([working(ports, input.runs, slots), watching(ports, input.signalsAtStart)]),
     );
@@ -174,6 +180,13 @@ function markEnded(ports: StopPorts): Op<void> {
   });
 }
 
+function settledSlot(slot: SlotRecord): SlotRecord {
+  if (slot.role !== 'worker' || slot.run === null || slot.run.finish.released) {
+    return { ...slot, run: null, phase: 'free' };
+  }
+  return { ...slot, phase: keepsOnlyRef(slot.run) ? 'free' : 'finishing' };
+}
+
 function settleState(ports: StopPorts): Op<void> {
   return op('stop-settle-state')(async (ctx) => {
     await ctx.use(markEnded(ports));
@@ -181,11 +194,7 @@ function settleState(ports: StopPorts): Op<void> {
       settle(
         ports.state.update((state) => ({
           ...state,
-          slots: state.slots.map((slot) =>
-            slot.role !== 'worker' || slot.run === null || slot.run.finish.released
-              ? { ...slot, run: null, phase: 'free' }
-              : { ...slot, phase: 'finishing' },
-          ),
+          slots: state.slots.map(settledSlot),
         })),
       ),
     );
@@ -196,11 +205,7 @@ function settleState(ports: StopPorts): Op<void> {
 
 function releaseLeft(ports: StopPorts, runs: RunControls): Op<readonly LiveClaim[]> {
   return op('stop-release-left')(async (ctx) => {
-    const left = ports.state
-      .get()
-      .slots.filter(
-        (slot) => slot.role === 'worker' && slot.run !== null && !slot.run.finish.released,
-      );
+    const left = unreleased(ports);
     for (const slot of left) runs.beatOf(slot.slot)?.stop();
     const lives = await ctx.use(all(left.map((slot) => releaseWithin(ports, slot, 'now'))));
     return lives.flatMap((claim) => (claim === undefined ? [] : [claim]));

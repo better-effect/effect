@@ -1,5 +1,5 @@
 import type { Context } from '@oxlint/plugins';
-import { identifierName, isRecord, nodesOf } from '../../kit/ast.ts';
+import { descendantNodes, identifierName, isRecord, nodesOf, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { BeName } from '../../kit/better-effect-imports.ts';
 import type { ScopeVariable } from '../../kit/core-callee.ts';
@@ -14,6 +14,7 @@ export interface BetterEffectImports {
 
 export interface ConstBase {
   readonly call: NodeRecord;
+  readonly literals: readonly NodeRecord[];
   readonly shared: boolean;
 }
 
@@ -49,6 +50,22 @@ function constInitOf(variable: ScopeVariable): NodeRecord | undefined {
   return isRecord(declarator['init']) ? declarator['init'] : undefined;
 }
 
+function literalArgumentsOf(variable: ScopeVariable): readonly NodeRecord[] {
+  const name: unknown = variable.defs[0]?.name;
+  const annotation = isRecord(name) ? name['typeAnnotation'] : undefined;
+  if (!isRecord(annotation)) return [];
+  return descendantNodes(annotation)
+    .filter((node) => node['type'] === 'TSTypeParameterInstantiation')
+    .flatMap((node) => nodesOf(node['params']))
+    .filter((type) => type['type'] === 'TSLiteralType')
+    .flatMap((type) => nodesOf([type['literal']]));
+}
+
+function isExported(variable: ScopeVariable): boolean {
+  const declaration: unknown = variable.defs[0]?.parent;
+  return isRecord(declaration) && parentOf(declaration)?.['type'] === 'ExportNamedDeclaration';
+}
+
 export function constBaseOf(
   context: Context,
   base: NodeRecord,
@@ -60,5 +77,9 @@ export function constBaseOf(
   const call = unwrapped(init);
   if (!isNamedErrorCall(call, names, namespaces)) return undefined;
   const reads = variable.references.filter((reference) => reference.isRead());
-  return { call, shared: reads.length > 1 };
+  return {
+    call,
+    literals: literalArgumentsOf(variable),
+    shared: reads.length > 1 || isExported(variable),
+  };
 }

@@ -10,7 +10,7 @@ import type { EffectBinding } from '../kit/effect-bindings.ts';
 import type { RuleHints } from '../kit/cross-file-hints.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { getTypedServices } from '../kit/typed.ts';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
 import { memoNamesOnce } from './migrate-cache/memo-names.ts';
 import type { MemoNames } from './migrate-cache/memo-names.ts';
 import { pipeUseOf } from './migrate-pipe.ts';
@@ -96,7 +96,7 @@ export const migrateGenRule: YagniRule = Object.freeze(
       ],
       docs: {
         description: 'Replace Effect generators and Effect types with op and Op.',
-        url: guideUrl('generators'),
+        url: guideURL('generators'),
       },
       messages: messagesOf('migrate-gen'),
     },

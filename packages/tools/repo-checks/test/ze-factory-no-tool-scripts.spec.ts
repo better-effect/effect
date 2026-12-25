@@ -45,6 +45,10 @@ const MOVED_FILES: readonly string[] = Object.freeze([
   'tools/scripts/test/worker-report-t3.spec.ts',
   'tools/scripts/test/worker-report.spec.ts',
 ]);
+const DELETED_FILES: readonly string[] = Object.freeze([
+  'tools/scripts/frozen-rename.ts',
+  'tools/scripts/test/support/rename-repair.ts',
+]);
 const CONFIG_FILE = 'ze-factory/config/ze-factory.json';
 const MIN_FILES = 300;
 const roots: string[] = [];
@@ -169,5 +173,11 @@ describe('ze-factory and tools/scripts: unit tests generated from this BDD descr
     const scope = commandOf('redScope');
     expect(scope).toStrictEqual(['pnpm', '--silent', 'red-scope']);
     expect(rootScripts()).toContain(scope.at(-1));
+  });
+
+  it('[ZNS-07] no deleted file is back under tools/scripts (invalid) @DL-580', () => {
+    expect(
+      DELETED_FILES.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
+    ).toStrictEqual([]);
   });
 });

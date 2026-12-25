@@ -10,9 +10,9 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { isRecord } from './support/json-read.ts';
 import {
   children,
-  isRecord,
   mainTemplate,
   MAIN_ID,
   NO_LISTENERS,

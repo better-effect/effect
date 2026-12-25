@@ -1,7 +1,9 @@
+import { timeout } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
-import { errorText, readOf } from '@better-effect/zf-model';
+import { errorText, readOf, valueOp } from '@better-effect/zf-model';
+import type { Read } from '@better-effect/zf-model';
 import type { IssueTrackerPort } from '@better-effect/zf-ports';
 import type { OrderTuning } from './order-tuning.ts';
 
@@ -65,10 +67,31 @@ function textOf(body: Readonly<Record<string, unknown>>): string {
   return `${JSON.stringify(body, undefined, JSON_INDENT)}\n`;
 }
 
+export function questionWaitOf(context: Pick<OrderTuning, 'orderSpeed'>): {
+  readonly questionWaitMs?: number;
+} {
+  const waitMs = context.orderSpeed?.nextQuestionWaitMs ?? 0;
+  return waitMs > 0 ? { questionWaitMs: waitMs } : {};
+}
+
+type Newest = Read<number> | { readonly ok: 'late' };
+
+function newestIn(tracker: IssueTrackerPort, queue: number, waitMs: number): Op<Newest> {
+  const read = readOf(tracker.newestQuestion(queue));
+  return waitMs > 0
+    ? timeout(read, waitMs, { orElse: () => valueOp<Newest>({ ok: 'late' }) })
+    : read;
+}
+
+export function lateText(waitMs: number): string {
+  return `the scan of the question comments did not end in ${String(waitMs)} ms and goes on for a later order`;
+}
+
 export function nextQuestionText(
   tracker: IssueTrackerPort,
   queue: number,
   cache?: QuestionCache,
+  waitMs = 0,
 ): Op<string> {
   return op('next-question')(async (ctx) => {
     const held = cache !== undefined && cache.ttlMs > 0 ? heldOf(tracker) : undefined;
@@ -79,7 +102,10 @@ export function nextQuestionText(
       entry.issued += 1;
       return textOf({ newest: entry.newest, next });
     }
-    const read = await ctx.use(readOf(tracker.newestQuestion(queue)));
+    const read = await ctx.use(newestIn(tracker, queue, waitMs));
+    if (read.ok === 'late') {
+      return textOf({ newest: null, next: null, error: lateText(waitMs) });
+    }
     if (!read.ok) return textOf({ newest: null, next: null, error: errorText(read.error) });
     if (held !== undefined && cache !== undefined) {
       held.set(queue, { newest: read.value, at: cache.now(), issued: 1 });

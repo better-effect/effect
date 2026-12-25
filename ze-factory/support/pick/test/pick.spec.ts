@@ -6,7 +6,6 @@ import {
   pickReport,
   PICK_LIMIT,
   candidates,
-  CODE_QUEUE_LIMIT,
   DEFAULT_LIMIT,
   EXIT_FAILURE,
   EXIT_PASS,
@@ -18,7 +17,6 @@ import {
   OWN_HINT,
   parseOptions,
   pick,
-  PLAN_REVIEW_LIMIT,
   tokenOf,
   USAGE,
   vendorOf,
@@ -115,6 +113,8 @@ function failing(message: string): Op<never, GhFailure> {
     Promise.resolve(ctx.fail(new PickError({ message }))),
   );
 }
+
+const WIP = { plan: 15, code: 10 };
 
 async function chosen(
   found: Board,
@@ -406,8 +406,8 @@ describe('pick', () => {
     ]);
   });
 
-  it('[PK-27] holds new work behind every other line while the stages after it are full, but never P0 or hotfix', async () => {
-    const reviews = Array.from({ length: PLAN_REVIEW_LIMIT }, (_unused, index) =>
+  it('[PK-27] holds new work behind every other line while the stages after it are full for the limits of the caller, but never P0 or hotfix', async () => {
+    const reviews = Array.from({ length: WIP.plan }, (_unused, index) =>
       issue(100 + index, ['stage:plan-review', 'priority:P3']),
     );
     const full = [
@@ -417,30 +417,34 @@ describe('pick', () => {
       ...reviews,
     ];
     const planner: Worker = { ...LUNA, states: ['plan', 'plan-review'] };
-    const listed = numbers(await chosen(board(full), planner, details(), EVERY_LINE));
+    const listed = numbers(await chosen(board(full), planner, details(), EVERY_LINE, WIP));
     expect(listed.slice(0, 2)).toStrictEqual([3, 2]);
     expect(listed.at(-1)).toBe(1);
     const under = [full[0], ...reviews.slice(1)].filter((item) => item !== undefined);
-    expect(numbers(await chosen(board(under), planner, details(), EVERY_LINE))[0]).toBe(1);
+    expect(numbers(await chosen(board(under), planner, details(), EVERY_LINE, WIP))[0]).toBe(1);
 
-    const queue = Array.from({ length: CODE_QUEUE_LIMIT }, (_unused, index) =>
+    const queue = Array.from({ length: WIP.code }, (_unused, index) =>
       issue(200 + index, ['stage:green', 'priority:P3']),
     );
     const coder: Worker = { ...LUNA, states: ['red', 'green'] };
     const code = [issue(4, ['stage:red', 'priority:P1'], '2026-11-01'), ...queue];
-    expect(numbers(await chosen(board(code), coder, details(), EVERY_LINE)).at(-1)).toBe(4);
+    expect(numbers(await chosen(board(code), coder, details(), EVERY_LINE, WIP)).at(-1)).toBe(4);
     const waiting = queue.map((item) => ({ ...item, labels: [...item.labels, 'wait:owner'] }));
     const idle = [issue(4, ['stage:red', 'priority:P1'], '2026-11-01'), ...waiting];
-    expect(numbers(await chosen(board(idle), coder, details(), EVERY_LINE))).toStrictEqual([4]);
+    expect(numbers(await chosen(board(idle), coder, details(), EVERY_LINE, WIP))).toStrictEqual([
+      4,
+    ]);
   });
 
   it('[PK-28] still lists a held line when no other line is free for the worker', async () => {
-    const reviews = Array.from({ length: PLAN_REVIEW_LIMIT }, (_unused, index) =>
+    const reviews = Array.from({ length: WIP.plan }, (_unused, index) =>
       issue(100 + index, ['stage:plan-review', 'priority:P2']),
     );
     const planOnly: Worker = { ...LUNA, states: ['plan'] };
     const issues = [issue(1, ['stage:plan', 'priority:P2']), ...reviews];
-    expect(numbers(await chosen(board(issues), planOnly, details()))).toStrictEqual([1]);
+    expect(numbers(await chosen(board(issues), planOnly, details(), undefined, WIP))).toStrictEqual(
+      [1],
+    );
   });
 
   it('[PK-29] lists a ready PR that conflicts with main before every other line, but not a draft', async () => {
@@ -1315,8 +1319,8 @@ describe('author-trust: unit tests generated from this BDD description: Given th
     );
   });
 
-  it('[PK-104] an undefined limit takes the constant, a P0 line is never held, and a limit of 100 holds nothing (exceptional)', async () => {
-    const reviews = Array.from({ length: PLAN_REVIEW_LIMIT }, (_unused, index) =>
+  it('[PK-104] an undefined limit holds nothing, a P0 line is never held, and a limit of 15 holds (exceptional)', async () => {
+    const reviews = Array.from({ length: WIP.plan }, (_unused, index) =>
       issue(100 + index, ['stage:plan-review', 'priority:P3']),
     );
     const planner: Worker = { ...LUNA, states: ['plan', 'plan-review'] };
@@ -1325,15 +1329,39 @@ describe('author-trust: unit tests generated from this BDD description: Given th
       issue(2, ['stage:plan', 'priority:P0'], '2026-11-02'),
       ...reviews,
     ];
-    const same = numbers(
-      await chosen(board(issues), planner, details(), EVERY_LINE, { plan: undefined }),
-    );
+    const same = numbers(await chosen(board(issues), planner, details(), EVERY_LINE, WIP));
     expect(same.at(-1)).toBe(1);
     expect(same[0]).toBe(2);
     const loose = numbers(
-      await chosen(board(issues), planner, details(), EVERY_LINE, { plan: 100 }),
+      await chosen(board(issues), planner, details(), EVERY_LINE, { plan: undefined }),
     );
     expect(loose.at(-1)).not.toBe(1);
+  });
+});
+
+describe('limits of the pick command: unit tests generated from this BDD description: Given the flag --limits with a file, When the pick command runs, Then it reads the WIP limits of that file, and with no reader it holds nothing', () => {
+  it('[PK-120] the limits of the named file hold new work, and no reader and a file with no limit hold nothing (valid, exceptional)', async () => {
+    const issues = [
+      issue(1, ['stage:red', 'priority:P1'], '2026-11-01'),
+      issue(2, ['stage:green', 'priority:P3'], '2026-11-02'),
+    ];
+    const asked: (string | undefined)[] = [];
+    const base: Sources = {
+      board: () => resolved(board(issues)),
+      details: () => details(),
+      vendorRules: () => RULES,
+    };
+    const full = (file: string | undefined): HeldLimits => {
+      asked.push(file);
+      return { code: 1 };
+    };
+    const args = ['--worker', 'w', '--model', 'gpt-6-luna', '--states', 'red,green'];
+    const first = async (sources: Sources): Promise<string | undefined> =>
+      (await outcomeOf([...args, '--limits', 'limits.md'], sources)).lines[0];
+    expect(await first({ ...base, heldLimits: full })).toContain('#2 green');
+    expect(asked).toStrictEqual(['limits.md']);
+    expect(await first(base)).toContain('#1 red');
+    expect(await first({ ...base, heldLimits: () => ({}) })).toContain('#1 red');
   });
 });
 

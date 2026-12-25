@@ -3,14 +3,26 @@ import type {
   Answer,
   CheckFailed,
   DirectorConfig,
+  JobName,
   Knowledge,
   UsageError,
 } from '@better-effect/zf-model';
+
+export interface LeftOutJob {
+  readonly job: JobName;
+  readonly reason: string;
+}
+
+export interface JobsPlan {
+  readonly jobs: readonly JobName[];
+  readonly leftOut: readonly LeftOutJob[];
+}
 
 export interface ReloadPort {
   readonly configPath: string;
   readonly configOf: (text: string) => OpResult<DirectorConfig, UsageError>;
   readonly answerOf: (text: string) => OpResult<Answer, CheckFailed>;
+  readonly jobsOf: (answer: Answer, config: DirectorConfig) => JobsPlan;
 }
 
 export interface ReloadedRules {
@@ -25,6 +37,7 @@ export type RulesRead =
   | { readonly kind: 'restart'; readonly keys: readonly string[] };
 
 export interface ReadyRules {
+  readonly inPlace: boolean;
   readonly sha: string;
   readonly paths: readonly string[];
   readonly rules: ReloadedRules;

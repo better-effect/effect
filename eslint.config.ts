@@ -5,6 +5,7 @@ import node from 'eslint-plugin-n';
 import promise from 'eslint-plugin-promise';
 import unicorn from 'eslint-plugin-unicorn';
 import tseslint from 'typescript-eslint';
+import { withConditionalCases } from './tools/lint-local/conditional-cases.ts';
 import { localEslintPlugin } from './tools/lint-local/eslint-plugin.ts';
 import { repoLint } from '@better-effect/tools-lint-config';
 import { LINT_CONFIG } from './tools/config/lint/index.ts';
@@ -33,7 +34,7 @@ export default defineConfig([
   {
     files: ['**/*.ts'],
     extends: [tseslint.configs.strictTypeChecked],
-    plugins: { jest },
+    plugins: { jest: withConditionalCases(jest) },
     settings: {
       jest: { globalPackage: '@rstest/core' },
       node: { convertPath: { 'src/**/*.ts': ['^src/(.+)\\.ts$', 'dist/$1.js'] } },

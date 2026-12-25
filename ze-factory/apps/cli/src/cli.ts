@@ -29,7 +29,7 @@ import type {
   Flags,
 } from '@better-effect/zf-model';
 import { parseFlags } from './flags.ts';
-import { runningLine, savedStateOf } from './start-state.ts';
+import { outageOf, runningLine, savedStateOf } from './start-state.ts';
 import { moveAndInstall, moveInputOf, NEWER_CODE_LINE } from './main-install.ts';
 import { reloadPortOf } from './reload-port.ts';
 import { readForRestart } from './restart-answer.ts';
@@ -42,7 +42,7 @@ import { repositoryOf, vendorPolicyOf } from '@better-effect/zf-eligibility';
 import type { SessionHost, SessionHostProfile } from '@better-effect/zf-session-host-contract';
 import { runnerPlacement } from '@better-effect/zf-sessions';
 import { checkLine, summaryLines } from './summary.ts';
-import type { HarnessNotice, JobSummaryInput } from './summary.ts';
+import type { HarnessNotice, JobSummaryInput, SummaryInput } from './summary.ts';
 
 export { parseFlags, USAGE };
 
@@ -140,6 +140,7 @@ function stopped(report: MachineReport): CheckFailed | undefined {
         check: line.name,
         message: `${line.name}: ${line.detail}`,
         fix: line.fix ?? '',
+        ...(line.outage === true ? { outage: true } : {}),
       });
 }
 
@@ -164,6 +165,7 @@ function summaryOf(input: {
   readonly placement: string | undefined;
   readonly notices: readonly HarnessNotice[];
   readonly noDecision: readonly string[];
+  readonly decideQuorum: NonNullable<SummaryInput['decideQuorum']>;
 }): readonly string[] {
   const { summary, saved, ...rest } = input;
   return summaryLines({
@@ -248,16 +250,20 @@ function answerOf(
   );
 }
 
+function restartOf(deps: ContributeDeps): { readonly restart?: true } {
+  return deps.restart > 0 ? { restart: true } : {};
+}
+
 function jobDepsOf(
   deps: ContributeDeps,
   tracker: TrackerPort,
   ask: AskDeps,
 ): Parameters<typeof readJobs>[1] {
-  const base = { files: deps.files, tracker, ask };
-  if (deps.restart <= 0) return base;
   return {
-    ...base,
-    restart: true,
+    files: deps.files,
+    tracker,
+    ask,
+    ...restartOf(deps),
     event: (line) => recover(deps.files.appendEvent(line), { StateError: () => undefined }),
   };
 }
@@ -271,12 +277,9 @@ function answerInputOf(input: {
   return { flags, login, usable: report.usable, leftOut: report.leftOut ?? [] };
 }
 
-function restartOf(deps: ContributeDeps): { readonly restart?: true } {
-  return deps.restart > 0 ? { restart: true } : {};
-}
-
 function leftOutOf(report: MachineReport, answer: Answer): readonly string[] {
-  return (report.leftOut ?? []).filter((id) => answer.lines.some((line) => line.harness === id));
+  const lines = [...answer.lines, ...answer.jobs];
+  return (report.leftOut ?? []).filter((id) => lines.some((line) => line.harness === id));
 }
 
 function startPlan(
@@ -302,6 +305,7 @@ function startPlan(
           config,
           env: deps.env,
           restart: deps.restart > 0,
+          outage: await ctx.use(outageOf(deps, config, { repository, mainClone })),
         },
         {
           core,
@@ -322,14 +326,14 @@ function startPlan(
     const ask = askDepsOf(deps);
     const read = await ctx.use(answerOf(answerInputOf({ flags, login, report }), deps, ask));
     const tracker = leaseTrackerOf(deps, { flags, config, repository, login, read }, checkTracker);
-    const { answer, summary } = await ctx.use(
+    const { answer, summary, jobs } = await ctx.use(
       readJobs(
         { flags, config, mainClone, answer: read, report, repository },
         jobDepsOf(deps, tracker, ask),
       ),
     );
     const harnesses = pluginsOf(sourceOf(deps), policy.listedIDs, start.factories);
-    const vendors = vendorPolicyOf(policy, flags.anyReviewer);
+    const vendors = vendorPolicyOf(policy, flags.anyReviewer, config.decide.quorum);
     const slots = deps.slotsOf(answer, (line) => vendors.vendorOf(line.model));
     if (slots.kind === 'failure') return ctx.fail(slots.error);
     if (slots.kind !== 'ok') return panic(causeOf(slots));
@@ -353,6 +357,7 @@ function startPlan(
       placement,
       notices: noticesOf(harnesses),
       noDecision: config.decide.excludedModels,
+      decideQuorum: { name: config.decide.quorum, topModels: vendors.topModels },
     })) {
       deps.prompter.say(line);
     }
@@ -377,6 +382,7 @@ function startPlan(
         placement,
         pricesChecked: priced.checked,
         leftOut: leftOutOf(report, answer),
+        jobs,
         ...restartOf(deps),
         ...branchPart(defaultBranch),
       },

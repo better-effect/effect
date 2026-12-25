@@ -191,7 +191,7 @@ function buildLines(): Readonly<Record<LineName, RouteLine>> {
 
 export const L = Object.freeze(buildLines());
 
-function buildPick(): Readonly<Record<'open' | 'agreed' | 'own', RouteLine>> {
+function buildPick(): Readonly<Record<'open' | 'agreed' | 'own' | 'ownWorker', RouteLine>> {
   return {
     open: routeLine(
       'pick-an-option',
@@ -200,6 +200,7 @@ function buildPick(): Readonly<Record<'open' | 'agreed' | 'own', RouteLine>> {
     ),
     agreed: routeLine('pick-an-option', 'the decision is not open: the models agree', 'mechanical'),
     own: routeLine('pick-an-option', 'a pick of your vendor stands', 'mechanical'),
+    ownWorker: routeLine('pick-an-option', 'a pick of your worker id stands', 'mechanical'),
   };
 }
 
