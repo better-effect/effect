@@ -24,6 +24,7 @@ export {
   MAIN_REF,
   SCRATCH_SUBFOLDER,
   scratchPlan,
+  reviewTreePathOf,
   scratchRootOf,
   worktreePlan,
 } from './worktree-plan.ts';
@@ -123,7 +124,8 @@ export { mergedProof } from './merged-proof.ts';
 export { foreignReason } from './leftover-owner.ts';
 export type { WorkedFolders } from './leftover-owner.ts';
 export type { TidyNote, TidyNoter, TidyOutcome } from './tidy-note.ts';
-export { headIsOnlyMainMerge } from './main-merge.ts';
+export { headIsOnlyMainMerge, tryMerge } from './main-merge.ts';
+export type { MergeTry } from './main-merge.ts';
 export { unpushedCount } from './unpushed.ts';
 export type { Unpushed } from './unpushed.ts';
 export { hiddenReason, nestedGitReason } from './scratch-keep.ts';

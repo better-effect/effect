@@ -236,7 +236,6 @@
         "{projectRoot}/scripts/test/entry-*",
         "{projectRoot}/scripts/test/support/banned-words-workspace.ts",
         "{projectRoot}/scripts/test/support/lint-api-root.ts",
-        "{projectRoot}/scripts/test/support/behaviour-tree.ts",
         "{projectRoot}/scripts/test/support/run-tool-child.ts"
       ],
       "executor": "nx:run-commands",
@@ -498,6 +497,13 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "node --conditions=@better-effect/source tools/scripts/render-export-migration.ts --write"
+      }
+    },
+    "docs-nav": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "nx run tools-docs-nav:run"
       }
     },
     "migration-guide": {

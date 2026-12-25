@@ -75,7 +75,15 @@ function gateDepsOf(
     ),
     git: d.git,
     mainSides: (files) =>
-      refreshMainConflicts({ git: d.git, files: runFilesOf(d.files) }, held.run.runDir, files),
+      refreshMainConflicts(
+        {
+          git: d.git,
+          files: runFilesOf(d.files),
+          mergeInRun: d.faults?.mergeMainInRun === true,
+        },
+        held.run.runDir,
+        files,
+      ),
     readText: d.readText,
     exists: d.exists,
     clearLog: (file) => d.files.write(path.dirname(file), path.basename(file), ''),

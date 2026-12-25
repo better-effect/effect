@@ -58,6 +58,7 @@ const BEHAVIOURS = {
   'UE-15': 'use is offered only where the new text binds the same way',
   'UE-16': 'a project whose configuration cannot be read is reported with the reason',
   'UE-17': 'without anywhere an unreadable configuration changes nothing',
+  'UE-27': 'inside an op an unreadable configuration is reported in place of the op report',
 } as const;
 
 type Behaviour = keyof typeof BEHAVIOURS;
@@ -196,6 +197,11 @@ const places: readonly InvalidCase[] = [
   ),
   reported('UE-16', projects.at('broken', 'src/x.ts'), TOP, [reportAt(UNREADABLE, 2, 22)]),
   reported('UE-16', projects.at('unreadable', 'src/x.ts'), TOP, [reportAt(UNREADABLE, 2, 22)]),
+  pinned(
+    'UE-27',
+    reported('UE-27', projects.at('broken', 'src/x.ts'), withUse, [reportAt(UNREADABLE, 2, 42)]),
+    'a call inside an op of a broken project',
+  ),
   reported(
     'UE-05',
     FILE,
