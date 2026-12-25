@@ -117,6 +117,7 @@
             "fakeClock"
           ],
           "packages/kernel/src/internal/abandon.ts": ["Abandonable", "startAbandonable"],
+          "packages/kernel/src/internal/cancellation.ts": ["Cancellation", "cancellation"],
           "packages/kernel/src/internal/combine.ts": [
             "CombinedEnding",
             "NO_ENDINGS_MESSAGE",
