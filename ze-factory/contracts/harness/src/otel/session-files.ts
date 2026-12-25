@@ -1,4 +1,4 @@
-import { basename, dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { homeOf, profileFolderOf } from '@better-effect/zf-model';
 import type { HarnessID } from '@better-effect/zf-model';
 import type { SyncResult } from '@better-effect/kernel';
@@ -29,27 +29,6 @@ export type RealPath = (target: string) => SyncResult<string, unknown>;
 export function realPathOr(realPath: RealPath, target: string): string {
   const found = realPath(target);
   return found.kind === 'ok' ? found.value : target;
-}
-
-export function isFileLink(realPath: RealPath, file: string): boolean {
-  const inFolder = join(realPathOr(realPath, dirname(file)), basename(file));
-  const real = realPathOr(realPath, file);
-  return real !== file && real !== inFolder;
-}
-
-export function namesByFile(
-  realPath: RealPath,
-  discovered: readonly string[],
-): ReadonlyMap<string, readonly string[]> {
-  const found = new Map<string, Set<string>>();
-  for (const name of discovered) {
-    const real = realPathOr(realPath, name);
-    const names = found.get(real) ?? new Set<string>();
-    names.add(name);
-    if (isFileLink(realPath, name)) names.add(real);
-    found.set(real, names);
-  }
-  return new Map([...found].map(([real, names]) => [real, [...names]]));
 }
 
 export function uniqueByRealPath(

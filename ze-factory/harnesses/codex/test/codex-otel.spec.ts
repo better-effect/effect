@@ -151,7 +151,7 @@ describe('codex otel: unit tests generated from this BDD description: Given the 
     expect(bare.setup.report.failed).toBe(true);
   });
 
-  it('[CDO-06] a Codex home with no config file gets the block once, a second enable changes nothing, and disable removes the file that enable created (valid, exceptional)', async () => {
+  it('[CDO-06] a Codex home with no config file gets the block once, a second enable changes nothing, and disable leaves the file that enable created empty (valid, exceptional)', async () => {
     const bed = memorySetup(
       { [`${MEMORY_HOME}/.codex/history.jsonl`]: '' },
       { executable: (target) => target === `${MEMORY_BIN}/codex` },
@@ -164,7 +164,7 @@ describe('codex otel: unit tests generated from this BDD description: Given the 
     expect(bed.lines).toStrictEqual([]);
     expect(bed.files.get(CONFIG)).toBe(first);
     await run(codexTarget.disable(bed.setup));
-    expect(bed.files.has(CONFIG)).toBe(false);
+    expect(bed.files.get(CONFIG)).toBe('\n');
   });
 
   it('[CDO-07] a response.completed with 1000 input and 800 cached tokens gives a model-end event with 200 in and 800 cached, and the entry reports tokens (valid)', () => {

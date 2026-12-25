@@ -10,7 +10,6 @@ export {
   headDirectory,
   HEAD_SIZE,
   realPathOr,
-  namesByFile,
   SESSION_NAME,
   sessionRootsOf,
   uniqueByRealPath,

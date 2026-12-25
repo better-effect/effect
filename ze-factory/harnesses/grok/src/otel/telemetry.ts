@@ -108,7 +108,6 @@ function disable(setup: OtelSetup): Op<void, SetupError> {
         section: BLOCKS,
         owned: TELEMETRY_OWNED,
         marker: GROK_BLOCK_NAME,
-        files,
         texts,
         hasBlock: hasGrokBlock,
         without: withoutGrokBlock,

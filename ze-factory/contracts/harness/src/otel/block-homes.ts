@@ -3,9 +3,8 @@ import type { Op } from '@better-effect/kernel';
 import { isString } from '@better-effect/kernel/guards';
 import type { SetupError } from './errors.ts';
 import { readMarked, splitBlock } from './marked-block.ts';
-import { namesByFile, realPathOr, uniqueByRealPath } from './session-files.ts';
+import { realPathOr, uniqueByRealPath } from './session-files.ts';
 import { readPrior, restoreText, trimmed, valueOf, writePrior } from './setup-files.ts';
-import { createdNames } from './setup-merges.ts';
 import type { Prior } from './setup-merges.ts';
 import type { OtelSetup } from './target.ts';
 import { parseToml, rewriteRefusal, sameOwned } from './toml-guard.ts';
@@ -20,7 +19,6 @@ export interface BlockRemoval {
   readonly section: string;
   readonly owned: OwnedKeys;
   readonly marker: string;
-  readonly files: readonly string[];
   readonly texts: BlockTexts;
   readonly hasBlock: (text: string) => boolean;
   readonly without: (text: string, saved: string) => string;
@@ -89,6 +87,12 @@ export function lostMarkers(
   return `${name} (${file} lost the markers of the director: delete its telemetry settings there, put back the text that "${section}" in ${paths.prior} has for this file, or delete that entry, and run this again)`;
 }
 
+function namesOf(setup: OtelSetup, known: SavedTexts, file: string): readonly string[] {
+  const realOf = (target: string): string => realPathOr(setup.system.realPath, target);
+  const real = realOf(file);
+  return [file, ...[...known.keys()].filter((each) => each !== file && realOf(each) === real)];
+}
+
 interface Rewritten {
   readonly file: string;
   readonly text: string;
@@ -153,11 +157,12 @@ function removeFrom(
   setup: OtelSetup,
   removal: BlockRemoval,
   known: SavedTexts,
-  { file, names }: { readonly file: string; readonly names: readonly string[] },
+  file: string,
 ): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-remove-block')(async (ctx) => {
     const { name, what, section, hasBlock, without } = removal;
     const text = wholeText(setup, name, file);
+    const names = namesOf(setup, known, file);
     if (text === undefined || (!names.some((each) => known.has(each)) && !hasBlock(text))) return;
     const [saved = '', ...others] = savedTexts(known, names);
     if (others.length > 0) {
@@ -172,7 +177,7 @@ function removeFrom(
       setup.report.fail(problem);
       return;
     }
-    if (hasBlock(text)) await ctx.use(restoreText(setup, file, after, what, names));
+    if (hasBlock(text)) await ctx.use(restoreText(setup, file, after, what));
     await ctx.use(forgetBlocks(setup, section, names));
   });
 }
@@ -193,14 +198,9 @@ function forgetBlocks(
 
 export function removeBlocks(setup: OtelSetup, removal: BlockRemoval): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-remove-blocks')(async (ctx) => {
-    const { section, files, texts } = removal;
-    const known = await ctx.use(savedBlocks(setup, section));
-    const created = createdNames(await ctx.use(readPrior(setup)));
-    const { realPath } = setup.system;
-    const found = namesByFile(realPath, [...files, ...known.keys(), ...created]);
-    for (const file of texts.keys()) {
-      const names = found.get(realPathOr(realPath, file)) ?? [file];
-      await ctx.use(removeFrom(setup, removal, known, { file, names }));
+    const known = await ctx.use(savedBlocks(setup, removal.section));
+    for (const file of removal.texts.keys()) {
+      await ctx.use(removeFrom(setup, removal, known, file));
     }
   });
 }

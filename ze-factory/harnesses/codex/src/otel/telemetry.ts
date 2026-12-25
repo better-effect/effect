@@ -121,8 +121,7 @@ function disable(setup: OtelSetup): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-disable-codex')(async (ctx) => {
     const standard = configIn(path.join(setup.paths.home, CODEX_FOLDER));
     const saved = await ctx.use(savedBlocks(setup, BLOCKS));
-    const files = [...saved.keys(), configFile(setup), standard];
-    const texts = wholeTexts(setup, NAME, files);
+    const texts = wholeTexts(setup, NAME, [...saved.keys(), configFile(setup), standard]);
     if (texts === undefined || !(await ctx.use(adoptLegacy(setup, texts)))) return;
     await ctx.use(
       removeBlocks(setup, {
@@ -131,7 +130,6 @@ function disable(setup: OtelSetup): Op<void, SetupError> {
         section: BLOCKS,
         owned: OTEL_OWNED,
         marker: CODEX_BLOCK_NAME,
-        files,
         texts,
         hasBlock,
         without: (text, before) => {

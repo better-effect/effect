@@ -24,7 +24,6 @@ const REMOVAL: Omit<BlockRemoval, 'texts'> = {
   section: 'kit-block',
   owned: [{ path: ['ours'] }, { path: ['mine'] }],
   marker: 'better-effect kit',
-  files: ['/a', '/b'],
   hasBlock: (text) => text.includes('# >>> better-effect kit'),
   without: (text, saved) => `${text.replace(BLOCK, '')}${saved}`,
 };
@@ -202,7 +201,7 @@ describe('block homes: unit tests generated from this BDD description: Given tel
     const aliased = { ...setup, system: { ...setup.system, realPath } };
     await run(removeBlocks(aliased, { ...REMOVAL, texts: new Map([['/real', block]]) }));
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain('FAIL Kit (/link and /real are one file');
+    expect(lines[0]).toContain('FAIL Kit (/real and /link are one file');
     expect(lines[0]).toContain('saved settings differ');
     expect(files.get('/real')).toBe(block);
     expect(await run(savedBlocks(setup, 'kit-block'))).toStrictEqual(kept);
