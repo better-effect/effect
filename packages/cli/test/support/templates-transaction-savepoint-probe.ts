@@ -1,5 +1,5 @@
 export const SAVEPOINT_PROBE = String.raw`
-import { op, run, settle } from '@better-effect/core';
+import { idempotent, op, run, settle } from '@better-effect/core';
 import { attempt, boom, cleanup, LIBRARIES, play, reason, refused, report, ticks, told } from './kit.mjs';
 
 const stale = (handle, library) =>
@@ -8,10 +8,12 @@ const stale = (handle, library) =>
   );
 
 const inner = (world, act) =>
-  op('sub')(async (ctx) => {
-    world.log.push('sub');
-    return act === undefined ? 'inner' : await act(ctx);
-  });
+  idempotent(
+    op('sub')(async (ctx) => {
+      world.log.push('sub');
+      return act === undefined ? 'inner' : await act(ctx);
+    }),
+  );
 
 async function nest(library, { ctx, world, transaction, notes }, act) {
   let child;
@@ -103,7 +105,7 @@ async function nestedOnStale(library) {
     },
   });
   const sent = played.log.length;
-  const sub = op('sub')(async () => 'inner');
+  const sub = idempotent(op('sub')(async () => 'inner'));
   const late = told(await run(transaction(sub), { db: handle }));
   return { ...late, sentAfter: played.log.length - sent };
 }

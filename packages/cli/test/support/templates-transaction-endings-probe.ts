@@ -1,5 +1,6 @@
 export const ENDINGS_PROBE = String.raw`
-import { op, run } from '@better-effect/core';
+import { idempotent, op, run } from '@better-effect/core';
+import { toDatabaseFailure } from './airlocks/sql-failures.ts';
 import { createWorld } from './fakes.mjs';
 import {
   boom,
@@ -27,17 +28,24 @@ const ACTS = {
     ctx.signal.throwIfAborted();
     return 'late';
   },
+  deadlock: async ({ ctx }) =>
+    ctx.fail(
+      toDatabaseFailure(Object.assign(new Error('deadlock detected'), { code: '40P01' })),
+    ),
 };
+const serialization = Object.assign(new Error('could not serialize'), { code: '40001' });
 
 async function waiting(library) {
   const { transaction, database } = LIBRARIES[library];
   const world = createWorld();
   const controller = new AbortController();
   world.hold();
-  const body = op('body')(async () => {
-    world.log.push('body');
-    return 'value';
-  });
+  const body = idempotent(
+    op('body')(async () => {
+      world.log.push('body');
+      return 'value';
+    }),
+  );
   let settled = false;
   const db = database(world);
   const running = run(transaction(body), { db }, { signal: controller.signal }).then((result) => {
@@ -65,8 +73,14 @@ for (const library of Object.keys(LIBRARIES)) {
     table[library + ':rollbackFails:' + id] = () =>
       play(library, { world: { faults: { rollback: cleanup } }, act: ACTS[id] });
   }
+  table[library + ':deadlockThenRollbackFails'] = () =>
+    play(library, { world: { faults: { rollback: cleanup } }, act: ACTS.deadlock });
   table[library + ':waiting'] = () => waiting(library);
 }
+table['kysely:deadlockThenReleaseFails'] = () =>
+  play('kysely', { world: { faults: { releaseConnection: releaseError } }, act: ACTS.deadlock });
+table['kysely:conflictAtCommitThenRollbackFails'] = () =>
+  play('kysely', { world: { faults: { commit: serialization, rollback: cleanup } } });
 table['kysely:commitAndRollbackFail'] = () =>
   play('kysely', { world: { faults: { commit: commitError, rollback: cleanup } } });
 for (const id of ['value', 'failure', 'throws']) {

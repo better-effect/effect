@@ -6,6 +6,31 @@ import { LIBRARIES, scenariosOf } from './support/templates-transaction-fixture.
 const TIMEOUT = Object.freeze({ timeout: PIPELINE_TEST_TIMEOUT_MS });
 const at = scenariosOf(ENDINGS_PROBE);
 const containing = (text: string): unknown => expect.stringContaining(text);
+const ROLLED_BACK = ['begin', 'body', 'rollback'];
+const DEADLOCK_THEN_ROLLBACK = Object.freeze({
+  id: 'deadlockThenRollbackFails',
+  value: 'cleanup',
+  earlier: 'Deadlock',
+  log: ROLLED_BACK,
+});
+const CONFLICTS = Object.freeze({
+  kysely: [
+    DEADLOCK_THEN_ROLLBACK,
+    {
+      id: 'deadlockThenReleaseFails',
+      value: 'releaseError',
+      earlier: 'Deadlock',
+      log: ROLLED_BACK,
+    },
+    {
+      id: 'conflictAtCommitThenRollbackFails',
+      value: 'cleanup',
+      earlier: 'SerializationFailure',
+      log: ['begin', 'body', 'commit', 'rollback'],
+    },
+  ],
+  drizzle: [DEADLOCK_THEN_ROLLBACK],
+});
 
 afterAll(cleanupProjects);
 
@@ -22,6 +47,19 @@ for (const library of LIBRARIES) {
 
           expect(run).toMatchObject({ kind: 'defect', value: 'cleanup' });
           expect(run['errors']).toContain(ending);
+        }
+      },
+    );
+
+    it(
+      `[TXS-33] ${library}: a conflict whose cleanup fails is a defect and is not tried again (exceptional)`,
+      TIMEOUT,
+      async () => {
+        for (const { id, value, earlier, log } of CONFLICTS[library]) {
+          const run = await at(`${library}:${id}`);
+
+          expect(run).toMatchObject({ kind: 'defect', value, log, waits: [] });
+          expect(run['errors']).toContain(earlier);
         }
       },
     );

@@ -1,5 +1,5 @@
 export const KIT = String.raw`
-import { NamedError, op, run } from '@better-effect/core';
+import { idempotent, NamedError, op, run } from '@better-effect/core';
 import { createWorld, drizzleFake, kyselyFake } from './fakes.mjs';
 import { transaction as drizzle } from './airlocks/drizzle.ts';
 import { transaction as kysely } from './airlocks/kysely.ts';
@@ -17,7 +17,6 @@ export const boom = new Error('boom');
 export const cleanup = new Error('cleanup');
 export const commitError = Object.assign(new Error('connection lost'), { code: '08006' });
 export const releaseError = new Error('release failed');
-export const beginError = new Error('begin refused');
 
 const KNOWN = new Map([
   [reason, 'reason'],
@@ -26,7 +25,6 @@ const KNOWN = new Map([
   [cleanup, 'cleanup'],
   [commitError, 'commitError'],
   [releaseError, 'releaseError'],
-  [beginError, 'beginError'],
 ]);
 
 export const label = (value) => KNOWN.get(value) ?? (value instanceof Error ? value.name : value);
@@ -77,12 +75,24 @@ export async function play(library, setup = {}) {
     if (setup.act === undefined) return 'value';
     return await setup.act({ ctx, world, controller, transaction, notes });
   });
-  const options = setup.options === undefined ? [] : [setup.options];
+  const waits = [];
+  const clock = {
+    now: () => 0,
+    sleep: async (ms, options) => {
+      waits.push(ms);
+      options?.signal?.throwIfAborted();
+    },
+  };
   const db = database(world, setup.driver);
-  const result = await run(transaction(body, ...options), { db }, { signal: controller.signal });
+  const result = await run(
+    transaction(idempotent(body)),
+    { db },
+    { signal: controller.signal, clock, random: () => 1 },
+  );
   return {
     ...told(result),
     ...notes,
+    waits,
     log: world.log,
     configs: world.configs,
     released: world.released,

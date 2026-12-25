@@ -3,11 +3,11 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { sqlTemplate } from '../../src/templates/sql.ts';
 import { transactionTemplate } from '../../src/templates/transaction.ts';
-import type { TransactionLibrary } from '../../src/templates/transaction.ts';
-import { linkWorkspace, makeProject, PACKAGES_DIR, realPorts } from './project.ts';
-import { PACKAGES_STYLE, tscPath } from './templates-sql-cases.ts';
 import { FAKES } from './templates-transaction-fakes.ts';
 import { KIT } from './templates-transaction-kit.ts';
+import type { TransactionLibrary } from '../../src/templates/transaction.ts';
+import { linkWorkspace, makeProject, PACKAGES_DIR, readFileText, realPorts } from './project.ts';
+import { PACKAGES_STYLE, tscPath } from './templates-sql-cases.ts';
 import { PROBE } from './templates-transaction-probe.ts';
 
 export const LIBRARIES: readonly TransactionLibrary[] = ['kysely', 'drizzle'];
@@ -20,19 +20,27 @@ export const textOf = (library: TransactionLibrary): string =>
 export const repositoryText = async (path: string): Promise<string> =>
   await readFile(join(dirname(PACKAGES_DIR), path), 'utf8');
 
+const OXFMT_CLI = join(PACKAGES_DIR, '..', 'node_modules', 'oxfmt', 'bin', 'oxfmt');
+
+export async function pageTextOf(library: TransactionLibrary): Promise<string> {
+  const dir = await makeProject({
+    '.oxfmtrc.json': await repositoryText('.oxfmtrc.json'),
+    'page.md': `\`\`\`ts\n${textOf(library)}\`\`\`\n`,
+  });
+  const formatted = await realPorts.exec.run(process.execPath, [OXFMT_CLI, 'page.md'], dir);
+  assert(formatted.code === 0, `oxfmt failed: ${formatted.stderr}`);
+  const fence = /^```ts\n([\s\S]*?)^```$/mu.exec(await readFileText(dir, 'page.md'))?.[1];
+  assert(fence !== undefined, 'the formatted page has no ts fence');
+  return fence;
+}
+
 const TYPES = String.raw`
-import { op } from '@better-effect/core';
+import { idempotent, op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { transaction as drizzle } from './airlocks/drizzle.ts';
 import { transaction as kysely } from './airlocks/kysely.ts';
 import type { DatabaseFailure } from './airlocks/sql-failures.ts';
 
-type Isolation =
-  | 'read uncommitted'
-  | 'read committed'
-  | 'repeatable read'
-  | 'serializable'
-  | 'snapshot';
 interface Command {
   execute(): Promise<void>;
 }
@@ -44,18 +52,10 @@ interface Controlled {
   releaseSavepoint(name: string): Command;
 }
 interface Builder<Handle> {
-  setIsolationLevel(level: Isolation): Builder<Handle>;
-  setAccessMode(mode: 'read only' | 'read write'): Builder<Handle>;
   execute(): Promise<Handle & Controlled>;
 }
 interface KyselyShape<Handle> {
   readonly isTransaction: boolean;
-  getExecutor(): {
-    readonly adapter: {
-      readonly supportsMultipleConnections?: boolean;
-      readonly supportsOutput?: boolean;
-    };
-  };
   connection(): {
     execute<T>(
       work: (connection: { startTransaction(): Builder<Handle> }) => Promise<T>,
@@ -91,15 +91,15 @@ const drizzleBody = op<{ deps: { readonly db: DrizzleDb; readonly tag: string } 
   async (ctx) => ctx.deps.tag,
 );
 export const fromKysely: Op<string, DatabaseFailure, { readonly db: KyselyDb; readonly tag: string }> =
-  kysely(kyselyBody);
+  kysely(idempotent(kyselyBody));
 export const fromDrizzle: Op<string, DatabaseFailure, { readonly db: DrizzleDb; readonly tag: string }> =
-  drizzle(drizzleBody);
+  drizzle(idempotent(drizzleBody));
 
 const noDb = op<{ deps: { readonly tag: string } }>('noDb')(async (ctx) => ctx.deps.tag);
 // @ts-expect-error a body with no db dep is refused
-kysely(noDb);
+kysely(idempotent(noDb));
 // @ts-expect-error a body with no db dep is refused
-drizzle(noDb);
+drizzle(idempotent(noDb));
 
 const widerKysely = op<{ deps: { readonly db: KyselyWider } }>('widerKysely')(
   async (ctx) => ctx.deps.db.extra,
@@ -108,13 +108,13 @@ const widerDrizzle = op<{ deps: { readonly db: DrizzleWider } }>('widerDrizzle')
   async (ctx) => ctx.deps.db.extra,
 );
 // @ts-expect-error the handle lacks a member of the db type
-kysely(widerKysely);
+kysely(idempotent(widerKysely));
 // @ts-expect-error the handle lacks a member of the db type
-drizzle(widerDrizzle);
+drizzle(idempotent(widerDrizzle));
 `;
 
 const SYNCHRONOUS = String.raw`
-import { op } from '@better-effect/core';
+import { idempotent, op } from '@better-effect/core';
 import { transaction } from '../airlocks/drizzle.ts';
 
 interface SynchronousDb {
@@ -122,7 +122,7 @@ interface SynchronousDb {
 }
 
 const body = op<{ deps: { readonly db: SynchronousDb } }>('body')(async () => 1);
-export const refused = transaction(body);
+export const refused = transaction(idempotent(body));
 `;
 
 const SYNCHRONOUS_TSCONFIG = JSON.stringify({
@@ -133,6 +133,7 @@ const SYNCHRONOUS_TSCONFIG = JSON.stringify({
 export interface Played {
   readonly log: readonly string[];
   readonly seen: readonly string[];
+  readonly waits: readonly number[];
   readonly kind: string;
   readonly value?: string;
   readonly name?: string;
@@ -221,15 +222,14 @@ export async function fixture(): Promise<Fixture> {
   cached ??= (async (): Promise<Fixture> => {
     const dir = await project({
       'types.ts': TYPES,
-      'fakes.mjs': FAKES,
-      'probe.mjs': PROBE,
+      'probe.ts': PROBE,
       'synchronous/synchronous.ts': SYNCHRONOUS,
       'synchronous/tsconfig.json': SYNCHRONOUS_TSCONFIG,
     });
     return {
       tsc: await typeCheck(dir, 'tsconfig.json'),
       synchronous: await typeCheck(dir, 'synchronous/tsconfig.json', '--pretty'),
-      played: await printed(dir, 'probe.mjs'),
+      played: await printed(dir, 'probe.ts'),
     };
   })();
   return await cached;
@@ -258,14 +258,11 @@ async function attempt(found) {
       return found;
     },
     isTransaction: false,
-    getExecutor: () => ({ adapter: { supportsMultipleConnections: true } }),
     connection: () => ({
       execute: async (work) => work({ startTransaction: () => builder }),
     }),
   });
   const builder = {
-    setIsolationLevel: () => builder,
-    setAccessMode: () => builder,
     execute: async () => {
       log.push('begin');
       return {

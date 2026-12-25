@@ -6,12 +6,13 @@ export function createWorld(settings = {}) {
   const world = {
     log: [],
     faults: { ...settings.faults },
-    adapter: settings.adapter ?? { supportsMultipleConnections: true, supportsOutput: false },
     missing: settings.missing ?? [],
     foreign: settings.foreign === true,
+    depth: settings.depth ?? 0,
     released: 0,
     connections: 0,
     savepoints: 0,
+    newestSerial: 0,
     signals: [],
     configs: [],
     waiting: undefined,
@@ -42,23 +43,30 @@ function fault(world, name) {
   if (error !== undefined) throw error;
 }
 
+function nextSerial(world) {
+  world.newestSerial += 1;
+  return world.newestSerial;
+}
+
 const command = (work) => ({ execute: async () => work() });
 
 class KyselyHandle {
   #world;
   #label;
+  #serial;
   constructor(world, label) {
     this.#world = world;
     this.#label = label;
+    this.#serial = label === 'tx' ? nextSerial(world) : 0;
+  }
+  get serial() {
+    return this.#serial;
   }
   get label() {
     return this.#label;
   }
   get isTransaction() {
     return this.#label === 'tx' || this.#world.foreign;
-  }
-  getExecutor() {
-    return { adapter: this.#world.adapter };
   }
   async query(statement) {
     this.#world.log.push('query ' + statement);
@@ -75,7 +83,7 @@ class KyselyHandle {
         await pool(world, options?.signal);
         const held = { open: false };
         try {
-          return await work({ startTransaction: () => builder(world, held, {}) });
+          return await work({ startTransaction: () => builder(world, held) });
         } finally {
           if (!held.open) world.released += 1;
           fault(world, 'releaseConnection');
@@ -85,13 +93,9 @@ class KyselyHandle {
   }
 }
 
-function builder(world, held, chosen) {
+function builder(world, held) {
   return {
-    setIsolationLevel: (isolation) => builder(world, held, { ...chosen, isolation }),
-    setAccessMode: (accessMode) => builder(world, held, { ...chosen, accessMode }),
     execute: async () => {
-      if (chosen.isolation !== undefined) world.log.push('isolation ' + chosen.isolation);
-      if (chosen.accessMode !== undefined) world.log.push('access ' + chosen.accessMode);
       world.log.push('begin');
       fault(world, 'begin');
       held.open = true;
@@ -146,15 +150,27 @@ class KyselyControlled extends KyselyHandle {
 
 export const kyselyFake = (world) => new KyselyHandle(world, 'pool');
 
+const rollbackOfHandle = () => {
+  throw new Error('rollback');
+};
+
 class DrizzleHandle {
   #world;
   #depth;
+  #serial;
   constructor(world, depth) {
     this.#world = world;
     this.#depth = depth;
+    this.#serial = depth === 0 ? 0 : nextSerial(world);
+  }
+  get serial() {
+    return this.#serial;
   }
   get label() {
     return this.#depth === 0 ? 'pool' : 'tx';
+  }
+  get rollback() {
+    return this.#depth === 0 ? undefined : rollbackOfHandle;
   }
   async query(statement) {
     this.#world.log.push('query ' + statement);
@@ -206,32 +222,31 @@ class DrizzleHandle {
 class PgDatabase extends DrizzleHandle {
   static [ENTITY_KIND] = 'PgDatabase';
 }
-class MySqlDatabase extends DrizzleHandle {
-  static [ENTITY_KIND] = 'MySqlDatabase';
-}
-class BaseSQLiteDatabase extends DrizzleHandle {
-  static [ENTITY_KIND] = 'BaseSQLiteDatabase';
-}
-class D1Database extends BaseSQLiteDatabase {
+class D1Database extends DrizzleHandle {
   static [ENTITY_KIND] = 'D1Database';
 }
 class NeonHttpDatabase extends PgDatabase {
   static [ENTITY_KIND] = 'NeonHttpDatabase';
 }
+class AppPgDatabase extends PgDatabase {
+  static [ENTITY_KIND] = 'AppPgDatabase';
+}
+class AppEdgeDatabase extends D1Database {
+  static [ENTITY_KIND] = 'AppEdgeDatabase';
+}
+class AppHttpDatabase extends NeonHttpDatabase {
+  static [ENTITY_KIND] = 'AppHttpDatabase';
+}
 class OtherDatabase extends DrizzleHandle {
   static [ENTITY_KIND] = 'OtherDatabase';
 }
-class AppD1Database extends D1Database {}
-class AppNeonDatabase extends NeonHttpDatabase {}
 
 const DRIVERS = {
-  pg: PgDatabase,
-  mysql: MySqlDatabase,
-  sqlite: BaseSQLiteDatabase,
-  d1: AppD1Database,
-  neon: AppNeonDatabase,
+  pg: AppPgDatabase,
+  d1: AppEdgeDatabase,
+  neon: AppHttpDatabase,
   other: OtherDatabase,
 };
 
-export const drizzleFake = (world, driver = 'pg') => new DRIVERS[driver](world, 0);
+export const drizzleFake = (world, driver = 'pg') => new DRIVERS[driver](world, world.depth);
 `;

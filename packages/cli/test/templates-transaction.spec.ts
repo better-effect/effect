@@ -14,6 +14,7 @@ import {
   GUIDE,
   LIBRARIES,
   PAGE,
+  pageTextOf,
   played,
   repositoryText,
   runExample,
@@ -225,13 +226,14 @@ for (const library of LIBRARIES) {
     );
 
     it(
-      `[TX-14] ${library}: a serialization error at COMMIT stays SerializationFailure with no retry (invalid)`,
+      `[TX-14] ${library}: a serialization error at every COMMIT is tried 3 more times, then stays SerializationFailure (invalid)`,
       TIMEOUT,
       async () => {
         const run = await played(library, 'commitConflict');
 
         expect(run).toMatchObject({
-          log: FAILED_COMMIT[library],
+          log: [...COMMITTED, ...COMMITTED, ...COMMITTED, ...COMMITTED],
+          waits: [100, 200, 400],
           kind: 'failure',
           name: 'SerializationFailure',
           sameCause: true,
@@ -254,7 +256,7 @@ for (const library of LIBRARIES) {
 
 describe('cli/templates-transaction: the page', () => {
   it(
-    '[TX-17] the page shows both files, explains an unknown commit with a running example, and the guide links to it',
+    '[TX-17] [regression] the page shows both files, explains an unknown commit with a running example, and the guide links to it',
     TIMEOUT,
     async () => {
       const page = await repositoryText(PAGE);
@@ -262,7 +264,7 @@ describe('cli/templates-transaction: the page', () => {
       const prose = section.replaceAll(/```[\s\S]*?```/gu, '').replaceAll(/\s+/gu, ' ');
       const example = await runExample(fences(section)[0] ?? '');
 
-      expect(fences(page).slice(0, 2)).toStrictEqual(LIBRARIES.map(textOf));
+      expect(fences(page).slice(0, 2)).toStrictEqual(await Promise.all(LIBRARIES.map(pageTextOf)));
       for (const term of ['landed', 'idempotency key', 'back', 'retr']) {
         expect(prose).toContain(term);
       }

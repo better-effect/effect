@@ -3,15 +3,14 @@ import { cleanupProjects, PIPELINE_TEST_TIMEOUT_MS } from './support/project.ts'
 import {
   LIBRARIES,
   PAGE,
+  pageTextOf,
   repositoryText,
   runSavepointExample,
-  textOf,
 } from './support/templates-transaction-fixture.ts';
 
 const TIMEOUT = Object.freeze({ timeout: PIPELINE_TEST_TIMEOUT_MS });
 const SECTIONS = [
   'Savepoints',
-  'Options',
   'Ended handles',
   'When a rollback fails',
   'Aborting while the pool is busy',
@@ -32,7 +31,7 @@ describe('cli/templates-transaction: the page of the contract', () => {
       const headings = page.split('\n').filter((line) => line.startsWith('## '));
       const section = page.split('\n## Savepoints\n')[1]?.split('\n## ')[0] ?? '';
 
-      expect(fences(page).slice(0, 2)).toStrictEqual(LIBRARIES.map(textOf));
+      expect(fences(page).slice(0, 2)).toStrictEqual(await Promise.all(LIBRARIES.map(pageTextOf)));
       expect(headings).toStrictEqual(
         expect.arrayContaining(SECTIONS.map((title) => `## ${title}`)),
       );
