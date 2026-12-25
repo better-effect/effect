@@ -10,7 +10,7 @@ import type {
 } from 'typescript';
 import { asNode, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { typeArgumentsOf } from '../../kit/type-flags.ts';
+import { isTypeParameterType, typeArgumentsOf } from '../../kit/type-flags.ts';
 import type { TypedServices } from '../../kit/typed.ts';
 import { isSignatureDeclaration } from './annotation.ts';
 
@@ -92,7 +92,7 @@ function isNameableUnion(at: Place, type: UnionType): boolean {
 function isPrintedByName(type: Type, symbol: TsSymbol): boolean {
   const target = 'target' in type ? type.target : undefined;
   return (
-    type.isTypeParameter() ||
+    isTypeParameterType(type) ||
     type.isClassOrInterface() ||
     (isTypeObject(target) && target.isClassOrInterface()) ||
     (symbol.getFlags() & SymbolFlags.Enum) !== 0
