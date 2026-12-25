@@ -25,6 +25,10 @@ function sectionOf(source: Record<string, unknown>, problems: string[]): GhBudge
     etagSaveMs: whole('etagSaveMs', 0),
     writeGapMs: whole('writeGapMs', 0),
     createsPerHour,
+    claimPercent: whole('claimPercent', 0),
+    firstPercent: whole('firstPercent', 0),
+    batchMs: whole('batchMs', 0),
+    beatGridMs: whole('beatGridMs', 0),
   };
 }
 
