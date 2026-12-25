@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt } from '@better-effect/zf-model';
+import { NO_LIMIT, attempt } from '@better-effect/zf-model';
 import type { RunRecord, StateError } from '@better-effect/zf-model';
 import { MAIN_CLEARED_CAUSE, MAIN_CONFLICT_PATH } from '@better-effect/zf-work-order';
 import { MAIN_REF, tryMerge } from '@better-effect/zf-worktrees';
@@ -9,6 +9,7 @@ import { heldOf, patchRun } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
 import { gateStateOf } from './finish-gate-input.ts';
 import { GO } from './finish-stage.ts';
+import { isKnownMark, mergeMarkOf, noteStuck, withMark } from './progress.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
 import { patchSlot } from '@better-effect/zf-state';
 
@@ -91,18 +92,27 @@ function mergedRun(run: RunRecord, sha: string): RunRecord {
   return { ...(proposal === undefined ? run : rest), mainMerge: sha };
 }
 
+function barred(a: ActInput, held: Held, mark: string | undefined): boolean {
+  if (held.run.gateRounds >= a.d.rounds.gateRounds) return true;
+  if (!isKnownMark(held.run, mark)) return false;
+  noteStuck(a.d, held.slot.slot, held.run, MAIN_CLEARED_CAUSE);
+  return true;
+}
+
 function instead(a: ActInput, held: Held, path: string): Op<Step, StateError> {
   return op<{ errors: StateError }>('main-in-run-instead-of-end')(async (ctx) => {
     const receipt = held.run.proposal;
     const head = receipt?.head ?? held.run.mainMerge;
-    if (head === undefined || held.run.gateRounds >= a.d.rounds.gateRounds) return GO;
+    const mark = a.d.rounds.gateRounds === NO_LIMIT ? mergeMarkOf(held.run) : undefined;
+    if (head === undefined || barred(a, held, mark)) return GO;
     const tried = await ctx.use(mergeTried(a, path));
     if (tried.kind === 'current') {
+      await ctx.use(patchRun(a.d, held.slot.slot, (run) => withMark(run, mark)));
       return ctx.use(followedUp(a, held, [`Your branch holds main already, at ${head}. ${GO_ON}`]));
     }
     if (tried.kind !== 'merged') return GO;
     const { sha, commits } = tried.merged;
-    await ctx.use(patchRun(a.d, held.slot.slot, (run) => mergedRun(run, sha)));
+    await ctx.use(patchRun(a.d, held.slot.slot, (run) => withMark(mergedRun(run, sha), mark)));
     const faults = await ctx.use(settledTree(a, held, { path, sha, commits }));
     const now = heldOf(a.d, held.slot.slot) ?? held;
     return ctx.use(

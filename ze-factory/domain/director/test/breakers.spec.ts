@@ -221,4 +221,37 @@ describe('breakers: unit tests generated from this BDD description: Given the co
       ]),
     ).toStrictEqual([]);
   });
+
+  it('[ADBX-22] with a count of 0 two items whose models wrote two different environment texts start no hold, and a cleared conflict with main never starts one (invalid)', () => {
+    expect(
+      byCause([
+        { cause: 'environment: the intake accepts no sha', issue: 7 },
+        { cause: 'environment: the plan-base gate checks a newer main', issue: 9 },
+      ]),
+    ).toStrictEqual([]);
+    const cleared = 'environment: the conflict with main is cleared, the next run merges main';
+    expect(
+      byCause([
+        { cause: cleared, issue: 7 },
+        { cause: cleared, issue: 9 },
+      ]),
+    ).toStrictEqual([]);
+  });
+
+  it('[ADBX-23] with a count of 0 the same environment text, or two faults of the host, on two items start the hold, also with another end between (valid, exceptional)', () => {
+    const down = 'environment: the network is down';
+    expect(
+      byCause([
+        { cause: down, issue: 7 },
+        { cause: down, issue: 9 },
+      ]),
+    ).toStrictEqual(['environment']);
+    expect(
+      byCause([
+        { cause: 'infra-fault: git status: EAGAIN', issue: 7 },
+        { cause: 'environment: x', issue: 8 },
+        { cause: 'infra-fault: git add: ENOMEM', issue: 9 },
+      ]),
+    ).toStrictEqual(['environment']);
+  });
 });

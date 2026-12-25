@@ -41,6 +41,10 @@ export function pauseMarkOf(d: Pick<FinishDeps, 'git'>, run: RunRecord): Op<stri
   );
 }
 
+export function mergeMarkOf(run: RunRecord): string {
+  return digestOf(['main-in-run', run.proposal?.head ?? NO_TREE]);
+}
+
 export function isKnownMark(run: RunRecord, mark: string | undefined): boolean {
   return mark !== undefined && run.progressMarks?.includes(mark) === true;
 }

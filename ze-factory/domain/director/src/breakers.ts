@@ -1,4 +1,10 @@
-import { environmentCountOf, environmentHoldCauseOf } from '@better-effect/zf-model';
+import {
+  INFRA_PREFIX,
+  environmentCountOf,
+  environmentHoldCauseOf,
+  isInfraCause,
+} from '@better-effect/zf-model';
+import { MAIN_CLEARED_CAUSE } from '@better-effect/zf-work-order';
 import { withinWindow } from './finish-state.ts';
 import type {
   BreakerConfig,
@@ -78,13 +84,18 @@ function topOf<K extends string>(
 
 type EnvironmentEnd = NonNullable<Counters['environmentEnds']>[number];
 
-function hitsTwoItems(ends: readonly EnvironmentEnd[]): boolean {
-  const newest = ends.at(-1);
-  if (newest === undefined) return false;
-  const cause = environmentHoldCauseOf(newest.cause);
-  return ends.some(
-    (end) => end.issue !== newest.issue && environmentHoldCauseOf(end.cause) === cause,
-  );
+function sharedCauseOf(cause: string): string {
+  const hold = environmentHoldCauseOf(cause);
+  if (hold !== 'environment') return hold;
+  return isInfraCause(cause) ? INFRA_PREFIX : cause;
+}
+
+function sharedByTwoItems(ends: readonly EnvironmentEnd[]): readonly EnvironmentEnd[] {
+  const counted = ends.filter((end) => !end.cause.startsWith(MAIN_CLEARED_CAUSE));
+  const newest = counted.at(-1);
+  if (newest === undefined) return [];
+  const same = counted.filter((end) => sharedCauseOf(end.cause) === sharedCauseOf(newest.cause));
+  return same.some((end) => end.issue !== newest.issue) ? same : [];
 }
 
 function environmentStart(input: {
@@ -95,10 +106,11 @@ function environmentStart(input: {
 }): HoldStart | undefined {
   const { windowMinutes } = input.breakers.environmentFailures;
   const count = environmentCountOf(input.breakers.environmentFailures, input.workers);
-  const recent = (input.counters.environmentEnds ?? []).filter((end) =>
+  const inWindow = (input.counters.environmentEnds ?? []).filter((end) =>
     withinWindow(end.at, input.now, windowMinutes * MINUTE_MS),
   );
-  if (count === 0 ? !hitsTwoItems(recent) : recent.length < count) return undefined;
+  const recent = count === 0 ? sharedByTwoItems(inWindow) : inWindow;
+  if (recent.length === 0 || recent.length < count) return undefined;
   const byHold = topOf(countedBy(recent, (end) => environmentHoldCauseOf(end.cause)));
   const byCause = topOf(countedBy(recent, (end) => end.cause));
   const cause: RunnerHoldCause = byHold[0]?.[0] ?? 'environment';
