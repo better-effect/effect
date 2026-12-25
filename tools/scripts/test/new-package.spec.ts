@@ -144,6 +144,7 @@ describe('new-package', () => {
       'project.json',
       'tsconfig.json',
       'tsconfig.lib.json',
+      'tsconfig.dts.json',
       'tsconfig.spec.json',
       'rslib.config.ts',
       'rstest.config.ts',
@@ -151,6 +152,25 @@ describe('new-package', () => {
       'README.md',
     ].map((file) => `packages/core/${file}`);
     expect(rendered.map((file) => file.path).toSorted()).toStrictEqual([...expected].toSorted());
+  });
+
+  it('[NP-30] each kind of new package builds its declarations with a config that has no build info file', () => {
+    const rendered = [
+      ['core', render()],
+      ['package', render({ name: 'demo', kind: 'package' })],
+      ['plugin', render({ name: '@better-effect/lint', kind: 'plugin' })],
+      ['kit', renderKit()],
+    ] as const;
+    for (const [kind, files] of rendered) {
+      expect(files.has('tsconfig.dts.json'), kind).toBe(true);
+      expect(json(files, 'tsconfig.dts.json'), kind).toStrictEqual({
+        extends: './tsconfig.lib.json',
+        compilerOptions: { composite: false, tsBuildInfoFile: null, customConditions: [] },
+      });
+      expect(fileText(files, 'rslib.config.ts'), kind).toContain(
+        "tsconfigPath: './tsconfig.dts.json'",
+      );
+    }
   });
 
   it('[NP-02] library manifests are ESM, side-effect free and scoped', () => {

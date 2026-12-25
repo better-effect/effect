@@ -1,0 +1,72 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "out-tsc/lib",
+    "tsBuildInfoFile": "out-tsc/lib/tsconfig.lib.tsbuildinfo",
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts"],
+  "references": [
+    {
+      "path": "../worktrees/tsconfig.lib.json"
+    },
+    {
+      "path": "../work-order/tsconfig.lib.json"
+    },
+    {
+      "path": "../state/tsconfig.lib.json"
+    },
+    {
+      "path": "../sessions/tsconfig.lib.json"
+    },
+    {
+      "path": "../../contracts/session-host/tsconfig.lib.json"
+    },
+    {
+      "path": "../process-rules/tsconfig.lib.json"
+    },
+    {
+      "path": "../../contracts/ports/tsconfig.lib.json"
+    },
+    {
+      "path": "../../contracts/model/tsconfig.lib.json"
+    },
+    {
+      "path": "../jobs/tsconfig.lib.json"
+    },
+    {
+      "path": "../heavy-queue/tsconfig.lib.json"
+    },
+    {
+      "path": "../../contracts/harness/tsconfig.lib.json"
+    },
+    {
+      "path": "../gates/tsconfig.lib.json"
+    },
+    {
+      "path": "../eligibility/tsconfig.lib.json"
+    },
+    {
+      "path": "../effects/tsconfig.lib.json"
+    },
+    {
+      "path": "../claims/tsconfig.lib.json"
+    },
+    {
+      "path": "../../support/pick/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../packages/tools/io/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../packages/kernel/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../packages/core/tsconfig.lib.json"
+    },
+    {
+      "path": "../../support/testkit/tsconfig.lib.json"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { existsSync, renameSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import {
@@ -102,6 +103,30 @@ describe('[changed-lint] the full rule set on the changed files', () => {
       }
       for (const result of thrown) expect(result.stderr).toContain('config boom');
       expect([silent.status, loud.status]).toStrictEqual([2, 3]);
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-28] a guest run lints another worktree with the config of this repository and the named git folder, and loads no config, plugin or git config of that worktree',
+    () => {
+      const fixture = changed({ [MEMO]: FINDING }, "throw new Error('config boom');\n");
+      const gitDir = path.join(fixture.folder, 'pinned');
+      const marker = path.join(fixture.folder, 'monitor-ran');
+      renameSync(path.join(fixture.root, '.git'), gitDir);
+      fixtureGit(fixture.root, ['init', '--quiet'], fixture.environment);
+      fixtureGit(
+        fixture.root,
+        ['config', 'core.fsmonitor', `touch '${marker}'; false`],
+        fixture.environment,
+      );
+      const result = run(fixture, '--guest-git-dir', gitDir);
+      expect(pathsOf(expectFindings(result, 1))).toStrictEqual([MEMO]);
+      expect(result.stderr).not.toContain('config boom');
+      expect(existsSync(marker)).toBe(false);
+      const bare = run(fixture, '--guest-git-dir');
+      expect(bare.stderr).toMatch(/usage.*--guest-git-dir/i);
+      expect(bare.status).toBe(2);
     },
     PROCESS_TIMEOUT_MS,
   );

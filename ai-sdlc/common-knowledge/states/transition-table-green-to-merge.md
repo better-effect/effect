@@ -8,7 +8,7 @@
   - From: green.
   - Entry: `in-green-by-kind-of-plan` "a finished test repair cannot be pushed" and "the plan is a test repair without implementation files".
   - Inputs: the newest <fact>tracker.markers:tests-ready</fact> marker and its `sha=`.
-  - Guards: the repair cannot be pushed only because of conflicts in implementation files. The clone of the run holds the commit that the tests-ready marker names. When it does not, the row ends with no event: release with the reason `blocked`.
+  - Guards: the repair cannot be pushed only because of conflicts in implementation files. The clone of the run holds the commit that the tests-ready marker names. When it does not, the row ends with no event: release with the reason `blocked`, with the effect `add-label` of the label <fact>tracker.labels:waiting-on-a-person</fact> as its record.
   - Event: <fact>tracker.markers:tests-carried</fact>.
   - To: red review.
   - After: the test commits are on the branch unchanged.
@@ -16,7 +16,7 @@
   - From: green.
   - Entry: `in-green` "conflict" when no frozen path conflicts, "a verdict that requests changes", and "failed check, not ready, queue ejected, merge check failed or merge withdrawn". `in-green-by-kind-of-plan` "the plan is a test repair without implementation files" and "Otherwise". The task that checks a change in green, at its last step.
   - Inputs: the frozen evidence when the history holds a <fact>tracker.markers:tests-ready</fact> marker. The head of the PR.
-  - Guards: the change is pushed, or an adopted PR already does what the plan says. All spec cases pass, and no stub is left. The preflight passes on the head that the row hands off. No frozen path differs from the frozen commit. The PR is within <fact>limits:pr-size</fact>. Each critical finding has an answer. The PR is ready, not a draft.
+  - Guards: the change is pushed, or an adopted PR already does what the plan says. All spec cases pass, and no stub is left. The local gates pass on the head that the row hands off. The preflight of CI on the pushed head is the heavy gate. A red CI sends the item back to green. No frozen path differs from the frozen commit. The PR is within <fact>limits:pr-size</fact>. Each critical finding has an answer. The PR is ready, not a draft.
   - Event: <fact>tracker.markers:implementation-ready</fact>, with the head sha.
   - To: code review.
   - After: the release comes before the swap, with the reason `handoff`. The worktree is removed.
@@ -89,7 +89,7 @@ The rows of code review are in the order of the route. The first row whose guard
   - After: the verdict status of the head is pending. The round does not count as a new review round.
 - `code-changes`: code review to green.
   - From: code review.
-  - Entry: `after-a-verdict` "the verdict has an unresolved decision finding" and "no critical finding is disputed or repeated", after a code verdict.
+  - Entry: `after-a-verdict` "the verdict has an unresolved decision finding" and "no critical finding is disputed or repeated", after a code verdict. `after-a-verdict` "Otherwise", after the decision issues of the disputed findings.
   - Guards: at least one critical finding, and its fix is no plan gap.
   - Event: <fact>tracker.markers:verdict-changes-requested</fact> on the PR.
   - To: green.
@@ -102,7 +102,7 @@ The rows of merge are in the order of the route. A new head wins over every othe
 - `merge-new-head`: merge to code review.
   - From: merge.
   - Entry: `in-merge` "the head is not the approved commit".
-  - Inputs: the head sha from <action>tracker:queue-state</action>, and the `sha=` of the newest approving code verdict.
+  - Inputs: the head sha from `inputs/queue-state.json`, and the `sha=` of the newest approving code verdict.
   - Guards: the head is not the approved commit. A queue entry or an ejection does not change this.
   - Event: <fact>tracker.markers:merge-withdrawn</fact>, with the new commit.
   - To: code review.
@@ -129,12 +129,18 @@ The rows of merge are in the order of the route. A new head wins over every othe
 - `merge-queue`: merge to merge, queued.
   - From: merge.
   - Entry: `in-merge` "Otherwise".
-  - Inputs: the approved sha, the head sha and the queue entry, from <action>tracker:queue-state</action>.
+  - Inputs: the approved sha, the head sha and the queue entry, from `inputs/queue-state.json`.
   - Guards: the head is the approved commit. The PR is merge-ready. The issue waits on no person and holds no <fact>tracker.labels:system-change</fact> label.
   - Event: <fact>tracker.markers:queued</fact>, with the approved head.
   - To: merge.
   - After: the queue entry is set for the approved head. The release reason is `waiting`.
-  - Recovery: after a lost response of the queue request, read <action>tracker:queue-state</action> before any second request. The entry is set and the head is the approved commit: the queue step is done. Post the queued marker when it is missing, and go on. No entry, the head is the approved commit, and no add to the queue after the attempt start: request again within the budget. The head is another commit: do not queue again. Start the merge route again at its first line, so that `merge-new-head` decides.
+  - Recovery: after a lost response of the queue request, the runner reads the queue state back before any second request (`inputs/queue-state.json` shows it in the next order). The entry is set and the head is the approved commit: the queue step is done. Post the queued marker when it is missing, and go on. No entry, the head is the approved commit, and no add to the queue after the attempt start: request again within the budget. The head is another commit: do not queue again. Start the merge route again at its first line, so that `merge-new-head` decides.
+- `merge-owner`: merge to merge, kept for a person.
+  - From: merge.
+  - Entry: `queue-a-merge` "the decision keeps the merge for a person".
+  - Event: <fact>tracker.markers:ready-for-owner-merge</fact>, with the approved head and the decision.
+  - To: merge.
+  - After: the issue holds <fact>tracker.labels:waiting-on-a-person</fact>, and the release reason is `waiting`.
 - `merge-done`: merge to closed.
   - From: merge.
   - Entry: the merge queue. No route line: the line "the PR is merged, or it is in the merge queue" only releases.
@@ -168,13 +174,6 @@ The rows of merge are in the order of the route. A new head wins over every othe
   - Entry: as `review-plan-gap`, when only a new verdict of an earlier review can fix the finding.
   - Event: <fact>tracker.markers:verdict-changes-requested</fact>.
   - To: the label of that earlier review, for example plan review.
-- `review-dispute-question`: a review state to a decision.
-  - From: plan review, red review, code review.
-  - Entry: `after-a-verdict` "Otherwise".
-  - Guards: the round is at or after <fact>limits:dispute-round</fact>. The author disputed a critical finding, or it repeats.
-  - Event: <fact>tracker.markers:verdict-changes-requested</fact>.
-  - To: the route names no swap.
-  - After: one decision issue for each such finding blocks the item.
 - `broken-pr-return`: plan review to plan, or red review to red.
   - From: plan, plan review, red review.
   - Entry: the sweep step that returns a broken PR before code review.

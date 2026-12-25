@@ -1,0 +1,120 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "out-tsc/lib",
+    "tsBuildInfoFile": "out-tsc/lib/tsconfig.lib.tsbuildinfo",
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts"],
+  "references": [
+    {
+      "path": "../../domain/worktrees/tsconfig.lib.json"
+    },
+    {
+      "path": "../../domain/work-order/tsconfig.lib.json"
+    },
+    {
+      "path": "../../adapters/tracker-github/tsconfig.lib.json"
+    },
+    {
+      "path": "../../domain/state/tsconfig.lib.json"
+    },
+    {
+      "path": "../../domain/sessions/tsconfig.lib.json"
+    },
+    {
+      "path": "../../adapters/session-host-herdr/tsconfig.lib.json"
+    },
+    {
+      "path": "../../contracts/session-host/tsconfig.lib.json"
+    },
+    {
+      "path": "../../domain/run-report/tsconfig.lib.json"
+    },
+    {
+      "path": "../registry/tsconfig.lib.json"
+    },
+    {
+      "path": "../../domain/process-rules/tsconfig.lib.json"
+    },
+    {
+      "path": "../../support/pricing/tsconfig.lib.json"
+    },
+    {
+      "path": "../../contracts/ports/tsconfig.lib.json"
+    },
+    {
+      "path": "../../adapters/otel-setup/tsconfig.lib.json"
+    },
+    {
+      "path": "../../contracts/model/tsconfig.lib.json"
+    },
+    {
+      "path": "../../domain/jobs/tsconfig.lib.json"
+    },
+    {
+      "path": "../../adapters/host-node/tsconfig.lib.json"
+    },
+    {
+      "path": "../../harnesses/opencode/tsconfig.lib.json"
+    },
+    {
+      "path": "../../harnesses/grok/tsconfig.lib.json"
+    },
+    {
+      "path": "../../contracts/harness/tsconfig.lib.json"
+    },
+    {
+      "path": "../../harnesses/codex/tsconfig.lib.json"
+    },
+    {
+      "path": "../../harnesses/claude/tsconfig.lib.json"
+    },
+    {
+      "path": "../../adapters/git/tsconfig.lib.json"
+    },
+    {
+      "path": "../../domain/gates/tsconfig.lib.json"
+    },
+    {
+      "path": "../../domain/eligibility/tsconfig.lib.json"
+    },
+    {
+      "path": "../../domain/effects/tsconfig.lib.json"
+    },
+    {
+      "path": "../../domain/director/tsconfig.lib.json"
+    },
+    {
+      "path": "../../domain/claims/tsconfig.lib.json"
+    },
+    {
+      "path": "../worker-report/tsconfig.lib.json"
+    },
+    {
+      "path": "../../support/pick/tsconfig.lib.json"
+    },
+    {
+      "path": "../../adapters/telemetry/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../packages/tools/io/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../packages/kernel/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../packages/core/tsconfig.lib.json"
+    },
+    {
+      "path": "../../support/testkit/tsconfig.lib.json"
+    },
+    {
+      "path": "../../domain/heavy-queue/tsconfig.lib.json"
+    },
+    {
+      "path": "../../support/process-docs/tsconfig.lib.json"
+    }
+  ]
+}
