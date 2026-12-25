@@ -205,13 +205,9 @@
   },
   "warmStart": { "enabled": true, "harnesses": ["claude", "grok"], "reviewTrees": true },
   "profiles": { "harnesses": [] },
-  "decide": {
-    "excludedModels": ["haiku"],
-    "questionsToQuorum": true,
-    "unstaffedMinutes": 30,
-    "checkAsker": true
-  },
+  "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true, "unstaffedMinutes": 30 },
   "claimWalk": { "freshReads": 40, "queueWaitMinutes": 5 },
+  "claimWalk": { "freshReads": 40, "queueWaitMinutes": 5, "findPull": true },
   "finishTail": { "detach": true, "scratches": true },
   "finish": { "holdSlot": false, "poolSize": 6 },
   "detachedJobs": { "enabled": true },
