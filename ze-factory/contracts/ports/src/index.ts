@@ -34,6 +34,7 @@ export type { OwnerProof, OwnerStanding } from './owner-proof.ts';
 export type {
   CiJob,
   CiRun,
+  CiRunReads,
   CiRunsPort,
   CiStep,
   GateAnswer,
