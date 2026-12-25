@@ -2,6 +2,7 @@ export interface FaultsConfig {
   readonly retryWaitsSeconds: readonly number[];
   readonly requeues: number;
   readonly requeueSeconds: number;
+  readonly requeueUntilRepeat?: boolean;
   readonly generateTries?: number;
   readonly keepMainOutputs?: boolean;
 }

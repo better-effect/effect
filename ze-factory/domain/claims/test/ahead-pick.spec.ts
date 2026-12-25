@@ -192,7 +192,7 @@ describe('ahead pick: unit tests generated from this BDD description: Given a ca
     expect(await numbersOf(r)).toStrictEqual([7]);
   });
 
-  it('[ADAK-09] with the WIP limits off a red of a higher priority is not sorted behind a page of greens by the copy of the limits in the pick tool (valid, invalid)', async () => {
+  it('[ADAK-09] with no WIP line in the file a red of a higher priority is not sorted behind a page of greens by the copy of the limits in the pick tool (valid, invalid)', async () => {
     const greens = Array.from({ length: 25 }, (_, index) => 100 + index);
     const board = {
       numbers: [...greens, 7],
@@ -203,7 +203,7 @@ describe('ahead pick: unit tests generated from this BDD description: Given a ca
     };
     const off = candidateRig({
       ...board,
-      limitsText: '- `wip-plan`: off. x\n- `wip-code`: off. x\n',
+      limitsText: '- `claim-parallel`: 1. x\n',
     });
     expect((await numbersOf(off))[0]).toBe(7);
     expect(await numbersOf(candidateRig(board))).not.toContain(7);

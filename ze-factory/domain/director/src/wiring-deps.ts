@@ -193,10 +193,12 @@ export function recoverPortsOf(c: WiringContext, session: SessionDeps): RecoverP
 function flowPortsOf({
   flow,
   stall,
-}: WiringContext['plan']['config']): Pick<CandidatePorts, 'flow' | 'stall'> {
+  stageViews,
+}: WiringContext['plan']['config']): Pick<CandidatePorts, 'flow' | 'stall' | 'stageViews'> {
   return {
     ...(flow === undefined ? {} : { flow }),
     ...(stall === undefined ? {} : { stall }),
+    ...(stageViews === undefined ? {} : { stageViews }),
   };
 }
 
@@ -277,6 +279,8 @@ export function runFilesFor(c: WiringContext): RunFiles {
 interface RunPatch {
   readonly worktree?: WorktreeRecord;
   readonly rounds?: number;
+  readonly progressMarks?: readonly string[];
+  readonly inputRepeated?: boolean;
 }
 
 function patchOf(c: WiringContext, slot: string): (patch: RunPatch) => Op<void, StateError> {
@@ -291,6 +295,12 @@ function patchOf(c: WiringContext, slot: string): (patch: RunPatch) => Op<void, 
                 ...record.run,
                 ...(patch.worktree === undefined ? {} : { worktree: patch.worktree }),
                 ...(patch.rounds === undefined ? {} : { rounds: patch.rounds }),
+                ...(patch.progressMarks === undefined
+                  ? {}
+                  : {
+                      progressMarks: patch.progressMarks,
+                      inputRepeated: patch.inputRepeated === true,
+                    }),
               },
       })),
       () => undefined,

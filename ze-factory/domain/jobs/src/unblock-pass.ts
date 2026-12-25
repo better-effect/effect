@@ -102,11 +102,12 @@ function takeRoots(
 ): Op<{ readonly taken: number; readonly left: readonly LeftRoot[] }> {
   return op('unblock-take-roots')(async (ctx) => {
     const left: LeftRoot[] = [];
+    const most = perPass === 0 ? Number.POSITIVE_INFINITY : perPass;
     let taken = 0;
     let stopped = false;
     for (const [at, { issue, holds }] of chosen.entries()) {
       const { number } = issue;
-      if (stopped || taken >= perPass || at >= perPass * ATTEMPT_FACTOR) {
+      if (stopped || taken >= most || at >= most * ATTEMPT_FACTOR) {
         left.push({ issue: number, why: stopped ? 'pass-stopped' : 'pass-full' });
         continue;
       }

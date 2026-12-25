@@ -814,7 +814,7 @@ describe('candidates: unit tests generated from this BDD description: Given the 
   it('[ADCA-23] an invalid limit holds the line, names the key in an event, and the line is still taken when alone', async () => {
     const r = candidateRig({
       issues: [redIssue(7, ['stage:plan'])],
-      limitsText: '- `wip-code`: 10. x\n',
+      limitsText: '- `wip-plan`: many. x\n- `wip-code`: 10. x\n',
     });
     const result = await tick(r);
     expect(result.claimed).toHaveLength(1);
@@ -917,7 +917,7 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     };
     const wip = {
       'wip-plan': limitOf('- `wip-plan`: 2. x', 'wip-plan'),
-      'wip-code': limitOf('', 'wip-code'),
+      'wip-code': limitOf('- `wip-code`: many. x', 'wip-code'),
     };
     expect(holdOf(line({ state: 'plan' }), board, wip)).toMatchObject({
       kind: 'held',

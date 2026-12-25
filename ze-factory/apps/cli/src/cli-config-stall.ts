@@ -42,7 +42,7 @@ function unblockIn(
     problems.push(name);
     return {};
   }
-  const perPass = { name, key: 'perPass', min: 1 };
+  const perPass = { name, key: 'perPass', min: 0 };
   return {
     unblock: {
       enabled: flagOf(block, { name, key: 'enabled' }, problems),

@@ -15,7 +15,7 @@ import { noteStall, watchRuns } from './flow-stall.ts';
 import { serveSlot, setPickTime } from './serve-slot.ts';
 import type { Shared } from './candidate-walk.ts';
 import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
-import { clampCooldowns } from '@better-effect/zf-model';
+import { DEFAULT_STAGE_VIEWS, clampCooldowns } from '@better-effect/zf-model';
 import { claimParallelOf } from './claim-parallel.ts';
 import { resolvePending } from './recover.ts';
 import { servePool } from './serve-pool.ts';
@@ -25,6 +25,7 @@ import {
   STAGE_BUSY_CAP,
   STAGE_BUSY_LIMIT_MS,
   STAGE_REBUILD_EVERY_MS,
+  STAGE_REBUILD_LIMIT_MS,
 } from './stage-rebuild.ts';
 import type { Claimed, ClaimTick } from './claim-types.ts';
 
@@ -85,6 +86,10 @@ function clampTick(ports: CandidatePorts, now: number): Op<void, StateError> {
     if (JSON.stringify(after) === JSON.stringify(before)) return;
     await ctx.use(ports.state.update((state) => ({ ...state, cooldowns: after })));
   });
+}
+
+function rebuildCapOf({ stageViews = DEFAULT_STAGE_VIEWS }: CandidatePorts): number {
+  return stageViews.perPass === 0 ? Number.POSITIVE_INFINITY : stageViews.perPass;
 }
 
 function timedRebuild(ports: CandidatePorts, now: number): Op<void, StateError> {
@@ -244,7 +249,7 @@ function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateE
       noteStall(ports, shared);
       await ctx.use(
         tick.claimed.length === 0
-          ? rebuildStageViews(ports, shared.board)
+          ? rebuildStageViews(ports, shared.board, STAGE_REBUILD_LIMIT_MS, rebuildCapOf(ports))
           : rebuildStageViews(ports, shared.board, STAGE_BUSY_LIMIT_MS, STAGE_BUSY_CAP),
       );
     }

@@ -1,6 +1,6 @@
 import { DEFAULT_STALL } from '@better-effect/zf-model';
 import type { SlotRecord } from '@better-effect/zf-model';
-import { cooldownSkip } from './candidate-order.ts';
+import { cooldownSkip, windowOf } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
 import type { Shared } from './candidate-walk.ts';
 import { atMaxPrs, prCountOf } from './flow-cap.ts';
@@ -77,7 +77,7 @@ export function noteStall(ports: CandidatePorts, shared: Shared): void {
   }
   if (now - stall.idleSince < afterMinutes * MS_PER_MINUTE) return;
   const state = ports.state.get();
-  const window = { now, ms: ports.limits.itemFailureWindow };
+  const window = windowOf(ports.limits, now);
   const { issues, reasons, roots } = flowChainOf({
     board,
     blockers: (issue) => details.knownBlockers?.(issue),

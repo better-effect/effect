@@ -45,6 +45,7 @@ import { gateJudgeIn } from './cli-config-gate-judge.ts';
 import { warmStartIn } from './cli-config-warm.ts';
 import { profilesIn } from './cli-config-profiles.ts';
 import { detachedJobsIn } from './cli-config-detached.ts';
+import { stageViewsIn } from './cli-config-stage-views.ts';
 import { claimWalkIn } from './cli-config-claim-walk.ts';
 import { finishPoolIn } from './cli-config-finish.ts';
 import { gateExecutorIn } from './cli-config-gate-executor.ts';
@@ -272,6 +273,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...profilesIn(root, problems),
     decide: decideOf(root, problems),
     ...claimWalkIn(root, problems),
+    ...stageViewsIn(root, problems),
     ...finishTailIn(root, problems),
     ...finishPoolIn(root, problems),
     ...faultsIn(root, problems),

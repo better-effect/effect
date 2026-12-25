@@ -76,6 +76,17 @@ function topOf<K extends string>(
   });
 }
 
+type EnvironmentEnd = NonNullable<Counters['environmentEnds']>[number];
+
+function hitsTwoItems(ends: readonly EnvironmentEnd[]): boolean {
+  const newest = ends.at(-1);
+  if (newest === undefined) return false;
+  const cause = environmentHoldCauseOf(newest.cause);
+  return ends.some(
+    (end) => end.issue !== newest.issue && environmentHoldCauseOf(end.cause) === cause,
+  );
+}
+
 function environmentStart(input: {
   readonly counters: Counters;
   readonly now: number;
@@ -87,7 +98,7 @@ function environmentStart(input: {
   const recent = (input.counters.environmentEnds ?? []).filter((end) =>
     withinWindow(end.at, input.now, windowMinutes * MINUTE_MS),
   );
-  if (recent.length < count) return undefined;
+  if (count === 0 ? !hitsTwoItems(recent) : recent.length < count) return undefined;
   const byHold = topOf(countedBy(recent, (end) => environmentHoldCauseOf(end.cause)));
   const byCause = topOf(countedBy(recent, (end) => end.cause));
   const cause: RunnerHoldCause = byHold[0]?.[0] ?? 'environment';

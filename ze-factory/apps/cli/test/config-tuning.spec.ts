@@ -137,7 +137,7 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     expect(problemOf({ breakers: { holdBaseSeconds: 'x' } })).toBe(
       invalidText('breakers.holdBaseSeconds'),
     );
-    expect(problemOf({ breakers: { environmentFailures: { count: 0 } } })).toBe(
+    expect(problemOf({ breakers: { environmentFailures: { count: -1 } } })).toBe(
       invalidText('breakers.environmentFailures.count'),
     );
     expect(problemOf({ breakers: { environmentFailures: 3 } })).toBe(

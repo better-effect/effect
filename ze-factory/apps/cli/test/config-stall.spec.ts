@@ -43,6 +43,9 @@ describe('config key stall: unit tests generated from this BDD description: Give
       ...base,
       unblock: { enabled: false, perPass: 5 },
     });
+    expect(stallOf({ stall: { unblock: { perPass: 0 } } })).toMatchObject({
+      unblock: { perPass: 0 },
+    });
     expect(stallOf({ stall: { unblock: { enabled: true, perPass: 2 } } })).toStrictEqual({
       ...base,
       unblock: { enabled: true, perPass: 2 },
@@ -55,7 +58,7 @@ describe('config key stall: unit tests generated from this BDD description: Give
       ['stall.rootsFirst', { rootsFirst: 'yes' }],
       ['stall.unblock', { unblock: true }],
       ['stall.unblock.enabled', { unblock: { enabled: 1 } }],
-      ['stall.unblock.perPass', { unblock: { perPass: 0 } }],
+      ['stall.unblock.perPass', { unblock: { perPass: -1 } }],
       ['stall.unblock.perPass', { unblock: { perPass: '5' } }],
     ];
     for (const [name, stall] of wrong) {

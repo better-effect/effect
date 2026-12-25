@@ -2,7 +2,14 @@ import type { Op } from '@better-effect/kernel';
 import type { BoardSource, MergeQueuePort } from '@better-effect/zf-ports';
 import type { Deferral } from './candidate-check.ts';
 import type { VendorPolicy } from '@better-effect/zf-eligibility';
-import type { FlowConfig, Limits, SeatLine, SkipCode, StallConfig } from '@better-effect/zf-model';
+import type {
+  FlowConfig,
+  Limits,
+  SeatLine,
+  SkipCode,
+  StageViewsConfig,
+  StallConfig,
+} from '@better-effect/zf-model';
 import type { MainHeadMemory } from './claim-types.ts';
 import type { PendingPorts } from './recover.ts';
 import type { QueuedWait } from './candidate-queued.ts';
@@ -60,6 +67,7 @@ export interface CandidatePorts extends PendingPorts {
   readonly unstaffedMinutes?: number;
   readonly flow?: FlowConfig;
   readonly stall?: StallConfig;
+  readonly stageViews?: StageViewsConfig;
   readonly freshReads?: number;
   readonly mergeQueue?: Pick<MergeQueuePort, 'queueState'>;
   readonly queueWaitMs?: number;

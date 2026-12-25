@@ -159,6 +159,7 @@ export interface FinishDeps extends Omit<
   readonly windows: {
     readonly runnerWindowMs: number;
     readonly environmentWindowMs: number;
+    readonly environmentByCause?: boolean;
   };
 }
 export interface Ending {

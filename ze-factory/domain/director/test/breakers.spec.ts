@@ -180,4 +180,45 @@ describe('breakers: unit tests generated from this BDD description: Given the co
     expect(countersCleared(plain, starts)).toStrictEqual({ runs: 0, prsOpened: 0, failedAt: [] });
     expect(countersCleared(plain, [])).toStrictEqual(plain);
   });
+
+  const byCause = (list: readonly { readonly cause: string; readonly issue: number }[]) =>
+    breakerHolds({
+      state: sampleState({
+        slots: [sampleSlot()],
+        counters: {
+          runs: 0,
+          prsOpened: 0,
+          failedAt: [],
+          environmentEnds: list.map((end, index) => ({ at: ago(list.length - index), ...end })),
+        },
+      }),
+      now: NOW,
+      limits: sampleLimits(),
+      breakers: {
+        ...BREAKERS,
+        environmentFailures: { ...BREAKERS.environmentFailures, count: 0 },
+      },
+    }).map((start) => start.cause);
+
+  it('[ADBX-20] with a count of 0 one environment cause on two items starts the hold of that cause (valid)', () => {
+    expect(
+      byCause([
+        { cause: 'outage', issue: 7 },
+        { cause: 'outage', issue: 9 },
+      ]),
+    ).toStrictEqual(['tracker-down']);
+  });
+
+  it('[ADBX-21] with a count of 0 one item that fails again and again, or two items with two causes, start no hold (invalid, exceptional)', () => {
+    expect(byCause([])).toStrictEqual([]);
+    expect(byCause(Array.from({ length: 9 }, () => ({ cause: 'outage', issue: 7 })))).toStrictEqual(
+      [],
+    );
+    expect(
+      byCause([
+        { cause: 'outage', issue: 7 },
+        { cause: 'died', issue: 9 },
+      ]),
+    ).toStrictEqual([]);
+  });
 });

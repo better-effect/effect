@@ -16,15 +16,7 @@ export type {
 } from './stage-copy.ts';
 export { knowledgeOfPlan } from './knowledge.ts';
 export type { KnowledgeFiles } from './knowledge.ts';
-export {
-  DEFAULT_RETRY,
-  NO_LIMIT,
-  flowLimitOf,
-  intakeOf,
-  limitCountOf,
-  limitOf,
-  limitsOf,
-} from './limits.ts';
+export { DEFAULT_RETRY, flowLimitOf, intakeOf, limitCountOf, limitOf, limitsOf } from './limits.ts';
 export type { IntakeLimits, LimitRead } from './limits.ts';
 export {
   ALWAYS_MARKERS,

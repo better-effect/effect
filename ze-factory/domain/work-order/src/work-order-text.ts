@@ -1,6 +1,7 @@
 import { preparedText } from './prepare-steps.ts';
 import { CHANGE_HANDOFF_LINE, CODE_CHANGE_TEXT } from './change-handoff-text.ts';
 import { workflowCheck, isWorkflow, STAGES } from '@better-effect/tools-pick';
+import { NO_LIMIT } from '@better-effect/zf-model';
 import type { OrderInput, WorkOrder } from '@better-effect/zf-model';
 import { failedChecksText } from './failed-checks.ts';
 import { GATE_LOG_INDEX } from './gate-log-inputs.ts';
@@ -142,15 +143,29 @@ const CI_NOTES: Readonly<Record<string, string>> = Object.freeze({
     ' The gate lint-types runs the lint, the type check, changed-lint and the format check. The preflight runs in CI on the pushed head, not in the runner. A red CI sends the item back to green.',
 });
 
+const SAME_STATE =
+  'the same failure on an unchanged worktree ends the run, so change the tree or end with `blocked`.';
+const SAME_INPUTS =
+  'Two rounds in a row that ask only for inputs that you already have, with no change in them, end the run.';
+
 function followUpLine(order: WorkOrder): string {
-  const max = String(order.limits.gateRounds);
-  const intake = String(order.limits.inputRounds);
+  const { gateRounds, inputRounds } = order.limits;
+  const byProgress = 'as long as your run makes progress';
+  const max =
+    gateRounds === NO_LIMIT ? byProgress : `at most ${String(gateRounds)} times in one run`;
+  const shared =
+    gateRounds === NO_LIMIT
+      ? `They come ${byProgress}: ${SAME_STATE}`
+      : `These share at most ${String(gateRounds)} follow-ups in one run.`;
   const names = GATE_NAMES[order.state];
   const ci = CI_NOTES[order.state] ?? '';
-  const file = `A wrong result file has its own budget: at most ${intake} follow-ups in one run, which use up no round of the others.`;
+  const file =
+    inputRounds === NO_LIMIT
+      ? `A wrong result file comes back in the same way. ${SAME_INPUTS}`
+      : `A wrong result file has its own budget: at most ${String(inputRounds)} follow-ups in one run, which use up no round of the others.`;
   return names === undefined
-    ? `- A refused effect comes back to you as a follow-up, at most ${max} times in one run. ${file}`
-    : `- After your result the agent-director runs the gates of ${order.state}: ${names}. A failed gate or a refused effect comes back to you as a follow-up. These share at most ${max} follow-ups in one run.${ci} ${file}`;
+    ? `- A refused effect comes back to you as a follow-up, ${max}.${gateRounds === NO_LIMIT ? ` ${SAME_STATE.slice(0, 1).toUpperCase()}${SAME_STATE.slice(1)}` : ''} ${file}`
+    : `- After your result the agent-director runs the gates of ${order.state}: ${names}. A failed gate or a refused effect comes back to you as a follow-up. ${shared}${ci} ${file}`;
 }
 
 function mainLine(order: WorkOrder): readonly string[] {

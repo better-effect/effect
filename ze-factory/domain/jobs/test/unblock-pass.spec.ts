@@ -166,6 +166,19 @@ describe('unblock pass: unit tests generated from this BDD description: Given a 
     ]);
   });
 
+  it('[UBP-20] a perPass of 0 is no cap: one pass takes every root (exceptional)', async () => {
+    const roots = Array.from({ length: 12 }, (_, at) => 20 + at);
+    const w = world({
+      ...Object.fromEntries(
+        roots.map((root, at) => [100 + at, { labels: GREEN, by: [root], pull: true }]),
+      ),
+      ...Object.fromEntries(roots.map((root) => [root, { labels: P2 }])),
+    });
+    await w.pass(0);
+    expect(w.writes()).toHaveLength(12);
+    expect(w.told('unblock-pass')).toMatchObject([{ taken: 12, left: [] }]);
+  });
+
   it('[UBP-04] a root with a claim, an own PR, release work, a person who builds it or an excluded label gets no write, and a root that blocks no issue with a PR is not seen (invalid)', async () => {
     const w = world(
       {

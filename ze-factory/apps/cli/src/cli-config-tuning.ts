@@ -46,7 +46,7 @@ export function fractionIn(source: unknown, key: string, fallback: number): numb
 const SELF_UPDATE_STOPS: readonly SelfUpdateStop[] = Object.freeze(['resume', 'drain']);
 
 interface Section {
-  readonly whole: (key: string, fallback: number) => number;
+  readonly whole: (key: string, fallback: number, min?: number) => number;
   readonly flag: (key: string, fallback: boolean) => boolean;
   readonly word: <W extends string>(key: string, words: readonly W[], fallback: W) => W;
   readonly part: (key: string) => Section;
@@ -55,8 +55,8 @@ interface Section {
 function sectionOf(source: unknown, path: string, problems: string[]): Section {
   const named = (key: string): string => (path === '' ? key : `${path}.${key}`);
   return {
-    whole: (key, fallback) => {
-      const found = wholeIn(source, key, fallback);
+    whole: (key, fallback, min) => {
+      const found = wholeIn(source, key, fallback, min);
       if (found === undefined) problems.push(named(key));
       return found ?? fallback;
     },
@@ -85,7 +85,7 @@ function breakersOf(at: Section): BreakerConfig {
   const failures = at.part('environmentFailures');
   return {
     environmentFailures: {
-      count: failures.whole('count', was.environmentFailures.count),
+      count: failures.whole('count', was.environmentFailures.count, 0),
       windowMinutes: failures.whole('windowMinutes', was.environmentFailures.windowMinutes),
       scaleWithWorkers: failures.flag(
         'scaleWithWorkers',

@@ -49,6 +49,16 @@ describe('config key faults: unit tests generated from this BDD description: Giv
     });
   });
 
+  it('[CFFL-07] requeueUntilRepeat is kept as written, is absent with no value, and is refused by its name when it is no boolean (valid, invalid, exceptional)', () => {
+    expect(faultsOf({ faults: { requeueUntilRepeat: true } })).toMatchObject({
+      requeueUntilRepeat: true,
+    });
+    expect(faultsOf({ faults: {} })).not.toHaveProperty('requeueUntilRepeat', true);
+    expect(faultsOf({ faults: { requeueUntilRepeat: 'yes' } })).toBe(
+      'the config file has no valid faults.requeueUntilRepeat',
+    );
+  });
+
   it('[CFFL-05] the flag keepMainOutputs is off with no value, is kept as written, and is refused by its name when it is no boolean (valid, invalid)', () => {
     expect(faultsOf({ faults: {} })).toMatchObject({ keepMainOutputs: false });
     expect(faultsOf({ faults: { keepMainOutputs: true } })).toMatchObject({

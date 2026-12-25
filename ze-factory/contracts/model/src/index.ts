@@ -236,6 +236,7 @@ export {
   CORE_OWNER,
   DEFAULT_BASE_REF,
   FAILURE_CLASSES,
+  NO_LIMIT,
   HEAL_EVERY_MS,
   HEAVY_LANES_FOLDER,
   HOME_FILES,
@@ -464,5 +465,9 @@ export { tried, valueOp } from './try-op.ts';
 export type { Tried } from './try-op.ts';
 export { checkStateOf, knownCheckWord } from './check-state.ts';
 export type { CheckState } from './check-state.ts';
+export { DEFAULT_STAGE_VIEWS } from './stage-views-config.ts';
+export type { StageViewsConfig } from './stage-views-config.ts';
+export { causeNoted, causesCleared } from './failed-causes.ts';
+export type { FailedCauses } from './failed-causes.ts';
 export { environmentCountOf } from './environment-limit.ts';
 export { afterSent, isUnsent, partSentOf, postedSince } from './unsent.ts';

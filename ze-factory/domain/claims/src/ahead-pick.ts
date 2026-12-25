@@ -9,6 +9,7 @@ import {
   heldLimitsOf,
   holdOf,
   orderLines,
+  windowOf,
   wipOf,
 } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
@@ -71,7 +72,7 @@ function usable(
   if (state.slots.some((each) => each.run?.issue === pick.number)) return false;
   if (input.board.claimRefs.has(claimRef(pick.state, pick.number))) return false;
   if (pullProblem(input.board, pick)) return false;
-  const window = { now: input.now, ms: ports.limits.itemFailureWindow };
+  const window = windowOf(ports.limits, input.now);
   if (cheapSkip(pick, slot, state, NONE, window) !== undefined) return false;
   if (flowWalk(pick, flowStateOf(input.board, ports.flow)).kind !== 'free') return false;
   return holdOf(pick, input.board, wipOf(ports.limitsText)).kind === 'free';

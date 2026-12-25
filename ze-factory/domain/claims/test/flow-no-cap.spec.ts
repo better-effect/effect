@@ -18,7 +18,7 @@ const P1 = 'priority:P1';
 const P2 = 'priority:P2';
 const NEW_FROM = 700;
 const WIP_FULL = '- `wip-plan`: 15. The limit.\n- `wip-code`: 10. The limit.\n';
-const WIP_OFF = '- `wip-plan`: off. No limit.\n- `wip-code`: off. No limit.\n';
+const NO_WIP = '- `claim-parallel`: 4. The slots at once.\n';
 
 const OPEN: readonly Group[] = [
   { stage: 'merge', from: 100, count: 2, priority: P1, pull: true },
@@ -79,7 +79,7 @@ describe('no flow caps: unit tests generated from this BDD description: Given th
 
   it('[ADCA-147] a plan and red profile takes its lines with a PR first and then new work that the old limits stopped (valid, invalid)', async () => {
     const team = teamOf(OPUS, 24, ['plan', 'red']);
-    const made = await madeBy(uncapped(BOARD, team, WIP_OFF));
+    const made = await madeBy(uncapped(BOARD, team, NO_WIP));
     expect(statesOf(made)).toStrictEqual([
       ...repeated(8, 'red'),
       ...repeated(12, 'plan'),
@@ -94,7 +94,7 @@ describe('no flow caps: unit tests generated from this BDD description: Given th
 
   it('[ADCA-148] a profile of every stage goes from merge to plan, and no new line comes before an open PR (valid)', async () => {
     const all = ['merge', 'code-review', 'green', 'red-review', 'red', 'plan-review', 'plan'];
-    const made = await madeBy(uncapped(BOARD, teamOf(LUNA, 74, all), WIP_OFF));
+    const made = await madeBy(uncapped(BOARD, teamOf(LUNA, 74, all), NO_WIP));
     const open = statesOf(made).slice(0, 72);
     expect(open).toStrictEqual(all.flatMap((state) => open.filter((each) => each === state)));
     expect(new Set(open).size).toBe(all.length);
@@ -133,7 +133,7 @@ describe('no flow caps: unit tests generated from this BDD description: Given th
     ];
     const team = teamOf(OPUS, 1, ['plan', 'red']);
     expect(statesOf(await madeBy(uncapped(groups, team)))).toStrictEqual(['plan']);
-    expect(statesOf(await madeBy(uncapped(groups, team, WIP_OFF)))).toStrictEqual(['red']);
+    expect(statesOf(await madeBy(uncapped(groups, team, NO_WIP)))).toStrictEqual(['red']);
   });
 
   it('[ADCA-153] with latestFirst a merge of P2 behind a page of P1 greens comes first with no limit, new work stays behind every open PR in its own order, and false keeps the priority first (valid, invalid)', async () => {

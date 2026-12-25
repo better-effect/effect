@@ -13,7 +13,7 @@ import {
   RUN_FILES,
   stopCauseOf,
 } from '@better-effect/zf-model';
-import { limitCountOf } from '@better-effect/zf-process-rules';
+import { flowLimitOf } from '@better-effect/zf-process-rules';
 import type { AttemptLedger } from '@better-effect/zf-ports';
 import type { FinishDeps, UsageInput } from './finish-types.ts';
 import { deniedOf } from '@better-effect/zf-harness-contract';
@@ -30,7 +30,7 @@ import { endSession } from '@better-effect/zf-sessions';
 import type { SessionDeps } from '@better-effect/zf-sessions';
 
 function pausedRoundsOf(c: WiringContext): number {
-  const read = limitCountOf(c.knowledge.limitsText, 'paused-rounds');
+  const read = flowLimitOf(c.knowledge.limitsText, 'paused-rounds');
   return read.kind === 'valid' ? read.value : MAX_PAUSED_ROUNDS;
 }
 
@@ -200,6 +200,7 @@ export function finishDepsOf(
     breakers: c.plan.config.breakers,
     windows: {
       runnerWindowMs: limits.failedRuns.runnerWindowMs,
+      environmentByCause: c.plan.config.breakers.environmentFailures.count === 0,
       environmentWindowMs: c.plan.config.breakers.environmentFailures.windowMinutes * 60_000,
     },
   };
