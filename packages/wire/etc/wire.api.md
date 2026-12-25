@@ -6,17 +6,17 @@
 
 import type { Op } from '@better-effect/core';
 
-// @public (undocumented)
+// @public
 export type BadInputs<F> = {
     [K in keyof F]: WiredDeps<F> extends InputOf<F[K]> ? never : K;
 }[keyof F];
 
-// @public (undocumented)
+// @public
 export type Factories<D, E = never> = {
     readonly [K in keyof D]: (deps: D, context: FactoryContext<E>) => D[K] | PromiseLike<D[K]>;
 };
 
-// @public (undocumented)
+// @public
 export interface FactoryContext<E = never> {
     // Warning: (ae-forgotten-export) The symbol "Bivariant" needs to be exported by the entry point index.d.ts
     //
@@ -28,41 +28,41 @@ export interface FactoryContext<E = never> {
     readonly use: Bivariant<E>['use'];
 }
 
-// @public (undocumented)
+// @public
 export type FactoryError<Fn> = Fn extends (deps: never, context: infer C) => unknown ? unknown extends C ? never : C extends FactoryContext<infer E> ? E : never : never;
 
-// @public (undocumented)
+// @public
 export type FactoryRecord = Readonly<Record<string, (deps: never, context: FactoryContext) => unknown>>;
 
-// @public (undocumented)
+// @public
 export type InputOf<Fn> = Fn extends (deps: infer In, ...rest: never[]) => unknown ? In : never;
 
-// @public (undocumented)
+// @public
 export function wire<const F extends FactoryRecord>(factories: F, options?: WireOptions): WireResult<F>;
 
-// @public (undocumented)
+// @public
 export const WIRE_DEFAULTS: {
     readonly eager: false;
     readonly onBuildFailure: 'retry';
 };
 
-// @public (undocumented)
+// @public
 export type WiredDeps<F> = {
     readonly [K in keyof F]: F[K] extends (...args: never[]) => infer R ? Awaited<R> : never;
 };
 
-// @public (undocumented)
+// @public
 export type WireErrors<F> = F extends unknown ? {
     [K in keyof F]-?: FactoryError<F[K]>;
 }[keyof F] : never;
 
-// @public (undocumented)
+// @public
 export interface WireInputError<K> {
     // (undocumented)
     readonly "wire: these factories read a missing dep, a dep of the wrong type, or the reserved key 'background'": K;
 }
 
-// @public (undocumented)
+// @public
 export interface WireOptions {
     // (undocumented)
     readonly eager?: boolean;
@@ -74,10 +74,10 @@ export interface WireOptions {
 
 // Warning: (ae-forgotten-export) The symbol "WireProblems" needs to be exported by the entry point index.d.ts
 //
-// @public (undocumented)
+// @public
 export type WireResult<F> = [WireProblems<F>] extends [never] ? Wiring<F> : WireInputError<WireProblems<F>>;
 
-// @public (undocumented)
+// @public
 export interface Wiring<F> extends Op<WiredDeps<F>, WireErrors<F>>, AsyncDisposable {
     // (undocumented)
     readonly built: boolean;
