@@ -124,17 +124,10 @@ export function writePrior(setup: OtelSetup, prior: Prior): Op<void, SetupError>
 function settle(
   prior: Prior,
   file: string,
-  absent: boolean,
-  unset: boolean,
-  changed: boolean,
-): boolean {
-  if (!unset) {
-    if (changed && absent) markCreated(prior, file);
-    return false;
-  }
-  const created = wasCreated(prior, file);
-  if (created) forgetCreated(prior, file);
-  return created;
+  { absent, unset, changed }: { absent: boolean; unset: boolean; changed: boolean },
+): void {
+  if (unset) forgetCreated(prior, file);
+  else if (changed && absent) markCreated(prior, file);
 }
 
 function mergeDoc(
@@ -153,13 +146,8 @@ function mergeDoc(
     const priorBefore = JSON.stringify(prior);
     change(doc, prior);
     const changed = JSON.stringify(doc) !== docBefore;
-    const created = settle(prior, file, text === undefined, unset, changed);
+    settle(prior, file, { absent: text === undefined, unset, changed });
     if (JSON.stringify(prior) !== priorBefore) await ctx.use(writePrior(setup, prior));
-    if (created && Object.keys(doc).length === 0) {
-      await ctx.use(step(system.removePath(file)));
-      setup.report.change(`${what} (${file})`);
-      return;
-    }
     if (!changed) return;
     if (text !== undefined && text !== '') await ctx.use(backupText(setup, file, text));
     await ctx.use(step(system.writeText(file, `${JSON.stringify(doc, undefined, 2)}\n`)));
@@ -205,13 +193,9 @@ export function restoreText(
   what: string,
 ): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-restore-text')(async (ctx) => {
-    const { system } = setup;
     const prior = await ctx.use(readPrior(setup));
     const created = wasCreated(prior, file);
-    if (created && trimmed(content) === '' && !fileIs(system.fileState(file), 'missing')) {
-      await ctx.use(step(system.removePath(file)));
-      setup.report.change(`${what} (${file})`);
-    } else await ctx.use(writeIfChanged(setup, file, content, what));
+    await ctx.use(writeIfChanged(setup, file, content, what));
     if (!created) return;
     forgetCreated(prior, file);
     await ctx.use(writePrior(setup, prior));
