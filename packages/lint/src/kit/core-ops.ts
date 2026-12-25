@@ -184,6 +184,16 @@ export function isAirlockCallback(
   );
 }
 
+export function isAirlockSyncCallback(
+  sourceCode: SourceCode,
+  fn: NodeRecord,
+  names: CoreNames,
+): boolean {
+  const call = parentOf(fn);
+  if (call?.['type'] !== 'CallExpression' || listOf(call['arguments'])[0] !== fn) return false;
+  return importedCoreMemberOf(sourceCode, call['callee'], names) === 'airlockSync';
+}
+
 export function emptyParens(fn: NodeRecord, sourceText: string): [number, number] | undefined {
   const [start] = rangeOf(fn);
   const body = fn['body'];

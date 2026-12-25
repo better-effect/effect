@@ -1509,7 +1509,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'airlock-at-edges',
-      goal: '`airlock` is called only in a border folder (`airlocks/**`) or the kernel (DL-196)',
+      goal: '`airlock` and `airlockSync` are called only in a border folder (`airlocks/**`) or the kernel (DL-196, DL-278)',
       severity: 'error',
       needs: 'syntax',
       fix: 'none',
@@ -1517,11 +1517,11 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       docRow: 'D1 DL-196',
       messages: {
         airlockOutsideEdge: [
-          '`airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
-          'move the call into a file under `{{borders}}`, export the op from there and import it where it is used',
+          '`airlock(...)` or `airlockSync(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
+          'move the call into a file under `{{borders}}`, export the op or the function from there and import it where it is used',
         ],
         borderConfigUnreadable: [
-          '`airlock(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
+          '`airlock(...)` or `airlockSync(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
           'make `{{config}}` valid JSON; comments are allowed in it',
         ],
       },
