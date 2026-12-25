@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { sampleConfig } from '@better-effect/zf-testkit';
 import { decodeConfig } from '../src/cli-config.ts';
@@ -27,6 +29,7 @@ describe('config key github: unit tests generated from this BDD description: Giv
     expect(githubOf(named)).toStrictEqual(named);
     expect(githubOf({})).toStrictEqual({});
     for (const client of ['gh', 'http']) expect(githubOf({ client })).toStrictEqual({ client });
+    for (const writes of ['gh', 'http']) expect(githubOf({ writes })).toStrictEqual({ writes });
   });
 
   it('[AD-CGH-03] an odd value, both sources or an unknown key names the key (invalid)', () => {
@@ -38,10 +41,20 @@ describe('config key github: unit tests generated from this BDD description: Giv
       [{ tokenEnv: 'A', user: 'octo' }, 'github.tokenEnv'],
       [{ token: 'x' }, 'github'],
       [{ client: 'curl' }, 'github.client'],
+      [{ writes: true }, 'github.writes'],
     ];
     for (const [block, name] of bad) {
       expect(messageOf(block)).toBe(`the config file has no valid ${name}`);
     }
+  });
+
+  it('[AD-CGH-09] the repository config sends the reads and the claim writes from the process (exceptional)', () => {
+    const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
+    const found = decodeConfig(readFileSync(file, 'utf8'));
+    expect(found.kind === 'ok' ? found.value.github : undefined).toStrictEqual({
+      client: 'http',
+      writes: 'http',
+    });
   });
 
   it('[AD-CGH-04] a token written in place of a name is refused and is not in the message, and a block that is no object is refused (exceptional)', () => {

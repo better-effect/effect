@@ -1,4 +1,6 @@
 import type { Op, Result, SyncResult } from '@better-effect/kernel';
+import type { ToolIoError } from '@better-effect/tools-io';
+import type { OtelReportError } from '@better-effect/tools-otel-report';
 import type { ReloadPort } from '@better-effect/zf-director';
 import type { PriceTable, PricingError } from '@better-effect/zf-pricing';
 import type {
@@ -26,6 +28,10 @@ export interface PriceSource {
   readonly file: string;
   readonly read: () => SyncResult<PriceTable, PricingError>;
 }
+export interface SpanOut {
+  readonly send: (bodies: readonly string[]) => Op<string, OtelReportError>;
+  readonly save: (file: string, text: string) => SyncResult<void, ToolIoError>;
+}
 export interface SlotName {
   readonly slot: string;
 }
@@ -46,6 +52,7 @@ export interface ContributeDeps {
   readonly defaultBranch?: (repository: string) => Op<string | undefined>;
   readonly sessionHost: SessionHostProfile;
   readonly core: (command: Command) => SessionHost;
+  readonly spans: SpanOut;
   readonly tracker: (
     repository: string,
     trustedLogins: readonly string[],

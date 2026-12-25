@@ -8,7 +8,7 @@ import type { Op } from '@better-effect/kernel';
 import { gitPort } from '@better-effect/zf-git';
 import { execOf } from '@better-effect/zf-host-node';
 import { eventProblems } from '@better-effect/zf-model';
-import type { ClaimsConfig, TrackerError } from '@better-effect/zf-model';
+import type { ClaimsConfig, GithubConfig, TrackerError } from '@better-effect/zf-model';
 import type { Exec, GitPort, TrackerPort } from '@better-effect/zf-ports';
 import { trackerPort } from '@better-effect/zf-tracker-github';
 import { claimRefsWiring } from '../src/claim-refs-wiring.ts';
@@ -132,7 +132,7 @@ async function said<A>(work: Op<A, TrackerError>): Promise<unknown> {
   return result.kind === 'failure' ? `failed: ${result.error.class}` : result.kind;
 }
 
-describe('claim refs wiring: unit tests generated from this BDD description: Given one machine that writes its claim refs by git and one that writes them by the API, over one real bare repository, When both claim, list and release the same item, Then a claim of one is exists for the other and both list it (CRW-01, CRW-02), a claim that the API makes while the push is on its way wins and the push reads exists (CRW-03), a ref that the other machine made again is not deleted (CRW-04), a git that does not reach the remote falls back to the API (CRW-05), and the key decides the path, the board client and the event (CRW-06)', () => {
+describe('claim refs wiring: unit tests generated from this BDD description: Given one machine that writes its claim refs by git and one that writes them by the API, over one real bare repository, When both claim, list and release the same item, Then a claim of one is exists for the other and both list it (CRW-01, CRW-02), a claim that the API makes while the push is on its way wins and the push reads exists (CRW-03), a ref that the other machine made again is not deleted (CRW-04), a git that does not reach the remote falls back to the API (CRW-05), the key decides the path, the board client and the event (CRW-06), and a claim that is created by the API is still one lock with the git machine and is deleted by git (CRW-07)', () => {
   let root = '';
   beforeEach(() => {
     root = realpathSync(mkdtempSync(path.join(tmpdir(), 'zf-claim-wiring-')));
@@ -216,6 +216,32 @@ describe('claim refs wiring: unit tests generated from this BDD description: Giv
       expect(cut.gh).toHaveLength(1);
       expect(cut.events).toMatchObject([{ detail: { by: 'api', answer: 'created' } }]);
       expect(await said(other.port.createRef(CLAIM, world.first))).toBe('exists');
+    },
+    CASE_MS,
+  );
+
+  it(
+    '[CRW-07] with createBy api the claim is made by the API, a git machine reads exists, git deletes it, and github.writes turns the REST assignee on (valid, invalid)',
+    async () => {
+      const world = build(root);
+      const mixed = world.machine('a', { refsBy: 'git', createBy: 'api' });
+      const byGit = world.machine('b', { refsBy: 'git' });
+      expect(await said(mixed.port.createRef(CLAIM, world.first))).toBe('created');
+      expect(await said(byGit.port.createRef(CLAIM, world.first))).toBe('exists');
+      expect(await said(mixed.port.deleteRef(CLAIM))).toBe('deleted');
+      expect(world.shaNow()).toBe('');
+      expect(mixed.gh).toHaveLength(1);
+      expect(await said(byGit.port.createRef(CLAIM, world.first))).toBe('created');
+      expect(await said(mixed.port.createRef(CLAIM, world.second))).toBe('exists');
+      const log = { event: () => undefined };
+      const base = { repository: REPOSITORY, git: mixed.git, log, claims: undefined };
+      const assignOf = (github: GithubConfig | undefined): unknown =>
+        claimRefsWiring({ ...base, github }).tracker.restAssign;
+      expect(assignOf({ writes: 'http' })).toBe(true);
+      expect([assignOf(undefined), assignOf({ client: 'http' })]).toStrictEqual([
+        undefined,
+        undefined,
+      ]);
     },
     CASE_MS,
   );
