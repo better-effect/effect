@@ -207,6 +207,7 @@
   "profiles": { "harnesses": [] },
   "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true, "unstaffedMinutes": 30 },
   "claimWalk": { "freshReads": 40, "queueWaitMinutes": 5 },
+  "claims": { "refsBy": "git" },
   "finishTail": { "detach": true, "scratches": true },
   "finish": { "holdSlot": false, "poolSize": 6 },
   "detachedJobs": { "enabled": true },

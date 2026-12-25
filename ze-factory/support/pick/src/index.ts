@@ -123,7 +123,13 @@ export {
   USAGE,
 } from './pick.ts';
 export type { Options, Outcome } from './pick.ts';
-export { DEFAULT_REPOSITORY, loadBoard, trackerDetails, trackerSources } from './tracker.ts';
+export {
+  boardClaimsKey,
+  DEFAULT_REPOSITORY,
+  loadBoard,
+  trackerDetails,
+  trackerSources,
+} from './tracker.ts';
 
 export {
   GH_RATE_LIMIT_DELAY,

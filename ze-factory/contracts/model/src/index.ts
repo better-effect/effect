@@ -145,6 +145,8 @@ export { DEFAULT_DETACHED_JOBS } from './detached-jobs-config.ts';
 export type { DetachedJobsConfig } from './detached-jobs-config.ts';
 export { DEFAULT_CLAIM_WALK } from './claim-walk-config.ts';
 export type { ClaimWalkConfig } from './claim-walk-config.ts';
+export { DEFAULT_CLAIMS } from './claims-config.ts';
+export type { ClaimRefsBy, ClaimsConfig } from './claims-config.ts';
 export { DEFAULT_FINISH_POOL, inFinishPool } from './finish-pool-config.ts';
 export type { FinishPoolConfig, SeatLine } from './finish-pool-config.ts';
 export { DEFAULT_GATE_REUSE, GATE_REUSE_KEYS, GATE_REUSE_UNITS } from './gate-reuse-config.ts';

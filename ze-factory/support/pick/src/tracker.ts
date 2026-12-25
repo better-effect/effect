@@ -94,6 +94,10 @@ function boardPulls(
   });
 }
 
+export function boardClaimsKey(repository: string): string {
+  return `${repository}/board-claims`;
+}
+
 export function loadBoard(
   repository: string,
   now: number,
@@ -117,7 +121,7 @@ export function loadBoard(
         pulls: boardPulls(repository, cache, token, trust, fresh),
         refs: read(
           cache,
-          `${repository}/board-claims`,
+          boardClaimsKey(repository),
           BOARD_MAX_AGE,
           `repos/${repository}/git/matching-refs/heads/claim`,
           CLAIM_FIELDS,

@@ -80,6 +80,17 @@ export function eventDetails(): Readonly<Record<string, JSONValue>> {
     }),
     'flow-moving': open({ minutes: whole(), slots: whole() }),
     'gh-calls': open({ calls: whole(), total: whole(), kinds: COUNTS }, ['kinds']),
+    'claim-ref': open(
+      {
+        op: choice(['create', 'delete']),
+        by: choice(['git', 'api']),
+        ref: text(),
+        answer: text(),
+        ms: NUMBER,
+        why: text(),
+      },
+      ['why'],
+    ),
     'gate-ran': open({
       gate: text(),
       head: text(),

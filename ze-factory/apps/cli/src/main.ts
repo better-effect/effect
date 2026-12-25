@@ -29,7 +29,7 @@ import {
   startOfPid,
   terminalPrompter,
 } from '@better-effect/zf-host-node';
-import { EXIT, HEAVY_LANES_FOLDER, homeOf } from '@better-effect/zf-model';
+import { EXIT, gitExtrasOf, HEAVY_LANES_FOLDER, homeOf } from '@better-effect/zf-model';
 import { DEFAULT_SESSION_HOST, HARNESSES } from '@better-effect/zf-registry';
 import { slotsOf } from '@better-effect/zf-sessions';
 import { DEFAULT_PRICES, readPrices } from '@better-effect/zf-pricing';
@@ -47,6 +47,8 @@ import { endMoveOf, installClone, moveAfterDrain, RESUME_INSTALL_MS } from './ma
 import { contribute } from './cli.ts';
 import { readDefaultBranch } from './default-branch.ts';
 import type { ContributeDeps, ContributeEnd } from './cli.ts';
+import { claimRefsWiring } from './claim-refs-wiring.ts';
+import type { ClaimRefsParts } from './claim-refs-wiring.ts';
 import { runPlan } from './contribute-run.ts';
 import { claimsLive } from './live-claims.ts';
 import { finishLines } from './main-finish.ts';
@@ -158,20 +160,21 @@ function entryOf(): Op<number, ContributeExit> {
       file: DEFAULT_PRICES,
       read: () => readPrices(DEFAULT_PRICES),
     };
-    const tracker: ContributeDeps['tracker'] = (repository, trustedLogins, budget) =>
-      trackerPort(
-        trackerInputOf(
-          {
-            home,
-            exec: counter.wrap(trackerExec),
-            remoteRefs: git(mainClone, repository).remoteRefs,
-          },
-          repository,
-          trustedLogins,
-          undefined,
-          budget,
-        ),
-      );
+    const trackerOver =
+      (refsOf: (repository: string) => ClaimRefsParts): ContributeDeps['tracker'] =>
+      (repository, trustedLogins, budget) =>
+        trackerPort(
+          trackerInputOf(
+            { home, exec: counter.wrap(trackerExec), ...refsOf(repository) },
+            repository,
+            trustedLogins,
+            undefined,
+            budget,
+          ),
+        );
+    const tracker = trackerOver((repository) => ({
+      remoteRefs: git(mainClone, repository).remoteRefs,
+    }));
     const prompter = terminalPrompter({ input: stdin, output: stdout });
     const deps: ContributeDeps = {
       env: base,
@@ -241,6 +244,13 @@ function entryOf(): Op<number, ContributeExit> {
         headOf: (folder) => git(end.plan.mainClone, end.plan.repository).head(folder),
         home,
       });
+      const { config, defaultBranch, repository: planned } = end.plan;
+      const claimRefs = claimRefsWiring({
+        claims: config.claims,
+        repository: planned,
+        git: git(end.plan.mainClone, planned, gitExtrasOf(config, defaultBranch)),
+        log,
+      });
       const startedAt = DEFAULT_CLOCK.now();
       const machineBusy = loadGate({
         load: () => loadavg()[0] ?? 0,
@@ -280,11 +290,17 @@ function entryOf(): Op<number, ContributeExit> {
               telemetry: (scope) =>
                 telemetryReader({ ...scope, exec, entry: otel, clock: () => DEFAULT_CLOCK.now() }),
               core,
-              tracker: withLogin(tracker, end.plan.login),
+              tracker: withLogin(
+                trackerOver(() => claimRefs.tracker),
+                end.plan.login,
+              ),
               git,
               board: withLogin(
                 (repository, trustedLogins) =>
-                  pickBoardSource(boardInputOf(base, repository, trustedLogins, login)),
+                  pickBoardSource(
+                    boardInputOf(base, repository, trustedLogins, login),
+                    claimRefs.board,
+                  ),
                 end.plan.login,
               ),
               token: login.token,
