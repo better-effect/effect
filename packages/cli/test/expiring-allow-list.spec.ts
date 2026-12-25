@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { allowListVerdict, parseAllowList, utcDate } from '../src/check/expiring-allow-list.ts';
-import type { AllowListEntry } from '../src/check/expiring-allow-list.ts';
+import type { AllowListEntry, ParsedAllowList } from '../src/check/expiring-allow-list.ts';
 
 const entry = (name: string, until = '2027-01-31', reason = 'migration'): AllowListEntry => ({
   name,
@@ -8,9 +8,8 @@ const entry = (name: string, until = '2027-01-31', reason = 'migration'): AllowL
   reason,
 });
 
-function rejects(text: string, error: string): void {
-  expect(parseAllowList(text, 'list.json')).toEqual({ entries: [], errors: [error] });
-}
+const parse = (text: string): ParsedAllowList => parseAllowList(text, 'list.json');
+const rejected = (error: string): ParsedAllowList => ({ entries: [], errors: [error] });
 
 describe('cli/check/expiring-allow-list', () => {
   it('[XAL-01] parses a valid allow-list entry', () => {
@@ -26,56 +25,54 @@ describe('cli/check/expiring-allow-list', () => {
   });
 
   it('[XAL-02] rejects text that is not JSON', () => {
-    rejects('{', 'list.json: not valid JSON');
+    expect(parse('{')).toEqual(rejected('list.json: not valid JSON'));
   });
 
   it('[XAL-03] rejects a top level that is not an array', () => {
-    rejects('{}', 'list.json: the top level must be a JSON array');
+    expect(parse('{}')).toEqual(rejected('list.json: the top level must be a JSON array'));
   });
 
   it('[XAL-04] rejects an entry that is not an object', () => {
-    rejects('[1]', 'list.json: entry 0 is not an object');
+    expect(parse('[1]')).toEqual(rejected('list.json: entry 0 is not an object'));
   });
 
   it('[XAL-05] rejects an entry without a name', () => {
-    rejects(
-      '[{"until":"2027-01-31","reason":"migration"}]',
-      'list.json: entry 0: "name" must be a non-empty string',
-    );
+    const parsed = parse('[{"until":"2027-01-31","reason":"migration"}]');
+    expect(parsed).toEqual(rejected('list.json: entry 0: "name" must be a non-empty string'));
   });
 
   it('[XAL-06] rejects an entry with an empty reason', () => {
-    rejects(
-      '[{"name":"effect","until":"2027-01-31","reason":""}]',
-      'list.json: entry 0: "reason" must be a non-empty string',
-    );
+    const parsed = parse('[{"name":"effect","until":"2027-01-31","reason":""}]');
+    expect(parsed).toEqual(rejected('list.json: entry 0: "reason" must be a non-empty string'));
   });
 
   it('[XAL-07] rejects an entry without an expiry date', () => {
-    rejects(
-      '[{"name":"effect","reason":"migration"}]',
-      'list.json: entry 0: "until" must be a date YYYY-MM-DD, got nothing',
+    const parsed = parse('[{"name":"effect","reason":"migration"}]');
+    expect(parsed).toEqual(
+      rejected('list.json: entry 0: "until" must be a date YYYY-MM-DD, got nothing'),
     );
   });
 
   it('[XAL-08] rejects an expiry date in another date format', () => {
-    rejects(
-      '[{"name":"effect","until":"31.01.2027","reason":"migration"}]',
-      'list.json: entry 0: "until" must be a date YYYY-MM-DD, got "31.01.2027"',
+    const parsed = parse('[{"name":"effect","until":"31.01.2027","reason":"migration"}]');
+    expect(parsed).toEqual(
+      rejected('list.json: entry 0: "until" must be a date YYYY-MM-DD, got "31.01.2027"'),
     );
   });
 
   it('[XAL-09] rejects an expiry date that is not in the calendar', () => {
-    rejects(
-      '[{"name":"effect","until":"2027-02-30","reason":"migration"}]',
-      'list.json: entry 0: "until" is not a calendar date: "2027-02-30"',
+    const parsed = parse('[{"name":"effect","until":"2027-02-30","reason":"migration"}]');
+    expect(parsed).toEqual(
+      rejected('list.json: entry 0: "until" is not a calendar date: "2027-02-30"'),
     );
   });
 
   it('[XAL-10] rejects a second entry with the same name', () => {
-    rejects(
+    const parsed = parse(
       '[{"name":"effect","until":"2027-01-31","reason":"one"},{"name":"effect","until":"2027-02-01","reason":"two"}]',
-      'list.json: entry 1: "name" effect is already listed in entry 0',
+    );
+    expect(parsed).toEqual(
+      rejected('list.json: entry 1: "name" effect is already listed in entry 0'),
     );
   });
 
