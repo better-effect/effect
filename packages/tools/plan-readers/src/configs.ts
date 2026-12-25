@@ -3,15 +3,15 @@ import { isArray, isRecord } from '@better-effect/kernel/guards';
 import ts from 'typescript';
 import type { ConfigFile, GeneratedRule } from './repository.ts';
 
-export interface JsonFile {
+export interface ParsedFile {
   readonly path: string;
   readonly value: Readonly<Record<string, unknown>>;
 }
 
 export interface Workspace {
   readonly tracked: ReadonlySet<string>;
-  readonly projects: readonly JsonFile[];
-  readonly manifests: readonly JsonFile[];
+  readonly projects: readonly ParsedFile[];
+  readonly manifests: readonly ParsedFile[];
 }
 
 interface Command {
@@ -39,7 +39,7 @@ export function isConfigFile(file: string): boolean {
   return name === PROJECT_FILE || TSCONFIG_NAME.test(name);
 }
 
-export function jsonFile(file: string, text: string): JsonFile {
+export function parsedFile(file: string, text: string): ParsedFile {
   const value: unknown = ts.parseConfigFileTextToJson(file, text).config;
   return { path: file, value: isRecord(value) ? value : {} };
 }
@@ -91,7 +91,7 @@ function sortedSet(values: readonly (string | undefined)[]): readonly string[] {
   return [...new Set(values.filter((value) => value !== undefined))].toSorted();
 }
 
-function projectNames(config: JsonFile, tracked: ReadonlySet<string>): readonly string[] {
+function projectNames(config: ParsedFile, tracked: ReadonlySet<string>): readonly string[] {
   const folder = path.posix.dirname(config.path);
   return sortedSet(
     leaves(config.value)
@@ -117,7 +117,7 @@ function referenced(
   );
 }
 
-function tsconfigNames(config: JsonFile, tracked: ReadonlySet<string>): readonly string[] {
+function tsconfigNames(config: ParsedFile, tracked: ReadonlySet<string>): readonly string[] {
   const folder = path.posix.dirname(config.path);
   const { value } = config;
   const included = stringsOf(listOf(value['include'])).map((entry) => sourceGlob(folder, entry));
@@ -130,7 +130,7 @@ function tsconfigNames(config: JsonFile, tracked: ReadonlySet<string>): readonly
   return sortedSet([...included, ...files, ...linked]);
 }
 
-export function configOf(config: JsonFile, tracked: ReadonlySet<string>): ConfigFile {
+export function configOf(config: ParsedFile, tracked: ReadonlySet<string>): ConfigFile {
   if (path.posix.basename(config.path) === PROJECT_FILE) {
     return { path: config.path, names: projectNames(config, tracked), excludes: [] };
   }
@@ -145,7 +145,7 @@ export function configOf(config: JsonFile, tracked: ReadonlySet<string>): Config
   };
 }
 
-function targetCommands(project: JsonFile, target: string): readonly Command[] {
+function targetCommands(project: ParsedFile, target: string): readonly Command[] {
   const found = recordOf(recordOf(project.value['targets'])[target]);
   const options = recordOf(found['options']);
   const listed = listOf(options['commands']).map((entry) =>

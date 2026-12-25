@@ -9,11 +9,11 @@ import {
   configOf,
   generatedRules,
   isConfigFile,
-  jsonFile,
   MANIFEST_FILE,
+  parsedFile,
   PROJECT_FILE,
 } from './configs.ts';
-import type { JsonFile } from './configs.ts';
+import type { ParsedFile } from './configs.ts';
 import type { PlanReadersError } from './errors.ts';
 import type { Sources } from './plan-readers.ts';
 
@@ -162,7 +162,7 @@ function parsedOf(file: string, text: string): Parsed & { readonly stars: readon
   };
 }
 
-function exportTargets(manifest: JsonFile): readonly (readonly [string, string])[] {
+function exportTargets(manifest: ParsedFile): readonly (readonly [string, string])[] {
   const { name, exports: published } = manifest.value;
   if (typeof name !== 'string' || !isRecord(published)) return [];
   const folder = path.posix.dirname(manifest.path);
@@ -173,7 +173,7 @@ function exportTargets(manifest: JsonFile): readonly (readonly [string, string])
   });
 }
 
-function packagesOf(manifests: readonly JsonFile[], tracked: ReadonlySet<string>): Packages {
+function packagesOf(manifests: readonly ParsedFile[], tracked: ReadonlySet<string>): Packages {
   const files = new Map<string, string>();
   const entries = new Map<string, string>();
   for (const manifest of manifests) {
@@ -240,11 +240,11 @@ function allNames(
 }
 
 function compareEdges(left: Edge, right: Edge): number {
-  return (
-    left.from.localeCompare(right.from, 'en') ||
-    left.to.localeCompare(right.to, 'en') ||
-    left.specifier.localeCompare(right.specifier, 'en')
-  );
+  const byFrom = left.from.localeCompare(right.from, 'en');
+  if (byFrom !== 0) return byFrom;
+  const byTo = left.to.localeCompare(right.to, 'en');
+  if (byTo !== 0) return byTo;
+  return left.specifier.localeCompare(right.specifier, 'en');
 }
 
 function sourcedOf(
@@ -290,14 +290,14 @@ function readAll(
   });
 }
 
-function readJsonFiles(
+function readParsedFiles(
   root: string,
   files: readonly string[],
   sources: Sources,
-): Op<readonly JsonFile[], PlanReadersError> {
-  return op<{ errors: PlanReadersError }>('read-json-files')(async (ctx) => {
+): Op<readonly ParsedFile[], PlanReadersError> {
+  return op<{ errors: PlanReadersError }>('read-parsed-files')(async (ctx) => {
     const texts = await ctx.use(readAll(root, files, sources));
-    return [...texts].map(([file, text]) => jsonFile(file, text));
+    return [...texts].map(([file, text]) => parsedFile(file, text));
   });
 }
 
@@ -310,9 +310,9 @@ export function readRepository(
     const tracked: ReadonlySet<string> = new Set(listed);
     const files = listed.filter((file) => !SKIPPED.test(file)).toSorted();
     const manifestFiles = files.filter((file) => path.posix.basename(file) === MANIFEST_FILE);
-    const manifests = await ctx.use(readJsonFiles(root, manifestFiles, sources));
+    const manifests = await ctx.use(readParsedFiles(root, manifestFiles, sources));
     const configFiles = files.filter((file) => isConfigFile(file));
-    const configs = await ctx.use(readJsonFiles(root, configFiles, sources));
+    const configs = await ctx.use(readParsedFiles(root, configFiles, sources));
     const attributes = await ctx.use(
       readAll(
         root,
