@@ -6,6 +6,7 @@ import type {
   Symbol as TsSymbol,
   Type,
   TypeChecker,
+  UnionType,
 } from 'typescript';
 import { asNode, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
@@ -74,6 +75,21 @@ function writtenArguments(checker: TypeChecker, type: Type): readonly Type[] {
   return typeArgumentsOf(checker, type).slice(0, count);
 }
 
+function isTypeObject(value: unknown): value is Type {
+  return isRecord(value) && typeof value['isUnion'] === 'function';
+}
+
+function printedMembers(type: UnionType): readonly Type[] | undefined {
+  const origin = 'origin' in type ? type.origin : undefined;
+  if (origin === undefined) return type.types;
+  return isTypeObject(origin) && origin.isUnion() ? origin.types : undefined;
+}
+
+function isNameableUnion(at: Place, type: UnionType): boolean {
+  const members = printedMembers(type);
+  return members !== undefined && members.every((part) => isNameablePart(at, part));
+}
+
 function isNameable(at: Place, type: Type): boolean {
   const { checker } = at;
   if (checker.typeToString(type).startsWith('typeof ')) return false;
@@ -82,7 +98,7 @@ function isNameable(at: Place, type: Type): boolean {
   }
   const symbol = type.getSymbol();
   if (symbol === undefined && type.isUnion()) {
-    return type.types.every((part) => isNameablePart(at, part));
+    return isNameableUnion(at, type);
   }
   if (checker.isTupleType(type)) {
     return writtenArguments(checker, type).every((part) => isNameablePart(at, part));
