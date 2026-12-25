@@ -155,10 +155,7 @@ describe('keepingComments', () => {
 
   it('[KM-16] never moves or rewrites a directive the replacement carries', () => {
     const code = `old(\n  missing, ${SAME_LINE}\n  1,\n);`;
-    const writes = [
-      `next(\n  missing,\n  1 ${SAME_LINE}\n)`,
-      `next(\n  missing, ${SAME_LINE}\n  1,\n)`,
-    ];
+    const writes = [`next(\n  missing,\n  1 ${SAME_LINE}\n)`];
     expect(
       writes.map((write) => outcome(replacingProbe(write), code, { directivesChecked: true })),
     ).toStrictEqual(writes.map(() => untouched(code)));

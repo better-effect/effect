@@ -1,13 +1,14 @@
 import { describe, expect, it } from '@rstest/core';
-import { panic, run } from '@better-effect/kernel';
+import { ok, panic, run } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
-import { HOME_VARIABLE, serialLock } from '@better-effect/zf-model';
+import { DEFAULT_GATE_EXECUTOR, HOME_VARIABLE, serialLock } from '@better-effect/zf-model';
+import type { CiRunsPort } from '@better-effect/zf-ports';
 import { SAMPLE_SHA, sampleKnowledge, sampleState } from '@better-effect/zf-testkit';
 import { fakeExec } from '@better-effect/zf-testkit';
 import type { ExecRule, FakeExec, FakeGit, GitSeed } from '@better-effect/zf-testkit';
 import { newMemory } from '../src/loop-context.ts';
 import type { WiringContext } from '../src/loop-context.ts';
-import { gatingOf, runnerOf } from '../src/wiring-gating.ts';
+import { executorOf, gatingOf, runnerOf } from '../src/wiring-gating.ts';
 import { testDeps, testHeavy } from './support/context.ts';
 
 const TREES = { [`${SAMPLE_SHA}:agent-director`]: 'tree-a', [`${SAMPLE_SHA}:pick`]: 'tree-b' };
@@ -69,7 +70,7 @@ async function valueOf<A>(operation: Op<A>): Promise<A> {
   return result.kind === 'ok' ? result.value : panic(new Error(`op ended as ${result.kind}`));
 }
 
-describe('wiring gating: unit tests generated from this BDD description: Given a wiring context with the start commit and the self paths of the config, When the gate runtime is built, Then the runner fingerprint is the tree of each self path at the start commit, it is undefined when the start commit is unknown, the main clone was not clean at the start or a tree cannot be read, the Node version and the pnpm version are part of it, it is read once, and the passes are kept only in the memory of the process, shared by all slots, never in a file', () => {
+describe('wiring gating: unit tests generated from this BDD description: Given a wiring context with the start commit and the self paths of the config, When the gate runtime is built, Then the runner fingerprint is the tree of each self path at the start commit, it is undefined when the start commit is unknown, the main clone was not clean at the start or a tree cannot be read, the Node version and the pnpm version are part of it, it is read once, and the passes are kept only in the memory of the process, shared by all slots, never in a file, and the executor of CI exists only when the config names it (ADWG-11)', () => {
   it('[ADWG-01] the runner fingerprint lists the tree of each self path at the start commit, in the order of the config (valid)', async () => {
     const { c } = contextOf();
     expect(await valueOf(runnerOf(c)())).toBe(
@@ -170,6 +171,19 @@ describe('wiring gating: unit tests generated from this BDD description: Given a
     expect(await valueOf(gating.passes.read())).toStrictEqual([pass]);
   });
 
+  it('[ADWG-11] the runtime carries the key gateReuse: by content it holds a memory for the generators, and with head, off or no key it holds none (valid)', () => {
+    const { c } = contextOf();
+    expect(gatingOf(c)).toMatchObject({ reuse: { key: 'head', ignores: {} } });
+    expect(gatingOf(c).generated).toBeUndefined();
+    for (const key of ['inputs', 'head', 'off'] as const) {
+      const reuse = { key, ignores: {} };
+      const plan = { ...c.plan, config: { ...c.plan.config, gateReuse: reuse } };
+      const gating = gatingOf({ ...c, plan });
+      expect(gating.reuse).toBe(reuse);
+      expect(gating.generated !== undefined).toBe(key === 'inputs');
+    }
+  });
+
   it('[ADWG-06] a file named gate-passes.json in the runner home is never read and nothing about passes is written (invalid)', async () => {
     const forged = JSON.stringify({ version: 1, passes: [{ gate: 'preflight', head: 'h' }] });
     const { c } = contextOf({
@@ -224,5 +238,30 @@ describe('wiring gating: unit tests generated from this BDD description: Given a
       ),
     );
     expect(touched).toStrictEqual([]);
+  });
+
+  it('[ADWG-11] the executor of CI exists only when the config names it and the tracker reads runs, so a missing key and the kind local keep each gate on this machine (valid, invalid, exceptional)', () => {
+    const { c } = contextOf();
+    const ciRuns: CiRunsPort = {
+      runsOf: () => async () => Promise.resolve(ok([])),
+      jobsOf: () => async () => Promise.resolve(ok([])),
+      jobLog: () => async () => Promise.resolve(ok('')),
+    };
+    const withConfig = (kind: 'ci' | 'local' | undefined, reads: boolean): WiringContext => ({
+      ...c,
+      plan: {
+        ...c.plan,
+        config: {
+          ...c.plan.config,
+          ...(kind === undefined ? {} : { gateExecutor: { ...DEFAULT_GATE_EXECUTOR, kind } }),
+        },
+      },
+      tracker: { ...c.tracker, ...(reads ? { ciRuns } : {}) },
+    });
+    expect(executorOf(withConfig('ci', true))).toBeDefined();
+    expect(gatingOf(withConfig('ci', true)).executor).toBeDefined();
+    expect(executorOf(withConfig('ci', false))).toBeUndefined();
+    expect(executorOf(withConfig('local', true))).toBeUndefined();
+    expect(gatingOf(withConfig(undefined, true))).not.toHaveProperty('executor');
   });
 });

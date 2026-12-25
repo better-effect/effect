@@ -34,7 +34,7 @@ function messageOf(result: {
   return result.kind === 'failure' ? (result.error?.message ?? '') : result.kind;
 }
 
-describe('git merge check and commit list: unit tests generated from this BDD description: Given two branches of a main clone, When the runner checks a merge in memory or lists the commits of a range, Then branches that touch other files are clean with a tree id (ZGM-01), branches that change one line are a conflict with the file (ZGM-02), an unknown ref is a failed check although git exits 1 (ZGM-03), a merge driver of the local config is refused before the call and never runs (ZGM-04), and a range lists the foreign commits, full shas newest first (ZGM-05), and the parents of a commit are listed in order (ZGM-06)', () => {
+describe('git merge check and commit list: unit tests generated from this BDD description: Given two branches of a main clone, When the runner checks a merge in memory or lists the commits of a range, Then branches that touch other files are clean with a tree id (ZGM-01), branches that change one line are a conflict with the file (ZGM-02), an unknown ref is a failed check although git exits 1 (ZGM-03), a merge driver of the local config is refused before the call and never runs (ZGM-04), and a range lists the foreign commits, full shas newest first (ZGM-05), the parents of a commit are listed in order (ZGM-06), and a range with a time lists only the commits made after it and refuses a text that is no time (ZGM-09)', () => {
   let lab: Lab;
   beforeEach(() => {
     lab = makeLab();
@@ -128,6 +128,39 @@ describe('git merge check and commit list: unit tests generated from this BDD de
           await run(port.listCommits(main, { include: '-x', exclude: [], noMerges: true })),
         ),
       ).toBe('ref-invalid: -x');
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZGM-09] a range with a time lists only the commits made at or after it, also behind an older commit, and a text that is no time is refused (valid, invalid)',
+    async () => {
+      const { main, port, first } = build(lab);
+      sh(lab, main, 'checkout', '-q', '-b', 'work');
+      const one = commit(lab, main, 'a.txt', 'a\n', 'one');
+      const since = async (time: string): ReturnType<typeof run> =>
+        run(
+          port.listCommits(main, {
+            include: 'work',
+            exclude: [first],
+            noMerges: false,
+            since: time,
+          }),
+        );
+      expect(await since('2001-01-01T00:00:00Z')).toMatchObject({ kind: 'ok', value: [one] });
+      expect(await since('2099-01-01T00:00:00Z')).toMatchObject({ kind: 'ok', value: [] });
+      expect(
+        messageOf(
+          await run(
+            port.listCommits(main, {
+              include: 'work',
+              exclude: [],
+              noMerges: false,
+              since: 'soon',
+            }),
+          ),
+        ),
+      ).toBe('since-invalid: soon');
     },
     LAB_TEST_MS,
   );

@@ -54,17 +54,26 @@ export interface TailEnd {
   readonly ended?: boolean | undefined;
 }
 
+type LateEnds = Op<readonly WorktreeEnd[], StateError>;
+
 interface LiveTail {
   readonly at: TailAt;
   readonly held: Held;
   readonly endedAt: number;
-  readonly body: (usage: Usage) => string;
+  readonly body: (ends: readonly WorktreeEnd[]) => (usage: Usage) => string;
+  readonly late: LateEnds | undefined;
   readonly record: TailRecord;
+}
+
+interface Told {
+  readonly ends: readonly WorktreeEnd[];
+  readonly usage: Usage;
 }
 
 interface CloseFacts {
   readonly check: string;
   readonly ends: readonly WorktreeEnd[];
+  readonly late?: LateEnds | undefined;
 }
 
 export function tailKey(runID: string): string {
@@ -138,6 +147,20 @@ export function closeTail(d: PostDeps, end: TailEnd): Op<void> {
   });
 }
 
+interface LateStep {
+  readonly ends: readonly WorktreeEnd[];
+  readonly steps: Readonly<Record<string, number>>;
+}
+
+function lateEndsOf(d: PostDeps, t: LiveTail): Op<LateStep | undefined> {
+  return op('finish-tail-scratches')(async (ctx) => {
+    if (t.late === undefined) return { ends: [], steps: {} };
+    const done = await ctx.use(stepped(d, t.at, 'scratches', t.late));
+    if (done.kind === 'aborted') return undefined;
+    return { ends: done.kind === 'ok' ? done.value : [], steps: { scratchesMs: done.ms } };
+  });
+}
+
 function logUnwritten(d: PostDeps, at: TailAt, why: string, kept?: string): void {
   d.log.event({
     slot: at.slot,
@@ -147,20 +170,20 @@ function logUnwritten(d: PostDeps, at: TailAt, why: string, kept?: string): void
   });
 }
 
-function keptOwed(d: PostDeps, t: LiveTail, usage: Usage): Op<boolean> {
+function keptOwed(d: PostDeps, t: LiveTail, told: Told): Op<boolean> {
   return op('finish-tail-owed')(async (ctx) => {
     const owed = { ...t, record: { ...t.record, ended: true } };
-    const written = await ctx.use(settle(writeTail(d, owed, usage)));
+    const written = await ctx.use(settle(writeTail(d, owed, told)));
     if (written.kind === 'ok') return true;
     logUnwritten(d, t.at, messageOf(written).slice(0, WHY_MAX), TRACE_UNPOSTED_FILE);
     return false;
   });
 }
 
-function endOwed(d: PostDeps, t: LiveTail, usage: Usage): Op<void> {
+function endOwed(d: PostDeps, t: LiveTail, told: Told): Op<void> {
   return op('finish-tail-end-owed')(async (ctx) => {
-    if (!(await ctx.use(keptOwed(d, t, usage)))) d.unmarkedEnds.add(t.at.runId);
-    logEnded(d.log, t.record.facts, usage);
+    if (!(await ctx.use(keptOwed(d, t, told)))) d.unmarkedEnds.add(t.at.runId);
+    logEnded(d.log, t.record.facts, told.usage);
   });
 }
 
@@ -170,6 +193,8 @@ function liveTail(d: PostDeps, t: LiveTail): Op<void, StateError> {
     const { at, record } = t;
     const pending = await ctx.use(stepped(d, at, 'check', d.files.exists(at.runDir, TAIL_FILE)));
     if (pending.kind !== 'ok' || !pending.value) return;
+    const late = await ctx.use(lateEndsOf(d, t));
+    if (late === undefined) return;
     const usageOp = usageOfEnding(d, t.held, { made: record.made, endedAt: t.endedAt });
     const read = await ctx.use(stepped(d, at, 'usage', usageOp));
     if (read.kind === 'aborted') return;
@@ -180,18 +205,22 @@ function liveTail(d: PostDeps, t: LiveTail): Op<void, StateError> {
       made: record.made,
       noWrite: record.noWrite,
       endedAt: t.endedAt,
-      body: t.body,
+      body: t.body(late.ends),
       usage,
     };
     const posted = await ctx.use(stepped(d, at, 'post', postBody(d, input)));
     if (posted.kind !== 'ok') return;
     const outcome = posted.value;
     if (outcome === 'owed') {
-      await ctx.use(endOwed(d, t, usage));
+      await ctx.use(endOwed(d, t, { ends: late.ends, usage }));
       return;
     }
     if (outcome !== 'kept') tracePostedEvent(d, at.slot, at.runId);
-    const steps = { usageMs: read.ms, postMs: posted.ms };
+    const steps = {
+      ...late.steps,
+      usageMs: read.ms,
+      postMs: posted.ms,
+    };
     const facts = record.facts;
     await ctx.use(
       closeTail(d, { at, facts, usage, startedAt, steps, posted: outcome, recovered: false }),
@@ -199,9 +228,9 @@ function liveTail(d: PostDeps, t: LiveTail): Op<void, StateError> {
   });
 }
 
-function writeTail(d: PostDeps, t: LiveTail, usage: Usage): Op<void, StateError> {
+function writeTail(d: PostDeps, t: LiveTail, told: Told): Op<void, StateError> {
   return op<{ errors: StateError }>('finish-tail-write')(async (ctx) => {
-    const text = t.body(usage);
+    const text = t.body(told.ends)(told.usage);
     await ctx.use(d.files.write(t.at.runDir, TRACE_PENDING_FILE, text));
     await ctx.use(d.files.write(t.at.runDir, TAIL_FILE, tailText(t.record)));
   });
@@ -215,7 +244,10 @@ function tailOf(c: CloseInput, held: Held, input: CloseFacts, endedAt: number): 
     noWrite: c.ending.noWrite,
     facts: endedFactsOf(c, held, endedAt),
   };
-  return { at, held, endedAt, body: traceTextOf(c, held, { ...input, endedAt }), record };
+  const { check, ends, late } = input;
+  const body = (more: readonly WorktreeEnd[]) =>
+    traceTextOf(c, held, { check, ends: [...ends, ...more], endedAt });
+  return { at, held, endedAt, body, late, record };
 }
 
 function detach(c: CloseInput, held: Held, input: CloseFacts): Op<boolean> {
@@ -224,7 +256,7 @@ function detach(c: CloseInput, held: Held, input: CloseFacts): Op<boolean> {
     const tail = tailOf(c, held, input, d.clock.now());
     const { at } = tail;
     const usage = provisionalUsage(d.pricesChecked, tail.record.made);
-    const written = await ctx.use(settle(writeTail(d, tail, usage)));
+    const written = await ctx.use(settle(writeTail(d, tail, { ends: [], usage })));
     if (written.kind !== 'ok') {
       logUnwritten(d, at, messageOf(written).slice(0, WHY_MAX));
       return false;
@@ -247,10 +279,13 @@ export function traceStep(
 ): Op<Usage | undefined, StateError> {
   return op<{ errors: StateError }>('finish-trace-step')(async (ctx) => {
     if (detaches(c, held) && (await ctx.use(detach(c, held, input)))) return undefined;
-    const posted = await ctx.use(postTrace(c, held, input));
+    const { late } = input;
+    const more = late === undefined ? [] : await ctx.use(late);
+    const facts = { check: input.check, ends: [...input.ends, ...more] };
+    const posted = await ctx.use(postTrace(c, held, facts));
     if (posted.owedSince !== undefined) {
-      const tail = tailOf(c, held, input, posted.owedSince);
-      await ctx.use(keptOwed(c.d, tail, posted.usage));
+      const tail = tailOf(c, held, facts, posted.owedSince);
+      await ctx.use(keptOwed(c.d, tail, { ends: [], usage: posted.usage }));
     }
     return posted.usage;
   });
