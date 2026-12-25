@@ -241,6 +241,17 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     }
   });
 
+  it('[BR-16] max-lines-per-function is an ESLint row with a root warning and a changed error at 600 for every ts file', () => {
+    const found = rowOf('max-lines-per-function');
+    const options = [{ max: 600, skipBlankLines: true, skipComments: true }];
+    expect(found?.host).toStrictEqual(['eslint']);
+    expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'warn', files: EVERY_TS, options },
+      { gate: 'changed', level: 'error', files: EVERY_TS, options },
+    ]);
+    expect(found?.internal).toHaveLength(2);
+  });
+
   it('[BR-7] [regression] dot-notation is an eslint row with a root error and a changed error', () => {
     const found = rowOf(DOT_NOTATION);
     expect(found?.host).toStrictEqual(['eslint']);

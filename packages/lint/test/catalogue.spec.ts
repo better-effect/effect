@@ -171,8 +171,11 @@ describe('catalogue and the registered rules', () => {
     );
     expect(builtBorrowed.map((row) => row.id).toSorted()).toStrictEqual([
       'await-thenable',
+      'complexity',
       'consistent-type-assertions',
       'consistent-type-imports',
+      'max-depth',
+      'max-lines-per-function',
       'naming-convention',
       'no-async-promise-executor',
       'no-empty',
@@ -194,6 +197,9 @@ describe('catalogue and the registered rules', () => {
       'use-unknown-in-catch-callback-variable',
     ]);
     const CORE_IDS: ReadonlySet<string> = new Set([
+      'complexity',
+      'max-depth',
+      'max-lines-per-function',
       'no-async-promise-executor',
       'no-empty',
       'no-eval',
