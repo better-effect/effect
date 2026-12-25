@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { rowOf } from '../src/catalogue.ts';
-import { lookup, MAPPING, MODULE_FATES } from '../src/mapping.ts';
+import { MAPPING, MODULE_FATES } from '../src/mapping.ts';
 import { migrateImportsRule } from '../src/rules/migrate-imports.ts';
 import { reportedDiagnostics } from './support/options.ts';
 import { replacementProblems } from './support/replacement-text.ts';
@@ -54,7 +54,7 @@ function importMessages(source: string): readonly string[] {
 }
 
 describe('the replacement of an unmapped member', () => {
-  it('[UR-01] each manual member entry of migrate-imports is reported with its replacement', () => {
+  it('[UMT-01] each manual member entry of migrate-imports is reported with its replacement', () => {
     const entries = MAPPING.filter(
       (entry) => entry.fix === 'manual' && entry.rule === 'migrate-imports' && entry.member !== '',
     );
@@ -72,7 +72,7 @@ describe('the replacement of an unmapped member', () => {
     expect(unnamed).toStrictEqual([]);
   });
 
-  it('[UR-02] an unknown member of a module with a fate is told the replacement of the module', () => {
+  it('[UMT-02] [regression] an unknown member of a module with a fate is told the replacement of the module', () => {
     const fates = MODULE_FATES.filter((fate) => fate.module !== 'ManagedRuntime');
     const source = [
       ...fates.map((fate, index) => `import * as M${String(index)} from 'effect/${fate.module}';`),
@@ -80,29 +80,29 @@ describe('the replacement of an unmapped member', () => {
     ].join('\n');
     const messages = messagesByLine(source);
     const unnamed = fates
-      .filter((fate, index) => {
-        const replacement = lookup(fate.module, '')?.replacement ?? fate.target;
-        return messages.get(fates.length + index + 1)?.includes(replacement) !== true;
-      })
+      .filter(
+        (fate, index) => messages.get(fates.length + index + 1)?.includes(fate.target) !== true,
+      )
       .map((fate) => fate.module);
 
     expect(fates.length).toBeGreaterThan(0);
     expect(unnamed).toStrictEqual([]);
   });
 
-  it('[UR-03] an unknown member of TestClock is told to use fakeClock', () => {
+  it('[UMT-03] a bare member with an automatic migration is told the replacement of its entry', () => {
     const messages = importMessages(
-      ["import { TestClock } from 'effect';", `void TestClock.${UNKNOWN_MEMBER};`].join('\n'),
+      ["import { Effect } from 'effect';", 'export const probed = Effect.ignore;'].join('\n'),
     );
 
     expect(messages).toHaveLength(1);
-    expect(messages[0]).toContain('fakeClock');
+    expect(messages[0]).toContain("orElse(sub, () => op('ignoreFailure')(async () => undefined))");
   });
 
-  it('[UR-04] no text that a finding can print has a replacement problem', () => {
-    const entryTexts = MAPPING.filter(
-      (entry) => entry.fix === 'manual' || entry.rule === 'migrate-imports' || entry.member === '',
-    ).map((entry): readonly [string, string] => [entry.key, entry.replacement]);
+  it('[UMT-04] no text that a finding can print has a replacement problem', () => {
+    const entryTexts = MAPPING.map((entry): readonly [string, string] => [
+      entry.key,
+      entry.replacement,
+    ]);
     const fateTexts = MODULE_FATES.map((fate): readonly [string, string] => [
       fate.module,
       fate.target,
@@ -116,7 +116,7 @@ describe('the replacement of an unmapped member', () => {
     expect(flagged).toStrictEqual([]);
   });
 
-  it('[UR-05] [regression] the text check flags each bad form and accepts good text', () => {
+  it('[UMT-05] [regression] the text check flags each bad form and accepts good text', () => {
     const missed = BAD_TEXTS.filter(
       ([problem, text]) => !replacementProblems(text).includes(problem),
     );
@@ -126,7 +126,7 @@ describe('the replacement of an unmapped member', () => {
     expect(refused).toStrictEqual([]);
   });
 
-  it('[UR-06] a member of an unlisted module is told to write an op that does its work', () => {
+  it('[UMT-06] a member of an unlisted module is told to write an op that does its work', () => {
     const source = [
       "import * as HttpClient from 'effect/unstable/http/HttpClient';",
       'HttpClient.get(url);',
@@ -135,7 +135,7 @@ describe('the replacement of an unmapped member', () => {
     expect(importMessages(source)).toStrictEqual([UNLISTED_MESSAGE]);
   });
 
-  it('[UR-07] each message that names a member gives a replacement or code in its fix', () => {
+  it('[UMT-07] each message that names a member gives a replacement or code in its fix', () => {
     const named = Object.entries(rowOf('migrate-imports')?.messages ?? {}).filter(([, message]) =>
       `${message.what} ${message.fix}`.includes('{{api}}'),
     );
