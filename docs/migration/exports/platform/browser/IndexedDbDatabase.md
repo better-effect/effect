@@ -73,7 +73,7 @@ The four upstream modules in one file with Dexie (table, version, database with 
 
 ```ts
 import { Dexie, liveQuery, type EntityTable } from "dexie";
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 
 const User = z.object({ id: z.uuid(), email: z.email(), name: z.string() });
 type User = z.output<typeof User>;
