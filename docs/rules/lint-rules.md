@@ -1240,6 +1240,8 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
   - Fix: Return it with `return fail(new X(...))` and add the class to the `errors` of the op spec
 - A thrown `Error` marks a branch that cannot happen
   - Fix: Call `return unreachable(...)` to end it as a defect on purpose
+- A `panic` of a failure that the op declares ends the run as a defect, so `recover` and `retryOnError` never see it
+  - Fix: Return it with `return ctx.fail(new X(...))`
 
 ## no-throwing-parse
 
