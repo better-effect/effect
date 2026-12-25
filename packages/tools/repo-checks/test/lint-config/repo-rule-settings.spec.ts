@@ -103,6 +103,13 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
+  it('[RRS-07] no-raw-throw is an error at both gates and has no off setting', () => {
+    expect(settingsOfID('no-raw-throw')).toStrictEqual([
+      { gate: 'changed', level: 'error' },
+      { gate: 'root', level: 'error', files: ['ts'] },
+    ]);
+  });
+
   it('[NCB-3] naming-convention is a warning at the root and an error on the changed files, for every TypeScript file, with the exact options', () => {
     expect(settingsOfID(NAMING_ROW)).toStrictEqual([
       {
