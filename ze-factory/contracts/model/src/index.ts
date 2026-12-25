@@ -137,6 +137,8 @@ export type { GhBudgetConfig } from './gh-budget-config.ts';
 export { DEFAULT_PROFILES, PROFILES_FOLDER, profileFolderOf } from './profiles-config.ts';
 export type { ProfilesConfig } from './profiles-config.ts';
 export type { GithubConfig } from './github-config.ts';
+export { gateLanesProblem } from './gate-lanes-config.ts';
+export type { GateLanesConfig } from './gate-lanes-config.ts';
 export { DEFAULT_GATE_JUDGE } from './gate-judge-config.ts';
 export type { GateJudgeConfig } from './gate-judge-config.ts';
 export { DEFAULT_WARM_START } from './warm-start-config.ts';

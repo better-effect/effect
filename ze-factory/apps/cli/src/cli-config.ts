@@ -37,11 +37,13 @@ import type {
 import { namesIn } from './cli-config-names.ts';
 import { localGatesOf } from './cli-config-gates.ts';
 import { followWindowIn } from './cli-config-follow.ts';
+import { machineLoadIn } from './cli-config-machine-load.ts';
 import { prepareWidthIn } from './cli-config-prepare-width.ts';
 import { cloneCareIn } from './cli-config-clone-care.ts';
 import { intakeConfigOf } from './cli-config-intake.ts';
 import { jobsConfigIn } from './cli-config-jobs.ts';
 import { gateJudgeIn } from './cli-config-gate-judge.ts';
+import { gateLanesIn } from './cli-config-gate-lanes.ts';
 import { warmStartIn } from './cli-config-warm.ts';
 import { profilesIn } from './cli-config-profiles.ts';
 import { detachedJobsIn } from './cli-config-detached.ts';
@@ -123,6 +125,7 @@ function heavyQueueOf(root: unknown, problems: string[]): HeavyQueueConfig {
     staggerSeconds: stagger ?? fallback.staggerSeconds,
     ...followWindowIn(found, problems),
     ...prepareWidthIn(found, problems),
+    ...machineLoadIn(found, problems),
   };
 }
 
@@ -265,6 +268,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...generatorsIn(root, problems),
     ...gateReuseIn(root, problems),
     ...gateJudgeIn(root, problems),
+    ...gateLanesIn(root, problems),
     healMainClone: healOf(root, problems),
     sandboxWorkOrders: sandboxOf(root, problems),
     permissionPrompts: permissionPromptsOf(root, problems),

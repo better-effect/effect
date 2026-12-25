@@ -27,10 +27,14 @@ function takePortsOf(c: WiringContext): PoolTakePorts {
 
 export function poolPortsOf(c: WiringContext): PoolPorts {
   const { config } = c.plan;
+  const roomPool = config.roomPool ?? DEFAULT_ROOM_POOL;
+  const { load, freeMemory } = c.deps.host;
   return {
     ...takePortsOf(c),
     ...backgroundPlaceOf(c),
-    config: config.roomPool ?? DEFAULT_ROOM_POOL,
+    config: roomPool,
+    ...(load === undefined ? {} : { load }),
+    ...(freeMemory === undefined ? {} : { freeMemory }),
     execFor: (entry) =>
       queuedExec(
         c.heavy,
@@ -40,6 +44,7 @@ export function poolPortsOf(c: WiringContext): PoolPorts {
           issue: NO_ISSUE,
           cancelled: () => entry.flag.aborted,
           background: () => true,
+          beside: (roomPool.parallel ?? 1) > 1,
         },
         c.deps.exec,
       ),

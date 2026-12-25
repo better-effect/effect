@@ -24,6 +24,7 @@ import type { CleanupConfig } from './cleanup-config.ts';
 import type { FinishTailConfig } from './finish-tail-config.ts';
 import type { GateExecutorConfig } from './gate-executor-config.ts';
 import type { GateJudgeConfig } from './gate-judge-config.ts';
+import type { GateLanesConfig } from './gate-lanes-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
 import type { RoomPoolConfig } from './room-pool-config.ts';
 
@@ -36,6 +37,7 @@ export interface HeavyQueueConfig {
   readonly staggerSeconds: number;
   readonly followWindowSeconds?: number;
   readonly prepareWidth?: number;
+  readonly machineLoadPerCore?: number;
 }
 export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
   width: 1,
@@ -299,6 +301,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly generators?: readonly GeneratorConfig[];
   readonly gateReuse?: GateReuseConfig;
   readonly gateJudge?: GateJudgeConfig;
+  readonly gateLanes?: GateLanesConfig;
 }
 
 export function gitExtrasOf(

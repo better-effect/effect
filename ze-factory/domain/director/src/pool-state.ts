@@ -1,5 +1,8 @@
 import type { Task } from '@better-effect/kernel';
+import type { RoomPoolConfig } from '@better-effect/zf-model';
 import type { PoolNote } from '@better-effect/zf-worktrees';
+
+export const POOL_ASKS_MS = 600_000;
 
 export interface PoolEntry {
   readonly mark: string;
@@ -16,6 +19,7 @@ export interface PoolMemory {
   heldWhy: string | undefined;
   failures: number;
   retryAt: number;
+  readonly asks: number[];
   task: Task<void, never> | undefined;
 }
 export interface PoolReport {
@@ -31,8 +35,25 @@ export function newPoolMemory(): PoolMemory {
     heldWhy: undefined,
     failures: 0,
     retryAt: 0,
+    asks: [],
     task: undefined,
   };
+}
+
+export function noteAsk(memory: PoolMemory, now: number): void {
+  const old = memory.asks.filter((at) => now - at >= POOL_ASKS_MS).length;
+  memory.asks.splice(0, old);
+  memory.asks.push(now);
+}
+
+export function poolTargetOf(
+  memory: PoolMemory,
+  config: Pick<RoomPoolConfig, 'size' | 'maxSize'>,
+  now: number,
+): number {
+  const { size, maxSize = size } = config;
+  const asked = memory.asks.filter((at) => now - at < POOL_ASKS_MS).length;
+  return size <= 0 ? 0 : Math.max(size, Math.min(asked, maxSize));
 }
 
 export function poolPaths(memory: PoolMemory): ReadonlySet<string> {

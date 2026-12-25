@@ -3,6 +3,7 @@ import type { SlotRecord } from './model.ts';
 export interface FinishPoolConfig {
   readonly holdSlot: boolean;
   readonly poolSize: number;
+  readonly carryFacts?: boolean;
 }
 
 export interface SeatLine {

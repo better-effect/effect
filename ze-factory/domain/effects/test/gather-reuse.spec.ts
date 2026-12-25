@@ -10,7 +10,14 @@ import type {
 import { SAMPLE_AGENT, SAMPLE_ISSUE, SAMPLE_MODEL, samplePull } from '@better-effect/zf-testkit';
 import { gather } from '../src/effect-gather.ts';
 import type { Gathered } from '../src/effect-gather.ts';
-import { MOVE_AGE_MS, knownAfter, knownBefore, youngOf } from '../src/effect-known.ts';
+import {
+  CARRY_LIMIT_MS,
+  MOVE_AGE_MS,
+  carriedAfter,
+  knownAfter,
+  knownBefore,
+  youngOf,
+} from '../src/effect-known.ts';
 import { runBench, seedBench } from '../src/testkit/effects-bench.ts';
 import type { Bench } from '../src/testkit/effects-bench.ts';
 
@@ -88,7 +95,7 @@ async function personMoves(bench: Bench): Promise<void> {
   await run(bench.tracker.removeLabel(SAMPLE_ISSUE, 'stage:plan'));
 }
 
-describe('gather reuse: unit tests generated from this BDD description: Given a result with several effects, When no effect has written a fact since the last read, Then the snapshot of that read is reused and the tracker issue is read once (GRU-01); When a comment of the run lands, Then the held snapshot carries it and the next effect reads nothing again (GRU-02); When a label of the own issue is added, Then the held snapshot carries the label and no read follows (GRU-03); When the ownership gate runs for each effect, Then the claim refs are checked once per result (GRU-04); When the snapshot is gathered, Then the independent reads run at the same time (GRU-05); When one read fails, Then the gather fails and no partial snapshot is returned (GRU-06); When the push or a write of another issue lands, Then no snapshot is kept (GRU-07); When a swap releases the claim before it is written, Then the item is read again for the precheck and that snapshot is used for the swap (GRU-08); When a person moves the stage label after the first gather, Then the swap is refused before the release and the label stays (GRU-09); When the release takes longer than 15 seconds and a person moves the label in that time, Then the swap is refused too (GRU-10); When the effect is no move of the item, Then the carried item is used (GRU-11)', () => {
+describe('gather reuse: unit tests generated from this BDD description: Given a result with several effects, When no effect has written a fact since the last read, Then the snapshot of that read is reused and the tracker issue is read once (GRU-01); When a comment of the run lands, Then the held snapshot carries it and the next effect reads nothing again (GRU-02); When a label of the own issue is added, Then the held snapshot carries the label and no read follows (GRU-03); When the ownership gate runs for each effect, Then the claim refs are checked once per result (GRU-04); When the snapshot is gathered, Then the independent reads run at the same time (GRU-05); When one read fails, Then the gather fails and no partial snapshot is returned (GRU-06); When the push or a write of another issue lands, Then no snapshot is kept (GRU-07); When a swap releases the claim before it is written, Then the item is read again for the precheck and that snapshot is used for the swap (GRU-08); When a person moves the stage label after the first gather, Then the swap is refused before the release and the label stays (GRU-09); When the release takes longer than 15 seconds and a person moves the label in that time, Then the swap is refused too (GRU-10); When the effect is no move of the item, Then the carried item is used (GRU-11); When the key carryFacts is on and a new issue, a body or the draft state is written, Then the held snapshot carries it and no read follows (GRU-12, GRU-13), and with the key off, a snapshot over the limit, no write or no PR it is read again (GRU-14)', () => {
   it('[GRU-01] a reply and a resolve of one result read the issue once (valid)', async () => {
     const bench = threadBench([reply, resolve]);
     expect(await runBench(bench, BODIES)).toMatchObject({ kind: 'done', effectsDone: 2 });
@@ -213,5 +220,66 @@ describe('gather reuse: unit tests generated from this BDD description: Given a 
     expect(youngOf(g, readAt + MOVE_AGE_MS)).toBe(g);
     expect(youngOf(g, readAt + MOVE_AGE_MS + 1)).toBeUndefined();
     expect(youngOf(undefined, readAt)).toBeUndefined();
+  });
+
+  const NEW_BODY = `${samplePull(PR).body}\nOne more line.`;
+  const landedAt = (at: number, body = NEW_BODY) => ({ body, receipt: {}, author: 'octo', at });
+  const editPull: ResultEffect = { kind: 'edit-pr-body', bodyFile: 'bodies/pr.md' };
+
+  it('[GRU-12] with carryFacts a new body of the PR needs no second read, and with the key off the item is read again (valid, invalid)', async () => {
+    const readsWith = async (carryFacts: boolean): Promise<number> => {
+      const bench = seedBench({
+        state: 'plan',
+        labels: ['stage:plan', 'wait:owner'],
+        pulls: [samplePull(PR)],
+        run: { pull: PR },
+        effects: [editPull, settled],
+      });
+      const end = await runBench(
+        { ...bench, deps: { ...bench.deps, carryFacts } },
+        { ...BODIES, 'bodies/pr.md': NEW_BODY },
+      );
+      expect(end).toMatchObject({ kind: 'done', effectsDone: 2 });
+      return calls(bench, 'dependencies');
+    };
+    expect(await readsWith(true)).toBe(1);
+    expect(await readsWith(false)).toBe(2);
+  });
+
+  it('[GRU-13] the carried snapshot holds the new body of the PR or the issue and the new draft state, and a new issue changes nothing (valid)', async () => {
+    const g = await gathered(threadBench([]));
+    expect(g).toBeDefined();
+    if (g === undefined) return;
+    const landed = landedAt(g.snapshot.readAt);
+    const pulled = carriedAfter(g, editPull, false, landed);
+    expect(pulled?.facts.prBody).toBe(NEW_BODY);
+    expect(pulled?.snapshot.pull?.body).toBe(NEW_BODY);
+    const issue = carriedAfter(g, { kind: 'edit-issue-body', bodyFile: 'x' }, false, landed);
+    expect(issue?.snapshot.issue.body).toBe(NEW_BODY);
+    expect(carriedAfter(g, { kind: 'convert-pr-to-draft' }, false, landed)?.facts.prDraft).toBe(
+      true,
+    );
+    expect(carriedAfter(g, { kind: 'mark-pr-ready' }, false, landed)?.facts.prDraft).toBe(false);
+    const filed: ResultEffect = {
+      kind: 'file-issue',
+      id: 'a',
+      title: 'A task',
+      bodyFile: 'x',
+      labels: [],
+    };
+    expect(carriedAfter(g, filed, false, landed)).toBe(g);
+  });
+
+  it('[GRU-14] no write, a snapshot over the limit, an item with no PR and a push carry nothing (invalid, exceptional)', async () => {
+    const g = await gathered(threadBench([]));
+    expect(g).toBeDefined();
+    if (g === undefined) return;
+    const { readAt } = g.snapshot;
+    expect(carriedAfter(g, editPull, false, undefined)).toBeUndefined();
+    expect(carriedAfter(g, editPull, false, landedAt(readAt + CARRY_LIMIT_MS + 1))).toBeUndefined();
+    const bare = { ...g, snapshot: { ...g.snapshot, pull: undefined } };
+    expect(carriedAfter(bare, editPull, false, landedAt(readAt))).toBeUndefined();
+    expect(carriedAfter(undefined, editPull, false, landedAt(readAt))).toBeUndefined();
+    expect(carriedAfter(g, { kind: 'push' }, false, landedAt(readAt))).toBeUndefined();
   });
 });

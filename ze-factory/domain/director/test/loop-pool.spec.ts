@@ -4,6 +4,7 @@ import { RUN_FILES, StateError, runFolderOf, serialLock } from '@better-effect/z
 import type { RoomPoolConfig } from '@better-effect/zf-model';
 import { memoryFolder } from '@better-effect/zf-state/testkit';
 import { sampleConfig, sampleKnowledge, sampleState } from '@better-effect/zf-testkit';
+import type { HeavyRequest } from '@better-effect/zf-heavy-queue';
 import { newMemory } from '../src/loop-context.ts';
 import type { LoopContext, LoopMemory, WiringContext } from '../src/loop-context.ts';
 import { launchPool } from '../src/loop-pool.ts';
@@ -13,6 +14,7 @@ import { tailKey } from '../src/finish-tail.ts';
 import { cleanupPortsOf, housekeepingPortsOf } from '../src/wiring-housekeeping.ts';
 import { startPruneOf } from '../src/wiring-leftovers.ts';
 import { poolPortsOf, roomPoolStepOf, takeRoomOf } from '../src/wiring-pool.ts';
+import { recordingQueue } from '../src/testkit/finish-bench.ts';
 import { testDeps, testHeavy } from './support/context.ts';
 import { quietSteps } from './support/quiet-steps.ts';
 
@@ -221,5 +223,22 @@ describe('loop pool: unit tests generated from this BDD description: Given a loo
     expect(maintained()).toBe(1);
     await pass();
     expect(maintained()).toBe(1);
+  });
+
+  it('[ZLP-09] the jobs of the pool may run beside each other only with parallel over 1 (valid, invalid)', async () => {
+    const besideWith = async (parallel: number): Promise<readonly unknown[]> => {
+      const queued: HeavyRequest[] = [];
+      const c = wiringOf(testDeps(), 2);
+      const wired: WiringContext = {
+        ...c,
+        heavy: recordingQueue(queued),
+        plan: { ...c.plan, config: { ...c.plan.config, roomPool: { ...ON, parallel } } },
+      };
+      const exec = poolPortsOf(wired).execFor(entryOf());
+      await run(exec({ command: 'pnpm', args: ['install'], timeout: 1000 }));
+      return queued.map((job) => job.beside);
+    };
+    expect(await besideWith(2)).toStrictEqual([true]);
+    expect(await besideWith(1)).toStrictEqual([undefined]);
   });
 });

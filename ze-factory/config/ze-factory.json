@@ -56,7 +56,16 @@
   ],
   "attemptsFolder": "ai-sdlc-failures/attempts",
   "questionQueue": 730,
-  "roomPool": { "size": 12, "everySeconds": 20, "maxAgeMinutes": 1440, "minFreeGb": 40 },
+  "roomPool": {
+    "size": 12,
+    "everySeconds": 20,
+    "maxAgeMinutes": 1440,
+    "minFreeGb": 40,
+    "parallel": 4,
+    "maxSize": 24,
+    "loadPerCore": 2,
+    "minFreeMemoryPercent": 10
+  },
   "prepareAhead": {
     "count": 0,
     "states": ["red", "green"],
@@ -77,7 +86,7 @@
   "heavyQueue": {
     "width": 3,
     "shortWidth": 5,
-    "prepareWidth": 3,
+    "prepareWidth": 5,
     "longGates": [
       "preflight",
       "red-proof",
@@ -88,6 +97,7 @@
     ],
     "slowWaitMinutes": 10,
     "loadLimit": 0,
+    "machineLoadPerCore": 2,
     "staggerSeconds": 15,
     "followWindowSeconds": 0
   },
@@ -115,6 +125,11 @@
       "api-report"
     ]
   },
+  "gateLanes": [
+    ["clean-room"],
+    ["red-lint-types", "lint-types"],
+    ["red-proof", "red-repository", "vocabulary", "api-report"]
+  ],
   "gateExecutor": {
     "kind": "ci",
     "ciGates": ["lint-types", "red-lint-types"],
@@ -208,7 +223,7 @@
   "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true, "unstaffedMinutes": 30 },
   "claimWalk": { "freshReads": 40, "queueWaitMinutes": 5 },
   "finishTail": { "detach": true, "scratches": true },
-  "finish": { "holdSlot": false, "poolSize": 6 },
+  "finish": { "holdSlot": false, "poolSize": 12, "carryFacts": true },
   "detachedJobs": { "enabled": true },
   "faults": {
     "retryWaitsSeconds": [2, 10, 30],
