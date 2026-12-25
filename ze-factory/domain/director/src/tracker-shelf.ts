@@ -118,6 +118,7 @@ export const PACING_KEYS: readonly string[] = Object.freeze([
   'pausedUntil',
   'pauseUntil',
   'ciRuns',
+  'ciTexts',
   'changes',
 ]);
 

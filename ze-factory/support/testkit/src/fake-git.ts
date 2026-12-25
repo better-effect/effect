@@ -1,7 +1,7 @@
 import { basename, dirname, join } from 'node:path';
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
-import { GitError } from '@better-effect/zf-model';
+import { GitError, REQUEST_BRANCH_WORDS } from '@better-effect/zf-model';
 import type {
   ChangedPath,
   CommitRange,
@@ -12,6 +12,7 @@ import type {
   MergeCheck,
   MergeMode,
   MergedCommit,
+  TreeCommit,
   RemovedBranch,
   ProcessEntry,
   ShaPush,
@@ -67,6 +68,7 @@ export interface GitSeed {
   readonly gitFiles?: Readonly<Record<string, string>>;
   readonly mergeChecks?: Readonly<Record<string, MergeCheck>>;
   readonly mergedCommits?: Readonly<Record<string, MergedCommit>>;
+  readonly treeCommit?: TreeCommit;
   readonly branchCounts?: Readonly<Record<string, BranchCount>>;
   readonly mergedBranches?: readonly RemovedBranch[];
   readonly commitLists?: Readonly<Record<string, readonly string[]>>;
@@ -103,8 +105,11 @@ export interface FakeGit extends GitPort {
 }
 
 const NOT_A_COMMIT = Object.freeze(/\^\{(?!commit\})[a-z]*\}$/u);
-const RUNNER_REF = Object.freeze(
-  /^refs\/heads\/((?:claim\/[a-z0-9]+(?:-[a-z0-9]+)*|zf-gates\/(?:red|green)\/issue-[0-9]+))$/u,
+const RUNNER_REF: Readonly<RegExp> = Object.freeze(
+  new RegExp(
+    `^refs/heads/(claim/[a-z0-9]+(?:-[a-z0-9]+)*|zf-gates/(?:red|green)/issue-[0-9]+|${REQUEST_BRANCH_WORDS})$`,
+    'u',
+  ),
 );
 function branchOfRef(ref: string): string | undefined {
   return RUNNER_REF.exec(ref)?.[1];
@@ -459,6 +464,10 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         [ours, theirs].some(refInvalid)
           ? refused('ref-invalid', [ours, theirs])
           : ok(seed.mergeChecks?.[`${ours}|${theirs}`] ?? { kind: 'clean', tree: FAKE_TREE }),
+      ),
+    treeCommit: (ask) =>
+      inv('treeCommit', [{ ...ask }], () =>
+        ok(seed.treeCommit ?? { kind: 'made', sha: FAKE_SHA, ours: FAKE_SHA, theirs: undefined }),
       ),
     mergedCommit: (ours, theirs, message) =>
       inv('mergedCommit', [ours, theirs, message], () =>

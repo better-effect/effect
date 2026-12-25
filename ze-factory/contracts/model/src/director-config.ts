@@ -29,6 +29,7 @@ import type { FaultsConfig } from './faults-config.ts';
 import type { CleanupConfig } from './cleanup-config.ts';
 import type { FinishTailConfig } from './finish-tail-config.ts';
 import type { GateExecutorConfig } from './gate-executor-config.ts';
+import type { RequestExecutorConfig } from './request-executor-config.ts';
 import type { GateJudgeConfig } from './gate-judge-config.ts';
 import type { GateLanesConfig } from './gate-lanes-config.ts';
 import type { LintPartsConfig } from './lint-parts-config.ts';
@@ -333,6 +334,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly frozenPaths: readonly string[];
   readonly localGates?: LocalGatesConfig;
   readonly gateExecutor?: GateExecutorConfig;
+  readonly requestExecutor?: RequestExecutorConfig;
   readonly generators?: readonly GeneratorConfig[];
   readonly gateReuse?: GateReuseConfig;
   readonly gateJudge?: GateJudgeConfig;

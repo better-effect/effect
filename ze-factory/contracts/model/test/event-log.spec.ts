@@ -133,6 +133,17 @@ describe('event log schema: unit tests generated from this BDD description: Give
     };
     expect(eventProblems({ ...started, detail: told })).toStrictEqual([]);
     expect(eventProblems({ ...started, detail: { ...told, unblocks: 1 } })).toHaveLength(1);
+    const more = {
+      ...told,
+      progress: 'fresh',
+      jumped: false,
+      startedLeft: 1,
+      startedLeftIssues: [7],
+      startedWaiting: 2,
+      startedReasons: { 'Waiting for owner': 2 },
+    };
+    expect(eventProblems({ ...started, detail: more })).toStrictEqual([]);
+    expect(eventProblems({ ...started, detail: { ...more, startedLeft: 'x' } })).toHaveLength(1);
   });
 
   it('[EVL-04] an unknown field, a bad name and a bad time are problems, and a value that is no object is told (invalid, exceptional)', () => {

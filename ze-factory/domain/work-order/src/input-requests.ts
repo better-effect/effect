@@ -10,6 +10,8 @@ import {
   plannedOf,
   treeGroupsOf,
 } from './answer-plan.ts';
+import { remoteGathered, remoteGroupsOf } from './remote-answer.ts';
+import type { RemoteGroup } from './remote-answer.ts';
 import { requestStepsOf } from './prepare-steps.ts';
 import type { Planned } from './answer-plan.ts';
 import { asked, gatherIssue, gatherPull } from './gather-reads.ts';
@@ -257,6 +259,64 @@ function byTree(
   });
 }
 
+type Stamps = ReadonlyMap<Planned, TreeStamp | undefined>;
+
+function stampsOf(context: RequestContext, run: RequestRun, items: readonly Planned[]): Op<Stamps> {
+  return op('answer-stamps')(async (ctx) => {
+    const stamps = new Map<Planned, TreeStamp | undefined>();
+    for (const item of items) {
+      if (!isRunRequest(item.request)) continue;
+      stamps.set(item, await ctx.use(treeStampOf(context, run.order, item.request)));
+    }
+    return stamps;
+  });
+}
+
+function sentAway(
+  context: RequestContext,
+  run: RequestRun,
+  group: RemoteGroup,
+  kept: { readonly open: OpenRound; readonly stamps: Stamps },
+): Op<readonly (readonly [Planned, Step])[]> {
+  return op('answer-sent-away')(async (ctx) => {
+    const steps: (readonly [Planned, Step])[] = [];
+    for (const [item, gathered] of await ctx.use(remoteGathered(context, run.order, group))) {
+      const stamp = kept.stamps.get(item);
+      await ctx.use(kept.open.keep(item, stamp, gathered));
+      steps.push([item, { kind: 'gathered', gathered, scratch: undefined, stamp }]);
+    }
+    return steps;
+  });
+}
+
+function answerSerial(
+  context: RequestContext,
+  run: RequestRun,
+  items: readonly Planned[],
+  open: OpenRound,
+): Op<readonly (Step | Stopped)[], StateError> {
+  if (context.requestExecutor === undefined) return byTree(context, run, items, open);
+  return op<{ errors: StateError }>('answer-serial-beside')(async (ctx) => {
+    const stamps = await ctx.use(stampsOf(context, run, items));
+    const fresh = items.filter((item) => open.found(item, stamps.get(item)) === undefined);
+    const groups = await ctx.use(remoteGroupsOf(context, run.order, fresh));
+    const away = new Set(groups.flatMap(({ parts }) => parts.map(({ item }) => item)));
+    const near = items.filter((item) => !away.has(item));
+    const done = await ctx.use(
+      all({
+        near: byTree(context, run, near, open),
+        away: all(groups.map((group) => sentAway(context, run, group, { open, stamps }))),
+      }),
+    );
+    const steps = new Map<Planned, Step | Stopped>(done.away.flat());
+    for (const [at, item] of near.entries()) steps.set(item, done.near[at] ?? STOPPED);
+    const fallen = context.signal.aborted ? [] : items.filter((item) => !steps.has(item));
+    const late = await ctx.use(byTree(context, run, fallen, open));
+    for (const [at, item] of fallen.entries()) steps.set(item, late[at] ?? STOPPED);
+    return items.map((item) => steps.get(item) ?? STOPPED);
+  });
+}
+
 function answersIn(request: InputRequest, step: Step): readonly unknown[] {
   if (request.kind === 'scratch-worktree') return [];
   return step.stamp === undefined ? step.gathered.files.map((file) => file.text) : [step.stamp];
@@ -305,7 +365,7 @@ function answerAll(
           reading.map((item) => answerOne(context, run, item, given.open)),
           { concurrency: ANSWER_CONCURRENCY },
         ),
-        serial: byTree(context, run, serial, given.open),
+        serial: answerSerial(context, run, serial, given.open),
       }),
     );
     const steps = mergedInOrder(planned, done);

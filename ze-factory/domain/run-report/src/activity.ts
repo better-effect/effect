@@ -27,7 +27,7 @@ import type { Span } from './spans.ts';
 import { groupBy, medianOf, sumOf } from './stats.ts';
 import { ownerListOf } from './owner-list.ts';
 import { stallsOf } from './why-idle.ts';
-import { newWorkFirst, prFlowOf } from './pr-flow.ts';
+import { freshWorkFirst, newWorkFirst, prFlowOf } from './pr-flow.ts';
 
 const MINUTE_MS = 60_000;
 const QUIET_MS = 900_000;
@@ -207,6 +207,7 @@ export function buildActivity(input: ActivityInput): Activity {
     health: healthOf(shown, window, use.slotMs),
     anomalies: [
       ...newWorkFirst(inside),
+      ...freshWorkFirst(inside),
       ...anomaliesOf(shown, { events, runs, life, window }, limits),
     ],
   };
