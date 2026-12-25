@@ -9,7 +9,7 @@ export const row: CatalogueRow = Object.freeze(
     severity: 'error',
     needs: 'types',
     fix: 'none',
-    engine: 'L3',
+    engine: 'l3',
     presets: [],
     host: [],
     messages: {

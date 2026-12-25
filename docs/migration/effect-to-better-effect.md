@@ -508,9 +508,9 @@ These names no longer exist and have no replacement under the same name:
 
 A fallback is used per site, only where the type checker cannot see through the code. It compiles, and the report lists it.
 
-- F1: an airlock around the original library, when a package wrapped a third-party library and its own default cannot be applied. The same underlying library does the work, only the typed-error layer is regenerated.
-- F2: typed widening. When a failure type is unknown, the op declares `UnknownFailure` with an explicit union.
-- F3: a clean-room shim in `src/migrated/` for an old primitive that has no counterpart, written from our own behaviour description.
+- `f1`: an airlock around the original library, when a package wrapped a third-party library and its own default cannot be applied. The same underlying library does the work, only the typed-error layer is regenerated.
+- `f2`: typed widening. When a failure type is unknown, the op declares `UnknownFailure` with an explicit union.
+- `f3`: a clean-room shim in `src/migrated/` for an old primitive that has no counterpart, written from our own behaviour description.
 
 ## best-practices
 
@@ -573,7 +573,7 @@ The run of `scenario()` gives this log: `ok:42`, `err:not-found`
 
 ## promise-interop
 
-Promise APIs and the airlock. A call that returns a promise and may throw anything goes through an airlock: `airlock({ classify })` gives you a function that wraps a call into an op. `classify` turns whatever was thrown into one typed error. The call gets the run's own abort signal, so cancelling the run reaches the library. An airlock retries a failure whose class declares `readonly transient = true`; `retryOnError: false` turns that off, which a database client keeps (preserved behaviour SP-09, SP-12), and migrated calls carry it. When the retries run out, the airlock returns the last classified failure through the typed channel, so `recover` can handle it. When a site has no mapper at all, widen to the generated `UnknownFailure` (fallback F2).
+Promise APIs and the airlock. A call that returns a promise and may throw anything goes through an airlock: `airlock({ classify })` gives you a function that wraps a call into an op. `classify` turns whatever was thrown into one typed error. The call gets the run's own abort signal, so cancelling the run reaches the library. An airlock retries a failure whose class declares `readonly transient = true`; `retryOnError: false` turns that off, which a database client keeps (preserved behaviour SP-09, SP-12), and migrated calls carry it. When the retries run out, the airlock returns the last classified failure through the typed channel, so `recover` can handle it. When a site has no mapper at all, widen to the generated `UnknownFailure` (fallback `f2`).
 
 The `recommended` and `migrate-from-effect` presets accept an airlock in any file. The `strict` preset asks for a border folder: put the airlock in `airlocks/`, export the op from there and import it where it is used. For another layout, set `airlockDirs` of `airlock-at-edges`.
 
@@ -1114,7 +1114,7 @@ Pipe. `pipe` chains are flattened. The helper itself lives in the platform, not 
 
 ## not-yet-covered
 
-Not yet covered. Names in this group have no counterpart yet. The tool leaves a clear finding instead of guessing. Where a site cannot be rewritten, a fallback applies: F1 puts an airlock around the original library, F2 widens an untyped failure to `UnknownFailure`, F3 writes a small shim into `src/migrated/`. Each fallback compiles and is listed in the report.
+Not yet covered. Names in this group have no counterpart yet. The tool leaves a clear finding instead of guessing. Where a site cannot be rewritten, a fallback applies: `f1` puts an airlock around the original library, `f2` widens an untyped failure to `UnknownFailure`, `f3` writes a small shim into `src/migrated/`. Each fallback compiles and is listed in the report.
 
 # Rule sections
 
