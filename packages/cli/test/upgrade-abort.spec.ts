@@ -1,6 +1,8 @@
 import { tmpdir } from 'node:os';
 import { causeOf, op, panic, run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
+import { cancellation } from '@better-effect/kernel/internal';
+import type { Cancellation } from '@better-effect/kernel/internal';
 import { describe, expect, it } from '@rstest/core';
 import { ATOMIC_TEMP_SUFFIX } from '../src/atomic-write.ts';
 import { checkAirlocks } from '../src/check/airlocks.ts';
@@ -181,7 +183,7 @@ function expectAbortRecord(w: FakeWorld): void {
   expect(written.notes).toContain(STOP_NOTE);
 }
 
-function signalWithReason(controller: AbortController, reason: () => unknown): AbortSignal {
+function signalWithReason(controller: Cancellation, reason: () => unknown): AbortSignal {
   Object.defineProperty(controller.signal, 'reason', { get: reason });
   return controller.signal;
 }
@@ -201,7 +203,7 @@ describe('upgrade abort: entry and record', () => {
 
   it('[UPAB-2] an abort in a stage starts nothing more and records the rewritten files', async () => {
     const w = formatterWorld([], ['oxfmt']);
-    const controller = new AbortController();
+    const controller = cancellation();
     const f = fakes({
       repair: () => {
         w.git.clean = false;
@@ -223,7 +225,7 @@ describe('upgrade abort: entry and record', () => {
 
   it('[UPAB-3] a reason that is a string is the rejection value and stands in the note', async () => {
     const w = formatterWorld([], []);
-    const controller = new AbortController();
+    const controller = cancellation();
     const f = fakes({
       repair: () => {
         controller.abort('closed by the user');
@@ -238,7 +240,7 @@ describe('upgrade abort: entry and record', () => {
 
   it('[UPAB-4] a reason that has no text form is the rejection value and gets a fallback note', async () => {
     const w = formatterWorld([], []);
-    const controller = new AbortController();
+    const controller = cancellation();
     const reason: unknown = Object.create(null);
     const f = fakes({
       repair: () => {
@@ -256,7 +258,7 @@ describe('upgrade abort: entry and record', () => {
 
   it('[UPAB-5] a clean check that rejects after the abort counts as rewritten files', async () => {
     const w = formatterWorld([], []);
-    const controller = new AbortController();
+    const controller = cancellation();
     const ports: Ports = {
       ...w.ports,
       git: {
@@ -285,7 +287,7 @@ describe('upgrade abort: entry and record', () => {
 
   it('[UPAB-6] a record that cannot be written does not replace the reason', async () => {
     const w = formatterWorld([], []);
-    const controller = new AbortController();
+    const controller = cancellation();
     const ports = withFs(w.ports, {
       rename: async (from, to) =>
         to === RECORD ? Promise.reject(new Error('disk full')) : w.ports.fs.rename(from, to),
@@ -304,7 +306,7 @@ describe('upgrade abort: entry and record', () => {
 
   it('[UPAB-7] an abort while the files of a failed run are formatted wins over the failure', async () => {
     const w = formatterWorld([], ['oxfmt']);
-    const controller = new AbortController();
+    const controller = cancellation();
     const { ports } = spied(w, (line) => {
       if (line.includes('/.bin/oxfmt')) controller.abort(STOP);
     });
@@ -319,7 +321,7 @@ describe('upgrade abort: entry and record', () => {
 
   it('[UPAB-8] an abort while a failed run is recorded wins over the failure', async () => {
     const w = formatterWorld([], ['oxfmt']);
-    const controller = new AbortController();
+    const controller = cancellation();
     const ports = withFs(w.ports, {
       rename: async (from, to) => {
         await w.ports.fs.rename(from, to);
@@ -339,7 +341,7 @@ describe('upgrade abort: entry and record', () => {
 describe('upgrade abort: nothing starts after the abort', () => {
   it('[UPAB-9] an abort while the project loads starts no preflight', async () => {
     const w = formatterWorld([], []);
-    const controller = new AbortController();
+    const controller = cancellation();
     const ports = withFs(w.ports, {
       readText: async (path) => {
         const text = await w.ports.fs.readText(path);
@@ -357,7 +359,7 @@ describe('upgrade abort: nothing starts after the abort', () => {
 
   it('[UPAB-10] an abort in a repair that asks for generated files starts no second generate', async () => {
     const w = formatterWorld([], []);
-    const controller = new AbortController();
+    const controller = cancellation();
     const f = fakes(
       {
         repair: () => {
@@ -381,7 +383,7 @@ describe('upgrade abort: nothing starts after the abort', () => {
 
   it('[UPAB-11] a git read in flight has the signal, and an abort in it starts no later stage', async () => {
     const w = formatterWorld([], []);
-    const controller = new AbortController();
+    const controller = cancellation();
     const received: (AbortSignal | undefined)[] = [];
     const ports: Ports = {
       ...w.ports,
@@ -405,7 +407,7 @@ describe('upgrade abort: nothing starts after the abort', () => {
 
   it('[UPAB-12] an abort in the before and after harness is no exit code and removes the worktree', async () => {
     const w = formatterWorld([], []);
-    const controller = new AbortController();
+    const controller = cancellation();
     const { ports, started } = spied(w);
     const f = fakes({
       harness: () => {
@@ -424,7 +426,7 @@ describe('upgrade abort: nothing starts after the abort', () => {
 
   it('[UPAB-13] an abort in the install of the before worktree removes it and starts no stage', async () => {
     const w = formatterWorld([], []);
-    const controller = new AbortController();
+    const controller = cancellation();
     const { ports, started } = spied(w, (line) => {
       if (line === 'pnpm install --frozen-lockfile') controller.abort(STOP);
     });
@@ -455,7 +457,7 @@ async function finishedRun(signal: AbortSignal | undefined) {
 describe('upgrade abort: a signal that stays live', () => {
   it('[UPAB-14] [regression] a signal that never aborts changes no exit code, stage or process call', async () => {
     const plain = await finishedRun(undefined);
-    const live = await finishedRun(new AbortController().signal);
+    const live = await finishedRun(cancellation().signal);
 
     expect(plain.ending).toStrictEqual({ resolved: ExitCode.OK });
     expect(plain.lines.length).toBeGreaterThan(0);
@@ -466,7 +468,7 @@ describe('upgrade abort: a signal that stays live', () => {
 describe('upgrade abort: the final boundary', () => {
   it('[UPAB-15] an abort in the worktree removal of a good run rejects and replaces the record', async () => {
     const w = formatterWorld([], []);
-    const controller = new AbortController();
+    const controller = cancellation();
     const codes: number[] = [];
     const { ports, started } = spied(w, (line) => {
       if (!isRemoval(line)) return;
@@ -484,7 +486,7 @@ describe('upgrade abort: the final boundary', () => {
 
   it('[UPAB-16] an abort inside the failure handling removes the worktree once and gives the reason', async () => {
     const w = formatterWorld([], []);
-    const controller = new AbortController();
+    const controller = cancellation();
     const { ports, started } = spied(w);
     const hostile = {
       [Symbol.toPrimitive]: (): never => {
@@ -505,7 +507,7 @@ describe('upgrade abort: the final boundary', () => {
 describe('upgrade abort: the file system port', () => {
   it('[UPAB-17] an abort in the first realpath call starts no second one before the record', async () => {
     const w = formatterWorld([], []);
-    const controller = new AbortController();
+    const controller = cancellation();
     const asked: string[] = [];
     const ports = withFs(w.ports, {
       realpath: async (path) => {
@@ -531,7 +533,7 @@ describe('upgrade abort: the file system port', () => {
       },
     });
 
-    const ending = await upgradeWith(w.ports, f, new AbortController().signal);
+    const ending = await upgradeWith(w.ports, f, cancellation().signal);
 
     expect(ending).toStrictEqual({ resolved: ExitCode.OK });
     expect(seen).toHaveLength(1);
@@ -571,7 +573,7 @@ function tempFiles(w: FakeWorld, create: Exclude<Fs['createText'], undefined>): 
 const tempOf = (created: readonly string[], target: string): string | undefined =>
   created.find((path) => path.startsWith(`${target}${ATOMIC_TEMP_SUFFIX}`));
 
-function abortInCreate(w: FakeWorld, target: string, controller: AbortController): TempFiles {
+function abortInCreate(w: FakeWorld, target: string, controller: Cancellation): TempFiles {
   return tempFiles(w, async (path, content) => {
     await w.ports.fs.writeText(path, content);
     if (path.startsWith(target)) controller.abort(STOP);
@@ -582,7 +584,7 @@ describe('upgrade abort: the temporary file of a write', () => {
   it('[UPAB-19] an abort in the create of the report removes the temporary file and keeps the old report', async () => {
     const w = formatterWorld([], []);
     w.files.set(REPORT, 'old report\n');
-    const controller = new AbortController();
+    const controller = cancellation();
     const t = abortInCreate(w, REPORT, controller);
 
     const ending = await upgradeWith(t.ports, fakes(), controller.signal);
@@ -597,7 +599,7 @@ describe('upgrade abort: the temporary file of a write', () => {
 
   it('[UPAB-20] an abort in the create of the record removes the temporary file and writes the abort record', async () => {
     const w = formatterWorld([], []);
-    const controller = new AbortController();
+    const controller = cancellation();
     const t = abortInCreate(w, RECORD, controller);
 
     const ending = await upgradeWith(t.ports, fakes(), controller.signal);
@@ -616,7 +618,7 @@ describe('upgrade abort: the temporary file of a write', () => {
       return Promise.reject(new Error('EEXIST: file already exists'));
     });
 
-    const ending = await upgradeWith(t.ports, fakes(), new AbortController().signal);
+    const ending = await upgradeWith(t.ports, fakes(), cancellation().signal);
 
     expect(ending).toStrictEqual({ resolved: ExitCode.INTERNAL });
     expect(t.removed).toStrictEqual([]);
@@ -628,7 +630,7 @@ describe('upgrade abort: hostile signals', () => {
   it('[UPAB-22] the signal of the context is read once', async () => {
     const w = formatterWorld([], []);
     const f = fakes();
-    const live = new AbortController().signal;
+    const live = cancellation().signal;
     const later = AbortSignal.abort(STOP);
     let reads = 0;
     const context = {
@@ -666,7 +668,7 @@ describe('upgrade abort: hostile signals', () => {
     const w = formatterWorld([], []);
     const f = fakes();
     const thrown = new Error('no reason here');
-    const controller = new AbortController();
+    const controller = cancellation();
     controller.abort(STOP);
     const signal = signalWithReason(controller, () => panic(thrown));
 
@@ -681,7 +683,7 @@ describe('upgrade abort: hostile signals', () => {
   it('[UPAB-25] [regression] the reason of a live signal is never read', async () => {
     const w = formatterWorld([], []);
     let reads = 0;
-    const signal = signalWithReason(new AbortController(), () => {
+    const signal = signalWithReason(cancellation(), () => {
       reads += 1;
       return panic(new Error('no reason here'));
     });
@@ -696,7 +698,7 @@ describe('upgrade abort: hostile signals', () => {
 describe('upgrade abort: a parent op and the check probe', () => {
   it('[UPAB-26] an abort of the parent run still removes the worktree and writes the record', async () => {
     const w = formatterWorld([], []);
-    const controller = new AbortController();
+    const controller = cancellation();
     const { ports, started } = spied(w);
     const f = fakes({
       repair: () => {
@@ -723,7 +725,7 @@ describe('upgrade abort: a parent op and the check probe', () => {
       `${CWD}/airlocks/example.ts`,
       "export type ExampleError = 'broken';\nexport const classify = (): ExampleError => 'broken';\n",
     );
-    const controller = new AbortController();
+    const controller = cancellation();
     const removed: string[] = [];
     const ports = withFs(w.ports, {
       writeText: async (path, content) => {

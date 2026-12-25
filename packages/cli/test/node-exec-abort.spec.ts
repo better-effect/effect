@@ -2,8 +2,9 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { setTimeout as wait } from 'node:timers/promises';
-import { causeOf, panic, unreachable } from '@better-effect/core';
+import { causeOf, op, panic, unreachable } from '@better-effect/core';
+import { cancellation } from '@better-effect/kernel/internal';
+import type { Cancellation } from '@better-effect/kernel/internal';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { attempt } from '../src/airlocks/attempt.ts';
 import { ExitCode } from '../src/exit-codes.ts';
@@ -65,11 +66,15 @@ async function waitingGit(): Promise<{ readonly folder: string; readonly ready: 
 }
 
 async function appears(path: string): Promise<void> {
-  for (let poll = 0; poll < READY_POLLS; poll += 1) {
-    if (existsSync(path)) return;
-    await wait(POLL_MS);
-  }
-  unreachable(`${path} did not appear`);
+  return valueOfOp(
+    op('appears')(async (ctx) => {
+      for (let poll = 0; poll < READY_POLLS; poll += 1) {
+        if (existsSync(path)) return;
+        await ctx.sleep(POLL_MS);
+      }
+      unreachable(`${path} did not appear`);
+    }),
+  );
 }
 
 async function endingOf(call: () => Promise<unknown>): Promise<unknown> {
@@ -94,7 +99,7 @@ describe('nodeExec.run with a signal', () => {
       const folder = await scratch();
       const ready = join(folder, 'ready');
       const done = join(folder, 'done');
-      const controller = new AbortController();
+      const controller = cancellation();
 
       const running = endingOf(async () =>
         nodeExec.run(process.execPath, ['-e', SLOW_STOP, ready, done], folder, {
@@ -125,7 +130,7 @@ describe('nodeExec.run with a signal', () => {
     '[NEA-3] [regression] a live signal changes neither a non-zero exit nor a missing program',
     async () => {
       const folder = await scratch();
-      const { signal } = new AbortController();
+      const { signal } = cancellation();
       const script = "process.stdout.write('out'); process.stderr.write('err'); process.exit(5);";
       const failing = ['-e', script];
 
@@ -150,7 +155,7 @@ describe('nodeGit with a signal', () => {
       `[${id}] an abort while git runs rejects ${name} with the reason`,
       async () => {
         const { folder, ready } = await waitingGit();
-        const controller = new AbortController();
+        const controller = cancellation();
 
         const running = endingOf(async () => call(folder, { signal: controller.signal }));
         await appears(ready);
@@ -173,10 +178,10 @@ describe('the signal getter of a direct port call', () => {
       `[${id}] ${name} reads the signal once and obeys the one it read`,
       async () => {
         const { folder, ready } = await waitingGit();
-        const controllers: AbortController[] = [];
+        const controllers: Cancellation[] = [];
         const options: SignalOptions = {
           get signal(): AbortSignal {
-            const next = new AbortController();
+            const next = cancellation();
             controllers.push(next);
             return next.signal;
           },
@@ -239,7 +244,7 @@ async function abortedCodemod(
     'pnpm-lock.yaml': 'lockfileVersion: 9\n',
     'src/index.ts': SOURCE,
   });
-  const controller = new AbortController();
+  const controller = cancellation();
   const ports: Ports = { exec: nodeExec, fs: nodeFs, git: nodeGit };
   const plain = fakeStages(
     [],

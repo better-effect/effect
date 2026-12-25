@@ -1,5 +1,6 @@
-import { setImmediate } from 'node:timers/promises';
-import { causeOf, panic } from '@better-effect/core';
+import { causeOf, op, panic } from '@better-effect/core';
+import { cancellation } from '@better-effect/kernel/internal';
+import type { Cancellation } from '@better-effect/kernel/internal';
 import { describe, expect, it } from '@rstest/core';
 import { attempt } from '../src/airlocks/attempt.ts';
 import { ExitCode } from '../src/exit-codes.ts';
@@ -140,11 +141,11 @@ describe('upgrade abort in the polish loop: injected ports', () => {
   ] as const) {
     it(`[${id}] a fix that ${title} after the abort is awaited and nothing follows it`, async () => {
       const w = formatterWorld([], []);
-      const controller = new AbortController();
+      const controller = cancellation();
       const r = rig({
         fix: async () => {
           controller.abort(STOP);
-          await setImmediate();
+          await valueOfOp(op('next-tick')(async (ctx) => ctx.sleep(0)));
           r.calls.push('fix settled');
           settle();
         },
@@ -170,7 +171,7 @@ describe('upgrade abort in the polish loop: injected ports', () => {
   ] as const) {
     it(`[${id}] an abort in the ${call} call of the polish git starts no later call`, async () => {
       const w = formatterWorld([], []);
-      const controller = new AbortController();
+      const controller = cancellation();
       const r = rig({
         pending,
         during: (name) => {
@@ -194,7 +195,7 @@ describe('upgrade abort in the polish loop: injected ports', () => {
 describe('upgrade abort in the polish loop: the record after a commit', () => {
   it('[UAP-7] an abort after the deterministic commit records the migrated files', async () => {
     const w = formatterWorld([], []);
-    const controller = new AbortController();
+    const controller = cancellation();
     const r = rig({
       pending: [CHANGE],
       fix: () => {
@@ -224,7 +225,7 @@ describe('upgrade abort in the polish loop: the record after a commit', () => {
 
   it('[UAP-8] an abort in the first fix with no changed file records no rewritten files', async () => {
     const w = formatterWorld([], []);
-    const controller = new AbortController();
+    const controller = cancellation();
     const r = rig({
       fix: () => {
         controller.abort(STOP);
@@ -244,7 +245,7 @@ describe('upgrade abort in the polish loop: the record after a commit', () => {
 
   it('[UAP-9] an abort in round 2 records the files that round 1 committed', async () => {
     const w = formatterWorld([], []);
-    const controller = new AbortController();
+    const controller = cancellation();
     const r = rig({
       fix: ({ round }, state) => {
         if (round > 1) {
@@ -269,7 +270,7 @@ describe('upgrade abort in the polish loop: the record after a commit', () => {
 
   it('[UAP-10] a commit that aborts and rejects without a change records no rewritten files', async () => {
     const w = formatterWorld([], []);
-    const controller = new AbortController();
+    const controller = cancellation();
     const r = rig({
       during: (name) => {
         if (name !== 'commit') return;
@@ -313,7 +314,7 @@ const laterThan = (calls: readonly string[], prefix: string): readonly string[] 
 
 async function abortedAdd(headFails: boolean) {
   const w = formatterWorld([], []);
-  const controller = new AbortController();
+  const controller = cancellation();
   const r = rig({
     fix: (_request, state) => {
       state.findings = 1;
@@ -344,7 +345,7 @@ async function abortedAdd(headFails: boolean) {
 describe('upgrade abort in the polish loop: the built-in git', () => {
   it('[UAP-11] a git commit that lands and aborts is recorded through the new HEAD', async () => {
     const w = formatterWorld([], []);
-    const controller = new AbortController();
+    const controller = cancellation();
     const tree = { dirty: false };
     const r = rig({
       fix: (_request, state) => {
@@ -408,7 +409,7 @@ function launcherPorts(during: () => void = () => undefined): {
 describe('launcher signal', () => {
   it('[UAP-14] a launcher gives the signal of the request to the process port', async () => {
     const { ports, received } = launcherPorts();
-    const { signal } = new AbortController();
+    const { signal } = cancellation();
 
     await launcherFor('codex', ports).fix({ batch: 'B', repo: '/work/repo', round: 1, signal });
 
@@ -417,7 +418,7 @@ describe('launcher signal', () => {
   });
 
   it('[UAP-15] a launcher reads the signal of the request once', async () => {
-    const controllers: AbortController[] = [];
+    const controllers: Cancellation[] = [];
     const { ports, received } = launcherPorts(() => {
       controllers[0]?.abort(STOP);
     });
@@ -426,7 +427,7 @@ describe('launcher signal', () => {
       repo: '/work/repo',
       round: 1,
       get signal(): AbortSignal {
-        const next = new AbortController();
+        const next = cancellation();
         controllers.push(next);
         return next.signal;
       },
