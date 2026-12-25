@@ -1,9 +1,12 @@
+import { notImplemented } from '@better-effect/kernel';
 import type { Command } from './model.ts';
+
+export type GeneratorOutput = string | readonly string[];
 
 export interface GeneratorConfig {
   readonly when: string;
   readonly repairs?: string;
-  readonly writes: string;
+  readonly writes: GeneratorOutput;
   readonly command: Command;
 }
 
@@ -12,9 +15,8 @@ export interface GeneratorRun {
   readonly command: Command;
 }
 
-function filled(text: string, groups: readonly (string | undefined)[]): string {
-  return text.replaceAll(/\$(\d)/gu, (_whole, digit: string) => groups[Number(digit)] ?? '');
-}
+const filled: (text: GeneratorOutput, groups: readonly (string | undefined)[]) => string =
+  notImplemented;
 
 export function generatorRunsOf(
   generators: readonly GeneratorConfig[],
