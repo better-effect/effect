@@ -66,7 +66,7 @@ const valid: ValidCase[] = [
 
 const invalid: InvalidCase[] = [
   {
-    name: '[KB-28] new Promise, bare or through globalThis, is reported',
+    name: '[KB-28] new Promise, bare or through globalThis, is reported @DL-191',
     filename: SAMPLE_FILE,
     code: source(
       'export const first = new Promise<void>((resolve) => { resolve(); });',
@@ -108,7 +108,7 @@ const invalid: InvalidCase[] = [
     errors: [listener(4, 8), listener(5, 8), listener(6, 8)],
   },
   {
-    name: '[KB-32] the hand-rolled waiter of a spec gets one report for each raw form',
+    name: '[KB-32] the hand-rolled waiter of a spec gets one report for each raw form (#1012)',
     filename: 'test/recover.spec.ts',
     code: source(
       'export function untilAbort(signal: AbortSignal): Promise<void> {',
