@@ -7,7 +7,7 @@ import type { Env, OtelSetup, OtelTarget } from '@better-effect/zf-harness-contr
 import { SetupError } from '@better-effect/zf-harness-contract/otel';
 import { folderState, linkLook, makePrivateFolder, pointLink } from './airlocks/profile-folder.ts';
 import type { FolderState } from './airlocks/profile-folder.ts';
-import { SETUP_SYSTEM } from './airlocks/setup-system.ts';
+import { PROFILE_SYSTEM } from './airlocks/setup-system.ts';
 import { DIRECTOR_PART, linkProblem, loginLinkOf } from './login-link.ts';
 import type { ProfileHome } from './login-link.ts';
 
@@ -89,7 +89,7 @@ function setupOf(input: SetupInput, report: SetupReport): OtelSetup {
     env: { ...input.env, ...profileEnvOf(input.profile, input.folder) },
     report,
     now: input.now,
-    system: SETUP_SYSTEM,
+    system: PROFILE_SYSTEM,
   };
 }
 
