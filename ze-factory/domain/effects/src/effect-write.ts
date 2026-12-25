@@ -13,9 +13,10 @@ import {
   unknownEffect,
 } from './effect-kinds.ts';
 import type { IssueA, IssueB, Out, PullA, PullB } from './effect-kinds.ts';
+import { closeWrite } from './effect-close.ts';
 import { pushWrite } from './effect-push.ts';
 import { threadWrite } from './effect-thread.ts';
-import { TrackerError } from '@better-effect/zf-model';
+import { afterSent, TrackerError } from '@better-effect/zf-model';
 
 function noPull(): TrackerError {
   return new TrackerError({
@@ -58,15 +59,43 @@ function withPull(job: WriteJob, make: (pr: number) => Out): Out {
     : make(pull);
 }
 
+export function swapLanded(labels: readonly string[], e: EffectOf<'swap-state-label'>): boolean {
+  return labels.includes(`${STAGE}${e.to}`) && !labels.includes(`${STAGE}${e.from}`);
+}
+
+const LEFT_STAGE = 'no stage label was written';
+
+export function isLeftStage(error: unknown): boolean {
+  return error instanceof TrackerError && error.message.startsWith(LEFT_STAGE);
+}
+
+function leftStage(to: string): TrackerError {
+  return new TrackerError({
+    message: `${LEFT_STAGE}: the item left ${to}`,
+    class: 'stale',
+    status: undefined,
+    write: false,
+  });
+}
+
 function stageSwap(job: WriteJob, e: EffectOf<'swap-state-label'>): Out {
   const n = job.i.order.issue.number;
+  const from = `${STAGE}${e.from}`;
+  const to = `${STAGE}${e.to}`;
   return op<{ errors: TrackerError }>('write-swap')(async (ctx) => {
     const { tracker } = job.d;
-    await ctx.use(tracker.swapLabel(n, `${STAGE}${e.from}`, `${STAGE}${e.to}`));
-    const issue = await ctx.use(tracker.issue(n));
+    const before = await ctx.use(tracker.issue(n));
+    const swaps = job.swept !== true && before.labels.includes(from);
+    if (!swaps && !before.labels.includes(to)) return ctx.fail(leftStage(to));
+    if (swaps) await ctx.use(tracker.swapLabel(n, from, to));
+    let wrote = swaps;
+    const then = <A>(work: Op<A, TrackerError>) => (wrote ? afterSent(work) : work);
+    const issue = swaps ? await ctx.use(then(tracker.issue(n))) : before;
+    if (!issue.labels.includes(to)) return ctx.fail(leftStage(to));
     for (const label of issue.labels) {
-      if (label.startsWith(STAGE) && label !== `${STAGE}${e.to}`) {
-        await ctx.use(tracker.removeLabel(n, label));
+      if (label.startsWith(STAGE) && label !== to) {
+        await ctx.use(then(tracker.removeLabel(n, label)));
+        wrote = true;
       }
     }
     return {};
@@ -104,11 +133,10 @@ function issueA(job: WriteJob, e: IssueA): Out {
 
 function fileIssue(job: WriteJob, e: EffectOf<'file-issue'>): Out {
   return op<{ errors: TrackerError }>('write-file-issue')(async (ctx) => {
-    const { tracker } = job.d;
+    const input = { title: e.title, body: job.body, labels: e.labels };
     const made = await ctx.use(
-      tracker.fileIssue({ title: e.title, body: job.body, labels: e.labels }),
+      job.d.tracker.fileIssue(e.parent === undefined ? input : { ...input, linkFollows: true }),
     );
-    if (e.parent !== undefined) await ctx.use(tracker.addSubIssue(e.parent, made.restId));
     return { issue: made.number, key: e.id };
   });
 }
@@ -118,7 +146,7 @@ function issueB(job: WriteJob, e: IssueB): Out {
   const n = job.i.order.issue.number;
   switch (e.kind) {
     case 'close-issue':
-      return unit(tracker.closeIssue(targetOf(e.issue, job), e.reason, resolvedComment(e, job)));
+      return closeWrite(job, e);
     case 'file-issue':
       return fileIssue(job, e);
     case 'add-dependency':
@@ -128,13 +156,6 @@ function issueB(job: WriteJob, e: IssueB): Out {
     default:
       return e satisfies never;
   }
-}
-
-function resolvedComment(e: EffectOf<'close-issue'>, job: WriteJob): string {
-  return e.comment.replaceAll(
-    /\{\{url:(\d+)\}\}/gu,
-    (whole, at: string) => job.refs.urls.get(Number(at)) ?? whole,
-  );
 }
 
 function openPr(job: WriteJob, e: EffectOf<'open-pr'>): Out {

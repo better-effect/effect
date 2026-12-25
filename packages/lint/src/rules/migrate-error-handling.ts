@@ -245,7 +245,7 @@ const createMigrateErrorHandlingRule = (): YagniRule =>
       ]);
 
       const checkCausePretty = (node: Node, call: NodeRecord): void => {
-        const plan = planDefectText(context.sourceCode.text, call, bindings);
+        const plan = planDefectText(context.sourceCode, call, bindings);
         if (plan.kind === 'fallback') {
           context.report({ node, messageId: 'fallbackCausePretty' });
           return;
@@ -276,7 +276,7 @@ const createMigrateErrorHandlingRule = (): YagniRule =>
           calleeRange: rangeOf(callee),
         };
         const swap = CALLEE_SWAPS[used.member];
-        if (swap !== undefined && site.args.length === swap.arity) {
+        if (site.args.length === swap?.arity) {
           checkSwap(site, swap);
           return;
         }

@@ -2,7 +2,7 @@ import { panic, run } from '@better-effect/kernel';
 import type { Clock } from '@better-effect/kernel';
 import { holdPolicyOf, TICK_MS } from '@better-effect/zf-model';
 import type { SlotRecord } from '@better-effect/zf-model';
-import { holdsOf, parkSlot } from '@better-effect/zf-state';
+import { holdsOf } from '@better-effect/zf-state';
 import { sampleSlot, sampleState } from '@better-effect/zf-testkit';
 import type { DirectorEnd } from '../../src/loop.ts';
 import { runDirector } from '../../src/loop.ts';
@@ -12,7 +12,7 @@ import { checkBreakers } from '../../src/stop.ts';
 import type { Steps } from '../../src/steps.ts';
 import { activeAt, anyActiveAt, MINUTE_MS, quietSince } from './alive-faults.ts';
 import type { FaultKind, Schedule } from './alive-faults.ts';
-import { aliveSteps, RUN_MS, STEP_MS } from './alive-steps.ts';
+import { aliveSteps, parkAsSessionStart, RUN_MS, STEP_MS } from './alive-steps.ts';
 import type { AliveEnv, Track } from './alive-steps.ts';
 import { testDeps } from './context.ts';
 import type { TestDeps } from './context.ts';
@@ -23,7 +23,6 @@ import { stopRig } from './stop-rig.ts';
 export { BURST_SLOT, RUN_MS, STEP_MS } from './alive-steps.ts';
 
 const FLUSHES = 6;
-const DIALOG = 'Do you trust the files in this folder?\n❯ 1. Yes\n  2. No';
 const PLAIN = '$ ';
 const START_AT = Date.parse('2026-12-18T10:00:00Z');
 const SLOTS: readonly SlotRecord[] = Object.freeze([
@@ -136,17 +135,7 @@ export function aliveWorld(schedule: Schedule): World {
     for (const slot of parts.cell.get().slots.filter((each) => each.harness === 'claude')) {
       const held = holdsOf(parts.cell.get()).some((each) => each.scope === `slot:${slot.slot}`);
       if (held || slot.run !== null) continue;
-      const scope = `slot:${slot.slot}` as const;
-      parts.core.setScreen(slot.slot, DIALOG);
-      await run(
-        parkSlot(parts.cell, {
-          slot: slot.slot,
-          cause: 'start-screen',
-          evidence: 'a trust dialog',
-          now: nowOf(),
-          policy: holdPolicyOf(parts.plan.config.breakers, scope, 'start-screen'),
-        }),
-      );
+      await run(parkAsSessionStart(env, slot.slot));
     }
   }
 
@@ -211,7 +200,7 @@ export function aliveWorld(schedule: Schedule): World {
     const { end } = running;
     if (end === undefined) return true;
     world.ends.push(end);
-    if (end.reason !== 'self-update' || end.exit !== 75) return false;
+    if (end.reason !== 'self-update' || end.exit !== 76) return false;
     env.armed.selfUpdate = false;
     launch(true);
     return true;

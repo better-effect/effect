@@ -1,8 +1,8 @@
 import type { JSONValue } from '@better-effect/zf-model';
-import type { LaneGroup } from '@better-effect/zf-ports';
+import type { HeavyKind, LaneGroup } from '@better-effect/zf-ports';
 
-export type HeavyKind = 'gate' | 'prepare';
-export type HeavyGroup = LaneGroup;
+export type { HeavyKind } from '@better-effect/zf-ports';
+export type HeavyGroup = Exclude<LaneGroup, 'check'>;
 export type HeavyResult = 'ok' | 'failed';
 
 export interface HeavyRequest {
@@ -14,6 +14,7 @@ export interface HeavyRequest {
   readonly follows?: boolean;
   readonly background?: boolean;
   readonly sequence?: object;
+  readonly claimedAt?: number;
 }
 export interface HeavyJob extends HeavyRequest {
   readonly id: number;
@@ -21,33 +22,57 @@ export interface HeavyJob extends HeavyRequest {
   readonly group: HeavyGroup;
   readonly queuedAt: number;
   readonly told: boolean;
+  readonly passed: number;
+}
+export interface Claim {
+  readonly job: HeavyJob;
+  readonly at: number;
+  readonly passes: readonly number[];
 }
 export interface QueueState {
   readonly waiting: readonly HeavyJob[];
+  readonly claims: readonly Claim[];
   readonly running: readonly HeavyJob[];
   readonly nextID: number;
+  readonly maxPassed: number;
 }
 export interface Enqueued {
   readonly state: QueueState;
   readonly job: HeavyJob;
 }
 
+export const DEFAULT_MAX_PASSED = 8;
 const MS_PER_MINUTE = 60_000;
 
+export function isOverdue(state: QueueState, job: HeavyJob): boolean {
+  const pending = state.claims.filter((other) => other.passes.includes(job.id)).length;
+  return job.passed + pending >= state.maxPassed;
+}
+
+function isLongRerun(job: HeavyJob): boolean {
+  return job.group === 'long' && job.follows === true;
+}
+
 function inOrder(state: QueueState): readonly HeavyJob[] {
-  const going = state.waiting.filter((job) => job.follows === true);
-  const fresh = state.waiting.filter((job) => job.follows !== true);
+  const reruns = state.waiting.filter(isLongRerun);
+  const others = state.waiting.filter((job) => !isLongRerun(job));
+  const overdue = others.filter((job) => isOverdue(state, job));
+  const early = others.filter((job) => !isOverdue(state, job));
+  const going = early.filter((job) => job.follows === true);
+  const fresh = early.filter((job) => job.follows !== true);
   const oldestFirst = (jobs: readonly HeavyJob[]): readonly HeavyJob[] =>
     jobs.toSorted((a, b) => (a.since ?? a.queuedAt) - (b.since ?? b.queuedAt));
   return [
+    ...reruns,
+    ...overdue,
     ...going,
     ...oldestFirst(fresh.filter((job) => job.background !== true)),
     ...oldestFirst(fresh.filter((job) => job.background === true)),
   ];
 }
 
-export function emptyQueue(): QueueState {
-  return { waiting: [], running: [], nextID: 1 };
+export function emptyQueue(maxPassed: number = DEFAULT_MAX_PASSED): QueueState {
+  return { waiting: [], claims: [], running: [], nextID: 1, maxPassed };
 }
 
 export function enqueue(
@@ -63,6 +88,7 @@ export function enqueue(
     group,
     queuedAt: now,
     told: false,
+    passed: 0,
     ...(since === undefined ? {} : { since }),
   };
   return { state: { ...state, waiting: [...state.waiting, job], nextID: state.nextID + 1 }, job };
@@ -76,36 +102,100 @@ export function runningIn(state: QueueState, group: HeavyGroup): number {
   return state.running.filter((job) => sameGroup(job, group)).length;
 }
 
-function startable(state: QueueState, group: HeavyGroup): readonly HeavyJob[] {
-  const slots = new Set(
-    state.running.filter((job) => sameGroup(job, group)).map((job) => job.slot),
+export function claimsIn(state: QueueState, group: HeavyGroup): readonly Claim[] {
+  return state.claims.filter((other) => sameGroup(other.job, group));
+}
+
+function busyIn(state: QueueState, group: HeavyGroup): readonly HeavyJob[] {
+  return [
+    ...state.running.filter((job) => sameGroup(job, group)),
+    ...claimsIn(state, group).map((other) => other.job),
+  ];
+}
+
+function slotIsFree(state: QueueState, job: HeavyJob): boolean {
+  return !busyIn(state, job.group).some((busy) => busy.slot === job.slot && busy.id !== job.id);
+}
+
+function mustWait(state: QueueState, job: HeavyJob): boolean {
+  if (isLongRerun(job)) return false;
+  const overdue = isOverdue(state, job);
+  return state.waiting.some(
+    (other) =>
+      sameGroup(other, job.group) &&
+      isOverdue(state, other) &&
+      (other.id < job.id || !overdue) &&
+      slotIsFree(state, other),
   );
+}
+
+function startable(
+  state: QueueState,
+  group: HeavyGroup,
+  width: number,
+  reserved: readonly string[],
+): readonly HeavyJob[] {
+  const busy = busyIn(state, group);
+  const taken = new Set(busy.map((job) => job.slot));
   const chosen: HeavyJob[] = [];
+  const used = new Set(busy.filter((job) => job.follows === true).map((job) => job.slot));
+  const lanesFor = (job: HeavyJob): number => {
+    const own = job.follows === true ? job.slot : undefined;
+    const kept = reserved.filter((slot) => slot !== own && !used.has(slot)).length;
+    return width - busy.length - chosen.length - (isOverdue(state, job) ? 0 : kept);
+  };
   for (const job of inOrder(state)) {
-    if (!sameGroup(job, group) || slots.has(job.slot)) continue;
-    slots.add(job.slot);
+    if (!sameGroup(job, group) || taken.has(job.slot)) continue;
+    if (lanesFor(job) <= 0 || mustWait(state, job)) continue;
+    taken.add(job.slot);
+    if (job.follows === true) used.add(job.slot);
     chosen.push(job);
   }
   return chosen;
 }
 
-export function mayStart(state: QueueState, id: number, width: number): boolean {
+export function mayStart(
+  state: QueueState,
+  id: number,
+  width: number,
+  reserved: readonly string[] = [],
+): boolean {
   const job = state.waiting.find((candidate) => candidate.id === id);
-  if (job === undefined) return false;
-  const rank = startable(state, job.group).findIndex((candidate) => candidate.id === id);
-  return rank >= 0 && rank < width - runningIn(state, job.group);
+  return job !== undefined && startable(state, job.group, width, reserved).includes(job);
 }
 
 export function hasWaiting(state: QueueState, group: HeavyGroup): boolean {
   return state.waiting.some((job) => sameGroup(job, group));
 }
 
+function passedBy(state: QueueState, starting: HeavyJob): readonly number[] {
+  return state.waiting
+    .filter(
+      (job) => job.id < starting.id && sameGroup(job, starting.group) && slotIsFree(state, job),
+    )
+    .map((job) => job.id);
+}
+
+export function claim(state: QueueState, id: number, at: number): QueueState {
+  const job = state.waiting.find((candidate) => candidate.id === id);
+  if (job === undefined) return state;
+  return { ...state, claims: [...state.claims, { job, at, passes: passedBy(state, job) }] };
+}
+
+export function unclaim(state: QueueState, id: number): QueueState {
+  return { ...state, claims: state.claims.filter((other) => other.job.id !== id) };
+}
+
 export function start(state: QueueState, id: number): QueueState {
   const job = state.waiting.find((candidate) => candidate.id === id);
   if (job === undefined) return state;
+  const own = state.claims.find((other) => other.job.id === id);
+  const passes = own?.passes ?? passedBy(state, job);
   return {
-    ...state,
-    waiting: state.waiting.filter((candidate) => candidate.id !== id),
+    ...unclaim(state, id),
+    waiting: state.waiting
+      .filter((other) => other.id !== id)
+      .map((other) => (passes.includes(other.id) ? { ...other, passed: other.passed + 1 } : other)),
     running: [...state.running, job],
   };
 }
@@ -115,7 +205,7 @@ export function end(state: QueueState, id: number): QueueState {
 }
 
 export function drop(state: QueueState, id: number): QueueState {
-  return { ...state, waiting: state.waiting.filter((job) => job.id !== id) };
+  return { ...unclaim(state, id), waiting: state.waiting.filter((job) => job.id !== id) };
 }
 
 export function waitingSinceOf(state: QueueState, slot: string): number | undefined {
@@ -158,8 +248,15 @@ export function queuedDetail(job: HeavyJob, ahead: number): Record<string, JSONV
   return { kind: job.kind, label: job.label, issue: job.issue, ahead };
 }
 
-export function startedDetail(waitMs: number, lane: number): Record<string, JSONValue> {
-  return { waitMs, lane };
+export function latestOf(state: QueueState, job: HeavyJob): HeavyJob {
+  return state.waiting.find((candidate) => candidate.id === job.id) ?? job;
+}
+
+export function startedDetail(
+  job: HeavyJob,
+  started: { readonly waitMs: number; readonly lane: number },
+): Record<string, JSONValue> {
+  return { ...started, kind: job.kind, label: job.label, passed: job.passed };
 }
 
 export function endedDetail(
