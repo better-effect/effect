@@ -349,7 +349,7 @@
             "StandardResult",
             "StandardSchema"
           ],
-          "packages/test/src/expect.ts": ["expectFailure", "expectOk"],
+          "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
           "packages/test/src/fake-clock.ts": [
             "DEFAULT_FAKE_CLOCK_START",
             "FakeClock",
