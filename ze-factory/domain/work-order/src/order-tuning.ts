@@ -6,7 +6,7 @@ import type {
   WorkOrder,
   WorkState,
 } from '@better-effect/zf-model';
-import type { PrepareTimes } from '@better-effect/zf-worktrees';
+import type { PrepareTimes, TakeRoom } from '@better-effect/zf-worktrees';
 
 export interface OrderTuning {
   readonly measureMs?: number;
@@ -18,6 +18,7 @@ export interface OrderTuning {
   readonly orderSpeed?: OrderSpeedConfig;
   readonly sessionCheckCommand?: Command;
   readonly snapshotRetry?: SnapshotRetry;
+  readonly takeRoom?: TakeRoom;
 }
 
 export interface SnapshotRetry {

@@ -80,13 +80,13 @@ function foldersOf(
 export function gatherReport(input: GatherInput): Op<RunReport> {
   return op('report-gather')(async (ctx) => {
     const parsed = parseEvents(input.eventsText, input.from);
-    const windowed = inWindow(parsed.events, input.from);
+    const windowed = inWindow(parsed.events, input.from, input.to);
     const runs = [...new Set(runEndsOf(windowed).map((end) => end.runID))];
     const root = input.runsRoot ?? runsRootOf(parsed.events);
     const read = await ctx.use(foldersOf(input, runs, root));
     const lost = root === undefined ? runs.length : read.refused;
     return buildReport({
-      events: parsed.events,
+      events: inWindow(parsed.events, input.from, input.to),
       folders: read.folders,
       unreadable: parsed.unreadable + lost,
       from: input.from,

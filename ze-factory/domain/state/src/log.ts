@@ -1,7 +1,7 @@
 import { op, run } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import type { StateError, JSONValue } from '@better-effect/zf-model';
-import { isoOf } from '@better-effect/zf-model';
+import { EVENT_VERSION, isoOf } from '@better-effect/zf-model';
 import type { Log, LogEvent } from '@better-effect/zf-ports';
 
 export const MASK = '***';
@@ -32,8 +32,11 @@ function maskedDetail(
 export function eventLine(at: string, event: LogEvent): string {
   return JSON.stringify({
     at,
+    v: EVENT_VERSION,
     slot: event.slot,
     runId: event.runId,
+    issue: event.issue,
+    state: event.state,
     event: event.event,
     detail: event.detail === undefined ? undefined : maskedDetail(event.detail),
   });
