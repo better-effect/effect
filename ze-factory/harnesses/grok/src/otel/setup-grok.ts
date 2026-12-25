@@ -17,14 +17,14 @@ export const GROK_ENV: Vars = Object.freeze({
   OTEL_EXPORTER_OTLP_ENDPOINT: 'http://127.0.0.1:4318',
 });
 
-const BLOCK_NAME = 'better-effect otel grok';
-export const GROK_BLOCK = `# >>> ${BLOCK_NAME} (pnpm setup-otel)
+export const GROK_BLOCK_NAME = 'better-effect otel grok';
+export const GROK_BLOCK = `# >>> ${GROK_BLOCK_NAME} (pnpm setup-otel)
 telemetry.otel_enabled = true
 telemetry.otel_metrics_exporter = "otlp"
 telemetry.otel_logs_exporter = "otlp"
 telemetry.otel_endpoint = "http://127.0.0.1:4318"
 telemetry.otel_protocol = "http/protobuf"
-# <<< ${BLOCK_NAME}`;
+# <<< ${GROK_BLOCK_NAME}`;
 
 export const TELEMETRY_OWNED: OwnedKeys = Object.freeze(
   ['enabled', 'metrics_exporter', 'logs_exporter', 'endpoint', 'protocol'].map((name) => ({
@@ -35,12 +35,12 @@ const LEADING_NEWLINES: Readonly<RegExp> = Object.freeze(/^\n+/u);
 
 function outsideBlock(text: string): readonly string[] {
   const rootKeys = ([head = '']: readonly string[]): boolean => !isTableHead(head);
-  const { inside, outside } = splitBlock(text, BLOCK_NAME, rootKeys);
+  const { inside, outside } = splitBlock(text, GROK_BLOCK_NAME, rootKeys);
   return [...inside.filter((line) => !isOwned([line], TELEMETRY_OWNED)), ...outside];
 }
 
 export function hasGrokBlock(text: string): boolean {
-  return hasBlockStart(text, BLOCK_NAME);
+  return hasBlockStart(text, GROK_BLOCK_NAME);
 }
 
 export function hasTelemetryTable(text: string): boolean {

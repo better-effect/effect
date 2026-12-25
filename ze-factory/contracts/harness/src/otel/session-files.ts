@@ -1,6 +1,7 @@
 import { join, resolve } from 'node:path';
 import { homeOf, profileFolderOf } from '@better-effect/zf-model';
 import type { HarnessID } from '@better-effect/zf-model';
+import type { SyncResult } from '@better-effect/kernel';
 import type { Env } from './target.ts';
 
 export const HEAD_SIZE = 65_536;
@@ -22,6 +23,21 @@ export type SessionDirectory = (
   now: number,
   root?: string,
 ) => string | undefined;
+
+export type RealPath = (target: string) => SyncResult<string, unknown>;
+
+export function realPathOr(realPath: RealPath, target: string): string {
+  const found = realPath(target);
+  return found.kind === 'ok' ? found.value : target;
+}
+
+export function uniqueByRealPath(
+  targets: readonly string[],
+  realPath: RealPath,
+): readonly string[] {
+  const keys = targets.map((target) => realPathOr(realPath, target));
+  return targets.filter((_, index) => keys.findIndex((key) => key === keys[index]) === index);
+}
 
 export function harnessHomeOf(input: {
   readonly named?: string | undefined;
