@@ -236,7 +236,6 @@
         "{projectRoot}/scripts/test/entry-*",
         "{projectRoot}/scripts/test/support/banned-words-workspace.ts",
         "{projectRoot}/scripts/test/support/lint-api-root.ts",
-        "{projectRoot}/scripts/test/support/behaviour-tree.ts",
         "{projectRoot}/scripts/test/support/run-tool-child.ts"
       ],
       "executor": "nx:run-commands",

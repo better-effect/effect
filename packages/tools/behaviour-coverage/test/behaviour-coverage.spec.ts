@@ -1,7 +1,7 @@
 import { readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { parseRows, scanSpecIDs } from '../../../packages/tools/behaviour-coverage/src/index.ts';
+import { parseRows, scanSpecIDs } from '../src/index.ts';
 import { parseJson } from '@better-effect/tools-io/script-io';
 import { valueOf } from '@better-effect/tools-test-support/results';
 import {
@@ -174,7 +174,7 @@ describe('behaviour-coverage', () => {
 
   it('[BC-13][regression] default ledger is the 2,152-row ledger', () => {
     expect(DEFAULT_LEDGER).toBe('docs/specs/behaviour-ledger-all.jsonl');
-    const repoRoot = path.resolve(import.meta.dirname, '../../..');
+    const repoRoot = path.resolve(import.meta.dirname, '../../../..');
     const lines = readFileSync(path.join(repoRoot, DEFAULT_LEDGER), 'utf8')
       .split('\n')
       .filter((line) => line.trim().length > 0);

@@ -5,8 +5,8 @@ import path from 'node:path';
 import { env } from 'node:process';
 import { unreachable } from '@better-effect/core';
 import { afterEach, beforeEach, rs } from '@rstest/core';
-import { main } from '../../../../packages/tools/behaviour-coverage/src/index.ts';
-import { flagValue, nxRunArgs } from '../../../../packages/tools/repo-checks/src/index.ts';
+import { main } from '../../src/index.ts';
+import { flagValue, nxRunArgs } from '@better-effect/tools-repo-checks';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console-capture';
 import type { ConsoleLines } from '@better-effect/tools-test-support/console-capture';
 
