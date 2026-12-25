@@ -33,7 +33,13 @@ function commitsOf(bench: FinishBench): number {
   return bench.git.calls.filter((call) => call.method === 'commitStaged').length;
 }
 
-export async function generatorRounds(rounds: number) {
+interface GeneratorEnd {
+  readonly runs: number;
+  readonly followUps: number;
+  readonly events: FinishBench['log']['events'];
+}
+
+export async function generatorRounds(rounds: number): Promise<GeneratorEnd> {
   const seed = seedOf();
   const base = finishBench(seed);
   const { git } = base.deps;

@@ -159,8 +159,8 @@ describe('clone care: unit tests generated from this BDD description: Given a ru
       scratch: false,
       madeByThisRun: true,
     };
-    const run = sampleRun({ issue: 7, targetBranch: 'other-7', worktree });
-    const slots = [sampleSlot({ run }), sampleSlot({ run: null })];
+    const held = sampleRun({ issue: 7, targetBranch: 'other-7', worktree });
+    const slots = [sampleSlot({ run: held }), sampleSlot({ run: null })];
     expect(liveBranchesOf(sampleState({ slots }))).toStrictEqual(['issue-7', 'other-7', 'topic-7']);
   });
 
