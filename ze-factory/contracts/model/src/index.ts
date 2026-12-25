@@ -75,6 +75,13 @@ export {
 export type { RoomPoolConfig } from './room-pool-config.ts';
 export { DEFAULT_START } from './start-config.ts';
 export type { StartConfig } from './start-config.ts';
+export {
+  DEFAULT_READY_BUFFER,
+  READY_AGE_MIN,
+  READY_EVERY_MIN,
+  READY_PARALLEL_MIN,
+} from './ready-buffer-config.ts';
+export type { ReadyBufferConfig } from './ready-buffer-config.ts';
 export type {
   BaseFollowConfig,
   SelfUpdateStop,

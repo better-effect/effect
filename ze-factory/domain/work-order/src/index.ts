@@ -38,3 +38,7 @@ export { SESSION_CHECK_LIMIT_MS } from './session-check-tools.ts';
 export type { SessionCheckContext, SessionCheckRun } from './session-check.ts';
 export { prepareOrder } from './work-order.ts';
 export type { Prepared } from './work-order.ts';
+export { fillKit } from './kit-fill.ts';
+export type { FillAsk, FillContext, Filled } from './kit-fill.ts';
+export { newKit, savedMsOf } from './order-kit.ts';
+export type { KitUse, OrderKit } from './order-kit.ts';

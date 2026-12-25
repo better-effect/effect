@@ -57,6 +57,7 @@ import { generatorsIn } from './cli-config-generators.ts';
 import { prepareAheadIn } from './cli-config-ahead.ts';
 import { roomPoolIn } from './cli-config-pool.ts';
 import { startIn } from './cli-config-start.ts';
+import { readyBufferIn } from './cli-config-ready.ts';
 import { startChecksIn } from './cli-config-start-checks.ts';
 import { flowIn } from './cli-config-flow.ts';
 import { changeFeedIn } from './cli-config-change-feed.ts';
@@ -286,6 +287,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...cloneCareIn(root, problems),
     ...prepareAheadIn(root, problems),
     ...roomPoolIn(root, problems),
+    ...readyBufferIn(root, problems),
     ...startChecksIn(root, problems),
     ...startIn(root, problems),
     ...orderSpeedIn(root, problems),

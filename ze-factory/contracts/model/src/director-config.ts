@@ -28,6 +28,7 @@ import type { GateExecutorConfig } from './gate-executor-config.ts';
 import type { GateJudgeConfig } from './gate-judge-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
 import type { RoomPoolConfig } from './room-pool-config.ts';
+import type { ReadyBufferConfig } from './ready-buffer-config.ts';
 
 export interface ShortByCoresConfig {
   readonly loadPerCore: number;
@@ -297,6 +298,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly github?: GithubConfig;
   readonly prepareAhead?: PrepareAheadConfig;
   readonly roomPool?: RoomPoolConfig;
+  readonly readyBuffer?: ReadyBufferConfig;
   readonly orderSpeed?: OrderSpeedConfig;
   readonly flow?: FlowConfig;
   readonly changeFeed?: ChangeFeedConfig;

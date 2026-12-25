@@ -1,10 +1,12 @@
 import type { Activity, Health, RunRow, StallRow } from './activity-types.ts';
+import type { ReadyPart } from './ready-level.ts';
 import { PARTS } from './run-split.ts';
 import type { Part } from './run-split.ts';
 import { sumOf } from './stats.ts';
-import { minutesText, tableOf } from './table.ts';
+import { minutesText, secondsText, tableOf } from './table.ts';
 
 const MINUTE_MS = 60_000;
+const SECOND_MS = 1000;
 const PERCENT = 100;
 const KINDS_SHOWN = 5;
 const NONE = 'none';
@@ -75,6 +77,23 @@ function runLines(runs: readonly RunRow[]): readonly string[] {
   ];
 }
 
+function secondsOr(ms: number | undefined): string {
+  return ms === undefined ? 'unknown' : `${secondsText(ms / SECOND_MS)} s`;
+}
+
+function readyLines(ready: ReadyPart | undefined): readonly string[] {
+  if (ready === undefined) return [];
+  const { made, adopted, missed, stale, dropped, levels } = ready;
+  return [
+    '',
+    'Ready buffer',
+    `made: ${String(made)}, adopted: ${String(adopted)}, missed: ${String(missed)}, stale: ${String(stale)}, dropped: ${String(dropped)}`,
+    `adopt rate: ${shareText(ready.adoptRate)}, median time saved: ${secondsOr(ready.savedMs)}`,
+    `median time of an order: ${secondsOr(ready.adoptedOrderMs)} with a ready item, ${secondsOr(ready.missedOrderMs)} without`,
+    `mean level, oldest first: ${levels.map((level) => level.toFixed(1)).join(' ')}`,
+  ];
+}
+
 function directorLines({ director }: Activity): readonly string[] {
   const { starts, stops, drains, idle, lanes, gh } = director;
   const idleMs = sumOf(idle.map((row) => row.ms));
@@ -98,6 +117,7 @@ function directorLines({ director }: Activity): readonly string[] {
           ['lane', 'jobs', 'wait', 'longest'],
           lanes.map((row) => [row.lane, String(row.jobs), mins(row.waitMs), mins(row.longestMs)]),
         )),
+    ...readyLines(director.ready),
   ];
 }
 
