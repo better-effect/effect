@@ -79,10 +79,14 @@ export function knownFailure(
 export function noteFailure(
   a: ActInput,
   held: Held,
-  failure: SourceTree & { readonly command: string; readonly why: string },
+  failure: SourceTree & {
+    readonly command: string;
+    readonly why: string;
+    readonly settled: boolean;
+  },
 ): Op<number, StateError> {
   return op<{ errors: StateError }>('generate-note-failure')(async (inner) => {
-    const { command, why, tree, base } = failure;
+    const { command, why, tree, base, settled } = failure;
     const output = outputDigestOf(why);
     const before = knownFailure(a, held, command, failure);
     const count = before?.output === output ? before.count + 1 : 1;
@@ -93,7 +97,7 @@ export function noteFailure(
           ...(run.generateFailures ?? []).filter(
             (each) => each.command !== command || each.tree !== tree,
           ),
-          { command, tree, base, output, why, count },
+          { command, tree, base, output, why, count, settled },
         ].slice(-KEPT_FAILURES),
       })),
     );

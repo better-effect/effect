@@ -143,6 +143,7 @@ function baseOf(at: Section): BaseFollowConfig {
   const was = DEFAULT_TUNING.base;
   const drain = at.whole('selfUpdateDrainMinutes', 0);
   const hot = at.flag('hotReload', false);
+  const team = at.flag('hotReloadTeam', hot);
   const wait = at.whole('hotReloadWaitMinutes', DEFAULT_HOT_RELOAD_WAIT_MINUTES);
   return {
     follow: at.flag('follow', was.follow),
@@ -152,6 +153,7 @@ function baseOf(at: Section): BaseFollowConfig {
     selfUpdateWaitMinutes: at.whole('selfUpdateWaitMinutes', was.selfUpdateWaitMinutes),
     ...(drain > 0 ? { selfUpdateDrainMinutes: drain } : {}),
     ...(hot ? { hotReload: hot, hotReloadWaitMinutes: wait } : {}),
+    ...(team === hot ? {} : { hotReloadTeam: team }),
   };
 }
 

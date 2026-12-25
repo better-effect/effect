@@ -9,6 +9,15 @@ import type { Ending, FinishDeps } from './finish-types.ts';
 import { hostWaitsOf, newHostWatch, steadyGit } from './steady-git.ts';
 
 const SECOND_MS = 1000;
+const BARE_GIT_CAUSES: readonly string[] = Object.freeze([
+  'director-commit-failed',
+  'director-commit-unconfirmed',
+  'patch-requires-clean-worktree',
+]);
+
+function isBareGitCause(cause: string | undefined): boolean {
+  return cause !== undefined && BARE_GIT_CAUSES.includes(cause);
+}
 
 export function withSteadyGit(d: FinishDeps, slot: string): FinishDeps {
   if (d.faults === undefined) return d;
@@ -23,7 +32,7 @@ export function withSteadyGit(d: FinishDeps, slot: string): FinishDeps {
 
 export function parkedEnding(d: FinishDeps, ending: Ending, seen?: string): Ending {
   if (d.faults === undefined || ending.outcome !== 'failed') return ending;
-  const why = seen ?? infraWhyOf(ending.cause);
+  const why = infraWhyOf(ending.cause) ?? (isBareGitCause(ending.cause) ? seen : undefined);
   if (why === undefined) return ending;
   return {
     ...ending,
@@ -90,7 +99,7 @@ export function settledFault(a: ActInput, end: StageEnd): Op<Step, StateError> {
     const parked = parkedEnding(a.d, step.ending, seen);
     const run = heldOf(a.d, a.r.slot)?.run;
     if (parked === step.ending || run === undefined || run.finish.released) return step;
-    const why = hostFaultText(seen ?? step.ending.cause ?? '');
+    const why = hostFaultText(infraWhyOf(step.ending.cause) ?? seen ?? '');
     return ctx.use(requeuedOrParked(a, { stage, parked, run, why }));
   });
 }

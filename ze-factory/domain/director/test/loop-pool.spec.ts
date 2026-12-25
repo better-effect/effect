@@ -93,7 +93,7 @@ function entryOf(): PoolEntry {
 const quietStep: Steps['roomPool'] = () =>
   op('fake-pool-pass')(async () => Promise.resolve(REPORT));
 
-describe('loop pool: unit tests generated from this BDD description: Given a loop context with a room pool config and a step that makes the rooms, When the loop launches the pool at a tick, Then the pass starts as a task beside the slots only when it is due and no pass runs, a stop signal, a dry run, a hold, a missing key or a missing step starts nothing, a pool with the size 0 runs until it is empty, a step that fails is said as pool-pass-failed, and the wiring gives claims the pool only with a size above 0, queues the heavy steps in the background as the slot pool, and the cleanup counts a room as live (ZLP-01 to ZLP-06) and an ended run whose tail is not done as live (ZLP-07), and the time of the next clone care stays when a reload builds the steps again (ZLP-08)', () => {
+describe('loop pool: unit tests generated from this BDD description: Given a loop context with a room pool config and a step that makes the rooms, When the loop launches the pool at a tick, Then the pass starts as a task beside the slots only when it is due and no pass runs, a stop signal, a dry run, a hold or a missing step starts nothing, a pool with the size 0 or with no key runs until it is empty, a step that fails is said as pool-pass-failed, and the wiring gives claims the pool only with a size above 0, queues the heavy steps in the background as the slot pool, and the cleanup counts a room as live (ZLP-01 to ZLP-06) and an ended run whose tail is not done as live (ZLP-07), and the time of the next clone care stays when a reload builds the steps again (ZLP-08)', () => {
   it('[ZLP-01] the pass starts when due, not again within everySeconds, and again after it (valid)', async () => {
     const context = contextOf({ step: quietStep });
     const memory = newMemory();
@@ -107,7 +107,7 @@ describe('loop pool: unit tests generated from this BDD description: Given a loo
     expect(spawned.count()).toBe(2);
   });
 
-  it('[ZLP-02] a stop signal aborts the room that is made and starts nothing, and a dry run, a hold, a missing key and a missing step start nothing (invalid)', () => {
+  it('[ZLP-02] a stop signal aborts the room that is made and starts nothing, and a dry run, a hold and a missing step start nothing (invalid)', () => {
     const memory = newMemory();
     const spawned = spawning(memory);
     const entry = entryOf();
@@ -118,7 +118,6 @@ describe('loop pool: unit tests generated from this BDD description: Given a loo
     expect(spawned.count()).toBe(0);
     for (const patch of [
       { dryRun: true },
-      { size: undefined },
       { step: undefined },
       { state: sampleState({ hold: { at: '2026-12-23T10:00:00Z', by: 'breaker' } }) },
     ]) {
@@ -130,18 +129,21 @@ describe('loop pool: unit tests generated from this BDD description: Given a loo
     }
   });
 
-  it('[ZLP-03] a size of 0 runs the pass until the rooms of an earlier runner are gone, and then never again (valid)', async () => {
-    const context = contextOf({ step: quietStep, size: 0 });
-    const memory = newMemory();
-    const spawned = spawning(memory);
-    launchPool(context, memory);
-    await memory.pool.task?.done;
-    expect(spawned.count()).toBe(1);
-    memory.pool.scanned = true;
-    memory.pool.lastPassAt = undefined;
-    launchPool(context, memory);
-    expect(spawned.count()).toBe(1);
-  });
+  it.each([0, undefined])(
+    '[ZLP-03] a size of %s runs the pass until the rooms of an earlier runner are gone, and then never again (valid)',
+    async (size) => {
+      const context = contextOf({ step: quietStep, size });
+      const memory = newMemory();
+      const spawned = spawning(memory);
+      launchPool(context, memory);
+      await memory.pool.task?.done;
+      expect(spawned.count()).toBe(1);
+      memory.pool.scanned = true;
+      memory.pool.lastPassAt = undefined;
+      launchPool(context, memory);
+      expect(spawned.count()).toBe(1);
+    },
+  );
 
   it('[ZLP-04] a step that fails is said once as pool-pass-failed, and the next pass can start (exceptional)', async () => {
     const context = contextOf({
@@ -158,13 +160,13 @@ describe('loop pool: unit tests generated from this BDD description: Given a loo
     expect(memory.pool.task).toBeUndefined();
   });
 
-  it('[ZLP-05] the wiring gives no step with no key, only the step with a size of 0, and the step and the take of a claim above 0, and the heavy steps queue as the slot pool (valid, invalid)', async () => {
+  it('[ZLP-05] the wiring gives only the step with no key or a size of 0, and the step and the take of a claim above 0, and the heavy steps queue as the slot pool (valid, invalid)', async () => {
     const base = testDeps();
     const keysOf = (size: number | undefined): readonly string[] => {
       const c = wiringOf(base, size);
       return Object.keys({ ...roomPoolStepOf(c), ...takeRoomOf(c) });
     };
-    expect(keysOf(undefined)).toStrictEqual([]);
+    expect(keysOf(undefined)).toStrictEqual(['roomPool']);
     expect(keysOf(0)).toStrictEqual(['roomPool']);
     expect(keysOf(2)).toStrictEqual(['roomPool', 'takeRoom']);
     const exec = poolPortsOf(wiringOf(base, 2)).execFor(entryOf());

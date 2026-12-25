@@ -7,6 +7,7 @@ export const START_KEYS: readonly (keyof DirectorConfig)[] = Object.freeze([
   'attemptsFolder',
   'detachedJobs',
   'earlierScratchFolders',
+  'finish',
   'ghBudget',
   'git',
   'github',

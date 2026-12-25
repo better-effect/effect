@@ -1,5 +1,5 @@
 import { op, settle } from '@better-effect/kernel';
-import { messageOf } from '@better-effect/zf-model';
+import { DEFAULT_ROOM_POOL, messageOf } from '@better-effect/zf-model';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { backgroundBarred } from './loop-ahead.ts';
 import { abortPool } from './pool-state.ts';
@@ -8,9 +8,9 @@ const MS_PER_SECOND = 1000;
 const REASON_LIMIT = 300;
 
 function notDue(context: LoopContext, memory: LoopMemory, now: number): boolean {
-  const { roomPool } = context.plan.config;
+  const { roomPool = DEFAULT_ROOM_POOL } = context.plan.config;
   const { pool } = memory;
-  if (roomPool === undefined || pool.task !== undefined) return true;
+  if (pool.task !== undefined) return true;
   if (roomPool.size <= 0 && pool.scanned && pool.entries.size === 0) return true;
   if (backgroundBarred(context, memory)) return true;
   return (

@@ -47,7 +47,6 @@ export function poolPortsOf(c: WiringContext): PoolPorts {
 }
 
 export function roomPoolStepOf(c: WiringContext): Pick<Steps, 'roomPool'> {
-  if (c.plan.config.roomPool === undefined) return {};
   const ports = poolPortsOf(c);
   return { roomPool: (input) => poolPass(ports, c.memory.pool, input.now) };
 }

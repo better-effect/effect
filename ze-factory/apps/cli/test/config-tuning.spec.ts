@@ -98,7 +98,7 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     });
   });
 
-  it('[AD-CFT-03] the real config file decodes with no problem and differs from the defaults only in the preflight hang time, the limit of the gate lint-types, the bound of the self update drain, the reload without a restart and the direct start of git (valid)', () => {
+  it('[AD-CFT-03] the real config file decodes with no problem and differs from the defaults only in the preflight hang time, the limit of the gate lint-types, the bound of the self update drain, the reload of the team without a restart and the direct start of git (valid)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind).toBe('ok');
@@ -112,8 +112,7 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
       base: {
         ...DEFAULT_TUNING.base,
         selfUpdateDrainMinutes: 30,
-        hotReload: true,
-        hotReloadWaitMinutes: 10,
+        hotReloadTeam: true,
       },
       git: { ...DEFAULT_TUNING.git, direct: true },
     });
@@ -229,7 +228,7 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     }
   });
 
-  it('[AD-CFT-17] base.hotReload is absent by default, and with it on base.hotReloadWaitMinutes is 10 by default; a text for the one and a 0 for the other are refused (valid, invalid)', () => {
+  it('[AD-CFT-17] base.hotReload is absent by default, and with it on base.hotReloadWaitMinutes is 10 by default; base.hotReloadTeam follows base.hotReload when it is absent; a text for the one and a 0 for the other are refused (valid, invalid)', () => {
     const baseOf = (base: Record<string, unknown>): unknown => {
       const found = decodeConfig(JSON.stringify({ ...sampleConfig(), base }));
       return found.kind === 'ok' ? found.value.base : undefined;
@@ -243,6 +242,14 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     expect(baseOf({ hotReload: true, hotReloadWaitMinutes: 2 })).toMatchObject({
       hotReloadWaitMinutes: 2,
     });
+    expect(baseOf({ hotReload: false, hotReloadTeam: true })).toStrictEqual({
+      ...DEFAULT_TUNING.base,
+      hotReloadTeam: true,
+    });
+    expect(baseOf({ hotReload: true, hotReloadTeam: false })).toMatchObject({
+      hotReloadTeam: false,
+    });
+    expect(problemOf({ base: { hotReloadTeam: 1 } })).toBe(invalidText('base.hotReloadTeam'));
     expect(problemOf({ base: { hotReload: 'yes' } })).toBe(invalidText('base.hotReload'));
     expect(problemOf({ base: { hotReloadWaitMinutes: 0 } })).toBe(
       invalidText('base.hotReloadWaitMinutes'),

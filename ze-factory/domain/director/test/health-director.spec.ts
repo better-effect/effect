@@ -158,12 +158,12 @@ describe('health of the director: unit tests generated from this BDD description
     '[HLB-42] a self update holds free slots for at most 11 minutes and ends no run (waits for the lane hotreload)',
   );
 
-  it('[HLB-50] a generator that fails with the same output runs at most 2 times in the rounds of one run (invalid)', async () => {
-    const { runs, followUps, events } = await generatorRounds(3);
-    expect(followUps).toBe(2);
+  it('[HLB-50] a generator that fails with the same output runs at most 2 times in the rounds of one run, and the bound of the gate rounds ends the run (invalid)', async () => {
+    const { runs, followUps, events } = await generatorRounds(5);
+    expect(followUps).toBe(3);
     expect(runs).toBeGreaterThan(0);
     expect(runs).toBeLessThanOrEqual(2);
-    expect(events.filter((event) => event.event === 'generate-stuck')).toHaveLength(1);
+    expect(events.filter((event) => event.event === 'run-ended')).toHaveLength(1);
   });
 
   it('[HLB-60] 56 removable worktrees among 240 are all gone after 5 passes of 50, wherever they stand in the list (valid)', async () => {

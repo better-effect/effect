@@ -8,7 +8,8 @@ import {
   runFinish,
 } from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
-import { startCauseOf } from '../src/finish-infra.ts';
+import { endingOf } from '../src/finish-common.ts';
+import { parkedEnding, startCauseOf } from '../src/finish-infra.ts';
 
 const TIMEOUT = 'git rev-list --count: timed out: git: no end after 60000 ms';
 const FAULTS = Object.freeze({
@@ -37,7 +38,7 @@ function failHead(bench: FinishBench, times: number, message = TIMEOUT): void {
 const slotOf = (bench: FinishBench) => bench.cell.get().slots[0];
 const eventsOf = (bench: FinishBench) => bench.log.events.map((event) => event.event);
 
-describe('a fault of the host in the finish: unit tests generated from this BDD description: Given a config with the key faults, When a git read of a gate fails with a fault of the host, Then a fault that passes changes nothing (INF-01), a fault that stays puts the step back in the queue with a time and keeps the claim (INF-02), a fault that outlasts the requeues parks the run as stopped with its work, no cooldown and no failure of the slot (INF-03), a stop now parks at once (INF-04), a failure of another kind and a config with no key keep the old ending (INF-05), and a failed start gets the cause only for a fault of the host (INF-06)', () => {
+describe('a fault of the host in the finish: unit tests generated from this BDD description: Given a config with the key faults, When a git read of a gate fails with a fault of the host, Then a fault that passes changes nothing (INF-01), a fault that stays puts the step back in the queue with a time and keeps the claim (INF-02), a fault that outlasts the requeues parks the run as stopped with its work, a cooldown and no failure of the slot (INF-03), a stop now parks at once (INF-04), a failure of another kind and a config with no key keep the old ending (INF-05), and a failed start gets the cause only for a fault of the host (INF-06), and a fault that a stage saw does not hide another cause of its ending (INF-07)', () => {
   it('[INF-01] one timeout is tried again inside the gate and the run goes on (valid)', async () => {
     const bench = await greenBench();
     failHead(bench, 1);
@@ -58,7 +59,7 @@ describe('a fault of the host in the finish: unit tests generated from this BDD 
     expect(bench.followUps).toStrictEqual([]);
   });
 
-  it('[INF-03] a timeout after the last requeue parks the run: stopped, worktree kept, no cooldown and the failures of the slot unchanged (exceptional)', async () => {
+  it('[INF-03] a timeout after the last requeue parks the run: stopped, worktree kept, a cooldown of 5 minutes and the failures of the slot unchanged (exceptional)', async () => {
     const bench = await greenBench({ run: { infraWaits: 1 } });
     const before = slotOf(bench)?.failedInRow;
     failHead(bench, 2);
@@ -67,7 +68,7 @@ describe('a fault of the host in the finish: unit tests generated from this BDD 
     expect(eventsOf(bench)).toContain('infra-parked');
     expect(slotOf(bench)?.run).toBeNull();
     expect(slotOf(bench)?.failedInRow).toBe(before);
-    expect(bench.cell.get().cooldowns).toStrictEqual([]);
+    expect(bench.cell.get().cooldowns).toMatchObject([{ issue: SAMPLE_ISSUE, failures: 0 }]);
     const body = bench.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body ?? '';
     expect(body).toContain('cause: infra-fault: ');
     expect(body).toContain('class=environment');
@@ -103,5 +104,21 @@ describe('a fault of the host in the finish: unit tests generated from this BDD 
     );
     expect(startCauseOf(FAULTS, 'worktree-add-failed', 'fatal: bad object')).toBeUndefined();
     expect(startCauseOf(undefined, 'worktree-add-failed', TIMEOUT)).toBeUndefined();
+  });
+
+  it('[INF-07] a fault that the stage saw changes only an ending that a failed git call made; an ending with a cause of its own stays failed (valid, invalid)', async () => {
+    const { deps } = await greenBench();
+    const failed = (cause: string) =>
+      endingOf({ outcome: 'failed', releaseReason: 'stopped', cause });
+    expect(parkedEnding(deps, failed('director-commit-failed'), TIMEOUT)).toMatchObject({
+      outcome: 'stopped',
+      cause: `infra-fault: ${TIMEOUT}`,
+    });
+    for (const cause of ['unconfirmed-patch', 'patch-round-limit', 'gate-tool-fault: preflight']) {
+      const own = failed(cause);
+      expect(parkedEnding(deps, own, TIMEOUT)).toBe(own);
+    }
+    const commit = failed('director-commit-failed');
+    expect(parkedEnding(deps, commit)).toBe(commit);
   });
 });

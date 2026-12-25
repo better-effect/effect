@@ -293,8 +293,8 @@
     "selfUpdateStop": "resume",
     "selfUpdateWaitMinutes": 10,
     "selfUpdateDrainMinutes": 30,
-    "hotReload": true,
-    "hotReloadWaitMinutes": 10
+    "hotReload": false,
+    "hotReloadTeam": true
   },
   "cloneCare": {
     "everyHours": 6,

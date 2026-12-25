@@ -43,6 +43,7 @@ interface OneGenerator {
   readonly path: string;
   readonly run: GeneratorRun;
   readonly source: SourceTree | undefined;
+  readonly fresh: boolean;
 }
 
 type Made =
@@ -51,28 +52,42 @@ type Made =
   | { readonly kind: 'stuck'; readonly cause: string };
 
 interface Failure {
+  readonly ran: boolean;
   readonly why: string;
   readonly settled: boolean;
 }
 
 const MADE: Made = Object.freeze({ kind: 'ok' });
 const NO_END: Readonly<RegExp> = Object.freeze(/: no end after \d+ ms/u);
+const SAME_FILES =
+  'The files are the same as at that failure, so the command did not run again. Change a source file that the text names, or send `change` to run it again.';
 const LAST_CHANCE =
   'The same command printed the same text for the same files before. Change a source file that the text names. When you cannot, end with `blocked` and give this text. The next failure with the same files ends the run as blocked.';
+
+function isLate(why: string): boolean {
+  return isHostFault(why) || NO_END.test(why);
+}
+
+function sparedRun(a: ActInput, held: Held, one: OneGenerator): Failure | undefined {
+  const { run, source, fresh } = one;
+  const command = run.command.join(' ');
+  const known = fresh ? undefined : knownFailure(a, held, command, source);
+  if (known?.settled !== true || known.base !== source?.base) return undefined;
+  const detail = { command, why: known.why, failures: known.count };
+  const about = { slot: held.slot.slot, runId: held.run.runId };
+  a.d.log.event({ ...about, event: 'generate-skipped', detail });
+  return { ran: false, why: known.why, settled: false };
+}
 
 function failureOf(a: ActInput, held: Held, one: OneGenerator): Op<Failure | undefined> {
   return op('generate-failure')(async (inner) => {
     const { d } = a;
     const { slot } = held.slot;
-    const { path, run, source } = one;
+    const { path, run } = one;
     const line = run.command.join(' ');
     const about = { slot, runId: held.run.runId };
-    const known = knownFailure(a, held, line, source);
-    if (known !== undefined && known.base === source?.base) {
-      const detail = { command: line, why: known.why, failures: known.count };
-      d.log.event({ ...about, event: 'generate-skipped', detail });
-      return { why: known.why, settled: false };
-    }
+    const spared = sparedRun(a, held, one);
+    if (spared !== undefined) return spared;
     const exec = queuedExec(
       d.gating.queue,
       { kind: 'upkeep', slot, issue: held.run.issue, cancelled: () => d.stopped(slot) },
@@ -94,7 +109,7 @@ function failureOf(a: ActInput, held: Held, one: OneGenerator): Op<Failure | und
     const why = faultLines(ran);
     d.log.event({ ...about, event: 'generate-failed', detail: { command: line, why } });
     const { code } = ran.kind === 'ran' ? ran.output : { code: undefined };
-    return { why, settled: code !== undefined && code > 0 && code <= MAX_EXIT };
+    return { ran: true, why, settled: code !== undefined && code > 0 && code <= MAX_EXIT };
   });
 }
 
@@ -104,13 +119,13 @@ function generated(a: ActInput, held: Held, one: OneGenerator): Op<Made, StateEr
     const { run, source } = one;
     const failure = await inner.use(failureOf(a, held, one));
     if (failure === undefined) return MADE;
-    const { why, settled } = failure;
+    const { ran, why, settled } = failure;
     const command = run.command.join(' ');
     const note = `The director ran \`${command}\` and it failed, so it did not write ${run.writes} again. It printed: ${why}`;
-    const late = isHostFault(why) || NO_END.test(why);
-    if (source === undefined || late || d.stopped(held.slot.slot))
+    if (!ran) return { kind: 'bad', note: `${note} ${SAME_FILES}`, settled };
+    if (source === undefined || isLate(why) || d.stopped(held.slot.slot))
       return { kind: 'bad', note, settled };
-    const count = await inner.use(noteFailure(a, held, { ...source, command, why }));
+    const count = await inner.use(noteFailure(a, held, { ...source, command, why, settled }));
     if (count < (d.faults?.generateTries ?? 0)) {
       return { kind: 'bad', note: count > 1 ? `${note} ${LAST_CHANCE}` : note, settled };
     }
@@ -292,7 +307,7 @@ function madeOnce(
     const tree = a.d.gating.generated && (await inner.use(treeSeen(a, path)));
     const known = input.fresh ? undefined : knownNote(a, held, place, tree);
     if (known !== undefined) return noted([], known.note);
-    const made = await inner.use(generated(a, held, { path, run, source }));
+    const made = await inner.use(generated(a, held, { path, run, source, fresh: input.fresh }));
     const one = { path, writes: run.writes, before: input.before, ok: made.kind === 'ok' };
     const output = await inner.use(settledOutput(a, one));
     if (output.kind === 'failed') return FAILED;

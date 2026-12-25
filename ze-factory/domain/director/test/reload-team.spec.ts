@@ -8,7 +8,7 @@ import type { WiringContext } from '../src/loop-context.ts';
 import type { Steps } from '../src/steps.ts';
 import { sessionDepsOf } from '../src/wiring-deps.ts';
 import { done } from './support/quiet-steps.ts';
-import { detailsOf, hotConfig, reloadWorld, stopped } from './support/reload-world.ts';
+import { detailsOf, hotConfig, movesOf, reloadWorld, stopped } from './support/reload-world.ts';
 import type { ReloadWorld, ReloadWorldInput } from './support/reload-world.ts';
 
 const LINE: AnswerLine = { harness: 'claude', model: 'claude-sonnet-5-5', workers: 1 };
@@ -65,7 +65,7 @@ const BUSY = sampleState({
   slots: [sampleSlot({ slot: FIRST, model: LINE.model, phase: 'running', run: sampleRun() })],
 });
 
-describe('reload of the team: unit tests generated from this BDD description: Given a runner with base.hotReload and its answer.json, When a line is added, Then the new slots open without a restart and no other slot is touched; When a line changes, Then a free slot changes now and a busy slot when its run ends; When the file has a wrong value or another prefix, Then the team stays and the reason is said once; When the slots do not open, Then the runner tries again; When base.hotReload is off, Then the file is not read again', () => {
+describe('reload of the team: unit tests generated from this BDD description: Given a runner with base.hotReload and its answer.json, When a line is added, Then the new slots open without a restart and no other slot is touched; When a line changes, Then a free slot changes now and a busy slot when its run ends; When the file has a wrong value or another prefix, Then the team stays and the reason is said once; When the slots do not open, Then the runner tries again; When base.hotReload is off, Then the file is not read again; When only base.hotReloadTeam is on, Then the team reloads and the clone never moves; and When the finish pool adds spare slots, Then a reload keeps them', () => {
   it('[ADTM-01] an added line opens its slot, the busy slot keeps its run and the runner goes on (valid)', async () => {
     const { world, asked } = teamWorld({ state: BUSY });
     await world.driven.until(() => false, 3);
@@ -141,6 +141,40 @@ describe('reload of the team: unit tests generated from this BDD description: Gi
     world.answer = JSON.stringify(answerWith([{ ...LINE, workers: 2 }]));
     await world.driven.until(() => false, 12);
     expect(asked).toHaveLength(1);
+    await stopped(world);
+  });
+
+  it('[ADTM-07] base.hotReloadTeam takes the changed file with base.hotReload off, and with it off the file is not read again (valid, invalid)', async () => {
+    const configs = [
+      { base: { hotReload: false, hotReloadTeam: true }, reloads: 1 },
+      { base: { hotReload: true, hotReloadTeam: false }, reloads: 0 },
+    ];
+    for (const { base, reloads } of configs) {
+      const { world } = teamWorld({ plan: { config: hotConfig(base) } });
+      await world.driven.until(() => false, 3);
+      world.answer = JSON.stringify(answerWith([{ ...LINE, workers: 2 }]));
+      await world.driven.until(() => detailsOf(world, 'team-reloaded').length > 0, 12);
+      expect(detailsOf(world, 'team-reloaded')).toHaveLength(reloads);
+      expect(movesOf(world)).toStrictEqual([]);
+      await stopped(world);
+    }
+  });
+
+  it('[ADTM-08] a changed file keeps the spare slots that the finish pool added to the team (exceptional)', async () => {
+    const config = { ...hotConfig(), finish: { holdSlot: false, poolSize: 1 } };
+    const names = [FIRST, SECOND, 'mbp-worker-3'];
+    const { world } = teamWorld({
+      plan: { config },
+      state: sampleState({
+        slots: names.slice(0, 2).map((slot) => sampleSlot({ slot, model: LINE.model })),
+      }),
+    });
+    await world.driven.until(() => false, 3);
+    world.answer = JSON.stringify(answerWith([{ ...LINE, workers: 2 }]));
+    expect(await world.driven.until(() => detailsOf(world, 'team-reloaded').length > 0)).toBe(true);
+    expect(detailsOf(world, 'team-reloaded')).toMatchObject([{ retiring: [] }]);
+    expect(world.parts.cell.get().slots.map((slot) => slot.slot)).toStrictEqual(names);
+    expect(world.wirings.at(-1)?.plan.answer.lines).toMatchObject([{ workers: 2 }]);
     await stopped(world);
   });
 });

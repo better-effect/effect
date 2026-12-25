@@ -6,7 +6,7 @@ import { teamChangeOf } from '@better-effect/zf-sessions';
 import type { TeamChange } from '@better-effect/zf-sessions';
 import { coreIsHeld } from './holds.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
-import { hotReloads } from './reload-rules.ts';
+import { poolPlanOf } from './pool-plan.ts';
 import type { ReloadPort } from './reload-types.ts';
 import { wakeTick } from './stop-seams.ts';
 
@@ -21,6 +21,11 @@ const FIXED: readonly ('login' | 'machine' | 'prefix')[] = Object.freeze([
   'prefix',
 ]);
 
+function teamReloads(context: LoopContext): boolean {
+  const { hotReload, hotReloadTeam } = context.plan.config.base;
+  return (hotReloadTeam ?? hotReload) === true;
+}
+
 export function teamWaits(memory: LoopMemory): boolean {
   return memory.reload.team.next !== undefined;
 }
@@ -32,7 +37,11 @@ export function teamChanging(memory: LoopMemory, slot: string): boolean {
 function changeOf(context: LoopContext, answer: Answer): ReturnType<typeof teamChangeOf> {
   const { plan, cell } = context;
   return teamChangeOf(
-    { answer, jobs: plan.flags.jobs, vendorOf: (model) => plan.vendorPolicy.vendorOf(model) },
+    {
+      answer: poolPlanOf({ ...plan, answer }).answer,
+      jobs: plan.flags.jobs,
+      vendorOf: (model) => plan.vendorPolicy.vendorOf(model),
+    },
     cell.get().slots,
   );
 }
@@ -92,7 +101,7 @@ function applyStep(
     const ensured = await task.use(
       settle(
         steps.ensureSlots({
-          answer,
+          answer: poolPlanOf({ ...plan, answer }).answer,
           coreId: memory.coreID,
           jobs: plan.flags.jobs,
           leftOut: plan.leftOut ?? [],
@@ -143,7 +152,7 @@ function takeTeam(context: LoopContext, memory: LoopMemory, answer: Answer): voi
 
 export function teamStep(context: LoopContext, memory: LoopMemory): void {
   const { reload } = context.deps;
-  if (reload === undefined || !hotReloads(context)) return;
+  if (reload === undefined || !teamReloads(context)) return;
   if (memory.signal.kind !== 'none' || memory.tasks.has(TEAM_KEY)) return;
   const { team } = memory.reload;
   if (team.next !== undefined) {
