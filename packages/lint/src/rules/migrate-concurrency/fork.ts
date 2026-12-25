@@ -15,7 +15,6 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { canIntroduceName } from '../../kit/names.ts';
-import { separateWords } from '../../kit/separate-words.ts';
 import { indentBefore } from '../../kit/text.ts';
 import { declaredVariablesAt, listOf, scopeAt } from '../../kit/node-guards.ts';
 
@@ -227,7 +226,7 @@ function rewrittenBody(
   const start = rangeOf(holder.statement)[0];
   const lastStatement = statements.at(-1) ?? holder.statement;
   const end = rangeOf(lastStatement)[1];
-  const ordered = separateWords(sourceCode.text, edits).toSorted(
+  const ordered = [...edits].toSorted(
     (leftEdit, rightEdit) => leftEdit.range[0] - rightEdit.range[0],
   );
   let cursor = start;
