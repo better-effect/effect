@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt } from '@better-effect/zf-model';
-import type { GateExecutorConfig, TrackerError } from '@better-effect/zf-model';
+import { attempt, serialLock } from '@better-effect/zf-model';
+import type { GateExecutorConfig, SerialLock, TrackerError } from '@better-effect/zf-model';
 import type {
   CiJob,
   CiRun,
@@ -45,6 +45,11 @@ interface Stand {
   readonly deadline: number;
   run: CiRun | undefined;
   lost: string | undefined;
+}
+
+interface Item {
+  readonly lock: SerialLock;
+  readonly opened: Map<string, Opened>;
 }
 
 type Opened =
@@ -214,8 +219,18 @@ function waited(input: CiExecutorInput, ask: GateAsk, stand: Stand): Op<GateAnsw
   });
 }
 
+function openedOnce(input: CiExecutorInput, ask: GateAsk, sha: string, item: Item): Op<Opened> {
+  return item.lock.run(
+    op('ci-gate-open-once')(async (ctx) => {
+      const found = item.opened.get(sha) ?? (await ctx.use(opened(input, ask, sha)));
+      item.opened.set(sha, found);
+      return found;
+    }),
+  );
+}
+
 export function ciExecutor(input: CiExecutorInput): GateExecutor {
-  const stands = new Map<string, Map<string, Opened>>();
+  const items = new Map<string, Item>();
   const keyOf = (item: Pick<GateAsk, 'stage' | 'issue'>): string =>
     `${item.stage}/${String(item.issue)}`;
   return {
@@ -224,15 +239,14 @@ export function ciExecutor(input: CiExecutorInput): GateExecutor {
         if (!input.config.ciGates.includes(ask.gate)) return { kind: 'not-asked' };
         const head = await ctx.use(attempt(input.git.head(ask.worktree)));
         if (head.kind === 'failed') return fallback(`the head is unread: ${head.error.message}`);
-        const known = stands.get(keyOf(ask)) ?? new Map<string, Opened>();
-        stands.set(keyOf(ask), known);
-        const found = known.get(head.value) ?? (await ctx.use(opened(input, ask, head.value)));
-        known.set(head.value, found);
+        const item = items.get(keyOf(ask)) ?? { lock: serialLock(), opened: new Map() };
+        items.set(keyOf(ask), item);
+        const found = await ctx.use(openedOnce(input, ask, head.value, item));
         return found.kind === 'fallback' ? found : ctx.use(waited(input, ask, found.stand));
       }),
     close: (item) =>
       op('ci-gate-close')(async (ctx) => {
-        stands.delete(keyOf(item));
+        items.delete(keyOf(item));
         if (input.config.ciGates.length > 0)
           await ctx.use(attempt(input.deleteRef(gateBranchOf(item))));
       }),

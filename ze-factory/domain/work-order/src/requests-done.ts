@@ -4,6 +4,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isArray, isPositiveSafeInteger, isRecord, isString } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
+import { serialLock } from '@better-effect/zf-model';
 import type { RunFiles } from '@better-effect/zf-state';
 import { nextFollowUpIndex } from './order-write.ts';
 import { INPUTS_FOLDER } from './inputs.ts';
@@ -131,21 +132,28 @@ export function openRound(files: RunFiles, place: RoundPlace): Op<OpenRound> {
     const stored = storedOf(text, { next, rounds });
     const round = stored?.round ?? rounds + 1;
     const done = new Map(stored?.done);
+    const saves = serialLock();
     const save = (): Op<void> =>
-      recover(
-        files.writeText(
-          file,
-          JSON.stringify({
-            round,
-            followUp: next,
-            done: [...done].map(([request, { stamp, gathered }]) => ({
-              request,
-              ...stamp,
-              gathered,
-            })),
-          }),
-        ),
-        { StateError: (): undefined => undefined },
+      saves.run(
+        op('round-save')(async (inner) => {
+          await inner.use(
+            recover(
+              files.writeText(
+                file,
+                JSON.stringify({
+                  round,
+                  followUp: next,
+                  done: [...done].map(([request, { stamp, gathered }]) => ({
+                    request,
+                    ...stamp,
+                    gathered,
+                  })),
+                }),
+              ),
+              { StateError: (): undefined => undefined },
+            ),
+          );
+        }),
       );
     if (stored === undefined) await ctx.use(save());
     return {

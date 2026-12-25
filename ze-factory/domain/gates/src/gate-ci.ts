@@ -8,6 +8,7 @@ import { findingOf } from './gate-findings.ts';
 import { executedOf } from './gate-executed.ts';
 import { followUp } from './gate-run.ts';
 import type { Gate, Ran } from './gate-run.ts';
+import { LINT_PARTY, runsBeside, withNoTasksBefore } from './gate-lint-parts.ts';
 import { taskBodyOf, taskTextOf } from './gate-task-lines.ts';
 import type { Step } from './gate-types.ts';
 
@@ -120,7 +121,9 @@ function redStep(found: Failure, how: RedJudge): Step {
 
 export function redRepository(g: Gate): Op<Step> {
   return op('gate-red-repository')(async (ctx) => {
-    const ran = await ctx.use(executedOf(g, 'red-repository', RED_REPOSITORY_COMMAND));
+    const here = { command: withNoTasksBefore(RED_REPOSITORY_COMMAND), party: LINT_PARTY };
+    const how = (await ctx.use(runsBeside(g))) ? { here } : {};
+    const ran = await ctx.use(executedOf(g, 'red-repository', RED_REPOSITORY_COMMAND, how));
     const found = failureOf('red-repository', ran);
     if ('kind' in found) return found;
     const { exactJudge = false, frozenPaths } = g.i.commands;
