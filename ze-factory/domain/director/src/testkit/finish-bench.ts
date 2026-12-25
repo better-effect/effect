@@ -249,6 +249,10 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
         beatLog.push('beat');
         return async () => Promise.resolve(ok({ kind: 'beaten' as const, leaseUntil: 'x' }));
       },
+      hold: (work) => {
+        beatLog.push('hold');
+        return work;
+      },
       ownership: () => 'verified',
       stop: () => {
         beatLog.push('stop');
@@ -293,6 +297,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
       Promise.resolve(ok(file === PLAN_BASE_TOOL || file === PLAN_BASE_GUIDE)),
     gating,
     running,
+    releaseBy: new Map(),
     mainClone: SAMPLE_MAIN_CLONE,
     questionsToQuorum: seed.questionsToQuorum === true,
     worktreesFolder: '.worktrees',

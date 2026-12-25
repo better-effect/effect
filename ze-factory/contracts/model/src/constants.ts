@@ -36,6 +36,8 @@ export const EXIT = Object.freeze({
   interrupted: 130,
 } as const);
 
+export const DRY_START_PROBLEM = 'dry-start: ';
+
 export const TICK_MS = 15_000;
 export const BEAT_EVERY_MS = 240_000;
 export const BEAT_RETRY_MS = 30_000;
@@ -63,6 +65,7 @@ export const HOME_FOLDER = '.better-effect/agent-director';
 export const HOME_VARIABLE = 'AGENT_DIRECTOR_HOME';
 export const CHILD_VARIABLE = 'AGENT_DIRECTOR_CHILD';
 export const RESTART_VARIABLE = 'AGENT_DIRECTOR_RESTART';
+export const BAD_COMMIT_VARIABLE = 'AGENT_DIRECTOR_BAD_COMMIT';
 export const STATE_VERSION = 3;
 export const HEAVY_LANES_FOLDER = '.better-effect/heavy-lanes';
 export const SLOT_VARIABLE = 'AGENT_DIRECTOR_SLOT';

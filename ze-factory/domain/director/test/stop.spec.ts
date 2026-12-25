@@ -646,7 +646,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(r.log.lines.some((text) => text.includes('#7'))).toBe(true);
   });
 
-  it('[ADST-45] endAll in a hurry skips the release of the left claims and gives the end line 5 seconds, then names the unreleased claim (exceptional)', async () => {
+  it('[ADST-45] endAll in a hurry skips the release of the left claims and gives the end line 5 seconds, then names the unreleased claim and logs the time of each step (exceptional)', async () => {
     const r = stopRig();
     const stuck = (): Op<EndLineResult, StateError> =>
       op<{ errors: StateError }>('stuck-end-line')(async (task) => {
@@ -683,6 +683,12 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     const lines = result?.kind === 'ok' ? result.value.lines : [];
     expect(result?.kind === 'ok' ? result.value.endPosted : true).toBe(false);
     expect(lines.some((text) => text.includes('the claim of #7 stays live'))).toBe(true);
+    const steps = r.log.events.filter((event) => event.event === 'stop-step-ended');
+    expect(steps.map((event) => event.detail)).toStrictEqual([
+      { step: 'leases', ms: 0 },
+      { step: 'end-line', ms: HURRY_STEP_MS },
+      { step: 'sessions', ms: 0 },
+    ]);
   });
 
   it('[ADST-34] signals counted before the stop-now began do not end it', async () => {

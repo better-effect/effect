@@ -2,7 +2,8 @@ import { describe, expect, it } from '@rstest/core';
 import { op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { Board } from '@better-effect/tools-pick';
-import type { TrackerComment, TrackerError } from '@better-effect/zf-model';
+import { TrackerError } from '@better-effect/zf-model';
+import type { TrackerComment } from '@better-effect/zf-model';
 import { restoreMissingStages } from '../src/restore-stage.ts';
 import { hasStageHistory } from '../src/stage-history.ts';
 import { comment } from '../src/testkit/claim-rig.ts';
@@ -56,7 +57,7 @@ function labelsOf(board: Board, n: number): readonly string[] {
   return board.issues.find((issue) => issue.number === n)?.labels ?? [];
 }
 
-describe('restore of missing stages: unit tests generated from this BDD description: Given issues on the board with no stage label, When the restore pass runs in a claim tick, Then an issue with no stage history costs one comments read and no snapshot, the reads of the issues run at the same time up to the budget of five, an issue with a marker history gets its stage label, and a failed read changes nothing', () => {
+describe('restore of missing stages: unit tests generated from this BDD description: Given issues on the board with no stage label, When the restore pass runs in a claim tick, Then an issue with no stage history costs one comments read and no snapshot, the reads of the issues run at the same time up to the budget of five, an issue with a marker history gets its stage label, and a failed read or a label write that meets a rate limit changes nothing', () => {
   it('[ADRQ-01] a plain discussed intake issue costs one comments read and no snapshot read (valid)', async () => {
     const m = metered([7], { 7: 'thanks, I will look at this later' });
     const board = await restored(m);
@@ -98,6 +99,13 @@ describe('restore of missing stages: unit tests generated from this BDD descript
     expect(m.calls('addLabel')).toBe(0);
   });
 
+  it('[ADRQ-05L] a label write that meets a rate limit is not sent again in the same pass, for the stage can move in the wait (exceptional)', async () => {
+    const m = metered([7], { 7: PLAN_READY });
+    m.r.tracker.failNext('addLabel', 'rate-limited');
+    expect(labelsOf(await restored(m), 7)).toStrictEqual([]);
+    expect(m.calls('addLabel')).toBe(1);
+  });
+
   it('[ADRQ-06] an issue checked in this period is not read again in the next tick (valid)', async () => {
     const m = metered([7], { 7: 'just a note' });
     await restored(m);
@@ -112,5 +120,27 @@ describe('restore of missing stages: unit tests generated from this BDD descript
     expect(hasStageHistory([of('SETTLED by the quorum')])).toBe(true);
     expect(hasStageHistory([of('hello there'), of('see #9')])).toBe(false);
     expect(hasStageHistory([])).toBe(false);
+  });
+
+  it('[ADRQ-20] a restore that was never sent is not remembered as checked, for a refused read and a refused label, and an outage is (valid, invalid, exceptional)', async () => {
+    for (const [refused, left] of [
+      ['paused', 0],
+      [undefined, 1],
+    ] as const) {
+      const error = new TrackerError({
+        message: 'limit',
+        class: 'permission-denied',
+        status: undefined,
+        write: true,
+        refused,
+      });
+      const fail: Op<never, TrackerError> = async () => Promise.resolve({ kind: 'failure', error });
+      for (const patch of [{ comments: () => fail }, { addLabel: () => fail }]) {
+        const m = metered([7], { 7: PLAN_READY });
+        const ports = { ...m.r.ports, tracker: { ...m.r.ports.tracker, ...patch } };
+        await restored({ ...m, r: { ...m.r, ports } });
+        expect(m.r.memory.issueStageChecks.size).toBe(left);
+      }
+    }
   });
 });
