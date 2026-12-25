@@ -84,7 +84,13 @@
     "maxAgeMinutes": 180,
     "minFreeGb": 40
   },
-  "flow": { "maxOpenPrs": 0, "softOpenPrs": 0, "planBuffer": 0, "latestFirst": true },
+  "flow": {
+    "maxOpenPrs": 0,
+    "softOpenPrs": 0,
+    "planBuffer": 0,
+    "latestFirst": true,
+    "startedFirst": true
+  },
   "changeFeed": { "enabled": false, "everySeconds": 15, "maxAgeSeconds": 600 },
   "stall": {
     "afterMinutes": 10,
@@ -117,7 +123,16 @@
     "longGates": ["preflight", "red-lint-types", "lint-types"],
     "slowWaitMinutes": 10,
     "loadLimit": 0,
-    "machineLoadPerCore": 2,
+    "machineLoadPerCore": 0,
+    "cpuTarget": {
+      "busyShare": 0.9,
+      "band": 0.05,
+      "everySeconds": 3,
+      "maxLanes": 24,
+      "minFreeMemoryPercent": 10,
+      "eventEverySeconds": 60
+    },
+    "backgroundAgeSeconds": 600,
     "staggerSeconds": 15,
     "followWindowSeconds": 0
   },
@@ -152,8 +167,16 @@
     ["red-repository", "vocabulary", "api-report"]
   ],
   "lintParts": { "beside": true, "alone": ["^apps/"] },
+  "earlyGates": { "enabled": false },
+  "toolStarts": {
+    "directNx": true,
+    "directTargets": true,
+    "installFiles": ["pnpm-workspace.yaml", "pnpm-lock.yaml"],
+    "nxFile": "nx.json"
+  },
   "gateExecutor": {
-    "kind": "ci",
+    "kind": "overflow",
+    "maxLocalWaitSeconds": 300,
     "ciGates": ["vocabulary", "lint-types", "red-lint-types", "red-repository", "api-report"],
     "workflow": ".github/workflows/runner-gates.yml",
     "reuseWorkflows": [".github/workflows/ci.yml"],
@@ -171,6 +194,14 @@
       "--conditions=@better-effect/source",
       "{mainClone}/ze-factory/apps/session-check/src/main.ts"
     ]
+  },
+  "requestExecutor": {
+    "kind": "local",
+    "workflow": ".github/workflows/runner-tests.yml",
+    "maxRuns": 4,
+    "startSeconds": 90,
+    "limitMinutes": 20,
+    "pollSeconds": 40
   },
   "generators": [
     {
