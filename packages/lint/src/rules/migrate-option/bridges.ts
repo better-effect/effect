@@ -1,12 +1,22 @@
+import type { CallExpression, Node as TsNode } from 'typescript';
+import { asNode } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { typeArgumentsOf } from '../../kit/type-flags.ts';
 import type { Finding, Representation, Scan } from './representation.ts';
-import { editOf, isStableSubject, textOf, wrapInContext } from './representation.ts';
+import {
+  editOf,
+  hasKindTag,
+  isOptionConstituent,
+  isStableSubject,
+  representationOfValues,
+  textOf,
+  wrapInContext,
+} from './representation.ts';
 import {
   argumentsOf,
   commentOutside,
   hasSpread,
   operandText,
-  representationOfCall,
   representationOfOperand,
   unionText,
 } from './rewrites.ts';
@@ -50,12 +60,35 @@ function rewriteFinding(
     : { node: call, messageId, edit: editOf(call, wrapInContext(call, text)) };
 }
 
+const isCallNode = (node: TsNode): node is CallExpression =>
+  'expression' in node && 'arguments' in node;
+
+function expectedRepresentation(scan: Scan, call: NodeRecord): Representation | undefined {
+  const services = scan.typed;
+  const node = services?.toTsNode(asNode(call));
+  if (services === undefined || node === undefined || !isCallNode(node)) return undefined;
+  const { checker } = services;
+  const expected = checker.getContextualType(node);
+  if (expected === undefined) return undefined;
+  const parts = expected.isUnion() ? expected.types : [expected];
+  const options = parts.filter((part) => isOptionConstituent(checker, part));
+  if (options.length === 0) {
+    return parts.some((part) => hasKindTag(checker, part)) ? 'union' : undefined;
+  }
+  const values = options.flatMap((part) => typeArgumentsOf(checker, part));
+  return representationOfValues(checker, values, scan.strict);
+}
+
+function representationOfBridge(scan: Scan, call: NodeRecord): Representation {
+  return expectedRepresentation(scan, call) ?? representationOfOperand(scan, call);
+}
+
 export function bridgeFinding(scan: Scan, call: NodeRecord, member: BridgeMember): Finding {
   return rewriteFinding(
     scan,
     call,
     'autoBridge',
-    () => representationOfCall(scan, call),
+    () => representationOfBridge(scan, call),
     (operand, decided) => {
       if (decided === 'plain') {
         const subject = operandText(scan, operand);

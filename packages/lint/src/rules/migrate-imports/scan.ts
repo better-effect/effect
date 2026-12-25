@@ -51,6 +51,11 @@ const REWRITTEN_WITHOUT_CALL: ReadonlySet<string> = new Set([
   'Option.isNone',
   'Option.match',
   'Option.getOrElse',
+  'Option.fromNullishOr',
+  'Option.fromUndefinedOr',
+  'Option.fromNullOr',
+  'Option.getOrUndefined',
+  'Option.getOrNull',
 ]);
 
 const REWRITTEN_AS_SUPERCLASS: ReadonlySet<string> = new Set(['Data.Error', 'Data.Class']);

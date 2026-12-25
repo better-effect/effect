@@ -59,7 +59,7 @@ function expectedTypeOfCall(scan: Scan, call: NodeRecord): Type | undefined {
   return variableExpectedType(scan, parent, call) ?? arrowExpectedType(scan, parent, call);
 }
 
-export function representationOfCall(scan: Scan, call: NodeRecord): Representation {
+function representationOfCall(scan: Scan, call: NodeRecord): Representation {
   const checker = checkerOf(scan);
   if (checker === undefined) return 'undecided';
   const expected = expectedTypeOfCall(scan, call);
