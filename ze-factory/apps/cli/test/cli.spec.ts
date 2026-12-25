@@ -1058,7 +1058,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(endOf(found)).toStrictEqual({ kind: 'done', code: 0 });
     const text = found.prompter.said.join('\n');
     expect(text).toContain('Report of the agent-director:');
-    expect(text).toMatch(/^red +1 +0 +0 +0 +0 +0 +1$/mu);
+    expect(text).toMatch(/^red +1 +0 +0 +0 +0 +0 +0 +1$/mu);
     expect(text).toContain('input request: 1');
     expect(text).toContain('tokens known for 1 of 1 orders');
     expect(text).toContain('unreadable: 0');
@@ -1092,7 +1092,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     });
     const found = await started([...WITH_CONFIG, '--report'], [], { files });
     expect(endOf(found)).toStrictEqual({ kind: 'done', code: 0 });
-    expect(found.prompter.said.join('\n')).toMatch(/^red +3 +0 +0 +0 +0 +0 +3$/mu);
+    expect(found.prompter.said.join('\n')).toMatch(/^red +3 +0 +0 +0 +0 +0 +0 +3$/mu);
   });
 
   it('[AD-CLI-47] --status says that no runner runs when the state file is from an earlier start, and says nothing of it when a runner holds the lock or no state file exists (valid)', async () => {
