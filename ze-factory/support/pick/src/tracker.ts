@@ -1,4 +1,9 @@
-import { vendorRulesFromFile } from './models-file.ts';
+import {
+  sameVendorReviewersFromFile,
+  topModelsFromFile,
+  vendorRulesFromFile,
+} from './models-file.ts';
+import { heldLimitsFromFile } from './limits-file.ts';
 import { memo } from '@better-effect/cache';
 import { all, map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
@@ -29,6 +34,7 @@ import {
   PULL_FIELDS,
   read,
   REF_PREFIX,
+  rows,
   rowsOf,
   toBlocker,
   toComment,
@@ -146,12 +152,17 @@ function keptWhenRead(result: Result<unknown, unknown>): number {
   return result.kind === 'ok' ? Number.POSITIVE_INFINITY : 0;
 }
 
+export interface DetailsOptions {
+  readonly rereadLeftBlockers?: boolean;
+}
+
 export function trackerDetails(
   repository: string,
   cache: Cache,
   token: string,
   board: Board,
   trust: AuthorTrust,
+  options: DetailsOptions = {},
 ): Details {
   const updated = updatedTimes(board);
   const blockedBy = new Map(board.issues.map((issue) => [issue.number, issue.blockedBy]));
@@ -177,21 +188,34 @@ export function trackerDetails(
       ttl: keptWhenRead,
     },
   );
+  const blockersKey = (issue: number): string =>
+    `${repository}/blockers-${String(issue)}-${stamp(issue)}-${String(blockedBy.get(issue) ?? 0)}`;
+  const blockerRows = (
+    issue: number,
+    maxAge: number | undefined,
+  ): Op<readonly Blocker[], GhFailure> =>
+    map(
+      rowsOf(
+        read(
+          cache,
+          blockersKey(issue),
+          maxAge,
+          `repos/${repository}/issues/${String(issue)}/dependencies/blocked_by?${PAGE}`,
+          BLOCKER_FIELDS,
+          token,
+        ),
+      ),
+      (found) => found.map(toBlocker),
+    );
+  const onBoard = new Map(board.issues.map((issue) => [issue.number, issue]));
+  const leftBoard = (blocker: Blocker): boolean => blocker.open && !onBoard.has(blocker.number);
   const blockersOf = memo(
     (issue: number): Op<readonly Blocker[], GhFailure> =>
-      map(
-        rowsOf(
-          read(
-            cache,
-            `${repository}/blockers-${String(issue)}-${stamp(issue)}-${String(blockedBy.get(issue) ?? 0)}`,
-            undefined,
-            `repos/${repository}/issues/${String(issue)}/dependencies/blocked_by?${PAGE}`,
-            BLOCKER_FIELDS,
-            token,
-          ),
-        ),
-        (found) => found.map(toBlocker),
-      ),
+      op<{ errors: GhFailure }>('pick-blockers')(async (ctx) => {
+        const kept = await ctx.use(blockerRows(issue, undefined));
+        if (options.rereadLeftBlockers !== true || !kept.some(leftBoard)) return kept;
+        return await ctx.use(orValue(blockerRows(issue, BOARD_MAX_AGE), kept));
+      }),
     {
       key: (issue) => `${String(issue)}:${stamp(issue)}:${String(blockedBy.get(issue) ?? 0)}`,
       ttl: keptWhenRead,
@@ -220,15 +244,20 @@ export function trackerDetails(
       ),
     { key: (sha) => sha, ttl: keptWhenRead },
   );
-  const onBoard = new Map(board.issues.map((issue) => [issue.number, issue]));
   const current = (blocker: Blocker): Blocker => {
     const live = onBoard.get(blocker.number);
     return live === undefined
       ? blocker
       : { number: blocker.number, open: true, labels: live.labels };
   };
+  const knownBlockers = (issue: number): readonly Blocker[] | undefined => {
+    const kept = cache.peek?.(blockersKey(issue));
+    const parsed = kept === undefined ? undefined : rows(kept);
+    return parsed?.kind === 'ok' ? parsed.value.map((row) => current(toBlocker(row))) : undefined;
+  };
   const noComments = op('no-comments')(async () => Promise.resolve<readonly Comment[]>([]));
   return {
+    knownBlockers,
     blockers: (issue) => map(orValue(blockersOf(issue), []), (found) => found.map(current)),
     comments: (issue, pull, fresh = false) =>
       map(
@@ -274,6 +303,9 @@ export function trackerSources(): Sources {
         NO_TRUSTED_LOGINS,
       ),
     summary: () => statsLine(cache?.stats() ?? { hits: 0, calls: 0 }),
+    heldLimits: (file) => (file === undefined ? {} : heldLimitsFromFile(file)),
     vendorRules: (file) => (file === undefined ? [] : vendorRulesFromFile(file)),
+    sameVendorReviewers: (file) => (file === undefined ? [] : sameVendorReviewersFromFile(file)),
+    topModels: (file) => (file === undefined ? [] : topModelsFromFile(file)),
   };
 }

@@ -1,3 +1,4 @@
+import { mapError } from '@better-effect/core';
 import { asResult, causeOf, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
@@ -5,11 +6,20 @@ import {
   fileStore,
   loadBoard,
   openCache,
+  PickError,
   readAuthToken,
   tokenOf,
   trackerDetails,
 } from '@better-effect/tools-pick';
-import type { AuthorTrust, Board, Cache, Details, GhFailure } from '@better-effect/tools-pick';
+import type {
+  AuthorTrust,
+  Board,
+  Cache,
+  Details,
+  DetailsOptions,
+  GhFailure,
+} from '@better-effect/tools-pick';
+import type { TrackerError } from '@better-effect/zf-model';
 import type { BoardSource } from '@better-effect/zf-ports';
 
 export interface BoardClient {
@@ -28,6 +38,7 @@ export interface BoardClient {
     token: string,
     board: Board,
     trust: AuthorTrust,
+    options?: DetailsOptions,
   ) => Details;
 }
 
@@ -44,6 +55,28 @@ export interface BoardInput {
   readonly repository: string;
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly trustedLogins: readonly string[];
+  readonly token?: () => Op<string, TrackerError>;
+  readonly details?: DetailsOptions;
+}
+
+function tokenRead(input: BoardInput, client: BoardClient): Op<string, PickError> {
+  const { token } = input;
+  if (token === undefined) return tokenOf(input.env, client.readAuth);
+  return mapError(token(), (error) => new PickError({ message: error.message }));
+}
+
+function agedCache(cache: Cache, maxAgeMs: number | undefined): Cache {
+  if (maxAgeMs === undefined) return cache;
+  return {
+    ...cache,
+    remember: (key, maxAge, load, fresh) =>
+      cache.remember(
+        key,
+        maxAge === undefined ? undefined : Math.max(maxAge, maxAgeMs),
+        load,
+        fresh,
+      ),
+  };
 }
 
 export function pickBoardSource(
@@ -54,14 +87,16 @@ export function pickBoardSource(
   let token: string | undefined;
   let cache: Cache | undefined;
   return {
-    board: (now) =>
+    board: (now, ask) =>
       op<{ errors: GhFailure }>('pick-board')(async (ctx) => {
-        const current = token ?? (await ctx.use(tokenOf(input.env, client.readAuth)));
+        const current = token ?? (await ctx.use(tokenRead(input, client)));
         token = current;
         cache ??= client.openCache();
         const open = cache;
         const loaded = await ctx.use(
-          asResult(client.loadBoard(input.repository, now, open, current, trust)),
+          asResult(
+            client.loadBoard(input.repository, now, agedCache(open, ask?.maxAgeMs), current, trust),
+          ),
         );
         if (loaded.kind === 'defect' || loaded.kind === 'aborted') return panic(causeOf(loaded));
         if (loaded.kind === 'failure') {
@@ -71,7 +106,7 @@ export function pickBoardSource(
         const board = loaded.value;
         return {
           board,
-          details: client.details(input.repository, open, current, board, trust),
+          details: client.details(input.repository, open, current, board, trust, input.details),
           loads: () => open.stats(),
         };
       }),

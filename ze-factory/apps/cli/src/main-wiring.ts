@@ -3,6 +3,7 @@ import { err, NamedError, ok } from '@better-effect/kernel';
 import type { Op, Result, SyncResult } from '@better-effect/kernel';
 import { exitCodeOf, failLine, HOME_FILES, instanceIDOf } from '@better-effect/zf-model';
 import type {
+  Command,
   DeniedVariables,
   Environment,
   GitError,
@@ -11,16 +12,17 @@ import type {
   RetentionConfig,
   GhBudgetConfig,
   StartPlan,
+  TrackerTimes,
 } from '@better-effect/zf-model';
 import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { Exec, TrackerPort } from '@better-effect/zf-ports';
 import { instanceHomeOf } from '@better-effect/zf-director';
 import type { DailyReport } from '@better-effect/zf-director';
 import { withOwnLogin } from '@better-effect/tools-pick';
-import { gitPort, mainCloneOf } from '@better-effect/zf-git';
+import { PLAIN_GIT, gitPort, mainCloneOf } from '@better-effect/zf-git';
 import type { GitInput } from '@better-effect/zf-git';
 import type { HostConnectInput } from '@better-effect/zf-session-host-contract';
-import type { BoardInput, TrackerInput } from '@better-effect/zf-tracker-github';
+import type { BoardInput, GhLogin, TrackerInput } from '@better-effect/zf-tracker-github';
 import { deniedOfFactories } from './cli-harnesses.ts';
 import type { ContributeDeps, ContributeError } from './cli.ts';
 import { dailyChecksOf } from './daily-checks-of.ts';
@@ -41,6 +43,7 @@ export interface PhaseOneInput {
 
 export interface PhaseOne {
   readonly exec: Exec;
+  readonly denied: DeniedVariables;
   readonly ids: readonly HarnessID[];
   readonly plugins: readonly HarnessPlugin[];
 }
@@ -96,6 +99,7 @@ export function phaseOne(input: PhaseOneInput): SyncResult<PhaseOne, ContributeE
   }
   return ok({
     exec: input.buildExec(input.base, { denied: probed.denied }),
+    denied: probed.denied,
     ids: probed.ids,
     plugins: probed.plugins,
   });
@@ -129,8 +133,17 @@ export function boardInputOf(
   env: BoardInput['env'],
   repository: string,
   trustedLogins: readonly string[],
+  login?: Pick<GhLogin, 'named' | 'token'>,
+  times?: TrackerTimes,
 ): BoardInput {
-  return { repository, env, trustedLogins };
+  const details = times?.rereadLeftBlockers === true ? { rereadLeftBlockers: true } : undefined;
+  const base = {
+    repository,
+    env,
+    trustedLogins,
+    ...(details === undefined ? {} : { details }),
+  };
+  return login?.named() === true ? { ...base, token: login.token } : base;
 }
 
 export function gitInputOf(
@@ -175,16 +188,18 @@ export function retentionOf(retention: Pick<RetentionConfig, 'eventsRotateMb' | 
 export function gitMakerOf(parts: {
   readonly exec: Exec;
   readonly env: Environment;
+  readonly program?: Command;
 }): ContributeDeps['git'] {
   return (clone, repository, extras) =>
-    gitPort(
-      gitInputOf(
+    gitPort({
+      ...gitInputOf(
         { mainClone: clone, exec: parts.exec, env: parts.env },
         repository,
         extras?.times,
         extras?.defaultBranch,
       ),
-    );
+      command: extras?.times?.direct === true ? (parts.program ?? PLAIN_GIT) : PLAIN_GIT,
+    });
 }
 
 export interface DailyWiringInput {

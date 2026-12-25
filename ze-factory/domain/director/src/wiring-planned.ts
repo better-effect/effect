@@ -3,7 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import type { RunRecord, SlotRecord, StateError } from '@better-effect/zf-model';
 import { editsCode } from '@better-effect/zf-sessions';
 import type { HarnessPlace } from '@better-effect/zf-harness-contract';
-import { slotRoomPathOf } from '@better-effect/zf-worktrees';
+import { reviewTreePathOf, slotRoomPathOf, worktreesRootOf } from '@better-effect/zf-worktrees';
 import type { WiringContext } from './loop-context.ts';
 import { factsOf, gitDirOf, placeOfFacts, replyOrVerdict } from './wiring-place.ts';
 
@@ -25,14 +25,23 @@ function plannedOf(c: WiringContext, slot: string): Planned | undefined {
   return record.role === 'worker' && !editsCode(run) ? { record, run } : undefined;
 }
 
+function plannedRoomOf(c: WiringContext, slot: string, run: RunRecord): string {
+  const { mainClone, config } = c.plan;
+  const { warmStart, worktreesFolder } = config;
+  const tree =
+    warmStart.reviewTrees === true
+      ? reviewTreePathOf(worktreesRootOf(mainClone, worktreesFolder), run)
+      : undefined;
+  return tree ?? slotRoomPathOf(mainClone, worktreesFolder, slot);
+}
+
 function rootsOf(c: WiringContext, slot: string, run: RunRecord): Op<Roots, StateError> {
   return op<{ errors: StateError }>('wiring-planned-roots')(async (ctx): Promise<Roots> => {
     const worktree = run.worktree?.path;
     if (worktree !== undefined) {
       return { worktree, gitDir: await ctx.use(gitDirOf(c, worktree)), room: undefined };
     }
-    const room = slotRoomPathOf(c.plan.mainClone, c.plan.config.worktreesFolder, slot);
-    return { worktree, gitDir: undefined, room };
+    return { worktree, gitDir: undefined, room: plannedRoomOf(c, slot, run) };
   });
 }
 

@@ -14,7 +14,7 @@ function messageOf(patch: Record<string, unknown>): string | undefined {
 
 const DEFAULT = { nextQuestionCacheMs: 0, upfrontScratch: true };
 
-describe('config key orderSpeed: unit tests generated from this BDD description: Given the text of a config file with or without the key orderSpeed, When the start decodes the config, Then a missing key leaves the section out, a missing field gives its default (no question cache, the upfront scratch on), the values are kept with no ceiling on the milliseconds, a negative, fractional or non-number time names orderSpeed.nextQuestionCacheMs, a flag that is no boolean names orderSpeed.upfrontScratch, a section that is no object names orderSpeed, and wrong fields are named in one line (CFOS-01 to CFOS-06)', () => {
+describe('config key orderSpeed: unit tests generated from this BDD description: Given the text of a config file with or without the key orderSpeed, When the start decodes the config, Then a missing key leaves the section out, a missing field gives its default (no question cache, the upfront scratch on), the values are kept with no ceiling on the milliseconds, a negative, fractional or non-number time names orderSpeed.nextQuestionCacheMs, a flag that is no boolean names orderSpeed.upfrontScratch, a section that is no object names orderSpeed, and wrong fields are named in one line (CFOS-01 to CFOS-06), and the list lazyRoomHarnesses is kept when it names harness ids once each and is refused by name in any other case (CFOS-07, CFOS-08), and prepareSteps is kept for the two review states of code with known steps and is refused by name in any other case (CFOS-09, CFOS-10), and parallelRuns and requestSteps are kept or refused by name (CFOS-11, CFOS-12), and nextQuestionWaitMs is kept as a whole number of 0 or more (CFOS-13, CFOS-14)', () => {
   it('[CFOS-01] a config with no orderSpeed key has no orderSpeed, and an empty section gives the defaults (valid)', () => {
     expect(speedOf({})).toBeUndefined();
     expect(speedOf({ orderSpeed: {} })).toStrictEqual(DEFAULT);
@@ -52,6 +52,53 @@ describe('config key orderSpeed: unit tests generated from this BDD description:
     }
   });
 
+  it('[CFOS-07] a list of harnesses that need no room is kept, also an empty one (valid)', () => {
+    for (const lazyRoomHarnesses of [[], ['claude'], ['claude', 'grok']]) {
+      expect(speedOf({ orderSpeed: { lazyRoomHarnesses } })).toStrictEqual({
+        ...DEFAULT,
+        lazyRoomHarnesses,
+      });
+    }
+  });
+
+  it('[CFOS-08] a name that is no harness id, a harness that is named twice and a value that is no list are refused with orderSpeed.lazyRoomHarnesses named (invalid)', () => {
+    for (const lazyRoomHarnesses of [['No Body'], ['claude', 'claude'], 'claude', null, [1]]) {
+      expect(messageOf({ orderSpeed: { lazyRoomHarnesses } })).toBe(
+        'the config file has no valid orderSpeed.lazyRoomHarnesses',
+      );
+    }
+  });
+
+  it('[CFOS-09] the prepare steps of a code review and a red review are kept as written (valid)', () => {
+    for (const prepareSteps of [
+      {},
+      { 'code-review': [] },
+      { 'code-review': ['install'], 'red-review': ['install', 'build-lint', 'hooks'] },
+    ]) {
+      expect(speedOf({ orderSpeed: { prepareSteps } })).toStrictEqual({ ...DEFAULT, prepareSteps });
+    }
+  });
+
+  it('[CFOS-10] a state that pushes, an unknown or repeated step, steps with no install, a red review that cannot run specs and a value of another kind are refused with orderSpeed.prepareSteps named (invalid)', () => {
+    for (const prepareSteps of [
+      { green: [] },
+      { 'code-review': ['nothing'] },
+      { 'code-review': ['install', 'install'] },
+      { 'code-review': ['hooks'] },
+      { 'code-review': [1] },
+      { 'code-review': 'install' },
+      { 'red-review': [] },
+      { 'red-review': ['install'] },
+      [],
+      null,
+      'all',
+    ]) {
+      expect(messageOf({ orderSpeed: { prepareSteps } })).toBe(
+        'the config file has no valid orderSpeed.prepareSteps',
+      );
+    }
+  });
+
   it('[CFOS-06] a section that is no object is refused with orderSpeed named, and two wrong fields are named in one line (exceptional)', () => {
     for (const value of [3, 'on', null, [], true]) {
       expect(messageOf({ orderSpeed: value })).toBe('the config file has no valid orderSpeed');
@@ -59,5 +106,44 @@ describe('config key orderSpeed: unit tests generated from this BDD description:
     expect(messageOf({ orderSpeed: { nextQuestionCacheMs: -3, upfrontScratch: 'x' } })).toBe(
       'the config file has no valid orderSpeed.nextQuestionCacheMs, orderSpeed.upfrontScratch',
     );
+  });
+
+  it('[CFOS-11] parallelRuns and requestSteps are kept as written (valid)', () => {
+    for (const parallelRuns of [true, false]) {
+      const requestSteps = ['install', 'build-lint'];
+      expect(speedOf({ orderSpeed: { parallelRuns, requestSteps } })).toStrictEqual({
+        ...DEFAULT,
+        parallelRuns,
+        requestSteps,
+      });
+    }
+  });
+
+  it('[CFOS-12] a flag that is no boolean and a step list with no build, an unknown step or no list are refused by name (invalid, exceptional)', () => {
+    expect(messageOf({ orderSpeed: { parallelRuns: 'yes' } })).toBe(
+      'the config file has no valid orderSpeed.parallelRuns',
+    );
+    for (const requestSteps of [[], ['install'], ['install', 'build-lint', 'x'], 'install', null]) {
+      expect(messageOf({ orderSpeed: { requestSteps } })).toBe(
+        'the config file has no valid orderSpeed.requestSteps',
+      );
+    }
+  });
+
+  it('[CFOS-13] a wait for the next question is kept, also 0, and a missing one leaves the field out (valid)', () => {
+    for (const nextQuestionWaitMs of [0, 3000]) {
+      expect(speedOf({ orderSpeed: { nextQuestionWaitMs } })).toStrictEqual({
+        ...DEFAULT,
+        nextQuestionWaitMs,
+      });
+    }
+  });
+
+  it('[CFOS-14] a wait that is negative, fractional or no number is refused with orderSpeed.nextQuestionWaitMs named (invalid)', () => {
+    for (const nextQuestionWaitMs of [-1, 1.5, '3000', null]) {
+      expect(messageOf({ orderSpeed: { nextQuestionWaitMs } })).toBe(
+        'the config file has no valid orderSpeed.nextQuestionWaitMs',
+      );
+    }
   });
 });

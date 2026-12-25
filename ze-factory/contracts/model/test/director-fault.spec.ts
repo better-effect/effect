@@ -190,7 +190,7 @@ describe('director-fault: unit tests generated from this BDD description: Given 
 
   it('[ADDF-10] the state schema accepts a cooldown with and with no director record, and refuses a bad one and an older version (invalid)', () => {
     const base = {
-      version: 3,
+      version: 4,
       repository: 'o/r',
       mainClone: '/m',
       baseRef: 'main',
@@ -283,7 +283,7 @@ describe('director-fault: unit tests generated from this BDD description: Given 
 
   it('[ADDF-17] the state schema accepts a cooldown with a stage and refuses a stage that is not a string (invalid)', () => {
     const base = {
-      version: 3,
+      version: 4,
       repository: 'o/r',
       mainClone: '/m',
       baseRef: 'main',
@@ -310,7 +310,7 @@ describe('director-fault: unit tests generated from this BDD description: Given 
 
   it('[ADDF-14] the state schema accepts a cooldown with and with no failedAt and refuses a failedAt that is not a string (invalid)', () => {
     const base = {
-      version: 3,
+      version: 4,
       repository: 'o/r',
       mainClone: '/m',
       baseRef: 'main',
@@ -400,7 +400,7 @@ describe('transient causes: unit tests generated from this BDD description: Give
 describe('director record time: unit tests generated from this BDD description: Given a director count with or without a time and a stage, When the runner reads the skip line or the state schema, Then a count with no time or an old time reads as 0, and the schema accepts the time and the stage as text only', () => {
   it('[ADDF-40] the state schema accepts a director record with at and stage, and refuses an at that is not a string (invalid)', () => {
     const state = (director: unknown) => ({
-      version: 3,
+      version: 4,
       repository: 'o/r',
       mainClone: '/m',
       baseRef: 'main',
@@ -495,7 +495,7 @@ describe('clamp of the cooldowns: unit tests generated from this BDD description
 
   it('[ADDF-43] the state schema accepts a counter of gate faults in a row that is a whole number and refuses one that is not (valid, invalid)', () => {
     const base = {
-      version: 3,
+      version: 4,
       repository: 'o/r',
       mainClone: '/m',
       baseRef: 'main',

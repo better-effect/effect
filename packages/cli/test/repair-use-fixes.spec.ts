@@ -29,11 +29,21 @@ const ERROR_SOURCE = source(
   ...mainUsing('<{ errors: never }>', "load('x')"),
 );
 
-const DEP_SOURCE = source(
-  CORE_IMPORT,
+const QUERY = [
   'export const query = (sql: string) =>',
   "  op<{ deps: { db: { run(sql: string): string } } }>('query')(async ({ deps }) => deps.db.run(sql));",
+];
+
+const DEP_SOURCE = source(
+  CORE_IMPORT,
+  ...QUERY,
   ...mainUsing('<{ deps: { log: { info(m: string): void } } }>', "query('select 1')"),
+);
+
+const OMITTED_DEPS_SOURCE = source(
+  CORE_IMPORT,
+  ...QUERY,
+  ...mainUsing("<{ deps: Omit<Deps<ReturnType<typeof query>>, 'db'> }>", "query('select 1')"),
 );
 
 const BOTH_SOURCE = source(
@@ -64,6 +74,17 @@ const IMPORTED_SOURCE = source(
     'airlock({ classify: () => new Unavailable() })((signal) => f(signal))',
   ),
 );
+
+const declaring = (errors: string): string =>
+  source(
+    "import { op, airlock } from '@better-effect/core';",
+    "import { NotUnavailable, Unavailable, Unavailable2 } from './errors.ts';",
+    'declare function f(signal: AbortSignal): Promise<string>;',
+    ...mainUsing(
+      `<{ errors: ${errors} }>`,
+      'airlock({ classify: () => new Unavailable() })((signal) => f(signal))',
+    ),
+  );
 
 const STORE_LOCAL_SOURCE = source(
   CORE_IMPORT,
@@ -231,5 +252,36 @@ describe('widenSpecsForUses', () => {
 
   it('[UF-16] an op whose spec is a named type is left alone', () => {
     expect(widen(NAMED_SPEC_SOURCE, ["load('x')", 'error', 'NotFound'])).toBeUndefined();
+  });
+
+  it('[UF-17] a failure whose name starts a declared name is added', () => {
+    const written = widen(declaring('Unavailable2'), ['airlock({', 'error', 'Unavailable']) ?? '';
+    expect(written).toContain('errors: Unavailable2 | Unavailable }');
+    expect(parseErrors(written)).toStrictEqual([]);
+  });
+
+  it('[UF-18] [regression] a failure that is already declared changes nothing', () => {
+    const item: Item = ['airlock({', 'error', 'Unavailable'];
+    expect(widen(declaring('Unavailable'), item)).toBeUndefined();
+    expect(widen(declaring('Unavailable2 | Unavailable'), item)).toBeUndefined();
+    expect(widen(declaring('(Unavailable | Unavailable2)'), item)).toBeUndefined();
+  });
+
+  it('[UF-19] names that differ by a prefix or a suffix are matched whole', () => {
+    const names = ['Unavailable', 'Unavailable2', 'NotUnavailable'];
+    for (const declared of names) {
+      for (const asked of names.filter((name) => name !== declared)) {
+        const written = widen(declaring(declared), ['airlock({', 'error', asked]) ?? '';
+        expect(written).toContain(`errors: ${declared} | ${asked} }`);
+      }
+    }
+  });
+
+  it('[UF-20] a dependency type inside another type is not a declared dependency', () => {
+    const written = widen(OMITTED_DEPS_SOURCE, ['query(', 'dep', 'db']) ?? '';
+    expect(written).toContain(
+      "deps: Omit<Deps<ReturnType<typeof query>>, 'db'> & Deps<ReturnType<typeof query>> }",
+    );
+    expect(parseErrors(written)).toStrictEqual([]);
   });
 });

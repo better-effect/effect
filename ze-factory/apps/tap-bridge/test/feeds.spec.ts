@@ -1,7 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
-import { feedOf, roomsOf } from '../src/feeds.ts';
+import { feedsOf, inTurn, lateFeeds, roomsOf } from '../src/feeds.ts';
 import type { FeedInput } from '../src/feeds.ts';
-import { RUNNERS_MS, STATUS_MS } from '../src/config.ts';
+import { EVENTS_PAGE } from '../src/config.ts';
+import type { Feed } from '../src/bridge.ts';
 import {
   eventsOf,
   notesOf,
@@ -17,6 +18,12 @@ import { done, failed } from '../src/model/types.ts';
 import type { ChatLists, Outcome } from '../src/model/types.ts';
 
 const REPOSITORY = 'owner/name';
+const STATUS_MS = 30_000;
+const RUNNERS_MS = 10_000;
+
+function feedOf(input: FeedInput): Feed {
+  return inTurn(feedsOf(input));
+}
 
 function event(id: number, name: string, label?: string, pull = false): unknown {
   return {
@@ -66,6 +73,8 @@ function world(): World {
     now: () => clock.now,
     keyOf: (reply, part) => `${reply}#${String(part)}`,
     code: 'c1',
+    statusMs: STATUS_MS,
+    runnersMs: RUNNERS_MS,
   };
   return { input, posts, clock, feeds, fail };
 }
@@ -269,6 +278,105 @@ describe('channel feeds: unit tests generated from this BDD description: Given t
     run.clock.now += Math.max(STATUS_MS, RUNNERS_MS);
     expect((await feed(start)).state.events).toBe(5);
     expect(run.posts.map((post) => post.role)).toEqual(['status', 'runners']);
+  });
+
+  it('[FD-22] after a failed post the feed sends only the parts that are left, with the same keys, and reads GitHub again only when they are posted (exceptional)', async () => {
+    const run = world();
+    run.feeds.events = done([event(5, 'closed')]);
+    let reads = 0;
+    const tried: string[] = [];
+    let broken = true;
+    const input: FeedInput = {
+      ...run.input,
+      events: async () => {
+        reads += 1;
+        return run.input.events();
+      },
+      post: async (role, text, key) => {
+        tried.push(key);
+        return tried.length > 1 && broken
+          ? Promise.resolve(failed('offline'))
+          : run.input.post(role, text, key);
+      },
+    };
+    const { status } = feedsOf(input);
+    run.feeds.events = done([event(7, 'reopened'), event(6, 'closed'), event(5, 'closed')]);
+    const start = { after: 1, own: [], events: 5 };
+    expect(await status(start)).toEqual({ state: start, failure: 'status: offline' });
+    run.feeds.events = done([event(8, 'closed'), event(7, 'reopened'), event(6, 'closed')]);
+    expect((await status(start)).failure).toBe('status: offline');
+    broken = false;
+    expect((await status(start)).state.events).toBe(7);
+    expect(reads).toBe(1);
+    expect(run.posts.map((post) => post.text.split('\n').at(-1))).toEqual([
+      '*title 6*',
+      '*title 7*',
+    ]);
+    expect(tried).toEqual([
+      'status-7-undefined#0',
+      'status-7-undefined#1',
+      'status-7-undefined#1',
+      'status-7-undefined#1',
+    ]);
+  });
+
+  it('[FD-23] the same roster text keeps its key after a failed post, a changed text gets a new key, and a roster in motion keeps the failure (valid, exceptional)', async () => {
+    const run = world();
+    const keys: string[] = [];
+    const { runners } = feedsOf({
+      ...run.input,
+      post: async (role, text, key) => {
+        keys.push(key);
+        return run.input.post(role, text, key);
+      },
+    });
+    const state = { after: 1, own: [] };
+    run.feeds.rows = done([row('w1')]);
+    await runners(state);
+    run.clock.now += RUNNERS_MS;
+    run.fail.post = true;
+    run.feeds.rows = done([row('w1', '#5 red x')]);
+    expect((await runners(state)).failure).toBeUndefined();
+    run.clock.now += RUNNERS_MS;
+    expect((await runners(state)).failure).toBe('runners: offline');
+    expect((await runners(state)).failure).toBe('runners: offline');
+    run.feeds.rows = done([row('w1', '#6 red x')]);
+    expect((await runners(state)).failure).toBe('runners: offline');
+    run.clock.now += RUNNERS_MS;
+    run.fail.post = false;
+    expect((await runners(state)).failure).toBeUndefined();
+    expect(keys).toEqual(['runners-c1-1#0', 'runners-c1-2#0', 'runners-c1-2#0', 'runners-c1-3#0']);
+  });
+
+  it('[FD-24] a full page that does not reach the last known event says that changes are missing, and a page that reaches it does not (valid, invalid)', async () => {
+    const run = world();
+    const full = Array.from({ length: EVENTS_PAGE }, (_unused, index) =>
+      event(300 - index, 'closed'),
+    );
+    run.feeds.events = done(full);
+    await feedsOf(run.input).status({ after: 1, own: [], events: 5 });
+    expect(run.posts[0]?.text).toContain('Some earlier changes are not shown');
+    run.posts.length = 0;
+    await feedsOf(run.input).status({ after: 1, own: [], events: 250 });
+    expect(run.posts[0]?.text).not.toContain('not shown');
+  });
+
+  it('[FD-25] both feeds open the channels one time, and a failed read of the channels is tried again by the next pass (valid, exceptional)', async () => {
+    let opened = 0;
+    let broken = true;
+    const seen: Feed = async (state) => Promise.resolve({ state, failure: undefined });
+    const { status, runners } = lateFeeds(async () => {
+      opened += 1;
+      return Promise.resolve(broken ? failed('offline') : done({ status: seen, runners: seen }));
+    });
+    const state = { after: 1, own: [] };
+    const [first] = await Promise.all([status(state), runners(state)]);
+    expect(first).toEqual({ state, failure: 'status: the channels were not read: offline' });
+    expect(opened).toBe(1);
+    broken = false;
+    expect(await status(state)).toEqual({ state, failure: undefined });
+    await runners(state);
+    expect(opened).toBe(2);
   });
 
   it('[FD-10] the rooms of the feeds are the status and runners channels of the workspace that holds the desk (valid, invalid, exceptional)', async () => {

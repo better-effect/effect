@@ -2,17 +2,23 @@ import { err, ok, settleSync } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { parseArgs } from 'node:util';
-import { UsageError, DEFAULT_BASE_REF, JOB_NAMES, WORK_STATE_NAMES } from '@better-effect/zf-model';
-import type { Flags, JobName, WorkState } from '@better-effect/zf-model';
+import {
+  UsageError,
+  DEFAULT_BASE_REF,
+  isHarnessID,
+  JOB_NAMES,
+  WORK_STATE_NAMES,
+} from '@better-effect/zf-model';
+import type { Flags, HarnessID, JobName, WorkState } from '@better-effect/zf-model';
+import { reportFlagsOf } from './report-flags.ts';
 
 export const ISSUE_LIST: Readonly<RegExp> = Object.freeze(/^[1-9]\d*(,[1-9]\d*)*$/u);
-const MAX_SINCE_HOURS = 24 * 366;
 export const POSITIVE: Readonly<RegExp> = Object.freeze(/^[1-9]\d*$/u);
 export const NON_NEGATIVE: Readonly<RegExp> = Object.freeze(/^\d+$/u);
 export const SPACE_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/u);
 export const REF_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9][A-Za-z0-9._/-]*$/u);
 export const EXCLUSIVE_MESSAGE =
-  'choose one of --help, --stop, --status, --check-core, --report, --cleanup';
+  'choose one of --help, --stop, --status, --check-core, --report, --cleanup, --login, --dry-start';
 
 type Parsed<A> = OpResult<A, UsageError>;
 
@@ -65,22 +71,14 @@ function commandOf(text: string | undefined): Parsed<readonly string[] | undefin
   return words.some((word) => word === '') ? usage('--hc needs a command') : ok(words);
 }
 
+function loginOf(text: string | undefined): Parsed<HarnessID | undefined> {
+  if (text === undefined) return ok(undefined);
+  return isHarnessID(text) ? ok(text) : usage('--login needs the name of a harness');
+}
+
 function placementOf(text: string | undefined): Parsed<string | undefined> {
   if (text === undefined) return ok(undefined);
   return SPACE_PATTERN.test(text) ? ok(text) : usage('--space needs the id of a space');
-}
-
-function sinceOf(raw: Raw): Parsed<number | undefined> {
-  const text = textOf(raw, 'since');
-  if (text === undefined) return ok(undefined);
-  if (raw['report'] !== true) return usage('--since needs --report');
-  const hours = countOf('--since', text, POSITIVE, 1);
-  if (hours.kind !== 'ok' || hours.value === undefined || hours.value <= MAX_SINCE_HOURS) {
-    return hours;
-  }
-  return usage(
-    `--since needs a whole number of hours from 1 to ${String(MAX_SINCE_HOURS)} (366 days)`,
-  );
 }
 
 function refOf(text: string | undefined): Parsed<string> {
@@ -91,7 +89,8 @@ function refOf(text: string | undefined): Parsed<string> {
 function stopOf(asked: boolean, positionals: readonly string[]): Parsed<Flags['stop']> {
   if (positionals.length === 0) return ok(asked ? 'drain' : undefined);
   const [word] = positionals;
-  if (asked && positionals.length === 1 && word === 'now') return ok('now');
+  const known = word === 'now' || word === 'resume' ? word : undefined;
+  if (asked && positionals.length === 1 && known !== undefined) return ok(known);
   return usage(`unexpected word: ${positionals.join(' ')}`);
 }
 
@@ -119,7 +118,18 @@ const FIELDS: readonly Field[] = Object.freeze([
     embed(refOf(textOf(raw, 'base-ref')), (baseRef) =>
       textOf(raw, 'base-ref') === undefined ? { baseRef } : { baseRef, pinnedBase: true },
     ),
-  (raw) => embed(sinceOf(raw), (sinceHours) => ({ sinceHours })),
+  (raw) => embed(loginOf(textOf(raw, 'login')), (login) => (login === undefined ? {} : { login })),
+  (raw) =>
+    embed(
+      reportFlagsOf({
+        report: raw['report'] === true,
+        json: raw['json'] === true,
+        since: textOf(raw, 'since'),
+        from: textOf(raw, 'from'),
+        to: textOf(raw, 'to'),
+      }),
+      (part) => part,
+    ),
   (raw) =>
     embed(countOf('--max-items', textOf(raw, 'max-items'), POSITIVE, 1), (maxItems) => ({
       maxItems,
@@ -147,6 +157,7 @@ function baseOf(raw: Raw): Flags {
     allowUnpriced: raw['allow-unpriced'] === true,
     status: raw['status'] === true,
     stop: undefined,
+    ...(raw['dry-start'] === true ? { dryStart: true } : {}),
     checkCore: raw['check-core'] === true,
     report: raw['report'] === true,
     cleanup: raw['cleanup'] === true,
@@ -175,6 +186,8 @@ function modesOf(flags: Flags): number {
     flags.checkCore,
     flags.report,
     flags.cleanup,
+    flags.login !== undefined,
+    flags.dryStart === true,
   ].filter(Boolean).length;
 }
 
@@ -206,6 +219,8 @@ function modeRefusal(flags: Flags): string | undefined {
     flags.report ? '--report' : undefined,
     flags.cleanup ? '--cleanup' : undefined,
     flags.checkCore ? '--check-core' : undefined,
+    flags.login === undefined ? undefined : '--login',
+    flags.dryStart === true ? '--dry-start' : undefined,
   ].find((name) => name !== undefined);
   if (mode === undefined) return undefined;
   const run = setRunFlag(flags);
@@ -228,6 +243,7 @@ export function parseFlags(args: readonly string[]): Parsed<Flags> {
         help: { type: 'boolean', short: 'h' },
         setup: { type: 'boolean' },
         'dry-run': { type: 'boolean' },
+        'dry-start': { type: 'boolean' },
         once: { type: 'boolean' },
         'any-reviewer': { type: 'boolean' },
         'allow-unpriced': { type: 'boolean' },
@@ -237,7 +253,11 @@ export function parseFlags(args: readonly string[]): Parsed<Flags> {
         report: { type: 'boolean' },
         cleanup: { type: 'boolean' },
         apply: { type: 'boolean' },
+        login: { type: 'string' },
         since: { type: 'string' },
+        from: { type: 'string' },
+        to: { type: 'string' },
+        json: { type: 'boolean' },
         first: { type: 'string' },
         only: { type: 'string' },
         states: { type: 'string' },

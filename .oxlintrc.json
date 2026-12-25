@@ -70,6 +70,12 @@
       "warn",
       {
         "publicExports": {
+          "packages/cache/src/memo-persist.ts": [
+            "KeyValueStore",
+            "MemoPersistOptions",
+            "StandardSchemaLike",
+            "StoredEntry"
+          ],
           "packages/cache/src/memo.ts": [
             "BaseMemoOptions",
             "DEFAULT_MEMO_CAPACITY",
@@ -83,8 +89,9 @@
           ],
           "packages/core/src/all.ts": ["DEFAULT_CONCURRENCY", "all", "allSettled"],
           "packages/core/src/idempotent.ts": ["Idempotent", "idempotent"],
+          "packages/core/src/ids.ts": ["IdSource", "cryptoIds"],
           "packages/core/src/provide.ts": ["provide"],
-          "packages/core/src/race-any.ts": ["any", "race"],
+          "packages/core/src/race-any.ts": ["RaceOptions", "any", "race"],
           "packages/core/src/recover.ts": ["recover"],
           "packages/core/src/resource.ts": ["DEFAULT_RELEASE_DEADLINE_MS", "resource"],
           "packages/core/src/shield.ts": ["shield"],
@@ -117,6 +124,7 @@
             "fakeClock"
           ],
           "packages/kernel/src/internal/abandon.ts": ["Abandonable", "startAbandonable"],
+          "packages/kernel/src/internal/cancellation.ts": ["Cancellation", "cancellation"],
           "packages/kernel/src/internal/combine.ts": [
             "CombinedEnding",
             "NO_ENDINGS_MESSAGE",
@@ -233,13 +241,87 @@
           ],
           "packages/kernel/src/unreachable.ts": ["unreachable"],
           "packages/kernel/src/yield-now.ts": ["yieldNow"],
+          "packages/lint/src/catalogue.ts": [
+            "FIX_MESSAGE_MISSING",
+            "FixMessageFinding",
+            "FixMessagePlugin",
+            "checkFixMessages",
+            "rowOf"
+          ],
+          "packages/lint/src/catalogue/row-types.ts": [
+            "CatalogueRow",
+            "CompilerFlag",
+            "CompilerFlagNeed",
+            "RuleNeeds"
+          ],
+          "packages/lint/src/check-defaults.ts": ["CHECK_DEFAULTS"],
+          "packages/lint/src/compiler-flags.ts": [
+            "CompilerFlags",
+            "FlagFilteredEntries",
+            "LeftOutRule",
+            "filterByCompilerFlags"
+          ],
+          "packages/lint/src/kit/ast.ts": ["NodeRecord"],
+          "packages/lint/src/kit/core-callee.ts": ["CoreCallee"],
+          "packages/lint/src/kit/cross-file-hints.ts": ["RuleHints"],
+          "packages/lint/src/mapping.ts": [
+            "GENERATED_NAMES",
+            "KNOWN_NAMES",
+            "MAPPING",
+            "MAPPING_HASH"
+          ],
+          "packages/lint/src/mapping/entry-types.ts": [
+            "Confidence",
+            "FixKind",
+            "GeneratedModuleID",
+            "GeneratedName",
+            "GroupID",
+            "GuideAnchor",
+            "KnownName",
+            "MappingEntry",
+            "RuleID",
+            "SiteOutcome",
+            "TargetPackage"
+          ],
+          "packages/lint/src/mapping/site-keys.ts": ["MESSAGE_KEYS", "MESSAGE_KEY_WINS"],
+          "packages/lint/src/presets.ts": [
+            "BORROWED_TYPESCRIPT_FILES",
+            "FlatConfigEntry",
+            "OXLINT_PRESET_FILES",
+            "PLUGIN_PREFIX",
+            "PresetRules",
+            "YagniPlugin",
+            "buildPresets",
+            "configs",
+            "plugin",
+            "presetRowIds",
+            "presets",
+            "renderOxlintPreset"
+          ],
+          "packages/lint/src/presets/borrowed.ts": ["BorrowedRule", "borrowed"],
+          "packages/lint/src/rules/migrate-combinators/suggest.ts": [
+            "CallSpec",
+            "TextOf",
+            "callSpecOf"
+          ],
+          "packages/lint/src/types.ts": [
+            "BetterEffectLintPlugin",
+            "QualifiedRuleName",
+            "RuleMeta",
+            "RuleModule",
+            "RuleName",
+            "RuleOptions",
+            "Severity"
+          ],
           "packages/schedule/src/retry.ts": [
             "DEFAULT_RETRY_AFTER",
             "RetryOptions",
             "RetrySafe",
             "retry"
           ],
+          "packages/schema/src/decode-json.ts": ["decodeJSON"],
           "packages/schema/src/decode.ts": ["Decoder", "decode"],
+          "packages/schema/src/encode-json.ts": ["encodeJSON"],
           "packages/schema/src/encode.ts": ["Encoder", "codec", "encode"],
           "packages/schema/src/json-schema.ts": ["jsonSchema"],
           "packages/schema/src/parse-error.ts": ["ParseError", "formatIssues"],
@@ -265,6 +347,7 @@
             "FakeClockOptions",
             "fakeClock"
           ],
+          "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
           "packages/wire/src/wire.ts": [
             "BadInputs",
             "Factories",
@@ -313,7 +396,6 @@
         "allowDirs": ["packages/kernel"],
         "airlockDirs": ["tools/scripts/airlocks"],
         "airlockModules": [
-          "packages/core/src/airlock",
           "packages/kernel/src/airlock",
           "packages/kernel/src/airlock-sync",
           "packages/core/src/index"
@@ -324,7 +406,11 @@
     "@better-effect/unwrap-at-edges": [
       "error",
       {
-        "unwrapModules": ["packages/core/src/result", "packages/core/src/index"]
+        "unwrapModules": [
+          "packages/kernel/src/result",
+          "packages/kernel/src/index",
+          "packages/core/src/index"
+        ]
       }
     ],
     "@better-effect/no-renamed-api": "error",
@@ -336,7 +422,6 @@
       {
         "airlockDirs": ["tools/scripts/airlocks"],
         "airlockModules": [
-          "packages/core/src/airlock",
           "packages/kernel/src/airlock",
           "packages/kernel/src/airlock-sync",
           "packages/core/src/index"
@@ -406,6 +491,7 @@
     {
       "files": ["packages/kernel/**"],
       "rules": {
+        "@better-effect/kernel-boundary": "off",
         "@better-effect/no-io-outside-op": "off"
       }
     },
@@ -439,6 +525,7 @@
         "packages/tools/check-boundaries/src/**/*.ts",
         "packages/tools/clean-room/src/**/*.ts",
         "packages/tools/dependencies-migration/src/**/*.ts",
+        "packages/tools/docs-nav/src/**/*.ts",
         "packages/tools/entry/src/**/*.ts",
         "packages/tools/global-changes/src/**/*.ts",
         "packages/tools/hooks/src/**/*.ts",
@@ -447,6 +534,7 @@
         "packages/tools/lint-parity/src/**/*.ts",
         "packages/tools/package-check/src/**/*.ts",
         "packages/tools/plan-base-check/src/**/*.ts",
+        "packages/tools/plan-readers/src/**/*.ts",
         "packages/tools/preflight/src/**/*.ts",
         "packages/tools/queue-verdict/src/**/*.ts",
         "packages/tools/release-version/src/**/*.ts",
@@ -461,6 +549,7 @@
         "ze-factory/apps/cli/src/**/*.ts",
         "ze-factory/apps/factory-board/src/**/*.ts",
         "ze-factory/apps/registry/src/**/*.ts",
+        "ze-factory/apps/session-check/src/**/*.ts",
         "ze-factory/apps/tap-bridge/src/**/*.ts",
         "ze-factory/apps/worker-report/src/**/*.ts",
         "ze-factory/contracts/harness/src/**/*.ts",

@@ -26,14 +26,13 @@ const ALL = {
   times: { stepMs: {}, attempts: 2, waitsMs: [] },
 };
 const HOOKED = { [`${WORKTREE}/${HOOK_FILE}`]: 'hook' };
-const FIVE = [
+const FOUR = [
   'pnpm install --frozen-lockfile --prefer-offline',
-  'pnpm nx run-many -t build -p lint',
-  'pnpm nx run-many -t build -p core',
+  'pnpm nx run-many -t build -p lint,core',
   'pnpm nx run website:sync',
   'pnpm run prepare',
 ];
-const INSTALL = FIVE[0] ?? '';
+const INSTALL = FOUR[0] ?? '';
 
 function statusReads(
   answers: readonly (readonly string[] | string)[],
@@ -72,8 +71,8 @@ function timingOutExec(command: string): Exec & { readonly calls: ExecInput[] } 
   return Object.assign(exec, { calls });
 }
 
-describe('prepare: unit tests generated from this BDD description: Given a new worktree and a scripted exec, When prepareWorktree runs, Then five commands run in order in the worktree with the shared cache and no daemon, a failure with a transient text or a kill by a signal is retried after a wait while a failure with any other text is not retried, two failures end with the command named, a missing hook file fails, an abort stops, and a step that fails twice with a graph error of the build tool gets one more attempt and no other failure does, and a website step that the build tool refuses three times because the branch has no website project is skipped with a line in the log', () => {
-  it('[ADPR-01] five calls in order, in the worktree, with the shared cache and no daemon, and each step has its own time limit', async () => {
+describe('prepare: unit tests generated from this BDD description: Given a new worktree and a scripted exec, When prepareWorktree runs, Then four commands run in order, the builds of lint and core in one of them, in the worktree with the shared cache and no daemon, a failure with a transient text or a kill by a signal is retried after a wait while a failure with any other text is not retried, two failures end with the command named, a missing hook file fails, an abort stops, and a step that fails twice with a graph error of the build tool gets one more attempt and no other failure does, and a website step that the build tool refuses three times because the branch has no website project is skipped with a line in the log', () => {
+  it('[ADPR-01] four calls in order, in the worktree, with the shared cache and no daemon, and each step has its own time limit', async () => {
     const exec = scriptedExec();
     const out = valueOf(
       await run(
@@ -83,14 +82,14 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
         }),
       ),
     );
-    expect(exec.calls.map((call) => [call.command, ...call.args].join(' '))).toStrictEqual(FIVE);
+    expect(exec.calls.map((call) => [call.command, ...call.args].join(' '))).toStrictEqual(FOUR);
     expect(exec.calls.every((call) => call.cwd === WORKTREE)).toBe(true);
     expect(exec.calls[0]?.env).toMatchObject({
       NX_CACHE_DIRECTORY: '/main/.nx/cache',
       NX_DAEMON: 'false',
     });
     expect(exec.calls.map((call) => call.timeout)).toStrictEqual([
-      1_200_000, 1_800_000, 1_800_000, 600_000, 300_000,
+      1_200_000, 1_800_000, 600_000, 300_000,
     ]);
     expect(out.kind).toBe('ready');
     expect(prepareEnv('/m', 'c')).toStrictEqual({
@@ -107,20 +106,56 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
     });
   });
 
-  it('[ADPR-02] install fails once with a transient text: six calls and the log holds both attempts', async () => {
+  it('[ADPR-50] a list of steps runs only those steps in their usual order, keeps their log numbers and asks for no hook file (valid)', async () => {
+    const exec = scriptedExec();
+    const steps = ['build-lint', 'install'];
+    const input = { ...ALL, signal: stopper().signal, steps };
+    const out = valueOf(await run(prepareWorktree(exec, memoryFolder(), input)));
+    expect(exec.calls.map((call) => [call.command, ...call.args].join(' '))).toStrictEqual(
+      FOUR.slice(0, 2),
+    );
+    expect(out).toStrictEqual({
+      kind: 'ready',
+      logs: [`${RUN_DIR}/logs/prepare-1.log`, `${RUN_DIR}/logs/prepare-2.log`],
+    });
+  });
+
+  it('[ADPR-51] an empty list runs nothing and reads no git status (valid)', async () => {
+    const exec = scriptedExec();
+    const git = statusReads([]);
+    const input = { ...ALL, signal: stopper().signal, steps: [], git };
+    expect(valueOf(await run(prepareWorktree(exec, memoryFolder(), input)))).toStrictEqual({
+      kind: 'ready',
+      logs: [],
+    });
+    expect(exec.calls).toStrictEqual([]);
+    expect(git.reads).toStrictEqual([]);
+  });
+
+  it('[ADPR-52] a list with the hooks step still fails with no hook file, and a listed step that fails stops the prepare (invalid, exceptional)', async () => {
+    const input = { ...ALL, signal: stopper().signal, steps: ['install', 'hooks'] };
+    const hookless = valueOf(await run(prepareWorktree(scriptedExec(), memoryFolder(), input)));
+    expect(hookless.kind === 'failed' ? hookless.cause : '').toContain('no .husky/_/pre-push');
+    const exec = scriptedExec({ [INSTALL]: [1, 1] });
+    const failed = valueOf(await run(prepareWorktree(exec, memoryFolder(HOOKED), input)));
+    expect(failed.kind).toBe('failed');
+    expect(exec.calls.map((call) => call.args[0])).not.toContain('run');
+  });
+
+  it('[ADPR-02] install fails once with a transient text: five calls and the log holds both attempts', async () => {
     const exec = scriptedExec({ [INSTALL]: [1, 0] }, { stdout: { [INSTALL]: 'read ECONNRESET' } });
     const files = memoryFolder(HOOKED);
     const out = valueOf(
       await run(prepareWorktree(exec, files, { ...ALL, signal: stopper().signal })),
     );
-    expect(exec.calls).toHaveLength(6);
+    expect(exec.calls).toHaveLength(5);
     const log = files.texts.get(`${RUN_DIR}/logs/prepare-1.log`) ?? '';
     expect(log).toContain('=== install attempt 1 exit 1');
     expect(log).toContain('=== install attempt 2 exit 0');
     expect(out.kind).toBe('ready');
   });
 
-  it('[ADPR-03] no hook file after the fifth step: failed and the cause names it', async () => {
+  it('[ADPR-03] no hook file after the last step: failed and the cause names it', async () => {
     const out = valueOf(
       await run(
         prepareWorktree(scriptedExec(), memoryFolder(), {
@@ -199,7 +234,7 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
   });
 
   it('[ADPR-09] a step that fails twice with a graph error of the build tool gets a third attempt that the log names, and the later steps run (valid)', async () => {
-    const lint = FIVE[1] ?? '';
+    const lint = FOUR[1] ?? '';
     const exec = scriptedExec(
       { [lint]: [1, 1, 0] },
       { stdout: { [lint]: " NX   Cannot find project 'website'" } },
@@ -213,7 +248,7 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
       lint,
       lint,
       lint,
-      ...FIVE.slice(2),
+      ...FOUR.slice(2),
     ]);
     const log = files.texts.get(`${RUN_DIR}/logs/prepare-2.log`) ?? '';
     expect(log).toContain('=== build-lint attempt 2 exit 1');
@@ -222,7 +257,7 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
   });
 
   it('[ADPR-10] each of the three graph texts of the build tool starts the third attempt (valid)', async () => {
-    const lint = FIVE[1] ?? '';
+    const lint = FOUR[1] ?? '';
     for (const text of [
       " NX   Cannot find project 'website'",
       "NX Cannot find project 'website'",
@@ -235,12 +270,12 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
           prepareWorktree(exec, memoryFolder(HOOKED), { ...ALL, signal: stopper().signal }),
         ),
       );
-      expect([text, exec.calls.length, out.kind]).toStrictEqual([text, 7, 'ready']);
+      expect([text, exec.calls.length, out.kind]).toStrictEqual([text, 6, 'ready']);
     }
   });
 
   it('[ADPR-15] the text Cannot find project of another tool, or one that is not at the start of an Nx line, gets no third attempt (invalid)', async () => {
-    const lint = FIVE[1] ?? '';
+    const lint = FOUR[1] ?? '';
     for (const text of [
       "error TS2307: Cannot find project 'website'",
       "eslint: Cannot find project 'website'",
@@ -258,7 +293,7 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
   });
 
   it('[ADPR-11] a step that fails with an error that no transient text names is not tried again (invalid)', async () => {
-    const lint = FIVE[1] ?? '';
+    const lint = FOUR[1] ?? '';
     for (const [key, calls] of [
       [INSTALL, 1],
       [lint, 2],
@@ -277,7 +312,7 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
   });
 
   it('[ADPR-12] a graph error in the third attempt ends the step as failed with the command named and no fourth attempt (invalid)', async () => {
-    const lint = FIVE[1] ?? '';
+    const lint = FOUR[1] ?? '';
     const exec = scriptedExec(
       { [lint]: [1, 1, 1] },
       { stdout: { [lint]: 'Failed to process the project graph' } },
@@ -286,13 +321,13 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
       await run(prepareWorktree(exec, memoryFolder(HOOKED), { ...ALL, signal: stopper().signal })),
     );
     expect(out.kind === 'failed' ? out.cause : out.kind).toBe(
-      'prepare-failed: pnpm nx run-many -t build -p lint',
+      'prepare-failed: pnpm nx run-many -t build -p lint,core',
     );
     expect(exec.calls).toHaveLength(4);
   });
 
   it('[ADPR-13] an abort during the third attempt ends the run as stopped and no later step runs (exceptional)', async () => {
-    const lint = FIVE[1] ?? '';
+    const lint = FOUR[1] ?? '';
     const controller = stopper();
     const exec = scriptedExec(
       { [lint]: [1, 1, 0] },
@@ -318,7 +353,7 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
   });
 
   it('[ADPR-16] the website step fails three times because the branch has no project website: the step is skipped, the log says so, the hooks step runs and the worktree is ready (valid)', async () => {
-    const site = FIVE[3] ?? '';
+    const site = FOUR[2] ?? '';
     const exec = scriptedExec(
       { [site]: [1, 1, 1] },
       { stdout: { [site]: " NX   Cannot find project 'website'" } },
@@ -327,15 +362,15 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
     const out = valueOf(
       await run(prepareWorktree(exec, files, { ...ALL, signal: stopper().signal })),
     );
-    expect([out.kind, exec.calls.length]).toStrictEqual(['ready', 7]);
-    expect(valueOf(await run(files.readText(`${RUN_DIR}/logs/prepare-4.log`)))).toContain(
+    expect([out.kind, exec.calls.length]).toStrictEqual(['ready', 6]);
+    expect(valueOf(await run(files.readText(`${RUN_DIR}/logs/prepare-3.log`)))).toContain(
       '=== sync-website skipped: the branch has no project website',
     );
   });
 
   it('[ADPR-17] the website step fails three times with another graph error, or a step with no project of its own fails with the missing project: failed with the command named (invalid)', async () => {
-    const site = FIVE[3] ?? '';
-    const lint = FIVE[1] ?? '';
+    const site = FOUR[2] ?? '';
+    const lint = FOUR[1] ?? '';
     const cases: readonly (readonly [string, string])[] = [
       [site, 'Failed to process the project graph'],
       [site, " NX   Cannot find project 'core'"],
@@ -353,21 +388,21 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
   });
 
   it('[ADPR-18] an abort during the third attempt of the website step ends the run as stopped, not as skipped (exceptional)', async () => {
-    const site = FIVE[3] ?? '';
+    const site = FOUR[2] ?? '';
     const controller = stopper();
     const exec = scriptedExec(
       { [site]: [1, 1, 1] },
       {
         stdout: { [site]: " NX   Cannot find project 'website'" },
         onCall: (_input, index) => {
-          if (index === 5) controller.abort();
+          if (index === 4) controller.abort();
         },
       },
     );
     const out = valueOf(
       await run(prepareWorktree(exec, memoryFolder(HOOKED), { ...ALL, signal: controller.signal })),
     );
-    expect([out.kind, exec.calls.length]).toStrictEqual(['stopped', 6]);
+    expect([out.kind, exec.calls.length]).toStrictEqual(['stopped', 5]);
   });
 
   it('[ADPR-19] an install that hits its time limit ends with the limit in the cause and is not retried (exceptional)', async () => {
@@ -383,15 +418,14 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
     expect(exec.calls).toHaveLength(1);
   });
 
-  it('[ADPR-20] each step passes its own limit to the exec, and the table holds the five limits of limits.md (valid)', async () => {
+  it('[ADPR-20] each step passes its own limit to the exec, and the table holds the four limits of limits.md (valid)', async () => {
     expect(PREPARE_STEPS.map((step) => [step.key, step.limitMs])).toStrictEqual([
       ['install', 1_200_000],
       ['build-lint', 1_800_000],
-      ['build-core', 1_800_000],
       ['sync-website', 600_000],
       ['hooks', 300_000],
     ]);
-    const hooks = timingOutExec(FIVE[4] ?? '');
+    const hooks = timingOutExec(FOUR[3] ?? '');
     const out = valueOf(
       await run(prepareWorktree(hooks, memoryFolder(HOOKED), { ...ALL, signal: stopper().signal })),
     );
@@ -414,7 +448,7 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
     expect(out).toStrictEqual({
       kind: 'failed',
       cause: 'prepare-failed: prepare changed tracked files (a.txt, b.txt)',
-      log: `${RUN_DIR}/logs/prepare-5.log`,
+      log: `${RUN_DIR}/logs/prepare-4.log`,
     });
     expect(git.reads).toStrictEqual([WORKTREE, WORKTREE]);
   });
@@ -486,7 +520,7 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
         }),
       ),
     );
-    expect(exec.calls).toHaveLength(7);
+    expect(exec.calls).toHaveLength(6);
     expect(files.texts.get(`${RUN_DIR}/logs/prepare-1.log`) ?? '').toContain(
       '=== install attempt 3 exit 0',
     );
@@ -518,12 +552,12 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
       }),
     );
     expect(all.calls.map((call) => call.timeout)).toStrictEqual([
-      60_000, 1_800_000, 1_800_000, 600_000, 120_000,
+      60_000, 1_800_000, 600_000, 120_000,
     ]);
   });
 
   it('[ADPR-27] with four attempts a graph error gets the fifth attempt, and the log names it (exceptional)', async () => {
-    const lint = FIVE[1] ?? '';
+    const lint = FOUR[1] ?? '';
     const exec = scriptedExec(
       { [lint]: [1, 1, 1, 1, 0] },
       { stdout: { [lint]: ' NX   Failed to process the project graph' } },
@@ -538,7 +572,7 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
         }),
       ),
     );
-    expect(exec.calls.filter((call) => call.args.includes('lint'))).toHaveLength(5);
+    expect(exec.calls.filter((call) => call.args.includes('lint,core'))).toHaveLength(5);
     expect(files.texts.get(`${RUN_DIR}/logs/prepare-2.log`) ?? '').toContain(
       '=== build-lint attempt 5 (nx graph) exit 0',
     );
@@ -546,7 +580,7 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
   });
 
   it('[ADPR-38] a step whose output is a compile error is not tried again, and the log holds one attempt (invalid)', async () => {
-    const lint = FIVE[1] ?? '';
+    const lint = FOUR[1] ?? '';
     const exec = scriptedExec(
       { [lint]: [1, 0] },
       { stdout: { [lint]: "src/a.ts(3,1): error TS2322: Type 'string' is not assignable" } },
@@ -556,7 +590,7 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
       await run(prepareWorktree(exec, files, { ...ALL, signal: stopper().signal })),
     );
     expect(out.kind === 'failed' ? out.cause : out.kind).toBe(`prepare-failed: ${lint}`);
-    expect(exec.calls.filter((call) => call.args.includes('lint'))).toHaveLength(1);
+    expect(exec.calls.filter((call) => call.args.includes('lint,core'))).toHaveLength(1);
     expect(files.texts.get(`${RUN_DIR}/logs/prepare-2.log`) ?? '').not.toContain('attempt 2');
   });
 
@@ -576,7 +610,7 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
           prepareWorktree(exec, memoryFolder(HOOKED), { ...ALL, signal: stopper().signal }),
         ),
       );
-      expect([text, out.kind, exec.calls.length]).toStrictEqual([text, 'ready', 6]);
+      expect([text, out.kind, exec.calls.length]).toStrictEqual([text, 'ready', 5]);
     }
     const killed = scriptedExec({ [INSTALL]: [137, 0] }, { stdout: { [INSTALL]: 'Killed' } });
     const ended = valueOf(
@@ -584,7 +618,7 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
         prepareWorktree(killed, memoryFolder(HOOKED), { ...ALL, signal: stopper().signal }),
       ),
     );
-    expect([ended.kind, killed.calls.length]).toStrictEqual(['ready', 6]);
+    expect([ended.kind, killed.calls.length]).toStrictEqual(['ready', 5]);
     const silent = scriptedExec({ [INSTALL]: [1, 0] });
     const quiet = valueOf(
       await run(

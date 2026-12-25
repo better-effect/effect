@@ -14,7 +14,7 @@ const HOLD = {
 };
 
 const BASE = {
-  version: 3,
+  version: 4,
   repository: 'o/r',
   mainClone: '/m',
   baseRef: 'main',
@@ -31,6 +31,23 @@ const BASE = {
   hold: null,
   sweepLog: { issue: 0, startCommentId: null, endCommentId: null },
   slots: [],
+};
+
+const SLOT = {
+  slot: 'mbp-worker-1',
+  agentId: 'octo/mbp/mbp-worker-1',
+  role: 'worker',
+  harness: 'claude',
+  model: 'claude-opus-5',
+  vendor: 'Anthropic',
+  terminal: null,
+  session: { state: 'cleared', clearedAt: null, startedIn: null, lastTryAt: null },
+  phase: 'free',
+  run: null,
+  nextPickAt: null,
+  runsDone: 0,
+  failedInRow: 0,
+  stuckInRow: 0,
 };
 
 function stateWith(holds: readonly unknown[]): unknown {
@@ -102,5 +119,13 @@ describe('state schema: unit tests generated from this BDD description: Given a 
     const broken = withoutBadHolds({ ...BASE, runs: 1, holds: [{ nope: true }], slots: 'x' });
     expect(broken.dropped).toHaveLength(1);
     expect(isDirectorState(broken.value)).toBe(false);
+  });
+
+  it('[ADSV-07] a slot with and without the causes of its failed runs reads, and a cause that is no text does not (valid, invalid)', () => {
+    const withSlot = (patch: object): unknown => ({ ...BASE, slots: [{ ...SLOT, ...patch }] });
+    expect(isDirectorState(withSlot({}))).toBe(true);
+    expect(isDirectorState(withSlot({ failedCauses: ['a'], repeatedCause: 'a' }))).toBe(true);
+    expect(isDirectorState(withSlot({ failedCauses: [], repeatedCause: null }))).toBe(true);
+    expect(isDirectorState(withSlot({ failedCauses: [3] }))).toBe(false);
   });
 });

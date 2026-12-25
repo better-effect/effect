@@ -1,7 +1,8 @@
 import path from 'node:path';
-import { op, panic, scope, settle } from '@better-effect/kernel';
+import { ok, op, panic, scope, settle } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import {
+  DEFAULT_CHANGE_FEED,
   DEFAULT_GH_BUDGET,
   KILL_GRACE_MS,
   failLine,
@@ -20,6 +21,7 @@ import type {
 } from '@better-effect/zf-model';
 import { knowledgeOfPlan } from '@better-effect/zf-process-rules';
 import { controlStep } from './loop-control.ts';
+import { liveContext } from './live-context.ts';
 import { newMemory } from './loop-context.ts';
 import type {
   DirectorEnd,
@@ -32,10 +34,13 @@ import { refreshCore } from './loop-core.ts';
 import { keepCurrent } from './loop-current.ts';
 import { cleanAtStartOf } from './loop-heal.ts';
 import { launchAhead } from './loop-ahead.ts';
+import { launchPool } from './loop-pool.ts';
+import { launchReady } from './loop-ready.ts';
 import { launchHousekeeping } from './loop-housekeeping.ts';
 import { heavyQueueOf } from './loop-heavy.ts';
+import { adoptAtStart } from './loop-jobs.ts';
 import { sameStart, startStateOf } from './loop-start.ts';
-import { countOf, nextTick, spawnerOf } from './loop-run.ts';
+import { countOf, nextTick, timeOf, spawnerOf } from './loop-run.ts';
 import { coreDownStep, coreIsHeld, faultStep, launchHoldProbes } from './holds.ts';
 import {
   launchClaim,
@@ -47,11 +52,17 @@ import {
 } from './loop-work.ts';
 import { launchStartBeat } from './start-beat.ts';
 import { noteGh } from './gh-note.ts';
+import { afterTask, wakeSlot } from './loop-wake.ts';
+import { quietSlots, syncResultWatches } from './loop-results.ts';
 import { flushTracker } from '@better-effect/zf-ports';
 import { refreshHeld, shareTracker } from './tracker-share.ts';
-import { ensureSlotsRetrying } from './start-retry.ts';
+import { openSlots, setupClaimFirst } from './claim-first.ts';
+import { watchResume } from './loop-resume.ts';
+import { holdFirst } from './loop-hold.ts';
+import { noteRecovered } from './recovered-file.ts';
 import type { Scope } from '@better-effect/kernel';
 import { stateCell } from '@better-effect/zf-state';
+import { runLog } from './run-log.ts';
 import type { SlotReport } from '@better-effect/zf-sessions';
 
 export type { DirectorEnd, LoopContext, LoopDeps, LoopMemory } from './loop-context.ts';
@@ -76,18 +87,18 @@ function noteReplaced(plan: StartPlan, deps: LoopDeps, previous: DirectorState |
 
 function begin(
   plan: StartPlan,
-  deps: LoopDeps,
+  given: LoopDeps,
   knowledge: Knowledge,
   memory: LoopMemory,
 ): Op<{ readonly context: LoopContext; readonly previous: DirectorState | undefined }, StateError> {
   return op<{ errors: StateError }>('loop-begin')(async (task) => {
-    const git = deps.git(
+    const git = given.git(
       plan.mainClone,
       plan.repository,
       gitExtrasOf(plan.config, plan.defaultBranch),
     );
-    const previous = await task.use(deps.files.state.read());
-    noteReplaced(plan, deps, previous);
+    const previous = await task.use(given.files.state.read());
+    noteReplaced(plan, given, previous);
     memory.previousStart =
       previous === undefined
         ? undefined
@@ -98,21 +109,23 @@ function begin(
     const first = startStateOf({
       plan,
       previous,
-      now: deps.clock.now(),
+      now: given.clock.now(),
       startSha: head.kind === 'ok' ? head.value : '',
       failureWindowMs: knowledge.limits.itemFailureWindow,
       machine: plan.answer.machine,
       prefix: plan.answer.prefix,
     });
-    const cell = deps.cell ?? stateCell(deps.files.state, first, { keepOnFailure: true });
-    if (deps.cell === undefined) await task.use(deps.files.state.write(first));
+    const cell = given.cell ?? stateCell(given.files.state, first, { keepOnFailure: true });
+    if (given.cell === undefined) await task.use(given.files.state.write(first));
     else await task.use(cell.update(() => first));
+    const deps: LoopDeps = { ...given, log: runLog(given.log, cell) };
     const core = deps.core(plan.core);
     const budget = plan.config.ghBudget ?? DEFAULT_GH_BUDGET;
     const share = shareTracker(deps.tracker(plan.repository, plan.config.trustedLogins, budget), {
       now: () => deps.clock.now(),
       shareMs: budget.shareMs,
       heldEveryMs: budget.heldEveryMs,
+      feed: plan.config.changeFeed ?? DEFAULT_CHANGE_FEED,
     });
     const tracker = share.port;
     const wiring: WiringContext = {
@@ -128,35 +141,21 @@ function begin(
       memory,
       commonDir: common.kind === 'ok' ? common.value : path.join(plan.mainClone, '.git'),
     };
-    const context: LoopContext = {
-      deps,
-      plan,
-      core,
-      tracker,
-      share,
-      git,
-      cell,
-      knowledge,
-      steps: deps.steps(wiring),
-    };
+    await task.use(adoptAtStart(wiring));
+    const context = liveContext({ deps, core, tracker, share, git, cell }, wiring);
     return { context, previous };
   });
-}
-
-const NO_SLOT_LINE = 'contribute: no slot is usable yet; the runner tries the starts again';
-
-function usable(reports: readonly SlotReport[]): boolean {
-  return reports.some((report) => report.start === 'ready' || report.start === 'reused');
 }
 
 function announce(
   context: LoopContext,
   memory: LoopMemory,
   previous: DirectorState | undefined,
-  reports: readonly SlotReport[],
+  started: { readonly reports: readonly SlotReport[]; readonly held: ReadonlySet<string> },
 ): Op<DirectorEnd | undefined, StateError> {
   return op<{ errors: StateError }>('loop-announce')(async (task) => {
     const { steps, deps } = context;
+    const { reports, held } = started;
     const now = deps.clock.now();
     const teamStop = await task.use(steps.readTeamStop({ now }));
     const liftHold = steps.mayLiftHold({ hold: context.cell.get().hold, teamStop });
@@ -174,7 +173,7 @@ function announce(
       });
     }
     await task.use(refreshHeld(context));
-    const actions = await task.use(steps.recoverAll({ now }));
+    const actions = await task.use(steps.recoverAll({ now, held }));
     for (const action of actions) {
       deps.log.event({ slot: action.slot, event: `recover-${action.kind}` });
     }
@@ -188,34 +187,40 @@ function setup(
   previous: DirectorState | undefined,
 ): Op<DirectorEnd | undefined, StateError> {
   return op<{ errors: StateError }>('loop-setup')(async (task) => {
-    const { deps } = context;
-    const found = await task.use(settle(context.core.instanceID()));
-    memory.coreID = found.kind === 'ok' ? found.value : undefined;
-    await task.use(context.cell.update((state) => ({ ...state, coreId: memory.coreID ?? null })));
-    const ensured = await task.use(ensureSlotsRetrying(context, memory));
+    const held = await task.use(holdFirst(context, memory));
+    if (memory.claimFirst.on) return task.use(setupClaimFirst(context, memory, previous));
+    const ensured = await task.use(openSlots(context, memory));
     if (ensured.kind === 'end') return ensured.end;
-    const { report } = ensured;
-    memory.pending = report.pendingChange;
-    memory.retiring = report.retiring;
-    for (const warning of report.warnings) deps.log.warn(warning);
-    if (!usable(report.reports)) {
-      deps.log.warn(NO_SLOT_LINE);
-    }
-    return task.use(announce(context, memory, previous, report.reports));
+    const { report, letGo } = ensured;
+    return task.use(
+      announce(context, memory, previous, {
+        reports: report.reports,
+        held: letGo ? new Set<string>() : held,
+      }),
+    );
   });
 }
 
-function noteGhCalls(context: LoopContext, memory: LoopMemory): void {
+function noteGhCalls(context: LoopContext, memory: LoopMemory, last = false): void {
   noteGh(
     {
       log: context.deps.log,
       tick: memory.tick,
+      now: context.deps.clock.now(),
+      last,
       total: context.deps.ghCalls?.(),
       tally: context.deps.ghTally,
       budget: context.tracker.budget?.(),
+      lane: context.tracker.laneReport?.(),
     },
     memory.gh,
   );
+  noteFeed(context);
+}
+
+function noteFeed(context: LoopContext): void {
+  const report = context.share?.feedReport();
+  if (report !== undefined) context.deps.log.event({ event: 'change-feed', detail: { ...report } });
 }
 
 function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefined, StateError> {
@@ -226,9 +231,14 @@ function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefi
     await task.use(refreshCore(context, memory));
     const stopped = await task.use(controlStep(context, memory));
     if (stopped !== undefined) return stopped;
+    await task.use(noteRecovered(context, memory));
     launchWork(context, memory);
+    context.steps.sessionChecks?.();
+    syncResultWatches(context, memory);
     launchClaim(context, memory);
     launchAhead(context, memory);
+    launchPool(context, memory);
+    launchReady(context, memory);
     launchHoldProbes(context, memory);
     noteGhCalls(context, memory);
     launchJobs(context, memory);
@@ -253,18 +263,34 @@ function noteTickFailure(context: LoopContext, step: string, inRow: number): voi
   });
 }
 
+function endBeats(memory: LoopMemory): void {
+  for (const beat of memory.beats.values()) beat.stop();
+}
+
+function wireTasks(context: LoopContext, memory: LoopMemory, tasks: Scope<never, object>): void {
+  memory.start = spawnerOf(tasks, memory, context);
+  memory.onResult = (slot) => {
+    wakeSlot(context, memory, slot);
+  };
+  memory.afterTask = (key, hadRun) => {
+    afterTask(context, memory, { key, hadRun });
+  };
+}
+
 function ticks(
   context: LoopContext,
   memory: LoopMemory,
   tasks: Scope<never, object>,
 ): Op<DirectorEnd, StateError> {
   return op<{ errors: StateError }>('loop-ticks')(async (task) => {
-    memory.start = spawnerOf(tasks, memory, context);
+    const resume = watchResume(context, memory, tasks);
     let end: DirectorEnd | undefined;
     let inRow = 0;
     while (end === undefined) {
       memory.tick += 1;
-      const outcome = await task.use(settle(tick(context, memory)));
+      const tickAt = timeOf(context.deps.clock);
+      memory.wake.take();
+      const outcome = await task.use(resume.guard(tick(context, memory)));
       if (outcome.kind === 'ok') {
         end = outcome.value;
         inRow = 0;
@@ -274,14 +300,18 @@ function ticks(
       }
       if (end !== undefined) continue;
       await task.use(faultStep(context, memory));
-      const naps = inRow >= FAILURES_BEFORE_REST ? REST_TICKS : 1;
+      const resting = inRow >= FAILURES_BEFORE_REST;
+      const naps = resting ? REST_TICKS : 1;
       const seen = countOf(context.deps);
       for (let nap = 0; nap < naps && countOf(context.deps) === seen; nap += 1) {
-        await task.use(nextTick(tasks, context.deps));
+        await task.use(nextTick(tasks, context.deps, resting ? {} : { wake: memory.wake, tickAt }));
       }
     }
-    for (const beat of memory.beats.values()) beat.stop();
+    resume.close();
+    quietSlots(memory);
+    endBeats(memory);
     flushTracker(context.tracker);
+    noteGhCalls(context, memory, true);
     return end;
   });
 }
@@ -297,13 +327,19 @@ export function runDirector(plan: StartPlan, deps: LoopDeps): Op<DirectorEnd, St
     const memory = newMemory();
     memory.startedAt = deps.clock.now();
     const started = await task.use(begin(plan, deps, known.value, memory));
-    const early = await task.use(setup(started.context, memory, started.previous));
-    if (early !== undefined) return early;
     const ended: { end: DirectorEnd | undefined } = { end: undefined };
     const scoped = await task.use(
       settle(
         scope<Result<DirectorEnd, StateError>, never, object>(
           async (tasks) => {
+            wireTasks(started.context, memory, tasks);
+            const early = await task.use(settle(setup(started.context, memory, started.previous)));
+            if (early.kind !== 'ok') return early;
+            if (early.value !== undefined) {
+              endBeats(memory);
+              ended.end = early.value;
+              return ok(early.value);
+            }
             const finished = await task.use(settle(ticks(started.context, memory, tasks)));
             if (finished.kind === 'ok') ended.end = finished.value;
             return finished;

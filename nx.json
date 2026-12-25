@@ -2,6 +2,7 @@
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
   "defaultBase": "main",
   "analytics": false,
+  "useDaemonProcess": false,
   "tui": {
     "enabled": false
   },
@@ -66,8 +67,17 @@
     },
     "lint": {
       "cache": true,
-      "dependsOn": ["^typecheck", { "projects": ["core"], "target": "build" }],
-      "inputs": ["default", "lintConfig", "^production"]
+      "inputs": [
+        "default",
+        "lintConfig",
+        "^production",
+        { "input": "production", "projects": ["lint", "kernel"] }
+      ],
+      "options": {
+        "env": {
+          "NODE_OPTIONS": "--conditions=@better-effect/source"
+        }
+      }
     },
     "size": {
       "cache": true,

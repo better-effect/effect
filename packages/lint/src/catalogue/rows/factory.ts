@@ -7,13 +7,13 @@ import type {
   RuleEngine,
   RuleFix,
   RuleNeeds,
-} from '../../catalogue.ts';
+} from '../row-types.ts';
 
 import { deepFreeze } from '../freeze.ts';
 
 type Pair = readonly [what: string, fix: string];
 
-type Letter = 'R' | 'RS' | 'S' | 'M' | 'T' | 'TS' | 'flag' | 'none';
+type Letter = 'R' | 'RS' | 'S' | 'M' | 'T' | 'TS' | 'STC' | 'flag' | 'none';
 
 const SYNTAX_HOSTS: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
 const TYPED_HOSTS: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
@@ -45,6 +45,7 @@ const PRESETS_OF: Readonly<Record<Letter, readonly PresetName[]>> = Object.freez
   M: Object.freeze<PresetName[]>(['migrate-from-effect']),
   T: Object.freeze<PresetName[]>([]),
   TS: Object.freeze<PresetName[]>([]),
+  STC: Object.freeze<PresetName[]>(['strict-type-checked']),
   flag: Object.freeze<PresetName[]>([]),
   none: Object.freeze<PresetName[]>([]),
 });
@@ -55,6 +56,7 @@ const TYPE_CHECKED_OF: Readonly<Record<Letter, readonly PresetName[]>> = Object.
   S: Object.freeze<PresetName[]>(['strict-type-checked']),
   T: Object.freeze<PresetName[]>(['recommended-type-checked', 'strict-type-checked']),
   TS: Object.freeze<PresetName[]>(['strict-type-checked']),
+  STC: Object.freeze<PresetName[]>([]),
   M: Object.freeze<PresetName[]>([]),
   flag: Object.freeze<PresetName[]>([]),
   none: Object.freeze<PresetName[]>([]),

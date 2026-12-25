@@ -9,20 +9,27 @@ import { execOf, readTextFile, writeAtomicFile } from '@better-effect/zf-host-no
 import { CORE_LABELS, instanceIDOf } from '@better-effect/zf-model';
 import type { Environment } from '@better-effect/zf-model';
 import { DEFAULT_SESSION_HOST } from '@better-effect/zf-registry';
+import type { HostTerminal } from '@better-effect/zf-session-host-contract';
 import { DEFAULT_CLOCK } from '@better-effect/kernel';
 import { launchLine, shellKindOf } from '@better-effect/zf-sessions';
 import { runBridge } from './bridge.ts';
-import type { BridgeDeps } from './bridge.ts';
+import type { Bell } from './airlocks/files.ts';
+import type { Feed } from './bridge.ts';
 import { chatClient } from './chat-client.ts';
-import { feedOf, roomsOf } from './feeds.ts';
+import { deskTerminalPort } from './desk.ts';
+import { feedsOf, inTurn, lateFeeds, roomsOf } from './feeds.ts';
+import type { Feeds } from './feeds.ts';
 import type { RosterRow } from './model/feeds.ts';
 import {
   DECISION_LABELS,
   FILES,
+  GH_TIMEOUT_MS,
+  EVENTS_PAGE,
   QUESTION_LABELS,
   READ_TOOLS,
   READY_WAIT_MS,
   RESUME_PROMPT,
+  SECOND_MS,
   CLOSE_STEP_MS,
   CLOSE_TRIES,
   START_SESSION,
@@ -38,6 +45,8 @@ import { stepOf } from './model/guide.ts';
 import { isOwner, localConfigOf } from './model/local-config.ts';
 import type { LocalConfig } from './model/local-config.ts';
 import { spoolName } from './model/hook.ts';
+import { optionsOf } from './model/options.ts';
+import type { BridgeOptions } from './model/options.ts';
 import {
   allowedTools,
   firstPromptOf,
@@ -52,9 +61,11 @@ import {
 import { done, EMPTY_STATE, failed } from './model/types.ts';
 import type { BridgeState, ChatLists, ChatPort, Outcome } from './model/types.ts';
 import { preflight } from './preflight.ts';
+import { repositoryReads } from './repository-reads.ts';
 import { readyConfig } from './setup.ts';
 import { signIn } from './sign-in.ts';
-import { spoolPort } from './spool.ts';
+import { spoolBell, spoolPort } from './spool.ts';
+import type { TokenSource } from './chat-client.ts';
 import { saveToken, tokenSource } from './token-source.ts';
 
 export interface CommandInput {
@@ -70,8 +81,9 @@ export interface CommandInput {
 
 type SessionHost = ReturnType<typeof DEFAULT_SESSION_HOST.connect>;
 
-const GH_TIMEOUT_MS = 10_000;
 const DEFAULT_SHELL = '/bin/sh';
+const OPTIONS_PLACE = '../../../config/ze-factory.json';
+
 const KEY_CUTS: readonly number[] = Object.freeze([0, 8, 12, 16, 20, 32]);
 
 export function keyOf(reply: string, part: number): string {
@@ -106,6 +118,13 @@ async function configOf(home: string): Promise<Outcome<LocalConfig>> {
   if (text.value === undefined) return failed(`no config at ${file}`);
   const parsed = parseJson(text.value);
   return parsed.kind === 'ok' ? localConfigOf(parsed.value) : parsed;
+}
+
+export async function readOptions(file: string): Promise<Outcome<BridgeOptions>> {
+  const text = await readTextFile(file)({});
+  if (text.kind !== 'ok') return text;
+  const parsed = parseJson(text.value ?? '{}');
+  return parsed.kind === 'ok' ? optionsOf(parsed.value) : parsed;
 }
 
 async function savedState(file: string): Promise<BridgeState> {
@@ -150,6 +169,7 @@ async function sessionFiles(
   home: string,
   config: LocalConfig,
   secret: string,
+  asyncTool: boolean,
 ): Promise<Outcome<{ readonly mcp: string; readonly settings: string }>> {
   const hook = fileURLToPath(new URL('hook-main.ts', import.meta.url));
   const hookLine = launchLine(
@@ -164,7 +184,7 @@ async function sessionFiles(
   if (failedFolder !== undefined) return failedFolder;
   const wroteServers = await writeAtomicFile(mcp, mcpConfigOf(config.githubMcp, secret), pid)({});
   if (wroteServers.kind !== 'ok') return wroteServers;
-  const wroteHook = await writeAtomicFile(settings, hookSettingsOf(hookLine), pid)({});
+  const wroteHook = await writeAtomicFile(settings, hookSettingsOf(hookLine, asyncTool), pid)({});
   return wroteHook.kind === 'ok' ? done({ mcp, settings }) : wroteHook;
 }
 
@@ -173,10 +193,11 @@ async function startCommand(
   config: LocalConfig,
   fromLogin: () => Promise<Outcome<string>>,
   resume: string | undefined,
+  asyncTool: boolean,
 ): Promise<Outcome<StartLines>> {
   const token = await githubSecret(home, fromLogin);
   if (token.kind !== 'ok') return token;
-  const files = await sessionFiles(home, config, token.value);
+  const files = await sessionFiles(home, config, token.value, asyncTool);
   if (files.kind !== 'ok') return files;
   const profile = {
     model: config.model,
@@ -357,8 +378,10 @@ async function countOf(
 }
 
 async function announce(input: CommandInput, config: LocalConfig): Promise<void> {
-  const questions = await countOf(input, config.repository, QUESTION_LABELS);
-  const decisions = await countOf(input, config.repository, DECISION_LABELS);
+  const [questions, decisions] = await Promise.all([
+    countOf(input, config.repository, QUESTION_LABELS),
+    countOf(input, config.repository, DECISION_LABELS),
+  ]);
   const text = summaryOf(questions, decisions);
   for (const line of ['', ...text.split('\n')]) input.print(line);
   const session = `${START_SESSION}-${input.code()}`;
@@ -408,16 +431,16 @@ async function ownerRuns(input: CommandInput, config: LocalConfig): Promise<Outc
     : failed('only the owner of the repository runs the chat bridge');
 }
 
-function chatOf(home: string, config: LocalConfig): ChatPort & ChatLists {
+function chatOf(config: LocalConfig, token: TokenSource): ChatPort & ChatLists {
   return chatClient({
     endpoint: config.endpoint,
     roomId: config.roomId,
     timelineId: config.timelineId,
-    token: tokenSource(path.join(home, FILES.chatToken)),
+    token,
   });
 }
 
-async function setUp(input: CommandInput): Promise<Outcome<LocalConfig>> {
+async function setUp(input: CommandInput, token: TokenSource): Promise<Outcome<LocalConfig>> {
   return readyConfig({
     home: input.home,
     print: input.print,
@@ -429,7 +452,7 @@ async function setUp(input: CommandInput): Promise<Outcome<LocalConfig>> {
     repository: async () => repositoryOf(input),
     signIn: async (endpoint) => signIn(endpoint, input.print)({}),
     saveToken,
-    chat: (config) => chatOf(input.home, config),
+    chat: (config) => chatOf(config, token),
   });
 }
 
@@ -442,29 +465,24 @@ async function works(
   return ran.kind === 'ok' && ran.value.code === 0;
 }
 
-async function listOfRepository(
-  input: CommandInput,
-  route: string,
-): Promise<Outcome<readonly unknown[]>> {
-  const read = await execOf(input.env)({
-    command: 'gh',
-    args: ['api', route],
-    timeout: GH_TIMEOUT_MS,
-  })({});
-  if (read.kind !== 'ok') return read;
-  if (read.value.code !== 0) return failed('gh could not read the changes of the repository');
-  const parsed = parseJson(read.value.stdout);
-  if (parsed.kind !== 'ok') return parsed;
-  return isArray(parsed.value) ? done(parsed.value) : failed('gh gave no list');
+async function labelsOf(
+  host: Pick<SessionHost, 'terminalLabels'>,
+  row: HostTerminal,
+): Promise<Readonly<Record<string, string>>> {
+  if (row.ended !== undefined) return {};
+  if (row.labels !== undefined) return row.labels;
+  const read = await host.terminalLabels(row.address)({});
+  return read.kind === 'ok' ? read.value : {};
 }
 
-async function rowsOf(host: SessionHost): Promise<Outcome<readonly RosterRow[]>> {
+export async function rowsOf(
+  host: Pick<SessionHost, 'terminals' | 'terminalLabels'>,
+): Promise<Outcome<readonly RosterRow[]>> {
   const listed = await host.terminals()({});
   if (listed.kind !== 'ok') return listed;
   const rows: RosterRow[] = [];
   for (const row of listed.value.filter((found) => found.ours && found.name !== TERMINAL_NAME)) {
-    const read = row.ended === undefined ? await host.terminalLabels(row.address)({}) : undefined;
-    const labels = read?.kind === 'ok' ? read.value : {};
+    const labels = await labelsOf(host, row);
     rows.push({
       name: row.name,
       where: labels[CORE_LABELS.where],
@@ -475,36 +493,37 @@ async function rowsOf(host: SessionHost): Promise<Outcome<readonly RosterRow[]>>
   return done(rows);
 }
 
-async function feedFor(
-  input: CommandInput,
-  host: SessionHost,
-  config: LocalConfig,
-): Promise<BridgeDeps['feed']> {
-  const rooms = await roomsOf(chatOf(input.home, config), config.roomId);
-  if (rooms.kind !== 'ok') {
-    input.log('the status and runners channels were not read: the bridge feeds the desk only');
-    return undefined;
-  }
-  const chats = {
-    status: rooms.value.status,
-    runners: rooms.value.runners,
-  };
+interface Running {
+  readonly input: CommandInput;
+  readonly host: SessionHost;
+  readonly config: LocalConfig;
+  readonly options: BridgeOptions;
+  readonly token: TokenSource;
+}
+
+async function noFeed(state: BridgeState): ReturnType<Feed> {
+  return Promise.resolve({ state, failure: undefined });
+}
+
+async function openFeeds(run: Running): Promise<Outcome<Feeds>> {
+  const { input, host, config, options, token } = run;
+  const rooms = await roomsOf(chatOf(config, token), config.roomId);
+  if (rooms.kind !== 'ok') return rooms;
+  const { status, runners } = rooms.value;
   const ports = Object.fromEntries(
-    Object.entries(chats).flatMap(([role, room]) =>
+    Object.entries({ status, runners }).flatMap(([role, room]) =>
       room === undefined
         ? []
-        : [[role, chatOf(input.home, { ...config, roomId: room, timelineId: undefined })]],
+        : [[role, chatOf({ ...config, roomId: room, timelineId: undefined }, token)]],
     ),
   );
-  return feedOf({
+  const read = repositoryReads(execOf(input.env), options.conditionalReads);
+  const route = `repos/${config.repository}/issues`;
+  const page = `per_page=${String(EVENTS_PAGE)}`;
+  const feeds = feedsOf({
     repository: config.repository,
-    events: async () =>
-      listOfRepository(input, `repos/${config.repository}/issues/events?per_page=100`),
-    comments: async () =>
-      listOfRepository(
-        input,
-        `repos/${config.repository}/issues/comments?sort=created&direction=desc&per_page=100`,
-      ),
+    events: async () => read(`${route}/events?${page}`),
+    comments: async () => read(`${route}/comments?sort=created&direction=desc&${page}`),
     owner: config.ownerLogin,
     rows: async () => rowsOf(host),
     post: async (role, text, key) => {
@@ -514,7 +533,38 @@ async function feedFor(
     now: () => DEFAULT_CLOCK.now(),
     keyOf,
     code: input.code(),
+    statusMs: options.statusSeconds * SECOND_MS,
+    runnersMs: options.runnersSeconds * SECOND_MS,
   });
+  return done({
+    status: status === undefined ? noFeed : feeds.status,
+    runners: runners === undefined ? noFeed : feeds.runners,
+  });
+}
+
+async function openDesk(
+  run: Omit<Running, 'token'>,
+  session: string | undefined,
+): Promise<Outcome<boolean>> {
+  const { input, host, config, options } = run;
+  const lines = await startCommand(
+    input.home,
+    config,
+    async () => loginToken(input),
+    session,
+    options.asyncToolHook,
+  );
+  return lines.kind === 'ok' ? ensureSession(host, input, lines.value) : lines;
+}
+
+async function revived(run: Running, stateFile: string): Promise<Outcome<void>> {
+  const { input, host, config } = run;
+  const state = await savedState(stateFile);
+  const resumed = await openDesk(run, state.seen?.session);
+  if (resumed.kind !== 'ok') return resumed;
+  if (!(await inSession(host, input.home))) return failed('the desk session did not start again');
+  const prompt = resumed.value ? RESUME_PROMPT : firstPromptOf(config.repository);
+  return host.send(TERMINAL_NAME, prompt)({});
 }
 
 export async function runCommand(input: CommandInput): Promise<Outcome<void>> {
@@ -531,54 +581,73 @@ export async function runCommand(input: CommandInput): Promise<Outcome<void>> {
     hostFix: [DEFAULT_SESSION_HOST.texts.installFix, DEFAULT_SESSION_HOST.texts.startFix],
   });
   if (ready.kind !== 'ok') return ready;
-  const config = await setUp(input);
+  const options = await readOptions(fileURLToPath(new URL(OPTIONS_PLACE, import.meta.url)));
+  if (options.kind !== 'ok') return options;
+  const token = tokenSource(path.join(input.home, FILES.chatToken));
+  const config = await setUp(input, token);
   if (config.kind !== 'ok') return config;
   const owner = await ownerRuns(input, config.value);
   if (owner.kind !== 'ok') return owner;
   const stateFile = path.join(input.home, FILES.state);
   const state = await savedState(stateFile);
-  const lines = await startCommand(
-    input.home,
-    config.value,
-    async () => loginToken(input),
-    state.seen?.session,
-  );
-  if (lines.kind !== 'ok') return lines;
-  const resumed = await ensureSession(host, input, lines.value);
+  const run: Running = { input, host, config: config.value, options: options.value, token };
+  const resumed = await openDesk(run, state.seen?.session);
   if (resumed.kind !== 'ok') return resumed;
   const prompt = resumed.value ? RESUME_PROMPT : firstPromptOf(config.value.repository);
   const asked = await host.send(TERMINAL_NAME, prompt)({});
   if (asked.kind !== 'ok') return asked;
   await announce(input, config.value);
   for (const line of stepOf('ready')) input.print(line);
-  return bridged(input, host, config.value, stateFile, state);
+  return bridged(run, stateFile, state);
+}
+
+async function openBell(spool: string): Promise<Bell | undefined> {
+  const bell = await spoolBell(spool)({});
+  return bell.kind === 'ok' ? bell.value : undefined;
 }
 
 async function bridged(
-  input: CommandInput,
-  host: SessionHost,
-  config: LocalConfig,
+  run: Running,
   stateFile: string,
   state: BridgeState,
 ): Promise<Outcome<void>> {
-  const feed = await feedFor(input, host, config);
+  const { input, host, config, options, token } = run;
+  const spool = path.join(input.home, FILES.spool);
+  const feeds = lateFeeds(async () => openFeeds(run));
+  const bell = options.wakeOnReply ? await openBell(spool) : undefined;
   try {
     await runBridge(
       {
-        chat: chatOf(input.home, config),
-        spool: spoolPort(path.join(input.home, FILES.spool)),
-        terminal: { send: async (text) => host.send(TERMINAL_NAME, text)({}) },
+        chat: chatOf(config, token),
+        spool: spoolPort(spool),
+        terminal: deskTerminalPort({
+          host,
+          checkMs: options.deskCheckSeconds * SECOND_MS,
+          now: () => DEFAULT_CLOCK.now(),
+          wait: input.sleep,
+          revive: async () => revived(run, stateFile),
+          log: input.log,
+        }),
         log: { line: input.log },
         ownerId: config.ownerId,
         keyOf,
         save: async (next) => writeAtomicFile(stateFile, `${JSON.stringify(next)}\n`, pid)({}),
         wait: input.sleep,
+        rest: bell === undefined ? undefined : async (ms) => bell.rest(input.sleep(ms)),
         running: input.running,
-        feed,
+        pace: {
+          pollMs: options.pollSeconds * SECOND_MS,
+          failureMs: options.failureBaseSeconds * SECOND_MS,
+          failureMaxMs: options.failureMaxSeconds * SECOND_MS,
+        },
+        ...(options.parallelFeeds
+          ? { feeds: [feeds.status, feeds.runners] }
+          : { feed: inTurn(feeds) }),
       },
       state,
     );
   } finally {
+    bell?.close();
     const closed = await closeSession(
       host,
       input.home,

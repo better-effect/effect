@@ -10,4 +10,5 @@ export type HeldItems = ReadonlyMap<number, HeldItem>;
 
 export interface ItemsOptions {
   readonly blockers?: readonly number[];
+  readonly watched?: boolean;
 }

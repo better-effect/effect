@@ -1,12 +1,21 @@
 import { ok, op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { TrackerError } from '@better-effect/zf-model';
+import type { ChangeFeedConfig, TrackerError } from '@better-effect/zf-model';
 import type { HeldItems, TrackerMethods, TrackerPort } from '@better-effect/zf-ports';
-import { allShelves, callShelves, learnIDs, readsOf } from './tracker-share-read.ts';
+import { changeFeed } from './change-feed.ts';
+import type { FeedReport } from './change-feed.ts';
+import {
+  allShelves,
+  callShelves,
+  keptOf,
+  learnIDs,
+  readsOf,
+  unchangedOf,
+} from './tracker-share-read.ts';
 import type { Ages, State } from './tracker-share-read.ts';
 import { PACING_KEYS, PASS_KEYS, READ_KEYS, dropOf, shelfOf } from './tracker-shelf.ts';
 import type { Drop } from './tracker-shelf.ts';
-import { sharedItemsOf, writtenSince } from './tracker-share-items.ts';
+import { sharedItemsOf, unchangedItem, writtenSince } from './tracker-share-items.ts';
 
 export { COMMENT_IDS_LIMIT } from './tracker-share-read.ts';
 
@@ -14,11 +23,13 @@ export interface ShareOptions {
   readonly now: () => number;
   readonly shareMs: number;
   readonly heldEveryMs?: number;
+  readonly feed?: ChangeFeedConfig;
 }
 
 export interface TrackerShare {
   readonly port: TrackerPort;
   readonly newTick: () => void;
+  readonly feedReport: () => FeedReport | undefined;
   readonly refreshHeld: (numbers: readonly number[]) => Op<void>;
   readonly size: () => number;
 }
@@ -77,8 +88,10 @@ function viewOver(state: State, methods: TrackerMethods, ages: Ages): TrackerMet
 
 function keepHeld(state: State, items: HeldItems, at: number): void {
   const { heldIssue, heldComments } = state.shelves;
-  heldIssue.clear();
-  heldComments.clear();
+  if (state.feed === undefined) {
+    heldIssue.clear();
+    heldComments.clear();
+  }
   for (const [n, item] of items) {
     if (writtenSince(state, n, at)) continue;
     heldIssue.keep(String(n), { item: n, at, read: Promise.resolve(ok(item.issue)) });
@@ -98,19 +111,27 @@ function refreshOf(
   let nextAt = -Infinity;
   return (numbers) =>
     op('tracker-held-refresh')(async (ctx) => {
+      if (state.feed !== undefined) await ctx.use(state.feed.poll());
       const read = port.heldItems;
       const at = state.now();
       if (read === undefined || everyMs <= 0 || numbers.length === 0 || at < nextAt) return;
+      const wanted = numbers.filter((n) => !unchangedItem(state, n, false));
+      if (wanted.length === 0) return;
       nextAt = at + everyMs;
-      const got = await ctx.use(settle(read(numbers)));
+      const got = await ctx.use(settle(read(wanted)));
       if (got.kind !== 'ok') return;
       nextAt = at + gap;
       keepHeld(state, got.value, at);
     });
 }
 
-function stateOf(options: ShareOptions): State {
+function stateOf(port: TrackerPort, options: ShareOptions): State {
+  const { feed: config, now } = options;
+  const { changes } = port;
   return {
+    ...(config?.enabled === true && changes !== undefined
+      ? { feed: changeFeed({ port: changes, config, now }) }
+      : {}),
     shelves: {
       issue: shelfOf(),
       comments: shelfOf(),
@@ -128,26 +149,58 @@ function stateOf(options: ShareOptions): State {
   };
 }
 
+function unsharedOf(port: TrackerPort): Pick<TrackerPort, 'pausedUntil' | 'pauseUntil' | 'ciRuns'> {
+  const { pausedUntil, pauseUntil, ciRuns } = port;
+  return {
+    ...(pausedUntil === undefined ? {} : { pausedUntil }),
+    ...(pauseUntil === undefined ? {} : { pauseUntil }),
+    ...(ciRuns === undefined ? {} : { ciRuns }),
+  };
+}
+
 export function shareTracker(port: TrackerPort, options: ShareOptions): TrackerShare {
-  const state = stateOf(options);
-  const { may, budget, heldItems, flush } = port;
+  const state = stateOf(port, options);
+  const { may, first = port, budget, laneReport, heldItems, flush } = port;
   const shareMs = options.shareMs;
   const heldMs = options.heldEveryMs ?? 0;
+  const { feed } = state;
+  const watched = feed !== undefined;
+  const heldAges: Ages = { call: shareMs, held: heldMs, watched };
+  const sharedAges: Ages = { call: shareMs, held: Math.min(shareMs, heldMs) };
+  const heldAt = (n: number): number | undefined => {
+    const { comments: shelf, heldComments: held } = state.shelves;
+    const where = { shelf, held, key: `${String(n)}|`, cover: 'item' } as const;
+    const kept = keptOf(state, where, { ...heldAges, watched: false });
+    if (kept !== undefined) return kept.at;
+    const unchanged = unchangedOf(state, where);
+    return unchanged && Math.max(unchanged.at, feed?.provenAt() ?? unchanged.at);
+  };
   const wrapped: TrackerPort = {
     ...viewOver(state, port, NO_AGES),
-    shared: viewOver(state, port, { call: shareMs, held: Math.min(shareMs, heldMs) }),
-    held: viewOver(state, port, { call: shareMs, held: heldMs }),
+    shared: viewOver(state, port, sharedAges),
+    ...(watched ? { watched: viewOver(state, port, { ...sharedAges, watched }) } : {}),
+    held: viewOver(state, first, heldAges),
+    heldAt,
     ...(may === undefined ? {} : { may: viewOver(state, may, NO_AGES) }),
     ...(budget === undefined ? {} : { budget }),
+    ...(laneReport === undefined ? {} : { laneReport }),
     ...(heldItems === undefined ? {} : sharedItemsOf(state, heldItems, shareMs)),
     ...(flush === undefined ? {} : { flush }),
+    ...unsharedOf(port),
   };
   return {
     port: wrapped,
     newTick: () => {
-      for (const shelf of callShelves(state)) shelf.clear();
+      for (const shelf of callShelves(state)) {
+        if (feed === undefined) shelf.clear();
+        else shelf.turn(feed.young);
+      }
+      if (feed === undefined) return;
+      state.shelves.heldIssue.retain(feed.young);
+      state.shelves.heldComments.retain(feed.young);
     },
     refreshHeld: refreshOf(state, port, options),
+    feedReport: () => feed?.report(),
     size: () => allShelves(state).reduce((sum, shelf) => sum + shelf.size(), 0),
   };
 }
