@@ -64,7 +64,33 @@ async function codeOf(target: Rig): Promise<number | undefined> {
   return result.kind === 'ok' ? result.value : undefined;
 }
 
-describe('supervisor: unit tests generated from this BDD description: Given a supervisor that starts the runner as a child, When the child ends with a code, a signal or a person stops the runner, Then the supervisor starts it again with a growing wait, or ends with the right code', () => {
+describe('supervisor: unit tests generated from this BDD description: Given a supervisor that starts the runner as a child, When the child ends with a code, a signal or a person stops the runner, Then the supervisor starts it again with a growing wait, or ends with the right code; When GitHub gave no answer at the start (77), Then it starts again with a wait of at most one minute, and a first start stays a first start (OUT-10, OUT-11)', () => {
+  it('[OUT-10] code 77 starts again also at the first start, and no wait is longer than a minute (valid)', () => {
+    expect(
+      nextStep(endOf(77), { restart: 0, personStopped: false, backoffMs: 5000 }),
+    ).toStrictEqual({
+      kind: 'restart',
+      waitMs: 5000,
+      backoffMs: 10_000,
+    });
+    expect(
+      nextStep(endOf(77), { restart: 4, personStopped: false, backoffMs: 600_000 }),
+    ).toMatchObject({ waitMs: 60_000 });
+    expect(nextStep(endOf(77), { restart: 4, personStopped: true, backoffMs: 5000 })).toStrictEqual(
+      {
+        kind: 'end',
+        code: 77,
+      },
+    );
+  });
+
+  it('[OUT-11] a first start that meets an outage is started again as a first start (valid)', async () => {
+    const target = rig((_restart, now) => endOf(now < 20_000 ? 77 : 0));
+    expect(await codeOf(target)).toBe(0);
+    expect(new Set(target.starts)).toStrictEqual(new Set([0]));
+    expect(target.starts.length).toBeGreaterThan(1);
+  });
+
   it('[AD-SUP-01] exit 75 restarts after 2 s and the backoff goes back to 5 s (valid)', () => {
     expect(
       nextStep(endOf(75), { restart: 0, personStopped: false, backoffMs: 40_000 }),

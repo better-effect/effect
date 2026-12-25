@@ -33,6 +33,7 @@ export const EXIT = Object.freeze({
   locked: 5,
   selfUpdate: 75,
   resume: 76,
+  outage: 77,
   interrupted: 130,
 } as const);
 

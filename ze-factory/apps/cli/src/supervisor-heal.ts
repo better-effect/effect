@@ -76,12 +76,13 @@ function goodMsOf(last: ChildEnd, limits: Required<Limits>): number {
 }
 
 function isFast(last: ChildEnd, limits: Required<Limits>): boolean {
-  if (last.code === EXIT.resume) return false;
+  if (last.code === EXIT.resume || last.code === EXIT.outage) return false;
   const limit = last.code === EXIT.selfUpdate ? FAST_UPDATE_MS : limits.fastMs;
   return last.livedMs < Math.min(limit, limits.fastMs);
 }
 
 function account(state: HealState, last: ChildEnd, limits: Required<Limits>): void {
+  if (last.code === EXIT.outage) return;
   if (last.livedMs >= goodMsOf(last, limits) && state.startHead !== undefined) {
     state.lastGood = state.startHead;
     state.fails = 0;
