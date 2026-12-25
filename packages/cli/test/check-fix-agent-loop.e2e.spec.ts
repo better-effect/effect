@@ -315,6 +315,7 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
       line.includes('batch 1 stopped: no progress'),
     );
     const finding = outcome.lines.findIndex((line) => line.startsWith('src/f01.ts:'));
+    expect(stopped).toBeGreaterThanOrEqual(0);
     expect(finding).toBeGreaterThan(stopped);
   });
 
