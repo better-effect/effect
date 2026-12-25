@@ -178,18 +178,24 @@ export {
   GATE_EXECUTOR_KINDS,
   GATE_READ_PRIORITIES,
   GATE_POLL_MIN_SECONDS,
+  DEFAULT_MAX_LOCAL_WAIT_SECONDS,
 } from './gate-executor-config.ts';
 export type {
   GateExecutorConfig,
   GateExecutorKind,
   GateReadPriority,
 } from './gate-executor-config.ts';
+export { DEFAULT_TOOL_WORKER } from './tool-starts-config.ts';
+export type { ToolStartsConfig, ToolWorkerConfig } from './tool-starts-config.ts';
+export { DEFAULT_CPU_TARGET } from './cpu-target-config.ts';
+export type { CpuTargetConfig, CpuTimes } from './cpu-target-config.ts';
 export {
   DEFAULT_REQUEST_EXECUTOR,
   REQUEST_BRANCH_PREFIX,
   REQUEST_BRANCH_WORDS,
+  REQUEST_EXECUTOR_KINDS,
 } from './request-executor-config.ts';
-export type { RequestExecutorConfig } from './request-executor-config.ts';
+export type { RequestExecutorConfig, RequestExecutorKind } from './request-executor-config.ts';
 export { DEFAULT_CLEANUP } from './cleanup-config.ts';
 export type { CleanupConfig } from './cleanup-config.ts';
 export { DEFAULT_FINISH_TAIL } from './finish-tail-config.ts';

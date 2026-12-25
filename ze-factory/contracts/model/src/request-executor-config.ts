@@ -1,7 +1,14 @@
 import type { GateExecutorKind } from './gate-executor-config.ts';
 
+export type RequestExecutorKind = Exclude<GateExecutorKind, 'overflow'>;
+
+export const REQUEST_EXECUTOR_KINDS: readonly RequestExecutorKind[] = Object.freeze([
+  'local',
+  'ci',
+]);
+
 export interface RequestExecutorConfig {
-  readonly kind: GateExecutorKind;
+  readonly kind: RequestExecutorKind;
   readonly workflow: string;
   readonly maxRuns: number;
   readonly startSeconds: number;
