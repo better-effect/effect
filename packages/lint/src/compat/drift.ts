@@ -4,7 +4,8 @@ import type { CompatPiece } from './table.ts';
 
 export interface CompatDriftFinding {
   readonly row: string;
-  readonly part: 'generated-row' | 'rule' | 'preset' | 'doc-page';
+  readonly part: 'rule-name' | 'generated-row' | 'marker' | 'rule' | 'preset' | 'doc-page';
+  readonly message: string;
 }
 
 export interface CompatDriftInput {

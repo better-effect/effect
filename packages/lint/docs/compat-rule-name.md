@@ -1,6 +1,6 @@
 # CompatRuleName
 
-The name of a rule that is generated from one row of the compat table.
+The name of a rule that reports a kept Effect behaviour.
 
 ```dts
 export type CompatRuleName = 'no-legacy-sequential-concurrency' | 'no-legacy-airlock-no-retry' | 'no-legacy-build-not-retried' | 'no-legacy-fixed-window' | 'no-legacy-wire-tag' | 'no-legacy-tag-kind-codec' | 'no-legacy-unbounded-capacity' | 'no-legacy-unbounded-retry';

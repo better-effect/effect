@@ -137,6 +137,15 @@ describe('[compat-generate][DL-236] the compat table generates one rule row and 
     const start = generated.indexOf('export type CompatRuleName =');
     const union = generated.slice(start, generated.indexOf(';', start));
     expect(start).toBeGreaterThanOrEqual(0);
+    expect(generated).toContain(
+      [
+        '/**',
+        ' * The name of a rule that reports a kept Effect behaviour.',
+        ' * @see https://better-effect.dev/api/lint/CompatRuleName',
+        ' */',
+        'export type CompatRuleName =',
+      ].join('\n'),
+    );
     expect([...union.matchAll(/'([a-z0-9-]+)'/g)].map((match) => match[1])).toStrictEqual(RULE_IDS);
     expect(loadGenerated(generated)['markers']).toStrictEqual(
       Object.fromEntries(PIECES.map((entry) => [entry.ruleId, compatMarker(entry.id)])),

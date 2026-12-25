@@ -1,10 +1,12 @@
 import type { RuleFix, RuleNeeds } from './catalogue/row-types.ts';
+import type { CompatRuleName } from './compat/generated.ts';
 
 /**
  * The name of a rule that the plugin ships, without the plugin prefix.
  * @see https://better-effect.dev/api/lint/RuleName
  */
 export type RuleName =
+  | CompatRuleName
   | 'no-unsafe-transient'
   | 'core-mcwa-only'
   | 'explicit-return-type'

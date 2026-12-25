@@ -1,7 +1,7 @@
-import type { CatalogueRow } from '../catalogue.ts';
+import type { CatalogueRow } from '../catalogue/row-types.ts';
 
 /**
- * The name of a rule that is generated from one row of the compat table.
+ * The name of a rule that reports a kept Effect behaviour.
  * @see https://better-effect.dev/api/lint/CompatRuleName
  */
 export type CompatRuleName =

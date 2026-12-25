@@ -1,11 +1,12 @@
 import { describe, expect, it } from '@rstest/core';
+import { CATALOGUE } from '../../src/catalogue.ts';
 import { compatRule } from '../../src/compat/rule.ts';
 import { compatMarker, compatTable } from '../../src/compat/table.ts';
-import { configs, plugin, presets } from '../../src/presets.ts';
+import { OXLINT_PRESET_FILES, buildPresets, configs, plugin, presets } from '../../src/presets.ts';
 import type { FlatConfigEntry } from '../../src/presets.ts';
 import { rules } from '../../src/rules/index.ts';
 import { eslintMessages } from '../support/options.ts';
-import { fullId, oxlintJson } from '../support/preset-rows.ts';
+import { fullId, oxlintJSON } from '../support/preset-rows.ts';
 
 const FIRST = 'sequential-concurrency';
 const MESSAGE =
@@ -23,9 +24,8 @@ const markerOf = (piece: string): string => compatMarker(piece) ?? '';
 
 const docComment = (text: string): string => `/** ${text} */`;
 
-function reportsOf(piece: string, code: string) {
-  const ruleId = `no-legacy-${piece}`;
-  const rule = compatRule(ruleId, markerOf(piece));
+function reportsWith(ruleId: string, marker: string, code: string) {
+  const rule = compatRule(ruleId, marker);
   return eslintMessages({ [ruleId]: rule }, code, 'a.ts').map((found) => ({
     message: found.message,
     line: found.line,
@@ -34,14 +34,18 @@ function reportsOf(piece: string, code: string) {
   }));
 }
 
+const reportsOf = (piece: string, code: string) =>
+  reportsWith(`no-legacy-${piece}`, markerOf(piece), code);
+
 const flatRules = (entries: readonly FlatConfigEntry[]): Readonly<Record<string, unknown>> =>
   Object.fromEntries(entries.flatMap((entry) => Object.entries(entry.rules)));
 
 describe('[no-legacy][DL-236] one migrate rule per compat piece', () => {
-  it('[NLR-01] the rule of a piece reports a doc comment that holds its marker, at the comment', () => {
-    const comment = docComment(markerOf(FIRST));
-    expect(reportsOf(FIRST, `${comment}\nexport const limit = 1;\n`)).toStrictEqual([
-      { message: MESSAGE, line: 1, column: 1, endColumn: comment.length + 1 },
+  it('[NLR-01] the rule of a piece reports a doc comment that holds its marker, at the marker', () => {
+    const marker = markerOf(FIRST);
+    const column = '/** '.length + 1;
+    expect(reportsOf(FIRST, `${docComment(marker)}\nexport const limit = 1;\n`)).toStrictEqual([
+      { message: MESSAGE, line: 1, column, endColumn: column + marker.length },
     ]);
   });
 
@@ -76,7 +80,7 @@ describe('[no-legacy][DL-236] one migrate rule per compat piece', () => {
 
   it('[NLR-06] migrate-from-effect holds each generated rule at warn, in the flat config and the oxlint preset', () => {
     const flat = flatRules(configs['migrate-from-effect']);
-    const oxlint = oxlintJson('migrate-from-effect').rules;
+    const oxlint = oxlintJSON('migrate-from-effect').rules;
     for (const id of COMPAT_IDS) {
       expect(presets['migrate-from-effect'][fullId(id)], id).toBe('warn');
       expect(flat[fullId(id)], id).toBe('warn');
@@ -95,13 +99,52 @@ describe('[no-legacy][DL-236] one migrate rule per compat piece', () => {
         name,
       ).toStrictEqual([]);
     }
-    const shipped = Object.keys(oxlintJson('recommended').rules);
-    expect(ids.filter((id) => shipped.includes(id))).toStrictEqual([]);
+    for (const name of OXLINT_PRESET_FILES.filter((file) => file !== 'migrate-from-effect')) {
+      const shipped = Object.keys(oxlintJSON(name).rules);
+      expect(
+        ids.filter((id) => shipped.includes(id)),
+        name,
+      ).toStrictEqual([]);
+    }
   });
 
   it('[NLR-08] [regression] the hand-written rows keep their level in migrate-from-effect', () => {
     for (const id of ['race-semantics', 'no-effect-import', 'migrate-imports']) {
       expect(presets['migrate-from-effect'][fullId(id)], id).toBe('error');
     }
+  });
+
+  it('[NLR-09] two markers of the piece in one comment are reported each on its own line', () => {
+    const code = [
+      '/**',
+      ` * ${markerOf(FIRST)}`,
+      ` * ${markerOf('wire-tag')}`,
+      ` * ${markerOf(FIRST)}`,
+      ' */',
+      'export const limit = 1;',
+      '',
+    ].join('\n');
+    expect(reportsOf(FIRST, code).map((found) => found.line)).toStrictEqual([2, 4]);
+  });
+
+  it('[NLR-10] a compat row and a copy of it stay at warn, and a hand-written row is raised to error', () => {
+    const compatRows = CATALOGUE.filter((entry) => COMPAT_IDS.includes(entry.id));
+    expect(compatRows.map((entry) => entry.id)).toStrictEqual(COMPAT_IDS);
+    for (const entry of compatRows) {
+      for (const given of [entry, { ...entry }]) {
+        expect(buildPresets([given])['migrate-from-effect'][fullId(entry.id)], entry.id).toBe(
+          'warn',
+        );
+      }
+    }
+    const race = CATALOGUE.filter((entry) => entry.id === 'race-semantics');
+    for (const given of [race, race.map((entry) => ({ ...entry }))]) {
+      expect(buildPresets(given)['migrate-from-effect'][fullId('race-semantics')]).toBe('error');
+    }
+  });
+
+  it('[NLR-11] a rule with an empty marker ends and reports nothing', () => {
+    const code = '// an ordinary comment\nexport const limit = 1;\n';
+    expect(reportsWith('no-legacy-wire-tag', '', code)).toStrictEqual([]);
   });
 });
