@@ -25,7 +25,7 @@ const valid: ValidCase[] = [
     filename: FILE,
   },
   {
-    name: '[ICB-06] [regression] a const base from another function is not read',
+    name: '[ICB-06] [regression] a const base made by a function other than NamedError is not read',
     code: lines(
       IMPORT,
       'declare const makeBase: (tag: string) => new () => object;',

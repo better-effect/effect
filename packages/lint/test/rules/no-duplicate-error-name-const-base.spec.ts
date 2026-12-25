@@ -20,7 +20,7 @@ const valid: ValidCase[] = [
     filename: FILE,
   },
   {
-    name: '[DCB-07] [regression] a const base from another function is not read',
+    name: '[DCB-07] [regression] a const base made by a function other than NamedError is not read',
     code: lines(
       IMPORT,
       'declare const makeBase: (tag: string) => new () => object;',
