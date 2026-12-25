@@ -178,6 +178,7 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 - With each limit at 0 the order of the pick list does the work of the limits. A line with an open PR comes before all new work, at any priority. So a slot takes new work only when it can take no line with an open PR.
 - These things bound the count of open PRs with no limit: the order, the number of slots, the queue of the heavy commands, the budget of GitHub calls and the size limit of one PR. No number stops the count. It can grow while the open PRs wait for a person, for a check or for a reviewer of another vendor.
 - Between two lines with an open PR the pick order compares the priority before the stage. So a green of P1 comes before a merge of P2. `latestFirst` true changes that: the lines with an open PR go by stage alone, the stage closest to done first, and the new work keeps its own order behind them. It works only below `maxOpenPrs` or with that limit off. The code default is false, and the repo file sets true.
+- `startedFirst` true finishes started work before new work: see the next section.
 - The count of open PRs is every open PR of the repository on the board of the tick, plus each issue in red that has a claim ref and no PR. So the PRs and the red claims of other machines count too.
 - At `maxOpenPrs` a line of plan, plan review or red on an issue with no PR is skipped with the code `flow-limit`, in the first pass and in the pass of the held lines. The other lines go in the order of the latest stage first.
 - At `softOpenPrs` such a line goes to the held lines.
@@ -190,6 +191,28 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 - A stop by a limit is never kept as a refusal. When the count falls, the next pick of the slot can take the line.
 - The ahead pass and the dry run use the same check.
 - The rule of the blocking issue holds for each link of a chain. When an issue blocks a second issue, and the second blocks an issue with an open PR, both have a count above 0, so neither is stopped.
+
+## Started work before new work
+
+- The key `flow.startedFirst` puts the started items of the pick list before the items that nobody touched. It changes the order only. It holds no line, stops no line and counts nothing against a limit. The code default is false, and the repo file sets true. The code is `startedOrder` in `ze-factory/support/pick/src/choose-started.ts`.
+- Each line has a progress:
+  - `returned`: the item came back to its author stage. The item already has the marker with which that stage hands off: PLAN READY in plan, RED READY in red, GREEN READY in green. A review asked for changes, a check failed, a green disputed a test, or a later stage found a gap in the plan.
+  - `started`: the item has an open PR, or it is in any stage after plan, or it is in plan with a claim or released marker. A run that was stopped or recovered leaves such a marker.
+  - `fresh`: the item is in plan and has none of these.
+- The order of a slot is then:
+  1. Its own claim, the lines of `--first` and the roots of a told stall.
+  2. The lines with an open PR. A returned line comes first. With `latestFirst` the stage closest to done follows.
+  3. The lines with no PR and the priority hotfix or P0, also a fresh one.
+  4. The returned lines with no PR, the stage closest to done first.
+  5. The started lines with no PR, the stage closest to done first.
+  6. The fresh lines.
+- Two lines that are equal in this order keep the order of the pick keys: priority, stage, blocking, age.
+- A slot that can take no started line takes a fresh one in the same pick. So no slot stays idle because of this key.
+- The order is made before the list is cut into pages. So a returned P3 plan behind hundreds of fresh P1 plans is on the first page.
+- The board holds the count of the comments of each issue. A plan with no comment is fresh and costs no read. The comments of each other plan, red and green are read once and kept until the issue changes, `claimWalk.warmWidth` at a time. A plan counts as fresh when its comments cannot be read, or when the kept board row has no count yet. The next full read of the board, at most an hour later, gives the count.
+- Only the marker of a trusted author counts.
+- The ahead pass and the dry run use the same order. The pick tool on the command line does not.
+- The proofs are SFP-01 to SFP-08 and SFT-01 to SFT-07.
 
 ## A stall at the limit of open PRs
 
@@ -235,6 +258,8 @@ The pick tool sorts held lines last, but its lines do not say which line is held
     - `an author marker names no worker`: an old marker has no worker id, so the runner cannot tell who may review. A person adds the worker id to that comment.
   - `merged` counts the PRs that left the board since the last event and that GitHub calls merged. It costs one read for each PR that left. A restart of the runner starts this count again, so merges during a restart are not in it.
 - `new-work-started` comes when a slot claims a plan, a plan review or a red with no PR. `missed` counts the lines with a PR behind the claimed line that the slot could take. It must be 0, because the pick order puts each line with a PR first. `unblocks` is true when the claimed issue is an open blocker of a line with a PR. `reasons` says why the pick tool did not list the other lines with a PR for this slot: `Stage outside worker profile` means that only another profile can take them.
+  - With `flow.startedFirst` the event also holds `progress`, the progress of the claimed item. `startedLeft` counts the started lines with no PR behind a fresh claimed line that the slot could take, and `startedLeftIssues` names the first 20. It must be 0, unless `jumped` or `unblocks` is true. `jumped` is true for a P0, a hotfix, a line of `--first` and a root of a stall.
+  - `startedWaiting` counts the started items with no PR, in the stages of this slot, that the pick tool did not list for it. `startedReasons` counts the reasons.
 
 ## WIP limits: an invalid limit
 
