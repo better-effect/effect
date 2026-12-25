@@ -39,6 +39,12 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
   },
   {
     packageName: 'kernel',
+    exportName: 'runMain',
+    field: 'deps, exitCode, exitTimeout, onShutdown, report, signals',
+    provedIn: 'packages/kernel/test/run-main-options.spec.ts',
+  },
+  {
+    packageName: 'kernel',
     exportName: 'scope',
     field: 'onExit',
     provedIn: 'packages/kernel/test/options-read-once.spec.ts',
@@ -54,6 +60,12 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
     exportName: 'fakeClock',
     field: 'now',
     provedIn: 'packages/kernel/test/options-read-once.spec.ts',
+  },
+  {
+    packageName: 'test',
+    exportName: 'fakeIds',
+    field: 'seed',
+    provedIn: 'packages/test/test/fake-ids.spec.ts',
   },
   {
     packageName: 'wire',
