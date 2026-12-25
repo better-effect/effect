@@ -3,6 +3,7 @@ import type { Policy } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { exponential, jitter, maxElapsed, retry } from '../src/index.ts';
 import { expectType, typeOnly } from './support/expect-type.ts';
+import { throwNow } from './support/ops.ts';
 import { fail, type Fail } from './support/retry.ts';
 
 function clock() {
@@ -38,12 +39,13 @@ describe('schedule/policy retry integration', () => {
 
     runs = 0;
     const second = clock();
-    await run(
+    const jittered = await run(
       retry(alwaysFails, { times: 3, policy: jitter(exponential({ base: 100 })) }),
       {},
       { clock: second.clock, random: () => 0.5 },
     );
     expect(second.sleeps).toEqual([50, 100, 200]);
+    expect(jittered).toEqual({ kind: 'failure', error: fail(4) });
   });
 
   it('[SPOL-09] elapsed policy stops after its inclusive limit [B-Schedule-coreconc03-06]', async () => {
@@ -64,12 +66,13 @@ describe('schedule/policy retry integration', () => {
 
     runs = 0;
     const limited = clock();
-    await run(
+    const limitedOutcome = await run(
       retry(alwaysFails, { times: 1, policy: maxElapsed(() => 500, 1000) }),
       {},
       { clock: limited.clock },
     );
     expect(runs).toBe(2);
+    expect(limitedOutcome).toEqual({ kind: 'failure', error: fail(2) });
   });
 
   it('[SPOL-10] a throwing wrapped policy remains a defect with its thrown value', async () => {
@@ -77,10 +80,10 @@ describe('schedule/policy retry integration', () => {
     const target = op<{ errors: Fail }>('target')((ctx) => ctx.fail(fail(1)));
     for (const policy of [
       jitter(() => {
-        throw boom;
+        return throwNow(boom);
       }),
       maxElapsed(() => {
-        throw boom;
+        return throwNow(boom);
       }, 100),
     ]) {
       const outcome = await run(retry(target, { times: 3, policy }));
