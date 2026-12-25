@@ -6,17 +6,21 @@ import type { Linter, Scope, SourceCode } from 'eslint';
 import { parser } from 'typescript-eslint';
 import { listSourceFiles } from '../project.ts';
 import type { CheckFinding } from '../types.ts';
-import type { FixContext, FixSite } from './fix.ts';
+import type { FileEdit, FixContext, FixSite } from './fix.ts';
 import { isInScope } from './fix-agent-scope.ts';
 
 export const REQUIRE_AWAIT_RULE = '@typescript-eslint/require-await';
 
 export const AIRLOCK_RULE = '@better-effect/airlock-at-edges';
 
+export const EMPTY_ASSERTION_RULE = '@typescript-eslint/consistent-type-assertions';
+
 export const TEST_FILE_PATTERNS: readonly string[] = Object.freeze([
   '**/{test,tests,__tests__}/**/*.{ts,tsx,mts,cts}',
   '**/*.{spec,test}.{ts,tsx,mts,cts}',
 ]);
+
+export const SOURCE_FILE_PATTERNS: readonly string[] = Object.freeze(['**/*.{ts,tsx,mts,cts}']);
 
 export const MECHANICAL_LABEL = 'mechanical (allow-list)';
 
@@ -40,6 +44,20 @@ export const LEFT_CLASSIFY_SHAPE =
 export const LEFT_HELPER_UNREACHABLE =
   '`classifyingAirlock` is not reachable from this package: add `{ "path": "../kernel/tsconfig.spec.json" }` to `references` of `tsconfig.spec.json`';
 
+export const LEFT_EMPTY_MUTABLE =
+  'the array type is mutable, so one shared constant is unsafe: declare const <name>: <type> = [] where the value is used, and use the name';
+
+export const LEFT_EMPTY_POSITION =
+  'the assertion is not a variable initializer or an object property: declare const <name>: <type> = [] before the statement, and use the name';
+
+export const LEFT_EMPTY_UNSAFE_HOIST =
+  'a named constant before the statement is not safe here (function boundary, name in use, no block, case clause, super call, shared line or comment): declare it by hand';
+
+export const LEFT_EMPTY_NOT_ARRAY_TYPE =
+  'the type is not an array type: use a typed constant, or change the type by hand';
+
+const BYTE_ORDER_MARK = '\uFEFF';
+
 const TEST_DIRECTORIES: readonly string[] = Object.freeze(['test', 'tests', '__tests__']);
 
 const TEST_SOURCE_FILE = Object.freeze(/\.(?:ts|tsx|mts|cts)$/u);
@@ -59,10 +77,17 @@ export interface TextEdit {
   readonly text: string;
 }
 
+export interface FixPlanRecord<Plan> {
+  readonly line: number;
+  readonly column: number;
+  readonly plan: Plan;
+}
+
 export interface SiteLinter {
   readonly plugins: NonNullable<Linter.Config['plugins']>;
   readonly rules: Linter.RulesRecord;
   readonly typed: boolean;
+  readonly files?: readonly string[];
 }
 
 export function resolveVariable(scope: Scope.Scope, name: string): Scope.Variable | undefined {
@@ -100,6 +125,12 @@ export const testFilesOf = (context: FixContext): Op<readonly string[]> =>
     return files.filter((file) => isTestFile(file) && isInScope(file, context.scope));
   });
 
+export const sourceFilesOf = (context: FixContext): Op<readonly string[]> =>
+  op('sourceFilesOf')(async (ctx): Promise<readonly string[]> => {
+    const files = await ctx.use(listSourceFiles(context.cwd, context.ports));
+    return files.filter((file) => isInScope(file, context.scope));
+  });
+
 export function applyEdits(text: string, edits: readonly TextEdit[]): string {
   const ordered = [...edits].toSorted((a, b) =>
     a.start === b.start ? b.end - a.end : b.start - a.start,
@@ -121,7 +152,7 @@ export function siteLinter(cwd: string, setup: SiteLinter): ESLint {
       { ignores: [...SITE_IGNORES] },
       { linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: 'off' } },
       {
-        files: [...TEST_FILE_PATTERNS],
+        files: [...(setup.files ?? TEST_FILE_PATTERNS)],
         plugins: setup.plugins,
         rules: setup.rules,
         languageOptions: { parser, parserOptions },
@@ -140,6 +171,36 @@ export async function lintSiteFile(
   return result === undefined || result.messages.some((message) => message.fatal === true)
     ? []
     : result.messages;
+}
+
+export async function editFileOf<Plan>(
+  context: FixContext,
+  eslint: ESLint,
+  records: FixPlanRecord<Plan>[],
+  file: string,
+  rule: string,
+  planFor: (
+    records: readonly FixPlanRecord<Plan>[],
+    message: { readonly line: number; readonly column: number },
+  ) => Plan | undefined,
+  siteOf: (file: string, line: number, plan: Plan) => FixSite,
+  editsOf: (plan: Plan) => readonly TextEdit[],
+): Promise<FileEdit | undefined> {
+  const source = await context.read(file);
+  if (source === undefined) return undefined;
+  const mark = source.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK : '';
+  const text = source.slice(mark.length);
+  records.length = 0;
+  const messages = await lintSiteFile(eslint, context.cwd, file, text);
+  const edits: TextEdit[] = [];
+  for (const message of messages) {
+    if (message.ruleId !== rule) continue;
+    const plan = planFor(records, message);
+    if (plan === undefined) continue;
+    context.site(siteOf(file, message.line, plan));
+    edits.push(...editsOf(plan));
+  }
+  return edits.length === 0 ? undefined : { file, text: `${mark}${applyEdits(text, edits)}` };
 }
 
 export function hasCommentIn(sourceCode: SourceCode, start: number, end: number): boolean {

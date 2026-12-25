@@ -15,7 +15,7 @@ function messageOf(patch: Record<string, unknown>): string | undefined {
   return found.kind === 'failure' ? found.error.message : undefined;
 }
 
-describe('config key claimWalk: unit tests generated from this BDD description: Given the text of a config file with or without the key claimWalk, When the start decodes the config, Then a missing key leaves the field out, an empty section gives 40 fresh reads, a whole number from 1 is kept (CCWK-01, CCWK-02); a section that is no object names claimWalk and any other value names claimWalk.freshReads (CCWK-03, CCWK-04); and the file of the repository holds the default (CCWK-05)', () => {
+describe('config key claimWalk: unit tests generated from this BDD description: Given the text of a config file with or without the key claimWalk, When the start decodes the config, Then a missing key leaves the field out, an empty section gives 40 fresh reads, a whole number from 1 is kept (CCWK-01, CCWK-02); a section that is no object names claimWalk and any other value names claimWalk.freshReads (CCWK-03, CCWK-04); and the file of the repository holds the default and a queue wait of 5 minutes (CCWK-05); and queueWaitMinutes is kept from 0 and any other value is named (CCWK-06, CCWK-07)', () => {
   it('[CCWK-01] a config with no claimWalk key has no field, and an empty section gives the default (valid)', () => {
     expect(walkOf({})).toBeUndefined();
     expect(walkOf({ claimWalk: {} })).toStrictEqual({ freshReads: 40 });
@@ -42,11 +42,33 @@ describe('config key claimWalk: unit tests generated from this BDD description: 
     }
   });
 
-  it('[CCWK-05] the repository config holds 40 fresh reads (exceptional)', () => {
+  it('[CCWK-05] the repository config holds 40 fresh reads and a queue wait of 5 minutes (exceptional)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind === 'ok' ? found.value.claimWalk : undefined).toStrictEqual({
       freshReads: 40,
+      queueWaitMinutes: 5,
     });
+  });
+
+  it('[CCWK-06] a queue wait of 0 or more minutes is kept, and a missing one stays out (valid)', () => {
+    for (const queueWaitMinutes of [0, 5, 60]) {
+      expect(walkOf({ claimWalk: { queueWaitMinutes } })).toStrictEqual({
+        freshReads: 40,
+        queueWaitMinutes,
+      });
+    }
+    expect(walkOf({ claimWalk: { freshReads: 3 } })).toStrictEqual({ freshReads: 3 });
+  });
+
+  it('[CCWK-07] a queue wait that is no whole number from 0 is refused, and two wrong values are both named (invalid)', () => {
+    for (const queueWaitMinutes of [-1, 1.5, '5', null, []]) {
+      expect(messageOf({ claimWalk: { queueWaitMinutes } })).toBe(
+        'the config file has no valid claimWalk.queueWaitMinutes',
+      );
+    }
+    expect(messageOf({ claimWalk: { freshReads: 0, queueWaitMinutes: -1 } })).toBe(
+      'the config file has no valid claimWalk.freshReads, claimWalk.queueWaitMinutes',
+    );
   });
 });

@@ -36,14 +36,22 @@ import type {
 import { namesIn } from './cli-config-names.ts';
 import { localGatesOf } from './cli-config-gates.ts';
 import { followWindowIn } from './cli-config-follow.ts';
+import { prepareWidthIn } from './cli-config-prepare-width.ts';
+import { cloneCareIn } from './cli-config-clone-care.ts';
 import { intakeConfigOf } from './cli-config-intake.ts';
 import { warmStartIn } from './cli-config-warm.ts';
 import { profilesIn } from './cli-config-profiles.ts';
 import { detachedJobsIn } from './cli-config-detached.ts';
 import { claimWalkIn } from './cli-config-claim-walk.ts';
+import { finishPoolIn } from './cli-config-finish.ts';
+import { gateExecutorIn } from './cli-config-gate-executor.ts';
+import { faultsIn } from './cli-config-faults.ts';
+import { cleanupIn } from './cli-config-cleanup.ts';
 import { finishTailIn } from './cli-config-tail.ts';
+import { gateReuseIn } from './cli-config-gate-reuse.ts';
 import { generatorsIn } from './cli-config-generators.ts';
 import { prepareAheadIn } from './cli-config-ahead.ts';
+import { roomPoolIn } from './cli-config-pool.ts';
 import { startChecksIn } from './cli-config-start-checks.ts';
 import { flowIn } from './cli-config-flow.ts';
 import { orderSpeedIn } from './cli-config-order-speed.ts';
@@ -110,6 +118,7 @@ function heavyQueueOf(root: unknown, problems: string[]): HeavyQueueConfig {
     loadLimit: loadLimit ?? fallback.loadLimit,
     staggerSeconds: stagger ?? fallback.staggerSeconds,
     ...followWindowIn(found, problems),
+    ...prepareWidthIn(found, problems),
   };
 }
 
@@ -242,7 +251,9 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     selfPaths: list(root, 'selfPaths'),
     heavyQueue: heavyQueueOf(root, problems),
     ...localGatesOf(root, problems),
+    ...gateExecutorIn(root, problems),
     ...generatorsIn(root, problems),
+    ...gateReuseIn(root, problems),
     healMainClone: healOf(root, problems),
     sandboxWorkOrders: sandboxOf(root, problems),
     permissionPrompts: permissionPromptsOf(root, problems),
@@ -251,9 +262,14 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     decide: decideOf(root, problems),
     ...claimWalkIn(root, problems),
     ...finishTailIn(root, problems),
+    ...finishPoolIn(root, problems),
+    ...faultsIn(root, problems),
+    ...cleanupIn(root, problems),
     ...detachedJobsIn(root, problems),
     intake: intakeConfigOf(root, problems),
+    ...cloneCareIn(root, problems),
     ...prepareAheadIn(root, problems),
+    ...roomPoolIn(root, problems),
     ...startChecksIn(root, problems),
     ...orderSpeedIn(root, problems),
     ...flowIn(root, problems),
