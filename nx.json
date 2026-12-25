@@ -102,6 +102,7 @@
         "{workspaceRoot}/tools/scripts/api-report-error.ts",
         "{workspaceRoot}/tools/scripts/api-report-settings.ts",
         "{workspaceRoot}/tools/scripts/airlocks/api-report-io.ts",
+        "{workspaceRoot}/tools/scripts/changed-lint-public.ts",
         "{workspaceRoot}/packages/tools/io/src/**/*",
         "{workspaceRoot}/pnpm-lock.yaml"
       ]
