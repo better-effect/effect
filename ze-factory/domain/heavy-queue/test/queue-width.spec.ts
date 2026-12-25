@@ -1,0 +1,188 @@
+import { describe, expect, it } from '@rstest/core';
+import { fakeClock, op, panic, run } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { fakeLog } from '@better-effect/zf-testkit';
+import { memoryLanes } from '../src/memory-lanes.ts';
+import { heavyQueue } from '../src/queue.ts';
+import type { HeavyRequest } from '../src/queue-state.ts';
+import { LOAD_RENEW_MS, shortWidthOf } from '../src/queue-width.ts';
+
+const RULE = { cores: 16, loadPerCore: 1.5, minFreeMemoryPercent: 10, floor: 5 };
+const CALM = { running: 0, young: 0, others: 0, load: 0.5, freeMemory: 0.6 };
+const JOB_MS = 60_000;
+const NEVER = (): boolean => false;
+
+interface Host {
+  readonly load?: () => number;
+  readonly freeMemory?: () => number;
+  readonly cores?: number;
+  readonly fixed?: boolean;
+}
+
+function rigOf(host: Host) {
+  const { fixed, ...facts } = host;
+  const clock = fakeClock();
+  const log = fakeLog();
+  const queue = heavyQueue(
+    {
+      clock,
+      log,
+      lanes: memoryLanes(3),
+      shortLanes: memoryLanes(16),
+      pid: 1,
+      home: '/h',
+      ...facts,
+    },
+    {
+      width: 3,
+      shortWidth: 2,
+      longGates: ['lint-types'],
+      slowWaitMs: 600_000,
+      pollMs: 500,
+      beatMs: 1e9,
+      ...(fixed === true ? {} : { shortByCores: { loadPerCore: 1.5, minFreeMemoryPercent: 10 } }),
+    },
+  );
+  const work = (ms: number): Op<void> =>
+    op('work')(async () => {
+      await clock.sleep(ms);
+    });
+  const started = (): readonly string[] =>
+    log.events.filter(({ event }) => event === 'heavy-started').map(({ slot }) => slot ?? '');
+  const ask = async (request: HeavyRequest, ms = JOB_MS) =>
+    run(queue.run(request, NEVER, work(ms)));
+  return { clock, log, ask, started };
+}
+
+function requestOf(slot: string, more: Partial<HeavyRequest> = {}): HeavyRequest {
+  return { kind: 'request', slot, issue: 7, label: 'rstest', follows: true, ...more };
+}
+
+async function drained(
+  clock: ReturnType<typeof fakeClock>,
+  jobs: readonly Promise<unknown>[],
+): Promise<void> {
+  for (let at = 0; at < 200; at += 1) await clock.advance(JOB_MS / 10);
+  await Promise.all(jobs);
+}
+
+describe('the width of the short group: unit tests generated from this BDD description: Given a queue that knows the cores, the load average and the free memory of the machine, When short jobs wait, Then a calm machine gives each core that no long and no prepare job holds a short lane, a load at the bound keeps the fixed width, the load that is left bounds the new jobs and a job younger than the renewal of the load average counts against it, little free memory leaves one lane, a reading that fails and a host without cores keep the fixed width, jobs of one answer run beside each other but never before the first job of another slot, and a request goes before the upkeep and before the background work (HVQ-140 to HVQ-150)', () => {
+  it('[HVQ-140] a calm machine gives the cores that no other job holds (valid)', () => {
+    expect(shortWidthOf(RULE, CALM)).toBe(16);
+    expect(shortWidthOf(RULE, { ...CALM, others: 6 })).toBe(10);
+  });
+
+  it('[HVQ-141] a load at or over the bound keeps the fixed width, also when more jobs run already (invalid)', () => {
+    for (const load of [1.5, 3]) {
+      expect(shortWidthOf(RULE, { ...CALM, load })).toBe(5);
+      expect(shortWidthOf(RULE, { ...CALM, load, running: 9 })).toBe(9);
+    }
+  });
+
+  it('[HVQ-142] below the bound the load that is left is the number of new jobs, less the jobs that the load average does not show yet (valid)', () => {
+    const near = { ...CALM, load: 1.25, running: 6 };
+    expect(shortWidthOf(RULE, near)).toBe(10);
+    expect(shortWidthOf(RULE, { ...near, young: 3 })).toBe(7);
+    expect(shortWidthOf(RULE, { ...near, young: 9 })).toBe(6);
+  });
+
+  it('[HVQ-143] little free memory leaves one lane, whatever the load (exceptional)', () => {
+    expect(shortWidthOf(RULE, { ...CALM, freeMemory: 0.09 })).toBe(1);
+    expect(shortWidthOf(RULE, { ...CALM, freeMemory: 0.1 })).toBe(16);
+  });
+
+  it('[HVQ-144] a load that is no number and more other jobs than cores keep the fixed width (exceptional)', () => {
+    expect(shortWidthOf(RULE, { ...CALM, load: Number.NaN })).toBe(5);
+    expect(shortWidthOf(RULE, { ...CALM, others: 40 })).toBe(5);
+  });
+
+  it('[HVQ-145] twelve slots start within one poll on a calm machine, and with no key the fixed width of two holds (valid, invalid)', async () => {
+    for (const [fixed, count] of [
+      [false, 12],
+      [true, 2],
+    ] as const) {
+      const { clock, ask, started } = rigOf({ cores: 16, load: () => 0.2, fixed });
+      const jobs = Array.from({ length: 12 }, async (_, at) => ask(requestOf(`s${String(at)}`)));
+      await clock.advance(0);
+      await clock.advance(500);
+      expect(started()).toHaveLength(count);
+      await drained(clock, jobs);
+      expect(started()).toHaveLength(12);
+    }
+  });
+
+  it('[HVQ-146] jobs that just started hold back the next ones until the load average is renewed (valid)', async () => {
+    const { clock, ask, started } = rigOf({ cores: 16, load: () => 1.25 });
+    const jobs = Array.from({ length: 12 }, async (_, at) => ask(requestOf(`s${String(at)}`)));
+    await clock.advance(0);
+    const first = started().length;
+    expect(first).toBeLessThanOrEqual(4);
+    await clock.advance(LOAD_RENEW_MS);
+    await clock.advance(500);
+    expect(started().length).toBeGreaterThan(first);
+    await drained(clock, jobs);
+  });
+
+  it('[HVQ-147] a load that cannot be read and a host that does not know its cores keep the fixed width (exceptional)', async () => {
+    for (const host of [
+      { cores: 16, load: () => panic(new Error('no load')) },
+      { load: () => 0.1 },
+      { cores: 16 },
+    ]) {
+      const { clock, ask, started } = rigOf(host);
+      const jobs = Array.from({ length: 5 }, async (_, at) => ask(requestOf(`s${String(at)}`)));
+      await clock.advance(0);
+      expect(started()).toHaveLength(2);
+      await drained(clock, jobs);
+    }
+  });
+
+  it('[HVQ-148] the jobs of one answer run beside each other, and with no flag a slot runs one job at a time (valid, invalid)', async () => {
+    for (const [beside, count] of [
+      [true, 4],
+      [false, 1],
+    ] as const) {
+      const { clock, ask, started } = rigOf({ cores: 16, load: () => 0.2 });
+      const jobs = Array.from({ length: 4 }, async () => ask(requestOf('one', { beside })));
+      await clock.advance(0);
+      await clock.advance(500);
+      expect(started()).toHaveLength(count);
+      await drained(clock, jobs);
+    }
+  });
+
+  it('[HVQ-149] the first job of another slot goes before the second job of a slot, also when it came later (valid)', async () => {
+    const { clock, ask, started } = rigOf({ fixed: true });
+    const blocker = ask(requestOf('blocker'), 1000);
+    const other = ask(requestOf('blocker-2'), 1000);
+    await clock.advance(0);
+    const jobs = [
+      ask(requestOf('many', { beside: true })),
+      ask(requestOf('many', { beside: true })),
+      ask(requestOf('late')),
+    ];
+    await clock.advance(1000);
+    await clock.advance(1000);
+    expect(started().slice(2)).toStrictEqual(['many', 'late']);
+    await drained(clock, [blocker, other, ...jobs]);
+  });
+
+  it('[HVQ-150] a request goes before the upkeep and the background work that came earlier, and a stagger of the long group never holds it (valid)', async () => {
+    const { clock, log, ask, started } = rigOf({ fixed: true });
+    const blockers = [ask(requestOf('a'), 1000), ask(requestOf('b'), 1000)];
+    const long = ask({ kind: 'gate', slot: 'long', issue: 7, label: 'lint', gate: 'lint-types' });
+    await clock.advance(0);
+    const jobs = [
+      ask({ kind: 'upkeep', slot: 'upkeep', issue: 7, label: 'format' }),
+      ask({ kind: 'prepare', slot: 'pool', issue: 0, label: 'install', background: true }),
+      ask(requestOf('r1')),
+      ask(requestOf('r2')),
+    ];
+    await clock.advance(1000);
+    await clock.advance(1000);
+    expect(started().filter((slot) => slot.startsWith('r'))).toStrictEqual(['r1', 'r2']);
+    expect(started()).not.toContain('upkeep');
+    expect(log.events.filter(({ event }) => event === 'heavy-held')).toStrictEqual([]);
+    await drained(clock, [...blockers, long, ...jobs]);
+  });
+});

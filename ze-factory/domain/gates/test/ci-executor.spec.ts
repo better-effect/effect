@@ -42,7 +42,7 @@ function pushesOf(bench: ReturnType<typeof ciBench>): number {
   return bench.git.calls.filter((call) => call.method === 'pushSha').length;
 }
 
-describe('the CI executor of a gate: unit tests generated from this BDD description: Given a gate that the config sends to CI, When no run exists for the head, Then the runner pushes the head to a gate branch, waits for the step of the gate and passes with it, and a second gate of the head starts no second run (CIX-01, CIX-02), a failed step gives its own part of the log (CIX-03), and a run that PR CI made for the head is used and nothing is pushed (CIX-04); When a run is of another sha, repository, event, workflow or branch, Then it is refused (CIX-05, CIX-06); When no run starts, the run is late, the step is skipped or cancelled, or the PR step failed, Then the answer is a fallback with its cause (CIX-07 to CIX-10); When the branch changes .github, holds no workflow, cannot be pushed or the tracker refuses a read, Then the answer is a fallback (CIX-11 to CIX-13); When a gate is not listed or the run is stopped, Then CI is not asked or no longer awaited (CIX-14, CIX-15); When the round ends, Then only a branch that this runner pushed is deleted (CIX-16); When an older gate branch of the item refuses the push, Then it is deleted and the head is pushed once more (CIX-17)', () => {
+describe('the CI executor of a gate: unit tests generated from this BDD description: Given a gate that the config sends to CI, When no run exists for the head, Then the runner pushes the head to a gate branch, waits for the step of the gate and passes with it, and a second gate of the head starts no second run (CIX-01, CIX-02), a failed step gives its own part of the log (CIX-03), and a run that PR CI made for the head is used and nothing is pushed (CIX-04); When a run is of another sha, repository, event, workflow or branch, Then it is refused (CIX-05, CIX-06); When no run starts, the run is late, the step is skipped or cancelled, or the PR step failed, Then the answer is a fallback with its cause (CIX-07 to CIX-10); When the branch changes .github, holds no workflow, cannot be pushed or the tracker refuses a read, Then the answer is a fallback (CIX-11 to CIX-13); When a gate is not listed or the run is stopped, Then CI is not asked or no longer awaited (CIX-14, CIX-15); When the round ends, Then only a branch that this runner pushed is deleted (CIX-16); When an older gate branch of the item refuses the push, Then it is deleted and the head is pushed once more (CIX-17); When two gates of one item ask at the same time, Then they share one push (CIX-18)', () => {
   it('[CIX-01] a passing step of the started run is a pass with code 0, and the log is not read (valid)', async () => {
     const { bench, answer } = await answered({
       runs: [[], [], [runRow()]],
@@ -271,5 +271,22 @@ describe('the CI executor of a gate: unit tests generated from this BDD descript
       why: 'the gate branch was not pushed: remote-moved',
     });
     expect(pushesOf(twice.bench)).toBe(2);
+  });
+
+  it('[CIX-18] two gates of one item that ask at the same time share one push and one run (valid)', async () => {
+    const bench = ciBench({
+      config: { ciGates: ['lint-types', 'vocabulary'] },
+      runs: [[], [], [runRow()]],
+      jobs: [[jobRow([stepRow(STEP), stepRow('Runner gate vocabulary')])]],
+    });
+    const both = await Promise.all([
+      asked(bench),
+      asked(bench, { gate: 'vocabulary', step: 'vocabulary' }),
+    ]);
+    expect(both).toMatchObject([
+      { kind: 'ran', code: 0, runId: 41 },
+      { kind: 'ran', code: 0, runId: 41 },
+    ]);
+    expect(pushesOf(bench)).toBe(1);
   });
 });

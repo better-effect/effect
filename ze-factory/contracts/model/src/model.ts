@@ -91,7 +91,7 @@ export type AgentStatus = 'idle' | 'working' | 'blocked' | 'done' | 'error' | 'u
 export type { Independence } from './independence.ts';
 export type FailureClass = (typeof FAILURE_CLASSES)[number];
 export type RetryBudget = Readonly<Record<FailureClass, number>>;
-export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5 | 75 | 76 | 130;
+export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5 | 75 | 76 | 77 | 78 | 130;
 
 const MILLISECONDS: Readonly<RegExp> = Object.freeze(/\.\d{3}Z$/u);
 
@@ -419,6 +419,8 @@ export interface HostInfo {
   readonly hostName: string;
   readonly userHome: string;
   readonly load?: () => number;
+  readonly cores?: number;
+  readonly freeMemory?: () => number;
 }
 export interface Limits {
   readonly lease: number;

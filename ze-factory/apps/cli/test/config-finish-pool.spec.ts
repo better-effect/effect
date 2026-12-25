@@ -17,7 +17,7 @@ describe('config key finish: unit tests generated from this BDD description: Giv
   });
 
   it('[CFPL-02] the switch and the size are kept as written (valid)', () => {
-    const finish = { holdSlot: false, poolSize: 6 };
+    const finish = { holdSlot: false, poolSize: 6, carryFacts: true };
     expect(poolOf({ finish })).toStrictEqual(finish);
     const auto = { holdSlot: false, poolSize: 'auto' };
     expect(poolOf({ finish: auto })).toStrictEqual(auto);
@@ -40,6 +40,9 @@ describe('config key finish: unit tests generated from this BDD description: Giv
     for (const poolSize of [-1, 1.5, '4', 'Auto', null, MAX_POOL_SIZE + 1]) {
       expect(poolOf({ finish: { poolSize } })).toBe('the config file has no valid finish.poolSize');
     }
+    expect(poolOf({ finish: { carryFacts: 'yes' } })).toBe(
+      'the config file has no valid finish.carryFacts',
+    );
     const problems: string[] = [];
     expect(finishPoolIn({ finish: { holdSlot: 1, poolSize: -1 } }, problems)).toStrictEqual({});
     expect(problems).toStrictEqual(['finish.holdSlot', 'finish.poolSize']);
@@ -51,6 +54,7 @@ describe('config key finish: unit tests generated from this BDD description: Giv
     expect(found.kind === 'ok' ? found.value.finish : undefined).toStrictEqual({
       holdSlot: false,
       poolSize: 'auto',
+      carryFacts: true,
     });
   });
 });
