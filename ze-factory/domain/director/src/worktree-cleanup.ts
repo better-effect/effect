@@ -51,6 +51,7 @@ export interface CleanupReport {
   readonly removed: number;
   readonly removedWorktrees: number;
   readonly removedScratch: number;
+  readonly removedMerged: number;
   readonly keptDirty: number;
   readonly keptUnpushed: number;
   readonly keptNotOwned: number;
@@ -319,6 +320,8 @@ export function worktreeCleanupOf(
         removed: counts.worktrees + counts.scratch,
         removedWorktrees: counts.worktrees,
         removedScratch: counts.scratch,
+        removedMerged: notes.filter((note) => note.outcome === 'removed' && note.merged === true)
+          .length,
         keptDirty: countOf(notes, 'kept-dirty'),
         keptUnpushed: countOf(notes, 'kept-unpushed'),
         keptNotOwned: plan.foreign + countOf(notes, 'kept-not-owned'),
@@ -343,6 +346,7 @@ export const NO_CLEANUP: CleanupReport = Object.freeze({
   removed: 0,
   removedWorktrees: 0,
   removedScratch: 0,
+  removedMerged: 0,
   keptDirty: 0,
   keptUnpushed: 0,
   keptNotOwned: 0,

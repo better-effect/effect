@@ -14,6 +14,7 @@ export interface TidyNote {
   readonly name: string;
   readonly outcome: TidyOutcome;
   readonly why: string;
+  readonly merged?: boolean;
 }
 export type TidyNoter = (note: TidyNote) => void;
 
@@ -23,7 +24,12 @@ export function nameOfPath(path: string): string {
 
 export function noteTidy(
   scope: { readonly note?: TidyNoter },
-  input: { readonly path: string; readonly outcome: TidyOutcome; readonly why: string },
+  input: {
+    readonly path: string;
+    readonly outcome: TidyOutcome;
+    readonly why: string;
+    readonly merged?: boolean;
+  },
 ): void {
   scope.note?.({ ...input, name: nameOfPath(input.path) });
 }

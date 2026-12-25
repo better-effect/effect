@@ -17,6 +17,7 @@ import {
 } from '@better-effect/zf-worktrees';
 import type {
   AsidePrune,
+  MergedRule,
   PatchSink,
   ScratchPruneEnd,
   StandingOf,
@@ -42,6 +43,7 @@ export interface StartPruneInput {
   readonly note?: TidyNoter;
   readonly lockLight?: boolean;
   readonly aside?: AsidePrune;
+  readonly merged?: MergedRule;
   readonly worked?: WorkedFolders;
   readonly keepChanges?: ReadonlySet<string>;
 }
@@ -63,6 +65,7 @@ export function pruneAtStart(input: StartPruneInput): Op<PruneCounts> {
       standing: input.standing,
       lock: input.lock,
       ...(input.note === undefined ? {} : { note: input.note }),
+      ...(input.merged === undefined ? {} : { merged: input.merged }),
       ...(input.lockLight === true ? { lockLight: true } : {}),
       ...(remoteBranches === undefined ? {} : { remoteBranches }),
     };
@@ -93,13 +96,23 @@ export function pruneAtStart(input: StartPruneInput): Op<PruneCounts> {
     }
     for (const each of scratches) logScratchEnd(input.log, each);
     const removed = [...issues, ...rooms, ...scratches.filter((each) => each.kind === 'removed')];
-    for (const each of removed) {
-      noteTidy(scope, { path: each.path, outcome: 'removed', why: 'it held no work' });
-    }
+    for (const each of removed) noteRemoved(scope, each);
     return {
       worktrees: issues.length + rooms.length,
       scratch: scratches.filter((each) => each.kind === 'removed').length,
     };
+  });
+}
+
+function noteRemoved(
+  scope: { readonly note?: TidyNoter },
+  each: { readonly path: string; readonly why: string; readonly merged?: boolean },
+): void {
+  noteTidy(scope, {
+    path: each.path,
+    outcome: 'removed',
+    why: each.why,
+    ...(each.merged === true ? { merged: true } : {}),
   });
 }
 

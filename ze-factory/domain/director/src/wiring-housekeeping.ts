@@ -23,6 +23,7 @@ import { housekeepingStepOf } from './housekeeping-steps.ts';
 import type { HousekeepingPorts } from './housekeeping-steps.ts';
 import type { WiringContext } from './loop-context.ts';
 import type { Steps } from './steps.ts';
+import { mergedPartOf } from './merged-pulls.ts';
 import { fingerprintOf } from './cleanup-fingerprint.ts';
 import { instanceOf, liveWorktreePaths, startPruneOf } from './wiring-leftovers.ts';
 import { aheadPaths } from './ahead-state.ts';
@@ -48,8 +49,9 @@ function tidyOf(
         return wrote.kind === 'ok';
       }),
   };
+  const merged = mergedPartOf(config, () => c.tracker);
   return tidyPass(
-    { ...base, note: input.note, lockLight: true, aside },
+    { ...base, ...merged, note: input.note, lockLight: true, aside },
     {
       entries: input.entries,
       skip: input.skip,

@@ -220,6 +220,7 @@ function readLeftover(
               remote,
               mark,
               quick: 'work',
+              merged: scope.merged,
               ...(kept === undefined ? {} : { kept }),
             }),
           );

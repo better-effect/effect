@@ -155,6 +155,7 @@
   "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true },
   "claimWalk": { "freshReads": 40 },
   "finishTail": { "detach": true },
+  "cleanup": { "removeMerged": true },
   "startChecks": { "limitSeconds": 60, "fetchSeconds": 180, "telemetrySeconds": 90, "retries": 1 },
   "ghBudget": {
     "cacheEntries": 1000,

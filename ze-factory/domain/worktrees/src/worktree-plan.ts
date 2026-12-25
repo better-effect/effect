@@ -34,6 +34,7 @@ export interface Pruned {
   readonly path: string;
   readonly name: string;
   readonly why: string;
+  readonly merged?: boolean;
 }
 export interface PullHead {
   readonly number: number;

@@ -3,6 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { attemptGit, startedAtOf } from '@better-effect/zf-model';
 import type { GitPort, WorktreeEntry } from '@better-effect/zf-ports';
 import { isBuildDaemon } from './daemon.ts';
+import type { MergedRule } from './merged-proof.ts';
 import type { StandingOf } from './standing.ts';
 import { noteTidy } from './tidy-note.ts';
 import type { TidyNoter, TidyOutcome } from './tidy-note.ts';
@@ -12,6 +13,7 @@ export interface OwnerScope {
   readonly instance: string;
   readonly standing: StandingOf;
   readonly note?: TidyNoter;
+  readonly merged?: MergedRule;
 }
 
 export type WorkedFolders = (path: string) => boolean;

@@ -5,7 +5,7 @@ import { serialLock } from '@better-effect/zf-model';
 import type { DirectorState } from '@better-effect/zf-model';
 import type { WorktreeEntry } from '@better-effect/zf-ports';
 import { fakeGit, fakeLog, sampleRun, sampleSlot, sampleState } from '@better-effect/zf-testkit';
-import type { RunStanding } from '@better-effect/zf-worktrees';
+import type { MergedRule, RunStanding } from '@better-effect/zf-worktrees';
 import { DAY_MS } from '../src/housekeeping.ts';
 import type { StartPruneInput } from '../src/wiring-leftovers.ts';
 import { newCleanupMemory, worktreeCleanupOf } from '../src/worktree-cleanup.ts';
@@ -120,7 +120,11 @@ function recentOf(ages: Readonly<Record<string, number>> = {}) {
 async function reportOf(
   git: Git,
   paths: readonly string[],
-  input: { readonly state?: DirectorState; readonly ages?: Readonly<Record<string, number>> } = {},
+  input: {
+    readonly state?: DirectorState;
+    readonly ages?: Readonly<Record<string, number>>;
+    readonly merged?: MergedRule;
+  } = {},
 ): Promise<CleanupReport | undefined> {
   const step = worktreeCleanupOf(
     {
@@ -129,7 +133,11 @@ async function reportOf(
       isCandidate: () => true,
       tidy: ({ entries, skip, note }) =>
         tidyPass(
-          { ...baseOf(git, input.state), note },
+          {
+            ...baseOf(git, input.state),
+            note,
+            ...(input.merged === undefined ? {} : { merged: input.merged }),
+          },
           { entries, skip, recent: recentOf(input.ages) },
         ),
       writeList: () => done(undefined),
@@ -153,7 +161,7 @@ function scans(git: Git, method: 'workedFolders' | 'processesIn'): number {
   return git.calls.filter((call) => call.method === method).length;
 }
 
-describe('worktree tidy pass: unit tests generated from this BDD description: Given worktrees of ended runs in the clone, some empty, some with work, some foreign, live, busy or young, When one cleanup pass judges them, Then the merged and empty worktree goes with a plain remove, also when it is a scratch worktree of two hours, and each other one stays with a count of its own: changes, commits on no remote branch, another owner, a live run, a process, a young worktree, a scratch worktree with young changes and the room of a slot (ADWT-200 to ADWT-203), the pass scans the processes once and once more before each removal, a scan that fails falls back to a scan for each worktree, and a worktree that the pass was not given is never removed (ADWT-204 to ADWT-206)', () => {
+describe('worktree tidy pass: unit tests generated from this BDD description: Given worktrees of ended runs in the clone, some empty, some with work, some foreign, live, busy or young, When one cleanup pass judges them, Then the merged and empty worktree goes with a plain remove, also when it is a scratch worktree of two hours, and each other one stays with a count of its own: changes, commits on no remote branch, another owner, a live run, a process, a young worktree, a scratch worktree with young changes and the room of a slot (ADWT-200 to ADWT-203), the pass scans the processes once and once more before each removal, a scan that fails falls back to a scan for each worktree, and a worktree that the pass was not given is never removed (ADWT-204 to ADWT-206), and a worktree whose work is merged goes and is counted in removedMerged too (ADWT-207)', () => {
   it('[ADWT-200] the empty worktree and the empty scratch worktree of an ended run go, with a plain remove (valid)', async () => {
     const git = gitOf(ALL);
     const report = await reportOf(git, ALL, { state: liveState() });
@@ -178,6 +186,25 @@ describe('worktree tidy pass: unit tests generated from this BDD description: Gi
       notJudged: 0,
       needPerson: 3,
     });
+  });
+
+  it('[ADWT-207] a worktree with merged work goes and is counted in removed and in removedMerged, an empty one only in removed, and without the rule it stays as unpushed (valid, invalid)', async () => {
+    const pullOf: MergedRule['pullOf'] = () =>
+      done({ kind: 'merged', number: 9, mergedAt: '2026-12-20T10:00:00Z' });
+    const paths = [EMPTY, UNPUSHED];
+    const main = 'b'.repeat(40);
+    const seen = {
+      remote: { 'origin/main': main },
+      mergeBases: { [`${UNPUSHED}|${main}`]: 'c'.repeat(40) },
+    };
+    const git = gitOf(paths, seen);
+    expect(await reportOf(git, paths, { merged: { pullOf } })).toMatchObject({
+      removed: 2,
+      removedMerged: 1,
+      keptUnpushed: 0,
+    });
+    const kept = await reportOf(gitOf(paths, seen), paths);
+    expect(kept).toMatchObject({ removed: 1, removedMerged: 0, keptUnpushed: 1 });
   });
 
   it.each([

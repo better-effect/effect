@@ -44,6 +44,7 @@ export interface CommitRange {
   readonly include: string;
   readonly exclude: readonly string[];
   readonly noMerges: boolean;
+  readonly since?: string;
 }
 export interface MergedCommit {
   readonly sha: string;
