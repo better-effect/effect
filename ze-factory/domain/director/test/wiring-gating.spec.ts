@@ -70,7 +70,7 @@ async function valueOf<A>(operation: Op<A>): Promise<A> {
   return result.kind === 'ok' ? result.value : panic(new Error(`op ended as ${result.kind}`));
 }
 
-describe('wiring gating: unit tests generated from this BDD description: Given a wiring context with the start commit and the self paths of the config, When the gate runtime is built, Then the runner fingerprint is the tree of each self path at the start commit, it is undefined when the start commit is unknown, the main clone was not clean at the start or a tree cannot be read, the Node version and the pnpm version are part of it, it is read once, and the passes are kept only in the memory of the process, shared by all slots, never in a file, and the executor of CI exists only when the config names it (ADWG-11)', () => {
+describe('wiring gating: unit tests generated from this BDD description: Given a wiring context with the start commit and the self paths of the config, When the gate runtime is built, Then the runner fingerprint is the tree of each self path at the start commit, it is undefined when the start commit is unknown, the main clone was not clean at the start or a tree cannot be read, the Node version and the pnpm version are part of it, it is read once, and the passes are kept only in the memory of the process, shared by all slots, never in a file, and the executor of CI exists only when the config names it (ADWG-11), and the key of the parts of a lint gate reaches the gates only when the config has it (ADWG-12)', () => {
   it('[ADWG-01] the runner fingerprint lists the tree of each self path at the start commit, in the order of the config (valid)', async () => {
     const { c } = contextOf();
     expect(await valueOf(runnerOf(c)())).toBe(
@@ -263,5 +263,57 @@ describe('wiring gating: unit tests generated from this BDD description: Given a
     expect(executorOf(withConfig('ci', false))).toBeUndefined();
     expect(executorOf(withConfig('local', true))).toBeUndefined();
     expect(gatingOf(withConfig(undefined, true))).not.toHaveProperty('executor');
+  });
+
+  it('[ADWG-15] the executor reads CI with the must reads when the config says so, and with the low reads for no key and for a port that has no must reads (valid, invalid, exceptional)', async () => {
+    const { c } = contextOf();
+    const seen: string[] = [];
+    const readsOf = (name: string): CiRunsPort => ({
+      runsOf: () => async () => {
+        seen.push(name);
+        return Promise.resolve(ok([]));
+      },
+      jobsOf: () => async () => Promise.resolve(ok([])),
+      jobLog: () => async () => Promise.resolve(ok('')),
+    });
+    const both: CiRunsPort = { ...readsOf('low'), must: readsOf('must') };
+    const ask = {
+      stage: 'green',
+      issue: 7,
+      gate: 'vocabulary',
+      step: 'vocabulary',
+      command: ['pnpm'],
+      worktree: '/w',
+      stopped: () => true,
+    } as const;
+    for (const [ciRuns, readPriority] of [
+      [both, 'must'],
+      [both, 'may'],
+      [both, undefined],
+      [readsOf('low'), 'must'],
+    ] as const) {
+      const gateExecutor = {
+        ...DEFAULT_GATE_EXECUTOR,
+        kind: 'ci',
+        ...(readPriority === undefined ? {} : { readPriority }),
+      } as const;
+      const config = { ...c.plan.config, gateExecutor };
+      const executor = executorOf({
+        ...c,
+        plan: { ...c.plan, config },
+        tracker: { ...c.tracker, ciRuns },
+      });
+      if (executor === undefined) expect.unreachable('the config names no executor');
+      await run(executor.run(ask));
+    }
+    expect(seen).toStrictEqual(['must', 'low', 'low', 'low']);
+  });
+
+  it('[ADWG-12] the parts of a lint gate reach the gates as the config has them, and a missing key gives none (valid, invalid)', () => {
+    const { c } = contextOf();
+    expect(gatingOf(c)).not.toHaveProperty('lintParts');
+    const lintParts = { beside: true, alone: ['^apps/'] };
+    const plan = { ...c.plan, config: { ...c.plan.config, lintParts } };
+    expect(gatingOf({ ...c, plan }).lintParts).toStrictEqual(lintParts);
   });
 });

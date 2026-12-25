@@ -552,6 +552,16 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
+    devDependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@better-effect/tools-repo-checks':
+        specifier: workspace:*
+        version: link:../repo-checks
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
 
   packages/tools/check-boundaries:
     dependencies:
@@ -600,6 +610,22 @@ importers:
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io
+
+  packages/tools/docs-nav:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
 
   packages/tools/entry:
     dependencies:
@@ -683,6 +709,25 @@ importers:
       '@better-effect/tools-pick':
         specifier: workspace:*
         version: link:../../../ze-factory/support/pick
+
+  packages/tools/plan-readers:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../../../ze-factory/support/pick
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
 
   packages/tools/preflight:
     dependencies:
@@ -769,13 +814,14 @@ importers:
         version: 0.12.6
 
   packages/wire:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:^
+        version: link:../kernel
     devDependencies:
       '@better-effect/core':
         specifier: workspace:*
         version: link:../core
-      '@better-effect/kernel':
-        specifier: workspace:*
-        version: link:../kernel
 
   ze-factory/adapters/git:
     dependencies:
@@ -1136,12 +1182,21 @@ importers:
       '@better-effect/zf-model':
         specifier: workspace:*
         version: link:../../contracts/model
+      '@better-effect/zf-ports':
+        specifier: workspace:*
+        version: link:../../contracts/ports
       '@better-effect/zf-registry':
         specifier: workspace:*
         version: link:../registry
+      '@better-effect/zf-session-host-contract':
+        specifier: workspace:*
+        version: link:../../contracts/session-host
       '@better-effect/zf-sessions':
         specifier: workspace:*
         version: link:../../domain/sessions
+      '@better-effect/zf-tracker-github':
+        specifier: workspace:*
+        version: link:../../adapters/tracker-github
 
   ze-factory/apps/worker-report:
     dependencies:

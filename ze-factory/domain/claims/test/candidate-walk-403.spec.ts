@@ -47,3 +47,14 @@ describe('claims and a 403 on one item: unit tests generated from this BDD descr
     expect(r.tracker.calls.map((call) => call.method)).not.toContain('createRef');
   });
 });
+
+describe('a claim step that may only resume: unit tests generated from this BDD description: Given a free slot and a line that it could take, When the step runs with resumeOnly, Then it reads no board and claims nothing, and the next step without it claims the line', () => {
+  it('[CPK-09] resumeOnly claims nothing and makes no tracker call, and the next step claims (valid, invalid)', async () => {
+    const r = candidateRig({ issues: [redIssue(7)] });
+    const input = { now: r.clock.now(), exclude: [] };
+    const held = await claimForFreeSlots(r.ports, { ...input, resumeOnly: true })({});
+    expect(held.kind === 'ok' ? held.value.claimed : held.kind).toStrictEqual([]);
+    expect(r.tracker.calls).toStrictEqual([]);
+    expect((await tick(r)).claimed).toHaveLength(1);
+  });
+});

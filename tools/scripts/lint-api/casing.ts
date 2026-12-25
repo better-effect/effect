@@ -2,6 +2,7 @@ import { publicNames } from '../lint-api-casing-names.ts';
 import type { PublicName } from '../lint-api-casing-names.ts';
 import { casingFix } from '../lint-api-casing-spelling.ts';
 import type { ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
+import { isExempt, mirroredDeclarations } from './mirrors-tag.ts';
 
 export const CASING_RULE = 'casing';
 
@@ -22,7 +23,10 @@ function findingOf(found: PublicName, fix: string): ApiFinding {
 }
 
 export function checkCasing(api: PublicApi): readonly ApiFinding[] {
-  return publicNames(api).flatMap((found) => {
+  const mirrored = mirroredDeclarations(api);
+  const isReported = (found: PublicName): boolean =>
+    !isExempt(findingOf(found, found.name), mirrored);
+  return publicNames(api, isReported).flatMap((found) => {
     const fix = casingFix(found.written, found.casing);
     return fix === undefined ? [] : [findingOf(found, fix)];
   });

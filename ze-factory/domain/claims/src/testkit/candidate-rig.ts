@@ -20,6 +20,7 @@ import {
 
 export const OLD_ISO = '2026-12-17T10:00:00Z';
 export const WIP_TEXT = '- `wip-plan`: 15. The WIP limit.\n- `wip-code`: 10. The WIP limit.\n';
+export const COUNTED_TEXT = `${WIP_TEXT}- \`claim-parallel\`: 1. One slot after the other.\n- \`item-failure-window\`: An item with 2 failed runs within 24 hours is not claimed again.\n- \`item-escalation\`: 3 failed or expired runs of an item in one stage within 7 days.\n- \`review-rounds\`: 5. The review rounds.\n`;
 
 export interface CandidateRig extends Rig {
   readonly core: FakeSessionHost;
@@ -133,7 +134,7 @@ export function candidateRig(seed: CandidateSeed = {}): CandidateRig {
   const reads = { count: 0 };
   const finding: { at: number | undefined } = { at: undefined };
   const numbers = seed.numbers ?? [7];
-  const text = seed.limitsText ?? WIP_TEXT;
+  const text = seed.limitsText ?? COUNTED_TEXT;
   const ports: CandidatePorts = {
     ...base.ports,
     core,

@@ -66,9 +66,10 @@ interface Fault {
   readonly why: string;
 }
 
-function mayRequeue(a: ActInput, run: RunRecord): boolean {
+function mayRequeue(a: ActInput, run: RunRecord, why: string): boolean {
   const { d, r } = a;
   if (r.stopping === 'now' || d.stopped(r.slot)) return false;
+  if (d.faults?.requeueUntilRepeat === true) return run.infraSeen?.includes(why) !== true;
   return (run.infraWaits ?? 0) < (d.faults?.requeues ?? 0);
 }
 
@@ -79,12 +80,18 @@ function requeuedOrParked(a: ActInput, fault: Fault): Op<Step, StateError> {
     const { slot } = r;
     const { issue, runId } = run;
     const waits = run.infraWaits ?? 0;
-    if (!mayRequeue(a, run)) {
+    if (!mayRequeue(a, run, why)) {
       d.log.event({ slot, runId, event: 'infra-parked', detail: { issue, stage, waits, why } });
       return { kind: 'ending', ending: parked };
     }
     const waitMs = (d.faults?.requeueSeconds ?? 0) * SECOND_MS * 2 ** waits;
-    await ctx.use(patchRun(d, slot, (record) => ({ ...record, infraWaits: waits + 1 })));
+    await ctx.use(
+      patchRun(d, slot, (record) => ({
+        ...record,
+        infraWaits: waits + 1,
+        infraSeen: [...(record.infraSeen ?? []), why],
+      })),
+    );
     const detail = { issue, stage, waits: waits + 1, waitMs, why };
     d.log.event({ slot, runId, event: 'infra-requeued', detail });
     const until = d.clock.now() + waitMs;

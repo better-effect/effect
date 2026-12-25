@@ -77,6 +77,7 @@ export interface BeatInput {
   readonly breakerMs: number;
   readonly onEnd: (end: BeatEnd) => void;
   readonly intervalMs?: number;
+  readonly gridMs?: number;
 }
 
 export interface BeatPorts {
@@ -89,6 +90,7 @@ export interface BeatPorts {
   readonly leaseMs: number;
   readonly retry: RetryBudget;
   readonly breakerMs: number;
+  readonly gridMs?: number;
 }
 
 export function beatInputOf(
