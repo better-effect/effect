@@ -20,7 +20,6 @@ import {
 } from './support.ts';
 import type { Finding } from './support.ts';
 import { declaredVariablesAt } from '../../kit/node-guards.ts';
-import { isTelemetrySource, telemetryReferences, telemetryReplacement } from './telemetry.ts';
 
 export interface DeadDeclaration {
   readonly declaration: NodeRecord;
@@ -29,7 +28,7 @@ export interface DeadDeclaration {
   readonly full: boolean;
 }
 
-export type ReferenceList = { readonly identifier: NodeRecord }[];
+export type ReferenceIds = { readonly identifier: NodeRecord }[];
 
 type Bindings = Map<string, EffectBinding>;
 
@@ -71,7 +70,7 @@ function scanDeclaration(
   statement: NodeRecord,
   source: string,
   findings: Finding[],
-  referenceList: ReferenceList,
+  referenceIds: ReferenceIds,
 ): DeadDeclaration | undefined {
   const specifiers = specifiersOf(statement);
   const dead: NodeRecord[] = [];
@@ -88,7 +87,7 @@ function scanDeclaration(
     if (references.length === 0) dead.push(specifier);
     for (const reference of references) {
       if (!isHostNode(reference.identifier)) continue;
-      referenceList.push({ identifier: asRecord(reference.identifier) });
+      referenceIds.push({ identifier: asRecord(reference.identifier) });
     }
   }
   if (dead.length === 0) return undefined;
@@ -99,18 +98,14 @@ export function scanDeclarations(
   sourceCode: SourceCode,
   body: readonly NodeRecord[],
   findings: Finding[],
-  referenceList: ReferenceList,
+  referenceIds: ReferenceIds,
 ): DeadDeclaration[] {
   const deadDeclarations: DeadDeclaration[] = [];
   for (const statement of body) {
     if (statement['type'] !== 'ImportDeclaration') continue;
     const source = stringValue(statement['source']);
-    if (isTelemetrySource(source)) {
-      telemetryReferences(sourceCode, statement, referenceList);
-      continue;
-    }
     if (!isEffectSource(source)) continue;
-    const dead = scanDeclaration(sourceCode, statement, source, findings, referenceList);
+    const dead = scanDeclaration(sourceCode, statement, source, findings, referenceIds);
     if (dead !== undefined) deadDeclarations.push(dead);
   }
   return deadDeclarations;
@@ -143,7 +138,7 @@ export function scanUnresolved(
   sourceCode: SourceCode,
   bindings: Bindings,
   findings: Finding[],
-  referenceList: ReferenceList,
+  referenceIds: ReferenceIds,
 ): Map<string, NodeRecord> {
   const through: readonly Reference[] = sourceCode.scopeManager.globalScope?.through ?? [];
   const firstUse = new Map<string, NodeRecord>();
@@ -162,35 +157,25 @@ export function scanUnresolved(
       recordFirstUse(firstUse, name, identifier);
     } else if (isUnboundEffectModule(name, bindings)) {
       bindings.set(name, { local: name, module: name, source: 'effect', shape: 'named' });
-      referenceList.push({ identifier });
+      referenceIds.push({ identifier });
     } else if (bindings.has(name)) {
-      referenceList.push({ identifier });
+      referenceIds.push({ identifier });
     }
   }
   return firstUse;
 }
 
-function memberMessage(module: string, member: string, entry: MappingEntry | undefined): string {
-  if (telemetryReplacement(module, member) !== undefined) return 'fallbackTelemetry';
+function memberMessage(module: string, entry: MappingEntry | undefined): string {
   const own = entry === undefined ? MODULE_MEMBER_MESSAGES.get(module) : undefined;
   return own ?? 'fallbackMember';
 }
 
-function manualData(
-  use: { readonly module: string; readonly member: string },
-  anchor: GuideAnchor,
-): Record<string, string> {
-  const api = `${use.module}.${use.member}`;
-  const replacement = telemetryReplacement(use.module, use.member);
-  return replacement === undefined ? { api, anchor } : { api, replacement };
-}
-
 export function scanManualMembers(
-  referenceList: ReferenceList,
+  referenceIds: ReferenceIds,
   bindings: Bindings,
   findings: Finding[],
 ): void {
-  for (const { identifier } of referenceList) {
+  for (const { identifier } of referenceIds) {
     const use = useAt(identifier, bindings);
     if (use === undefined) continue;
     const entry = lookup(use.module, use.member);
@@ -201,8 +186,8 @@ export function scanManualMembers(
     findings.push({
       node: asNode(use.node),
       position: rangeOf(use.node)[0],
-      messageId: memberMessage(use.module, use.member, entry),
-      data: manualData(use, anchor),
+      messageId: memberMessage(use.module, entry),
+      data: { api: `${use.module}.${use.member}`, anchor },
     });
   }
 }
