@@ -13,6 +13,8 @@ export { ciExecutor } from './ci-executor.ts';
 export type { CiExecutorInput } from './ci-executor.ts';
 export { closedFoldersInPlan } from './gate-closed-folders.ts';
 export type { ClosedPlan } from './gate-closed-folders.ts';
+export { ciRequests } from './ci-requests.ts';
+export type { CiRequestsInput, RequestNote } from './ci-requests.ts';
 export { planBaseGate } from './gate-plan-base.ts';
 export type { PlanBaseInput } from './gate-plan-base.ts';
 export { runGates, sessionPushCheck } from './gates.ts';
