@@ -142,6 +142,11 @@ function sharedKeys(checker: ts.TypeChecker, member: ts.Type, keyType: ts.Type):
   });
 }
 
+function takesKey(checker: ts.TypeChecker, keyType: ts.Type, key: string): boolean {
+  if (checker.isTypeAssignableTo(checker.getStringLiteralType(key), keyType)) return true;
+  return (keyType.flags & ts.TypeFlags.Number) !== 0 && String(Number(key)) === key;
+}
+
 function reachesAlone(
   checker: ts.TypeChecker,
   object: ts.Type,
@@ -154,8 +159,7 @@ function reachesAlone(
     .filter((other) => other !== info && (other.keyType.flags & ts.TypeFlags.String) === 0);
   return sharedKeys(checker, member, info.keyType).some((key) => {
     if (checker.getPropertyOfType(object, key) !== undefined) return false;
-    const literal = checker.getStringLiteralType(key);
-    return others.every((other) => !checker.isTypeAssignableTo(literal, other.keyType));
+    return others.every((other) => !takesKey(checker, other.keyType, key));
   });
 }
 
