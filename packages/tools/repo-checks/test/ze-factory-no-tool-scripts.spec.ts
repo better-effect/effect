@@ -28,7 +28,8 @@ import {
 } from './support/ze-factory-tool-scripts.ts';
 import { removeWorkspaces, workspaceWith } from './support/ze-factory-workspace.ts';
 
-const MOVED_FILES: readonly string[] = Object.freeze([
+const GONE_FILES: readonly string[] = Object.freeze([
+  'tools/scripts/frozen-rename.ts',
   'tools/scripts/setup-otel.sh',
   'tools/scripts/test/check-boundaries-zf.spec.ts',
   'tools/scripts/test/otel-report-compare.spec.ts',
@@ -42,6 +43,7 @@ const MOVED_FILES: readonly string[] = Object.freeze([
   'tools/scripts/test/otel-report.spec.ts',
   'tools/scripts/test/support/otel-recorded.ts',
   'tools/scripts/test/support/otel-report-ops.ts',
+  'tools/scripts/test/support/rename-repair.ts',
   'tools/scripts/test/worker-report-t3.spec.ts',
   'tools/scripts/test/worker-report.spec.ts',
 ]);
@@ -85,17 +87,17 @@ function repositoryWith(
   return { root, environment };
 }
 
-describe('ze-factory and tools/scripts: unit tests generated from this BDD description: Given the files of ze-factory and the folder tools/scripts of this repository, When they are scanned and compared with origin/main, Then no source, config or doc of ze-factory names a path under tools/scripts and its tests name one only in the listed sample files (ZNS-01), no file was added under tools/scripts and no moved spec or script stays at its old path (ZNS-02), a synthetic workspace with a source, a config, a doc, an unlisted test and a listed sample is reported file by file (ZNS-03), a synthetic repository reports each committed and each untracked new file under tools/scripts and nothing else (ZNS-04), a missing origin/main ref and an unreadable file are reported and never skipped (ZNS-05), and the runner config names only entries and root scripts that exist (ZNS-06)', () => {
+describe('ze-factory and tools/scripts: unit tests generated from this BDD description: Given the files of ze-factory and the folder tools/scripts of this repository, When they are scanned and compared with origin/main, Then no source, config or doc of ze-factory names a path under tools/scripts and its tests name one only in the listed sample files (ZNS-01), no file was added under tools/scripts and no moved or deleted spec or script stays at its old path (ZNS-02), a synthetic workspace with a source, a config, a doc, an unlisted test and a listed sample is reported file by file (ZNS-03), a synthetic repository reports each committed and each untracked new file under tools/scripts and nothing else (ZNS-04), a missing origin/main ref and an unreadable file are reported and never skipped (ZNS-05), and the runner config names only entries and root scripts that exist (ZNS-06)', () => {
   it('[ZNS-01] no file of ze-factory names a path under tools/scripts, except the listed sample files of the tests (valid)', () => {
     expect(filesOf().length).toBeGreaterThan(MIN_FILES);
     expect(toolScriptProblems()).toStrictEqual([]);
   });
 
-  it('[ZNS-02] this branch adds no file under tools/scripts, and no moved spec or script stays at its old path (valid)', () => {
+  it('[ZNS-02] this branch adds no file under tools/scripts, and no moved or deleted spec or script stays at its old path (valid)', () => {
     expect(addedScriptProblems()).toStrictEqual([]);
-    expect(
-      MOVED_FILES.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
-    ).toStrictEqual([]);
+    expect(GONE_FILES.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file)))).toStrictEqual(
+      [],
+    );
   });
 
   it('[ZNS-03] a source, a config, a doc, an unlisted test and a listed sample outside a test folder are reported, and a listed sample in a test folder is not (invalid)', () => {
