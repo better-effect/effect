@@ -159,6 +159,7 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 - At `softOpenPrs` such a line goes to the held lines.
 - At `planBuffer` a new plan is skipped. The count is the issues in red with no PR and no claim ref.
 - A line with a PR, a line with the priority hotfix or P0, and the own claim of the slot are never stopped. A stop of a line with a PR would keep that PR open for ever.
+- A line whose issue blocks another issue is never stopped and never held, also not by `planBuffer`. The board gives the count of the issues that an issue blocks. The reason: an item with an open PR can wait for an issue that has no PR yet. A stop of that issue would keep the PR open, and the open PR would keep the stop.
 - Two slots of one tick cannot pass the maximum together: a red that a slot tries counts from that moment. Two machines can pass it by the claims that both make between two board reads.
 - An orphan claim ref of a red with no PR counts until a person or the cleanup removes it.
 - The walk of a slot leaves the stopped lines out of the pick list, so it does not read their comments (`ze-factory/domain/claims/src/flow-page.ts`). At `maxOpenPrs` the slot asks for its whole list at once, so the latest stage comes first over the whole list and not only over its first page.

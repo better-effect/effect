@@ -118,6 +118,7 @@ export interface FinishDeps extends Omit<
   readonly later: (key: string, work: Op<void, StateError>) => void;
   readonly detachTail?: boolean;
   readonly usageUnknown: Set<string>;
+  readonly unmarkedEnds: Set<string>;
   readonly stopping: () => boolean;
   readonly pricesChecked: string;
   readonly continuePaused: (slot: string) => Op<ContinueResult, StateError>;
