@@ -11,7 +11,12 @@ import { typeArgsOf } from '../kit/op-spec.ts';
 import { isTestFile } from '../kit/test-file.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import type { TypedServices } from '../kit/typed.ts';
-import { isUnknownType, typeTestOf, UNKNOWN_TYPE_TEXT } from '../kit/type-flags.ts';
+import {
+  isUnknownType,
+  isUnresolvedType,
+  typeTestOf,
+  UNKNOWN_TYPE_TEXT,
+} from '../kit/type-flags.ts';
 import type { TypeTest } from '../kit/type-flags.ts';
 import { messagesOf } from '../catalogue.ts';
 
@@ -39,9 +44,10 @@ function declaredOf(
   argument: NodeRecord,
 ): Declared | undefined {
   const spec = services.checker.getTypeAtLocation(services.toTsNode(asNode(argument)));
+  if (isUnresolvedType(spec)) return undefined;
   if (isAny(spec)) return ANY_TYPE_TEXT;
   const failures = failureTypeOf(services, spec);
-  if (failures === undefined) return undefined;
+  if (failures === undefined || isUnresolvedType(failures)) return undefined;
   if (isAny(failures)) return ANY_TYPE_TEXT;
   return isUnknownType(services.checker, failures) ? UNKNOWN_TYPE_TEXT : undefined;
 }
