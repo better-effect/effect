@@ -1,7 +1,9 @@
+import { all } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import {
   CORE_LABELS,
+  DEFAULT_START,
   TELEMETRY_EVERY_MS,
   messageOf,
   RETRY_START_EVERY_MS,
@@ -17,12 +19,16 @@ import { problemOf, stateBroken } from './loop-contain.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { prepareClaimed, recordOf, startBeatOf } from './loop-finish.ts';
 import { countOf } from './loop-run.ts';
+import { teamChanging, teamWaits } from './reload-team.ts';
 import { slotTask } from './loop-slot.ts';
 import { finishWaitOver } from './finish-retry.ts';
 import { noteStartTiming } from './start-timing.ts';
 import { coreHealthOf } from './watch.ts';
+import type { CoreHealth } from './watch.ts';
 
 const HEALTH_MISSED = 1;
+const MS_PER_MINUTE = 60_000;
+export const LABEL_WIDTH = 8;
 export const CLAIM_TICK_LIMIT_MS = 300_000;
 
 function stoppingNow(memory: LoopMemory): boolean {
@@ -41,8 +47,12 @@ function drivenInPeace(phase: SlotRecord['phase'], memory: LoopMemory): boolean 
   return phase === 'ordered' || memory.claimTask === undefined;
 }
 
+function slotBusy(slot: string, memory: LoopMemory): boolean {
+  return memory.tasks.has(slot) || teamChanging(memory, slot);
+}
+
 function needsTask(record: SlotRecord, memory: LoopMemory, now: number): boolean {
-  if (memory.tasks.has(record.slot) || record.role !== 'worker' || stoppingNow(memory)) {
+  if (slotBusy(record.slot, memory) || record.role !== 'worker' || stoppingNow(memory)) {
     return false;
   }
   switch (record.phase) {
@@ -61,18 +71,18 @@ function needsTask(record: SlotRecord, memory: LoopMemory, now: number): boolean
   }
 }
 
-export function launchWork(context: LoopContext, memory: LoopMemory): void {
+export function launchSlot(context: LoopContext, memory: LoopMemory, record: SlotRecord): void {
   const now = context.deps.clock.now();
-  const holds = holdsOf(context.cell.get());
-  for (const record of context.cell.get().slots) {
-    if (!needsTask(record, memory, now)) continue;
-    const idle = record.phase === 'free' && record.session.state === 'not-started';
-    if (idle && vendorHeld(holds, record.harness)) continue;
-    if (record.phase === 'free' && record.session.state === 'not-started') {
-      memory.lastTry.set(record.slot, now);
-    }
-    memory.start(record.slot, slotTask(record, memory, context));
+  if (!needsTask(record, memory, now)) return;
+  if (record.phase === 'free' && record.session.state === 'not-started') {
+    if (vendorHeld(holdsOf(context.cell.get()), record.harness)) return;
+    memory.lastTry.set(record.slot, now);
   }
+  memory.start(record.slot, slotTask(record, memory, context));
+}
+
+export function launchWork(context: LoopContext, memory: LoopMemory): void {
+  for (const record of context.cell.get().slots) launchSlot(context, memory, record);
 }
 
 function resumedStep(context: LoopContext, memory: LoopMemory, names: readonly string[]): void {
@@ -123,13 +133,18 @@ function claimFailed(
   context.deps.log.event({ event: 'claim-tick-failed', detail: { problem } });
 }
 
+function firstBoardAgeMs(context: LoopContext): number {
+  return (context.plan.config.start ?? DEFAULT_START).boardMaxAgeMinutes * MS_PER_MINUTE;
+}
+
 export function launchClaim(context: LoopContext, memory: LoopMemory): void {
-  if (memory.claimTask !== undefined) return;
+  if (memory.claimTask !== undefined || teamWaits(memory)) return;
   const state = context.cell.get();
   if (memory.signal.kind !== 'none' || state.hold !== null) return;
   if (runnerHeld(holdsOf(state))) return;
   const startedAt = context.deps.clock.now();
   const early = new Set<string>();
+  const first = memory.claimFirst.on && memory.tick === 0;
   memory.claimTask = memory.spawn(
     op('loop-claim')(async (task) => {
       const keepGoing = (): boolean =>
@@ -140,8 +155,9 @@ export function launchClaim(context: LoopContext, memory: LoopMemory): void {
         settle(
           context.steps.claimForFreeSlots({
             now: startedAt,
-            exclude: [...memory.retiring, ...memory.tasks.keys()],
+            exclude: [...memory.retiring, ...memory.reload.team.changing, ...memory.tasks.keys()],
             keepGoing,
+            ...(first ? { first: { boardAgeMs: firstBoardAgeMs(context) } } : {}),
             onClaimed: (claimed) => {
               early.add(claimed.slot);
               startClaimed(context, memory, claimed);
@@ -152,15 +168,24 @@ export function launchClaim(context: LoopContext, memory: LoopMemory): void {
       if (result.kind === 'ok') claimedStep(context, memory, result.value, early);
       else claimFailed(context, memory, result);
       memory.claimTask = undefined;
+      if (!memory.freedInClaim) return;
+      memory.freedInClaim = false;
+      memory.wake.wake();
     }),
   );
 }
 
 export function launchJobs(context: LoopContext, memory: LoopMemory): void {
-  if (stoppingNow(memory) || memory.jobsTask !== undefined) return;
+  if (stoppingNow(memory) || memory.jobsTask !== undefined || teamWaits(memory)) return;
   memory.jobsTask = memory.spawn(
     op('loop-jobs')(async (task) => {
-      const ticked = await task.use(settle(context.steps.tickJobs({ retiring: memory.retiring })));
+      const ticked = await task.use(
+        settle(
+          context.steps.tickJobs({
+            retiring: [...memory.retiring, ...memory.reload.team.changing],
+          }),
+        ),
+      );
       if (ticked.kind === 'failure' || ticked.kind === 'defect') {
         context.deps.log.warn(`contribute: a job tick failed: ${messageOf(ticked)}`);
       }
@@ -195,18 +220,27 @@ function timeNow(context: LoopContext): number {
 }
 
 export function missedOf(state: DirectorState, memory: LoopMemory): number {
-  const live = new Set(state.slots.flatMap((slot) => (slot.run === null ? [] : [slot.run.runId])));
+  const live = new Map(
+    state.slots.flatMap((slot) => (slot.run === null ? [] : [[slot.run.runId, slot.phase]])),
+  );
   let missed = 0;
   for (const [runID, watch] of memory.watch) {
-    if (live.has(runID)) missed = Math.max(missed, watch.missedTicks);
-    else memory.watch.delete(runID);
+    const phase = live.get(runID);
+    if (phase === undefined) memory.watch.delete(runID);
+    else if (phase === 'running') missed = Math.max(missed, watch.missedTicks);
   }
   return missed;
+}
+
+function noteSilence(context: LoopContext, health: CoreHealth, missed: number): void {
+  if (health.kind !== 'silent' || !health.first) return;
+  context.deps.log.event({ event: 'core-silent', detail: { missedTicks: missed } });
 }
 
 export function healthStep(context: LoopContext, memory: LoopMemory): Op<string | undefined> {
   return op('loop-health')(async (task) => {
     const missed = missedOf(context.cell.get(), memory);
+    const moved = missed !== memory.missedTicks;
     memory.missedTicks = missed;
     if (missed < HEALTH_MISSED) {
       memory.coreDownSince = undefined;
@@ -225,9 +259,7 @@ export function healthStep(context: LoopContext, memory: LoopMemory): Op<string 
       coreDownMs,
       now,
     });
-    if (health.kind === 'silent' && health.first) {
-      context.deps.log.event({ event: 'core-silent', detail: { missedTicks: missed } });
-    }
+    if (moved) noteSilence(context, health, missed);
     if (health.kind !== 'core-down') return undefined;
     const seconds = Math.floor((now - (memory.coreDownSince ?? now)) / 1000);
     return `${context.core.name} does not answer: ${String(missed)} missed ticks, ${String(seconds)} s down`;
@@ -251,12 +283,15 @@ function summaryOf(record: SlotRecord, holds: readonly HoldRecord[]): string {
 export function refreshSummaries(context: LoopContext, memory: LoopMemory): Op<void> {
   return op('loop-tokens')(async (task) => {
     const holds = holdsOf(context.cell.get());
+    const labels: Op<unknown>[] = [];
     for (const record of context.cell.get().slots) {
       const place = record.terminal;
       const summary = summaryOf(record, holds);
       if (place === null || memory.shown.get(record.slot) === summary) continue;
       memory.shown.set(record.slot, summary);
-      await task.use(settle(context.core.label(record.slot, { [CORE_LABELS.summary]: summary })));
+      const label = context.core.label(record.slot, { [CORE_LABELS.summary]: summary });
+      labels.push(op('loop-label')(async (one) => one.use(settle(label))));
     }
+    await task.use(all(labels, { concurrency: LABEL_WIDTH }));
   });
 }

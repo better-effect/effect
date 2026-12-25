@@ -166,6 +166,26 @@ describe('run requests: unit tests generated from this BDD description: Given a 
     expect(adds(b)).toHaveLength(1);
   });
 
+  it('[ADRR-17] a patch that names inputs/plan-proof.patch applies the text of that input, and with no such input the request is refused and nothing runs (valid, invalid)', async () => {
+    const named = {
+      kind: 'run-tests' as const,
+      specs: [SPEC],
+      patch: 'inputs/plan-proof.patch',
+    };
+    const b = bed();
+    b.files.texts.set(`${SAMPLE_RUN_DIR}/inputs/plan-proof.patch`, PATCH);
+    await answer(b, [named]);
+    const applied = b.git.calls.filter((call) => call.method === 'applyPatch');
+    expect(applied.map((call) => call.args[1])).toStrictEqual([PATCH, PATCH]);
+    expect(text(b, 'test-report-r1.md')).toContain('with the patch of your request applied');
+    const bare = bed();
+    await answer(bare, [named]);
+    expect(text(bare, 'test-report-r1.md')).toContain(
+      'refused: this order has no `inputs/plan-proof.patch`',
+    );
+    expect(bare.exec.calls).toHaveLength(0);
+  });
+
   it('[ADRR-03] a patch that does not apply is refused, the spec does not run, and the file says why (invalid)', async () => {
     const b = bed();
     b.git.failNext('applyPatch', 'patch failed', 'does not apply');

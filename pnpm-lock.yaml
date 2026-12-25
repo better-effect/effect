@@ -248,6 +248,9 @@ catalogs:
     pako:
       specifier: 2.1.0
       version: 2.1.0
+    smol-toml:
+      specifier: 1.9.1
+      version: 1.9.1
     typescript:
       specifier: 5.9.3
       version: 5.9.3
@@ -497,6 +500,12 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../kernel
+      '@valibot/to-json-schema':
+        specifier: 1.8.0
+        version: 1.8.0(valibot@1.5.0(typescript@5.9.3))
+      ajv:
+        specifier: 8.20.0
+        version: 8.20.0
       valibot:
         specifier: 1.5.0
         version: 1.5.0(typescript@5.9.3)
@@ -543,6 +552,16 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
+    devDependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@better-effect/tools-repo-checks':
+        specifier: workspace:*
+        version: link:../repo-checks
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
 
   packages/tools/check-boundaries:
     dependencies:
@@ -582,6 +601,22 @@ importers:
       '@better-effect/tools-pick':
         specifier: workspace:*
         version: link:../../../ze-factory/support/pick
+
+  packages/tools/docs-nav:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
 
   packages/tools/entry:
     dependencies:
@@ -665,6 +700,25 @@ importers:
       '@better-effect/tools-pick':
         specifier: workspace:*
         version: link:../../../ze-factory/support/pick
+
+  packages/tools/plan-readers:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../../../ze-factory/support/pick
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
 
   packages/tools/preflight:
     dependencies:
@@ -751,13 +805,14 @@ importers:
         version: 0.12.6
 
   packages/wire:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:^
+        version: link:../kernel
     devDependencies:
       '@better-effect/core':
         specifier: workspace:*
         version: link:../core
-      '@better-effect/kernel':
-        specifier: workspace:*
-        version: link:../kernel
 
   ze-factory/adapters/git:
     dependencies:
@@ -1086,6 +1141,18 @@ importers:
         specifier: workspace:*
         version: link:../../support/testkit
 
+  ze-factory/apps/session-check:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/zf-host-node':
+        specifier: workspace:*
+        version: link:../../adapters/host-node
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../../contracts/model
+
   ze-factory/apps/tap-bridge:
     dependencies:
       '@better-effect/core':
@@ -1106,12 +1173,21 @@ importers:
       '@better-effect/zf-model':
         specifier: workspace:*
         version: link:../../contracts/model
+      '@better-effect/zf-ports':
+        specifier: workspace:*
+        version: link:../../contracts/ports
       '@better-effect/zf-registry':
         specifier: workspace:*
         version: link:../registry
+      '@better-effect/zf-session-host-contract':
+        specifier: workspace:*
+        version: link:../../contracts/session-host
       '@better-effect/zf-sessions':
         specifier: workspace:*
         version: link:../../domain/sessions
+      '@better-effect/zf-tracker-github':
+        specifier: workspace:*
+        version: link:../../adapters/tracker-github
 
   ze-factory/apps/worker-report:
     dependencies:
@@ -1154,6 +1230,9 @@ importers:
       '@better-effect/zf-ports':
         specifier: workspace:*
         version: link:../ports
+      smol-toml:
+        specifier: 'catalog:'
+        version: 1.9.1
 
   ze-factory/contracts/model:
     dependencies:
@@ -4317,6 +4396,11 @@ packages:
     resolution: {integrity: sha512-DpLMlAqlrk4zBVK3DiDjwKD0oq7pZNy+8BiIBRuByqb6dm5jsdoLMhIiyh/xR7+WejaW/1Ui+XgbgMNa4+zWJg==}
     cpu: [x64]
     os: [win32]
+
+  '@valibot/to-json-schema@1.8.0':
+    resolution: {integrity: sha512-a0M+uwCuQZEPAo65NYkFSJ14O5c213KoSZmPdoCfuFvUhfULi4T2Z6Tpjv6lTVMW9RoLm74RpRAjNEa43KcN+g==}
+    peerDependencies:
+      valibot: ^1.5.0
 
   '@volar/kit@2.4.33':
     resolution: {integrity: sha512-EN05iepWNNjOiLNh5S0qLowYFKLlKGcWaV3VgVW0+IcpvOcXWtwU23WHVckO2gsjAkDOF04Ld/hSuCiQ5knd1Q==}
@@ -9205,6 +9289,10 @@ snapshots:
 
   '@unrs/resolver-binding-win32-x64-msvc@1.13.0':
     optional: true
+
+  '@valibot/to-json-schema@1.8.0(valibot@1.5.0(typescript@5.9.3))':
+    dependencies:
+      valibot: 1.5.0(typescript@5.9.3)
 
   '@volar/kit@2.4.33(typescript@5.9.3)':
     dependencies:

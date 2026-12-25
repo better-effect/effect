@@ -17,8 +17,15 @@ export interface QueuedOwner {
   readonly slot: string;
   readonly issue: number;
   readonly cancelled: () => boolean;
+  readonly claimedAt?: string | undefined;
   readonly background?: () => boolean;
-  readonly noteWait?: (waitMs: number) => Op<void, StateError>;
+  readonly beside?: boolean;
+  readonly noteWait?: (waitMs: number, runMs: number) => Op<void, StateError>;
+}
+
+function claimedAtOf(owner: QueuedOwner): { readonly claimedAt?: number } {
+  const at = Date.parse(owner.claimedAt ?? '');
+  return Number.isNaN(at) ? {} : { claimedAt: at };
 }
 
 export function heavyOf(input: ExecInput): boolean {
@@ -43,15 +50,19 @@ export function queuedExec(queue: HeavyQueue, owner: QueuedOwner, exec: Exec): E
       issue: owner.issue,
       label: labelOf(input),
       sequence,
+      ...claimedAtOf(owner),
       ...(input.gate === undefined ? {} : { gate: input.gate }),
       ...(input.follows === true ? { follows: true } : {}),
       ...(owner.background?.() === true ? { background: true } : {}),
+      ...(owner.beside === true ? { beside: true } : {}),
     };
     const cancelled = (): boolean => owner.cancelled() || input.abort?.aborted === true;
     return op<{ errors: ExecError }>('queued-exec')(async (ctx) => {
       const queued = await ctx.use(queue.run(request, cancelled, exec(input)));
       if (queued.kind === 'ran') {
-        if (owner.noteWait !== undefined) await ctx.use(settle(owner.noteWait(queued.waitMs)));
+        if (owner.noteWait !== undefined) {
+          await ctx.use(settle(owner.noteWait(queued.waitMs, queued.runMs)));
+        }
         return queued.value;
       }
       return ctx.fail(

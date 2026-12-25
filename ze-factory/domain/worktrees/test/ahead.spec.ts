@@ -23,7 +23,7 @@ const INSTANCE = 'inst-a';
 const MAIN = 'a'.repeat(40);
 const MOVED = 'b'.repeat(40);
 const REMOTE = 'c'.repeat(40);
-const FIVE = 5;
+const FOUR = 4;
 const HOOKED = { [`${PATH}/${HOOK_FILE}`]: 'hook' };
 const NOTE_FILE = `${PATH}::ahead-prepared`;
 
@@ -129,7 +129,13 @@ describe('ahead worktrees: unit tests generated from this BDD description: Given
   it('[ADAH-03] row 3 with no local branch and no remote branch adds a new branch, marks it with the ahead mark and the instance, prepares it and writes the note with the head sha (valid)', async () => {
     const { git, exec, files, lock } = made();
     const out = valueOf(await run(makeAhead({ git, lock, files, exec }, inputOf())));
-    expect(out).toStrictEqual({ kind: 'ready', path: PATH, name: 'red-12', sha: MAIN });
+    expect(out).toMatchObject({
+      kind: 'ready',
+      path: PATH,
+      name: 'red-12',
+      sha: MAIN,
+      room: { sha: MAIN, projects: [], steps: {} },
+    });
     const add = git.calls.find((call) => call.method === 'addWorktree');
     expect(add?.args).toStrictEqual([
       { kind: 'new-branch', path: PATH, branch: 'issue-12', base: 'origin/main' },
@@ -139,7 +145,7 @@ describe('ahead worktrees: unit tests generated from this BDD description: Given
       MARK,
       INSTANCE,
     ]);
-    expect(exec.calls).toHaveLength(FIVE);
+    expect(exec.calls).toHaveLength(FOUR);
     const write = git.calls.find((call) => call.method === 'writeGitFile');
     expect(write?.args[1]).toBe('ahead-prepared');
     expect(
@@ -159,6 +165,24 @@ describe('ahead worktrees: unit tests generated from this BDD description: Given
     expect(manifest?.args[1]).toBe('origin/issue-12');
     const merges = git.calls.filter((call) => call.method === 'merge').map((call) => call.args[1]);
     expect(merges).toStrictEqual(['origin/issue-12', 'origin/main']);
+  });
+
+  it('[ADAH-22] a diverged branch gets no merge commit ahead of the claim; the adoption makes and names it, and an adoption that holds the head does not (valid, invalid)', async () => {
+    const { git, exec, files, lock } = made({
+      remote: { 'origin/main': MAIN, 'issue-12': REMOTE, 'origin/issue-12': REMOTE },
+      merge: 'conflict',
+      commits: 2,
+    });
+    await run(makeAhead({ git, lock, files, exec }, inputOf()));
+    expect(git.calls.some((call) => call.method === 'mergedCommit')).toBe(false);
+    for (const holdHead of [false, true]) {
+      const ready = readyGit({ commits: 2 });
+      ready.failNext('merge', 'fatal: Not possible to fast-forward, aborting.');
+      const out = valueOf(
+        await run(adoptAhead(ready, serialLock(), { ...adoptInput(), holdHead })),
+      );
+      expect(out.kind === 'made' && out.made.mergedMain !== undefined).toBe(!holdHead);
+    }
   });
 
   it('[ADAH-05] a taken red-12 or red-12-2 gives skipped with no add and no exec call, and a name of another issue does not block it (invalid, valid)', async () => {

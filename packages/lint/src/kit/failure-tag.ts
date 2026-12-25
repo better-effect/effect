@@ -1,3 +1,4 @@
+import { isArray } from '@better-effect/kernel/guards';
 import type { Node } from '@oxlint/plugins';
 import { asRecord, childNodes, isRecord, parentOf, stringTextOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
@@ -11,6 +12,10 @@ export interface TaggedClass {
   readonly tag: string | undefined;
   readonly node: NodeRecord;
   readonly tagNode: NodeRecord | undefined;
+}
+
+export function isDeadlockName(name: string): boolean {
+  return /deadlock|serializ/i.test(name);
 }
 
 export function isNamedErrorCall(
@@ -45,7 +50,7 @@ function describeClass(
   const call = taggedHeritage(cls, names, namespaces);
   if (call === undefined) return undefined;
   const args = call['arguments'];
-  const first: unknown = Array.isArray(args) ? args[0] : undefined;
+  const first: unknown = isArray(args) ? args[0] : undefined;
   const tagNode = isRecord(first) ? first : undefined;
   return { className, tag: stringTextOf(first), node: cls, tagNode };
 }

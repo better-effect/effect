@@ -86,6 +86,13 @@ export function nxFailedIn(text: string): boolean {
 
 const NX_HEADLINE: Readonly<RegExp> = Object.freeze(/^\s*NX\s+\S/u);
 const HEADLINE_LINES = 6;
+const NX_OUT_OF_SYNC: Readonly<RegExp> = Object.freeze(
+  /^\s*NX\s+The workspace is out of sync\s*$/mu,
+);
+
+export function nxOutOfSync(text: string): boolean {
+  return NX_OUT_OF_SYNC.test(uncolored(text));
+}
 
 export function nxHeadlineOf(text: string): readonly string[] | undefined {
   const lines = uncolored(text)

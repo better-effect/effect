@@ -11,7 +11,7 @@ import type { Edit } from '../kit/edits.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { localNameOf } from '../kit/core-ops.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
 import { coreCalleeOf } from '../kit/core-callee.ts';
 import type { CoreCallee } from '../kit/core-callee.ts';
@@ -109,7 +109,7 @@ export const migrateLoggingRule: YagniRule = Object.freeze(
       docs: {
         description:
           'Replace Effect log calls and logger layers with the declared logger dependency.',
-        url: guideUrl('logging'),
+        url: guideURL('logging'),
       },
       messages: messagesOf('migrate-logging'),
     },
@@ -281,15 +281,18 @@ export const migrateLoggingRule: YagniRule = Object.freeze(
         const named = resolveEffectMember(asNode(typeName), bindings);
         if (named?.module !== 'Logger' || named.member !== 'Logger') return false;
         const [typeStart, typeEnd] = rangeOf(typeNode);
-        const [bodyStart, bodyEnd] = rangeOf(record);
+        const [, bodyEnd] = rangeOf(record);
+        const arrow = context.sourceCode.getTokenBefore(asNode(record), {
+          filter: (token) => token.value === '=>',
+        });
         const block = standaloneLoggerBlock(
           context.sourceCode,
           record,
           lineIndent(context.sourceCode, record),
           lineIndent(context.sourceCode, fn),
         );
-        if (block === undefined) return false;
-        const between = context.sourceCode.text.slice(typeEnd, bodyStart).trimEnd();
+        if (block === undefined || arrow === null) return false;
+        const between = context.sourceCode.text.slice(typeEnd, arrow.range[1]);
         context.report({
           node,
           messageId: 'autoLogger',

@@ -45,6 +45,19 @@ describe('models-policy: unit tests generated from this BDD description: Given t
     });
   });
 
+  it('[AD-POL-20] a line for each top model reaches the vendor policy only with the quorum top-models (valid, invalid)', () => {
+    const text = `${POLICY_TEXT}\n- Top model for decisions: \`opus\`.\n- Top model for decisions: \`astra\`.\n`;
+    const read = policyOf(text);
+    if (read.kind !== 'ok') return unreachable(`expected a policy, got ${read.kind}`);
+    expect(read.value.topModels).toStrictEqual(['opus', 'astra']);
+    expect(vendorPolicyOf(read.value, false, 'top-models').topModels).toStrictEqual([
+      'opus',
+      'astra',
+    ]);
+    expect(vendorPolicyOf(read.value)).not.toHaveProperty('topModels');
+    expect(vendorPolicyOf(policy(), false, 'top-models')).not.toHaveProperty('topModels');
+  });
+
   it('[AD-POL-02] gpt-6-luna, claude-sonnet-5-5, grok-4.7 and opencode-go/deepseek-v4.1-flash are offered with their vendor (valid)', () => {
     const known = policy();
     expect(mayChoose(KEEP, 'gpt-6-luna', known)).toStrictEqual({ ok: true, vendor: 'OpenAI' });
@@ -77,10 +90,12 @@ describe('models-policy: unit tests generated from this BDD description: Given t
     });
   });
 
-  it('[AD-POL-05] gpt-6-sol is refused with "only the review model" (invalid)', () => {
-    expect(mayChoose(KEEP, 'gpt-6-sol', policy())).toStrictEqual({
-      ok: false,
-      why: 'only the review model `gpt-6-luna` runs as GPT',
+  it('[AD-POL-05] every GPT model that a harness lists may be chosen, the review model and each other one (valid)', () => {
+    expect(mayChoose(KEEP, 'gpt-6-luna', policy())).toStrictEqual({ ok: true, vendor: 'OpenAI' });
+    expect(mayChoose(KEEP, 'gpt-6-sol', policy())).toStrictEqual({ ok: true, vendor: 'OpenAI' });
+    expect(mayChoose(KEEP, 'gpt-6.3-astra', policy())).toStrictEqual({
+      ok: true,
+      vendor: 'OpenAI',
     });
   });
 
@@ -104,8 +119,11 @@ describe('models-policy: unit tests generated from this BDD description: Given t
       ['gpt-6-luna', 'gpt-6-sol', 'gpt-6-luna', 'gemini-3-pro'],
       policy(),
     );
-    expect(offer.kept).toStrictEqual([{ model: 'gpt-6-luna', vendor: 'OpenAI' }]);
-    expect(offer.dropped.map((item) => item.model)).toStrictEqual(['gpt-6-sol', 'gemini-3-pro']);
+    expect(offer.kept).toStrictEqual([
+      { model: 'gpt-6-luna', vendor: 'OpenAI' },
+      { model: 'gpt-6-sol', vendor: 'OpenAI' },
+    ]);
+    expect(offer.dropped.map((item) => item.model)).toStrictEqual(['gemini-3-pro']);
   });
 
   it('[AD-POL-09] a models.md with no vendor line or no review model is a CheckFailed (exceptional)', () => {
@@ -225,7 +243,7 @@ describe('models-policy: unit tests generated from this BDD description: Given t
     expect(vendorPolicyOf(known).vendorOf('claude-opus-5-5')).toBe('Anthropic');
     expect(vendorPolicyOf(known).vendorOf('anthropic/opus')).toBe('Anthropic');
     const offer = offerOf(KEEP, ['opus', 'gpt-6-luna', 'gpt-6-sol'], known);
-    expect(offer.kept.map((item) => item.model)).toStrictEqual(['opus', 'gpt-6-luna']);
+    expect(offer.kept.map((item) => item.model)).toStrictEqual(['opus', 'gpt-6-luna', 'gpt-6-sol']);
   });
 
   it('[AD-POL-18] an unknown family word and a family word with a wrong case have no vendor (invalid)', () => {

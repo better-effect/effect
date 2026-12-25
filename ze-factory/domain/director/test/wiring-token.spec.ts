@@ -95,6 +95,10 @@ describe('wiring-token: unit tests generated from this BDD description: Given a 
       why: 'the drain after the cap took longer than 60 minutes',
     };
     expect(deps.capCut()).toBe(true);
+    expect(deps.stopCause?.()).toBe('cap-drain-timeout');
+    c.memory.signal = { kind: 'now', by: undefined, reason: 'self-update', why: 'late' };
+    expect(deps.capCut()).toBe(false);
+    expect(deps.stopCause?.()).toBe('self-update-drain-timeout');
   });
 
   it('[ADWK-10] the finish deps carry the preflight and plan-base commands and the frozen patterns of the config (valid)', () => {
@@ -103,6 +107,7 @@ describe('wiring-token: unit tests generated from this BDD description: Given a 
       preflight: ['pnpm', 'run', 'preflight'],
       planBase: ['node', 'plan-base.ts', '--file'],
       frozenPaths: ['\\.snap$', '^spec/'],
+      gateJudge: { exact: true },
     });
     const c: WiringContext = {
       ...contextOf(() => async () => Promise.resolve(ok('tok'))),
@@ -115,6 +120,7 @@ describe('wiring-token: unit tests generated from this BDD description: Given a 
     expect(deps.commands.preflight).toStrictEqual(['pnpm', 'run', 'preflight']);
     expect(deps.commands.planBase).toStrictEqual(['node', 'plan-base.ts', '--file']);
     expect(deps.commands.frozenPaths).toStrictEqual(['\\.snap$', '^spec/']);
+    expect(deps.commands.exactJudge).toBe(true);
     expect(deps.commands.redScope).toStrictEqual(config.redScope);
     expect(deps.commands.cleanRoom).toStrictEqual(config.cleanRoom);
   });

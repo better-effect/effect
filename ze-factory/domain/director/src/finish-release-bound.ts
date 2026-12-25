@@ -6,13 +6,16 @@ export function unknownBound(c: CloseInput): FinishResult | undefined {
   if (!ending.noWrite) return undefined;
   const held = heldOf(d, c.slot);
   if (held === undefined) return undefined;
-  const lease = held.run.leaseUntil;
+  const { run } = held;
+  const lease = d.releaseBy.get(run.runId) ?? run.leaseUntil;
   if (c.r.stopping === 'none' && Date.parse(lease) > d.clock.now()) {
+    d.releaseBy.set(run.runId, lease);
     return { kind: 'wait', why: `the owner is unknown until the lease ${lease}` };
   }
+  d.releaseBy.delete(run.runId);
   d.log.event({
     slot: c.slot,
-    runId: held.run.runId,
+    runId: run.runId,
     event: 'release-unknown-bound',
     detail: { leaseUntil: lease },
   });

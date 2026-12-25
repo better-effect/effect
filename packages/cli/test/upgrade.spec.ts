@@ -25,6 +25,7 @@ import {
   loadMappingTable,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { isRecord } from './support/json-read.ts';
 import { valueOfOp, valuedOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
@@ -171,10 +172,6 @@ function fakes(choices: FakeChoices = {}): Fakes {
 
 function world(): FakeWorld {
   return fakeWorld({ files: FILES });
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function fieldOf(value: unknown, key: string): unknown {

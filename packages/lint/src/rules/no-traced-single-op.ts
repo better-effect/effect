@@ -1,5 +1,5 @@
-import type { Context, Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, descendantsInOrder, isRecord, rangeOf } from '../kit/ast.ts';
+import type { Context, Fix, Fixer, Node } from '@oxlint/plugins';
+import { asNode, asRecord, descendantsInOrder, isRecord, nodesOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
   betterEffectNames,
@@ -7,10 +7,13 @@ import {
   visibleBeCallee,
 } from '../kit/better-effect-imports.ts';
 import type { BeName } from '../kit/better-effect-imports.ts';
+import { isFunctionNode } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { scopeOf, variableNamed } from '../kit/imports.ts';
+import { localBindingOf } from '../kit/local-binding.ts';
 import { listOf } from '../kit/node-guards.ts';
+import { returnedExpressions, someOutsideFunctions } from '../kit/scan.ts';
 import { messagesOf } from '../catalogue.ts';
 
 export const SPAN_HELPER = 'withSpan';
@@ -53,6 +56,48 @@ function isNamedOp(node: unknown, imports: Imports): boolean {
   return isNamedOpBuild(node, imports);
 }
 
+function isBareReturn(node: NodeRecord): boolean {
+  return node['type'] === 'ReturnStatement' && !isRecord(node['argument']);
+}
+
+function alwaysExits(statement: unknown): boolean {
+  if (!isRecord(statement)) return false;
+  switch (statement['type']) {
+    case 'ReturnStatement':
+    case 'ThrowStatement':
+      return true;
+    case 'BlockStatement':
+      return nodesOf(statement['body']).some(alwaysExits);
+    case 'IfStatement':
+      return alwaysExits(statement['consequent']) && alwaysExits(statement['alternate']);
+    default:
+      return false;
+  }
+}
+
+function alwaysReturnsValue(fn: NodeRecord): boolean {
+  if (fn['async'] === true || fn['generator'] === true) return false;
+  const body = fn['body'];
+  if (!isRecord(body)) return false;
+  if (body['type'] !== 'BlockStatement') return true;
+  return alwaysExits(body) && !someOutsideFunctions(body, isBareReturn);
+}
+
+function branchesOf(value: unknown): readonly unknown[] {
+  if (!isRecord(value) || value['type'] !== 'ConditionalExpression') return [value];
+  return [...branchesOf(value['consequent']), ...branchesOf(value['alternate'])];
+}
+
+function isOpFactoryCall(node: NodeRecord, imports: Imports): boolean {
+  if (node['type'] !== 'CallExpression') return false;
+  const factory = localBindingOf(imports.context, node['callee'])?.value;
+  if (factory === undefined || !isFunctionNode(factory) || !alwaysReturnsValue(factory)) {
+    return false;
+  }
+  const returned = returnedExpressions(factory).flatMap(branchesOf);
+  return returned.length > 0 && returned.every((value) => isNamedOp(value, imports));
+}
+
 function isPlainValue(node: unknown): boolean {
   return isRecord(node) && (node['type'] === 'Literal' || node['type'] === 'Identifier');
 }
@@ -74,7 +119,9 @@ function checkCall(call: NodeRecord, imports: Imports): void {
   if (args.length !== 2 || !isImportOf(imports, call['callee'], SPAN_PACKAGE, SPAN_HELPER)) return;
   const name: unknown = args[0];
   const wrapped: unknown = args[1];
-  if (!isRecord(wrapped) || !isNamedOp(wrapped, imports)) return;
+  if (!isRecord(wrapped)) return;
+  const isOp = isNamedOp(wrapped, imports);
+  if (!isOp && !isOpFactoryCall(wrapped, imports)) return;
   const { context } = imports;
   if (!isPureName(name)) {
     context.report({ node: asNode(call), messageId: 'tracedSingleOp' });
@@ -83,10 +130,12 @@ function checkCall(call: NodeRecord, imports: Imports): void {
   const source = context.sourceCode.text;
   const [start, end] = rangeOf(call);
   const text = source.slice(...rangeOf(wrapped));
+  const unwrap = (fixer: Fixer): Fix =>
+    fixer.replaceTextRange([start, end], spaced(text, source, start, end));
   context.report({
     node: asNode(call),
     messageId: 'tracedSingleOp',
-    fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], spaced(text, source, start, end)),
+    ...(isOp ? { fix: unwrap } : { suggest: [{ messageId: 'tracedSingleOp', fix: unwrap }] }),
   });
 }
 
@@ -96,6 +145,7 @@ export const noTracedSingleOpRule: YagniRule = Object.freeze(
     meta: {
       type: 'suggestion',
       fixable: 'code',
+      hasSuggestions: true,
       schema: [],
       docs: {
         description: 'Report the span helper around one named op, which already has a span.',

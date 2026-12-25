@@ -15,7 +15,8 @@ export type {
   StageRepair,
 } from './stage-copy.ts';
 export { knowledgeOfPlan } from './knowledge.ts';
-export { DEFAULT_RETRY, intakeOf, limitCountOf, limitOf, limitsOf } from './limits.ts';
+export type { KnowledgeFiles } from './knowledge.ts';
+export { DEFAULT_RETRY, flowLimitOf, intakeOf, limitCountOf, limitOf, limitsOf } from './limits.ts';
 export type { IntakeLimits, LimitRead } from './limits.ts';
 export {
   ALWAYS_MARKERS,
@@ -67,6 +68,14 @@ export type {
   ReleasedMarker,
   TraceMarker,
 } from './markers.ts';
+export { codeText, docCodesOf, markerLookup, resolveCodes, spanOf } from './doc-codes.ts';
+export type { CodeLookup, CodeTag, DocCode } from './doc-codes.ts';
+export { docLookup, readPackDocs } from './pack-docs.ts';
+export type { DocReads } from './pack-docs.ts';
+export { PACK_LIMIT, statePackOf } from './state-pack.ts';
+export type { PackInput, PackResult } from './state-pack.ts';
+export { packBytes, packLines } from './pack-text.ts';
+export type { PackPointer, PackSection, PackSource, StatePack } from './pack-text.ts';
 export { STAGE_MARKER_KEYS, endedSinceOf, stageSinceOf } from './stage-since.ts';
 export { runRecordLines } from './run-record.ts';
 export type { RunRecordFacts, RunRecordLines } from './run-record.ts';
