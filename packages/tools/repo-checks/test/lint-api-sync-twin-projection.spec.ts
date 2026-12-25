@@ -1,8 +1,14 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { publicCallables, syncTwinNaming } from '../lint-api/sync-twin-naming.ts';
-import { apiOk } from './support/lint-api-entries.ts';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
-import { SOURCES } from './support/lint-api-sources.ts';
+import {
+  publicCallables,
+  syncTwinNaming,
+} from '../../../../tools/scripts/lint-api/sync-twin-naming.ts';
+import { apiOk } from '../../../../tools/scripts/test/support/lint-api-entries.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '../../../../tools/scripts/test/support/lint-api-root.ts';
+import { SOURCES } from '../../../../tools/scripts/test/support/lint-api-sources.ts';
 
 const PROJECTED = `type Pick1<T> = T extends { inner: infer I } ? I : never;
 interface Peel<T> { value: Pick1<T> }
