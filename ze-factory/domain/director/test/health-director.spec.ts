@@ -62,7 +62,9 @@ function drainMinutesOfRepo(): number {
 function stuckRunner(minutes: number | undefined): TestDeps {
   const config = sampleConfig();
   const limit = minutes === undefined ? {} : { selfUpdateDrainMinutes: minutes };
-  const plan = samplePlan({ config: { ...config, base: { ...config.base, ...limit } } });
+  const plan = samplePlan({
+    config: { ...config, base: { ...config.base, ...limit, selfUpdateStop: 'drain' } },
+  });
   const parts: TestDeps = testDeps({
     steps: {
       ...quietSteps(),

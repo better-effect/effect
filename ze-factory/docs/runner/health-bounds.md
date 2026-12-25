@@ -37,17 +37,17 @@ The gates `red-proof` and `preflight` run again when main moves, because their a
 
 ## The heavy queue
 
-Spec: `ze-factory/domain/heavy-queue/test/health-queue.spec.ts`. The window has 208 jobs of 21 slots in 26 minutes.
+Spec: `ze-factory/domain/heavy-queue/test/health-queue.spec.ts`. The window has 208 jobs of 21 slots in 26 minutes. The bound of HLB-31 was 5 minutes. The fair start order of the queue (`DEFAULT_MAX_PASSED`) shortens the same wait to 3.4 minutes, so the bound is 3 minutes.
 
 | Id     | Bound                                                                  | State    | Incident                                                 |
 | ------ | ---------------------------------------------------------------------- | -------- | -------------------------------------------------------- |
 | HLB-30 | With the config file, no short gate waits longer than 60 seconds       | asserted | A gate of 5 seconds waited 9.4 minutes behind long jobs. |
-| HLB-31 | A short gate that stands in the long group waits longer than 5 minutes | control  | The same incident                                        |
+| HLB-31 | A short gate that stands in the long group waits longer than 3 minutes | control  | The same incident                                        |
 | HLB-32 | A short gate that is alone in the queue starts within one second       | asserted | The same incident                                        |
 
 ## The director
 
-Spec: `ze-factory/domain/director/test/health-director.spec.ts`.
+Spec: `ze-factory/domain/director/test/health-director.spec.ts`. HLB-40 and HLB-41 run with `base.selfUpdateStop` on `drain`, because the default `resume` makes no drain.
 
 | Id     | Bound                                                                                                   | State    | Incident                                                                |
 | ------ | ------------------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------- |

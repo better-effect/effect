@@ -72,16 +72,16 @@ function longestOf(waits: readonly Wait[], gates: readonly string[]): number {
 
 rstest.setConfig({ testTimeout: REPLAY_LIMIT_MS });
 
-describe('health of the heavy queue: unit tests generated from this BDD description: Given the 208 heavy jobs that 21 slots queued in 26 minutes of 2026-12-24, with the time between two jobs of a slot and the run time of each job, When the queue serves them again, Then with the config of the repository no short gate waits longer than one minute behind long jobs, the same jobs hold a gate of five seconds for more than five minutes when the short gates stand in the group of the long ones, and a queue with no other job starts the gate at once (HLB-30 to HLB-32)', () => {
+describe('health of the heavy queue: unit tests generated from this BDD description: Given the 208 heavy jobs that 21 slots queued in 26 minutes of 2026-12-24, with the time between two jobs of a slot and the run time of each job, When the queue serves them again, Then with the config of the repository no short gate waits longer than one minute behind long jobs, the same jobs hold a gate of five seconds for more than three minutes when the short gates stand in the group of the long ones, and a queue with no other job starts the gate at once (HLB-30 to HLB-32)', () => {
   it('[HLB-30] with the config of the repository no clean room and no vocabulary gate of the window waits longer than 60 seconds (valid)', async () => {
     const waits = await waitsOf(CONFIG.heavyQueue, QUEUE_WINDOW);
     expect(waits.filter(({ gate }) => SHORT_GATES.includes(gate))).toHaveLength(30);
     expect(longestOf(waits, SHORT_GATES)).toBeLessThanOrEqual(MINUTE);
   });
 
-  it('[HLB-31] the replay shows the incident: a short gate that stands in the group of the long ones waits longer than 5 minutes (invalid)', async () => {
+  it('[HLB-31] the replay shows the incident: a short gate that stands in the group of the long ones waits longer than 3 minutes (invalid)', async () => {
     const waits = await waitsOf(BEHIND_LONG, QUEUE_WINDOW);
-    expect(longestOf(waits, SHORT_GATES)).toBeGreaterThan(5 * MINUTE);
+    expect(longestOf(waits, SHORT_GATES)).toBeGreaterThan(3 * MINUTE);
   });
 
   it('[HLB-32] a short gate that is alone in the queue starts within one second (exceptional)', async () => {

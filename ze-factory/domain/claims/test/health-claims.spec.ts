@@ -150,7 +150,7 @@ describe('health of the claims: unit tests generated from this BDD description: 
   });
 
   it.todo(
-    '[HLB-08] a line that the limit of open PRs stops is written at most once for each slot over 10 passes (waits for the lane slotfree)',
+    '[HLB-08] a line that the limit of open PRs stops is written at most once for each slot over 10 passes (waits for a change that writes a flow-limit skip once)',
   );
 
   it('[HLB-07] with the limit reached and only plans and reds with no PR to take, no slot starts one (exceptional)', async () => {
