@@ -42,7 +42,7 @@ import { repositoryOf, vendorPolicyOf } from '@better-effect/zf-eligibility';
 import type { SessionHost, SessionHostProfile } from '@better-effect/zf-session-host-contract';
 import { runnerPlacement } from '@better-effect/zf-sessions';
 import { checkLine, summaryLines } from './summary.ts';
-import type { HarnessNotice, JobSummaryInput } from './summary.ts';
+import type { HarnessNotice, JobSummaryInput, SummaryInput } from './summary.ts';
 
 export { parseFlags, USAGE };
 
@@ -165,6 +165,7 @@ function summaryOf(input: {
   readonly placement: string | undefined;
   readonly notices: readonly HarnessNotice[];
   readonly noDecision: readonly string[];
+  readonly decideQuorum: NonNullable<SummaryInput['decideQuorum']>;
 }): readonly string[] {
   const { summary, saved, ...rest } = input;
   return summaryLines({
@@ -332,7 +333,7 @@ function startPlan(
       ),
     );
     const harnesses = pluginsOf(sourceOf(deps), policy.listedIDs, start.factories);
-    const vendors = vendorPolicyOf(policy, flags.anyReviewer);
+    const vendors = vendorPolicyOf(policy, flags.anyReviewer, config.decide.quorum);
     const slots = deps.slotsOf(answer, (line) => vendors.vendorOf(line.model));
     if (slots.kind === 'failure') return ctx.fail(slots.error);
     if (slots.kind !== 'ok') return panic(causeOf(slots));
@@ -356,6 +357,7 @@ function startPlan(
       placement,
       notices: noticesOf(harnesses),
       noDecision: config.decide.excludedModels,
+      decideQuorum: { name: config.decide.quorum, topModels: vendors.topModels },
     })) {
       deps.prompter.say(line);
     }

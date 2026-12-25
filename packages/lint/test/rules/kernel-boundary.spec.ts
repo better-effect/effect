@@ -34,6 +34,10 @@ function reported(
   return { name, code, errors, filename };
 }
 
+function controller(line: number, column: number): ExpectedReport {
+  return reportAt('cancellationController', line, column, { name: 'new AbortController()' });
+}
+
 function graph(line: number, column: number, name: string): ExpectedReport {
   return reportAt('cancellationGraph', line, column, { name });
 }
@@ -151,7 +155,7 @@ const invalid: InvalidCase[] = [
   reported(
     '[KB-01] a new AbortController, bare or through globalThis, builds the cancellation graph',
     source(STOP, 'export const other = new globalThis.AbortController();'),
-    [graph(1, 21, 'new AbortController()'), graph(2, 22, 'new AbortController()')],
+    [controller(1, 21), controller(2, 22)],
   ),
   reported(
     '[KB-02] reading AbortSignal.any builds the cancellation graph and AbortSignal.timeout is bounded by timeout',
@@ -244,15 +248,10 @@ const invalid: InvalidCase[] = [
   reported(
     '[KB-11] the rule itself does not exempt the kernel folder',
     STOP,
-    [graph(1, 21, 'new AbortController()')],
+    [controller(1, 21)],
     'packages/kernel/src/x.ts',
   ),
-  reported(
-    '[KB-13] a test file is not exempt',
-    STOP,
-    [graph(1, 21, 'new AbortController()')],
-    'test/memo.spec.ts',
-  ),
+  reported('[KB-13] a test file is not exempt', STOP, [controller(1, 21)], 'test/memo.spec.ts'),
   reported(
     '[KB-17] a compound assignment and a plain read of a scheduler global are reads',
     source(
@@ -272,7 +271,7 @@ const invalid: InvalidCase[] = [
       'export const give = () => scheduler.yield();',
     ),
     [
-      graph(1, 20, 'new AbortController()'),
+      controller(1, 20),
       graph(2, 48, 'AbortSignal.any'),
       timeoutGraph(3, 30, 'AbortSignal.timeout'),
       scheduler(4, 27, 'scheduler.wait'),
@@ -382,7 +381,7 @@ describe('kernel-boundary in an ESLint configuration', () => {
       messagesUnderKernelOverride('packages/kernel-tools/src/x.ts').map(
         (message) => message.messageId,
       ),
-    ).toEqual(['cancellationGraph']);
+    ).toEqual(['cancellationController']);
   });
 
   it('[KB-14] ambient declarations in a declaration file are not reported', () => {

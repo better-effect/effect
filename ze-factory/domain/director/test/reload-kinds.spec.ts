@@ -57,4 +57,9 @@ describe('kinds of a change: unit tests generated from this BDD description: Giv
     expect(outOfPlaceKeysIn(['disk', ...others])).toStrictEqual(others);
     expect(startKeysIn(IN_PLACE_KEYS)).toStrictEqual(['start']);
   });
+
+  it('[ADHK-07] a change of the key decide asks for a restart, because the start reads the rule of the quorum into the policy of the vendors (invalid)', () => {
+    expect(startKeysIn(['decide', 'flow'])).toStrictEqual(['decide']);
+    expect(outOfPlaceKeysIn(['decide', 'flow'])).toStrictEqual(['decide']);
+  });
 });

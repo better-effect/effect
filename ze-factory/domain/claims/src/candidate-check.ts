@@ -287,6 +287,7 @@ function freshCheck(input: CheckInput, state: WorkState): Op<Fresh> {
       sameVendorReviewer: input.policy.sameVendorReviewers.includes(vendor),
       leaseMs: input.leaseMs,
       vendorRules: input.policy.vendors ?? [],
+      ...(input.policy.topModels === undefined ? {} : { topModels: input.policy.topModels }),
     };
     const details = snapshotDetails(input.snapshot, input.isGraceOver);
     const picks = await ctx.use(chooseWhole(board, worker, details, 1));

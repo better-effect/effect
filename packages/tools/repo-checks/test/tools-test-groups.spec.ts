@@ -15,6 +15,7 @@ const SUPPORT = path.resolve(TOOLS_ROOT, '../ze-factory/support');
 const PICK = path.join(SUPPORT, 'pick');
 const PROCESS_DOCS = path.join(SUPPORT, 'process-docs');
 const PICK_SUITES: readonly string[] = [
+  'decide-rule',
   'limits-file',
   'model-family',
   'pick',
@@ -30,6 +31,7 @@ const PICK_SUITES: readonly string[] = [
   'pick-left-blockers',
   'pick-own-vendor',
   'pick-ownership',
+  'pick-top-decide',
   'pick-vendors',
   'pick-verdicts',
   'pick-warm',

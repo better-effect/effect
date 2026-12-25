@@ -237,7 +237,8 @@
     "excludedModels": ["haiku"],
     "questionsToQuorum": true,
     "unstaffedMinutes": 30,
-    "checkAsker": true
+    "checkAsker": true,
+    "quorum": "top-models"
   },
   "claimWalk": { "freshReads": 0, "queueWaitMinutes": 5, "findPull": true },
   "finishTail": { "detach": true, "scratches": true },

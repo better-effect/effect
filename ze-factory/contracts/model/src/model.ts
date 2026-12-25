@@ -391,6 +391,7 @@ export interface VendorPolicy {
   readonly planReviewerOf: (authorVendor: string) => string | undefined;
   readonly unknownAuthorsAllowed?: boolean;
   readonly vendors?: readonly { readonly prefix: string; readonly vendor: string }[];
+  readonly topModels?: readonly string[];
 }
 export interface StartReport {
   readonly telemetry: boolean;

@@ -13,6 +13,7 @@ import {
   DECIDE_MODEL_PATTERN,
   DEFAULT_DECIDE,
   DEFAULT_QUESTIONS_TO_QUORUM,
+  DECIDE_QUORUM_NAMES,
   DEFAULT_UNSTAFFED_MINUTES,
   DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_FROZEN_PATHS,
@@ -172,6 +173,17 @@ function quorumFlagOf(section: Record<string, unknown>, problems: string[]): boo
   return found ?? DEFAULT_QUESTIONS_TO_QUORUM;
 }
 
+function quorumNameOf(
+  section: Record<string, unknown>,
+  problems: string[],
+): Pick<DecideConfig, 'quorum'> {
+  if (!Object.hasOwn(section, 'quorum')) return {};
+  const found = DECIDE_QUORUM_NAMES.find((name) => name === section['quorum']);
+  if (found !== undefined) return { quorum: found };
+  problems.push('decide.quorum');
+  return {};
+}
+
 function checkAskerIn(
   section: Record<string, unknown>,
   problems: string[],
@@ -195,6 +207,7 @@ function decideOf(root: unknown, problems: string[]): DecideConfig {
   const questionsToQuorum = quorumFlagOf(section, problems);
   const every = wholeIn(section, 'unstaffedMinutes', DEFAULT_UNSTAFFED_MINUTES, 0);
   if (every === undefined) problems.push('decide.unstaffedMinutes');
+  const quorum = quorumNameOf(section, problems);
   const asker = checkAskerIn(section, problems);
   return {
     excludedModels: valid ? names : DEFAULT_DECIDE.excludedModels,
@@ -202,6 +215,7 @@ function decideOf(root: unknown, problems: string[]): DecideConfig {
     ...(every === undefined || every === DEFAULT_UNSTAFFED_MINUTES
       ? {}
       : { unstaffedMinutes: every }),
+    ...quorum,
     ...asker,
   };
 }
