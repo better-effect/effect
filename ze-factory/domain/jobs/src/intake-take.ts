@@ -39,9 +39,10 @@ export interface TakePorts {
 export interface TakeInput {
   readonly pool: readonly BoardIssue[];
   readonly room: number;
+  readonly mayGoOn?: () => boolean;
 }
 
-type Verdict =
+export type Verdict =
   | { readonly kind: 'taken' }
   | { readonly kind: 'skipped'; readonly why: SkipReason }
   | { readonly kind: 'failed'; readonly why: string; readonly skip?: SkipReason };
@@ -62,7 +63,7 @@ export function deferReasonOf(facts: Facts): DeferReason | undefined {
   return BODY_KIND.test(text) ? 'body-says-kind' : undefined;
 }
 
-function unstaged(labels: readonly string[]): boolean {
+export function unstaged(labels: readonly string[]): boolean {
   return !labels.some(
     (label) => label.startsWith(STAGE_PREFIX) || UNSTAGED_EXCLUDED_LABELS.includes(label),
   );
@@ -133,7 +134,7 @@ function writeAndVerify(ports: TakePorts, number: number): Op<Verdict> {
   });
 }
 
-function takeOne(ports: TakePorts, issue: BoardIssue): Op<Verdict> {
+export function takeOne(ports: TakePorts, issue: BoardIssue): Op<Verdict> {
   return op('intake-take-one')(async (ctx): Promise<Verdict> => {
     const checks = [
       () => recheck(ports, issue),
@@ -181,7 +182,8 @@ function unblocks(issue: BoardIssue): boolean {
   return issue.blocking > 0;
 }
 
-function hasRoom(issue: BoardIssue, walk: Walk, room: number): boolean {
+function hasRoom(issue: BoardIssue, walk: Walk, { room, mayGoOn }: TakeInput): boolean {
+  if (mayGoOn?.() === false) return false;
   if (unblocks(issue)) return true;
   return walk.counted < room && walk.attempts < room * ATTEMPT_FACTOR;
 }
@@ -196,7 +198,7 @@ export function takeIntake(ports: TakePorts, input: TakeInput): Op<IntakeTake> {
   return op('intake-take')(async (ctx): Promise<IntakeTake> => {
     const walk: Walk = { taken: [], deferred: [], skipped: [], attempts: 0, counted: 0 };
     for (const issue of input.pool) {
-      if (!hasRoom(issue, walk, input.room)) continue;
+      if (!hasRoom(issue, walk, input)) continue;
       const why = deferReasonOf(issue);
       if (why !== undefined) {
         walk.deferred.push(deferredOf(issue, why));

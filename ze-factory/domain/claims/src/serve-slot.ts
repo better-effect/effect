@@ -13,6 +13,7 @@ import { workerOf } from './candidate-worker.ts';
 import { latestFirst } from './flow-cap.ts';
 import { flowPage } from './flow-page.ts';
 import type { StoppedLine } from './flow-page.ts';
+import { firstLinesOf } from './flow-stall.ts';
 import { pickRefusals } from './pick-refusals.ts';
 import { readBudget } from './tick-reads.ts';
 import { beginPass, countSkip, endPass } from './slot-pass.ts';
@@ -74,7 +75,8 @@ function noteStops(
 }
 
 function capOf(ports: CandidatePorts): number {
-  return ports.freshReads ?? DEFAULT_CLAIM_WALK.freshReads;
+  const cap = ports.freshReads ?? DEFAULT_CLAIM_WALK.freshReads;
+  return cap === 0 ? Number.POSITIVE_INFINITY : cap;
 }
 
 function isCapped(walked: SlotWalk): boolean {
@@ -108,7 +110,7 @@ function walkPages(
         return { walked: { kind: 'cut' }, picks: [], lines: 0, reasons: counts };
       }
       const picks = chosen.filter((pick) => wanted(pick));
-      const lines = orderLines(latestFirst(picks, shared.flow), ports.first).filter(
+      const lines = orderLines(latestFirst(picks, shared.flow), firstLinesOf(ports)).filter(
         (pick) => !seen.has(keyOf(pick)),
       );
       noteMissing(ports, slot.slot, picks);

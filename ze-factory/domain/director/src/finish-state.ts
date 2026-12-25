@@ -7,6 +7,7 @@ import type {
   RunEndClass,
   SlotRecord,
 } from '@better-effect/zf-model';
+import { causeNoted, causesCleared, traceClassOf } from '@better-effect/zf-model';
 import {
   CAP_DRAIN_CAUSE,
   boundedEvidence,
@@ -76,6 +77,7 @@ interface Times {
 export interface EndWindows {
   readonly runnerWindowMs: number;
   readonly environmentWindowMs: number;
+  readonly environmentByCause?: boolean;
 }
 
 const ENVIRONMENT_COOLDOWN_BASE_MS = 300_000;
@@ -224,13 +226,20 @@ function failedAtAfter(counters: Counters, kind: RunEndClass, now: number, ms: n
   return added.filter((at) => withinWindow(at, now, ms));
 }
 
+function causesAfter(item: SlotRecord, end: AfterEnd): SlotRecord {
+  const kind = endClassOf(end);
+  if (kind === 'model') return causeNoted(item, traceClassOf('failed', end.cause));
+  return kind === 'none' ? causesCleared(item) : item;
+}
+
 function environmentEndsAfter(
   counters: Counters,
   end: AfterEnd,
   now: number,
   ms: number,
-  issue: number,
+  item: { readonly issue: number; readonly always: boolean },
 ): Counters['environmentEnds'] {
+  const { issue } = item;
   const once = isInfraCause(end.cause);
   const kept = (counters.environmentEnds ?? []).filter((each) => !once || each.issue !== issue);
   const isEnvironment = endClassOf(end) === 'environment' && !isVendorScopedCause(end.cause);
@@ -238,7 +247,7 @@ function environmentEndsAfter(
   const entry = {
     at: isoOf(now),
     cause: boundedEvidence(end.cause ?? 'unrecognized'),
-    ...(once ? { issue } : {}),
+    ...(once || item.always ? { issue } : {}),
   };
   const added = isEnvironment ? [...kept, entry] : kept;
   return added.filter((each) => withinWindow(each.at, now, ms)).slice(-ENVIRONMENT_ENDS_MAX);
@@ -266,12 +275,16 @@ function countersAfter(
   windows: EndWindows,
   issue: number,
 ): Counters {
+  const { environmentByCause = false } = windows;
+  const good = environmentByCause && endClassOf(end) === 'none';
   const environmentEnds = environmentEndsAfter(
-    counters,
+    good && counters.environmentEnds !== undefined
+      ? { ...counters, environmentEnds: [] }
+      : counters,
     end,
     now,
     windows.environmentWindowMs,
-    issue,
+    { issue, always: environmentByCause },
   );
   const failedAt = failedAtAfter(counters, endClassOf(end), now, windows.runnerWindowMs);
   const base = {
@@ -315,7 +328,7 @@ export function afterRun(
     slots: state.slots.map((item) =>
       item.slot === slot
         ? {
-            ...item,
+            ...causesAfter(item, end),
             run: null,
             phase: 'free',
             failedInRow: slotFailureOf(end, item.failedInRow),

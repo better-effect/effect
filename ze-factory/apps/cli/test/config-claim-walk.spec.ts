@@ -15,15 +15,15 @@ function messageOf(patch: Record<string, unknown>): string | undefined {
   return found.kind === 'failure' ? found.error.message : undefined;
 }
 
-describe('config key claimWalk: unit tests generated from this BDD description: Given the text of a config file with or without the key claimWalk, When the start decodes the config, Then a missing key leaves the field out, an empty section gives 40 fresh reads, a whole number from 1 is kept (CCWK-01, CCWK-02); a section that is no object names claimWalk and any other value names claimWalk.freshReads (CCWK-03, CCWK-04); and the file of the repository holds the default and a queue wait of 5 minutes (CCWK-05); and queueWaitMinutes is kept from 0 and any other value is named (CCWK-06, CCWK-07)', () => {
+describe('config key claimWalk: unit tests generated from this BDD description: Given the text of a config file with or without the key claimWalk, When the start decodes the config, Then a missing key leaves the field out, an empty section gives 40 fresh reads, a whole number from 0 is kept (CCWK-01, CCWK-02); a section that is no object names claimWalk and any other value names claimWalk.freshReads (CCWK-03, CCWK-04); and the file of the repository turns the cap off with 0 and holds a queue wait of 5 minutes (CCWK-05); and queueWaitMinutes is kept from 0 and any other value is named (CCWK-06, CCWK-07), and the flag findPull is read the same way (CCWK-08)', () => {
   it('[CCWK-01] a config with no claimWalk key has no field, and an empty section gives the default (valid)', () => {
     expect(walkOf({})).toBeUndefined();
     expect(walkOf({ claimWalk: {} })).toStrictEqual({ freshReads: 40 });
     expect(claimWalkIn({}, [])).toStrictEqual({});
   });
 
-  it('[CCWK-02] a whole number from 1 is kept as written (valid)', () => {
-    for (const freshReads of [1, 7, 500]) {
+  it('[CCWK-02] a whole number from 0 is kept as written (valid)', () => {
+    for (const freshReads of [0, 1, 7, 500]) {
       expect(walkOf({ claimWalk: { freshReads } })).toStrictEqual({ freshReads });
     }
   });
@@ -34,21 +34,35 @@ describe('config key claimWalk: unit tests generated from this BDD description: 
     }
   });
 
-  it('[CCWK-04] a value that is no whole number from 1 is refused with claimWalk.freshReads named (invalid)', () => {
-    for (const freshReads of [0, -1, 1.5, '40', null, []]) {
+  it('[CCWK-04] a value that is no whole number from 0 is refused with claimWalk.freshReads named (invalid)', () => {
+    for (const freshReads of [-1, 1.5, '40', null, []]) {
       expect(messageOf({ claimWalk: { freshReads } })).toBe(
         'the config file has no valid claimWalk.freshReads',
       );
     }
   });
 
-  it('[CCWK-05] the repository config holds 40 fresh reads and a queue wait of 5 minutes (exceptional)', () => {
+  it('[CCWK-05] the repository config holds no cap on the fresh reads and a queue wait of 5 minutes (exceptional)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind === 'ok' ? found.value.claimWalk : undefined).toStrictEqual({
-      freshReads: 40,
+      freshReads: 0,
       queueWaitMinutes: 5,
+      findPull: true,
     });
+  });
+
+  it('[CCWK-08] findPull is kept when it is true, is left out when it is false, and is refused by name when it is no boolean (valid, invalid)', () => {
+    expect(walkOf({ claimWalk: { findPull: true } })).toStrictEqual({
+      freshReads: 40,
+      findPull: true,
+    });
+    expect(walkOf({ claimWalk: { findPull: false } })).toStrictEqual({ freshReads: 40 });
+    for (const findPull of ['yes', 1, null]) {
+      expect(messageOf({ claimWalk: { findPull } })).toBe(
+        'the config file has no valid claimWalk.findPull',
+      );
+    }
   });
 
   it('[CCWK-06] a queue wait of 0 or more minutes is kept, and a missing one stays out (valid)', () => {
@@ -67,7 +81,7 @@ describe('config key claimWalk: unit tests generated from this BDD description: 
         'the config file has no valid claimWalk.queueWaitMinutes',
       );
     }
-    expect(messageOf({ claimWalk: { freshReads: 0, queueWaitMinutes: -1 } })).toBe(
+    expect(messageOf({ claimWalk: { freshReads: -1, queueWaitMinutes: -1 } })).toBe(
       'the config file has no valid claimWalk.freshReads, claimWalk.queueWaitMinutes',
     );
   });

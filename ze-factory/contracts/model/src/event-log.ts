@@ -31,6 +31,7 @@ function open(shape: Shape, optional: readonly string[] = []): JSONValue {
 export function eventDetails(): Readonly<Record<string, JSONValue>> {
   const job = { job: text(), label: text() };
   const group = choice(['long', 'short', 'prepare']);
+  const owner = listOf(open({ issue: whole(), hours: whole(), holds: whole() }));
   return {
     'heavy-queued': open({ ...job, kind: text(), group, issue: whole(), ahead: whole() }),
     'heavy-held': open({ ...job, why: text(), load: NUMBER }),
@@ -68,17 +69,34 @@ export function eventDetails(): Readonly<Record<string, JSONValue>> {
       issues: listOf(whole()),
       vendors: COUNTS,
     }),
-    'flow-stalled': open({
-      minutes: whole(),
-      maxRuns: whole(),
-      openPrs: whole(),
-      limit: whole(),
-      issues: whole(),
-      reasons: COUNTS,
-      rootCount: whole(),
-      roots: listOf(open({ issue: whole(), code: text(), holds: whole() })),
-    }),
+    'flow-stalled': open(
+      {
+        minutes: whole(),
+        maxRuns: whole(),
+        openPrs: whole(),
+        limit: whole(),
+        issues: whole(),
+        reasons: COUNTS,
+        rootCount: whole(),
+        roots: listOf(open({ issue: whole(), code: text(), holds: whole() })),
+        ownerCount: whole(),
+        owner,
+      },
+      ['ownerCount', 'owner'],
+    ),
+    'owner-waits': open({ ownerCount: whole(), owner }),
     'flow-moving': open({ minutes: whole(), slots: whole() }),
+    'unblock-take': open({ issue: whole(), holds: whole() }),
+    'unblock-pass': open(
+      {
+        roots: whole(),
+        taken: whole(),
+        reasons: COUNTS,
+        left: listOf(open({ issue: whole(), why: text() })),
+        why: text(),
+      },
+      ['why'],
+    ),
     'gh-calls': open({ calls: whole(), total: whole(), kinds: COUNTS }, ['kinds']),
     'gate-ran': open({
       gate: text(),

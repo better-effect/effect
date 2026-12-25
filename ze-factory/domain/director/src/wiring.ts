@@ -204,6 +204,8 @@ export function stepsOf(c: WiringContext): Steps {
             {
               order,
               rounds: run.rounds,
+              marks: run.progressMarks ?? [],
+              repeated: run.inputRepeated === true,
               pickPosted: input.pickPosted,
               claimed: recoveredClaimed(record, run),
             },

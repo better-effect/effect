@@ -10,7 +10,7 @@ function faultsOf(patch: Record<string, unknown>): unknown {
   return found.kind === 'ok' ? found.value.faults : found.error.message;
 }
 
-describe('config key faults: unit tests generated from this BDD description: Given the text of a config file with or without the key faults, When the start decodes the config, Then a missing key leaves the old behaviour and an empty section turns each number off (CFFL-01), the numbers are kept as written (CFFL-02), a wrong section or number is refused with its name (CFFL-03), and the file of the repository turns the retries on (CFFL-04), and the flag keepMainOutputs is read the same way (CFFL-05)', () => {
+describe('config key faults: unit tests generated from this BDD description: Given the text of a config file with or without the key faults, When the start decodes the config, Then a missing key leaves the old behaviour and an empty section turns each number off (CFFL-01), the numbers are kept as written (CFFL-02), a wrong section or number is refused with its name (CFFL-03), and the file of the repository turns the retries on (CFFL-04), and the flag keepMainOutputs is read the same way (CFFL-05), and so is mergeMainInRun (CFFL-06)', () => {
   it('[CFFL-01] no key gives no field, and an empty section gives no waits and no requeues (valid)', () => {
     expect(faultsOf({})).toBeUndefined();
     expect(faultsOf({ faults: {} })).toMatchObject({ retryWaitsSeconds: [], requeues: 0 });
@@ -37,16 +37,28 @@ describe('config key faults: unit tests generated from this BDD description: Giv
     ]);
   });
 
-  it('[CFFL-04] the file of the repository has 3 waits and 3 requeues (exceptional)', () => {
+  it('[CFFL-04] the file of the repository has 3 waits, requeues until the same fault comes back, and ends a generator on its first repeat (exceptional)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind === 'ok' ? found.value.faults : undefined).toMatchObject({
       retryWaitsSeconds: [2, 10, 30],
       requeues: 3,
       requeueSeconds: 60,
-      generateTries: 3,
+      generateTries: 2,
+      requeueUntilRepeat: true,
       keepMainOutputs: true,
+      mergeMainInRun: true,
     });
+  });
+
+  it('[CFFL-07] requeueUntilRepeat is kept as written, is absent with no value, and is refused by its name when it is no boolean (valid, invalid, exceptional)', () => {
+    expect(faultsOf({ faults: { requeueUntilRepeat: true } })).toMatchObject({
+      requeueUntilRepeat: true,
+    });
+    expect(faultsOf({ faults: {} })).not.toHaveProperty('requeueUntilRepeat', true);
+    expect(faultsOf({ faults: { requeueUntilRepeat: 'yes' } })).toBe(
+      'the config file has no valid faults.requeueUntilRepeat',
+    );
   });
 
   it('[CFFL-05] the flag keepMainOutputs is off with no value, is kept as written, and is refused by its name when it is no boolean (valid, invalid)', () => {
@@ -57,6 +69,16 @@ describe('config key faults: unit tests generated from this BDD description: Giv
     for (const value of ['yes', 1, null]) {
       expect(faultsOf({ faults: { keepMainOutputs: value } })).toBe(
         'the config file has no valid faults.keepMainOutputs',
+      );
+    }
+  });
+
+  it('[CFFL-06] the flag mergeMainInRun is off with no value, is kept as written, and is refused by its name when it is no boolean (valid, invalid)', () => {
+    expect(faultsOf({ faults: {} })).toMatchObject({ mergeMainInRun: false });
+    expect(faultsOf({ faults: { mergeMainInRun: true } })).toMatchObject({ mergeMainInRun: true });
+    for (const value of ['yes', 1, null]) {
+      expect(faultsOf({ faults: { mergeMainInRun: value } })).toBe(
+        'the config file has no valid faults.mergeMainInRun',
       );
     }
   });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { err } from '@better-effect/kernel';
-import { CheckFailed, StateError } from '@better-effect/zf-model';
+import { CheckFailed, NO_LIMIT, StateError } from '@better-effect/zf-model';
 import { limitsOf } from '../src/limits.ts';
 import { knowledgeOf, KNOWLEDGE_FIX } from '../src/knowledge.ts';
 import type { TransitionsRead } from '../src/knowledge.ts';
@@ -116,8 +116,8 @@ describe('knowledge: unit tests generated from this BDD description: Given the p
     expect(result.value.missing).not.toContain('lease');
     expect(result.value.missing).toStrictEqual(limitsOf(LIMITS).missing);
     expect(result.value.limits.failedRuns).toStrictEqual({
-      slotInRow: 3,
-      runnerCount: 6,
+      slotInRow: NO_LIMIT,
+      runnerCount: NO_LIMIT,
       runnerWindowMs: 1_800_000,
     });
   });
