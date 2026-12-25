@@ -74,7 +74,7 @@ function flagsOf(args: readonly string[]): ReturnType<typeof parseFlags> {
   return parseFlags(args);
 }
 
-describe('cli: unit tests generated from this BDD description: Given the flags and the ports of a machine, When pnpm contribute parses the flags and runs the flow up to go, Then each wrong flag is a usage error, the checks and the questions come in order, a config that names a harness that is not registered stops the flow before any port is used, the heavy queue section of the config defaults to width 1 and 10 minutes and refuses a width that is no whole number from 1 up, and nothing is written before go', () => {
+describe('cli: unit tests generated from this BDD description: Given the flags and the ports of a machine, When pnpm contribute parses the flags and runs the flow up to go, Then each wrong flag is a usage error, the checks and the questions come in order, and a config that names a harness that is not registered stops the flow before any port is used', () => {
   it('[AD-CLI-01] every flag parses into Flags; --stop gives drain, --stop resume gives resume and --stop now gives now (valid)', () => {
     expect(flagsOf([])).toStrictEqual({ kind: 'ok', value: sampleFlags() });
     expect(
@@ -629,7 +629,9 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(text).toContain('codex');
     expect(text).not.toContain('claude');
   });
+});
 
+describe('cli settings, start and report: unit tests generated from this BDD description: Given a config file and the ports of a machine, When pnpm contribute reads the settings, starts or prints a report, Then the heavy queue section of the config defaults to width 1 and 10 minutes and refuses a width that is no whole number from 1 up, a report starts nothing, and nothing is written before go', () => {
   it('[AD-CLI-28] decodeConfig keeps the heavy queue section of the file, and gives width 1, short width 1, the long gates preflight and 10 minutes when a key or the section is missing (valid)', () => {
     const without = Object.fromEntries(
       Object.entries(sampleConfig()).filter(([key]) => key !== 'heavyQueue'),
