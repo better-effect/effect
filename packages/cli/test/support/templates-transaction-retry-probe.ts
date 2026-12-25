@@ -1,7 +1,7 @@
 import { FAKE_DATABASES } from './templates-transaction-probe.ts';
 
 export const RETRY_TYPES = String.raw`
-import { op } from '@better-effect/core';
+import { idempotent, op } from '@better-effect/core';
 import { transaction as drizzle } from './airlocks/drizzle.ts';
 import { transaction as kysely } from './airlocks/kysely.ts';
 
@@ -14,6 +14,9 @@ interface DrizzleHandle {
 
 const kyselyBody = op<{ deps: { readonly db: KyselyHandle } }>('kyselyBody')(async () => 1);
 const drizzleBody = op<{ deps: { readonly db: DrizzleHandle } }>('drizzleBody')(async () => 1);
+
+kysely(idempotent(kyselyBody));
+drizzle(idempotent(drizzleBody));
 
 // @ts-expect-error an unmarked body is refused
 kysely(kyselyBody);
@@ -39,12 +42,13 @@ type Body<Db> = Op<string, DatabaseFailure, Deps<Db>>;
 interface Scenario {
   readonly second?: string;
   readonly mode?: 'unmarked' | 'abort' | 'nested' | 'foreign' | 'trap';
+  readonly draw?: number;
 }
 
 const scenarios: Readonly<Record<string, Scenario>> = {
   deadlockOnce: { second: '40P01' },
   unmarked: { second: '40P01', mode: 'unmarked' },
-  abortInWait: { second: '40P01', mode: 'abort' },
+  abortInWait: { second: '40P01', mode: 'abort', draw: 0.125 },
   nested: { second: '40P01', mode: 'nested' },
   foreignHandle: { second: '40P01', mode: 'foreign' },
   trappedHandle: { mode: 'trap' },
@@ -63,6 +67,8 @@ async function play<Db extends object>(
   const log: string[] = [];
   const waits: number[] = [];
   const attempts: number[] = [];
+  const opened: unknown[] = [];
+  const handles: boolean[] = [];
   const controller = new AbortController();
   const code = scenario.second;
   const faults = code === undefined ? [] : [Object.assign(new Error(code), { code })];
@@ -74,6 +80,7 @@ async function play<Db extends object>(
     });
   const plain = op<{ deps: Deps<Db>; errors: DatabaseFailure }>('body')(async (ctx) => {
     attempts.push(ctx.attempt);
+    handles.push(ctx.deps.db === opened.at(-1));
     await ctx.use(statement('s1', []));
     await ctx.use(statement('s2', faults));
     return 'value';
@@ -88,7 +95,8 @@ async function play<Db extends object>(
     scenario.mode === 'unmarked'
       ? forced()
       : wrap(idempotent(scenario.mode === 'nested' ? outer : plain));
-  const made = database(log, {}, scenario.mode === 'foreign' ? 'tx' : 'pool');
+  const faultsOfDatabase: Faults = { onHandle: (handle) => opened.push(handle) };
+  const made = database(log, faultsOfDatabase, scenario.mode === 'foreign' ? 'tx' : 'pool');
   const db = scenario.mode === 'trap' ? new Proxy(made, { get: trap }) : made;
   const clock = {
     now: () => 0,
@@ -98,12 +106,15 @@ async function play<Db extends object>(
       options?.signal?.throwIfAborted();
     },
   };
-  const result = await run(tested, { db }, { signal: controller.signal, clock, random: () => 1 });
+  const random = (): number => scenario.draw ?? 1;
+  const result = await run(tested, { db }, { signal: controller.signal, clock, random });
   return {
     log: log.join(' '),
     waits,
     attempts,
+    handles,
     kind: result.kind,
+    value: result.kind === 'ok' ? result.value : undefined,
     name: result.kind === 'failure' ? result.error.name : undefined,
   };
 }

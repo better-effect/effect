@@ -37,6 +37,16 @@ const RETRY_RULES = [
 const WEAK_SET_CONTROL =
   'const seen = new WeakSet<object>(); export const has = (one: object) => seen.has(one);';
 
+const BARE_TYPES = RETRY_TYPES.replaceAll(/^\/\/ @ts-expect-error.*\n/gmu, '');
+
+const lineOf = (call: string): number => BARE_TYPES.split('\n').indexOf(call) + 1;
+
+const refusals = (output: string): readonly { line: number; namesTheMark: boolean }[] =>
+  output.split(/\n(?=\S)/u).map((diagnostic) => ({
+    line: Number(/^retry-types\.ts\((\d+),/u.exec(diagnostic)?.[1]),
+    namesTheMark: /error TS2345:[\s\S]*\bIdempotent\b/u.test(diagnostic),
+  }));
+
 let cached: Promise<Readonly<Record<string, unknown>>> | undefined;
 
 async function rows(): Promise<Readonly<Record<string, unknown>>> {
@@ -79,6 +89,16 @@ describe('cli/templates-transaction-retry: types', () => {
 
       expect(checked.output).toBe('');
       expect(checked.code).toBe(0);
+
+      const bare = await typeCheck(
+        await project({ 'retry-types.ts': BARE_TYPES }),
+        'tsconfig.json',
+      );
+
+      expect(refusals(bare.output)).toStrictEqual([
+        { line: lineOf('kysely(kyselyBody);'), namesTheMark: true },
+        { line: lineOf('drizzle(drizzleBody);'), namesTheMark: true },
+      ]);
     },
   );
 });
@@ -95,7 +115,9 @@ for (const library of LIBRARIES) {
         expect(await row('deadlockOnce')).toMatchObject({
           log: `${ONE_TRY} ${GOOD_TRY}`,
           waits: [100],
+          handles: [true, true],
           kind: 'ok',
+          value: 'value',
         });
       },
     );
@@ -119,7 +141,7 @@ for (const library of LIBRARIES) {
       async () => {
         expect(await row('abortInWait')).toMatchObject({
           log: ONE_TRY,
-          waits: [100],
+          waits: [13],
           kind: 'aborted',
         });
       },

@@ -4,6 +4,7 @@ interface Faults {
   readonly commit?: Error;
   readonly rollback?: Error;
   readonly onCommit?: () => void;
+  readonly onHandle?: (handle: unknown) => void;
 }
 
 async function inTransaction<H, T>(
@@ -14,6 +15,7 @@ async function inTransaction<H, T>(
 ): Promise<T> {
   log.push('begin');
   if (faults.begin !== undefined) throw faults.begin;
+  faults.onHandle?.(handle);
   let value: T;
   try {
     value = await work(handle);
@@ -78,12 +80,13 @@ interface Setup {
   readonly controller: AbortController;
   readonly seen: string[];
   readonly waits: number[];
+  readonly conflicts: Error[];
 }
 
 type Act = (setup: Setup, fail: (error: Refused) => never, signal: AbortSignal) => Promise<string>;
 
 interface Scenario {
-  readonly faults?: (controller: AbortController) => Faults;
+  readonly faults?: (controller: AbortController, conflicts: Error[]) => Faults;
   readonly act?: Act;
   readonly abortedFirst?: boolean;
 }
@@ -92,7 +95,6 @@ const reason = new Error('stop');
 const refused = new Refused({ message: 'refused' });
 const thrownByBody = new Error('boom');
 const lost = Object.assign(new Error('connection lost'), { code: '08006' });
-const conflict = Object.assign(new Error('could not serialize'), { code: '40001' });
 
 const scenarios: Readonly<Record<string, Scenario>> = {
   value: {},
@@ -120,7 +122,15 @@ const scenarios: Readonly<Record<string, Scenario>> = {
   commitLostAborted: {
     faults: (controller) => ({ commit: lost, onCommit: () => controller.abort(reason) }),
   },
-  commitConflict: { faults: () => ({ commit: conflict }) },
+  commitConflict: {
+    faults: (_controller, conflicts) => ({
+      onCommit: () => {
+        const conflict = Object.assign(new Error('could not serialize'), { code: '40001' });
+        conflicts.push(conflict);
+        throw conflict;
+      },
+    }),
+  },
   rollbackFails: {
     faults: () => ({ rollback: lost }),
     act: async (_setup, fail) => fail(refused),
@@ -139,7 +149,7 @@ function report(setup: Setup, result: Result<string, Refused | DatabaseFailure>)
     name: failure?.name,
     sameFailure: failure === refused,
     sameDefect: result.kind === 'defect' && result.defect === thrownByBody,
-    sameCause: cause === lost || cause === conflict,
+    sameCause: cause !== undefined && (cause === lost || cause === setup.conflicts.at(-1)),
     transient: failure === undefined ? undefined : isTransient(failure),
   };
 }
@@ -151,8 +161,9 @@ async function play<Db extends { readonly label: string }>(
   ) => Op<string, Refused | DatabaseFailure, Deps<Db>>,
   scenario: Scenario,
 ) {
-  const setup: Setup = { log: [], controller: new AbortController(), seen: [], waits: [] };
-  const faults = scenario.faults?.(setup.controller) ?? {};
+  const controller = new AbortController();
+  const setup: Setup = { log: [], controller, seen: [], waits: [], conflicts: [] };
+  const faults = scenario.faults?.(controller, setup.conflicts) ?? {};
   const body = op<{ deps: Deps<Db>; errors: Refused }>('body')(async (ctx) => {
     setup.log.push('body');
     setup.seen.push(ctx.deps.db.label, ctx.deps.tag);
