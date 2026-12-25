@@ -72,8 +72,13 @@ function budgetFields(budget: TrackerBudget | undefined): Readonly<Record<string
 
 function tallyFields(tally: GhTally | undefined): Readonly<Record<string, unknown>> {
   if (tally === undefined) return {};
-  const { kinds, notModified, notModifiedKinds } = tally;
-  return { kinds, notModified, ...(notModifiedKinds === undefined ? {} : { notModifiedKinds }) };
+  const { kinds, notModified, notModifiedKinds, userKinds } = tally;
+  return {
+    kinds,
+    notModified,
+    ...(notModifiedKinds === undefined ? {} : { notModifiedKinds }),
+    ...(userKinds === undefined ? {} : { userKinds }),
+  };
 }
 
 function tooSoon(input: GhNoteInput, memory: GhNoteMemory): boolean {

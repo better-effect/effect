@@ -62,6 +62,7 @@ import { roleOf } from './supervisor.ts';
 import { baseRefOf, healer } from './supervisor-heal.ts';
 import { healOpenOf } from './supervisor-heal-open.ts';
 import {
+  appPartOf,
   boardInputOf,
   ContributeExit,
   dailyChecksFor,
@@ -122,13 +123,16 @@ function entryOf(): Op<number, ContributeExit> {
       forget: (name) => {
         Reflect.deleteProperty(env, name);
       },
+      app: { call: httpCallOf(), home: homedir(), repositories: () => [mainClone, cwd()] },
     });
     const ghExec = login.wrap(exec);
     const trackerExec = httpExec(ghExec, {
       call: httpCallOf(),
       token: login.token,
       enabled: login.inProcess,
+      rotates: login.rotates,
     });
+    const userExec = counter.wrapUser(login.asUser(exec));
     const home = homeOf(base, homedir());
     const nothing = op('nothing')(async () => Promise.resolve(undefined));
     const mainClone = await ctx.use(
@@ -164,15 +168,16 @@ function entryOf(): Op<number, ContributeExit> {
     const trackerOver =
       (refsOf: (repository: string) => ClaimRefsParts): ContributeDeps['tracker'] =>
       (repository, trustedLogins, budget) =>
-        trackerPort(
-          trackerInputOf(
+        trackerPort({
+          ...trackerInputOf(
             { home, exec: counter.wrap(trackerExec), ...refsOf(repository) },
             repository,
             trustedLogins,
             undefined,
             budget,
           ),
-        );
+          ...appPartOf(login, userExec),
+        });
     const tracker = trackerOver((repository) => ({
       remoteRefs: git(mainClone, repository).remoteRefs,
     }));
@@ -197,6 +202,7 @@ function entryOf(): Op<number, ContributeExit> {
       core,
       tracker,
       useLogin: login.use,
+      checkApp: login.checkApp,
       gatePrograms: programFoundOf(base['PATH'], (file) => files.exists(file)),
       prices,
       defaultBranch: (repository) => readDefaultBranch(ghExec, repository),

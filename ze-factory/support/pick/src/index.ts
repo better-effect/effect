@@ -34,11 +34,15 @@ export type { GhOptions } from './airlocks/gh.ts';
 export { accessOf } from './gh-access.ts';
 export type { GhAccess, GhParts, GhSend, HeldRows } from './gh-access.ts';
 export {
+  actingLogin,
+  botsOf,
   isTrustedAuthor,
   NO_TRUSTED_LOGINS,
   TRUSTED_ASSOCIATIONS,
+  trustOfConfig,
   withOwnLogin,
 } from './author-trust.ts';
+export { trustFromFile } from './trust-file.ts';
 export type { AuthorTrust } from './author-trust.ts';
 export { COLOR_VARIABLES, GhRateLimitError, PickError } from './gh-support.ts';
 export type { GhFailure } from './gh-support.ts';

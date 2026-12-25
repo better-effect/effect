@@ -11,7 +11,7 @@ import type { GhAccess } from './gh-access.ts';
 import { cacheFolder, fileStore } from './file-store.ts';
 import { BOARD_MAX_AGE, openCache, statsLine } from './cache.ts';
 import type { Cache } from './cache.ts';
-import { NO_TRUSTED_LOGINS } from './author-trust.ts';
+import { trustFromFile } from './trust-file.ts';
 import type { AuthorTrust } from './author-trust.ts';
 import { checkRunsDone } from './check-runs.ts';
 import { ghCallWithRetry } from './gh-retry.ts';
@@ -274,14 +274,13 @@ export function trackerSources(): Sources {
   let cache: Cache | undefined;
   let token: string | undefined;
   let board: Board | undefined;
+  const trust = trustFromFile();
   return {
     board: (repository, fresh = false) =>
       op<{ errors: GhFailure }>('board')(async (ctx) => {
         token ??= await ctx.use(tokenOf(env, readAuthToken));
         cache ??= openCache(fileStore(cacheFolder()), fresh);
-        const loaded = await ctx.use(
-          loadBoard(repository, ctx.now(), cache, token, NO_TRUSTED_LOGINS, fresh),
-        );
+        const loaded = await ctx.use(loadBoard(repository, ctx.now(), cache, token, trust, fresh));
         board = loaded;
         return loaded;
       }),
@@ -291,7 +290,7 @@ export function trackerSources(): Sources {
         cache ?? uncached(),
         token ?? '',
         board ?? { issues: [], pulls: [], claimRefs: new Set(), now: 0 },
-        NO_TRUSTED_LOGINS,
+        trust,
       ),
     summary: () => statsLine(cache?.stats() ?? { hits: 0, calls: 0 }),
     heldLimits: (file) => (file === undefined ? {} : heldLimitsFromFile(file)),

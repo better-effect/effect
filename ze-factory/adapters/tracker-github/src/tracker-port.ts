@@ -1,7 +1,7 @@
-import { DEFAULT_CLOCK } from '@better-effect/kernel';
+import { DEFAULT_CLOCK, op } from '@better-effect/kernel';
 import type { AuthorTrust } from '@better-effect/tools-pick';
-import { DEFAULT_GH_BUDGET } from '@better-effect/zf-model';
-import type { Command, GhBudgetConfig } from '@better-effect/zf-model';
+import { DEFAULT_GH_BUDGET, TrackerError } from '@better-effect/zf-model';
+import type { ActsFor, Command, GhBudgetConfig } from '@better-effect/zf-model';
 import type {
   CallPriority,
   CiRunsPort,
@@ -24,6 +24,9 @@ import { ghPace } from './gh-pace.ts';
 import { writeLane } from './write-lane.ts';
 import { newPause } from './rate-pause.ts';
 import { roomOf, runnerOf } from './tracker-run.ts';
+import type { RunnerInput } from './tracker-run.ts';
+import { splitRun } from './user-calls.ts';
+import type { AppSideInput } from './user-calls.ts';
 import { graphEdit, heldReader } from './held-items.ts';
 import type { HeldReader } from './held-items.ts';
 import { batchedItems } from './held-batch.ts';
@@ -42,6 +45,8 @@ export interface TrackerInput {
   readonly bodyFolder: string;
   readonly exec: Exec;
   readonly trustedLogins: readonly string[];
+  readonly actsFor?: ActsFor;
+  readonly app?: AppSideInput;
   readonly timeout?: number;
   readonly budget?: Pick<GhBudgetConfig, 'cacheEntries' | 'reservePercent'> &
     Partial<
@@ -55,7 +60,8 @@ export interface TrackerInput {
 }
 
 function trustOf(input: TrackerInput): AuthorTrust {
-  return { trustedLogins: input.trustedLogins };
+  const { trustedLogins, actsFor } = input;
+  return { trustedLogins, ...(actsFor === undefined ? {} : { actsFor }) };
 }
 
 function ciRunsOf(input: TrackerInput, run: GhRun): CiRunsPort {
@@ -76,6 +82,34 @@ function batchMsOf(input: TrackerInput): number {
   return input.budget === undefined ? 0 : (input.budget.batchMs ?? DEFAULT_GH_BUDGET.batchMs);
 }
 
+function appLoginOf(
+  input: TrackerInput,
+  app: AppSideInput,
+  run: GhRun,
+  user: TrackerMethods['login'],
+): TrackerMethods['login'] {
+  return () =>
+    op<{ errors: TrackerError }>('github-app-actor')(async (ctx) => {
+      await ctx.use(run(['api', `repos/${input.repository}`, '--jq', '.id'], { write: false }));
+      const login = await ctx.use(user());
+      const actor = app.actor();
+      if (actor === login) return login;
+      return ctx.fail(
+        new TrackerError({
+          message: `github.actsFor names ${actor ?? 'nobody'}, and the user token is the login ${login}`,
+          class: 'credentials-lost',
+          status: undefined,
+          write: false,
+        }),
+      );
+    });
+}
+
+function userSplit(input: TrackerInput, run: GhRun, base: RunnerInput): GhRun {
+  if (input.app === undefined) return run;
+  return splitRun(run, runnerOf({ ...base, exec: input.app.userExec, pause: newPause() }));
+}
+
 type RefTools = Pick<ClaimRefsContext, 'writer' | 'room'>;
 
 function methodsOf(
@@ -84,9 +118,13 @@ function methodsOf(
   editComment: TrackerMethods['editComment'],
   refs: RefTools,
 ): TrackerMethods {
-  const context = { run, repository: input.repository, trust: trustOf(input) };
+  const { app, repository } = input;
+  const base = { run, repository, trust: trustOf(input) };
+  const context = app === undefined ? base : { ...base, actor: app.actor };
+  const issues = githubIssues(context);
   return {
-    ...githubIssues(context),
+    ...issues,
+    ...(app === undefined ? {} : { login: appLoginOf(input, app, run, issues.login) }),
     editComment,
     ...githubClaimRefs({ ...context, ...refs, remoteRefs: input.remoteRefs }),
     ...githubPullRequests(context),
@@ -112,7 +150,7 @@ export function trackerPort(input: TrackerInput): TrackerPort {
     },
   };
   if (budget === undefined) {
-    const plain = runnerOf({ ...common, pause });
+    const plain = userSplit(input, runnerOf({ ...common, pause }), common);
     const held = heldReader(plain, input.repository, trustOf(input));
     const ciRuns = ciRunsOf(input, plain);
     const edit = editOf(input, plain, held);
@@ -123,10 +161,11 @@ export function trackerPort(input: TrackerInput): TrackerPort {
       ...pausing,
     };
   }
-  const pace = ghPace(budget.reservePercent, {
+  const steps = {
     claimPercent: budget.claimPercent ?? DEFAULT_GH_BUDGET.claimPercent,
     firstPercent: budget.firstPercent ?? DEFAULT_GH_BUDGET.firstPercent,
-  });
+  };
+  const pace = ghPace(budget.reservePercent, steps);
   const now = input.now ?? (() => DEFAULT_CLOCK.now());
   const store = storeOf(input, budget, now);
   const conditional = { entries: budget.cacheEntries, ...store };
@@ -134,7 +173,12 @@ export function trackerPort(input: TrackerInput): TrackerPort {
     gapMs: budget.writeGapMs ?? DEFAULT_GH_BUDGET.writeGapMs,
     createsPerHour: budget.createsPerHour ?? DEFAULT_GH_BUDGET.createsPerHour,
   });
-  const run = runnerOf({ ...common, conditional, pace, pause, lane });
+  const run = userSplit(input, runnerOf({ ...common, conditional, pace, pause, lane }), {
+    ...common,
+    conditional: { entries: budget.cacheEntries },
+    pace: ghPace(budget.reservePercent, steps),
+    lane,
+  });
   const refs: RefTools = { writer, room: roomOf({ ...common, pace, pause, lane }) };
   const held = heldReader(run, input.repository, trustOf(input));
   const edit = editOf(input, run, held);

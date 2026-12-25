@@ -4,6 +4,7 @@ export interface GhTally {
   readonly kinds: Readonly<Record<string, number>>;
   readonly notModified: number;
   readonly notModifiedKinds?: Readonly<Record<string, number>>;
+  readonly userKinds?: Readonly<Record<string, number>>;
 }
 
 export interface WriteLaneReport {
