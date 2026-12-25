@@ -72,7 +72,9 @@ export {
   POOL_DISK_MIN,
   POOL_EVERY_MIN,
 } from './room-pool-config.ts';
-export type { RoomPoolConfig } from './room-pool-config.ts';
+export type { RoomPoolConfig, RoomPoolSetting } from './room-pool-config.ts';
+export { AUTO_SIZE, poolSizeOf } from './pool-size.ts';
+export type { PoolSize } from './pool-size.ts';
 export { DEFAULT_START } from './start-config.ts';
 export type { StartConfig } from './start-config.ts';
 export {
@@ -140,8 +142,8 @@ export { DEFAULT_FLOW } from './flow-config.ts';
 export type { FlowConfig } from './flow-config.ts';
 export { DEFAULT_CHANGE_FEED } from './change-feed-config.ts';
 export type { ChangeFeedConfig } from './change-feed-config.ts';
-export { DEFAULT_STALL } from './stall-config.ts';
-export type { StallConfig } from './stall-config.ts';
+export { DEFAULT_STALL, DEFAULT_UNBLOCK } from './stall-config.ts';
+export type { StallConfig, UnblockConfig } from './stall-config.ts';
 export { DEFAULT_ORDER_SPEED } from './order-speed-config.ts';
 export type { OrderSpeedConfig } from './order-speed-config.ts';
 export { CREATES_MIN, DEFAULT_GH_BUDGET } from './gh-budget-config.ts';
@@ -247,6 +249,7 @@ export {
   CORE_OWNER,
   DEFAULT_BASE_REF,
   FAILURE_CLASSES,
+  NO_LIMIT,
   HEAL_EVERY_MS,
   HEAVY_LANES_FOLDER,
   HOME_FILES,
@@ -476,5 +479,9 @@ export { tried, valueOp } from './try-op.ts';
 export type { Tried } from './try-op.ts';
 export { checkStateOf, knownCheckWord } from './check-state.ts';
 export type { CheckState } from './check-state.ts';
+export { DEFAULT_STAGE_VIEWS } from './stage-views-config.ts';
+export type { StageViewsConfig } from './stage-views-config.ts';
+export { causeNoted, causesCleared } from './failed-causes.ts';
+export type { FailedCauses } from './failed-causes.ts';
 export { environmentCountOf } from './environment-limit.ts';
 export { afterSent, isUnsent, partSentOf, postedSince } from './unsent.ts';

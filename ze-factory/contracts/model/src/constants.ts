@@ -13,6 +13,7 @@ export const WORK_STATE_NAMES = Object.freeze([
   'decide',
 ] as const);
 
+export const NO_LIMIT = Number.MAX_SAFE_INTEGER;
 export const FAILURE_CLASSES = Object.freeze([
   'outage',
   'rate-limited',

@@ -3,6 +3,8 @@ export type { BeatPorts } from './beat.ts';
 export { PICK_LIMIT, holdOf, orderLines, wipOf } from './candidate-order.ts';
 export { flowStateOf, flowWalk, latestFirst, startsPr } from './flow-cap.ts';
 export type { FlowState } from './flow-cap.ts';
+export { blockerRootsOf, flowChainOf } from './flow-chain.ts';
+export type { ChainRoot, RootCode } from './flow-chain.ts';
 export { flowPage } from './flow-page.ts';
 export { aheadLines, readyLines } from './ahead-pick.ts';
 export type { AheadLine, AheadPickInput } from './ahead-pick.ts';

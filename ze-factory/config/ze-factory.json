@@ -63,7 +63,7 @@
     "everySeconds": 15,
     "maxAgeMinutes": 20
   },
-  "roomPool": { "size": 12, "everySeconds": 20, "maxAgeMinutes": 1440, "minFreeGb": 40 },
+  "roomPool": { "size": "auto", "everySeconds": 20, "maxAgeMinutes": 1440, "minFreeGb": 40 },
   "prepareAhead": {
     "count": 0,
     "states": ["red", "green"],
@@ -73,7 +73,14 @@
   },
   "flow": { "maxOpenPrs": 0, "softOpenPrs": 0, "planBuffer": 0 },
   "changeFeed": { "enabled": false, "everySeconds": 15, "maxAgeSeconds": 600 },
-  "stall": { "afterMinutes": 10, "maxRuns": 2 },
+  "stall": {
+    "afterMinutes": 10,
+    "maxRuns": 2,
+    "withoutLimit": true,
+    "rootsFirst": false,
+    "unblock": { "enabled": false, "perPass": 0 },
+    "ownerWaits": 20
+  },
   "jobTasks": {
     "sweep": "ai-sdlc/tasks/run-a-sweep.md",
     "watch": "ai-sdlc/tasks/watch-the-team.md",
@@ -210,17 +217,24 @@
   },
   "warmStart": { "enabled": true, "harnesses": ["claude", "grok"], "reviewTrees": true },
   "profiles": { "harnesses": [] },
-  "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true, "unstaffedMinutes": 30 },
-  "claimWalk": { "freshReads": 40, "queueWaitMinutes": 5 },
+  "decide": {
+    "excludedModels": ["haiku"],
+    "questionsToQuorum": true,
+    "unstaffedMinutes": 30,
+    "checkAsker": true
+  },
+  "claimWalk": { "freshReads": 0, "queueWaitMinutes": 5, "findPull": true },
   "finishTail": { "detach": true, "scratches": true },
-  "finish": { "holdSlot": false, "poolSize": 6 },
+  "finish": { "holdSlot": false, "poolSize": "auto" },
   "detachedJobs": { "enabled": true },
   "faults": {
     "retryWaitsSeconds": [2, 10, 30],
     "requeues": 3,
     "requeueSeconds": 60,
-    "generateTries": 3,
-    "keepMainOutputs": true
+    "generateTries": 2,
+    "requeueUntilRepeat": true,
+    "keepMainOutputs": true,
+    "mergeMainInRun": true
   },
   "cleanup": { "removeMerged": true },
   "start": {
@@ -266,7 +280,7 @@
     "^tools/lint-fixtures/"
   ],
   "breakers": {
-    "environmentFailures": { "count": 6, "windowMinutes": 30 },
+    "environmentFailures": { "count": 0, "windowMinutes": 30 },
     "gateFaultsInRow": 2,
     "coreDownSeconds": 120,
     "holdBaseSeconds": 60,

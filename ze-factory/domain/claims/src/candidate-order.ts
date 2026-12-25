@@ -106,6 +106,14 @@ function afterMove(cooldown: Cooldown, line: StageLine): Cooldown {
   return moved ? rest : model;
 }
 
+export function windowOf(
+  limits: { readonly itemFailureWindow: number; readonly itemFailureSkip?: boolean | undefined },
+  now: number,
+): FailureWindow {
+  const { itemFailureWindow: ms, itemFailureSkip: skip } = limits;
+  return { now, ms, ...(skip === undefined ? {} : { skip }) };
+}
+
 export function cooldownSkip(
   line: StageLine,
   state: DirectorState,

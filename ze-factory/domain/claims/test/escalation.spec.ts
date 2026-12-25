@@ -7,6 +7,7 @@ import { claimForFreeSlots } from '../src/candidates.ts';
 import { itemMarkersOf } from '@better-effect/zf-process-rules';
 import { sampleSnapshot } from '@better-effect/zf-testkit';
 import {
+  CAUSE_ESCALATION,
   DEFAULT_ESCALATION,
   DEFAULT_LIMITS,
   escalationCheck,
@@ -261,11 +262,57 @@ describe('item escalation: unit tests generated from this BDD description: Given
       invalid: [],
     });
     expect(escalationRuleOf('- `item-escalation`: often.')).toBeUndefined();
-    expect(escalationLimitsOf('')).toStrictEqual({
+    expect(escalationLimitsOf('- `item-escalation`: often.')).toStrictEqual({
       rule: DEFAULT_ESCALATION,
       rounds: 5,
       invalid: ['item-escalation', 'review-rounds'],
     });
+    expect(escalationLimitsOf('')).toStrictEqual({
+      rule: CAUSE_ESCALATION,
+      rounds: 5,
+      invalid: ['review-rounds'],
+    });
+  });
+
+  const BY_CAUSE = '- `review-rounds`: 5. text\n- `claim-parallel`: 1. x\n';
+  const byCause = (rows: Parameters<typeof traces>[0]): CandidateRig =>
+    rigOf({ comments: traces(rows), limitsText: BY_CAUSE });
+
+  it('[ADES-28] with no item-escalation line the second failure of the same cause sends the item to a person, and three failures of three causes do not (valid, invalid)', async () => {
+    const same = byCause([
+      ['r1', 3, 'red', 'failed', 'gate-refused'],
+      ['r2', 2, 'red', 'failed', 'session-stuck'],
+      ['r3', 1, 'red', 'failed', 'gate-refused'],
+    ]);
+    await tick(same);
+    expect(same.tracker.labelsOf(7)).toContain('wait:owner');
+    expect(posted(same)[0]?.split('\n')).toStrictEqual([
+      'NEEDS-HUMAN escalation stage=red runs=2 cause=gate-refused',
+      `- ${isoOf(SAMPLE_TIME - 3 * DAY)} run=r1 failed class=gate-refused`,
+      `- ${isoOf(SAMPLE_TIME - DAY)} run=r3 failed class=gate-refused`,
+      'Remove the label wait:owner when the item may run again.',
+    ]);
+    const other = byCause(THREE);
+    await tick(other);
+    expect(posted(other)).toStrictEqual([]);
+  });
+
+  it('[ADES-29] a run that ended well between two failures of one cause is progress, and a transient cause or another stage never counts (exceptional)', async () => {
+    const between = byCause([
+      ['r1', 3, 'red', 'failed', 'gate-refused'],
+      ['r2', 2, 'red', 'handed-off'],
+      ['r3', 1, 'red', 'failed', 'gate-refused'],
+    ]);
+    await tick(between);
+    expect(posted(between)).toStrictEqual([]);
+    const outside = byCause([
+      ['r1', 4, 'red', 'failed', 'outage'],
+      ['r2', 3, 'red', 'failed', 'outage'],
+      ['r3', 2, 'plan', 'failed', 'gate-refused'],
+      ['r4', 1, 'red', 'failed', 'gate-refused'],
+    ]);
+    await tick(outside);
+    expect(posted(outside)).toStrictEqual([]);
   });
 
   const verdict = (id: number, stage: string, age: number) =>

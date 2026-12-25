@@ -124,7 +124,7 @@ function prepareExec(c: WiringContext, slot: string, issue: number, signal = { a
   }).exec;
 }
 
-describe('wiring-heavy: unit tests generated from this BDD description: Given a wiring context with a heavy queue of width 1, When the prepare context and the request context build their exec, Then a pnpm command of a prepare step waits in the queue as kind prepare and one that a model asked for as kind request, for the slot and the issue of the run, a git command never waits, a waiting command of an aborted run is dropped with the heavy queue error, two slots never run two heavy commands at once, the loop builds the queue from the config with the lanes of the caller and the host pid, and a lane that cannot be used lets the command run', () => {
+describe('wiring-heavy: unit tests generated from this BDD description: Given a wiring context with a heavy queue of width 1, When the prepare context and the request context build their exec, Then a pnpm command of a prepare step waits in the queue as kind prepare and one that a model asked for as kind request, for the slot and the issue of the run, a git command never waits, a waiting command of an aborted run is dropped with the heavy queue error, two slots never run two heavy commands at once, the loop builds the queue from the config with the lanes of the caller and the host pid, a lane that cannot be used lets the command run, and the request context keeps the marks of the inputs in the run', () => {
   it('[ADWH-01] a pnpm command of the prepare context is queued as a prepare job of its slot and issue, and a git command is not queued (valid)', async () => {
     const { c, base, exec: calls } = contextOf();
     const exec = prepareExec(c, SAMPLE_SLOT, SAMPLE_ISSUE);
@@ -198,6 +198,22 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
       `${root}/${other?.runId ?? ''}`,
     );
     expect(requestContextOf(c, 'nobody', signal).privateDir).toBeUndefined();
+  });
+
+  it('[ADWH-30] the record of the request context keeps the marks of the inputs in the run, a record without them changes none, and a slot with no run stays as it is (valid, exceptional)', async () => {
+    const { c } = contextOf();
+    const signal = { aborted: false };
+    const record = requestContextOf(c, OTHER_SLOT, signal).record;
+    const runOf = () => c.cell.get().slots.find((slot) => slot.slot === OTHER_SLOT)?.run;
+    await run(record({ progressMarks: ['a', 'b'], inputRepeated: true }));
+    expect(runOf()).toMatchObject({ progressMarks: ['a', 'b'], inputRepeated: true });
+    await run(record({ rounds: 4 }));
+    expect(runOf()).toMatchObject({ rounds: 4, progressMarks: ['a', 'b'], inputRepeated: true });
+    await run(record({ progressMarks: ['a', 'b', 'c'], inputRepeated: false }));
+    expect(runOf()).toMatchObject({ progressMarks: ['a', 'b', 'c'], inputRepeated: false });
+    const before = c.cell.get();
+    await run(requestContextOf(c, 'nobody', signal).record({ progressMarks: ['z'] }));
+    expect(c.cell.get().slots).toStrictEqual(before.slots);
   });
 
   it('[ADWH-03] with width 1 two slots that prepare together never run two heavy commands at once (valid)', async () => {
