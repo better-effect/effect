@@ -2,7 +2,9 @@ import { err, op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
+import { botsOf } from '@better-effect/tools-pick';
 import { attempt, TrackerError } from '@better-effect/zf-model';
+import type { CreatedIssue } from '@better-effect/zf-model';
 import type { IssueTrackerPort } from '@better-effect/zf-ports';
 import {
   BODY_FILE,
@@ -75,7 +77,7 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
       );
       return id ?? ctx.fail(unreadable(`id of issue ${String(n)}`, true));
     });
-  const newestQuestion = newestQuestionOf(context, { api, read, pagedRows });
+  const newestQuestion = newestQuestionOf(context, { api, read, rows });
   const sweepLog: IssueTrackerPort['sweepLog'] = () =>
     op<{ errors: TrackerError }>('sweep-log')(async (ctx) => {
       const listed = trimmed(
@@ -207,6 +209,16 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
       const there = await ctx.use(attempt(hasSubIssue(parent, childRestID)));
       if (there.kind !== 'ok' || !there.value) return ctx.fail(sent.error);
     });
+  const createdBy: IssueTrackerPort['issuesCreatedBy'] = (creator, since) =>
+    pagedRows(
+      'created issues',
+      `${api}/issues?creator=${encodeURIComponent(creator)}&since=${encodeURIComponent(since)}&state=all&per_page=100`,
+      (lines) =>
+        decodeAll(lines, toCreatedIssue)?.filter(
+          (issue) => Date.parse(issue.createdAt) >= Date.parse(since),
+        ),
+      CREATED_FILTER,
+    );
   const removeDependency: IssueTrackerPort['removeDependency'] = (n, blocker) =>
     op<{ errors: TrackerError }>('remove-dependency')(async (ctx) => {
       const id = await ctx.use(idOf(blocker));
@@ -263,15 +275,13 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
         COMMENT_PAGE,
       ),
     issuesCreatedBy: (login, since) =>
-      pagedRows(
-        'created issues',
-        `${api}/issues?creator=${encodeURIComponent(login)}&since=${encodeURIComponent(since)}&state=all&per_page=100`,
-        (lines) =>
-          decodeAll(lines, toCreatedIssue)?.filter(
-            (issue) => Date.parse(issue.createdAt) >= Date.parse(since),
-          ),
-        CREATED_FILTER,
-      ),
+      op<{ errors: TrackerError }>('issues-created-by')(async (ctx) => {
+        const found: CreatedIssue[] = [];
+        for (const creator of [login, ...botsOf(login, context.trust)]) {
+          found.push(...(await ctx.use(createdBy(creator, since))));
+        }
+        return found;
+      }),
     search: (query) =>
       rows(
         'search',
@@ -309,7 +319,7 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
       ),
     deleteComment: (id) =>
       done(call(['api', '-X', 'DELETE', `${api}/issues/comments/${String(id)}`])),
-    assign: (n) => issueEdit(n, ['--add-assignee', '@me']),
+    assign: (n) => issueEdit(n, ['--add-assignee', context.actor?.() ?? '@me']),
     swapLabel: (n, from, to) =>
       from === to
         ? done(refused('swap-state-label: the old and the new label are the same'))

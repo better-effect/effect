@@ -34,6 +34,10 @@ interface RetryBase<A, E> {
   readonly onAttempt?: (info: PolicyInfo<E, A>) => void;
 }
 
+/**
+ * The options of `retry`: how often it runs the op again, how long it waits and which results count.
+ * @see https://better-effect.dev/api/schedule/RetryOptions
+ */
 export type RetryOptions<A, E> = RetryBase<A, E> &
   (
     | {
@@ -46,6 +50,10 @@ export type RetryOptions<A, E> = RetryBase<A, E> &
       }
   );
 
+/**
+ * The type check of `retry` that asks for `idempotent` when the op can end with a `TimeoutLimitError`.
+ * @see https://better-effect.dev/api/schedule/RetrySafe
+ */
 export type RetrySafe<O> = 0 extends 1 & ErrorOf<O>
   ? []
   : [Extract<ErrorOf<O>, { readonly name: 'TimeoutLimitError' }>] extends [never]
@@ -71,6 +79,10 @@ function holdsFields(value: unknown): value is object {
   return (typeof value === 'object' && value !== null) || typeof value === 'function';
 }
 
+/**
+ * Reads the wait in milliseconds from the `retryAfter` field of a failure, or gives `undefined` when there is no usable one.
+ * @see https://better-effect.dev/api/schedule/DEFAULT_RETRY_AFTER
+ */
 export const DEFAULT_RETRY_AFTER = (failure: unknown): number | undefined => {
   if (!holdsFields(failure) || !Object.hasOwn(failure, 'retryAfter')) return undefined;
   const ms: unknown = Reflect.get(failure, 'retryAfter');
@@ -137,6 +149,14 @@ async function wantsAgain<A, E>(
   return wanted(retryOnError, result.error);
 }
 
+function notify<A, E>(hook: (info: PolicyInfo<E, A>) => void, info: PolicyInfo<E, A>): void {
+  hook(info);
+}
+
+/**
+ * Runs an op again after a failure, or after a value that `retryIf` picks, until a result is good or the options say stop.
+ * @see https://better-effect.dev/api/schedule/retry
+ */
 export function retry<O extends AnyOp>(
   target: O,
   options: RetryOptions<ValueOf<O>, ErrorOf<O>>,
@@ -164,7 +184,7 @@ export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>)
       if (!(await wantsAgain(result, wants))) return result;
       if (times !== undefined && attempt > times) return result;
       const info = infoOf(result, attempt, start, rc);
-      onAttempt?.(info);
+      if (onAttempt !== undefined) notify(onAttempt, info);
       const wait = waitOf(result, info, waits);
       if (wait === undefined) return result;
       if (wait > 0) await rc.sleep(wait, { signal: rc.signal });

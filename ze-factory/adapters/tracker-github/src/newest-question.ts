@@ -1,19 +1,21 @@
+import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { isRecord, isString } from '@better-effect/kernel/guards';
 import type { TrackerError } from '@better-effect/zf-model';
 import type { IssueTrackerPort } from '@better-effect/zf-ports';
 import { toComment } from './author-decode.ts';
 import { oneFirst } from './first-scan.ts';
-import type { GhTools } from './gh-tools.ts';
-import type { GhContext } from './gh-tools.ts';
-import { decodeAll } from './tracker-decode.ts';
+import { COMMENT_PAGE, PAGE_LIMIT, pagePath } from './gh-tools.ts';
+import type { GhContext, GhTools } from './gh-tools.ts';
+import { decodeAll, unreadable } from './tracker-decode.ts';
 
 export const QUESTION_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 export const QUESTION_TTL_MS = 30_000;
 export const QUESTION_MARGIN_MS = 60_000;
 const questionNumber = (): RegExp => /\bQ(\d+)/gu;
-const QUESTION_COMMENTS =
-  '.[] | select(.body | startswith("QUESTION") or startswith("ANSWER") or startswith("## Q"))';
+export const QUESTION_PAGES_AT_ONCE = 6;
+const QUESTION_STARTS: readonly string[] = Object.freeze(['QUESTION', 'ANSWER', '## Q']);
 
 interface Seen {
   readonly queue: number;
@@ -21,6 +23,17 @@ interface Seen {
   readonly sourcesAt: number;
   readonly commentsMax: number;
   readonly scannedAt: number;
+}
+
+interface Scan {
+  readonly from: number;
+  readonly startedAt: number;
+  readonly page: number;
+  readonly max: number;
+}
+interface Page {
+  readonly rows: number;
+  readonly max: number;
 }
 
 function isoOf(ms: number): string {
@@ -36,13 +49,20 @@ function highest(outputs: readonly string[]): number {
   );
 }
 
+function asksOrAnswers(row: unknown): boolean {
+  if (!isRecord(row)) return true;
+  const { body } = row;
+  return isString(body) && QUESTION_STARTS.some((start) => body.startsWith(start));
+}
+
 export function newestQuestionOf(
   context: GhContext,
-  tools: Pick<GhTools, 'api' | 'read' | 'pagedRows'>,
+  tools: Pick<GhTools, 'api' | 'read' | 'rows'>,
 ): IssueTrackerPort['newestQuestion'] {
   const { repository, trust } = context;
-  const { api, read, pagedRows } = tools;
+  const { api, read, rows } = tools;
   let seen: Seen | undefined;
+  let scan: Scan | undefined;
   const sourcesOf = (queue: number): Op<number, TrackerError> =>
     op<{ errors: TrackerError }>('question-sources')(async (ctx) => {
       const queueText = await ctx.use(
@@ -68,17 +88,40 @@ export function newestQuestionOf(
       );
       return highest([queueText, titles]);
     });
-  const commentsSince = (from: number): Op<number, TrackerError> =>
-    op<{ errors: TrackerError }>('question-comments')(async (ctx) => {
-      const comments = await ctx.use(
-        pagedRows(
-          'question comments',
-          `${api}/issues/comments?since=${isoOf(from)}&per_page=100`,
-          (lines) => decodeAll(lines, (row) => toComment(row, trust)),
-          QUESTION_COMMENTS,
-        ),
+  const pageOf = (from: number, page: number): Op<Page, TrackerError> =>
+    op<{ errors: TrackerError }>('question-page')(async (ctx) => {
+      const path = `${api}/issues/comments?since=${isoOf(from)}&per_page=${String(COMMENT_PAGE)}`;
+      const [found] = await ctx.use(
+        rows('question comments', ['api', pagePath(path, page), '--jq', '.[]'], (lines) => {
+          const comments = decodeAll(lines.filter(asksOrAnswers), (row) => toComment(row, trust));
+          if (comments === undefined) return undefined;
+          const bodies = comments.filter((each) => each.trusted).map((each) => each.body);
+          return [{ rows: lines.length, max: highest(bodies) }];
+        }),
       );
-      return highest(comments.filter((comment) => comment.trusted).map((comment) => comment.body));
+      return found ?? { rows: 0, max: 0 };
+    });
+  const scanned = (first: Scan): Op<Scan, TrackerError> =>
+    op<{ errors: TrackerError }>('question-scan')(async (ctx) => {
+      let at = first;
+      while (at.page <= PAGE_LIMIT) {
+        const { from, startedAt, page } = at;
+        const width = page === 1 ? 1 : QUESTION_PAGES_AT_ONCE;
+        const wave = Array.from({ length: width }, (_, index) => pageOf(from, page + index));
+        const pages = await ctx.use(all(wave, { concurrency: width }));
+        at = {
+          from,
+          startedAt,
+          page: page + width,
+          max: Math.max(at.max, ...pages.map((each) => each.max)),
+        };
+        if (pages.some((each) => each.rows < COMMENT_PAGE)) return at;
+        scan = at;
+      }
+      scan = undefined;
+      return ctx.fail(
+        unreadable(`question comments: more than ${String(PAGE_LIMIT)} pages`, false),
+      );
     });
   const newest = (queue: number): Op<number, TrackerError> =>
     op<{ errors: TrackerError }>('newest-question')(async (ctx) => {
@@ -91,13 +134,16 @@ export function newestQuestionOf(
           : Math.max(windowStart, known.scannedAt - QUESTION_MARGIN_MS);
       const fresh = known !== undefined && now - known.sourcesAt < QUESTION_TTL_MS;
       const sourcesMax = fresh ? known.sourcesMax : await ctx.use(sourcesOf(queue));
-      const commentsMax = Math.max(known?.commentsMax ?? 0, await ctx.use(commentsSince(from)));
+      const start = scan ?? { from, startedAt: now, page: 1, max: 0 };
+      const done = await ctx.use(scanned(start));
+      scan = undefined;
+      const commentsMax = Math.max(seen?.commentsMax ?? 0, done.max);
       seen = {
         queue,
         sourcesMax,
         sourcesAt: fresh ? known.sourcesAt : now,
         commentsMax,
-        scannedAt: now,
+        scannedAt: done.startedAt,
       };
       return Math.max(sourcesMax, commentsMax);
     });

@@ -70,6 +70,12 @@
       "warn",
       {
         "publicExports": {
+          "packages/cache/src/memo-persist.ts": [
+            "KeyValueStore",
+            "MemoPersistOptions",
+            "StandardSchemaLike",
+            "StoredEntry"
+          ],
           "packages/cache/src/memo.ts": [
             "BaseMemoOptions",
             "DEFAULT_MEMO_CAPACITY",
@@ -177,6 +183,7 @@
             "DEFAULT_EXIT_TIMEOUT",
             "DEFAULT_SIGNALS",
             "MainArgs",
+            "MainContext",
             "MainOptions",
             "MainSignal",
             "runMain"
