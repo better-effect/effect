@@ -1,5 +1,5 @@
 import { presetMembers, rowOf } from '../../src/catalogue.ts';
-import type { PresetName } from '../../src/catalogue.ts';
+import type { PresetName } from '../../src/catalogue/row-types.ts';
 import { rules } from '../../src/rules/index.ts';
 
 export const KINDS: readonly string[] = ['migrate', 'enforce', 'borrowed'];
