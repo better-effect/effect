@@ -6,7 +6,7 @@ import { messageOf } from '@better-effect/zf-model';
 import type { StateError, DirectorState, JobName, SlotRecord } from '@better-effect/zf-model';
 import { beatLease, releaseLease } from './job-beat.ts';
 import { DRAIN_PASS_MS, MAX_INTERVAL_MINUTES, MINUTE_MS, isJobSlot, recordOf } from './job-kit.ts';
-import type { JobIntervals, JobMemory, JobPorts, JobTraceState } from './job-kit.ts';
+import type { JobIntervals, JobMemory, JobPorts, JobTraceState, OwedTrace } from './job-kit.ts';
 import {
   LEASE_BEAT_MS,
   STANDBY_CHECK_MS,
@@ -53,6 +53,7 @@ export function jobMemory(): JobMemory {
     lease: leaseMemory(),
     running: new Set<string>(),
     traces: new Map<string, JobTraceState>(),
+    owed: new Map<string, OwedTrace>(),
     blocked: new Map<string, number>(),
   };
 }

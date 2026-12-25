@@ -28,6 +28,7 @@ import { readBack } from './effect-back.ts';
 import { followOn } from './effect-follow.ts';
 import { withParent } from './effect-link.ts';
 import { pushProblem } from './effect-push-plan.ts';
+import { swapLanded } from './effect-write.ts';
 import { CONTENT_REFUSED_WORD } from './git-words.ts';
 
 const GUARDED_MARKERS: readonly string[] = Object.freeze([
@@ -147,6 +148,7 @@ export interface Step {
   readonly threads?: ThreadRead | undefined;
   readonly known?: Gathered | undefined;
   readonly backed?: Backed | undefined;
+  readonly swept?: boolean;
 }
 
 export interface Prechecked {
@@ -383,6 +385,7 @@ function jobOf(
     claimAt: claimAtOf(g, s.run),
     signed,
     backed: s.backed,
+    swept: s.swept === true,
   };
 }
 
@@ -419,6 +422,12 @@ function afterIntent(s: Step, job: WriteJob, wrote: boolean): Op<Stop | 'open', 
   });
 }
 
+function swapUnswept(s: Step, g: Gathered, wrote: boolean): boolean {
+  const { effect } = s;
+  if (!wrote || effect.kind !== 'swap-state-label') return false;
+  return swapLanded(g.facts.labels, effect);
+}
+
 function guardStep(s: Step, g: Gathered, first: FirstRun): EffectEnd | undefined {
   if (!isGuarded(s.effect) || first.guarded) return undefined;
   first.guarded = true;
@@ -452,6 +461,17 @@ function bodySigsIn(ledger: readonly LedgerEntry[], index: number): readonly str
   );
 }
 
+function checkUnlessSwept(
+  s: Step,
+  g: Gathered,
+  body: string,
+  hadIntent: boolean,
+): Op<EffectEnd | undefined> {
+  return s.swept === true
+    ? op('effect-check-swept')(async () => Promise.resolve(undefined))
+    : checkStep(s, g, body, hadIntent);
+}
+
 export function oneEffect(s: Step, first: FirstRun): Op<Stop, StateError> {
   return op<{ errors: StateError }>('effect-one')(async (ctx) => {
     const refs = refsOf(s.ledger);
@@ -481,9 +501,11 @@ export function oneEffect(s: Step, first: FirstRun): Op<Stop, StateError> {
         detail: { index: s.index, replaced: [...prepared.notes] },
       });
     }
+    const swept = swapUnswept(t, g, mine.intent);
+    const checked = await ctx.use(checkUnlessSwept({ ...t, swept }, g, body, mine.intent));
     const ended =
-      (await ctx.use(checkStep(t, g, body, mine.intent))) ??
-      (await ctx.use(writeStep(t, g, body, refs, prepared.bodySig, first)));
+      checked ??
+      (await ctx.use(writeStep({ ...t, swept }, g, body, refs, prepared.bodySig, first)));
     return ended === undefined ? undefined : { end: ended };
   });
 }

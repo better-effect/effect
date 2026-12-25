@@ -79,12 +79,15 @@ function shutFor(lane: Lane, ticket: Ticket, now: number): number {
 }
 
 function taken(lane: Lane, ticket: Ticket, now: number): () => void {
-  lane.nextAt = now + lane.config.gapMs;
-  lane.counts.writes += 1;
-  if (!ticket.creates || lane.config.createsPerHour <= 0) return () => undefined;
+  const { counts, nextAt: before } = lane;
+  const own = now + lane.config.gapMs;
+  lane.nextAt = own;
+  counts.writes += 1;
   const stamp: Stamp = { at: now };
-  lane.created.push(stamp);
+  if (ticket.creates && lane.config.createsPerHour > 0) lane.created.push(stamp);
   return () => {
+    counts.writes -= 1;
+    if (lane.nextAt === own) lane.nextAt = before;
     lane.created = lane.created.filter((each) => each !== stamp);
   };
 }
