@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import {
   chmodSync,
   existsSync,
@@ -106,10 +107,9 @@ describe('profile homes: unit tests generated from this BDD description: Given a
   it('[PRF-02] a start with no profile makes no folder and names no home (valid)', async () => {
     const { base, exec, run } = begin();
     const { result, files } = await run;
-    if (result.kind !== 'ok' || result.value.kind !== 'go') {
-      expect(result.kind).toBe('go');
-      return;
-    }
+    expect(result.kind === 'ok' ? result.value.kind : result.kind).toBe('go');
+    ok(result.kind === 'ok');
+    ok(result.value.kind === 'go');
     const codex = result.value.harnesses.find((each) => each.id === 'codex');
     expect(codex?.session.startEnv('m')).toStrictEqual({});
     expect(codex?.session.bare.discover).toBeTypeOf('function');
@@ -121,10 +121,9 @@ describe('profile homes: unit tests generated from this BDD description: Given a
   it('[PRF-03] a logged-in profile is made, gets the telemetry and the pointer, and is the home of the start (valid)', async () => {
     const { base, folder, exec, run } = begin({ profiles: ON });
     const { result, files } = await run;
-    if (result.kind !== 'ok' || result.value.kind !== 'go') {
-      expect(result.kind).toBe('go');
-      return;
-    }
+    expect(result.kind === 'ok' ? result.value.kind : result.kind).toBe('go');
+    ok(result.kind === 'ok');
+    ok(result.value.kind === 'go');
     const codex = result.value.harnesses.find((each) => each.id === 'codex');
     expect(codex?.session.startEnv('m')).toStrictEqual({ CODEX_HOME: folder });
     expect(codex?.session.bare.discover).toBeUndefined();
@@ -269,10 +268,9 @@ describe('profile homes: unit tests generated from this BDD description: Given a
     const real = home();
     const { exec, run } = begin({ base: path.relative(process.cwd(), real), profiles: ON });
     const { result } = await run;
-    if (result.kind !== 'ok' || result.value.kind !== 'go') {
-      expect(result.kind).toBe('go');
-      return;
-    }
+    expect(result.kind === 'ok' ? result.value.kind : result.kind).toBe('go');
+    ok(result.kind === 'ok');
+    ok(result.value.kind === 'go');
     const folder = path.join(real, 'director', 'profiles', 'codex');
     const codex = result.value.harnesses.find((each) => each.id === 'codex');
     expect(codex?.session.startEnv('m')).toStrictEqual({ CODEX_HOME: folder });

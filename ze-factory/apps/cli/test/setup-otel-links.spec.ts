@@ -167,19 +167,17 @@ describe('[setup-otel-links] unit tests generated from this BDD description: Giv
         alias === 'file',
       ]);
       const after = [files.link, files.real].map((file) => readFileSync(file, 'utf8'));
-      if (outcome !== 'removed') {
-        expect(after).toStrictEqual([TEXTS[keys], TEXTS[keys]]);
-        expect(readFileSync(setup.paths.prior, 'utf8')).toBe(prior);
-        return;
-      }
       const own = `${MODEL}${SAVED}`;
       const other = alias === 'none' && records === 'different' ? `${MODEL}${OTHER}` : own;
       const untouched = alias === 'none' && records === 'one';
-      expect(after).toStrictEqual([own, untouched ? TEXTS[keys] : other]);
-      const left: unknown = JSON.parse(readFileSync(setup.paths.prior, 'utf8'));
-      expect(left).toStrictEqual({
-        'codex-block': {},
-      });
+      const kept = outcome !== 'removed';
+      const cleaned = [own, untouched ? TEXTS[keys] : other];
+      expect(after).toStrictEqual(kept ? [TEXTS[keys], TEXTS[keys]] : cleaned);
+      const saved = readFileSync(setup.paths.prior, 'utf8');
+      expect(saved === prior).toBe(kept);
+      const left: unknown = JSON.parse(saved);
+      const expectedLeft: unknown = kept ? JSON.parse(prior) : { 'codex-block': {} };
+      expect(left).toStrictEqual(expectedLeft);
     });
   }
 

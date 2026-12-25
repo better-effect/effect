@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { ok, run } from '@better-effect/kernel';
 import { githubCiRuns, trackerPort } from '../src/index.ts';
@@ -120,7 +121,7 @@ describe('github ci runs: unit tests generated from this BDD description: Given 
       },
     });
     const { ciRuns } = port;
-    if (ciRuns === undefined) expect.unreachable('the tracker port reads no CI run');
+    assert(ciRuns !== undefined, 'the tracker port reads no CI run');
     const runs = () => ciRuns.runsOf(SHA);
     const clock = {
       now: () => 1_800_000_000_000,
