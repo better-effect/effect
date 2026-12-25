@@ -36,6 +36,7 @@ export interface CheckLine {
   readonly detail: string;
   readonly fix: string | undefined;
   readonly stops: boolean;
+  readonly outage?: true;
 }
 export interface Failing {
   readonly message: string;
