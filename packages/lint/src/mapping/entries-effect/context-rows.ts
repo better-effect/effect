@@ -5,7 +5,8 @@ export const CONTEXT_ROWS: readonly EffectRow[] = Object.freeze([
     member: 'isFailure',
     type: false,
     core: true,
-    replacement: "`(await run(op, deps)).kind !== 'ok'` at the edge; in a body: Q-C08-02",
+    replacement:
+      "`(await run(op, deps)).kind !== 'ok'` at the edge; in a body: `(await use(asResult(sub))).kind !== 'ok'`",
     line: 2591,
   }),
   Object.freeze({
@@ -160,7 +161,7 @@ export const CONTEXT_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const o = await settle(sub); if (o.kind === 'failure' || o.kind === 'defect') await cleanup(o)`",
+      "`const o = await use(settle(sub)); if (o.kind === 'failure' || o.kind === 'defect') await cleanup(o)`",
     line: 2613,
   }),
   Object.freeze({
@@ -168,7 +169,7 @@ export const CONTEXT_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const o = await settle(sub); if (o.kind === 'failure' || o.kind === 'defect') await cleanup(o)`",
+      "`const o = await use(settle(sub)); if (o.kind === 'failure' || o.kind === 'defect') await cleanup(o)`",
     line: 2614,
   }),
   Object.freeze({
@@ -176,35 +177,35 @@ export const CONTEXT_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const o = await settle(sub); if (o.kind === 'failure' || o.kind === 'defect') await cleanup(o)`",
+      "`const o = await use(settle(sub)); if (o.kind === 'failure' || o.kind === 'defect') await cleanup(o)`",
     line: 2615,
   }),
   Object.freeze({
     member: 'onExitPrimitive',
     type: false,
     core: true,
-    replacement: '`const o = await settle(sub); await report(o)` then continue with `o`',
+    replacement: '`const o = await use(settle(sub)); await report(o)` then continue with `o`',
     line: 2616,
   }),
   Object.freeze({
     member: 'onExit',
     type: false,
     core: true,
-    replacement: '`const o = await settle(sub); await report(o)` then continue with `o`',
+    replacement: '`const o = await use(settle(sub)); await report(o)` then continue with `o`',
     line: 2605,
   }),
   Object.freeze({
     member: 'onExitIf',
     type: false,
     core: true,
-    replacement: '`const o = await settle(sub); await report(o)` then continue with `o`',
+    replacement: '`const o = await use(settle(sub)); await report(o)` then continue with `o`',
     line: 2618,
   }),
   Object.freeze({
     member: 'onExitFilter',
     type: false,
     core: true,
-    replacement: '`const o = await settle(sub); await report(o)` then continue with `o`',
+    replacement: '`const o = await use(settle(sub)); await report(o)` then continue with `o`',
     line: 2619,
   }),
   Object.freeze({

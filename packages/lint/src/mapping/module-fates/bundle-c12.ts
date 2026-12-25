@@ -5,7 +5,7 @@ export const BUNDLE_C12_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Stream',
     disposition: 'package',
     target:
-      '`@better-effect/stream`: a small operator set over `AsyncIterable<T>` / `ReadableStream<T>` (`map`, `filter`, `tap`, `mapOp`, `scan`, `merge`, `switchMap`, `bu…',
+      '`@better-effect/stream`: a small operator set over `AsyncIterable<T>` / `ReadableStream<T>` (`map`, `filter`, `tap`, `mapOp`, `scan`, `merge`, `switchMap`, `buffer`, `batch`, `throttle`, `takeUntil`, `splitLines`; terminals `collect`, `forEach`, `drain`), async generators for everything else',
     anchor: 'not-yet-covered',
     source: 'C12:11',
   }),
@@ -29,7 +29,7 @@ export const BUNDLE_C12_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'SubscriptionRef',
     disposition: 'open',
     target:
-      'Q-C12-01: ship `@better-effect/sync` `observable<T>(initial)`, or document the three-line composition of a variable, `topic<T>({ replay: 1 })` (N-C10-02) and `…',
+      'a variable for the current value, `topic<T>({ replay: 1 })` for its changes and `semaphore(1)` around updates that span an `await`, both from `@better-effect/sync`',
     anchor: 'not-yet-covered',
     source: 'C12:726',
   }),
@@ -68,7 +68,7 @@ export const BUNDLE_C12_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Terminal',
     disposition: 'platform',
     target:
-      '`node:readline/promises` and `process.stdin` / `process.stdout` (Node, Bun, Deno), behind a small port type in `deps` where tests need a fake; prompt UIs come…',
+      '`node:readline/promises` and `process.stdin` / `process.stdout` (Node, Bun, Deno), behind a small port type in `deps` where tests need a fake; prompt UIs come from a prompt library',
     anchor: 'not-yet-covered',
     source: 'C12:984',
   }),
@@ -84,7 +84,7 @@ export const BUNDLE_C12_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Tracer',
     disposition: 'standard',
     target:
-      'the OpenTelemetry Trace API (`@opentelemetry/api`) used directly, with `traced("name", op)` from `@better-effect/otel` for spans around ops (CC-07, ST-16, ST-1…',
+      'the OpenTelemetry Trace API (`@opentelemetry/api`) used directly, with `traced("name", op)` from `@better-effect/otel` for spans around ops (CC-07, ST-16, ST-17)',
     anchor: 'not-yet-covered',
     source: 'C12:1109',
   }),
@@ -185,7 +185,7 @@ export const BUNDLE_C12_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'TxSubscriptionRef',
     disposition: 'open',
     target:
-      'Q-C12-01 (same decision as SubscriptionRef): `observable<T>(initial)` in `@better-effect/sync`, or the composition of a variable and `topic<T>({ replay: 1 })`…',
+      'a variable for the current value, `topic<T>({ replay: 1 })` for its changes and `semaphore(1)` around updates that span an `await`, both from `@better-effect/sync`',
     anchor: 'not-yet-covered',
     source: 'C12:2068',
   }),
@@ -193,7 +193,7 @@ export const BUNDLE_C12_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Types',
     disposition: 'platform',
     target:
-      'TypeScript built-in utility types (`Extract`, `Exclude`, `NoInfer`, `Pick`, `Omit`, mapped-type modifiers) written inline; `ValueOf` / `ErrorOf` / `Deps` in `@…',
+      'TypeScript built-in utility types (`Extract`, `Exclude`, `NoInfer`, `Pick`, `Omit`, mapped-type modifiers) written inline; `ValueOf` / `ErrorOf` / `Deps` in `@better-effect/core` for ops',
     anchor: 'not-yet-covered',
     source: 'C12:2123',
   }),
@@ -208,7 +208,7 @@ export const BUNDLE_C12_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Unify',
     disposition: 'not-needed',
     target:
-      'declared specs: `op<{ errors: NotFound | DbError; deps: { db: Db } }>()` states the union once, so there is nothing to unify (DL-02)',
+      "declared specs: `op<{ errors: NotFound | DbError; deps: { db: Db } }>('loadUser')` states the union once, so there is nothing to unify (DL-02)",
     anchor: 'not-yet-covered',
     source: 'C12:2282',
   }),

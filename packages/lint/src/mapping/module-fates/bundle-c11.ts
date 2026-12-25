@@ -13,7 +13,7 @@ export const BUNDLE_C11_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Redactable',
     disposition: 'not-needed',
     target:
-      "`toJSON()` (and Node's `util.inspect.custom`) on the class that holds the sensitive field, plus redaction paths in the logger; secrets themselves use the `reda…",
+      "`toJSON()` (and Node's `util.inspect.custom`) on the class that holds the sensitive field, plus redaction paths in the logger; secrets themselves use the `redacted` wrapper proposed for `@better-effect/config`",
     anchor: 'not-yet-covered',
     source: 'C11:142',
   }),
@@ -44,7 +44,7 @@ export const BUNDLE_C11_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'References',
     disposition: 'not-needed',
     target:
-      "no ambient reference system: logging settings live on the application's logger, tracing settings on the OpenTelemetry SDK and its context, run options on `run(…",
+      "no ambient reference system: logging settings live on the application's logger, tracing settings on the OpenTelemetry SDK and its context, run options on `run(op, deps, { signal, clock })`",
     anchor: 'not-yet-covered',
     source: 'C11:356',
   }),
@@ -123,7 +123,7 @@ export const BUNDLE_C11_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'SchemaAST',
     disposition: 'not-needed',
     target:
-      'no own AST: the portable description of a schema is JSON Schema (`toJsonSchema(schema)` or the Standard JSON Schema interface); deeper introspection is the val…',
+      "no own AST: the portable description of a schema is JSON Schema (`toJsonSchema(schema)` or the Standard JSON Schema interface); deeper introspection is the validator's own API",
     anchor: 'not-yet-covered',
     source: 'C11:2401',
   }),
@@ -155,7 +155,7 @@ export const BUNDLE_C11_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'SchemaRepresentation',
     disposition: 'not-needed',
     target:
-      'JSON Schema as the one portable representation: emit with the validator (`toJsonSchema(schema)`) or the Standard JSON Schema interface; validate against receiv…',
+      'JSON Schema as the one portable representation: emit with the validator (`toJsonSchema(schema)`) or the Standard JSON Schema interface; validate against received JSON Schema with a JSON Schema validator',
     anchor: 'not-yet-covered',
     source: 'C11:3153',
   }),
@@ -163,7 +163,7 @@ export const BUNDLE_C11_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'SchemaTransformation',
     disposition: 'not-needed',
     target:
-      "the validator's `v.transform(fn)` / `v.pipe(S, schema)` for the decode direction, `recover` / `mapError` on the decode op for middleware; the encode half follo…",
+      "the validator's `v.transform(fn)` / `v.pipe(S, schema)` for the decode direction, `recover` / `mapError` on the decode op for middleware",
     anchor: 'not-yet-covered',
     source: 'C11:3499',
   }),
@@ -171,7 +171,7 @@ export const BUNDLE_C11_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Scope',
     disposition: 'core',
     target:
-      '`scope(async (s) => …)` and `resource(acquire, release)` in `@better-effect/core`, with `using` / `await using` and `AsyncDisposableStack` from the platform (C…',
+      '`scope(async (s) => …)` and `resource(acquire, release)` in `@better-effect/core`, with `using` / `await using` and `AsyncDisposableStack` from the platform (CC-05)',
     anchor: 'resources',
     source: 'C11:3640',
   }),
@@ -218,7 +218,7 @@ export const BUNDLE_C11_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Sink',
     disposition: 'package',
     target:
-      '`@better-effect/stream` terminal operators `collect`, `forEach`, `drain` (each returns an `Op`), a `for await` loop for custom folds, and `WritableStream` / `p…',
+      '`@better-effect/stream` terminal operators `collect`, `forEach`, `drain` (each returns an `Op`), a `for await` loop for custom folds, and `WritableStream` / `pipeTo` for byte sinks',
     anchor: 'not-yet-covered',
     source: 'C11:4057',
   }),
@@ -234,7 +234,7 @@ export const BUNDLE_C11_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Stdio',
     disposition: 'platform',
     target:
-      '`process.argv`, `process.stdin` / `stdout` / `stderr` (as Web Streams via `Readable.toWeb` / `Writable.toWeb`), `isTTY`; a small I/O port in `deps` when it mus…',
+      '`process.argv`, `process.stdin` / `stdout` / `stderr` (as Web Streams via `Readable.toWeb` / `Writable.toWeb`), `isTTY`; a small I/O port in `deps` when it must be faked',
     anchor: 'not-yet-covered',
     source: 'C11:4284',
   }),

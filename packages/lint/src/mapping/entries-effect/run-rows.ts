@@ -73,7 +73,7 @@ export const RUN_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const loadUser = (id: string) => op<{ errors: NotFound; deps: { db: Db } }>()(async ({ deps }) => { … })`; add `traced('loadUser', …)` for a span",
+      "`const loadUser = (id: string) => op<{ errors: NotFound; deps: { db: Db } }>('loadUser')(async ({ deps }) => { … })`; add `traced('loadUser', …)` for a span",
     line: 2678,
   }),
   Object.freeze({
@@ -187,7 +187,7 @@ export const RUN_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      "`const o = await settle(sub); counter.add(1, { outcome: o.kind })` with `metrics.getMeter('svc').createCounter('jobs')`",
+      "`const o = await use(settle(sub)); counter.add(1, { outcome: o.kind })` with `metrics.getMeter('svc').createCounter('jobs')`",
     line: 2694,
   }),
   Object.freeze({
@@ -195,7 +195,7 @@ export const RUN_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      "`const o = await settle(sub); counter.add(1, { outcome: o.kind })` with `metrics.getMeter('svc').createCounter('jobs')`",
+      "`const o = await use(settle(sub)); counter.add(1, { outcome: o.kind })` with `metrics.getMeter('svc').createCounter('jobs')`",
     line: 2695,
   }),
   Object.freeze({
@@ -203,7 +203,7 @@ export const RUN_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      "`const o = await settle(sub); counter.add(1, { outcome: o.kind })` with `metrics.getMeter('svc').createCounter('jobs')`",
+      "`const o = await use(settle(sub)); counter.add(1, { outcome: o.kind })` with `metrics.getMeter('svc').createCounter('jobs')`",
     line: 2696,
   }),
   Object.freeze({
@@ -211,7 +211,7 @@ export const RUN_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      "`const o = await settle(sub); counter.add(1, { outcome: o.kind })` with `metrics.getMeter('svc').createCounter('jobs')`",
+      "`const o = await use(settle(sub)); counter.add(1, { outcome: o.kind })` with `metrics.getMeter('svc').createCounter('jobs')`",
     line: 2697,
   }),
   Object.freeze({
@@ -255,7 +255,7 @@ export const RUN_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      'synchronous block: `balance.a -= n; balance.b += n` (atomic between `await`s); across awaits: `{ using _lock = await mutex.acquire({ signal }); await use(transfer) }` with `const mutex = semaphore(1)…',
+      'synchronous block: `balance.a -= n; balance.b += n` (atomic between `await`s); across awaits: `{ using _lock = await mutex.acquire({ signal }); await use(transfer) }` with `const mutex = semaphore(1)` from `@better-effect/sync`',
     line: 2703,
   }),
   Object.freeze({
@@ -306,42 +306,43 @@ export const RUN_ROWS: readonly EffectRow[] = Object.freeze([
     member: 'mapEager',
     type: false,
     core: false,
-    replacement: 'the non-eager row of the same name; e.g. `map(sub, f)`',
+    replacement: '`map(sub, f)`',
     line: 2710,
   }),
   Object.freeze({
     member: 'mapErrorEager',
     type: false,
     core: false,
-    replacement: 'the non-eager row of the same name; e.g. `map(sub, f)`',
+    replacement: '`mapError(sub, (e) => new Wrapped({ cause: e }))`',
     line: 2711,
   }),
   Object.freeze({
     member: 'mapBothEager',
     type: false,
     core: false,
-    replacement: 'the non-eager row of the same name; e.g. `map(sub, f)`',
+    replacement: '`map(mapError(sub, onError), onValue)`',
     line: 2712,
   }),
   Object.freeze({
     member: 'flatMapEager',
     type: false,
     core: false,
-    replacement: 'the non-eager row of the same name; e.g. `map(sub, f)`',
+    replacement: '`const a = await use(first); const b = await use(next(a))`',
     line: 2713,
   }),
   Object.freeze({
     member: 'catchEager',
     type: false,
     core: false,
-    replacement: 'the non-eager row of the same name; e.g. `map(sub, f)`',
+    replacement: '`orElse(sub, (error) => fallback(error))`',
     line: 2714,
   }),
   Object.freeze({
     member: 'fnUntracedEager',
     type: false,
     core: false,
-    replacement: 'the non-eager row of the same name; e.g. `map(sub, f)`',
+    replacement:
+      "`const loadUser = (id: string) => op<{ errors: NotFound; deps: { db: Db } }>('loadUser')(async ({ deps }) => { … })`; add `traced('loadUser', …)` for a span",
     line: 2715,
   }),
 ]);

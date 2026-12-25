@@ -92,7 +92,7 @@ export const CONSTRUCT_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const rs = await use(allSettled(xs.map(f))); const ok = rs.flatMap((r) => (r.kind === 'ok' ? [r.value] : [])); const failed = rs.flatMap((r) => (r.kind === 'ok' ? [] : [r.error]))`",
+      "`const rs = await use(allSettled(xs.map(f))); const ok = rs.flatMap((r) => (r.kind === 'ok' ? [r.value] : [])); const failed = rs.flatMap((r) => (r.kind === 'failure' ? [r.error] : []))`",
     line: 2479,
   }),
   Object.freeze({
@@ -107,21 +107,21 @@ export const CONSTRUCT_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const rs = await use(allSettled(items.map(check), { concurrency: 1 })); const errors = rs.flatMap((r) => (r.kind === 'ok' ? [] : [r.error])); if (errors.length) return fail(new Invalid({ errors }))`",
+      "`const rs = await use(allSettled(items.map(check), { concurrency: 1 })); const errors = rs.flatMap((r) => (r.kind === 'failure' ? [r.error] : [])); if (errors.length) return fail(new Invalid({ errors })); return rs.flatMap((r) => (r.kind === 'ok' ? [r.value] : []))`",
     line: 2481,
   }),
   Object.freeze({
     member: 'findFirst',
     type: false,
     core: false,
-    replacement: '`for (const x of xs) if (await use(check(x))) return x`',
+    replacement: '`for (const x of xs) if (await use(check(x))) return x; return undefined`',
     line: 2482,
   }),
   Object.freeze({
     member: 'findFirstFilter',
     type: false,
     core: false,
-    replacement: '`for (const x of xs) if (await use(check(x))) return x`',
+    replacement: '`for (const x of xs) if (await use(check(x))) return x; return undefined`',
     line: 2483,
   }),
   Object.freeze({
@@ -254,7 +254,7 @@ export const CONSTRUCT_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      '`op<{ errors: E; deps: R }>()(async ({ use, fail, deps, signal, now }) => { … })`',
+      "`op<{ errors: E; deps: R }>('loadUser')(async ({ use, fail, deps, signal, now }) => { … })`",
     line: 2502,
   }),
   Object.freeze({

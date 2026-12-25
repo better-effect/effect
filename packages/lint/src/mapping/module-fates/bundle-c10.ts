@@ -150,7 +150,7 @@ export const BUNDLE_C10_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'PlatformError',
     disposition: 'core',
     target:
-      "application-defined `NamedError` errors created in the `classify` option of `airlock`, from the native error's `code` (linked to Q-C09-03)",
+      "application-defined `NamedError` errors created in the `classify` option of `airlock`, from the native error's `code`",
     anchor: 'not-yet-covered',
     source: 'C10:1482',
   }),
@@ -158,7 +158,7 @@ export const BUNDLE_C10_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Pool',
     disposition: 'open',
     target:
-      "Q-C10-02: ship a `pool` in `@better-effect/sync`, or rely on the pools that client libraries already have (today's answer: the client's own pool)",
+      'the pool of the client library, with each call lifted by `airlock`; better-effect ships no pool today',
     anchor: 'not-yet-covered',
     source: 'C10:1524',
   }),
@@ -182,7 +182,7 @@ export const BUNDLE_C10_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'PubSub',
     disposition: 'new-in-be',
     target:
-      '`@better-effect/sync` `topic<T>({ capacity, overflow, replay })` with `publish` and `subscribe()` (proposal N-C10-02); `EventTarget` when no backpressure or as…',
+      '`@better-effect/sync` `topic<T>({ capacity, overflow, replay })` with `publish` and `subscribe()` (proposal N-C10-02); `EventTarget` when no backpressure or async iteration is needed',
     anchor: 'not-yet-covered',
     source: 'C10:1772',
   }),
@@ -205,7 +205,7 @@ export const BUNDLE_C10_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Random',
     disposition: 'platform',
     target:
-      '`Math.random()` for non-security randomness, `crypto.getRandomValues` / `crypto.randomUUID` for anything security-relevant; seeding for tests is Q-C10-05',
+      '`Math.random()` for non-security randomness, `crypto.getRandomValues` / `crypto.randomUUID` for anything security-relevant',
     anchor: 'not-yet-covered',
     source: 'C10:2019',
   }),

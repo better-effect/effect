@@ -32,7 +32,7 @@ const EFFECT_UNKNOWN_MEMBER =
   '`Effect.unknownMember` has no automatic migration. Fix: Rewrite `Effect.unknownMember` by hand with the replacement of `Effect`: `@better-effect/core`: `op` with `use` and `fail`, `run`, `recover`, `mapError`, `map`, `tap`, `orElse`, `provide`, `scope`, `all`, `race`, `timeout`, `settle`; see `#generators`';
 
 const EFFECT_PARTITION =
-  '`Effect.partition` has no automatic migration. Fix: Rewrite `Effect.partition` by hand; see `#not-yet-covered`';
+  "`Effect.partition` has no automatic migration. Fix: Rewrite `Effect.partition` by hand. Replacement: `const rs = await use(allSettled(xs.map(f))); const ok = rs.flatMap((r) => (r.kind === 'ok' ? [r.value] : [])); const failed = rs.flatMap((r) => (r.kind === 'failure' ? [r.error] : []))`; see `#not-yet-covered`";
 
 function messagesOf(module: string, use: string): readonly string[] {
   const source = [`import { ${module} } from 'effect';`, `export const used = ${use};`].join('\n');
@@ -79,7 +79,7 @@ describe('the report of a member that no mapping entry covers', () => {
     );
   });
 
-  it('[UMR-03] [regression] a member with a manual mapping entry of its own keeps the general hand rewrite', () => {
+  it('[UMR-03] a member with its own manual entry is told the replacement of that entry', () => {
     expect(messagesOf('Effect', 'Effect.partition(xs, f)')).toStrictEqual([EFFECT_PARTITION]);
   });
 
