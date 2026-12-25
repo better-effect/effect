@@ -450,8 +450,7 @@
     "oxc/missing-throw": "error",
     "oxc/number-arg-out-of-range": "error",
     "oxc/only-used-in-recursion": "error",
-    "oxc/uninvoked-array-callback": "error",
-    "unicorn/no-thenable": "error"
+    "oxc/uninvoked-array-callback": "error"
   },
   "overrides": [
     {

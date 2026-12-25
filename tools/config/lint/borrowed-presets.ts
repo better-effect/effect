@@ -225,7 +225,7 @@ export const PRESET_ROWS: readonly BorrowedRow[] = Object.freeze(
     rootRule('unicorn/no-invalid-remove-event-listener', ESLINT_HOST),
     rootRule('unicorn/no-new-array', ESLINT_HOST),
     rootRule('unicorn/no-single-promise-in-promise-methods', ESLINT_HOST),
-    rootRule('unicorn/no-thenable', OXLINT_HOST),
+    rootRule('unicorn/no-thenable', ESLINT_HOST),
     rootRule('unicorn/no-unnecessary-await', ESLINT_HOST),
     rootRule('unicorn/no-useless-fallback-in-spread', ESLINT_HOST),
     rootRule('unicorn/no-useless-length-check', ESLINT_HOST),
