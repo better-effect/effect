@@ -1,13 +1,14 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { chooseWhole, pullsByIssue, stateOf } from '@better-effect/tools-pick';
-import type { Board, Details, Pick, Worker } from '@better-effect/tools-pick';
+import { URGENT_PRIORITIES, chooseWhole, pullsByIssue, stateOf } from '@better-effect/tools-pick';
+import type { Board, Details, Pick, Progress, Worker } from '@better-effect/tools-pick';
 import type { SlotRecord } from '@better-effect/zf-model';
 import { cooldownSkip } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
 import { knownRefusal } from './candidate-refusals.ts';
 import type { Shared } from './candidate-walk.ts';
 import { teamOf } from './decide-gap.ts';
+import { firstLinesOf } from './flow-stall.ts';
 import { pickRefusals } from './pick-refusals.ts';
 
 export const PR_LINES_SHOWN = 20;
@@ -188,17 +189,40 @@ function unblocksPr(shared: Shared, issue: number): boolean {
   );
 }
 
-export function noteNewWork(
-  ports: CandidatePorts,
-  shared: Shared,
-  input: {
-    readonly slot: SlotRecord;
-    readonly claimed: Readonly<{ issue: number; state: string; pull: number | undefined }>;
-    readonly lines: readonly Pick[];
-    readonly byIssue: ReadonlyMap<number, string>;
-    readonly takes: (line: Pick) => boolean;
-  },
-): void {
+interface NewWork {
+  readonly slot: SlotRecord;
+  readonly claimed: Readonly<{ issue: number; state: string; pull: number | undefined }>;
+  readonly lines: readonly Pick[];
+  readonly byIssue: ReadonlyMap<number, string>;
+  readonly progress?: ReadonlyMap<number, Progress>;
+  readonly takes: (line: Pick) => boolean;
+}
+
+function startedFields(ports: CandidatePorts, shared: Shared, input: NewWork) {
+  const { claimed, lines, byIssue, progress } = input;
+  const own = progress?.get(claimed.issue);
+  if (progress === undefined || own === undefined) return {};
+  const pulls = pullsByIssue(shared.board.pulls);
+  const at = lines.findIndex((line) => line.number === claimed.issue);
+  const isStarted = (issue: number): boolean =>
+    progress.get(issue) !== 'fresh' && progress.has(issue) && !pulls.has(issue);
+  const left = lines
+    .slice(at + 1)
+    .filter((line) => own === 'fresh' && isStarted(line.number) && input.takes(line))
+    .map((line) => line.number);
+  const waiting = [...byIssue].filter(([issue]) => isStarted(issue));
+  const urgent = URGENT_PRIORITIES.includes(lines[at]?.priority ?? '');
+  return {
+    progress: own,
+    jumped: urgent || firstLinesOf(ports).includes(claimed.issue),
+    startedLeft: left.length,
+    startedLeftIssues: left.slice(0, PR_LINES_SHOWN),
+    startedWaiting: waiting.length,
+    startedReasons: countsOf(waiting.map(([, reason]) => reason)),
+  };
+}
+
+export function noteNewWork(ports: CandidatePorts, shared: Shared, input: NewWork): void {
   const { slot, claimed, lines, byIssue } = input;
   if (everyMsOf(ports) === 0) return;
   if (claimed.pull !== undefined || !NEW_STATES.includes(claimed.state)) return;
@@ -220,6 +244,7 @@ export function noteNewWork(
       missedIssues: missed.slice(0, PR_LINES_SHOWN),
       unblocks: unblocksPr(shared, claimed.issue),
       reasons: countsOf(refused),
+      ...startedFields(ports, shared, input),
     },
   });
 }

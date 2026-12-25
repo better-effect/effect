@@ -13,6 +13,8 @@ export { overflowExecutor } from './overflow-executor.ts';
 export type { OverflowInput } from './overflow-executor.ts';
 export { ciExecutor } from './ci-executor.ts';
 export type { CiExecutorInput } from './ci-executor.ts';
+export { ciRequests } from './ci-requests.ts';
+export type { CiRequestsInput, RequestNote } from './ci-requests.ts';
 export { planBaseGate } from './gate-plan-base.ts';
 export type { PlanBaseInput } from './gate-plan-base.ts';
 export { runGates, sessionPushCheck } from './gates.ts';
