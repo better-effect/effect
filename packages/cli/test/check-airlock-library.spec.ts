@@ -95,7 +95,7 @@ describe('checks for an airlock library', () => {
     expect(world.execCalls[0]?.args).toContain('libs/airlocks');
   });
 
-  it('[CAL-03] a single app retains the root duplicate scan arguments', async () => {
+  it('[CAL-03] [regression] a single app retains the root duplicate scan arguments', async () => {
     const project: ProjectInfo = {
       cwd: '/p',
       tsconfig: 'tsconfig.json',

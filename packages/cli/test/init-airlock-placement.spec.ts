@@ -105,20 +105,38 @@ describe('airlock placement', () => {
     ).toMatchObject({ folder: 'tools/airlocks', isLinked: false });
   });
 
-  it('[APL-09] an existing root airlocks folder stays in use', () => {
-    expect(
-      chooseAirlockPlacement(facts({ files: ['nx.json', 'airlocks/unknown.ts'] })),
-    ).toStrictEqual({
+  it('[APL-09] an existing root airlocks folder stays in use', async () => {
+    const expected = {
       kind: 'app-folder',
       folder: 'airlocks',
       moduleFolder: 'airlocks',
       policiesFile: 'src/policies.ts',
       evidence: 'existing airlocks folder',
+    };
+    expect(
+      chooseAirlockPlacement(facts({ files: ['nx.json', 'airlocks/unknown.ts'] })),
+    ).toStrictEqual(expected);
+    const world = fakeWorld({
+      files: {
+        '/p/package.json': '{"name":"@acme/root"}',
+        '/p/nx.json': '{}',
+        '/p/airlocks/unknown.ts': 'export {};',
+      },
     });
+    await expect(
+      valueOfOp(readAirlockPlacement('/p', { name: '@acme/root' }, world.ports)),
+    ).resolves.toStrictEqual(expected);
   });
 
-  it('[APL-10] single-app override wins in a monorepo', () => {
+  it('[APL-10] single-app override wins in a monorepo', async () => {
     expect(chooseAirlockPlacement(facts({ override: 'single-app' }))).toStrictEqual(ROOT_AIRLOCKS);
+    const manifest = { name: 'acme', 'better-effect': { init: { layout: 'single-app' } } };
+    const world = fakeWorld({
+      files: { '/p/package.json': JSON.stringify(manifest), '/p/nx.json': '{}' },
+    });
+    await expect(
+      valueOfOp(readAirlockPlacement('/p', manifest, world.ports)),
+    ).resolves.toStrictEqual(ROOT_AIRLOCKS);
   });
 
   it('[APL-12] invalid and excluded pnpm patterns and non-text entries are ignored', () => {
@@ -155,10 +173,11 @@ describe('airlock placement', () => {
     });
     const cases: readonly {
       readonly manifest: Readonly<Record<string, unknown>>;
-      readonly manifestText: string;
+      readonly manifestText: string | undefined;
       readonly files: Readonly<Record<string, string>>;
       readonly expected: AirlockPlacement;
     }[] = [
+      { manifest: {}, manifestText: undefined, files: {}, expected: ROOT_AIRLOCKS },
       { manifest: {}, manifestText: '', files: {}, expected: ROOT_AIRLOCKS },
       { manifest: {}, manifestText: '{', files: {}, expected: ROOT_AIRLOCKS },
       { manifest: {}, manifestText: '[1]', files: {}, expected: ROOT_AIRLOCKS },
@@ -177,13 +196,25 @@ describe('airlock placement', () => {
       {
         manifest: { name: 'acme' },
         manifestText: '{"name":"acme"}',
-        files: { '/p/nx.json': '{}' },
+        files: { '/p/nx.json': '' },
         expected: libraryPlacement('nx.json', '@acme/airlocks', false),
       },
       {
         manifest: { name: 'acme' },
         manifestText: '{"name":"acme"}',
-        files: { '/p/turbo.json': '{}' },
+        files: { '/p/nx.json': '{' },
+        expected: libraryPlacement('nx.json', '@acme/airlocks', false),
+      },
+      {
+        manifest: { name: 'acme' },
+        manifestText: '{"name":"acme"}',
+        files: { '/p/turbo.json': '' },
+        expected: libraryPlacement('turbo.json', '@acme/airlocks', false),
+      },
+      {
+        manifest: { name: 'acme' },
+        manifestText: '{"name":"acme"}',
+        files: { '/p/turbo.json': '{' },
         expected: libraryPlacement('turbo.json', '@acme/airlocks', false),
       },
       {
@@ -200,9 +231,9 @@ describe('airlock placement', () => {
       },
     ];
     for (const testCase of cases) {
-      const world = fakeWorld({
-        files: { '/p/package.json': testCase.manifestText, ...testCase.files },
-      });
+      const rootFile: Record<string, string> =
+        testCase.manifestText === undefined ? {} : { '/p/package.json': testCase.manifestText };
+      const world = fakeWorld({ files: { ...rootFile, ...testCase.files } });
       await expect(
         valueOfOp(readAirlockPlacement('/p', testCase.manifest, world.ports)),
       ).resolves.toStrictEqual(testCase.expected);
@@ -232,7 +263,7 @@ describe('airlock placement', () => {
     const world = fakeWorld({
       files: {
         '/p/package.json': '{"name":"@acme/root"}',
-        '/p/nx.json': '{}',
+        '/p/pnpm-workspace.yaml': "packages: ['libs/*']",
       },
     });
     const result = await valueOfOp(runInit('/p', world.ports));
@@ -240,7 +271,7 @@ describe('airlock placement', () => {
     const reactIndex = result.lines.findIndex((line) => line.startsWith('init: react = '));
     const kitIndex = result.lines.findIndex((line) => line.startsWith('init: kit = '));
     expect(result.lines[airlocksIndex]).toBe(
-      'init: airlocks = libs/airlocks as @acme/airlocks (evidence: nx.json; to keep them in airlocks set "better-effect".init.layout to single-app)',
+      'init: airlocks = libs/airlocks as @acme/airlocks (evidence: pnpm-workspace.yaml; to keep them in airlocks set "better-effect".init.layout to single-app)',
     );
     expect(airlocksIndex).toBeGreaterThan(reactIndex);
     expect(airlocksIndex).toBeLessThan(kitIndex);
@@ -286,7 +317,10 @@ describe('airlock placement', () => {
     });
     expect(
       chooseAirlockPlacement(
-        facts({ packages: [{ folder: 'apps/a', name: '@team/a', isApp: true }] }),
+        facts({
+          manifest: { name: 'acme' },
+          packages: [{ folder: 'apps/a', name: '@team/a', isApp: true }],
+        }),
       ),
     ).toMatchObject({ name: '@team/airlocks' });
     expect(chooseAirlockPlacement(facts({ manifest: { name: 'acme' } }))).toMatchObject({
