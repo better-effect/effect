@@ -60,6 +60,12 @@ function freeOf(seed: FilesSeed): number | undefined {
   return Object.hasOwn(seed, 'freeBytes') ? seed.freeBytes : FAKE_FREE_BYTES;
 }
 
+function runDirsIn(keys: readonly string[], root: string): readonly string[] {
+  return keys
+    .filter((key) => key.startsWith(`${root}/`) && key.endsWith('/run-id'))
+    .map((key) => key.slice(0, -'/run-id'.length));
+}
+
 export function fakeFiles(seed: FilesSeed = {}): FakeFiles {
   const pid = seed.pid ?? FAKE_PID;
   const written: DirectorState[] = [];
@@ -211,24 +217,14 @@ export function fakeFiles(seed: FilesSeed = {}): FakeFiles {
       listRuns: (root) =>
         wrap(() =>
           ok(
-            [...runs.keys()]
-              .filter((key) => key.startsWith(`${root}/`) && key.endsWith('/run-id'))
-              .map((key) => key.slice(0, -'/run-id'.length))
-              .map((dir) => ({
-                dir,
-                changedAt: seed.changedAt?.[dir] ?? 0,
-                failed: seed.failedRuns?.includes(dir) ?? false,
-              })),
+            runDirsIn([...runs.keys()], root).map((dir) => ({
+              dir,
+              changedAt: seed.changedAt?.[dir] ?? 0,
+              failed: seed.failedRuns?.includes(dir) ?? false,
+            })),
           ),
         ),
-      runDirs: (root) =>
-        wrap(() =>
-          ok(
-            [...runs.keys()]
-              .filter((key) => key.startsWith(`${root}/`) && key.endsWith('/run-id'))
-              .map((key) => key.slice(0, -'/run-id'.length)),
-          ),
-        ),
+      runDirs: (root) => wrap(() => ok(runDirsIn([...runs.keys()], root))),
     },
     strays: {
       copy: (from, to) =>
