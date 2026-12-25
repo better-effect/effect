@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { TrackerError } from '@better-effect/zf-model';
+import { NO_LIMIT, TrackerError } from '@better-effect/zf-model';
 import type { IssueSnapshot, SlotRecord, StateError } from '@better-effect/zf-model';
 import { sampleSlot, sampleState } from '@better-effect/zf-testkit';
 import { claimParallelOf } from '../src/claim-parallel.ts';
@@ -98,6 +98,7 @@ async function pool(
 function peakRig(
   count: number,
   failing: readonly number[] = [],
+  limitsText: string = WIDE,
 ): {
   readonly r: CandidateRig;
   readonly peak: () => number;
@@ -107,7 +108,7 @@ function peakRig(
   const r = candidateRig({
     numbers,
     issues: numbers.map((n) => redIssue(n)),
-    limitsText: WIDE,
+    limitsText,
     state: sampleState({ slots: [...slotsOf(count)] }),
   });
   let inflight = 0;
@@ -137,17 +138,24 @@ async function tick(r: CandidateRig): Promise<ClaimTick> {
   return result.value;
 }
 
-describe('serve pool: unit tests generated from this BDD description: Given the free slots of a claim tick and the limit claim-parallel, When the runner serves the slots, Then it serves up to that many at the same time, each line is taken by one slot only, a stop by an outage or a fatal fault ends the launch of the rest, a run with a cap on the items serves one after the other, and a missing or bad limit keeps the serial walk', () => {
+describe('serve pool: unit tests generated from this BDD description: Given the free slots of a claim tick and the limit claim-parallel, When the runner serves the slots, Then it serves up to that many at the same time, each line is taken by one slot only, a stop by an outage or a fatal fault ends the launch of the rest, a run with a cap on the items serves one after the other, a bad limit keeps the serial walk, and a file with no line serves all free slots at the same time', () => {
   it('[ADPQ-01] claim-parallel is read from the limits text with no upper ceiling (valid)', () => {
     expect(claimParallelOf(WIDE, null)).toBe(6);
     expect(claimParallelOf('- `claim-parallel`: 400. Big.\n', null)).toBe(400);
   });
 
-  it('[ADPQ-02] a missing, zero or bad line gives one, and a cap on the items gives one (invalid)', () => {
-    expect(claimParallelOf(WIP_TEXT, null)).toBe(1);
+  it('[ADPQ-02] a zero or a bad line gives one, and a cap on the items gives one (invalid)', () => {
     expect(claimParallelOf('- `claim-parallel`: 0. None.\n', null)).toBe(1);
     expect(claimParallelOf('- `claim-parallel`: many. Bad.\n', null)).toBe(1);
     expect(claimParallelOf(WIDE, 5)).toBe(1);
+  });
+
+  it('[ADPQ-14] a file with no line serves every free slot at the same time, and a cap on the items still gives one (valid, invalid)', async () => {
+    expect(claimParallelOf(WIP_TEXT, null)).toBe(NO_LIMIT);
+    expect(claimParallelOf(WIP_TEXT, 5)).toBe(1);
+    const { r, peak } = peakRig(8, [], WIP_TEXT);
+    await tick(r);
+    expect(peak()).toBe(8);
   });
 
   it('[ADPQ-03] the pool serves up to width slots at once and returns the claimed and idle slots in slot order (valid)', async () => {

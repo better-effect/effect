@@ -3,7 +3,7 @@ import { asNode, asRecord, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { coreExportOf, coreNames, isOpBuild } from '../kit/core-ops.ts';
+import { coreBuilderOf, coreNames, isOpBuild } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { messagesOf } from '../catalogue.ts';
 
@@ -79,7 +79,7 @@ export const nameYourOpsRule: YagniRule = Object.freeze(
           const build = asRecord(node);
           if (!isOpBuild(build, names)) return;
           const factory = build['callee'];
-          if (!isRecord(factory) || coreExportOf(factory['callee'], names) !== 'op') return;
+          if (!isRecord(factory) || coreBuilderOf(factory['callee'], names) !== 'op') return;
           const factoryArgs = factory['arguments'];
           const first: unknown = Array.isArray(factoryArgs) ? factoryArgs[0] : undefined;
           const literal = stringValue(first);

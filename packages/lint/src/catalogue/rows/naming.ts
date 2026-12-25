@@ -1,4 +1,4 @@
-import type { CatalogueRow } from '../../catalogue.ts';
+import type { CatalogueRow } from '../row-types.ts';
 import { deepFreeze } from '../freeze.ts';
 import { plan } from './factory.ts';
 

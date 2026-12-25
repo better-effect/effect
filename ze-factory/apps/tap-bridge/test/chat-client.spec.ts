@@ -166,6 +166,36 @@ describe('chat client: unit tests generated from this BDD description: Given the
     ]);
   });
 
+  it('[CC-09] a session that the chat lost (404 or 400) is started again and the same call is sent once more (exceptional)', async () => {
+    for (const status of [404, 400]) {
+      const run = fake((call, index) => {
+        if (index === 3) return { status, raw: '' };
+        return { status: 200, result: call.method === 'initialize' ? {} : tool(PAGE) };
+      });
+      const client = chatClient(run.input);
+      expect((await client.read(0)).kind).toBe('ok');
+      expect((await client.read(1)).kind).toBe('ok');
+      expect(run.calls.map((call) => call.method)).toEqual([
+        'initialize',
+        'tools/call',
+        'tools/call',
+        'initialize',
+        'tools/call',
+      ]);
+      expect(run.calls[3]?.headers['Mcp-Session-Id']).toBeUndefined();
+      expect(run.calls[4]?.params).toEqual(run.calls[2]?.params);
+    }
+  });
+
+  it('[CC-10] a chat that answers 404 to every call gets one new start and then the failure (invalid)', async () => {
+    const run = fake((call) =>
+      call.method === 'initialize' ? { status: 200, result: {} } : { status: 404, raw: '' },
+    );
+    const read = await chatClient(run.input).read(0);
+    expect(read.kind === 'ok' ? '' : messageOf(read)).toBe('the chat answered with status 404');
+    expect(run.calls).toHaveLength(4);
+  });
+
   it('[CC-08] a list call gives the items of the tool, and an answer that is no list is a failure (valid, invalid)', async () => {
     const run = fake((call) => ({
       status: 200,

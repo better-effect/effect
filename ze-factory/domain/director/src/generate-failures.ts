@@ -15,6 +15,7 @@ const FAULT_CHARS = 1200;
 const FAULT_WORDS: Readonly<RegExp> = Object.freeze(
   /\b(?:error|warning|failed|failure|missing|cannot|exception|undocumented)\b|✖|\berr_/iu,
 );
+const ADVICE: Readonly<RegExp> = Object.freeze(/^warning: /iu);
 const HEADLINES: Readonly<RegExp> = Object.freeze(/^(?:NX\b|✔|> |Failed tasks:|- [\w-]+:[\w-]+$)/u);
 
 export const GENERATOR_STUCK = 'generator-stuck: ';
@@ -30,7 +31,9 @@ export function faultLines(ran: Ran): string {
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
   const faults = lines.filter((line) => FAULT_WORDS.test(line) && !HEADLINES.test(line));
-  const shown = faults.length > 0 ? faults.slice(0, FAULT_LINES) : lines.slice(-LAST_LINES);
+  const failing = faults.filter((line) => !ADVICE.test(line));
+  const told = failing.length > 0 ? failing : faults;
+  const shown = told.length > 0 ? told.slice(0, FAULT_LINES) : lines.slice(-LAST_LINES);
   return shown.join(' | ').slice(0, FAULT_CHARS);
 }
 
