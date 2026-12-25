@@ -3,7 +3,7 @@ import type { Policy } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { exponential, jitter, maxElapsed, retry } from '../src/index.ts';
 import { expectType, typeOnly } from './support/expect-type.ts';
-import { throwNow } from './support/ops.ts';
+import { failWith, scripted, throwNow } from './support/ops.ts';
 import { fail } from './support/retry.ts';
 import type { Fail } from './support/retry.ts';
 
@@ -105,14 +105,10 @@ describe('schedule/policy retry integration', () => {
       info.error?.name === 'Transient' ? 0 : undefined;
     const transient = { name: 'Transient' } as const;
     const permanent = { name: 'Permanent' } as const;
-    let runs = 0;
-    const charge = op<{ errors: ChargeError }>('charge')((ctx) => {
-      runs += 1;
-      return ctx.fail(runs <= 4 ? transient : permanent);
-    });
+    const passing = scripted<never, ChargeError>(() => failWith(transient));
     const first = clock();
     const retried = await run(
-      retry(charge, {
+      retry(passing.op, {
         times: 3,
         policy: jitter(exponential({ base: 100 })),
         retryOnError: 'Transient',
@@ -120,12 +116,16 @@ describe('schedule/policy retry integration', () => {
       {},
       { clock: first.clock, random: () => 0.5 },
     );
-    expect(runs).toBe(4);
+    expect(passing.runs()).toBe(4);
     expect(retried).toEqual({ kind: 'failure', error: transient });
 
-    runs = 4;
-    const second = await run(retry(charge, { policy: maxElapsed(custom, 30_000) }));
-    expect(runs).toBe(1);
+    const lasting = scripted<never, ChargeError>(() => failWith(permanent));
+    const second = await run(
+      retry(lasting.op, { policy: maxElapsed(custom, 30_000) }),
+      {},
+      { clock: clock().clock },
+    );
+    expect(lasting.runs()).toBe(1);
     expect(second).toEqual({ kind: 'failure', error: permanent });
     expectType<Policy<ChargeError>>()(jitter(custom));
     expectType<Policy<ChargeError>>()(maxElapsed(custom, 1));

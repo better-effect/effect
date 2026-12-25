@@ -1,8 +1,20 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from '@rstest/core';
+
+const PACKAGE_DIR = resolve(import.meta.dirname, '..');
+const PACK_TIMEOUT_MS = 120_000;
+const BUILDER_PAGES: readonly string[] = [
+  'docs/default-exponential-factor.md',
+  'docs/default-exponential-max-delay.md',
+  'docs/exponential-options.md',
+  'docs/exponential.md',
+  'docs/jitter-range.md',
+  'docs/jitter.md',
+  'docs/max-elapsed.md',
+];
 
 function isUnknownArray(value: unknown): value is unknown[] {
   return Array.isArray(value);
@@ -19,28 +31,25 @@ function packedPaths(value: unknown): string[] {
 }
 
 describe('schedule package docs', () => {
-  it('[SPOL-19] the package tarball includes every reference page', () => {
-    const destination = mkdtempSync(join(tmpdir(), 'schedule-pack-'));
-    try {
-      const output = execFileSync('pnpm', ['pack', '--pack-destination', destination, '--json'], {
-        cwd: resolve(import.meta.dirname, '..'),
-        encoding: 'utf8',
-        timeout: 120_000,
-      });
-      const packed: unknown = JSON.parse(output);
-      const paths = packedPaths(packed);
-      const pages = [
-        'docs/DEFAULT_EXPONENTIAL_FACTOR.md',
-        'docs/DEFAULT_EXPONENTIAL_MAX_DELAY.md',
-        'docs/ExponentialOptions.md',
-        'docs/JitterRange.md',
-        'docs/exponential.md',
-        'docs/jitter.md',
-        'docs/maxElapsed.md',
-      ];
-      expect(paths).toEqual(expect.arrayContaining(pages));
-    } finally {
-      rmSync(destination, { recursive: true, force: true });
-    }
-  });
+  it(
+    '[SPOL-19] the package tarball includes every reference page',
+    () => {
+      const pages = readdirSync(join(PACKAGE_DIR, 'docs')).map((name) => `docs/${name}`);
+      expect(pages).toEqual(expect.arrayContaining([...BUILDER_PAGES]));
+      const destination = mkdtempSync(join(tmpdir(), 'schedule-pack-'));
+      try {
+        const args = ['pack', '--pack-destination', destination, '--json'];
+        const output = execFileSync('pnpm', args, {
+          cwd: PACKAGE_DIR,
+          encoding: 'utf8',
+          timeout: PACK_TIMEOUT_MS,
+        });
+        const packed: unknown = JSON.parse(output);
+        expect(packedPaths(packed)).toEqual(expect.arrayContaining(pages));
+      } finally {
+        rmSync(destination, { recursive: true, force: true });
+      }
+    },
+    PACK_TIMEOUT_MS,
+  );
 });

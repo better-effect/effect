@@ -127,9 +127,9 @@ describe('schedule/policies', () => {
     for (const wait of [-5, -0.5, NaN, Infinity, -Infinity]) {
       const current = record(1, 0);
       expect(Object.is(jitter(() => wait)(current.info), wait)).toBe(true);
-      expect(current.draws()).toBe(0);
       expect(Object.is(jitter(() => wait, { min: 0.8, max: 1.2 })(current.info), wait)).toBe(true);
       expect(Object.is(maxElapsed(() => wait, 100)(current.info), wait)).toBe(true);
+      expect(current.draws()).toBe(0);
     }
   });
 
@@ -155,6 +155,9 @@ describe('schedule/policies', () => {
     const stopped = record(1, 0.5);
     expect(jitter(() => undefined, band)(stopped.info)).toBeUndefined();
     expect(stopped.draws()).toBe(0);
+    const once = record(1, 0.5);
+    expect(jitter(() => 1000, band)(once.info)).toBe(1000);
+    expect(once.draws()).toBe(1);
   });
 
   it('[SPOL-16] jitter rejects malformed ranges and accepts equal bounds', () => {
@@ -190,6 +193,7 @@ describe('schedule/policies', () => {
       },
     };
     const wrapped = jitter(() => 10, range);
+    expect([minReads, maxReads]).toEqual([1, 1]);
     for (const attempt of [1, 2, 3]) {
       wrapped(record(attempt).info);
     }

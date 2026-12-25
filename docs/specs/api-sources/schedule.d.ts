@@ -76,7 +76,7 @@ export declare const DEFAULT_EXPONENTIAL_FACTOR: 2;
 /** Default longest wait of `exponential`: `Infinity`, so there is no cap. */
 export declare const DEFAULT_EXPONENTIAL_MAX_DELAY: number;
 
-/** A deprecated band of multipliers for `jitter`, kept for Effect migration compatibility. */
+/** A band of multipliers for `jitter`: deprecated, kept for Effect behaviour in migrated code. */
 export interface JitterRange {
   readonly min: number;
   readonly max: number;
