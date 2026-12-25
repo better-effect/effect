@@ -1,5 +1,8 @@
-import { panic, run } from '@better-effect/kernel';
+import { err, panic, run } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
+import { TrackerError } from '@better-effect/zf-model';
+import type { StateError } from '@better-effect/zf-model';
 import {
   SAMPLE_ISSUE,
   SAMPLE_MAIN_CLONE,
@@ -8,7 +11,8 @@ import {
 } from '@better-effect/zf-testkit';
 import { finishRun } from '../src/finish.ts';
 import type { FinishDeps } from '../src/finish-types.ts';
-import { TAIL_FILE, tailKey } from '../src/finish-tail.ts';
+import { TAIL_FILE, TRACE_PENDING_FILE, tailKey } from '../src/finish-tail.ts';
+import { recoverTails } from '../src/tail-recover.ts';
 import { finishBench, prepareFiles, WORKTREE } from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
 
@@ -67,7 +71,40 @@ function traceOf(bench: FinishBench): string {
   return bodies.filter((body) => body.startsWith('TRACE')).join('\n');
 }
 
-describe('scratch worktrees in the tail: unit tests generated from this BDD description: Given a run with its own worktree and one scratch worktree and the detached tail, When finishTail.scratches is on, Then the slot is free with only the own worktree removed and the tail removes the scratch (FTS-01), a scratch that the tail keeps is named in the trace (FTS-02), with the key off or no tail the scratch goes inside the slot (FTS-03), and a tail that cannot be written removes the scratch in the slot before the trace (FTS-04), and no room of the pool goes (FTS-05)', () => {
+function refusedTrace(tracker: FinishDeps['tracker']): Pick<FinishDeps['tracker'], 'postComment'> {
+  const error = new TrackerError({
+    message: 'lane',
+    class: 'rate-limited',
+    status: undefined,
+    write: true,
+    refused: 'lane',
+  });
+  return {
+    postComment: (issue, body) =>
+      body.startsWith('TRACE')
+        ? async () => Promise.resolve(err(error))
+        : tracker.postComment(issue, body),
+  };
+}
+
+async function recovered(bench: FinishBench): Promise<number | undefined> {
+  await run(bench.files.runs.write(SAMPLE_RUN_DIR, 'run-id', `${SAMPLE_RUN}\n`));
+  const works: Op<void, StateError>[] = [];
+  const done = await run(
+    recoverTails(bench.deps, {
+      roots: [SAMPLE_RUN_DIR.slice(0, SAMPLE_RUN_DIR.lastIndexOf('/'))],
+      live: () => new Set<string>(),
+      has: () => false,
+      start: (_, work) => {
+        works.push(work);
+      },
+    }),
+  );
+  for (const work of works) await run(work);
+  return done.kind === 'ok' ? done.value : undefined;
+}
+
+describe('scratch worktrees in the tail: unit tests generated from this BDD description: Given a run with its own worktree and one scratch worktree and the detached tail, When finishTail.scratches is on, Then the slot is free with only the own worktree removed and the tail removes the scratch (FTS-01), a scratch that the tail keeps is named in the trace (FTS-02), with the key off or no tail the scratch goes inside the slot (FTS-03), and a tail that cannot be written removes the scratch in the slot before the trace (FTS-04), and no room of the pool goes (FTS-05), and a trace that the write lane refuses keeps the ends of the late scratches for the scan that posts it (FTS-06)', () => {
   it('[FTS-01] the slot is free before the scratch is removed, and the tail removes it and gives its time (valid)', async () => {
     const bench = await finished();
     expect(bench.cell.get().slots[0]).toMatchObject({ run: null, phase: 'free' });
@@ -114,4 +151,28 @@ describe('scratch worktrees in the tail: unit tests generated from this BDD desc
       expect(removals(bench)).toStrictEqual([WORKTREE, SCRATCH]);
     }
   });
+
+  it.each([true, false])(
+    '[FTS-06] a TRACE that the write lane refuses keeps the end of the late scratch, detached %s: the run ends once and a later scan posts that text once (exceptional)',
+    async (detachTail) => {
+      const bench = await finished(
+        ({ deps: { tracker } }) => ({
+          detachTail,
+          tracker: { ...tracker, ...refusedTrace(tracker) },
+        }),
+        { operations: { [SCRATCH]: 'MERGE_HEAD' } },
+      );
+      await tailRun(bench);
+      const ended = () => bench.log.events.filter((event) => event.event === 'run-ended');
+      expect(removals(bench)).toStrictEqual([WORKTREE]);
+      expect(traceOf(bench)).toBe('');
+      expect(ended()).toHaveLength(1);
+      const pending = await run(bench.files.runs.read(SAMPLE_RUN_DIR, TRACE_PENDING_FILE));
+      expect(pending.kind === 'ok' ? pending.value : '').toContain(`worktree kept: ${SCRATCH} (`);
+      for (const count of [1, 0]) expect(await recovered(bench)).toBe(count);
+      expect(traceOf(bench).match(/^TRACE/gmu)).toHaveLength(1);
+      expect(traceOf(bench)).toContain(`worktree kept: ${SCRATCH} (`);
+      expect(ended()).toHaveLength(1);
+    },
+  );
 });

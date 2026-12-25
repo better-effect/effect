@@ -8,6 +8,7 @@ import type { PendingPorts } from './recover.ts';
 import type { QueuedWait } from './candidate-queued.ts';
 import type { Refusal } from './candidate-refusals.ts';
 import type { SlotPass } from './slot-pass.ts';
+import type { OwedNote } from './escalation.ts';
 
 export type { BoardRead, BoardSource } from '@better-effect/zf-ports';
 
@@ -19,6 +20,7 @@ export interface StageFailure {
 export interface CandidateMemory {
   readonly deferrals: Map<number, Deferral>;
   readonly said: Set<string>;
+  readonly owedNotes: Map<number, OwedNote>;
   readonly refusals: Map<string, Refusal>;
   readonly queued: Map<number, QueuedWait>;
   readonly skipSaid: Set<string>;
@@ -61,6 +63,7 @@ export function createCandidateMemory(): CandidateMemory {
   return {
     deferrals: new Map(),
     said: new Set(),
+    owedNotes: new Map(),
     refusals: new Map(),
     queued: new Map(),
     skipSaid: new Set(),

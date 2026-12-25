@@ -129,6 +129,7 @@ export interface FinishDeps extends Omit<
   readonly faults?: FaultsConfig;
   readonly hostWatch?: HostWatch;
   readonly usageUnknown: Set<string>;
+  readonly unmarkedEnds: Set<string>;
   readonly stopping: () => boolean;
   readonly pricesChecked: string;
   readonly continuePaused: (slot: string) => Op<ContinueResult, StateError>;

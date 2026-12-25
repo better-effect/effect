@@ -5,7 +5,13 @@ import type { StateError, Usage } from '@better-effect/zf-model';
 import type { Held } from './finish-common.ts';
 import { endedFactsOf, logEnded } from './finish-ended.ts';
 import type { EndedFacts } from './finish-ended.ts';
-import { postBody, postTrace, tracePostedEvent, traceTextOf } from './finish-post.ts';
+import {
+  postBody,
+  postTrace,
+  tracePostedEvent,
+  traceTextOf,
+  TRACE_UNPOSTED_FILE,
+} from './finish-post.ts';
 import type { PostDeps } from './finish-post.ts';
 import type { CloseInput } from './finish-types.ts';
 import { usageOfEnding } from './finish-usage.ts';
@@ -23,6 +29,7 @@ export interface TailRecord {
   readonly made: boolean;
   readonly noWrite: boolean;
   readonly facts: EndedFacts;
+  readonly ended?: boolean;
 }
 
 export interface TailAt {
@@ -44,6 +51,7 @@ export interface TailEnd {
   readonly steps: Readonly<Record<string, number>>;
   readonly posted: string;
   readonly recovered: boolean;
+  readonly ended?: boolean | undefined;
 }
 
 type LateEnds = Op<readonly WorktreeEnd[], StateError>;
@@ -55,6 +63,11 @@ interface LiveTail {
   readonly body: (ends: readonly WorktreeEnd[]) => (usage: Usage) => string;
   readonly late: LateEnds | undefined;
   readonly record: TailRecord;
+}
+
+interface Told {
+  readonly ends: readonly WorktreeEnd[];
+  readonly usage: Usage;
 }
 
 interface CloseFacts {
@@ -116,7 +129,9 @@ export function closeTail(d: PostDeps, end: TailEnd): Op<void> {
       stepped(d, at, 'rename', d.files.rename(at.runDir, TAIL_FILE, TAIL_DONE_FILE)),
     );
     if (renamed.kind === 'aborted') return;
-    logEnded(d.log, end.facts, end.usage);
+    const unmarked = d.unmarkedEnds.has(at.runId);
+    if (renamed.kind === 'ok') d.unmarkedEnds.delete(at.runId);
+    if (end.ended !== true && !unmarked) logEnded(d.log, end.facts, end.usage);
     d.log.event({
       slot: at.slot,
       runId: at.runId,
@@ -146,6 +161,32 @@ function lateEndsOf(d: PostDeps, t: LiveTail): Op<LateStep | undefined> {
   });
 }
 
+function logUnwritten(d: PostDeps, at: TailAt, why: string, kept?: string): void {
+  d.log.event({
+    slot: at.slot,
+    runId: at.runId,
+    event: 'tail-unwritten',
+    detail: { runId: at.runId, why, ...(kept === undefined ? {} : { kept }) },
+  });
+}
+
+function keptOwed(d: PostDeps, t: LiveTail, told: Told): Op<boolean> {
+  return op('finish-tail-owed')(async (ctx) => {
+    const owed = { ...t, record: { ...t.record, ended: true } };
+    const written = await ctx.use(settle(writeTail(d, owed, told)));
+    if (written.kind === 'ok') return true;
+    logUnwritten(d, t.at, messageOf(written).slice(0, WHY_MAX), TRACE_UNPOSTED_FILE);
+    return false;
+  });
+}
+
+function endOwed(d: PostDeps, t: LiveTail, told: Told): Op<void> {
+  return op('finish-tail-end-owed')(async (ctx) => {
+    if (!(await ctx.use(keptOwed(d, t, told)))) d.unmarkedEnds.add(t.at.runId);
+    logEnded(d.log, t.record.facts, told.usage);
+  });
+}
+
 function liveTail(d: PostDeps, t: LiveTail): Op<void, StateError> {
   return op<{ errors: StateError }>('finish-tail')(async (ctx) => {
     const startedAt = d.clock.now();
@@ -170,6 +211,10 @@ function liveTail(d: PostDeps, t: LiveTail): Op<void, StateError> {
     const posted = await ctx.use(stepped(d, at, 'post', postBody(d, input)));
     if (posted.kind !== 'ok') return;
     const outcome = posted.value;
+    if (outcome === 'owed') {
+      await ctx.use(endOwed(d, t, { ends: late.ends, usage }));
+      return;
+    }
     if (outcome !== 'kept') tracePostedEvent(d, at.slot, at.runId);
     const steps = {
       ...late.steps,
@@ -183,38 +228,37 @@ function liveTail(d: PostDeps, t: LiveTail): Op<void, StateError> {
   });
 }
 
-function writeTail(d: PostDeps, t: LiveTail): Op<void, StateError> {
+function writeTail(d: PostDeps, t: LiveTail, told: Told): Op<void, StateError> {
   return op<{ errors: StateError }>('finish-tail-write')(async (ctx) => {
-    const text = t.body([])(provisionalUsage(d.pricesChecked, t.record.made));
+    const text = t.body(told.ends)(told.usage);
     await ctx.use(d.files.write(t.at.runDir, TRACE_PENDING_FILE, text));
     await ctx.use(d.files.write(t.at.runDir, TAIL_FILE, tailText(t.record)));
   });
 }
 
+function tailOf(c: CloseInput, held: Held, input: CloseFacts, endedAt: number): LiveTail {
+  const at = { slot: c.slot, runId: held.run.runId, runDir: held.run.runDir };
+  const record: TailRecord = {
+    v: TAIL_VERSION,
+    made: c.ending.made,
+    noWrite: c.ending.noWrite,
+    facts: endedFactsOf(c, held, endedAt),
+  };
+  const { check, ends, late } = input;
+  const body = (more: readonly WorktreeEnd[]) =>
+    traceTextOf(c, held, { check, ends: [...ends, ...more], endedAt });
+  return { at, held, endedAt, body, late, record };
+}
+
 function detach(c: CloseInput, held: Held, input: CloseFacts): Op<boolean> {
   return op('finish-tail-detach')(async (ctx) => {
     const { d } = c;
-    const endedAt = d.clock.now();
-    const at = { slot: c.slot, runId: held.run.runId, runDir: held.run.runDir };
-    const record: TailRecord = {
-      v: TAIL_VERSION,
-      made: c.ending.made,
-      noWrite: c.ending.noWrite,
-      facts: endedFactsOf(c, held, endedAt),
-    };
-    const { check, ends, late } = input;
-    const body = (more: readonly WorktreeEnd[]) =>
-      traceTextOf(c, held, { check, ends: [...ends, ...more], endedAt });
-    const tail: LiveTail = { at, held, endedAt, body, late, record };
-    const written = await ctx.use(settle(writeTail(d, tail)));
+    const tail = tailOf(c, held, input, d.clock.now());
+    const { at } = tail;
+    const usage = provisionalUsage(d.pricesChecked, tail.record.made);
+    const written = await ctx.use(settle(writeTail(d, tail, { ends: [], usage })));
     if (written.kind !== 'ok') {
-      const why = messageOf(written).slice(0, WHY_MAX);
-      d.log.event({
-        slot: at.slot,
-        runId: at.runId,
-        event: 'tail-unwritten',
-        detail: { runId: at.runId, why },
-      });
+      logUnwritten(d, at, messageOf(written).slice(0, WHY_MAX));
       return false;
     }
     d.later(tailKey(at.runId), liveTail(d, tail));
@@ -235,8 +279,14 @@ export function traceStep(
 ): Op<Usage | undefined, StateError> {
   return op<{ errors: StateError }>('finish-trace-step')(async (ctx) => {
     if (detaches(c, held) && (await ctx.use(detach(c, held, input)))) return undefined;
-    const { check, ends, late } = input;
+    const { late } = input;
     const more = late === undefined ? [] : await ctx.use(late);
-    return ctx.use(postTrace(c, held, { check, ends: [...ends, ...more] }));
+    const facts = { check: input.check, ends: [...input.ends, ...more] };
+    const posted = await ctx.use(postTrace(c, held, facts));
+    if (posted.owedSince !== undefined) {
+      const tail = tailOf(c, held, facts, posted.owedSince);
+      await ctx.use(keptOwed(c.d, tail, { ends: [], usage: posted.usage }));
+    }
+    return posted.usage;
   });
 }

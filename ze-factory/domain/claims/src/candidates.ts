@@ -1,4 +1,5 @@
 import { restoreMissingStages } from './restore-stage.ts';
+import { sendOwedNotes } from './escalation.ts';
 import { timeout } from '@better-effect/core';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
@@ -251,6 +252,7 @@ export function claimForFreeSlots(
 ): Op<ClaimTick, StateError> {
   return op<{ errors: StateError }>('candidate-claim-for-free-slots')(async (ctx) => {
     const resumed: string[] = [];
+    await ctx.use(sendOwedNotes(ports, ports.memory.owedNotes));
     for (const slot of ports.state.get().slots) {
       if (slot.role === 'worker' && slot.run !== null && slot.run.claimCommentId === null) {
         const action = await ctx.use(resolvePending(ports, slot));
