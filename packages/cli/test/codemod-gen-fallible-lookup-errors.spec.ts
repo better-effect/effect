@@ -107,7 +107,7 @@ async function migrate(file: string, source: string): Promise<Migrated> {
 async function typecheck(dir: string): Promise<{ code: number; output: string }> {
   const ran = await realPorts.exec.run(
     process.execPath,
-    [tscPath, '--noEmit', '-p', 'tsconfig.json'],
+    [tscPath, '--noEmit', '--pretty', 'false', '-p', 'tsconfig.json'],
     dir,
   );
   return { code: ran.code, output: ran.stdout + ran.stderr };
