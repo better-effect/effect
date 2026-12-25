@@ -7,10 +7,6 @@ export interface BorrowedRule {
     readonly id: string;
     readonly level: Severity;
     readonly options: readonly unknown[];
-    readonly strict?: {
-        readonly level: Severity;
-        readonly options: readonly unknown[];
-    };
     readonly note: string;
 }
 ```

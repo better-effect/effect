@@ -198,7 +198,7 @@ describe('catalogue and the registered rules', () => {
       'use-unknown-in-catch-callback-variable',
       ...STRICT_TYPE_CHECKED_EXPECTED.map((rule) => rule.id),
     ];
-    expect(expected).toHaveLength(87);
+    expect(expected).toHaveLength(90);
     expect(builtBorrowed.map((row) => row.id).toSorted()).toStrictEqual(expected.toSorted());
     const CORE_IDS: ReadonlySet<string> = new Set([
       'complexity',
