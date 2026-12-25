@@ -1,6 +1,6 @@
 # PLUGIN_PREFIX
 
-No summary yet.
+The prefix of every rule name of the plugin.
 
 ```dts
 export declare const PLUGIN_PREFIX = "@better-effect";

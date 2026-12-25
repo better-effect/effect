@@ -162,4 +162,10 @@ describe('[changed-lint-public] the public exports of an entry', () => {
   it('[CLP-10] no default entry belongs to the cli package [regression] @DL-268', () => {
     expect(PUBLIC_ENTRIES.filter((entry) => entry.startsWith(CLI_FOLDER))).toEqual([]);
   });
+
+  it('[CLP-11] the CoreCallee type of the lint package is a public export', () => {
+    expect(publicExportsOf(REPOSITORY)['packages/lint/src/kit/core-callee.ts']).toEqual([
+      'CoreCallee',
+    ]);
+  });
 });
