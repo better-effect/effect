@@ -255,4 +255,18 @@ describe('cli/templates-transaction: the savepoint commands of each library', ()
       });
     },
   );
+
+  it(
+    '[TXS-36] kysely: a function member of an outer and a nested handle keeps its own properties (valid)',
+    TIMEOUT,
+    async () => {
+      expect(await at('kysely:functionMember')).toMatchObject({
+        kind: 'ok',
+        called: 'now()',
+        counted: 'count(id)',
+        nested: { kind: 'ok', value: 'count(id)' },
+        log: LOGS.kysely.kept,
+      });
+    },
+  );
 });

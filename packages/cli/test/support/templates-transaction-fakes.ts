@@ -92,6 +92,9 @@ class KyselyHandle {
   get isTransaction() {
     return this.#label === 'tx' || this.#world.foreign;
   }
+  get fn() {
+    return Object.assign((name) => name + '()', { count: (column) => 'count(' + column + ')' });
+  }
   async query(statement) {
     this.#world.log.push('query ' + statement);
   }

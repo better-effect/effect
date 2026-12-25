@@ -119,6 +119,24 @@ const siblingHandle = (library) =>
     },
   });
 
+const valueOrMessage = (read) => {
+  try {
+    return read();
+  } catch (error) {
+    return error.message;
+  }
+};
+
+const functionMember = () =>
+  play('kysely', {
+    act: async (outer) => {
+      const { db } = outer.ctx.deps;
+      outer.notes.called = valueOrMessage(() => db.fn('now'));
+      outer.notes.counted = valueOrMessage(() => db.fn.count('id'));
+      return await nest('kysely', outer, async (own) => own.deps.db.fn.count('id'));
+    },
+  });
+
 async function stillRunning(library, faults) {
   let open;
   const gate = new Promise((resolve) => {
@@ -177,6 +195,7 @@ table['kysely:noReleaseFailure'] = () =>
   nested('kysely', fails, { missing: ['releaseSavepoint'] });
 table['kysely:noRollbackTo'] = () =>
   nested('kysely', fails, { missing: ['rollbackToSavepoint'] });
+table['kysely:functionMember'] = functionMember;
 table['kysely:foreign'] = () => play('kysely', { world: { foreign: true } });
 await report(table);
 `;
