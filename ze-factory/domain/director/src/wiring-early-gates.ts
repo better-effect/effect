@@ -12,7 +12,8 @@ import { instanceOf } from './wiring-leftovers.ts';
 import { tuningOf } from './wiring-tuning.ts';
 
 export function ciOnlyGatesOf(config: GateExecutorConfig | undefined): readonly string[] {
-  return config?.kind === 'ci' ? config.ciGates : [];
+  if (config?.kind === 'ci') return config.ciGates;
+  return config?.kind === 'overflow' ? (config.alwaysCi ?? []) : [];
 }
 
 export function earlyTreesOf(c: WiringContext): EarlyTrees | undefined {

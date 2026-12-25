@@ -68,7 +68,7 @@ function rigOf(patch: Partial<DirectorConfig>, git: GitSeed = {}): Rig {
 
 const ON = { earlyGates: { enabled: true } } as const;
 
-describe('wiring of the early gates: unit tests generated from this BDD description: Given a wiring context, When the gate runtime is built, Then the early trees exist only with the key on (WEG-01), the gates that run only in CI are left out and an executor of this machine leaves out none (WEG-02), a tree is made at the snapshot and removed by its slot and commit (WEG-03), and a tree that stays is told and a git that refuses gives no tree (WEG-04)', () => {
+describe('wiring of the early gates: unit tests generated from this BDD description: Given a wiring context, When the gate runtime is built, Then the early trees exist only with the key on (WEG-01), the gates that run only in CI are left out and an executor of this machine or of overflow leaves out no other gate (WEG-02), a tree is made at the snapshot and removed by its slot and commit (WEG-03), and a tree that stays is told and a git that refuses gives no tree (WEG-04)', () => {
   it('[WEG-01] with no key and with the key off there is no early tree, with the key on there is one (valid, invalid)', () => {
     expect(rigOf({}).trees).toBeUndefined();
     expect(gatingOf(rigOf({ earlyGates: { enabled: false } }).c)).not.toHaveProperty('earlyTrees');
@@ -81,6 +81,9 @@ describe('wiring of the early gates: unit tests generated from this BDD descript
     expect(ciOnlyGatesOf(ci)).toStrictEqual(ciGates);
     expect(ciOnlyGatesOf({ ...ci, kind: 'local' })).toStrictEqual([]);
     expect(ciOnlyGatesOf(undefined)).toStrictEqual([]);
+    const overflow = { ...ci, kind: 'overflow' } as const;
+    expect(ciOnlyGatesOf(overflow)).toStrictEqual([]);
+    expect(ciOnlyGatesOf({ ...overflow, alwaysCi: ['lint-types'] })).toStrictEqual(['lint-types']);
     expect(rigOf({ ...ON, gateExecutor: ci }).trees?.skip).toStrictEqual(ciGates);
   });
 

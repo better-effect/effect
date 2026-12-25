@@ -9,6 +9,8 @@ export { GATE_TOOL_FAULT } from './gate-fault.ts';
 export { GATE_HANG_MS } from './gate-run.ts';
 export { frozenChangesOf, frozenPaths, OWN_COMMIT_LIMIT } from './gate-frozen.ts';
 export type { FrozenChanges, FrozenRange, FrozenRead, FrozenSite } from './gate-frozen.ts';
+export { overflowExecutor } from './overflow-executor.ts';
+export type { OverflowInput } from './overflow-executor.ts';
 export { ciExecutor } from './ci-executor.ts';
 export type { CiExecutorInput } from './ci-executor.ts';
 export { ciRequests } from './ci-requests.ts';
