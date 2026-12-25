@@ -407,6 +407,7 @@ interface ChooseInput {
   readonly trace?: PickTrace;
   readonly pool?: PickPool;
   readonly wip: HeldLimits;
+  readonly warmWidth: number | undefined;
 }
 
 type ChooseArgs = readonly [
@@ -417,11 +418,12 @@ type ChooseArgs = readonly [
   trace?: PickTrace,
   pool?: PickPool,
   wip?: HeldLimits,
+  warmWidth?: number,
 ];
 
 function chooseOf(whole: boolean, args: ChooseArgs): Op<readonly Pick[]> {
-  const [board, worker, details, limit = DEFAULT_LIMIT, trace, pool, wip = {}] = args;
-  return chooseBy(inputOf({ board, worker, details, limit, whole, wip }, trace, pool));
+  const [board, worker, details, limit = DEFAULT_LIMIT, trace, pool, wip = {}, warmWidth] = args;
+  return chooseBy(inputOf({ board, worker, details, limit, whole, wip, warmWidth }, trace, pool));
 }
 
 export function choose(...args: ChooseArgs): Op<readonly Pick[]> {
@@ -453,7 +455,7 @@ function chooseBy(input: ChooseInput): Op<readonly Pick[]> {
         board.claimRefs.has(claimRef(stage, candidate.issue.number)),
       ),
     );
-    const warmed = await ctx.use(warmDetails(claimed, listed, details));
+    const warmed = await ctx.use(warmDetails(claimed, listed, details, input.warmWidth));
     const found = new Map<number, readonly Pick[]>();
     const picksFor = async (candidate: Candidate): Promise<readonly Pick[]> => {
       const known = found.get(candidate.issue.number);

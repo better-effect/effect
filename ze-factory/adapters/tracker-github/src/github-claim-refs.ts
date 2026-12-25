@@ -1,11 +1,13 @@
 import { asResult, causeOf, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { isRecord } from '@better-effect/kernel/guards';
 import { TrackerError } from '@better-effect/zf-model';
 import type { GitError } from '@better-effect/zf-model';
-import type { ClaimRefsPort } from '@better-effect/zf-ports';
+import type { ClaimRefReads, ClaimRefsPort } from '@better-effect/zf-ports';
 import { ghTools, recovering } from './gh-tools.ts';
 import type { GhContext } from './gh-tools.ts';
-import { classOf } from './tracker-decode.ts';
+import { recordField, textField } from './row-fields.ts';
+import { classOf, decodeAll } from './tracker-decode.ts';
 import { claimRefWriter } from './claim-refs-by-git.ts';
 import type { ByGit, ClaimRefNote, ClaimRefWriter } from './claim-refs-by-git.ts';
 import type { GhRoom } from './tracker-run.ts';
@@ -57,6 +59,11 @@ function unclear(ref: string, why: string | undefined): TrackerError {
   });
 }
 
+interface RefRow {
+  readonly ref: string;
+  readonly sha: string;
+}
+
 interface Write<A> {
   readonly op: ClaimRefNote['op'];
   readonly ref: string;
@@ -87,7 +94,7 @@ function writeOf<A extends string>(
       });
     };
     let why: string | undefined;
-    if (writer.takes(ref)) {
+    if (writer.takes(ref, write.op)) {
       if (after > 0 && room !== undefined) await ctx.use(room(write.args, after));
       const tried = await ctx.use(write.byGit());
       if (tried.kind === 'done') {
@@ -111,10 +118,27 @@ function writeOf<A extends string>(
   });
 }
 
-export function githubClaimRefs(context: ClaimRefsContext): ClaimRefsPort {
-  const { api, call } = ghTools(context);
+function toRefRow(row: unknown): RefRow | undefined {
+  const ref = isRecord(row) ? textField(row, 'ref') : undefined;
+  const object = isRecord(row) ? recordField(row, 'object') : undefined;
+  const sha = object === undefined ? undefined : textField(object, 'sha');
+  return ref === undefined || sha === undefined ? undefined : { ref, sha };
+}
+
+export function githubClaimRefs(context: ClaimRefsContext): ClaimRefsPort & ClaimRefReads {
+  const { api, call, pagedRows } = ghTools(context);
   const writer = context.writer ?? claimRefWriter();
+  const refSha = (short: string): Op<string | undefined, TrackerError> =>
+    op<{ errors: TrackerError }>('claim-ref-sha')(async (ctx) => {
+      const ref = refOf(short);
+      const path = `${api}/git/matching-${ref}`;
+      const found = await ctx.use(
+        pagedRows('claim ref', path, (rows) => decodeAll(rows, toRefRow)),
+      );
+      return found.find((each) => each.ref === ref)?.sha;
+    });
   return {
+    ...(writer.createsByAPI ? { refSha } : {}),
     claimRefs: () =>
       op<{ errors: TrackerError }>('claim-refs')(async (ctx) => {
         const read = await ctx.use(asResult(context.remoteRefs(CLAIM_PATTERN)));
