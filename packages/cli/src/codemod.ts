@@ -2,6 +2,7 @@ import { matchesGlob, resolve } from 'node:path';
 import { causeOf, NamedError, op, panic } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { ESLint, Linter } from 'eslint';
+import type { AirlockPlacement } from './airlock-clashes.ts';
 import { attempt } from './airlocks/attempt.ts';
 import { writeAtomic } from './atomic-write.ts';
 import {
@@ -47,6 +48,7 @@ export interface CodemodResult {
   readonly residual: readonly SiteDraft[];
   readonly applied?: readonly SiteDraft[];
   readonly idempotentMarks?: readonly IdempotentMark[];
+  readonly airlockPlacement?: AirlockPlacement;
   readonly maxPassesReached: boolean;
   readonly errors: readonly CodemodWriteError[];
   readonly formatter?: FormatterName;
