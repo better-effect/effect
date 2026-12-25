@@ -23,7 +23,13 @@ import type { LaunchDeps, SessionDeps } from '@better-effect/zf-sessions';
 import { detachedOf, runExecOf } from './loop-jobs.ts';
 import type { WiringContext } from './loop-context.ts';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
-import { DEFAULT_CLAIM_WALK, homeOf, privateFolderOf, withWait } from '@better-effect/zf-model';
+import {
+  DEFAULT_CLAIM_WALK,
+  DEFAULT_UNSTAFFED_MINUTES,
+  homeOf,
+  privateFolderOf,
+  withWait,
+} from '@better-effect/zf-model';
 import { timed } from './finish-common.ts';
 import { poolPlanOf } from './pool-plan.ts';
 import { graceOf } from './wiring-grace.ts';
@@ -202,6 +208,7 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
     ...(seats === undefined ? {} : { seats }),
     slotStates: (slot) => lineStates.get(slot),
     noDecision: c.plan.config.decide.excludedModels,
+    unstaffedMinutes: c.plan.config.decide.unstaffedMinutes ?? DEFAULT_UNSTAFFED_MINUTES,
     ...(c.plan.config.flow === undefined ? {} : { flow: c.plan.config.flow }),
     freshReads: c.plan.config.claimWalk?.freshReads ?? DEFAULT_CLAIM_WALK.freshReads,
     mergeQueue: c.tracker,

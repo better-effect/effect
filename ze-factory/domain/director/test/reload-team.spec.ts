@@ -65,7 +65,7 @@ const BUSY = sampleState({
   slots: [sampleSlot({ slot: FIRST, model: LINE.model, phase: 'running', run: sampleRun() })],
 });
 
-describe('reload of the team: unit tests generated from this BDD description: Given a runner with base.hotReload and its answer.json, When a line is added, Then the new slots open without a restart and no other slot is touched; When a line changes, Then a free slot changes now and a busy slot when its run ends; When the file has a wrong value or another prefix, Then the team stays and the reason is said once; When the slots do not open, Then the runner tries again; When base.hotReload is off, Then the file is not read again; When only base.hotReloadTeam is on, Then the team reloads and the clone never moves; and When the finish pool adds spare slots, Then a reload keeps them', () => {
+describe('reload of the team: unit tests generated from this BDD description: Given a runner with base.hotReload and its answer.json, When a line is added, Then the new slots open without a restart and no other slot is touched; When a line changes, Then a free slot changes now and a busy slot when its run ends; When the file has a wrong value or another prefix, Then the team stays and the reason is said once; When the slots do not open, Then the runner tries again; When base.hotReload is off, Then the file is not read again; When only base.hotReloadTeam is on, Then the team reloads and the clone never moves; and When the finish pool adds spare slots, Then a reload keeps them; and When a changed team is taken, Then the open decisions with no slot are told again', () => {
   it('[ADTM-01] an added line opens its slot, the busy slot keeps its run and the runner goes on (valid)', async () => {
     const { world, asked } = teamWorld({ state: BUSY });
     await world.driven.until(() => false, 3);
@@ -175,6 +175,21 @@ describe('reload of the team: unit tests generated from this BDD description: Gi
     expect(detailsOf(world, 'team-reloaded')).toMatchObject([{ retiring: [] }]);
     expect(world.parts.cell.get().slots.map((slot) => slot.slot)).toStrictEqual(names);
     expect(world.wirings.at(-1)?.plan.answer.lines).toMatchObject([{ workers: 2 }]);
+    await stopped(world);
+  });
+
+  it('[ADTM-09] a taken team asks again for the open decisions with no slot, and a refused file does not (valid, invalid)', async () => {
+    const { world } = teamWorld();
+    await world.driven.until(() => false, 3);
+    const gap = world.wirings.at(-1)?.memory.candidates.decideGap;
+    const last = { key: 'told', at: 1, unstaffed: 2 };
+    if (gap !== undefined) gap.last = last;
+    world.answer = 'broken';
+    await world.driven.until(() => detailsOf(world, 'team-reload-refused').length > 0);
+    expect(gap?.last).toStrictEqual(last);
+    world.answer = JSON.stringify(answerWith([{ ...LINE, workers: 2 }]));
+    await world.driven.until(() => detailsOf(world, 'team-reloaded').length > 0);
+    expect(gap?.last).toStrictEqual({ key: '', at: Number.NEGATIVE_INFINITY, unstaffed: 2 });
     await stopped(world);
   });
 });

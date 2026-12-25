@@ -62,6 +62,12 @@ export function eventDetails(): Readonly<Record<string, JSONValue>> {
       issue: whole(),
     }),
     'pick-empty': open({ lines: whole(), skips: COUNTS, reasons: COUNTS }, ['reasons']),
+    'decide-unstaffed': open({
+      open: whole(),
+      unstaffed: whole(),
+      issues: listOf(whole()),
+      vendors: COUNTS,
+    }),
     'gh-calls': open({ calls: whole(), total: whole(), kinds: COUNTS }, ['kinds']),
     'gate-ran': open({
       gate: text(),

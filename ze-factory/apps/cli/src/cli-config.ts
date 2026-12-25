@@ -13,6 +13,7 @@ import {
   DECIDE_MODEL_PATTERN,
   DEFAULT_DECIDE,
   DEFAULT_QUESTIONS_TO_QUORUM,
+  DEFAULT_UNSTAFFED_MINUTES,
   DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_FROZEN_PATHS,
   DEFAULT_HEAVY_QUEUE,
@@ -168,9 +169,15 @@ function decideOf(root: unknown, problems: string[]): DecideConfig {
   const names = namesIn(section, 'excludedModels', DEFAULT_DECIDE.excludedModels);
   const valid = names?.every((name) => DECIDE_MODEL_PATTERN.test(name)) === true;
   if (!valid) problems.push('decide.excludedModels');
+  const questionsToQuorum = quorumFlagOf(section, problems);
+  const every = wholeIn(section, 'unstaffedMinutes', DEFAULT_UNSTAFFED_MINUTES, 0);
+  if (every === undefined) problems.push('decide.unstaffedMinutes');
   return {
     excludedModels: valid ? names : DEFAULT_DECIDE.excludedModels,
-    questionsToQuorum: quorumFlagOf(section, problems),
+    questionsToQuorum,
+    ...(every === undefined || every === DEFAULT_UNSTAFFED_MINUTES
+      ? {}
+      : { unstaffedMinutes: every }),
   };
 }
 

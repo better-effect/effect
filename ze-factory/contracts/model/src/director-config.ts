@@ -52,9 +52,11 @@ export const DEFAULT_PERMISSION_PROMPTS: PermissionPromptsConfig = Object.freeze
 });
 export const DECIDE_MODEL_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9._:-]{1,100}$/u);
 export const DEFAULT_QUESTIONS_TO_QUORUM = false;
+export const DEFAULT_UNSTAFFED_MINUTES = 0;
 export interface DecideConfig {
   readonly excludedModels: readonly string[];
   readonly questionsToQuorum: boolean;
+  readonly unstaffedMinutes?: number;
 }
 export const DEFAULT_DECIDE: DecideConfig = Object.freeze({
   excludedModels: Object.freeze([]),
