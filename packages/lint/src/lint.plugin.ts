@@ -23,6 +23,14 @@ export type {
   RuleNeeds,
 } from './catalogue/row-types.ts';
 export { CHECK_DEFAULTS } from './check-defaults.ts';
+export {
+  DEFAULT_RECOMMENDED_COMPLEXITY,
+  DEFAULT_RECOMMENDED_MAX_DEPTH,
+  DEFAULT_RECOMMENDED_MAX_LINES_PER_FUNCTION,
+  DEFAULT_STRICT_COMPLEXITY,
+  DEFAULT_STRICT_MAX_DEPTH,
+  DEFAULT_STRICT_MAX_LINES_PER_FUNCTION,
+} from './limits.ts';
 export { GENERATED_NAMES, KNOWN_NAMES, MAPPING, MAPPING_HASH } from './mapping.ts';
 export { MESSAGE_KEYS, MESSAGE_KEY_WINS } from './mapping/site-keys.ts';
 export type {

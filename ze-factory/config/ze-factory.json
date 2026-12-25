@@ -167,6 +167,7 @@
     ["red-repository", "vocabulary", "api-report"]
   ],
   "lintParts": { "beside": true, "alone": ["^apps/"] },
+  "earlyGates": { "enabled": false },
   "toolStarts": {
     "directNx": true,
     "directTargets": true,
