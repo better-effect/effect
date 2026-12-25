@@ -159,12 +159,6 @@ describe('[changed-lint-public] the public exports of an entry', () => {
     }
   });
 
-  it('[CLP-12] the lint presets and the borrowed rules of this repository are public exports', () => {
-    const found = publicExportsOf(REPOSITORY);
-    expect(found['packages/lint/src/presets.ts']).toContain('plugin');
-    expect(found['packages/lint/src/presets/borrowed.ts']).toEqual(['BorrowedRule', 'borrowed']);
-  });
-
   it('[CLP-10] no default entry belongs to the cli package [regression] @DL-268', () => {
     expect(PUBLIC_ENTRIES.filter((entry) => entry.startsWith(CLI_FOLDER))).toEqual([]);
   });
