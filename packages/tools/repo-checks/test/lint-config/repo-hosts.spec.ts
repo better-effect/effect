@@ -95,6 +95,9 @@ const moduleGraphUsesTypedKit = (file: string, visited = new Set<string>()): boo
 const ruleNames = (blocks: readonly { readonly rules: Readonly<Record<string, unknown>> }[]) =>
   new Set(blocks.flatMap((block) => Object.keys(block.rules)));
 
+const rulesInBothTools = (eslint: ReadonlySet<string>, oxlint: ReadonlySet<string>) =>
+  [...eslint].filter((id) => oxlint.has(id));
+
 describe('repository lint rule hosts', () => {
   it('[RH-01] each catalogue row names one known tool; an L3 row names none', () => {
     const invalid = entries.filter((row) => {
@@ -135,10 +138,16 @@ describe('repository lint rule hosts', () => {
     expect(silent.map((row) => row.id)).toEqual([]);
   });
 
-  it('[RH-04] no root rule runs in both tools', () => {
+  it('[RH-04] [regression] no root rule runs in both tools', () => {
     const eslint = ruleNames(rootBlocks('eslint'));
     const oxlint = ruleNames(rootBlocks('oxlint'));
-    expect([...eslint].filter((id) => oxlint.has(id))).toEqual([]);
+    expect(rulesInBothTools(eslint, oxlint)).toEqual([]);
+  });
+
+  it('[LRH-01] a TypeScript rule in the ESLint and the oxlint spelling counts as one rule', () => {
+    const eslint = new Set(['@typescript-eslint/no-explicit-any', 'no-empty']);
+    const oxlint = new Set(['typescript/no-explicit-any', 'oxc/erasing-op']);
+    expect(rulesInBothTools(eslint, oxlint)).toEqual(['@typescript-eslint/no-explicit-any']);
   });
 
   it('[RH-05] the generated oxlint config loads the plugin without a preset', () => {
