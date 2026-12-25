@@ -149,6 +149,7 @@ const REGISTERED: Readonly<Record<string, true>> = {
   'no-use-in-stream-callback': true,
   'no-wire-deps': true,
   'race-semantics': true,
+  'no-race-with-sleep': true,
   'bound-hard-deadlines': true,
   'no-undisposed-handle': true,
   'see-link-resolves': true,

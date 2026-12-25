@@ -99,6 +99,15 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     presets: ['strict', 'strict-type-checked'],
     goal: 'An op declares its failures as classes, not unknown or any (DL-452)',
   },
+  'no-race-with-sleep': {
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['strict'],
+    goal: 'A race against an op that only sleeps is written as `timeout` (DL-465)',
+  },
   'core-mcwa-only': {
     severity: 'error',
     needs: 'syntax',

@@ -31,9 +31,9 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     }
   });
 
-  it('[presets] strict holds recommended plus the nine strict rows, all at error', () => {
+  it('[presets] strict holds recommended plus the ten strict rows, all at error', () => {
     expect(plainIds(presets.strict)).toStrictEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
-    expect(Object.keys(presets.strict)).toHaveLength(69);
+    expect(Object.keys(presets.strict)).toHaveLength(70);
     expect(new Set(Object.values(presets.strict))).toStrictEqual(new Set(['error']));
   });
 
@@ -146,6 +146,15 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
       expect(Object.keys(presetMap[name] ?? {}), name).not.toContain(
         fullId('explicit-return-type'),
       );
+    }
+  });
+
+  it('[NR-26] no-race-with-sleep is in strict at error and in adopt at warn only', () => {
+    expect(Object.keys(rules)).toContain('no-race-with-sleep');
+    expect(presets.strict[fullId('no-race-with-sleep')]).toBe('error');
+    expect(presets.adopt[fullId('no-race-with-sleep')]).toBe('warn');
+    for (const name of PRESET_NAMES.filter((tier) => tier !== 'strict' && tier !== 'adopt')) {
+      expect(Object.keys(presetMap[name] ?? {}), name).not.toContain(fullId('no-race-with-sleep'));
     }
   });
 

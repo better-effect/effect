@@ -98,6 +98,7 @@ export type RuleName =
   | 'no-use-in-stream-callback'
   | 'no-wire-deps'
   | 'race-semantics'
+  | 'no-race-with-sleep'
   | 'bound-hard-deadlines'
   | 'no-undisposed-handle'
   | 'see-link-resolves'

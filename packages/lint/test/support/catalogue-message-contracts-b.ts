@@ -210,6 +210,12 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       'Use `any` for the first success; keep `race` only where the first to settle is meant',
     ],
   },
+  'no-race-with-sleep': {
+    raceWithSleep: [
+      '`{{race}}` is a hand-written timeout, so callers never see a `TimeoutLimitError`',
+      "Replace `{{race}}` with `{{replacement}}`. Add `TimeoutLimitError` to the op's `errors`",
+    ],
+  },
   'bound-hard-deadlines': {
     missingAbandonAfter: [
       'A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it',

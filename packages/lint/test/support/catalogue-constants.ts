@@ -176,6 +176,7 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-wildcard-module-syntax': 'D1 DL-264',
   'see-link-resolves': 'D1 DL-217',
   'no-untyped-failure': 'D1 DL-452',
+  'no-race-with-sleep': 'D1 DL-465 and #2900',
   'name-your-ops': 'lint-and-tooling-plan §3.2 #42',
   'suggest-extract': 'lint-and-tooling-plan §3.2 #46',
   'no-raw-library-call': 'lint-and-tooling-plan §3.2e #64',

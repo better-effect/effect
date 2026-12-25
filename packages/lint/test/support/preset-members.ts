@@ -92,6 +92,7 @@ export const STRICT_EXTRA: readonly string[] = [
   'explicit-return-type',
   'no-dynamic-span-name',
   'no-leaky-failure-body',
+  'no-race-with-sleep',
   'no-tag-on-data',
   'no-unbounded-capacity',
   'no-unlisted-secret',
