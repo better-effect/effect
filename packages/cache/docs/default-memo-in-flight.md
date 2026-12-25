@@ -1,6 +1,6 @@
 # DEFAULT_MEMO_IN_FLIGHT
 
-No summary yet.
+The `inFlight` value of `memo` when none is given: callers of one key share one load.
 
 ```dts
 export declare const DEFAULT_MEMO_IN_FLIGHT = "share";

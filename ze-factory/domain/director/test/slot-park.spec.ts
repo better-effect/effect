@@ -3,6 +3,7 @@ import { panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
   DEFAULT_TUNING,
+  NO_LIMIT,
   holdPolicyOf,
   isoOf,
   probeStarted,
@@ -69,6 +70,28 @@ describe('slot park: unit tests generated from this BDD description: Given a slo
     expect(r.log.events.filter((event) => event.event === 'slot-parked')).toHaveLength(1);
     expect(await value(checkBreakers(r.ports, { now: NOW }))).toStrictEqual([]);
     expect(holdsOf(r.cell.get())).toHaveLength(1);
+  });
+
+  it('[ADHD-88] with no limit on the count a slot parks when one cause came back, and three failures of other causes do not park it (valid, invalid)', async () => {
+    const back = stopRig({
+      slots: [
+        sampleSlot({
+          failedInRow: 2,
+          failedCauses: ['gate-refused'],
+          repeatedCause: 'gate-refused',
+        }),
+      ],
+    });
+    await value(checkBreakers({ ...back.ports, slotInRow: NO_LIMIT }, { now: NOW }));
+    expect(holdsOf(back.cell.get())).toMatchObject([
+      {
+        cause: 'model-failures',
+        evidence: 'the model failure gate-refused came back with no good run between',
+      },
+    ]);
+    const other = stopRig({ slots: [sampleSlot({ failedInRow: 3, failedCauses: ['a', 'b'] })] });
+    await value(checkBreakers({ ...other.ports, slotInRow: NO_LIMIT }, { now: NOW }));
+    expect(holdsOf(other.cell.get())).toStrictEqual([]);
   });
 
   it('[ADHD-81] a park at its due time becomes half-open, the slot is cleared and one failure from a new park (valid)', async () => {

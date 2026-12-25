@@ -11,7 +11,7 @@ import type {
   WorkOrder,
 } from '@better-effect/zf-model';
 import { collectInputs } from './inputs-collect.ts';
-import { questionCacheOf } from './next-question.ts';
+import { questionCacheOf, questionWaitOf } from './next-question.ts';
 import { DIFF_FILE, INPUTS_FOLDER, writeInputs } from './inputs.ts';
 import type { InputFile } from './inputs.ts';
 import { MEASURE_STATES } from './measure-kit.ts';
@@ -51,7 +51,7 @@ export type { Prepared } from './prepared.ts';
 
 const WRITE_STATES: readonly string[] = Object.freeze(['red', 'green']);
 
-function inForkOf(context: PrepareContext, snapshot: ItemSnapshot): boolean {
+function inForkOf(context: Pick<PrepareContext, 'repository'>, snapshot: ItemSnapshot): boolean {
   return (
     snapshot.pull !== undefined &&
     snapshot.pull.headRepository.toLowerCase() !== context.repository.toLowerCase()
@@ -80,7 +80,11 @@ function forkEnd(
   );
 }
 
-function branchOf(context: PrepareContext, claimed: Claimed, snapshot: ItemSnapshot): string {
+export function branchOf(
+  context: Pick<PrepareContext, 'repository'>,
+  claimed: Pick<Claimed, 'issue'>,
+  snapshot: ItemSnapshot,
+): string {
   const own = inForkOf(context, snapshot) ? undefined : snapshot.pull?.branch;
   return own === undefined || own === '' ? `issue-${String(claimed.issue)}` : own;
 }
@@ -184,6 +188,8 @@ function collectOf(context: PrepareContext, input: Collecting): Collect {
     branch: input.branch,
     questionQueue: context.questionQueue,
     ...questionCacheOf(context),
+    ...questionWaitOf(context),
+    kit: context.kit,
   });
 }
 

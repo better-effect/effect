@@ -24,6 +24,8 @@ import type {
   SerialLock,
   RunRecord,
   HarnessID,
+  GateLanesConfig,
+  LintPartsConfig,
   GateReuseConfig,
   GeneratorConfig,
   LocalGatesConfig,
@@ -87,6 +89,8 @@ export interface GateRuntime {
   readonly queue: HeavyQueue;
   readonly passes: GatePassStore;
   readonly reuse?: GateReuseConfig;
+  readonly lanes?: GateLanesConfig;
+  readonly lintParts?: LintPartsConfig;
   readonly generated?: GeneratorMemory;
   readonly runner: () => Op<string | undefined>;
   readonly jobs?: HeavyJobs;
@@ -126,6 +130,7 @@ export interface FinishDeps extends Omit<
   readonly detachTail?: boolean;
   readonly pool?: { readonly entered: () => void };
   readonly lateScratches?: boolean;
+  readonly carryFacts?: boolean;
   readonly faults?: FaultsConfig;
   readonly hostWatch?: HostWatch;
   readonly usageUnknown: Set<string>;
@@ -136,6 +141,11 @@ export interface FinishDeps extends Omit<
   readonly endSession: (slot: string, transcript: string) => Op<EndOutcome, StateError>;
   readonly readText: (file: string) => Op<string | undefined, StateError>;
   readonly exists: (file: string) => Op<boolean>;
+  readonly mergedTree?: (input: {
+    readonly slot: string;
+    readonly path: string;
+    readonly head: string;
+  }) => Op<string | undefined, StateError>;
   readonly gating: GateRuntime;
   readonly running: Set<string>;
   readonly releaseBy: Map<string, string>;
@@ -159,6 +169,7 @@ export interface FinishDeps extends Omit<
   readonly windows: {
     readonly runnerWindowMs: number;
     readonly environmentWindowMs: number;
+    readonly environmentByCause?: boolean;
   };
 }
 export interface Ending {

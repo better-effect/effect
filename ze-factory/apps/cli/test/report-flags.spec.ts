@@ -8,7 +8,7 @@ function messageOf(args: readonly string[]): string {
   return parsed.kind === 'failure' ? parsed.error.message : unreachable('expected a failure');
 }
 
-describe('report flags: unit tests generated from this BDD description: Given the words after --report, When they are parsed, Then --since takes minutes, hours or days, --from and --to take UTC times, --json is kept, and a mix, an order or a form that is wrong is a usage error', () => {
+describe('report flags: unit tests generated from this BDD description: Given the words after --report, When they are parsed, Then --since takes minutes, hours or days, --from and --to take UTC times, --json is kept, --otlp and --otlp-file ask for the spans, and a mix, an order or a form that is wrong is a usage error', () => {
   it('[RPF-01] --since takes 15m, 6h and 2d, and a plain number is hours (valid)', () => {
     const cases = [
       ['15m', 0.25],
@@ -62,5 +62,30 @@ describe('report flags: unit tests generated from this BDD description: Given th
     ).toBe('--to needs a time after --from');
     expect(messageOf(['--report', '--since', '367d'])).toContain('(366 days)');
     expect(messageOf(['--report', '--since', '0m'])).toContain('--since needs a whole number');
+  });
+
+  it('[RPF-05] --otlp and --otlp-file come out with the window (valid)', () => {
+    expect(parseFlags(['--report', '--since', '1', '--otlp'])).toStrictEqual({
+      kind: 'ok',
+      value: sampleFlags({ report: true, sinceHours: 1, otlp: true }),
+    });
+    expect(parseFlags(['--report', '--otlp-file', 'spans.jsonl'])).toStrictEqual({
+      kind: 'ok',
+      value: sampleFlags({ report: true, otlpFile: 'spans.jsonl' }),
+    });
+  });
+
+  it('[RPF-06] the spans with no --report, both targets, a mix with --json and an empty path are refused (invalid, exceptional)', () => {
+    expect(messageOf(['--otlp'])).toBe('--otlp needs --report');
+    expect(messageOf(['--otlp-file', 'a'])).toBe('--otlp-file needs --report');
+    expect(messageOf(['--report', '--otlp', '--otlp-file', 'a'])).toBe(
+      'choose --otlp or --otlp-file',
+    );
+    const mix = 'choose --json, or the spans with --otlp or --otlp-file';
+    expect(messageOf(['--report', '--json', '--otlp'])).toBe(mix);
+    expect(messageOf(['--report', '--json', '--otlp-file', 'a'])).toBe(mix);
+    expect(messageOf(['--report', '--otlp-file', ' '])).toBe(
+      '--otlp-file needs the path of a new file',
+    );
   });
 });

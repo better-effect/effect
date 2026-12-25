@@ -16,7 +16,7 @@ function messageOf(patch: Record<string, unknown>): string | undefined {
 
 const OFF = { enabled: false, harnesses: [] };
 
-describe('config key warmStart: unit tests generated from this BDD description: Given the text of a config file with or without the key warmStart, When the start decodes the config, Then a missing key or a missing field gives the default that is off with no harness, the flag and the list of harness names are kept with no ceiling on the list, an empty list with the flag on is valid, a flag that is no boolean names warmStart.enabled, a list with a duplicate, a non-string or a bad name names warmStart.harnesses, a section that is no object names warmStart, both wrong fields are named in one line, and the file of the repository turns the warm start on for claude and grok (CFWS-01 to CFWS-07)', () => {
+describe('config key warmStart: unit tests generated from this BDD description: Given the text of a config file with or without the key warmStart, When the start decodes the config, Then a missing key or a missing field gives the default that is off with no harness, the flag and the list of harness names are kept with no ceiling on the list, an empty list with the flag on is valid, a flag that is no boolean names warmStart.enabled, a list with a duplicate, a non-string or a bad name names warmStart.harnesses, a section that is no object names warmStart, both wrong fields are named in one line, and the file of the repository turns the warm start on for claude and grok and for review trees, and the flag reviewTrees is read the same way (CFWS-01 to CFWS-08)', () => {
   it('[CFWS-01] a config with no warmStart key, or an empty section, gives the default that is off (valid)', () => {
     const text = JSON.stringify(
       Object.fromEntries(Object.entries(sampleConfig()).filter(([key]) => key !== 'warmStart')),
@@ -74,6 +74,21 @@ describe('config key warmStart: unit tests generated from this BDD description: 
     expect(found.kind === 'ok' ? found.value.warmStart : undefined).toStrictEqual({
       enabled: true,
       harnesses: ['claude', 'grok'],
+      reviewTrees: true,
     });
+  });
+
+  it('[CFWS-08] the flag reviewTrees is kept when it is on, leaves no field when it is off, and is refused by its name when it is no boolean (valid, invalid)', () => {
+    const on = { enabled: true, harnesses: ['claude'], reviewTrees: true };
+    expect(warmOf({ warmStart: on })).toStrictEqual(on);
+    expect(warmOf({ warmStart: { ...on, reviewTrees: false } })).toStrictEqual({
+      enabled: true,
+      harnesses: ['claude'],
+    });
+    for (const value of ['yes', 1, null]) {
+      expect(messageOf({ warmStart: { reviewTrees: value } })).toBe(
+        'the config file has no valid warmStart.reviewTrees',
+      );
+    }
   });
 });

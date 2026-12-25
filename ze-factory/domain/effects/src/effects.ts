@@ -12,7 +12,7 @@ import {
   ownershipGate,
   unknownCauseOf,
 } from './effect-own.ts';
-import { knownAfter, knownBefore, youngOf } from './effect-known.ts';
+import { carriedAfter, knownAfter, knownBefore, youngOf } from './effect-known.ts';
 import type { Gathered } from './effect-gather.ts';
 import { resolveEffects } from './effect-resolve.ts';
 import type { Resolved } from './effect-resolve.ts';
@@ -195,6 +195,10 @@ function skipPush(step: Step): Op<void, StateError> {
   });
 }
 
+function carryOf(d: EffectDeps): typeof knownAfter {
+  return d.carryFacts === true ? carriedAfter : knownAfter;
+}
+
 export function runEffects(d: EffectDeps, given: EffectInput): Op<EffectEnd, StateError> {
   return op<{ errors: StateError }>('run-effects')(async (ctx) => {
     const backed: Backed = { done: false };
@@ -232,7 +236,7 @@ export function runEffects(d: EffectDeps, given: EffectInput): Op<EffectEnd, Sta
       first.landed = undefined;
       const stop = await ctx.use(oneEffect({ ...step, known: warm }, first));
       if (stop !== undefined) return stop.end;
-      known = knownAfter(warm, effect, entryFor(ledger, index).done !== undefined, first.landed);
+      known = carryOf(d)(warm, effect, entryFor(ledger, index).done !== undefined, first.landed);
     }
     return { kind: 'done', effectsDone: effects.length, released };
   });

@@ -6,6 +6,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       "this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect",
       "use this op's own `fail` and declare the error in this op's spec",
     ],
+    foreignUse: [
+      "this `use(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so a failure of its sub-op ends the run as a defect",
+      "use this op's own `use` and declare the errors and deps of the sub-op in this op's spec",
+    ],
   },
   'no-result-in-factory': {
     resultInFactory: [
