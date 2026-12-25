@@ -16,7 +16,6 @@ export type {
   OpContext,
   OpSpec,
   Recovered,
-  Resource,
   ResourceOptions,
   ResultsOf,
   ReturnedDeps,
@@ -42,6 +41,7 @@ export type {
 export { causeOf, err, ok, unwrap } from './result.ts';
 export type { Err, Ok, OpResult, Result } from './result.ts';
 export { NamedError, TimeoutLimitError } from './named-error.ts';
+export { ResourceOutsideOp } from './resource-outside-op.ts';
 export type { NamedErrorConstructor } from './named-error.ts';
 export { op } from './op.ts';
 export { asResult, settle } from './outcome.ts';

@@ -173,7 +173,7 @@ const SCENARIO_CASES: readonly (readonly [string, string, number])[] = [
   ['[new] settle, asResult and shield types and misuse', 'settle', 3],
   ['[new] all, allSettled, race and any keep shape, failures and deps', 'collections', 3],
   ['[new] timeout adds TimeoutLimitError unless a fallback is given', 'timeout', 3],
-  ['[new] resource and airlock types and misuse', 'resource-airlock', 2],
+  ['[new] [regression] resource and airlock types and misuse', 'resource-airlock', 3],
   [
     '[new] an explicit exported union is checked against classify by assignment',
     'airlock-classify',

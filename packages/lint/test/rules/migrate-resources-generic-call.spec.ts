@@ -13,7 +13,7 @@ function converted(use: string, query: string): string {
   return withHeader(
     lines(
       `op<{ errors: ErrorOf<typeof open> | ErrorOf<${query}>; deps: Deps<typeof open> & Deps<${query}> }>('sample_L2')(async ({ use }) => {`,
-      '  await using d = await use(resource(open, (d2) => { d2.close(); }));',
+      '  const d = await use(resource(open, (d2) => { d2.close(); }));',
       `  return await use(${use});`,
       '});',
     ),
@@ -34,14 +34,14 @@ const invalid: InvalidCase[] = [
     filename: 'src/sample.ts',
     code: withHeader(`Effect.acquireUseRelease(open, (d) => map(inner(d), f), ${RELEASE});`),
     errors: [report('autoResource')],
-    output: converted('map(inner(d.value), f)', 'ReturnType<typeof inner>'),
+    output: converted('map(inner(d), f)', 'ReturnType<typeof inner>'),
   },
   {
     name: '[migrate-resources] tap over a call reads the spec of the inner call',
     filename: 'src/sample.ts',
     code: withHeader(`Effect.acquireUseRelease(open, (d) => tap(inner(d), f), ${RELEASE});`),
     errors: [report('autoResource')],
-    output: converted('tap(inner(d.value), f)', 'ReturnType<typeof inner>'),
+    output: converted('tap(inner(d), f)', 'ReturnType<typeof inner>'),
   },
   {
     name: '[migrate-resources] nested map and tap recurse to the innermost op',
@@ -50,7 +50,7 @@ const invalid: InvalidCase[] = [
       `Effect.acquireUseRelease(open, (d) => map(tap(inner(d), f), g), ${RELEASE});`,
     ),
     errors: [report('autoResource')],
-    output: converted('map(tap(inner(d.value), f), g)', 'ReturnType<typeof inner>'),
+    output: converted('map(tap(inner(d), f), g)', 'ReturnType<typeof inner>'),
   },
   {
     name: '[migrate-resources] map over a plain op name reads typeof of that name',
@@ -77,7 +77,7 @@ const invalid: InvalidCase[] = [
     filename: 'src/sample.ts',
     code: withHeader(`Effect.acquireUseRelease(open, (d) => read(d), ${RELEASE});`),
     errors: [report('autoResource')],
-    output: converted('read(d.value)', 'ReturnType<typeof read>'),
+    output: converted('read(d)', 'ReturnType<typeof read>'),
   },
   unchanged(`Effect.acquireUseRelease(open, (d) => mapError(inner(d), f), ${RELEASE});`),
   unchanged(`Effect.acquireUseRelease(open, (d) => orElse(inner(d), g), ${RELEASE});`),

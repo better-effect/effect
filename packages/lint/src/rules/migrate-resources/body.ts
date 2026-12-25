@@ -105,7 +105,7 @@ function acquireStatement(
   releaseSource: string,
 ): string {
   state.bound.add(binding);
-  return `await using ${binding} = await ${state.useName}(${emittedName(sourceCode, 'resource')}(${acquireText}, ${releaseSource}));`;
+  return `const ${binding} = await ${state.useName}(${emittedName(sourceCode, 'resource')}(${acquireText}, ${releaseSource}));`;
 }
 
 function finalizerStatement(
@@ -124,7 +124,7 @@ function finalizerStatement(
   }
   const line = sourceCode.text.slice(0, rangeOf(site.statement)[0]).split('\n').length;
   const noop = `${emittedName(sourceCode, 'op')}(${quoteOpName(siteNameOf(filename, line))})(async () => undefined)`;
-  return `await using ${name} = await ${state.useName}(${emittedName(sourceCode, 'resource')}(${noop}, ${releaseSource}));`;
+  return `const ${name} = await ${state.useName}(${emittedName(sourceCode, 'resource')}(${noop}, ${releaseSource}));`;
 }
 
 function siteArguments(site: Site): {

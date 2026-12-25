@@ -27,6 +27,7 @@ Why each file may use raw primitives (reason letters of #855):
 | `src/internal/context.ts`      | abort plumbing                    | a, b       |
 | `src/internal/abandon.ts`      | abandoned runs                    | b          |
 | `src/internal/cancellation.ts` | `cancellation`                    | b          |
+| `src/internal/cleanups.ts`     | the per-run cleanup list          | d          |
 | `src/clock.ts`                 | the default clock                 | b, c       |
 | `src/defaults.ts`              | default values                    | b          |
 | `src/internal/invoke.ts`       | call protocol                     | a, c, d    |
@@ -71,6 +72,7 @@ One row for each group of raw primitives in `src`: the file, the outermost decla
 | `src/internal/abandon.ts`      | `startAbandonable` | `Promise.withResolvers` | 1     | b      | the answer that the deadline settles when it abandons the run                                             |
 | `src/internal/abandon.ts`      | `startAbandonable` | `new AbortController`   | 1     | b      | the own signal of the run, aborted when it is abandoned                                                   |
 | `src/internal/cancellation.ts` | `cancellation`     | `new AbortController`   | 1     | b      | the one controller behind the abortable signal that other packages ask the kernel for                     |
+| `src/internal/cleanups.ts`     | `releaseAll`       | `Promise.resolve`       | 1     | d      | the one-turn wait orders releases after the close, so a use that fulfilled earlier is seen first          |
 | `src/internal/invoke.ts`       | `depth`            | `let`                   | 1     | d      | counts synchronous nesting of calls; it is shared by every call on the thread                             |
 | `src/internal/invoke.ts`       | `invoke`           | `.then`                 | 2     | a, c   | continues one call in a microtask turn, so the stack stays bounded, and maps its outcome                  |
 | `src/internal/invoke.ts`       | `invoke`           | `Promise.resolve`       | 1     | c      | starts a fresh microtask turn once synchronous nesting reaches its limit                                  |
