@@ -145,8 +145,8 @@ describe('[changed-lint-public] the public exports of an entry', () => {
     expect(publicExportsOf(REPOSITORY)[RETRY_FILE]).toEqual(RETRY_NAMES);
   });
 
-  it.each(['cache', 'core', 'test', 'wire'])(
-    '[CLP-8] the package %s lists at least one public source file',
+  it.each(['cache', 'core', 'lint', 'test', 'wire'])(
+    '[CLP-8] the package %s lists at least one public source file [regression]',
     (name) => {
       const files = Object.keys(publicExportsOf(REPOSITORY));
       expect(files.filter((file) => file.startsWith(`packages/${name}/src/`))).not.toEqual([]);
@@ -157,6 +157,12 @@ describe('[changed-lint-public] the public exports of an entry', () => {
     for (const entry of PUBLIC_ENTRIES) {
       expect(sourceEntriesOf(packageOf(entry)), entry).toContain(entry);
     }
+  });
+
+  it('[CLP-12] the lint presets and the borrowed rules of this repository are public exports', () => {
+    const found = publicExportsOf(REPOSITORY);
+    expect(found['packages/lint/src/presets.ts']).toContain('plugin');
+    expect(found['packages/lint/src/presets/borrowed.ts']).toEqual(['BorrowedRule', 'borrowed']);
   });
 
   it('[CLP-10] no default entry belongs to the cli package [regression] @DL-268', () => {

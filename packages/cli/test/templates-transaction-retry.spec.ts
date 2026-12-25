@@ -11,9 +11,9 @@ import {
 import {
   LIBRARIES,
   PAGE,
-  printed,
   project,
   repositoryText,
+  scenariosOf,
   textOf,
   typeCheck,
 } from './support/templates-transaction-fixture.ts';
@@ -22,6 +22,16 @@ import { RETRY_PROBE, RETRY_TYPES } from './support/templates-transaction-retry-
 const TIMEOUT = Object.freeze({ timeout: PIPELINE_TEST_TIMEOUT_MS });
 const ONE_TRY = 'begin s1 s2 rollback';
 const GOOD_TRY = 'begin s1 s2 commit';
+const NESTED_TRIES = Object.freeze({
+  kysely: [
+    'begin outer savepoint be_sp_1 s1 s2 rollback to be_sp_1 release be_sp_1 rollback',
+    'begin outer savepoint be_sp_1 s1 s2 release be_sp_1 commit',
+  ],
+  drizzle: [
+    'begin outer savepoint sp1 s1 s2 rollback to sp1 rollback',
+    'begin outer savepoint sp2 s1 s2 release sp2 commit',
+  ],
+});
 const RETRY_CONSTANTS = [
   'AIRLOCK_RETRY_BASE',
   'AIRLOCK_RETRY_FACTOR',
@@ -47,15 +57,7 @@ const refusals = (output: string): readonly { line: number; namesTheMark: boolea
     namesTheMark: /error TS2345:[\s\S]*\bIdempotent\b/u.test(diagnostic),
   }));
 
-let cached: Promise<Readonly<Record<string, unknown>>> | undefined;
-
-async function rows(): Promise<Readonly<Record<string, unknown>>> {
-  cached ??= (async (): Promise<Readonly<Record<string, unknown>>> => {
-    const dir = await project({ 'retry-probe.ts': RETRY_PROBE });
-    return await printed(dir, 'retry-probe.ts');
-  })();
-  return await cached;
-}
+const at = scenariosOf(RETRY_PROBE);
 
 async function findings(text: string): Promise<readonly (string | null)[]> {
   const cwd = await makeProject({});
@@ -104,8 +106,7 @@ describe('cli/templates-transaction-retry: types', () => {
 });
 
 for (const library of LIBRARIES) {
-  const row = async (scenario: string): Promise<unknown> =>
-    (await rows())[`${library}:${scenario}`];
+  const row = async (scenario: string): Promise<unknown> => await at(`${library}:${scenario}`);
 
   describe(`cli/templates-transaction-retry: ${library}`, () => {
     it(
@@ -152,7 +153,7 @@ for (const library of LIBRARIES) {
       TIMEOUT,
       async () => {
         expect(await row('nested')).toMatchObject({
-          log: `begin outer ${ONE_TRY} rollback begin outer ${GOOD_TRY} commit`,
+          log: NESTED_TRIES[library].join(' '),
           waits: [100],
           kind: 'ok',
         });
@@ -200,19 +201,6 @@ for (const library of LIBRARIES) {
     );
 
     it(
-      `[TX-28] [regression] ${library}: a deadlock on a handle that the app opened runs the body once with no wait (exceptional)`,
-      TIMEOUT,
-      async () => {
-        expect(await row('foreignHandle')).toMatchObject({
-          log: ONE_TRY,
-          waits: [],
-          kind: 'failure',
-          name: 'Deadlock',
-        });
-      },
-    );
-
-    it(
       `[TX-29] ${library}: a handle whose read throws is a defect and opens no transaction (exceptional)`,
       TIMEOUT,
       async () => {
@@ -221,6 +209,33 @@ for (const library of LIBRARIES) {
     );
   });
 }
+
+describe('cli/templates-transaction-retry: a handle that the app opened', () => {
+  it(
+    '[TX-28] kysely: a handle that the app opened is a defect with nothing sent and no wait (invalid)',
+    TIMEOUT,
+    async () => {
+      expect(await at('kysely:foreignHandle')).toMatchObject({
+        log: '',
+        waits: [],
+        kind: 'defect',
+      });
+    },
+  );
+
+  it(
+    '[TX-28] [regression] drizzle: a deadlock on a handle that the app opened runs the body once with no wait (exceptional)',
+    TIMEOUT,
+    async () => {
+      expect(await at('drizzle:foreignHandle')).toMatchObject({
+        log: 'savepoint sp1 s1 s2 rollback to sp1',
+        waits: [],
+        kind: 'failure',
+        name: 'Deadlock',
+      });
+    },
+  );
+});
 
 describe('cli/templates-transaction-retry: the page', () => {
   it(

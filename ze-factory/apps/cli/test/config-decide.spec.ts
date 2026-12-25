@@ -19,6 +19,11 @@ function flagOf(patch: Record<string, unknown>): boolean | undefined {
   return found.kind === 'ok' ? found.value.decide.questionsToQuorum : undefined;
 }
 
+function minutesOf(patch: Record<string, unknown>): number | undefined {
+  const found = decodeConfig(JSON.stringify({ ...sampleConfig(), ...patch }));
+  return found.kind === 'ok' ? found.value.decide.unstaffedMinutes : undefined;
+}
+
 const PROBLEM = 'the config file has no valid decide.excludedModels';
 
 describe('config key decide: unit tests generated from this BDD description: Given the text of a config file with or without the key decide, When the start decodes the config, Then a missing key or a missing excludedModels gives an empty list, an array of non-empty model ids (no cap on the count) with the characters letters, digits, dot, underscore, colon and dash is kept, any other value names decide.excludedModels, a section that is no object names decide, and the file of the repository names the family haiku (AD-CDX-01 to AD-CDX-07), and the key questionsToQuorum is a boolean that is false when it is missing, is kept when it is valid, names decide.questionsToQuorum when it is not a boolean, and is true in the file of the repository (AD-CDX-08 to AD-CDX-10)', () => {
@@ -80,6 +85,7 @@ describe('config key decide: unit tests generated from this BDD description: Giv
     expect(found.kind === 'ok' ? found.value.decide : undefined).toStrictEqual({
       excludedModels: ['haiku'],
       questionsToQuorum: true,
+      unstaffedMinutes: 30,
     });
   });
 
@@ -98,6 +104,21 @@ describe('config key decide: unit tests generated from this BDD description: Giv
     expect(messageOf({ decide: { excludedModels: 5, questionsToQuorum: 'no' } })).toBe(
       'the config file has no valid decide.excludedModels, decide.questionsToQuorum',
     );
+  });
+
+  it('[AD-CDX-11] unstaffedMinutes keeps a whole number from 1 up, and 0 or no key leaves the event off (valid)', () => {
+    expect(minutesOf({ decide: { unstaffedMinutes: 1 } })).toBe(1);
+    expect(minutesOf({ decide: { unstaffedMinutes: 45 } })).toBe(45);
+    expect(minutesOf({ decide: { unstaffedMinutes: 0 } })).toBeUndefined();
+    expect(minutesOf({ decide: {} })).toBeUndefined();
+  });
+
+  it('[AD-CDX-12] an unstaffedMinutes that is no whole number from 0 up refuses the file with the key named (invalid, exceptional)', () => {
+    for (const value of [-1, 1.5, '30', null, true, []]) {
+      expect(messageOf({ decide: { unstaffedMinutes: value } })).toBe(
+        'the config file has no valid decide.unstaffedMinutes',
+      );
+    }
   });
 
   it('[AD-CDX-10] a valid flag next to a valid list is kept, and the repository file sets it true (exceptional)', () => {

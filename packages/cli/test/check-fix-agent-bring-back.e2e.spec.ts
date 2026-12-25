@@ -169,11 +169,11 @@ describe('check --fix: what a batch may bring back', { timeout: AGENT_TEST_TIMEO
     expect(outcome.lines).toContain(
       `check --fix: this batch may also change: ${KERNEL_HELPER}, ${SPEC_CONFIG}`,
     );
-    expect(outcome.lines).toContain(dogfoodLine([1, 0, 1, 0], STRICT_ONLY));
+    expect(outcome.lines).toContain(dogfoodLine([2, 0, 2, 0], STRICT_ONLY));
     expect([outcome.exitCode, requests.length, subjects(dir)]).toStrictEqual([
       0,
       1,
-      ['base', batchSubject(1, 1, 0)],
+      ['base', batchSubject(1, 2, 0)],
     ]);
     expect(committedFiles(dir).toSorted()).toStrictEqual([
       KERNEL_HELPER,
@@ -206,8 +206,8 @@ describe('check --fix: what a batch may bring back', { timeout: AGENT_TEST_TIMEO
     expect(requests[0]?.batch).toContain(`${AIRLOCK_FILE}:4: `);
     expect(requests[1]?.batch).toContain(`${AIRLOCK_FILE}:2: `);
     expect(requests[1]?.batch).not.toContain(`${AIRLOCK_FILE}:4: `);
-    expect(outcome.lines).toContain(dogfoodLine([2, 0, 1, 1], STRICT_ONLY));
-    expect(subjects(dir)).toStrictEqual(['base', batchSubject(2, 2, 1)]);
+    expect(outcome.lines).toContain(dogfoodLine([3, 0, 1, 2], STRICT_ONLY));
+    expect(subjects(dir)).toStrictEqual(['base', batchSubject(2, 3, 2)]);
     expect(existsSync(join(dir, SPEC_CONFIG))).toBe(false);
     await expectBytes(dir, { [AIRLOCK_FILE]: AIRLOCK_SOURCE });
   });
