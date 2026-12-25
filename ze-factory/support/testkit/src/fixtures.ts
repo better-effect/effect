@@ -259,7 +259,7 @@ export function sampleSlot(patch: Partial<SlotRecord> = {}): SlotRecord {
 
 export function sampleState(patch: Partial<DirectorState> = {}): DirectorState {
   return {
-    version: 3,
+    version: 4,
     repository: SAMPLE_REPOSITORY,
     mainClone: SAMPLE_MAIN_CLONE,
     baseRef: DEFAULT_BASE_REF,

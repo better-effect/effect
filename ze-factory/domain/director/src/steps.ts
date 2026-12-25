@@ -1,4 +1,5 @@
 import type { CodeCheck } from './self-update-check.ts';
+import type { RulesRead } from './reload-types.ts';
 import type { Op } from '@better-effect/kernel';
 import type { BaseStand, HealOutcome, StopSignal as AbortFlag } from '@better-effect/zf-worktrees';
 import type {
@@ -47,6 +48,7 @@ import type {
 } from '@better-effect/zf-jobs';
 import type { HousekeepingReport } from './housekeeping.ts';
 import type { AheadReport } from './ahead-state.ts';
+import type { PoolReport } from './pool-state.ts';
 import type { WatchMemory } from './watch.ts';
 import type { WatchOutcome } from './watch-slot.ts';
 
@@ -209,10 +211,16 @@ export interface Steps {
   tickJobs: (input: { readonly retiring: readonly string[] }) => Op<void, StateError>;
   selfUpdateDue: (input: { readonly now: number }) => Op<StopSignal | undefined>;
   checkNewCode: () => Op<CodeCheck>;
+  readRules?: (input: {
+    readonly sha: string;
+    readonly paths: readonly string[];
+  }) => Op<RulesRead, GitError>;
+  moveClone?: (input: { readonly sha: string }) => Op<'moved' | 'dirty', GitError>;
   probeHold: (input: { readonly record: HoldRecord; readonly now: number }) => Op<ProbeResult>;
   postHoldEscalation: (input: { readonly record: HoldRecord; readonly now: number }) => Op<boolean>;
   housekeeping: (input: { readonly now: number }) => Op<HousekeepingReport, StateError>;
   prepareAhead?: (input: { readonly now: number }) => Op<AheadReport, StateError>;
+  roomPool?: (input: { readonly now: number }) => Op<PoolReport, StateError>;
   recoverTails?: () => Op<number, StateError>;
   sessionChecks?: () => void;
   clearIfUsed: (input: {

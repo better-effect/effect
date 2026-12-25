@@ -128,4 +128,29 @@ describe('report run: unit tests generated from this BDD description: Given the 
     expect(read).not.toContain(`${HOME}/events.1.jsonl`);
     expect(read).not.toContain(`${HOME}/events.2.jsonl`);
   });
+
+  it('[ADRP-08] the full form starts with the activity and the tables follow, and the end of the window cuts later runs (valid)', async () => {
+    const text = [
+      endedLine('o/m/w1@20261220T110000Z', '2026-12-20T11:20:00.000Z', { state: 'red' }),
+      endedLine('o/m/w2@20261220T110000Z', '2026-12-20T11:50:00.000Z', { state: 'red' }),
+    ].join('\n');
+    const files = fakeFiles({ texts: { [`${HOME}/events.jsonl`]: text } });
+    const ask = { from: NOW - HOUR_MS, to: NOW - HOUR_MS / 2, root: undefined, short: false };
+    const result = await run(reportLines(depsOf(files), ask));
+    const lines = result.kind === 'ok' ? result.value : unreachable('the report did not end');
+    expect(lines[0]).toContain('Activity of the agent-director: 2026-12-20T11:00:00Z');
+    expect(lines).toContain('orders: 1');
+  });
+
+  it('[ADRP-09] the JSON form is one document with the activity and the tables, and a missing log is its problem field (valid, exceptional)', async () => {
+    const ask = { from: NOW - HOUR_MS, root: undefined, short: false, json: true };
+    const result = await run(reportLines(depsOf(fakeFiles()), ask));
+    const lines = result.kind === 'ok' ? result.value : unreachable('the report did not end');
+    expect(JSON.parse(lines.join('\n'))).toMatchObject({
+      version: 1,
+      problem: `report: no event log at ${HOME}/events.jsonl`,
+      activity: { runs: [], events: 0 },
+      report: { ends: [] },
+    });
+  });
 });
