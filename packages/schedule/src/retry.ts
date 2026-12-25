@@ -154,7 +154,7 @@ async function wantsAgain<A, E>(
 }
 
 /**
- * Runs an op again after a failure, or after a value that `retryIf` picks, until a result is good or the options say stop.
+ * `times: Infinity` is for migrated retries; `no-unbounded-retry` reports new uses outside deprecated code.
  * @see https://better-effect.dev/api/schedule/retry
  */
 export function retry<O extends AnyOp>(
