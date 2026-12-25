@@ -4,7 +4,7 @@ export { PICK_LIMIT, holdOf, orderLines, wipOf } from './candidate-order.ts';
 export { flowStateOf, flowWalk, latestFirst, startsPr } from './flow-cap.ts';
 export type { FlowState } from './flow-cap.ts';
 export { flowPage } from './flow-page.ts';
-export { aheadLines } from './ahead-pick.ts';
+export { aheadLines, readyLines } from './ahead-pick.ts';
 export type { AheadLine, AheadPickInput } from './ahead-pick.ts';
 export { probeAllowance, slotHeld } from './candidate-holds.ts';
 export { createCandidateMemory } from './candidate-ports.ts';

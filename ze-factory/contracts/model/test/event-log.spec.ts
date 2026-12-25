@@ -63,4 +63,20 @@ describe('event log schema: unit tests generated from this BDD description: Give
       decodeEvent({ at: AT, event: 'x', v: 'two', slot: 1, runId: 2, issue: 'a', detail: [] }),
     ).toStrictEqual({ at: AT, event: 'x' });
   });
+
+  it('[EVL-06] a ready-adopted event names the parts it kept, and one with no saved time is a problem (valid, invalid)', () => {
+    const detail = {
+      issue: 7,
+      state: 'plan',
+      savedMs: 9000,
+      orderMs: 4000,
+      ageMs: 60_000,
+      level: 9,
+      kept: ['linked'],
+      refreshed: [],
+    };
+    const event = { at: AT, v: EVENT_VERSION, event: 'ready-adopted' };
+    expect(eventProblems({ ...event, detail })).toStrictEqual([]);
+    expect(eventProblems({ ...event, detail: { ...detail, savedMs: undefined } })).toHaveLength(1);
+  });
 });

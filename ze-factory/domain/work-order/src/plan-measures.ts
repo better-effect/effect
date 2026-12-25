@@ -28,6 +28,7 @@ import {
   UNPREPARED_WHY,
 } from './measure-kit.ts';
 import type { MeasureReport } from './measure-kit.ts';
+import { fromKit } from './order-kit.ts';
 import { prepareEnv } from '@better-effect/zf-worktrees';
 import { UNBUILT_TEXT } from './follow-up-text.ts';
 import { input } from './request-kinds.ts';
@@ -88,26 +89,56 @@ function reportOf(line: string, cwd: string, ran: Ran, note?: string): string {
   return reportText(report);
 }
 
+interface SourceRun {
+  readonly cwd: string;
+  readonly issueFile: string;
+  readonly issueText: string;
+}
+
+function sourceOf(context: ScratchContext, run: Pick<SourceRun, 'cwd' | 'issueFile'>) {
+  return {
+    command: context.planBase ?? DEFAULT_PLAN_BASE,
+    mainClone: context.mainClone,
+    cwd: run.cwd,
+    file: run.issueFile,
+  };
+}
+
+export function sourceBaseCheck(context: ScratchContext, run: SourceRun): Op<Ran> {
+  const [program = 'node', ...words] = sourceBaseCheckWords(sourceOf(context, run));
+  return op('measure-source-base-check')(async (ctx) => {
+    const { kit } = context;
+    const main =
+      kit === undefined
+        ? undefined
+        : await ctx.use(attemptGit(context.git.revParse(MEASURE_BASE, context.mainClone)));
+    const sha = main?.ok === true ? main.value : undefined;
+    return ctx.use(
+      fromKit(kit, {
+        part: 'baseCheck',
+        print: sha === undefined ? undefined : JSON.stringify([sha, run.issueText]),
+        good: (ran) => ran.kind === 'ran' && !context.signal.aborted,
+        make: ranIn(context, run.cwd, program, words),
+      }),
+    );
+  });
+}
+
 function baseCheck(
   context: ScratchContext,
   place: { readonly cwd: string; readonly prepared: boolean },
-  issueFile: string,
+  issue: { readonly file: string; readonly text: string },
 ): Op<Stepped> {
   const { cwd, prepared } = place;
-  const source = {
-    command: context.planBase ?? DEFAULT_PLAN_BASE,
-    mainClone: context.mainClone,
-    cwd,
-    file: issueFile,
-  };
-  const [program = 'node', ...words] = sourceBaseCheckWords(source);
-  const call = prepared
-    ? { command: 'pnpm', args: baseCheckArgs(issueFile), line: baseCheckLine(issueFile) }
-    : { command: program, args: words, line: sourceBaseCheckLine(source) };
+  const run = { cwd, issueFile: issue.file, issueText: issue.text };
+  const line = prepared ? baseCheckLine(issue.file) : sourceBaseCheckLine(sourceOf(context, run));
+  const check = prepared
+    ? ranIn(context, cwd, 'pnpm', baseCheckArgs(issue.file))
+    : sourceBaseCheck(context, run);
   return op('measure-base-check')(async (ctx) => {
-    const ran = await ctx.use(ranIn(context, cwd, call.command, call.args));
+    const ran = await ctx.use(check);
     if (context.signal.aborted) return { kind: 'stopped' };
-    return { kind: 'done', text: reportOf(call.line, cwd, ran), status: statusOf(ran) };
+    return { kind: 'done', text: reportOf(line, cwd, ran), status: statusOf(ran) };
   });
 }
 
@@ -279,7 +310,9 @@ export function measureInputs(
     const why = scratch.failed[0] ?? 'no scratch worktree';
     let steps = skipped(`no scratch worktree: ${why}`, issueFile);
     if (path !== undefined) {
-      const base = await ctx.use(baseCheck(context, { cwd: path, prepared }, issueFile));
+      const base = await ctx.use(
+        baseCheck(context, { cwd: path, prepared }, { file: issueFile, text: issueText }),
+      );
       if (base.kind === 'stopped') return { kind: 'stopped' };
       const lint = await ctx.use(changedLint(context, { cwd: path, prepared }, issueText));
       if (lint.kind === 'stopped') return { kind: 'stopped' };

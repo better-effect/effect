@@ -34,6 +34,7 @@ import { keepCurrent } from './loop-current.ts';
 import { cleanAtStartOf } from './loop-heal.ts';
 import { launchAhead } from './loop-ahead.ts';
 import { launchPool } from './loop-pool.ts';
+import { launchReady } from './loop-ready.ts';
 import { launchHousekeeping } from './loop-housekeeping.ts';
 import { heavyQueueOf } from './loop-heavy.ts';
 import { adoptAtStart } from './loop-jobs.ts';
@@ -244,6 +245,7 @@ function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefi
     launchClaim(context, memory);
     launchAhead(context, memory);
     launchPool(context, memory);
+    launchReady(context, memory);
     launchHoldProbes(context, memory);
     noteGhCalls(context, memory);
     launchJobs(context, memory);

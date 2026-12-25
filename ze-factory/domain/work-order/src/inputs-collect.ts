@@ -13,19 +13,23 @@ import type { CodeLookup, Marker, MarkerText } from '@better-effect/zf-process-r
 import { logTail } from './input-cut.ts';
 import { failedRuns, inputFilesOf } from './inputs.ts';
 import type { DiffRead, InputFile, TransitionRowView } from './inputs.ts';
-import { linkedIssuesText } from './linked-issues.ts';
+import { linkedIssuesText, linkedRefsOf } from './linked-issues.ts';
 import { linkedBodies } from './linked-bodies.ts';
-import type { LinkedBody } from './linked-bodies.ts';
 import { nextQuestionText } from './next-question.ts';
 import type { QuestionCache } from './next-question.ts';
 import { readBranch } from './branch-inputs.ts';
-import type { BranchFacts, RemoteHead } from './branch-inputs.ts';
+import type { RemoteHead } from './branch-inputs.ts';
 import { groupFacts, removedAtOf } from './queue-group.ts';
 import type { GroupFacts } from './queue-group.ts';
+import { fromKit } from './order-kit.ts';
+import type { DiffAndBranch, KitAsk, LinkedFacts, LogFacts, OrderKit } from './order-kit.ts';
 import { planChangesText, wantsPlanChanges } from './plan-changes.ts';
 import { historyText, threadsText, wantsHistory, wantsThreads } from './thread-inputs.ts';
 
 export const LOG_CONCURRENCY = 4;
+const LOG_FAILED = 'request failed: ';
+const MAIN = 'origin/main';
+const LINKED_FAILED: Readonly<RegExp> = Object.freeze(/"(?:error|lastMarkerError)": "/u);
 
 export interface CollectInput {
   readonly state: WorkState;
@@ -40,6 +44,7 @@ export interface CollectInput {
   readonly questionQueue: number;
   readonly questionCache?: QuestionCache;
   readonly questionWaitMs?: number;
+  readonly kit?: OrderKit | undefined;
 }
 
 function readLog(tracker: PullRequestPort, run: number): Op<string> {
@@ -47,7 +52,7 @@ function readLog(tracker: PullRequestPort, run: number): Op<string> {
     map(tracker.failedLog(run), (text) => logTail(text)),
     {
       TrackerError: (error: TrackerError): string =>
-        `request failed: ${error.class}: ${error.message}\n`,
+        `${LOG_FAILED}${error.class}: ${error.message}\n`,
     },
   );
 }
@@ -71,11 +76,6 @@ function readDiff(git: GitPort, input: CollectInput, remote: RemoteHead): Op<Dif
       files: names.value.split('\n').filter((l) => l !== ''),
     };
   });
-}
-
-interface LogFacts {
-  readonly failedLogs: Map<number, string>;
-  readonly group: GroupFacts | undefined;
 }
 
 function checkLogs(
@@ -124,11 +124,6 @@ function readLogs(
   });
 }
 
-interface DiffAndBranch {
-  readonly diff: DiffRead | undefined;
-  readonly branch: BranchFacts | undefined;
-}
-
 function diffAndBranch(git: GitPort, input: CollectInput): Op<DiffAndBranch> {
   return op('diff-and-branch')(async (ctx) => {
     if (input.state === 'decide') return { diff: undefined, branch: undefined };
@@ -138,11 +133,6 @@ function diffAndBranch(git: GitPort, input: CollectInput): Op<DiffAndBranch> {
     const branch = await ctx.use(readBranch(git, { ...input, remote }, files));
     return { diff, branch };
   });
-}
-
-interface LinkedFacts {
-  readonly text: string | undefined;
-  readonly bodies: readonly LinkedBody[];
 }
 
 function linkedOf(tracker: IssueTrackerPort, input: CollectInput): Op<LinkedFacts> {
@@ -155,33 +145,140 @@ function linkedOf(tracker: IssueTrackerPort, input: CollectInput): Op<LinkedFact
 
 export const COLLECT_CONCURRENCY = 6;
 
+type Tracker = IssueTrackerPort & PullRequestPort & MergeQueuePort;
+
+function logsAsk(tracker: Tracker, input: CollectInput): KitAsk<'logs'> {
+  return {
+    part: 'logs',
+    print: JSON.stringify([
+      input.state,
+      failedRuns(input.snapshot.pull?.checks ?? []),
+      input.queue ?? null,
+    ]),
+    good: ({ failedLogs }) =>
+      [...failedLogs.values()].every((text) => !text.startsWith(LOG_FAILED)),
+    make: readLogs(tracker, input),
+  };
+}
+
+function diffAsk(
+  git: GitPort,
+  input: CollectInput,
+  at: { readonly main: string | undefined; readonly fetched: string | undefined },
+): KitAsk<'diff'> {
+  const head = input.snapshot.pull?.headSha;
+  const print = JSON.stringify([input.state, input.branch, head ?? null, at.main ?? null]);
+  return {
+    part: 'diff',
+    print: at.main === undefined ? undefined : print,
+    good: ({ diff, branch }) =>
+      diff?.kind !== 'unreadable' &&
+      branch?.error === undefined &&
+      branch?.head === head &&
+      (head === undefined || at.fetched === head),
+    make: diffAndBranch(git, input),
+  };
+}
+
+function linkedAsk(tracker: Tracker, input: CollectInput): KitAsk<'linked'> {
+  const refs = linkedRefsOf(input.snapshot, input.markerTexts);
+  return {
+    part: 'linked',
+    print: JSON.stringify(refs),
+    good: ({ text, bodies }) =>
+      bodies.every((body) => body.read) && !LINKED_FAILED.test(text ?? ''),
+    make: linkedOf(tracker, input),
+  };
+}
+
+function historyAsk(tracker: Tracker, input: CollectInput): KitAsk<'history'> {
+  const { number, title, body } = input.snapshot.issue;
+  return {
+    part: 'history',
+    print: JSON.stringify([number, title, body]),
+    good: (text) => !text.includes('"edits": null'),
+    make: historyText(tracker, number),
+  };
+}
+
+function planChangesAsk(
+  git: GitPort,
+  input: CollectInput,
+  main: string | undefined,
+): KitAsk<'planChanges'> {
+  const { body } = input.snapshot.issue;
+  return {
+    part: 'planChanges',
+    print: main === undefined ? undefined : JSON.stringify([main, body]),
+    good: (text) => !text.startsWith('not compared: git diff'),
+    make: planChangesText(git, input.mainClone, body),
+  };
+}
+
+interface Refs {
+  readonly main: string | undefined;
+  readonly fetched: string | undefined;
+}
+
+function refsOf(git: GitPort, input: CollectInput): Op<Refs> {
+  return op('collect-refs')(async (ctx) => {
+    if (input.kit === undefined) return { main: undefined, fetched: undefined };
+    const { main, fetched } = await ctx.use(
+      all({
+        main: attemptGit(git.revParse(MAIN, input.mainClone)),
+        fetched: attemptGit(git.revParse(`origin/${input.branch}`, input.mainClone)),
+      }),
+    );
+    return {
+      main: main.ok ? main.value : undefined,
+      fetched: fetched.ok ? fetched.value : undefined,
+    };
+  });
+}
+
+function none(): Op<undefined> {
+  return op('collect-none')(async () => Promise.resolve(undefined));
+}
+
+function partsOf(tracker: Tracker, git: GitPort, input: CollectInput, refs: Refs) {
+  const { kit, state } = input;
+  return {
+    logs: fromKit(kit, logsAsk(tracker, input)),
+    diff: fromKit(kit, diffAsk(git, input, refs)),
+    linked: fromKit(kit, linkedAsk(tracker, input)),
+    history: wantsHistory(state) ? fromKit(kit, historyAsk(tracker, input)) : none(),
+    planChanges: wantsPlanChanges(state)
+      ? fromKit(kit, planChangesAsk(git, input, refs.main))
+      : none(),
+  };
+}
+
+export function fillInputs(tracker: Tracker, git: GitPort, input: CollectInput): Op<void> {
+  return op('fill-inputs')(async (ctx) => {
+    const refs = await ctx.use(refsOf(git, input));
+    await ctx.use(all(partsOf(tracker, git, input, refs), { concurrency: COLLECT_CONCURRENCY }));
+  });
+}
+
 export function collectInputs(
-  tracker: IssueTrackerPort & PullRequestPort & MergeQueuePort,
+  tracker: Tracker,
   git: GitPort,
   input: CollectInput,
 ): Op<readonly InputFile[]> {
   return op('collect-inputs')(async (ctx) => {
     const pull = input.snapshot.pull?.number;
-    const none = op('collect-none')(async () => Promise.resolve(undefined));
+    const refs = await ctx.use(refsOf(git, input));
     const read = await ctx.use(
       all(
         {
-          logs: readLogs(tracker, input),
-          diff: diffAndBranch(git, input),
-          linked: linkedOf(tracker, input),
+          ...partsOf(tracker, git, input, refs),
           nextQuestion: nextQuestionText(
             tracker,
             input.questionQueue,
             input.questionCache,
             input.questionWaitMs,
           ),
-          threads: wantsThreads(input.state, pull) ? threadsText(tracker, pull) : none,
-          history: wantsHistory(input.state)
-            ? historyText(tracker, input.snapshot.issue.number)
-            : none,
-          planChanges: wantsPlanChanges(input.state)
-            ? planChangesText(git, input.mainClone, input.snapshot.issue.body)
-            : none,
+          threads: wantsThreads(input.state, pull) ? threadsText(tracker, pull) : none(),
         },
         { concurrency: COLLECT_CONCURRENCY },
       ),

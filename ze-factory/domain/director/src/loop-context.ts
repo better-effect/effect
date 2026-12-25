@@ -51,6 +51,8 @@ import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { StateCell } from '@better-effect/zf-state';
 import type { WatchMemory } from './watch.ts';
 import { newAheadMemory } from './ahead-state.ts';
+import { newReadyMemory } from './ready-state.ts';
+import type { ReadyMemory } from './ready-state.ts';
 import { newWake } from './wake.ts';
 import type { Wake } from './wake.ts';
 import type { ResultWatch } from './loop-results.ts';
@@ -190,6 +192,7 @@ export interface LoopMemory {
   readonly candidates: CandidateMemory;
   readonly ahead: AheadMemory;
   readonly pool: PoolMemory;
+  readonly ready: ReadyMemory;
   readonly startBeat: StartBeatMemory;
   ledger: RunSummary[];
   tick: number;
@@ -300,6 +303,7 @@ export function newMemory(): LoopMemory {
     candidates: createCandidateMemory(),
     ahead: newAheadMemory(),
     pool: newPoolMemory(),
+    ready: newReadyMemory(),
     startBeat: {
       fields: undefined,
       gone: false,

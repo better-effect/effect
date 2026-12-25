@@ -49,6 +49,7 @@ import type {
 import type { HousekeepingReport } from './housekeeping.ts';
 import type { AheadReport } from './ahead-state.ts';
 import type { PoolReport } from './pool-state.ts';
+import type { ReadyReport } from './ready-state.ts';
 import type { WatchMemory } from './watch.ts';
 import type { WatchOutcome } from './watch-slot.ts';
 
@@ -221,6 +222,7 @@ export interface Steps {
   housekeeping: (input: { readonly now: number }) => Op<HousekeepingReport, StateError>;
   prepareAhead?: (input: { readonly now: number }) => Op<AheadReport, StateError>;
   roomPool?: (input: { readonly now: number }) => Op<PoolReport, StateError>;
+  readyBuffer?: (input: { readonly now: number }) => Op<ReadyReport, StateError>;
   recoverTails?: () => Op<number, StateError>;
   sessionChecks?: () => void;
   clearIfUsed: (input: {

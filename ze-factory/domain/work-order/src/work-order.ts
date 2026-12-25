@@ -51,7 +51,7 @@ export type { Prepared } from './prepared.ts';
 
 const WRITE_STATES: readonly string[] = Object.freeze(['red', 'green']);
 
-function inForkOf(context: PrepareContext, snapshot: ItemSnapshot): boolean {
+function inForkOf(context: Pick<PrepareContext, 'repository'>, snapshot: ItemSnapshot): boolean {
   return (
     snapshot.pull !== undefined &&
     snapshot.pull.headRepository.toLowerCase() !== context.repository.toLowerCase()
@@ -80,7 +80,11 @@ function forkEnd(
   );
 }
 
-function branchOf(context: PrepareContext, claimed: Claimed, snapshot: ItemSnapshot): string {
+export function branchOf(
+  context: Pick<PrepareContext, 'repository'>,
+  claimed: Pick<Claimed, 'issue'>,
+  snapshot: ItemSnapshot,
+): string {
   const own = inForkOf(context, snapshot) ? undefined : snapshot.pull?.branch;
   return own === undefined || own === '' ? `issue-${String(claimed.issue)}` : own;
 }
@@ -185,6 +189,7 @@ function collectOf(context: PrepareContext, input: Collecting): Collect {
     questionQueue: context.questionQueue,
     ...questionCacheOf(context),
     ...questionWaitOf(context),
+    kit: context.kit,
   });
 }
 

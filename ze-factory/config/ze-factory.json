@@ -56,6 +56,13 @@
   ],
   "attemptsFolder": "ai-sdlc-failures/attempts",
   "questionQueue": 730,
+  "readyBuffer": {
+    "size": 10,
+    "parallel": 4,
+    "trees": 3,
+    "everySeconds": 15,
+    "maxAgeMinutes": 20
+  },
   "roomPool": { "size": 12, "everySeconds": 20, "maxAgeMinutes": 1440, "minFreeGb": 40 },
   "prepareAhead": {
     "count": 0,
