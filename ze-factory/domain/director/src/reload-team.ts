@@ -2,6 +2,7 @@ import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { messageOf } from '@better-effect/zf-model';
 import type { Answer, StateError } from '@better-effect/zf-model';
+import { askDecideGapAgain } from '@better-effect/zf-claims';
 import { teamChangeOf } from '@better-effect/zf-sessions';
 import type { TeamChange } from '@better-effect/zf-sessions';
 import { coreIsHeld } from './holds.ts';
@@ -118,6 +119,7 @@ function applyStep(
     }
     for (const warning of ensured.value.warnings) deps.log.warn(warning);
     context.swap?.({ answer });
+    askDecideGapAgain(memory.candidates.decideGap);
     team.changing.clear();
     deps.log.event({
       event: 'team-reloaded',

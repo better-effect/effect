@@ -52,6 +52,10 @@ function pick(clock: string, slot: string, skips: Readonly<Record<string, number
   return { at: at(clock), event: 'pick-empty', slot, detail: { lines: 9, skips } };
 }
 
+function unstaffed(clock: string, detail: Readonly<Record<string, unknown>>): EventSeed {
+  return { at: at(clock), event: 'decide-unstaffed', detail };
+}
+
 function beat(clock: string, slots: number): EventSeed {
   return { at: at(clock), event: 'start-beat', detail: { comment: 1, slots } };
 }
@@ -234,6 +238,30 @@ describe('activity of the director: unit tests generated from this BDD descripti
         'free-slot',
         '1 slots were free over 10 min while up to 9 items were listed: pick empty: flow-limit',
       ],
+    ]);
+  });
+
+  it('[ACT-14] the last word on the open decisions with no slot is an anomaly with its issues and the reason of each vendor (valid)', () => {
+    const vendors = { claude: { 'asker vendor': 2 }, gpt: { 'no slot lists decide': 2 } };
+    const activity = activityOf([
+      unstaffed('10:01:00', { open: 9, unstaffed: 9 }),
+      unstaffed('10:31:00', { open: 3, unstaffed: 2, issues: [7, 9], vendors }),
+    ]);
+    expect(activity.anomalies).toStrictEqual([
+      {
+        kind: 'decide-unstaffed',
+        text: '2 of 3 open decision issues have no slot that may pick (#7, #9); claude: asker vendor 2; gpt: no slot lists decide 2',
+      },
+    ]);
+  });
+
+  it('[ACT-15] a gap that is closed again is no anomaly, and a detail with wrong types gives what it holds (invalid, exceptional)', () => {
+    const first = unstaffed('10:01:00', { open: 1, unstaffed: 1 });
+    const closed = unstaffed('10:31:00', { open: 1, unstaffed: 0, issues: [], vendors: {} });
+    expect(activityOf([first, closed]).anomalies).toStrictEqual([]);
+    const broken = unstaffed('10:31:00', { unstaffed: 1, issues: 'x', vendors: { gpt: 1 } });
+    expect(activityOf([broken]).anomalies.map((each) => each.text)).toStrictEqual([
+      '1 of 1 open decision issues have no slot that may pick; gpt: no reason in the log',
     ]);
   });
 

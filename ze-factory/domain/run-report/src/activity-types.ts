@@ -78,7 +78,7 @@ export interface Health {
   readonly claimToHandOffMs: number | undefined;
 }
 export interface Anomaly {
-  readonly kind: 'long-run' | 'same-failure' | 'gate-twice' | 'free-slot';
+  readonly kind: 'long-run' | 'same-failure' | 'gate-twice' | 'free-slot' | 'decide-unstaffed';
   readonly text: string;
 }
 export interface Activity {

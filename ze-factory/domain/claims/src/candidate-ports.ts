@@ -7,6 +7,7 @@ import type { MainHeadMemory } from './claim-types.ts';
 import type { PendingPorts } from './recover.ts';
 import type { QueuedWait } from './candidate-queued.ts';
 import type { Refusal } from './candidate-refusals.ts';
+import type { DecideGapMemory } from './decide-gap.ts';
 import type { SlotPass } from './slot-pass.ts';
 import type { OwedNote } from './escalation.ts';
 
@@ -31,6 +32,7 @@ export interface CandidateMemory {
   readonly stageSeen: Set<string>;
   readonly stageFailed: Map<string, StageFailure>;
   readonly rebuild: { at: number };
+  readonly decideGap: DecideGapMemory;
   readonly own: { untrusted: boolean };
   readonly startLast: { at: number | undefined };
   readonly mainHead: MainHeadMemory;
@@ -47,6 +49,7 @@ export interface CandidatePorts extends PendingPorts {
   readonly seats?: readonly SeatLine[];
   readonly slotStates?: (slot: string) => readonly string[] | undefined;
   readonly noDecision?: readonly string[];
+  readonly unstaffedMinutes?: number;
   readonly flow?: FlowConfig;
   readonly freshReads?: number;
   readonly mergeQueue?: Pick<MergeQueuePort, 'queueState'>;
@@ -74,6 +77,7 @@ export function createCandidateMemory(): CandidateMemory {
     stageSeen: new Set(),
     stageFailed: new Map(),
     rebuild: { at: 0 },
+    decideGap: { last: undefined },
     own: { untrusted: false },
     startLast: { at: undefined },
     mainHead: { at: 0, read: undefined },

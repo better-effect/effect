@@ -49,6 +49,14 @@ describe('event log schema: unit tests generated from this BDD description: Give
     expect(Object.keys(eventDetails())).toContain('run-ended');
   });
 
+  it('[EVL-06] an event of the open decisions with no slot needs its counts, its issues and its vendors (valid, invalid)', () => {
+    const detail = { open: 2, unstaffed: 1, issues: [7], vendors: { gpt: { 'asker vendor': 1 } } };
+    const line = { at: AT, v: EVENT_VERSION, event: 'decide-unstaffed', detail };
+    expect(eventProblems(line)).toStrictEqual([]);
+    expect(eventProblems({ ...line, detail: { ...detail, issues: ['7'] } })).toHaveLength(1);
+    expect(eventProblems({ ...line, detail: { open: 2 } })).toHaveLength(3);
+  });
+
   it('[EVL-04] an unknown field, a bad name and a bad time are problems, and a value that is no object is told (invalid, exceptional)', () => {
     expect(eventProblems({ at: 'soon', event: 'Bad Name', extra: 1 })).toHaveLength(3);
     expect(eventProblems('text')).toStrictEqual(['#: expected type object']);

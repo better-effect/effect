@@ -10,6 +10,7 @@ import { markTerminalGone, probeFreeSlot } from './free-slot.ts';
 import type { BoardRead, CandidatePorts } from './candidate-ports.ts';
 import { seatRoomOf } from './seat-room.ts';
 import { flowStateOf } from './flow-cap.ts';
+import { noteDecideGap } from './decide-gap.ts';
 import { serveSlot, setPickTime } from './serve-slot.ts';
 import type { Shared } from './candidate-walk.ts';
 import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
@@ -94,6 +95,7 @@ function timedRebuild(ports: CandidatePorts, now: number): Op<void, StateError> 
     const read = await ctx.use(settle(timeout(ports.source.board(now), BOARD_LIMIT_MS)));
     switch (read.kind) {
       case 'ok':
+        noteDecideGap(ports, read.value.board, now);
         await ctx.use(
           rebuildStageViews(ports, read.value.board, STAGE_BUSY_LIMIT_MS, STAGE_BUSY_CAP),
         );
@@ -222,6 +224,7 @@ function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateE
     const outcome = await ctx.use(readBoard(ports, free, input.now));
     if (outcome.kind === 'failed') return outcome.tick;
     const board = await ctx.use(restoreMissingStages(ports, outcome.read.board));
+    noteDecideGap(ports, board, input.now);
     const shared: Shared = {
       now: input.now,
       board,

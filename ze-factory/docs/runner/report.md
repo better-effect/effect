@@ -22,7 +22,7 @@ The activity comes first. It uses the event log only, so it also works beside a 
 - The cause of a stopped run is what stopped the director, for example a drain that passed its limit. Other causes keep their first and last 60 characters.
 - Director: the starts, the stops, the drains with their length, the idle slot minutes by reason, the GitHub calls, and the queue wait by lane. An empty pick has the skip code with the most items as its reason. A slot minute is counted only from the first event of the log on.
 - Health: the share of the slot time and of the run time with a model at work, the median queue wait of a run, and the median time from claim to hand-off.
-- Anomalies: `long-run` (over 60 minutes), `same-failure` (a step failed again with the same text), `gate-twice` (a gate that passed ran again on the same head) and `free-slot` (free for over 10 minutes while the pick listed items).
+- Anomalies: `long-run` (over 60 minutes), `same-failure` (a step failed again with the same text), `gate-twice` (a gate that passed ran again on the same head), `free-slot` (free for over 10 minutes while the pick listed items) and `decide-unstaffed` (the last event of this name counts open decision issues that no slot may pick; the text names the issues and the reason of each vendor).
 - Events of version 2 carry the run id and the job id. For an older line, the report takes the run of the slot at that time, and it pairs heavy jobs by their wait and run times. An older log does not name the tree of a gate, so `gate-twice` then says only that the gate ran in more than one round.
 
 The tables:
