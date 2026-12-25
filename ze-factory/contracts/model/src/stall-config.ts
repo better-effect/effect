@@ -6,6 +6,7 @@ export interface UnblockConfig {
 export interface StallConfig {
   readonly afterMinutes: number;
   readonly maxRuns: number;
+  readonly withoutLimit?: boolean;
   readonly rootsFirst?: boolean;
   readonly unblock?: UnblockConfig;
 }

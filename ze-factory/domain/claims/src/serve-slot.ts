@@ -75,7 +75,8 @@ function noteStops(
 }
 
 function capOf(ports: CandidatePorts): number {
-  return ports.freshReads ?? DEFAULT_CLAIM_WALK.freshReads;
+  const cap = ports.freshReads ?? DEFAULT_CLAIM_WALK.freshReads;
+  return cap === 0 ? Number.POSITIVE_INFINITY : cap;
 }
 
 function isCapped(walked: SlotWalk): boolean {

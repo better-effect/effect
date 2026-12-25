@@ -72,7 +72,9 @@ export {
   POOL_DISK_MIN,
   POOL_EVERY_MIN,
 } from './room-pool-config.ts';
-export type { RoomPoolConfig } from './room-pool-config.ts';
+export type { RoomPoolConfig, RoomPoolSetting } from './room-pool-config.ts';
+export { AUTO_SIZE, poolSizeOf } from './pool-size.ts';
+export type { PoolSize } from './pool-size.ts';
 export type {
   BaseFollowConfig,
   SelfUpdateStop,

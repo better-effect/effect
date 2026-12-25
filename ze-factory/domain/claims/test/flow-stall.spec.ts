@@ -118,7 +118,7 @@ function stage(stall?: StallConfig, count = 1): Stage {
   };
 }
 
-describe('flow stall: unit tests generated from this BDD description: Given a runner with no more slots at work than stall.maxRuns while the open PRs are at the limit, When the board is read again after the time of the config, Then one event tells the counts and the roots, the same picture is told again only after 30 minutes, a new picture is told at once, one run more than allowed is told as moving, and so is a count of open PRs that falls below the limit; a red claim with no PR counts as an open PR; below the limit, with the detector off or before the time nothing is told; and with rootsFirst the roots of a told stall come after the first lines of the person and before all other lines', () => {
+describe('flow stall: unit tests generated from this BDD description: Given a runner with no more slots at work than stall.maxRuns while the open PRs are at the limit, When the board is read again after the time of the config, Then one event tells the counts and the roots, the same picture is told again only after 30 minutes, a new picture is told at once, one run more than allowed is told as moving, and so is a count of open PRs that falls below the limit; a red claim with no PR counts as an open PR; with no limit of open PRs a stall is told only with withoutLimit, and only while an issue has an open PR; below the limit, with the detector off or before the time nothing is told; and with rootsFirst the roots of a told stall come after the first lines of the person and before all other lines', () => {
   it('[FST-01] nothing is told before 10 minutes, then one event has the counts and the roots with no title (valid)', async () => {
     const s = stage();
     await s.tick();
@@ -189,6 +189,54 @@ describe('flow stall: unit tests generated from this BDD description: Given a ru
     const fresh = stage();
     expect(await fresh.tick({ flow: { ...FULL, maxOpenPrs: 0 } })).toBe(1);
     expect(fresh.told('flow-moving')).toStrictEqual([]);
+  });
+
+  it('[FST-30] with no limit and withoutLimit an idle team with open PRs is told with the limit 0, and one run more than allowed ends it (valid)', async () => {
+    const s = stage({ afterMinutes: 10, maxRuns: 0, withoutLimit: true });
+    const open = { flow: { ...FULL, maxOpenPrs: 0 }, states: ['merge'] };
+    await s.tick(open);
+    await s.r.clock.advance(12 * MINUTE);
+    await s.tick(open);
+    expect(s.told('flow-stalled')).toMatchObject([
+      { minutes: 12, openPrs: 2, limit: 0, issues: 2, reasons: { 'wait-owner': 2 } },
+    ]);
+    await busy(s.r, 1);
+    await s.r.clock.advance(3 * MINUTE);
+    await s.tick(open);
+    expect(s.told('flow-moving')).toStrictEqual([{ minutes: 15, slots: 1 }]);
+  });
+
+  it('[FST-31] with no limit nothing is told when withoutLimit is false, and a limit that is not reached stays quiet also with it (invalid)', async () => {
+    for (const [withoutLimit, maxOpenPrs] of [
+      [false, 0],
+      [true, 3],
+    ] as const) {
+      const s = stage({ afterMinutes: 10, maxRuns: 0, withoutLimit });
+      const patch = { flow: { ...FULL, maxOpenPrs }, states: ['merge'] };
+      await s.tick(patch);
+      await s.r.clock.advance(12 * MINUTE);
+      await s.tick(patch);
+      expect(s.told('flow-stalled')).toStrictEqual([]);
+    }
+  });
+
+  it('[FST-32] with no limit an idle team on a board with no open PR is no stall, and a told stall ends when the last PR goes (exceptional)', async () => {
+    const s = stage({ afterMinutes: 10, maxRuns: 0, withoutLimit: true });
+    const open = { flow: { ...FULL, maxOpenPrs: 0 }, states: ['merge'] };
+    const { source } = s.r.ports;
+    const board: typeof source.board = (now) =>
+      map(source.board(now), (read) => ({ ...read, board: { ...read.board, pulls: [] } }));
+    const bare = { ...open, source: { board } };
+    await s.tick(bare);
+    await s.r.clock.advance(12 * MINUTE);
+    await s.tick(bare);
+    expect(s.told('flow-stalled')).toStrictEqual([]);
+    await s.r.clock.advance(3 * MINUTE);
+    await s.tick(open);
+    expect(s.told('flow-stalled')).toHaveLength(1);
+    await s.r.clock.advance(3 * MINUTE);
+    await s.tick(bare);
+    expect(s.told('flow-moving')).toHaveLength(1);
   });
 
   it('[FST-06] a window with one run among 44 slots and then a gap of 9.7 minutes is told when 2 runs are allowed, and is quiet when none is (valid, invalid)', async () => {

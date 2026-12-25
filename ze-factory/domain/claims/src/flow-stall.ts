@@ -5,6 +5,7 @@ import type { CandidatePorts } from './candidate-ports.ts';
 import type { Shared } from './candidate-walk.ts';
 import { atMaxPrs, prCountOf } from './flow-cap.ts';
 import { blockerRootsOf, flowChainOf } from './flow-chain.ts';
+import type { ChainRoot } from './flow-chain.ts';
 
 export const STALL_ROOTS = 10;
 export const STALL_REPEAT_MS = 1_800_000;
@@ -52,12 +53,25 @@ export function firstLinesOf(
   return roots === undefined ? ports.first : [...new Set([...ports.first, ...roots])];
 }
 
+function stallCounts(ports: CandidatePorts, { flow }: Shared): boolean {
+  if (flow.config.maxOpenPrs === 0) return ports.stall?.withoutLimit === true;
+  return atMaxPrs(flow.load, flow.started, flow.config);
+}
+
+function nothingToFinish(issues: number, { flow }: Shared): boolean {
+  return issues === 0 && flow.config.maxOpenPrs === 0;
+}
+
+function largestOf(roots: readonly ChainRoot[]) {
+  return roots.slice(0, STALL_ROOTS).map(({ issue, code, holds }) => ({ issue, code, holds }));
+}
+
 export function noteStall(ports: CandidatePorts, shared: Shared): void {
   const { stall } = ports.memory;
   const { board, details, flow, now } = shared;
   const { afterMinutes, maxRuns } = ports.stall ?? DEFAULT_STALL;
   if (afterMinutes === 0 || stall.idleSince === undefined) return;
-  if (!atMaxPrs(flow.load, flow.started, flow.config)) {
+  if (!stallCounts(ports, shared)) {
     endStall(ports, now, runsOf(ports));
     return;
   }
@@ -69,10 +83,11 @@ export function noteStall(ports: CandidatePorts, shared: Shared): void {
     blockers: (issue) => details.knownBlockers?.(issue),
     cooling: (line) => cooldownSkip(line, state, window) !== undefined,
   });
-  const largest = roots
-    .slice(0, STALL_ROOTS)
-    .map(({ issue, code, holds }) => ({ issue, code, holds }));
-  const told = { issues, reasons, rootCount: roots.length, roots: largest };
+  if (nothingToFinish(issues, shared)) {
+    endStall(ports, now, runsOf(ports));
+    return;
+  }
+  const told = { issues, reasons, rootCount: roots.length, roots: largestOf(roots) };
   const picture = JSON.stringify(told);
   const { said } = stall;
   if (said?.picture === picture && now - said.at < STALL_REPEAT_MS) return;

@@ -58,4 +58,14 @@ describe('config key flow: unit tests generated from this BDD description: Given
       planBuffer: 10,
     });
   });
+
+  it('[CFFL-06] latestFirst is absent with no key, a boolean is kept, and another value is refused with its name (valid, invalid)', () => {
+    expect(flowOf({ flow: {} })).not.toHaveProperty('latestFirst');
+    for (const latestFirst of [true, false]) {
+      expect(flowOf({ flow: { latestFirst } })).toMatchObject({ latestFirst });
+    }
+    for (const latestFirst of ['yes', 1, null]) {
+      expect(messageOf({ flow: { latestFirst } })).toContain('flow.latestFirst');
+    }
+  });
 });

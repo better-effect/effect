@@ -1,5 +1,6 @@
 import { isBoolean, isNumber, isRecord, propertyOf } from '@better-effect/kernel/guards';
 import {
+  AUTO_SIZE,
   DEFAULT_GATE_TIMES,
   DEFAULT_HOT_RELOAD_WAIT_MINUTES,
   DEFAULT_TUNING,
@@ -10,6 +11,7 @@ import type {
   DiskConfig,
   GateTimes,
   GitTimes,
+  PoolSize,
   RetentionConfig,
   RunnerTuning,
   SessionTimes,
@@ -27,6 +29,12 @@ export function wholeIn(
   const found = propertyOf(source, key, isNumber);
   const valid = found !== undefined && Number.isInteger(found) && found >= min;
   return valid ? found : undefined;
+}
+
+export function poolSizeIn(source: unknown, key: string, fallback: PoolSize): PoolSize | undefined {
+  if (isRecord(source) && source[key] === AUTO_SIZE) return AUTO_SIZE;
+  if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
+  return wholeIn(source, key, 0, 0);
 }
 
 export function fractionIn(source: unknown, key: string, fallback: number): number | undefined {

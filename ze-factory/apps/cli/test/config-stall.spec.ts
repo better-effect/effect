@@ -33,8 +33,11 @@ describe('config key stall: unit tests generated from this BDD description: Give
     }
   });
 
-  it('[CSTL-04] rootsFirst and unblock keep their values, and an empty unblock block is off with 5 issues for each pass (valid)', () => {
+  it('[CSTL-04] withoutLimit, rootsFirst and unblock keep their values, and an empty unblock block is off with 5 issues for each pass (valid)', () => {
     const base = { afterMinutes: 10, maxRuns: 0 };
+    for (const withoutLimit of [true, false]) {
+      expect(stallOf({ stall: { withoutLimit } })).toStrictEqual({ ...base, withoutLimit });
+    }
     expect(stallOf({ stall: { rootsFirst: true } })).toStrictEqual({ ...base, rootsFirst: true });
     expect(stallOf({ stall: { unblock: {} } })).toStrictEqual({
       ...base,
@@ -48,6 +51,7 @@ describe('config key stall: unit tests generated from this BDD description: Give
 
   it('[CSTL-05] a flag that is no boolean, a count below 1 and a block that is no object are refused by name (invalid)', () => {
     const wrong: readonly (readonly [string, Record<string, unknown>])[] = [
+      ['stall.withoutLimit', { withoutLimit: 1 }],
       ['stall.rootsFirst', { rootsFirst: 'yes' }],
       ['stall.unblock', { unblock: true }],
       ['stall.unblock.enabled', { unblock: { enabled: 1 } }],

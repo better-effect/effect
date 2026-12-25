@@ -56,6 +56,7 @@ const UNIT_MS: Readonly<Record<string, number>> = Object.freeze({
 export const RETRY_KEY = 'retry';
 export const WIP_PLAN_KEY = 'wip-plan';
 export const WIP_CODE_KEY = 'wip-code';
+export const NO_LIMIT = Number.MAX_SAFE_INTEGER;
 
 export const DEFAULT_RETRY: RetryBudget = Object.freeze({
   outage: 4,
@@ -155,15 +156,25 @@ function durationOf(line: string): LimitRead {
   return { kind: 'valid', value: Number(found[1]) * unit };
 }
 
+function isOff(line: string): boolean {
+  return /^\s*off\.(?:\s|$)/u.test(bodyOf(line));
+}
+
+export function flowLimitOf(text: string, key: string): LimitRead {
+  const line = lineOfKey(text, key);
+  if (line === undefined) return { kind: 'invalid', line: undefined };
+  return isOff(line) ? { kind: 'valid', value: NO_LIMIT } : countOf(line);
+}
+
 export function limitCountOf(text: string, key: string): LimitRead {
   const line = lineOfKey(text, key);
   return line === undefined ? { kind: 'invalid', line: undefined } : countOf(line);
 }
 
 export function limitOf(text: string, key: string): LimitRead {
+  if (key.startsWith('wip-')) return flowLimitOf(text, key);
   const line = lineOfKey(text, key);
-  if (line === undefined) return { kind: 'invalid', line: undefined };
-  return key.startsWith('wip-') ? countOf(line) : durationOf(line);
+  return line === undefined ? { kind: 'invalid', line: undefined } : durationOf(line);
 }
 
 function isFailureClass(name: string): name is FailureClass {
@@ -255,9 +266,15 @@ export interface IntakeLimits {
   readonly perPass: number;
 }
 
+function pickableLimitOf(body: string): number | undefined {
+  const limit = wholeIn(body, /At most (\d+) pickable issues in plan/u);
+  const open = /\bNo limit on the pickable issues in plan\./u.test(body);
+  return limit ?? (open ? NO_LIMIT : undefined);
+}
+
 export function intakeOf(text: string): IntakeLimits | undefined {
   const body = bodyOfKey(text, 'intake');
-  const limit = wholeIn(body, /At most (\d+) pickable issues in plan/u);
+  const limit = pickableLimitOf(body);
   const perPlanner = positiveIn(body, /At least (\d+) for each active planner/u);
   const perPass = positiveIn(body, /(\d+) new ones in one /u);
   if (limit === undefined || perPlanner === undefined || perPass === undefined) return undefined;

@@ -24,7 +24,7 @@ export function claimWalkIn(
 ): { readonly claimWalk?: ClaimWalkConfig } {
   const section = sectionRecordIn(root, KEY, problems);
   if (section === undefined) return {};
-  const freshReads = wholeFrom(section, { key: 'freshReads', least: 1 }, problems);
+  const freshReads = wholeFrom(section, { key: 'freshReads', least: 0 }, problems);
   const queueWaitMinutes = wholeFrom(section, { key: 'queueWaitMinutes', least: 0 }, problems);
   return {
     claimWalk: {

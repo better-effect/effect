@@ -188,11 +188,11 @@ function serveSlots(
   free: readonly SlotRecord[],
 ): Op<ClaimTick, StateError> {
   return op<{ errors: StateError }>('candidate-serve-slots')(async (ctx) => {
-    const width = claimParallelOf(ports.limitsText, ports.state.get().caps.maxItems);
+    const limit = claimParallelOf(ports.limitsText, ports.state.get().caps.maxItems);
     const pooled = await ctx.use(
       servePool(shared, {
         free,
-        width,
+        width: Math.min(limit, free.length),
         hasRoom: () => room(ports.state.get()),
         serve: (slot) => serveSlot(ports, shared, slot),
       }),

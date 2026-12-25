@@ -3,7 +3,14 @@ import type { Op } from '@better-effect/kernel';
 import { chooseWhole, claimRef } from '@better-effect/tools-pick';
 import type { Board, Details, Pick, PullRequest } from '@better-effect/tools-pick';
 import type { SlotRecord } from '@better-effect/zf-model';
-import { PICK_LIMIT, cheapSkip, holdOf, orderLines, wipOf } from './candidate-order.ts';
+import {
+  PICK_LIMIT,
+  cheapSkip,
+  heldLimitsOf,
+  holdOf,
+  orderLines,
+  wipOf,
+} from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
 import { workerOf } from './candidate-worker.ts';
 import { flowStateOf, flowWalk } from './flow-cap.ts';
@@ -94,6 +101,9 @@ function picksOf(
           workerOf(slot, ports.policy, ports.noDecision, input.states),
           input.details,
           PICK_LIMIT,
+          undefined,
+          undefined,
+          heldLimitsOf(wipOf(ports.limitsText)),
         ),
       ),
     );

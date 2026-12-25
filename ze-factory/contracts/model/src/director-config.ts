@@ -25,7 +25,7 @@ import type { FinishTailConfig } from './finish-tail-config.ts';
 import type { GateExecutorConfig } from './gate-executor-config.ts';
 import type { GateJudgeConfig } from './gate-judge-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
-import type { RoomPoolConfig } from './room-pool-config.ts';
+import type { RoomPoolSetting } from './room-pool-config.ts';
 
 export interface HeavyQueueConfig {
   readonly width: number;
@@ -284,7 +284,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly ghBudget?: GhBudgetConfig;
   readonly github?: GithubConfig;
   readonly prepareAhead?: PrepareAheadConfig;
-  readonly roomPool?: RoomPoolConfig;
+  readonly roomPool?: RoomPoolSetting;
   readonly orderSpeed?: OrderSpeedConfig;
   readonly flow?: FlowConfig;
   readonly stall?: StallConfig;

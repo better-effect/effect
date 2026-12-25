@@ -56,14 +56,15 @@ export function stallIn(root: unknown, problems: string[]): { readonly stall?: S
   if (section === undefined) return {};
   const whole = (key: 'afterMinutes' | 'maxRuns'): number =>
     wholeOf(section, { name: KEY, key, min: 0 }, DEFAULT_STALL[key], problems);
-  const rootsFirst = Object.hasOwn(section, 'rootsFirst')
-    ? { rootsFirst: flagOf(section, { name: KEY, key: 'rootsFirst' }, problems) }
-    : {};
+  const flag = (key: 'withoutLimit' | 'rootsFirst'): boolean =>
+    flagOf(section, { name: KEY, key }, problems);
+  const has = (key: string): boolean => Object.hasOwn(section, key);
   return {
     stall: {
       afterMinutes: whole('afterMinutes'),
       maxRuns: whole('maxRuns'),
-      ...rootsFirst,
+      ...(has('withoutLimit') ? { withoutLimit: flag('withoutLimit') } : {}),
+      ...(has('rootsFirst') ? { rootsFirst: flag('rootsFirst') } : {}),
       ...unblockIn(section, problems),
     },
   };
