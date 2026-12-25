@@ -136,7 +136,11 @@ function diskOf(at: Section): DiskConfig {
 }
 
 function trackerOf(at: Section): TrackerTimes {
-  return { callSeconds: at.whole('callSeconds', DEFAULT_TUNING.tracker.callSeconds) };
+  const callSeconds = at.whole('callSeconds', DEFAULT_TUNING.tracker.callSeconds);
+  return {
+    callSeconds,
+    ...(at.flag('rereadLeftBlockers', false) ? { rereadLeftBlockers: true } : {}),
+  };
 }
 
 function baseOf(at: Section): BaseFollowConfig {

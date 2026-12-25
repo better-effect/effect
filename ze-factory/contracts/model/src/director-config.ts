@@ -136,6 +136,7 @@ export interface SessionTimes {
 }
 export interface TrackerTimes {
   readonly callSeconds: number;
+  readonly rereadLeftBlockers?: boolean;
 }
 export type SelfUpdateStop = 'resume' | 'drain';
 export interface BaseFollowConfig {

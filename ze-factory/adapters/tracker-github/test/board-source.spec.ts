@@ -3,7 +3,7 @@ import { err, ok, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { PickError } from '@better-effect/tools-pick';
 import { TrackerError } from '@better-effect/zf-model';
-import type { Board, Cache, Details, GhFailure } from '@better-effect/tools-pick';
+import type { Board, Cache, Details, DetailsOptions, GhFailure } from '@better-effect/tools-pick';
 import { pickBoardSource } from '../src/board-source.ts';
 import type { BoardClient } from '../src/board-source.ts';
 
@@ -25,6 +25,7 @@ interface Seen {
   readonly loads: { readonly repository: string; readonly now: number; readonly token: string }[];
   readonly details: string[];
   readonly trusts: (readonly string[])[];
+  readonly options: (DetailsOptions | undefined)[];
   authReads: number;
   opened: number;
 }
@@ -33,7 +34,7 @@ function clientOf(patch: {
   readonly auth?: () => Op<string, GhFailure>;
   readonly load?: () => Op<Board, GhFailure>;
 }): { readonly client: BoardClient; readonly seen: Seen } {
-  const seen: Seen = { loads: [], details: [], trusts: [], authReads: 0, opened: 0 };
+  const seen: Seen = { loads: [], details: [], trusts: [], options: [], authReads: 0, opened: 0 };
   const client: BoardClient = {
     readAuth:
       patch.auth ??
@@ -50,7 +51,8 @@ function clientOf(patch: {
       seen.trusts.push(trust.trustedLogins);
       return patch.load?.() ?? (async () => Promise.resolve(ok(BOARD)));
     },
-    details: (repository, _cache, _token, _board, trust) => {
+    details: (repository, _cache, _token, _board, trust, options) => {
+      seen.options.push(options);
       seen.details.push(repository);
       seen.trusts.push(trust.trustedLogins);
       return DETAILS;
@@ -172,5 +174,15 @@ describe('board source: unit tests generated from this BDD description: Given a 
       ['octo-bot', 'dev2'],
       ['octo-bot', 'dev2'],
     ]);
+  });
+
+  it('[BSR-13] the read options of the input reach the details, and an input without them passes none (valid)', async () => {
+    const { client, seen } = clientOf({});
+    const base = { repository: REPOSITORY, env: { GH_TOKEN: 'abc' }, trustedLogins: [] };
+    await run(
+      pickBoardSource({ ...base, details: { rereadLeftBlockers: true } }, client).board(NOW),
+    );
+    await run(pickBoardSource(base, client).board(NOW));
+    expect(seen.options).toStrictEqual([{ rereadLeftBlockers: true }, undefined]);
   });
 });

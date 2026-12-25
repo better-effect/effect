@@ -11,7 +11,14 @@ import {
   tokenOf,
   trackerDetails,
 } from '@better-effect/tools-pick';
-import type { AuthorTrust, Board, Cache, Details, GhFailure } from '@better-effect/tools-pick';
+import type {
+  AuthorTrust,
+  Board,
+  Cache,
+  Details,
+  DetailsOptions,
+  GhFailure,
+} from '@better-effect/tools-pick';
 import type { TrackerError } from '@better-effect/zf-model';
 import type { BoardSource } from '@better-effect/zf-ports';
 
@@ -31,6 +38,7 @@ export interface BoardClient {
     token: string,
     board: Board,
     trust: AuthorTrust,
+    options?: DetailsOptions,
   ) => Details;
 }
 
@@ -48,6 +56,7 @@ export interface BoardInput {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly trustedLogins: readonly string[];
   readonly token?: () => Op<string, TrackerError>;
+  readonly details?: DetailsOptions;
 }
 
 function tokenRead(input: BoardInput, client: BoardClient): Op<string, PickError> {
@@ -81,7 +90,7 @@ export function pickBoardSource(
         const board = loaded.value;
         return {
           board,
-          details: client.details(input.repository, open, current, board, trust),
+          details: client.details(input.repository, open, current, board, trust, input.details),
           loads: () => open.stats(),
         };
       }),

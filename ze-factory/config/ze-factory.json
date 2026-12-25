@@ -288,7 +288,7 @@
     "submitTries": 2,
     "submitWaitSeconds": 10
   },
-  "tracker": { "callSeconds": 60 },
+  "tracker": { "callSeconds": 60, "rereadLeftBlockers": true },
   "measureMinutes": 10,
   "base": {
     "follow": true,

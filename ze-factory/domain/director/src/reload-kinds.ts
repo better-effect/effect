@@ -24,6 +24,7 @@ export const START_KEYS: readonly (keyof DirectorConfig)[] = Object.freeze([
   'selfPaths',
   'sessionChecks',
   'telemetryCheck',
+  'tracker',
   'trustedLogins',
   'worktreesFolder',
 ]);

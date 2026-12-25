@@ -123,6 +123,7 @@ export {
   USAGE,
 } from './pick.ts';
 export type { Options, Outcome } from './pick.ts';
+export type { DetailsOptions } from './tracker.ts';
 export { DEFAULT_REPOSITORY, loadBoard, trackerDetails, trackerSources } from './tracker.ts';
 
 export {
