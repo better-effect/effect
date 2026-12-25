@@ -1,5 +1,5 @@
 import type { ESTree, Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, nameOrValueOf, nodesOf, parentOf } from './ast.ts';
+import { asNode, asRecord, childNodes, isRecord, nameOrValueOf, nodesOf, parentOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 
 type Program = ESTree.Program;
@@ -150,10 +150,33 @@ export function declaredBy(scopeNode: NodeRecord): ReadonlySet<string> {
   return names;
 }
 
+function isVarBoundary(node: NodeRecord): boolean {
+  const type = String(node['type']);
+  return isFunctionScope(type) || type === 'StaticBlock' || type === 'TSModuleBlock';
+}
+
+function hoistsVar(node: NodeRecord, name: string): boolean {
+  if (node['type'] === 'VariableDeclaration' && node['kind'] === 'var') {
+    const names = new Set<string>();
+    declarationNames(node, names);
+    if (names.has(name)) return true;
+  }
+  return childNodes(node).some((child) => !isVarBoundary(child) && hoistsVar(child, name));
+}
+
+function bindsFor(scopeNode: NodeRecord, child: NodeRecord, name: string): boolean {
+  if (scopeNode['discriminant'] === child) return false;
+  if (declaredBy(scopeNode).has(name)) return true;
+  const isOutsideBody = isFunctionScope(String(scopeNode['type'])) && scopeNode['body'] !== child;
+  return isVarBoundary(scopeNode) && !isOutsideBody && hoistsVar(scopeNode, name);
+}
+
 function isShadowed(from: NodeRecord, name: string): boolean {
+  let child = from;
   let current = parentOf(from);
   while (current !== undefined) {
-    if (declaredBy(current).has(name)) return true;
+    if (bindsFor(current, child, name)) return true;
+    child = current;
     current = parentOf(current);
   }
   return false;
@@ -205,7 +228,7 @@ function resolvePair(
     return { module: binding.module, member };
   }
   const inner = resolveQualified(object, bindings);
-  if (inner !== undefined && inner.module === '*') return { module: inner.member, member };
+  if (inner?.module === '*') return { module: inner.member, member };
   return undefined;
 }
 
@@ -233,13 +256,10 @@ export function resolveEffectMember(
   const record = asRecord(node);
   if (record['type'] !== 'Identifier') return resolveQualified(record, bindings);
   const binding = resolveRoot(record, bindings);
-  if (binding === undefined || binding.shape !== 'named' || binding.source === ROOT_SOURCE) {
-    return undefined;
-  }
+  if (binding?.shape !== 'named' || binding.source === ROOT_SOURCE) return undefined;
   const parent = parentOf(record);
   if (
-    parent !== undefined &&
-    parent['type'] === 'MemberExpression' &&
+    parent?.['type'] === 'MemberExpression' &&
     parent['property'] === record &&
     parent['computed'] !== true
   ) {
@@ -256,12 +276,12 @@ function isGeneratorOwner(call: NodeRecord, bindings: ReadonlyMap<string, Effect
   if (call['type'] !== 'CallExpression' || !isRecord(call['callee'])) return false;
   const callee = call['callee'];
   const direct = resolveEffectMember(asNode(callee), bindings);
-  if (direct !== undefined && direct.module === 'Effect') {
+  if (direct?.module === 'Effect') {
     return direct.member === 'gen' || direct.member === 'fn';
   }
   if (callee['type'] === 'CallExpression' && isRecord(callee['callee'])) {
     const inner = resolveEffectMember(asNode(callee['callee']), bindings);
-    return inner !== undefined && inner.module === 'Effect' && inner.member === 'fn';
+    return inner?.module === 'Effect' && inner.member === 'fn';
   }
   return false;
 }
