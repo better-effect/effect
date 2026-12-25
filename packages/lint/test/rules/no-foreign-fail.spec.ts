@@ -88,6 +88,9 @@ const valid: ValidCase[] = [
       "  await use(op('b')(async ({ use: step }) => step(failure)));",
       "  await use(op('c')(async (ctx) => ctx.use(failure)));",
       '});',
+      "export const same = op('same')(async (ctx) => {",
+      "  await ctx.use(op('d')(async (ctx) => ctx.use(failure)));",
+      '});',
     ),
   },
   {
