@@ -1,6 +1,7 @@
 import { op, unreachable } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { join } from 'node:path';
+import { clashFieldsOf, clashLines, withPlainClashes } from './airlock-clashes.ts';
 import { writeAtomic } from './atomic-write.ts';
 import { benchmarkLines } from './report-benchmark.ts';
 import type { Ports } from './ports.ts';
@@ -24,6 +25,7 @@ import type {
 import type { ToolingChange } from './types.ts';
 
 export { REPORT_DIR, UNKNOWN_GROUP } from './report-model.ts';
+export { validateReport } from './report-validate.ts';
 export type {
   Confidence,
   DependencyRecord,
@@ -160,6 +162,8 @@ export function buildReport(parts: ReportParts): MigrationReport {
     problems.push(...siteProblems(site, row, known));
     byFile.set(site.file, [...(byFile.get(site.file) ?? []), recordOf(site, row)]);
   }
+  const clashes = clashFieldsOf(parts.airlockClashes);
+  problems.push(...clashes.problems);
   const files = fileRecords(parts.files, byFile);
   const sites = files.flatMap((file) => file.sites);
   return {
@@ -179,39 +183,10 @@ export function buildReport(parts: ReportParts): MigrationReport {
     idempotentMarks: [...(parts.idempotentMarks ?? [])].toSorted((a, b) =>
       firstDifference(compare(a.file, b.file), a.line - b.line),
     ),
+    ...clashes.fields,
     problems,
     exitCode: problems.length > 0 ? 7 : parts.check.exitCode,
   };
-}
-
-function sumOf(counts: Readonly<Record<string, number>>): number {
-  return Object.values(counts).reduce((total, value) => total + value, 0);
-}
-
-export function validateReport(report: MigrationReport): readonly string[] {
-  const faults: string[] = [];
-  const sites = report.files.flatMap((file) => file.sites);
-  for (const site of sites) {
-    if (site.row.id === '') faults.push(`site ${site.id}: empty row id`);
-    if (site.group === '') faults.push(`site ${site.id}: empty group`);
-    if (!CONFIDENCES.includes(site.confidence)) faults.push(`site ${site.id}: bad confidence`);
-    if (!OUTCOMES.includes(site.outcome)) faults.push(`site ${site.id}: bad outcome`);
-  }
-  const { summary } = report;
-  const expected: readonly [string, number, number][] = [
-    ['files', summary.files, report.files.length],
-    ['sites', summary.sites, sites.length],
-    ['byOutcome', sumOf(summary.byOutcome), sites.length],
-    ['byConfidence', sumOf(summary.byConfidence), sites.length],
-    ['byTarget', sumOf(summary.byTarget), sites.length],
-    ['byGroup', sumOf(summary.byGroup), sites.length],
-  ];
-  for (const [name, actual, wanted] of expected) {
-    if (actual !== wanted) {
-      faults.push(`summary.${name} is ${String(actual)} but the report holds ${String(wanted)}`);
-    }
-  }
-  return faults;
 }
 
 const plural = (count: number, one: string, many: string): string =>
@@ -368,6 +343,7 @@ export function renderMarkdown(report: MigrationReport): string {
     ...benchmarkLines(report.harness),
     ...dependencyLines(report),
     ...generatedLines(report),
+    ...clashLines(report),
     ...fileLines(report),
     ...fallbackLines(sites),
     ...markLines(report),
@@ -390,9 +366,10 @@ export const writeReport = (
   op('writeReport')(async (ctx): Promise<{ readonly json: string; readonly markdown: string }> => {
     const json = join(dir, REPORT_DIR, 'report.json');
     const markdown = join(dir, REPORT_DIR, 'report.md');
+    const plain = withPlainClashes(report);
     await ctx.use(
-      writeAtomic(ports, json, finish(`${JSON.stringify(report, null, 2)}\n`, scrub?.json)),
+      writeAtomic(ports, json, finish(`${JSON.stringify(plain, null, 2)}\n`, scrub?.json)),
     );
-    await ctx.use(writeAtomic(ports, markdown, finish(renderMarkdown(report), scrub?.markdown)));
+    await ctx.use(writeAtomic(ports, markdown, finish(renderMarkdown(plain), scrub?.markdown)));
     return { json, markdown };
   });

@@ -1,6 +1,7 @@
 import { join, resolve } from 'node:path';
 import { op } from '@better-effect/core';
 import type { Op, ValueOf } from '@better-effect/core';
+import type { AirlockPlacement } from '../airlock-clashes.ts';
 import { attempt } from '../airlocks/attempt.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { CodemodResult } from '../codemod.ts';
@@ -31,6 +32,7 @@ export interface ReportInputs {
   readonly sourceAfter: readonly string[];
   readonly hashAfter: ReadonlyMap<string, string>;
   readonly codemod: CodemodResult;
+  readonly placement: AirlockPlacement | undefined;
   readonly used: readonly UsedImport[];
   readonly plan: Plan;
   readonly outcome: Applied;
@@ -108,11 +110,17 @@ function addedDependencies(
     }));
 }
 
-function generatedPaths(generated: Generated): ReportOf['generated'] {
+function generatedPaths({ generated, placement }: ReportInputs): ReportOf['generated'] {
+  const recipes = generated.filter((file) => file.module.startsWith('airlocks/'));
   return {
-    airlocks: generated.filter((file) => file.module.startsWith('airlocks/')).map((f) => f.path),
+    airlocks: [...(placement?.written ?? []), ...recipes.map((file) => file.path)],
     helpers: generated.filter((file) => !file.module.startsWith('airlocks/')).map((f) => f.path),
   };
+}
+
+function clashesOf({ placement }: ReportInputs): Pick<ReportOf, 'airlockClashes'> {
+  const clashes = placement?.clashes ?? [];
+  return clashes.length === 0 ? {} : { airlockClashes: clashes };
 }
 
 function dependenciesOf(
@@ -182,7 +190,8 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
       sites,
       mapping: rows,
       dependencies: dependenciesOf(inputs.outcome, split, inputs.plan, added),
-      generated: generatedPaths(inputs.generated),
+      generated: generatedPaths(inputs),
+      ...clashesOf(inputs),
       repairRounds: inputs.repaired.rounds,
       ...(repairNote === undefined ? {} : { repairNote }),
       ...(spansNote === undefined ? {} : { spansNote }),

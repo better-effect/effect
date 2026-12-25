@@ -1,12 +1,116 @@
-import { notImplemented } from '@better-effect/kernel';
+import { dirname, isAbsolute, posix, relative, resolve } from 'node:path';
+import {
+  ModuleResolutionKind,
+  findConfigFile,
+  flattenDiagnosticMessageText,
+  parseJsonConfigFileContent,
+  readConfigFile,
+  sys,
+} from 'typescript';
+import type { CompilerOptions, Diagnostic } from 'typescript';
 import type { ImportExtension } from './types.ts';
 
 export type AirlockTarget =
   | { readonly kind: 'folder'; readonly folder: string; readonly style: ImportExtension }
   | { readonly kind: 'inline'; readonly reason: string };
 
-export const airlockTargetOf: (
+export type ProjectConfig =
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'unreadable'; readonly reason: string }
+  | {
+      readonly kind: 'found';
+      readonly options: CompilerOptions;
+      readonly files: readonly string[];
+    };
+
+type FoundConfig = Extract<ProjectConfig, { readonly kind: 'found' }>;
+
+const ROOT_FOLDER = 'airlocks';
+const NO_INPUT_CODES: readonly number[] = Object.freeze([18002, 18003]);
+const DECLARATION_FILE: RegExp = Object.freeze(/\.d\.[cm]?ts$/u);
+
+const slashed = (path: string): string => path.replaceAll('\\', '/');
+
+function isUnder(path: string, folder: string): boolean {
+  return path === folder || path.startsWith(folder.endsWith('/') ? folder : `${folder}/`);
+}
+
+function unreadable(config: string, diagnostic: Diagnostic): ProjectConfig {
+  const message = flattenDiagnosticMessageText(diagnostic.messageText, '\n');
+  return { kind: 'unreadable', reason: `${config} cannot be read: ${message}` };
+}
+
+function readConfig(config: string): ProjectConfig {
+  const loaded = readConfigFile(config, (path) => sys.readFile(path));
+  if (loaded.error !== undefined) return unreadable(config, loaded.error);
+  const parsed = parseJsonConfigFileContent(loaded.config, sys, dirname(config), undefined, config);
+  const problem = parsed.errors.find(({ code }) => !NO_INPUT_CODES.includes(code));
+  if (problem !== undefined) return unreadable(config, problem);
+  return {
+    kind: 'found',
+    options: parsed.options,
+    files: parsed.fileNames.map(slashed).filter((file) => !DECLARATION_FILE.test(file)),
+  };
+}
+
+function configOf(path: string, known: Map<string, ProjectConfig>): ProjectConfig {
+  const config = findConfigFile(dirname(path), (candidate) => sys.fileExists(candidate));
+  if (config === undefined) return { kind: 'missing' };
+  const found = known.get(config) ?? readConfig(config);
+  known.set(config, found);
+  return found;
+}
+
+function commonFolder(files: readonly string[]): string {
+  const [first = [], ...others] = files.map((file) => posix.dirname(file).split('/'));
+  const differs = first.findIndex((part, index) => others.some((other) => other[index] !== part));
+  const common = first.slice(0, differs === -1 ? first.length : differs).join('/');
+  return common === '' ? '/' : common;
+}
+
+function compilerAccepts(config: FoundConfig, folder: string, isDetected: boolean): boolean {
+  const { options, files } = config;
+  const isFixed = options.composite === true || files.length === 0;
+  if (isFixed && !isDetected) return false;
+  if (options.rootDir !== undefined) return isUnder(folder, slashed(options.rootDir));
+  return isFixed || options.noEmit === true || isUnder(folder, commonFolder(files));
+}
+
+function insideProject(cwd: string, border: string): string | undefined {
+  const folder = slashed(relative(cwd, resolve(cwd, slashed(border))));
+  const isOutside = folder === '..' || folder.startsWith('../') || isAbsolute(folder);
+  return folder === '' || isOutside || folder.split('/').includes('*') ? undefined : folder;
+}
+
+function candidatesOf(cwd: string, borders: readonly string[]): readonly string[] {
+  const allowed = borders.flatMap((border) => insideProject(cwd, border) ?? []);
+  return [...new Set(allowed.includes(ROOT_FOLDER) ? [ROOT_FOLDER, ...allowed] : allowed)];
+}
+
+function defaultStyle(config: ProjectConfig): ImportExtension {
+  if (config.kind !== 'found') return '.ts';
+  const { allowImportingTsExtensions, moduleResolution, rewriteRelativeImportExtensions } =
+    config.options;
+  if (allowImportingTsExtensions === true || rewriteRelativeImportExtensions === true) return '.ts';
+  return moduleResolution === ModuleResolutionKind.Bundler ? '' : '.js';
+}
+
+export function airlockTargetOf(
   cwd: string,
   file: string,
   borders: readonly string[],
-) => AirlockTarget = notImplemented;
+  known: Map<string, ProjectConfig> = new Map(),
+): AirlockTarget {
+  const config = configOf(resolve(cwd, file), known);
+  if (config.kind === 'unreadable') return { kind: 'inline', reason: config.reason };
+  const [first] = borders;
+  const detected = first === undefined ? undefined : insideProject(cwd, first);
+  const folder = candidatesOf(cwd, borders).find(
+    (candidate) =>
+      config.kind === 'missing' ||
+      compilerAccepts(config, slashed(resolve(cwd, candidate)), candidate === detected),
+  );
+  return folder === undefined
+    ? { kind: 'inline', reason: 'no airlock folder suits both the lint rule and tsconfig.json' }
+    : { kind: 'folder', folder, style: defaultStyle(config) };
+}
