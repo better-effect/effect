@@ -7,7 +7,7 @@ import {
   generatorRunsOf,
   isHostFault,
 } from '@better-effect/zf-model';
-import type { GeneratorRun, GitError, StateError } from '@better-effect/zf-model';
+import type { GeneratorRun, StateError } from '@better-effect/zf-model';
 import { ranOf } from '@better-effect/zf-ports';
 import { prepareEnv } from '@better-effect/zf-worktrees';
 import type { Held } from './finish-common.ts';
@@ -23,7 +23,8 @@ import {
 } from './generate-failures.ts';
 import type { SourceTree } from './generate-failures.ts';
 import { runsWithoutMainText } from './generate-main-text.ts';
-import { changedBy, passed } from './proposal-upkeep.ts';
+import { heldBack, settledOutput } from './generate-output.ts';
+import { passed } from './proposal-upkeep.ts';
 import type { UpkeepInput } from './proposal-upkeep.ts';
 
 export const GENERATE_STEP_MS = 300_000;
@@ -35,7 +36,8 @@ export type Regenerated =
       readonly notes: readonly string[];
     }
   | { readonly kind: 'failed' }
-  | { readonly kind: 'stuck'; readonly cause: string };
+  | { readonly kind: 'stuck'; readonly cause: string }
+  | { readonly kind: 'broken'; readonly notes: readonly string[] };
 
 const MAX_EXIT = 127;
 const FAILED: { readonly kind: 'failed' } = Object.freeze({ kind: 'failed' });
@@ -144,6 +146,7 @@ function generated(a: ActInput, held: Held, one: OneGenerator): Op<Made, StateEr
 export interface GenerateInput extends UpkeepInput {
   readonly failedTasks?: readonly string[];
   readonly fresh?: boolean;
+  readonly batch?: boolean;
 }
 
 function runsOf(a: ActInput, input: GenerateInput): Op<readonly GeneratorRun[]> {
@@ -158,51 +161,6 @@ function runsOf(a: ActInput, input: GenerateInput): Op<readonly GeneratorRun[]> 
       if (await inner.use(a.d.exists(`${input.path}/${run.writes}`))) runs.push(run);
     }
     return runs;
-  });
-}
-
-type Settled =
-  | { readonly kind: 'settled'; readonly written: readonly string[] }
-  | { readonly kind: 'failed' };
-
-const SAME: Settled = Object.freeze({ kind: 'settled', written: Object.freeze([]) });
-const UNTRACKED = '?? ';
-
-interface OneRun {
-  readonly path: string;
-  readonly writes: string;
-  readonly before: readonly string[];
-  readonly ok: boolean;
-}
-
-function broughtBack(
-  a: ActInput,
-  path: string,
-  changed: readonly string[],
-  status: readonly string[],
-): Op<void, GitError | StateError> {
-  return op<{ errors: GitError | StateError }>('generated-brought-back')(async (inner) => {
-    const { git, files } = a.d;
-    const added = changed.filter((file) => status.includes(`${UNTRACKED}${file}`));
-    const edited = changed.filter((file) => !added.includes(file));
-    if (edited.length > 0) await inner.use(git.restoreUnstaged(path, edited));
-    for (const file of added) await inner.use(files.remove(`${path}/${file}`));
-  });
-}
-
-function settledOutput(a: ActInput, input: OneRun): Op<Settled> {
-  return op('generated-output')(async (inner) => {
-    const { git } = a.d;
-    const { path, writes, before, ok } = input;
-    const after = await inner.use(attempt(git.status(path)));
-    if (after.kind !== 'ok') return FAILED;
-    const changed = changedBy(before, after.value, (file) => isOutput(writes, file));
-    if (changed.length === 0) return SAME;
-    const done = await inner.use(
-      attempt(ok ? git.stagePaths(path, changed) : broughtBack(a, path, changed, after.value)),
-    );
-    if (done.kind !== 'ok') return FAILED;
-    return ok ? { kind: 'settled', written: changed } : SAME;
   });
 }
 
@@ -301,7 +259,11 @@ function madeOnce(
   a: ActInput,
   held: Held,
   place: Place,
-  input: { readonly before: readonly string[]; readonly fresh: boolean },
+  input: {
+    readonly before: readonly string[];
+    readonly fresh: boolean;
+    readonly batch: boolean;
+  },
 ): Op<Outcome, StateError> {
   return op<{ errors: StateError }>('generated-once')(async (inner) => {
     const { path, run, source } = place;
@@ -309,13 +271,63 @@ function madeOnce(
     const known = input.fresh ? undefined : knownNote(a, held, place, tree);
     if (known !== undefined) return noted([], known.note);
     const made = await inner.use(generated(a, held, { path, run, source, fresh: input.fresh }));
-    const one = { path, writes: run.writes, before: input.before, ok: made.kind === 'ok' };
+    const { before, batch } = input;
+    const one = { path, writes: run.writes, before, ok: made.kind === 'ok', batch };
     const output = await inner.use(settledOutput(a, one));
     if (output.kind === 'failed') return FAILED;
     if (made.kind === 'stuck') return made;
     const { note, settled } = made.kind === 'ok' ? { note: undefined, settled: true } : made;
     if (settled) await inner.use(rememberRun(a, held, place, { before: tree, note }));
     return noted(output.written, note);
+  });
+}
+
+interface AllMade {
+  readonly written: readonly string[];
+  readonly notes: readonly string[];
+  readonly broken: boolean;
+  readonly end?: Exclude<Outcome, { readonly kind: 'done' }>;
+}
+
+function madeAll(
+  a: ActInput,
+  held: Held,
+  input: {
+    readonly path: string;
+    readonly runs: readonly GeneratorRun[];
+    readonly source: SourceTree | undefined;
+    readonly before: readonly string[];
+    readonly fresh: boolean;
+    readonly batch: boolean;
+  },
+): Op<AllMade, StateError> {
+  return op<{ errors: StateError }>('generated-all')(async (inner) => {
+    const { path, runs, source, before, fresh, batch } = input;
+    const written: string[] = [];
+    const notes: string[] = [];
+    for (const [at, run] of runs.entries()) {
+      if (a.d.stopped(held.slot.slot)) return { written, notes, broken: true };
+      const place = { path, run, later: runs.slice(at).map((each) => each.writes), source };
+      const one = await inner.use(madeOnce(a, held, place, { before, fresh, batch }));
+      if (one.kind !== 'done') return { written, notes, broken: true, end: one };
+      written.push(...one.written);
+      if (one.note !== undefined) notes.push(one.note);
+    }
+    return { written, notes, broken: notes.length > 0 };
+  });
+}
+
+function wholeBatch(a: ActInput, path: string, all: AllMade): Op<Regenerated> {
+  return op('generated-batch')(async (inner) => {
+    const { written, notes, broken, end } = all;
+    if (written.length > 0) {
+      const done = await inner.use(
+        attempt(broken ? heldBack(a, path, written) : a.d.git.stagePaths(path, written)),
+      );
+      if (done.kind !== 'ok') return FAILED;
+    }
+    if (end !== undefined) return end;
+    return broken ? { kind: 'broken', notes } : { kind: 'done', written, notes };
   });
 }
 
@@ -326,7 +338,7 @@ export function regenerated(
 ): Op<Regenerated, StateError> {
   return op<{ errors: StateError }>('regenerated')(async (inner) => {
     const { d } = a;
-    const { path, fresh = false } = input;
+    const { path, fresh = false, batch = false } = input;
     const wanted = await inner.use(runsOf(a, input));
     const kept = await inner.use(runsWithoutMainText(a, held, { path, runs: wanted }));
     const { runs } = kept;
@@ -334,24 +346,20 @@ export function regenerated(
     const status = await inner.use(attempt(d.git.status(path)));
     if (status.kind !== 'ok') return FAILED;
     const source = await inner.use(sourcesFor(a, input, runs));
-    const written: string[] = [];
-    const notes = [...kept.notes];
-    for (const [at, run] of runs.entries()) {
-      if (d.stopped(held.slot.slot)) break;
-      const place = { path, run, later: runs.slice(at).map((each) => each.writes), source };
-      const one = await inner.use(madeOnce(a, held, place, { before: status.value, fresh }));
-      if (one.kind !== 'done') return one;
-      written.push(...one.written);
-      if (one.note !== undefined) notes.push(one.note);
-    }
-    if (written.length > 0) {
+    const work = { path, runs, source, before: status.value, fresh, batch };
+    const all = await inner.use(madeAll(a, held, work));
+    const notes = [...kept.notes, ...all.notes];
+    const made: Regenerated = batch
+      ? await inner.use(wholeBatch(a, path, { ...all, notes }))
+      : (all.end ?? { kind: 'done', written: all.written, notes });
+    if (made.kind === 'done' && made.written.length > 0) {
       d.log.event({
         slot: held.slot.slot,
         runId: held.run.runId,
         event: 'generated',
-        detail: { files: written },
+        detail: { files: made.written },
       });
     }
-    return { kind: 'done', written, notes };
+    return made;
   });
 }
