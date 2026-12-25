@@ -1,7 +1,11 @@
-import { rmSync } from 'node:fs';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { addedLines } from '../red-scope-stubs.ts';
-import { commit, expectEnding, makeRepo, tempDirs } from './support/pr-frozen.ts';
+import {
+  commit,
+  expectEnding,
+  makeRepo,
+  removeTempDirs,
+} from '@better-effect/tools-test-support/pr-frozen';
 import { listedFiles, runRedScope } from './support/red-scope.ts';
 
 const KERNEL_IMPORT = "import { notImplemented } from '@better-effect/kernel';\n";
@@ -43,11 +47,7 @@ function logicLines(output: string): readonly string[] {
   return output.split('\n').filter((line) => line.includes(LOGIC_MESSAGE));
 }
 
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
+afterEach(removeTempDirs);
 
 describe('check-red-scope reports logic that a RED commit adds to a function body', () => {
   it('[RSS-01] a function with logic in packages/*/src is reported with its file, line, header and fix (invalid)', () => {

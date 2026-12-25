@@ -24,7 +24,6 @@
     "../../lint/test/support/mapping-fixtures.ts",
     "../../lint/test/support/programs.ts",
     "../../../tools/scripts/changed-lint-public.ts",
-    "../../../tools/scripts/test/support/pr-frozen.ts",
     "../../../tools/scripts/lint-api.ts",
     "../../../tools/scripts/lint-api-casing-names.ts",
     "../../../tools/scripts/lint-api-casing-spelling.ts",
@@ -38,7 +37,6 @@
     "../../../tools/scripts/lint-api-types.ts",
     "../../../tools/scripts/lint-api/**/*.ts",
     "../../../tools/scripts/test/support/lint-api-entries.ts",
-    "../../../tools/scripts/test/support/lint-api-root.ts",
     "../../../tools/scripts/test/support/lint-api-sources.ts"
   ],
   "references": [
@@ -47,6 +45,9 @@
     },
     {
       "path": "../io/tsconfig.lib.json"
+    },
+    {
+      "path": "../changed-files/tsconfig.lib.json"
     },
     {
       "path": "../test-support/tsconfig.lib.json"

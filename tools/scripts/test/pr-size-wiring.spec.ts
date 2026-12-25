@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { prIdentity } from '../pr-size.ts';
+import { prIdentity } from '@better-effect/tools-changed-files/pr-identity';
 import type { PrSizeEnvironment } from '../pr-size.ts';
 import { containsAll } from '@better-effect/tools-test-support/matchers';
 import { FAILURE, REPO_ROOT, WARNING, added, removeTempDirs, run } from './support/pr-size.ts';
