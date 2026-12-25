@@ -82,6 +82,7 @@ describe('the gate red-proof: unit tests generated from this BDD description: Gi
       'red-scope',
       'clean-room',
       'vocabulary',
+      'red-proof-graph',
       'red-proof-1',
       'red-lint-types',
     ]);
