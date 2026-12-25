@@ -351,11 +351,15 @@ describe('docs sample check: reference blocks', () => {
       ...fenced('ts reference', [...SWITCH, CALL]),
       '',
       ...fenced('ts', [...SWITCH, CALL]),
+      '',
+      ...fenced('ts references', [...SWITCH, CALL]),
     ];
 
     expect(findingsOf({ [PAGE]: lines })).toEqual([
       finding(PAGE, 14, 'copied-result-switch'),
       finding(PAGE, 20, 'placeholder-op-name'),
+      finding(PAGE, 24, 'copied-result-switch'),
+      finding(PAGE, 30, 'placeholder-op-name'),
     ]);
   });
 });

@@ -67,12 +67,26 @@ describe('finding names', () => {
 
   it('[DOCI-17] acceptance DC-17: a ts reference block gives no name, and an ordinary block of the same page still does', () => {
     const block = ['class RunContext {}', "import { traced } from '@better-effect/core';", '```'];
-    const text = ['# Guide', '', '```ts reference', ...block, '', '```ts', ...block, ''].join('\n');
+    const text = [
+      '# Guide',
+      '',
+      '```ts reference',
+      ...block,
+      '',
+      '```ts',
+      ...block,
+      '',
+      '```ts references',
+      ...block,
+      '',
+    ].join('\n');
     const entries = [RUN_OPTIONS, entry('traced', [{ kind: 'export' }])];
 
     expect(places(find(entries, docOccurrences('docs/guide.md', text)))).toEqual([
       'docs/guide.md:9 RunContext',
       'docs/guide.md:10 traced',
+      'docs/guide.md:14 RunContext',
+      'docs/guide.md:15 traced',
     ]);
   });
 
