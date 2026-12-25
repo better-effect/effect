@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { err, ok, run } from '@better-effect/kernel';
+import { err, ok, panic, run } from '@better-effect/kernel';
 import type { Clock, Op, SyncResult } from '@better-effect/kernel';
 import { GitError } from '@better-effect/zf-model';
 import type { TrackerError } from '@better-effect/zf-model';
@@ -40,7 +40,7 @@ interface Rig {
   readonly done: <A>(made: Op<A, TrackerError>) => Promise<string>;
 }
 
-function rigOf(folder: string, git = true): Rig {
+function rigOf(folder: string, git = true, createsByAPI = false): Rig {
   const spawned: (readonly string[])[] = [];
   const answers: ExecOutput[] = [];
   const made: Made[] = [];
@@ -68,7 +68,7 @@ function rigOf(folder: string, git = true): Rig {
     trustedLogins: [],
     command: ['gh'],
     remoteRefs: () => async () => Promise.resolve(ok([])),
-    claimRefs: { ...(git ? { git: writes } : {}), note: (note) => notes.push(note) },
+    claimRefs: { ...(git ? { git: writes } : {}), createsByAPI, note: (note) => notes.push(note) },
     bodyFolder: folder,
     exec,
     budget: { cacheEntries: 10, reservePercent: 15, writeGapMs: 0, createsPerHour: 2 },
@@ -91,7 +91,7 @@ function rigOf(folder: string, git = true): Rig {
   return { port, spawned, answers, made, dropped, asked, notes, time, done };
 }
 
-describe('claim refs by git: unit tests generated from this BDD description: Given a tracker port with the git writes of a claim ref, When a claim ref is created or deleted, Then git serves it with no gh call and one note says by git (CRG-01), the delete names the commit of the own create, and a ref that another holder made again reads as gone (CRG-02, CRG-03), a git failure that landed nothing goes to the API and git rests for a minute (CRG-04, CRG-05), an unclear push is an ambiguous write and never goes to the API (CRG-06), a create before a marker still waits for the pause and the hour of creates (CRG-07, CRG-08), a ref outside the claim and gate names goes to the API (CRG-09), a port with no git writes uses the API as before (CRG-10), and all views of the port share one memory (CRG-11)', () => {
+describe('claim refs by git: unit tests generated from this BDD description: Given a tracker port with the git writes of a claim ref, When a claim ref is created or deleted, Then git serves it with no gh call and one note says by git (CRG-01), the delete names the commit of the own create, and a ref that another holder made again reads as gone (CRG-02, CRG-03), a git failure that landed nothing goes to the API and git rests for a minute (CRG-04, CRG-05), an unclear push is an ambiguous write and never goes to the API (CRG-06), a create before a marker still waits for the pause and the hour of creates (CRG-07, CRG-08), a ref outside the claim and gate names goes to the API (CRG-09), a port with no git writes uses the API as before (CRG-10), all views of the port share one memory (CRG-11), and with creates by the API only the create of a claim ref leaves git, and one ref is read by its exact name (CRG-12, CRG-13, CRG-14)', () => {
   let folder = '';
   beforeEach(() => {
     folder = mkdtempSync(path.join(tmpdir(), 'zf-claim-git-'));
@@ -235,12 +235,53 @@ describe('claim refs by git: unit tests generated from this BDD description: Giv
     expect(await rig.done(rig.port.deleteRef(REF))).toBe('failure:rate-limited:paused');
     expect(rig.notes).toHaveLength(2);
     const plain = claimRefWriter();
-    expect(plain.takes(REF)).toBe(false);
+    expect(plain.takes(REF, 'create')).toBe(false);
     const none = await run(plain.remove(REF));
     expect(none.kind === 'ok' ? none.value : none.kind).toStrictEqual({
       kind: 'api',
       why: undefined,
     });
+  });
+
+  it('[CRG-12] with creates by the API the create of a claim ref goes to the API, its delete goes through git at the commit of the create, and a gate branch stays with git (valid)', async () => {
+    const rig = rigOf(folder, true, true);
+    rig.answers.push({ code: 0, stdout: '{}', stderr: '' }, EXISTS);
+    expect(await rig.done(rig.port.createRef('claim/red-7', SHA))).toBe('ok:created');
+    expect(await rig.done(rig.port.deleteRef('claim/red-7'))).toBe('ok:deleted');
+    expect(await rig.done(rig.port.createRef('claim/red-8', SHA))).toBe('ok:exists');
+    expect(rig.asked).toStrictEqual([{ ref: REF, sha: SHA }]);
+    expect(rig.spawned).toHaveLength(2);
+    expect(await rig.done(rig.port.createRef('zf-gates/green/issue-7', SHA))).toBe('ok:created');
+    expect(rig.spawned).toHaveLength(2);
+    expect(rig.notes.map((note) => note.by)).toStrictEqual(['api', 'git', 'api', 'git']);
+  });
+
+  it('[CRG-13] one ref is read by its exact name, and a longer name or an empty list reads as no ref (valid, invalid)', async () => {
+    const rig = rigOf(folder, true, true);
+    const row = (ref: string): string => `${JSON.stringify({ ref, object: { sha: SHA } })}\n`;
+    const read = rig.port.refSha;
+    if (read === undefined) return panic(new Error('the port reads no single ref'));
+    const plain = (stdout: string): void => {
+      rig.answers.push({ code: 0, stdout, stderr: '' });
+    };
+    plain(`${row(`${REF}1`)}${row(REF)}`);
+    expect(await rig.done(read('claim/red-7'))).toBe(`ok:${SHA}`);
+    plain(row(`${REF}1`));
+    expect(await rig.done(read('claim/red-7'))).toBe('ok:undefined');
+    plain('');
+    expect(await rig.done(read(REF))).toBe('ok:undefined');
+    expect(rig.spawned[0]).toContain('repos/octo/repo/git/matching-refs/heads/claim/red-7');
+  });
+
+  it('[CRG-14] an odd row or a refused read fails, and a port that does not create by the API reads no single ref (invalid, exceptional)', async () => {
+    const rig = rigOf(folder, true, true);
+    const read = rig.port.refSha;
+    if (read === undefined) return panic(new Error('the port reads no single ref'));
+    rig.answers.push({ code: 0, stdout: '{"ref":"x"}\n', stderr: '' });
+    expect(await rig.done(read(REF))).toBe('failure:unrecognized');
+    rig.answers.push({ code: 1, stdout: '', stderr: 'gh: Bad gateway (HTTP 502)' });
+    expect(await rig.done(read(REF))).toBe('failure:outage');
+    expect(rigOf(folder).port.refSha).toBeUndefined();
   });
 
   it('[CRG-11] a ref that one view of the port made is deleted at its commit by another view (valid)', async () => {

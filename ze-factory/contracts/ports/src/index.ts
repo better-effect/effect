@@ -7,7 +7,7 @@ export type {
 } from './change-feed.ts';
 export type { AttemptLedger } from './attempts-port.ts';
 export type { BoardRead, BoardSource } from './board.ts';
-export type { ClaimRefsPort } from './claim-refs-port.ts';
+export type { ClaimRefReads, ClaimRefsPort } from './claim-refs-port.ts';
 export { ranOf } from './exec-ran.ts';
 export type { Ran } from './exec-ran.ts';
 export type { Exec, ExecInput, ExecOutput } from './exec.ts';
@@ -34,6 +34,7 @@ export type { OwnerProof, OwnerStanding } from './owner-proof.ts';
 export type {
   CiJob,
   CiRun,
+  CiRunReads,
   CiRunsPort,
   CiStep,
   GateAnswer,

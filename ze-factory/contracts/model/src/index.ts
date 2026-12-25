@@ -176,9 +176,14 @@ export {
   CI_EXECUTOR_GATES,
   DEFAULT_GATE_EXECUTOR,
   GATE_EXECUTOR_KINDS,
+  GATE_READ_PRIORITIES,
   GATE_POLL_MIN_SECONDS,
 } from './gate-executor-config.ts';
-export type { GateExecutorConfig, GateExecutorKind } from './gate-executor-config.ts';
+export type {
+  GateExecutorConfig,
+  GateExecutorKind,
+  GateReadPriority,
+} from './gate-executor-config.ts';
 export {
   DEFAULT_REQUEST_EXECUTOR,
   REQUEST_BRANCH_PREFIX,

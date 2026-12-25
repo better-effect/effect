@@ -195,15 +195,18 @@ export function recoverPortsOf(c: WiringContext, session: SessionDeps): RecoverP
 }
 
 function flowPortsOf({
+  claimWalk,
   flow,
   stall,
   stageViews,
   prLines,
 }: WiringContext['plan']['config']): Pick<
   CandidatePorts,
-  'flow' | 'stall' | 'stageViews' | 'prLines'
+  'flow' | 'stall' | 'stageViews' | 'prLines' | 'warmWidth'
 > {
+  const warmWidth = claimWalk?.warmWidth;
   return {
+    ...(warmWidth === undefined ? {} : { warmWidth }),
     ...(flow === undefined ? {} : { flow }),
     ...(stall === undefined ? {} : { stall }),
     ...(stageViews === undefined ? {} : { stageViews }),

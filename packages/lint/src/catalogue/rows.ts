@@ -173,6 +173,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
           "this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect",
           "use this op's own `fail` and declare the error in this op's spec",
         ],
+        foreignUse: [
+          "this `use(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so a failure of its sub-op ends the run as a defect",
+          "use this op's own `use` and declare the errors and deps of the sub-op in this op's spec",
+        ],
       },
     }),
   ),
@@ -220,6 +224,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         callUnreachable: [
           'A thrown `Error` marks a branch that cannot happen',
           'Call `return unreachable(...)` to end it as a defect on purpose',
+        ],
+        panicInOp: [
+          'A `panic` of a failure that the op declares ends the run as a defect, so `recover` and `retryOnError` never see it',
+          'Return it with `return ctx.fail(new X(...))`',
         ],
       },
     }),

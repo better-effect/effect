@@ -5,6 +5,7 @@ import type { ActsFor, Command, GhBudgetConfig } from '@better-effect/zf-model';
 import type {
   CallPriority,
   ChangeFeedPort,
+  CiRunReads,
   CiRunsPort,
   CiTextsPort,
   Exec,
@@ -46,6 +47,7 @@ export interface TrackerInput {
   readonly command: Command;
   readonly remoteRefs: RemoteRefs;
   readonly claimRefs?: ClaimRefWrites;
+  readonly restAssign?: boolean;
   readonly bodyFolder: string;
   readonly exec: Exec;
   readonly trustedLogins: readonly string[];
@@ -69,8 +71,13 @@ function trustOf(input: TrackerInput): AuthorTrust {
 }
 
 function ciRunsOf(input: TrackerInput, run: GhRun): CiRunsPort {
-  const low: GhRun = (args, options) => run(args, { ...options, priority: 'may' });
-  return githubCiRuns({ run: low, repository: input.repository, trust: trustOf(input) });
+  const readsAt = (priority: CallPriority): CiRunReads =>
+    githubCiRuns({
+      run: (args, options) => run(args, { ...options, priority }),
+      repository: input.repository,
+      trust: trustOf(input),
+    });
+  return { ...readsAt('may'), must: readsAt('must') };
 }
 
 function ciTextsOf(input: TrackerInput, run: GhRun): CiTextsPort {
@@ -133,7 +140,8 @@ function methodsOf(
   refs: RefTools,
 ): TrackerMethods {
   const { app, repository } = input;
-  const base = { run, repository, trust: trustOf(input) };
+  const restAssign = input.restAssign === true;
+  const base = { run, repository, trust: trustOf(input), restAssign };
   const context = app === undefined ? base : { ...base, actor: app.actor };
   const issues = githubIssues(context);
   return {

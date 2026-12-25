@@ -40,6 +40,7 @@ export interface ShortByCoresConfig {
   readonly loadPerCore: number;
   readonly minFreeMemoryPercent: number;
   readonly ownJobLanes?: number;
+  readonly widthEverySeconds?: number;
 }
 export interface HeavyQueueConfig {
   readonly width: number;

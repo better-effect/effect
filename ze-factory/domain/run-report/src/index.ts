@@ -28,3 +28,7 @@ export { normalizedLine, roundCauseOf, ROUND_GROUPS } from './rounds.ts';
 export { claimedAtOf, runEndsOf } from './runs.ts';
 export type { RunEnd } from './runs.ts';
 export { medianOf, percentileOf } from './stats.ts';
+export { otlpRequests, SERVICE_NAME, SPANS_PER_BATCH } from './otlp-json.ts';
+export { logSpans } from './otlp-spans.ts';
+export type { LogSpans, LogSpansInput } from './otlp-spans.ts';
+export type { SpanRecord } from './otlp-trace.ts';
