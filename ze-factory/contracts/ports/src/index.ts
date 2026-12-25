@@ -38,6 +38,8 @@ export type { HeavyKind, HeavyLanes, LaneHolder, LaneGroup, LaneTaken } from './
 export { GIT_NO_FSMONITOR, GIT_NO_HOOKS } from './git.ts';
 export type {
   BranchCount,
+  MergedBranches,
+  RemovedBranch,
   ChangedPath,
   CommitRange,
   ConfigFinding,

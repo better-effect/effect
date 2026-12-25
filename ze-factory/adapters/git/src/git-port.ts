@@ -26,6 +26,7 @@ import {
   parentsOfCommit,
 } from './git-merge-check.ts';
 import { pushShaOf } from './git-push.ts';
+import { careMethods } from './git-care.ts';
 import { editMethods } from './git-edit.ts';
 import { stageMethods } from './git-stage.ts';
 import { ignoredOf, isMissingFile, linesOf, nulListOf, worktreesOf } from './git-parse.ts';
@@ -82,7 +83,7 @@ export function gitPort(input: GitInput): GitPort {
   const callMs = input.times === undefined ? undefined : input.times.callSeconds * 1000;
   const bare = hardenedRaw(rawOf(input.exec, input.command ?? ['git'], callMs), input.env ?? {});
   const bareOut = checkedOf(bare);
-  const tools = adminTools({ mainClone, raw: bare, out: bareOut });
+  const tools = adminTools({ mainClone, out: bareOut });
   const raw: GitRaw = (call) =>
     op<{ errors: GitError }>('git-pinned-raw')(async (ctx) => {
       const pinWord = call.args[0] ?? '';
@@ -317,6 +318,10 @@ export function gitPort(input: GitInput): GitPort {
     listCommits: listCommitsOf(out),
     parentsOf: parentsOfCommit(out),
     branchCount: branchCountOf(out, mainClone),
+    ...careMethods({
+      checked: (args, extra) => checkedCall(mainClone, args, extra),
+      defaultBranch: input.defaultBranch,
+    }),
     mergedCommit: mergedCommitOf({ mainClone, raw, out, guard }),
     readGitFile,
     writeGitFile,

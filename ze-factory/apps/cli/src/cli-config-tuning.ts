@@ -115,6 +115,7 @@ function gitOf(at: Section): GitTimes {
     callSeconds: at.whole('callSeconds', was.callSeconds),
     fetchSeconds: at.whole('fetchSeconds', was.fetchSeconds),
     pushMinutes: at.whole('pushMinutes', was.pushMinutes),
+    ...(at.flag('direct', false) ? { direct: true } : {}),
   };
 }
 

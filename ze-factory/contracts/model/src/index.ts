@@ -52,6 +52,8 @@ export {
 } from './director-fault.ts';
 export type { ClampTimes, DirectorMoment, FailureCounts, FailureWindow } from './director-fault.ts';
 export type { Cooldown, DirectorFailures, Hold, HoldBy } from './cooldown.ts';
+export { DEFAULT_CLONE_CARE } from './clone-care-config.ts';
+export type { CloneCareConfig } from './clone-care-config.ts';
 export { DEFAULT_INTAKE } from './intake-config.ts';
 export type { IntakeConfig } from './intake-config.ts';
 export {

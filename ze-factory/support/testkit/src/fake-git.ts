@@ -12,6 +12,7 @@ import type {
   MergeCheck,
   MergeMode,
   MergedCommit,
+  RemovedBranch,
   ProcessEntry,
   ShaPush,
   WorktreeAdd,
@@ -67,6 +68,7 @@ export interface GitSeed {
   readonly mergeChecks?: Readonly<Record<string, MergeCheck>>;
   readonly mergedCommits?: Readonly<Record<string, MergedCommit>>;
   readonly branchCounts?: Readonly<Record<string, BranchCount>>;
+  readonly mergedBranches?: readonly RemovedBranch[];
   readonly commitLists?: Readonly<Record<string, readonly string[]>>;
   readonly parents?: Readonly<Record<string, readonly string[]>>;
   readonly known?: readonly string[];
@@ -436,6 +438,9 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
       inv('mergedCommit', [ours, theirs, message], () =>
         ok(seed.mergedCommits?.[`${ours}|${theirs}`] ?? { sha: FAKE_SHA, conflicts: [] }),
       ),
+    maintain: () => inv('maintain', [], () => done),
+    removeMergedBranches: (ask) =>
+      inv('removeMergedBranches', [{ ...ask }], () => ok(seed.mergedBranches ?? [])),
     branchCount: (pattern, mergedInto) =>
       inv('branchCount', [pattern, mergedInto], () =>
         ok(seed.branchCounts?.[`${pattern}|${mergedInto}`] ?? { all: 0, merged: 0 }),

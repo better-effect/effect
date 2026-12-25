@@ -54,6 +54,14 @@ export function liveWorktreePaths(state: DirectorState): ReadonlySet<string> {
   );
 }
 
+export function liveBranchesOf(state: DirectorState): readonly string[] {
+  return state.slots.flatMap(({ run }) =>
+    run === null
+      ? []
+      : [`issue-${String(run.issue)}`, run.targetBranch ?? [], run.worktree?.branch ?? []].flat(),
+  );
+}
+
 export function pruneAtStart(input: StartPruneInput): Op<PruneCounts> {
   return op('prune-leftovers-at-start')(async (ctx) => {
     const { state } = input;

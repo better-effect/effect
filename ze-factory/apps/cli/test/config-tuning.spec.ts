@@ -66,7 +66,7 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
         eventsKeep: 4,
       },
       disk: { minFreeGb: 30 },
-      git: { callSeconds: 30, fetchSeconds: 90, pushMinutes: 20 },
+      git: { callSeconds: 30, fetchSeconds: 90, pushMinutes: 20, direct: true },
       gates: { preflight: { limitMinutes: 100, hangMinutes: 10 }, lint: { limitMinutes: 15 } },
       sessions: {
         notReadySeconds: 200,
@@ -98,7 +98,7 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     });
   });
 
-  it('[AD-CFT-03] the real config file decodes with no problem and differs from the defaults only in the preflight hang time, the limit of the gate lint-types, the bound of the self update drain and the reload without a restart (valid)', () => {
+  it('[AD-CFT-03] the real config file decodes with no problem and differs from the defaults only in the preflight hang time, the limit of the gate lint-types, the bound of the self update drain, the reload without a restart and the direct start of git (valid)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind).toBe('ok');
@@ -115,6 +115,7 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
         hotReload: true,
         hotReloadWaitMinutes: 10,
       },
+      git: { ...DEFAULT_TUNING.git, direct: true },
     });
   });
 
@@ -168,6 +169,7 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
   it('[AD-CFT-09] negative and fractional values are refused, and a value above the old ceilings passes (exceptional)', () => {
     expect(problemOf({ disk: { minFreeGb: -1 } })).toBe(invalidText('disk.minFreeGb'));
     expect(problemOf({ git: { callSeconds: 1.5 } })).toBe(invalidText('git.callSeconds'));
+    expect(problemOf({ git: { direct: 'yes' } })).toBe(invalidText('git.direct'));
     expect(problemOf({ measureMinutes: 10_081 })).toBeUndefined();
     expect(problemOf({ retention: { runFolderDays: 3651 } })).toBeUndefined();
     expect(problemOf({ base: { maxLagHours: 721 } })).toBeUndefined();
