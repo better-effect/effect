@@ -1,0 +1,69 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from '@rstest/core';
+import { DEFAULT_ROOM_POOL } from '@better-effect/zf-model';
+import { sampleConfig } from '@better-effect/zf-testkit';
+import { decodeConfig } from '../src/cli-config.ts';
+
+function foundOf(patch: Record<string, unknown>) {
+  return decodeConfig(JSON.stringify({ ...sampleConfig(), ...patch }));
+}
+
+function poolOf(patch: Record<string, unknown>): unknown {
+  const found = foundOf(patch);
+  return found.kind === 'ok' ? found.value.roomPool : undefined;
+}
+
+function messageOf(roomPool: unknown): string | undefined {
+  const found = foundOf({ roomPool });
+  return found.kind === 'failure' ? found.error.message : undefined;
+}
+
+const FULL = { size: 3, everySeconds: 60, maxAgeMinutes: 30, minFreeGb: 5 };
+
+describe('config key roomPool: unit tests generated from this BDD description: Given the text of a config file with or without the key roomPool, When the start decodes the config, Then a missing key gives no pool, a full block is kept, a part block gets the defaults for the keys it lacks, a size of 0 is kept so that the pool empties itself, a number below its lower bound or no whole number names roomPool and the key, all problems come in one line, a block that is no object names roomPool, and the file of the repository turns the pool on (CFRP-01 to CFRP-05)', () => {
+  it('[CFRP-01] a config with no roomPool key gives no roomPool field, and the code default is off (valid)', () => {
+    const found = foundOf({});
+    expect(found.kind === 'ok' ? 'roomPool' in found.value : undefined).toBe(false);
+    expect(DEFAULT_ROOM_POOL.size).toBe(0);
+  });
+
+  it('[CFRP-02] a full block is kept, a part block gets its defaults and a size of 0 stays (valid)', () => {
+    expect(poolOf({ roomPool: FULL })).toStrictEqual(FULL);
+    expect(poolOf({ roomPool: { size: 4 } })).toStrictEqual({ ...DEFAULT_ROOM_POOL, size: 4 });
+    expect(poolOf({ roomPool: { size: 0 } })).toStrictEqual(DEFAULT_ROOM_POOL);
+  });
+
+  it('[CFRP-03] each bad value names roomPool and its key, and all of them come in one line (invalid)', () => {
+    const bad: readonly [Record<string, unknown>, string][] = [
+      [{ size: -1 }, 'roomPool.size'],
+      [{ size: 1.5 }, 'roomPool.size'],
+      [{ size: '2' }, 'roomPool.size'],
+      [{ everySeconds: 4 }, 'roomPool.everySeconds'],
+      [{ maxAgeMinutes: 9 }, 'roomPool.maxAgeMinutes'],
+      [{ minFreeGb: 0 }, 'roomPool.minFreeGb'],
+      [{ size: -1, minFreeGb: 0 }, 'roomPool.size, roomPool.minFreeGb'],
+    ];
+    for (const [block, names] of bad) {
+      expect(messageOf(block)).toBe(`the config file has no valid ${names}`);
+    }
+  });
+
+  it('[CFRP-04] a block that is no object names roomPool (exceptional)', () => {
+    for (const value of [5, 'yes', null, [], true]) {
+      expect(messageOf(value)).toBe('the config file has no valid roomPool');
+    }
+  });
+
+  it('[CFRP-05] the config file of the repository turns the pool on and gives the prepare jobs their own lanes (valid)', () => {
+    const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
+    const found = decodeConfig(readFileSync(file, 'utf8'));
+    expect(found.kind === 'ok' ? found.value.roomPool : undefined).toStrictEqual({
+      size: 12,
+      everySeconds: 20,
+      maxAgeMinutes: 1440,
+      minFreeGb: 40,
+    });
+    expect(found.kind === 'ok' ? found.value.heavyQueue.prepareWidth : undefined).toBe(3);
+  });
+});

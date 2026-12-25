@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import type { CatalogueRow } from '../../src/catalogue.ts';
+import type { CatalogueRow } from '../../src/catalogue/row-types.ts';
 
 export type FixFormatReason =
   | 'empty-fix'

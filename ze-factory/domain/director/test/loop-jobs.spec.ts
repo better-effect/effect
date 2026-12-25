@@ -175,6 +175,19 @@ describe('detached jobs in the director: unit tests generated from this BDD desc
     expect(await run(long.take(HOLDER))).toMatchObject({ kind: 'ok', value: { lane: 0 } });
   });
 
+  it('[LPJ-09] an adopted job with no gate takes a prepare lane when the prepares are apart, and a short lane when they are not (valid, invalid)', async () => {
+    const { jobs } = fakeJobs({ running: () => [{ slot: 'w-2' }] });
+    const input = { jobs, width: 1, longGates: ['preflight'] };
+    const taken = async (group: 'short' | 'prepare', preparesApart: boolean): Promise<boolean> => {
+      const lanes = lanesBeside(memoryLanes(1), { ...input, group, preparesApart });
+      const found = await run(lanes.take(HOLDER));
+      return found.kind === 'ok' && found.value !== undefined;
+    };
+    expect(await taken('prepare', true)).toBe(false);
+    expect(await taken('short', true)).toBe(true);
+    expect(await taken('short', false)).toBe(false);
+  });
+
   it('[LPJ-04] lanes that fail pass their failure on and hold no place, and with no jobs the lanes stay the same object (exceptional)', async () => {
     const broken = new StateError({ message: 'no folder', file: '/lanes', problems: [] });
     let fails = true;

@@ -1,4 +1,4 @@
-import type { ModuleFate } from '../../mapping.ts';
+import type { ModuleFate } from '../entry-types.ts';
 
 export const BUNDLE_C11_FATES: readonly ModuleFate[] = Object.freeze([
   Object.freeze({

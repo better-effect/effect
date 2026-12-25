@@ -198,7 +198,11 @@ export interface Counters {
   readonly prsOpened: number;
   readonly failedAt: readonly string[];
   readonly gateFaultsInRow?: number;
-  readonly environmentEnds?: readonly { readonly at: string; readonly cause: string }[];
+  readonly environmentEnds?: readonly {
+    readonly at: string;
+    readonly cause: string;
+    readonly issue?: number;
+  }[];
   readonly gateFaultIssue?: number;
 }
 export interface TerminalPlace {
@@ -225,6 +229,16 @@ export interface FinishFlags {
   readonly tracePosted: boolean;
   readonly cleared: boolean;
 }
+export interface GenerateFailure {
+  readonly command: string;
+  readonly tree: string;
+  readonly base: string;
+  readonly output: string;
+  readonly why: string;
+  readonly count: number;
+  readonly settled?: boolean;
+}
+
 export interface RunRecord {
   readonly orderDigest?: string;
   readonly plainOrderDigest?: string;
@@ -253,6 +267,8 @@ export interface RunRecord {
   readonly nudges: number;
   readonly gateRounds: number;
   readonly intakeRounds?: number;
+  readonly infraWaits?: number;
+  readonly generateFailures?: readonly GenerateFailure[];
   readonly pausedRounds: number;
   readonly dialogAnswers: number;
   readonly lastActivityAt: string | null;
@@ -268,6 +284,7 @@ export interface RunRecord {
   readonly unknownSince: string | null;
   readonly timing?: RunTiming;
   readonly targetBranch?: string;
+  readonly pooledAt?: string | null;
 }
 export interface SlotRecord {
   readonly slot: string;
@@ -286,7 +303,7 @@ export interface SlotRecord {
   readonly stuckInRow: number;
 }
 export interface DirectorState {
-  readonly version: 3;
+  readonly version: 4;
   readonly repository: string;
   readonly mainClone: string;
   readonly baseRef: string;
@@ -345,6 +362,9 @@ export interface Flags {
   readonly cleanup: boolean;
   readonly apply: boolean;
   readonly sinceHours: number | undefined;
+  readonly fromAt?: number;
+  readonly toAt?: number;
+  readonly json?: boolean;
   readonly first: readonly number[];
   readonly only: readonly number[] | undefined;
   readonly states: readonly WorkState[] | undefined;
