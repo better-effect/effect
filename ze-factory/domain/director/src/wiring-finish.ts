@@ -11,6 +11,7 @@ import {
   noSessionUsage,
   StateError,
   RUN_FILES,
+  stopCauseOf,
 } from '@better-effect/zf-model';
 import { limitCountOf } from '@better-effect/zf-process-rules';
 import type { AttemptLedger } from '@better-effect/zf-ports';
@@ -18,6 +19,7 @@ import type { FinishDeps, UsageInput } from './finish-types.ts';
 import { deniedOf } from '@better-effect/zf-harness-contract';
 import type { WiringContext } from './loop-context.ts';
 import { orderChanged } from './order-seal.ts';
+import { poolPlanOf } from './pool-plan.ts';
 import { tableOf } from '@better-effect/zf-effects';
 import { writeRoundFollowUp, parseWorkOrder, RUNNER_FILE_MAX } from '@better-effect/zf-work-order';
 import { continueOf } from './wiring-continue.ts';
@@ -93,6 +95,18 @@ function gateFollowUp(c: WiringContext): FinishDeps['followUp'] {
     });
 }
 
+function finishPoolOf(c: WiringContext): Pick<FinishDeps, 'pool'> {
+  if (poolPlanOf(c.plan).seats === undefined) return {};
+  return {
+    pool: {
+      entered: () => {
+        if (c.memory.claimTask !== undefined) c.memory.freedInClaim = true;
+        c.memory.wake.wake();
+      },
+    },
+  };
+}
+
 export function finishDepsOf(
   c: WiringContext,
   input: { readonly commonDir: string; readonly session: SessionDeps },
@@ -135,8 +149,12 @@ export function finishDepsOf(
     later: (key, work) => {
       if (!c.memory.tasks.has(key)) c.memory.start(key, work);
     },
+    ...(c.plan.config.faults === undefined ? {} : { faults: c.plan.config.faults }),
     detachTail: c.plan.config.finishTail?.detach ?? DEFAULT_FINISH_TAIL.detach,
+    ...finishPoolOf(c),
+    lateScratches: c.plan.config.finishTail?.scratches ?? false,
     usageUnknown: c.memory.usageUnknown,
+    unmarkedEnds: c.memory.unmarkedEnds,
     stopping: () => c.memory.signal.kind !== 'none',
     pricesChecked: c.plan.pricesChecked,
     continuePaused: continueOf(c),
@@ -164,6 +182,7 @@ export function finishDepsOf(
     pausedRounds: pausedRoundsOf(c),
     rounds: tuningOf(c).rounds,
     stopped: () => c.memory.signal.kind === 'now',
+    stopCause: () => stopCauseOf(c.memory.signal),
     capCut: () => c.memory.signal.kind === 'now' && c.memory.signal.reason === 'cap',
     commands: {
       redScope: c.plan.config.redScope,

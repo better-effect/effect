@@ -1,5 +1,7 @@
 export { gateEnv, gatesLeftOut } from './gate-parse.ts';
-export { CACHED_GATES, foundPass, withPass } from './gate-pass.ts';
+export { CACHED_GATES, MODULES_FILE, foundPass, modulesHashOf, withPass } from './gate-pass.ts';
+export { digestOf, indexedTree } from './gate-inputs.ts';
+export type { TreeEntry } from './gate-inputs.ts';
 export type { GatePass, PassKey } from './gate-pass.ts';
 export { MAX_FAILED_RUNS, memoryPassStore } from './gate-pass-memory.ts';
 export type { GateFailure, GatePassStore } from './gate-pass-memory.ts';
@@ -7,6 +9,8 @@ export { GATE_TOOL_FAULT } from './gate-fault.ts';
 export { GATE_HANG_MS } from './gate-run.ts';
 export { frozenChangesOf, frozenPaths, OWN_COMMIT_LIMIT } from './gate-frozen.ts';
 export type { FrozenChanges, FrozenRange, FrozenRead, FrozenSite } from './gate-frozen.ts';
+export { ciExecutor } from './ci-executor.ts';
+export type { CiExecutorInput } from './ci-executor.ts';
 export { planBaseGate } from './gate-plan-base.ts';
 export type { PlanBaseInput } from './gate-plan-base.ts';
 export { runGates, sessionPushCheck } from './gates.ts';

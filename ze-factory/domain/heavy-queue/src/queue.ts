@@ -38,12 +38,14 @@ export const DEFAULT_BEAT_MS = 30_000;
 const DEFAULT_SHORT_WIDTH = 1;
 const DEFAULT_LONG_GATES: readonly string[] = Object.freeze(['preflight']);
 export const NO_LANE = -1;
+const LIFE_RADIX = 36;
 
 export interface HeavyQueueDeps {
   readonly clock: Clock;
   readonly log: Log;
   readonly lanes: HeavyLanes;
   readonly shortLanes: HeavyLanes;
+  readonly prepareLanes?: HeavyLanes;
   readonly pid: number;
   readonly home: string;
   readonly load?: () => number;
@@ -51,6 +53,7 @@ export interface HeavyQueueDeps {
 export interface HeavyQueueOptions {
   readonly width: number;
   readonly shortWidth?: number;
+  readonly prepareWidth?: number;
   readonly longGates?: readonly string[];
   readonly slowWaitMs: number;
   readonly pollMs?: number;
@@ -95,19 +98,36 @@ function attemptTake(lanes: HeavyLanes, holder: LaneHolder): Op<Take> {
   );
 }
 
+interface LaneGroups {
+  readonly prepareGroup: HeavyGroup;
+  readonly lanes: Readonly<Record<HeavyGroup, HeavyLanes>>;
+  readonly widths: Readonly<Record<HeavyGroup, number>>;
+}
+
+function laneGroups(deps: HeavyQueueDeps, options: HeavyQueueOptions): LaneGroups {
+  const { lanes, shortLanes, prepareLanes } = deps;
+  const { width, shortWidth = DEFAULT_SHORT_WIDTH, prepareWidth = 0 } = options;
+  return {
+    prepareGroup: prepareLanes !== undefined && prepareWidth > 0 ? 'prepare' : 'short',
+    lanes: { long: lanes, short: shortLanes, prepare: prepareLanes ?? shortLanes },
+    widths: { long: width, short: shortWidth, prepare: prepareWidth },
+  };
+}
+
 export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): HeavyQueue {
   const { clock, log } = deps;
   const longGates = options.longGates ?? DEFAULT_LONG_GATES;
-  const groupOf = (request: HeavyRequest): HeavyGroup =>
-    request.gate !== undefined && longGates.includes(request.gate) ? 'long' : 'short';
-  const lanesOf = (group: HeavyGroup): HeavyLanes =>
-    group === 'long' ? deps.lanes : deps.shortLanes;
-  const widthOf = (group: HeavyGroup): number =>
-    group === 'long' ? options.width : (options.shortWidth ?? DEFAULT_SHORT_WIDTH);
+  const groups = laneGroups(deps, options);
+  const groupOf = (request: HeavyRequest): HeavyGroup => {
+    if (request.gate !== undefined && longGates.includes(request.gate)) return 'long';
+    return request.kind === 'prepare' ? groups.prepareGroup : 'short';
+  };
+  const lanesOf = (group: HeavyGroup): HeavyLanes => groups.lanes[group];
+  const widthOf = (group: HeavyGroup): number => groups.widths[group];
   const poll = options.pollMs ?? DEFAULT_POLL_MS;
   const beat = options.beatMs ?? DEFAULT_BEAT_MS;
   let state = emptyQueue(options.maxPassed);
-  const yieldUntil: Record<HeavyGroup, number> = { long: 0, short: 0 };
+  const yieldUntil: Record<HeavyGroup, number> = { long: 0, short: 0, prepare: 0 };
   let warned = false;
   let lastLongStart: number | undefined;
   const held = new Set<number>();
@@ -116,6 +136,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   const windows = followWindow(options.followWindowMs ?? 0);
   const chains = sequences(options.sequenceGapMs ?? DEFAULT_SEQUENCE_GAP_MS);
   const openedAt = clock.now();
+  const life = `${openedAt.toString(LIFE_RADIX)}-${String(deps.pid)}`;
   const rule: GuardRule = {
     loadLimit: options.loadLimit ?? 0,
     staggerMs: options.staggerMs ?? 0,
@@ -152,7 +173,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
 
   const admit = (request: HeavyRequest): HeavyJob => {
     const now = clock.now();
-    const entered = enqueue(state, request, now, groupOf(request), sinceOf(request, now));
+    const entered = enqueue(state, request, now, groupOf(request), sinceOf(request, now), life);
     state = entered.state;
     emit(entered.job, 'heavy-queued', queuedDetail(entered.job, aheadOf(state, entered.job.id)));
     return entered.job;
@@ -186,7 +207,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
 
   const giveUp = (job: HeavyJob, now: number): Turn => {
     state = drop(state, job.id);
-    emit(job, 'heavy-dropped', droppedDetail(now - job.queuedAt));
+    emit(job, 'heavy-dropped', droppedDetail(job, now - job.queuedAt));
     return DROPPED;
   };
 
@@ -301,11 +322,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   ): Promise<void> => {
     state = end(state, job.id);
     const now = clock.now();
-    emit(
-      job,
-      'heavy-ended',
-      endedDetail(startedAt - job.queuedAt, now - startedAt, result, job.kind),
-    );
+    emit(job, 'heavy-ended', endedDetail(job, startedAt - job.queuedAt, now - startedAt, result));
     await run(taken.release());
     chains.touch(job.sequence, clock.now());
     if (result === 'ok') reserve(job, clock.now());
@@ -315,11 +332,17 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
 
   return {
     waitingSince: (slot) => waitingSinceOf(state, slot),
-    spare: (group) =>
-      !hasWaiting(state, group) &&
-      runningIn(state, group) + claimsIn(state, group).length + windows.count(group, clock.now()) <
-        widthOf(group) &&
-      loadIsLow(),
+    spare: (asked) => {
+      const group = asked === 'prepare' ? groups.prepareGroup : asked;
+      return (
+        !hasWaiting(state, group) &&
+        runningIn(state, group) +
+          claimsIn(state, group).length +
+          windows.count(group, clock.now()) <
+          widthOf(group) &&
+        loadIsLow()
+      );
+    },
     run: <A, E>(
       request: HeavyRequest,
       cancelled: () => boolean,

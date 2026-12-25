@@ -271,10 +271,13 @@ function removeOne(
   });
 }
 
+export type WorktreePart = 'all' | 'own' | 'scratches';
+
 export function removeWorktree(
   d: FinishDeps,
   run: RunRecord,
   mode: Exclude<WorktreeMode, 'keep'>,
+  part: WorktreePart = 'all',
 ): Op<readonly WorktreeEnd[], StateError> {
   return op<{ errors: StateError }>('remove-worktrees')(async (ctx) => {
     const listed = await ctx.use(attempt(d.git.worktrees()));
@@ -284,7 +287,10 @@ export function removeWorktree(
       listed.kind === 'ok' ? listed.value.map((entry) => entry.path) : [],
     );
     const ends: WorktreeEnd[] = [];
-    for (const path of paths) ends.push(await ctx.use(removeOne(d, run, path, mode)));
+    const wanted = paths.filter(
+      (path) => part === 'all' || isScratchOf(d, run, path) === (part === 'scratches'),
+    );
+    for (const path of wanted) ends.push(await ctx.use(removeOne(d, run, path, mode)));
     return ends;
   });
 }
