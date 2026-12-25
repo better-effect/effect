@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { rowOf } from '@better-effect/lint';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { nodeExec } from '../src/node-host.ts';
+import type { Ports } from '../src/ports.ts';
 import type { Process } from './support/fix-agent-fixtures.ts';
 import { cleanupProjects, makeProject, writeTree } from './support/project.ts';
 import {
@@ -60,6 +61,32 @@ async function expectRefused(
   expectNoCheckout(dir, requests);
 }
 
+function expectOnlyComment(batch: string | undefined, line: number): void {
+  const findingLines = (batch ?? '').split('\n').filter((text) => /^[^:\s]+:\d+: /u.test(text));
+  const start = `${lateName(1)}:${String(line)}: @better-effect/no-comments: `;
+  expect(findingLines.map((text) => text.slice(0, start.length))).toStrictEqual([start]);
+  expect(findingLines[0]?.slice(start.length)).toMatch(/\S/u);
+  expect(batch).not.toContain('@better-effect/no-effect-import');
+}
+
+function editAfterSnapshot(
+  source: string,
+  isDue: () => boolean = () => true,
+): { readonly edited: readonly string[]; readonly ports: Ports } {
+  const edited: string[] = [];
+  const ports = interceptingPorts(async (call) => {
+    if (call.args[0] !== 'write-tree' || !isCheckout(call.cwd) || !isDue()) return undefined;
+    const result = await nodeExec.run(call.command, call.args, call.cwd);
+    await writeFile(join(call.cwd, lateName(1)), source);
+    edited.push(call.cwd);
+    return result;
+  });
+  return { edited, ports };
+}
+
+const readsBlobOf = (call: Process, file: string): boolean =>
+  call.command === 'git' && call.args.some((argument) => argument.endsWith(`:${file}`));
+
 const breakFirstFile = async (request: { repo: string }): Promise<void> => {
   const content = Object.fromEntries(
     Array.from({ length: 4 }, (_, n) => [lateName(n + 1), FIXED_SOURCE]),
@@ -83,6 +110,7 @@ describe(
 
     it('[AGR-02] an added comment gets one more request and the clean batch is committed', async () => {
       let calls = 0;
+      const { edited, ports } = editAfterSnapshot(COMMENTED, () => calls === 2);
       const { dir, requests, outcome } = await drive({
         files: filesWithRules(lateFiles(1)),
         act: async (request) => {
@@ -91,15 +119,16 @@ describe(
             [lateName(1)]: calls === 1 ? COMMENTED : FIXED_SOURCE,
           });
         },
+        ports: () => ports,
       });
       expect(requests).toHaveLength(2);
       expect(requests[0]?.repo).toBe(requests[1]?.repo);
       expect(requests[0]?.round).toBe(requests[1]?.round);
-      expect(requests[1]?.batch).toContain(lateName(1));
-      expect(requests[1]?.batch).toContain('@better-effect/no-comments');
+      expectOnlyComment(requests[1]?.batch, 1);
+      expect(edited).toContain(requests[1]?.repo);
       expect(subjects(dir)).toStrictEqual(['base', batchSubject(1, 1, 0)]);
       await expectBytes(dir, { [lateName(1)]: FIXED_SOURCE });
-      expect(outcome.exitCode).toBe(0);
+      expect([outcome.exitCode, status(dir)]).toStrictEqual([0, '']);
     });
 
     const refusalCases: readonly [string, (request: { repo: string }) => Promise<void>, number][] =
@@ -132,15 +161,15 @@ describe(
 
     it('[AGR-05] [regression] a comment that was there before does not drop the batch', async () => {
       const existing = { ...lateFiles(1), [lateName(1)]: `/** later */\n${LATE_SOURCE}` };
+      const movedComment = `export const added = 1;\n/** later */\n${FIXED_SOURCE}`;
       const { dir, requests, outcome } = await drive({
         files: filesWithRules(existing),
-        act: async (request) =>
-          writeTree(request.repo, {
-            [lateName(1)]: `export const added = 1;\n/** later */\n${FIXED_SOURCE}`,
-          }),
+        act: async (request) => writeTree(request.repo, { [lateName(1)]: movedComment }),
       });
       expect(requests).toHaveLength(1);
       expect([outcome.exitCode, status(dir)]).toStrictEqual([0, '']);
+      expect(subjects(dir)).toStrictEqual(['base', batchSubject(1, 1, 0)]);
+      await expectBytes(dir, { [lateName(1)]: movedComment });
     });
 
     it('[AGR-06] [regression] without the field an added comment is kept with one request', async () => {
@@ -155,8 +184,8 @@ describe(
     });
 
     const invalidRules: readonly [string, unknown, string | RegExp][] = [
-      ['a string', 'no-comments', 'no-comments'],
-      ['a list with a number', ['@better-effect/no-comments', 1], /\b1\b/u],
+      ['a string', '@better-effect/no-comments', '@better-effect/no-comments'],
+      ['a list with a number', ['@better-effect/no-comments', 37], /\b37\b/u],
       ['an unknown rule', ['@better-effect/not-a-rule'], '@better-effect/not-a-rule'],
       ['a rule without its prefix', ['no-comments'], 'no-comments'],
       [
@@ -186,13 +215,20 @@ describe(
 
     it('[AGR-09] [regression] a link to an outside file is refused before the rules read it', async () => {
       const outside = await makeProject({ 'outside.ts': COMMENTED });
+      const reads: (readonly string[])[] = [];
       const driven = await drive({
         files: filesWithRules(lateFiles(1)),
         act: async (request) => {
           await rm(join(request.repo, lateName(1)));
           await symlink(join(outside, 'outside.ts'), join(request.repo, lateName(1)));
         },
+        ports: () =>
+          interceptingPorts(async (call) => {
+            if (readsBlobOf(call, lateName(1))) reads.push(call.args);
+            return Promise.resolve(undefined);
+          }),
       });
+      expect(reads).toStrictEqual([]);
       expect(driven.requests).toHaveLength(1);
       expect(driven.text).toContain('is a symbolic link');
       expect(await readFile(join(outside, 'outside.ts'), 'utf8')).toBe(COMMENTED);
@@ -205,13 +241,7 @@ describe(
         act: async (request) => {
           await writeTree(request.repo, { [lateName(1)]: COMMENTED });
         },
-        ports: () =>
-          interceptingPorts(async (call) => {
-            if (call.args[0] !== 'write-tree' || !isCheckout(call.cwd)) return undefined;
-            const result = await nodeExec.run(call.command, call.args, call.cwd);
-            await writeFile(join(call.cwd, lateName(1)), FIXED_SOURCE);
-            return result;
-          }),
+        ports: () => editAfterSnapshot(FIXED_SOURCE).ports,
       });
       expect(driven.requests).toHaveLength(2);
       expect(driven.text).toContain(commentLine(1));
@@ -242,8 +272,7 @@ describe(
           }),
       });
       expect(driven.requests).toHaveLength(2);
-      expect(driven.requests[1]?.batch).toContain(':3: ');
-      expect(driven.requests[1]?.batch).not.toContain(':1: ');
+      expectOnlyComment(driven.requests[1]?.batch, 3);
       expect(driven.text).toContain(commentLine(3));
       await expectRefused(driven, original);
     });
