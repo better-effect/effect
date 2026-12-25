@@ -69,7 +69,7 @@ function whatsOf(result: GateResult): readonly string[] {
   return result.kind === 'follow-up' ? result.findings.map((found) => found.what) : [];
 }
 
-describe('the parts of a lint gate beside each other: unit tests generated from this BDD description: Given the key lintParts, When a gate that lints and checks types runs, Then the repository part and the affected part of lint-types are open at the same time (GLP-01), the repository part runs no task before its own and waits in the queue under its own name with the time limit of the gate (GLP-02), the findings of both parts come back in one follow-up in the old order, whichever ends first (GLP-03), no key, a change of the website and an unread diff keep the old row and the old commands (GLP-04, GLP-05), a pattern that cannot be read keeps the row (GLP-06), red-lint-types and red-repository share the tree in lanes while vocabulary never does (GLP-07), and never for a change of the website (GLP-08), type errors and lint errors both show when there are more than eight (GLP-09), a stop ends the gate as a stop (GLP-10), and the values of the works keep their order and a defect is not lost (GLP-11)', () => {
+describe('the parts of a lint gate beside each other: unit tests generated from this BDD description: Given the key lintParts, When a gate that lints and checks types runs, Then the repository part and the affected part of lint-types are open at the same time (GLP-01), the repository part runs no task before its own and waits in the queue under its own name with the time limit of the gate (GLP-02), the findings of both parts come back in one follow-up in the old order, whichever ends first (GLP-03), no key, a change of the website and an unread diff keep the old row and the old commands (GLP-04, GLP-05), a pattern that cannot be read keeps the row (GLP-06), red-lint-types and red-repository share the tree in lanes while vocabulary never does (GLP-07), and never for a change of the website (GLP-08), type errors and lint errors both show when there are more than eight (GLP-09), a stop ends the gate as a stop (GLP-10), the values of the works keep their order and a defect is not lost (GLP-11), a tool fault of one part is no pass when the other part passes, and a finding of the other part wins over it (GLP-12), and a part over the time limit leaves a note and keeps no pass (GLP-13)', () => {
   it('[GLP-01] both parts are open at the same time, also when a round has lanes (valid)', async () => {
     const both = ['format-check,changed-lint', 'lint,typecheck'];
     const plain = await gated({});
@@ -203,5 +203,29 @@ describe('the parts of a lint gate beside each other: unit tests generated from 
     expect(await run(everyOne([late, early]))).toMatchObject({ value: ['late', 'early'] });
     expect(await run(everyOne([]))).toMatchObject({ kind: 'ok', value: [] });
     expect((await run(everyOne([early, broken]))).kind).toBe('defect');
+  });
+
+  it('[GLP-12] a tool fault of either part is no pass when the other part passes, and a finding of the other part wins over it (invalid, exceptional)', async () => {
+    const parts = [REPOSITORY, AFFECTED];
+    for (const [at, match] of parts.entries()) {
+      const missing: ExecRule = { match: [...match], error: 'not-installed' };
+      const { result } = await gated({ rules: [missing] });
+      expect(result.kind === 'failed' ? result.cause : '').toContain('gate-tool-fault: lint-types');
+      const other = parts[1 - at] ?? [];
+      const found = failing(other, 'a:typecheck', ['a.ts(1,1): error TS2322: no']);
+      const both = await gated({ rules: [missing, found] });
+      expect(whatsOf(both.result)).toStrictEqual(['a.ts:1:1: TS2322: no']);
+    }
+  });
+
+  it('[GLP-13] a part over the time limit gives a pass with a note for CI, and a finding of the other part still comes back (exceptional)', async () => {
+    const late: ExecRule = { match: [...REPOSITORY], error: 'timeout' };
+    const { result, made } = await gated({ rules: [late] });
+    expect(result.kind === 'pass' ? result.notes.join('; ') : '').toContain('so CI decides');
+    const events = made.log.events.filter((event) => event.event === 'gate-over-limit');
+    expect(events).toMatchObject([{ detail: { logs: ['lint-types-repository'] } }]);
+    const found = failing(AFFECTED, 'a:typecheck', ['a.ts(1,1): error TS2322: no']);
+    const both = await gated({ rules: [late, found] });
+    expect(whatsOf(both.result)).toStrictEqual(['a.ts:1:1: TS2322: no']);
   });
 });
