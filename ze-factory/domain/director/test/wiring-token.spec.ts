@@ -107,6 +107,7 @@ describe('wiring-token: unit tests generated from this BDD description: Given a 
       preflight: ['pnpm', 'run', 'preflight'],
       planBase: ['node', 'plan-base.ts', '--file'],
       frozenPaths: ['\\.snap$', '^spec/'],
+      gateJudge: { exact: true },
     });
     const c: WiringContext = {
       ...contextOf(() => async () => Promise.resolve(ok('tok'))),
@@ -119,6 +120,7 @@ describe('wiring-token: unit tests generated from this BDD description: Given a 
     expect(deps.commands.preflight).toStrictEqual(['pnpm', 'run', 'preflight']);
     expect(deps.commands.planBase).toStrictEqual(['node', 'plan-base.ts', '--file']);
     expect(deps.commands.frozenPaths).toStrictEqual(['\\.snap$', '^spec/']);
+    expect(deps.commands.exactJudge).toBe(true);
     expect(deps.commands.redScope).toStrictEqual(config.redScope);
     expect(deps.commands.cleanRoom).toStrictEqual(config.cleanRoom);
   });
