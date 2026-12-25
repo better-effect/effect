@@ -23,6 +23,7 @@ import {
 import type { Finding } from './support.ts';
 import { declaredVariablesAt } from '../../kit/node-guards.ts';
 import { areaFindings, isAreaSource } from './areas.ts';
+import { isTelemetrySource, telemetryReferences, telemetryReplacement } from './telemetry.ts';
 
 export interface DeadDeclaration {
   readonly declaration: NodeRecord;
@@ -134,6 +135,10 @@ export function scanDeclarations(
       findings.push(...areaFindings(statement, source));
       continue;
     }
+    if (isTelemetrySource(source)) {
+      telemetryReferences(sourceCode, statement, referenceIDs);
+      continue;
+    }
     if (!isEffectSource(source)) continue;
     const dead = scanDeclaration(sourceCode, statement, source, findings, referenceIDs);
     if (dead !== undefined) deadDeclarations.push(dead);
@@ -195,11 +200,16 @@ export function scanUnresolved(
   return firstUse;
 }
 
-function memberMessage(module: string, entry: MappingEntry | undefined): string {
+function memberMessage(module: string, member: string, entry: MappingEntry | undefined): string {
+  if (telemetryReplacement(module, member) !== undefined) return 'fallbackTelemetry';
   if (entry !== undefined) return 'fallbackMember';
   const own = MODULE_MEMBER_MESSAGES.get(module);
   if (own !== undefined) return own;
   return fateOf(module) === undefined ? 'fallbackMember' : 'fallbackMemberWithReplacement';
+}
+
+function replacementOf(module: string, member: string): string {
+  return telemetryReplacement(module, member) ?? fateOf(module)?.target ?? '';
 }
 
 function isRewrittenWithoutCall(node: NodeRecord, key: string, bindings: Bindings): boolean {
@@ -271,12 +281,12 @@ export function scanManualMembers(
     findings.push({
       node: asNode(use.node),
       position: rangeOf(use.node)[0],
-      messageId: memberMessage(use.module, entry),
+      messageId: memberMessage(use.module, use.member, entry),
       data: {
         api: `${use.module}.${use.member}`,
         anchor,
         module: use.module,
-        replacement: fate?.target ?? '',
+        replacement: replacementOf(use.module, use.member),
       },
     });
   }

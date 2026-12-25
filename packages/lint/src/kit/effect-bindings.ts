@@ -28,6 +28,8 @@ export interface EffectMember {
 
 const ROOT_SOURCE = 'effect';
 const SUBPATH_PREFIX = 'effect/';
+const TELEMETRY_ROOT = '@effect/opentelemetry';
+const TELEMETRY_MODULE = 'opentelemetry';
 
 function bindingOf(
   specifier: NodeRecord,
@@ -45,11 +47,21 @@ function bindingOf(
   return { local, module: subpath === '' ? '*' : subpath, source, shape };
 }
 
+function subpathOf(source: string): string | undefined {
+  if (source === ROOT_SOURCE) return '';
+  if (source.startsWith(SUBPATH_PREFIX)) return source.slice(SUBPATH_PREFIX.length);
+  if (source === TELEMETRY_ROOT) return TELEMETRY_MODULE;
+  if (source.startsWith(`${TELEMETRY_ROOT}/`)) {
+    return `${TELEMETRY_MODULE}/${source.slice(TELEMETRY_ROOT.length + 1)}`;
+  }
+  return undefined;
+}
+
 function importBindings(statement: NodeRecord): readonly EffectBinding[] {
   const source = nameOrValueOf(statement['source']);
   if (source === undefined) return [];
-  const subpath = source.startsWith(SUBPATH_PREFIX) ? source.slice(SUBPATH_PREFIX.length) : '';
-  if (source !== ROOT_SOURCE && subpath === '') return [];
+  const subpath = subpathOf(source);
+  if (subpath === undefined || (source !== ROOT_SOURCE && subpath === '')) return [];
   const found: EffectBinding[] = [];
   for (const specifier of nodesOf(statement['specifiers'])) {
     const local = nameOrValueOf(specifier['local']);
@@ -293,7 +305,9 @@ export function resolveEffectMember(
   const record = asRecord(node);
   if (record['type'] !== 'Identifier') return resolveQualified(record, bindings);
   const binding = resolveRoot(record, bindings);
-  if (binding?.shape !== 'named' || binding.source === ROOT_SOURCE) return undefined;
+  if (binding?.shape !== 'named' || binding.source === ROOT_SOURCE) {
+    return undefined;
+  }
   const parent = parentOf(record);
   if (
     parent?.['type'] === 'MemberExpression' &&
