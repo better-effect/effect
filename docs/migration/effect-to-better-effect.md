@@ -1136,7 +1136,7 @@ A deadlock or serialization failure declares `readonly transient = false`, becau
 
 Borrowed: a type-only name comes from import type (DL-166). Severity: error. Fix: Write a top-level `import type { Name }` statement; with ESLint, register the typescript-eslint plugin for `.ts` files.
 
-The flat configs apply it to `.ts` files. ESLint needs the typescript-eslint plugin registered for those files, and rslint runs the rule only when the config lists `plugins: ['@typescript-eslint']`. The oxlint presets use the built-in `typescript/consistent-type-imports`.
+The flat configs apply it to `.ts` files. ESLint needs the typescript-eslint plugin registered for those files. The oxlint presets use the built-in `typescript/consistent-type-imports`.
 
 ### rule-explicit-return-type
 
@@ -1388,7 +1388,7 @@ Factories return the dependency itself (G2). Severity: error. Fix: Use `fail` of
 
 ### rule-no-retry-if
 
-Failures are retried through `retryOnError`, values through `retryIf` (QG-12). The rule reads the types, so it runs only in ESLint with typescript-eslint and a project service; oxlint and rslint skip it. It renames the key only when the predicate accepts every error of the op and returns a boolean or a promise of one, and the options object writes `retryIf` once, has no `retryOnError`, and has no spread and no bracketed key that is not a string literal; otherwise it reports without a fix. A renamed string key keeps its quotes and brackets. Severity: error. Fix: Rename the key to `retryOnError`.
+Failures are retried through `retryOnError`, values through `retryIf` (QG-12). The rule reads the types, so it runs only in ESLint with typescript-eslint and a project service; oxlint skips it. It renames the key only when the predicate accepts every error of the op and returns a boolean or a promise of one, and the options object writes `retryIf` once, has no `retryOnError`, and has no spread and no bracketed key that is not a string literal; otherwise it reports without a fix. A renamed string key keeps its quotes and brackets. Severity: error. Fix: Rename the key to `retryOnError`.
 
 ### rule-no-shared-op-state
 

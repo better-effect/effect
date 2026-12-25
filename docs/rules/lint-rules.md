@@ -11,7 +11,6 @@ The test files of this repository also run eight `jest/*` rules on `@rstest/core
 ```sh
 eslint --max-warnings 0 .
 oxlint --max-warnings 0 .
-rslint --max-warnings 0 .
 ```
 
 ## Rules that warn at the repository root

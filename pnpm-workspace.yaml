@@ -13,7 +13,6 @@ catalog:
   '@nx/js': 24.0.6
   '@oxlint/plugins': 1.95.0
   '@rslib/core': 1.0.7
-  '@rslint/core': 0.10.1
   '@rstest/core': 0.12.6
   '@types/commonmark': 0.27.10
   commonmark: 0.31.2

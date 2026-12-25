@@ -2,7 +2,7 @@
   "name": "@better-effect/tools-lint-parity",
   "version": "0.1.0-alpha.0",
   "private": true,
-  "description": "The lint-parity gate: the three lint hosts agree on the shared fixtures.",
+  "description": "The lint-parity gate: ESLint and oxlint agree on the shared fixtures.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,

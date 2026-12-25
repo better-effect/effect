@@ -40,7 +40,6 @@
     "@nx/js": "catalog:",
     "@oxlint/plugins": "catalog:",
     "@rslib/core": "catalog:",
-    "@rslint/core": "catalog:",
     "@rstest/core": "catalog:",
     "@types/commonmark": "catalog:",
     "@types/node": "catalog:",
