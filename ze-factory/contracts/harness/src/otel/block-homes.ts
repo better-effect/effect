@@ -1,4 +1,3 @@
-import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isString } from '@better-effect/kernel/guards';
@@ -121,13 +120,6 @@ function removalProblem(
   return rewriteRefusal(name, { file, before: text, after, owned });
 }
 
-function writeTarget(setup: OtelSetup, file: string): string {
-  const { realPath } = setup.system;
-  const real = realPathOr(realPath, file);
-  const inFolder = path.join(realPathOr(realPath, path.dirname(file)), path.basename(file));
-  return real === inFolder ? file : real;
-}
-
 function savedTexts(known: SavedTexts, names: readonly string[]): readonly string[] {
   const defined = names.flatMap((each) => {
     const saved = known.get(each);
@@ -160,7 +152,7 @@ function removeFrom(
       setup.report.fail(problem);
       return;
     }
-    if (hasBlock(text)) await ctx.use(restoreText(setup, writeTarget(setup, file), after, what));
+    if (hasBlock(text)) await ctx.use(restoreText(setup, file, after, what));
     await ctx.use(forgetBlocks(setup, section, names));
   });
 }

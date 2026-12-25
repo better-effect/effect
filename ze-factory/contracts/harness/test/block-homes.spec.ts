@@ -175,8 +175,8 @@ describe('block homes: unit tests generated from this BDD description: Given tel
     const texts = wholeTexts(aliased, 'Kit', ['/link', '/real', '/link']);
     expect([...(texts?.keys() ?? [])]).toStrictEqual(['/link']);
     await run(removeBlocks(aliased, { ...REMOVAL, texts: texts ?? new Map() }));
-    expect(files.get('/real')).toBe('a = 1\nmine = 1\n');
-    expect(lines).toStrictEqual(['changed: removed Kit (/real)']);
+    expect(files.get('/link')).toBe('a = 1\nmine = 1\n');
+    expect(lines).toStrictEqual(['changed: removed Kit (/link)']);
     expect(await run(savedBlocks(setup, 'kit-block'))).toStrictEqual(ok(new Map()));
   });
 

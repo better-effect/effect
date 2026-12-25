@@ -1,4 +1,4 @@
-import { err, run } from '@better-effect/kernel';
+import { err, ok, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import {
   envSet,
@@ -32,7 +32,7 @@ function created(text: string | undefined): readonly string[] {
   return Object.keys(priorOf(parseLine(text ?? '{}'))['created'] ?? {});
 }
 
-describe('created files: unit tests generated from this BDD description: Given an enable that writes a settings file or a text file and a disable that gives it back, When the file was absent before the enable, was there with other content, or got other content after the enable, Then a file that the enable created is removed by the disable when nothing else is in it and its mark leaves the prior file (CRF-01), a file that existed is given back byte for byte and gets no mark (CRF-02), a file that got other content after the enable stays with that content and loses its mark (CRF-03), and the text helpers remove a created blank file, write a created file that is not blank, write a file that was not created, and fail on nothing when the file is already gone (CRF-04)', () => {
+describe('created files: unit tests generated from this BDD description: Given an enable that writes a settings file or a text file and a disable that gives it back, When the file was absent before the enable, was there with other content, or got other content after the enable, Then a file that the enable created is removed by the disable when nothing else is in it and its mark leaves the prior file (CRF-01), a file that existed is given back byte for byte and gets no mark (CRF-02), a file that got other content after the enable stays with that content and loses its mark (CRF-03), and the text helpers remove a created blank file, write a created file that is not blank, write a file that was not created, and fail on nothing when the file is already gone (CRF-04), and a created file that is a file link now is written and never removed (CRF-05)', () => {
   it('[CRF-01] a settings file that the enable created is removed by the disable and its mark is forgotten (valid)', async () => {
     const bed = memorySetup({});
     await run(mergeFile(bed.setup, FILE, set, 'env'));
@@ -98,5 +98,19 @@ describe('created files: unit tests generated from this BDD description: Given a
     const gone = memorySetup({});
     expect((await run(restoreText(gone.setup, TOML, '', 'removed block'))).kind).toBe('ok');
     expect([...gone.files.keys()]).toStrictEqual([TOML]);
+  });
+
+  it('[CRF-05] a created file that is a file link now is written and never removed, and its mark goes (valid, exceptional)', async () => {
+    const bed = memorySetup({});
+    await run(rememberAbsent(bed.setup, TOML));
+    await run(mergeFile(bed.setup, FILE, set, 'env'));
+    bed.files.set(TOML, 'block\n');
+    const realPath = (file: string) => ok(file.replace(/config\.toml$|settings\.json$/u, 'moved'));
+    const linked = { ...bed.setup, system: { ...bed.setup.system, realPath } };
+    await run(restoreText(linked, TOML, '', 'removed block'));
+    await run(mergeIfPresent(linked, FILE, unset, 'removed env'));
+    expect(bed.files.get(TOML)).toBe('\n');
+    expect(bed.files.get(FILE)).toBe('{}\n');
+    expect(created(bed.files.get(PRIOR))).toStrictEqual([]);
   });
 });

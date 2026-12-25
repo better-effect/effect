@@ -128,6 +128,10 @@ export function wasCreated(prior: Prior, file: string): boolean {
   return wasAbsent(prior, CREATED, file);
 }
 
+export function createdNames(prior: Prior): readonly string[] {
+  return Object.keys(prior[CREATED] ?? {});
+}
+
 export function forgetCreated(prior: Prior, file: string): void {
   const files = prior[CREATED];
   if (files === undefined) return;

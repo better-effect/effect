@@ -2,7 +2,8 @@ import path from 'node:path';
 import { ok, op, panic, yieldNow } from '@better-effect/kernel';
 import type { Op, SyncResult } from '@better-effect/kernel';
 import { SetupError } from './errors.ts';
-import { forgetCreated, markCreated, priorOf, wasCreated } from './setup-merges.ts';
+import { isFileLink, realPathOr } from './session-files.ts';
+import { createdNames, forgetCreated, markCreated, priorOf, wasCreated } from './setup-merges.ts';
 import type { Doc, Prior } from './setup-merges.ts';
 import { PRIVATE_FILE } from './target.ts';
 import type { Answer, FileState, OtelSetup, OtelTarget, SetupSystem } from './target.ts';
@@ -155,7 +156,7 @@ function mergeDoc(
     const changed = JSON.stringify(doc) !== docBefore;
     const created = settle(prior, file, text === undefined, unset, changed);
     if (JSON.stringify(prior) !== priorBefore) await ctx.use(writePrior(setup, prior));
-    if (created && Object.keys(doc).length === 0) {
+    if (created && Object.keys(doc).length === 0 && !isFileLink(system.realPath, file)) {
       await ctx.use(step(system.removePath(file)));
       setup.report.change(`${what} (${file})`);
       return;
@@ -198,6 +199,13 @@ export function rememberAbsent(setup: OtelSetup, file: string): Op<void, SetupEr
   });
 }
 
+function createdAs(system: SetupSystem, prior: Prior, file: string): readonly string[] {
+  const real = realPathOr(system.realPath, file);
+  return createdNames(prior).filter(
+    (name) => name === file || realPathOr(system.realPath, name) === real,
+  );
+}
+
 export function restoreText(
   setup: OtelSetup,
   file: string,
@@ -207,13 +215,18 @@ export function restoreText(
   return op<{ errors: SetupError }>('setup-otel-restore-text')(async (ctx) => {
     const { system } = setup;
     const prior = await ctx.use(readPrior(setup));
-    const created = wasCreated(prior, file);
-    if (created && trimmed(content) === '' && !fileIs(system.fileState(file), 'missing')) {
+    const names = createdAs(system, prior, file);
+    const removable =
+      names.length > 0 &&
+      trimmed(content) === '' &&
+      !fileIs(system.fileState(file), 'missing') &&
+      ![file, ...names].some((name) => isFileLink(system.realPath, name));
+    if (removable) {
       await ctx.use(step(system.removePath(file)));
       setup.report.change(`${what} (${file})`);
     } else await ctx.use(writeIfChanged(setup, file, content, what));
-    if (!created) return;
-    forgetCreated(prior, file);
+    if (names.length === 0) return;
+    for (const name of names) forgetCreated(prior, name);
     await ctx.use(writePrior(setup, prior));
   });
 }

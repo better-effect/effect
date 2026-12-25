@@ -1,10 +1,14 @@
 import {
+  chmodSync,
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -71,6 +75,18 @@ const WORDS: Readonly<Record<Outcome, string>> = Object.freeze({
   conflict: 'saved settings differ',
 });
 
+type Change = 'remove' | 'enable';
+
+const MODE_ROWS: readonly (readonly [string, Alias, Change])[] = Object.freeze([
+  ['OLK-28', 'none', 'remove'],
+  ['OLK-29', 'file', 'remove'],
+  ['OLK-30', 'folder', 'remove'],
+  ['OLK-31', 'none', 'enable'],
+  ['OLK-32', 'file', 'enable'],
+  ['OLK-33', 'folder', 'enable'],
+]);
+const PRIVATE = 0o600;
+
 const homes: string[] = [];
 
 function temp(): string {
@@ -91,7 +107,11 @@ function laid(home: string, alias: Alias, text: string): { real: string; link: s
   return { real, link };
 }
 
-function setupOf(home: string, lines: string[]): OtelSetup {
+function setupOf(
+  home: string,
+  lines: string[],
+  env: Readonly<Record<string, string>> = {},
+): OtelSetup {
   const base = path.join(home, 'base');
   return {
     paths: {
@@ -101,7 +121,7 @@ function setupOf(home: string, lines: string[]): OtelSetup {
       prior: path.join(base, 'prior.json'),
       searchPath: '',
     },
-    env: {},
+    env,
     report: new SetupReport((line) => {
       lines.push(line);
     }),
@@ -130,7 +150,7 @@ afterEach(() => {
   for (const home of homes.splice(0)) rmSync(home, { recursive: true, force: true });
 });
 
-describe('[setup-otel-links] unit tests generated from this BDD description: Given a Codex config with our block, a link to its folder, a link to the file or no link, its keys inside the markers or moved outside them, and one record, two equal records or two different records, When the telemetry is removed, Then an intact block leaves each file with its own saved settings and every link stays, a setting outside the markers keeps every file and record with a failure line, and two names of one file with different saved settings keep them with a failure line (OLK-01 to OLK-27)', () => {
+describe('[setup-otel-links] unit tests generated from this BDD description: Given a Codex config with our block, a link to its folder, a link to the file or no link, its keys inside the markers or moved outside them, and one record, two equal records or two different records, When the telemetry is removed, Then an intact block leaves each file with its own saved settings and every link stays, a setting outside the markers keeps every file and record with a failure line, and two names of one file with different saved settings keep them with a failure line (OLK-01 to OLK-27), and a remove or an enable keeps the mode 0600 of a plain file, a linked file and a file in a linked folder and keeps every link (OLK-28 to OLK-33), and a config that setup created is removed at its path, but stays as a link and an empty target after the person moved it behind a link, with no creation record left (OLK-34, OLK-35)', () => {
   for (const [id, alias, keys, records, outcome] of ROWS) {
     it(`[${id}] alias ${alias}, keys ${keys}, records ${records}: ${outcome} (${outcome === 'removed' ? 'valid' : 'invalid'})`, async () => {
       const home = temp();
@@ -160,6 +180,55 @@ describe('[setup-otel-links] unit tests generated from this BDD description: Giv
       expect(left).toStrictEqual({
         'codex-block': {},
       });
+    });
+  }
+
+  for (const [id, alias, change] of MODE_ROWS) {
+    it(`[${id}] alias ${alias}, ${change}: the mode 0600 and the links stay (valid)`, async () => {
+      const home = temp();
+      const files = laid(home, alias, change === 'remove' ? TEXTS.inside : MODEL);
+      const edited = alias === 'none' ? files.link : files.real;
+      chmodSync(edited, PRIVATE);
+      const lines: string[] = [];
+      const setup = setupOf(home, lines, { CODEX_HOME: path.dirname(files.link) });
+      if (change === 'remove') recorded(setup, files, 'one');
+      const action = change === 'remove' ? codexTarget.disable : codexTarget.enable;
+      expect((await run(action(setup))).kind).toBe('ok');
+      expect(setup.report.failed).toBe(false);
+      expect(statSync(edited).mode & 0o777).toBe(PRIVATE);
+      expect(lstatSync(path.dirname(files.link)).isSymbolicLink()).toBe(alias === 'folder');
+      expect(lstatSync(files.link).isSymbolicLink()).toBe(alias === 'file');
+      expect(readFileSync(edited, 'utf8').includes(START)).toBe(change === 'enable');
+    });
+  }
+
+  for (const [id, moved] of [
+    ['OLK-34', false],
+    ['OLK-35', true],
+  ] as const) {
+    it(`[${id}] a created config ${moved ? 'now behind a file link' : 'at its path'} leaves no creation record (valid, exceptional)`, async () => {
+      const home = temp();
+      const file = path.join(home, 'link', 'config.toml');
+      const real = path.join(home, 'real', 'config.toml');
+      mkdirSync(path.dirname(file));
+      mkdirSync(path.dirname(real));
+      const lines: string[] = [];
+      const setup = setupOf(home, lines, { CODEX_HOME: path.dirname(file) });
+      await run(codexTarget.enable(setup));
+      expect(readFileSync(setup.paths.prior, 'utf8')).toContain('"created"');
+      if (moved) {
+        renameSync(file, real);
+        symlinkSync(real, file);
+      }
+      expect((await run(codexTarget.disable(setup))).kind).toBe('ok');
+      expect(setup.report.failed).toBe(false);
+      expect(existsSync(file)).toBe(moved);
+      if (moved) {
+        expect(lstatSync(file).isSymbolicLink()).toBe(true);
+        expect(readFileSync(real, 'utf8').trim()).toBe('');
+      }
+      const left: unknown = JSON.parse(readFileSync(setup.paths.prior, 'utf8'));
+      expect(left).toStrictEqual({ 'codex-block': {} });
     });
   }
 });

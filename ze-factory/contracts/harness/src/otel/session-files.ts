@@ -1,4 +1,4 @@
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { homeOf, profileFolderOf } from '@better-effect/zf-model';
 import type { HarnessID } from '@better-effect/zf-model';
 import type { SyncResult } from '@better-effect/kernel';
@@ -29,6 +29,12 @@ export type RealPath = (target: string) => SyncResult<string, unknown>;
 export function realPathOr(realPath: RealPath, target: string): string {
   const found = realPath(target);
   return found.kind === 'ok' ? found.value : target;
+}
+
+export function isFileLink(realPath: RealPath, file: string): boolean {
+  const inFolder = join(realPathOr(realPath, dirname(file)), basename(file));
+  const real = realPathOr(realPath, file);
+  return real !== file && real !== inFolder;
 }
 
 export function uniqueByRealPath(
