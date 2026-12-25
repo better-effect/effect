@@ -41,6 +41,27 @@ const GOOD_TEXTS: readonly string[] = [
   "`op<{ errors: NotFound; deps: { db: Db } }>('loadUser')(async ({ deps }) => { … })`",
 ];
 
+const BRANCHING_TEXTS: readonly (readonly [string, string])[] = [
+  [
+    'validate',
+    "`const rs = await use(allSettled(items.map(check), { concurrency: 1 })); const errors = rs.flatMap((r) => (r.kind === 'failure' ? [r.error] : [])); if (errors.length) return fail(new Invalid({ errors })); return rs.flatMap((r) => (r.kind === 'ok' ? [r.value] : []))`",
+  ],
+  ['findFirst', '`for (const x of xs) if (await use(check(x))) return x; return undefined`'],
+  ['findFirstFilter', '`for (const x of xs) if (await use(check(x))) return x; return undefined`'],
+  [
+    'fromResult',
+    "`if (r.kind === 'ok') return r.value; if (r.kind === 'failure') return fail(r.error); return panic(causeOf(r))`",
+  ],
+  [
+    'matchEffect',
+    "`const r = await use(asResult(sub)); if (r.kind === 'ok') return use(onSuccess(r.value)); if (r.kind === 'failure') return use(onFailure(r.error)); return panic(causeOf(r))`",
+  ],
+];
+
+function manualMessage(member: string, text: string): string {
+  return `\`Effect.${member}\` has no automatic migration. Fix: Rewrite \`Effect.${member}\` by hand. Replacement: ${text}; see \`#not-yet-covered\``;
+}
+
 function diagnosticsOf(source: string) {
   return reportedDiagnostics('migrate-imports', migrateImportsRule, source, 'src/runtime.js');
 }
@@ -148,5 +169,18 @@ describe('the replacement of an unmapped member', () => {
 
     expect(named.length).toBeGreaterThan(0);
     expect(linkOnly).toStrictEqual([]);
+  });
+
+  it('[UMT-08] a replacement that branches reads the error of a failure only and returns on each path', () => {
+    const reported = BRANCHING_TEXTS.map(([member]) => [
+      member,
+      importMessages(["import { Effect } from 'effect';", `void Effect.${member};`].join('\n')),
+    ]);
+    const expected = BRANCHING_TEXTS.map(([member, text]) => [
+      member,
+      [manualMessage(member, text)],
+    ]);
+
+    expect(reported).toStrictEqual(expected);
   });
 });
