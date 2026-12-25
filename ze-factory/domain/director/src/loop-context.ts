@@ -23,12 +23,14 @@ import type {
   SerialLock,
   GhBudgetConfig,
   FollowUp,
+  OpMeter,
 } from '@better-effect/zf-model';
 import type {
   AttemptLedger,
   DirectorFiles,
   Exec,
   GitPort,
+  HeavyJobs,
   HeavyLanes,
   LaneGroup,
   Log,
@@ -38,6 +40,7 @@ import type {
   TelemetryLayout,
   TelemetryReader,
   GhTally,
+  WatchFile,
 } from '@better-effect/zf-ports';
 import type { HeavyQueue } from '@better-effect/zf-heavy-queue';
 import type { BaseStand } from '@better-effect/zf-worktrees';
@@ -48,6 +51,9 @@ import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { StateCell } from '@better-effect/zf-state';
 import type { WatchMemory } from './watch.ts';
 import { newAheadMemory } from './ahead-state.ts';
+import { newWake } from './wake.ts';
+import type { Wake } from './wake.ts';
+import type { ResultWatch } from './loop-results.ts';
 import { newGhNote } from './gh-note.ts';
 import type { GhNoteMemory } from './gh-note.ts';
 import type { AheadMemory } from './ahead-state.ts';
@@ -90,6 +96,7 @@ export interface LoopDeps {
   readonly exec: Exec;
   readonly files: DirectorFiles;
   readonly signals: SignalPort;
+  readonly watchFile?: WatchFile;
   readonly log: Log;
   readonly host: HostInfo;
   readonly env: Environment;
@@ -107,6 +114,7 @@ export interface LoopDeps {
   readonly board: (repository: string, trustedLogins: readonly string[]) => BoardSource;
   readonly attempts: AttemptLedgerOf;
   readonly lanes: (width: number, group: LaneGroup) => HeavyLanes;
+  readonly jobs?: HeavyJobs;
   readonly telemetry: TelemetryReaderOf;
   readonly token: () => Op<string, TrackerError>;
   readonly programFound?: (program: string) => Op<boolean>;
@@ -126,6 +134,7 @@ export interface DirectorEnd {
   readonly exit: ExitCode;
   readonly reason: EndReason;
   readonly lines: readonly string[];
+  readonly moveTo?: string;
 }
 
 export interface PendingChange {
@@ -144,17 +153,33 @@ export interface StartBeatMemory {
   task: Task<void, never> | undefined;
 }
 
+export interface SelfUpdateMemory {
+  dueAt: number | undefined;
+  refused: string | undefined;
+  moveTo: string | undefined;
+}
+
 export interface LoopMemory {
+  readonly wake: Wake;
+  readonly slotWakes: Set<string>;
+  readonly resultWatches: Map<string, ResultWatch>;
+  onResult: (slot: string) => void;
+  afterTask: (key: string, hadRun: boolean) => void;
+  freedInClaim: boolean;
   tasks: Map<string, Task<void, never>>;
   start: (key: string, step: Op<void, StateError>) => void;
   spawn: <A>(work: Op<A>) => Task<A, never>;
+  readonly meters: Map<string, OpMeter>;
   beats: Map<string, BeatHandle>;
   ended: Map<string, BeatEnd>;
   watch: Map<string, WatchMemory>;
+  readonly heldRuns: Set<string>;
   finishing: Set<string>;
   usageUnknown: Set<string>;
+  unmarkedEnds: Set<string>;
   endTranscript: Map<string, string>;
   follows: Map<string, FollowUp>;
+  begun: Map<string, { readonly followUp: FollowUp; readonly turn: number | undefined }>;
   defects: Map<string, number>;
   defected: Map<string, string>;
   readonly candidates: CandidateMemory;
@@ -165,6 +190,7 @@ export interface LoopMemory {
   signal: StopSignal;
   capDrainSince: number | undefined;
   selfDrainSince: number | undefined;
+  stopAskedAt?: number;
   fatal: string | undefined;
   fault: string | undefined;
   lastTry: Map<string, number>;
@@ -189,6 +215,7 @@ export interface LoopMemory {
   coreDownSince: number | undefined;
   silentSaid: boolean;
   releaseSaid: Set<string>;
+  releaseBy: Map<string, string>;
   finishRetry: Map<string, { readonly at: number; readonly wait: number }>;
   startCheckFailedAt: number | undefined;
   holdTask: Task<void, never> | undefined;
@@ -198,6 +225,7 @@ export interface LoopMemory {
   ledgerCounts: Map<string, number>;
   clockAt: { readonly wall: number; readonly mono: number } | undefined;
   selfUpdateSaid: boolean;
+  readonly selfUpdate: SelfUpdateMemory;
   baseCheckAt: number | undefined;
   laggingSince: number | undefined;
   startLinePending: boolean;
@@ -206,7 +234,10 @@ export interface LoopMemory {
   startedAt: number | undefined;
   timed: Set<string>;
   housekeepingFailedSaid: boolean;
-  tailsRecovered: boolean;
+  tailRecoveryAt: number | undefined;
+  recoveredAt: number | undefined;
+  resuming: boolean;
+  ending: boolean;
 }
 
 export interface LoopContext {
@@ -218,6 +249,7 @@ export interface LoopContext {
   readonly git: GitPort;
   readonly cell: StateCell;
   readonly knowledge: Knowledge;
+  readonly heavy?: HeavyQueue;
   readonly steps: Steps;
 }
 
@@ -230,17 +262,27 @@ export const NO_STOP: StopSignal = Object.freeze({
 
 export function newMemory(): LoopMemory {
   return {
+    wake: newWake(),
+    slotWakes: new Set(),
+    resultWatches: new Map(),
+    onResult: () => undefined,
+    afterTask: () => undefined,
+    freedInClaim: false,
     tasks: new Map(),
     start: () => undefined,
     spawn: () =>
       panic(new WiringFault({ message: 'the loop spawns no task before its first tick' })),
+    meters: new Map(),
     beats: new Map(),
     ended: new Map(),
     watch: new Map(),
+    heldRuns: new Set(),
     finishing: new Set(),
     usageUnknown: new Set(),
+    unmarkedEnds: new Set(),
     endTranscript: new Map(),
     follows: new Map(),
+    begun: new Map(),
     defects: new Map(),
     defected: new Map(),
     candidates: createCandidateMemory(),
@@ -281,6 +323,7 @@ export function newMemory(): LoopMemory {
     coreDownSince: undefined,
     silentSaid: false,
     releaseSaid: new Set(),
+    releaseBy: new Map(),
     finishRetry: new Map(),
     startCheckFailedAt: undefined,
     holdTask: undefined,
@@ -290,6 +333,7 @@ export function newMemory(): LoopMemory {
     ledgerCounts: new Map(),
     clockAt: undefined,
     selfUpdateSaid: false,
+    selfUpdate: { dueAt: undefined, refused: undefined, moveTo: undefined },
     baseCheckAt: undefined,
     laggingSince: undefined,
     startLinePending: false,
@@ -298,7 +342,10 @@ export function newMemory(): LoopMemory {
     startedAt: undefined,
     timed: new Set(),
     housekeepingFailedSaid: false,
-    tailsRecovered: false,
+    tailRecoveryAt: undefined,
+    recoveredAt: undefined,
+    resuming: false,
+    ending: false,
   };
 }
 

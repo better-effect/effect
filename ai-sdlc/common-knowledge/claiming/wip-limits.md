@@ -18,6 +18,17 @@
 - The pick tool keeps its own copy of the two values. A change of the limits file reaches the check of the runner before a held line, not the sort of the tool, until a later change makes the tool read the file.
 - A held line is a soft hold. It sorts after the lines that are not held, as the pick order says. It can still be taken when nothing else is free.
 
+## The limits of the runner
+
+- The runner has three more limits. They stand in the key `flow` of `ze-factory/config/ze-factory.json`. Only a person changes a value. A value of 0 turns a limit off.
+- `flow.maxOpenPrs` is the most open PRs of the whole repository. The count holds every open PR, also a draft and a PR with no issue. It also holds each claimed RED that has no PR yet.
+- At this limit the runner takes no line of plan, plan review or red on an issue with no open PR. This hold is hard: a slot with no other line waits.
+- At this limit the runner takes the other lines with the latest stage first.
+- `flow.softOpenPrs` is a soft hold. At this count the same lines come after all other lines. A slot can still take one when nothing else is free.
+- `flow.planBuffer` is the most approved plans that wait for RED. The count holds the issues in red with no open PR and no claim. At this limit the runner takes no new plan.
+- These limits never hold a line with an open PR, a line with the priority hotfix or P0, or the claim of the slot itself.
+- The limits bind only a runner. Work that a person or another agent starts by hand can open a PR above them.
+
 ## What counts
 
 - Count the open issues with the stage label of each counted stage: <action>tracker:list-issues-in-state</action>.

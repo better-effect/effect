@@ -24,6 +24,10 @@ import type {
 export const INVALID_CONCURRENCY_MESSAGE =
   "concurrency must be 'unbounded' or a positive safe integer";
 
+/**
+ * The default `concurrency` of `all` and `allSettled`: every op starts at once.
+ * @see https://better-effect.dev/api/core/DEFAULT_CONCURRENCY
+ */
 export const DEFAULT_CONCURRENCY = 'unbounded';
 
 type OpInput = Iterable<RunnableOp> | Readonly<Record<PropertyKey, RunnableOp>>;
@@ -294,10 +298,18 @@ async function runCollection(
   return outcome.kind === 'ok' ? outcome.value : outcome;
 }
 
+/**
+ * Runs a list or record of ops and returns the values in the same shape, or the first failure.
+ * @see https://better-effect.dev/api/core/all
+ */
 export function all<const T extends OpCollection>(
   ops: T,
   options?: AllOptions,
 ): NoInfer<Op<ValuesOf<T>, ErrorOf<MemberOf<T>>, DepsOfAll<T>>>;
+/**
+ * Runs the ops of an iterable and returns the values in input order, or the first failure.
+ * @see https://better-effect.dev/api/core/all
+ */
 export function all<A, E, R>(
   ops: Iterable<Op<A, E, R>>,
   options?: AllOptions,
@@ -308,10 +320,18 @@ export function all(ops: OpInput, options?: AllOptions): AnyOp {
     runCollection('all', ops, concurrency, deps, ctx);
 }
 
+/**
+ * Runs every op of a list or record and returns each success or failure in the same shape.
+ * @see https://better-effect.dev/api/core/allSettled
+ */
 export function allSettled<const T extends OpCollection>(
   ops: T,
   options?: AllOptions,
 ): NoInfer<Op<ResultsOf<T>, never, DepsOfAll<T>>>;
+/**
+ * Runs every op of an iterable and returns each success or failure in input order.
+ * @see https://better-effect.dev/api/core/allSettled
+ */
 export function allSettled<A, E, R>(
   ops: Iterable<Op<A, E, R>>,
   options?: AllOptions,
