@@ -36,7 +36,7 @@ import { sampleClaimed } from '@better-effect/zf-claims/testkit';
 import { newMemory } from '../src/loop-context.ts';
 import type { WiringContext } from '../src/loop-context.ts';
 import { heavyQueueOf } from '../src/loop-heavy.ts';
-import { prepareContextOf, requestContextOf } from '../src/wiring-deps.ts';
+import { prepareContextOf, requestContextOf, waitUnion } from '../src/wiring-deps.ts';
 import { testDeps } from './support/context.ts';
 import type { TestDeps } from './support/context.ts';
 
@@ -413,6 +413,56 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
     expect(groupsOf({ prepareWidth: 3 })).toStrictEqual(['long 2', 'short 4', 'prepare 3']);
     expect(groupsOf({ prepareWidth: 0 })).toStrictEqual(['long 2', 'short 4']);
     expect(groupsOf({})).toStrictEqual(['long 2', 'short 4']);
+  });
+
+  it('[ADWH-16] shortByCores asks the caller for a short lane of each core, and a host with no cores and no key keep the shortWidth (valid, invalid)', () => {
+    const base = testDeps();
+    const shortOf = (cores: number | undefined, byCores: boolean): number | undefined => {
+      const asked = new Map<LaneGroup, number>();
+      const lanes = (width: number, group: LaneGroup): HeavyLanes => {
+        asked.set(group, width);
+        return memoryLanes(width);
+      };
+      const widths = {
+        ...base.plan.config.heavyQueue,
+        shortWidth: 5,
+        ...(byCores ? { shortByCores: { loadPerCore: 1.5, minFreeMemoryPercent: 10 } } : {}),
+      };
+      const host = { ...base.deps.host, ...(cores === undefined ? {} : { cores }) };
+      heavyQueueOf({ ...base.plan.config, heavyQueue: widths }, { ...base.deps, lanes, host });
+      return asked.get('short');
+    };
+    expect(shortOf(16, true)).toBe(16);
+    expect(shortOf(2, true)).toBe(5);
+    expect(shortOf(undefined, true)).toBe(5);
+    expect(shortOf(16, false)).toBe(5);
+  });
+
+  it('[ADWH-17] with parallelRuns two commands of one answer run at the same time, and with no key one after the other (valid, invalid)', async () => {
+    for (const [parallelRuns, peak] of [
+      [true, 2],
+      [false, 1],
+    ] as const) {
+      const { c } = contextOf({ width: 2 });
+      const overlap = overlapExec();
+      const orderSpeed = { nextQuestionCacheMs: 0, upfrontScratch: true, parallelRuns };
+      const plan = { ...c.plan, config: { ...c.plan.config, orderSpeed } };
+      const wired = { ...c, plan, deps: { ...c.deps, exec: overlap.exec } };
+      const { exec } = requestContextOf(wired, SAMPLE_SLOT, { aborted: false });
+      const ask = async () => run(exec({ command: 'pnpm', args: ['nx'], timeout: 1000 }));
+      await Promise.all([ask(), ask()]);
+      expect(overlap.peak()).toBe(peak);
+    }
+  });
+
+  it('[ADWH-18] waits that overlap count once, and a wait inside a known one adds nothing (valid, exceptional)', () => {
+    const added = waitUnion();
+    expect(added(0, 10)).toBe(10);
+    expect(added(5, 15)).toBe(5);
+    expect(added(2, 8)).toBe(0);
+    expect(added(20, 30)).toBe(10);
+    expect(added(12, 25)).toBe(5);
+    expect(added(40, 40)).toBe(0);
   });
 
   it('[ADWH-09] the queue of the loop gives the gates of the config list their own lane group: a prepare job and a short gate start beside a running preflight at once (valid)', async () => {

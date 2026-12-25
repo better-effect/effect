@@ -77,7 +77,7 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
       );
       return id ?? ctx.fail(unreadable(`id of issue ${String(n)}`, true));
     });
-  const newestQuestion = newestQuestionOf(context, { api, read, pagedRows });
+  const newestQuestion = newestQuestionOf(context, { api, read, rows });
   const sweepLog: IssueTrackerPort['sweepLog'] = () =>
     op<{ errors: TrackerError }>('sweep-log')(async (ctx) => {
       const listed = trimmed(

@@ -2,9 +2,12 @@ import type { CloneCareConfig } from './clone-care-config.ts';
 import type { IntakeConfig } from './intake-config.ts';
 import type { JobsConfig } from './jobs-config.ts';
 import type { StartChecksConfig } from './start-checks-config.ts';
+import type { StartConfig } from './start-config.ts';
 import type { GhBudgetConfig } from './gh-budget-config.ts';
 import type { FlowConfig } from './flow-config.ts';
+import type { ChangeFeedConfig } from './change-feed-config.ts';
 import type { StallConfig } from './stall-config.ts';
+import type { PrLinesConfig } from './pr-lines-config.ts';
 import type { GithubConfig } from './github-config.ts';
 import { TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
@@ -28,7 +31,12 @@ import type { GateExecutorConfig } from './gate-executor-config.ts';
 import type { GateJudgeConfig } from './gate-judge-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
 import type { RoomPoolSetting } from './room-pool-config.ts';
+import type { ReadyBufferConfig } from './ready-buffer-config.ts';
 
+export interface ShortByCoresConfig {
+  readonly loadPerCore: number;
+  readonly minFreeMemoryPercent: number;
+}
 export interface HeavyQueueConfig {
   readonly width: number;
   readonly shortWidth: number;
@@ -38,6 +46,7 @@ export interface HeavyQueueConfig {
   readonly staggerSeconds: number;
   readonly followWindowSeconds?: number;
   readonly prepareWidth?: number;
+  readonly shortByCores?: ShortByCoresConfig;
 }
 export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
   width: 1,
@@ -139,6 +148,7 @@ export interface SessionTimes {
 }
 export interface TrackerTimes {
   readonly callSeconds: number;
+  readonly rereadLeftBlockers?: boolean;
 }
 export type SelfUpdateStop = 'resume' | 'drain';
 export interface BaseFollowConfig {
@@ -148,11 +158,15 @@ export interface BaseFollowConfig {
   readonly selfUpdateStop: SelfUpdateStop;
   readonly selfUpdateWaitMinutes: number;
   readonly selfUpdateDrainMinutes?: number;
+  readonly selfUpdateQuietMinutes?: number;
+  readonly selfUpdateMaxWaitMinutes?: number;
+  readonly hotReloadConfig?: boolean;
   readonly hotReload?: boolean;
   readonly hotReloadTeam?: boolean;
   readonly hotReloadWaitMinutes?: number;
 }
 export const DEFAULT_HOT_RELOAD_WAIT_MINUTES = 10;
+export const DEFAULT_MAX_WAIT_MINUTES = 60;
 export interface RunnerTuning {
   readonly breakers: BreakerConfig;
   readonly retention: RetentionConfig;
@@ -286,13 +300,17 @@ export interface DirectorConfig extends RunnerTuning {
   readonly jobs?: JobsConfig;
   readonly cloneCare?: CloneCareConfig;
   readonly startChecks?: StartChecksConfig;
+  readonly start?: StartConfig;
   readonly ghBudget?: GhBudgetConfig;
   readonly github?: GithubConfig;
   readonly prepareAhead?: PrepareAheadConfig;
   readonly roomPool?: RoomPoolSetting;
+  readonly readyBuffer?: ReadyBufferConfig;
   readonly orderSpeed?: OrderSpeedConfig;
   readonly flow?: FlowConfig;
+  readonly changeFeed?: ChangeFeedConfig;
   readonly stall?: StallConfig;
+  readonly prLines?: PrLinesConfig;
   readonly sessionChecks?: SessionChecksConfig;
   readonly trustedLogins: readonly string[];
   readonly preflight: Command;

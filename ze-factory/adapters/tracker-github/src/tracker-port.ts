@@ -4,6 +4,7 @@ import { DEFAULT_GH_BUDGET, TrackerError } from '@better-effect/zf-model';
 import type { ActsFor, Command, GhBudgetConfig } from '@better-effect/zf-model';
 import type {
   CallPriority,
+  ChangeFeedPort,
   CiRunsPort,
   Exec,
   GhRead,
@@ -11,6 +12,7 @@ import type {
   TrackerMethods,
   TrackerPort,
 } from '@better-effect/zf-ports';
+import { githubChanges } from './github-changes.ts';
 import { githubCiRuns } from './github-ci-runs.ts';
 import { githubClaimRefs } from './github-claim-refs.ts';
 import type { ClaimRefsContext, RemoteRefs } from './github-claim-refs.ts';
@@ -67,6 +69,11 @@ function trustOf(input: TrackerInput): AuthorTrust {
 function ciRunsOf(input: TrackerInput, run: GhRun): CiRunsPort {
   const low: GhRun = (args, options) => run(args, { ...options, priority: 'may' });
   return githubCiRuns({ run: low, repository: input.repository, trust: trustOf(input) });
+}
+
+function changesOf(input: TrackerInput, run: GhRun): ChangeFeedPort {
+  const first: GhRun = (args, options) => run(args, { ...options, priority: 'first' });
+  return githubChanges({ run: first, repository: input.repository, trust: trustOf(input) });
 }
 
 function editOf(input: TrackerInput, run: GhRun, held: HeldReader): TrackerMethods['editComment'] {
@@ -152,12 +159,15 @@ export function trackerPort(input: TrackerInput): TrackerPort {
   if (budget === undefined) {
     const plain = userSplit(input, runnerOf({ ...common, pause }), common);
     const held = heldReader(plain, input.repository, trustOf(input));
+    const heldItems = held.heldItems;
     const ciRuns = ciRunsOf(input, plain);
     const edit = editOf(input, plain, held);
+    const changes = changesOf(input, plain);
     return {
       ...methodsOf(input, plain, edit, { writer, room: roomOf({ ...common, pause }) }),
-      heldItems: held.heldItems,
+      heldItems,
       ciRuns,
+      changes,
       ...pausing,
     };
   }
@@ -190,6 +200,7 @@ export function trackerPort(input: TrackerInput): TrackerPort {
     first: viewOf('first'),
     budget: () => pace.budget(now()),
     ciRuns: ciRunsOf(input, run),
+    changes: changesOf(input, run),
     laneReport: () => lane.report(now()),
     ...(batchMsOf(input) > 0 ? { ghRead: ghReadOf(run) } : {}),
     heldItems: batchedItems(held.heldItems, batchMsOf(input)),

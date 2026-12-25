@@ -128,6 +128,7 @@ export {
   USAGE,
 } from './pick.ts';
 export type { Options, Outcome } from './pick.ts';
+export type { DetailsOptions } from './tracker.ts';
 export {
   boardClaimsKey,
   DEFAULT_REPOSITORY,

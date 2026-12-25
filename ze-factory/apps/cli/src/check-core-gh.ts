@@ -9,8 +9,17 @@ import type {
   SessionHost,
   SessionHostProfile,
 } from '@better-effect/zf-session-host-contract';
-import { checked, constant, firstLine, lateLine, lineOf, within } from './check-line.ts';
+import {
+  checked,
+  constant,
+  firstLine,
+  lateLine,
+  lineOf,
+  softenedLine,
+  within,
+} from './check-line.ts';
 import { pastRateLimit } from './check-rate-limit.ts';
+import type { GhRead } from './check-rate-limit.ts';
 import type { CheckLimit, CheckLine } from './check-line.ts';
 
 export const LOGIN_FIX = 'gh auth login';
@@ -79,7 +88,7 @@ function coreContract(core: SessionHost, host: HostWords, limit: CheckLimit): Op
   );
 }
 
-function ghLogin(tracker: GhDeps['tracker'], limit: CheckLimit): Op<CheckLine> {
+function ghLogin(tracker: GhDeps['tracker'], limit: CheckLimit): Op<GhRead> {
   const name = 'gh login';
   return pastRateLimit(
     { id: '3', name, fix: LOGIN_FIX, limit },
@@ -96,7 +105,7 @@ function ghWrite(
   login: string,
   repository: string,
   limit: CheckLimit,
-): Op<CheckLine> {
+): Op<GhRead> {
   const name = 'gh may write';
   const fix = `ask an owner of ${repository} for write access`;
   return pastRateLimit(
@@ -107,6 +116,13 @@ function ghWrite(
         : lineOf('4', name, 'FAIL', `${login} may not push to ${repository}`, fix),
     ),
   );
+}
+
+function overOutage(read: GhRead, outage: GhOutage, goesOn: string): CheckLine {
+  const { line } = read;
+  if (!read.passing || !outage.bridged) return line;
+  if (outage.savedLogin === undefined) return { ...line, outage: true };
+  return softenedLine({ ...line, detail: `${line.detail}; ${goesOn}`, fix: undefined });
 }
 
 export function coreChain(
@@ -125,15 +141,36 @@ export function coreChain(
   });
 }
 
+export interface GhOutage {
+  readonly bridged: boolean;
+  readonly savedLogin: string | undefined;
+}
+
+export const SAVED_LOGIN_LIMIT_MS = 10_000;
+const NO_BRIDGE: GhOutage = Object.freeze({ bridged: false, savedLogin: undefined });
+
 export function ghChain(
   deps: GhDeps,
   repository: string,
-  limit: CheckLimit,
+  given: CheckLimit,
+  outage: GhOutage = NO_BRIDGE,
 ): Op<Chain<string | undefined>> {
   return op('gh-chain')(async (ctx) => {
-    const loginLine = await ctx.use(ghLogin(deps.tracker, limit));
-    if (loginLine.level !== 'OK') return { lines: [loginLine], value: undefined };
-    const write = await ctx.use(ghWrite(deps.tracker, loginLine.detail, repository, limit));
-    return { lines: [loginLine, write], value: loginLine.detail };
+    const saved = outage.bridged ? outage.savedLogin : undefined;
+    const limit =
+      saved === undefined ? given : { ms: Math.min(given.ms, SAVED_LOGIN_LIMIT_MS), retries: 0 };
+    const read = await ctx.use(ghLogin(deps.tracker, limit));
+    const loginLine = overOutage(
+      read,
+      outage,
+      `the start goes on with the saved login ${saved ?? ''}`,
+    );
+    const login = read.line.level === 'OK' ? read.line.detail : undefined;
+    const value = login ?? (read.passing ? saved : undefined);
+    if (value === undefined) return { lines: [loginLine], value };
+    if (read.limited === true) return { lines: [loginLine], value };
+    const write = await ctx.use(ghWrite(deps.tracker, value, repository, limit));
+    const writeLine = overOutage(write, outage, 'the start goes on, as the last start could write');
+    return { lines: [loginLine, writeLine], value };
   });
 }

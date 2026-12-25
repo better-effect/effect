@@ -154,14 +154,19 @@ function keptWhenRead(result: Result<unknown, unknown>): number {
   return result.kind === 'ok' ? Number.POSITIVE_INFINITY : 0;
 }
 
+export interface DetailsOptions {
+  readonly rereadLeftBlockers?: boolean;
+}
+
 export function trackerDetails(
   repository: string,
   cache: Cache,
   access: GhAccess,
   board: Board,
   trust: AuthorTrust,
+  options: DetailsOptions = {},
 ): Details {
-  const kept = accessOf(access).held === undefined ? '' : 'held-';
+  const shape = accessOf(access).held === undefined ? '' : 'held-';
   const updated = updatedTimes(board);
   const blockedBy = new Map(board.issues.map((issue) => [issue.number, issue.blockedBy]));
   const stamp = (item: number): string => updated.get(item) ?? '';
@@ -171,7 +176,7 @@ export function trackerDetails(
         rowsOf(
           read(
             cache,
-            `${repository}/comments-v2-${kept}${String(item)}-${stamp(item)}`,
+            `${repository}/comments-v2-${shape}${String(item)}-${stamp(item)}`,
             undefined,
             `repos/${repository}/issues/${String(item)}/comments?${PAGE}`,
             COMMENT_FIELDS,
@@ -189,23 +194,34 @@ export function trackerDetails(
   );
   const blockersKey = (issue: number): string =>
     `${repository}/blockers-${String(issue)}-${stamp(issue)}-${String(blockedBy.get(issue) ?? 0)}`;
+  const blockerRows = (
+    issue: number,
+    maxAge: number | undefined,
+  ): Op<readonly Blocker[], GhFailure> =>
+    map(
+      rowsOf(
+        read(
+          cache,
+          blockersKey(issue),
+          maxAge,
+          `repos/${repository}/issues/${String(issue)}/dependencies/blocked_by?${PAGE}`,
+          BLOCKER_FIELDS,
+          access,
+          false,
+          { item: issue, part: 'blockers' },
+        ),
+      ),
+      (found) => found.map(toBlocker),
+    );
+  const onBoard = new Map(board.issues.map((issue) => [issue.number, issue]));
+  const leftBoard = (blocker: Blocker): boolean => blocker.open && !onBoard.has(blocker.number);
   const blockersOf = memo(
     (issue: number): Op<readonly Blocker[], GhFailure> =>
-      map(
-        rowsOf(
-          read(
-            cache,
-            blockersKey(issue),
-            undefined,
-            `repos/${repository}/issues/${String(issue)}/dependencies/blocked_by?${PAGE}`,
-            BLOCKER_FIELDS,
-            access,
-            false,
-            { item: issue, part: 'blockers' },
-          ),
-        ),
-        (found) => found.map(toBlocker),
-      ),
+      op<{ errors: GhFailure }>('pick-blockers')(async (ctx) => {
+        const kept = await ctx.use(blockerRows(issue, undefined));
+        if (options.rereadLeftBlockers !== true || !kept.some(leftBoard)) return kept;
+        return await ctx.use(orValue(blockerRows(issue, BOARD_MAX_AGE), kept));
+      }),
     {
       key: (issue) => `${String(issue)}:${stamp(issue)}:${String(blockedBy.get(issue) ?? 0)}`,
       ttl: keptWhenRead,
@@ -234,7 +250,6 @@ export function trackerDetails(
       ),
     { key: (sha) => sha, ttl: keptWhenRead },
   );
-  const onBoard = new Map(board.issues.map((issue) => [issue.number, issue]));
   const current = (blocker: Blocker): Blocker => {
     const live = onBoard.get(blocker.number);
     return live === undefined

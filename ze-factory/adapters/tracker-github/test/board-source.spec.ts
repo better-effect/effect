@@ -1,9 +1,16 @@
 import { describe, expect, it } from '@rstest/core';
-import { err, ok, panic, run } from '@better-effect/kernel';
+import { err, ok, op, panic, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { PickError } from '@better-effect/tools-pick';
 import { TrackerError } from '@better-effect/zf-model';
-import type { Board, Cache, Details, GhAccess, GhFailure } from '@better-effect/tools-pick';
+import type {
+  Board,
+  Cache,
+  Details,
+  DetailsOptions,
+  GhAccess,
+  GhFailure,
+} from '@better-effect/tools-pick';
 import { boardAccess, pickBoardSource } from '../src/board-source.ts';
 import type { BoardClient } from '../src/board-source.ts';
 import { sampleIssue } from '@better-effect/zf-testkit';
@@ -26,6 +33,7 @@ interface Seen {
   readonly loads: { readonly repository: string; readonly now: number; readonly token: GhAccess }[];
   readonly details: string[];
   readonly trusts: (readonly string[])[];
+  readonly options: (DetailsOptions | undefined)[];
   authReads: number;
   opened: number;
 }
@@ -34,7 +42,7 @@ function clientOf(patch: {
   readonly auth?: () => Op<string, GhFailure>;
   readonly load?: () => Op<Board, GhFailure>;
 }): { readonly client: BoardClient; readonly seen: Seen } {
-  const seen: Seen = { loads: [], details: [], trusts: [], authReads: 0, opened: 0 };
+  const seen: Seen = { loads: [], details: [], trusts: [], options: [], authReads: 0, opened: 0 };
   const client: BoardClient = {
     readAuth:
       patch.auth ??
@@ -51,7 +59,8 @@ function clientOf(patch: {
       seen.trusts.push(trust.trustedLogins);
       return patch.load?.() ?? (async () => Promise.resolve(ok(BOARD)));
     },
-    details: (repository, _cache, _token, _board, trust) => {
+    details: (repository, _cache, _token, _board, trust, options) => {
+      seen.options.push(options);
       seen.details.push(repository);
       seen.trusts.push(trust.trustedLogins);
       return DETAILS;
@@ -60,7 +69,7 @@ function clientOf(patch: {
   return { client, seen };
 }
 
-describe('board source: unit tests generated from this BDD description: Given a GitHub token and the gh client of pick, When the board is read for a repository, Then the source loads the board with the token and a cache, gives the details and the load counts, keeps the token and the cache for the next read, and fails with the failure of the client instead of a board', () => {
+describe('board source: unit tests generated from this BDD description: Given a GitHub token and the gh client of pick, When the board is read for a repository, Then the source loads the board with the token and a cache, gives the details and the load counts, keeps the token and the cache for the next read, and fails with the failure of the client instead of a board; When the caller takes an older board, Then the reads of the board accept that age and a read with no age limit keeps it (BSR-20, BSR-21)', () => {
   it('[BSR-01] reads the board with the token of the environment and gives the details and the load counts (valid)', async () => {
     const { client, seen } = clientOf({});
     const source = pickBoardSource(
@@ -175,7 +184,56 @@ describe('board source: unit tests generated from this BDD description: Given a 
     ]);
   });
 
-  it('[BSR-20] a named login is asked for its token at each read, and the bot of the config reaches the trust (valid)', async () => {
+  const agesFor = async (ask?: { readonly maxAgeMs?: number }): Promise<unknown[]> => {
+    const ages: unknown[] = [];
+    const { client } = clientOf({});
+    const cache: Cache = {
+      remember: (_key, maxAge) => {
+        ages.push(maxAge);
+        return async () => Promise.resolve(ok(''));
+      },
+      stats: () => STATS,
+    };
+    const source = pickBoardSource(
+      { repository: REPOSITORY, env: {}, trustedLogins: [] },
+      {
+        ...client,
+        openCache: () => cache,
+        loadBoard: (_repository, _now, given) =>
+          op<{ errors: GhFailure }>('aged-board')(async (ctx) => {
+            await ctx.use(given.remember('a', 120_000, () => async () => Promise.resolve(ok(''))));
+            await ctx.use(
+              given.remember('b', undefined, () => async () => Promise.resolve(ok(''))),
+            );
+            return BOARD;
+          }),
+      },
+    );
+    await run(source.board(NOW, ask));
+    return ages;
+  };
+
+  it('[BSR-24] an older board is taken up to the asked age, and never a shorter one than the normal (valid, invalid)', async () => {
+    expect(await agesFor({ maxAgeMs: 900_000 })).toStrictEqual([900_000, undefined]);
+    expect(await agesFor({ maxAgeMs: 5 })).toStrictEqual([120_000, undefined]);
+  });
+
+  it('[BSR-25] a read with no asked age keeps the normal age (exceptional)', async () => {
+    expect(await agesFor()).toStrictEqual([120_000, undefined]);
+    expect(await agesFor({})).toStrictEqual([120_000, undefined]);
+  });
+
+  it('[BSR-26] the read options of the input reach the details, and an input without them passes none (valid)', async () => {
+    const { client, seen } = clientOf({});
+    const base = { repository: REPOSITORY, env: { GH_TOKEN: 'abc' }, trustedLogins: [] };
+    await run(
+      pickBoardSource({ ...base, details: { rereadLeftBlockers: true } }, client).board(NOW),
+    );
+    await run(pickBoardSource(base, client).board(NOW));
+    expect(seen.options).toStrictEqual([{ rereadLeftBlockers: true }, undefined]);
+  });
+
+  it('[BSR-27] a named login is asked for its token at each read, and the bot of the config reaches the trust (valid)', async () => {
     const { client, seen } = clientOf({});
     const tokens = ['one', 'two'];
     const actsFor = { 'runner-app[bot]': 'octo' };

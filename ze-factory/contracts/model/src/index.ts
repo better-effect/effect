@@ -75,6 +75,15 @@ export {
 export type { RoomPoolConfig, RoomPoolSetting } from './room-pool-config.ts';
 export { AUTO_SIZE, poolSizeOf } from './pool-size.ts';
 export type { PoolSize } from './pool-size.ts';
+export { DEFAULT_START } from './start-config.ts';
+export type { StartConfig } from './start-config.ts';
+export {
+  DEFAULT_READY_BUFFER,
+  READY_AGE_MIN,
+  READY_EVERY_MIN,
+  READY_PARALLEL_MIN,
+} from './ready-buffer-config.ts';
+export type { ReadyBufferConfig } from './ready-buffer-config.ts';
 export type {
   BaseFollowConfig,
   SelfUpdateStop,
@@ -86,6 +95,7 @@ export type {
   GitExtras,
   GitTimes,
   HeavyQueueConfig,
+  ShortByCoresConfig,
   PermissionPromptsConfig,
   RetentionConfig,
   RunnerTuning,
@@ -130,8 +140,12 @@ export type {
 } from './session-check.ts';
 export { DEFAULT_FLOW } from './flow-config.ts';
 export type { FlowConfig } from './flow-config.ts';
+export { DEFAULT_CHANGE_FEED } from './change-feed-config.ts';
+export type { ChangeFeedConfig } from './change-feed-config.ts';
 export { DEFAULT_STALL, DEFAULT_UNBLOCK } from './stall-config.ts';
 export type { StallConfig, UnblockConfig } from './stall-config.ts';
+export { DEFAULT_PR_LINES } from './pr-lines-config.ts';
+export type { PrLinesConfig } from './pr-lines-config.ts';
 export { DEFAULT_ORDER_SPEED } from './order-speed-config.ts';
 export type { OrderSpeedConfig } from './order-speed-config.ts';
 export { CREATES_MIN, DEFAULT_GH_BUDGET } from './gh-budget-config.ts';
@@ -215,6 +229,7 @@ export {
   DEFAULT_UNSTAFFED_MINUTES,
   DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_HOT_RELOAD_WAIT_MINUTES,
+  DEFAULT_MAX_WAIT_MINUTES,
   DEFAULT_PERMISSION_PROMPTS,
   DEFAULT_SANDBOX_WORK_ORDERS,
   DEFAULT_HEAVY_QUEUE,
@@ -242,6 +257,7 @@ export {
   HEAL_EVERY_MS,
   HEAVY_LANES_FOLDER,
   HOME_FILES,
+  HANDOVER_VARIABLE,
   HOME_VARIABLE,
   BAD_COMMIT_VARIABLE,
   CHILD_VARIABLE,

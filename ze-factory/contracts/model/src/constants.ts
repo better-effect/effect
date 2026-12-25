@@ -34,6 +34,8 @@ export const EXIT = Object.freeze({
   locked: 5,
   selfUpdate: 75,
   resume: 76,
+  outage: 77,
+  renew: 78,
   interrupted: 130,
 } as const);
 
@@ -67,6 +69,7 @@ export const HOME_VARIABLE = 'AGENT_DIRECTOR_HOME';
 export const CHILD_VARIABLE = 'AGENT_DIRECTOR_CHILD';
 export const RESTART_VARIABLE = 'AGENT_DIRECTOR_RESTART';
 export const BAD_COMMIT_VARIABLE = 'AGENT_DIRECTOR_BAD_COMMIT';
+export const HANDOVER_VARIABLE = 'AGENT_DIRECTOR_HANDOVER';
 export const STATE_VERSION = 4;
 export const HEAVY_LANES_FOLDER = '.better-effect/heavy-lanes';
 export const SLOT_VARIABLE = 'AGENT_DIRECTOR_SLOT';
@@ -88,6 +91,7 @@ export const HOME_FILES = Object.freeze({
   events: 'events.jsonl',
   stop: 'stop',
   resume: 'resume.json',
+  handover: 'supervisor.json',
   recovered: 'recovered.json',
   runsPrivate: 'runs-private',
   bodies: 'bodies',

@@ -56,6 +56,13 @@
   ],
   "attemptsFolder": "ai-sdlc-failures/attempts",
   "questionQueue": 730,
+  "readyBuffer": {
+    "size": 10,
+    "parallel": 4,
+    "trees": 3,
+    "everySeconds": 15,
+    "maxAgeMinutes": 20
+  },
   "roomPool": { "size": "auto", "everySeconds": 20, "maxAgeMinutes": 1440, "minFreeGb": 40 },
   "prepareAhead": {
     "count": 0,
@@ -65,6 +72,7 @@
     "minFreeGb": 40
   },
   "flow": { "maxOpenPrs": 0, "softOpenPrs": 0, "planBuffer": 0 },
+  "changeFeed": { "enabled": false, "everySeconds": 15, "maxAgeSeconds": 600 },
   "stall": {
     "afterMinutes": 10,
     "maxRuns": 2,
@@ -73,6 +81,7 @@
     "unblock": { "enabled": false, "perPass": 0 },
     "ownerWaits": 20
   },
+  "prLines": { "everyMinutes": 15 },
   "jobTasks": {
     "sweep": "ai-sdlc/tasks/run-a-sweep.md",
     "watch": "ai-sdlc/tasks/watch-the-team.md",
@@ -85,14 +94,8 @@
     "width": 3,
     "shortWidth": 5,
     "prepareWidth": 3,
-    "longGates": [
-      "preflight",
-      "red-proof",
-      "red-lint-types",
-      "lint-types",
-      "red-repository",
-      "api-report"
-    ],
+    "shortByCores": { "loadPerCore": 1.5, "minFreeMemoryPercent": 10 },
+    "longGates": ["preflight", "red-lint-types", "lint-types"],
     "slowWaitMinutes": 10,
     "loadLimit": 0,
     "staggerSeconds": 15,
@@ -207,8 +210,11 @@
   "sandboxWorkOrders": false,
   "permissionPrompts": { "graceSeconds": 0 },
   "orderSpeed": {
+    "nextQuestionWaitMs": 3000,
     "lazyRoomHarnesses": ["claude", "grok"],
-    "prepareSteps": { "code-review": [], "red-review": ["install", "build-lint"] }
+    "prepareSteps": { "code-review": [], "red-review": ["install", "build-lint"] },
+    "parallelRuns": true,
+    "requestSteps": ["install", "build-lint"]
   },
   "warmStart": { "enabled": true, "harnesses": ["claude", "grok"], "reviewTrees": true },
   "profiles": { "harnesses": [] },
@@ -233,6 +239,13 @@
     "mergeMainInRun": true
   },
   "cleanup": { "removeMerged": true },
+  "start": {
+    "claimFirst": true,
+    "boardMaxAgeMinutes": 15,
+    "savedLogin": true,
+    "renewSupervisor": true,
+    "healthyMinutes": 10
+  },
   "startChecks": {
     "limitSeconds": 60,
     "fetchSeconds": 180,
@@ -313,7 +326,7 @@
     "submitTries": 2,
     "submitWaitSeconds": 10
   },
-  "tracker": { "callSeconds": 60 },
+  "tracker": { "callSeconds": 60, "rereadLeftBlockers": true },
   "measureMinutes": 10,
   "base": {
     "follow": true,
@@ -322,8 +335,11 @@
     "selfUpdateStop": "resume",
     "selfUpdateWaitMinutes": 10,
     "selfUpdateDrainMinutes": 30,
+    "selfUpdateQuietMinutes": 10,
+    "selfUpdateMaxWaitMinutes": 30,
     "hotReload": false,
-    "hotReloadTeam": true
+    "hotReloadTeam": true,
+    "hotReloadConfig": true
   },
   "cloneCare": {
     "everyHours": 6,

@@ -1,5 +1,6 @@
 import type { Op } from '@better-effect/kernel';
 import type { TrackerError } from '@better-effect/zf-model';
+import type { ChangeFeedPort } from './change-feed.ts';
 import type { ClaimRefsPort } from './claim-refs-port.ts';
 import type { CiRunsPort } from './gate-executor.ts';
 import type { TrackerBudget, WriteLaneReport } from './gh-budget.ts';
@@ -21,6 +22,7 @@ export interface TrackerPacing {
   readonly may?: TrackerMethods;
   readonly first?: TrackerMethods;
   readonly shared?: TrackerMethods;
+  readonly watched?: TrackerMethods;
   readonly held?: TrackerMethods;
   readonly heldAt?: (issue: number) => number | undefined;
   readonly budget?: () => TrackerBudget | undefined;
@@ -35,6 +37,7 @@ export interface TrackerPacing {
   readonly pausedUntil?: () => PauseEnds;
   readonly pauseUntil?: (ends: PauseEnds) => void;
   readonly ciRuns?: CiRunsPort;
+  readonly changes?: ChangeFeedPort;
 }
 
 export type TrackerPort = TrackerMethods & TrackerPacing;
@@ -43,6 +46,7 @@ const PACING_KEYS: readonly string[] = Object.freeze([
   'may',
   'first',
   'shared',
+  'watched',
   'held',
   'heldAt',
   'budget',
@@ -54,6 +58,7 @@ const PACING_KEYS: readonly string[] = Object.freeze([
   'pausedUntil',
   'pauseUntil',
   'ciRuns',
+  'changes',
 ]);
 
 function sameShape<P extends object>(view: unknown, port: P): view is P {
@@ -77,6 +82,11 @@ export function mayOf<P extends object>(port: P): P {
 
 export function sharedOf<P extends object>(port: P): P {
   return viewOf(port, 'shared');
+}
+
+export function watchedOf<P extends object>(port: P): P {
+  const view = viewOf(port, 'watched');
+  return view === port ? sharedOf(port) : view;
 }
 
 type HeldAt = NonNullable<TrackerPacing['heldAt']>;

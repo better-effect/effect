@@ -17,6 +17,7 @@ import type {
   Board,
   Cache,
   Details,
+  DetailsOptions,
   GhAccess,
   GhFailure,
 } from '@better-effect/tools-pick';
@@ -39,6 +40,7 @@ export interface BoardClient {
     access: GhAccess,
     board: Board,
     trust: AuthorTrust,
+    options?: DetailsOptions,
   ) => Details;
 }
 
@@ -58,6 +60,7 @@ export interface BoardInput {
   readonly actsFor?: ActsFor;
   readonly token?: () => Op<string, TrackerError>;
   readonly tracker?: Pick<TrackerPacing, 'ghRead' | 'heldItems'>;
+  readonly details?: DetailsOptions;
 }
 
 function failureOf(error: TrackerError): GhFailure {
@@ -123,6 +126,20 @@ function tokenRead(input: BoardInput, client: BoardClient): Op<string, PickError
   return mapError(token(), (error) => new PickError({ message: error.message }));
 }
 
+function agedCache(cache: Cache, maxAgeMs: number | undefined): Cache {
+  if (maxAgeMs === undefined) return cache;
+  return {
+    ...cache,
+    remember: (key, maxAge, load, fresh) =>
+      cache.remember(
+        key,
+        maxAge === undefined ? undefined : Math.max(maxAge, maxAgeMs),
+        load,
+        fresh,
+      ),
+  };
+}
+
 export function pickBoardSource(
   input: BoardInput,
   client: BoardClient = GH_BOARD_CLIENT,
@@ -139,13 +156,15 @@ export function pickBoardSource(
     return token;
   });
   return {
-    board: (now) =>
+    board: (now, ask) =>
       op<{ errors: GhFailure }>('pick-board')(async (ctx) => {
         const current = shared ?? (await ctx.use(ownToken));
         cache ??= client.openCache();
         const open = cache;
         const loaded = await ctx.use(
-          asResult(client.loadBoard(input.repository, now, open, current, trust)),
+          asResult(
+            client.loadBoard(input.repository, now, agedCache(open, ask?.maxAgeMs), current, trust),
+          ),
         );
         if (loaded.kind === 'defect' || loaded.kind === 'aborted') return panic(causeOf(loaded));
         if (loaded.kind === 'failure') {
@@ -155,7 +174,7 @@ export function pickBoardSource(
         const board = loaded.value;
         return {
           board,
-          details: client.details(input.repository, open, current, board, trust),
+          details: client.details(input.repository, open, current, board, trust, input.details),
           loads: () => open.stats(),
         };
       }),

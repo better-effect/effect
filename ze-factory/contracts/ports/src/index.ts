@@ -1,3 +1,10 @@
+export type {
+  ChangeFeedPort,
+  EdgeEvent,
+  ItemChange,
+  ItemChanges,
+  ItemEvents,
+} from './change-feed.ts';
 export type { AttemptLedger } from './attempts-port.ts';
 export type { BoardRead, BoardSource } from './board.ts';
 export type { ClaimRefsPort } from './claim-refs-port.ts';
@@ -79,7 +86,7 @@ export {
   TRACKER_METHODS,
 } from './tracker-concerns.ts';
 export type { TrackerConcern } from './tracker-concerns.ts';
-export { heldAtOf, heldOf, mayOf, sharedOf } from './tracker.ts';
+export { heldAtOf, heldOf, mayOf, sharedOf, watchedOf } from './tracker.ts';
 export type { HeldItem, HeldItems, ItemsOptions } from './held-items.ts';
 export { flushTracker, freshComments, freshItem, prefetchItems } from './fresh-items.ts';
 export type { FreshItem } from './fresh-items.ts';

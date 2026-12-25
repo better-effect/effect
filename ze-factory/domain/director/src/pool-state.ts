@@ -39,6 +39,12 @@ export function poolPaths(memory: PoolMemory): ReadonlySet<string> {
   return new Set([...memory.entries.values()].map((entry) => entry.path));
 }
 
+export function spareRooms(memory: PoolMemory): number {
+  return [...memory.entries.values()].filter(
+    (entry) => entry.status === 'ready' && entry.note !== undefined,
+  ).length;
+}
+
 export function abortPool(memory: PoolMemory): void {
   for (const entry of memory.entries.values()) entry.flag.aborted = true;
 }

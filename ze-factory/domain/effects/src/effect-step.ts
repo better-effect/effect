@@ -77,6 +77,12 @@ function record(
           counters: { ...state.counters, prsOpened: state.counters.prsOpened + 1 },
         })),
       );
+      d.log.event({
+        slot: i.slot,
+        runId: i.run.runId,
+        event: 'pr-opened',
+        detail: { pull: receipt.pull ?? null },
+      });
     }
   });
 }

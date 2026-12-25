@@ -5,6 +5,7 @@ export type ChangeKind = 'code' | 'config' | 'pages';
 
 export const START_KEYS: readonly (keyof DirectorConfig)[] = Object.freeze([
   'attemptsFolder',
+  'changeFeed',
   'detachedJobs',
   'earlierScratchFolders',
   'finish',
@@ -23,10 +24,41 @@ export const START_KEYS: readonly (keyof DirectorConfig)[] = Object.freeze([
   'scratchFolder',
   'selfPaths',
   'sessionChecks',
+  'start',
   'telemetryCheck',
+  'tracker',
   'trustedLogins',
   'worktreesFolder',
 ]);
+
+export const IN_PLACE_KEYS: readonly (keyof DirectorConfig)[] = Object.freeze([
+  'base',
+  'breakers',
+  'claimWalk',
+  'cleanup',
+  'cloneCare',
+  'decide',
+  'disk',
+  'faults',
+  'finishTail',
+  'flow',
+  'gates',
+  'intake',
+  'measureMinutes',
+  'orderSpeed',
+  'permissionPrompts',
+  'prepareAhead',
+  'questionQueue',
+  'roomPool',
+  'start',
+  'startChecks',
+  'warmStart',
+]);
+
+export function outOfPlaceKeysIn(keys: readonly string[]): readonly string[] {
+  const inPlace: readonly string[] = IN_PLACE_KEYS;
+  return keys.filter((key) => !inPlace.includes(key));
+}
 
 export function pagesOf(config: DirectorConfig): readonly string[] {
   return [
