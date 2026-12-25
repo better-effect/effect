@@ -272,6 +272,7 @@ export interface RunRecord {
   readonly progressMarks?: readonly string[];
   readonly inputRepeated?: boolean;
   readonly generateFailures?: readonly GenerateFailure[];
+  readonly mainMerge?: string;
   readonly pausedRounds: number;
   readonly dialogAnswers: number;
   readonly lastActivityAt: string | null;

@@ -54,10 +54,11 @@ function unblockIn(
 export function stallIn(root: unknown, problems: string[]): { readonly stall?: StallConfig } {
   const section = sectionRecordIn(root, KEY, problems);
   if (section === undefined) return {};
-  const whole = (key: 'afterMinutes' | 'maxRuns'): number =>
-    wholeOf(section, { name: KEY, key, min: 0 }, DEFAULT_STALL[key], problems);
+  const whole = (key: 'afterMinutes' | 'maxRuns' | 'ownerWaits'): number =>
+    wholeOf(section, { name: KEY, key, min: 0 }, DEFAULT_STALL[key] ?? 0, problems);
   const flag = (key: 'withoutLimit' | 'rootsFirst'): boolean =>
     flagOf(section, { name: KEY, key }, problems);
+  const ownerWaits = whole('ownerWaits');
   const has = (key: string): boolean => Object.hasOwn(section, key);
   return {
     stall: {
@@ -66,6 +67,7 @@ export function stallIn(root: unknown, problems: string[]): { readonly stall?: S
       ...(has('withoutLimit') ? { withoutLimit: flag('withoutLimit') } : {}),
       ...(has('rootsFirst') ? { rootsFirst: flag('rootsFirst') } : {}),
       ...unblockIn(section, problems),
+      ...(ownerWaits === 0 ? {} : { ownerWaits }),
     },
   };
 }

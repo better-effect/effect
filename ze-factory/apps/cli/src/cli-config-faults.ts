@@ -7,6 +7,7 @@ import { wholeIn } from './cli-config-tuning.ts';
 const KEY = 'faults';
 const WAITS_KEY = 'retryWaitsSeconds';
 const KEEP_KEY = 'keepMainOutputs';
+const MERGE_KEY = 'mergeMainInRun';
 const REPEAT_KEY = 'requeueUntilRepeat';
 
 function waitsIn(source: Record<string, unknown>, problems: string[]): readonly number[] {
@@ -42,6 +43,7 @@ function sectionOf(source: Record<string, unknown>, problems: string[]): FaultsC
     requeueSeconds: whole('requeueSeconds', 1),
     generateTries: whole('generateTries', 0),
     keepMainOutputs: flagIn(source, KEEP_KEY, problems),
+    mergeMainInRun: flagIn(source, MERGE_KEY, problems),
     ...(Object.hasOwn(source, REPEAT_KEY)
       ? { requeueUntilRepeat: flagIn(source, REPEAT_KEY, problems) }
       : {}),

@@ -70,7 +70,8 @@
     "maxRuns": 2,
     "withoutLimit": true,
     "rootsFirst": false,
-    "unblock": { "enabled": false, "perPass": 0 }
+    "unblock": { "enabled": false, "perPass": 0 },
+    "ownerWaits": 20
   },
   "jobTasks": {
     "sweep": "ai-sdlc/tasks/run-a-sweep.md",
@@ -211,8 +212,13 @@
   },
   "warmStart": { "enabled": true, "harnesses": ["claude", "grok"], "reviewTrees": true },
   "profiles": { "harnesses": [] },
-  "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true, "unstaffedMinutes": 30 },
-  "claimWalk": { "freshReads": 0, "queueWaitMinutes": 5 },
+  "decide": {
+    "excludedModels": ["haiku"],
+    "questionsToQuorum": true,
+    "unstaffedMinutes": 30,
+    "checkAsker": true
+  },
+  "claimWalk": { "freshReads": 0, "queueWaitMinutes": 5, "findPull": true },
   "finishTail": { "detach": true, "scratches": true },
   "finish": { "holdSlot": false, "poolSize": "auto" },
   "detachedJobs": { "enabled": true },
@@ -222,7 +228,8 @@
     "requeueSeconds": 60,
     "generateTries": 2,
     "requeueUntilRepeat": true,
-    "keepMainOutputs": true
+    "keepMainOutputs": true,
+    "mergeMainInRun": true
   },
   "cleanup": { "removeMerged": true },
   "startChecks": { "limitSeconds": 60, "fetchSeconds": 180, "telemetrySeconds": 90, "retries": 1 },

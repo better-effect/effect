@@ -1,5 +1,6 @@
 export { writeRoundFollowUp } from './follow-up-write.ts';
-export { refreshMainConflicts } from './main-conflict.ts';
+export { MAIN_CLEARED_CAUSE, MAIN_CONFLICT_PATH, refreshMainConflicts } from './main-conflict.ts';
+export { mergedTreePrepared } from './order-tree-build.ts';
 export { worktreeStamp } from './tree-stamp.ts';
 export { answerRequests } from './input-requests.ts';
 export type { PrepareContext } from './order-build.ts';

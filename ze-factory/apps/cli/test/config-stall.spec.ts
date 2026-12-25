@@ -9,7 +9,7 @@ function stallOf(patch: Record<string, unknown>): unknown {
   return found.kind === 'ok' ? found.value.stall : found.error.message;
 }
 
-describe('config key stall: unit tests generated from this BDD description: Given the text of a config file with or without the key stall, When the start decodes the config, Then a missing key has no field, an empty section gives 10 minutes and 0 runs, a whole number from 0 is kept, a wrong value is refused and named, the unblock block is off and takes 5 issues when it does not say more, and the file of the repository sets 10 minutes and 2 runs with withoutLimit on and with rootsFirst and unblock off', () => {
+describe('config key stall: unit tests generated from this BDD description: Given the text of a config file with or without the key stall, When the start decodes the config, Then a missing key has no field, an empty section gives 10 minutes and 0 runs, a whole number from 0 is kept, a wrong value is refused and named, the unblock block is off and takes 5 issues when it does not say more, and the file of the repository sets 10 minutes and 2 runs with withoutLimit on and with rootsFirst and unblock off, and with a list of 20 issues that wait for the owner', () => {
   it('[CSTL-01] a missing key has no field, an empty section gives 10 and 0, and a whole number from 0 is kept (valid)', () => {
     expect(stallOf({})).toBeUndefined();
     expect(stallOf({ stall: {} })).toStrictEqual({ afterMinutes: 10, maxRuns: 0 });
@@ -75,6 +75,18 @@ describe('config key stall: unit tests generated from this BDD description: Give
       withoutLimit: true,
       rootsFirst: false,
       unblock: { enabled: false, perPass: 0 },
+      ownerWaits: 20,
     });
+  });
+
+  it('[CSTL-06] ownerWaits is kept from 1, 0 leaves it out, and any other value is refused by name (valid, invalid)', () => {
+    const usual = { afterMinutes: 10, maxRuns: 0 };
+    expect(stallOf({ stall: { ownerWaits: 3 } })).toStrictEqual({ ...usual, ownerWaits: 3 });
+    expect(stallOf({ stall: { ownerWaits: 0 } })).toStrictEqual(usual);
+    for (const value of [-1, 1.5, '3', null]) {
+      expect(stallOf({ stall: { ownerWaits: value } })).toBe(
+        'the config file has no valid stall.ownerWaits',
+      );
+    }
   });
 });

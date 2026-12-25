@@ -223,6 +223,7 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
     unstaffedMinutes: c.plan.config.decide.unstaffedMinutes ?? DEFAULT_UNSTAFFED_MINUTES,
     ...flowPortsOf(c.plan.config),
     freshReads: c.plan.config.claimWalk?.freshReads ?? DEFAULT_CLAIM_WALK.freshReads,
+    findPull: c.plan.config.claimWalk?.findPull === true,
     mergeQueue: c.tracker,
     queueWaitMs: (c.plan.config.claimWalk?.queueWaitMinutes ?? 0) * 60_000,
     memory: candidates,

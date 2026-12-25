@@ -9,6 +9,7 @@ export interface StallConfig {
   readonly withoutLimit?: boolean;
   readonly rootsFirst?: boolean;
   readonly unblock?: UnblockConfig;
+  readonly ownerWaits?: number;
 }
 
 export const DEFAULT_UNBLOCK: UnblockConfig = Object.freeze({ enabled: false, perPass: 5 });

@@ -95,6 +95,16 @@ describe('event log schema: unit tests generated from this BDD description: Give
     expect(eventProblems({ ...pass, detail: {} })).toHaveLength(4);
   });
 
+  it('[EVL-09] a list of issues that wait for the owner is optional in a stall event and needed in its own event, and each row needs an issue, hours and a count (valid, invalid)', () => {
+    const detail = { ownerCount: 1, owner: [{ issue: 9, hours: 30, holds: 2 }] };
+    const line = { at: AT, v: EVENT_VERSION, event: 'owner-waits', detail };
+    expect(eventProblems(line)).toStrictEqual([]);
+    expect(eventProblems({ ...line, detail: {} })).toHaveLength(2);
+    expect(eventProblems({ ...line, detail: { ...detail, owner: [{ issue: 9 }] } })).toHaveLength(
+      2,
+    );
+  });
+
   it('[EVL-04] an unknown field, a bad name and a bad time are problems, and a value that is no object is told (invalid, exceptional)', () => {
     expect(eventProblems({ at: 'soon', event: 'Bad Name', extra: 1 })).toHaveLength(3);
     expect(eventProblems('text')).toStrictEqual(['#: expected type object']);

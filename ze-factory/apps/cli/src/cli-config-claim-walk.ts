@@ -1,4 +1,4 @@
-import { isNumber } from '@better-effect/kernel/guards';
+import { isBoolean, isNumber } from '@better-effect/kernel/guards';
 import { DEFAULT_CLAIM_WALK } from '@better-effect/zf-model';
 import type { ClaimWalkConfig } from '@better-effect/zf-model';
 import { sectionRecordIn } from './cli-config-section.ts';
@@ -18,6 +18,13 @@ function wholeFrom(
   return undefined;
 }
 
+function flagFrom(section: Record<string, unknown>, key: string, problems: string[]): boolean {
+  if (!Object.hasOwn(section, key)) return false;
+  const value = section[key];
+  if (!isBoolean(value)) problems.push(`${KEY}.${key}`);
+  return value === true;
+}
+
 export function claimWalkIn(
   root: unknown,
   problems: string[],
@@ -30,6 +37,7 @@ export function claimWalkIn(
     claimWalk: {
       freshReads: freshReads ?? DEFAULT_CLAIM_WALK.freshReads,
       ...(queueWaitMinutes === undefined ? {} : { queueWaitMinutes }),
+      ...(flagFrom(section, 'findPull', problems) ? { findPull: true } : {}),
     },
   };
 }

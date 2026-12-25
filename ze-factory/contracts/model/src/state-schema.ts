@@ -153,6 +153,7 @@ const RUN = Object.freeze(
       progressMarks: listOf(text()),
       inputRepeated: { type: 'boolean' },
       generateFailures: listOf(GENERATE_FAILURE),
+      mainMerge: text(),
       orderDigest: text(),
       plainOrderDigest: text(),
       proposal: record(
@@ -191,6 +192,7 @@ const RUN = Object.freeze(
       'progressMarks',
       'inputRepeated',
       'generateFailures',
+      'mainMerge',
       'proposal',
       'orderDigest',
       'plainOrderDigest',
