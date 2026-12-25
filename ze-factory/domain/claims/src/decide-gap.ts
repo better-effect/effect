@@ -88,7 +88,7 @@ function isDue(last: DecideSaid | undefined, next: DecideSaid, everyMs: number):
   return next.at - last.at >= (last.key === next.key ? everyMs : DECIDE_CHANGE_MS);
 }
 
-function teamOf(ports: CandidatePorts): readonly Worker[] {
+export function teamOf(ports: CandidatePorts): readonly Worker[] {
   return ports.state
     .get()
     .slots.filter((slot) => slot.role === 'worker')

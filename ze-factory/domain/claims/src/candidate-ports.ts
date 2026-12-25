@@ -5,6 +5,7 @@ import type { VendorPolicy } from '@better-effect/zf-eligibility';
 import type {
   FlowConfig,
   Limits,
+  PrLinesConfig,
   SeatLine,
   SkipCode,
   StageViewsConfig,
@@ -33,6 +34,11 @@ export interface StallMemory {
     | undefined;
 }
 
+export interface PrLinesMemory {
+  at: number | undefined;
+  pulls: ReadonlyMap<number, string> | undefined;
+}
+
 export interface CandidateMemory {
   readonly deferrals: Map<number, Deferral>;
   readonly said: Set<string>;
@@ -53,6 +59,7 @@ export interface CandidateMemory {
   readonly mainHead: MainHeadMemory;
   readonly stall: StallMemory;
   readonly ownerWaits: OwnerWaitsMemory;
+  readonly prLines: PrLinesMemory;
 }
 
 export interface CandidatePorts extends PendingPorts {
@@ -70,6 +77,7 @@ export interface CandidatePorts extends PendingPorts {
   readonly flow?: FlowConfig;
   readonly stall?: StallConfig;
   readonly stageViews?: StageViewsConfig;
+  readonly prLines?: PrLinesConfig;
   readonly freshReads?: number;
   readonly findPull?: boolean;
   readonly mergeQueue?: Pick<MergeQueuePort, 'queueState'>;
@@ -103,5 +111,6 @@ export function createCandidateMemory(): CandidateMemory {
     mainHead: { at: 0, read: undefined },
     stall: { idleSince: undefined, said: undefined },
     ownerWaits: { said: undefined },
+    prLines: { at: undefined, pulls: undefined },
   };
 }

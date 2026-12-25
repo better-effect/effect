@@ -317,7 +317,9 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
               git,
               board: withLogin(
                 (repository, trustedLogins) =>
-                  pickBoardSource(boardInputOf(base, repository, trustedLogins, login)),
+                  pickBoardSource(
+                    boardInputOf(base, repository, trustedLogins, login, end.plan.config.tracker),
+                  ),
                 end.plan.login,
               ),
               token: login.token,

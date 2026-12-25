@@ -194,11 +194,16 @@ function flowPortsOf({
   flow,
   stall,
   stageViews,
-}: WiringContext['plan']['config']): Pick<CandidatePorts, 'flow' | 'stall' | 'stageViews'> {
+  prLines,
+}: WiringContext['plan']['config']): Pick<
+  CandidatePorts,
+  'flow' | 'stall' | 'stageViews' | 'prLines'
+> {
   return {
     ...(flow === undefined ? {} : { flow }),
     ...(stall === undefined ? {} : { stall }),
     ...(stageViews === undefined ? {} : { stageViews }),
+    ...(prLines === undefined ? {} : { prLines }),
   };
 }
 

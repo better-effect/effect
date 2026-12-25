@@ -144,6 +144,8 @@ export { DEFAULT_CHANGE_FEED } from './change-feed-config.ts';
 export type { ChangeFeedConfig } from './change-feed-config.ts';
 export { DEFAULT_STALL, DEFAULT_UNBLOCK } from './stall-config.ts';
 export type { StallConfig, UnblockConfig } from './stall-config.ts';
+export { DEFAULT_PR_LINES } from './pr-lines-config.ts';
+export type { PrLinesConfig } from './pr-lines-config.ts';
 export { DEFAULT_ORDER_SPEED } from './order-speed-config.ts';
 export type { OrderSpeedConfig } from './order-speed-config.ts';
 export { CREATES_MIN, DEFAULT_GH_BUDGET } from './gh-budget-config.ts';

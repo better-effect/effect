@@ -7,6 +7,7 @@ import type { GhBudgetConfig } from './gh-budget-config.ts';
 import type { FlowConfig } from './flow-config.ts';
 import type { ChangeFeedConfig } from './change-feed-config.ts';
 import type { StallConfig } from './stall-config.ts';
+import type { PrLinesConfig } from './pr-lines-config.ts';
 import type { GithubConfig } from './github-config.ts';
 import { TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
@@ -146,6 +147,7 @@ export interface SessionTimes {
 }
 export interface TrackerTimes {
   readonly callSeconds: number;
+  readonly rereadLeftBlockers?: boolean;
 }
 export type SelfUpdateStop = 'resume' | 'drain';
 export interface BaseFollowConfig {
@@ -306,6 +308,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly flow?: FlowConfig;
   readonly changeFeed?: ChangeFeedConfig;
   readonly stall?: StallConfig;
+  readonly prLines?: PrLinesConfig;
   readonly sessionChecks?: SessionChecksConfig;
   readonly trustedLogins: readonly string[];
   readonly preflight: Command;

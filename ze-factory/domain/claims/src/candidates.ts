@@ -13,6 +13,7 @@ import { flowStateOf } from './flow-cap.ts';
 import { noteDecideGap } from './decide-gap.ts';
 import { noteStall, watchRuns } from './flow-stall.ts';
 import { noteOwnerWaits } from './owner-waits.ts';
+import { notePrLines } from './pr-lines.ts';
 import { serveSlot, setPickTime } from './serve-slot.ts';
 import type { Shared } from './candidate-walk.ts';
 import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
@@ -246,6 +247,7 @@ function rebuildAfter(
     watchRuns(ports, shared.now);
     noteStall(ports, shared);
     noteOwnerWaits(ports, shared);
+    await ctx.use(notePrLines(ports, shared));
     await ctx.use(
       tick.claimed.length === 0
         ? rebuildStageViews(ports, shared.board, STAGE_REBUILD_LIMIT_MS, rebuildCapOf(ports))

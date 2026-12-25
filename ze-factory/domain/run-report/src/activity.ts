@@ -26,6 +26,7 @@ import type { Span } from './spans.ts';
 import { groupBy, medianOf, sumOf } from './stats.ts';
 import { ownerListOf } from './owner-list.ts';
 import { stallsOf } from './why-idle.ts';
+import { newWorkFirst, prFlowOf } from './pr-flow.ts';
 
 const MINUTE_MS = 60_000;
 const QUIET_MS = 900_000;
@@ -196,7 +197,11 @@ export function buildActivity(input: ActivityInput): Activity {
     },
     stalls: stallsOf(events, to).filter((stall) => stall.to > from),
     owner: ownerListOf(events),
+    prFlow: prFlowOf(inside, { from, to }),
     health: healthOf(shown, window, use.slotMs),
-    anomalies: anomaliesOf(shown, { events, runs, life, window }, limits),
+    anomalies: [
+      ...newWorkFirst(inside),
+      ...anomaliesOf(shown, { events, runs, life, window }, limits),
+    ],
   };
 }

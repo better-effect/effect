@@ -76,7 +76,7 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
         submitTries: 9,
         submitWaitSeconds: 600,
       },
-      tracker: { callSeconds: 45 },
+      tracker: { callSeconds: 45, rereadLeftBlockers: true },
       measureMinutes: 7,
       base: {
         follow: false,
@@ -98,7 +98,7 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     });
   });
 
-  it('[AD-CFT-03] the real config file decodes with no problem and differs from the defaults only in the count of the environment failures, which is off, the preflight hang time, the limit of the gate lint-types, the bound of the self update drain, the reload of the team without a restart and the direct start of git (valid)', () => {
+  it('[AD-CFT-03] the real config file decodes with no problem and differs from the defaults only in the count of the environment failures, which is off, the preflight hang time, the limit of the gate lint-types, the bound of the self update drain, the reload of the team without a restart, the direct start of git and the second read of a blocker list (valid)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind).toBe('ok');
@@ -122,6 +122,7 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
         hotReloadConfig: true,
       },
       git: { ...DEFAULT_TUNING.git, direct: true },
+      tracker: { ...DEFAULT_TUNING.tracker, rereadLeftBlockers: true },
     });
   });
 
@@ -278,9 +279,13 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
   });
 
   it('[AD-CFT-12] several wrong keys are all named in the order of the file (exceptional)', () => {
-    expect(problemOf({ measureMinutes: 0, tracker: { callSeconds: 0 }, disk: [] })).toBe(
-      invalidText('disk, tracker.callSeconds, measureMinutes'),
-    );
+    expect(
+      problemOf({
+        measureMinutes: 0,
+        tracker: { callSeconds: 0, rereadLeftBlockers: 1 },
+        disk: [],
+      }),
+    ).toBe(invalidText('disk, tracker.callSeconds, tracker.rereadLeftBlockers, measureMinutes'));
   });
 
   it('[AD-CFT-13] a section with only some keys keeps the default for each missing key (valid)', () => {

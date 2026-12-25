@@ -63,6 +63,7 @@ import { startChecksIn } from './cli-config-start-checks.ts';
 import { flowIn } from './cli-config-flow.ts';
 import { changeFeedIn } from './cli-config-change-feed.ts';
 import { stallIn } from './cli-config-stall.ts';
+import { prLinesIn } from './cli-config-pr-lines.ts';
 import { orderSpeedIn } from './cli-config-order-speed.ts';
 import { sessionChecksIn } from './cli-config-session-checks.ts';
 import { ghBudgetIn } from './cli-config-gh-budget.ts';
@@ -308,6 +309,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...flowIn(root, problems),
     ...changeFeedIn(root, problems),
     ...stallIn(root, problems),
+    ...prLinesIn(root, problems),
     ...sessionChecksIn(root, problems),
     ...ghBudgetIn(root, problems),
     ...githubIn(root, problems),

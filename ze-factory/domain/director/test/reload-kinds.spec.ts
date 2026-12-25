@@ -39,9 +39,9 @@ describe('kinds of a change: unit tests generated from this BDD description: Giv
   });
 
   it('[ADHK-04] only the keys that a start reads ask for a restart (invalid)', () => {
-    expect(startKeysIn(['disk', 'finish', 'heavyQueue', 'jobs', 'base', 'nonsense'])).toStrictEqual(
-      ['finish', 'heavyQueue', 'jobs'],
-    );
+    expect(
+      startKeysIn(['disk', 'finish', 'heavyQueue', 'jobs', 'base', 'tracker', 'nonsense']),
+    ).toStrictEqual(['finish', 'heavyQueue', 'jobs', 'tracker']);
   });
 
   it('[ADHK-05] the kept memory is made once for one loop and again for another loop (exceptional)', () => {
