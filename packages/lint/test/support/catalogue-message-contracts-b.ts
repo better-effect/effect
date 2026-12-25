@@ -30,7 +30,7 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
   'airlock-at-edges': {
     airlockOutsideEdge: [
       '`airlock(...)` or `airlockSync(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
-      'move the call into a file under `{{borders}}`, export the op or the function from there and import it where it is used',
+      'move the call into a file under `{{borders}}`, export the function that holds the call from there and import it where it is used',
     ],
     borderConfigUnreadable: [
       '`airlock(...)` or `airlockSync(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
