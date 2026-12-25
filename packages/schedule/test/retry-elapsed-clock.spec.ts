@@ -48,7 +48,10 @@ describe('schedule/retry elapsed time', () => {
       records.push(info);
       return 50;
     };
-    await run(retry(s.op, { times: 2, policy }), {}, { clock });
+    expect(await run(retry(s.op, { times: 2, policy }), {}, { clock })).toEqual({
+      kind: 'failure',
+      error: fail(3),
+    });
     expect(records.map((info) => info.elapsed)).toEqual([0, 50]);
   });
 
@@ -65,7 +68,10 @@ describe('schedule/retry elapsed time', () => {
         records.push(info);
         return 0;
       };
-      await run(retry(s.op, { times: 1, policy }));
+      expect(await run(retry(s.op, { times: 1, policy }))).toEqual({
+        kind: 'failure',
+        error: fail(2),
+      });
       expect(records).toHaveLength(1);
       expect(records[0]?.elapsed).toBeGreaterThanOrEqual(0);
       expect(records[0]?.elapsed).toBeLessThanOrEqual(1000);

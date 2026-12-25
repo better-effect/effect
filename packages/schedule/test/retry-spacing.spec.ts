@@ -37,11 +37,17 @@ describe('schedule/retry delay or policy', () => {
 
   it('[RSO-02] [regression] a delay alone and a policy alone are accepted', async () => {
     const delayed = failing();
-    await run(retry(delayed.op, { times: 1, delay: 0 }));
+    expect(await run(retry(delayed.op, { times: 1, delay: 0 }))).toEqual({
+      kind: 'failure',
+      error: fail(1),
+    });
     expect(delayed.runs()).toBe(2);
 
     const planned = failing();
-    await run(retry(planned.op, { times: 1, policy: () => 0 }));
+    expect(await run(retry(planned.op, { times: 1, policy: () => 0 }))).toEqual({
+      kind: 'failure',
+      error: fail(1),
+    });
     expect(planned.runs()).toBe(2);
   });
 

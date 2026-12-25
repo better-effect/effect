@@ -57,15 +57,24 @@ describe('schedule/retry default count', () => {
 
   it('[RDC-03] [regression] the count or the policy ends the run, whichever comes first', async () => {
     const byPolicy = scripted(lateSuccess);
-    await run(retry(byPolicy.op, { policy: stopsAt(2) }));
+    expect(await run(retry(byPolicy.op, { policy: stopsAt(2) }))).toEqual({
+      kind: 'failure',
+      error: fail(2),
+    });
     expect(byPolicy.runs()).toBe(2);
 
     const byCount = scripted(lateSuccess);
-    await run(retry(byCount.op, { times: 6, policy: stopsAt(SUCCESS_AT) }));
+    expect(await run(retry(byCount.op, { times: 6, policy: stopsAt(SUCCESS_AT) }))).toEqual({
+      kind: 'failure',
+      error: fail(7),
+    });
     expect(byCount.runs()).toBe(7);
 
     const once = scripted(lateSuccess);
-    await run(retry(once.op, { times: 0, policy: stopsAt(SUCCESS_AT) }));
+    expect(await run(retry(once.op, { times: 0, policy: stopsAt(SUCCESS_AT) }))).toEqual({
+      kind: 'failure',
+      error: fail(1),
+    });
     expect(once.runs()).toBe(1);
   });
 
@@ -75,7 +84,7 @@ describe('schedule/retry default count', () => {
     const exported = Object.keys(await import('../src/index.ts'));
     expect(exported).not.toContain('DEFAULT_RETRY_POLICY');
     const s = scripted(lateSuccess);
-    await run(retry(s.op));
+    expect(await run(retry(s.op))).toEqual({ kind: 'failure', error: fail(4) });
     expect(s.runs()).toBe(DEFAULT_RETRY_TIMES + 1);
   });
 });
