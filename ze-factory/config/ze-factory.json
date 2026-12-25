@@ -104,7 +104,12 @@
     "width": 3,
     "shortWidth": 5,
     "prepareWidth": 5,
-    "shortByCores": { "loadPerCore": 1.5, "minFreeMemoryPercent": 10, "ownJobLanes": 12 },
+    "shortByCores": {
+      "loadPerCore": 1.5,
+      "minFreeMemoryPercent": 10,
+      "ownJobLanes": 12,
+      "widthEverySeconds": 15
+    },
     "longGates": ["preflight", "red-lint-types", "lint-types"],
     "slowWaitMinutes": 10,
     "loadLimit": 0,
@@ -139,17 +144,20 @@
   "gateLanes": [
     ["clean-room"],
     ["red-lint-types", "lint-types"],
-    ["red-proof", "red-repository", "vocabulary", "api-report"]
+    ["red-proof"],
+    ["red-repository", "vocabulary", "api-report"]
   ],
   "lintParts": { "beside": true, "alone": ["^apps/"] },
   "gateExecutor": {
     "kind": "ci",
-    "ciGates": ["lint-types", "red-lint-types"],
+    "ciGates": ["vocabulary", "lint-types", "red-lint-types", "red-repository", "api-report"],
     "workflow": ".github/workflows/runner-gates.yml",
     "reuseWorkflows": [".github/workflows/ci.yml"],
     "startSeconds": 90,
     "limitMinutes": 20,
-    "pollSeconds": 40
+    "pollSeconds": 40,
+    "readPriority": "must",
+    "shareReads": true
   },
   "sessionChecks": {
     "enabled": false,
@@ -242,8 +250,9 @@
     "checkAsker": true,
     "quorum": "top-models"
   },
-  "claimWalk": { "freshReads": 0, "queueWaitMinutes": 5, "findPull": true },
-  "claims": { "refsBy": "git" },
+  "claimWalk": { "freshReads": 0, "queueWaitMinutes": 5, "findPull": true, "warmWidth": 25 },
+  "claims": { "refsBy": "git", "createBy": "api" },
+  "github": { "client": "http", "writes": "http" },
   "finishTail": { "detach": true, "scratches": true },
   "finish": { "holdSlot": false, "poolSize": "auto", "carryFacts": true },
   "detachedJobs": { "enabled": true },

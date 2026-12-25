@@ -158,8 +158,9 @@ export type RetryOptions<A, E> = Spacing<E, A> & {
    * Number of extra tries after the first run, so at most `times + 1` runs (DL-33: decided,
    * like Effect; was ⚑ D-52 / Q-B-coreconc01-08).
    * Default 3 (⚑ Q-API-schedule-01: the number is proposed, not decided). A non-negative safe
-   * integer; anything else (including `Infinity`) throws `RangeError` when `retry(…)` is
-   * called: every retry is bounded (CC-06).
+   * integer or `Infinity`; anything else throws `RangeError` when `retry(…)` is called.
+   * `Infinity` is for migrated code (DL-463): `no-unbounded-retry` reports it outside
+   * `@deprecated` code (CC-06).
    */
   readonly times?: number;
   /** Failures that may be retried. A predicate that throws or rejects is a defect. */

@@ -217,6 +217,28 @@ export function reachesContextFail(
   return captured === false && (found === undefined || isOutside(found.node, fn));
 }
 
+function declaredErrors(builder: NodeRecord): unknown {
+  const [spec] = typeArgsOf(builder);
+  if (spec?.['type'] !== 'TSTypeLiteral') return undefined;
+  const errors = nodesOf(spec['members']).find(
+    (member) => isPlainMember(member) && nameOrValueOf(member['key']) === 'errors',
+  );
+  const annotation = errors?.['typeAnnotation'];
+  return isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
+}
+
+export function declaresFailure(context: Context, fn: NodeRecord, failure: NodeRecord): boolean {
+  const call = parentOf(fn);
+  const builder = call === undefined ? undefined : childOf(call, 'callee');
+  const name = identifierName(failure);
+  if (builder === undefined || name === undefined) return false;
+  if (!declaresName(declaredErrors(builder), name)) return false;
+  const [created, declared] = [failure, builder].map((node) =>
+    variableAt(scopeOf(context, node), name),
+  );
+  return created === declared;
+}
+
 interface ThrownClass {
   readonly callee: NodeRecord;
   readonly fn: NodeRecord;
