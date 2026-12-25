@@ -17,6 +17,7 @@ import type { DetachedJobsConfig } from './detached-jobs-config.ts';
 import type { ClaimWalkConfig } from './claim-walk-config.ts';
 import type { FinishPoolConfig } from './finish-pool-config.ts';
 import type { FinishTailConfig } from './finish-tail-config.ts';
+import type { GateExecutorConfig } from './gate-executor-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
 
 export interface HeavyQueueConfig {
@@ -276,6 +277,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly roomPrepareStages: readonly WorkState[];
   readonly frozenPaths: readonly string[];
   readonly localGates?: LocalGatesConfig;
+  readonly gateExecutor?: GateExecutorConfig;
   readonly generators?: readonly GeneratorConfig[];
   readonly gateReuse?: GateReuseConfig;
 }

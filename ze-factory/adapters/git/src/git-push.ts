@@ -16,6 +16,7 @@ const SHA_FORM = Object.freeze(/^[0-9a-f]{40}$/u);
 const BRANCH_FORM = Object.freeze(/^[A-Za-z0-9][A-Za-z0-9._/-]*$/u);
 const PROTECTED_BRANCHES: readonly string[] = Object.freeze(['main', 'master']);
 const ISSUE_BRANCH = Object.freeze(/^issue-[0-9]+$/u);
+const GATE_BRANCH = Object.freeze(/^zf-gates\/(?:red|green)\/issue-[0-9]+$/u);
 const AUTH_TEXTS: readonly string[] = Object.freeze([
   'Permission denied',
   'Authentication failed',
@@ -52,8 +53,27 @@ export function pushWord(text: string): string {
   return AUTH_TEXTS.some((word) => text.includes(word)) ? 'push-auth' : 'push-failed';
 }
 
+function pushable(branch: string, adopted: string | undefined): boolean {
+  return ISSUE_BRANCH.test(branch) || GATE_BRANCH.test(branch) || branch === adopted;
+}
+
+function tracked(input: PushInput, sha: string, branch: string): Op<void, GitError> {
+  return op<{ errors: GitError }>('git-push-tracking')(async (ctx) => {
+    const args = ['update-ref', `refs/remotes/origin/${branch}`, sha];
+    for (let attempt = 0; ; attempt += 1) {
+      const written = await ctx.use(asResult(input.out({ args, cwd: input.mainClone })));
+      if (written.kind === 'ok') return;
+      if (written.kind !== 'failure') return panic(causeOf(written));
+      if (attempt >= TRACKING_RETRIES) {
+        return ctx.fail(pushFailure(TRACKING_WORD, written.error.message));
+      }
+      await ctx.sleep(TRACKING_RETRY_WAIT_MS * (attempt + 1));
+    }
+  });
+}
+
 export function pushShaOf(input: PushInput): GitPort['pushSha'] {
-  const { mainClone, raw, out } = input;
+  const { mainClone, raw } = input;
   const invalid = (detail: string): GitError => pushFailure('push-input-invalid', detail);
   const checkInput = (sha: string, branch: string, adopted?: string): Op<void, GitError> =>
     op<{ errors: GitError }>('git-push-input')(async (ctx) => {
@@ -68,7 +88,7 @@ export function pushShaOf(input: PushInput): GitPort['pushSha'] {
       if (PROTECTED_BRANCHES.includes(branch) || branch === input.defaultBranch) {
         return ctx.fail(invalid('branch is the default branch'));
       }
-      if (!ISSUE_BRANCH.test(branch) && branch !== adopted) {
+      if (!pushable(branch, adopted)) {
         return ctx.fail(invalid('branch is neither an issue branch nor the adopted branch'));
       }
       const known = await ctx.use(
@@ -108,18 +128,6 @@ export function pushShaOf(input: PushInput): GitPort['pushSha'] {
         const text = `${pushed.value.stdout}\n${pushed.value.stderr}`;
         return ctx.fail(pushFailure(pushWord(text), pushed.value.stderr));
       }
-      for (let attempt = 0; ; attempt += 1) {
-        const tracked = await ctx.use(
-          asResult(
-            out({ args: ['update-ref', `refs/remotes/origin/${branch}`, sha], cwd: mainClone }),
-          ),
-        );
-        if (tracked.kind === 'ok') return;
-        if (tracked.kind !== 'failure') return panic(causeOf(tracked));
-        if (attempt >= TRACKING_RETRIES) {
-          return ctx.fail(pushFailure(TRACKING_WORD, tracked.error.message));
-        }
-        await ctx.sleep(TRACKING_RETRY_WAIT_MS * (attempt + 1));
-      }
+      if (!GATE_BRANCH.test(branch)) await ctx.use(tracked(input, sha, branch));
     });
 }

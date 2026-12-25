@@ -121,6 +121,13 @@ export { DEFAULT_FINISH_POOL, inFinishPool } from './finish-pool-config.ts';
 export type { FinishPoolConfig, SeatLine } from './finish-pool-config.ts';
 export { DEFAULT_GATE_REUSE, GATE_REUSE_KEYS, GATE_REUSE_UNITS } from './gate-reuse-config.ts';
 export type { GateReuseConfig, GateReuseKey } from './gate-reuse-config.ts';
+export {
+  CI_EXECUTOR_GATES,
+  DEFAULT_GATE_EXECUTOR,
+  GATE_EXECUTOR_KINDS,
+  GATE_POLL_MIN_SECONDS,
+} from './gate-executor-config.ts';
+export type { GateExecutorConfig, GateExecutorKind } from './gate-executor-config.ts';
 export { DEFAULT_FINISH_TAIL } from './finish-tail-config.ts';
 export type { FinishTailConfig } from './finish-tail-config.ts';
 export {

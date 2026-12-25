@@ -42,6 +42,7 @@ import { profilesIn } from './cli-config-profiles.ts';
 import { detachedJobsIn } from './cli-config-detached.ts';
 import { claimWalkIn } from './cli-config-claim-walk.ts';
 import { finishPoolIn } from './cli-config-finish.ts';
+import { gateExecutorIn } from './cli-config-gate-executor.ts';
 import { finishTailIn } from './cli-config-tail.ts';
 import { gateReuseIn } from './cli-config-gate-reuse.ts';
 import { generatorsIn } from './cli-config-generators.ts';
@@ -244,6 +245,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     selfPaths: list(root, 'selfPaths'),
     heavyQueue: heavyQueueOf(root, problems),
     ...localGatesOf(root, problems),
+    ...gateExecutorIn(root, problems),
     ...generatorsIn(root, problems),
     ...gateReuseIn(root, problems),
     healMainClone: healOf(root, problems),

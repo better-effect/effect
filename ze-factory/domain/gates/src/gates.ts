@@ -231,8 +231,8 @@ function settled(
   return undefined;
 }
 
-export function runGates(d: GateDeps, i: GateInput): Op<GateResult, StateError> {
-  return op<{ errors: StateError }>('run-gates')(async (ctx) => {
+function gateRounds(d: GateDeps, i: GateInput): Op<GateResult, StateError> {
+  return op<{ errors: StateError }>('gate-rounds')(async (ctx) => {
     const g: Gate = {
       d,
       i,
@@ -260,6 +260,16 @@ export function runGates(d: GateDeps, i: GateInput): Op<GateResult, StateError> 
     if (head.kind === 'failed')
       return { kind: 'failed', cause: runnerFaultCause(`git: ${head.error.message}`) };
     return movedAt(progress, head.value) ?? { kind: 'pass', head: head.value, notes };
+  });
+}
+
+export function runGates(d: GateDeps, i: GateInput): Op<GateResult, StateError> {
+  return op<{ errors: StateError }>('run-gates')(async (ctx) => {
+    const result = await ctx.use(gateRounds(d, i));
+    if (d.remote !== undefined) {
+      await ctx.use(d.remote.executor.close({ stage: i.state, issue: i.issue }));
+    }
+    return result;
   });
 }
 
