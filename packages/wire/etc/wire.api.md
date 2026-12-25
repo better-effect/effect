@@ -6,10 +6,11 @@
 
 import type { Op } from '@better-effect/core';
 
+// Warning: (ae-forgotten-export) The symbol "UnsatisfiedKeys" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "LiteralKeyMembers" needs to be exported by the entry point index.d.ts
+//
 // @public
-export type BadInputs<F> = {
-    [K in keyof F]: WiredDeps<F> extends InputOf<F[K]> ? never : K;
-}[keyof F];
+export type BadInputs<F> = UnsatisfiedKeys<F, WiredDeps<F>> | UnsatisfiedKeys<LiteralKeyMembers<F>, WiredDeps<F>>;
 
 // @public
 export type Factories<D, E = never> = {
