@@ -47,7 +47,7 @@ function benchOf(lane: WriteLane): Bench {
   return { clock, entries, turns, enter };
 }
 
-describe('write lane: unit tests generated from this BDD description: Given one lane for all writes to the tracker, When many writes ask to go at once, Then they go in their order with the gap between them, creates also stay below the budget of the rolling hour while other writes pass, a hold stops every write for the named time or for a time that doubles, a write never sleeps on a hold or on a full hour but is refused at once with its wait, the queue for the gap is at most a short time long, an aborted write leaves the queue, a write that the gate stops or that was never sent uses no place of the hour, and a step whose sequence ends with a create is refused while that create has no place', () => {
+describe('write lane: unit tests generated from this BDD description: Given one lane for all writes to the tracker, When many writes ask to go at once, Then they go in their order with the gap between them, creates also stay below the budget of the rolling hour while other writes pass, a hold stops every write for the named time or for a time that doubles, a write never sleeps on a hold or on a full hour but is refused at once with its wait, the queue for the gap is at most a short time long, an aborted write leaves the queue, a write that the gate stops or that was never sent uses no place of the hour, and a step whose sequence ends with a create is refused while that create has no place, and a write that was never sent also gives back its place in the gap and its count (WLN-14, WLN-15)', () => {
   it('[WLN-01] three writes that ask at once go in their order with the gap between them (valid)', async () => {
     const bench = benchOf(writeLane({ gapMs: 1000, createsPerHour: 0 }));
     const all = Promise.all([
@@ -224,5 +224,32 @@ describe('write lane: unit tests generated from this BDD description: Given one 
     expect(await first).toBe('go');
     await bench.clock.advance(1000);
     expect(await second).toBe(`refused:${String(HOUR_MS - 1000)}`);
+  });
+
+  it('[WLN-14] a write that was never sent gives back its gap and its count (exceptional)', async () => {
+    const lane = writeLane({ gapMs: 1000, createsPerHour: 0 });
+    const bench = benchOf(lane);
+    await bench.enter('a');
+    bench.turns.get('a')?.();
+    const next = bench.enter('b');
+    await bench.clock.advance(0);
+    expect(bench.entries.at(-1)).toStrictEqual({ name: 'b', at: 0 });
+    expect(await next).toBe('go');
+    expect(lane.report(0)).toMatchObject({ writes: 1, waited: 0 });
+  });
+
+  it('[WLN-15] a late give-back leaves the gap of a later write and the next report alone (invalid)', async () => {
+    const lane = writeLane({ gapMs: 1000, createsPerHour: 5 });
+    const bench = benchOf(lane);
+    await bench.enter('a', { creates: true });
+    await bench.clock.advance(1000);
+    await bench.enter('b');
+    expect(lane.report(1000)).toMatchObject({ writes: 2 });
+    bench.turns.get('a')?.();
+    const next = bench.enter('c');
+    await bench.clock.advance(1000);
+    expect(await next).toBe('go');
+    expect(bench.entries.at(-1)).toStrictEqual({ name: 'c', at: 2000 });
+    expect(lane.report(2000)).toMatchObject({ writes: 1, createsInHour: 0 });
   });
 });

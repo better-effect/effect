@@ -417,4 +417,4 @@ export type { Tried } from './try-op.ts';
 export { checkStateOf, knownCheckWord } from './check-state.ts';
 export type { CheckState } from './check-state.ts';
 export { environmentCountOf } from './environment-limit.ts';
-export { afterSent, isUnsent, partSentOf } from './unsent.ts';
+export { afterSent, isUnsent, partSentOf, postedSince } from './unsent.ts';
