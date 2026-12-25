@@ -52,6 +52,7 @@ export interface PrepareInput {
   readonly times?: PrepareTimes | undefined;
   readonly changed?: readonly string[] | undefined;
   readonly skip?: readonly string[] | undefined;
+  readonly steps?: readonly string[] | undefined;
 }
 export interface PrepareTimes {
   readonly stepMs: Readonly<Record<string, number>>;
@@ -63,6 +64,7 @@ const MINUTE_MS = 60_000;
 const INSTALL_KEY = 'install';
 const REPAIR_KEY = 'lockfile-only';
 const SYNC_KEY = 'nx-sync';
+const HOOKS_KEY = 'hooks';
 const NX_PROGRAM = 'nx';
 const UNTRACKED_MARK = '??';
 const PATHS_NAMED = 5;
@@ -85,7 +87,7 @@ function prepareSteps(): readonly PrepareStep[] {
       project: 'website',
       limitMs: 10 * MINUTE_MS,
     },
-    { key: 'hooks', args: ['run', 'prepare'], limitMs: 5 * MINUTE_MS },
+    { key: HOOKS_KEY, args: ['run', 'prepare'], limitMs: 5 * MINUTE_MS },
   ];
 }
 
@@ -121,6 +123,10 @@ function stepsOf(times: PrepareTimes | undefined): readonly PrepareStep[] {
     ...step,
     limitMs: times.stepMs[step.key] ?? step.limitMs,
   }));
+}
+
+function wantsStep(input: PrepareInput, key: string): boolean {
+  return input.steps?.includes(key) !== false;
 }
 
 function tryExec(exec: Exec, input: PrepareInput, step: PrepareStep): Op<Ran> {
@@ -336,7 +342,10 @@ function runSteps(
     const attempts = input.times?.attempts ?? PREPARE_ATTEMPTS;
     const waitsMs = input.times?.waitsMs ?? PREPARE_WAITS_MS;
     const done = await ctx.use(doneStepsOf(files, input));
-    for (const [at, step] of stepsOf(input.times).entries()) {
+    const wanted = [...stepsOf(input.times).entries()].filter(([, step]) =>
+      wantsStep(input, step.key),
+    );
+    for (const [at, step] of wanted) {
       const log = `${input.runDir}/logs/prepare-${String(at + 1)}.log`;
       logs.push(log);
       const spared = sparedWhy(input, done, step);
@@ -369,8 +378,8 @@ function afterSteps(
   const { before, logs, repairs } = done;
   return op('prepare-after-steps')(async (ctx) => {
     const last = logs.at(-1) ?? '';
-    const hook = await ctx.use(hookThere(files, `${input.worktree}/${HOOK_FILE}`));
-    if (!hook) {
+    const wanted = wantsStep(input, HOOKS_KEY);
+    if (wanted && !(await ctx.use(hookThere(files, `${input.worktree}/${HOOK_FILE}`)))) {
       return {
         kind: 'failed',
         cause: `prepare-failed: ${PREPARE_COMMAND} run prepare (no ${HOOK_FILE})`,
@@ -393,6 +402,7 @@ export function prepareWorktree(
   input: PrepareInput,
 ): Op<PrepareOutcome> {
   return op('prepare-worktree')(async (ctx) => {
+    if (input.steps?.length === 0) return { kind: 'ready', logs: [] };
     const before =
       input.git === undefined ? undefined : await ctx.use(trackedOf(input.git, input.worktree));
     if (before?.ok === false) {

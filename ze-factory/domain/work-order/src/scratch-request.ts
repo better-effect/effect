@@ -20,6 +20,7 @@ import type { RunFiles } from '@better-effect/zf-state';
 import { RUNNER_FILE_MAX } from './result-files.ts';
 import type { PoolNote, ScratchBase } from '@better-effect/zf-worktrees';
 import { readyStepsOf } from './room-steps.ts';
+import { scratchStepsOf } from './prepare-steps.ts';
 
 export type ScratchRequest = Extract<InputRequest, { kind: 'scratch-worktree' }>;
 export type ScratchContext = Pick<
@@ -294,6 +295,7 @@ function preparedScratch(
               signal: context.signal,
               times: context.prepare,
               skip: await ctx.use(readyStepsOf(context, { room, head: at })),
+              steps: scratchStepsOf(context.orderSpeed, target.state),
             }),
           );
     if (prepared?.kind === 'stopped') return { info: undefined, failed: [], stopped: true };

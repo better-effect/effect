@@ -15,6 +15,7 @@ import {
 } from '@better-effect/zf-worktrees';
 import type { AsidePrune } from '@better-effect/zf-worktrees';
 import { cloneCareOf } from './clone-care.ts';
+import type { CloneCareMemory } from './clone-care.ts';
 import { dailyChecksStepOf } from './daily-checks.ts';
 import { liveRunDirs, removeOldRunFolders } from './housekeeping-runs.ts';
 import type { Log } from '@better-effect/zf-ports';
@@ -42,6 +43,8 @@ const dailyMemoryFor = Object.freeze(keptFor((): DailyMemory => ({ versions: und
 const housekeepingMemoryFor = Object.freeze(
   keptFor((): HousekeepingMemory => ({ fullAt: undefined })),
 );
+
+const cloneCareMemoryFor = Object.freeze(keptFor((): CloneCareMemory => ({ dueAt: undefined })));
 
 const MARK_FILE = 'run-id';
 
@@ -223,7 +226,7 @@ export function housekeepingPortsOf(c: WiringContext, files: RunFiles): Housekee
               liveBranches: () => liveBranchesOf(c.cell.get()),
               config: c.plan.config.cloneCare,
             },
-            { dueAt: undefined },
+            cloneCareMemoryFor(c.memory),
           ),
         }),
     freeBytes: () => c.deps.files.freeBytes(c.plan.mainClone),

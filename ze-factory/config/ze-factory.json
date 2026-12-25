@@ -197,10 +197,14 @@
   "healMainClone": false,
   "sandboxWorkOrders": false,
   "permissionPrompts": { "graceSeconds": 0 },
+  "orderSpeed": {
+    "lazyRoomHarnesses": ["claude", "grok"],
+    "prepareSteps": { "code-review": [], "red-review": ["install", "build-lint"] }
+  },
   "warmStart": { "enabled": true, "harnesses": ["claude", "grok"] },
   "profiles": { "harnesses": [] },
   "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true },
-  "claimWalk": { "freshReads": 40 },
+  "claimWalk": { "freshReads": 40, "queueWaitMinutes": 5 },
   "finishTail": { "detach": true, "scratches": true },
   "finish": { "holdSlot": true, "poolSize": 12 },
   "faults": {
