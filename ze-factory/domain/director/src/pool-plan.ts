@@ -1,10 +1,14 @@
 import { DEFAULT_FINISH_POOL } from '@better-effect/zf-model';
-import type { Answer, SeatLine, StartPlan } from '@better-effect/zf-model';
+import type { Answer, JobName, SeatLine, StartPlan } from '@better-effect/zf-model';
 import { withSpareSlots } from '@better-effect/zf-sessions';
 
 export interface PoolPlan {
   readonly answer: Answer;
   readonly seats: readonly SeatLine[] | undefined;
+}
+
+export function jobsOfPlan(plan: Pick<StartPlan, 'flags' | 'jobs'>): readonly JobName[] {
+  return plan.jobs ?? plan.flags.jobs;
 }
 
 export function poolPlanOf(plan: Pick<StartPlan, 'answer' | 'config' | 'flags'>): PoolPlan {

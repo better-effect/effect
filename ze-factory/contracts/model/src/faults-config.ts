@@ -3,6 +3,7 @@ export interface FaultsConfig {
   readonly requeues: number;
   readonly requeueSeconds: number;
   readonly generateTries?: number;
+  readonly keepMainOutputs?: boolean;
 }
 
 export const FAULTS_OFF: FaultsConfig = Object.freeze({
