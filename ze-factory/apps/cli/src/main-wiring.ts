@@ -112,6 +112,7 @@ export function trackerInputOf(
     readonly exec: Exec;
     readonly remoteRefs: TrackerInput['remoteRefs'];
     readonly claimRefs?: TrackerInput['claimRefs'];
+    readonly restAssign?: boolean;
   },
   repository: string,
   trustedLogins: readonly string[],
@@ -124,6 +125,7 @@ export function trackerInputOf(
     command: ['gh'],
     remoteRefs: parts.remoteRefs,
     ...(parts.claimRefs === undefined ? {} : { claimRefs: parts.claimRefs }),
+    ...(parts.restAssign === undefined ? {} : { restAssign: parts.restAssign }),
     bodyFolder: path.join(parts.home, HOME_FILES.bodies),
     etagFile: path.join(parts.home, HOME_FILES.etags),
     exec: parts.exec,
