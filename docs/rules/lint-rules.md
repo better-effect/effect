@@ -26,7 +26,7 @@ rslint --max-warnings 0 .
 
 ## airlock-at-edges
 
-Severity: error. Autofix: none. Presets: none.
+Severity: error. Autofix: none. Presets: strict.
 
 - `airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place
   - Fix: move the call into a file under `{{borders}}`, export the op from there and import it where it is used

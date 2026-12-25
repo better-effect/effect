@@ -59,7 +59,7 @@ describe('config key roomPool: unit tests generated from this BDD description: G
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind === 'ok' ? found.value.roomPool : undefined).toStrictEqual({
-      size: 6,
+      size: 12,
       everySeconds: 20,
       maxAgeMinutes: 1440,
       minFreeGb: 40,
