@@ -11,12 +11,9 @@ export class PackageTextMissing extends NamedError('PackageTextMissing')<{
 
 /** Reads a text file shipped with an installed package. @see https://better-effect.dev/api/cli/readPackageText */
 export function readPackageText(
-  packageName: string,
-  path: string,
-  from: string,
+  _packageName: string,
+  _path: string,
+  _from: string,
 ): SyncResult<string, PackageTextMissing> {
-  void packageName;
-  void path;
-  void from;
   return notImplemented();
 }
