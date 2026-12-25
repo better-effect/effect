@@ -1,9 +1,11 @@
 import { getEventListeners } from 'node:events';
+import type { Op, Result, RunContext } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { memo } from '../src/index.ts';
 import type { MemoPersistOptions, StoredEntry } from '../src/index.ts';
 import { always, blow, call, deferred, flush, loader, succeed } from './support/ops.ts';
+import { start } from './support/scoped-call.ts';
 import {
   ADA,
   GRACE,
@@ -34,6 +36,18 @@ function users(step = succeed(ADA)) {
 
 function seeded(entry: StoredEntry): RecordingStore {
   return recordingStore(new Map([[KEY, entry]]));
+}
+
+function watched(target: Op<User>, signals: AbortSignal[]): Op<User> {
+  return async (deps: object, ctx?: RunContext): Promise<Result<User, never>> => {
+    if (ctx?.signal !== undefined) signals.push(ctx.signal);
+    return await target(deps, ctx);
+  };
+}
+
+function expectNoAbortListener(signals: readonly AbortSignal[]): void {
+  expect(signals).toHaveLength(1);
+  for (const signal of signals) expect(getEventListeners(signal, 'abort')).toHaveLength(0);
 }
 
 describe('cache/memo-persist', () => {
@@ -227,18 +241,17 @@ describe('cache/memo-persist', () => {
   it('[MPR-19] callers that all leave during the store read start no load and write nothing', async () => {
     const unhandled = watchUnhandled();
     const clock = fakeClock();
-    const gate = deferred<void>();
+    const gate = deferred<undefined>();
     const recorded = gatedStore({ get: gate.promise });
     const source = users();
     const memoized = memo(source.factory, { persist: persistIn(recorded) });
-    const callers = [new AbortController(), new AbortController()];
-    const runs = callers.map(async ({ signal }) => await call(memoized('1'), { clock, signal }));
+    const callers = [start(memoized('1'), { clock }), start(memoized('1'), { clock })];
     await flush();
     expect(recorded.gets).toEqual([KEY]);
     for (const caller of callers) caller.abort('left');
     await flush();
-    gate.resolve();
-    expect(await Promise.all(runs)).toEqual([LEFT, LEFT]);
+    gate.resolve(undefined);
+    expect(await Promise.all(callers.map(async ({ done }) => await done))).toEqual([LEFT, LEFT]);
     await flush();
     unhandled.stop();
     expect(source.loads).toEqual([]);
@@ -248,17 +261,16 @@ describe('cache/memo-persist', () => {
 
   it('[MPR-20] a caller that comes after every caller left reads the store again', async () => {
     const clock = fakeClock();
-    const gate = deferred<void>();
+    const gate = deferred<undefined>();
     const recorded = gatedStore({ get: gate.promise });
     const source = users();
     const memoized = memo(source.factory, { persist: persistIn(recorded) });
-    const callers = [new AbortController(), new AbortController()];
-    const runs = callers.map(async ({ signal }) => await call(memoized('1'), { clock, signal }));
+    const callers = [start(memoized('1'), { clock }), start(memoized('1'), { clock })];
     await flush();
     for (const caller of callers) caller.abort('left');
-    expect(await Promise.all(runs)).toEqual([LEFT, LEFT]);
+    expect(await Promise.all(callers.map(async ({ done }) => await done))).toEqual([LEFT, LEFT]);
     const third = call(memoized('1'), { clock });
-    gate.resolve();
+    gate.resolve(undefined);
     expect(await third).toEqual({ kind: 'ok', value: ADA });
     expect(recorded.gets).toEqual([KEY, KEY]);
     expect(source.loads).toEqual(['1']);
@@ -269,18 +281,18 @@ describe('cache/memo-persist', () => {
     '[MPR-21] a separate caller leaves during the store read, and then the read %s',
     async (late) => {
       const unhandled = watchUnhandled();
-      const gate = deferred<void>();
+      const gate = deferred<undefined>();
       const recorded = gatedStore({ get: gate.promise });
       const source = users();
       const memoized = memo(source.factory, { inFlight: 'separate', persist: persistIn(recorded) });
-      const caller = new AbortController();
-      const running = call(memoized('1'), { clock: fakeClock(), signal: caller.signal });
+      const signals: AbortSignal[] = [];
+      const caller = start(watched(memoized('1'), signals), { clock: fakeClock() });
       await flush();
       expect(recorded.gets).toEqual([KEY]);
       caller.abort('left');
-      expect(await running).toEqual(LEFT);
-      expect(getEventListeners(caller.signal, 'abort')).toHaveLength(0);
-      if (late === 'opens') gate.resolve();
+      expect(await caller.done).toEqual(LEFT);
+      expectNoAbortListener(signals);
+      if (late === 'opens') gate.resolve(undefined);
       else gate.reject(new Error('store down'));
       await flush();
       unhandled.stop();
@@ -294,39 +306,38 @@ describe('cache/memo-persist', () => {
     '[MPR-22] a caller leaves during the store write while inFlight is %s',
     async (inFlight) => {
       const clock = fakeClock();
-      const gate = deferred<void>();
+      const gate = deferred<undefined>();
       const recorded = gatedStore({ set: gate.promise });
       const source = users();
       const memoized = memo(source.factory, { inFlight, persist: persistIn(recorded) });
-      const caller = new AbortController();
-      const running = call(memoized('1'), { clock, signal: caller.signal });
+      const signals: AbortSignal[] = [];
+      const caller = start(watched(memoized('1'), signals), { clock });
       await flush();
       expect(recorded.sets).toHaveLength(1);
       caller.abort('left');
-      expect(await running).toEqual(LEFT);
-      expect(getEventListeners(caller.signal, 'abort')).toHaveLength(0);
+      expect(await caller.done).toEqual(LEFT);
+      expectNoAbortListener(signals);
       expect(await call(memoized('1'), { clock })).toEqual({ kind: 'ok', value: ADA });
       expect(source.loads).toEqual(['1']);
-      gate.resolve();
+      gate.resolve(undefined);
       await flush();
       expect(recorded.map.get(KEY)).toEqual({ kind: 'ok', value: ADA, expiresAt: null });
     },
   );
 
   it('[MPR-23] a caller that aborts in the tick of a late hit ends aborted', async () => {
-    const gate = deferred<void>();
+    const gate = deferred<undefined>();
     const recorded = gatedStore(
       { get: gate.promise },
       new Map([[KEY, { kind: 'ok', value: ADA, expiresAt: null }]]),
     );
     const source = users();
     const memoized = memo(source.factory, { inFlight: 'separate', persist: persistIn(recorded) });
-    const caller = new AbortController();
-    const running = call(memoized('1'), { clock: fakeClock(), signal: caller.signal });
+    const caller = start(memoized('1'), { clock: fakeClock() });
     await flush();
-    gate.resolve();
+    gate.resolve(undefined);
     caller.abort('left');
-    expect(await running).toEqual(LEFT);
+    expect(await caller.done).toEqual(LEFT);
     expect(source.loads).toEqual([]);
   });
 });

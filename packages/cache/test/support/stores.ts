@@ -23,7 +23,8 @@ export interface RecordingStore {
 }
 
 export function seedRaw(map: Map<string, StoredEntry>, key: string, raw: unknown): void {
-  Reflect.apply(Map.prototype.set, map, [key, raw]);
+  const wide: Map<string, unknown> = map;
+  wide.set(key, raw);
 }
 
 export function recordingStore(map = new Map<string, StoredEntry>()): RecordingStore {

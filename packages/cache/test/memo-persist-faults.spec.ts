@@ -5,6 +5,7 @@ import { memo } from '../src/index.ts';
 import type { StandardSchemaLike } from '../src/index.ts';
 import { always, blow, call, failWith, flush, loader, succeed, throwNow } from './support/ops.ts';
 import type { Step } from './support/ops.ts';
+import { start } from './support/scoped-call.ts';
 import {
   ADA,
   GRACE,
@@ -186,11 +187,10 @@ describe('cache/memo-persist-faults', () => {
         },
         persist: persistIn(recorded),
       });
-      const caller = new AbortController();
-      const running = call(memoized('1'), { clock, signal: caller.signal });
+      const caller = start(memoized('1'), { clock });
       await flush();
       if (ending === 'an abort') caller.abort('left');
-      expect((await running).kind).toBe(kind);
+      expect((await caller.done).kind).toBe(kind);
       expect(recorded.sets).toEqual([]);
       const expiresAt = clock.now() + TTL_MS;
       expect(await call(memoized('1'), { clock })).toEqual({ kind: 'ok', value: ADA });
