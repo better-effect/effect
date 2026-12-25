@@ -3,7 +3,7 @@ import type { SlotRecord } from '@better-effect/zf-model';
 import { cooldownSkip } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
 import type { Shared } from './candidate-walk.ts';
-import { atMaxPrs } from './flow-cap.ts';
+import { atMaxPrs, prCountOf } from './flow-cap.ts';
 import { flowChainOf } from './flow-chain.ts';
 
 export const STALL_ROOTS = 10;
@@ -18,21 +18,31 @@ function holdsRun(slot: SlotRecord): boolean {
   return slot.role === 'worker' && slot.run !== null;
 }
 
-export function watchRuns(ports: CandidatePorts, now: number): void {
+function runsOf(ports: CandidatePorts): number {
+  return ports.state.get().slots.filter((slot) => holdsRun(slot)).length;
+}
+
+function endStall(ports: CandidatePorts, now: number, slots: number): void {
   const { stall } = ports.memory;
-  const slots = ports.state.get().slots.filter((slot) => holdsRun(slot)).length;
-  if (slots <= (ports.stall ?? DEFAULT_STALL).maxRuns) {
-    stall.idleSince ??= now;
-    return;
-  }
   const { idleSince = now, said } = stall;
-  stall.idleSince = undefined;
-  stall.said = undefined;
   if (said === undefined) return;
+  stall.idleSince = now;
+  stall.said = undefined;
   ports.log.event({
     event: 'flow-moving',
     detail: { minutes: minutesSince(idleSince, now), slots },
   });
+}
+
+export function watchRuns(ports: CandidatePorts, now: number): void {
+  const { stall } = ports.memory;
+  const slots = runsOf(ports);
+  if (slots <= (ports.stall ?? DEFAULT_STALL).maxRuns) {
+    stall.idleSince ??= now;
+    return;
+  }
+  endStall(ports, now, slots);
+  stall.idleSince = undefined;
 }
 
 export function noteStall(ports: CandidatePorts, shared: Shared): void {
@@ -40,8 +50,11 @@ export function noteStall(ports: CandidatePorts, shared: Shared): void {
   const { board, details, flow, now } = shared;
   const { afterMinutes, maxRuns } = ports.stall ?? DEFAULT_STALL;
   if (afterMinutes === 0 || stall.idleSince === undefined) return;
+  if (!atMaxPrs(flow.load, flow.started, flow.config)) {
+    endStall(ports, now, runsOf(ports));
+    return;
+  }
   if (now - stall.idleSince < afterMinutes * MS_PER_MINUTE) return;
-  if (!atMaxPrs(flow.load, flow.started, flow.config)) return;
   const state = ports.state.get();
   const window = { now, ms: ports.limits.itemFailureWindow };
   const { issues, reasons, roots } = flowChainOf({
@@ -62,7 +75,7 @@ export function noteStall(ports: CandidatePorts, shared: Shared): void {
     detail: {
       minutes: minutesSince(stall.idleSince, now),
       maxRuns,
-      openPrs: flow.load.openPrs,
+      openPrs: prCountOf(flow.load, flow.started),
       limit: flow.config.maxOpenPrs,
       ...told,
     },

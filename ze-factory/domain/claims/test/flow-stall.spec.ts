@@ -118,7 +118,7 @@ function stage(stall?: StallConfig, count = 1): Stage {
   };
 }
 
-describe('flow stall: unit tests generated from this BDD description: Given a runner with no more slots at work than stall.maxRuns while the open PRs are at the limit, When the board is read again after the time of the config, Then one event tells the counts and the roots, the same picture is told again only after 30 minutes, a new picture is told at once, and one run more than allowed is told as moving; below the limit, with the detector off or before the time nothing is told', () => {
+describe('flow stall: unit tests generated from this BDD description: Given a runner with no more slots at work than stall.maxRuns while the open PRs are at the limit, When the board is read again after the time of the config, Then one event tells the counts and the roots, the same picture is told again only after 30 minutes, a new picture is told at once, one run more than allowed is told as moving, and so is a count of open PRs that falls below the limit; a red claim with no PR counts as an open PR; below the limit, with the detector off or before the time nothing is told', () => {
   it('[FST-01] nothing is told before 10 minutes, then one event has the counts and the roots with no title (valid)', async () => {
     const s = stage();
     await s.tick();
@@ -215,6 +215,40 @@ describe('flow stall: unit tests generated from this BDD description: Given a ru
     await s.r.clock.advance(3 * MINUTE);
     await s.tick();
     expect(s.told('flow-stalled')).toHaveLength(1);
+  });
+
+  it('[FST-08] a told stall ends when the open PRs fall below the limit, and the time starts again (valid)', async () => {
+    const s = stage();
+    const below = { flow: { ...FULL, maxOpenPrs: 3 }, states: ['merge'] };
+    await s.tick();
+    await s.r.clock.advance(12 * MINUTE);
+    await s.tick();
+    await s.r.clock.advance(3 * MINUTE);
+    await s.tick(below);
+    await s.tick(below);
+    expect(s.told('flow-moving')).toStrictEqual([{ minutes: 15, slots: 0 }]);
+    await s.r.clock.advance(9 * MINUTE);
+    await s.tick();
+    expect(s.told('flow-stalled')).toHaveLength(1);
+    await s.r.clock.advance(3 * MINUTE);
+    await s.tick();
+    expect(s.told('flow-stalled')).toHaveLength(2);
+    expect(s.told('flow-stalled').at(-1)).toMatchObject({ minutes: 12 });
+  });
+
+  it('[FST-09] the count of the event holds a red claim with no PR, so it is never below the limit that it names (exceptional)', async () => {
+    const s = stage();
+    const { source } = s.r.ports;
+    const board: typeof source.board = (now) =>
+      map(source.board(now), (read) => ({
+        ...read,
+        board: { ...read.board, claimRefs: new Set(['claim/red-7']) },
+      }));
+    const patch = { source: { board }, flow: { ...FULL, maxOpenPrs: 3 }, states: ['merge'] };
+    await s.tick(patch);
+    await s.r.clock.advance(12 * MINUTE);
+    await s.tick(patch);
+    expect(s.told('flow-stalled')).toMatchObject([{ openPrs: 3, limit: 3 }]);
   });
 
   it('[FST-05] the event holds the 10 largest roots and the count of all, and a failed board read tells nothing (exceptional)', async () => {
