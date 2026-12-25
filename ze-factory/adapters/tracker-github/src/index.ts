@@ -4,6 +4,7 @@ export { pickBoardSource } from './board-source.ts';
 export type { BoardInput } from './board-source.ts';
 export { ghCounter } from './gh-count.ts';
 export type { GhContext, GhRun, GhRunOptions } from './gh-tools.ts';
+export { githubChanges } from './github-changes.ts';
 export { githubCiRuns } from './github-ci-runs.ts';
 export { githubClaimRefs } from './github-claim-refs.ts';
 export { CLAIM_PATTERN } from './github-claim-refs.ts';

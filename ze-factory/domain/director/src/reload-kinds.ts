@@ -5,6 +5,7 @@ export type ChangeKind = 'code' | 'config' | 'pages';
 
 export const START_KEYS: readonly (keyof DirectorConfig)[] = Object.freeze([
   'attemptsFolder',
+  'changeFeed',
   'detachedJobs',
   'earlierScratchFolders',
   'finish',

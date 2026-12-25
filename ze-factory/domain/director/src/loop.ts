@@ -2,6 +2,7 @@ import path from 'node:path';
 import { ok, op, panic, scope, settle } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import {
+  DEFAULT_CHANGE_FEED,
   DEFAULT_GH_BUDGET,
   KILL_GRACE_MS,
   failLine,
@@ -123,6 +124,7 @@ function begin(
       now: () => deps.clock.now(),
       shareMs: budget.shareMs,
       heldEveryMs: budget.heldEveryMs,
+      feed: plan.config.changeFeed ?? DEFAULT_CHANGE_FEED,
     });
     const tracker = share.port;
     const wiring: WiringContext = {
@@ -212,6 +214,12 @@ function noteGhCalls(context: LoopContext, memory: LoopMemory, last = false): vo
     },
     memory.gh,
   );
+  noteFeed(context);
+}
+
+function noteFeed(context: LoopContext): void {
+  const report = context.share?.feedReport();
+  if (report !== undefined) context.deps.log.event({ event: 'change-feed', detail: { ...report } });
 }
 
 function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefined, StateError> {
