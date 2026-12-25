@@ -18,7 +18,7 @@ export const NON_NEGATIVE: Readonly<RegExp> = Object.freeze(/^\d+$/u);
 export const SPACE_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/u);
 export const REF_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9][A-Za-z0-9._/-]*$/u);
 export const EXCLUSIVE_MESSAGE =
-  'choose one of --help, --stop, --status, --check-core, --report, --cleanup, --login';
+  'choose one of --help, --stop, --status, --check-core, --report, --cleanup, --login, --dry-start';
 
 type Parsed<A> = OpResult<A, UsageError>;
 
@@ -160,6 +160,7 @@ function baseOf(raw: Raw): Flags {
     allowUnpriced: raw['allow-unpriced'] === true,
     status: raw['status'] === true,
     stop: undefined,
+    ...(raw['dry-start'] === true ? { dryStart: true } : {}),
     checkCore: raw['check-core'] === true,
     report: raw['report'] === true,
     cleanup: raw['cleanup'] === true,
@@ -189,6 +190,7 @@ function modesOf(flags: Flags): number {
     flags.report,
     flags.cleanup,
     flags.login !== undefined,
+    flags.dryStart === true,
   ].filter(Boolean).length;
 }
 
@@ -221,6 +223,7 @@ function modeRefusal(flags: Flags): string | undefined {
     flags.cleanup ? '--cleanup' : undefined,
     flags.checkCore ? '--check-core' : undefined,
     flags.login === undefined ? undefined : '--login',
+    flags.dryStart === true ? '--dry-start' : undefined,
   ].find((name) => name !== undefined);
   if (mode === undefined) return undefined;
   const run = setRunFlag(flags);
@@ -243,6 +246,7 @@ export function parseFlags(args: readonly string[]): Parsed<Flags> {
         help: { type: 'boolean', short: 'h' },
         setup: { type: 'boolean' },
         'dry-run': { type: 'boolean' },
+        'dry-start': { type: 'boolean' },
         once: { type: 'boolean' },
         'any-reviewer': { type: 'boolean' },
         'allow-unpriced': { type: 'boolean' },
