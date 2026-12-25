@@ -98,6 +98,7 @@ describe('REST budget pacing: unit tests generated from this BDD description: Gi
       remaining: 700,
       resetAt: RESET,
       low: true,
+      level: 'slow',
     });
     expect(pace.refuses('may', ISSUE, START)).toBe(true);
     expect(pace.refuses('must', ISSUE, START)).toBe(false);
@@ -125,6 +126,7 @@ describe('REST budget pacing: unit tests generated from this BDD description: Gi
       remaining: 5000,
       resetAt: RESET,
       low: false,
+      level: 'ok',
     });
     expect(pace.refuses('may', ISSUE, RESET)).toBe(false);
   });
@@ -220,6 +222,7 @@ describe('core and graphql budgets apart: unit tests generated from this BDD des
       remaining: 448,
       resetAt: RESET,
       low: true,
+      level: 'slow',
       graphqlRemaining: 3742,
       graphqlResetAt: RESET,
     });
@@ -284,6 +287,7 @@ describe('core and graphql budgets apart: unit tests generated from this BDD des
       remaining: 448,
       resetAt: RESET,
       low: true,
+      level: 'slow',
       graphqlRemaining: 3742,
       graphqlResetAt: RESET,
     });
@@ -346,5 +350,69 @@ describe('the last calls of a budget: unit tests generated from this BDD descrip
     expect(rig.spawned).toHaveLength(4);
     rig.clock.now = RESET;
     expect(await outcome(rig, rig.port.issue(1))).toBe('ok');
+  });
+});
+
+describe('two rate windows of one login: unit tests generated from this BDD description: Given answers that name two resets of the same budget in turn, When the pace observes them, Then it keeps a sample for each open window and reports the lowest, a window that is over is dropped, and the steps slow, no-claims and first-only follow the percent of the lowest window of the REST or the graphql budget', () => {
+  const OTHER = RESET + 102_000;
+
+  it('[GHW-01] the lowest open window decides, whichever answer came last (valid)', () => {
+    const pace = ghPace(15);
+    pace.observe(rate(300), START, ISSUE);
+    pace.observe(rate(4800, OTHER), START + 1000, ISSUE);
+    expect(pace.budget(START + 1000)).toMatchObject({ remaining: 300, resetAt: RESET, low: true });
+    expect(pace.budget(RESET)).toMatchObject({ remaining: 4800, resetAt: OTHER, low: false });
+  });
+
+  it('[GHW-02] the spend is measured inside each window, also when the answers alternate (valid)', () => {
+    const pace = ghPace(15);
+    for (let minute = 0; minute <= 4; minute += 1) {
+      const at = START + minute * 60_000;
+      pace.observe(rate(5000 - minute * 130), at, ISSUE);
+      pace.observe(rate(4900, OTHER), at + 1000, ISSUE);
+    }
+    expect(pace.budget(START + 241_000)).toMatchObject({ low: true, level: 'slow' });
+  });
+
+  it('[GHW-03] the steps follow the percents, and the graphql budget counts too (valid)', () => {
+    const steps = { claimPercent: 10, firstPercent: 4 };
+    const levelAt = (remaining: number, resource: string): string | undefined => {
+      const pace = ghPace(15, steps);
+      pace.observe(rate(5000), START, ISSUE);
+      pace.observe(rate(remaining, RESET, resource), START, ISSUE);
+      return pace.budget(START)?.level;
+    };
+    expect([750, 749, 499, 199].map((left) => levelAt(left, 'core'))).toStrictEqual([
+      'ok',
+      'slow',
+      'no-claims',
+      'first-only',
+    ]);
+    expect(levelAt(499, 'graphql')).toBe('no-claims');
+  });
+
+  it('[GHW-04] a low graphql budget refuses a may graphql read and no must read (invalid)', () => {
+    const pace = ghPace(15);
+    pace.observe(rate(700, RESET, 'graphql'), START, GRAPH);
+    expect(pace.refuses('may', GRAPH, START)).toBe(true);
+    expect(pace.refuses('must', GRAPH, START)).toBe(false);
+    expect(pace.refuses('may', ISSUE, START)).toBe(false);
+  });
+
+  it('[GHW-05] at 8,000 calls an hour the kept part still carries 1,050 writes an hour to the reset (exceptional)', () => {
+    const pace = ghPace(15, { claimPercent: 10, firstPercent: 4 });
+    let left = 5000;
+    let refusedWrites = 0;
+    for (let second = 0; second < 3600; second += 1) {
+      const now = START + second * 1000;
+      const level = pace.budget(now)?.level ?? 'ok';
+      const writes = 1050 / 3600;
+      const reads = { ok: 4950, slow: 3950, 'no-claims': 0, 'first-only': 0 }[level] / 3600;
+      if (pace.keptFor('first', ISSUE, now) !== undefined || left < 1) refusedWrites += 1;
+      left -= writes + reads;
+      pace.observe(rate(Math.floor(left)), now, ISSUE);
+    }
+    expect(refusedWrites).toBe(0);
+    expect(left).toBeGreaterThan(0);
   });
 });

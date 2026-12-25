@@ -76,7 +76,7 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
         submitTries: 9,
         submitWaitSeconds: 600,
       },
-      tracker: { callSeconds: 45 },
+      tracker: { callSeconds: 45, rereadLeftBlockers: true },
       measureMinutes: 7,
       base: {
         follow: false,
@@ -98,7 +98,7 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     });
   });
 
-  it('[AD-CFT-03] the real config file decodes with no problem and differs from the defaults only in the count of the environment failures, which is off, the preflight hang time, the limit of the gate lint-types, the bound of the self update drain, the reload of the team without a restart and the direct start of git (valid)', () => {
+  it('[AD-CFT-03] the real config file decodes with no problem and differs from the defaults only in the count of the environment failures, which is off, the preflight hang time, the limit of the gate lint-types, the bound of the self update drain, the reload of the team without a restart, the direct start of git and the second read of a blocker list (valid)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind).toBe('ok');
@@ -117,8 +117,12 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
         ...DEFAULT_TUNING.base,
         selfUpdateDrainMinutes: 30,
         hotReloadTeam: true,
+        selfUpdateQuietMinutes: 10,
+        selfUpdateMaxWaitMinutes: 30,
+        hotReloadConfig: true,
       },
       git: { ...DEFAULT_TUNING.git, direct: true },
+      tracker: { ...DEFAULT_TUNING.tracker, rereadLeftBlockers: true },
     });
   });
 
@@ -275,9 +279,13 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
   });
 
   it('[AD-CFT-12] several wrong keys are all named in the order of the file (exceptional)', () => {
-    expect(problemOf({ measureMinutes: 0, tracker: { callSeconds: 0 }, disk: [] })).toBe(
-      invalidText('disk, tracker.callSeconds, measureMinutes'),
-    );
+    expect(
+      problemOf({
+        measureMinutes: 0,
+        tracker: { callSeconds: 0, rereadLeftBlockers: 1 },
+        disk: [],
+      }),
+    ).toBe(invalidText('disk, tracker.callSeconds, tracker.rereadLeftBlockers, measureMinutes'));
   });
 
   it('[AD-CFT-13] a section with only some keys keeps the default for each missing key (valid)', () => {
@@ -287,5 +295,28 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     const config = found.kind === 'ok' ? found.value : undefined;
     expect(config?.sessions).toStrictEqual({ ...DEFAULT_TUNING.sessions, startTries: 5 });
     expect(config?.git).toStrictEqual(DEFAULT_TUNING.git);
+  });
+
+  it('[AD-CFT-30] base.selfUpdateQuietMinutes and base.hotReloadConfig are absent by default and with their off values; the longest wait is 60 by default and comes only with a quiet time; wrong values are refused (valid, invalid, exceptional)', () => {
+    const baseOf = (base: Record<string, unknown>): unknown => {
+      const found = decodeConfig(JSON.stringify({ ...sampleConfig(), base }));
+      return found.kind === 'ok' ? found.value.base : undefined;
+    };
+    expect(
+      baseOf({ selfUpdateQuietMinutes: 0, selfUpdateMaxWaitMinutes: 9, hotReloadConfig: false }),
+    ).toStrictEqual(DEFAULT_TUNING.base);
+    expect(baseOf({ selfUpdateQuietMinutes: 25, hotReloadConfig: true })).toStrictEqual({
+      ...DEFAULT_TUNING.base,
+      selfUpdateQuietMinutes: 25,
+      selfUpdateMaxWaitMinutes: 60,
+      hotReloadConfig: true,
+    });
+    for (const [key, bad] of [
+      ['selfUpdateQuietMinutes', -1],
+      ['selfUpdateMaxWaitMinutes', 0],
+      ['hotReloadConfig', 'yes'],
+    ] as const) {
+      expect(problemOf({ base: { [key]: bad } })).toBe(invalidText(`base.${key}`));
+    }
   });
 });

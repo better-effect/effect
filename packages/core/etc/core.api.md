@@ -40,6 +40,7 @@ import { HookFields } from '@better-effect/kernel';
 import { Intersect } from '@better-effect/kernel';
 import { isTransient } from '@better-effect/kernel';
 import { MainArgs } from '@better-effect/kernel';
+import { MainContext } from '@better-effect/kernel';
 import { MainOptions } from '@better-effect/kernel';
 import { MainSignal } from '@better-effect/kernel';
 import { MemberOf } from '@better-effect/kernel';
@@ -140,6 +141,9 @@ export { causeOf }
 
 export { Clock }
 
+// @public
+export const cryptoIds: IdSource;
+
 export { DEFAULT_ABANDON_AFTER }
 
 export { DEFAULT_ATTEMPT }
@@ -191,11 +195,21 @@ export interface Idempotent {
 // @public
 export function idempotent<A, E, R>(op: Op<A, E, R>): Op<A, E, R> & Idempotent;
 
+// @public
+export interface IdSource {
+    // (undocumented)
+    readonly randomBytes: (length: number) => Uint8Array;
+    // (undocumented)
+    readonly randomUUID: () => string;
+}
+
 export { Intersect }
 
 export { isTransient }
 
 export { MainArgs }
+
+export { MainContext }
 
 export { MainOptions }
 

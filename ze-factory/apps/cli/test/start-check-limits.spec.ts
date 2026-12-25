@@ -169,7 +169,7 @@ describe('start check limits: unit tests generated from this BDD description: Gi
 
   it('[AD-SCL-07] a config with no startChecks key gives 60 s, 180 s, 90 s and one retry, and the text shows the seconds (valid)', () => {
     const limits = limitsOf(sampleConfig());
-    expect(limits.general).toStrictEqual({ ms: 60_000, retries: 1 });
+    expect(limits.general).toStrictEqual({ ms: 60_000, retries: 1, rateLimitMs: 86_400_000 });
     expect(limits.fetch).toStrictEqual({ ms: 180_000, retries: 1 });
     expect(limits.telemetry).toStrictEqual({ ms: 90_000, retries: 1 });
     expect(DEFAULT_START_CHECKS.retries).toBe(1);

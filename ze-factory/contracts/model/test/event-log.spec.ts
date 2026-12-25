@@ -105,6 +105,36 @@ describe('event log schema: unit tests generated from this BDD description: Give
     );
   });
 
+  it('[EVL-10] the events of the PR lines and of new work take their fields, and a missing or a wrong field is a problem (valid, invalid)', () => {
+    const lines = { at: AT, v: EVENT_VERSION, event: 'pr-lines' };
+    const detail = {
+      openPrs: 4,
+      merged: 1,
+      lines: 3,
+      free: 1,
+      freeIssues: [7],
+      reasons: { cooldown: 1 },
+      gaps: 1,
+      gapIssues: [{ issue: 8, state: 'code-review', why: 'no slot lists the stage' }],
+      noLine: 0,
+      noLinePrs: [],
+    };
+    expect(eventProblems({ ...lines, detail })).toStrictEqual([]);
+    expect(eventProblems({ ...lines, detail: { ...detail, free: 'one' } })).toHaveLength(1);
+    const started = { at: AT, v: EVENT_VERSION, event: 'new-work-started' };
+    const told = {
+      issue: 9,
+      state: 'red',
+      prLines: 3,
+      missed: 0,
+      missedIssues: [],
+      unblocks: false,
+      reasons: {},
+    };
+    expect(eventProblems({ ...started, detail: told })).toStrictEqual([]);
+    expect(eventProblems({ ...started, detail: { ...told, unblocks: 1 } })).toHaveLength(1);
+  });
+
   it('[EVL-04] an unknown field, a bad name and a bad time are problems, and a value that is no object is told (invalid, exceptional)', () => {
     expect(eventProblems({ at: 'soon', event: 'Bad Name', extra: 1 })).toHaveLength(3);
     expect(eventProblems('text')).toStrictEqual(['#: expected type object']);
@@ -118,5 +148,21 @@ describe('event log schema: unit tests generated from this BDD description: Give
     expect(
       decodeEvent({ at: AT, event: 'x', v: 'two', slot: 1, runId: 2, issue: 'a', detail: [] }),
     ).toStrictEqual({ at: AT, event: 'x' });
+  });
+
+  it('[EVL-06] a ready-adopted event names the parts it kept, and one with no saved time is a problem (valid, invalid)', () => {
+    const detail = {
+      issue: 7,
+      state: 'plan',
+      savedMs: 9000,
+      orderMs: 4000,
+      ageMs: 60_000,
+      level: 9,
+      kept: ['linked'],
+      refreshed: [],
+    };
+    const event = { at: AT, v: EVENT_VERSION, event: 'ready-adopted' };
+    expect(eventProblems({ ...event, detail })).toStrictEqual([]);
+    expect(eventProblems({ ...event, detail: { ...detail, savedMs: undefined } })).toHaveLength(1);
   });
 });

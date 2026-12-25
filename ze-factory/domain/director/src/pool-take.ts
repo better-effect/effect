@@ -7,6 +7,7 @@ import type { PoolNote, PoolTaken, TakeRoom, TakeRoomAsk } from '@better-effect/
 import { say } from './ahead-pass.ts';
 import { dropRoom } from './pool-pass.ts';
 import type { PoolTakePorts } from './pool-pass.ts';
+import { noteAsk } from './pool-state.ts';
 import type { PoolEntry, PoolMemory } from './pool-state.ts';
 
 interface Picked {
@@ -65,6 +66,7 @@ export function takeRoomFor(ports: PoolTakePorts, memory: PoolMemory): TakeRoom 
   const { git, lock, files, instance, built } = ports;
   return (ask) =>
     op<{ errors: StateError }>('pool-take-room')(async (ctx) => {
+      noteAsk(memory, ports.now());
       const main = await ctx.use(attemptGit(git.revParse(MAIN_REF)));
       const picked = pick(memory, main.ok ? main.value : undefined);
       if (picked === undefined) {

@@ -226,4 +226,11 @@ describe('hold record: unit tests generated from this BDD description: Given hol
     expect(vendorHeld(held, 'anthropic')).toBe(true);
     expect(vendorHeld(held, 'OpenAI')).toBe(false);
   });
+
+  it('[ADHO-20] the evidence keeps no installation token of the long form with dots (exceptional)', () => {
+    const token = ['ghs', `11_eyJhbGciOi.${'aB-9'.repeat(8)}.${'c_D-'.repeat(8)}`].join('_');
+    const kept = boundedEvidence(`refused ${token} here`);
+    expect(kept).toContain('refused ');
+    for (const piece of token.split('.')) expect(kept).not.toContain(piece);
+  });
 });

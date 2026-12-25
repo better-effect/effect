@@ -11,7 +11,7 @@
       "cache": false,
       "dependsOn": ["^build"],
       "options": {
-        "command": "node ze-factory/support/pick/src/main.ts --models ai-sdlc/repository/config/models.md --limits ai-sdlc/common-knowledge/limits.md",
+        "command": "node ze-factory/support/pick/src/main.ts --models ai-sdlc/repository/config/models.md --limits ai-sdlc/common-knowledge/limits.md --decide-quorum top-models",
         "cwd": "{workspaceRoot}"
       }
     },
@@ -23,13 +23,6 @@
       }
     },
     "lint": {
-      "dependsOn": [
-        "^typecheck",
-        {
-          "projects": ["core"],
-          "target": "build"
-        }
-      ],
       "executor": "nx:run-commands",
       "options": {
         "commands": ["oxlint {projectRoot}", "eslint {projectRoot}"],

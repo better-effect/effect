@@ -6,9 +6,11 @@ import {
   stateOf,
   WAIT_LABEL,
 } from '@better-effect/tools-pick';
-import type { Board, Issue, Worker } from '@better-effect/tools-pick';
+import type { Issue, Worker } from '@better-effect/tools-pick';
 import type { CandidatePorts } from './candidate-ports.ts';
 import { workerOf } from './candidate-worker.ts';
+import { topReasonOf, topUnstaffed } from './decide-top-gap.ts';
+import type { GapBoard } from './decide-top-gap.ts';
 
 export const DECIDE_CHANGE_MS = 300_000;
 export const DECIDE_ISSUES_SHOWN = 20;
@@ -65,7 +67,44 @@ function reasonsOf(issues: readonly Issue[], worker: Worker): Readonly<Record<st
   return Object.fromEntries(counts);
 }
 
-export function decideGapOf(board: Pick<Board, 'issues'>, workers: readonly Worker[]): DecideGap {
+function countsOf(
+  issues: readonly Issue[],
+  workers: readonly Worker[],
+): Readonly<Record<string, number>> {
+  const counts = new Map<string, number>();
+  for (const issue of issues) {
+    const reason = topReasonOf(issue, workers);
+    counts.set(reason, (counts.get(reason) ?? 0) + 1);
+  }
+  return Object.fromEntries(counts);
+}
+
+function topVendors(left: readonly Issue[], workers: readonly Worker[]): DecideGap['vendors'] {
+  const names = left.length === 0 ? [] : [...new Set(workers.map((worker) => worker.vendor))];
+  return Object.fromEntries(
+    names.map((vendor) => [
+      vendor,
+      countsOf(
+        left,
+        workers.filter((worker) => worker.vendor === vendor),
+      ),
+    ]),
+  );
+}
+
+function topGapOf(board: GapBoard, workers: readonly Worker[]): DecideGap {
+  const open = board.issues.filter(isOpenDecision);
+  const left = topUnstaffed(board, open, workers);
+  return {
+    open: open.length,
+    unstaffed: left.length,
+    issues: left.map((issue) => issue.number).toSorted((a, b) => a - b),
+    vendors: topVendors(left, workers),
+  };
+}
+
+export function decideGapOf(board: GapBoard, workers: readonly Worker[]): DecideGap {
+  if (workers.some((worker) => worker.topModels !== undefined)) return topGapOf(board, workers);
   const open = board.issues.filter(isOpenDecision);
   const left = open.filter((issue) => !workers.some((worker) => takes(issue, worker)));
   const byVendor = new Map(workers.map((worker) => [worker.vendor, worker]));
@@ -88,7 +127,7 @@ function isDue(last: DecideSaid | undefined, next: DecideSaid, everyMs: number):
   return next.at - last.at >= (last.key === next.key ? everyMs : DECIDE_CHANGE_MS);
 }
 
-function teamOf(ports: CandidatePorts): readonly Worker[] {
+export function teamOf(ports: CandidatePorts): readonly Worker[] {
   return ports.state
     .get()
     .slots.filter((slot) => slot.role === 'worker')
@@ -99,11 +138,7 @@ function teamOf(ports: CandidatePorts): readonly Worker[] {
     }));
 }
 
-export function noteDecideGap(
-  ports: CandidatePorts,
-  board: Pick<Board, 'issues'>,
-  now: number,
-): void {
+export function noteDecideGap(ports: CandidatePorts, board: GapBoard, now: number): void {
   const everyMs = (ports.unstaffedMinutes ?? 0) * MINUTE_MS;
   if (everyMs <= 0) return;
   const gap = decideGapOf(board, teamOf(ports));
