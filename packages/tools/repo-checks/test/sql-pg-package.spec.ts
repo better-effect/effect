@@ -6,7 +6,7 @@ import { unreachable } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import { isRecord } from '@better-effect/kernel/guards';
 
-const ROOT = path.resolve(import.meta.dirname, '../../..');
+const ROOT = path.resolve(import.meta.dirname, '../../../..');
 const PACKAGE_DIR = path.join(ROOT, 'packages/sql-pg');
 const CHILD_TIMEOUT_MS = 30_000;
 
