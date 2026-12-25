@@ -222,8 +222,20 @@ function paced<A>(
   step: Op<A>,
 ): Op<A> {
   return op('stop-paced')(async (ctx) => {
-    if (!input.hurry) return ctx.use(step);
+    const from = ports.clock.now();
+    const ended = (): void => {
+      ports.log.event({
+        event: 'stop-step-ended',
+        detail: { step: input.name, ms: ports.clock.now() - from },
+      });
+    };
+    if (!input.hurry) {
+      const value = await ctx.use(step);
+      ended();
+      return value;
+    }
     const done = await ctx.use(settle(timeout(step, HURRY_STEP_MS)));
+    ended();
     if (done.kind === 'ok') return done.value;
     ports.log.event({ event: 'stop-end-step-cut', detail: { step: input.name } });
     return input.fallback;

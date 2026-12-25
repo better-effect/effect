@@ -132,7 +132,7 @@ function twoRunning(): readonly SlotRecord[] {
   return [runningSlot('mbp-worker-1', 7), runningSlot('mbp-worker-2', 8)];
 }
 
-describe('stop: unit tests generated from this BDD description: Given the signals, the stop file, the sweep log and the caps of a start, When the stop functions run, Then one signal drains and a second stops now, a stop holds until a person lifts it, a drain ends every run by itself, a stop-now releases each claim within two minutes or names it, the end line is posted once, no session closes and ctrl+c is never sent', () => {
+describe('stop: unit tests generated from this BDD description: Given the signals, the stop file, the sweep log and the caps of a start, When the stop functions run, Then one signal drains and a second stops for a resume, a stop holds until a person lifts it, a drain ends every run by itself, a stop-now releases each claim within two minutes or names it, the end line is posted once, no session closes and ctrl+c is never sent', () => {
   it('[ADST-01] no signal, no file, no team stop and no once gives none', () => {
     expect(kind()).toStrictEqual(NO_STOP);
   });
@@ -149,19 +149,25 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     });
   });
 
-  it('[ADST-03] two signals of any kind stop now', () => {
+  it('[ADST-03] two signals of any kind stop for a resume, and so does a third one (valid)', () => {
     expect(kind({ signals: { sigint: 2, sigterm: 0 } })).toMatchObject({
-      kind: 'now',
-      reason: 'now',
+      kind: 'resume',
+      reason: 'resume',
     });
-    expect(kind({ signals: { sigint: 1, sigterm: 1 } }).kind).toBe('now');
+    expect(kind({ signals: { sigint: 1, sigterm: 1 } }).kind).toBe('resume');
+    expect(kind({ signals: { sigint: 3, sigterm: 0 } }).kind).toBe('resume');
   });
 
-  it('[ADST-04] the stop file: drain, now, a flag word, and any other word are read as written', () => {
+  it('[ADST-04] the stop file: drain, resume, now, a flag word, and any other word are read as written', () => {
     expect(kind({ stopFile: 'drain' })).toMatchObject({ kind: 'drain', by: 'stop-file' });
     expect(kind({ stopFile: 'now' })).toMatchObject({ kind: 'now', by: 'stop-file' });
     expect(kind({ stopFile: 'drain flag\n' })).toMatchObject({ kind: 'drain', by: 'stop-flag' });
     expect(kind({ stopFile: 'now flag\n' })).toMatchObject({ kind: 'now', by: 'stop-flag' });
+    expect(kind({ stopFile: 'resume flag\n' })).toMatchObject({
+      kind: 'resume',
+      by: 'stop-flag',
+      reason: 'resume',
+    });
     expect(kind({ stopFile: 'later' })).toMatchObject({ kind: 'drain', by: 'stop-file' });
     expect(kind({ stopFile: '' })).toMatchObject({ kind: 'drain' });
   });
@@ -169,6 +175,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
   it('[ADST-05] a stop never weakens: a drain file after a stop-now stays a stop-now', () => {
     const previous: StopSignal = { kind: 'now', by: 'sigint', reason: 'now', why: 'x' };
     expect(kind({ previous, stopFile: 'drain' })).toBe(previous);
+    expect(kind({ previous, stopFile: 'resume flag\n' })).toBe(previous);
   });
 
   it('[ADST-06] a team stop line drains nothing, it is a hold of the claims, and a done --once drains with the reason once and no hold cause', () => {
@@ -325,10 +332,10 @@ describe('stop: unit tests generated from this BDD description: Given the signal
 
   it('[ADST-19] the lines: stopping, status, table, live claim, the stamp of a run and the end line input', () => {
     expect(stoppingLine(2, '--max-minutes 60 reached')).toBe(
-      'contribute: stopping (--max-minutes 60 reached). 2 runs still work. Press Ctrl+C again to stop them now.',
+      'contribute: stopping (--max-minutes 60 reached). 2 runs still work. Press Ctrl+C again to leave them to the next start, or run pnpm contribute --stop now to end them.',
     );
     expect(drainingLine('--max-minutes 60 reached')).toBe(
-      'contribute: the runner already drains (--max-minutes 60 reached). Press Ctrl+C again to stop the runs now.',
+      'contribute: the runner already drains (--max-minutes 60 reached). Press Ctrl+C again to leave the runs to the next start.',
     );
     const held: RunRecord = sampleRun({
       issue: 7,
@@ -471,7 +478,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     };
     await value(applyStop(r.ports, { signal }));
     expect(r.log.lines).toStrictEqual([
-      'contribute  contribute: stopping (--max-minutes 60 reached). 2 runs still work. Press Ctrl+C again to stop them now.',
+      'contribute  contribute: stopping (--max-minutes 60 reached). 2 runs still work. Press Ctrl+C again to leave them to the next start, or run pnpm contribute --stop now to end them.',
     ]);
   });
 
@@ -618,7 +625,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(r.log.lines.some((text) => text.includes('#7'))).toBe(true);
   });
 
-  it('[ADST-45] endAll in a hurry skips the release of the left claims and gives the end line 5 seconds, then names the unreleased claim (exceptional)', async () => {
+  it('[ADST-45] endAll in a hurry skips the release of the left claims and gives the end line 5 seconds, then names the unreleased claim and logs the time of each step (exceptional)', async () => {
     const r = stopRig();
     const stuck = (): Op<EndLineResult, StateError> =>
       op<{ errors: StateError }>('stuck-end-line')(async (task) => {
@@ -655,6 +662,12 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     const lines = result?.kind === 'ok' ? result.value.lines : [];
     expect(result?.kind === 'ok' ? result.value.endPosted : true).toBe(false);
     expect(lines.some((text) => text.includes('the claim of #7 stays live'))).toBe(true);
+    const steps = r.log.events.filter((event) => event.event === 'stop-step-ended');
+    expect(steps.map((event) => event.detail)).toStrictEqual([
+      { step: 'leases', ms: 0 },
+      { step: 'end-line', ms: HURRY_STEP_MS },
+      { step: 'sessions', ms: 0 },
+    ]);
   });
 
   it('[ADST-34] signals counted before the stop-now began do not end it', async () => {

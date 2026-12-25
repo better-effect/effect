@@ -13,6 +13,7 @@ import {
   endLiveExecGroups,
   execOf,
   FORCE_END_MS,
+  detachedJobs,
   directorFiles,
   guardedConsole,
   FORCE_AFTER,
@@ -22,27 +23,34 @@ import {
   LANE_STALE_MS,
   loadGate,
   listenSignals,
+  watchFile,
+  WAKE_SIGNAL,
   startOfPid,
   terminalPrompter,
 } from '@better-effect/zf-host-node';
-import { HEAVY_LANES_FOLDER, homeOf } from '@better-effect/zf-model';
+import { EXIT, HEAVY_LANES_FOLDER, homeOf } from '@better-effect/zf-model';
 import { DEFAULT_SESSION_HOST, HARNESSES } from '@better-effect/zf-registry';
 import { slotsOf } from '@better-effect/zf-sessions';
 import { DEFAULT_PRICES, readPrices } from '@better-effect/zf-pricing';
 import { makeLog } from '@better-effect/zf-state';
 import {
-  ghAuthToken,
+  ghLogin,
   pickBoardSource,
   ghCounter,
+  httpCallOf,
+  httpExec,
   trackerPort,
 } from '@better-effect/zf-tracker-github';
 import { programLookup } from './cli-harnesses.ts';
-import { moveAfterDrain } from './main-install.ts';
+import { endMoveOf, installClone, moveAfterDrain, RESUME_INSTALL_MS } from './main-install.ts';
 import { contribute } from './cli.ts';
 import { readDefaultBranch } from './default-branch.ts';
 import type { ContributeDeps, ContributeEnd } from './cli.ts';
 import { runPlan } from './contribute-run.ts';
+import { claimsLive } from './live-claims.ts';
 import { finishLines } from './main-finish.ts';
+import { loadCheck, noteEnd, noteFailure } from './start-failure.ts';
+import type { FailureEvent } from './start-failure.ts';
 import { reportLines } from './report-run.ts';
 import { restartOf } from './restart-kit.ts';
 import { supervisorEntry } from './supervisor-entry.ts';
@@ -90,6 +98,10 @@ function forceEnd(): void {
   settleSync(() => process.kill(process.pid, 'SIGKILL'));
 }
 
+function endCommands(): void {
+  settleSync(() => endLiveExecGroups(FORCE_END_MS));
+}
+
 const CONSOLE = Object.freeze(guardedConsole({ stdout, stderr }));
 
 function entryOf(): Op<number, ContributeExit> {
@@ -100,6 +112,19 @@ function entryOf(): Op<number, ContributeExit> {
     if (phase.kind !== 'ok') return panic(causeOf(phase));
     const { exec, plugins } = phase.value;
     const counter = ghCounter();
+    const login = ghLogin({
+      env: base,
+      exec,
+      forget: (name) => {
+        Reflect.deleteProperty(env, name);
+      },
+    });
+    const ghExec = login.wrap(exec);
+    const trackerExec = httpExec(ghExec, {
+      call: httpCallOf(),
+      token: login.token,
+      enabled: login.inProcess,
+    });
     const home = homeOf(base, homedir());
     const nothing = op('nothing')(async () => Promise.resolve(undefined));
     const mainClone = await ctx.use(
@@ -136,7 +161,7 @@ function entryOf(): Op<number, ContributeExit> {
         trackerInputOf(
           {
             home,
-            exec: counter.wrap(exec),
+            exec: counter.wrap(trackerExec),
             remoteRefs: git(mainClone, repository).remoteRefs,
           },
           repository,
@@ -151,6 +176,9 @@ function entryOf(): Op<number, ContributeExit> {
       cwd: cwd(),
       host: hostname(),
       now: () => DEFAULT_CLOCK.now(),
+      wake: (pid) => {
+        settleSync(() => process.kill(pid, WAKE_SIGNAL));
+      },
       restart: restartOf(base),
       exec,
       prompter,
@@ -162,9 +190,10 @@ function entryOf(): Op<number, ContributeExit> {
       sessionHost: DEFAULT_SESSION_HOST,
       core,
       tracker,
+      useLogin: login.use,
       gatePrograms: programFoundOf(base['PATH'], (file) => files.exists(file)),
       prices,
-      defaultBranch: (repository) => readDefaultBranch(exec, repository),
+      defaultBranch: (repository) => readDefaultBranch(ghExec, repository),
       slotsOf,
     };
     try {
@@ -203,6 +232,13 @@ function entryOf(): Op<number, ContributeExit> {
           else CONSOLE.err(text);
         }
       };
+      const jobs = detachedJobs({
+        base,
+        denied: phase.value.denied,
+        plain: exec,
+        headOf: (folder) => git(end.plan.mainClone, end.plan.repository).head(folder),
+        home,
+      });
       const startedAt = DEFAULT_CLOCK.now();
       const machineBusy = loadGate({
         load: () => loadavg()[0] ?? 0,
@@ -217,12 +253,14 @@ function entryOf(): Op<number, ContributeExit> {
               exec,
               files: loopFiles,
               signals,
+              watchFile,
               log,
               host: { pid: process.pid, hostName: hostname(), userHome: homedir(), load: coreLoad },
               env: base,
               harnesses: end.harnesses,
               steps: stepsOf,
               tools: { otel, worker: workerEntry((specifier) => import.meta.resolve(specifier)) },
+              jobs,
               attempts: attemptLedger,
               lanes: (width, group) =>
                 fileLanes({
@@ -243,10 +281,10 @@ function entryOf(): Op<number, ContributeExit> {
               git,
               board: withLogin(
                 (repository, trustedLogins) =>
-                  pickBoardSource(boardInputOf(base, repository, trustedLogins)),
+                  pickBoardSource(boardInputOf(base, repository, trustedLogins, login)),
                 end.plan.login,
               ),
-              token: ghAuthToken(base),
+              token: login.token,
               programFound: programFoundOf(base['PATH'], (file) => loopFiles.exists(file)),
               ghCalls: counter.calls,
               ghTally: counter.tally,
@@ -262,17 +300,22 @@ function entryOf(): Op<number, ContributeExit> {
             toExit,
           ),
         );
+        noteEnd((event, detail) => {
+          log.event({ event, detail });
+        }, ended);
         await ctx.use(log.flush());
         const summary = await ctx.use(
           finishLines({
             exit: ended.exit,
+            moveTo: ended.moveTo,
+            endCommands,
             move: moveAfterDrain({
               dryRun: false,
               installOnMove: end.plan.config.base.installOnMove,
               git: git(end.plan.mainClone, end.plan.repository),
               exec,
               mainClone: end.plan.mainClone,
-              baseRef: end.plan.flags.baseRef,
+              ...endMoveOf(ended.moveTo, end.plan.flags.baseRef),
               say: (line) => {
                 show('out', [line]);
               },
@@ -291,10 +334,12 @@ function entryOf(): Op<number, ContributeExit> {
           }),
         );
         show('out', summary);
-        show(ended.exit === 0 ? 'out' : 'err', ended.lines);
+        show(ended.exit === 0 || ended.exit === EXIT.resume ? 'out' : 'err', ended.lines);
         await ctx.use(log.flush());
+        if (ended.exit === EXIT.resume) endCommands();
         return ended.exit === 0 ? 0 : ctx.fail(new ContributeExit({ code: ended.exit, line: '' }));
       } finally {
+        await ctx.use(jobs.close());
         signals.close();
       }
     } finally {
@@ -303,16 +348,20 @@ function entryOf(): Op<number, ContributeExit> {
   });
 }
 
+const OWN_FILES = Object.freeze(
+  directorFiles({
+    home: homeOf(env, homedir()),
+    commonDir: path.join(cwd(), '.git'),
+    scratchFolder: NO_SCRATCH,
+    pid: process.pid,
+    isAlive,
+    startOf: startOfPid,
+  }),
+);
+
 const REPORT_LOG = Object.freeze(
   makeLog({
-    append: directorFiles({
-      home: homeOf(env, homedir()),
-      commonDir: path.join(cwd(), '.git'),
-      scratchFolder: NO_SCRATCH,
-      pid: process.pid,
-      isAlive,
-      startOf: startOfPid,
-    }).appendEvent,
+    append: OWN_FILES.appendEvent,
     clock: DEFAULT_CLOCK,
     out: CONSOLE.out,
     err: CONSOLE.err,
@@ -320,48 +369,64 @@ const REPORT_LOG = Object.freeze(
   }),
 );
 
-function mainOptions(): {
+const noteEvent: FailureEvent = (event, detail) => {
+  REPORT_LOG.event({ event, detail });
+};
+
+function mainOptions(child = false): {
   readonly exitCode: (failure: ContributeExit) => number;
   readonly report: ReturnType<typeof reportOf>;
   readonly signals: readonly [];
 } {
+  const print = reportOf(REPORT_LOG.warn);
   return {
     exitCode: (failure) => failure.code,
-    report: reportOf(REPORT_LOG.warn),
+    report: (result) => {
+      if (child) noteFailure(noteEvent, result);
+      print(result);
+    },
     signals: [],
   };
 }
 
-function supervisorHeal(): ReturnType<typeof healer> {
+function supervisorHeal(onBad: (sha: string | undefined) => void): ReturnType<typeof healer> {
+  const exec = execOf(env);
   return healer({
-    open: healOpenOf({ exec: execOf(env), env, cwd: cwd() }),
+    open: healOpenOf({ exec, env, cwd: cwd() }),
+    install: (mainClone) => installClone(exec, mainClone, RESUME_INSTALL_MS),
+    onBad,
     baseRef: baseRefOf(argv.slice(2)),
-    event: (event, detail) => {
-      REPORT_LOG.event({ event, detail });
-    },
+    event: noteEvent,
     say: REPORT_LOG.warn,
   });
 }
 
 if (roleOf(env, argv.slice(2)) === 'supervisor') {
+  const bad: { sha: string | undefined } = { sha: undefined };
   runMain(
     supervisorEntry({
       args: argv.slice(2),
       env,
       target: process,
       clock: DEFAULT_CLOCK,
-      beforeStart: supervisorHeal(),
-      event: (event, detail) => {
-        REPORT_LOG.event({ event, detail });
-      },
+      beforeStart: supervisorHeal((sha) => {
+        bad.sha = sha;
+      }),
+      badCommit: () => bad.sha,
+      event: noteEvent,
+      afterEnd: loadCheck({
+        exec: execOf(env),
+        entry: [process.execPath, ...process.execArgv, ...argv.slice(1, 2)],
+        event: noteEvent,
+      }),
+      claimsLive: claimsLive({ state: OWN_FILES.state, now: DEFAULT_CLOCK.now }),
       say: REPORT_LOG.warn,
     }),
     mainOptions(),
   );
 } else {
-  listenCrashes(process, (event, detail) => {
-    REPORT_LOG.event({ event, detail });
-  });
-  if (roleOf(env, argv.slice(2)) === 'child') ignoreHangups(process);
-  runMain(entryOf(), mainOptions());
+  const child = roleOf(env, argv.slice(2)) === 'child';
+  listenCrashes(process, noteEvent);
+  if (child) ignoreHangups(process);
+  runMain(entryOf(), mainOptions(child));
 }

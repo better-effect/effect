@@ -156,7 +156,7 @@ describe('claim reads: unit tests generated from this BDD description: Given a c
 
   it('[ADCT-08] the assign, the comments and the refs after the post are read at once (valid)', async () => {
     const m = peaked(rigOf());
-    const read = await readAfterPost(m.ports, ISSUE)({});
+    const read = await readAfterPost(m.ports, sampleIssue({ number: ISSUE }))({});
     expect(read.kind === 'ok' ? read.value.assigned : false).toBe(true);
     expect(m.peak()).toBe(3);
   });
