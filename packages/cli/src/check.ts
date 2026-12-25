@@ -478,7 +478,8 @@ const applyFixes = (
     const collected = await ctx.use(
       collectMechanicalFixes(project.cwd, ports, hooks?.generators ?? FIX_GENERATORS, scope),
     );
-    const airlocksDir = await ports.fs.realpath!(join(project.cwd, AIRLOCK_DIR));
+    const airlocksPath = join(project.cwd, AIRLOCK_DIR);
+    const airlocksDir = (await ports.fs.realpath?.(airlocksPath)) ?? airlocksPath;
     const held = holdAirlocks(collected, airlocksDir);
     const fixes = scopeFixes(held.fixes, scope);
     const siteLines = (held.fixes.sites ?? []).map(siteLine);
