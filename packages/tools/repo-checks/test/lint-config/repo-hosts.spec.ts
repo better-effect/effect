@@ -99,7 +99,7 @@ const rulesInBothTools = (eslint: ReadonlySet<string>, oxlint: ReadonlySet<strin
 };
 
 describe('repository lint rule hosts', () => {
-  it('[RH-01] [regression] each row of CATALOGUE and BORROWED_ROWS names one known tool; an L3 row names none', () => {
+  it('[RH-01] each row of CATALOGUE and BORROWED_ROWS names one known tool; an L3 row names none', () => {
     const invalid = entries.filter((row) => {
       const hosts = hostNames(row.host);
       if ('engine' in row && row.engine === 'l3') return hosts.length !== 0;

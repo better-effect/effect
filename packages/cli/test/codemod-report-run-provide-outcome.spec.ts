@@ -243,6 +243,8 @@ describe('the report of an automatic provide rewrite (T-1415)', () => {
 
   it('[T-1415] a provide that no rule rewrites keeps its own leftover fallback row (invalid)', async () => {
     const { json } = await reportOf({ ...BASE, 'src/service.ts': UNREWRITTEN });
+    expect(json.summary.byGroup['il']).toBe(2);
+    expect(json.summary.byGroup['IL']).toBeUndefined();
     const rows = rowsOf(json, 'src/service.ts');
     expect(
       rows.map((row) => [row.from.module, row.group, row.outcome, row.confidence]),
