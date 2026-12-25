@@ -24,6 +24,7 @@ export interface CpuRig {
 
 export function cpuRig(options: {
   readonly cpuTarget?: CpuTargetConfig;
+  readonly backgroundAgeMs?: number;
   readonly share?: number;
 }): CpuRig {
   const { share = 0.3, ...rest } = options;

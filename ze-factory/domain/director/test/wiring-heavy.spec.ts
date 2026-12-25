@@ -453,6 +453,7 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
         shortWidth: 4,
         prepareWidth: 3,
         cpuTarget: { ...DEFAULT_CPU_TARGET, maxLanes: 24 },
+        backgroundAgeSeconds: 600,
       };
       const cpuTimes = { cpuTimes: () => ({ busy: 0, total: 0 }) };
       const host = { ...base.deps.host, cores: 16, ...(canTell ? cpuTimes : {}) };

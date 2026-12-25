@@ -126,6 +126,7 @@
       "minFreeMemoryPercent": 10,
       "eventEverySeconds": 60
     },
+    "backgroundAgeSeconds": 600,
     "staggerSeconds": 15,
     "followWindowSeconds": 0
   },

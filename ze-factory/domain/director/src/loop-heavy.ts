@@ -40,7 +40,7 @@ export function heavyQueueOf(
   const prepareWidth = config.heavyQueue.prepareWidth ?? 0;
   const jobs = detachedOf(config, deps);
   const beside = { jobs, longGates, preparesApart: prepareWidth > 0 };
-  const { shortByCores } = config.heavyQueue;
+  const { shortByCores, backgroundAgeSeconds } = config.heavyQueue;
   const { cores } = deps.host;
   const { most, ...cpuTarget } = cpuRuleOf(config.heavyQueue, deps.host);
   const shortLanes =
@@ -72,6 +72,9 @@ export function heavyQueueOf(
       staggerMs: staggerSeconds * MS_PER_SECOND,
       ...(shortByCores === undefined ? {} : { shortByCores }),
       ...cpuTarget,
+      ...(backgroundAgeSeconds === undefined
+        ? {}
+        : { backgroundAgeMs: backgroundAgeSeconds * MS_PER_SECOND }),
       followWindowMs: (config.heavyQueue.followWindowSeconds ?? 0) * MS_PER_SECOND,
     },
   );

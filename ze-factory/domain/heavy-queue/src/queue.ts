@@ -25,6 +25,7 @@ import {
   told,
   unclaim,
   waitingSinceOf,
+  withAged,
 } from './queue-state.ts';
 import { turnWake } from './queue-wake.ts';
 import { followWindow } from './queue-follow.ts';
@@ -78,6 +79,7 @@ export interface HeavyQueueOptions {
     readonly widthEverySeconds?: number;
   };
   readonly cpuTarget?: CpuTargetConfig;
+  readonly backgroundAgeMs?: number;
 }
 export type Queued<A> =
   | { readonly kind: 'ran'; readonly value: A; readonly waitMs: number; readonly runMs: number }
@@ -140,7 +142,8 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   const lanesOf = (group: HeavyGroup): HeavyLanes => groups.lanes[group];
   const poll = options.pollMs ?? DEFAULT_POLL_MS;
   const beat = options.beatMs ?? DEFAULT_BEAT_MS;
-  let state = emptyQueue(options.maxPassed);
+  const { backgroundAgeMs } = options;
+  let state = emptyQueue(options.maxPassed, backgroundAgeMs !== undefined);
   const yieldUntil: Record<HeavyGroup, number> = { long: 0, short: 0, prepare: 0 };
   let warned = false;
   let lastLongStart: number | undefined;
@@ -329,6 +332,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     op('heavy-step')(async (ctx) => {
       const now = clock.now();
       if (cancelled()) return giveUp(job, now);
+      if (backgroundAgeMs !== undefined) state = withAged(state, now, backgroundAgeMs);
       if (!mayRun(job, now)) return undefined;
       stoodBack.delete(job.id);
       if (holds(job, now)) return undefined;
