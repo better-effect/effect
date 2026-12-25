@@ -35,10 +35,6 @@ const OXC_RULES = [
 ] as const;
 const OXLINT_BORROWED = new Set([
   ...OXC_RULES,
-  'import/no-cycle',
-  'import/default',
-  'import/namespace',
-  'unicorn/no-thenable',
   'unicorn/no-abusive-eslint-disable',
   'local/no-guard-copy',
   'local/no-file-wide-disable',
@@ -76,6 +72,26 @@ const hostNames = (value: unknown): readonly string[] => {
     : [];
 };
 
+interface HostRow {
+  readonly id: string;
+  readonly host: unknown;
+}
+
+const HOST_LIST_FILE = 'packages/tools/repo-checks/test/lint-config/repo-hosts.spec.ts';
+const ROWS_FILE = 'tools/config/lint/borrowed.ts';
+
+const staleHosts = (rows: readonly HostRow[], reserved: ReadonlySet<string>): readonly string[] =>
+  rows.flatMap((row) => {
+    const hosts = hostNames(row.host).join(',');
+    const listed = reserved.has(row.id);
+    if (hosts === (listed ? 'oxlint' : 'eslint')) return [];
+    return [
+      listed
+        ? `${row.id} is in OXLINT_BORROWED and runs in ${hosts}: remove it from OXLINT_BORROWED in ${HOST_LIST_FILE}`
+        : `${row.id} runs in ${hosts} and OXLINT_BORROWED lacks it: add it to OXLINT_BORROWED in ${HOST_LIST_FILE}, or set its host to eslint in ${ROWS_FILE}`,
+    ];
+  });
+
 const moduleGraphUsesTypedKit = (file: string, visited = new Set<string>()): boolean => {
   const absolute = path.resolve(ROOT, file);
   if (visited.has(absolute)) return false;
@@ -95,8 +111,15 @@ const moduleGraphUsesTypedKit = (file: string, visited = new Set<string>()): boo
 const ruleNames = (blocks: readonly { readonly rules: Readonly<Record<string, unknown>> }[]) =>
   new Set(blocks.flatMap((block) => Object.keys(block.rules)));
 
+const oxlintForm = (id: string): string => borrowedRuleId('oxlint', { id });
+
+const rulesInBothTools = (eslint: ReadonlySet<string>, oxlint: ReadonlySet<string>) => {
+  const oxlintForms = new Set([...oxlint].map(oxlintForm));
+  return [...eslint].filter((id) => oxlintForms.has(oxlintForm(id)));
+};
+
 describe('repository lint rule hosts', () => {
-  it('[RH-01] each catalogue row names one known tool; an L3 row names none', () => {
+  it('[RH-01] [regression] each row of CATALOGUE and BORROWED_ROWS names one known tool; an L3 row names none', () => {
     const invalid = entries.filter((row) => {
       const hosts = hostNames(row.host);
       if ('engine' in row && row.engine === 'L3') return hosts.length !== 0;
@@ -118,11 +141,7 @@ describe('repository lint rule hosts', () => {
   });
 
   it('[RH-03] borrowed rules go to ESLint except the rules reserved for oxlint', () => {
-    const mismatches = BORROWED_ROWS.filter((row) => {
-      const expected = OXLINT_BORROWED.has(row.id) ? 'oxlint' : 'eslint';
-      return hostNames(row.host).join(',') !== expected;
-    });
-    expect(mismatches.map((row) => row.id)).toEqual([]);
+    expect(staleHosts(BORROWED_ROWS, OXLINT_BORROWED)).toEqual([]);
     expect(
       BORROWED_ROWS.filter((row) => REMOVED_BORROWED.some((id) => id === row.id)).map(
         (row) => row.id,
@@ -135,10 +154,16 @@ describe('repository lint rule hosts', () => {
     expect(silent.map((row) => row.id)).toEqual([]);
   });
 
-  it('[RH-04] no root rule runs in both tools', () => {
+  it('[RH-04] [regression] no root rule runs in both tools', () => {
     const eslint = ruleNames(rootBlocks('eslint'));
     const oxlint = ruleNames(rootBlocks('oxlint'));
-    expect([...eslint].filter((id) => oxlint.has(id))).toEqual([]);
+    expect(rulesInBothTools(eslint, oxlint)).toEqual([]);
+  });
+
+  it('[LRH-01] a TypeScript rule in the ESLint and the oxlint spelling counts as one rule', () => {
+    const eslint = new Set(['@typescript-eslint/no-explicit-any', 'no-empty']);
+    const oxlint = new Set(['typescript/no-explicit-any', 'oxc/erasing-op']);
+    expect(rulesInBothTools(eslint, oxlint)).toEqual(['@typescript-eslint/no-explicit-any']);
   });
 
   it('[RH-05] the generated oxlint config loads the plugin without a preset', () => {
@@ -184,5 +209,21 @@ describe('repository lint rule hosts', () => {
       });
     const configured = ruleNames(gateBlocks('eslint', 'changed', []));
     expect(changed.filter((id) => !configured.has(id))).toEqual([]);
+  });
+
+  it('[RH-16] a rule that OXLINT_BORROWED holds wrongly or lacks is reported with its id and the file to update', () => {
+    const reserved = new Set(['local/listed']);
+    const current = [
+      { id: 'local/listed', host: ['oxlint'] },
+      { id: 'no-eval', host: ['eslint'] },
+    ];
+    const added = { id: 'local/brand-new', host: ['oxlint'] };
+    expect(staleHosts(current, reserved)).toEqual([]);
+    expect(staleHosts([...current, added], reserved)).toEqual([
+      'local/brand-new runs in oxlint and OXLINT_BORROWED lacks it: add it to OXLINT_BORROWED in packages/tools/repo-checks/test/lint-config/repo-hosts.spec.ts, or set its host to eslint in tools/config/lint/borrowed.ts',
+    ]);
+    expect(staleHosts([{ id: 'local/listed', host: ['eslint'] }], reserved)).toEqual([
+      'local/listed is in OXLINT_BORROWED and runs in eslint: remove it from OXLINT_BORROWED in packages/tools/repo-checks/test/lint-config/repo-hosts.spec.ts',
+    ]);
   });
 });

@@ -28,9 +28,9 @@ rslint --max-warnings 0 .
 
 Severity: error. Autofix: none. Presets: strict.
 
-- `airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place
-  - Fix: move the call into a file under `{{borders}}`, export the op from there and import it where it is used
-- `airlock(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}
+- `airlock(...)` or `airlockSync(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place
+  - Fix: move the call into a file under `{{borders}}`, export the function that holds the call from there and import it where it is used
+- `airlock(...)` or `airlockSync(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}
   - Fix: make `{{config}}` valid JSON; comments are allowed in it
 
 ## await-thenable
@@ -90,7 +90,7 @@ Severity: error. Autofix: none. Presets: none.
 
 ## explicit-return-type
 
-Severity: warn. Autofix: editor suggestion. Presets: strict.
+Severity: warn. Autofix: applied by `--fix`. Presets: strict.
 
 - An exported function has no declared return type
   - Fix: Write the return type after the parameter list of this exported function, as in `function f(): T`
@@ -136,6 +136,8 @@ Severity: error. Autofix: none. Presets: none.
 
 - a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)
   - Fix: read the outcome with `settle`
+- a `catch` clause around a synchronous call is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)
+  - Fix: move the call into a file under `airlocks/`, wrap it there in `airlockSync(call, toFailure)`, and rethrow through `panic()`, never with `throw`. Guide: https://better-effect.dev/api/core/airlockSync
 - `.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)
   - Fix: remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option
 - `{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)
@@ -837,6 +839,8 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 
 - this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect
   - Fix: use this op's own `fail` and declare the error in this op's spec
+- this `use(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so a failure of its sub-op ends the run as a defect
+  - Fix: use this op's own `use` and declare the errors and deps of the sub-op in this op's spec
 
 ## no-generated-empty-object-type
 
@@ -1240,6 +1244,8 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
   - Fix: Return it with `return fail(new X(...))` and add the class to the `errors` of the op spec
 - A thrown `Error` marks a branch that cannot happen
   - Fix: Call `return unreachable(...)` to end it as a defect on purpose
+- A `panic` of a failure that the op declares ends the run as a defect, so `recover` and `retryOnError` never see it
+  - Fix: Return it with `return ctx.fail(new X(...))`
 
 ## no-throwing-parse
 

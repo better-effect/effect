@@ -19,7 +19,10 @@ function pick(memory: PoolMemory, main: string | undefined): Picked | undefined 
   const usable = [...memory.entries.values()].flatMap((entry) =>
     entry.status === 'ready' && entry.note !== undefined ? [{ entry, note: entry.note }] : [],
   );
-  const newest = usable.toSorted((left, right) => right.entry.since - left.entry.since);
+  const unread = usable.filter(({ entry }) => (entry.readers ?? 0) === 0);
+  const newest = (unread.length > 0 ? unread : usable).toSorted(
+    (left, right) => right.entry.since - left.entry.since,
+  );
   const best = newest.find(({ note }) => note.sha === main) ?? newest[0];
   if (best !== undefined) best.entry.status = 'busy';
   return best;

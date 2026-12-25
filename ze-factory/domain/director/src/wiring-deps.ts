@@ -25,6 +25,7 @@ import type { WiringContext } from './loop-context.ts';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
 import {
   DEFAULT_CLAIM_WALK,
+  DEFAULT_GH_BUDGET,
   DEFAULT_UNSTAFFED_MINUTES,
   homeOf,
   privateFolderOf,
@@ -55,6 +56,7 @@ import { steadyFor } from './steady-git.ts';
 import { tuningOf } from './wiring-tuning.ts';
 import { adoptOf } from './wiring-ahead.ts';
 import { takeRoomOf } from './wiring-pool.ts';
+import { requestExecutorOf } from './wiring-requests.ts';
 import { keptFor } from './kept.ts';
 import { waitUnion } from './wait-union.ts';
 
@@ -156,6 +158,7 @@ export function beatPortsOf(c: WiringContext): BeatPorts {
     leaseMs: c.knowledge.limits.lease,
     retry: c.knowledge.limits.retry,
     breakerMs: c.knowledge.limits.breaker,
+    gridMs: (c.plan.config.ghBudget ?? DEFAULT_GH_BUDGET).beatGridMs,
   };
 }
 
@@ -192,15 +195,18 @@ export function recoverPortsOf(c: WiringContext, session: SessionDeps): RecoverP
 }
 
 function flowPortsOf({
+  claimWalk,
   flow,
   stall,
   stageViews,
   prLines,
 }: WiringContext['plan']['config']): Pick<
   CandidatePorts,
-  'flow' | 'stall' | 'stageViews' | 'prLines'
+  'flow' | 'stall' | 'stageViews' | 'prLines' | 'warmWidth'
 > {
+  const warmWidth = claimWalk?.warmWidth;
   return {
+    ...(warmWidth === undefined ? {} : { warmWidth }),
     ...(flow === undefined ? {} : { flow }),
     ...(stall === undefined ? {} : { stall }),
     ...(stageViews === undefined ? {} : { stageViews }),
@@ -216,7 +222,7 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
   return {
     ...claimPortsOf(c),
     core: c.core,
-    source: c.deps.board(c.plan.repository, c.plan.config.trustedLogins),
+    source: c.deps.board(c.plan.repository, c.plan.config.trustedLogins, c.tracker),
     policy: c.plan.vendorPolicy,
     limits: c.knowledge.limits,
     limitsText: c.knowledge.limitsText,
@@ -446,6 +452,7 @@ export function requestContextOf(
     ...orderTimesOf(c),
     ...orderConfigOf(c),
     ...takeRoomOf(c),
+    ...requestExecutorOf(c),
   };
 }
 
