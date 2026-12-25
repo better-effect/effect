@@ -1,8 +1,10 @@
 import type { SlotRecord } from './model.ts';
+import type { PoolSize } from './pool-size.ts';
 
 export interface FinishPoolConfig {
   readonly holdSlot: boolean;
-  readonly poolSize: number;
+  readonly poolSize: PoolSize;
+  readonly carryFacts?: boolean;
 }
 
 export interface SeatLine {

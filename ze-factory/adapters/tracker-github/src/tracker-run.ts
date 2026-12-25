@@ -162,7 +162,7 @@ function spawned(
           input.exec({
             command: program,
             args: [...fixed, ...substitute(call.args, file)],
-            timeout: input.timeout,
+            timeout: options.timeoutMs ?? input.timeout,
           }),
         ),
       );
@@ -351,6 +351,25 @@ export function runnerOf(input: RunnerInput): GhRun {
       const stdout = await ctx.use(sentOnce(gate, memory, turn));
       if (options.write) input.lane?.passed(ctx.now());
       return stdout;
+    });
+}
+
+export type GhRoom = (args: readonly string[], creates: number) => Op<void, TrackerError>;
+
+function roomRefusal(gate: Gate, creates: number, now: number): TrackerError | undefined {
+  const blocked = blockedNow(gate, now);
+  if (blocked !== undefined) return blocked;
+  const waitMs = gate.input.lane?.room(creates, now) ?? 0;
+  return waitMs > 0 ? unsentLimit(gate, LANE_TEXT, 'lane', waitMs) : undefined;
+}
+
+export function roomOf(input: RunnerInput): GhRoom {
+  const pause = input.pause ?? newPause();
+  return (args, creates) =>
+    op<{ errors: TrackerError }>('tracker-room')(async (ctx) => {
+      const gate: Gate = { input, pause, args, options: { write: true } };
+      const refused = roomRefusal(gate, creates, ctx.now());
+      return refused === undefined ? Promise.resolve(undefined) : ctx.fail(refused);
     });
 }
 

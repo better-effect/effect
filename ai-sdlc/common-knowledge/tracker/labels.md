@@ -22,7 +22,7 @@
 - `kind-tracking`: `kind:tracking`.
 - `kind-process-polish`: `kind:process-polish`.
 - `decided-by-models`: `decided-by:models`.
-- `picked-by`: `picked-by:<vendor>`. One label for the vendor of each pick.
+- `picked-by`: `picked-by:<vendor>`. One label for the vendor of each pick. It bars no worker.
 - `system-change`: `system-change`.
 - `scope`: `scope:<area>`.
 - `sweep-log`: `kind:sweep-log`. One open issue holds the sweep notes.

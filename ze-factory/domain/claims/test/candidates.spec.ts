@@ -814,7 +814,7 @@ describe('candidates: unit tests generated from this BDD description: Given the 
   it('[ADCA-23] an invalid limit holds the line, names the key in an event, and the line is still taken when alone', async () => {
     const r = candidateRig({
       issues: [redIssue(7, ['stage:plan'])],
-      limitsText: '- `wip-code`: 10. x\n',
+      limitsText: '- `wip-plan`: many. x\n- `wip-code`: 10. x\n',
     });
     const result = await tick(r);
     expect(result.claimed).toHaveLength(1);
@@ -849,6 +849,17 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     const result = await tick(r);
     expect(result.boardFailure).toBe('rate-limited');
     expect(nextPick(r)).toBe(isoOf(r.clock.now() + r.ports.limits.breaker));
+  });
+
+  it('[ADCA-26B] a rate limit of the board that names its reset picks again at the reset, and never later than the breaker gap (valid, exceptional)', async () => {
+    const waits = [90_000, 999_999_999].map(async (retryAfter) => {
+      const r = candidateRig({
+        failure: new GhRateLimitError({ message: 'slow down', transient: true, retryAfter }),
+      });
+      await tick(r);
+      return [nextPick(r), isoOf(r.clock.now() + Math.min(retryAfter, r.ports.limits.breaker))];
+    });
+    for (const [next, wanted] of await Promise.all(waits)) expect(next).toBe(wanted);
   });
 
   it('[ADCA-27] any other board failure reports pick, prints a contribute line and picks again after pick-wait', async () => {
@@ -917,7 +928,7 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     };
     const wip = {
       'wip-plan': limitOf('- `wip-plan`: 2. x', 'wip-plan'),
-      'wip-code': limitOf('', 'wip-code'),
+      'wip-code': limitOf('- `wip-code`: many. x', 'wip-code'),
     };
     expect(holdOf(line({ state: 'plan' }), board, wip)).toMatchObject({
       kind: 'held',

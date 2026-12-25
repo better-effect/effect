@@ -41,6 +41,7 @@ const REAL_PATTERNS: readonly string[] = [
   'packages/*/docs/*.md',
   'docs/agent-guide/llms-migration.txt',
   'tools/gates/effect-deny.mjs',
+  'docs/site/nav/*.json',
 ];
 const SAMPLE_PATHS: readonly string[] = [
   'docs/migration/exports/core.md',
@@ -54,6 +55,7 @@ const SAMPLE_PATHS: readonly string[] = [
   'packages/cache/docs/memo.md',
   'docs/agent-guide/llms-migration.txt',
   'tools/gates/effect-deny.mjs',
+  'docs/site/nav/guide.json',
 ];
 const temporary: string[] = [];
 const captured = useConsoleCapture();

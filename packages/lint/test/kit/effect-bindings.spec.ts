@@ -1,10 +1,11 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import {
   collectEffectBindings,
   isInsideEffectGenerator,
   resolveEffectMember,
 } from '../../src/kit/effect-bindings.ts';
-import { nodeOf, parse } from '../support/parse.ts';
+import { findAll, nodeOf, parse } from '../support/parse.ts';
 
 describe('collectEffectBindings', () => {
   it('collects named, aliased, namespace, subpath and default imports', () => {
@@ -39,6 +40,51 @@ describe('collectEffectBindings', () => {
   it('returns an empty map for a file without imports', () => {
     expect(collectEffectBindings(parse('const a = 1;').program).size).toBe(0);
   });
+
+  it('[OTB-01] collects a named barrel import of the opentelemetry package', () => {
+    const parsed = parse("import { OtelTracer } from '@effect/opentelemetry';");
+    expect(collectEffectBindings(parsed.program).get('OtelTracer')).toStrictEqual({
+      local: 'OtelTracer',
+      module: 'opentelemetry',
+      source: '@effect/opentelemetry',
+      shape: 'named',
+    });
+  });
+
+  it('[OTB-02] collects a namespace import of an opentelemetry subpath', () => {
+    const parsed = parse("import * as NodeSdk from '@effect/opentelemetry/NodeSdk';");
+    expect(collectEffectBindings(parsed.program).get('NodeSdk')).toMatchObject({
+      module: 'opentelemetry/NodeSdk',
+      shape: 'namespace',
+    });
+  });
+
+  it('[OTB-03] collects a default import of an opentelemetry subpath', () => {
+    const parsed = parse("import NodeSdk from '@effect/opentelemetry/NodeSdk';");
+    expect(collectEffectBindings(parsed.program).get('NodeSdk')).toStrictEqual({
+      local: 'NodeSdk',
+      module: 'opentelemetry/NodeSdk',
+      source: '@effect/opentelemetry/NodeSdk',
+      shape: 'default',
+    });
+  });
+
+  it('[OTB-04] [regression] collects a named import of the observability barrel', () => {
+    const parsed = parse("import { OtlpTracer } from 'effect/unstable/observability';");
+    expect(collectEffectBindings(parsed.program).get('OtlpTracer')?.module).toBe(
+      'unstable/observability',
+    );
+  });
+
+  it('[OTB-05] [regression] ignores the platform package and a longer package name', () => {
+    const parsed = parse(
+      [
+        "import { NodeHttpClient } from '@effect/platform';",
+        "import { thing } from '@effect/opentelemetry-extra';",
+      ].join('\n'),
+    );
+    expect(collectEffectBindings(parsed.program).size).toBe(0);
+  });
 });
 
 describe('resolveEffectMember', () => {
@@ -71,6 +117,24 @@ describe('resolveEffectMember', () => {
     });
   });
 
+  it('[OTB-06] resolves the identifier of a telemetry barrel member', () => {
+    const parsed = parse(
+      [
+        "import { OtelTracer } from '@effect/opentelemetry';",
+        'const layer = OtelTracer.layer;',
+      ].join('\n'),
+    );
+    const [identifier] = findAll(
+      nodeOf(parsed, 'MemberExpression', 'OtelTracer.layer'),
+      (node) => parsed.sourceCode.getText(node) === 'OtelTracer',
+    );
+    assert(identifier !== undefined);
+    expect(resolveEffectMember(identifier, collectEffectBindings(parsed.program))).toStrictEqual({
+      module: 'opentelemetry',
+      member: 'OtelTracer',
+    });
+  });
+
   it('does not resolve a shadowed Effect local', () => {
     const parsed = parse(
       [
@@ -88,6 +152,136 @@ describe('resolveEffectMember', () => {
     const bindings = collectEffectBindings(parsed.program);
     expect(resolveEffectMember(nodeOf(parsed, 'MemberExpression'), bindings)).toBeUndefined();
   });
+});
+
+const SHADOWED_READS: readonly (readonly [string, string])[] = [
+  [
+    '[EFB-01] a var in a sibling block shadows the import @DL-134',
+    'function f() { { var Effect = other; } return Effect.gen; }',
+  ],
+  [
+    '[EFB-02] a var in a loop head shadows the import after the loop @DL-134',
+    'const f = () => { for (var Effect of list) run(); return Effect.gen; };',
+  ],
+  [
+    '[EFB-03] a destructured var in a branch shadows the import in a nested function @DL-134',
+    'function f() { if (ok) { var { Effect } = other; } return () => Effect.gen; }',
+  ],
+  [
+    '[EFB-04] a var in a switch case shadows the import after the switch @DL-134',
+    'function f() { switch (key) { case 1: var Effect = other; } return Effect.gen; }',
+  ],
+  [
+    '[EFB-05] a var in a block of a static block shadows the import @DL-134',
+    'class C { static { { var Effect = other; } Effect.gen; } }',
+  ],
+  [
+    '[EFB-06] a var in a block of a namespace shadows the import @DL-134',
+    'namespace N { { var Effect = other; } Effect.gen; }',
+  ],
+  [
+    '[EFB-07] [regression] a const of a case shadows the import in a later case @DL-134',
+    'switch (key) { case 1: const Effect = other; break; default: Effect.gen; }',
+  ],
+  [
+    '[EFB-08] [regression] a const of a case shadows the import in a case test @DL-134',
+    'switch (key) { case Effect.gen: const Effect = other; }',
+  ],
+  [
+    '[EFB-14] an exported namespace shadows the import in the enclosing namespace @DL-134',
+    'namespace N { export namespace Effect { export const gen = 1; } Effect.gen; }',
+  ],
+  [
+    '[EFB-15] a namespace with no export shadows the import in a nested function @DL-134',
+    'namespace N { namespace Effect { export const gen = 1; } export const read = () => Effect.gen; }',
+  ],
+  [
+    '[EFB-16] a namespace with a dotted name shadows the import by its first name @DL-134',
+    'namespace N { namespace Effect.Inner { export const gen = 1; } Effect.gen; }',
+  ],
+  [
+    '[EFB-17] an enum of a function shadows the import @DL-134',
+    'function f() { enum Effect { gen } return Effect.gen; }',
+  ],
+  [
+    '[EFB-18] an enum of a case shadows the import in the case @DL-134',
+    'switch (key) { case 1: enum Effect { gen } Effect.gen; }',
+  ],
+  [
+    '[EFB-19] an import alias of a namespace shadows the import @DL-134',
+    'namespace N { import Effect = Other.Effect; Effect.gen; }',
+  ],
+  [
+    '[EFB-20] a declared function of a namespace shadows the import @DL-134',
+    'namespace N { export declare function Effect(): void; Effect.gen; }',
+  ],
+  [
+    '[EFB-26] a namespace that exports an import alias shadows the import @DL-134',
+    'namespace N { namespace Effect { export import gen = Other.gen; } Effect.gen; }',
+  ],
+];
+
+const IMPORT_READS: readonly (readonly [string, string])[] = [
+  [
+    '[EFB-09] a const of a case does not shadow the import in the switch expression @DL-134',
+    'switch (Effect.gen) { case 1: const Effect = other; }',
+  ],
+  [
+    '[EFB-10] [regression] a var of a nested function does not shadow the import @DL-134',
+    'function f() { function inner() { var Effect = other; } return Effect.gen; }',
+  ],
+  [
+    '[EFB-11] [regression] a var of the body does not shadow the import in a parameter @DL-134',
+    'function f(value = Effect.gen) { { var Effect = other; } }',
+  ],
+  [
+    '[EFB-12] [regression] a const in a sibling block does not shadow the import @DL-134',
+    'function f() { { const Effect = other; } return Effect.gen; }',
+  ],
+  [
+    '[EFB-13] [regression] a var of a nested static block does not shadow the import @DL-134',
+    'function f() { class C { static { var Effect = other; } } return Effect.gen; }',
+  ],
+  [
+    '[EFB-21] [regression] a namespace that holds only types does not shadow the import @DL-134',
+    'namespace N { namespace Effect { export type A = 1; } Effect.gen; }',
+  ],
+  [
+    '[EFB-22] [regression] a namespace of a sibling scope does not shadow the import @DL-134',
+    'namespace N { export namespace Effect { export const gen = 1; } } Effect.gen;',
+  ],
+  [
+    '[EFB-23] [regression] an interface does not shadow the import @DL-134',
+    'namespace N { interface Effect { a: 1 } Effect.gen; }',
+  ],
+  [
+    '[EFB-24] [regression] a namespace of types with a private import alias does not shadow the import @DL-134',
+    'namespace N { namespace Effect { import Key = Keys.Id; export type Id = Key; } Effect.gen; }',
+  ],
+  [
+    '[EFB-25] [regression] a private import alias in a nested namespace of types does not shadow the import @DL-134',
+    'namespace N { namespace Effect { export namespace Inner { import Key = Keys.Id; export type Id = Key; } } Effect.gen; }',
+  ],
+];
+
+function effectGenIn(code: string): ReturnType<typeof resolveEffectMember> {
+  const parsed = parse(`import { Effect } from 'effect';\n${code}`);
+  const bindings = collectEffectBindings(parsed.program);
+  return resolveEffectMember(nodeOf(parsed, 'MemberExpression', 'Effect.gen'), bindings);
+}
+
+describe('resolveEffectMember in the scope of a local name', () => {
+  for (const [title, code] of SHADOWED_READS) {
+    it(title, () => {
+      expect(effectGenIn(code)).toBeUndefined();
+    });
+  }
+
+  for (const [title, code] of IMPORT_READS) {
+    it(title, () => {
+      expect(effectGenIn(code)).toStrictEqual({ module: 'Effect', member: 'gen' });
+    });
+  }
 });
 
 describe('isInsideEffectGenerator', () => {
