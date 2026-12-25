@@ -7,7 +7,7 @@
 import type { Op } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 
-// @public (undocumented)
+// @public
 export interface BaseMemoOptions<A, E, K extends MemoKey = MemoKey> {
     // (undocumented)
     readonly capacity?: number;
@@ -17,35 +17,35 @@ export interface BaseMemoOptions<A, E, K extends MemoKey = MemoKey> {
     readonly ttl?: number | ((result: Result<A, E>, key: K) => number);
 }
 
-// @public (undocumented)
+// @public
 export const DEFAULT_MEMO_CAPACITY = 1000;
 
-// @public (undocumented)
+// @public
 export const DEFAULT_MEMO_IN_FLIGHT = "share";
 
-// @public (undocumented)
+// @public
 export type DefaultKey<Args extends readonly unknown[]> = Args extends readonly [] ? undefined : Args[0];
 
-// @public (undocumented)
+// @public
 export type KeyArg<K> = undefined extends K ? [key?: K] : [key: K];
 
-// @public (undocumented)
+// @public
 export function memo<Args extends readonly unknown[], A, E, R, K extends MemoKey>(factory: (...args: Args) => Op<A, E, R>, options: BaseMemoOptions<NoInfer<A>, NoInfer<E>, K> & {
     readonly key: (...args: Args) => K;
 }): Memoized<Args, A, E, R>;
 
-// @public (undocumented)
+// @public
 export function memo<Args extends readonly [] | readonly [key: MemoKey], A, E, R>(factory: (...args: Args) => Op<A, E, R>, options?: BaseMemoOptions<NoInfer<A>, NoInfer<E>, DefaultKey<Args>> & {
     readonly key?: undefined;
 }): Memoized<Args, A, E, R>;
 
-// @public (undocumented)
+// @public
 export type Memoized<Args extends readonly unknown[], A, E, R> = (...args: Args) => Op<A, E, R>;
 
-// @public (undocumented)
+// @public
 export type MemoKey = string | number | bigint | boolean | null | undefined;
 
-// @public (undocumented)
+// @public
 export type MemoOptions<Args extends readonly unknown[], A, E, K extends MemoKey = MemoKey> = BaseMemoOptions<A, E, K> & (Args extends readonly [] ? {
     readonly key?: undefined;
 } : {

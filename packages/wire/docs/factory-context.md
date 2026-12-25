@@ -1,6 +1,6 @@
 # FactoryContext
 
-No summary yet.
+The second argument of a factory: the abort signal of the build, `use` to run an op and `fail` to end the build with a typed failure.
 
 ```dts
 export interface FactoryContext<E = never> {

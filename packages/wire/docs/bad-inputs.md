@@ -1,6 +1,6 @@
 # BadInputs
 
-No summary yet.
+The keys of the factories that read a missing dependency or a dependency of the wrong type.
 
 ```dts
 export type BadInputs<F> = {

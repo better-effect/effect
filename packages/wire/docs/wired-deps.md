@@ -1,6 +1,6 @@
 # WiredDeps
 
-No summary yet.
+The dependencies that a map of factories builds: the awaited result of each factory under its key.
 
 ```dts
 export type WiredDeps<F> = {

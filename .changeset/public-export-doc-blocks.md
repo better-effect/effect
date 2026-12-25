@@ -2,7 +2,6 @@
 '@better-effect/cache': patch
 '@better-effect/schedule': patch
 '@better-effect/schema': patch
-'@better-effect/test': patch
 '@better-effect/wire': patch
 ---
 

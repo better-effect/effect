@@ -1,6 +1,6 @@
 # BaseMemoOptions
 
-No summary yet.
+The options of `memo` that every factory can use: time to live, capacity and `inFlight`.
 
 ```dts
 export interface BaseMemoOptions<A, E, K extends MemoKey = MemoKey> {

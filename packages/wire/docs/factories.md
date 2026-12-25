@@ -1,6 +1,6 @@
 # Factories
 
-No summary yet.
+The map of factories that builds the dependencies `D`, with one factory for each key.
 
 ```dts
 export type Factories<D, E = never> = {

@@ -1,6 +1,6 @@
 # WireInputError
 
-No summary yet.
+The type that `wire` returns when the factories do not fit together: its value names the keys of the wrong factories.
 
 ```dts
 export interface WireInputError<K> {

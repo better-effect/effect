@@ -1,6 +1,6 @@
 # WireOptions
 
-No summary yet.
+The options of `wire`: a signal that aborts the build, what happens after a failed build and whether the build starts at once.
 
 ```dts
 export interface WireOptions {
