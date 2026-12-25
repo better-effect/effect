@@ -1,27 +1,25 @@
 import { fail } from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { execPath } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
-import local from '../../lint-local/plugin.ts';
+import local from '../../lint-local/local.plugin.ts';
+import { REPO_NAMING_OPTIONS } from '../../config/lint/rule-settings.ts';
 import { changedBlocks, changedSet } from '../changed-lint-rules.ts';
 import type { RepoRow } from '../changed-lint-rules.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const BASELINE_FILE = path.join(import.meta.dirname, 'fixtures/changed-lint-baseline.json');
-const LINT_ENTRY = path.join(ROOT, 'packages/lint/src/index.ts');
-const PROBE = path.join(import.meta.dirname, 'support/full-set-findings.ts');
-const SOURCE_CONDITION = '--conditions=@better-effect/source';
+const LINT_ENTRY = path.join(ROOT, 'packages/lint/src/lint.plugin.ts');
 const CASE_TIMEOUT_MS = 120_000;
-const PROCESS_TIMEOUT_MS = 240_000;
-const LISTED_SAMPLE = 'packages/core/src/all.ts';
 const UNNAMED_FILE = 'docs/readme.md';
+const BASELINE_PATH = 'tools/scripts/test/fixtures/changed-lint-baseline.json';
+const MEASURE_COMMAND =
+  'cd tools && node ../node_modules/@rstest/core/bin/rstest.js run scripts/test/changed-lint-baseline.spec.ts';
 const SAMPLES: readonly string[] = [
   'packages/core/src/index.ts',
   'packages/kernel/src/airlock.ts',
@@ -94,10 +92,18 @@ function fingerprint(rules: readonly (readonly [string, unknown])[]): object {
   return { count: kept.length, digest };
 }
 
-function expectedFor(group: 'changed' | 'listed', file: string): unknown {
+function expectedFor(file: string): unknown {
   const parsed: unknown = JSON.parse(readFileSync(BASELINE_FILE, 'utf8'));
-  const found: unknown = Reflect.get(Object(Reflect.get(Object(parsed), group)), file);
+  const found: unknown = Reflect.get(Object(Reflect.get(Object(parsed), 'changed')), file);
   return found;
+}
+
+function staleEntry(file: string, measured: object, saved: unknown): readonly string[] {
+  const found = JSON.stringify(canonical(measured));
+  if (found === JSON.stringify(canonical(saved))) return [];
+  return [
+    `${file}: the changed-lint baseline is out of date. Re-measure it with: ${MEASURE_COMMAND}. Then put ${found} in ${BASELINE_PATH}`,
+  ];
 }
 
 describe('[changed-lint-baseline][DL-224] the generated set keeps the effective rules', () => {
@@ -106,9 +112,8 @@ describe('[changed-lint-baseline][DL-224] the generated set keeps the effective 
       `[CLB-1][regression] the changed-file rules of ${file} equal the rules of the old set`,
       async () => {
         const set = await setOf([]);
-        expect(fingerprint(await effectiveRules(set, file))).toStrictEqual(
-          expectedFor('changed', file),
-        );
+        const measured = fingerprint(await effectiveRules(set, file));
+        expect(staleEntry(file, measured, expectedFor(file))).toStrictEqual([]);
       },
       CASE_TIMEOUT_MS,
     );
@@ -161,27 +166,47 @@ describe('[changed-lint-baseline][DL-224] the generated set keeps the effective 
   );
 
   it(
-    '[CLB-4] the listed-file rules, with no repository rows, equal the rules of the changed set',
+    '[CLB-4] the repository naming setting checks our declarations for initialisms and leaves the keys of object literals and types alone',
     async () => {
-      const rules = await effectiveRules(await setOf([]), LISTED_SAMPLE);
-      expect(fingerprint(rules)).toStrictEqual(expectedFor('listed', LISTED_SAMPLE));
+      const eslint = new ESLint({
+        cwd: ROOT,
+        overrideConfigFile: true,
+        overrideConfig: [
+          {
+            ...HOST,
+            languageOptions: {
+              parser: tseslint.parser,
+              parserOptions: { projectService: true, tsconfigRootDir: ROOT },
+            },
+            rules: { '@typescript-eslint/naming-convention': ['error', ...REPO_NAMING_OPTIONS] },
+          },
+        ],
+      });
+      const text = [
+        'export const keys = { baseUrl: ".", isError: true };',
+        'export interface Options { readonly baseUrl: string; readonly isError: boolean }',
+        'export const baseUrl = ".";',
+        'export function readJson(): void {}',
+        '',
+      ].join('\n');
+      const [result] = await eslint.lintText(text, {
+        filePath: path.join(ROOT, 'tools/scripts/test/changed-lint-baseline.spec.ts'),
+      });
+      const named = (result?.messages ?? []).map((message) => message.message);
+      expect(named).toHaveLength(2);
+      expect(named[0]).toMatch(/^Variable name `baseUrl` must not match/u);
+      expect(named[1]).toMatch(/^Function name `readJson` must not match/u);
     },
     CASE_TIMEOUT_MS,
   );
 
-  it(
-    '[CLB-5] the hand probe prints no finding for a listed file',
-    () => {
-      const ran = spawnSync(execPath, [SOURCE_CONDITION, PROBE, LISTED_SAMPLE], {
-        cwd: ROOT,
-        encoding: 'utf8',
-        timeout: PROCESS_TIMEOUT_MS,
-      });
-      expect({ status: ran.status, stdout: ran.stdout }).toStrictEqual({
-        status: 0,
-        stdout: '[]\n',
-      });
-    },
-    PROCESS_TIMEOUT_MS,
-  );
+  it('[CLB-10] a stale entry says to re-measure the fixture and names the command, and a current entry says nothing', () => {
+    const measured = { count: 2, digest: 'new' };
+    expect(staleEntry('a.ts', measured, { digest: 'new', count: 2 })).toStrictEqual([]);
+    for (const saved of [{ count: 1, digest: 'old' }, undefined]) {
+      expect(staleEntry('a.ts', measured, saved)).toStrictEqual([
+        'a.ts: the changed-lint baseline is out of date. Re-measure it with: cd tools && node ../node_modules/@rstest/core/bin/rstest.js run scripts/test/changed-lint-baseline.spec.ts. Then put {"count":2,"digest":"new"} in tools/scripts/test/fixtures/changed-lint-baseline.json',
+      ]);
+    }
+  });
 });

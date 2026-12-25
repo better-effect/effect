@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/unbound-method -- OpContext members are written as methods and are meant to be destructured by bodies */
 import { describe, expect, it } from '@rstest/core';
 import { op } from '../../kernel/src/op.ts';
 import { run } from '../../kernel/src/run.ts';
@@ -144,6 +143,18 @@ describe('core/transform', () => {
       expect(outcome).toStrictEqual({ kind: 'aborted', reason: 'stop' });
     });
   }
+
+  it('[B-Effect-coreconc01-56] [regression] a source that aborts its own run and fails stops the mapError callback', async () => {
+    const controller = abortController();
+    const rewrite = spy((error: string) => error);
+    const source: Op<never, string> = op<{ errors: string }>('source')(({ fail }) => {
+      controller.abort('stop');
+      return fail('x');
+    });
+    const outcome = await settledPlain(mapError(source, rewrite.fn), { signal: controller.signal });
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 'stop' });
+    expect(rewrite.calls).toHaveLength(0);
+  });
 
   it('[B-Effect-coreconc01-90] twenty thousand nested orElse layers do not overflow the stack', async () => {
     const last = new Error('LAST');

@@ -1,4 +1,6 @@
 import { join } from 'node:path';
+import { all, op } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import type { Ports } from '../ports.ts';
 import { readPackageJson } from '../project.ts';
 import { KIT_PACKAGE } from '../templates/imports.ts';
@@ -27,15 +29,19 @@ export interface InitResult {
   readonly lines: readonly string[];
 }
 
-async function snapshotOf(cwd: string, ports: Ports): Promise<ProjectSnapshot> {
-  const present = await Promise.all(
-    SNAPSHOT_FILES.map(async (name) => ports.fs.exists(join(cwd, name))),
-  );
-  return {
-    files: SNAPSHOT_FILES.filter((_, index) => present[index] === true),
-    manifest: await readPackageJson(cwd, ports),
-  };
-}
+const fileExists = (path: string, ports: Ports): Op<boolean> =>
+  op('fileExists')(async (): Promise<boolean> => ports.fs.exists(path));
+
+const snapshotOf = (cwd: string, ports: Ports): Op<ProjectSnapshot> =>
+  op('snapshotOf')(async (ctx): Promise<ProjectSnapshot> => {
+    const present = await ctx.use(
+      all(SNAPSHOT_FILES.map((name) => fileExists(join(cwd, name), ports))),
+    );
+    return {
+      files: SNAPSHOT_FILES.filter((_, index) => present[index] === true),
+      manifest: await ctx.use(readPackageJson(cwd, ports)),
+    };
+  });
 
 function applied(found: Detection, override: string | undefined): Detection {
   if (override === undefined) return found;
@@ -65,21 +71,22 @@ function kitLine(manifest: ProjectSnapshot['manifest']): string {
     : `init: kit = ${KIT_PACKAGE} not in package.json (the dependency stage adds it)`;
 }
 
-export async function runInit(cwd: string, ports: Ports): Promise<InitResult> {
-  const snapshot = await snapshotOf(cwd, ports);
-  const { overrides, problems } = readInitOverrides(snapshot.manifest);
-  const results = [detectLayout, detectPlatform, detectReact].map((detect) => {
-    const found = detect(snapshot);
-    const used = applied(found, overrides[found.id]);
-    const line = used.source === 'override' ? overrideLine(found, used) : detectedLine(found);
-    return { used, line };
+export const runInit = (cwd: string, ports: Ports): Op<InitResult> =>
+  op('runInit')(async (ctx): Promise<InitResult> => {
+    const snapshot = await ctx.use(snapshotOf(cwd, ports));
+    const { overrides, problems } = readInitOverrides(snapshot.manifest);
+    const results = [detectLayout, detectPlatform, detectReact].map((detect) => {
+      const found = detect(snapshot);
+      const used = applied(found, overrides[found.id]);
+      const line = used.source === 'override' ? overrideLine(found, used) : detectedLine(found);
+      return { used, line };
+    });
+    return {
+      detections: results.map((result) => result.used),
+      lines: [
+        ...results.map((result) => result.line),
+        kitLine(snapshot.manifest),
+        ...problems.map((problem) => `init: ${problem}`),
+      ],
+    };
   });
-  return {
-    detections: results.map((result) => result.used),
-    lines: [
-      ...results.map((result) => result.line),
-      kitLine(snapshot.manifest),
-      ...problems.map((problem) => `init: ${problem}`),
-    ],
-  };
-}

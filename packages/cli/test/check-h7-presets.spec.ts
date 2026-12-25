@@ -8,6 +8,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const CLEAN_PACKAGE = JSON.stringify({
   name: 'fixture',
@@ -79,7 +80,7 @@ const NO_FLAGS = { strict: false, json: false } as const;
 
 async function run(files: Readonly<Record<string, string>>): Promise<CheckResult> {
   const dir = await makeProject({ ...files, 'package.json': CLEAN_PACKAGE });
-  return check(await projectInfo(dir), NO_FLAGS, realPorts);
+  return valueOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
 }
 
 function rulesOf(result: CheckResult, file: string): string[] {

@@ -9,6 +9,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -202,9 +203,8 @@ describe('codemod with cross-file hints', () => {
     async () => {
       const dir = await makeProject({ 'src/store.ts': REAL_STORE, 'src/app.ts': REAL_APP });
       const plugin = await loadRealPlugin();
-      const result = await runCodemod(
-        { cwd: dir, files: ['src/store.ts', 'src/app.ts'], plugin },
-        realPorts,
+      const result = await valueOfOp(
+        runCodemod({ cwd: dir, files: ['src/store.ts', 'src/app.ts'], plugin }, realPorts),
       );
       const store = await readFileText(dir, 'src/store.ts');
       expect(store).toContain(PLAIN_SIGNATURE);
@@ -219,9 +219,11 @@ describe('codemod with cross-file hints', () => {
     async () => {
       const dir = await makeProject({ 'src/store.ts': REAL_STORE, 'src/app.ts': REAL_APP });
       const plugin = await loadRealPlugin();
-      const result = await runCodemod(
-        { cwd: dir, files: ['src/store.ts', 'src/app.ts'], only: 'src/store.ts', plugin },
-        realPorts,
+      const result = await valueOfOp(
+        runCodemod(
+          { cwd: dir, files: ['src/store.ts', 'src/app.ts'], only: 'src/store.ts', plugin },
+          realPorts,
+        ),
       );
       expect(await readFileText(dir, 'src/store.ts')).toContain(PLAIN_SIGNATURE);
       expect(await readFileText(dir, 'src/app.ts')).toBe(REAL_APP);
@@ -235,7 +237,7 @@ describe('codemod with cross-file hints', () => {
     async () => {
       const dir = await makeProject({ 'src/store.ts': REAL_STORE });
       const plugin = await loadRealPlugin();
-      await runCodemod({ cwd: dir, files: ['src/store.ts'], plugin }, realPorts);
+      await valueOfOp(runCodemod({ cwd: dir, files: ['src/store.ts'], plugin }, realPorts));
       expect(await readFileText(dir, 'src/store.ts')).toContain('{ store: () => Store }');
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -246,9 +248,11 @@ describe('codemod with cross-file hints', () => {
     async () => {
       const dir = await makeProject({ 'src/store.ts': REAL_STORE, 'src/app.ts': REAL_APP });
       const plugin = await loadRealPlugin();
-      const result = await runCodemod(
-        { cwd: dir, files: ['src/store.ts', 'src/app.ts', 'src/gone.ts'], plugin },
-        realPorts,
+      const result = await valueOfOp(
+        runCodemod(
+          { cwd: dir, files: ['src/store.ts', 'src/app.ts', 'src/gone.ts'], plugin },
+          realPorts,
+        ),
       );
       expect(result.errors.map((error) => error.file)).toStrictEqual(['src/gone.ts']);
       expect(await readFileText(dir, 'src/store.ts')).toContain(PLAIN_SIGNATURE);

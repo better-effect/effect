@@ -6,10 +6,9 @@ import {
   applyRenames,
   explainChange,
   firstUnexplained,
-  parseRenameTrailer,
-} from '../frozen-rename.ts';
-import type { Rename } from '../frozen-rename.ts';
-import { messageOf, valueOf } from './support/api-map-results.ts';
+  renameOf,
+} from '../rename-text.ts';
+import type { Rename } from '../rename-text.ts';
 
 const swap = (oldName: string, newName: string): Rename => ({ oldName, newName });
 
@@ -27,21 +26,17 @@ const MALFORMED: readonly string[] = [
   'a-b -> c',
 ];
 
-describe('parseRenameTrailer', () => {
-  it('[RN-01] a trailer with two different identifiers is read into the old and the new name', () => {
+describe('renameOf', () => {
+  it('[RN-01] a trailer with two different identifiers is read into the old and the new name [regression]', () => {
     expect(RENAME_TRAILER_KEY).toBe('Rename-only');
-    expect(valueOf(parseRenameTrailer('messageId -> messageID'))).toEqual(
-      swap('messageId', 'messageID'),
-    );
-    expect(valueOf(parseRenameTrailer('  nowMs   ->   now  '))).toEqual(swap('nowMs', 'now'));
-    expect(valueOf(parseRenameTrailer('$a -> _b9'))).toEqual(swap('$a', '_b9'));
+    expect(renameOf('messageId -> messageID')).toEqual(swap('messageId', 'messageID'));
+    expect(renameOf('  nowMs   ->   now  ')).toEqual(swap('nowMs', 'now'));
+    expect(renameOf('$a -> _b9')).toEqual(swap('$a', '_b9'));
   });
 
-  it('[RN-02] each malformed trailer is refused and the message quotes the text (invalid)', () => {
+  it('[RN-02] each malformed trailer gives no rename (invalid) [regression]', () => {
     for (const text of MALFORMED) {
-      const outcome = parseRenameTrailer(text);
-      expect({ text, kind: outcome.kind }).toEqual({ text, kind: 'failure' });
-      expect(messageOf(outcome)).toContain(`"${text}"`);
+      expect({ text, rename: renameOf(text) }).toStrictEqual({ text, rename: undefined });
     }
   });
 });

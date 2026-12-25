@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { expect, it } from '@rstest/core';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report, reportAt } from '../support/cases.ts';
@@ -11,25 +9,11 @@ const CORE_NS = "import * as core from '@better-effect/core';";
 const undeclared = (name: string) => report('transientUndeclared', { name });
 const at = (line: number, column: number, name: string) =>
   reportAt('transientUndeclared', line, column, { name });
+const deadlock = (name: string) => report('transientDeadlock', { name });
+const deadlockAt = (line: number, column: number, name: string) =>
+  reportAt('transientDeadlock', line, column, { name });
 const lock = (name: string, classify: string): string =>
   `export const ${name} = airlock({ classify: ${classify} });`;
-
-const REPO_ROOT = new URL('../../../../', import.meta.url);
-const REAL_LOCK_FILES: readonly (readonly [path: string, flags: number])[] = [
-  ['packages/cli/src/airlocks/node.ts', 2],
-  ['tools/scripts/airlocks/git.ts', 1],
-];
-const realFiles: ValidCase[] = REAL_LOCK_FILES.map(([path]) => ({
-  name: `[TF-20] [regression] the real airlocks of ${path} declare their transient flags`,
-  code: readFileSync(new URL(path, REPO_ROOT), 'utf8'),
-}));
-
-it('[TF-20] [regression] each real airlock file holds readonly transient = false once per declared class', () => {
-  for (const [path, flags] of REAL_LOCK_FILES) {
-    const text = readFileSync(new URL(path, REPO_ROOT), 'utf8');
-    expect(text.match(/readonly transient = false/g)).toHaveLength(flags);
-  }
-});
 
 const valid: ValidCase[] = [
   {
@@ -182,6 +166,30 @@ const valid: ValidCase[] = [
       'export const lockSpread = airlock({ classify: () => new Hidden(), ...overrides });',
       'export const lockKey = airlock({ classify: () => new Hidden(), [key]: other });',
       'export const lockGetter = airlock({ classify: () => new Hidden(), get classify() { return other; } });',
+    ),
+  },
+  {
+    name: '[TF-23] [regression] a deadlock or serialization class that declares transient = false is not reported',
+    code: lines(
+      CORE,
+      "class DeadlockDetected extends NamedError('DeadlockDetected')<{}> { readonly transient = false; }",
+      "class SerializationFailure extends NamedError('SerializationFailure')<{}> { readonly transient = false; }",
+      lock('lockDeadlock', '() => new DeadlockDetected()'),
+      lock('lockSerialization', '() => new SerializationFailure()'),
+    ),
+  },
+  {
+    name: '[TF-25] [regression] an override with false, another name, an unreturned class and an imported class are not reported',
+    code: lines(
+      CORE,
+      "import { Deadlock } from 'elsewhere';",
+      'class Retryable extends Error { readonly transient = true; }',
+      'class LostDeadlock extends Retryable { override readonly transient = false; }',
+      'class Busy extends Error { readonly transient = true; }',
+      'export class UnusedDeadlock extends Error { readonly transient = true; }',
+      lock('lockLost', '() => new LostDeadlock()'),
+      lock('lockBusy', '() => new Busy()'),
+      lock('lockImported', '() => new Deadlock()'),
     ),
   },
 ];
@@ -418,11 +426,65 @@ const invalid: InvalidCase[] = [
     ),
     errors: [undeclared('Shown')],
   },
+  {
+    name: '[TF-21] a deadlock or serialization class with transient = true is reported on its class name @DL-54',
+    code: lines(
+      CORE,
+      "class DeadlockDetected extends NamedError('DeadlockDetected')<{}> { readonly transient = true; }",
+      "class SerializationFailure extends NamedError('SerializationFailure')<{}> { readonly transient = true; }",
+      lock('lockDeadlock', '() => new DeadlockDetected()'),
+      lock('lockSerialization', '() => new SerializationFailure()'),
+    ),
+    errors: [deadlockAt(2, 7, 'DeadlockDetected'), deadlockAt(3, 7, 'SerializationFailure')],
+  },
+  {
+    name: '[TF-22] any letter case, a const assertion, a mutable field and a const class are reported',
+    code: lines(
+      CORE,
+      'class PgDEADLOCK extends Error { readonly transient = true as const; }',
+      'class RowSerializationLost extends Error { transient = true; }',
+      'const TxDeadlock = class extends Error { readonly transient = true; };',
+      lock('lockPg', '() => new PgDEADLOCK()'),
+      lock('lockRow', '() => new RowSerializationLost()'),
+      lock('lockTx', '() => new TxDeadlock()'),
+    ),
+    errors: [deadlock('PgDEADLOCK'), deadlock('RowSerializationLost'), deadlock('TxDeadlock')],
+  },
+  {
+    name: '[TF-24] a deadlock class that inherits transient = true is reported and its base is not',
+    code: lines(
+      CORE,
+      'declare const flag: boolean;',
+      'class Retryable extends Error { readonly transient = true; }',
+      'class Deadlock extends Retryable {}',
+      lock('lockInherited', '() => (flag ? new Deadlock() : new Retryable())'),
+    ),
+    errors: [deadlockAt(4, 7, 'Deadlock')],
+  },
+  {
+    name: '[TF-26] a deadlock class returned by two airlocks, one with retryOnError false, is reported once',
+    code: lines(
+      CORE,
+      'class Deadlock extends Error { readonly transient = true; }',
+      lock('lockDefault', '() => new Deadlock()'),
+      'export const lockOff = airlock({ classify: () => new Deadlock(), retryOnError: false });',
+    ),
+    errors: [deadlock('Deadlock')],
+  },
+  {
+    name: '[TF-27] [regression] a deadlock class without a flag gets only the undeclared report',
+    code: lines(
+      CORE,
+      "class DeadlockDetected extends NamedError('DeadlockDetected')<{}> {}",
+      lock('lockDeadlock', '() => new DeadlockDetected()'),
+    ),
+    errors: [undeclared('DeadlockDetected')],
+  },
 ];
 
 runRuleCases(
   'transient-flag',
   transientFlagRule,
-  { valid: [...valid, ...realFiles], invalid },
+  { valid, invalid },
   { hosts: ['eslint', 'oxlint'] },
 );

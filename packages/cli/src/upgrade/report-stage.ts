@@ -1,4 +1,6 @@
 import { join, resolve } from 'node:path';
+import { op } from '@better-effect/core';
+import type { Op, ValueOf } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { CodemodResult } from '../codemod.ts';
@@ -42,7 +44,7 @@ type ReportOf = Parameters<typeof buildReport>[0];
 function sitesOf(
   codemod: CodemodResult,
   table: MappingTable,
-  generatedNames: Awaited<ReturnType<typeof loadGeneratedNames>>,
+  generatedNames: ValueOf<ReturnType<typeof loadGeneratedNames>>,
 ): { readonly sites: SiteInput[]; readonly rows: Record<string, MappingRow> } {
   const rows: Record<string, MappingRow> = {};
   const siteOf = (draft: SiteDraft, fate: DraftFate): SiteInput => {
@@ -136,90 +138,92 @@ function changedSources(inputs: ReportInputs): readonly string[] {
   );
 }
 
-async function spansNoteOf(run: Run, inputs: ReportInputs): Promise<string | undefined> {
-  for (const file of changedSources(inputs)) {
-    const read = await attempt(async () => run.ports.fs.readText(resolve(run.cwd, file)));
-    if (definesOp(read.kind === 'ok' ? read.value : '', file)) return OPS_SPANS_NOTE;
-  }
-  return undefined;
-}
-
-async function buildRunReport(
-  run: Run,
-  inputs: ReportInputs,
-): Promise<ReturnType<typeof buildReport>> {
-  const finishedAt = new Date(wallNow(run.context)).toISOString();
-  const table = await loadMappingTable();
-  const generatedNames = await loadGeneratedNames();
-  const emittedNames = generatedNames.filter((entry) =>
-    inputs.generated.some((file) => file.module === entry.module),
-  );
-  const { sites, rows } = sitesOf(inputs.codemod, table, emittedNames);
-  const split = splitMoves(inputs.outcome.changes);
-  const added = addedDependencies(split.rest, inputs.used, finishedAt);
-  const { polished, harness } = run;
-  const repairNote = run.notes.find((note) => note.startsWith('repair:'));
-  const spansNote = await spansNoteOf(run, inputs);
-  const portable = await portableFor(run);
-  return buildReport({
-    tool: { version: CLI_VERSION, mappingsHash: table.hash },
-    startedAt: new Date(run.startedAt).toISOString(),
-    finishedAt,
-    mode: 'default',
-    configHash: sha256(portable.scrubJson(JSON.stringify({ ...run.options, stages: undefined }))),
-    project: {
-      root: portable.root,
-      tsconfig: inputs.project.tsconfig,
-      gitBefore: inputs.gitSha,
-      gitAfter: inputs.gitSha,
-    },
-    files: inputs.sourceAfter.map((file) => ({
-      file,
-      sha256Before: inputs.hashBefore.get(file) ?? '',
-      sha256After: inputs.hashAfter.get(file) ?? '',
-    })),
-    sites,
-    mapping: rows,
-    dependencies: dependenciesOf(inputs.outcome, split, inputs.plan, added),
-    generated: generatedPaths(inputs.generated),
-    repairRounds: inputs.repaired.rounds,
-    ...(repairNote === undefined ? {} : { repairNote }),
-    ...(spansNote === undefined ? {} : { spansNote }),
-    idempotentMarks: inputs.codemod.idempotentMarks ?? [],
-    check: inputs.checked,
-    ...(polished === undefined
-      ? {}
-      : { polish: polished.result, testsRewritten: polished.testsRewritten }),
-    ...(harness === undefined ? {} : { harness: { ...harness } }),
+const spansNoteOf = (run: Run, inputs: ReportInputs): Op<string | undefined> =>
+  op('spansNoteOf')(async (): Promise<string | undefined> => {
+    for (const file of changedSources(inputs)) {
+      const read = await attempt(async () => run.ports.fs.readText(resolve(run.cwd, file)));
+      if (definesOp(read.kind === 'ok' ? read.value : '', file)) return OPS_SPANS_NOTE;
+    }
+    return undefined;
   });
-}
 
-async function writeReports(
-  run: Run,
-  built: Parameters<UpgradeStages['writeReport']>[1],
-): Promise<void> {
-  const portable = await portableFor(run);
-  const scrub = { json: portable.scrubJson, markdown: portable.text };
-  if (run.options.reportDir === REPORT_DIR) {
-    await run.stages.writeReport(run.cwd, built, run.ports, scrub);
-    return;
-  }
-  await writeAtomic(
-    run.ports,
-    join(run.reportRoot, 'report.json'),
-    scrub.json(`${JSON.stringify(built, null, 2)}\n`),
-  );
-  await writeAtomic(
-    run.ports,
-    join(run.reportRoot, 'report.md'),
-    scrub.markdown(renderMarkdown(built)),
-  );
-}
+const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof buildReport>> =>
+  op('buildRunReport')(async (ctx): Promise<ReturnType<typeof buildReport>> => {
+    const finishedAt = new Date(wallNow(run.context)).toISOString();
+    const table = await ctx.use(loadMappingTable());
+    const generatedNames = await ctx.use(loadGeneratedNames());
+    const emittedNames = generatedNames.filter((entry) =>
+      inputs.generated.some((file) => file.module === entry.module),
+    );
+    const { sites, rows } = sitesOf(inputs.codemod, table, emittedNames);
+    const split = splitMoves(inputs.outcome.changes);
+    const added = addedDependencies(split.rest, inputs.used, finishedAt);
+    const { polished, harness } = run;
+    const repairNote = run.notes.find((note) => note.startsWith('repair:'));
+    const spansNote = await ctx.use(spansNoteOf(run, inputs));
+    const portable = await ctx.use(portableFor(run));
+    return buildReport({
+      tool: { version: CLI_VERSION, mappingsHash: table.hash },
+      startedAt: new Date(run.startedAt).toISOString(),
+      finishedAt,
+      mode: 'default',
+      configHash: sha256(portable.scrubJson(JSON.stringify({ ...run.options, stages: undefined }))),
+      project: {
+        root: portable.root,
+        tsconfig: inputs.project.tsconfig,
+        gitBefore: inputs.gitSha,
+        gitAfter: inputs.gitSha,
+      },
+      files: inputs.sourceAfter.map((file) => ({
+        file,
+        sha256Before: inputs.hashBefore.get(file) ?? '',
+        sha256After: inputs.hashAfter.get(file) ?? '',
+      })),
+      sites,
+      mapping: rows,
+      dependencies: dependenciesOf(inputs.outcome, split, inputs.plan, added),
+      generated: generatedPaths(inputs.generated),
+      repairRounds: inputs.repaired.rounds,
+      ...(repairNote === undefined ? {} : { repairNote }),
+      ...(spansNote === undefined ? {} : { spansNote }),
+      idempotentMarks: inputs.codemod.idempotentMarks ?? [],
+      check: inputs.checked,
+      ...(polished === undefined
+        ? {}
+        : { polish: polished.result, testsRewritten: polished.testsRewritten }),
+      ...(harness === undefined ? {} : { harness: { ...harness } }),
+    });
+  });
 
-export async function reportStage(run: Run, inputs: ReportInputs): Promise<ExitCode> {
-  const built = await buildRunReport(run, inputs);
-  if (built.problems.length > 0) run.results.push(ExitCode.INTERNAL);
-  const code = exitCodeOf(run.results.length === 0 ? [ExitCode.OK] : run.results);
-  await writeReports(run, { ...built, exitCode: code });
-  return code;
-}
+const writeReports = (run: Run, built: Parameters<UpgradeStages['writeReport']>[1]): Op<void> =>
+  op('writeReports')(async (ctx): Promise<void> => {
+    const portable = await ctx.use(portableFor(run));
+    const scrub = { json: portable.scrubJson, markdown: portable.text };
+    if (run.options.reportDir === REPORT_DIR) {
+      await run.stages.writeReport(run.cwd, built, run.ports, scrub);
+      return;
+    }
+    await ctx.use(
+      writeAtomic(
+        run.ports,
+        join(run.reportRoot, 'report.json'),
+        scrub.json(`${JSON.stringify(built, null, 2)}\n`),
+      ),
+    );
+    await ctx.use(
+      writeAtomic(
+        run.ports,
+        join(run.reportRoot, 'report.md'),
+        scrub.markdown(renderMarkdown(built)),
+      ),
+    );
+  });
+
+export const reportStage = (run: Run, inputs: ReportInputs): Op<ExitCode> =>
+  op('reportStage')(async (ctx): Promise<ExitCode> => {
+    const built = await ctx.use(buildRunReport(run, inputs));
+    if (built.problems.length > 0) run.results.push(ExitCode.INTERNAL);
+    const code = exitCodeOf(run.results.length === 0 ? [ExitCode.OK] : run.results);
+    await ctx.use(writeReports(run, { ...built, exitCode: code }));
+    return code;
+  });

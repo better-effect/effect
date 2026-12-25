@@ -1,13 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from '@rstest/core';
-import plugin from '../src/index.ts';
+import plugin from '../src/lint.plugin.ts';
 import { MAPPING as TABLE } from '../src/mapping.ts';
 import { kernelBoundaryRule } from '../src/rules/kernel-boundary.ts';
+import { noIoOutsideOpRule } from '../src/rules/no-io-outside-op.ts';
 import { noForeignFailRule } from '../src/rules/no-foreign-fail.ts';
 import { noWeakmapSideTableRule } from '../src/rules/no-weakmap-side-table.ts';
 import { rules as registry } from '../src/rules/index.ts';
 
-const ENTRY = '../src/index.ts';
+const ENTRY = '../src/lint.plugin.ts';
 const ENTRY_PATH = new URL(ENTRY, import.meta.url);
 
 async function loadEntry(): Promise<Readonly<Record<string, unknown>>> {
@@ -59,6 +60,7 @@ const REGISTERED: Readonly<Record<string, true>> = {
   'core-mcwa-only': true,
   'explicit-return-type': true,
   'explicit-scope-exit': true,
+  'fallible-returns-result': true,
   'forward-signal': true,
   'check-signal-in-loops': true,
   'max-wrapper-depth': true,
@@ -69,6 +71,7 @@ const REGISTERED: Readonly<Record<string, true>> = {
   'migrate-gen': true,
   'migrate-imports': true,
   'migrate-logging': true,
+  'migrate-option': true,
   'migrate-pipe': true,
   'migrate-promise-interop': true,
   'migrate-resources': true,
@@ -97,6 +100,7 @@ const REGISTERED: Readonly<Record<string, true>> = {
   'no-floating-spawn': true,
   'no-generator-ops': true,
   'no-generic-error': true,
+  'no-hand-rolled-cache': true,
   'no-handle-in-op-body': true,
   'no-ignored-outcome': true,
   'no-instanceof-failure': true,
@@ -120,6 +124,8 @@ const REGISTERED: Readonly<Record<string, true>> = {
   'no-retry-if': true,
   'no-runtime-sniffing': true,
   'kernel-boundary': true,
+  'no-io-outside-op': true,
+  'no-repo-paths': true,
   'no-weakmap-side-table': true,
   'airlock-at-edges': true,
   'no-shared-op-state': true,
@@ -141,6 +147,7 @@ const REGISTERED: Readonly<Record<string, true>> = {
   'no-untyped-failure': true,
   'no-unused-deps': true,
   'no-use-in-stream-callback': true,
+  'no-wire-deps': true,
   'race-semantics': true,
   'bound-hard-deadlines': true,
   'no-undisposed-handle': true,
@@ -230,6 +237,10 @@ describe('lint public entry', () => {
 
   it('[registry] kernel-boundary is registered as the kernel-boundary rule module', () => {
     expect(registry['kernel-boundary']).toBe(kernelBoundaryRule);
+  });
+
+  it('[registry] no-io-outside-op is registered as the no-io-outside-op rule module', () => {
+    expect(registry['no-io-outside-op']).toBe(noIoOutsideOpRule);
   });
 
   it('[registry] no-foreign-fail is registered as the no-foreign-fail rule module', () => {

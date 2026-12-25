@@ -1,5 +1,6 @@
 import { dirname, join, relative, sep } from 'node:path';
 import {
+  ObjectFlags,
   TypeFlags,
   TypeFormatFlags,
   createProgram,
@@ -11,7 +12,15 @@ import {
   readConfigFile,
   sys,
 } from 'typescript';
-import type { Node, Program, SourceFile, Symbol, Type, TypeChecker } from 'typescript';
+import type {
+  Node,
+  Program,
+  SourceFile,
+  Symbol,
+  Type,
+  TypeChecker,
+  TypeReference,
+} from 'typescript';
 import { findConflictingDepNames } from '@better-effect/lint/internal';
 import type { DepDeclaration } from '@better-effect/lint/internal';
 import type { Ports } from '../ports.ts';
@@ -20,6 +29,8 @@ import type { CheckFinding, ProjectInfo } from '../types.ts';
 export const DEP_NAMES_RULE = '@better-effect/no-conflicting-dep-names';
 
 const OP_BUILDER = 'op';
+
+const MAX_GENERIC_DEPTH = 4;
 
 interface Declared {
   readonly type: Type;
@@ -43,6 +54,21 @@ function isResolved(type: Type): boolean {
   return (type.flags & (TypeFlags.Any | TypeFlags.Unknown)) === 0;
 }
 
+function isTypeReference(type: Type): type is TypeReference {
+  if ((type.flags & TypeFlags.Object) === 0 || !('objectFlags' in type)) return false;
+  return typeof type.objectFlags === 'number' && (type.objectFlags & ObjectFlags.Reference) !== 0;
+}
+
+function isGeneric(checker: TypeChecker, type: Type, depth = 0): boolean {
+  if ((type.flags & TypeFlags.Instantiable) !== 0) return true;
+  if (depth >= MAX_GENERIC_DEPTH) return false;
+  if (type.isUnionOrIntersection()) {
+    return type.types.some((member) => isGeneric(checker, member, depth + 1));
+  }
+  if (!isTypeReference(type)) return false;
+  return checker.getTypeArguments(type).some((argument) => isGeneric(checker, argument, depth + 1));
+}
+
 function declaredDep(
   program: Program,
   checker: TypeChecker,
@@ -51,7 +77,7 @@ function declaredDep(
   cwd: string,
 ): readonly [string, Declared] | undefined {
   const type = checker.getTypeOfSymbolAtLocation(property, argument);
-  if (!isResolved(type)) return undefined;
+  if (!isResolved(type) || isGeneric(checker, type)) return undefined;
   const declaration = property.declarations?.[0];
   const origin =
     declaration !== undefined && !declaration.getSourceFile().isDeclarationFile
@@ -70,6 +96,22 @@ function declaredDep(
   ];
 }
 
+function declaredDepsOfMember(
+  program: Program,
+  checker: TypeChecker,
+  member: Type,
+  argument: Node,
+  cwd: string,
+): readonly (readonly [string, Declared])[] {
+  if (isGeneric(checker, member)) return [];
+  const found: (readonly [string, Declared])[] = [];
+  for (const property of member.getProperties()) {
+    const entry = declaredDep(program, checker, property, argument, cwd);
+    if (entry !== undefined) found.push(entry);
+  }
+  return found;
+}
+
 function declaredDeps(
   program: Program,
   checker: TypeChecker,
@@ -79,14 +121,13 @@ function declaredDeps(
   if (!isCallExpression(call)) return [];
   const argument = call.typeArguments?.[0];
   if (argument === undefined) return [];
-  const deps = checker.getTypeFromTypeNode(argument).getProperty('deps');
+  const spec = checker.getTypeFromTypeNode(argument);
+  if (isGeneric(checker, spec)) return [];
+  const deps = spec.getProperty('deps');
   if (deps === undefined) return [];
-  const found: (readonly [string, Declared])[] = [];
-  for (const property of checker.getTypeOfSymbolAtLocation(deps, argument).getProperties()) {
-    const entry = declaredDep(program, checker, property, argument, cwd);
-    if (entry !== undefined) found.push(entry);
-  }
-  return found;
+  const depsType = checker.getTypeOfSymbolAtLocation(deps, argument);
+  const members = depsType.isIntersection() ? depsType.types : [depsType];
+  return members.flatMap((member) => declaredDepsOfMember(program, checker, member, argument, cwd));
 }
 
 async function packageDirOf(

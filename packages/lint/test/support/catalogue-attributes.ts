@@ -68,7 +68,7 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
   'no-comments': {
     severity: 'error',
     needs: 'syntax',
-    fix: 'none',
+    fix: 'fix',
     engine: 'L1',
     status: 'built',
     presets: [],
@@ -130,7 +130,7 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     fix: 'none',
     engine: 'L1',
     status: 'built',
-    presets: [],
+    presets: ['strict'],
   },
   'no-runtime-sniffing': {
     severity: 'error',
@@ -139,6 +139,14 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     engine: 'L1',
     status: 'built',
     presets: [],
+  },
+  'no-wire-deps': {
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'fix',
+    engine: 'L1',
+    status: 'built',
+    presets: ['migrate-from-effect'],
   },
   'race-semantics': {
     severity: 'warn',
@@ -206,6 +214,35 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     engine: 'L1+L3',
     status: 'built',
     presets: ['recommended', 'strict', 'migrate-from-effect'],
+  },
+  'no-hand-rolled-cache': {
+    kind: 'enforce',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1+L3',
+    status: 'built',
+    presets: ['recommended', 'strict', 'migrate-from-effect'],
+  },
+  'fallible-returns-result': {
+    kind: 'enforce',
+    severity: 'warn',
+    needs: 'syntax-subset',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['recommended', 'strict', 'migrate-from-effect'],
+    goal: 'A function that can fail says so in its return type; airlock files return Results and hold no one-line wrappers (DL-557)',
+  },
+  'no-io-outside-op': {
+    kind: 'enforce',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: [],
+    goal: 'A function that does I/O is an op, started by `run` (DL-484)',
   },
 };
 

@@ -1,6 +1,6 @@
 # RuleOptions
 
-No summary yet.
+The options of each rule that takes options.
 
 ```dts
 export interface RuleOptions {
@@ -9,8 +9,12 @@ export interface RuleOptions {
         readonly allowDirs?: readonly string[];
         readonly airlockModules?: readonly string[];
     };
+    'fallible-returns-result': {
+        readonly airlockDirs?: readonly string[];
+        readonly airlockModules?: readonly string[];
+    };
     'no-suspicious-duration': {
-        readonly minMs?: number;
+        readonly minimum?: number;
     };
     'no-ambient-clock': {
         readonly sources?: readonly ('Date.now' | 'new Date' | 'setTimeout' | 'Math.random')[];

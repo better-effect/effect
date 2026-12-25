@@ -10,6 +10,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -60,9 +61,9 @@ async function migrate(): Promise<{
   });
   await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
   const options = { cwd: dir, files: ['src/a.ts'], plugin: await loadRealPlugin() };
-  const one = await runCodemod(options, realPorts);
+  const one = await valueOfOp(runCodemod(options, realPorts));
   const first = await readFileText(dir, 'src/a.ts');
-  await runCodemod(options, realPorts);
+  await valueOfOp(runCodemod(options, realPorts));
   const second = await readFileText(dir, 'src/a.ts');
   const checked = await realPorts.exec.run(
     process.execPath,

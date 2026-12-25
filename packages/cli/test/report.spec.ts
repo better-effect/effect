@@ -11,6 +11,7 @@ import type { MigrationReport, SiteInput } from '../src/report.ts';
 import type { Fs, Ports } from '../src/ports.ts';
 import { realPorts } from './support/project.ts';
 import { FORK, SLEEP, TIMEOUT, parts } from './support/report-fixtures.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const EXPECTED_MARKDOWN = [
   '# be-codemod migration report',
@@ -219,7 +220,7 @@ describe('report', () => {
   it('[report] writing the report puts the JSON and the Markdown below be-migration', async () => {
     const report = buildReport(parts());
     const { fs, files } = memoryFs();
-    const written = await writeReport('/p', report, portsWith(fs));
+    const written = await valueOfOp(writeReport('/p', report, portsWith(fs)));
     expect(written).toEqual({
       json: `/p/${REPORT_DIR}/report.json`,
       markdown: `/p/${REPORT_DIR}/report.md`,
@@ -231,10 +232,12 @@ describe('report', () => {
   it('[report] writing the report applies each text filter to its own file', async () => {
     const report = buildReport(parts());
     const { fs, files } = memoryFs();
-    const written = await writeReport('/p', report, portsWith(fs), {
-      json: (text) => text.replaceAll('src/a.ts', 'JSON'),
-      markdown: (text) => text.replaceAll('src/a.ts', 'MD'),
-    });
+    const written = await valueOfOp(
+      writeReport('/p', report, portsWith(fs), {
+        json: (text) => text.replaceAll('src/a.ts', 'JSON'),
+        markdown: (text) => text.replaceAll('src/a.ts', 'MD'),
+      }),
+    );
     const jsonText = files.get(written.json) ?? '';
     const markdownText = files.get(written.markdown) ?? '';
     expect(jsonText).toContain('JSON');

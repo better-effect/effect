@@ -1,5 +1,6 @@
 import { join, posix, relative, sep } from 'node:path';
-import { NamedError, panic } from '@better-effect/core';
+import { NamedError, op, panic } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { cleanTsconfigs, packageManager, writeManifest } from './deps-manifest.ts';
 import { isEffectPackage } from './check/package-json.ts';
 import type { DependencyOutcome, DependencyPlan, DepSource, UsedImport } from './deps-types.ts';
@@ -280,42 +281,43 @@ function planToolingCleanup(
   return { tooling, scriptEdits: edits, removedTooling };
 }
 
-export async function applyDependencies(
+export const applyDependencies = (
   project: ProjectInfo,
   plan: DependencyPlan,
   ports: Ports,
-): Promise<DependencyOutcome> {
-  const path = join(project.cwd, plan.packageJsonPath);
-  const text = await ports.fs.readText(path);
-  const parsed: unknown = JSON.parse(text);
-  if (!isRecord(parsed)) {
-    return panic(
-      new ManifestShapeError({ message: `${plan.packageJsonPath} is not a JSON object` }),
-    );
-  }
-  await writeManifest(path, text, parsed, plan, ports);
-  const tooling = [
-    ...(plan.tooling ?? []),
-    ...(await cleanTsconfigs(project, plan.removedTooling ?? [], ports)),
-  ];
-  const toolingPart = tooling.length === 0 ? {} : { tooling };
-  if (!plan.install) {
+): Op<DependencyOutcome> =>
+  op('applyDependencies')(async (ctx): Promise<DependencyOutcome> => {
+    const path = join(project.cwd, plan.packageJsonPath);
+    const text = await ports.fs.readText(path);
+    const parsed: unknown = JSON.parse(text);
+    if (!isRecord(parsed)) {
+      return panic(
+        new ManifestShapeError({ message: `${plan.packageJsonPath} is not a JSON object` }),
+      );
+    }
+    await ctx.use(writeManifest(path, text, parsed, plan, ports));
+    const tooling = [
+      ...(plan.tooling ?? []),
+      ...(await ctx.use(cleanTsconfigs(project, plan.removedTooling ?? [], ports))),
+    ];
+    const toolingPart = tooling.length === 0 ? {} : { tooling };
+    if (!plan.install) {
+      return {
+        changes: plan.changes,
+        ...toolingPart,
+        installCode: undefined,
+        installOutput: '',
+        exitCode: 0,
+      };
+    }
+    const manager = await packageManager(project, parsed, ports);
+    const result = await ports.exec.run(manager, ['install'], project.cwd);
+    const failed = result.code !== 0;
     return {
       changes: plan.changes,
       ...toolingPart,
-      installCode: undefined,
-      installOutput: '',
-      exitCode: 0,
+      installCode: result.code,
+      installOutput: failed ? `${result.stdout}${result.stderr}`.trim() : '',
+      exitCode: failed ? 7 : 0,
     };
-  }
-  const manager = await packageManager(project, parsed, ports);
-  const result = await ports.exec.run(manager, ['install'], project.cwd);
-  const failed = result.code !== 0;
-  return {
-    changes: plan.changes,
-    ...toolingPart,
-    installCode: result.code,
-    installOutput: failed ? `${result.stdout}${result.stderr}`.trim() : '',
-    exitCode: failed ? 7 : 0,
-  };
-}
+  });

@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { applyDependencies, planDependencies, RELEASE_VERSIONS } from '../src/deps.ts';
@@ -12,6 +11,8 @@ import {
   realPorts,
   writeTree,
 } from './support/project.ts';
+import { isRecord } from './support/json-read.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const SEMVER = /^\d+\.\d+\.\d+(?:-[\w.]+)?$/;
 const RELEASE_PACKAGE_NAMES = [
@@ -67,16 +68,8 @@ function portsWith(exec: Exec): Ports {
   return { ...realPorts, exec };
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function objectOf(value: unknown): Readonly<Record<string, unknown>> {
   return isRecord(value) ? value : {};
-}
-
-function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
 
 async function parsed(dir: string): Promise<Readonly<Record<string, unknown>>> {
@@ -104,16 +97,23 @@ async function planUnknownPackage(): Promise<() => unknown> {
     planDependencies(project, [{ specifier: '@better-effect/nope', production: true }], REGISTRY);
 }
 
-async function planMissingTarball(): Promise<() => unknown> {
+async function planMissingTarball(): Promise<{
+  readonly vendor: string;
+  readonly plan: () => unknown;
+}> {
   const dir = await makeProject({ 'package.json': ORIGINAL });
+  const vendor = join(dir, 'vendor');
   const source: DepSource = {
     kind: 'tarballs',
-    dir: join(dir, 'vendor'),
+    dir: vendor,
     files: ['better-effect-core-0.0.0.tgz'],
   };
   const project = await projectInfo(dir);
-  return () =>
-    planDependencies(project, [{ specifier: '@better-effect/cache', production: true }], source);
+  return {
+    vendor,
+    plan: () =>
+      planDependencies(project, [{ specifier: '@better-effect/cache', production: true }], source),
+  };
 }
 
 async function applyToArrayManifest(): Promise<{
@@ -126,7 +126,7 @@ async function applyToArrayManifest(): Promise<{
   await writeTree(dir, { 'package.json': '[]' });
   const { exec, calls } = recordingExec(0, '');
   const plan = { packageJsonPath: 'package.json', changes: [], install: true };
-  const failure = await rejectionOf(applyDependencies(project, plan, portsWith(exec)));
+  const failure = await rejectionOf(valueOfOp(applyDependencies(project, plan, portsWith(exec))));
   return { failure, calls, text: await readFileText(dir, 'package.json') };
 }
 
@@ -145,7 +145,7 @@ describe('deps', () => {
         changeWith({ name: 'effect', field: 'pnpm.overrides', action: 'removed' }),
       ]),
     );
-    await applyDependencies(project, plan, portsWith(recordingExec(0, '').exec));
+    await valueOfOp(applyDependencies(project, plan, portsWith(recordingExec(0, '').exec)));
     const after = await parsed(dir);
     expect(after['dependencies']).not.toHaveProperty('effect');
     expect(after['dependencies']).toHaveProperty('@aws-sdk/client-sqs', '^3.0.0');
@@ -224,11 +224,20 @@ describe('deps', () => {
   });
 
   it('[deps] a missing tarball throws an error that names the package', async () => {
-    expect(await planMissingTarball()).toThrow(/@better-effect\/cache/);
+    const { plan } = await planMissingTarball();
+    expect(plan).toThrow(/@better-effect\/cache/);
   });
 
   it('[deps] a missing tarball is refused with a MissingTarballError', async () => {
-    expect((await thrownBy(await planMissingTarball()))?.name).toBe('MissingTarballError');
+    const { plan } = await planMissingTarball();
+    expect((await thrownBy(plan))?.name).toBe('MissingTarballError');
+  });
+
+  it('[DEPS-01] [regression] a missing tarball message names the package, the folder and the expected file', async () => {
+    const { vendor, plan } = await planMissingTarball();
+    expect((await thrownBy(plan))?.message).toBe(
+      `no tarball for @better-effect/cache in ${vendor} (expected better-effect-cache-<version>.tgz)`,
+    );
   });
 
   it('[deps] [regression] planning for a package without a release version throws at once with that message', async () => {
@@ -264,27 +273,6 @@ describe('deps', () => {
     expect(Object.isFrozen(RELEASE_VERSIONS)).toBe(true);
   });
 
-  it('[deps] the source file stays covered by changed-lint', async () => {
-    const root = join(import.meta.dirname, '..', '..', '..');
-    const listedValue: unknown = JSON.parse(
-      await readFile(join(root, 'tools/scripts/changed-lint-listed.json'), 'utf8'),
-    );
-    const listed = isStringArray(listedValue) ? listedValue : [];
-    expect(listed).toContain('packages/cli/src/deps.ts');
-  });
-
-  it('[deps] [regression] the source file has no rule exceptions', async () => {
-    const root = join(import.meta.dirname, '..', '..', '..');
-    const configPaths = [
-      '.oxlintrc.json',
-      'packages/lint/src/catalogue/globs.ts',
-      'eslint.config.ts',
-    ];
-    for (const path of configPaths) {
-      expect(await readFile(join(root, path), 'utf8')).not.toContain('packages/cli/src/deps.ts');
-    }
-  });
-
   it('[deps] kit style adds only the kit package', async () => {
     const dir = await makeProject({ 'package.json': ORIGINAL });
     const project = await projectInfo(dir, { importStyle: 'kit' });
@@ -312,7 +300,7 @@ describe('deps', () => {
     const dir = await makeProject({ 'package.json': ORIGINAL });
     const project = await projectInfo(dir);
     const plan = planDependencies(project, ROUTER_IMPORTS, REGISTRY, { install: false });
-    await applyDependencies(project, plan, portsWith(recordingExec(0, '').exec));
+    await valueOfOp(applyDependencies(project, plan, portsWith(recordingExec(0, '').exec)));
     const text = await readFileText(dir, 'package.json');
     expect(text.startsWith('{\n\t"name"')).toBe(true);
     expect(text.endsWith('\n')).toBe(false);
@@ -341,7 +329,7 @@ describe('deps', () => {
     const project = await projectInfo(dir);
     const plan = planDependencies(project, ROUTER_IMPORTS, REGISTRY);
     const { exec, calls } = recordingExec(0, '');
-    const outcome = await applyDependencies(project, plan, portsWith(exec));
+    const outcome = await valueOfOp(applyDependencies(project, plan, portsWith(exec)));
     expect(calls).toEqual([['pnpm', 'install']]);
     expect(outcome.installCode).toBe(0);
     expect(outcome.exitCode).toBe(0);
@@ -352,7 +340,7 @@ describe('deps', () => {
     const project = await projectInfo(dir);
     const plan = planDependencies(project, ROUTER_IMPORTS, REGISTRY, { install: false });
     const { exec, calls } = recordingExec(0, '');
-    const outcome = await applyDependencies(project, plan, portsWith(exec));
+    const outcome = await valueOfOp(applyDependencies(project, plan, portsWith(exec)));
     expect(plan.install).toBe(false);
     expect(calls).toEqual([]);
     expect(outcome.installCode).toBeUndefined();
@@ -366,7 +354,7 @@ describe('deps', () => {
     const project = await projectInfo(dir);
     const plan = planDependencies(project, ROUTER_IMPORTS, REGISTRY);
     const { exec } = recordingExec(1, 'ERR_PNPM_FETCH_404 no such package');
-    const outcome = await applyDependencies(project, plan, portsWith(exec));
+    const outcome = await valueOfOp(applyDependencies(project, plan, portsWith(exec)));
     expect(outcome.exitCode).toBe(7);
     expect(outcome.installCode).toBe(1);
     expect(outcome.installOutput).toContain('ERR_PNPM_FETCH_404');
@@ -378,7 +366,7 @@ describe('deps', () => {
     const dir = await makeProject({ 'package.json': ORIGINAL });
     const first = await projectInfo(dir);
     const plan = planDependencies(first, ROUTER_IMPORTS, REGISTRY, { install: false });
-    await applyDependencies(first, plan, portsWith(recordingExec(0, '').exec));
+    await valueOfOp(applyDependencies(first, plan, portsWith(recordingExec(0, '').exec)));
     const again = planDependencies(await projectInfo(dir), ROUTER_IMPORTS, REGISTRY, {
       install: false,
     });

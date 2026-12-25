@@ -1,8 +1,7 @@
-import { existsSync } from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { DOC_GATE_PENDING, DOC_HINT, declarationKindAt, docOutcome } from '../api-report-docs.ts';
-import { REPOSITORY_ROOT, command, reported } from './support/api-report-fixtures.ts';
+import { DOC_HINT, declarationKindAt, docVerdict, sourceFileOf } from '../api-report-docs.ts';
+import type { DocFinding } from '../api-report-docs.ts';
+import { command, reported } from './support/api-report-fixtures.ts';
 
 const DOCUMENTED_FUNCTION =
   '/** Adds one. */\nexport declare function inc(value: number): number;\n';
@@ -162,23 +161,105 @@ describe('api-report checks docs on public exports (DL-217)', () => {
     ).toEqual(declarationPositions.map(([, , kind]) => kind));
   });
 
-  it('[DC-08] pending packages need a gap while other packages fail on one', () => {
-    expect(docOutcome('demo', ['one', 'two'], ['demo'])).toEqual([]);
-    expect(docOutcome('demo', [], ['demo'])).toEqual([
-      'demo is on DOC_GATE_PENDING but has no undocumented public export: remove it from the list in tools/scripts/api-report-docs.ts',
-    ]);
-    expect(docOutcome('demo', ['one'], [])).toEqual(['one']);
-    expect(docOutcome('demo', [], [])).toEqual([]);
+  const LAYOUT = { distDir: 'packages/kernel/dist', sourceDir: 'packages/kernel/src' };
+  const finding = (file: string): DocFinding => ({ file, text: `${file}:1: ae-undocumented` });
+  const mapped = (file: string): string | undefined =>
+    sourceFileOf(file, LAYOUT, (candidate) => candidate.endsWith('.ts'));
+
+  it('[DC-08] [regression] a finding fails when its source file is a changed path and only warns otherwise (valid and invalid)', () => {
+    const found = [finding('packages/kernel/dist/a.d.ts'), finding('packages/kernel/dist/b.d.ts')];
+    const verdict = docVerdict(found, {
+      project: 'kernel',
+      changed: ['packages/kernel/src/a.ts'],
+      sourceOf: mapped,
+    });
+
+    expect(verdict.failures).toEqual([found[0]?.text]);
+    expect(verdict.warnings).toEqual([found[1]?.text]);
+    expect(verdict.notes).toEqual([]);
+    expect(docVerdict([], { project: 'kernel', changed: [], sourceOf: mapped })).toEqual({
+      failures: [],
+      warnings: [],
+      notes: [],
+    });
   });
 
-  it('[DC-09] [regression] pending packages are sorted and have manifests', () => {
-    expect(DOC_GATE_PENDING).toEqual([...DOC_GATE_PENDING].toSorted());
-    expect(new Set(DOC_GATE_PENDING).size).toBe(DOC_GATE_PENDING.length);
-    expect(DOC_GATE_PENDING).not.toContain('sync');
-    expect(
-      DOC_GATE_PENDING.every((name) =>
-        existsSync(path.join(REPOSITORY_ROOT, 'packages', name, 'package.json')),
-      ),
-    ).toBe(true);
+  it('[DC-09] [regression] a change to project.json, package.json, tests or docs does not make a finding fail (valid)', () => {
+    const found = [finding('packages/kernel/dist/a.d.ts')];
+    const changed = [
+      'packages/kernel/project.json',
+      'packages/kernel/package.json',
+      'packages/kernel/test/a.spec.ts',
+      'packages/kernel/docs/a.md',
+    ];
+
+    expect(docVerdict(found, { project: 'kernel', changed, sourceOf: mapped })).toEqual({
+      failures: [],
+      warnings: [found[0]?.text],
+      notes: [],
+    });
+    expect(docVerdict(found, { project: 'kernel', changed, sourceOf: () => undefined })).toEqual({
+      failures: [],
+      warnings: [found[0]?.text],
+      notes: [
+        'packages/kernel/dist/a.d.ts has no source file: judged by the src folder of package kernel',
+      ],
+    });
+  });
+
+  it('[DC-10] [regression] a dist file with no source file is judged by the src files of its package and named in a note (invalid)', () => {
+    const found = [finding('packages/kernel/dist/gen.d.ts')];
+    const verdict = docVerdict(found, {
+      project: 'kernel',
+      changed: ['packages/kernel/src/other.ts'],
+      sourceOf: () => undefined,
+    });
+
+    expect(verdict.failures).toEqual([found[0]?.text]);
+    expect(verdict.notes).toHaveLength(1);
+  });
+
+  it('[DC-11] [regression] unknown changed paths fail every finding (invalid)', () => {
+    const found = [finding('packages/kernel/dist/a.d.ts')];
+
+    expect(docVerdict(found, { project: 'kernel', changed: undefined, sourceOf: mapped })).toEqual({
+      failures: [found[0]?.text],
+      warnings: [],
+      notes: [],
+    });
+  });
+
+  it('[DC-12] [regression] a declaration file maps to the source file of the build layout, and to nothing else (valid and exceptional)', () => {
+    expect(mapped('packages/kernel/dist/a.d.ts')).toBe('packages/kernel/src/a.ts');
+    expect(mapped('packages/kernel/dist/rules/b.d.ts')).toBe('packages/kernel/src/rules/b.ts');
+    expect(mapped('packages/kernel/dist/a.js')).toBeUndefined();
+    expect(mapped('packages/other/dist/a.d.ts')).toBeUndefined();
+    expect(sourceFileOf('packages/kernel/dist/a.d.ts', LAYOUT, () => false)).toBeUndefined();
+  });
+
+  const CLI_LAYOUT = { distDir: 'packages/cli/dist', sourceDir: 'packages/cli/src' };
+  const cliSource = (file: string): string | undefined =>
+    sourceFileOf(file, CLI_LAYOUT, (candidate) => !candidate.includes('/gen.'));
+
+  it('[DC-13] a package with no public entry gets no failure, no warning and no note (valid)', () => {
+    const found = [
+      finding('packages/cli/dist/ports.d.ts'),
+      finding('packages/cli/dist/polish.d.ts'),
+      finding('packages/cli/dist/gen.d.ts'),
+    ];
+    const verdict = docVerdict(found, {
+      project: 'cli',
+      changed: ['packages/cli/src/ports.ts'],
+      sourceOf: cliSource,
+    });
+
+    expect(verdict).toEqual({ failures: [], warnings: [], notes: [] });
+  });
+
+  it('[DC-14] [regression] unknown changed paths fail a finding of a package with no public entry (exceptional)', () => {
+    const found = [finding('packages/cli/dist/ports.d.ts')];
+    const verdict = docVerdict(found, { project: 'cli', changed: undefined, sourceOf: cliSource });
+
+    expect(verdict).toEqual({ failures: [found[0]?.text], warnings: [], notes: [] });
   });
 });

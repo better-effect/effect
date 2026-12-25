@@ -12,10 +12,7 @@ import {
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import {
-  majorChangesets,
-  releaseVersion,
-} from '../../../packages/tools/release-version/src/index.ts';
+import { majorChangesets } from '../../../packages/tools/release-version/src/index.ts';
 import {
   REPO_ROOT,
   DEPS,
@@ -43,6 +40,8 @@ import {
   stepValue,
   raise,
   removeTempDirs,
+  TREE_ARGS,
+  releaseOf,
 } from './support/release-versions-tree.ts';
 
 const TOOL = 'packages/tools/release-version';
@@ -118,15 +117,15 @@ describe('release-versions: bump forms', () => {
 });
 
 describe('release-versions: the restore', () => {
-  it('[RV-18] [regression] does not write a path whose bytes did not change', () => {
+  it('[RV-18] [regression] does not write a path whose bytes did not change', async () => {
     const root = makeTree(releaseTree(OLD));
     const unchanged = path.join(root, DEPS);
     chmodSync(unchanged, READ_ONLY);
     utimesSync(unchanged, PAST, PAST);
     const before = snapshot(root);
     const failure = new Error('runner exploded');
-    const caught = caughtFrom(() =>
-      releaseVersion(root, () => {
+    const caught = caughtFrom(
+      await releaseOf(root, () => {
         consume(root, NEXT);
         raise(failure);
       }),
@@ -136,11 +135,11 @@ describe('release-versions: the restore', () => {
     expect(statSync(unchanged).mtimeMs).toBe(PAST.getTime());
   });
 
-  it('[RV-19] [regression] names a path it cannot restore and still restores the later ones', () => {
+  it('[RV-19] [regression] names a path it cannot restore and still restores the later ones', async () => {
     const root = makeTree(releaseTree(OLD));
     const failure = new Error('runner exploded');
-    const caught = caughtFrom(() =>
-      releaseVersion(root, () => {
+    const caught = caughtFrom(
+      await releaseOf(root, () => {
         rmSync(path.join(root, RUN));
         write(root, `${RUN}/occupied.txt`, 'a folder now\n');
         write(root, PRESETS, 'export const overwritten = 1;\n');
@@ -158,12 +157,12 @@ describe('release-versions: the restore', () => {
 });
 
 describe('release-versions: the nested tool packages', () => {
-  it('[RV-22] restores a private tool package byte for byte when the run fails', () => {
+  it('[RV-22] restores a private tool package byte for byte when the run fails', async () => {
     const root = makeTree(releaseTree(OLD, nestedTool(OLD)));
     const before = snapshot(root);
     const failure = new Error('runner exploded');
-    const caught = caughtFrom(() =>
-      releaseVersion(root, (cwd) => {
+    const caught = caughtFrom(
+      await releaseOf(root, (cwd) => {
         consume(cwd, NEXT);
         write(cwd, NESTED_MANIFEST, nestedManifest(NEXT));
         write(cwd, NESTED_CHANGELOG, `# ${NESTED_NAME}\n\n## ${NEXT}\n`);
@@ -208,7 +207,7 @@ describe('release-versions: how the script starts', () => {
     const root = scriptCopy();
     symlinkSync(path.join(root, path.dirname(SCRIPT)), path.join(root, 'linked'), 'dir');
     for (const script of [SCRIPT, path.join('linked', path.basename(SCRIPT))]) {
-      const result = runNode(root, [path.join(root, script), '--nope']);
+      const result = runNode(root, [path.join(root, script), ...TREE_ARGS, '--nope']);
       expect({ script, status: result.status }).toStrictEqual({ script, status: 2 });
       expect(result.stderr).toContain(USAGE);
     }

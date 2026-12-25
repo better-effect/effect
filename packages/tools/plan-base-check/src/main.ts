@@ -1,14 +1,18 @@
 import { argv, stderr, stdout } from 'node:process';
-import { EXIT_PASS, run } from './plan-base-check.ts';
+import { NamedError, op, runMain } from '@better-effect/kernel';
+import { EXIT_PASS, planBaseCheck } from './plan-base-check.ts';
 
-function writePlanBaseCheck(): number {
-  const { code, lines } = run(argv.slice(2));
-  if (code === EXIT_PASS) {
-    stdout.write(`${lines.join('\n')}\n`);
-    return EXIT_PASS;
-  }
-  stderr.write(`${lines.join('\n')}\n`);
-  return code;
-}
+class PlanBaseCheckExit extends NamedError('PlanBaseCheckExit')<{ readonly code: number }> {}
 
-process.exitCode = writePlanBaseCheck();
+runMain(
+  op<{ errors: PlanBaseCheckExit }>('plan-base-check-entry')(async (ctx) => {
+    const { code, lines } = await ctx.use(planBaseCheck(argv.slice(2)));
+    if (code === EXIT_PASS) {
+      stdout.write(`${lines.join('\n')}\n`);
+      return code;
+    }
+    stderr.write(`${lines.join('\n')}\n`);
+    return ctx.fail(new PlanBaseCheckExit({ code }));
+  }),
+  { exitCode: (failure) => failure.code, report: false },
+);

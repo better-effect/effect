@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
@@ -15,6 +15,7 @@ const PLUMBING_RUNTIME: readonly string[] = [
   'JOIN_LIST',
   'MAX_SYNC_DEPTH',
   'NO_ENDINGS_MESSAGE',
+  'cancellation',
   'checkMs',
   'combineEndings',
   'detachedSignalOf',
@@ -31,10 +32,13 @@ const PLUMBING_RUNTIME: readonly string[] = [
   'retryAfterOf',
   'rethrowDefect',
   'sinkOf',
+  'startAbandonable',
   'withSink',
 ];
 
 const PLUMBING_TYPES: readonly string[] = [
+  'Abandonable',
+  'Cancellation',
   'CombinedEnding',
   'EndingContext',
   'EndingKind',
@@ -230,11 +234,7 @@ function packageSources(): string[] {
     .filter((entry) => entry.isDirectory())
     .flatMap((entry) => {
       const folder = fileURLToPath(new URL(`${entry.name}/src`, packages));
-      try {
-        return typescriptFilesUnder(folder);
-      } catch {
-        return [];
-      }
+      return existsSync(folder) ? typescriptFilesUnder(folder) : [];
     });
 }
 
@@ -247,7 +247,7 @@ function sorted(names: readonly string[]): string[] {
 }
 
 describe('kernel/entry-points', () => {
-  it('[new] the root entry exports none of the 30 plumbing names', async () => {
+  it('[regression] the root entry exports none of the 34 plumbing names', async () => {
     const root = readSource(new URL('src/index.ts', KERNEL_FOLDER));
     const declared = [...exportedNames(root, false), ...exportedNames(root, true)];
     const runtime = Object.keys(await import('../src/index.ts'));
@@ -266,14 +266,14 @@ describe('kernel/entry-points', () => {
     expect(fromInternal).toEqual([]);
   });
 
-  it('[new] the internal entry exports exactly the 23 runtime and 8 type names', async () => {
+  it('[regression] the internal entry exports exactly the 25 runtime and 10 type names', async () => {
     const internal = readSource(new URL('src/internal/index.ts', KERNEL_FOLDER));
     expect(sorted(Object.keys(await import('../src/internal/index.ts')))).toEqual(
       sorted(PLUMBING_RUNTIME),
     );
     expect(exportedNames(internal, true)).toEqual(sorted(PLUMBING_TYPES));
-    expect(PLUMBING_RUNTIME).toHaveLength(23);
-    expect(PLUMBING_TYPES).toHaveLength(8);
+    expect(PLUMBING_RUNTIME).toHaveLength(25);
+    expect(PLUMBING_TYPES).toHaveLength(10);
   });
 
   it('[DF-09] the root entry exports the five kernel defaults', async () => {

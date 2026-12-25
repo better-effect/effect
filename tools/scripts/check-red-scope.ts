@@ -1,16 +1,17 @@
+import { readFileSync } from 'node:fs';
 import { argv } from 'node:process';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { settleSync } from '@better-effect/kernel';
 import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
-import { git, SHORT_SHA_LENGTH } from './airlocks/git.ts';
-import { getJson } from './airlocks/github-io.ts';
+import { git, SHORT_SHA_LENGTH } from '@better-effect/tools-io/git';
+import { getJson } from '@better-effect/tools-io/github-io';
 import { isFrozenPath, nulPaths } from './frozen-diff.ts';
 import { EXIT_ERROR, knowsCommit, mergeBase, refuse, runAsEntry } from './frozen-history.ts';
 import type { GateFailure } from './frozen-history.ts';
 import { branchCommits, isOwnerPassFile, ownershipOf } from './red-scope-history.ts';
 import type { Commit } from './red-scope-history.ts';
-import { approvedRedFiles, targetOf } from './red-scope-plan.ts';
+import { approvedRedFiles, botsOfConfig, targetOf } from './red-scope-plan.ts';
 import type { ApprovedPlan, PlanEvidenceError } from './red-scope-plan.ts';
 import {
   isSourcePath,
@@ -22,6 +23,7 @@ import {
 export const DEFAULT_BASE_REF = 'origin/main';
 
 const RED_SHA_LINE = /^RED-SHA:[ \t]*([0-9a-f]{7,40})[ \t]*\r?$/gimu;
+const RUNNER_CONFIG = 'ze-factory/config/ze-factory.json';
 const ENV_BODY = 'PR_BODY';
 const ENV_BASE = 'RED_SCOPE_BASE';
 const EXIT_PASS = 0;
@@ -34,7 +36,7 @@ const UNSPECIFIED_VALUES = new Set(['', 'set', 'unset', 'unspecified']);
 const USAGE =
   'usage: node --conditions=@better-effect/source tools/scripts/check-red-scope.ts [<red-sha>]';
 const HINT =
-  'A stub belongs in tools/scripts/*.ts, packages/*/src or packages/tools/*/src; a generated file needs generator= and gate= in .gitattributes on main; move any other file to GREEN, or ask for the plan to list it.';
+  'A stub belongs in tools/scripts/*.ts, packages/*/src, packages/tools/*/src or ze-factory/<group>/<name>/src; a generated file needs generator= and gate= in .gitattributes on main; move any other file to GREEN, or ask for the plan to list it.';
 const NOT_CHECKED = 'no RED-SHA line: RED scope is not checked';
 const OUTSIDE_HEADING = 'RED scope (Q42, Q43): files outside RED scope since ';
 const IN_SCOPE_HEADING = 'RED scope (Q42, Q43): all files changed since ';
@@ -135,7 +137,7 @@ function numstatRecords(output: string): ReadonlyMap<string, readonly [string, s
   return records;
 }
 
-function sameJson(before: unknown, after: unknown): boolean {
+function sameJSON(before: unknown, after: unknown): boolean {
   return JSON.stringify(before) === JSON.stringify(after);
 }
 
@@ -147,14 +149,14 @@ function childrenOf(value: unknown): ReadonlyMap<string, unknown> | undefined {
 
 function gainsLastItem(before: unknown, after: unknown): boolean {
   if (Array.isArray(before) && Array.isArray(after) && after.length === before.length + 1) {
-    return sameJson(before, after.slice(0, before.length));
+    return sameJSON(before, after.slice(0, before.length));
   }
   const oldChildren = childrenOf(before);
   const newChildren = childrenOf(after);
   if (oldChildren === undefined || newChildren === undefined) return false;
-  if (!sameJson([...oldChildren.keys()], [...newChildren.keys()])) return false;
+  if (!sameJSON([...oldChildren.keys()], [...newChildren.keys()])) return false;
   const changed = [...oldChildren.keys()].filter(
-    (key) => !sameJson(oldChildren.get(key), newChildren.get(key)),
+    (key) => !sameJSON(oldChildren.get(key), newChildren.get(key)),
   );
   const [only] = changed;
   return (
@@ -307,7 +309,10 @@ async function lookupPlan(
   env: Readonly<Record<string, string | undefined>>,
 ): Promise<Result<ApprovedPlan, PlanEvidenceError>> {
   const target = targetOf(env, env[ENV_BODY] ?? '');
-  return target.kind === 'ok' ? await approvedRedFiles(getJson, target.value) : target;
+  if (target.kind !== 'ok') return target;
+  const config = settleSync(() => readFileSync(RUNNER_CONFIG, 'utf8'));
+  const bots = config.kind === 'ok' ? botsOfConfig(config.value) : [];
+  return await approvedRedFiles(getJson, { ...target.value, bots });
 }
 
 interface Remaining {

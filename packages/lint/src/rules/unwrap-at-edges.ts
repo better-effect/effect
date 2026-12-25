@@ -1,11 +1,8 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Node } from '@oxlint/plugins';
-import {
-  AIRLOCK_DIRS_DESCRIPTION,
-  borderReport,
-  findBorder,
-  isInBorder,
-} from '../kit/airlock-border.ts';
+import { AIRLOCK_DIRS_DESCRIPTION, borderReport, isInBorder } from '../kit/airlock-border.ts';
+import { causeOf, panic } from '@better-effect/kernel';
+import { findBorder } from '../airlocks/border-search.ts';
 import type { Border } from '../kit/airlock-border.ts';
 import { asRecord, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
@@ -16,6 +13,7 @@ import {
   coreExportOf,
   coreNames,
   isAirlockCallback,
+  isAirlockSyncCallback,
   isFunctionNode,
   isOpBody,
   opBodyAt,
@@ -42,10 +40,7 @@ export const DEFAULT_UNWRAP_ANYWHERE = false;
 
 export const DEFAULT_UNWRAP_ALLOW_DIRS: readonly string[] = Object.freeze([]);
 
-export const DEFAULT_UNWRAP_MODULES: readonly string[] = Object.freeze([
-  'packages/core/src/result',
-  'packages/core/src/index',
-]);
+export const DEFAULT_UNWRAP_MODULES: readonly string[] = Object.freeze([]);
 
 export const DEFAULT_UNWRAP_AT_EDGES_OPTIONS: UnwrapAtEdgesOptions = Object.freeze({
   edgeDirs: DEFAULT_EDGE_DIRS,
@@ -171,13 +166,19 @@ function unwrapAtEdges(): YagniRule {
       let exempt = false;
       let isUnwrap: (callee: unknown) => boolean = () => false;
       let border: Border | undefined;
+      const borderOfFile = (): Border => {
+        const found = findBorder(context.filename, context.cwd, options.airlockDirs);
+        return found.kind === 'ok' ? found.value : panic(causeOf(found));
+      };
 
       const insideOpOrAirlock = (call: NodeRecord): boolean => {
         let current = call['parent'];
         while (isRecord(current)) {
           if (
             isFunctionNode(current) &&
-            (isOpBody(current, names) || isAirlockCallback(context.sourceCode, current, names))
+            (isOpBody(current, names) ||
+              isAirlockCallback(context.sourceCode, current, names) ||
+              isAirlockSyncCallback(context.sourceCode, current, names))
           ) {
             return true;
           }
@@ -282,7 +283,7 @@ function unwrapAtEdges(): YagniRule {
           const call = asRecord(node);
           if (!isUnwrap(call['callee'])) return;
           if (options.anywhere) {
-            border ??= findBorder(context.filename, context.cwd, options.airlockDirs);
+            border ??= borderOfFile();
             if (isInBorder(context.filename, context.cwd, border)) return;
           }
           if (border?.unreadable === undefined && insideOpOrAirlock(call)) {

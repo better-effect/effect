@@ -14,6 +14,8 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { isNumberMap, isRecord } from './support/json-read.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -28,12 +30,6 @@ interface SiteReport {
   };
   readonly files: readonly { readonly file: string; readonly sites: readonly ReportSite[] }[];
 }
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null;
-
-const isCounts = (value: unknown): value is Readonly<Record<string, number>> =>
-  isRecord(value) && Object.values(value).every((item: unknown) => typeof item === 'number');
 
 const isSite = (value: unknown): value is ReportSite =>
   isRecord(value) && typeof value['outcome'] === 'string';
@@ -53,7 +49,7 @@ function reportOf(text: string): SiteReport {
     !isRecord(summary) ||
     typeof summary['sites'] !== 'number' ||
     !isRecord(byOutcome) ||
-    !isCounts(byOutcome) ||
+    !isNumberMap(byOutcome) ||
     !Array.isArray(files) ||
     !files.every(isFileEntry)
   ) {
@@ -107,7 +103,9 @@ async function projectWith(files: Readonly<Record<string, string>>): Promise<str
 }
 
 async function codemodOf(dir: string, files: readonly string[]): Promise<CodemodResult> {
-  const result = await runCodemod({ cwd: dir, files, plugin: await loadRealPlugin() }, realPorts);
+  const result = await valueOfOp(
+    runCodemod({ cwd: dir, files, plugin: await loadRealPlugin() }, realPorts),
+  );
   expect(result.errors).toStrictEqual([]);
   return result;
 }
@@ -160,9 +158,9 @@ describe('the report accounts for a site fixed in any pass', () => {
       importStyle: 'packages',
       allowNodeMismatch: false,
       nodeVersion: 'v24.0.0',
-      stages: { codemod: async (opts, p) => runCodemod({ ...opts, plugin }, p) },
+      stages: { codemod: async (opts, p) => valueOfOp(runCodemod({ ...opts, plugin }, p)) },
     };
-    await upgrade(options, ports);
+    await valueOfOp(upgrade(options, ports));
     const report = reportOf(await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'));
     expect(report.summary.sites).toBe(6);
     expect(report.summary.byOutcome['fallback']).toBe(1);

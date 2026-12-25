@@ -26,14 +26,14 @@ export interface ConfigSources {
   readonly eslint: (cwd: string) => Promise<Result<readonly unknown[], LintRuleRowsError>>;
   readonly oxlintConfig: (cwd: string) => Promise<Result<string, LintRuleRowsError>>;
   readonly oxlintRules: (cwd: string) => Promise<Result<string, LintRuleRowsError>>;
-  readonly rowIds: (cwd: string) => Promise<Result<readonly string[], LintRuleRowsError>>;
+  readonly rowIDs: (cwd: string) => Promise<Result<readonly string[], LintRuleRowsError>>;
 }
 
 export const REPOSITORY_SOURCES: ConfigSources = Object.freeze({
   eslint: eslintConfigs,
   oxlintConfig: oxlintPrintedConfig,
   oxlintRules: oxlintRuleList,
-  rowIds: catalogueRowIds,
+  rowIDs: catalogueRowIds,
 });
 
 const EXIT_CLEAN = 0;
@@ -69,9 +69,9 @@ function valueOf(label: string, read: Read): readonly string[] | string {
 
 function report(
   enabled: Readonly<Record<LintTool, readonly string[]>>,
-  rowIds: readonly string[],
+  rowIDs: readonly string[],
 ): number {
-  const missing = missingRows(enabled, rowIds);
+  const missing = missingRows(enabled, rowIDs);
   if (missing.length > 0) {
     console.error(missing.map(formatMissing).join('\n'));
     return EXIT_FINDINGS;
@@ -86,7 +86,7 @@ async function judge(sources: ConfigSources, cwd: string): Promise<number> {
   if (typeof eslint === 'string') return stop(eslint);
   const oxlint = valueOf('oxlint', await enabledOxlint(sources, cwd));
   if (typeof oxlint === 'string') return stop(oxlint);
-  const rows = valueOf('rows', await sources.rowIds(cwd));
+  const rows = valueOf('rows', await sources.rowIDs(cwd));
   if (typeof rows === 'string') return stop(rows);
   return report({ eslint, oxlint }, rows);
 }

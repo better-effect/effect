@@ -11,6 +11,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -157,9 +158,9 @@ async function migrate(): Promise<{
     for (const path of PATHS) texts[path] = await readFileText(dir, path);
     return texts;
   };
-  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
+  expect((await valueOfOp(runCodemod(options, realPorts))).errors).toStrictEqual([]);
   const first = await read();
-  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
+  expect((await valueOfOp(runCodemod(options, realPorts))).errors).toStrictEqual([]);
   return { first, second: await read() };
 }
 

@@ -42,7 +42,7 @@ describe('[mapping T-1191] generated helpers are introduced by their rows', () =
   });
 
   it('[mapping-introduces-generated] the lint package no longer exports a second GENERATES list', async () => {
-    const entry: Readonly<Record<string, unknown>> = await import('../src/index.ts');
+    const entry: Readonly<Record<string, unknown>> = await import('../src/lint.plugin.ts');
     expect(Object.keys(entry)).not.toContain('GENERATES');
   });
 });

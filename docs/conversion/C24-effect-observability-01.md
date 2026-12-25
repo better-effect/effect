@@ -197,7 +197,7 @@ Converts a private metrics registry into OpenTelemetry on a timer. Or: create th
 
 Upstream purpose: A relay for browser telemetry: POST routes `/v1/traces`, `/v1/logs` and `/v1/metrics` on the application's HTTP router that forward the raw OTLP body (JSON or protobuf) to a collector, adding server-side headers such as credentials. It checks the content type, limits the body size (10 MiB by default), applies a timeout, maps upstream failures to 502 / 504, passes `Retry-After` back, and does not trace its own forwarding request.
 
-Module disposition: out-of-scope → a forwarding route in the framework behind the Hono recipe (`airlocks/hono.ts`) / the Fastify recipe (`airlocks/fastify.ts`) (`proxy` from `hono/proxy`, `@fastify/http-proxy`), or no application code at all: the OpenTelemetry Collector's OTLP/HTTP receiver with CORS
+Module disposition: out-of-scope → a forwarding route in the framework behind the Hono recipe (`airlocks/hono.ts`), using `proxy` from `hono/proxy`
 
 Package fate: see package summary (`observability/index`)
 
@@ -345,7 +345,7 @@ Twelve exports to say "service.name is a string".
 
 Upstream purpose: A service with three functions (traces, metrics, logs) that turn an OTLP payload object into an HTTP request body, with two implementations: JSON (`application/json`, with care for non-finite numbers and byte values) and protobuf (`application/x-protobuf`, using a built-in encoder).
 
-Module disposition: standard → the OTLP exporter package you import: `@opentelemetry/exporter-*-otlp-http` (JSON) or `@opentelemetry/exporter-*-otlp-proto` (protobuf); serializers from `@opentelemetry/otlp-transformer` for custom transports
+Module disposition: standard → `@opentelemetry/exporter-trace-otlp-http` (JSON over HTTP); serializers from `@opentelemetry/otlp-transformer` for custom transports
 
 Package fate: see package summary (`observability/index`)
 
@@ -437,7 +437,7 @@ A tracer that exports to OpenTelemetry without being an OpenTelemetry tracer. Th
 
 Upstream purpose: Renders a snapshot of upstream's metric registry in the Prometheus text exposition format: name sanitising and optional prefix or custom name mapping, `# HELP` / `# TYPE` lines, labels from attributes, cumulative `_bucket` / `_sum` / `_count` series for histograms, quantile series for summaries, one series per value for frequency tables. A layer adds a `GET /metrics` route to the HTTP router.
 
-Module disposition: standard → the Prometheus exposition format via `PrometheusExporter` from `@opentelemetry/exporter-prometheus` (an OTel metric reader with a scrape endpoint), or `@prometheus-io/client` when the service is Prometheus-native (CC-07; C10 `Metric`)
+Module disposition: standard → the Prometheus exposition format via `PrometheusExporter` from `@opentelemetry/exporter-prometheus`, an OTel metric reader with a scrape endpoint (CC-07; C10 `Metric`)
 
 Package fate: see package summary (`observability/index`)
 
@@ -497,11 +497,11 @@ Package fate: not needed as a package: there is no `@better-effect/otlp` and `@b
 | `OtlpExporter` | namespace-re-export | `standard` | `new BatchSpanProcessor(new OTLPTraceExporter({ url, headers }))` | See `observability/OtlpExporter`; flushing is Q-C24-01 |
 | `OtlpLogger` | namespace-re-export | `standard` | `new BatchLogRecordProcessor(new OTLPLogExporter({ url }))`; emit with `logs.getLogger('billing').emit({ severityNumber, body })` | See `observability/OtlpLogger` |
 | `OtlpMetrics` | namespace-re-export | `standard` | `new PeriodicExportingMetricReader({ exporter: new OTLPMetricExporter({ url }), exportIntervalMillis: 10_000 })` | See `observability/OtlpMetrics` |
-| `OtlpProxy` | namespace-re-export | `out-of-scope` | `app.post('/otlp/v1/:signal', (c) => proxy(collector + '/v1/' + c.req.param('signal'), { raw: c.req.raw, headers }))` with `hono/proxy`, or the Collector's own OTLP receiver | See `observability/OtlpProxy` |
+| `OtlpProxy` | namespace-re-export | `out-of-scope` | `app.post('/otlp/v1/:signal', (c) => proxy(collector + '/v1/' + c.req.param('signal'), { raw: c.req.raw, headers }))` with `hono/proxy` | For Fastify use `@fastify/http-proxy`; to write no route, run the Collector's OTLP/HTTP receiver with CORS; see [OtlpProxy](OtlpProxy.md) |
 | `OtlpResource` | namespace-re-export | `standard` | `resourceFromAttributes({ [ATTR_SERVICE_NAME]: 'billing', [ATTR_SERVICE_VERSION]: '1.4.2' })` | See `observability/OtlpResource` |
-| `OtlpSerialization` | namespace-re-export | `standard` | The import path picks the encoding: `@opentelemetry/exporter-trace-otlp-http` (JSON) or `-proto` (protobuf) | See `observability/OtlpSerialization` |
+| `OtlpSerialization` | namespace-re-export | `standard` | `@opentelemetry/exporter-trace-otlp-http` (JSON OTLP over HTTP) | For protobuf use `@opentelemetry/exporter-trace-otlp-proto`; see [OtlpSerialization](OtlpSerialization.md) |
 | `OtlpTracer` | namespace-re-export | `standard` | `new NodeSDK({ spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter({ url }))], sampler })`; spans come from `traced('charge', op)` | See `observability/OtlpTracer` |
-| `PrometheusMetrics` | namespace-re-export | `standard` | `new PrometheusExporter({ port: 9464 })` in `metricReaders`, or `await register.metrics()` with `@prometheus-io/client` | See `observability/PrometheusMetrics` |
+| `PrometheusMetrics` | namespace-re-export | `standard` | `new PrometheusExporter({ port: 9464 })` from `@opentelemetry/exporter-prometheus`, in `metricReaders` | For a Prometheus-native service with no OTel SDK use `@prometheus-io/client` and `await register.metrics()`; see [PrometheusMetrics](PrometheusMetrics.md) |
 
 ## You already have this
 
@@ -512,13 +512,13 @@ Package fate: not needed as a package: there is no `@better-effect/otlp` and `@b
 - `observability.OtlpLogger` → `new BatchLogRecordProcessor(new OTLPLogExporter({ url }))`; emit with `logs.getLogger('billing').emit({ severityNumber, body })`
 - `observability.OtlpMetrics` → `new PeriodicExportingMetricReader({ exporter: new OTLPMetricExporter({ url }), exportIntervalMillis: 10_000 })`
 - `observability.OtlpResource` → `resourceFromAttributes({ [ATTR_SERVICE_NAME]: 'billing', [ATTR_SERVICE_VERSION]: '1.4.2' })`
-- `observability.OtlpSerialization` → The import path picks the encoding: `@opentelemetry/exporter-trace-otlp-http` (JSON) or `-proto` (protobuf)
+- `observability.OtlpSerialization` → `@opentelemetry/exporter-trace-otlp-http` (JSON OTLP over HTTP)
 - `observability.OtlpTracer` → `new NodeSDK({ spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter({ url }))], sampler })`; spans come from `traced('charge', op)`
-- `observability.PrometheusMetrics` → `new PrometheusExporter({ port: 9464 })` in `metricReaders`, or `await register.metrics()` with `@prometheus-io/client`
+- `observability.PrometheusMetrics` → `new PrometheusExporter({ port: 9464 })` from `@opentelemetry/exporter-prometheus`, in `metricReaders`
 
 **Not our product area; write this instead** (`out-of-scope`, 1)
 
-- `observability.OtlpProxy` → `app.post('/otlp/v1/:signal', (c) => proxy(collector + '/v1/' + c.req.param('signal'), { raw: c.req.raw, headers }))` with `hono/proxy`, or the Collector's own OTLP receiver
+- `observability.OtlpProxy` → `app.post('/otlp/v1/:signal', (c) => proxy(collector + '/v1/' + c.req.param('signal'), { raw: c.req.raw, headers }))` with `hono/proxy`
 
 ## Use these instead
 

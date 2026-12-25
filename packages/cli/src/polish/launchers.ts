@@ -1,4 +1,5 @@
-import { panic } from '@better-effect/core';
+import { op, panic } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { createHash } from 'node:crypto';
 import { delimiter, join } from 'node:path';
 import { attempt } from '../airlocks/attempt.ts';
@@ -74,40 +75,42 @@ export function launcherFor(name: HarnessName, ports: Ports): PolishHarness {
   };
 }
 
-async function isInstalled(ports: Ports, env: DetectEnv, name: HarnessName): Promise<boolean> {
-  const folders = (env['PATH'] ?? '').split(delimiter).filter((folder) => folder !== '');
-  for (const folder of folders) {
-    const probed = await attempt(async () => ports.fs.exists(join(folder, HARNESS_PROGRAM[name])));
-    if (probed.kind === 'ok' && probed.value) return true;
-  }
-  return false;
-}
+const isInstalled = (ports: Ports, env: DetectEnv, name: HarnessName) =>
+  op('isInstalled')(async (): Promise<boolean> => {
+    const folders = (env['PATH'] ?? '').split(delimiter).filter((folder) => folder !== '');
+    for (const folder of folders) {
+      const probed = await attempt(async () =>
+        ports.fs.exists(join(folder, HARNESS_PROGRAM[name])),
+      );
+      if (probed.kind === 'ok' && probed.value) return true;
+    }
+    return false;
+  });
 
-export async function detectHarness(
-  ports: Ports,
-  env: DetectEnv,
-): Promise<HarnessName | undefined> {
-  for (const name of HARNESS_ORDER) {
-    if (await isInstalled(ports, env, name)) return name;
-  }
-  return undefined;
-}
+export const detectHarness = (ports: Ports, env: DetectEnv): Op<HarnessName | undefined> =>
+  op('detectHarness')(async (ctx): Promise<HarnessName | undefined> => {
+    for (const name of HARNESS_ORDER) {
+      if (await ctx.use(isInstalled(ports, env, name))) return name;
+    }
+    return undefined;
+  });
 
-export async function resolveHarness(
+export const resolveHarness = (
   choice: 'off' | 'auto' | HarnessName,
   ports: Ports,
   env: DetectEnv,
-): Promise<HarnessChoice> {
-  if (choice === 'off') return {};
-  if (choice === 'auto') {
-    const found = await detectHarness(ports, env);
-    return found === undefined
-      ? { report: 'No AI harness found in PATH; the polish loop is off.' }
-      : { harness: launcherFor(found, ports) };
-  }
-  return (await isInstalled(ports, env, choice))
-    ? { harness: launcherFor(choice, ports) }
-    : {
-        report: `AI harness ${choice} (${HARNESS_PROGRAM[choice]}) not found in PATH; the polish loop is off.`,
-      };
-}
+): Op<HarnessChoice> =>
+  op('resolveHarness')(async (ctx): Promise<HarnessChoice> => {
+    if (choice === 'off') return {};
+    if (choice === 'auto') {
+      const found = await ctx.use(detectHarness(ports, env));
+      return found === undefined
+        ? { report: 'No AI harness found in PATH; the polish loop is off.' }
+        : { harness: launcherFor(found, ports) };
+    }
+    return (await ctx.use(isInstalled(ports, env, choice)))
+      ? { harness: launcherFor(choice, ports) }
+      : {
+          report: `AI harness ${choice} (${HARNESS_PROGRAM[choice]}) not found in PATH; the polish loop is off.`,
+        };
+  });

@@ -9,7 +9,7 @@ import {
   MCP_ERROR,
   RUN_OPTIONS,
   TABLE,
-  V,
+  vocabularyOf,
   checkRoot,
   entry,
   run,
@@ -61,7 +61,7 @@ describe('table', () => {
   it('[V-20] the vocabulary renders as one table (valid)', () => {
     const none = entry('x', undefined, { banned: [] });
     const text = renderTable(
-      parseVocabulary(V([{ ...DURATION, meaning: 'a | b' }, MCP_ERROR, none])),
+      parseVocabulary(vocabularyOf([{ ...DURATION, meaning: 'a | b' }, MCP_ERROR, none])),
     );
     const [header, , duration, review, empty, ...rest] = rows(text);
 
@@ -80,7 +80,7 @@ describe('table', () => {
   });
 
   it('[V-21] a stale table fails until it is written again (invalid and valid)', async () => {
-    const vocabulary = V([RUN_OPTIONS]);
+    const vocabulary = vocabularyOf([RUN_OPTIONS]);
     const root = checkRoot({ vocabulary, table: 'old\n' });
 
     const stale = await run(root);
@@ -88,7 +88,7 @@ describe('table', () => {
     expect(stale.err).toContain(
       `${TABLE} is stale: run node tools/scripts/vocabulary-check.ts --write`,
     );
-    await run(root, '2026-12-02', ['--write']);
+    await run(root, ['--write']);
     expect(readFileSync(path.join(root, TABLE), 'utf8')).toBe(
       renderTable(parseVocabulary(vocabulary)),
     );
@@ -97,7 +97,7 @@ describe('table', () => {
 
   for (const [setting, state, code, message] of G4_CASES) {
     it(`[V-22] g4Table ${setting} with the glossary table ${state} (valid and invalid)`, async () => {
-      const vocabulary = V(TWO, { g4Table: setting });
+      const vocabulary = vocabularyOf(TWO, { g4Table: setting });
       const table = renderTable(parseVocabulary(vocabulary));
       const g4 = {
         absent: '# Glossary\n\n## Vocabulary\n',

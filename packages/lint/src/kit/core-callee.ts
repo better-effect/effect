@@ -7,6 +7,7 @@ import {
   contextAccessOf,
   coreNames,
   coreNamespaces,
+  importedCoreMemberOf,
   isAirlockCallback,
   isContextCallee,
   isOpBody,
@@ -16,6 +17,10 @@ import {
 import type { CoreNames, OpContextAccess } from './core-ops.ts';
 import { visibleVariable } from './node-guards.ts';
 
+/**
+ * The reader that gives the name of the core export behind a callee, or `undefined` when there is none.
+ * @see https://better-effect.dev/api/lint/CoreCallee
+ */
 export type CoreCallee = (callee: unknown) => string | undefined;
 
 interface DefinitionOf {
@@ -95,7 +100,7 @@ function isCoreBuilder(sourceCode: SourceCode, fn: NodeRecord, names: CoreNames)
   const call = parentOf(fn);
   const factory = call?.['callee'];
   const root = isRecord(factory) ? factory['callee'] : undefined;
-  return isRecord(root) && importedExport(sourceCode, root, names) === 'op';
+  return isRecord(root) && importedCoreMemberOf(sourceCode, root, names) === 'op';
 }
 
 export function isImportedOpBuild(
@@ -106,7 +111,7 @@ export function isImportedOpBuild(
   if (!isOpBuild(node, names)) return false;
   const factory = node['callee'];
   const root = isRecord(factory) ? factory['callee'] : undefined;
-  return isRecord(root) && importedExport(sourceCode, root, names) !== undefined;
+  return isRecord(root) && importedCoreMemberOf(sourceCode, root, names) !== undefined;
 }
 
 export function isImportedOpBody(
@@ -210,21 +215,21 @@ function isMemberWrite(member: NodeRecord): boolean {
   }
 }
 
-function mayBeUse(member: NodeRecord): boolean {
+function mayName(member: NodeRecord, name: string): boolean {
   const property = member['property'];
-  if (member['computed'] !== true) return isRecord(property) && property['name'] === 'use';
+  if (member['computed'] !== true) return isRecord(property) && property['name'] === name;
   const text = literalOf(property);
-  return text === undefined || text === 'use';
+  return text === undefined || text === name;
 }
 
-function replacesUse(variable: ScopeVariable): boolean {
+export function replacesMember(variable: ScopeVariable, name: string): boolean {
   return variable.references.some((reference) => {
     const object = outermostWrapper(asRecord(reference.identifier));
     const member = parentOf(object);
     return (
       member?.['type'] === 'MemberExpression' &&
       member['object'] === object &&
-      mayBeUse(member) &&
+      mayName(member, name) &&
       isMemberWrite(outermostWrapper(member))
     );
   });
@@ -251,7 +256,7 @@ export function stableOpContext(
   if (bound === undefined) return undefined;
   const variable = visibleVariable(scopeOf(sourceCode, node), bound.access.name);
   if (variable === undefined || writtenApartFromDeclaration(variable)) return undefined;
-  return bound.access.kind === 'member' && replacesUse(variable) ? undefined : bound;
+  return bound.access.kind === 'member' && replacesMember(variable, 'use') ? undefined : bound;
 }
 
 export function floatingOwnedCall(

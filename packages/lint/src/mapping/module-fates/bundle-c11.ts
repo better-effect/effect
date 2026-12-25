@@ -1,4 +1,4 @@
-import type { ModuleFate } from '../../mapping.ts';
+import type { ModuleFate } from '../entry-types.ts';
 
 export const BUNDLE_C11_FATES: readonly ModuleFate[] = Object.freeze([
   Object.freeze({
@@ -99,7 +99,7 @@ export const BUNDLE_C11_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Schedule',
     disposition: 'package',
     target:
-      '`@better-effect/schedule`: `retry` / `repeat` options (`times`, `delay`, `policy`, `retryIf`, `retryOnError`) and policies as plain functions (`exponential`, `…',
+      'the options `times`, `delay`, `policy`, `retryOnError` and `retryIf` of `retry` in `@better-effect/schedule`; a `policy` is a function that returns the wait',
     anchor: 'retry',
     source: 'C11:812',
   }),

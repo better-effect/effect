@@ -1,17 +1,10 @@
 {
-  "path": ["packages"],
+  "path": ["packages", "ze-factory"],
   "pattern": "*/src/**/*.ts",
   "format": ["typescript"],
   "minTokens": 50,
   "minLines": 5,
-  "ignore": [
-    "**/test/**",
-    "**/*.spec.ts",
-    "**/*.d.ts",
-    "**/dist/**",
-    "**/node_modules/**",
-    "**/*.generated.ts"
-  ],
+  "ignore": ["**/test/**", "**/*.spec.ts", "**/*.d.ts", "**/dist/**", "**/node_modules/**"],
   "reporters": ["console"],
   "baselineFromRef": "origin/main",
   "failOnNewClones": 0,

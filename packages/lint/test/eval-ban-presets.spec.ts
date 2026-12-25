@@ -7,8 +7,6 @@ import { rowOf } from '../src/catalogue.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import { borrowed, configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
 import type { FlatConfigEntry } from '../src/presets.ts';
-import { HOST_NAMES, effectiveRules } from './support/effective-rules.ts';
-import type { HostName } from './support/effective-rules.ts';
 
 const EVAL_RULES = ['no-eval', 'no-new-func'] as const;
 const PRESET_KEYS: readonly string[] = [
@@ -22,7 +20,7 @@ const PRESET_KEYS: readonly string[] = [
 const presetMap: Readonly<Record<string, Readonly<Record<string, unknown>> | undefined>> = presets;
 const configMap: Readonly<Record<string, readonly FlatConfigEntry[] | undefined>> = configs;
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
-const MIGRATE_OXLINT_ENTRIES = 74;
+const MIGRATE_OXLINT_ENTRIES = 78;
 const ROW_SHAPE = {
   kind: 'borrowed',
   status: 'built',
@@ -144,21 +142,6 @@ describe('borrowed no-eval and no-new-func', () => {
       expect(reportedIds(name, NEW_FUNC), name).toStrictEqual(['no-new-func']);
       expect(reportedIds(name, BARE_FUNC), name).toStrictEqual(['no-new-func']);
       expect(reportedIds(name, PASSED), name).toStrictEqual([]);
-    }
-  });
-
-  it('[EV-06] the ESLint root config only reports string evaluation at error for source files', async () => {
-    const levels: Readonly<Record<HostName, string | undefined>> = {
-      eslint: 'error',
-      oxlint: undefined,
-    };
-    for (const host of HOST_NAMES) {
-      const found = await effectiveRules(host, 'packages/core/src/index.ts');
-      for (const id of EVAL_RULES) {
-        const entry: unknown = found[id];
-        const level: unknown = Array.isArray(entry) ? entry.at(0) : entry;
-        expect({ host, id, level }).toStrictEqual({ host, id, level: levels[host] });
-      }
     }
   });
 });

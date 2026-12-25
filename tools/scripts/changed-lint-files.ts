@@ -1,4 +1,4 @@
-import { gitSync } from './airlocks/git.ts';
+import { gitSync } from '@better-effect/tools-io/git';
 import { ENV_BASE, QUEUE_REMOTE, prIdentity } from './pr-size.ts';
 import { outcomeMessage } from '@better-effect/kernel/guards';
 
@@ -6,10 +6,11 @@ export const DEFAULT_BASE = 'origin/main';
 export const EXIT_FINDINGS = 1;
 export const EXIT_SETUP = 2;
 export const IN_SCOPE: Readonly<RegExp> = Object.freeze(
-  /^(?:(?:apps\/[^/]+|packages\/(?:tools\/)?[^/]+)\/(?:src|test)|tools\/scripts)\/.+\.ts$/,
+  /^(?:(?:apps\/[^/]+|packages\/(?:tools\/)?[^/]+|ze-factory\/[^/]+\/[^/]+)\/(?:src|test)|tools\/scripts)\/.+\.ts$/,
 );
 export const DATA_FOLDER: Readonly<RegExp> = Object.freeze(/(?:^|\/)fixtures\//);
 export const GIT_VARIABLE_PREFIX = 'GIT_';
+export const GUEST_GIT_DIR = 'CHANGED_LINT_GUEST_GIT_DIR';
 export const KERNEL_MANIFEST = 'packages/kernel/package.json';
 export const WORKTREE_HEAD = 'HEAD';
 export const PR_HEAD_REF = 'refs/changed-lint/head';
@@ -35,7 +36,9 @@ export type GitResult =
   | { readonly ok: false; readonly detail: string };
 
 export function git(root: string, args: readonly string[], environment: Environment): GitResult {
-  const result = gitSync(root, args, {
+  const gitDir = environment[GUEST_GIT_DIR];
+  const pin = gitDir === undefined ? [] : [`--git-dir=${gitDir}`, `--work-tree=${root}`];
+  const result = gitSync(root, [...pin, ...args], {
     env: Object.fromEntries(
       Object.entries(environment).filter(([name]) => !name.startsWith(GIT_VARIABLE_PREFIX)),
     ),
@@ -49,7 +52,11 @@ export function inScope(file: string): boolean {
   return IN_SCOPE.test(file) && !DATA_FOLDER.test(file);
 }
 
-export function changedFiles(
+export type ChangedPaths =
+  | { readonly ok: true; readonly enforced: boolean; readonly files: readonly string[] }
+  | { readonly ok: false; readonly reason: string };
+
+export function changedPaths(
   root: string,
   base: string,
   environment: Environment,
@@ -88,8 +95,18 @@ export function changedFiles(
       ? git(root, ['ls-files', '-z', '--others', '--exclude-standard'], environment)
       : { ok: true as const, output: '' };
   if (!untracked.ok) return { ok: false, reason: `git ls-files failed: ${untracked.detail}` };
-  const files = `${tracked.output}${untracked.output}`.split('\0').filter(inScope);
+  const files = `${tracked.output}${untracked.output}`.split('\0').filter((file) => file !== '');
   return { ok: true, enforced: kernel.output.trim() !== '', files: [...new Set(files)].toSorted() };
+}
+
+export function changedFiles(
+  root: string,
+  base: string,
+  environment: Environment,
+  head = WORKTREE_HEAD,
+): ChangedFiles {
+  const paths = changedPaths(root, base, environment, head);
+  return paths.ok ? { ...paths, files: paths.files.filter(inScope) } : paths;
 }
 
 function queuePull(environment: Environment): number | undefined {

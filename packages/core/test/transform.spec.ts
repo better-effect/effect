@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/unbound-method -- OpContext members are written as methods and are meant to be destructured by bodies */
 import { describe, expect, it } from '@rstest/core';
 import { op } from '../../kernel/src/op.ts';
 import { run } from '../../kernel/src/run.ts';
@@ -101,7 +100,7 @@ describe('core/transform', () => {
   it('[B-Result-coreother04-06] tap waits for an asynchronous callback before the value passes on', async () => {
     const gate = deferred<undefined>();
     const pending = run(
-      tap(returns('v'), () => gate.promise),
+      tap(returns('v'), async () => gate.promise),
       {},
     );
     const probe = settledProbe(pending);

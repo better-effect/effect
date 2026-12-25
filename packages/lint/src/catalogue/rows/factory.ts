@@ -2,19 +2,18 @@ import type {
   CatalogueMessage,
   CatalogueRow,
   CompilerFlagNeed,
-  InternalSetting,
   LintHost,
   PresetName,
   RuleEngine,
   RuleFix,
   RuleNeeds,
-} from '../../catalogue.ts';
+} from '../row-types.ts';
 
-import { ROOT_ERROR, deepFreeze } from '../internal-settings.ts';
+import { deepFreeze } from '../freeze.ts';
 
 type Pair = readonly [what: string, fix: string];
 
-type Letter = 'R' | 'RS' | 'S' | 'M' | 'T' | 'TS' | 'flag' | 'none';
+type Letter = 'R' | 'RS' | 'S' | 'M' | 'T' | 'TS' | 'STC' | 'flag' | 'none';
 
 const SYNTAX_HOSTS: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
 const TYPED_HOSTS: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
@@ -25,6 +24,7 @@ const TYPE_READERS: ReadonlySet<string> = Object.freeze(
     'forward-signal',
     'migrate-concurrency',
     'migrate-gen',
+    'migrate-option',
     'migrate-promise-interop',
     'no-floating-op',
     'no-leaky-failure-body',
@@ -34,6 +34,7 @@ const TYPE_READERS: ReadonlySet<string> = Object.freeze(
     'no-tag-on-data',
     'no-undeclared-use',
     'no-unmapped-failure',
+    'no-wire-deps',
   ]),
 );
 
@@ -44,6 +45,7 @@ const PRESETS_OF: Readonly<Record<Letter, readonly PresetName[]>> = Object.freez
   M: Object.freeze<PresetName[]>(['migrate-from-effect']),
   T: Object.freeze<PresetName[]>([]),
   TS: Object.freeze<PresetName[]>([]),
+  STC: Object.freeze<PresetName[]>(['strict-type-checked']),
   flag: Object.freeze<PresetName[]>([]),
   none: Object.freeze<PresetName[]>([]),
 });
@@ -54,6 +56,7 @@ const TYPE_CHECKED_OF: Readonly<Record<Letter, readonly PresetName[]>> = Object.
   S: Object.freeze<PresetName[]>(['strict-type-checked']),
   T: Object.freeze<PresetName[]>(['recommended-type-checked', 'strict-type-checked']),
   TS: Object.freeze<PresetName[]>(['strict-type-checked']),
+  STC: Object.freeze<PresetName[]>([]),
   M: Object.freeze<PresetName[]>([]),
   flag: Object.freeze<PresetName[]>([]),
   none: Object.freeze<PresetName[]>([]),
@@ -72,7 +75,6 @@ interface RowInput {
   readonly status: CatalogueRow['status'];
   readonly renamedFrom?: string;
   readonly docRow: string;
-  readonly internal?: readonly InternalSetting[];
   readonly requires?: readonly CompilerFlagNeed[];
 }
 
@@ -82,16 +84,6 @@ function messagesOfPairs(
   const out: Record<string, CatalogueMessage> = {};
   for (const [key, [what, fix]] of Object.entries(pairs)) out[key] = Object.freeze({ what, fix });
   return Object.freeze(out);
-}
-
-function defaultSettings(
-  input: RowInput,
-  presets: readonly PresetName[],
-): readonly InternalSetting[] {
-  if (input.status !== 'built' || input.kind === 'borrowed') return [];
-  const changed: InternalSetting = { gate: 'changed', level: 'error' };
-  if (!presets.includes('recommended')) return [changed];
-  return [{ gate: 'root', level: input.severity }, changed];
 }
 
 function requirementsOf(input: RowInput): Partial<Pick<CatalogueRow, 'requires'>> {
@@ -119,7 +111,6 @@ function toRow(input: RowInput): CatalogueRow {
     engine: input.engine,
     presets: Object.freeze(input.letter === 'none' ? [] : presets),
     host: hostOf(input),
-    internal: deepFreeze([...defaultSettings(input, presets), ...(input.internal ?? [])]),
     ...requirementsOf(input),
     messages: messagesOfPairs(input.messages),
     status: input.status,
@@ -152,7 +143,6 @@ export function migrate(
     messages,
     status: 'built',
     docRow: MIGRATION,
-    internal: [ROOT_ERROR],
     ...(renamedFrom === undefined ? {} : { renamedFrom }),
   };
   return toRow(input);
@@ -170,7 +160,6 @@ interface PlanBase {
   readonly renamedFrom?: string;
   readonly kind?: CatalogueRow['kind'];
   readonly docRow?: string;
-  readonly internal?: readonly InternalSetting[];
   readonly requires?: readonly CompilerFlagNeed[];
 }
 
@@ -198,7 +187,6 @@ export function plan(input: PlanInput): CatalogueRow {
     status: input.status ?? 'backlog',
     docRow: input.docRow ?? PLAN,
     ...(input.renamedFrom === undefined ? {} : { renamedFrom: input.renamedFrom }),
-    ...(input.internal === undefined ? {} : { internal: input.internal }),
     ...(input.requires === undefined ? {} : { requires: input.requires }),
   };
   return toRow(row);

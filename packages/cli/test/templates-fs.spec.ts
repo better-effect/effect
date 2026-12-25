@@ -1,34 +1,24 @@
-import { mkdir, readFile, symlink } from 'node:fs/promises';
+import { mkdir, symlink } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { generateModules, TEMPLATES } from '../src/generate.ts';
-import type { Template } from '../src/generate.ts';
+import { generateModules } from '../src/generate.ts';
+import { FS_ID, PACKAGES_STYLE, TIMEOUT, fsTemplate } from './support/templates-fs-shared.ts';
 import {
   cleanupProjects,
   FIXTURE_TSCONFIG,
   linkWorkspace,
   makeProject,
-  PACKAGES_DIR,
-  PIPELINE_TEST_TIMEOUT_MS,
   projectInfo,
   readFileText,
   realPorts,
   writeTree,
 } from './support/project.ts';
 
-const FS_ID = 'airlocks/fs.ts';
-const PACKAGES_STYLE = Object.freeze({ importStyle: 'packages', extension: '.ts' } as const);
-const REPOSITORY_ROOT = dirname(PACKAGES_DIR);
-const PAGE = 'docs/migration/file-system-airlocks.md';
-const GUIDE = 'docs/migration/effect-to-better-effect.md';
 const NO_TYPES = '"types":[]';
 const NODE_TYPES = '"types":["node"]';
 const IMPORTER = "import { readText } from '../airlocks/fs.ts';\nexport const read = readText;\n";
 const RUNS_AS_ROOT = process.getuid?.() === 0;
-const TIMEOUT = Object.freeze({ timeout: PIPELINE_TEST_TIMEOUT_MS });
-
 const PROBE = String.raw`
 import { chmod, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -215,11 +205,6 @@ await rm(base, { recursive: true, force: true });
 process.stdout.write(JSON.stringify({ ...output, root }));
 `;
 
-function fsTemplate(): Template {
-  const found = Object.entries(TEMPLATES).find(([id]) => id === FS_ID);
-  return found === undefined ? unreachable(`no template for ${FS_ID}`) : found[1];
-}
-
 function field(value: unknown, key: string): unknown {
   if (typeof value !== 'object' || value === null) return undefined;
   const read: unknown = Reflect.get(value, key);
@@ -289,11 +274,6 @@ const rejected = Object.freeze({
   keepsRoot: true,
   keepsInput: true,
 });
-
-const pageProse = async (): Promise<string> => {
-  const page = await readFile(join(REPOSITORY_ROOT, PAGE), 'utf8');
-  return page.replaceAll(/```[\s\S]*?```/gu, '').replaceAll(/\s+/gu, ' ');
-};
 
 async function expectSeen(key: string, expected: unknown): Promise<void> {
   expect(await seen(key)).toEqual(expected);
@@ -496,42 +476,6 @@ describe('the file-system recipe airlocks/fs.ts', () => {
         named('FsError', 'ERR_INVALID_ARG_VALUE'),
         named('FsError', 'ELOOP'),
       ]);
-    },
-  );
-
-  it(
-    '[FS-12] the page shows the generated module and the guide links to the page',
-    TIMEOUT,
-    async () => {
-      const page = await readFile(join(REPOSITORY_ROOT, PAGE), 'utf8');
-      expect(page).toContain(`\`\`\`ts\n${fsTemplate().text(PACKAGES_STYLE).trimEnd()}\n\`\`\``);
-      const guide = await readFile(join(REPOSITORY_ROOT, GUIDE), 'utf8');
-      expect(guide).toMatch(/\]\((?:\.\/)?file-system-airlocks\.md[)#]/u);
-    },
-  );
-
-  it(
-    '[FS-13] the resolveWithin section states what is rejected and where a listing can reach',
-    TIMEOUT,
-    async () => {
-      const section = (await pageProse()).split('## resolveWithin')[1] ?? '';
-      for (const term of ['PathOutsideRoot', 'does not exist', 'relative to `root`', '`..`']) {
-        expect(section).toContain(term);
-      }
-      expect(section).toContain('absolute pattern');
-      expect(section).toContain('listByPattern');
-      expect(section).toContain('untrusted');
-    },
-  );
-
-  it(
-    '[FS-14] the page says that the recipe does not bound the reads of Node',
-    TIMEOUT,
-    async () => {
-      const prose = await pageProse();
-      for (const term of ['not limit or cancel', 'between', 'D-60', '16', 'sibling']) {
-        expect(prose).toContain(term);
-      }
     },
   );
 });

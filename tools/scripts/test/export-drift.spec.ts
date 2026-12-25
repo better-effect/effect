@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { main } from '../export-drift-report.ts';
-import { useConsoleCapture } from './support/console.ts';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 import { isolateGit, restoreEnvironment } from './support/export-drift-environment.ts';
 
 const MISSING = 'exports no table names';
@@ -284,5 +284,40 @@ describe('export-drift', () => {
       OUTSIDE,
     );
     expect(outside).toStrictEqual(['fix/OutB', 'fix/outA']);
+  });
+
+  it('[ED-25] a module that reaches an outside package through stars is marked', async () => {
+    const files = {
+      ...pack(
+        'carrier',
+        { 'index.ts': "export * from 'outside';" },
+        'fixture-carrier',
+        './src/index.ts',
+      ),
+      ...pack('fix', {
+        'internal/bridge.ts': "export * from 'fixture-carrier';",
+        'near.ts': "export * from './internal/bridge.ts';",
+        'far.ts': "export * from './near.ts';",
+        'space.ts': "export * as carrier from 'fixture-carrier';",
+      }),
+    };
+    const ids = ['carrier/index', 'fix/far', 'fix/near', 'fix/space'];
+    const report = await reportOf(fixture(files, dummyTables(ids)));
+    expect(section(report, OUTSIDE)).toStrictEqual(['carrier/index', 'fix/far', 'fix/near']);
+    expect(section(report, UNKNOWN)).toStrictEqual([`fix/space.${DUMMY}`]);
+  });
+
+  it('[ED-26] modules that star each other share the outside mark', async () => {
+    const files = pack('fix', {
+      'cycA.ts': "export * from './cycB.ts';",
+      'cycB.ts': "export * from './cycC.ts';",
+      'cycC.ts': "export * from './cycA.ts';\nexport * from 'outside';",
+      'loopA.ts': "export * from './loopB.ts';",
+      'loopB.ts': "export * from './loopA.ts';",
+    });
+    const ids = ['fix/cycA', 'fix/cycB', 'fix/cycC', 'fix/loopA', 'fix/loopB'];
+    const report = await reportOf(fixture(files, dummyTables(ids)));
+    expect(section(report, OUTSIDE)).toStrictEqual(['fix/cycA', 'fix/cycB', 'fix/cycC']);
+    expect(section(report, UNKNOWN)).toStrictEqual([`fix/loopA.${DUMMY}`, `fix/loopB.${DUMMY}`]);
   });
 });

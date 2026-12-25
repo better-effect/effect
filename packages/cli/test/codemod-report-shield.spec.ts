@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
+import { valueOfOp } from './support/op-value.ts';
 import { runCodemod } from '../src/codemod.ts';
 import type { CodemodResult } from '../src/codemod.ts';
 import { upgrade } from '../src/upgrade.ts';
@@ -14,6 +15,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { isRecord } from './support/json-read.ts';
 
 afterAll(cleanupProjects);
 
@@ -42,9 +44,6 @@ const REGION_FILES = ['src/namespace.ts', 'src/named.ts'] as const;
 const REGION_KEY = 'Effect.uninterruptible';
 const SHIELD_IMPORT = "import { shield } from '@better-effect/core';";
 
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null;
-
 const isStrings = (value: unknown): value is readonly string[] =>
   Array.isArray(value) && value.every((item: unknown) => typeof item === 'string');
 
@@ -62,19 +61,19 @@ interface ReportFile {
 
 function siteOf(value: unknown): ReportSite {
   const row = isRecord(value) ? value['row'] : undefined;
-  const rowId = isRecord(row) ? row['id'] : undefined;
+  const rowID = isRecord(row) ? row['id'] : undefined;
   const group = isRecord(value) ? value['group'] : undefined;
   const semantics = isRecord(value) ? value['semantics'] : undefined;
   const decisions = isRecord(value) ? value['decisions'] : undefined;
   if (
-    typeof rowId !== 'string' ||
+    typeof rowID !== 'string' ||
     typeof group !== 'string' ||
     !isStrings(semantics) ||
     !isStrings(decisions)
   ) {
     return unreachable('a report site lacks its row id, group, semantics or decisions');
   }
-  return { rowId, group, semantics, decisions };
+  return { rowId: rowID, group, semantics, decisions };
 }
 
 function reportFilesOf(text: string): readonly ReportFile[] {
@@ -98,13 +97,15 @@ async function projectDir(): Promise<string> {
 }
 
 async function codemodOf(dir: string): Promise<CodemodResult> {
-  const result = await runCodemod(
-    {
-      cwd: dir,
-      files: Object.keys(FILES).filter((name) => name.endsWith('.ts')),
-      plugin: await loadRealPlugin(),
-    },
-    realPorts,
+  const result = await valueOfOp(
+    runCodemod(
+      {
+        cwd: dir,
+        files: Object.keys(FILES).filter((name) => name.endsWith('.ts')),
+        plugin: await loadRealPlugin(),
+      },
+      realPorts,
+    ),
   );
   expect(result.errors).toStrictEqual([]);
   return result;
@@ -128,9 +129,9 @@ async function upgradeOf(dir: string): Promise<readonly ReportFile[]> {
     importStyle: 'packages',
     allowNodeMismatch: false,
     nodeVersion: 'v24.0.0',
-    stages: { codemod: async (opts, p) => runCodemod({ ...opts, plugin }, p) },
+    stages: { codemod: async (opts, p) => valueOfOp(runCodemod({ ...opts, plugin }, p)) },
   };
-  await upgrade(options, ports);
+  await valueOfOp(upgrade(options, ports));
   return reportFilesOf(await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'));
 }
 

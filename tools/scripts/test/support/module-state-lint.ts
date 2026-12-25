@@ -2,7 +2,7 @@ import { assert, expect } from '@rstest/core';
 import { Linter } from 'eslint';
 import type { ESLint } from 'eslint';
 import tseslint from 'typescript-eslint';
-import plugin from '../../../lint-local/plugin.ts';
+import plugin from '../../../lint-local/local.plugin.ts';
 
 export const RULE_NAME = 'no-module-state';
 export const RULE_ID = `local/${RULE_NAME}`;
