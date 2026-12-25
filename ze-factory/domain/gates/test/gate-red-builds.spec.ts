@@ -1,17 +1,19 @@
 import { describe, expect, it } from '@rstest/core';
-import { gate, gateNamesOf, taskGraphText, whyOf } from './support/gate-bench.ts';
+import { WORKTREE, gate, gateNamesOf, taskGraphText, whyOf } from './support/gate-bench.ts';
 import type { Made, Setup } from './support/gate-bench.ts';
 import { GRAPH, GRAPH_FILE, RSTEST_BIN, rerunRule } from './support/gate-logs.ts';
 
-const SPEC = 'tools/scripts/test/doc-sample-agent-guide.spec.ts';
-const INSIDE = 'scripts/test/doc-sample-agent-guide.spec.ts';
-const E2E_SPEC = 'tools/scripts/test/sample.e2e.spec.ts';
+const SPEC = 'tools/test/doc-sample-agent-guide.spec.ts';
+const INSIDE = 'test/doc-sample-agent-guide.spec.ts';
+const E2E_SPEC = 'tools/test/sample.e2e.spec.ts';
+const E2E_INSIDE = 'test/sample.e2e.spec.ts';
 const E2E_FILE = '/work/wt/tools/rstest.e2e.config.ts';
+const RSTEST_ARGS = [RSTEST_BIN, 'run', '--reporter=md', '--passWithNoTests=false'];
 const GRAPH_CALL = ['pnpm', 'nx', 'run-many', '-t', 'test,e2e'];
 const BUILD_CALL = ['pnpm', 'nx', 'run-many', '-t', 'build'];
 const TARGETS = {
-  'test-docs': 'rstest run scripts/test/doc-pages scripts/test/doc-sample',
-  'test-release': 'rstest run scripts/test/pr-size',
+  'test-docs': 'rstest run test/doc-pages test/doc-sample',
+  'test-release': 'rstest run test/pr-size',
 };
 const NEEDS = {
   'tools:test': ['tools:test-docs', 'tools:test-release'],
@@ -23,7 +25,17 @@ const BY_CONFIG = taskGraphText(
   { 'tools:test': ['core:build'], 'tools:e2e': ['schema:build'] },
 );
 const UNREAD = 'gate-tool-fault: red-proof: Nx printed no task graph that the gate can read';
+const TIMED_OUT =
+  'gate-tool-fault: red-proof: ran longer than its limit or hung (fake exec timeout: pnpm)';
 const FAILED = { code: 1, stdout: 'Failed tasks:\n\n- schema:build\n' };
+
+function graphWithEdge(edge: unknown): string {
+  const targets = { test: { options: { command: 'rstest run' } } };
+  const nodes = { tools: { data: { targets } } };
+  const tasks = { 'tools:test': { id: 'tools:test' } };
+  const dependencies = { 'tools:test': [edge] };
+  return JSON.stringify({ graph: { nodes }, tasks: { tasks, dependencies } }, null, 2);
+}
 
 function redOwn(graph: string, more: Partial<Setup> = {}): Setup {
   return {
@@ -48,14 +60,30 @@ function buildsOf(made: Made): readonly string[] {
   return calls.map((call) => call.args.slice(1).join(' '));
 }
 
+function graphRequestsOf(made: Made): readonly unknown[] {
+  const calls = made.exec.calls.filter((call) => call.args.includes('test,e2e'));
+  return calls.map(({ command, args, cwd }) => ({ command, args, cwd }));
+}
+
+function rstestArgsOf(made: Made): readonly (readonly string[])[] {
+  return made.exec.calls.map((call) => call.args).filter((args) => args[0] === RSTEST_BIN);
+}
+
 function rstestRan(made: Made): boolean {
-  return made.exec.calls.some((call) => call.args[0] === RSTEST_BIN);
+  return rstestArgsOf(made).length > 0;
 }
 
 describe('the builds of the gate red-proof', () => {
   it('[RPB-01] the builds of the target that runs the spec are made before the spec runs, and no build of another target (valid)', async () => {
     const { result, s } = await gate(redOwn(taskGraphText(TARGETS, NEEDS)));
     expect(result.kind).toBe('pass');
+    expect(graphRequestsOf(s)).toStrictEqual([
+      {
+        command: 'pnpm',
+        args: ['nx', 'run-many', '-t', 'test,e2e', '-p', 'tools', '--graph=stdout'],
+        cwd: WORKTREE,
+      },
+    ]);
     expect(buildsOf(s)).toStrictEqual(['run-many -t build -p core,schema']);
     expect(gateNamesOf(s)).toStrictEqual(['red-proof-graph', 'red-proof-build-1', 'red-proof-1']);
   });
@@ -71,6 +99,7 @@ describe('the builds of the gate red-proof', () => {
     const { result, s } = await gate(redOwn(plain));
     expect(result.kind).toBe('pass');
     expect(buildsOf(s)).toStrictEqual([]);
+    expect(rstestArgsOf(s)).toStrictEqual([[...RSTEST_ARGS, INSIDE]]);
   });
 
   it('[RPB-04] a failed build is a finding that names the task, and the spec does not run (invalid)', async () => {
@@ -90,7 +119,8 @@ describe('the builds of the gate red-proof', () => {
   it('[RPB-06] a build that ends at its time limit is a fault of the runner (exceptional)', async () => {
     const rules: Setup['rules'] = [{ match: BUILD_CALL, error: 'timeout' }];
     const { result, s } = await gate(redOwn(taskGraphText(TARGETS, NEEDS), { rules }));
-    expect(result.kind === 'failed' ? result.cause : '').toContain('gate-tool-fault: red-proof:');
+    expect(buildsOf(s)).toStrictEqual(['run-many -t build -p core,schema']);
+    expect(result).toStrictEqual({ kind: 'failed', cause: TIMED_OUT });
     expect(rstestRan(s)).toBe(false);
   });
 
@@ -107,9 +137,9 @@ describe('the builds of the gate red-proof', () => {
   });
 
   it('[RPB-09] a task graph whose dependencies have no id is a fault of the runner, not a spec with no build (exceptional)', async () => {
-    const tasks = { tasks: { 'tools:test': {} }, dependencies: { 'tools:test': ['core:build'] } };
-    const text = JSON.stringify({ graph: {}, tasks }, null, 2);
-    const { result, s } = await gate(redOwn(text));
+    const readable = taskGraphText({ test: 'rstest run' }, { 'tools:test': ['core:build'] });
+    expect(graphWithEdge({ id: 'core:build' })).toBe(readable);
+    const { result, s } = await gate(redOwn(graphWithEdge('core:build')));
     expect(result).toStrictEqual({ kind: 'failed', cause: UNREAD });
     expect(rstestRan(s)).toBe(false);
   });
@@ -121,10 +151,16 @@ describe('the builds of the gate red-proof', () => {
   });
 
   it('[RPB-11] an e2e spec gets the builds of the target with the e2e config, and no build of the unit target (valid)', async () => {
-    const { s } = await gate(
-      redOwn(BY_CONFIG, { git: { diff: `${E2E_SPEC}\n` }, present: [E2E_FILE] }),
+    const rules = [rerunRule([E2E_INSIDE], 'fail')];
+    const { result, s } = await gate(
+      redOwn(BY_CONFIG, { rules, git: { diff: `${E2E_SPEC}\n` }, present: [E2E_FILE] }),
     );
+    expect(result.kind).toBe('pass');
     expect(buildsOf(s)).toStrictEqual(['run-many -t build -p schema']);
+    expect(rstestArgsOf(s)).toStrictEqual([
+      [...RSTEST_ARGS, '--config', 'rstest.e2e.config.ts', E2E_INSIDE],
+    ]);
+    expect(gateNamesOf(s)).toStrictEqual(['red-proof-graph', 'red-proof-build-1', 'red-proof-1']);
   });
 
   it('[RPB-12] a listed test task with no dependency entry is a fault of the runner, and nothing is built or run (exceptional)', async () => {
