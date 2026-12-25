@@ -11,6 +11,7 @@ export interface PoolEntry {
   path: string;
   status: 'ready' | 'busy' | 'broken';
   note: PoolNote | undefined;
+  readers?: number;
 }
 export interface PoolMemory {
   readonly entries: Map<string, PoolEntry>;
@@ -64,6 +65,20 @@ export function spareRooms(memory: PoolMemory): number {
   return [...memory.entries.values()].filter(
     (entry) => entry.status === 'ready' && entry.note !== undefined,
   ).length;
+}
+
+export function bareRooms(memory: PoolMemory): readonly PoolEntry[] {
+  return [...memory.entries.values()].filter(
+    (entry) => entry.status === 'ready' && entry.note === undefined,
+  );
+}
+
+export function seedRoomOf(memory: PoolMemory, main: string): PoolEntry | undefined {
+  const rooms = [...memory.entries.values()].filter(
+    (entry) => entry.status === 'ready' && entry.note !== undefined,
+  );
+  const newest = rooms.toSorted((left, right) => right.since - left.since);
+  return newest.find((entry) => entry.note?.sha === main) ?? newest[0];
 }
 
 export function abortPool(memory: PoolMemory): void {

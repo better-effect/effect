@@ -33,11 +33,11 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
   },
   'airlock-at-edges': {
     airlockOutsideEdge: [
-      '`airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
-      'move the call into a file under `{{borders}}`, export the op from there and import it where it is used',
+      '`airlock(...)` or `airlockSync(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
+      'move the call into a file under `{{borders}}`, export the function that holds the call from there and import it where it is used',
     ],
     borderConfigUnreadable: [
-      '`airlock(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
+      '`airlock(...)` or `airlockSync(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
       'make `{{config}}` valid JSON; comments are allowed in it',
     ],
   },
@@ -113,6 +113,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     callUnreachable: [
       'A thrown `Error` marks a branch that cannot happen',
       'Call `return unreachable(...)` to end it as a defect on purpose',
+    ],
+    panicInOp: [
+      'A `panic` of a failure that the op declares ends the run as a defect, so `recover` and `retryOnError` never see it',
+      'Return it with `return ctx.fail(new X(...))`',
     ],
   },
   'no-throwing-parse': {

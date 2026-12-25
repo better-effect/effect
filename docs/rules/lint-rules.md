@@ -28,9 +28,9 @@ rslint --max-warnings 0 .
 
 Severity: error. Autofix: none. Presets: strict.
 
-- `airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place
-  - Fix: move the call into a file under `{{borders}}`, export the op from there and import it where it is used
-- `airlock(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}
+- `airlock(...)` or `airlockSync(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place
+  - Fix: move the call into a file under `{{borders}}`, export the function that holds the call from there and import it where it is used
+- `airlock(...)` or `airlockSync(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}
   - Fix: make `{{config}}` valid JSON; comments are allowed in it
 
 ## await-thenable
@@ -1246,6 +1246,8 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
   - Fix: Return it with `return fail(new X(...))` and add the class to the `errors` of the op spec
 - A thrown `Error` marks a branch that cannot happen
   - Fix: Call `return unreachable(...)` to end it as a defect on purpose
+- A `panic` of a failure that the op declares ends the run as a defect, so `recover` and `retryOnError` never see it
+  - Fix: Return it with `return ctx.fail(new X(...))`
 
 ## no-throwing-parse
 
