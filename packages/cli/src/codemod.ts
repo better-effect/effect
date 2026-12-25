@@ -329,11 +329,11 @@ function errorsOf(run: CodemodRun): readonly CodemodWriteError[] {
 
 export const runCodemod = (options: CodemodOptions, ports: Ports): Op<CodemodResult> =>
   op('runCodemod')(async (ctx): Promise<CodemodResult> => {
-    const { cwd } = options;
+    const { cwd, ruleOptions = {} } = options;
     const plugin = options.plugin ?? (await loadDefaultPlugin());
-    const rules = buildRules(plugin, options.ruleOptions ?? {});
+    const rules = buildRules(plugin, ruleOptions);
     const hints = await ctx.use(readHints(cwd, options.files, ports));
-    const perFile = hintEntries(hints, options.ruleOptions ?? {}, rules);
+    const perFile = hintEntries(hints, ruleOptions, rules);
     const channel: KeyChannel = {
       rows: (await ctx.use(loadMappingTable())).rows,
       messageKeys: await ctx.use(loadMessageKeys()),
@@ -347,7 +347,7 @@ export const runCodemod = (options: CodemodOptions, ports: Ports): Op<CodemodRes
       perFile,
       hints,
       files: options.files,
-      ruleOptions: options.ruleOptions ?? {},
+      ruleOptions,
       channel,
       errors: new Map(),
       changed: new Set(),
