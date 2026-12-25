@@ -27,14 +27,14 @@ const MALFORMED: readonly string[] = [
 ];
 
 describe('renameOf', () => {
-  it('[RN-01] [regression] a trailer with two different identifiers is read into the old and the new name', () => {
+  it('[RN-01] a trailer with two different identifiers is read into the old and the new name [regression]', () => {
     expect(RENAME_TRAILER_KEY).toBe('Rename-only');
     expect(renameOf('messageId -> messageID')).toEqual(swap('messageId', 'messageID'));
     expect(renameOf('  nowMs   ->   now  ')).toEqual(swap('nowMs', 'now'));
     expect(renameOf('$a -> _b9')).toEqual(swap('$a', '_b9'));
   });
 
-  it('[RN-02] [regression] each malformed trailer is refused (invalid)', () => {
+  it('[RN-02] each malformed trailer gives no rename (invalid) [regression]', () => {
     for (const text of MALFORMED) {
       expect({ text, rename: renameOf(text) }).toStrictEqual({ text, rename: undefined });
     }
