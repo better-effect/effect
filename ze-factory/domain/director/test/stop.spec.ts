@@ -128,6 +128,29 @@ function jobStopRig(
   });
 }
 
+const KEPT_REF = 'claim/red-7';
+const END = { ledger: [], live: [], usageUnknown: 0 };
+
+async function keptRig(): Promise<StopRig> {
+  const kept = sampleRun({
+    issue: 7,
+    claimCommentId: null,
+    claimRef: KEPT_REF,
+    phaseAt: isoOf(SAMPLE_TIME),
+    cause: 'claim-ref-kept',
+  });
+  const slot = runningSlot('mbp-worker-1', 7, { phase: 'free', run: kept });
+  const r = stopRig({ slots: [slot], refs: [KEPT_REF] });
+  await value(r.ports.files.write(kept.runDir, 'ref-created', ''));
+  return r;
+}
+
+function staysKept(r: StopRig): void {
+  expect(r.finished).toStrictEqual([]);
+  expect(r.ended.map((each) => each.liveClaims)).toStrictEqual([[]]);
+  expect(slotOf(r, 'mbp-worker-1')).toMatchObject({ phase: 'free', run: { claimRef: KEPT_REF } });
+}
+
 function twoRunning(): readonly SlotRecord[] {
   return [runningSlot('mbp-worker-1', 7), runningSlot('mbp-worker-2', 8)];
 }
@@ -573,6 +596,33 @@ describe('stop: unit tests generated from this BDD description: Given the signal
       slots: [slotOf(r, 'mbp-worker-1') ?? pending, runningSlot('mbp-worker-2', 8)],
     });
     expect(onceDone(beside.cell.get(), true, new Set())).toBe(false);
+  });
+
+  it('[ADST-91] the end after a drain keeps the record of a slot that only keeps its own claim ref and releases nothing for it, and the next pass deletes the ref (exceptional)', async () => {
+    const r = await keptRig();
+    r.tracker.failNext('deleteRef', 'permission-denied');
+    expect(await value(drain(r.ports, { runs: r.runs }))).toBe('empty');
+    await value(endAll(r.ports, { ...END, reason: 'drain', runs: r.runs }));
+    staysKept(r);
+    expect(r.tracker.refs()).toStrictEqual([KEPT_REF]);
+    expect(await value(drain(r.ports, { runs: r.runs }))).toBe('empty');
+    expect(slotOf(r, 'mbp-worker-1')?.run).toBeNull();
+    expect(r.tracker.refs()).toStrictEqual([]);
+  });
+
+  it('[ADST-92] a stop now and the end after it keep the record of a slot that only keeps its own claim ref (exceptional)', async () => {
+    const r = await keptRig();
+    const report = await value(stopNow(r.ports, { runs: r.runs, signalsAtStart: 0 }));
+    expect(report.live).toStrictEqual([]);
+    await value(endAll(r.ports, { ...END, reason: 'now', live: report.live, runs: r.runs }));
+    staysKept(r);
+  });
+
+  it('[ADST-93] an end in a hurry keeps the record of a slot that only keeps its own claim ref and names no live claim for it (exceptional)', async () => {
+    const r = await keptRig();
+    await value(endAll(r.ports, { ...END, reason: 'now', runs: r.runs, hurry: true }));
+    expect(r.ended[0]?.liveClaims).toStrictEqual([]);
+    staysKept(r);
   });
 
   it('[ADST-29] the status line of a drain comes every 60 seconds, not more often', async () => {
