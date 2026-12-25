@@ -41,6 +41,7 @@ import { prepareWidthIn } from './cli-config-prepare-width.ts';
 import { cloneCareIn } from './cli-config-clone-care.ts';
 import { intakeConfigOf } from './cli-config-intake.ts';
 import { jobsConfigIn } from './cli-config-jobs.ts';
+import { gateJudgeIn } from './cli-config-gate-judge.ts';
 import { warmStartIn } from './cli-config-warm.ts';
 import { profilesIn } from './cli-config-profiles.ts';
 import { detachedJobsIn } from './cli-config-detached.ts';
@@ -263,6 +264,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...gateExecutorIn(root, problems),
     ...generatorsIn(root, problems),
     ...gateReuseIn(root, problems),
+    ...gateJudgeIn(root, problems),
     healMainClone: healOf(root, problems),
     sandboxWorkOrders: sandboxOf(root, problems),
     permissionPrompts: permissionPromptsOf(root, problems),

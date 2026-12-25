@@ -23,6 +23,7 @@ import type { FaultsConfig } from './faults-config.ts';
 import type { CleanupConfig } from './cleanup-config.ts';
 import type { FinishTailConfig } from './finish-tail-config.ts';
 import type { GateExecutorConfig } from './gate-executor-config.ts';
+import type { GateJudgeConfig } from './gate-judge-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
 import type { RoomPoolConfig } from './room-pool-config.ts';
 
@@ -297,6 +298,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly gateExecutor?: GateExecutorConfig;
   readonly generators?: readonly GeneratorConfig[];
   readonly gateReuse?: GateReuseConfig;
+  readonly gateJudge?: GateJudgeConfig;
 }
 
 export function gitExtrasOf(

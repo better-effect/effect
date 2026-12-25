@@ -1,0 +1,69 @@
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { attempt } from '@better-effect/zf-model';
+import type { GeneratorRun } from '@better-effect/zf-model';
+import type { Held } from './finish-common.ts';
+import type { ActInput } from './finish-stage.ts';
+
+const MAIN_REF = 'origin/main';
+const MAIN_RANGE = `HEAD...${MAIN_REF}`;
+
+export interface HeldRuns {
+  readonly runs: readonly GeneratorRun[];
+  readonly notes: readonly string[];
+}
+
+function noteOf(run: GeneratorRun): string {
+  return `The director did not run \`${run.command.join(' ')}\`: ${run.writes} holds the text of main, and your branch has not merged that change of main yet. A run now writes the text of your branch and brings the conflict back. After the next run merged main, the first \`change\` writes the file again. When a gate needs the new file now, send no more change: end with the outcome \`failed\`, the reason \`stopped\` and the cause \`environment: the conflict with main is cleared, the next run merges main\`.`;
+}
+
+function changedOnMain(a: ActInput, path: string): Op<ReadonlySet<string>> {
+  return op('changed-on-main')(async (inner) => {
+    const found = await inner.use(attempt(a.d.git.diff(path, MAIN_RANGE, true)));
+    return new Set(
+      found.kind === 'ok' ? found.value.split('\n').filter((file) => file !== '') : [],
+    );
+  });
+}
+
+function holdsMainText(a: ActInput, path: string, file: string): Op<boolean> {
+  return op('holds-main-text')(async (inner) => {
+    const main = await inner.use(attempt(a.d.git.showFile(MAIN_REF, file)));
+    const own = await inner.use(attempt(a.d.readText(`${path}/${file}`)));
+    return (
+      main.kind === 'ok' &&
+      own.kind === 'ok' &&
+      main.value !== undefined &&
+      main.value === own.value
+    );
+  });
+}
+
+export function runsWithoutMainText(
+  a: ActInput,
+  held: Held,
+  input: { readonly path: string; readonly runs: readonly GeneratorRun[] },
+): Op<HeldRuns> {
+  return op('runs-without-main-text')(async (inner) => {
+    const { path, runs } = input;
+    if (a.d.faults?.keepMainOutputs !== true || runs.length === 0) return { runs, notes: [] };
+    const changed = await inner.use(changedOnMain(a, path));
+    const kept: GeneratorRun[] = [];
+    const notes: string[] = [];
+    for (const run of runs) {
+      const { writes } = run;
+      if (changed.has(writes) && (await inner.use(holdsMainText(a, path, writes)))) {
+        notes.push(noteOf(run));
+        a.d.log.event({
+          slot: held.slot.slot,
+          runId: held.run.runId,
+          event: 'generate-held',
+          detail: { command: run.command.join(' '), file: writes },
+        });
+      } else {
+        kept.push(run);
+      }
+    }
+    return { runs: kept, notes };
+  });
+}
