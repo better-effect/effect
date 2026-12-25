@@ -152,13 +152,14 @@ function stateOf(port: TrackerPort, options: ShareOptions): State {
 
 function unsharedOf(
   port: TrackerPort,
-): Pick<TrackerPort, 'pausedUntil' | 'pauseUntil' | 'ciRuns' | 'ghRead'> {
-  const { pausedUntil, pauseUntil, ciRuns, ghRead } = port;
+): Pick<TrackerPort, 'pausedUntil' | 'pauseUntil' | 'ciRuns' | 'ciTexts' | 'ghRead'> {
+  const { pausedUntil, pauseUntil, ciRuns, ciTexts, ghRead } = port;
   return {
     ...(ghRead === undefined ? {} : { ghRead }),
     ...(pausedUntil === undefined ? {} : { pausedUntil }),
     ...(pauseUntil === undefined ? {} : { pauseUntil }),
     ...(ciRuns === undefined ? {} : { ciRuns }),
+    ...(ciTexts === undefined ? {} : { ciTexts }),
   };
 }
 
