@@ -29,6 +29,7 @@ import type { FinishTailConfig } from './finish-tail-config.ts';
 import type { GateExecutorConfig } from './gate-executor-config.ts';
 import type { GateJudgeConfig } from './gate-judge-config.ts';
 import type { GateLanesConfig } from './gate-lanes-config.ts';
+import type { LintPartsConfig } from './lint-parts-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
 import type { RoomPoolSetting } from './room-pool-config.ts';
 import type { ReadyBufferConfig } from './ready-buffer-config.ts';
@@ -36,6 +37,7 @@ import type { ReadyBufferConfig } from './ready-buffer-config.ts';
 export interface ShortByCoresConfig {
   readonly loadPerCore: number;
   readonly minFreeMemoryPercent: number;
+  readonly ownJobLanes?: number;
 }
 export interface HeavyQueueConfig {
   readonly width: number;
@@ -327,6 +329,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly gateReuse?: GateReuseConfig;
   readonly gateJudge?: GateJudgeConfig;
   readonly gateLanes?: GateLanesConfig;
+  readonly lintParts?: LintPartsConfig;
 }
 
 export function gitExtrasOf(

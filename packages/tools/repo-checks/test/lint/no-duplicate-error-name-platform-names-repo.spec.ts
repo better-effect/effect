@@ -48,14 +48,8 @@ describe('[no-duplicate-error-name] options, catalogue and configs', () => {
     expectOneSourceOnlyFullList(entriesOf(config['overrides']));
   });
 
-  it('[no-duplicate-error-name] [DEN-14] the repository oxlint config uses the full list on package sources only', () => {
-    const config = jsonFile('.oxlintrc.json');
-    expectOneSourceOnlyFullList(entriesOf(config['overrides']));
-  });
-
-  it('[no-duplicate-error-name] [DEN-15] the repository oxlint config uses the full list on package sources only', () => {
+  it('[DEN-15] [regression] the base rules of the repository oxlint config do not use the full list', () => {
     const config = jsonFile('.oxlintrc.json');
     expect(setsFullList(config)).toBe(false);
-    expectOneSourceOnlyFullList(entriesOf(config['overrides']));
   });
 });

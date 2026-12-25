@@ -182,6 +182,14 @@ The beat budget: the beat is the proof that the runner still owns the claim. Whe
   - The free slots claim as soon as the slots are open. The recovery of the runs goes on beside them, and it acts only on the slots that had a run at the start.
   - This first claim may use the board of the cache when it is at most `start.boardMaxAgeMinutes` (15) old. Each item is still read fresh before its claim. The first claim also puts off the repair of issues with no stage label and the rebuild of the stage labels to the next claim tick.
   - The names of the slots are not checked again, because the last start of this runner checked them. A worker session that must start is started by the loop.
+  - The setting `start.claimOnReady` makes a slot claim when its session is ready (`claimSoon` in `ze-factory/domain/director/src/loop-work.ts`). The code default is false, and the repository file sets true. With false, the first claim of the start finds no slot, because each session starts only at the first tick. The slots then wait for the claim step of a later tick, and that step waits for the read of the held items. On 2026-12-25 three restarts got their first claim after 149, 290 and 167 seconds in this way. With true:
+    - The sessions of the free slots start as soon as the slots are open.
+    - A slot whose session becomes ready starts a claim at once. It does not wait for a tick. A run that enters the finish pool opens a seat, and it starts a claim too.
+    - The first claim that has a ready slot uses the saved board, at any tick.
+    - When a claim runs already, the next claim starts right after it. A recovered slot in the phase `claimed` also goes on then.
+    - A signal, a hold and a slot that is not ready start no claim.
+    - The setting also holds after the start: each slot that becomes ready claims at once.
+    - The proofs are CLF-08 to CLF-12 in `ze-factory/domain/director/test/claim-first.spec.ts`.
   - The START line comes after the first claim tick, or at the fourth tick when that claim still runs. When a resume stop comes before it, that start has no START line. The scan for unfinished tails starts at the second tick. A new STOP line in the sweep log is seen at the first tick, not before the first claim.
   - The start goes step by step as before when a hold stands, when a drain goes on, when the stop file exists or when the pause was longer than one lease.
 - The event `start-timing` names a step and its time from the start: `claims-held`, `slots-open`, `held-items` and `runs-recovered` (`runs`) for such a start, and `first-claim` and `first-cleanup` for each start.

@@ -31,7 +31,21 @@ export function shortByCoresIn(
   );
   if (loadPerCore === undefined) problems.push(`heavyQueue.${KEY}.loadPerCore`);
   if (minFreeMemoryPercent === undefined) problems.push(`heavyQueue.${KEY}.minFreeMemoryPercent`);
+  const ownJobLanes = boundIn(
+    found,
+    'ownJobLanes',
+    (value) => Number.isInteger(value) && value > 0,
+  );
+  if (ownJobLanes === undefined && Object.hasOwn(found, 'ownJobLanes')) {
+    problems.push(`heavyQueue.${KEY}.ownJobLanes`);
+  }
   return loadPerCore === undefined || minFreeMemoryPercent === undefined
     ? {}
-    : { shortByCores: { loadPerCore, minFreeMemoryPercent } };
+    : {
+        shortByCores: {
+          loadPerCore,
+          minFreeMemoryPercent,
+          ...(ownJobLanes === undefined ? {} : { ownJobLanes }),
+        },
+      };
 }

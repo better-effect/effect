@@ -11,6 +11,7 @@ import {
   realPorts,
   writeTree,
 } from './support/project.ts';
+import { isRecord } from './support/json-read.ts';
 import { valueOfOp } from './support/op-value.ts';
 
 const SEMVER = /^\d+\.\d+\.\d+(?:-[\w.]+)?$/;
@@ -65,10 +66,6 @@ function recordingExec(code: number, stderr: string): { exec: Exec; calls: strin
 
 function portsWith(exec: Exec): Ports {
   return { ...realPorts, exec };
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function objectOf(value: unknown): Readonly<Record<string, unknown>> {
