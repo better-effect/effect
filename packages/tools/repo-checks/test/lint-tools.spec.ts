@@ -2,8 +2,32 @@ import { existsSync, globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
+import plugin from '../../../lint/src/lint.plugin.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
+const MANIFEST_GLOBS: readonly string[] = [
+  'package.json',
+  'apps/*/package.json',
+  'packages/*/package.json',
+  'packages/tools/*/package.json',
+  'ze-factory/*/*/package.json',
+  'tools/*/package.json',
+];
+const PIN_FILES: readonly string[] = [
+  'pnpm-workspace.yaml',
+  'pnpm-lock.yaml',
+  'ai-sdlc/repository/setup/toolchain.md',
+];
+const USER_DOC_GLOBS: readonly string[] = [
+  'docs/rules/**/*.{md,txt}',
+  'docs/migration/**/*.{md,txt}',
+  'docs/agent-guide/**/*.{md,txt}',
+  'packages/*/docs/*.md',
+  'packages/*/README.md',
+  'README.md',
+];
+const DROPPED_SCOPE = '@rslint/';
+const DROPPED_TOOL = /rslint/iu;
 const DELETED_FILES: readonly string[] = [
   'rslint.config.ts',
   'tools/scripts/run-rslint.ts',
@@ -37,6 +61,14 @@ function parseJSON(text: string): Readonly<Record<string, unknown>> {
 
 function jsonFile(file: string): Readonly<Record<string, unknown>> {
   return parseJSON(readFileSync(path.join(ROOT, file), 'utf8'));
+}
+
+function filesOf(patterns: readonly string[]): readonly string[] {
+  return patterns.flatMap((pattern) => globSync(pattern, { cwd: ROOT }));
+}
+
+function textOf(file: string): string {
+  return readFileSync(path.join(ROOT, file), 'utf8');
 }
 
 function child(value: unknown, key: string): unknown {
@@ -135,5 +167,25 @@ describe('[lint-tools][DL-366] lint targets use ESLint and oxlint', () => {
       }),
     );
     expect(found).toStrictEqual(TEMPLATE_FILES);
+  });
+
+  it('[LT-07] no manifest, catalog, lockfile or toolchain list names @rslint/', () => {
+    const files = [...filesOf(MANIFEST_GLOBS), ...filesOf(PIN_FILES)];
+    expect(files.length).toBeGreaterThan(PIN_FILES.length);
+    expect(files).toEqual(expect.arrayContaining([...PIN_FILES]));
+    expect(files.filter((file) => textOf(file).includes(DROPPED_SCOPE))).toStrictEqual([]);
+  });
+
+  it('[LT-08] no user doc names rslint', () => {
+    const files = filesOf(USER_DOC_GLOBS);
+    expect(files.length).toBeGreaterThan(0);
+    expect(files.filter((file) => DROPPED_TOOL.test(textOf(file)))).toStrictEqual([]);
+  });
+
+  it('[LT-09] no rule description names rslint', () => {
+    const rules = Object.entries(plugin.rules);
+    expect(rules.length).toBeGreaterThan(0);
+    const named = rules.filter(([, rule]) => DROPPED_TOOL.test(rule.meta?.docs?.description ?? ''));
+    expect(named.map(([name]) => name)).toStrictEqual([]);
   });
 });

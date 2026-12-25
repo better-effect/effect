@@ -2,7 +2,6 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
@@ -166,16 +165,15 @@ function inScratch<T>(files: Readonly<Record<string, string>>, use: (folder: str
 }
 
 function runLinter(
-  binary: 'oxlint' | 'rslint',
   args: readonly string[],
   folder: string,
 ): { readonly status: number | null; readonly stdout: string } {
-  const child = spawnSync(path.join(REPO_ROOT, 'node_modules/.bin', binary), args, {
+  const child = spawnSync(path.join(REPO_ROOT, 'node_modules/.bin/oxlint'), args, {
     cwd: folder,
     encoding: 'utf8',
     timeout: CHILD_TIMEOUT_MS,
   });
-  expect(child.error, binary).toBeUndefined();
+  expect(child.error).toBeUndefined();
   return { status: child.status, stdout: child.stdout };
 }
 
@@ -185,15 +183,6 @@ function oxlintCodes(stdout: string): readonly unknown[] {
   expect(Array.isArray(found), stdout).toBe(true);
   const diagnostics: readonly unknown[] = Array.isArray(found) ? found : [];
   return diagnostics.map((entry) => (isRecord(entry) ? entry['code'] : undefined));
-}
-
-function rslintFiles(stdout: string): readonly unknown[] {
-  return stdout
-    .split('\n')
-    .filter((line) => line.startsWith('{'))
-    .map((line): unknown => JSON.parse(line))
-    .flatMap((entry) => (isRecord(entry) && entry['ruleName'] === FLAT_ID ? [entry] : []))
-    .map((entry) => entry['filePath']);
 }
 
 function oxlintRulesOf(text: string): Readonly<Record<string, unknown>> {
@@ -428,29 +417,11 @@ describe('DL-166 hosts', () => {
   it('[DL-166] oxlint reports the same import with the shipped recommended preset', () => {
     inScratch(SOURCES, (folder) => {
       const args = ['-c', RECOMMENDED_JSON, '--format=json'];
-      const invalid = runLinter('oxlint', [...args, 'a.ts'], folder);
+      const invalid = runLinter([...args, 'a.ts'], folder);
       expect(oxlintCodes(invalid.stdout).filter((code) => code === OXLINT_CODE)).toHaveLength(1);
       expect(invalid.status).not.toBe(0);
-      const valid = runLinter('oxlint', [...args, 'c.ts'], folder);
+      const valid = runLinter([...args, 'c.ts'], folder);
       expect(oxlintCodes(valid.stdout)).not.toContain(OXLINT_CODE);
-    });
-  });
-
-  it('[DL-166] rslint reports the same import with the exported preset array', () => {
-    const entry = pathToFileURL(path.join(PACKAGE_ROOT, 'src/lint.plugin.ts')).href;
-    const files = {
-      ...SOURCES,
-      'tsconfig.json': `${JSON.stringify(TSCONFIG)}\n`,
-      'rslint.config.mjs': [
-        `import plugin from '${entry}';`,
-        "export default [{ files: ['**/*.ts'], plugins: ['@typescript-eslint'] }, ...plugin.configs.recommended];",
-        '',
-      ].join('\n'),
-    };
-    inScratch(files, (folder) => {
-      const run = runLinter('rslint', ['--format', 'jsonline', 'a.ts', 'c.ts'], folder);
-      expect(rslintFiles(run.stdout), run.stdout).toStrictEqual(['a.ts']);
-      expect(run.status).toBe(1);
     });
   });
 

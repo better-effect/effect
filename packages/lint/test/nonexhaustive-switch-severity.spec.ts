@@ -2,7 +2,6 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
@@ -19,11 +18,6 @@ const RULE = 'no-nonexhaustive-switch';
 const FULL_ID = `@better-effect/${RULE}`;
 const OXLINT_CODE = `@better-effect(${RULE})`;
 const UNKNOWN_PRESET = 'not-a-preset';
-const TSCONFIG = {
-  compilerOptions: { strict: true, module: 'nodenext', noEmit: true },
-  include: ['*.ts'],
-};
-
 const INVALID = [
   "type NotFound = { readonly _tag: 'NotFound'; readonly id: string };",
   "type Gone = { readonly _tag: 'Gone'; readonly id: string };",
@@ -73,16 +67,15 @@ function inScratch<T>(files: Readonly<Record<string, string>>, use: (folder: str
 }
 
 function runLinter(
-  binary: 'oxlint' | 'rslint',
   args: readonly string[],
   folder: string,
 ): { readonly status: number | null; readonly stdout: string } {
-  const child = spawnSync(path.join(REPO_ROOT, 'node_modules/.bin', binary), args, {
+  const child = spawnSync(path.join(REPO_ROOT, 'node_modules/.bin/oxlint'), args, {
     cwd: folder,
     encoding: 'utf8',
     timeout: CHILD_TIMEOUT_MS,
   });
-  expect(child.error, binary).toBeUndefined();
+  expect(child.error).toBeUndefined();
   return { status: child.status, stdout: child.stdout };
 }
 
@@ -94,30 +87,6 @@ function oxlintSeverities(stdout: string): readonly unknown[] {
   return diagnostics.flatMap((entry) =>
     isRecord(entry) && entry['code'] === OXLINT_CODE ? [entry['severity']] : [],
   );
-}
-
-function rslintSeverities(stdout: string): readonly unknown[] {
-  return stdout
-    .split('\n')
-    .filter((line) => line.startsWith('{'))
-    .map((line): unknown => JSON.parse(line))
-    .flatMap((entry) =>
-      isRecord(entry) && entry['ruleName'] === FULL_ID ? [entry['severity']] : [],
-    );
-}
-
-function rslintFiles(): Readonly<Record<string, string>> {
-  const entry = pathToFileURL(path.join(PACKAGE_ROOT, 'src/lint.plugin.ts')).href;
-  return {
-    'invalid.ts': INVALID,
-    'valid.ts': VALID,
-    'tsconfig.json': `${JSON.stringify(TSCONFIG)}\n`,
-    'rslint.config.mjs': [
-      `import plugin from '${entry}';`,
-      "export default [{ files: ['**/*.ts'], plugins: ['@typescript-eslint'] }, ...plugin.configs.recommended];",
-      '',
-    ].join('\n'),
-  };
 }
 
 function levelOf(name: string): unknown {
@@ -153,21 +122,9 @@ describe('no-nonexhaustive-switch severity', () => {
     expect(reports.map((report) => [report.line, report.column])).toStrictEqual([[6, 3]]);
   });
 
-  it('[NX-05] rslint reports the same switch with severity error', () => {
-    inScratch(rslintFiles(), (folder) => {
-      const run = runLinter('rslint', ['--format', 'jsonline', 'invalid.ts'], folder);
-      expect(rslintSeverities(run.stdout), run.stdout).toStrictEqual(['error']);
-      expect(run.status).toBe(1);
-    });
-  });
-
   it('[NX-06] oxlint with the shipped recommended file reports it with severity error', () => {
     inScratch({ 'invalid.ts': INVALID }, (folder) => {
-      const run = runLinter(
-        'oxlint',
-        ['-c', RECOMMENDED_JSON, '--format=json', 'invalid.ts'],
-        folder,
-      );
+      const run = runLinter(['-c', RECOMMENDED_JSON, '--format=json', 'invalid.ts'], folder);
       expect(oxlintSeverities(run.stdout), run.stdout).toStrictEqual(['error']);
       expect(run.status).toBe(1);
     });
@@ -179,16 +136,8 @@ describe('no-nonexhaustive-switch severity', () => {
     expect(
       ruleReports(linter.verify(VALID, recommendedConfig(), { filename: 'a.ts' })),
     ).toStrictEqual([]);
-    inScratch(rslintFiles(), (folder) => {
-      const run = runLinter('rslint', ['--format', 'jsonline', 'valid.ts'], folder);
-      expect(rslintSeverities(run.stdout), run.stdout).toStrictEqual([]);
-    });
     inScratch({ 'valid.ts': VALID }, (folder) => {
-      const run = runLinter(
-        'oxlint',
-        ['-c', RECOMMENDED_JSON, '--format=json', 'valid.ts'],
-        folder,
-      );
+      const run = runLinter(['-c', RECOMMENDED_JSON, '--format=json', 'valid.ts'], folder);
       expect(oxlintSeverities(run.stdout), run.stdout).toStrictEqual([]);
     });
   });

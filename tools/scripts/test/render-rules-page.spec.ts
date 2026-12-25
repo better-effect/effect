@@ -207,9 +207,10 @@ describe('render-rules-page text', () => {
       const blocks = fencedBlocksOf(introOf(textOf(renderRulesPage(rows))));
       expect(blocks).toHaveLength(1);
       const [block = ''] = blocks;
-      expect(block).toMatch(/^eslint .*--max-warnings 0/m);
-      expect(block).toMatch(/^oxlint .*--max-warnings 0/m);
-      expect(block).toMatch(/^rslint .*--max-warnings 0/m);
+      expect(block.trim().split('\n')).toStrictEqual([
+        'eslint --max-warnings 0 .',
+        'oxlint --max-warnings 0 .',
+      ]);
     }
   });
 

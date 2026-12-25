@@ -2,7 +2,6 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
@@ -48,11 +47,6 @@ const NESTED_RETHROW = [
   '}',
   '',
 ].join('\n');
-const TSCONFIG = {
-  compilerOptions: { strict: true, module: 'nodenext', noEmit: true },
-  include: ['*.ts'],
-};
-
 interface Report {
   readonly rule: unknown;
   readonly line: unknown;
@@ -97,13 +91,13 @@ function inScratch<T>(files: Readonly<Record<string, string>>, use: (folder: str
   }
 }
 
-function runLinter(binary: 'oxlint' | 'rslint', args: readonly string[], folder: string): string {
-  const child = spawnSync(path.join(REPO_ROOT, 'node_modules/.bin', binary), args, {
+function runLinter(args: readonly string[], folder: string): string {
+  const child = spawnSync(path.join(REPO_ROOT, 'node_modules/.bin/oxlint'), args, {
     cwd: folder,
     encoding: 'utf8',
     timeout: CHILD_TIMEOUT_MS,
   });
-  expect(child.error, binary).toBeUndefined();
+  expect(child.error).toBeUndefined();
   return child.stdout;
 }
 
@@ -128,26 +122,6 @@ function oxlintReports(stdout: string, code: string): readonly Report[] {
   });
 }
 
-function rslintReports(stdout: string, rule: string): readonly Report[] {
-  return stdout
-    .split('\n')
-    .filter((line) => line.startsWith('{'))
-    .map((line): unknown => JSON.parse(line))
-    .flatMap((entry) => {
-      if (!isRecord(entry) || entry['ruleName'] !== rule) return [];
-      const range = entry['range'];
-      const start = isRecord(range) ? range['start'] : undefined;
-      return [
-        {
-          rule,
-          line: isRecord(start) ? start['line'] : undefined,
-          column: isRecord(start) ? start['column'] : undefined,
-          severity: entry['severity'],
-        },
-      ];
-    });
-}
-
 function oxlintConfig(): string {
   const rules = Object.fromEntries(
     Object.entries(configs.strict[0]?.rules ?? {}).filter(([id]) => !id.includes('/')),
@@ -155,31 +129,9 @@ function oxlintConfig(): string {
   return `${JSON.stringify({ plugins: [], categories: { correctness: 'off' }, rules })}\n`;
 }
 
-function rslintFiles(source: string): Readonly<Record<string, string>> {
-  const entry = pathToFileURL(path.join(PACKAGE_ROOT, 'src/lint.plugin.ts')).href;
-  return {
-    'a.ts': source,
-    'tsconfig.json': `${JSON.stringify(TSCONFIG)}\n`,
-    'rslint.config.mjs': [
-      `import plugin from '${entry}';`,
-      "export default [{ files: ['**/*.ts'], plugins: ['@typescript-eslint'] }, ...plugin.configs.strict];",
-      '',
-    ].join('\n'),
-  };
-}
-
-function rslintFound(source: string, rule: string): readonly Report[] {
-  return inScratch(rslintFiles(source), (folder) =>
-    rslintReports(runLinter('rslint', ['--format', 'jsonline', 'a.ts'], folder), rule),
-  );
-}
-
 function oxlintFound(source: string, code: string): readonly Report[] {
   return inScratch({ 'a.ts': source, '.oxlintrc.json': oxlintConfig() }, (folder) =>
-    oxlintReports(
-      runLinter('oxlint', ['-c', '.oxlintrc.json', '--format=json', 'a.ts'], folder),
-      code,
-    ),
+    oxlintReports(runLinter(['-c', '.oxlintrc.json', '--format=json', 'a.ts'], folder), code),
   );
 }
 
@@ -216,16 +168,6 @@ describe('strict promise and rethrow rules', () => {
       { rule: RETHROW, line: 7, column: 5, severity: 'warn' },
     ]);
     expect(eslintReports(KEEPING_RETHROW, configs.strict, RETHROW)).toEqual([]);
-  });
-
-  it('[PX-05] rslint reports both rules with the exported strict preset', () => {
-    expect(rslintFound(RETURNING_EXECUTOR, EXECUTOR)).toEqual([
-      { rule: EXECUTOR, line: 1, column: 55, severity: 'error' },
-    ]);
-    expect(rslintFound(LOSING_RETHROW, RETHROW)).toEqual([
-      { rule: RETHROW, line: 7, column: 5, severity: 'warn' },
-    ]);
-    expect(rslintFound(KEEPING_RETHROW, RETHROW)).toEqual([]);
   });
 
   it('[PX-06] oxlint reports both rules with the core rule entries of the strict preset', () => {

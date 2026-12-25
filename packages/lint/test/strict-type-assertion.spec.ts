@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -11,12 +10,10 @@ import { OXLINT_PRESET_FILES, borrowed, configs, renderOxlintPreset } from '../s
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
-const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
 const RULE_NAME = 'no-unsafe-type-assertion';
 const RULE_ID = `@typescript-eslint/${RULE_NAME}`;
 const STRICT_BOOLEAN_ID = '@typescript-eslint/strict-boolean-expressions';
 const TYPESCRIPT_FILES = ['**/*.ts'];
-const CHILD_TIMEOUT_MS = 120_000;
 const CASE_TIMEOUT_MS = 180_000;
 const OTHER_TIERS = [
   'recommended-type-checked',
@@ -58,7 +55,7 @@ function typescriptRules(tier: string): Readonly<Record<string, RuleEntry>> {
   return entries.at(-1)?.rules ?? {};
 }
 
-function allRuleIds(tier: string): readonly string[] {
+function allRuleIDs(tier: string): readonly string[] {
   return entriesOf(tier).flatMap((entry) => Object.keys(entry.rules));
 }
 
@@ -99,39 +96,6 @@ function eslintFound(tier: string, files: Readonly<Record<string, string>>): rea
   });
 }
 
-function numberAt(value: unknown, key: string): number {
-  const found = isRecord(value) ? value[key] : undefined;
-  return typeof found === 'number' ? found : -1;
-}
-
-function rslintFound(tier: string, files: Readonly<Record<string, string>>): readonly Position[] {
-  const config = [
-    `export default [{ files: ${JSON.stringify(TYPESCRIPT_FILES)},`,
-    " languageOptions: { parserOptions: { projectService: true } }, plugins: ['@typescript-eslint'],",
-    ` rules: ${JSON.stringify(typescriptRules(tier))} }];`,
-    '',
-  ].join('');
-  return inScratch(files, (folder) => {
-    writeFileSync(path.join(folder, 'rslint.config.mjs'), config);
-    const child = spawnSync(
-      path.join(REPO_ROOT, 'node_modules/.bin/rslint'),
-      ['--format', 'jsonline', ...Object.keys(files).map((name) => `src/${name}`)],
-      { cwd: folder, encoding: 'utf8', timeout: CHILD_TIMEOUT_MS },
-    );
-    expect(child.error, tier).toBeUndefined();
-    return child.stdout
-      .split('\n')
-      .filter((line) => line.startsWith('{'))
-      .map((line): unknown => JSON.parse(line))
-      .flatMap((entry): readonly Position[] => {
-        if (!isRecord(entry) || entry['ruleName'] !== RULE_ID) return [];
-        const start = isRecord(entry['range']) ? entry['range']['start'] : undefined;
-        const file = String(entry['filePath']).replace(/^src\//, '');
-        return [[file, numberAt(start, 'line'), numberAt(start, 'column')]];
-      });
-  });
-}
-
 function oxlintFileText(name: string): string {
   return readFileSync(path.join(PACKAGE_ROOT, `presets/oxlint/${name}.json`), 'utf8');
 }
@@ -155,9 +119,9 @@ describe('strict-type-checked no-unsafe-type-assertion', () => {
       (id) => id !== STRICT_BOOLEAN_ID,
     );
     expect(others.at(-1)).toBe(RULE_ID);
-    expect(allRuleIds('strict-type-checked').filter((id) => id === RULE_ID)).toHaveLength(1);
+    expect(allRuleIDs('strict-type-checked').filter((id) => id === RULE_ID)).toHaveLength(1);
     for (const tier of OTHER_TIERS) {
-      expect(allRuleIds(tier), tier).not.toContain(RULE_ID);
+      expect(allRuleIDs(tier), tier).not.toContain(RULE_ID);
     }
   });
 
@@ -179,18 +143,6 @@ describe('strict-type-checked no-unsafe-type-assertion', () => {
     expect(message?.what.trimEnd().endsWith('.')).toBe(false);
     expect(message?.fix).toContain('decode');
   });
-
-  it(
-    '[UA-04] rslint reports a narrowing assertion with strict-type-checked and not with recommended-type-checked',
-    () => {
-      const only = { 'narrowing-assertion.ts': NARROWING };
-      expect(rslintFound('strict-type-checked', only)).toStrictEqual([
-        ['narrowing-assertion.ts', 3, 21],
-      ]);
-      expect(rslintFound('recommended-type-checked', only)).toStrictEqual([]);
-    },
-    CASE_TIMEOUT_MS,
-  );
 
   it('[UA-05] ESLint reports it at 3:21 with strict-type-checked and not with strict or recommended', () => {
     const only = { 'narrowing-assertion.ts': NARROWING };
@@ -216,11 +168,10 @@ describe('strict-type-checked no-unsafe-type-assertion', () => {
   });
 
   it(
-    '[UA-08] an assertion from any is reported by both hosts (invalid input of the typed host)',
+    '[UA-08] an assertion from any is reported by ESLint (invalid input of the typed host)',
     () => {
       const only = { 'any-assertion.ts': FROM_ANY };
       expect(eslintFound('strict-type-checked', only)).toStrictEqual([['any-assertion.ts', 3, 21]]);
-      expect(rslintFound('strict-type-checked', only)).toStrictEqual([['any-assertion.ts', 3, 21]]);
     },
     CASE_TIMEOUT_MS,
   );
