@@ -22,6 +22,17 @@ describe('gh call kinds: unit tests generated from this BDD description: Given t
       ghKindOf(['api', `${API}/git/refs`, '-f', 'ref=refs/heads/claim/x', '-f', 'sha=abc']),
     ).toBe('git.refs.post');
     expect(ghKindOf(['api', 'graphql', '-f', 'query=q'])).toBe('graphql');
+    const kindOf = (query: string): string => ghKindOf(['api', 'graphql', '-f', `query=${query}`]);
+    expect(kindOf('query{repository{i1:issueOrPullRequest(number:1){number}}}')).toBe(
+      'graphql.items',
+    );
+    expect(kindOf('query{repository{pullRequest(number:1){number}}}')).toBe('graphql.pull');
+    expect(kindOf('query{repository{pullRequests(first:25){nodes{number}}}}')).toBe(
+      'graphql.heads',
+    );
+    expect(kindOf('mutation{updateIssueComment(input:{}){x}}')).toBe('graphql.edit');
+    expect(kindOf('mutation{resolveReviewThread(input:{}){x}}')).toBe('graphql.write');
+    expect(ghKindOf(['api', 'graphql', '--input', 'f'])).toBe('graphql.edit');
     expect(ghKindOf(['issue', 'list', '-R', 'octo/repo'])).toBe('issue.list');
     expect(ghKindOf(['api', API, '--jq', '.permissions.push'])).toBe('repo');
     expect(ghKindOf(['api', 'user', '--jq', '.login'])).toBe('user');

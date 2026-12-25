@@ -103,6 +103,12 @@ export interface FakeGit extends GitPort {
 }
 
 const NOT_A_COMMIT = Object.freeze(/\^\{(?!commit\})[a-z]*\}$/u);
+const RUNNER_REF = Object.freeze(
+  /^refs\/heads\/((?:claim\/[a-z0-9]+(?:-[a-z0-9]+)*|zf-gates\/(?:red|green)\/issue-[0-9]+))$/u,
+);
+function branchOfRef(ref: string): string | undefined {
+  return RUNNER_REF.exec(ref)?.[1];
+}
 const REF_PATTERN = Object.freeze(/^refs\/[\w./*-]+$/u);
 const PARENT_REF = Object.freeze(/^(.+)\^([1-9])$/u);
 
@@ -356,6 +362,26 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
             .filter((ref) => wanted.test(ref))
             .toSorted(),
         );
+      }),
+    createRemoteRef: ({ ref, sha }) =>
+      inv('createRemoteRef', [{ ref, sha }], () => {
+        const branch = branchOfRef(ref);
+        if (branch === undefined || !SHA_FORM.test(sha)) {
+          return refused('claim-ref-input-invalid', [ref]);
+        }
+        if (remote.has(branch)) return ok('exists');
+        remote.set(branch, sha);
+        return ok('created');
+      }),
+    deleteRemoteRef: ({ ref, sha }) =>
+      inv('deleteRemoteRef', [{ ref, sha: sha ?? null }], () => {
+        const branch = branchOfRef(ref);
+        if (branch === undefined) return refused('claim-ref-input-invalid', [ref]);
+        const found = remote.get(branch);
+        if (found === undefined) return ok('gone');
+        if (sha !== undefined && sha !== found) return ok('moved');
+        remote.delete(branch);
+        return ok('deleted');
       }),
     localBranch: (branch) => inv('localBranch', [branch], () => ok(seed.branches?.[branch])),
     worktrees: () => inv('worktrees', [], () => ok(trees)),

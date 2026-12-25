@@ -1,6 +1,10 @@
 import { NamedError, settleSync } from '@better-effect/core';
 import type { FormatIssuesOptions, Issue } from './types.ts';
 
+/**
+ * The failure of `decode` and `encode`: it holds the list of issues that the validator found.
+ * @see https://better-effect.dev/api/schema/ParseError
+ */
 export class ParseError extends NamedError('ParseError')<{
   readonly issues: readonly Issue[];
   readonly message: string;
@@ -38,6 +42,10 @@ function found(
   return { text: show(current) };
 }
 
+/**
+ * Writes a list of issues as text, one line for each issue with its path and message.
+ * @see https://better-effect.dev/api/schema/formatIssues
+ */
 export function formatIssues(issues: readonly Issue[], options?: FormatIssuesOptions): string {
   return issues
     .map((issue) => {

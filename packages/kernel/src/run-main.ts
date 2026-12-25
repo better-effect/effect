@@ -2,10 +2,11 @@ import { isFunction, isNonNegativeInteger, propertyOf } from './guards.ts';
 import { panic } from './panic.ts';
 import { DEFAULT_CLOCK } from './clock.ts';
 import { checkMs } from './internal/context.ts';
+import { MAIN_OWN_KEYS, fieldsWithout } from './internal/run-hook.ts';
 import { TimeoutLimitError } from './named-error.ts';
 import type { Result } from './result.ts';
 import { run } from './run.ts';
-import type { Op } from './types.ts';
+import type { Op, RunContext } from './types.ts';
 
 /**
  * The name of a process signal that `runMain` can listen to.
@@ -19,6 +20,7 @@ export type MainSignal = 'SIGINT' | 'SIGTERM' | 'SIGHUP' | 'SIGQUIT' | 'SIGBREAK
  */
 export interface MainOptions<A, E, R> {
   readonly deps?: R;
+  readonly context?: MainContext;
   readonly exitCode?: (failure: E) => number;
   readonly report?: false | ((result: Result<A, E>) => void);
   readonly onShutdown?: () => void | PromiseLike<void>;
@@ -50,6 +52,12 @@ export const DEFAULT_SIGNALS: readonly MainSignal[] = Object.freeze<MainSignal[]
  */
 export const DEFAULT_EXIT_TIMEOUT = 10_000;
 
+/**
+ * The context fields that `runMain` gives to every op of the program.
+ * @see https://better-effect.dev/api/core/MainContext
+ */
+export type MainContext = Omit<RunContext, 'signal' | 'shutdown' | 'waitUntil' | 'detachGraceMs'>;
+
 const SIGNAL_NUMBERS: Readonly<Record<MainSignal, number>> = Object.freeze({
   SIGHUP: 1,
   SIGINT: 2,
@@ -79,6 +87,7 @@ type Attempt<T> =
 type Bounded<T> = { readonly late: false; readonly value: T } | { readonly late: true };
 
 interface Settings<A, E> {
+  readonly context: Readonly<Record<PropertyKey, unknown>>;
   readonly deps: object | undefined;
   readonly exitCode: MainOptions<A, E, object>['exitCode'];
   readonly exitTimeout: number;
@@ -285,11 +294,13 @@ function reportOf<A, E>(
   return reported.done;
 }
 
-function settingsOf<A, E>(options: MainOptions<A, E, object>, exitTimeout: number): Settings<A, E> {
+type Checked = Pick<Settings<never, never>, 'context' | 'exitTimeout'>;
+
+function settingsOf<A, E>(options: MainOptions<A, E, object>, checked: Checked): Settings<A, E> {
   return {
+    ...checked,
     deps: options.deps,
     exitCode: options.exitCode,
-    exitTimeout,
     onShutdown: options.onShutdown,
     report: options.report,
     signals: options.signals ?? DEFAULT_SIGNALS,
@@ -302,7 +313,8 @@ async function boundedShutdown<A, E>(
   listening: Listening,
 ): Promise<Bounded<Result<A, E>>> {
   try {
-    const running = run(main, settings.deps ?? {}, { signal: listening.signal });
+    const context = { ...settings.context, signal: listening.signal };
+    const running = run(main, settings.deps ?? {}, context);
     await Promise.race([running, listening.arrival]);
     const ending = shutdown(running, settings.onShutdown, settings.deps);
     return await within(settings.exitTimeout, ending);
@@ -315,9 +327,9 @@ async function supervise<A, E>(
   host: HostProcess,
   main: Op<A, E, object>,
   options: MainOptions<A, E, object>,
-  exitTimeout: number,
+  checked: Checked,
 ): Promise<void> {
-  const settings = settingsOf(options, exitTimeout);
+  const settings = settingsOf(options, checked);
   const listening = listen(host, settings.signals);
   const bounded = await boundedShutdown(main, settings, listening);
   const result = bounded.late
@@ -347,9 +359,10 @@ export function runMain(
 ): void {
   const exitTimeout = options.exitTimeout ?? DEFAULT_EXIT_TIMEOUT;
   checkMs(exitTimeout, EXIT_TIMEOUT_MESSAGE);
+  const context = fieldsWithout(options.context ?? {}, MAIN_OWN_KEYS);
   const host = currentHost();
   // eslint-disable-next-line promise/prefer-await-to-then -- the process edge ends the chain, nothing can await it
-  supervise(host, main, options, exitTimeout).catch((error: unknown) => {
+  supervise(host, main, options, { context, exitTimeout }).catch((error: unknown) => {
     crashed(host, error);
   });
 }

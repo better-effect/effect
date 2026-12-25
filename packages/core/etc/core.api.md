@@ -40,6 +40,7 @@ import { HookFields } from '@better-effect/kernel';
 import { Intersect } from '@better-effect/kernel';
 import { isTransient } from '@better-effect/kernel';
 import { MainArgs } from '@better-effect/kernel';
+import { MainContext } from '@better-effect/kernel';
 import { MainOptions } from '@better-effect/kernel';
 import { MainSignal } from '@better-effect/kernel';
 import { MemberOf } from '@better-effect/kernel';
@@ -207,6 +208,8 @@ export { Intersect }
 export { isTransient }
 
 export { MainArgs }
+
+export { MainContext }
 
 export { MainOptions }
 

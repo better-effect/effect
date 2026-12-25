@@ -22,6 +22,7 @@ import type { WarmStartConfig } from './warm-start-config.ts';
 import type { DetachedJobsConfig } from './detached-jobs-config.ts';
 import type { StageViewsConfig } from './stage-views-config.ts';
 import type { ClaimWalkConfig } from './claim-walk-config.ts';
+import type { ClaimsConfig } from './claims-config.ts';
 import type { FinishPoolConfig } from './finish-pool-config.ts';
 import type { FaultsConfig } from './faults-config.ts';
 import type { CleanupConfig } from './cleanup-config.ts';
@@ -29,6 +30,7 @@ import type { FinishTailConfig } from './finish-tail-config.ts';
 import type { GateExecutorConfig } from './gate-executor-config.ts';
 import type { GateJudgeConfig } from './gate-judge-config.ts';
 import type { GateLanesConfig } from './gate-lanes-config.ts';
+import type { LintPartsConfig } from './lint-parts-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
 import type { RoomPoolSetting } from './room-pool-config.ts';
 import type { ReadyBufferConfig } from './ready-buffer-config.ts';
@@ -36,6 +38,8 @@ import type { ReadyBufferConfig } from './ready-buffer-config.ts';
 export interface ShortByCoresConfig {
   readonly loadPerCore: number;
   readonly minFreeMemoryPercent: number;
+  readonly ownJobLanes?: number;
+  readonly widthEverySeconds?: number;
 }
 export interface HeavyQueueConfig {
   readonly width: number;
@@ -295,6 +299,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly decide: DecideConfig;
   readonly claimWalk?: ClaimWalkConfig;
   readonly stageViews?: StageViewsConfig;
+  readonly claims?: ClaimsConfig;
   readonly finishTail?: FinishTailConfig;
   readonly finish?: FinishPoolConfig;
   readonly faults?: FaultsConfig;
@@ -327,6 +332,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly gateReuse?: GateReuseConfig;
   readonly gateJudge?: GateJudgeConfig;
   readonly gateLanes?: GateLanesConfig;
+  readonly lintParts?: LintPartsConfig;
 }
 
 export function gitExtrasOf(
