@@ -119,13 +119,18 @@ describe('queue state: unit tests generated from this BDD description: Given a p
     const job = b.state.waiting[1];
     expect(job === undefined ? undefined : queuedDetail(job, aheadOf(b.state, b.id))).toStrictEqual(
       {
+        job: '0-2',
+        group: 'short',
         kind: 'prepare',
         label: 'lint',
         issue: 7,
         ahead: 1,
       },
     );
-    expect(endedDetail(5, 6, 'failed', 'prepare')).toStrictEqual({
+    expect(job === undefined ? undefined : endedDetail(job, 5, 6, 'failed')).toStrictEqual({
+      job: '0-2',
+      group: 'short',
+      label: 'lint',
       waitMs: 5,
       runMs: 6,
       result: 'failed',

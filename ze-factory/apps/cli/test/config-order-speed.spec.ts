@@ -14,7 +14,7 @@ function messageOf(patch: Record<string, unknown>): string | undefined {
 
 const DEFAULT = { nextQuestionCacheMs: 0, upfrontScratch: true };
 
-describe('config key orderSpeed: unit tests generated from this BDD description: Given the text of a config file with or without the key orderSpeed, When the start decodes the config, Then a missing key leaves the section out, a missing field gives its default (no question cache, the upfront scratch on), the values are kept with no ceiling on the milliseconds, a negative, fractional or non-number time names orderSpeed.nextQuestionCacheMs, a flag that is no boolean names orderSpeed.upfrontScratch, a section that is no object names orderSpeed, and wrong fields are named in one line (CFOS-01 to CFOS-06)', () => {
+describe('config key orderSpeed: unit tests generated from this BDD description: Given the text of a config file with or without the key orderSpeed, When the start decodes the config, Then a missing key leaves the section out, a missing field gives its default (no question cache, the upfront scratch on), the values are kept with no ceiling on the milliseconds, a negative, fractional or non-number time names orderSpeed.nextQuestionCacheMs, a flag that is no boolean names orderSpeed.upfrontScratch, a section that is no object names orderSpeed, and wrong fields are named in one line (CFOS-01 to CFOS-06), and the list lazyRoomHarnesses is kept when it names harness ids once each and is refused by name in any other case (CFOS-07, CFOS-08), and prepareSteps is kept for the two review states of code with known steps and is refused by name in any other case (CFOS-09, CFOS-10)', () => {
   it('[CFOS-01] a config with no orderSpeed key has no orderSpeed, and an empty section gives the defaults (valid)', () => {
     expect(speedOf({})).toBeUndefined();
     expect(speedOf({ orderSpeed: {} })).toStrictEqual(DEFAULT);
@@ -48,6 +48,53 @@ describe('config key orderSpeed: unit tests generated from this BDD description:
     for (const value of ['yes', 1, null, [], {}]) {
       expect(messageOf({ orderSpeed: { upfrontScratch: value } })).toBe(
         'the config file has no valid orderSpeed.upfrontScratch',
+      );
+    }
+  });
+
+  it('[CFOS-07] a list of harnesses that need no room is kept, also an empty one (valid)', () => {
+    for (const lazyRoomHarnesses of [[], ['claude'], ['claude', 'grok']]) {
+      expect(speedOf({ orderSpeed: { lazyRoomHarnesses } })).toStrictEqual({
+        ...DEFAULT,
+        lazyRoomHarnesses,
+      });
+    }
+  });
+
+  it('[CFOS-08] a name that is no harness id, a harness that is named twice and a value that is no list are refused with orderSpeed.lazyRoomHarnesses named (invalid)', () => {
+    for (const lazyRoomHarnesses of [['No Body'], ['claude', 'claude'], 'claude', null, [1]]) {
+      expect(messageOf({ orderSpeed: { lazyRoomHarnesses } })).toBe(
+        'the config file has no valid orderSpeed.lazyRoomHarnesses',
+      );
+    }
+  });
+
+  it('[CFOS-09] the prepare steps of a code review and a red review are kept as written (valid)', () => {
+    for (const prepareSteps of [
+      {},
+      { 'code-review': [] },
+      { 'code-review': ['install'], 'red-review': ['install', 'build-lint', 'hooks'] },
+    ]) {
+      expect(speedOf({ orderSpeed: { prepareSteps } })).toStrictEqual({ ...DEFAULT, prepareSteps });
+    }
+  });
+
+  it('[CFOS-10] a state that pushes, an unknown or repeated step, steps with no install, a red review that cannot run specs and a value of another kind are refused with orderSpeed.prepareSteps named (invalid)', () => {
+    for (const prepareSteps of [
+      { green: [] },
+      { 'code-review': ['nothing'] },
+      { 'code-review': ['install', 'install'] },
+      { 'code-review': ['hooks'] },
+      { 'code-review': [1] },
+      { 'code-review': 'install' },
+      { 'red-review': [] },
+      { 'red-review': ['install'] },
+      [],
+      null,
+      'all',
+    ]) {
+      expect(messageOf({ orderSpeed: { prepareSteps } })).toBe(
+        'the config file has no valid orderSpeed.prepareSteps',
       );
     }
   });

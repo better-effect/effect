@@ -9,7 +9,10 @@ import type {
 import type { MergedMain } from './main-merge.ts';
 import type { ResumeFacts } from './leftover-text.ts';
 import type { StandingOf } from './standing.ts';
+import type { TakeRoom } from './room-pool-take.ts';
+import type { PoolNote } from './room-pool-text.ts';
 import type { LocalBranch, WorktreeAdd } from '@better-effect/zf-ports';
+import { worktreesRootOf } from './worktrees-root.ts';
 import { shaOfBase } from './scratch-base.ts';
 import type { ScratchBase } from './scratch-base.ts';
 
@@ -34,6 +37,7 @@ export interface Pruned {
   readonly path: string;
   readonly name: string;
   readonly why: string;
+  readonly merged?: boolean;
 }
 export interface PullHead {
   readonly number: number;
@@ -94,6 +98,7 @@ export type WorktreeMade =
       readonly mergedMain?: MergedMain;
       readonly mainConflicts?: readonly string[];
       readonly aside?: Pruned;
+      readonly room?: PoolNote;
     }
   | {
       readonly kind: 'failed';
@@ -126,6 +131,7 @@ export interface MakeInput {
   readonly instance: string;
   readonly scratch: boolean;
   readonly record: (worktree: WorktreeRecord) => Op<void, StateError>;
+  readonly takeRoom?: TakeRoom | undefined;
   readonly holdHead?: boolean;
   readonly waitsMs?: readonly number[];
 }
@@ -145,7 +151,7 @@ export const MAIN_REF = 'origin/main';
 export const SCRATCH_SUBFOLDER = 'scratch';
 
 export function scratchRootOf(mainClone: string, worktreesFolder: string, run: string): string {
-  return `${mainClone}/${worktreesFolder}/${SCRATCH_SUBFOLDER}/${run.replaceAll('/', '-')}`;
+  return `${worktreesRootOf(mainClone, worktreesFolder)}/${SCRATCH_SUBFOLDER}/${run.replaceAll('/', '-')}`;
 }
 export const NO_WORKTREE_STATES: readonly WorkState[] = Object.freeze([
   'plan',

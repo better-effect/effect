@@ -83,7 +83,13 @@ describe('github tracker modules: unit tests generated from this BDD description
       exec: () => async () => Promise.resolve(ok({ code: 0, stdout: '', stderr: '' })),
     });
     expect(Object.keys(port).toSorted()).toStrictEqual(
-      [...Object.keys(TRACKER_METHODS), 'heldItems', 'pauseUntil', 'pausedUntil'].toSorted(),
+      [
+        ...Object.keys(TRACKER_METHODS),
+        'ciRuns',
+        'heldItems',
+        'pauseUntil',
+        'pausedUntil',
+      ].toSorted(),
     );
   });
 
@@ -218,6 +224,31 @@ describe('github tracker modules: unit tests generated from this BDD description
       'ok:{"number":9,"state":"open","body":"Closes #7","labels":["stage:red"]}',
     );
     expect(seen).toStrictEqual([{ args: ['api', `${API}/issues/9`], write: false }]);
+  });
+
+  it('[ADTG-106] a label change through the composed port goes by the label name, with no read of an id and no GraphQL call (valid)', async () => {
+    const sent: (readonly string[])[] = [];
+    const port = trackerPort({
+      repository: REPOSITORY,
+      trustedLogins: [],
+      command: ['gh'],
+      remoteRefs: refsOf([]).read,
+      bodyFolder: '/nowhere',
+      exec: (input) => async () => {
+        sent.push(input.args);
+        return Promise.resolve(ok({ code: 0, stdout: '', stderr: '' }));
+      },
+    });
+    expect(await settled(port.swapLabel(9, 'stage:red', 'stage:green'))).toBe('ok:undefined');
+    expect(await settled(port.labelPull(9, { add: ['stage:green'], remove: ['stage:red'] }))).toBe(
+      'ok:undefined',
+    );
+    const edit = ['issue', 'edit', '9', '-R', REPOSITORY];
+    expect(sent).toStrictEqual([
+      [...edit, '--remove-label', 'stage:red', '--add-label', 'stage:green'],
+      ['api', '-X', 'POST', `${API}/issues/9/labels`, '-f', 'labels[]=stage:green'],
+      ['api', '-X', 'DELETE', `${API}/issues/9/labels/stage%3Ared`],
+    ]);
   });
 
   it('[ADTG-09] labelPull posts the added labels in one call and deletes each removed label with its name encoded (valid)', async () => {
