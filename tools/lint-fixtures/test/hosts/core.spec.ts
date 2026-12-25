@@ -53,7 +53,7 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-1798-03',
     file: 'let-never-reassigned.ts',
-    title: 'let that is never reassigned is reported by eslint',
+    title: '[regression] let that is never reassigned is reported by eslint',
     owner: 'eslint',
     rules: { eslint: 'prefer-const' },
   },
