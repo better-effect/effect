@@ -118,7 +118,7 @@ interface ReportSite {
   readonly confidence: string;
 }
 
-interface ReportJson {
+interface ReportJSON {
   readonly summary: {
     readonly byOutcome: Readonly<Record<string, number>>;
     readonly byConfidence: Readonly<Record<string, number>>;
@@ -135,13 +135,13 @@ const isSite = (value: unknown): value is ReportSite =>
   typeof value['outcome'] === 'string' &&
   typeof value['confidence'] === 'string';
 
-const isFileEntry = (value: unknown): value is ReportJson['files'][number] =>
+const isFileEntry = (value: unknown): value is ReportJSON['files'][number] =>
   isRecord(value) &&
   typeof value['file'] === 'string' &&
   Array.isArray(value['sites']) &&
   value['sites'].every(isSite);
 
-function reportJsonOf(text: string): ReportJson {
+function reportJSONOf(text: string): ReportJSON {
   const parsed: unknown = JSON.parse(text);
   const summary = isRecord(parsed) ? parsed['summary'] : undefined;
   const files = isRecord(parsed) ? parsed['files'] : undefined;
@@ -167,7 +167,7 @@ function reportJsonOf(text: string): ReportJson {
 
 async function reportOf(
   files: Readonly<Record<string, string>>,
-): Promise<{ readonly json: ReportJson; readonly markdown: string }> {
+): Promise<{ readonly json: ReportJSON; readonly markdown: string }> {
   const dir = await projectWith(files);
   const plugin = await loadRealPlugin();
   const ports = {
@@ -192,12 +192,12 @@ async function reportOf(
   const read = async (name: string): Promise<string> =>
     readFile(join(dir, 'be-migration', name), 'utf8');
   return {
-    json: reportJsonOf(await read('report.json')),
+    json: reportJSONOf(await read('report.json')),
     markdown: await read('report.md'),
   };
 }
 
-const rowsOf = (json: ReportJson, file: string): readonly ReportSite[] =>
+const rowsOf = (json: ReportJSON, file: string): readonly ReportSite[] =>
   json.files.find((entry) => entry.file === file)?.sites ?? [];
 
 describe('the report of an automatic provide rewrite (T-1415)', () => {
