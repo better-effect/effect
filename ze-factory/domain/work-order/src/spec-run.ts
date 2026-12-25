@@ -84,7 +84,7 @@ function lineOf(rstest: string, relative: string, config: string | undefined): s
     .join(' ');
 }
 
-function noteOf(read: ReportRead): string | undefined {
+export function noteOf(read: ReportRead): string | undefined {
   if (read.counts === undefined)
     return 'the run printed no report that the agent-director can read';
   return read.complete ? undefined : 'the report of the run is not complete';
