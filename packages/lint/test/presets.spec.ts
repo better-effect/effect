@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
-import type { CatalogueRow } from '../src/catalogue.ts';
+import type { CatalogueRow } from '../src/catalogue/row-types.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import { rules } from '../src/rules/index.ts';
 import {
@@ -15,7 +15,7 @@ import {
   renderOxlintPreset,
 } from '../src/presets.ts';
 import type { BorrowedRule, FlatConfigEntry, PresetRules } from '../src/presets.ts';
-import { PACKAGE_ROOT, PRESET_NAMES, fullId, oxlintJson, row } from './support/preset-rows.ts';
+import { PACKAGE_ROOT, PRESET_NAMES, fullId, oxlintJSON, row } from './support/preset-rows.ts';
 import { sorted } from './support/preset-members.ts';
 
 const TYPE_CHECKED_BASE: Readonly<Record<string, string | undefined>> = {
@@ -199,7 +199,7 @@ describe('[presets] generated presets', () => {
     const builtins = await oxlintBuiltinIDs();
     const ours = new Set(Object.keys(rules).map(fullId));
     for (const name of ['recommended', 'migrate-from-effect']) {
-      const json = oxlintJson(name);
+      const json = oxlintJSON(name);
       expect(Array.isArray(json.jsPlugins), `${name} jsPlugins`).toBe(true);
       const ruleIDs = Object.keys(json.rules);
       expect(ruleIDs.length, name).toBeGreaterThan(0);
@@ -268,7 +268,7 @@ describe('[presets] generated presets', () => {
   it('[presets] oxlint JSON presets equal the generated presets (no drift)', () => {
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
       const generated: PresetRules = presetOf(name);
-      const json = oxlintJson(name).rules;
+      const json = oxlintJSON(name).rules;
       const typed = new Set(
         CATALOGUE.filter((candidate) => candidate.needs === 'types').map((r) => fullId(r.id)),
       );
@@ -463,9 +463,9 @@ describe('[FX] recommended core rules for finally and promise executors', () => 
 
   it('[FX-02] the oxlint recommended file and its render name both rules at error and migrate-from-effect names neither', () => {
     for (const id of FINALLY_RULE_IDS) {
-      expect(oxlintJson('recommended').rules[id], id).toBe('error');
+      expect(oxlintJSON('recommended').rules[id], id).toBe('error');
       expect(renderedRules('recommended')[id], id).toBe('error');
-      expect(Object.keys(oxlintJson('migrate-from-effect').rules), id).not.toContain(id);
+      expect(Object.keys(oxlintJSON('migrate-from-effect').rules), id).not.toContain(id);
       expect(Object.keys(renderedRules('migrate-from-effect')), id).not.toContain(id);
     }
   });

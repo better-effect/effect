@@ -7,7 +7,7 @@ import type {
   RuleEngine,
   RuleFix,
   RuleNeeds,
-} from '../../catalogue.ts';
+} from '../row-types.ts';
 
 import { deepFreeze } from '../freeze.ts';
 

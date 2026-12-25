@@ -1,4 +1,4 @@
-import type { ModuleFate } from '../mapping.ts';
+import type { ModuleFate } from './entry-types.ts';
 
 function row(
   module: string,
