@@ -6,6 +6,7 @@ import type { StartConfig } from './start-config.ts';
 import type { GhBudgetConfig } from './gh-budget-config.ts';
 import type { FlowConfig } from './flow-config.ts';
 import type { ChangeFeedConfig } from './change-feed-config.ts';
+import type { GaugesConfig, OtelConfig } from './otel-config.ts';
 import type { StallConfig } from './stall-config.ts';
 import type { PrLinesConfig } from './pr-lines-config.ts';
 import type { GithubConfig } from './github-config.ts';
@@ -326,6 +327,8 @@ export interface DirectorConfig extends RunnerTuning {
   readonly orderSpeed?: OrderSpeedConfig;
   readonly flow?: FlowConfig;
   readonly changeFeed?: ChangeFeedConfig;
+  readonly otel?: OtelConfig;
+  readonly gauges?: GaugesConfig;
   readonly stall?: StallConfig;
   readonly prLines?: PrLinesConfig;
   readonly sessionChecks?: SessionChecksConfig;

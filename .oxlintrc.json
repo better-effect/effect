@@ -543,6 +543,7 @@
         "ze-factory/adapters/otel-setup/src/**/*.ts",
         "ze-factory/adapters/session-host-herdr/src/**/*.ts",
         "ze-factory/adapters/telemetry/src/**/*.ts",
+        "ze-factory/adapters/tracing/src/**/*.ts",
         "ze-factory/adapters/tracker-github/src/**/*.ts",
         "ze-factory/apps/cli/src/**/*.ts",
         "ze-factory/apps/factory-board/src/**/*.ts",
