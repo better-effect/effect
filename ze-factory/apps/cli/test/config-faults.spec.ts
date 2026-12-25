@@ -37,14 +37,15 @@ describe('config key faults: unit tests generated from this BDD description: Giv
     ]);
   });
 
-  it('[CFFL-04] the file of the repository has 3 waits and 3 requeues (exceptional)', () => {
+  it('[CFFL-04] the file of the repository has 3 waits, requeues until the same fault comes back, and ends a generator on its first repeat (exceptional)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind === 'ok' ? found.value.faults : undefined).toMatchObject({
       retryWaitsSeconds: [2, 10, 30],
       requeues: 3,
       requeueSeconds: 60,
-      generateTries: 3,
+      generateTries: 2,
+      requeueUntilRepeat: true,
       keepMainOutputs: true,
     });
   });

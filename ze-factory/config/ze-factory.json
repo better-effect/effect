@@ -70,7 +70,7 @@
     "maxRuns": 2,
     "withoutLimit": true,
     "rootsFirst": false,
-    "unblock": { "enabled": false, "perPass": 5 }
+    "unblock": { "enabled": false, "perPass": 0 }
   },
   "jobTasks": {
     "sweep": "ai-sdlc/tasks/run-a-sweep.md",
@@ -220,7 +220,8 @@
     "retryWaitsSeconds": [2, 10, 30],
     "requeues": 3,
     "requeueSeconds": 60,
-    "generateTries": 3,
+    "generateTries": 2,
+    "requeueUntilRepeat": true,
     "keepMainOutputs": true
   },
   "cleanup": { "removeMerged": true },
@@ -260,7 +261,7 @@
     "^tools/lint-fixtures/"
   ],
   "breakers": {
-    "environmentFailures": { "count": 6, "windowMinutes": 30 },
+    "environmentFailures": { "count": 0, "windowMinutes": 30 },
     "gateFaultsInRow": 2,
     "coreDownSeconds": 120,
     "holdBaseSeconds": 60,

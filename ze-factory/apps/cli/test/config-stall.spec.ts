@@ -74,7 +74,7 @@ describe('config key stall: unit tests generated from this BDD description: Give
       maxRuns: 2,
       withoutLimit: true,
       rootsFirst: false,
-      unblock: { enabled: false, perPass: 5 },
+      unblock: { enabled: false, perPass: 0 },
     });
   });
 });
