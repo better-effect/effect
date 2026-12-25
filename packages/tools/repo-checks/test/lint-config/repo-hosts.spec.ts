@@ -95,11 +95,15 @@ const moduleGraphUsesTypedKit = (file: string, visited = new Set<string>()): boo
 const ruleNames = (blocks: readonly { readonly rules: Readonly<Record<string, unknown>> }[]) =>
   new Set(blocks.flatMap((block) => Object.keys(block.rules)));
 
-const rulesInBothTools = (eslint: ReadonlySet<string>, oxlint: ReadonlySet<string>) =>
-  [...eslint].filter((id) => oxlint.has(id));
+const oxlintForm = (id: string): string => borrowedRuleId('oxlint', { id });
+
+const rulesInBothTools = (eslint: ReadonlySet<string>, oxlint: ReadonlySet<string>) => {
+  const oxlintForms = new Set([...oxlint].map(oxlintForm));
+  return [...eslint].filter((id) => oxlintForms.has(oxlintForm(id)));
+};
 
 describe('repository lint rule hosts', () => {
-  it('[RH-01] each catalogue row names one known tool; an L3 row names none', () => {
+  it('[RH-01] [regression] each row of CATALOGUE and BORROWED_ROWS names one known tool; an L3 row names none', () => {
     const invalid = entries.filter((row) => {
       const hosts = hostNames(row.host);
       if ('engine' in row && row.engine === 'L3') return hosts.length !== 0;
