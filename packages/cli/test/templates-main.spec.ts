@@ -199,7 +199,7 @@ describe('templates-main', () => {
         expect(rejected?.message).toBe(
           `exitTimeout must be a finite number of ms from 0 to 2147483647, got ${value}`,
         );
-        expect([rejected?.during, rejected?.after]).toEqual([NO_LISTENERS, NO_LISTENERS]);
+        expect([rejected?.during, rejected?.after]).toStrictEqual([NO_LISTENERS, NO_LISTENERS]);
       }
     },
     CASE_TIMEOUT,
@@ -260,7 +260,7 @@ describe('templates-main', () => {
         expect(rejected?.message).toBe(
           `exitCode.ConfigError must be an integer from 0 to 255, got ${value}`,
         );
-        expect([rejected?.during, rejected?.after]).toEqual([NO_LISTENERS, NO_LISTENERS]);
+        expect([rejected?.during, rejected?.after]).toStrictEqual([NO_LISTENERS, NO_LISTENERS]);
       }
       expect(result.sentinelRan).toBe(false);
       expect([result.lowest, result.highest]).toStrictEqual([0, 255]);
