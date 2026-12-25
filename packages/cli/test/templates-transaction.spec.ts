@@ -25,6 +25,10 @@ const FAILURES_ID = 'airlocks/sql-failures.ts';
 const KEPT = '// mine\n';
 const COMMITTED = ['begin', 'body', 'commit'];
 const ROLLED_BACK = ['begin', 'body', 'rollback'];
+const FAILED_COMMIT = Object.freeze({
+  kysely: ['begin', 'body', 'commit', 'rollback'],
+  drizzle: COMMITTED,
+});
 
 const importOf = (library: string): string =>
   `import { transaction as ${library} } from '../airlocks/${library}.ts';\nexport const ${library}Used = ${library};\n`;
@@ -208,7 +212,7 @@ for (const library of LIBRARIES) {
       TIMEOUT,
       async () => {
         const unknown = {
-          log: COMMITTED,
+          log: FAILED_COMMIT[library],
           kind: 'failure',
           name: 'CommitOutcomeUnknown',
           sameCause: true,
@@ -227,7 +231,7 @@ for (const library of LIBRARIES) {
         const run = await played(library, 'commitConflict');
 
         expect(run).toMatchObject({
-          log: COMMITTED,
+          log: FAILED_COMMIT[library],
           kind: 'failure',
           name: 'SerializationFailure',
           sameCause: true,
