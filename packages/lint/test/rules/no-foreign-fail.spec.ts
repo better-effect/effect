@@ -10,6 +10,8 @@ const HEADER = lines(
 );
 const foreign = (line: number, column: number, outer: string, inner: string) =>
   reportAt('foreignFail', line, column, { outer, inner });
+const foreignUse = (line: number, column: number, outer: string, inner: string) =>
+  reportAt('foreignUse', line, column, { outer, inner });
 
 const valid: ValidCase[] = [
   {
@@ -77,6 +79,65 @@ const valid: ValidCase[] = [
       '});',
     ),
   },
+  {
+    name: '[NFF-01] [regression] a sub-op that calls its own use, destructured, renamed or read from ctx, is not reported @DL-333',
+    code: lines(
+      HEADER,
+      "export const outer = op('outer')(async ({ use }) => {",
+      "  await use(op('a')(async ({ use }) => use(failure)));",
+      "  await use(op('b')(async ({ use: step }) => step(failure)));",
+      "  await use(op('c')(async (ctx) => ctx.use(failure)));",
+      '});',
+      "export const same = op('same')(async (ctx) => {",
+      "  await ctx.use(op('d')(async (ctx) => ctx.use(failure)));",
+      '});',
+    ),
+  },
+  {
+    name: '[NFF-02] [regression] another member of the sub-op that is renamed to use is not reported @DL-333',
+    code: lines(
+      HEADER,
+      "export const outer = op('outer')(async ({ use }) => {",
+      "  return await use(op('inner')(async ({ sleep: use }) => use(failure)));",
+      '});',
+    ),
+  },
+  {
+    name: '[NFF-03] [regression] a scope body and a plain callback that call the use of the op around them are not reported @DL-333',
+    code: lines(
+      HEADER,
+      "import { scope } from '@better-effect/core';",
+      "export const outer = op('outer')(async ({ use }) => {",
+      '  await use(scope(async () => use(failure)));',
+      '  return [1].map((n) => use(n));',
+      '});',
+    ),
+  },
+  {
+    name: '[NFF-04] [regression] a sub-op that takes its own use from ctx in the body is not reported @DL-333',
+    code: lines(
+      HEADER,
+      "export const outer = op('outer')(async ({ use }) => {",
+      "  return await use(op('inner')(async (ctx) => {",
+      '    const { use } = ctx;',
+      '    return use(failure);',
+      '  }));',
+      '});',
+    ),
+  },
+  {
+    name: '[NFF-05] a sub-op that takes its own fail from ctx in the body is not reported @DL-333',
+    code: lines(
+      HEADER,
+      "export const outer = op('outer')(async ({ use, fail }) => {",
+      "  await use(op('inner')(async (ctx) => {",
+      '    const { fail } = ctx;',
+      '    return fail(failure);',
+      '  }));',
+      '  return fail(failure);',
+      '});',
+    ),
+  },
 ];
 
 const invalid: InvalidCase[] = [
@@ -137,6 +198,65 @@ const invalid: InvalidCase[] = [
       '});',
     ),
     errors: [foreign(4, 37, 'outer', 'an op without a name')],
+  },
+  {
+    name: '[NFF-06] the destructured use of the outer op inside an inline sub-op is reported @DL-333',
+    code: lines(
+      HEADER,
+      "export const outer = op('outer')(async ({ use }) => {",
+      "  return await use(op('inner')(async () => {",
+      '    return use(failure);',
+      '  }));',
+      '});',
+    ),
+    errors: [foreignUse(5, 12, 'outer', 'inner')],
+  },
+  {
+    name: '[NFF-07] ctx.use of the outer context inside an inline sub-op is reported @DL-333',
+    code: lines(
+      HEADER,
+      "export const outer = op('outer')(async (ctx) => {",
+      "  return await ctx.use(op('inner')(async () => {",
+      '    return ctx.use(failure);',
+      '  }));',
+      '});',
+    ),
+    errors: [foreignUse(5, 12, 'outer', 'inner')],
+  },
+  {
+    name: '[NFF-08] the outer use in a sub-op given to a combinator is reported @DL-333',
+    code: lines(
+      HEADER,
+      "import { race } from '@better-effect/core';",
+      "export const outer = op('outer')(async ({ use }) => {",
+      "  return await use(race([op('inner')(async () => use(failure))]));",
+      '});',
+    ),
+    errors: [foreignUse(5, 50, 'outer', 'inner')],
+  },
+  {
+    name: '[NFF-09] the outer use and the outer fail in one sub-op each give their own report @DL-333',
+    code: lines(
+      HEADER,
+      "export const outer = op('outer')(async ({ use, fail }) => {",
+      "  return await use(op('inner')(async () => {",
+      '    await use(failure);',
+      '    return fail(failure);',
+      '  }));',
+      '});',
+    ),
+    errors: [foreignUse(5, 11, 'outer', 'inner'), foreign(6, 12, 'outer', 'inner')],
+  },
+  {
+    name: '[NFF-10] the outer use in a sub-op kept in a const is reported @DL-333',
+    code: lines(
+      HEADER,
+      "export const outer = op('outer')(async ({ use }) => {",
+      "  const inner = op('inner')(async () => use(failure));",
+      '  return await use(inner);',
+      '});',
+    ),
+    errors: [foreignUse(4, 41, 'outer', 'inner')],
   },
 ];
 
