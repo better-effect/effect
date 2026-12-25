@@ -13,7 +13,7 @@ export interface UndeclaredUse {
   readonly kind: 'error' | 'dep';
   readonly name: string;
   readonly callNode: CallExpression;
-  readonly opNode: CallExpression;
+  readonly opNode: CallExpression | undefined;
 }
 
 export const OPTIONAL_SYMBOL_FLAG = 16_777_216;
