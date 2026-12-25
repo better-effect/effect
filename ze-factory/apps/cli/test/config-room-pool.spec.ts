@@ -60,11 +60,11 @@ describe('config key roomPool: unit tests generated from this BDD description: G
     }
   });
 
-  it('[CFRP-05] the config file of the repository turns the pool on and gives the prepare jobs their own lanes (valid)', () => {
+  it('[CFRP-05] the config file of the repository turns the pool on with a size that follows the team and gives the prepare jobs their own lanes (valid)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind === 'ok' ? found.value.roomPool : undefined).toStrictEqual({
-      size: 12,
+      size: 'auto',
       everySeconds: 20,
       maxAgeMinutes: 1440,
       minFreeGb: 40,

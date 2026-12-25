@@ -9,7 +9,7 @@ function stallOf(patch: Record<string, unknown>): unknown {
   return found.kind === 'ok' ? found.value.stall : found.error.message;
 }
 
-describe('config key stall: unit tests generated from this BDD description: Given the text of a config file with or without the key stall, When the start decodes the config, Then a missing key has no field, an empty section gives 10 minutes and 0 runs, a whole number from 0 is kept, a wrong value is refused and named, the unblock block is off and takes 5 issues when it does not say more, and the file of the repository sets 10 minutes and 2 runs with rootsFirst and unblock off', () => {
+describe('config key stall: unit tests generated from this BDD description: Given the text of a config file with or without the key stall, When the start decodes the config, Then a missing key has no field, an empty section gives 10 minutes and 0 runs, a whole number from 0 is kept, a wrong value is refused and named, the unblock block is off and takes 5 issues when it does not say more, and the file of the repository sets 10 minutes and 2 runs with withoutLimit on and with rootsFirst and unblock off', () => {
   it('[CSTL-01] a missing key has no field, an empty section gives 10 and 0, and a whole number from 0 is kept (valid)', () => {
     expect(stallOf({})).toBeUndefined();
     expect(stallOf({ stall: {} })).toStrictEqual({ afterMinutes: 10, maxRuns: 0 });
@@ -63,12 +63,13 @@ describe('config key stall: unit tests generated from this BDD description: Give
     }
   });
 
-  it('[CSTL-03] the repository config sets 10 minutes and 2 runs, and it leaves rootsFirst and unblock off (exceptional)', () => {
+  it('[CSTL-03] the repository config sets 10 minutes and 2 runs, tells a stall with no limit, and leaves rootsFirst and unblock off (exceptional)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind === 'ok' ? found.value.stall : undefined).toStrictEqual({
       afterMinutes: 10,
       maxRuns: 2,
+      withoutLimit: true,
       rootsFirst: false,
       unblock: { enabled: false, perPass: 5 },
     });
