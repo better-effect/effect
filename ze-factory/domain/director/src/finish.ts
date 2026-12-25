@@ -2,7 +2,7 @@ import { orderChanged } from './order-seal.ts';
 import { endingOf } from './finish-common.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { CAP_DRAIN_CAUSE, timedBy } from '@better-effect/zf-model';
+import { CAP_DRAIN_CAUSE, STOP_CAUSE, timedBy } from '@better-effect/zf-model';
 import type { StateError, WorkOrder } from '@better-effect/zf-model';
 import { withEarlyEnd } from './finish-end-session.ts';
 import { act } from './finish-act.ts';
@@ -28,14 +28,15 @@ export type {
   Stopping,
 } from './finish-types.ts';
 
-function capCutOf(d: FinishDeps, ending: Ending): Ending {
-  return ending.outcome === 'stopped' && d.capCut()
-    ? { ...ending, cause: CAP_DRAIN_CAUSE }
-    : ending;
+function trueStopOf(d: FinishDeps, ending: Ending): Ending {
+  if (ending.outcome !== 'stopped') return ending;
+  if (d.capCut()) return { ...ending, cause: CAP_DRAIN_CAUSE };
+  const unsaid = ending.cause === undefined || ending.cause === STOP_CAUSE;
+  return unsaid && d.stopping() ? { ...ending, cause: d.stopCause?.() ?? ending.cause } : ending;
 }
 
 function settledEnding(d: FinishDeps, ending: Ending): Ending {
-  return parkedEnding(d, capCutOf(d, ending));
+  return parkedEnding(d, trueStopOf(d, ending));
 }
 
 function resultOfChanged(r: FinishRequest, held: Held, stored: WorkOrder | undefined): boolean {

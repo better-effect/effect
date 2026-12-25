@@ -141,6 +141,7 @@ export interface FinishDeps extends Omit<
   readonly rounds: WorkOrder['limits'];
   readonly stopped: (slot: string) => boolean;
   readonly capCut: () => boolean;
+  readonly stopCause?: () => string;
   readonly commands: GateCommands;
   readonly selfCheckCommand: Command;
   readonly processFolder: string;

@@ -11,6 +11,7 @@ import {
   noSessionUsage,
   StateError,
   RUN_FILES,
+  stopCauseOf,
 } from '@better-effect/zf-model';
 import { limitCountOf } from '@better-effect/zf-process-rules';
 import type { AttemptLedger } from '@better-effect/zf-ports';
@@ -165,6 +166,7 @@ export function finishDepsOf(
     pausedRounds: pausedRoundsOf(c),
     rounds: tuningOf(c).rounds,
     stopped: () => c.memory.signal.kind === 'now',
+    stopCause: () => stopCauseOf(c.memory.signal),
     capCut: () => c.memory.signal.kind === 'now' && c.memory.signal.reason === 'cap',
     commands: {
       redScope: c.plan.config.redScope,
