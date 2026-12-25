@@ -1,9 +1,11 @@
-import type { Reference, SourceCode } from '@oxlint/plugins';
-import { asNode, asRecord, isHostNode, rangeOf } from '../../kit/ast.ts';
+import type { Context, Reference, SourceCode } from '@oxlint/plugins';
+import { asNode, asRecord, isHostNode, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { isInsideEffectGenerator } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
+import { pipeUseOf } from '../migrate-pipe.ts';
 import { BARE_IMPORT_MODULES, fateOf, lookup } from '../../mapping.ts';
-import type { GuideAnchor, MappingEntry } from '../../mapping.ts';
+import type { GuideAnchor, MappingEntry } from '../../mapping/entry-types.ts';
 import {
   GENERATED_BY_NAME,
   knownFor,
@@ -20,6 +22,8 @@ import {
 } from './support.ts';
 import type { Finding } from './support.ts';
 import { declaredVariablesAt } from '../../kit/node-guards.ts';
+import { areaFindings, isAreaSource } from './areas.ts';
+import { isTelemetrySource, telemetryReferences, telemetryReplacement } from './telemetry.ts';
 
 export interface DeadDeclaration {
   readonly declaration: NodeRecord;
@@ -28,12 +32,40 @@ export interface DeadDeclaration {
   readonly full: boolean;
 }
 
-export type ReferenceIds = { readonly identifier: NodeRecord }[];
+export type ReferenceIDs = { readonly identifier: NodeRecord }[];
 
 type Bindings = Map<string, EffectBinding>;
 
 const MODULE_MEMBER_MESSAGES: ReadonlyMap<string, string> = new Map([
   ['ManagedRuntime', 'fallbackManagedRuntime'],
+]);
+
+const READ_BY_GENERATOR = 'Clock.currentTimeMillis';
+
+const REWRITTEN_WITHOUT_CALL: ReadonlySet<string> = new Set([
+  READ_BY_GENERATOR,
+  'Duration.zero',
+  'Schema.String',
+  'Option.some',
+  'Option.none',
+  'Option.isSome',
+  'Option.isNone',
+  'Option.match',
+  'Option.getOrElse',
+  'Option.fromNullishOr',
+  'Option.fromUndefinedOr',
+  'Option.fromNullOr',
+  'Option.getOrUndefined',
+  'Option.getOrNull',
+]);
+
+const REWRITTEN_AS_SUPERCLASS: ReadonlySet<string> = new Set(['Data.Error', 'Data.Class']);
+
+const TYPE_POSITION_PARENTS: ReadonlySet<string> = new Set([
+  'TSTypeQuery',
+  'TSTypeReference',
+  'TSInterfaceHeritage',
+  'TSClassImplements',
 ]);
 
 function shapeFinding(specifier: NodeRecord, source: string): Finding | undefined {
@@ -70,7 +102,7 @@ function scanDeclaration(
   statement: NodeRecord,
   source: string,
   findings: Finding[],
-  referenceIds: ReferenceIds,
+  referenceIDs: ReferenceIDs,
 ): DeadDeclaration | undefined {
   const specifiers = specifiersOf(statement);
   const dead: NodeRecord[] = [];
@@ -87,7 +119,7 @@ function scanDeclaration(
     if (references.length === 0) dead.push(specifier);
     for (const reference of references) {
       if (!isHostNode(reference.identifier)) continue;
-      referenceIds.push({ identifier: asRecord(reference.identifier) });
+      referenceIDs.push({ identifier: asRecord(reference.identifier) });
     }
   }
   if (dead.length === 0) return undefined;
@@ -98,14 +130,22 @@ export function scanDeclarations(
   sourceCode: SourceCode,
   body: readonly NodeRecord[],
   findings: Finding[],
-  referenceIds: ReferenceIds,
+  referenceIDs: ReferenceIDs,
 ): DeadDeclaration[] {
   const deadDeclarations: DeadDeclaration[] = [];
   for (const statement of body) {
     if (statement['type'] !== 'ImportDeclaration') continue;
     const source = stringValue(statement['source']);
+    if (isAreaSource(source)) {
+      findings.push(...areaFindings(statement, source));
+      continue;
+    }
+    if (isTelemetrySource(source)) {
+      telemetryReferences(sourceCode, statement, referenceIDs);
+      continue;
+    }
     if (!isEffectSource(source)) continue;
-    const dead = scanDeclaration(sourceCode, statement, source, findings, referenceIds);
+    const dead = scanDeclaration(sourceCode, statement, source, findings, referenceIDs);
     if (dead !== undefined) deadDeclarations.push(dead);
   }
   return deadDeclarations;
@@ -138,7 +178,7 @@ export function scanUnresolved(
   sourceCode: SourceCode,
   bindings: Bindings,
   findings: Finding[],
-  referenceIds: ReferenceIds,
+  referenceIDs: ReferenceIDs,
 ): Map<string, NodeRecord> {
   const through: readonly Reference[] = sourceCode.scopeManager.globalScope?.through ?? [];
   const firstUse = new Map<string, NodeRecord>();
@@ -157,37 +197,102 @@ export function scanUnresolved(
       recordFirstUse(firstUse, name, identifier);
     } else if (isUnboundEffectModule(name, bindings)) {
       bindings.set(name, { local: name, module: name, source: 'effect', shape: 'named' });
-      referenceIds.push({ identifier });
+      referenceIDs.push({ identifier });
     } else if (bindings.has(name)) {
-      referenceIds.push({ identifier });
+      referenceIDs.push({ identifier });
     }
   }
   return firstUse;
 }
 
-function memberMessage(module: string, entry: MappingEntry | undefined): string {
-  const own = entry === undefined ? MODULE_MEMBER_MESSAGES.get(module) : undefined;
-  return own ?? 'fallbackMember';
+function memberMessage(module: string, member: string, entry: MappingEntry | undefined): string {
+  if (telemetryReplacement(module, member) !== undefined) return 'fallbackTelemetry';
+  if (entry !== undefined) return 'fallbackMember';
+  const own = MODULE_MEMBER_MESSAGES.get(module);
+  if (own !== undefined) return own;
+  return fateOf(module) === undefined ? 'fallbackMember' : 'fallbackMemberWithReplacement';
+}
+
+function replacementOf(module: string, member: string): string {
+  return telemetryReplacement(module, member) ?? fateOf(module)?.target ?? '';
+}
+
+function isRewrittenWithoutCall(node: NodeRecord, key: string, bindings: Bindings): boolean {
+  if (!REWRITTEN_WITHOUT_CALL.has(key)) return false;
+  if (key === READ_BY_GENERATOR && isInsideEffectGenerator(asNode(node), bindings)) {
+    return parentOf(node)?.['type'] === 'YieldExpression';
+  }
+  return node['type'] === 'MemberExpression';
+}
+
+function isTypeOnlyExport(parent: NodeRecord): boolean {
+  if (parent['type'] !== 'ExportSpecifier') return false;
+  return parent['exportKind'] === 'type' || parentOf(parent)?.['exportKind'] === 'type';
+}
+
+function isTypePosition(node: NodeRecord, parent: NodeRecord): boolean {
+  const owner = parentOf(parent);
+  const nested = parent['type'] === 'MemberExpression' && parent['object'] === node;
+  if (nested && owner !== undefined) return isTypePosition(parent, owner);
+  return (
+    node['type'] === 'TSQualifiedName' ||
+    parent['type'] === 'TSQualifiedName' ||
+    TYPE_POSITION_PARENTS.has(String(parent['type'])) ||
+    isTypeOnlyExport(parent)
+  );
+}
+
+function isBareValueUse(
+  context: Context,
+  node: NodeRecord,
+  key: string,
+  bindings: Bindings,
+): boolean {
+  if (isRewrittenWithoutCall(node, key, bindings)) return false;
+  const parent = parentOf(node);
+  if (parent === undefined || isTypePosition(node, parent)) return false;
+  if (parent['superClass'] === node && REWRITTEN_AS_SUPERCLASS.has(key)) return false;
+  if (parent['type'] !== 'CallExpression') return true;
+  if (parent['callee'] === node) return false;
+  return pipeUseOf(context, parent, bindings) === 'none';
+}
+
+function isLeftToOwner(
+  context: Context,
+  entry: MappingEntry | undefined,
+  node: NodeRecord,
+  bindings: Bindings,
+): boolean {
+  if (entry === undefined || entry.fix === 'manual' || entry.rule === 'migrate-imports') {
+    return false;
+  }
+  if (entry.fix !== 'auto' || entry.kind !== 'value') return true;
+  return !isBareValueUse(context, node, entry.key, bindings);
 }
 
 export function scanManualMembers(
-  referenceIds: ReferenceIds,
+  context: Context,
+  referenceIDs: ReferenceIDs,
   bindings: Bindings,
   findings: Finding[],
 ): void {
-  for (const { identifier } of referenceIds) {
+  for (const { identifier } of referenceIDs) {
     const use = useAt(identifier, bindings);
     if (use === undefined) continue;
     const entry = lookup(use.module, use.member);
-    if (entry !== undefined && entry.fix !== 'manual' && entry.rule !== 'migrate-imports') {
-      continue;
-    }
-    const anchor: GuideAnchor = entry?.anchor ?? fateOf(use.module)?.anchor ?? 'not-yet-covered';
+    if (isLeftToOwner(context, entry, use.node, bindings)) continue;
+    const fate = fateOf(use.module);
+    const anchor: GuideAnchor = entry?.anchor ?? fate?.anchor ?? 'not-yet-covered';
     findings.push({
       node: asNode(use.node),
       position: rangeOf(use.node)[0],
-      messageId: memberMessage(use.module, entry),
-      data: { api: `${use.module}.${use.member}`, anchor },
+      messageId: memberMessage(use.module, use.member, entry),
+      data: {
+        api: `${use.module}.${use.member}`,
+        anchor,
+        module: use.module,
+        replacement: replacementOf(use.module, use.member),
+      },
     });
   }
 }

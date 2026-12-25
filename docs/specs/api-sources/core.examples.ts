@@ -1,9 +1,9 @@
 // Examples of the @better-effect/core API spec (§6). Type-checked with the same tsc command as core.d.ts.
 // In the spec the imports read "@better-effect/core", "@better-effect/schema", "@better-effect/opentelemetry" and "valibot".
-import { NamedError, TimeoutError, op, run, airlock, recover, orElse, map, settle, scope, all, timeout, resource } from "./core.js";
+import { NamedError, TimeoutLimitError, op, run, airlock, recover, orElse, map, settle, scope, all, timeout, resource } from "./core.js";
 import type { Clock } from "./core.js";
 import { decode } from "./schema.js";
-import { traced } from "./otel.js";
+import { withSpan } from "./otel.js";
 import * as z from 'zod/mini';
 
 // #region ex1
@@ -28,7 +28,7 @@ const loadUser = (id: string) =>
   });
 
 const adminPage = (id: string) =>
-  traced("adminPage", op<{ errors: NotFound | DbError | Forbidden; deps: { db: Db } }>("adminPage")(async ({ use, fail, now }) => {
+  withSpan("adminPage", op<{ errors: NotFound | DbError | Forbidden; deps: { db: Db } }>("adminPage")(async ({ use, fail, now }) => {
     const user = await use(loadUser(id));
     if (!user.admin) return fail(new Forbidden());
     return { user, at: now() };
@@ -42,15 +42,10 @@ const page = recover(adminPage("42"), { Forbidden: () => "/login" as const });
 // 2. Running: `run` never rejects; it resolves to one of four kinds (DL-27)
 export async function handler(db: Db, request: { signal: AbortSignal }) {
   const outcome = await run(page, { db }, { signal: request.signal });
-  switch (outcome.kind) {
-    case "ok": return { status: 200, body: outcome.value };
-    case "failure": return { status: outcome.error.name === "NotFound" ? 404 : 503 };
-    case "aborted": return { status: 499 };
-    case "defect":
-      reportError(outcome.defect); // the original thrown object, its own stack; the edge decides who hears about it
-      return { status: 500 };
-    default: return outcome satisfies never;
-  }
+  if (outcome.kind === "ok") return { status: 200, body: outcome.value };
+  if (outcome.kind === "failure") return { status: outcome.error.name === "NotFound" ? 404 : 503 };
+  if (outcome.kind === "defect") reportError(outcome.defect); // the original thrown object, its own stack; the edge decides who hears about it
+  return { status: outcome.kind === "aborted" ? 499 : 500 };
 }
 // #endregion ex2
 
@@ -70,13 +65,10 @@ const placeOrder = (orderId: string) =>
   op<{ errors: ChargeFailed | OutOfStock; deps: { pay: Payments; db: Db } }>("placeOrder")(async ({ use, fail, deps }) => {
     const chargeId = await use(charge(orderId));
     const reserved = await use(settle(reserve(orderId)));
-    if (reserved.kind !== "ok") await deps.pay.refund(chargeId); // undo on failure, defect and abort alike
-    switch (reserved.kind) {
-      case "ok": return { orderId, chargeId };
-      case "failure": return fail(reserved.error);
-      case "defect": throw reserved.defect;
-      case "aborted": throw reserved.reason;
-    }
+    if (reserved.kind === "ok") return { orderId, chargeId };
+    await deps.pay.refund(chargeId); // undo on failure, defect and abort alike
+    if (reserved.kind === "failure") return fail(reserved.error);
+    throw reserved.kind === "defect" ? reserved.defect : reserved.reason;
   });
 
 // settle when only the typed failure matters (asResult was dropped, DL-91)
@@ -95,8 +87,8 @@ const dashboard = (ids: readonly string[]) =>
     // at most 4 at a time; the first failure aborts the rest
     const users = await use(all(ids.map(loadUser), { concurrency: 4 }));
 
-    // TimeoutError is a typed failure: handle it by name, here with a fallback value
-    const first = await use(recover(timeout(loadUser(ids[0] ?? ""), 2_000), { TimeoutError: () => undefined }));
+    // TimeoutLimitError is a typed failure: handle it by name, here with a fallback value
+    const first = await use(recover(timeout(loadUser(ids[0] ?? ""), 2_000), { TimeoutLimitError: () => undefined }));
 
     // onExit is always stated (lint explicit-scope-exit). 'join': the scope waits for the children
     // still running when the body returns; the default 'abort' would stop them (DL-28).
@@ -143,9 +135,9 @@ const poll = op("poll")(async ({ now, sleep }) => {
 export async function testPoll() {
   let t = 0;
   const clock: Clock = { now: () => t, sleep: async (ms) => { t += ms; }, monotonic: () => t };
-  const result = await run(poll, {}, { clock }); // `fakeClock()` and `expectOk(await run(…))` from @better-effect/test in real tests
+  const result = await run(poll, {}, { clock }); // `fakeClock()` and `assertOk(await run(…))` from @better-effect/test in real tests
   return result.kind === "ok" && result.value === 300_000;
 }
 // #endregion ex6
 
-void placeOrder; void tryCharge; void dashboard; void countUsers; void TimeoutError;
+void placeOrder; void tryCharge; void dashboard; void countUsers; void TimeoutLimitError;

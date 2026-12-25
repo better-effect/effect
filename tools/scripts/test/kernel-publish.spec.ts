@@ -6,7 +6,7 @@ import { parseJson, readText, runCommand } from '@better-effect/tools-io/script-
 import { field } from '../api-report-settings.ts';
 import { listPublishable } from '../pack-offline.ts';
 import { checkPackages } from '../../../packages/tools/package-check/src/index.ts';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { valueOf } from '@better-effect/tools-test-support/results';
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../..');
 const PACKAGES_ROOT = path.join(REPOSITORY_ROOT, 'packages');

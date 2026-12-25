@@ -7,7 +7,7 @@ import {
   runJscpd,
   withTempDirectory,
 } from '../../../packages/tools/clean-room/src/airlocks/clean-room-io.ts';
-import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/results';
 
 const ERROR_NAME = 'CleanRoomError';
 const TEMP_PREFIX = 'clean-room-door-';

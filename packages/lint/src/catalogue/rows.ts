@@ -1,10 +1,11 @@
-import type { CatalogueRow } from '../catalogue.ts';
+import type { CatalogueRow } from './row-types.ts';
 import { plan } from './rows/factory.ts';
 import { COMPOSITION_ROWS } from './rows/migrate/composition.ts';
 import { RUNNING_ROWS } from './rows/migrate/running.ts';
 import { SCHEMA_ROWS } from './rows/migrate/schema.ts';
 import { SOURCE_FORM_ROWS } from './rows/migrate/source-forms.ts';
 import { NAMING_ROWS } from './rows/naming.ts';
+import { STRICT_TYPE_CHECKED_ROWS } from './rows/strict-type-checked/table.ts';
 
 const CODE_AS_STRING_BAN = Object.freeze({
   goal: 'Borrowed: no string is run as code (QG-02)',
@@ -890,7 +891,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         detachedWork: [
           'Work is started outside the structured scope (`queueMicrotask`, `setTimeout` or `setImmediate` callbacks that call ops, `void run(...)`), so nobody waits for it or cancels it',
-          'Use `s.spawn` inside a scope',
+          'Use `waitUntil(op)` on the op context so the app owns the work; where no op context exists, give `run` a `waitUntil` sink',
         ],
       },
       status: 'built',
@@ -930,7 +931,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         genericError: [
           'A bare `new Error(...)` in app code has no name to recover by and no typed fields',
-          "Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; `new TypeError(...)` / `new AggregateError(...)` stay allowed, and tests are exempt",
+          "Declare `class X extends NamedError('X')<{ ... }> {}` in the same file, under a short name that says what went wrong, and `fail(new X(...))`; `new TypeError(...)` / `new AggregateError(...)` stay allowed, and tests are exempt",
         ],
         platformErrorSubclass: [
           '`class {{name}} extends {{base}}` has no literal `name` and no typed fields, so callers cannot match it exhaustively',
@@ -947,7 +948,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       goal: 'Our own code carries no comments except workaround links, tool directives with a reason and DL-217 doc blocks on public exports (DL-216, DL-217)',
       severity: 'error',
       needs: 'syntax',
-      fix: 'none',
+      fix: 'fix',
       letter: 'flag',
       messages: {
         comment: [
@@ -1219,6 +1220,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         transientUndeclared: [
           '`{{name}}` can be returned by an airlock `classify` and does not declare `transient`, so nobody has decided whether the call may be repeated',
           'Declare `readonly transient = true` in the class when a repeat is safe and may succeed, else `readonly transient = false`',
+        ],
+        transientDeadlock: [
+          'The deadlock or serialization failure `{{name}}` has `transient = true`, so each airlock that classifies into it retries it by default, and an airlock that wraps one SQL statement would repeat one statement of a lost transaction',
+          "Declare `readonly transient = false` in `{{name}}`, and name it in the `retryOnError` of the airlock that wraps the whole transaction, as in `retryOnError: ['{{name}}']`",
         ],
       },
     }),
@@ -1504,7 +1509,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'syntax',
       fix: 'none',
-      letter: 'flag',
+      letter: 'S',
       docRow: 'D1 DL-196',
       messages: {
         airlockOutsideEdge: [
@@ -1958,4 +1963,5 @@ export const ALL_ROWS: readonly CatalogueRow[] = Object.freeze([
   ...SCHEMA_ROWS,
   ...ENFORCE_ROWS,
   ...NAMING_ROWS,
+  ...STRICT_TYPE_CHECKED_ROWS,
 ]);

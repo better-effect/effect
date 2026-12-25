@@ -36,7 +36,7 @@ function makeTree(files: Readonly<Record<string, string>>): string {
 const WORKSPACE = 'workspace.yaml';
 const DISCOVERY: LintDiscovery = {
   workspaceFile: WORKSPACE,
-  packagesFolder: 'libs',
+  packagesFolders: ['libs'],
   sourceGlob: 'src/**/*.ts',
   rootLocationFiles: ['README.md', 'MISSING.md'],
   layoutReaders: ['libs/reader'],
@@ -79,7 +79,7 @@ const CONFIG: LintConfig<Name> = {
 describe('[lint-config] the repository lint config builder', () => {
   it('[LCP-01] the workspace packages are the folders with a manifest under the packages folder', () => {
     const root = makeTree(TREE);
-    expect(workspacePackages(root, WORKSPACE, 'libs')).toStrictEqual(['libs/a', 'libs/reader']);
+    expect(workspacePackages(root, WORKSPACE, ['libs'])).toStrictEqual(['libs/a', 'libs/reader']);
   });
 
   it('[LCP-02] the discovered scopes skip the layout readers and keep only the root files that exist', () => {
@@ -189,5 +189,65 @@ describe('[lint-config] the repository lint config builder', () => {
       ...scoped.sourcesOnly,
       { gate: 'changed', level: 'off', files: ['tooling'] },
     ]);
+  });
+});
+
+const DEEP_WORKSPACE = 'packages:\n  - libs/*\n  - zf/*/*\n  - apps/one\n';
+const DEEP_TREE = {
+  [WORKSPACE]: DEEP_WORKSPACE,
+  'libs/a/package.json': '{}',
+  'zf/b/y/package.json': '{}',
+  'zf/a/x/package.json': '{}',
+  'zf/a/no-manifest/index.ts': '',
+  'zf/a/node_modules/package.json': '{}',
+  'zf/.hidden/z/package.json': '{}',
+  'zf/c/.dot/package.json': '{}',
+  'apps/one/package.json': '{}',
+};
+
+describe('lint discovery: unit tests generated from this BDD description: Given a workspace file that lists globs with a star at any depth and several package folders, When the packages and the scopes are discovered, Then each folder with a manifest is found once and sorted, a missing folder is skipped, and the sources scope and the folders scope hold the new folder (LCP-11, LCP-12, LCP-13, LCP-14)', () => {
+  it('[LCP-11] a glob with two stars finds each folder that holds a manifest, sorted, and several packages folders combine without duplicates (valid)', () => {
+    const root = makeTree(DEEP_TREE);
+    expect(workspacePackages(root, WORKSPACE, ['zf'])).toStrictEqual(['zf/a/x', 'zf/b/y']);
+    expect(workspacePackages(root, WORKSPACE, ['libs', 'zf'])).toStrictEqual([
+      'libs/a',
+      'zf/a/x',
+      'zf/b/y',
+    ]);
+    expect(workspacePackages(root, WORKSPACE, ['zf', 'libs', 'zf'])).toStrictEqual([
+      'libs/a',
+      'zf/a/x',
+      'zf/b/y',
+    ]);
+  });
+
+  it('[LCP-12] a folder without a manifest, a node_modules folder and a dot-folder are skipped under a two-star glob (invalid)', () => {
+    const root = makeTree(DEEP_TREE);
+    const found = workspacePackages(root, WORKSPACE, ['zf']);
+    expect(found).not.toContain('zf/a/no-manifest');
+    expect(found).not.toContain('zf/a/node_modules');
+    expect(found).not.toContain('zf/.hidden/z');
+    expect(found).not.toContain('zf/c/.dot');
+  });
+
+  it('[LCP-13] a two-star glob whose folder does not exist gives no package and does not throw, and a packages folder that no glob names gives none (exceptional)', () => {
+    const root = makeTree({ [WORKSPACE]: DEEP_WORKSPACE, 'libs/a/package.json': '{}' });
+    expect(workspacePackages(root, WORKSPACE, ['zf'])).toStrictEqual([]);
+    expect(workspacePackages(root, WORKSPACE, ['libs'])).toStrictEqual(['libs/a']);
+    expect(workspacePackages(root, WORKSPACE, ['elsewhere'])).toStrictEqual([]);
+    expect(workspacePackages(root, WORKSPACE, [])).toStrictEqual([]);
+  });
+
+  it('[LCP-14] the discovered scopes with two packages folders put the zf sources in the sources scope and zf in the folders scope (valid)', () => {
+    const root = makeTree({ ...DEEP_TREE, 'README.md': '' });
+    const scopes = discoveredScopes(root, { ...DISCOVERY, packagesFolders: ['libs', 'zf'] });
+    expect(scopes['sources']).toStrictEqual([
+      'libs/a/src/**/*.ts',
+      'zf/a/x/src/**/*.ts',
+      'zf/b/y/src/**/*.ts',
+    ]);
+    expect(scopes['folders']).toContain('zf');
+    expect(scopes['folders']).toContain('libs');
+    expect(scopes['files']).toStrictEqual(['README.md']);
   });
 });

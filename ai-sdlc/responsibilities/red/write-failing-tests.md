@@ -20,7 +20,7 @@
 
 <do>
 
-- Set up your worktree on the work branch of the issue.
+- Work in the worktree of your work order. The runner made it on the work branch of the issue.
 - When the plan asks for a merge of main, or the draft PR shows a conflict with main, merge main now, before the first test (`ai-sdlc/common-knowledge/commands/merge-main.md`).
 - Read the RED section of the plan and the red-files block of its PLAN READY comment. Change only the files that they list.
 - Write the spec from the acceptance criteria.
@@ -41,6 +41,7 @@
 <then>
 
 - Next: `ai-sdlc/repository/steps/red.md`.
+- After those steps, also when a step had nothing to do: `ai-sdlc/responsibilities/red/prove-the-tests-fail.md`.
 
 </then>
 

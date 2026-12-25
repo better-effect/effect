@@ -31,9 +31,9 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     }
   });
 
-  it('[presets] strict holds recommended plus the eight strict rows, all at error', () => {
+  it('[presets] strict holds recommended plus the nine strict rows, all at error', () => {
     expect(plainIds(presets.strict)).toStrictEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
-    expect(Object.keys(presets.strict)).toHaveLength(68);
+    expect(Object.keys(presets.strict)).toHaveLength(69);
     expect(new Set(Object.values(presets.strict))).toStrictEqual(new Set(['error']));
   });
 

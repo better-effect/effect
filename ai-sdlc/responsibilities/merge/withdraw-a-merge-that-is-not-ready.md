@@ -9,8 +9,8 @@
 
 <do>
 
-- Post the <fact>tracker.markers:merge-withdrawn</fact> marker. Name the failed merge-ready checks.
-- Move the issue back to green.
+- Add the effect `comment` with the marker <fact>tracker.markers:merge-withdrawn</fact>. Name the failed merge-ready checks.
+- Add the effect `swap-state-label` from `merge` to `green`, with the row `merge-not-ready`. The outcome is `handed-off` with the release reason `handoff`.
 
 </do>
 
