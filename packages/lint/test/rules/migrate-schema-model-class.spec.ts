@@ -189,6 +189,41 @@ const invalid: InvalidCase[] = [
     errors: [report('fallbackModelClass'), report('fallbackModelClass')],
     output: null,
   },
+  {
+    name: '[MCL-14] a Model shadowed by a var of a sibling block keeps the fix of its argument @DL-134',
+    code: lines(
+      HEAD_SCHEMA,
+      HEAD_BARREL,
+      'function local() {',
+      '  { var Model = { Class: (value: unknown) => value }; }',
+      '  return Model.Class(Schema.String);',
+      '}',
+    ),
+    errors: [reportAt('autoString', 5, 22)],
+    output: lines(
+      HEAD_SCHEMA,
+      HEAD_BARREL,
+      'function local() {',
+      '  { var Model = { Class: (value: unknown) => value }; }',
+      '  return Model.Class(z.string());',
+      '}',
+    ),
+  },
+  {
+    name: '[MCL-15] a Model.Class in a switch expression is reported beside a case const Model @DL-134',
+    code: lines(
+      HEAD_SCHEMA,
+      HEAD_BARREL,
+      'type User = { id: string };',
+      "switch (Model.Class<User>('User')({ id: Schema.String }).name) {",
+      "  case 'User':",
+      '    const Model = 1;',
+      '    break;',
+      '}',
+    ),
+    errors: [reportAt('fallbackModelClass', 4, 9)],
+    output: null,
+  },
 ];
 
 runRuleCases(
