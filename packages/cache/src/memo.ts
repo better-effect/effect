@@ -118,7 +118,11 @@ function readClock(clock: Clock): number {
   return clock.monotonic?.() ?? clock.now();
 }
 
-const UNREAD: Reading = { reading: 0, wall: 0 };
+const UNREAD: Reading = Object.freeze({ reading: 0, wall: 0 });
+
+function clockOf(options: { readonly clock?: Clock | undefined } | undefined): Clock {
+  return options?.clock ?? DEFAULT_CLOCK;
+}
 
 function callerSignal<A, E>(
   load: Load<A, E> | undefined,
@@ -159,7 +163,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
   const share = sharesInFlight(options?.inFlight);
   const ttl = options?.ttl ?? Number.POSITIVE_INFINITY;
   const persist = persistAtCall(options?.persist);
-  const clock = options?.clock ?? DEFAULT_CLOCK;
+  const clock = clockOf(options);
   const slots = new Map<MemoKey, Slot<A, E>>();
 
   const keyFor = (args: Args): MemoKey => {
