@@ -25,7 +25,7 @@ function filedBody(bench: Bench): unknown {
   return isRecord(input) ? input['body'] : undefined;
 }
 
-describe('the asker of a decision issue: unit tests generated from this BDD description: Given a file-issue effect, When the runner prepares its body, Then a decision issue gets one line with the worker id of the run, a line that stands is not written twice, the lines of other contributors stay, every other effect keeps its body, and a lost answer files the issue once (ASK-01 to ASK-04)', () => {
+describe('the asker of a decision issue: unit tests generated from this BDD description: Given a file-issue effect, When the runner prepares its body, Then a decision issue gets one line with the worker id of the run, a line that stands is not written twice, the lines of other contributors stay, every other effect keeps its body, a lost answer files the issue once, and the check of the vendor line accepts the body that the runner files and refuses a body with no vendor line (ASK-01 to ASK-05)', () => {
   it('[ASK-01] the filed decision names the worker of the run (valid)', async () => {
     const bench = seedBench({ state: 'plan', labels: ['stage:plan'], effects: [DECISION] });
     expect(await runBench(bench, { 'b.md': 'Q\nAsker-vendor: claude\n' })).toMatchObject({
@@ -52,5 +52,15 @@ describe('the asker of a decision issue: unit tests generated from this BDD desc
     bench.tracker.failNext('fileIssue', 'ambiguous-write', { applied: true });
     expect(await runBench(bench, { 'b.md': 'Q' })).toMatchObject({ kind: 'done' });
     expect(bench.tracker.calls.filter((call) => call.method === 'fileIssue')).toHaveLength(1);
+  });
+
+  it('[ASK-05] the check of the vendor line and the added worker line agree: a body with the vendor is filed with both lines, a body with only a worker line is not filed (valid, invalid)', async () => {
+    const fileWith = async (body: string): Promise<unknown> => {
+      const bench = seedBench({ state: 'plan', labels: ['stage:plan'], effects: [DECISION] });
+      await runBench({ ...bench, deps: { ...bench.deps, checkAsker: true } }, { 'b.md': body });
+      return filedBody(bench);
+    };
+    expect(await fileWith('Q\nAsker-vendor: claude')).toBe(`Q\nAsker-vendor: claude\n\n${LINE}\n`);
+    expect(await fileWith(`Q\n${LINE}`)).toBeUndefined();
   });
 });

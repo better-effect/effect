@@ -1,9 +1,13 @@
 import { isBoolean, isRecord } from '@better-effect/kernel/guards';
-import { DEFAULT_FINISH_POOL } from '@better-effect/zf-model';
-import type { FinishPoolConfig } from '@better-effect/zf-model';
-import { wholeIn } from './cli-config-tuning.ts';
+import { AUTO_SIZE, DEFAULT_FINISH_POOL } from '@better-effect/zf-model';
+import type { FinishPoolConfig, PoolSize } from '@better-effect/zf-model';
+import { poolSizeIn } from './cli-config-tuning.ts';
 
 export const MAX_POOL_SIZE = 64;
+
+function fits(size: PoolSize | undefined): size is PoolSize {
+  return size === AUTO_SIZE || (size !== undefined && size <= MAX_POOL_SIZE);
+}
 
 export function finishPoolIn(
   root: Record<string, unknown>,
@@ -18,10 +22,8 @@ export function finishPoolIn(
   const holdSlot = Object.hasOwn(section, 'holdSlot')
     ? section['holdSlot']
     : DEFAULT_FINISH_POOL.holdSlot;
-  const poolSize = wholeIn(section, 'poolSize', DEFAULT_FINISH_POOL.poolSize, 0);
+  const poolSize = poolSizeIn(section, 'poolSize', DEFAULT_FINISH_POOL.poolSize);
   if (!isBoolean(holdSlot)) problems.push('finish.holdSlot');
-  if (poolSize === undefined || poolSize > MAX_POOL_SIZE) problems.push('finish.poolSize');
-  return isBoolean(holdSlot) && poolSize !== undefined && poolSize <= MAX_POOL_SIZE
-    ? { finish: { holdSlot, poolSize } }
-    : {};
+  if (!fits(poolSize)) problems.push('finish.poolSize');
+  return isBoolean(holdSlot) && fits(poolSize) ? { finish: { holdSlot, poolSize } } : {};
 }

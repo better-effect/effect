@@ -11,7 +11,7 @@
       "cache": false,
       "dependsOn": ["^build"],
       "options": {
-        "command": "node ze-factory/support/pick/src/main.ts --models ai-sdlc/repository/config/models.md --decide-quorum top-models",
+        "command": "node ze-factory/support/pick/src/main.ts --models ai-sdlc/repository/config/models.md --limits ai-sdlc/common-knowledge/limits.md --decide-quorum top-models",
         "cwd": "{workspaceRoot}"
       }
     },

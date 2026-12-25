@@ -46,6 +46,7 @@ import { gateJudgeIn } from './cli-config-gate-judge.ts';
 import { warmStartIn } from './cli-config-warm.ts';
 import { profilesIn } from './cli-config-profiles.ts';
 import { detachedJobsIn } from './cli-config-detached.ts';
+import { stageViewsIn } from './cli-config-stage-views.ts';
 import { claimWalkIn } from './cli-config-claim-walk.ts';
 import { finishPoolIn } from './cli-config-finish.ts';
 import { gateExecutorIn } from './cli-config-gate-executor.ts';
@@ -174,6 +175,16 @@ function quorumNameOf(
   return {};
 }
 
+function checkAskerIn(
+  section: Record<string, unknown>,
+  problems: string[],
+): Pick<DecideConfig, 'checkAsker'> {
+  if (!Object.hasOwn(section, 'checkAsker')) return {};
+  const found = section['checkAsker'];
+  if (!isBoolean(found)) problems.push('decide.checkAsker');
+  return found === true ? { checkAsker: true } : {};
+}
+
 function decideOf(root: unknown, problems: string[]): DecideConfig {
   if (!isRecord(root) || !Object.hasOwn(root, 'decide')) return DEFAULT_DECIDE;
   const section = root['decide'];
@@ -188,6 +199,7 @@ function decideOf(root: unknown, problems: string[]): DecideConfig {
   const every = wholeIn(section, 'unstaffedMinutes', DEFAULT_UNSTAFFED_MINUTES, 0);
   if (every === undefined) problems.push('decide.unstaffedMinutes');
   const quorum = quorumNameOf(section, problems);
+  const asker = checkAskerIn(section, problems);
   return {
     excludedModels: valid ? names : DEFAULT_DECIDE.excludedModels,
     questionsToQuorum,
@@ -195,6 +207,7 @@ function decideOf(root: unknown, problems: string[]): DecideConfig {
       ? {}
       : { unstaffedMinutes: every }),
     ...quorum,
+    ...asker,
   };
 }
 
@@ -286,6 +299,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...profilesIn(root, problems),
     decide: decideOf(root, problems),
     ...claimWalkIn(root, problems),
+    ...stageViewsIn(root, problems),
     ...finishTailIn(root, problems),
     ...finishPoolIn(root, problems),
     ...faultsIn(root, problems),

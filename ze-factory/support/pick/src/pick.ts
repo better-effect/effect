@@ -17,7 +17,7 @@ export const EXIT_FAILURE = 1;
 export const EXIT_USAGE = 2;
 export const LINE_PREFIX = 'pick:';
 export const USAGE =
-  'usage: pick --worker <agent id> --model <model id> [--states <state|state:category,…>] [--limit <n>] [--repo <owner/name>] [--models <models file>] [--decide-quorum <vendors|top-models>] [--no-cache]';
+  'usage: pick --worker <agent id> --model <model id> [--states <state|state:category,…>] [--limit <n>] [--repo <owner/name>] [--models <models file>] [--limits <limits file>] [--decide-quorum <vendors|top-models>] [--no-cache]';
 export const NOTHING = 'pick: no item is free for you now. End the run.';
 export const TITLE_LENGTH = 70;
 
@@ -191,6 +191,9 @@ export function pick(args: readonly string[], sources: Sources = trackerSources(
         options.worker,
         sources.details(options.repository, options.fresh === true),
         options.limit,
+        undefined,
+        undefined,
+        sources.heldLimits?.(flagsOf(args)?.get('limits')?.[0]),
       ),
     );
     return {

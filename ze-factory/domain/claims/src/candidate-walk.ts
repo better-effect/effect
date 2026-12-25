@@ -2,9 +2,11 @@ import type { Op } from '@better-effect/kernel';
 import type { Board, Details, Pick } from '@better-effect/tools-pick';
 import { NO_CHECKS_WHY, checkLine, workStateOf } from './candidate-check.ts';
 import type { Deferral, LineCheck } from './candidate-check.ts';
-import { cheapSkip, holdOf, samePullSkip } from './candidate-order.ts';
+import { cheapSkip, holdOf, samePullSkip, windowOf } from './candidate-order.ts';
 import type { Wip } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
+import { lineWithPull } from './candidate-pull.ts';
+import type { PullFound } from './candidate-pull.ts';
 import { PREFETCH_LIMIT, prefetchSnapshots } from './candidate-prefetch.ts';
 import type { Prefetched } from './candidate-prefetch.ts';
 import type { SnapshotRead } from './candidate-snapshot.ts';
@@ -276,7 +278,7 @@ function quickSkip(
   slot: SlotRecord,
   line: Pick,
 ): Skip | undefined {
-  const window = { now: shared.now, ms: ports.limits.itemFailureWindow };
+  const window = windowOf(ports.limits, shared.now);
   const state = ports.state.get();
   return (
     cheapSkip(line, slot, state, shared.reserved, window) ??
@@ -309,6 +311,17 @@ function unreadWalk(
   );
 }
 
+function readAhead(
+  prefetched: Prefetched,
+  sought: Extract<PullFound, { kind: 'line' }>,
+): ReturnType<Prefetched['get']> {
+  return sought.found ? undefined : prefetched.get(sought.line.number);
+}
+
+function blockingOf(shared: Shared, line: Pick): number {
+  return shared.board.issues.find((issue) => issue.number === line.number)?.blocking ?? 0;
+}
+
 function tryLine(
   ports: CandidatePorts,
   shared: Shared,
@@ -320,16 +333,19 @@ function tryLine(
   },
 ): Op<LineWalk, StateError> {
   return op<{ errors: StateError }>('candidate-try-line')(async (ctx) => {
-    const { slot, line } = input;
+    const { slot } = input;
     if (shared.keepGoing?.() === false) return { kind: 'cut' };
     if (ports.memory.own.untrusted) return { kind: 'stop' };
-    shared.reserved.add(line.number);
+    shared.reserved.add(input.line.number);
+    const sought = await ctx.use(lineWithPull(ports, input.line));
+    if (sought.kind === 'failed')
+      return unreadWalk(ports, { slot, line: input.line, read: sought });
+    const { line } = sought;
     const read =
-      input.prefetched.get(line.number) ??
+      readAhead(input.prefetched, sought) ??
       (await ctx.use(shared.reads.snapshot(ports, { issue: line.number, pull: line.pull })));
     if (read.kind === 'failed') return unreadWalk(ports, { slot, line, read });
-    const blocking =
-      shared.board.issues.find((issue) => issue.number === line.number)?.blocking ?? 0;
+    const blocking = blockingOf(shared, line);
     const deferral = ports.memory.deferrals.get(line.number);
     const check = await ctx.use(
       checkLine(ports, {
@@ -356,7 +372,9 @@ function tryLine(
       now: shared.now,
       check,
     });
-    return ctx.use(decided(ports, { ...input, check, snapshot: read.snapshot, now: shared.now }));
+    return ctx.use(
+      decided(ports, { ...input, line, check, snapshot: read.snapshot, now: shared.now }),
+    );
   });
 }
 
