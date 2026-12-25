@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { panic, run } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
@@ -31,6 +30,8 @@ import type { CleanupPorts } from '../src/worktree-cleanup.ts';
 import { testDeps } from './support/context.ts';
 import type { TestDeps } from './support/context.ts';
 import { drive, TEXTS } from './support/drive.ts';
+import { generatorRounds } from './support/generator-rounds.ts';
+import { repoConfig, repoFaults } from './support/repo-faults.ts';
 import { done, quietSteps } from './support/quiet-steps.ts';
 
 const MINUTE_MS = 60_000;
@@ -39,7 +40,7 @@ const CANDIDATES = 240;
 const REMOVABLE = 56;
 const DRAIN_BOUND_MIN = 31;
 const MAX_TICKS = 400;
-const GIT_TIMEOUT = 'timed out: git did not end in 60000 ms';
+const GIT_TIMEOUT = 'timed out: git: no end after 60000 ms';
 const HANDOFF: FinishSeed = {
   state: 'green',
   effects: GREEN_HANDOFF,
@@ -52,11 +53,11 @@ const HANDOFF: FinishSeed = {
 };
 
 function drainMinutesOfRepo(): number {
-  const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
-  const config: unknown = JSON.parse(readFileSync(file, 'utf8'));
-  const base = isRecord(config) ? config['base'] : undefined;
+  const base = repoConfig()['base'];
   const minutes = isRecord(base) ? base['selfUpdateDrainMinutes'] : undefined;
-  return typeof minutes === 'number' ? minutes : panic(new Error(`${file} has no drain limit`));
+  return typeof minutes === 'number'
+    ? minutes
+    : panic(new Error('the config file has no drain limit'));
 }
 
 function stuckRunner(minutes: number | undefined): TestDeps {
@@ -133,11 +134,12 @@ async function finishedAfter(failing: Parameters<FinishBench['git']['failNext']>
   const bench = finishBench(HANDOFF);
   await prepareFiles(bench, HANDOFF, GREEN_READY_BODIES);
   if (failing !== undefined) bench.git.failNext(failing, '', GIT_TIMEOUT);
-  const end = await runFinish(bench);
+  const deps = { ...bench.deps, faults: repoFaults() };
+  const end = await runFinish({ ...bench, deps });
   return end.kind === 'finished' ? end.summary.outcome : end.kind;
 }
 
-describe('health of the director: unit tests generated from this BDD description: Given a runner that must drain for its own update while a run never ends, the 240 worktrees that a survey of 2026-12-24 found with 56 that can go, and a green hand-off during which one git call passes its time, When the director drains, cleans up and finishes, Then the drain ends inside the limit of the config file, each removable worktree is gone after one full round of passes, and a slow answer of the remote does not end the run as failed (HLB-40 to HLB-73)', () => {
+describe('health of the director: unit tests generated from this BDD description: Given a runner that must drain for its own update while a run never ends, the 240 worktrees that a survey of 2026-12-24 found with 56 that can go, and a green hand-off during which one git call passes its time, and a generator that fails with the same text in each round, When the director drains, cleans up and finishes, Then the drain ends inside the limit of the config file, each removable worktree is gone after one full round of passes, a slow answer of the remote or of a local read does not end the run as failed, and the generator runs at most 2 times (HLB-40 to HLB-73)', () => {
   it('[HLB-40] with the config file of the repository a run that never ends holds the team at most 31 minutes in a self-update drain (valid)', async () => {
     const { took, reason } = await drained(drainMinutesOfRepo());
     expect(reason).toBe('self-update');
@@ -153,9 +155,13 @@ describe('health of the director: unit tests generated from this BDD description
     '[HLB-42] a self update holds free slots for at most 11 minutes and ends no run (waits for the lane hotreload)',
   );
 
-  it.todo(
-    '[HLB-50] a generator that fails with the same output runs at most 2 times in one run (waits for the lane infraretry)',
-  );
+  it('[HLB-50] a generator that fails with the same output runs at most 2 times in the rounds of one run (invalid)', async () => {
+    const { runs, followUps, events } = await generatorRounds(3);
+    expect(followUps).toBe(2);
+    expect(runs).toBeGreaterThan(0);
+    expect(runs).toBeLessThanOrEqual(2);
+    expect(events.filter((event) => event.event === 'generate-stuck')).toHaveLength(1);
+  });
 
   it('[HLB-60] 56 removable worktrees among 240 are all gone after 10 passes of 25, wherever they stand in the list (valid)', async () => {
     const every = Math.floor(CANDIDATES / REMOVABLE);
@@ -183,7 +189,10 @@ describe('health of the director: unit tests generated from this BDD description
     },
   );
 
-  it.todo(
-    '[HLB-71] one timeout of git rev-list, rev-parse or status does not end a green hand-off as failed (waits for the lane infraretry)',
+  it.each(['countCommits', 'head', 'status'] as const)(
+    '[HLB-71] one timeout of the git call %s does not end a green hand-off as failed (exceptional)',
+    async (failing) => {
+      expect(await finishedAfter(failing)).toBe('handed-off');
+    },
   );
 });

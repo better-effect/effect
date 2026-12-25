@@ -82,6 +82,13 @@ function slotOf(bench: FinishBench) {
   return bench.cell.get().slots[0];
 }
 
+const FAULTS = Object.freeze({
+  retryWaitsSeconds: Object.freeze([]),
+  requeues: 1,
+  requeueSeconds: 60,
+});
+const TIMEOUT = 'timed out: git: no end after 60000 ms';
+
 async function finished(seed: FinishSeed, pooled = true) {
   const seen: Seen = { inGates: [], entered: 0 };
   const bench: FinishBench = finishBench({
@@ -131,7 +138,7 @@ function poolOf(c: WiringContext): FinishDeps['pool'] {
   return finishDepsOf(c, { commonDir: c.commonDir, session: sessionDepsOf(c, new Set()) }).pool;
 }
 
-describe('finishing pool: unit tests generated from this BDD description: Given a run whose result is accepted, When its gates run and the pool is on, Then the run is in the pool and the loop is woken once (FPL-01), a gate failure goes back to the same session as a follow-up and the run leaves the pool (FPL-02), and a run that ends frees its worktree and its slot (FPL-01); When the pool is off or the result asks for input, Then the run never enters the pool (FPL-03, FPL-04); When a run that left the pool finishes again, Then its old pool time is cleared (FPL-05); Given a state file with a run in the pool, When the runner starts, Then the finish of that run goes on with its beat and the slots claim beside it (FPL-06); Given the config, When the slots are planned, Then the spare slots exist only with the pool on and no count for each slot (FPL-07), and a run that enters the pool wakes the claim step (FPL-08)', () => {
+describe('finishing pool: unit tests generated from this BDD description: Given a run whose result is accepted, When its gates run and the pool is on, Then the run is in the pool and the loop is woken once (FPL-01), a gate failure goes back to the same session as a follow-up and the run leaves the pool (FPL-02), and a run that ends frees its worktree and its slot (FPL-01); When the pool is off or the result asks for input, Then the run never enters the pool (FPL-03, FPL-04); When a run that left the pool finishes again, Then its old pool time is cleared (FPL-05); Given a state file with a run in the pool, When the runner starts, Then the finish of that run goes on with its beat and the slots claim beside it (FPL-06); Given the config, When the slots are planned, Then the spare slots exist only with the pool on and no count for each slot (FPL-07), and a run that enters the pool wakes the claim step (FPL-08); Given a fault of the host in a gate of a pooled run, When the step goes back to the queue, Then the run stays in the pool, so its seat stays free for a spare slot, and it enters the pool once, and when the fault stays the parked run frees its slot (FPL-09)', () => {
   it('[FPL-01] the gates run in the pool, and the ended run frees its worktree and its slot (valid)', async () => {
     const { bench, seen, end } = await finished(seedOf(0));
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'handed-off' } });
@@ -274,5 +281,33 @@ describe('finishing pool: unit tests generated from this BDD description: Given 
     };
     poolOf(c)?.entered();
     expect([c.memory.wake.take(), c.memory.freedInClaim]).toStrictEqual([true, true]);
+  });
+
+  it('[FPL-09] a fault of the host keeps the run in the pool over its requeue, and the parked run frees its slot (exceptional)', async () => {
+    const seed = seedOf(0);
+    const bench = finishBench(seed);
+    await prepareFiles(bench, seed, GREEN_READY_BODIES);
+    let entered = 0;
+    const pool = {
+      entered: (): void => {
+        entered += 1;
+      },
+    };
+    const deps: FinishDeps = { ...bench.deps, pool, faults: FAULTS };
+    const go = async () => {
+      bench.git.failNext('countCommits', '', TIMEOUT);
+      const end = await run(
+        finishRun(deps, { slot: bench.input.slot, from: 'result', stopping: 'none' }),
+      );
+      return end.kind === 'ok' ? end.value : end;
+    };
+    expect(await go()).toMatchObject({ kind: 'wait' });
+    const waiting = slotOf(bench);
+    expect(waiting).toMatchObject({ phase: 'finishing', run: { infraWaits: 1 } });
+    expect(waiting !== undefined && inFinishPool(waiting)).toBe(true);
+    expect(await go()).toMatchObject({ kind: 'finished', summary: { outcome: 'stopped' } });
+    expect(entered).toBe(1);
+    expect(pooledEvents(bench)).toBe(1);
+    expect(slotOf(bench)).toMatchObject({ run: null, phase: 'free' });
   });
 });

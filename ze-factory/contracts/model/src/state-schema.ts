@@ -95,6 +95,17 @@ const FINISH = Object.freeze(
   }),
 );
 
+const GENERATE_FAILURE = Object.freeze(
+  record({
+    command: text(),
+    tree: text(),
+    base: text(),
+    output: text(),
+    why: text(),
+    count: whole(),
+  }),
+);
+
 const STEP_MARK = Object.freeze(record({ step: text(), at: text() }));
 
 const TIMING = Object.freeze(
@@ -131,6 +142,8 @@ const RUN = Object.freeze(
       nudges: whole(),
       gateRounds: whole(),
       intakeRounds: whole(),
+      infraWaits: whole(),
+      generateFailures: listOf(GENERATE_FAILURE),
       orderDigest: text(),
       plainOrderDigest: text(),
       proposal: record(
@@ -164,6 +177,8 @@ const RUN = Object.freeze(
       'timing',
       'targetBranch',
       'intakeRounds',
+      'infraWaits',
+      'generateFailures',
       'proposal',
       'orderDigest',
       'plainOrderDigest',

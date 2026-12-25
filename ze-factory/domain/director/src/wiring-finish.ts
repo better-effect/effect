@@ -11,6 +11,7 @@ import {
   noSessionUsage,
   StateError,
   RUN_FILES,
+  stopCauseOf,
 } from '@better-effect/zf-model';
 import { limitCountOf } from '@better-effect/zf-process-rules';
 import type { AttemptLedger } from '@better-effect/zf-ports';
@@ -148,8 +149,10 @@ export function finishDepsOf(
     later: (key, work) => {
       if (!c.memory.tasks.has(key)) c.memory.start(key, work);
     },
+    ...(c.plan.config.faults === undefined ? {} : { faults: c.plan.config.faults }),
     detachTail: c.plan.config.finishTail?.detach ?? DEFAULT_FINISH_TAIL.detach,
     ...finishPoolOf(c),
+    lateScratches: c.plan.config.finishTail?.scratches ?? false,
     usageUnknown: c.memory.usageUnknown,
     stopping: () => c.memory.signal.kind !== 'none',
     pricesChecked: c.plan.pricesChecked,
@@ -178,6 +181,7 @@ export function finishDepsOf(
     pausedRounds: pausedRoundsOf(c),
     rounds: tuningOf(c).rounds,
     stopped: () => c.memory.signal.kind === 'now',
+    stopCause: () => stopCauseOf(c.memory.signal),
     capCut: () => c.memory.signal.kind === 'now' && c.memory.signal.reason === 'cap',
     commands: {
       redScope: c.plan.config.redScope,

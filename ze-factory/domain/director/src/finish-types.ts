@@ -1,6 +1,7 @@
 import type { Op } from '@better-effect/kernel';
 import type {
   BreakerConfig,
+  FaultsConfig,
   FollowUp,
   GateTimes,
   OffPath,
@@ -37,6 +38,7 @@ import type { EndOutcome } from '@better-effect/zf-sessions';
 import type { BeatHandle, Claimed, ContinueResult } from '@better-effect/zf-claims';
 import type { GeneratorMemory } from './generate-memory.ts';
 import type { RunSummary } from './steps.ts';
+import type { HostWatch } from './steady-git.ts';
 
 export interface UsageInput {
   readonly agentId: string;
@@ -123,6 +125,9 @@ export interface FinishDeps extends Omit<
   readonly later: (key: string, work: Op<void, StateError>) => void;
   readonly detachTail?: boolean;
   readonly pool?: { readonly entered: () => void };
+  readonly lateScratches?: boolean;
+  readonly faults?: FaultsConfig;
+  readonly hostWatch?: HostWatch;
   readonly usageUnknown: Set<string>;
   readonly stopping: () => boolean;
   readonly pricesChecked: string;
@@ -143,6 +148,7 @@ export interface FinishDeps extends Omit<
   readonly rounds: WorkOrder['limits'];
   readonly stopped: (slot: string) => boolean;
   readonly capCut: () => boolean;
+  readonly stopCause?: () => string;
   readonly commands: GateCommands;
   readonly selfCheckCommand: Command;
   readonly processFolder: string;
