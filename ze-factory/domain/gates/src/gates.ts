@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, serialLock } from '@better-effect/zf-model';
+import { attempt } from '@better-effect/zf-model';
 import type { Environment, StateError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { cachedStep } from './gate-cache.ts';
@@ -14,12 +14,11 @@ import {
 } from './gate-fault.ts';
 import { apiReport, redRepository } from './gate-ci.ts';
 import { frozenPaths } from './gate-frozen.ts';
-import { lintTypes, plain } from './gate-plain.ts';
+import { lintTypes, plain, redLintTypes } from './gate-plain.ts';
 import { branchOf, hasCommits, mainMerge, remoteMoved } from './gate-remote.ts';
 import { transientText, unreachable, waitsOf } from './gate-remote-retry.ts';
 import { mainCloneCommandOf } from './main-clone-command.ts';
 import {
-  RED_LINT_TYPES_COMMAND,
   RED_SCOPE_UNREAD,
   RED_SCOPE_VERDICT,
   SKIPPED_CLEAN_ROOM,
@@ -35,6 +34,7 @@ import { repeatedFailure, rememberFailure } from './gate-failure-memory.ts';
 import { preflight } from './gate-preflight.ts';
 import { firstFound, lanePlanOf } from './gate-lanes.ts';
 import { redOnly } from './gate-red-only.ts';
+import { treeLock } from './gate-tree-lock.ts';
 import { RED_SCOPE_UNREAD_EXIT, findingOf } from './gate-findings.ts';
 import { failed, followUp, runOf } from './gate-run.ts';
 import type { Gate, Ran } from './gate-run.ts';
@@ -167,7 +167,7 @@ const STEPS: Readonly<Record<RunGateName, (g: Gate, head: string) => Op<Step>>> 
   'frozen-paths': (g) => frozenPaths(g),
   preflight: (g) => preflight(g),
   'red-proof': (g) => redOnly(g),
-  'red-lint-types': (g) => plain(g, 'red-lint-types', RED_LINT_TYPES_COMMAND),
+  'red-lint-types': (g) => redLintTypes(g),
   'lint-types': (g) => lintTypes(g),
   'clean-room': (g) => cleanRoom(g),
   'api-report': (g) => apiReport(g),
@@ -292,7 +292,7 @@ function gateRounds(d: GateDeps, i: GateInput): Op<GateResult, StateError> {
       env: gateEnv(d.env, i.mainClone, i.commands.cacheFolder, d.denied),
       ownEnv: gateOwnEnv(i.mainClone, i.commands.cacheFolder),
       facts: { mainFetched: false },
-      ...(lanes.length === 0 ? {} : { tree: serialLock() }),
+      ...(lanes.length === 0 ? {} : { tree: treeLock() }),
     };
     const progress: Progress = { started: undefined, last: undefined, first: true };
     const walk: Walk = { progress, notes: [] };

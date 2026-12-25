@@ -8,6 +8,7 @@ import type { HeavyRequest } from '../src/queue-state.ts';
 import { LOAD_RENEW_MS, shortWidthOf } from '../src/queue-width.ts';
 
 const RULE = { cores: 16, loadPerCore: 1.5, minFreeMemoryPercent: 10, floor: 5 };
+const OWN = { ...RULE, ownJobLanes: 10 };
 const CALM = { running: 0, young: 0, others: 0, load: 0.5, freeMemory: 0.6 };
 const JOB_MS = 60_000;
 const NEVER = (): boolean => false;
@@ -66,7 +67,7 @@ async function drained(
   await Promise.all(jobs);
 }
 
-describe('the width of the short group: unit tests generated from this BDD description: Given a queue that knows the cores, the load average and the free memory of the machine, When short jobs wait, Then a calm machine gives each core that no long and no prepare job holds a short lane, a load at the bound keeps the fixed width, the load that is left bounds the new jobs and a job younger than the renewal of the load average counts against it, little free memory leaves one lane, a reading that fails and a host without cores keep the fixed width, jobs of one answer run beside each other but never before the first job of another slot, and a request goes before the upkeep and before the background work (HVQ-140 to HVQ-150)', () => {
+describe('the width of the short group: unit tests generated from this BDD description: Given a queue that knows the cores, the load average and the free memory of the machine, When short jobs wait, Then a calm machine gives each core that no long and no prepare job holds a short lane, a load at the bound keeps the fixed width, the load that is left bounds the new jobs and a job younger than the renewal of the load average counts against it, little free memory leaves one lane, a reading that fails and a host without cores keep the fixed width, jobs of one answer run beside each other but never before the first job of another slot, and a request goes before the upkeep and before the background work (HVQ-140 to HVQ-150); Given ownJobLanes too, When the load without the jobs of the runner is under the bound, Then the width does not go below ownJobLanes (HVQ-151), and a load of other programs, a job that the load average does not show yet, the cores that other jobs hold and little free memory still bound it (HVQ-152, HVQ-153)', () => {
   it('[HVQ-140] a calm machine gives the cores that no other job holds (valid)', () => {
     expect(shortWidthOf(RULE, CALM)).toBe(16);
     expect(shortWidthOf(RULE, { ...CALM, others: 6 })).toBe(10);
@@ -94,6 +95,28 @@ describe('the width of the short group: unit tests generated from this BDD descr
   it('[HVQ-144] a load that is no number and more other jobs than cores keep the fixed width (exceptional)', () => {
     expect(shortWidthOf(RULE, { ...CALM, load: Number.NaN })).toBe(5);
     expect(shortWidthOf(RULE, { ...CALM, others: 40 })).toBe(5);
+  });
+
+  it('[HVQ-151] at a load that comes from the own jobs the width stays at ownJobLanes, and with no key it falls to the fixed width as the jobs end (valid, invalid)', () => {
+    const busy = { running: 5, young: 0, others: 4, load: 1.7, freeMemory: 0.6 };
+    expect(shortWidthOf(RULE, busy)).toBe(5);
+    expect(shortWidthOf(OWN, busy)).toBe(10);
+    expect(shortWidthOf(OWN, { ...busy, running: 11 })).toBe(11);
+    expect(shortWidthOf({ ...OWN, ownJobLanes: 3 }, busy)).toBe(5);
+  });
+
+  it('[HVQ-152] a load that other programs make keeps the fixed width, and a job that just started is no own load yet (invalid)', () => {
+    const busy = { running: 5, young: 0, others: 4, load: 2.1, freeMemory: 0.6 };
+    expect(shortWidthOf(OWN, busy)).toBe(5);
+    expect(shortWidthOf(OWN, { ...busy, load: 1.9, young: 5 })).toBe(5);
+    expect(shortWidthOf(OWN, { ...busy, load: 1.9 })).toBe(10);
+  });
+
+  it('[HVQ-153] the cores of the other jobs, little free memory and a load that is no number bound ownJobLanes (exceptional)', () => {
+    const busy = { running: 5, young: 0, others: 9, load: 1.7, freeMemory: 0.6 };
+    expect(shortWidthOf(OWN, busy)).toBe(7);
+    expect(shortWidthOf(OWN, { ...busy, freeMemory: 0.09 })).toBe(1);
+    expect(shortWidthOf(OWN, { ...busy, load: Number.NaN })).toBe(5);
   });
 
   it('[HVQ-145] twelve slots start within one poll on a calm machine, and with no key the fixed width of two holds (valid, invalid)', async () => {

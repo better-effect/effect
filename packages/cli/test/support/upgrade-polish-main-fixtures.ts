@@ -1,6 +1,7 @@
 import { panic } from '@better-effect/core';
 import { HARNESS_PROGRAM } from '../../src/polish/launchers.ts';
 import type { Exec, ExecResult, Io, Ports } from '../../src/ports.ts';
+import { isRecord } from './json-read.ts';
 import { makeProject, readFileText, realPorts } from './project.ts';
 
 const PROGRAMS: readonly string[] = Object.freeze(Object.values(HARNESS_PROGRAM));
@@ -99,10 +100,6 @@ export function rig(
     },
   };
   return { io, events };
-}
-
-export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 export async function recordOf(dir: string): Promise<Readonly<Record<string, unknown>>> {
