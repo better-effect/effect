@@ -1,3 +1,4 @@
+import { isArray, isNumber, isRecord } from '@better-effect/kernel/guards';
 import { detailNumber, detailText } from './events.ts';
 import type { ReportEvent } from './events.ts';
 import type { ActivityLimits, Anomaly, RunFacts, RunRow } from './activity-types.ts';
@@ -162,6 +163,30 @@ function freeSlots(input: FreeInput, limits: ActivityLimits): readonly Anomaly[]
   }));
 }
 
+function reasonsText(reasons: unknown): string {
+  if (!isRecord(reasons)) return 'no reason in the log';
+  return Object.entries(reasons)
+    .flatMap(([reason, count]) => (isNumber(count) ? [`${reason} ${String(count)}`] : []))
+    .join(', ');
+}
+
+function unstaffedDecisions(events: readonly ReportEvent[]): readonly Anomaly[] {
+  const last = events.findLast((event) => event.event === 'decide-unstaffed');
+  const count = last === undefined ? 0 : (detailNumber(last, 'unstaffed') ?? 0);
+  if (last === undefined || count === 0) return [];
+  const { issues, vendors } = last.detail;
+  const numbers = isArray(issues) ? issues.filter(isNumber).map((n) => `#${String(n)}`) : [];
+  const told = isRecord(vendors)
+    ? Object.entries(vendors).map(([vendor, reasons]) => `${vendor}: ${reasonsText(reasons)}`)
+    : [];
+  return [
+    {
+      kind: 'decide-unstaffed',
+      text: `${String(count)} of ${String(detailNumber(last, 'open') ?? count)} open decision issues have no slot that may pick${numbers.length === 0 ? '' : ` (${numbers.join(', ')})`}${told.length === 0 ? '' : `; ${told.join('; ')}`}`,
+    },
+  ];
+}
+
 export function anomaliesOf(
   facts: readonly RunFacts[],
   free: FreeInput,
@@ -172,5 +197,6 @@ export function anomaliesOf(
     ...sameFailures(facts),
     ...gatesTwice(facts, limits),
     ...freeSlots(free, limits),
+    ...unstaffedDecisions(free.events),
   ];
 }

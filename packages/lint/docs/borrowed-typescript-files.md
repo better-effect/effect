@@ -1,6 +1,6 @@
 # BORROWED_TYPESCRIPT_FILES
 
-No summary yet.
+The file patterns that the borrowed TypeScript rules apply to.
 
 ```dts
 export declare const BORROWED_TYPESCRIPT_FILES: readonly string[];

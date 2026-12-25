@@ -239,6 +239,78 @@
           ],
           "packages/kernel/src/unreachable.ts": ["unreachable"],
           "packages/kernel/src/yield-now.ts": ["yieldNow"],
+          "packages/lint/src/catalogue.ts": [
+            "FIX_MESSAGE_MISSING",
+            "FixMessageFinding",
+            "FixMessagePlugin",
+            "checkFixMessages",
+            "rowOf"
+          ],
+          "packages/lint/src/catalogue/row-types.ts": [
+            "CatalogueRow",
+            "CompilerFlag",
+            "CompilerFlagNeed",
+            "RuleNeeds"
+          ],
+          "packages/lint/src/check-defaults.ts": ["CHECK_DEFAULTS"],
+          "packages/lint/src/compiler-flags.ts": [
+            "CompilerFlags",
+            "FlagFilteredEntries",
+            "LeftOutRule",
+            "filterByCompilerFlags"
+          ],
+          "packages/lint/src/kit/ast.ts": ["NodeRecord"],
+          "packages/lint/src/kit/core-callee.ts": ["CoreCallee"],
+          "packages/lint/src/kit/cross-file-hints.ts": ["RuleHints"],
+          "packages/lint/src/mapping.ts": [
+            "GENERATED_NAMES",
+            "KNOWN_NAMES",
+            "MAPPING",
+            "MAPPING_HASH"
+          ],
+          "packages/lint/src/mapping/entry-types.ts": [
+            "Confidence",
+            "FixKind",
+            "GeneratedModuleID",
+            "GeneratedName",
+            "GroupID",
+            "GuideAnchor",
+            "KnownName",
+            "MappingEntry",
+            "RuleID",
+            "SiteOutcome",
+            "TargetPackage"
+          ],
+          "packages/lint/src/mapping/site-keys.ts": ["MESSAGE_KEYS", "MESSAGE_KEY_WINS"],
+          "packages/lint/src/presets.ts": [
+            "BORROWED_TYPESCRIPT_FILES",
+            "FlatConfigEntry",
+            "OXLINT_PRESET_FILES",
+            "PLUGIN_PREFIX",
+            "PresetRules",
+            "YagniPlugin",
+            "buildPresets",
+            "configs",
+            "plugin",
+            "presetRowIds",
+            "presets",
+            "renderOxlintPreset"
+          ],
+          "packages/lint/src/presets/borrowed.ts": ["BorrowedRule", "borrowed"],
+          "packages/lint/src/rules/migrate-combinators/suggest.ts": [
+            "CallSpec",
+            "TextOf",
+            "callSpecOf"
+          ],
+          "packages/lint/src/types.ts": [
+            "BetterEffectLintPlugin",
+            "QualifiedRuleName",
+            "RuleMeta",
+            "RuleModule",
+            "RuleName",
+            "RuleOptions",
+            "Severity"
+          ],
           "packages/schedule/src/retry.ts": [
             "DEFAULT_RETRY_AFTER",
             "RetryOptions",

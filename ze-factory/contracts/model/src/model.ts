@@ -403,6 +403,7 @@ export interface StartPlan {
   readonly placement: string | undefined;
   readonly pricesChecked: string;
   readonly leftOut?: readonly string[];
+  readonly jobs?: readonly JobName[];
   readonly restart?: boolean;
   readonly defaultBranch?: string;
 }
