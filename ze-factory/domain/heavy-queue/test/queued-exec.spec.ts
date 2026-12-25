@@ -1,7 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { DEFAULT_CLOCK, fakeClock, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { ExecError } from '@better-effect/zf-model';
+import { scope } from '@better-effect/core';
+import { ExecError, attempt } from '@better-effect/zf-model';
 import type { Exec, ExecInput } from '@better-effect/zf-ports';
 import { fakeExec, fakeLog } from '@better-effect/zf-testkit';
 import { memoryLanes } from '../src/memory-lanes.ts';
@@ -483,5 +484,36 @@ describe('memory lanes: unit tests generated from this BDD description: Given in
     const done = await run(wrapped(input('pnpm', ['install'])));
     expect(done.kind).toBe('failure');
     if (done.kind === 'failure') expect(done.error.message).toBe(DROPPED_TEXT);
+  });
+
+  it('[HVQ-136] a scope that ends stops the running job and the waiting job of a slot, and both leave the queue and its lane (exceptional)', async () => {
+    const { log, queue, owner } = rig();
+    const begun = Promise.withResolvers<undefined>();
+    const slow: Exec = () =>
+      op<{ errors: ExecError }>('slow-exec')(async (ctx) => {
+        begun.resolve(undefined);
+        await ctx.sleep(60_000);
+        return { code: 0, stdout: '', stderr: '' };
+      });
+    const wrapped = queuedExec(queue, owner({ beside: true }), slow);
+    const round = scope<string>(
+      async (children) => {
+        children.spawn(attempt(wrapped(input('pnpm', ['one']))));
+        children.spawn(attempt(wrapped(input('pnpm', ['two']))));
+        await begun.promise;
+        return 'a gate failed';
+      },
+      { onExit: 'abort' },
+    );
+    expect(await run(round)).toStrictEqual({ kind: 'ok', value: 'a gate failed' });
+    expect(queue.spare?.('short')).toBe(true);
+    expect(queue.waitingSince('one')).toBeUndefined();
+    const count = (name: string): number =>
+      log.events.filter((event) => event.event === name).length;
+    expect([count('heavy-queued'), count('heavy-started'), count('heavy-ended')]).toStrictEqual([
+      2, 1, 1,
+    ]);
+    const quick = queuedExec(queue, owner(), fakeExec([{ match: ['pnpm'] }]));
+    expect((await run(quick(input('pnpm', ['next'])))).kind).toBe('ok');
   });
 });

@@ -271,6 +271,7 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
       const machineBusy = loadGate({
         load: () => loadavg()[0] ?? 0,
         cores: availableParallelism(),
+        perCore: end.plan.config.heavyQueue.machineLoadPerCore,
         clock: DEFAULT_CLOCK,
       });
       try {

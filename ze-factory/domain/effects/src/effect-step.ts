@@ -365,8 +365,8 @@ function writeStep(
     );
     await ctx.use(record(d, i, index, receipt));
     await ctx.use(d.attempts.clear(i.order.issue.number, `${effect.kind}-${String(index)}`));
-    await ctx.use(followOn(job, receipt));
-    if (effect.kind === 'push') await ctx.use(d.beatNow());
+    await ctx.use(timedBy(d.meter, 'effects:follow', followOn(job, receipt)));
+    if (effect.kind === 'push') await ctx.use(timedBy(d.meter, 'effects:beat', d.beatNow()));
     first.landed = { body, receipt, author: d.login, at: d.clock.now() };
     return undefined;
   });

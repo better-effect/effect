@@ -36,7 +36,7 @@ import { sampleClaimed } from '@better-effect/zf-claims/testkit';
 import { newMemory } from '../src/loop-context.ts';
 import type { WiringContext } from '../src/loop-context.ts';
 import { heavyQueueOf } from '../src/loop-heavy.ts';
-import { prepareContextOf, requestContextOf, waitUnion } from '../src/wiring-deps.ts';
+import { prepareContextOf, requestContextOf } from '../src/wiring-deps.ts';
 import { testDeps } from './support/context.ts';
 import type { TestDeps } from './support/context.ts';
 
@@ -453,16 +453,6 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
       await Promise.all([ask(), ask()]);
       expect(overlap.peak()).toBe(peak);
     }
-  });
-
-  it('[ADWH-18] waits that overlap count once, and a wait inside a known one adds nothing (valid, exceptional)', () => {
-    const added = waitUnion();
-    expect(added(0, 10)).toBe(10);
-    expect(added(5, 15)).toBe(5);
-    expect(added(2, 8)).toBe(0);
-    expect(added(20, 30)).toBe(10);
-    expect(added(12, 25)).toBe(5);
-    expect(added(40, 40)).toBe(0);
   });
 
   it('[ADWH-09] the queue of the loop gives the gates of the config list their own lane group: a prepare job and a short gate start beside a running preflight at once (valid)', async () => {

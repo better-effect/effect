@@ -2,7 +2,8 @@ import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
-import type { Command, Environment, ExecError } from '@better-effect/zf-model';
+import type { Command, Environment, ExecError, SerialLock } from '@better-effect/zf-model';
+import { APART_GATES } from './gate-lanes.ts';
 import type { GateName } from './gate-parse.ts';
 import type { GateDeps, GateInput, Step } from './gate-types.ts';
 
@@ -11,6 +12,7 @@ export interface RunSite {
   readonly i: Pick<GateInput, 'runDir' | 'round' | 'worktree'>;
   readonly env: Environment;
   readonly ownEnv: Environment;
+  readonly tree?: SerialLock;
 }
 export interface RoundFacts {
   mainFetched: boolean;
@@ -59,6 +61,10 @@ export interface RunHow {
   readonly cwd?: string;
 }
 
+function inTree<A, E>(g: RunSite, gate: string, work: Op<A, E>): Op<A, E> {
+  return g.tree === undefined || APART_GATES.includes(gate) ? work : g.tree.run(work);
+}
+
 export function runOf(g: RunSite, name: string, command: Command, how: RunHow): Op<Ran> {
   return op('gate-command')(async (ctx) => {
     const { heavy, gate = name, env = {}, cwd = g.i.worktree } = how;
@@ -70,23 +76,22 @@ export function runOf(g: RunSite, name: string, command: Command, how: RunHow): 
       const message = `the gate log cannot be cleared: ${cleared.error.message}`;
       return { code: -1, stdout: '', stderr: '', log, fault: { reason: 'failed', message } };
     }
-    const result = await ctx.use(
-      attempt(
-        g.d.exec({
-          command: program,
-          args,
-          cwd,
-          env: { ...g.env, ...env },
-          ownEnv: { ...g.ownEnv, ...env },
-          timeout: times.limitMinutes * MINUTE_MS,
-          logFile: log,
-          heavy,
-          gate,
-          follows: how.follows === true,
-          hang: { checkMs: times.hangMinutes * MINUTE_MS },
-        }),
-      ),
+    const work = attempt(
+      g.d.exec({
+        command: program,
+        args,
+        cwd,
+        env: { ...g.env, ...env },
+        ownEnv: { ...g.ownEnv, ...env },
+        timeout: times.limitMinutes * MINUTE_MS,
+        logFile: log,
+        heavy,
+        gate,
+        follows: how.follows === true,
+        hang: { checkMs: times.hangMinutes * MINUTE_MS },
+      }),
     );
+    const result = await ctx.use(inTree(g, gate, work));
     if (result.kind !== 'ok') {
       const { reason, message } = result.error;
       return { code: -1, stdout: '', stderr: '', log, fault: { reason, message } };
