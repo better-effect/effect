@@ -311,6 +311,9 @@ function startPlan(
           exec: deps.exec,
           harnesses: (listedIDs) => pluginsOf(sourceOf(deps), listedIDs, start.factories),
           ...gateStartOf(deps),
+          say: (line) => {
+            deps.prompter.say(line);
+          },
         },
       ),
     );

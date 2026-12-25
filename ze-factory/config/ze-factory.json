@@ -215,7 +215,13 @@
     "generateTries": 3
   },
   "cleanup": { "removeMerged": true },
-  "startChecks": { "limitSeconds": 60, "fetchSeconds": 180, "telemetrySeconds": 90, "retries": 1 },
+  "startChecks": {
+    "limitSeconds": 60,
+    "fetchSeconds": 180,
+    "telemetrySeconds": 90,
+    "retries": 1,
+    "rateLimitMinutes": 1440
+  },
   "ghBudget": {
     "cacheEntries": 1000,
     "reservePercent": 15,

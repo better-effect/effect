@@ -201,6 +201,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
   3. `first-only`: under `ghBudget.firstPercent` (4 %). Each read that guards no write waits for the reset.
   4. The beats, the writes, and every read of a finishing run always go. The finish uses the view `urgent` of the shared tracker (`shareTracker`), so the reads that guard its writes have the priority `first`.
 - The REST budget and the GraphQL budget both count for the levels `no-claims` and `first-only`.
+- A start that meets a rate limit in the checks `gh login` or `gh may write` waits for the reset, says so in one line and tries again (`ze-factory/apps/cli/src/check-rate-limit.ts`). It waits at most `startChecks.rateLimitMinutes` (1440). With 0 the start fails at once.
 
 ## Tracker budget: a login for each runner
 
