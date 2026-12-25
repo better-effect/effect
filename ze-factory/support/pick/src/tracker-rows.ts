@@ -1,10 +1,12 @@
 import { orElse } from '@better-effect/core';
 import { err, ok, op } from '@better-effect/kernel';
 import type { Op, OpResult } from '@better-effect/kernel';
-import { isArray, isRecord } from '@better-effect/kernel/guards';
+import { isArray, isNumber, isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import { isTrustedAuthor } from './author-trust.ts';
 import type { AuthorTrust } from './author-trust.ts';
+import { accessOf } from './gh-access.ts';
+import type { GhAccess } from './gh-access.ts';
 import type { Cache } from './cache.ts';
 import { ghCallWithRetry } from './gh-retry.ts';
 import { PickError } from './gh-support.ts';
@@ -12,9 +14,10 @@ import type { GhFailure } from './gh-support.ts';
 import type { Blocker, Comment, Issue, PullRequest } from './model.ts';
 
 export const DEFAULT_REPOSITORY = 'better-effect/effect';
-export const PAGE = 'per_page=100';
+export const PAGE_ROWS = 100;
+export const PAGE = `per_page=${String(PAGE_ROWS)}`;
 const ISSUE_SHAPE =
-  'number, title, created_at, body: (.body // ""), labels: [.labels[].name], blocked_by: (.issue_dependencies_summary.blocked_by // 0), blocking: (.issue_dependencies_summary.blocking // 0), updated_at';
+  'number, title, created_at, body: (.body // ""), labels: [.labels[].name], blocked_by: (.issue_dependencies_summary.blocked_by // 0), blocking: (.issue_dependencies_summary.blocking // 0), comments, updated_at';
 export const ISSUE_FIELDS = `.[] | select(.pull_request == null) | {${ISSUE_SHAPE}}`;
 export const ISSUE_CHANGE_FIELDS = `.[] | select(.pull_request == null) | {state, ${ISSUE_SHAPE}}`;
 export const PULL_FIELDS =
@@ -67,19 +70,42 @@ export function rowsOf(source: Op<string, GhFailure>): Op<readonly Row[], GhFail
   });
 }
 
+export interface HeldPart {
+  readonly item: number;
+  readonly part: 'comments' | 'blockers';
+}
+
+export function heldOr(
+  access: GhAccess,
+  { item, part }: HeldPart,
+  load: () => Op<string, GhFailure>,
+): Op<string, GhFailure> {
+  const { held } = accessOf(access);
+  if (held === undefined) return load();
+  return op<{ errors: GhFailure }>('held-or-read')(
+    async (ctx) => (await ctx.use(held(item, part))) ?? ctx.use(load()),
+  );
+}
+
 export function read(
   cache: Cache,
   key: string,
   maxAge: number | undefined,
   path: string,
   filter: string,
-  token: string,
+  access: GhAccess,
   fresh = false,
+  held?: HeldPart,
 ): Op<string, GhFailure> {
+  const load = (): Op<string, GhFailure> =>
+    ghCallWithRetry(['api', '--paginate', path, '--jq', filter], {
+      ...accessOf(access),
+      pageRows: PAGE_ROWS,
+    });
   return cache.remember(
     key,
     maxAge,
-    () => ghCallWithRetry(['api', '--paginate', path, '--jq', filter], { token }),
+    held === undefined ? load : () => heldOr(access, held, load),
     fresh,
   );
 }
@@ -93,6 +119,7 @@ export function toIssue(row: Row): Issue {
     body: text(row, 'body'),
     blockedBy: number(row, 'blocked_by'),
     blocking: number(row, 'blocking'),
+    ...(isNumber(row['comments']) ? { comments: row['comments'] } : {}),
     updatedAt: text(row, 'updated_at'),
   };
 }
@@ -123,7 +150,7 @@ export function toComment(row: Row, trust: AuthorTrust): Comment {
   return {
     createdAt: text(row, 'created_at'),
     body: text(row, 'body'),
-    trusted: trustedOf(row, trust),
+    trusted: row['trusted'] === true || trustedOf(row, trust),
     ...(updatedAt === '' ? {} : { updatedAt }),
   };
 }

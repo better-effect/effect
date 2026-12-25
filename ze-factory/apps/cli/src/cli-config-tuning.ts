@@ -3,6 +3,7 @@ import {
   AUTO_SIZE,
   DEFAULT_GATE_TIMES,
   DEFAULT_HOT_RELOAD_WAIT_MINUTES,
+  DEFAULT_MAX_WAIT_MINUTES,
   DEFAULT_TUNING,
 } from '@better-effect/zf-model';
 import type {
@@ -144,12 +145,18 @@ function diskOf(at: Section): DiskConfig {
 }
 
 function trackerOf(at: Section): TrackerTimes {
-  return { callSeconds: at.whole('callSeconds', DEFAULT_TUNING.tracker.callSeconds) };
+  const callSeconds = at.whole('callSeconds', DEFAULT_TUNING.tracker.callSeconds);
+  return {
+    callSeconds,
+    ...(at.flag('rereadLeftBlockers', false) ? { rereadLeftBlockers: true } : {}),
+  };
 }
 
 function baseOf(at: Section): BaseFollowConfig {
   const was = DEFAULT_TUNING.base;
   const drain = at.whole('selfUpdateDrainMinutes', 0);
+  const quiet = at.whole('selfUpdateQuietMinutes', 0, 0);
+  const longest = at.whole('selfUpdateMaxWaitMinutes', DEFAULT_MAX_WAIT_MINUTES);
   const hot = at.flag('hotReload', false);
   const team = at.flag('hotReloadTeam', hot);
   const wait = at.whole('hotReloadWaitMinutes', DEFAULT_HOT_RELOAD_WAIT_MINUTES);
@@ -160,6 +167,8 @@ function baseOf(at: Section): BaseFollowConfig {
     selfUpdateStop: at.word('selfUpdateStop', SELF_UPDATE_STOPS, was.selfUpdateStop),
     selfUpdateWaitMinutes: at.whole('selfUpdateWaitMinutes', was.selfUpdateWaitMinutes),
     ...(drain > 0 ? { selfUpdateDrainMinutes: drain } : {}),
+    ...(quiet > 0 ? { selfUpdateQuietMinutes: quiet, selfUpdateMaxWaitMinutes: longest } : {}),
+    ...(at.flag('hotReloadConfig', false) ? { hotReloadConfig: true } : {}),
     ...(hot ? { hotReload: hot, hotReloadWaitMinutes: wait } : {}),
     ...(team === hot ? {} : { hotReloadTeam: team }),
   };

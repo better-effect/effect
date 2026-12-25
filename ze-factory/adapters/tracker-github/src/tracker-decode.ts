@@ -1,6 +1,6 @@
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import { isTrustedAuthor } from '@better-effect/tools-pick';
+import { actingLogin, isTrustedAuthor } from '@better-effect/tools-pick';
 import type { AuthorTrust, Blocker } from '@better-effect/tools-pick';
 import type {
   BodyEdit,
@@ -313,23 +313,23 @@ export function toThreadID(row: unknown): string | undefined {
   return isRecord(row) ? textField(row, 'id') : undefined;
 }
 
-function toThreadComment(row: unknown): ThreadComment | undefined {
+function toThreadComment(row: unknown, trust: AuthorTrust): ThreadComment | undefined {
   return isRecord(row)
     ? {
-        author: textOrEmpty(row, 'author'),
+        author: actingLogin(textOrEmpty(row, 'author'), trust),
         body: textOrEmpty(row, 'body'),
         createdAt: textOrEmpty(row, 'createdAt'),
       }
     : undefined;
 }
 
-export function toThread(row: unknown): ReviewThread | undefined {
+export function toThread(row: unknown, trust: AuthorTrust): ReviewThread | undefined {
   if (!isRecord(row)) return undefined;
   const id = textField(row, 'id');
   const recent = row['recent'];
-  const first = toThreadComment(row['first']);
+  const first = toThreadComment(row['first'], trust);
   if (id === undefined || first === undefined || !isArray(recent)) return undefined;
-  const comments = decodeAll(recent, toThreadComment);
+  const comments = decodeAll(recent, (each) => toThreadComment(each, trust));
   if (comments === undefined) return undefined;
   return {
     id,

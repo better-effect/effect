@@ -1,6 +1,7 @@
 import path from 'node:path';
 import type { FAILURE_CLASSES, JOB_NAMES, WORK_STATE_NAMES } from './constants.ts';
 import { HARNESS_ID_PATTERN, HOME_FILES, HOME_FOLDER, HOME_VARIABLE } from './constants.ts';
+import type { CpuTimes } from './cpu-target-config.ts';
 import type { Cooldown, Hold, SweepLogRecord } from './cooldown.ts';
 import type { DirectorConfig } from './director-config.ts';
 import type { HoldRecord } from './hold-record.ts';
@@ -91,7 +92,7 @@ export type AgentStatus = 'idle' | 'working' | 'blocked' | 'done' | 'error' | 'u
 export type { Independence } from './independence.ts';
 export type FailureClass = (typeof FAILURE_CLASSES)[number];
 export type RetryBudget = Readonly<Record<FailureClass, number>>;
-export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5 | 75 | 76 | 130;
+export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5 | 75 | 76 | 77 | 78 | 130;
 
 const MILLISECONDS: Readonly<RegExp> = Object.freeze(/\.\d{3}Z$/u);
 
@@ -371,6 +372,8 @@ export interface Flags {
   readonly fromAt?: number;
   readonly toAt?: number;
   readonly json?: boolean;
+  readonly otlp?: boolean;
+  readonly otlpFile?: string;
   readonly first: readonly number[];
   readonly only: readonly number[] | undefined;
   readonly states: readonly WorkState[] | undefined;
@@ -419,6 +422,9 @@ export interface HostInfo {
   readonly hostName: string;
   readonly userHome: string;
   readonly load?: () => number;
+  readonly cores?: number;
+  readonly freeMemory?: () => number;
+  readonly cpuTimes?: () => CpuTimes;
 }
 export interface Limits {
   readonly lease: number;

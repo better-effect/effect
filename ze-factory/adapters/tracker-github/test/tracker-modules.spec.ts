@@ -85,7 +85,9 @@ describe('github tracker modules: unit tests generated from this BDD description
     expect(Object.keys(port).toSorted()).toStrictEqual(
       [
         ...Object.keys(TRACKER_METHODS),
+        'changes',
         'ciRuns',
+        'ciTexts',
         'heldItems',
         'pauseUntil',
         'pausedUntil',

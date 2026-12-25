@@ -47,6 +47,7 @@ export interface QueueRig {
   readonly clock: ReturnType<typeof fakeClock>;
   readonly log: ReturnType<typeof fakeLog>;
   readonly queue: ReturnType<typeof heavyQueue>;
+  readonly pause: (ms: number) => Promise<void>;
   readonly sleeping: (ms: number) => Op<void>;
   readonly long: string[];
   readonly short: string[];
@@ -77,9 +78,12 @@ export function rigOf(config: QueueConfig): QueueRig {
       followWindowMs: (config.followWindowSeconds ?? 0) * MS_PER_SECOND,
     },
   );
+  const pause = async (ms: number): Promise<void> => {
+    if (ms > 0) await clock.sleep(ms);
+  };
   const sleeping = (ms: number): Op<void> =>
     op('sleeping')(async () => {
-      await clock.sleep(ms);
+      await pause(ms);
     });
-  return { clock, log, queue, sleeping, long, short };
+  return { clock, log, queue, pause, sleeping, long, short };
 }

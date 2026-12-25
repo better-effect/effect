@@ -134,7 +134,7 @@ export type Confidence = 'high' | 'medium' | 'low';
 // @public
 export const configs: Readonly<Record<PresetName, readonly FlatConfigEntry[]>>;
 
-// @public (undocumented)
+// @public
 export type CoreCallee = (callee: unknown) => string | undefined;
 
 // @public
@@ -291,7 +291,7 @@ export const MESSAGE_KEY_WINS: ReadonlySet<string>;
 // @public
 export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>>;
 
-// @public (undocumented)
+// @public
 export type NodeRecord = Readonly<Record<string, unknown>>;
 
 // @public

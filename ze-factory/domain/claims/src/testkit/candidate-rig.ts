@@ -63,6 +63,7 @@ function boardOf(
             body: found.body,
             blockedBy: 0,
             blocking: 0,
+            comments: r.tracker.commentsOf(n).length,
           },
         ];
   });

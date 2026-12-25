@@ -1,5 +1,6 @@
 import type { HeavyJobFacts } from './heavy-jobs.ts';
 import type { ReportEvent } from './events.ts';
+import type { ReadyPart } from './ready-level.ts';
 import type { Split } from './run-split.ts';
 import type { Span } from './spans.ts';
 
@@ -101,6 +102,7 @@ export interface DirectorPart {
   readonly idle: readonly IdleRow[];
   readonly lanes: readonly LaneRow[];
   readonly gh: GhRow;
+  readonly ready?: ReadyPart;
 }
 export interface Health {
   readonly slotUse: number | undefined;
@@ -108,8 +110,29 @@ export interface Health {
   readonly medianQueueMs: number | undefined;
   readonly claimToHandOffMs: number | undefined;
 }
+export interface FlowHour extends Span {
+  readonly opened: number;
+  readonly merged: number;
+  readonly openPrs: number | undefined;
+  readonly newWork: number;
+  readonly missed: number;
+  readonly fresh: number;
+  readonly startedLeft: number;
+}
+export interface PrFlow {
+  readonly hours: readonly FlowHour[];
+  readonly newest: ReportEvent | undefined;
+  readonly newestFresh: ReportEvent | undefined;
+}
 export interface Anomaly {
-  readonly kind: 'long-run' | 'same-failure' | 'gate-twice' | 'free-slot' | 'decide-unstaffed';
+  readonly kind:
+    | 'new-work-first'
+    | 'fresh-work-first'
+    | 'long-run'
+    | 'same-failure'
+    | 'gate-twice'
+    | 'free-slot'
+    | 'decide-unstaffed';
   readonly text: string;
 }
 export interface Activity {
@@ -122,5 +145,6 @@ export interface Activity {
   readonly stalls: readonly StallRow[];
   readonly owner: OwnerList | undefined;
   readonly health: Health;
+  readonly prFlow: PrFlow;
   readonly anomalies: readonly Anomaly[];
 }

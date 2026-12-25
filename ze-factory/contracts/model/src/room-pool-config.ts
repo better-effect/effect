@@ -5,6 +5,12 @@ export interface RoomPoolConfig {
   readonly everySeconds: number;
   readonly maxAgeMinutes: number;
   readonly minFreeGb: number;
+  readonly parallel?: number;
+  readonly maxSize?: number;
+  readonly loadPerCore?: number;
+  readonly minFreeMemoryPercent?: number;
+  readonly mendFirst?: boolean;
+  readonly clone?: boolean;
 }
 
 export interface RoomPoolSetting extends Omit<RoomPoolConfig, 'size'> {
