@@ -15,13 +15,13 @@ afterEach(() => {
 });
 
 describe('packageKeyOf', () => {
-  it('returns the directory of the nearest package.json', () => {
+  it('[MS-27] returns the directory of the nearest package.json', () => {
     writeFileSync(join(root, 'package.json'), '{}');
     mkdirSync(join(root, 'src', 'deep'), { recursive: true });
     expect(packageKeyOf(join(root, 'src', 'deep', 'a.ts'))).toBe(root);
   });
 
-  it('prefers the nearest package over an outer one', () => {
+  it('[MS-28] prefers the nearest package over an outer one', () => {
     writeFileSync(join(root, 'package.json'), '{}');
     const inner = join(root, 'packages', 'inner');
     mkdirSync(join(inner, 'src'), { recursive: true });
@@ -30,17 +30,17 @@ describe('packageKeyOf', () => {
     expect(packageKeyOf(join(root, 'a.ts'))).toBe(root);
   });
 
-  it('never reads the contents', () => {
+  it('[MS-29] never reads the contents', () => {
     writeFileSync(join(root, 'package.json'), '{ not json');
     expect(packageKeyOf(join(root, 'a.ts'))).toBe(root);
   });
 
-  it('returns the empty string outside any package', () => {
+  it('[MS-30] returns the empty string outside any package', () => {
     mkdirSync(join(root, 'loose'), { recursive: true });
     expect(packageKeyOf(join(root, 'loose', 'a.ts'))).toBe('');
   });
 
-  it('does not throw for a missing file or an empty name', () => {
+  it('[MS-31] does not throw for a missing file or an empty name', () => {
     writeFileSync(join(root, 'package.json'), '{}');
     expect(packageKeyOf(join(root, 'missing', 'nested', 'a.ts'))).toBe(root);
     expect(packageKeyOf('')).toBe('');
