@@ -8,7 +8,7 @@ import {
 import { findAll, nodeOf, parse } from '../support/parse.ts';
 
 describe('collectEffectBindings', () => {
-  it('collects named, aliased, namespace, subpath and default imports', () => {
+  it('[EFB-27] collects named, aliased, namespace, subpath and default imports', () => {
     const parsed = parse(
       [
         "import { Effect, Data as D } from 'effect';",
@@ -32,12 +32,12 @@ describe('collectEffectBindings', () => {
     expect(bindings.get('E')).toMatchObject({ module: '*', shape: 'namespace' });
   });
 
-  it('ignores imports from other packages', () => {
+  it('[EFB-28] ignores imports from other packages', () => {
     const parsed = parse("import { Effect } from 'not-effect';");
     expect(collectEffectBindings(parsed.program).size).toBe(0);
   });
 
-  it('returns an empty map for a file without imports', () => {
+  it('[EFB-29] returns an empty map for a file without imports', () => {
     expect(collectEffectBindings(parse('const a = 1;').program).size).toBe(0);
   });
 
@@ -88,7 +88,7 @@ describe('collectEffectBindings', () => {
 });
 
 describe('resolveEffectMember', () => {
-  it('resolves member expressions, qualified type names and subpath identifiers', () => {
+  it('[EFB-30] resolves member expressions, qualified type names and subpath identifiers', () => {
     const parsed = parse(
       [
         "import { Effect } from 'effect';",
@@ -135,7 +135,7 @@ describe('resolveEffectMember', () => {
     });
   });
 
-  it('does not resolve a shadowed Effect local', () => {
+  it('[EFB-31] does not resolve a shadowed Effect local', () => {
     const parsed = parse(
       [
         "import { Effect } from 'effect';",
@@ -147,7 +147,7 @@ describe('resolveEffectMember', () => {
     expect(resolveEffectMember(inner, bindings)).toBeUndefined();
   });
 
-  it('does not resolve members of non-effect objects', () => {
+  it('[EFB-32] does not resolve members of non-effect objects', () => {
     const parsed = parse("import { Effect } from 'effect';\nconst a = other.gen;");
     const bindings = collectEffectBindings(parsed.program);
     expect(resolveEffectMember(nodeOf(parsed, 'MemberExpression'), bindings)).toBeUndefined();
@@ -293,19 +293,19 @@ describe('isInsideEffectGenerator', () => {
     'const outside = other;',
   ].join('\n');
 
-  it('is true inside nested callbacks of the generator', () => {
+  it('[EFB-33] is true inside nested callbacks of the generator', () => {
     const parsed = parse(source);
     const bindings = collectEffectBindings(parsed.program);
     expect(isInsideEffectGenerator(nodeOf(parsed, 'Identifier', 'inner'), bindings)).toBe(true);
   });
 
-  it('is false outside the generator', () => {
+  it('[EFB-34] is false outside the generator', () => {
     const parsed = parse(source);
     const bindings = collectEffectBindings(parsed.program);
     expect(isInsideEffectGenerator(nodeOf(parsed, 'Identifier', 'other'), bindings)).toBe(false);
   });
 
-  it('is true inside an Effect.fn generator', () => {
+  it('[EFB-35] is true inside an Effect.fn generator', () => {
     const parsed = parse(
       "import { Effect } from 'effect';\nconst f = Effect.fn('f')(function* () { yield* marker; });",
     );

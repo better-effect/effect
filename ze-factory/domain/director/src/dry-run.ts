@@ -73,6 +73,7 @@ function pickFor(
         undefined,
         undefined,
         { plan: knowledge.limits.wipPlan, code: knowledge.limits.wipCode },
+        undefined,
         flow.config.startedFirst,
       ),
     );

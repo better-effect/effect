@@ -1,7 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { op, run as runOp } from '@better-effect/kernel';
-import { chooseWhole } from '../src/index.ts';
+import { candidates, chooseWhole } from '../src/index.ts';
 import type { Board, Comment, Details, Issue, Pick, Progress } from '../src/index.ts';
+import { startedOrder } from '../src/choose-started.ts';
 import { toIssue } from '../src/tracker-rows.ts';
 import { valueOf } from './support/results.ts';
 import {
@@ -47,7 +48,9 @@ async function told(
     progress: (number: number, known: Progress) => void progress.set(number, known),
   };
   const picks = valueOf(
-    await runOp(chooseWhole(found, LUNA, from, limit, trace, undefined, undefined, startedFirst)),
+    await runOp(
+      chooseWhole(found, LUNA, from, limit, trace, undefined, undefined, undefined, startedFirst),
+    ),
   );
   return { picks, progress };
 }
@@ -70,7 +73,7 @@ function counted(from: Details): { readonly from: Details; readonly read: Set<nu
   };
 }
 
-describe('started items first: unit tests generated from this BDD description: Given a board with lines that came back from a review, lines that somebody started and lines that nobody touched, When the pick list is asked for started items first, Then a line with an open PR stays first, a new P0 follows, then a line that came back, then a started line by the stage closest to done, then a fresh line, also when the fresh lines have a higher priority and fill the page; a fresh line is still listed; and without the option, with no comment count or with an untrusted marker the old order holds', () => {
+describe('started items first: unit tests generated from this BDD description: Given a board with lines that came back from a review, lines that somebody started and lines that nobody touched, When the pick list is asked for started items first, Then a line with an open PR stays first, a new P0 follows, then a line that came back, then a started line by the stage closest to done, then a fresh line, also when the fresh lines have a higher priority and fill the page; a fresh line is still listed; and without the option, with no comment count or with an untrusted marker the old order holds; and the reads for the order use the width of the caller', () => {
   const issues = [
     line(1, 'plan', 'P1', 0),
     line(2, 'plan', 'P2', 2),
@@ -163,6 +166,29 @@ describe('started items first: unit tests generated from this BDD description: G
     const { progress, picks } = await told(board(plans), details(marks));
     expect(new Set(progress.values())).toStrictEqual(new Set(['fresh']));
     expect(picks.map((pick) => pick.number)).toStrictEqual([30, 31, 32]);
+  });
+
+  it('[SFP-08] the comments are read as many at a time as the caller allows, and 8 at a time with no width (valid, exceptional)', async () => {
+    const plans = Array.from({ length: 30 }, (_, index) => line(200 + index, 'plan', 'P2', 1));
+    const peakOf = async (width?: number): Promise<number> => {
+      const open = { now: 0, peak: 0 };
+      const slow: Details = {
+        ...details(),
+        comments: () =>
+          op('slow')(async (ctx) => {
+            open.now += 1;
+            open.peak = Math.max(open.peak, open.now);
+            await ctx.sleep(1);
+            open.now -= 1;
+            return [];
+          }),
+      };
+      const order = await runOp(startedOrder(candidates(board(plans), LUNA), slow, width));
+      expect(valueOf(order).listed).toHaveLength(plans.length);
+      return open.peak;
+    };
+    expect(await peakOf(3)).toBe(3);
+    expect(await peakOf()).toBe(8);
   });
 
   it('[SFP-07] the board row gives the count of comments only when it holds one, and the pick tool keeps its own order (valid, invalid)', async () => {

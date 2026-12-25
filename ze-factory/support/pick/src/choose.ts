@@ -409,6 +409,7 @@ interface ChooseInput {
   readonly trace?: PickTrace;
   readonly pool?: PickPool;
   readonly wip: HeldLimits;
+  readonly warmWidth: number | undefined;
   readonly startedFirst: boolean;
 }
 
@@ -420,15 +421,15 @@ type ChooseArgs = readonly [
   trace?: PickTrace,
   pool?: PickPool,
   wip?: HeldLimits,
+  warmWidth?: number,
   startedFirst?: boolean,
 ];
 
 function chooseOf(whole: boolean, args: ChooseArgs): Op<readonly Pick[]> {
-  const [board, worker, details, limit = DEFAULT_LIMIT, trace, pool, wip = {}, started] = args;
-  const startedFirst = started === true;
-  return chooseBy(
-    inputOf({ board, worker, details, limit, whole, wip, startedFirst }, trace, pool),
-  );
+  const [board, worker, details, limit = DEFAULT_LIMIT, trace, pool, wip = {}, ...more] = args;
+  const [warmWidth, startedFirst = false] = more;
+  const input = { board, worker, details, limit, whole, wip, warmWidth, startedFirst };
+  return chooseBy(inputOf(input, trace, pool));
 }
 
 export function choose(...args: ChooseArgs): Op<readonly Pick[]> {
@@ -451,7 +452,7 @@ function orderOf(ranked: readonly Candidate[], input: ChooseInput): Op<StartedOr
   return op('order-of')(async (ctx) => {
     const listed = await ctx.use(decideFirst(ranked, input.worker, input.details));
     if (!input.startedFirst) return { listed, progress: new Map() };
-    const order = await ctx.use(startedOrder(listed, input.details));
+    const order = await ctx.use(startedOrder(listed, input.details, input.warmWidth));
     for (const [issue, progress] of order.progress) input.trace?.progress?.(issue, progress);
     return order;
   });
@@ -470,7 +471,7 @@ function chooseBy(input: ChooseInput): Op<readonly Pick[]> {
         board.claimRefs.has(claimRef(stage, candidate.issue.number)),
       ),
     );
-    const warmed = await ctx.use(warmDetails(claimed, listed, details));
+    const warmed = await ctx.use(warmDetails(claimed, listed, details, input.warmWidth));
     const found = new Map<number, readonly Pick[]>();
     const picksFor = async (candidate: Candidate): Promise<readonly Pick[]> => {
       const known = found.get(candidate.issue.number);

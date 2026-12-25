@@ -46,12 +46,16 @@ function progressOf(candidate: Candidate, details: Details): Op<Progress> {
   });
 }
 
-export function startedOrder(listed: readonly Candidate[], details: Details): Op<StartedOrder> {
+export function startedOrder(
+  listed: readonly Candidate[],
+  details: Details,
+  width: number = WARM_CONCURRENCY,
+): Op<StartedOrder> {
   return op('started-order')(async (ctx) => {
     const known = await ctx.use(
       all(
         listed.map((candidate) => progressOf(candidate, details)),
-        { concurrency: WARM_CONCURRENCY },
+        { concurrency: width },
       ),
     );
     const rows = listed.map((candidate, at) => {

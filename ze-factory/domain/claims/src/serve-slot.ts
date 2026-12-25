@@ -116,6 +116,7 @@ function walkPages(
           trace,
           undefined,
           held,
+          ports.warmWidth,
           shared.flow.config.startedFirst,
         ),
       );

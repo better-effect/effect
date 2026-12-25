@@ -256,8 +256,9 @@
     "checkAsker": true,
     "quorum": "top-models"
   },
-  "claimWalk": { "freshReads": 0, "queueWaitMinutes": 5, "findPull": true },
-  "claims": { "refsBy": "git" },
+  "claimWalk": { "freshReads": 0, "queueWaitMinutes": 5, "findPull": true, "warmWidth": 25 },
+  "claims": { "refsBy": "git", "createBy": "api" },
+  "github": { "client": "http", "writes": "http" },
   "finishTail": { "detach": true, "scratches": true },
   "finish": { "holdSlot": false, "poolSize": "auto", "carryFacts": true },
   "detachedJobs": { "enabled": true },

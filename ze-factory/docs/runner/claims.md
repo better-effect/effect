@@ -134,6 +134,7 @@ These rules use only the claim ref `claim/<state>-<n>` and the `claim` and `rele
 - A red review, code review or merge line needs the head of a PR. The board can show the new label before it shows the new PR. With the config key `claimWalk.findPull` on, the claim then asks the tracker once for the open PR of the branch `issue-<n>` and uses its number (`lineWithPull` in `ze-factory/domain/claims/src/candidate-pull.ts`). The event is `line-pull-found`. When no PR is open, the line goes on with no PR as before. The default is off. `ze-factory/config/ze-factory.json` turns it on. Why. On 2026-12-25 the red review of #662 was claimed 21 seconds after its label changed and 55 seconds after its PR was created. The line had no PR, so the order failed with `a red-review worktree needs the head of a pull request`. The proofs are CPL-01 to CPL-05 in `ze-factory/domain/claims/test/candidate-pull.spec.ts`.
 - A line in plan review, red review or code review: before the claim, read the snapshot of the item and apply `ai-sdlc/common-knowledge/claiming/what-you-may-work.md`. When it says that you may not review, or when it cannot tell, take the next line. Every author marker is on the issue, also `RED READY` and `GREEN READY`. On a verify-only or delivered issue in plan review, the `VERIFIED` marker is the author marker. The pick tool can list such a line. When every line of the list is skipped for this reason, run the tool once more with the same states and `--limit 20` in its args, and take the first line that passes the checks: the default list shows only 5 lines, and the reviews that you may take can stand after them. When that list has no such line either, run the tool once more with `--states` set to your other states only, and take a line of that list. It is not an "old or refused" list. When every line of the list is skipped, some because you may not review them and some for another check, the two follow-up runs are one run: run the tool once more with the same states, and with both `--limit 20` and the flag `--no-cache` in its args. Take the first line that passes the checks. Do not narrow `--states` to one state first.
 - A slot asks the pick tool for 20 lines. When it can claim none of them and the list was full, it asks for twice as many and walks the new lines only, until it claims a line or the list ends. With `--first` it asks for the whole list at once. The config key `claimWalk.freshReads` is the most new snapshots that a slot reads in one tick: 40 by default, and 0 for no cap. The repo file sets 0, so a slot walks its list to the end. One snapshot is about three tracker calls. A snapshot that another slot read in the same tick is free. At the cap the walk ends, and the next pick of the slot goes on behind the refusals that it kept. The code is `ze-factory/domain/claims/src/serve-slot.ts`.
+- The pick reads the comments and the blockers of the first 40 lines ahead (`WARM_LIMIT` in `ze-factory/support/pick/src/choose-warm.ts`). The config key `claimWalk.warmWidth` is how many lines it reads at the same time: 8 by default. The repo file sets 25, the size of one batch of the tracker. The picks and the reads are the same with each width.
 - The runner keeps a refusal that the markers of an item cause for one worker (an independence rule, the vendor rule, a marker that the rules cannot read). It does not read the item again for that worker for 30 minutes, or until the issue, its pull request or its head changes. A kept refusal reserves no line. The code is `ze-factory/domain/claims/src/candidate-refusals.ts`.
 - When the rules cannot tell who may work an item, the runner writes one warning and one event `line-unclear` for the item and the cause. A person repairs the marker.
 - The pick tool applies the same-vendor reviewer line of the models file, as the check before the claim does. A worker of a vendor that the line names gets the plan reviews, the red reviews, the code reviews and the merges of work of its own vendor, with no flag. The level of such a review is `same-vendor`. It never gets the review of its own work. The two checks must give the same answer: a line that only the pick tool refuses reaches no slot and leaves no event.
@@ -208,10 +209,10 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 - Two lines that are equal in this order keep the order of the pick keys: priority, stage, blocking, age.
 - A slot that can take no started line takes a fresh one in the same pick. So no slot stays idle because of this key.
 - The order is made before the list is cut into pages. So a returned P3 plan behind hundreds of fresh P1 plans is on the first page.
-- The board holds the count of the comments of each issue. A plan with no comment is fresh and costs no read. The comments of each other plan, red and green are read once and kept until the issue changes. A plan counts as fresh when its comments cannot be read, or when the kept board row has no count yet. The next full read of the board, at most an hour later, gives the count.
+- The board holds the count of the comments of each issue. A plan with no comment is fresh and costs no read. The comments of each other plan, red and green are read once and kept until the issue changes, `claimWalk.warmWidth` at a time. A plan counts as fresh when its comments cannot be read, or when the kept board row has no count yet. The next full read of the board, at most an hour later, gives the count.
 - Only the marker of a trusted author counts.
 - The ahead pass and the dry run use the same order. The pick tool on the command line does not.
-- The proofs are SFP-01 to SFP-07 and SFT-01 to SFT-07.
+- The proofs are SFP-01 to SFP-08 and SFT-01 to SFT-07.
 
 ## A stall at the limit of open PRs
 
@@ -404,7 +405,18 @@ The owner of a claim is unknown when the read of the claim markers fails. The cl
 
 The key `claims.refsBy` in `ze-factory/config/ze-factory.json` names the path of each write of a claim ref. The value is `git` or `api`. A missing key means `api`. The repository file says `git`. The runner reads the key at its start. A git push over SSH costs no call of the GitHub API budget.
 
-With `git`:
+The key `claims.createBy` names the path of the create of a claim ref `claim/...` alone. A missing key means the value of `claims.refsBy`. The repository file says `api`. The value `git` needs `claims.refsBy` at `git`.
+
+With `claims.refsBy` at `git` and `claims.createBy` at `api`:
+
+- GitHub answers the create with HTTP 201 or HTTP 422, and that is the verdict of the race. The runner starts no git process for it and reads nothing back.
+- The list, the delete and the gate branches stay with git. The delete still names the commit of the create.
+- The claim reads the head of `main` and its own ref after the marker with one API call each (`refSha` in `ze-factory/adapters/tracker-github/src/github-claim-refs.ts`). When that call fails, the claim asks git as before. A read that does not show the own ref yet is safe: the claim creates the ref again, gets `exists`, reads the markers again and goes on.
+- A create that GitHub refuses for another cause fails. It does not go to git.
+- A lost race posts no marker and no assignee (ADCT-16). A machine that creates by git and a machine that creates by the API share one lock (CRW-07).
+- Why. On 2026-12-25 a create by git took 15.5 seconds in the runner (median of 75 claims), because it started four git processes. The same push took 2 seconds from a shell.
+
+With `git` for both:
 
 - A create is an atomic push with the lease "this ref does not exist". A delete is a push with the lease "this ref is still at this commit". The words and the answers are in `ze-factory/docs/runner/git-calls.md`, the section "The claim refs".
 - After a create the runner reads that one ref back, before the claim counts. It costs one git connection and no API call. When the ref holds another commit, the claim is `exists`.
