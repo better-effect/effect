@@ -1,6 +1,9 @@
 export { gatherReport, runsRootOf } from './gather.ts';
 export type { GatherInput } from './gather.ts';
 export { buildReport } from './report.ts';
+export { buildActivity, DEFAULT_LIMITS, shortCause } from './activity.ts';
+export { EMPTY_WINDOW, renderActivity } from './activity-render.ts';
+export type { Activity, ActivityInput, ActivityLimits, RunRow } from './activity-types.ts';
 export type {
   CauseRow,
   ExpensiveRow,
