@@ -5,7 +5,12 @@ import { TrackerError } from '@better-effect/zf-model';
 import { NO_TRUSTED_LOGINS } from '@better-effect/tools-pick';
 import { githubIssues } from '../src/index.ts';
 import type { GhRun } from '../src/index.ts';
-import { QUESTION_MARGIN_MS, QUESTION_TTL_MS, QUESTION_WINDOW_MS } from '../src/newest-question.ts';
+import {
+  QUESTION_MARGIN_MS,
+  QUESTION_PAGES_AT_ONCE,
+  QUESTION_TTL_MS,
+  QUESTION_WINDOW_MS,
+} from '../src/newest-question.ts';
 
 const START = Date.parse('2026-12-20T10:00:00Z');
 const COMMENT = (id: number, body: string, association = 'OWNER'): string =>
@@ -16,31 +21,44 @@ const COMMENT = (id: number, body: string, association = 'OWNER'): string =>
     author_association: association,
     created_at: '2026-12-18T10:00:00Z',
   })}\n`;
+const PLAIN = COMMENT(900, 'a plain comment');
+const FULL_PAGE = PLAIN.repeat(100);
 const isoOf = (ms: number): string => new Date(ms).toISOString().replace(/\.\d+Z$/u, 'Z');
 
 interface Rig {
   readonly port: ReturnType<typeof githubIssues>;
   readonly seen: (readonly string[])[];
   readonly clock: { now: number };
-  readonly state: { queue: string; titles: string; comments: string; commentsFail: boolean };
+  readonly state: {
+    queue: string;
+    titles: string;
+    comments: string;
+    commentsFail: boolean;
+    pages: readonly string[];
+    failPage: number;
+  };
 }
 
 function rigOf(): Rig {
   const seen: (readonly string[])[] = [];
   const clock = { now: START };
-  const state = {
+  const state: Rig['state'] = {
     queue: '- Q7 waits\n',
     titles: 'Q9: a name\n',
     comments: '',
     commentsFail: false,
+    pages: [],
+    failPage: 0,
   };
+  const pageOf = (path: string): number => Number(/&page=(\d+)/u.exec(path)?.[1] ?? '1');
   const run: GhRun = (args) => {
     seen.push(args);
     if (args[0] === 'issue' && args[1] === 'view')
       return async () => Promise.resolve(ok(state.queue));
     if (args[0] === 'issue' && args[1] === 'list')
       return async () => Promise.resolve(ok(state.titles));
-    if (state.commentsFail) {
+    const page = pageOf(args[1] ?? '');
+    if (state.commentsFail || page === state.failPage) {
       return async () =>
         Promise.resolve(
           err(
@@ -53,7 +71,8 @@ function rigOf(): Rig {
           ),
         );
     }
-    return async () => Promise.resolve(ok(state.comments));
+    const text = state.pages.length === 0 ? state.comments : (state.pages[page - 1] ?? '');
+    return async () => Promise.resolve(ok(text));
   };
   const port = githubIssues({ run, repository: 'octo/repo', trust: NO_TRUSTED_LOGINS });
   return { port, seen, clock, state };
@@ -68,9 +87,9 @@ async function ask(rig: Rig, queue = 730): Promise<number | string> {
 }
 
 const sinceOf = (call: readonly string[] | undefined): string =>
-  /since=([^&]+)/u.exec(call?.[2] ?? '')?.[1] ?? '';
+  /since=([^&]+)/u.exec(call?.[1] ?? '')?.[1] ?? '';
 
-describe('newest question with a memory: unit tests generated from this BDD description: Given a tracker port that is built once and shared, When the newest question number is read again and again, Then the first read scans the comments of the last three days, a later read scans only the comments changed since the last scan, the queue and the decision titles are read again only after the time to live, and a failed read keeps the memory as it was', () => {
+describe('newest question with a memory: unit tests generated from this BDD description: Given a tracker port that is built once and shared, When the newest question number is read again and again, Then the first read scans the comments of the last three days, a later read scans only the comments changed since the last scan, the queue and the decision titles are read again only after the time to live, a failed read keeps the memory as it was, a window of many pages is read page by page until a short page, and a scan that stops half way goes on from the page it reached', () => {
   it('[ADTG-91] the first read runs the three reads with the three-day window, and the second read inside the time to live scans only the new comments (valid)', async () => {
     const rig = rigOf();
     rig.state.comments = COMMENT(1, 'QUESTION Q15 text');
@@ -141,5 +160,41 @@ describe('newest question with a memory: unit tests generated from this BDD desc
     await ask(rig, 731);
     expect(rig.seen.slice(before).map((call) => call[0])).toStrictEqual(['issue', 'issue', 'api']);
     expect(sinceOf(rig.seen.at(-1))).toBe(isoOf(rig.clock.now - QUESTION_WINDOW_MS));
+  });
+
+  it('[ADTG-116] a window of many full pages is read page by page until a short page, and a question on a late page is found (valid)', async () => {
+    const rig = rigOf();
+    rig.state.pages = [
+      ...Array.from({ length: 9 }, () => FULL_PAGE),
+      `${PLAIN}${COMMENT(2, 'QUESTION Q77 text')}`,
+    ];
+    expect(await ask(rig)).toBe(77);
+    const calls = rig.seen.filter((call) => call[0] === 'api');
+    expect(calls.every((call) => !call.includes('--paginate'))).toBe(true);
+    expect(calls).toHaveLength(1 + 2 * QUESTION_PAGES_AT_ONCE);
+  });
+
+  it('[ADTG-117] a scan that fails on a late page keeps the pages it read, and the next read goes on from there with the same window (exceptional)', async () => {
+    const rig = rigOf();
+    rig.state.pages = [
+      `${COMMENT(1, 'QUESTION Q88 text')}${PLAIN.repeat(99)}`,
+      ...Array.from({ length: 8 }, () => FULL_PAGE),
+    ];
+    rig.state.failPage = 9;
+    expect(await ask(rig)).toBe('failure:outage');
+    const before = rig.seen.length;
+    rig.state.failPage = 0;
+    rig.clock.now = START + 5000;
+    expect(await ask(rig)).toBe(88);
+    const calls = rig.seen.slice(before).filter((call) => call[0] === 'api');
+    expect(calls).toHaveLength(QUESTION_PAGES_AT_ONCE);
+    expect(calls[0]?.[1]).toContain(`&page=${String(2 + QUESTION_PAGES_AT_ONCE)}`);
+    expect(sinceOf(calls[0])).toBe(isoOf(START - QUESTION_WINDOW_MS));
+  });
+
+  it('[ADTG-118] a comment with no text or another start is not decoded and does not fail the read (invalid)', async () => {
+    const rig = rigOf();
+    rig.state.comments = `${JSON.stringify({ id: 3, body: null })}\n${COMMENT(4, 'see QUESTION Q500')}`;
+    expect(await ask(rig)).toBe(9);
   });
 });

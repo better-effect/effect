@@ -1,10 +1,11 @@
-import type { CatalogueRow } from '../catalogue.ts';
+import type { CatalogueRow } from './row-types.ts';
 import { plan } from './rows/factory.ts';
 import { COMPOSITION_ROWS } from './rows/migrate/composition.ts';
 import { RUNNING_ROWS } from './rows/migrate/running.ts';
 import { SCHEMA_ROWS } from './rows/migrate/schema.ts';
 import { SOURCE_FORM_ROWS } from './rows/migrate/source-forms.ts';
 import { NAMING_ROWS } from './rows/naming.ts';
+import { STRICT_TYPE_CHECKED_ROWS } from './rows/strict-type-checked/table.ts';
 
 const CODE_AS_STRING_BAN = Object.freeze({
   goal: 'Borrowed: no string is run as code (QG-02)',
@@ -171,6 +172,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         foreignFail: [
           "this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect",
           "use this op's own `fail` and declare the error in this op's spec",
+        ],
+        foreignUse: [
+          "this `use(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so a failure of its sub-op ends the run as a defect",
+          "use this op's own `use` and declare the errors and deps of the sub-op in this op's spec",
         ],
       },
     }),
@@ -1437,9 +1442,17 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
           'a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
           'read the outcome with `settle`',
         ],
+        rawCatchSync: [
+          'a `catch` clause around a synchronous call is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
+          'move the call into a file under `airlocks/`, wrap it there in `airlockSync(call, toFailure)`, and rethrow through `panic()`, never with `throw`. Guide: https://better-effect.dev/api/core/airlockSync',
+        ],
         promiseCatch: [
           '`.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)',
           'remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option',
+        ],
+        cancellationController: [
+          '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
+          'call `cancellation()` from `@better-effect/kernel/internal` and pass its `signal` to the work',
         ],
         cancellationGraph: [
           '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
@@ -1508,7 +1521,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'syntax',
       fix: 'none',
-      letter: 'flag',
+      letter: 'S',
       docRow: 'D1 DL-196',
       messages: {
         airlockOutsideEdge: [
@@ -1962,4 +1975,5 @@ export const ALL_ROWS: readonly CatalogueRow[] = Object.freeze([
   ...SCHEMA_ROWS,
   ...ENFORCE_ROWS,
   ...NAMING_ROWS,
+  ...STRICT_TYPE_CHECKED_ROWS,
 ]);

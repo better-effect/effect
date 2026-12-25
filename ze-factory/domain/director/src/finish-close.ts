@@ -1,6 +1,8 @@
 import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { NO_LIMIT } from '@better-effect/zf-model';
+import { isKnownMark, pauseMarkOf, withMark } from './progress.ts';
 import {
   attempt,
   isoOf,
@@ -214,7 +216,9 @@ function continued(c: CloseInput, held: Held): Op<FinishResult, StateError> {
 function pausedStep(c: CloseInput, held: Held): Op<CloseInput | undefined, StateError> {
   return op<{ errors: StateError }>('finish-paused')(async (ctx) => {
     const rounds = held.run.pausedRounds + 1;
-    if (rounds > c.d.pausedRounds) {
+    const mark =
+      c.d.pausedRounds === NO_LIMIT ? await ctx.use(pauseMarkOf(c.d, held.run)) : undefined;
+    if (rounds > c.d.pausedRounds || isKnownMark(held.run, mark)) {
       return {
         ...c,
         ending: endingOf({
@@ -225,7 +229,7 @@ function pausedStep(c: CloseInput, held: Held): Op<CloseInput | undefined, State
         }),
       };
     }
-    await ctx.use(patchRun(c.d, c.slot, (run) => ({ ...run, pausedRounds: rounds })));
+    await ctx.use(patchRun(c.d, c.slot, (run) => withMark({ ...run, pausedRounds: rounds }, mark)));
     await ctx.use(
       attempt(
         c.d.beatOf(c.slot)?.beatNow() ?? op('no-beat')(async () => Promise.resolve(undefined)),

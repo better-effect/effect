@@ -2,7 +2,7 @@ import { fakeClock, run } from '@better-effect/kernel';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { HOOK_FILE, MODULES_FILE } from '@better-effect/zf-worktrees';
-import { serialLock } from '@better-effect/zf-model';
+import { NO_LIMIT, serialLock } from '@better-effect/zf-model';
 import type { WorkOrder } from '@better-effect/zf-model';
 import {
   fakeGit,
@@ -41,12 +41,17 @@ async function forgedText(round: number, gathered: unknown): Promise<string> {
 }
 
 interface World {
+  readonly limits?: { readonly inputRounds: number; readonly gateRounds: number };
+  readonly marks?: readonly string[];
+  readonly repeated?: boolean;
   readonly abortAt?: string;
   readonly git?: FakeGit;
   readonly worktree?: WorkOrder['worktree'];
 }
 
 interface Round {
+  readonly marks: readonly string[];
+  readonly repeated: boolean;
   readonly out: Answered;
   readonly runs: readonly string[];
   readonly recorded: readonly number[];
@@ -58,7 +63,8 @@ async function answered(
   requests: readonly InputRequest[],
   world: World = {},
 ): Promise<Round> {
-  const { abortAt, git, worktree = null } = world;
+  const { abortAt, git, worktree = null, limits, marks = [], repeated = false } = world;
+  let kept = { marks, repeated };
   const stop = stopper();
   const exec = scriptedExec(
     {},
@@ -95,8 +101,13 @@ async function answered(
         signal: stop.signal,
         now: () => SAMPLE_TIME,
         privateDir: PRIVATE_DIR,
+        ...(limits === undefined ? {} : { limits }),
         record: (patch) => {
           if (patch.rounds !== undefined) seen.push(patch.rounds);
+          kept = {
+            marks: patch.progressMarks ?? kept.marks,
+            repeated: patch.inputRepeated ?? kept.repeated,
+          };
           return recorded();
         },
       },
@@ -109,6 +120,8 @@ async function answered(
           worktree,
         }),
         rounds,
+        marks,
+        repeated,
         pickPosted: true,
         claimed: sampleClaimed({ state: 'plan', issue: 12 }),
       },
@@ -120,6 +133,7 @@ async function answered(
     out: valueOf(out),
     runs: keys.filter((key) => key === RUN_TEST || key === RUN_LINT),
     recorded: seen,
+    ...kept,
   };
 }
 
@@ -178,6 +192,27 @@ describe('done test requests: unit tests generated from this BDD description: Gi
       }),
     });
     expect((await answered(inRun, 1, [TEST])).runs).toStrictEqual([RUN_TEST]);
+  });
+
+  it('[INR-01] with no limit two rounds in a row that ask only for what was answered before end the run, and a round with a new request starts again (valid, invalid)', async () => {
+    const none = { inputRounds: NO_LIMIT, gateRounds: NO_LIMIT };
+    const issue: InputRequest = { kind: 'issue', number: 404 };
+    const other: InputRequest = { kind: 'issue', number: 405 };
+    const first = await answered(memoryFolder(), 50, [issue], { limits: none });
+    expect(first.out.kind).toBe('follow-up');
+    const second = await answered(memoryFolder(), 51, [issue], { limits: none, ...first });
+    expect(second.out.kind).toBe('follow-up');
+    expect(second.repeated).toBe(true);
+    const third = await answered(memoryFolder(), 52, [issue], { limits: none, ...second });
+    expect(third.out).toMatchObject({ kind: 'failed', cause: 'input-repeated' });
+    const fresh = await answered(memoryFolder(), 52, [issue, other], { limits: none, ...second });
+    expect(fresh.out.kind).toBe('follow-up');
+    expect(fresh.repeated).toBe(false);
+  });
+
+  it('[INR-02] with a limit in the file no request is kept as seen (exceptional)', async () => {
+    const round = await answered(memoryFolder(), 0, [TEST]);
+    expect(round.marks).toStrictEqual([]);
   });
 
   it('[RSM-61] a forged round and removed follow-up files do not give more rounds than the limit (invalid)', async () => {
