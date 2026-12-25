@@ -103,11 +103,10 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
-  it('[RRS-07] kernel-boundary is off at the root gate for the kernel folder and a warning for every other file', () => {
+  it('[RRS-07] kernel-boundary is a warning at the root gate', () => {
     const root = settingsOfID('kernel-boundary').filter((setting) => setting.gate === 'root');
     expect(root.map(({ level, files }) => ({ level, files }))).toStrictEqual([
       { level: 'warn', files: undefined },
-      { level: 'off', files: ['kernel'] },
     ]);
   });
 
