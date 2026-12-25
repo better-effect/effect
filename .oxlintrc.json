@@ -84,7 +84,7 @@
           "packages/core/src/all.ts": ["DEFAULT_CONCURRENCY", "all", "allSettled"],
           "packages/core/src/idempotent.ts": ["Idempotent", "idempotent"],
           "packages/core/src/provide.ts": ["provide"],
-          "packages/core/src/race-any.ts": ["any", "race"],
+          "packages/core/src/race-any.ts": ["RaceOptions", "any", "race"],
           "packages/core/src/recover.ts": ["recover"],
           "packages/core/src/resource.ts": ["DEFAULT_RELEASE_DEADLINE_MS", "resource"],
           "packages/core/src/shield.ts": ["shield"],

@@ -18,7 +18,10 @@ function digestOf(parts: readonly unknown[]): string {
   return createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 }
 
-function worktreeStamp({ git }: RequestContext, path: string): Op<TreeStamp, GitError> {
+export function worktreeStamp(
+  { git }: Pick<RequestContext, 'git'>,
+  path: string,
+): Op<TreeStamp, GitError> {
   return op<{ errors: GitError }>('worktree-stamp')(async (ctx) => {
     const head = await ctx.use(git.head(path));
     const status = await ctx.use(git.strayStatus(path));

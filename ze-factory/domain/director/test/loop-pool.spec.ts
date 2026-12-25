@@ -9,6 +9,7 @@ import type { LoopContext, LoopMemory, WiringContext } from '../src/loop-context
 import { launchPool } from '../src/loop-pool.ts';
 import type { PoolEntry, PoolReport } from '../src/pool-state.ts';
 import type { Steps } from '../src/steps.ts';
+import { roomPoolOf } from '../src/pool-plan.ts';
 import { tailKey } from '../src/finish-tail.ts';
 import { cleanupPortsOf, housekeepingPortsOf } from '../src/wiring-housekeeping.ts';
 import { startPruneOf } from '../src/wiring-leftovers.ts';
@@ -93,7 +94,7 @@ function entryOf(): PoolEntry {
 const quietStep: Steps['roomPool'] = () =>
   op('fake-pool-pass')(async () => Promise.resolve(REPORT));
 
-describe('loop pool: unit tests generated from this BDD description: Given a loop context with a room pool config and a step that makes the rooms, When the loop launches the pool at a tick, Then the pass starts as a task beside the slots only when it is due and no pass runs, a stop signal, a dry run, a hold or a missing step starts nothing, a pool with the size 0 or with no key runs until it is empty, a step that fails is said as pool-pass-failed, and the wiring gives claims the pool only with a size above 0, queues the heavy steps in the background as the slot pool, and the cleanup counts a room as live (ZLP-01 to ZLP-06) and an ended run whose tail is not done as live (ZLP-07), and the time of the next clone care stays when a reload builds the steps again (ZLP-08)', () => {
+describe('loop pool: unit tests generated from this BDD description: Given a loop context with a room pool config and a step that makes the rooms, When the loop launches the pool at a tick, Then the pass starts as a task beside the slots only when it is due and no pass runs, a stop signal, a dry run, a hold or a missing step starts nothing, a pool with the size 0 or with no key runs until it is empty, a step that fails is said as pool-pass-failed, and the wiring gives claims the pool only with a size above 0, queues the heavy steps in the background as the slot pool, and the cleanup counts a room as live (ZLP-01 to ZLP-06) and an ended run whose tail is not done as live (ZLP-07), and the time of the next clone care stays when a reload builds the steps again (ZLP-08), and the size auto follows the team (ZLP-09)', () => {
   it('[ZLP-01] the pass starts when due, not again within everySeconds, and again after it (valid)', async () => {
     const context = contextOf({ step: quietStep });
     const memory = newMemory();
@@ -221,5 +222,24 @@ describe('loop pool: unit tests generated from this BDD description: Given a loo
     expect(maintained()).toBe(1);
     await pass();
     expect(maintained()).toBe(1);
+  });
+
+  it('[ZLP-09] a size of auto gives half of the workers of the team, follows a changed team, keeps a number, and gives no pool with no key (valid, exceptional)', () => {
+    const base = testDeps();
+    const c = wiringOf(base, 2);
+    const planOf = (workers: number) => ({
+      answer: {
+        ...c.plan.answer,
+        lines: c.plan.answer.lines.map((line) => ({ ...line, workers })),
+      },
+      config: sampleConfig({ roomPool: { ...ON, size: 'auto' } }),
+    });
+    expect(roomPoolOf(planOf(44))).toStrictEqual({ ...ON, size: 22 });
+    expect(roomPoolOf(planOf(5)).size).toBe(3);
+    expect(roomPoolOf(c.plan).size).toBe(2);
+    expect(roomPoolOf(wiringOf(base, undefined).plan).size).toBe(0);
+    const auto: WiringContext = { ...c, plan: { ...c.plan, ...planOf(44) } };
+    expect(poolPortsOf(auto).config.size).toBe(22);
+    expect(Object.keys(takeRoomOf(auto))).toStrictEqual(['takeRoom']);
   });
 });
