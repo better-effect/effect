@@ -136,14 +136,14 @@ async function finishedUnread(
 
 function unwritable(deps: FinishDeps, from: number): FinishDeps {
   let writes = 0;
-  const write: FinishDeps['files']['write'] = (dir, name, text) => {
+  const failing: FinishDeps['files']['write'] = (dir, name, text) => {
     if (name === TAIL_FILE) writes += 1;
     return name === TAIL_FILE && writes >= from
       ? async () =>
           Promise.resolve(err(new StateError({ message: 'disk', file: name, problems: [] })))
       : deps.files.write(dir, name, text);
   };
-  return { ...deps, files: { ...deps.files, write } };
+  return { ...deps, files: { ...deps.files, write: failing } };
 }
 
 async function finishedUnwritable(from: number, detachTail: boolean): Promise<FinishBench> {
