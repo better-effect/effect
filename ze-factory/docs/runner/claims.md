@@ -349,6 +349,8 @@ The key `claims.refsBy` in `ze-factory/config/ze-factory.json` names the path of
 With `git`:
 
 - A create is an atomic push with the lease "this ref does not exist". A delete is a push with the lease "this ref is still at this commit". The words and the answers are in `ze-factory/docs/runner/git-calls.md`, the section "The claim refs".
+- After a create the runner reads that one ref back, before the claim counts. It costs one git connection and no API call. When the ref holds another commit, the claim is `exists`.
+- The claim walk runs beside the loop, so a slow push holds no tick. Up to `claim-parallel` slots push at the same time.
 - The same path serves the ref of a job (`claim/job-<job>`) and the delete of a gate branch (`zf-gates/<stage>/issue-<n>`). Any other ref goes through the API.
 - The runner lists the claim refs with one `ls-remote`. The pick board takes its claim list from the same read, at most every 2 minutes. When git cannot list, the board asks the API.
 - When git fails and the ref surely did not change, the runner asks the API in the same call. Examples: no connection, a refused key, a refusal by the remote. Then the API serves all claim refs for one minute, before the runner tries git again (`GIT_REST_MS` in `ze-factory/adapters/tracker-github/src/claim-refs-by-git.ts`).

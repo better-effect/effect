@@ -81,6 +81,8 @@ Attributes stay on. An attribute alone runs no code: a filter, a diff driver or 
 
 - The create is `push --porcelain --no-recurse-submodules --no-follow-tags --force-with-lease=<ref>: <url> <sha>:<ref>`. The empty value after the colon means that the ref must not exist. The push never moves a ref that exists.
 - The delete is the same push with `--force-with-lease=<ref>:<sha>` and `:<ref>`. With no sha the port reads the ref with `ls-remote` first, and an absent ref is `gone`.
+- A create that the remote took is read back with one `ls-remote` of that ref before it counts. The own commit is `created`. Another commit is `exists`. An absent ref is `created`, because the read after the claim marker makes a vanished ref again. A read that fails is `claim-ref-unclear` (ZCR-15, ZCR-16). The read back cannot tell two holders at the same commit apart. The claim marker does that: the newest marker wins (CNM-02).
+- The pushes of several slots share no lock and run at the same time (ZCR-17).
 - The race is decided at the remote, not in the clone. Two pushes can both see no ref. The remote then takes one and refuses the other. ZCR-02 and ZCR-03 hold all pushes at the remote until every one has seen no ref, and then exactly one says `created`.
 - The commit is the head of `main`, which the remote has. A push needs the commit in the main clone too. When it is not there, the port first fetches that one commit, with no change of a ref (ZCR-04).
 - The line of the ref in the `--porcelain` answer decides: `*` is `created`. `=` is `exists`: git ends with exit 0 there, because the ref is at that commit already. `-` is `deleted`. `!` with `stale info` or `already exists` is `exists` for a create. After a refused delete the port reads the ref: absent is `gone`, another commit is `moved`. Any other refusal of a create reads the ref too: present is `exists`, absent is `claim-ref-refused` (ZCR-01, ZCR-05, ZCR-06, ZCR-09, ZCR-12).
@@ -135,7 +137,7 @@ The test files are in `ze-factory/adapters/git/test`. They create their own repo
 | remote check, protocol, ssh command           | ZGN-01 to ZGN-06       |
 | the push                                      | ZGP-01 to ZGP-10       |
 | the list of remote refs                       | ZRR-01 to ZRR-06       |
-| the push of a claim ref                       | ZCR-01 to ZCR-14       |
+| the push of a claim ref                       | ZCR-01 to ZCR-17       |
 | no plain git outside the git adapter          | GXG-01 to GXG-05       |
 | the same answer of the fake and the real git  | GCT-01 to GCT-22       |
 | nested repository, `--ignore-submodules`      | ZGH-15, ZGH-16         |

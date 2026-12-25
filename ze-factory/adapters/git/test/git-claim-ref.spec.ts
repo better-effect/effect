@@ -87,7 +87,7 @@ function remoteHook(world: World, body: string): void {
   chmodSync(hook, 0o755);
 }
 
-describe('git claim ref: unit tests generated from this BDD description: Given a main clone and a bare remote, When the runner creates and deletes a claim ref by a push, Then a create makes a ref once and answers exists for the same commit and for another one (ZCR-01), pushes that meet at the remote give exactly one winner (ZCR-02, ZCR-03), a commit that the clone lacks is brought first (ZCR-04), a delete drops the ref only at the expected commit (ZCR-05, ZCR-06), no token reaches git and no force word is sent (ZCR-07), a ref that is no claim ref and a bad sha start no push (ZCR-08), a remote that refuses, a remote that is not reached and a lost answer have their own words (ZCR-09 to ZCR-11), each line of the porcelain answer has one meaning (ZCR-12), and reads at the same time share the list call (ZCR-13), and a push with no output is unclear (ZCR-14)', () => {
+describe('git claim ref: unit tests generated from this BDD description: Given a main clone and a bare remote, When the runner creates and deletes a claim ref by a push, Then a create makes a ref once and answers exists for the same commit and for another one (ZCR-01), pushes that meet at the remote give exactly one winner (ZCR-02, ZCR-03), a commit that the clone lacks is brought first (ZCR-04), a delete drops the ref only at the expected commit (ZCR-05, ZCR-06), no token reaches git and no force word is sent (ZCR-07), a ref that is no claim ref and a bad sha start no push (ZCR-08), a remote that refuses, a remote that is not reached and a lost answer have their own words (ZCR-09 to ZCR-11), each line of the porcelain answer has one meaning (ZCR-12), and reads at the same time share the list call (ZCR-13), and a push with no output is unclear (ZCR-14), a create that the remote took is read back before it counts, so another commit in the ref is exists and a failed read is unclear (ZCR-15, ZCR-16), and creates of several slots on one port go at the same time (ZCR-17)', () => {
   let lab: Lab;
   beforeEach(() => {
     lab = makeLab();
@@ -405,6 +405,72 @@ describe('git claim ref: unit tests generated from this BDD description: Given a
           : real(input);
       const made = await run(world.port(mute).createRemoteRef({ ref: REF, sha: world.first }));
       expect(said(made)).toBe(`failed: ${CLAIM_REF_UNCLEAR}`);
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZCR-15] a create that the remote took is read back once: the own commit and an absent ref are created, another commit is exists and stays (valid, invalid)',
+    async () => {
+      const world = build(lab);
+      const after = (change?: readonly string[]): { exec: Exec; lists: () => number } => {
+        const seen: ExecInput[] = [];
+        const real = realExec(lab.env, seen);
+        const exec: Exec = (input) =>
+          input.args.includes('push')
+            ? op<{ errors: ExecError }>('changed')(async (ctx) => {
+                const answer = await ctx.use(real(input));
+                if (change !== undefined) sh(lab, world.remote, 'update-ref', ...change);
+                return answer;
+              })
+            : real(input);
+        return {
+          exec,
+          lists: () => seen.filter((call) => call.args.includes('ls-remote')).length,
+        };
+      };
+      const make = { ref: REF, sha: world.first };
+      const own = after();
+      expect(said(await run(world.port(own.exec).createRemoteRef(make)))).toBe('created');
+      expect(own.lists()).toBe(1);
+      sh(lab, world.remote, 'update-ref', '-d', REF);
+      const gone = after(['-d', REF]);
+      expect(said(await run(world.port(gone.exec).createRemoteRef(make)))).toBe('created');
+      const other = after([REF, world.second]);
+      expect(said(await run(world.port(other.exec).createRemoteRef(make)))).toBe('exists');
+      expect(remoteSha(lab, world)).toBe(world.second);
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZCR-16] a read back that fails makes the create unclear, never created (exceptional)',
+    async () => {
+      const world = build(lab);
+      const real = realExec(lab.env);
+      const blind: Exec = (input) =>
+        input.args.includes('ls-remote')
+          ? async () => Promise.resolve(ok({ code: 128, stdout: '', stderr: 'fatal: cut' }))
+          : real(input);
+      const made = await run(world.port(blind).createRemoteRef({ ref: REF, sha: world.first }));
+      expect(said(made)).toBe(`failed: ${CLAIM_REF_UNCLEAR}`);
+      expect(remoteSha(lab, world)).toBe(world.first);
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZCR-17] four slots that create four refs over one port are at the remote at the same time, and each one is created (valid)',
+    async () => {
+      const world = build(lab);
+      meetingHook(lab, world.remote, 4);
+      const port = world.port(parallelExec(lab.env));
+      const answers = await Promise.all(
+        [1, 2, 3, 4].map(async (n) =>
+          run(port.createRemoteRef({ ref: `${REF}${String(n)}`, sha: world.first })),
+        ),
+      );
+      expect(answers.map(said)).toStrictEqual(['created', 'created', 'created', 'created']);
     },
     LAB_TEST_MS,
   );

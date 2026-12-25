@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { err, ok, yieldNow } from '@better-effect/kernel';
+import { err, ok, run, yieldNow } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import { TrackerError } from '@better-effect/zf-model';
 import type { HeldItems, ItemsOptions } from '@better-effect/zf-ports';
@@ -52,7 +52,7 @@ function costOf(query: string, items: number): number {
   return Math.max(1, Math.round((connections + nested) / 100));
 }
 
-describe('one query for the item reads of many slots: unit tests generated from this BDD description: Given slots that read items at almost the same time, When the reads come inside one short gap, Then one query starts after the last of them and each reader gets only its items, a gap of 0 sends each read alone, a full batch opens the next one, a rate limit fails every reader with no second call, and another failure of a shared query lets each reader ask alone', () => {
+describe('one query for the item reads of many slots: unit tests generated from this BDD description: Given slots that read items at almost the same time, When the reads come inside one short gap, Then one query starts after the last of them and each reader gets only its items, a gap of 0 sends each read alone, a full batch opens the next one, a rate limit fails every reader with no second call, another failure of a shared query lets each reader ask alone, and a first reader that stops in the gap takes nothing from the others', () => {
   it('[GHQ-01] three readers inside the gap give one query with each number once, and each gets its own items (valid)', async () => {
     const rig = rigOf();
     const read = batchedItems(rig.read, 500);
@@ -106,6 +106,21 @@ describe('one query for the item reads of many slots: unit tests generated from 
     const single = rigOf([failure('outage')]);
     expect(await single.get(batchedItems(single.read, 500)([12]))).toBe('outage');
     expect(single.asked).toHaveLength(1);
+  });
+
+  it('[GHQ-09] a first reader that stops in the gap ends alone, the second gets its item from the one query, and the next reader opens a new one (exceptional)', async () => {
+    const rig = rigOf();
+    const read = batchedItems(rig.read, 20);
+    const stop = new AbortController();
+    const first = run(read([12]), {}, { signal: stop.signal });
+    const second = run(read([13]));
+    stop.abort(new Error('stopped'));
+    expect((await first).kind).not.toBe('ok');
+    const got = await second;
+    expect(got.kind === 'ok' ? [...got.value.keys()] : got.kind).toStrictEqual([13]);
+    expect(rig.asked).toHaveLength(1);
+    expect(await rig.get(read([14]))).toStrictEqual([14]);
+    expect(rig.asked).toHaveLength(2);
   });
 });
 

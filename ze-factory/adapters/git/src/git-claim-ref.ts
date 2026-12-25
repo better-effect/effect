@@ -2,7 +2,7 @@ import { asResult, causeOf, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { GitError } from '@better-effect/zf-model';
 import { CLAIM_REF_UNCLEAR } from '@better-effect/zf-ports';
-import type { ExecOutput, GitPort } from '@better-effect/zf-ports';
+import type { ExecOutput, GitPort, RemoteRefMake } from '@better-effect/zf-ports';
 import { GIT_FETCH_LIMIT_MS } from './git-fetch.ts';
 import type { FetchInput } from './git-fetch.ts';
 import { keyedOp } from './git-flight.ts';
@@ -125,13 +125,20 @@ export function claimRefMethods(
     if (pushed === 'unsent') return failure(CLAIM_REF_UNSENT, detail);
     return failure(pushed === 'refused' ? CLAIM_REF_REFUSED : CLAIM_REF_UNCLEAR, detail);
   };
+  const confirmed = (remote: Remote, make: RemoteRefMake): Op<'created' | 'exists', GitError> =>
+    op<{ errors: GitError }>('git-claim-ref-confirm')(async (ctx) => {
+      const read = await ctx.use(asResult(shaAt(remote, make.ref)));
+      if (read.kind === 'failure') return ctx.fail(lost('unclear', read.error.message));
+      if (read.kind !== 'ok') return panic(causeOf(read));
+      return read.value === undefined || read.value === make.sha ? 'created' : 'exists';
+    });
   return {
     createRemoteRef: ({ ref, sha }) =>
       op<{ errors: GitError }>('git-create-remote-ref')(async (ctx) => {
         const remote = await ctx.use(target(ref, sha));
         if (!(await ctx.use(has(sha)))) await ctx.use(brought(sha));
         const { pushed, detail } = await ctx.use(push(remote, { ref, expected: '', source: sha }));
-        if (pushed === 'made') return 'created';
+        if (pushed === 'made') return ctx.use(confirmed(remote, { ref, sha }));
         if (pushed === 'same' || pushed === 'stale') return 'exists';
         if (pushed === 'refused' && (await ctx.use(shaAt(remote, ref))) !== undefined) {
           return 'exists';
