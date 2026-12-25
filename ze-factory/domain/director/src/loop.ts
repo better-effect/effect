@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { op, panic, scope, settle } from '@better-effect/kernel';
+import { ok, op, panic, scope, settle } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import {
   DEFAULT_GH_BUDGET,
@@ -54,7 +54,7 @@ import { afterTask, wakeSlot } from './loop-wake.ts';
 import { quietSlots, syncResultWatches } from './loop-results.ts';
 import { flushTracker } from '@better-effect/zf-ports';
 import { refreshHeld, shareTracker } from './tracker-share.ts';
-import { ensureSlotsRetrying } from './start-retry.ts';
+import { openSlots, setupClaimFirst } from './claim-first.ts';
 import { watchResume } from './loop-resume.ts';
 import { holdFirst } from './loop-hold.ts';
 import { noteRecovered } from './recovered-file.ts';
@@ -144,12 +144,6 @@ function begin(
   });
 }
 
-const NO_SLOT_LINE = 'contribute: no slot is usable yet; the runner tries the starts again';
-
-function usable(reports: readonly SlotReport[]): boolean {
-  return reports.some((report) => report.start === 'ready' || report.start === 'reused');
-}
-
 function announce(
   context: LoopContext,
   memory: LoopMemory,
@@ -190,20 +184,11 @@ function setup(
   previous: DirectorState | undefined,
 ): Op<DirectorEnd | undefined, StateError> {
   return op<{ errors: StateError }>('loop-setup')(async (task) => {
-    const { deps } = context;
     const held = await task.use(holdFirst(context, memory));
-    const found = await task.use(settle(context.core.instanceID()));
-    memory.coreID = found.kind === 'ok' ? found.value : undefined;
-    await task.use(context.cell.update((state) => ({ ...state, coreId: memory.coreID ?? null })));
-    const ensured = await task.use(ensureSlotsRetrying(context, memory));
+    if (memory.claimFirst.on) return task.use(setupClaimFirst(context, memory, previous));
+    const ensured = await task.use(openSlots(context, memory));
     if (ensured.kind === 'end') return ensured.end;
     const { report, letGo } = ensured;
-    memory.pending = report.pendingChange;
-    memory.retiring = report.retiring;
-    for (const warning of report.warnings) deps.log.warn(warning);
-    if (!usable(report.reports)) {
-      deps.log.warn(NO_SLOT_LINE);
-    }
     return task.use(
       announce(context, memory, previous, {
         reports: report.reports,
@@ -272,19 +257,22 @@ function endBeats(memory: LoopMemory): void {
   for (const beat of memory.beats.values()) beat.stop();
 }
 
+function wireTasks(context: LoopContext, memory: LoopMemory, tasks: Scope<never, object>): void {
+  memory.start = spawnerOf(tasks, memory, context);
+  memory.onResult = (slot) => {
+    wakeSlot(context, memory, slot);
+  };
+  memory.afterTask = (key, hadRun) => {
+    afterTask(context, memory, { key, hadRun });
+  };
+}
+
 function ticks(
   context: LoopContext,
   memory: LoopMemory,
   tasks: Scope<never, object>,
 ): Op<DirectorEnd, StateError> {
   return op<{ errors: StateError }>('loop-ticks')(async (task) => {
-    memory.start = spawnerOf(tasks, memory, context);
-    memory.onResult = (slot) => {
-      wakeSlot(context, memory, slot);
-    };
-    memory.afterTask = (key, hadRun) => {
-      afterTask(context, memory, { key, hadRun });
-    };
     const resume = watchResume(context, memory, tasks);
     let end: DirectorEnd | undefined;
     let inRow = 0;
@@ -329,16 +317,19 @@ export function runDirector(plan: StartPlan, deps: LoopDeps): Op<DirectorEnd, St
     const memory = newMemory();
     memory.startedAt = deps.clock.now();
     const started = await task.use(begin(plan, deps, known.value, memory));
-    const early = await task.use(setup(started.context, memory, started.previous));
-    if (early !== undefined) {
-      endBeats(memory);
-      return early;
-    }
     const ended: { end: DirectorEnd | undefined } = { end: undefined };
     const scoped = await task.use(
       settle(
         scope<Result<DirectorEnd, StateError>, never, object>(
           async (tasks) => {
+            wireTasks(started.context, memory, tasks);
+            const early = await task.use(settle(setup(started.context, memory, started.previous)));
+            if (early.kind !== 'ok') return early;
+            if (early.value !== undefined) {
+              endBeats(memory);
+              ended.end = early.value;
+              return ok(early.value);
+            }
             const finished = await task.use(settle(ticks(started.context, memory, tasks)));
             if (finished.kind === 'ok') ended.end = finished.value;
             return finished;

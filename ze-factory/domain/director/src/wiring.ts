@@ -1,4 +1,5 @@
-import { op } from '@better-effect/kernel';
+import { map } from '@better-effect/core';
+import { op, settle } from '@better-effect/kernel';
 import { endAll, stopNow, applyStop, checkBreakers, drain, readTeamStop } from './stop.ts';
 import { capsReached, mayLiftHold, stopKind } from './stop-policy.ts';
 import { claimForFreeSlots, holdAll, recoverAll, recoveredClaimed } from '@better-effect/zf-claims';
@@ -167,7 +168,8 @@ export function stepsOf(c: WiringContext): Steps {
     sendOrder: (input) => sendOrder(launch, input),
     sendFollowUp: (input) => sendFollowUp(launch, input),
     answerDialog: (input) => answerDialog(launch, input),
-    holdAll: () => holdAll(recover),
+    holdAll: (input) => holdAll(recover, input),
+    refreshBoard: () => map(settle(candidates.source.board(c.deps.clock.now())), () => undefined),
     recoverAll: (input) => recoverAll(recover, input),
     recoverTails: recoverTailsOf(c, finish),
     claimForFreeSlots: (input) => claimForFreeSlots(candidates, input),

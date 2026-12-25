@@ -164,7 +164,13 @@ export interface SelfUpdateMemory {
   moveTo: string | undefined;
 }
 
+export interface ClaimFirstMemory {
+  on: boolean;
+  left: (() => Op<void>) | undefined;
+}
+
 export interface LoopMemory {
+  readonly claimFirst: ClaimFirstMemory;
   readonly wake: Wake;
   readonly slotWakes: Set<string>;
   readonly resultWatches: Map<string, ResultWatch>;
@@ -274,6 +280,7 @@ export const NO_STOP: StopSignal = Object.freeze({
 
 export function newMemory(): LoopMemory {
   return {
+    claimFirst: { on: false, left: undefined },
     wake: newWake(),
     slotWakes: new Set(),
     resultWatches: new Map(),

@@ -52,6 +52,7 @@ import { gateReuseIn } from './cli-config-gate-reuse.ts';
 import { generatorsIn } from './cli-config-generators.ts';
 import { prepareAheadIn } from './cli-config-ahead.ts';
 import { roomPoolIn } from './cli-config-pool.ts';
+import { startIn } from './cli-config-start.ts';
 import { startChecksIn } from './cli-config-start-checks.ts';
 import { flowIn } from './cli-config-flow.ts';
 import { orderSpeedIn } from './cli-config-order-speed.ts';
@@ -271,6 +272,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...prepareAheadIn(root, problems),
     ...roomPoolIn(root, problems),
     ...startChecksIn(root, problems),
+    ...startIn(root, problems),
     ...orderSpeedIn(root, problems),
     ...flowIn(root, problems),
     ...sessionChecksIn(root, problems),

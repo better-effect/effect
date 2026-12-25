@@ -22,6 +22,7 @@ export const START_KEYS: readonly (keyof DirectorConfig)[] = Object.freeze([
   'scratchFolder',
   'selfPaths',
   'sessionChecks',
+  'start',
   'telemetryCheck',
   'trustedLogins',
   'worktreesFolder',

@@ -56,6 +56,20 @@ function tokenRead(input: BoardInput, client: BoardClient): Op<string, PickError
   return mapError(token(), (error) => new PickError({ message: error.message }));
 }
 
+function agedCache(cache: Cache, maxAgeMs: number | undefined): Cache {
+  if (maxAgeMs === undefined) return cache;
+  return {
+    ...cache,
+    remember: (key, maxAge, load, fresh) =>
+      cache.remember(
+        key,
+        maxAge === undefined ? undefined : Math.max(maxAge, maxAgeMs),
+        load,
+        fresh,
+      ),
+  };
+}
+
 export function pickBoardSource(
   input: BoardInput,
   client: BoardClient = GH_BOARD_CLIENT,
@@ -64,14 +78,16 @@ export function pickBoardSource(
   let token: string | undefined;
   let cache: Cache | undefined;
   return {
-    board: (now) =>
+    board: (now, ask) =>
       op<{ errors: GhFailure }>('pick-board')(async (ctx) => {
         const current = token ?? (await ctx.use(tokenRead(input, client)));
         token = current;
         cache ??= client.openCache();
         const open = cache;
         const loaded = await ctx.use(
-          asResult(client.loadBoard(input.repository, now, open, current, trust)),
+          asResult(
+            client.loadBoard(input.repository, now, agedCache(open, ask?.maxAgeMs), current, trust),
+          ),
         );
         if (loaded.kind === 'defect' || loaded.kind === 'aborted') return panic(causeOf(loaded));
         if (loaded.kind === 'failure') {

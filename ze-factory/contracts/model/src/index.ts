@@ -71,6 +71,8 @@ export {
   POOL_EVERY_MIN,
 } from './room-pool-config.ts';
 export type { RoomPoolConfig } from './room-pool-config.ts';
+export { DEFAULT_START } from './start-config.ts';
+export type { StartConfig } from './start-config.ts';
 export type {
   BaseFollowConfig,
   SelfUpdateStop,
