@@ -66,6 +66,7 @@ export interface EffectDeps {
   readonly proof?: (() => OwnerProof | undefined) | undefined;
   readonly standing?: (() => OwnerStanding | undefined) | undefined;
   readonly scratchBases?: (run: RunRecord) => Op<readonly string[]>;
+  readonly checkAsker?: boolean;
 }
 export type PushPlan =
   | { readonly kind: 'gated'; readonly sha: string }

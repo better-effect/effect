@@ -60,6 +60,7 @@ export interface DecideConfig {
   readonly excludedModels: readonly string[];
   readonly questionsToQuorum: boolean;
   readonly unstaffedMinutes?: number;
+  readonly checkAsker?: boolean;
 }
 export const DEFAULT_DECIDE: DecideConfig = Object.freeze({
   excludedModels: Object.freeze([]),

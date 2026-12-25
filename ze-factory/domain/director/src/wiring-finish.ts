@@ -175,6 +175,7 @@ export function finishDepsOf(
     ...(c.plan.config.generators === undefined ? {} : { generators: c.plan.config.generators }),
     mainClone: c.plan.mainClone,
     questionsToQuorum: c.plan.config.decide.questionsToQuorum,
+    checkAsker: c.plan.config.decide.checkAsker === true,
     worktreesFolder: c.plan.config.worktreesFolder,
     privateDirOf: (runID) => privateDirOf(c, runID),
     cooldownMs: limits.itemCooldown,
