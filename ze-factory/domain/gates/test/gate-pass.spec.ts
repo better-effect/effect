@@ -85,10 +85,16 @@ describe('gate pass: unit tests generated from this BDD description: Given the p
       expect(passConfigOf(name, input)).toBeUndefined();
     }
     const room = { ...input, commands: { ...commands, cleanRoom: ['node', 'clean-room'] } };
-    const inRun = passConfigOf('clean-room', { ...room, cleanRoom: { clone: 'c1', runID: 'r1' } });
+    const inRun = passConfigOf('clean-room', {
+      ...room,
+      cleanRoom: { clone: 'c1', upstream: 'u1', runID: 'r1' },
+    });
     expect(inRun).toBeDefined();
     expect(
-      passConfigOf('clean-room', { ...room, cleanRoom: { clone: 'c1', runID: 'r2' } }),
+      passConfigOf('clean-room', {
+        ...room,
+        cleanRoom: { clone: 'c1', upstream: 'u1', runID: 'r2' },
+      }),
     ).not.toBe(inRun);
     expect(Object.keys(GATE_COMMANDS).toSorted()).toStrictEqual([
       'api-report',

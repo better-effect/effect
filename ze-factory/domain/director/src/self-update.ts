@@ -5,6 +5,7 @@ import type { DirectorState, StartPlan, StateError } from '@better-effect/zf-mod
 import { holdsOf, updateHolds } from '@better-effect/zf-state';
 import type { BaseStand } from '@better-effect/zf-worktrees';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
+import { dropReload, noteReload, reloadTakes } from './reload-rules.ts';
 import type { StopSignal } from './steps.ts';
 import { wakeTick } from './stop-seams.ts';
 
@@ -150,6 +151,12 @@ function noteForResume(context: LoopContext, memory: LoopMemory, stand: BaseStan
 
 export function noteSelfUpdate(context: LoopContext, memory: LoopMemory, stand: BaseStand): void {
   if (!followsBase(context.plan)) return;
+  const newer = reloadTakes(context, memory, stand);
+  if (newer !== undefined) {
+    if (stand.dirty.length === 0) noteReload(context, memory, newer);
+    return;
+  }
+  dropReload(memory);
   if (context.plan.config.base.selfUpdateStop === 'resume') noteForResume(context, memory, stand);
   else if (wanted(context, memory, stand)) launch(context, memory, stand);
 }
