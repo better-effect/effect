@@ -7,6 +7,7 @@ import type { StateError, SlotRecord, FollowUp, RunRecord } from '@better-effect
 import { timed } from './finish-common.ts';
 import { begunOf, dropPending, markSending, savePending } from './follow-pending.ts';
 import { followOf, keepFollow } from './loop-follow.ts';
+import { startCauseOf } from './finish-infra.ts';
 import { settleFinishWait } from './finish-retry.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { madeOf, noteBase, standHealed } from './loop-base.ts';
@@ -362,7 +363,9 @@ function afterPrepare(
           finishSlot(context, memory, slot, {
             from: 'release',
             outcome: 'failed',
-            cause: outcome.cause,
+            cause:
+              startCauseOf(context.plan.config.faults, outcome.cause, outcome.detail) ??
+              outcome.cause,
           }),
         );
         return;
@@ -425,7 +428,10 @@ function baseThenOrder(
     const base = await task.use(timedStep(memory, slot, 'base', standHealed(context, memory)));
     if (base.kind === 'defect' || base.kind === 'aborted') return panic(causeOf(base));
     if (base.kind === 'failure') {
-      const cause = `base-unavailable: ${base.error.message}`.slice(0, MAX_CAUSE);
+      const { message } = base.error;
+      const cause =
+        startCauseOf(context.plan.config.faults, 'base-unavailable', message) ??
+        `base-unavailable: ${message}`.slice(0, MAX_CAUSE);
       return { kind: 'no-base', cause };
     }
     await task.use(noteBase(context, memory, base.value));

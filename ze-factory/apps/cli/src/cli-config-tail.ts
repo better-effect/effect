@@ -1,5 +1,4 @@
 import { isBoolean, isRecord } from '@better-effect/kernel/guards';
-import { DEFAULT_FINISH_TAIL } from '@better-effect/zf-model';
 import type { FinishTailConfig } from '@better-effect/zf-model';
 
 export function finishTailIn(
@@ -12,11 +11,15 @@ export function finishTailIn(
     problems.push('finishTail');
     return {};
   }
-  if (!Object.hasOwn(section, 'detach')) return { finishTail: DEFAULT_FINISH_TAIL };
-  const detach = section['detach'];
-  if (!isBoolean(detach)) {
-    problems.push('finishTail.detach');
-    return {};
-  }
-  return { finishTail: { detach } };
+  const flagOf = (key: string): boolean | undefined => {
+    if (!Object.hasOwn(section, key)) return false;
+    const flag = section[key];
+    if (isBoolean(flag)) return flag;
+    problems.push(`finishTail.${key}`);
+    return undefined;
+  };
+  const detach = flagOf('detach');
+  const scratches = flagOf('scratches');
+  if (detach === undefined || scratches === undefined) return {};
+  return { finishTail: { detach, ...(scratches ? { scratches } : {}) } };
 }
