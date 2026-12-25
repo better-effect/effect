@@ -347,6 +347,28 @@ describe('plan-readers', () => {
           'packages/tools/plan-readers/tsconfig.lib.json',
         ],
       ],
+      ['packages/core/src/provide.ts:12', ['packages/core/src/provide.ts']],
+      [
+        'packages/core/src/provide.ts:12-20, all.ts:3 (edit)',
+        ['packages/core/src/provide.ts', 'packages/core/src/all.ts'],
+      ],
+      [
+        'packages/core/src/provide.ts (edit), packages/core/src/all.ts (edit)',
+        ['packages/core/src/provide.ts', 'packages/core/src/all.ts'],
+      ],
+      [
+        'packages/core/src/provide.ts (edit (small)), packages/core/src/all.ts',
+        ['packages/core/src/provide.ts', 'packages/core/src/all.ts'],
+      ],
+      [
+        'packages/a/{src,test}/{one,two}.ts',
+        [
+          'packages/a/src/one.ts',
+          'packages/a/src/two.ts',
+          'packages/a/test/one.ts',
+          'packages/a/test/two.ts',
+        ],
+      ],
     ];
     for (const [heading, expected] of rows) {
       const plan = parsePlan(planText([heading]), tracked);
@@ -355,13 +377,15 @@ describe('plan-readers', () => {
     }
   });
 
-  it('[PLR-14] a heading in words is ignored, and an open group is unparsed and exits 1', async () => {
+  it('[PLR-14] a heading in words is ignored, an open group is unparsed and exits 1, and a fifth group in one path is unparsed', async () => {
     const ignored = parsePlan(planText(['RED', 'Readers', 'The plan in words']), new Set());
     expect(ignored.listed).toEqual([]);
     expect(ignored.unparsed).toEqual([]);
     const open = 'packages/a/src/{one.ts, two.ts';
     const plan = parsePlan(planText([open]), new Set());
     expect(plan.unparsed).toEqual([open]);
+    const deep = 'packages/a/{a,b}/{a,b}/{a,b}/{a,b}/{a,b}.ts';
+    expect(parsePlan(planText([deep]), new Set()).unparsed).toEqual([deep]);
     const root = repository(baseFiles());
     const outcome = await outcomeOf(['--plan', planFile(planText([open]))], root);
     expect(outcome.code).toBe(1);
@@ -381,12 +405,16 @@ describe('plan-readers', () => {
       '- `packages/a/test/three.spec.ts`',
       '- packages/a/test/four.spec.ts',
       '- packages/a/test/glob/*.spec.ts: all of them stay green',
+      '- `packages/a/test/five.spec.ts:12`: stays green — reads alpha only',
+      '- packages/a/test/six.spec.ts:3-9: keeps passing',
       '',
     ].join('\n');
     const plan = parsePlan(text, new Set());
     expect(plan.staysGreen.toSorted()).toEqual([
+      'packages/a/test/five.spec.ts',
       'packages/a/test/glob/*.spec.ts',
       'packages/a/test/one.spec.ts',
+      'packages/a/test/six.spec.ts',
       'packages/a/test/two.spec.ts',
     ]);
   });
@@ -562,5 +590,18 @@ describe('plan-readers', () => {
         scripts: ['packages/a/scripts/three.ts'],
       },
     ]);
+  });
+
+  it('[PLR-21] a line suffix on a heading or a file line gives the report of the plain path', async () => {
+    const root = repository(baseFiles());
+    const plain = await outcomeOf(['--plan', planFile(planText([CHANGED]))], root);
+    expect(plain.code).toBe(1);
+    expect(mentions(plain, DIRECT_SPEC)).toBe(true);
+    for (const suffix of [':12', ':12-20']) {
+      const heading = planText([`${CHANGED}${suffix}`]);
+      const fileLine = `${planText([])}\n- [ ] \`${CHANGED}${suffix}\`\n`;
+      expect(await outcomeOf(['--plan', planFile(heading)], root)).toEqual(plain);
+      expect(await outcomeOf(['--plan', planFile(fileLine)], root)).toEqual(plain);
+    }
   });
 });
