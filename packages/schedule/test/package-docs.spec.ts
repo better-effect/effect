@@ -13,8 +13,8 @@ describe('schedule package docs', () => {
         encoding: 'utf8',
         timeout: 120_000,
       });
-      const packed = JSON.parse(output) as { files: Array<{ path: string }> }[];
-      const paths = packed.flatMap((item) => item.files.map((file) => file.path));
+      const packed = JSON.parse(output) as { files: Array<{ path: string }> };
+      const paths = packed.files.map((file) => file.path);
       const pages = [
         'docs/DEFAULT_EXPONENTIAL_FACTOR.md',
         'docs/DEFAULT_EXPONENTIAL_MAX_DELAY.md',
