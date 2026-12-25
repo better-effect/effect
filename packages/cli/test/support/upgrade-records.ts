@@ -1,11 +1,8 @@
 import { unreachable } from '@better-effect/core';
 import type { UpgradeRecord } from '../../src/upgrade.ts';
 import type { FakeWorld } from './fake-ports.ts';
+import { isRecord } from './json-read.ts';
 import { CWD } from './upgrade-fakes.ts';
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 export function fieldOf(value: unknown, key: string): unknown {
   return isRecord(value) ? Reflect.get(value, key) : undefined;
