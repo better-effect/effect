@@ -92,8 +92,25 @@ export interface Health {
   readonly medianQueueMs: number | undefined;
   readonly claimToHandOffMs: number | undefined;
 }
+export interface FlowHour extends Span {
+  readonly opened: number;
+  readonly merged: number;
+  readonly openPrs: number | undefined;
+  readonly newWork: number;
+  readonly missed: number;
+}
+export interface PrFlow {
+  readonly hours: readonly FlowHour[];
+  readonly newest: ReportEvent | undefined;
+}
 export interface Anomaly {
-  readonly kind: 'long-run' | 'same-failure' | 'gate-twice' | 'free-slot' | 'decide-unstaffed';
+  readonly kind:
+    | 'new-work-first'
+    | 'long-run'
+    | 'same-failure'
+    | 'gate-twice'
+    | 'free-slot'
+    | 'decide-unstaffed';
   readonly text: string;
 }
 export interface Activity {
@@ -105,5 +122,6 @@ export interface Activity {
   readonly director: DirectorPart;
   readonly stalls: readonly StallRow[];
   readonly health: Health;
+  readonly prFlow: PrFlow;
   readonly anomalies: readonly Anomaly[];
 }

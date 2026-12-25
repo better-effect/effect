@@ -66,6 +66,7 @@
   },
   "flow": { "maxOpenPrs": 0, "softOpenPrs": 0, "planBuffer": 0 },
   "stall": { "afterMinutes": 10, "maxRuns": 2 },
+  "prLines": { "everyMinutes": 15 },
   "jobTasks": {
     "sweep": "ai-sdlc/tasks/run-a-sweep.md",
     "watch": "ai-sdlc/tasks/watch-the-team.md",

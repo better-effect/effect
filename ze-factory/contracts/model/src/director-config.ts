@@ -5,6 +5,7 @@ import type { StartChecksConfig } from './start-checks-config.ts';
 import type { GhBudgetConfig } from './gh-budget-config.ts';
 import type { FlowConfig } from './flow-config.ts';
 import type { StallConfig } from './stall-config.ts';
+import type { PrLinesConfig } from './pr-lines-config.ts';
 import type { GithubConfig } from './github-config.ts';
 import { TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
@@ -289,6 +290,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly orderSpeed?: OrderSpeedConfig;
   readonly flow?: FlowConfig;
   readonly stall?: StallConfig;
+  readonly prLines?: PrLinesConfig;
   readonly sessionChecks?: SessionChecksConfig;
   readonly trustedLogins: readonly string[];
   readonly preflight: Command;

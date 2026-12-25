@@ -130,6 +130,8 @@ export { DEFAULT_FLOW } from './flow-config.ts';
 export type { FlowConfig } from './flow-config.ts';
 export { DEFAULT_STALL } from './stall-config.ts';
 export type { StallConfig } from './stall-config.ts';
+export { DEFAULT_PR_LINES } from './pr-lines-config.ts';
+export type { PrLinesConfig } from './pr-lines-config.ts';
 export { DEFAULT_ORDER_SPEED } from './order-speed-config.ts';
 export type { OrderSpeedConfig } from './order-speed-config.ts';
 export { CREATES_MIN, DEFAULT_GH_BUDGET } from './gh-budget-config.ts';

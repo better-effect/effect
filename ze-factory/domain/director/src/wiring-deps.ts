@@ -193,10 +193,12 @@ export function recoverPortsOf(c: WiringContext, session: SessionDeps): RecoverP
 function flowPortsOf({
   flow,
   stall,
-}: WiringContext['plan']['config']): Pick<CandidatePorts, 'flow' | 'stall'> {
+  prLines,
+}: WiringContext['plan']['config']): Pick<CandidatePorts, 'flow' | 'stall' | 'prLines'> {
   return {
     ...(flow === undefined ? {} : { flow }),
     ...(stall === undefined ? {} : { stall }),
+    ...(prLines === undefined ? {} : { prLines }),
   };
 }
 

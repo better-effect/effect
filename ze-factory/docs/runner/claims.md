@@ -187,6 +187,21 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 - `roots` holds the 10 issues that hold back the most issues with an open PR, over all links of the blocker chain. An issue with a cause of its own ends the chain. `holds` is the count, and it includes the issue itself when it has an open PR.
 - To end a stall, start with the first root: give a `no-stage` issue its stage, answer an `open-decision` or a `wait-owner`, and look for a slot that can take an `in-stage` issue.
 
+## The lines with an open PR
+
+- An open PR grows old when no slot can take its line, and new work then opens more PRs. The key `prLines.everyMinutes` turns on two events that show this. The default 0 writes none of them. The repo file sets 15. The code is `ze-factory/domain/claims/src/pr-lines.ts`.
+- `pr-lines` comes after a pick that read the board and had a free slot, at most once in that time. It reads each issue with an open PR once for all worker slots of the team. The reads use the cache of the pick.
+  - `openPrs` counts every open PR of the board. `lines` counts the issues with an open PR. `noLine` counts the open PRs with no open issue on the board, and `noLinePrs` names them. A person closes such a PR or links it.
+  - `free` and `freeIssues` are the lines that a slot of the team may take, also a slot that is busy now.
+  - `reasons` counts why each other line waits, with the words of the pick tool or the text of its gap.
+  - `gaps` counts the lines that no slot can take until a person acts. `gapIssues` names the first 20 with the stage and one of these texts:
+    - `no slot lists the stage`: add the stage to a line of the team.
+    - `no slot of another vendor`: add a reviewer of another vendor.
+    - `the verdict did not move the stage`: a review asked for changes and its label swap was lost. No repair row covers this, so a person moves the label to the author stage.
+    - `an author marker names no worker`: an old marker has no worker id, so the runner cannot tell who may review. A person adds the worker id to that comment.
+  - `merged` counts the PRs that left the board since the last event and that GitHub calls merged. It costs one read for each PR that left. A restart of the runner starts this count again, so merges during a restart are not in it.
+- `new-work-started` comes when a slot claims a plan, a plan review or a red with no PR. `missed` counts the lines with a PR behind the claimed line that the slot could take. It must be 0, because the pick order puts each line with a PR first. `unblocks` is true when the claimed issue is an open blocker of a line with a PR. `reasons` says why the pick tool did not list the other lines with a PR for this slot: `Stage outside worker profile` means that only another profile can take them.
+
 ## WIP limits: an invalid limit
 
 - The runner names an invalid limit in the trace note of the run, as a `stop` line on the limits file. A person fixes the line.

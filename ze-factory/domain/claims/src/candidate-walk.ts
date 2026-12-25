@@ -270,7 +270,7 @@ function rememberLasting(
   rememberRefusal(ports.memory, asked);
 }
 
-function quickSkip(
+export function quickSkip(
   ports: CandidatePorts,
   shared: Shared,
   slot: SlotRecord,

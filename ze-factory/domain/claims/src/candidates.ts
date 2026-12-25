@@ -12,6 +12,7 @@ import { seatRoomOf } from './seat-room.ts';
 import { flowStateOf } from './flow-cap.ts';
 import { noteDecideGap } from './decide-gap.ts';
 import { noteStall, watchRuns } from './flow-stall.ts';
+import { notePrLines } from './pr-lines.ts';
 import { serveSlot, setPickTime } from './serve-slot.ts';
 import type { Shared } from './candidate-walk.ts';
 import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
@@ -242,6 +243,7 @@ function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateE
       ports.memory.rebuild.at = input.now;
       watchRuns(ports, input.now);
       noteStall(ports, shared);
+      await ctx.use(notePrLines(ports, shared));
       await ctx.use(
         tick.claimed.length === 0
           ? rebuildStageViews(ports, shared.board)

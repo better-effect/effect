@@ -1,4 +1,5 @@
 import type { Activity, Health, RunRow, StallRow } from './activity-types.ts';
+import { prFlowLines } from './pr-flow-render.ts';
 import { PARTS } from './run-split.ts';
 import type { Part } from './run-split.ts';
 import { sumOf } from './stats.ts';
@@ -142,6 +143,9 @@ export function renderActivity(activity: Activity): readonly string[] {
     '',
     'Health',
     ...healthLines(activity.health),
+    '',
+    'Open PRs',
+    ...prFlowLines(activity.prFlow),
     '',
     'Anomalies',
     ...(activity.anomalies.length === 0
