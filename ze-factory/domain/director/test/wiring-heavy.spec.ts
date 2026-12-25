@@ -9,6 +9,8 @@ import {
   HOME_VARIABLE,
   StateError,
   freshTiming,
+  homeOf,
+  privateRootOf,
   serialLock,
   valueOp,
 } from '@better-effect/zf-model';
@@ -42,6 +44,7 @@ const OTHER_SLOT = 'mbp-worker-2';
 const OTHER_ISSUE = 77;
 const HOLD_MS = 15;
 const ANY_NUMBER: unknown = expect.any(Number);
+const ANY_TEXT: unknown = expect.any(String);
 const ISO = '2026-12-18T10:00:00Z';
 const BASE = { mainSha: 'abc', dirty: [], newerSelf: false };
 
@@ -121,7 +124,7 @@ function prepareExec(c: WiringContext, slot: string, issue: number, signal = { a
   }).exec;
 }
 
-describe('wiring-heavy: unit tests generated from this BDD description: Given a wiring context with a heavy queue of width 1, When the prepare context and the request context build their exec, Then a pnpm command of a prepare step or a plan measure waits in the queue as kind prepare for the slot and the issue of the run, a git command never waits, a waiting command of an aborted run is dropped with the heavy queue error, two slots never run two heavy commands at once, the loop builds the queue from the config with the lanes of the caller and the host pid, and a lane that cannot be used lets the command run', () => {
+describe('wiring-heavy: unit tests generated from this BDD description: Given a wiring context with a heavy queue of width 1, When the prepare context and the request context build their exec, Then a pnpm command of a prepare step waits in the queue as kind prepare and one that a model asked for as kind request, for the slot and the issue of the run, a git command never waits, a waiting command of an aborted run is dropped with the heavy queue error, two slots never run two heavy commands at once, the loop builds the queue from the config with the lanes of the caller and the host pid, and a lane that cannot be used lets the command run', () => {
   it('[ADWH-01] a pnpm command of the prepare context is queued as a prepare job of its slot and issue, and a git command is not queued (valid)', async () => {
     const { c, base, exec: calls } = contextOf();
     const exec = prepareExec(c, SAMPLE_SLOT, SAMPLE_ISSUE);
@@ -133,15 +136,34 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
       [
         SAMPLE_SLOT,
         'heavy-queued',
-        { kind: 'prepare', label: 'prepare-1.log', issue: SAMPLE_ISSUE, ahead: 0 },
+        {
+          job: ANY_TEXT,
+          group: 'short',
+          kind: 'prepare',
+          label: 'prepare-1.log',
+          issue: SAMPLE_ISSUE,
+          ahead: 0,
+        },
       ],
-      [SAMPLE_SLOT, 'heavy-started', { waitMs: ANY_NUMBER, lane: 0 }],
+      [
+        SAMPLE_SLOT,
+        'heavy-started',
+        {
+          job: ANY_TEXT,
+          kind: 'prepare',
+          group: 'short',
+          label: 'prepare-1.log',
+          waitMs: ANY_NUMBER,
+          lane: 0,
+          passed: 0,
+        },
+      ],
       [SAMPLE_SLOT, 'heavy-ended', expect.objectContaining({ result: 'ok', kind: 'prepare' })],
     ]);
     expect(calls.calls.map((call) => call.command)).toStrictEqual(['pnpm', 'git']);
   });
 
-  it('[ADWH-02] a pnpm command of the request context is queued as a prepare job with the issue of the run of the slot, and issue 0 when the slot holds no run (valid, exceptional)', async () => {
+  it('[ADWH-02] a pnpm command of the request context is queued as a request job with the issue of the run of the slot, and issue 0 when the slot holds no run (valid, exceptional)', async () => {
     const { c, base } = contextOf();
     const input: ExecInput = { command: 'pnpm', args: ['nx', 'show'], timeout: 1000 };
     await run(requestContextOf(c, OTHER_SLOT, { aborted: false }).exec(input));
@@ -150,8 +172,8 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
     expect(
       queued.map((event) => [event.slot, event.detail?.['kind'], event.detail?.['issue']]),
     ).toStrictEqual([
-      [OTHER_SLOT, 'prepare', OTHER_ISSUE],
-      ['nobody', 'prepare', 0],
+      [OTHER_SLOT, 'request', OTHER_ISSUE],
+      ['nobody', 'request', 0],
     ]);
   });
 
@@ -161,6 +183,21 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
     await run(requestContextOf(c, OTHER_SLOT, { aborted: false }).exec(input));
     await run(prepareExec(c, SAMPLE_SLOT, SAMPLE_ISSUE)(input));
     expect(calls.calls.map((call) => call.follows)).toStrictEqual([true, undefined]);
+  });
+
+  it('[RSM-62] the prepare context and the request context name the private folder of the run under the home folder, and a slot with no run names none (valid, invalid)', () => {
+    const { c } = contextOf();
+    const claimed = sampleClaimed({ slot: SAMPLE_SLOT, issue: SAMPLE_ISSUE });
+    const root = privateRootOf(homeOf(c.deps.env, c.deps.host.userHome));
+    const signal = { aborted: false };
+    expect(prepareContextOf(c, { claimed, base: BASE, signal }).privateDir).toBe(
+      `${root}/${claimed.runId}`,
+    );
+    const other = c.cell.get().slots.find((slot) => slot.slot === OTHER_SLOT)?.run;
+    expect(requestContextOf(c, OTHER_SLOT, signal).privateDir).toBe(
+      `${root}/${other?.runId ?? ''}`,
+    );
+    expect(requestContextOf(c, 'nobody', signal).privateDir).toBeUndefined();
   });
 
   it('[ADWH-03] with width 1 two slots that prepare together never run two heavy commands at once (valid)', async () => {
@@ -345,6 +382,23 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
       holders.map((holder) => [holder.pid, holder.home, holder.slot, holder.issue]),
     ).toStrictEqual([[base.deps.host.pid, '/runner-home', 'one', 5]]);
   });
+  it('[ADWH-15] a prepareWidth above 0 asks the caller for prepare lanes of that width, and a width of 0 or no key asks for none (valid, invalid)', () => {
+    const base = testDeps();
+    const groupsOf = (patch: { readonly prepareWidth?: number }): readonly string[] => {
+      const asked: string[] = [];
+      const lanes = (width: number, group: LaneGroup): HeavyLanes => {
+        asked.push(`${group} ${String(width)}`);
+        return memoryLanes(width);
+      };
+      const heavy = { ...base.plan.config.heavyQueue, width: 2, shortWidth: 4, ...patch };
+      heavyQueueOf({ ...base.plan.config, heavyQueue: heavy }, { ...base.deps, lanes });
+      return asked;
+    };
+    expect(groupsOf({ prepareWidth: 3 })).toStrictEqual(['long 2', 'short 4', 'prepare 3']);
+    expect(groupsOf({ prepareWidth: 0 })).toStrictEqual(['long 2', 'short 4']);
+    expect(groupsOf({})).toStrictEqual(['long 2', 'short 4']);
+  });
+
   it('[ADWH-09] the queue of the loop gives the gates of the config list their own lane group: a prepare job and a short gate start beside a running preflight at once (valid)', async () => {
     const base = testDeps();
     const config = {
@@ -459,7 +513,11 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
       await clock.advance(0);
       const events = log.events
         .filter((event) => event.event === 'heavy-held')
-        .map((event) => event.detail);
+        .map(({ detail }) => ({
+          label: detail?.['label'],
+          why: detail?.['why'],
+          load: detail?.['load'],
+        }));
       release.resolve(null);
       await clock.advance(5_000);
       await Promise.all([first, second]);

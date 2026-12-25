@@ -1,9 +1,10 @@
 import { OWN_HINT, URGENT_PRIORITIES } from '@better-effect/tools-pick';
-import type { Board, Pick } from '@better-effect/tools-pick';
+import type { Board, HeldLimits, Pick } from '@better-effect/tools-pick';
 import type { Agent } from '@better-effect/zf-session-host-contract';
 import { skipOf, skipWhyOf } from '@better-effect/zf-model';
 import type { Cooldown, FailureWindow } from '@better-effect/zf-model';
 import type { DirectorState, Skip, SlotRecord } from '@better-effect/zf-model';
+import { limitOf } from '@better-effect/zf-process-rules';
 import type { LimitRead } from '@better-effect/zf-process-rules';
 import { slotHeld } from './candidate-holds.ts';
 
@@ -47,6 +48,14 @@ export interface Wip {
   readonly 'wip-code': LimitRead;
 }
 
+function heldLimitOf(limit: LimitRead): number {
+  return limit.kind === 'invalid' ? 0 : limit.value;
+}
+
+export function heldLimitsOf(wip: Wip): HeldLimits {
+  return { plan: heldLimitOf(wip['wip-plan']), code: heldLimitOf(wip['wip-code']) };
+}
+
 function countIn(board: Board, stages: readonly string[]): number {
   return board.issues.filter((issue) => {
     if (issue.labels.some((label) => NOT_COUNTED.includes(label))) return false;
@@ -81,18 +90,27 @@ export function missingFirst(picks: readonly Pick[], first: readonly number[]): 
   return first.filter((number) => !picks.some((pick) => pick.number === number));
 }
 
-function movedLabel(cooldown: Cooldown, line: Pick): boolean {
+export interface StageLine {
+  readonly number: number;
+  readonly state: string;
+}
+
+function movedLabel(cooldown: Cooldown, line: StageLine): boolean {
   return cooldown.stage !== undefined && cooldown.stage !== line.state;
 }
 
-function afterMove(cooldown: Cooldown, line: Pick): Cooldown {
+function afterMove(cooldown: Cooldown, line: StageLine): Cooldown {
   const model = movedLabel(cooldown, line) ? { ...cooldown, failures: 0 } : cooldown;
   const { director, ...rest } = model;
   const moved = director?.stage !== undefined && director.stage !== line.state;
   return moved ? rest : model;
 }
 
-function cooldownSkip(line: Pick, state: DirectorState, window: FailureWindow): Skip | undefined {
+export function cooldownSkip(
+  line: StageLine,
+  state: DirectorState,
+  window: FailureWindow,
+): Skip | undefined {
   const cooldown = state.cooldowns.find((each) => each.issue === line.number);
   if (cooldown === undefined) return undefined;
   const why =
@@ -120,6 +138,17 @@ function listSkip(line: Pick, slot: SlotRecord, state: DirectorState): Skip | un
     : undefined;
 }
 
+export function samePullSkip(line: Pick, state: DirectorState): Skip | undefined {
+  const holder = state.slots.find(
+    (other) => line.pull !== undefined && other.run?.pull === line.pull,
+  );
+  return holder === undefined
+    ? undefined
+    : skipOf('live-claim', `PR #${String(line.pull)} is held by a run of ${holder.slot}`);
+}
+
+export const RESERVED = 'checked by another slot in this tick';
+
 export function cheapSkip(
   line: Pick,
   slot: SlotRecord,
@@ -128,7 +157,7 @@ export function cheapSkip(
   window: FailureWindow,
 ): Skip | undefined {
   if (reserved.has(line.number)) {
-    return skipOf('live-claim', 'checked by another slot in this tick');
+    return skipOf('live-claim', RESERVED);
   }
   return listSkip(line, slot, state) ?? cooldownSkip(line, state, window) ?? prsSkip(line, state);
 }
@@ -154,4 +183,8 @@ export function isFree(
   const perSlot = input.once ? 1 : state.caps.maxItemsPerSlot;
   if (perSlot !== null && slot.runsDone >= perSlot) return false;
   return state.caps.maxItems === null || state.counters.runs < state.caps.maxItems;
+}
+
+export function wipOf(text: string): Wip {
+  return { 'wip-plan': limitOf(text, 'wip-plan'), 'wip-code': limitOf(text, 'wip-code') };
 }

@@ -30,7 +30,7 @@ async function valueOf<A, E>(operation: Op<A, E>): Promise<A> {
   return result.kind === 'ok' ? result.value : panic(new Error(`op ended as ${result.kind}`));
 }
 
-async function rigOf(git: GitSeed = {}) {
+async function rigOf(git: GitSeed = {}, withRoom = true) {
   const record = sampleSlot({ role: 'sweep', phase: 'running', run: RUN });
   const base = testDeps({ state: sampleState({ slots: [record] }), git });
   const c: WiringContext = {
@@ -46,8 +46,10 @@ async function rigOf(git: GitSeed = {}) {
     memory: newMemory(),
     commonDir: COMMON_DIR,
   };
-  await valueOf(base.git.addWorktree({ kind: 'detached', path: ROOM, commitish: 'origin/main' }));
-  await valueOf(base.git.markWorktree(ROOM, RUN.runId, instanceOf(c)));
+  if (withRoom) {
+    await valueOf(base.git.addWorktree({ kind: 'detached', path: ROOM, commitish: 'origin/main' }));
+    await valueOf(base.git.markWorktree(ROOM, RUN.runId, instanceOf(c)));
+  }
   const steps = stepsOf(c);
   const session = sessionDepsOf(c, new Set<string>());
   const ports = jobPortsOf(c, {
@@ -63,7 +65,7 @@ function removals(base: Awaited<ReturnType<typeof rigOf>>['base']): readonly unk
   return base.git.calls.filter((call) => call.method === 'removeWorktree').map((call) => call.args);
 }
 
-describe('wiring jobs: unit tests generated from this BDD description: Given a job slot with a run and the room of that run, When the clear port of the job runs, Then the harness is ended first and the clean room of the run is removed with a plain remove, a room that holds changes stays and the log names the path and the reason in room-kept, and a harness that does not end keeps the room and the log names that reason (ADJE-01)', () => {
+describe('wiring jobs: unit tests generated from this BDD description: Given a job slot with a run and the room of that run, When the clear port of the job runs, Then the harness is ended first and the clean room of the run is removed with a plain remove, a room that holds changes stays and the log names the path and the reason in room-kept, a harness that does not end keeps the room and the log names that reason, and a run that never made a room logs no kept room (ADJE-01 to ADJE-04)', () => {
   it('[ADJE-01] an ended session and a clean room: the room is removed and nothing is logged as kept (valid)', async () => {
     const { base, ports } = await rigOf();
     expect(await valueOf(ports.clear(SAMPLE_SLOT, 'Job order'))).toBe('ended');
@@ -99,5 +101,12 @@ describe('wiring jobs: unit tests generated from this BDD description: Given a j
       event: 'room-kept',
       detail: { path: ROOM, reason: 'the harness did not end: needs-person' },
     });
+  });
+
+  it('[ADJE-04] a job whose pass ended before its room was made removes nothing and logs no kept room (exceptional)', async () => {
+    const { base, ports } = await rigOf({}, false);
+    expect(await valueOf(ports.clear(SAMPLE_SLOT, 'Job order'))).toBe('ended');
+    expect(removals(base)).toStrictEqual([]);
+    expect(base.log.events.some((event) => event.event === 'room-kept')).toBe(false);
   });
 });

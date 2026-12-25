@@ -83,6 +83,7 @@ export interface PrepareContext extends OrderTuning {
   readonly now: () => number;
   readonly leaseUntil?: () => string | undefined;
   readonly mergedOpenGraceMs?: number;
+  readonly privateDir?: string | undefined;
   readonly record: (patch: { readonly worktree: WorktreeRecord }) => Op<void, StateError>;
   readonly adopt?: (ask: AdoptAsk) => Op<AheadTaken, StateError>;
 }

@@ -248,6 +248,9 @@ catalogs:
     pako:
       specifier: 2.1.0
       version: 2.1.0
+    smol-toml:
+      specifier: 1.9.1
+      version: 1.9.1
     typescript:
       specifier: 5.9.3
       version: 5.9.3
@@ -549,6 +552,16 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
+    devDependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@better-effect/tools-repo-checks':
+        specifier: workspace:*
+        version: link:../repo-checks
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
 
   packages/tools/check-boundaries:
     dependencies:
@@ -1172,6 +1185,9 @@ importers:
       '@better-effect/zf-ports':
         specifier: workspace:*
         version: link:../ports
+      smol-toml:
+        specifier: 'catalog:'
+        version: 1.9.1
 
   ze-factory/contracts/model:
     dependencies:

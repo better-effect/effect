@@ -2,7 +2,7 @@ import { ok, op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { TrackerError } from '@better-effect/zf-model';
 import type { HeldItems, TrackerMethods, TrackerPort } from '@better-effect/zf-ports';
-import { allShelves, callShelves, learnIDs, readsOf } from './tracker-share-read.ts';
+import { allShelves, callShelves, keptOf, learnIDs, readsOf } from './tracker-share-read.ts';
 import type { Ages, State } from './tracker-share-read.ts';
 import { PACING_KEYS, PASS_KEYS, READ_KEYS, dropOf, shelfOf } from './tracker-shelf.ts';
 import type { Drop } from './tracker-shelf.ts';
@@ -128,19 +128,36 @@ function stateOf(options: ShareOptions): State {
   };
 }
 
+function unsharedOf(port: TrackerPort): Pick<TrackerPort, 'pausedUntil' | 'pauseUntil' | 'ciRuns'> {
+  const { pausedUntil, pauseUntil, ciRuns } = port;
+  return {
+    ...(pausedUntil === undefined ? {} : { pausedUntil }),
+    ...(pauseUntil === undefined ? {} : { pauseUntil }),
+    ...(ciRuns === undefined ? {} : { ciRuns }),
+  };
+}
+
 export function shareTracker(port: TrackerPort, options: ShareOptions): TrackerShare {
   const state = stateOf(options);
-  const { may, first = port, budget, heldItems, flush } = port;
+  const { may, first = port, budget, laneReport, heldItems, flush } = port;
   const shareMs = options.shareMs;
   const heldMs = options.heldEveryMs ?? 0;
+  const heldAges: Ages = { call: shareMs, held: heldMs };
+  const heldAt = (n: number): number | undefined => {
+    const { comments: shelf, heldComments: held } = state.shelves;
+    return keptOf(state, { shelf, held, key: `${String(n)}|` }, heldAges)?.at;
+  };
   const wrapped: TrackerPort = {
     ...viewOver(state, port, NO_AGES),
     shared: viewOver(state, port, { call: shareMs, held: Math.min(shareMs, heldMs) }),
-    held: viewOver(state, first, { call: shareMs, held: heldMs }),
+    held: viewOver(state, first, heldAges),
+    heldAt,
     ...(may === undefined ? {} : { may: viewOver(state, may, NO_AGES) }),
     ...(budget === undefined ? {} : { budget }),
+    ...(laneReport === undefined ? {} : { laneReport }),
     ...(heldItems === undefined ? {} : sharedItemsOf(state, heldItems, shareMs)),
     ...(flush === undefined ? {} : { flush }),
+    ...unsharedOf(port),
   };
   return {
     port: wrapped,

@@ -27,11 +27,11 @@ import {
   SPEC_TIMEOUT_MS,
   TEN_TURNS,
   expectTimeout,
-  started,
   timeoutMs,
   watching,
   withGate,
 } from './support/timeout-fixtures.ts';
+import { started } from './support/started.ts';
 
 function ignoring<Value>(gate: Deferred<undefined>, value: Value): Op<Value> {
   return op('timeout-420')(async () => {

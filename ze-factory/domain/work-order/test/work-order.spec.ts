@@ -2,12 +2,18 @@ import { unreachable } from '@better-effect/core';
 import { fakeClock, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { WORK_STATE_NAMES, serialLock, valueOp } from '@better-effect/zf-model';
+import { WORK_STATE_NAMES, attemptGit, serialLock, valueOp } from '@better-effect/zf-model';
 import type { ExecError } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
 import type { PullCheck, QueueState, TrackerComment, WorkState } from '@better-effect/zf-model';
 import { HOOK_FILE } from '@better-effect/zf-worktrees';
-import type { AdoptAsk, AheadTaken, RunStanding } from '@better-effect/zf-worktrees';
+import type {
+  AdoptAsk,
+  AheadTaken,
+  PoolNote,
+  RunStanding,
+  TakeRoom,
+} from '@better-effect/zf-worktrees';
 import { RESULT_SCHEMA } from '../src/result-schema.ts';
 import type { Marker } from '@better-effect/zf-process-rules';
 import {
@@ -251,6 +257,36 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
         line: 'by-state: When the issue is in red',
       },
     ]);
+  });
+
+  it('[ADWO-118] [regression] prepareOrder for every state never copies content from an earlier run folder', async () => {
+    const secret = 'fixture-secret-from-an-earlier-run';
+    const earlierRunDir = `${SAMPLE_RUN_DIR}-earlier`;
+    const states: readonly WorkState[] = ['plan', 'red', 'red-review', 'green', 'code-review'];
+
+    for (const state of states) {
+      const b = bed({ state, remote: true });
+      for (const name of ['result.json', 'work-order.md', 'trace.md', 'inputs/issue.md']) {
+        b.files.texts.set(`${earlierRunDir}/${name}`, secret);
+      }
+
+      const out = valueOf(await run(prepareOrder(b.context, b.claimed)));
+      expect(out.kind).toBe('ordered');
+      if (out.kind !== 'ordered') return unreachable('not ordered');
+
+      expect(b.files.calls.filter((call) => call.includes(earlierRunDir))).toStrictEqual([]);
+      expect(
+        [...b.files.texts]
+          .filter(([path]) => path.startsWith(`${SAMPLE_RUN_DIR}/`))
+          .some(([, text]) => text.includes(secret)),
+      ).toBe(false);
+      expect(b.files.calls.filter((call) => call.startsWith('writeText ')).length).toBeGreaterThan(
+        5,
+      );
+      expect(out.order.inputs.every((input) => input.path.startsWith(`${SAMPLE_RUN_DIR}/`))).toBe(
+        true,
+      );
+    }
   });
 
   it('[ADWO-02] code review with green checks and no verdict: detached at the pull head after a fetch of the pull ref, the review file, the diff listed', async () => {
@@ -529,6 +565,17 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
     expect(out.kind === 'failed' ? [out.cause, out.detail] : []).toStrictEqual([
       'snapshot-unreadable',
       'pull: outage',
+    ]);
+    expect(METHODS(b)).not.toContain('addWorktree');
+  });
+
+  it('[ADWO-20B] a pull read that the tracker limit refuses: rate-limited with the read in the detail and no addWorktree (exceptional)', async () => {
+    const b = bed({ state: 'code-review' });
+    b.tracker.failNext('pull', 'rate-limited');
+    const out = valueOf(await run(prepareOrder(b.context, b.claimed)));
+    expect(out.kind === 'failed' ? [out.cause, out.detail] : []).toStrictEqual([
+      'rate-limited',
+      'pull: rate-limited',
     ]);
     expect(METHODS(b)).not.toContain('addWorktree');
   });
@@ -1011,6 +1058,30 @@ describe('work-order tree facts: unit tests generated from this BDD description:
     expect(await merges('green', [...PLAN_OK, ...tests])).toStrictEqual(merged);
   });
 
+  it('[ADWO-117] a run that only repairs a missed label swap leaves a diverged leftover alone and gets a new worktree at the remote branch, and a run that works on takes the leftover (invalid, valid)', async () => {
+    const madeAt = async (comments: readonly TrackerComment[]): Promise<readonly unknown[]> => {
+      const left = leftoverGit({ mark: LEFTOVER_RUN, commits: 2 });
+      const b = bed({
+        state: 'red',
+        remote: true,
+        comments,
+        git: {
+          ...left,
+          ranges: {
+            ...left?.ranges,
+            [`${LEFTOVER} origin/issue-12..HEAD`]: 2,
+            [`${LEFTOVER} HEAD..origin/issue-12`]: 3,
+          },
+        },
+      });
+      const out = valueOf(await run(prepareOrder(b.context, b.claimed)));
+      const kept = b.log.events.filter((event) => event.event === 'leftover-kept').length;
+      return [out.kind === 'ordered' ? out.order.worktree?.path : out.kind, kept];
+    };
+    expect(await madeAt([...PLAN_OK, ...FROZEN])).toStrictEqual(['/main/.worktrees/red-12-2', 1]);
+    expect(await madeAt(PLAN_OK)).toStrictEqual([LEFTOVER, 0]);
+  });
+
   it('[ADWO-98] a worktree that caught up to main logs no refusal and carries no count (valid)', async () => {
     const { b, out } = await prepare({ state: 'red', remote: true });
     expect(b.log.events.map((event) => event.event)).not.toContain('catch-up-refused');
@@ -1206,6 +1277,35 @@ describe('work-order tree facts: unit tests generated from this BDD description:
     expect('adopt' in b.context).toBe(false);
     expect(b.exec.calls).toHaveLength(4);
   });
+
+  it('[ADWO-121] a claim with a ready room of the pool runs no install and no build, a room over a changed source file runs only the build, and a room over a changed manifest runs every step (valid, invalid)', async () => {
+    const room: PoolNote = {
+      sha: 'e'.repeat(40),
+      at: '2026-12-24T10:00:00.000Z',
+      modules: 'm',
+      projects: ['packages/core', 'packages/schema'],
+      steps: { 'build-lint': ['packages/core'], 'sync-website': [] },
+    };
+    for (const [changed, count] of [
+      [['packages/schema/src/a.ts'], 0],
+      [['packages/core/src/a.ts'], 1],
+      [['package.json'], 4],
+    ] as const) {
+      const b = bed({ state: 'red' });
+      const git = { ...b.context.git, changedFiles: () => valueOp(changed) };
+      const takeRoom: TakeRoom = ({ add }) =>
+        op('room-given')(async (ctx) => {
+          await ctx.use(attemptGit(b.context.git.addWorktree(add)));
+          b.files.texts.set(`${add.path}/${HOOK_FILE}`, 'hook');
+          return room;
+        });
+      const context: PrepareContext = { ...b.context, git, takeRoom };
+      const out = valueOf(await run(prepareOrder(context, b.claimed)));
+      expect(out.kind).toBe('ordered');
+      expect(METHODS(b).filter((name) => name === 'addWorktree')).toHaveLength(1);
+      expect(b.exec.calls).toHaveLength(count);
+    }
+  });
 });
 
 const POLL_LIMIT = 200;
@@ -1311,6 +1411,92 @@ describe('work-order inputs beside the prepare: unit tests generated from this B
       'scratch-worktree.md',
     );
     expect(b.git.calls.filter((call) => call.method === 'addWorktree')).toHaveLength(2);
+  });
+
+  it('[ADWO-119] with orderSpeed.prepareSteps a code review runs no prepare step, and the order and its text say that the worktree is not built (valid)', async () => {
+    const b = bed({
+      state: 'code-review',
+      remote: true,
+      pull: pullOf({ number: PULL, checks: [check('lint', 'success')] }),
+    });
+    const speed = { nextQuestionCacheMs: 0, upfrontScratch: true };
+    const orderSpeed = { ...speed, prepareSteps: { 'code-review': [] } };
+    const out = valueOf(await run(prepareOrder({ ...b.context, orderSpeed }, b.claimed)));
+    expect(b.exec.calls).toHaveLength(0);
+    expect(out.kind).toBe('ordered');
+    expect(b.files.texts.get(`${SAMPLE_RUN_DIR}/tree-steps.json`)).toBe('[]\n');
+    expect(b.files.texts.get(`${SAMPLE_RUN_DIR}/work-order.md`)).toContain(
+      'It is not installed and not built.',
+    );
+  });
+
+  it('[ADWO-120] with orderSpeed.prepareSteps a red review installs and builds its two worktrees and skips the website files and the hooks (valid)', async () => {
+    const b = bed({ state: 'red-review', remote: true });
+    const speed = { nextQuestionCacheMs: 0, upfrontScratch: true };
+    const orderSpeed = { ...speed, prepareSteps: { 'red-review': ['install', 'build-lint'] } };
+    const out = valueOf(await run(prepareOrder({ ...b.context, orderSpeed }, b.claimed)));
+    expect(out.kind).toBe('ordered');
+    const ran = b.exec.calls.map((call) => call.args.join(' '));
+    expect(ran.filter((args) => args.startsWith('install'))).toHaveLength(2);
+    expect(ran).not.toContain('nx run website:sync');
+    expect(ran).not.toContain('run prepare');
+  });
+
+  it('[ADWO-124] a code review that takes a room of the pool runs no step, and its order names the steps that the room has, so a room over a changed manifest is the only one that installs later (valid, invalid)', async () => {
+    const room: PoolNote = {
+      sha: 'e'.repeat(40),
+      at: '2026-12-24T10:00:00.000Z',
+      modules: 'm',
+      projects: ['packages/core', 'packages/schema'],
+      steps: { 'build-lint': ['packages/core'], 'sync-website': [] },
+    };
+    for (const [changed, steps, text] of [
+      [
+        ['packages/schema/src/a.ts'],
+        ['install', 'build-lint', 'sync-website', 'hooks'],
+        'It is installed and built, and its hooks are installed.',
+      ],
+      [
+        ['packages/core/src/a.ts'],
+        ['install', 'sync-website', 'hooks'],
+        'It is not installed and not built.',
+      ],
+      [['package.json'], [], 'It is not installed and not built.'],
+    ] as const) {
+      const b = bed({
+        state: 'code-review',
+        remote: true,
+        pull: pullOf({ number: PULL, checks: [check('lint', 'success')] }),
+      });
+      const git = { ...b.context.git, changedFiles: () => valueOp(changed) };
+      const takeRoom: TakeRoom = ({ add }) =>
+        op('room-given')(async (ctx) => {
+          await ctx.use(attemptGit(b.context.git.addWorktree(add)));
+          return room;
+        });
+      const orderSpeed = {
+        nextQuestionCacheMs: 0,
+        upfrontScratch: true,
+        prepareSteps: { 'code-review': [] },
+      };
+      const context: PrepareContext = { ...b.context, git, takeRoom, orderSpeed };
+      const out = valueOf(await run(prepareOrder(context, b.claimed)));
+      expect(b.exec.calls).toHaveLength(0);
+      expect(out.kind).toBe('ordered');
+      expect(b.files.texts.get(`${SAMPLE_RUN_DIR}/tree-steps.json`)).toBe(
+        `${JSON.stringify(steps)}\n`,
+      );
+      expect(b.files.texts.get(`${SAMPLE_RUN_DIR}/work-order.md`)).toContain(text);
+    }
+  });
+
+  it('[ADWO-123] a state that orderSpeed.prepareSteps does not name runs all four steps (invalid)', async () => {
+    const b = bed({ state: 'red' });
+    const speed = { nextQuestionCacheMs: 0, upfrontScratch: true };
+    const orderSpeed = { ...speed, prepareSteps: { 'code-review': [] } };
+    const out = valueOf(await run(prepareOrder({ ...b.context, orderSpeed }, b.claimed)));
+    expect(b.exec.calls).toHaveLength(4);
+    expect(out.kind === 'ordered' ? out.order.worktree : null).not.toHaveProperty('steps');
   });
 
   it('[ADWO-115] with orderSpeed.nextQuestionCacheMs the second order of the same tracker reads no question number and gets the next free one (valid)', async () => {

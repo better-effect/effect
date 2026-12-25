@@ -1,4 +1,5 @@
 import type { Op, Result, SyncResult } from '@better-effect/kernel';
+import type { ReloadPort } from '@better-effect/zf-director';
 import type { PriceTable, PricingError } from '@better-effect/zf-pricing';
 import type {
   CheckFailed,
@@ -33,6 +34,7 @@ export interface ContributeDeps {
   readonly host: string;
   readonly now: () => number;
   readonly restart: number;
+  readonly wake?: (pid: number) => void;
   readonly exec: Exec;
   readonly prompter: Prompter;
   readonly files: DirectorFiles;
@@ -62,6 +64,7 @@ export type ContributeEnd =
       readonly kind: 'go';
       readonly plan: StartPlan;
       readonly harnesses: readonly HarnessPlugin[];
+      readonly reload: ReloadPort;
     };
 export type ContributeError = UsageError | CheckFailed | Declined | DirectorRunning | StateError;
 

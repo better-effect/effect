@@ -8,6 +8,7 @@ import type {
   OrderPointer,
   QueueState,
   StateError,
+  WorkOrder,
 } from '@better-effect/zf-model';
 import { collectInputs } from './inputs-collect.ts';
 import { questionCacheOf } from './next-question.ts';
@@ -22,6 +23,7 @@ import type { Measured } from './plan-measures.ts';
 import type { ScratchTarget } from './scratch-request.ts';
 import { orderOf } from './order-build.ts';
 import type { PrepareContext } from './order-build.ts';
+import { mainConflictInputs } from './main-conflict.ts';
 import { RESUMED_FILE, RESUMED_WHAT } from '@better-effect/zf-worktrees';
 import { failed } from './prepared.ts';
 import type { Prepared } from './prepared.ts';
@@ -36,7 +38,7 @@ import { unknownCheckWords } from './snapshot.ts';
 import type { Claimed } from '@better-effect/zf-claims';
 import { orderProblems } from './work-order-schema.ts';
 import { prepareFaultFile } from './prepare-fault.ts';
-import { snapshotOf } from './order-snapshot.ts';
+import { snapshotOf, unreadCauseOf } from './order-snapshot.ts';
 import { codePointers } from './code-pointers.ts';
 import { orderStepsOf } from './order-pack.ts';
 import type { OrderSteps } from './order-pack.ts';
@@ -198,6 +200,18 @@ function pointersOf(
   });
 }
 
+function writtenInputs(
+  context: PrepareContext,
+  { claimed, tree }: Finish,
+  listed: readonly InputFile[],
+): Op<readonly OrderInput[], StateError> {
+  return op<{ errors: StateError }>('written-inputs')(async (ctx) => {
+    const names = tree.worktree?.mainConflicts ?? [];
+    const conflicts = await ctx.use(mainConflictInputs(context, claimed.runDir, names));
+    return ctx.use(writeInputs(context.files, claimed.runDir, [...conflicts, ...listed]));
+  });
+}
+
 function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError> {
   const { claimed, tree } = input;
   const record = tree.worktree?.record;
@@ -210,7 +224,7 @@ function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError
     );
     const known = [...resumed, ...proof];
     const listed = tree.fault === undefined ? known : [prepareFaultFile(tree.fault), ...known];
-    const written = await ctx.use(unwritable(writeInputs(context.files, claimed.runDir, listed)));
+    const written = await ctx.use(unwritable(writtenInputs(context, input, listed)));
     if (!written.ok) {
       return { kind: 'end', end: failed('run-folder-unwritable', written.detail, record) };
     }
@@ -225,6 +239,14 @@ function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError
     const pointers = await ctx.use(pointersOf(context, input, list));
     return { kind: 'ready', inputs: [...written.value, ...measured.refs], pointers };
   });
+}
+
+function storedOrder(
+  context: PrepareContext,
+  input: Finish,
+  order: WorkOrder,
+): Op<void, StateError> {
+  return writeOrder(context.files, order, input.steps.pack, input.tree.worktree?.steps);
 }
 
 function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, StateError> {
@@ -252,8 +274,8 @@ function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, State
     const problems = orderProblems(order);
     if (problems.length > 0) return failed('order-invalid', problems.join('; '), worktree?.record);
     if (aborted()) return { kind: 'stopped', worktree: worktree?.record };
-    const stored = await ctx.use(unwritable(writeOrder(context.files, order, input.steps.pack)));
-    if (!stored.ok) return failed('run-folder-unwritable', stored.detail, worktree?.record);
+    const written = await ctx.use(unwritable(storedOrder(context, input, order)));
+    if (!written.ok) return failed('run-folder-unwritable', written.detail, worktree?.record);
     return {
       kind: 'ordered',
       order,
@@ -269,7 +291,8 @@ export function prepareOrder(context: PrepareContext, claimed: Claimed): Op<Prep
   const aborted = (): boolean => context.signal.aborted;
   return op<{ errors: StateError }>('prepare-order')(async (ctx) => {
     const read = await ctx.use(snapshotOf(context, claimed));
-    if (read.kind === 'unreadable') return failed('snapshot-unreadable', read.detail, undefined);
+    if (read.kind === 'unreadable')
+      return failed(unreadCauseOf(read.failure), read.detail, undefined);
     const { snapshot, queue } = read;
     const markers = markersOf(context.markerTexts, snapshot);
     const route = routeOf(routeInputOf(context, { snapshot, queue, markers }));

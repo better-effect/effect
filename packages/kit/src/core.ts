@@ -79,6 +79,7 @@ export type {
   OpSpec,
   Policy,
   PolicyInfo,
+  RaceOptions,
   Recovered,
   Resource,
   ResourceOptions,

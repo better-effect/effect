@@ -1,6 +1,7 @@
 import type { Op } from '@better-effect/kernel';
 import type {
   Continuation,
+  RunRecord,
   SerialLock,
   StateError,
   WorkState,
@@ -9,7 +10,10 @@ import type {
 import type { MergedMain } from './main-merge.ts';
 import type { ResumeFacts } from './leftover-text.ts';
 import type { StandingOf } from './standing.ts';
+import type { TakeRoom } from './room-pool-take.ts';
+import type { PoolNote } from './room-pool-text.ts';
 import type { LocalBranch, WorktreeAdd } from '@better-effect/zf-ports';
+import { worktreesRootOf } from './worktrees-root.ts';
 import { shaOfBase } from './scratch-base.ts';
 import type { ScratchBase } from './scratch-base.ts';
 
@@ -19,6 +23,7 @@ export interface Continued {
   readonly path: string;
   readonly name: string;
   readonly branch: string | undefined;
+  readonly ownHead?: string | undefined;
 }
 export interface Resumed {
   readonly path: string;
@@ -33,6 +38,7 @@ export interface Pruned {
   readonly path: string;
   readonly name: string;
   readonly why: string;
+  readonly merged?: boolean;
 }
 export interface PullHead {
   readonly number: number;
@@ -48,6 +54,7 @@ export interface WorktreeFacts {
   readonly pull: PullHead | undefined;
   readonly taken: ReadonlySet<string>;
   readonly continued: Continued | undefined;
+  readonly own?: Continued | undefined;
   readonly resumed?: Resumed | undefined;
   readonly pruned?: readonly Pruned[] | undefined;
   readonly kept?: readonly Pruned[] | undefined;
@@ -63,6 +70,8 @@ export type WorktreePlan =
       readonly branch: string | null;
       readonly resume?: Resumed;
       readonly catchUp?: string;
+      readonly fastForward?: string;
+      readonly fallback?: WorktreePlan;
     }
   | {
       readonly kind: 'add';
@@ -88,6 +97,9 @@ export type WorktreeMade =
       readonly behindMain: number | undefined;
       readonly catchUpRefused: string | undefined;
       readonly mergedMain?: MergedMain;
+      readonly mainConflicts?: readonly string[];
+      readonly aside?: Pruned;
+      readonly room?: PoolNote;
     }
   | {
       readonly kind: 'failed';
@@ -109,7 +121,9 @@ export interface FactsInput {
   readonly branch: string;
   readonly pull: PullHead | undefined;
   readonly continues: Continuation | undefined;
+  readonly runId?: string;
   readonly leftovers?: LeftoverOptions;
+  readonly holdHead?: boolean;
   readonly waitsMs?: readonly number[];
 }
 export interface MakeInput {
@@ -118,6 +132,7 @@ export interface MakeInput {
   readonly instance: string;
   readonly scratch: boolean;
   readonly record: (worktree: WorktreeRecord) => Op<void, StateError>;
+  readonly takeRoom?: TakeRoom | undefined;
   readonly holdHead?: boolean;
   readonly waitsMs?: readonly number[];
 }
@@ -137,7 +152,7 @@ export const MAIN_REF = 'origin/main';
 export const SCRATCH_SUBFOLDER = 'scratch';
 
 export function scratchRootOf(mainClone: string, worktreesFolder: string, run: string): string {
-  return `${mainClone}/${worktreesFolder}/${SCRATCH_SUBFOLDER}/${run.replaceAll('/', '-')}`;
+  return `${worktreesRootOf(mainClone, worktreesFolder)}/${SCRATCH_SUBFOLDER}/${run.replaceAll('/', '-')}`;
 }
 export const NO_WORKTREE_STATES: readonly WorkState[] = Object.freeze([
   'plan',
@@ -146,6 +161,19 @@ export const NO_WORKTREE_STATES: readonly WorkState[] = Object.freeze([
   'merge',
 ]);
 export const DETACHED_STATES: readonly WorkState[] = Object.freeze(['red-review', 'code-review']);
+
+function baseNameOf(state: RunRecord['state'], issue: number): string {
+  return `${state}-${String(issue)}`;
+}
+
+export function reviewTreePathOf(
+  root: string,
+  run: Pick<RunRecord, 'state' | 'issue'>,
+): string | undefined {
+  return DETACHED_STATES.some((state) => state === run.state)
+    ? `${root}/${baseNameOf(run.state, run.issue)}`
+    : undefined;
+}
 
 export function nameOf(base: string, taken: ReadonlySet<string>): string | undefined {
   if (!taken.has(base)) return base;
@@ -254,27 +282,8 @@ function reviewPlan(facts: WorktreeFacts, name: string): WorktreePlan {
   };
 }
 
-export function worktreePlan(facts: WorktreeFacts): WorktreePlan {
-  if (NO_WORKTREE_STATES.includes(facts.state)) return { kind: 'none' };
-  if (facts.continued !== undefined) {
-    return {
-      kind: 'reuse',
-      name: facts.continued.name,
-      path: facts.continued.path,
-      branch: facts.continued.branch ?? null,
-    };
-  }
-  if (facts.resumed !== undefined) {
-    return {
-      kind: 'reuse',
-      name: facts.resumed.name,
-      path: facts.resumed.path,
-      branch: facts.resumed.branch ?? null,
-      resume: facts.resumed,
-      catchUp: MAIN_REF,
-    };
-  }
-  const name = nameOf(`${facts.state}-${String(facts.issue)}`, facts.taken);
+function freshPlan(facts: WorktreeFacts): WorktreePlan {
+  const name = nameOf(baseNameOf(facts.state, facts.issue), facts.taken);
   if (name === undefined) return { kind: 'no-name' };
   if (DETACHED_STATES.includes(facts.state)) return reviewPlan(facts, name);
   if (facts.local === undefined) {
@@ -300,6 +309,52 @@ export function worktreePlan(facts: WorktreeFacts): WorktreePlan {
     return branchAdd(facts, name, 4, undefined, MAIN_REF);
   }
   return ownedPlan(facts, name, facts.local);
+}
+
+function ownPlan(facts: WorktreeFacts, own: Continued): WorktreePlan | undefined {
+  const { ownHead } = own;
+  if (ownHead === undefined) return undefined;
+  const base = { kind: 'reuse', name: own.name, path: own.path } as const;
+  if (DETACHED_STATES.includes(facts.state)) {
+    return ownHead === facts.pull?.headSha ? { ...base, branch: null } : undefined;
+  }
+  if (own.branch !== facts.branch) return undefined;
+  return {
+    ...base,
+    branch: own.branch,
+    catchUp: MAIN_REF,
+    ...(facts.remoteSha === undefined ? {} : { fastForward: `origin/${facts.branch}` }),
+  };
+}
+
+function reusedPlan(facts: WorktreeFacts): WorktreePlan | undefined {
+  const own = facts.own === undefined ? undefined : ownPlan(facts, facts.own);
+  if (own !== undefined) return own;
+  if (facts.continued !== undefined) {
+    return {
+      kind: 'reuse',
+      name: facts.continued.name,
+      path: facts.continued.path,
+      branch: facts.continued.branch ?? null,
+    };
+  }
+  if (facts.resumed !== undefined) {
+    return {
+      kind: 'reuse',
+      name: facts.resumed.name,
+      path: facts.resumed.path,
+      branch: facts.resumed.branch ?? null,
+      resume: facts.resumed,
+      catchUp: MAIN_REF,
+      ...(facts.remoteSha === undefined ? {} : { fallback: freshPlan(facts) }),
+    };
+  }
+  return undefined;
+}
+
+export function worktreePlan(facts: WorktreeFacts): WorktreePlan {
+  if (NO_WORKTREE_STATES.includes(facts.state)) return { kind: 'none' };
+  return reusedPlan(facts) ?? freshPlan(facts);
 }
 
 export function scratchPlan(input: ScratchInput): WorktreePlan {

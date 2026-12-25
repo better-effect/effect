@@ -1,3 +1,4 @@
+import { preparedText } from './prepare-steps.ts';
 import { CHANGE_HANDOFF_LINE, CODE_CHANGE_TEXT } from './change-handoff-text.ts';
 import { workflowCheck, isWorkflow, STAGES } from '@better-effect/tools-pick';
 import type { OrderInput, WorkOrder } from '@better-effect/zf-model';
@@ -6,6 +7,7 @@ import { GATE_LOG_INDEX } from './gate-log-inputs.ts';
 import { MEASURE_INDEX } from './measure-kit.ts';
 import { LIST_NOTE } from './input-cut.ts';
 import { changeBaseOf, evidenceLines, exampleLines, swapExampleOf } from './result-example.ts';
+import { mainConflictLines } from './main-conflict.ts';
 import { mergedMainLines } from './merged-main-text.ts';
 import { BODY_MAX } from './result-files.ts';
 import { packLines, routeSteps } from '@better-effect/zf-process-rules';
@@ -83,6 +85,8 @@ function pullLines(order: WorkOrder): readonly string[] {
 
 function behindLines(order: WorkOrder): readonly string[] {
   const behind = order.worktree?.behindMain ?? 0;
+  const conflicts = mainConflictLines(order);
+  if (conflicts.length > 0) return conflicts;
   if (behind <= 0) return [];
   const commits = `${String(behind)} commits behind origin/main`;
   return order.allowedEffects.includes('push')
@@ -92,7 +96,7 @@ function behindLines(order: WorkOrder): readonly string[] {
     : [`The worktree is ${commits}.`];
 }
 
-function whereLines(order: WorkOrder): readonly string[] {
+function whereLines(order: WorkOrder, steps?: readonly string[]): readonly string[] {
   const { worktree, pull } = order;
   const lines: string[] = ['## Where you work', ''];
   const index = measured(order);
@@ -112,7 +116,7 @@ function whereLines(order: WorkOrder): readonly string[] {
       : 'detached; nothing in it is pushed';
     const where = worktree.branch === null ? detached : `on the branch \`${worktree.branch}\``;
     lines.push(
-      `Your worktree is \`${worktree.path}\`, ${where}, at \`${worktree.baseSha}\`. It is installed and built, and its hooks are installed.`,
+      `Your worktree is \`${worktree.path}\`, ${where}, at \`${worktree.baseSha}\`. ${preparedText(steps)}`,
       ...behindLines(order),
       ...mergedMainLines(order),
       ...resumedLines(order),
@@ -128,9 +132,9 @@ function whereLines(order: WorkOrder): readonly string[] {
 
 const NO_PR_STATES: readonly string[] = Object.freeze(['red', 'green', 'code-review', 'merge']);
 const GATE_NAMES: Readonly<Record<string, string>> = Object.freeze({
-  red: 'clean-tree, has-commits, remote-moved, red-scope, clean-room, vocabulary, red-proof, red-lint-types',
+  red: 'clean-tree, has-commits, remote-moved, red-scope, clean-room, vocabulary, red-proof, red-lint-types, red-repository',
   green:
-    'clean-tree, has-commits, remote-moved, main-merge, frozen-paths, clean-room, vocabulary, lint-types',
+    'clean-tree, has-commits, remote-moved, main-merge, frozen-paths, clean-room, vocabulary, lint-types, api-report',
 });
 const CI_NOTES: Readonly<Record<string, string>> = Object.freeze({
   red: ' The gate red-proof runs only the specs that your RED commits change. Each new case must fail on a stub or on an assertion. The full preflight runs in CI at GREEN.',
@@ -269,7 +273,7 @@ function answerLines(order: WorkOrder): readonly string[] {
     ...directorLines(order),
     ...bodyLines(),
     ...changeLines(order),
-    `- \`requests\`, only with \`needs-input\`, at most 10: \`issue\` or \`pr\` with \`number\`; \`search\` with \`query\` (GitHub search words, for example \`is:pr head:issue-391\`, at most 20 issues or PRs); \`failed-log\` with \`run\`; \`scratch-worktree\` with \`base\` \`origin/main\`, \`issue-branch\` or \`issue-branch-merged-with-main\`; \`run-tests\` with \`specs\` (1 to 10 relative paths of \`.spec.ts\` files in the repository, no \`..\`), optionally \`at\` (a commit of the branch) or \`base\` (the base of a scratch worktree, as for \`scratch-worktree\`), and \`patch\` (a git text diff that the agent-director applies in a scratch worktree before the run); \`run-target\` with \`target\` (\`test\`, \`typecheck\`, \`lint\` or \`build\`) and \`project\` (an Nx project name). The agent-director runs each spec or target and answers with a follow-up that names the report files. At most ${String(order.limits.inputRounds)} rounds in this run.`,
+    `- \`requests\`, only with \`needs-input\`, at most 10: \`issue\` or \`pr\` with \`number\`; \`search\` with \`query\` (GitHub search words, for example \`is:pr head:issue-391\`, at most 20 issues or PRs); \`failed-log\` with \`run\`; \`scratch-worktree\` with \`base\` \`origin/main\`, \`issue-branch\` or \`issue-branch-merged-with-main\`; \`run-tests\` with \`specs\` (1 to 10 relative paths of \`.spec.ts\` files in the repository, no \`..\`), optionally \`at\` (a commit of the branch) or \`base\` (the base of a scratch worktree, as for \`scratch-worktree\`), and \`patch\` (a git text diff that the agent-director applies in a scratch worktree before the run); \`run-target\` with \`target\` (\`test\`, \`typecheck\`, \`lint\`, \`build\`, \`changed-lint\` or a test group \`test-<name>\`) and \`project\` (an Nx project name), optionally \`base\` and \`patch\` as for \`run-tests\`. The agent-director runs each spec or target and answers with a follow-up that names the report files. At most ${String(order.limits.inputRounds)} rounds in this run.`,
     `- \`trace.read\`: each process file that you ${order.pack === undefined ? 'read' : 'opened'}, in order,${order.pack === undefined ? '' : ' with no entry for a file that this order copies,'} as a path relative to the main clone, for example \`ai-sdlc/routes/in-red.md\`. The agent-director cuts the prefix of the main clone and of your worktree from an absolute path; a path with \`..\` is refused. \`trace.offPath\`: each place where a file did not say what to do: \`{"kind":"guess","file":"<path>","missing":"<what was missing>"}\`, with the kind \`guess\`, \`search\` or \`stop\`, and no other field.`,
   ];
   if (order.state !== 'decide') {
@@ -310,11 +314,11 @@ function headLines(order: WorkOrder, pack: StatePack | undefined): readonly stri
     : ['# Work order', '', ...packLines(pack), '', `# The item of run ${order.runId}`, ''];
 }
 
-export function renderOrder(order: WorkOrder, pack?: StatePack): string {
+export function renderOrder(order: WorkOrder, pack?: StatePack, steps?: readonly string[]): string {
   const sections: (readonly string[])[] = [
     headLines(order, pack),
     whoLines(order),
-    ['', ...whereLines(order)],
+    ['', ...whereLines(order, steps)],
     [
       '',
       '## What you do',

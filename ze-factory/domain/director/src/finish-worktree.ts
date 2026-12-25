@@ -1,12 +1,13 @@
+import { all } from '@better-effect/core';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, RUN_FILES, valueOp } from '@better-effect/zf-model';
+import { attempt, valueOp } from '@better-effect/zf-model';
 import type { StateError, RunRecord } from '@better-effect/zf-model';
 import { parseJson } from '@better-effect/tools-io';
 import { errorMessage, isRecord, isString } from '@better-effect/kernel/guards';
 import { runFilesOf } from '@better-effect/zf-state';
 import type { FinishDeps } from './finish-types.ts';
-import { runnerFileOf } from './finish-common.ts';
+import { scratchListText } from './finish-scratch-bases.ts';
 import { patchSinkOf } from './scratch-patch-sink.ts';
 import {
   ROOM_FOLDER,
@@ -124,17 +125,17 @@ function keptReason(
 ): Op<string | undefined> {
   return op('worktree-kept-reason')(async (ctx) => {
     if (process !== undefined) return process;
-    const operation = await ctx.use(operationReason(d.git, path));
-    if (operation !== undefined) return operation;
-    const status = await ctx.use(statusReason(d, path));
-    if (status !== undefined) return status;
-    const hidden = await ctx.use(hiddenReason(d.git, path));
-    if (hidden !== undefined) return hidden;
-    const ignored = await ctx.use(ignoredReason(d, path));
-    if (ignored !== undefined) return ignored;
-    const nested = await ctx.use(nestedGitReason(d.git, path));
-    if (nested !== undefined) return nested;
-    return ctx.use(commitsReason(d, run, path, mode));
+    const reasons = await ctx.use(
+      all([
+        operationReason(d.git, path),
+        statusReason(d, path),
+        hiddenReason(d.git, path),
+        ignoredReason(d, path),
+        nestedGitReason(d.git, path),
+        commitsReason(d, run, path, mode),
+      ]),
+    );
+    return reasons.find((reason) => reason !== undefined);
   });
 }
 
@@ -149,7 +150,7 @@ function markReason(d: FinishDeps, run: RunRecord, path: string): Op<string | un
 
 function listedScratches(d: FinishDeps, run: RunRecord): Op<readonly string[]> {
   return op('worktree-listed-scratches')(async (ctx) => {
-    const text = await ctx.use(attempt(runnerFileOf(d, run.runDir, RUN_FILES.scratchList)));
+    const text = await ctx.use(attempt(scratchListText(d, run)));
     const lines = text.kind === 'ok' ? (text.value ?? '').split('\n') : [];
     return lines.flatMap((line) => {
       const parsed = parseJson(line);
@@ -270,10 +271,13 @@ function removeOne(
   });
 }
 
+export type WorktreePart = 'all' | 'own' | 'scratches';
+
 export function removeWorktree(
   d: FinishDeps,
   run: RunRecord,
   mode: Exclude<WorktreeMode, 'keep'>,
+  part: WorktreePart = 'all',
 ): Op<readonly WorktreeEnd[], StateError> {
   return op<{ errors: StateError }>('remove-worktrees')(async (ctx) => {
     const listed = await ctx.use(attempt(d.git.worktrees()));
@@ -283,7 +287,10 @@ export function removeWorktree(
       listed.kind === 'ok' ? listed.value.map((entry) => entry.path) : [],
     );
     const ends: WorktreeEnd[] = [];
-    for (const path of paths) ends.push(await ctx.use(removeOne(d, run, path, mode)));
+    const wanted = paths.filter(
+      (path) => part === 'all' || isScratchOf(d, run, path) === (part === 'scratches'),
+    );
+    for (const path of wanted) ends.push(await ctx.use(removeOne(d, run, path, mode)));
     return ends;
   });
 }

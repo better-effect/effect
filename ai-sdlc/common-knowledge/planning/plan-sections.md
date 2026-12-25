@@ -8,7 +8,7 @@
 - Readers: the files that read a changed file: importers, specs that name its exports, project and compiler config entries, generated files. Each one is in the file list, or one line says why it stays green.
 - Test ids: give each planned case an id that `ai-sdlc/repository/knowledge/checks.md` allows. A `[B-<id>]` id needs a row in the behaviour ledger, or the behaviour-coverage gate fails. A spec with no ledger rows takes its own prefix.
 - Hostile input: for each read of an object that a caller passes, what happens with a proxy, a getter that throws, and a value that changes between two reads.
-- Unconverted files: each listed file that does not pass the full rule set yet, with its count of changed-lint findings. Each such file has a conversion block, or the issue depends on its conversion issue.
+- Unconverted files: each listed file that does not pass the full rule set yet, with its count of changed-lint findings. When the check did not run, ask for it. When it still gives no count, write `not measured` with the reason. Each such file has a conversion block, or the issue depends on its conversion issue.
 - Standards and patterns: each standards row that applies, and how.
 - The rows that every plan names: `ai-sdlc/repository/knowledge/planning.md`.
 - A deviation states its reason and its end condition.

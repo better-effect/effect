@@ -209,7 +209,7 @@ describe('fake kit: unit tests generated from this BDD description: Given the co
   it('[HCK-06] a disable that gives nothing back fails case 15 with the file that stays changed and case 17 with the file that stays on a blank home (invalid)', async () => {
     expect(await reasonsOf(harnessContractCases(NEVER_RESTORES, FAKE_FIXTURES))).toStrictEqual({
       'HC-pi-15': `disable did not give back ${SEED_FILE}`,
-      'HC-pi-17': `disable left the file ${SEED_FILE} on a blank home`,
+      'HC-pi-17': `disable left settings in the file ${SEED_FILE} on a blank home`,
     });
   });
 
@@ -224,7 +224,7 @@ describe('fake kit: unit tests generated from this BDD description: Given the co
     };
     expect(await reasonsOf(harnessContractCases(NEVER_RESTORES, elsewhere))).toStrictEqual({
       'HC-pi-15': `disable left the new file ${SEED_FILE}`,
-      'HC-pi-17': `disable left the file ${SEED_FILE} on a blank home`,
+      'HC-pi-17': `disable left settings in the file ${SEED_FILE} on a blank home`,
     });
   });
 

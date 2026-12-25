@@ -56,13 +56,16 @@
   ],
   "attemptsFolder": "ai-sdlc-failures/attempts",
   "questionQueue": 730,
+  "roomPool": { "size": 12, "everySeconds": 20, "maxAgeMinutes": 1440, "minFreeGb": 40 },
   "prepareAhead": {
-    "count": 2,
+    "count": 0,
     "states": ["red", "green"],
     "everySeconds": 120,
     "maxAgeMinutes": 180,
     "minFreeGb": 40
   },
+  "flow": { "maxOpenPrs": 0, "softOpenPrs": 0, "planBuffer": 0 },
+  "stall": { "afterMinutes": 10, "maxRuns": 2 },
   "jobTasks": {
     "sweep": "ai-sdlc/tasks/run-a-sweep.md",
     "watch": "ai-sdlc/tasks/watch-the-team.md",
@@ -72,13 +75,21 @@
   },
   "selfPaths": ["ze-factory", "packages/tools/preflight", "tools/config/preflight"],
   "heavyQueue": {
-    "width": 4,
-    "shortWidth": 3,
-    "longGates": ["preflight"],
+    "width": 3,
+    "shortWidth": 5,
+    "prepareWidth": 3,
+    "longGates": [
+      "preflight",
+      "red-proof",
+      "red-lint-types",
+      "lint-types",
+      "red-repository",
+      "api-report"
+    ],
     "slowWaitMinutes": 10,
     "loadLimit": 0,
     "staggerSeconds": 15,
-    "followWindowSeconds": 20
+    "followWindowSeconds": 0
   },
   "localGates": {
     "red": [
@@ -89,7 +100,8 @@
       "clean-room",
       "vocabulary",
       "red-proof",
-      "red-lint-types"
+      "red-lint-types",
+      "red-repository"
     ],
     "green": [
       "clean-tree",
@@ -99,8 +111,18 @@
       "frozen-paths",
       "clean-room",
       "vocabulary",
-      "lint-types"
+      "lint-types",
+      "api-report"
     ]
+  },
+  "gateExecutor": {
+    "kind": "ci",
+    "ciGates": ["lint-types", "red-lint-types"],
+    "workflow": ".github/workflows/runner-gates.yml",
+    "reuseWorkflows": [".github/workflows/ci.yml"],
+    "startSeconds": 90,
+    "limitMinutes": 20,
+    "pollSeconds": 20
   },
   "sessionChecks": {
     "enabled": false,
@@ -111,18 +133,99 @@
       "{mainClone}/ze-factory/apps/session-check/src/main.ts"
     ]
   },
+  "generators": [
+    {
+      "when": "^packages/([a-z][a-z-]*)/src/",
+      "repairs": "^([a-z][a-z-]*):api-report$",
+      "writes": "packages/$1/etc/$1.api.md",
+      "command": ["pnpm", "nx", "run", "$1:api-report-write"]
+    },
+    {
+      "when": "^(?:(?:tools/config/lint|packages/lint/src|packages/tools/lint-config/src)/|(?:.+/)?changed-lint-public\\.ts$|pnpm-workspace\\.yaml$|(?:packages|ze-factory)/.+/package\\.json$|packages/[a-z-]+/src/(?:internal/)?index\\.ts$)",
+      "writes": ".oxlintrc.json",
+      "command": ["pnpm", "run", "gen:lint-config"]
+    },
+    {
+      "when": "^packages/([a-z][a-z-]*)/src/",
+      "writes": "packages/$1/docs/",
+      "command": [
+        "pnpm",
+        "nx",
+        "run",
+        "tools:doc-pages",
+        "--output-style=static",
+        "--",
+        "--package",
+        "$1"
+      ]
+    }
+  ],
+  "gateReuse": {
+    "key": "inputs",
+    "ignores": {
+      "clean-room": [
+        "^(?!(?:packages|tools|ze-factory)/|\\.)",
+        "^\\.changeset/",
+        "^packages/[a-z][a-z-]*/(?:etc|docs)/.+\\.md$"
+      ],
+      "vocabulary": [
+        "^ai-sdlc/",
+        "^\\.changeset/",
+        "^ze-factory/.+\\.(?:ts|md)$",
+        "^apps/.+\\.(?:ts|astro|md|mdx|css)$",
+        "^packages/[a-z][a-z-]*/(?:etc|docs)/.+\\.md$",
+        "^packages/[a-z][a-z-]*/test/"
+      ],
+      "lint-types-affected": [
+        "^ai-sdlc/",
+        "^\\.changeset/",
+        "^packages/[a-z][a-z-]*/(?:etc|docs)/.+\\.md$"
+      ],
+      "red-lint-types": [
+        "^ai-sdlc/",
+        "^\\.changeset/",
+        "^packages/[a-z][a-z-]*/(?:etc|docs)/.+\\.md$"
+      ],
+      "api-report": [
+        "^ai-sdlc/",
+        "^\\.changeset/",
+        "^ze-factory/.+\\.(?:ts|md)$",
+        "^apps/.+\\.(?:ts|astro|md|mdx|css)$",
+        "^packages/[a-z][a-z-]*/test/"
+      ]
+    }
+  },
+  "gateJudge": { "exact": true },
   "healMainClone": false,
   "sandboxWorkOrders": false,
   "permissionPrompts": { "graceSeconds": 0 },
-  "warmStart": { "enabled": true, "harnesses": ["claude", "grok"] },
-  "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true },
-  "finishTail": { "detach": true },
+  "orderSpeed": {
+    "lazyRoomHarnesses": ["claude", "grok"],
+    "prepareSteps": { "code-review": [], "red-review": ["install", "build-lint"] }
+  },
+  "warmStart": { "enabled": true, "harnesses": ["claude", "grok"], "reviewTrees": true },
+  "profiles": { "harnesses": [] },
+  "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true, "unstaffedMinutes": 30 },
+  "claimWalk": { "freshReads": 40, "queueWaitMinutes": 5 },
+  "finishTail": { "detach": true, "scratches": true },
+  "finish": { "holdSlot": false, "poolSize": 6 },
+  "detachedJobs": { "enabled": true },
+  "faults": {
+    "retryWaitsSeconds": [2, 10, 30],
+    "requeues": 3,
+    "requeueSeconds": 60,
+    "generateTries": 3,
+    "keepMainOutputs": true
+  },
+  "cleanup": { "removeMerged": true },
   "startChecks": { "limitSeconds": 60, "fetchSeconds": 180, "telemetrySeconds": 90, "retries": 1 },
   "ghBudget": {
     "cacheEntries": 1000,
     "reservePercent": 15,
     "shareMs": 15000,
-    "heldEveryMs": 60000
+    "heldEveryMs": 60000,
+    "writeGapMs": 1000,
+    "createsPerHour": 400
   },
   "trustedLogins": [],
   "preflight": [
@@ -172,8 +275,11 @@
     "eventsKeep": 5
   },
   "disk": { "minFreeGb": 20 },
-  "git": { "callSeconds": 60, "fetchSeconds": 120, "pushMinutes": 30 },
-  "gates": { "preflight": { "limitMinutes": 120, "hangMinutes": 15 } },
+  "git": { "callSeconds": 60, "fetchSeconds": 120, "pushMinutes": 30, "direct": true },
+  "gates": {
+    "preflight": { "limitMinutes": 120, "hangMinutes": 15 },
+    "lint-types": { "limitMinutes": 10, "hangMinutes": 5 }
+  },
   "sessions": {
     "notReadySeconds": 300,
     "startSeconds": 120,
@@ -188,7 +294,17 @@
     "follow": true,
     "maxLagHours": 12,
     "installOnMove": true,
-    "selfUpdateDrainMinutes": 30
+    "selfUpdateStop": "resume",
+    "selfUpdateWaitMinutes": 10,
+    "selfUpdateDrainMinutes": 30,
+    "hotReload": false,
+    "hotReloadTeam": true
   },
-  "intake": { "runnerTakes": true, "skipIdlePass": true }
+  "cloneCare": {
+    "everyHours": 6,
+    "mergedBranches": [],
+    "mergedBranchDays": 7
+  },
+  "intake": { "runnerTakes": true, "skipIdlePass": true },
+  "jobs": { "fromAnswer": true }
 }

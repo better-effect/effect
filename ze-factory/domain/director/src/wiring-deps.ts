@@ -23,8 +23,15 @@ import type { LaunchDeps, SessionDeps } from '@better-effect/zf-sessions';
 import { detachedOf, runExecOf } from './loop-jobs.ts';
 import type { WiringContext } from './loop-context.ts';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
-import { homeOf, withWait } from '@better-effect/zf-model';
+import {
+  DEFAULT_CLAIM_WALK,
+  DEFAULT_UNSTAFFED_MINUTES,
+  homeOf,
+  privateFolderOf,
+  withWait,
+} from '@better-effect/zf-model';
 import { timed } from './finish-common.ts';
+import { poolPlanOf } from './pool-plan.ts';
 import { graceOf } from './wiring-grace.ts';
 import { orderConfigOf, orderTimesOf } from './wiring-order-tuning.ts';
 import { startRefusalOf } from './wiring-gate-start.ts';
@@ -44,8 +51,14 @@ import { instanceOf, standingOf } from './wiring-leftovers.ts';
 import { placeFor } from './wiring-place.ts';
 import { stopFinishOf } from './loop-memory.ts';
 import { startBeatFor } from './loop-memory.ts';
+import { steadyFor } from './steady-git.ts';
 import { tuningOf } from './wiring-tuning.ts';
 import { adoptOf } from './wiring-ahead.ts';
+import { takeRoomOf } from './wiring-pool.ts';
+import { keptFor } from './kept.ts';
+
+const launchMemoryFor = Object.freeze(keptFor(launchMemory));
+const stopMemoryFor = Object.freeze(keptFor(createStopMemory));
 
 export const DOUBLE_MODEL_PROOF: Readonly<RegExp> = Object.freeze(
   /^core-double model (?<model>\S+)$/mu,
@@ -127,6 +140,7 @@ export function claimPortsOf(c: WiringContext): ClaimPorts {
     retry: c.knowledge.limits.retry,
     leaseMs: c.knowledge.limits.lease,
     waitOf: tuningOf(c).waitOf,
+    login: c.plan.login,
   };
 }
 
@@ -176,10 +190,21 @@ export function recoverPortsOf(c: WiringContext, session: SessionDeps): RecoverP
   };
 }
 
+function flowPortsOf({
+  flow,
+  stall,
+}: WiringContext['plan']['config']): Pick<CandidatePorts, 'flow' | 'stall'> {
+  return {
+    ...(flow === undefined ? {} : { flow }),
+    ...(stall === undefined ? {} : { stall }),
+  };
+}
+
 export function candidatePortsOf(c: WiringContext): CandidatePorts {
   const candidates = c.memory.candidates;
   const startRefusal = startRefusalOf(c);
-  const lineStates = slotStatesOf(c.plan.answer);
+  const { answer, seats } = poolPlanOf(c.plan);
+  const lineStates = slotStatesOf(answer);
   return {
     ...claimPortsOf(c),
     core: c.core,
@@ -190,8 +215,14 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
     first: c.plan.flags.first,
     once: c.plan.flags.once,
     ...(c.plan.flags.states === undefined ? {} : { states: c.plan.flags.states }),
+    ...(seats === undefined ? {} : { seats }),
     slotStates: (slot) => lineStates.get(slot),
     noDecision: c.plan.config.decide.excludedModels,
+    unstaffedMinutes: c.plan.config.decide.unstaffedMinutes ?? DEFAULT_UNSTAFFED_MINUTES,
+    ...flowPortsOf(c.plan.config),
+    freshReads: c.plan.config.claimWalk?.freshReads ?? DEFAULT_CLAIM_WALK.freshReads,
+    mergeQueue: c.tracker,
+    queueWaitMs: (c.plan.config.claimWalk?.queueWaitMinutes ?? 0) * 60_000,
     memory: candidates,
     startFinding: {
       at: () => c.memory.startCheckFailedAt,
@@ -206,7 +237,7 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
 export function stopPortsOf(
   c: WiringContext,
   input: { readonly session: SessionDeps; readonly finish: FinishDeps },
-  stopMemory = createStopMemory(),
+  stopMemory = stopMemoryFor(c.memory),
 ): StopPorts {
   return {
     ...claimPortsOf(c),
@@ -229,7 +260,7 @@ export function launchDepsOf(c: WiringContext, session: SessionDeps): LaunchDeps
   return {
     ...session,
     exists: (file) => c.deps.files.exists(file),
-    memory: launchMemory(),
+    memory: launchMemoryFor(c.memory),
     silenceMs: c.knowledge.limits.silence,
     denyGraceMs: c.plan.config.permissionPrompts.graceSeconds * 1000,
   };
@@ -278,6 +309,10 @@ function waitNoted(c: WiringContext, slot: string): (waitMs: number) => Op<void,
     );
 }
 
+export function privateDirOf(c: WiringContext, runID: string): string {
+  return privateFolderOf(homeOf(c.deps.env, c.deps.host.userHome), runID);
+}
+
 export function prepareContextOf(
   c: WiringContext,
   input: {
@@ -290,7 +325,7 @@ export function prepareContextOf(
   const adopt = adoptOf(c);
   return {
     tracker: c.tracker,
-    git: c.git,
+    git: steadyFor(c.git, c.plan.config.faults, c.deps.log, input.claimed.slot),
     exec: runExecOf(
       c.heavy,
       {
@@ -332,6 +367,8 @@ export function prepareContextOf(
     ...graceOf(c),
     ...orderTimesOf(c),
     ...orderConfigOf(c),
+    ...takeRoomOf(c),
+    privateDir: privateDirOf(c, input.claimed.runId),
     record: patchOf(c, input.claimed.slot),
     ...(adopt === undefined ? {} : { adopt }),
   };
@@ -341,7 +378,7 @@ function requestExecOf(c: WiringContext, slot: string): Exec {
   const queued = queuedExec(
     c.heavy,
     {
-      kind: 'prepare',
+      kind: 'request',
       slot,
       issue: recordOf(c, slot)?.run?.issue ?? 0,
       cancelled: () => false,
@@ -357,6 +394,7 @@ export function requestContextOf(
   slot: string,
   signal: RequestContext['signal'],
 ): RequestContext {
+  const run = recordOf(c, slot)?.run;
   return {
     tracker: c.tracker,
     git: c.git,
@@ -374,9 +412,11 @@ export function requestContextOf(
     rows: c.knowledge.transitions,
     signal,
     now: () => c.deps.clock.now(),
+    ...(run === null || run === undefined ? {} : { privateDir: privateDirOf(c, run.runId) }),
     record: patchOf(c, slot),
     ...orderTimesOf(c),
     ...orderConfigOf(c),
+    ...takeRoomOf(c),
   };
 }
 

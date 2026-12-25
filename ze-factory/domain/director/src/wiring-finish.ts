@@ -2,7 +2,7 @@ import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { eligibilityView } from '@better-effect/zf-claims';
-import type { WorkOrder, Usage } from '@better-effect/zf-model';
+import type { RunRecord, WorkOrder, Usage } from '@better-effect/zf-model';
 import { mayWork } from '@better-effect/zf-eligibility';
 import {
   DEFAULT_FINISH_TAIL,
@@ -11,17 +11,20 @@ import {
   noSessionUsage,
   StateError,
   RUN_FILES,
+  stopCauseOf,
 } from '@better-effect/zf-model';
 import { limitCountOf } from '@better-effect/zf-process-rules';
 import type { AttemptLedger } from '@better-effect/zf-ports';
 import type { FinishDeps, UsageInput } from './finish-types.ts';
 import { deniedOf } from '@better-effect/zf-harness-contract';
 import type { WiringContext } from './loop-context.ts';
+import { orderChanged } from './order-seal.ts';
+import { poolPlanOf } from './pool-plan.ts';
 import { tableOf } from '@better-effect/zf-effects';
 import { writeRoundFollowUp, parseWorkOrder, RUNNER_FILE_MAX } from '@better-effect/zf-work-order';
 import { continueOf } from './wiring-continue.ts';
 import { gatingOf } from './wiring-gating.ts';
-import { recordOf, runFilesFor, telemetryOf } from './wiring-deps.ts';
+import { privateDirOf, recordOf, runFilesFor, telemetryOf } from './wiring-deps.ts';
 import { tuningOf } from './wiring-tuning.ts';
 import { endSession } from '@better-effect/zf-sessions';
 import type { SessionDeps } from '@better-effect/zf-sessions';
@@ -38,15 +41,38 @@ export function attemptsOf(c: WiringContext, commonDir: string): AttemptLedger {
   });
 }
 
+function pinnedOrder(order: WorkOrder, run: RunRecord): WorkOrder {
+  const { worktree } = run;
+  return {
+    ...order,
+    runId: run.runId,
+    runDir: run.runDir,
+    resultFile: path.join(run.runDir, RUN_FILES.result),
+    issue: { ...order.issue, number: run.issue },
+    state: run.state === 'job' ? order.state : run.state,
+    worktree:
+      order.worktree === null || worktree === null
+        ? null
+        : {
+            ...order.worktree,
+            path: worktree.path,
+            branch: worktree.branch,
+            detached: worktree.detached,
+          },
+  };
+}
+
 export function orderOfRun(
   c: WiringContext,
-  runDir: string,
+  run: RunRecord,
 ): Op<WorkOrder | undefined, StateError> {
   return op<{ errors: StateError }>('wiring-read-order')(async (ctx) => {
     const read = await ctx.use(
-      runFilesFor(c).readSafe(`${runDir}/${RUN_FILES.order}`, RUNNER_FILE_MAX),
+      runFilesFor(c).readSafe(`${run.runDir}/${RUN_FILES.order}`, RUNNER_FILE_MAX),
     );
-    return read.kind === 'text' ? parseWorkOrder(read.text) : undefined;
+    const order = read.kind === 'text' ? parseWorkOrder(read.text) : undefined;
+    if (order === undefined || orderChanged(run, order)) return undefined;
+    return pinnedOrder(order, run);
   });
 }
 
@@ -55,7 +81,7 @@ function gateFollowUp(c: WiringContext): FinishDeps['followUp'] {
     op<{ errors: StateError }>('wiring-gate-follow-up')(async (ctx) => {
       const run = recordOf(c, input.slot)?.run;
       const order =
-        run === null || run === undefined ? undefined : await ctx.use(orderOfRun(c, run.runDir));
+        run === null || run === undefined ? undefined : await ctx.use(orderOfRun(c, run));
       if (run === null || run === undefined || order === undefined) {
         return ctx.fail(
           new StateError({
@@ -67,6 +93,18 @@ function gateFollowUp(c: WiringContext): FinishDeps['followUp'] {
       }
       return ctx.use(writeRoundFollowUp(runFilesFor(c), order, run, input));
     });
+}
+
+function finishPoolOf(c: WiringContext): Pick<FinishDeps, 'pool'> {
+  if (poolPlanOf(c.plan).seats === undefined) return {};
+  return {
+    pool: {
+      entered: () => {
+        if (c.memory.claimTask !== undefined) c.memory.freedInClaim = true;
+        c.memory.wake.wake();
+      },
+    },
+  };
 }
 
 export function finishDepsOf(
@@ -105,13 +143,18 @@ export function finishDepsOf(
     exec: c.deps.exec,
     core: c.core,
     beatOf: (slot) => c.memory.beats.get(slot),
+    meterOf: (slot) => c.memory.meters.get(slot),
     followUp: gateFollowUp(c),
     usageOf: (request) => usageOfRun(c, request),
     later: (key, work) => {
       if (!c.memory.tasks.has(key)) c.memory.start(key, work);
     },
+    ...(c.plan.config.faults === undefined ? {} : { faults: c.plan.config.faults }),
     detachTail: c.plan.config.finishTail?.detach ?? DEFAULT_FINISH_TAIL.detach,
+    ...finishPoolOf(c),
+    lateScratches: c.plan.config.finishTail?.scratches ?? false,
     usageUnknown: c.memory.usageUnknown,
+    unmarkedEnds: c.memory.unmarkedEnds,
     stopping: () => c.memory.signal.kind !== 'none',
     pricesChecked: c.plan.pricesChecked,
     continuePaused: continueOf(c),
@@ -127,15 +170,19 @@ export function finishDepsOf(
     exists: (file) => c.deps.files.exists(file),
     gating: gatingOf(c),
     running: c.memory.finishing,
+    releaseBy: c.memory.releaseBy,
     ...(c.plan.config.localGates === undefined ? {} : { localGates: c.plan.config.localGates }),
+    ...(c.plan.config.generators === undefined ? {} : { generators: c.plan.config.generators }),
     mainClone: c.plan.mainClone,
     questionsToQuorum: c.plan.config.decide.questionsToQuorum,
     worktreesFolder: c.plan.config.worktreesFolder,
+    privateDirOf: (runID) => privateDirOf(c, runID),
     cooldownMs: limits.itemCooldown,
     failureWindowMs: limits.itemFailureWindow,
     pausedRounds: pausedRoundsOf(c),
     rounds: tuningOf(c).rounds,
     stopped: () => c.memory.signal.kind === 'now',
+    stopCause: () => stopCauseOf(c.memory.signal),
     capCut: () => c.memory.signal.kind === 'now' && c.memory.signal.reason === 'cap',
     commands: {
       redScope: c.plan.config.redScope,
@@ -144,6 +191,7 @@ export function finishDepsOf(
       preflight: c.plan.config.preflight,
       planBase: c.plan.config.planBase,
       frozenPaths: c.plan.config.frozenPaths,
+      exactJudge: c.plan.config.gateJudge?.exact === true,
     },
     selfCheckCommand: ['node', c.deps.tools.worker],
     processFolder: c.plan.config.processFolder,

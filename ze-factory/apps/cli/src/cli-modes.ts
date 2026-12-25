@@ -1,12 +1,15 @@
 import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { homeOf, tried, UsageError } from '@better-effect/zf-model';
-import type { DirectorConfig, Flags, StateError } from '@better-effect/zf-model';
+import { DRY_START_PROBLEM, homeOf, tried, UsageError } from '@better-effect/zf-model';
+import type { CheckFailed, DirectorConfig, Flags, StateError } from '@better-effect/zf-model';
+import { knowledgeOfPlan } from '@better-effect/zf-process-rules';
 import { decodeConfig } from './cli-config.ts';
 import { DONE } from './cli-types.ts';
 import type { ContributeDeps, ContributeEnd } from './cli-types.ts';
 import { cleanupMode } from './cleanup-mode.ts';
+import { dryStart } from './dry-start.ts';
+import { loginRun } from './profiles.ts';
 import { reportLines, sinceOf } from './report-run.ts';
 import { statusLines } from './summary.ts';
 
@@ -33,18 +36,66 @@ export function readConfig(
   });
 }
 
+const ASKED = Object.freeze({
+  drain: 'drain',
+  resume: 'stop for a resume',
+  now: 'stop now',
+});
+
+const REFUSED: ContributeEnd = Object.freeze({ kind: 'done', code: 1 });
+
+export const DRY_START_OK = 'contribute: the code on disk can take the runs back';
+
+export function dryStartLine(pid: number): string {
+  return `contribute: the code on disk cannot take the runs back, so agent-director ${String(pid)} goes on and nothing was stopped:`;
+}
+
 function stopRun(flags: Flags, deps: ContributeDeps): Op<ContributeEnd, StateError> {
   return op<{ errors: StateError }>('stop-run')(async (ctx) => {
-    const word = flags.stop === 'now' ? 'now' : 'drain';
+    const word = flags.stop ?? 'drain';
     const pid = await ctx.use(deps.files.state.holder());
     if (pid === undefined) {
       deps.prompter.say(noDirectorLine(homeOf(deps.env, deps.userHome)));
       return DONE;
     }
+    if (word === 'resume') {
+      const config = flags.config === undefined ? undefined : readConfig(flags, deps);
+      const problems = await ctx.use(dryStart(deps, config));
+      if (problems.length > 0) {
+        deps.prompter.say(dryStartLine(pid));
+        for (const problem of problems) deps.prompter.say(`  ${problem}`);
+        return REFUSED;
+      }
+    }
     await ctx.use(deps.files.stop.write(`${word} flag\n`));
-    const asked = word === 'now' ? 'stop now' : 'drain';
-    deps.prompter.say(`contribute: asked agent-director ${String(pid)} to ${asked}.`);
+    deps.wake?.(pid);
+    deps.prompter.say(`contribute: asked agent-director ${String(pid)} to ${ASKED[word]}.`);
     return DONE;
+  });
+}
+
+function knowledgeProblems(flags: Flags, deps: ContributeDeps): Op<readonly string[]> {
+  return op('dry-start-knowledge')(async (ctx) => {
+    const config = await ctx.use(tried(readConfig(flags, deps)));
+    if (!config.ok) return [];
+    const plan = { mainClone: deps.cwd, config: config.value };
+    const known = await ctx.use(tried(knowledgeOfPlan(deps.files, plan)));
+    return known.ok ? [] : [known.error.message];
+  });
+}
+
+function dryStartRun(flags: Flags, deps: ContributeDeps): Op<ContributeEnd> {
+  return op('dry-start-run')(async (ctx) => {
+    const problems = [
+      ...(await ctx.use(dryStart(deps, readConfig(flags, deps)))),
+      ...(await ctx.use(knowledgeProblems(flags, deps))),
+    ];
+    if (problems.length === 0) {
+      deps.prompter.say(DRY_START_OK);
+      return DONE;
+    }
+    for (const problem of problems) deps.prompter.say(`${DRY_START_PROBLEM}${problem}`);
+    return REFUSED;
   });
 }
 
@@ -62,7 +113,9 @@ function reportRun(flags: Flags, deps: ContributeDeps): Op<ContributeEnd> {
     const root = await ctx.use(scratchRoot(flags, deps));
     const lines = await ctx.use(
       reportLines(deps, {
-        from: sinceOf(flags.sinceHours, deps.now()),
+        from: flags.fromAt ?? sinceOf(flags.sinceHours, deps.now()),
+        ...(flags.toAt === undefined ? {} : { to: flags.toAt }),
+        ...(flags.json === true ? { json: true } : {}),
         root,
         short: false,
       }),
@@ -75,11 +128,13 @@ function reportRun(flags: Flags, deps: ContributeDeps): Op<ContributeEnd> {
 export function earlyRun(
   flags: Flags,
   deps: ContributeDeps,
-): Op<ContributeEnd | undefined, StateError> {
-  return op<{ errors: StateError }>('early-run')(async (ctx) => {
+): Op<ContributeEnd | undefined, StateError | UsageError | CheckFailed> {
+  return op<{ errors: StateError | UsageError | CheckFailed }>('early-run')(async (ctx) => {
+    if (flags.login !== undefined) return ctx.use(loginRun(flags.login, deps));
     if (flags.report) return ctx.use(reportRun(flags, deps));
     if (flags.cleanup) return ctx.use(cleanupMode(flags, deps, readConfig(flags, deps)));
     if (flags.stop !== undefined) return ctx.use(stopRun(flags, deps));
+    if (flags.dryStart === true) return ctx.use(dryStartRun(flags, deps));
     return flags.status ? ctx.use(statusRun(deps)) : undefined;
   });
 }

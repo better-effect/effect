@@ -95,6 +95,22 @@ describe('agent-director main e2e: unit tests generated from this BDD descriptio
   );
 
   it(
+    '[ADEM-14] --dry-start reads the real config, process files and state and exits 0, a state file that does not decode exits 1 and is named, and neither takes the lock (valid, invalid)',
+    async () => {
+      writeFileSync(path.join(home, HOME_FILES.state), JSON.stringify(sampleState()));
+      const good = await started(['--dry-start']);
+      expect(good.text).toContain('can take the runs back');
+      expect(good.code).toBe(0);
+      writeFileSync(path.join(home, HOME_FILES.state), '{"version":999}');
+      const bad = await started(['--dry-start']);
+      expect(bad.code).toBe(1);
+      expect(bad.text).toContain('dry-start: ');
+      expect(existsSync(path.join(home, 'director.lock'))).toBe(false);
+    },
+    2 * E2E_TIMEOUT_MS,
+  );
+
+  it(
     '[ADEM-05] --stop with no running director exits 0 and writes nothing',
     async () => {
       const ended = await started(['--stop']);

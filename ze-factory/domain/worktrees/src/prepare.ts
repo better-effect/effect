@@ -24,6 +24,8 @@ import {
 } from './prepare-ran.ts';
 import { SYNC_ARGS, SYNC_STEP_MS, syncMismatch, tsconfigPath } from './sync-repair.ts';
 import { branchFaultOf } from './prepare-branch-fault.ts';
+import { doneStepsOf } from './prepare-done.ts';
+import type { DoneSteps } from './prepare-done.ts';
 
 export interface PrepareStep {
   readonly key: string;
@@ -43,10 +45,14 @@ export interface PrepareInput {
   readonly mainClone: string;
   readonly nxCacheFolder: string;
   readonly runDir: string;
+  readonly privateDir?: string | undefined;
+  readonly head?: string | undefined;
   readonly signal: StopSignal;
   readonly git?: Pick<GitPort, 'status'>;
   readonly times?: PrepareTimes | undefined;
   readonly changed?: readonly string[] | undefined;
+  readonly skip?: readonly string[] | undefined;
+  readonly steps?: readonly string[] | undefined;
 }
 export interface PrepareTimes {
   readonly stepMs: Readonly<Record<string, number>>;
@@ -58,6 +64,7 @@ const MINUTE_MS = 60_000;
 const INSTALL_KEY = 'install';
 const REPAIR_KEY = 'lockfile-only';
 const SYNC_KEY = 'nx-sync';
+const HOOKS_KEY = 'hooks';
 const NX_PROGRAM = 'nx';
 const UNTRACKED_MARK = '??';
 const PATHS_NAMED = 5;
@@ -80,7 +87,7 @@ function prepareSteps(): readonly PrepareStep[] {
       project: 'website',
       limitMs: 10 * MINUTE_MS,
     },
-    { key: 'hooks', args: ['run', 'prepare'], limitMs: 5 * MINUTE_MS },
+    { key: HOOKS_KEY, args: ['run', 'prepare'], limitMs: 5 * MINUTE_MS },
   ];
 }
 
@@ -116,6 +123,10 @@ function stepsOf(times: PrepareTimes | undefined): readonly PrepareStep[] {
     ...step,
     limitMs: times.stepMs[step.key] ?? step.limitMs,
   }));
+}
+
+function wantsStep(input: PrepareInput, key: string): boolean {
+  return input.steps?.includes(key) !== false;
 }
 
 function tryExec(exec: Exec, input: PrepareInput, step: PrepareStep): Op<Ran> {
@@ -307,6 +318,18 @@ function failureOf(step: PrepareStep, end: StepEnd, log: string): PrepareOutcome
   };
 }
 
+function noteRepair(repairs: Repairs, end: StepEnd): void {
+  if (end === 'repaired') repairs.lock = true;
+  if (end === 'sync-repaired') repairs.sync = true;
+}
+
+const STOPPED: PrepareOutcome = Object.freeze({ kind: 'stopped' });
+
+function sparedWhy(input: PrepareInput, done: DoneSteps, step: PrepareStep): string | undefined {
+  if (done.has(step.args)) return 'done before the restart';
+  return input.skip?.includes(step.key) === true ? 'ready in the room pool' : undefined;
+}
+
 function runSteps(
   exec: Exec,
   files: RunFiles,
@@ -318,17 +341,26 @@ function runSteps(
     const repairs: Repairs = { lock: false, sync: false };
     const attempts = input.times?.attempts ?? PREPARE_ATTEMPTS;
     const waitsMs = input.times?.waitsMs ?? PREPARE_WAITS_MS;
-    for (const [at, step] of stepsOf(input.times).entries()) {
+    const done = await ctx.use(doneStepsOf(files, input));
+    const wanted = [...stepsOf(input.times).entries()].filter(([, step]) =>
+      wantsStep(input, step.key),
+    );
+    for (const [at, step] of wanted) {
       const log = `${input.runDir}/logs/prepare-${String(at + 1)}.log`;
       logs.push(log);
+      const spared = sparedWhy(input, done, step);
+      if (spared !== undefined) {
+        await ctx.use(tryAppend(files, log, `=== ${step.key} skipped: ${spared}\n`));
+        await ctx.use(done.add(step.args));
+        continue;
+      }
       const syncOpen = !repairs.sync;
       const work = { exec, files, input, step, log, attempts, waitsMs, syncOpen, faults };
       const end = await ctx.use(stepOutcome(work));
-      if (end === 'stopped') return { kind: 'stopped' };
-      if (end === 'repaired') repairs.lock = true;
-      if (end === 'sync-repaired') repairs.sync = true;
-      const failure = failureOf(step, end, log);
-      if (failure !== undefined) return failure;
+      const cut = end === 'stopped' ? STOPPED : failureOf(step, end, log);
+      if (cut !== undefined) return cut;
+      noteRepair(repairs, end);
+      if (end !== 'branch-fault') await ctx.use(done.add(step.args));
     }
     return { kind: 'done', logs, repairs };
   });
@@ -346,8 +378,8 @@ function afterSteps(
   const { before, logs, repairs } = done;
   return op('prepare-after-steps')(async (ctx) => {
     const last = logs.at(-1) ?? '';
-    const hook = await ctx.use(hookThere(files, `${input.worktree}/${HOOK_FILE}`));
-    if (!hook) {
+    const wanted = wantsStep(input, HOOKS_KEY);
+    if (wanted && !(await ctx.use(hookThere(files, `${input.worktree}/${HOOK_FILE}`)))) {
       return {
         kind: 'failed',
         cause: `prepare-failed: ${PREPARE_COMMAND} run prepare (no ${HOOK_FILE})`,
@@ -370,6 +402,7 @@ export function prepareWorktree(
   input: PrepareInput,
 ): Op<PrepareOutcome> {
   return op('prepare-worktree')(async (ctx) => {
+    if (input.steps?.length === 0) return { kind: 'ready', logs: [] };
     const before =
       input.git === undefined ? undefined : await ctx.use(trackedOf(input.git, input.worktree));
     if (before?.ok === false) {

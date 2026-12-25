@@ -26,7 +26,7 @@ rslint --max-warnings 0 .
 
 ## airlock-at-edges
 
-Severity: error. Autofix: none. Presets: none.
+Severity: error. Autofix: none. Presets: strict.
 
 - `airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place
   - Fix: move the call into a file under `{{borders}}`, export the op from there and import it where it is used
@@ -175,9 +175,9 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - This Effect combinator has a direct counterpart
   - Fix: Use the data-first function (`map`, `tap`, `provide`, `orElse`); see `#combinators`
 - A callback that returns an effect becomes an op body
-  - Fix: Write `op<Spec>('name')(async ({ use, fail }) => { ... })` with `await use(...)`; see `#combinators`
+  - Fix: Write `op<Spec>('loadUser')(async ({ use, fail }) => { ... })` with `await use(...)`; see `#combinators`
 - A standalone value, failure or defect is an op
-  - Fix: Write `op('name')(async ({ fail }) => fail(e))` for a failure and `op('name')(async () => { throw e; })` for a defect; see `#combinators`
+  - Fix: Write `op('rejectOrder')(async ({ fail }) => fail(e))` for a failure and `op('stopOnBadConfig')(async () => { throw e; })` for a defect; see `#combinators`
 - `flip` has no core counterpart
   - Fix: Import the generated `flip` helper; see `#flip`
 - `Effect.uninterruptible` becomes core `shield`, which lets the region finish when the caller aborts
@@ -246,7 +246,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 
 - A generator is an Effect-style op body
-  - Fix: Write `op<Spec>('name')(async ({ use }) => ...)` with `await use(...)`, a named `Effect.fn` keeps its span string as the op name; see `#generators`
+  - Fix: Write `op<Spec>('loadUser')(async ({ use }) => ...)` with `await use(...)`, a named `Effect.fn` keeps its span string as the op name; see `#generators`
 - This generator only runs synchronously and has no async step
   - Fix: Write a plain `function` that throws the tagged error; see `#generators`
 - The Effect type has a counterpart
@@ -259,8 +259,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Convert the generator by hand and apply the extra step to the resulting `op`; see `#generators`
 - An inner generator or pipeline is not converted yet
   - Fix: Keep this call as it is, because the inner one is rewritten first, then run `better-effect check --fix` again
-- The spec of this op depends on a callee that is not an op yet
-  - Fix: Convert the callee first, then run `better-effect check --fix` again; see `#generators`
+- The spec of this op waits on a callee that is not an op yet: {{callees}}
+  - Fix: Run `better-effect check --fix` again; a callee that this report still names after that run never becomes an op, so write it as an `op` by hand and give a callback parameter its `Op` type; see `#generators`
 - The op context destructures a member the body never reads, or a member that hides a name of an enclosing scope
   - Fix: Drop the members the body never reads, and give a member that hides an outer name (a nested op inside an op) a fresh name such as `use2`; see `#generators`
 
@@ -274,6 +274,10 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Remove `{{name}}` from the import
 - `{{api}}` has no automatic migration
   - Fix: Rewrite `{{api}}` by hand; see `#{{anchor}}`
+- `{{api}}` has no automatic migration
+  - Fix: Rewrite `{{api}}` by hand with the replacement of `{{module}}`: {{replacement}}; see `#{{anchor}}`
+- `{{api}}` has no automatic migration
+  - Fix: Rewrite `{{api}}` by hand: {{replacement}}; see `#not-yet-covered`
 - `{{api}}` has no automatic migration
   - Fix: Rewrite it by hand: build one module-level `wire(map)` and run each op with `run(op, deps)` over the deps it builds (DL-221); see `#runtime-lazy`
 - The effect module `{{module}}` has no automatic path ({{fate}})
@@ -318,6 +322,10 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Keep both branches in `condition ? onNone() : onSome(value)`; see `#rule-migrate-option`
 - This Option fallback has a direct value form
   - Fix: Use `value ?? fallback` for a plain value and `condition ? value : fallback` when `null` is a value; see `#rule-migrate-option`
+- This Option bridge from a nullable value has a direct representation
+  - Fix: Write `value ?? undefined` for a plain representation; test the value and build the tagged union for a tagged representation; see `#rule-migrate-option`
+- This Option extractor has a direct value form
+  - Fix: Use the value itself for `getOrUndefined` and `value ?? null` for `getOrNull` on a plain value; read `value` after a `kind` test for a tagged value; see `#rule-migrate-option`
 - This Option use has a shape without a safe automatic rewrite
   - Fix: Rewrite `Option.match(subject, handlers)` by hand; see `#rule-migrate-option`
 - The type does not establish which Option representation is safe
@@ -364,7 +372,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - A finalizer of Effect has no counterpart
   - Fix: Write `try { ... } finally { await use(shield(cleanup)); }`; see `#resources`
 - A scope finalizer has no counterpart
-  - Fix: Put a resource with a no-op acquire in its place: `await using f = await use(resource(op('name')(async () => undefined), release))`; see `#resources`
+  - Fix: Put a resource with a no-op acquire in its place: `await using f = await use(resource(op('registerCleanup')(async () => undefined), release))`; see `#resources`
 - A scope is the body of an op
   - Fix: Drop `Effect.scoped`, because `await using` releases at the end of the body; see `#resources`
 - `release` receives only the value, never the exit
@@ -470,6 +478,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Call `formatIssues(issues)` by hand; see `#rule-migrate-schema`
 - A transformation, class, brand or tagged struct has no automatic rewrite
   - Fix: Write a `z.codec` by hand and read the report entry; see `#rule-migrate-schema`
+- A `Model.Class` has no automatic rewrite yet
+  - Fix: Write the sibling schemas by hand: `User = z.object({ ... })`, `UserInsert = z.omit(User, { id: true })`, `UserUpdate = z.partial(UserInsert)`, `UserJson = z.omit(User, { passwordHash: true })`, from `zod/mini`; see `#rule-migrate-schema`
 
 ## migrate-services
 
@@ -602,7 +612,7 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
 
 ## no-comments
 
-Severity: error. Autofix: none. Presets: none.
+Severity: error. Autofix: applied by `--fix`. Presets: none.
 
 - This comment is not a workaround link or a tool directive, and our code carries no other comments
   - Fix: Delete the comment and put what it says into a name, as in `const retryDelay = 100`
@@ -627,7 +637,7 @@ Severity: error. Autofix: none. Presets: none.
 Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
 
 - Work is started outside the structured scope (`queueMicrotask`, `setTimeout` or `setImmediate` callbacks that call ops, `void run(...)`), so nobody waits for it or cancels it
-  - Fix: Use `s.spawn` inside a scope
+  - Fix: Use `waitUntil(op)` on the op context so the app owns the work; where no op context exists, give `run` a `waitUntil` sink
 
 ## no-duplicate-error-name
 
@@ -1282,6 +1292,8 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 
 - `{{name}}` can be returned by an airlock `classify` and does not declare `transient`, so nobody has decided whether the call may be repeated
   - Fix: Declare `readonly transient = true` in the class when a repeat is safe and may succeed, else `readonly transient = false`
+- The deadlock or serialization failure `{{name}}` has `transient = true`, so each airlock that classifies into it retries it by default, and an airlock that wraps one SQL statement would repeat one statement of a lost transaction
+  - Fix: Declare `readonly transient = false` in `{{name}}`, and name it in the `retryOnError` of the airlock that wraps the whole transaction, as in `retryOnError: ['{{name}}']`
 
 ## unwrap-at-edges
 
