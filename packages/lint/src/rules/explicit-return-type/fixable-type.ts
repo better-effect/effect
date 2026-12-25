@@ -89,6 +89,16 @@ function isNameableUnion(at: Place, type: UnionType): boolean {
   return printedMembers(type)?.every((part) => isNameablePart(at, part)) ?? false;
 }
 
+function isPrintedByName(type: Type, symbol: TsSymbol): boolean {
+  const target = 'target' in type ? type.target : undefined;
+  return (
+    type.isTypeParameter() ||
+    type.isClassOrInterface() ||
+    (isTypeObject(target) && target.isClassOrInterface()) ||
+    (symbol.getFlags() & SymbolFlags.Enum) !== 0
+  );
+}
+
 function isNameable(at: Place, type: Type): boolean {
   const { checker } = at;
   if (checker.typeToString(type).startsWith('typeof ')) return false;
@@ -105,7 +115,7 @@ function isNameable(at: Place, type: Type): boolean {
   if (symbol === undefined) {
     return type.isLiteral() || PRIMITIVE_NAMES.has(checker.typeToString(type));
   }
-  return isNamed(at, symbol, writtenArguments(checker, type));
+  return isPrintedByName(type, symbol) && isNamed(at, symbol, writtenArguments(checker, type));
 }
 
 function isNameablePart(at: Place, type: Type): boolean {
