@@ -242,8 +242,8 @@ export function trackerDetails(
       : { number: blocker.number, open: true, labels: live.labels };
   };
   const knownBlockers = (issue: number): readonly Blocker[] | undefined => {
-    const kept = cache.peek?.(blockersKey(issue));
-    const parsed = kept === undefined ? undefined : rows(kept);
+    const text = cache.peek?.(blockersKey(issue));
+    const parsed = text === undefined ? undefined : rows(text);
     return parsed?.kind === 'ok' ? parsed.value.map((row) => current(toBlocker(row))) : undefined;
   };
   const noComments = op('no-comments')(async () => Promise.resolve<readonly Comment[]>([]));

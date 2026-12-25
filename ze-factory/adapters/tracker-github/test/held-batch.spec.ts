@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
+import { timeout } from '@better-effect/core';
 import { err, ok, run, yieldNow } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import { TrackerError } from '@better-effect/zf-model';
@@ -110,11 +111,9 @@ describe('one query for the item reads of many slots: unit tests generated from 
 
   it('[GHQ-09] a first reader that stops in the gap ends alone, the second gets its item from the one query, and the next reader opens a new one (exceptional)', async () => {
     const rig = rigOf();
-    const read = batchedItems(rig.read, 20);
-    const stop = new AbortController();
-    const first = run(read([12]), {}, { signal: stop.signal });
+    const read = batchedItems(rig.read, 300);
+    const first = run(timeout(read([12]), 60));
     const second = run(read([13]));
-    stop.abort(new Error('stopped'));
     expect((await first).kind).not.toBe('ok');
     const got = await second;
     expect(got.kind === 'ok' ? [...got.value.keys()] : got.kind).toStrictEqual([13]);

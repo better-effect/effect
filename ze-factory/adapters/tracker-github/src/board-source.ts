@@ -132,13 +132,16 @@ export function pickBoardSource(
   const shared = boardAccess(input.tracker);
   let token: string | undefined;
   let cache: Cache | undefined;
+  const ownToken = op<{ errors: PickError }>('board-token')(async (ctx) => {
+    if (token === undefined || input.token !== undefined) {
+      token = await ctx.use(tokenRead(input, client));
+    }
+    return token;
+  });
   return {
     board: (now) =>
       op<{ errors: GhFailure }>('pick-board')(async (ctx) => {
-        if (shared === undefined && (token === undefined || input.token !== undefined)) {
-          token = await ctx.use(tokenRead(input, client));
-        }
-        const current = shared ?? token ?? '';
+        const current = shared ?? (await ctx.use(ownToken));
         cache ??= client.openCache();
         const open = cache;
         const loaded = await ctx.use(
