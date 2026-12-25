@@ -103,7 +103,15 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
-  it('[RRS-07] no-raw-throw is an error at both gates and has no off setting', () => {
+  it('[RRS-07] kernel-boundary is off at the root gate for the kernel folder and a warning for every other file', () => {
+    const root = settingsOfID('kernel-boundary').filter((setting) => setting.gate === 'root');
+    expect(root.map(({ level, files }) => ({ level, files }))).toStrictEqual([
+      { level: 'warn', files: undefined },
+      { level: 'off', files: ['kernel'] },
+    ]);
+  });
+
+  it('[RRS-08] no-raw-throw is an error at both gates and has no off setting', () => {
     expect(settingsOfID('no-raw-throw')).toStrictEqual([
       { gate: 'changed', level: 'error' },
       { gate: 'root', level: 'error', files: ['ts'] },
