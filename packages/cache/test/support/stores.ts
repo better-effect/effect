@@ -7,6 +7,7 @@ import type {
   StoredEntry,
 } from '../../src/index.ts';
 import { always, blow, loader, throwNow } from './ops.ts';
+import type { Loader } from './ops.ts';
 
 export function storeKey(namespace: string, key: MemoKey): string {
   return JSON.stringify([namespace, typeof key, String(key)]);
@@ -160,13 +161,18 @@ export function persistIn(recorded: RecordingStore): MemoPersistOptions<User, ne
   return { store: recorded.store, namespace: 'users', value: userSchema };
 }
 
-export function mustNotLoad<E = never>() {
+export function mustNotLoad<E = never>(): Loader<string, User, E> {
   return loader<string, User, E>(always(blow(new Error('the loader ran'))));
 }
 
 const watchers = new Set<(reason: unknown) => void>();
 
-export function watchUnhandled() {
+export interface UnhandledWatch {
+  readonly seen: readonly unknown[];
+  readonly stop: () => void;
+}
+
+export function watchUnhandled(): UnhandledWatch {
   const seen: unknown[] = [];
   const note = (reason: unknown): void => {
     seen.push(reason);
