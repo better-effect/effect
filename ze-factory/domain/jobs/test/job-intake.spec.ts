@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { isoOf } from '@better-effect/zf-model';
+import { NO_LIMIT, isoOf } from '@better-effect/zf-model';
 import type { BoardIssue } from '@better-effect/zf-model';
 import { sampleRun, sampleSlot, sampleState, SAMPLE_TIME } from '@better-effect/zf-testkit';
 import {
@@ -8,6 +8,7 @@ import {
   LABEL_MAX,
   TITLE_MAX,
   UNPRIORITIZED_MAX,
+  applyTake,
   intakeFileOf,
   plannersOf,
   readIntake,
@@ -306,5 +307,21 @@ describe('job intake: unit tests generated from this BDD description: Given the 
     expect(found.file.candidates.slice(0, 3).map((entry) => entry.number)).toStrictEqual([3, 2, 1]);
     expect(found.pool).toHaveLength(63);
     expect(found.pool.slice(0, 3).map((issue) => issue.number)).toStrictEqual([3, 2, 1]);
+  });
+
+  it('[JIN-19] with no limit the file holds no limit, no pass count and no room, before and after a take, and a limit of 0 is kept (valid, exceptional)', () => {
+    const none = { limit: NO_LIMIT, perPlanner: NO_LIMIT, perPass: NO_LIMIT };
+    const issues = many(3, 1, ['priority:P2']);
+    const input = { at: AT, issues, pickableInPlan: 4, planners: 44 };
+    const file = intakeFileOf({ ...input, limits: none });
+    const after = applyTake(file, { taken: [], deferred: [], skipped: [] });
+    for (const made of [file, after]) {
+      const keys = Object.keys(made);
+      for (const key of ['limit', 'perPass', 'perPlanner', 'room']) expect(keys).not.toContain(key);
+      expect(JSON.stringify(made)).not.toContain('900719925');
+    }
+    expect(file.candidates).toHaveLength(3);
+    const shut = intakeFileOf({ ...input, limits: { ...LIMITS, limit: 0 } });
+    expect([shut.limit, shut.room]).toStrictEqual([0, 0]);
   });
 });

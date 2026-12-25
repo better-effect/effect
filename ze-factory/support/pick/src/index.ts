@@ -44,10 +44,11 @@ export { CACHE_FOLDER_NAME, cacheFile, cacheFolder, fileStore } from './file-sto
 export { BOARD_MAX_AGE, LOCK_POLL, LOCK_STALE, LOCK_WAIT, openCache, statsLine } from './cache.ts';
 export type { Cache, CacheStats, Store, StoredValue } from './cache.ts';
 export {
-  askerVendor,
   AUTHOR_STATES,
   DECIDE_STATE,
   mayDecide,
+  PICKED_BY_PREFIX,
+  topRefusal,
   byPickOrder,
   comparePicks,
   PICK_LIMIT,
@@ -57,7 +58,6 @@ export {
   candidates,
   claimRef,
   closesLineOf,
-  CODE_QUEUE_LIMIT,
   DEFAULT_LEASE_MS,
   DEFAULT_LIMIT,
   DEFAULT_PRIORITY,
@@ -68,7 +68,6 @@ export {
   OWN_HINT,
   STALE_HINT,
   UNMOVED_HINT,
-  PLAN_REVIEW_LIMIT,
   PRIORITY_ORDER,
   pullsByIssue,
   REVIEW_STATES,
@@ -79,7 +78,32 @@ export {
   WAIT_LABEL,
   WORK_STATES,
 } from './model.ts';
-export { modelsSetupOf, sameVendorReviewersFromFile, vendorRulesFromFile } from './models-file.ts';
+export {
+  askerVendor,
+  askerWorkersOf,
+  countedPicks,
+  DECIDE_QUORUMS,
+  decideRefusal,
+  pickFieldsOf,
+  QUORUM_PICKS,
+  sameWorkerID,
+  topFamilyOf,
+} from './decide-rule.ts';
+export type {
+  CountedPick,
+  DecideQuestion,
+  DecideQuorum,
+  DecideRefusal,
+  DecideWorker,
+  PickFields,
+} from './decide-rule.ts';
+export {
+  modelsSetupOf,
+  sameVendorReviewersFromFile,
+  topModelsFromFile,
+  vendorRulesFromFile,
+} from './models-file.ts';
+export { heldLimitsFromFile, heldLimitsOfText } from './limits-file.ts';
 export type { ModelsSetup } from './models-file.ts';
 export {
   MODEL_FAMILIES,
@@ -91,6 +115,7 @@ export {
 export {
   VENDOR_LINE,
   sameVendorReviewersOf,
+  topModelsOf,
   vendorNamed,
   vendorOf,
   vendorRulesOf,

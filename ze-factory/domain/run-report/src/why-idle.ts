@@ -1,10 +1,15 @@
 import { isArray, isNumber, isRecord, isString } from '@better-effect/kernel/guards';
-import type { StallRoot, StallRow } from './activity-types.ts';
+import type { StallRoot, StallRow, UnblockPart } from './activity-types.ts';
 import { STARTS, isStop } from './director-life.ts';
 import { detailNumber } from './events.ts';
 import type { ReportEvent } from './events.ts';
 
 const MINUTE_MS = 60_000;
+const NO_UNBLOCK: UnblockPart = Object.freeze({
+  taken: Object.freeze([]),
+  left: Object.freeze([]),
+  why: undefined,
+});
 
 function rootOf(value: unknown): StallRoot | undefined {
   if (!isRecord(value)) return undefined;
@@ -25,7 +30,18 @@ function reasonsOf(event: ReportEvent): StallRow['reasons'] {
     .toSorted((a, b) => b[1] - a[1]);
 }
 
-function rowOf(event: ReportEvent, from: number): StallRow {
+function unblockAfter(part: UnblockPart, event: ReportEvent): UnblockPart {
+  if (event.event === 'unblock-take') {
+    const issue = detailNumber(event, 'issue');
+    if (issue === undefined) return part;
+    return { ...part, taken: [...part.taken, { issue, holds: detailNumber(event, 'holds') ?? 0 }] };
+  }
+  if (event.event !== 'unblock-pass') return part;
+  const { why } = event.detail;
+  return { ...part, left: reasonsOf(event), why: isString(why) ? why : undefined };
+}
+
+function rowOf(event: ReportEvent, from: number, unblock: UnblockPart): StallRow {
   const roots = rootsOf(event);
   return {
     from,
@@ -38,7 +54,13 @@ function rowOf(event: ReportEvent, from: number): StallRow {
     reasons: reasonsOf(event),
     rootCount: detailNumber(event, 'rootCount') ?? roots.length,
     roots,
+    unblock,
   };
+}
+
+function stalledAgain(event: ReportEvent, current: StallRow | undefined): StallRow {
+  const since = event.at - (detailNumber(event, 'minutes') ?? 0) * MINUTE_MS;
+  return rowOf(event, current?.from ?? since, current?.unblock ?? NO_UNBLOCK);
 }
 
 function endsStall(event: ReportEvent): boolean {
@@ -50,12 +72,14 @@ export function stallsOf(events: readonly ReportEvent[], until: number): readonl
   let current: StallRow | undefined;
   for (const event of events) {
     if (event.event === 'flow-stalled') {
-      const since = event.at - (detailNumber(event, 'minutes') ?? 0) * MINUTE_MS;
-      current = rowOf(event, current?.from ?? since);
-    } else if (current !== undefined && endsStall(event)) {
+      current = stalledAgain(event, current);
+      continue;
+    }
+    if (current === undefined) continue;
+    if (endsStall(event)) {
       stalls.push({ ...current, to: event.at, open: false });
       current = undefined;
-    }
+    } else current = { ...current, unblock: unblockAfter(current.unblock, event) };
   }
   return current === undefined ? stalls : [...stalls, { ...current, to: until }];
 }

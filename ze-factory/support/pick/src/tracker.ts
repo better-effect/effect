@@ -1,4 +1,9 @@
-import { sameVendorReviewersFromFile, vendorRulesFromFile } from './models-file.ts';
+import {
+  sameVendorReviewersFromFile,
+  topModelsFromFile,
+  vendorRulesFromFile,
+} from './models-file.ts';
+import { heldLimitsFromFile } from './limits-file.ts';
 import { memo } from '@better-effect/cache';
 import { all, map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
@@ -283,7 +288,9 @@ export function trackerSources(): Sources {
         NO_TRUSTED_LOGINS,
       ),
     summary: () => statsLine(cache?.stats() ?? { hits: 0, calls: 0 }),
+    heldLimits: (file) => (file === undefined ? {} : heldLimitsFromFile(file)),
     vendorRules: (file) => (file === undefined ? [] : vendorRulesFromFile(file)),
     sameVendorReviewers: (file) => (file === undefined ? [] : sameVendorReviewersFromFile(file)),
+    topModels: (file) => (file === undefined ? [] : topModelsFromFile(file)),
   };
 }

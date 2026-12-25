@@ -1,6 +1,6 @@
 # WireResult
 
-No summary yet.
+The return type of `wire`: a `Wiring`, or a `WireInputError` that names the factories with a problem.
 
 ```dts
 export type WireResult<F> = [
