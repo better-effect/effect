@@ -8,6 +8,7 @@ import { unwrapAtEdgesRule } from '../../src/rules/unwrap-at-edges.ts';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, RunOptions } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
+import { checkFixFormat, loadApiReports } from '../support/catalogue-fix-format.ts';
 import { missing } from '../support/forward-signal.ts';
 
 const HOSTS: RunOptions = { hosts: ['eslint', 'oxlint'] };
@@ -215,4 +216,10 @@ it('[ASC-12] the texts of airlock-at-edges name airlockSync', () => {
   expect(row?.goal).toContain(door);
   expect(row?.messages['airlockOutsideEdge']?.what).toContain(door);
   expect(row?.messages['borderConfigUnreadable']?.what).toContain(door);
+});
+
+it('[ASC-15] the fix of airlockOutsideEdge gives one action', () => {
+  const rows = [rowOf('airlock-at-edges')].filter((row) => row !== undefined);
+  expect(rows).toHaveLength(1);
+  expect(checkFixFormat(rows, loadApiReports())).toStrictEqual([]);
 });
