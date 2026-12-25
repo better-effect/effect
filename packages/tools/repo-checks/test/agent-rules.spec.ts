@@ -9,7 +9,8 @@ describe('repository agent rules', () => {
   it('[AGR-08] the root manifest gives the agent step the no-comments rule', () => {
     const parsed: unknown = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
     expect(isRecord(parsed)).toBe(true);
-    const rules = isRecord(parsed) ? parsed['better-effect.agentRules'] : undefined;
+    const field = isRecord(parsed) ? parsed['better-effect'] : undefined;
+    const rules = isRecord(field) ? field['agentRules'] : undefined;
     expect(Array.isArray(rules) ? rules : []).toContain('@better-effect/no-comments');
   });
 });
