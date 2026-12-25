@@ -47,6 +47,13 @@ const valid: ValidCase[] = [
     ),
   },
   {
+    name: '[NR-07] an op that does not await its sleep is no sleeper',
+    code: source(
+      "const loose = op('loose')(async (ctx) => { ctx.sleep(1); });",
+      'export const out = race([loadUser, loose]);',
+    ),
+  },
+  {
     name: '[NR-08] a race of two sleepers has no work to time out',
     code: source(SLEEP_OP, 'export const out = race([sleepOp(1), sleepOp(2)]);'),
   },
@@ -150,6 +157,25 @@ const invalid: InvalidCase[] = [
     name: '[NR-01] a sleeper made by a helper of the file is reported',
     code: HELPER_RACE,
     errors: [hit(4, 20, 'loadUser, sleepOp(5_000)', '5_000')],
+    output: null,
+  },
+  {
+    name: '[NR-01] aliased imports of `race` and `op` are followed',
+    code: lines(
+      "import { op as build, race as first } from '@better-effect/core';",
+      "const loadUser = build('loadUser')(async () => 'ann');",
+      "const nap = build('nap')(async (ctx) => ctx.sleep(1_000));",
+      'export const out = first([loadUser, nap]);',
+    ),
+    errors: [
+      {
+        ...reportAt('raceWithSleep', 4, 20, {
+          race: 'first([loadUser, nap])',
+          replacement: 'timeout(loadUser, 1_000)',
+        }),
+        suggestions: [],
+      },
+    ],
     output: null,
   },
   {
