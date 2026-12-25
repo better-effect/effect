@@ -12,7 +12,7 @@ const GUIDE_LINK_TAIL = /; see `#[^`]*`$/;
 const CODE_SPAN = /`[^`]+`/;
 
 const UNLISTED_MESSAGE =
-  "`unstable/http/HttpClient.get` belongs to an effect module that the migration table does not list. Fix: Write an op that does the work of `unstable/http/HttpClient.get`: `op('name')(async ({ use }) => { … })`; see `#not-yet-covered`";
+  "`unstable/http/HttpClient.get` belongs to an effect module that the migration table does not list. Fix: Write an op that does the work of `unstable/http/HttpClient.get`: `op('callService')(async ({ use }) => { … })`; see `#not-yet-covered`";
 
 const BAD_TEXTS: readonly (readonly [ReplacementProblem, string])[] = [
   ['empty', ''],
