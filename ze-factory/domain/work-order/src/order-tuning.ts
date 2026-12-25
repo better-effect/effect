@@ -20,6 +20,7 @@ export interface OrderTuning {
   readonly sessionCheckCommand?: Command;
   readonly snapshotRetry?: SnapshotRetry;
   readonly takeRoom?: TakeRoom;
+  readonly topModels?: readonly string[];
 }
 
 export interface SnapshotRetry {

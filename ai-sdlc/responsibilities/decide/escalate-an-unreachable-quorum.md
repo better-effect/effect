@@ -2,7 +2,7 @@
 
 <when>
 
-- A decision issue in the state "decide" cannot reach its quorum: its asker vendor is unknown, or its run of short passes reached the limit.
+- A decision issue in the state "decide" cannot reach its quorum: its asker vendor is unknown, or two short passes in a row found the same shortage.
 - It does not wait on a person, and it has no question without an answer.
 
 </when>

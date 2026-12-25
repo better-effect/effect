@@ -76,6 +76,7 @@ export interface SpoolPort {
 }
 
 export interface TerminalPort {
+  readonly tend?: () => Promise<Outcome<void>>;
   readonly send: (text: string) => Promise<Outcome<void>>;
 }
 
