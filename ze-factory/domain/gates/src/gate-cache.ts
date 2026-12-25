@@ -3,6 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
 import path from 'node:path';
 import {
+  MAIN_TIP_GATES,
   MODULES_FILE,
   foundPass,
   modulesHashOf,
@@ -26,6 +27,28 @@ export function baseOf(g: Gate): Op<string | undefined> {
     return base.kind === 'ok' && status.kind === 'ok' && status.value.length === 0
       ? base.value
       : undefined;
+  });
+}
+
+function keyBaseOf(g: Gate, name: GateName): Op<string | undefined> {
+  return op('gate-cache-key-base')(async (ctx) => {
+    const tip = await ctx.use(baseOf(g));
+    if (tip === undefined || MAIN_TIP_GATES.includes(name)) return tip;
+    const fork = await ctx.use(attempt(g.d.git.mergeBase(g.i.worktree, 'origin/main')));
+    return fork.kind === 'ok' ? fork.value : undefined;
+  });
+}
+
+function configOf(g: Gate, name: GateName): Op<string | undefined> {
+  return op('gate-cache-config')(async (ctx) => {
+    if (name !== 'clean-room') return passConfigOf(name, g.i);
+    const { mainClone, runID } = g.i;
+    const clone = await ctx.use(attempt(g.d.git.head(mainClone)));
+    const status = await ctx.use(attempt(g.d.git.status(mainClone)));
+    if (clone.kind === 'failed' || status.kind === 'failed' || status.value.length > 0) {
+      return undefined;
+    }
+    return passConfigOf(name, { ...g.i, cleanRoom: { clone: clone.value, runID } });
   });
 }
 
@@ -55,28 +78,42 @@ function reused(g: Gate, found: GatePass): Cached {
       passedAt: found.passedAt,
     },
   });
-  return { step: { kind: 'ok' }, note: passedEarlierLine(found) };
+  const { notes } = found;
+  return {
+    step: { kind: 'ok', ...(notes === undefined ? {} : { notes }) },
+    note: passedEarlierLine(found),
+  };
 }
 
-function remember(g: Gate, key: PassKey): Op<void> {
+function remember(g: Gate, key: PassKey, ran: Step): Op<void> {
   return op('gate-cache-remember')(async (ctx) => {
-    if (g.i.stopped()) return;
-    const [base, head] = [await ctx.use(baseOf(g)), await ctx.use(headOf(g))];
+    if (ran.kind !== 'ok' || ran.unjudged === true || g.i.stopped()) return;
+    const [base, head] = [await ctx.use(keyBaseOf(g, key.gate)), await ctx.use(headOf(g))];
     if (base !== key.base || head !== key.head) return;
+    if ((await ctx.use(configOf(g, key.gate))) !== key.config) return;
     if ((await ctx.use(modulesOf(g))) !== key.modules) return;
     const now = g.d.now();
     await ctx.use(
-      g.d.passes.save({ ...key, passedAt: now, issue: g.i.issue, runId: g.i.runID }, now),
+      g.d.passes.save(
+        {
+          ...key,
+          passedAt: now,
+          issue: g.i.issue,
+          runId: g.i.runID,
+          ...(ran.notes === undefined ? {} : { notes: ran.notes }),
+        },
+        now,
+      ),
     );
   });
 }
 
 export function cachedStep(g: Gate, name: GateName, head: string, step: Op<Step>): Op<Cached> {
   return op('gate-cached-step')(async (ctx) => {
-    const config = passConfigOf(name, g.i);
     const { runner } = g.d;
+    const config = runner === undefined ? undefined : await ctx.use(configOf(g, name));
     const base =
-      config === undefined || runner === undefined ? undefined : await ctx.use(baseOf(g));
+      config === undefined || runner === undefined ? undefined : await ctx.use(keyBaseOf(g, name));
     const modules = base === undefined ? undefined : await ctx.use(modulesOf(g));
     if (
       config === undefined ||
@@ -90,7 +127,7 @@ export function cachedStep(g: Gate, name: GateName, head: string, step: Op<Step>
     const found = foundPass(await ctx.use(g.d.passes.read()), key);
     if (found !== undefined) return reused(g, found);
     const ran = await ctx.use(step);
-    if (ran.kind === 'ok') await ctx.use(remember(g, key));
+    await ctx.use(remember(g, key, ran));
     return { step: ran, note: undefined };
   });
 }

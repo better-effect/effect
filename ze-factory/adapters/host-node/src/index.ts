@@ -9,7 +9,10 @@ export {
   writeAtomicFile,
 } from './airlocks/files-io.ts';
 export { LEDGER_FOLDER_MODE, attemptLedger } from './attempt-ledger.ts';
+export { detachedJobs } from './detached-jobs.ts';
+export type { DetachedJobsInput } from './detached-jobs.ts';
 export { directorFiles } from './director-files.ts';
+export { watchFile } from './airlocks/file-watch.ts';
 export { readSafeFile } from './airlocks/safe-read.ts';
 export { FORCE_END_MS, endLiveExecGroups, execOf } from './exec-of.ts';
 export { LANE_FOLDER_MODE, LANE_FILE_NAMES, LANE_STALE_MS, fileLanes } from './heavy-lanes.ts';
@@ -26,6 +29,7 @@ export {
   ignoreHangups,
   listenSignals,
   listenSupervisorSignals,
+  WAKE_SIGNAL,
 } from './signal-listener.ts';
 export type { SignalHooks, SignalTarget, SupervisorSignals } from './signal-listener.ts';
 export { SPAWN_FAILED, spawnSelf } from './airlocks/spawn-self.ts';

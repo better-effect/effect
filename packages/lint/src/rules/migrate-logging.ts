@@ -281,15 +281,18 @@ export const migrateLoggingRule: YagniRule = Object.freeze(
         const named = resolveEffectMember(asNode(typeName), bindings);
         if (named?.module !== 'Logger' || named.member !== 'Logger') return false;
         const [typeStart, typeEnd] = rangeOf(typeNode);
-        const [bodyStart, bodyEnd] = rangeOf(record);
+        const [, bodyEnd] = rangeOf(record);
+        const arrow = context.sourceCode.getTokenBefore(asNode(record), {
+          filter: (token) => token.value === '=>',
+        });
         const block = standaloneLoggerBlock(
           context.sourceCode,
           record,
           lineIndent(context.sourceCode, record),
           lineIndent(context.sourceCode, fn),
         );
-        if (block === undefined) return false;
-        const between = context.sourceCode.text.slice(typeEnd, bodyStart).trimEnd();
+        if (block === undefined || arrow === null) return false;
+        const between = context.sourceCode.text.slice(typeEnd, arrow.range[1]);
         context.report({
           node,
           messageId: 'autoLogger',

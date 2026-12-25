@@ -13,9 +13,10 @@ import {
   unknownEffect,
 } from './effect-kinds.ts';
 import type { IssueA, IssueB, Out, PullA, PullB } from './effect-kinds.ts';
+import { closeWrite } from './effect-close.ts';
 import { pushWrite } from './effect-push.ts';
 import { threadWrite } from './effect-thread.ts';
-import { TrackerError } from '@better-effect/zf-model';
+import { afterSent, TrackerError } from '@better-effect/zf-model';
 
 function noPull(): TrackerError {
   return new TrackerError({
@@ -63,10 +64,10 @@ function stageSwap(job: WriteJob, e: EffectOf<'swap-state-label'>): Out {
   return op<{ errors: TrackerError }>('write-swap')(async (ctx) => {
     const { tracker } = job.d;
     await ctx.use(tracker.swapLabel(n, `${STAGE}${e.from}`, `${STAGE}${e.to}`));
-    const issue = await ctx.use(tracker.issue(n));
+    const issue = await ctx.use(afterSent(tracker.issue(n)));
     for (const label of issue.labels) {
       if (label.startsWith(STAGE) && label !== `${STAGE}${e.to}`) {
-        await ctx.use(tracker.removeLabel(n, label));
+        await ctx.use(afterSent(tracker.removeLabel(n, label)));
       }
     }
     return {};
@@ -104,11 +105,10 @@ function issueA(job: WriteJob, e: IssueA): Out {
 
 function fileIssue(job: WriteJob, e: EffectOf<'file-issue'>): Out {
   return op<{ errors: TrackerError }>('write-file-issue')(async (ctx) => {
-    const { tracker } = job.d;
+    const input = { title: e.title, body: job.body, labels: e.labels };
     const made = await ctx.use(
-      tracker.fileIssue({ title: e.title, body: job.body, labels: e.labels }),
+      job.d.tracker.fileIssue(e.parent === undefined ? input : { ...input, linkFollows: true }),
     );
-    if (e.parent !== undefined) await ctx.use(tracker.addSubIssue(e.parent, made.restId));
     return { issue: made.number, key: e.id };
   });
 }
@@ -118,7 +118,7 @@ function issueB(job: WriteJob, e: IssueB): Out {
   const n = job.i.order.issue.number;
   switch (e.kind) {
     case 'close-issue':
-      return unit(tracker.closeIssue(targetOf(e.issue, job), e.reason, resolvedComment(e, job)));
+      return closeWrite(job, e);
     case 'file-issue':
       return fileIssue(job, e);
     case 'add-dependency':
@@ -128,13 +128,6 @@ function issueB(job: WriteJob, e: IssueB): Out {
     default:
       return e satisfies never;
   }
-}
-
-function resolvedComment(e: EffectOf<'close-issue'>, job: WriteJob): string {
-  return e.comment.replaceAll(
-    /\{\{url:(\d+)\}\}/gu,
-    (whole, at: string) => job.refs.urls.get(Number(at)) ?? whole,
-  );
 }
 
 function openPr(job: WriteJob, e: EffectOf<'open-pr'>): Out {

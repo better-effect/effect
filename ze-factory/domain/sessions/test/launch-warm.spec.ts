@@ -13,7 +13,7 @@ import {
   sampleState,
 } from '@better-effect/zf-testkit';
 import type { SlotRecord } from '@better-effect/zf-model';
-import { launchKeyOf } from '../src/launch-key.ts';
+import { launchFactsOf, launchKeyOf } from '../src/launch-key.ts';
 import { launchMemory } from '../src/launch-kit.ts';
 import type { LaunchDeps } from '../src/launch-kit.ts';
 import { sendFollowUp, sendOrder } from '../src/launch.ts';
@@ -131,10 +131,25 @@ describe('launch gate with a warm harness: unit tests generated from this BDD de
       SAMPLE_SLOT,
       keyFor(held, { ...RIG_PLACE, root: '/elsewhere' }),
     );
+    held.deps.memory.launchFacts.set(
+      SAMPLE_SLOT,
+      launchFactsOf({
+        slot: SAMPLE_SLOT,
+        harness: 'claude',
+        model: SAMPLE_MODEL,
+        role: 'worker',
+        place: { ...RIG_PLACE, root: '/elsewhere' },
+      }),
+    );
     expect(await order(held)).toStrictEqual({ kind: 'started', beat: true });
     expect(exitKeys(held)).toBe(1);
     expect(harnessStarts(held)).toBe(1);
-    expect(eventsOf(held, 'session-launch-mismatch')).toBe(1);
+    expect(
+      held.rig.log.events.find((event) => event.event === 'session-launch-mismatch')?.detail,
+    ).toStrictEqual({
+      harness: 'claude',
+      differs: [{ field: 'root', old: '/elsewhere', new: RIG_PLACE.root }],
+    });
     expect(held.rig.core.cwdOf(SAMPLE_SLOT)).toBe(RIG_PLACE.root);
   });
 

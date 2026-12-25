@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { op } from '@better-effect/kernel';
+import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { HOME_FILES, holdPolicyOf, homeOf, sameHold, startedHold } from '@better-effect/zf-model';
 import type { BreakerConfig, GitError, StateError } from '@better-effect/zf-model';
@@ -9,10 +9,13 @@ import {
   LEGACY_SCRATCH_FOLDER,
   SCRATCH_SUBFOLDER,
   isTidyCandidate,
+  worktreesRootOf,
 } from '@better-effect/zf-worktrees';
+import type { AsidePrune } from '@better-effect/zf-worktrees';
 import { dailyChecksStepOf } from './daily-checks.ts';
 import { liveRunDirs, removeOldRunFolders } from './housekeeping-runs.ts';
 import type { Log } from '@better-effect/zf-ports';
+import { DAY_MS } from './housekeeping.ts';
 import type { PruneCounts } from './housekeeping.ts';
 import { dueNowFor } from './holds.ts';
 import { housekeepingStepOf } from './housekeeping-steps.ts';
@@ -32,14 +35,24 @@ function tidyOf(
   input: TidyInput,
 ): Op<PruneCounts, StateError | GitError> {
   const { mainClone, config } = c.plan;
+  const base = startPruneOf(c, files);
+  const aside: AsidePrune = {
+    before: input.now - config.retention.scratchKeepDays * DAY_MS,
+    sinkOf: base.sinkOf,
+    write: (file, text) =>
+      op('aside-patch-write')(async (task) => {
+        const wrote = await task.use(settle(files.writeText(file, text)));
+        return wrote.kind === 'ok';
+      }),
+  };
   return tidyPass(
-    { ...startPruneOf(c, files), note: input.note, lockLight: true },
+    { ...base, note: input.note, lockLight: true, aside },
     {
       slice: input.slice,
       skip: input.skip,
       recent: {
         roots: [
-          `${mainClone}/${config.worktreesFolder}`,
+          worktreesRootOf(mainClone, config.worktreesFolder),
           path.join(c.commonDir, config.scratchFolder),
         ],
         scratchMarks: [`/${SCRATCH_SUBFOLDER}/`, `/${LEGACY_SCRATCH_FOLDER}/`],
@@ -53,7 +66,7 @@ function tidyOf(
 
 export function cleanupPortsOf(c: WiringContext, files: RunFiles): CleanupPorts {
   const shape = {
-    root: `${c.plan.mainClone}/${c.plan.config.worktreesFolder}`,
+    root: worktreesRootOf(c.plan.mainClone, c.plan.config.worktreesFolder),
     legacyRoot: path.join(c.commonDir, c.plan.config.scratchFolder),
   };
   const home = homeOf(c.deps.env, c.deps.host.userHome);
@@ -146,6 +159,7 @@ function runFoldersOf(c: WiringContext, now: number): Op<number, StateError> {
         removeOldRunFolders({
           runs: c.deps.files.runs,
           root: path.join(c.commonDir, folder),
+          home: homeOf(c.deps.env, c.deps.host.userHome),
           live: liveRunDirs(c.cell.get()),
           now,
           days: config.retention.runFolderDays,
