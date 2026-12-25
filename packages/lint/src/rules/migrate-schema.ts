@@ -5,7 +5,7 @@ import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { emittedName } from '../kit/emitted-names.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
 import { withLineBreak } from './migrate-imports/support.ts';
 import { canThrow } from './migrate-schema/can-throw.ts';
@@ -40,7 +40,7 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
       docs: {
         description:
           'Replace Effect Schema with zod/mini values and @better-effect/schema decoding.',
-        url: guideUrl('rule-migrate-schema'),
+        url: guideURL('rule-migrate-schema'),
       },
       messages: messagesOf('migrate-schema'),
     },

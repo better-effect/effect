@@ -9,7 +9,7 @@ import type { MemoNames } from './migrate-cache/memo-names.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import type { RuleHints } from '../kit/cross-file-hints.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { classRewrite } from './migrate-services/class-rewrite.ts';
 import { layerTypeFixOf } from './migrate-services/layer-types.ts';
@@ -82,7 +82,7 @@ export const migrateServicesRule: YagniRule = Object.freeze(
       ],
       docs: {
         description: 'Replace Effect services and layers with interfaces, factories and wire.',
-        url: guideUrl('services-wire'),
+        url: guideURL('services-wire'),
       },
       messages: messagesOf('migrate-services'),
     },

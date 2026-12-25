@@ -321,7 +321,7 @@ const fateByModule: ReadonlyMap<string, ModuleFate> = new Map(
   MODULE_FATES.map((fate) => [fate.module, fate]),
 );
 
-export function guideUrl(anchor: GuideAnchor): string {
+export function guideURL(anchor: GuideAnchor): string {
   return `${GUIDE_URL_BASE}#${anchor}`;
 }
 

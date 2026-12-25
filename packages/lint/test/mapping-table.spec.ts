@@ -4,7 +4,7 @@ import {
   GUIDE_URL_BASE,
   KNOWN_NAMES,
   MAPPING,
-  guideUrl,
+  guideURL,
   lookup,
 } from '../src/mapping.ts';
 import type { RuleID } from '../src/mapping/entry-types.ts';
@@ -180,8 +180,8 @@ describe('mapping table', () => {
   });
 
   it('[mapping] guideUrl builds GUIDE_URL_BASE#anchor; lookup returns undefined for unknown members', () => {
-    expect(guideUrl('imports')).toBe(`${GUIDE_URL_BASE}#imports`);
-    expect(guideUrl('rule-migrate-gen')).toBe(`${GUIDE_URL_BASE}#rule-migrate-gen`);
+    expect(guideURL('imports')).toBe(`${GUIDE_URL_BASE}#imports`);
+    expect(guideURL('rule-migrate-gen')).toBe(`${GUIDE_URL_BASE}#rule-migrate-gen`);
     expect(lookup('Effect', 'noSuchMember')).toBeUndefined();
     expect(lookup('NoSuchModule', 'gen')).toBeUndefined();
   });

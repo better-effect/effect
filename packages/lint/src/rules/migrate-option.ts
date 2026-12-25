@@ -14,7 +14,7 @@ import { collectEffectBindings, resolveEffectMember } from '../kit/effect-bindin
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { isProgramNode } from '../kit/node-guards.ts';
 import { messagesOf } from '../catalogue.ts';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import {
@@ -166,7 +166,7 @@ export const migrateOptionRule: YagniRule = Object.freeze(
       schema: [],
       docs: {
         description: 'Replace Effect Option with T | undefined, or with a some/none data union.',
-        url: guideUrl('rule-migrate-option'),
+        url: guideURL('rule-migrate-option'),
       },
       messages: messagesOf('migrate-option'),
     },
