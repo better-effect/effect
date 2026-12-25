@@ -169,6 +169,28 @@ const UNPROVEN: readonly Unproven[] = [
   },
 ];
 
+const joined = (value: string, next: string): string =>
+  sourceOf([`export const read = (input: string): string => ${value}`], [next]);
+
+const JOINED: readonly (readonly [string, string])[] = [
+  [
+    '[RTA-20] ends the edit with a semicolon before a line that starts with a bracket',
+    "['a'].forEach((entry) => entry)",
+  ],
+  ['[RTA-21] ends the edit with a semicolon before a parenthesis', '(() => 1)()'],
+  ['[RTA-22] ends the edit with a semicolon before a template literal', '`a`.trim()'],
+  [
+    '[RTA-23] ends the edit with a semicolon when a comment stands between the statements',
+    "// note\n['a'].forEach((entry) => entry)",
+  ],
+];
+
+const fieldOf = (value: string): string =>
+  sourceOf(
+    ['export class Reader {', `  readonly read = (input: string): string => ${value}`],
+    ["  ['other'] = 1", '}'],
+  );
+
 describe('check --fix: assertions that the return type does not need', () => {
   it('[RTA-01] removes the assertion in a conditional branch and its parentheses', async () => {
     const dir = await fixtureProject({ [TEST_FILE]: LISTED });
@@ -276,6 +298,22 @@ describe('check --fix: assertions that the return type does not need', () => {
     });
     const result = await rewrite(dir, SOURCE);
     expect(result.text).toBe(sourceOf(header, ['export const read = (input: Foo): Foo => input;']));
+    expect(assertionLines(result)).toEqual([mechanicalLine(SOURCE, 2)]);
+  });
+
+  for (const [title, next] of JOINED) {
+    it(title, async () => {
+      const dir = await fixtureProject({ [SOURCE]: joined('input as string', next) });
+      const result = await rewrite(dir, SOURCE);
+      expect(result.text).toBe(joined('input;', next));
+      expect(assertionLines(result)).toEqual([mechanicalLine(SOURCE, 1)]);
+    });
+  }
+
+  it('[RTA-24] ends a class field with a semicolon before a computed member', async () => {
+    const dir = await fixtureProject({ [SOURCE]: fieldOf('input as string') });
+    const result = await rewrite(dir, SOURCE);
+    expect(result.text).toBe(fieldOf('input;'));
     expect(assertionLines(result)).toEqual([mechanicalLine(SOURCE, 2)]);
   });
 });
