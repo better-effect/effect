@@ -9,11 +9,10 @@ import { noWeakmapSideTableRule } from '../src/rules/no-weakmap-side-table.ts';
 import { rules as registry } from '../src/rules/index.ts';
 
 const ENTRY = '../src/index.ts';
-const INTERNAL = '../src/internal/index.ts';
 const ENTRY_PATH = new URL(ENTRY, import.meta.url);
 
-async function loadEntry(path = ENTRY): Promise<Readonly<Record<string, unknown>>> {
-  const loaded: unknown = await import(path);
+async function loadEntry(): Promise<Readonly<Record<string, unknown>>> {
+  const loaded: unknown = await import(ENTRY);
   return typeof loaded === 'object' && loaded !== null
     ? Object.fromEntries(Object.entries(loaded))
     : {};
@@ -32,34 +31,28 @@ function asEntries(value: unknown): readonly Record<string, unknown>[] {
 }
 
 const RUNTIME_EXPORTS: readonly string[] = [
+  'BORROWED_TYPESCRIPT_FILES',
   'CHECK_DEFAULTS',
   'FIX_MESSAGE_MISSING',
-  'KNOWN_NAMES',
-  'callSpecOf',
-  'default',
-  'filterByCompilerFlags',
-  'rowOf',
-];
-
-const MOVED: readonly string[] = [
-  'PLUGIN_PREFIX',
-  'borrowed',
-  'presets',
-  'checkFixMessages',
   'GENERATED_NAMES',
+  'KNOWN_NAMES',
   'MAPPING',
   'MAPPING_HASH',
   'MESSAGE_KEYS',
   'MESSAGE_KEY_WINS',
-];
-
-const DROPPED: readonly string[] = [
-  'configs',
-  'buildPresets',
-  'presetRowIds',
-  'renderOxlintPreset',
   'OXLINT_PRESET_FILES',
-  'BORROWED_TYPESCRIPT_FILES',
+  'PLUGIN_PREFIX',
+  'borrowed',
+  'buildPresets',
+  'callSpecOf',
+  'checkFixMessages',
+  'configs',
+  'default',
+  'filterByCompilerFlags',
+  'presetRowIds',
+  'presets',
+  'renderOxlintPreset',
+  'rowOf',
 ];
 
 const REGISTERED: Readonly<Record<string, true>> = {
@@ -164,15 +157,15 @@ const REGISTERED: Readonly<Record<string, true>> = {
 };
 
 describe('lint public entry', () => {
-  it('[exports] the internal entry exports the mapping table', async () => {
-    const entry = await loadEntry(INTERNAL);
+  it('[exports] the entry exports the mapping table', async () => {
+    const entry = await loadEntry();
     const rows = asEntries(entry['MAPPING']);
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.map((row) => row['key'])).toStrictEqual(TABLE.map((row) => row.key));
   });
 
   it('[exports] every exported entry carries what a report row needs', async () => {
-    const rows = asEntries((await loadEntry(INTERNAL))['MAPPING']);
+    const rows = asEntries((await loadEntry())['MAPPING']);
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) {
       expect(typeof row['key']).toBe('string');
@@ -183,27 +176,20 @@ describe('lint public entry', () => {
     expect(rows.map((row) => row['key'])).toContain('Effect.runPromise');
   });
 
-  it('[exports] the internal entry exports a stable hash of the table', async () => {
-    const first = (await loadEntry(INTERNAL))['MAPPING_HASH'];
-    const second = (await loadEntry(INTERNAL))['MAPPING_HASH'];
+  it('[exports] the entry exports a stable hash of the table', async () => {
+    const first = (await loadEntry())['MAPPING_HASH'];
+    const second = (await loadEntry())['MAPPING_HASH'];
     expect(typeof first).toBe('string');
     expect(first).toMatch(/^[0-9a-f]{8,}$/);
     expect(second).toBe(first);
   });
 
-  it('[exports] the root entry keeps default and moves or drops the repository-only names', async () => {
+  it('[exports] the entry keeps its existing exports', async () => {
     const entry = await loadEntry();
-    const internal = await loadEntry(INTERNAL);
     expect(entry['default']).toBeDefined();
     expect(entry['plugin']).toBeUndefined();
-    for (const name of MOVED) {
-      expect(entry[name], `root ${name}`).toBeUndefined();
-      expect(internal[name], `internal ${name}`).toBeDefined();
-    }
-    for (const name of DROPPED) {
-      expect(entry[name], `root ${name}`).toBeUndefined();
-      expect(internal[name], `internal ${name}`).toBeUndefined();
-    }
+    expect(entry['presets']).toBeDefined();
+    expect(entry['configs']).toBeDefined();
   });
 
   it('[exports] the entry exports the named defaults of check', async () => {
