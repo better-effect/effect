@@ -1,11 +1,11 @@
 import type { Context } from '@oxlint/plugins';
-import { descendantNodes, identifierName, isRecord, nodesOf, parentOf } from '../../kit/ast.ts';
-import type { NodeRecord } from '../../kit/ast.ts';
-import type { BeName } from '../../kit/better-effect-imports.ts';
-import type { ScopeVariable } from '../../kit/core-callee.ts';
-import { visibleVariable } from '../../kit/node-guards.ts';
-import { isNamedErrorCall } from '../../kit/failure-tag.ts';
-import { scopeOf } from '../../kit/imports.ts';
+import { descendantNodes, identifierName, isRecord, nodesOf, parentOf } from './ast.ts';
+import type { NodeRecord } from './ast.ts';
+import type { BeName } from './better-effect-imports.ts';
+import type { ScopeVariable } from './core-callee.ts';
+import { visibleVariable } from './node-guards.ts';
+import { isNamedErrorCall, taggedHeritage } from './failure-tag.ts';
+import { isImportedCallee, scopeOf } from './imports.ts';
 
 export interface BetterEffectImports {
   readonly names: ReadonlyMap<string, BeName>;
@@ -16,6 +16,10 @@ export interface ConstBase {
   readonly call: NodeRecord;
   readonly literals: readonly NodeRecord[];
   readonly shared: boolean;
+}
+
+export interface FailureBase extends ConstBase {
+  readonly heldAt: NodeRecord | undefined;
 }
 
 function isObjectFreeze(callee: unknown): boolean {
@@ -82,4 +86,23 @@ export function constBaseOf(
     literals: literalArgumentsOf(variable),
     shared: reads.length > 1 || isExported(variable),
   };
+}
+
+function isImportedFactory(context: Context, call: NodeRecord): boolean {
+  const callee = call['callee'];
+  return isRecord(callee) && isImportedCallee(context, callee);
+}
+
+export function failureBaseOf(
+  context: Context,
+  cls: NodeRecord,
+  imports: BetterEffectImports,
+): FailureBase | undefined {
+  const call = taggedHeritage(cls, imports.names, imports.namespaces);
+  if (call !== undefined) return { call, literals: [], shared: false, heldAt: undefined };
+  const base = cls['superClass'];
+  if (!isRecord(base) || identifierName(base) === undefined) return undefined;
+  const held = constBaseOf(context, base, imports);
+  if (held === undefined || !isImportedFactory(context, held.call)) return undefined;
+  return { ...held, heldAt: base };
 }

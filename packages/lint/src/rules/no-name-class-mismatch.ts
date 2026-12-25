@@ -20,8 +20,8 @@ import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { superTypeArgs } from '../kit/text.ts';
 import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { messagesOf } from '../catalogue.ts';
-import { constBaseOf } from './no-name-class-mismatch/const-base.ts';
-import type { BetterEffectImports } from './no-name-class-mismatch/const-base.ts';
+import { constBaseOf } from '../kit/const-base.ts';
+import type { BetterEffectImports } from '../kit/const-base.ts';
 
 const RULE_NAME = 'no-name-class-mismatch';
 
