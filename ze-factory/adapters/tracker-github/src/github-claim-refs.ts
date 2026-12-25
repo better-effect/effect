@@ -6,11 +6,16 @@ import type { ClaimRefsPort } from '@better-effect/zf-ports';
 import { ghTools, recovering } from './gh-tools.ts';
 import type { GhContext } from './gh-tools.ts';
 import { classOf } from './tracker-decode.ts';
+import { claimRefWriter } from './claim-refs-by-git.ts';
+import type { ByGit, ClaimRefNote, ClaimRefWriter } from './claim-refs-by-git.ts';
+import type { GhRoom } from './tracker-run.ts';
 
 export type RemoteRefs = (pattern: string) => Op<readonly string[], GitError>;
 
 export interface ClaimRefsContext extends GhContext {
   readonly remoteRefs: RemoteRefs;
+  readonly writer?: ClaimRefWriter;
+  readonly room?: GhRoom;
 }
 
 export const CLAIM_PATTERN = 'refs/heads/claim/*';
@@ -43,8 +48,72 @@ function lostRead(error: GitError): TrackerError {
   });
 }
 
+function unclear(ref: string, why: string | undefined): TrackerError {
+  return new TrackerError({
+    message: `git push ${ref}: ${why ?? 'no answer'}`,
+    class: 'ambiguous-write',
+    status: undefined,
+    write: true,
+  });
+}
+
+interface Write<A> {
+  readonly op: ClaimRefNote['op'];
+  readonly ref: string;
+  readonly args: readonly string[];
+  readonly createsAfter: number | undefined;
+  readonly byGit: () => Op<ByGit<A | 'moved'>>;
+  readonly byAPI: () => Op<A, TrackerError>;
+  readonly settled: (answer: A | 'moved') => A;
+}
+
+function writeOf<A extends string>(
+  writer: ClaimRefWriter,
+  room: GhRoom | undefined,
+  write: Write<A>,
+): Op<A, TrackerError> {
+  return op<{ errors: TrackerError }>('claim-ref-write')(async (ctx) => {
+    const { ref } = write;
+    const after = write.createsAfter ?? 0;
+    const start = ctx.now();
+    const noted = (by: ClaimRefNote['by'], answer: string, why?: string): void => {
+      writer.note({
+        op: write.op,
+        by,
+        ref,
+        answer,
+        ms: ctx.now() - start,
+        ...(why === undefined ? {} : { why }),
+      });
+    };
+    let why: string | undefined;
+    if (writer.takes(ref)) {
+      if (after > 0 && room !== undefined) await ctx.use(room(write.args, after));
+      const tried = await ctx.use(write.byGit());
+      if (tried.kind === 'done') {
+        noted('git', tried.answer);
+        return write.settled(tried.answer);
+      }
+      ({ why } = tried);
+      if (tried.kind === 'unclear') {
+        noted('git', 'unclear', why);
+        return ctx.fail(unclear(ref, why));
+      }
+    }
+    const asked = await ctx.use(asResult(write.byAPI()));
+    if (asked.kind === 'ok') {
+      noted('api', asked.value, why);
+      return write.settled(asked.value);
+    }
+    if (asked.kind !== 'failure') return panic(causeOf(asked));
+    if (asked.error.refused === undefined) noted('api', asked.error.class, why);
+    return ctx.fail(asked.error);
+  });
+}
+
 export function githubClaimRefs(context: ClaimRefsContext): ClaimRefsPort {
   const { api, call } = ghTools(context);
+  const writer = context.writer ?? claimRefWriter();
   return {
     claimRefs: () =>
       op<{ errors: TrackerError }>('claim-refs')(async (ctx) => {
@@ -52,17 +121,48 @@ export function githubClaimRefs(context: ClaimRefsContext): ClaimRefsPort {
         if (read.kind === 'ok') return read.value;
         return read.kind === 'failure' ? ctx.fail(lostRead(read.error)) : panic(causeOf(read));
       }),
-    createRef: (ref, sha) =>
-      recovering<'created', 'exists'>(
-        call(['api', `${api}/git/refs`, '-f', `ref=${refOf(ref)}`, '-f', `sha=${sha}`]),
-        'created',
-        refusedAs(REF_EXISTS, 'exists' as const),
-      ),
-    deleteRef: (ref) =>
-      recovering<'deleted', 'gone'>(
-        call(['api', '-X', 'DELETE', `${api}/git/${refOf(ref)}`]),
-        'deleted',
-        refusedAs(REF_MISSING, 'gone' as const),
-      ),
+    createRef: (short, sha, createsAfter) => {
+      const ref = refOf(short);
+      const args = ['api', `${api}/git/refs`, '-f', `ref=${ref}`, '-f', `sha=${sha}`];
+      return writeOf<'created' | 'exists'>(writer, context.room, {
+        op: 'create',
+        ref,
+        args,
+        createsAfter,
+        byGit: () => writer.create(ref, sha),
+        byAPI: () =>
+          recovering<'created', 'exists'>(
+            call(args, createsAfter),
+            'created',
+            refusedAs(REF_EXISTS, 'exists' as const),
+          ),
+        settled: (answer) => {
+          if (answer === 'created') writer.made(ref, sha);
+          else writer.ended(ref);
+          return answer === 'created' ? 'created' : 'exists';
+        },
+      });
+    },
+    deleteRef: (short, createsAfter) => {
+      const ref = refOf(short);
+      const args = ['api', '-X', 'DELETE', `${api}/git/${ref}`];
+      return writeOf<'deleted' | 'gone'>(writer, context.room, {
+        op: 'delete',
+        ref,
+        args,
+        createsAfter,
+        byGit: () => writer.remove(ref),
+        byAPI: () =>
+          recovering<'deleted', 'gone'>(
+            call(args, createsAfter),
+            'deleted',
+            refusedAs(REF_MISSING, 'gone' as const),
+          ),
+        settled: (answer) => {
+          writer.ended(ref);
+          return answer === 'deleted' ? 'deleted' : 'gone';
+        },
+      });
+    },
   };
 }

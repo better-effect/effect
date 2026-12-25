@@ -65,12 +65,15 @@ const BORDER_OPTIONS = {
   airlockDirs: ['tools/scripts/airlocks'],
 };
 const AIRLOCK_MODULES: readonly string[] = [
-  'packages/core/src/airlock',
   'packages/kernel/src/airlock',
   'packages/kernel/src/airlock-sync',
   'packages/core/src/index',
 ];
-const UNWRAP_MODULES: readonly string[] = ['packages/core/src/result', 'packages/core/src/index'];
+const UNWRAP_MODULES: readonly string[] = [
+  'packages/kernel/src/result',
+  'packages/kernel/src/index',
+  'packages/core/src/index',
+];
 const SCOPED_OPTIONS = { depth: 2 };
 const SCOPED_ROW: RepoRow = {
   id: SCOPED_RULE,

@@ -10,7 +10,9 @@ import type { EffectBinding } from '../kit/effect-bindings.ts';
 import type { RuleHints } from '../kit/cross-file-hints.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { getTypedServices } from '../kit/typed.ts';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
+import { memoNamesOnce } from './migrate-cache/memo-names.ts';
+import type { MemoNames } from './migrate-cache/memo-names.ts';
 import { pipeUseOf } from './migrate-pipe.ts';
 import { analyzeSite } from './migrate-gen/body.ts';
 import type { Analysis, BodyEnv } from './migrate-gen/body.ts';
@@ -23,7 +25,7 @@ import { typeOnlyImportAfterGen } from './migrate-gen/type-import.ts';
 import { opContextTidies } from './migrate-gen/op-context.ts';
 import { coreNames } from '../kit/core-ops.ts';
 import { paramsText } from '../kit/text.ts';
-import { printRef } from './migrate-gen/typed-inline.ts';
+import { printRef, raisesOneErrorClass } from './migrate-gen/typed-inline.ts';
 import { messagesOf } from '../catalogue.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
 import { descendantsOf } from './migrate-services/edits.ts';
@@ -62,10 +64,18 @@ function needsParens(call: NodeRecord): boolean {
   );
 }
 
-const WAITING_MESSAGES = Object.freeze({
-  pending: 'pendingInner',
-  pendingSpec: 'pendingCalleeSpec',
-} as const);
+type Waiting = Extract<Analysis, { readonly kind: 'pending' | 'pendingSpec' }>;
+
+interface WaitingReport {
+  readonly messageId: string;
+  readonly data?: Record<string, string>;
+}
+
+function waitingReport(waiting: Waiting): WaitingReport {
+  if (waiting.kind === 'pending') return { messageId: 'pendingInner' };
+  const callees = waiting.callees.map((name) => `\`${name}\``).join(', ');
+  return { messageId: 'pendingCalleeSpec', data: { callees } };
+}
 
 export const migrateGenRule: YagniRule = Object.freeze(
   defineYagniRule({
@@ -86,7 +96,7 @@ export const migrateGenRule: YagniRule = Object.freeze(
       ],
       docs: {
         description: 'Replace Effect generators and Effect types with op and Op.',
-        url: guideUrl('generators'),
+        url: guideURL('generators'),
       },
       messages: messagesOf('migrate-gen'),
     },
@@ -96,6 +106,7 @@ export const migrateGenRule: YagniRule = Object.freeze(
       let listed: readonly string[] = [];
       let opImports: ReadonlySet<string> | undefined;
       let memos: ReadonlySet<string> | undefined;
+      let memoNames: MemoNames = () => new Set();
       let lookups = new WeakMap<object, SiteLookup>();
       let analyses = new WeakMap<object, Analysis>();
       let program: NodeRecord | undefined;
@@ -126,11 +137,18 @@ export const migrateGenRule: YagniRule = Object.freeze(
           ]);
           return memos;
         },
+        get memoNames() {
+          return memoNames;
+        },
         get opImports() {
           return opImports;
         },
         lookup,
         pipeUse: (call) => pipeUseOf(context, call, bindings),
+        raisesOneErrorClass(operand) {
+          const services = getTypedServices(context);
+          return services !== undefined && raisesOneErrorClass(services, operand);
+        },
         analyze(call) {
           const cached = analyses.get(call);
           if (cached !== undefined) return cached;
@@ -168,7 +186,7 @@ export const migrateGenRule: YagniRule = Object.freeze(
           return;
         }
         if (result.kind !== 'ok') {
-          context.report({ node, messageId: WAITING_MESSAGES[result.kind] });
+          context.report({ node, ...waitingReport(result) });
           return;
         }
         const source = context.sourceCode.text;
@@ -295,6 +313,7 @@ export const migrateGenRule: YagniRule = Object.freeze(
           syncTexts = undefined;
           program = asRecord(programNode);
           bindings = collectBindingsWithGlobals(context.sourceCode, programNode);
+          memoNames = memoNamesOnce(program, bindings);
           checkContexts(programNode);
         },
         CallExpression: checkCall,

@@ -1,8 +1,14 @@
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
-import { CheckFailed } from '@better-effect/zf-model';
-import type { VendorPolicy } from '@better-effect/zf-model';
-import { MODEL_FAMILIES, idOfModel, sameModelOrFamily } from '@better-effect/tools-pick';
+import { CheckFailed, DEFAULT_DECIDE_QUORUM } from '@better-effect/zf-model';
+import type { DecideQuorumName, VendorPolicy } from '@better-effect/zf-model';
+import {
+  MODEL_FAMILIES,
+  idOfModel,
+  sameModelOrFamily,
+  sameVendorReviewersOf,
+  topModelsOf,
+} from '@better-effect/tools-pick';
 
 export interface VendorPrefix {
   readonly prefix: string;
@@ -19,6 +25,7 @@ export interface ModelsPolicy {
   readonly listedIDs: readonly string[];
   readonly sameVendorReviewers: readonly string[];
   readonly planReviews: readonly PlanReview[];
+  readonly topModels?: readonly string[];
 }
 export type Choice =
   | { readonly ok: true; readonly vendor: string }
@@ -46,7 +53,6 @@ const NAME = '([A-Za-z][A-Za-z.]*[A-Za-z])';
 const VENDOR_PAIR = `\`([a-z0-9-]+)\` is ${NAME}`;
 const UNUSED = `The team uses no ${NAME}`;
 const LISTED_ID = `\`([a-z][a-z0-9-]*-[a-z0-9.-]+|${MODEL_FAMILIES.join('|')})\``;
-const SAME_VENDOR = `Same-vendor reviewer: ${NAME}`;
 const PLAN_REVIEW = `A plan that an? ${NAME} model wrote goes to an? ${NAME} plan reviewer`;
 const REVIEW_MODEL: Readonly<RegExp> = Object.freeze(/^- The review model[^`\n]*`([^`]+)`/mu);
 const REPOSITORY_LINE: Readonly<RegExp> = Object.freeze(/^- `R`: `([^`]+)`/mu);
@@ -106,13 +112,15 @@ export function policyOf(text: string): OpResult<ModelsPolicy, CheckFailed> {
   if (vendors.length === 0) return err(missing('vendor'));
   const reviewModel = REVIEW_MODEL.exec(text)?.[1];
   if (reviewModel === undefined) return err(missing('review model'));
+  const topModels = topModelsOf(text);
   return ok({
     vendors,
     reviewModel,
     unusedVendors: unique(present(groupsOf(text, UNUSED, 1))),
     listedIDs: unique(present(groupsOf(text, LISTED_ID, 1))),
-    sameVendorReviewers: unique(present(groupsOf(text, SAME_VENDOR, 1))),
+    sameVendorReviewers: sameVendorReviewersOf(text),
     planReviews: plansOf(text, vendors),
+    ...(topModels.length === 0 ? {} : { topModels }),
   });
 }
 
@@ -152,10 +160,6 @@ export function mayChoose(
   if (unused !== undefined) return { ok: false, why: `the team uses no ${unused}` };
   const vendor = vendorByPrefix(policy, bare);
   if (vendor === undefined) return { ok: false, why: `unknown vendor: \`${model}\`` };
-  const reviewVendor = vendorByPrefix(policy, policy.reviewModel);
-  if (vendor === reviewVendor && bare !== policy.reviewModel) {
-    return { ok: false, why: `only the review model \`${policy.reviewModel}\` runs as GPT` };
-  }
   return { ok: true, vendor };
 }
 
@@ -177,7 +181,12 @@ export function offerOf(
   return { kept, dropped };
 }
 
-export function vendorPolicyOf(policy: ModelsPolicy, anyReviewer = false): VendorPolicy {
+export function vendorPolicyOf(
+  policy: ModelsPolicy,
+  anyReviewer = false,
+  quorum: DecideQuorumName = DEFAULT_DECIDE_QUORUM,
+): VendorPolicy {
+  const top = quorum === 'top-models' ? policy.topModels : undefined;
   const vendorOfModel = (model: string): string | undefined => {
     const slash = model.indexOf('/');
     return vendorByPrefix(policy, slash === -1 ? model : model.slice(slash + 1));
@@ -189,5 +198,6 @@ export function vendorPolicyOf(policy: ModelsPolicy, anyReviewer = false): Vendo
     planReviewerOf: (authorVendor) =>
       policy.planReviews.find((review) => review.author === authorVendor)?.reviewer,
     ...(anyReviewer ? { unknownAuthorsAllowed: true } : {}),
+    ...(top === undefined ? {} : { topModels: top }),
   };
 }

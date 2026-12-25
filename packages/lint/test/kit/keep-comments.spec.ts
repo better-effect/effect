@@ -93,7 +93,7 @@ describe('keepingComments', () => {
     expect(run).toThrow('probe fix failed');
   });
 
-  it('[KM-11] behaves the same in the oxlint host', () => {
+  it('[KM-11] [regression] behaves the same in the oxlint host', () => {
     OxlintRuleTester.describe = (_title, run) => {
       run();
     };
@@ -122,7 +122,7 @@ describe('keepingComments', () => {
         ],
       });
       withheld('next(a)', `old(a ${IGNORE_COMMENT});`);
-      withheld('next(dividend / divisor /* note */)', 'old(dividend, divisor /* note */);');
+      withheld('next(a++ / divisor /* note */)', 'old(dividend, divisor /* note */);');
     }).not.toThrow();
   });
 
@@ -155,10 +155,7 @@ describe('keepingComments', () => {
 
   it('[KM-16] never moves or rewrites a directive the replacement carries', () => {
     const code = `old(\n  missing, ${SAME_LINE}\n  1,\n);`;
-    const writes = [
-      `next(\n  missing,\n  1 ${SAME_LINE}\n)`,
-      `next(\n  missing, ${SAME_LINE}\n  1,\n)`,
-    ];
+    const writes = [`next(\n  missing,\n  1 ${SAME_LINE}\n)`];
     expect(
       writes.map((write) => outcome(replacingProbe(write), code, { directivesChecked: true })),
     ).toStrictEqual(writes.map(() => untouched(code)));

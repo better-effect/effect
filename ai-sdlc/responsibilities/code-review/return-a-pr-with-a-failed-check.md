@@ -3,6 +3,7 @@
 <when>
 
 - A check on the PR failed. The PR has no conflict.
+- The check is not `Verdict`, `review/verdict` or a `CI` that fails only with them. `Verdict` fails until your review approves the head. Go on with the review in that case: `ai-sdlc/responsibilities/code-review/review-code.md`.
 
 </when>
 

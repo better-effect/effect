@@ -6,12 +6,15 @@ import type { JSONValue } from '@better-effect/zf-model';
 import type { HeavyLanes, LaneHolder, LaneTaken, Log } from '@better-effect/zf-ports';
 import {
   aheadOf,
+  claim,
+  claimsIn,
   droppedDetail,
   emptyQueue,
   end,
   endedDetail,
   enqueue,
   hasWaiting,
+  latestOf,
   drop,
   mayStart,
   queuedDetail,
@@ -20,10 +23,16 @@ import {
   start,
   startedDetail,
   told,
+  unclaim,
   waitingSinceOf,
 } from './queue-state.ts';
+import { turnWake } from './queue-wake.ts';
 import { followWindow } from './queue-follow.ts';
 import { DEFAULT_SEQUENCE_GAP_MS, sequences } from './queue-sequence.ts';
+import { LOAD_RENEW_MS, shortWidthBy } from './queue-width.ts';
+import type { ShortWidth } from './queue-width.ts';
+import { widthNote } from './queue-width-note.ts';
+import type { WidthView } from './queue-width-note.ts';
 import { NO_START, heldDetail, holdOf } from './queue-guard.ts';
 import type { GuardRule } from './queue-guard.ts';
 import type { HeavyGroup, HeavyJob, HeavyRequest, HeavyResult } from './queue-state.ts';
@@ -33,19 +42,24 @@ export const DEFAULT_BEAT_MS = 30_000;
 const DEFAULT_SHORT_WIDTH = 1;
 const DEFAULT_LONG_GATES: readonly string[] = Object.freeze(['preflight']);
 export const NO_LANE = -1;
+const LIFE_RADIX = 36;
 
 export interface HeavyQueueDeps {
   readonly clock: Clock;
   readonly log: Log;
   readonly lanes: HeavyLanes;
   readonly shortLanes: HeavyLanes;
+  readonly prepareLanes?: HeavyLanes;
   readonly pid: number;
   readonly home: string;
   readonly load?: () => number;
+  readonly cores?: number;
+  readonly freeMemory?: () => number;
 }
 export interface HeavyQueueOptions {
   readonly width: number;
   readonly shortWidth?: number;
+  readonly prepareWidth?: number;
   readonly longGates?: readonly string[];
   readonly slowWaitMs: number;
   readonly pollMs?: number;
@@ -54,6 +68,13 @@ export interface HeavyQueueOptions {
   readonly staggerMs?: number;
   readonly followWindowMs?: number;
   readonly sequenceGapMs?: number;
+  readonly maxPassed?: number;
+  readonly shortByCores?: {
+    readonly loadPerCore: number;
+    readonly minFreeMemoryPercent: number;
+    readonly ownJobLanes?: number;
+    readonly widthEverySeconds?: number;
+  };
 }
 export type Queued<A> =
   | { readonly kind: 'ran'; readonly value: A; readonly waitMs: number; readonly runMs: number }
@@ -89,30 +110,82 @@ function attemptTake(lanes: HeavyLanes, holder: LaneHolder): Op<Take> {
   );
 }
 
+interface LaneGroups {
+  readonly prepareGroup: HeavyGroup;
+  readonly lanes: Readonly<Record<HeavyGroup, HeavyLanes>>;
+  readonly widths: Readonly<Record<HeavyGroup, number>>;
+}
+
+function laneGroups(deps: HeavyQueueDeps, options: HeavyQueueOptions): LaneGroups {
+  const { lanes, shortLanes, prepareLanes } = deps;
+  const { width, shortWidth = DEFAULT_SHORT_WIDTH, prepareWidth = 0 } = options;
+  return {
+    prepareGroup: prepareLanes !== undefined && prepareWidth > 0 ? 'prepare' : 'short',
+    lanes: { long: lanes, short: shortLanes, prepare: prepareLanes ?? shortLanes },
+    widths: { long: width, short: shortWidth, prepare: prepareWidth },
+  };
+}
+
 export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): HeavyQueue {
   const { clock, log } = deps;
   const longGates = options.longGates ?? DEFAULT_LONG_GATES;
-  const groupOf = (request: HeavyRequest): HeavyGroup =>
-    request.gate !== undefined && longGates.includes(request.gate) ? 'long' : 'short';
-  const lanesOf = (group: HeavyGroup): HeavyLanes =>
-    group === 'long' ? deps.lanes : deps.shortLanes;
-  const widthOf = (group: HeavyGroup): number =>
-    group === 'long' ? options.width : (options.shortWidth ?? DEFAULT_SHORT_WIDTH);
+  const groups = laneGroups(deps, options);
+  const groupOf = (request: HeavyRequest): HeavyGroup => {
+    if (request.gate !== undefined && longGates.includes(request.gate)) return 'long';
+    return request.kind === 'prepare' ? groups.prepareGroup : 'short';
+  };
+  const lanesOf = (group: HeavyGroup): HeavyLanes => groups.lanes[group];
   const poll = options.pollMs ?? DEFAULT_POLL_MS;
   const beat = options.beatMs ?? DEFAULT_BEAT_MS;
-  let state = emptyQueue();
-  const yieldUntil: Record<HeavyGroup, number> = { long: 0, short: 0 };
+  let state = emptyQueue(options.maxPassed);
+  const yieldUntil: Record<HeavyGroup, number> = { long: 0, short: 0, prepare: 0 };
   let warned = false;
   let lastLongStart: number | undefined;
   const held = new Set<number>();
+  const stoodBack = new Map<number, number>();
+  const turns = turnWake(clock);
   const windows = followWindow(options.followWindowMs ?? 0);
   const chains = sequences(options.sequenceGapMs ?? DEFAULT_SEQUENCE_GAP_MS);
-  const claiming = new Map<number, number>();
+  const openedAt = clock.now();
+  const life = `${openedAt.toString(LIFE_RADIX)}-${String(deps.pid)}`;
   const rule: GuardRule = {
     loadLimit: options.loadLimit ?? 0,
     staggerMs: options.staggerMs ?? 0,
     load: deps.load,
   };
+
+  const shortStarts = new Map<number, number>();
+  const note = widthNote(options.shortByCores?.widthEverySeconds);
+  const busyIn = (group: HeavyGroup): number =>
+    runningIn(state, group) + claimsIn(state, group).length;
+
+  const noted = (width: ShortWidth, view: WidthView, now: number): number => {
+    const waiting = state.waiting.filter(({ group }) => group === 'short').length;
+    const detail = note.told(width, view, { now, waiting });
+    if (detail !== undefined) log.event({ event: 'heavy-width', detail });
+    return width.lanes;
+  };
+
+  const shortByCores = (): number => {
+    const floor = groups.widths.short;
+    const { shortByCores: byCores } = options;
+    const { cores, load, freeMemory } = deps;
+    if (byCores === undefined || cores === undefined || load === undefined) return floor;
+    const now = clock.now();
+    const read = settleSync(() => ({ load: load(), freeMemory: freeMemory?.() ?? 1 }));
+    const busy = {
+      running: busyIn('short'),
+      others: busyIn('long') + busyIn('prepare'),
+    };
+    if (read.kind !== 'ok') return noted({ lanes: floor, by: 'unread' }, busy, now);
+    const started = [...shortStarts.values()].filter((at) => now - at < LOAD_RENEW_MS).length;
+    const young = started + claimsIn(state, 'short').length;
+    const view = { ...busy, young, ...read.value };
+    return noted(shortWidthBy({ cores, floor, ...byCores }, view), view, now);
+  };
+
+  const widthOf = (group: HeavyGroup): number =>
+    group === 'short' ? shortByCores() : groups.widths[group];
 
   const loadIsLow = (): boolean => {
     const { load, loadLimit } = rule;
@@ -136,26 +209,54 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     ...(job.follows === true ? { follows: true } : {}),
   });
 
+  const sinceOf = (request: HeavyRequest, now: number): number | undefined => {
+    const since = chains.enter(request.sequence, now);
+    const { claimedAt } = request;
+    return claimedAt !== undefined && claimedAt < openedAt ? claimedAt : since;
+  };
+
   const admit = (request: HeavyRequest): HeavyJob => {
     const now = clock.now();
-    const since = chains.enter(request.sequence, now);
-    const entered = enqueue(state, request, now, groupOf(request), since);
+    const entered = enqueue(state, request, now, groupOf(request), sinceOf(request, now), life);
     state = entered.state;
     emit(entered.job, 'heavy-queued', queuedDetail(entered.job, aheadOf(state, entered.job.id)));
     return entered.job;
   };
 
+  const unusedOf = (group: HeavyGroup): number =>
+    Math.max(0, widthOf(group) - runningIn(state, group));
+
+  const reserve = (job: HeavyJob, now: number): void => {
+    if (windows.count(job.group, now) >= unusedOf(job.group)) return;
+    windows.open(job.group, job.slot, now);
+  };
+
   const begin = (job: HeavyJob, taken: LaneTaken, now: number): Turn => {
+    const latest = latestOf(state, job);
     state = start(state, job.id);
     windows.close(job.group, job.slot);
+    const reruns = state.waiting.filter(
+      (other) => other.group === job.group && other.follows === true,
+    );
+    const wanted = reruns.map((other) => other.slot);
+    windows.keep(job.group, unusedOf(job.group), now, wanted);
     if (job.group === 'long' && job.follows !== true) lastLongStart = now;
-    emit(job, 'heavy-started', startedDetail(now - job.queuedAt, taken.lane));
+    if (job.group === 'short') shortStarts.set(job.id, now);
+    const lanes =
+      job.group === 'short' && options.shortByCores !== undefined
+        ? { lanes: widthOf('short') }
+        : {};
+    emit(
+      job,
+      'heavy-started',
+      startedDetail(latest, { waitMs: now - job.queuedAt, lane: taken.lane, ...lanes }),
+    );
     return { kind: 'turn', taken };
   };
 
   const giveUp = (job: HeavyJob, now: number): Turn => {
     state = drop(state, job.id);
-    emit(job, 'heavy-dropped', droppedDetail(now - job.queuedAt));
+    emit(job, 'heavy-dropped', droppedDetail(job, now - job.queuedAt));
     return DROPPED;
   };
 
@@ -173,7 +274,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
         }
         return begin(job, withoutLane(), now);
       } finally {
-        claiming.delete(job.id);
+        state = unclaim(state, job.id);
       }
     });
 
@@ -185,13 +286,15 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   };
 
   const holds = (job: HeavyJob, now: number): boolean => {
+    const claims = claimsIn(state, job.group);
+    const fresh = claims.filter((other) => other.job.follows !== true);
     const hold = holdOf(job, rule, {
-      running: runningIn(state, job.group) + claiming.size,
-      lastStart: Math.max(lastLongStart ?? NO_START, ...claiming.values()),
+      running: runningIn(state, job.group) + claims.length,
+      lastStart: Math.max(lastLongStart ?? NO_START, ...fresh.map((other) => other.at)),
       now,
     });
     if (hold === undefined) {
-      if (job.group === 'long' && job.follows !== true) claiming.set(job.id, now);
+      state = claim(state, job.id, now);
       return false;
     }
     if (!held.has(job.id)) {
@@ -201,11 +304,18 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     return true;
   };
 
+  const standsBack = (job: HeavyJob, now: number): boolean => {
+    if (job.follows === true && windows.owns(job.group, job.slot, now)) return false;
+    const until = stoodBack.get(job.id) ?? yieldUntil[job.group];
+    stoodBack.set(job.id, until);
+    return now < until;
+  };
+
   const mayRun = (job: HeavyJob, now: number): boolean => {
-    const own = job.follows === true && windows.owns(job.group, job.slot, now);
-    if (!own && now < yieldUntil[job.group]) return false;
-    const width = widthOf(job.group) - windows.others(job.group, job.slot, now);
-    return mayStart(state, job.id, width);
+    const reserved = windows.slots(job.group, now);
+    if (mayStart(state, job.id, widthOf(job.group), reserved)) return !standsBack(job, now);
+    stoodBack.delete(job.id);
+    return false;
   };
 
   const step = (job: HeavyJob, cancelled: () => boolean): Op<Turn | undefined> =>
@@ -213,6 +323,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
       const now = clock.now();
       if (cancelled()) return giveUp(job, now);
       if (!mayRun(job, now)) return undefined;
+      stoodBack.delete(job.id);
       if (holds(job, now)) return undefined;
       return ctx.use(attempt(job, now));
     });
@@ -224,10 +335,11 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
           const turn = await ctx.use(step(job, cancelled));
           if (turn !== undefined) return turn;
           tellSlow(job, clock.now());
-          await clock.sleep(poll, { signal: ctx.signal });
+          await ctx.use(turns.nap(poll));
         }
       } finally {
         held.delete(job.id);
+        stoodBack.delete(job.id);
         state = drop(state, job.id);
       }
     });
@@ -258,27 +370,26 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     result: HeavyResult,
   ): Promise<void> => {
     state = end(state, job.id);
+    shortStarts.delete(job.id);
     const now = clock.now();
-    emit(
-      job,
-      'heavy-ended',
-      endedDetail(startedAt - job.queuedAt, now - startedAt, result, job.kind),
-    );
+    emit(job, 'heavy-ended', endedDetail(job, startedAt - job.queuedAt, now - startedAt, result));
     await run(taken.release());
     chains.touch(job.sequence, clock.now());
-    if (result === 'ok') windows.open(job.group, job.slot, clock.now());
+    if (result === 'ok') reserve(job, clock.now());
     yieldUntil[job.group] = hasWaiting(state, job.group) ? clock.now() + poll : 0;
+    turns.wake();
   };
 
   return {
     waitingSince: (slot) => waitingSinceOf(state, slot),
-    spare: (group) =>
-      !hasWaiting(state, group) &&
-      runningIn(state, group) +
-        (group === 'long' ? claiming.size : 0) +
-        windows.count(group, clock.now()) <
-        widthOf(group) &&
-      loadIsLow(),
+    spare: (asked) => {
+      const group = asked === 'prepare' ? groups.prepareGroup : asked;
+      return (
+        !hasWaiting(state, group) &&
+        busyIn(group) + windows.count(group, clock.now()) < widthOf(group) &&
+        loadIsLow()
+      );
+    },
     run: <A, E>(
       request: HeavyRequest,
       cancelled: () => boolean,

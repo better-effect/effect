@@ -1,5 +1,7 @@
-import { ok, run } from '@better-effect/kernel';
+import { err, ok, run } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
+import { ToolIoError } from '@better-effect/tools-io';
+import { OtelReportError } from '@better-effect/tools-otel-report';
 import { herdrHost } from '@better-effect/zf-session-host-herdr';
 import {
   fakeExec,
@@ -11,7 +13,7 @@ import {
 } from '@better-effect/zf-testkit';
 import type { ExecRule, FakeFiles, FakePrompter } from '@better-effect/zf-testkit';
 import type { Command, GitExtras } from '@better-effect/zf-model';
-import type { GitPort } from '@better-effect/zf-ports';
+import type { GitPort, TrackerPort } from '@better-effect/zf-ports';
 import { contribute } from '../../src/cli.ts';
 import type { ContributeDeps, ContributeEnd, PriceSource } from '../../src/cli.ts';
 import { HARNESSES } from '../../src/harnesses.ts';
@@ -22,10 +24,7 @@ import type { World, WorldOverrides } from './check-world.ts';
 export const HC_VARIABLE = herdrHost.variables.command;
 export const CONFIG_FILE = '/cfg/agent-director.json';
 export const CODEX_MODELS = JSON.stringify({
-  models: [
-    { slug: 'gpt-6-luna', visibility: 'list' },
-    { slug: 'gpt-6-sol', visibility: 'list' },
-  ],
+  models: [{ slug: 'gpt-6-luna', visibility: 'list' }],
 });
 export const HARNESS_RULES: readonly ExecRule[] = [
   { match: ['claude', '--version'], output: { stdout: '2.1.352 (Claude Code)\n' } },
@@ -47,6 +46,12 @@ export const HARNESS_RULES: readonly ExecRule[] = [
 export const REPLIES = ['', 'mbp', '1', '1', '', 'n', '1', '1', ''];
 export const WITH_CONFIG = ['--config', CONFIG_FILE];
 export const STUB_RUN = [...WITH_CONFIG, '--hc', 'node stub.ts'];
+
+export const NO_SPANS: ContributeDeps['spans'] = Object.freeze({
+  send: () => async () =>
+    Promise.resolve(err(new OtelReportError({ message: 'this test sends no span' }))),
+  save: () => err(new ToolIoError({ message: 'this test saves no span' })),
+});
 
 export interface Started {
   readonly result: Result<ContributeEnd, unknown>;
@@ -93,12 +98,36 @@ export function gateOf(over: {
 
 function readerOf(over: {
   readonly defaultBranch?: ContributeDeps['defaultBranch'];
-}): Pick<ContributeDeps, 'defaultBranch'> | Record<string, never> {
-  return over.defaultBranch === undefined ? {} : { defaultBranch: over.defaultBranch };
+  readonly useLogin?: ContributeDeps['useLogin'];
+  readonly checkApp?: ContributeDeps['checkApp'];
+}): Pick<ContributeDeps, 'checkApp' | 'defaultBranch' | 'useLogin'> {
+  return {
+    ...(over.checkApp === undefined ? {} : { checkApp: over.checkApp }),
+    ...(over.defaultBranch === undefined ? {} : { defaultBranch: over.defaultBranch }),
+    ...(over.useLogin === undefined ? {} : { useLogin: over.useLogin }),
+  };
+}
+
+function wakeOf(over: {
+  readonly wake?: ContributeDeps['wake'];
+}): Pick<ContributeDeps, 'wake'> | Record<string, never> {
+  return over.wake === undefined ? {} : { wake: over.wake };
 }
 
 function settingsOf(settings: string | undefined): Readonly<Record<string, string>> {
   return settings === undefined ? {} : { [`${USER_HOME}/.claude/settings.json`]: settings };
+}
+
+function personOf(over: {
+  readonly userHome?: string;
+  readonly exec?: ContributeDeps['exec'];
+  readonly spans?: ContributeDeps['spans'];
+}): Pick<ContributeDeps, 'userHome' | 'exec' | 'spans'> {
+  return {
+    spans: over.spans ?? NO_SPANS,
+    userHome: over.userHome ?? USER_HOME,
+    exec: over.exec ?? fakeExec([...HARNESS_RULES]),
+  };
 }
 
 export async function started(
@@ -110,12 +139,19 @@ export async function started(
     readonly env?: Readonly<Record<string, string | undefined>>;
     readonly settings?: string;
     readonly git?: (base: World['git']) => GitPort;
+    readonly tracker?: (base: World['tracker']) => TrackerPort;
     readonly prices?: PriceSource;
     readonly gatePrograms?: ContributeDeps['gatePrograms'];
     readonly cwd?: string;
     readonly mainCloneOf?: ContributeDeps['mainCloneOf'];
     readonly restart?: number;
+    readonly userHome?: string;
+    readonly exec?: ContributeDeps['exec'];
+    readonly wake?: ContributeDeps['wake'];
     readonly defaultBranch?: ContributeDeps['defaultBranch'];
+    readonly useLogin?: ContributeDeps['useLogin'];
+    readonly checkApp?: ContributeDeps['checkApp'];
+    readonly spans?: ContributeDeps['spans'];
   } = {},
 ): Promise<Started> {
   const asked = args.includes('--hc') || (over.env?.[HC_VARIABLE] ?? '') !== '';
@@ -132,11 +168,11 @@ export async function started(
     host: 'mbp.local',
     now: () => w.clock.now(),
     restart: over.restart ?? 0,
-    exec: fakeExec([...HARNESS_RULES]),
+    ...personOf(over),
+    ...wakeOf(over),
     prompter,
     files,
     mainCloneOf: mainCloneFor(over),
-    userHome: USER_HOME,
     harnesses: HARNESSES,
     git: (_clone, _repository, given) => {
       extras.push(given);
@@ -151,7 +187,7 @@ export async function started(
     tracker: (repository, logins) => {
       repositories.push(repository);
       trusted.push(logins);
-      return w.tracker;
+      return over.tracker?.(w.tracker) ?? w.tracker;
     },
     prices: over.prices ?? TEST_PRICES,
     ...gateOf(over),

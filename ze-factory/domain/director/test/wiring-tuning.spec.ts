@@ -6,6 +6,9 @@ import {
   sampleConfig,
   sampleKnowledge,
   sampleLimits,
+  sampleRun,
+  sampleSlot,
+  sampleState,
 } from '@better-effect/zf-testkit';
 import { sampleClaimed } from '@better-effect/zf-claims/testkit';
 import { newMemory } from '../src/loop-context.ts';
@@ -70,7 +73,7 @@ const FAILURE = new TrackerError({
   write: false,
 });
 
-describe('wiring tuning: unit tests generated from this BDD description: Given the config and the knowledge of a start, When the wiring builds the times and the park policies, Then the defaults map to the numbers that the code used before, and a changed key reaches the deps that read it', () => {
+describe('wiring tuning: unit tests generated from this BDD description: Given the config and the knowledge of a start, When the wiring builds the times and the park policies, Then the defaults map to the numbers that the code used before, and a changed key reaches the deps that read it, and the order reads the lease of the run of its slot', () => {
   it('[ADWF-01] the default config and limits give the session times, the park policies, the gate times, the tracker wait, the measure time and the failed passes of today (valid)', () => {
     const tuning = tuningOf(contextOf());
     expect(tuning.sessions).toStrictEqual({
@@ -133,6 +136,7 @@ describe('wiring tuning: unit tests generated from this BDD description: Given t
     expect(finish.breakers).toBe(config.breakers);
     expect(finish.windows).toStrictEqual({
       runnerWindowMs: 1_800_000,
+      environmentByCause: false,
       environmentWindowMs: 30 * MINUTE,
     });
     expect(finish.times('preflight')).toStrictEqual({ limitMinutes: 90, hangMinutes: 15 });
@@ -185,5 +189,21 @@ describe('wiring tuning: unit tests generated from this BDD description: Given t
     const complete = loggedOf([]);
     reportMissingKeys(complete.c);
     expect(complete.base.log.events).toStrictEqual([]);
+  });
+
+  it('[ADWF-06] the order reads the lease that the run of its slot holds now, and none for a slot with no run (valid, invalid)', () => {
+    const claimed = sampleClaimed({ slot: SAMPLE_SLOT, issue: SAMPLE_ISSUE });
+    const base = { mainSha: 'abc', dirty: [], newerSelf: false };
+    const leases: (string | undefined)[] = [];
+    for (const kept of [sampleRun({ leaseUntil: '2026-07-23T10:30:00Z' }), null]) {
+      const state = sampleState({ slots: [sampleSlot({ run: kept })] });
+      const prepared = prepareContextOf(contextOf({ state }), {
+        claimed,
+        base,
+        signal: { aborted: false },
+      });
+      leases.push(prepared.leaseUntil?.());
+    }
+    expect(leases).toStrictEqual(['2026-07-23T10:30:00Z', undefined]);
   });
 });

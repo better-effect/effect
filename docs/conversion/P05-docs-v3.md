@@ -3743,13 +3743,13 @@ What it teaches:
 - Two built-in layers: in-memory and file-system
 - SchemaStore stores typed values by encoding to JSON and decoding with a schema
 
-Page disposition: platform-note: better-effect page "Files, paths and terminals: use the runtime", section "Key-value storage (upstream: KeyValueStore, KeyValueStore.layerMemory, layerFileSystem, forSchema)": a `Kv` port in deps, with Keyv as the library
+Page disposition: platform-note: better-effect page "Files, paths and terminals: use the runtime", section "Key-value storage (upstream: KeyValueStore, KeyValueStore.layerMemory, layerFileSystem, forSchema)": a `KeyValueStore` port in deps, with Keyv as the library
 
-Target: better-effect page "Files, paths and terminals: use the runtime", section "Key-value storage (upstream: KeyValueStore, KeyValueStore.layerMemory, layerFileSystem, forSchema)": a `Kv` port in deps, with Keyv as the library. Reason: C25 convention: KV is an app-owned port in deps (`Kv { get, set(key, value, ttlMs?), delete }`) or a Keyv instance; Q-C25-01 asks whether the port type is exported
+Target: better-effect page "Files, paths and terminals: use the runtime", section "Key-value storage (upstream: KeyValueStore, KeyValueStore.layerMemory, layerFileSystem, forSchema)": a `KeyValueStore` port in deps, with Keyv as the library. Reason: C25 convention: KV is an app-owned port in deps (`KeyValueStore { get, set(key, value, ttlMs?), delete }`) or a Keyv instance; Q-C25-01 asks whether the port type is exported
 
 ## better-effect page outline
 
-- Port: `type Kv = { get(key): Promise<string | undefined>; set(key, value, ttlMs?): Promise<void>; delete(key): Promise<void> }`
+- Port: `type KeyValueStore = { get(key): Promise<string | undefined>; set(key, value, ttlMs?): Promise<void>; delete(key): Promise<void> }`
 - In-memory store for tests: a `Map` wrapper
 - File store: Keyv with a file recipe, or `node:fs/promises` JSON
 - Typed values: `decode(schema)(JSON.parse(raw))` wrapper, Q-C25-01
@@ -3758,7 +3758,7 @@ Target: better-effect page "Files, paths and terminals: use the runtime", sectio
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
 ```ts
-const memoryKv = (): Kv => {
+const memoryKeyValueStore = (): KeyValueStore => {
   const m = new Map<string, string>();
   return { get: async (k) => m.get(k), set: async (k, v) => { m.set(k, v); }, delete: async (k) => { m.delete(k); } };
 };
@@ -3768,15 +3768,15 @@ const memoryKv = (): Kv => {
 
 | Upstream API | Disposition | better-effect equivalent | Note |
 |---|---|---|---|
-| `KeyValueStore.KeyValueStore (service)` | platform | `deps: { kv: Kv }` |  |
-| `get / getUint8Array` | platform | `await kv.get(key)`; bytes via base64 or a binary store | Uint8Array: Buffer spelling per C17 note |
-| `set` | platform | `await kv.set(key, value)` |  |
-| `remove` | platform | `await kv.delete(key)` |  |
+| `KeyValueStore.KeyValueStore (service)` | platform | `deps: { store: KeyValueStore }` |  |
+| `get / getUint8Array` | platform | `await store.get(key)`; bytes via base64 or a binary store | Uint8Array: Buffer spelling per C17 note |
+| `set` | platform | `await store.set(key, value)` |  |
+| `remove` | platform | `await store.delete(key)` |  |
 | `clear / size / isEmpty` | platform | Keyv `clear()`; size by key listing in the backing store | not in the minimal port |
-| `has` | platform | `(await kv.get(key)) !== undefined` |  |
-| `modify / modifyUint8Array` | platform | `const g = semaphore(1); await using _ = await g.acquire(); await kv.set(k, f(await kv.get(k)))` | `semaphore` from `@better-effect/sync` |
-| `forSchema / SchemaStore` | standard | `const raw = await kv.get(k); raw === undefined ? undefined : await use(decode(UserSchema)(JSON.parse(raw)))` | Q-C11-09 for typed store failures |
-| `layerMemory` | platform | `memoryKv()` in `wire` and `fakeDeps` |  |
+| `has` | platform | `(await store.get(key)) !== undefined` |  |
+| `modify / modifyUint8Array` | platform | `const g = semaphore(1); await using _ = await g.acquire(); await store.set(k, f(await store.get(k)))` | `semaphore` from `@better-effect/sync` |
+| `forSchema / SchemaStore` | standard | `const raw = await store.get(k); raw === undefined ? undefined : await use(decode(UserSchema)(JSON.parse(raw)))` | Q-C11-09 for typed store failures |
+| `layerMemory` | platform | `memoryKeyValueStore()` in `wire` and `fakeDeps` |  |
 | `layerFileSystem` | out-of-scope | Keyv with `keyv-file`-style recipe or a JSON file store | pick after checking licences; recipe: airlocks/ (recipe name open; no row in recipes-plan §2) (Q-P3-18 open: disposition word) |
 | `Effect.gen` | core | `op<{ errors: E; deps: R }>('loadUser')(async ({ use, fail, deps, signal, now }) => { … })` | `await use(sub)` replaces `yield*` |
 | `Effect.provide` | core | `provide(sub, { db })` | Narrows `R` (G2 5.2) |
@@ -3785,13 +3785,13 @@ const memoryKv = (): Kv => {
 
 
 
-- [`keyv`](https://www.npmjs.com/package/keyv) (6.1.0): uniform key-value interface with many stores. tiny API matches the `Kv` port; MIT
+- [`keyv`](https://www.npmjs.com/package/keyv) (6.1.0): uniform key-value interface with many stores. tiny API matches the `KeyValueStore` port; MIT
 - [`ioredis`](https://www.npmjs.com/package/ioredis) (6.1.0): Redis client when the store is Redis. plain promises; MIT
 - [`immer`](https://www.npmjs.com/package/immer) (11.2.13): not for KV, for modify-style updates on plain objects. `produce` replaces update callbacks; MIT
 
 ## Open questions
 
-- Q-C25-01 (reused): export a general `Kv` port type (the same shape as the memo store port, Q-C11-03)?
+- Q-C25-01 (reused): export a general `KeyValueStore` port type (the same shape as the memo store port, Q-C11-03)?
 
 ## Notes and gaps
 

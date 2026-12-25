@@ -12,6 +12,8 @@ import {
   writeInputs,
 } from '../src/inputs.ts';
 import type { InputFacts, TransitionRowView } from '../src/inputs.ts';
+import { markerLookup } from '@better-effect/zf-process-rules';
+import type { CodeLookup } from '@better-effect/zf-process-rules';
 import type { GitPort, TrackerPort } from '@better-effect/zf-ports';
 import { fakeGit, fakeTracker, SAMPLE_REPOSITORY, SAMPLE_TIME } from '@better-effect/zf-testkit';
 import {
@@ -32,7 +34,7 @@ const ROWS: readonly TransitionRowView[] = [
   { key: 'a', file: 'f', from: ['green'], to: 'code-review', event: 'ready', text: 'TEXT-A' },
   { key: 'b', file: 'f', from: ['red'], to: 'red-review', event: undefined, text: 'TEXT-B' },
 ];
-const LOG = Array.from({ length: 1000 }, (_, at) => `line ${String(at + 1)}`).join('\n');
+const LOG = Array.from({ length: 2000 }, (_, at) => `line ${String(at + 1)}`).join('\n');
 const NAMES_CODE = [
   'issue.md',
   'issue-comments.json',
@@ -86,7 +88,7 @@ const CODE_ITEM = itemOf({
 });
 
 describe('inputs: unit tests generated from this BDD description: Given a snapshot, its markers and the rows of the transition table, When the input files are made and written, Then every file of the table is there in order and listed, a decide run gets no comment, marker or claim file, a failed read puts its error into the file and the run goes on, and a JSON list file is never cut by bytes, so a list of 300 comments is one valid JSON file with truncated and totalCount (ADIN-27, ADIN-28)', () => {
-  it('[ADIN-01] a code review item: every name in table order, the failed log is the last 400 of 1000 lines', async () => {
+  it('[ADIN-01] a code review item: every name in table order, the failed log is the last 1200 of 2000 lines', async () => {
     const tracker = trackerWith(() => settled(ok(LOG)));
     const list = valueOf(
       await run(
@@ -105,8 +107,8 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
     );
     expect(list.map((item) => item.name)).toStrictEqual(NAMES_CODE);
     const log = list.find((item) => item.name === 'failed-logs/123.log');
-    expect(log?.text.split('\n')).toHaveLength(400);
-    expect(log?.text.startsWith('line 601')).toBe(true);
+    expect(log?.text.split('\n')).toHaveLength(1200);
+    expect(log?.text.startsWith('line 801')).toBe(true);
   });
 
   it('[ADIN-02] a plan with no PR: no pr files, no diff and no log', async () => {
@@ -186,7 +188,7 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
     );
   });
 
-  it('[ADIN-05] writeInputs writes under the run folder and gives absolute paths back', async () => {
+  it('[ADIN-05] writeInputs writes under the run folder and gives absolute paths and sizes back', async () => {
     const files = memoryFolder();
     const refs = valueOf(
       await run(
@@ -197,8 +199,8 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
       ),
     );
     expect(refs).toStrictEqual([
-      { name: 'issue.md', path: '/run/inputs/issue.md', what: 'the issue' },
-      { name: 'failed-logs/1.log', path: '/run/inputs/failed-logs/1.log', what: 'log' },
+      { name: 'issue.md', path: '/run/inputs/issue.md', bytes: 1, what: 'the issue' },
+      { name: 'failed-logs/1.log', path: '/run/inputs/failed-logs/1.log', bytes: 1, what: 'log' },
     ]);
     expect(files.texts.get('/run/inputs/issue.md')).toBe('T');
   });
@@ -236,7 +238,7 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
     expect(list.some((item) => item.text.includes('PICK option=b'))).toBe(false);
   });
 
-  it('[ADIN-07] failedRuns skips Verdict, CI, a check with no run id and a check that did not fail', () => {
+  it('[ADIN-07] failedRuns skips Verdict and CI beside a failed job, a check with no run id and a check that did not fail', () => {
     const ids = failedRuns([
       check('Verdict', 'failure', 1),
       check('CI', 'failure', 2),
@@ -536,7 +538,7 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
     expect(folder.texts.get('/run/inputs/small.txt')).toBe('ok');
   });
 
-  it('[ADIN-26] a failed log with a line of one megabyte and 1000 lines is read as the last 400 lines with the long line cut at 2000 characters (exceptional)', async () => {
+  it('[ADIN-26] a failed log with a line of one megabyte and 2000 lines is read as the last 1200 lines with the long line cut at 2000 characters (exceptional)', async () => {
     const long = `${'z'.repeat(1_000_000)}\n${LOG}`;
     const tracker = trackerWith(() => settled(ok(long)));
     const list = valueOf(
@@ -555,8 +557,8 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
       ),
     );
     const log = list.find((item) => item.name === 'failed-logs/123.log');
-    expect(log?.text.split('\n')).toHaveLength(400);
-    expect(log?.text.length).toBeLessThan(10_000);
+    expect(log?.text.split('\n')).toHaveLength(1200);
+    expect(log?.text.length).toBeLessThan(20_000);
     const wide = valueOf(
       await run(
         collectInputs(
@@ -577,6 +579,56 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
       ),
     ).find((item) => item.name === 'failed-logs/123.log');
     expect(wide?.text).toBe(`${'z'.repeat(2000)} [cut]\nend`);
+  });
+
+  it('[ADIN-29] issue-comments.json leaves out the TRACE, CLAIM and RELEASED comments of a trusted author and says how many, and keeps a comment that only quotes one (valid, invalid)', () => {
+    const snapshot = itemOf({
+      issueComments: [
+        comment(1, 'CLAIM stage=red worker=octo/a/b'),
+        comment(2, 'TRACE worker=octo/a/b'),
+        comment(3, 'RELEASED stage=red worker=octo/a/b'),
+        comment(4, 'A finding\nTRACE worker=octo/a/b'),
+        comment(5, 'TRACED the cause to the parser'),
+      ],
+    });
+    const list = decideCommentFiles(snapshot, markersFor(snapshot));
+    const all = list.find((item) => item.name === 'issue-comments.json');
+    expect(all?.text).toContain('"totalCount": 2');
+    expect(all?.text).toContain('A finding');
+    expect(all?.text).toContain('TRACED the cause');
+    expect(all?.text).not.toContain('RELEASED stage');
+    expect(all?.what).toContain('3 comments of the runner (TRACE, CLAIM, RELEASED) are left out');
+    expect(list.find((item) => item.name === 'claim-markers.txt')?.text).toContain(
+      'RELEASED stage',
+    );
+    const none = decideCommentFiles(itemOf({ issueComments: [comment(4, 'text')] }), []);
+    expect(none[0]?.what).not.toContain('left out');
+  });
+
+  it('[ADIN-30] transitions.md resolves each marker code with the texts of the markers file and keeps a code with no text (valid, invalid)', () => {
+    const rows = [
+      {
+        key: 'a',
+        file: 'f',
+        from: ['green'],
+        to: 'plan',
+        event: '<fact>tracker.markers:conflict</fact> or <fact>tracker.markers:none-such</fact>',
+      },
+    ];
+    const text = (codes: CodeLookup | undefined): string =>
+      inputFilesOf({
+        state: 'green',
+        snapshot: itemOf({}),
+        queue: undefined,
+        markers: [],
+        rows,
+        codes,
+        failedLogs: new Map(),
+        diff: undefined,
+      }).find((item) => item.name === 'transitions.md')?.text ?? '';
+    const known = text(markerLookup(new Map([['conflict', '`MERGE CONFLICT`.']])));
+    expect(known).toContain('on `MERGE CONFLICT` or <fact>tracker.markers:none-such</fact>');
+    expect(text(undefined)).toContain('<fact>tracker.markers:conflict</fact>');
   });
 
   it('[ADIN-20] a marker comment of an untrusted author is not in markers.txt or claim-markers.txt, and issue-comments.json shows it with trusted false (invalid)', () => {

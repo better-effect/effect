@@ -5,9 +5,12 @@ import { afterEach, describe, expect, it } from '@rstest/core';
 import { parseJson } from '@better-effect/tools-io/script-io';
 import { main } from '../behaviour-owners.ts';
 import { valueOf } from '@better-effect/tools-test-support/results';
-import { DEFAULT_LEDGER, writeFiles } from './support/behaviour-tree.ts';
+import {
+  DEFAULT_LEDGER,
+  writeFiles,
+} from '../../../packages/tools/behaviour-coverage/test/support/behaviour-tree.ts';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console-capture';
-import type { Files } from './support/behaviour-tree.ts';
+import type { Files } from '../../../packages/tools/behaviour-coverage/test/support/behaviour-tree.ts';
 import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../..');

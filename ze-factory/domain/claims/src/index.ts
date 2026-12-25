@@ -1,15 +1,21 @@
 export { beatInputOf, startBeat } from './beat.ts';
 export type { BeatPorts } from './beat.ts';
-export { PICK_LIMIT, holdOf, orderLines } from './candidate-order.ts';
-export { aheadLines } from './ahead-pick.ts';
+export { PICK_LIMIT, holdOf, orderLines, slotReady, wipOf } from './candidate-order.ts';
+export { flowStateOf, flowWalk, latestFirst, startsPr } from './flow-cap.ts';
+export type { FlowState } from './flow-cap.ts';
+export { blockerRootsOf, flowChainOf } from './flow-chain.ts';
+export type { ChainRoot, RootCode } from './flow-chain.ts';
+export { flowPage } from './flow-page.ts';
+export { aheadLines, readyLines } from './ahead-pick.ts';
 export type { AheadLine, AheadPickInput } from './ahead-pick.ts';
 export { probeAllowance, slotHeld } from './candidate-holds.ts';
 export { createCandidateMemory } from './candidate-ports.ts';
 export type { CandidateMemory, CandidatePorts } from './candidate-ports.ts';
 export { eligibilityView } from './candidate-snapshot.ts';
 export type { SlotPass } from './slot-pass.ts';
+export { askDecideGapAgain, decideGapOf, noteDecideGap } from './decide-gap.ts';
+export type { DecideGap } from './decide-gap.ts';
 export { PICK_STATES, statesOf } from './pick-states.ts';
-export { wipOf } from './candidate-walk.ts';
 export { BOARD_LIMIT_MS, claimForFreeSlots } from './candidates.ts';
 export type { BoardRead, BoardSource } from './candidates.ts';
 export {
@@ -27,6 +33,15 @@ export { blankRun } from './claim-start.ts';
 export type { BeatEnd, BeatHandle, ClaimTick, Claimed, RecoverAction } from './claim-types.ts';
 export { continueOutcome, continueRun, refusal } from './continue-run.ts';
 export type { ContinueResult } from './continue-run.ts';
-export { recoverAll, recoveredClaimed, resolvePending } from './recover.ts';
+export { HOLD_DEADLINE_MS, holdAll } from './hold-all.ts';
+export type { HoldInput } from './hold-all.ts';
+export type { TickInput } from './candidates.ts';
+export {
+  finishBeats,
+  keepsOnlyRef,
+  recoverAll,
+  recoveredClaimed,
+  resolvePending,
+} from './recover.ts';
 export type { PendingPorts, RecoverPorts } from './recover.ts';
 export { isUncountedCause } from '@better-effect/zf-model';

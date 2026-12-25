@@ -13,6 +13,7 @@ export type ProjectName =
   | 'rooted'
   | 'manifest'
   | 'jsonc'
+  | 'marked'
   | 'broken'
   | 'unreadable'
   | 'empty';
@@ -30,6 +31,7 @@ const SOLUTION = JSON.stringify({ files: [], include: [], references: [] });
 const TOOL = JSON.stringify({ compilerOptions: { rootDir: 'scripts' } });
 const PLAIN = JSON.stringify({});
 const INNER = JSON.stringify({ compilerOptions: { rootDir: 'lib' } });
+const MARKED = `\uFEFF${INNER}`;
 const INCLUDED = JSON.stringify({ include: ['app/**/*.ts', 'app/lib/**/*.ts'] });
 const SPLIT = JSON.stringify({ include: ['src', 'scripts'] });
 const ROOTED = JSON.stringify({ compilerOptions: { rootDir: 'lib' }, include: ['app/**/*.ts'] });
@@ -63,6 +65,7 @@ const TREES: Readonly<Record<ProjectName, Readonly<Record<string, string>>>> = {
   rooted: { 'tsconfig.json': ROOTED, 'lib/index.ts': SOURCE_FILE, 'app/index.ts': SOURCE_FILE },
   manifest: { 'package.json': MANIFEST, 'src/index.ts': SOURCE_FILE },
   jsonc: { 'tsconfig.json': COMMENTED, 'lib/sub/index.ts': SOURCE_FILE },
+  marked: { 'tsconfig.json': MARKED, 'lib/index.ts': SOURCE_FILE },
   broken: { 'tsconfig.json': BROKEN, 'src/index.ts': SOURCE_FILE },
   unreadable: { 'src/index.ts': SOURCE_FILE },
   empty: { 'src/index.ts': NO_TEXT },
