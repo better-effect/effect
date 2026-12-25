@@ -15,7 +15,7 @@ import { isSignatureDeclaration } from './annotation.ts';
 
 export const MAX_FIXED_TYPE_LENGTH = 80;
 
-const TYPESCRIPT_FILE = /\.(?:tsx?|[cm]ts)$/;
+const TYPESCRIPT_FILE = Object.freeze(/\.(?:tsx?|[cm]ts)$/);
 
 const PRIMITIVE_NAMES: ReadonlySet<string> = new Set([
   'string',
