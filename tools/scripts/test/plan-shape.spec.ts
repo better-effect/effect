@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { op, run as runOp } from '@better-effect/kernel';
+import { op, panic, run as runOp } from '@better-effect/kernel';
 import {
   checkPlan,
   EXIT_FAILURE,
@@ -410,17 +410,11 @@ describe('plan-shape', () => {
     const callsBeforeBadArgs = calls;
     for (const args of [
       new Proxy([] as readonly string[], {
-        get: () => {
-          throw new Error('args');
-        },
+        get: () => panic(new Error('args')),
       }),
       new Proxy(['x'] as readonly string[], {
         get: (target, key) =>
-          key === '0'
-            ? (() => {
-                throw new Error('index');
-              })()
-            : (Reflect.get(target, key) as unknown),
+          key === '0' ? panic(new Error('index')) : (Reflect.get(target, key) as unknown),
       }),
       new Proxy([] as readonly string[], {
         get: (_target, key) => (key === 'length' ? 65 : undefined),
@@ -436,7 +430,7 @@ describe('plan-shape', () => {
     let thrownCalls = 0;
     const throws: PlanSource = () => {
       thrownCalls += 1;
-      throw new Error('source call');
+      return panic(new Error('source call'));
     };
     expect((await runShape(['--file', 'plan.md'], throws)).lines).toStrictEqual([
       `${LINE_PREFIX} cannot read the plan source.`,
