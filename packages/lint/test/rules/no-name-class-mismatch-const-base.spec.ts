@@ -8,11 +8,34 @@ const lines = (...rows: string[]): string => rows.join('\n');
 
 const IMPORT = "import { NamedError } from '@better-effect/core';";
 
+const ANNOTATED_IMPORT =
+  "import { NamedError, type NamedErrorConstructor } from '@better-effect/core';";
+
+const CLASS = 'export class ParseError extends ParseBase<{ readonly a: string }> {}';
+
 function renameTagAt(line: number, column: number, output: string): ExpectedReport {
   return {
     ...reportWithSuggestions('tagMismatch', [{ messageId: 'renameTag', output }]),
     line,
     column,
+  };
+}
+
+function annotatedRename(name: string, before: string, after: string): InvalidCase {
+  return {
+    name,
+    code: lines(ANNOTATED_IMPORT, before, CLASS),
+    errors: [renameTagAt(3, 33, lines(ANNOTATED_IMPORT, after, CLASS))],
+    output: null,
+  };
+}
+
+function noRename(name: string, base: string, ...after: string[]): InvalidCase {
+  return {
+    name,
+    code: lines(ANNOTATED_IMPORT, base, CLASS, ...after),
+    errors: [{ ...reportWithSuggestions('tagMismatch', []), line: 3, column: 33 }],
+    output: null,
   };
 }
 
@@ -86,6 +109,14 @@ const valid: ValidCase[] = [
       'class ParseError extends ParseBase {}',
     ),
   },
+  {
+    name: '[no-name-class-mismatch] valid, [regression] an annotated const base with equal strings',
+    code: lines(
+      ANNOTATED_IMPORT,
+      "const ParseBase: NamedErrorConstructor<'ParseError'> = NamedError('ParseError');",
+      CLASS,
+    ),
+  },
 ];
 
 const invalid: InvalidCase[] = [
@@ -143,6 +174,54 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
+  annotatedRename(
+    '[no-name-class-mismatch] a frozen const base with an annotation: the rename changes the call and the annotation',
+    "const ParseBase: NamedErrorConstructor<'Wrong'> = Object.freeze(NamedError('Wrong'));",
+    "const ParseBase: NamedErrorConstructor<'ParseError'> = Object.freeze(NamedError('ParseError'));",
+  ),
+  annotatedRename(
+    '[no-name-class-mismatch] each renamed string keeps its own quotes',
+    'const ParseBase: NamedErrorConstructor<"Wrong"> = NamedError(\'Wrong\');',
+    'const ParseBase: NamedErrorConstructor<"ParseError"> = NamedError(\'ParseError\');',
+  ),
+  annotatedRename(
+    '[no-name-class-mismatch] a wrapped annotation is renamed too',
+    "const ParseBase: Readonly<NamedErrorConstructor<'Wrong'>> = NamedError('Wrong');",
+    "const ParseBase: Readonly<NamedErrorConstructor<'ParseError'>> = NamedError('ParseError');",
+  ),
+  annotatedRename(
+    '[no-name-class-mismatch] a template literal in the annotation is renamed and keeps its backticks',
+    "const ParseBase: NamedErrorConstructor<`Wrong`> = NamedError('Wrong');",
+    "const ParseBase: NamedErrorConstructor<`ParseError`> = NamedError('ParseError');",
+  ),
+  annotatedRename(
+    '[no-name-class-mismatch] an equal string that is no type argument stays',
+    "const ParseBase: new (fields: { readonly kind: 'Wrong' }) => NamedError<'Wrong'> = NamedError('Wrong');",
+    "const ParseBase: new (fields: { readonly kind: 'Wrong' }) => NamedError<'ParseError'> = NamedError('ParseError');",
+  ),
+  annotatedRename(
+    '[no-name-class-mismatch] [regression] an annotation without the string: the rename changes only the call',
+    "const ParseBase: WrongBase = NamedError('Wrong');",
+    "const ParseBase: WrongBase = NamedError('ParseError');",
+  ),
+  noRename(
+    '[no-name-class-mismatch] an export const base is reported with no rename',
+    "export const ParseBase = NamedError('Wrong');",
+  ),
+  noRename(
+    '[no-name-class-mismatch] an annotated export const base is reported with no rename',
+    "export const ParseBase: NamedErrorConstructor<'Wrong'> = NamedError('Wrong');",
+  ),
+  noRename(
+    '[no-name-class-mismatch] [regression] a const base in an export list is reported with no rename',
+    "const ParseBase = NamedError('Wrong');",
+    'export { ParseBase };',
+  ),
+  noRename(
+    '[no-name-class-mismatch] [regression] a const base that is the default export is reported with no rename',
+    "const ParseBase = NamedError('Wrong');",
+    'export default ParseBase;',
+  ),
 ];
 
 runRuleCases(
