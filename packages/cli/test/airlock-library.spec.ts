@@ -1,7 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { ensureAirlockLibrary } from '../src/airlock-library.ts';
 import { ROOT_AIRLOCKS } from '../src/init/placement.ts';
-import { airlockSpecifier } from '../src/init/placement.ts';
 import { generateModules } from '../src/generate.ts';
 import { fixUnknownFailure } from '../src/repair-fixes.ts';
 import { fakeWorld } from './support/fake-ports.ts';
@@ -130,9 +129,44 @@ describe('airlock library', () => {
     expect(world.files.get('/p/package.json')).toBe('{"name":"app"}');
   });
 
-  it('[ALB-04] a linked library import uses its package name', () => {
-    expect(airlockSpecifier(library, 'apps/api/src/main.ts', 'unknown', '.ts')).toBe(
-      '@acme/airlocks/unknown',
+  it('[ALB-04] rewriting a relative import preserves matching text in strings and comments', async () => {
+    const source = [
+      "import { UnknownFailure } from '../../airlocks/unknown.ts';",
+      "const example = '../../airlocks/unknown.ts';",
+      "// import '../../airlocks/unknown.ts'",
+      '',
+    ].join('\n');
+    const world = fakeWorld({
+      files: {
+        '/p/apps/api/src/main.ts': source,
+        '/p/libs/airlocks/src/unknown.ts': 'export const UnknownFailure = {};',
+      },
+    });
+    const linked = {
+      ...library,
+      packages: [{ folder: 'apps/api', name: '@acme/api', isApp: true }],
+    };
+    await valueOfOp(
+      ensureAirlockLibrary(
+        { ...monorepoProject, airlocks: linked },
+        [
+          {
+            module: 'airlocks/unknown.ts',
+            path: 'libs/airlocks/src/unknown.ts',
+            status: 'present',
+          },
+        ],
+        ['apps/api/src/main.ts'],
+        world.ports,
+      ),
+    );
+    expect(world.files.get('/p/apps/api/src/main.ts')).toBe(
+      [
+        "import { UnknownFailure } from '@acme/airlocks/unknown';",
+        "const example = '../../airlocks/unknown.ts';",
+        "// import '../../airlocks/unknown.ts'",
+        '',
+      ].join('\n'),
     );
   });
 
