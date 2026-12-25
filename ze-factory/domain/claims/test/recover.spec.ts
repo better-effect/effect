@@ -511,7 +511,10 @@ describe('recover: unit tests generated from this BDD description: Given the sta
     expect(s.r.cell.get().slots[0]?.run?.claimRef).toBe(REF);
     const folder = await s.ports.files.exists(sampleRun().runDir, 'ref-created')({});
     expect(folder.kind === 'ok' ? folder.value : undefined).toBe(true);
-    expect(s.r.log.events.map((each) => each.event)).toStrictEqual(['claim-ref-kept']);
+    expect(s.r.log.events.map((each) => each.event)).toStrictEqual([
+      'claim-ref-kept',
+      'run-recovered',
+    ]);
     expect(keepsOnlyRef(s.r.cell.get().slots[0]?.run ?? null)).toBe(true);
     expect((await resolve(s))?.kind).toBe('drop');
     expect(s.r.tracker.refs()).toStrictEqual([]);
@@ -573,6 +576,22 @@ describe('recover: unit tests generated from this BDD description: Given the sta
     expect((await resolve(s))?.kind).toBe('continue');
     expect(s.r.cell.get().slots[0]?.run?.cause).toBeNull();
     expect(keepsOnlyRef(s.r.cell.get().slots[0]?.run ?? null)).toBe(false);
+  });
+
+  it('[ADRC-32] a kept run with an older own marker yields to the newer claimant: the record is dropped with no delete (exceptional)', async () => {
+    const newer = claimBody({ stage: 'red', run: OTHER_RUN, leaseUntil: LEASE });
+    const s = await setup({
+      slot: slotOf('free', { claimCommentId: null, cause: 'claim-ref-kept' }),
+      comments: [
+        comment(CLAIM_ID, isoOf(SAMPLE_TIME), ownBody()),
+        comment(310, isoOf(SAMPLE_TIME + MIN), newer),
+      ],
+      runFiles: ['ref-created'],
+    });
+    expect((await resolve(s))?.kind).toBe('drop');
+    expect(s.r.cell.get().slots[0]?.run).toBeNull();
+    expect(count(s, 'deleteRef')).toBe(0);
+    expect(s.r.tracker.refs()).toStrictEqual([REF]);
   });
 });
 
