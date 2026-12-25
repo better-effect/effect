@@ -73,7 +73,7 @@ export const LEFT_CAST_OTHER_ERROR =
   'the rewrite changes other type errors of the file: fix the types by hand';
 
 export const LEFT_CAST_NO_PROJECT =
-  'no `tsconfig` includes the file, so the rewrite cannot be checked: add the file to a `tsconfig`';
+  'no `tsconfig` includes the file, so no type check can prove the rewrite: add the file to a `tsconfig`';
 
 export const LEFT_CAST_NOT_ARGUMENT =
   'the type error is not only about this argument, so a directive would hide another error: fix the types by hand';
