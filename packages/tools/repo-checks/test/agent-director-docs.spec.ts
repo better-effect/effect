@@ -698,3 +698,56 @@ describe('agent-director docs: unit tests generated from this BDD description: G
     expect(read('ai-sdlc/tasks/triage-the-backlog.md')).not.toContain('intake.json');
   });
 });
+
+const CODE_RULES = 'ai-sdlc/repository/knowledge/code.md';
+const FINDINGS = 'ai-sdlc/common-knowledge/review/findings.md';
+const PLAN_VERDICT = 'ai-sdlc/responsibilities/plan-review/write-the-plan-verdict.md';
+const CODE_VERDICT = 'ai-sdlc/responsibilities/code-review/write-the-code-verdict.md';
+const TEST_VERDICT = 'ai-sdlc/responsibilities/red-review/write-the-test-verdict.md';
+const VERDICT_FILES = [PLAN_VERDICT, CODE_VERDICT, TEST_VERDICT] as const;
+const REPEATED_FIX_STEP =
+  '- When a fix repeats as often as `ai-sdlc/common-knowledge/review/findings.md` says: add one more effect `file-issue` for the lint issue, before the verdict. This holds also when each finding is critical.';
+
+describe('a repeated code fix becomes a lint rule: unit tests generated from this BDD description: Given the code rules, the findings file and the three verdict files, When a pattern can occur more than three times or the same fix is asked for the third time, Then the code rules give that pattern a lint rule whose error says how to fix it and widen an existing rule first, the findings file says when to file a lint issue and when to file nothing, and each verdict file tells the reviewer to file that issue also when each finding is critical', () => {
+  it('[ADDOC-20] the code rules say that a pattern that can occur more than three times gets a lint rule whose error says how to fix it, and that an existing rule is widened first (valid)', () => {
+    const code = read(CODE_RULES);
+    const start = code.indexOf('## Every decision is enforced');
+    const section = code.slice(start, code.indexOf('<setup>', start));
+    expect(section).toContain(
+      '- A code pattern that can occur more than three times gets a lint rule. The error of the rule says how to fix the pattern.',
+    );
+    expect(section).toContain(
+      '- Widen an existing rule before you add a new one. The page `docs/rules/lint-rules.md` lists the rules.',
+    );
+  });
+
+  it('[ADDOC-21] the findings file says to file a lint issue the third time the same fix is asked, what counts as one time, and what the issue holds (valid)', () => {
+    const findings = read(FINDINGS);
+    expect(findings).toContain(
+      '- When the same fix of a code pattern is asked for the third time, file a lint issue for the pattern. Count each place that needs the fix once: the places in the artifact under review, and the places that earlier verdicts in your inputs name.',
+    );
+    expect(findings).toContain(
+      '- The lint issue holds the pattern, a bad and a good example, and the text of the error with the fix. It names the lint epic. Write it as `ai-sdlc/common-knowledge/questions/follow-up-work.md` says.',
+    );
+    expect(findings).toContain(
+      '- The lint issue is separate from the follow-up issue of the findings that are not critical. It does not make a finding critical.',
+    );
+  });
+
+  it('[ADDOC-22] the findings file says to file no lint issue when a rule or an open issue covers the pattern, or when no tool can check it, and to say which (invalid)', () => {
+    expect(read(FINDINGS)).toContain(
+      '- File no lint issue when a rule covers the pattern, when an open issue in your inputs asks for that rule, or when no tool can check the pattern. Say which one is true in the finding. `ai-sdlc/repository/knowledge/code.md` names the page of the rules.',
+    );
+  });
+
+  it('[ADDOC-23] each verdict file tells the reviewer to file one lint issue when a fix repeats, also when each finding is critical, and the test verdict contract permits that issue (exceptional)', () => {
+    for (const file of VERDICT_FILES) {
+      expect(read(file)).toContain(REPEATED_FIX_STEP);
+    }
+    const testVerdict = read(TEST_VERDICT);
+    expect(testVerdict).toContain('- issue: one lint issue for each pattern whose fix repeats.');
+    expect(testVerdict).toContain(
+      '- retry: read-back: the verdicts on the PR and the open follow-up and lint issues, before a second post.',
+    );
+  });
+});
