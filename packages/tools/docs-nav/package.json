@@ -2,7 +2,7 @@
   "name": "@better-effect/tools-docs-nav",
   "version": "0.1.0-alpha.0",
   "private": true,
-  "description": "The docs-site navigation data, generated from the conversion bundles.",
+  "description": "The generator of the docs-site navigation data from the conversion bundles.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
