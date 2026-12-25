@@ -1419,7 +1419,7 @@ app.get<{ Params: { id: string } }>('/users/:id',
 
 ```ts
 // 2. Decoded input with valibot; ParseError mapped.
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 app.put('/users/:id', opRoute((_req, _reply, input) => rename(input.params.id, input.body.name), {
   input: { params: z.object({ id: z.pipe(z.string(), z.transform(Number)) }), body: z.object({ name: z.string() }) },
   deps,
@@ -1649,7 +1649,7 @@ app.get('/users/:id', opRoute((c) => getUser(c.req.param('id')!), {
 
 ```ts
 // 2. Decoded input: ParseError must be mapped, issue paths start with the slot.
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 const Params = z.object({ id: z.pipe(z.string(), z.transform(Number)) });
 const Body = z.object({ name: z.string() });
 
@@ -3498,7 +3498,7 @@ Server side: oRPC's own `ORPCError` codes are the wire vocabulary; better-effect
 // 1. Contract and server: each procedure is an op; failures by tag.
 import { oc } from '@orpc/contract';
 import { implement } from '@orpc/server';
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 import { opHandler } from '@better-effect/adapter-orpc';
 
 export const contract = {
@@ -8157,7 +8157,7 @@ import { NamedError, TimeoutLimitError, op, run, airlock, recover, orElse, map, 
 import type { Clock } from "@better-effect/core";
 import { decode } from "@better-effect/schema";
 import { withSpan } from "@better-effect/opentelemetry";
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 ```
 
 ```ts
@@ -11047,7 +11047,7 @@ All six snippets are compiled by `tsc` against real valibot 1.5.0 and `@valibot/
 import { NamedError, op, run, asResult, recover, all } from "@better-effect/core";
 import { decode, formatIssues, jsonSchema, ParseError } from "@better-effect/schema";
 import { withSpan } from "@better-effect/opentelemetry";
-import * as z from "zod/mini";
+import { z } from "zod/mini";
 import { toStandardJsonSchema } from "@valibot/to-json-schema";
 ```
 
