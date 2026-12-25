@@ -81,20 +81,8 @@ The rule is `@typescript-eslint/consistent-type-assertions` for empty array asse
 
 Variable initializers accept `T[]`, `readonly T[]`, `Array<T>` and `ReadonlyArray<T>`; property hoists require a readonly array type.
 
-Other empty array assertions are left for the agent, including mutable properties, values in other positions, assertions with a comment inside, unsafe hoists and non-array types. For this fix, non-empty arrays and other assertions are not sites.
+Other empty array assertions are left for the agent, including mutable properties, values in other positions, assertions with a comment inside, unsafe hoists and non-array types. Non-empty arrays are not sites.
 
-### Type assertions that the return type does not need
+### Assertions on JSON.parse in tests
 
-The lines of this fix name the rule `@typescript-eslint/consistent-type-assertions`. A site is an `as` assertion, other than `as const`, that a function, method or arrow with a written return type returns. It may stand inside parentheses and inside the branches of a conditional expression. The declared type must accept the value without the assertion. An empty array belongs to the section above.
-
-For example, `Array.isArray(inputs) ? (inputs as readonly unknown[]) : undefined` becomes `Array.isArray(inputs) ? inputs : undefined`.
-
-| Site, checked in this order                          | Report line ends with                                                                                                                                  |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| The value has the type `any`                         | left for the agent: the value is `any`, so the assertion is the only type it has: narrow it with a type guard, then remove the assertion               |
-| The value is not a plain name or property read       | left for the agent: only a plain name or property read is rewritten: remove the assertion by hand, then run the type check                             |
-| A comment sits inside the replaced text              | left for the agent: a comment sits inside the assertion: move the comment, then remove the assertion by hand                                           |
-| The declared type is `any`, or there is a type error | left for the agent: the declared return type is `any`, or this file or a file that it imports has a type error: fix that first, then run the fix again |
-| Each other site                                      | mechanical (allow-list)                                                                                                                                |
-
-A type error in the file, or in a project file that it imports, stops the edit, also when the error has nothing to do with the site. Install the packages and generate the files before you run the fix.
+The rule is `@typescript-eslint/consistent-type-assertions` for a type assertion directly on `JSON.parse(...)` in a test file. The tool never rewrites the site. It is left for the agent: declare the result as `unknown`, and check its shape with a type guard before use. A chain such as `as unknown as T` is one line, and a call on a local variable named `JSON` is not a site.
