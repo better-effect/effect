@@ -1,0 +1,21 @@
+import { NamedError, notImplemented } from '@better-effect/kernel';
+import type { CompatPiece } from './table.ts';
+
+export class CompatGenerateError extends NamedError('CompatGenerateError')<{
+  readonly message: string;
+}> {}
+
+export interface CompatGenerateInput {
+  readonly rows: readonly CompatPiece[];
+  readonly handWrittenIds: readonly string[];
+  readonly markerIds: readonly string[];
+}
+
+export interface CompatOutput {
+  readonly generated: string;
+  readonly guideBlock: string;
+}
+
+export const generateCompat: (input: CompatGenerateInput) => CompatOutput = notImplemented;
+
+export const markerIDsIn: (source: string) => readonly string[] = notImplemented;

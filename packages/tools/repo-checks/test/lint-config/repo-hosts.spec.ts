@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../../../../lint/src/catalogue.ts';
+import { compatTable } from '../../../../lint/src/compat/table.ts';
 import { BORROWED_ROWS } from '../../../../../tools/config/lint/borrowed.ts';
 import { settingsOf } from '../support/repo-lint.ts';
 import { borrowedRuleId } from '../../../../lint/src/repo/host-ids.ts';
@@ -105,13 +106,15 @@ describe('repository lint rule hosts', () => {
     expect(invalid.map((row) => row.id)).toEqual([]);
   });
 
-  it('[RH-02] each repository rule goes to the tool named by its type needs', () => {
+  it('[RH-02] [regression] each repository rule goes to the tool named by its type needs', () => {
+    const compatIDs = new Set(compatTable().map((piece) => piece.ruleId));
+    const moduleOf = (id: string): string =>
+      compatIDs.has(id) ? 'packages/lint/src/compat/rule.ts' : `packages/lint/src/rules/${id}.ts`;
     const rows = CATALOGUE.filter(
       (row) => row.kind !== 'borrowed' && row.status === 'built' && row.engine !== 'L3',
     );
     const mismatches = rows.filter((row) => {
-      const typed =
-        row.needs === 'types' || moduleGraphUsesTypedKit(`packages/lint/src/rules/${row.id}.ts`);
+      const typed = row.needs === 'types' || moduleGraphUsesTypedKit(moduleOf(row.id));
       return hostNames(row.host).join(',') !== (typed ? 'eslint' : 'oxlint');
     });
     expect(mismatches.map((row) => row.id)).toEqual([]);

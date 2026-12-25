@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fail } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../../../../lint/src/catalogue.ts';
+import { compatTable } from '../../../../lint/src/compat/table.ts';
 import type { CatalogueRow } from '@better-effect/lint';
 import type { LintHost } from '@better-effect/lint/internal';
 import type { InternalSetting } from '@better-effect/lint/internal';
@@ -290,6 +291,12 @@ describe('[root-coverage][DL-135] every built rule is on at the repository root 
       internal: [{ gate: 'root', level: 'off', files: ['kernel'], reason: 'a file list' }],
     });
     expect(uncovered([off, filed])).toStrictEqual(['probe-filed', 'probe-off']);
+  });
+
+  it('[RCV-09] each compat rule is in the root oxlint blocks at the top level as an error', () => {
+    for (const piece of compatTable()) {
+      expect(topEntryAt('oxlint', piece.ruleId), piece.ruleId).toBe('error');
+    }
   });
 
   it('[RCV-08] the committed oxlint config is the rendered config and holds the group B and oxlint migrate names', () => {

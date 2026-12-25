@@ -1,5 +1,8 @@
+import { compatTable } from '../../src/compat/table.ts';
 import { PLUGIN_PREFIX } from '../../src/presets.ts';
 import type { PresetRules } from '../../src/presets.ts';
+
+export const COMPAT_IDS: readonly string[] = compatTable().map((row) => row.ruleId);
 
 export const RECOMMENDED_IDS: readonly string[] = [
   'no-unsafe-transient',

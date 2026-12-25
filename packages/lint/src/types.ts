@@ -1,8 +1,10 @@
 import type { RuleFix, RuleNeeds } from './catalogue.ts';
+import type { CompatRuleName } from './compat/generated.ts';
 
 export type { RuleNeeds };
 
 export type RuleName =
+  | CompatRuleName
   | 'no-unsafe-transient'
   | 'core-mcwa-only'
   | 'explicit-return-type'
@@ -130,7 +132,7 @@ export interface RuleOptions {
     readonly airlockModules?: readonly string[];
   };
   'no-suspicious-duration': {
-    readonly minMs?: number;
+    readonly minimum?: number;
   };
   'no-ambient-clock': {
     readonly sources?: readonly ('Date.now' | 'new Date' | 'setTimeout' | 'Math.random')[];

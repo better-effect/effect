@@ -7,6 +7,7 @@ import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
+import { compatTable } from '../src/compat/table.ts';
 import { borrowed, configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
 import { isRecord } from '../src/kit/ast.ts';
@@ -59,7 +60,7 @@ const TYPED_ERROR_RULES = {
 } as const;
 const OXLINT_PRESETS = [
   ['recommended', 63],
-  ['migrate-from-effect', 78],
+  ['migrate-from-effect', 78 + compatTable().length],
 ] as const;
 
 const EMPTY_CATCH = ['error', { allowEmptyCatch: false }] as const;

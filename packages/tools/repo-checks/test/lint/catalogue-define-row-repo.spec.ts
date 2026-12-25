@@ -5,6 +5,7 @@ import { CATALOGUE, messagesOf, presetMembers } from '../../../../lint/src/catal
 import type { CatalogueRow, PresetName } from '../../../../lint/src/catalogue.ts';
 import { ruleFoldersWithRow } from '../../../../lint/src/catalogue/generate.ts';
 import { ALL_ROWS as LEGACY_ROWS } from '../../../../lint/src/catalogue/rows.ts';
+import { compatTable } from '../../../../lint/src/compat/table.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../../..');
 const RULES_DIR = path.join(REPO_ROOT, 'packages/lint/src/rules');
@@ -29,11 +30,13 @@ describe('[catalogue-define-row][DL-427] a rule folder holds a typed row and the
     ]);
   });
 
-  it('[CDR-16] the catalogue lists the legacy rows in their order, then the rule-folder rows in folder-name order, and messagesOf, presets and the docs table read the legacy rows unchanged', () => {
+  it('[CDR-16] the catalogue lists the legacy rows in their order, then the rule-folder rows in folder-name order, then the compat rows in table order, and messagesOf, presets and the docs table read the legacy rows unchanged', () => {
     const folderNames = ruleFoldersWithRow(RULES_DIR);
+    const compatIDs = compatTable().map((piece) => piece.ruleId);
     expect(CATALOGUE.map((row) => row.id)).toStrictEqual([
       ...LEGACY_ROWS.map((row) => row.id),
       ...folderNames,
+      ...compatIDs,
     ]);
     for (const legacy of LEGACY_ROWS) {
       const expected = Object.fromEntries(
@@ -51,7 +54,11 @@ describe('[catalogue-define-row][DL-427] a rule folder holds a typed row and the
       const folderMembers = CATALOGUE.filter(
         (row) => folderNames.includes(row.id) && inPreset(row),
       ).map((row) => row.id);
-      expect(presetMembers(preset), preset).toStrictEqual([...legacyMembers, ...folderMembers]);
+      expect(presetMembers(preset), preset).toStrictEqual([
+        ...legacyMembers,
+        ...folderMembers,
+        ...(preset === 'migrate-from-effect' ? compatIDs : []),
+      ]);
     }
     const page = sourceOf('docs/rules/lint-rules.md');
     for (const row of LEGACY_ROWS.filter((candidate) => candidate.status === 'built')) {
