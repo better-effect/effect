@@ -49,8 +49,12 @@ export interface CiJob {
   readonly steps: readonly CiStep[];
 }
 
-export interface CiRunsPort {
+export interface CiRunReads {
   readonly runsOf: (sha: string) => Op<readonly CiRun[], TrackerError>;
   readonly jobsOf: (runId: number) => Op<readonly CiJob[], TrackerError>;
   readonly jobLog: (jobId: number) => Op<string, TrackerError>;
+}
+
+export interface CiRunsPort extends CiRunReads {
+  readonly must?: CiRunReads;
 }
