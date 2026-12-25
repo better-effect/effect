@@ -119,6 +119,7 @@ export interface FinishDeps extends Omit<
   readonly generators?: readonly GeneratorConfig[];
   readonly later: (key: string, work: Op<void, StateError>) => void;
   readonly detachTail?: boolean;
+  readonly lateScratches?: boolean;
   readonly faults?: FaultsConfig;
   readonly hostWatch?: HostWatch;
   readonly usageUnknown: Set<string>;

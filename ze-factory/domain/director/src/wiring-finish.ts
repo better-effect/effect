@@ -138,6 +138,7 @@ export function finishDepsOf(
     },
     ...(c.plan.config.faults === undefined ? {} : { faults: c.plan.config.faults }),
     detachTail: c.plan.config.finishTail?.detach ?? DEFAULT_FINISH_TAIL.detach,
+    lateScratches: c.plan.config.finishTail?.scratches ?? false,
     usageUnknown: c.memory.usageUnknown,
     stopping: () => c.memory.signal.kind !== 'none',
     pricesChecked: c.plan.pricesChecked,

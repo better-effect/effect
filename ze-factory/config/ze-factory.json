@@ -154,7 +154,7 @@
   "warmStart": { "enabled": true, "harnesses": ["claude", "grok"] },
   "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true },
   "claimWalk": { "freshReads": 40 },
-  "finishTail": { "detach": true },
+  "finishTail": { "detach": true, "scratches": true },
   "faults": {
     "retryWaitsSeconds": [2, 10, 30],
     "requeues": 3,

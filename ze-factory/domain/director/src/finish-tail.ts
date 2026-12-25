@@ -46,17 +46,21 @@ export interface TailEnd {
   readonly recovered: boolean;
 }
 
+type LateEnds = Op<readonly WorktreeEnd[], StateError>;
+
 interface LiveTail {
   readonly at: TailAt;
   readonly held: Held;
   readonly endedAt: number;
-  readonly body: (usage: Usage) => string;
+  readonly body: (ends: readonly WorktreeEnd[]) => (usage: Usage) => string;
+  readonly late: LateEnds | undefined;
   readonly record: TailRecord;
 }
 
 interface CloseFacts {
   readonly check: string;
   readonly ends: readonly WorktreeEnd[];
+  readonly late?: LateEnds | undefined;
 }
 
 export function tailKey(runID: string): string {
@@ -128,12 +132,28 @@ export function closeTail(d: PostDeps, end: TailEnd): Op<void> {
   });
 }
 
+interface LateStep {
+  readonly ends: readonly WorktreeEnd[];
+  readonly steps: Readonly<Record<string, number>>;
+}
+
+function lateEndsOf(d: PostDeps, t: LiveTail): Op<LateStep | undefined> {
+  return op('finish-tail-scratches')(async (ctx) => {
+    if (t.late === undefined) return { ends: [], steps: {} };
+    const done = await ctx.use(stepped(d, t.at, 'scratches', t.late));
+    if (done.kind === 'aborted') return undefined;
+    return { ends: done.kind === 'ok' ? done.value : [], steps: { scratchesMs: done.ms } };
+  });
+}
+
 function liveTail(d: PostDeps, t: LiveTail): Op<void, StateError> {
   return op<{ errors: StateError }>('finish-tail')(async (ctx) => {
     const startedAt = d.clock.now();
     const { at, record } = t;
     const pending = await ctx.use(stepped(d, at, 'check', d.files.exists(at.runDir, TAIL_FILE)));
     if (pending.kind !== 'ok' || !pending.value) return;
+    const late = await ctx.use(lateEndsOf(d, t));
+    if (late === undefined) return;
     const usageOp = usageOfEnding(d, t.held, { made: record.made, endedAt: t.endedAt });
     const read = await ctx.use(stepped(d, at, 'usage', usageOp));
     if (read.kind === 'aborted') return;
@@ -144,14 +164,18 @@ function liveTail(d: PostDeps, t: LiveTail): Op<void, StateError> {
       made: record.made,
       noWrite: record.noWrite,
       endedAt: t.endedAt,
-      body: t.body,
+      body: t.body(late.ends),
       usage,
     };
     const posted = await ctx.use(stepped(d, at, 'post', postBody(d, input)));
     if (posted.kind !== 'ok') return;
     const outcome = posted.value;
     if (outcome !== 'kept') tracePostedEvent(d, at.slot, at.runId);
-    const steps = { usageMs: read.ms, postMs: posted.ms };
+    const steps = {
+      ...late.steps,
+      usageMs: read.ms,
+      postMs: posted.ms,
+    };
     const facts = record.facts;
     await ctx.use(
       closeTail(d, { at, facts, usage, startedAt, steps, posted: outcome, recovered: false }),
@@ -161,7 +185,7 @@ function liveTail(d: PostDeps, t: LiveTail): Op<void, StateError> {
 
 function writeTail(d: PostDeps, t: LiveTail): Op<void, StateError> {
   return op<{ errors: StateError }>('finish-tail-write')(async (ctx) => {
-    const text = t.body(provisionalUsage(d.pricesChecked, t.record.made));
+    const text = t.body([])(provisionalUsage(d.pricesChecked, t.record.made));
     await ctx.use(d.files.write(t.at.runDir, TRACE_PENDING_FILE, text));
     await ctx.use(d.files.write(t.at.runDir, TAIL_FILE, tailText(t.record)));
   });
@@ -178,8 +202,10 @@ function detach(c: CloseInput, held: Held, input: CloseFacts): Op<boolean> {
       noWrite: c.ending.noWrite,
       facts: endedFactsOf(c, held, endedAt),
     };
-    const body = traceTextOf(c, held, { ...input, endedAt });
-    const tail: LiveTail = { at, held, endedAt, body, record };
+    const { check, ends, late } = input;
+    const body = (more: readonly WorktreeEnd[]) =>
+      traceTextOf(c, held, { check, ends: [...ends, ...more], endedAt });
+    const tail: LiveTail = { at, held, endedAt, body, late, record };
     const written = await ctx.use(settle(writeTail(d, tail)));
     if (written.kind !== 'ok') {
       const why = messageOf(written).slice(0, WHY_MAX);
@@ -209,6 +235,8 @@ export function traceStep(
 ): Op<Usage | undefined, StateError> {
   return op<{ errors: StateError }>('finish-trace-step')(async (ctx) => {
     if (detaches(c, held) && (await ctx.use(detach(c, held, input)))) return undefined;
-    return ctx.use(postTrace(c, held, input));
+    const { check, ends, late } = input;
+    const more = late === undefined ? [] : await ctx.use(late);
+    return ctx.use(postTrace(c, held, { check, ends: [...ends, ...more] }));
   });
 }
