@@ -34,7 +34,7 @@ describe('core/ids', () => {
   it('[IDS-04] cryptoIds fills all bytes with new random values, also above the platform quota', () => {
     const first = cryptoIds.randomBytes(70_000);
     const second = cryptoIds.randomBytes(70_000);
-    expect(second.subarray(0, 16)).not.toEqual(first.subarray(0, 16));
-    expect(second.subarray(-16)).not.toEqual(first.subarray(-16));
+    expect([...second.subarray(0, 16)]).not.toStrictEqual([...first.subarray(0, 16)]);
+    expect([...second.subarray(-16)]).not.toStrictEqual([...first.subarray(-16)]);
   });
 });
