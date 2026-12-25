@@ -28,7 +28,7 @@ const RUNTIME_REWRITE =
   '`ManagedRuntime.unknownMember` has no automatic migration. Fix: Rewrite it by hand: build one module-level `wire(map)` and run each op with `run(op, deps)` over the deps it builds (DL-221); see `#runtime-lazy`';
 
 const GENERAL_REWRITE =
-  '`TestClock.unknownMember` has no automatic migration. Fix: Rewrite `TestClock.unknownMember` by hand; see `#not-yet-covered`';
+  '`TestClock.unknownMember` has no automatic migration. Fix: Rewrite `TestClock.unknownMember` by hand with the replacement of `TestClock`: fakeClock passed to run(op, deps, { clock }); see `#not-yet-covered`';
 
 function importMessages(source: string): readonly string[] {
   return reportedDiagnostics('migrate-imports', migrateImportsRule, source, 'src/runtime.js').map(
@@ -69,7 +69,7 @@ describe('the ManagedRuntime module fate', () => {
     expect(importMessages(MAPPED_RUNTIME_MEMBER)).toStrictEqual([]);
   });
 
-  it('[MF-06] [regression] an unmapped member of a module without a fate keeps the general hand rewrite', () => {
+  it('[MF-06] an unmapped member of a module with an entry and no fate is told the text of that entry', () => {
     expect(importMessages(UNMAPPED_TEST_CLOCK_MEMBER)).toStrictEqual([GENERAL_REWRITE]);
   });
 });
