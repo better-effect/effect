@@ -7,6 +7,8 @@ export const noRaceWithSleepRule: YagniRule = Object.freeze(
     name: 'no-race-with-sleep',
     meta: { type: 'suggestion', schema: [], messages: {} },
     defaultOptions: [],
-    createOnce: () => notImplemented(),
+    createOnce() {
+      return notImplemented();
+    },
   }),
 );
