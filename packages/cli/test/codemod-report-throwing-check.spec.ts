@@ -12,6 +12,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { isNumberMap, isRecord } from './support/json-read.ts';
 import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
@@ -27,12 +28,6 @@ interface ReportJSON {
   readonly summary: { readonly semantics: Readonly<Record<string, number>> };
   readonly files: readonly { readonly file: string; readonly sites: readonly ReportSite[] }[];
 }
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null;
-
-const isCounts = (value: unknown): value is Readonly<Record<string, number>> =>
-  isRecord(value) && Object.values(value).every((item: unknown) => typeof item === 'number');
 
 const isSite = (value: unknown): value is ReportSite =>
   isRecord(value) &&
@@ -56,7 +51,7 @@ function reportJSONOf(text: string): ReportJSON {
   const files = isRecord(parsed) ? parsed['files'] : undefined;
   if (
     !isRecord(summary) ||
-    !isCounts(summary['semantics']) ||
+    !isNumberMap(summary['semantics']) ||
     !Array.isArray(files) ||
     !files.every(isFileEntry)
   ) {

@@ -6,6 +6,7 @@ import { transactionTemplate } from '../../src/templates/transaction.ts';
 import { FAKES, KYSELY_SHAPE } from './templates-transaction-fakes.ts';
 import { KIT } from './templates-transaction-kit.ts';
 import type { TransactionLibrary } from '../../src/templates/transaction.ts';
+import { isRecord } from './json-read.ts';
 import { linkWorkspace, makeProject, PACKAGES_DIR, readFileText, realPorts } from './project.ts';
 import { PACKAGES_STYLE, tscPath } from './templates-sql-cases.ts';
 import { PROBE } from './templates-transaction-probe.ts';
@@ -132,9 +133,6 @@ interface Fixture {
   readonly synchronous: Checked;
   readonly played: Readonly<Record<string, unknown>>;
 }
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const isPlayed = (value: unknown): value is Played =>
   isRecord(value) && Array.isArray(value['log']) && typeof value['kind'] === 'string';

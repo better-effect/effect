@@ -26,6 +26,7 @@ export type LaneTurn<S> =
 
 export interface WriteLane {
   readonly enter: <S>(call: LaneCall<S>) => Op<LaneTurn<S>>;
+  readonly room: (creates: number, now: number) => number;
   readonly hold: (now: number, namedMs: number | undefined) => number;
   readonly passed: (now: number) => void;
   readonly report: (now: number) => WriteLaneReport;
@@ -157,6 +158,11 @@ export function writeLane(config: LaneConfig): WriteLane {
   };
   return {
     enter: (call) => enterOf(lane, call),
+    room: (creates, now) => {
+      const waitMs = Math.max(lane.heldUntil, budgetAt(lane, creates, now)) - now;
+      if (waitMs > 0) lane.counts.refused += 1;
+      return Math.max(waitMs, 0);
+    },
     hold: (now, namedMs) => holdOf(lane, now, namedMs),
     passed: (now) => {
       if (now >= lane.heldUntil) lane.holds = 0;

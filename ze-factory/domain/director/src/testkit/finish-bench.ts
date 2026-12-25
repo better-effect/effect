@@ -87,6 +87,7 @@ export interface FinishSeed extends BenchSeed {
   readonly continued?: ContinueResult;
   readonly localGates?: LocalGatesConfig;
   readonly gateLanes?: GateRuntime['lanes'];
+  readonly lintParts?: GateRuntime['lintParts'];
   readonly questionsToQuorum?: boolean;
 }
 
@@ -178,6 +179,13 @@ function gitSeedOf(seed: FinishSeed): NonNullable<BenchSeed['git']> {
   };
 }
 
+function besideOf(seed: FinishSeed): Pick<GateRuntime, 'lanes' | 'lintParts'> {
+  return {
+    ...(seed.gateLanes === undefined ? {} : { lanes: seed.gateLanes }),
+    ...(seed.lintParts === undefined ? {} : { lintParts: seed.lintParts }),
+  };
+}
+
 export function finishBench(seed: FinishSeed = {}): FinishBench {
   const state: WorkState = seed.state ?? 'plan';
   const b = seedBench({
@@ -235,7 +243,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     passes: seed.passes ?? memoryPasses(),
     runner: () => valueOp(seed.runner),
     remoteWaitsMs: seed.remoteWaitsMs ?? [0, 0, 0],
-    ...(seed.gateLanes === undefined ? {} : { lanes: seed.gateLanes }),
+    ...besideOf(seed),
   };
   const running = new Set<string>();
   const deps: FinishDeps = {
