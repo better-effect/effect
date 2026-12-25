@@ -1,46 +1,34 @@
-import {
-  causeOf,
-  DEFAULT_CLOCK,
-  err,
-  ok,
-  panic,
-  scope,
-  settle,
-  settleSync,
-} from '@better-effect/core';
-import type { Clock, Err, Ok, Op, Result, RunContext } from '@better-effect/core';
+import { causeOf, err, ok, panic, scope, settle } from '@better-effect/core';
+import type { Err, Ok, Op, Result, RunContext } from '@better-effect/core';
+import { sharesInFlight, usableCapacity } from './memo-options.ts';
+import { persistAtCall, readStored, waitOrAbort, writeStored } from './memo-persist.ts';
+import type { MemoPersistOptions } from './memo-persist.ts';
 
 type Done<A, E> = Ok<A> | Err<E>;
 
 export const INVALID_MEMO_KEY_MESSAGE =
   'memo: a key must be a string, number, bigint, boolean, null or undefined; got ';
 
-export const INVALID_MEMO_IN_FLIGHT_MESSAGE = "memo: inFlight must be 'share' or 'separate', got ";
-
 /**
- * The number of entries that `memo` keeps when no `capacity` is given.
- *
+ * The number of keys that one `memo` keeps when `capacity` is not given.
  * @see https://better-effect.dev/api/cache/DEFAULT_MEMO_CAPACITY
  */
 export const DEFAULT_MEMO_CAPACITY = 1000;
 
 /**
- * The `inFlight` mode of `memo` when none is given: calls with the same key share one load.
- *
+ * The `inFlight` value of `memo` when none is given: callers of one key share one load.
  * @see https://better-effect.dev/api/cache/DEFAULT_MEMO_IN_FLIGHT
  */
 export const DEFAULT_MEMO_IN_FLIGHT = 'share';
 
 /**
- * A value that `memo` accepts as the key of an entry.
- *
+ * A value that can name one entry of a `memo`.
  * @see https://better-effect.dev/api/cache/MemoKey
  */
 export type MemoKey = string | number | bigint | boolean | null | undefined;
 
 /**
- * The key that `memo` uses when no `key` function is given: the first argument of the call.
- *
+ * The key type of a `memo` without a `key` function: the first argument of the factory.
  * @see https://better-effect.dev/api/cache/DefaultKey
  */
 export type DefaultKey<Args extends readonly unknown[]> = Args extends readonly []
@@ -48,27 +36,24 @@ export type DefaultKey<Args extends readonly unknown[]> = Args extends readonly 
   : Args[0];
 
 /**
- * A key parameter that can be left out when the key type includes `undefined`.
- *
+ * The argument list for a key, which is optional when the key can be `undefined`.
  * @see https://better-effect.dev/api/cache/KeyArg
  */
 export type KeyArg<K> = undefined extends K ? [key?: K] : [key: K];
 
 /**
- * The options of `memo` that do not depend on the arguments of the function.
- *
+ * The options of `memo` that do not depend on the arguments of the factory.
  * @see https://better-effect.dev/api/cache/BaseMemoOptions
  */
 export interface BaseMemoOptions<A, E, K extends MemoKey = MemoKey> {
   readonly ttl?: number | ((result: Result<A, E>, key: K) => number);
   readonly capacity?: number;
   readonly inFlight?: 'share' | 'separate';
-  readonly clock?: Clock;
+  readonly persist?: MemoPersistOptions<A, E>;
 }
 
 /**
- * The options of `memo`, with a `key` function when the function takes arguments.
- *
+ * The options of `memo`, which require `key` when the factory takes arguments.
  * @see https://better-effect.dev/api/cache/MemoOptions
  */
 export type MemoOptions<
@@ -82,8 +67,7 @@ export type MemoOptions<
     : { readonly key: (...args: Args) => K });
 
 /**
- * The function that `memo` returns: the same arguments, and an op with the same result types.
- *
+ * A memoized factory: the same arguments as the factory, and the same op type.
  * @see https://better-effect.dev/api/cache/Memoized
  */
 export type Memoized<Args extends readonly unknown[], A, E, R> = (...args: Args) => Op<A, E, R>;
@@ -113,26 +97,8 @@ interface Abandoned {
 
 interface Consulted<A, E> {
   readonly result?: Done<A, E>;
-  readonly reading: number;
   readonly ms: number;
   readonly settled: Result<A, E>;
-}
-
-function sharesInFlight(value: unknown): boolean {
-  if (value === undefined || value === DEFAULT_MEMO_IN_FLIGHT) return true;
-  if (value === 'separate') return false;
-  return panic(new TypeError(`${INVALID_MEMO_IN_FLIGHT_MESSAGE}${describeInFlight(value)}`));
-}
-
-function describeInFlight(value: unknown): string {
-  if (typeof value === 'string') return `'${value}'`;
-  if (typeof value === 'number') return String(value);
-  if (value === null) return 'null';
-  return typeof value;
-}
-
-function usableCapacity(capacity: number): boolean {
-  return capacity === Number.POSITIVE_INFINITY || (Number.isInteger(capacity) && capacity >= 1);
 }
 
 const IGNORE_STOP = (): void => undefined;
@@ -141,8 +107,15 @@ function isCancelled<A, E>(load: Load<A, E> | undefined): boolean {
   return load?.cancelled === true;
 }
 
-function readClock(clock: Clock): number {
-  return clock.monotonic?.() ?? clock.now();
+function clockNow(ctx: RunContext | undefined): number {
+  return ctx?.clock?.now() ?? Date.now();
+}
+
+function callerSignal<A, E>(
+  load: Load<A, E> | undefined,
+  ctx: RunContext | undefined,
+): AbortSignal | undefined {
+  return load === undefined ? ctx?.signal : undefined;
 }
 
 function deliver<A, E>(outcome: Result<A, E>): Done<A, E> {
@@ -173,8 +146,7 @@ function rejectedKind(key: unknown): string {
 }
 
 /**
- * Returns the function with a cache: a call with a stored key gets the stored result and does not load again.
- *
+ * Caches the outcomes of an op factory under the key that `key` makes from its arguments.
  * @see https://better-effect.dev/api/cache/memo
  */
 export function memo<Args extends readonly unknown[], A, E, R, K extends MemoKey>(
@@ -182,8 +154,7 @@ export function memo<Args extends readonly unknown[], A, E, R, K extends MemoKey
   options: BaseMemoOptions<NoInfer<A>, NoInfer<E>, K> & { readonly key: (...args: Args) => K },
 ): Memoized<Args, A, E, R>;
 /**
- * Returns the function with a cache: a call with a stored key gets the stored result and does not load again.
- *
+ * Caches the outcomes of an op factory with no argument or one key argument.
  * @see https://better-effect.dev/api/cache/memo
  */
 export function memo<Args extends readonly [] | readonly [key: MemoKey], A, E, R>(
@@ -205,7 +176,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
   }
   const share = sharesInFlight(options?.inFlight);
   const ttl = options?.ttl ?? Number.POSITIVE_INFINITY;
-  const clock = options?.clock ?? DEFAULT_CLOCK;
+  const persist = persistAtCall(options?.persist);
   const slots = new Map<MemoKey, Slot<A, E>>();
 
   const keyFor = (args: Args): MemoKey => {
@@ -263,33 +234,34 @@ export function memo<Args extends readonly unknown[], A, E, R>(
   };
 
   const consult = async (outcome: Result<A, E>, key: MemoKey): Promise<Consulted<A, E>> => {
-    if (outcome.kind !== 'ok' && outcome.kind !== 'failure') {
-      return { reading: 0, ms: 0, settled: outcome };
-    }
-    const read = settleSync(() => readClock(clock));
-    if (read.kind !== 'ok') return { reading: 0, ms: 0, settled: read };
-    const reading = read.value;
+    if (outcome.kind !== 'ok' && outcome.kind !== 'failure') return { ms: 0, settled: outcome };
     const result = deliver(outcome);
-    if (typeof ttl !== 'function') return { result, reading, ms: ttl, settled: outcome };
+    if (typeof ttl !== 'function') return { result, ms: ttl, settled: outcome };
     const asked = await settle<number, never, object>(
       async () => await Promise.resolve(ok(ttl(result, key))),
     )({});
     const verdict = asked.kind === 'ok' ? asked.value : asked;
     return verdict.kind === 'ok'
-      ? { result, reading, ms: verdict.value, settled: outcome }
-      : { result, reading, ms: 0, settled: verdict };
+      ? { result, ms: verdict.value, settled: outcome }
+      : { result, ms: 0, settled: verdict };
   };
 
   const finish = async (
     outcome: Result<A, E>,
     key: MemoKey,
     load: Load<A, E> | undefined,
+    ctx: RunContext | undefined,
   ): Promise<Result<A, E>> => {
     if (isCancelled(load)) return outcome;
     const current = load === undefined || slots.get(key) === load.slot;
-    const { result, reading, ms, settled } = await consult(outcome, key);
+    const now = clockNow(ctx);
+    const { result, ms, settled } = await consult(outcome, key);
     if (result !== undefined && ms > 0 && current) {
-      put(key, { kind: 'stored', result, expiresAt: reading + ms });
+      put(key, { kind: 'stored', result, expiresAt: now + ms });
+      if (persist !== undefined) {
+        const written = writeStored(persist, key, result, now, ms);
+        await waitOrAbort(written, callerSignal(load, ctx));
+      }
       return settled;
     }
     if (load !== undefined && current) slots.delete(key);
@@ -313,10 +285,11 @@ export function memo<Args extends readonly unknown[], A, E, R>(
   const lookup = (
     key: MemoKey,
     signal: AbortSignal | undefined,
+    ctx: RunContext | undefined,
   ): Promise<Done<A, E>> | undefined => {
     const found = slots.get(key);
     if (found?.kind === 'stored') {
-      if (found.expiresAt > readClock(clock)) {
+      if (found.expiresAt > clockNow(ctx)) {
         put(key, found);
         return Promise.resolve(found.result);
       }
@@ -324,6 +297,29 @@ export function memo<Args extends readonly unknown[], A, E, R>(
       return undefined;
     }
     return found !== undefined && share ? join(found, signal) : undefined;
+  };
+
+  const recall = async (
+    stored: MemoPersistOptions<A, E>,
+    key: MemoKey,
+    ctx: RunContext | undefined,
+    load: Load<A, E> | undefined,
+  ): Promise<Done<A, E> | undefined> => {
+    const left: { reason?: unknown } = {};
+    if (load !== undefined) {
+      load.stop = (reason): void => {
+        left.reason = reason;
+      };
+    }
+    const reading = readStored(stored, key, clockNow(ctx));
+    const found = await waitOrAbort(reading, callerSignal(load, ctx));
+    if (isCancelled(load)) return panic(left.reason);
+    if (found === undefined) return undefined;
+    if (load === undefined || slots.get(key) === load.slot) {
+      const expiresAt = found.expiresAt ?? Number.POSITIVE_INFINITY;
+      put(key, { kind: 'stored', result: found.result, expiresAt });
+    }
+    return found.result;
   };
 
   const runShared = async (
@@ -356,8 +352,12 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     const load: Load<A, E> = { key, stop: IGNORE_STOP, waiters: 0, cancelled: false };
     const settled = (async (): Promise<Done<A, E>> => {
       await Promise.resolve();
+      if (persist !== undefined) {
+        const hit = await recall(persist, key, ctx, load);
+        if (hit !== undefined) return hit;
+      }
       const outcome = await runShared(load, args, deps, ctx);
-      return deliver(await finish(outcome, key, load));
+      return deliver(await finish(outcome, key, load, ctx));
     })();
     const pending: PendingSlot<A, E> = { kind: 'pending', load, settled };
     load.slot = pending;
@@ -371,8 +371,12 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     deps: R,
     ctx: RunContext | undefined,
   ): Promise<Done<A, E>> => {
+    if (persist !== undefined) {
+      const hit = await recall(persist, key, ctx, undefined);
+      if (hit !== undefined) return hit;
+    }
     const outcome = await execute(args, deps, ctx);
-    return deliver(await finish(outcome, key, undefined));
+    return deliver(await finish(outcome, key, undefined, ctx));
   };
 
   return (...args: Args): Op<A, E, R> =>
@@ -380,7 +384,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
       const signal = ctx?.signal;
       if (signal?.aborted === true) return panic(signal.reason);
       const key = keyFor(args);
-      const hit = lookup(key, signal);
+      const hit = lookup(key, signal, ctx);
       if (hit !== undefined) return await hit;
       return share ? await startShared(key, args, deps, ctx) : await runAlone(key, args, deps, ctx);
     };

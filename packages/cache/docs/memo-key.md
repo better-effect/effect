@@ -1,6 +1,6 @@
 # MemoKey
 
-A value that `memo` accepts as the key of an entry.
+A value that can name one entry of a `memo`.
 
 ```dts
 export type MemoKey = string | number | bigint | boolean | null | undefined;
