@@ -1,9 +1,17 @@
 import { writeSync } from 'node:fs';
-import { availableParallelism, homedir, hostname, loadavg } from 'node:os';
+import { availableParallelism, homedir, hostname, loadavg, totalmem } from 'node:os';
 import path from 'node:path';
 import process, { argv, cwd, env, stderr, stdin, stdout } from 'node:process';
 import { mapError, orElse } from '@better-effect/core';
-import { causeOf, DEFAULT_CLOCK, op, panic, runMain, settleSync } from '@better-effect/kernel';
+import {
+  causeOf,
+  DEFAULT_CLOCK,
+  op,
+  panic,
+  runMain,
+  settle,
+  settleSync,
+} from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { otelEntry, telemetryReader } from '@better-effect/tools-otel-report';
 import { stepsOf } from '@better-effect/zf-director';
@@ -29,7 +37,13 @@ import {
   startOfPid,
   terminalPrompter,
 } from '@better-effect/zf-host-node';
-import { EXIT, HEAVY_LANES_FOLDER, homeOf } from '@better-effect/zf-model';
+import {
+  EXIT,
+  HANDOVER_VARIABLE,
+  HEAVY_LANES_FOLDER,
+  HOME_FILES,
+  homeOf,
+} from '@better-effect/zf-model';
 import { DEFAULT_SESSION_HOST, HARNESSES } from '@better-effect/zf-registry';
 import { slotsOf } from '@better-effect/zf-sessions';
 import { DEFAULT_PRICES, readPrices } from '@better-effect/zf-pricing';
@@ -56,7 +70,10 @@ import { reportLines } from './report-run.ts';
 import { restartOf } from './restart-kit.ts';
 import { supervisorEntry } from './supervisor-entry.ts';
 import { roleOf } from './supervisor.ts';
-import { baseRefOf, healer } from './supervisor-heal.ts';
+import { baseRefOf, healer, newHealState } from './supervisor-heal.ts';
+import type { HealState } from './supervisor-heal.ts';
+import { handoverOf, renewer, orphanWatch, settingsOf, ownEnv } from './supervisor-renew.ts';
+import type { Handover, OrphanWatch } from './supervisor-renew.ts';
 import { healOpenOf } from './supervisor-heal-open.ts';
 import {
   boardInputOf,
@@ -74,6 +91,7 @@ import {
   trackerInputOf,
 } from './main-wiring.ts';
 
+const MINUTE_MS = 60_000;
 const WORKER_PACKAGE = '@better-effect/tools-worker-report';
 
 function workerEntry(resolve: (specifier: string) => string): string {
@@ -82,6 +100,10 @@ function workerEntry(resolve: (specifier: string) => string): string {
 
 function coreLoad(): number {
   return (loadavg()[0] ?? 0) / availableParallelism();
+}
+
+function freeMemory(): number {
+  return process.availableMemory() / totalmem();
 }
 
 function isAlive(pid: number): boolean {
@@ -105,7 +127,11 @@ function endCommands(): void {
 
 const CONSOLE = Object.freeze(guardedConsole({ stdout, stderr }));
 
-function entryOf(): Op<number, ContributeExit> {
+function ownEntry(): readonly string[] {
+  return [process.execPath, ...process.execArgv, ...argv.slice(1, 2)];
+}
+
+function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
   return op<{ errors: ContributeExit }>('contribute-entry')(async (ctx) => {
     const base = env;
     const phase = phaseOne({ factories: HARNESSES, base, buildExec: execOf });
@@ -245,6 +271,7 @@ function entryOf(): Op<number, ContributeExit> {
       const machineBusy = loadGate({
         load: () => loadavg()[0] ?? 0,
         cores: availableParallelism(),
+        perCore: end.plan.config.heavyQueue.machineLoadPerCore,
         clock: DEFAULT_CLOCK,
       });
       try {
@@ -257,7 +284,14 @@ function entryOf(): Op<number, ContributeExit> {
               signals,
               watchFile,
               log,
-              host: { pid: process.pid, hostName: hostname(), userHome: homedir(), load: coreLoad },
+              host: {
+                pid: process.pid,
+                hostName: hostname(),
+                userHome: homedir(),
+                load: coreLoad,
+                cores: availableParallelism(),
+                freeMemory,
+              },
               env: base,
               harnesses: end.harnesses,
               reload: end.reload,
@@ -284,7 +318,9 @@ function entryOf(): Op<number, ContributeExit> {
               git,
               board: withLogin(
                 (repository, trustedLogins) =>
-                  pickBoardSource(boardInputOf(base, repository, trustedLogins, login)),
+                  pickBoardSource(
+                    boardInputOf(base, repository, trustedLogins, login, end.plan.config.tracker),
+                  ),
                 end.plan.login,
               ),
               token: login.token,
@@ -306,6 +342,11 @@ function entryOf(): Op<number, ContributeExit> {
         noteEnd((event, detail) => {
           log.event({ event, detail });
         }, ended);
+        orphan.note({
+          ...ended,
+          livedMs: DEFAULT_CLOCK.now() - startedAt,
+          start: end.plan.config.start,
+        });
         await ctx.use(log.flush());
         const summary = await ctx.use(
           finishLines({
@@ -392,11 +433,15 @@ function mainOptions(child = false): {
   };
 }
 
-function supervisorHeal(onBad: (sha: string | undefined) => void): ReturnType<typeof healer> {
+function supervisorHeal(
+  state: HealState,
+  onBad: (sha: string | undefined) => void,
+): ReturnType<typeof healer> {
   const exec = execOf(env);
   return healer({
     open: healOpenOf({ exec, env, cwd: cwd() }),
     install: (mainClone) => installClone(exec, mainClone, RESUME_INSTALL_MS),
+    state,
     onBad,
     baseRef: baseRefOf(argv.slice(2)),
     event: noteEvent,
@@ -404,32 +449,72 @@ function supervisorHeal(onBad: (sha: string | undefined) => void): ReturnType<ty
   });
 }
 
-if (roleOf(env, argv.slice(2)) === 'supervisor') {
+function supervisorOf(
+  handover: Handover | undefined,
+  launched: boolean,
+): Op<number, ContributeExit> {
+  const heal = handover?.heal ?? newHealState();
   const bad: { sha: string | undefined } = { sha: undefined };
-  runMain(
-    supervisorEntry({
-      args: argv.slice(2),
-      env,
-      target: process,
-      clock: DEFAULT_CLOCK,
-      beforeStart: supervisorHeal((sha) => {
-        bad.sha = sha;
-      }),
-      badCommit: () => bad.sha,
-      event: noteEvent,
-      afterEnd: loadCheck({
-        exec: execOf(env),
-        entry: [process.execPath, ...process.execArgv, ...argv.slice(1, 2)],
-        event: noteEvent,
-      }),
-      claimsLive: claimsLive({ state: OWN_FILES.state, now: DEFAULT_CLOCK.now }),
-      say: REPORT_LOG.warn,
+  const settings = settingsOf({ args: argv.slice(2), read: OWN_FILES.readText });
+  const exec = execOf(env);
+  const parent = process.ppid;
+  const home = homeOf(env, homedir());
+  return supervisorEntry({
+    args: argv.slice(2),
+    env: ownEnv(env),
+    target: process,
+    clock: DEFAULT_CLOCK,
+    beforeStart: supervisorHeal(heal, (sha) => {
+      bad.sha = sha;
     }),
-    mainOptions(),
-  );
+    badCommit: () => bad.sha,
+    event: noteEvent,
+    afterEnd: loadCheck({ exec, entry: ownEntry(), event: noteEvent }),
+    claimsLive: claimsLive({ state: OWN_FILES.state, now: DEFAULT_CLOCK.now }),
+    say: REPORT_LOG.warn,
+    ...(handover === undefined ? {} : { from: handover }),
+    renew: renewer({
+      env,
+      entry: ownEntry(),
+      exec,
+      settings,
+      heal,
+      event: noteEvent,
+      file: {
+        read: () => OWN_FILES.runs.read(home, HOME_FILES.handover),
+        write: (text) => OWN_FILES.runs.write(home, HOME_FILES.handover, text),
+      },
+      launched: () => launched && process.ppid === parent,
+    }),
+    stableMs: () =>
+      op('supervisor-stable')(
+        async (ctx) => (await ctx.use(settings())).healthyMinutes * MINUTE_MS,
+      ),
+  });
+}
+
+function childOf(): Op<number, ContributeExit> {
+  return op<{ errors: ContributeExit }>('contribute-child')(async (ctx) => {
+    const orphan = orphanWatch(() => process.ppid);
+    const done = await ctx.use(settle(entryOf(orphan)));
+    const last = orphan.end();
+    if (last !== undefined) {
+      const restart = restartOf(env) + 1;
+      noteEvent('runner-becomes-supervisor', { restart, code: last.code });
+      return ctx.use(supervisorOf({ restart, last, heal: newHealState() }, false));
+    }
+    if (done.kind === 'ok') return done.value;
+    return done.kind === 'failure' ? ctx.fail(done.error) : panic(causeOf(done));
+  });
+}
+
+if (roleOf(env, argv.slice(2)) === 'supervisor') {
+  const handover = handoverOf(env);
+  Reflect.deleteProperty(env, HANDOVER_VARIABLE);
+  runMain(supervisorOf(handover, handover !== undefined), mainOptions());
 } else {
   const child = roleOf(env, argv.slice(2)) === 'child';
   listenCrashes(process, noteEvent);
   if (child) ignoreHangups(process);
-  runMain(entryOf(), mainOptions(child));
+  runMain(child ? childOf() : entryOf(orphanWatch(() => process.ppid)), mainOptions(child));
 }

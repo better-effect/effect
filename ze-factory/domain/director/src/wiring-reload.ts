@@ -7,7 +7,7 @@ import type { DirectorConfig, GitError, Knowledge } from '@better-effect/zf-mode
 import { knowledgeOfPlan } from '@better-effect/zf-process-rules';
 import type { KnowledgeFiles } from '@better-effect/zf-process-rules';
 import type { WiringContext } from './loop-context.ts';
-import { changedKeys, startKeysIn } from './reload-kinds.ts';
+import { changedKeys, outOfPlaceKeysIn, startKeysIn } from './reload-kinds.ts';
 import type { ReloadPort, RulesRead } from './reload-types.ts';
 import type { Steps } from './steps.ts';
 
@@ -57,13 +57,13 @@ function configAt(
 function readRules(
   c: WiringContext,
   reload: ReloadPort,
-  input: { readonly sha: string; readonly paths: readonly string[] },
+  input: Parameters<NonNullable<Steps['readRules']>>[0],
 ): Op<RulesRead, GitError> {
   return op<{ errors: GitError }>('reload-read-rules')(async (ctx) => {
     const { config, problem } = await ctx.use(configAt(c, reload, input));
     if (config === undefined) return { kind: 'refused', problems: [problem] };
     const keys = changedKeys(c.plan.config, config);
-    const atStart = startKeysIn(keys);
+    const atStart = input.inPlace === true ? outOfPlaceKeysIn(keys) : startKeysIn(keys);
     if (atStart.length > 0) return { kind: 'restart', keys: atStart };
     const known = await ctx.use(
       tried(knowledgeOfPlan(filesAt(c, input.sha), { mainClone: c.plan.mainClone, config })),

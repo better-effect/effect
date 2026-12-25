@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { op, run } from '@better-effect/kernel';
+import { op, panic, run } from '@better-effect/kernel';
 import { DEFAULT_ROOM_POOL, serialLock, valueOp } from '@better-effect/zf-model';
 import type { RoomPoolConfig } from '@better-effect/zf-model';
 import type { GitPort, WorktreeAdd } from '@better-effect/zf-ports';
@@ -26,7 +26,7 @@ const GB = 1_000_000_000;
 const INSTALL = 'pnpm install --frozen-lockfile --prefer-offline';
 const ON: RoomPoolConfig = { ...DEFAULT_ROOM_POOL, size: 2, minFreeGb: 1 };
 const FILES = Object.fromEntries(
-  Array.from({ length: 500 }, (_, at) => poolRoomPathOf(ROOT, markAt(at - 100))).flatMap((room) => [
+  Array.from({ length: 900 }, (_, at) => poolRoomPathOf(ROOT, markAt(at - 100))).flatMap((room) => [
     [`${room}/.husky/_/pre-push`, 'hook'],
     [`${room}/node_modules/.modules.yaml`, 'modules'],
   ]),
@@ -43,6 +43,9 @@ function rigOf(
     readonly git?: Parameters<typeof fakeGit>[0];
     readonly codes?: Parameters<typeof scriptedExec>[0];
     readonly onCall?: () => void;
+    readonly load?: () => number;
+    readonly freeMemory?: () => number;
+    readonly spareLane?: () => boolean;
   } = {},
 ) {
   const clock = { now: START };
@@ -70,6 +73,9 @@ function rigOf(
     times: { stepMs: {}, attempts: 1 },
     freeBytes: () => valueOp(patch.free ?? 50 * GB),
     runDirOf: (mark) => `/main/runs/${mark}`,
+    ...(patch.load === undefined ? {} : { load: patch.load }),
+    ...(patch.freeMemory === undefined ? {} : { freeMemory: patch.freeMemory }),
+    ...(patch.spareLane === undefined ? {} : { spareLane: patch.spareLane }),
   };
   const memory = newPoolMemory();
   const pass = async (afterMs = SECOND): Promise<PoolReport> => {
@@ -136,7 +142,7 @@ function readyCount(memory: PoolMemory): number {
   return [...memory.entries.values()].filter((entry) => entry.status === 'ready').length;
 }
 
-describe('pool pass: unit tests generated from this BDD description: Given a pool config, a fake git, a scripted exec and a registry in memory, When the pool pass runs again and again while claims take rooms, Then it makes one room for each pass up to the size and never more, a claim takes a ready room and the next pass fills the pool again, a room behind main is refreshed in place, a failed prepare removes only its own room and waits longer each time, a low disk makes no room, rooms that are too old or over the size go, a room that a run owns is never touched, a restart finds the rooms again, a claim with no ready room gets none, and a reload of the rules and a restart keep the rooms (ZPP-01 to ZPP-17)', () => {
+describe('pool pass: unit tests generated from this BDD description: Given a pool config, a fake git, a scripted exec and a registry in memory, When the pool pass runs again and again while claims take rooms, Then it makes one room for each pass up to the size and never more, a claim takes a ready room and the next pass fills the pool again, a room behind main is refreshed in place, a failed prepare removes only its own room and waits longer each time, a low disk makes no room, rooms that are too old or over the size go, a room that a run owns is never touched, a restart finds the rooms again, a claim with no ready room gets none, a reload of the rules and a restart keep the rooms (ZPP-01 to ZPP-17), and with the key parallel one pass fills the pool with rooms made beside each other, the claims of the last ten minutes raise the size up to maxSize, a high load, little free memory or an unread load leaves one room at a time, and a failure or a low disk ends the pass (ZPP-18 to ZPP-22), and a prepare lane that a claim needs leaves one room at a time (ZPP-23), and the rooms are made beside each other again when the machine is calm again (ZPP-24)', () => {
   it('[ZPP-01] each pass makes one room until the pool has its size, and later passes make no room and run no command (valid)', async () => {
     const rig = rigOf();
     expect(await rig.pass()).toStrictEqual({ action: 'made', dropped: 0 });
@@ -370,5 +376,115 @@ describe('pool pass: unit tests generated from this BDD description: Given a poo
     expect(rig.exec.calls).toHaveLength(calls);
     expect(await claim(next, 12)).toMatchObject({ sha: MAIN });
     expect(await treesOf(rig.git)).toStrictEqual([`${ROOT}/red-12`]);
+  });
+
+  it('[ZPP-18] with parallel 3 one pass makes all the missing rooms, three of them beside each other, each with its own mark (valid)', async () => {
+    const seen: number[] = [];
+    const box: { memory: PoolMemory | undefined } = { memory: undefined };
+    const rig = rigOf({
+      config: { size: 5, parallel: 3 },
+      onCall: () => {
+        const entries = [...(box.memory?.entries.values() ?? [])];
+        seen.push(entries.filter((entry) => entry.status === 'busy').length);
+      },
+    });
+    box.memory = rig.memory;
+    expect(await rig.pass()).toStrictEqual({ action: 'made', dropped: 0 });
+    expect(readyCount(rig.memory)).toBe(5);
+    expect(await treesOf(rig.git)).toHaveLength(5);
+    expect(Math.max(...seen)).toBe(3);
+  });
+
+  it('[ZPP-19] the claims of the last ten minutes raise the number of rooms up to maxSize and it falls back later, and no maxSize keeps the size (valid, invalid)', async () => {
+    const rig = rigOf({ config: { size: 1, maxSize: 3, parallel: 4 } });
+    for (let issue = 1; issue < 6; issue += 1) await claim(rig, issue);
+    await rig.pass();
+    expect(rig.memory.entries.size).toBe(3);
+    await rig.pass(10 * MINUTE);
+    await claim(rig, 7);
+    await claim(rig, 8);
+    await rig.pass();
+    expect(rig.memory.entries.size).toBe(2);
+    const plain = rigOf({ config: { size: 1, parallel: 4 } });
+    for (let issue = 1; issue < 6; issue += 1) await claim(plain, issue);
+    await plain.pass();
+    expect(plain.memory.entries.size).toBe(1);
+  });
+
+  it('[ZPP-20] a load at the bound, little free memory and a load that cannot be read each leave one room at a time (invalid, exceptional)', async () => {
+    const broken = (): number => panic(new Error('no load'));
+    for (const patch of [
+      { load: () => 2 },
+      { load: () => 1, freeMemory: () => 0.05 },
+      { load: broken },
+    ]) {
+      const seen: number[] = [];
+      const box: { memory: PoolMemory | undefined } = { memory: undefined };
+      const rig = rigOf({
+        ...patch,
+        config: { size: 3, parallel: 3, loadPerCore: 2, minFreeMemoryPercent: 10 },
+        onCall: () => {
+          seen.push(box.memory?.entries.size ?? 0);
+        },
+      });
+      box.memory = rig.memory;
+      expect(await rig.pass()).toStrictEqual({ action: 'made', dropped: 0 });
+      expect(seen[0]).toBe(1);
+      expect(readyCount(rig.memory)).toBe(3);
+    }
+  });
+
+  it('[ZPP-21] a prepare that fails ends the pass, so the wait after a failure holds for every lane (invalid)', async () => {
+    const rig = rigOf({ config: { size: 6, parallel: 2 }, codes: { [INSTALL]: [1, 1, 1] } });
+    expect(await rig.pass()).toStrictEqual({ action: 'failed', dropped: 0 });
+    expect(rig.events('pool-failed')).toHaveLength(2);
+    expect(await rig.pass()).toStrictEqual({ action: 'none', dropped: 0 });
+  });
+
+  it('[ZPP-22] a disk that gets low during the pass ends it (exceptional)', async () => {
+    const rig = rigOf({ config: { size: 4, parallel: 2 } });
+    let reads = 0;
+    const freeBytes = (): ReturnType<PoolPorts['freeBytes']> => {
+      reads += 1;
+      return valueOp(reads === 1 ? 50 * GB : GB / 2);
+    };
+    const done = valueOf(await run(poolPass({ ...rig.ports, freeBytes }, rig.memory, START)));
+    expect(done).toStrictEqual({ action: 'held', dropped: 0 });
+    expect(rig.memory.entries.size).toBe(2);
+  });
+
+  async function busyCounts(
+    patch: Pick<NonNullable<Parameters<typeof rigOf>[0]>, 'load' | 'spareLane'>,
+  ) {
+    const seen: number[] = [];
+    const box: { memory: PoolMemory | undefined } = { memory: undefined };
+    const rig = rigOf({
+      ...patch,
+      config: { size: 4, parallel: 3, loadPerCore: 2 },
+      onCall: () => {
+        const entries = [...(box.memory?.entries.values() ?? [])];
+        seen.push(entries.filter((entry) => entry.status === 'busy').length);
+      },
+    });
+    box.memory = rig.memory;
+    expect(await rig.pass()).toStrictEqual({ action: 'made', dropped: 0 });
+    expect(readyCount(rig.memory)).toBe(4);
+    return seen;
+  }
+
+  it('[ZPP-23] while a claim waits for a prepare lane the pool makes one room at a time, and with a free lane three (valid, invalid)', async () => {
+    expect(Math.max(...(await busyCounts({ spareLane: () => false })))).toBe(1);
+    expect(Math.max(...(await busyCounts({ spareLane: () => true })))).toBe(3);
+  });
+
+  it('[ZPP-24] a load that is high only at the start of the pass slows the first room and not the rest (exceptional)', async () => {
+    let reads = 0;
+    const load = (): number => {
+      reads += 1;
+      return reads === 1 ? 5 : 1;
+    };
+    const seen = await busyCounts({ load });
+    expect(seen[0]).toBe(1);
+    expect(Math.max(...seen)).toBe(3);
   });
 });

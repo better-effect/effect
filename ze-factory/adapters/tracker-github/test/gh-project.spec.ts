@@ -1,12 +1,12 @@
 import { describe, expect, it } from '@rstest/core';
-import { DEPENDENCY_ROWS, projectOf } from '../src/gh-project.ts';
+import { DEPENDENCY_ROWS, EVENT_ROWS, projectOf } from '../src/gh-project.ts';
 import { requestOf } from '../src/gh-request.ts';
 
 function shown(filter: string | undefined, value: unknown): string | undefined {
   return projectOf(filter)?.(typeof value === 'string' ? value : JSON.stringify(value));
 }
 
-describe('the filters and the requests of the client in the process: unit tests generated from this BDD description: Given the jq filters and the arguments that the adapter gives to gh, When the client reads them, Then a path, a row filter and the blocker filter give the lines of gh, no filter keeps the body, a filter or an argument that the client does not know gives nothing so that gh does the call, and an odd body gives nothing', () => {
+describe('the filters and the requests of the client in the process: unit tests generated from this BDD description: Given the jq filters and the arguments that the adapter gives to gh, When the client reads them, Then a path, a row filter, the blocker filter and the event filter give the lines of gh, no filter keeps the body, a filter or an argument that the client does not know gives nothing so that gh does the call, and an odd body gives nothing', () => {
   it('[GHJ-01] a path gives the raw text, the number or the object on one line (valid)', () => {
     expect(shown('.login', { login: 'octo' })).toBe('octo\n');
     expect(shown('.permissions.push', { permissions: { push: true } })).toBe('true\n');
@@ -37,6 +37,15 @@ describe('the filters and the requests of the client in the process: unit tests 
     expect(shown('.[]', { a: 1 })).toBeUndefined();
     expect(shown('.a', 'not json')).toBeUndefined();
     expect(projectOf('.[] | select(.a)')).toBeUndefined();
+  });
+
+  it('[GHJ-06] the event filter keeps the id, the kind and the number, an event with no issue has the number null, and an odd row gives nothing (valid, invalid, exceptional)', () => {
+    const row = { id: 1, event: 'labeled', issue: { number: 5, body: 'long' }, actor: {} };
+    expect(shown(EVENT_ROWS, [row, { id: 2, event: 'x', issue: null }])).toBe(
+      '{"event":"labeled","id":1,"number":5}\n{"event":"x","id":2,"number":null}\n',
+    );
+    expect(shown(EVENT_ROWS, [7])).toBeUndefined();
+    expect(shown(EVENT_ROWS, { message: 'no list' })).toBeUndefined();
   });
 
   it('[GHJ-05] an argument that the client does not know gives no request (exceptional)', () => {

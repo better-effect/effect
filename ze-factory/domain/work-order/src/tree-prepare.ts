@@ -108,6 +108,7 @@ function adoptedTree(
         note: taken.made.note,
         resumed: undefined,
         skip: taken.fresh,
+        room: taken.made.room,
       }),
     );
   });
