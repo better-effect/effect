@@ -343,11 +343,11 @@ const typedValid: ValidCase[] = [
     code: LOAD_ANNOTATED,
   },
   {
-    name: '[explicit-return-type] idempotent: the annotated count is accepted',
+    name: '[explicit-return-type][regression] idempotent: the annotated count is accepted',
     code: COUNT_ANNOTATED,
   },
   {
-    name: '[explicit-return-type] idempotent: the annotated method is accepted',
+    name: '[explicit-return-type][regression] idempotent: the annotated method is accepted',
     code: METHOD_ANNOTATED,
   },
 ];
