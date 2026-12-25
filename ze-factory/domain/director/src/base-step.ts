@@ -7,7 +7,7 @@ import type { BaseStand } from '@better-effect/zf-worktrees';
 import { pageReadersOf, readersOf } from './base-follow.ts';
 import { standOnce } from './loop-base.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
-import { followsBase, noteSelfUpdate } from './self-update.ts';
+import { followsBase, noteSelfUpdate, selfUpdateCheckDue } from './self-update.ts';
 
 export const BASE_CHECK_MS = 600_000;
 const HOUR_MS = 3_600_000;
@@ -22,6 +22,7 @@ function baseHeld(context: LoopContext): boolean {
 
 function checkDue(context: LoopContext, memory: LoopMemory, now: number): boolean {
   if (memory.baseCheckAt === undefined || now - memory.baseCheckAt >= BASE_CHECK_MS) return true;
+  if (selfUpdateCheckDue(memory, memory.baseCheckAt, now)) return true;
   const state = context.cell.get();
   return baseHeld(context) && readersOf(state) === 0 && pageReadersOf(state) === 0;
 }

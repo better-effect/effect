@@ -19,6 +19,7 @@ import {
   SCRATCH_SUBFOLDER,
   runStandingOf,
   scratchRootOf,
+  worktreesRootOf,
 } from '@better-effect/zf-worktrees';
 import type { TidyNote } from '@better-effect/zf-worktrees';
 import { DONE } from './cli-types.ts';
@@ -96,7 +97,7 @@ export function cleanupMode(
         scratchFolder: settings.scratchFolder,
         earlierFolders: settings.earlierScratchFolders,
       }),
-      root: `${mainClone}/${settings.worktreesFolder}`,
+      root: worktreesRootOf(mainClone, settings.worktreesFolder),
       legacyRoot: path.join(commonDir, settings.scratchFolder),
       sinkOf: sinkFactoryOf(files, {
         runFolder: (runID) => runFolderOf(commonDir, settings.scratchFolder, runID),

@@ -145,7 +145,7 @@ function commitsOf(bench: FinishBench): number {
 }
 
 describe('generated files of a change: unit tests generated from this BDD description: Given a config with generators and a change of the worktree, When the director commits the change, Then it runs the generator of a changed source and stages the file that it wrote with the change (PGN-01), stages nothing more when the file did not change (PGN-02), runs nothing for a change that no generator reads, for a file that the package does not have and with no generators (PGN-03, PGN-04, PGN-05), commits and logs when a generator fails (PGN-06), and ends the run when git cannot be read after the generator (PGN-07), brings back the output of a failed generator, tells the model why and stages only the output of the good one (PGN-08, PGN-09), and ends the run when that output cannot be brought back (PGN-10), and makes no commit when the index holds a file that is no edit, no upkeep file and no output, when a file of it is no plain file, or when the head moved (PGN-11, PGN-12), and a gate that fails after a failed generator names both in its findings (PGN-13)', () => {
-  it('[PGN-01] a changed source gets its new report in the same commit, and only the listed output is staged (valid)', async () => {
+  it('[PGN-01] a changed source gets its new report in the same commit, only the listed output is staged, and the generator waits in the heavy queue as an upkeep job (valid)', async () => {
     const bench = await finished({
       status: [SOURCE],
       writes: [` M ${REPORT}`, '?? packages/kernel/temp/kernel.api.md'],
@@ -153,6 +153,7 @@ describe('generated files of a change: unit tests generated from this BDD descri
     });
     expect(commandsOf(bench).filter((words) => words === WRITE)).toHaveLength(1);
     expect(stagedOf(bench)).toStrictEqual([['packages/kernel/src/scope.ts'], [REPORT]]);
+    expect(bench.queued.map((job) => job.kind)).toStrictEqual(['upkeep']);
     expect(commitsOf(bench)).toBe(1);
     expect(bench.log.events.find((event) => event.event === 'generated')?.detail).toStrictEqual({
       files: [REPORT],
