@@ -25,6 +25,7 @@ export {
   DEFAULT_SIGNAL,
 } from '@better-effect/kernel';
 export { race, any } from './race-any.ts';
+export type { RaceOptions } from './race-any.ts';
 export { op } from '@better-effect/kernel';
 export { idempotent } from './idempotent.ts';
 export type { Idempotent } from './idempotent.ts';

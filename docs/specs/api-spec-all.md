@@ -1419,7 +1419,7 @@ app.get<{ Params: { id: string } }>('/users/:id',
 
 ```ts
 // 2. Decoded input with valibot; ParseError mapped.
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 app.put('/users/:id', opRoute((_req, _reply, input) => rename(input.params.id, input.body.name), {
   input: { params: z.object({ id: z.pipe(z.string(), z.transform(Number)) }), body: z.object({ name: z.string() }) },
   deps,
@@ -1649,7 +1649,7 @@ app.get('/users/:id', opRoute((c) => getUser(c.req.param('id')!), {
 
 ```ts
 // 2. Decoded input: ParseError must be mapped, issue paths start with the slot.
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 const Params = z.object({ id: z.pipe(z.string(), z.transform(Number)) });
 const Body = z.object({ name: z.string() });
 
@@ -3498,7 +3498,7 @@ Server side: oRPC's own `ORPCError` codes are the wire vocabulary; better-effect
 // 1. Contract and server: each procedure is an op; failures by tag.
 import { oc } from '@orpc/contract';
 import { implement } from '@orpc/server';
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 import { opHandler } from '@better-effect/adapter-orpc';
 
 export const contract = {
@@ -7596,17 +7596,26 @@ export declare function allSettled<A, E, R>(
   options?: AllOptions,
 ): Op<Result<A, E>[], never, R>;
 
+export interface RaceOptions {
+  readonly startLazily?: boolean;
+}
+
 /**
  * First to settle wins, success or typed failure, like `Promise.race` (decided 30 Nov, DL-59:
  * `race` keeps the JavaScript meaning and `any` is exported next to it). The losers are
- * aborted and awaited before `race` ends. Ops are started in order; once the race is
- * decided, ops not yet started never start. An empty input is a defect (`RangeError`).
+ * aborted and awaited before `race` ends. Ops are started in order, an array in one
+ * synchronous pass; a race that the caller aborts during the start pass starts no further
+ * op. An empty input is a defect (`RangeError`).
  * Effect's `race` waits for the first success: the migration writes `any` for it (DL-56).
  */
 export declare function race<const T extends readonly AnyOp[]>(
   ops: T,
+  options?: RaceOptions,
 ): Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>;
-export declare function race<A, E, R>(ops: Iterable<Op<A, E, R>>): Op<A, E, R>;
+export declare function race<A, E, R>(
+  ops: Iterable<Op<A, E, R>>,
+  options?: RaceOptions,
+): Op<A, E, R>;
 
 /**
  * First success wins, like `Promise.any`; a typed failure does not end the race. The losers
@@ -7938,7 +7947,7 @@ Words used below: an op **ends** `ok`, in a **typed failure**, in a **defect**, 
 
 ### `race`, `any`, `timeout`
 
-- **S-core-42** **`race`: first to settle.** The first op to end, with a value or a typed failure, decides the result. The other started ops are aborted at that moment (a loser blocked in a wait is aborted before it can take anything from it) and have ended before `race` settles; ops not yet started never start. If the caller is aborted while ops are being started, every started op is aborted and `race` ends `aborted`.
+- **S-core-42** **`race`: first to settle.** The first op to end, with a value or a typed failure, decides the result. The other started ops are aborted at that moment (a loser blocked in a wait is aborted before it can take anything from it) and have ended before `race` settles. With `{ startLazily: true }` a later op does not start while an earlier one is about to end (best effort). If the caller is aborted while ops are being started, every started op is aborted and `race` ends `aborted`.
   - Decided: DL-59 (30 Nov): `race` keeps the JavaScript meaning, first to settle (DV-11 closed; was ⚑ D-04 / Q-C08-03).
   - Tested by: B-Effect-coreconc01-{02, 29–33}.
   - Re-based in the behaviour final pass (29 Nov; written for another assumed answer, ledger `rebasedFrom` / `rebaseReason`): B-Effect-coreconc01-29.
@@ -8157,7 +8166,7 @@ import { NamedError, TimeoutLimitError, op, run, airlock, recover, orElse, map, 
 import type { Clock } from "@better-effect/core";
 import { decode } from "@better-effect/schema";
 import { withSpan } from "@better-effect/opentelemetry";
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 ```
 
 ```ts
@@ -8750,7 +8759,7 @@ Dropped proposal: `explicit-concurrency` (asked every `all` call to state `concu
 
 | Rule | Tier | Severity | Needs | Fix | Flags | Why (cites) | Fix text |
 |---|---|---|---|---|---|---|---|
-| `@better-effect/no-suspicious-duration` | 1 | warn | syntax | suggestion | A numeric literal below `minMs` (default 50, but not 0) given to a millisecond parameter: `sleep`, `timeout`, `delay`, `maxDelay`, `base`, `ttl`, `window`, `idleTtl`, `maxWait`, `exponential({ base })`. | Durations are millisecond numbers only (D-21). `timeout(op, 30)` is almost always "30 seconds" written by someone used to a duration type. (D-21, S-core-44, S-schedule-04) | Rewrite as `30_000` (suggestion). |
+| `@better-effect/no-suspicious-duration` | 1 | warn | syntax | suggestion | A numeric literal below `minimum` (default 50, but not 0) given to a millisecond parameter: `sleep`, `timeout`, `delay`, `maxDelay`, `base`, `ttl`, `window`, `idleTtl`, `maxWait`, `exponential({ base })`. | Durations are millisecond numbers only (D-21). `timeout(op, 30)` is almost always "30 seconds" written by someone used to a duration type. (D-21, S-core-44, S-schedule-04) | Rewrite as `30_000` (suggestion). |
 
 #### Wiring and dependencies
 
@@ -8893,7 +8902,7 @@ The upstream tooling rows that point here, from the ledgers: `packages/tools/doc
 3. `no-ambient-clock` is noisy in code that is not an op body. The rule only looks inside bodies that are the callback of `op(...)`. Source type: our analysis. Question: also flag helpers called from ops?
 4. Rules cannot see through dynamic calls (an op stored in a map, a `use` passed as a callback). Treat the plugin as a net, not a proof. Source type: AST limits.
 5. `no-throw-in-op` and `no-instanceof-failure` both look at `NamedError` subclasses; with `syntax-subset` they see classes imported from the same file or package only. Source type: our analysis.
-6. Duration literals under 50 ms are legitimate in tests (`sleep(10)` under `fakeClock`). Suggest `minMs: 0` for test files. Source type: S-test-10.
+6. Duration literals under 50 ms are legitimate in tests (`sleep(10)` under `fakeClock`). Suggest `minimum: 0` for test files. Source type: S-test-10.
 7. The rule count is a cost: every rule needs docs, a test file and a place in "Tooling". Tier 2 should earn its place from the pilot's findings. Source type: our analysis (D-37 rationale).
 
 ## Use these instead
@@ -11047,7 +11056,7 @@ All six snippets are compiled by `tsc` against real valibot 1.5.0 and `@valibot/
 import { NamedError, op, run, asResult, recover, all } from "@better-effect/core";
 import { decode, formatIssues, jsonSchema, ParseError } from "@better-effect/schema";
 import { withSpan } from "@better-effect/opentelemetry";
-import * as z from "zod/mini";
+import { z } from "zod/mini";
 import { toStandardJsonSchema } from "@valibot/to-json-schema";
 ```
 

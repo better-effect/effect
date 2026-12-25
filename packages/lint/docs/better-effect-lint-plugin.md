@@ -1,6 +1,6 @@
 # BetterEffectLintPlugin
 
-No summary yet.
+The shape of the lint plugin, with its rules and preset configs.
 
 ```dts
 export interface BetterEffectLintPlugin {

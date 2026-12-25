@@ -22,6 +22,7 @@ import {
   sourceTreeOf,
 } from './generate-failures.ts';
 import type { SourceTree } from './generate-failures.ts';
+import { runsWithoutMainText } from './generate-main-text.ts';
 import { changedBy, passed } from './proposal-upkeep.ts';
 import type { UpkeepInput } from './proposal-upkeep.ts';
 
@@ -326,13 +327,15 @@ export function regenerated(
   return op<{ errors: StateError }>('regenerated')(async (inner) => {
     const { d } = a;
     const { path, fresh = false } = input;
-    const runs = await inner.use(runsOf(a, input));
-    if (runs.length === 0) return { kind: 'done', written: [], notes: [] };
+    const wanted = await inner.use(runsOf(a, input));
+    const kept = await inner.use(runsWithoutMainText(a, held, { path, runs: wanted }));
+    const { runs } = kept;
+    if (runs.length === 0) return { kind: 'done', written: [], notes: kept.notes };
     const status = await inner.use(attempt(d.git.status(path)));
     if (status.kind !== 'ok') return FAILED;
     const source = await inner.use(sourcesFor(a, input, runs));
     const written: string[] = [];
-    const notes: string[] = [];
+    const notes = [...kept.notes];
     for (const [at, run] of runs.entries()) {
       if (d.stopped(held.slot.slot)) break;
       const place = { path, run, later: runs.slice(at).map((each) => each.writes), source };
