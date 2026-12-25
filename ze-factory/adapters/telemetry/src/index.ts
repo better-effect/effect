@@ -119,3 +119,5 @@ export {
   windowOf,
 } from './director-reader.ts';
 export type { TelemetryInput } from './director-reader.ts';
+export { LOCAL_COLLECTOR, sendOtlp, tracesURLOf } from './otlp-send.ts';
+export type { OtlpPost, OtlpTarget } from './otlp-send.ts';

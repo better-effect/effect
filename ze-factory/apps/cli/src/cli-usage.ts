@@ -13,6 +13,7 @@ export const USAGE: string = Object.freeze(
     '  --check-core                 check the herdr-core contract and print each method or field that is missing',
     '  --report [--since <hours>]   print what each run and the director did in the last hours (default 24), and the tables of the runs that ended; start nothing, take no lock',
     '                               --since also takes 15m, 6h or 2d; --from <UTC time> [--to <UTC time>] names a window; --json prints one JSON document',
+    '                               --otlp sends the spans of the window to the collector of this machine (127.0.0.1:4318); --otlp-file <path> writes them to a new file; both print one line and no report',
     '  --cleanup [--apply]          list the worktrees of the director that the cleanup would remove and those it keeps, with the reason; with --apply remove the ones that are owned, ended, clean and pushed (needs no running director)',
     '  --login <harness>            print the login command of a harness in its profile home (see the config key profiles); it logs in nowhere itself',
     '  --first <n,n>                work the listed items first',
