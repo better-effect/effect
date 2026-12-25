@@ -35,6 +35,19 @@ function duringWait(bench: Bench, then: () => void): Bench {
   return { ...bench, deps: { ...bench.deps, wait } };
 }
 
+function inWaits(
+  seeded: Bench,
+  steps: readonly (() => void)[],
+): { readonly bench: Bench; readonly waits: () => number } {
+  let count = 0;
+  const wait = (): number => {
+    steps[count]?.();
+    count += 1;
+    return 0;
+  };
+  return { bench: { ...seeded, deps: { ...seeded.deps, wait } }, waits: () => count };
+}
+
 function countOf(bench: Bench, method: string): number {
   return bench.tracker.calls.filter((call) => call.method === method).length;
 }
@@ -43,14 +56,14 @@ function swapBench(): Bench {
   return seedBench(reviewSeed(SWAP_RESULT));
 }
 
-describe('the check after a retry wait: unit tests generated from this BDD description: Given a write that failed and waits for its next try, When the wait ends, Then the owner is read again for each failure class (RAW-01 to RAW-04), and a swap reads the stage labels again: it goes on when the source label is there (RAW-05), it is done when the first try landed (RAW-06), it stops with no second write when the source label is gone (RAW-07), it stops when the labels cannot be read (RAW-08), and it adds only the target label when no stage label is left, because the tracker removes and adds in two calls (RAW-09 and RAW-10)', () => {
+describe('the check after a retry wait', () => {
   const classes: readonly (readonly [string, FailureClass])[] = [
     ['RAW-01', 'rate-limited'],
     ['RAW-02', 'outage'],
     ['RAW-03', 'ambiguous-write'],
   ];
   for (const [id, cls] of classes) {
-    it(`[${id}] a run that takes the item in the wait after ${cls} ends the effect ownership-lost with one write (exceptional)`, async () => {
+    it(`[${id}] [regression] a run that takes the item in the wait after ${cls} ends the effect ownership-lost with one write (exceptional)`, async () => {
       const seeded = seedBench({ state: 'plan', effects: [note] });
       const bench = duringWait(seeded, () => {
         otherClaims(seeded);
@@ -76,7 +89,7 @@ describe('the check after a retry wait: unit tests generated from this BDD descr
     expect(bench.tracker.labelsOf(ISSUE)).toStrictEqual(['stage:green']);
   });
 
-  it('[RAW-06] a swap that landed before an outage of the read after it is done with one write (exceptional)', async () => {
+  it('[RAW-06] [regression] a swap that landed before an outage of the read after it is done with one write (exceptional)', async () => {
     const bench = duringWait(swapBench(), () => undefined);
     bench.tracker.failNext('swapLabel', 'outage', { applied: true });
     expect(await runBench(bench, BODIES)).toMatchObject({ kind: 'done', effectsDone: 4 });
@@ -84,7 +97,7 @@ describe('the check after a retry wait: unit tests generated from this BDD descr
   });
 
   for (const cls of ['ambiguous-write', 'rate-limited'] as const) {
-    it(`[RAW-07] a person who sets another stage label in the wait after ${cls} keeps that label, and the run ends failed (exceptional)`, async () => {
+    it(`[RAW-07] [regression] a person who sets another stage label in the wait after ${cls} keeps that label, and the run ends failed (exceptional)`, async () => {
       const seeded = swapBench();
       const bench = duringWait(seeded, () => {
         seeded.tracker.setLabels(ISSUE, ['stage:plan']);
@@ -98,7 +111,7 @@ describe('the check after a retry wait: unit tests generated from this BDD descr
     });
   }
 
-  it('[RAW-08] stage labels that cannot be read after the wait end the swap with no second write (exceptional)', async () => {
+  it('[RAW-08] [regression] stage labels that cannot be read after the wait end the swap with no second write (exceptional)', async () => {
     const seeded = swapBench();
     const bench = duringWait(seeded, () => {
       for (let n = 0; n < 3; n += 1) seeded.tracker.failNext('issue', 'outage');
@@ -109,7 +122,7 @@ describe('the check after a retry wait: unit tests generated from this BDD descr
     expect(bench.tracker.labelsOf(ISSUE)).toStrictEqual(['stage:code-review']);
   });
 
-  it('[RAW-09] a swap whose remove landed and whose add did not is finished with one add and no second swap (exceptional)', async () => {
+  it('[RAW-09] [regression] a swap whose remove landed and whose add did not is finished with one add and no second swap (exceptional)', async () => {
     const seeded = swapBench();
     const bench = duringWait(seeded, () => {
       seeded.tracker.setLabels(ISSUE, ['priority:P1']);
@@ -121,7 +134,7 @@ describe('the check after a retry wait: unit tests generated from this BDD descr
     expect(bench.tracker.labelsOf(ISSUE)).toStrictEqual(['priority:P1', 'stage:green']);
   });
 
-  it('[RAW-10] the add of a half swap is tried again within the count of the swap, and it stops when a person sets a stage in that wait (exceptional)', async () => {
+  it('[RAW-10] [regression] the add of a half swap is tried again within the count of the swap, and it stops when a person sets a stage in that wait (exceptional)', async () => {
     const half = (): Bench => {
       const seeded = swapBench();
       const bench = duringWait(seeded, () => {
@@ -142,4 +155,29 @@ describe('the check after a retry wait: unit tests generated from this BDD descr
     expect(await runBench(moved, BODIES)).toMatchObject({ kind: 'failed' });
     expect(moved.tracker.labelsOf(ISSUE)).toStrictEqual(['stage:plan']);
   });
+
+  const takeovers: readonly (readonly [string, readonly string[]])[] = [
+    ['the source label still there', ['stage:code-review']],
+    ['no stage label left', ['priority:P1']],
+  ];
+  for (const [what, labels] of takeovers) {
+    it(`[RAW-11] a run that takes the item while the label read waits, with ${what}, ends the swap ownership-lost with no second write (exceptional)`, async () => {
+      const seeded = swapBench();
+      const { bench, waits } = inWaits(seeded, [
+        () => {
+          seeded.tracker.setLabels(ISSUE, labels);
+          seeded.tracker.failNext('issue', 'outage');
+        },
+        () => {
+          otherClaims(seeded);
+        },
+      ]);
+      bench.tracker.failNext('swapLabel', 'outage');
+      expect(await runBench(bench, BODIES)).toMatchObject({ kind: 'ownership-lost', index: 3 });
+      expect(waits()).toBe(2);
+      expect(countOf(bench, 'swapLabel')).toBe(1);
+      expect(countOf(bench, 'addLabel')).toBe(0);
+      expect(bench.tracker.labelsOf(ISSUE)).toStrictEqual(labels);
+    });
+  }
 });
