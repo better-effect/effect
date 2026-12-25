@@ -76,262 +76,262 @@ How each Effect name is rewritten, with the outcome and the confidence of the re
 | `Duration.seconds` | platform | exact | high | MG-01 | DV-20 |
 | `Duration.toMillis` | platform | exact | high | MG-01 | DV-20 |
 | `Duration.zero` | platform | exact | high | MG-01 | DV-20 |
-| `Effect.All` | platform | fallback | low | IL |  |
-| `Effect.Do` | platform | fallback | low | IL |  |
+| `Effect.All` | platform | fallback | low | il |  |
+| `Effect.Do` | platform | fallback | low | il |  |
 | `Effect.Effect` | @better-effect/core | inferred | high | MG-01 | DV-12, DV-13 |
-| `Effect.EffectIterator` | platform | fallback | low | IL |  |
-| `Effect.EffectTypeLambda` | platform | fallback | low | IL |  |
-| `Effect.EffectUnify` | platform | fallback | low | IL |  |
-| `Effect.Effectify` | platform | fallback | low | IL |  |
+| `Effect.EffectIterator` | platform | fallback | low | il |  |
+| `Effect.EffectTypeLambda` | platform | fallback | low | il |  |
+| `Effect.EffectUnify` | platform | fallback | low | il |  |
+| `Effect.Effectify` | platform | fallback | low | il |  |
 | `Effect.Error` | @better-effect/core | inferred | high | MG-01 | DV-12, DV-13 |
-| `Effect.Repeat` | platform | fallback | low | IL |  |
-| `Effect.Retry` | platform | fallback | low | IL |  |
-| `Effect.RunOptions` | @better-effect/core | fallback | low | IL |  |
+| `Effect.Repeat` | platform | fallback | low | il |  |
+| `Effect.Retry` | platform | fallback | low | il |  |
+| `Effect.RunOptions` | @better-effect/core | fallback | low | il |  |
 | `Effect.Services` | @better-effect/core | inferred | high | MG-01 | DV-12, DV-13 |
 | `Effect.Success` | @better-effect/core | inferred | high | MG-01 | DV-12, DV-13 |
-| `Effect.TagsWithReason` | platform | fallback | low | IL |  |
-| `Effect.Transaction` | platform | fallback | low | IL |  |
-| `Effect.TransactionMeta` | platform | fallback | low | IL |  |
-| `Effect.TransactionMetaInner` | platform | fallback | low | IL |  |
-| `Effect.TransactionRetryReason` | platform | fallback | low | IL |  |
-| `Effect.TypeId` | platform | fallback | low | IL |  |
-| `Effect.Variance` | platform | fallback | low | IL |  |
-| `Effect.abortSignal` | @better-effect/core | fallback | low | IL |  |
-| `Effect.acquireDisposable` | platform | fallback | low | IL |  |
+| `Effect.TagsWithReason` | platform | fallback | low | il |  |
+| `Effect.Transaction` | platform | fallback | low | il |  |
+| `Effect.TransactionMeta` | platform | fallback | low | il |  |
+| `Effect.TransactionMetaInner` | platform | fallback | low | il |  |
+| `Effect.TransactionRetryReason` | platform | fallback | low | il |  |
+| `Effect.TypeId` | platform | fallback | low | il |  |
+| `Effect.Variance` | platform | fallback | low | il |  |
+| `Effect.abortSignal` | @better-effect/core | fallback | low | il |  |
+| `Effect.acquireDisposable` | platform | fallback | low | il |  |
 | `Effect.acquireRelease` | @better-effect/core | inferred | high | MG-01 | DV-21 |
 | `Effect.acquireUseRelease` | @better-effect/core | inferred | high | MG-01 | DV-21 |
 | `Effect.addFinalizer` | @better-effect/core | inferred | high | MG-01 | DV-21 |
 | `Effect.all` | @better-effect/core | defaulted | medium | MG-01 | DV-10 |
 | `Effect.andThen` | @better-effect/core | inferred | high | MG-01 |  |
-| `Effect.annotateCurrentSpan` | platform | fallback | low | IL |  |
-| `Effect.annotateLogs` | platform | fallback | low | IL |  |
-| `Effect.annotateLogsScoped` | platform | fallback | low | IL |  |
-| `Effect.annotateSpans` | platform | fallback | low | IL |  |
+| `Effect.annotateCurrentSpan` | platform | fallback | low | il |  |
+| `Effect.annotateLogs` | platform | fallback | low | il |  |
+| `Effect.annotateLogsScoped` | platform | fallback | low | il |  |
+| `Effect.annotateSpans` | platform | fallback | low | il |  |
 | `Effect.as` | @better-effect/core | exact | high | MG-01 |  |
-| `Effect.asSome` | platform | fallback | low | IL |  |
+| `Effect.asSome` | platform | fallback | low | il |  |
 | `Effect.asVoid` | @better-effect/core | exact | high | MG-01 |  |
-| `Effect.awaitAllChildren` | platform | fallback | low | IL |  |
-| `Effect.bind` | platform | fallback | low | IL |  |
-| `Effect.bindTo` | platform | fallback | low | IL |  |
-| `Effect.cached` | platform | fallback | low | IL |  |
-| `Effect.cachedInvalidateWithTTL` | platform | fallback | low | IL |  |
-| `Effect.cachedWithTTL` | platform | fallback | low | IL |  |
+| `Effect.awaitAllChildren` | platform | fallback | low | il |  |
+| `Effect.bind` | platform | fallback | low | il |  |
+| `Effect.bindTo` | platform | fallback | low | il |  |
+| `Effect.cached` | platform | fallback | low | il |  |
+| `Effect.cachedInvalidateWithTTL` | platform | fallback | low | il |  |
+| `Effect.cachedWithTTL` | platform | fallback | low | il |  |
 | `Effect.callback` | @better-effect/core | inferred | medium | MG-01 | DV-14 |
 | `Effect.catch` | @better-effect/core | inferred | high | MG-01 | DV-02 |
 | `Effect.catchAll` | @better-effect/core | inferred | high | MG-01 | DV-02 |
 | `Effect.catchCause` | @better-effect/core | inferred | high | MG-01 | DV-02 |
-| `Effect.catchCauseFilter` | @better-effect/core | fallback | low | IL |  |
-| `Effect.catchCauseIf` | @better-effect/core | fallback | low | IL |  |
-| `Effect.catchDefect` | platform | fallback | low | IL |  |
-| `Effect.catchEager` | platform | fallback | low | IL |  |
-| `Effect.catchFilter` | @better-effect/core | fallback | low | IL |  |
-| `Effect.catchIf` | @better-effect/core | fallback | low | IL |  |
-| `Effect.catchNoSuchElement` | platform | fallback | low | IL |  |
-| `Effect.catchReason` | platform | fallback | low | IL |  |
-| `Effect.catchReasons` | platform | fallback | low | IL |  |
+| `Effect.catchCauseFilter` | @better-effect/core | fallback | low | il |  |
+| `Effect.catchCauseIf` | @better-effect/core | fallback | low | il |  |
+| `Effect.catchDefect` | platform | fallback | low | il |  |
+| `Effect.catchEager` | platform | fallback | low | il |  |
+| `Effect.catchFilter` | @better-effect/core | fallback | low | il |  |
+| `Effect.catchIf` | @better-effect/core | fallback | low | il |  |
+| `Effect.catchNoSuchElement` | platform | fallback | low | il |  |
+| `Effect.catchReason` | platform | fallback | low | il |  |
+| `Effect.catchReasons` | platform | fallback | low | il |  |
 | `Effect.catchTag` | @better-effect/core | inferred | high | MG-01 | DV-02 |
 | `Effect.catchTags` | @better-effect/core | inferred | high | MG-01 | DV-02 |
-| `Effect.clockWith` | @better-effect/core | fallback | low | IL |  |
-| `Effect.context` | @better-effect/core | fallback | low | IL |  |
-| `Effect.contextWith` | @better-effect/core | fallback | low | IL |  |
-| `Effect.currentParentSpan` | platform | fallback | low | IL |  |
-| `Effect.currentSpan` | platform | fallback | low | IL |  |
-| `Effect.delay` | @better-effect/core | fallback | low | IL |  |
+| `Effect.clockWith` | @better-effect/core | fallback | low | il |  |
+| `Effect.context` | @better-effect/core | fallback | low | il |  |
+| `Effect.contextWith` | @better-effect/core | fallback | low | il |  |
+| `Effect.currentParentSpan` | platform | fallback | low | il |  |
+| `Effect.currentSpan` | platform | fallback | low | il |  |
+| `Effect.delay` | @better-effect/core | fallback | low | il |  |
 | `Effect.die` | @better-effect/core | exact | high | MG-01 |  |
-| `Effect.effectify` | platform | fallback | low | IL |  |
+| `Effect.effectify` | platform | fallback | low | il |  |
 | `Effect.either` | @better-effect/core | inferred | high | MG-01 | DV-02 |
 | `Effect.ensuring` | @better-effect/core | inferred | high | MG-01 | DV-21 |
-| `Effect.eventually` | platform | fallback | low | IL |  |
+| `Effect.eventually` | platform | fallback | low | il |  |
 | `Effect.exit` | @better-effect/core | inferred | high | MG-01 | DV-02 |
 | `Effect.fail` | @better-effect/core | exact | high | MG-01 |  |
 | `Effect.failCause` | @better-effect/core | inferred | high | MG-01 | DV-02 |
-| `Effect.failCauseSync` | platform | fallback | low | IL |  |
-| `Effect.failSync` | @better-effect/core | fallback | low | IL |  |
-| `Effect.fiber` | platform | fallback | low | IL |  |
-| `Effect.fiberId` | platform | fallback | low | IL |  |
-| `Effect.filter` | @better-effect/core | fallback | low | IL |  |
-| `Effect.filterMap` | @better-effect/core | fallback | low | IL |  |
-| `Effect.filterMapEffect` | @better-effect/core | fallback | low | IL |  |
-| `Effect.filterMapOrElse` | platform | fallback | low | IL |  |
-| `Effect.filterMapOrFail` | platform | fallback | low | IL |  |
-| `Effect.filterOrElse` | platform | fallback | low | IL |  |
+| `Effect.failCauseSync` | platform | fallback | low | il |  |
+| `Effect.failSync` | @better-effect/core | fallback | low | il |  |
+| `Effect.fiber` | platform | fallback | low | il |  |
+| `Effect.fiberId` | platform | fallback | low | il |  |
+| `Effect.filter` | @better-effect/core | fallback | low | il |  |
+| `Effect.filterMap` | @better-effect/core | fallback | low | il |  |
+| `Effect.filterMapEffect` | @better-effect/core | fallback | low | il |  |
+| `Effect.filterMapOrElse` | platform | fallback | low | il |  |
+| `Effect.filterMapOrFail` | platform | fallback | low | il |  |
+| `Effect.filterOrElse` | platform | fallback | low | il |  |
 | `Effect.filterOrFail` | @better-effect/core | inferred | high | MG-01 |  |
-| `Effect.findFirst` | platform | fallback | low | IL |  |
-| `Effect.findFirstFilter` | platform | fallback | low | IL |  |
-| `Effect.firstSuccessOf` | @better-effect/core | fallback | low | IL |  |
+| `Effect.findFirst` | platform | fallback | low | il |  |
+| `Effect.findFirstFilter` | platform | fallback | low | il |  |
+| `Effect.firstSuccessOf` | @better-effect/core | fallback | low | il |  |
 | `Effect.flatMap` | @better-effect/core | inferred | high | MG-01 |  |
-| `Effect.flatMapEager` | platform | fallback | low | IL |  |
-| `Effect.flatten` | @better-effect/core | fallback | low | IL |  |
+| `Effect.flatMapEager` | platform | fallback | low | il |  |
+| `Effect.flatten` | @better-effect/core | fallback | low | il |  |
 | `Effect.flip` | @better-effect/core | inferred | high | MG-01 |  |
 | `Effect.fn` | @better-effect/core | inferred | high | MG-01 | DV-12, DV-13 |
 | `Effect.fnUntraced` | @better-effect/core | inferred | high | MG-01 | DV-12, DV-13 |
-| `Effect.fnUntracedEager` | platform | fallback | low | IL |  |
+| `Effect.fnUntracedEager` | platform | fallback | low | il |  |
 | `Effect.forEach` | @better-effect/core | defaulted | medium | MG-01 | DV-10 |
-| `Effect.forever` | platform | fallback | low | IL |  |
+| `Effect.forever` | platform | fallback | low | il |  |
 | `Effect.fork` | @better-effect/core | defaulted | medium | MG-01 | DV-05, DV-06 |
 | `Effect.forkChild` | @better-effect/core | defaulted | medium | MG-01 | DV-05, DV-06 |
-| `Effect.forkDetach` | @better-effect/core | fallback | low | IL |  |
-| `Effect.forkIn` | @better-effect/core | fallback | low | IL |  |
-| `Effect.forkScoped` | @better-effect/core | fallback | low | IL |  |
-| `Effect.fromNullishOr` | platform | fallback | low | IL |  |
-| `Effect.fromOption` | platform | fallback | low | IL |  |
-| `Effect.fromResult` | @better-effect/core | fallback | low | IL |  |
+| `Effect.forkDetach` | @better-effect/core | fallback | low | il |  |
+| `Effect.forkIn` | @better-effect/core | fallback | low | il |  |
+| `Effect.forkScoped` | @better-effect/core | fallback | low | il |  |
+| `Effect.fromNullishOr` | platform | fallback | low | il |  |
+| `Effect.fromOption` | platform | fallback | low | il |  |
+| `Effect.fromResult` | @better-effect/core | fallback | low | il |  |
 | `Effect.gen` | @better-effect/core | inferred | high | MG-01 | DV-12, DV-13 |
-| `Effect.head` | platform | fallback | low | IL |  |
+| `Effect.head` | platform | fallback | low | il |  |
 | `Effect.ignore` | @better-effect/core | exact | high | MG-01 |  |
-| `Effect.ignoreCause` | @better-effect/core | fallback | low | IL |  |
-| `Effect.interrupt` | platform | fallback | low | IL |  |
-| `Effect.interruptible` | platform | fallback | low | IL |  |
-| `Effect.interruptibleMask` | platform | fallback | low | IL |  |
-| `Effect.isEffect` | platform | fallback | low | IL |  |
-| `Effect.isFailure` | @better-effect/core | fallback | low | IL |  |
-| `Effect.isSuccess` | @better-effect/core | fallback | low | IL |  |
-| `Effect.let` | platform | fallback | low | IL |  |
-| `Effect.linkSpans` | platform | fallback | low | IL |  |
+| `Effect.ignoreCause` | @better-effect/core | fallback | low | il |  |
+| `Effect.interrupt` | platform | fallback | low | il |  |
+| `Effect.interruptible` | platform | fallback | low | il |  |
+| `Effect.interruptibleMask` | platform | fallback | low | il |  |
+| `Effect.isEffect` | platform | fallback | low | il |  |
+| `Effect.isFailure` | @better-effect/core | fallback | low | il |  |
+| `Effect.isSuccess` | @better-effect/core | fallback | low | il |  |
+| `Effect.let` | platform | fallback | low | il |  |
+| `Effect.linkSpans` | platform | fallback | low | il |  |
 | `Effect.log` | @better-effect/core | defaulted | medium | MG-16 | DV-24 |
 | `Effect.logDebug` | @better-effect/core | defaulted | medium | MG-16 | DV-24 |
 | `Effect.logError` | @better-effect/core | defaulted | medium | MG-16 | DV-24 |
-| `Effect.logFatal` | platform | fallback | low | IL |  |
+| `Effect.logFatal` | platform | fallback | low | il |  |
 | `Effect.logInfo` | @better-effect/core | defaulted | medium | MG-16 | DV-24 |
-| `Effect.logTrace` | platform | fallback | low | IL |  |
+| `Effect.logTrace` | platform | fallback | low | il |  |
 | `Effect.logWarning` | @better-effect/core | defaulted | medium | MG-16 | DV-24 |
-| `Effect.logWithLevel` | platform | fallback | low | IL |  |
-| `Effect.makeSpan` | platform | fallback | low | IL |  |
-| `Effect.makeSpanScoped` | platform | fallback | low | IL |  |
+| `Effect.logWithLevel` | platform | fallback | low | il |  |
+| `Effect.makeSpan` | platform | fallback | low | il |  |
+| `Effect.makeSpanScoped` | platform | fallback | low | il |  |
 | `Effect.map` | @better-effect/core | exact | high | MG-01 |  |
-| `Effect.mapBoth` | @better-effect/core | fallback | low | IL |  |
-| `Effect.mapBothEager` | platform | fallback | low | IL |  |
-| `Effect.mapEager` | platform | fallback | low | IL |  |
+| `Effect.mapBoth` | @better-effect/core | fallback | low | il |  |
+| `Effect.mapBothEager` | platform | fallback | low | il |  |
+| `Effect.mapEager` | platform | fallback | low | il |  |
 | `Effect.mapError` | @better-effect/core | inferred | high | MG-01 | DV-02 |
-| `Effect.mapErrorEager` | platform | fallback | low | IL |  |
-| `Effect.match` | @better-effect/core | fallback | low | IL |  |
-| `Effect.matchCause` | @better-effect/core | fallback | low | IL |  |
-| `Effect.matchCauseEager` | platform | fallback | low | IL |  |
-| `Effect.matchCauseEffect` | @better-effect/core | fallback | low | IL |  |
-| `Effect.matchCauseEffectEager` | platform | fallback | low | IL |  |
-| `Effect.matchEager` | platform | fallback | low | IL |  |
-| `Effect.matchEffect` | @better-effect/core | fallback | low | IL |  |
-| `Effect.never` | platform | fallback | low | IL |  |
-| `Effect.onError` | @better-effect/core | fallback | low | IL |  |
-| `Effect.onErrorFilter` | @better-effect/core | fallback | low | IL |  |
-| `Effect.onErrorIf` | @better-effect/core | fallback | low | IL |  |
-| `Effect.onExit` | @better-effect/core | fallback | low | IL |  |
-| `Effect.onExitFilter` | @better-effect/core | fallback | low | IL |  |
-| `Effect.onExitIf` | @better-effect/core | fallback | low | IL |  |
-| `Effect.onExitPrimitive` | @better-effect/core | fallback | low | IL |  |
-| `Effect.onInterrupt` | platform | fallback | low | IL |  |
-| `Effect.option` | @better-effect/core | fallback | low | IL |  |
+| `Effect.mapErrorEager` | platform | fallback | low | il |  |
+| `Effect.match` | @better-effect/core | fallback | low | il |  |
+| `Effect.matchCause` | @better-effect/core | fallback | low | il |  |
+| `Effect.matchCauseEager` | platform | fallback | low | il |  |
+| `Effect.matchCauseEffect` | @better-effect/core | fallback | low | il |  |
+| `Effect.matchCauseEffectEager` | platform | fallback | low | il |  |
+| `Effect.matchEager` | platform | fallback | low | il |  |
+| `Effect.matchEffect` | @better-effect/core | fallback | low | il |  |
+| `Effect.never` | platform | fallback | low | il |  |
+| `Effect.onError` | @better-effect/core | fallback | low | il |  |
+| `Effect.onErrorFilter` | @better-effect/core | fallback | low | il |  |
+| `Effect.onErrorIf` | @better-effect/core | fallback | low | il |  |
+| `Effect.onExit` | @better-effect/core | fallback | low | il |  |
+| `Effect.onExitFilter` | @better-effect/core | fallback | low | il |  |
+| `Effect.onExitIf` | @better-effect/core | fallback | low | il |  |
+| `Effect.onExitPrimitive` | @better-effect/core | fallback | low | il |  |
+| `Effect.onInterrupt` | platform | fallback | low | il |  |
+| `Effect.option` | @better-effect/core | fallback | low | il |  |
 | `Effect.orDie` | @better-effect/core | exact | high | MG-01 |  |
 | `Effect.orElseSucceed` | @better-effect/core | inferred | high | MG-01 | DV-02 |
-| `Effect.partition` | @better-effect/core | fallback | low | IL |  |
+| `Effect.partition` | @better-effect/core | fallback | low | il |  |
 | `Effect.promise` | @better-effect/core | inferred | medium | MG-01 | DV-14 |
-| `Effect.provide` | @better-effect/core | fallback | low | IL |  |
-| `Effect.provideContext` | @better-effect/core | fallback | low | IL |  |
+| `Effect.provide` | @better-effect/core | fallback | low | il |  |
+| `Effect.provideContext` | @better-effect/core | fallback | low | il |  |
 | `Effect.provideService` | @better-effect/core | exact | high | MG-01 |  |
-| `Effect.provideServiceEffect` | @better-effect/core | fallback | low | IL |  |
+| `Effect.provideServiceEffect` | @better-effect/core | fallback | low | il |  |
 | `Effect.race` | @better-effect/core | defaulted | medium | MG-01 | DV-11 |
 | `Effect.raceAll` | @better-effect/core | defaulted | medium | MG-01 | DV-11 |
-| `Effect.raceAllFirst` | @better-effect/core | fallback | low | IL |  |
-| `Effect.raceFirst` | @better-effect/core | fallback | low | IL |  |
-| `Effect.reduce` | platform | fallback | low | IL |  |
+| `Effect.raceAllFirst` | @better-effect/core | fallback | low | il |  |
+| `Effect.raceFirst` | @better-effect/core | fallback | low | il |  |
+| `Effect.reduce` | platform | fallback | low | il |  |
 | `Effect.repeat` | @better-effect/schedule | inferred | medium | MG-13 | DV-15, DV-17 |
-| `Effect.repeatOrElse` | platform | fallback | low | IL |  |
-| `Effect.replicate` | platform | fallback | low | IL |  |
-| `Effect.replicateEffect` | @better-effect/core | fallback | low | IL |  |
-| `Effect.request` | platform | fallback | low | IL |  |
-| `Effect.requestUnsafe` | platform | fallback | low | IL |  |
+| `Effect.repeatOrElse` | platform | fallback | low | il |  |
+| `Effect.replicate` | platform | fallback | low | il |  |
+| `Effect.replicateEffect` | @better-effect/core | fallback | low | il |  |
+| `Effect.request` | platform | fallback | low | il |  |
+| `Effect.requestUnsafe` | platform | fallback | low | il |  |
 | `Effect.result` | @better-effect/core | inferred | high | MG-01 | DV-02 |
 | `Effect.retry` | @better-effect/schedule | defaulted | high | MG-13 | DV-15, DV-17 |
-| `Effect.retryOrElse` | platform | fallback | low | IL |  |
-| `Effect.runCallback` | @better-effect/core | fallback | low | IL |  |
-| `Effect.runCallbackWith` | @better-effect/core | fallback | low | IL |  |
+| `Effect.retryOrElse` | platform | fallback | low | il |  |
+| `Effect.runCallback` | @better-effect/core | fallback | low | il |  |
+| `Effect.runCallbackWith` | @better-effect/core | fallback | low | il |  |
 | `Effect.runFork` | @better-effect/core | exact | high | MG-01 | DV-01 |
-| `Effect.runForkWith` | @better-effect/core | fallback | low | IL |  |
+| `Effect.runForkWith` | @better-effect/core | fallback | low | il |  |
 | `Effect.runPromise` | @better-effect/core | exact | high | MG-01 | DV-01, DV-03 |
 | `Effect.runPromiseExit` | @better-effect/core | exact | high | MG-01 | DV-01, DV-02, DV-03 |
-| `Effect.runPromiseExitWith` | @better-effect/core | fallback | low | IL |  |
-| `Effect.runPromiseWith` | @better-effect/core | fallback | low | IL |  |
+| `Effect.runPromiseExitWith` | @better-effect/core | fallback | low | il |  |
+| `Effect.runPromiseWith` | @better-effect/core | fallback | low | il |  |
 | `Effect.runSync` | @better-effect/core | exact | high | MG-01 | DV-01 |
 | `Effect.runSyncExit` | @better-effect/core | exact | high | MG-01 | DV-01 |
-| `Effect.runSyncExitWith` | platform | fallback | low | IL |  |
-| `Effect.runSyncWith` | platform | fallback | low | IL |  |
-| `Effect.sandbox` | @better-effect/core | fallback | low | IL |  |
-| `Effect.satisfiesErrorType` | platform | fallback | low | IL |  |
-| `Effect.satisfiesServicesType` | platform | fallback | low | IL |  |
-| `Effect.satisfiesSuccessType` | platform | fallback | low | IL |  |
-| `Effect.schedule` | platform | fallback | low | IL |  |
-| `Effect.scheduleFrom` | platform | fallback | low | IL |  |
-| `Effect.scope` | @better-effect/core | fallback | low | IL |  |
+| `Effect.runSyncExitWith` | platform | fallback | low | il |  |
+| `Effect.runSyncWith` | platform | fallback | low | il |  |
+| `Effect.sandbox` | @better-effect/core | fallback | low | il |  |
+| `Effect.satisfiesErrorType` | platform | fallback | low | il |  |
+| `Effect.satisfiesServicesType` | platform | fallback | low | il |  |
+| `Effect.satisfiesSuccessType` | platform | fallback | low | il |  |
+| `Effect.schedule` | platform | fallback | low | il |  |
+| `Effect.scheduleFrom` | platform | fallback | low | il |  |
+| `Effect.scope` | @better-effect/core | fallback | low | il |  |
 | `Effect.scoped` | @better-effect/core | inferred | high | MG-01 | DV-21 |
-| `Effect.scopedWith` | @better-effect/core | fallback | low | IL |  |
-| `Effect.service` | @better-effect/core | fallback | low | IL |  |
-| `Effect.serviceOption` | @better-effect/core | fallback | low | IL |  |
-| `Effect.setContext` | @better-effect/core | fallback | low | IL |  |
+| `Effect.scopedWith` | @better-effect/core | fallback | low | il |  |
+| `Effect.service` | @better-effect/core | fallback | low | il |  |
+| `Effect.serviceOption` | @better-effect/core | fallback | low | il |  |
+| `Effect.setContext` | @better-effect/core | fallback | low | il |  |
 | `Effect.sleep` | @better-effect/core | exact | high | MG-01 | DV-20 |
-| `Effect.spanAnnotations` | platform | fallback | low | IL |  |
-| `Effect.spanLinks` | platform | fallback | low | IL |  |
+| `Effect.spanAnnotations` | platform | fallback | low | il |  |
+| `Effect.spanLinks` | platform | fallback | low | il |  |
 | `Effect.succeed` | @better-effect/core | exact | high | MG-01 |  |
-| `Effect.succeedNone` | platform | fallback | low | IL |  |
-| `Effect.succeedSome` | platform | fallback | low | IL |  |
-| `Effect.suspend` | platform | fallback | low | IL |  |
+| `Effect.succeedNone` | platform | fallback | low | il |  |
+| `Effect.succeedSome` | platform | fallback | low | il |  |
+| `Effect.suspend` | platform | fallback | low | il |  |
 | `Effect.sync` | @better-effect/core | exact | high | MG-01 |  |
 | `Effect.tap` | @better-effect/core | exact | high | MG-01 |  |
-| `Effect.tapCause` | @better-effect/core | fallback | low | IL |  |
-| `Effect.tapCauseFilter` | @better-effect/core | fallback | low | IL |  |
-| `Effect.tapCauseIf` | @better-effect/core | fallback | low | IL |  |
-| `Effect.tapDefect` | @better-effect/core | fallback | low | IL |  |
-| `Effect.tapError` | @better-effect/core | fallback | low | IL |  |
-| `Effect.tapErrorTag` | @better-effect/core | fallback | low | IL |  |
-| `Effect.timed` | @better-effect/core | fallback | low | IL |  |
+| `Effect.tapCause` | @better-effect/core | fallback | low | il |  |
+| `Effect.tapCauseFilter` | @better-effect/core | fallback | low | il |  |
+| `Effect.tapCauseIf` | @better-effect/core | fallback | low | il |  |
+| `Effect.tapDefect` | @better-effect/core | fallback | low | il |  |
+| `Effect.tapError` | @better-effect/core | fallback | low | il |  |
+| `Effect.tapErrorTag` | @better-effect/core | fallback | low | il |  |
+| `Effect.timed` | @better-effect/core | fallback | low | il |  |
 | `Effect.timeout` | @better-effect/core | defaulted | medium | MG-01 |  |
-| `Effect.timeoutOption` | @better-effect/core | fallback | low | IL |  |
+| `Effect.timeoutOption` | @better-effect/core | fallback | low | il |  |
 | `Effect.timeoutOrElse` | @better-effect/core | defaulted | medium | MG-01 |  |
-| `Effect.tracer` | platform | fallback | low | IL |  |
-| `Effect.track` | platform | fallback | low | IL |  |
-| `Effect.trackDefects` | platform | fallback | low | IL |  |
-| `Effect.trackDuration` | platform | fallback | low | IL |  |
-| `Effect.trackErrors` | platform | fallback | low | IL |  |
-| `Effect.trackSuccesses` | platform | fallback | low | IL |  |
-| `Effect.transposeOption` | platform | fallback | low | IL |  |
+| `Effect.tracer` | platform | fallback | low | il |  |
+| `Effect.track` | platform | fallback | low | il |  |
+| `Effect.trackDefects` | platform | fallback | low | il |  |
+| `Effect.trackDuration` | platform | fallback | low | il |  |
+| `Effect.trackErrors` | platform | fallback | low | il |  |
+| `Effect.trackSuccesses` | platform | fallback | low | il |  |
+| `Effect.transposeOption` | platform | fallback | low | il |  |
 | `Effect.try` | @better-effect/core | inferred | medium | MG-01 | DV-14 |
 | `Effect.tryPromise` | @better-effect/core | inferred | medium | MG-01 | DV-14 |
-| `Effect.tx` | platform | fallback | low | IL |  |
-| `Effect.txRetry` | platform | fallback | low | IL |  |
-| `Effect.undefined` | platform | fallback | low | IL |  |
+| `Effect.tx` | platform | fallback | low | il |  |
+| `Effect.txRetry` | platform | fallback | low | il |  |
+| `Effect.undefined` | platform | fallback | low | il |  |
 | `Effect.uninterruptible` | @better-effect/core | exact | high | MG-01 |  |
-| `Effect.uninterruptibleMask` | platform | fallback | low | IL |  |
-| `Effect.unwrapReason` | platform | fallback | low | IL |  |
-| `Effect.updateContext` | @better-effect/core | fallback | low | IL |  |
-| `Effect.updateService` | @better-effect/core | fallback | low | IL |  |
-| `Effect.updateServiceScoped` | @better-effect/core | fallback | low | IL |  |
-| `Effect.useSpan` | platform | fallback | low | IL |  |
-| `Effect.validate` | @better-effect/core | fallback | low | IL |  |
-| `Effect.void` | platform | fallback | low | IL |  |
-| `Effect.when` | platform | fallback | low | IL |  |
-| `Effect.whileLoop` | platform | fallback | low | IL |  |
-| `Effect.withErrorReporting` | platform | fallback | low | IL |  |
-| `Effect.withExecutionPlan` | platform | fallback | low | IL |  |
-| `Effect.withFiber` | platform | fallback | low | IL |  |
-| `Effect.withFiberSucceed` | platform | fallback | low | IL |  |
-| `Effect.withLogSpan` | platform | fallback | low | IL |  |
-| `Effect.withLogger` | @better-effect/core | fallback | low | IL |  |
-| `Effect.withParentSpan` | platform | fallback | low | IL |  |
-| `Effect.withSpan` | platform | fallback | low | IL |  |
-| `Effect.withSpanScoped` | platform | fallback | low | IL |  |
-| `Effect.withSupervisor` | platform | fallback | low | IL |  |
-| `Effect.withTracer` | platform | fallback | low | IL |  |
-| `Effect.withTracerEnabled` | platform | fallback | low | IL |  |
-| `Effect.withTracerTiming` | platform | fallback | low | IL |  |
-| `Effect.yieldNow` | platform | fallback | low | IL |  |
-| `Effect.yieldNowWith` | platform | fallback | low | IL |  |
-| `Effect.zip` | @better-effect/core | fallback | low | IL |  |
-| `Effect.zipWith` | @better-effect/core | fallback | low | IL |  |
+| `Effect.uninterruptibleMask` | platform | fallback | low | il |  |
+| `Effect.unwrapReason` | platform | fallback | low | il |  |
+| `Effect.updateContext` | @better-effect/core | fallback | low | il |  |
+| `Effect.updateService` | @better-effect/core | fallback | low | il |  |
+| `Effect.updateServiceScoped` | @better-effect/core | fallback | low | il |  |
+| `Effect.useSpan` | platform | fallback | low | il |  |
+| `Effect.validate` | @better-effect/core | fallback | low | il |  |
+| `Effect.void` | platform | fallback | low | il |  |
+| `Effect.when` | platform | fallback | low | il |  |
+| `Effect.whileLoop` | platform | fallback | low | il |  |
+| `Effect.withErrorReporting` | platform | fallback | low | il |  |
+| `Effect.withExecutionPlan` | platform | fallback | low | il |  |
+| `Effect.withFiber` | platform | fallback | low | il |  |
+| `Effect.withFiberSucceed` | platform | fallback | low | il |  |
+| `Effect.withLogSpan` | platform | fallback | low | il |  |
+| `Effect.withLogger` | @better-effect/core | fallback | low | il |  |
+| `Effect.withParentSpan` | platform | fallback | low | il |  |
+| `Effect.withSpan` | platform | fallback | low | il |  |
+| `Effect.withSpanScoped` | platform | fallback | low | il |  |
+| `Effect.withSupervisor` | platform | fallback | low | il |  |
+| `Effect.withTracer` | platform | fallback | low | il |  |
+| `Effect.withTracerEnabled` | platform | fallback | low | il |  |
+| `Effect.withTracerTiming` | platform | fallback | low | il |  |
+| `Effect.yieldNow` | platform | fallback | low | il |  |
+| `Effect.yieldNowWith` | platform | fallback | low | il |  |
+| `Effect.zip` | @better-effect/core | fallback | low | il |  |
+| `Effect.zipWith` | @better-effect/core | fallback | low | il |  |
 | `Exit.isFailure` | @better-effect/core | exact | high | MG-01 | DV-02 |
 | `Exit.isSuccess` | @better-effect/core | exact | high | MG-01 | DV-02 |
 | `Fiber` | @better-effect/core | defaulted | medium | MG-01 | DV-05, DV-06 |
 | `Function.pipe` | platform | exact | high | MG-01 | DV-13 |
-| `Imports.add` | @better-effect/core | exact | high | IL |  |
-| `Imports.remove` | platform | exact | high | IL |  |
+| `Imports.add` | @better-effect/core | exact | high | il |  |
+| `Imports.remove` | platform | exact | high | il |  |
 | `Layer.effect` | @better-effect/wire | inferred | medium | MG-07 | DV-18, DV-19 |
 | `Layer.merge` | @better-effect/wire | inferred | medium | MG-07 | DV-18, DV-19 |
 | `Layer.mergeAll` | @better-effect/wire | inferred | medium | MG-07 | DV-18, DV-19 |
@@ -371,7 +371,7 @@ How each Effect name is rewritten, with the outcome and the confidence of the re
 | `Schema.optionalKey` | @better-effect/schema | inferred | medium | MG-09 |  |
 | `SchemaIssue.makeFormatterStandardSchemaV1` | @better-effect/schema | inferred | medium | MG-09 |  |
 | `TestClock` | @better-effect/test | exact | high | MG-19 | DV-20, DV-32 |
-| `pipe` | platform | fallback | low | IL |  |
+| `pipe` | platform | fallback | low | il |  |
 <!-- /generated:naming -->
 
 ## rules
