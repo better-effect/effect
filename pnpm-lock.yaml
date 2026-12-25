@@ -683,9 +683,6 @@ importers:
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io
-      '@better-effect/tools-pick':
-        specifier: workspace:*
-        version: link:../../ai-sdlc/tools/pick
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
