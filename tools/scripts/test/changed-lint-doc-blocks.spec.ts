@@ -14,6 +14,7 @@ import {
   createFixtures,
   expectFindings,
   expectLine,
+  expectPass,
 } from './support/changed-lint.ts';
 
 const { changed, cleanup, repository, run } = createFixtures();
@@ -23,8 +24,13 @@ const GATE = 'packages/sync/src/gate.ts';
 const HIDDEN = 'packages/sync/src/hidden.ts';
 const SYNC_ENTRY_TEXT = "export { gate } from './gate.ts';\n";
 const SYNC_DOC_BLOCK = '/** Opens the gate. @see https://better-effect.dev/api/sync/gate */\n';
+const ANSWER_PAGE = 'packages/kernel/docs/answer.md';
 const SYNC_DEAD_LINK = /^packages\/sync\/src\/gate\.ts:1:1 @better-effect\/see-link-resolves /;
 const SYNC_NOT_PUBLIC = /^packages\/sync\/src\/hidden\.ts:1:1 @better-effect\/no-comments /;
+
+function pageOf(name: string): string {
+  return `# ${name}\n\nNo summary yet.\n\n## Examples\n\nNo examples yet.\n`;
+}
 
 afterAll(cleanup);
 
@@ -104,6 +110,34 @@ describe('[changed-lint] the full rule set on the changed files', () => {
         fixture.environment,
       );
       expectLine(expectFindings(run(fixture), 1), SYNC_NOT_PUBLIC);
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-26] a doc block on a public export whose @see link has a committed doc page gets no finding',
+    () => {
+      const fixture = changed({
+        [KERNEL_ENTRY]: ENTRY_TEXT,
+        [ANSWER]: `${DOC_BLOCK}export const answer = 42;\n`,
+        [ANSWER_PAGE]: pageOf('answer'),
+      });
+      expectPass(run(fixture), 'changed-lint: 2 files, 0 findings');
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-27] [regression] a doc block whose @see link names an export that no page holds is reported as dead',
+    () => {
+      const fixture = changed({
+        [KERNEL_ENTRY]: ENTRY_TEXT,
+        [ANSWER]: `${DOC_BLOCK}export const answer = 42;\n`,
+        [ANSWER_PAGE]: pageOf('other'),
+      });
+      const findings = expectFindings(run(fixture), 2);
+      expectLine(findings, DEAD_LINK);
+      expect(findings).toHaveLength(1);
     },
     PROCESS_TIMEOUT_MS,
   );

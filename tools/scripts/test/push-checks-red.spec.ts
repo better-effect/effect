@@ -34,6 +34,8 @@ const BUILD_LINE = 'pnpm nx run-many -t build -p lint --output-style=static';
 
 const AFFECTED_LINE = 'pnpm nx affected -t lint,typecheck --base=origin/main --output-style=static';
 
+const CHANGED_LINT_LINE = 'pnpm nx run tools:changed-lint --output-style=static';
+
 const ORIGIN_URL = 'git@github.com:owner/repo.git';
 
 const TOKEN_VARIABLE = 'GITHUB_TOKEN';
@@ -83,7 +85,7 @@ afterAll(() => {
 });
 
 describe('[push-checks-red] a RED push runs check-red-scope before the build', () => {
-  it('[PC-RED-01] a push of issue-12 whose tip is a RED commit runs the check, then build and affected (valid)', async () => {
+  it('[PC-RED-01] a push of issue-12 whose tip is a RED commit runs the check, then build, affected and changed-lint (valid)', async () => {
     const repo = redRepo();
     const tip = redCommitOn(repo);
     const { tools, commands } = recorder();
@@ -96,7 +98,7 @@ describe('[push-checks-red] a RED push runs check-red-scope before the build', (
       SETTINGS,
     );
     expect(status).toBe(0);
-    expect(commands).toEqual([CHECK_LINE(tip), BUILD_LINE, AFFECTED_LINE]);
+    expect(commands).toEqual([CHECK_LINE(tip), BUILD_LINE, AFFECTED_LINE, CHANGED_LINT_LINE]);
   });
 
   it('[PC-RED-02] a RED push whose check exits 1 stops before the build (invalid)', async () => {
@@ -122,7 +124,7 @@ describe('[push-checks-red] a RED push runs check-red-scope before the build', (
     expect(commands).toEqual([CHECK_LINE(tip)]);
   });
 
-  it('[PC-RED-03] [regression] a non-RED push runs no check: another branch, a feat tip, a tag and a deletion (valid)', async () => {
+  it('[PC-RED-03] a non-RED push runs no check: another branch, a feat tip, a tag and a deletion (valid)', async () => {
     const repo = redRepo();
     const red = redCommitOn(repo);
     const feat = commit(repo.cwd, FEAT_SUBJECT, {
@@ -144,7 +146,7 @@ describe('[push-checks-red] a RED push runs check-red-scope before the build', (
     );
     expect(status).toBe(0);
     expect(commands.filter((line) => line.includes('check-red-scope'))).toEqual([]);
-    expect(commands).toEqual([BUILD_LINE, AFFECTED_LINE]);
+    expect(commands).toEqual([BUILD_LINE, AFFECTED_LINE, CHANGED_LINT_LINE]);
   });
 
   it('[PC-RED-04] a RED commit followed by a merge of main as the tip still finds the RED commit (edge)', async () => {

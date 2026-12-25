@@ -59,7 +59,7 @@ function tagName(klass: NodeRecord): string | undefined {
     : undefined;
 }
 
-function isJsonStringify(callee: unknown): boolean {
+function isNativeStringifyCall(callee: unknown): boolean {
   if (!isRecord(callee) || callee['type'] !== 'MemberExpression' || callee['computed'] === true) {
     return false;
   }
@@ -218,7 +218,8 @@ export const migrateTaggedErrorRule: YagniRule = Object.freeze(
           const member = asRecord(node);
           const property = member['property'];
           if (!isRecord(property) || !isTagKey(property, member['computed'])) return;
-          if (!isComparedRead(member) || !isProvenFailure(member['object'], scope)) return;
+          if (!isComparedRead(member)) return;
+          if (!isProvenFailure(member['object'], scope, context.sourceCode)) return;
           const [start, end, text] = renameTagRead(context.sourceCode.text, member, property);
           const close = closeTagSwitch
             ? closingInsertion(member, universe, context.sourceCode.text)
@@ -239,8 +240,10 @@ export const migrateTaggedErrorRule: YagniRule = Object.freeze(
         CallExpression(node: Node): void {
           const call = asRecord(node);
           const args = call['arguments'];
-          if (!isJsonStringify(call['callee']) || !Array.isArray(args)) return;
-          if (isProvenFailure(args[0], scope)) context.report({ node, messageId: 'noteErrorWire' });
+          if (!isNativeStringifyCall(call['callee']) || !Array.isArray(args)) return;
+          if (isProvenFailure(args[0], scope, context.sourceCode)) {
+            context.report({ node, messageId: 'noteErrorWire' });
+          }
         },
         ClassDeclaration: visitClass,
         ClassExpression: visitClass,

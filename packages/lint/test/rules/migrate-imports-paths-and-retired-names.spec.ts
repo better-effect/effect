@@ -257,7 +257,7 @@ const invalid: InvalidCase[] = [
       "import { Layer } from 'effect/Layer';",
       'export const l = Layer.scoped(Svc, build);',
     ),
-    errors: [report('fallbackMember')],
+    errors: [report('fallbackMemberWithReplacement')],
     output: null,
   },
 ];

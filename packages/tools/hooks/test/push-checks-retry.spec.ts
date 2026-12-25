@@ -24,6 +24,7 @@ const SETTINGS = {
 const BUILD_COMMAND = 'pnpm nx run-many -t build -p lint --output-style=static';
 const AFFECTED_COMMAND =
   'pnpm nx affected -t lint,typecheck --base=origin/main --output-style=static';
+const RETRY_STEPS: readonly string[] = [BUILD_COMMAND, AFFECTED_COMMAND];
 const BRANCH_PUSH = `refs/heads/feature ${'a'.repeat(40)} refs/heads/feature ${'b'.repeat(40)}\n`;
 const SQLITE_OUTPUT = 'Error: FOREIGN KEY constraint failed\n';
 const LINT_OUTPUT = 'lint: 2 findings\n';
@@ -96,6 +97,10 @@ function teedRecorder(
   return { tools, teed, plain };
 }
 
+function retryStepsOf(commands: readonly string[]): readonly string[] {
+  return commands.filter((command) => RETRY_STEPS.includes(command));
+}
+
 async function push(tools: Tools): Promise<number> {
   const { root, environment } = checkout();
   return await main([], root, tools, environment, BRANCH_PUSH, SETTINGS);
@@ -109,7 +114,7 @@ describe('[push-checks] a Nx step that hits the SQLite foreign key error runs on
         [AFFECTED_COMMAND]: [{ status: 1, output: SQLITE_OUTPUT }, CLEAN],
       });
       expect(await push(tools)).toBe(EXIT_CLEAN);
-      expect(teed).toEqual([BUILD_COMMAND, AFFECTED_COMMAND, AFFECTED_COMMAND]);
+      expect(retryStepsOf(teed)).toEqual([BUILD_COMMAND, AFFECTED_COMMAND, AFFECTED_COMMAND]);
       expect(plain).toEqual([]);
       expect(stderr.join('\n')).toContain('push-checks:');
     },
@@ -123,7 +128,7 @@ describe('[push-checks] a Nx step that hits the SQLite foreign key error runs on
         [BUILD_COMMAND]: [{ status: 1, output: `${LINT_OUTPUT}${SQLITE_OUTPUT}` }, CLEAN],
       });
       expect(await push(tools)).toBe(EXIT_CLEAN);
-      expect(teed).toEqual([BUILD_COMMAND, BUILD_COMMAND, AFFECTED_COMMAND]);
+      expect(retryStepsOf(teed)).toEqual([BUILD_COMMAND, BUILD_COMMAND, AFFECTED_COMMAND]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -168,7 +173,7 @@ describe('[push-checks] a Nx step that hits the SQLite foreign key error runs on
         ],
       });
       expect(await push(tools)).toBe(EXIT_CLEAN);
-      expect(teed).toEqual([BUILD_COMMAND, AFFECTED_COMMAND]);
+      expect(retryStepsOf(teed)).toEqual([BUILD_COMMAND, AFFECTED_COMMAND]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -184,7 +189,7 @@ describe('[push-checks] a Nx step that hits the SQLite foreign key error runs on
         },
       };
       expect(await push(tools)).toBe(EXIT_CLEAN);
-      expect(commands).toEqual([BUILD_COMMAND, AFFECTED_COMMAND]);
+      expect(retryStepsOf(commands)).toEqual([BUILD_COMMAND, AFFECTED_COMMAND]);
     },
     GIT_TIMEOUT_MS,
   );
