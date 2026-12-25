@@ -1,3 +1,28 @@
+export const KYSELY_SHAPE = String.raw`
+interface Command {
+  execute(): Promise<void>;
+}
+interface Controlled {
+  commit(): Command;
+  rollback(): Command;
+  savepoint(name: string): Command;
+  rollbackToSavepoint(name: string): Command;
+  releaseSavepoint(name: string): Command;
+}
+interface Builder<Handle> {
+  execute(): Promise<Handle & Controlled>;
+}
+interface KyselyShape<Handle> {
+  readonly isTransaction: boolean;
+  connection(): {
+    execute<T>(
+      work: (connection: { startTransaction(): Builder<Handle> }) => Promise<T>,
+      options?: { readonly signal?: AbortSignal },
+    ): Promise<T>;
+  };
+}
+`;
+
 export const FAKES = String.raw`
 const ENTITY_KIND = Symbol.for('drizzle:entityKind');
 

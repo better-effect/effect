@@ -230,9 +230,10 @@ for (const library of LIBRARIES) {
       TIMEOUT,
       async () => {
         const run = await played(library, 'commitConflict');
+        const round = FAILED_COMMIT[library];
 
         expect(run).toMatchObject({
-          log: [...COMMITTED, ...COMMITTED, ...COMMITTED, ...COMMITTED],
+          log: [...round, ...round, ...round, ...round],
           waits: [100, 200, 400],
           kind: 'failure',
           name: 'SerializationFailure',

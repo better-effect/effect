@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { sqlTemplate } from '../../src/templates/sql.ts';
 import { transactionTemplate } from '../../src/templates/transaction.ts';
-import { FAKES } from './templates-transaction-fakes.ts';
+import { FAKES, KYSELY_SHAPE } from './templates-transaction-fakes.ts';
 import { KIT } from './templates-transaction-kit.ts';
 import type { TransactionLibrary } from '../../src/templates/transaction.ts';
 import { linkWorkspace, makeProject, PACKAGES_DIR, readFileText, realPorts } from './project.ts';
@@ -40,29 +40,7 @@ import type { Op } from '@better-effect/core';
 import { transaction as drizzle } from './airlocks/drizzle.ts';
 import { transaction as kysely } from './airlocks/kysely.ts';
 import type { DatabaseFailure } from './airlocks/sql-failures.ts';
-
-interface Command {
-  execute(): Promise<void>;
-}
-interface Controlled {
-  commit(): Command;
-  rollback(): Command;
-  savepoint(name: string): Command;
-  rollbackToSavepoint(name: string): Command;
-  releaseSavepoint(name: string): Command;
-}
-interface Builder<Handle> {
-  execute(): Promise<Handle & Controlled>;
-}
-interface KyselyShape<Handle> {
-  readonly isTransaction: boolean;
-  connection(): {
-    execute<T>(
-      work: (connection: { startTransaction(): Builder<Handle> }) => Promise<T>,
-      options?: { readonly signal?: AbortSignal },
-    ): Promise<T>;
-  };
-}
+${KYSELY_SHAPE}
 interface KyselyDb extends KyselyShape<KyselyDb> {
   readonly label: string;
 }
@@ -222,14 +200,15 @@ export async function fixture(): Promise<Fixture> {
   cached ??= (async (): Promise<Fixture> => {
     const dir = await project({
       'types.ts': TYPES,
-      'probe.ts': PROBE,
+      'fakes.mjs': FAKES,
+      'probe.mjs': PROBE,
       'synchronous/synchronous.ts': SYNCHRONOUS,
       'synchronous/tsconfig.json': SYNCHRONOUS_TSCONFIG,
     });
     return {
       tsc: await typeCheck(dir, 'tsconfig.json'),
       synchronous: await typeCheck(dir, 'synchronous/tsconfig.json', '--pretty'),
-      played: await printed(dir, 'probe.ts'),
+      played: await printed(dir, 'probe.mjs'),
     };
   })();
   return await cached;
