@@ -138,11 +138,10 @@ function backIssueA(job: WriteJob, e: IssueA): Back {
         sameAs(job, e.marker === 'pick'),
       );
     case 'swap-state-label':
-      return backIssue(
-        job,
-        own,
-        (labels) => labels.includes(`${STAGE}${e.to}`) && !labels.includes(`${STAGE}${e.from}`),
-      );
+      return backIssue(job, own, (labels) => {
+        const stages = labels.filter((label) => label.startsWith(STAGE));
+        return stages.length === 1 && stages[0] === `${STAGE}${e.to}`;
+      });
     case 'add-label':
       return backIssue(job, targetOf(e.issue, job), (labels) => labels.includes(e.label));
     case 'remove-label':
