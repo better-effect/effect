@@ -44,6 +44,11 @@ export interface BorrowedRule {
     readonly note: string;
     // (undocumented)
     readonly options: readonly unknown[];
+    // (undocumented)
+    readonly strict?: {
+        readonly level: Severity;
+        readonly options: readonly unknown[];
+    };
 }
 
 // Warning: (ae-forgotten-export) The symbol "Presets" needs to be exported by the entry point lint.plugin.d.ts
