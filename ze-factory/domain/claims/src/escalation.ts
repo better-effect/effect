@@ -5,7 +5,13 @@ import type { ItemMarker, ParsedMarker, TraceMarker } from '@better-effect/zf-pr
 import { limitCountOf } from '@better-effect/zf-process-rules';
 import { tried } from './claim-io.ts';
 import type { ClaimPorts } from './claim-io.ts';
-import { skipOf, uncountedClassesOf, withReadBack } from '@better-effect/zf-model';
+import {
+  isUnsent,
+  postOnce,
+  skipOf,
+  uncountedClassesOf,
+  withReadBack,
+} from '@better-effect/zf-model';
 import type { Skip, TrackerError } from '@better-effect/zf-model';
 
 export const ESCALATION_HEAD = 'NEEDS-HUMAN escalation';
@@ -172,10 +178,25 @@ export function conflictCheck(stages: readonly string[]): EscalateCheck {
   };
 }
 
-export function escalateItem(
-  ports: ClaimPorts,
-  input: { readonly slot: string; readonly issue: number; readonly check: EscalateCheck },
-): Op<'escalated' | 'failed'> {
+export interface Escalation {
+  readonly slot: string;
+  readonly issue: number;
+  readonly check: EscalateCheck;
+  readonly owed?: Map<number, string>;
+}
+
+export function sendOwedNotes(ports: ClaimPorts, owed: Map<number, string>): Op<void> {
+  return op('claim-owed-notes')(async (ctx) => {
+    for (const [issue, body] of owed) {
+      const post = () =>
+        postOnce(ports.tracker.comments(issue), ports.tracker.postComment(issue, body), body);
+      const sent = await ctx.use(tried(ports, post, false));
+      if (sent.ok || !isUnsent(sent.error)) owed.delete(issue);
+    }
+  });
+}
+
+export function escalateItem(ports: ClaimPorts, input: Escalation): Op<'escalated' | 'failed'> {
   const { issue, check } = input;
   const body = [...check.lines, ESCALATION_NOTE].join('\n');
   const landed = (): Op<{ readonly id: number; readonly url: string } | undefined, TrackerError> =>
@@ -207,6 +228,7 @@ export function escalateItem(
       ),
     );
     if (!posted.ok) {
+      if (isUnsent(posted.error)) input.owed?.set(issue, body);
       ports.log.event({
         slot: input.slot,
         event: 'escalation-note-failed',
@@ -222,10 +244,7 @@ export function escalateItem(
   });
 }
 
-export function escalationSkip(
-  ports: ClaimPorts,
-  input: { readonly slot: string; readonly issue: number; readonly check: EscalateCheck },
-): Op<Skip> {
+export function escalationSkip(ports: ClaimPorts, input: Escalation): Op<Skip> {
   return op('claim-escalation-skip')(async (ctx) => {
     const done = await ctx.use(escalateItem(ports, input));
     return done === 'escalated'

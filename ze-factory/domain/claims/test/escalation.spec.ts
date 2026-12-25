@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
-import { panic } from '@better-effect/kernel';
+import { op, panic } from '@better-effect/kernel';
 import { SAMPLE_TIME, sampleSlot, sampleState } from '@better-effect/zf-testkit';
-import { isoOf, traceClassOf } from '@better-effect/zf-model';
+import { isoOf, traceClassOf, TrackerError } from '@better-effect/zf-model';
 import type { TrackerComment } from '@better-effect/zf-model';
 import { claimForFreeSlots } from '../src/candidates.ts';
 import { itemMarkersOf } from '@better-effect/zf-process-rules';
@@ -56,13 +56,30 @@ function rigOf(seed: CandidateSeed): CandidateRig {
   return candidateRig({ state: sampleState({ slots: [sampleSlot()] }), ...seed });
 }
 
+function refusingNote(r: CandidateRig, first: 'sent' | 'unsent'): CandidateRig {
+  const { tracker } = r.ports;
+  const error = new TrackerError({
+    message: 'lane',
+    class: 'rate-limited',
+    status: undefined,
+    write: true,
+    refused: 'lane',
+  });
+  const postComment = (n: number, body: string) =>
+    op<{ errors: TrackerError }>('refused-note')(async (ctx) => {
+      if (first === 'sent') await ctx.use(tracker.postComment(n, body));
+      return ctx.fail(error);
+    });
+  return { ...r, ports: { ...r.ports, tracker: { ...tracker, postComment } } };
+}
+
 const THREE = [
   ['r1', 1, 'red', 'failed', 'model-result-invalid'],
   ['r2', 2, 'red', 'failed', 'gate-refused'],
   ['r3', 3, 'red', 'failed', 'session-stuck'],
 ] as const;
 
-describe('item escalation: unit tests generated from this BDD description: Given an item with failed or expired runs or many review rounds in one stage, When a slot checks the line before the claim, Then at the limit the runner adds wait:owner and posts one NEEDS-HUMAN comment and skips the line, transient causes and old runs and runs before the newest escalation do not count, a failed label write skips the line as unknown, and a failed note keeps the label', () => {
+describe('item escalation: unit tests generated from this BDD description: Given an item with failed or expired runs or many review rounds in one stage, When a slot checks the line before the claim, Then at the limit the runner adds wait:owner and posts one NEEDS-HUMAN comment and skips the line, transient causes and old runs and runs before the newest escalation do not count, a failed label write skips the line as unknown, and a failed note keeps the label, a note that the write lane refuses is posted by a later pass (ADES-22) and only once (ADES-23)', () => {
   it('[ADES-01] 3 failed traces of red within 7 days add wait:owner and post one NEEDS-HUMAN escalation with the causes (valid)', async () => {
     const r = rigOf({ comments: traces(THREE) });
     await tick(r);
@@ -395,5 +412,26 @@ describe('item escalation: unit tests generated from this BDD description: Given
     expect(check(DEFAULT_LIMITS.rounds)).toBeUndefined();
     expect(check(4)).toBeUndefined();
     expect(check(3)).toMatchObject({ kind: 'escalate', count: 3 });
+  });
+
+  it('[ADES-22] a note that the lane refuses is posted by a later pass, once (exceptional)', async () => {
+    const r = rigOf({ comments: traces(THREE) });
+    await tick(refusingNote(r, 'unsent'));
+    expect(posted(r)).toStrictEqual([]);
+    expect(r.tracker.labelsOf(7)).toContain('wait:owner');
+    await tick(r);
+    await tick(r);
+    expect(posted(r)).toHaveLength(1);
+  });
+
+  it('[ADES-23] a refused try after one that was sent posts no second note, and another failure owes nothing (valid, invalid)', async () => {
+    const sent = rigOf({ comments: traces(THREE) });
+    await tick(refusingNote(sent, 'sent'));
+    await tick(sent);
+    expect(posted(sent)).toHaveLength(1);
+    const lost = rigOf({ comments: traces(THREE) });
+    for (let index = 0; index < 60; index += 1) lost.tracker.failNext('postComment', 'outage');
+    await tick(lost);
+    expect(lost.ports.memory.owedNotes.size).toBe(0);
   });
 });

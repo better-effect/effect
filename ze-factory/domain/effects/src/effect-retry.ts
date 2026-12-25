@@ -116,7 +116,8 @@ export function writeRetrying(job: WriteJob, action: string): Op<Written, StateE
       if (stopped !== undefined) {
         return stopped.kind === 'unowned' ? { ...stopped, unwritten } : stopped;
       }
-      const tried = await ctx.use(attempt(writeEffect(job)));
+      const sent = errors.length === 0 ? job : { ...job, again: true };
+      const tried = await ctx.use(attempt(writeEffect(sent)));
       if (tried.kind === 'ok') return { kind: 'ok', receipt: tried.value };
       errors.push(tried.error);
       const count = await ctx.use(sentCount(job, action, tried.error));

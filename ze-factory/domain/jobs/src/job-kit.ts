@@ -108,10 +108,15 @@ export interface JobTraceState {
   readonly costUnknown: Set<string>;
   newest: NewestPass | undefined;
 }
+export interface OwedTrace {
+  readonly issue: number;
+  readonly body: string;
+}
 export interface JobMemory {
   readonly lease: LeaseMemory;
   readonly running: Set<string>;
   readonly traces: Map<string, JobTraceState>;
+  readonly owed: Map<string, OwedTrace>;
   readonly blocked: Map<string, number>;
 }
 export interface EndInput {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
-import { panic } from '@better-effect/kernel';
-import { gapUsage, reportedUsage, valueOp } from '@better-effect/zf-model';
+import { err, panic } from '@better-effect/kernel';
+import { gapUsage, reportedUsage, TrackerError, valueOp } from '@better-effect/zf-model';
 import type { JSONValue, Usage } from '@better-effect/zf-model';
 import { patchSlot } from '@better-effect/zf-state';
 import { SAMPLE_TIME } from '@better-effect/zf-testkit';
@@ -47,6 +47,22 @@ function onlyTrace(node: JobNode): string {
 }
 
 const MAX_TICKS = 2000;
+
+function refusingTrace(ports: JobPorts, refused: TrackerError['refused']): JobPorts {
+  const { tracker } = ports;
+  const error = new TrackerError({
+    message: 'lane',
+    class: 'rate-limited',
+    status: undefined,
+    write: true,
+    refused,
+  });
+  const postComment = (n: number, body: string) =>
+    body.startsWith('TRACE ')
+      ? async () => Promise.resolve(err(error))
+      : tracker.postComment(n, body);
+  return { ...ports, tracker: { ...tracker, postComment } };
+}
 
 function usageNumber(step: number): Usage {
   return reportedUsage({ tokensIn: step * 10, tokensCached: 0, tokensOut: 0 }, step / 100, 'sim');
@@ -120,7 +136,7 @@ function passesLineOf(text: string): string | undefined {
   return text.split('\n').find((line) => line.startsWith('passes: '));
 }
 
-describe('job trace: unit tests generated from this BDD description: Given a job pass that ends, When the runner posts its trace, Then the trace holds the issue of the lease, the job name as stage, round none and the times of the pass, a pass with no telemetry yet hands its trace to the late fill, and a failed post does not fail the pass', () => {
+describe('job trace: unit tests generated from this BDD description: Given a job pass that ends, When the runner posts its trace, Then the trace holds the issue of the lease, the job name as stage, round none and the times of the pass, a pass with no telemetry yet hands its trace to the late fill, and a failed post does not fail the pass, and a failed-pass trace that the write lane refused is posted with the next pass (ADJT-12, ADJT-13)', () => {
   it('[ADJT-01] a completed sweep pass posts one trace on the issue of its lease with the job name as stage, round none and a passes line of one pass (valid)', async () => {
     const { world, node, rig } = one(2 * MINUTE);
     await runFor(world, rig, 3 * MINUTE);
@@ -354,5 +370,24 @@ describe('job trace: unit tests generated from this BDD description: Given a job
       'passes: 2 tokens=30 cost=0.0300',
       'passes: 1 tokens=30 cost=0.0300',
     ]);
+  });
+
+  it('[ADJT-12] a failed pass trace that the lane refuses is posted with the next trace, once (exceptional)', async () => {
+    const run = one(600 * MINUTE);
+    const refused = refusingTrace(run.rig.ports, 'lane');
+    await passesEnded(run, refused, 1);
+    expect(tracesOf(run.node)).toStrictEqual([]);
+    expect(run.rig.memory.owed.size).toBe(1);
+    await passesEnded(run, run.rig.ports, 2);
+    const posted = tracesOf(run.node);
+    expect(posted).toHaveLength(2);
+    expect(new Set(posted).size).toBe(2);
+    expect(run.rig.memory.owed.size).toBe(0);
+  });
+
+  it('[ADJT-13] a trace post that fails for another cause is not owed (invalid)', async () => {
+    const run = one(600 * MINUTE);
+    await passesEnded(run, refusingTrace(run.rig.ports, undefined), 1);
+    expect(run.rig.memory.owed.size).toBe(0);
   });
 });

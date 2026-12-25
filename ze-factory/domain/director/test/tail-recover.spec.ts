@@ -1,6 +1,7 @@
-import { op, panic, run } from '@better-effect/kernel';
+import { err, op, panic, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
+import { TrackerError } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import { SAMPLE_ISSUE, SAMPLE_RUN, SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
 import { finishRun } from '../src/finish.ts';
@@ -86,7 +87,33 @@ async function write(bench: FinishBench, name: string, text: string): Promise<vo
   await run(bench.files.runs.write(SAMPLE_RUN_DIR, name, text));
 }
 
-describe('tail recovery: unit tests generated from this BDD description: Given a run folder with a tail.json that a dead process left, When a new process starts and scans the run folders, Then it posts the pending TRACE once, renames the record and logs run-ended once, and a second scan does nothing (FTLR-01); When the TRACE is on the issue already, Then nothing is posted twice (FTLR-02); When the folder is live, the record is bad or the record is forged, Then nothing is posted (FTLR-03 to FTLR-05); When the key runs already or one root cannot be listed, Then nothing starts twice and the other roots are still scanned (FTLR-06, FTLR-07)', () => {
+function refusing(bench: FinishBench): FinishDeps {
+  const { tracker } = bench.deps;
+  const error = new TrackerError({
+    message: 'lane',
+    class: 'rate-limited',
+    status: undefined,
+    write: true,
+    refused: 'lane',
+  });
+  const postComment = (n: number, body: string) =>
+    body.startsWith('TRACE')
+      ? async () => Promise.resolve(err(error))
+      : tracker.postComment(n, body);
+  return { ...bench.deps, tracker: { ...tracker, postComment } };
+}
+
+async function refusedInline(): Promise<FinishBench> {
+  const bench = finishBench(SEED);
+  await prepareFiles(bench, SEED, GREEN_READY_BODIES);
+  await run(bench.files.runs.write(SAMPLE_RUN_DIR, 'run-id', `${SAMPLE_RUN}\n`));
+  await run(
+    finishRun(refusing(bench), { slot: bench.input.slot, from: 'result', stopping: 'none' }),
+  );
+  return bench;
+}
+
+describe('tail recovery: unit tests generated from this BDD description: Given a run folder with a tail.json that a dead process left, When a new process starts and scans the run folders, Then it posts the pending TRACE once, renames the record and logs run-ended once, and a second scan does nothing (FTLR-01); When the TRACE is on the issue already, Then nothing is posted twice (FTLR-02); When the folder is live, the record is bad or the record is forged, Then nothing is posted (FTLR-03 to FTLR-05); When the key runs already or one root cannot be listed, Then nothing starts twice and the other roots are still scanned (FTLR-06, FTLR-07); When the write lane refuses the TRACE, Then the record stays and a later scan posts it once (FTLR-08), also for a detached tail (FTLR-09) and for a finish that posts inline (FTLR-10)', () => {
   it('[FTLR-01] a pending tail is finished once at the next start and not twice (valid)', async () => {
     const bench = await abandoned();
     expect(traces(bench)).toStrictEqual([]);
@@ -178,5 +205,41 @@ describe('tail recovery: unit tests generated from this BDD description: Given a
     const { count, started } = await recover(bench, { roots: ['/gone', ROOT], deps });
     expect(count).toBe(1);
     expect(started.map((entry) => entry.key)).toStrictEqual([tailKey(SAMPLE_RUN)]);
+  });
+
+  it('[FTLR-08] a TRACE that the lane refuses in a recovery stays for the next scan, which posts it once (exceptional)', async () => {
+    const bench = await abandoned();
+    const { started } = await recover(bench, { deps: refusing(bench) });
+    for (const entry of started) await run(entry.work);
+    expect(traces(bench)).toStrictEqual([]);
+    expect(await has(bench, TAIL_FILE)).toBe(true);
+    expect(events(bench, 'run-ended')).toHaveLength(0);
+    await recoverAndRun(bench);
+    await recoverAndRun(bench);
+    expect(traces(bench)).toHaveLength(1);
+    expect(events(bench, 'run-ended')).toHaveLength(1);
+  });
+
+  it('[FTLR-09] a detached tail whose TRACE the lane refuses keeps its record, and run-ended is logged once (exceptional)', async () => {
+    const bench = finishBench(SEED);
+    await prepareFiles(bench, SEED, GREEN_READY_BODIES);
+    await run(bench.files.runs.write(SAMPLE_RUN_DIR, 'run-id', `${SAMPLE_RUN}\n`));
+    const deps: FinishDeps = { ...refusing(bench), detachTail: true };
+    await run(finishRun(deps, { slot: bench.input.slot, from: 'result', stopping: 'none' }));
+    for (const entry of bench.later) await run(entry.work);
+    expect(traces(bench)).toStrictEqual([]);
+    expect(await has(bench, TAIL_FILE)).toBe(true);
+    expect(await recoverAndRun(bench)).toBe(1);
+    expect(traces(bench)).toHaveLength(1);
+    expect(events(bench, 'run-ended')).toHaveLength(1);
+  });
+
+  it('[FTLR-10] a TRACE that the lane refuses at the end of a finish is posted by a later scan (exceptional)', async () => {
+    const bench = await refusedInline();
+    expect(traces(bench)).toStrictEqual([]);
+    expect(await recoverAndRun(bench)).toBe(1);
+    expect(traces(bench)).toHaveLength(1);
+    expect(await has(bench, TAIL_DONE_FILE)).toBe(true);
+    expect(events(bench, 'run-ended')).toHaveLength(1);
   });
 });

@@ -18,6 +18,7 @@ export interface StageFailure {
 export interface CandidateMemory {
   readonly deferrals: Map<number, Deferral>;
   readonly said: Set<string>;
+  readonly owedNotes: Map<number, string>;
   readonly refusals: Map<string, Refusal>;
   readonly skipSaid: Set<string>;
   readonly idleSeen: Set<string>;
@@ -56,6 +57,7 @@ export function createCandidateMemory(): CandidateMemory {
   return {
     deferrals: new Map(),
     said: new Set(),
+    owedNotes: new Map(),
     refusals: new Map(),
     skipSaid: new Set(),
     idleSeen: new Set(),

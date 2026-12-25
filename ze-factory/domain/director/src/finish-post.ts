@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, withBudget } from '@better-effect/zf-model';
+import { attempt, isUnsent, withBudget } from '@better-effect/zf-model';
 import type { StateError, Usage } from '@better-effect/zf-model';
 import { freshComments } from '@better-effect/zf-ports';
 import { parseMarker } from '@better-effect/zf-process-rules';
@@ -119,7 +119,7 @@ export interface PostInput {
   readonly usage: Usage;
 }
 
-export type Posted = 'posted' | 'present' | 'kept';
+export type Posted = 'posted' | 'present' | 'kept' | 'owed';
 
 function postedOf(d: PostDeps, p: PostInput, commentID: number): PostedTrace {
   return {
@@ -147,23 +147,28 @@ export function postBody(d: PostDeps, p: PostInput): Op<Posted> {
     const posted = await ctx.use(attempt(d.tracker.postComment(held.run.issue, p.body(p.usage))));
     if (posted.kind === 'failed') {
       await ctx.use(keepUnposted(d, at, posted.error.class, p.body(p.usage)));
-      return 'kept';
+      return isUnsent(posted.error) ? 'owed' : 'kept';
     }
     await ctx.use(afterPosted(d, postedOf(d, p, posted.value.id)));
     return 'posted';
   });
 }
 
+export interface TracePost {
+  readonly usage: Usage;
+  readonly owedSince?: number;
+}
+
 export function postTrace(
   c: CloseInput,
   held: Held,
   input: { readonly check: string; readonly ends: readonly WorktreeEnd[] },
-): Op<Usage, StateError> {
+): Op<TracePost, StateError> {
   return op<{ errors: StateError }>('finish-post-trace')(async (ctx) => {
     const { d } = c;
     const endedAt = d.clock.now();
     const usage = await ctx.use(usageOfEnding(d, held, { made: c.ending.made, endedAt }));
-    if (held.run.finish.tracePosted) return usage;
+    if (held.run.finish.tracePosted) return { usage };
     const body = traceTextOf(c, held, { ...input, endedAt });
     const posted = await ctx.use(
       postBody(d, {
@@ -176,11 +181,12 @@ export function postTrace(
         usage,
       }),
     );
-    if (posted === 'kept') return usage;
+    if (posted === 'owed') return { usage, owedSince: endedAt };
+    if (posted === 'kept') return { usage };
     await ctx.use(
       patchRun(d, c.slot, (run) => ({ ...run, finish: { ...run.finish, tracePosted: true } })),
     );
     tracePostedEvent(d, c.slot, held.run.runId);
-    return usage;
+    return { usage };
   });
 }

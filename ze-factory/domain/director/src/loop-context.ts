@@ -225,7 +225,7 @@ export interface LoopMemory {
   startedAt: number | undefined;
   timed: Set<string>;
   housekeepingFailedSaid: boolean;
-  tailsRecovered: boolean;
+  tailRecoveryAt: number | undefined;
   recoveredAt: number | undefined;
   resuming: boolean;
   ending: boolean;
@@ -331,7 +331,7 @@ export function newMemory(): LoopMemory {
     startedAt: undefined,
     timed: new Set(),
     housekeepingFailedSaid: false,
-    tailsRecovered: false,
+    tailRecoveryAt: undefined,
     recoveredAt: undefined,
     resuming: false,
     ending: false,
