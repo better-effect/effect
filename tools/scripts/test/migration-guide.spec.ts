@@ -217,9 +217,9 @@ describe('migration guide', () => {
       'exit code',
       'SP-01',
       'SP-10',
-      'F1',
-      'F2',
-      'F3',
+      '`f1`',
+      '`f2`',
+      '`f3`',
     ]) {
       expect(guide).toContain(text);
     }

@@ -44,7 +44,7 @@ const EXPECTED_MARKDOWN = [
   '| 2 | Effect.runFork | native | C08:30 | MG-13 | fallback | L | - |',
   '',
   '## Fallbacks',
-  '- src/b.ts:2:1 F1 no equivalent runtime',
+  '- src/b.ts:2:1 f1 no equivalent runtime',
   '',
   '## Marked idempotent, not proven',
   '-',
@@ -141,13 +141,13 @@ describe('report', () => {
     expect(summary.repairRounds).toBe(1);
   });
 
-  it('[report] a site that needed a fallback is marked and listed in its own section', () => {
+  it('[report][regression] a site that needed a fallback is marked and listed in its own section', () => {
     const report = buildReport(parts());
     const fork = report.files.flatMap((file) => file.sites).find((s) => s.id === 'src/b.ts:2:1');
     expect(fork?.outcome).toBe('fallback');
-    expect(fork?.fallback).toEqual({ kind: 'F1', reason: 'no equivalent runtime' });
+    expect(fork?.fallback).toEqual({ kind: 'f1', reason: 'no equivalent runtime' });
     const markdown = renderMarkdown(report);
-    expect(markdown).toContain('## Fallbacks\n- src/b.ts:2:1 F1 no equivalent runtime\n');
+    expect(markdown).toContain('## Fallbacks\n- src/b.ts:2:1 f1 no equivalent runtime\n');
   });
 
   it('[report] the Markdown lists the generated modules and the mapping hash', () => {

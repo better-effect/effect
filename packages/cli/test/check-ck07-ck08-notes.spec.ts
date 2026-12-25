@@ -85,11 +85,25 @@ function reportOf(sites: readonly SiteRecord[]): string {
   return JSON.stringify({ schemaVersion: 1, files: [file] });
 }
 
-const FALLBACK_REPORT = reportOf([
-  site(4, 'fallback', { kind: 'F1', reason: REASON_RACE }),
-  site(6, 'exact'),
-  site(9, 'fallback', { kind: 'F2', reason: REASON_SCOPE }),
-]);
+const OLD_FALLBACK_SITE = {
+  ...site(12, 'fallback'),
+  fallback: { kind: 'F1', reason: REASON_RACE },
+};
+
+const FALLBACK_REPORT = JSON.stringify({
+  schemaVersion: 1,
+  files: [
+    {
+      file: 'src/a.ts',
+      sites: [
+        site(4, 'fallback', { kind: 'f1', reason: REASON_RACE }),
+        site(6, 'exact'),
+        site(9, 'fallback', { kind: 'f2', reason: REASON_SCOPE }),
+        OLD_FALLBACK_SITE,
+      ],
+    },
+  ],
+});
 
 const FOREIGN_REPORTS: readonly (readonly [string, string])[] = [
   ['no fallback site', reportOf([site(6, 'exact')])],
@@ -112,7 +126,7 @@ const NOTED_PROJECT: Readonly<Record<string, string>> = {
 
 const NOTE_SOURCES: Readonly<Record<string, string>> = {
   'README.md': 'Effect.gen was here.\n',
-  [REPORT_PATH]: reportOf([site(4, 'fallback', { kind: 'F1', reason: REASON_RACE })]),
+  [REPORT_PATH]: reportOf([site(4, 'fallback', { kind: 'f1', reason: REASON_RACE })]),
 };
 
 async function checked(
@@ -169,17 +183,20 @@ afterAll(cleanupProjects);
 
 describe('check notes', () => {
   it(
-    '[CN-01] each fallback site of the last upgrade report is one CK-07 note',
+    '[CN-01][regression] each fallback site of the last upgrade report is one CK-07 note',
     async () => {
       const result = await checked({ [REPORT_PATH]: FALLBACK_REPORT });
       const notes = notesOf(result, 'CK-07');
-      expect(placesOf(notes)).toStrictEqual(['src/a.ts:4', 'src/a.ts:9']);
-      expect(result.notes).toHaveLength(2);
+      expect(placesOf(notes)).toStrictEqual(['src/a.ts:4', 'src/a.ts:9', 'src/a.ts:12']);
+      expect(result.notes).toHaveLength(3);
       expect(notes[0]?.message).toBe(
-        `The last upgrade used a fallback here (F1: ${REASON_RACE}). Review the site and rewrite it by hand if the behaviour differs.`,
+        `The last upgrade used a fallback here (f1: ${REASON_RACE}). Review the site and rewrite it by hand if the behaviour differs.`,
       );
       expect(notes[1]?.message).toBe(
-        `The last upgrade used a fallback here (F2: ${REASON_SCOPE}). Review the site and rewrite it by hand if the behaviour differs.`,
+        `The last upgrade used a fallback here (f2: ${REASON_SCOPE}). Review the site and rewrite it by hand if the behaviour differs.`,
+      );
+      expect(notes[2]?.message).toBe(
+        `The last upgrade used a fallback here (F1: ${REASON_RACE}). Review the site and rewrite it by hand if the behaviour differs.`,
       );
       expectUntouched(result);
     },

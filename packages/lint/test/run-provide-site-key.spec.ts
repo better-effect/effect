@@ -37,7 +37,7 @@ describe('run provide site keys (T-1415)', () => {
     expect([row?.rule, row?.fix, row?.group, row?.outcome, row?.confidence]).toStrictEqual([
       'migrate-imports',
       'manual',
-      'IL',
+      'il',
       'fallback',
       'low',
     ]);

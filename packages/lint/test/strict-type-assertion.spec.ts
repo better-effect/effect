@@ -161,7 +161,7 @@ describe('strict-type-checked no-unsafe-type-assertion', () => {
     }
   });
 
-  it('[UA-03] the row is a built borrowed type-aware row with engine L2 and presets exactly strict-type-checked', () => {
+  it('[UA-03] the row is a built borrowed type-aware row with engine l2 and presets exactly strict-type-checked', () => {
     const row = rowOf(RULE_NAME);
     expect(row).toMatchObject({
       kind: 'borrowed',
@@ -169,7 +169,7 @@ describe('strict-type-checked no-unsafe-type-assertion', () => {
       severity: 'error',
       needs: 'types',
       fix: 'none',
-      engine: 'L2',
+      engine: 'l2',
       presets: ['strict-type-checked'],
     });
     expect(row?.goal.startsWith('Borrowed:')).toBe(true);

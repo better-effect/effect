@@ -181,7 +181,7 @@ describe('strict-type-checked rules', () => {
         severity: 'error',
         fix: 'none',
         needs: types ? 'types' : 'syntax',
-        engine: types ? 'L2' : 'L1',
+        engine: types ? 'l2' : 'l1',
       });
       expect(row?.presets, id).toStrictEqual([TIER]);
       expect(Object.keys(row?.messages ?? {}), id).toStrictEqual(['found']);

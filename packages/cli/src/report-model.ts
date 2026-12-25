@@ -41,7 +41,7 @@ export interface SiteInput {
   };
   readonly key: string;
   readonly fallback?: {
-    readonly kind: 'F1' | 'F2' | 'F3';
+    readonly kind: 'F1' | 'F2' | 'F3' | 'f1' | 'f2' | 'f3';
     readonly reason: string;
   };
 }
@@ -55,7 +55,7 @@ export interface SiteRecord extends Pick<SiteInput, 'line' | 'column' | 'from' |
   readonly semantics: readonly string[];
   readonly decisions: readonly string[];
   readonly fallback?: {
-    readonly kind: 'F1' | 'F2' | 'F3';
+    readonly kind: 'F1' | 'F2' | 'F3' | 'f1' | 'f2' | 'f3';
     readonly reason: string;
   };
 }

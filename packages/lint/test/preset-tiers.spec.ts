@@ -49,7 +49,7 @@ const BASE_ROW: CatalogueRow = {
   severity: 'warn',
   needs: 'syntax',
   fix: 'none',
-  engine: 'L1',
+  engine: 'l1',
   presets: ['recommended'],
   messages: {},
   status: 'built',

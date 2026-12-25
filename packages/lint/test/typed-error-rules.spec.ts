@@ -267,7 +267,7 @@ describe('typed error rules', () => {
         severity: 'error',
         needs: 'types',
         fix: 'none',
-        engine: 'L2',
+        engine: 'l2',
         presets: ['recommended-type-checked', 'strict-type-checked'],
       });
       expect(row?.goal.startsWith('Borrowed:'), name).toBe(true);

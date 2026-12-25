@@ -23,7 +23,7 @@ interface ReportSite {
   readonly fallback?: { readonly kind: string };
 }
 
-interface ReportJson {
+interface ReportJSON {
   readonly summary: { readonly semantics: Readonly<Record<string, number>> };
   readonly files: readonly { readonly file: string; readonly sites: readonly ReportSite[] }[];
 }
@@ -44,13 +44,13 @@ const isSite = (value: unknown): value is ReportSite =>
   (value['fallback'] === undefined ||
     (isRecord(value['fallback']) && typeof value['fallback']['kind'] === 'string'));
 
-const isFileEntry = (value: unknown): value is ReportJson['files'][number] =>
+const isFileEntry = (value: unknown): value is ReportJSON['files'][number] =>
   isRecord(value) &&
   typeof value['file'] === 'string' &&
   Array.isArray(value['sites']) &&
   value['sites'].every(isSite);
 
-function reportJsonOf(text: string): ReportJson {
+function reportJSONOf(text: string): ReportJSON {
   const parsed: unknown = JSON.parse(text);
   const summary = isRecord(parsed) ? parsed['summary'] : undefined;
   const files = isRecord(parsed) ? parsed['files'] : undefined;
@@ -67,7 +67,7 @@ function reportJsonOf(text: string): ReportJson {
 
 interface Report {
   readonly sites: readonly ReportSite[];
-  readonly json: ReportJson;
+  readonly json: ReportJSON;
   readonly markdown: string;
 }
 
@@ -100,7 +100,7 @@ async function reportOf(lines: readonly string[]): Promise<Report> {
     stages: { codemod: async (opts, p) => valueOfOp(runCodemod({ ...opts, plugin }, p)) },
   };
   await valueOfOp(upgrade(options, ports));
-  const json = reportJsonOf(await readFileText(dir, 'be-migration/report.json'));
+  const json = reportJSONOf(await readFileText(dir, 'be-migration/report.json'));
   return {
     json,
     sites: json.files.find((entry) => entry.file === FILE)?.sites ?? [],
@@ -146,8 +146,8 @@ describe('the upgrade report of a schema check that can throw', () => {
       ]);
       expect(
         sitesAt(report, 2, 'Checks.canThrow').map((site) => [site.fallback?.kind, site.semantics]),
-      ).toStrictEqual([['F3', ['SP-35']]]);
-      expect(sectionOf(report.markdown, 'Fallbacks')).toMatch(/^- src\/validation\.ts:2:\d+ F3 /mu);
+      ).toStrictEqual([['f3', ['SP-35']]]);
+      expect(sectionOf(report.markdown, 'Fallbacks')).toMatch(/^- src\/validation\.ts:2:\d+ f3 /mu);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
