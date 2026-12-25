@@ -41,20 +41,9 @@ describe('sql-pg classification', () => {
   });
 
   it('[SQK-hostile] null, primitives and throwing property access never escape classification', () => {
-    for (const thrown of [
-      null,
-      undefined,
-      'bad',
-      1,
-      new Proxy(
-        {},
-        {
-          get: () => {
-            throw new Error('hostile');
-          },
-        },
-      ),
-    ]) {
+    const hostile = Proxy.revocable({}, {});
+    hostile.revoke();
+    for (const thrown of [null, undefined, 'bad', 1, hostile.proxy]) {
       expect(toDatabaseFailure(thrown).name).toBe('DatabaseError');
     }
   });
