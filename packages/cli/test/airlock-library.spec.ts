@@ -208,12 +208,10 @@ describe('airlock library', () => {
       ...library,
       packages: [{ folder: 'apps/api', name: '@acme/api', isApp: true }],
     };
-    await valueOfOp(
-      generateModules(
-        { ...monorepoProject, airlocks: linked },
-        ['apps/api/src/main.ts'],
-        world.ports,
-      ),
+    await generateModules(
+      { ...monorepoProject, airlocks: linked },
+      ['apps/api/src/main.ts'],
+      world.ports,
     );
     expect(world.files.get('/p/apps/api/src/main.ts')).toBe(
       [
