@@ -2,7 +2,13 @@ import { describe, expect, it } from '@rstest/core';
 import { sampleConfig } from '@better-effect/zf-testkit';
 import { keptFor } from '../src/kept.ts';
 import { newMemory } from '../src/loop-context.ts';
-import { changedKeys, changeKindOf, startKeysIn } from '../src/reload-kinds.ts';
+import {
+  changedKeys,
+  changeKindOf,
+  IN_PLACE_KEYS,
+  outOfPlaceKeysIn,
+  startKeysIn,
+} from '../src/reload-kinds.ts';
 
 const CONFIG = sampleConfig();
 const CONFIG_PATH = 'ze-factory/config/ze-factory.json';
@@ -33,9 +39,9 @@ describe('kinds of a change: unit tests generated from this BDD description: Giv
   });
 
   it('[ADHK-04] only the keys that a start reads ask for a restart (invalid)', () => {
-    expect(startKeysIn(['disk', 'finish', 'heavyQueue', 'jobs', 'base', 'nonsense'])).toStrictEqual(
-      ['finish', 'heavyQueue', 'jobs'],
-    );
+    expect(
+      startKeysIn(['disk', 'finish', 'heavyQueue', 'jobs', 'base', 'tracker', 'nonsense']),
+    ).toStrictEqual(['finish', 'heavyQueue', 'jobs', 'tracker']);
   });
 
   it('[ADHK-05] the kept memory is made once for one loop and again for another loop (exceptional)', () => {
@@ -43,5 +49,17 @@ describe('kinds of a change: unit tests generated from this BDD description: Giv
     const first = newMemory();
     expect(kept(first)).toBe(kept(first));
     expect(kept(newMemory())).not.toBe(kept(first));
+  });
+
+  it('[ADHK-06] in place are only value keys: a key of a file, a folder or a command, a key that a start reads and an unknown key need a new start, and the key start itself is in place (valid, invalid, exceptional)', () => {
+    expect(outOfPlaceKeysIn(['flow', 'intake', 'start'])).toStrictEqual([]);
+    const others = ['cleanRoom', 'preflight', 'limitsFile', 'generators', 'nonsense'];
+    expect(outOfPlaceKeysIn(['disk', ...others])).toStrictEqual(others);
+    expect(startKeysIn(IN_PLACE_KEYS)).toStrictEqual(['start']);
+  });
+
+  it('[ADHK-07] a change of the key decide asks for a restart, because the start reads the rule of the quorum into the policy of the vendors (invalid)', () => {
+    expect(startKeysIn(['decide', 'flow'])).toStrictEqual(['decide']);
+    expect(outOfPlaceKeysIn(['decide', 'flow'])).toStrictEqual(['decide']);
   });
 });

@@ -107,6 +107,7 @@ function restartOf(
   });
 }
 
+const LATER_WHY = 'the loop starts the session beside the claims';
 const LEFT_OUT_WHY = 'the checks left the harness out at the restart';
 
 function leftOutReport(deps: SessionDeps, plan: SlotPlan): Op<SlotReport, StateError> {
@@ -125,11 +126,18 @@ function leftOutAction(deps: SessionDeps, action: Action, leftOut: readonly stri
 function started(
   deps: SessionDeps,
   action: Action,
-  input: { readonly coreID: string | undefined; readonly leftOut: readonly string[] },
+  input: {
+    readonly coreID: string | undefined;
+    readonly leftOut: readonly string[];
+    readonly resumed: boolean;
+  },
 ): Op<SlotReport, StateError> {
   const coreID = input.coreID;
   if (action.kind !== 'blocked' && leftOutAction(deps, action, input.leftOut)) {
     return leftOutReport(deps, action.plan);
+  }
+  if (input.resumed && action.kind === 'start' && action.plan.role === 'worker') {
+    return valueOp(reportOf(action.plan, 'not-started', LATER_WHY));
   }
   switch (action.kind) {
     case 'reuse':
@@ -189,7 +197,7 @@ export function ensureSlots(
     if (plans.kind === 'failure') return ctx.fail(plans.error);
     const start = deps.book.get();
     const self = { login: start.login, machine: start.machine };
-    await ctx.use(deps.checkNames({ plans: plans.value, self }));
+    if (input.resumed !== true) await ctx.use(deps.checkNames({ plans: plans.value, self }));
     const warnings: string[] = [];
     const rows = await ctx.use(deps.core.terminals());
     const view: View = { rows, coreId: input.coreId, made: [], warnings };
@@ -205,7 +213,11 @@ export function ensureSlots(
     const reports = await ctx.use(
       all(
         actions.map((action) =>
-          started(deps, action, { coreID: input.coreId, leftOut: input.leftOut ?? [] }),
+          started(deps, action, {
+            coreID: input.coreId,
+            leftOut: input.leftOut ?? [],
+            resumed: input.resumed === true,
+          }),
         ),
         { concurrency: WORKER_LIMIT },
       ),

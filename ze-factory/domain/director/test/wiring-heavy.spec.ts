@@ -415,6 +415,46 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
     expect(groupsOf({})).toStrictEqual(['long 2', 'short 4']);
   });
 
+  it('[ADWH-16] shortByCores asks the caller for a short lane of each core, and a host with no cores and no key keep the shortWidth (valid, invalid)', () => {
+    const base = testDeps();
+    const shortOf = (cores: number | undefined, byCores: boolean): number | undefined => {
+      const asked = new Map<LaneGroup, number>();
+      const lanes = (width: number, group: LaneGroup): HeavyLanes => {
+        asked.set(group, width);
+        return memoryLanes(width);
+      };
+      const widths = {
+        ...base.plan.config.heavyQueue,
+        shortWidth: 5,
+        ...(byCores ? { shortByCores: { loadPerCore: 1.5, minFreeMemoryPercent: 10 } } : {}),
+      };
+      const host = { ...base.deps.host, ...(cores === undefined ? {} : { cores }) };
+      heavyQueueOf({ ...base.plan.config, heavyQueue: widths }, { ...base.deps, lanes, host });
+      return asked.get('short');
+    };
+    expect(shortOf(16, true)).toBe(16);
+    expect(shortOf(2, true)).toBe(5);
+    expect(shortOf(undefined, true)).toBe(5);
+    expect(shortOf(16, false)).toBe(5);
+  });
+
+  it('[ADWH-17] with parallelRuns two commands of one answer run at the same time, and with no key one after the other (valid, invalid)', async () => {
+    for (const [parallelRuns, peak] of [
+      [true, 2],
+      [false, 1],
+    ] as const) {
+      const { c } = contextOf({ width: 2 });
+      const overlap = overlapExec();
+      const orderSpeed = { nextQuestionCacheMs: 0, upfrontScratch: true, parallelRuns };
+      const plan = { ...c.plan, config: { ...c.plan.config, orderSpeed } };
+      const wired = { ...c, plan, deps: { ...c.deps, exec: overlap.exec } };
+      const { exec } = requestContextOf(wired, SAMPLE_SLOT, { aborted: false });
+      const ask = async () => run(exec({ command: 'pnpm', args: ['nx'], timeout: 1000 }));
+      await Promise.all([ask(), ask()]);
+      expect(overlap.peak()).toBe(peak);
+    }
+  });
+
   it('[ADWH-09] the queue of the loop gives the gates of the config list their own lane group: a prepare job and a short gate start beside a running preflight at once (valid)', async () => {
     const base = testDeps();
     const config = {
