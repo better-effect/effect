@@ -37,7 +37,7 @@ function nxBranchError(g: Gate, stdout: string): Op<string | undefined> {
   });
 }
 
-function judged(
+export function judged(
   g: Gate,
   name: GateName,
   ran: Ran,
