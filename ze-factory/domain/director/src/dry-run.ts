@@ -65,10 +65,16 @@ function pickFor(
     const worker = workerOfPlan(slot, plan);
     const page = flowPage(read.board, worker, flow, PICK_LIMIT + reserved.size);
     const picks = await ctx.use(
-      chooseWhole(page.board, worker, read.details, page.limit, undefined, undefined, {
-        plan: knowledge.limits.wipPlan,
-        code: knowledge.limits.wipCode,
-      }),
+      chooseWhole(
+        page.board,
+        worker,
+        read.details,
+        page.limit,
+        undefined,
+        undefined,
+        { plan: knowledge.limits.wipPlan, code: knowledge.limits.wipCode },
+        flow.config.startedFirst,
+      ),
     );
     const wip = wipOf(knowledge.limitsText);
     const lines = orderLines(latestFirst(picks, flow), plan.flags.first).filter(

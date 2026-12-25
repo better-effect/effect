@@ -80,7 +80,13 @@
     "maxAgeMinutes": 180,
     "minFreeGb": 40
   },
-  "flow": { "maxOpenPrs": 0, "softOpenPrs": 0, "planBuffer": 0, "latestFirst": true },
+  "flow": {
+    "maxOpenPrs": 0,
+    "softOpenPrs": 0,
+    "planBuffer": 0,
+    "latestFirst": true,
+    "startedFirst": true
+  },
   "changeFeed": { "enabled": false, "everySeconds": 15, "maxAgeSeconds": 600 },
   "stall": {
     "afterMinutes": 10,
