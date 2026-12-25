@@ -4,6 +4,16 @@ import type { GitError } from '@better-effect/zf-model';
 export const GIT_NO_HOOKS: readonly string[] = Object.freeze(['-c', 'core.hooksPath=/dev/null']);
 export const GIT_NO_FSMONITOR: readonly string[] = Object.freeze(['-c', 'core.fsmonitor=false']);
 
+export const CLAIM_REF_UNCLEAR = 'claim-ref-unclear';
+
+export interface RemoteRefMake {
+  readonly ref: string;
+  readonly sha: string;
+}
+export interface RemoteRefDrop {
+  readonly ref: string;
+  readonly sha: string | undefined;
+}
 export interface LocalBranch {
   readonly sha: string;
   readonly ownCommits: number;
@@ -129,6 +139,8 @@ export interface GitPort {
   diff: (cwd: string, range: string, namesOnly: boolean) => Op<string, GitError>;
   remoteHead: (branch: string) => Op<string | undefined, GitError>;
   remoteRefs: (pattern: string) => Op<readonly string[], GitError>;
+  createRemoteRef: (make: RemoteRefMake) => Op<'created' | 'exists', GitError>;
+  deleteRemoteRef: (drop: RemoteRefDrop) => Op<'deleted' | 'gone' | 'moved', GitError>;
   localBranch: (branch: string) => Op<LocalBranch | undefined, GitError>;
   worktrees: () => Op<readonly WorktreeEntry[], GitError>;
   addWorktree: (input: WorktreeAdd) => Op<void, GitError>;

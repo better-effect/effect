@@ -130,7 +130,7 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     fix: 'none',
     engine: 'L1',
     status: 'built',
-    presets: [],
+    presets: ['strict'],
   },
   'no-runtime-sniffing': {
     severity: 'error',

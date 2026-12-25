@@ -3,9 +3,11 @@ import type {
   Command,
   DeniedVariables,
   Environment,
+  GateLanesConfig,
   GateReuseConfig,
   GateFinding,
   GateTimes,
+  LintPartsConfig,
   StateError,
   TrackerError,
 } from '@better-effect/zf-model';
@@ -20,6 +22,7 @@ export interface GateCommands {
   readonly preflight: Command;
   readonly planBase: Command;
   readonly frozenPaths: readonly string[];
+  readonly exactJudge?: boolean;
 }
 export interface GateDeps {
   readonly exec: Exec;
@@ -32,6 +35,8 @@ export interface GateDeps {
   readonly passes: GatePassStore;
   readonly runner: string | undefined;
   readonly reuse?: GateReuseConfig;
+  readonly lanes?: GateLanesConfig;
+  readonly lintParts?: LintPartsConfig;
   readonly now: () => number;
   readonly log: Log;
   readonly mainSides?: (files: readonly string[]) => Op<void, StateError>;

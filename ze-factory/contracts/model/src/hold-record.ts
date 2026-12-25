@@ -81,7 +81,7 @@ function printable(text: string): string {
 }
 
 export function boundedEvidence(text: string): string {
-  const tokens = /gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}/gu;
+  const tokens = /gh[a-z]_[A-Za-z0-9_.-]{20,}|github_pat_[A-Za-z0-9_]{20,}/gu;
   return printable(text).replaceAll(tokens, '[token]').slice(0, EVIDENCE_MAX);
 }
 

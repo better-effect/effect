@@ -79,12 +79,18 @@ function configured(g: Gate, gate: ProofGate, groups: readonly Group[]): Op<read
   });
 }
 
-function asSpec(failure: ReportFailure, repoPath: string): SpecFailure {
+function folderOf(failure: ReportFailure, repoPath: string, root: string): string | undefined {
+  return repoPath.endsWith(`/${failure.path}`)
+    ? path.join(root, repoPath.slice(0, -failure.path.length - 1))
+    : undefined;
+}
+
+function asSpec(failure: ReportFailure, repoPath: string, folder: string | undefined): SpecFailure {
   const { title, types, messages, files } = failure;
   return {
     path: failure.path,
     repoPath,
-    folder: undefined,
+    folder,
     task: undefined,
     onlyTimeouts: false,
     cases: [{ title, types, messages, files }],
@@ -192,7 +198,9 @@ function judge(g: Gate, failures: readonly Failed[], how: Judging): Op<Judged> {
         findings.push(timeoutFinding(failure, repoPath));
         continue;
       }
-      const spec = asSpec(failure, repoPath);
+      const folder =
+        g.i.commands.exactJudge === true ? folderOf(failure, repoPath, how.place.root) : undefined;
+      const spec = asSpec(failure, repoPath, folder);
       const main = await ctx.use(mainTextOf(g, spec));
       if (main === undefined) {
         const fault = `the spec ${repoPath} cannot be read on origin/main`;
@@ -303,13 +311,25 @@ interface Listed {
   readonly changed: ReadonlySet<string>;
 }
 
+function keptSpecs(g: Gate, specs: readonly string[]): Op<readonly string[]> {
+  return op('gate-red-proof-kept')(async (ctx) => {
+    if (g.i.commands.exactJudge !== true) return specs;
+    const kept: string[] = [];
+    for (const spec of specs) {
+      if (await ctx.use(g.d.exists(path.join(g.i.worktree, spec)))) kept.push(spec);
+    }
+    return kept;
+  });
+}
+
 function changedSpecsOf(g: Gate, gate: ProofGate): Op<Collected | Listed> {
   return op('gate-red-proof-specs')(async (ctx) => {
     const changed = await ctx.use(changedFilesOf(g));
     if (changed === undefined) {
       return stepOf(toolFault(gate, 'the changed files of the RED commits cannot be read'));
     }
-    const specs = [...changed].filter((file) => file.endsWith(SPEC_END));
+    const named = [...changed].filter((file) => file.endsWith(SPEC_END));
+    const specs = await ctx.use(keptSpecs(g, named));
     if (specs.length === 0) return { kind: 'no-spec' };
     if (specs.length > RED_SPEC_FILE_LIMIT) return stepOf(limitFinding(gate, specs.length));
     const unsafe = unsafeOf(gate, specs);

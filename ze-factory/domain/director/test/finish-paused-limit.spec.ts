@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { serialLock } from '@better-effect/zf-model';
+import { NO_LIMIT, serialLock } from '@better-effect/zf-model';
 import { SAMPLE_ISSUE, sampleKnowledge } from '@better-effect/zf-testkit';
 import { sessionDepsOf } from '../src/wiring-deps.ts';
 import { finishDepsOf } from '../src/wiring-finish.ts';
@@ -48,7 +48,7 @@ function limitOf(limitsText: string): number {
   }).pausedRounds;
 }
 
-describe('paused rounds limit: unit tests generated from this BDD description: Given a run that pauses again and a limit of paused rounds, When the finish counts the pause, Then a pause inside the limit continues (PRL-01), a pause above the limit ends failed with paused-too-often (PRL-02), and the wiring reads the limit from the limits file and falls back to 3 when the line is missing or bad (PRL-03)', () => {
+describe('paused rounds limit: unit tests generated from this BDD description: Given a run that pauses again and a limit of paused rounds, When the finish counts the pause, Then a pause inside the limit continues (PRL-01), a pause above the limit ends failed with paused-too-often (PRL-02), and the wiring reads the limit from the limits file and falls back to 3 when the line is bad, and a missing line is no limit (PRL-03)', () => {
   it('[PRL-01] the fourth pause continues when the limit is 5 (valid)', async () => {
     const { end } = await endOf(pausedSeed({ run: { pausedRounds: 3 }, pausedRounds: 5 }));
     expect(end).toMatchObject({ kind: 'continued' });
@@ -60,9 +60,23 @@ describe('paused rounds limit: unit tests generated from this BDD description: G
     expect(last).toContain('cause: paused-too-often');
   });
 
-  it('[PRL-03] the wiring reads paused-rounds from the limits text and gives 3 for a missing or bad line (exceptional)', () => {
+  it('[PRL-04] with no limit a pause that changed nothing since an earlier pause ends the run, and a pause with a new state continues after any count (valid, invalid)', async () => {
+    const seed = pausedSeed({ run: { pausedRounds: 40 }, pausedRounds: NO_LIMIT });
+    const bench = finishBench(seed);
+    await prepareFiles(bench, seed);
+    expect(await runFinish(bench)).toMatchObject({ kind: 'continued' });
+    const marks = bench.cell.get().slots[0]?.run?.progressMarks ?? [];
+    expect(marks).toHaveLength(1);
+    const same = await endOf(
+      pausedSeed({ run: { pausedRounds: 1, progressMarks: marks }, pausedRounds: NO_LIMIT }),
+    );
+    expect(same.end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
+    expect(same.last).toContain('cause: paused-too-often');
+  });
+
+  it('[PRL-03] the wiring reads paused-rounds from the limits text and gives 3 for a bad line and no limit for a missing one (exceptional)', () => {
     expect(limitOf('- `paused-rounds`: 5. A slot continues one item.')).toBe(5);
-    expect(limitOf('- `wip-plan`: 15.')).toBe(3);
+    expect(limitOf('- `wip-plan`: 15.')).toBe(NO_LIMIT);
     expect(limitOf('- `paused-rounds`: many.')).toBe(3);
   });
 });

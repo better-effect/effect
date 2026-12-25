@@ -439,6 +439,7 @@ function factsOfAll(
 interface RecoverInput {
   readonly now: number;
   readonly held?: ReadonlySet<string>;
+  readonly only?: ReadonlySet<string>;
 }
 
 function recoverSlot(
@@ -474,7 +475,11 @@ export function recoverAll(
   input: RecoverInput,
 ): Op<readonly RecoverAction[], StateError> {
   return op<{ errors: StateError }>('recover-all')(async (ctx) => {
-    const workers = ports.state.get().slots.filter((each) => each.role === 'worker');
+    const workers = ports.state
+      .get()
+      .slots.filter(
+        (each) => each.role === 'worker' && (input.only === undefined || input.only.has(each.slot)),
+      );
     const running = workers.flatMap((slot) => (slot.run === null ? [] : [{ slot, run: slot.run }]));
     const gathered = await ctx.use(factsOfAll(ports, running));
     const factsFor = new Map(running.map(({ slot }, at) => [slot.slot, gathered[at]]));

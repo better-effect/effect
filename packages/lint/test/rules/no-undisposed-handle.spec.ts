@@ -7,7 +7,7 @@ import { LEASE_METHODS, PERMIT_METHODS, RESOURCE_FACTORIES } from '../../src/kit
 import { rules } from '../../src/rules/index.ts';
 import { presets } from '../../src/presets.ts';
 import { rowOf } from '../../src/catalogue.ts';
-import type { PresetName } from '../../src/catalogue.ts';
+import type { PresetName } from '../../src/catalogue/row-types.ts';
 import type { YagniRule } from '../../src/kit/create-rule.ts';
 
 const RULE_ID = 'no-undisposed-handle';

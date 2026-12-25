@@ -1,6 +1,6 @@
 # Wiring
 
-No summary yet.
+An op that returns the built dependencies, and a handle that disposes them.
 
 ```dts
 export interface Wiring<F> extends Op<WiredDeps<F>, WireErrors<F>>, AsyncDisposable {

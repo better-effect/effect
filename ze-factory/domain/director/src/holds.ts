@@ -1,6 +1,7 @@
 import { timeout } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { NO_LIMIT } from '@better-effect/zf-model';
 import {
   CHECK_LIMIT_MS,
   HALF_OPEN_CAUSES,
@@ -37,7 +38,7 @@ import { breakerHolds, countersCleared, failedRunsPassed } from './breakers.ts';
 import type { HoldStart } from './breakers.ts';
 import { escalationPending, heldMinutes, holdEvent } from './hold-report.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
-import { poolPlanOf } from './pool-plan.ts';
+import { jobsOfPlan, poolPlanOf } from './pool-plan.ts';
 import { FATAL_CLASSES } from './stop-policy.ts';
 import type { ProbeResult } from './steps.ts';
 import type { WatchMemory } from './watch.ts';
@@ -183,6 +184,16 @@ function applyResult(
   });
 }
 
+function halfOpen(
+  held: SlotRecord,
+  cause: HoldRecord['cause'],
+  limit: number,
+): Pick<SlotRecord, 'failedInRow' | 'repeatedCause'> {
+  if (!PROBE_RESET.includes(cause)) return { failedInRow: held.failedInRow };
+  if (limit !== NO_LIMIT) return { failedInRow: limit - 1 };
+  return { failedInRow: held.failedInRow, repeatedCause: null };
+}
+
 function openSlot(context: LoopContext, record: HoldRecord): Op<void, StateError> {
   return op<{ errors: StateError }>('holds-open-slot')(async (task) => {
     if (!record.scope.startsWith('slot:')) return;
@@ -192,7 +203,7 @@ function openSlot(context: LoopContext, record: HoldRecord): Op<void, StateError
     await task.use(
       patchSlot(context.cell, slot, (held) => ({
         ...held,
-        failedInRow: PROBE_RESET.includes(record.cause) ? limit - 1 : held.failedInRow,
+        ...halfOpen(held, record.cause, limit),
         session:
           held.session.state === 'needs-person'
             ? { ...held.session, state: 'cleared' }
@@ -517,7 +528,7 @@ function coreProbe(context: LoopContext, memory: LoopMemory): Op<ProbeResult, St
         context.steps.ensureSlots({
           answer: poolPlanOf(plan).answer,
           coreId: memory.coreID,
-          jobs: plan.flags.jobs,
+          jobs: jobsOfPlan(plan),
         }),
       ),
     );

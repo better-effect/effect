@@ -1,6 +1,7 @@
 import path from 'node:path';
 import ts from 'typescript';
 import { isNamedDeclaration } from '@better-effect/tools-io/typescript-source';
+import { PUBLIC_ENTRIES } from './changed-lint-public.ts';
 
 export const UNDOCUMENTED_MESSAGE_ID = 'ae-undocumented';
 
@@ -111,6 +112,9 @@ export function docVerdict(findings: readonly DocFinding[], scope: DocScope): Do
     return { failures: findings.map(({ text }) => text), warnings: [], notes: [] };
   }
   const folder = `packages/${project}/src/`;
+  if (!PUBLIC_ENTRIES.some((entry) => entry.startsWith(folder))) {
+    return { failures: [], warnings: [], notes: [] };
+  }
   const packageSourceTouched = changed.some((file) => file.startsWith(folder));
   const failures: string[] = [];
   const warnings: string[] = [];

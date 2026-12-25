@@ -1,7 +1,7 @@
 import { NO_STOP } from './loop-context.ts';
 import { keepsOnlyRef } from '@better-effect/zf-claims';
 import { stopOrderOf } from '@better-effect/zf-process-rules';
-import { isoOf, RUNNER_FAULT_CLASS, startedAtOf } from '@better-effect/zf-model';
+import { NO_LIMIT, isoOf, RUNNER_FAULT_CLASS, startedAtOf } from '@better-effect/zf-model';
 import type {
   DirectorState,
   EndReason,
@@ -199,7 +199,8 @@ export function holdFor(by: HoldBy, now: number): Hold {
 }
 
 export function slotTripped(slot: SlotRecord, limit: number): boolean {
-  return slot.role === 'worker' && slot.failedInRow >= limit;
+  const repeated = limit === NO_LIMIT && typeof slot.repeatedCause === 'string';
+  return slot.role === 'worker' && (repeated || slot.failedInRow >= limit);
 }
 
 export function exitCodeOf(reason: EndReason): 0 | 4 | 75 {

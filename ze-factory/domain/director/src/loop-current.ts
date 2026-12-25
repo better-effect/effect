@@ -1,3 +1,4 @@
+import { START_LINE_KEY, leftStep } from './claim-first.ts';
 import { clockStep } from './clock-jump.ts';
 import { baseStep } from './base-step.ts';
 import { reloadStep } from './reload-rules.ts';
@@ -6,7 +7,6 @@ import { retryStartLine } from './start-retry.ts';
 import { tailRecoveryStep } from './loop-tail.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 
-const START_LINE_KEY = 'start-line';
 export const START_LINE_EVERY_TICKS = 20;
 
 function startLineStep(context: LoopContext, memory: LoopMemory): void {
@@ -16,6 +16,7 @@ function startLineStep(context: LoopContext, memory: LoopMemory): void {
 }
 
 export function keepCurrent(context: LoopContext, memory: LoopMemory): void {
+  leftStep(memory);
   startLineStep(context, memory);
   baseStep(context, memory);
   reloadStep(context, memory);

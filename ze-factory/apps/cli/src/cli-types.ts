@@ -1,4 +1,6 @@
 import type { Op, Result, SyncResult } from '@better-effect/kernel';
+import type { ToolIoError } from '@better-effect/tools-io';
+import type { OtelReportError } from '@better-effect/tools-otel-report';
 import type { ReloadPort } from '@better-effect/zf-director';
 import type { PriceTable, PricingError } from '@better-effect/zf-pricing';
 import type {
@@ -19,11 +21,16 @@ import type {
 } from '@better-effect/zf-model';
 import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { Exec, DirectorFiles, GitPort, Prompter, TrackerPort } from '@better-effect/zf-ports';
+import type { AppCheck } from '@better-effect/zf-tracker-github';
 import type { SessionHost, SessionHostProfile } from '@better-effect/zf-session-host-contract';
 
 export interface PriceSource {
   readonly file: string;
   readonly read: () => SyncResult<PriceTable, PricingError>;
+}
+export interface SpanOut {
+  readonly send: (bodies: readonly string[]) => Op<string, OtelReportError>;
+  readonly save: (file: string, text: string) => SyncResult<void, ToolIoError>;
 }
 export interface SlotName {
   readonly slot: string;
@@ -45,12 +52,14 @@ export interface ContributeDeps {
   readonly defaultBranch?: (repository: string) => Op<string | undefined>;
   readonly sessionHost: SessionHostProfile;
   readonly core: (command: Command) => SessionHost;
+  readonly spans: SpanOut;
   readonly tracker: (
     repository: string,
     trustedLogins: readonly string[],
     budget?: GhBudgetConfig,
   ) => TrackerPort;
   readonly useLogin?: (github: GithubConfig | undefined) => void;
+  readonly checkApp?: (repository: string) => Op<AppCheck | undefined>;
   readonly prices: PriceSource;
   readonly gatePrograms?: (program: string) => Op<boolean>;
   readonly slotsOf: (
