@@ -44,7 +44,7 @@ describe('log: unit tests generated from this BDD description: Given a log on a 
     log.event({ slot: 'mbp-worker-1', runId: 'r1', event: 'claimed', detail: { issue: 7 } });
     expect((await log.flush()({})).kind).toBe('ok');
     expect(appended).toStrictEqual([
-      '{"at":"2026-12-18T10:00:00.000Z","slot":"mbp-worker-1","runId":"r1","event":"claimed","detail":{"issue":7}}',
+      '{"at":"2026-12-18T10:00:00.000Z","v":2,"slot":"mbp-worker-1","runId":"r1","event":"claimed","detail":{"issue":7}}',
     ]);
   });
 
@@ -73,7 +73,7 @@ describe('log: unit tests generated from this BDD description: Given a log on a 
   });
 
   it('[ADL-04] a failed append is one error line and never a failure of the caller', async () => {
-    const first = '{"at":"2026-12-18T10:00:00.000Z","event":"one"}';
+    const first = '{"at":"2026-12-18T10:00:00.000Z","v":2,"event":"one"}';
     const { errors, log } = harness(first);
     log.event({ event: 'one' });
     expect((await log.flush()({})).kind).toBe('ok');
@@ -86,8 +86,8 @@ describe('log: unit tests generated from this BDD description: Given a log on a 
     log.event({ event: 'second' });
     expect((await log.flush()({})).kind).toBe('ok');
     expect(appended).toStrictEqual([
-      '{"at":"2026-12-18T10:00:00.000Z","event":"first"}',
-      '{"at":"2026-12-18T10:00:00.000Z","event":"second"}',
+      '{"at":"2026-12-18T10:00:00.000Z","v":2,"event":"first"}',
+      '{"at":"2026-12-18T10:00:00.000Z","v":2,"event":"second"}',
     ]);
   });
 
@@ -102,16 +102,19 @@ describe('log: unit tests generated from this BDD description: Given a log on a 
     expect(appended.map((line): unknown => JSON.parse(line))).toStrictEqual([
       {
         at: '2026-12-18T10:00:00.000Z',
+        v: 2,
         event: 'console',
         detail: { stream: 'out', text: 'contribute: the core is ready' },
       },
       {
         at: '2026-12-18T10:00:00.000Z',
+        v: 2,
         event: 'console',
         detail: { stream: 'out', text: 'mbp-worker-1  claimed #7' },
       },
       {
         at: '2026-12-18T10:00:00.000Z',
+        v: 2,
         event: 'console',
         detail: { stream: 'err', text: 'contribute: a warning' },
       },
@@ -143,6 +146,7 @@ describe('log: unit tests generated from this BDD description: Given a log on a 
     expect((await log.flush()({})).kind).toBe('ok');
     expect(JSON.parse(appended[0] ?? '')).toStrictEqual({
       at: '2026-12-18T10:00:00.000Z',
+      v: 2,
       event: 'env',
       detail: {
         call: { env: { GH_TOKEN: '***', HOME: '/home/x' }, attempt: 2 },
