@@ -6,7 +6,7 @@ import type { DirectorState, StateError } from '@better-effect/zf-model';
 import type { SlotReport } from '@better-effect/zf-sessions';
 import { holdsOf } from '@better-effect/zf-state';
 import type { DirectorEnd, LoopContext, LoopMemory } from './loop-context.ts';
-import { launchClaim } from './loop-work.ts';
+import { claimOnReady, claimSoon, launchClaim, launchFree } from './loop-work.ts';
 import { ensureSlotsRetrying } from './start-retry.ts';
 import type { Ensured } from './start-retry.ts';
 import { noteStartTiming } from './start-timing.ts';
@@ -68,7 +68,11 @@ function timed<A, E>(
 function openThenClaim(context: LoopContext, memory: LoopMemory): Op<Ensured, StateError> {
   return op<{ errors: StateError }>('claim-first-open')(async (task) => {
     const ensured = await task.use(openSlots(context, memory));
-    if (ensured.kind === 'ready') launchClaim(context, memory);
+    if (ensured.kind !== 'ready') return ensured;
+    if (claimOnReady(context)) {
+      launchFree(context, memory);
+      claimSoon(context, memory);
+    } else launchClaim(context, memory);
     return ensured;
   });
 }

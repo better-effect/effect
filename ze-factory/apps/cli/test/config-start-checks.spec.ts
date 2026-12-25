@@ -25,7 +25,13 @@ describe('config key startChecks: unit tests generated from this BDD description
   });
 
   it('[AD-CSC-02] a full block is kept with no ceiling, and a part block gets the defaults (valid)', () => {
-    const full = { limitSeconds: 90_000_000, fetchSeconds: 7, telemetrySeconds: 1, retries: 0 };
+    const full = {
+      limitSeconds: 90_000_000,
+      fetchSeconds: 7,
+      telemetrySeconds: 1,
+      retries: 0,
+      rateLimitMinutes: 0,
+    };
     expect(checksOf({ startChecks: full })).toStrictEqual(full);
     expect(checksOf({ startChecks: { retries: 3 } })).toStrictEqual({
       ...DEFAULT_START_CHECKS,
@@ -41,6 +47,7 @@ describe('config key startChecks: unit tests generated from this BDD description
       [{ telemetrySeconds: 1.5 }, 'startChecks.telemetrySeconds'],
       [{ retries: -1 }, 'startChecks.retries'],
       [{ retries: '1' }, 'startChecks.retries'],
+      [{ rateLimitMinutes: -1 }, 'startChecks.rateLimitMinutes'],
     ];
     for (const [block, name] of bad) {
       expect(messageOf({ startChecks: block })).toBe(`the config file has no valid ${name}`);
@@ -64,6 +71,7 @@ describe('config key startChecks: unit tests generated from this BDD description
       fetchSeconds: 180,
       telemetrySeconds: 90,
       retries: 1,
+      rateLimitMinutes: 1440,
     });
   });
 });
