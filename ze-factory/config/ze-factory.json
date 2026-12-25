@@ -219,6 +219,7 @@
     "checkAsker": true
   },
   "claimWalk": { "freshReads": 0, "queueWaitMinutes": 5, "findPull": true },
+  "claims": { "refsBy": "git" },
   "finishTail": { "detach": true, "scratches": true },
   "finish": { "holdSlot": false, "poolSize": "auto" },
   "detachedJobs": { "enabled": true },

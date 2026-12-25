@@ -19,6 +19,7 @@ import type { WarmStartConfig } from './warm-start-config.ts';
 import type { DetachedJobsConfig } from './detached-jobs-config.ts';
 import type { StageViewsConfig } from './stage-views-config.ts';
 import type { ClaimWalkConfig } from './claim-walk-config.ts';
+import type { ClaimsConfig } from './claims-config.ts';
 import type { FinishPoolConfig } from './finish-pool-config.ts';
 import type { FaultsConfig } from './faults-config.ts';
 import type { CleanupConfig } from './cleanup-config.ts';
@@ -275,6 +276,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly decide: DecideConfig;
   readonly claimWalk?: ClaimWalkConfig;
   readonly stageViews?: StageViewsConfig;
+  readonly claims?: ClaimsConfig;
   readonly finishTail?: FinishTailConfig;
   readonly finish?: FinishPoolConfig;
   readonly faults?: FaultsConfig;

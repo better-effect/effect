@@ -35,7 +35,7 @@ export type {
 } from './gate-executor.ts';
 export type { FileWatch, FileWatchInput, WatchFile } from './file-watch.ts';
 export type { HeavyKind, HeavyLanes, LaneHolder, LaneGroup, LaneTaken } from './heavy-lanes.ts';
-export { GIT_NO_FSMONITOR, GIT_NO_HOOKS } from './git.ts';
+export { CLAIM_REF_UNCLEAR, GIT_NO_FSMONITOR, GIT_NO_HOOKS } from './git.ts';
 export type {
   BranchCount,
   MergedBranches,
@@ -49,6 +49,8 @@ export type {
   MergeMode,
   MergedCommit,
   ProcessEntry,
+  RemoteRefDrop,
+  RemoteRefMake,
   ShaPush,
   WorktreeAdd,
   WorktreeEntry,

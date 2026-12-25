@@ -331,6 +331,7 @@ The owner of a claim is unknown when the read of the claim markers fails. The cl
 - `edit-comment-graphql`: `gh api graphql -f query='mutation($id:ID!,$body:String!){updateIssueComment(input:{id:$id,body:$body}){issueComment{url}}}' -f id=<node id> -F body=@<file>` The id is the node id (`IC_…`), not the REST id.
 - `delete-claim-graphql`: `gh api graphql -f query='mutation($id:ID!){deleteRef(input:{refId:$id}){clientMutationId}}' -f id="$(gh api graphql -f query='query{repository(owner:"<owner>",name:"<repo>"){ref(qualifiedName:"refs/heads/<claim-ref>"){id}}}' --jq .data.repository.ref.id)"`
 - `assign-issue`: `gh issue edit <n> -R $R --add-assignee @me`
+- The two actions `create-claim` and `delete-claim` show the API path. With `claims.refsBy` at `git` the runner pushes instead: the section "How the runner writes a claim ref" below.
 - `create-claim`: `gh api repos/$R/git/refs -f ref=refs/heads/<claim-ref> -f sha="$(git rev-parse origin/main)"` HTTP 422 "Reference already exists" means that another agent has the claim. Post the claim marker only when the create succeeded: join the create and the post with `&&` in one shell line, or run them as two calls. A post after a refused create put a false claim over the live claim of another worker.
 - `delete-claim`: `gh api -X DELETE repos/$R/git/refs/heads/<claim-ref>` HTTP 422 "Reference does not exist" means that the ref is gone already. That is the end state of the delete: no failure, no retry and no `stop` line. Go on with the next step, for example the released marker of the release step.
 - `read-newest-claim-marker`: `gh api --paginate repos/$R/issues/<n>/comments --jq '.[] | select(.body | test("^(CLAIM|RELEASED) ")) | "\(.html_url) \(.created_at) \(.updated_at) \(.body | split("\n")[0])"' | grep -v '^$' | sort -k2,2 | tail -1` It prints the newest claim or released marker of issue <n>. The sort on `created_at` makes the newest line the last one, also when the pages come back in another order. No output means that the item has no claim or released marker. When the item does have one, the call was refused: run `tracker:list-comment-authors-graphql` and take the newest `CLAIM` or `RELEASED` line by its time. `updated_at` is the time of its newest beat. Without `--paginate` the call reads only the oldest 30 comments, and an old marker looks like the newest.
@@ -340,6 +341,40 @@ The owner of a claim is unknown when the read of the claim markers fails. The cl
 ## Version control action of the runner for a claim ref
 
 - `list-remote-claims`: `git ls-remote <pinned url> 'refs/heads/claim/*'`, made by `remoteRefs` of the git port as `git-calls.md` says. It lists the claim refs through git, not through the tracker API, so it works while the tracker refuses reads.
+
+## How the runner writes a claim ref
+
+The key `claims.refsBy` in `ze-factory/config/ze-factory.json` names the path of each write of a claim ref. The value is `git` or `api`. A missing key means `api`. The repository file says `git`. The runner reads the key at its start. A git push over SSH costs no call of the GitHub API budget.
+
+With `git`:
+
+- A create is an atomic push with the lease "this ref does not exist". A delete is a push with the lease "this ref is still at this commit". The words and the answers are in `ze-factory/docs/runner/git-calls.md`, the section "The claim refs".
+- The same path serves the ref of a job (`claim/job-<job>`) and the delete of a gate branch (`zf-gates/<stage>/issue-<n>`). Any other ref goes through the API.
+- The runner lists the claim refs with one `ls-remote`. The pick board takes its claim list from the same read, at most every 2 minutes. When git cannot list, the board asks the API.
+- When git fails and the ref surely did not change, the runner asks the API in the same call. Examples: no connection, a refused key, a refusal by the remote. Then the API serves all claim refs for one minute, before the runner tries git again (`GIT_REST_MS` in `ze-factory/adapters/tracker-github/src/claim-refs-by-git.ts`).
+- When the answer of a push is lost, the ref can be there. The runner does not ask the API then, because the API would say "exists" about the ref of the runner itself. The write is an ambiguous write, as a lost answer of the API is.
+
+Each safety rule keeps its meaning:
+
+| Rule                              | By the API                                     | By git                                                                                      |
+| --------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Who wins a race                   | the first create that GitHub takes             | the first push that the remote takes, also against a create by the API                      |
+| A lost race                       | HTTP 422 `Reference already exists`            | a line `!` with `stale info` or `already exists`, or a line `=` (the ref is at that commit) |
+| What the claim does then          | `exists`: next line, no delete                 | the same                                                                                    |
+| A lost answer                     | `ambiguous-write`: list the refs, recover      | the same                                                                                    |
+| A ref that vanished               | the list does not show it: create again        | the same                                                                                    |
+| An orphan ref                     | stays; only the wait and a second read free it | the same                                                                                    |
+| A takeover                        | released marker, delete, create                | the same; the delete reads the commit of the ref first                                      |
+| A delete of a ref that is gone    | HTTP 422 `Reference does not exist`: `gone`    | the ref is not in the list: `gone`                                                          |
+| A ref that another run made again | deleted, and its holder makes it again         | not deleted when it is at another commit: `gone`                                            |
+| A create before its first marker  | waits for the pause and the hour of creates    | the same check, before the push                                                             |
+
+- The runner remembers the commit of each ref that it made. Its delete names that commit. After a restart it knows none, so it reads the ref first.
+- A claim ref points to the head of `main` at the time of the claim. So two claims that follow each other can be at the same commit. Then the lease cannot tell them apart, and the rule of the vanished ref repairs the claim, as with the API.
+- When a run lost a claim and later takes over the claim that replaced it, the remembered commit can be old. The first delete then says `gone` and the create says `exists`. The runner forgets the commit, so the next try reads the ref and goes on.
+- How fresh the list is: the walk over the candidates uses one list for at most 15 seconds (`REFS_FRESH_MS`), for all slots. That list only saves a useless claim. The push is the check that guards the claim: the remote decides at the moment of the write. Each read back, each beat and each ownership check asks for a new list. Reads at the same time share a call that starts after the reader asked, so a run always sees its own write.
+- A machine that uses the API and a machine that uses git share one lock, because both write the same ref on the same remote. So the machines can change over one by one (CRW-01 to CRW-05).
+- The event `claim-ref` comes for each write: `op` (`create` or `delete`), `by` (`git` or `api`), `ref`, `answer`, `ms`, and `why` when git did not serve it. The answer `moved` is a ref of another holder that stayed. A write by git is in no count of the event `gh-calls`; a write by the API is there as `git.refs.post` or `git.refs.delete`.
 
 ## Tracker action of the runner for a comment
 
