@@ -39,7 +39,7 @@ runRuleCases(
     ],
     invalid: [
       {
-        name: '[kernel-boundary] [KB-1226-01] a global or a global holder in an erased wrapper is reported like its bare form',
+        name: '[kernel-boundary] [KB-1226-01] a global or a global holder in an erased wrapper is reported like its bare form @DL-191',
         filename: SAMPLE_FILE,
         code: [
           'export const stop = new (AbortController as typeof AbortController)();',
