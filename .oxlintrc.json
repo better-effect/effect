@@ -83,6 +83,7 @@
           ],
           "packages/core/src/all.ts": ["DEFAULT_CONCURRENCY", "all", "allSettled"],
           "packages/core/src/idempotent.ts": ["Idempotent", "idempotent"],
+          "packages/core/src/ids.ts": ["IdSource", "cryptoIds"],
           "packages/core/src/provide.ts": ["provide"],
           "packages/core/src/race-any.ts": ["any", "race"],
           "packages/core/src/recover.ts": ["recover"],
@@ -267,6 +268,7 @@
             "FakeClockOptions",
             "fakeClock"
           ],
+          "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
           "packages/wire/src/wire.ts": [
             "BadInputs",
             "Factories",

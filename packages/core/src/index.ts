@@ -28,6 +28,8 @@ export { race, any } from './race-any.ts';
 export { op } from '@better-effect/kernel';
 export { idempotent } from './idempotent.ts';
 export type { Idempotent } from './idempotent.ts';
+export { cryptoIds } from './ids.ts';
+export type { IdSource } from './ids.ts';
 export { settle, settleSync, asResult } from '@better-effect/kernel';
 export { provide } from './provide.ts';
 export { recover } from './recover.ts';
