@@ -169,7 +169,7 @@
     ]
   },
   "requestExecutor": {
-    "kind": "ci",
+    "kind": "local",
     "workflow": ".github/workflows/runner-tests.yml",
     "maxRuns": 4,
     "startSeconds": 90,

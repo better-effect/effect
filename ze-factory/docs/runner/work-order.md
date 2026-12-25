@@ -44,7 +44,7 @@ A result with the outcome `needs-input` lists requests. Two kinds ask the direct
 
 ### The requests that run in CI
 
-- A `run-tests` or `run-target` request runs on this machine by default. The config key `requestExecutor.kind` with the value `ci` sends requests to GitHub Actions. The code default is `local`. The repository config is `ci`. The keys stand in [README.md](README.md).
+- A `run-tests` or `run-target` request runs on this machine by default. The config key `requestExecutor.kind` with the value `ci` sends requests to GitHub Actions. CI is an option: the code default and the repository config are `local`. The keys stand in [README.md](README.md).
 - A request can go to CI only when its tree comes from commits: a `base`, an `at`, or the default base of an order with no worktree, each with or without a `patch`. A request on the worktree of the session stays on this machine, because that tree has changes that are not in a commit (IRR-04).
 - The runner makes one commit of the tree in the main clone with `treeCommit` ([git-calls.md](git-calls.md)). It makes no worktree and no install. Requests of one answer with the same tree share one run. One run has at most two targets. With more, each two have a run of their own (IRR-02).
 - The runner pushes the commit to `zf-tests/<three parts of the agent id>/<k>/issue-<n>`. This starts `.github/workflows/runner-tests.yml`. The message of the commit names each spec and target. The step `Runner tests` runs them one after the other, each for at most 10 minutes. The runner deletes the branch when the answer is there. A branch that a dead runner left holds nothing that is needed, so a person may delete it.

@@ -15,7 +15,7 @@ function messageOf(section: unknown): string | undefined {
   return found.kind === 'failure' ? found.error.message : undefined;
 }
 
-describe('config key requestExecutor: unit tests generated from this BDD description: Given the text of a config file with or without the key requestExecutor, When the start decodes the config, Then a missing key leaves the field out and an empty section keeps the requests on this machine (CREX-01), the written values are kept (CREX-02), a bad value is refused with its name (CREX-03), and the file of the repository sends the requests to CI with a limit of runs (CREX-04)', () => {
+describe('config key requestExecutor: unit tests generated from this BDD description: Given the text of a config file with or without the key requestExecutor, When the start decodes the config, Then a missing key leaves the field out and an empty section keeps the requests on this machine (CREX-01), the written values are kept (CREX-02), a bad value is refused with its name (CREX-03), and the file of the repository keeps the requests on this machine, and the word ci alone turns CI on with a limit of runs (CREX-04)', () => {
   it('[CREX-01] a missing key has no field, and an empty section is the default with the kind local (valid)', () => {
     expect(executorOf({})).toBeUndefined();
     expect(executorOf({ requestExecutor: {} })).toStrictEqual(DEFAULT_REQUEST_EXECUTOR);
@@ -53,12 +53,23 @@ describe('config key requestExecutor: unit tests generated from this BDD descrip
     }
   });
 
-  it('[CREX-04] the repository config sends the requests to CI with at most 4 runs (valid)', () => {
+  it('[CREX-04] the repository config keeps the requests on this machine, and only the kind must change for CI with at most 4 runs (valid)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
-    const found = decodeConfig(readFileSync(file, 'utf8'));
-    expect(found.kind === 'ok' ? found.value.requestExecutor : undefined).toMatchObject({
-      kind: 'ci',
+    const text = readFileSync(file, 'utf8');
+    const executorIn = (config: string): unknown => {
+      const found = decodeConfig(config);
+      return found.kind === 'ok' ? found.value.requestExecutor : 'refused';
+    };
+    const expected = {
+      kind: 'local',
+      workflow: '.github/workflows/runner-tests.yml',
       maxRuns: 4,
-    });
+      startSeconds: 90,
+      limitMinutes: 20,
+      pollSeconds: 40,
+    };
+    expect(executorIn(text)).toStrictEqual(expected);
+    const on = text.replace(/("requestExecutor": \{\s*"kind": )"local"/u, '$1"ci"');
+    expect(executorIn(on)).toStrictEqual({ ...expected, kind: 'ci' });
   });
 });
