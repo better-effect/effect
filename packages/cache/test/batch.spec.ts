@@ -370,7 +370,12 @@ describe('cache/batch', () => {
   it('[BCW-11] a clock that rejects is a defect for that window, and the next call opens a new one', async () => {
     const { seen, load } = recording();
     const get = batch(load, { window: WINDOW_MS });
-    const broken: Clock = { now: () => 0, sleep: async () => await Promise.reject(BOOM) };
+    const broken: Clock = {
+      now: () => 0,
+      sleep: async () => {
+        await Promise.reject(BOOM);
+      },
+    };
     const lost = await Promise.all(
       [1, 2].map(async (key) => await call(get(key), { clock: broken })),
     );

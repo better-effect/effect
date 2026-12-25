@@ -20,6 +20,7 @@ export const wrappedResult = (
   result: Result<readonly Result<string, RangeError>[], RangeError>,
 ): BatchResult<string, RangeError> => result;
 export const cached: (key: number) => Op<string, RangeError> = memo(byRow);
+export const cachedWhole: (key: number) => Op<string, RangeError> = memo(byWhole);
 
 // @ts-expect-error -- [batch-types:1] a loader returns results, not bare values
 export const bareValues = (): unknown => batch(bare);
