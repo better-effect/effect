@@ -26,6 +26,7 @@ interface Place {
   readonly base?: ScratchBase | undefined;
   readonly patch: string | undefined;
   readonly builds?: boolean;
+  readonly steps?: readonly string[] | undefined;
 }
 
 type Choice =
@@ -122,10 +123,13 @@ function installedOf(
   context: RequestContext,
   target: ScratchTarget,
   base: ScratchBase,
+  steps: readonly string[] | undefined,
 ): Op<Scratched, StateError> {
   return op<{ errors: StateError }>('run-tree-installed')(async (ctx) => {
-    const made = await ctx.use(scratchOf(context, target, base));
-    if (made.info !== undefined) return ctx.use(installedScratchOf(context, target, made.info));
+    const made = await ctx.use(scratchOf(context, target, base, false, steps));
+    if (made.info !== undefined) {
+      return ctx.use(installedScratchOf(context, target, made.info, steps));
+    }
     return { ...made, failed: made.failed.map((why) => `no scratch worktree: ${why}`) };
   });
 }
@@ -136,11 +140,12 @@ function scratchTree(
   input: {
     readonly choice: Extract<Choice, { kind: 'scratch' }>;
     readonly patch: string | undefined;
+    readonly steps: readonly string[] | undefined;
   },
 ): Op<RunTree, StateError> {
-  const { choice, patch } = input;
+  const { choice, patch, steps } = input;
   return op<{ errors: StateError }>('run-tree-scratch')(async (ctx) => {
-    const scratch = await ctx.use(installedOf(context, target, choice.base));
+    const scratch = await ctx.use(installedOf(context, target, choice.base, steps));
     if (scratch.stopped) return { kind: 'stopped' };
     const path = scratch.info?.path;
     if (path === undefined) {
@@ -181,6 +186,8 @@ export function runTreeOf(
         patched: false,
       };
     }
-    return ctx.use(scratchTree(context, target, { choice, patch: place.patch }));
+    return ctx.use(
+      scratchTree(context, target, { choice, patch: place.patch, steps: place.steps }),
+    );
   });
 }

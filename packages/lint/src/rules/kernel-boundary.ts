@@ -57,7 +57,12 @@ const HANDLER_INDEX: ReadonlyMap<string, number> = new Map([
   ['then', 1],
 ]);
 
-type FindingId = 'cancellationGraph' | 'cancellationTimeout' | 'hostScheduler' | 'hostYield';
+type FindingId =
+  | 'cancellationController'
+  | 'cancellationGraph'
+  | 'cancellationTimeout'
+  | 'hostScheduler'
+  | 'hostYield';
 
 interface Finding {
   readonly node: NodeRecord;
@@ -71,7 +76,7 @@ function judgeController({ node }: GlobalRoot): Finding | undefined {
   const callee = unwrapped(node);
   const parent = parentOf(callee);
   if (parent?.['type'] !== 'NewExpression' || parent['callee'] !== callee) return undefined;
-  return { node: parent, messageId: 'cancellationGraph', name: `new ${ABORT_CONTROLLER}()` };
+  return { node: parent, messageId: 'cancellationController', name: `new ${ABORT_CONTROLLER}()` };
 }
 
 function judgeSignal({ node }: GlobalRoot): Finding | undefined {

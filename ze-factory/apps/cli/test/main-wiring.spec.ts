@@ -222,6 +222,16 @@ describe('main wiring of the trusted logins: unit tests generated from this BDD 
     expect('token' in boardInputOf({}, 'octo/repo', [], { ...named, named: () => false })).toBe(
       false,
     );
+    const read = (rereadLeftBlockers?: boolean): unknown =>
+      boardInputOf({}, 'octo/repo', [], undefined, {
+        callSeconds: 60,
+        ...(rereadLeftBlockers === undefined ? {} : { rereadLeftBlockers }),
+      }).details;
+    expect([read(true), read(false), read()]).toStrictEqual([
+      { rereadLeftBlockers: true },
+      undefined,
+      undefined,
+    ]);
   });
 
   it('[ZFC-12] the git input of a start names the repository network and the base environment (valid)', () => {

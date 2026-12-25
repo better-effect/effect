@@ -41,7 +41,8 @@ function workersOf(ports: CandidatePorts, states: readonly string[]): readonly S
   for (const slot of ports.state.get().slots) {
     if (slot.role !== 'worker') continue;
     const key = `${slot.model}|${slot.vendor}`;
-    const wanted = statesOf(slot.model, ports.noDecision).some((state) => states.includes(state));
+    const own = statesOf(slot.model, ports.noDecision, ports.policy.topModels);
+    const wanted = own.some((state) => states.includes(state));
     if (seen.has(key) || !wanted) continue;
     seen.add(key);
     found.push(slot);
@@ -120,6 +121,63 @@ function picksOf(
     return orderLines(allowed, ports.first)
       .filter((pick) => usable(ports, input, { slot, pick }))
       .map((pick) => lineOf(input.board, pick));
+  });
+}
+
+interface Team {
+  readonly slot: SlotRecord;
+  readonly states: readonly string[];
+  count: number;
+}
+
+function teamsOf(ports: CandidatePorts, wanted: readonly string[]): readonly Team[] {
+  const teams = new Map<string, Team>();
+  for (const slot of ports.state.get().slots) {
+    if (slot.role !== 'worker') continue;
+    const own = ports.slotStates?.(slot.slot);
+    const states = statesOf(slot.model, ports.noDecision).filter(
+      (state) => wanted.includes(state) && own?.includes(state) !== false,
+    );
+    if (states.length === 0) continue;
+    const key = [slot.model, slot.vendor, ...states].join('|');
+    const team = teams.get(key);
+    if (team === undefined) teams.set(key, { slot, states, count: 1 });
+    else team.count += 1;
+  }
+  return [...teams.values()];
+}
+
+export interface TeamLines {
+  readonly weight: number;
+  readonly lines: readonly AheadLine[];
+}
+
+export function sharedOut(teams: readonly TeamLines[], want: number): readonly AheadLine[] {
+  const chosen = new Map<number, AheadLine>();
+  const queues = teams.map((team) => ({ ...team, at: 0, taken: 0 }));
+  while (chosen.size < want) {
+    const open = queues.filter((queue) => queue.at < queue.lines.length);
+    const [next] = open.toSorted(
+      (left, right) => (left.taken + 1) / left.weight - (right.taken + 1) / right.weight,
+    );
+    const line = next?.lines[next.at];
+    if (next === undefined || line === undefined) break;
+    next.at += 1;
+    if (chosen.has(line.number)) continue;
+    chosen.set(line.number, line);
+    next.taken += 1;
+  }
+  return [...chosen.values()];
+}
+
+export function readyLines(ports: CandidatePorts, input: AheadPickInput): Op<readonly AheadLine[]> {
+  return op('ready-lines')(async (ctx) => {
+    const found: TeamLines[] = [];
+    for (const { slot, states, count } of teamsOf(ports, input.states)) {
+      const lines = await ctx.use(picksOf(ports, { ...input, states }, slot));
+      found.push({ weight: count, lines });
+    }
+    return sharedOut(found, input.want);
   });
 }
 

@@ -21,11 +21,12 @@ export type OrderConfig = Pick<
   | 'planBase'
   | 'orderSpeed'
   | 'sessionCheckCommand'
+  | 'topModels'
   | 'mergeInRun'
 >;
 
 export function orderConfigOf(c: Pick<WiringContext, 'plan'>): OrderConfig {
-  const { config } = c.plan;
+  const { config, vendorPolicy } = c.plan;
   return {
     roomPrepareStages: config.roomPrepareStages,
     frozenPaths: config.frozenPaths,
@@ -35,5 +36,6 @@ export function orderConfigOf(c: Pick<WiringContext, 'plan'>): OrderConfig {
     ...(config.sessionChecks?.enabled === true
       ? { sessionCheckCommand: config.sessionChecks.command }
       : {}),
+    ...(vendorPolicy.topModels === undefined ? {} : { topModels: vendorPolicy.topModels }),
   };
 }

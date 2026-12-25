@@ -75,17 +75,28 @@ export {
 export type { RoomPoolConfig, RoomPoolSetting } from './room-pool-config.ts';
 export { AUTO_SIZE, poolSizeOf } from './pool-size.ts';
 export type { PoolSize } from './pool-size.ts';
+export { DEFAULT_START } from './start-config.ts';
+export type { StartConfig } from './start-config.ts';
+export {
+  DEFAULT_READY_BUFFER,
+  READY_AGE_MIN,
+  READY_EVERY_MIN,
+  READY_PARALLEL_MIN,
+} from './ready-buffer-config.ts';
+export type { ReadyBufferConfig } from './ready-buffer-config.ts';
 export type {
   BaseFollowConfig,
   SelfUpdateStop,
   BreakerConfig,
   DecideConfig,
+  DecideQuorumName,
   DirectorConfig,
   DiskConfig,
   GateTimes,
   GitExtras,
   GitTimes,
   HeavyQueueConfig,
+  ShortByCoresConfig,
   PermissionPromptsConfig,
   RetentionConfig,
   RunnerTuning,
@@ -130,8 +141,12 @@ export type {
 } from './session-check.ts';
 export { DEFAULT_FLOW } from './flow-config.ts';
 export type { FlowConfig } from './flow-config.ts';
+export { DEFAULT_CHANGE_FEED } from './change-feed-config.ts';
+export type { ChangeFeedConfig } from './change-feed-config.ts';
 export { DEFAULT_STALL, DEFAULT_UNBLOCK } from './stall-config.ts';
 export type { StallConfig, UnblockConfig } from './stall-config.ts';
+export { DEFAULT_PR_LINES } from './pr-lines-config.ts';
+export type { PrLinesConfig } from './pr-lines-config.ts';
 export { DEFAULT_ORDER_SPEED } from './order-speed-config.ts';
 export type { OrderSpeedConfig } from './order-speed-config.ts';
 export { CREATES_MIN, DEFAULT_GH_BUDGET } from './gh-budget-config.ts';
@@ -139,6 +154,8 @@ export type { GhBudgetConfig } from './gh-budget-config.ts';
 export { DEFAULT_PROFILES, PROFILES_FOLDER, profileFolderOf } from './profiles-config.ts';
 export type { ProfilesConfig } from './profiles-config.ts';
 export type { GithubConfig } from './github-config.ts';
+export { gateLanesProblem } from './gate-lanes-config.ts';
+export type { GateLanesConfig } from './gate-lanes-config.ts';
 export { DEFAULT_GATE_JUDGE } from './gate-judge-config.ts';
 export type { GateJudgeConfig } from './gate-judge-config.ts';
 export { DEFAULT_WARM_START } from './warm-start-config.ts';
@@ -211,8 +228,11 @@ export {
   DEFAULT_DECIDE,
   DEFAULT_QUESTIONS_TO_QUORUM,
   DEFAULT_UNSTAFFED_MINUTES,
+  DECIDE_QUORUM_NAMES,
+  DEFAULT_DECIDE_QUORUM,
   DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_HOT_RELOAD_WAIT_MINUTES,
+  DEFAULT_MAX_WAIT_MINUTES,
   DEFAULT_PERMISSION_PROMPTS,
   DEFAULT_SANDBOX_WORK_ORDERS,
   DEFAULT_HEAVY_QUEUE,
@@ -240,6 +260,7 @@ export {
   HEAL_EVERY_MS,
   HEAVY_LANES_FOLDER,
   HOME_FILES,
+  HANDOVER_VARIABLE,
   HOME_VARIABLE,
   BAD_COMMIT_VARIABLE,
   CHILD_VARIABLE,

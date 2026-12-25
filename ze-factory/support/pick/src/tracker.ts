@@ -1,5 +1,9 @@
+import {
+  sameVendorReviewersFromFile,
+  topModelsFromFile,
+  vendorRulesFromFile,
+} from './models-file.ts';
 import { heldLimitsFromFile } from './limits-file.ts';
-import { sameVendorReviewersFromFile, vendorRulesFromFile } from './models-file.ts';
 import { memo } from '@better-effect/cache';
 import { all, map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
@@ -148,12 +152,17 @@ function keptWhenRead(result: Result<unknown, unknown>): number {
   return result.kind === 'ok' ? Number.POSITIVE_INFINITY : 0;
 }
 
+export interface DetailsOptions {
+  readonly rereadLeftBlockers?: boolean;
+}
+
 export function trackerDetails(
   repository: string,
   cache: Cache,
   token: string,
   board: Board,
   trust: AuthorTrust,
+  options: DetailsOptions = {},
 ): Details {
   const updated = updatedTimes(board);
   const blockedBy = new Map(board.issues.map((issue) => [issue.number, issue.blockedBy]));
@@ -181,21 +190,32 @@ export function trackerDetails(
   );
   const blockersKey = (issue: number): string =>
     `${repository}/blockers-${String(issue)}-${stamp(issue)}-${String(blockedBy.get(issue) ?? 0)}`;
+  const blockerRows = (
+    issue: number,
+    maxAge: number | undefined,
+  ): Op<readonly Blocker[], GhFailure> =>
+    map(
+      rowsOf(
+        read(
+          cache,
+          blockersKey(issue),
+          maxAge,
+          `repos/${repository}/issues/${String(issue)}/dependencies/blocked_by?${PAGE}`,
+          BLOCKER_FIELDS,
+          token,
+        ),
+      ),
+      (found) => found.map(toBlocker),
+    );
+  const onBoard = new Map(board.issues.map((issue) => [issue.number, issue]));
+  const leftBoard = (blocker: Blocker): boolean => blocker.open && !onBoard.has(blocker.number);
   const blockersOf = memo(
     (issue: number): Op<readonly Blocker[], GhFailure> =>
-      map(
-        rowsOf(
-          read(
-            cache,
-            blockersKey(issue),
-            undefined,
-            `repos/${repository}/issues/${String(issue)}/dependencies/blocked_by?${PAGE}`,
-            BLOCKER_FIELDS,
-            token,
-          ),
-        ),
-        (found) => found.map(toBlocker),
-      ),
+      op<{ errors: GhFailure }>('pick-blockers')(async (ctx) => {
+        const kept = await ctx.use(blockerRows(issue, undefined));
+        if (options.rereadLeftBlockers !== true || !kept.some(leftBoard)) return kept;
+        return await ctx.use(orValue(blockerRows(issue, BOARD_MAX_AGE), kept));
+      }),
     {
       key: (issue) => `${String(issue)}:${stamp(issue)}:${String(blockedBy.get(issue) ?? 0)}`,
       ttl: keptWhenRead,
@@ -224,7 +244,6 @@ export function trackerDetails(
       ),
     { key: (sha) => sha, ttl: keptWhenRead },
   );
-  const onBoard = new Map(board.issues.map((issue) => [issue.number, issue]));
   const current = (blocker: Blocker): Blocker => {
     const live = onBoard.get(blocker.number);
     return live === undefined
@@ -287,5 +306,6 @@ export function trackerSources(): Sources {
     heldLimits: (file) => (file === undefined ? {} : heldLimitsFromFile(file)),
     vendorRules: (file) => (file === undefined ? [] : vendorRulesFromFile(file)),
     sameVendorReviewers: (file) => (file === undefined ? [] : sameVendorReviewersFromFile(file)),
+    topModels: (file) => (file === undefined ? [] : topModelsFromFile(file)),
   };
 }

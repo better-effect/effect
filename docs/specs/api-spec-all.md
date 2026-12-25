@@ -4895,15 +4895,15 @@ Clean room (C-05, ST-46): every statement is written in our own words from the b
 - `memo(make, options)` caches the outcome of an op per key, with a TTL that may depend on the outcome (R3 B-02), shared in-flight loads, a capacity with least-recently-used eviction, and a small handle to inspect and change entries (N-C08-01, extended by ⚑ D-23).
 - `batch(loader, options)` coalesces single-key calls made close together into one call of a multi-key loader, DataLoader style (G2 §5.1, ⚑ D-49).
 
-It also exports the one key-value port type of better-effect, `Kv` (⚑ D-23 / Q-C25-01), which `memo` accepts as a beta second tier.
+It also exports the one key-value port type of better-effect, `KeyValueStore` (⚑ D-23 / Q-C25-01), which `memo` accepts as a beta second tier.
 
 ### What the package owns
 
 | Area | Exports | Design source |
 |---|---|---|
 | Caching op outcomes | `memo`, `Memoised`, `MemoOptions`, `MemoKey`, `DefaultKey`, `KeyArg` | G2 §5.1, R3 B-02, N-C08-01, ⚑ D-23 |
-| Persistent tier (beta) | `MemoStore`, `StoredEntry`, `StandardSchemaLike` | ⚑ D-23 / Q-C11-03, ⚑ D-24 |
-| Key-value port | `Kv` (type only) | ⚑ D-23 / Q-C25-01 |
+| Persistent tier (beta) | `MemoPersistOptions`, `StoredEntry`, `StandardSchemaLike` | ⚑ D-23 / Q-C11-03, ⚑ D-24 |
+| Key-value port | `KeyValueStore` (type only) | ⚑ D-23 / Q-C25-01 |
 | Batching | `batch`, `BatchLoader`, `BatchResult`, `BatchOptions` | G2 §5.1, ⚑ D-49 |
 
 ### What the package does not own
@@ -4931,7 +4931,7 @@ flowchart TD
   K --> H{"live entry?"}
   H -->|"yes"| HIT["touch LRU; return stored Result"]
   H -->|"no, load in flight (inFlight)"| J["join: wait for the shared load (ref-counted)"]
-  H -->|"no"| S{"store given?"}
+  H -->|"no"| S{"persist given?"}
   S -->|"valid stored entry"| SH["install in memory; return it"]
   S -->|"miss or invalid"| L["start load: make(...args)(deps, { ...ctx, signal: shared })"]
   L -->|"ok / typed failure"| T["ttl(result, key) → keep or drop; write store; wake waiters"]
@@ -4948,12 +4948,12 @@ flowchart TD
 | `memo` | function | Caches the outcome of `make(...args)` per key with result-dependent TTL, shared loads, LRU capacity and a handle | stable | 19 (C01:109, C03:160, C07:110, C07:111, C07:947, C08:350, … (+13)) | S-cache-01, S-cache-02, S-cache-03, S-cache-04, S-cache-05, S-cache-06, S-cache-07, S-cache-08, S-cache-09, S-cache-12 | 32 |
 | `batch` | function | Coalesces single-key calls in a window into one loader call; per-key `Result`s; ref-counted shared signal | stable | 39 (C01:112, C02:40, C02:43, C02:52, C02:55, C07:82, … (+33)) | S-cache-13, S-cache-14, S-cache-15, S-cache-16, S-cache-17, S-cache-18, S-cache-19 | 19 |
 | `Memoised` | type | The memoised function plus `invalidate`, `clear`, `refresh`, `peek`, `set`, `has`, `size` (N-C08-01, ⚑ D-23) | stable (`has`/`size` ⚑ D-23) | 9 (C08:351, C08:356, C08:357, C08:358, C08:360, C08:361, … (+3)) | S-cache-10, S-cache-11 | 9 |
-| `MemoOptions` | type | `{ key?, ttl?(result, key), inFlight?, capacity?, clock?, store? }` | stable (`store` beta) | 1 (C25:69) | S-cache-05, S-cache-06, S-cache-07 | 10 |
+| `MemoOptions` | type | `{ key?, ttl?(result, key), inFlight?, capacity?, clock?, persist? }` | stable (`persist` beta) | 1 (C25:69) | S-cache-05, S-cache-06, S-cache-07 | 10 |
 | `MemoKey` | type | Primitive key: `string \| number \| bigint \| boolean \| null \| undefined` | stable | 0 | S-cache-01 | 2 |
 | `DefaultKey` | type | Key when `key` is omitted: first argument, or `undefined` | stable | 0 | S-cache-01, S-cache-02 | 4 |
 | `KeyArg` | type | Handle argument list; optional when the key can be `undefined` | stable | 0 | S-cache-02 | 2 |
-| `Kv` | type | Key-value port `{ get, set(key, value, ttl?), delete }`, `ttl` in ms; a `Map` fits | stable, type only (⚑ D-23) | 5 (C25:46, C25:55, C25:56, C25:73, C25:99) | S-cache-21 | 2 |
-| `MemoStore` | type | `{ kv, namespace, value, failure? }` second tier | beta (⚑ D-23, D-24) | 0 | S-cache-20 | 5 |
+| `KeyValueStore` | type | Key-value port `{ get, set(key, value, ttl?), delete }`, `ttl` in ms; a `Map` fits | stable, type only (⚑ D-23) | 5 (C25:46, C25:55, C25:56, C25:73, C25:99) | S-cache-21 | 2 |
+| `MemoPersistOptions` | type | `{ store, namespace, value, failure? }` second tier | beta (⚑ D-23, D-24) | 0 | S-cache-20 | 5 |
 | `StoredEntry` | type | What `memo` writes: `{ ok, value \| error, expiresAt }` | beta | 0 | S-cache-20 | 5 |
 | `StandardSchemaLike` | type | Structural Standard Schema v1 validator used by the store | beta | 0 | S-cache-20 | 5 |
 | `BatchLoader` | type | `(keys, signal, ctx) => Promise<BatchResult<V, E>>` | stable (`ctx` ⚑ Q-API-cache-10) | 2 (C11:132, C11:147) | S-cache-15, S-cache-17 | 4 |
@@ -5009,9 +5009,9 @@ import type { Clock, Op, Result, RunOptions } from "./core.js";
  *   (⚑ Q-B-misc01-05: generic value type; `memo` writes JSON-compatible values only).
  */
 export interface KeyValueStore<V = unknown> {
-  get(key: string): V | undefined | PromiseLike<V | undefined>;
-  set(key: string, value: V, ttl?: number): unknown;
-  delete(key: string): unknown;
+  readonly get: (key: string) => V | undefined | PromiseLike<V | undefined>;
+  readonly set: (key: string, value: V, ttl?: number) => unknown;
+  readonly delete: (key: string) => unknown;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -5032,8 +5032,11 @@ export interface StandardSchemaLike<Out> {
   readonly "~standard": {
     readonly version: 1;
     readonly vendor: string;
-    readonly validate: (value: unknown) => unknown;
-    readonly types?: { readonly input: unknown; readonly output: Out };
+    readonly validate: (value: unknown) =>
+      | { readonly value: Out; readonly issues?: undefined }
+      | { readonly issues: readonly unknown[] }
+      | Promise<{ readonly value: Out; readonly issues?: undefined } | { readonly issues: readonly unknown[] }>;
+    readonly types?: { readonly input: unknown; readonly output: Out } | undefined;
   };
 }
 
@@ -5049,8 +5052,8 @@ export type StoredEntry =
  * Persistent second tier of a memo. Beta until D-24 settles the wire form of failures
  * (⚑ D-23 / Q-C11-03; object form with `namespace` and validators: ⚑ Q-B-misc01-04, Q-B-misc01-06, Q-API-cache-04).
  */
-export interface MemoStore<A, E> {
-  readonly kv: KeyValueStore<StoredEntry>;
+export interface MemoPersistOptions<A, E> {
+  readonly store: KeyValueStore<StoredEntry>;
   /** Store key is `JSON.stringify([namespace, typeof key, String(key)])`: two memos never alias. */
   readonly namespace: string;
   /** Checks a stored value on read; a value that does not pass is a miss and is overwritten. */
@@ -5077,7 +5080,7 @@ export interface MemoOptions<Args extends readonly unknown[], A, E, K extends Me
   /** The clock that dates entries and checks their expiry. Default: the real clock (⚑ Q-API-cache-06). */
   readonly clock?: Clock;
   /** Beta. Second tier in a `KeyValueStore` (⚑ D-23). */
-  readonly store?: MemoStore<A, E>;
+  readonly persist?: MemoPersistOptions<A, E>;
 }
 
 /** Arguments of a handle method that takes a key, optional when the key can be `undefined`. */
@@ -5188,7 +5191,7 @@ export declare function batch<K, V, E = never>(loader: BatchLoader<K, V, E>, opt
 - A non-primitive first argument needs a `key` option, and `key` must return a primitive (`MemoKey`).
 - The store's `value` validator must produce the op's value type (options use `NoInfer`, so the validator cannot widen `A`).
 - A `batch` loader returns `Result`s, not bare values.
-- `Map<string, StoredEntry>` and a Keyv-shaped object both satisfy `Kv<StoredEntry>` (positive fixtures).
+- `Map<string, StoredEntry>` and a Keyv-shaped object both satisfy `KeyValueStore<StoredEntry>` (positive fixtures).
 
 ## 4. Semantics
 
@@ -5233,8 +5236,8 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it. A B-id
 
 ### Persistent tier (beta, ⚑ D-23)
 
-- **S-cache-20** With `store: { kv, namespace, value, failure? }` a miss in memory reads the store before loading. The store key is `JSON.stringify([namespace, typeof key, String(key)])`, so two memos never alias whatever their names contain (⚑ Q-B-misc01-04). A stored entry is used only if it is not past its `expiresAt` and passes `value` (or `failure`) validation; otherwise it is a miss and is overwritten by the next load (⚑ Q-B-misc01-06). After a load, the outcome is written as a `StoredEntry` (`{ kind: 'ok', value, expiresAt }` or `{ kind: 'failure', error, expiresAt }`, the same `kind` field as `Result`, DL-62), with `ttl` passed to `kv.set` as a hint; typed failures are written only when a `failure` validator is given (wire form `{ name, ...fields }` via `toJSON`, ⚑ D-24); defects and aborts are never written. A second memo over the same store and namespace reads the entry without loading. `invalidate` deletes the store key; `clear()` does not touch the store (no listing in `Kv`; store entries expire) (⚑ Q-B-misc01-04). A store read that throws is a miss and a store write that throws is ignored (⚑ Q-API-cache-09). Stale-while-revalidate is not part of this spec (⚑ Q-API-cache-07). B-ids: B-PersistedCache-misc01-01, B-PersistedCache-misc01-02, B-Persistence-misc01-01 (re-based), B-Request-coreother04-18, B-Cache-coreconc01-25.
-- **S-cache-21** `Kv` contract (shared check for any implementation): `get` of a missing key gives `undefined`; `set` then `get` returns the stored value; a second `set` replaces it; `delete` makes the next `get` `undefined`; deleting a missing key is not an error; values come back unchanged (strings are never decoded, bytes stay bytes when the store holds bytes) (⚑ D-23 / Q-C25-01, Q-B-misc01-05). A `Map` satisfies it as it stands. B-ids: B-KeyValueStore-misc01-01, B-KeyValueStore-misc01-02.
+- **S-cache-20** With `persist: { store, namespace, value, failure? }` a miss in memory reads the store before loading. A caller that aborts while the store is read or written settles `aborted` at once (S-cache-08); the store call is not cancelled, and a finished load stays in memory. The store key is `JSON.stringify([namespace, typeof key, String(key)])`, so two memos never alias whatever their names contain (⚑ Q-B-misc01-04). A stored entry is used only if it is not past its `expiresAt` and passes `value` (or `failure`) validation; otherwise it is a miss and is overwritten by the next load (⚑ Q-B-misc01-06). After a load, the outcome is written as a `StoredEntry` (`{ kind: 'ok', value, expiresAt }` or `{ kind: 'failure', error, expiresAt }`, the same `kind` field as `Result`, DL-62), with `ttl` passed to `store.set` as a hint; typed failures are written only when a `failure` validator is given (wire form `{ name, ...fields }` via `toJSON`, ⚑ D-24); defects and aborts are never written. A second memo over the same store and namespace reads the entry without loading. `invalidate` deletes the store key; `clear()` does not touch the store (no listing in `KeyValueStore`; store entries expire) (⚑ Q-B-misc01-04). A store read that throws is a miss and a store write that throws is ignored (⚑ Q-API-cache-09). Stale-while-revalidate is not part of this spec (⚑ Q-API-cache-07). B-ids: B-PersistedCache-misc01-01, B-PersistedCache-misc01-02, B-Persistence-misc01-01 (re-based), B-Request-coreother04-18, B-Cache-coreconc01-25.
+- **S-cache-21** `KeyValueStore` contract (shared check for any implementation): `get` of a missing key gives `undefined`; `set` then `get` returns the stored value; a second `set` replaces it; `delete` makes the next `get` `undefined`; deleting a missing key is not an error; values come back unchanged (strings are never decoded, bytes stay bytes when the store holds bytes) (⚑ D-23 / Q-C25-01, Q-B-misc01-05). A `Map` satisfies it as it stands. B-ids: B-KeyValueStore-misc01-01, B-KeyValueStore-misc01-02.
 
 ### Not covered (why)
 
@@ -5358,14 +5361,14 @@ export const makeTracedLoader = (deps: { db: Db }) =>
   batch<string, User, NotFound | DbError>((ids, signal, ctx) => run(withSpan("users.batch", loadManyOp(ids)), deps, { ...ctx, signal }));
 ```
 
-### 6.5 Beta: a `Kv` second tier
+### 6.5 Beta: a `KeyValueStore` second tier
 
 ```ts
 // 5. Beta: a shared second tier behind the in-process memo (⚑ D-23). Any KeyValueStore works: a Map in tests, Keyv in production.
-export const makeProfileCache = (kv: KeyValueStore<StoredEntry>) =>
+export const makeProfileCache = (store: KeyValueStore<StoredEntry>) =>
   memo(loadUser, {
     ttl: (r) => (r.kind === "ok" ? 600_000 : 0),
-    store: { kv, namespace: "profiles/v1", value: User },
+    persist: { store, namespace: "profiles/v1", value: User },
   });
 export const inTests = makeProfileCache(new Map<string, StoredEntry>());
 ```
@@ -5395,7 +5398,7 @@ Generated from `ledger/conv-*.jsonl`: every row with disposition `core`, `packag
 | `batch` | 39 |
 | `memo` | 19 |
 | `Memoised` | 9 |
-| `Kv` | 5 |
+| `KeyValueStore` | 5 |
 | `BatchResult` | 4 |
 | `BatchLoader` | 2 |
 | `MemoOptions` | 1 |
@@ -5496,7 +5499,7 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 
 | D-id | Questions | Used as | If decided otherwise |
 |---|---|---|---|
-| D-23 | Q-C08-09, Q-P01-03, Q-C11-03, Q-C25-01 | Handle gains `has` and `size`, no iteration; type-only `Kv`; beta `store` | Option b removes `has`, `size`, `Kv`, `MemoStore`, `StoredEntry`, `StandardSchemaLike` and S-cache-20/-21; option c adds `keys()`/`entries()` and makes `store` stable |
+| D-23 | Q-C08-09, Q-P01-03, Q-C11-03, Q-C25-01 | Handle gains `has` and `size`, no iteration; type-only `KeyValueStore`; beta `persist` | Option b removes `has`, `size`, `KeyValueStore`, `MemoPersistOptions`, `StoredEntry`, `StandardSchemaLike` and S-cache-20/-21; option c adds `keys()`/`entries()` and makes `persist` stable |
 | D-49 | Q-C11-02, Q-C20-02, Q-B-coreconc01-01..03 | Plain loader `(keys, signal, ctx?)` (`ctx`: ⚑ Q-API-cache-10); ref-counted shared signal for `memo` and `batch`; synchronous `peek`; defects never cached | Option b runs the loader as an op with the first caller's deps and signal (S-cache-16/-17 change); option c adds `groupBy` |
 | D-24 | Q-C11-09 | Stored failures use the `{ name, ...fields }` wire form and need a validator | Schema-backed `NamedError` would let the store revive class instances |
 | D-40 | Q-B-coreconc03-12 | Shared loaders close over construction-time deps | Per-call deps for `batch` |
@@ -5514,13 +5517,13 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 | Q-API-cache-01 | May a batch loader return the wrapped form `Result<Result<V, E>[], E>` as well as a plain array? | Yes: `run(loadOp(keys), deps, { signal })` then works as a loader without glue (since DL-27 `run` resolves to a `Result`, which `BatchResult` accepts as a third form: `failure` is the whole-batch failure, `defect` ends every waiting call with that defect), and a whole-batch typed failure has a spelling | Array only: op loaders need a three-line wrapper; whole-batch failure is `keys.map(() => err(e))` |
 | Q-API-cache-02 | Single-op spelling: `memo(() => op)` (one call shape) or an overload `memo(op, options)`? | `memo(() => op)`: an op and a factory are both functions and cannot be told apart at run time | An overload needs a marker option; 6 ledger rows and 2 behaviour statements keep their spelling |
 | Q-API-cache-03 | Defaults: `inFlight: 'share'`, `capacity: 1_000` | Yes | `inFlight: 'separate'` makes stampedes the default; unbounded capacity makes leaks the default |
-| Q-API-cache-04 | D-23 says `store: Kv`; the behaviour batch needs a namespace and validators. Object form `store: { kv, namespace, value, failure? }`? | Yes (beta) | `store: kv` plus separate `namespace` / `schema` options |
+| Q-API-cache-04 | D-23 says `store: Kv`; the behaviour batch needs a namespace and validators. Object form `persist: { store, namespace, value, failure? }`? | Yes (beta; owner answer Q287 B) | `store: kv` plus separate `namespace` / `schema` options |
 | Q-API-cache-05 | D-49 says shared loaders close over their deps. Should `memo` also drop `R` (memoised ops take no deps)? | No: `memo` wraps ops and keeps `R`; the load uses the starting caller's deps; built inside `wire` it has `R = {}` anyway | Yes: `memo` requires `Op<A, E, {}>`; B-Cache-coreconc01-23 re-bases |
 | Q-API-cache-06 | Which clock dates entries: the memo's own `clock` option, or the clock of the run that stored the entry? | The memo's option: entries outlive runs, and `set` has no run | The storing run's clock; `set` and `peek` would need a context |
 | Q-API-cache-07 | Stale-while-revalidate with the store (Q-B-coreother04-05)? | Not in 1.0: the background refresh is detached work (⚑ D-05) and needs an owner | Add `staleWhileRevalidate` with the refresh spawned on `deps.background` |
 | Q-API-cache-08 | A plain loader that rejects because of its own internal abort (for example `AbortSignal.timeout` inside): defect or `aborted`? | Defect, unless the shared signal aborted: only the library's own signal means "cancelled" | Classify `AbortError` / `TimeoutError` rejections as aborted |
 | Q-API-schedule-04 (shared with the schedule spec) | Export budget for S2 packages (QG-01 budgets core only) | 12 runtime exports per package; type-only exports do not count | — |
-| Q-API-cache-09 | Store failures (`kv.get` / `kv.set` throw): miss and ignore, or a typed failure? | Miss on read, ignored on write; the in-memory tier keeps working | A `StoreFailed` tag added to every memo with a store |
+| Q-API-cache-09 | Store failures (`store.get` / `store.set` throw): miss and ignore, or a typed failure? | Miss on read, ignored on write; the in-memory tier keeps working | A `StoreFailed` tag added to every memo with a store |
 | Q-API-cache-10 (new, consistency pass) | How does a batch loader reach the caller's span (and clock, random source)? It receives only keys and a shared signal, so `run(withSpan(…), deps, { signal })` inside it starts a fresh context and its span is parented only through `context.active()` (none on runtimes without a context manager). | A third loader argument `ctx: LoaderContext` = the `RunOptions` of the call that opened the window, minus `signal` (`otelContext` included when `@better-effect/opentelemetry` is present); loaders written with two parameters still fit. | No context: loader spans are roots or follow the ambient context only (S-otel-11 caveat); or the context of the last caller (non-deterministic parent) |
 
 ### 8.3 Places where R5, conversion rows or finished batches disagree
