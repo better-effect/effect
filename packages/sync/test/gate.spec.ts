@@ -130,6 +130,7 @@ describe('sync/gate', () => {
     latch.open();
     expect(latch.closed).toBe(false);
     latch.pulse();
+    expect(latch.closed).toBe(true);
     latch.close();
     expect(latch.closed).toBe(true);
     const pending = settledProbe(latch.wait());
