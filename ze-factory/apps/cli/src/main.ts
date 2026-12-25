@@ -8,6 +8,7 @@ import type { Op } from '@better-effect/kernel';
 import { otelEntry, telemetryReader } from '@better-effect/tools-otel-report';
 import { stepsOf } from '@better-effect/zf-director';
 import { programFoundOf } from '@better-effect/zf-gates';
+import { gitProgramOf } from '@better-effect/zf-git';
 import {
   attemptLedger,
   endLiveExecGroups,
@@ -151,7 +152,8 @@ function entryOf(): Op<number, ContributeExit> {
       DEFAULT_SESSION_HOST.connect(
         hostInputOf({ command, exec, harnessOf: programLookup(plugins) }, home),
       );
-    const git = gitMakerOf({ exec, env: base });
+    const program = await ctx.use(gitProgramOf({ exec, env: base }));
+    const git = gitMakerOf({ exec, env: base, program });
     const prices: ContributeDeps['prices'] = {
       file: DEFAULT_PRICES,
       read: () => readPrices(DEFAULT_PRICES),
@@ -258,6 +260,7 @@ function entryOf(): Op<number, ContributeExit> {
               host: { pid: process.pid, hostName: hostname(), userHome: homedir(), load: coreLoad },
               env: base,
               harnesses: end.harnesses,
+              reload: end.reload,
               steps: stepsOf,
               tools: { otel, worker: workerEntry((specifier) => import.meta.resolve(specifier)) },
               jobs,

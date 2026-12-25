@@ -72,7 +72,9 @@ const HOLD_RECORD = Object.freeze(
     escalatedAt: orNull('string'),
   }),
 );
-const ENVIRONMENT_END = Object.freeze(record({ at: text(), cause: text() }));
+const ENVIRONMENT_END = Object.freeze(
+  record({ at: text(), cause: text(), issue: whole() }, ['issue']),
+);
 const HARNESS_ID = HARNESS_ID_PATTERN.source;
 
 const WORKTREE = Object.freeze(
@@ -93,6 +95,21 @@ const FINISH = Object.freeze(
     tracePosted: { type: 'boolean' },
     cleared: { type: 'boolean' },
   }),
+);
+
+const GENERATE_FAILURE = Object.freeze(
+  record(
+    {
+      command: text(),
+      tree: text(),
+      base: text(),
+      output: text(),
+      why: text(),
+      count: whole(),
+      settled: flag(),
+    },
+    ['settled'],
+  ),
 );
 
 const STEP_MARK = Object.freeze(record({ step: text(), at: text() }));
@@ -131,6 +148,8 @@ const RUN = Object.freeze(
       nudges: whole(),
       gateRounds: whole(),
       intakeRounds: whole(),
+      infraWaits: whole(),
+      generateFailures: listOf(GENERATE_FAILURE),
       orderDigest: text(),
       plainOrderDigest: text(),
       proposal: record(
@@ -158,8 +177,19 @@ const RUN = Object.freeze(
       unknownSince: orNull('string'),
       timing: TIMING,
       targetBranch: text(),
+      pooledAt: orNull('string'),
     },
-    ['timing', 'targetBranch', 'intakeRounds', 'proposal', 'orderDigest', 'plainOrderDigest'],
+    [
+      'timing',
+      'targetBranch',
+      'intakeRounds',
+      'infraWaits',
+      'generateFailures',
+      'proposal',
+      'orderDigest',
+      'plainOrderDigest',
+      'pooledAt',
+    ],
     true,
   ),
 );
