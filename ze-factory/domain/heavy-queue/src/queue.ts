@@ -69,6 +69,7 @@ export interface HeavyQueueOptions {
   readonly shortByCores?: {
     readonly loadPerCore: number;
     readonly minFreeMemoryPercent: number;
+    readonly ownJobLanes?: number;
   };
 }
 export type Queued<A> =

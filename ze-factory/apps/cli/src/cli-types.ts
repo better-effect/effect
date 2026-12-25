@@ -19,6 +19,7 @@ import type {
 } from '@better-effect/zf-model';
 import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { Exec, DirectorFiles, GitPort, Prompter, TrackerPort } from '@better-effect/zf-ports';
+import type { AppCheck } from '@better-effect/zf-tracker-github';
 import type { SessionHost, SessionHostProfile } from '@better-effect/zf-session-host-contract';
 
 export interface PriceSource {
@@ -51,6 +52,7 @@ export interface ContributeDeps {
     budget?: GhBudgetConfig,
   ) => TrackerPort;
   readonly useLogin?: (github: GithubConfig | undefined) => void;
+  readonly checkApp?: (repository: string) => Op<AppCheck | undefined>;
   readonly prices: PriceSource;
   readonly gatePrograms?: (program: string) => Op<boolean>;
   readonly slotsOf: (
