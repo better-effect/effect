@@ -10,7 +10,7 @@
 <do>
 
 - When the intake input holds a `taken` list, the runner already moved those issues to plan: do not touch them. Take only from its `deferred` list. Read the body of each one, and take it unless the body says that a person builds it, or that it is release work, an epic, a decision or a tracking page. For a `no-priority` one, give the priority first, as the priority step says.
-- When the job order names the intake input (`inputs/intake.json`) and the runner took nothing itself, use its `candidates`. The numbers `pickableInPlan` and `room` are for the record: a very large `room` means that no limit is set. Do not search the open issues yourself. Right before each write, read the labels of that candidate again: it may have changed since the runner made the input. Skip it when it now has a stage, a wait or an open dependency.
+- When the job order names the intake input (`inputs/intake.json`) and the runner took nothing itself, use its `candidates`. The numbers `pickableInPlan` and `room` are for the record. When the input has no `room`, no limit is set. Do not search the open issues yourself. Right before each write, read the labels of that candidate again: it may have changed since the runner made the input. Skip it when it now has a stage, a wait or an open dependency.
 - When the job order says that the intake input is missing, take no issue into plan in this pass. Go back to your task.
 - When the job order names no intake input (a sweep), search the open issues with no stage yourself.
 - Take issues by priority, then by dependency order, then oldest first. The `candidates` list of the intake input is in this order.
