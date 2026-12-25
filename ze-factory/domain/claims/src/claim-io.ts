@@ -14,6 +14,7 @@ import type { SlotWorker } from '@better-effect/zf-eligibility';
 import { parseMarker } from '@better-effect/zf-process-rules';
 import type { ParsedMarker } from '@better-effect/zf-process-rules';
 import type {
+  ClaimRefReads,
   ClaimRefsPort,
   GitPort,
   IssueTrackerPort,
@@ -30,7 +31,7 @@ export const CLAIM_WAIT_MS = 2000;
 const REF_PREFIX = 'refs/heads/';
 
 export interface ClaimPorts {
-  readonly tracker: IssueTrackerPort & ClaimRefsPort & PullRequestPort;
+  readonly tracker: IssueTrackerPort & ClaimRefsPort & ClaimRefReads & PullRequestPort;
   readonly git: GitPort;
   readonly files: RunFolderPort;
   readonly clock: Clock;

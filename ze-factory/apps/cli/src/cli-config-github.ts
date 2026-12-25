@@ -16,6 +16,7 @@ const KEYS: readonly string[] = Object.freeze([
   'user',
   'tokenEnv',
   'client',
+  'writes',
   'app',
   'actsFor',
 ]);
@@ -101,6 +102,7 @@ export function githubIn(root: unknown, problems: string[]): { readonly github?:
     ...text('user', USER),
     ...text('tokenEnv', VARIABLE),
     ...text('client', CLIENT),
+    ...text('writes', CLIENT),
     ...appIn(section, problems),
     ...actsForIn(section, problems),
   };

@@ -15,7 +15,7 @@ function messageOf(patch: Record<string, unknown>): string | undefined {
   return found.kind === 'failure' ? found.error.message : undefined;
 }
 
-describe('config key claimWalk: unit tests generated from this BDD description: Given the text of a config file with or without the key claimWalk, When the start decodes the config, Then a missing key leaves the field out, an empty section gives 40 fresh reads, a whole number from 0 is kept (CCWK-01, CCWK-02); a section that is no object names claimWalk and any other value names claimWalk.freshReads (CCWK-03, CCWK-04); and the file of the repository turns the cap off with 0 and holds a queue wait of 5 minutes (CCWK-05); and queueWaitMinutes is kept from 0 and any other value is named (CCWK-06, CCWK-07), and the flag findPull is read the same way (CCWK-08)', () => {
+describe('config key claimWalk: unit tests generated from this BDD description: Given the text of a config file with or without the key claimWalk, When the start decodes the config, Then a missing key leaves the field out, an empty section gives 40 fresh reads, a whole number from 0 is kept (CCWK-01, CCWK-02); a section that is no object names claimWalk and any other value names claimWalk.freshReads (CCWK-03, CCWK-04); and the file of the repository turns the cap off with 0 and holds a queue wait of 5 minutes (CCWK-05); and queueWaitMinutes is kept from 0 and any other value is named (CCWK-06, CCWK-07), the flag findPull is read the same way (CCWK-08), and warmWidth is kept from 1 (CCWK-09)', () => {
   it('[CCWK-01] a config with no claimWalk key has no field, and an empty section gives the default (valid)', () => {
     expect(walkOf({})).toBeUndefined();
     expect(walkOf({ claimWalk: {} })).toStrictEqual({ freshReads: 40 });
@@ -49,6 +49,7 @@ describe('config key claimWalk: unit tests generated from this BDD description: 
       freshReads: 0,
       queueWaitMinutes: 5,
       findPull: true,
+      warmWidth: 25,
     });
   });
 
@@ -61,6 +62,17 @@ describe('config key claimWalk: unit tests generated from this BDD description: 
     for (const findPull of ['yes', 1, null]) {
       expect(messageOf({ claimWalk: { findPull } })).toBe(
         'the config file has no valid claimWalk.findPull',
+      );
+    }
+  });
+
+  it('[CCWK-09] warmWidth is kept from 1, and any other value is refused by name (valid, invalid)', () => {
+    for (const warmWidth of [1, 25]) {
+      expect(walkOf({ claimWalk: { warmWidth } })).toStrictEqual({ freshReads: 40, warmWidth });
+    }
+    for (const warmWidth of [0, 2.5, '25', null]) {
+      expect(messageOf({ claimWalk: { warmWidth } })).toBe(
+        'the config file has no valid claimWalk.warmWidth',
       );
     }
   });

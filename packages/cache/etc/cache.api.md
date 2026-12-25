@@ -4,6 +4,7 @@
 
 ```ts
 
+import type { Clock } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 
@@ -11,6 +12,8 @@ import type { Result } from '@better-effect/core';
 export interface BaseMemoOptions<A, E, K extends MemoKey = MemoKey> {
     // (undocumented)
     readonly capacity?: number;
+    // (undocumented)
+    readonly clock?: Clock;
     // (undocumented)
     readonly inFlight?: 'share' | 'separate';
     // (undocumented)
