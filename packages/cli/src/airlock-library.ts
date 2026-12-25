@@ -9,9 +9,5 @@ export function ensureAirlockLibrary(
   changedFiles: readonly string[],
   ports: Ports,
 ): Op<readonly string[]> {
-  void project;
-  void generated;
-  void changedFiles;
-  void ports;
   return notImplemented();
 }

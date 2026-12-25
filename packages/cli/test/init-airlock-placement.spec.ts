@@ -104,7 +104,7 @@ describe('airlock placement', () => {
     ).resolves.toMatchObject({ kind: 'library', folder: 'libs/airlocks', name: '@acme/airlocks' });
   });
 
-  it('[APL-13] [regression] a throwing placement port leaves loadProject on the root placement', async () => {
+  it('[APL-13] a throwing placement port leaves loadProject on the root placement', async () => {
     const world = fakeWorld({ files: { '/p/package.json': '{}' } });
     const broken = {
       ...world.ports,
@@ -118,7 +118,7 @@ describe('airlock placement', () => {
     });
   });
 
-  it('[APL-14] [regression] the init line names the folder, package and evidence', () => {
+  it('[APL-14] the init line names the folder, package and evidence', () => {
     expect(
       airlocksLine({
         kind: 'library',
@@ -133,7 +133,7 @@ describe('airlock placement', () => {
     ).toContain('libs/airlocks as @acme/airlocks (evidence: nx.json');
   });
 
-  it('[APL-15] [regression] init lines cover a single app, an unlinked library and a library without a name', () => {
+  it('[APL-15] init lines cover a single app, an unlinked library and a library without a name', () => {
     expect(airlocksLine(ROOT_AIRLOCKS)).toBe(
       'init: airlocks = airlocks (evidence: single-app layout)',
     );

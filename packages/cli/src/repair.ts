@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { causeOf, NamedError, op, panic, run } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import type { Op } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
 import { writeAtomic } from './atomic-write.ts';
@@ -12,8 +13,14 @@ import type { FixContext, UnknownFixContext } from './repair-fixes.ts';
 import { widenSpecsForUses } from './repair-use-fixes.ts';
 import type { ProjectInfo, TsDiagnostic } from './types.ts';
 
+/** Maximum number of repair rounds attempted for one project.
+ * @see https://better-effect.dev/api/cli/MAX_REPAIR_ROUNDS
+ */
 export const MAX_REPAIR_ROUNDS = 5;
 
+/** Summary of the repair passes and remaining TypeScript diagnostics.
+ * @see https://better-effect.dev/api/cli/RepairResult
+ */
 export interface RepairResult {
   readonly rounds: number;
   readonly changedFiles: readonly string[];
@@ -27,6 +34,9 @@ const BYTE_ORDER_MARK = '\uFEFF';
 
 class TscFailedError extends NamedError('TscFailedError')<{ readonly message: string }> {}
 
+/** Parses TypeScript diagnostics from compiler output.
+ * @see https://better-effect.dev/api/cli/parseTscOutput
+ */
 export function parseTscOutput(text: string): readonly TsDiagnostic[] {
   const found: TsDiagnostic[] = [];
   let open = false;
@@ -131,12 +141,7 @@ function rewriter(project: ProjectInfo, ports: Ports, changed: Set<string>): Rew
 }
 
 function fixContextOf(project: ProjectInfo, file: string): UnknownFixContext {
-  return {
-    file,
-    importStyle: project.importStyle,
-    extension: project.extension,
-    airlocks: project.airlocks,
-  };
+  return notImplemented();
 }
 
 function widening(found: FileUses, context: FixContext): (source: string) => string | undefined {
@@ -203,6 +208,9 @@ const rewriteUnknownFailures = (
     },
   );
 
+/** Runs bounded repair passes on a project and reports remaining diagnostics.
+ * @see https://better-effect.dev/api/cli/repairLoop
+ */
 export const repairLoop = (
   project: ProjectInfo,
   ports: Ports,

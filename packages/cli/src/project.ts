@@ -15,25 +15,20 @@ import {
   isStringLiteralLike,
 } from 'typescript';
 import type { Node } from 'typescript';
+import { notImplemented } from '@better-effect/kernel';
 import { attempt } from './airlocks/attempt.ts';
 import { readEntries } from './bench/bundle.ts';
 import type { Ports } from './ports.ts';
 import type { ImportStyle, ProjectInfo } from './types.ts';
-import { isRecord } from '@better-effect/kernel/guards';
-import { ROOT_AIRLOCKS, readAirlockPlacement } from './init/placement.ts';
 import { SKIPPED_DIRECTORIES } from './skipped-directories.ts';
 
 const SOURCE_FILE = Object.freeze(/\.(?:ts|tsx|mts|cts)$/);
 const LINT_FILE = Object.freeze(/\.(?:[cm]?[jt]s|[jt]sx)$/);
 const DECLARATION_FILE = Object.freeze(/\.d\.(?:ts|mts|cts)$/);
 
-export const readManifest = (cwd: string, ports: Ports): Op<Readonly<Record<string, unknown>>> =>
-  op('readManifest')(async (): Promise<Readonly<Record<string, unknown>>> => {
-    const parsed = await attempt(async (): Promise<unknown> =>
-      JSON.parse(await ports.fs.readText(join(cwd, 'package.json'))),
-    );
-    return parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value : {};
-  });
+export const readManifest = (cwd: string, ports: Ports): Op<Readonly<Record<string, unknown>>> => {
+  return notImplemented();
+};
 
 export const bundlerEntriesOf = (cwd: string, ports: Ports): Op<readonly string[]> =>
   op('bundlerEntriesOf')(async (ctx): Promise<readonly string[]> => {
@@ -48,22 +43,9 @@ export const loadProject = (
   importStyle: ImportStyle,
   ports: Ports,
   bundlerEntries: readonly string[] = [],
-): Op<ProjectInfo> =>
-  op('loadProject')(async (ctx): Promise<ProjectInfo> => {
-    const packageJson = await ctx.use(readManifest(cwd, ports));
-    const placement = await attempt(async () =>
-      ctx.use(readAirlockPlacement(cwd, packageJson, ports)),
-    );
-    return {
-      cwd,
-      tsconfig: 'tsconfig.json',
-      packageJson,
-      bundlerEntries,
-      importStyle,
-      extension: '.ts',
-      airlocks: placement.kind === 'ok' ? placement.value : ROOT_AIRLOCKS,
-    };
-  });
+): Op<ProjectInfo> => {
+  return notImplemented();
+};
 
 function isSourceFile(name: string): boolean {
   return SOURCE_FILE.test(name) && !DECLARATION_FILE.test(name);

@@ -3,7 +3,6 @@ import type { Op } from '@better-effect/core';
 import type { Ports } from '../ports.ts';
 import type { AirlockPlacement } from '../types.ts';
 import type { ImportExtension } from '../types.ts';
-import { relativeSpecifier } from '../repair-spec-text.ts';
 
 export const ROOT_AIRLOCKS: AirlockPlacement = Object.freeze({
   kind: 'app-folder',
@@ -23,7 +22,6 @@ export interface AirlockPlacementFacts {
 }
 
 export function chooseAirlockPlacement(facts: AirlockPlacementFacts): AirlockPlacement {
-  void facts;
   return notImplemented();
 }
 
@@ -32,9 +30,6 @@ export function readAirlockPlacement(
   manifest: Readonly<Record<string, unknown>>,
   ports: Ports,
 ): Op<AirlockPlacement> {
-  void cwd;
-  void manifest;
-  void ports;
   return notImplemented();
 }
 
@@ -44,16 +39,9 @@ export function airlockSpecifier(
   module: string,
   extension: ImportExtension,
 ): string {
-  if (placement.kind === 'app-folder') {
-    return relativeSpecifier(fromFile, `${placement.moduleFolder}/${module}.ts`, extension);
-  }
   return notImplemented();
 }
 
 export function airlocksLine(placement: AirlockPlacement): string {
-  if (placement.kind === 'app-folder') {
-    return `init: airlocks = ${placement.folder} (evidence: ${placement.evidence})`;
-  }
-  const packageName = placement.name === undefined ? '' : ` as ${placement.name}`;
-  return `init: airlocks = ${placement.folder}${packageName} (evidence: ${placement.evidence})`;
+  return notImplemented();
 }

@@ -7,8 +7,6 @@ export function workspacePatterns(
   manifest: Readonly<Record<string, unknown>>,
   workspaceText: string | undefined,
 ): readonly string[] {
-  void manifest;
-  void workspaceText;
   return notImplemented();
 }
 
@@ -17,8 +15,5 @@ export function readWorkspacePackages(
   patterns: readonly string[],
   ports: Ports,
 ): Op<readonly WorkspacePackage[]> {
-  void cwd;
-  void patterns;
-  void ports;
   return notImplemented();
 }
