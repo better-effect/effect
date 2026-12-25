@@ -1004,7 +1004,9 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(alone.error.message).toBe('--since needs --report');
     const zero = flagsOf(['--report', '--since', '0']);
     if (zero.kind !== 'failure') return unreachable('expected a failure');
-    expect(zero.error.message).toBe('--since needs a whole number of 1 or more');
+    expect(zero.error.message).toBe(
+      '--since needs a whole number of 1 or more, in hours, or with m, h or d after it',
+    );
     expect(flagsOf(['--report', '--since', 'x']).kind).toBe('failure');
     expect(flagsOf(['--report', '--since', '1e9']).kind).toBe('failure');
     const limit = String(24 * 366);

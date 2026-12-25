@@ -175,16 +175,32 @@ function sameFailure(g: Gate, key: PassKey): Op<Step | undefined> {
   });
 }
 
+function noted(g: Gate, name: GateName, head: string, step: Op<Step>): Op<Step> {
+  return op('gate-noted')(async (ctx) => {
+    const startedAt = g.d.now();
+    const ran = await ctx.use(step);
+    const { slot, issue, round, runID } = g.i;
+    g.d.log.event({
+      slot,
+      runId: runID,
+      event: 'gate-ran',
+      detail: { issue, gate: name, head, round, result: ran.kind, ms: g.d.now() - startedAt },
+    });
+    return ran;
+  });
+}
+
 export function cachedStep(g: Gate, name: GateName, head: string, step: Op<Step>): Op<Cached> {
   return op('gate-cached-step')(async (ctx) => {
     const unit: Unit = { gate: name };
     const key = await ctx.use(keyOf(g, unit, head));
-    if (key === undefined) return { step: await ctx.use(step), note: undefined };
+    if (key === undefined)
+      return { step: await ctx.use(noted(g, name, head, step)), note: undefined };
     const found = foundPass(await ctx.use(g.d.passes.read()), key);
     if (found !== undefined) return reused(g, unit, found);
     const failed = await ctx.use(sameFailure(g, key));
     if (failed !== undefined) return { step: failed, note: undefined, key, repeated: true };
-    const ran = await ctx.use(step);
+    const ran = await ctx.use(noted(g, name, head, step));
     await ctx.use(remember(g, unit, { key, ran }));
     return { step: ran, note: undefined, key };
   });

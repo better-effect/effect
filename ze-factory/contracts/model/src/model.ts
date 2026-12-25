@@ -346,6 +346,9 @@ export interface Flags {
   readonly cleanup: boolean;
   readonly apply: boolean;
   readonly sinceHours: number | undefined;
+  readonly fromAt?: number;
+  readonly toAt?: number;
+  readonly json?: boolean;
   readonly first: readonly number[];
   readonly only: readonly number[] | undefined;
   readonly states: readonly WorkState[] | undefined;
