@@ -33,7 +33,10 @@ function stoppedOf(board: Board, worker: Worker, flow: FlowState): readonly Stop
 
 function pageOf(board: Board, flow: FlowState, limit: number): number {
   if (atMaxPrs(flow.load, flow.started, flow.config)) return Number.MAX_SAFE_INTEGER;
-  return flow.config.latestFirst === true ? Math.max(limit, board.pulls.length) : limit;
+  const { latestFirst, startedFirst } = flow.config;
+  return latestFirst === true || startedFirst === true
+    ? Math.max(limit, board.pulls.length)
+    : limit;
 }
 
 export function flowPage(board: Board, worker: Worker, flow: FlowState, limit: number): FlowPage {

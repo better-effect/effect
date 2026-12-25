@@ -28,9 +28,9 @@ rslint --max-warnings 0 .
 
 Severity: error. Autofix: none. Presets: strict.
 
-- `airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place
-  - Fix: move the call into a file under `{{borders}}`, export the op from there and import it where it is used
-- `airlock(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}
+- `airlock(...)` or `airlockSync(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place
+  - Fix: move the call into a file under `{{borders}}`, export the function that holds the call from there and import it where it is used
+- `airlock(...)` or `airlockSync(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}
   - Fix: make `{{config}}` valid JSON; comments are allowed in it
 
 ## await-thenable
@@ -90,7 +90,7 @@ Severity: error. Autofix: none. Presets: none.
 
 ## explicit-return-type
 
-Severity: warn. Autofix: editor suggestion. Presets: strict.
+Severity: warn. Autofix: applied by `--fix`. Presets: strict.
 
 - An exported function has no declared return type
   - Fix: Write the return type after the parameter list of this exported function, as in `function f(): T`

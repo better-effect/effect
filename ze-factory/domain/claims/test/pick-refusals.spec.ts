@@ -9,7 +9,7 @@ function eventsOf(r: CandidateRig): readonly unknown[] {
   return r.log.events.filter((event) => event.event === 'pick-empty').map((event) => event.detail);
 }
 
-describe('pick refusals: unit tests generated from this BDD description: Given a slot that claims nothing and a pick list that left items out, When the pass ends, Then the one event pick-empty of the pass names each reason with its count; a slot that claims writes no event; and a new count starts empty and holds each reason once with its number', () => {
+describe('pick refusals: unit tests generated from this BDD description: Given a slot that claims nothing and a pick list that left items out, When the pass ends, Then the one event pick-empty of the pass names each reason with its count; a slot that claims writes no event; and a new count starts empty and holds each reason once with its number, and the newest progress of each item', () => {
   it('[ADCA-117] an idle slot names why the list left an item out in its one pick-empty event (valid)', async () => {
     const r = candidateRig({ issues: [redIssue(7, ['stage:red', 'wait:owner'])] });
     await run(claimForFreeSlots(r.ports, { now: r.clock.now(), exclude: [] }));
@@ -35,5 +35,9 @@ describe('pick refusals: unit tests generated from this BDD description: Given a
     first.trace.conflict(4);
     expect(Object.fromEntries(first.counts)).toStrictEqual({ b: 2, a: 1 });
     expect(pickRefusals().counts.size).toBe(0);
+    first.trace.progress?.(1, 'fresh');
+    first.trace.progress?.(1, 'returned');
+    expect(Object.fromEntries(first.progress)).toStrictEqual({ 1: 'returned' });
+    expect(pickRefusals().progress.size).toBe(0);
   });
 });

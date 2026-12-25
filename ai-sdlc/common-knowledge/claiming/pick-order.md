@@ -30,16 +30,26 @@ No count of the work in progress holds a line: `ai-sdlc/common-knowledge/claimin
 ## The runner finishes open work first
 
 - The runner sorts the lines that have an open PR by stage alone: the stage closest to done comes first, at any priority. At the same stage, the keys above decide.
-- The lines with no open PR come after them. The keys above decide their order.
+- The lines with no open PR come after them. Started work comes before new work there: the next section holds the order.
 - A stall is a time in which almost no slot holds a run while PRs are open. The runner then finds the root blockers. A root blocker is the last open issue in a chain of blockers that starts at an issue with an open PR.
 - During a stall, the line of a root blocker comes before every other line, also before a line with an open PR and at any priority. The root that holds back the most issues comes first.
 - The claim of the slot itself, and the lines that a person puts first at the start of the runner, stay before these lines.
-- The keys `flow.latestFirst` and `stall.rootsFirst` of `ze-factory/config/ze-factory.json` turn the two rules on. While a key is false, the five keys above decide alone. The pick tool uses the five keys only.
+- The keys `flow.latestFirst`, `stall.rootsFirst` and `flow.startedFirst` of `ze-factory/config/ze-factory.json` turn the rules of this section and the next one on. While a key is false, its rule does not hold. While all are false, the five keys above decide alone. The pick tool uses the five keys only.
+
+## The runner finishes started work before new work
+
+- An item is returned when it is in plan, red or green and already handed off that stage once. The marker of the hand-off is <fact>tracker.markers:plan-ready</fact>, <fact>tracker.markers:tests-ready</fact> or <fact>tracker.markers:implementation-ready</fact>. For example, a review asked for changes.
+- An item is started when it has an open PR, when it is in a stage after plan, or when it is in plan and has a claim or released marker.
+- Every other item in plan is fresh. Nobody has touched it.
+- Among the lines with an open PR, a returned item comes first.
+- Among the lines with no open PR, a hotfix or a P0 comes first, also when it is fresh. A returned item is next, then a started item, then a fresh item. This order holds at any lower priority.
+- Two returned items, or two started items, go by the stage closest to done. At the same stage, the keys above decide. Fresh items go by the keys above.
+- A slot that can take no returned item and no started item takes a fresh one. The rule holds no line back, and no slot waits because of it.
 
 ## What follows from the keys
 
 - An open PR comes before an issue without one, at any priority. An open PR of a P2 issue comes before a new P0 issue.
-- Among the issues without an open PR, the higher effective priority comes first.
+- Among the issues without an open PR, the higher effective priority comes first. In the runner, this holds among fresh items only, and for a hotfix and a P0.
 - At equal effective priority, a review comes before a new plan, and a code review or a GREEN comes before a new RED.
 - Work that is skipped again and again keeps its place. The order has no aging. A person raises its label when it must move.
 - An emergency never stops a step in progress. It is the first line among the issues with no open PR at the next pick of a slot that holds no claim.
