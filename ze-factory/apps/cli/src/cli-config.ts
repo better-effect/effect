@@ -43,6 +43,7 @@ import { detachedJobsIn } from './cli-config-detached.ts';
 import { claimWalkIn } from './cli-config-claim-walk.ts';
 import { finishPoolIn } from './cli-config-finish.ts';
 import { finishTailIn } from './cli-config-tail.ts';
+import { gateReuseIn } from './cli-config-gate-reuse.ts';
 import { generatorsIn } from './cli-config-generators.ts';
 import { prepareAheadIn } from './cli-config-ahead.ts';
 import { startChecksIn } from './cli-config-start-checks.ts';
@@ -244,6 +245,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     heavyQueue: heavyQueueOf(root, problems),
     ...localGatesOf(root, problems),
     ...generatorsIn(root, problems),
+    ...gateReuseIn(root, problems),
     healMainClone: healOf(root, problems),
     sandboxWorkOrders: sandboxOf(root, problems),
     permissionPrompts: permissionPromptsOf(root, problems),

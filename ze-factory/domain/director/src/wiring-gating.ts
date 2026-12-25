@@ -1,8 +1,9 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { memoryPassStore } from '@better-effect/zf-gates';
-import { attempt } from '@better-effect/zf-model';
+import { DEFAULT_GATE_REUSE, attempt } from '@better-effect/zf-model';
 import type { GateRuntime } from './finish-types.ts';
+import { memoryGenerated } from './generate-memory.ts';
 import { detachedOf } from './loop-jobs.ts';
 import { keptFor } from './kept.ts';
 import type { WiringContext } from './loop-context.ts';
@@ -70,9 +71,12 @@ export function runnerOf(c: WiringContext): () => Op<string | undefined> {
 
 export function gatingOf(c: WiringContext): GateRuntime {
   const jobs = detachedOf(c.plan.config, c.deps);
+  const reuse = c.plan.config.gateReuse ?? DEFAULT_GATE_REUSE;
   return {
     queue: c.heavy,
     passes: passesFor(c.memory),
+    reuse,
+    ...(reuse.key === 'inputs' ? { generated: memoryGenerated() } : {}),
     runner: runnerOf(c),
     ...(jobs === undefined ? {} : { jobs }),
   };

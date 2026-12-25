@@ -23,6 +23,7 @@ import type {
   SerialLock,
   RunRecord,
   HarnessID,
+  GateReuseConfig,
   GeneratorConfig,
   LocalGatesConfig,
   StopKind,
@@ -34,6 +35,7 @@ import type { Exec, HeavyJobs } from '@better-effect/zf-ports';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { EndOutcome } from '@better-effect/zf-sessions';
 import type { BeatHandle, Claimed, ContinueResult } from '@better-effect/zf-claims';
+import type { GeneratorMemory } from './generate-memory.ts';
 import type { RunSummary } from './steps.ts';
 
 export interface UsageInput {
@@ -82,6 +84,8 @@ export type FinishResult =
 export interface GateRuntime {
   readonly queue: HeavyQueue;
   readonly passes: GatePassStore;
+  readonly reuse?: GateReuseConfig;
+  readonly generated?: GeneratorMemory;
   readonly runner: () => Op<string | undefined>;
   readonly jobs?: HeavyJobs;
   readonly remoteWaitsMs?: readonly number[];

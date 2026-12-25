@@ -4,6 +4,7 @@ import { attempt } from '@better-effect/zf-model';
 import type { Environment, StateError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { cachedStep } from './gate-cache.ts';
+import type { Cached } from './gate-cache.ts';
 import {
   faultOf,
   missingToolFault,
@@ -185,15 +186,15 @@ interface Round {
   readonly first: boolean;
 }
 
-function roundOf(r: Round): Op<{ readonly step: Step; readonly note: string | undefined }> {
+function roundOf(r: Round): Op<Cached> {
   return op('gate-round')(async (ctx) => {
     if (r.name !== 'clean-tree' && r.first) {
       const repeated = await ctx.use(repeatedFailure(r.g, r.head));
       if (repeated !== undefined) return { step: repeated, note: undefined };
     }
     const found = await ctx.use(cachedStep(r.g, r.name, r.head, gateStep(r.g, r.name, r.head)));
-    if (found.step.kind === 'follow-up' && r.name !== 'clean-tree') {
-      await ctx.use(rememberFailure(r.g, r.head, found.step));
+    if (found.step.kind === 'follow-up' && r.name !== 'clean-tree' && found.repeated !== true) {
+      await ctx.use(rememberFailure(r.g, r.head, found.step, found.key));
     }
     return found;
   });

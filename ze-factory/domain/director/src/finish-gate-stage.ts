@@ -83,6 +83,7 @@ function gateDepsOf(
     denied: d.denied,
     passes: d.gating.passes,
     runner,
+    ...(d.gating.reuse === undefined ? {} : { reuse: d.gating.reuse }),
     now: () => d.clock.now(),
     log: d.log,
     ...(d.gating.remoteWaitsMs === undefined ? {} : { remoteWaitsMs: d.gating.remoteWaitsMs }),

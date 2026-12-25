@@ -93,6 +93,7 @@ export interface Setup {
   readonly runner?: string | undefined;
   readonly tweak?: (git: FakeGit) => GitPort;
   readonly passes?: GatePassStore;
+  readonly reuse?: GateDeps['reuse'];
   readonly mainSides?: GateDeps['mainSides'];
 }
 
@@ -103,6 +104,10 @@ export interface Made {
   readonly git: FakeGit;
   readonly log: FakeLog;
   readonly passes: GatePassStore;
+}
+
+function reuseOf(s: Setup): Pick<GateDeps, 'reuse'> {
+  return s.reuse === undefined ? {} : { reuse: s.reuse };
 }
 
 export function setup(s: Setup = {}): Made {
@@ -138,6 +143,7 @@ export function setup(s: Setup = {}): Made {
     denied: DENIED,
     passes,
     runner: s.runner,
+    ...reuseOf(s),
     now: () => NOW,
     log,
     ...(s.mainSides === undefined ? {} : { mainSides: s.mainSides }),
