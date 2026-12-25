@@ -4,11 +4,15 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 
+function isUnknownArray(value: unknown): value is unknown[] {
+  return Array.isArray(value);
+}
+
 function packedPaths(value: unknown): string[] {
   if (typeof value !== 'object' || value === null || !('files' in value)) return [];
   const files = value.files;
-  if (!Array.isArray(files)) return [];
-  return files.flatMap((file) => {
+  if (!isUnknownArray(files)) return [];
+  return files.flatMap((file: unknown): string[] => {
     if (typeof file !== 'object' || file === null || !('path' in file)) return [];
     return typeof file.path === 'string' ? [file.path] : [];
   });

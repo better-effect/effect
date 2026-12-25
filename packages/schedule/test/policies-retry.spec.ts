@@ -14,10 +14,10 @@ function clock() {
     sleeps,
     clock: {
       now: () => now,
-      sleep: (ms: number) => {
+      sleep: async (ms: number) => {
         sleeps.push(ms);
         now += ms;
-        return Promise.resolve();
+        await Promise.resolve();
       },
     },
   };
