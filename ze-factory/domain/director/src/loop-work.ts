@@ -12,7 +12,7 @@ import {
   vendorHeld,
 } from '@better-effect/zf-model';
 import type { DirectorState, HoldRecord, StateError, SlotRecord } from '@better-effect/zf-model';
-import { recoveredClaimed } from '@better-effect/zf-claims';
+import { recoveredClaimed, slotReady } from '@better-effect/zf-claims';
 import { holdsOf } from '@better-effect/zf-state';
 import type { Claimed, ClaimTick } from '@better-effect/zf-claims';
 import { problemOf, stateBroken } from './loop-contain.ts';
@@ -23,6 +23,7 @@ import { teamChanging, teamWaits } from './reload-team.ts';
 import { slotTask } from './loop-slot.ts';
 import { finishWaitOver } from './finish-retry.ts';
 import { noteStartTiming } from './start-timing.ts';
+import { claimsWait } from './gh-note.ts';
 import { coreHealthOf } from './watch.ts';
 import type { CoreHealth } from './watch.ts';
 
@@ -85,6 +86,43 @@ export function launchWork(context: LoopContext, memory: LoopMemory): void {
   for (const record of context.cell.get().slots) launchSlot(context, memory, record);
 }
 
+export function launchFree(context: LoopContext, memory: LoopMemory): void {
+  for (const record of context.cell.get().slots) {
+    if (record.phase === 'free') launchSlot(context, memory, record);
+  }
+}
+
+export function claimOnReady(context: LoopContext): boolean {
+  return (context.plan.config.start ?? DEFAULT_START).claimOnReady;
+}
+
+function goesOn(context: LoopContext, memory: LoopMemory): boolean {
+  return claimOnReady(context) && !memory.ending && !memory.resuming;
+}
+
+function hasReadySlot(context: LoopContext, memory: LoopMemory): boolean {
+  return context.cell
+    .get()
+    .slots.some(
+      (record) =>
+        slotReady(record) &&
+        !slotBusy(record.slot, memory) &&
+        !memory.retiring.includes(record.slot),
+    );
+}
+
+function mayUseOldBoard(context: LoopContext, memory: LoopMemory): boolean {
+  if (!memory.claimFirst.on || memory.claimFirst.walked) return false;
+  return claimOnReady(context) ? hasReadySlot(context, memory) : memory.tick === 0;
+}
+
+function launchClaimed(context: LoopContext, memory: LoopMemory): void {
+  if (memory.tick === 0) return;
+  for (const record of context.cell.get().slots) {
+    if (record.phase === 'claimed') launchSlot(context, memory, record);
+  }
+}
+
 function resumedStep(context: LoopContext, memory: LoopMemory, names: readonly string[]): void {
   for (const name of names) {
     const record = recordOf(context, name);
@@ -144,7 +182,8 @@ export function launchClaim(context: LoopContext, memory: LoopMemory): void {
   if (runnerHeld(holdsOf(state))) return;
   const startedAt = context.deps.clock.now();
   const early = new Set<string>();
-  const first = memory.claimFirst.on && memory.tick === 0;
+  const first = mayUseOldBoard(context, memory);
+  if (first) memory.claimFirst.walked = true;
   memory.claimTask = memory.spawn(
     op('loop-claim')(async (task) => {
       const keepGoing = (): boolean =>
@@ -155,6 +194,7 @@ export function launchClaim(context: LoopContext, memory: LoopMemory): void {
         settle(
           context.steps.claimForFreeSlots({
             now: startedAt,
+            resumeOnly: claimsWait(context.tracker.budget?.()),
             exclude: [...memory.retiring, ...memory.reload.team.changing, ...memory.tasks.keys()],
             keepGoing,
             ...(first ? { first: { boardAgeMs: firstBoardAgeMs(context) } } : {}),
@@ -168,11 +208,20 @@ export function launchClaim(context: LoopContext, memory: LoopMemory): void {
       if (result.kind === 'ok') claimedStep(context, memory, result.value, early);
       else claimFailed(context, memory, result);
       memory.claimTask = undefined;
+      if (goesOn(context, memory)) launchClaimed(context, memory);
       if (!memory.freedInClaim) return;
       memory.freedInClaim = false;
+      claimSoon(context, memory);
       memory.wake.wake();
     }),
   );
+}
+
+export function claimSoon(context: LoopContext, memory: LoopMemory): void {
+  if (!goesOn(context, memory) || countOf(context.deps) > 0) return;
+  if (!hasReadySlot(context, memory)) return;
+  if (memory.claimTask === undefined) launchClaim(context, memory);
+  else memory.freedInClaim = true;
 }
 
 export function launchJobs(context: LoopContext, memory: LoopMemory): void {

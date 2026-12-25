@@ -6,7 +6,11 @@
 - The fast worker model: `claude-haiku-5-5`.
 - A Claude model id may be written as its family word in place of the exact id: `opus`, `sonnet`, `haiku` or `fable`. The Claude CLI maps the word to the newest model of the family, so no file needs a version. An exact Claude id stays valid: the runner passes it as written, and it counts as a member of its family.
 - The review model: `gpt-6-luna`, with reasoning effort `high`. A person may choose another GPT model that the harness lists for a line in the questions of the start. A model does not start or wake another GPT model by itself.
-- Every model may take every state. No model has a tier. A person may limit the slots of one line to some stages in the questions of the start. That is a choice for one machine, and it gives no model a tier. One exception: the runner config key `decide.excludedModels` names the models that take no decision. A slot of such a model gets no line in decide. A family word in this list names every model id of that family.
+- Every model may take every state, except decide. A person may limit the slots of one line to some stages in the questions of the start. That is a choice for one machine. Only a top model takes a decision issue. The runner config key `decide.excludedModels` names the models that take no decision, also when they are top models. A slot of such a model gets no line in decide. A family word in this list names every model id of that family.
+- Top model for decisions: `opus`. The Opus family of Anthropic.
+- Top model for decisions: `fable`. The Fable family of Anthropic.
+- Top model for decisions: `astra`. The Astra family of OpenAI.
+- To add a family, add one line with the same first words and the family in backticks. A family is one word of the model id between hyphens. The runner reads the lines at its start.
 - The fallback reviewers are Grok and DeepSeek.
 - A plan that an OpenAI model wrote goes to a Claude plan reviewer.
 - The team uses no Gemini.
