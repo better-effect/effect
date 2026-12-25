@@ -5,6 +5,7 @@ import { RUNNING_ROWS } from './rows/migrate/running.ts';
 import { SCHEMA_ROWS } from './rows/migrate/schema.ts';
 import { SOURCE_FORM_ROWS } from './rows/migrate/source-forms.ts';
 import { NAMING_ROWS } from './rows/naming.ts';
+import { STRICT_TYPE_CHECKED_ROWS } from './rows/strict-type-checked/table.ts';
 
 const CODE_AS_STRING_BAN = Object.freeze({
   goal: 'Borrowed: no string is run as code (QG-02)',
@@ -1962,4 +1963,5 @@ export const ALL_ROWS: readonly CatalogueRow[] = Object.freeze([
   ...SCHEMA_ROWS,
   ...ENFORCE_ROWS,
   ...NAMING_ROWS,
+  ...STRICT_TYPE_CHECKED_ROWS,
 ]);
