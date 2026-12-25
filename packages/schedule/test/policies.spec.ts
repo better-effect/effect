@@ -190,7 +190,9 @@ describe('schedule/policies', () => {
       },
     };
     const wrapped = jitter(() => 10, range);
-    [1, 2, 3].forEach((attempt) => wrapped(record(attempt).info));
+    for (const attempt of [1, 2, 3]) {
+      wrapped(record(attempt).info);
+    }
     expect([minReads, maxReads]).toEqual([1, 1]);
   });
 

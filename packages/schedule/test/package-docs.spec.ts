@@ -4,6 +4,16 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 
+function packedPaths(value: unknown): string[] {
+  if (typeof value !== 'object' || value === null || !('files' in value)) return [];
+  const files = value.files;
+  if (!Array.isArray(files)) return [];
+  return files.flatMap((file) => {
+    if (typeof file !== 'object' || file === null || !('path' in file)) return [];
+    return typeof file.path === 'string' ? [file.path] : [];
+  });
+}
+
 describe('schedule package docs', () => {
   it('[SPOL-19] the package tarball includes every reference page', () => {
     const destination = mkdtempSync(join(tmpdir(), 'schedule-pack-'));
@@ -13,8 +23,8 @@ describe('schedule package docs', () => {
         encoding: 'utf8',
         timeout: 120_000,
       });
-      const packed = JSON.parse(output) as { files: Array<{ path: string }> };
-      const paths = packed.files.map((file) => file.path);
+      const packed: unknown = JSON.parse(output);
+      const paths = packedPaths(packed);
       const pages = [
         'docs/DEFAULT_EXPONENTIAL_FACTOR.md',
         'docs/DEFAULT_EXPONENTIAL_MAX_DELAY.md',

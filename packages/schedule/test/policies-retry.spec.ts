@@ -4,7 +4,8 @@ import { describe, expect, it } from '@rstest/core';
 import { exponential, jitter, maxElapsed, retry } from '../src/index.ts';
 import { expectType, typeOnly } from './support/expect-type.ts';
 import { throwNow } from './support/ops.ts';
-import { fail, type Fail } from './support/retry.ts';
+import { fail } from './support/retry.ts';
+import type { Fail } from './support/retry.ts';
 
 function clock() {
   let now = 0;
@@ -13,9 +14,10 @@ function clock() {
     sleeps,
     clock: {
       now: () => now,
-      sleep: async (ms: number) => {
+      sleep: (ms: number) => {
         sleeps.push(ms);
         now += ms;
+        return Promise.resolve();
       },
     },
   };
