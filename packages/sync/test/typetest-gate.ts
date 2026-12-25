@@ -12,8 +12,10 @@ export const assignClosed = (): void => {
 // @ts-expect-error -- [gate:12] [regression] the old name `open` is no option
 export const oldOption = (): Gate => gate({ open: true });
 
-// @ts-expect-error -- [gate:12] [regression] `wait` takes an options object, not a signal
-export const oldWait = (): Promise<void> => made.wait(signal);
+export const oldWait = async (): Promise<void> => {
+  // @ts-expect-error -- [gate:12] [regression] `wait` takes an options object, not a signal
+  await made.wait(signal);
+};
 
 // @ts-expect-error -- [gate:12] [regression] `startOpen` takes only a boolean
 export const wrongStartOpen: GateOptions = { startOpen: 'yes' };
