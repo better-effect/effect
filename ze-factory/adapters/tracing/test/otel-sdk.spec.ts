@@ -125,4 +125,29 @@ describe('the sink with the OpenTelemetry SDK: unit tests generated from this BD
     await settled(dead);
     expect(down.counts()).toMatchObject({ sent: 0, failed: 1, queued: 0 });
   });
+
+  it('[TRSD-05] a time below the age of the process stays the time of the seed (exceptional)', async () => {
+    const exporter = new InMemorySpanExporter();
+    const times: unknown[] = [];
+    const sink = otelSink({
+      url: '',
+      serviceName: 'zf-director',
+      budget: budgetOf(),
+      exporter: {
+        export: (spans, told) => {
+          for (const { startTime, endTime } of spans) times.push([startTime, endTime]);
+          exporter.export(spans, told);
+        },
+        shutdown: async () => exporter.shutdown(),
+      },
+    });
+    sink.add({ ...SEED, from: 0, to: 1 });
+    await sink.close();
+    expect(times).toStrictEqual([
+      [
+        [0, 0],
+        [0, 1_000_000],
+      ],
+    ]);
+  });
 });

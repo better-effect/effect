@@ -1,5 +1,5 @@
 import { ROOT_CONTEXT, SpanKind, SpanStatusCode, TraceFlags, trace } from '@opentelemetry/api';
-import type { Context, SpanContext } from '@opentelemetry/api';
+import type { Context, HrTime, SpanContext } from '@opentelemetry/api';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import { AlwaysOnSampler, BatchSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace';
@@ -12,6 +12,8 @@ export const EXPORT_LIMIT_MS = 2000;
 const SENT: readonly number[] = Object.freeze([0]);
 const BATCH = 512;
 const DELAY_MS = 5000;
+const SECOND_MS = 1000;
+const NANOS = 1_000_000;
 
 export interface OtelSinkInput {
   readonly url: string;
@@ -36,6 +38,11 @@ function counted(inner: SpanExporter, budget: SpanBudget): SpanExporter {
 
 function contextOf({ traceID, spanID }: SpanRef): SpanContext {
   return { traceId: traceID, spanId: spanID, traceFlags: TraceFlags.SAMPLED };
+}
+
+function hrTimeOf(epochMs: number): HrTime {
+  const seconds = Math.floor(epochMs / SECOND_MS);
+  return [seconds, Math.round((epochMs - seconds * SECOND_MS) * NANOS)];
 }
 
 function parentOf(seed: SpanSeed): Context {
@@ -77,14 +84,14 @@ export function otelSink(input: OtelSinkInput): SpanSink {
         seed.name,
         {
           kind: SpanKind.INTERNAL,
-          startTime: seed.from,
+          startTime: hrTimeOf(seed.from),
           attributes: seed.attributes,
           ...(seed.link === undefined ? {} : { links: [{ context: contextOf(seed.link) }] }),
         },
         parentOf(seed),
       );
       if (seed.failed) span.setStatus({ code: SpanStatusCode.ERROR });
-      span.end(seed.to);
+      span.end(hrTimeOf(seed.to));
     },
     close: async () => provider.shutdown(),
   };

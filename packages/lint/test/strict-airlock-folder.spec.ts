@@ -97,7 +97,7 @@ describe('airlock-at-edges in the user presets', () => {
   it('[SAF-07] a project whose detected folder is the recipe folder reads its name once', () => {
     const [found] = messagesAt('bare', 'memo.ts', configs.strict);
     expect(found?.message).toBe(
-      '`airlock(...)` is called outside the border folders (`airlocks`), so throwing third-party code is turned into typed failures in the wrong place. Fix: move the call into a file under `airlocks`, export the op from there and import it where it is used',
+      '`airlock(...)` or `airlockSync(...)` is called outside the border folders (`airlocks`), so throwing third-party code is turned into typed failures in the wrong place. Fix: move the call into a file under `airlocks`, export the function that holds the call from there and import it where it is used',
     );
   });
 });

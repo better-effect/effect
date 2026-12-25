@@ -1,5 +1,5 @@
 import { writeSync } from 'node:fs';
-import { availableParallelism, homedir, hostname, loadavg, totalmem } from 'node:os';
+import { availableParallelism, cpus, homedir, hostname, loadavg, totalmem } from 'node:os';
 import path from 'node:path';
 import process, { argv, cwd, env, stderr, stdin, stdout } from 'node:process';
 import { mapError, orElse } from '@better-effect/core';
@@ -35,6 +35,8 @@ import {
   loopProbe,
   fileLanes,
   LANE_STALE_MS,
+  cpuTimesOf,
+  toolingOf,
   loadGate,
   listenSignals,
   watchFile,
@@ -300,6 +302,13 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
         traceParent: traces.parent,
       });
       const { config, defaultBranch, repository: planned } = end.plan;
+      const tooling = toolingOf({
+        config: config.toolStarts,
+        exec,
+        jobs,
+        base,
+        denied: phase.value.denied,
+      });
       const claimRefs = claimRefsWiring({
         claims: config.claims,
         github: config.github,
@@ -321,7 +330,7 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
               end,
               {
                 clock: DEFAULT_CLOCK,
-                exec,
+                exec: tooling.exec,
                 files: loopFiles,
                 signals,
                 watchFile,
@@ -333,13 +342,14 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
                   load: coreLoad,
                   cores: availableParallelism(),
                   freeMemory,
+                  cpuTimes: () => cpuTimesOf(cpus()),
                 },
                 env: base,
                 harnesses: end.harnesses,
                 reload: end.reload,
                 steps: stepsOf,
                 tools: { otel, worker: workerEntry((specifier) => import.meta.resolve(specifier)) },
-                jobs,
+                jobs: tooling.jobs,
                 attempts: attemptLedger,
                 lanes: (width, group) =>
                   fileLanes({
@@ -446,6 +456,7 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
         if (ended.exit === EXIT.resume) endCommands();
         return ended.exit === 0 ? 0 : ctx.fail(new ContributeExit({ code: ended.exit, line: '' }));
       } finally {
+        tooling.close();
         await ctx.use(jobs.close());
         signals.close();
       }
