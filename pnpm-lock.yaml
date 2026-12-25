@@ -453,6 +453,9 @@ importers:
       '@better-effect/schema':
         specifier: workspace:^
         version: link:../schema
+      '@better-effect/sql-pg':
+        specifier: workspace:^
+        version: link:../sql-pg
       '@better-effect/sync':
         specifier: workspace:^
         version: link:../sync
@@ -512,6 +515,16 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+
+  packages/sql-pg:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+    devDependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/sync:
     dependencies:

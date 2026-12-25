@@ -260,6 +260,24 @@
             "StandardResult",
             "StandardSchema"
           ],
+          "packages/sql-pg/src/airlock/classify.ts": ["toDatabaseFailure"],
+          "packages/sql-pg/src/airlock/failures.ts": [
+            "ClassifyOptions",
+            "CommitOutcomeUnknown",
+            "ConnectionFailed",
+            "ConstraintFields",
+            "ConstraintKind",
+            "ConstraintViolation",
+            "ConstraintViolationFields",
+            "DatabaseError",
+            "DatabaseFailure",
+            "DatabaseFailureFields",
+            "DatabaseFailureJSON",
+            "DatabaseTimeout",
+            "Deadlock",
+            "SerializationFailure",
+            "UniqueViolation"
+          ],
           "packages/test/src/expect.ts": ["expectFailure", "expectOk"],
           "packages/test/src/fake-clock.ts": [
             "DEFAULT_FAKE_CLOCK_START",
@@ -438,6 +456,7 @@
         "packages/lint/src/**/*.ts",
         "packages/schedule/src/**/*.ts",
         "packages/schema/src/**/*.ts",
+        "packages/sql-pg/src/**/*.ts",
         "packages/sync/src/**/*.ts",
         "packages/test/src/**/*.ts",
         "packages/tools/banned-words/src/**/*.ts",

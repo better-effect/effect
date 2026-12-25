@@ -265,6 +265,7 @@
         "{projectRoot}/scripts/test/package-check*",
         "{projectRoot}/scripts/test/new-package*",
         "{projectRoot}/scripts/test/sync-package*",
+        "{projectRoot}/scripts/test/sql-pg-package*",
         "{projectRoot}/scripts/test/lowered-using*",
         "{projectRoot}/scripts/test/size-check*",
         "{projectRoot}/scripts/test/runtime-smoke-staging*",
@@ -279,7 +280,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/release-versions scripts/test/kernel-publish scripts/test/pack-offline scripts/test/package-check scripts/test/new-package scripts/test/sync-package scripts/test/lowered-using scripts/test/size-check scripts/test/runtime-smoke-staging scripts/test/runtime-smoke.spec scripts/test/dist-scan-gate scripts/test/tested-reuse scripts/test/toolchain-pins scripts/test/typescript-pins",
+        "command": "rstest run scripts/test/release-versions scripts/test/kernel-publish scripts/test/pack-offline scripts/test/package-check scripts/test/new-package scripts/test/sync-package scripts/test/sql-pg-package scripts/test/lowered-using scripts/test/size-check scripts/test/runtime-smoke-staging scripts/test/runtime-smoke.spec scripts/test/dist-scan-gate scripts/test/tested-reuse scripts/test/toolchain-pins scripts/test/typescript-pins",
         "cwd": "tools"
       }
     },
