@@ -3,6 +3,7 @@ import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report } from '../support/cases.ts';
 import { fixOf, whatOf } from '../support/catalogue-constants.ts';
+import { fateOf } from '../../src/mapping.ts';
 import { migrateImportsRule } from '../../src/rules/migrate-imports.ts';
 const lines = (...rows: string[]): string => rows.join('\n');
 
@@ -218,7 +219,7 @@ const invalid: InvalidCase[] = [
       "import * as Layer from 'effect/Layer';",
       'export const l = Layer.scoped(Svc, build);',
     ),
-    errors: [report('fallbackMember')],
+    errors: [report('fallbackMemberWithReplacement')],
     output: null,
   },
   {
@@ -227,7 +228,14 @@ const invalid: InvalidCase[] = [
       "import * as Resource from 'effect/Resource';",
       'export const value = Resource.auto(load, policy);',
     ),
-    errors: [report('fallbackMember', { api: 'Resource.auto', anchor: 'not-yet-covered' })],
+    errors: [
+      report('fallbackMemberWithReplacement', {
+        api: 'Resource.auto',
+        anchor: 'not-yet-covered',
+        module: 'Resource',
+        replacement: fateOf('Resource')?.target ?? '',
+      }),
+    ],
     output: null,
   },
   {
