@@ -1,3 +1,4 @@
+import { isBoolean } from '@better-effect/kernel/guards';
 import {
   DEFAULT_ROOM_POOL,
   POOL_AGE_MIN,
@@ -13,10 +14,24 @@ const KEY = 'roomPool';
 
 const FULL_PERCENT = 100;
 
-type Extras = Pick<RoomPoolConfig, 'loadPerCore' | 'maxSize' | 'minFreeMemoryPercent' | 'parallel'>;
+type Bounds = Pick<RoomPoolConfig, 'loadPerCore' | 'maxSize' | 'minFreeMemoryPercent' | 'parallel'>;
+type Switches = Pick<RoomPoolConfig, 'clone' | 'mendFirst'>;
+type Extras = Bounds & Switches;
 
-function extrasIn(section: Record<string, unknown>, problems: string[]): Extras {
-  const found: readonly (readonly [keyof Extras, number | undefined])[] = [
+const SWITCHES: readonly (keyof Switches)[] = Object.freeze(['mendFirst', 'clone']);
+
+function switchesIn(section: Record<string, unknown>, problems: string[]): Switches {
+  const found: Partial<Record<keyof Switches, boolean>> = {};
+  for (const key of SWITCHES.filter((each) => Object.hasOwn(section, each))) {
+    const value = section[key];
+    if (isBoolean(value)) found[key] = value;
+    else problems.push(`${KEY}.${key}`);
+  }
+  return found;
+}
+
+function boundsIn(section: Record<string, unknown>, problems: string[]): Bounds {
+  const found: readonly (readonly [keyof Bounds, number | undefined])[] = [
     ['parallel', wholeIn(section, 'parallel', 1, 1)],
     ['maxSize', wholeIn(section, 'maxSize', 0, 0)],
     ['loadPerCore', boundIn(section, 'loadPerCore')],
@@ -49,7 +64,8 @@ export function roomPoolIn(
       everySeconds: whole('everySeconds', POOL_EVERY_MIN),
       maxAgeMinutes: whole('maxAgeMinutes', POOL_AGE_MIN),
       minFreeGb: whole('minFreeGb', POOL_DISK_MIN),
-      ...extrasIn(section, problems),
+      ...boundsIn(section, problems),
+      ...switchesIn(section, problems),
     },
   };
 }

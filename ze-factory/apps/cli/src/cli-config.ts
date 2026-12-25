@@ -55,12 +55,14 @@ import { claimWalkIn } from './cli-config-claim-walk.ts';
 import { claimsIn } from './cli-config-claims.ts';
 import { finishPoolIn } from './cli-config-finish.ts';
 import { gateExecutorIn } from './cli-config-gate-executor.ts';
+import { requestExecutorIn } from './cli-config-request-executor.ts';
 import { faultsIn } from './cli-config-faults.ts';
 import { cleanupIn } from './cli-config-cleanup.ts';
 import { finishTailIn } from './cli-config-tail.ts';
 import { gateReuseIn } from './cli-config-gate-reuse.ts';
 import { generatorsIn } from './cli-config-generators.ts';
 import { prepareAheadIn } from './cli-config-ahead.ts';
+import { startsIn } from './cli-config-starts.ts';
 import { roomPoolIn } from './cli-config-pool.ts';
 import { startIn } from './cli-config-start.ts';
 import { readyBufferIn } from './cli-config-ready.ts';
@@ -300,6 +302,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     heavyQueue: heavyQueueOf(root, problems),
     ...localGatesOf(root, problems),
     ...gateExecutorIn(root, problems),
+    ...requestExecutorIn(root, problems),
     ...generatorsIn(root, problems),
     ...gateReuseIn(root, problems),
     ...gateJudgeIn(root, problems),
@@ -324,6 +327,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...cloneCareIn(root, problems),
     ...prepareAheadIn(root, problems),
     ...roomPoolIn(root, problems),
+    ...startsIn(root, problems),
     ...readyBufferIn(root, problems),
     ...startChecksIn(root, problems),
     ...startIn(root, problems),
