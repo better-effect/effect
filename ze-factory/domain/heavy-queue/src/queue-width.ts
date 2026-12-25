@@ -23,11 +23,20 @@ function floorOf(rule: CoresRule, view: CoresView, most: number): number {
   return otherLoad < loadPerCore * cores ? Math.max(floor, Math.min(most, ownJobLanes)) : floor;
 }
 
-export function shortWidthOf(rule: CoresRule, view: CoresView): number {
-  if (view.freeMemory * FULL_PERCENT < rule.minFreeMemoryPercent) return 1;
+export type WidthBy = 'memory' | 'unread' | 'cores' | 'load' | 'own-jobs' | 'fixed';
+export interface ShortWidth {
+  readonly lanes: number;
+  readonly by: WidthBy;
+}
+
+export function shortWidthBy(rule: CoresRule, view: CoresView): ShortWidth {
+  if (view.freeMemory * FULL_PERCENT < rule.minFreeMemoryPercent) return { lanes: 1, by: 'memory' };
   const most = Math.max(rule.floor, rule.cores - view.others);
   const spare = Math.floor((rule.loadPerCore - view.load) * rule.cores) - view.young;
-  if (Number.isNaN(spare)) return rule.floor;
+  if (Number.isNaN(spare)) return { lanes: rule.floor, by: 'unread' };
+  const byLoad = view.running + Math.max(0, spare);
   const floor = floorOf(rule, view, most);
-  return Math.min(most, Math.max(floor, view.running + Math.max(0, spare)));
+  if (Math.max(floor, byLoad) >= most) return { lanes: most, by: 'cores' };
+  if (byLoad > floor) return { lanes: byLoad, by: 'load' };
+  return { lanes: floor, by: floor > rule.floor ? 'own-jobs' : 'fixed' };
 }
