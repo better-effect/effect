@@ -358,6 +358,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - A ledger from before the hashes has no hash for an applied effect. The runner cannot prove such an effect unchanged. It accepts the result when the kind of the effect at that index is the same, does not write the effect again, and logs the event `applied-effect-unverified` with the index.
 - The guard of the first guarded effect judges the item as it stood before the own writes of the run. It leaves out each comment that the ledger records with a comment id, and each marker with the url of such a comment. So the own verdict comment of the run never makes the item not eligible.
 - A comment or a marker of another run, of another agent or of a person is never left out. A marker of another author after the claim still ends the run as `failed` with the cause `item-changed`. An item that is not eligible before any own write still ends as `failed` with the cause `not-eligible`.
+- GitHub can show the old head of the PR for some seconds after a push of the run. When the PR shows the head from the start of the run, and the ledger holds the `intent` line and the `done` line of a push of the recorded head, the runner takes the pushed commit as the head. When the PR shows the pushed commit, the run goes on. Any other head ends the run as `failed` with the cause `item-changed`. A push that the runner skipped has no `intent` line, so it never replaces the head.
 
 ## The checks of the runner on a result
 

@@ -126,14 +126,14 @@ In these moves the route moves the label, but no stage marker records the move. 
 - `first-pick`: decide to decide.
   - From: decide.
   - Entry: `by-state` "the issue is in decide".
-  - Guards: before the post, read the labels only, never the comments. The vendor of the run is not the vendor of the asker, and no <fact>tracker.labels:picked-by</fact> label names it. The question is not on the list of what models never decide. After its own post, the run counts the counted picks as the decision quorum file says: fewer than two, or its own pick is void.
+  - Guards: before the post, read the labels only, never the comments. The model of the run is a top model for decisions. Its worker id asked no part of the question and holds no pick on the issue. The runner checks both. The question is not on the list of what models never decide. After its own post, the run counts the counted picks as the decision quorum file says: fewer than two, or its own pick is void.
   - Event: <fact>tracker.markers:pick</fact>.
   - To: decide.
   - After: the issue holds the <fact>tracker.labels:picked-by</fact> label of the vendor.
 - `agreed-pick`: decide to approval.
   - From: decide.
   - Entry: `by-state` "the issue is in decide".
-  - Guards: after its own post, two counted picks of two vendors name the same option, and its own pick is the newer of the two (the decision quorum file). A void pick does not count. The question is not on the list of what models never decide.
+  - Guards: after its own post, two counted picks of two worker ids name the same option, and its own pick is the newer of the two (the decision quorum file). A void pick does not count. The question is not on the list of what models never decide.
   - Event: <fact>tracker.markers:pick</fact>, then <fact>tracker.markers:decided-by-models</fact>.
   - To: approval.
   - After: each item that waits for it reads the decision as decided at once. The dependency stays until a person closes the decision issue. The decision issue stays open.
@@ -147,21 +147,21 @@ In these moves the route moves the label, but no stage marker records the move. 
 - `quorum-short`: decide to decide.
   - From: decide.
   - Entry: the sweep step that checks the quorum of a decision.
-  - Guards: the team has fewer eligible vendors than the decision needs, as the decision quorum file says, and the roster is known.
+  - Guards: the team has fewer eligible slots than the decision needs, as the decision quorum file says, and the roster is known.
   - Event: <fact>tracker.markers:quorum</fact>.
   - To: decide. The label stays.
   - After: the newest quorum marker is short.
 - `quorum-reachable`: decide to decide.
   - From: decide.
   - Entry: the sweep step that checks the quorum of a decision.
-  - Guards: the team has enough eligible vendors, and the newest quorum marker is short.
+  - Guards: the team has enough eligible slots, and the newest quorum marker is short.
   - Event: <fact>tracker.markers:quorum</fact>.
   - To: decide. The label stays.
   - After: the run of short passes starts again.
 - `quorum-unreachable`: decide to decide, waiting on a person.
   - From: decide.
   - Entry: the step that escalates an unreachable quorum.
-  - Guards: two short passes in a row found the same roster and the same missing count, or the asker vendor is unknown.
+  - Guards: two short passes in a row found the same roster and the same missing count, or the asker is unknown, or two picks stand with no result.
   - Event: <fact>tracker.markers:question</fact>.
   - To: decide.
   - After: the issue holds <fact>tracker.labels:waiting-on-a-person</fact>. No disagreement marker is posted.
