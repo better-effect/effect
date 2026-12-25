@@ -35,13 +35,14 @@ export interface HealInput {
   readonly event: HealEvent;
   readonly say: (line: string) => void;
   readonly install?: (mainClone: string) => Op<string | undefined>;
+  readonly state?: HealState;
   readonly onBad?: (sha: string | undefined) => void;
   readonly failLimit?: number;
   readonly goodMs?: number;
   readonly fastMs?: number;
 }
 
-interface HealState {
+export interface HealState {
   startHead: string | undefined;
   lastGood: string | undefined;
   failHead: string | undefined;
@@ -217,8 +218,8 @@ function mendOf(input: HealInput, target: HealTarget, state: HealState): Op<void
   });
 }
 
-export function healer(input: HealInput): (info: BeforeStart) => Op<void> {
-  const state: HealState = {
+export function newHealState(): HealState {
+  return {
     startHead: undefined,
     lastGood: undefined,
     failHead: undefined,
@@ -226,6 +227,10 @@ export function healer(input: HealInput): (info: BeforeStart) => Op<void> {
     badTip: undefined,
     installed: undefined,
   };
+}
+
+export function healer(input: HealInput): (info: BeforeStart) => Op<void> {
+  const state = input.state ?? newHealState();
   const limits = limitsOf(input);
   return (info) =>
     op('supervisor-heal')(async (ctx) => {

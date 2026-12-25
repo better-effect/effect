@@ -7,19 +7,24 @@ import { wholeIn } from './cli-config-tuning.ts';
 const KEY = 'start';
 
 function sectionOf(source: Record<string, unknown>, problems: string[]): StartConfig {
-  const flag = (key: 'claimFirst' | 'savedLogin'): boolean => {
+  const flag = (key: 'claimFirst' | 'renewSupervisor' | 'savedLogin'): boolean => {
     if (!Object.hasOwn(source, key)) return DEFAULT_START[key];
     const found = source[key];
     if (isBoolean(found)) return found;
     problems.push(`${KEY}.${key}`);
     return DEFAULT_START[key];
   };
-  const age = wholeIn(source, 'boardMaxAgeMinutes', DEFAULT_START.boardMaxAgeMinutes);
-  if (age === undefined) problems.push(`${KEY}.boardMaxAgeMinutes`);
+  const whole = (key: 'boardMaxAgeMinutes' | 'healthyMinutes'): number => {
+    const found = wholeIn(source, key, DEFAULT_START[key]);
+    if (found === undefined) problems.push(`${KEY}.${key}`);
+    return found ?? DEFAULT_START[key];
+  };
   return {
     claimFirst: flag('claimFirst'),
-    boardMaxAgeMinutes: age ?? DEFAULT_START.boardMaxAgeMinutes,
+    boardMaxAgeMinutes: whole('boardMaxAgeMinutes'),
     savedLogin: flag('savedLogin'),
+    renewSupervisor: flag('renewSupervisor'),
+    healthyMinutes: whole('healthyMinutes'),
   };
 }
 

@@ -14,7 +14,7 @@ function startOf(start: unknown): unknown {
   return found.kind === 'ok' ? found.value.start : undefined;
 }
 
-describe('config key start: unit tests generated from this BDD description: Given the text of a config file with or without the key start, When the start decodes the config, Then a missing key gives no field and the code default keeps the old start (CFST-01), a part block gets the defaults for the keys it lacks (CFST-02), a bad value names its key (CFST-03), a block that is no object names start (CFST-04), and the file of the repository turns the claim first and the saved login on (CFST-05)', () => {
+describe('config key start: unit tests generated from this BDD description: Given the text of a config file with or without the key start, When the start decodes the config, Then a missing key gives no field and the code default keeps the old start (CFST-01), a part block gets the defaults for the keys it lacks (CFST-02), a bad value names its key (CFST-03), a block that is no object names start (CFST-04), and the file of the repository turns the claim first, the saved login and the renewal of the supervisor on (CFST-05)', () => {
   it('[CFST-01] a config with no start key gives no field, and the default is the old start (valid)', () => {
     const found = decodeConfig(JSON.stringify(sampleConfig()));
     expect(found.kind === 'ok' ? 'start' in found.value : undefined).toBe(false);
@@ -22,6 +22,8 @@ describe('config key start: unit tests generated from this BDD description: Give
       claimFirst: false,
       boardMaxAgeMinutes: 15,
       savedLogin: false,
+      renewSupervisor: false,
+      healthyMinutes: 30,
     });
   });
 
@@ -31,9 +33,15 @@ describe('config key start: unit tests generated from this BDD description: Give
   });
 
   it('[CFST-03] each bad value names its key, and all of them come in one line (invalid)', () => {
-    const found = foundOf({ claimFirst: 1, boardMaxAgeMinutes: 0, savedLogin: 'yes' });
+    const found = foundOf({
+      claimFirst: 1,
+      boardMaxAgeMinutes: 0,
+      savedLogin: 'yes',
+      renewSupervisor: 0,
+      healthyMinutes: 0,
+    });
     expect(found.kind === 'failure' ? found.error.message : '').toBe(
-      'the config file has no valid start.boardMaxAgeMinutes, start.claimFirst, start.savedLogin',
+      'the config file has no valid start.claimFirst, start.boardMaxAgeMinutes, start.savedLogin, start.renewSupervisor, start.healthyMinutes',
     );
   });
 
@@ -46,13 +54,15 @@ describe('config key start: unit tests generated from this BDD description: Give
     }
   });
 
-  it('[CFST-05] the config file of the repository turns both on (valid)', () => {
+  it('[CFST-05] the config file of the repository turns them on (valid)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind === 'ok' ? found.value.start : undefined).toStrictEqual({
       claimFirst: true,
       boardMaxAgeMinutes: 15,
       savedLogin: true,
+      renewSupervisor: true,
+      healthyMinutes: 10,
     });
   });
 });

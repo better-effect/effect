@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/kernel';
-import { CheckFailed, EXIT, exitCodeOf } from '@better-effect/zf-model';
+import { DEFAULT_START, CheckFailed, EXIT, exitCodeOf } from '@better-effect/zf-model';
 import type { FailureClass } from '@better-effect/zf-model';
 import { sampleConfig, sampleState, SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
 import type { FakeFiles } from '@better-effect/zf-testkit';
@@ -10,7 +10,7 @@ import { world } from './support/check-world.ts';
 import { CONFIG_FILE, REPLIES, STUB_RUN, filesOf, started } from './support/start-rig.ts';
 import type { Started } from './support/start-rig.ts';
 
-const START = Object.freeze({ claimFirst: false, boardMaxAgeMinutes: 15, savedLogin: true });
+const START = Object.freeze({ ...DEFAULT_START, savedLogin: true });
 const ON = Object.freeze({
   [CONFIG_FILE]: JSON.stringify({ ...sampleConfig(), start: START }),
 });
