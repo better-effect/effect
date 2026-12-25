@@ -81,7 +81,7 @@ describe('test/fake-ids', () => {
     expect(mixedSeries(source)).toEqual(mixedSeries(fakeIds({ seed: 1 })));
   });
 
-  it('[FID-08] [regression] an error of the seed getter leaves fakeIds unchanged', async () => {
+  it('[FID-08] an error of the seed getter leaves fakeIds unchanged', async () => {
     const broken = new Error('the seed getter broke');
     const options = {
       get seed(): number {

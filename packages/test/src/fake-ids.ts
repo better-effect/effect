@@ -15,7 +15,4 @@ export interface FakeIdsOptions {
  *
  * @see https://better-effect.dev/api/test/fakeIds
  */
-export function fakeIds(options: FakeIdsOptions): IdSource {
-  Reflect.get(options, 'seed');
-  return notImplemented();
-}
+export const fakeIds: (options: FakeIdsOptions) => IdSource = notImplemented;

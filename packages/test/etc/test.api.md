@@ -29,7 +29,7 @@ export { fakeClock }
 export { FakeClockOptions }
 
 // @public
-export function fakeIds(options: FakeIdsOptions): IdSource;
+export const fakeIds: (options: FakeIdsOptions) => IdSource;
 
 // @public
 export interface FakeIdsOptions {

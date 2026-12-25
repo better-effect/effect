@@ -3,7 +3,7 @@
 Makes an `IdSource` for tests: the same seed gives the same values in the same order.
 
 ```dts
-export declare function fakeIds(options: FakeIdsOptions): IdSource;
+export declare const fakeIds: (options: FakeIdsOptions) => IdSource;
 ```
 
 ## Examples
