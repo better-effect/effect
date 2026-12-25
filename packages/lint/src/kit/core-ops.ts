@@ -1,9 +1,8 @@
 import type { Context, Node, SourceCode } from '@oxlint/plugins';
-import { asRecord, isRecord, nodesOf, parentOf, rangeOf } from './ast.ts';
+import { asNode, asRecord, isRecord, nodesOf, parentOf, programOf, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { isImportedCallee } from './imports.ts';
 import { listOf, scopeAt, visibleVariable } from './node-guards.ts';
-import { asNode, programOf } from './ast.ts';
 
 const CORE_SOURCE = '@better-effect/core';
 
