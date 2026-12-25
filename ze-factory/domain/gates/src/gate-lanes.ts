@@ -26,6 +26,19 @@ export function lanePlanOf(
   };
 }
 
+export function everyOne<A>(works: readonly Op<A>[]): Op<readonly A[]> {
+  return scope<readonly A[]>(async (children) => {
+    const values = new Map<number, A>();
+    const kept = works.map((work, at) =>
+      op('every-one')(async (ctx) => {
+        values.set(at, await ctx.use(work));
+      }),
+    );
+    await Promise.all(kept.map(async (work) => children.spawn(work).done));
+    return [...values].toSorted(([one], [two]) => one - two).map(([, value]) => value);
+  });
+}
+
 export function firstFound<A>(works: readonly Op<A | undefined>[]): Op<A | undefined> {
   return scope<A | undefined>(
     async (children) => {
