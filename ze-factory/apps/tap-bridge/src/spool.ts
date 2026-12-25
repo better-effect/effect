@@ -31,7 +31,7 @@ function turnReader(): TurnReader {
     op<{ errors: BridgeError }>('read-turn')(async (ctx) => {
       const known = place?.transcript === transcript && place.line === from ? place : undefined;
       const read = await ctx.use(linesFrom(transcript, known?.end ?? 0));
-      const base = known !== undefined && read.start === known.end ? known.line : 0;
+      const base = read.start === known?.end ? known.line : 0;
       const turn = turnOf(read.text, parseJson, base === 0 ? from : 0);
       const next = base + turn.next;
       place = { transcript, line: next, end: read.end };
