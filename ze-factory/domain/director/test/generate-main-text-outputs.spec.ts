@@ -51,7 +51,7 @@ async function made(own: { readonly guide: string; readonly summary: string }) {
   };
 }
 
-describe('a generator with two outputs, one of which holds the text of main', () => {
+describe('a generator with two outputs after a change of main: Given main changed both outputs and the branch has not merged it, When the director writes the generated files again, Then one output with the text of main holds the command (GMT-08), and the command runs when neither has that text (GMT-09)', () => {
   it('[GMT-08] the command does not run when either output holds the text of main, and the note and the event name that output (valid)', async () => {
     const cases = [
       { own: { guide: 'main', summary: 'branch' }, file: GUIDE },
