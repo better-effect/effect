@@ -30,13 +30,18 @@ type Hit = readonly [
   suggestion?: readonly [id: 'useNow' | 'useRandom', fixed: readonly string[]],
 ];
 
+function messageOf(covering: string): string {
+  if (covering.startsWith('Math.')) return 'ambientRandom';
+  return covering.startsWith('set') ? 'ambientTimer' : 'ambientClock';
+}
+
 function reports(body: readonly string[], hits: readonly Hit[]): ExpectedReport[] {
   return hits.map(([line, column, covering, suggestion]) => {
     const row = body[line - 1] ?? '';
     if (!row.startsWith(covering, column - 1)) {
       panic(new Error(`bad position ${String(line)}:${String(column)} "${covering}"`));
     }
-    const base = { messageId: 'ambientClock', line: HEAD.length + line, column };
+    const base = { messageId: messageOf(covering), line: HEAD.length + line, column };
     if (suggestion === undefined) return base;
     return {
       ...base,
@@ -294,6 +299,28 @@ const invalid: InvalidCase[] = [
       ],
     ],
   ),
+  {
+    ...invalid1(
+      'each ambient source gets its own id',
+      [
+        'op()(async () => {',
+        '  const a = Date.now()',
+        '  const b = new Date()',
+        '  setTimeout(cleanup, 10)',
+        '  setInterval(tick, 1_000)',
+        '  return [a, b, Math.random()]',
+        '})',
+      ],
+      [
+        [2, 13, 'Date.now()'],
+        [3, 13, 'new Date()'],
+        [4, 3, 'setTimeout(cleanup, 10)'],
+        [5, 3, 'setInterval(tick, 1_000)'],
+        [6, 17, 'Math.random()'],
+      ],
+    ),
+    name: '[MPL-05] each ambient source in one op gets its own id at its call',
+  },
 ];
 
 runRuleCases(NAME, noAmbientClockRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });

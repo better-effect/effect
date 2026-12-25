@@ -176,7 +176,7 @@ const invalid: InvalidCase[] = [
         '});',
       ),
     ),
-    errors: [report('autoCallback')],
+    errors: [report('autoCallbackFailure')],
     output: withHeader(
       lines(
         "airlock({ classify: (cause) => { if (typeof cause === 'object' && cause !== null && 'name' in cause && (cause.name === 'Closed' || cause.name === 'Refused')) return cause as Closed | Refused; throw cause; }, retryOnError: false })(() => new Promise<string>((resolve, reject) => {",
@@ -197,12 +197,32 @@ const invalid: InvalidCase[] = [
         '});',
       ),
     ),
-    errors: [report('autoCallback')],
+    errors: [report('autoCallbackDefect')],
     output: withHeader(
       lines(
         'airlock({ classify: (cause) => { throw cause; }, retryOnError: false })(() => new Promise<number>((resolve, reject) => {',
         "  job.on('crash', (d) => reject(d));",
         "  job.on('done', (n) => resolve(n));",
+        '}));',
+      ),
+    ),
+  },
+  {
+    name: '[MPL-02] a callback that dies first and fails with a class later gets the failure id once',
+    code: withHeader(
+      lines(
+        'Effect.callback<number, Closed>((resume) => {',
+        "  job.on('crash', (d) => resume(Effect.die(d)));",
+        "  sock.on('close', () => resume(Effect.fail(new Closed())));",
+        '});',
+      ),
+    ),
+    errors: [report('autoCallbackFailure')],
+    output: withHeader(
+      lines(
+        "airlock({ classify: (cause) => { if (typeof cause === 'object' && cause !== null && 'name' in cause && cause.name === 'Closed') return cause as Closed; throw cause; }, retryOnError: false })(() => new Promise<number>((resolve, reject) => {",
+        "  job.on('crash', (d) => reject(d));",
+        "  sock.on('close', () => reject(new Closed()));",
         '}));',
       ),
     ),

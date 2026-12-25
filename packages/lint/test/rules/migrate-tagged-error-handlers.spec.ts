@@ -10,10 +10,10 @@ const CORE = "import { orElse } from '@better-effect/core';";
 
 const effectCode = (...rows: string[]): string => lines(EFFECT, ...rows);
 
-const renamed = (name: string, code: string): InvalidCase => ({
+const renamed = (name: string, code: string, messageId = 'autoErrorTagRead'): InvalidCase => ({
   name,
   code,
-  errors: [report('autoErrorTagRead')],
+  errors: [report(messageId)],
   output: code.replace('_tag', 'name'),
 });
 
@@ -31,6 +31,7 @@ const invalid: InvalidCase[] = [
   renamed(
     '[TEH-03] a catch handler written as a function expression with a switch over the read',
     effectCode("Effect.catch(load, function (e) { switch (e._tag) { case 'A': return one; } });"),
+    'autoErrorTagSwitch',
   ),
   renamed(
     '[TEH-04] a catchTag handler for two tags uses name',

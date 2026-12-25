@@ -53,7 +53,7 @@ const invalid: InvalidCase[] = [
         "const t = op('t')(async ({ use, now }) => { await use(TestClock.adjust(Duration.seconds(2))); await use(TestClock.setTime(new Date('2020-01-01'))); });",
       ),
     ),
-    errors: [report('autoClockMover'), report('autoDuration'), report('autoClockMover')],
+    errors: [report('autoClockMover'), report('autoDuration'), report('autoClockSet')],
     output: withHeader(
       lines(
         'const clock = fakeClock({ now: 0 });',
@@ -69,7 +69,7 @@ const invalid: InvalidCase[] = [
         "const t = op('t')(async ({ use }) => { await use(TestClock.setTime(new Date(5))); await use(other); });",
       ),
     ),
-    errors: [report('autoClockMover')],
+    errors: [report('autoClockSet')],
     output: withHeader(
       lines(
         'const clock = fakeClock({ now: 0 });',
@@ -85,7 +85,7 @@ const invalid: InvalidCase[] = [
         "const t = op('t')(async ({ use }) => { await use(TestClock.setTime(new Date(x))); });",
       ),
     ),
-    errors: [report('autoClockMover')],
+    errors: [report('autoClockSet')],
     output: withHeader(
       lines(
         'const clock = fakeClock({ now: 0 });',
@@ -101,7 +101,7 @@ const invalid: InvalidCase[] = [
         "const t = op('t')(async ({ use }) => { await use(TestClock.setTime(new Date('nope'))); });",
       ),
     ),
-    errors: [report('autoClockMover')],
+    errors: [report('autoClockSet')],
     output: withHeader(
       lines(
         'const clock = fakeClock({ now: 0 });',
@@ -117,7 +117,7 @@ const invalid: InvalidCase[] = [
         "const t = op('t')(async ({ use }) => { await use(TestClock.setTime(when)); });",
       ),
     ),
-    errors: [report('autoClockMover')],
+    errors: [report('autoClockSet')],
     output: withHeader(
       lines(
         'const clock = fakeClock({ now: 0 });',

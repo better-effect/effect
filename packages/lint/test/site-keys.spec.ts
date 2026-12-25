@@ -10,6 +10,7 @@ const OFF_MEMBER_MESSAGES: readonly string[] = [
 ];
 
 const EXPECTED_MESSAGE_KEYS: readonly (readonly [string, string])[] = [
+  ['migrate-cache/autoCacheClear', 'Cache.invalidateAll'],
   ['migrate-cache/autoCacheGet', 'Cache.get'],
   ['migrate-cache/autoCacheMember', 'Cache.invalidate'],
   ['migrate-cache/autoMemo', 'Cache.makeWith'],
@@ -55,7 +56,9 @@ const EXPECTED_MESSAGE_KEYS: readonly (readonly [string, string])[] = [
   ['migrate-services/autoServiceInterface', 'Context.Service'],
   ['migrate-services/autoStaticLayerUse', 'Layer.succeed'],
   ['migrate-tagged-error/autoErrorTagRead', 'Data.TaggedError'],
+  ['migrate-tagged-error/autoErrorTagSwitch', 'Data.TaggedError'],
   ['migrate-time/autoClockMover', 'TestClock'],
+  ['migrate-time/autoClockSet', 'TestClock'],
   ['migrate-time/autoDuration', 'Duration.millis'],
   ['migrate-time/autoFakeClock', 'TestClock'],
   ['migrate-time/autoNow', 'Clock.currentTimeMillis'],

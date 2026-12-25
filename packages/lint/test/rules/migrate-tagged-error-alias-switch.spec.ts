@@ -13,6 +13,7 @@ const shadowed = (
   name: string,
   reads: number,
   rows: (read: string) => readonly string[],
+  messageId = 'autoErrorTagRead',
 ): InvalidCase => {
   const program = (read: string): string =>
     lines(
@@ -26,7 +27,7 @@ const shadowed = (
   return {
     name,
     code: program('_tag'),
-    errors: Array.from({ length: reads }, () => report('autoErrorTagRead')),
+    errors: Array.from({ length: reads }, () => report(messageId)),
     output: program('name'),
   };
 };
@@ -107,7 +108,7 @@ const invalid: InvalidCase[] = [
       '  }',
       '};',
     ),
-    errors: [report('autoTaggedError'), report('autoTaggedError'), report('autoErrorTagRead')],
+    errors: [report('autoTaggedError'), report('autoTaggedError'), report('autoErrorTagSwitch')],
     output: lines(
       "class A extends NamedError('A')<{ readonly message: string }> {}",
       "class B extends NamedError('B')<{ readonly message: string }> {}",
@@ -310,17 +311,22 @@ const invalid: InvalidCase[] = [
     `  return result.kind === 'failure' && result.error.${read} === 'B';`,
     '}',
   ]),
-  shadowed('[XSB-15] a switch on the parameter ignores a const of its own case', 1, (read) => [
-    'export function f(e: AppError, o: Tagged): boolean {',
-    `  switch (e.${read}) {`,
-    "    case 'A':",
-    '      const e = o;',
-    "      return e._tag === 'B';",
-    '    default:',
-    '      return false;',
-    '  }',
-    '}',
-  ]),
+  shadowed(
+    '[XSB-15] a switch on the parameter ignores a const of its own case',
+    1,
+    (read) => [
+      'export function f(e: AppError, o: Tagged): boolean {',
+      `  switch (e.${read}) {`,
+      "    case 'A':",
+      '      const e = o;',
+      "      return e._tag === 'B';",
+      '    default:',
+      '      return false;',
+      '  }',
+      '}',
+    ],
+    'autoErrorTagSwitch',
+  ),
   shadowed('[XSB-17] a default value reads the outer parameter, not a body const', 1, (read) => [
     'export function f(e: AppError, o: Tagged): boolean {',
     `  const inner = (same = e.${read} === 'A'): boolean => {`,

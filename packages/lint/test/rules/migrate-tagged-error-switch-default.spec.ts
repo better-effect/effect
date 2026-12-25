@@ -86,21 +86,21 @@ const valid: ValidCase[] = [
 
 const invalid: InvalidCase[] = [
   {
-    name: '[MSD-01] [regression] a switch over every class of a union alias gets one default',
+    name: '[MSD-01] a switch over every class of a union alias gets one default',
     code: switchOn('e: AppError', '_tag', ['type AppError = A | B;']),
     options: CLOSE,
-    errors: [report('autoErrorTagRead')],
+    errors: [report('autoErrorTagSwitch')],
     output: closed('e: AppError', ['type AppError = A | B;']),
   },
   {
-    name: '[MSD-02] [regression] a switch over an inline union gets one default',
+    name: '[MSD-02] a switch over an inline union gets one default',
     code: switchOn('e: A | B', '_tag'),
     options: CLOSE,
-    errors: [report('autoErrorTagRead')],
+    errors: [report('autoErrorTagSwitch')],
     output: closed('e: A | B'),
   },
   {
-    name: '[MSD-03] [regression] a clause with two labels counts both tags',
+    name: '[MSD-03] a clause with two labels counts both tags',
     code: lines(
       TWO_CLASSES,
       'export const status = (e: A | B): number => {',
@@ -112,7 +112,7 @@ const invalid: InvalidCase[] = [
       '};',
     ),
     options: CLOSE,
-    errors: [report('autoErrorTagRead')],
+    errors: [report('autoErrorTagSwitch')],
     output: lines(
       TWO_CLASSES,
       'export const status = (e: A | B): number => {',
@@ -127,13 +127,13 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
-    name: '[MSD-04] [regression] without the option the read is renamed and no default is added',
+    name: '[MSD-04] without the option the read is renamed and no default is added',
     code: switchOn('e: A | B', '_tag'),
-    errors: [report('autoErrorTagRead')],
+    errors: [report('autoErrorTagSwitch')],
     output: switchOn('e: A | B', 'name'),
   },
   {
-    name: '[MSD-05] [regression] a switch that misses a union member gets no default @D-170',
+    name: '[MSD-05] a switch that misses a union member gets no default @D-170',
     code: lines(
       TWO_CLASSES,
       "class C extends NamedError('C')<{ readonly message: string }> {}",
@@ -147,7 +147,7 @@ const invalid: InvalidCase[] = [
       '};',
     ),
     options: CLOSE,
-    errors: [report('autoErrorTagRead')],
+    errors: [report('autoErrorTagSwitch')],
     output: lines(
       TWO_CLASSES,
       "class C extends NamedError('C')<{ readonly message: string }> {}",
@@ -162,7 +162,7 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
-    name: '[MSD-06] [regression] a switch that already has a default keeps it',
+    name: '[MSD-06] a switch that already has a default keeps it',
     code: lines(
       TWO_CLASSES,
       'export const status = (e: A | B): number => {',
@@ -175,7 +175,7 @@ const invalid: InvalidCase[] = [
       '};',
     ),
     options: CLOSE,
-    errors: [report('autoErrorTagRead')],
+    errors: [report('autoErrorTagSwitch')],
     output: lines(
       TWO_CLASSES,
       'export const status = (e: A | B): number => {',
@@ -189,7 +189,7 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
-    name: '[MSD-09] [regression] the tag of a class is the string of its heritage call, not its name',
+    name: '[MSD-09] the tag of a class is the string of its heritage call, not its name',
     code: lines(
       "class A extends NamedError('Custom')<{ readonly message: string }> {}",
       "class B extends NamedError('B')<{ readonly message: string }> {}",
@@ -203,7 +203,7 @@ const invalid: InvalidCase[] = [
       '};',
     ),
     options: CLOSE,
-    errors: [report('autoErrorTagRead')],
+    errors: [report('autoErrorTagSwitch')],
     output: lines(
       "class A extends NamedError('Custom')<{ readonly message: string }> {}",
       "class B extends NamedError('B')<{ readonly message: string }> {}",
@@ -220,7 +220,7 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
-    name: '[MSD-10] [regression] a final clause that does not exit gets no default',
+    name: '[MSD-10] a final clause that does not exit gets no default',
     code: lines(
       TWO_CLASSES,
       'declare const log: (e: A | B) => void;',
@@ -235,7 +235,7 @@ const invalid: InvalidCase[] = [
       '};',
     ),
     options: CLOSE,
-    errors: [report('autoErrorTagRead')],
+    errors: [report('autoErrorTagSwitch')],
     output: lines(
       TWO_CLASSES,
       'declare const log: (e: A | B) => void;',
@@ -251,7 +251,7 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
-    name: '[MSD-11] [regression] a partial switch inside an instanceof branch gets no default, the exhaustive switch after it gets one',
+    name: '[MSD-11] a partial switch inside an instanceof branch gets no default, the exhaustive switch after it gets one',
     code: lines(
       TWO_CLASSES,
       'export const status = (e: A | B): number => {',
@@ -270,7 +270,7 @@ const invalid: InvalidCase[] = [
       '};',
     ),
     options: CLOSE,
-    errors: [report('autoErrorTagRead'), report('autoErrorTagRead')],
+    errors: [report('autoErrorTagSwitch'), report('autoErrorTagSwitch')],
     output: lines(
       TWO_CLASSES,
       'export const status = (e: A | B): number => {',
@@ -292,7 +292,7 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
-    name: '[MSD-12] [regression] two nested exhaustive switches: the first pass closes only the outer one',
+    name: '[MSD-12] two nested exhaustive switches: the first pass closes only the outer one',
     code: lines(
       TWO_CLASSES,
       'export const status = (a: A | B, b: A | B): number => {',
@@ -310,15 +310,15 @@ const invalid: InvalidCase[] = [
       '};',
     ),
     options: CLOSE,
-    errors: [report('autoErrorTagRead'), report('autoErrorTagRead')],
+    errors: [report('autoErrorTagSwitch'), report('autoErrorTagSwitch')],
     output: NESTED_FIRST_PASS,
     followUp: true,
   },
   {
-    name: '[MSD-13] [regression] the second pass closes the inner switch and the result is stable',
+    name: '[MSD-13] the second pass closes the inner switch and the result is stable',
     code: NESTED_FIRST_PASS,
     options: CLOSE,
-    errors: [report('autoErrorTagRead')],
+    errors: [report('autoErrorTagSwitch')],
     output: lines(
       TWO_CLASSES,
       'export const status = (a: A | B, b: A | B): number => {',
