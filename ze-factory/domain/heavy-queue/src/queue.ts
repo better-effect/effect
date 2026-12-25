@@ -2,7 +2,7 @@ import { map, recover } from '@better-effect/core';
 import { op, run, scope, settleSync } from '@better-effect/kernel';
 import type { Clock, Op, Result } from '@better-effect/kernel';
 import { valueOp } from '@better-effect/zf-model';
-import type { JSONValue } from '@better-effect/zf-model';
+import type { CpuTargetConfig, CpuTimes, JSONValue } from '@better-effect/zf-model';
 import type { HeavyLanes, LaneHolder, LaneTaken, Log } from '@better-effect/zf-ports';
 import {
   aheadOf,
@@ -33,6 +33,7 @@ import { LOAD_RENEW_MS, shortWidthBy } from './queue-width.ts';
 import type { ShortWidth } from './queue-width.ts';
 import { widthNote } from './queue-width-note.ts';
 import type { WidthView } from './queue-width-note.ts';
+import { cpuLanes } from './cpu-lanes.ts';
 import { NO_START, heldDetail, holdOf } from './queue-guard.ts';
 import type { GuardRule } from './queue-guard.ts';
 import type { HeavyGroup, HeavyJob, HeavyRequest, HeavyResult } from './queue-state.ts';
@@ -55,6 +56,7 @@ export interface HeavyQueueDeps {
   readonly load?: () => number;
   readonly cores?: number;
   readonly freeMemory?: () => number;
+  readonly cpuTimes?: () => CpuTimes;
 }
 export interface HeavyQueueOptions {
   readonly width: number;
@@ -75,6 +77,7 @@ export interface HeavyQueueOptions {
     readonly ownJobLanes?: number;
     readonly widthEverySeconds?: number;
   };
+  readonly cpuTarget?: CpuTargetConfig;
 }
 export type Queued<A> =
   | { readonly kind: 'ran'; readonly value: A; readonly waitMs: number; readonly runMs: number }
@@ -184,8 +187,12 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     return noted(shortWidthBy({ cores, floor, ...byCores }, view), view, now);
   };
 
-  const widthOf = (group: HeavyGroup): number =>
-    group === 'short' ? shortByCores() : groups.widths[group];
+  const byCpu = cpuLanes(deps, { ...options, widths: groups.widths });
+
+  const widthOf = (group: HeavyGroup): number => {
+    if (byCpu !== undefined) return byCpu(group, state, clock.now());
+    return group === 'short' ? shortByCores() : groups.widths[group];
+  };
 
   const loadIsLow = (): boolean => {
     const { load, loadLimit } = rule;
@@ -243,8 +250,8 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     if (job.group === 'long' && job.follows !== true) lastLongStart = now;
     if (job.group === 'short') shortStarts.set(job.id, now);
     const lanes =
-      job.group === 'short' && options.shortByCores !== undefined
-        ? { lanes: widthOf('short') }
+      byCpu !== undefined || (job.group === 'short' && options.shortByCores !== undefined)
+        ? { lanes: widthOf(job.group) }
         : {};
     emit(
       job,
@@ -366,13 +373,13 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   const finish = async (
     job: HeavyJob,
     taken: LaneTaken,
-    startedAt: number,
+    from: number,
     result: HeavyResult,
   ): Promise<void> => {
     state = end(state, job.id);
     shortStarts.delete(job.id);
     const now = clock.now();
-    emit(job, 'heavy-ended', endedDetail(job, startedAt - job.queuedAt, now - startedAt, result));
+    emit(job, 'heavy-ended', endedDetail(job, from - job.queuedAt, now - from, result));
     await run(taken.release());
     chains.touch(job.sequence, clock.now());
     if (result === 'ok') reserve(job, clock.now());
@@ -399,7 +406,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
         const job = admit(request);
         const turn = await ctx.use(waitTurn(job, cancelled));
         if (turn.kind === 'dropped') return DROPPED;
-        const startedAt = clock.now();
+        const from = clock.now();
         let result: HeavyResult = 'failed';
         try {
           const value = await ctx.use(withBeat(turn.taken, work));
@@ -407,11 +414,11 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
           return {
             kind: 'ran',
             value,
-            waitMs: startedAt - job.queuedAt,
-            runMs: clock.now() - startedAt,
+            waitMs: from - job.queuedAt,
+            runMs: clock.now() - from,
           };
         } finally {
-          await finish(job, turn.taken, startedAt, result);
+          await finish(job, turn.taken, from, result);
         }
       }),
   };

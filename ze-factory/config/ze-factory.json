@@ -117,7 +117,15 @@
     "longGates": ["preflight", "red-lint-types", "lint-types"],
     "slowWaitMinutes": 10,
     "loadLimit": 0,
-    "machineLoadPerCore": 2,
+    "machineLoadPerCore": 0,
+    "cpuTarget": {
+      "busyShare": 0.9,
+      "band": 0.05,
+      "everySeconds": 3,
+      "maxLanes": 24,
+      "minFreeMemoryPercent": 10,
+      "eventEverySeconds": 60
+    },
     "staggerSeconds": 15,
     "followWindowSeconds": 0
   },

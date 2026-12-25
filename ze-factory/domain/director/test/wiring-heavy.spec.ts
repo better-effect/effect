@@ -5,6 +5,7 @@ import { DROPPED_TEXT, heavyQueue, memoryLanes } from '@better-effect/zf-heavy-q
 import type { HeavyQueue, HeavyRequest, Queued } from '@better-effect/zf-heavy-queue';
 import { patchSlot } from '@better-effect/zf-state';
 import {
+  DEFAULT_CPU_TARGET,
   ExecError,
   HOME_VARIABLE,
   StateError,
@@ -436,6 +437,30 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
     expect(shortOf(2, true)).toBe(5);
     expect(shortOf(undefined, true)).toBe(5);
     expect(shortOf(16, false)).toBe(5);
+  });
+
+  it('[ADWH-18] cpuTarget asks the caller for its most lanes in each group, and a host that cannot tell its CPU time keeps the fixed widths (valid, invalid)', () => {
+    const base = testDeps();
+    const askedOf = (canTell: boolean): readonly string[] => {
+      const asked: string[] = [];
+      const lanes = (width: number, group: LaneGroup): HeavyLanes => {
+        asked.push(`${group} ${String(width)}`);
+        return memoryLanes(width);
+      };
+      const heavy = {
+        ...base.plan.config.heavyQueue,
+        width: 2,
+        shortWidth: 4,
+        prepareWidth: 3,
+        cpuTarget: { ...DEFAULT_CPU_TARGET, maxLanes: 24 },
+      };
+      const cpuTimes = { cpuTimes: () => ({ busy: 0, total: 0 }) };
+      const host = { ...base.deps.host, cores: 16, ...(canTell ? cpuTimes : {}) };
+      heavyQueueOf({ ...base.plan.config, heavyQueue: heavy }, { ...base.deps, lanes, host });
+      return asked;
+    };
+    expect(askedOf(true)).toStrictEqual(['long 24', 'short 24', 'prepare 24']);
+    expect(askedOf(false)).toStrictEqual(['long 2', 'short 4', 'prepare 3']);
   });
 
   it('[ADWH-17] with parallelRuns two commands of one answer run at the same time, and with no key one after the other (valid, invalid)', async () => {

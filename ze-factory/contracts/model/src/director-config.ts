@@ -22,6 +22,7 @@ import type { WarmStartConfig } from './warm-start-config.ts';
 import type { DetachedJobsConfig } from './detached-jobs-config.ts';
 import type { StageViewsConfig } from './stage-views-config.ts';
 import type { ClaimWalkConfig } from './claim-walk-config.ts';
+import type { CpuTargetConfig } from './cpu-target-config.ts';
 import type { ClaimsConfig } from './claims-config.ts';
 import type { FinishPoolConfig } from './finish-pool-config.ts';
 import type { FaultsConfig } from './faults-config.ts';
@@ -53,6 +54,7 @@ export interface HeavyQueueConfig {
   readonly prepareWidth?: number;
   readonly shortByCores?: ShortByCoresConfig;
   readonly machineLoadPerCore?: number;
+  readonly cpuTarget?: CpuTargetConfig;
 }
 export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
   width: 1,

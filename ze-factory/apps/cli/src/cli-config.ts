@@ -41,6 +41,7 @@ import { followWindowIn } from './cli-config-follow.ts';
 import { machineLoadIn } from './cli-config-machine-load.ts';
 import { prepareWidthIn } from './cli-config-prepare-width.ts';
 import { shortByCoresIn } from './cli-config-short-cores.ts';
+import { cpuTargetIn } from './cli-config-cpu-target.ts';
 import { cloneCareIn } from './cli-config-clone-care.ts';
 import { intakeConfigOf } from './cli-config-intake.ts';
 import { jobsConfigIn } from './cli-config-jobs.ts';
@@ -138,6 +139,7 @@ function heavyQueueOf(root: unknown, problems: string[]): HeavyQueueConfig {
     ...prepareWidthIn(found, problems),
     ...shortByCoresIn(found, problems),
     ...machineLoadIn(found, problems),
+    ...cpuTargetIn(found, problems),
   };
 }
 

@@ -19,6 +19,8 @@ export { LANE_FOLDER_MODE, LANE_FILE_NAMES, LANE_STALE_MS, fileLanes } from './h
 export type { FileLanesInput } from './heavy-lanes.ts';
 export { toolingOf } from './tooling.ts';
 export type { Tooling, ToolingInput } from './tooling.ts';
+export { cpuTimesOf } from './cpu-times.ts';
+export type { CoreTimes } from './cpu-times.ts';
 export { LOAD_FACTOR, LOAD_MAX_WAIT_MS, loadGate } from './load-gate.ts';
 export { environmentOf } from './exec-environment.ts';
 export { EVENTS_KEEP, EVENTS_KEEP_MAX, EVENTS_ROTATED_FILE, eventsFileOf } from './home-tidy.ts';

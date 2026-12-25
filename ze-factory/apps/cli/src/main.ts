@@ -1,5 +1,5 @@
 import { writeSync } from 'node:fs';
-import { availableParallelism, homedir, hostname, loadavg, totalmem } from 'node:os';
+import { availableParallelism, cpus, homedir, hostname, loadavg, totalmem } from 'node:os';
 import path from 'node:path';
 import process, { argv, cwd, env, stderr, stdin, stdout } from 'node:process';
 import { mapError, orElse } from '@better-effect/core';
@@ -30,6 +30,7 @@ import {
   listenCrashes,
   fileLanes,
   LANE_STALE_MS,
+  cpuTimesOf,
   toolingOf,
   loadGate,
   listenSignals,
@@ -321,6 +322,7 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
                 load: coreLoad,
                 cores: availableParallelism(),
                 freeMemory,
+                cpuTimes: () => cpuTimesOf(cpus()),
               },
               env: base,
               harnesses: end.harnesses,
