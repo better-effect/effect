@@ -229,9 +229,9 @@ describe('check --fix on a cast test argument', () => {
       const original = textOf(lines);
       const { result } = await rewritten(original);
       const site = leftLine(lineOf(lines, 'never'), reason);
+      const casts = call.join('\n').split('never').length - 1;
       expect(result.text).toBe(original);
-      expect(ruleLines(result)).toContain(site);
-      expect(ruleLines(result).filter((line) => line !== site)).toEqual([]);
+      expect(ruleLines(result)).toEqual(Array.from({ length: casts }, () => site));
     });
   }
 
