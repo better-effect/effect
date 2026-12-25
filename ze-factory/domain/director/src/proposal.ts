@@ -10,7 +10,14 @@ import { dirtyHandoff } from './finish-clean.ts';
 import { GO } from './finish-stage.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
 import type { Held, Step } from './finish-common.ts';
-import { DIRTY_TEXT, REPAIRED_TEXT, editProposal, strayEdits } from './proposal-edit.ts';
+import {
+  DIRTY_TEXT,
+  REPAIRED_TEXT,
+  editProposal,
+  formattedHandoff,
+  strayEdits,
+} from './proposal-edit.ts';
+import { formatOthers, patchedPaths } from './proposal-format.ts';
 import {
   commitRecorded,
   headProblem,
@@ -176,7 +183,9 @@ function handoff(a: ActInput, held: Held, path: string, head: string): Op<Step, 
             'A proposed patch must pass director checks and include a push before handoff.',
           ),
         );
-      return GO;
+      const first = run.proposal === undefined && run.effectsDone === 0;
+      const pushing = result.effects.some((e) => e.kind === 'push');
+      return first && pushing ? inner.use(formattedHandoff(a, held, path)) : GO;
     }
 
     return inner.use(checkProposal(a, held, path, head, change));
@@ -262,9 +271,12 @@ function commitProposal(
       );
     const status = await inner.use(attempt(a.d.git.status(path)));
     if (status.kind !== 'ok') return stop('director-commit-failed');
-    const repaired = repairedPaths(status.value);
-    if (repaired.length > 0) {
-      const staged = await inner.use(attempt(a.d.git.stagePaths(path, repaired)));
+    const patched = patchedPaths(patch);
+    const others = await inner.use(formatOthers(a, held, { path, patched }));
+    if (others === undefined) return stop('director-commit-failed');
+    const extra = [...new Set([...repairedPaths(status.value), ...others])];
+    if (extra.length > 0) {
+      const staged = await inner.use(attempt(a.d.git.stagePaths(path, extra)));
       if (staged.kind !== 'ok') return stop('director-commit-failed');
     }
     return inner.use(commitRecorded(a, held, { path, head, change, digestOf: () => digest }));

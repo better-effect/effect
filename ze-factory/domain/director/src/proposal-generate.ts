@@ -33,7 +33,7 @@ function generated(
     const { slot } = held.slot;
     const exec = queuedExec(
       d.gating.queue,
-      { kind: 'prepare', slot, issue: held.run.issue, cancelled: () => d.stopped(slot) },
+      { kind: 'upkeep', slot, issue: held.run.issue, cancelled: () => d.stopped(slot) },
       d.exec,
     );
     const [command = '', ...args] = run.command;

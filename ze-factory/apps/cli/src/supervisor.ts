@@ -20,7 +20,9 @@ const DIRECT_FLAGS: readonly string[] = Object.freeze([
   '--status',
   '--report',
   '--check-core',
+  '--login',
   '--dry-run',
+  '--dry-start',
 ]);
 
 const FINAL_CODES: readonly number[] = Object.freeze([EXIT.ok, EXIT.interrupted]);

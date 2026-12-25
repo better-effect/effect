@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { err, ok, panic, run } from '@better-effect/kernel';
+import { err, fakeClock, ok, panic, run } from '@better-effect/kernel';
 import { ExecError, TrackerError } from '@better-effect/zf-model';
 import type { Exec, ExecInput, ExecOutput } from '@better-effect/zf-ports';
 import type { HTTPAnswer, HTTPRequest } from '../src/airlocks/http-call.ts';
@@ -233,5 +233,30 @@ describe('the GitHub client in the process: unit tests generated from this BDD d
     expect(blockers).toStrictEqual(ok([{ number: 5, open: true, labels: ['stage:red'] }]));
     expect(rig.requests).toHaveLength(3);
     expect(rig.spawned).toHaveLength(0);
+  });
+
+  it('[GHC-13] with the client on, the writes of the port make no request, go to gh and keep the gap of the write lane (valid)', async () => {
+    const rig = rigOf([]);
+    const clock = fakeClock();
+    const port = trackerPort({
+      repository: 'o/r',
+      command: ['gh'],
+      remoteRefs: () => async () => Promise.resolve(ok([])),
+      bodyFolder: '/nonexistent-body-folder',
+      exec: rig.exec,
+      trustedLogins: [],
+      budget: { cacheEntries: 5, reservePercent: 15, writeGapMs: 1000, createsPerHour: 400 },
+      now: () => clock.now(),
+    });
+    const both = Promise.all([
+      run(port.closeIssue(1, 'completed'), {}, { clock }),
+      run(port.deleteComment(9), {}, { clock }),
+    ]);
+    await clock.advance(999);
+    expect(rig.spawned).toHaveLength(1);
+    await clock.advance(1);
+    expect((await both).map((each) => each.kind)).toStrictEqual(['ok', 'ok']);
+    expect(rig.spawned).toHaveLength(2);
+    expect(rig.requests).toStrictEqual([]);
   });
 });

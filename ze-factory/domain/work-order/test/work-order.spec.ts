@@ -253,6 +253,36 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
     ]);
   });
 
+  it('[ADWO-118] [regression] prepareOrder for every state never copies content from an earlier run folder', async () => {
+    const secret = 'fixture-secret-from-an-earlier-run';
+    const earlierRunDir = `${SAMPLE_RUN_DIR}-earlier`;
+    const states: readonly WorkState[] = ['plan', 'red', 'red-review', 'green', 'code-review'];
+
+    for (const state of states) {
+      const b = bed({ state, remote: true });
+      for (const name of ['result.json', 'work-order.md', 'trace.md', 'inputs/issue.md']) {
+        b.files.texts.set(`${earlierRunDir}/${name}`, secret);
+      }
+
+      const out = valueOf(await run(prepareOrder(b.context, b.claimed)));
+      expect(out.kind).toBe('ordered');
+      if (out.kind !== 'ordered') return unreachable('not ordered');
+
+      expect(b.files.calls.filter((call) => call.includes(earlierRunDir))).toStrictEqual([]);
+      expect(
+        [...b.files.texts]
+          .filter(([path]) => path.startsWith(`${SAMPLE_RUN_DIR}/`))
+          .some(([, text]) => text.includes(secret)),
+      ).toBe(false);
+      expect(b.files.calls.filter((call) => call.startsWith('writeText ')).length).toBeGreaterThan(
+        5,
+      );
+      expect(out.order.inputs.every((input) => input.path.startsWith(`${SAMPLE_RUN_DIR}/`))).toBe(
+        true,
+      );
+    }
+  });
+
   it('[ADWO-02] code review with green checks and no verdict: detached at the pull head after a fetch of the pull ref, the review file, the diff listed', async () => {
     const { b, out } = await prepare({
       state: 'code-review',
@@ -529,6 +559,17 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
     expect(out.kind === 'failed' ? [out.cause, out.detail] : []).toStrictEqual([
       'snapshot-unreadable',
       'pull: outage',
+    ]);
+    expect(METHODS(b)).not.toContain('addWorktree');
+  });
+
+  it('[ADWO-20B] a pull read that the tracker limit refuses: rate-limited with the read in the detail and no addWorktree (exceptional)', async () => {
+    const b = bed({ state: 'code-review' });
+    b.tracker.failNext('pull', 'rate-limited');
+    const out = valueOf(await run(prepareOrder(b.context, b.claimed)));
+    expect(out.kind === 'failed' ? [out.cause, out.detail] : []).toStrictEqual([
+      'rate-limited',
+      'pull: rate-limited',
     ]);
     expect(METHODS(b)).not.toContain('addWorktree');
   });

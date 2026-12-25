@@ -127,6 +127,7 @@ export function claimPortsOf(c: WiringContext): ClaimPorts {
     retry: c.knowledge.limits.retry,
     leaseMs: c.knowledge.limits.lease,
     waitOf: tuningOf(c).waitOf,
+    login: c.plan.login,
   };
 }
 
@@ -348,7 +349,7 @@ function requestExecOf(c: WiringContext, slot: string): Exec {
   const queued = queuedExec(
     c.heavy,
     {
-      kind: 'prepare',
+      kind: 'request',
       slot,
       issue: recordOf(c, slot)?.run?.issue ?? 0,
       cancelled: () => false,

@@ -10,6 +10,7 @@ import type { MergedMain } from './main-merge.ts';
 import type { ResumeFacts } from './leftover-text.ts';
 import type { StandingOf } from './standing.ts';
 import type { LocalBranch, WorktreeAdd } from '@better-effect/zf-ports';
+import { worktreesRootOf } from './worktrees-root.ts';
 import { shaOfBase } from './scratch-base.ts';
 import type { ScratchBase } from './scratch-base.ts';
 
@@ -145,7 +146,7 @@ export const MAIN_REF = 'origin/main';
 export const SCRATCH_SUBFOLDER = 'scratch';
 
 export function scratchRootOf(mainClone: string, worktreesFolder: string, run: string): string {
-  return `${mainClone}/${worktreesFolder}/${SCRATCH_SUBFOLDER}/${run.replaceAll('/', '-')}`;
+  return `${worktreesRootOf(mainClone, worktreesFolder)}/${SCRATCH_SUBFOLDER}/${run.replaceAll('/', '-')}`;
 }
 export const NO_WORKTREE_STATES: readonly WorkState[] = Object.freeze([
   'plan',
