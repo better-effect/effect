@@ -209,6 +209,17 @@ describe('[tools-test-groups] every tools spec file runs in exactly one cached g
     const odd = { targets: { test: {}, 'test-a': { options: { command: 1 } } } };
     expect(groupsOf(odd)).toStrictEqual(new Map([['test-a', []]]));
   });
+
+  it('[TG-14] [regression] the two api-spec-types specs under tools belong to the group test-docs and to no other (valid)', () => {
+    const owned = files
+      .filter((file) => file.includes('api-spec-types'))
+      .toSorted()
+      .map((file) => [file, ownersOf(file, groups)] as const);
+    expect(owned).toStrictEqual([
+      ['scripts/test/api-spec-types-entry.spec.ts', ['test-docs']],
+      ['scripts/test/api-spec-types.spec.ts', ['test-docs']],
+    ]);
+  });
 });
 
 interface SuiteConfig {

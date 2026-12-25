@@ -53,6 +53,9 @@
       "path": "../packages/tools/banned-words/tsconfig.lib.json"
     },
     {
+      "path": "../packages/tools/api-spec-types/tsconfig.lib.json"
+    },
+    {
       "path": "../packages/tools/test-support/tsconfig.lib.json"
     },
     {
