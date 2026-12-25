@@ -56,6 +56,7 @@ import { steadyFor } from './steady-git.ts';
 import { tuningOf } from './wiring-tuning.ts';
 import { adoptOf } from './wiring-ahead.ts';
 import { takeRoomOf } from './wiring-pool.ts';
+import { requestExecutorOf } from './wiring-requests.ts';
 import { keptFor } from './kept.ts';
 import { waitUnion } from './wait-union.ts';
 
@@ -194,15 +195,18 @@ export function recoverPortsOf(c: WiringContext, session: SessionDeps): RecoverP
 }
 
 function flowPortsOf({
+  claimWalk,
   flow,
   stall,
   stageViews,
   prLines,
 }: WiringContext['plan']['config']): Pick<
   CandidatePorts,
-  'flow' | 'stall' | 'stageViews' | 'prLines'
+  'flow' | 'stall' | 'stageViews' | 'prLines' | 'warmWidth'
 > {
+  const warmWidth = claimWalk?.warmWidth;
   return {
+    ...(warmWidth === undefined ? {} : { warmWidth }),
     ...(flow === undefined ? {} : { flow }),
     ...(stall === undefined ? {} : { stall }),
     ...(stageViews === undefined ? {} : { stageViews }),
@@ -448,6 +452,7 @@ export function requestContextOf(
     ...orderTimesOf(c),
     ...orderConfigOf(c),
     ...takeRoomOf(c),
+    ...requestExecutorOf(c),
   };
 }
 
