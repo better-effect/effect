@@ -11,6 +11,7 @@ const INTERNAL_ENTRY = 'packages/kernel/src/internal/index.ts';
 const SRC = 'packages/kernel/src';
 const CACHE_ENTRY = 'packages/cache/src/index.ts';
 const CORE_ENTRY = 'packages/core/src/index.ts';
+const LINT_ENTRY = 'packages/lint/src/lint.plugin.ts';
 const SCHEDULE_ENTRY = 'packages/schedule/src/index.ts';
 const SCHEMA_ENTRY = 'packages/schema/src/index.ts';
 const SYNC_ENTRY = 'packages/sync/src/index.ts';
@@ -118,12 +119,13 @@ describe('[changed-lint-public] the public exports of an entry', () => {
     expect(publicExportsOf(root, [`${SRC}/missing.ts`, ENTRY])).toEqual(OK_ONLY);
   });
 
-  it('[CLP-5] the default entries are the package entries of cache, core, kernel, kernel internal, schedule, schema, sync, test and wire, and a root without them lists nothing', () => {
+  it('[CLP-5] the default entries are the package entries of cache, core, kernel, kernel internal, lint, schedule, schema, sync, test and wire, and a root without them lists nothing', () => {
     expect(PUBLIC_ENTRIES).toEqual([
       CACHE_ENTRY,
       CORE_ENTRY,
       ENTRY,
       INTERNAL_ENTRY,
+      LINT_ENTRY,
       SCHEDULE_ENTRY,
       SCHEMA_ENTRY,
       SYNC_ENTRY,
@@ -143,7 +145,7 @@ describe('[changed-lint-public] the public exports of an entry', () => {
     expect(publicExportsOf(REPOSITORY)[RETRY_FILE]).toEqual(RETRY_NAMES);
   });
 
-  it.each(['cache', 'core', 'test', 'wire'])(
+  it.each(['cache', 'core', 'lint', 'test', 'wire'])(
     '[CLP-8] the package %s lists at least one public source file',
     (name) => {
       const files = Object.keys(publicExportsOf(REPOSITORY));
