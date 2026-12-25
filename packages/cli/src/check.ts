@@ -479,7 +479,10 @@ const applyFixes = (
       collectMechanicalFixes(project.cwd, ports, hooks?.generators ?? FIX_GENERATORS, scope),
     );
     const airlocksPath = join(project.cwd, AIRLOCK_DIR);
-    const airlocksDir = (await ports.fs.realpath?.(airlocksPath)) ?? airlocksPath;
+    const realAirlocks = (await ports.fs.exists(airlocksPath))
+      ? await ports.fs.realpath?.(airlocksPath)
+      : undefined;
+    const airlocksDir = realAirlocks ?? airlocksPath;
     const held = holdAirlocks(collected, airlocksDir);
     const fixes = scopeFixes(held.fixes, scope);
     const siteLines = (held.fixes.sites ?? []).map(siteLine);
