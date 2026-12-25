@@ -23,6 +23,12 @@
       "import": "./src/internal/index.ts",
       "default": "./src/internal/index.ts"
     },
+    "./common-folder": {
+      "@better-effect/source": "./src/kit/common-folder.ts",
+      "types": "./src/kit/common-folder.ts",
+      "import": "./src/kit/common-folder.ts",
+      "default": "./src/kit/common-folder.ts"
+    },
     "./package.json": "./package.json",
     "./presets/oxlint/*.json": "./presets/oxlint/*.json"
   },
@@ -37,6 +43,11 @@
         "types": "./dist/internal/index.d.ts",
         "import": "./dist/internal/index.js",
         "default": "./dist/internal/index.js"
+      },
+      "./common-folder": {
+        "types": "./dist/kit/common-folder.d.ts",
+        "import": "./dist/kit/common-folder.js",
+        "default": "./dist/kit/common-folder.js"
       },
       "./package.json": "./package.json",
       "./presets/oxlint/*.json": "./presets/oxlint/*.json"

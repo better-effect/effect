@@ -1,5 +1,6 @@
 import { posix } from 'node:path';
 import { isRecord } from './ast.ts';
+import { commonFolder } from './common-folder.ts';
 import { absolutePath, isInFolder } from './edges.ts';
 
 export const BORDER_FOLDER = 'airlocks';
@@ -37,13 +38,6 @@ function staticPrefix(pattern: string): string {
   if (wildcard !== -1) return parts.slice(0, wildcard).join('/');
   const namesFile = posix.extname(parts.at(-1) ?? '') !== '';
   return parts.slice(0, namesFile ? -1 : parts.length).join('/');
-}
-
-function commonFolder(folders: readonly string[]): string {
-  const [first = [], ...others] = folders.map((folder) => folder.split('/'));
-  const differs = first.findIndex((part, index) => others.some((other) => other[index] !== part));
-  const common = first.slice(0, differs === -1 ? first.length : differs).join('/');
-  return common === '' ? '/' : common;
 }
 
 function includeRoot(project: string, settings: unknown): string | undefined {
