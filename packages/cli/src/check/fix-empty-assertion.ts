@@ -3,12 +3,12 @@ import type { Rule, Scope, SourceCode } from 'eslint';
 import { plugin as typescriptPlugin } from 'typescript-eslint';
 import type { FileEdit, FixGenerator, FixSite } from './fix.ts';
 import {
-  EMPTY_ASSERTION_RULE,
   LEFT_EMPTY_MUTABLE,
   LEFT_EMPTY_NOT_ARRAY_TYPE,
   LEFT_EMPTY_POSITION,
   LEFT_EMPTY_UNSAFE_HOIST,
   SOURCE_FILE_PATTERNS,
+  TYPE_ASSERTION_RULE,
   editFileOf,
   hasCommentIn,
   resolveVariable,
@@ -355,7 +355,7 @@ function left(suggestion: string): Plan {
 }
 
 function siteOf(file: string, line: number, plan: Plan): FixSite {
-  const base = { file, line, rule: EMPTY_ASSERTION_RULE };
+  const base = { file, line, rule: TYPE_ASSERTION_RULE };
   return plan.kind === 'rewrite'
     ? { ...base, outcome: 'mechanical' }
     : { ...base, outcome: 'left', suggestion: plan.suggestion };
@@ -376,7 +376,7 @@ export const emptyAssertionFixes: FixGenerator = Object.freeze<FixGenerator>({
         [RECORDER_PLUGIN]: { rules: { 'empty-assertions': recorderRule(records) } },
       },
       rules: {
-        [EMPTY_ASSERTION_RULE]: ['error', { assertionStyle: 'never' }],
+        [TYPE_ASSERTION_RULE]: ['error', { assertionStyle: 'never' }],
         [RECORDER_RULE]: 'error',
       },
       typed: false,
@@ -388,7 +388,7 @@ export const emptyAssertionFixes: FixGenerator = Object.freeze<FixGenerator>({
         eslint,
         records,
         file,
-        EMPTY_ASSERTION_RULE,
+        TYPE_ASSERTION_RULE,
         planFor,
         siteOf,
         (plan) => (plan.kind === 'rewrite' ? plan.edits : []),

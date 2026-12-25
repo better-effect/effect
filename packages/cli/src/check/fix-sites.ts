@@ -13,7 +13,7 @@ export const REQUIRE_AWAIT_RULE = '@typescript-eslint/require-await';
 
 export const AIRLOCK_RULE = '@better-effect/airlock-at-edges';
 
-export const EMPTY_ASSERTION_RULE = '@typescript-eslint/consistent-type-assertions';
+export const TYPE_ASSERTION_RULE = '@typescript-eslint/consistent-type-assertions';
 
 export const TEST_FILE_PATTERNS: readonly string[] = Object.freeze([
   '**/{test,tests,__tests__}/**/*.{ts,tsx,mts,cts}',
@@ -55,6 +55,18 @@ export const LEFT_EMPTY_UNSAFE_HOIST =
 
 export const LEFT_EMPTY_NOT_ARRAY_TYPE =
   'the type is not an array type: use a typed constant, or change the type by hand';
+
+export const LEFT_ASSERTION_ANY =
+  'the value is `any`, so the assertion is the only type it has: narrow it with a type guard, then remove the assertion';
+
+export const LEFT_ASSERTION_NOT_A_NAME =
+  'only a plain name or property read is rewritten: remove the assertion by hand, then run the type check';
+
+export const LEFT_ASSERTION_COMMENT =
+  'a comment sits inside the assertion: move the comment, then remove the assertion by hand';
+
+export const LEFT_ASSERTION_UNPROVEN =
+  'the declared return type is `any`, or this file or a file that it imports has a type error: fix that first, then run the fix again';
 
 const BYTE_ORDER_MARK = '\uFEFF';
 

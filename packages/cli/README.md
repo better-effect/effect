@@ -45,7 +45,7 @@ The detection reads the files that the lint run covers (`.ts`, `.tsx`, `.mts`, `
 
 ## check --fix: mechanical fixes
 
-Step 1 of `better-effect check --fix` also reads the test files of the project: files under a `test`, `tests` or `__tests__` folder, and files named `*.spec.*` or `*.test.*`. Other files are not scanned. A project with no test file starts no extra analysis. The `files` arguments limit the scan.
+Step 1 of `better-effect check --fix` also runs fixes of its own. The await and airlock fixes read the test files of the project: files under a `test`, `tests` or `__tests__` folder, and files named `*.spec.*` or `*.test.*`. The two assertion fixes, for empty arrays and for returned values, read every TypeScript file in scope. The fix for returned values type-checks each file that holds the word `as`, also when the word stands only in an import alias. The `files` arguments limit the scan.
 
 Each site gets one report line after the `fixed:` lines, in file and line order:
 
@@ -75,8 +75,26 @@ The rule is `@better-effect/airlock-at-edges`. A call `airlock({ classify })` or
 
 The helper must be reachable: the file is a test file of the kernel package, or of a package whose `tsconfig.spec.json` references `../kernel/tsconfig.spec.json`. A call with other options, an argument that is not an object literal with one `classify` property, or a file that cannot reach the helper is left for the agent.
 
+### Empty array assertions
+
 The rule is `@typescript-eslint/consistent-type-assertions` for empty array assertions. A variable initializer moves the asserted type to the variable, and a readonly object property uses a named constant before its statement.
 
 Variable initializers accept `T[]`, `readonly T[]`, `Array<T>` and `ReadonlyArray<T>`; property hoists require a readonly array type.
 
-Other empty array assertions are left for the agent, including mutable properties, values in other positions, assertions with a comment inside, unsafe hoists and non-array types. Non-empty arrays and other assertions are not sites.
+Other empty array assertions are left for the agent, including mutable properties, values in other positions, assertions with a comment inside, unsafe hoists and non-array types. For this fix, non-empty arrays and other assertions are not sites.
+
+### Type assertions that the return type does not need
+
+The lines of this fix name the rule `@typescript-eslint/consistent-type-assertions`. A site is an `as` assertion, other than `as const`, that a function, method or arrow with a written return type returns. It may stand inside parentheses and inside the branches of a conditional expression. The declared type must accept the value without the assertion. An empty array belongs to the section above.
+
+For example, `Array.isArray(inputs) ? (inputs as readonly unknown[]) : undefined` becomes `Array.isArray(inputs) ? inputs : undefined`.
+
+| Site, checked in this order                          | Report line ends with                                                                                                                                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The value has the type `any`                         | left for the agent: the value is `any`, so the assertion is the only type it has: narrow it with a type guard, then remove the assertion               |
+| The value is not a plain name or property read       | left for the agent: only a plain name or property read is rewritten: remove the assertion by hand, then run the type check                             |
+| A comment sits inside the replaced text              | left for the agent: a comment sits inside the assertion: move the comment, then remove the assertion by hand                                           |
+| The declared type is `any`, or there is a type error | left for the agent: the declared return type is `any`, or this file or a file that it imports has a type error: fix that first, then run the fix again |
+| Each other site                                      | mechanical (allow-list)                                                                                                                                |
+
+A type error in the file, or in a project file that it imports, stops the edit, also when the error has nothing to do with the site. Install the packages and generate the files before you run the fix.
