@@ -265,6 +265,14 @@
           "packages/lint/src/kit/ast.ts": ["NodeRecord"],
           "packages/lint/src/kit/core-callee.ts": ["CoreCallee"],
           "packages/lint/src/kit/cross-file-hints.ts": ["RuleHints"],
+          "packages/lint/src/limits.ts": [
+            "DEFAULT_RECOMMENDED_COMPLEXITY",
+            "DEFAULT_RECOMMENDED_MAX_DEPTH",
+            "DEFAULT_RECOMMENDED_MAX_LINES_PER_FUNCTION",
+            "DEFAULT_STRICT_COMPLEXITY",
+            "DEFAULT_STRICT_MAX_DEPTH",
+            "DEFAULT_STRICT_MAX_LINES_PER_FUNCTION"
+          ],
           "packages/lint/src/mapping.ts": [
             "GENERATED_NAMES",
             "KNOWN_NAMES",
