@@ -78,6 +78,70 @@ const CALLBACKS: readonly Callback[] = [
   },
 ];
 
+interface HiddenCall {
+  readonly title: string;
+  readonly rule: string;
+  readonly name: string;
+  readonly body: string;
+}
+
+const REPLACED_USES: readonly HiddenCall[] = [
+  {
+    title: 'an argument becomes an object key',
+    rule: 'migrate-combinators',
+    name: 'provide',
+    body: 'export const sample = (start: Tag) => Effect.provideService(program, start, impl);',
+  },
+  {
+    title: 'a callback parameter is removed',
+    rule: 'migrate-error-handling',
+    name: 'causeOf',
+    body: 'export const sample = (start: number) => Effect.catchCause(program, (start) => { report(Cause.squash(start)); return Effect.succeed(1); });',
+  },
+];
+
+const COMMENTED_USES: readonly HiddenCall[] = [
+  {
+    title: 'a block comment',
+    rule: 'migrate-run',
+    name: 'run',
+    body: 'export const sample = (start: number) => Effect.runPromiseExit(/* start the program */ program);',
+  },
+  {
+    title: 'a line comment',
+    rule: 'migrate-combinators',
+    name: 'map',
+    body: lines(
+      'export const sample = (start: number) =>',
+      '  Effect.asVoid(',
+      '    // start here',
+      '    program,',
+      '  );',
+    ),
+  },
+];
+
+const spreadBody = (param: string): string =>
+  `export const sample = (${param}: number) => Effect.catchCause(program, (cause) => { report({ ...Cause.squash(cause) }); return Effect.succeed(1); });`;
+
+const twinBody = (param: string): string =>
+  lines(
+    'export const sample = (cause: unknown) => Effect.catchCause(',
+    '  build((start) => report(Cause.squash(cause))),',
+    `  (cause) => { items.forEach((${param}) => report(Cause.squash(cause))); return Effect.succeed(1); },`,
+    ');',
+  );
+
+const QUOTED_BODY = lines(
+  'export const sample = Effect.catchCause(program, (cause) => {',
+  '  log("(start) => report(Cause.squash(cause))");',
+  '  items.forEach((start) => report(Cause.squash(cause)));',
+  '  return Effect.succeed(1);',
+  '});',
+);
+
+const accented = (code: string): string => code.replaceAll('start', 'démarrer');
+
 const fileOf = (name: string, body: string): string =>
   lines(
     "import { Cause, Effect } from 'effect';",
@@ -165,5 +229,100 @@ describe('migrate rules and shadowed names', () => {
     const { output } = migrated('migrate-services', runtimeFileOf('other'));
 
     expect(output).toContain('return start(');
+  });
+
+  for (const { title, rule, name, body } of REPLACED_USES) {
+    it(`[SHN-09] ${rule} reports without a fix when ${title} and the name is shadowed`, () => {
+      const code = fileOf(name, body);
+
+      expect(migrated(rule, code)).toEqual({ output: code, reported: true });
+    });
+  }
+
+  it('[SHN-10] [regression] an argument with another name becomes an object key', () => {
+    const code = fileOf(
+      'provide',
+      'export const sample = (other: Tag) => Effect.provideService(program, other, impl);',
+    );
+
+    expect(migrated('migrate-combinators', code).output).toContain(
+      'start(program, { other: impl })',
+    );
+  });
+
+  for (const { title, rule, name, body } of COMMENTED_USES) {
+    it(`[SHN-11] ${rule} reports without a fix when ${title} also holds the shadowed name`, () => {
+      const code = fileOf(name, body);
+
+      expect(migrated(rule, code)).toEqual({ output: code, reported: true });
+    });
+  }
+
+  it('[SHN-12] a shadowed name with a letter outside ASCII withholds the fix', () => {
+    const code = accented(
+      fileOf('run', 'export const sample = (start: number) => Effect.runPromiseExit(program);'),
+    );
+
+    expect(migrated('migrate-run', code)).toEqual({ output: code, reported: true });
+  });
+
+  it('[SHN-13] [regression] a visible name with a letter outside ASCII is written', () => {
+    const code = accented(
+      fileOf('run', 'export const sample = (other: number) => Effect.runPromiseExit(program);'),
+    );
+
+    expect(migrated('migrate-run', code).output).toContain('=> démarrer(program');
+  });
+
+  it('[SHN-14] a shadowed call after a spread withholds the fix', () => {
+    const code = fileOf('causeOf', spreadBody('start'));
+
+    expect(migrated('migrate-error-handling', code)).toEqual({ output: code, reported: true });
+  });
+
+  it('[SHN-15] [regression] a visible call after a spread is written', () => {
+    const code = fileOf('causeOf', spreadBody('other'));
+
+    expect(migrated('migrate-error-handling', code).output).toContain('{ ...start(');
+  });
+
+  it('[SHN-16] identical callbacks in the operand and handler cannot share one copy', () => {
+    const code = fileOf('causeOf', twinBody('start'));
+
+    expect(migrated('migrate-error-handling', code)).toEqual({ output: code, reported: true });
+  });
+
+  it('[SHN-17] quoted source cannot stand for an unchanged callback', () => {
+    const code = fileOf('causeOf', QUOTED_BODY);
+
+    expect(migrated('migrate-error-handling', code)).toEqual({ output: code, reported: true });
+  });
+
+  it('[SHN-18] [regression] a rewritten handler callback with another parameter keeps the fix', () => {
+    const code = fileOf('causeOf', twinBody('other'));
+
+    expect(migrated('migrate-error-handling', code).output).toContain('(other) => report(start(');
+  });
+
+  it('[SHN-19] [regression] two identical callbacks that are both copied keep the fix', () => {
+    const code = fileOf(
+      'map',
+      'export const sample = Effect.asVoid(build((start) => start, (start) => start));',
+    );
+
+    expect(migrated('migrate-combinators', code).output).toContain(
+      'start(build((start) => start, (start) => start)',
+    );
+  });
+
+  it('[SHN-20] [regression] a copied callback inside another copied callback keeps the fix', () => {
+    const code = fileOf(
+      'map',
+      'export const sample = Effect.asVoid(build((start) => start, (start) => items.map((start) => start)));',
+    );
+
+    expect(migrated('migrate-combinators', code).output).toContain(
+      'start(build((start) => start, (start) => items.map((start) => start))',
+    );
   });
 });
