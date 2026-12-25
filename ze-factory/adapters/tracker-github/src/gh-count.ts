@@ -9,6 +9,7 @@ export interface GhCounter {
   readonly calls: () => number;
   readonly tally: () => GhTally;
   readonly wrap: (inner: Exec) => Exec;
+  readonly wrapUser: (inner: Exec) => Exec;
 }
 
 function added(counts: Map<string, number>, kind: string): void {
@@ -19,6 +20,21 @@ export function ghCounter(program = 'gh'): GhCounter {
   const seen = { count: 0, notModified: 0 };
   let kinds = new Map<string, number>();
   let free = new Map<string, number>();
+  let user = new Map<string, number>();
+  const wrap: GhCounter['wrap'] = (inner) => (input) => {
+    if (input.command !== program) return inner(input);
+    seen.count += 1;
+    const kind = ghKindOf(input.args);
+    added(kinds, kind);
+    return op<{ errors: ExecError }>('gh-counted')(async (ctx) => {
+      const output = await ctx.use(inner(input));
+      if (NOT_MODIFIED.test(output.stdout)) {
+        seen.notModified += 1;
+        added(free, kind);
+      }
+      return output;
+    });
+  };
   return {
     calls: () => seen.count,
     tally: () => {
@@ -26,25 +42,21 @@ export function ghCounter(program = 'gh'): GhCounter {
         kinds: Object.fromEntries(kinds),
         notModified: seen.notModified,
         ...(free.size === 0 ? {} : { notModifiedKinds: Object.fromEntries(free) }),
+        ...(user.size === 0 ? {} : { userKinds: Object.fromEntries(user) }),
       };
       kinds = new Map();
       free = new Map();
+      user = new Map();
       seen.notModified = 0;
       return drained;
     },
-    wrap: (inner) => (input) => {
-      if (input.command !== program) return inner(input);
-      seen.count += 1;
-      const kind = ghKindOf(input.args);
-      added(kinds, kind);
-      return op<{ errors: ExecError }>('gh-counted')(async (ctx) => {
-        const output = await ctx.use(inner(input));
-        if (NOT_MODIFIED.test(output.stdout)) {
-          seen.notModified += 1;
-          added(free, kind);
-        }
-        return output;
-      });
+    wrap,
+    wrapUser: (inner) => {
+      const counted = wrap(inner);
+      return (input) => {
+        if (input.command === program) added(user, ghKindOf(input.args));
+        return counted(input);
+      };
     },
   };
 }

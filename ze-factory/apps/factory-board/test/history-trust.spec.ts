@@ -152,4 +152,16 @@ describe('history reader trust: unit tests are generated from this BDD descripti
     expect(inferredOf({ body: 'no link' })).toBeUndefined();
     expect(historyItem(pageOf(issue))?.inferred).toBeUndefined();
   });
+
+  it('[FHT-10] a marker of the bot that acts for a login shows as work, and another bot or a user with its name does not (valid, invalid)', () => {
+    const trust = { trustedLogins: [], actsFor: { 'runner-app[bot]': 'carol' } };
+    const kindOf = (author: object): string | undefined => {
+      const node = comment(CLAIM, { author, authorAssociation: 'NONE' });
+      return historyItem(pageOf(issue, [node]), trust)?.events[1]?.marker?.kind;
+    };
+    expect(kindOf({ __typename: 'Bot', login: 'runner-app' })).toBe('claim');
+    expect(kindOf({ __typename: 'Bot', login: 'other-app' })).toBeUndefined();
+    expect(kindOf({ __typename: 'User', login: 'runner-app' })).toBeUndefined();
+    expect(kindOf({ __typename: 'Bot' })).toBeUndefined();
+  });
 });

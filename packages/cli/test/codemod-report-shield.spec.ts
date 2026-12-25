@@ -15,6 +15,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { isRecord } from './support/json-read.ts';
 
 afterAll(cleanupProjects);
 
@@ -43,9 +44,6 @@ const REGION_FILES = ['src/namespace.ts', 'src/named.ts'] as const;
 const REGION_KEY = 'Effect.uninterruptible';
 const SHIELD_IMPORT = "import { shield } from '@better-effect/core';";
 
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null;
-
 const isStrings = (value: unknown): value is readonly string[] =>
   Array.isArray(value) && value.every((item: unknown) => typeof item === 'string');
 
@@ -63,19 +61,19 @@ interface ReportFile {
 
 function siteOf(value: unknown): ReportSite {
   const row = isRecord(value) ? value['row'] : undefined;
-  const rowId = isRecord(row) ? row['id'] : undefined;
+  const rowID = isRecord(row) ? row['id'] : undefined;
   const group = isRecord(value) ? value['group'] : undefined;
   const semantics = isRecord(value) ? value['semantics'] : undefined;
   const decisions = isRecord(value) ? value['decisions'] : undefined;
   if (
-    typeof rowId !== 'string' ||
+    typeof rowID !== 'string' ||
     typeof group !== 'string' ||
     !isStrings(semantics) ||
     !isStrings(decisions)
   ) {
     return unreachable('a report site lacks its row id, group, semantics or decisions');
   }
-  return { rowId, group, semantics, decisions };
+  return { rowId: rowID, group, semantics, decisions };
 }
 
 function reportFilesOf(text: string): readonly ReportFile[] {

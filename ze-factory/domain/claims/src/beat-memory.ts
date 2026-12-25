@@ -48,6 +48,7 @@ export interface MemoryInput {
   readonly breakerMs: number;
   readonly onEnd: (end: BeatEnd) => void;
   readonly intervalMs?: number;
+  readonly gridMs?: number;
 }
 
 export function newMemory(leaseEnd: number): Memory {
@@ -197,17 +198,23 @@ export function applied(
   return result;
 }
 
+function onGrid(now: number, wait: number, gridMs: number): number {
+  if (gridMs <= 0) return wait;
+  const at = Math.floor((now + wait) / gridMs) * gridMs;
+  return at > now ? at - now : wait;
+}
+
 function untilNextBeat(memory: Memory, input: MemoryInput): number {
   const every = input.intervalMs ?? BEAT_EVERY_MS;
   if (memory.beatenAt === undefined) return every;
   const rest = memory.beatenAt + every - input.clock.now();
-  return Math.max(0, Math.min(rest, every));
+  return onGrid(input.clock.now(), Math.max(0, Math.min(rest, every)), input.gridMs ?? 0);
 }
 
 export function beatStands(memory: Memory, input: MemoryInput): boolean {
   if (memory.status === 'unknown' || memory.beatenAt === undefined) return false;
   const age = input.clock.now() - memory.beatenAt;
-  return age >= 0 && age < (input.intervalMs ?? BEAT_EVERY_MS);
+  return age >= 0 && age < (input.intervalMs ?? BEAT_EVERY_MS) - (input.gridMs ?? 0);
 }
 
 export function waitOf(memory: Memory, input: MemoryInput): number {

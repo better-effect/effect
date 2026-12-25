@@ -1,4 +1,5 @@
-import { op } from '@better-effect/kernel';
+import { map } from '@better-effect/core';
+import { op, settle } from '@better-effect/kernel';
 import { endAll, stopNow, applyStop, checkBreakers, drain, readTeamStop } from './stop.ts';
 import { capsReached, mayLiftHold, stopKind } from './stop-policy.ts';
 import { claimForFreeSlots, holdAll, recoverAll, recoveredClaimed } from '@better-effect/zf-claims';
@@ -18,7 +19,7 @@ import type { SweepDeps } from '@better-effect/zf-jobs';
 import { jobMemory, postEndLine } from '@better-effect/zf-jobs';
 import { startBeatStepsOf } from './wiring-start-beat.ts';
 import { healMainClone } from '@better-effect/zf-worktrees';
-import { prepareOrder, answerRequests } from '@better-effect/zf-work-order';
+import { answerRequests } from '@better-effect/zf-work-order';
 import { standStepOf } from './wiring-stand.ts';
 import { selfUpdateSignal } from './self-update.ts';
 import { codeCheckOf } from './self-update-check.ts';
@@ -52,6 +53,7 @@ import { endAllRetiringRooms } from './wiring-rooms-end.ts';
 import { plannedPlaceFor } from './wiring-planned.ts';
 import { prepareAheadStepOf } from './wiring-ahead.ts';
 import { roomPoolStepOf } from './wiring-pool.ts';
+import { orderWithKit, readyStepOf } from './wiring-ready.ts';
 import { sessionChecksOf } from './session-checks.ts';
 
 export { DOUBLE_MODEL_PROOF } from './wiring-deps.ts';
@@ -168,7 +170,8 @@ export function stepsOf(c: WiringContext): Steps {
     sendOrder: (input) => sendOrder(launch, input),
     sendFollowUp: (input) => sendFollowUp(launch, input),
     answerDialog: (input) => answerDialog(launch, input),
-    holdAll: () => holdAll(recover),
+    holdAll: (input) => holdAll(recover, input),
+    refreshBoard: () => map(settle(candidates.source.board(c.deps.clock.now())), () => undefined),
     recoverAll: (input) => recoverAll(recover, input),
     recoverTails: recoverTailsOf(c, finish),
     claimForFreeSlots: (input) => claimForFreeSlots(candidates, input),
@@ -186,7 +189,7 @@ export function stepsOf(c: WiringContext): Steps {
     healMainClone: heal,
     prepareOrder: (input) => {
       c.memory.heldRuns.add(input.claimed.runId);
-      return prepareOrder(prepareContextOf(c, input), input.claimed);
+      return orderWithKit(c, prepareContextOf(c, input), input.claimed);
     },
     answerRequests: (input) =>
       op<{ errors: StateError }>('wiring-answer-requests')(async (ctx) => {
@@ -227,6 +230,7 @@ export function stepsOf(c: WiringContext): Steps {
     warmStart: (input) => warmStartOf(c, launch, input),
     ...(prepareAhead === undefined ? {} : { prepareAhead }),
     ...roomPoolStepOf(c),
+    ...readyStepOf(c, candidates),
     ...sessionChecksOf(c),
   };
 }

@@ -31,12 +31,18 @@ export {
   tokenOf,
 } from './airlocks/gh.ts';
 export type { GhOptions } from './airlocks/gh.ts';
+export { accessOf } from './gh-access.ts';
+export type { GhAccess, GhParts, GhSend, HeldRows } from './gh-access.ts';
 export {
+  actingLogin,
+  botsOf,
   isTrustedAuthor,
   NO_TRUSTED_LOGINS,
   TRUSTED_ASSOCIATIONS,
+  trustOfConfig,
   withOwnLogin,
 } from './author-trust.ts';
+export { trustFromFile } from './trust-file.ts';
 export type { AuthorTrust } from './author-trust.ts';
 export { COLOR_VARIABLES, GhRateLimitError, PickError } from './gh-support.ts';
 export type { GhFailure } from './gh-support.ts';
@@ -148,7 +154,14 @@ export {
   USAGE,
 } from './pick.ts';
 export type { Options, Outcome } from './pick.ts';
-export { DEFAULT_REPOSITORY, loadBoard, trackerDetails, trackerSources } from './tracker.ts';
+export type { DetailsOptions } from './tracker.ts';
+export {
+  boardClaimsKey,
+  DEFAULT_REPOSITORY,
+  loadBoard,
+  trackerDetails,
+  trackerSources,
+} from './tracker.ts';
 
 export {
   GH_RATE_LIMIT_DELAY,

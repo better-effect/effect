@@ -48,7 +48,7 @@ Clean room (C-05, ST-46): every statement is written in our own words from the b
 | Deadlines | core `timeout(op, ms)`; stream idle limits `idleTimeout` of `@better-effect/stream` | DL-04, ⚑ D-03, ⚑ Q-API-ai-05 |
 | GenAI telemetry | the SDK integration `registerTelemetry(new OpenTelemetry())` (`ai` + `@ai-sdk/otel`) at the composition root, parented by `withSpan` | ⚑ D-58 / Q-C07-05, ⚑ D-42 |
 | Coalescing single embeds | `batch` of `@better-effect/cache` | ⚑ Q-C11-02, ⚑ D-49 |
-| Conversation state | an array the caller owns, stored through the `Kv` port of `@better-effect/cache` and read back with `decode(z.array())` | ⚑ D-58 / Q-C07-06, ⚑ D-23 |
+| Conversation state | an array the caller owns, stored through the `KeyValueStore` port of `@better-effect/cache` and read back with `decode(z.array())` | ⚑ D-58 / Q-C07-06, ⚑ D-23 |
 | Workload-identity token exchange | recipe: `memo` (or `lazy()`) around a `fetch` POST, or the provider SDK's native credentials (S-ai-22) | ⚑ D-28 / Q-C03-01, Q-C04-03 (user-owned) |
 | Decision, extraction, evaluation APIs (experimental in the SDK) | `airlock({ classify: toAiFailure })((signal) => experimental_decide({ …, abortSignal: signal, maxRetries: 0 }))` | ⚑ D-28 / Q-C07-08 |
 | Agent-UI protocols (AG-UI), tokenizers, skills | recipes on "Agent UIs: bring a protocol package" and the AI page | ⚑ D-14 / Q-C07-07, C07 |
@@ -418,7 +418,7 @@ Read and recorded by the behaviour batches as standard, platform, library-owned,
 | B-McpClient-ai01-04 | McpClient stdio transport lifecycle | n/a: standard / library-owned: spawning, closing the process at scope end, default deadlines for discovery and none for calls, and server r… |
 | B-McpClient-ai01-05 | McpClient skills extension | n/a: out-of-scope: the MCP skills extension (listing, digest checks, directory reads, frontmatter rules) is Skill, which is a recipe (C07);… |
 | B-Chat-ai01-01 | Chat#empty / fromPrompt / exportJson / fromJson / export / … | n/a: not-needed: history is a `ModelMessage[]` the caller owns (R5 D-58 option a, Q-C07-06). Round trips of file parts through JSON are `de… |
-| B-Chat-ai01-02 | Chat.Persistence (store, ttl, ids, missing and invalid chat… | n/a: not-needed: nothing ships; the app saves with `deps.kv.set(key, JSON.stringify(history), ttl)`. A missing chat is an app-declared `C… |
+| B-Chat-ai01-02 | Chat.Persistence (store, ttl, ids, missing and invalid chat… | n/a: not-needed: nothing ships; the app saves with `deps.store.set(key, JSON.stringify(history), ttl)`. A missing chat is an app-declared `C… |
 | B-DecisionModel-ai01-01 | DecisionModel (decide, decideSettled, Decision constructors) | n/a: not-needed: R5 Q-C07-08 recommends no wrapper over the SDK's experimental decision API; the page shows an inline airlock, `airlock({ c… |
 | B-AgUi-ai01-01 | AgUi | n/a: out-of-scope: R5 Q-C07-07 recommends a recipe (the forty-line mapper on "Agent UIs: bring a protocol package") over an AG-UI integrati… |
 | B-AgUiSchema-ai01-01 | AgUiSchema#RunAgentInput | n/a: out-of-scope: AG-UI protocol schema; with the recipe the app uses the protocol package's own types. If a valibot schema is hand-writte… |
@@ -609,7 +609,7 @@ if (r.isError) return fail(new McpToolError({ result: r }));
 |---|---|
 | Choose a provider | `wire({ model: () => anthropic(config.modelId) })`; any `LanguageModel` (or gateway id string) |
 | A system prompt | `instructions: "…"` on `generate` / `stream` |
-| Conversation history | an array: `history.push(...r.responseMessages)`; stored via the `Kv` port; read back with `decode(z.array(...))` |
+| Conversation history | an array: `history.push(...r.responseMessages)`; stored via the `KeyValueStore` port; read back with `decode(z.array(...))` |
 | Stop after n tool rounds | `stopWhen: isStepCount(n)` |
 | Approve a dangerous tool | `toolApproval: { deleteInvoice: "user-approval" }` (call-level, `ai` 7) |
 | Response-id reuse | `providerOptions: { openai: { previousResponseId } }`; fallback with `recover` |
@@ -705,7 +705,7 @@ Rows of disposition `adapter` in C01–C04 and C07 whose replacement is the SDK'
 | C07:137 | `effect/ai/Tool#FailureMode` | ⚑ D-58 / Q-C07-04: `failures` renders every declared failure; no per-tool fail mode (S-ai-14). |
 | C07:184 | `effect/ai/Tool#getJsonSchema` | ⚑ D-33 / Q-C11-08: `jsonSchema` of `@better-effect/schema`, or the validator's own Standard JSON Schema (`draft-2020-12`, input side; S-ai-17). |
 | C07:185 | `effect/ai/Tool#getJsonSchemaFromSchema` | As C07:184. |
-| C07:230 | `effect/ai/Chat#Persistence` | ⚑ D-58 / Q-C07-06: nothing ships; `Kv` port of `@better-effect/cache` (⚑ D-23) and `decode(z.array())` on read. |
+| C07:230 | `effect/ai/Chat#Persistence` | ⚑ D-58 / Q-C07-06: nothing ships; `KeyValueStore` port of `@better-effect/cache` (⚑ D-23) and `decode(z.array())` on read. |
 | C07:776 | `effect/ai/McpClientError#McpClientErrorReason` | ⚑ D-24: `McpFailureWire` hand-written variant schema; `cause` never on the wire. |
 | C07:922 | `effect/ai/index#AgUiServer` | ⚑ D-14 / Q-C07-07: recipe on "Agent UIs: bring a protocol package". |
 | C07:923 | `effect/ai/index#AiError` | ⚑ D-58 / Q-C07-03: the eight tags and `toAiFailure` (this spec §5). |
@@ -733,7 +733,7 @@ Rows of disposition `adapter` in C01–C04 and C07 whose replacement is the SDK'
 | ⚑ D-10, D-32 | curried `decode(schema)(input)` with `ParseError` | Examples 1, S-ai-13, S-mcp-17 re-spell. |
 | ⚑ D-33 / Q-C11-08 | JSON Schema from the validator's Standard JSON Schema (input side) | — |
 | ⚑ D-52, D-12 | `times` = retries; 1-based attempts | S-ai-02 counts. |
-| ⚑ D-49 / Q-C11-02, ⚑ D-23 | `batch` loader contract; `Kv` port | S-ai-20, conversation recipe. |
+| ⚑ D-49 / Q-C11-02, ⚑ D-23 | `batch` loader contract; `KeyValueStore` port | S-ai-20, conversation recipe. |
 | ⚑ D-42 | `withSpan` options (`kind`, `attributes`, `parent`, `expected`) | S-mcp-15. |
 | D-13 (**decided 29 Nov evening, DL-36**) | Node ≥ 24 | — |
 | ⚑ D-26, D-36 | flat named exports; type-only exports do not count | §2.3. |
@@ -4895,15 +4895,15 @@ Clean room (C-05, ST-46): every statement is written in our own words from the b
 - `memo(make, options)` caches the outcome of an op per key, with a TTL that may depend on the outcome (R3 B-02), shared in-flight loads, a capacity with least-recently-used eviction, and a small handle to inspect and change entries (N-C08-01, extended by ⚑ D-23).
 - `batch(loader, options)` coalesces single-key calls made close together into one call of a multi-key loader, DataLoader style (G2 §5.1, ⚑ D-49).
 
-It also exports the one key-value port type of better-effect, `Kv` (⚑ D-23 / Q-C25-01), which `memo` accepts as a beta second tier.
+It also exports the one key-value port type of better-effect, `KeyValueStore` (⚑ D-23 / Q-C25-01), which `memo` accepts as a beta second tier.
 
 ### What the package owns
 
 | Area | Exports | Design source |
 |---|---|---|
 | Caching op outcomes | `memo`, `Memoised`, `MemoOptions`, `MemoKey`, `DefaultKey`, `KeyArg` | G2 §5.1, R3 B-02, N-C08-01, ⚑ D-23 |
-| Persistent tier (beta) | `MemoStore`, `StoredEntry`, `StandardSchemaLike` | ⚑ D-23 / Q-C11-03, ⚑ D-24 |
-| Key-value port | `Kv` (type only) | ⚑ D-23 / Q-C25-01 |
+| Persistent tier (beta) | `MemoPersistOptions`, `StoredEntry`, `StandardSchemaLike` | ⚑ D-23 / Q-C11-03, ⚑ D-24 |
+| Key-value port | `KeyValueStore` (type only) | ⚑ D-23 / Q-C25-01 |
 | Batching | `batch`, `BatchLoader`, `BatchResult`, `BatchOptions` | G2 §5.1, ⚑ D-49 |
 
 ### What the package does not own
@@ -4931,7 +4931,7 @@ flowchart TD
   K --> H{"live entry?"}
   H -->|"yes"| HIT["touch LRU; return stored Result"]
   H -->|"no, load in flight (inFlight)"| J["join: wait for the shared load (ref-counted)"]
-  H -->|"no"| S{"store given?"}
+  H -->|"no"| S{"persist given?"}
   S -->|"valid stored entry"| SH["install in memory; return it"]
   S -->|"miss or invalid"| L["start load: make(...args)(deps, { ...ctx, signal: shared })"]
   L -->|"ok / typed failure"| T["ttl(result, key) → keep or drop; write store; wake waiters"]
@@ -4948,12 +4948,12 @@ flowchart TD
 | `memo` | function | Caches the outcome of `make(...args)` per key with result-dependent TTL, shared loads, LRU capacity and a handle | stable | 19 (C01:109, C03:160, C07:110, C07:111, C07:947, C08:350, … (+13)) | S-cache-01, S-cache-02, S-cache-03, S-cache-04, S-cache-05, S-cache-06, S-cache-07, S-cache-08, S-cache-09, S-cache-12 | 32 |
 | `batch` | function | Coalesces single-key calls in a window into one loader call; per-key `Result`s; ref-counted shared signal | stable | 39 (C01:112, C02:40, C02:43, C02:52, C02:55, C07:82, … (+33)) | S-cache-13, S-cache-14, S-cache-15, S-cache-16, S-cache-17, S-cache-18, S-cache-19 | 19 |
 | `Memoised` | type | The memoised function plus `invalidate`, `clear`, `refresh`, `peek`, `set`, `has`, `size` (N-C08-01, ⚑ D-23) | stable (`has`/`size` ⚑ D-23) | 9 (C08:351, C08:356, C08:357, C08:358, C08:360, C08:361, … (+3)) | S-cache-10, S-cache-11 | 9 |
-| `MemoOptions` | type | `{ key?, ttl?(result, key), inFlight?, capacity?, clock?, store? }` | stable (`store` beta) | 1 (C25:69) | S-cache-05, S-cache-06, S-cache-07 | 10 |
+| `MemoOptions` | type | `{ key?, ttl?(result, key), inFlight?, capacity?, clock?, persist? }` | stable (`persist` beta) | 1 (C25:69) | S-cache-05, S-cache-06, S-cache-07 | 10 |
 | `MemoKey` | type | Primitive key: `string \| number \| bigint \| boolean \| null \| undefined` | stable | 0 | S-cache-01 | 2 |
 | `DefaultKey` | type | Key when `key` is omitted: first argument, or `undefined` | stable | 0 | S-cache-01, S-cache-02 | 4 |
 | `KeyArg` | type | Handle argument list; optional when the key can be `undefined` | stable | 0 | S-cache-02 | 2 |
-| `Kv` | type | Key-value port `{ get, set(key, value, ttl?), delete }`, `ttl` in ms; a `Map` fits | stable, type only (⚑ D-23) | 5 (C25:46, C25:55, C25:56, C25:73, C25:99) | S-cache-21 | 2 |
-| `MemoStore` | type | `{ kv, namespace, value, failure? }` second tier | beta (⚑ D-23, D-24) | 0 | S-cache-20 | 5 |
+| `KeyValueStore` | type | Key-value port `{ get, set(key, value, ttl?), delete }`, `ttl` in ms; a `Map` fits | stable, type only (⚑ D-23) | 5 (C25:46, C25:55, C25:56, C25:73, C25:99) | S-cache-21 | 2 |
+| `MemoPersistOptions` | type | `{ store, namespace, value, failure? }` second tier | beta (⚑ D-23, D-24) | 0 | S-cache-20 | 5 |
 | `StoredEntry` | type | What `memo` writes: `{ ok, value \| error, expiresAt }` | beta | 0 | S-cache-20 | 5 |
 | `StandardSchemaLike` | type | Structural Standard Schema v1 validator used by the store | beta | 0 | S-cache-20 | 5 |
 | `BatchLoader` | type | `(keys, signal, ctx) => Promise<BatchResult<V, E>>` | stable (`ctx` ⚑ Q-API-cache-10) | 2 (C11:132, C11:147) | S-cache-15, S-cache-17 | 4 |
@@ -5009,9 +5009,9 @@ import type { Clock, Op, Result, RunOptions } from "./core.js";
  *   (⚑ Q-B-misc01-05: generic value type; `memo` writes JSON-compatible values only).
  */
 export interface KeyValueStore<V = unknown> {
-  get(key: string): V | undefined | PromiseLike<V | undefined>;
-  set(key: string, value: V, ttl?: number): unknown;
-  delete(key: string): unknown;
+  readonly get: (key: string) => V | undefined | PromiseLike<V | undefined>;
+  readonly set: (key: string, value: V, ttl?: number) => unknown;
+  readonly delete: (key: string) => unknown;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -5032,8 +5032,11 @@ export interface StandardSchemaLike<Out> {
   readonly "~standard": {
     readonly version: 1;
     readonly vendor: string;
-    readonly validate: (value: unknown) => unknown;
-    readonly types?: { readonly input: unknown; readonly output: Out };
+    readonly validate: (value: unknown) =>
+      | { readonly value: Out; readonly issues?: undefined }
+      | { readonly issues: readonly unknown[] }
+      | Promise<{ readonly value: Out; readonly issues?: undefined } | { readonly issues: readonly unknown[] }>;
+    readonly types?: { readonly input: unknown; readonly output: Out } | undefined;
   };
 }
 
@@ -5049,8 +5052,8 @@ export type StoredEntry =
  * Persistent second tier of a memo. Beta until D-24 settles the wire form of failures
  * (⚑ D-23 / Q-C11-03; object form with `namespace` and validators: ⚑ Q-B-misc01-04, Q-B-misc01-06, Q-API-cache-04).
  */
-export interface MemoStore<A, E> {
-  readonly kv: KeyValueStore<StoredEntry>;
+export interface MemoPersistOptions<A, E> {
+  readonly store: KeyValueStore<StoredEntry>;
   /** Store key is `JSON.stringify([namespace, typeof key, String(key)])`: two memos never alias. */
   readonly namespace: string;
   /** Checks a stored value on read; a value that does not pass is a miss and is overwritten. */
@@ -5077,7 +5080,7 @@ export interface MemoOptions<Args extends readonly unknown[], A, E, K extends Me
   /** The clock that dates entries and checks their expiry. Default: the real clock (⚑ Q-API-cache-06). */
   readonly clock?: Clock;
   /** Beta. Second tier in a `KeyValueStore` (⚑ D-23). */
-  readonly store?: MemoStore<A, E>;
+  readonly persist?: MemoPersistOptions<A, E>;
 }
 
 /** Arguments of a handle method that takes a key, optional when the key can be `undefined`. */
@@ -5188,7 +5191,7 @@ export declare function batch<K, V, E = never>(loader: BatchLoader<K, V, E>, opt
 - A non-primitive first argument needs a `key` option, and `key` must return a primitive (`MemoKey`).
 - The store's `value` validator must produce the op's value type (options use `NoInfer`, so the validator cannot widen `A`).
 - A `batch` loader returns `Result`s, not bare values.
-- `Map<string, StoredEntry>` and a Keyv-shaped object both satisfy `Kv<StoredEntry>` (positive fixtures).
+- `Map<string, StoredEntry>` and a Keyv-shaped object both satisfy `KeyValueStore<StoredEntry>` (positive fixtures).
 
 ## 4. Semantics
 
@@ -5233,8 +5236,8 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it. A B-id
 
 ### Persistent tier (beta, ⚑ D-23)
 
-- **S-cache-20** With `store: { kv, namespace, value, failure? }` a miss in memory reads the store before loading. The store key is `JSON.stringify([namespace, typeof key, String(key)])`, so two memos never alias whatever their names contain (⚑ Q-B-misc01-04). A stored entry is used only if it is not past its `expiresAt` and passes `value` (or `failure`) validation; otherwise it is a miss and is overwritten by the next load (⚑ Q-B-misc01-06). After a load, the outcome is written as a `StoredEntry` (`{ kind: 'ok', value, expiresAt }` or `{ kind: 'failure', error, expiresAt }`, the same `kind` field as `Result`, DL-62), with `ttl` passed to `kv.set` as a hint; typed failures are written only when a `failure` validator is given (wire form `{ name, ...fields }` via `toJSON`, ⚑ D-24); defects and aborts are never written. A second memo over the same store and namespace reads the entry without loading. `invalidate` deletes the store key; `clear()` does not touch the store (no listing in `Kv`; store entries expire) (⚑ Q-B-misc01-04). A store read that throws is a miss and a store write that throws is ignored (⚑ Q-API-cache-09). Stale-while-revalidate is not part of this spec (⚑ Q-API-cache-07). B-ids: B-PersistedCache-misc01-01, B-PersistedCache-misc01-02, B-Persistence-misc01-01 (re-based), B-Request-coreother04-18, B-Cache-coreconc01-25.
-- **S-cache-21** `Kv` contract (shared check for any implementation): `get` of a missing key gives `undefined`; `set` then `get` returns the stored value; a second `set` replaces it; `delete` makes the next `get` `undefined`; deleting a missing key is not an error; values come back unchanged (strings are never decoded, bytes stay bytes when the store holds bytes) (⚑ D-23 / Q-C25-01, Q-B-misc01-05). A `Map` satisfies it as it stands. B-ids: B-KeyValueStore-misc01-01, B-KeyValueStore-misc01-02.
+- **S-cache-20** With `persist: { store, namespace, value, failure? }` a miss in memory reads the store before loading. A caller that aborts while the store is read or written settles `aborted` at once (S-cache-08); the store call is not cancelled, and a finished load stays in memory. The store key is `JSON.stringify([namespace, typeof key, String(key)])`, so two memos never alias whatever their names contain (⚑ Q-B-misc01-04). A stored entry is used only if it is not past its `expiresAt` and passes `value` (or `failure`) validation; otherwise it is a miss and is overwritten by the next load (⚑ Q-B-misc01-06). After a load, the outcome is written as a `StoredEntry` (`{ kind: 'ok', value, expiresAt }` or `{ kind: 'failure', error, expiresAt }`, the same `kind` field as `Result`, DL-62), with `ttl` passed to `store.set` as a hint; typed failures are written only when a `failure` validator is given (wire form `{ name, ...fields }` via `toJSON`, ⚑ D-24); defects and aborts are never written. A second memo over the same store and namespace reads the entry without loading. `invalidate` deletes the store key; `clear()` does not touch the store (no listing in `KeyValueStore`; store entries expire) (⚑ Q-B-misc01-04). A store read that throws is a miss and a store write that throws is ignored (⚑ Q-API-cache-09). Stale-while-revalidate is not part of this spec (⚑ Q-API-cache-07). B-ids: B-PersistedCache-misc01-01, B-PersistedCache-misc01-02, B-Persistence-misc01-01 (re-based), B-Request-coreother04-18, B-Cache-coreconc01-25.
+- **S-cache-21** `KeyValueStore` contract (shared check for any implementation): `get` of a missing key gives `undefined`; `set` then `get` returns the stored value; a second `set` replaces it; `delete` makes the next `get` `undefined`; deleting a missing key is not an error; values come back unchanged (strings are never decoded, bytes stay bytes when the store holds bytes) (⚑ D-23 / Q-C25-01, Q-B-misc01-05). A `Map` satisfies it as it stands. B-ids: B-KeyValueStore-misc01-01, B-KeyValueStore-misc01-02.
 
 ### Not covered (why)
 
@@ -5358,14 +5361,14 @@ export const makeTracedLoader = (deps: { db: Db }) =>
   batch<string, User, NotFound | DbError>((ids, signal, ctx) => run(withSpan("users.batch", loadManyOp(ids)), deps, { ...ctx, signal }));
 ```
 
-### 6.5 Beta: a `Kv` second tier
+### 6.5 Beta: a `KeyValueStore` second tier
 
 ```ts
 // 5. Beta: a shared second tier behind the in-process memo (⚑ D-23). Any KeyValueStore works: a Map in tests, Keyv in production.
-export const makeProfileCache = (kv: KeyValueStore<StoredEntry>) =>
+export const makeProfileCache = (store: KeyValueStore<StoredEntry>) =>
   memo(loadUser, {
     ttl: (r) => (r.kind === "ok" ? 600_000 : 0),
-    store: { kv, namespace: "profiles/v1", value: User },
+    persist: { store, namespace: "profiles/v1", value: User },
   });
 export const inTests = makeProfileCache(new Map<string, StoredEntry>());
 ```
@@ -5395,7 +5398,7 @@ Generated from `ledger/conv-*.jsonl`: every row with disposition `core`, `packag
 | `batch` | 39 |
 | `memo` | 19 |
 | `Memoised` | 9 |
-| `Kv` | 5 |
+| `KeyValueStore` | 5 |
 | `BatchResult` | 4 |
 | `BatchLoader` | 2 |
 | `MemoOptions` | 1 |
@@ -5465,12 +5468,12 @@ Generated from `ledger/conv-*.jsonl`: every row with disposition `core`, `packag
 | C09:754 | `effect/index#Request` | package | `batch` |  |
 | C09:755 | `effect/index#RequestResolver` | package | `batch` |  |
 | C09:769 | `effect/index#ScopedCache` | package | `memo` |  |
-| C25:46 | `effect/persistence/KeyValueStore#KeyValueStoreError` | core | `Kv` |  |
-| C25:55 | `effect/persistence/KeyValueStore#SchemaStore` | package | `Kv` |  |
-| C25:56 | `effect/persistence/KeyValueStore#toSchemaStore` | package | `Kv` |  |
+| C25:46 | `effect/persistence/KeyValueStore#KeyValueStoreError` | core | `KeyValueStore` |  |
+| C25:55 | `effect/persistence/KeyValueStore#SchemaStore` | package | `KeyValueStore` |  |
+| C25:56 | `effect/persistence/KeyValueStore#toSchemaStore` | package | `KeyValueStore` |  |
 | C25:69 | `effect/persistence/Persistable#TimeToLiveFn` | package | `MemoOptions`, `memo` |  |
-| C25:73 | `effect/persistence/Persistable#deserializeExit` | package | `Kv` |  |
-| C25:99 | `effect/persistence/Persistence#PersistenceStore` | package | `Kv` |  |
+| C25:73 | `effect/persistence/Persistable#deserializeExit` | package | `KeyValueStore` |  |
+| C25:99 | `effect/persistence/Persistence#PersistenceStore` | package | `KeyValueStore` |  |
 | C29:64 | `effect/sql/SqlModel#makeResolvers` | package | `batch` |  |
 | C29:65 | `effect/sql/SqlResolver` | package | `batch` |  |
 | C29:69 | `effect/sql/SqlResolver#ordered` | package | `batch` |  |
@@ -5496,7 +5499,7 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 
 | D-id | Questions | Used as | If decided otherwise |
 |---|---|---|---|
-| D-23 | Q-C08-09, Q-P01-03, Q-C11-03, Q-C25-01 | Handle gains `has` and `size`, no iteration; type-only `Kv`; beta `store` | Option b removes `has`, `size`, `Kv`, `MemoStore`, `StoredEntry`, `StandardSchemaLike` and S-cache-20/-21; option c adds `keys()`/`entries()` and makes `store` stable |
+| D-23 | Q-C08-09, Q-P01-03, Q-C11-03, Q-C25-01 | Handle gains `has` and `size`, no iteration; type-only `KeyValueStore`; beta `persist` | Option b removes `has`, `size`, `KeyValueStore`, `MemoPersistOptions`, `StoredEntry`, `StandardSchemaLike` and S-cache-20/-21; option c adds `keys()`/`entries()` and makes `persist` stable |
 | D-49 | Q-C11-02, Q-C20-02, Q-B-coreconc01-01..03 | Plain loader `(keys, signal, ctx?)` (`ctx`: ⚑ Q-API-cache-10); ref-counted shared signal for `memo` and `batch`; synchronous `peek`; defects never cached | Option b runs the loader as an op with the first caller's deps and signal (S-cache-16/-17 change); option c adds `groupBy` |
 | D-24 | Q-C11-09 | Stored failures use the `{ name, ...fields }` wire form and need a validator | Schema-backed `NamedError` would let the store revive class instances |
 | D-40 | Q-B-coreconc03-12 | Shared loaders close over construction-time deps | Per-call deps for `batch` |
@@ -5514,13 +5517,13 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 | Q-API-cache-01 | May a batch loader return the wrapped form `Result<Result<V, E>[], E>` as well as a plain array? | Yes: `run(loadOp(keys), deps, { signal })` then works as a loader without glue (since DL-27 `run` resolves to a `Result`, which `BatchResult` accepts as a third form: `failure` is the whole-batch failure, `defect` ends every waiting call with that defect), and a whole-batch typed failure has a spelling | Array only: op loaders need a three-line wrapper; whole-batch failure is `keys.map(() => err(e))` |
 | Q-API-cache-02 | Single-op spelling: `memo(() => op)` (one call shape) or an overload `memo(op, options)`? | `memo(() => op)`: an op and a factory are both functions and cannot be told apart at run time | An overload needs a marker option; 6 ledger rows and 2 behaviour statements keep their spelling |
 | Q-API-cache-03 | Defaults: `inFlight: 'share'`, `capacity: 1_000` | Yes | `inFlight: 'separate'` makes stampedes the default; unbounded capacity makes leaks the default |
-| Q-API-cache-04 | D-23 says `store: Kv`; the behaviour batch needs a namespace and validators. Object form `store: { kv, namespace, value, failure? }`? | Yes (beta) | `store: kv` plus separate `namespace` / `schema` options |
+| Q-API-cache-04 | D-23 says `store: Kv`; the behaviour batch needs a namespace and validators. Object form `persist: { store, namespace, value, failure? }`? | Yes (beta; owner answer Q287 B) | `store: kv` plus separate `namespace` / `schema` options |
 | Q-API-cache-05 | D-49 says shared loaders close over their deps. Should `memo` also drop `R` (memoised ops take no deps)? | No: `memo` wraps ops and keeps `R`; the load uses the starting caller's deps; built inside `wire` it has `R = {}` anyway | Yes: `memo` requires `Op<A, E, {}>`; B-Cache-coreconc01-23 re-bases |
 | Q-API-cache-06 | Which clock dates entries: the memo's own `clock` option, or the clock of the run that stored the entry? | The memo's option: entries outlive runs, and `set` has no run | The storing run's clock; `set` and `peek` would need a context |
 | Q-API-cache-07 | Stale-while-revalidate with the store (Q-B-coreother04-05)? | Not in 1.0: the background refresh is detached work (⚑ D-05) and needs an owner | Add `staleWhileRevalidate` with the refresh spawned on `deps.background` |
 | Q-API-cache-08 | A plain loader that rejects because of its own internal abort (for example `AbortSignal.timeout` inside): defect or `aborted`? | Defect, unless the shared signal aborted: only the library's own signal means "cancelled" | Classify `AbortError` / `TimeoutError` rejections as aborted |
 | Q-API-schedule-04 (shared with the schedule spec) | Export budget for S2 packages (QG-01 budgets core only) | 12 runtime exports per package; type-only exports do not count | — |
-| Q-API-cache-09 | Store failures (`kv.get` / `kv.set` throw): miss and ignore, or a typed failure? | Miss on read, ignored on write; the in-memory tier keeps working | A `StoreFailed` tag added to every memo with a store |
+| Q-API-cache-09 | Store failures (`store.get` / `store.set` throw): miss and ignore, or a typed failure? | Miss on read, ignored on write; the in-memory tier keeps working | A `StoreFailed` tag added to every memo with a store |
 | Q-API-cache-10 (new, consistency pass) | How does a batch loader reach the caller's span (and clock, random source)? It receives only keys and a shared signal, so `run(withSpan(…), deps, { signal })` inside it starts a fresh context and its span is parented only through `context.active()` (none on runtimes without a context manager). | A third loader argument `ctx: LoaderContext` = the `RunOptions` of the call that opened the window, minus `signal` (`otelContext` included when `@better-effect/opentelemetry` is present); loaders written with two parameters still fit. | No context: loader spans are roots or follow the ambient context only (S-otel-11 caveat); or the context of the last caller (non-deterministic parent) |
 
 ### 8.3 Places where R5, conversion rows or finished batches disagree
@@ -5528,14 +5531,14 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 - C09:769 maps upstream `ScopedCache` to "`memo` with a dispose hook"; CONVENTIONS and C11:284 map it to `@better-effect/wire` `keyed`. This spec follows CONVENTIONS: `memo` has no dispose hook.
 - Q-B-coreother04-06 and Q-B-coreconc03-12 assumed "first caller's deps"; R5 D-49 and D-40 recommend "closes over deps". This spec follows R5 and lists the statements to re-base.
 - Batch loader spellings in the ledgers vary (op-shaped loaders in C11 and C20, plain values in C08:1245). §7 marks each row that needs re-spelling.
-- C25 assumed `Kv` with string values; D-23 and this spec make it generic in the value type.
+- C25 assumed `KeyValueStore` with string values; D-23 and this spec make it generic in the value type.
 
 ### 8.4 Needs from other packages (flags, no edits made)
 
 - `@better-effect/core`: none required. Uses `Clock`, `Op`, `Result` as exported today. A shared "real clock" value is internal to each package; if core exported one (for example `realClock`), `memo` would use it as the default of `clock`. Flag only, not needed.
 - `@better-effect/wire` (written in parallel by another agent; `wire.d.ts` read, not edited): `keyed` owns the ScopedCache rows; loaders are built inside `wire` factories (S-cache-17); a store-backed stale-while-revalidate would need the `background` scope (⚑ D-05). Referenced by name only.
 - `@better-effect/opentelemetry`: loader spans via `withSpan` (example 4), parented through the first caller's `otelContext` that `LoaderContext` carries (⚑ Q-API-cache-10); parenting rows are in §4 "Out of package".
-- `@better-effect/test` (`test.d.ts`, read, not edited): `FakeClock` extends core `Clock`, so it can be passed as `memo`'s `clock` (⚑ D-53). The `Kv` shared check (S-cache-21) could ship there as a helper (open, with D-53).
+- `@better-effect/test` (`test.d.ts`, read, not edited): `FakeClock` extends core `Clock`, so it can be passed as `memo`'s `clock` (⚑ D-53). The `KeyValueStore` shared check (S-cache-21) could ship there as a helper (open, with D-53).
 
 ## 9. Best practices and caveats (to discuss)
 
@@ -9791,8 +9794,9 @@ export type RetryOptions<A, E> = Spacing<E, A> & {
    * Number of extra tries after the first run, so at most `times + 1` runs (DL-33: decided,
    * like Effect; was ⚑ D-52 / Q-B-coreconc01-08).
    * Default 3 (⚑ Q-API-schedule-01: the number is proposed, not decided). A non-negative safe
-   * integer; anything else (including `Infinity`) throws `RangeError` when `retry(…)` is
-   * called: every retry is bounded (CC-06).
+   * integer or `Infinity`; anything else throws `RangeError` when `retry(…)` is called.
+   * `Infinity` is for migrated code (DL-463): `no-unbounded-retry` reports it outside
+   * `@deprecated` code (CC-06).
    */
   readonly times?: number;
   /** Failures that may be retried. A predicate that throws or rejects is a defect. */
@@ -10053,7 +10057,7 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it. A B-id
 
 ### Counting runs
 
-- **S-schedule-01** `retry(op, { times })` runs `op` at most `times + 1` times: `times` counts extra tries after the first run (decided, DL-33, like Effect; was ⚑ D-52 / Q-B-coreconc01-08). It stops early at the first run that is not retryable (success, non-retryable failure, defect, abort). `times` defaults to 3 (the number is ⚑ Q-API-schedule-01, not decided); it must be a non-negative safe integer, otherwise `retry(…)` throws `RangeError` when called (misuse is a defect, DL-27; like ⚑ D-48 / Q-B-coreconc03-01). `Infinity` is refused: CC-06 says every retry is bounded. When both `times` and a stopping policy (for example `maxElapsed`) are present, whichever is exhausted first stops the loop. B-ids: B-Effect-coreconc01-39, B-Effect-coreconc01-41, B-Schedule-coreconc03-04, B-Schedule-coreconc03-06.
+- **S-schedule-01** `retry(op, { times })` runs `op` at most `times + 1` times: `times` counts extra tries after the first run (decided, DL-33, like Effect; was ⚑ D-52 / Q-B-coreconc01-08). It stops early at the first run that is not retryable (success, non-retryable failure, defect, abort). `times` defaults to 3 (the number is ⚑ Q-API-schedule-01, not decided); it must be a non-negative safe integer or `Infinity`, otherwise `retry(…)` throws `RangeError` when called (misuse is a defect, DL-27; like ⚑ D-48 / Q-B-coreconc03-01). `Infinity` is accepted since DL-463: the migration of an Effect retry with no count writes it, and `no-unbounded-retry` reports it outside `@deprecated` code (CC-06). When both `times` and a stopping policy (for example `maxElapsed`) are present, whichever is exhausted first stops the loop. B-ids: B-Effect-coreconc01-39, B-Effect-coreconc01-41, B-Schedule-coreconc03-04, B-Schedule-coreconc03-06.
 - **S-schedule-02** `repeat(op, { times })` runs `op` at most `times + 1` times (one run plus `times` repeats); `times: 1` means two runs with no delay unless one is given. `times` defaults to `Infinity` for `repeat` only (⚑ D-52 / Q-U-P02-41): the loop then ends by `until`, the policy, a failure or the signal. B-ids: B-Effect-coreconc01-34, B-Schedule-coreconc03-05, B-Resource-coreother04-05.
 
 ### Policies
@@ -10162,7 +10166,7 @@ These statements were written for another answer than the one used here. The beh
 
 | Defect | When |
 |---|---|
-| `RangeError` | At construction: `times` not a non-negative safe integer (or `Infinity` for `retry`); empty `fallback` steps; `exponential` with `base ≤ 0`, `factor < 1` or a non-number; `maxElapsed` with a negative or `NaN` limit. At run time: a policy returned a negative, `NaN` or infinite delay |
+| `RangeError` | At construction: `times` not a non-negative safe integer (`retry` also accepts `Infinity`); empty `fallback` steps; `exponential` with `base ≤ 0`, `factor < 1` or a non-number; `maxElapsed` with a negative or `NaN` limit. At run time: a policy returned a negative, `NaN` or infinite delay |
 | `TypeError` | At construction: `delay` and `policy` both given (only reachable from untyped code) |
 | The thrown value itself | A policy, `retryIf`, `retryOnError` or `until` threw or rejected; the op threw (passed through, never retried) |
 
@@ -10969,7 +10973,7 @@ These statements have another package or a recipe as their target, so that spec 
 | B-HttpApiBuilder-http02-01 | the oRPC recipes R-14 and R-06 (was `adapter-orpc`, DL-05), the Hono route recipe R-12 (was `adapter-hono`, DL-05) (⚑ D-54) | S-schema-06, S-schema-08 | partly | All issues, abort-early in the schema and strict objects hold; `slot: 'body'` as above (Q-API-schema-08). |
 | B-OpenApi-http03-{01, 03} | docs recipe for the oRPC recipes R-14 and R-06 (was `adapter-orpc`, DL-05) (⚑ D-33) | S-schema-20, S-schema-22, S-schema-23 | yes | Wire side by default; a validator without the interface fails loudly. They spell the function `jsonSchema` (R5 wording); this spec spells it `jsonSchema` (Q-API-schema-01). |
 | B-OpenApi-http03-02 | docs recipe for the oRPC recipes R-14 and R-06 (was `adapter-orpc`, DL-05) | none | n/a | Duplicate-route guard test over the generated document; no schema rule involved. |
-| B-KeyValueStore-misc01-03 | recipe (typed key-value wrapper; `Kv` port of `@better-effect/cache`, ⚑ D-23) | S-schema-05, S-schema-30 | yes | Write with `JSON.stringify`, read with `decode(schema)(JSON.parse(text))`; no encode direction (⚑ D-07). |
+| B-KeyValueStore-misc01-03 | recipe (typed key-value wrapper; `KeyValueStore` port of `@better-effect/cache`, ⚑ D-23) | S-schema-05, S-schema-30 | yes | Write with `JSON.stringify`, read with `decode(schema)(JSON.parse(text))`; no encode direction (⚑ D-07). |
 | B-AgUiSchema-ai01-01 | recipe (Q-C07-07), AI recipe docs | S-schema-05, S-schema-08 | yes | Lenient decoding is a looser schema (`z.looseObject`), not a `decode` option. |
 | B-Redacted-schema05-01; B-Redacted-schema06-{01, 02} | `@better-effect/config` (`redacted`, `reveal`, ⚑ D-50 / Q-C11-01) | S-schema-07, S-schema-19 | yes | B-Redacted-schema05-01 names `@better-effect/core redacted`; `redacted` is a config export (core.md §4 lists it the same way). The schema side: issues and messages never hold the raw value. |
 
@@ -11325,7 +11329,7 @@ Questions of the behaviour batches that R5 does not cover and that this spec ans
 |---|---|---|
 | `@better-effect/config` | `Issue`, `formatIssues`, `StandardSchema` | `ConfigError` issue shape (⚑ D-51) reuses `Issue`; `secret(schema)` (⚑ D-50) wraps a `StandardSchema` and must keep S-schema-07 |
 | `@better-effect/stream` | `Decoder<Out>` | A stage such as `map(decode(User), { use })` relies on the curried shape (⚑ user-owned D-10) |
-| `@better-effect/cache` | S-schema-31 wire rules | `memo` `store: Kv` (⚑ D-23) serialises values and failures as `{ name, ...fields }` (⚑ user-owned D-24) |
+| `@better-effect/cache` | S-schema-31 wire rules | `memo` `store: KeyValueStore` (⚑ D-23) serialises values and failures as `{ name, ...fields }` (⚑ user-owned D-24) |
 | `@better-effect/schedule` | `ParseError` | Nothing to retry: a `ParseError` is deterministic; `retry` options should not list it (docs note) |
 | `@better-effect/sync`, `@better-effect/wire` | — | None |
 | `@better-effect/core` | `Op`, `NamedErrorConstructor`, `NamedError` rules, `run` → `Result` with four kinds (DL-27) | Core's examples now import this `schema.d.ts` itself (the stub `stubs/be-schema.d.ts` was removed in the consistency pass, 29 Nov) |
@@ -13994,7 +13998,7 @@ Batch questions used that R5 does not cover:
 - BP-02 Start the run, then move the clock, then await the run. Source type: platform semantics (a run that sleeps never settles until moved). `await run(…)` before `advance` hangs until the runner's timeout; the docs must show the three-step order (§6 example 1).
 - BP-03 Timers outside the run are real. Source type: S-test-11. A library that calls `setTimeout` itself (an HTTP client's own timeout) is not controlled by `fakeClock`; pass the op's signal instead, or use the runner's fake timers for that library alone. Mixing both in one test is a smell. Question: should `@better-effect/lint` flag `setTimeout` inside op bodies (⚑ D-37)?
 - BP-04 Macrotask yields are not awaited. Source type: behaviour spec (B-TestClock-coreconc05-15/-16 open) and Q-API-test-02. Code that yields with `setTimeout(0)` after waking may not have finished when `advance` resolves; tests should await the run, not the clock, for final assertions.
-- BP-05 Fakes are plain objects. Source type: G1 parity row "Testing" and CONVENTIONS. `fakeDeps` adds only the loud failure; prefer writing a small in-memory port (a `Map`-backed `Kv`, an array-backed logger) over spies when behaviour matters.
+- BP-05 Fakes are plain objects. Source type: G1 parity row "Testing" and CONVENTIONS. `fakeDeps` adds only the loud failure; prefer writing a small in-memory port (a `Map`-backed `KeyValueStore`, an array-backed logger) over spies when behaviour matters.
 - BP-06 Await the run in tests that pass the test signal. Source type: behaviour spec (B-runInTest-misc02-01) and runner behaviour (vitest does not wait for a timed-out test body). Otherwise cleanup of a cancelled op can overlap the next test.
 - BP-07 Property tests need generators. Source type: behaviour spec B-misc-02 caveat and C28. Standard Schema validators cannot produce values; use `fast-check` 4.11.0 (MIT, verified with `npm view`) arbitraries or `@fast-check/vitest` 0.6.0 (MIT).
 - BP-08 Seeded sequences in snapshots. Source type: Q-API-test-03. Literal expected values tie tests to the algorithm; comparing two runs with each other does not. Question: which style should the docs show?

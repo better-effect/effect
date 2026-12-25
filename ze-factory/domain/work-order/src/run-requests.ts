@@ -5,6 +5,7 @@ import type { StateError } from '@better-effect/zf-model';
 import { askedOf, input } from './request-kinds.ts';
 import type { Gathered, InputRequest, RequestContext, RequestRun } from './request-kinds.ts';
 import { namedPatch, PATCH_APPLIED } from './plan-proof.ts';
+import { requestStepsOf } from './prepare-steps.ts';
 import { forgetPatchedBuild, giveUpScratch } from './patched-target.ts';
 import { namesOfRound, runTargetProblems, runTestsProblems, targetLogName } from './run-rules.ts';
 import { runTreeOf } from './run-tree.ts';
@@ -53,7 +54,8 @@ function unpatchedTree(
     const undone = await ctx.use(attemptGit(context.git.applyPatch(path, patch, true, 'nowarn')));
     if (!undone.ok) await ctx.use(giveUpScratch(context, runDir, path));
     else if (request.kind === 'run-target') {
-      await ctx.use(forgetPatchedBuild(context, runDir, path));
+      const named = context.orderSpeed?.requestSteps === undefined ? undefined : patch;
+      await ctx.use(forgetPatchedBuild(context, runDir, path, named));
     }
   });
 }
@@ -157,13 +159,14 @@ function gatherOne(
     const problems =
       request.kind === 'run-tests' ? runTestsProblems(request) : runTargetProblems(request);
     if (problems.length > 0) return refused(request, name, problems.join(' '));
+    const steps = requestStepsOf(context.orderSpeed, request);
     const tree = await ctx.use(
       runTreeOf(
         context,
         run,
         request.kind === 'run-tests'
-          ? { at: request.at, base: request.base, patch: request.patch }
-          : { at: undefined, base: request.base, patch: request.patch, builds: true },
+          ? { at: request.at, base: request.base, patch: request.patch, steps }
+          : { at: undefined, base: request.base, patch: request.patch, builds: true, steps },
       ),
     );
     if (tree.kind === 'stopped') return { files: [], failed: [], stopped: true };
