@@ -116,7 +116,7 @@ describe('check --fix: type assertions on JSON.parse', () => {
     });
   }
 
-  it('[CFJ-03] names each independent JSON.parse assertion in the file', async () => {
+  it('[CFJ-03] names each of two independent JSON.parse assertions and leaves the file unchanged', async () => {
     const original = sourceOf([
       'const chained = JSON.parse(text) as unknown as Foo;',
       'const separate = JSON.parse(text) as Foo;',
