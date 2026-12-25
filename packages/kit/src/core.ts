@@ -69,6 +69,7 @@ export type {
   Idempotent,
   Intersect,
   MainArgs,
+  MainContext,
   MainOptions,
   MainSignal,
   MemberOf,

@@ -61,6 +61,10 @@ function lenient(convert: Convert, target: string): unknown {
   return read.kind === 'ok' ? read.value : {};
 }
 
+/**
+ * Gives the JSON Schema document of the input side of a schema.
+ * @see https://better-effect.dev/api/schema/jsonSchema
+ */
 export function jsonSchema(
   schema: StandardJSONSchema,
   options: JSONSchemaOptions = {},
