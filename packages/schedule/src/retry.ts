@@ -35,7 +35,7 @@ interface RetryBase<A, E> {
 }
 
 /**
- * The options of `retry`: which results it retries, how many times, and how long it waits between runs.
+ * The options of `retry`: how often it runs the op again, how long it waits and which results count.
  * @see https://better-effect.dev/api/schedule/RetryOptions
  */
 export type RetryOptions<A, E> = RetryBase<A, E> &
@@ -51,7 +51,7 @@ export type RetryOptions<A, E> = RetryBase<A, E> &
   );
 
 /**
- * The compile-time check of `retry`: an op that can fail with `TimeoutLimitError` must be marked with `idempotent`.
+ * The type check of `retry` that asks for `idempotent` when the op can end with a `TimeoutLimitError`.
  * @see https://better-effect.dev/api/schedule/RetrySafe
  */
 export type RetrySafe<O> = 0 extends 1 & ErrorOf<O>
@@ -80,7 +80,7 @@ function holdsFields(value: unknown): value is object {
 }
 
 /**
- * Reads the wait in milliseconds from the failure's own `retryAfter` field; gives `undefined` unless it is a finite number of 0 or more.
+ * Reads the wait in milliseconds from the `retryAfter` field of a failure, or gives `undefined` when there is no usable one.
  * @see https://better-effect.dev/api/schedule/DEFAULT_RETRY_AFTER
  */
 export const DEFAULT_RETRY_AFTER = (failure: unknown): number | undefined => {
@@ -141,6 +141,10 @@ function waitOf<A, E>(
   return Math.ceil(Math.max(planned, asked));
 }
 
+function isTimes(value: unknown): value is number {
+  return value === Number.POSITIVE_INFINITY || isNonNegativeSafeInteger(value);
+}
+
 async function wantsAgain<A, E>(
   result: Retriable<A, E>,
   { retryIf, retryOnError }: Wants<A, E>,
@@ -149,12 +153,8 @@ async function wantsAgain<A, E>(
   return wanted(retryOnError, result.error);
 }
 
-function isTimes(value: unknown): value is number {
-  return value === Number.POSITIVE_INFINITY || isNonNegativeSafeInteger(value);
-}
-
 /**
- * `times: Infinity` is for migrated retries; `no-unbounded-retry` reports new uses outside deprecated code.
+ * Runs an op again after a failure, or after a value that `retryIf` picks, until a result is good or the options say stop.
  * @see https://better-effect.dev/api/schedule/retry
  */
 export function retry<O extends AnyOp>(
