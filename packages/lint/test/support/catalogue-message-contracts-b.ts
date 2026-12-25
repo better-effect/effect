@@ -110,6 +110,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       'A thrown `Error` marks a branch that cannot happen',
       'Call `return unreachable(...)` to end it as a defect on purpose',
     ],
+    panicInOp: [
+      'A `panic` of a failure that the op declares ends the run as a defect, so `recover` and `retryOnError` never see it',
+      'Return it with `return ctx.fail(new X(...))`',
+    ],
   },
   'no-throwing-parse': {
     throwingParse: [
