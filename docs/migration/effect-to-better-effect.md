@@ -1142,6 +1142,8 @@ The flat configs apply it to `.ts` files. ESLint needs the typescript-eslint plu
 
 Exported functions declare their return type, so op types stay visible. Severity: warn. Fix: Write the return type after the parameter list of this exported function, as in `function f(): T`.
 
+With type information, `check --fix` writes the return type when all of these hold. The file is a TypeScript file. The type is made of primitives, literals, unions, arrays, tuples, type parameters and named types. Each name means the same type inside and outside the function. The function has no inferred type predicate. The type text has at most 80 characters. Write every other return type yourself: give an object type a named interface.
+
 ### rule-explicit-scope-exit
 
 Scope exits are explicit after migration (DV-05). Severity: error. Fix: Pass `scope(fn, { onExit: 'abort' })`, which aborts the children still running, then waits for them.

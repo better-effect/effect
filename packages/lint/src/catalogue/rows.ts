@@ -46,7 +46,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       goal: 'Exported functions declare their return type, so op types stay visible',
       severity: 'warn',
       needs: 'syntax',
-      fix: 'suggestion',
+      fix: 'fix',
       letter: 'S',
       status: 'built',
       docRow: 'REPLAN-tooling §3.3',
