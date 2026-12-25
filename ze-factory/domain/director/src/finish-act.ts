@@ -30,6 +30,7 @@ import type { Held, Step } from './finish-common.ts';
 import { cleanBefore, dirtyHandoff } from './finish-clean.ts';
 import { disputePatch } from './finish-dispute-patch.ts';
 import { gates } from './finish-gate-stage.ts';
+import { settledFault } from './finish-infra.ts';
 import { releaseClaim } from './finish-release.ts';
 import { capEnding, capReached, resultRules } from './finish-rules.ts';
 import { GO } from './finish-stage.ts';
@@ -375,7 +376,9 @@ export function act(input: ActInput): Op<Step, StateError> {
         { ...a, notes: [...notes], ...(push === undefined ? {} : { push }) },
         held,
       );
-      const step = await ctx.use(timedBy(a.d.meterOf?.(a.r.slot), `finish:${name}`, work));
+      const raw = await ctx.use(timedBy(a.d.meterOf?.(a.r.slot), `finish:${name}`, work));
+      const seen = a.d.hostWatch?.take();
+      const step = await ctx.use(settledFault(a, { stage: name, step: raw, seen }));
       if (step.kind === 'ending')
         return { kind: 'ending', ending: withResultTrace(a, step.ending) };
       if (step.kind !== 'go') return step;

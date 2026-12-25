@@ -1,17 +1,8 @@
 import type { DirectorConfig } from '@better-effect/zf-model';
+import { pagesOf } from './reload-kinds.ts';
 
 export function watchedPaths(config: DirectorConfig): readonly string[] {
-  return [
-    ...config.selfPaths,
-    config.limitsFile,
-    config.markersFile,
-    ...config.transitionFiles,
-    ...config.routeFiles,
-    config.modelsFile,
-    config.repositoryFile,
-    config.inputsBeforeExecutionFile,
-    config.roundNumberFile,
-  ];
+  return [...config.selfPaths, ...pagesOf(config), config.modelsFile, config.repositoryFile];
 }
 
 const IGNORED_PARTS: readonly string[] = Object.freeze(['/docs/', '/test/']);
