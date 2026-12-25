@@ -23,7 +23,7 @@ import type { LaunchDeps, SessionDeps } from '@better-effect/zf-sessions';
 import { detachedOf, runExecOf } from './loop-jobs.ts';
 import type { WiringContext } from './loop-context.ts';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
-import { homeOf, withWait } from '@better-effect/zf-model';
+import { DEFAULT_CLAIM_WALK, homeOf, privateFolderOf, withWait } from '@better-effect/zf-model';
 import { timed } from './finish-common.ts';
 import { graceOf } from './wiring-grace.ts';
 import { orderConfigOf, orderTimesOf } from './wiring-order-tuning.ts';
@@ -127,6 +127,7 @@ export function claimPortsOf(c: WiringContext): ClaimPorts {
     retry: c.knowledge.limits.retry,
     leaseMs: c.knowledge.limits.lease,
     waitOf: tuningOf(c).waitOf,
+    login: c.plan.login,
   };
 }
 
@@ -192,6 +193,8 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
     ...(c.plan.flags.states === undefined ? {} : { states: c.plan.flags.states }),
     slotStates: (slot) => lineStates.get(slot),
     noDecision: c.plan.config.decide.excludedModels,
+    ...(c.plan.config.flow === undefined ? {} : { flow: c.plan.config.flow }),
+    freshReads: c.plan.config.claimWalk?.freshReads ?? DEFAULT_CLAIM_WALK.freshReads,
     memory: candidates,
     startFinding: {
       at: () => c.memory.startCheckFailedAt,
@@ -278,6 +281,10 @@ function waitNoted(c: WiringContext, slot: string): (waitMs: number) => Op<void,
     );
 }
 
+export function privateDirOf(c: WiringContext, runID: string): string {
+  return privateFolderOf(homeOf(c.deps.env, c.deps.host.userHome), runID);
+}
+
 export function prepareContextOf(
   c: WiringContext,
   input: {
@@ -332,6 +339,7 @@ export function prepareContextOf(
     ...graceOf(c),
     ...orderTimesOf(c),
     ...orderConfigOf(c),
+    privateDir: privateDirOf(c, input.claimed.runId),
     record: patchOf(c, input.claimed.slot),
     ...(adopt === undefined ? {} : { adopt }),
   };
@@ -341,7 +349,7 @@ function requestExecOf(c: WiringContext, slot: string): Exec {
   const queued = queuedExec(
     c.heavy,
     {
-      kind: 'prepare',
+      kind: 'request',
       slot,
       issue: recordOf(c, slot)?.run?.issue ?? 0,
       cancelled: () => false,
@@ -357,6 +365,7 @@ export function requestContextOf(
   slot: string,
   signal: RequestContext['signal'],
 ): RequestContext {
+  const run = recordOf(c, slot)?.run;
   return {
     tracker: c.tracker,
     git: c.git,
@@ -374,6 +383,7 @@ export function requestContextOf(
     rows: c.knowledge.transitions,
     signal,
     now: () => c.deps.clock.now(),
+    ...(run === null || run === undefined ? {} : { privateDir: privateDirOf(c, run.runId) }),
     record: patchOf(c, slot),
     ...orderTimesOf(c),
     ...orderConfigOf(c),

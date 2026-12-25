@@ -28,12 +28,15 @@ export function runExecOf(
   input: { readonly jobs: HeavyJobs | undefined; readonly run: HeavyJobRun },
 ): Exec {
   const { jobs, run } = input;
-  if (jobs === undefined || owner.kind === 'check') return queuedExec(queue, owner, exec);
+  const { kind } = owner;
+  if (jobs === undefined || (kind !== 'gate' && kind !== 'prepare')) {
+    return queuedExec(queue, owner, exec);
+  }
   const job: HeavyJobOwner = {
     runId: run.runId,
     runDir: run.runDir,
     slot: owner.slot,
-    kind: owner.kind,
+    kind,
   };
   const queued = queuedExec(queue, owner, jobs.execFor(job));
   return (asked) => {

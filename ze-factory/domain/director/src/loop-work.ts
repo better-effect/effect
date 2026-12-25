@@ -62,18 +62,18 @@ function needsTask(record: SlotRecord, memory: LoopMemory, now: number): boolean
   }
 }
 
-export function launchWork(context: LoopContext, memory: LoopMemory): void {
+export function launchSlot(context: LoopContext, memory: LoopMemory, record: SlotRecord): void {
   const now = context.deps.clock.now();
-  const holds = holdsOf(context.cell.get());
-  for (const record of context.cell.get().slots) {
-    if (!needsTask(record, memory, now)) continue;
-    const idle = record.phase === 'free' && record.session.state === 'not-started';
-    if (idle && vendorHeld(holds, record.harness)) continue;
-    if (record.phase === 'free' && record.session.state === 'not-started') {
-      memory.lastTry.set(record.slot, now);
-    }
-    memory.start(record.slot, slotTask(record, memory, context));
+  if (!needsTask(record, memory, now)) return;
+  if (record.phase === 'free' && record.session.state === 'not-started') {
+    if (vendorHeld(holdsOf(context.cell.get()), record.harness)) return;
+    memory.lastTry.set(record.slot, now);
   }
+  memory.start(record.slot, slotTask(record, memory, context));
+}
+
+export function launchWork(context: LoopContext, memory: LoopMemory): void {
+  for (const record of context.cell.get().slots) launchSlot(context, memory, record);
 }
 
 function resumedStep(context: LoopContext, memory: LoopMemory, names: readonly string[]): void {
@@ -153,6 +153,9 @@ export function launchClaim(context: LoopContext, memory: LoopMemory): void {
       if (result.kind === 'ok') claimedStep(context, memory, result.value, early);
       else claimFailed(context, memory, result);
       memory.claimTask = undefined;
+      if (!memory.freedInClaim) return;
+      memory.freedInClaim = false;
+      memory.wake.wake();
     }),
   );
 }

@@ -6,10 +6,18 @@ import type { ResultFile, StateError, WorkOrder } from '@better-effect/zf-model'
 import { repairedOnly, repairedPaths } from '@better-effect/zf-worktrees';
 import { STAGES, WORKFLOWS, isWorkflow, allowedTarget } from '@better-effect/tools-pick';
 import { EVIDENCE_EFFECTS } from '@better-effect/zf-work-order';
+import { dirtyHandoff } from './finish-clean.ts';
 import { GO } from './finish-stage.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
 import type { Held, Step } from './finish-common.ts';
-import { DIRTY_TEXT, REPAIRED_TEXT, editProposal, strayEdits } from './proposal-edit.ts';
+import {
+  DIRTY_TEXT,
+  REPAIRED_TEXT,
+  editProposal,
+  formattedHandoff,
+  strayEdits,
+} from './proposal-edit.ts';
+import { formatOthers, patchedPaths } from './proposal-format.ts';
 import {
   commitRecorded,
   headProblem,
@@ -19,10 +27,6 @@ import {
   unsafeSegment,
 } from './proposal-common.ts';
 import type { Change } from './proposal-common.ts';
-
-export function orderDigest(order: WorkOrder): string {
-  return createHash('sha256').update(JSON.stringify(order)).digest('hex');
-}
 
 function partProblem(part: string, seen: Set<string>): string | undefined {
   const lines = part.split('\n');
@@ -99,8 +103,6 @@ export const proposal: Stage = (a, held) =>
     if (a.r.from !== 'result') return GO;
     const { run } = held;
     const change = result.change;
-    const issue = reviewProblem(order, result);
-    if (issue !== undefined) return ctx.use(retry(a, held, issue));
     if (!order.workflow) return change ? stop('patch-without-workflow') : GO;
     const coding = codeStage(order.state);
     const work = run.worktree;
@@ -146,6 +148,7 @@ function checkRevision(a: ActInput, held: Held, path: string, base: string): Op<
     const slot = held.slot.slot;
     const change = result.change;
     const moving = () =>
+      !dirtyHandoff(result.effects) &&
       result.effects.some((e) => e.kind === 'push' || e.kind === 'swap-state-label');
     if (!change && !moving()) return inner.use(strayEdits(a, held, path));
     if (d.stopped(slot)) return stoppedByPerson();
@@ -180,11 +183,27 @@ function handoff(a: ActInput, held: Held, path: string, head: string): Op<Step, 
             'A proposed patch must pass director checks and include a push before handoff.',
           ),
         );
-      return GO;
+      const first = run.proposal === undefined && run.effectsDone === 0;
+      const pushing = result.effects.some((e) => e.kind === 'push');
+      return first && pushing ? inner.use(formattedHandoff(a, held, path)) : GO;
     }
 
     return inner.use(checkProposal(a, held, path, head, change));
   });
+}
+export function nextChangeProblem(
+  receipt: Held['run']['proposal'],
+  change: Pick<Change, 'base'>,
+  limit: number,
+): string | undefined {
+  if (receipt?.verified !== true) return undefined;
+  const { head, commits = 1 } = receipt;
+  const verified = `The director already verified ${head}.`;
+  if (commits >= limit)
+    return `${verified} One run holds at most ${String(limit)} commits. Restore the files that you changed after it, and send the handoff with the push effect.`;
+  return change.base === head
+    ? undefined
+    : `${verified} Send the handoff with the push effect. For one more commit, send \`change\` with this head as \`base\`.`;
 }
 function checkProposal(
   a: ActInput,
@@ -195,16 +214,8 @@ function checkProposal(
 ): Op<Step, StateError> {
   return op<{ errors: StateError }>('check-proposal')(async (inner) => {
     const { run } = held;
-    if (run.proposal?.verified === true)
-      return inner.use(
-        retry(
-          a,
-          held,
-          `The director already verified ${
-            run.proposal.head
-          }. Send the handoff with the push effect.`,
-        ),
-      );
+    const refusal = nextChangeProblem(run.proposal, change, a.d.rounds.inputRounds);
+    if (refusal !== undefined) return inner.use(retry(a, held, refusal));
     if (run.effectsDone !== 0 || run.gateRounds >= a.d.rounds.gateRounds)
       return stop('patch-round-limit');
     const { patch } = change;
@@ -260,9 +271,12 @@ function commitProposal(
       );
     const status = await inner.use(attempt(a.d.git.status(path)));
     if (status.kind !== 'ok') return stop('director-commit-failed');
-    const repaired = repairedPaths(status.value);
-    if (repaired.length > 0) {
-      const staged = await inner.use(attempt(a.d.git.stagePaths(path, repaired)));
+    const patched = patchedPaths(patch);
+    const others = await inner.use(formatOthers(a, held, { path, patched }));
+    if (others === undefined) return stop('director-commit-failed');
+    const extra = [...new Set([...repairedPaths(status.value), ...others])];
+    if (extra.length > 0) {
+      const staged = await inner.use(attempt(a.d.git.stagePaths(path, extra)));
       if (staged.kind !== 'ok') return stop('director-commit-failed');
     }
     return inner.use(commitRecorded(a, held, { path, head, change, digestOf: () => digest }));

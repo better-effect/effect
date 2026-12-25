@@ -165,9 +165,9 @@ describe('REST budget pacing: unit tests generated from this BDD description: Gi
       stderr: 'gh: API rate limit exceeded for user ID 1. (HTTP 403)',
     });
     expect(await outcome(rig, rig.port.issue(1))).toBe('rate-limited:none');
-    expect(await outcome(rig, rig.port.issue(1))).toBe('rate-limited:none');
+    expect(await outcome(rig, rig.port.issue(1))).toBe('rate-limited:paused');
     expect(rig.port.may === undefined ? 'none' : await outcome(rig, rig.port.may.issue(1))).toBe(
-      'rate-limited:none',
+      'rate-limited:paused',
     );
     expect(rig.spawned).toHaveLength(1);
   });
@@ -338,7 +338,7 @@ describe('the last calls of a budget: unit tests generated from this BDD descrip
     const low = { code: 0, stdout: `${head(40)}${ISSUE_JSON}`, stderr: '' };
     rig.answers.push(low, low, { code: 0, stdout: '', stderr: '' });
     expect(await outcome(rig, rig.port.issue(1))).toBe('ok');
-    expect(await outcome(rig, rig.port.issue(1))).toBe('rate-limited:none');
+    expect(await outcome(rig, rig.port.issue(1))).toBe('rate-limited:budget-low');
     expect(rig.spawned).toHaveLength(1);
     expect(await outcome(rig, first.issue(1))).toBe('ok');
     expect(await outcome(rig, rig.port.deleteRef('claim/red-1'))).toBe('ok');
