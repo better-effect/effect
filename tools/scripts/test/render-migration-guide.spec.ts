@@ -16,7 +16,7 @@ import type {
   GuideInput,
   GuideMappingEntry,
 } from '../render-migration-guide.ts';
-import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/results';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 
 function entry(

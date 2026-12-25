@@ -45,6 +45,7 @@ const STRICT_BOOLEAN_OPTIONS = {
   allowAny: false,
 };
 const PUBLIC_EXPORTS: PublicExports = { 'packages/kernel/src/a.ts': ['a'] };
+const PAGE_PATHS: readonly string[] = ['/api/kernel/a'];
 const TYPE_ASSERTION_RULE = `${TYPESCRIPT}/consistent-type-assertions`;
 const RETIRED_ASSERTION_EXPORTS: readonly string[] = [
   'TYPE_ASSERTION_RULE',
@@ -69,7 +70,11 @@ const AIRLOCK_MODULES: readonly string[] = [
   'packages/kernel/src/airlock-sync',
   'packages/core/src/index',
 ];
-const UNWRAP_MODULES: readonly string[] = ['packages/core/src/result', 'packages/core/src/index'];
+const UNWRAP_MODULES: readonly string[] = [
+  'packages/kernel/src/result',
+  'packages/kernel/src/index',
+  'packages/core/src/index',
+];
 const SCOPED_OPTIONS = { depth: 2 };
 const SCOPED_ROW: RepoRow = {
   id: SCOPED_RULE,
@@ -252,6 +257,37 @@ describe('[changed-lint-rules] the full rule set', () => {
       const plainRules = await rulesAt(CORE_FILE, given);
       expect(options(plainRules[`${OURS}/documented`])).toStrictEqual([border]);
     }
+  });
+
+  it('[CLR-14] pagePaths reaches only a rule whose schema declares it, next to publicExports, and an empty list adds no option', async () => {
+    const border = { allowDirs: BORDER_DIRS };
+    const ours = plugin({
+      linked: rule('allowDirs', 'publicExports', 'pagePaths'),
+      documented: rule('allowDirs', 'publicExports'),
+    });
+    const blocks: readonly ChangedBlock[] = [
+      {
+        rules: {
+          [`${OURS}/linked`]: ['error', border],
+          [`${OURS}/documented`]: ['error', border],
+        },
+      },
+      { files: [KERNEL_GLOB], rules: { [`${OURS}/linked`]: 'off' } },
+    ];
+    const sources: ChangedSources = { ...SOURCES, ours, blocks, publicExports: PUBLIC_EXPORTS };
+    const given: ChangedSources = { ...sources, pagePaths: PAGE_PATHS };
+    const rules = await rulesAt(CORE_FILE, given);
+    expect(options(rules[`${OURS}/linked`])).toStrictEqual([
+      { ...border, publicExports: PUBLIC_EXPORTS, pagePaths: PAGE_PATHS },
+    ]);
+    expect(options(rules[`${OURS}/documented`])).toStrictEqual([
+      { ...border, publicExports: PUBLIC_EXPORTS },
+    ]);
+    expect(severity((await rulesAt(KERNEL_FILE, given))[`${OURS}/linked`])).toBe(OFF);
+    const empty = await rulesAt(CORE_FILE, { ...sources, pagePaths: [] });
+    expect(options(empty[`${OURS}/linked`])).toStrictEqual([
+      { ...border, publicExports: PUBLIC_EXPORTS },
+    ]);
   });
 
   it('[CLR-5] a rule that no plugin of ours has gets no injected option', () => {

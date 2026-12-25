@@ -294,9 +294,9 @@ describe('[changed-lint] mechanical sweep commits', () => {
   );
 
   it(
-    '[MS-11] a trailer naming a rule that has no autofix fails the same way',
+    '[MS-11] [regression] a trailer naming a rule that has no autofix fails the same way',
     () => {
-      expectBadTrailer(NO_COMMENTS);
+      expectBadTrailer('@better-effect/no-raw-throw');
     },
     PROCESS_TIMEOUT_MS,
   );
@@ -372,10 +372,10 @@ describe('[changed-lint] mechanical sweep commits', () => {
   );
 
   it(
-    '[MS-17] --sweep with an unknown rule or a rule without autofix names the rule and writes nothing',
+    '[MS-17] [regression] --sweep with an unknown rule or a rule without autofix names the rule and writes nothing',
     () => {
       const fixture = repository({ [MEMO]: DOT_BASE });
-      for (const rule of [UNKNOWN, NO_COMMENTS]) {
+      for (const rule of [UNKNOWN, '@better-effect/no-raw-throw']) {
         const result = run(fixture, ['--sweep', rule, MEMO]);
         expect(result.stderr).toContain(rule);
         expect(result.status).toBe(2);

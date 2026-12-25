@@ -1,0 +1,151 @@
+import { isRecord, isString } from '@better-effect/kernel/guards';
+import { checkSchema } from './json-schema.ts';
+import type { JSONValue } from './model.ts';
+import { choice, listOf, orNull, text, whole } from './schema-kit.ts';
+import type { Shape } from './schema-kit.ts';
+
+export const EVENT_VERSION = 2;
+
+export interface LoggedEvent {
+  readonly at: string;
+  readonly v?: number;
+  readonly slot?: string;
+  readonly runId?: string;
+  readonly issue?: number;
+  readonly state?: string;
+  readonly event: string;
+  readonly detail?: Readonly<Record<string, unknown>>;
+}
+
+const NUMBER: JSONValue = Object.freeze({ type: 'number' });
+const COUNTS: JSONValue = Object.freeze({ type: 'object' });
+
+function open(shape: Shape, optional: readonly string[] = []): JSONValue {
+  return {
+    type: 'object',
+    required: Object.keys(shape).filter((name) => !optional.includes(name)),
+    properties: { ...shape },
+  };
+}
+
+export function eventDetails(): Readonly<Record<string, JSONValue>> {
+  const job = { job: text(), label: text() };
+  const group = choice(['long', 'short', 'prepare']);
+  return {
+    'heavy-queued': open({ ...job, kind: text(), group, issue: whole(), ahead: whole() }),
+    'heavy-held': open({ ...job, why: text(), load: NUMBER }),
+    'heavy-started': open({
+      ...job,
+      kind: text(),
+      group,
+      waitMs: NUMBER,
+      lane: whole(),
+      passed: whole(),
+    }),
+    'heavy-ended': open({
+      ...job,
+      kind: text(),
+      group,
+      waitMs: NUMBER,
+      runMs: NUMBER,
+      result: choice(['ok', 'failed']),
+    }),
+    'heavy-dropped': open({ ...job, waitMs: NUMBER }),
+    'op-times': open({ totalMs: NUMBER, steps: COUNTS }),
+    'run-started': open({ harness: text(), model: text() }),
+    'run-ended': open({
+      outcome: text(),
+      cause: orNull('string'),
+      reason: orNull('string'),
+      at: text(),
+      state: text(),
+      issue: whole(),
+    }),
+    'pick-empty': open({ lines: whole(), skips: COUNTS, reasons: COUNTS }, ['reasons']),
+    'gh-calls': open({ calls: whole(), total: whole(), kinds: COUNTS }, ['kinds']),
+    'gate-ran': open({
+      gate: text(),
+      head: text(),
+      round: whole(),
+      result: text(),
+      ms: NUMBER,
+      issue: whole(),
+    }),
+    'gate-failure-repeated': open({ gate: text(), head: text(), issue: whole() }),
+    'generate-failed': open({ command: text(), why: text() }),
+    'start-beat': open({ slots: whole() }),
+    'stop-asked': open({ kind: text(), by: text(), why: text() }),
+    'stop-ended': open({ kind: text(), exit: whole(), ms: orNull('integer'), live: whole() }),
+    'self-update-drain': open({ paths: listOf(text()) }),
+    'self-update-drain-timeout': open({ minutes: NUMBER, runs: whole() }),
+    'cap-drain-timeout': open({ minutes: NUMBER, runs: whole() }),
+  };
+}
+
+function envelope(): JSONValue {
+  return {
+    type: 'object',
+    additionalProperties: false,
+    required: ['at', 'event'],
+    properties: {
+      at: text(),
+      v: whole(),
+      slot: text(),
+      runId: text(),
+      issue: whole(),
+      state: text(),
+      event: { type: 'string', pattern: '^[a-z][a-z0-9-]*$' },
+      detail: { type: 'object' },
+    },
+  };
+}
+
+export function eventProblems(value: unknown): readonly string[] {
+  const problems = checkSchema(envelope(), value);
+  if (!isRecord(value) || !isString(value['event'])) return problems;
+  const timed = isString(value['at']) && Number.isFinite(Date.parse(value['at']));
+  const time = timed ? [] : ['#/at: is not a time'];
+  const version = value['v'];
+  const { event } = value;
+  const schemas = eventDetails();
+  const schema = Object.hasOwn(schemas, event) ? schemas[event] : undefined;
+  if (version === undefined || schema === undefined) return [...problems, ...time];
+  const detail = checkSchema(schema, value['detail']);
+  return [...problems, ...time, ...detail.map((line) => `${event} detail ${line}`)];
+}
+
+function isWhole(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value);
+}
+
+function numbersOf(value: Readonly<Record<string, unknown>>): Pick<LoggedEvent, 'v' | 'issue'> {
+  const { v, issue } = value;
+  return {
+    ...(isWhole(v) ? { v } : {}),
+    ...(isWhole(issue) ? { issue } : {}),
+  };
+}
+
+function textsOf(
+  value: Readonly<Record<string, unknown>>,
+): Pick<LoggedEvent, 'slot' | 'runId' | 'state'> {
+  const { slot, runId, state } = value;
+  return {
+    ...(isString(slot) ? { slot } : {}),
+    ...(isString(runId) ? { runId } : {}),
+    ...(isString(state) ? { state } : {}),
+  };
+}
+
+export function decodeEvent(value: unknown): LoggedEvent | undefined {
+  if (!isRecord(value)) return undefined;
+  const { at, event, detail } = value;
+  if (!isString(at) || !isString(event) || !Number.isFinite(Date.parse(at))) return undefined;
+  return {
+    at,
+    event,
+    ...numbersOf(value),
+    ...textsOf(value),
+    ...(isRecord(detail) ? { detail } : {}),
+  };
+}

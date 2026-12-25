@@ -19,6 +19,7 @@ const SCRIPT = path.join(REPO_ROOT, 'tools/scripts/pr-size.ts');
 const CALLER_VARIABLES: readonly string[] = [
   'PR_SIZE_BASE',
   'PR_SIZE_QUEUE_REF',
+  'PR_SIZE_LABELS',
   'PR_NUMBER',
   'PR_BODY',
   'GITHUB_REPOSITORY',

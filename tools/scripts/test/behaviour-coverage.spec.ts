@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { parseRows, scanSpecIDs } from '../../../packages/tools/behaviour-coverage/src/index.ts';
 import { parseJson } from '@better-effect/tools-io/script-io';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { valueOf } from '@better-effect/tools-test-support/results';
 import {
   COVERAGE_ARGS,
   CORE_ROWS,

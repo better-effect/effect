@@ -1,0 +1,374 @@
+import { describe, expect, it } from '@rstest/core';
+import { op, run } from '@better-effect/kernel';
+import { DEFAULT_ROOM_POOL, serialLock, valueOp } from '@better-effect/zf-model';
+import type { RoomPoolConfig } from '@better-effect/zf-model';
+import type { GitPort, WorktreeAdd } from '@better-effect/zf-ports';
+import { valueOf } from '@better-effect/zf-process-rules/testkit';
+import { memoryFolder } from '@better-effect/zf-state/testkit';
+import { fakeGit, fakeLog, scriptedExec } from '@better-effect/zf-testkit';
+import { poolMarkOf, poolNoteText, poolRoomPathOf } from '@better-effect/zf-worktrees';
+import type { PoolNote } from '@better-effect/zf-worktrees';
+import { POOL_RETRY_BASE_MS, poolPass } from '../src/pool-pass.ts';
+import type { PoolPorts } from '../src/pool-pass.ts';
+import { newPoolMemory, poolPaths } from '../src/pool-state.ts';
+import type { PoolMemory, PoolReport } from '../src/pool-state.ts';
+import { takeRoomFor } from '../src/pool-take.ts';
+
+const ROOT = '/main/.worktrees';
+const INSTANCE = 'inst-a';
+const MAIN = 'a'.repeat(40);
+const OLD = 'b'.repeat(40);
+const SLOT_RUN = 'octo/mbp/mbp-worker-1@20261224T100000Z';
+const START = Date.UTC(2026, 11, 24, 10, 0, 0);
+const SECOND = 1000;
+const MINUTE = 60_000;
+const GB = 1_000_000_000;
+const INSTALL = 'pnpm install --frozen-lockfile --prefer-offline';
+const ON: RoomPoolConfig = { ...DEFAULT_ROOM_POOL, size: 2, minFreeGb: 1 };
+const FILES = Object.fromEntries(
+  Array.from({ length: 500 }, (_, at) => poolRoomPathOf(ROOT, markAt(at - 100))).flatMap((room) => [
+    [`${room}/.husky/_/pre-push`, 'hook'],
+    [`${room}/node_modules/.modules.yaml`, 'modules'],
+  ]),
+);
+
+function markAt(second: number): string {
+  return poolMarkOf('octo', 'mbp', START + second * SECOND);
+}
+
+function rigOf(
+  patch: {
+    readonly config?: Partial<RoomPoolConfig>;
+    readonly free?: number;
+    readonly git?: Parameters<typeof fakeGit>[0];
+    readonly codes?: Parameters<typeof scriptedExec>[0];
+    readonly onCall?: () => void;
+  } = {},
+) {
+  const clock = { now: START };
+  const exec = scriptedExec(
+    patch.codes,
+    patch.onCall === undefined ? {} : { onCall: patch.onCall },
+  );
+  const git = fakeGit({ remote: { 'origin/main': MAIN }, ...patch.git });
+  const log = fakeLog();
+  const ports: PoolPorts = {
+    git,
+    lock: serialLock(),
+    files: { ...memoryFolder(FILES), list: () => valueOp([]) },
+    instance: INSTANCE,
+    built: [],
+    log,
+    now: () => clock.now,
+    config: { ...ON, ...patch.config },
+    execFor: () => exec,
+    login: () => 'octo',
+    machine: () => 'mbp',
+    root: ROOT,
+    mainClone: '/main',
+    nxCacheFolder: '.nx/cache',
+    times: { stepMs: {}, attempts: 1 },
+    freeBytes: () => valueOp(patch.free ?? 50 * GB),
+    runDirOf: (mark) => `/main/runs/${mark}`,
+  };
+  const memory = newPoolMemory();
+  const pass = async (afterMs = SECOND): Promise<PoolReport> => {
+    clock.now += afterMs;
+    return valueOf(await run(poolPass(ports, memory, clock.now)));
+  };
+  const events = (name: string): readonly unknown[] =>
+    log.events.filter((event) => event.event === name).map((event) => event.detail);
+  return { clock, exec, git, log, ports, memory, pass, events };
+}
+
+function noteAt(sha: string, second = 0): PoolNote {
+  return {
+    sha,
+    at: new Date(START + second * SECOND).toISOString(),
+    modules: 'x',
+    projects: [],
+    steps: {},
+  };
+}
+
+function seeded(
+  rooms: readonly { readonly at: number; readonly sha: string; readonly note?: false }[],
+) {
+  const paths = rooms
+    .map((room) => ({ ...room, mark: markAt(room.at) }))
+    .map((room) => ({
+      ...room,
+      path: poolRoomPathOf(ROOT, room.mark),
+    }));
+  return {
+    worktrees: paths.map((room) => ({ path: room.path, head: room.sha, branch: undefined })),
+    marks: Object.fromEntries(paths.map((room) => [room.path, room.mark])),
+    instances: Object.fromEntries(paths.map((room) => [room.path, INSTANCE])),
+    gitFiles: Object.fromEntries(
+      paths
+        .filter((room) => room.note === undefined)
+        .map((room) => [`${room.path}::pool-prepared`, poolNoteText(noteAt(room.sha, room.at))]),
+    ),
+  };
+}
+
+function addOf(issue: number): WorktreeAdd {
+  const name = `red-${String(issue)}`;
+  return {
+    kind: 'new-branch',
+    path: `${ROOT}/${name}`,
+    branch: `issue-${String(issue)}`,
+    base: 'origin/main',
+  };
+}
+
+async function claim(rig: ReturnType<typeof rigOf>, issue: number): Promise<PoolNote | undefined> {
+  const take = takeRoomFor(rig.ports, rig.memory);
+  const ask = { add: addOf(issue), runId: SLOT_RUN, instance: INSTANCE };
+  return valueOf(await run(take(ask)));
+}
+
+async function treesOf(git: GitPort): Promise<readonly string[]> {
+  return valueOf(await run(git.worktrees())).map((tree) => tree.path);
+}
+
+function readyCount(memory: PoolMemory): number {
+  return [...memory.entries.values()].filter((entry) => entry.status === 'ready').length;
+}
+
+describe('pool pass: unit tests generated from this BDD description: Given a pool config, a fake git, a scripted exec and a registry in memory, When the pool pass runs again and again while claims take rooms, Then it makes one room for each pass up to the size and never more, a claim takes a ready room and the next pass fills the pool again, a room behind main is refreshed in place, a failed prepare removes only its own room and waits longer each time, a low disk makes no room, rooms that are too old or over the size go, a room that a run owns is never touched, a restart finds the rooms again, a claim with no ready room gets none, and a reload of the rules and a restart keep the rooms (ZPP-01 to ZPP-17)', () => {
+  it('[ZPP-01] each pass makes one room until the pool has its size, and later passes make no room and run no command (valid)', async () => {
+    const rig = rigOf();
+    expect(await rig.pass()).toStrictEqual({ action: 'made', dropped: 0 });
+    expect(await rig.pass()).toStrictEqual({ action: 'made', dropped: 0 });
+    const calls = rig.exec.calls.length;
+    for (let turn = 0; turn < 5; turn += 1) {
+      expect(await rig.pass()).toStrictEqual({ action: 'none', dropped: 0 });
+    }
+    expect(rig.memory.entries.size).toBe(2);
+    expect(await treesOf(rig.git)).toHaveLength(2);
+    expect(rig.exec.calls).toHaveLength(calls);
+    expect(rig.events('pool-made')).toHaveLength(2);
+  });
+
+  it('[ZPP-02] a claim takes a ready room with no install and no build, and the next pass fills the pool again (valid)', async () => {
+    const rig = rigOf({ config: { size: 1 } });
+    await rig.pass();
+    const calls = rig.exec.calls.length;
+    expect(await claim(rig, 12)).toMatchObject({ sha: MAIN });
+    expect(rig.exec.calls).toHaveLength(calls);
+    expect(rig.memory.entries.size).toBe(0);
+    expect(await rig.pass()).toStrictEqual({ action: 'made', dropped: 0 });
+    expect(readyCount(rig.memory)).toBe(1);
+    expect(await treesOf(rig.git)).toContain(`${ROOT}/red-12`);
+    expect(rig.events('pool-taken')).toMatchObject([{ run: SLOT_RUN, rooms: 0 }]);
+  });
+
+  it('[ZPP-03] two claims at once get two rooms, and a third claim gets none and says pool-empty (valid, invalid)', async () => {
+    const rig = rigOf();
+    await rig.pass();
+    await rig.pass();
+    const got = await Promise.all([claim(rig, 1), claim(rig, 2), claim(rig, 3)]);
+    expect(got.filter((note) => note !== undefined)).toHaveLength(2);
+    expect(new Set(await treesOf(rig.git)).size).toBe(2);
+    expect(rig.events('pool-empty')).toHaveLength(1);
+  });
+
+  it('[ZPP-04] a full pool refreshes the oldest room behind main in place, and a claim takes the room at main first (valid)', async () => {
+    const rig = rigOf({
+      git: {
+        ...seeded([
+          { at: -20, sha: OLD },
+          { at: -10, sha: OLD },
+        ]),
+        changed: ['docs/a.md'],
+      },
+    });
+    expect(await rig.pass()).toStrictEqual({ action: 'refreshed', dropped: 0 });
+    expect(rig.events('pool-refreshed')).toMatchObject([
+      { path: poolRoomPathOf(ROOT, markAt(-20)), sha: MAIN },
+    ]);
+    expect(await claim(rig, 12)).toMatchObject({ sha: MAIN });
+    expect([...rig.memory.entries.keys()]).toStrictEqual([markAt(-10)]);
+    expect(rig.git.calls.some((call) => call.method === 'addWorktree')).toBe(false);
+  });
+
+  it('[ZPP-05] a changed lockfile makes the room stale: the refresh runs the install and both builds again (invalid)', async () => {
+    const rig = rigOf({
+      config: { size: 1 },
+      git: { ...seeded([{ at: -10, sha: OLD }]), changed: ['pnpm-lock.yaml'] },
+    });
+    expect(await rig.pass()).toMatchObject({ action: 'refreshed' });
+    expect(rig.exec.calls).toHaveLength(4);
+    expect(rig.exec.calls[0]?.args[0]).toBe('install');
+  });
+
+  it('[ZPP-06] a failing prepare removes its own room, keeps the ready room for claims and waits longer after each failure (invalid)', async () => {
+    const rig = rigOf({ codes: { [INSTALL]: [0, 1, 1] } });
+    await rig.pass();
+    expect(await rig.pass()).toStrictEqual({ action: 'failed', dropped: 0 });
+    expect(readyCount(rig.memory)).toBe(1);
+    expect(await treesOf(rig.git)).toHaveLength(1);
+    expect(await rig.pass()).toStrictEqual({ action: 'none', dropped: 0 });
+    expect(await rig.pass(POOL_RETRY_BASE_MS)).toStrictEqual({ action: 'failed', dropped: 0 });
+    expect(rig.events('pool-failed')).toMatchObject([
+      { retryMs: POOL_RETRY_BASE_MS },
+      { retryMs: 2 * POOL_RETRY_BASE_MS },
+    ]);
+    expect(await claim(rig, 12)).toBeDefined();
+    expect(await rig.pass(2 * POOL_RETRY_BASE_MS)).toStrictEqual({ action: 'made', dropped: 0 });
+    expect(rig.memory.failures).toBe(0);
+  });
+
+  it('[ZPP-07] a room that a failed prepare left and that git does not remove counts in the size, is never given to a claim and is said once (invalid)', async () => {
+    const rig = rigOf({ config: { size: 1 }, codes: { [INSTALL]: [1] } });
+    for (let turn = 0; turn < 9; turn += 1) rig.git.failNext('removeWorktree', 'busy');
+    await rig.pass();
+    for (let turn = 0; turn < 3; turn += 1) await rig.pass(10 * MINUTE);
+    expect(await treesOf(rig.git)).toHaveLength(1);
+    expect(rig.memory.entries.size).toBe(1);
+    expect(await claim(rig, 12)).toBeUndefined();
+    expect(rig.events('pool-kept')).toHaveLength(1);
+  });
+
+  it('[ZPP-08] a low disk makes no room and says so once, and it still refreshes the rooms that are there (invalid)', async () => {
+    const empty = rigOf({ free: GB / 2 });
+    expect(await empty.pass()).toStrictEqual({ action: 'held', dropped: 0 });
+    await empty.pass();
+    expect(empty.events('pool-held')).toStrictEqual([{ why: 'disk' }]);
+    expect(empty.exec.calls).toHaveLength(0);
+    const one = rigOf({ free: GB / 2, git: seeded([{ at: -10, sha: OLD }]) });
+    expect(await one.pass()).toStrictEqual({ action: 'refreshed', dropped: 0 });
+  });
+
+  it('[ZPP-09] a room over the maximum age goes, rooms over the size go oldest first, and a size of 0 empties the pool (valid)', async () => {
+    const rooms = seeded([
+      { at: -90, sha: MAIN },
+      { at: -20, sha: MAIN },
+      { at: -10, sha: MAIN },
+    ]);
+    const over = rigOf({ git: rooms });
+    expect(await over.pass()).toStrictEqual({ action: 'none', dropped: 1 });
+    expect(poolPaths(over.memory).has(poolRoomPathOf(ROOT, markAt(-90)))).toBe(false);
+    expect(await over.pass(ON.maxAgeMinutes * MINUTE)).toMatchObject({ dropped: 2 });
+    const off = rigOf({ config: { size: 0 }, git: rooms });
+    expect(await off.pass()).toStrictEqual({ action: 'none', dropped: 3 });
+    expect(await treesOf(off.git)).toStrictEqual([]);
+    expect(off.exec.calls).toHaveLength(0);
+  });
+
+  it('[ZPP-10] a restart finds the rooms of this runner, prepares a room with no note again, and leaves the worktree of a run and the rooms of another runner alone (valid, invalid)', async () => {
+    const rooms = seeded([{ at: -10, sha: OLD, note: false }]);
+    const run12 = `${ROOT}/red-12`;
+    const other = poolRoomPathOf(ROOT, markAt(-50));
+    const rig = rigOf({
+      config: { size: 1 },
+      git: {
+        ...rooms,
+        worktrees: [
+          ...rooms.worktrees,
+          { path: run12, head: OLD, branch: 'issue-12' },
+          { path: other, head: OLD, branch: undefined },
+        ],
+        marks: { ...rooms.marks, [run12]: SLOT_RUN, [other]: markAt(-50) },
+        instances: { ...rooms.instances, [run12]: INSTANCE, [other]: 'inst-b' },
+      },
+    });
+    expect(await claim(rig, 13)).toBeUndefined();
+    expect(await rig.pass()).toStrictEqual({ action: 'refreshed', dropped: 0 });
+    expect(rig.exec.calls).toHaveLength(4);
+    expect(readyCount(rig.memory)).toBe(1);
+    expect(await treesOf(rig.git)).toEqual(expect.arrayContaining([run12, other]));
+  });
+
+  it('[ZPP-11] a room that a crash left at the path of a claim is removed and not used again (exceptional)', async () => {
+    const path = `${ROOT}/red-12`;
+    const rig = rigOf({
+      git: {
+        worktrees: [{ path, head: MAIN, branch: 'issue-12' }],
+        marks: { [path]: markAt(-10) },
+        instances: { [path]: INSTANCE },
+      },
+    });
+    expect(await rig.pass()).toMatchObject({ dropped: 1 });
+    expect(await treesOf(rig.git)).not.toContain(path);
+  });
+
+  it('[ZPP-12] a room whose mark became the mark of a run is forgotten and left on the disk (invalid)', async () => {
+    const rig = rigOf({ config: { size: 1 } });
+    await rig.pass();
+    const [path = ''] = await treesOf(rig.git);
+    await run(rig.git.markWorktree(path, SLOT_RUN, INSTANCE));
+    expect(await claim(rig, 12)).toBeUndefined();
+    expect(rig.memory.entries.size).toBe(0);
+    expect(await treesOf(rig.git)).toStrictEqual([path]);
+    expect(rig.events('pool-lost')).toHaveLength(1);
+  });
+
+  it('[ZPP-13] a switch that fails gives the claim no room and keeps the room ready for the next claim (invalid)', async () => {
+    const rig = rigOf({ config: { size: 1 } });
+    await rig.pass();
+    rig.git.failNext('checkoutBranch', 'is checked out');
+    expect(await claim(rig, 12)).toBeUndefined();
+    expect(readyCount(rig.memory)).toBe(1);
+    expect(await claim(rig, 13)).toBeDefined();
+  });
+
+  it('[ZPP-14] a stop while a room is made leaves it with no note, and a later pass prepares it again (exceptional)', async () => {
+    const box: { memory: PoolMemory | undefined } = { memory: undefined };
+    const rig = rigOf({
+      config: { size: 1 },
+      onCall: () => {
+        for (const entry of box.memory?.entries.values() ?? []) entry.flag.aborted = true;
+      },
+    });
+    box.memory = rig.memory;
+    expect(await rig.pass()).toStrictEqual({ action: 'stopped', dropped: 0 });
+    expect(await claim(rig, 12)).toBeUndefined();
+    box.memory = undefined;
+    expect(await rig.pass()).toStrictEqual({ action: 'refreshed', dropped: 0 });
+    expect(await claim(rig, 12)).toBeDefined();
+  });
+
+  it('[ZPP-15] a fault of the runner during a make leaves no room busy, and an unknown main makes nothing (exceptional)', async () => {
+    const rig = rigOf({ config: { size: 1 } });
+    const git: GitPort = {
+      ...rig.git,
+      addWorktree: () => op('broken-add')(async () => Promise.reject(new Error('no git'))),
+    };
+    const failed = await run(poolPass({ ...rig.ports, git }, rig.memory, START));
+    expect(failed.kind).not.toBe('ok');
+    expect([...rig.memory.entries.values()].map((entry) => entry.status)).toStrictEqual(['broken']);
+    const blind = rigOf({ git: { remote: {} } });
+    expect(await blind.pass()).toStrictEqual({ action: 'none', dropped: 0 });
+  });
+
+  it('[ZPP-16] a reload of the rules keeps the rooms: the new config fills the pool to its size, and a move of the clone only makes the rooms stale (valid)', async () => {
+    const rig = rigOf({ config: { size: 1 } });
+    await rig.pass();
+    const [kept = ''] = await treesOf(rig.git);
+    const bigger: PoolPorts = { ...rig.ports, config: { ...ON, size: 2 } };
+    const made = valueOf(await run(poolPass(bigger, rig.memory, rig.clock.now + MINUTE)));
+    expect(made).toStrictEqual({ action: 'made', dropped: 0 });
+    expect(await treesOf(rig.git)).toContain(kept);
+    const git: GitPort = { ...rig.git, revParse: () => valueOp(OLD) };
+    const moved = valueOf(
+      await run(poolPass({ ...bigger, git }, rig.memory, rig.clock.now + 2 * MINUTE)),
+    );
+    expect(moved).toStrictEqual({ action: 'refreshed', dropped: 0 });
+    expect(rig.memory.entries.size).toBe(2);
+    expect(await treesOf(rig.git)).toContain(kept);
+  });
+
+  it('[ZPP-17] a restart with an empty memory finds the ready room of the runner before it, runs no command for it and gives it to a claim (valid)', async () => {
+    const rig = rigOf({ config: { size: 1 } });
+    await rig.pass();
+    const calls = rig.exec.calls.length;
+    const next = { ...rig, memory: newPoolMemory() };
+    const first = valueOf(await run(poolPass(rig.ports, next.memory, rig.clock.now + MINUTE)));
+    expect(first).toStrictEqual({ action: 'none', dropped: 0 });
+    expect(rig.exec.calls).toHaveLength(calls);
+    expect(await claim(next, 12)).toMatchObject({ sha: MAIN });
+    expect(await treesOf(rig.git)).toStrictEqual([`${ROOT}/red-12`]);
+  });
+});

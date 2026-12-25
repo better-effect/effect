@@ -9,9 +9,9 @@ import type { Ports } from '../ports.ts';
 import type { CheckFinding, CheckPreset } from '../types.ts';
 import { detectPresets, mergedLevels } from './presets.ts';
 
-const NAMESPACE = 'be';
+const NAMESPACE = '@better-effect';
 
-export const FINDING_PREFIX = '@better-effect/';
+export const FINDING_PREFIX = `${NAMESPACE}/`;
 
 export const CK_SOURCE_RULES: readonly string[] = Object.freeze([
   'no-effect-import',
@@ -59,6 +59,11 @@ function sourceRules(plugin: ESLint.Plugin, presets: readonly CheckPreset[]): Li
   return rules;
 }
 
+export async function lintedRules(presets: readonly CheckPreset[]): Promise<ReadonlySet<string>> {
+  const plugin = await loadDefaultPlugin();
+  return new Set(Object.keys(sourceRules(plugin, presets)));
+}
+
 function fatalEntry(
   file: string,
   message: Linter.LintMessage,
@@ -78,8 +83,7 @@ function fatalEntry(
 }
 
 function ruleFinding(file: string, message: Linter.LintMessage, ruleId: string): CheckFinding {
-  const name = ruleId.startsWith(`${NAMESPACE}/`) ? ruleId.slice(NAMESPACE.length + 1) : ruleId;
-  return { rule: `${FINDING_PREFIX}${name}`, file, line: message.line, message: message.message };
+  return { rule: ruleId, file, line: message.line, message: message.message };
 }
 
 async function sourceLinter(
@@ -97,6 +101,7 @@ async function sourceLinter(
     errorOnUnmatchedPattern: !scoped,
     overrideConfig: [
       { ignores: [...IGNORED] },
+      { linterOptions: { reportUnusedDisableDirectives: 'off' } },
       {
         files: [SOURCE_GLOB],
         plugins: { [NAMESPACE]: plugin },
@@ -163,6 +168,7 @@ export async function lintSources(
   presets: readonly CheckPreset[],
 ): Promise<LintOutcome> {
   const eslint = await sourceLinter(cwd, false, false, presets);
+  const linted = await lintedRules(presets);
   const results = await eslint.lintFiles([resolve(cwd)]);
   const findings: CheckFinding[] = [];
   const warnings: CheckFinding[] = [];
@@ -175,7 +181,7 @@ export async function lintSources(
         (warning ? warnings : findings).push(entry);
         continue;
       }
-      if (message.ruleId === null) continue;
+      if (message.ruleId === null || !linted.has(message.ruleId)) continue;
       withEffect.add(file);
       findings.push(ruleFinding(file, message, message.ruleId));
     }

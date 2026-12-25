@@ -11,6 +11,7 @@ export interface Finding {
   readonly line: number;
   readonly word: string;
   readonly fix: string;
+  readonly name?: string;
 }
 
 export interface Locations {
@@ -18,6 +19,29 @@ export interface Locations {
   readonly docs: readonly string[];
   readonly generated: readonly string[];
   readonly mapping: string;
+  readonly apiReports?: string;
+  readonly exceptionsFile?: string;
+}
+
+export interface Exception {
+  readonly package: string;
+  readonly name: string;
+  readonly word: string;
+  readonly reason: string;
+}
+
+export interface Report {
+  readonly package: string;
+  readonly file: string;
+  readonly text: string;
+}
+
+export interface ExportNameHit {
+  readonly package: string;
+  readonly file: string;
+  readonly line: number;
+  readonly name: string;
+  readonly word: string;
 }
 
 export interface ScanOptions extends Locations {
@@ -32,6 +56,19 @@ export interface Hit {
 }
 
 export const FINDING_ID = 'be/banned-word';
+
+export const FP_WORDS: readonly string[] = Object.freeze([
+  'flatMap',
+  'Fiber',
+  'Layer',
+  'Cause',
+  'Exit',
+  'Tag',
+  'succeedNow',
+]);
+
+export const FP_REPLACEMENT =
+  'FP/Scala name: use the plain JS/TypeScript name for the same idea; if the word means exactly what it means on the platform, add an exception with a one-line reason to the caller-supplied exception file';
 
 export const ON_EXIT: BannedWord = Object.freeze({
   word: 'onExit',

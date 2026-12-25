@@ -1,5 +1,5 @@
 import ts from 'typescript';
-import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api.ts';
+import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
 import { publicEntryExports, relativeFile } from '../lint-api-symbols.ts';
 import type { PublicEntryExport } from '../lint-api-symbols.ts';
 
