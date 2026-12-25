@@ -9,7 +9,6 @@ import { attempt } from '../../src/airlocks/attempt.ts';
 import { nodeExec, nodeFs, nodeGit } from '../../src/node-host.ts';
 import type { Fs, Ports } from '../../src/ports.ts';
 import type { ProjectInfo } from '../../src/types.ts';
-import { isRecord } from './json-read.ts';
 import { ROOT_AIRLOCKS } from '../../src/init/placement.ts';
 
 export const PACKAGES_DIR: string = resolve(
@@ -38,6 +37,9 @@ export const FIXTURE_TSCONFIG = JSON.stringify({
 const created: string[] = [];
 
 class FixtureError extends NamedError('FixtureError')<{ readonly message: string }> {}
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export async function makeProject(files: Readonly<Record<string, string>>): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'be-cli-'));
