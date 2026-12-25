@@ -58,9 +58,8 @@ function rowOf(entry: unknown): readonly [string, MappingRow] | undefined {
   ];
 }
 
-const readLint = <Value>(_read: (exported: unknown) => Value, _empty: () => Value): Op<Value> => {
-  return notImplemented();
-};
+const readLint: <Value>(read: (exported: unknown) => Value, empty: () => Value) => Op<Value> =
+  notImplemented;
 
 function exportOf(exported: unknown, name: string): unknown {
   return isRecord(exported) ? exported[name] : undefined;
