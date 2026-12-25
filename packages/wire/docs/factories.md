@@ -1,6 +1,6 @@
 # Factories
 
-The map of factories that builds the dependencies `D`, with one factory for each key.
+A record with one factory for each dependency of `D`, where each factory receives all of `D`.
 
 ```dts
 export type Factories<D, E = never> = {

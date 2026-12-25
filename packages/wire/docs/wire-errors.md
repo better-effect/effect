@@ -1,6 +1,6 @@
 # WireErrors
 
-The type of all failures that the factories of a map can end the build with.
+The union of the error types that the factories of a record declare.
 
 ```dts
 export type WireErrors<F> = F extends unknown ? {

@@ -1,6 +1,6 @@
 import { NamedError, causeOf, err, ok, panic, unreachable } from '@better-effect/core';
 import type { Op, Result, RunContext } from '@better-effect/core';
-import { cancellation } from './cancellation.ts';
+import { cancellation } from '@better-effect/kernel/internal';
 import { CAPTURE_TURNS, captured, thrownOf, turns } from './captured.ts';
 import type { Captured } from './captured.ts';
 
@@ -10,7 +10,7 @@ declare class Bivariant<E> {
 }
 
 /**
- * The second argument of a factory: the abort signal of the build, `use` to run an op and `fail` to end the build with a typed failure.
+ * The second argument of a factory: the abort signal of the build, `fail` for a typed failure and `use` to run an op.
  * @see https://better-effect.dev/api/wire/FactoryContext
  */
 export interface FactoryContext<E = never> {
@@ -20,7 +20,7 @@ export interface FactoryContext<E = never> {
 }
 
 /**
- * The map of factories that builds the dependencies `D`, with one factory for each key.
+ * A record with one factory for each dependency of `D`, where each factory receives all of `D`.
  * @see https://better-effect.dev/api/wire/Factories
  */
 export type Factories<D, E = never> = {
@@ -28,7 +28,7 @@ export type Factories<D, E = never> = {
 };
 
 /**
- * The widest map of factories that `wire` accepts.
+ * The widest type of the factories that `wire` accepts.
  * @see https://better-effect.dev/api/wire/FactoryRecord
  */
 export type FactoryRecord = Readonly<
@@ -42,7 +42,7 @@ export type FactoryRecord = Readonly<
 export type InputOf<Fn> = Fn extends (deps: infer In, ...rest: never[]) => unknown ? In : never;
 
 /**
- * The dependencies that a map of factories builds: the awaited result of each factory under its key.
+ * The dependencies that a record of factories builds, each with the awaited type of its factory.
  * @see https://better-effect.dev/api/wire/WiredDeps
  */
 export type WiredDeps<F> = {
@@ -50,7 +50,7 @@ export type WiredDeps<F> = {
 };
 
 /**
- * The type of the failures that one factory can end the build with.
+ * The error type that a factory declares through its context.
  * @see https://better-effect.dev/api/wire/FactoryError
  */
 export type FactoryError<Fn> = Fn extends (deps: never, context: infer C) => unknown
@@ -62,7 +62,7 @@ export type FactoryError<Fn> = Fn extends (deps: never, context: infer C) => unk
   : never;
 
 /**
- * The type of all failures that the factories of a map can end the build with.
+ * The union of the error types that the factories of a record declare.
  * @see https://better-effect.dev/api/wire/WireErrors
  */
 export type WireErrors<F> = F extends unknown
@@ -70,7 +70,7 @@ export type WireErrors<F> = F extends unknown
   : never;
 
 /**
- * The keys of the factories that read a missing dependency or a dependency of the wrong type.
+ * The keys of the factories whose input the built dependencies do not match.
  * @see https://better-effect.dev/api/wire/BadInputs
  */
 export type BadInputs<F> = {
@@ -96,7 +96,7 @@ type WireProblems<F> = F extends unknown
   : never;
 
 /**
- * The type that `wire` returns when the factories do not fit together: its value names the keys of the wrong factories.
+ * The type that `wire` returns in place of a wiring when the factories `K` do not fit together.
  * @see https://better-effect.dev/api/wire/WireInputError
  */
 export interface WireInputError<K> {
@@ -104,7 +104,7 @@ export interface WireInputError<K> {
 }
 
 /**
- * The type that `wire` returns: a `Wiring` when the factories fit together, or a `WireInputError` when they do not.
+ * The return type of `wire`: a `Wiring`, or a `WireInputError` that names the factories with a problem.
  * @see https://better-effect.dev/api/wire/WireResult
  */
 export type WireResult<F> = [WireProblems<F>] extends [never]
@@ -112,7 +112,7 @@ export type WireResult<F> = [WireProblems<F>] extends [never]
   : WireInputError<WireProblems<F>>;
 
 /**
- * The options of `wire`: a signal that aborts the build, what happens after a failed build and whether the build starts at once.
+ * The options of `wire`: a signal that aborts the build, what happens after a failed build, and an eager start.
  * @see https://better-effect.dev/api/wire/WireOptions
  */
 export interface WireOptions {
@@ -122,7 +122,7 @@ export interface WireOptions {
 }
 
 /**
- * The default options of `wire`: the build starts at the first run, and a failed build is tried again at the next run.
+ * The values that `wire` uses for `eager` and `onBuildFailure` when the options leave them out.
  * @see https://better-effect.dev/api/wire/WIRE_DEFAULTS
  */
 export const WIRE_DEFAULTS: { readonly eager: false; readonly onBuildFailure: 'retry' } =
@@ -132,7 +132,7 @@ export const WIRE_DEFAULTS: { readonly eager: false; readonly onBuildFailure: 'r
   });
 
 /**
- * The op that `wire` returns: it gives the built dependencies, and its disposal releases them.
+ * An op that returns the built dependencies, and a handle that disposes them.
  * @see https://better-effect.dev/api/wire/Wiring
  */
 export interface Wiring<F> extends Op<WiredDeps<F>, WireErrors<F>>, AsyncDisposable {
@@ -187,7 +187,7 @@ function startBuild(
   outer: AbortSignal | undefined,
   starter: RunContext | undefined,
 ): Started {
-  const { signal, cancel } = cancellation();
+  const { signal, abort: cancel } = cancellation();
   const stack = new AsyncDisposableStack();
   const built = new Map<string, unknown>();
   const started = new Set<string>();
@@ -392,7 +392,7 @@ function describeOnBuildFailure(value: unknown): string {
 }
 
 /**
- * Builds the dependencies that a map of factories describes, in the order that they need each other, and keeps them for later runs.
+ * Builds a record of dependencies from factories that can read each other, and shares one build between callers.
  * @see https://better-effect.dev/api/wire/wire
  */
 export function wire<const F extends FactoryRecord>(

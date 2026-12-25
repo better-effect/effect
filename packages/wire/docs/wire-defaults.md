@@ -1,6 +1,6 @@
 # WIRE_DEFAULTS
 
-The default options of `wire`: the build starts at the first run, and a failed build is tried again at the next run.
+The values that `wire` uses for `eager` and `onBuildFailure` when the options leave them out.
 
 ```dts
 export declare const WIRE_DEFAULTS: {
