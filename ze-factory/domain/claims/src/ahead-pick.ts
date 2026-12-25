@@ -3,9 +3,18 @@ import type { Op } from '@better-effect/kernel';
 import { chooseWhole, claimRef } from '@better-effect/tools-pick';
 import type { Board, Details, Pick, PullRequest } from '@better-effect/tools-pick';
 import type { SlotRecord } from '@better-effect/zf-model';
-import { PICK_LIMIT, cheapSkip, holdOf, orderLines } from './candidate-order.ts';
+import {
+  PICK_LIMIT,
+  cheapSkip,
+  heldLimitsOf,
+  holdOf,
+  orderLines,
+  windowOf,
+  wipOf,
+} from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
-import { wipOf, workerOf } from './candidate-walk.ts';
+import { workerOf } from './candidate-worker.ts';
+import { flowStateOf, flowWalk } from './flow-cap.ts';
 import { statesOf } from './pick-states.ts';
 
 export interface AheadLine {
@@ -32,7 +41,8 @@ function workersOf(ports: CandidatePorts, states: readonly string[]): readonly S
   for (const slot of ports.state.get().slots) {
     if (slot.role !== 'worker') continue;
     const key = `${slot.model}|${slot.vendor}`;
-    const wanted = statesOf(slot.model, ports.noDecision).some((state) => states.includes(state));
+    const own = statesOf(slot.model, ports.noDecision, ports.policy.topModels);
+    const wanted = own.some((state) => states.includes(state));
     if (seen.has(key) || !wanted) continue;
     seen.add(key);
     found.push(slot);
@@ -63,8 +73,9 @@ function usable(
   if (state.slots.some((each) => each.run?.issue === pick.number)) return false;
   if (input.board.claimRefs.has(claimRef(pick.state, pick.number))) return false;
   if (pullProblem(input.board, pick)) return false;
-  const window = { now: input.now, ms: ports.limits.itemFailureWindow };
+  const window = windowOf(ports.limits, input.now);
   if (cheapSkip(pick, slot, state, NONE, window) !== undefined) return false;
+  if (flowWalk(pick, flowStateOf(input.board, ports.flow)).kind !== 'free') return false;
   return holdOf(pick, input.board, wipOf(ports.limitsText)).kind === 'free';
 }
 
@@ -89,9 +100,12 @@ function picksOf(
       settle(
         chooseWhole(
           input.board,
-          workerOf(slot, ports.policy, ports.noDecision),
+          workerOf(slot, ports.policy, ports.noDecision, input.states),
           input.details,
           PICK_LIMIT,
+          undefined,
+          undefined,
+          heldLimitsOf(wipOf(ports.limitsText)),
         ),
       ),
     );

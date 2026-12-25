@@ -814,7 +814,7 @@ describe('candidates: unit tests generated from this BDD description: Given the 
   it('[ADCA-23] an invalid limit holds the line, names the key in an event, and the line is still taken when alone', async () => {
     const r = candidateRig({
       issues: [redIssue(7, ['stage:plan'])],
-      limitsText: '- `wip-code`: 10. x\n',
+      limitsText: '- `wip-plan`: many. x\n- `wip-code`: 10. x\n',
     });
     const result = await tick(r);
     expect(result.claimed).toHaveLength(1);
@@ -917,7 +917,7 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     };
     const wip = {
       'wip-plan': limitOf('- `wip-plan`: 2. x', 'wip-plan'),
-      'wip-code': limitOf('', 'wip-code'),
+      'wip-code': limitOf('- `wip-code`: many. x', 'wip-code'),
     };
     expect(holdOf(line({ state: 'plan' }), board, wip)).toMatchObject({
       kind: 'held',
@@ -1081,7 +1081,7 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     expect(checks).toStrictEqual({ kind: 'ok', value: false });
   });
 
-  it('[ADCA-37B] the checks of a PR are done when no check still runs: a check that ended holds its conclusion, such as success or failure, and a check that runs holds a word such as in_progress (valid, invalid, exceptional)', async () => {
+  it('[ADCA-37B] the checks of a PR are done when no check still runs: a check that ended holds its conclusion, such as success or failure, a check that runs holds a word such as in_progress, and an empty list is pending, because a new head has no check yet (valid, invalid, exceptional)', async () => {
     const head = 'd'.repeat(40);
     const withChecks = (statuses: readonly string[]) =>
       snapshotDetails(
@@ -1107,7 +1107,7 @@ describe('candidates: unit tests generated from this BDD description: Given the 
       );
     const ended = withChecks(['success', 'failure', 'SKIPPED', 'neutral']);
     expect(await ended.checksDone(head)({})).toStrictEqual({ kind: 'ok', value: true });
-    expect(await withChecks([]).checksDone(head)({})).toStrictEqual({ kind: 'ok', value: true });
+    expect(await withChecks([]).checksDone(head)({})).toStrictEqual({ kind: 'ok', value: false });
     expect(await withChecks(['success', 'in_progress']).checksDone(head)({})).toStrictEqual({
       kind: 'ok',
       value: false,

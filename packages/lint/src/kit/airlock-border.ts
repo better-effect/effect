@@ -60,7 +60,7 @@ export function borderReport(
   outsideId: string,
 ): { readonly messageId: string; readonly data: Record<string, string> } {
   return border.unreadable === undefined
-    ? { messageId: outsideId, data: { borders: border.borders.join(', ') } }
+    ? { messageId: outsideId, data: { borders: [...new Set(border.borders)].join(', ') } }
     : { messageId: 'borderConfigUnreadable', data: { ...border.unreadable } };
 }
 

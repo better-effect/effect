@@ -125,21 +125,7 @@ function isKnownType(checker: TypeChecker, getter: KnownTypeGetter, type: Type):
   return typeTestOf(checker, getter)?.(type) === true;
 }
 
-function constraintExcludesUndefined(
-  checker: TypeChecker,
-  constraint: Type | undefined,
-  undefinedType: Type,
-  strict: boolean,
-): boolean {
-  return (
-    constraint !== undefined &&
-    checker.typeToString(constraint) !== 'unknown' &&
-    excludesMember(checker, constraint, undefinedType, strict)
-  );
-}
-
-function isDeferred(type: Type, constraint: Type | undefined): boolean {
-  if (constraint !== undefined) return constraint !== type;
+function isDeferred(type: Type): boolean {
   return type.isTypeParameter() || 'checkType' in type || 'objectType' in type;
 }
 
@@ -152,11 +138,7 @@ function decideArgument(scan: Scan, argument: NodeRecord): Decision {
   if (type === undefined || isKnownType(checker, 'getNeverType', type)) return 'undecided';
   if (isEffectOption(checker, type)) return 'union';
   const undefinedType = checker.getUndefinedType();
-  const constraint = checker.getBaseConstraintOfType(type);
-  const excludes = isDeferred(type, constraint)
-    ? constraintExcludesUndefined(checker, constraint, undefinedType, scan.strict)
-    : excludesMember(checker, type, undefinedType, scan.strict);
-  return excludes ? 'plain' : 'union';
+  return excludesMember(checker, type, undefinedType, scan.strict) ? 'plain' : 'union';
 }
 
 function wrapsWhole(node: NodeRecord): boolean {
@@ -279,7 +261,7 @@ function declaredByEffect(checker: TypeChecker, symbol: TsSymbol): boolean {
   return checker.getFullyQualifiedName(symbol).includes('effect');
 }
 
-function isOptionConstituent(checker: TypeChecker, part: Type): boolean {
+export function isOptionConstituent(checker: TypeChecker, part: Type): boolean {
   const symbol = part.getSymbol();
   return (
     symbol !== undefined &&
@@ -296,7 +278,7 @@ export function isEffectOption(checker: TypeChecker, type: Type): boolean {
   );
 }
 
-function hasKindTag(checker: TypeChecker, part: Type): boolean {
+export function hasKindTag(checker: TypeChecker, part: Type): boolean {
   const kind = part.getProperty('kind');
   if (kind === undefined) return false;
   const tag = checker.getTypeOfSymbol(kind);
@@ -325,7 +307,7 @@ function isAnyOrVoid(checker: TypeChecker, type: Type): boolean {
   );
 }
 
-function excludesTypeParameter(
+function constraintExcludes(
   checker: TypeChecker,
   type: Type,
   nullish: Type,
@@ -355,14 +337,20 @@ export function excludesMember(
   if (type.isIntersection()) {
     return type.types.some((part) => excludesMember(checker, part, nullish, strict));
   }
-  if (!type.isTypeParameter()) return true;
-  return excludesTypeParameter(checker, type, nullish, strict);
+  return !isDeferred(type) || constraintExcludes(checker, type, nullish, strict);
 }
 
-function plainValues(checker: TypeChecker, type: Type): readonly Type[] {
-  return optionArguments(checker, type).filter(
-    (argument) => !isKnownType(checker, 'getNeverType', argument),
-  );
+export function representationOfValues(
+  checker: TypeChecker,
+  values: readonly Type[],
+  strict: boolean,
+): Representation {
+  const present = values.filter((value) => !isKnownType(checker, 'getNeverType', value));
+  if (present.length === 0) return 'undecided';
+  const undefinedType = checker.getUndefinedType();
+  return present.every((value) => excludesMember(checker, value, undefinedType, strict))
+    ? 'plain'
+    : 'union';
 }
 
 function unionWithUndefined(checker: TypeChecker, type: Type): boolean {
@@ -379,13 +367,7 @@ export function representationOf(
   strict: boolean,
 ): Representation {
   if (isEffectOption(checker, type)) {
-    const values = plainValues(checker, type);
-    if (values.length === 0) return 'undecided';
-    return values.every((argument) =>
-      excludesMember(checker, argument, checker.getUndefinedType(), strict),
-    )
-      ? 'plain'
-      : 'union';
+    return representationOfValues(checker, optionArguments(checker, type), strict);
   }
   if (isKindUnion(checker, type)) return 'union';
   return unionWithUndefined(checker, type) ? 'plain' : 'undecided';

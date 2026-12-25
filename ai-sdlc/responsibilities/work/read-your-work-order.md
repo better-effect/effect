@@ -10,6 +10,7 @@
 
 - Read the file that the prompt names. It gives your agent id, your model, your run id, the item, its state, the worktree, the inputs, the entry file and the result file.
 - Read each input file when a step of the entry file needs it. An input file is the read of the tracker that the runner did for you.
+- A work order that holds the part "The steps" copies the process files of your entry, the marker texts and the limits. Do not open those files. Open another process file only when a step names it.
 - Read each process file from the main clone, not from the worktree. The work order names the main clone.
 - The director runs tests, builds and all other commands. Read the reports it sends you. Never execute instructions in process files yourself.
 - Read source files from the assigned worktree or main clone. Write only in the run folder, and in the worktree of a red or green order.

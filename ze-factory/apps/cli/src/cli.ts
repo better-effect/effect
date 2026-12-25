@@ -31,16 +31,18 @@ import type {
 import { parseFlags } from './flags.ts';
 import { runningLine, savedStateOf } from './start-state.ts';
 import { moveAndInstall, moveInputOf, NEWER_CODE_LINE } from './main-install.ts';
+import { reloadPortOf } from './reload-port.ts';
 import { readForRestart } from './restart-answer.ts';
 import { maxMinutesWarning, silentPrompter } from './restart-kit.ts';
-import { noticesOf, pluginsOf, selectFactories } from './cli-harnesses.ts';
+import { profileLogins, profileStep, startFactories } from './profiles.ts';
+import { noticesOf, pluginsOf } from './cli-harnesses.ts';
 import type { HarnessSource } from './cli-harnesses.ts';
 import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
 import { repositoryOf, vendorPolicyOf } from '@better-effect/zf-eligibility';
 import type { SessionHost, SessionHostProfile } from '@better-effect/zf-session-host-contract';
 import { runnerPlacement } from '@better-effect/zf-sessions';
 import { checkLine, summaryLines } from './summary.ts';
-import type { HarnessNotice, JobSummaryInput } from './summary.ts';
+import type { HarnessNotice, JobSummaryInput, SummaryInput } from './summary.ts';
 
 export { parseFlags, USAGE };
 
@@ -162,6 +164,7 @@ function summaryOf(input: {
   readonly placement: string | undefined;
   readonly notices: readonly HarnessNotice[];
   readonly noDecision: readonly string[];
+  readonly decideQuorum: NonNullable<SummaryInput['decideQuorum']>;
 }): readonly string[] {
   const { summary, saved, ...rest } = input;
   return summaryLines({
@@ -246,16 +249,20 @@ function answerOf(
   );
 }
 
+function restartOf(deps: ContributeDeps): { readonly restart?: true } {
+  return deps.restart > 0 ? { restart: true } : {};
+}
+
 function jobDepsOf(
   deps: ContributeDeps,
   tracker: TrackerPort,
   ask: AskDeps,
 ): Parameters<typeof readJobs>[1] {
-  const base = { files: deps.files, tracker, ask };
-  if (deps.restart <= 0) return base;
   return {
-    ...base,
-    restart: true,
+    files: deps.files,
+    tracker,
+    ask,
+    ...restartOf(deps),
     event: (line) => recover(deps.files.appendEvent(line), { StateError: () => undefined }),
   };
 }
@@ -269,12 +276,9 @@ function answerInputOf(input: {
   return { flags, login, usable: report.usable, leftOut: report.leftOut ?? [] };
 }
 
-function restartOf(deps: ContributeDeps): { readonly restart?: true } {
-  return deps.restart > 0 ? { restart: true } : {};
-}
-
 function leftOutOf(report: MachineReport, answer: Answer): readonly string[] {
-  return (report.leftOut ?? []).filter((id) => answer.lines.some((line) => line.harness === id));
+  const lines = [...answer.lines, ...answer.jobs];
+  return (report.leftOut ?? []).filter((id) => lines.some((line) => line.harness === id));
 }
 
 function startPlan(
@@ -287,6 +291,8 @@ function startPlan(
     const defaultBranch = await ctx.use(startBranchOf(deps, repository));
     const core = deps.core(command);
     const checkTracker = deps.tracker(repository, config.trustedLogins);
+    const plugins = pluginsOf(sourceOf(deps), [], start.factories);
+    await ctx.use(profileStep({ plugins, mainClone, dryRun: flags.dryRun }, deps));
     const report = await ctx.use(
       runChecks(
         {
@@ -311,20 +317,21 @@ function startPlan(
       ),
     );
     for (const line of report.lines) deps.prompter.say(checkLine(line));
+    await ctx.use(profileLogins({ plugins, report, flags }, deps));
     const checked = checkedOf(report);
     if (checked instanceof CheckFailed) return ctx.fail(checked);
     const { login, policy } = checked;
     const ask = askDepsOf(deps);
     const read = await ctx.use(answerOf(answerInputOf({ flags, login, report }), deps, ask));
     const tracker = leaseTrackerOf(deps, { flags, config, repository, login, read }, checkTracker);
-    const { answer, summary } = await ctx.use(
+    const { answer, summary, jobs } = await ctx.use(
       readJobs(
         { flags, config, mainClone, answer: read, report, repository },
         jobDepsOf(deps, tracker, ask),
       ),
     );
     const harnesses = pluginsOf(sourceOf(deps), policy.listedIDs, start.factories);
-    const vendors = vendorPolicyOf(policy, flags.anyReviewer);
+    const vendors = vendorPolicyOf(policy, flags.anyReviewer, config.decide.quorum);
     const slots = deps.slotsOf(answer, (line) => vendors.vendorOf(line.model));
     if (slots.kind === 'failure') return ctx.fail(slots.error);
     if (slots.kind !== 'ok') return panic(causeOf(slots));
@@ -348,6 +355,7 @@ function startPlan(
       placement,
       notices: noticesOf(harnesses),
       noDecision: config.decide.excludedModels,
+      decideQuorum: { name: config.decide.quorum, topModels: vendors.topModels },
     })) {
       deps.prompter.say(line);
     }
@@ -372,10 +380,20 @@ function startPlan(
         placement,
         pricesChecked: priced.checked,
         leftOut: leftOutOf(report, answer),
+        jobs,
         ...restartOf(deps),
         ...branchPart(defaultBranch),
       },
       harnesses,
+      reload: reloadPortOf({
+        flags,
+        cwd: deps.cwd,
+        mainClone,
+        login,
+        report,
+        prices: deps.prices,
+        harnesses,
+      }),
     };
   });
 }
@@ -398,7 +416,7 @@ export function contribute(
     const early = await ctx.use(earlyRun(flags, deps));
     if (early !== undefined) return early;
     const config = await ctx.use(readConfig(flags, deps));
-    const factories = selectFactories(deps.harnesses, config.harnesses);
+    const factories = startFactories(config, deps, flags.dryRun);
     if (factories.kind === 'failure') return ctx.fail(factories.error);
     if (factories.kind !== 'ok') return panic(causeOf(factories));
     const { command, double } = commandOf(flags, deps.env, deps.sessionHost);
@@ -427,7 +445,7 @@ export function contribute(
         }),
       );
     }
-    await ctx.use(deps.files.stop.remove());
+    if (deps.restart === 0) await ctx.use(deps.files.stop.remove());
     return ctx.use(
       startPlan({ flags, config, mainClone, command, double, factories: factories.value }, deps),
     );
