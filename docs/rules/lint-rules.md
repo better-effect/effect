@@ -277,6 +277,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - `{{api}}` has no automatic migration
   - Fix: Rewrite `{{api}}` by hand with the replacement of `{{module}}`: {{replacement}}; see `#{{anchor}}`
 - `{{api}}` has no automatic migration
+  - Fix: Rewrite `{{api}}` by hand: {{replacement}}; see `#not-yet-covered`
+- `{{api}}` has no automatic migration
   - Fix: Rewrite it by hand: build one module-level `wire(map)` and run each op with `run(op, deps)` over the deps it builds (DL-221); see `#runtime-lazy`
 - The effect module `{{module}}` has no automatic path ({{fate}})
   - Fix: Rewrite the use of `{{module}}` by hand; see `#not-yet-covered`
@@ -320,6 +322,10 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Keep both branches in `condition ? onNone() : onSome(value)`; see `#rule-migrate-option`
 - This Option fallback has a direct value form
   - Fix: Use `value ?? fallback` for a plain value and `condition ? value : fallback` when `null` is a value; see `#rule-migrate-option`
+- This Option bridge from a nullable value has a direct representation
+  - Fix: Write `value ?? undefined` for a plain representation; test the value and build the tagged union for a tagged representation; see `#rule-migrate-option`
+- This Option extractor has a direct value form
+  - Fix: Use the value itself for `getOrUndefined` and `value ?? null` for `getOrNull` on a plain value; read `value` after a `kind` test for a tagged value; see `#rule-migrate-option`
 - This Option use has a shape without a safe automatic rewrite
   - Fix: Rewrite `Option.match(subject, handlers)` by hand; see `#rule-migrate-option`
 - The type does not establish which Option representation is safe

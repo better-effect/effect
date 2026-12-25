@@ -142,6 +142,22 @@ describe('mapping table', () => {
     }
   });
 
+  it('[OP-33] the five Option bridge and extractor members have an automatic MAPPING row for migrate-option', () => {
+    const members = [
+      'fromNullishOr',
+      'fromUndefinedOr',
+      'fromNullOr',
+      'getOrUndefined',
+      'getOrNull',
+    ];
+    expect(members).toHaveLength(5);
+    for (const member of members) {
+      const entry = lookup('Option', member);
+      expect(entry?.rule, `Option.${member}`).toBe('migrate-option');
+      expect(entry?.fix, `Option.${member}`).toBe('auto');
+    }
+  });
+
   it('[mapping] keys are unique and equal module.member', () => {
     expect(MAPPING.length).toBeGreaterThan(0);
     const seen = new Set<string>();
