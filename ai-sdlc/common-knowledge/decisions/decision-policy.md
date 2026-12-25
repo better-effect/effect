@@ -111,7 +111,7 @@ Assumptions:
 
 - The decision quorum file settles these three cases. The names below map to its rules.
 - Waiting: fewer than two counted picks, and an eligible vendor has a slot on the roster, also a busy slot. The decision waits for that slot.
-- A missing quorum: diversity is short. For example, one counted pick and no other eligible vendor. The sweep posts the `short` quorum marker. At the limit of short passes, the quorum is unreachable, and one question goes to a person. No disagreement marker is posted.
+- A missing quorum: diversity is short. For example, one counted pick and no other eligible vendor. The sweep posts the `short` quorum marker. When two passes in a row find the same shortage, the quorum is unreachable, and one question goes to a person. No disagreement marker is posted.
 - A disagreement: two counted picks name two different ids. No other case of picks is a disagreement. The disagreement marker also carries a question that models never decide, and it then names the line of that list.
 - A pick that this file makes void counts as no pick. It makes no disagreement, and it ends no wait.
 

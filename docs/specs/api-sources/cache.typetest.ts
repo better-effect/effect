@@ -7,7 +7,7 @@ import { NamedError, op, ok, err, run } from "./core.js";
 import type { Op, Result } from "./core.js";
 import { memo, batch } from "./cache.js";
 import type { KeyValueStore, StoredEntry, Memoised } from "./cache.js";
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 
 type Equal<X, Y> = (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2 ? true : false;
 declare function expectType<Expected>(): <Actual>(value: Actual & (Equal<Actual, Expected> extends true ? unknown : never)) => void;
@@ -58,10 +58,10 @@ const asMap: KeyValueStore<StoredEntry> = new Map<string, StoredEntry>();
 declare const keyvLike: { get(k: string): Promise<any>; set(k: string, v: any, ttl?: number): Promise<boolean>; delete(k: string): Promise<boolean> };
 const asKeyv: KeyValueStore<StoredEntry> = keyvLike;
 const UserSchema = z.object({ id: z.string(), name: z.string() });
-memo(loadUser, { store: { kv: asMap, namespace: "users", value: UserSchema } });
-memo(loadUser, { store: { kv: asKeyv, namespace: "users", value: UserSchema } });
+memo(loadUser, { persist: { store: asMap, namespace: "users", value: UserSchema } });
+memo(loadUser, { persist: { store: asKeyv, namespace: "users", value: UserSchema } });
 // @ts-expect-error the store's value schema must produce A
-memo(loadUser, { store: { kv: asMap, namespace: "users", value: z.object({ id: z.string() }) } });
+memo(loadUser, { persist: { store: asMap, namespace: "users", value: z.object({ id: z.string() }) } });
 
 // ── batch: per-key Results, inferred V and E ────────────────────────────────
 declare const db: Db;
