@@ -213,6 +213,7 @@ export interface Steps {
   readRules?: (input: {
     readonly sha: string;
     readonly paths: readonly string[];
+    readonly inPlace?: boolean;
   }) => Op<RulesRead, GitError>;
   moveClone?: (input: { readonly sha: string }) => Op<'moved' | 'dirty', GitError>;
   probeHold: (input: { readonly record: HoldRecord; readonly now: number }) => Op<ProbeResult>;

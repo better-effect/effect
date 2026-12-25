@@ -2,7 +2,13 @@ import { describe, expect, it } from '@rstest/core';
 import { sampleConfig } from '@better-effect/zf-testkit';
 import { keptFor } from '../src/kept.ts';
 import { newMemory } from '../src/loop-context.ts';
-import { changedKeys, changeKindOf, startKeysIn } from '../src/reload-kinds.ts';
+import {
+  changedKeys,
+  changeKindOf,
+  IN_PLACE_KEYS,
+  outOfPlaceKeysIn,
+  startKeysIn,
+} from '../src/reload-kinds.ts';
 
 const CONFIG = sampleConfig();
 const CONFIG_PATH = 'ze-factory/config/ze-factory.json';
@@ -44,5 +50,12 @@ describe('kinds of a change: unit tests generated from this BDD description: Giv
     const first = newMemory();
     expect(kept(first)).toBe(kept(first));
     expect(kept(newMemory())).not.toBe(kept(first));
+  });
+
+  it('[ADHK-06] in place are only value keys: a key of a file, a folder or a command, a key that a start reads and an unknown key need a new start, and the key start itself is in place (valid, invalid, exceptional)', () => {
+    expect(outOfPlaceKeysIn(['flow', 'intake', 'start'])).toStrictEqual([]);
+    const others = ['cleanRoom', 'preflight', 'limitsFile', 'generators', 'nonsense'];
+    expect(outOfPlaceKeysIn(['disk', ...others])).toStrictEqual(others);
+    expect(startKeysIn(IN_PLACE_KEYS)).toStrictEqual(['start']);
   });
 });

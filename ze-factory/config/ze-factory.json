@@ -295,8 +295,11 @@
     "selfUpdateStop": "resume",
     "selfUpdateWaitMinutes": 10,
     "selfUpdateDrainMinutes": 30,
+    "selfUpdateQuietMinutes": 25,
+    "selfUpdateMaxWaitMinutes": 60,
     "hotReload": false,
-    "hotReloadTeam": true
+    "hotReloadTeam": true,
+    "hotReloadConfig": true
   },
   "cloneCare": {
     "everyHours": 6,

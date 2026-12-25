@@ -160,6 +160,8 @@ export interface StartBeatMemory {
 
 export interface SelfUpdateMemory {
   dueAt: number | undefined;
+  firstAt: number | undefined;
+  lookedAt: string | undefined;
   refused: string | undefined;
   moveTo: string | undefined;
 }
@@ -353,7 +355,13 @@ export function newMemory(): LoopMemory {
     ledgerCounts: new Map(),
     clockAt: undefined,
     selfUpdateSaid: false,
-    selfUpdate: { dueAt: undefined, refused: undefined, moveTo: undefined },
+    selfUpdate: {
+      dueAt: undefined,
+      firstAt: undefined,
+      lookedAt: undefined,
+      refused: undefined,
+      moveTo: undefined,
+    },
     reload: newReloadMemory(),
     baseCheckAt: undefined,
     laggingSince: undefined,
