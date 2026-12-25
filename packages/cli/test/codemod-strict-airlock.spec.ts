@@ -238,10 +238,15 @@ describe('the codemod in a strict project', () => {
     '[ALF-08] a failed write of the airlock file is an error of the run, and the calls stay inline',
     async () => {
       const dir = await presetProject('strict', { 'src/a.ts': PROMISE_SOURCE });
-      const ports = failingWritePorts((path) => path.includes('no-retry.ts'));
+      const refused: string[] = [];
+      const ports = failingWritePorts((path) => {
+        if (!path.includes('no-retry.ts')) return false;
+        refused.push(path);
+        return true;
+      });
       const result = await migrate(dir, ['src/a.ts'], { ports });
       expect(result.errors.map((error) => error.file)).toStrictEqual([HELPER]);
-      expect(result.errors[0]?.message).toContain('disk full');
+      expect(result.errors[0]?.message).toBe(`disk full: ${refused[0] ?? 'no write was refused'}`);
       expect(existsSync(join(dir, HELPER))).toBe(false);
       expect(await readFileText(dir, 'src/a.ts')).toBe(PROMISE_INLINE);
     },
