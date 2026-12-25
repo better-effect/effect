@@ -101,6 +101,7 @@ const RETIRED_SPELLINGS: readonly {
 ];
 
 async function makeGate(cwd: string): Promise<ESLint> {
+  expect(PLUGIN_PREFIX).toBeDefined();
   return new ESLint({
     cwd,
     overrideConfigFile: true,

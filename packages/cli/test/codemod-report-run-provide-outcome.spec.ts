@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { unreachable } from '@better-effect/core';
@@ -189,6 +190,7 @@ async function reportOf(
     stages: { codemod: async (opts, p) => valueOfOp(runCodemod({ ...opts, plugin }, p)) },
   };
   await valueOfOp(upgrade(options, ports));
+  expect(existsSync(join(dir, 'be-migration', 'report.json'))).toBe(true);
   const read = async (name: string): Promise<string> =>
     readFile(join(dir, 'be-migration', name), 'utf8');
   return {
