@@ -66,8 +66,9 @@ A red or green session can ask for a typecheck or a lint of its own worktree whi
 - Before the runner builds a decide order, it reads the newest decision marker of the issue (`decideRoute` in `ze-factory/domain/work-order/src/route.ts`).
 - A question or a disagreement: the decision is not open for picks. The runner ends the run with no model. The outcome is `blocked`. It adds the label `tracker.labels:waiting-on-a-person` when it is missing.
 - An agreement of models: the runner ends the run with no model. The outcome is `blocked`.
-- A `picked-by` label of the vendor of the slot: the runner ends the run with no model. The outcome is `stopped`.
-- Otherwise the runner gives the order of `pick-an-option`.
+- A `picked-by` label of the vendor of the slot, under the quorum `vendors`: the runner ends the run with no model. The outcome is `stopped`.
+- A pick marker of the worker id of the slot, under the quorum `top-models`: the same end. The label does not count there.
+- Otherwise the runner gives the order of `pick-an-option`. The first rule of the order states the quorum in force ([claims.md](claims.md)). It holds also when a process file says something else.
 
 ## The input files that replace a read of the tracker
 

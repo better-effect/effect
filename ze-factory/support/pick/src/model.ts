@@ -1,5 +1,6 @@
 import type { Op } from '@better-effect/kernel';
-import { vendorNamed } from './vendors.ts';
+import { askerVendor, decideRefusal } from './decide-rule.ts';
+import type { DecideRefusal, PickFields } from './decide-rule.ts';
 import type { VendorRule } from './vendors.ts';
 import type { GhFailure } from './gh-support.ts';
 
@@ -131,6 +132,7 @@ export interface Sources {
   readonly summary?: () => string;
   readonly vendorRules?: (modelsFile: string | undefined) => readonly VendorRule[];
   readonly sameVendorReviewers?: (modelsFile: string | undefined) => readonly string[];
+  readonly topModels?: (modelsFile: string | undefined) => readonly string[];
 }
 
 export interface Worker {
@@ -141,6 +143,7 @@ export interface Worker {
   readonly sameVendorAllowed?: boolean;
   readonly sameVendorReviewer?: boolean;
   readonly vendorRules?: readonly VendorRule[];
+  readonly topModels?: readonly string[];
   readonly leaseMs?: number;
 }
 
@@ -224,20 +227,24 @@ export function issueOfPull(pull: PullRequest): number | undefined {
   return pull.branch === `issue-${String(issue)}` || pull.trusted ? issue : undefined;
 }
 
-export function askerVendor(body: string, rules: readonly VendorRule[]): string | undefined {
-  const named = new Set<string | undefined>();
-  for (const found of body.matchAll(/^Asker-vendor:[ \t]*(\S.*?)[ \t]*\r?$/gmu))
-    named.add(vendorNamed(found[1] ?? '', rules));
-  const [only] = named;
-  return named.size === 1 ? only : undefined;
-}
-
 function represented(issue: Issue, vendor: string): boolean {
   const label = `${PICKED_BY_PREFIX}${vendor}`.toLowerCase();
   return issue.labels.some((name) => name.toLowerCase() === label);
 }
 
+export function topRefusal(
+  issue: Issue,
+  worker: Worker,
+  picks?: readonly PickFields[],
+): DecideRefusal | undefined {
+  const { vendorRules: rules = [], topModels } = worker;
+  return topModels === undefined
+    ? undefined
+    : decideRefusal({ body: issue.body, picks, rules, topModels }, worker);
+}
+
 export function mayDecide(issue: Issue, worker: Worker): boolean {
+  if (worker.topModels !== undefined) return topRefusal(issue, worker) === undefined;
   const asker = askerVendor(issue.body, worker.vendorRules ?? []);
   return asker !== undefined && asker !== worker.vendor && !represented(issue, worker.vendor);
 }
@@ -276,6 +283,17 @@ export interface PickTrace {
   readonly conflict: (issue: number) => void;
 }
 const ASKER_LINE: Readonly<RegExp> = Object.freeze(/^Asker-vendor:[ \t]*\S/mu);
+function decisionExclusion(issue: Issue, state: string, worker: Worker): string | undefined {
+  if (worker.topModels !== undefined) {
+    const refusal = state === DECIDE_STATE ? topRefusal(issue, worker) : undefined;
+    return refusal === undefined ? undefined : `Decision: ${refusal}`;
+  }
+  if (represented(issue, worker.vendor)) return 'Vendor already represented';
+  if (state === DECIDE_STATE && !mayDecide(issue, worker))
+    return 'Asker vendor missing, ambiguous or the same';
+  return undefined;
+}
+
 function profileExclusion(
   issue: Issue,
   state: string,
@@ -287,10 +305,7 @@ function profileExclusion(
       return 'Missing or ambiguous asker vendor';
     return undefined;
   }
-  if (represented(issue, worker.vendor)) return 'Vendor already represented';
-  if (state === DECIDE_STATE && !mayDecide(issue, worker))
-    return 'Asker vendor missing, ambiguous or the same';
-  return undefined;
+  return decisionExclusion(issue, state, worker);
 }
 export function exclusion(
   issue: Issue,

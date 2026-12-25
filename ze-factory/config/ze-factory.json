@@ -205,7 +205,12 @@
   },
   "warmStart": { "enabled": true, "harnesses": ["claude", "grok"], "reviewTrees": true },
   "profiles": { "harnesses": [] },
-  "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true, "unstaffedMinutes": 30 },
+  "decide": {
+    "excludedModels": ["haiku"],
+    "questionsToQuorum": true,
+    "unstaffedMinutes": 30,
+    "quorum": "top-models"
+  },
   "claimWalk": { "freshReads": 40, "queueWaitMinutes": 5 },
   "finishTail": { "detach": true, "scratches": true },
   "finish": { "holdSlot": false, "poolSize": 6 },
