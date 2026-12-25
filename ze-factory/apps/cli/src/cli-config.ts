@@ -54,6 +54,7 @@ import { stageViewsIn } from './cli-config-stage-views.ts';
 import { claimWalkIn } from './cli-config-claim-walk.ts';
 import { claimsIn } from './cli-config-claims.ts';
 import { finishPoolIn } from './cli-config-finish.ts';
+import { toolStartsIn } from './cli-config-tool-starts.ts';
 import { gateExecutorIn } from './cli-config-gate-executor.ts';
 import { faultsIn } from './cli-config-faults.ts';
 import { cleanupIn } from './cli-config-cleanup.ts';
@@ -301,6 +302,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     heavyQueue: heavyQueueOf(root, problems),
     ...localGatesOf(root, problems),
     ...gateExecutorIn(root, problems),
+    ...toolStartsIn(root, problems),
     ...generatorsIn(root, problems),
     ...gateReuseIn(root, problems),
     ...gateJudgeIn(root, problems),

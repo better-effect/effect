@@ -152,6 +152,12 @@
     ["red-repository", "vocabulary", "api-report"]
   ],
   "lintParts": { "beside": true, "alone": ["^apps/"] },
+  "toolStarts": {
+    "directNx": true,
+    "directTargets": true,
+    "installFiles": ["pnpm-workspace.yaml", "pnpm-lock.yaml"],
+    "nxFile": "nx.json"
+  },
   "gateExecutor": {
     "kind": "ci",
     "ciGates": ["vocabulary", "lint-types", "red-lint-types", "red-repository", "api-report"],

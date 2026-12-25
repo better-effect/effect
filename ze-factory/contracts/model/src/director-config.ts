@@ -33,6 +33,7 @@ import type { GateLanesConfig } from './gate-lanes-config.ts';
 import type { LintPartsConfig } from './lint-parts-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
 import type { RoomPoolSetting } from './room-pool-config.ts';
+import type { ToolStartsConfig } from './tool-starts-config.ts';
 import type { ReadyBufferConfig } from './ready-buffer-config.ts';
 
 export interface ShortByCoresConfig {
@@ -330,6 +331,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly frozenPaths: readonly string[];
   readonly localGates?: LocalGatesConfig;
   readonly gateExecutor?: GateExecutorConfig;
+  readonly toolStarts?: ToolStartsConfig;
   readonly generators?: readonly GeneratorConfig[];
   readonly gateReuse?: GateReuseConfig;
   readonly gateJudge?: GateJudgeConfig;

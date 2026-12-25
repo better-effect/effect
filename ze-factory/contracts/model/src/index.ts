@@ -184,6 +184,8 @@ export type {
   GateExecutorKind,
   GateReadPriority,
 } from './gate-executor-config.ts';
+export { DEFAULT_TOOL_WORKER } from './tool-starts-config.ts';
+export type { ToolStartsConfig, ToolWorkerConfig } from './tool-starts-config.ts';
 export { DEFAULT_CLEANUP } from './cleanup-config.ts';
 export type { CleanupConfig } from './cleanup-config.ts';
 export { DEFAULT_FINISH_TAIL } from './finish-tail-config.ts';

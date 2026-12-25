@@ -30,6 +30,7 @@ import {
   listenCrashes,
   fileLanes,
   LANE_STALE_MS,
+  toolingOf,
   loadGate,
   listenSignals,
   watchFile,
@@ -282,6 +283,13 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
         home,
       });
       const { config, defaultBranch, repository: planned } = end.plan;
+      const tooling = toolingOf({
+        config: config.toolStarts,
+        exec,
+        jobs,
+        base,
+        denied: phase.value.denied,
+      });
       const claimRefs = claimRefsWiring({
         claims: config.claims,
         github: config.github,
@@ -301,7 +309,7 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
           mapError(
             runPlan(end, {
               clock: DEFAULT_CLOCK,
-              exec,
+              exec: tooling.exec,
               files: loopFiles,
               signals,
               watchFile,
@@ -319,7 +327,7 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
               reload: end.reload,
               steps: stepsOf,
               tools: { otel, worker: workerEntry((specifier) => import.meta.resolve(specifier)) },
-              jobs,
+              jobs: tooling.jobs,
               attempts: attemptLedger,
               lanes: (width, group) =>
                 fileLanes({
@@ -416,6 +424,7 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
         if (ended.exit === EXIT.resume) endCommands();
         return ended.exit === 0 ? 0 : ctx.fail(new ContributeExit({ code: ended.exit, line: '' }));
       } finally {
+        tooling.close();
         await ctx.use(jobs.close());
         signals.close();
       }
