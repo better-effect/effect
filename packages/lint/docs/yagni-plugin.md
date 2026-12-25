@@ -1,6 +1,6 @@
 # YagniPlugin
 
-No summary yet.
+The lint plugin object that the package exports.
 
 ```dts
 export interface YagniPlugin {

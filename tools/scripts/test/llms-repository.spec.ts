@@ -15,6 +15,7 @@ import { entriesOk } from './support/lint-api-entries.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
+const KERNEL = '@better-effect/kernel';
 const CHILD_TIMEOUT_MS = 30_000;
 const LOAD_VALUES = [
   'const [url, names] = [process.argv[1], JSON.parse(process.argv[2])];',
@@ -160,9 +161,12 @@ function differingValues(entry: ApiEntry, listed: readonly ManifestExport[]): re
 }
 
 describe('llms on the repository', () => {
-  it('[LL-09] on the repository the manifest lists the whole public surface with the shipped values (valid) [CC-15]', () => {
+  it('[LL-09] on the repository the manifest lists the whole public surface except the internal kernel, with the shipped values (valid) [CC-15]', () => {
     const manifest = buildManifest(REPO_ROOT);
-    const entries = entriesOk(REPO_ROOT);
+    const published = entriesOk(REPO_ROOT);
+    expect(published.some((entry) => entry.packageName === KERNEL)).toBe(true);
+    expect(manifest.packages.map((found) => found.name)).not.toContain(KERNEL);
+    const entries = published.filter((entry) => entry.packageName !== KERNEL);
     expect(manifest.packages.map((found) => found.name)).toEqual(
       [...new Set(entries.map((entry) => entry.packageName))].toSorted(),
     );

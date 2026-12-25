@@ -1,6 +1,6 @@
 # runMain
 
-No summary yet.
+Runs one op as the whole program and sets the process exit code.
 
 ```dts
 export declare function runMain<A, E, R>(main: Op<A, E, R>, ...args: MainArgs<A, E, R>): void;
@@ -12,14 +12,15 @@ export declare function runMain<A, E, R>(main: Op<A, E, R>, ...args: MainArgs<A,
 
 ### Options
 
-| Option        | Default                    | What it does                                                           |
-| ------------- | -------------------------- | ---------------------------------------------------------------------- |
-| `deps`        | none                       | The deps of the op. Required when the op needs deps.                   |
-| `exitCode`    | `1` for every failure      | Maps a failure to an exit code from 0 to 255.                          |
-| `report`      | prints a failure or defect | Gets the final result once. `false` prints nothing.                    |
-| `onShutdown`  | none                       | Runs after the op ends and before the deps are disposed.               |
-| `exitTimeout` | `DEFAULT_EXIT_TIMEOUT`     | The most time in ms that the shutdown may take. `Infinity` is allowed. |
-| `signals`     | `DEFAULT_SIGNALS`          | The signals that stop the program. An empty list adds no listener.     |
+| Option        | Default                    | What it does                                                                                                       |
+| ------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `deps`        | none                       | The deps of the op. Required when the op needs deps.                                                               |
+| `context`     | none                       | Context fields for every op: `runHook`, `clock`, `random`, `attempt`. `runMain` keeps its own signal and shutdown. |
+| `exitCode`    | `1` for every failure      | Maps a failure to an exit code from 0 to 255.                                                                      |
+| `report`      | prints a failure or defect | Gets the final result once. `false` prints nothing.                                                                |
+| `onShutdown`  | none                       | Runs after the op ends and before the deps are disposed.                                                           |
+| `exitTimeout` | `DEFAULT_EXIT_TIMEOUT`     | The most time in ms that the shutdown may take. `Infinity` is allowed.                                             |
+| `signals`     | `DEFAULT_SIGNALS`          | The signals that stop the program. An empty list adds no listener.                                                 |
 
 `DEFAULT_SIGNALS` is `['SIGINT', 'SIGTERM']`. `DEFAULT_EXIT_TIMEOUT` is `10000`.
 

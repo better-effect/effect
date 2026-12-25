@@ -213,4 +213,15 @@ describe('llms manifest', () => {
       expect(renderLlms(manifest)).toBe(text);
     }
   });
+
+  it('[LL-14] [regression] a package whose name only starts with kernel stays listed (valid)', () => {
+    const root = createFixtureRoot({
+      alpha: versioned(ONE, '0.1.0'),
+      'kernel-tools': versioned(ONE, '0.1.0'),
+    });
+    expect(buildManifest(root).packages.map((found) => found.name)).toEqual([
+      '@better-effect/alpha',
+      '@better-effect/kernel-tools',
+    ]);
+  });
 });

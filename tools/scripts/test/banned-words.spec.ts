@@ -5,7 +5,7 @@ import { settleSync } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import { BANNED_WORDS, main, scan } from '../../../packages/tools/banned-words/src/index.ts';
 import { parseJson } from '@better-effect/tools-io/script-io';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { valueOf } from '@better-effect/tools-test-support/results';
 import {
   BANNED_ARGS,
   BANNED_LOCATIONS,

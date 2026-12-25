@@ -14,7 +14,7 @@
 
 <do>
 
-- Run the clean-room check.
+- The runner ran the clean-room check before the push, with the upstream copy of the main clone, and pushed only after it found no shared line. Do not run it again.
 - Check the whole of each file against the standards rows of the issue, not only the changed lines.
 - Check that a touched test file that the plan marks for conversion is converted whole.
 
