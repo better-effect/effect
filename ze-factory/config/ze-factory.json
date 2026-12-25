@@ -256,6 +256,7 @@
   "cleanup": { "removeMerged": true },
   "start": {
     "claimFirst": true,
+    "claimOnReady": true,
     "boardMaxAgeMinutes": 15,
     "savedLogin": true,
     "renewSupervisor": true,

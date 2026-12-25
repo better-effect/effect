@@ -43,6 +43,7 @@ import { sameStart, startStateOf } from './loop-start.ts';
 import { countOf, nextTick, timeOf, spawnerOf } from './loop-run.ts';
 import { coreDownStep, coreIsHeld, faultStep, launchHoldProbes } from './holds.ts';
 import {
+  claimSoon,
   launchClaim,
   healthStep,
   launchJobs,
@@ -271,6 +272,9 @@ function wireTasks(context: LoopContext, memory: LoopMemory, tasks: Scope<never,
   memory.start = spawnerOf(tasks, memory, context);
   memory.onResult = (slot) => {
     wakeSlot(context, memory, slot);
+  };
+  memory.claimSoon = () => {
+    claimSoon(context, memory);
   };
   memory.afterTask = (key, hadRun) => {
     afterTask(context, memory, { key, hadRun });

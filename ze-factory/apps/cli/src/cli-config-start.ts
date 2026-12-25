@@ -7,7 +7,7 @@ import { wholeIn } from './cli-config-tuning.ts';
 const KEY = 'start';
 
 function sectionOf(source: Record<string, unknown>, problems: string[]): StartConfig {
-  const flag = (key: 'claimFirst' | 'renewSupervisor' | 'savedLogin'): boolean => {
+  const flag = (key: 'claimFirst' | 'claimOnReady' | 'renewSupervisor' | 'savedLogin'): boolean => {
     if (!Object.hasOwn(source, key)) return DEFAULT_START[key];
     const found = source[key];
     if (isBoolean(found)) return found;
@@ -21,6 +21,7 @@ function sectionOf(source: Record<string, unknown>, problems: string[]): StartCo
   };
   return {
     claimFirst: flag('claimFirst'),
+    claimOnReady: flag('claimOnReady'),
     boardMaxAgeMinutes: whole('boardMaxAgeMinutes'),
     savedLogin: flag('savedLogin'),
     renewSupervisor: flag('renewSupervisor'),
