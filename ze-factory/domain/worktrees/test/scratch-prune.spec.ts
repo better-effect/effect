@@ -386,4 +386,31 @@ describe('scratch prune at start: unit tests generated from this BDD description
     for (const slow of ['processesIn', 'status', 'ignored']) expect(inside).not.toContain(slow);
     expect(inside).toContain('removeWorktree');
   });
+
+  it('[ADSP-17] a scratch with changes that is still young keeps its changes with an outcome of its own, and a clean young one goes (valid)', async () => {
+    const git = world({ statuses: { [SCRATCH]: ['?? m.txt'] } });
+    const saves = inputOf();
+    const young = { ...saves.input, keepChanges: new Set([SCRATCH]) };
+    const ends = await pruned(git, { ...saves, input: young });
+    expect(ends).toMatchObject([{ kind: 'kept', outcome: 'kept-changes' }]);
+    expect(saves.asked).toStrictEqual([]);
+    expect(removes(git)).toStrictEqual([]);
+    const clean = world();
+    expect((await pruned(clean, { ...saves, input: young })).map((end) => end.kind)).toStrictEqual([
+      'removed',
+    ]);
+  });
+
+  it('[ADSP-18] the process scan of the pass saves the first scan of a clean scratch, and a process that started after it still keeps the worktree (invalid)', async () => {
+    const worked = (): boolean => false;
+    const quiet = world();
+    await pruned(quiet, { ...inputOf(), input: { ...inputOf().input, worked } });
+    expect(quiet.calls.filter((call) => call.method === 'processesIn')).toHaveLength(1);
+    expect(removes(quiet)).toHaveLength(1);
+    for (const statuses of [{}, { [SCRATCH]: ['?? m.txt'] }]) {
+      const busy = world({ statuses, processes: { [SCRATCH]: [{ pid: 9, command: 'vim x' }] } });
+      await pruned(busy, { ...inputOf(), input: { ...inputOf().input, worked } });
+      expect(removes(busy)).toStrictEqual([]);
+    }
+  });
 });

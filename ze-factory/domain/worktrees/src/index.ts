@@ -1,7 +1,7 @@
 export { standOnBase } from './base-stand.ts';
 export { BASE_FETCH_WAITS_MS } from './base-stand.ts';
-export type { BaseStand } from './base-stand.ts';
-export { HOOK_FILE, prepareEnv, prepareWorktree } from './prepare.ts';
+export type { BaseStand, NewerSelf } from './base-stand.ts';
+export { PREPARE_STEPS, HOOK_FILE, prepareEnv, prepareWorktree } from './prepare.ts';
 export { PREPARE_FAULT_FILE, PREPARE_FAULT_WHAT } from './prepare-branch-fault.ts';
 export type { PrepareTimes, StopSignal } from './prepare.ts';
 export {
@@ -94,6 +94,7 @@ export { retireRooms, RETIRE_PARALLEL } from './room-retire.ts';
 export type { RetireInput, RoomEnd } from './room-retire.ts';
 export {
   acquireRoom,
+  SLOT_ROOM_PREFIX,
   slotRoomPathOf,
   isCarriedHow,
   MODULES_FILE,
@@ -117,8 +118,32 @@ export { isTidyCandidate, sliceFrom } from './tidy-slice.ts';
 export type { TidyShape, TidySlice } from './tidy-slice.ts';
 export type { AsidePrune } from './leftover-aside-prune.ts';
 export { noteTidy } from './tidy-note.ts';
+export type { BranchPull, MergedRule } from './merged-proof.ts';
+export { mergedProof } from './merged-proof.ts';
+export { foreignReason } from './leftover-owner.ts';
+export type { WorkedFolders } from './leftover-owner.ts';
 export type { TidyNote, TidyNoter, TidyOutcome } from './tidy-note.ts';
 export { headIsOnlyMainMerge } from './main-merge.ts';
 export { unpushedCount } from './unpushed.ts';
 export type { Unpushed } from './unpushed.ts';
 export { hiddenReason, nestedGitReason } from './scratch-keep.ts';
+export {
+  GRAPH_FILE,
+  POOL_FILE,
+  POOL_SLOT,
+  isPoolMark,
+  parsePoolNote,
+  poolMarkOf,
+  poolNoteText,
+} from './room-pool-text.ts';
+export type { PoolNote } from './room-pool-text.ts';
+export {
+  makePoolRoom,
+  poolRoomPathOf,
+  refreshPoolRoom,
+  roomStepsReady,
+  scanPool,
+} from './room-pool.ts';
+export type { PoolDeps, PoolFound, PoolRoomInput, PoolRoomMade } from './room-pool.ts';
+export { takePoolRoom } from './room-pool-take.ts';
+export type { PoolTaken, PoolTakeInput, TakeRoom, TakeRoomAsk } from './room-pool-take.ts';

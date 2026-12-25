@@ -1,6 +1,7 @@
 import type { Op } from '@better-effect/kernel';
 import type { TrackerError } from '@better-effect/zf-model';
 import type { ClaimRefsPort } from './claim-refs-port.ts';
+import type { CiRunsPort } from './gate-executor.ts';
 import type { TrackerBudget, WriteLaneReport } from './gh-budget.ts';
 import type { HeldItems, ItemsOptions } from './held-items.ts';
 import type { IssueTrackerPort } from './issue-tracker-port.ts';
@@ -27,6 +28,7 @@ export interface TrackerPacing {
   readonly flush?: () => void;
   readonly pausedUntil?: () => PauseEnds;
   readonly pauseUntil?: (ends: PauseEnds) => void;
+  readonly ciRuns?: CiRunsPort;
 }
 
 export type TrackerPort = TrackerMethods & TrackerPacing;
@@ -44,6 +46,7 @@ const PACING_KEYS: readonly string[] = Object.freeze([
   'flush',
   'pausedUntil',
   'pauseUntil',
+  'ciRuns',
 ]);
 
 function sameShape<P extends object>(view: unknown, port: P): view is P {
