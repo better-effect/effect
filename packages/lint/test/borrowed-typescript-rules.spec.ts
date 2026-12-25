@@ -10,6 +10,7 @@ import { CATALOGUE, rowOf } from '../src/catalogue.ts';
 import { borrowed, configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
 import { isRecord } from '../src/kit/ast.ts';
+import { STRICT_TYPE_CHECKED_EXPECTED } from './support/strict-type-checked-expected.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
@@ -57,6 +58,12 @@ const TYPED_ERROR_RULES = {
   ],
   '@typescript-eslint/no-implied-eval': 'error',
 } as const;
+const STRICT_RULES = Object.fromEntries(
+  STRICT_TYPE_CHECKED_EXPECTED.map(({ id, options }) => [
+    `@typescript-eslint/${id}`,
+    options.length === 0 ? 'error' : ['error', ...options],
+  ]),
+);
 const OXLINT_PRESETS = [
   ['recommended', 63],
   ['migrate-from-effect', 78],
@@ -280,7 +287,7 @@ describe('DL-166 generated presets', () => {
     expect(tiers['typed']).toBeUndefined();
   });
 
-  it('[TP-01] each type-checked tier gets a TypeScript-only entry with the two promise rules and the seven typed-error rules, and strict-type-checked adds no-unsafe-type-assertion and strict-boolean-expressions', () => {
+  it('[TP-01] each type-checked tier gets a TypeScript-only entry with the two promise rules and the seven typed-error rules, and strict-type-checked adds the strict rules, no-unsafe-type-assertion and strict-boolean-expressions', () => {
     const tiers: Readonly<Record<string, readonly FlatConfigEntry[] | undefined>> = configs;
     for (const name of ['recommended-type-checked', 'strict-type-checked'] as const) {
       const entries = tiers[name] ?? [];
@@ -296,7 +303,11 @@ describe('DL-166 generated presets', () => {
         ...TYPED_ERROR_RULES,
         [NAMING_ID]: ['error', ...NAMING_OPTIONS_OF_TYPED],
         ...(name === 'strict-type-checked'
-          ? { [ASSERTION_ID]: 'error', [STRICT_BOOLEAN_ID]: STRICT_BOOLEAN_VALUE }
+          ? {
+              ...STRICT_RULES,
+              [ASSERTION_ID]: 'error',
+              [STRICT_BOOLEAN_ID]: STRICT_BOOLEAN_VALUE,
+            }
           : {}),
       });
     }

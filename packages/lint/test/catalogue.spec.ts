@@ -21,6 +21,7 @@ import {
   STATUSES,
   registeredNames,
 } from './support/catalogue-constants.ts';
+import { STRICT_TYPE_CHECKED_EXPECTED } from './support/strict-type-checked-expected.ts';
 import {
   MIN_SENTENCE_LENGTH,
   normaliseSentence,
@@ -169,7 +170,7 @@ describe('catalogue and the registered rules', () => {
     const builtBorrowed = CATALOGUE.filter(
       (row) => row.kind === 'borrowed' && row.status === 'built',
     );
-    expect(builtBorrowed.map((row) => row.id).toSorted()).toStrictEqual([
+    const expected = [
       'await-thenable',
       'consistent-type-assertions',
       'consistent-type-imports',
@@ -192,7 +193,10 @@ describe('catalogue and the registered rules', () => {
       'strict-boolean-expressions',
       'switch-exhaustiveness-check',
       'use-unknown-in-catch-callback-variable',
-    ]);
+      ...STRICT_TYPE_CHECKED_EXPECTED.map((rule) => rule.id),
+    ];
+    expect(expected).toHaveLength(87);
+    expect(builtBorrowed.map((row) => row.id).toSorted()).toStrictEqual(expected.toSorted());
     const CORE_IDS: ReadonlySet<string> = new Set([
       'no-async-promise-executor',
       'no-empty',
