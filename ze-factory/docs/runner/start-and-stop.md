@@ -12,7 +12,7 @@ This file says how the runner starts, what one tick does, who owns each phase of
 ## Flags and modes
 
 - A run flag changes how the runner works. A mode flag makes the command do one other thing and exit: `--stop`, `--status`, `--report`, `--check-core`, `--cleanup`, `--login`. Two modes at once are refused. `--apply` is allowed only with `--cleanup`.
-- A mode refuses each run flag. The run flags are `--setup`, `--dry-run`, `--once`, `--any-reviewer`, `--allow-unpriced`, `--first`, `--only`, `--states`, `--jobs`, `--space`, `--base-ref` (when not the default) and the four `--max-*` flags. The message is `<mode> takes no run flag: <flag>`. `--config` and `--hc` stay allowed. `--since` stays allowed with `--report`.
+- A mode refuses each run flag. The run flags are `--setup`, `--dry-run`, `--once`, `--any-reviewer`, `--allow-unpriced`, `--first`, `--only`, `--states`, `--jobs`, `--space`, `--base-ref` (when not the default) and the four `--max-*` flags. The message is `<mode> takes no run flag: <flag>`. `--config` and `--hc` stay allowed. `--since`, `--from`, `--to`, `--json`, `--otlp` and `--otlp-file` stay allowed with `--report`.
 - `--first <n>` with an item that `--only` does not list is refused with `--first <n> is not in --only`. A refusal is a usage error, exit 2.
 - `--once` ends the runner after one run for each slot of this start. A slot that a second start keeps from the first one counts the kept run as its one run.
 - `--base-ref <ref>` pins the run. The clone stands on the sha of the ref that the runner pins at "go". The run never follows `origin/main` and never self-updates (see "Base and self-update").

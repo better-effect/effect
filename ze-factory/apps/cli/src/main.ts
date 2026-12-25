@@ -71,6 +71,7 @@ import { finishLines } from './main-finish.ts';
 import { loadCheck, noteEnd, noteFailure } from './start-failure.ts';
 import type { FailureEvent } from './start-failure.ts';
 import { reportLines } from './report-run.ts';
+import { SPAN_OUT } from './report-spans.ts';
 import { restartOf } from './restart-kit.ts';
 import { supervisorEntry } from './supervisor-entry.ts';
 import { roleOf } from './supervisor.ts';
@@ -227,6 +228,7 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
       git,
       sessionHost: DEFAULT_SESSION_HOST,
       core,
+      spans: SPAN_OUT,
       tracker,
       useLogin: login.use,
       checkApp: login.checkApp,
