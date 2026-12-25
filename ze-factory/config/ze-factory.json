@@ -320,5 +320,17 @@
     "mergedBranchDays": 7
   },
   "intake": { "runnerTakes": true, "skipIdlePass": true },
-  "jobs": { "fromAnswer": true }
+  "jobs": { "fromAnswer": true },
+  "chatBridge": {
+    "pollSeconds": 3,
+    "failureBaseSeconds": 3,
+    "failureMaxSeconds": 60,
+    "statusSeconds": 30,
+    "runnersSeconds": 10,
+    "deskCheckSeconds": 60,
+    "wakeOnReply": true,
+    "parallelFeeds": true,
+    "conditionalReads": true,
+    "asyncToolHook": true
+  }
 }
