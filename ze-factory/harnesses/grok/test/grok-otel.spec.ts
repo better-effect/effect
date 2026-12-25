@@ -23,10 +23,11 @@ function filesOf(found: 'none' | 'broken'): UsageFiles {
     nestedFiles: () =>
       found === 'none' ? ok([]) : err(new OtelReportError({ message: 'unreadable' })),
     readLines: () => ok(undefined),
+    realPath: (target) => ok(target),
   };
 }
 
-describe('grok otel: unit tests generated from this BDD description: Given the Grok event mapper, the usage sources and the setup target, When a record, an env or a config file goes in, Then the event, the sources and the printed lines match what the adapter gave before the move, and a config with its own telemetry table or an unreadable store gives a failure line or no event, and a block whose keys are lost or changed fails the check until enable repairs it (GKO-09), and the block leaves each Grok home that had it, also when the home variable changed after the install (GKO-10), and a config that cannot be read is not written (GKO-11) (GKO-01, GKO-02, GKO-03, GKO-04, GKO-05, GKO-06, GKO-07, GKO-08), and a block that lost a marker keeps its record until it is whole again (GKO-12)', () => {
+describe('grok otel: unit tests generated from this BDD description: Given the Grok event mapper, the usage sources and the setup target, When a record, an env or a config file goes in, Then the event, the sources and the printed lines match what the adapter gave before the move, and a config with its own telemetry table or an unreadable store gives a failure line or no event, and a block whose keys are lost or changed fails the check until enable repairs it (GKO-09), and the block leaves each Grok home that had it, also when the home variable changed after the install (GKO-10), and a config that cannot be read is not written (GKO-11) (GKO-01, GKO-02, GKO-03, GKO-04, GKO-05, GKO-06, GKO-07, GKO-08), and a block that lost a marker keeps its record until it is whole again (GKO-12), and a block with an unpaired marker fails the check (GKO-13), and keys that were moved outside the markers fail the removal (GKO-14), and two names of one session folder or config give one source and one removal (GKO-15)', () => {
   it('[GKO-01] the entry names the harness, its vendor, its service and its session key, and has no trace reader (valid)', () => {
     expect(grokTelemetry.harness).toBe('grok');
     expect(grokTelemetry.vendor).toBe('xai');
@@ -232,5 +233,63 @@ describe('grok otel: unit tests generated from this BDD description: Given the G
     bed.files.set('/a/config.toml', whole);
     await run(grokTarget.disable({ ...bed.setup, env: {} }));
     expect(bed.files.get('/a/config.toml')).toBe(SEED);
+  });
+
+  it('[GKO-13] a block with an unpaired marker fails the check, and the whole block passes (valid, invalid, exceptional)', async () => {
+    const start = '# >>> better-effect otel grok (pnpm setup-otel)\n';
+    const end = '# <<< better-effect otel grok';
+    for (const text of [
+      GROK_BLOCK.replace(start, ''),
+      GROK_BLOCK.replace(end, ''),
+      `${GROK_BLOCK}\n${end}`,
+    ]) {
+      const bed = memorySetup({ [CONFIG]: `${text}\n` });
+      await run(grokTarget.check(bed.setup));
+      expect(bed.lines).toStrictEqual([
+        `FAIL Grok (${CONFIG}: our otel block is missing or damaged)`,
+      ]);
+    }
+  });
+
+  it('[GKO-14] keys that were moved outside the markers fail the removal and stay with their record (invalid)', async () => {
+    const bed = memorySetup({ [CONFIG]: SEED });
+    await run(grokTarget.enable(bed.setup));
+    const whole = bed.files.get(CONFIG) ?? '';
+    const prior = bed.files.get(bed.setup.paths.prior);
+    for (const moved of [
+      whole.replace(/(# >>>.*\n)((?:telemetry\..*\n)+)(# <<<.*\n)/u, '$1$3$2'),
+      whole.replace(/(# >>>.*\n)(telemetry\..*\n)/u, '$2$1'),
+    ]) {
+      expect(moved).not.toBe(whole);
+      bed.files.set(CONFIG, moved);
+      bed.lines.length = 0;
+      await run(grokTarget.disable(bed.setup));
+      expect(bed.lines).toHaveLength(1);
+      expect(bed.lines[0]).toContain(`FAIL Grok (${CONFIG} has settings of the director outside`);
+      expect(bed.files.get(CONFIG)).toBe(moved);
+      expect(bed.files.get(bed.setup.paths.prior)).toBe(prior);
+    }
+  });
+
+  it('[GKO-15] a symlinked home counts once for usage and removal, and a folder that cannot be resolved counts as itself (valid, exceptional)', async () => {
+    const env = { HOME: '/nowhere', GROK_HOME: '/link' };
+    const standard = '/nowhere/.grok';
+    const realPath = (target: string) => ok(target.replace('/link', standard));
+    expect(grokTelemetry.sources(env, filesOf('none'))).toHaveLength(3);
+    expect(grokTelemetry.sources(env, { ...filesOf('none'), realPath })).toHaveLength(2);
+    const unresolved = () => err(new OtelReportError({ message: 'no such folder' }));
+    const files = { ...filesOf('none'), realPath: unresolved };
+    expect(grokTelemetry.sources(env, files)).toHaveLength(3);
+    const linked = `${MEMORY_HOME}/link/config.toml`;
+    const bed = memorySetup(
+      { [CONFIG]: `${GROK_BLOCK}\n\n${SEED}`, [linked]: `${GROK_BLOCK}\n\n${SEED}` },
+      { env: { GROK_HOME: `${MEMORY_HOME}/link` } },
+    );
+    const system = {
+      ...bed.setup.system,
+      realPath: (target: string) => ok(target.replace('/link/', '/.grok/')),
+    };
+    await run(grokTarget.disable({ ...bed.setup, system }));
+    expect(bed.lines).toStrictEqual([`changed: removed Grok otel keys (${linked})`]);
   });
 });

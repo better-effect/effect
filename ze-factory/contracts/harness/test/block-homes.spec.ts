@@ -8,6 +8,7 @@ import {
   savedBlocks,
   sessionRootsOf,
   SetupError,
+  uniqueByRealPath,
   wholeTexts,
 } from '../src/otel/index.ts';
 import type { BlockRemoval, OtelSetup } from '../src/otel/index.ts';
@@ -34,7 +35,7 @@ async function removeAll(setup: OtelSetup): Promise<string> {
 
 const DENIED = err(new SetupError({ message: 'denied', code: 1 }));
 
-describe('block homes: unit tests generated from this BDD description: Given telemetry blocks in more than one home of a harness, When they are recorded and removed and the session folders are listed, Then a saved text belongs to its own file and no later text replaces it (BLH-01), the removal goes through each file once and forgets it (BLH-02), a file that cannot be read or written, or that has lost a marker, keeps its text and its record until a retry (BLH-03), and the session folders are the ones of the named home, the standard home and the profile, each once (BLH-04), and a record that is there but cannot be read, is empty or does not parse stops each change (BLH-05)', () => {
+describe('block homes: unit tests generated from this BDD description: Given telemetry blocks in more than one home of a harness, When they are recorded and removed and the session folders are listed, Then a saved text belongs to its own file and no later text replaces it (BLH-01), the removal goes through each file once and forgets it (BLH-02), a file that cannot be read or written, or that has lost a marker, keeps its text and its record until a retry (BLH-03), and the session folders are the ones of the named home, the standard home and the profile, each once (BLH-04), and a record that is there but cannot be read, is empty or does not parse stops each change (BLH-05), and keys that were moved outside the markers keep the file and the record with a failure line until they are gone (BLH-06), and two names of one real file are removed once and both records go, while a name that cannot be resolved counts as itself (BLH-07), and a list of paths keeps the first name of each real path (BLH-08)', () => {
   it('[BLH-01] each file keeps the first text that was saved for it (valid, exceptional)', async () => {
     const { setup } = memorySetup({});
     for (const [file, saved] of [
@@ -136,5 +137,54 @@ describe('block homes: unit tests generated from this BDD description: Given tel
     files.set(prior, good);
     expect(await removeAll(setup)).toBe('ok');
     expect(files.get('/a')).toBe('mine = 1\n');
+  });
+
+  it('[BLH-06] keys that were moved outside the markers stay with a failure line and their record until they are gone (invalid, exceptional)', async () => {
+    const moved = '# >>> better-effect kit\n# <<< better-effect kit\nours = 1\n';
+    const { setup, files, lines } = memorySetup({ '/a': moved });
+    await run(rememberBlock(setup, 'kit-block', '/a', undefined));
+    const kept = await run(savedBlocks(setup, 'kit-block'));
+    const removal: BlockRemoval = {
+      ...REMOVAL,
+      texts: new Map([['/a', moved]]),
+      hasBlock: (text) => text.includes('# >>>'),
+      without: (text) => text.replaceAll(/# (?:>>>|<<<).*\n/gu, ''),
+    };
+    expect((await run(removeBlocks(setup, removal))).kind).toBe('ok');
+    expect(setup.report.failed).toBe(true);
+    expect(lines.at(-1)).toContain('FAIL Kit (/a has settings of the director outside its markers');
+    expect(files.get('/a')).toBe(moved);
+    expect(await run(savedBlocks(setup, 'kit-block'))).toStrictEqual(kept);
+    const empty = moved.replace('ours = 1\n', '');
+    files.set('/a', empty);
+    await run(removeBlocks(setup, { ...removal, texts: new Map([['/a', empty]]) }));
+    expect(files.get('/a')).toBe('\n');
+    expect(await run(savedBlocks(setup, 'kit-block'))).toStrictEqual(ok(new Map()));
+  });
+
+  it('[BLH-07] two names of one real file are removed once with the saved text, and both records go (valid, exceptional)', async () => {
+    const block = 'ours = 1\na = 1\n';
+    const { setup, files, lines } = memorySetup({ '/real': block, '/link': block });
+    await run(rememberBlock(setup, 'kit-block', '/link', undefined));
+    await run(rememberBlock(setup, 'kit-block', '/real', 'mine = 1\n'));
+    const realPath = (file: string) => ok(file === '/link' ? '/real' : file);
+    const aliased = { ...setup, system: { ...setup.system, realPath } };
+    const texts = wholeTexts(aliased, 'Kit', ['/link', '/real', '/link']);
+    expect([...(texts?.keys() ?? [])]).toStrictEqual(['/link']);
+    await run(removeBlocks(aliased, { ...REMOVAL, texts: texts ?? new Map() }));
+    expect(files.get('/link')).toBe('a = 1\nmine = 1\n');
+    expect(lines).toStrictEqual(['changed: removed Kit (/link)']);
+    expect(await run(savedBlocks(setup, 'kit-block'))).toStrictEqual(ok(new Map()));
+  });
+
+  it('[BLH-08] a list of paths keeps the first name of each real path, and a path that cannot be resolved keeps itself (valid, invalid, exceptional)', () => {
+    const realPath = (file: string) =>
+      file === '/gone' ? DENIED : ok(file.replace('/link', '/real'));
+    expect(uniqueByRealPath(['/link', '/gone', '/real', '/gone', '/b'], realPath)).toStrictEqual([
+      '/link',
+      '/gone',
+      '/b',
+    ]);
+    expect(uniqueByRealPath([], realPath)).toStrictEqual([]);
   });
 });

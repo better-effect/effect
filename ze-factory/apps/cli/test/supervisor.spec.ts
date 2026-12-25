@@ -248,6 +248,15 @@ describe('supervisor: unit tests generated from this BDD description: Given a su
     expect(roleOf({ AGENT_DIRECTOR_CHILD: '0' }, ['--setup'])).toBe('supervisor');
   });
 
+  it('[AD-SUP-22] both word forms of the login entry are direct, and a word that only looks alike is not (valid, invalid, exceptional)', () => {
+    for (const argv of [['--login', 'codex'], ['--login=codex'], ['--login=']]) {
+      expect(roleOf({}, argv)).toBe('direct');
+      expect(roleOf({ AGENT_DIRECTOR_CHILD: '1' }, argv)).toBe('direct');
+    }
+    expect(roleOf({}, ['--logins=codex'])).toBe('supervisor');
+    expect(roleOf({}, ['--config=--login'])).toBe('supervisor');
+  });
+
   it('[AD-SUP-12] --setup is dropped from the first restart on, and no other word is (valid)', () => {
     const args = ['--setup', '--once', '--base-ref', 'origin/x'];
     expect(childArgs(args, 0)).toStrictEqual(args);

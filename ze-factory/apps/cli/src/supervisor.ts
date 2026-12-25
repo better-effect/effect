@@ -33,7 +33,9 @@ const FIRST_FINAL_CODES: readonly number[] = Object.freeze([
 ]);
 
 export function roleOf(env: Environment, argv: readonly string[]): Role {
-  if (argv.some((word) => DIRECT_FLAGS.includes(word))) return 'direct';
+  const direct = (word: string): boolean =>
+    DIRECT_FLAGS.includes(word) || word.startsWith('--login=');
+  if (argv.some(direct)) return 'direct';
   return env[CHILD_VARIABLE] === '1' ? 'child' : 'supervisor';
 }
 

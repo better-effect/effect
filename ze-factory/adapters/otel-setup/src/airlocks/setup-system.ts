@@ -13,6 +13,7 @@ import {
   openSync,
   readFileSync,
   readSync,
+  realpathSync,
   renameSync,
   rmSync,
   statSync,
@@ -72,6 +73,10 @@ export function effectiveUser(): Answer<number> {
 
 export function readText(file: string): Answer<string> {
   return attempt(() => readFileSync(file, 'utf8'));
+}
+
+export function realPath(target: string): Answer<string> {
+  return attempt(() => realpathSync(target));
 }
 
 export function makeFolder(folder: string, mode?: number): Answer<void> {
@@ -175,6 +180,7 @@ export const SETUP_SYSTEM: SetupSystem = Object.freeze({
   fileState,
   executableState,
   readText,
+  realPath,
   writeText,
   removePath,
   parseSettings,

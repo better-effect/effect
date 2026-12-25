@@ -1,8 +1,16 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { rotateLog } from '../src/airlocks/setup-system.ts';
+import { SETUP_SYSTEM, rotateLog } from '../src/airlocks/setup-system.ts';
 
 const homes: string[] = [];
 
@@ -16,7 +24,7 @@ afterEach(() => {
   for (const made of homes.splice(0)) rmSync(made, { recursive: true, force: true });
 });
 
-describe('setup system log rotation: unit tests generated from this BDD description: Given the collector.log file of a base folder and a size cap, When rotateLog runs before the collector restarts, Then a file over the cap moves to the .1 file and the old .1 file is replaced (SPR-10), a file at or under the cap and a missing file stay as they are and answer false (SPR-11, SPR-12), and a folder in place of the file is not moved (SPR-13)', () => {
+describe('setup system log rotation: unit tests generated from this BDD description: Given the collector.log file of a base folder and a size cap, When rotateLog runs before the collector restarts, Then a file over the cap moves to the .1 file and the old .1 file is replaced (SPR-10), a file at or under the cap and a missing file stay as they are and answer false (SPR-11, SPR-12), and a folder in place of the file is not moved (SPR-13), and the real path of a symlinked file is the file itself, and a missing path gives a failure (SPR-14)', () => {
   it('[SPR-10] a file over the cap moves to the .1 file and replaces an older .1 file (valid)', () => {
     const file = path.join(home(), 'collector.log');
     writeFileSync(file, 'x'.repeat(20));
@@ -49,5 +57,19 @@ describe('setup system log rotation: unit tests generated from this BDD descript
     expect(rotateLog(path.join(base, 'other.log'), 0)).toStrictEqual({ kind: 'ok', value: false });
     expect(rotateLog(base, 0)).toStrictEqual({ kind: 'ok', value: false });
     expect(existsSync(`${base}.1`)).toBe(false);
+  });
+
+  it('[SPR-14] a symlink resolves to its file, and a missing path and a dangling link fail (valid, invalid, exceptional)', () => {
+    const base = home();
+    const file = path.join(base, 'config.toml');
+    writeFileSync(file, '');
+    symlinkSync(file, path.join(base, 'link.toml'));
+    symlinkSync(path.join(base, 'gone'), path.join(base, 'dangling'));
+    expect(SETUP_SYSTEM.realPath(path.join(base, 'link.toml'))).toStrictEqual({
+      kind: 'ok',
+      value: realpathSync(file),
+    });
+    expect(SETUP_SYSTEM.realPath(path.join(base, 'absent')).kind).toBe('failure');
+    expect(SETUP_SYSTEM.realPath(path.join(base, 'dangling')).kind).toBe('failure');
   });
 });

@@ -3,6 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { isString } from '@better-effect/kernel/guards';
 import type { SetupError } from './errors.ts';
 import { readMarked } from './marked-block.ts';
+import { realPathOr, uniqueByRealPath } from './session-files.ts';
 import { readPrior, restoreText, writePrior } from './setup-files.ts';
 import type { Prior } from './setup-merges.ts';
 import type { OtelSetup } from './target.ts';
@@ -70,7 +71,9 @@ export function wholeTexts(
   name: string,
   files: readonly string[],
 ): BlockTexts | undefined {
-  const each = [...new Set(files)].map((file) => [file, wholeText(setup, name, file)] as const);
+  const each = uniqueByRealPath(files, setup.system.realPath).map(
+    (file) => [file, wholeText(setup, name, file)] as const,
+  );
   const whole = each.flatMap(([file, text]) => (text === undefined ? [] : [[file, text] as const]));
   return whole.length === each.length ? new Map(whole) : undefined;
 }
@@ -83,30 +86,64 @@ export function lostMarkers(
   return `${name} (${file} lost the markers of the director: delete its telemetry settings there, put back the text that "${section}" in ${paths.prior} has for this file, or delete that entry, and run this again)`;
 }
 
+function namesOf(setup: OtelSetup, known: SavedTexts, file: string): readonly string[] {
+  const realOf = (target: string): string => realPathOr(setup.system.realPath, target);
+  const real = realOf(file);
+  return [file, ...[...known.keys()].filter((each) => each !== file && realOf(each) === real)];
+}
+
+interface Rewritten {
+  readonly file: string;
+  readonly text: string;
+  readonly saved: string;
+  readonly after: string;
+}
+
+function removalProblem(
+  setup: OtelSetup,
+  removal: BlockRemoval,
+  { file, text, saved, after }: Rewritten,
+): string | undefined {
+  const { name, owned, hasBlock } = removal;
+  const marked = hasBlock(text);
+  if (!marked && !sameOwned(text, saved, owned)) return lostMarkers(setup, removal, file);
+  const refusal = rewriteRefusal(name, { file, before: text, after, owned });
+  if (refusal !== undefined || !marked || sameOwned(after, saved, owned)) return refusal;
+  return `${name} (${file} has settings of the director outside its markers, so the block is not removed: delete those settings there and run this again)`;
+}
+
+function forgetBlocks(
+  setup: OtelSetup,
+  section: string,
+  names: readonly string[],
+): Op<void, SetupError> {
+  return changePrior(setup, (prior) => {
+    const files = prior[section];
+    if (files === undefined) return;
+    prior[section] = Object.fromEntries(
+      Object.entries(files).filter(([file]) => !names.includes(file)),
+    );
+  });
+}
+
 export function removeBlocks(setup: OtelSetup, removal: BlockRemoval): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-remove-blocks')(async (ctx) => {
-    const { name, what, section, owned, texts, hasBlock, without } = removal;
+    const { name, what, section, texts, hasBlock, without } = removal;
     const known = await ctx.use(savedBlocks(setup, section));
     for (const file of texts.keys()) {
       const text = wholeText(setup, name, file);
-      if (text === undefined || (!known.has(file) && !hasBlock(text))) continue;
-      const saved = known.get(file) ?? '';
+      const names = namesOf(setup, known, file);
+      if (text === undefined || (!names.some((each) => known.has(each)) && !hasBlock(text)))
+        continue;
+      const saved = names.map((each) => known.get(each)).find((each) => each !== undefined) ?? '';
       const after = without(text, saved);
-      const whole = hasBlock(text) || sameOwned(text, saved, owned);
-      const problem = whole
-        ? rewriteRefusal(name, { file, before: text, after, owned })
-        : lostMarkers(setup, removal, file);
+      const problem = removalProblem(setup, removal, { file, text, saved, after });
       if (problem !== undefined) {
         setup.report.fail(problem);
         continue;
       }
       if (hasBlock(text)) await ctx.use(restoreText(setup, file, after, what));
-      await ctx.use(
-        changePrior(setup, (prior) => {
-          const { [file]: gone, ...rest } = prior[section] ?? {};
-          if (gone !== undefined) prior[section] = rest;
-        }),
-      );
+      await ctx.use(forgetBlocks(setup, section, names));
     }
   });
 }

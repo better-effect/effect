@@ -156,6 +156,10 @@ function recordingFiles(touched: string[]): UsageFiles {
       touched.push(file);
       return err(missing(file));
     },
+    realPath: (target) => {
+      touched.push(target);
+      return err(missing(target));
+    },
   };
 }
 

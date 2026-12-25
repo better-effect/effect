@@ -4,6 +4,7 @@ import type { Op } from '@better-effect/kernel';
 import {
   hasTool,
   installedTarget,
+  markerProblem,
   parseToml,
   rewriteRefusal,
   rememberAbsent,
@@ -53,13 +54,14 @@ function check(setup: OtelSetup): Op<void, SetupError> {
     await yieldNow();
     const text = valueOf(setup.system.readText(file)) ?? '';
     const parsed = parseToml(text);
+    const marked = markerProblem(text) === undefined;
     if (parsed.kind === 'failure') report.fail(`${NAME} (${file}: ${parsed.error.message})`);
-    else if (grokTelemetryKept(text)) {
+    else if (marked && grokTelemetryKept(text)) {
       const where = hasGrokBlock(text)
         ? 'otel block in the config'
         : 'otel keys in its own [telemetry] table';
       report.pass(`${NAME} (${file}, ${where})`);
-    } else if (hasTelemetryTable(text))
+    } else if (marked && hasTelemetryTable(text))
       report.fail(`${NAME} (${file} has its own [telemetry] table: set the otel_* keys by hand)`);
     else report.fail(`${NAME} (${file}: our otel block is missing or damaged)`);
   });
