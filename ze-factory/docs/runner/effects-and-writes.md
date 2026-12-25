@@ -112,7 +112,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 
 ## Tracker budget: the count and the conditional reads
 
-- The event `gh-calls` comes at most once a minute, and once more when the loop ends. It has the calls since the last event, the total, `kinds` (the count per call shape, such as `issues.get`, `issues.comments`, `pulls.get`, `git.refs.post`, `graphql` or `issue.list`), `notModified` (the answers 304) and, when it is known, `remaining`, `limit` and `resetAt` of the REST `core` budget. When a GraphQL answer was read, `graphqlRemaining` and `graphqlResetAt` give the remaining points and the reset of the separate GraphQL budget. `notModifiedKinds` counts the 304 answers per call shape, so `kinds` less `notModifiedKinds` shows which reads cost budget. A key holds no number, no name and no body text (`ghKindOf` in `ze-factory/adapters/tracker-github/src/gh-kind.ts`).
+- The event `gh-calls` comes at most once a minute, and once more when the loop ends. It has the calls since the last event, the total, `kinds` (the count per call shape, such as `issues.get`, `issues.comments`, `pulls.get`, `git.refs.post`, `issue.list`, `graphql.items`, `graphql.edit`, `graphql.pull`, `graphql.heads` or `graphql` for another query), `notModified` (the answers 304) and, when it is known, `remaining`, `limit` and `resetAt` of the REST `core` budget. When a GraphQL answer was read, `graphqlRemaining` and `graphqlResetAt` give the remaining points and the reset of the separate GraphQL budget. `notModifiedKinds` counts the 304 answers per call shape, so `kinds` less `notModifiedKinds` shows which reads cost budget. A key holds no number, no name and no body text (`ghKindOf` in `ze-factory/adapters/tracker-github/src/gh-kind.ts`).
 - A REST read (`gh api` with GET, no `graphql`) asks with `--include`. The adapter keeps the ETag and the body of a 200 answer in an LRU memory of `ghBudget.cacheEntries` entries (`ze-factory/adapters/tracker-github/src/etag-memory.ts`). The next read of the same arguments sends `If-None-Match`. A 304 answer gives the kept body, though gh ends with code 1. GitHub does not count a 304 against the primary rate limit.
 - A GraphQL call that is not paged asks with `--include` too, only to read its rate headers. The adapter gives back the body alone. A paged GraphQL call asks with no `--include`, because each page would print its own head.
 - The comments of an item are read page by page (`per_page=100`, then `&page=2` and on), with no `--paginate`. Each page is its own conditional read with its own ETag. The read stops at the first page that is not full. So a long item answers 304 on every page that did not change.
@@ -201,7 +201,18 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
   3. `first-only`: under `ghBudget.firstPercent` (4 %). Each read that guards no write waits for the reset.
   4. The beats, the writes, and every read of a finishing run always go. The finish uses the view `urgent` of the shared tracker (`shareTracker`), so the reads that guard its writes have the priority `first`.
 - The REST budget and the GraphQL budget both count for the levels `no-claims` and `first-only`.
+- A rate limit of the board read holds the free slots until the named reset, and at most for the breaker gap.
 - A start that meets a rate limit in the checks `gh login` or `gh may write` waits for the reset, says so in one line and tries again (`ze-factory/apps/cli/src/check-rate-limit.ts`). It waits at most `startChecks.rateLimitMinutes` (1440). With 0 the start fails at once.
+
+## Tracker budget: one call for many slots
+
+- The item reads that come inside `ghBudget.batchMs` (500 ms) go out as one GraphQL query with one alias per item (`batchedItems` in `ze-factory/adapters/tracker-github/src/held-batch.ts`). The query starts after the last of these reads asked. So an ownership gate still gets an answer from after its question. When a shared query fails, each reader asks alone. A rate limit fails each reader with the same wait.
+- The query uses `issueOrPullRequest`. So a linked number that is a pull request comes in the same answer, and it needs no two REST reads.
+- The query asks at most 20 blockers per item and 20 labels per blocker. GitHub counts 1 point for each 100 connections, and each blocker is one connection. An item with more blockers reads them with REST.
+- The comment edits that come inside two times `ghBudget.batchMs` go out as one mutation with one alias per comment (`batchedEdits` in `ze-factory/adapters/tracker-github/src/edit-batch.ts`). It is one write in the lane. An edit that the answer does not confirm goes to REST alone. An edit whose caller stopped before the send is left out.
+- The timer beats fall on marks of a common grid of `ghBudget.beatGridMs` (30 seconds), so the beats of many slots meet in one mutation. A beat is never later than 4 minutes, and at most one grid step earlier. 0 turns the grid off.
+- The pick board of the runner sends its calls through the tracker (`boardAccess` in `ze-factory/adapters/tracker-github/src/board-source.ts`). So they count in `gh-calls`, use ETags, and wait on the same pause. The comments and the blockers of the pick lines come from the batched item query.
+- `batchMs: 0` sends each item read and each edit alone, and the board calls gh by itself as before.
 
 ## Tracker budget: a login for each runner
 

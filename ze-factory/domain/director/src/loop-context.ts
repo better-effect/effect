@@ -116,7 +116,11 @@ export interface LoopDeps {
   readonly git: (mainClone: string, repository: string, extras?: GitExtras) => GitPort;
   readonly tools: ToolEntries;
   readonly cell?: StateCell;
-  readonly board: (repository: string, trustedLogins: readonly string[]) => BoardSource;
+  readonly board: (
+    repository: string,
+    trustedLogins: readonly string[],
+    tracker?: Pick<TrackerPort, 'ghRead' | 'heldItems'>,
+  ) => BoardSource;
   readonly attempts: AttemptLedgerOf;
   readonly lanes: (width: number, group: LaneGroup) => HeavyLanes;
   readonly jobs?: HeavyJobs;

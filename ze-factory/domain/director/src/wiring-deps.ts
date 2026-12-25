@@ -23,7 +23,13 @@ import type { LaunchDeps, SessionDeps } from '@better-effect/zf-sessions';
 import { detachedOf, runExecOf } from './loop-jobs.ts';
 import type { WiringContext } from './loop-context.ts';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
-import { DEFAULT_CLAIM_WALK, homeOf, privateFolderOf, withWait } from '@better-effect/zf-model';
+import {
+  DEFAULT_CLAIM_WALK,
+  DEFAULT_GH_BUDGET,
+  homeOf,
+  privateFolderOf,
+  withWait,
+} from '@better-effect/zf-model';
 import { timed } from './finish-common.ts';
 import { poolPlanOf } from './pool-plan.ts';
 import { graceOf } from './wiring-grace.ts';
@@ -149,6 +155,7 @@ export function beatPortsOf(c: WiringContext): BeatPorts {
     leaseMs: c.knowledge.limits.lease,
     retry: c.knowledge.limits.retry,
     breakerMs: c.knowledge.limits.breaker,
+    gridMs: (c.plan.config.ghBudget ?? DEFAULT_GH_BUDGET).beatGridMs,
   };
 }
 
@@ -192,7 +199,7 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
   return {
     ...claimPortsOf(c),
     core: c.core,
-    source: c.deps.board(c.plan.repository, c.plan.config.trustedLogins),
+    source: c.deps.board(c.plan.repository, c.plan.config.trustedLogins, c.tracker),
     policy: c.plan.vendorPolicy,
     limits: c.knowledge.limits,
     limitsText: c.knowledge.limitsText,

@@ -121,7 +121,7 @@
     "reuseWorkflows": [".github/workflows/ci.yml"],
     "startSeconds": 90,
     "limitMinutes": 20,
-    "pollSeconds": 20
+    "pollSeconds": 40
   },
   "sessionChecks": {
     "enabled": false,
@@ -230,7 +230,9 @@
     "writeGapMs": 1000,
     "createsPerHour": 400,
     "claimPercent": 10,
-    "firstPercent": 4
+    "firstPercent": 4,
+    "batchMs": 500,
+    "beatGridMs": 30000
   },
   "trustedLogins": [],
   "preflight": [

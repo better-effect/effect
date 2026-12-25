@@ -165,7 +165,7 @@ export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
     },
     core: c.core,
     intake: {
-      board: c.deps.board(c.plan.repository, c.plan.config.trustedLogins).board,
+      board: c.deps.board(c.plan.repository, c.plan.config.trustedLogins, c.tracker).board,
       limits: intakeOf(c.knowledge.limitsText),
       mayPlan: (slot) => slot.role === 'worker' && (c.plan.flags.states?.includes('plan') ?? true),
     },

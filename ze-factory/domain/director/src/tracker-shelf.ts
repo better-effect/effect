@@ -82,6 +82,7 @@ export const PACING_KEYS: readonly string[] = Object.freeze([
   'budget',
   'laneReport',
   'heldItems',
+  'ghRead',
   'pausedUntil',
   'pauseUntil',
   'ciRuns',

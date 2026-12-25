@@ -27,6 +27,8 @@ function sectionOf(source: Record<string, unknown>, problems: string[]): GhBudge
     createsPerHour,
     claimPercent: whole('claimPercent', 0),
     firstPercent: whole('firstPercent', 0),
+    batchMs: whole('batchMs', 0),
+    beatGridMs: whole('beatGridMs', 0),
   };
 }
 

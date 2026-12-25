@@ -17,6 +17,7 @@ const PROCESS_DOCS = path.join(SUPPORT, 'process-docs');
 const PICK_SUITES: readonly string[] = [
   'model-family',
   'pick',
+  'pick-access',
   'pick-approved',
   'pick-board',
   'pick-board-speed',

@@ -14,6 +14,7 @@ export interface GhRunOptions {
   readonly write: boolean;
   readonly body?: string;
   readonly pageRows?: number;
+  readonly timeoutMs?: number;
   readonly priority?: CallPriority;
   readonly partial?: boolean;
   readonly createsAfter?: number;

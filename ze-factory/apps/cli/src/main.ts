@@ -42,6 +42,7 @@ import {
   httpExec,
   trackerPort,
 } from '@better-effect/zf-tracker-github';
+import type { BoardInput } from '@better-effect/zf-tracker-github';
 import { programLookup } from './cli-harnesses.ts';
 import { endMoveOf, installClone, moveAfterDrain, RESUME_INSTALL_MS } from './main-install.ts';
 import { contribute } from './cli.ts';
@@ -283,8 +284,8 @@ function entryOf(): Op<number, ContributeExit> {
               tracker: withLogin(tracker, end.plan.login),
               git,
               board: withLogin(
-                (repository, trustedLogins) =>
-                  pickBoardSource(boardInputOf(base, repository, trustedLogins, login)),
+                (repository, trustedLogins, reader?: BoardInput['tracker']) =>
+                  pickBoardSource(boardInputOf(base, repository, trustedLogins, login, reader)),
                 end.plan.login,
               ),
               token: login.token,

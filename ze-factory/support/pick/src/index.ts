@@ -31,6 +31,8 @@ export {
   tokenOf,
 } from './airlocks/gh.ts';
 export type { GhOptions } from './airlocks/gh.ts';
+export { accessOf } from './gh-access.ts';
+export type { GhAccess, GhParts, GhSend, HeldRows } from './gh-access.ts';
 export {
   isTrustedAuthor,
   NO_TRUSTED_LOGINS,

@@ -133,8 +133,14 @@ export function boardInputOf(
   repository: string,
   trustedLogins: readonly string[],
   login?: Pick<GhLogin, 'named' | 'token'>,
+  tracker?: BoardInput['tracker'],
 ): BoardInput {
-  const base = { repository, env, trustedLogins };
+  const base = {
+    repository,
+    env,
+    trustedLogins,
+    ...(tracker === undefined ? {} : { tracker }),
+  };
   return login?.named() === true ? { ...base, token: login.token } : base;
 }
 
