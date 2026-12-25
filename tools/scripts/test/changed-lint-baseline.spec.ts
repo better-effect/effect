@@ -17,6 +17,9 @@ const BASELINE_FILE = path.join(import.meta.dirname, 'fixtures/changed-lint-base
 const LINT_ENTRY = path.join(ROOT, 'packages/lint/src/lint.plugin.ts');
 const CASE_TIMEOUT_MS = 120_000;
 const UNNAMED_FILE = 'docs/readme.md';
+const BASELINE_PATH = 'tools/scripts/test/fixtures/changed-lint-baseline.json';
+const MEASURE_COMMAND =
+  'cd tools && node ../node_modules/@rstest/core/bin/rstest.js run scripts/test/changed-lint-baseline.spec.ts';
 const SAMPLES: readonly string[] = [
   'packages/core/src/index.ts',
   'packages/kernel/src/airlock.ts',
@@ -98,7 +101,9 @@ function expectedFor(file: string): unknown {
 function staleEntry(file: string, measured: object, saved: unknown): readonly string[] {
   const found = JSON.stringify(canonical(measured));
   if (found === JSON.stringify(canonical(saved))) return [];
-  return [file];
+  return [
+    `${file}: the changed-lint baseline is out of date. Re-measure it with: ${MEASURE_COMMAND}. Then put ${found} in ${BASELINE_PATH}`,
+  ];
 }
 
 describe('[changed-lint-baseline][DL-224] the generated set keeps the effective rules', () => {

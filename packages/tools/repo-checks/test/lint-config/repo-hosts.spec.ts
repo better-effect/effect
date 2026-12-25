@@ -81,12 +81,19 @@ interface HostRow {
   readonly host: unknown;
 }
 
+const HOST_LIST_FILE = 'packages/tools/repo-checks/test/lint-config/repo-hosts.spec.ts';
+const ROWS_FILE = 'tools/config/lint/borrowed.ts';
+
 const staleHosts = (rows: readonly HostRow[], reserved: ReadonlySet<string>): readonly string[] =>
   rows.flatMap((row) => {
     const hosts = hostNames(row.host).join(',');
     const listed = reserved.has(row.id);
     if (hosts === (listed ? 'oxlint' : 'eslint')) return [];
-    return [row.id];
+    return [
+      listed
+        ? `${row.id} is in OXLINT_BORROWED and runs in ${hosts}: remove it from OXLINT_BORROWED in ${HOST_LIST_FILE}`
+        : `${row.id} runs in ${hosts} and OXLINT_BORROWED lacks it: add it to OXLINT_BORROWED in ${HOST_LIST_FILE}, or set its host to eslint in ${ROWS_FILE}`,
+    ];
   });
 
 const moduleGraphUsesTypedKit = (file: string, visited = new Set<string>()): boolean => {
