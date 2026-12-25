@@ -969,7 +969,7 @@ export declare const DEFAULT_RELEASE_DEADLINE_MS: 30000;
  * - `acquire` and `release` are shielded from the caller's abort: an acquisition in
  *   flight finishes and is then released; the using code does not run (⚑ D-39 / Q-B-coreconc01-05).
  * - `release` is bounded by `releaseDeadline`; exceeding it is a defect named
- *   `ResourceReleaseTimeoutLimitError`.
+ *   `ResourceReleaseTimeoutError`.
  */
 export declare function resource<T, E, R>(
   acquire: Op<T, E, R>,
