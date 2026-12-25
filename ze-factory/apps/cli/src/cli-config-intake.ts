@@ -24,6 +24,5 @@ export function intakeConfigOf(root: unknown, problems: string[]): IntakeConfig 
   return {
     runnerTakes: flagIn(section, 'runnerTakes', problems),
     skipIdlePass: flagIn(section, 'skipIdlePass', problems),
-    blockersFirst: flagIn(section, 'blockersFirst', problems),
   };
 }

@@ -1,7 +1,7 @@
 import { map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { DEFAULT_INTAKE, attemptGit, gapUsage, valueOp } from '@better-effect/zf-model';
+import { attemptGit, gapUsage, valueOp } from '@better-effect/zf-model';
 import type { FollowUp, StateError, Usage } from '@better-effect/zf-model';
 import { jobIntervals, jobMemory, tickJobs } from '@better-effect/zf-jobs';
 import type { JobMemory, JobPorts, JobUsageInput, PassView } from '@better-effect/zf-jobs';
@@ -167,7 +167,6 @@ export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
     intake: {
       board: c.deps.board(c.plan.repository, c.plan.config.trustedLogins).board,
       limits: intakeOf(c.knowledge.limitsText),
-      blockersFirst: (c.plan.config.intake ?? DEFAULT_INTAKE).blockersFirst,
       mayPlan: (slot) => slot.role === 'worker' && (c.plan.flags.states?.includes('plan') ?? true),
     },
     intervals,
