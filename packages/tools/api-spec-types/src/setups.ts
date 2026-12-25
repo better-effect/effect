@@ -6,16 +6,16 @@ export interface CompilerSetup {
   readonly globalTypes: string;
 }
 
-export const NODE_SETUP: CompilerSetup = {
+export const NODE_SETUP: CompilerSetup = Object.freeze({
   label: 'node',
-  libraries: ['lib.es2024.d.ts', 'lib.esnext.disposable.d.ts', 'lib.dom.d.ts'],
+  libraries: Object.freeze(['lib.es2024.d.ts', 'lib.esnext.disposable.d.ts', 'lib.dom.d.ts']),
   globalTypes: 'node',
-};
+});
 
-export const WORKERS_SETUP: CompilerSetup = {
+export const WORKERS_SETUP: CompilerSetup = Object.freeze({
   label: 'workers',
-  libraries: ['lib.es2024.d.ts', 'lib.esnext.disposable.d.ts'],
+  libraries: Object.freeze(['lib.es2024.d.ts', 'lib.esnext.disposable.d.ts']),
   globalTypes: '@cloudflare/workers-types',
-};
+});
 
 export const setupOf: (fileName: string) => CompilerSetup = notImplemented;

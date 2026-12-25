@@ -9,10 +9,10 @@ export interface GateParts {
   readonly createProgram: CreateProgram;
 }
 
-export const GATE_PARTS: GateParts = {
+export const GATE_PARTS: GateParts = Object.freeze({
   setupOf,
   createProgram: notImplemented,
-};
+});
 
 export const EXIT_OK = 0;
 
