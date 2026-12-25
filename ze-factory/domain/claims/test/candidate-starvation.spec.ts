@@ -252,7 +252,7 @@ describe('candidate starvation: unit tests generated from this BDD description: 
     expect(lines).toHaveLength(items.length * 2);
   });
 
-  it('[ADCA-136] a line that no limit holds is claimed before a whole page of held lines, with a limit of the file and with an invalid one, and a held line is claimed when it is the only work (valid, invalid)', async () => {
+  it('[ADCA-136] [regression] a line that no limit holds is claimed before a whole page of held lines, with a limit of the file and with an invalid one, and a held plan that is the only work is claimed with the invalid limit only (valid, invalid)', async () => {
     const plans = numbersFrom(100, PICK_LIMIT + 5);
     const boardWith = (limit: string, last: readonly number[]) => {
       const reviews = [31, 32];
@@ -270,8 +270,9 @@ describe('candidate starvation: unit tests generated from this BDD description: 
     };
     for (const limit of ['2', 'many']) {
       expect(claimedBy(await tick(boardWith(limit, [200])))).toStrictEqual([200]);
-      expect(claimedBy(await tick(boardWith(limit, [])))).toStrictEqual([100]);
     }
+    expect(claimedBy(await tick(boardWith('many', [])))).toStrictEqual([100]);
+    expect(claimedBy(await tick(boardWith('2', [])))).toStrictEqual([]);
   });
 
   it('[ADCA-137] a slot stops at the cap of new reads, says so in pick-empty, and reaches the line behind the refused ones in a later tick (valid)', async () => {

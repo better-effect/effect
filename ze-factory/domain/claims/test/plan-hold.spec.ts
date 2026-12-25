@@ -7,8 +7,12 @@ import type { CandidatePorts } from '../src/candidate-ports.ts';
 import type { ClaimTick } from '../src/claim-types.ts';
 import { candidateRig, redIssue } from '../src/testkit/candidate-rig.ts';
 import type { CandidateRig, CandidateSeed } from '../src/testkit/candidate-rig.ts';
+import { boardPull } from './support/stage-rebuild-world.ts';
 
 const LIMITS = '- `wip-plan`: 2. The WIP limit.\n- `wip-code`: 10. The WIP limit.\n';
+const INVALID = '- `wip-plan`: many. The WIP limit.\n- `wip-code`: 10. The WIP limit.\n';
+const SOFT_FLOW = { maxOpenPrs: 9, softOpenPrs: 1, planBuffer: 0 };
+const OTHER_PULL = boardPull(90, 80);
 const FULL = [8, 9];
 
 function rigOf(plan: readonly string[], seed: CandidateSeed = {}): CandidateRig {
@@ -60,7 +64,13 @@ function plansOf(result: ClaimTick): readonly number[] {
   return result.claimed.filter((each) => each.state === 'plan').map((each) => each.issue);
 }
 
-describe('plan hold: unit tests generated from this BDD description: Given a planner with one free slot and a plan review that holds as many issues as wip-plan, When the claims run, Then a new plan is skipped with the count in its text also when nothing else is free (PHD-01); When the plan is a hotfix or a P0, or plan review is under the limit, Then it is claimed (PHD-02); When an issue in plan review waits for an open dependency, Then it does not count for the hard hold and the plan is claimed as the last line (PHD-03); When a person named the item with --only, Then it is claimed (PHD-04); When the limit is invalid, Then the plan is claimed and the event names the key (PHD-05)', () => {
+function invalidPlanLimits(r: CandidateRig): readonly unknown[] {
+  return r.log.events
+    .filter((event) => event.event === 'limit-invalid' && event.detail?.['key'] === 'wip-plan')
+    .map((event) => event.detail);
+}
+
+describe('plan hold: a new plan while plan review is full', () => {
   it('[PHD-01] a new plan is not taken while plan review is full, also when nothing else is free (valid)', async () => {
     const r = rigOf(['priority:P1']);
     expect(plansOf(await tick(r))).toStrictEqual([]);
@@ -101,5 +111,19 @@ describe('plan hold: unit tests generated from this BDD description: Given a pla
       key: 'wip-plan',
       issue: 7,
     });
+  });
+
+  it('[PHD-06] [regression] the soft limit of open PRs does not lift the hard hold, and under the plan limit the plan is taken (valid)', async () => {
+    const r = rigOf(['priority:P1'], { boardPulls: [OTHER_PULL] });
+    expect(plansOf(await tick(r, { ...r.ports, flow: SOFT_FLOW }))).toStrictEqual([]);
+    expect(whyOf(r, 7)).toStrictEqual(['plan review is full: 2 of 2']);
+    const under = rigOf(['priority:P1'], { numbers: [7, 8], boardPulls: [OTHER_PULL] });
+    expect(plansOf(await tick(under, { ...under.ports, flow: SOFT_FLOW }))).toStrictEqual([7]);
+  });
+
+  it('[PHD-07] at the soft limit of open PRs an invalid limit is named in one event and the plan is taken (invalid)', async () => {
+    const r = rigOf(['priority:P1'], { limitsText: INVALID, boardPulls: [OTHER_PULL] });
+    expect(plansOf(await tick(r, { ...r.ports, flow: SOFT_FLOW }))).toStrictEqual([7]);
+    expect(invalidPlanLimits(r)).toStrictEqual([{ key: 'wip-plan', issue: 7 }]);
   });
 });
