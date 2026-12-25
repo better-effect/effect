@@ -1,3 +1,4 @@
+import type { CodeCheck } from './self-update-check.ts';
 import type { Op } from '@better-effect/kernel';
 import type { BaseStand, HealOutcome, StopSignal as AbortFlag } from '@better-effect/zf-worktrees';
 import type {
@@ -207,6 +208,7 @@ export interface Steps {
   finishRun: (input: FinishRequest) => Op<FinishResult, StateError>;
   tickJobs: (input: { readonly retiring: readonly string[] }) => Op<void, StateError>;
   selfUpdateDue: (input: { readonly now: number }) => Op<StopSignal | undefined>;
+  checkNewCode: () => Op<CodeCheck>;
   probeHold: (input: { readonly record: HoldRecord; readonly now: number }) => Op<ProbeResult>;
   postHoldEscalation: (input: { readonly record: HoldRecord; readonly now: number }) => Op<boolean>;
   housekeeping: (input: { readonly now: number }) => Op<HousekeepingReport, StateError>;

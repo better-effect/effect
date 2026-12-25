@@ -339,6 +339,7 @@ export interface Flags {
   readonly status: boolean;
   readonly stop: 'drain' | 'resume' | 'now' | undefined;
   readonly login?: HarnessID;
+  readonly dryStart?: boolean;
   readonly checkCore: boolean;
   readonly report: boolean;
   readonly cleanup: boolean;

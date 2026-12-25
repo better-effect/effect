@@ -22,6 +22,7 @@ import {
 } from './support.ts';
 import type { Finding } from './support.ts';
 import { declaredVariablesAt } from '../../kit/node-guards.ts';
+import { areaFindings, isAreaSource } from './areas.ts';
 
 export interface DeadDeclaration {
   readonly declaration: NodeRecord;
@@ -129,6 +130,10 @@ export function scanDeclarations(
   for (const statement of body) {
     if (statement['type'] !== 'ImportDeclaration') continue;
     const source = stringValue(statement['source']);
+    if (isAreaSource(source)) {
+      findings.push(...areaFindings(statement, source));
+      continue;
+    }
     if (!isEffectSource(source)) continue;
     const dead = scanDeclaration(sourceCode, statement, source, findings, referenceIDs);
     if (dead !== undefined) deadDeclarations.push(dead);
