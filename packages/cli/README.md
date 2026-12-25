@@ -75,6 +75,18 @@ The rule is `@better-effect/airlock-at-edges`. A call `airlock({ classify })` or
 
 The helper must be reachable: the file is a test file of the kernel package, or of a package whose `tsconfig.spec.json` references `../kernel/tsconfig.spec.json`. A call with other options, an argument that is not an object literal with one `classify` property, or a file that cannot reach the helper is left for the agent.
 
+### Wrong arguments in tests
+
+The rule is `@typescript-eslint/consistent-type-assertions`. In test files, a direct call or constructor argument asserted as `never` (`value as never` or `<never>value`) is a site. `[] as never` stays with **Empty array assertions**. The tool removes another cast only when a TypeScript check proves the argument is the sole source of the new error and the directive preserves the file's existing errors. It adds one `@ts-expect-error` above the argument. Casts it cannot prove safe are left for the agent with a reason.
+
+### Repeated schema calls in tests
+
+The rule is `@better-effect/suggest-extract`. From the third call onward, a repeated member chain imported from `zod`, `zod/mini`, `zod/v4`, `zod/v4-mini` or `valibot` can move into `test/airlocks/<file>-schemas.ts`. Only plain top-level `const` initializers move. The tool type-checks the test file and new module together; a value that depends on a file-local name, a target that exists or is outside the selected files, or a move that changes type errors is left for the agent with a reason.
+
+Step 1 can create the new module's `airlocks/` folder when it does not exist.
+
+### Empty array assertions
+
 The rule is `@typescript-eslint/consistent-type-assertions` for empty array assertions. A variable initializer moves the asserted type to the variable, and a readonly object property uses a named constant before its statement.
 
 Variable initializers accept `T[]`, `readonly T[]`, `Array<T>` and `ReadonlyArray<T>`; property hoists require a readonly array type.
