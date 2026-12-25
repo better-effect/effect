@@ -56,6 +56,8 @@ export { DEFAULT_CLONE_CARE } from './clone-care-config.ts';
 export type { CloneCareConfig } from './clone-care-config.ts';
 export { DEFAULT_INTAKE } from './intake-config.ts';
 export type { IntakeConfig } from './intake-config.ts';
+export { DEFAULT_JOBS } from './jobs-config.ts';
+export type { JobsConfig } from './jobs-config.ts';
 export {
   AHEAD_AGE_MIN,
   AHEAD_DISK_MIN,

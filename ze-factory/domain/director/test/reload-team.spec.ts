@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { err } from '@better-effect/kernel';
 import { CheckFailed } from '@better-effect/zf-model';
-import type { Answer, AnswerLine } from '@better-effect/zf-model';
+import type { Answer, AnswerLine, JobLine } from '@better-effect/zf-model';
 import { ensureSlots } from '@better-effect/zf-sessions';
 import { sampleAnswer, sampleRun, sampleSlot, sampleState } from '@better-effect/zf-testkit';
 import type { WiringContext } from '../src/loop-context.ts';
@@ -11,6 +11,13 @@ import { done } from './support/quiet-steps.ts';
 import { detailsOf, hotConfig, movesOf, reloadWorld, stopped } from './support/reload-world.ts';
 import type { ReloadWorld, ReloadWorldInput } from './support/reload-world.ts';
 
+const TRIAGE: JobLine = {
+  job: 'triage',
+  harness: 'claude',
+  model: 'claude-sonnet-5-5',
+  everyMinutes: 10,
+};
+const JOB_SLOT = 'mbp-triage';
 const LINE: AnswerLine = { harness: 'claude', model: 'claude-sonnet-5-5', workers: 1 };
 const FIRST = 'mbp-worker-1';
 const SECOND = 'mbp-worker-2';
@@ -65,7 +72,7 @@ const BUSY = sampleState({
   slots: [sampleSlot({ slot: FIRST, model: LINE.model, phase: 'running', run: sampleRun() })],
 });
 
-describe('reload of the team: unit tests generated from this BDD description: Given a runner with base.hotReload and its answer.json, When a line is added, Then the new slots open without a restart and no other slot is touched; When a line changes, Then a free slot changes now and a busy slot when its run ends; When the file has a wrong value or another prefix, Then the team stays and the reason is said once; When the slots do not open, Then the runner tries again; When base.hotReload is off, Then the file is not read again; When only base.hotReloadTeam is on, Then the team reloads and the clone never moves; and When the finish pool adds spare slots, Then a reload keeps them; and When a changed team is taken, Then the open decisions with no slot are told again', () => {
+describe('reload of the team: unit tests generated from this BDD description: Given a runner with base.hotReload and its answer.json, When a line is added, Then the new slots open without a restart and no other slot is touched; When a line changes, Then a free slot changes now and a busy slot when its run ends; When the file has a wrong value or another prefix, Then the team stays and the reason is said once; When the slots do not open, Then the runner tries again; When base.hotReload is off, Then the file is not read again; When only base.hotReloadTeam is on, Then the team reloads and the clone never moves; and When the finish pool adds spare slots, Then a reload keeps them; and When a job line is added, taken away or left out, Then its slot opens, goes away or does not open and one event names the job and the reason; and When a changed team is taken, Then the open decisions with no slot are told again', () => {
   it('[ADTM-01] an added line opens its slot, the busy slot keeps its run and the runner goes on (valid)', async () => {
     const { world, asked } = teamWorld({ state: BUSY });
     await world.driven.until(() => false, 3);
@@ -178,7 +185,52 @@ describe('reload of the team: unit tests generated from this BDD description: Gi
     await stopped(world);
   });
 
-  it('[ADTM-09] a taken team asks again for the open decisions with no slot, and a refused file does not (valid, invalid)', async () => {
+  it('[ADTM-09] a job line that is added with no --jobs flag opens the job slot, and the next plan names the job (valid)', async () => {
+    const { world, asked } = teamWorld({ state: BUSY });
+    await world.driven.until(() => false, 3);
+    world.answer = JSON.stringify(answerWith([LINE], { jobs: [TRIAGE] }));
+    expect(await world.driven.until(() => detailsOf(world, 'team-reloaded').length > 0)).toBe(true);
+    expect(asked.at(-1)?.only).toStrictEqual([JOB_SLOT]);
+    expect(world.parts.cell.get().slots.map(({ slot, role }) => [slot, role])).toStrictEqual([
+      [FIRST, 'worker'],
+      [JOB_SLOT, 'triage'],
+    ]);
+    expect(world.wirings.at(-1)?.plan.jobs).toStrictEqual(['triage']);
+    expect(detailsOf(world, 'job-left-out')).toStrictEqual([]);
+    await stopped(world);
+  });
+
+  it('[ADTM-10] a job that the port leaves out opens no slot and gives one job-left-out event (invalid)', async () => {
+    const left = { job: 'triage', reason: 'its harness or model is not offered now' } as const;
+    const { world } = teamWorld({ state: BUSY, leftOutJobs: [left] });
+    await world.driven.until(() => false, 3);
+    world.answer = JSON.stringify(answerWith([LINE], { jobs: [TRIAGE] }));
+    expect(await world.driven.until(() => detailsOf(world, 'team-reloaded').length > 0)).toBe(true);
+    await world.driven.until(() => false, 6);
+    expect(detailsOf(world, 'job-left-out')).toStrictEqual([left]);
+    expect(world.parts.cell.get().slots.map((slot) => slot.slot)).toStrictEqual([FIRST]);
+    await stopped(world);
+  });
+
+  it('[ADTM-11] a job line that is taken away removes the free slot of the job (exceptional)', async () => {
+    const { world } = teamWorld({
+      plan: { jobs: ['triage'] },
+      state: sampleState({
+        slots: [
+          sampleSlot({ slot: FIRST, model: LINE.model }),
+          sampleSlot({ slot: JOB_SLOT, role: 'triage', model: TRIAGE.model }),
+        ],
+      }),
+    });
+    await world.driven.until(() => false, 3);
+    world.answer = JSON.stringify(answerWith([LINE], { savedAt: '2026-12-25T00:00:00.000Z' }));
+    expect(await world.driven.until(() => detailsOf(world, 'team-reloaded').length > 0)).toBe(true);
+    expect(world.parts.cell.get().slots.map((slot) => slot.slot)).toStrictEqual([FIRST]);
+    expect(world.wirings.at(-1)?.plan.jobs).toStrictEqual([]);
+    await stopped(world);
+  });
+
+  it('[ADTM-12] a taken team asks again for the open decisions with no slot, and a refused file does not (valid, invalid)', async () => {
     const { world } = teamWorld();
     await world.driven.until(() => false, 3);
     const gap = world.wirings.at(-1)?.memory.candidates.decideGap;

@@ -13,8 +13,16 @@ import {
   readIntake,
   roomOf,
 } from '../src/job-intake.ts';
+import type { IntakeRead } from '../src/job-intake.ts';
 import { oneLineOf } from '../src/intake-text.ts';
-import { INTAKE_LIMITS, boardIssue, boardKit, kitPorts, value } from '../src/testkit/index.ts';
+import {
+  INTAKE_LIMITS,
+  boardIssue,
+  boardKit,
+  boardPull,
+  kitPorts,
+  value,
+} from '../src/testkit/index.ts';
 import type { BoardKit } from '../src/testkit/index.ts';
 
 const AT = '2026-12-23T10:00:00Z';
@@ -51,7 +59,31 @@ async function read(kit: BoardKit, noLimits = false) {
   return value(readIntake(ports, { now: SAMPLE_TIME, state: sampleState() }));
 }
 
-describe('job intake: unit tests generated from this BDD description: Given the board of the issues, the intake line of the limits file and the slots of the machine, When the runner makes the intake input of a triage pass, Then the pickable issues in plan are counted by the rules of the claim walk and not by the stage label, the room is the larger of the pass limit and the planners times their share, cut to the limit minus the pickable count and never below 0, a planner is a slot that may take the plan stage, the candidates are the issues with no stage label that pass the label and dependency rules, sorted by priority, by what they block and by age and cut to 40 or to the room when that is more, a title and a label are one cut line of data, a failed board read makes no file and gives the reason as one line', () => {
+function prBoard(): BoardKit {
+  const kit = boardKit([
+    boardIssue(1, ['priority:P1'], { blocking: 5 }),
+    boardIssue(2, ['priority:P1'], { blocking: 1 }),
+    boardIssue(3, ['priority:P0']),
+    boardIssue(4, ['priority:P2'], { blocking: 9 }),
+    boardIssue(50, ['stage:green', 'priority:P1'], { blockedBy: 1 }),
+    boardIssue(51, ['stage:red', 'priority:P1'], { blockedBy: 1 }),
+    boardIssue(52, ['stage:green', 'priority:P1']),
+  ]);
+  kit.pulls = [boardPull(150, 50), boardPull(152, 52)];
+  kit.blockers.set(50, [{ number: 2, open: true, labels: ['priority:P1'] }]);
+  return kit;
+}
+
+async function readWith(kit: BoardKit, blockersFirst: boolean) {
+  const ports = { ...kitPorts(kit), blockersFirst };
+  return value(readIntake(ports, { now: SAMPLE_TIME, state: sampleState() }));
+}
+
+function poolOf(found: IntakeRead): readonly number[] {
+  return found.kind === 'file' ? found.pool.map((issue) => issue.number) : [];
+}
+
+describe('job intake: unit tests generated from this BDD description: Given the board of the issues, the intake line of the limits file and the slots of the machine, When the runner makes the intake input of a triage pass, Then the pickable issues in plan are counted by the rules of the claim walk and not by the stage label, the room is the larger of the pass limit and the planners times their share, cut to the limit minus the pickable count and never below 0, a planner is a slot that may take the plan stage, the candidates are the issues with no stage label that pass the label and dependency rules, sorted by priority, with the key blockersFirst by whether they block an issue with an open PR, by what they block and by age and cut to 40 or to the room when that is more, a title and a label are one cut line of data, a failed board read makes no file and gives the reason as one line', () => {
   it('[JIN-01] plan holds 99 open issues of which 3 are pickable: pickableInPlan is 3 and room is 5 (valid)', async () => {
     const kit = planBoard();
     const found = await read(kit);
@@ -306,5 +338,27 @@ describe('job intake: unit tests generated from this BDD description: Given the 
     expect(found.file.candidates.slice(0, 3).map((entry) => entry.number)).toStrictEqual([3, 2, 1]);
     expect(found.pool).toHaveLength(63);
     expect(found.pool.slice(0, 3).map((issue) => issue.number)).toStrictEqual([3, 2, 1]);
+  });
+
+  it('[JIN-19] with blockersFirst the issue that blocks an issue with an open PR comes first inside its priority, and with the key off the old order stays (valid)', async () => {
+    const kit = prBoard();
+    expect(poolOf(await readWith(kit, true))).toStrictEqual([3, 2, 1, 4]);
+    expect(poolOf(await readWith(kit, false))).toStrictEqual([3, 1, 2, 4]);
+  });
+
+  it('[JIN-20] a higher priority stays ahead of an issue that frees a PR, and the room does not change (valid)', async () => {
+    const kit = prBoard();
+    const [on, off] = [await readWith(kit, true), await readWith(kit, false)];
+    expect(poolOf(on)[0]).toBe(3);
+    expect(on.kind === 'file' ? on.file.room : -1).toBe(off.kind === 'file' ? off.file.room : -2);
+  });
+
+  it('[JIN-21] a closed blocker, a blocker of an issue with no PR and a PR whose issue has no blocker free nothing (invalid, exceptional)', async () => {
+    const kit = prBoard();
+    kit.blockers.set(50, [{ number: 2, open: false, labels: [] }]);
+    kit.blockers.set(51, [{ number: 4, open: true, labels: [] }]);
+    expect(poolOf(await readWith(kit, true))).toStrictEqual([3, 1, 2, 4]);
+    kit.pulls = [];
+    expect(poolOf(await readWith(kit, true))).toStrictEqual([3, 1, 2, 4]);
   });
 });

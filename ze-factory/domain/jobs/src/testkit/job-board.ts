@@ -1,6 +1,6 @@
 import { err, ok } from '@better-effect/kernel';
 import { PickError } from '@better-effect/tools-pick';
-import type { Blocker, BoardIssue } from '@better-effect/zf-model';
+import type { Blocker, BoardIssue, BoardPull } from '@better-effect/zf-model';
 import type { BoardSource } from '@better-effect/zf-ports';
 import type { IntakeLimits } from '@better-effect/zf-process-rules';
 import type { IntakePorts } from '../job-intake.ts';
@@ -9,13 +9,20 @@ export const INTAKE_LIMITS: IntakeLimits = Object.freeze({ limit: 20, perPlanner
 
 export interface BoardKit {
   issues: readonly BoardIssue[];
+  pulls: readonly BoardPull[];
   readonly blockers: Map<number, readonly Blocker[]>;
   failure: string | undefined;
   reads: number;
 }
 
 export function boardKit(issues: readonly BoardIssue[] = []): BoardKit {
-  return { issues, blockers: new Map<number, readonly Blocker[]>(), failure: undefined, reads: 0 };
+  return {
+    issues,
+    pulls: [],
+    blockers: new Map<number, readonly Blocker[]>(),
+    failure: undefined,
+    reads: 0,
+  };
 }
 
 export function boardIssue(
@@ -35,6 +42,18 @@ export function boardIssue(
   };
 }
 
+export function boardPull(number: number, issue: number): BoardPull {
+  return {
+    number,
+    trusted: true,
+    sameRepository: true,
+    draft: false,
+    branch: `issue-${String(issue)}`,
+    headSha: 'a'.repeat(40),
+    body: `Closes #${String(issue)}`,
+  };
+}
+
 export function kitBoard(kit: BoardKit): BoardSource['board'] {
   return () => async () => {
     kit.reads += 1;
@@ -42,7 +61,7 @@ export function kitBoard(kit: BoardKit): BoardSource['board'] {
       return Promise.resolve(err(new PickError({ message: kit.failure })));
     return Promise.resolve(
       ok({
-        board: { issues: kit.issues, pulls: [], claimRefs: new Set<string>(), now: 0 },
+        board: { issues: kit.issues, pulls: kit.pulls, claimRefs: new Set<string>(), now: 0 },
         details: {
           comments: () => async () => Promise.resolve(ok([])),
           checksDone: () => async () => Promise.resolve(ok(true)),
