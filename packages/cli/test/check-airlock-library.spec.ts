@@ -16,6 +16,10 @@ import {
 
 afterAll(cleanupProjects);
 
+const PLAIN_TSCONFIG: string = JSON.stringify({
+  compilerOptions: { strict: true, noEmit: true },
+});
+
 const libraryPlacement = {
   kind: 'library' as const,
   folder: 'libs/airlocks',
