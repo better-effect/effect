@@ -3,8 +3,8 @@
 // Every `@ts-expect-error` is a compile-time guarantee: if the line stops being an error, tsc fails.
 // Erasable syntax only (C-09). Nothing here runs.
 
-import { NamedError, TimeoutError, AbandonedWork, DEFAULT_RELEASE_DEADLINE_MS, AIRLOCK_RETRY_TIMES, AIRLOCK_RETRY_BASE_MS, AIRLOCK_RETRY_FACTOR, AIRLOCK_RETRY_MAX_DELAY_MS, op, run, unwrap, idempotent, airlock, ok, err, map, mapError, tap, orElse, recover, provide, settle, shield, scope, all, allSettled, race, any, timeout, resource, unreachable } from "./core.js";
-import type { Op, Result, Ok, Err, Deps, ValueOf, ErrorOf, Resource, Task, Clock, RunContext, Idempotent, AirlockRetry } from "./core.js";
+import { NamedError, TimeoutLimitError, AbandonedWork, DEFAULT_RELEASE_DEADLINE_MS, AIRLOCK_RETRY_TIMES, AIRLOCK_RETRY_BASE_MS, AIRLOCK_RETRY_FACTOR, AIRLOCK_RETRY_MAX_DELAY_MS, op, run, unwrap, idempotent, airlock, ok, err, map, mapError, tap, orElse, recover, provide, settle, shield, scope, all, allSettled, race, any, timeout, resource, unreachable } from "./core.js";
+import type { Op, Result, Ok, Err, Deps, ValueOf, ErrorOf, Resource, Task, Clock, RunOptions, Idempotent, AirlockRetry } from "./core.js";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 type Equal<X, Y> = (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2 ? true : false;
@@ -156,13 +156,11 @@ declare const cache: Cache;
 async function running() {
   const r = await run(adminPage("42"), { db }, { signal: new AbortController().signal });
   expectType<Result<{ user: User; at: number }, NotFound | DbError | Forbidden>>()(r);
-  switch (r.kind) {
-    case "ok": expectType<{ user: User; at: number }>()(r.value); break;
-    case "failure": expectType<NotFound | DbError | Forbidden>()(r.error); break;
-    case "defect": expectType<unknown>()(r.defect); break; // the original thrown object
-    case "aborted": expectType<unknown>()(r.reason); break;
-    default: r satisfies never;
-  }
+  if (r.kind === "ok") expectType<{ user: User; at: number }>()(r.value);
+  if (r.kind === "failure") expectType<NotFound | DbError | Forbidden>()(r.error);
+  if (r.kind === "defect") expectType<unknown>()(r.defect); // the original thrown object
+  if (r.kind === "aborted") expectType<unknown>()(r.reason);
+  expectType<"ok" | "failure" | "defect" | "aborted">()(r.kind);
   // @ts-expect-error the two-shape result is gone (DL-62): there is no `ok` field, only `kind`
   void r.ok;
   // @ts-expect-error `value` exists only on kind 'ok'
@@ -203,7 +201,7 @@ async function running() {
 
   // clock and random overrides
   const clock: Clock = { now: () => 0, sleep: async () => {}, monotonic: () => 0 };
-  const ctx: RunContext = { clock, random: () => 0.25 };
+  const ctx: RunOptions = { clock, random: () => 0.25 };
   await run(adminPage("42"), { db }, ctx);
   // @ts-expect-error unknown context field
   await run(adminPage("42"), { db }, { clok: clock });
@@ -220,8 +218,8 @@ async function running() {
   const r = (Math.random() > 0.5 ? a : b) as Result<number, string>;
   if (r.kind === "ok") expectType<number>()(r.value);
   if (r.kind === "failure") expectType<string>()(r.error);
-  // one result type, four kinds (DL-62): a switch over `kind` is exhaustive
-  switch (r.kind) { case "ok": case "failure": case "defect": case "aborted": break; default: r satisfies never; }
+  // one result type, exactly four kinds (DL-62)
+  expectType<"ok" | "failure" | "defect" | "aborted">()(r.kind);
   // @ts-expect-error `error` exists only on kind 'failure' (a result that is not ok may be a defect or aborted)
   if (r.kind !== "ok") void r.error;
   // @ts-expect-error `value` does not exist before narrowing
@@ -243,8 +241,8 @@ async function running() {
 
   // @ts-expect-error `Missing` is not a tag this op can fail with
   recover(adminPage("42"), { Missing: () => 0 });
-  // @ts-expect-error TimeoutError is not among the failures of adminPage
-  recover(adminPage("42"), { Forbidden: () => 0, TimeoutError: () => 0 });
+  // @ts-expect-error TimeoutLimitError is not among the failures of adminPage
+  recover(adminPage("42"), { Forbidden: () => 0, TimeoutLimitError: () => 0 });
 
   // a recover handler returns a value only; a function it returns is the value (DL-337)
   // @ts-expect-error a recover handler that returns an op is a compile error: use orElse
@@ -297,13 +295,10 @@ async function observing() {
   // usable from a body that declares no errors: settle removes them
   const body = op<{ deps: { db: Db } }>("body")(async ({ use }) => {
     const o = await use(settle(loadUser("1")));
-    switch (o.kind) {
-      case "ok": return o.value.id;
-      case "failure": return o.error.name;
-      case "defect": return String(o.defect);
-      case "aborted": return String(o.reason);
-      default: return o satisfies never;
-    }
+    if (o.kind === "ok") return o.value.id;
+    if (o.kind === "failure") return o.error.name;
+    if (o.kind === "defect") return String(o.defect);
+    return String(o.reason); // compiles only when `aborted` is the one kind left
   });
   expectType<Op<string, never, { db: Db }>>()(body);
 
@@ -417,17 +412,17 @@ async function observing() {
 // ── 12. timeout (D-03) ───────────────────────────────────────────────────────
 {
   const bare = timeout(loadUser("1"), 5_000);
-  expectType<Op<User, NotFound | DbError | TimeoutError, { db: Db }>>()(bare);
+  expectType<Op<User, NotFound | DbError | TimeoutLimitError, { db: Db }>>()(bare);
 
   const withFallback = timeout(loadUser("1"), 5_000, { orElse: () => returns(undefined) });
   expectType<Op<User | undefined, NotFound | DbError, { db: Db }>>()(withFallback);
 
-  // TimeoutError is a NamedError failure: recover removes it
-  const handled = recover(bare, { TimeoutError: (e) => { expectType<number>()(e.ms); return undefined; } });
+  // TimeoutLimitError is a NamedError failure: recover removes it
+  const handled = recover(bare, { TimeoutLimitError: (e) => { expectType<number>()(e.ms); return undefined; } });
   expectType<Op<User | undefined, NotFound | DbError, { db: Db }>>()(handled);
 
   op<{ errors: NotFound | DbError; deps: { db: Db } }>("handled")(async ({ use }) => {
-    // @ts-expect-error a bare timeout adds TimeoutError to E (D-03); the parent does not declare it
+    // @ts-expect-error a bare timeout adds TimeoutLimitError to E (D-03); the parent does not declare it
     return use(timeout(loadUser("1"), 5_000));
   });
   // @ts-expect-error durations are millisecond numbers only (D-21)
@@ -511,9 +506,9 @@ async function observing() {
 
   // timeout keeps the marker, and only the marker that was there
   const safe = timeout(idempotent(loadUser("1")), 2_000);
-  expectType<Op<User, NotFound | DbError | TimeoutError, { db: Db }> & Idempotent>()(safe);
+  expectType<Op<User, NotFound | DbError | TimeoutLimitError, { db: Db }> & Idempotent>()(safe);
   const unsafe = timeout(loadUser("1"), 2_000);
-  expectType<Op<User, NotFound | DbError | TimeoutError, { db: Db }>>()(unsafe);
+  expectType<Op<User, NotFound | DbError | TimeoutLimitError, { db: Db }>>()(unsafe);
   // @ts-expect-error an unmarked op has no `idempotent` property
   void unsafe.idempotent;
   // @ts-expect-error idempotent marks an op, not a value
@@ -523,13 +518,13 @@ async function observing() {
 // ── 14. Combinators nest inside use() without losing inference ───────────────
 {
   op<{ errors: NotFound | DbError; deps: { db: Db } }>("conn")(async ({ use }) => {
-    const a = await use(recover(timeout(loadUser("1"), 2_000), { TimeoutError: () => undefined }));
+    const a = await use(recover(timeout(loadUser("1"), 2_000), { TimeoutLimitError: () => undefined }));
     expectType<User | undefined>()(a);
     const b = await use(timeout(loadUser("1"), 2_000, { orElse: () => returns(1) }));
     expectType<User | number>()(b);
     const c = await use(map(all([loadUser("1"), loadUser("2")]), ([x, y]) => x.id + y.id));
     expectType<string>()(c);
-    const d = await use(recover(race([loadUser("1"), timeout(loadUser("2"), 1)]), { TimeoutError: (e) => e.ms }));
+    const d = await use(recover(race([loadUser("1"), timeout(loadUser("2"), 1)]), { TimeoutLimitError: (e) => e.ms }));
     expectType<User | number>()(d);
     const f = await use(orElse(settle(loadUser("1")), () => returns(1)));
     expectType<Result<User, NotFound | DbError> | number>()(f);
@@ -548,7 +543,7 @@ async function observing() {
   });
   op<{ deps: { db: Db } }>("cached")(async ({ use }) => {
     const e = await use(settle(timeout(loadUser("1"), 1)));
-    expectType<Result<User, NotFound | DbError | TimeoutError>>()(e);
+    expectType<Result<User, NotFound | DbError | TimeoutLimitError>>()(e);
     return 1;
   });
 }
@@ -567,8 +562,8 @@ void running; void providing; void observing;
     return attempt;
   });
   void parent;
-  const late = new TimeoutError({ ms: 500 });
-  expectType<"TimeoutError">()(late.name);
+  const late = new TimeoutLimitError({ ms: 500 });
+  expectType<"TimeoutLimitError">()(late.name);
   const never: () => never = () => unreachable("no other kind");
   void never;
   // a lease hands back the resource itself; there is no `.value` (DL-110)

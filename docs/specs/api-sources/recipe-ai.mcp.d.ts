@@ -9,12 +9,12 @@
  * Status: specification of RECIPE code, not package exports. ⚑ D-14 / Q-C07-02 (user-owned,
  * recommended, not decided): MCP is a recipe first, on the split v2 SDK packages
  * (`@modelcontextprotocol/server`, `@modelcontextprotocol/client`); it is promoted to a
- * `@better-effect/labs-mcp` package only if the pilot needs `mcpTool` (DL-06 labs tier). The
+ * `@better-effect/labs-mcp` package only if the pilot needs `toMcpTool` (DL-06 labs tier). The
  * declarations below are the contract of the recipe code on the page "MCP: serve and call tools"
  * and, if promoted, the export list of that labs package. They are NOT exports of
  * `@better-effect/recipe-ai` and do not count toward its budget.
  *
- * If promoted: 3 functions (`mcpTool`, `toMcpFailure`, `elicit`) + 7 classes (6 `McpFailure`
+ * If promoted: 3 functions (`toMcpTool`, `toMcpFailure`, `elicit`) + 7 classes (6 `McpFailure`
  * classes + `ElicitationDeclined`) = 10 runtime exports (⚑ Q-API-ai-10).
  *
  * Verified against the installed type declarations of `@modelcontextprotocol/server` and
@@ -48,7 +48,7 @@ export declare class McpUnavailable extends Error implements McpFailureBase<"Mcp
   toJSON(): { readonly name: "McpUnavailable"; readonly code: string };
 }
 
-/** The SDK's own request timeout (`REQUEST_TIMEOUT`). Core `timeout(op, ms)` gives core `TimeoutError` instead. */
+/** The SDK's own request timeout (`REQUEST_TIMEOUT`). Core `timeout(op, ms)` gives core `TimeoutLimitError` instead. */
 export declare class McpTimeout extends Error implements McpFailureBase<"McpTimeout"> {
   constructor(fields?: { readonly cause?: unknown });
   readonly name: "McpTimeout";
@@ -114,10 +114,10 @@ export type McpFailure = McpUnavailable | McpTimeout | McpUnauthorized | McpProt
 export declare function toMcpFailure(cause: unknown): McpFailure;
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 2. mcpTool (server side)
+// 2. toMcpTool (server side)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Options of `mcpTool` besides `deps` and `failures`. */
+/** Options of `toMcpTool` besides `deps` and `failures`. */
 export interface McpToolExtras<A> {
   /**
    * Called once with the original thrown value and the call's context when the op ends in a defect
@@ -132,13 +132,13 @@ export interface McpToolExtras<A> {
    * against it before it is sent; a mismatch is a defect (⚑ Q-B-ai02-07).
    */
   readonly outputSchema?: StandardSchemaWithJSON;
-  /** Tool name for the call span `tools/call <name>` (via `traced`); no span without it (⚑ Q-B-ai03-01). */
+  /** Tool name for the call span `tools/call <name>` (via `withSpan`); no span without it (⚑ Q-B-ai03-01). */
   readonly name?: string;
   /** Record the JSON of the input as `gen_ai.tool.call.arguments` on the span. Default `false`. */
   readonly recordArguments?: boolean;
 }
 
-/** Second argument of `mcpTool`. */
+/** Second argument of `toMcpTool`. */
 export type McpToolOptions<A, E, R, F> = DepsOption<R> & FailuresOption<E, F> & McpToolExtras<A>;
 
 /**
@@ -159,11 +159,11 @@ export type McpToolOptions<A, E, R, F> = DepsOption<R> & FailuresOption<E, F> & 
  *   promise rejects with the abort reason so that the SDK writes nothing for the call.
  * - Keeps no state between calls.
  */
-export declare function mcpTool<I, A>(
+export declare function toMcpTool<I, A>(
   makeOp: (input: I, ctx: ServerContext) => Op<A, never, {}>,
   options?: McpToolOptions<A, never, {}, {}>,
 ): (input: I, ctx: ServerContext) => Promise<CallToolResult>;
-export declare function mcpTool<I, A, E, R, F extends FailureTexts<E> = FailureTexts<E>>(
+export declare function toMcpTool<I, A, E, R, F extends FailureTexts<E> = FailureTexts<E>>(
   makeOp: (input: I, ctx: ServerContext) => Op<A, E, R>,
   options: McpToolOptions<A, E, R, F>,
 ): (input: I, ctx: ServerContext) => Promise<CallToolResult>;

@@ -231,9 +231,9 @@ export const FIBER_ROWS: readonly EffectRow[] = Object.freeze([
   Object.freeze({
     member: 'forkDetach',
     type: false,
-    core: false,
+    core: true,
     replacement:
-      'Q-C08-04: sanctioned detached work (application-lifetime scope from `wire()`, `waitUntil` in recipes) or banned?',
+      '`waitUntil(op)` on the op context hands the work to the app, which owns it and waits for it at shutdown (DL-102); where no op context exists, give `run` a `waitUntil` sink in its third argument (DL-142)',
     line: 2660,
   }),
   Object.freeze({

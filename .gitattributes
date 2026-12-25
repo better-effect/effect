@@ -1,4 +1,3 @@
-docs/api-map/** linguist-generated=true generator=nx:api-map gate=spec:tools/scripts/test/api-map-check.spec.ts
 docs/migration/exports/** linguist-generated=true generator=nx:export-migration gate=spec:tools/scripts/test/render-export-migration.spec.ts
 /pnpm-lock.yaml linguist-generated=true generator=tool:pnpm gate=ci:frozen-lockfile
 **/__snapshots__/** linguist-generated=true generator=tool:rstest gate=check:test
@@ -10,3 +9,4 @@ packages/*/etc/*.api.md linguist-generated=true generator=nx:api-report-write ga
 /packages/*/tsconfig.lib.json linguist-generated=true generator=tool:nx gate=ci:sync:check
 packages/*/docs/*.md linguist-generated=true generator=nx:doc-pages gate=spec:tools/scripts/test/doc-pages-current.spec.ts
 docs/agent-guide/llms-migration.txt linguist-generated=true generator=nx:migration-guide gate=spec:tools/scripts/test/migration-guide.spec.ts
+docs/site/nav/*.json linguist-generated=true generator=nx:docs-nav gate=spec:packages/tools/docs-nav/test/docs-nav-current.spec.ts

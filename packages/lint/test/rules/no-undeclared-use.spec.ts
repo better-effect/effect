@@ -38,7 +38,7 @@ const rulesOf = (): Readonly<Record<string, Rule.RuleModule>> => {
 
 const PRELUDE = lines(
   "import { op } from '@better-effect/core';",
-  "import type { Op } from '@better-effect/core';",
+  "import type { Op, OpContext } from '@better-effect/core';",
   "interface DbError { readonly name: 'DbError' }",
   "interface NetError { readonly name: 'NetError' }",
   'interface Db { readonly query: (sql: string) => number }',
@@ -147,5 +147,38 @@ describe('[no-undeclared-use][DL-309] the rule reports a use() whose sub-op need
     );
     expect(() => lint(body, false)).not.toThrow();
     expect(lint(body, false)).toStrictEqual([]);
+  });
+
+  it('[no-undeclared-use][NU-05] an undeclared failure in a helper that takes an OpContext is reported on the argument of use', () => {
+    const body = lines(
+      'export async function save(ctx: OpContext<NetError, {}>): Promise<number> {',
+      '  return ctx.use(failsDb);',
+      '}',
+    );
+    expect(reportsOf(lint(body, true))).toStrictEqual([
+      {
+        ruleId: `${PLUGIN}/${RULE}`,
+        messageId: 'undeclaredError',
+        message: ERROR_MESSAGE,
+        ...locationOf(body, 'failsDb);'),
+      },
+    ]);
+  });
+
+  it('[no-undeclared-use][NU-06] an undeclared dep of a sub-op in waitUntil is reported on the argument of waitUntil', () => {
+    const body = lines(
+      "export const parent = op<{ deps: { cache: Cache } }>('parent')(async (ctx) => {",
+      '  ctx.waitUntil(needsDb);',
+      '  return 1;',
+      '});',
+    );
+    expect(reportsOf(lint(body, true))).toStrictEqual([
+      {
+        ruleId: `${PLUGIN}/${RULE}`,
+        messageId: 'undeclaredDep',
+        message: DEP_MESSAGE,
+        ...locationOf(body, 'needsDb);'),
+      },
+    ]);
   });
 });

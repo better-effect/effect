@@ -126,3 +126,111 @@ describe('vocabulary check: lazy continuation lines', () => {
     expect(checkG4('# Glossary\n\n## Vocabulary\n- item\ntext\n', TABLE_TEXT)).toBe('absent');
   });
 });
+
+type ExpectedProbe = readonly [string, readonly string[], 'same' | 'absent'];
+
+const EMPTY_ITEM_PROBES: readonly ExpectedProbe[] = [
+  ['emptyLazy', ['- a', '-', 'lazy'], 'absent'],
+  ['emptyLazyBlank', ['- a', '-', 'lazy', ''], 'absent'],
+  ['emptyTrailingSpace', ['- a', '-  ', 'lazy'], 'absent'],
+  ['emptyAfterParagraph', ['- a', 'b', '-', 'lazy'], 'absent'],
+  ['emptyOtherBullet', ['- a', '*', 'lazy'], 'absent'],
+  ['emptyWideOrdered', ['- a', '10.', '  x'], 'absent'],
+  ['emptyThenBlank', ['- a', '-', '', '  b'], 'absent'],
+  ['emptyFirstLine', ['-', '  text'], 'same'],
+  ['emptyFirstLineBlank', ['-', '  text', ''], 'same'],
+  ['emptyFirstLineTab', ['-\t', '  text'], 'same'],
+];
+
+const PIPE_PROBES: readonly ExpectedProbe[] = [
+  ['pipeLazy', ['- a', '  | x |', 'lazy'], 'same'],
+  ['pipeLazyBlank', ['- a', '  | x |', 'lazy', ''], 'same'],
+  ['pipeItemLazy', ['- a', '- |x|', 'lazy'], 'same'],
+  ['pipeHeaderOnly', ['- | x |', 'lazy'], 'same'],
+  ['pipeCellCount', ['- | x | y |', '  | - |', 'lazy'], 'same'],
+  ['pipeLazyDelimiter', ['- | x |', '| - |', 'lazy'], 'same'],
+  ['pipeNestedItem', ['- a', '  x | y', '  - | -', 'lazy'], 'same'],
+  ['tableBodyNoPipe', ['- | x |', '  | - |', '  y | z', 'lazy'], 'absent'],
+  ['tableHeaderNoPipe', ['- a | b', '  --- | ---', 'lazy'], 'absent'],
+];
+
+const AGREES: readonly ExpectedProbe[] = [
+  ['setextTop', ['text', '-'], 'absent'],
+  ['emptyThenIndented', ['- a', '-', '  lazy'], 'same'],
+  ['emptyBlankThenText', ['-', '', '  text'], 'absent'],
+  ['emptyThenText', ['-', 'text'], 'absent'],
+  ['emptyOrdered', ['1.', '   text'], 'absent'],
+  ['emptyOrderedLazy', ['1. a', '2.', 'lazy'], 'absent'],
+  ['emptyNested', ['- a', '  -', '  lazy'], 'same'],
+  ['emptyNestedLazy', ['- a', '  -', 'lazy'], 'absent'],
+  ['emptyNestedBlank', ['- a', '  -', '', '    c'], 'same'],
+  ['emptyAfterNested', ['- a', '  - b', '  -', '    c'], 'same'],
+  ['starInItem', ['- a', '  *', 'lazy'], 'same'],
+  ['starInItemBlank', ['- a', '  *', 'lazy', ''], 'same'],
+  ['orderedInItem', ['- a', '  1.', 'lazy'], 'same'],
+  ['dashInItem', ['- a', '  -', 'lazy'], 'absent'],
+  ['starAfterBlank', ['- a', '', 'b', '*', 'lazy'], 'absent'],
+  ['tableInItem', ['- a', '  | x |', '  | - |', 'lazy'], 'absent'],
+  ['tableBody', ['- | x |', '  | - |', '  | y |', 'lazy'], 'absent'],
+  ['tableLazy', ['- | x |', '  | - |', 'lazy', ''], 'absent'],
+  ['tableBodyRows', ['- | x |', '  | - |', '  | y |', '  | z', 'lazy'], 'absent'],
+  ['pipeTop', ['| x |', 'lazy'], 'absent'],
+  ['tableThenBlanks', ['- a', '  | x |', '  | - |', '', ''], 'same'],
+  ['afterTableText', ['- | a |', '  | - |', 'text', ''], 'absent'],
+  ['tableThenParagraph', ['- a', '', '  | x |', '  | - |', '', '  text', 'lazy'], 'same'],
+];
+
+const TAILS = [
+  ['fence', FENCE],
+  ['comment', '  <!--'],
+] as const;
+
+for (const [probe, lines, expected] of EMPTY_ITEM_PROBES) {
+  for (const [tail, close] of TAILS) {
+    it(`[VL-10] ${probe} with a ${tail} tail agrees with markdown-it (valid or invalid)`, () => {
+      expect(state([...lines, close])).toBe(expected);
+    });
+  }
+}
+
+for (const [probe, lines, expected] of PIPE_PROBES) {
+  for (const [tail, close] of TAILS) {
+    it(`[VL-11] ${probe} with a ${tail} tail agrees with markdown-it (valid or invalid)`, () => {
+      expect(state([...lines, close])).toBe(expected);
+    });
+  }
+}
+
+for (const [probe, lines, expected] of AGREES) {
+  for (const [tail, close] of TAILS) {
+    it(`[VL-12] [regression] ${probe} with a ${tail} tail stays unchanged (valid or invalid)`, () => {
+      expect(state([...lines, close])).toBe(expected);
+    });
+  }
+}
+
+it('[VL-13] a changed table after a pipe line and lazy text is reported as differs (invalid)', () => {
+  const changed = TABLE_TEXT.replace('RunOptions', 'RunSettings');
+
+  expect(checkG4(glossary(['- a', '  | x |', 'lazy', FENCE], changed), TABLE_TEXT)).toBe('differs');
+});
+
+it('[VL-14] the active gate accepts a visible heading after an empty first item (valid)', async () => {
+  const vocabulary = vocabularyOf([RUN_OPTIONS], { g4Table: 'active' });
+  const table = renderTable(parseVocabulary(vocabulary));
+  const done = await run(checkRoot({ vocabulary, g4: glossary(['-', '  text', FENCE], table) }));
+
+  expect(done.code).toBe(0);
+  expect(`${done.out}\n${done.err}`).not.toContain(REQUIRED);
+});
+
+it('[VL-14] the active gate reports a hidden heading after an empty lazy item (invalid)', async () => {
+  const vocabulary = vocabularyOf([RUN_OPTIONS], { g4Table: 'active' });
+  const table = renderTable(parseVocabulary(vocabulary));
+  const done = await run(
+    checkRoot({ vocabulary, g4: glossary(['- a', '-', 'lazy', FENCE], table) }),
+  );
+
+  expect(done.code).toBe(1);
+  expect(`${done.out}\n${done.err}`).toContain(REQUIRED);
+});

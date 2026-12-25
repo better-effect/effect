@@ -6,6 +6,7 @@ import { airlockCall } from '../../kit/airlock-text.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { childOf } from '../../kit/node-guards.ts';
+import { separateWords } from '../../kit/separate-words.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -152,9 +153,12 @@ function classifyText(tags: readonly string[], failureType: string): string {
 }
 
 function applyEdits(text: string, from: number, to: number, edits: readonly Edit[]): string {
+  const sorted = separateWords(text, edits).toSorted(
+    (leftEdit, rightEdit) => leftEdit.range[0] - rightEdit.range[0],
+  );
   let converted = '';
   let position = from;
-  for (const edit of [...edits].toSorted((a, b) => a.range[0] - b.range[0])) {
+  for (const edit of sorted) {
     if (edit.range[0] < position) continue;
     converted += text.slice(position, edit.range[0]) + edit.text;
     position = edit.range[1];

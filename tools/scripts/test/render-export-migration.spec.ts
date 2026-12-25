@@ -13,7 +13,7 @@ import {
   readBundles,
   splitRow,
 } from '../render-export-migration.ts';
-import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/results';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 
 const HEADER =
