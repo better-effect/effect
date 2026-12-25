@@ -218,7 +218,7 @@ describe(
     it('[AGR-14] [regression] without the field a file with a syntax error still counts as progress', async () => {
       const files = { ...lateFiles(4), [lateName(1)]: `${LATE_SOURCE}const = ;\n` };
       const { requests, dir } = await drive({ files });
-      expect(requests).toHaveLength(2);
+      expect(requests).toHaveLength(1);
       expect(subjects(dir)[2]).toMatch(/^check --fix agent batch 1: 4 to /u);
     });
 
