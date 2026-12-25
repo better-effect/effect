@@ -21,7 +21,7 @@ function messageOf(roomPool: unknown): string | undefined {
 
 const FULL = { size: 3, everySeconds: 60, maxAgeMinutes: 30, minFreeGb: 5 };
 
-describe('config key roomPool: unit tests generated from this BDD description: Given the text of a config file with or without the key roomPool, When the start decodes the config, Then a missing key gives no pool, a full block is kept, a part block gets the defaults for the keys it lacks, a size of 0 is kept so that the pool empties itself, the word auto is kept, a number below its lower bound or no whole number names roomPool and the key, all problems come in one line, a block that is no object names roomPool, and the file of the repository turns the pool on (CFRP-01 to CFRP-05)', () => {
+describe('config key roomPool: unit tests generated from this BDD description: Given the text of a config file with or without the key roomPool, When the start decodes the config, Then a missing key gives no pool, a full block is kept, a part block gets the defaults for the keys it lacks, a size of 0 is kept so that the pool empties itself, the word auto is kept, a number below its lower bound or no whole number names roomPool and the key, all problems come in one line, a block that is no object names roomPool, the file of the repository turns the pool on (CFRP-01 to CFRP-05), and the keys that widen the pool are left out when they are missing, kept as written and refused by name (CFRP-06)', () => {
   it('[CFRP-01] a config with no roomPool key gives no roomPool field, and the code default is off (valid)', () => {
     const found = foundOf({});
     expect(found.kind === 'ok' ? 'roomPool' in found.value : undefined).toBe(false);
@@ -47,6 +47,10 @@ describe('config key roomPool: unit tests generated from this BDD description: G
       [{ everySeconds: 4 }, 'roomPool.everySeconds'],
       [{ maxAgeMinutes: 9 }, 'roomPool.maxAgeMinutes'],
       [{ minFreeGb: 0 }, 'roomPool.minFreeGb'],
+      [{ parallel: 0 }, 'roomPool.parallel'],
+      [{ maxSize: 1.5 }, 'roomPool.maxSize'],
+      [{ loadPerCore: '2' }, 'roomPool.loadPerCore'],
+      [{ minFreeMemoryPercent: 101 }, 'roomPool.minFreeMemoryPercent'],
       [{ size: -1, minFreeGb: 0 }, 'roomPool.size, roomPool.minFreeGb'],
     ];
     for (const [block, names] of bad) {
@@ -68,7 +72,16 @@ describe('config key roomPool: unit tests generated from this BDD description: G
       everySeconds: 20,
       maxAgeMinutes: 1440,
       minFreeGb: 40,
+      parallel: 4,
+      maxSize: 24,
+      loadPerCore: 2,
+      minFreeMemoryPercent: 10,
     });
-    expect(found.kind === 'ok' ? found.value.heavyQueue.prepareWidth : undefined).toBe(3);
+    expect(found.kind === 'ok' ? found.value.heavyQueue.prepareWidth : undefined).toBe(5);
+  });
+
+  it('[CFRP-06] the keys that widen the pool are kept as written (valid)', () => {
+    const wide = { ...FULL, parallel: 2, maxSize: 9, loadPerCore: 1.5, minFreeMemoryPercent: 5 };
+    expect(poolOf({ roomPool: wide })).toStrictEqual(wide);
   });
 });

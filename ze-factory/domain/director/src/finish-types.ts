@@ -24,6 +24,8 @@ import type {
   SerialLock,
   RunRecord,
   HarnessID,
+  GateLanesConfig,
+  LintPartsConfig,
   GateReuseConfig,
   GeneratorConfig,
   LocalGatesConfig,
@@ -87,6 +89,8 @@ export interface GateRuntime {
   readonly queue: HeavyQueue;
   readonly passes: GatePassStore;
   readonly reuse?: GateReuseConfig;
+  readonly lanes?: GateLanesConfig;
+  readonly lintParts?: LintPartsConfig;
   readonly generated?: GeneratorMemory;
   readonly runner: () => Op<string | undefined>;
   readonly jobs?: HeavyJobs;
@@ -126,6 +130,7 @@ export interface FinishDeps extends Omit<
   readonly detachTail?: boolean;
   readonly pool?: { readonly entered: () => void };
   readonly lateScratches?: boolean;
+  readonly carryFacts?: boolean;
   readonly faults?: FaultsConfig;
   readonly hostWatch?: HostWatch;
   readonly usageUnknown: Set<string>;

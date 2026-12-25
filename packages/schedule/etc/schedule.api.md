@@ -15,14 +15,14 @@ import { RetryDelay } from '@better-effect/kernel';
 import { RetryOnError } from '@better-effect/kernel';
 import type { ValueOf } from '@better-effect/core';
 
-// @public (undocumented)
+// @public
 export const DEFAULT_RETRY_AFTER: (failure: unknown) => number | undefined;
 
 export { Policy }
 
 export { PolicyInfo }
 
-// @public (undocumented)
+// @public
 export function retry<O extends AnyOp>(target: O, options: RetryOptions<ValueOf<O>, ErrorOf<O>>, ..._idempotency: RetrySafe<O>): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;
 
 export { RetryDelay }
@@ -31,7 +31,7 @@ export { RetryOnError }
 
 // Warning: (ae-forgotten-export) The symbol "RetryBase" needs to be exported by the entry point index.d.ts
 //
-// @public (undocumented)
+// @public
 export type RetryOptions<A, E> = RetryBase<A, E> & ({
     readonly times: number;
     readonly policy?: Policy<E, A>;
@@ -40,7 +40,7 @@ export type RetryOptions<A, E> = RetryBase<A, E> & ({
     readonly policy: Policy<E, A>;
 });
 
-// @public (undocumented)
+// @public
 export type RetrySafe<O> = 0 extends 1 & ErrorOf<O> ? [] : [Extract<ErrorOf<O>, {
     readonly name: 'TimeoutLimitError';
 }>] extends [never] ? [] : O extends Idempotent ? [] : [markTheOpIdempotent: never];

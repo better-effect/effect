@@ -6,7 +6,7 @@ export type { FlowState } from './flow-cap.ts';
 export { blockerRootsOf, flowChainOf } from './flow-chain.ts';
 export type { ChainRoot, RootCode } from './flow-chain.ts';
 export { flowPage } from './flow-page.ts';
-export { aheadLines } from './ahead-pick.ts';
+export { aheadLines, readyLines } from './ahead-pick.ts';
 export type { AheadLine, AheadPickInput } from './ahead-pick.ts';
 export { probeAllowance, slotHeld } from './candidate-holds.ts';
 export { createCandidateMemory } from './candidate-ports.ts';
@@ -34,6 +34,8 @@ export type { BeatEnd, BeatHandle, ClaimTick, Claimed, RecoverAction } from './c
 export { continueOutcome, continueRun, refusal } from './continue-run.ts';
 export type { ContinueResult } from './continue-run.ts';
 export { HOLD_DEADLINE_MS, holdAll } from './hold-all.ts';
+export type { HoldInput } from './hold-all.ts';
+export type { TickInput } from './candidates.ts';
 export {
   finishBeats,
   keepsOnlyRef,
