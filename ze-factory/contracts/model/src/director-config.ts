@@ -102,6 +102,7 @@ export interface GitTimes {
   readonly callSeconds: number;
   readonly fetchSeconds: number;
   readonly pushMinutes: number;
+  readonly direct?: boolean;
 }
 export interface GitExtras {
   readonly times?: GitTimes;
