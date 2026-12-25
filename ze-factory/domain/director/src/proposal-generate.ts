@@ -6,8 +6,9 @@ import {
   generatorRunsForTasks,
   generatorRunsOf,
   isHostFault,
+  outputPathsOf,
 } from '@better-effect/zf-model';
-import type { GeneratorRun, GitError, StateError } from '@better-effect/zf-model';
+import type { GeneratorOutput, GeneratorRun, GitError, StateError } from '@better-effect/zf-model';
 import { ranOf } from '@better-effect/zf-ports';
 import { prepareEnv } from '@better-effect/zf-worktrees';
 import type { Held } from './finish-common.ts';
@@ -122,7 +123,7 @@ function generated(a: ActInput, held: Held, one: OneGenerator): Op<Made, StateEr
     if (failure === undefined) return MADE;
     const { ran, why, settled } = failure;
     const command = run.command.join(' ');
-    const note = `The director ran \`${command}\` and it failed, so it did not write ${run.writes} again. It printed: ${why}`;
+    const note = `The director ran \`${command}\` and it failed, so it did not write ${outputPathsOf(run.writes).join(' and ')} again. It printed: ${why}`;
     if (!ran) return { kind: 'bad', note: `${note} ${SAME_FILES}`, settled };
     if (source === undefined || isLate(why) || d.stopped(held.slot.slot))
       return { kind: 'bad', note, settled };
@@ -146,6 +147,15 @@ export interface GenerateInput extends UpkeepInput {
   readonly fresh?: boolean;
 }
 
+function oneExists(a: ActInput, path: string, outputs: readonly string[]): Op<boolean> {
+  return op('output-exists')(async (inner) => {
+    for (const output of outputs) {
+      if (await inner.use(a.d.exists(`${path}/${output}`))) return true;
+    }
+    return false;
+  });
+}
+
 function runsOf(a: ActInput, input: GenerateInput): Op<readonly GeneratorRun[]> {
   return op('generator-runs')(async (inner) => {
     const runs: GeneratorRun[] = [];
@@ -155,7 +165,7 @@ function runsOf(a: ActInput, input: GenerateInput): Op<readonly GeneratorRun[]> 
       ...generatorRunsForTasks(generators, input.failedTasks ?? []),
     ];
     for (const run of wanted) {
-      if (await inner.use(a.d.exists(`${input.path}/${run.writes}`))) runs.push(run);
+      if (await inner.use(oneExists(a, input.path, outputPathsOf(run.writes)))) runs.push(run);
     }
     return runs;
   });
@@ -170,7 +180,7 @@ const UNTRACKED = '?? ';
 
 interface OneRun {
   readonly path: string;
-  readonly writes: string;
+  readonly writes: GeneratorOutput;
   readonly before: readonly string[];
   readonly ok: boolean;
 }
@@ -338,7 +348,8 @@ export function regenerated(
     const notes = [...kept.notes];
     for (const [at, run] of runs.entries()) {
       if (d.stopped(held.slot.slot)) break;
-      const place = { path, run, later: runs.slice(at).map((each) => each.writes), source };
+      const later = runs.slice(at).flatMap((each) => outputPathsOf(each.writes));
+      const place = { path, run, later, source };
       const one = await inner.use(madeOnce(a, held, place, { before: status.value, fresh }));
       if (one.kind !== 'done') return one;
       written.push(...one.written);
