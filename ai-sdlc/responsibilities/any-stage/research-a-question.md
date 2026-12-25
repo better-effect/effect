@@ -26,6 +26,6 @@
 - `ai-sdlc/common-knowledge/states/in-any-state.md`
 - `ai-sdlc/common-knowledge/questions/self-settle-first.md`
 - `ai-sdlc/common-knowledge/questions/follow-up-work.md`
-- `ai-sdlc/common-knowledge/claiming/claiming-work.md`
+- `ai-sdlc/common-knowledge/team-tools/work-order.md`
 
 </knowledge>

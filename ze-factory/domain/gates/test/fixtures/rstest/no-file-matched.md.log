@@ -1,0 +1,56 @@
+
+error   No test files found, exiting with code 1.
+filter:  test/nosuch.spec.ts
+root: /private/tmp/claude-501/s/989280239535/scratchpad/wp3-review/rs
+include: **/*.{test,spec}.?(c|m)[jt]s?(x)
+exclude: **/node_modules/**, **/dist/**, **/.{idea,git,cache,output,temp}/**, **/dist/.rstest-temp
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-22T16:24:56.433Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"/private/tmp/claude-501/s/989280239535/scratchpad/wp3-review/rs"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 0,
+    "failedFiles": 0,
+    "tests": 0,
+    "failedTests": 0,
+    "passedTests": 0,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 0,
+    "build": 0,
+    "tests": 0
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+None.
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

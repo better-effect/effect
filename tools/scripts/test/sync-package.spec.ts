@@ -50,13 +50,13 @@ function child(script: string, conditions: readonly string[] = []): ChildResult 
 }
 
 describe('sync/package', () => {
-  it('[sync-package:1] the manifest names the package, with no runtime dependency and the shared export map', () => {
+  it('[sync-package:1] the manifest names the kernel as its one runtime dependency and has the shared export map', () => {
     const manifest = record(readJSON(path.join(SYNC_DIR, 'package.json')));
     expect(manifest['name']).toBe('@better-effect/sync');
     expect(typeof manifest['version']).toBe('string');
     expect(manifest['type']).toBe('module');
     expect(manifest['sideEffects']).toBe(false);
-    expect(manifest['dependencies']).toBeUndefined();
+    expect(manifest['dependencies']).toStrictEqual({ '@better-effect/kernel': 'workspace:^' });
     expect(manifest['exports']).toStrictEqual({
       '.': SOURCE_ENTRY,
       './package.json': './package.json',

@@ -50,6 +50,11 @@ function afterMark(text: string, at: number, open: Opening[]): number | undefine
   return templateEnd(text, next, open);
 }
 
+export function endsInLineComment(text: string): boolean {
+  const last = commentsIn(text).comments.at(-1);
+  return last !== undefined && last.startsWith('//') && text.endsWith(last);
+}
+
 export function commentsIn(text: string): ReadComments {
   const comments: string[] = [];
   const unfinished: ReadComments = { comments, complete: false };
