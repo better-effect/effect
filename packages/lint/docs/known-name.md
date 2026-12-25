@@ -1,6 +1,6 @@
 # KnownName
 
-No summary yet.
+A better-effect export that the migration can import.
 
 ```dts
 export interface KnownName {
