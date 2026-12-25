@@ -75,10 +75,10 @@ async function fix(
 
 const withFs = (fs: Fs): Ports => ({ ...realPorts, fs });
 
-const refusal = (fragment: string): object => ({
-  name: 'CheckFixError',
-  message: expect.stringContaining(fragment),
-});
+const refusal = (fragment: string): object => {
+  const message: unknown = expect.stringContaining(fragment);
+  return { name: 'CheckFixError', message };
+};
 
 const refuseRead = (): unknown => JSON.parse('this read is refused');
 

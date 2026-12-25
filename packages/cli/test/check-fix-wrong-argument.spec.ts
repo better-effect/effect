@@ -73,14 +73,15 @@ function errorsOf(path: string): readonly string[] {
     noEmit: true,
     types: [],
   });
-  return ts.getPreEmitDiagnostics(program).map((diagnostic) => {
+  return program.getSemanticDiagnostics().map((diagnostic) => {
     const { file, start } = diagnostic;
     const at =
       file === undefined || start === undefined
         ? undefined
         : file.getLineAndCharacterOfPosition(start);
     const line = at === undefined ? '' : (file?.text.split('\n')[at.line] ?? '');
-    const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ');
+    const { messageText } = diagnostic;
+    const message = typeof messageText === 'string' ? messageText : messageText.messageText;
     return `${String(diagnostic.code)} ${String(at?.character)} ${line} ${message}`;
   });
 }

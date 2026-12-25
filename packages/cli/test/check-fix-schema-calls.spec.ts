@@ -154,11 +154,16 @@ function typeErrorsOf(dir: string): readonly string[] {
     { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => undefined },
   );
   if (parsed === undefined) return ['the config file cannot be read'];
-  const program = ts.createProgram({ rootNames: parsed.fileNames, options: parsed.options });
-  return ts.getPreEmitDiagnostics(program).map((diagnostic) => {
-    const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ');
-    return `${basename(diagnostic.file?.fileName ?? '')} ${String(diagnostic.code)} ${message}`;
+  const program = ts.createIncrementalProgram({
+    rootNames: parsed.fileNames,
+    options: parsed.options,
   });
+  return [...program.getOptionsDiagnostics(), ...program.getSemanticDiagnostics()].map(
+    ({ file, code, messageText }) => {
+      const message = typeof messageText === 'string' ? messageText : messageText.messageText;
+      return `${basename(file?.fileName ?? '')} ${String(code)} ${message}`;
+    },
+  );
 }
 
 async function extractReports(dir: string): Promise<number> {
