@@ -10,7 +10,6 @@ export function createWorld(settings = {}) {
     foreign: settings.foreign === true,
     depth: settings.depth ?? 0,
     released: 0,
-    connections: 0,
     savepoints: 0,
     newestSerial: 0,
     signals: [],
@@ -78,7 +77,6 @@ class KyselyHandle {
     }
     return {
       execute: async (work, options) => {
-        world.connections += 1;
         world.signals.push(options?.signal);
         await pool(world, options?.signal);
         const held = { open: false };

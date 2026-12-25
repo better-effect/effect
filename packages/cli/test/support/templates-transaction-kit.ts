@@ -96,7 +96,6 @@ export async function play(library, setup = {}) {
     log: world.log,
     configs: world.configs,
     released: world.released,
-    connections: world.connections,
   };
 }
 
