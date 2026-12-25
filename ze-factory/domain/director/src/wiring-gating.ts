@@ -77,7 +77,7 @@ export function executorOf(
   const ci = c.tracker.ciRuns;
   if (config?.kind !== 'ci' || ci === undefined) return undefined;
   return ciExecutor({
-    ci,
+    ci: config.readPriority === 'must' ? (ci.must ?? ci) : ci,
     git: c.git,
     deleteRef: (ref) => c.tracker.deleteRef(ref),
     repository: c.plan.repository,
