@@ -1,8 +1,9 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from '@rstest/core';
 import { op, panic, run } from '@better-effect/kernel';
 import { DEFAULT_ROOM_POOL, serialLock, valueOp } from '@better-effect/zf-model';
 import type { RoomPoolConfig } from '@better-effect/zf-model';
-import type { GitPort, WorktreeAdd } from '@better-effect/zf-ports';
+import type { Exec, GitPort, WorktreeAdd } from '@better-effect/zf-ports';
 import { valueOf } from '@better-effect/zf-process-rules/testkit';
 import { memoryFolder } from '@better-effect/zf-state/testkit';
 import { fakeGit, fakeLog, scriptedExec } from '@better-effect/zf-testkit';
@@ -10,7 +11,7 @@ import { poolMarkOf, poolNoteText, poolRoomPathOf } from '@better-effect/zf-work
 import type { PoolNote } from '@better-effect/zf-worktrees';
 import { POOL_RETRY_BASE_MS, poolPass } from '../src/pool-pass.ts';
 import type { PoolPorts } from '../src/pool-pass.ts';
-import { newPoolMemory, poolPaths } from '../src/pool-state.ts';
+import { newPoolMemory, poolPaths, spareRooms } from '../src/pool-state.ts';
 import type { PoolMemory, PoolReport } from '../src/pool-state.ts';
 import { takeRoomFor } from '../src/pool-take.ts';
 
@@ -142,7 +143,7 @@ function readyCount(memory: PoolMemory): number {
   return [...memory.entries.values()].filter((entry) => entry.status === 'ready').length;
 }
 
-describe('pool pass: unit tests generated from this BDD description: Given a pool config, a fake git, a scripted exec and a registry in memory, When the pool pass runs again and again while claims take rooms, Then it makes one room for each pass up to the size and never more, a claim takes a ready room and the next pass fills the pool again, a room behind main is refreshed in place, a failed prepare removes only its own room and waits longer each time, a low disk makes no room, rooms that are too old or over the size go, a room that a run owns is never touched, a restart finds the rooms again, a claim with no ready room gets none, a reload of the rules and a restart keep the rooms (ZPP-01 to ZPP-17), and with the key parallel one pass fills the pool with rooms made beside each other, the claims of the last ten minutes raise the size up to maxSize, a high load, little free memory or an unread load leaves one room at a time, and a failure or a low disk ends the pass (ZPP-18 to ZPP-22), and a prepare lane that a claim needs leaves one room at a time (ZPP-23), and the rooms are made beside each other again when the machine is calm again (ZPP-24)', () => {
+describe('pool pass: unit tests generated from this BDD description: Given a pool config, a fake git, a scripted exec and a registry in memory, When the pool pass runs again and again while claims take rooms, Then it makes one room for each pass up to the size and never more, a claim takes a ready room and the next pass fills the pool again, a room behind main is refreshed in place, a failed prepare removes only its own room and waits longer each time, a low disk makes no room, rooms that are too old or over the size go, a room that a run owns is never touched, a restart finds the rooms again, a claim with no ready room gets none, a reload of the rules and a restart keep the rooms (ZPP-01 to ZPP-17), and with the key parallel one pass fills the pool with rooms made beside each other, the claims of the last ten minutes raise the size up to maxSize, a high load, little free memory or an unread load leaves one room at a time, and a failure or a low disk ends the pass (ZPP-18 to ZPP-22), and a prepare lane that a claim needs leaves one room at a time (ZPP-23), and the rooms are made beside each other again when the machine is calm again (ZPP-24), and with mendFirst a short pool prepares its rooms with no note before it makes new ones and does not count them as filled (ZPP-25, ZPP-26), and with clone a new room copies the output of a ready room, a claim takes another room first, and a copy that fails runs every step (ZPP-27 to ZPP-30)', () => {
   it('[ZPP-01] each pass makes one room until the pool has its size, and later passes make no room and run no command (valid)', async () => {
     const rig = rigOf();
     expect(await rig.pass()).toStrictEqual({ action: 'made', dropped: 0 });
@@ -486,5 +487,95 @@ describe('pool pass: unit tests generated from this BDD description: Given a poo
     const seen = await busyCounts({ load });
     expect(seen[0]).toBe(1);
     expect(Math.max(...seen)).toBe(3);
+  });
+
+  const BARE = [
+    { at: -30, sha: OLD, note: false },
+    { at: -20, sha: OLD, note: false },
+  ] as const;
+
+  it('[ZPP-25] with mendFirst a short pool prepares the rooms that a stop left with no note and makes only the rest (valid)', async () => {
+    const rig = rigOf({ config: { size: 3, parallel: 4, mendFirst: true }, git: seeded(BARE) });
+    expect(await rig.pass()).toStrictEqual({ action: 'made', dropped: 0 });
+    expect(rig.events('pool-refreshed')).toHaveLength(2);
+    expect(rig.events('pool-made')).toHaveLength(1);
+    expect(spareRooms(rig.memory)).toBe(3);
+    const full = rigOf({ config: { size: 2, parallel: 4, mendFirst: true }, git: seeded(BARE) });
+    await full.pass();
+    expect(spareRooms(full.memory)).toBe(2);
+    expect(full.events('pool-made')).toHaveLength(0);
+  });
+
+  it('[ZPP-26] without mendFirst a short pool makes new rooms and leaves the rooms with no note as they are (invalid)', async () => {
+    const rig = rigOf({ config: { size: 3, parallel: 4 }, git: seeded(BARE) });
+    await rig.pass();
+    expect(rig.events('pool-made')).toHaveLength(1);
+    expect(spareRooms(rig.memory)).toBe(1);
+  });
+
+  const SEED = poolRoomPathOf(ROOT, markAt(-10));
+
+  function clonable(patch: Parameters<typeof rigOf>[0] = {}) {
+    const rooms = seeded([{ at: -10, sha: MAIN }]);
+    const modules = createHash('sha256').update('modules').digest('hex');
+    const note = poolNoteText({ ...noteAt(MAIN, -10), modules });
+    return rigOf({
+      ...patch,
+      config: { size: 2, clone: true, ...patch.config },
+      git: {
+        ...rooms,
+        gitFiles: { [`${SEED}::pool-prepared`]: note },
+        ignored: { [SEED]: ['node_modules/', '.nx/', 'packages/core/dist/'] },
+      },
+    });
+  }
+
+  it('[ZPP-27] with clone a new room copies the output of the ready room and runs no install and no build (valid)', async () => {
+    const rig = clonable();
+    expect(await rig.pass()).toStrictEqual({ action: 'made', dropped: 0 });
+    expect(rig.exec.calls.map((call) => call.command)).toStrictEqual(['/bin/sh']);
+    expect(rig.exec.calls[0]?.args[1]).toBe(SEED);
+    expect(rig.events('pool-made')).toMatchObject([{ ran: 0, cloned: 1 }]);
+    expect(spareRooms(rig.memory)).toBe(2);
+  });
+
+  it('[ZPP-28] with no ready room to copy, and without the key clone, a new room runs its four steps (invalid)', async () => {
+    const empty = rigOf({ config: { size: 1, clone: true } });
+    const off = clonable({ config: { clone: false } });
+    for (const rig of [empty, off]) {
+      await rig.pass();
+      expect(rig.exec.calls.map((call) => call.command)).not.toContain('/bin/sh');
+      expect(rig.exec.calls).toHaveLength(4);
+    }
+  });
+
+  it('[ZPP-29] while a room is copied a claim takes another ready room, and takes the copied one when it is the only one (valid, invalid)', async () => {
+    const rig = rigOf({
+      git: seeded([
+        { at: -20, sha: MAIN },
+        { at: -10, sha: MAIN },
+      ]),
+    });
+    await rig.pass();
+    const read = rig.memory.entries.get(markAt(-10));
+    if (read !== undefined) read.readers = 1;
+    await claim(rig, 12);
+    expect([...rig.memory.entries.keys()]).toStrictEqual([markAt(-10)]);
+    await claim(rig, 13);
+    expect(rig.memory.entries.size).toBe(0);
+  });
+
+  it('[ZPP-30] a copy that fails runs every step in the new room, says no cloned and frees the room that was copied (exceptional)', async () => {
+    const rig = clonable();
+    const exec: Exec = (input) =>
+      input.command === '/bin/sh'
+        ? valueOp({ code: 1, stdout: '', stderr: 'no space' })
+        : rig.exec(input);
+    const ports: PoolPorts = { ...rig.ports, execFor: () => exec };
+    const done = valueOf(await run(poolPass(ports, rig.memory, START)));
+    expect(done).toStrictEqual({ action: 'made', dropped: 0 });
+    expect(rig.exec.calls).toHaveLength(4);
+    expect(rig.events('pool-made')[0]).not.toHaveProperty('cloned');
+    expect(rig.memory.entries.get(markAt(-10))?.readers).toBe(0);
   });
 });

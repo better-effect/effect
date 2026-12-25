@@ -144,6 +144,7 @@ function generated(a: ActInput, held: Held, one: OneGenerator): Op<Made, StateEr
 export interface GenerateInput extends UpkeepInput {
   readonly failedTasks?: readonly string[];
   readonly fresh?: boolean;
+  readonly beside?: Op<void>;
 }
 
 function runsOf(a: ActInput, input: GenerateInput): Op<readonly GeneratorRun[]> {
@@ -333,6 +334,7 @@ export function regenerated(
     if (runs.length === 0) return { kind: 'done', written: [], notes: kept.notes };
     const status = await inner.use(attempt(d.git.status(path)));
     if (status.kind !== 'ok') return FAILED;
+    if (input.beside !== undefined) await inner.use(input.beside);
     const source = await inner.use(sourcesFor(a, input, runs));
     const written: string[] = [];
     const notes = [...kept.notes];

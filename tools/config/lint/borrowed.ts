@@ -99,7 +99,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       host: ESLINT,
       internal: [on(TS, ['property'])],
     },
-    { id: 'import/no-cycle', host: OXLINT, internal: [on(TS, [{ ignoreTypes: true }])] },
+    plain('import/no-cycle', ESLINT),
     {
       id: 'no-restricted-syntax',
       host: ESLINT,

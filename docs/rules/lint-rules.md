@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 188 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 191 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -16,21 +16,22 @@ rslint --max-warnings 0 .
 
 ## Rules that warn at the repository root
 
-| Rule                | Reason                                                                           |
-| ------------------- | -------------------------------------------------------------------------------- |
-| `kernel-boundary`   | warn for the repository; enforced on touched files                               |
-| `naming-convention` | warn for the repository; enforced on touched files; in `ts`                      |
-| `no-comments`       | warn for the repository; enforced on touched files                               |
-| `no-io-outside-op`  | warn for the repository; enforced on touched files; in `src`, `tool-package-src` |
-| `suggest-extract`   | warn for the repository; enforced on touched files                               |
+| Rule                     | Reason                                                                           |
+| ------------------------ | -------------------------------------------------------------------------------- |
+| `kernel-boundary`        | warn for the repository; enforced on touched files                               |
+| `max-lines-per-function` | warn for the repository; enforced on touched files; in `ts`                      |
+| `naming-convention`      | warn for the repository; enforced on touched files; in `ts`                      |
+| `no-comments`            | warn for the repository; enforced on touched files                               |
+| `no-io-outside-op`       | warn for the repository; enforced on touched files; in `src`, `tool-package-src` |
+| `suggest-extract`        | warn for the repository; enforced on touched files                               |
 
 ## airlock-at-edges
 
 Severity: error. Autofix: none. Presets: strict.
 
-- `airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place
-  - Fix: move the call into a file under `{{borders}}`, export the op from there and import it where it is used
-- `airlock(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}
+- `airlock(...)` or `airlockSync(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place
+  - Fix: move the call into a file under `{{borders}}`, export the function that holds the call from there and import it where it is used
+- `airlock(...)` or `airlockSync(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}
   - Fix: make `{{config}}` valid JSON; comments are allowed in it
 
 ## await-thenable
@@ -65,6 +66,13 @@ Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrat
 - Check the run signal at the start of each pass
   - Fix: Add `<signal>.throwIfAborted();` as the first statement of the loop body
 
+## complexity
+
+Severity: warn. Autofix: none. Presets: recommended, strict. A configured third-party rule.
+
+- A function has too many branches to follow
+  - Fix: Move a group of branches into a named helper function, as in `const kind = kindOf(input)`
+
 ## consistent-type-assertions
 
 Severity: error. Autofix: none. Presets: none. A configured third-party rule.
@@ -90,7 +98,7 @@ Severity: error. Autofix: none. Presets: none.
 
 ## explicit-return-type
 
-Severity: warn. Autofix: editor suggestion. Presets: strict.
+Severity: warn. Autofix: applied by `--fix`. Presets: strict.
 
 - An exported function has no declared return type
   - Fix: Write the return type after the parameter list of this exported function, as in `function f(): T`
@@ -136,6 +144,8 @@ Severity: error. Autofix: none. Presets: none.
 
 - a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)
   - Fix: read the outcome with `settle`
+- a `catch` clause around a synchronous call is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)
+  - Fix: move the call into a file under `airlocks/`, wrap it there in `airlockSync(call, toFailure)`, and rethrow through `panic()`, never with `throw`. Guide: https://better-effect.dev/api/core/airlockSync
 - `.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)
   - Fix: remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option
 - `{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)
@@ -148,6 +158,20 @@ Severity: error. Autofix: none. Presets: none.
   - Fix: use `ctx.sleep` so that the clock can be replaced in tests
 - `{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)
   - Fix: use `yieldNow` from `@better-effect/core`
+
+## max-depth
+
+Severity: warn. Autofix: none. Presets: recommended, strict. A configured third-party rule.
+
+- Blocks are nested too deeply to follow
+  - Fix: Return early to remove a level of nesting, as in `if (!ready) return;`
+
+## max-lines-per-function
+
+Severity: warn. Autofix: none. Presets: recommended, strict. A configured third-party rule.
+
+- A function is too long to read at a glance
+  - Fix: Extract named steps into functions of their own, as in `const parsed = parseInput(input)`
 
 ## max-wrapper-depth
 
@@ -837,6 +861,8 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 
 - this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect
   - Fix: use this op's own `fail` and declare the error in this op's spec
+- this `use(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so a failure of its sub-op ends the run as a defect
+  - Fix: use this op's own `use` and declare the errors and deps of the sub-op in this op's spec
 
 ## no-generated-empty-object-type
 
@@ -1240,6 +1266,8 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
   - Fix: Return it with `return fail(new X(...))` and add the class to the `errors` of the op spec
 - A thrown `Error` marks a branch that cannot happen
   - Fix: Call `return unreachable(...)` to end it as a defect on purpose
+- A `panic` of a failure that the op declares ends the run as a defect, so `recover` and `retryOnError` never see it
+  - Fix: Return it with `return ctx.fail(new X(...))`
 
 ## no-throwing-parse
 

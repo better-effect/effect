@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import"],
+  "plugins": ["eslint", "typescript", "unicorn", "oxc"],
   "jsPlugins": [
     "./tools/lint-local/local.plugin.ts",
     {
@@ -183,6 +183,7 @@
             "DEFAULT_EXIT_TIMEOUT",
             "DEFAULT_SIGNALS",
             "MainArgs",
+            "MainContext",
             "MainOptions",
             "MainSignal",
             "runMain"
@@ -264,6 +265,14 @@
           "packages/lint/src/kit/ast.ts": ["NodeRecord"],
           "packages/lint/src/kit/core-callee.ts": ["CoreCallee"],
           "packages/lint/src/kit/cross-file-hints.ts": ["RuleHints"],
+          "packages/lint/src/limits.ts": [
+            "DEFAULT_RECOMMENDED_COMPLEXITY",
+            "DEFAULT_RECOMMENDED_MAX_DEPTH",
+            "DEFAULT_RECOMMENDED_MAX_LINES_PER_FUNCTION",
+            "DEFAULT_STRICT_COMPLEXITY",
+            "DEFAULT_STRICT_MAX_DEPTH",
+            "DEFAULT_STRICT_MAX_LINES_PER_FUNCTION"
+          ],
           "packages/lint/src/mapping.ts": [
             "GENERATED_NAMES",
             "KNOWN_NAMES",
@@ -432,11 +441,8 @@
     "@better-effect/no-mixed-breakers": "error",
     "@better-effect/no-mixed-rate-limiters": "error",
     "@better-effect/no-raw-throw": "error",
-    "import/no-cycle": ["error", { "ignoreTypes": true }],
     "oxc/no-accumulating-spread": "error",
     "unicorn/no-abusive-eslint-disable": "error",
-    "import/default": "error",
-    "import/namespace": "error",
     "oxc/bad-array-method-on-arguments": "error",
     "oxc/bad-char-at-comparison": "error",
     "oxc/bad-comparison-sequence": "error",
@@ -450,8 +456,7 @@
     "oxc/missing-throw": "error",
     "oxc/number-arg-out-of-range": "error",
     "oxc/only-used-in-recursion": "error",
-    "oxc/uninvoked-array-callback": "error",
-    "unicorn/no-thenable": "error"
+    "oxc/uninvoked-array-callback": "error"
   },
   "overrides": [
     {
@@ -493,13 +498,6 @@
       "rules": {
         "@better-effect/kernel-boundary": "off",
         "@better-effect/no-io-outside-op": "off"
-      }
-    },
-    {
-      "files": ["**/test/**", "**/*.spec.ts"],
-      "rules": {
-        "@better-effect/no-name-class-mismatch": "off",
-        "@better-effect/no-effect-data-shape": "off"
       }
     },
     {

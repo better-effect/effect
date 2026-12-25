@@ -56,6 +56,9 @@ export const LEFT_EMPTY_UNSAFE_HOIST =
 export const LEFT_EMPTY_NOT_ARRAY_TYPE =
   'the type is not an array type: use a typed constant, or change the type by hand';
 
+export const LEFT_JSON_ASSERTION =
+  'declare const <name>: unknown = JSON.parse(<text>), and check its shape with a type guard before use';
+
 const BYTE_ORDER_MARK = '\uFEFF';
 
 const TEST_DIRECTORIES: readonly string[] = Object.freeze(['test', 'tests', '__tests__']);

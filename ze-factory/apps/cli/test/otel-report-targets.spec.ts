@@ -86,6 +86,7 @@ function bedAt(root: string): Bed {
     }),
     now: NOW,
     system: SETUP_SYSTEM,
+    command: () => ({ status: 127, stdout: '', stderr: '' }),
   };
   return { root, home, setup, lines };
 }

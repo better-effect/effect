@@ -148,7 +148,7 @@ function finishClaim(
         abandoned(ports, input, started, skipOf('unknown', 'the claim marker was refused')),
       );
     await ctx.use(recordClaimPost(ports.state, input.slot, posted.id));
-    const after = await ctx.use(readAfterPost(ports, fresh.issue));
+    const after = await ctx.use(readAfterPost(ports, fresh.issue, started.ref));
     if (!after.assigned) {
       ports.log.event({ slot: input.slot, runId: started.runId, event: 'assign-failed' });
     }

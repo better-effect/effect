@@ -9,12 +9,13 @@
 
 <do>
 
-- Read the list of slots once in the pass. Find the roster and the vendor of each slot.
-- For each such decision issue: read the asker vendor, the represented vendors and the counted picks.
-- The asker vendor is unknown: the quorum is unreachable now.
+- Read the list of slots once in the pass. Find the roster and the model of each slot.
+- For each such decision issue: read the asker and the counted picks, and find the eligible slots.
+- The asker is unknown: the quorum is unreachable now.
+- Two picks stand with no result, and no run holds the decision: the quorum is unreachable now.
 - The roster is unknown: post nothing on the issue. Name the issue in the sweep note.
-- Diversity is short: post one quorum marker that says short. This is the row `quorum-short`.
-- Diversity is not short, and the newest quorum marker says short: post one quorum marker that says reachable. This is the row `quorum-reachable`.
+- The slots are short: post one quorum marker that says short. This is the row `quorum-short`.
+- The slots are not short, and the newest quorum marker says short: post one quorum marker that says reachable. This is the row `quorum-reachable`.
 - Compare the marker of this pass with the short marker before it. When nothing changed between the two, the quorum is unreachable.
 
 </do>
