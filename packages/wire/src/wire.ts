@@ -1,6 +1,6 @@
 import { NamedError, causeOf, err, ok, panic, unreachable } from '@better-effect/core';
 import type { Op, Result, RunContext } from '@better-effect/core';
-import { cancellation } from './cancellation.ts';
+import { cancellation } from '@better-effect/kernel/internal';
 import { CAPTURE_TURNS, captured, thrownOf, turns } from './captured.ts';
 import type { Captured } from './captured.ts';
 
@@ -135,7 +135,7 @@ function startBuild(
   outer: AbortSignal | undefined,
   starter: RunContext | undefined,
 ): Started {
-  const { signal, cancel } = cancellation();
+  const { signal, abort: cancel } = cancellation();
   const stack = new AsyncDisposableStack();
   const built = new Map<string, unknown>();
   const started = new Set<string>();
