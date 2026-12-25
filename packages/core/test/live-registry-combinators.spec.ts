@@ -49,21 +49,26 @@ function names(records: readonly unknown[]): readonly unknown[] {
   return records.map((record) => field(record, 'name'));
 }
 
+function numericKey(value: unknown): unknown {
+  expect(typeof value).toBe('number');
+  return value;
+}
+
 function checkChildren(scenario: 'all' | 'race' | 'any'): ProbeOutput {
   const output = probe(scenario);
   expect(names(output.held)).toStrictEqual(['outer', 'first', 'second']);
-  const outer = output.held[0];
+  const outerKey = numericKey(field(output.held[0], 'id'));
   const children = output.held.slice(1);
   expect(children).toHaveLength(2);
   for (const child of children) {
-    expect(field(child, 'parent')).toBe(field(outer, 'id'));
+    expect(field(child, 'parent')).toBe(outerKey);
     expect(field(child, 'parentName')).toBe('outer');
   }
   expect(names(output.afterFirst)).toStrictEqual(['outer', 'second']);
   const remainingChildren = output.afterFirst.filter((record) => field(record, 'name') !== 'outer');
   for (const child of remainingChildren) {
     expect(field(child, 'name')).toBe('second');
-    expect(field(child, 'parent')).toBe(field(outer, 'id'));
+    expect(field(child, 'parent')).toBe(outerKey);
     expect(field(child, 'parentName')).toBe('outer');
   }
   expect(output.after).toStrictEqual([]);
@@ -88,7 +93,7 @@ describe('live registry children under core combinators', () => {
   it('[LVR-17] records a timeout child under its caller', () => {
     const output = probe('timeout');
     expect(names(output.held)).toStrictEqual(['outer', 'first']);
-    expect(field(output.held[1], 'parent')).toBe(field(output.held[0], 'id'));
+    expect(field(output.held[1], 'parent')).toBe(numericKey(field(output.held[0], 'id')));
     expect(field(output.held[1], 'parentName')).toBe('outer');
     expect(names(output.afterFirst)).not.toContain('first');
     expect(output.after).toStrictEqual([]);

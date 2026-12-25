@@ -54,15 +54,25 @@ async function nested(): Promise<unknown> {
     await held.promise;
     return 'inner';
   });
-  const outer = op('outer')(async (ctx) => ctx.use(inner));
+  const innerEnded = deferred<undefined>();
+  const outerHeld = deferred<undefined>();
+  const outer = op('outer')(async (ctx) => {
+    const value = await ctx.use(inner);
+    innerEnded.resolve(undefined);
+    await outerHeld.promise;
+    return value;
+  });
   const running = run(outer);
   await started.promise;
   const first = await snapshot('held');
   const second = await snapshot('held-again');
   held.resolve(undefined);
+  await innerEnded.promise;
+  const third = await snapshot('inner-ended');
+  outerHeld.resolve(undefined);
   const result = await running;
-  const third = await snapshot('done');
-  return { snapshots: [first, second, third], results: [result] };
+  const done = await snapshot('done');
+  return { snapshots: [first, second, third, done], results: [result] };
 }
 
 async function endings(): Promise<unknown> {
@@ -87,12 +97,16 @@ async function endings(): Promise<unknown> {
   results.push(await run(defect));
   snapshots.push(await snapshot('defect'));
   const controller = abortController();
+  const entered = deferred<undefined>();
   const blocked = deferred<undefined>();
-  const waiting = op('waiting')(async () => {
+  const waiting = op('waiting')(async (ctx) => {
+    entered.resolve(undefined);
     await blocked.promise;
+    ctx.signal.throwIfAborted();
     return 'done';
   });
   const pending = run(waiting, {}, { signal: controller.signal });
+  await entered.promise;
   controller.abort('stop');
   blocked.resolve(undefined);
   results.push(await pending);
@@ -273,24 +287,31 @@ async function hostile(mode: 'throws' | 'changes'): Promise<unknown> {
     await held.promise;
     return 'done';
   });
+  const measured = async (label: string) => {
+    abortedReads = 0;
+    reasonReads = 0;
+    const captured = await snapshot(label);
+    return { captured, reads: { aborted: abortedReads, reason: reasonReads } };
+  };
   const running = run(target, {}, { signal });
   await started.promise;
   armed = true;
-  const first = await snapshot('first');
-  const firstReads = { aborted: abortedReads, reason: reasonReads };
-  abortedReads = 0;
-  reasonReads = 0;
-  if (mode === 'throws') phase = 'reason-throws';
-  const second = await snapshot('second');
-  const secondReads = { aborted: abortedReads, reason: reasonReads };
+  const taken = [await measured('first'), await measured('second')];
+  if (mode === 'throws') {
+    phase = 'reason-throws';
+    taken.push(await measured('third'), await measured('fourth'));
+  }
+  const jsonStable = taken.every(
+    ({ captured }) => captured.json === JSON.stringify(captured.records),
+  );
   armed = false;
   held.resolve(undefined);
   const result = await running;
   const done = await snapshot('done');
   return {
-    snapshots: [first, second, done],
+    snapshots: [...taken.map(({ captured }) => captured), done],
     results: [result],
-    extra: { firstReads, secondReads },
+    extra: { reads: taken.map(({ reads }) => reads), jsonStable },
   };
 }
 
