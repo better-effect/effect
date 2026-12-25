@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { generateModules, TEMPLATES } from '../src/generate.ts';
 import type { GeneratedFile } from '../src/types.ts';
+import { CLI_VERSION } from '../src/upgrade/run.ts';
 import {
   cleanupProjects,
   makeProject,
@@ -46,7 +47,9 @@ async function expectWritten(library: 'kysely' | 'drizzle'): Promise<void> {
   const { dir, result } = await generated({ 'src/a.ts': importOf(library) });
 
   expect(statuses(result)).toStrictEqual({ [FAILURES_ID]: 'written', [id]: 'written' });
-  expect(await readFileText(dir, id)).toBe(textOf(library));
+  expect(await readFileText(dir, id)).toBe(
+    `// better-effect template ${CLI_VERSION}\n${textOf(library)}`,
+  );
 }
 
 const fences = (text: string): readonly string[] =>
