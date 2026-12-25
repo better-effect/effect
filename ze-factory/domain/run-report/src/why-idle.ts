@@ -31,6 +31,7 @@ function rowOf(event: ReportEvent, from: number): StallRow {
     from,
     to: event.at,
     open: true,
+    maxRuns: detailNumber(event, 'maxRuns') ?? 0,
     openPrs: detailNumber(event, 'openPrs') ?? 0,
     limit: detailNumber(event, 'limit') ?? 0,
     issues: detailNumber(event, 'issues') ?? 0,

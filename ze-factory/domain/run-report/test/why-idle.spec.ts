@@ -34,7 +34,7 @@ function whyIdle(seeds: readonly EventSeed[], from?: string): readonly string[] 
   return lines.slice(lines.indexOf('Why idle') + 1, lines.indexOf('Health') - 1);
 }
 
-describe('why idle: unit tests generated from this BDD description: Given the stall events of a runner, When the report is built, Then a stall starts when the last run ended and ends when a slot claims again or the runner stops, it shows the counts and the roots of its newest event, a stall that ended before the window is left out, no stall prints none, and a detail of a wrong form gives no root', () => {
+describe('why idle: unit tests generated from this BDD description: Given the stall events of a runner, When the report is built, Then a stall starts when no more slots than the limit held a run and ends when more slots do or the runner stops, it shows the counts and the roots of its newest event, a stall that ended before the window is left out, no stall prints none, and a detail of a wrong form gives no root', () => {
   it('[WHY-01] a stall that ended shows its length, the reasons with the largest first and the roots of the newest event (valid)', () => {
     const seeds = [
       stalled('10:20:00', { roots: [] }),
@@ -58,6 +58,12 @@ describe('why idle: unit tests generated from this BDD description: Given the st
       [timeOf('10:10:00'), timeOf('10:25:00'), false],
       [timeOf('10:40:00'), timeOf('11:00:00'), true],
     ]);
+  });
+
+  it('[WHY-05] a stall with some runs names the most slots that held one (valid)', () => {
+    expect(whyIdle([stalled('10:20:00', { maxRuns: 2 })])[0]).toBe(
+      'at most 2 slots held a run since 2026-12-24T10:10:00Z, 50.0 min so far: open PRs 72, the limit is 15',
+    );
   });
 
   it('[WHY-03] no stall, a moving event alone and a stall that ended before the window print none (invalid)', () => {

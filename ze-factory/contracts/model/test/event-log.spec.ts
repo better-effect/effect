@@ -52,6 +52,7 @@ describe('event log schema: unit tests generated from this BDD description: Give
   it('[EVL-06] a stall event needs its counts and a list of roots with an issue, a code and a count, and a moving event needs its two counts (valid, invalid)', () => {
     const detail = {
       minutes: 12,
+      maxRuns: 2,
       openPrs: 72,
       limit: 15,
       issues: 1,

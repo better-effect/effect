@@ -21,7 +21,7 @@ function holdsRun(slot: SlotRecord): boolean {
 export function watchRuns(ports: CandidatePorts, now: number): void {
   const { stall } = ports.memory;
   const slots = ports.state.get().slots.filter((slot) => holdsRun(slot)).length;
-  if (slots === 0) {
+  if (slots <= (ports.stall ?? DEFAULT_STALL).maxRuns) {
     stall.idleSince ??= now;
     return;
   }
@@ -38,7 +38,7 @@ export function watchRuns(ports: CandidatePorts, now: number): void {
 export function noteStall(ports: CandidatePorts, shared: Shared): void {
   const { stall } = ports.memory;
   const { board, details, flow, now } = shared;
-  const { afterMinutes } = ports.stall ?? DEFAULT_STALL;
+  const { afterMinutes, maxRuns } = ports.stall ?? DEFAULT_STALL;
   if (afterMinutes === 0 || stall.idleSince === undefined) return;
   if (now - stall.idleSince < afterMinutes * MS_PER_MINUTE) return;
   if (!atMaxPrs(flow.load, flow.started, flow.config)) return;
@@ -61,6 +61,7 @@ export function noteStall(ports: CandidatePorts, shared: Shared): void {
     event: 'flow-stalled',
     detail: {
       minutes: minutesSince(stall.idleSince, now),
+      maxRuns,
       openPrs: flow.load.openPrs,
       limit: flow.config.maxOpenPrs,
       ...told,

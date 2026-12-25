@@ -102,10 +102,10 @@ function directorLines({ director }: Activity): readonly string[] {
 }
 
 function stallLines(stall: StallRow): readonly string[] {
-  const { from, to, open, openPrs, limit, issues, reasons, roots, rootCount } = stall;
+  const { from, to, open, maxRuns, openPrs, limit, issues, reasons, roots, rootCount } = stall;
   const codes = reasons.map(([code, count]) => `${code} ${String(count)}`).join(', ');
   return [
-    `no slot held a run since ${clockText(from)}, ${mins(to - from)} min${open ? ' so far' : ''}: open PRs ${String(openPrs)}, the limit is ${String(limit)}`,
+    `${maxRuns === 0 ? 'no slot' : `at most ${String(maxRuns)} slots`} held a run since ${clockText(from)}, ${mins(to - from)} min${open ? ' so far' : ''}: open PRs ${String(openPrs)}, the limit is ${String(limit)}`,
     `  issues with an open PR: ${String(issues)}${codes === '' ? '' : ` (${codes})`}`,
     `  what holds them back, the ${String(roots.length)} largest of ${String(rootCount)}:`,
     ...roots.map(

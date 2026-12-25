@@ -64,6 +64,7 @@ export function eventDetails(): Readonly<Record<string, JSONValue>> {
     'pick-empty': open({ lines: whole(), skips: COUNTS, reasons: COUNTS }, ['reasons']),
     'flow-stalled': open({
       minutes: whole(),
+      maxRuns: whole(),
       openPrs: whole(),
       limit: whole(),
       issues: whole(),

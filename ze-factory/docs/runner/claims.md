@@ -171,10 +171,10 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 
 ## A stall at the limit of open PRs
 
-- The runner is stalled when no worker slot holds a run for `stall.afterMinutes` (10) and the count of open PRs is at `maxOpenPrs`. 0 turns the check off. With `maxOpenPrs` 0 there is no stall.
+- The runner is stalled when at most `stall.maxRuns` worker slots hold a run for `stall.afterMinutes` (10) and the count of open PRs is at `maxOpenPrs`. An `afterMinutes` of 0 turns the check off. A `maxRuns` of 0, the default, means that no slot holds a run. The repo file sets 2, because one or two runs among many free slots hid a stall. With `maxOpenPrs` 0 there is no stall.
 - The check runs after each pick that read the board (`ze-factory/domain/claims/src/flow-stall.ts`). It uses the board of that pick and the blocker lists that are already in the cache. It makes no GitHub call.
-- The event `flow-stalled` holds `minutes`, `openPrs`, `limit`, `issues` (the issues with an open PR), `reasons`, `rootCount` and `roots`. It holds numbers and codes, and no title.
-- The runner writes the event again when the reasons or the roots change, or after 30 minutes. The event `flow-moving` tells that a slot holds a run again. A restart starts the time again.
+- The event `flow-stalled` holds `minutes`, `maxRuns`, `openPrs`, `limit`, `issues` (the issues with an open PR), `reasons`, `rootCount` and `roots`. It holds numbers and codes, and no title.
+- The runner writes the event again when the reasons or the roots change, or after 30 minutes. The event `flow-moving` tells that more than `stall.maxRuns` slots hold a run again. A restart starts the time again.
 - `reasons` counts one code for each issue with an open PR (`ze-factory/domain/claims/src/flow-chain.ts`). The first code that fits wins:
   - `wait-owner`: the issue has the label `wait:owner`.
   - `open-decision`: the issue is a decision, or it waits only on open decisions. A decision that the models may take themselves does not count.

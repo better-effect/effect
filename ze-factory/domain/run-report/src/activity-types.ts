@@ -56,6 +56,7 @@ export interface StallRoot {
 }
 export interface StallRow extends Span {
   readonly open: boolean;
+  readonly maxRuns: number;
   readonly openPrs: number;
   readonly limit: number;
   readonly issues: number;
