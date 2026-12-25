@@ -275,6 +275,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - `{{api}}` has no automatic migration
   - Fix: Rewrite `{{api}}` by hand; see `#{{anchor}}`
 - `{{api}}` has no automatic migration
+  - Fix: Rewrite `{{api}}` by hand with the replacement of `{{module}}`: {{replacement}}; see `#{{anchor}}`
+- `{{api}}` has no automatic migration
   - Fix: Rewrite it by hand: build one module-level `wire(map)` and run each op with `run(op, deps)` over the deps it builds (DL-221); see `#runtime-lazy`
 - The effect module `{{module}}` has no automatic path ({{fate}})
   - Fix: Rewrite the use of `{{module}}` by hand; see `#not-yet-covered`
@@ -627,7 +629,7 @@ Severity: error. Autofix: none. Presets: none.
 Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
 
 - Work is started outside the structured scope (`queueMicrotask`, `setTimeout` or `setImmediate` callbacks that call ops, `void run(...)`), so nobody waits for it or cancels it
-  - Fix: Use `s.spawn` inside a scope
+  - Fix: Use `waitUntil(op)` on the op context so the app owns the work; where no op context exists, give `run` a `waitUntil` sink
 
 ## no-duplicate-error-name
 

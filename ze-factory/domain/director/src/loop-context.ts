@@ -134,6 +134,7 @@ export interface DirectorEnd {
   readonly exit: ExitCode;
   readonly reason: EndReason;
   readonly lines: readonly string[];
+  readonly moveTo?: string;
 }
 
 export interface PendingChange {
@@ -150,6 +151,12 @@ export interface StartBeatMemory {
   runsAtStart: ReadonlyMap<string, number>;
   lines: ReadonlyMap<string, { readonly state: SlotState; readonly since: string }>;
   task: Task<void, never> | undefined;
+}
+
+export interface SelfUpdateMemory {
+  dueAt: number | undefined;
+  refused: string | undefined;
+  moveTo: string | undefined;
 }
 
 export interface LoopMemory {
@@ -217,6 +224,7 @@ export interface LoopMemory {
   ledgerCounts: Map<string, number>;
   clockAt: { readonly wall: number; readonly mono: number } | undefined;
   selfUpdateSaid: boolean;
+  readonly selfUpdate: SelfUpdateMemory;
   baseCheckAt: number | undefined;
   laggingSince: number | undefined;
   startLinePending: boolean;
@@ -323,6 +331,7 @@ export function newMemory(): LoopMemory {
     ledgerCounts: new Map(),
     clockAt: undefined,
     selfUpdateSaid: false,
+    selfUpdate: { dueAt: undefined, refused: undefined, moveTo: undefined },
     baseCheckAt: undefined,
     laggingSince: undefined,
     startLinePending: false,

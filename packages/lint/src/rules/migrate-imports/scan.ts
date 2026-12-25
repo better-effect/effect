@@ -22,6 +22,7 @@ import {
 } from './support.ts';
 import type { Finding } from './support.ts';
 import { declaredVariablesAt } from '../../kit/node-guards.ts';
+import { areaFindings, isAreaSource } from './areas.ts';
 
 export interface DeadDeclaration {
   readonly declaration: NodeRecord;
@@ -129,6 +130,10 @@ export function scanDeclarations(
   for (const statement of body) {
     if (statement['type'] !== 'ImportDeclaration') continue;
     const source = stringValue(statement['source']);
+    if (isAreaSource(source)) {
+      findings.push(...areaFindings(statement, source));
+      continue;
+    }
     if (!isEffectSource(source)) continue;
     const dead = scanDeclaration(sourceCode, statement, source, findings, referenceIDs);
     if (dead !== undefined) deadDeclarations.push(dead);
@@ -191,8 +196,10 @@ export function scanUnresolved(
 }
 
 function memberMessage(module: string, entry: MappingEntry | undefined): string {
-  const own = entry === undefined ? MODULE_MEMBER_MESSAGES.get(module) : undefined;
-  return own ?? 'fallbackMember';
+  if (entry !== undefined) return 'fallbackMember';
+  const own = MODULE_MEMBER_MESSAGES.get(module);
+  if (own !== undefined) return own;
+  return fateOf(module) === undefined ? 'fallbackMember' : 'fallbackMemberWithReplacement';
 }
 
 function isRewrittenWithoutCall(node: NodeRecord, key: string, bindings: Bindings): boolean {
@@ -259,12 +266,18 @@ export function scanManualMembers(
     if (use === undefined) continue;
     const entry = lookup(use.module, use.member);
     if (isLeftToOwner(context, entry, use.node, bindings)) continue;
-    const anchor: GuideAnchor = entry?.anchor ?? fateOf(use.module)?.anchor ?? 'not-yet-covered';
+    const fate = fateOf(use.module);
+    const anchor: GuideAnchor = entry?.anchor ?? fate?.anchor ?? 'not-yet-covered';
     findings.push({
       node: asNode(use.node),
       position: rangeOf(use.node)[0],
       messageId: memberMessage(use.module, entry),
-      data: { api: `${use.module}.${use.member}`, anchor },
+      data: {
+        api: `${use.module}.${use.member}`,
+        anchor,
+        module: use.module,
+        replacement: fate?.target ?? '',
+      },
     });
   }
 }

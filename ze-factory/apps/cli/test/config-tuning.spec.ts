@@ -78,7 +78,13 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
       },
       tracker: { callSeconds: 45 },
       measureMinutes: 7,
-      base: { follow: false, maxLagHours: 6, installOnMove: false },
+      base: {
+        follow: false,
+        maxLagHours: 6,
+        installOnMove: false,
+        selfUpdateStop: 'drain',
+        selfUpdateWaitMinutes: 5,
+      },
     };
     const found = decodeConfig(JSON.stringify({ ...sampleConfig(), ...given }));
     expect(found.kind).toBe('ok');
@@ -192,6 +198,28 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     expect(problemOf({ base: { selfUpdateDrainMinutes: 0 } })).toBe(
       invalidText('base.selfUpdateDrainMinutes'),
     );
+  });
+
+  it('[AD-CFT-16] base.selfUpdateStop is resume by default, takes resume or drain only, and base.selfUpdateWaitMinutes is 10 by default and takes a whole number from 1 up (valid, invalid, exceptional)', () => {
+    const plain = decodeConfig(JSON.stringify(sampleConfig()));
+    expect(plain.kind === 'ok' && plain.value.base.selfUpdateStop).toBe('resume');
+    expect(plain.kind === 'ok' && plain.value.base.selfUpdateWaitMinutes).toBe(10);
+    const given = decodeConfig(
+      JSON.stringify({
+        ...sampleConfig(),
+        base: { selfUpdateStop: 'drain', selfUpdateWaitMinutes: 3 },
+      }),
+    );
+    expect(given.kind === 'ok' && given.value.base.selfUpdateStop).toBe('drain');
+    expect(given.kind === 'ok' && given.value.base.selfUpdateWaitMinutes).toBe(3);
+    for (const bad of ['now', '', 1, null]) {
+      expect(problemOf({ base: { selfUpdateStop: bad } })).toBe(invalidText('base.selfUpdateStop'));
+    }
+    for (const bad of [0, 1.5, '10']) {
+      expect(problemOf({ base: { selfUpdateWaitMinutes: bad } })).toBe(
+        invalidText('base.selfUpdateWaitMinutes'),
+      );
+    }
   });
 
   it('[AD-CFT-15] sessions.submitTries and sessions.submitWaitSeconds default to 2 and 10, take any whole number from 1 up with no ceiling, and refuse 0, a fraction and a text (valid, invalid, exceptional)', () => {
