@@ -57,7 +57,7 @@ describe('cache/memo-persist', () => {
     const clock = fakeClock();
     const source = users();
     const recorded = recordingStore();
-    const memoized = memo(source.factory, { ttl: TTL_MS, persist: persistIn(recorded) });
+    const memoized = memo(source.factory, { ttl: TTL_MS, clock, persist: persistIn(recorded) });
     const entry = { kind: 'ok', value: ADA, expiresAt: clock.now() + TTL_MS };
     expect(await call(memoized('1'), { clock })).toEqual({ kind: 'ok', value: ADA });
     expect(source.loads).toEqual(['1']);
@@ -89,6 +89,7 @@ describe('cache/memo-persist', () => {
         asked += 1;
         return TTL_MS;
       },
+      clock,
       persist: persistIn(recorded),
     });
     expect(await call(memoized('1'), { clock })).toEqual({ kind: 'ok', value: ADA });
@@ -103,7 +104,11 @@ describe('cache/memo-persist', () => {
     const clock = fakeClock();
     const source = users(succeed(GRACE));
     const recorded = seeded({ kind: 'ok', value: ADA, expiresAt: clock.now() + STORED_MS });
-    const memoized = memo(source.factory, { ttl: LONG_TTL_MS, persist: persistIn(recorded) });
+    const memoized = memo(source.factory, {
+      ttl: LONG_TTL_MS,
+      clock,
+      persist: persistIn(recorded),
+    });
     expect(await call(memoized('1'), { clock })).toEqual({ kind: 'ok', value: ADA });
     expect(source.loads).toEqual([]);
     await clock.advance(STORED_MS + 1);
@@ -181,7 +186,7 @@ describe('cache/memo-persist', () => {
     const clock = fakeClock();
     const source = users(succeed(GRACE));
     const recorded = seeded({ kind: 'ok', value: ADA, expiresAt: clock.now() });
-    const memoized = memo(source.factory, { ttl: TTL_MS, persist: persistIn(recorded) });
+    const memoized = memo(source.factory, { ttl: TTL_MS, clock, persist: persistIn(recorded) });
     expect(await call(memoized('1'), { clock })).toEqual({ kind: 'ok', value: GRACE });
     expect(source.loads).toEqual(['1']);
     expect([...recorded.map]).toEqual([
@@ -193,7 +198,7 @@ describe('cache/memo-persist', () => {
     const clock = fakeClock();
     const source = mustNotLoad();
     const recorded = seeded({ kind: 'ok', value: ADA, expiresAt: null });
-    const memoized = memo(source.factory, { persist: persistIn(recorded) });
+    const memoized = memo(source.factory, { clock, persist: persistIn(recorded) });
     await clock.advance(TEN_YEARS_MS);
     expect(await call(memoized('1'), { clock })).toEqual({ kind: 'ok', value: ADA });
     expect(source.loads).toEqual([]);

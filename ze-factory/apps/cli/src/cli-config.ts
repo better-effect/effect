@@ -61,6 +61,7 @@ import { finishTailIn } from './cli-config-tail.ts';
 import { gateReuseIn } from './cli-config-gate-reuse.ts';
 import { generatorsIn } from './cli-config-generators.ts';
 import { prepareAheadIn } from './cli-config-ahead.ts';
+import { startsIn } from './cli-config-starts.ts';
 import { roomPoolIn } from './cli-config-pool.ts';
 import { startIn } from './cli-config-start.ts';
 import { readyBufferIn } from './cli-config-ready.ts';
@@ -324,6 +325,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...cloneCareIn(root, problems),
     ...prepareAheadIn(root, problems),
     ...roomPoolIn(root, problems),
+    ...startsIn(root, problems),
     ...readyBufferIn(root, problems),
     ...startChecksIn(root, problems),
     ...startIn(root, problems),
