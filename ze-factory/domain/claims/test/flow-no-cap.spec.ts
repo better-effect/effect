@@ -125,7 +125,7 @@ describe('no flow caps: unit tests generated from this BDD description: Given th
     expect(statesOf(made)).toStrictEqual(['green', 'green']);
   });
 
-  it('[ADCA-151] a full code stage puts a new red behind a new plan, and the word off puts the later stage first again (valid, invalid)', async () => {
+  it('[ADCA-151] a full code stage puts a new red behind a new plan, and a file with no such line puts the later stage first again (valid, invalid)', async () => {
     const groups: readonly Group[] = [
       { stage: 'green', from: 300, count: 10, priority: P1, pull: true },
       { stage: 'plan', from: NEW_FROM, count: 3, priority: P1, pull: false },

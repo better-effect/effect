@@ -318,7 +318,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - The copy is idempotent. A PR that holds the right label gets no write. A resumed swap whose write landed copies again.
 - The runner logs `stage-copied` with the label and the labels that it added and removed. It logs `stage-copy-skipped` with the reason when the PR is closed or does not close the issue.
 - In a claim pass that reads the board, the runner rebuilds the stage label of open PRs. The code is `ze-factory/domain/claims/src/stage-rebuild.ts`. A PR whose board labels differ from its issue is read again and repaired. The rebuild reads the PR first and the issue last, so the issue label is the newest fact before the write.
-- The rebuild repairs at most 5 PRs in one pass.
+- The rebuild repairs at most 5 PRs in one pass. The key `stageViews.perPass` changes the number, and 0 is no limit: the pass then ends with the list or after 30 seconds.
 - The rebuild runs in a pass that has a free slot and no hold. A pass that made a new claim repairs at most 1 PR, with a limit of 5 seconds (`STAGE_BUSY_CAP` and `STAGE_BUSY_LIMIT_MS`). A runner with enough work claims in nearly every pass. A rule that skipped each pass with a claim let a PR keep a wrong or missing stage label for days: a live run showed 21 of 43 open PRs with no stage label. A pass with no claim repairs up to 5. A pass with no free slot reads no board, so it repairs nothing.
 - The rebuild covers the PRs whose issue is open and on the board page.
 - A PR of any author whose body names the issue with a line `Closes #<n>` gets the label, and it loses its stage labels when the issue has none.
@@ -343,7 +343,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - It checks the result file itself: the `runId` is the run id of the order, `failed` and `blocked` have a `cause`, `requests` go only with `needs-input`, and `expectedRedFailures` is true only in a red run. `paused` and `needs-input` have no release reason. Each other outcome has one of its own, as the table above shows.
 - The reason of the result is the reason of the row of the swap, when the row names one. When the row releases before the swap, the swap is the last effect of the list. A marker that carries a commit (`tests-ready`, `implementation-ready`, `dispute-accepted`) comes after the `push` effect.
 - Before a verdict or a ready marker goes out, the runner reads the item again. A new head, a new author marker or a new contributor ends the run as `failed`, with no verdict.
-- A refused effect, a failed gate or a wrong result file comes back to you as a follow-up, at most `limits:gate-rounds` times in one run.
+- A refused effect, a failed gate or a wrong result file comes back to you as a follow-up. A line `gate-rounds` in the limits file is the most follow-ups of one run. With no line the run ends when the same refusal comes back on the same files.
 - A push by the session itself ends the run as `failed` with the cause `session-pushed`. The slot is parked with the cause `session-pushed`, and its label says `parked: session-pushed`. It rests for its wait, then claims once. The item gets the label "needs you". The commits stay on the branch. A person removes them or keeps them. The next run sees them as foreign commits, as the section "The push of a result" says.
 - The runner knows its own push. The `intent` line of a push in the ledger holds the sha that the runner is about to push (`receipt.head`). When the runner dies after the push and before it stores the head, the next finish finds the sha in the ledger, logs `own-push-found` and goes on to the effects. It pushes nothing more. A commit of the run on the remote that no ledger line names is a push by the session.
 - The runner reads a plan as one with no RED files when the `red-files` block of the plan-ready comment names no path and either the plan or that comment states "RED files: none", or the plan names no test file. A `red-files` block that names a path always means RED files.
@@ -412,7 +412,7 @@ The runner reads the same facts through its ports and gives them to the worker a
 
 ## The limit of paused rounds
 
-- A run that the person paused is continued up to `limits:paused-rounds` times. The runner reads the count from the limits file. Without the line it uses the built-in count.
+- A run that the person paused is continued up to the count of the line `paused-rounds` in the limits file. With no line it is continued until a pause changed nothing since an earlier pause. A line that is not valid gives the built-in count.
 
 ## The owner merge row and the end of a PR
 
@@ -447,7 +447,7 @@ Scenarios of the finish:
 | ---- | ---------------------------------------------------------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | E1   | valid result                                                     | V    | `result-accepted.json`, the stages run                                                                                                                      |
 | E1   | result missing                                                   | X    | failed `result-missing`, worktree kept                                                                                                                      |
-| E1   | result invalid by schema, files or prefix                        | I    | follow-up, at most 5 intake rounds, then failed                                                                                                             |
+| E1   | result invalid by schema, files or prefix                        | I    | follow-up, then failed at the limit or on a repeat                                                                                                          |
 | E1   | invalid result after effects were done                           | I    | follow-up that keeps the done prefix                                                                                                                        |
 | E1   | `result.json` or a body is a link or a FIFO                      | I    | follow-up "is a link" or "not a regular file"                                                                                                               |
 | E1   | body over 65536 bytes, result over 1 MiB                         | I    | follow-up                                                                                                                                                   |
@@ -456,7 +456,7 @@ Scenarios of the finish:
 | E1   | event marker that moves the stage with no swap                   | I    | follow-up                                                                                                                                                   |
 | E1   | a hand-off outcome with no hand-off effect                       | I    | follow-up                                                                                                                                                   |
 | E1   | plan-gap hand-off with a push                                    | I    | follow-up, no gate run                                                                                                                                      |
-| E1   | blocked with no record                                           | I    | follow-up, at most 5 intake rounds                                                                                                                          |
+| E1   | blocked with no record                                           | I    | follow-up until the limit or a repeat                                                                                                                       |
 | E1   | blocked or paused or failed with a waiting `push`                | I    | follow-up "has no push: remove it", no gate run                                                                                                             |
 | E1   | blocked with the cause `environment: <why>`, no record           | V    | blocked, class `environment`, cooldown, no count                                                                                                            |
 | E1   | intake rounds used up                                            | X    | failed `result-invalid`, the gate rounds are not touched                                                                                                    |
