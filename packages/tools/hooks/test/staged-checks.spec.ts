@@ -57,7 +57,6 @@ interface Calls {
   readonly formatText: { readonly file: string; readonly text: string }[];
   readonly oxlint: string[][];
   readonly eslint: string[][];
-  readonly rslint: string[][];
   readonly linted: string[];
 }
 
@@ -90,19 +89,12 @@ function done(status: number): ToolRun {
 function fakeTools(
   root: string,
   behaviour: Behaviour = {},
-): {
-  readonly tools: Tools & {
-    readonly eslint: (files: readonly string[]) => Promise<ToolRun>;
-    readonly rslint: (files: readonly string[]) => Promise<ToolRun>;
-  };
-  readonly calls: Calls;
-} {
+): { readonly tools: Tools; readonly calls: Calls } {
   const calls: Calls = {
     format: [],
     formatText: [],
     oxlint: [],
     eslint: [],
-    rslint: [],
     linted: [],
   };
   const read = (files: readonly string[]): void => {
@@ -112,10 +104,7 @@ function fakeTools(
     }
   };
   const absent = { kind: 'missing', detail: 'spawn ENOENT' } as const;
-  const tools: Tools & {
-    readonly eslint: (files: readonly string[]) => Promise<ToolRun>;
-    readonly rslint: (files: readonly string[]) => Promise<ToolRun>;
-  } = {
+  const tools: Tools = {
     format: async (files) => {
       calls.format.push([...files]);
       for (const file of files) {
@@ -136,11 +125,6 @@ function fakeTools(
     },
     eslint: async (files) => {
       calls.eslint.push([...files]);
-      read(files);
-      return Promise.resolve(behaviour.missing === 'eslint' ? absent : done(behaviour.eslint ?? 0));
-    },
-    rslint: async (files) => {
-      calls.rslint.push([...files]);
       read(files);
       return Promise.resolve(behaviour.missing === 'eslint' ? absent : done(behaviour.eslint ?? 0));
     },
@@ -206,7 +190,6 @@ function everyTool(calls: Calls): readonly (readonly string[])[] {
     ...calls.formatText.map((call) => [call.file]),
     ...calls.oxlint,
     ...calls.eslint,
-    ...calls.rslint,
   ];
 }
 
@@ -224,7 +207,7 @@ function sorted(lists: readonly (readonly string[])[]): readonly string[] {
 
 describe('[staged-checks] the pre-commit hook on the staged files', () => {
   it(
-    '[SC-01] a fully staged unformatted file is formatted and its formatted text is staged',
+    '[SC-01] [regression] a fully staged unformatted file is formatted and its formatted text is staged',
     async () => {
       const fixture = repository();
       stage(fixture, { [SOURCE]: MESSY });
@@ -235,7 +218,6 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       expect(indexText(fixture, SOURCE)).toBe(NEAT);
       expect(calls.oxlint).toEqual([[SOURCE]]);
       expect(calls.eslint).toEqual([[SOURCE]]);
-      expect(calls.rslint).toEqual([]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -292,7 +274,7 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
   );
 
   it(
-    '[SC-05] a lint finding in a staged file ends the hook with status 1 and both linters still run',
+    '[SC-05] [regression] a lint finding in a staged file ends the hook with status 1 and both linters still run',
     async () => {
       for (const behaviour of [{ oxlint: 1 }, { eslint: 1 }]) {
         const fixture = repository();
@@ -301,14 +283,13 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
         expect(status).toBe(EXIT_FINDINGS);
         expect(calls.oxlint).toEqual([[SOURCE]]);
         expect(calls.eslint).toEqual([[SOURCE]]);
-        expect(calls.rslint).toEqual([]);
       }
     },
     GIT_TIMEOUT_MS,
   );
 
   it(
-    '[SC-06] files outside the lint scope (violations fixtures, markdown, json) are formatted but never linted',
+    '[SC-06] [regression] files outside the lint scope (violations fixtures, markdown, json) are formatted but never linted',
     async () => {
       const fixture = repository();
       const violation = 'tools/lint-fixtures/violations/bad.ts';
@@ -325,7 +306,6 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       expect(sorted(calls.format)).toEqual([notes, manifest, SOURCE, violation].toSorted());
       expect(calls.oxlint).toEqual([[SOURCE]]);
       expect(calls.eslint).toEqual([[SOURCE]]);
-      expect(calls.rslint).toEqual([]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -406,7 +386,7 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
   );
 
   it(
-    '[SC-09] a staged file deleted from the working tree is skipped and does not fail the hook',
+    '[SC-09] [regression] a staged file deleted from the working tree is skipped and does not fail the hook',
     async () => {
       const fixture = repository();
       const gone = 'packages/a/src/gone.ts';
@@ -418,13 +398,12 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       expect(calls.formatText).toEqual([]);
       expect(calls.oxlint).toEqual([[SOURCE]]);
       expect(calls.eslint).toEqual([[SOURCE]]);
-      expect(calls.rslint).toEqual([]);
     },
     GIT_TIMEOUT_MS,
   );
 
   it(
-    '[SC-10] names with spaces, quotes, a newline and a leading dash reach the tools as exact separate arguments',
+    '[SC-10] [regression] names with spaces, quotes, a newline and a leading dash reach the tools as exact separate arguments',
     async () => {
       const fixture = repository();
       const lintable = [
@@ -439,7 +418,6 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       expect(sorted(calls.format)).toEqual([...lintable, dashed].toSorted());
       expect(sorted(calls.oxlint)).toEqual([...lintable].toSorted());
       expect(sorted(calls.eslint)).toEqual([...lintable].toSorted());
-      expect(calls.rslint).toEqual([]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -463,7 +441,7 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
   );
 
   it(
-    '[SC-12] a partly staged file is still linted from its working tree text',
+    '[SC-12] [regression] a partly staged file is still linted from its working tree text',
     async () => {
       const fixture = repository();
       stage(fixture, { [SOURCE]: NEAT });
@@ -472,7 +450,6 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       const { calls } = await hook(fixture);
       expect(calls.oxlint).toEqual([[SOURCE]]);
       expect(calls.eslint).toEqual([[SOURCE]]);
-      expect(calls.rslint).toEqual([]);
       expect(calls.linted).toEqual([unstaged, unstaged]);
       expect(indexText(fixture, SOURCE)).toBe(NEAT);
     },

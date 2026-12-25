@@ -15,7 +15,7 @@ function messageOf(section: unknown): string | undefined {
   return found.kind === 'failure' ? found.error.message : undefined;
 }
 
-describe('config key requestExecutor: unit tests generated from this BDD description: Given the text of a config file with or without the key requestExecutor, When the start decodes the config, Then a missing key leaves the field out and an empty section keeps the requests on this machine (CREX-01), the written values are kept (CREX-02), a bad value is refused with its name (CREX-03), and the file of the repository keeps the requests on this machine, and the word ci alone turns CI on with a limit of runs (CREX-04)', () => {
+describe('config key requestExecutor: unit tests generated from this BDD description: Given the text of a config file with or without the key requestExecutor, When the start decodes the config, Then a missing key leaves the field out and an empty section keeps the requests on this machine (CREX-01), the written values are kept (CREX-02), a bad value, also the kind overflow that only the gates have, is refused with its name (CREX-03), and the file of the repository keeps the requests on this machine, and the word ci alone turns CI on with a limit of runs (CREX-04)', () => {
   it('[CREX-01] a missing key has no field, and an empty section is the default with the kind local (valid)', () => {
     expect(executorOf({})).toBeUndefined();
     expect(executorOf({ requestExecutor: {} })).toStrictEqual(DEFAULT_REQUEST_EXECUTOR);
@@ -38,6 +38,7 @@ describe('config key requestExecutor: unit tests generated from this BDD descrip
     expect(messageOf('ci')).toBe('the config file has no valid requestExecutor');
     const bad: readonly (readonly [string, unknown])[] = [
       ['kind', 'remote'],
+      ['kind', 'overflow'],
       ['kind', 1],
       ['workflow', '.github/workflows/../x.yml'],
       ['maxRuns', 0],

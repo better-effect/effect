@@ -232,6 +232,14 @@ When a person deletes the folder of a worktree by hand, git still lists it. The 
 - A `roomPool.size` of 0 removes the rooms and makes no more. A config with no `roomPool` does the same with one look at the start, so the rooms of an earlier runner do not stay on the disk (ZLP-03).
 - The events are `pool-made` and `pool-refreshed` (with `ran`, the count of the commands), `pool-taken` (with `ms`), `pool-empty`, `pool-take-refused`, `pool-dropped`, `pool-kept`, `pool-lost`, `pool-failed`, `pool-held` and `pool-pass-failed`. Count `pool-taken` against `pool-empty` to choose the size.
 
+## The tree of the early gates
+
+- The early gates ([gates.md](gates.md)) run in a detached worktree of their own: `.worktrees/scratch/early-<slot>/<first 12 letters of the sha>`. It has the mark of the run and the instance id of the runner.
+- It lies outside the worktree, the room and the scratch root of the run. So it is in no list of writable folders of a session, and no order names it (ZEY-02).
+- The runner copies only the `node_modules` folders of the session worktree, with the script of the room pool, and then runs the prepare step `build-lint`. The copy must have the same hash of the modules, else there is no early tree. It copies no `dist`, because a generator can write there at the same time. It takes no room of the pool.
+- After the finish the runner removes the tree. It removes `node_modules` first, outside the git lock. A tree that a stop left is removed at the next early start of the same slot. A tree of another runner is never touched, and then nothing starts early (ZEY-03).
+- The code is `ze-factory/domain/worktrees/src/early-tree.ts`. The proofs are ZEY-01 to ZEY-07.
+
 ## Version control actions of the runner for a worktree
 
 - The worktree actions take the path `.worktrees/<name>` relative to the current folder. Run them from the root of the main clone. Run from inside a linked worktree, they make a worktree nested in it.
