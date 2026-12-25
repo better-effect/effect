@@ -8,6 +8,7 @@ import type { Op } from '@better-effect/kernel';
 import { otelEntry, telemetryReader } from '@better-effect/tools-otel-report';
 import { stepsOf } from '@better-effect/zf-director';
 import { programFoundOf } from '@better-effect/zf-gates';
+import { gitProgramOf } from '@better-effect/zf-git';
 import {
   attemptLedger,
   endLiveExecGroups,
@@ -42,7 +43,7 @@ import {
   trackerPort,
 } from '@better-effect/zf-tracker-github';
 import { programLookup } from './cli-harnesses.ts';
-import { moveAfterDrain } from './main-install.ts';
+import { endMoveOf, installClone, moveAfterDrain, RESUME_INSTALL_MS } from './main-install.ts';
 import { contribute } from './cli.ts';
 import { readDefaultBranch } from './default-branch.ts';
 import type { ContributeDeps, ContributeEnd } from './cli.ts';
@@ -98,6 +99,10 @@ function forceEnd(): void {
   settleSync(() => process.kill(process.pid, 'SIGKILL'));
 }
 
+function endCommands(): void {
+  settleSync(() => endLiveExecGroups(FORCE_END_MS));
+}
+
 const CONSOLE = Object.freeze(guardedConsole({ stdout, stderr }));
 
 function entryOf(): Op<number, ContributeExit> {
@@ -147,7 +152,8 @@ function entryOf(): Op<number, ContributeExit> {
       DEFAULT_SESSION_HOST.connect(
         hostInputOf({ command, exec, harnessOf: programLookup(plugins) }, home),
       );
-    const git = gitMakerOf({ exec, env: base });
+    const program = await ctx.use(gitProgramOf({ exec, env: base }));
+    const git = gitMakerOf({ exec, env: base, program });
     const prices: ContributeDeps['prices'] = {
       file: DEFAULT_PRICES,
       read: () => readPrices(DEFAULT_PRICES),
@@ -254,6 +260,7 @@ function entryOf(): Op<number, ContributeExit> {
               host: { pid: process.pid, hostName: hostname(), userHome: homedir(), load: coreLoad },
               env: base,
               harnesses: end.harnesses,
+              reload: end.reload,
               steps: stepsOf,
               tools: { otel, worker: workerEntry((specifier) => import.meta.resolve(specifier)) },
               jobs,
@@ -303,13 +310,15 @@ function entryOf(): Op<number, ContributeExit> {
         const summary = await ctx.use(
           finishLines({
             exit: ended.exit,
+            moveTo: ended.moveTo,
+            endCommands,
             move: moveAfterDrain({
               dryRun: false,
               installOnMove: end.plan.config.base.installOnMove,
               git: git(end.plan.mainClone, end.plan.repository),
               exec,
               mainClone: end.plan.mainClone,
-              baseRef: end.plan.flags.baseRef,
+              ...endMoveOf(ended.moveTo, end.plan.flags.baseRef),
               say: (line) => {
                 show('out', [line]);
               },
@@ -330,7 +339,7 @@ function entryOf(): Op<number, ContributeExit> {
         show('out', summary);
         show(ended.exit === 0 || ended.exit === EXIT.resume ? 'out' : 'err', ended.lines);
         await ctx.use(log.flush());
-        if (ended.exit === EXIT.resume) settleSync(() => endLiveExecGroups(FORCE_END_MS));
+        if (ended.exit === EXIT.resume) endCommands();
         return ended.exit === 0 ? 0 : ctx.fail(new ContributeExit({ code: ended.exit, line: '' }));
       } finally {
         await ctx.use(jobs.close());
@@ -383,9 +392,12 @@ function mainOptions(child = false): {
   };
 }
 
-function supervisorHeal(): ReturnType<typeof healer> {
+function supervisorHeal(onBad: (sha: string | undefined) => void): ReturnType<typeof healer> {
+  const exec = execOf(env);
   return healer({
-    open: healOpenOf({ exec: execOf(env), env, cwd: cwd() }),
+    open: healOpenOf({ exec, env, cwd: cwd() }),
+    install: (mainClone) => installClone(exec, mainClone, RESUME_INSTALL_MS),
+    onBad,
     baseRef: baseRefOf(argv.slice(2)),
     event: noteEvent,
     say: REPORT_LOG.warn,
@@ -393,13 +405,17 @@ function supervisorHeal(): ReturnType<typeof healer> {
 }
 
 if (roleOf(env, argv.slice(2)) === 'supervisor') {
+  const bad: { sha: string | undefined } = { sha: undefined };
   runMain(
     supervisorEntry({
       args: argv.slice(2),
       env,
       target: process,
       clock: DEFAULT_CLOCK,
-      beforeStart: supervisorHeal(),
+      beforeStart: supervisorHeal((sha) => {
+        bad.sha = sha;
+      }),
+      badCommit: () => bad.sha,
       event: noteEvent,
       afterEnd: loadCheck({
         exec: execOf(env),

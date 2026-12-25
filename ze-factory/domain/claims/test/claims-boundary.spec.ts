@@ -6,13 +6,16 @@ const CLAIMS_SRC = path.resolve(import.meta.dirname, '../src');
 const PICK = '@better-effect/tools-pick';
 const PURE_VALUES: readonly string[] = [
   'AUTHOR_STATES',
+  'DECIDE_STATE',
   'GhRateLimitError',
   'OWN_HINT',
   'PICK_LIMIT',
   'REVIEW_STATES',
   'STAGE_ORDER',
   'URGENT_PRIORITIES',
+  'WAIT_LABEL',
   'WORK_STATES',
+  'askerVendor',
   'baseState',
   'candidates',
   'choose',
@@ -21,7 +24,9 @@ const PURE_VALUES: readonly string[] = [
   'SKIPPED_KINDS',
   'isModelDecision',
   'issueOfPull',
+  'mayDecide',
   'pullsByIssue',
+  'stateOf',
   'vendorOf',
 ];
 const importFromPick = (): RegExp =>

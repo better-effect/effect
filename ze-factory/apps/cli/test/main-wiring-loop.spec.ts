@@ -9,7 +9,7 @@ import { dailyChecksFor, gitMakerOf, retentionOf } from '../src/main-wiring.ts';
 const NOW = Date.UTC(2026, 11, 20, 12, 0, 0);
 const SHA = 'a'.repeat(40);
 
-describe('main wiring of the loop: unit tests generated from this BDD description: Given the config of a start, the plan of the go and the base environment, When the entry wires the event files, the git port and the daily checks of the loop, Then the rotate size is the megabytes of the config in bytes and the kept count is the config one (ZFC-19), a retention at its edges converts exactly (ZFC-20), the git port gets the call time of the config and refuses a push to the default branch that the start read, and a port made with no extras keeps the default time and refuses only the protected names (ZFC-21), the git extras hold the config times and leave out an empty or missing default branch (ZFC-22), and the daily checks read the login with the trusted logins of the plan and own login and the versions of the harnesses of the plan (ZFC-23)', () => {
+describe('main wiring of the loop: unit tests generated from this BDD description: Given the config of a start, the plan of the go and the base environment, When the entry wires the event files, the git port and the daily checks of the loop, Then the rotate size is the megabytes of the config in bytes and the kept count is the config one (ZFC-19), a retention at its edges converts exactly (ZFC-20), the git port gets the call time of the config and refuses a push to the default branch that the start read, and a port made with no extras keeps the default time and refuses only the protected names (ZFC-21), the git extras hold the config times and leave out an empty or missing default branch (ZFC-22), the port starts the program that the start found only when git.direct is true, and git else (ZFC-24), and the daily checks read the login with the trusted logins of the plan and own login and the versions of the harnesses of the plan (ZFC-23)', () => {
   it('[ZFC-19] the config retention gives the rotate size in bytes and the kept count (valid)', () => {
     expect(retentionOf(DEFAULT_TUNING.retention)).toStrictEqual({
       rotateBytes: 52_428_800,
@@ -64,6 +64,24 @@ describe('main wiring of the loop: unit tests generated from this BDD descriptio
     });
     expect(gitExtrasOf(config, undefined)).toStrictEqual({ times: config.git });
     expect(gitExtrasOf(config, '')).toStrictEqual({ times: config.git });
+  });
+
+  it('[ZFC-24] the port starts the found program only with git.direct true, and git when the flag is off, is missing or no program was found (valid, invalid, exceptional)', async () => {
+    const startedBy = async (program: readonly string[] | undefined, direct?: boolean) => {
+      const exec = fakeExec([{ match: [], output: { code: 0, stdout: `${SHA}\n` } }]);
+      const make = gitMakerOf({
+        exec,
+        env: { PATH: '/bin' },
+        ...(program === undefined ? {} : { program }),
+      });
+      const times = { ...DEFAULT_TUNING.git, ...(direct === undefined ? {} : { direct }) };
+      await run(make('/clone', 'octo/repo', { times }).head('/clone'));
+      return [...new Set(exec.calls.map((call) => call.command))];
+    };
+    expect(await startedBy(['/real/git'], true)).toStrictEqual(['/real/git']);
+    expect(await startedBy(['/real/git'], false)).toStrictEqual(['git']);
+    expect(await startedBy(['/real/git'])).toStrictEqual(['git']);
+    expect(await startedBy(undefined, true)).toStrictEqual(['git']);
   });
 
   it('[ZFC-23] the daily checks read the login through the tracker of the plan with its trusted logins, and the versions of the harnesses of the plan (valid)', async () => {

@@ -15,6 +15,7 @@ export interface FlowLoad {
   readonly openPrs: number;
   readonly redClaims: ReadonlySet<number>;
   readonly approvedPlans: number;
+  readonly unblockers: ReadonlySet<number>;
 }
 
 export type FlowCheck =
@@ -39,10 +40,13 @@ export function flowLoadOf(board: Board): FlowLoad {
       (issue) =>
         !claimed.includes(issue) && !issue.labels.some((label) => NOT_COUNTED.includes(label)),
     ).length,
+    unblockers: new Set(
+      board.issues.filter((issue) => issue.blocking > 0).map((issue) => issue.number),
+    ),
   };
 }
 
-function countOf(load: FlowLoad, started: ReadonlySet<number>): number {
+export function prCountOf(load: FlowLoad, started: ReadonlySet<number>): number {
   return load.openPrs + new Set([...load.redClaims, ...started]).size;
 }
 
@@ -51,7 +55,7 @@ export function atMaxPrs(
   started: ReadonlySet<number>,
   flow: FlowConfig = DEFAULT_FLOW,
 ): boolean {
-  return flow.maxOpenPrs > 0 && countOf(load, started) >= flow.maxOpenPrs;
+  return flow.maxOpenPrs > 0 && prCountOf(load, started) >= flow.maxOpenPrs;
 }
 
 function isNewWork(line: Pick): boolean {
@@ -69,8 +73,8 @@ export function flowCheck(
   started: ReadonlySet<number>,
   flow: FlowConfig = DEFAULT_FLOW,
 ): FlowCheck {
-  if (!isNewWork(line)) return FREE;
-  const count = countOf(load, started);
+  if (!isNewWork(line) || load.unblockers.has(line.number)) return FREE;
+  const count = prCountOf(load, started);
   if (atMaxPrs(load, started, flow)) {
     const why = `open PRs ${String(count)}, the limit is ${String(flow.maxOpenPrs)}`;
     return { kind: 'stop', skip: skipOf('flow-limit', why) };

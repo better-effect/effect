@@ -9,10 +9,12 @@ export {
   harnessHomeOf,
   headDirectory,
   HEAD_SIZE,
+  realPathOr,
   SESSION_NAME,
   sessionRootsOf,
+  uniqueByRealPath,
 } from './session-files.ts';
-export type { SessionDirectory, SessionFiles } from './session-files.ts';
+export type { RealPath, SessionDirectory, SessionFiles } from './session-files.ts';
 export { withoutJsoncExtras } from './setup-jsonc.ts';
 export {
   EXTRAS_END,
@@ -61,7 +63,9 @@ export {
 } from './setup-files.ts';
 export type { DocChange } from './setup-files.ts';
 export {
+  checkToml,
   lostMarkers,
+  markedProblem,
   rememberBlock,
   removeBlocks,
   savedBlocks,

@@ -1,4 +1,4 @@
-import type { CatalogueRow } from '../catalogue.ts';
+import type { CatalogueRow } from './row-types.ts';
 import { plan } from './rows/factory.ts';
 import { COMPOSITION_ROWS } from './rows/migrate/composition.ts';
 import { RUNNING_ROWS } from './rows/migrate/running.ts';
@@ -947,7 +947,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       goal: 'Our own code carries no comments except workaround links, tool directives with a reason and DL-217 doc blocks on public exports (DL-216, DL-217)',
       severity: 'error',
       needs: 'syntax',
-      fix: 'none',
+      fix: 'fix',
       letter: 'flag',
       messages: {
         comment: [
@@ -1508,7 +1508,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'syntax',
       fix: 'none',
-      letter: 'flag',
+      letter: 'S',
       docRow: 'D1 DL-196',
       messages: {
         airlockOutsideEdge: [

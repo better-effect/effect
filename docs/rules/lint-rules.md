@@ -26,7 +26,7 @@ rslint --max-warnings 0 .
 
 ## airlock-at-edges
 
-Severity: error. Autofix: none. Presets: none.
+Severity: error. Autofix: none. Presets: strict.
 
 - `airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place
   - Fix: move the call into a file under `{{borders}}`, export the op from there and import it where it is used
@@ -275,6 +275,10 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - `{{api}}` has no automatic migration
   - Fix: Rewrite `{{api}}` by hand; see `#{{anchor}}`
 - `{{api}}` has no automatic migration
+  - Fix: Rewrite `{{api}}` by hand with the replacement of `{{module}}`: {{replacement}}; see `#{{anchor}}`
+- `{{api}}` has no automatic migration
+  - Fix: Rewrite `{{api}}` by hand: {{replacement}}; see `#not-yet-covered`
+- `{{api}}` has no automatic migration
   - Fix: Rewrite it by hand: build one module-level `wire(map)` and run each op with `run(op, deps)` over the deps it builds (DL-221); see `#runtime-lazy`
 - The effect module `{{module}}` has no automatic path ({{fate}})
   - Fix: Rewrite the use of `{{module}}` by hand; see `#not-yet-covered`
@@ -318,6 +322,10 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Keep both branches in `condition ? onNone() : onSome(value)`; see `#rule-migrate-option`
 - This Option fallback has a direct value form
   - Fix: Use `value ?? fallback` for a plain value and `condition ? value : fallback` when `null` is a value; see `#rule-migrate-option`
+- This Option bridge from a nullable value has a direct representation
+  - Fix: Write `value ?? undefined` for a plain representation; test the value and build the tagged union for a tagged representation; see `#rule-migrate-option`
+- This Option extractor has a direct value form
+  - Fix: Use the value itself for `getOrUndefined` and `value ?? null` for `getOrNull` on a plain value; read `value` after a `kind` test for a tagged value; see `#rule-migrate-option`
 - This Option use has a shape without a safe automatic rewrite
   - Fix: Rewrite `Option.match(subject, handlers)` by hand; see `#rule-migrate-option`
 - The type does not establish which Option representation is safe
@@ -470,6 +478,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Call `formatIssues(issues)` by hand; see `#rule-migrate-schema`
 - A transformation, class, brand or tagged struct has no automatic rewrite
   - Fix: Write a `z.codec` by hand and read the report entry; see `#rule-migrate-schema`
+- A `Model.Class` has no automatic rewrite yet
+  - Fix: Write the sibling schemas by hand: `User = z.object({ ... })`, `UserInsert = z.omit(User, { id: true })`, `UserUpdate = z.partial(UserInsert)`, `UserJson = z.omit(User, { passwordHash: true })`, from `zod/mini`; see `#rule-migrate-schema`
 
 ## migrate-services
 
@@ -602,7 +612,7 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
 
 ## no-comments
 
-Severity: error. Autofix: none. Presets: none.
+Severity: error. Autofix: applied by `--fix`. Presets: none.
 
 - This comment is not a workaround link or a tool directive, and our code carries no other comments
   - Fix: Delete the comment and put what it says into a name, as in `const retryDelay = 100`

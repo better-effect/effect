@@ -2,7 +2,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assert } from '@rstest/core';
 import { lookup } from '../../src/mapping.ts';
-import type { MappingEntry } from '../../src/mapping.ts';
+import type { MappingEntry } from '../../src/mapping/entry-types.ts';
 
 export const HERE = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = resolve(HERE, '../../../..');

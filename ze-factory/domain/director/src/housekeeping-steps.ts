@@ -18,6 +18,7 @@ export interface HousekeepingPorts {
     readonly limit: number;
   }) => Op<CleanupReport, StateError | GitError>;
   readonly branches: () => Op<BranchCounts, GitError>;
+  readonly cloneCare?: () => Op<void, GitError>;
   readonly freeBytes: () => Op<number | undefined>;
   readonly minFreeGb: number;
   readonly holdDiskLow: (evidence: string) => Op<void, StateError>;
@@ -94,16 +95,18 @@ function cleanupStep(pass: Pass, input: { readonly now: number; readonly low: bo
   });
 }
 
-function fullSteps(pass: Pass, now: number): Op<void> {
+function fullSteps(pass: Pass, input: { readonly now: number; readonly low: boolean }): Op<void> {
   const { ports, tally } = pass;
   return op('housekeeping-full')(async (task) => {
     const folders = await task.use(
-      guarded(pass, { name: 'run-folders', key: 'runFolders' }, ports.runFolders(now)),
+      guarded(pass, { name: 'run-folders', key: 'runFolders' }, ports.runFolders(input.now)),
     );
     tally.runFoldersRemoved = folders ?? 0;
     tally.branches = await task.use(
       guarded(pass, { name: 'branches', key: 'branches' }, ports.branches()),
     );
+    if (ports.cloneCare === undefined || input.low) return;
+    await task.use(guarded(pass, { name: 'clone-care', key: 'cloneCare' }, ports.cloneCare()));
   });
 }
 
@@ -132,7 +135,7 @@ export function housekeepingStepOf(
       if (due) memory.fullAt = input.now;
       const full = due || low;
       await task.use(cleanupStep(pass, { now: input.now, low }));
-      if (full) await task.use(fullSteps(pass, input.now));
+      if (full) await task.use(fullSteps(pass, { now: input.now, low }));
       if (dailyDue(memory.dailyAt, input.now)) {
         memory.dailyAt = input.now;
         await task.use(guarded(pass, { name: 'daily', key: 'daily' }, ports.daily()));

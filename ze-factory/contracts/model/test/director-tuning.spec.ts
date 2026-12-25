@@ -54,6 +54,8 @@ describe('director tuning: unit tests generated from this BDD description: Given
       follow: true,
       maxLagHours: 12,
       installOnMove: true,
+      selfUpdateStop: 'resume',
+      selfUpdateWaitMinutes: 10,
     });
     expect(DEFAULT_TUNING.gates).toStrictEqual({});
   });

@@ -1,6 +1,7 @@
 import type { Op } from '@better-effect/kernel';
 import type {
   BreakerConfig,
+  FaultsConfig,
   FollowUp,
   GateTimes,
   OffPath,
@@ -23,6 +24,7 @@ import type {
   SerialLock,
   RunRecord,
   HarnessID,
+  GateReuseConfig,
   GeneratorConfig,
   LocalGatesConfig,
   StopKind,
@@ -30,11 +32,13 @@ import type {
 import type { EffectDeps } from '@better-effect/zf-effects';
 import type { GateCommands, GatePassStore } from '@better-effect/zf-gates';
 import type { HeavyQueue } from '@better-effect/zf-heavy-queue';
-import type { Exec, HeavyJobs } from '@better-effect/zf-ports';
+import type { Exec, GateExecutor, HeavyJobs } from '@better-effect/zf-ports';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { EndOutcome } from '@better-effect/zf-sessions';
 import type { BeatHandle, Claimed, ContinueResult } from '@better-effect/zf-claims';
+import type { GeneratorMemory } from './generate-memory.ts';
 import type { RunSummary } from './steps.ts';
+import type { HostWatch } from './steady-git.ts';
 
 export interface UsageInput {
   readonly agentId: string;
@@ -82,9 +86,12 @@ export type FinishResult =
 export interface GateRuntime {
   readonly queue: HeavyQueue;
   readonly passes: GatePassStore;
+  readonly reuse?: GateReuseConfig;
+  readonly generated?: GeneratorMemory;
   readonly runner: () => Op<string | undefined>;
   readonly jobs?: HeavyJobs;
   readonly remoteWaitsMs?: readonly number[];
+  readonly executor?: GateExecutor;
 }
 export type SessionEnd =
   | { readonly kind: 'free' }
@@ -117,7 +124,12 @@ export interface FinishDeps extends Omit<
   readonly generators?: readonly GeneratorConfig[];
   readonly later: (key: string, work: Op<void, StateError>) => void;
   readonly detachTail?: boolean;
+  readonly pool?: { readonly entered: () => void };
+  readonly lateScratches?: boolean;
+  readonly faults?: FaultsConfig;
+  readonly hostWatch?: HostWatch;
   readonly usageUnknown: Set<string>;
+  readonly unmarkedEnds: Set<string>;
   readonly stopping: () => boolean;
   readonly pricesChecked: string;
   readonly continuePaused: (slot: string) => Op<ContinueResult, StateError>;
@@ -137,6 +149,7 @@ export interface FinishDeps extends Omit<
   readonly rounds: WorkOrder['limits'];
   readonly stopped: (slot: string) => boolean;
   readonly capCut: () => boolean;
+  readonly stopCause?: () => string;
   readonly commands: GateCommands;
   readonly selfCheckCommand: Command;
   readonly processFolder: string;
