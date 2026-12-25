@@ -49,6 +49,35 @@ describe('event log schema: unit tests generated from this BDD description: Give
     expect(Object.keys(eventDetails())).toContain('run-ended');
   });
 
+  it('[EVL-06] an event of the open decisions with no slot needs its counts, its issues and its vendors (valid, invalid)', () => {
+    const detail = { open: 2, unstaffed: 1, issues: [7], vendors: { gpt: { 'asker vendor': 1 } } };
+    const line = { at: AT, v: EVENT_VERSION, event: 'decide-unstaffed', detail };
+    expect(eventProblems(line)).toStrictEqual([]);
+    expect(eventProblems({ ...line, detail: { ...detail, issues: ['7'] } })).toHaveLength(1);
+    expect(eventProblems({ ...line, detail: { open: 2 } })).toHaveLength(3);
+  });
+
+  it('[EVL-07] a stall event needs its counts and a list of roots with an issue, a code and a count, and a moving event needs its two counts (valid, invalid)', () => {
+    const detail = {
+      minutes: 12,
+      maxRuns: 2,
+      openPrs: 72,
+      limit: 15,
+      issues: 1,
+      reasons: { 'blocker-no-stage': 1 },
+      rootCount: 1,
+      roots: [{ issue: 9, code: 'no-stage', holds: 1 }],
+    };
+    const stalled = { at: AT, v: EVENT_VERSION, event: 'flow-stalled', detail };
+    expect(eventProblems(stalled)).toStrictEqual([]);
+    expect(
+      eventProblems({ ...stalled, detail: { ...detail, roots: [{ issue: 9 }] } }),
+    ).toHaveLength(2);
+    const moving = { at: AT, v: EVENT_VERSION, event: 'flow-moving' };
+    expect(eventProblems({ ...moving, detail: { minutes: 12, slots: 1 } })).toStrictEqual([]);
+    expect(eventProblems({ ...moving, detail: { minutes: 12 } })).toHaveLength(1);
+  });
+
   it('[EVL-04] an unknown field, a bad name and a bad time are problems, and a value that is no object is told (invalid, exceptional)', () => {
     expect(eventProblems({ at: 'soon', event: 'Bad Name', extra: 1 })).toHaveLength(3);
     expect(eventProblems('text')).toStrictEqual(['#: expected type object']);

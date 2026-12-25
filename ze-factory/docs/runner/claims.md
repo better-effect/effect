@@ -167,6 +167,25 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 - The walk of a slot leaves the stopped lines out of the pick list, so it does not read their comments (`ze-factory/domain/claims/src/flow-page.ts`). At `maxOpenPrs` the slot asks for its whole list at once, so the latest stage comes first over the whole list and not only over its first page.
 - A stop by a limit is never kept as a refusal. When the count falls, the next pick of the slot can take the line.
 - The ahead pass and the dry run use the same check.
+- The rule of the blocking issue holds for each link of a chain. When an issue blocks a second issue, and the second blocks an issue with an open PR, both have a count above 0, so neither is stopped.
+
+## A stall at the limit of open PRs
+
+- The runner is stalled when at most `stall.maxRuns` worker slots hold a run for `stall.afterMinutes` (10) and the count of open PRs is at `maxOpenPrs`. An `afterMinutes` of 0 turns the check off. A `maxRuns` of 0, the default, means that no slot holds a run. The repo file sets 2, because one or two runs among many free slots hid a stall. With `maxOpenPrs` 0 there is no stall. The repo file sets `maxOpenPrs` to 0 now, so the runner writes no `flow-stalled` event until the limit is set again.
+- The check runs after each pick that read the board (`ze-factory/domain/claims/src/flow-stall.ts`). It uses the board of that pick and the blocker lists that are already in the cache. It makes no GitHub call.
+- The event `flow-stalled` holds `minutes`, `maxRuns`, `openPrs`, `limit`, `issues` (the issues with an open PR), `reasons`, `rootCount` and `roots`. It holds numbers and codes, and no title. `openPrs` also counts each red claim that has no PR yet, as the limit does.
+- The runner writes the event again when the reasons or the roots change, or after 30 minutes. The event `flow-moving` ends a told stall: more than `stall.maxRuns` slots hold a run again, or the open PRs are below the limit. A restart starts the time again.
+- `reasons` counts one code for each issue with an open PR (`ze-factory/domain/claims/src/flow-chain.ts`). The first code that fits wins:
+  - `wait-owner`: the issue has the label `wait:owner`.
+  - `open-decision`: the issue is a decision, or it waits only on open decisions. A decision that the models may take themselves does not count.
+  - `no-stage`: the issue has no stage label, so no slot sees it.
+  - `claim-ref`: a claim ref of its stage exists. The board does not tell whether the claim is live.
+  - `cooldown`: this runner holds the issue back after a failure.
+  - `blockers-unread`: the issue has blockers, and no pick has read them yet.
+  - `blocker-no-stage` and `blocker-in-stage`: an open blocker that is no decision has no stage label, or each such blocker has one.
+  - `in-stage`: the board shows no cause. The cause is then a rule of the pick, for example the vendor of the reviewer or a check that runs.
+- `roots` holds the 10 issues that hold back the most issues with an open PR, over all links of the blocker chain. An issue with a cause of its own ends the chain. `holds` is the count, and it includes the issue itself when it has an open PR.
+- To end a stall, start with the first root: give a `no-stage` issue its stage, answer an `open-decision` or a `wait-owner`, and look for a slot that can take an `in-stage` issue.
 
 ## WIP limits: an invalid limit
 
@@ -188,6 +207,11 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 - A skip that needs no read (a cooldown, an item that another slot runs, `--only`, `--max-prs`, a kept refusal) writes `line-skipped` once for each item and text in the life of the runner. Two workers that keep different refusals of one item write one event each, also over many ticks. A line that another slot checks in the same tick writes no event. The counts of the pass hold every skip.
 - A slot that ends its pick with nothing writes one event `pick-empty`: `lines` is the count of the lines of its list, and `skips` is the count of each code. When the cap on new snapshots ended the walk, `readCap` is that cap.
 - The pick list drops an item before the runner sees a line, so `line-skipped` does not name it. The field `reasons` of `pick-empty` holds each reason of the list with its count (`ze-factory/domain/claims/src/pick-refusals.ts`). Many items under `Author and reviewer share a vendor` mean that no line of the start has a reviewer for them.
+- A decision issue can wait with no slot that may pick it. The event `decide-unstaffed` names this gap (`ze-factory/domain/claims/src/decide-gap.ts`).
+  - `open` is the count of the issues in `stage:decide` with no `wait:owner`. `unstaffed` is the count of those that no worker slot of this team may pick. `issues` names the first 20 of them.
+  - `vendors` holds each vendor of the team with its reasons and their counts: `asker vendor unknown`, `asker vendor`, `vendor already picked` and `no slot lists decide`. Only the last reason goes away when a line of the team file gets the state `decide`.
+  - The runner looks at each board that it reads. It writes the event at the first gap, 5 minutes after the last event at the earliest when the board changed, and at the next board read after a team reload. An equal gap comes again after `decide.unstaffedMinutes` minutes (default 0, the repository file has 30). The value 0 turns the event off. A closed gap gives one event with `unstaffed` 0.
+  - The event changes no rule. It gives no slot a line, and it asks no person.
 - The codes are a closed list. A new cause with no code does not build.
 - `live-claim`: another worker holds a live claim, another slot of this runner holds or checks the item, a newer claim took over, or another run holds the item after the create.
 - `claim-ref`: the claim ref is held or unclear, or a released ref waits.

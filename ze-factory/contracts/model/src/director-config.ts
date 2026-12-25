@@ -1,8 +1,10 @@
 import type { CloneCareConfig } from './clone-care-config.ts';
 import type { IntakeConfig } from './intake-config.ts';
+import type { JobsConfig } from './jobs-config.ts';
 import type { StartChecksConfig } from './start-checks-config.ts';
 import type { GhBudgetConfig } from './gh-budget-config.ts';
 import type { FlowConfig } from './flow-config.ts';
+import type { StallConfig } from './stall-config.ts';
 import type { GithubConfig } from './github-config.ts';
 import { TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
@@ -21,6 +23,7 @@ import type { FaultsConfig } from './faults-config.ts';
 import type { CleanupConfig } from './cleanup-config.ts';
 import type { FinishTailConfig } from './finish-tail-config.ts';
 import type { GateExecutorConfig } from './gate-executor-config.ts';
+import type { GateJudgeConfig } from './gate-judge-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
 import type { RoomPoolConfig } from './room-pool-config.ts';
 
@@ -52,9 +55,11 @@ export const DEFAULT_PERMISSION_PROMPTS: PermissionPromptsConfig = Object.freeze
 });
 export const DECIDE_MODEL_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9._:-]{1,100}$/u);
 export const DEFAULT_QUESTIONS_TO_QUORUM = false;
+export const DEFAULT_UNSTAFFED_MINUTES = 0;
 export interface DecideConfig {
   readonly excludedModels: readonly string[];
   readonly questionsToQuorum: boolean;
+  readonly unstaffedMinutes?: number;
 }
 export const DEFAULT_DECIDE: DecideConfig = Object.freeze({
   excludedModels: Object.freeze([]),
@@ -273,6 +278,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly cleanup?: CleanupConfig;
   readonly detachedJobs?: DetachedJobsConfig;
   readonly intake?: IntakeConfig;
+  readonly jobs?: JobsConfig;
   readonly cloneCare?: CloneCareConfig;
   readonly startChecks?: StartChecksConfig;
   readonly ghBudget?: GhBudgetConfig;
@@ -281,6 +287,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly roomPool?: RoomPoolConfig;
   readonly orderSpeed?: OrderSpeedConfig;
   readonly flow?: FlowConfig;
+  readonly stall?: StallConfig;
   readonly sessionChecks?: SessionChecksConfig;
   readonly trustedLogins: readonly string[];
   readonly preflight: Command;
@@ -291,6 +298,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly gateExecutor?: GateExecutorConfig;
   readonly generators?: readonly GeneratorConfig[];
   readonly gateReuse?: GateReuseConfig;
+  readonly gateJudge?: GateJudgeConfig;
 }
 
 export function gitExtrasOf(

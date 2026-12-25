@@ -13,6 +13,7 @@ import {
   DECIDE_MODEL_PATTERN,
   DEFAULT_DECIDE,
   DEFAULT_QUESTIONS_TO_QUORUM,
+  DEFAULT_UNSTAFFED_MINUTES,
   DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_FROZEN_PATHS,
   DEFAULT_HEAVY_QUEUE,
@@ -39,6 +40,8 @@ import { followWindowIn } from './cli-config-follow.ts';
 import { prepareWidthIn } from './cli-config-prepare-width.ts';
 import { cloneCareIn } from './cli-config-clone-care.ts';
 import { intakeConfigOf } from './cli-config-intake.ts';
+import { jobsConfigIn } from './cli-config-jobs.ts';
+import { gateJudgeIn } from './cli-config-gate-judge.ts';
 import { warmStartIn } from './cli-config-warm.ts';
 import { profilesIn } from './cli-config-profiles.ts';
 import { detachedJobsIn } from './cli-config-detached.ts';
@@ -54,6 +57,7 @@ import { prepareAheadIn } from './cli-config-ahead.ts';
 import { roomPoolIn } from './cli-config-pool.ts';
 import { startChecksIn } from './cli-config-start-checks.ts';
 import { flowIn } from './cli-config-flow.ts';
+import { stallIn } from './cli-config-stall.ts';
 import { orderSpeedIn } from './cli-config-order-speed.ts';
 import { sessionChecksIn } from './cli-config-session-checks.ts';
 import { ghBudgetIn } from './cli-config-gh-budget.ts';
@@ -168,9 +172,15 @@ function decideOf(root: unknown, problems: string[]): DecideConfig {
   const names = namesIn(section, 'excludedModels', DEFAULT_DECIDE.excludedModels);
   const valid = names?.every((name) => DECIDE_MODEL_PATTERN.test(name)) === true;
   if (!valid) problems.push('decide.excludedModels');
+  const questionsToQuorum = quorumFlagOf(section, problems);
+  const every = wholeIn(section, 'unstaffedMinutes', DEFAULT_UNSTAFFED_MINUTES, 0);
+  if (every === undefined) problems.push('decide.unstaffedMinutes');
   return {
     excludedModels: valid ? names : DEFAULT_DECIDE.excludedModels,
-    questionsToQuorum: quorumFlagOf(section, problems),
+    questionsToQuorum,
+    ...(every === undefined || every === DEFAULT_UNSTAFFED_MINUTES
+      ? {}
+      : { unstaffedMinutes: every }),
   };
 }
 
@@ -254,6 +264,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...gateExecutorIn(root, problems),
     ...generatorsIn(root, problems),
     ...gateReuseIn(root, problems),
+    ...gateJudgeIn(root, problems),
     healMainClone: healOf(root, problems),
     sandboxWorkOrders: sandboxOf(root, problems),
     permissionPrompts: permissionPromptsOf(root, problems),
@@ -267,12 +278,14 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...cleanupIn(root, problems),
     ...detachedJobsIn(root, problems),
     intake: intakeConfigOf(root, problems),
+    ...jobsConfigIn(root, problems),
     ...cloneCareIn(root, problems),
     ...prepareAheadIn(root, problems),
     ...roomPoolIn(root, problems),
     ...startChecksIn(root, problems),
     ...orderSpeedIn(root, problems),
     ...flowIn(root, problems),
+    ...stallIn(root, problems),
     ...sessionChecksIn(root, problems),
     ...ghBudgetIn(root, problems),
     ...githubIn(root, problems),

@@ -5,6 +5,11 @@ Package: `ze-factory/domain/jobs`. It does the job lease, the team state and the
 ## The start of a job
 
 - The flag `--jobs <name,name>` of `pnpm contribute` also runs the single-job slots, `sweep`, `watch`, `polish`, `heal` and `triage`, beside the worker slots (`ze-factory/apps/cli/src/cli-usage.ts`). A job order comes only from the runner, so a pass that a person starts by hand in a session has no `inputs/team-state.json`. The task files of the five jobs tell that person to start the job with the flag, and stop.
+- A saved job line of `answer.json` starts its job slot with no flag (config `jobs.fromAnswer`, `ze-factory/apps/cli/src/jobs-to-start.ts`). It does so at a first start, at a restart by the supervisor, at a restart after a resume stop, and when the runner loads a changed `answer.json`. The code default is `false`, and the repository file sets `true`. With `false`, only the flag `--jobs` starts a job.
+- The flag and the file add up: the runner starts the jobs of both. The flag saves its job line, so the job of a flag also runs at the next start with no flag. To stop a job, remove its line from `answer.json`. A flagged job with no line at a first start asks for its harness and its model. A job that only the file names asks nothing.
+- A job line that does not start gives one event `job-left-out` with the job and the reason, and one line on the terminal. The reasons are: the key `jobs.fromAnswer` is off and `--jobs` does not name the job, its harness or model is not offered now, or the sweep and the watch run on one vendor. In the last case the watch is left out, or the sweep when only the watch has its flag. A dry run writes no event.
+- A job whose harness the restart checks left out keeps its slot. The slot waits and is probed, as a worker slot does.
+- A job slot that starts and waits for the lease of another holder logs `job-standby`.
 
 ## The team state of a job order
 
