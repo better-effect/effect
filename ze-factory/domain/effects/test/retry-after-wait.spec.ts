@@ -56,6 +56,23 @@ function swapBench(): Bench {
   return seedBench(reviewSeed(SWAP_RESULT));
 }
 
+function halfSwap(
+  failedAdds: number,
+  inSecondWait: (seeded: Bench) => void = () => undefined,
+): ReturnType<typeof inWaits> {
+  const seeded = swapBench();
+  seeded.tracker.failNext('swapLabel', 'outage');
+  for (let n = 0; n < failedAdds; n += 1) seeded.tracker.failNext('addLabel', 'outage');
+  return inWaits(seeded, [
+    () => {
+      seeded.tracker.setLabels(ISSUE, []);
+    },
+    () => {
+      inSecondWait(seeded);
+    },
+  ]);
+}
+
 describe('the check after a retry wait', () => {
   const classes: readonly (readonly [string, FailureClass])[] = [
     ['RAW-01', 'rate-limited'],
@@ -134,27 +151,58 @@ describe('the check after a retry wait', () => {
     expect(bench.tracker.labelsOf(ISSUE)).toStrictEqual(['priority:P1', 'stage:green']);
   });
 
-  it('[RAW-10] [regression] the add of a half swap is tried again within the count of the swap, and it stops when a person sets a stage in that wait (exceptional)', async () => {
-    const half = (): Bench => {
-      const seeded = swapBench();
-      const bench = duringWait(seeded, () => {
-        seeded.tracker.setLabels(ISSUE, []);
-      });
-      bench.tracker.failNext('swapLabel', 'outage');
-      bench.tracker.failNext('addLabel', 'outage');
-      return bench;
-    };
-    const again = half();
-    expect(await runBench(again, BODIES)).toMatchObject({ kind: 'done', effectsDone: 4 });
-    expect(countOf(again, 'addLabel')).toBe(2);
-    expect(again.tracker.labelsOf(ISSUE)).toStrictEqual(['stage:green']);
-    const moved = half();
-    moved.tracker.before('addLabel', () => {
-      moved.tracker.setLabels(ISSUE, ['stage:plan']);
-    });
-    expect(await runBench(moved, BODIES)).toMatchObject({ kind: 'failed' });
-    expect(moved.tracker.labelsOf(ISSUE)).toStrictEqual(['stage:plan']);
+  it('[RAW-10] [regression] the add of a half swap that fails once is tried again and lands (exceptional)', async () => {
+    const { bench } = halfSwap(1);
+    expect(await runBench(bench, BODIES)).toMatchObject({ kind: 'done', effectsDone: 4 });
+    expect(countOf(bench, 'swapLabel')).toBe(1);
+    expect(countOf(bench, 'addLabel')).toBe(2);
+    expect(bench.tracker.labelsOf(ISSUE)).toStrictEqual(['stage:green']);
   });
+
+  it('[RAW-12] [regression] a person who sets a stage label in the wait after a failed add keeps that label, and the run ends failed (exceptional)', async () => {
+    const { bench, waits } = halfSwap(1, (seeded) => {
+      seeded.tracker.setLabels(ISSUE, ['stage:plan']);
+    });
+    expect(await runBench(bench, BODIES)).toMatchObject({
+      kind: 'failed',
+      index: 3,
+      cause: 'invalid-transition',
+    });
+    expect(waits()).toBe(2);
+    expect(countOf(bench, 'swapLabel')).toBe(1);
+    expect(countOf(bench, 'addLabel')).toBe(1);
+    expect(bench.tracker.labelsOf(ISSUE)).toStrictEqual(['stage:plan']);
+  });
+
+  it('[RAW-13] [regression] the first swap counts in the budget of the add, so a half swap ends after two failed adds (exceptional)', async () => {
+    const { bench, waits } = halfSwap(2);
+    expect(await runBench(bench, BODIES)).toMatchObject({
+      kind: 'kept',
+      index: 3,
+      cause: 'outage',
+    });
+    expect(waits()).toBe(2);
+    expect(countOf(bench, 'swapLabel')).toBe(1);
+    expect(countOf(bench, 'addLabel')).toBe(2);
+    expect(bench.tracker.labelsOf(ISSUE)).toStrictEqual([]);
+  });
+
+  for (const cls of ['rate-limited', 'outage'] as const) {
+    it(`[RAW-14] [regression] a run that takes the item in the first wait after ${cls} of a swap ends it ownership-lost with no second write (exceptional)`, async () => {
+      const seeded = swapBench();
+      const { bench, waits } = inWaits(seeded, [
+        () => {
+          otherClaims(seeded);
+        },
+      ]);
+      bench.tracker.failNext('swapLabel', cls, { applied: false });
+      expect(await runBench(bench, BODIES)).toMatchObject({ kind: 'ownership-lost', index: 3 });
+      expect(waits()).toBe(1);
+      expect(countOf(bench, 'swapLabel')).toBe(1);
+      expect(countOf(bench, 'addLabel')).toBe(0);
+      expect(bench.tracker.labelsOf(ISSUE)).toStrictEqual(['stage:code-review']);
+    });
+  }
 
   const takeovers: readonly (readonly [string, readonly string[]])[] = [
     ['the source label still there', ['stage:code-review']],
