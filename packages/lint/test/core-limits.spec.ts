@@ -250,7 +250,7 @@ describe('core limit rules in the user presets', () => {
     }
   });
 
-  it('[CLIM-10] each limit rule has a note and a catalogue message with a fix', () => {
+  it('[CLIM-10] each limit rule matches its full note and catalogue fix', () => {
     const expectations = [
       {
         id: 'complexity',
