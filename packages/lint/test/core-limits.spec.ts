@@ -251,17 +251,29 @@ describe('core limit rules in the user presets', () => {
   });
 
   it('[CLIM-10] each limit rule has a note and a catalogue message with a fix', () => {
-    const fixes = [
-      ['complexity', 'named helper'],
-      ['max-depth', 'return early'],
-      ['max-lines-per-function', 'extract named steps'],
+    const expectations = [
+      {
+        id: 'complexity',
+        note: 'Too many branches in one function: move a group of branches into a named helper, return early, or use a lookup table.',
+        fix: 'Move a group of branches into a named helper function, as in `const kind = kindOf(input)`',
+      },
+      {
+        id: 'max-depth',
+        note: 'Blocks are nested too deeply: return early, or move the inner block into a named function.',
+        fix: 'Return early to remove a level of nesting, as in `if (!ready) return;`',
+      },
+      {
+        id: 'max-lines-per-function',
+        note: 'The function is too long to read at a glance: extract named steps into functions of their own.',
+        fix: 'Extract named steps into functions of their own, as in `const parsed = parseInput(input)`',
+      },
     ] as const;
-    for (const [id, fix] of fixes) {
-      const note = plugin.borrowed.recommended.find((rule) => rule.id === id)?.note ?? '';
-      expect(note, id).toContain(fix);
+    for (const { id, note, fix } of expectations) {
+      const actualNote = plugin.borrowed.recommended.find((rule) => rule.id === id)?.note ?? '';
+      expect(actualNote, `${id} note`).toBe(note);
       const messages = Object.values(rowOf(id)?.messages ?? {});
-      expect(messages.length, id).toBeGreaterThan(0);
-      for (const message of messages) expect(message.fix.trim(), id).not.toBe('');
+      expect(messages, `${id} catalogue messages`).toHaveLength(1);
+      expect(messages[0]?.fix, `${id} catalogue fix`).toBe(fix);
     }
   });
 
