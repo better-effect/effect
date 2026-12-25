@@ -31,7 +31,7 @@ function moving(clock: string): EventSeed {
 
 function whyIdle(seeds: readonly EventSeed[], from?: string): readonly string[] {
   const lines = renderActivity(activityOf(seeds, from));
-  return lines.slice(lines.indexOf('Why idle') + 1, lines.indexOf('Health') - 1);
+  return lines.slice(lines.indexOf('Why idle') + 1, lines.indexOf('Waits for the owner') - 1);
 }
 
 describe('why idle: unit tests generated from this BDD description: Given the stall events of a runner, When the report is built, Then a stall starts when no more slots than the limit held a run and ends when more slots do or the runner stops, it shows the counts and the roots of its newest event, a stall that ended before the window is left out, no stall prints none, and a detail of a wrong form gives no root', () => {

@@ -278,4 +278,17 @@ describe('flow stall: unit tests generated from this BDD description: Given a ru
     expect(told).toMatchObject({ rootCount: STALL_ROOTS + 2 });
     expect(told).toHaveProperty('roots.length', STALL_ROOTS);
   });
+
+  it('[FST-10] with ownerWaits the stall event lists the issues that wait for the owner, and their age alone does not tell it again (valid)', async () => {
+    const s = stage({ afterMinutes: 10, maxRuns: 0, ownerWaits: 1 });
+    await s.tick();
+    await s.r.clock.advance(10 * MINUTE);
+    await s.tick();
+    expect(s.told('flow-stalled')).toMatchObject([
+      { ownerCount: 2, owner: [{ issue: 30, holds: 1 }] },
+    ]);
+    await s.r.clock.advance(5 * MINUTE);
+    await s.tick();
+    expect(s.told('flow-stalled')).toHaveLength(1);
+  });
 });

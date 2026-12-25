@@ -188,6 +188,15 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 - `roots` holds the 10 issues that hold back the most issues with an open PR, over all links of the blocker chain. An issue with a cause of its own ends the chain. `holds` is the count, and it includes the issue itself when it has an open PR.
 - To end a stall, start with the first root: give a `no-stage` issue its stage, answer an `open-decision` or a `wait-owner`, and look for a slot that can take an `in-stage` issue.
 
+## Issues that wait for the owner
+
+- The runner cannot answer an issue with the label `wait:owner`. It makes the list visible (`ze-factory/domain/claims/src/owner-waits.ts`). The config key `stall.ownerWaits` is the most rows of the list. 0, the default, turns it off. The repo file sets 20.
+- The event `owner-waits` holds `ownerCount`, the count of all such open issues, and `owner`, the rows. A row has `issue`, `hours` and `holds`. The rows with the largest `holds` come first, then the oldest.
+- `hours` is the age of the issue. The board does not hold the time of the label, so the wait itself can be shorter.
+- `holds` counts the issues with an open PR that the issue holds back, as in `roots`. It includes the issue itself when it has an open PR. An issue that holds back none has 0.
+- The check runs after each pick that read the board, also with no stall. It makes no GitHub call and no GitHub write. The runner writes the event again when the issues or their counts change, or after one hour. A larger age alone is no change.
+- `flow-stalled` holds the same two fields. `pnpm contribute --report` shows the newest list ([report.md](report.md)). The proofs are OWW-01 to OWW-05 in `ze-factory/domain/claims/test/owner-waits.spec.ts`.
+
 ## WIP limits: an invalid limit
 
 - The runner names an invalid limit in the trace note of the run, as a `stop` line on the limits file. A person fixes the line.

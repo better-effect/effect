@@ -5,6 +5,7 @@ import type { CandidatePorts } from './candidate-ports.ts';
 import type { Shared } from './candidate-walk.ts';
 import { atMaxPrs, prCountOf } from './flow-cap.ts';
 import { flowChainOf } from './flow-chain.ts';
+import { ownerFieldsOf } from './owner-waits.ts';
 
 export const STALL_ROOTS = 10;
 export const STALL_REPEAT_MS = 1_800_000;
@@ -78,6 +79,7 @@ export function noteStall(ports: CandidatePorts, shared: Shared): void {
       openPrs: prCountOf(flow.load, flow.started),
       limit: flow.config.maxOpenPrs,
       ...told,
+      ...ownerFieldsOf(ports, { board, roots, now }),
     },
   });
 }

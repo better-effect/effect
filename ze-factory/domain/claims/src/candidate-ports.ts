@@ -8,6 +8,7 @@ import type { PendingPorts } from './recover.ts';
 import type { QueuedWait } from './candidate-queued.ts';
 import type { Refusal } from './candidate-refusals.ts';
 import type { DecideGapMemory } from './decide-gap.ts';
+import type { OwnerWaitsMemory } from './owner-waits.ts';
 import type { SlotPass } from './slot-pass.ts';
 import type { OwedNote } from './escalation.ts';
 
@@ -42,6 +43,7 @@ export interface CandidateMemory {
   readonly startLast: { at: number | undefined };
   readonly mainHead: MainHeadMemory;
   readonly stall: StallMemory;
+  readonly ownerWaits: OwnerWaitsMemory;
 }
 
 export interface CandidatePorts extends PendingPorts {
@@ -90,5 +92,6 @@ export function createCandidateMemory(): CandidateMemory {
     startLast: { at: undefined },
     mainHead: { at: 0, read: undefined },
     stall: { idleSince: undefined, said: undefined },
+    ownerWaits: { said: undefined },
   };
 }

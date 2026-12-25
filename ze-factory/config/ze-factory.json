@@ -65,7 +65,7 @@
     "minFreeGb": 40
   },
   "flow": { "maxOpenPrs": 15, "softOpenPrs": 10, "planBuffer": 10 },
-  "stall": { "afterMinutes": 10, "maxRuns": 2 },
+  "stall": { "afterMinutes": 10, "maxRuns": 2, "ownerWaits": 20 },
   "jobTasks": {
     "sweep": "ai-sdlc/tasks/run-a-sweep.md",
     "watch": "ai-sdlc/tasks/watch-the-team.md",

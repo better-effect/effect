@@ -64,6 +64,16 @@ export interface StallRow extends Span {
   readonly rootCount: number;
   readonly roots: readonly StallRoot[];
 }
+export interface OwnerRow {
+  readonly issue: number;
+  readonly hours: number;
+  readonly holds: number;
+}
+export interface OwnerList {
+  readonly at: number;
+  readonly count: number;
+  readonly rows: readonly OwnerRow[];
+}
 export interface LaneRow {
   readonly lane: string;
   readonly jobs: number;
@@ -104,6 +114,7 @@ export interface Activity {
   readonly runs: readonly RunRow[];
   readonly director: DirectorPart;
   readonly stalls: readonly StallRow[];
+  readonly owner: OwnerList | undefined;
   readonly health: Health;
   readonly anomalies: readonly Anomaly[];
 }

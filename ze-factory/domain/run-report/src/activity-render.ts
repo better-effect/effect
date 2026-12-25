@@ -1,4 +1,4 @@
-import type { Activity, Health, RunRow, StallRow } from './activity-types.ts';
+import type { Activity, Health, OwnerList, RunRow, StallRow } from './activity-types.ts';
 import { PARTS } from './run-split.ts';
 import type { Part } from './run-split.ts';
 import { sumOf } from './stats.ts';
@@ -114,6 +114,18 @@ function stallLines(stall: StallRow): readonly string[] {
   ];
 }
 
+function ownerLines(owner: OwnerList | undefined): readonly string[] {
+  if (owner === undefined || owner.count === 0) return [NONE];
+  const { at, count, rows } = owner;
+  return [
+    `${String(count)} open issues wait for the owner at ${clockText(at)}, ${String(rows.length)} shown:`,
+    ...rows.map(
+      ({ issue, hours, holds }) =>
+        `  #${String(issue)} opened ${String(hours)} h before, holds back ${String(holds)} issues with an open PR`,
+    ),
+  ];
+}
+
 function healthLines(health: Health): readonly string[] {
   return [
     `slot time with a model at work: ${shareText(health.slotUse)}`,
@@ -139,6 +151,9 @@ export function renderActivity(activity: Activity): readonly string[] {
     '',
     'Why idle',
     ...(activity.stalls.length === 0 ? [NONE] : activity.stalls.flatMap(stallLines)),
+    '',
+    'Waits for the owner',
+    ...ownerLines(activity.owner),
     '',
     'Health',
     ...healthLines(activity.health),
