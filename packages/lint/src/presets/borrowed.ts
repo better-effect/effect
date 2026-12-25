@@ -1,5 +1,6 @@
 import { STRICT_BOOLEAN_OPTIONS } from '../catalogue/strict-boolean.ts';
 import { NAMING_OPTIONS } from '../catalogue/rows/naming.ts';
+import { STRICT_TYPE_CHECKED_BORROWED } from '../catalogue/rows/strict-type-checked/table.ts';
 import type { Severity } from '../types.ts';
 
 /**
@@ -141,6 +142,7 @@ export const borrowed: Borrowed = Object.freeze({
       options: Object.freeze([]),
       note: 'A string handler given to `setTimeout`, `setInterval` or `new Function` is run as code: pass a function.',
     }),
+    ...STRICT_TYPE_CHECKED_BORROWED,
     Object.freeze({
       id: '@typescript-eslint/naming-convention',
       level: 'error',
