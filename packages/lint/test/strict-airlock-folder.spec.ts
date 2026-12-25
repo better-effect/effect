@@ -6,7 +6,7 @@ import { PLUGIN_PREFIX, configs, plugin, presets, renderOxlintPreset } from '../
 import type { FlatConfigEntry } from '../src/presets.ts';
 import { makeProjects, removeProjects } from './support/airlock-projects.ts';
 import type { ProjectName } from './support/airlock-projects.ts';
-import { oxlintJson } from './support/preset-rows.ts';
+import { oxlintJSON } from './support/preset-rows.ts';
 
 const RULE = `${PLUGIN_PREFIX}/airlock-at-edges`;
 const OUTSIDE = 'airlockOutsideEdge';
@@ -61,7 +61,7 @@ describe('airlock-at-edges in the user presets', () => {
   it('[SAF-02][regression] recommended and migrate-from-effect accept an inline airlock', () => {
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
       expect(Object.keys(presets[name]), name).not.toContain(RULE);
-      expect(Object.keys(oxlintJson(name).rules), name).not.toContain(RULE);
+      expect(Object.keys(oxlintJSON(name).rules), name).not.toContain(RULE);
       expect(idsAt('src/memo.ts', configs[name]), name).toStrictEqual([]);
     }
   });

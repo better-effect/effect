@@ -146,7 +146,7 @@ describe('[changed-lint-public] the public exports of an entry', () => {
   });
 
   it.each(['cache', 'core', 'lint', 'test', 'wire'])(
-    '[CLP-8] the package %s lists at least one public source file',
+    '[CLP-8] the package %s lists at least one public source file [regression]',
     (name) => {
       const files = Object.keys(publicExportsOf(REPOSITORY));
       expect(files.filter((file) => file.startsWith(`packages/${name}/src/`))).not.toEqual([]);
