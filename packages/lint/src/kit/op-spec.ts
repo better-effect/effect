@@ -14,6 +14,8 @@ import { accessOfParam, hasUseStrictDirective } from './core-ops.ts';
 import type { Edit } from './edits.ts';
 import { isImportedCallee, scopeOf } from './imports.ts';
 import { childOf, listOf } from './node-guards.ts';
+import { replacesMember } from './core-callee.ts';
+import type { OpContextAccess } from './core-ops.ts';
 
 const LOOSE_TYPES: ReadonlySet<string> = new Set([
   'TSUnionType',
@@ -190,6 +192,15 @@ function isUnassignedParameter(variable: Variable | undefined, fn: NodeRecord): 
   );
 }
 
+function isContextFail(
+  access: OpContextAccess,
+  variable: Variable | undefined,
+  fn: NodeRecord,
+): boolean {
+  if (variable === undefined || !isUnassignedParameter(variable, fn)) return false;
+  return access.kind === 'destructured' || !replacesMember(variable, 'fail');
+}
+
 export function reachesContextFail(
   context: Context,
   statement: NodeRecord,
@@ -199,7 +210,7 @@ export function reachesContextFail(
   if (isThisParameter(first) || isStrictWithoutParameters(fn)) return false;
   const existing = accessOfParam(first, 'fail');
   const variable = variableAt(scopeOf(context, statement), existing?.name ?? 'fail');
-  if (existing !== undefined) return isUnassignedParameter(variable, fn);
+  if (existing !== undefined) return isContextFail(existing, variable, fn);
   const found = definitionOf(variable);
   if (hasRestProperty(first)) return false;
   const captured = scopeOf(context, fn)?.through.some((use) => use.identifier.name === 'fail');

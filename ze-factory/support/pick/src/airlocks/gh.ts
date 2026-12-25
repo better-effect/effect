@@ -4,12 +4,13 @@ import { orElse } from '@better-effect/core';
 import { airlock, op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { classify, plainEnvironment, PickError } from '../gh-support.ts';
+import type { GhParts } from '../gh-access.ts';
 import type { GhFailure } from '../gh-support.ts';
 
-export interface GhOptions {
-  readonly token?: string;
+export interface GhOptions extends GhParts {
   readonly command?: string;
   readonly timeoutMs?: number;
+  readonly pageRows?: number;
 }
 
 export const GH_OUTPUT_LIMIT = 268_435_456;
@@ -17,7 +18,10 @@ export const GH_LIMIT_MS = 60_000;
 const execFileAsync = Object.freeze(promisify(execFile));
 
 export function ghCall(args: readonly string[], options: GhOptions = {}): Op<string, GhFailure> {
-  const { token = '', command = 'gh', timeoutMs = GH_LIMIT_MS } = options;
+  const { token = '', command = 'gh', timeoutMs = GH_LIMIT_MS, send, pageRows } = options;
+  if (send !== undefined) {
+    return send(args, { timeoutMs, ...(pageRows === undefined ? {} : { pageRows }) });
+  }
   return airlock<GhFailure>({
     classify: (thrown) => classify(args, thrown, timeoutMs),
     retryOnError: false,

@@ -11,7 +11,7 @@ import {
 } from '@better-effect/zf-testkit';
 import type { ExecRule, FakeFiles, FakePrompter } from '@better-effect/zf-testkit';
 import type { Command, GitExtras } from '@better-effect/zf-model';
-import type { GitPort } from '@better-effect/zf-ports';
+import type { GitPort, TrackerPort } from '@better-effect/zf-ports';
 import { contribute } from '../../src/cli.ts';
 import type { ContributeDeps, ContributeEnd, PriceSource } from '../../src/cli.ts';
 import { HARNESSES } from '../../src/harnesses.ts';
@@ -91,8 +91,10 @@ export function gateOf(over: {
 function readerOf(over: {
   readonly defaultBranch?: ContributeDeps['defaultBranch'];
   readonly useLogin?: ContributeDeps['useLogin'];
-}): Pick<ContributeDeps, 'defaultBranch' | 'useLogin'> {
+  readonly checkApp?: ContributeDeps['checkApp'];
+}): Pick<ContributeDeps, 'checkApp' | 'defaultBranch' | 'useLogin'> {
   return {
+    ...(over.checkApp === undefined ? {} : { checkApp: over.checkApp }),
     ...(over.defaultBranch === undefined ? {} : { defaultBranch: over.defaultBranch }),
     ...(over.useLogin === undefined ? {} : { useLogin: over.useLogin }),
   };
@@ -127,6 +129,7 @@ export async function started(
     readonly env?: Readonly<Record<string, string | undefined>>;
     readonly settings?: string;
     readonly git?: (base: World['git']) => GitPort;
+    readonly tracker?: (base: World['tracker']) => TrackerPort;
     readonly prices?: PriceSource;
     readonly gatePrograms?: ContributeDeps['gatePrograms'];
     readonly cwd?: string;
@@ -137,6 +140,7 @@ export async function started(
     readonly wake?: ContributeDeps['wake'];
     readonly defaultBranch?: ContributeDeps['defaultBranch'];
     readonly useLogin?: ContributeDeps['useLogin'];
+    readonly checkApp?: ContributeDeps['checkApp'];
   } = {},
 ): Promise<Started> {
   const asked = args.includes('--hc') || (over.env?.[HC_VARIABLE] ?? '') !== '';
@@ -172,7 +176,7 @@ export async function started(
     tracker: (repository, logins) => {
       repositories.push(repository);
       trusted.push(logins);
-      return w.tracker;
+      return over.tracker?.(w.tracker) ?? w.tracker;
     },
     prices: over.prices ?? TEST_PRICES,
     ...gateOf(over),

@@ -1,0 +1,89 @@
+import { describe, expect, it } from '@rstest/core';
+import { unreachable } from '@better-effect/core';
+import { run } from '@better-effect/kernel';
+import type { Answer, JobLine } from '@better-effect/zf-model';
+import { sampleConfig } from '@better-effect/zf-testkit';
+import type { FakeFiles } from '@better-effect/zf-testkit';
+import { JOB_KEY_OFF, JOB_NOT_OFFERED } from '../src/jobs-to-start.ts';
+import { CONFIG_FILE, filesOf, REPLIES, started, STUB_RUN } from './support/start-rig.ts';
+import type { Started } from './support/start-rig.ts';
+
+const TRIAGE: JobLine = {
+  job: 'triage',
+  harness: 'codex',
+  model: 'gpt-6-luna',
+  everyMinutes: 10,
+};
+
+function planOf(found: Started) {
+  if (found.result.kind !== 'ok') return unreachable(`expected an end, got ${found.result.kind}`);
+  const end = found.result.value;
+  return end.kind === 'go' ? end.plan : unreachable('expected go');
+}
+
+function leftOutOf(files: FakeFiles): readonly unknown[] {
+  return files.events
+    .map((text): unknown => JSON.parse(text))
+    .filter((each) => JSON.stringify(each).includes('"job-left-out"'));
+}
+
+async function savedWith(jobs: Answer['jobs'], fromAnswer = true): Promise<FakeFiles> {
+  const files = filesOf({
+    [CONFIG_FILE]: JSON.stringify({ ...sampleConfig(), jobs: { fromAnswer } }),
+  });
+  const first = await started(STUB_RUN, [...REPLIES, 'go'], { files });
+  await run(files.state.unlock());
+  await run(files.answers.write({ ...planOf(first).answer, jobs }));
+  return files;
+}
+
+describe('saved jobs at a start: unit tests generated from this BDD description: Given an answer.json that names a job and a start with no --jobs flag, When the runner starts fresh or again under the supervisor, Then the plan names the job, and a job that does not start gives one line and one event with the reason, and a dry run writes no event', () => {
+  it('[AD-SVJ-01] a restart and a fresh start with only --config plan the saved triage and ask nothing about it (valid)', async () => {
+    for (const restart of [1, 0]) {
+      const files = await savedWith([TRIAGE]);
+      const found = await started(STUB_RUN, restart === 0 ? ['go'] : [], { files, restart });
+      expect(planOf(found).flags.jobs).toStrictEqual([]);
+      expect(planOf(found).jobs).toStrictEqual(['triage']);
+      expect(found.prompter.asked.some((text) => text.includes('triage'))).toBe(false);
+      expect(found.prompter.said.some((text) => text.startsWith('Job triage  codex'))).toBe(true);
+      expect(leftOutOf(files)).toStrictEqual([]);
+    }
+  });
+
+  it('[AD-SVJ-02] with jobs.fromAnswer off the saved job does not start, and one event says why (invalid)', async () => {
+    const files = await savedWith([TRIAGE], false);
+    const found = await started(STUB_RUN, [], { files, restart: 1 });
+    expect(planOf(found).jobs).toStrictEqual([]);
+    expect(leftOutOf(files)).toMatchObject([{ detail: { job: 'triage', reason: JOB_KEY_OFF } }]);
+    expect(found.prompter.said).toContain(
+      `contribute: the triage job of answer.json is not started: ${JOB_KEY_OFF}`,
+    );
+  });
+
+  it('[AD-SVJ-03] a saved job whose model is gone is left out at a fresh start with one event and no question (invalid)', async () => {
+    const files = await savedWith([{ ...TRIAGE, model: 'gone' }]);
+    const found = await started([...STUB_RUN, '--allow-unpriced'], ['go'], { files });
+    expect(planOf(found).jobs).toStrictEqual([]);
+    expect(leftOutOf(files)).toMatchObject([
+      { detail: { job: 'triage', reason: JOB_NOT_OFFERED } },
+    ]);
+  });
+
+  it('[AD-SVJ-04] a dry run says that the job is left out and writes no event, and an answer with no job plans none (exceptional)', async () => {
+    const files = await savedWith([TRIAGE], false);
+    const dry = await started([...STUB_RUN, '--dry-run'], [], { files });
+    expect(planOf(dry).jobs).toStrictEqual([]);
+    expect(dry.prompter.said.some((text) => text.includes(JOB_KEY_OFF))).toBe(true);
+    expect(leftOutOf(files)).toStrictEqual([]);
+    const none = await savedWith([]);
+    expect(planOf(await started(STUB_RUN, ['go'], { files: none })).jobs).toStrictEqual([]);
+  });
+
+  it('[AD-SVJ-05] a flagged job at a restart whose model is gone gives one event and not two (exceptional)', async () => {
+    const files = await savedWith([{ ...TRIAGE, model: 'gone' }]);
+    const args = [...STUB_RUN, '--allow-unpriced', '--jobs', 'triage'];
+    const found = await started(args, [], { files, restart: 1 });
+    expect(planOf(found).jobs).toStrictEqual([]);
+    expect(leftOutOf(files)).toHaveLength(1);
+  });
+});

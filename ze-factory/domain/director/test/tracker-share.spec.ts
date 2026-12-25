@@ -256,3 +256,31 @@ describe('the priority of the held view: unit tests generated from this BDD desc
     expect('ciRuns' in shareTracker(fake, options).port).toBe(false);
   });
 });
+
+describe('the urgent view: unit tests generated from this BDD description: Given a tracker with a first view, When the finish of a run reads and writes through the urgent port, Then every call uses the first view, the shared answers are the same shelves as those of the plain port, and a tracker with no first view gives the plain methods', () => {
+  it('[TSHU-01] a read of the urgent port uses the first view and fills the common share (valid)', async () => {
+    const plain = rigOf();
+    const first = rigOf();
+    const share = shareTracker(
+      { ...plain.fake, first: first.fake },
+      { now: () => START, shareMs: SHARE_MS },
+    );
+    await value(share.urgent.issue(12));
+    await value(sharedOf(share.port).issue(12));
+    expect([first.count('issue'), plain.count('issue')]).toStrictEqual([1, 0]);
+  });
+
+  it('[TSHU-02] a write through the urgent port drops the shared answer (invalid)', async () => {
+    const rig = rigOf();
+    await value(sharedOf(rig.share.port).issue(12));
+    await value(rig.share.urgent.addLabel(12, 'stage:code'));
+    await value(sharedOf(rig.share.port).issue(12));
+    expect(rig.count('issue')).toBe(2);
+  });
+
+  it('[TSHU-03] a tracker with no first view serves the urgent port itself (exceptional)', async () => {
+    const rig = rigOf();
+    await value(rig.share.urgent.comments(12));
+    expect(rig.count('comments')).toBe(1);
+  });
+});

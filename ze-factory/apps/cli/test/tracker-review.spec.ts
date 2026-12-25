@@ -127,7 +127,7 @@ describe('tracker review reads: unit tests generated from this BDD description: 
   const questionRules = (queue: string, titles: string, comments: string): readonly StubRule[] => [
     { match: ['issue', 'view', '730'], stdout: queue },
     { match: ['issue', 'list'], stdout: titles },
-    { match: ['api', '--paginate'], stdout: comments },
+    { match: ['api'], stdout: comments },
   ];
 
   it('[TRV-08] the newest question number is the highest Q number of the queue, the decision titles and the question comments (valid)', async () => {
@@ -142,7 +142,7 @@ describe('tracker review reads: unit tests generated from this BDD description: 
     expect(gh.calls().map((call) => call.slice(0, 3))).toStrictEqual([
       ['issue', 'view', '730'],
       ['issue', 'list', '-R'],
-      ['api', '--paginate', expect.stringMatching(/^repos\/octo\/repo\/issues\/comments\?since=/u)],
+      ['api', expect.stringMatching(/^repos\/octo\/repo\/issues\/comments\?since=/u), '--jq'],
     ]);
   });
 
@@ -165,7 +165,7 @@ describe('tracker review reads: unit tests generated from this BDD description: 
     const comments = stubbed([
       { match: ['issue', 'view'], stdout: 'Q3\n' },
       { match: ['issue', 'list'], stdout: 'Q4\n' },
-      { match: ['api', '--paginate'], stderr: 'HTTP 502: Bad Gateway', exit: 1 },
+      { match: ['api'], stderr: 'HTTP 502: Bad Gateway', exit: 1 },
     ]);
     expect(failureOf(await portOn(comments.command).newestQuestion(730)({})).class).toBe('outage');
   });
