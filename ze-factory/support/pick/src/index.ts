@@ -137,6 +137,7 @@ export type {
   Issue,
   Pick,
   PickTrace,
+  Progress,
   PullRequest,
   Sources,
   Worker,

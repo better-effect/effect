@@ -31,6 +31,7 @@ import type {
   WiringContext,
 } from './loop-context.ts';
 import { refreshCore } from './loop-core.ts';
+import { leanDeps } from './lean-pnpm.ts';
 import { keepCurrent } from './loop-current.ts';
 import { cleanAtStartOf } from './loop-heal.ts';
 import { launchAhead } from './loop-ahead.ts';
@@ -119,7 +120,8 @@ function begin(
     const cell = given.cell ?? stateCell(given.files.state, first, { keepOnFailure: true });
     if (given.cell === undefined) await task.use(given.files.state.write(first));
     else await task.use(cell.update(() => first));
-    const deps: LoopDeps = { ...given, log: runLog(given.log, cell) };
+    const logged: LoopDeps = { ...given, log: runLog(given.log, cell) };
+    const deps = leanDeps(plan.config.leanPnpm === true, logged);
     const core = deps.core(plan.core);
     const budget = plan.config.ghBudget ?? DEFAULT_GH_BUDGET;
     const share = shareTracker(deps.tracker(plan.repository, plan.config.trustedLogins, budget), {
