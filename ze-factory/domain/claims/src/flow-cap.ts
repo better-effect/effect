@@ -15,6 +15,7 @@ export interface FlowLoad {
   readonly openPrs: number;
   readonly redClaims: ReadonlySet<number>;
   readonly approvedPlans: number;
+  readonly unblockers: ReadonlySet<number>;
 }
 
 export type FlowCheck =
@@ -39,6 +40,9 @@ export function flowLoadOf(board: Board): FlowLoad {
       (issue) =>
         !claimed.includes(issue) && !issue.labels.some((label) => NOT_COUNTED.includes(label)),
     ).length,
+    unblockers: new Set(
+      board.issues.filter((issue) => issue.blocking > 0).map((issue) => issue.number),
+    ),
   };
 }
 
@@ -69,7 +73,7 @@ export function flowCheck(
   started: ReadonlySet<number>,
   flow: FlowConfig = DEFAULT_FLOW,
 ): FlowCheck {
-  if (!isNewWork(line)) return FREE;
+  if (!isNewWork(line) || load.unblockers.has(line.number)) return FREE;
   const count = countOf(load, started);
   if (atMaxPrs(load, started, flow)) {
     const why = `open PRs ${String(count)}, the limit is ${String(flow.maxOpenPrs)}`;
