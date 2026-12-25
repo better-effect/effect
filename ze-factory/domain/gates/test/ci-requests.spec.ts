@@ -156,6 +156,9 @@ describe('the CI executor of session requests: unit tests generated from this BD
     expect(await whyOf({ changed: 'a.ts\n.github/actions/setup/action.yml' })).toBe(
       'the tree changes a file under .github/',
     );
+    expect(await whyOf({ changed: String.raw`".github/workflows/a\"b.yml"` })).toBe(
+      'the tree changes a file under .github/',
+    );
     expect(await whyOf({ holdsWorkflow: false })).toBe(`the commit holds no ${CONFIG.workflow}`);
     expect(
       await whyOf({

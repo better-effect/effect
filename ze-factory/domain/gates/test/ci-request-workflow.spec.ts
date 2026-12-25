@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import { DEFAULT_REQUEST_EXECUTOR, REQUEST_BRANCH_PREFIX } from '@better-effect/zf-model';
 import type { RemoteUnit } from '@better-effect/zf-ports';
 import { requestMessageOf, requestRunsOf } from '../src/ci-request-log.ts';
+import { GATE_STEP_PREFIX } from '../src/ci-trust.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
 const TEXT = readFileSync(path.join(ROOT, DEFAULT_REQUEST_EXECUTOR.workflow), 'utf8');
@@ -70,7 +71,7 @@ function ranOn(units: readonly RemoteUnit[], website = false): string {
   return done.stdout;
 }
 
-describe('the workflow of the session tests: unit tests generated from this BDD description: Given the workflow file that the executor of session requests starts, When its script runs the lines of a commit message, Then the log gives the exit code and the output of each spec and target (RTW-01), a test that prints a mark after a carriage return changes nothing (RTW-02), a missing spec, a late target and a failed sync are named (RTW-03); When its text is read, Then the token only reads, there is no secret, no write of a cache and one trigger (RTW-04), and a newer push cancels the older run, which has a time limit (RTW-05)', () => {
+describe('the workflow of the session tests: unit tests generated from this BDD description: Given the workflow file that the executor of session requests starts, When its script runs the lines of a commit message, Then the log gives the exit code and the output of each spec and target (RTW-01), a test that prints a mark after a carriage return changes nothing (RTW-02), a missing spec, a late target and a failed sync are named (RTW-03); When its text is read, Then the token only reads, there is no secret, no write of a cache, one trigger and no step with the name of a gate (RTW-04), and a newer push cancels the older run, which has a time limit (RTW-05)', () => {
   it(
     '[RTW-01] each spec runs in the folder of its project and each target from the root (valid)',
     () => {
@@ -130,6 +131,12 @@ describe('the workflow of the session tests: unit tests generated from this BDD 
     expect(TEXT).not.toMatch(/: write|secrets\.|pull_request|workflow_dispatch|actions\/cache@/u);
     expect(TEXT).toContain(`  push:\n    branches: ['${REQUEST_BRANCH_PREFIX}**']\n`);
     expect(TEXT).toContain('persist-credentials: false');
+    expect(TEXT).toContain('package-manager-cache: false');
+    expect(/^on:\n(?: .*\n)+/mu.exec(TEXT)?.[0]).toBe(
+      `on:\n  push:\n    branches: ['${REQUEST_BRANCH_PREFIX}**']\n`,
+    );
+    expect(TEXT.match(/^ *permissions:/gmu)).toHaveLength(1);
+    expect(TEXT).not.toContain(GATE_STEP_PREFIX);
   });
 
   it('[RTW-05] a newer push of the branch cancels the older run, and the job has a time limit (valid)', () => {
