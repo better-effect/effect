@@ -40,8 +40,8 @@ function calleeText(node: ts.Expression, source: ts.SourceFile): string {
 }
 
 function isExported(node: ts.Node): boolean {
-  let current: ts.Node | undefined = node;
-  while (current !== undefined && !ts.isSourceFile(current)) {
+  let current: ts.Node = node;
+  while (!ts.isSourceFile(current)) {
     if (
       ts.canHaveModifiers(current) &&
       ts

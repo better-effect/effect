@@ -81,7 +81,7 @@ function parse(file: string, text: string): RecordOfFile | undefined {
   const visit = (node: ts.Node) => {
     if (ts.isCallExpression(node)) {
       const name = chain(node.expression);
-      if (name !== undefined && name.startsWith(`${specifier.name.text}.`)) {
+      if (name?.startsWith(`${specifier.name.text}.`) === true) {
         calls.push({
           line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
           callee: name,
