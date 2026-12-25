@@ -1240,7 +1240,9 @@ Ops have names in traces (QG-02). Severity: error. Fix: name it where it is defi
 
 ### rule-no-ambient-clock
 
-Time and randomness come from the op context (G2). Severity: warn. Fix: Replace the ambient call with `now()` for the time, `await sleep(ms)` for a wait and `random()` for a random number, all from the op context.
+Time and randomness come from the op context, and IDs from the `ids` dep (G2). Severity: warn. Fix: Replace the ambient call with `now()` for the time, `await sleep(ms)` for a wait and `random()` for a random number, all from the op context.
+
+For crypto IDs and random bytes, declare `deps: { ids: IdSource }` on the op. Wire `cryptoIds` in the app and pass `fakeIds({ seed: 1 })` in tests.
 
 ### rule-no-ambient-deps
 
