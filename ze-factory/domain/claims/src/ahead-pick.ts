@@ -106,6 +106,8 @@ function picksOf(
           undefined,
           undefined,
           heldLimitsOf(wipOf(ports.limitsText)),
+          undefined,
+          ports.flow?.startedFirst,
         ),
       ),
     );
