@@ -4,11 +4,11 @@ import type { SourceCode } from '@oxlint/plugins';
 import {
   asNode,
   asRecord,
-  childNodes,
   isHostNode,
   isRecord,
   nodesOf,
   parentOf,
+  pushChildNodes,
   rangeOf,
 } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
@@ -104,7 +104,7 @@ function returnsValue(nodes: readonly NodeRecord[]): boolean {
     const current = stack.pop();
     if (current === undefined) break;
     if (current['type'] === 'ReturnStatement' && current['argument'] !== null) return true;
-    if (!isFunctionNode(current)) stack.push(...childNodes(current));
+    if (!isFunctionNode(current)) pushChildNodes(stack, current);
   }
   return false;
 }

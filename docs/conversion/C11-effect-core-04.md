@@ -571,7 +571,7 @@ Package fate: see package summary
 | `withSpan` | const | `package` | `batch((ids, signal) => run(traced("users.batch", loadUsers(ids)), deps, { signal }))` | `@better-effect/opentelemetry`; set `span.setAttribute("batch.size", ids.length)` in the loader |
 | `asCache` | const | `package` | `const getUser = memo(batch(loadUsers), { key: (id: string) => id, ttl: () => 60_000, capacity: 1_000 })` | `@better-effect/cache` `memo` around the batched function |
 | `withCache` | const | `package` | `memo(batch(loadUsers), { key: (id: string) => id, ttl: () => Infinity, capacity: 1_000 })` |  |
-| `persisted` | const | `open` | Q-C11-03: does `memo` take a `store` port for a persistent backing? Today: read-through by hand in the loader: `const hit = await deps.kv.get(id); if (hit) return ok(JSON.parse(hit))` | Persistence layer undecided |
+| `persisted` | const | `open` | Q-C11-03: does `memo` take a `store` port for a persistent backing? Today: read-through by hand in the loader: `const hit = await deps.store.get(id); if (hit) return ok(JSON.parse(hit))` | Persistence layer undecided |
 
 ## You already have this
 

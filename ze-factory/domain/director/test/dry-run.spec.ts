@@ -78,6 +78,23 @@ describe('dry-run: unit tests generated from this BDD description: Given a board
     expect(text).toContain('mbp-worker-2 has nothing to take');
   });
 
+  it('[ADDR-21] with flow.startedFirst a stopped P3 plan is named before a fresh P1 plan, and without the key after it (valid, invalid)', async () => {
+    const rig = candidateRig({
+      issues: [
+        redIssue(7, ['stage:plan', 'priority:P1']),
+        redIssue(8, ['stage:plan', 'priority:P3']),
+      ],
+      numbers: [7, 8],
+      comments: { 8: [comment(1, '2026-12-17T09:00:00Z', 'RELEASED stage=plan reason=stopped')] },
+    });
+    const flow = { maxOpenPrs: 0, softOpenPrs: 0, planBuffer: 0 };
+    const on = sampleConfig({ flow: { ...flow, startedFirst: true } });
+    const started = await dry(rig.ports.source, { config: on });
+    expect(started.end?.lines.join('\n')).toContain('would take #8 (plan)');
+    const old = await dry(rig.ports.source, { config: sampleConfig({ flow }) });
+    expect(old.end?.lines.join('\n')).toContain('would take #7 (plan)');
+  });
+
   it('[ADDR-03] a board with no item says that the slot has nothing to take', async () => {
     const rig = candidateRig({ issues: [], numbers: [] });
     const { end } = await dry(rig.ports.source);

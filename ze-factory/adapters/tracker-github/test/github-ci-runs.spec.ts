@@ -33,7 +33,38 @@ function portOf(stdout: string) {
   return { port, seen };
 }
 
-describe('github ci runs: unit tests generated from this BDD description: Given the workflow runs of a commit on GitHub, When the runs and the jobs are read, Then each row keeps the sha, the workflow, the branch, the repository and the state of each step (GCR-01, GCR-02), a row with a missing field makes the read fail (GCR-03), a job that waits has no steps (GCR-04), the log of a job loses the job name, the time and the colors (GCR-05), and the reads of the tracker wait when the budget is low (GCR-06)', () => {
+const NOW = 1_800_000_000_000;
+const CLOCK = { now: () => NOW, sleep: async (): Promise<void> => Promise.resolve() };
+
+function lowPort(remaining: number) {
+  const count = { calls: 0 };
+  const port = trackerPort({
+    repository: REPOSITORY,
+    trustedLogins: [],
+    command: ['gh'],
+    remoteRefs: () => async () => Promise.resolve(ok([])),
+    bodyFolder: '/bodies',
+    now: () => NOW,
+    budget: { cacheEntries: 5, reservePercent: 15 },
+    exec: () => {
+      count.calls += 1;
+      const head = [
+        'HTTP/2.0 200 OK',
+        'x-ratelimit-limit: 5000',
+        `x-ratelimit-remaining: ${String(remaining)}`,
+        `x-ratelimit-reset: ${String(NOW / 1000 + 600)}`,
+        'x-ratelimit-resource: core',
+      ];
+      const stdout = `${head.join('\n')}\n\n`;
+      return async () => Promise.resolve(ok({ code: 0, stdout, stderr: '' }));
+    },
+  });
+  const { ciRuns } = port;
+  if (ciRuns === undefined) expect.unreachable('the tracker port reads no CI run');
+  return { ciRuns, count };
+}
+
+describe('github ci runs: unit tests generated from this BDD description: Given the workflow runs of a commit on GitHub, When the runs and the jobs are read, Then each row keeps the sha, the workflow, the branch, the repository and the state of each step (GCR-01, GCR-02), a row with a missing field makes the read fail (GCR-03), a job that waits has no steps (GCR-04), the log of a job loses the job name, the time and the colors (GCR-05), and the reads of the tracker wait when the budget is low (GCR-06), and the must reads of the same port go on until the last part of the budget (GCR-07)', () => {
   it('[GCR-01] the runs of a commit are read with its sha (valid)', async () => {
     const { port, seen } = portOf(`${JSON.stringify(RUN)}\n`);
     expect(await run(port.runsOf(SHA))).toMatchObject({
@@ -97,39 +128,33 @@ describe('github ci runs: unit tests generated from this BDD description: Given 
   });
 
   it('[GCR-06] the reads are of low value, so they are refused with no call while the budget is low (exceptional)', async () => {
-    let calls = 0;
-    const port = trackerPort({
-      repository: REPOSITORY,
-      trustedLogins: [],
-      command: ['gh'],
-      remoteRefs: () => async () => Promise.resolve(ok([])),
-      bodyFolder: '/bodies',
-      now: () => 1_800_000_000_000,
-      budget: { cacheEntries: 5, reservePercent: 15 },
-      exec: () => {
-        calls += 1;
-        const head = [
-          'HTTP/2.0 200 OK',
-          'x-ratelimit-limit: 5000',
-          'x-ratelimit-remaining: 10',
-          `x-ratelimit-reset: ${String(1_800_000_600)}`,
-          'x-ratelimit-resource: core',
-        ];
-        const stdout = `${head.join('\n')}\n\n`;
-        return async () => Promise.resolve(ok({ code: 0, stdout, stderr: '' }));
-      },
-    });
-    const { ciRuns } = port;
-    if (ciRuns === undefined) expect.unreachable('the tracker port reads no CI run');
-    const runs = () => ciRuns.runsOf(SHA);
-    const clock = {
-      now: () => 1_800_000_000_000,
-      sleep: async (): Promise<void> => Promise.resolve(),
-    };
-    await run(runs(), {}, { clock });
-    expect(calls).toBe(1);
-    const second = await run(runs(), {}, { clock });
+    const { ciRuns, count } = lowPort(10);
+    await run(ciRuns.runsOf(SHA), {}, { clock: CLOCK });
+    expect(count.calls).toBe(1);
+    const second = await run(ciRuns.runsOf(SHA), {}, { clock: CLOCK });
     expect(second).toMatchObject({ kind: 'failure', error: { refused: 'budget-low' } });
-    expect(calls).toBe(1);
+    expect(count.calls).toBe(1);
+  });
+
+  it('[GCR-07] a must read goes on under the reserve, and it too is refused in the last part of the budget (valid, exceptional)', async () => {
+    const slow = lowPort(600);
+    await run(slow.ciRuns.runsOf(SHA), {}, { clock: CLOCK });
+    expect(await run(slow.ciRuns.runsOf(SHA), {}, { clock: CLOCK })).toMatchObject({
+      kind: 'failure',
+      error: { refused: 'budget-low' },
+    });
+    const { must } = slow.ciRuns;
+    if (must === undefined) expect.unreachable('the port has no must reads');
+    expect((await run(must.runsOf(SHA), {}, { clock: CLOCK })).kind).toBe('ok');
+    expect(slow.count.calls).toBe(2);
+    const last = lowPort(10);
+    await run(last.ciRuns.runsOf(SHA), {}, { clock: CLOCK });
+    expect(
+      await run(last.ciRuns.must?.runsOf(SHA) ?? last.ciRuns.runsOf(SHA), {}, { clock: CLOCK }),
+    ).toMatchObject({
+      kind: 'failure',
+      error: { refused: 'budget-low' },
+    });
+    expect(last.count.calls).toBe(1);
   });
 });
