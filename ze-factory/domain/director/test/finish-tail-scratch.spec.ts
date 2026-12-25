@@ -13,23 +13,31 @@ import { finishBench, prepareFiles, WORKTREE } from '../src/testkit/finish-bench
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
 
 const SCRATCH = `${SAMPLE_MAIN_CLONE}/.worktrees/scratch/${SAMPLE_RUN.replaceAll('/', '-')}/red-3562-scratch`;
+const POOL_MARK = 'octo/mbp/pool@20261218T095000Z';
+const POOL_ROOM = `${SAMPLE_MAIN_CLONE}/.worktrees/scratch/pool/room-20261218T095000Z`;
 const LIST_FILE = `${SAMPLE_RUN_DIR}/scratch-worktrees.jsonl`;
 
 async function finished(
   patchOf: (bench: FinishBench) => Partial<FinishDeps> = () => ({}),
   git: Partial<NonNullable<FinishSeed['git']>> = {},
+  listed: readonly string[] = [SCRATCH],
 ): Promise<FinishBench> {
   const seed: FinishSeed = {
     state: 'plan',
     effects: [],
     result: { outcome: 'completed', releaseReason: 'done' },
-    texts: { [LIST_FILE]: `${JSON.stringify({ path: SCRATCH, ref: 'issue-branch' })}\n` },
+    texts: {
+      [LIST_FILE]: listed
+        .map((path) => `${JSON.stringify({ path, ref: 'issue-branch' })}\n`)
+        .join(''),
+    },
     git: {
       worktrees: [
         { path: WORKTREE, head: 'a'.repeat(40), branch: 'issue-3562' },
         { path: SCRATCH, head: 'b'.repeat(40), branch: undefined },
+        { path: POOL_ROOM, head: 'b'.repeat(40), branch: undefined },
       ],
-      marks: { [WORKTREE]: SAMPLE_RUN, [SCRATCH]: SAMPLE_RUN },
+      marks: { [WORKTREE]: SAMPLE_RUN, [SCRATCH]: SAMPLE_RUN, [POOL_ROOM]: POOL_MARK },
       ...git,
     },
   };
@@ -59,7 +67,7 @@ function traceOf(bench: FinishBench): string {
   return bodies.filter((body) => body.startsWith('TRACE')).join('\n');
 }
 
-describe('scratch worktrees in the tail: unit tests generated from this BDD description: Given a run with its own worktree and one scratch worktree and the detached tail, When finishTail.scratches is on, Then the slot is free with only the own worktree removed and the tail removes the scratch (FTS-01), a scratch that the tail keeps is named in the trace (FTS-02), with the key off or no tail the scratch goes inside the slot (FTS-03), and a tail that cannot be written removes the scratch in the slot before the trace (FTS-04)', () => {
+describe('scratch worktrees in the tail: unit tests generated from this BDD description: Given a run with its own worktree and one scratch worktree and the detached tail, When finishTail.scratches is on, Then the slot is free with only the own worktree removed and the tail removes the scratch (FTS-01), a scratch that the tail keeps is named in the trace (FTS-02), with the key off or no tail the scratch goes inside the slot (FTS-03), and a tail that cannot be written removes the scratch in the slot before the trace (FTS-04), and no room of the pool goes (FTS-05)', () => {
   it('[FTS-01] the slot is free before the scratch is removed, and the tail removes it and gives its time (valid)', async () => {
     const bench = await finished();
     expect(bench.cell.get().slots[0]).toMatchObject({ run: null, phase: 'free' });
@@ -97,5 +105,13 @@ describe('scratch worktrees in the tail: unit tests generated from this BDD desc
     expect(removals(bench)).toStrictEqual([WORKTREE, SCRATCH]);
     expect(bench.later.some((entry) => entry.key.startsWith('tail:'))).toBe(false);
     expect(traceOf(bench).match(/^TRACE/gmu)).toHaveLength(1);
+  });
+
+  it('[FTS-05] a room of the pool stays, also when the list of the run names its path (invalid)', async () => {
+    for (const patch of [undefined, () => ({ lateScratches: false })]) {
+      const bench = await finished(patch, {}, [SCRATCH, POOL_ROOM]);
+      await tailRun(bench);
+      expect(removals(bench)).toStrictEqual([WORKTREE, SCRATCH]);
+    }
   });
 });

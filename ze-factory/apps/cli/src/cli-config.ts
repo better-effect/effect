@@ -36,6 +36,7 @@ import type {
 import { namesIn } from './cli-config-names.ts';
 import { localGatesOf } from './cli-config-gates.ts';
 import { followWindowIn } from './cli-config-follow.ts';
+import { prepareWidthIn } from './cli-config-prepare-width.ts';
 import { intakeConfigOf } from './cli-config-intake.ts';
 import { warmStartIn } from './cli-config-warm.ts';
 import { profilesIn } from './cli-config-profiles.ts';
@@ -48,6 +49,7 @@ import { finishTailIn } from './cli-config-tail.ts';
 import { gateReuseIn } from './cli-config-gate-reuse.ts';
 import { generatorsIn } from './cli-config-generators.ts';
 import { prepareAheadIn } from './cli-config-ahead.ts';
+import { roomPoolIn } from './cli-config-pool.ts';
 import { startChecksIn } from './cli-config-start-checks.ts';
 import { flowIn } from './cli-config-flow.ts';
 import { orderSpeedIn } from './cli-config-order-speed.ts';
@@ -114,6 +116,7 @@ function heavyQueueOf(root: unknown, problems: string[]): HeavyQueueConfig {
     loadLimit: loadLimit ?? fallback.loadLimit,
     staggerSeconds: stagger ?? fallback.staggerSeconds,
     ...followWindowIn(found, problems),
+    ...prepareWidthIn(found, problems),
   };
 }
 
@@ -262,6 +265,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...detachedJobsIn(root, problems),
     intake: intakeConfigOf(root, problems),
     ...prepareAheadIn(root, problems),
+    ...roomPoolIn(root, problems),
     ...startChecksIn(root, problems),
     ...orderSpeedIn(root, problems),
     ...flowIn(root, problems),

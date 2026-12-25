@@ -104,6 +104,7 @@ export interface GitPort {
   removePaths: (cwd: string, paths: readonly string[]) => Op<void, GitError>;
   head: (cwd: string) => Op<string, GitError>;
   checkoutDetached: (cwd: string, sha: string) => Op<void, GitError>;
+  checkoutBranch: (cwd: string, branch: string, base?: string) => Op<void, GitError>;
   standOn: (ref: string) => Op<string, GitError>;
   revParse: (ref: string, cwd?: string) => Op<string | undefined, GitError>;
   mergeBase: (cwd: string, ref: string) => Op<string | undefined, GitError>;

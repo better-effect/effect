@@ -62,6 +62,13 @@ export {
   DEFAULT_PREPARE_AHEAD,
 } from './prepare-ahead-config.ts';
 export type { AheadState, PrepareAheadConfig } from './prepare-ahead-config.ts';
+export {
+  DEFAULT_ROOM_POOL,
+  POOL_AGE_MIN,
+  POOL_DISK_MIN,
+  POOL_EVERY_MIN,
+} from './room-pool-config.ts';
+export type { RoomPoolConfig } from './room-pool-config.ts';
 export type {
   BaseFollowConfig,
   SelfUpdateStop,
@@ -425,7 +432,7 @@ export {
 export { opMeter, timedBy } from './op-times.ts';
 export type { OpMeter } from './op-times.ts';
 export { attemptGit, serialLock } from './serial-lock.ts';
-export type { SerialLock } from './serial-lock.ts';
+export type { Attempt, SerialLock } from './serial-lock.ts';
 export { sameSha } from './sha.ts';
 export { SKIP_CODES, isSkipCode, skipOf } from './skip-code.ts';
 export type { Skip, SkipCode } from './skip-code.ts';

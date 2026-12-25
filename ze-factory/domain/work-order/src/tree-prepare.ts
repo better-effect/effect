@@ -3,13 +3,14 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { ItemSnapshot, StateError } from '@better-effect/zf-model';
 import { makeWorktree, prepareWorktree, worktreePlan } from '@better-effect/zf-worktrees';
-import type { WorktreeFacts } from '@better-effect/zf-worktrees';
+import type { PoolNote, WorktreeFacts } from '@better-effect/zf-worktrees';
 import type { Claimed } from '@better-effect/zf-claims';
 import type { InputFile } from './inputs.ts';
 import type { PrepareContext } from './order-build.ts';
 import { branchChangesOf } from './prepare-fault.ts';
 import { failed } from './prepared.ts';
 import type { Prepared } from './prepared.ts';
+import { readyStepsOf } from './room-steps.ts';
 import { factsOf, madeTreeOf } from './tree-facts.ts';
 import type { MadeTree } from './tree-facts.ts';
 
@@ -31,6 +32,7 @@ interface MadeInput {
   readonly note: string | undefined;
   readonly resumed: string | undefined;
   readonly skip: boolean;
+  readonly room?: PoolNote | undefined;
 }
 
 function preparedTree(
@@ -57,6 +59,7 @@ function preparedTree(
         signal: context.signal,
         times: context.prepare,
         changed,
+        skip: await ctx.use(readyStepsOf(context, { room: input.room, head: worktree.baseSha })),
       }),
     );
     if (prepared.kind === 'stopped') {
@@ -116,6 +119,7 @@ function madeAndPrepared(
         instance: context.instance,
         scratch: false,
         holdHead,
+        takeRoom: context.takeRoom,
         record: (worktree) => context.record({ worktree }),
       }),
     );
@@ -124,7 +128,8 @@ function madeAndPrepared(
     }
     const worktree = made.kind === 'made' ? madeTreeOf(context, claimed, made) : undefined;
     const { note, resumed } = made.kind === 'made' ? made : { note: undefined, resumed: undefined };
-    return ctx.use(preparedTree(context, claimed, { worktree, note, resumed, skip: false }));
+    const room = made.kind === 'made' ? made.room : undefined;
+    return ctx.use(preparedTree(context, claimed, { worktree, note, resumed, skip: false, room }));
   });
 }
 

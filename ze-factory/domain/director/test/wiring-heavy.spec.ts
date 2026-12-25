@@ -382,6 +382,23 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
       holders.map((holder) => [holder.pid, holder.home, holder.slot, holder.issue]),
     ).toStrictEqual([[base.deps.host.pid, '/runner-home', 'one', 5]]);
   });
+  it('[ADWH-15] a prepareWidth above 0 asks the caller for prepare lanes of that width, and a width of 0 or no key asks for none (valid, invalid)', () => {
+    const base = testDeps();
+    const groupsOf = (patch: { readonly prepareWidth?: number }): readonly string[] => {
+      const asked: string[] = [];
+      const lanes = (width: number, group: LaneGroup): HeavyLanes => {
+        asked.push(`${group} ${String(width)}`);
+        return memoryLanes(width);
+      };
+      const heavy = { ...base.plan.config.heavyQueue, width: 2, shortWidth: 4, ...patch };
+      heavyQueueOf({ ...base.plan.config, heavyQueue: heavy }, { ...base.deps, lanes });
+      return asked;
+    };
+    expect(groupsOf({ prepareWidth: 3 })).toStrictEqual(['long 2', 'short 4', 'prepare 3']);
+    expect(groupsOf({ prepareWidth: 0 })).toStrictEqual(['long 2', 'short 4']);
+    expect(groupsOf({})).toStrictEqual(['long 2', 'short 4']);
+  });
+
   it('[ADWH-09] the queue of the loop gives the gates of the config list their own lane group: a prepare job and a short gate start beside a running preflight at once (valid)', async () => {
     const base = testDeps();
     const config = {

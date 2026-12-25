@@ -30,7 +30,7 @@ function open(shape: Shape, optional: readonly string[] = []): JSONValue {
 
 export function eventDetails(): Readonly<Record<string, JSONValue>> {
   const job = { job: text(), label: text() };
-  const group = choice(['long', 'short']);
+  const group = choice(['long', 'short', 'prepare']);
   return {
     'heavy-queued': open({ ...job, kind: text(), group, issue: whole(), ahead: whole() }),
     'heavy-held': open({ ...job, why: text(), load: NUMBER }),

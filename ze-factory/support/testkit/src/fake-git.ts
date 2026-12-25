@@ -297,6 +297,19 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         );
         return done;
       }),
+    checkoutBranch: (cwd, branch, base) =>
+      inv('checkoutBranch', base === undefined ? [cwd, branch] : [cwd, branch, base], () => {
+        const taken = trees.some((tree) => tree.path !== cwd && tree.branch === branch);
+        if (taken || refInvalid(branch) || !trees.some((tree) => tree.path === cwd)) {
+          return refused('switch refused', [cwd, branch]);
+        }
+        const at =
+          base === undefined
+            ? treeFor({ kind: 'branch', path: cwd, branch })
+            : treeFor({ kind: 'new-branch', path: cwd, branch, base });
+        trees = trees.map((tree) => (tree.path === cwd ? at : tree));
+        return done;
+      }),
     standOn: (ref) =>
       inv('standOn', [ref], () => {
         head = shaOf(ref) ?? head;

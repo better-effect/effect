@@ -50,6 +50,7 @@ import { postHoldEscalationOf, probeHoldOf } from './wiring-holds.ts';
 import { endAllRetiringRooms } from './wiring-rooms-end.ts';
 import { plannedPlaceFor } from './wiring-planned.ts';
 import { prepareAheadStepOf } from './wiring-ahead.ts';
+import { roomPoolStepOf } from './wiring-pool.ts';
 import { sessionChecksOf } from './session-checks.ts';
 
 export { DOUBLE_MODEL_PROOF } from './wiring-deps.ts';
@@ -222,6 +223,7 @@ export function stepsOf(c: WiringContext): Steps {
     clearIfUsed: (input) => clearIfUsed(c, session, input),
     warmStart: (input) => warmStartOf(c, launch, input),
     ...(prepareAhead === undefined ? {} : { prepareAhead }),
+    ...roomPoolStepOf(c),
     ...sessionChecksOf(c),
   };
 }

@@ -25,6 +25,7 @@ import type { Steps } from './steps.ts';
 import { fingerprintOf } from './cleanup-fingerprint.ts';
 import { liveWorktreePaths, startPruneOf } from './wiring-leftovers.ts';
 import { aheadPaths } from './ahead-state.ts';
+import { poolPaths } from './pool-state.ts';
 import { tidyPass } from './worktree-tidy.ts';
 import { newCleanupMemory, worktreeCleanupOf } from './worktree-cleanup.ts';
 import type { CleanupPorts, TidyInput } from './worktree-cleanup.ts';
@@ -91,7 +92,12 @@ export function cleanupPortsOf(c: WiringContext, files: RunFiles): CleanupPorts 
         { git: c.git, modifiedAt: (dir, name) => c.deps.files.runs.modifiedAt(dir, name) },
         entry,
       ),
-    live: () => new Set([...liveWorktreePaths(c.cell.get()), ...aheadPaths(c.memory.ahead)]),
+    live: () =>
+      new Set([
+        ...liveWorktreePaths(c.cell.get()),
+        ...aheadPaths(c.memory.ahead),
+        ...poolPaths(c.memory.pool),
+      ]),
   };
 }
 

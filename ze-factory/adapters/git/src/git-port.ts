@@ -352,6 +352,7 @@ export function gitPort(input: GitInput): GitPort {
         checkedInMain([
           'diff',
           ...DIFF_SAFE_WORDS,
+          '--no-renames',
           '--name-only',
           from,
           to,

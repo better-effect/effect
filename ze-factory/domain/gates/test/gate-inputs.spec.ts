@@ -76,7 +76,7 @@ function failed(target: string) {
   return { code: 1, stdout: `NX   Running target failed\nFailed tasks:\n\n- ${target}` };
 }
 
-describe('gate passes by content: unit tests generated from this BDD description: Given a runner that keys a pass with the files that the gate reads, When a later round holds another commit, Then the round of the same commit reuses every pass (GIN-01), a change reruns only the gates that read it (GIN-02), a generated report keeps the clean room of an ignored file, the vocabulary and the affected lint (GIN-03), a new commit with the same files runs only the gates that read the commits (GIN-04), another runner, base, install or clean room run misses (GIN-05), a forged file is never read (GIN-06), a failed gate is no pass and does not run again while its files are the same (GIN-07, GIN-08), a hidden edit, an unread index, an unmerged file or an empty list of files turns the reuse by content off (GIN-09, GIN-10), files that move while a gate runs keep no pass (GIN-11), the keys head and off give the old behaviour and no reuse (GIN-12), an affected lint over the limit keeps no pass (GIN-13), and the digest follows the kept files only (GIN-14)', () => {
+describe('gate passes by content: unit tests generated from this BDD description: Given a runner that keys a pass with the files that the gate reads, When a later round holds another commit, Then the round of the same commit reuses every pass (GIN-01), a change reruns only the gates that read it (GIN-02), a generated report keeps the clean room of an ignored file, the vocabulary and the affected lint (GIN-03), a new commit with the same files runs only the gates that read the commits (GIN-04), another runner, base, install or clean room run misses (GIN-05), a forged file is never read (GIN-06), a failed gate is no pass and does not run again while its files are the same (GIN-07, GIN-08), a hidden edit, an unread index, an unmerged file or an empty list of files turns the reuse by content off (GIN-09, GIN-10), files that move while a gate runs keep no pass (GIN-11), the keys head and off give the old behaviour and no reuse (GIN-12), an affected lint over the limit keeps no pass (GIN-13), the digest follows the kept files only (GIN-14), and a rename changes the key whatever a diff says (GIN-15)', () => {
   it('[GIN-01] the hand-off round of a green run, with the same commit, reuses every pass and starts no command (valid)', async () => {
     const passes = memoryPassStore();
     expect(gateNamesOf((await round(passes)).s)).toStrictEqual(ALL);
@@ -242,5 +242,14 @@ describe('gate passes by content: unit tests generated from this BDD description
     expect(entriesOf('no entry')).toBeUndefined();
     expect(everyEntrySeen(`H a.ts\0`)).toBe(true);
     expect(everyEntrySeen(`H a.ts\0h b.ts\0`)).toBe(false);
+  });
+
+  it('[GIN-15] the key of a pass comes from the index alone and never from a list of changed files, so a renamed file misses in both spellings of a diff (invalid)', async () => {
+    const passes = memoryPassStore();
+    const { s } = await round(passes);
+    expect(s.git.calls.map((call) => call.method)).not.toContain('changedFiles');
+    const { [KERNEL]: blob = 'a', ...rest } = TREE;
+    const renamed = { ...rest, 'packages/kernel/src/moved.ts': blob };
+    expect(gateNamesOf((await round(passes, { at: 1, tree: renamed })).s)).toStrictEqual(ALL);
   });
 });

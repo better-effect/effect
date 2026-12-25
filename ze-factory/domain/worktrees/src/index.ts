@@ -122,3 +122,23 @@ export { headIsOnlyMainMerge } from './main-merge.ts';
 export { unpushedCount } from './unpushed.ts';
 export type { Unpushed } from './unpushed.ts';
 export { hiddenReason, nestedGitReason } from './scratch-keep.ts';
+export {
+  GRAPH_FILE,
+  POOL_FILE,
+  POOL_SLOT,
+  isPoolMark,
+  parsePoolNote,
+  poolMarkOf,
+  poolNoteText,
+} from './room-pool-text.ts';
+export type { PoolNote } from './room-pool-text.ts';
+export {
+  makePoolRoom,
+  poolRoomPathOf,
+  refreshPoolRoom,
+  roomStepsReady,
+  scanPool,
+} from './room-pool.ts';
+export type { PoolDeps, PoolFound, PoolRoomInput, PoolRoomMade } from './room-pool.ts';
+export { takePoolRoom } from './room-pool-take.ts';
+export type { PoolTaken, PoolTakeInput, TakeRoom, TakeRoomAsk } from './room-pool-take.ts';

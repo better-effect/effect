@@ -48,6 +48,7 @@ import type {
 } from '@better-effect/zf-jobs';
 import type { HousekeepingReport } from './housekeeping.ts';
 import type { AheadReport } from './ahead-state.ts';
+import type { PoolReport } from './pool-state.ts';
 import type { WatchMemory } from './watch.ts';
 import type { WatchOutcome } from './watch-slot.ts';
 
@@ -219,6 +220,7 @@ export interface Steps {
   postHoldEscalation: (input: { readonly record: HoldRecord; readonly now: number }) => Op<boolean>;
   housekeeping: (input: { readonly now: number }) => Op<HousekeepingReport, StateError>;
   prepareAhead?: (input: { readonly now: number }) => Op<AheadReport, StateError>;
+  roomPool?: (input: { readonly now: number }) => Op<PoolReport, StateError>;
   recoverTails?: () => Op<number, StateError>;
   sessionChecks?: () => void;
   clearIfUsed: (input: {

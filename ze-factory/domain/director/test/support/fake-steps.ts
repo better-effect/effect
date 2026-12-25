@@ -51,6 +51,7 @@ export function fakeSteps(set: Partial<Steps>): FakeSteps {
     checkNewCode: () => hook('checkNewCode', set.checkNewCode)(undefined),
     ...(set.readRules === undefined ? {} : { readRules: hook('readRules', set.readRules) }),
     ...(set.moveClone === undefined ? {} : { moveClone: hook('moveClone', set.moveClone) }),
+    ...(set.roomPool === undefined ? {} : { roomPool: hook('roomPool', set.roomPool) }),
     probeHold: hook('probeHold', set.probeHold),
     postHoldEscalation: hook('postHoldEscalation', set.postHoldEscalation),
     housekeeping: hook('housekeeping', set.housekeeping ?? (() => done(QUIET_REPORT))),

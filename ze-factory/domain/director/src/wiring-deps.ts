@@ -48,6 +48,7 @@ import { startBeatFor } from './loop-memory.ts';
 import { steadyFor } from './steady-git.ts';
 import { tuningOf } from './wiring-tuning.ts';
 import { adoptOf } from './wiring-ahead.ts';
+import { takeRoomOf } from './wiring-pool.ts';
 import { keptFor } from './kept.ts';
 
 const launchMemoryFor = Object.freeze(keptFor(launchMemory));
@@ -347,6 +348,7 @@ export function prepareContextOf(
     ...graceOf(c),
     ...orderTimesOf(c),
     ...orderConfigOf(c),
+    ...takeRoomOf(c),
     privateDir: privateDirOf(c, input.claimed.runId),
     record: patchOf(c, input.claimed.slot),
     ...(adopt === undefined ? {} : { adopt }),
@@ -395,6 +397,7 @@ export function requestContextOf(
     record: patchOf(c, slot),
     ...orderTimesOf(c),
     ...orderConfigOf(c),
+    ...takeRoomOf(c),
   };
 }
 

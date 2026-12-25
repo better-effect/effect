@@ -20,6 +20,7 @@ import type { FaultsConfig } from './faults-config.ts';
 import type { FinishTailConfig } from './finish-tail-config.ts';
 import type { GateExecutorConfig } from './gate-executor-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
+import type { RoomPoolConfig } from './room-pool-config.ts';
 
 export interface HeavyQueueConfig {
   readonly width: number;
@@ -29,6 +30,7 @@ export interface HeavyQueueConfig {
   readonly loadLimit: number;
   readonly staggerSeconds: number;
   readonly followWindowSeconds?: number;
+  readonly prepareWidth?: number;
 }
 export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
   width: 1,
@@ -270,6 +272,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly ghBudget?: GhBudgetConfig;
   readonly github?: GithubConfig;
   readonly prepareAhead?: PrepareAheadConfig;
+  readonly roomPool?: RoomPoolConfig;
   readonly orderSpeed?: OrderSpeedConfig;
   readonly flow?: FlowConfig;
   readonly sessionChecks?: SessionChecksConfig;
