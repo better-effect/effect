@@ -6,17 +6,12 @@ import type { AheadLine, CandidatePorts } from '@better-effect/zf-claims';
 import type { HeavyQueue } from '@better-effect/zf-heavy-queue';
 import { GhRateLimitError } from '@better-effect/tools-pick';
 import { aheadMarkOf, dropAhead, makeAhead, scanAhead } from '@better-effect/zf-worktrees';
-import type {
-  AheadDeps,
-  AheadFound,
-  AheadMade,
-  AheadNote,
-  PrepareTimes,
-} from '@better-effect/zf-worktrees';
+import type { AheadDeps, AheadFound, AheadMade, AheadNote } from '@better-effect/zf-worktrees';
 import type { PrepareAheadConfig, SerialLock, StateError } from '@better-effect/zf-model';
 import type { Exec, GitPort, Log } from '@better-effect/zf-ports';
 import type { RunFiles } from '@better-effect/zf-state';
 import { isStateOf } from './ahead-state.ts';
+import type { BackgroundPlace } from './background-place.ts';
 import type { AheadEntry, AheadMemory, AheadReport } from './ahead-state.ts';
 
 export { aheadPaths, newAheadMemory } from './ahead-state.ts';
@@ -35,20 +30,12 @@ export interface AdoptPorts {
   readonly now: () => number;
   readonly sleep: (ms: number) => Promise<void>;
 }
-export interface AheadPorts extends AdoptPorts {
+export interface AheadPorts extends AdoptPorts, BackgroundPlace {
   readonly config: PrepareAheadConfig;
   readonly files: RunFiles;
   readonly execFor: (entry: AheadEntry) => Exec;
   readonly heavy: Pick<HeavyQueue, 'spare'>;
   readonly candidates: CandidatePorts;
-  readonly login: () => string;
-  readonly machine: () => string;
-  readonly root: string;
-  readonly mainClone: string;
-  readonly nxCacheFolder: string;
-  readonly times: PrepareTimes | undefined;
-  readonly freeBytes: () => Op<number | undefined>;
-  readonly runDirOf: (mark: string) => string;
   readonly breakerMs: number;
 }
 
@@ -169,7 +156,7 @@ function sweep(ports: AheadPorts, memory: AheadMemory, now: number): Op<number, 
 
 function heldBy(ports: AheadPorts): Op<string | undefined> {
   return op('ahead-held-by')(async (ctx) => {
-    if (ports.heavy.spare?.('short') !== true) return 'lane';
+    if (ports.heavy.spare?.('prepare') !== true) return 'lane';
     const free = await ctx.use(ports.freeBytes());
     return free !== undefined && free < ports.config.minFreeGb * BYTES_PER_GB ? 'disk' : undefined;
   });

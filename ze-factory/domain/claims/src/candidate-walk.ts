@@ -1,8 +1,8 @@
 import type { Op } from '@better-effect/kernel';
 import type { Board, Details, Pick } from '@better-effect/tools-pick';
-import { checkLine, workStateOf } from './candidate-check.ts';
+import { NO_CHECKS_WHY, checkLine, workStateOf } from './candidate-check.ts';
 import type { Deferral, LineCheck } from './candidate-check.ts';
-import { cheapSkip, holdOf } from './candidate-order.ts';
+import { cheapSkip, holdOf, samePullSkip } from './candidate-order.ts';
 import type { Wip } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
 import { PREFETCH_LIMIT, prefetchSnapshots } from './candidate-prefetch.ts';
@@ -33,6 +33,7 @@ import { startRefusedOf } from './candidate-gate-start.ts';
 import { op } from '@better-effect/kernel';
 import { checkLimitsOf } from './candidate-limits.ts';
 import { slotWorkerOf } from './candidate-worker.ts';
+import { knownQueued, queuedSkipOf } from './candidate-queued.ts';
 import { knownRefusal, noteUnclear, rememberRefusal } from './candidate-refusals.ts';
 import type { ReadBudget, TickReads } from './tick-reads.ts';
 
@@ -133,6 +134,8 @@ function passed(
     if (claimInput === undefined) return skipped(ports, slot, line, unknownState());
     const refused = await ctx.use(startRefusedOf(ports, { slot, line, state: claimInput.state }));
     if (refused !== undefined) return refused;
+    const queued = await ctx.use(queuedSkipOf(ports, input));
+    if (queued !== undefined) return skipped(ports, slot, line, queued);
     if (check.ref === 'expired' && check.expired !== undefined) {
       const taken = await ctx.use(
         takeOverExpired(ports, { ...claimInput, expired: check.expired }),
@@ -226,7 +229,12 @@ function decided(
       }
       case 'escalate': {
         const skip = await ctx.use(
-          escalationSkip(ports, { slot: slot.slot, issue: line.number, check }),
+          escalationSkip(ports, {
+            slot: slot.slot,
+            issue: line.number,
+            check,
+            owed: ports.memory.owedNotes,
+          }),
         );
         return skipped(ports, slot, line, skip);
       }
@@ -253,6 +261,15 @@ function forgetAfterCheck(
   if (refused) shared.reserved.delete(line.number);
 }
 
+function rememberLasting(
+  ports: CandidatePorts,
+  asked: Parameters<typeof rememberRefusal>[1],
+): void {
+  const { check } = asked;
+  if (check.kind === 'skip' && check.why === NO_CHECKS_WHY) return;
+  rememberRefusal(ports.memory, asked);
+}
+
 function quickSkip(
   ports: CandidatePorts,
   shared: Shared,
@@ -260,8 +277,11 @@ function quickSkip(
   line: Pick,
 ): Skip | undefined {
   const window = { now: shared.now, ms: ports.limits.itemFailureWindow };
+  const state = ports.state.get();
   return (
-    cheapSkip(line, slot, ports.state.get(), shared.reserved, window) ??
+    cheapSkip(line, slot, state, shared.reserved, window) ??
+    (ports.seats === undefined ? undefined : samePullSkip(line, state)) ??
+    knownQueued(ports.memory, { board: shared.board, line, now: shared.now }) ??
     knownRefusal(ports.memory, { board: shared.board, line, worker: slot.agentId, now: shared.now })
   );
 }
@@ -323,12 +343,13 @@ function tryLine(
         now: shared.now,
         leaseMs: ports.leaseMs,
         repository: ports.state.get().repository,
+        isGraceOver: shared.details.checksDone,
         ...checkLimitsOf(ports, slot),
       }),
     );
     forgetAfterCheck(ports, shared, { line, deferral, check });
     if (check.kind === 'unknown') noteUnclear(ports, line, check);
-    rememberRefusal(ports.memory, {
+    rememberLasting(ports, {
       board: shared.board,
       line,
       worker: slot.agentId,

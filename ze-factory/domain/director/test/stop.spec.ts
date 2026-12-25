@@ -128,6 +128,29 @@ function jobStopRig(
   });
 }
 
+const KEPT_REF = 'claim/red-7';
+const END = { ledger: [], live: [], usageUnknown: 0 };
+
+async function keptRig(): Promise<StopRig> {
+  const kept = sampleRun({
+    issue: 7,
+    claimCommentId: null,
+    claimRef: KEPT_REF,
+    phaseAt: isoOf(SAMPLE_TIME),
+    cause: 'claim-ref-kept',
+  });
+  const slot = runningSlot('mbp-worker-1', 7, { phase: 'free', run: kept });
+  const r = stopRig({ slots: [slot], refs: [KEPT_REF] });
+  await value(r.ports.files.write(kept.runDir, 'ref-created', ''));
+  return r;
+}
+
+function staysKept(r: StopRig): void {
+  expect(r.finished).toStrictEqual([]);
+  expect(r.ended.map((each) => each.liveClaims)).toStrictEqual([[]]);
+  expect(slotOf(r, 'mbp-worker-1')).toMatchObject({ phase: 'free', run: { claimRef: KEPT_REF } });
+}
+
 function twoRunning(): readonly SlotRecord[] {
   return [runningSlot('mbp-worker-1', 7), runningSlot('mbp-worker-2', 8)];
 }
@@ -554,6 +577,54 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(r.finished).toStrictEqual([]);
   });
 
+  it('[ADST-90] a drain and --once do not wait for a slot whose only open step is the delete of its own claim ref: the record stays for the next start (exceptional)', async () => {
+    const kept = sampleRun({
+      issue: 7,
+      claimCommentId: null,
+      claimRef: 'claim/red-7',
+      phaseAt: isoOf(SAMPLE_TIME),
+    });
+    const pending = runningSlot('mbp-worker-1', 7, { phase: 'free', run: kept });
+    const r = stopRig({ slots: [pending] });
+    await value(r.ports.files.write(kept.runDir, 'ref-created', ''));
+    expect(onceDone(r.cell.get(), true, new Set())).toBe(false);
+    r.tracker.failNext('deleteRef', 'permission-denied');
+    expect(await value(drain(r.ports, { runs: r.runs }))).toBe('empty');
+    expect(slotOf(r, 'mbp-worker-1')?.run?.claimRef).toBe('claim/red-7');
+    expect(onceDone(r.cell.get(), true, new Set())).toBe(true);
+    const beside = stopRig({
+      slots: [slotOf(r, 'mbp-worker-1') ?? pending, runningSlot('mbp-worker-2', 8)],
+    });
+    expect(onceDone(beside.cell.get(), true, new Set())).toBe(false);
+  });
+
+  it('[ADST-91] the end after a drain keeps the record of a slot that only keeps its own claim ref and releases nothing for it, and the next pass deletes the ref (exceptional)', async () => {
+    const r = await keptRig();
+    r.tracker.failNext('deleteRef', 'permission-denied');
+    expect(await value(drain(r.ports, { runs: r.runs }))).toBe('empty');
+    await value(endAll(r.ports, { ...END, reason: 'drain', runs: r.runs }));
+    staysKept(r);
+    expect(r.tracker.refs()).toStrictEqual([KEPT_REF]);
+    expect(await value(drain(r.ports, { runs: r.runs }))).toBe('empty');
+    expect(slotOf(r, 'mbp-worker-1')?.run).toBeNull();
+    expect(r.tracker.refs()).toStrictEqual([]);
+  });
+
+  it('[ADST-92] a stop now and the end after it keep the record of a slot that only keeps its own claim ref (exceptional)', async () => {
+    const r = await keptRig();
+    const report = await value(stopNow(r.ports, { runs: r.runs, signalsAtStart: 0 }));
+    expect(report.live).toStrictEqual([]);
+    await value(endAll(r.ports, { ...END, reason: 'now', live: report.live, runs: r.runs }));
+    staysKept(r);
+  });
+
+  it('[ADST-93] an end in a hurry keeps the record of a slot that only keeps its own claim ref and names no live claim for it (exceptional)', async () => {
+    const r = await keptRig();
+    await value(endAll(r.ports, { ...END, reason: 'now', runs: r.runs, hurry: true }));
+    expect(r.ended[0]?.liveClaims).toStrictEqual([]);
+    staysKept(r);
+  });
+
   it('[ADST-29] the status line of a drain comes every 60 seconds, not more often', async () => {
     const r = stopRig();
     const status = () => r.log.lines.filter((text) => text.includes('still working'));
@@ -625,7 +696,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(r.log.lines.some((text) => text.includes('#7'))).toBe(true);
   });
 
-  it('[ADST-45] endAll in a hurry skips the release of the left claims and gives the end line 5 seconds, then names the unreleased claim (exceptional)', async () => {
+  it('[ADST-45] endAll in a hurry skips the release of the left claims and gives the end line 5 seconds, then names the unreleased claim and logs the time of each step (exceptional)', async () => {
     const r = stopRig();
     const stuck = (): Op<EndLineResult, StateError> =>
       op<{ errors: StateError }>('stuck-end-line')(async (task) => {
@@ -662,6 +733,12 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     const lines = result?.kind === 'ok' ? result.value.lines : [];
     expect(result?.kind === 'ok' ? result.value.endPosted : true).toBe(false);
     expect(lines.some((text) => text.includes('the claim of #7 stays live'))).toBe(true);
+    const steps = r.log.events.filter((event) => event.event === 'stop-step-ended');
+    expect(steps.map((event) => event.detail)).toStrictEqual([
+      { step: 'leases', ms: 0 },
+      { step: 'end-line', ms: HURRY_STEP_MS },
+      { step: 'sessions', ms: 0 },
+    ]);
   });
 
   it('[ADST-34] signals counted before the stop-now began do not end it', async () => {

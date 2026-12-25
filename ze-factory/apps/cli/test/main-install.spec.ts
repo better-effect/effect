@@ -2,7 +2,12 @@ import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/kernel';
 import { fakeExec, fakeGit, fakePrompter } from '@better-effect/zf-testkit';
 import type { ExecRule } from '@better-effect/zf-testkit';
-import { moveAfterDrain, moveAndInstall } from '../src/main-install.ts';
+import {
+  endMoveOf,
+  moveAfterDrain,
+  moveAndInstall,
+  RESUME_INSTALL_MS,
+} from '../src/main-install.ts';
 import type { MoveInput } from '../src/main-install.ts';
 
 const OLD = 'a'.repeat(40);
@@ -96,5 +101,31 @@ describe('main install: unit tests generated from this BDD description: Given a 
     await run(moveAfterDrain({ ...drained.input, say: drained.prompter.say }));
     expect(drained.exec.calls).toHaveLength(1);
     expect(drained.git.calls.filter((call) => call.method === 'standOn')).toHaveLength(1);
+  });
+
+  it('[AD-RST-17] the move of a self update stands on the checked commit and gives the install its own shorter limit, below the lease that the stop leaves on each claim (valid)', async () => {
+    const { input, exec, prompter } = rig([{ match: INSTALL }], ['pnpm-lock.yaml']);
+    const git = fakeGit({
+      head: OLD,
+      remote: { 'origin/main': 'c'.repeat(40), [NEW]: NEW },
+      changedBy: { [`${OLD}..${NEW}`]: ['pnpm-lock.yaml'] },
+    });
+    await run(
+      moveAfterDrain({ ...input, git, say: prompter.say, ...endMoveOf(NEW, 'origin/main') }),
+    );
+    expect(git.calls.find((call) => call.method === 'standOn')?.args).toStrictEqual([NEW]);
+    expect(endMoveOf(undefined, 'origin/main')).toStrictEqual({ baseRef: 'origin/main' });
+    expect(exec.calls[0]?.timeout).toBe(RESUME_INSTALL_MS);
+    expect(RESUME_INSTALL_MS).toBeLessThan(15 * 60_000);
+  });
+
+  it('[ADSU-44] the move of a self update installs also when the lockfile is the same, because an earlier move of the loop installed nothing, and a clone that did not move installs nothing (valid, exceptional)', async () => {
+    const { input, exec, git, prompter } = rig([{ match: INSTALL }], []);
+    const end = { ...input, say: prompter.say, ...endMoveOf(NEW, 'origin/main') };
+    const known = fakeGit({ head: OLD, remote: { [NEW]: NEW } });
+    await run(moveAfterDrain({ ...end, git: known }));
+    expect(exec.calls).toHaveLength(1);
+    await run(moveAfterDrain({ ...end, git }));
+    expect(exec.calls).toHaveLength(1);
   });
 });

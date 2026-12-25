@@ -97,4 +97,19 @@ describe('dry start before a resume stop: unit tests generated from this BDD des
     };
     expect(await refused(broken)).toStrictEqual(['  state.json: a newer version']);
   });
+
+  it('[ADSU-41] --dry-start with no live runner names a work order that does not decode and a missing process file, exits 1 and writes no stop file; a run flag beside it is refused (valid, invalid, exceptional)', async () => {
+    const state = sampleState({ slots: [slotOf('2026-12-18T09:00:00Z')] });
+    const files = filesOf(state, { [ORDER_FILE]: '{"version":99}' });
+    const end = await started(['--dry-start', '--config', CONFIG_FILE], [], { files });
+    expect(end.result).toStrictEqual({ kind: 'ok', value: { kind: 'done', code: 1 } });
+    expect(end.prompter.said).toContain(
+      'dry-start: the run of #7: the new code cannot read its work order',
+    );
+    expect(await run(files.stop.read())).toStrictEqual({ kind: 'ok', value: undefined });
+    const none = await started(['--dry-start'], [], { files });
+    expect(none.prompter.said.some((line) => line.includes('--config is missing'))).toBe(true);
+    const mixed = await started(['--dry-start', '--once'], [], { files });
+    expect(mixed.result.kind).toBe('failure');
+  });
 });

@@ -31,11 +31,16 @@ const OWN_TREE = {
   madeByThisRun: true,
 } as const;
 
-function contextOf(record: RunRecord | null, role: SlotRole = 'worker') {
+function contextOf(record: RunRecord | null, role: SlotRole = 'worker', reviewTrees = false) {
   const base = testDeps({
     git: { commonDir: COMMON_DIR, remote: { 'origin/main': MAIN } },
     state: sampleState({ slots: [sampleSlot({ phase: 'claimed', run: record, role })] }),
-    plan: { config: sampleConfig({ sandboxWorkOrders: true }) },
+    plan: {
+      config: sampleConfig({
+        sandboxWorkOrders: true,
+        warmStart: { enabled: true, harnesses: ['claude'], reviewTrees },
+      }),
+    },
   });
   const c: WiringContext = {
     plan: base.plan,
@@ -58,7 +63,7 @@ async function valueOf<A, E>(operation: Op<A, E>): Promise<A> {
   return result.kind === 'ok' ? result.value : panic(new Error(`op ended as ${result.kind}`));
 }
 
-describe('planned place: unit tests generated from this BDD description: Given a claimed worker slot of a stage that edits no code, When the director plans the place of the harness before the order is prepared, Then the place is the text reply place with the run folder as root and as only writable folder and the slot room only as a read only entry, no git call is made for it, it equals the place that the director builds later for the same run, a real worktree is only read for its git directory, and a code stage, a job slot, a slot with no run, an unknown slot and an unsafe run folder give no place, the last one with a refusal event (ADWP-01 to ADWP-07)', () => {
+describe('planned place: unit tests generated from this BDD description: Given a claimed worker slot of a stage that edits no code, When the director plans the place of the harness before the order is prepared, Then the place is the text reply place with the run folder as root and as only writable folder and the slot room only as a read only entry, no git call is made for it, it equals the place that the director builds later for the same run, a real worktree is only read for its git directory, and a code stage, a job slot, a slot with no run, an unknown slot and an unsafe run folder give no place, the last one with a refusal event (ADWP-01 to ADWP-07), and with warmStart.reviewTrees on a review plans the folder that its worktree gets (ADWP-08 to ADWP-10)', () => {
   it('[ADWP-01] a worker read only stage gets the run folder as root and writable, the slot room as read only entry, and makes no git call (valid)', async () => {
     const { c, base } = contextOf(sampleRun({ state: 'plan', worktree: null }));
     const room = slotRoomPathOf(c.plan.mainClone, c.plan.config.worktreesFolder, SAMPLE_SLOT);
@@ -120,5 +125,51 @@ describe('planned place: unit tests generated from this BDD description: Given a
     expect(place?.writable).toStrictEqual([sampleRun().runDir]);
     expect(place?.readOnly).toStrictEqual([SAMPLE_MAIN_CLONE, COMMON_DIR, TREE]);
     expect(base.git.calls.every((call) => call.method === 'adminDir')).toBe(true);
+  });
+
+  it('[ADWP-08] with warmStart.reviewTrees on, a review with no worktree yet plans the folder that its worktree gets, so the place equals the real one (valid)', async () => {
+    for (const state of ['red-review', 'code-review'] as const) {
+      const tree = `${SAMPLE_MAIN_CLONE}/.worktrees/${state}-${String(sampleRun().issue)}`;
+      const { c, base } = contextOf(sampleRun({ state, worktree: null }), 'worker', true);
+      const planned = await valueOf(plannedPlaceFor(c)(SAMPLE_SLOT));
+      expect(planned?.readOnly).toStrictEqual([SAMPLE_MAIN_CLONE, COMMON_DIR, tree]);
+      expect(base.git.calls).toStrictEqual([]);
+      const later = contextOf(
+        sampleRun({
+          state,
+          orderDigest: 'digest',
+          worktree: { ...OWN_TREE, path: tree, branch: null, detached: true },
+        }),
+        'worker',
+        true,
+      );
+      expect(await valueOf(placeFor(later.c)(SAMPLE_SLOT))).toStrictEqual(planned);
+    }
+  });
+
+  it('[ADWP-09] with warmStart.reviewTrees on, a stage that gets no worktree still plans the slot room, and with the key off a review does too (invalid)', async () => {
+    const cases = [
+      ['plan', true],
+      ['plan-review', true],
+      ['merge', true],
+      ['code-review', false],
+    ] as const;
+    for (const [state, on] of cases) {
+      const { c } = contextOf(sampleRun({ state, worktree: null }), 'worker', on);
+      const room = slotRoomPathOf(c.plan.mainClone, c.plan.config.worktreesFolder, SAMPLE_SLOT);
+      expect((await valueOf(plannedPlaceFor(c)(SAMPLE_SLOT)))?.readOnly?.at(-1)).toBe(room);
+    }
+  });
+
+  it('[ADWP-10] a review whose worktree got another name than the planned one has another place, so the launch key still ends the warm harness (exceptional)', async () => {
+    const { c } = contextOf(sampleRun({ state: 'code-review', worktree: null }), 'worker', true);
+    const planned = await valueOf(plannedPlaceFor(c)(SAMPLE_SLOT));
+    const other = { ...OWN_TREE, path: `${String(planned?.readOnly?.at(-1))}-2` };
+    const later = contextOf(
+      sampleRun({ state: 'code-review', orderDigest: 'digest', worktree: other }),
+      'worker',
+      true,
+    );
+    expect(await valueOf(placeFor(later.c)(SAMPLE_SLOT))).not.toStrictEqual(planned);
   });
 });

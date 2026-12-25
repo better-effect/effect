@@ -1,4 +1,5 @@
 import { restoreMissingStages } from './restore-stage.ts';
+import { sendOwedNotes } from './escalation.ts';
 import { timeout } from '@better-effect/core';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
@@ -7,7 +8,10 @@ import { isFree, slotReady, wipOf } from './candidate-order.ts';
 import { slotHeld, probeAllowance } from './candidate-holds.ts';
 import { markTerminalGone, probeFreeSlot } from './free-slot.ts';
 import type { BoardRead, CandidatePorts } from './candidate-ports.ts';
+import { seatRoomOf } from './seat-room.ts';
 import { flowStateOf } from './flow-cap.ts';
+import { noteDecideGap } from './decide-gap.ts';
+import { noteStall, watchRuns } from './flow-stall.ts';
 import { serveSlot, setPickTime } from './serve-slot.ts';
 import type { Shared } from './candidate-walk.ts';
 import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
@@ -38,8 +42,14 @@ function freeSlots(
     const state = ports.state.get();
     const free: SlotRecord[] = [];
     const allowed = probeAllowance(state);
+    const seats = seatRoomOf(state, ports.seats, input.now);
+    const skipped = (slot: SlotRecord): boolean =>
+      input.exclude.includes(slot.slot) ||
+      !slotReady(slot) ||
+      slotHeld(state, slot) ||
+      !seats.has(slot.slot);
     for (const slot of state.slots) {
-      if (input.exclude.includes(slot.slot) || !slotReady(slot) || slotHeld(state, slot)) continue;
+      if (skipped(slot)) continue;
       const probe = await ctx.use(probeFreeSlot(ports, slot.slot));
       if (probe.kind === 'gone') await ctx.use(markTerminalGone(ports, slot));
       if (probe.kind !== 'seen') continue;
@@ -48,7 +58,7 @@ function freeSlots(
         once: ports.once,
         shell: probe.shell,
       });
-      if (open && allowed(slot)) free.push(slot);
+      if (open && seats.take(slot.slot) && allowed(slot)) free.push(slot);
     }
     return free;
   });
@@ -86,6 +96,7 @@ function timedRebuild(ports: CandidatePorts, now: number): Op<void, StateError> 
     const read = await ctx.use(settle(timeout(ports.source.board(now), BOARD_LIMIT_MS)));
     switch (read.kind) {
       case 'ok':
+        noteDecideGap(ports, read.value.board, now);
         await ctx.use(
           rebuildStageViews(ports, read.value.board, STAGE_BUSY_LIMIT_MS, STAGE_BUSY_CAP),
         );
@@ -214,6 +225,7 @@ function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateE
     const outcome = await ctx.use(readBoard(ports, free, input.now));
     if (outcome.kind === 'failed') return outcome.tick;
     const board = await ctx.use(restoreMissingStages(ports, outcome.read.board));
+    noteDecideGap(ports, board, input.now);
     const shared: Shared = {
       now: input.now,
       board,
@@ -228,6 +240,8 @@ function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateE
     const tick = await ctx.use(serveSlots(ports, shared, free));
     if (tick.fatal === undefined && tick.boardFailure === undefined) {
       ports.memory.rebuild.at = input.now;
+      watchRuns(ports, input.now);
+      noteStall(ports, shared);
       await ctx.use(
         tick.claimed.length === 0
           ? rebuildStageViews(ports, shared.board)
@@ -244,12 +258,14 @@ export function claimForFreeSlots(
 ): Op<ClaimTick, StateError> {
   return op<{ errors: StateError }>('candidate-claim-for-free-slots')(async (ctx) => {
     const resumed: string[] = [];
+    await ctx.use(sendOwedNotes(ports, ports.memory.owedNotes));
     for (const slot of ports.state.get().slots) {
       if (slot.role === 'worker' && slot.run !== null && slot.run.claimCommentId === null) {
         const action = await ctx.use(resolvePending(ports, slot));
         if (action.kind === 'continue') resumed.push(slot.slot);
       }
     }
+    watchRuns(ports, input.now);
     const tick = await ctx.use(walkFree(ports, input));
     return resumed.length === 0 ? tick : { ...tick, resumed };
   });

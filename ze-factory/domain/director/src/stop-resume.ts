@@ -4,6 +4,7 @@ import type { Op } from '@better-effect/kernel';
 import { EXIT } from '@better-effect/zf-model';
 import type { DirectorState, SlotRecord } from '@better-effect/zf-model';
 import type { DirectorEnd, LoopContext, LoopMemory } from './loop-context.ts';
+import { abortPool } from './pool-state.ts';
 import { quietSlots } from './loop-results.ts';
 import { writeResume } from './resume-file.ts';
 import type { LiveClaim, StopSignal } from './steps.ts';
@@ -13,6 +14,7 @@ export const RESUME_DEADLINE_MS = 10_000;
 export const RESUME_WRITE_MS = 1_500;
 export const RESUME_WIDTH = 6;
 export const LEASE_FLOOR_MS = 900_000;
+export const UPDATE_LEASE_FLOOR_MS = 1_200_000;
 
 interface Stoppable {
   readonly done: Promise<unknown>;
@@ -35,6 +37,7 @@ function stoppables(memory: LoopMemory): readonly Stoppable[] {
     memory.telemetryTask,
     memory.startBeat.task,
     memory.ahead.task,
+    memory.pool.task,
   ];
   return [
     ...memory.tasks.values(),
@@ -45,6 +48,7 @@ function stoppables(memory: LoopMemory): readonly Stoppable[] {
 function abortAll(memory: LoopMemory): readonly Stoppable[] {
   const tasks = stoppables(memory);
   for (const entry of memory.ahead.entries.values()) entry.flag.aborted = true;
+  abortPool(memory.pool);
   for (const task of tasks) task.abort('stop resume');
   return tasks;
 }
@@ -67,9 +71,13 @@ function claimsOf(state: DirectorState): readonly SlotRecord[] {
   );
 }
 
+function floorOf(signal: StopSignal): number {
+  return signal.reason === 'self-update' ? UPDATE_LEASE_FLOOR_MS : LEASE_FLOOR_MS;
+}
+
 function extended(context: LoopContext, memory: LoopMemory): Op<number> {
   return op('resume-stop-extend')(async (task) => {
-    const floor = context.deps.clock.now() + LEASE_FLOOR_MS;
+    const floor = context.deps.clock.now() + floorOf(memory.signal);
     const due = claimsOf(context.cell.get())
       .filter((slot) => leaseEnd(slot) < floor)
       .toSorted((a, b) => leaseEnd(a) - leaseEnd(b));
@@ -166,6 +174,14 @@ export function resumeStop(
         cut: beaten === undefined,
       },
     });
-    return { exit: EXIT.resume, reason: 'resume', lines };
+    const { moveTo } = memory.selfUpdate;
+    return signal.reason === 'self-update'
+      ? {
+          exit: EXIT.resume,
+          reason: 'self-update',
+          lines,
+          ...(moveTo === undefined ? {} : { moveTo }),
+        }
+      : { exit: EXIT.resume, reason: 'resume', lines };
   });
 }

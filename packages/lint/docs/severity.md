@@ -1,6 +1,6 @@
 # Severity
 
-No summary yet.
+The level at which a config reports a rule.
 
 ```dts
 export type Severity = 'error' | 'warn' | 'off';

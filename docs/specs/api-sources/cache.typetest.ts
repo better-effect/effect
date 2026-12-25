@@ -6,7 +6,7 @@
 import { NamedError, op, ok, err, run } from "./core.js";
 import type { Op, Result } from "./core.js";
 import { memo, batch } from "./cache.js";
-import type { Kv, StoredEntry, Memoised } from "./cache.js";
+import type { KeyValueStore, StoredEntry, Memoised } from "./cache.js";
 import * as z from 'zod/mini';
 
 type Equal<X, Y> = (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2 ? true : false;
@@ -18,7 +18,7 @@ type User = { id: string; name: string };
 type Db = { users(ids: readonly string[], o: { signal: AbortSignal }): Promise<User[]> };
 
 declare const loadUser: (id: string) => Op<User, NotFound | DbError, { db: Db }>;
-declare const exchange: Op<{ token: string; expiresInMs: number }, DbError, {}>;
+declare const exchange: Op<{ token: string; expiresIn: number }, DbError, {}>;
 
 // ── memo: default key is the first argument ─────────────────────────────────
 const getUser = memo(loadUser, { ttl: (r) => (r.kind === "ok" ? 3_600_000 : 5_000), capacity: 1_000 });
@@ -36,8 +36,8 @@ const h: boolean = getUser.has("u1");
 void n; void h;
 
 // ── memo: single op, zero-argument factory, key undefined ────────────────────
-const token = memo(() => exchange, { ttl: (r) => (r.kind === "ok" ? r.value.expiresInMs - 60_000 : 0) });
-expectType<Op<{ token: string; expiresInMs: number }, DbError, {}>>()(token());
+const token = memo(() => exchange, { ttl: (r) => (r.kind === "ok" ? r.value.expiresIn - 60_000 : 0) });
+expectType<Op<{ token: string; expiresIn: number }, DbError, {}>>()(token());
 token.invalidate(); // key argument optional when the key is undefined
 token.peek();
 
@@ -53,10 +53,10 @@ memo(search, { key: (q) => q });
 // ── ttl sees the Result and the key ─────────────────────────────────────────
 memo(loadUser, { ttl: (r, key) => (key.startsWith("tmp") ? 0 : r.kind === "ok" ? Infinity : 1_000) });
 
-// ── Kv port: a Map and a Keyv-shaped object both fit ────────────────────────
-const asMap: Kv<StoredEntry> = new Map<string, StoredEntry>();
+// ── KeyValueStore port: a Map and a Keyv-shaped object both fit ────────────────────────
+const asMap: KeyValueStore<StoredEntry> = new Map<string, StoredEntry>();
 declare const keyvLike: { get(k: string): Promise<any>; set(k: string, v: any, ttl?: number): Promise<boolean>; delete(k: string): Promise<boolean> };
-const asKeyv: Kv<StoredEntry> = keyvLike;
+const asKeyv: KeyValueStore<StoredEntry> = keyvLike;
 const UserSchema = z.object({ id: z.string(), name: z.string() });
 memo(loadUser, { store: { kv: asMap, namespace: "users", value: UserSchema } });
 memo(loadUser, { store: { kv: asKeyv, namespace: "users", value: UserSchema } });
@@ -69,7 +69,7 @@ const getUserB = batch(async (ids: readonly string[], signal) => {
   const rows = await db.users(ids, { signal });
   const byId = new Map(rows.map((r) => [r.id, r]));
   return ids.map((id) => (byId.has(id) ? ok(byId.get(id)!) : err(new NotFound({ id }))));
-}, { maxBatch: 100, windowMs: 5 });
+}, { maxBatch: 100, window: 5 });
 expectType<Op<User, NotFound, {}>>()(getUserB("u1"));
 
 // op-shaped loader: run(...) output is a loader result as it stands

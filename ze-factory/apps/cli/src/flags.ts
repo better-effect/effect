@@ -10,15 +10,15 @@ import {
   WORK_STATE_NAMES,
 } from '@better-effect/zf-model';
 import type { Flags, HarnessID, JobName, WorkState } from '@better-effect/zf-model';
+import { reportFlagsOf } from './report-flags.ts';
 
 export const ISSUE_LIST: Readonly<RegExp> = Object.freeze(/^[1-9]\d*(,[1-9]\d*)*$/u);
-const MAX_SINCE_HOURS = 24 * 366;
 export const POSITIVE: Readonly<RegExp> = Object.freeze(/^[1-9]\d*$/u);
 export const NON_NEGATIVE: Readonly<RegExp> = Object.freeze(/^\d+$/u);
 export const SPACE_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/u);
 export const REF_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9][A-Za-z0-9._/-]*$/u);
 export const EXCLUSIVE_MESSAGE =
-  'choose one of --help, --stop, --status, --check-core, --report, --cleanup, --login';
+  'choose one of --help, --stop, --status, --check-core, --report, --cleanup, --login, --dry-start';
 
 type Parsed<A> = OpResult<A, UsageError>;
 
@@ -81,19 +81,6 @@ function placementOf(text: string | undefined): Parsed<string | undefined> {
   return SPACE_PATTERN.test(text) ? ok(text) : usage('--space needs the id of a space');
 }
 
-function sinceOf(raw: Raw): Parsed<number | undefined> {
-  const text = textOf(raw, 'since');
-  if (text === undefined) return ok(undefined);
-  if (raw['report'] !== true) return usage('--since needs --report');
-  const hours = countOf('--since', text, POSITIVE, 1);
-  if (hours.kind !== 'ok' || hours.value === undefined || hours.value <= MAX_SINCE_HOURS) {
-    return hours;
-  }
-  return usage(
-    `--since needs a whole number of hours from 1 to ${String(MAX_SINCE_HOURS)} (366 days)`,
-  );
-}
-
 function refOf(text: string | undefined): Parsed<string> {
   if (text === undefined) return ok(DEFAULT_BASE_REF);
   return REF_PATTERN.test(text) ? ok(text) : usage('--base-ref needs a ref such as origin/main');
@@ -132,7 +119,17 @@ const FIELDS: readonly Field[] = Object.freeze([
       textOf(raw, 'base-ref') === undefined ? { baseRef } : { baseRef, pinnedBase: true },
     ),
   (raw) => embed(loginOf(textOf(raw, 'login')), (login) => (login === undefined ? {} : { login })),
-  (raw) => embed(sinceOf(raw), (sinceHours) => ({ sinceHours })),
+  (raw) =>
+    embed(
+      reportFlagsOf({
+        report: raw['report'] === true,
+        json: raw['json'] === true,
+        since: textOf(raw, 'since'),
+        from: textOf(raw, 'from'),
+        to: textOf(raw, 'to'),
+      }),
+      (part) => part,
+    ),
   (raw) =>
     embed(countOf('--max-items', textOf(raw, 'max-items'), POSITIVE, 1), (maxItems) => ({
       maxItems,
@@ -160,6 +157,7 @@ function baseOf(raw: Raw): Flags {
     allowUnpriced: raw['allow-unpriced'] === true,
     status: raw['status'] === true,
     stop: undefined,
+    ...(raw['dry-start'] === true ? { dryStart: true } : {}),
     checkCore: raw['check-core'] === true,
     report: raw['report'] === true,
     cleanup: raw['cleanup'] === true,
@@ -189,6 +187,7 @@ function modesOf(flags: Flags): number {
     flags.report,
     flags.cleanup,
     flags.login !== undefined,
+    flags.dryStart === true,
   ].filter(Boolean).length;
 }
 
@@ -221,6 +220,7 @@ function modeRefusal(flags: Flags): string | undefined {
     flags.cleanup ? '--cleanup' : undefined,
     flags.checkCore ? '--check-core' : undefined,
     flags.login === undefined ? undefined : '--login',
+    flags.dryStart === true ? '--dry-start' : undefined,
   ].find((name) => name !== undefined);
   if (mode === undefined) return undefined;
   const run = setRunFlag(flags);
@@ -243,6 +243,7 @@ export function parseFlags(args: readonly string[]): Parsed<Flags> {
         help: { type: 'boolean', short: 'h' },
         setup: { type: 'boolean' },
         'dry-run': { type: 'boolean' },
+        'dry-start': { type: 'boolean' },
         once: { type: 'boolean' },
         'any-reviewer': { type: 'boolean' },
         'allow-unpriced': { type: 'boolean' },
@@ -254,6 +255,9 @@ export function parseFlags(args: readonly string[]): Parsed<Flags> {
         apply: { type: 'boolean' },
         login: { type: 'string' },
         since: { type: 'string' },
+        from: { type: 'string' },
+        to: { type: 'string' },
+        json: { type: 'boolean' },
         first: { type: 'string' },
         only: { type: 'string' },
         states: { type: 'string' },

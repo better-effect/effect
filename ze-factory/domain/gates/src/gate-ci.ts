@@ -5,9 +5,10 @@ import type { CiGateName } from './gate-ci-names.ts';
 import { faultOf, nxFailedIn, verdictLess } from './gate-fault.ts';
 import { failedTasksOf, uncolored } from './gate-parse.ts';
 import { findingOf } from './gate-findings.ts';
-import { followUp, runOf } from './gate-run.ts';
+import { executedOf } from './gate-executed.ts';
+import { followUp } from './gate-run.ts';
 import type { Gate, Ran } from './gate-run.ts';
-import { taskTextOf } from './gate-task-lines.ts';
+import { taskBodyOf, taskTextOf } from './gate-task-lines.ts';
 import type { Step } from './gate-types.ts';
 
 export const API_REPORT_EXIT =
@@ -37,7 +38,7 @@ function failureOf(gate: CiGateName, ran: Ran): Failure | Step {
 
 export function apiReport(g: Gate): Op<Step> {
   return op('gate-api-report')(async (ctx) => {
-    const ran = await ctx.use(runOf(g, 'api-report', API_REPORT_COMMAND, { heavy: true }));
+    const ran = await ctx.use(executedOf(g, 'api-report', API_REPORT_COMMAND));
     const found = failureOf('api-report', ran);
     if ('kind' in found) return found;
     const tasks = found.tasks.map((task) => taskTextOf(found.text, task));
@@ -84,10 +85,21 @@ function shownOf(lines: readonly string[]): string {
   return `${lines.slice(0, SHOWN).join(' | ')}${more}`;
 }
 
-function redStep(found: Failure, frozen: (file: string) => boolean): Step {
+function lintTextOf(found: Failure, exact: boolean): string {
+  if (!found.tasks.includes(LINT_TASK)) return '';
+  const body = exact ? taskBodyOf(found.text, LINT_TASK) : undefined;
+  return body === undefined ? found.text : body.join('\n');
+}
+
+interface RedJudge {
+  readonly exact: boolean;
+  readonly frozen: (file: string) => boolean;
+}
+
+function redStep(found: Failure, how: RedJudge): Step {
+  const { exact, frozen } = how;
   const others = found.tasks.filter((task) => task !== LINT_TASK);
-  const linted = found.tasks.includes(LINT_TASK);
-  const { findings, sweeps, counted } = lintReportOf(linted ? found.text : '');
+  const { findings, sweeps, counted } = lintReportOf(lintTextOf(found, exact));
   const own = findings.filter((finding) => frozen(finding.file)).map((finding) => finding.line);
   const parts = [
     ...others.map((task) => taskTextOf(found.text, task)),
@@ -108,8 +120,10 @@ function redStep(found: Failure, frozen: (file: string) => boolean): Step {
 
 export function redRepository(g: Gate): Op<Step> {
   return op('gate-red-repository')(async (ctx) => {
-    const ran = await ctx.use(runOf(g, 'red-repository', RED_REPOSITORY_COMMAND, { heavy: true }));
+    const ran = await ctx.use(executedOf(g, 'red-repository', RED_REPOSITORY_COMMAND));
     const found = failureOf('red-repository', ran);
-    return 'kind' in found ? found : redStep(found, matcherOf(g.i.commands.frozenPaths));
+    if ('kind' in found) return found;
+    const { exactJudge = false, frozenPaths } = g.i.commands;
+    return redStep(found, { exact: exactJudge, frozen: matcherOf(frozenPaths) });
   });
 }
