@@ -82,7 +82,7 @@ export function gitPort(input: GitInput): GitPort {
   const callMs = input.times === undefined ? undefined : input.times.callSeconds * 1000;
   const bare = hardenedRaw(rawOf(input.exec, input.command ?? ['git'], callMs), input.env ?? {});
   const bareOut = checkedOf(bare);
-  const tools = adminTools({ mainClone, raw: bare, out: bareOut });
+  const tools = adminTools({ mainClone, out: bareOut });
   const raw: GitRaw = (call) =>
     op<{ errors: GitError }>('git-pinned-raw')(async (ctx) => {
       const pinWord = call.args[0] ?? '';

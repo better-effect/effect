@@ -1,10 +1,10 @@
 import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { listEntries, readText, realPath } from '@better-effect/tools-io';
+import { listEntries, pathExists, readText, realPath } from '@better-effect/tools-io';
 import type { GitError } from '@better-effect/zf-model';
 import { gitFailure, trimmed } from './git-call.ts';
-import type { GitOut, GitRaw } from './git-call.ts';
+import type { GitOut } from './git-call.ts';
 
 export interface AdminTools {
   readonly commonOf: () => Op<string, GitError>;
@@ -17,37 +17,49 @@ export interface AdminTools {
 
 export interface AdminInput {
   readonly mainClone: string;
-  readonly raw: GitRaw;
   readonly out: GitOut;
-  readonly now?: () => number;
 }
 
 export const WORKTREES_FOLDER = 'worktrees';
-export const ADMIN_CHECK_MS = 30_000;
 export const POINTER_FILE = 'gitdir';
+const OWN_FOLDER = Object.freeze(/^gitdir: (.+)$/su);
+const ADMIN_FILES: readonly string[] = Object.freeze(['HEAD', 'commondir']);
 
 function realOr(target: string): string {
   const real = realPath(target);
   return real.kind === 'ok' ? real.value : path.resolve(target);
 }
 
+function pointsTo(dir: string, folder: string): boolean {
+  const text = readText(path.join(dir, POINTER_FILE));
+  if (text.kind !== 'ok') return false;
+  const named = path.resolve(dir, trimmed(text.value));
+  return path.basename(named) === '.git' && realOr(path.dirname(named)) === folder;
+}
+
 function pointersTo(common: string, folder: string): readonly string[] {
   const root = path.join(common, WORKTREES_FOLDER);
   const listed = listEntries(root);
   if (listed.kind !== 'ok') return [];
-  const found: string[] = [];
-  for (const entry of listed.value) {
-    if (entry.kind !== 'directory') continue;
-    const dir = path.join(root, entry.name);
-    const text = readText(path.join(dir, POINTER_FILE));
-    if (text.kind !== 'ok') continue;
-    const target = trimmed(text.value);
-    const named = path.resolve(dir, target);
-    if (path.basename(named) === '.git' && realOr(path.dirname(named)) === folder) {
-      found.push(dir);
-    }
-  }
-  return found;
+  return listed.value
+    .filter((entry) => entry.kind === 'directory')
+    .map((entry) => path.join(root, entry.name))
+    .filter((dir) => pointsTo(dir, folder));
+}
+
+function hasFile(file: string): boolean {
+  const found = pathExists(file);
+  return found.kind === 'ok' && found.value;
+}
+
+function ownAdminOf(common: string, folder: string): string | undefined {
+  const text = readText(path.join(folder, '.git'));
+  const named = text.kind === 'ok' ? OWN_FOLDER.exec(text.value.trimEnd())?.[1] : undefined;
+  if (named === undefined) return undefined;
+  const own = realOr(path.resolve(folder, named));
+  if (path.dirname(own) !== realOr(path.join(common, WORKTREES_FOLDER))) return undefined;
+  const isWhole = ADMIN_FILES.every((name) => hasFile(path.join(own, name)));
+  return isWhole && pointsTo(own, folder) ? own : undefined;
 }
 
 export function listedAdminOf(common: string, folder: string): string | undefined {
@@ -56,22 +68,8 @@ export function listedAdminOf(common: string, folder: string): string | undefine
 }
 
 export function adminTools(input: AdminInput): AdminTools {
-  const { mainClone, raw, out } = input;
+  const { mainClone, out } = input;
   const known = new Map<string, string>();
-  const checked = new Map<
-    string,
-    { readonly admin: string; readonly at: number; readonly pointer: string }
-  >();
-  const pointerOf = (real: string): string | undefined => {
-    const text = readText(path.join(real, '.git'));
-    return text.kind === 'ok' ? text.value : undefined;
-  };
-  const recentOf = (real: string): string | undefined => {
-    const recent = checked.get(real);
-    if (recent === undefined || now() - recent.at >= ADMIN_CHECK_MS) return undefined;
-    return pointerOf(real) === recent.pointer ? recent.admin : undefined;
-  };
-  const now = input.now ?? Date.now;
   const cached: { common: string | undefined } = { common: undefined };
   const commonOf = (): Op<string, GitError> =>
     op<{ errors: GitError }>('git-common-of')(async (ctx) => {
@@ -87,23 +85,8 @@ export function adminTools(input: AdminInput): AdminTools {
       const real = realOr(folder);
       const remembered = known.get(real);
       if (remembered !== undefined) return remembered;
-      const recent = recentOf(real);
-      if (recent !== undefined) return recent;
       const common = await ctx.use(commonOf());
-      if (real === realOr(mainClone)) return common;
-      const pointed = pointersTo(common, real);
-      if (pointed.length === 0) return undefined;
-      const printed = await ctx.use(
-        raw({ args: ['rev-parse', '--path-format=absolute', '--absolute-git-dir'], cwd: folder }),
-      );
-      if (printed.code !== 0) return undefined;
-      const own = realOr(trimmed(printed.stdout));
-      const admin = pointed.find((dir) => realOr(dir) === own);
-      const pointer = pointerOf(real);
-      if (admin !== undefined && pointer !== undefined) {
-        checked.set(real, { admin, at: now(), pointer });
-      }
-      return admin;
+      return real === realOr(mainClone) ? common : ownAdminOf(common, real);
     });
   const adminFor = (folder: string): Op<string, GitError> =>
     op<{ errors: GitError }>('git-admin-for')(async (ctx) => {
@@ -128,7 +111,6 @@ export function adminTools(input: AdminInput): AdminTools {
       known.set(realOr(folder), admin);
     },
     forget: (folder) => {
-      checked.delete(realOr(folder));
       known.delete(realOr(folder));
     },
     adminOf,
