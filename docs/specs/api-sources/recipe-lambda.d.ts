@@ -20,11 +20,12 @@
  * Runtime exports: 2 (`lambdaHandler`, `LAMBDA_DEFAULTS`). Budget: 1 function + 1 named-defaults
  * constant (⚑ Q-API-recipe-node-02). Type-only exports: 5.
  *
- * Host types are written structurally (a subset of `@types/aws-lambda` 8.10.164 `Context`,
- * checked in recipe-lambda.typetest.ts). Peer dependencies: `@better-effect/core`,
+ * Host types come from `@types/aws-lambda` 8.10.164 as a type-only import, so the runtime gets no
+ * dependency (checked in recipe-lambda.typetest.ts). Peer dependencies: `@better-effect/core`,
  * `@better-effect/wire` (`lazy`). In the published package the core import reads
  * `"@better-effect/core"`; here it is the sibling spec file.
  */
+import type { Context } from "aws-lambda";
 import type { Op } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -33,24 +34,23 @@ import type { Op } from "./core.js";
 
 /**
  * Every default of `lambdaHandler`, by name. Values marked "proposed" are not decided.
- * - `deadlineMarginMs`: the invocation's signal aborts this many ms before the function's
+ * - `deadlineMargin`: the invocation's signal aborts this many ms before the function's
  *   timeout, leaving time to wind down, wait for background tasks and flush telemetry
  *   (⚑ Q-API-recipe-lambda-02; 1 000 proposed).
  */
 export declare const LAMBDA_DEFAULTS: {
-  readonly deadlineMarginMs: 1000;
+  readonly deadlineMargin: 1000;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 1. Host shapes (structural subset of @types/aws-lambda)
+// 1. Host shapes (picked from @types/aws-lambda, types only)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** The `context` argument of a Lambda handler: only what this package reads. */
-export interface LambdaContext {
-  readonly awsRequestId: string;
-  readonly functionName: string;
-  getRemainingTimeInMillis(): number;
-}
+/**
+ * The `context` argument of a Lambda handler: only what this package reads.
+ * @mirrors @types/aws-lambda
+ */
+export type LambdaContext = Pick<Context, "awsRequestId" | "functionName" | "getRemainingTimeInMillis">;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 2. Options
@@ -61,7 +61,7 @@ export interface LambdaInvocation {
   /** The host context of this invocation. */
   readonly context: LambdaContext;
   /**
-   * The signal the op runs with. Aborts `deadlineMarginMs` before the function's timeout, with a
+   * The signal the op runs with. Aborts `deadlineMargin` before the function's timeout, with a
    * `DOMException` named `TimeoutError` as reason. Lambda has no client-disconnect signal.
    */
   readonly signal: AbortSignal;
@@ -90,8 +90,8 @@ export interface LambdaOptions<Event, Out, E, D> {
    * for example `() => Promise.all([tracerProvider.forceFlush(), loggerProvider.forceFlush()]).then(() => {})`.
    */
   readonly flush?: () => PromiseLike<void>;
-  /** Ms before the function's timeout at which `inv.signal` aborts. Default `LAMBDA_DEFAULTS.deadlineMarginMs`. */
-  readonly deadlineMarginMs?: number;
+  /** Ms before the function's timeout at which `inv.signal` aborts. Default `LAMBDA_DEFAULTS.deadlineMargin`. */
+  readonly deadlineMargin?: number;
   /** Where errors that have no caller go (a rejected `flush`). Default `console.error`. */
   readonly onError?: (error: unknown) => void;
 }
@@ -114,7 +114,7 @@ export type LambdaHandler<Event, Out> = (event: Event, context: LambdaContext) =
  *     });
  *
  * Per invocation (S-lambda-01 … S-lambda-09):
- * 1. `inv.signal` is created from `context.getRemainingTimeInMillis() - deadlineMarginMs`.
+ * 1. `inv.signal` is created from `context.getRemainingTimeInMillis() - deadlineMargin`.
  * 2. Deps: the environment's deps (built on first use), seen through a per-invocation view whose
  *    `waitUntil` records each task (⚑ D-05 / Q-C08-04).
  * 3. The op runs once: `handle(event, inv)(depsView, { signal: inv.signal })`.

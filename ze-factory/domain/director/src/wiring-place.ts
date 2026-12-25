@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attemptGit } from '@better-effect/zf-model';
+import { attemptGit, homeOf, jobsRootOf, privateRootOf } from '@better-effect/zf-model';
 import type { RunRecord, SlotRecord, StateError } from '@better-effect/zf-model';
 import { editableTreeOf } from '@better-effect/zf-sessions';
 import { runFilesOf } from '@better-effect/zf-state';
@@ -12,6 +12,7 @@ import {
   asideStampNameOf,
   asideStampOf,
   isCarriedHow,
+  isSamePath,
   makeRoom,
   roomPathOf,
   scratchRootOf,
@@ -27,6 +28,8 @@ export interface PlaceFacts {
   readonly nxCache: string;
   readonly runDir: string;
   readonly scratchRoot: string;
+  readonly jobsRoot: string;
+  readonly privateRoot: string;
   readonly worktree: string | undefined;
   readonly gitDir: string | undefined;
   readonly guardDir?: string | undefined;
@@ -35,10 +38,6 @@ export interface PlaceFacts {
 export type PlaceVerdict =
   | { readonly kind: 'ok'; readonly place: HarnessPlace }
   | { readonly kind: 'refused'; readonly why: string };
-
-function same(left: string, right: string): boolean {
-  return path.resolve(left) === path.resolve(right);
-}
 
 function writableOf(facts: PlaceFacts, root: string): readonly string[] {
   const { commonDir } = facts;
@@ -72,19 +71,37 @@ function gitDirRefusal(facts: PlaceFacts): string | undefined {
   return underWorktrees(facts, facts.gitDir) ?? underWorktrees(facts, facts.guardDir);
 }
 
+function sharedPrivately(facts: PlaceFacts, folders: readonly string[]): string | undefined {
+  const roots = [
+    { root: facts.privateRoot, name: 'private run folders' },
+    { root: facts.jobsRoot, name: 'private job folder' },
+  ];
+  for (const { root, name } of roots) {
+    const shared = folders.find((folder) => holds(folder, root) || holds(root, folder));
+    if (shared !== undefined) {
+      return `the writable folder ${shared} shares files with the ${name} ${root}`;
+    }
+  }
+  return undefined;
+}
+
 function refusal(facts: PlaceFacts, root: string, folders: readonly string[]): string | undefined {
   const relative = [root, ...folders].find((folder) => !path.isAbsolute(folder));
   if (relative !== undefined) return `the path ${relative} is not absolute`;
-  const clone = folders.find((folder) => same(folder, facts.mainClone));
+  const clone = folders.find((folder) => isSamePath(folder, facts.mainClone));
   if (clone !== undefined) return `the writable set holds the main clone ${clone}`;
-  const common = folders.find((folder) => same(folder, facts.commonDir));
+  const common = folders.find((folder) => isSamePath(folder, facts.commonDir));
   if (common !== undefined) return `the writable set holds the git directory ${common}`;
   const above = folders.find((folder) => holds(folder, facts.mainClone));
   if (above !== undefined)
     return `the writable folder ${above} contains the main clone ${facts.mainClone}`;
   const over = folders.find((folder) => holds(folder, facts.commonDir));
   if (over !== undefined) return `${over} contains the git directory ${facts.commonDir}`;
-  return same(root, facts.mainClone) ? `the root is the main clone ${root}` : gitDirRefusal(facts);
+  const shared = sharedPrivately(facts, folders);
+  if (shared !== undefined) return shared;
+  return isSamePath(root, facts.mainClone)
+    ? `the root is the main clone ${root}`
+    : gitDirRefusal(facts);
 }
 
 function placeWith(input: {
@@ -270,6 +287,8 @@ export function factsOf(
     nxCache: path.join(mainClone, config.nxCacheFolder),
     runDir: run.runDir,
     scratchRoot: scratchRootOf(mainClone, config.worktreesFolder, run.runId),
+    jobsRoot: jobsRootOf(homeOf(c.deps.env, c.deps.host.userHome)),
+    privateRoot: privateRootOf(homeOf(c.deps.env, c.deps.host.userHome)),
     ...dirs,
   };
 }
@@ -321,6 +340,7 @@ export function placeFor(
         c.deps.log.event({ slot, event: 'place-refused', detail: { reason: 'there is no run' } });
         return undefined;
       }
+      c.memory.heldRuns.add(run.runId);
       const worktree = run.worktree?.path;
       const gitDir = worktree === undefined ? undefined : await ctx.use(gitDirOf(c, worktree));
       const room =

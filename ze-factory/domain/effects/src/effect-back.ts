@@ -1,4 +1,5 @@
 import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { isRecord, isString } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import { isoOf } from '@better-effect/zf-model';
@@ -19,6 +20,7 @@ import type { Back, IssueA, IssueB, PullA, PullB } from './effect-kinds.ts';
 import { bodySigOf } from './effect-normalize.ts';
 import { pushBack } from './effect-push.ts';
 import { threadBack } from './effect-thread.ts';
+import type { Receipt } from '@better-effect/zf-state';
 import { VERDICT_CHECK } from '@better-effect/zf-work-order';
 
 function isOwnPick(job: WriteJob, body: string): boolean {
@@ -73,12 +75,18 @@ function foundReview(job: WriteJob, reviews: readonly TrackerReview[]): boolean 
   return file !== undefined && reviews.some((review) => isOwnReview(job, file, review));
 }
 
-function foundComment(job: WriteJob, n: number, pick: boolean): Back {
+function sameAs(job: WriteJob, pick: boolean): (body: string) => boolean {
+  return (body) => (pick ? isOwnPick(job, body) : body === job.body || signedAs(job, body));
+}
+
+export function foundComment(
+  job: WriteJob,
+  n: number,
+  same: (body: string) => boolean,
+): Op<Receipt | undefined, TrackerError> {
   return op<{ errors: TrackerError }>('back-comment')(async (ctx) => {
     const list = await ctx.use(job.d.tracker.comments(n));
     const since = job.i.run.claimCommentId ?? 0;
-    const same = (body: string): boolean =>
-      pick ? isOwnPick(job, body) : body === job.body || signedAs(job, body);
     const taken = [...job.refs.urls.values()];
     const found = list.findLast(
       (comment) =>
@@ -127,14 +135,13 @@ function backIssueA(job: WriteJob, e: IssueA): Back {
       return foundComment(
         job,
         e.on === 'pr' ? (job.pull ?? 0) : targetOf(e.issue, job),
-        e.marker === 'pick',
+        sameAs(job, e.marker === 'pick'),
       );
     case 'swap-state-label':
-      return backIssue(
-        job,
-        own,
-        (labels) => labels.includes(`${STAGE}${e.to}`) && !labels.includes(`${STAGE}${e.from}`),
-      );
+      return backIssue(job, own, (labels) => {
+        const stages = labels.filter((label) => label.startsWith(STAGE));
+        return stages.length === 1 && stages[0] === `${STAGE}${e.to}`;
+      });
     case 'add-label':
       return backIssue(job, targetOf(e.issue, job), (labels) => labels.includes(e.label));
     case 'remove-label':

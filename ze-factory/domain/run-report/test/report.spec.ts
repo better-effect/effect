@@ -228,7 +228,7 @@ describe('run report: unit tests generated from this BDD description: Given the 
     expect(lines).toContain(
       'Report of the agent-director: 1970-01-01T00:00:00.000Z to 1970-01-01T01:00:00.000Z (1 h)',
     );
-    expect(lines.filter((line) => line === 'none')).toHaveLength(4);
+    expect(lines.filter((line) => line === 'none')).toHaveLength(5);
   });
 
   it('[ADRR-29] the full text has the tables and the short text has the orders and the tokens only (valid)', () => {

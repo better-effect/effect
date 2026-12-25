@@ -112,6 +112,7 @@ describe('loop claim: unit tests generated from this BDD description: Given a cl
           starts += 1;
           return {
             beatNow: () => done({ kind: 'stopped' as const }),
+            hold: (work) => work,
             ownership: () => 'verified' as const,
             stop: () => undefined,
           };
