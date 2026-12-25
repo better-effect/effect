@@ -394,7 +394,7 @@ export interface RuleOptions {
     };
     // (undocumented)
     'no-ambient-clock': {
-        readonly sources?: readonly ('Date.now' | 'new Date' | 'setTimeout' | 'Math.random')[];
+        readonly sources?: readonly ('Date.now' | 'new Date' | 'setTimeout' | 'setInterval' | 'Math.random' | 'crypto.randomUUID' | 'crypto.getRandomValues')[];
     };
     // (undocumented)
     'no-duplicate-error-name': {
