@@ -7,7 +7,7 @@ import { memo, batch } from "./cache.js";
 import type { KeyValueStore, StoredEntry } from "./cache.js";
 import { decode } from "./schema.js";
 import { withSpan } from "./otel.js";
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 
 const User = z.object({ id: z.string(), name: z.string() });
 type User = z.output<typeof User>;
@@ -77,10 +77,10 @@ export const makeTracedLoader = (deps: { db: Db }) =>
 
 // #region ex5
 // 5. Beta: a shared second tier behind the in-process memo (⚑ D-23). Any KeyValueStore works: a Map in tests, Keyv in production.
-export const makeProfileCache = (kv: KeyValueStore<StoredEntry>) =>
+export const makeProfileCache = (store: KeyValueStore<StoredEntry>) =>
   memo(loadUser, {
     ttl: (r) => (r.kind === "ok" ? 600_000 : 0),
-    store: { kv, namespace: "profiles/v1", value: User },
+    persist: { store, namespace: "profiles/v1", value: User },
   });
 export const inTests = makeProfileCache(new Map<string, StoredEntry>());
 // #endregion ex5
