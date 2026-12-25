@@ -82,10 +82,10 @@ describe('doc sample gate: wiring', () => {
 const SCRIPT = path.resolve(import.meta.dirname, '../docs-samples.ts');
 const SPAWN_TIMEOUT_MS = 60_000;
 const RULE = 'wildcard-module-syntax';
-const GATE = 'docs-samples';
 const PAGE = 'docs/page.md';
 const WILDCARD = "import * as z from 'zod/mini';";
 const NAMED_FIX = "import { z } from 'zod/mini'";
+const GATE = 'docs-samples';
 
 const wildcardAt = (line: number, file = PAGE): SampleFinding => ({ file, line, rule: RULE });
 
