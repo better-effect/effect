@@ -8,8 +8,11 @@ import {
   checkPrBody,
   checkReviewFile,
   checkVerdictStatus,
+  expectedVerdictRound,
+  isReviewStage,
 } from './effect-checks.ts';
 import type { AskerCheck } from './effect-checks.ts';
+import { classProblem } from './effect-finding-class.ts';
 import { checkLabel } from './effect-labels.ts';
 import { markerKeyNamed, postedKeys, swapFactsOf } from './effect-gather.ts';
 import type { Gathered } from './effect-gather.ts';
@@ -46,6 +49,7 @@ export interface CheckExtras {
   readonly login: string;
   readonly review: ReviewRead | undefined;
   readonly threads?: ThreadRead | undefined;
+  readonly findings?: readonly string[];
   readonly checkAsker?: boolean;
 }
 export interface PlannedVerdict {
@@ -96,6 +100,13 @@ function unpushedWhy(key: string, env: CheckEnv): string | undefined {
   return READY_KEYS.includes(key) && env.g.facts.unpushed && !pushed ? UNPUSHED_WHY : undefined;
 }
 
+function findingWhy(e: EffectOf<'comment'>, env: CheckEnv): string | undefined {
+  const { state } = env;
+  if (e.marker !== 'verdict-changes-requested' || !isReviewStage(state)) return undefined;
+  const round = expectedVerdictRound(env.g.markers, state);
+  return classProblem(round, [env.body, ...(env.extras.findings ?? [])]);
+}
+
 function checkComment(e: EffectOf<'comment'>, env: CheckEnv, full = true): Verdict {
   const key = e.marker === 'none' ? 'none' : markerKeyNamed(e.marker);
   if (key === undefined) return refuse(noMarkerWhy(e.marker, env));
@@ -109,6 +120,10 @@ function checkComment(e: EffectOf<'comment'>, env: CheckEnv, full = true): Verdi
       reviewOnlyFailure(key, env.state, env.g) ??
       (full ? checkMarkerBody(key, env.body, env.g.facts) : undefined),
   );
+}
+
+function checkCommentAndFindings(e: EffectOf<'comment'>, env: CheckEnv, full = true): Verdict {
+  return checkComment(e, env, full) ?? refuse(findingWhy(e, env));
 }
 
 function checkOpenPr(e: EffectOf<'open-pr'>, env: CheckEnv): Verdict {
@@ -262,7 +277,7 @@ function askerCheckOf(env: CheckEnv): AskerCheck | undefined {
 }
 
 const CHECKS: Readonly<Partial<Record<EffectKind, Check>>> = Object.freeze({
-  comment: (e, env) => (e.kind === 'comment' ? checkComment(e, env) : undefined),
+  comment: (e, env) => (e.kind === 'comment' ? checkCommentAndFindings(e, env) : undefined),
   'swap-state-label': (e, env) =>
     e.kind === 'swap-state-label'
       ? (noPullWhy(e, env) ??
@@ -341,7 +356,7 @@ const EARLY_KINDS: readonly EffectKind[] = Object.freeze([
 ]);
 
 function checkEarlyStatic(effect: ResultEffect, env: CheckEnv): Verdict {
-  if (effect.kind === 'comment') return checkComment(effect, env, false);
+  if (effect.kind === 'comment') return checkCommentAndFindings(effect, env, false);
   if (effect.kind === 'swap-state-label') {
     const row = swapStart(effect, env.state, env.table, swapFactsOf(env.g, []));
     return noPullWhy(effect, env) ?? ('kind' in row ? fromRow(row) : undefined);
