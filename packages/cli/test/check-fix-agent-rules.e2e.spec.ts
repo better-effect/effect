@@ -213,6 +213,7 @@ describe(
       expect(requests).toHaveLength(2);
       expect(outcome.exitCode).toBe(1);
       expect(text).toContain(lateName(1));
+      expect(text).toContain('could not be checked for better-effect.agentRules');
     });
 
     it('[AGR-14] [regression] without the field a file with a syntax error still counts as progress', async () => {
