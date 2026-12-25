@@ -1,6 +1,6 @@
 # RetrySafe
 
-No summary yet.
+The compile-time check of `retry`: an op that can fail with `TimeoutLimitError` must be marked with `idempotent`.
 
 ```dts
 export type RetrySafe<O> = 0 extends 1 & ErrorOf<O> ? [

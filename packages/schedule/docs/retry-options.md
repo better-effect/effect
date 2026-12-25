@@ -1,6 +1,6 @@
 # RetryOptions
 
-No summary yet.
+The options of `retry`: which results it retries, how many times, and how long it waits between runs.
 
 ```dts
 export type RetryOptions<A, E> = RetryBase<A, E> & ({

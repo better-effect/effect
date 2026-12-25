@@ -34,6 +34,10 @@ interface RetryBase<A, E> {
   readonly onAttempt?: (info: PolicyInfo<E, A>) => void;
 }
 
+/**
+ * The options of `retry`: which results it retries, how many times, and how long it waits between runs.
+ * @see https://better-effect.dev/api/schedule/RetryOptions
+ */
 export type RetryOptions<A, E> = RetryBase<A, E> &
   (
     | {
@@ -46,6 +50,10 @@ export type RetryOptions<A, E> = RetryBase<A, E> &
       }
   );
 
+/**
+ * The compile-time check of `retry`: an op that can fail with `TimeoutLimitError` must be marked with `idempotent`.
+ * @see https://better-effect.dev/api/schedule/RetrySafe
+ */
 export type RetrySafe<O> = 0 extends 1 & ErrorOf<O>
   ? []
   : [Extract<ErrorOf<O>, { readonly name: 'TimeoutLimitError' }>] extends [never]
@@ -71,6 +79,10 @@ function holdsFields(value: unknown): value is object {
   return (typeof value === 'object' && value !== null) || typeof value === 'function';
 }
 
+/**
+ * Reads the wait in milliseconds from the failure's own `retryAfter` field; gives `undefined` unless it is a finite number of 0 or more.
+ * @see https://better-effect.dev/api/schedule/DEFAULT_RETRY_AFTER
+ */
 export const DEFAULT_RETRY_AFTER = (failure: unknown): number | undefined => {
   if (!holdsFields(failure) || !Object.hasOwn(failure, 'retryAfter')) return undefined;
   const ms: unknown = Reflect.get(failure, 'retryAfter');
@@ -137,6 +149,14 @@ async function wantsAgain<A, E>(
   return wanted(retryOnError, result.error);
 }
 
+function isTimes(value: unknown): value is number {
+  return value === Number.POSITIVE_INFINITY || isNonNegativeSafeInteger(value);
+}
+
+/**
+ * `times: Infinity` is for migrated retries; `no-unbounded-retry` reports new uses outside deprecated code.
+ * @see https://better-effect.dev/api/schedule/retry
+ */
 export function retry<O extends AnyOp>(
   target: O,
   options: RetryOptions<ValueOf<O>, ErrorOf<O>>,
@@ -147,7 +167,7 @@ export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>)
   const retryOnError = tagsOf(options.retryOnError);
   const waits: Waits<A, E> = { delay, policy, retryAfter };
   const wants: Wants<A, E> = { retryIf, retryOnError };
-  if (times !== undefined && !isNonNegativeSafeInteger(times)) {
+  if (times !== undefined && !isTimes(times)) {
     return panic(new RangeError(INVALID_TIMES_MESSAGE));
   }
   if (delay !== undefined && !isNonNegativeInteger(delay)) {
