@@ -132,8 +132,9 @@ export function nextTick(
     const nap = napOf(scope, clock, TICK_MS);
     const ended = Promise.race([nap.done, deps.signals.arrival()]);
     await (wake === undefined ? ended : Promise.race([ended, wake.arrival()]));
-    if (wake?.take() === true) {
-      const gap = napOf(scope, clock, gapOf(clock, input.tickAt));
+    const left = wake?.take() === true ? gapOf(clock, input.tickAt) : 0;
+    if (left > 0) {
+      const gap = napOf(scope, clock, left);
       await Promise.race([ended, gap.done]);
       gap.abort('wake');
       await gap.done;

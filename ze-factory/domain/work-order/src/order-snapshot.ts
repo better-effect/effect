@@ -37,7 +37,11 @@ export type SnapshotContext = Pick<
   'tracker' | 'now' | 'signal' | 'log' | 'snapshotRetry' | 'leaseUntil'
 >;
 
-function snapshotOnce(context: SnapshotContext, claimed: Claimed): Op<Snapshotted> {
+export type SnapshotAsk = Pick<Claimed, 'slot' | 'runId' | 'issue' | 'pull' | 'state'> & {
+  readonly snapshot: Pick<Claimed['snapshot'], 'claimRefs'>;
+};
+
+function snapshotOnce(context: SnapshotContext, claimed: SnapshotAsk): Op<Snapshotted> {
   return recover(
     map(
       readSnapshot(context.tracker, {
@@ -94,7 +98,7 @@ function untilReset(context: SnapshotContext, wait: number): Op<void> {
   });
 }
 
-export function snapshotOf(context: SnapshotContext, claimed: Claimed): Op<Snapshotted> {
+export function snapshotOf(context: SnapshotContext, claimed: SnapshotAsk): Op<Snapshotted> {
   return op('order-snapshot')(async (ctx) => {
     let waited = 0;
     let attempt = 1;

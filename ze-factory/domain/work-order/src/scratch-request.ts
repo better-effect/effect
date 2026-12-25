@@ -18,9 +18,9 @@ import type { Gathered, InputRequest, RequestContext, Scratched } from './reques
 import type { Log } from '@better-effect/zf-ports';
 import type { RunFiles } from '@better-effect/zf-state';
 import { RUNNER_FILE_MAX } from './result-files.ts';
-import type { PoolNote, ScratchBase } from '@better-effect/zf-worktrees';
+import type { PoolNote, ScratchBase, WorktreeMade } from '@better-effect/zf-worktrees';
 import { readyStepsOf } from './room-steps.ts';
-import { scratchStepsOf } from './prepare-steps.ts';
+import { ALL_STEPS, scratchStepsOf } from './prepare-steps.ts';
 
 export type ScratchRequest = Extract<InputRequest, { kind: 'scratch-worktree' }>;
 export type ScratchContext = Pick<
@@ -43,6 +43,8 @@ export type ScratchContext = Pick<
   | 'planBase'
   | 'orderSpeed'
   | 'takeRoom'
+  | 'making'
+  | 'kit'
 > & { readonly log?: Log };
 export interface ScratchTarget {
   readonly slot?: string;
@@ -118,6 +120,11 @@ export interface ListedScratch {
   readonly prepared: boolean;
   readonly sha?: string;
   readonly unusable?: boolean;
+  readonly steps?: readonly string[];
+}
+
+function stepsOfLine(value: unknown): Pick<ListedScratch, 'steps'> {
+  return isArray(value) ? { steps: value.filter(isString) } : {};
 }
 
 function listedOf(line: string): ListedScratch | undefined {
@@ -135,6 +142,7 @@ function listedOf(line: string): ListedScratch | undefined {
     prepared,
     ...(isString(sha) && sha !== '' ? { sha } : {}),
     ...(parsed.value['unusable'] === true ? { unusable: true } : {}),
+    ...stepsOfLine(parsed.value['steps']),
   };
 }
 
@@ -216,19 +224,19 @@ function noRecord(): Op<void, StateError> {
   return op<{ errors: StateError }>('scratch-no-record')(async () => Promise.resolve());
 }
 
-export function scratchOf(
+interface ScratchPlaced {
+  readonly merged: MergedBase;
+  readonly made: WorktreeMade | undefined;
+}
+
+function scratchPlaced(
   context: ScratchContext,
   target: ScratchTarget,
   base: ScratchBase,
-  current = false,
-): Op<Scratched, StateError> {
+): Op<ScratchPlaced, StateError> {
   const { branch } = target;
   const root = scratchRootOf(context.mainClone, context.worktreesFolder, target.runId);
-  return op<{ errors: StateError }>('scratch-worktree')(async (ctx) => {
-    const problem = await ctx.use(preflight(context, base, branch));
-    if (problem !== undefined) return scratchFailure(problem);
-    const same = await ctx.use(reusable(context, target.runDir, { base, current }));
-    if (same !== undefined) return { info: same, failed: [], stopped: false };
+  return op<{ errors: StateError }>('scratch-placed')(async (ctx) => {
     const taken = await ctx.use(
       recover(takenNamesOf(context.git, context.files, root), {
         GitError: (): ReadonlySet<string> => new Set<string>(),
@@ -236,7 +244,7 @@ export function scratchOf(
       }),
     );
     const merged = await ctx.use(mergedBaseOf(context, target, base));
-    if (merged.kind === 'failed') return scratchFailure(merged.why);
+    if (merged.kind === 'failed') return { merged, made: undefined };
     const made = await ctx.use(
       makeWorktree(context.git, context.lock, {
         plan: scratchPlan({
@@ -255,8 +263,30 @@ export function scratchOf(
         record: noRecord,
       }),
     );
-    if (made.kind !== 'made')
-      return scratchFailure(made.kind === 'failed' ? made.detail : 'no scratch worktree');
+    return { merged, made };
+  });
+}
+
+export function scratchOf(
+  context: ScratchContext,
+  target: ScratchTarget,
+  base: ScratchBase,
+  current = false,
+  steps?: readonly string[],
+): Op<Scratched, StateError> {
+  const { branch } = target;
+  return op<{ errors: StateError }>('scratch-worktree')(async (ctx) => {
+    const problem = await ctx.use(preflight(context, base, branch));
+    if (problem !== undefined) return scratchFailure(problem);
+    const same = await ctx.use(reusable(context, target.runDir, { base, current }));
+    if (same !== undefined) return { info: same, failed: [], stopped: false };
+    const placed = scratchPlaced(context, target, base);
+    const { merged, made } = await ctx.use(
+      context.making === undefined ? placed : context.making.run(placed),
+    );
+    if (merged.kind === 'failed') return scratchFailure(merged.why);
+    if (made?.kind !== 'made')
+      return scratchFailure(made?.kind === 'failed' ? made.detail : 'no scratch worktree');
     const conflicts = merged.kind === 'made' ? merged.conflicts : [];
     return ctx.use(
       preparedScratch(context, target, {
@@ -265,6 +295,7 @@ export function scratchOf(
         conflicts,
         room: made.room,
         head: made.baseSha,
+        steps,
       }),
     );
   });
@@ -273,6 +304,7 @@ export function scratchOf(
 interface ScratchMade extends Pick<ListedScratch, 'path' | 'base' | 'conflicts'> {
   readonly room: PoolNote | undefined;
   readonly head: string;
+  readonly steps: readonly string[] | undefined;
 }
 
 function preparedScratch(
@@ -280,8 +312,10 @@ function preparedScratch(
   target: ScratchTarget,
   scratch: ScratchMade,
 ): Op<Scratched, StateError> {
-  const { room, head: at, ...made } = scratch;
+  const { room, head: at, steps, ...made } = scratch;
   return op<{ errors: StateError }>('scratch-prepared')(async (ctx) => {
+    const ready =
+      made.conflicts.length > 0 ? [] : await ctx.use(readyStepsOf(context, { room, head: at }));
     const prepared =
       made.conflicts.length > 0
         ? undefined
@@ -294,8 +328,8 @@ function preparedScratch(
               runDir: target.runDir,
               signal: context.signal,
               times: context.prepare,
-              skip: await ctx.use(readyStepsOf(context, { room, head: at })),
-              steps: scratchStepsOf(context.orderSpeed, target.state),
+              skip: ready,
+              steps: steps ?? scratchStepsOf(context.orderSpeed, target.state),
             }),
           );
     if (prepared?.kind === 'stopped') return { info: undefined, failed: [], stopped: true };
@@ -307,7 +341,11 @@ function preparedScratch(
       };
     }
     const head = await ctx.use(headOfScratch(context, made.path));
-    const info: ListedScratch = { ...made, prepared: prepared !== undefined, ...head };
+    const done =
+      steps === undefined || prepared === undefined
+        ? {}
+        : { steps: ALL_STEPS.filter((key) => steps.includes(key) || ready.includes(key)) };
+    const info: ListedScratch = { ...made, prepared: prepared !== undefined, ...head, ...done };
     await ctx.use(listScratch(context, target.runDir, info));
     return { info, failed: [], stopped: false };
   });

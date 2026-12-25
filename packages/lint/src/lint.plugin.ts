@@ -2,15 +2,16 @@ export {
   BORROWED_TYPESCRIPT_FILES,
   OXLINT_PRESET_FILES,
   PLUGIN_PREFIX,
-  borrowed,
   buildPresets,
   configs,
   presetRowIds,
   presets,
   renderOxlintPreset,
 } from './presets.ts';
-export type { BorrowedRule, FlatConfigEntry, PresetRules, YagniPlugin } from './presets.ts';
+export type { FlatConfigEntry, PresetRules, YagniPlugin } from './presets.ts';
 export { plugin as default } from './presets.ts';
+export { borrowed } from './presets/borrowed.ts';
+export type { BorrowedRule } from './presets/borrowed.ts';
 export { filterByCompilerFlags } from './compiler-flags.ts';
 export type { CompilerFlags, FlagFilteredEntries, LeftOutRule } from './compiler-flags.ts';
 export { FIX_MESSAGE_MISSING, checkFixMessages, rowOf } from './catalogue.ts';

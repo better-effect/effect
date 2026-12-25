@@ -25,7 +25,7 @@ import type { SlotPlan } from '@better-effect/zf-sessions';
 export const DRY_RUN_HEAD = 'dry run: nothing is written to the tracker and no session starts';
 
 function workerOfPlan(slot: SlotPlan, plan: StartPlan): Worker {
-  const own = statesOf(slot.model, plan.config.decide.excludedModels);
+  const own = statesOf(slot.model, plan.config.decide.excludedModels, plan.vendorPolicy.topModels);
   const allowed: readonly string[] | undefined = slotStatesOf(plan.answer).get(slot.slot);
   return {
     id: slot.agentId,
@@ -35,6 +35,9 @@ function workerOfPlan(slot: SlotPlan, plan: StartPlan): Worker {
     sameVendorAllowed: plan.vendorPolicy.unknownAuthorsAllowed === true,
     sameVendorReviewer: plan.vendorPolicy.sameVendorReviewers.includes(slot.vendor),
     vendorRules: plan.vendorPolicy.vendors ?? [],
+    ...(plan.vendorPolicy.topModels === undefined
+      ? {}
+      : { topModels: plan.vendorPolicy.topModels }),
   };
 }
 

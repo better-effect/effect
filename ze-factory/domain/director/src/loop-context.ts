@@ -17,6 +17,7 @@ import type {
   EndReason,
   HarnessID,
   HostInfo,
+  JobName,
   Knowledge,
   Limits,
   StartPlan,
@@ -51,6 +52,8 @@ import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { StateCell } from '@better-effect/zf-state';
 import type { WatchMemory } from './watch.ts';
 import { newAheadMemory } from './ahead-state.ts';
+import { newReadyMemory } from './ready-state.ts';
+import type { ReadyMemory } from './ready-state.ts';
 import { newWake } from './wake.ts';
 import type { Wake } from './wake.ts';
 import type { ResultWatch } from './loop-results.ts';
@@ -160,11 +163,19 @@ export interface StartBeatMemory {
 
 export interface SelfUpdateMemory {
   dueAt: number | undefined;
+  firstAt: number | undefined;
+  lookedAt: string | undefined;
   refused: string | undefined;
   moveTo: string | undefined;
 }
 
+export interface ClaimFirstMemory {
+  on: boolean;
+  left: (() => Op<void>) | undefined;
+}
+
 export interface LoopMemory {
+  readonly claimFirst: ClaimFirstMemory;
   readonly wake: Wake;
   readonly slotWakes: Set<string>;
   readonly resultWatches: Map<string, ResultWatch>;
@@ -190,6 +201,7 @@ export interface LoopMemory {
   readonly candidates: CandidateMemory;
   readonly ahead: AheadMemory;
   readonly pool: PoolMemory;
+  readonly ready: ReadyMemory;
   readonly startBeat: StartBeatMemory;
   ledger: RunSummary[];
   tick: number;
@@ -249,6 +261,7 @@ export interface LoopMemory {
 
 export interface LoopSwap extends Partial<Pick<ReloadedRules, 'config' | 'knowledge'>> {
   readonly answer?: StartPlan['answer'];
+  readonly jobs?: readonly JobName[];
 }
 
 export interface LoopContext {
@@ -274,6 +287,7 @@ export const NO_STOP: StopSignal = Object.freeze({
 
 export function newMemory(): LoopMemory {
   return {
+    claimFirst: { on: false, left: undefined },
     wake: newWake(),
     slotWakes: new Set(),
     resultWatches: new Map(),
@@ -300,6 +314,7 @@ export function newMemory(): LoopMemory {
     candidates: createCandidateMemory(),
     ahead: newAheadMemory(),
     pool: newPoolMemory(),
+    ready: newReadyMemory(),
     startBeat: {
       fields: undefined,
       gone: false,
@@ -346,7 +361,13 @@ export function newMemory(): LoopMemory {
     ledgerCounts: new Map(),
     clockAt: undefined,
     selfUpdateSaid: false,
-    selfUpdate: { dueAt: undefined, refused: undefined, moveTo: undefined },
+    selfUpdate: {
+      dueAt: undefined,
+      firstAt: undefined,
+      lookedAt: undefined,
+      refused: undefined,
+      moveTo: undefined,
+    },
     reload: newReloadMemory(),
     baseCheckAt: undefined,
     laggingSince: undefined,

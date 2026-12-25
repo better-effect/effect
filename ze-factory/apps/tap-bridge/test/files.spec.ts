@@ -8,11 +8,15 @@ import {
   closeSession,
   COMMANDS,
   keyOf,
+  readOptions,
+  rowsOf,
   runCommand,
   stateOf,
 } from '../src/commands.ts';
+import type { HostTerminal } from '@better-effect/zf-session-host-contract';
 import type { CommandInput } from '../src/commands.ts';
-import { FILES } from '../src/config.ts';
+import { FILES, TERMINAL_NAME } from '../src/config.ts';
+import { DEFAULT_OPTIONS } from '../src/model/options.ts';
 import { failed, messageOf } from '../src/model/types.ts';
 import { spoolPort } from '../src/spool.ts';
 import { saveToken, tokenSource } from '../src/token-source.ts';
@@ -232,7 +236,7 @@ describe('files of the bridge: unit tests generated from this BDD description: G
         clientId: 'c',
       }),
     );
-    const renewed = await tokenSource(file).renewed();
+    const renewed = await tokenSource(file).renewed('a1');
     expect(renewed.kind === 'ok' ? '' : messageOf(renewed)).toBe(
       'the chat sign-in ran out: sign in again',
     );
@@ -266,6 +270,51 @@ describe('files of the bridge: unit tests generated from this BDD description: G
     expect(pressed).toEqual(['ctrl+c', 'ctrl+c']);
     expect(typed).toEqual(['exit']);
     expect(waits).toHaveLength(1);
+  });
+
+  it('[FI-14] the roster takes the labels of the list with no call for each terminal, and asks only for a row that has none (valid, exceptional)', async () => {
+    const asked: string[] = [];
+    const row = (name: string, more: Partial<HostTerminal> = {}): HostTerminal => ({
+      name,
+      address: `t-${name}`,
+      ours: true,
+      slot: name,
+      placement: undefined,
+      agent: undefined,
+      ...more,
+    });
+    const labels = { where: 'w1 m1', 'ad-summary': 'free' };
+    const rows = [
+      row('w1', { labels }),
+      row('w2'),
+      row('w3', { ended: 'killed' }),
+      row('x', { ours: false }),
+      row(TERMINAL_NAME, { labels }),
+    ];
+    const read = await rowsOf({
+      terminals: () => op('fake-terminals')(async () => Promise.resolve(rows)),
+      terminalLabels: (terminal) =>
+        op('fake-labels')(async () => {
+          asked.push(terminal);
+          return Promise.resolve({ where: 'w2 m2' });
+        }),
+    });
+    expect(asked).toEqual(['t-w2']);
+    expect(read).toEqual({
+      kind: 'ok',
+      value: [
+        { name: 'w1', where: 'w1 m1', summary: 'free', ended: false },
+        { name: 'w2', where: 'w2 m2', summary: undefined, ended: false },
+        { name: 'w3', where: undefined, summary: undefined, ended: true },
+      ],
+    });
+  });
+
+  it('[FI-15] the options come from the config file, a missing file gives the defaults and a broken one is a failure (valid, exceptional)', async () => {
+    const file = path.join(folder(), 'ze-factory.json');
+    expect(await readOptions(file)).toEqual({ kind: 'ok', value: DEFAULT_OPTIONS });
+    writeFileSync(file, '{');
+    expect((await readOptions(file)).kind).toBe('failure');
   });
 
   it('[FI-13] a terminal with no session gets no key, a kept shell gets no exit, and a session that never stops is told (invalid, exceptional)', async () => {

@@ -1,6 +1,6 @@
 # AIRLOCK_RETRY_TIMES
 
-No summary yet.
+The largest number of retries that `airlock` makes when the caller gives no `times`.
 
 ```dts
 export declare const AIRLOCK_RETRY_TIMES = 3;
