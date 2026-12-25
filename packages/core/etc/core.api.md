@@ -241,10 +241,11 @@ export { PolicyInfo }
 // @public
 export function provide<A, E, R, P extends Partial<R>>(op: Op<A, E, R>, deps: P): NoInfer<Op<A, E, Omit<R, keyof P>>>;
 
-// Warning: (ae-forgotten-export) The symbol "Race" needs to be exported by the entry point index.d.ts
-//
 // @public
-export const race: Race;
+export function race<const T extends readonly AnyOp[]>(ops: T, options?: RaceOptions): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
+
+// @public
+export function race<A, E, R>(ops: Iterable<Op<A, E, R>>, options?: RaceOptions): NoInfer<Op<A, E, R>>;
 
 // @public
 export interface RaceOptions {
