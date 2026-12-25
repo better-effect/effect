@@ -194,6 +194,53 @@ const TABLES: readonly (readonly [source: readonly string[], rows: readonly Row[
   [STRICT_CASE, STRICT_ROWS],
 ];
 
+const EMPTY_CONDITIONAL_CASES: readonly string[] = [
+  "  it.skipIf(false)('skips with no assertion', () => {});",
+  "  it.runIf(true)('runs with no assertion', () => {});",
+  "  skippedIt('skips by alias with no assertion', () => {});",
+  "  ranIt('runs by alias with no assertion', () => {});",
+];
+
+const STANDALONE_EXPECT = 'expect(2).toBe(2);';
+
+const CONDITIONAL_CASE: readonly string[] = [
+  "import { describe, expect, it } from '@rstest/core';",
+  '',
+  'const skippedIt = it.skipIf(false);',
+  'const ranIt = it.runIf(true);',
+  '',
+  "describe('conditional cases', () => {",
+  "  it.skipIf(false)('skips', () => {",
+  '    expect(1).toBe(1);',
+  '  });',
+  "  it.runIf(true)('runs', () => {",
+  '    expect(1).toBe(1);',
+  '  });',
+  "  skippedIt('skips by alias', () => {",
+  '    expect(1).toBe(1);',
+  '  });',
+  "  ranIt('runs by alias', () => {",
+  '    expect(1).toBe(1);',
+  '  });',
+  ...EMPTY_CONDITIONAL_CASES,
+  '});',
+  '',
+  STANDALONE_EXPECT,
+];
+
+const FOREIGN_ASSERTION = '  expect(1).toBe(1);';
+
+const FOREIGN_CASE: readonly string[] = [
+  "import { expect } from '@rstest/core';",
+  "import { it } from 'another-runner';",
+  '',
+  'const skippedIt = it.skipIf(false);',
+  '',
+  "skippedIt('belongs to another runner', () => {",
+  FOREIGN_ASSERTION,
+  '});',
+];
+
 const FIXED_FORMS: readonly string[] = [
   "it('uses test'",
   '.toBe(true)',
@@ -220,6 +267,11 @@ async function findingsIn(source: readonly string[]): Promise<readonly Finding[]
   return messages.map(({ ruleId, line }): Finding => [ruleId ?? 'fatal', line]);
 }
 
+async function linesWith(source: readonly string[], rule: string): Promise<readonly number[]> {
+  const findings = await findingsIn(source);
+  return findings.filter(([reported]) => reported === rule).map(([, line]) => line);
+}
+
 const isOn = (entry: unknown): boolean => {
   const values: readonly unknown[] = Array.isArray(entry) ? entry : [];
   return values.length > 0 && values[0] !== 0;
@@ -243,15 +295,42 @@ describe('lint hosts', () => {
       it(
         `[${id}] ${subject} is reported by eslint (invalid)`,
         async () => {
-          const lines = (await findingsIn(source))
-            .filter(([reported]) => reported === rule)
-            .map(([, line]) => line);
-          expect(lines).toEqual([source.lastIndexOf(text) + 1]);
+          expect(await linesWith(source, rule)).toEqual([source.lastIndexOf(text) + 1]);
         },
         LINT_TIMEOUT_MS,
       );
     }
   }
+
+  it(
+    '[LH-2464-1] an expect inside a skipIf or runIf case or an alias of one is not standalone (valid)',
+    async () => {
+      expect(await linesWith(CONDITIONAL_CASE, 'jest/no-standalone-expect')).toEqual([
+        CONDITIONAL_CASE.indexOf(STANDALONE_EXPECT) + 1,
+      ]);
+    },
+    LINT_TIMEOUT_MS,
+  );
+
+  it(
+    '[LH-2464-2] a skipIf or runIf case or an alias of one with no assertion is reported once (invalid)',
+    async () => {
+      expect(await linesWith(CONDITIONAL_CASE, 'jest/expect-expect')).toEqual(
+        EMPTY_CONDITIONAL_CASES.map((line) => CONDITIONAL_CASE.indexOf(line) + 1),
+      );
+    },
+    LINT_TIMEOUT_MS,
+  );
+
+  it(
+    '[LH-2464-3] [regression] an alias of another runner is no rstest case (invalid)',
+    async () => {
+      expect(await linesWith(FOREIGN_CASE, 'jest/no-standalone-expect')).toEqual([
+        FOREIGN_CASE.indexOf(FOREIGN_ASSERTION) + 1,
+      ]);
+    },
+    LINT_TIMEOUT_MS,
+  );
 
   it(
     '[LH-1808-7] the autofix writes the one form of each assertion and declaration (valid)',
