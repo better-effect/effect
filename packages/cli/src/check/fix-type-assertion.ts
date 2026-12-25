@@ -29,7 +29,7 @@ import type {
   TypeChecker,
   TypeNode,
 } from 'typescript';
-import type { FileEdit, FixGenerator, FixSite } from './fix.ts';
+import type { FixGenerator } from './fix.ts';
 import {
   LEFT_ASSERTION_ANY,
   LEFT_ASSERTION_COMMENT,
@@ -37,16 +37,17 @@ import {
   LEFT_ASSERTION_UNPROVEN,
   SOURCE_FILE_PATTERNS,
   TYPE_ASSERTION_RULE,
-  editFileOf,
+  editFilesOf,
   hasCommentIn,
+  leftPlan,
+  planAt,
   siteLinter,
+  siteOfRule,
   sourceFilesOf,
 } from './fix-sites.ts';
-import type { FixPlanRecord, TextEdit } from './fix-sites.ts';
+import type { FixPlanRecord, LeftPlan, TextEdit } from './fix-sites.ts';
 
-type Plan =
-  | { readonly kind: 'rewrite'; readonly edit: TextEdit }
-  | { readonly kind: 'left'; readonly suggestion: string };
+type Plan = { readonly kind: 'rewrite'; readonly edit: TextEdit } | LeftPlan;
 
 type RecordOfSite = FixPlanRecord<Plan>;
 
@@ -177,11 +178,11 @@ function editOf(node: AsExpression): TextEdit {
 
 function planOf(site: AssertionSite, sourceCode: SourceCode, hasErrors: () => boolean): Plan {
   const { node, value, declared } = site;
-  if (isAny(value)) return left(LEFT_ASSERTION_ANY);
-  if (!isNameRead(node.expression)) return left(LEFT_ASSERTION_NOT_A_NAME);
+  if (isAny(value)) return leftPlan(LEFT_ASSERTION_ANY);
+  if (!isNameRead(node.expression)) return leftPlan(LEFT_ASSERTION_NOT_A_NAME);
   const edit = editOf(node);
-  if (hasCommentIn(sourceCode, edit.start, edit.end)) return left(LEFT_ASSERTION_COMMENT);
-  if (isAny(declared) || hasErrors()) return left(LEFT_ASSERTION_UNPROVEN);
+  if (hasCommentIn(sourceCode, edit.start, edit.end)) return leftPlan(LEFT_ASSERTION_COMMENT);
+  if (isAny(declared) || hasErrors()) return leftPlan(LEFT_ASSERTION_UNPROVEN);
   return { kind: 'rewrite', edit };
 }
 
@@ -216,25 +217,6 @@ function recorderRule(records: RecordOfSite[]): Rule.RuleModule {
   };
 }
 
-function planFor(
-  records: readonly RecordOfSite[],
-  message: { readonly line: number; readonly column: number },
-): Plan | undefined {
-  return records.find((record) => record.line === message.line && record.column === message.column)
-    ?.plan;
-}
-
-function left(suggestion: string): Plan {
-  return { kind: 'left', suggestion };
-}
-
-function siteOf(file: string, line: number, plan: Plan): FixSite {
-  const base = { file, line, rule: TYPE_ASSERTION_RULE };
-  return plan.kind === 'rewrite'
-    ? { ...base, outcome: 'mechanical' }
-    : { ...base, outcome: 'left', suggestion: plan.suggestion };
-}
-
 export const typeAssertionFixes: FixGenerator = Object.freeze<FixGenerator>({
   id: 'type-assertion',
   generate: async (context) => {
@@ -255,20 +237,13 @@ export const typeAssertionFixes: FixGenerator = Object.freeze<FixGenerator>({
       rules: { [RECORDER_RULE]: 'error' },
       typed: true,
     });
-    const edits: FileEdit[] = [];
-    for (const file of files) {
-      const edit = await editFileOf(
-        context,
-        eslint,
-        records,
-        file,
-        RECORDER_RULE,
-        planFor,
-        siteOf,
-        (plan) => (plan.kind === 'rewrite' ? [plan.edit] : []),
-      );
-      if (edit !== undefined) edits.push(edit);
-    }
-    return edits;
+    return editFilesOf(context, files, {
+      eslint,
+      records,
+      rule: RECORDER_RULE,
+      planFor: planAt,
+      siteOf: siteOfRule(TYPE_ASSERTION_RULE),
+      editsOf: (plan) => (plan.kind === 'rewrite' ? [plan.edit] : []),
+    });
   },
 });
