@@ -30,8 +30,7 @@ function annotatedRename(name: string, before: string, after: string): InvalidCa
   };
 }
 
-// An empty suggestion list makes both testers assert that no rename is offered.
-const NO_RENAME: ExpectedReport = {
+const REPORT_THAT_OFFERS_NO_RENAME: ExpectedReport = {
   ...reportWithSuggestions('tagMismatch', []),
   line: 3,
   column: 33,
@@ -41,7 +40,7 @@ function noRename(name: string, base: string, ...after: string[]): InvalidCase {
   return {
     name,
     code: lines(ANNOTATED_IMPORT, base, CLASS, ...after),
-    errors: [NO_RENAME],
+    errors: [REPORT_THAT_OFFERS_NO_RENAME],
     output: null,
   };
 }
