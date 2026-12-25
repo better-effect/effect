@@ -11,14 +11,14 @@ const NOT_QUEUED: readonly string[] = [
   'main-merge',
   'frozen-paths',
 ];
-const LIGHT: readonly string[] = ['clean-room', 'vocabulary'];
-const HEAVY: readonly string[] = [
+const LIGHT: readonly string[] = [
+  'clean-room',
+  'vocabulary',
   'red-proof',
-  'red-lint-types',
   'red-repository',
-  'lint-types',
   'api-report',
 ];
+const HEAVY: readonly string[] = ['red-lint-types', 'lint-types'];
 const CHECK_MS = 5000;
 const ROUND: readonly (readonly [string, number])[] = [
   ['clean-room', CHECK_MS],
@@ -90,7 +90,7 @@ async function groupOf(gate: string): Promise<string> {
 
 rstest.setConfig({ testTimeout: REPLAY_LIMIT_MS });
 
-describe('replay of a measured wait: unit tests generated from this BDD description: Given the heavyQueue block and the localGates of the config file of the repository, and three running gate rounds with sixteen waiting ones, as a run met them when its clean-room gate of five seconds queued with 19 jobs ahead, When the queue serves the rounds, Then every gate that uses many cores is in the long group and every other queued gate is in the short group, no finished gate keeps a lane, the clean room starts in a quarter of the time that the work ahead needs on the live widths, and a stopped wait ends (HVQ-100 to HVQ-103)', () => {
+describe('replay of a measured wait: unit tests generated from this BDD description: Given the heavyQueue block and the localGates of the config file of the repository, and three running gate rounds with sixteen waiting ones, as a run met them when its clean-room gate of five seconds queued with 19 jobs ahead, When the queue serves the rounds, Then the gates that lint and typecheck for minutes are in the long group and every gate that ends within a minute is in the short group, no finished gate keeps a lane, the clean room starts in a quarter of the time that the work ahead needs on the live widths, and a stopped wait ends (HVQ-100 to HVQ-103)', () => {
   it('[HVQ-100] the widths of the live run start the gate no later than the work ahead divided by the short lanes (valid)', async () => {
     const found = await replayOf(LIVE);
     expect(found.ahead).toBe(RUNNING + WAITING);

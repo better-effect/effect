@@ -56,6 +56,7 @@ import { tuningOf } from './wiring-tuning.ts';
 import { adoptOf } from './wiring-ahead.ts';
 import { takeRoomOf } from './wiring-pool.ts';
 import { keptFor } from './kept.ts';
+import { waitUnion } from './wait-union.ts';
 
 const launchMemoryFor = Object.freeze(keptFor(launchMemory));
 const stopMemoryFor = Object.freeze(keptFor(createStopMemory));
@@ -193,10 +194,17 @@ export function recoverPortsOf(c: WiringContext, session: SessionDeps): RecoverP
 function flowPortsOf({
   flow,
   stall,
-}: WiringContext['plan']['config']): Pick<CandidatePorts, 'flow' | 'stall'> {
+  stageViews,
+  prLines,
+}: WiringContext['plan']['config']): Pick<
+  CandidatePorts,
+  'flow' | 'stall' | 'stageViews' | 'prLines'
+> {
   return {
     ...(flow === undefined ? {} : { flow }),
     ...(stall === undefined ? {} : { stall }),
+    ...(stageViews === undefined ? {} : { stageViews }),
+    ...(prLines === undefined ? {} : { prLines }),
   };
 }
 
@@ -221,6 +229,7 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
     unstaffedMinutes: c.plan.config.decide.unstaffedMinutes ?? DEFAULT_UNSTAFFED_MINUTES,
     ...flowPortsOf(c.plan.config),
     freshReads: c.plan.config.claimWalk?.freshReads ?? DEFAULT_CLAIM_WALK.freshReads,
+    findPull: c.plan.config.claimWalk?.findPull === true,
     mergeQueue: c.tracker,
     queueWaitMs: (c.plan.config.claimWalk?.queueWaitMinutes ?? 0) * 60_000,
     memory: candidates,
@@ -277,6 +286,8 @@ export function runFilesFor(c: WiringContext): RunFiles {
 interface RunPatch {
   readonly worktree?: WorktreeRecord;
   readonly rounds?: number;
+  readonly progressMarks?: readonly string[];
+  readonly inputRepeated?: boolean;
 }
 
 function patchOf(c: WiringContext, slot: string): (patch: RunPatch) => Op<void, StateError> {
@@ -291,6 +302,12 @@ function patchOf(c: WiringContext, slot: string): (patch: RunPatch) => Op<void, 
                 ...record.run,
                 ...(patch.worktree === undefined ? {} : { worktree: patch.worktree }),
                 ...(patch.rounds === undefined ? {} : { rounds: patch.rounds }),
+                ...(patch.progressMarks === undefined
+                  ? {}
+                  : {
+                      progressMarks: patch.progressMarks,
+                      inputRepeated: patch.inputRepeated === true,
+                    }),
               },
       })),
       () => undefined,
@@ -311,6 +328,10 @@ function waitNoted(c: WiringContext, slot: string): (waitMs: number) => Op<void,
 
 export function privateDirOf(c: WiringContext, runID: string): string {
   return privateFolderOf(homeOf(c.deps.env, c.deps.host.userHome), runID);
+}
+
+function runsParallel(c: WiringContext): boolean {
+  return c.plan.config.orderSpeed?.parallelRuns === true;
 }
 
 export function prepareContextOf(
@@ -334,6 +355,7 @@ export function prepareContextOf(
         issue: input.claimed.issue,
         claimedAt: record?.run?.phaseAt,
         cancelled: () => false,
+        beside: runsParallel(c),
         noteWait: waitNoted(c, input.claimed.slot),
       },
       c.deps.exec,
@@ -375,6 +397,9 @@ export function prepareContextOf(
 }
 
 function requestExecOf(c: WiringContext, slot: string): Exec {
+  const beside = runsParallel(c);
+  const note = waitNoted(c, slot);
+  const added = waitUnion();
   const queued = queuedExec(
     c.heavy,
     {
@@ -382,7 +407,11 @@ function requestExecOf(c: WiringContext, slot: string): Exec {
       slot,
       issue: recordOf(c, slot)?.run?.issue ?? 0,
       cancelled: () => false,
-      noteWait: waitNoted(c, slot),
+      beside,
+      noteWait: (waitMs, runMs) => {
+        const to = c.deps.clock.now() - runMs;
+        return note(beside ? added(to - waitMs, to) : waitMs);
+      },
     },
     c.deps.exec,
   );

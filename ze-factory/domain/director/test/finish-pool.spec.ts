@@ -270,6 +270,21 @@ describe('finishing pool: unit tests generated from this BDD description: Given 
     }
   });
 
+  it('[FPL-10] with the size auto the spare slots follow the team, also when the team changes (valid, exceptional)', () => {
+    const sized = (workers: number) => {
+      const answer = sampleAnswer();
+      const lines = answer.lines.map((line) => ({ ...line, workers }));
+      return poolPlanOf({
+        answer: { ...answer, lines },
+        config: { ...sampleConfig(), finish: { holdSlot: false, poolSize: 'auto' } },
+        flags: sampleFlags(),
+      }).seats?.map(({ seats, spares }) => [seats, spares]);
+    };
+    expect(sized(44)).toStrictEqual([[44, 22]]);
+    expect(sized(3)).toStrictEqual([[3, 2]]);
+    expect(sized(0)).toBeUndefined();
+  });
+
   it('[FPL-08] a run that enters the pool wakes the loop, also after a claim step that is at work (valid)', () => {
     expect(poolOf(wiringOf(undefined))).toBeUndefined();
     const c = wiringOf(ON);

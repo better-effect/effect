@@ -1,7 +1,9 @@
+import { all } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import {
   CORE_LABELS,
+  DEFAULT_START,
   TELEMETRY_EVERY_MS,
   messageOf,
   RETRY_START_EVERY_MS,
@@ -25,6 +27,8 @@ import { coreHealthOf } from './watch.ts';
 import type { CoreHealth } from './watch.ts';
 
 const HEALTH_MISSED = 1;
+const MS_PER_MINUTE = 60_000;
+export const LABEL_WIDTH = 8;
 export const CLAIM_TICK_LIMIT_MS = 300_000;
 
 function stoppingNow(memory: LoopMemory): boolean {
@@ -129,6 +133,10 @@ function claimFailed(
   context.deps.log.event({ event: 'claim-tick-failed', detail: { problem } });
 }
 
+function firstBoardAgeMs(context: LoopContext): number {
+  return (context.plan.config.start ?? DEFAULT_START).boardMaxAgeMinutes * MS_PER_MINUTE;
+}
+
 export function launchClaim(context: LoopContext, memory: LoopMemory): void {
   if (memory.claimTask !== undefined || teamWaits(memory)) return;
   const state = context.cell.get();
@@ -136,6 +144,7 @@ export function launchClaim(context: LoopContext, memory: LoopMemory): void {
   if (runnerHeld(holdsOf(state))) return;
   const startedAt = context.deps.clock.now();
   const early = new Set<string>();
+  const first = memory.claimFirst.on && memory.tick === 0;
   memory.claimTask = memory.spawn(
     op('loop-claim')(async (task) => {
       const keepGoing = (): boolean =>
@@ -148,6 +157,7 @@ export function launchClaim(context: LoopContext, memory: LoopMemory): void {
             now: startedAt,
             exclude: [...memory.retiring, ...memory.reload.team.changing, ...memory.tasks.keys()],
             keepGoing,
+            ...(first ? { first: { boardAgeMs: firstBoardAgeMs(context) } } : {}),
             onClaimed: (claimed) => {
               early.add(claimed.slot);
               startClaimed(context, memory, claimed);
@@ -273,12 +283,15 @@ function summaryOf(record: SlotRecord, holds: readonly HoldRecord[]): string {
 export function refreshSummaries(context: LoopContext, memory: LoopMemory): Op<void> {
   return op('loop-tokens')(async (task) => {
     const holds = holdsOf(context.cell.get());
+    const labels: Op<unknown>[] = [];
     for (const record of context.cell.get().slots) {
       const place = record.terminal;
       const summary = summaryOf(record, holds);
       if (place === null || memory.shown.get(record.slot) === summary) continue;
       memory.shown.set(record.slot, summary);
-      await task.use(settle(context.core.label(record.slot, { [CORE_LABELS.summary]: summary })));
+      const label = context.core.label(record.slot, { [CORE_LABELS.summary]: summary });
+      labels.push(op('loop-label')(async (one) => one.use(settle(label))));
     }
+    await task.use(all(labels, { concurrency: LABEL_WIDTH }));
   });
 }

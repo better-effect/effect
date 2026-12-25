@@ -13,8 +13,13 @@ export interface HeldRuns {
   readonly notes: readonly string[];
 }
 
-function noteOf(run: GeneratorRun): string {
-  return `The director did not run \`${run.command.join(' ')}\`: ${run.writes} holds the text of main, and your branch has not merged that change of main yet. A run now writes the text of your branch and brings the conflict back. After the next run merged main, the first \`change\` writes the file again. When a gate needs the new file now, send no more change: end with the outcome \`failed\`, the reason \`stopped\` and the cause \`environment: the conflict with main is cleared, the next run merges main\`.`;
+const NEXT_RUN =
+  'After the next run merged main, the first `change` writes the file again. When a gate needs the new file now, send no more change: end with the outcome `failed`, the reason `stopped` and the cause `environment: the conflict with main is cleared, the next run merges main`.';
+const IN_RUN =
+  'The director merges main in this run when the conflict is gone. The first `change` after that merge writes the file again, also one with no edited file.';
+
+function noteOf(run: GeneratorRun, inRun: boolean): string {
+  return `The director did not run \`${run.command.join(' ')}\`: ${run.writes} holds the text of main, and your branch has not merged that change of main yet. A run now writes the text of your branch and brings the conflict back. ${inRun ? IN_RUN : NEXT_RUN}`;
 }
 
 function changedOnMain(a: ActInput, path: string): Op<ReadonlySet<string>> {
@@ -53,7 +58,7 @@ export function runsWithoutMainText(
     for (const run of runs) {
       const { writes } = run;
       if (changed.has(writes) && (await inner.use(holdsMainText(a, path, writes)))) {
-        notes.push(noteOf(run));
+        notes.push(noteOf(run, a.d.faults.mergeMainInRun === true));
         a.d.log.event({
           slot: held.slot.slot,
           runId: held.run.runId,

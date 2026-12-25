@@ -35,13 +35,14 @@ export interface HealInput {
   readonly event: HealEvent;
   readonly say: (line: string) => void;
   readonly install?: (mainClone: string) => Op<string | undefined>;
+  readonly state?: HealState;
   readonly onBad?: (sha: string | undefined) => void;
   readonly failLimit?: number;
   readonly goodMs?: number;
   readonly fastMs?: number;
 }
 
-interface HealState {
+export interface HealState {
   startHead: string | undefined;
   lastGood: string | undefined;
   failHead: string | undefined;
@@ -76,12 +77,13 @@ function goodMsOf(last: ChildEnd, limits: Required<Limits>): number {
 }
 
 function isFast(last: ChildEnd, limits: Required<Limits>): boolean {
-  if (last.code === EXIT.resume) return false;
+  if (last.code === EXIT.resume || last.code === EXIT.outage) return false;
   const limit = last.code === EXIT.selfUpdate ? FAST_UPDATE_MS : limits.fastMs;
   return last.livedMs < Math.min(limit, limits.fastMs);
 }
 
 function account(state: HealState, last: ChildEnd, limits: Required<Limits>): void {
+  if (last.code === EXIT.outage) return;
   if (last.livedMs >= goodMsOf(last, limits) && state.startHead !== undefined) {
     state.lastGood = state.startHead;
     state.fails = 0;
@@ -216,8 +218,8 @@ function mendOf(input: HealInput, target: HealTarget, state: HealState): Op<void
   });
 }
 
-export function healer(input: HealInput): (info: BeforeStart) => Op<void> {
-  const state: HealState = {
+export function newHealState(): HealState {
+  return {
     startHead: undefined,
     lastGood: undefined,
     failHead: undefined,
@@ -225,6 +227,10 @@ export function healer(input: HealInput): (info: BeforeStart) => Op<void> {
     badTip: undefined,
     installed: undefined,
   };
+}
+
+export function healer(input: HealInput): (info: BeforeStart) => Op<void> {
+  const state = input.state ?? newHealState();
   const limits = limitsOf(input);
   return (info) =>
     op('supervisor-heal')(async (ctx) => {

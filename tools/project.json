@@ -499,6 +499,13 @@
         "command": "node --conditions=@better-effect/source tools/scripts/render-export-migration.ts --write"
       }
     },
+    "docs-nav": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "nx run tools-docs-nav:run"
+      }
+    },
     "migration-guide": {
       "cache": false,
       "executor": "nx:run-commands",

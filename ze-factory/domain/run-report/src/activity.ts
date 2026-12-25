@@ -16,6 +16,7 @@ import { slotUse } from './director-idle.ts';
 import { directorLife, stopCauseOf } from './director-life.ts';
 import { heavyJobs } from './heavy-jobs.ts';
 import type { HeavyJobFacts } from './heavy-jobs.ts';
+import { readyPartOf } from './ready-level.ts';
 import { joinRuns } from './run-join.ts';
 import type { JoinedRun } from './run-join.ts';
 import { splitRun } from './run-split.ts';
@@ -23,7 +24,9 @@ import { outcomeOf } from './runs.ts';
 import { clipped, overlapMs } from './spans.ts';
 import type { Span } from './spans.ts';
 import { groupBy, medianOf, sumOf } from './stats.ts';
+import { ownerListOf } from './owner-list.ts';
 import { stallsOf } from './why-idle.ts';
+import { newWorkFirst, prFlowOf } from './pr-flow.ts';
 
 const MINUTE_MS = 60_000;
 const QUIET_MS = 900_000;
@@ -175,6 +178,7 @@ export function buildActivity(input: ActivityInput): Activity {
   const shown = facts.filter(({ row }) => row.to >= from);
   const runs = facts.map(({ row }) => row);
   const logged: Span = { from: Math.min(to, Math.max(from, events[0]?.at ?? to)), to };
+  const ready = readyPartOf(inside, logged);
   const use = slotUse(events, runs, life, logged);
   return {
     from,
@@ -189,9 +193,15 @@ export function buildActivity(input: ActivityInput): Activity {
       ...use,
       lanes: lanesOf(jobs, window),
       gh: ghOf(inside),
+      ...(ready === undefined ? {} : { ready }),
     },
     stalls: stallsOf(events, to).filter((stall) => stall.to > from),
+    owner: ownerListOf(events),
+    prFlow: prFlowOf(inside, { from, to }),
     health: healthOf(shown, window, use.slotMs),
-    anomalies: anomaliesOf(shown, { events, runs, life, window }, limits),
+    anomalies: [
+      ...newWorkFirst(inside),
+      ...anomaliesOf(shown, { events, runs, life, window }, limits),
+    ],
   };
 }

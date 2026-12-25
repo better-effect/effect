@@ -1,7 +1,7 @@
 import { map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attemptGit, gapUsage, valueOp } from '@better-effect/zf-model';
+import { DEFAULT_UNBLOCK, attemptGit, gapUsage, valueOp } from '@better-effect/zf-model';
 import type { FollowUp, StateError, Usage } from '@better-effect/zf-model';
 import { jobIntervals, jobMemory, tickJobs } from '@better-effect/zf-jobs';
 import type { JobMemory, JobPorts, JobUsageInput, PassView } from '@better-effect/zf-jobs';
@@ -144,6 +144,12 @@ export function jobFollowUpOf(input: Parameters<JobPorts['nudge']>[0]): FollowUp
     : { kind: 'refused', runId: input.runId, round: input.nudge, file: input.problemsFile };
 }
 
+function unblockOf(c: WiringContext): Pick<JobPorts, 'unblock'> {
+  const { enabled, perPass } = c.plan.config.stall?.unblock ?? DEFAULT_UNBLOCK;
+  if (!enabled) return {};
+  return { unblock: { perPass, stalledAt: () => c.memory.candidates.stall.said?.at } };
+}
+
 export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
   const intervals = jobIntervals(c.knowledge.limitsText);
   return {
@@ -169,6 +175,7 @@ export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
       limits: intakeOf(c.knowledge.limitsText),
       mayPlan: (slot) => slot.role === 'worker' && (c.plan.flags.states?.includes('plan') ?? true),
     },
+    ...unblockOf(c),
     intervals,
     parkPolicy: tuningOf(c).jobPark,
     failedPasses: tuningOf(c).failedPasses,

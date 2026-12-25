@@ -13,7 +13,7 @@ import {
   RUN_FILES,
   stopCauseOf,
 } from '@better-effect/zf-model';
-import { limitCountOf } from '@better-effect/zf-process-rules';
+import { flowLimitOf } from '@better-effect/zf-process-rules';
 import type { AttemptLedger } from '@better-effect/zf-ports';
 import type { FinishDeps, UsageInput } from './finish-types.ts';
 import { deniedOf } from '@better-effect/zf-harness-contract';
@@ -21,16 +21,27 @@ import type { WiringContext } from './loop-context.ts';
 import { orderChanged } from './order-seal.ts';
 import { poolPlanOf } from './pool-plan.ts';
 import { tableOf } from '@better-effect/zf-effects';
-import { writeRoundFollowUp, parseWorkOrder, RUNNER_FILE_MAX } from '@better-effect/zf-work-order';
+import {
+  mergedTreePrepared,
+  writeRoundFollowUp,
+  parseWorkOrder,
+  RUNNER_FILE_MAX,
+} from '@better-effect/zf-work-order';
 import { continueOf } from './wiring-continue.ts';
 import { gatingOf } from './wiring-gating.ts';
-import { privateDirOf, recordOf, runFilesFor, telemetryOf } from './wiring-deps.ts';
+import {
+  privateDirOf,
+  recordOf,
+  requestContextOf,
+  runFilesFor,
+  telemetryOf,
+} from './wiring-deps.ts';
 import { tuningOf } from './wiring-tuning.ts';
 import { endSession } from '@better-effect/zf-sessions';
 import type { SessionDeps } from '@better-effect/zf-sessions';
 
 function pausedRoundsOf(c: WiringContext): number {
-  const read = limitCountOf(c.knowledge.limitsText, 'paused-rounds');
+  const read = flowLimitOf(c.knowledge.limitsText, 'paused-rounds');
   return read.kind === 'valid' ? read.value : MAX_PAUSED_ROUNDS;
 }
 
@@ -153,6 +164,7 @@ export function finishDepsOf(
     detachTail: c.plan.config.finishTail?.detach ?? DEFAULT_FINISH_TAIL.detach,
     ...finishPoolOf(c),
     lateScratches: c.plan.config.finishTail?.scratches ?? false,
+    carryFacts: c.plan.config.finish?.carryFacts === true,
     usageUnknown: c.memory.usageUnknown,
     unmarkedEnds: c.memory.unmarkedEnds,
     stopping: () => c.memory.signal.kind !== 'none',
@@ -168,6 +180,12 @@ export function finishDepsOf(
       }),
     readText: (file) => c.deps.files.readText(file),
     exists: (file) => c.deps.files.exists(file),
+    mergedTree: ({ slot, path: tree, head }) =>
+      mergedTreePrepared(requestContextOf(c, slot, { aborted: false }), {
+        path: tree,
+        runDir: recordOf(c, slot)?.run?.runDir ?? '',
+        head,
+      }),
     gating: gatingOf(c),
     running: c.memory.finishing,
     releaseBy: c.memory.releaseBy,
@@ -175,6 +193,7 @@ export function finishDepsOf(
     ...(c.plan.config.generators === undefined ? {} : { generators: c.plan.config.generators }),
     mainClone: c.plan.mainClone,
     questionsToQuorum: c.plan.config.decide.questionsToQuorum,
+    checkAsker: c.plan.config.decide.checkAsker === true,
     worktreesFolder: c.plan.config.worktreesFolder,
     privateDirOf: (runID) => privateDirOf(c, runID),
     cooldownMs: limits.itemCooldown,
@@ -200,6 +219,7 @@ export function finishDepsOf(
     breakers: c.plan.config.breakers,
     windows: {
       runnerWindowMs: limits.failedRuns.runnerWindowMs,
+      environmentByCause: c.plan.config.breakers.environmentFailures.count === 0,
       environmentWindowMs: c.plan.config.breakers.environmentFailures.windowMinutes * 60_000,
     },
   };

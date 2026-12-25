@@ -108,7 +108,7 @@ async function beforeAll(
   }
 }
 
-describe('supervisor heal: unit tests generated from this BDD description: Given a supervisor that restarts the runner, When a restart ends fast, Then the main clone is fetched and fast-forwarded when its tree is clean, and after 3 fast failures on one head it goes back to the last head that lived long enough, installs there and names the bad commit', () => {
+describe('supervisor heal: unit tests generated from this BDD description: Given a supervisor that restarts the runner, When a restart ends fast, Then the main clone is fetched and fast-forwarded when its tree is clean, and after 3 fast failures on one head it goes back to the last head that lived long enough, installs there and names the bad commit; an end for an outage of GitHub is no failure of the code, moves nothing and does not clear the failures that the code made (OUT-20, OUT-21)', () => {
   it('[AD-HEAL-01] a fast end fetches the base branch and fast-forwards a clean clone (valid)', async () => {
     const world = worldOf('aaa', 'bbb');
     await beforeAll(healerOf(world), [undefined, endOf(5000)]);
@@ -138,6 +138,30 @@ describe('supervisor heal: unit tests generated from this BDD description: Given
     await beforeAll(healerOf(world), ends);
     expect(world.calls).toStrictEqual([]);
     expect(world.head).toBe('old');
+  });
+
+  it('[OUT-20] three starts that end with 77 never go back to an older commit and fetch nothing (valid)', async () => {
+    const world = worldOf('good', 'good');
+    const before = healerOf(world);
+    await beforeAll(before, [undefined]);
+    world.head = 'new';
+    world.tip = 'new';
+    await run(before({ restart: 1, last: endOf(40 * MINUTE, 76) }));
+    for (const restart of [2, 3, 4, 5]) await run(before({ restart, last: endOf(2000, 77) }));
+    expect(world.head).toBe('new');
+    expect(world.calls).toStrictEqual([]);
+  });
+
+  it('[OUT-21] an outage between the failures of bad code does not save the bad code (exceptional)', async () => {
+    const world = worldOf('good', 'good');
+    const before = healerOf(world);
+    await beforeAll(before, [undefined]);
+    world.head = 'bad';
+    world.tip = 'bad';
+    await run(before({ restart: 1, last: endOf(40 * MINUTE, 76) }));
+    const ends = [endOf(2000), endOf(2000, 77), endOf(2000), endOf(2000, 77), endOf(2000)];
+    for (const [at, last] of ends.entries()) await run(before({ restart: at + 2, last }));
+    expect(world.head).toBe('good');
   });
 
   it('[ADSU-40] a runner that lived 30 minutes and ended with 76 for a self update leaves a good head, so 3 fast failures of the next code go back to it (valid)', async () => {
