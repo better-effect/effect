@@ -20,6 +20,10 @@ describe('replay of the 17 minutes after a restart: unit tests generated from th
   });
 
   it('[HVQ-161] the file of the repository sets the bounds of the measured run and 12 lanes for the own jobs (valid)', () => {
-    expect(CONFIG.heavyQueue.shortByCores).toStrictEqual({ ...BOUNDS, ownJobLanes: 12 });
+    expect(CONFIG.heavyQueue.shortByCores).toStrictEqual({
+      ...BOUNDS,
+      ownJobLanes: 12,
+      widthEverySeconds: 15,
+    });
   });
 });

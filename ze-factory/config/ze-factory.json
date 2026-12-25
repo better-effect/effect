@@ -104,7 +104,12 @@
     "width": 3,
     "shortWidth": 5,
     "prepareWidth": 5,
-    "shortByCores": { "loadPerCore": 1.5, "minFreeMemoryPercent": 10, "ownJobLanes": 12 },
+    "shortByCores": {
+      "loadPerCore": 1.5,
+      "minFreeMemoryPercent": 10,
+      "ownJobLanes": 12,
+      "widthEverySeconds": 15
+    },
     "longGates": ["preflight", "red-lint-types", "lint-types"],
     "slowWaitMinutes": 10,
     "loadLimit": 0,
