@@ -204,17 +204,38 @@ describe('lint/migrate-combinators-call-spec', () => {
     expect(
       callSpec("recover(op<{ errors: Boom; deps: A | B }>('n')(fn), { Boom: handler })"),
     ).toEqual({
-      error: "Exclude<Boom, { readonly name: 'Boom' }> | ErrorOf<typeof handler>",
-      deps: '(A | B) & Deps<typeof handler>',
+      error: "Exclude<Boom, { readonly name: 'Boom' }>",
+      deps: '(A | B)',
     });
     expect(callSpec('Effect.catchTags(f(), { Boom: handler })')).toEqual({
-      error: `Exclude<ErrorOf<${resultType}>, { readonly name: 'Boom' }> | ErrorOf<typeof handler>`,
-      deps: `Deps<${resultType}> & Deps<typeof handler>`,
+      error: `Exclude<ErrorOf<${resultType}>, { readonly name: 'Boom' }> | ErrorOf<ReturnType<typeof handler>>`,
+      deps: `Deps<${resultType}> & Deps<ReturnType<typeof handler>>`,
     });
     expect(callSpec("Effect.catchTag(f(), 'Boom', handler)")).toEqual({
-      error: `Exclude<ErrorOf<${resultType}>, { readonly name: 'Boom' }> | ErrorOf<typeof handler>`,
-      deps: `Deps<${resultType}> & Deps<typeof handler>`,
+      error: `Exclude<ErrorOf<${resultType}>, { readonly name: 'Boom' }> | ErrorOf<ReturnType<typeof handler>>`,
+      deps: `Deps<${resultType}> & Deps<ReturnType<typeof handler>>`,
     });
+    expect(
+      callSpec("Effect.catchTags(op<{ errors: Boom; deps: A | B }>('n')(fn), { Boom: handler })"),
+    ).toEqual({
+      error: "Exclude<Boom, { readonly name: 'Boom' }> | ErrorOf<ReturnType<typeof handler>>",
+      deps: '(A | B) & Deps<ReturnType<typeof handler>>',
+    });
+  });
+
+  it('[T-494-13] leading type operators stay grouped after another operand', () => {
+    const operand = "op<{ errors: | A | B; deps: & C & D }>('n')(fn)";
+    expect(callSpec(operand)).toEqual({ error: '(| A | B)', deps: '(& C & D)' });
+    expect(query(operand)).toBe(
+      'ReturnType<ReturnType<typeof op<{ errors: | A | B; deps: & C & D }>>>',
+    );
+    const spec = callSpec(`all([f(), ${operand}])`);
+    expect(spec).toEqual({
+      error: `ErrorOf<${resultType}> | (| A | B)`,
+      deps: `Deps<${resultType}> & (& C & D)`,
+    });
+    const alias = `type S = { errors: ${String(spec?.error)}; deps: ${String(spec?.deps)} };`;
+    expect(() => parse(alias)).not.toThrow();
   });
 
   it('[regression] invalid inputs keep their current fallback', () => {

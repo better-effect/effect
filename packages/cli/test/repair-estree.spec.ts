@@ -162,6 +162,17 @@ describe('estreeView: shapes the converter handles', () => {
 });
 
 describe('coreCalleeOfFile: core callees by their import binding', () => {
+  const header = [
+    "import { all, op, recover as rescue } from '@better-effect/core';",
+    'class Boom {}',
+    "const deliver = (t: string) => op<{ errors: Boom }>('deliver')(async () => t);",
+  ];
+  const specOf = (site: string): ReturnType<typeof callSpecOf> => {
+    const { arg, file } = useArgument([...header, site].join('\n'));
+    const view = estreeView(arg, file);
+    return callSpecOf(view.node, coreCalleeOfFile(file), view.text);
+  };
+
   it('[T-1373] a named core import resolves to its export, aliased or not (valid)', () => {
     const coreOf = coreCalleeOfFile(
       parse(
@@ -180,16 +191,6 @@ describe('coreCalleeOfFile: core callees by their import binding', () => {
   });
 
   it('[T-1373] lint callSpecOf answers through the view as the lint rules do (valid)', () => {
-    const header = [
-      "import { all, op, recover as rescue } from '@better-effect/core';",
-      'class Boom {}',
-      "const deliver = (t: string) => op<{ errors: Boom }>('deliver')(async () => t);",
-    ];
-    const specOf = (site: string): ReturnType<typeof callSpecOf> => {
-      const { arg, file } = useArgument([...header, site].join('\n'));
-      const view = estreeView(arg, file);
-      return callSpecOf(view.node, coreCalleeOfFile(file), view.text);
-    };
     const deliverOp = 'ReturnType<typeof deliver>';
     expect(specOf('use(all(xs.map((x) => deliver(x))));')).toEqual({
       error: `ErrorOf<${deliverOp}>`,
@@ -203,6 +204,56 @@ describe('coreCalleeOfFile: core callees by their import binding', () => {
       error: 'Boom',
       deps: '{}',
     });
+  });
+
+  it('[T-494-11] an inline op spec read through the view gives the flat parts', () => {
+    const rows: readonly (readonly [string, string, string])[] = [
+      ['{ errors: Boom; deps: { db: Db } }', 'Boom', '{ db: Db }'],
+      ['{ errors?: Boom; deps: { db: Db } }', 'never', '{ db: Db }'],
+      [`{ "errors": Boom; 'deps'?: { db: Db } }`, 'Boom', '{}'],
+      ['{ deps: A | B }', 'never', '(A | B)'],
+      ['{ deps: (A | B) }', 'never', '(A | B)'],
+      ['{ deps: A extends B ? C : D }', 'never', '(A extends B ? C : D)'],
+      ['{ deps: () => A }', 'never', '(() => A)'],
+      ['{ deps: new () => A }', 'never', '(new () => A)'],
+      ['{ errors: A | B }', 'A | B', '{}'],
+    ];
+    for (const [spec, error, deps] of rows) {
+      expect(specOf(`use(op<${spec}>('n')(fn));`)).toEqual({ error, deps });
+    }
+    expect(specOf("use(all([op<{ deps: A | B }>('n')(fn), c]));")).toEqual({
+      error: 'never | ErrorOf<typeof c>',
+      deps: '(A | B) & Deps<typeof c>',
+    });
+  });
+
+  it('[T-494-12] [regression] an inline op spec outside the subset keeps the nested text through the view', () => {
+    for (const spec of [
+      'Spec',
+      "{ ['errors']: Boom }",
+      '{ errors(): Boom }',
+      '{ [key: string]: Boom }',
+      '{ errors: Boom; "errors": Lost }',
+    ]) {
+      const migrated = `ReturnType<ReturnType<typeof op<${spec}>>>`;
+      expect(specOf(`use(op<${spec}>('n')(fn));`)).toEqual({
+        error: `ErrorOf<${migrated}>`,
+        deps: `Deps<${migrated}>`,
+      });
+    }
+  });
+
+  it('[T-494-13] leading type operators stay grouped after another operand', () => {
+    const operand = "op<{ errors: | A | B; deps: & C & D }>('n')(fn)";
+    expect(specOf(`use(${operand});`)).toEqual({ error: '(| A | B)', deps: '(& C & D)' });
+    const spec = specOf(`use(all([deliver(t), ${operand}]));`);
+    expect(spec).toEqual({
+      error: 'ErrorOf<ReturnType<typeof deliver>> | (| A | B)',
+      deps: 'Deps<ReturnType<typeof deliver>> & (& C & D)',
+    });
+    const alias = `type S = { errors: ${String(spec?.error)}; deps: ${String(spec?.deps)} };`;
+    const { diagnostics } = ts.transpileModule(alias, { reportDiagnostics: true });
+    expect(diagnostics).toEqual([]);
   });
 });
 

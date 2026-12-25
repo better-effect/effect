@@ -165,7 +165,7 @@ describe('repair of a generic core combinator in use(...)', () => {
     expect(text).not.toContain('typeof all');
     expect(text).not.toContain('typeof recover');
     expect(text).not.toContain('typeof provide');
-    expect(coreTypeImports(text)).toStrictEqual(['Deps', 'ErrorOf', 'Op']);
+    expect(coreTypeImports(text)).toStrictEqual(['Deps', 'ErrorOf']);
   });
 
   it(
