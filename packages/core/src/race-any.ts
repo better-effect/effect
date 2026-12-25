@@ -1,4 +1,4 @@
-import { causeOf, ok, op, panic, scope, settle } from '@better-effect/kernel';
+import { causeOf, notImplemented, ok, op, panic, scope, settle } from '@better-effect/kernel';
 import { endWith, invoke, isAborted, reportEnding } from '@better-effect/kernel/internal';
 import type { EndingKind, ObservedEnding } from '@better-effect/kernel/internal';
 import type {
@@ -204,20 +204,26 @@ async function runRace(
 }
 
 /**
+ * Options of `race`.
+ * @see https://better-effect.dev/api/core/RaceOptions
+ */
+export interface RaceOptions {
+  readonly startLazily?: boolean;
+}
+
+interface Race {
+  <const T extends readonly AnyOp[]>(
+    ops: T,
+    options?: RaceOptions,
+  ): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
+  <A, E, R>(ops: Iterable<Op<A, E, R>>, options?: RaceOptions): NoInfer<Op<A, E, R>>;
+}
+
+/**
  * Runs a list of ops, ends with the first one that succeeds or fails, and aborts the others.
  * @see https://better-effect.dev/api/core/race
  */
-export function race<const T extends readonly AnyOp[]>(
-  ops: T,
-): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
-/**
- * Runs the ops of an iterable and ends with the first one that succeeds or fails.
- * @see https://better-effect.dev/api/core/race
- */
-export function race<A, E, R>(ops: Iterable<Op<A, E, R>>): NoInfer<Op<A, E, R>>;
-export function race(ops: Iterable<RunnableOp>): AnyOp {
-  return async (deps: unknown, ctx?: RunContext) => runRace('race', ops, deps, ctx);
-}
+export const race: Race = notImplemented;
 
 /**
  * Runs a list of ops and returns the first success, or the last failure if all fail.

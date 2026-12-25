@@ -7596,17 +7596,26 @@ export declare function allSettled<A, E, R>(
   options?: AllOptions,
 ): Op<Result<A, E>[], never, R>;
 
+export interface RaceOptions {
+  readonly startLazily?: boolean;
+}
+
 /**
  * First to settle wins, success or typed failure, like `Promise.race` (decided 30 Nov, DL-59:
  * `race` keeps the JavaScript meaning and `any` is exported next to it). The losers are
- * aborted and awaited before `race` ends. Ops are started in order; once the race is
- * decided, ops not yet started never start. An empty input is a defect (`RangeError`).
+ * aborted and awaited before `race` ends. Ops are started in order, an array in one
+ * synchronous pass; a race that the caller aborts during the start pass starts no further
+ * op. An empty input is a defect (`RangeError`).
  * Effect's `race` waits for the first success: the migration writes `any` for it (DL-56).
  */
 export declare function race<const T extends readonly AnyOp[]>(
   ops: T,
+  options?: RaceOptions,
 ): Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>;
-export declare function race<A, E, R>(ops: Iterable<Op<A, E, R>>): Op<A, E, R>;
+export declare function race<A, E, R>(
+  ops: Iterable<Op<A, E, R>>,
+  options?: RaceOptions,
+): Op<A, E, R>;
 
 /**
  * First success wins, like `Promise.any`; a typed failure does not end the race. The losers
@@ -7938,7 +7947,7 @@ Words used below: an op **ends** `ok`, in a **typed failure**, in a **defect**, 
 
 ### `race`, `any`, `timeout`
 
-- **S-core-42** **`race`: first to settle.** The first op to end, with a value or a typed failure, decides the result. The other started ops are aborted at that moment (a loser blocked in a wait is aborted before it can take anything from it) and have ended before `race` settles; ops not yet started never start. If the caller is aborted while ops are being started, every started op is aborted and `race` ends `aborted`.
+- **S-core-42** **`race`: first to settle.** The first op to end, with a value or a typed failure, decides the result. The other started ops are aborted at that moment (a loser blocked in a wait is aborted before it can take anything from it) and have ended before `race` settles. With `{ startLazily: true }` a later op does not start while an earlier one is about to end (best effort). If the caller is aborted while ops are being started, every started op is aborted and `race` ends `aborted`.
   - Decided: DL-59 (30 Nov): `race` keeps the JavaScript meaning, first to settle (DV-11 closed; was ⚑ D-04 / Q-C08-03).
   - Tested by: B-Effect-coreconc01-{02, 29–33}.
   - Re-based in the behaviour final pass (29 Nov; written for another assumed answer, ledger `rebasedFrom` / `rebaseReason`): B-Effect-coreconc01-29.
