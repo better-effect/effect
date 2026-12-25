@@ -1,13 +1,13 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, GitError, TrackerError, withBudget } from '@better-effect/zf-model';
+import { attempt, GitError, isUnsent, TrackerError } from '@better-effect/zf-model';
 import type { Receipt } from '@better-effect/zf-state';
 import type { WriteFailure, WriteJob } from './effect-types.ts';
-import { STAGE } from './effect-kinds.ts';
+import { detailOf } from './effect-detail.ts';
 import { readBack } from './effect-back.ts';
 import { ownershipGate, unknownCauseOf } from './effect-own.ts';
 import { ownerNow } from './effect-recheck.ts';
-import { writeEffect } from './effect-write.ts';
+import { isLeftStage, writeEffect } from './effect-write.ts';
 import { CONTENT_REFUSED_WORD, defectOf, GIT_CLASS } from './git-words.ts';
 
 import type { StateError, FailureClass, WorkState } from '@better-effect/zf-model';
@@ -16,13 +16,15 @@ export type Written =
   | { readonly kind: 'ok'; readonly receipt: Receipt }
   | { readonly kind: 'lost'; readonly holderState: WorkState | undefined }
   | { readonly kind: 'defect'; readonly cause: string }
-  | { readonly kind: 'unowned'; readonly cause: string }
+  | { readonly kind: 'unowned'; readonly cause: string; readonly unwritten?: boolean }
   | { readonly kind: 'content-refused'; readonly why: string }
   | {
       readonly kind: 'used-up';
       readonly cls: FailureClass;
       readonly attempts: number;
+      readonly unwritten?: boolean;
       readonly detail?: string;
+      readonly retryAfterMs?: number | undefined;
     };
 
 export function retryLine(
@@ -49,63 +51,6 @@ function trackerOf(error: WriteFailure): TrackerError {
     : new TrackerError({ message: error.message, class: 'outage', status: undefined, write: true });
 }
 
-type SwapState = Written | 'add-target' | undefined;
-
-function swapMoved(job: WriteJob, count: number): Op<SwapState> {
-  return op('retry-swap-labels')(async (ctx) => {
-    const { d, effect, i } = job;
-    if (effect.kind !== 'swap-state-label') return undefined;
-    const read = await ctx.use(
-      attempt(
-        withBudget(() => d.tracker.issue(i.order.issue.number), {
-          budgets: d.budgets,
-          wait: d.wait,
-        }),
-      ),
-    );
-    if (read.kind === 'failed') {
-      return { kind: 'used-up', cls: read.error.class, attempts: count };
-    }
-    const { labels } = read.value;
-    if (labels.includes(`${STAGE}${effect.from}`)) return undefined;
-    if (labels.includes(`${STAGE}${effect.to}`)) return { kind: 'ok', receipt: {} };
-    if (!labels.some((label) => label.startsWith(STAGE))) return 'add-target';
-    return {
-      kind: 'used-up',
-      cls: 'invalid-transition',
-      attempts: count,
-      detail: `the label ${STAGE}${effect.from} is gone since the first try, so the swap is not sent again`,
-    };
-  });
-}
-
-function targetLabel(job: WriteJob): Op<Receipt, WriteFailure> {
-  return op<{ errors: WriteFailure }>('write-target-label')(async (ctx) => {
-    const { effect, d, i } = job;
-    if (effect.kind !== 'swap-state-label') return {};
-    await ctx.use(d.tracker.addLabel(i.order.issue.number, `${STAGE}${effect.to}`));
-    return {};
-  });
-}
-
-type NextWrite =
-  | { readonly end: Written }
-  | { readonly end?: undefined; readonly write: (job: WriteJob) => Op<Receipt, WriteFailure> };
-
-function nextWrite(job: WriteJob, first: boolean, sent: number): Op<NextWrite> {
-  return op('retry-next-write')(async (ctx) => {
-    const state = first ? undefined : await ctx.use(swapMoved(job, sent));
-    if (state === undefined) return { write: writeEffect };
-    return state === 'add-target' ? { write: targetLabel } : { end: state };
-  });
-}
-
-const DETAIL_LIMIT = 300;
-
-export function detailOf(error: WriteFailure): string {
-  return (error.message.trim().split('\n')[0] ?? '').slice(0, DETAIL_LIMIT);
-}
-
 const CONTENT_LINE: Readonly<RegExp> = Object.freeze(/^.*\bGH(?:013|001)\b.*$/mu);
 const CONTENT_LINE_LIMIT = 200;
 
@@ -118,7 +63,23 @@ function contentWhy(error: WriteFailure): string | undefined {
     .slice(0, CONTENT_LINE_LIMIT);
 }
 
-function earlyEnd(error: WriteFailure): Written | undefined {
+function isSpent(job: WriteJob, error: WriteFailure, sent: number): boolean {
+  const held = error instanceof TrackerError && error.refused !== undefined;
+  return held || sent >= job.d.budgets[classOf(error)];
+}
+
+function wroteNothing(job: WriteJob, error: WriteFailure): boolean {
+  return isUnsent(error) || (job.effect.kind === 'open-pr' && classOf(error) === 'rate-limited');
+}
+
+function sentCount(job: WriteJob, action: string, error: WriteFailure): Op<number, StateError> {
+  const issue = job.i.order.issue.number;
+  const { attempts } = job.d;
+  return isUnsent(error) ? attempts.read(issue, action) : attempts.count(issue, action);
+}
+
+function earlyEnd(error: WriteFailure, sent: number): Written | undefined {
+  if (isLeftStage(error)) return { kind: 'used-up', cls: 'stale', attempts: sent };
   const why = contentWhy(error);
   if (why !== undefined) return { kind: 'content-refused', why };
   const defect = defectOfFailure(error);
@@ -148,24 +109,33 @@ function ambiguousEnd(job: WriteJob, count: number): Op<Written | undefined> {
 }
 
 export function writeRetrying(job: WriteJob, action: string): Op<Written, StateError> {
-  const issue = job.i.order.issue.number;
   return op<{ errors: StateError }>('write-retrying')(async (ctx) => {
+    const errors: WriteFailure[] = [];
     for (let first = true; ; first = false) {
       const stopped = await ctx.use(stopOf(job, first));
-      if (stopped !== undefined) return stopped;
-      const count = await ctx.use(job.d.attempts.count(issue, action));
-      const next = await ctx.use(nextWrite(job, first, count - 1));
-      if (next.end !== undefined) return next.end;
-      const tried = await ctx.use(attempt(next.write(job)));
+      const unwritten = errors.every((error) => wroteNothing(job, error));
+      if (stopped !== undefined) {
+        return stopped.kind === 'unowned' ? { ...stopped, unwritten } : stopped;
+      }
+      const tried = await ctx.use(attempt(writeEffect(job)));
       if (tried.kind === 'ok') return { kind: 'ok', receipt: tried.value };
-      const early = earlyEnd(tried.error);
+      errors.push(tried.error);
+      const count = await ctx.use(sentCount(job, action, tried.error));
+      const early = earlyEnd(tried.error, count);
       if (early !== undefined) return early;
       const cls = classOf(tried.error);
       const settled =
         cls === 'ambiguous-write' ? await ctx.use(ambiguousEnd(job, count)) : undefined;
       if (settled !== undefined) return settled;
-      if (count >= job.d.budgets[cls]) {
-        return { kind: 'used-up', cls, attempts: count, detail: detailOf(tried.error) };
+      if (isSpent(job, tried.error, count)) {
+        return {
+          kind: 'used-up',
+          cls,
+          attempts: count,
+          unwritten: errors.every((error) => wroteNothing(job, error)),
+          detail: detailOf(tried.error),
+          retryAfterMs: trackerOf(tried.error).retryAfterMs,
+        };
       }
       await ctx.sleep(job.d.wait(trackerOf(tried.error), count));
     }
