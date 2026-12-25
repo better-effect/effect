@@ -3,6 +3,7 @@ import { DEFAULT_ORDER_SPEED } from '@better-effect/zf-model';
 import type { OrderSpeedConfig } from '@better-effect/zf-model';
 import { sectionRecordIn } from './cli-config-section.ts';
 import { wholeIn } from './cli-config-tuning.ts';
+import { harnessListOf } from './cli-config-warm.ts';
 
 const KEY = 'orderSpeed';
 
@@ -24,6 +25,18 @@ function millisecondsIn(source: Record<string, unknown>, problems: string[]): nu
   return found ?? DEFAULT_ORDER_SPEED[key];
 }
 
+function lazyRoomIn(
+  source: Record<string, unknown>,
+  problems: string[],
+): Pick<OrderSpeedConfig, 'lazyRoomHarnesses'> {
+  const key = 'lazyRoomHarnesses';
+  if (!Object.hasOwn(source, key)) return {};
+  const lazyRoomHarnesses = harnessListOf(source[key]);
+  if (lazyRoomHarnesses !== undefined) return { lazyRoomHarnesses };
+  problems.push(`${KEY}.${key}`);
+  return {};
+}
+
 export function orderSpeedIn(
   root: unknown,
   problems: string[],
@@ -34,6 +47,7 @@ export function orderSpeedIn(
     orderSpeed: {
       nextQuestionCacheMs: millisecondsIn(section, problems),
       upfrontScratch: flagIn(section, 'upfrontScratch', problems),
+      ...lazyRoomIn(section, problems),
     },
   };
 }

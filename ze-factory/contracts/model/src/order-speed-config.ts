@@ -1,6 +1,9 @@
+import type { HarnessID } from './model.ts';
+
 export interface OrderSpeedConfig {
   readonly nextQuestionCacheMs: number;
   readonly upfrontScratch: boolean;
+  readonly lazyRoomHarnesses?: readonly HarnessID[];
 }
 
 export const DEFAULT_ORDER_SPEED: OrderSpeedConfig = Object.freeze({
