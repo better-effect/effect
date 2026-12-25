@@ -13,6 +13,7 @@ const CACHE_ENTRY = 'packages/cache/src/index.ts';
 const CORE_ENTRY = 'packages/core/src/index.ts';
 const SCHEDULE_ENTRY = 'packages/schedule/src/index.ts';
 const SCHEMA_ENTRY = 'packages/schema/src/index.ts';
+const SQL_PG_ENTRY = 'packages/sql-pg/src/index.ts';
 const SYNC_ENTRY = 'packages/sync/src/index.ts';
 const TEST_ENTRY = 'packages/test/src/index.ts';
 const WIRE_ENTRY = 'packages/wire/src/index.ts';
@@ -118,7 +119,7 @@ describe('[changed-lint-public] the public exports of an entry', () => {
     expect(publicExportsOf(root, [`${SRC}/missing.ts`, ENTRY])).toEqual(OK_ONLY);
   });
 
-  it('[CLP-5] the default entries are the package entries of cache, core, kernel, kernel internal, schedule, schema, sync, test and wire, and a root without them lists nothing', () => {
+  it('[CLP-5] sql-pg joins the default package entries, and a root without them lists nothing', () => {
     expect(PUBLIC_ENTRIES).toEqual([
       CACHE_ENTRY,
       CORE_ENTRY,
@@ -126,6 +127,7 @@ describe('[changed-lint-public] the public exports of an entry', () => {
       INTERNAL_ENTRY,
       SCHEDULE_ENTRY,
       SCHEMA_ENTRY,
+      SQL_PG_ENTRY,
       SYNC_ENTRY,
       TEST_ENTRY,
       WIRE_ENTRY,

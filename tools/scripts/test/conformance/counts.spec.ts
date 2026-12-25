@@ -44,7 +44,13 @@ const COUNT_SITES: readonly CountSite[] = Object.freeze([
   },
 ]);
 
-const NO_COUNT_PACKAGES: readonly string[] = Object.freeze(['schema', 'sync', 'test', 'wire']);
+const NO_COUNT_PACKAGES: readonly string[] = Object.freeze([
+  'schema',
+  'sql-pg',
+  'sync',
+  'test',
+  'wire',
+]);
 
 const BAD_COUNTS: readonly (readonly [string, unknown])[] = Object.freeze([
   ['0', 0],
