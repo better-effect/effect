@@ -183,6 +183,7 @@
             "DEFAULT_EXIT_TIMEOUT",
             "DEFAULT_SIGNALS",
             "MainArgs",
+            "MainContext",
             "MainOptions",
             "MainSignal",
             "runMain"
@@ -493,13 +494,6 @@
       "rules": {
         "@better-effect/kernel-boundary": "off",
         "@better-effect/no-io-outside-op": "off"
-      }
-    },
-    {
-      "files": ["**/test/**", "**/*.spec.ts"],
-      "rules": {
-        "@better-effect/no-name-class-mismatch": "off",
-        "@better-effect/no-effect-data-shape": "off"
       }
     },
     {

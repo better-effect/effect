@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -116,4 +116,50 @@ export function realExec(base: Environment, seen: ExecInput[] = []): Exec {
       }
       return Promise.resolve({ code: done.status ?? -1, stdout: done.stdout, stderr: done.stderr });
     });
+}
+
+export function parallelExec(base: Environment, seen: ExecInput[] = []): Exec {
+  return (input) =>
+    op<{ errors: ExecError }>('parallel-exec')(async () => {
+      seen.push(input);
+      const merged = { ...base, ...input.env };
+      const env = Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== undefined));
+      const child = spawn(input.command, [...input.args], {
+        ...(input.cwd === undefined ? {} : { cwd: input.cwd }),
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env,
+      });
+      const said = { stdout: '', stderr: '' };
+      child.stdout.setEncoding('utf8').on('data', (text: string) => {
+        said.stdout += text;
+      });
+      child.stderr.setEncoding('utf8').on('data', (text: string) => {
+        said.stderr += text;
+      });
+      const code = await new Promise<number>((resolve) => {
+        child.on('close', (ended) => {
+          resolve(ended ?? -1);
+        });
+      });
+      return { code, ...said };
+    });
+}
+
+export function meetingHook(lab: Lab, remote: string, guests: number): void {
+  const room = path.join(lab.root, 'meeting');
+  mkdirSync(room, { recursive: true });
+  const hook = path.join(remote, 'hooks', 'pre-receive');
+  const lines = [
+    '#!/bin/sh',
+    `touch '${room}'/$$`,
+    'tries=0',
+    `while [ "$(ls '${room}' | wc -l)" -lt ${String(guests)} ] && [ $tries -lt 600 ]; do`,
+    '  tries=$((tries + 1))',
+    '  sleep 0.05',
+    'done',
+    `[ "$(ls '${room}' | wc -l)" -ge ${String(guests)} ]`,
+    '',
+  ];
+  writeFileSync(hook, lines.join('\n'));
+  chmodSync(hook, 0o755);
 }
