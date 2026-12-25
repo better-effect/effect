@@ -275,7 +275,7 @@ export const CONTROL_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const r = await use(asResult(sub)); if (r.kind === 'ok') return use(onSuccess(r.value)); if (r.kind === 'failure') return use(onFailure(r.error))`",
+      "`const r = await use(asResult(sub)); if (r.kind === 'ok') return use(onSuccess(r.value)); if (r.kind === 'failure') return use(onFailure(r.error)); return panic(causeOf(r))`",
     line: 2590,
   }),
 ]);

@@ -5,7 +5,8 @@ export const TRANSFORM_ROWS: readonly EffectRow[] = Object.freeze([
     member: 'fromResult',
     type: false,
     core: true,
-    replacement: "`if (r.kind !== 'ok') return fail(r.error); const value = r.value`",
+    replacement:
+      "`if (r.kind === 'ok') return r.value; if (r.kind === 'failure') return fail(r.error); return panic(causeOf(r))`",
     line: 2514,
   }),
   Object.freeze({
@@ -113,7 +114,7 @@ export const TRANSFORM_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      "`const o = await use(settle(sub)); if (o.kind === 'ok') return fail(new Unexpected({ value: o.value })); if (o.kind === 'failure') return o.error`",
+      "`const o = await use(settle(sub)); if (o.kind === 'ok') return fail(new Unexpected({ value: o.value })); if (o.kind === 'failure') return o.error; return panic(causeOf(o))`",
     line: 2529,
   }),
   Object.freeze({
