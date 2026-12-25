@@ -5,14 +5,14 @@ import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { lintTargets } from './support/lint-targets.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
-const RULE_SOURCES = { input: 'production', projects: ['lint'] };
+const RULE_SOURCES = { input: 'production', projects: ['lint', 'kernel'] };
 
 function holdsRules(inputs: readonly unknown[]): boolean {
   return inputs.some((entry) => JSON.stringify(entry) === JSON.stringify(RULE_SOURCES));
 }
 
-describe('the cache key of lint: unit tests generated from this BDD description: Given that the lint of each project loads the rules of packages/lint from their sources, When Nx makes the key of a lint task, Then the key of each project holds the sources of the rules, so an edited rule is no cache hit (LTK-01), the sources stand in the inputs of the target, because Nx refuses another project inside a named input (LTK-02), and a target that names its own inputs without the rules is reported (LTK-03)', () => {
-  it('[LTK-01] the lint target of every project has the sources of the lint rules in its inputs (valid)', () => {
+describe('the cache key of lint: unit tests generated from this BDD description: Given that the lint of each project loads the rules of packages/lint and the kernel that they call from their sources, When Nx makes the key of a lint task, Then the key of each project holds the sources of the rules and of the kernel, so an edit of either is no cache hit (LTK-01), the sources stand in the inputs of the target, because Nx refuses another project inside a named input (LTK-02), and a target that names its own inputs without the rules is reported (LTK-03)', () => {
+  it('[LTK-01] the lint target of every project has the sources of the lint rules and of the kernel in its inputs (valid)', () => {
     const targets = lintTargets(REPO_ROOT);
     expect(targets.length).toBeGreaterThan(50);
     const without = targets.filter(({ inputs }) => !holdsRules(inputs)).map(({ name }) => name);
@@ -29,6 +29,7 @@ describe('the cache key of lint: unit tests generated from this BDD description:
 
   it('[LTK-03] an inputs list with other entries only does not hold the rules (exceptional)', () => {
     expect(holdsRules(['default', 'lintConfig', { input: 'production' }])).toBe(false);
+    expect(holdsRules([{ input: 'production', projects: ['lint'] }])).toBe(false);
     expect(holdsRules([])).toBe(false);
   });
 });

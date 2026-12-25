@@ -396,7 +396,7 @@
         "default",
         "lintConfig",
         "^production",
-        { "input": "production", "projects": ["lint"] },
+        { "input": "production", "projects": ["lint", "kernel"] },
         "{workspaceRoot}/packages/**/*.ts",
         "{workspaceRoot}/ze-factory/**/*.ts"
       ],
