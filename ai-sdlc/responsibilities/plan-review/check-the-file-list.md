@@ -8,7 +8,7 @@
 
 <do>
 
-- Check that the list is complete for the criteria. A file that the change needs and the list lacks, for example a file that imports a changed name, is a critical `[fix]` finding of the plan verdict. Post no `PLAN GAP` marker: that marker is for a gap found after plan review, in RED or GREEN.
+- Check that the list is complete for the criteria. A file that the change needs and the list lacks, for example a file that imports a changed name, is a critical `[fix]` finding of the plan verdict. Search for each kind of reader in the Readers line of `ai-sdlc/common-knowledge/planning/plan-sections.md`, and name all missing files in one finding. Post no `PLAN GAP` marker: that marker is for a gap found after plan review, in RED or GREEN.
 - Check that each file has a full 5W1H block.
 - Check that test files and implementation files are separate.
 - Check that no file is in the spec mirror (`docs/architecture/**`, see `ai-sdlc/repository/knowledge/sources.md`).
