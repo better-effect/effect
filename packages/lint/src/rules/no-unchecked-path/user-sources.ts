@@ -171,17 +171,64 @@ function isParameterNamed(
   return name !== undefined && names.has(name) && isParameter(reading, node);
 }
 
+export function aliasOf(reading: FileReading, node: unknown): NodeRecord | undefined {
+  const seen = new Set<NodeRecord>();
+  let target = bare(node);
+  while (target?.['type'] === 'Identifier') {
+    const constant = constantOf(reading, target);
+    if (constant === undefined || seen.has(constant.declarator)) break;
+    if (constant.declarator['id'] !== constant.name) break;
+    seen.add(constant.declarator);
+    target = bare(constant.declarator['init']);
+  }
+  return target;
+}
+
+interface Origin {
+  readonly root: NodeRecord;
+  readonly member: string | undefined;
+}
+
+function memberOrigin(reading: FileReading, object: unknown, member: string): Origin | undefined {
+  const root = aliasOf(reading, object);
+  return root === undefined ? undefined : { root, member };
+}
+
+function isBoundBy(property: NodeRecord, name: NodeRecord): boolean {
+  const value = property['value'];
+  return value === name || (isRecord(value) && value['left'] === name);
+}
+
+function originOf(reading: FileReading, node: NodeRecord): Origin | undefined {
+  const target = aliasOf(reading, node);
+  if (target === undefined) return undefined;
+  if (target['type'] === 'MemberExpression') {
+    return memberOrigin(reading, target['object'], memberName(target) ?? '');
+  }
+  const constant = target['type'] === 'Identifier' ? constantOf(reading, target) : undefined;
+  if (constant !== undefined) {
+    const { declarator, name } = constant;
+    const property = patternProperty(declarator['id'], name);
+    if (property !== undefined && isBoundBy(property, name)) {
+      return memberOrigin(reading, declarator['init'], keyName(property) ?? '');
+    }
+  }
+  return { root: target, member: undefined };
+}
+
 function isRequest(reading: FileReading, node: NodeRecord): boolean {
-  if (node['type'] !== 'MemberExpression') return isParameterNamed(reading, node, REQUEST_NAMES);
-  const name = memberName(node);
-  return (
-    name !== undefined && REQUEST_NAMES.has(name) && isParameter(reading, bare(node['object']))
-  );
+  const origin = originOf(reading, node);
+  if (origin === undefined) return false;
+  const { root, member } = origin;
+  if (member === undefined) return isParameterNamed(reading, root, REQUEST_NAMES);
+  return REQUEST_NAMES.has(member) && isParameter(reading, root);
 }
 
 function isProcess(reading: FileReading, node: NodeRecord): boolean {
-  if (reading.processGlobals.has(node)) return true;
-  const entry = importOf(reading, node);
+  const target = aliasOf(reading, node);
+  if (target === undefined) return false;
+  if (reading.processGlobals.has(target)) return true;
+  const entry = importOf(reading, target);
   return (
     entry !== undefined && PROCESS_MODULES.has(entry.source) && MODULE_HOLDERS.has(entry.imported)
   );
@@ -192,7 +239,7 @@ export function isSourcePart(reading: FileReading, object: unknown, part: string
   if (holder === undefined) return false;
   if (part === ARGUMENT_VECTOR) return isProcess(reading, holder);
   if (REQUEST_PARTS.has(part) && isRequest(reading, holder)) return true;
-  return EVENT_PARTS.has(part) && isParameterNamed(reading, holder, EVENT_NAMES);
+  return EVENT_PARTS.has(part) && isParameterNamed(reading, aliasOf(reading, holder), EVENT_NAMES);
 }
 
 function isImportedVector(reading: FileReading, node: NodeRecord): boolean {
@@ -213,9 +260,7 @@ export function userSourceOf(reading: FileReading, node: NodeRecord): string | u
 function isTakenFromProcess(reading: FileReading, { declarator, name }: Constant): boolean {
   const property = patternProperty(declarator['id'], name);
   if (property === undefined || keyName(property) !== ARGUMENT_VECTOR) return false;
-  const value = property['value'];
-  const isBound = value === name || (isRecord(value) && value['left'] === name);
-  return isBound && isSourcePart(reading, declarator['init'], ARGUMENT_VECTOR);
+  return isBoundBy(property, name) && isSourcePart(reading, declarator['init'], ARGUMENT_VECTOR);
 }
 
 function isVectorName(reading: FileReading, node: NodeRecord, seen: Set<NodeRecord>): boolean {
