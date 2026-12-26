@@ -1,4 +1,4 @@
-import { run } from '@better-effect/core';
+import { causeOf, panic, run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { cancellation } from '@better-effect/kernel/internal';
 import { describe, expect, it } from '@rstest/core';
@@ -42,7 +42,8 @@ async function receivedIn(build: (inside: Inside) => Op<unknown>): Promise<boole
     controller.abort(STOP);
     received = signal?.aborted;
   };
-  await run(build(inside), {}, { signal: controller.signal });
+  const result = await run(build(inside), {}, { signal: controller.signal });
+  if (result.kind !== 'ok' && !controller.signal.aborted) return panic(causeOf(result));
   return received;
 }
 
