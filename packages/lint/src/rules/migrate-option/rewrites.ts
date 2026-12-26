@@ -79,6 +79,14 @@ export function representationOfOperand(scan: Scan, operand: NodeRecord): Repres
     : representationOf(checker, type, scan.strict);
 }
 
+type Decided = 'plain' | 'union' | Finding;
+
+export function decidedOperand(scan: Scan, call: NodeRecord, operand: NodeRecord): Decided {
+  if (scan.typed === undefined) return { node: call, messageId: 'needsTypes' };
+  const decided = representationOfOperand(scan, operand);
+  return decided === 'undecided' ? { node: call, messageId: 'fallbackRepresentation' } : decided;
+}
+
 export function argumentsOf(call: NodeRecord): readonly NodeRecord[] {
   return nodesOf(call['arguments']);
 }
@@ -319,9 +327,8 @@ function matchText(
 export function matchFinding(scan: Scan, call: NodeRecord): Finding {
   const parts = matchParts(scan, call);
   if (parts === undefined) return shape(call);
-  if (scan.typed === undefined) return { node: call, messageId: 'needsTypes' };
-  const decided = representationOfOperand(scan, parts.subject);
-  if (decided === 'undecided') return { node: call, messageId: 'fallbackRepresentation' };
+  const decided = decidedOperand(scan, call, parts.subject);
+  if (typeof decided !== 'string') return decided;
   const subjectName = identifierName(parts.subject) ?? '';
   const text = matchText(scan, call, parts, decided, subjectName);
   return text === undefined
@@ -365,9 +372,8 @@ export function getOrElseFinding(scan: Scan, call: NodeRecord): Finding {
   if (args.length !== 2 || subject === undefined || fallback === undefined) return shape(call);
   const body = fallback['type'] === 'Identifier' ? fallback : plainArrowBody(fallback, 0);
   if (body === undefined) return shape(call);
-  if (scan.typed === undefined) return { node: call, messageId: 'needsTypes' };
-  const decided = representationOfOperand(scan, subject);
-  if (decided === 'undecided') return { node: call, messageId: 'fallbackRepresentation' };
+  const decided = decidedOperand(scan, call, subject);
+  if (typeof decided !== 'string') return decided;
   const value = fallbackText(fallback, body, scan);
   if (decided === 'plain' && !nullableSubject(scan, subject)) {
     const text = `${operandText(scan, subject)} ?? ${value}`;

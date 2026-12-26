@@ -5,10 +5,10 @@ import type { Edit, Finding, Representation, Scan } from './representation.ts';
 import {
   argumentsOf,
   commentOutside,
+  decidedOperand,
   hasSpread,
   noneText,
   plainArrowBody,
-  representationOfOperand,
   shape,
 } from './rewrites.ts';
 
@@ -115,9 +115,8 @@ function editFor(scan: Scan, call: NodeRecord, parts: ThrowParts, decided: Repre
 export function throwFinding(scan: Scan, call: NodeRecord, member: ThrowMember): Finding {
   const parts = throwParts(scan, call, member);
   if (parts === undefined) return shape(call);
-  if (scan.typed === undefined) return { node: call, messageId: 'needsTypes' };
-  const decided = representationOfOperand(scan, parts.subject);
-  if (decided === 'undecided') return { node: call, messageId: 'fallbackRepresentation' };
+  const decided = decidedOperand(scan, call, parts.subject);
+  if (typeof decided !== 'string') return decided;
   const edit = editFor(scan, call, parts, decided);
   return { node: call, messageId: 'autoGetOrThrow', edit };
 }
