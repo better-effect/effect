@@ -7,13 +7,14 @@ import { describe, expect, it } from '@rstest/core';
 import { ATOMIC_TEMP_SUFFIX } from '../src/atomic-write.ts';
 import { checkAirlocks } from '../src/check/airlocks.ts';
 import { ExitCode } from '../src/exit-codes.ts';
-import type { Exec, Fs, Ports } from '../src/ports.ts';
+import type { Fs, Ports } from '../src/ports.ts';
 import { DEFAULT_STAGES, upgrade } from '../src/upgrade.ts';
 import type { UpgradeOptions, UpgradeStages } from '../src/upgrade.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
 import { harnessResult } from './support/harness-result.ts';
 import { hasFields, isBoolean, isNumber, isStringList, readJson } from './support/json-read.ts';
 import { valueOfOp } from './support/op-value.ts';
+import type { SignalExec, SignalExecOptions, SignalGit } from './support/signal-ports.ts';
 import {
   FAKE_BASE,
   INSTALLED,
@@ -125,7 +126,7 @@ function fakes(hooks: Hooks = {}, results: StageResults = {}): Fakes {
 
 interface Started {
   readonly line: string;
-  readonly options: Parameters<Exec['run']>[3];
+  readonly options: SignalExecOptions | undefined;
 }
 
 function spied(
@@ -133,7 +134,7 @@ function spied(
   during: (line: string) => void = () => undefined,
 ): { readonly ports: Ports; readonly started: Started[] } {
   const started: Started[] = [];
-  const exec: Exec = {
+  const exec: SignalExec = {
     run: async (command, args, cwd, options) => {
       const line = [command, ...args].join(' ');
       started.push({ line, options });
@@ -385,17 +386,15 @@ describe('upgrade abort: nothing starts after the abort', () => {
     const w = formatterWorld([], []);
     const controller = cancellation();
     const received: (AbortSignal | undefined)[] = [];
-    const ports: Ports = {
-      ...w.ports,
-      git: {
-        ...w.ports.git,
-        isClean: async (_cwd, options) => {
-          received.push(options?.signal);
-          controller.abort(STOP);
-          return Promise.resolve(true);
-        },
+    const git: SignalGit = {
+      ...w.ports.git,
+      isClean: async (_cwd, options) => {
+        received.push(options?.signal);
+        controller.abort(STOP);
+        return Promise.resolve(true);
       },
     };
+    const ports: Ports = { ...w.ports, git };
     const f = fakes();
 
     const ending = await upgradeWith(ports, f, controller.signal);

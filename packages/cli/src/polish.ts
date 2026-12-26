@@ -23,7 +23,6 @@ export interface PolishRequest {
   readonly batch: string;
   readonly repo: string;
   readonly round: number;
-  readonly signal?: AbortSignal;
 }
 
 export interface PolishHarness {

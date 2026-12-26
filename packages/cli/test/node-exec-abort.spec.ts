@@ -15,6 +15,7 @@ import type { UpgradeStages } from '../src/upgrade.ts';
 import { hasFields, isBoolean, isNumber, isStringList, readJson } from './support/json-read.ts';
 import { valueOfOp } from './support/op-value.ts';
 import { cleanupProjects, makeProject, readFileText } from './support/project.ts';
+import type { SignalExec, SignalGit, SignalOptions } from './support/signal-ports.ts';
 import { FAKE_BASE, INSTALLED, fakeStages } from './support/upgrade-format.ts';
 
 const CHILD_TIMEOUT_MS = 60_000;
@@ -36,6 +37,9 @@ const SLOW_STOP = [
   'setInterval(() => undefined, 1000);',
   "writeFileSync(ready, '');",
 ].join('\n');
+
+const signalExec: SignalExec = nodeExec;
+const signalGit: SignalGit = nodeGit;
 
 const folders: string[] = [];
 
@@ -70,7 +74,7 @@ async function appears(path: string): Promise<void> {
     op('appears')(async (ctx) => {
       for (let poll = 0; poll < READY_POLLS; poll += 1) {
         if (existsSync(path)) return;
-        await ctx.sleep(POLL_MS);
+        await ctx.sleep(POLL_MS, { signal: ctx.signal });
       }
       unreachable(`${path} did not appear`);
     }),
@@ -82,15 +86,11 @@ async function endingOf(call: () => Promise<unknown>): Promise<unknown> {
   return result.kind === 'ok' ? { resolved: result.value } : causeOf(result);
 }
 
-interface SignalOptions {
-  readonly signal?: AbortSignal;
-}
-
 type Call = (cwd: string, options: SignalOptions) => Promise<unknown>;
 
-const execGit: Call = async (cwd, options) => nodeExec.run('git', ['status'], cwd, options);
-const isClean: Call = async (cwd, options) => nodeGit.isClean(cwd, options);
-const headSha: Call = async (cwd, options) => nodeGit.headSha(cwd, options);
+const execGit: Call = async (cwd, options) => signalExec.run('git', ['status'], cwd, options);
+const isClean: Call = async (cwd, options) => signalGit.isClean(cwd, options);
+const headSha: Call = async (cwd, options) => signalGit.headSha(cwd, options);
 
 describe('nodeExec.run with a signal', () => {
   it(
@@ -102,7 +102,7 @@ describe('nodeExec.run with a signal', () => {
       const controller = cancellation();
 
       const running = endingOf(async () =>
-        nodeExec.run(process.execPath, ['-e', SLOW_STOP, ready, done], folder, {
+        signalExec.run(process.execPath, ['-e', SLOW_STOP, ready, done], folder, {
           signal: controller.signal,
         }),
       );
@@ -134,8 +134,8 @@ describe('nodeExec.run with a signal', () => {
       const script = "process.stdout.write('out'); process.stderr.write('err'); process.exit(5);";
       const failing = ['-e', script];
 
-      const exited = await nodeExec.run(process.execPath, failing, folder, { signal });
-      const missing = await nodeExec.run('be-no-such-command', [], folder, { signal });
+      const exited = await signalExec.run(process.execPath, failing, folder, { signal });
+      const missing = await signalExec.run('be-no-such-command', [], folder, { signal });
 
       expect(exited).toStrictEqual({ code: 5, stdout: 'out', stderr: 'err' });
       expect(exited).toStrictEqual(await nodeExec.run(process.execPath, failing, folder));

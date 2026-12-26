@@ -4,7 +4,7 @@ import type { Cancellation } from '@better-effect/kernel/internal';
 import { describe, expect, it } from '@rstest/core';
 import { attempt } from '../src/airlocks/attempt.ts';
 import { ExitCode } from '../src/exit-codes.ts';
-import type { FileChange, PolishGit, PolishHarness, PolishRequest } from '../src/polish.ts';
+import type { FileChange, PolishGit, PolishHarness } from '../src/polish.ts';
 import { launcherFor } from '../src/polish/launchers.ts';
 import type { Exec, Ports } from '../src/ports.ts';
 import { upgrade } from '../src/upgrade.ts';
@@ -13,6 +13,7 @@ import { fakeWorld } from './support/fake-ports.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
 import { hasFields, isBoolean, isNumber, isStringList, readJson } from './support/json-read.ts';
 import { valueOfOp } from './support/op-value.ts';
+import type { SignalExec, SignalRequest } from './support/signal-ports.ts';
 import {
   FAKE_BASE,
   INSTALLED,
@@ -37,12 +38,12 @@ interface LoopState {
 interface Script {
   readonly pending?: readonly FileChange[];
   readonly during?: (call: string) => void;
-  readonly fix?: (request: PolishRequest, state: LoopState) => unknown;
+  readonly fix?: (request: SignalRequest, state: LoopState) => unknown;
 }
 
 interface Rig {
   readonly calls: string[];
-  readonly requests: PolishRequest[];
+  readonly requests: SignalRequest[];
   readonly state: LoopState;
   readonly harness: PolishHarness;
   readonly git: PolishGit;
@@ -50,7 +51,7 @@ interface Rig {
 
 function rig(script: Script): Rig {
   const calls: string[] = [];
-  const requests: PolishRequest[] = [];
+  const requests: SignalRequest[] = [];
   const state: LoopState = { findings: 3, pending: script.pending ?? [] };
   const enter = (name: string): void => {
     calls.push(name);
@@ -64,7 +65,7 @@ function rig(script: Script): Rig {
       enter('version');
       return Promise.resolve('1');
     },
-    fix: async (request) => {
+    fix: async (request: SignalRequest) => {
       requests.push(request);
       enter('fix');
       await script.fix?.(request, state);
@@ -145,7 +146,7 @@ describe('upgrade abort in the polish loop: injected ports', () => {
       const r = rig({
         fix: async () => {
           controller.abort(STOP);
-          await valueOfOp(op('next-tick')(async (ctx) => ctx.sleep(0)));
+          await valueOfOp(op('next-tick')(async (ctx) => ctx.sleep(0, { signal: ctx.signal })));
           r.calls.push('fix settled');
           settle();
         },
@@ -394,7 +395,7 @@ function launcherPorts(during: () => void = () => undefined): {
   readonly received: (AbortSignal | undefined)[];
 } {
   const received: (AbortSignal | undefined)[] = [];
-  const exec: Exec = {
+  const exec: SignalExec = {
     run: async (_command, _args, _cwd, options) => {
       received.push(options?.signal);
       during();
@@ -411,7 +412,9 @@ describe('launcher signal', () => {
     const { ports, received } = launcherPorts();
     const { signal } = cancellation();
 
-    await launcherFor('codex', ports).fix({ batch: 'B', repo: '/work/repo', round: 1, signal });
+    const request: SignalRequest = { batch: 'B', repo: '/work/repo', round: 1, signal };
+
+    await launcherFor('codex', ports).fix(request);
 
     expect(received).toHaveLength(1);
     expect(received[0]).toBe(signal);
@@ -422,7 +425,7 @@ describe('launcher signal', () => {
     const { ports, received } = launcherPorts(() => {
       controllers[0]?.abort(STOP);
     });
-    const request: PolishRequest = {
+    const request: SignalRequest = {
       batch: 'B',
       repo: '/work/repo',
       round: 1,
@@ -443,7 +446,7 @@ describe('launcher signal', () => {
   it('[UAP-16] a signal getter of the request that throws rejects and starts no process', async () => {
     const { ports, received } = launcherPorts();
     const thrown = new Error('no signal here');
-    const request: PolishRequest = {
+    const request: SignalRequest = {
       batch: 'B',
       repo: '/work/repo',
       round: 1,

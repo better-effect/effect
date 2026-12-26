@@ -9,7 +9,7 @@ export interface Exec {
     command: string,
     args: readonly string[],
     cwd: string,
-    options?: { readonly maxBuffer?: number; readonly signal?: AbortSignal },
+    options?: { readonly maxBuffer?: number },
   ) => Promise<ExecResult>;
 }
 
@@ -28,8 +28,8 @@ export interface Fs {
 }
 
 export interface Git {
-  isClean: (cwd: string, options?: { readonly signal?: AbortSignal }) => Promise<boolean>;
-  headSha: (cwd: string, options?: { readonly signal?: AbortSignal }) => Promise<string>;
+  isClean: (cwd: string) => Promise<boolean>;
+  headSha: (cwd: string) => Promise<string>;
 }
 
 export interface Io {
