@@ -91,6 +91,15 @@
     "latestFirst": true,
     "startedFirst": true
   },
+  "otel": {
+    "enabled": true,
+    "endpoint": "http://127.0.0.1:4318",
+    "serviceName": "zf-director",
+    "sample": 1,
+    "minSpanMs": 20,
+    "maxSpansPerSecond": 500
+  },
+  "gauges": { "everySeconds": 15 },
   "changeFeed": { "enabled": false, "everySeconds": 15, "maxAgeSeconds": 600 },
   "stall": {
     "afterMinutes": 10,
@@ -123,7 +132,16 @@
     "longGates": ["preflight", "red-lint-types", "lint-types"],
     "slowWaitMinutes": 10,
     "loadLimit": 0,
-    "machineLoadPerCore": 2,
+    "machineLoadPerCore": 0,
+    "cpuTarget": {
+      "busyShare": 0.9,
+      "band": 0.05,
+      "everySeconds": 3,
+      "maxLanes": 24,
+      "minFreeMemoryPercent": 10,
+      "eventEverySeconds": 60
+    },
+    "backgroundAgeSeconds": 600,
     "staggerSeconds": 15,
     "followWindowSeconds": 0
   },
@@ -161,8 +179,16 @@
     ["red-repository", "vocabulary", "api-report"]
   ],
   "lintParts": { "beside": true, "alone": ["^apps/"] },
+  "earlyGates": { "enabled": false },
+  "toolStarts": {
+    "directNx": true,
+    "directTargets": true,
+    "installFiles": ["pnpm-workspace.yaml", "pnpm-lock.yaml"],
+    "nxFile": "nx.json"
+  },
   "gateExecutor": {
-    "kind": "ci",
+    "kind": "overflow",
+    "maxLocalWaitSeconds": 300,
     "ciGates": ["vocabulary", "lint-types", "red-lint-types", "red-repository", "api-report"],
     "workflow": ".github/workflows/runner-gates.yml",
     "reuseWorkflows": [".github/workflows/ci.yml"],

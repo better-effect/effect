@@ -53,7 +53,12 @@ export function spansRun(flags: Flags, deps: ContributeDeps): Op<ContributeEnd> 
       return { kind: 'done', code: 1 };
     }
     const { events, unreadable } = parseEvents(text, from - LOOK_BACK_MS);
-    const { spans, traces, open } = logSpans({ events, from, to });
+    const { spans, traces, open, live } = logSpans({
+      events,
+      from,
+      to,
+      all: flags.otlpAll === true,
+    });
     const bodies = otlpRequests(spans);
     const { otlpFile } = flags;
     const { ok, line } = await ctx.use(
@@ -65,6 +70,7 @@ export function spansRun(flags: Flags, deps: ContributeDeps): Op<ContributeEnd> 
       `${isoOf(from)} to ${isoOf(to)}`,
       `${String(spans.length)} spans in ${String(traces)} traces`,
       `${String(open)} traces with no end yet`,
+      `${String(live)} traces left out because the director sent them live`,
       `unreadable: ${String(unreadable)}`,
     ];
     deps.prompter.say(`report spans: ${facts.join(', ')}; ${line}`);

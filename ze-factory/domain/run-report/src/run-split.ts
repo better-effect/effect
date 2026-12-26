@@ -1,4 +1,6 @@
 import { isNumber, isRecord } from '@better-effect/kernel/guards';
+import { stepRowsOf } from './call-rows.ts';
+import type { StepRow } from './call-rows.ts';
 import { detailNumber } from './events.ts';
 import type { ReportEvent } from './events.ts';
 import { heavyJobs } from './heavy-jobs.ts';
@@ -30,6 +32,7 @@ export interface SplitRun {
 
 export interface Operation extends Span {
   readonly steps: ReadonlyMap<string, number>;
+  readonly placed: readonly StepRow[];
 }
 
 export function stepsOf(event: ReportEvent): ReadonlyMap<string, number> {
@@ -42,9 +45,10 @@ export function operationsOf(events: readonly ReportEvent[]): readonly Operation
   return events
     .filter((event) => event.event === 'op-times')
     .map((event): Operation => ({
-      from: event.at - (detailNumber(event, 'totalMs') ?? 0),
+      from: detailNumber(event, 'from') ?? event.at - (detailNumber(event, 'totalMs') ?? 0),
       to: event.at,
       steps: stepsOf(event),
+      placed: stepRowsOf(event),
     }))
     .toSorted((a, b) => a.to - b.to);
 }

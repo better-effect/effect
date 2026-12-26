@@ -1,8 +1,8 @@
 import { isString, propertyOf } from '@better-effect/kernel/guards';
 import {
   DEFAULT_REQUEST_EXECUTOR,
-  GATE_EXECUTOR_KINDS,
   GATE_POLL_MIN_SECONDS,
+  REQUEST_EXECUTOR_KINDS,
 } from '@better-effect/zf-model';
 import type { RequestExecutorConfig } from '@better-effect/zf-model';
 import { sectionRecordIn } from './cli-config-section.ts';
@@ -42,7 +42,7 @@ export function requestExecutorIn(
   return {
     requestExecutor: {
       kind: word('kind', DEFAULT_REQUEST_EXECUTOR.kind, (text) =>
-        GATE_EXECUTOR_KINDS.find((kind) => kind === text),
+        REQUEST_EXECUTOR_KINDS.find((kind) => kind === text),
       ),
       workflow: word<string>('workflow', DEFAULT_REQUEST_EXECUTOR.workflow, (text) =>
         WORKFLOW_FILE.test(text) ? text : undefined,
