@@ -5,7 +5,7 @@ import { reportOk } from '../../../../tools/scripts/test/support/lint-api-entrie
 import {
   createFixtureRoot,
   removeFixtureRoots,
-} from '../../../../tools/scripts/test/support/lint-api-root.ts';
+} from '@better-effect/tools-test-support/lint-api-root';
 import { SOURCES } from '../../../../tools/scripts/test/support/lint-api-sources.ts';
 
 const CHECK_TIMEOUT_MS = 60_000;
