@@ -501,12 +501,6 @@
       }
     },
     {
-      "files": ["tools/fixtures/**", "tools/lint-fixtures/**", "packages/*/test/fixtures/**"],
-      "rules": {
-        "@better-effect/no-raw-throw": "off"
-      }
-    },
-    {
       "files": [
         "packages/cache/src/**/*.ts",
         "packages/cli/src/**/*.ts",

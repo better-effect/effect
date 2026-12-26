@@ -1,4 +1,10 @@
-import { STATE_VERSION, failureExpired, isoOf, startIDOf } from '@better-effect/zf-model';
+import {
+  AGENT_ERROR,
+  STATE_VERSION,
+  failureExpired,
+  isoOf,
+  startIDOf,
+} from '@better-effect/zf-model';
 import type {
   Caps,
   Cooldown,
@@ -61,6 +67,7 @@ function keptCooldown(
 const DROPPED_AT_START: readonly string[] = Object.freeze(['self-update', 'base-move']);
 
 function droppedAtStart(record: HoldRecord, byPerson: boolean): boolean {
+  if (record.cause === 'provider-limited' && record.evidence === AGENT_ERROR) return true;
   if (record.scope === 'runner') {
     return DROPPED_AT_START.includes(record.cause) || (byPerson && record.cause === 'failed-runs');
   }
