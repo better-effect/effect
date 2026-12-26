@@ -79,19 +79,21 @@ export const DEP_SECTIONS: readonly string[] = Object.freeze([
   'optionalDependencies',
 ]);
 
+const PNPM_V5_NAME = Object.freeze(/^\/(?:@[^/@]+\/)?[^/@]+(?=\/.)/);
+
 export function pnpmId(key: string): string {
-  const bare = key.startsWith('/') ? key.slice(1) : key;
-  if (bare.indexOf('@', 1) > 0 || !key.startsWith('/')) return bare;
-  const slash = bare.lastIndexOf('/');
-  return slash > 0 ? `${bare.slice(0, slash)}@${bare.slice(slash + 1)}` : bare;
+  const name = PNPM_V5_NAME.exec(key)?.[0];
+  if (name !== undefined) return `${name.slice(1)}@${key.slice(name.length + 1)}`;
+  return key.startsWith('/') ? key.slice(1) : key;
 }
+
+const PNPM_NODE_VERSION = Object.freeze(/^(?:\d+\.\d+\.\d+[^_(]*|[^(]*)/);
 
 export function nodeOf(id: string, children: readonly string[]): GraphNode {
   const at = id.indexOf('@', 1);
   const name = at > 0 ? id.slice(0, at) : id;
   const rest = at > 0 ? id.slice(at + 1) : '';
-  const paren = rest.indexOf('(');
-  return { name, version: paren >= 0 ? rest.slice(0, paren) : rest, children };
+  return { name, version: PNPM_NODE_VERSION.exec(rest)?.[0] ?? '', children };
 }
 
 const PNPM_ALIAS = Object.freeze(/^(?!\d+\.\d+\.\d+)[^:(]+@/);
