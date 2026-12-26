@@ -52,6 +52,7 @@ import type {
 } from '@better-effect/zf-worktrees';
 import type { Claimed } from '@better-effect/zf-claims';
 import type { OrderTuning } from './order-tuning.ts';
+import type { RefreshPlan } from './plan-refreshed.ts';
 import { orderTreeOf } from './tree-facts.ts';
 import type { MadeTree } from './tree-facts.ts';
 import { orderKindOf, orderRulesOf } from './order-rules.ts';
@@ -90,6 +91,7 @@ export interface PrepareContext extends OrderTuning {
   readonly privateDir?: string | undefined;
   readonly record: (patch: { readonly worktree: WorktreeRecord }) => Op<void, StateError>;
   readonly adopt?: (ask: AdoptAsk) => Op<AheadTaken, StateError>;
+  readonly refreshPlan?: RefreshPlan;
 }
 export interface OrderParts {
   readonly context: PrepareContext;

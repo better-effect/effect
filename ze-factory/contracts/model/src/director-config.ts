@@ -34,6 +34,7 @@ import type { GateExecutorConfig } from './gate-executor-config.ts';
 import type { EarlyGatesConfig } from './early-gates-config.ts';
 import type { RequestExecutorConfig } from './request-executor-config.ts';
 import type { CodeReviewConfig } from './code-review-config.ts';
+import type { PlanReviewConfig } from './plan-review-config.ts';
 import type { GateJudgeConfig } from './gate-judge-config.ts';
 import type { GateLanesConfig } from './gate-lanes-config.ts';
 import type { LintPartsConfig } from './lint-parts-config.ts';
@@ -360,6 +361,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly gateReuse?: GateReuseConfig;
   readonly gateJudge?: GateJudgeConfig;
   readonly codeReview?: CodeReviewConfig;
+  readonly planReview?: PlanReviewConfig;
   readonly redCaseJudge?: RedCaseJudgeConfig;
   readonly gateLanes?: GateLanesConfig;
   readonly earlyGates?: EarlyGatesConfig;

@@ -18,6 +18,7 @@ import { MEASURE_STATES } from './measure-kit.ts';
 import { REPORT_STATES, reportedInputs } from './order-reports.ts';
 import type { ReportFacts } from './order-reports.ts';
 import { planProofInputs } from './plan-proof.ts';
+import { refreshedOf } from './plan-refreshed.ts';
 import { measureInputs } from './plan-measures.ts';
 import type { Measured } from './plan-measures.ts';
 import type { ScratchTarget } from './scratch-request.ts';
@@ -109,6 +110,7 @@ interface Finish {
   readonly branch: string;
   readonly tree: Extract<Tree, { kind: 'ready' }>;
   readonly steps: OrderSteps;
+  readonly refresh: InputFile | undefined;
 }
 
 function unknownWordsText(words: readonly string[]): string {
@@ -228,7 +230,8 @@ function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError
     const proof = await ctx.use(
       planProofInputs({ files: context.files, ...claimed }, claimed.state, markers),
     );
-    const known = [...resumed, ...proof];
+    const refresh = input.refresh === undefined ? [] : [input.refresh];
+    const known = [...refresh, ...resumed, ...proof];
     const listed = tree.fault === undefined ? known : [prepareFaultFile(tree.fault), ...known];
     const written = await ctx.use(unwritable(writtenInputs(context, input, listed)));
     if (!written.ok) {
@@ -302,11 +305,11 @@ export function prepareOrder(context: PrepareContext, claimed: Claimed): Op<Prep
     const read = await ctx.use(insideBy(meter, 'order:snapshot', snapshotOf(context, claimed)));
     if (read.kind === 'unreadable')
       return failed(unreadCauseOf(read.failure), read.detail, undefined);
-    const { snapshot, queue } = read;
-    const markers = markersOf(context.markerTexts, snapshot);
-    const route = routeOf(routeInputOf(context, { snapshot, queue, markers }));
+    const { snapshot: first, queue } = read;
+    const markers = markersOf(context.markerTexts, first);
+    const route = routeOf(routeInputOf(context, { snapshot: first, queue, markers }));
     if (route.kind === 'no-model') {
-      const unknown = unknownCheckWords(snapshot.pull);
+      const unknown = unknownCheckWords(first.pull);
       const summary =
         unknown.length === 0
           ? route.result.summary
@@ -318,8 +321,14 @@ export function prepareOrder(context: PrepareContext, claimed: Claimed): Op<Prep
       };
     }
     if (aborted()) return { kind: 'stopped', worktree: undefined };
-    const forked = forkEnd(context, claimed, snapshot);
+    const forked = forkEnd(context, claimed, first);
     if (forked !== undefined) return forked;
+    const refreshed = await ctx.use(
+      refreshedOf(context, { claimed, snapshot: first, markers, entry: route.entry }),
+    );
+    if (refreshed.kind === 'end') return refreshed.end;
+    if (aborted()) return { kind: 'stopped', worktree: undefined };
+    const { snapshot, refresh } = refreshed;
     const branch = branchOf(context, claimed, snapshot);
     const steps = await ctx.use(
       insideBy(
@@ -339,7 +348,17 @@ export function prepareOrder(context: PrepareContext, claimed: Claimed): Op<Prep
     );
     if (tree.kind === 'end') return tree.end;
     return ctx.use(
-      finishOrder(context, { claimed, snapshot, queue, markers, route, branch, tree, steps }),
+      finishOrder(context, {
+        claimed,
+        snapshot,
+        queue,
+        markers,
+        route,
+        branch,
+        tree,
+        steps,
+        refresh,
+      }),
     );
   });
 }

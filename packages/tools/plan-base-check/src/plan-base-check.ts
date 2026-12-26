@@ -2,23 +2,19 @@ import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { mapIoError, readText } from '@better-effect/tools-io';
 import { ghCallWithRetry } from '@better-effect/tools-pick';
-import { driftOf, hunksOf } from './drift.ts';
-import type { Drift } from './drift.ts';
+import { changedLine, changesOf } from './changes.ts';
 import { planMeasures } from './plan-measures.ts';
-import { anchorsOf, listingOf, readBase } from './plan.ts';
+import { readBase } from './plan.ts';
+import { planRefresh } from './refresh.ts';
 import {
   changedPaths,
   changingPullRequest,
-  diffSince,
-  generatedAmong,
   hasMain,
   isCommit,
   isInsideRepository,
   isOnMain,
-  lineCountAt,
   MAIN_REF,
   PlanBaseError,
-  trackedOnMain,
 } from './repository.ts';
 
 export const EXIT_PASS = 0;
@@ -28,7 +24,7 @@ export const LINE_PREFIX = 'plan-base-check:';
 export const DEFAULT_REPOSITORY = 'better-effect/effect';
 export const SHORT_SHA_LENGTH = 8;
 export const USAGE =
-  'usage: plan-base-check --guide <path> (--file <path> | --issue <n>) [--repo <owner/name>] [--cwd <dir>] [--measures <note|off>] [--decisions <path>] [--workspace <path>]';
+  'usage: plan-base-check --guide <path> (--file <path> | --issue <n>) [--repo <owner/name>] [--cwd <dir>] [--measures <note|off>] [--decisions <path>] [--workspace <path>] [--refresh <on|off>] [--proof <path>] [--proof-state <applies|broken>]';
 export const FIX_LINE =
   'Fix: read each file on origin/main, update its block in the plan, then set "Base:" to the new sha.';
 export const NO_BASE_LINE = `${LINE_PREFIX} the plan has no "Base:" line.`;
@@ -45,8 +41,12 @@ const OPTION_NAMES: readonly string[] = Object.freeze([
   '--measures',
   '--decisions',
   '--workspace',
+  '--refresh',
+  '--proof',
+  '--proof-state',
 ]);
 const MEASURE_MODES: readonly string[] = Object.freeze(['note', 'off']);
+const REFRESH_MODES: readonly string[] = Object.freeze(['on', 'off']);
 const ISSUE_NUMBER: Readonly<RegExp> = Object.freeze(/^[1-9]\d*$/);
 
 export type PlanInput =
@@ -60,6 +60,13 @@ export interface Options {
   readonly measures: boolean;
   readonly decisions: string | undefined;
   readonly workspace: string | undefined;
+  readonly refresh: boolean;
+  readonly proof: ProofFile | undefined;
+}
+
+export interface ProofFile {
+  readonly path: string;
+  readonly applies: boolean;
 }
 
 export interface Outcome {
@@ -124,11 +131,26 @@ function inputOf(values: ReadonlyMap<string, string>): PlanInput | undefined {
   return { kind: 'issue', number: Number(issue), repository };
 }
 
+type ProofRead =
+  | { readonly kind: 'proof'; readonly proof: ProofFile | undefined }
+  | { readonly kind: 'invalid' };
+
+function proofOf(values: ReadonlyMap<string, string>): ProofRead {
+  const file = values.get('--proof');
+  const state = values.get('--proof-state');
+  if (file === undefined && state === undefined) return { kind: 'proof', proof: undefined };
+  if (file === undefined || (state !== 'applies' && state !== 'broken')) return { kind: 'invalid' };
+  return { kind: 'proof', proof: { path: file, applies: state === 'applies' } };
+}
+
 function optionsOf(values: ReadonlyMap<string, string>): Options | undefined {
   const input = inputOf(values);
   const guide = values.get('--guide') ?? '';
   const mode = values.get('--measures') ?? 'off';
-  if (input === undefined || guide === '' || !MEASURE_MODES.includes(mode)) return undefined;
+  const refresh = values.get('--refresh') ?? 'off';
+  const read = proofOf(values);
+  if (input === undefined || guide === '' || read.kind === 'invalid') return undefined;
+  if (!MEASURE_MODES.includes(mode) || !REFRESH_MODES.includes(refresh)) return undefined;
   return {
     input,
     guide,
@@ -136,6 +158,8 @@ function optionsOf(values: ReadonlyMap<string, string>): Options | undefined {
     measures: mode === 'note',
     decisions: values.get('--decisions'),
     workspace: values.get('--workspace'),
+    refresh: refresh === 'on',
+    proof: read.proof,
   };
 }
 
@@ -158,64 +182,6 @@ function countWord(count: number): string {
   return count === 1 ? 'file' : 'files';
 }
 
-interface Change {
-  readonly path: string;
-  readonly drift: Drift;
-}
-
-function changeOf(cwd: string, text: string, base: string, onMain: boolean, path: string): Change {
-  const anchors = anchorsOf(text, path);
-  const count = anchors.length === 0 ? 0 : lineCountAt(cwd, base, path);
-  const real = anchors.every(({ last }) => last <= count) ? anchors : [];
-  const hunks = real.length === 0 ? [] : hunksOf(diffSince(cwd, base, path));
-  return { path, drift: driftOf(real, hunks, onMain) };
-}
-
-function changedLine({ path, drift }: Change, pullRequest: number | undefined): string {
-  const lines = drift.kind === 'text-changed' ? drift.lines : [];
-  const what = [
-    ...(pullRequest === undefined ? [] : [`changed in #${String(pullRequest)}`]),
-    ...(drift.kind === 'gone' ? ['gone from main'] : []),
-    ...(lines.length === 0 ? [] : [`other text at line ${lines.join(', ')}`]),
-  ];
-  return what.length === 0 ? `  ${path}` : `  ${path} (${what.join(', ')})`;
-}
-
-function heldNotes({ path, drift }: Change): readonly string[] {
-  if (drift.kind !== 'anchors-hold') return [];
-  return drift.moved.length === 0
-    ? [`note: ${path} changed, and each line that the plan names is the same.`]
-    : drift.moved.map((line) => `note: ${line}.`);
-}
-
-interface Changes {
-  readonly failing: readonly Change[];
-  readonly notes: readonly string[];
-}
-
-function changesOf(cwd: string, text: string, base: string, changed: readonly string[]): Changes {
-  const tracked = trackedOnMain(cwd);
-  const { listed, cited } = listingOf(text, changed, new Set([...tracked, ...changed]));
-  const generated = generatedAmong(cwd, [...listed, ...cited]);
-  const made = (path: string): Change => changeOf(cwd, text, base, tracked.has(path), path);
-  const hand = (path: string): boolean => !generated.has(path);
-  const first = listed.filter((path) => hand(path)).map((path) => made(path));
-  const second = cited.filter((path) => hand(path)).map((path) => made(path));
-  const isOnlyCited = ({ drift }: Change): boolean =>
-    drift.kind === 'text-changed' && drift.lines.length === 0;
-  const all = [...first, ...second.filter((change) => !isOnlyCited(change))];
-  return {
-    failing: all.filter(({ drift }) => drift.kind !== 'anchors-hold'),
-    notes: [
-      ...all.flatMap((change) => heldNotes(change)),
-      ...second
-        .filter((change) => isOnlyCited(change))
-        .map(({ path }) => `note: ${path} changed, and the plan only cites it.`),
-      ...[...generated].toSorted().map((path) => `note: ${path} changed, and it is generated.`),
-    ],
-  };
-}
-
 interface Checked {
   readonly cwd: string;
   readonly text: string;
@@ -227,7 +193,7 @@ function verdictOf(checked: Checked, changed: readonly string[]): Op<Outcome> {
   return op('base-verdict')(async (ctx) => {
     const { cwd, text, guide, base } = checked;
     const shortBase = base.slice(0, SHORT_SHA_LENGTH);
-    const { failing, notes } = changesOf(cwd, text, base, changed);
+    const { failing, notes } = changesOf({ cwd, text, base, changed });
     if (failing.length === 0) {
       const how = notes.length === 0 ? '' : ' in a way that the plan must follow';
       return {
@@ -286,6 +252,21 @@ function checkPlan(options: Options, text: string): Op<Outcome> {
   });
 }
 
+function refreshed(options: Options, text: string): Op<Outcome> {
+  return op('refreshed-plan')(async (ctx) => {
+    const { cwd, proof } = options;
+    const patch = proof === undefined ? undefined : await ctx.use(settle(fileSource(proof.path)));
+    if (patch?.kind === 'failure') return failure([`${LINE_PREFIX} ${patch.error.message}.`]);
+    if (patch !== undefined && patch.kind !== 'ok') return panic(causeOf(patch));
+    const read =
+      proof === undefined || patch === undefined
+        ? undefined
+        : { patch: patch.value, applies: proof.applies };
+    const refresh = await ctx.use(planRefresh({ cwd, text, proof: read }));
+    return { code: EXIT_PASS, lines: [JSON.stringify(refresh)] };
+  });
+}
+
 export function planBaseCheck(args: readonly string[], source: PlanSource = SOURCE): Op<Outcome> {
   return op('plan-base-check')(async (ctx) => {
     const options = parseOptions(args);
@@ -293,6 +274,7 @@ export function planBaseCheck(args: readonly string[], source: PlanSource = SOUR
     const text = await ctx.use(settle(source(options)));
     if (text.kind === 'failure') return failure([`${LINE_PREFIX} ${text.error.message}.`]);
     if (text.kind !== 'ok') return panic(causeOf(text));
+    if (options.refresh) return ctx.use(refreshed(options, text.value));
     return ctx.use(checkPlan(options, text.value));
   });
 }
