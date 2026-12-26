@@ -3,7 +3,7 @@ import { op, run, scope, settleSync } from '@better-effect/kernel';
 import type { Clock, Op, Result } from '@better-effect/kernel';
 import { valueOp } from '@better-effect/zf-model';
 import type { CpuTargetConfig, CpuTimes, JSONValue } from '@better-effect/zf-model';
-import type { HeavyLanes, LaneHolder, LaneTaken, Log } from '@better-effect/zf-ports';
+import type { HeavyKind, HeavyLanes, LaneHolder, LaneTaken, Log } from '@better-effect/zf-ports';
 import {
   aheadOf,
   claim,
@@ -17,6 +17,7 @@ import {
   latestOf,
   drop,
   mayStart,
+  placed,
   queuedDetail,
   runningIn,
   slowLine,
@@ -35,6 +36,8 @@ import type { ShortWidth } from './queue-width.ts';
 import { widthNote } from './queue-width-note.ts';
 import type { WidthView } from './queue-width-note.ts';
 import { cpuLanes } from './cpu-lanes.ts';
+import { placeBook, placesOf } from './queue-places.ts';
+import type { QueuePlace } from './queue-places.ts';
 import { GROUPS } from './group-share.ts';
 import { expectedWaitOf, runTimes } from './expected-wait.ts';
 import { NO_START, heldDetail, holdOf } from './queue-guard.ts';
@@ -82,6 +85,7 @@ export interface HeavyQueueOptions {
   };
   readonly cpuTarget?: CpuTargetConfig;
   readonly backgroundAgeMs?: number;
+  readonly keepPlacesMs?: number;
 }
 export type Queued<A> =
   | { readonly kind: 'ran'; readonly value: A; readonly waitMs: number; readonly runMs: number }
@@ -102,6 +106,8 @@ export interface HeavyQueue {
   readonly waitingSince: (slot: string) => number | undefined;
   readonly spare?: (group: HeavyGroup) => boolean;
   readonly depths?: () => readonly GroupDepth[];
+  readonly places?: (isLost: (kind: HeavyKind) => boolean) => readonly QueuePlace[];
+  readonly restore?: (places: readonly QueuePlace[]) => number;
   readonly expectedWaitMs?: (request: Pick<HeavyRequest, 'gate' | 'kind'>) => number;
 }
 
@@ -163,6 +169,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   const turns = turnWake(clock);
   const windows = followWindow(options.followWindowMs ?? 0);
   const chains = sequences(options.sequenceGapMs ?? DEFAULT_SEQUENCE_GAP_MS);
+  const book = placeBook(options.keepPlacesMs ?? 0);
   const openedAt = clock.now();
   const life = `${openedAt.toString(LIFE_RADIX)}-${String(deps.pid)}`;
   const rule: GuardRule = {
@@ -243,9 +250,14 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
 
   const admit = (request: HeavyRequest): HeavyJob => {
     const now = clock.now();
-    const entered = enqueue(state, request, now, groupOf(request), sinceOf(request, now), life);
+    const added = enqueue(state, request, now, groupOf(request), sinceOf(request, now), life);
+    const found = book.take(request, now);
+    const entered = found === undefined ? added : placed(added, found.rank, found.place);
     state = entered.state;
-    emit(entered.job, 'heavy-queued', queuedDetail(entered.job, aheadOf(state, entered.job.id)));
+    emit(entered.job, 'heavy-queued', {
+      ...queuedDetail(entered.job, aheadOf(state, entered.job.id)),
+      ...(found === undefined ? {} : { waitedMs: found.place.leftAt - found.place.since }),
+    });
     return entered.job;
   };
 
@@ -433,6 +445,11 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
         loadIsLow()
       );
     },
+    places: (isLost) => {
+      const now = clock.now();
+      return placesOf(state, now, isLost, book.left(now));
+    },
+    restore: (places) => book.restore(places, clock.now()),
     expectedWaitMs: (request) => {
       const group = groupOf(request);
       const width = widthOf(group);

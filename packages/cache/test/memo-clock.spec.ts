@@ -105,10 +105,10 @@ describe('cache/memo clock', () => {
     const l = loader<string, number, never>(always(succeed(1)));
     const m = memo(l.factory, { key: id, ttl: MINUTE, clock });
     await call(m('k'));
-    await clock.set(MINUTE - 1);
+    await clock.setTime(MINUTE - 1);
     await call(m('k'));
     expect(l.loads).toHaveLength(1);
-    await clock.set(MINUTE);
+    await clock.setTime(MINUTE);
     await call(m('k'));
     expect(l.loads).toHaveLength(2);
   });

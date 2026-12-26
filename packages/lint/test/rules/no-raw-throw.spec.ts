@@ -43,6 +43,14 @@ const IN_OP_THROW = source(
   '});',
 );
 
+const namespaceThrow = (moduleName: string): string =>
+  source(
+    `import * as core from '${moduleName}';`,
+    'export const read = core.op()(async () => {',
+    "  throw new RangeError('x');",
+    '});',
+  );
+
 const valid: readonly ValidCase[] = [
   accepted(
     '[NRT-01] a panic call with a named error is not a throw statement',
@@ -133,7 +141,7 @@ describe('no-raw-throw with the other throw rules', () => {
       TYPESCRIPT,
     );
 
-    expect(messages.map((message) => message.ruleId)).toEqual(['h/no-throw-in-op']);
+    expect(messages.map((message) => message.ruleId)).toStrictEqual(['h/no-throw-in-op']);
   });
 
   it('[NRT-12] a throw outside an op gets one message, from no-raw-throw', () => {
@@ -148,6 +156,28 @@ describe('no-raw-throw with the other throw rules', () => {
       TYPESCRIPT,
     );
 
-    expect(messages.map((message) => message.ruleId)).toEqual(['h/no-raw-throw']);
+    expect(messages.map((message) => message.ruleId)).toStrictEqual(['h/no-raw-throw']);
+  });
+
+  it('[NRT-13] [regression] a throw in a core.op body gets one message, from no-throw-in-op', () => {
+    const messages = eslintMessages(
+      { 'no-raw-throw': noRawThrowRule, 'no-throw-in-op': noThrowInOpRule },
+      namespaceThrow('@better-effect/core'),
+      SAMPLE_FILE,
+      TYPESCRIPT,
+    );
+
+    expect(messages.map((message) => message.messageId)).toStrictEqual(['throwInOp']);
+  });
+
+  it('[NRT-14] [regression] a throw in a foreign core.op body gets one message, from no-raw-throw', () => {
+    const messages = eslintMessages(
+      { 'no-raw-throw': noRawThrowRule, 'no-throw-in-op': noThrowInOpRule },
+      namespaceThrow('./other'),
+      SAMPLE_FILE,
+      TYPESCRIPT,
+    );
+
+    expect(messages.map((message) => message.messageId)).toStrictEqual(['rawThrow']);
   });
 });

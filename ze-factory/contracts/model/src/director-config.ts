@@ -33,6 +33,7 @@ import type { FinishTailConfig } from './finish-tail-config.ts';
 import type { GateExecutorConfig } from './gate-executor-config.ts';
 import type { EarlyGatesConfig } from './early-gates-config.ts';
 import type { RequestExecutorConfig } from './request-executor-config.ts';
+import type { CodeReviewConfig } from './code-review-config.ts';
 import type { GateJudgeConfig } from './gate-judge-config.ts';
 import type { GateLanesConfig } from './gate-lanes-config.ts';
 import type { LintPartsConfig } from './lint-parts-config.ts';
@@ -60,6 +61,7 @@ export interface HeavyQueueConfig {
   readonly machineLoadPerCore?: number;
   readonly cpuTarget?: CpuTargetConfig;
   readonly backgroundAgeSeconds?: number;
+  readonly keepPlacesMinutes?: number;
 }
 export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
   width: 1,
@@ -89,6 +91,8 @@ export interface DecideConfig {
   readonly unstaffedMinutes?: number;
   readonly quorum?: DecideQuorumName;
   readonly checkAsker?: boolean;
+  readonly checkQuestions?: boolean;
+  readonly numberQuestions?: boolean;
 }
 export const DEFAULT_DECIDE: DecideConfig = Object.freeze({
   excludedModels: Object.freeze([]),
@@ -197,6 +201,10 @@ export interface RunnerTuning {
   readonly measureMinutes: number;
   readonly base: BaseFollowConfig;
 }
+export interface RedCaseJudgeConfig {
+  readonly sharedIds: readonly string[];
+}
+
 export const DEFAULT_GATE_TIMES: GateTimes = Object.freeze({ limitMinutes: 120, hangMinutes: 5 });
 export const DEFAULT_TUNING: RunnerTuning = Object.freeze({
   breakers: Object.freeze({
@@ -341,6 +349,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly preflight: Command;
   readonly planBase: Command;
   readonly closedFolders?: string;
+  readonly publicEntries?: string;
   readonly roomPrepareStages: readonly WorkState[];
   readonly frozenPaths: readonly string[];
   readonly localGates?: LocalGatesConfig;
@@ -350,6 +359,8 @@ export interface DirectorConfig extends RunnerTuning {
   readonly generators?: readonly GeneratorConfig[];
   readonly gateReuse?: GateReuseConfig;
   readonly gateJudge?: GateJudgeConfig;
+  readonly codeReview?: CodeReviewConfig;
+  readonly redCaseJudge?: RedCaseJudgeConfig;
   readonly gateLanes?: GateLanesConfig;
   readonly earlyGates?: EarlyGatesConfig;
   readonly lintParts?: LintPartsConfig;

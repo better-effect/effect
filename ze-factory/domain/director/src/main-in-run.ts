@@ -2,7 +2,12 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { NO_LIMIT, attempt } from '@better-effect/zf-model';
 import type { RunRecord, StateError } from '@better-effect/zf-model';
-import { MAIN_CLEARED_CAUSE, MAIN_CONFLICT_PATH } from '@better-effect/zf-work-order';
+import {
+  MAIN_CLEARED_CAUSE,
+  MAIN_CONFLICT_PATH,
+  refreshMainConflicts,
+} from '@better-effect/zf-work-order';
+import { touchedByMain } from '@better-effect/zf-gates';
 import { MAIN_REF, tryMerge } from '@better-effect/zf-worktrees';
 import type { MergeTry } from '@better-effect/zf-worktrees';
 import { heldOf, patchRun } from './finish-common.ts';
@@ -11,7 +16,7 @@ import { gateStateOf } from './finish-gate-input.ts';
 import { GO } from './finish-stage.ts';
 import { isKnownMark, mergeMarkOf, noteStuck, withMark } from './progress.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
-import { patchSlot } from '@better-effect/zf-state';
+import { patchSlot, runFilesOf } from '@better-effect/zf-state';
 
 type Merged = MergeTry | { readonly kind: 'current' };
 
@@ -45,12 +50,26 @@ function settledTree(
   });
 }
 
+function specsTouched(a: ActInput, path: string): Op<readonly string[]> {
+  return op('main-in-run-specs')(async (ctx) => {
+    const { frozenSha } = a.order.facts;
+    if (a.d.faults?.testsAfterMain !== true || a.order.state !== 'green' || frozenSha === null) {
+      return [];
+    }
+    const { git, commands } = a.d;
+    const { frozenPaths } = commands;
+    const ask = { git, cwd: path, frozenSha, main: MAIN_REF, frozenPaths };
+    return (await ctx.use(touchedByMain(ask))).map(({ spec }) => spec);
+  });
+}
+
 function afterChange(a: ActInput, held: Held, path: string): Op<Step, StateError> {
   return op<{ errors: StateError }>('main-in-run-after-change')(async (ctx) => {
     const receipt = held.run.proposal;
     if (receipt === undefined || held.run.mainMerge !== undefined) return GO;
     const conflicted = await ctx.use(a.d.exists(`${held.run.runDir}/${MAIN_CONFLICT_PATH}`));
-    if (!conflicted) return GO;
+    const touched = conflicted ? [] : await ctx.use(specsTouched(a, path));
+    if (!conflicted && touched.length === 0) return GO;
     const tried = await ctx.use(mergeTried(a, path));
     if (tried.kind !== 'merged') return GO;
     const { sha, commits } = tried.merged;
@@ -62,10 +81,13 @@ function afterChange(a: ActInput, held: Held, path: string): Op<Step, StateError
       })),
     );
     const faults = await ctx.use(settledTree(a, held, { path, sha, commits }));
+    const why = conflicted
+      ? 'Your change cleared the conflict with main, and'
+      : `Main changed what these frozen specs test: ${touched.join(', ')}. So`;
     return {
       kind: 'go',
       extra: [
-        `Your change cleared the conflict with main, and the director merged main into your worktree in this run. The head is now ${sha}. Use it as \`base\` of the next \`change\`, read a file again before you edit it, and do not end the run for the merge.`,
+        `${why} the director merged main into your worktree in this run. The head is now ${sha}. Use it as \`base\` of the next \`change\`, read a file again before you edit it, and do not end the run for the merge.`,
         ...faults,
       ],
     };
@@ -124,7 +146,50 @@ function instead(a: ActInput, held: Held, path: string): Op<Step, StateError> {
   });
 }
 
-function wantedTree(a: ActInput, held: Held): string | undefined {
+function readyToClear(a: ActInput, held: Held, files: readonly string[]): Op<void, StateError> {
+  return op<{ errors: StateError }>('main-ready-to-clear')(async (ctx) => {
+    const { git } = a.d;
+    const context = { git, files: runFilesOf(a.d.files), mergeInRun: true };
+    await ctx.use(refreshMainConflicts(context, held.run.runDir, files));
+    await ctx.use(
+      patchRun(a.d, held.slot.slot, (run) => {
+        const { mainMerge, ...rest } = run;
+        return mainMerge === undefined ? run : rest;
+      }),
+    );
+  });
+}
+
+export type MainForQuestion =
+  | { readonly kind: 'merged'; readonly step: Step }
+  | { readonly kind: 'conflict'; readonly files: readonly string[] }
+  | { readonly kind: 'current' | 'none' };
+
+export function mainForQuestion(
+  a: ActInput,
+  held: Held,
+  path: string,
+): Op<MainForQuestion, StateError> {
+  return op<{ errors: StateError }>('main-for-question')(async (ctx) => {
+    await ctx.use(attempt(a.d.git.fetch('main')));
+    const tried = await ctx.use(mergeTried(a, path));
+    if (tried.kind === 'conflict') await ctx.use(readyToClear(a, held, tried.files));
+    if (tried.kind !== 'merged') return tried;
+    const { sha, commits } = tried.merged;
+    await ctx.use(patchRun(a.d, held.slot.slot, (run) => mergedRun(run, sha)));
+    const faults = await ctx.use(settledTree(a, held, { path, sha, commits }));
+    const now = heldOf(a.d, held.slot.slot) ?? held;
+    const step = await ctx.use(
+      followedUp(a, now, [
+        `Your question is not posted: it asks for a merge of main, and the director merged main into your worktree in this run. The head is now ${sha}: use it as \`base\` of the next \`change\`. ${GO_ON} Ask no question about main.`,
+        ...faults,
+      ]),
+    );
+    return { kind: 'merged', step };
+  });
+}
+
+export function wantedTree(a: ActInput, held: Held): string | undefined {
   const tree = held.run.worktree;
   const wanted =
     a.d.faults?.mergeMainInRun === true &&
