@@ -6,6 +6,7 @@ import {
   infraWhyOf,
   isHostFault,
   isInfraCause,
+  isLimitCause,
   isLockFault,
   runEndClassOf,
   traceClassOf,
@@ -15,7 +16,7 @@ const TIMEOUT =
   'git -c core.hooksPath=/dev/null --no-replace-objects --git-dir=/r/.git rev-list --count origin/main..abc: timed out: git: no end after 60000 ms';
 const LOCK = "fatal: Unable to create '/r/.git/index.lock': File exists.";
 
-describe('host faults: unit tests generated from this BDD description: Given the text of a failed call, When it is classed, Then a git timeout, a lock, a lack of processes or files and a 5xx are passing faults of the host (HFT-01), a full disk, a refused ref, the time limit of a gate and plain test output are not (HFT-02), only a lock is safe to try again for a write (HFT-03), the cause gets one prefix and loses the config flags of git (HFT-04), and a stopped run with that cause is of the environment and not of a person or a model (HFT-05)', () => {
+describe('host faults: unit tests generated from this BDD description: Given the text of a failed call, When it is classed, Then a git timeout, a lock, a lack of processes or files and a 5xx are passing faults of the host (HFT-01), a full disk, a refused ref, the time limit of a gate and plain test output are not (HFT-02), only a lock is safe to try again for a write (HFT-03), the cause gets one prefix and loses the config flags of git (HFT-04), and a stopped run with that cause is of the environment and not of a person or a model (HFT-05), and a gate that GitHub refused for its limit is known by its cause (HFT-10)', () => {
   it('[HFT-01] a git timeout, a lock, a fork failure and a 5xx are faults of the host (valid)', () => {
     for (const text of [
       TIMEOUT,
@@ -74,5 +75,15 @@ describe('host faults: unit tests generated from this BDD description: Given the
     expect(traceClassOf('stopped', cause)).toBe('environment');
     expect(traceClassOf('failed', cause)).toBe('environment');
     expect(traceClassOf('stopped', 'stopped-by-a-person')).toBe('stopped-by-person');
+  });
+
+  it('[HFT-10] only a tool fault of a gate with a 403, a 429 or the words of a limit is a limit cause (valid, invalid, exceptional)', () => {
+    for (const text of ['GET x: HTTP 403', 'GET x: HTTP 429', 'API rate limit exceeded']) {
+      expect(isLimitCause(`gate-tool-fault: red-scope: ${text}`)).toBe(true);
+    }
+    for (const cause of ['gate-tool-fault: red-scope: HTTP 404', 'gate-failed: HTTP 403', '']) {
+      expect(isLimitCause(cause)).toBe(false);
+    }
+    expect(isLimitCause(undefined)).toBe(false);
   });
 });

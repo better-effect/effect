@@ -344,7 +344,7 @@ describe('director-fault: unit tests generated from this BDD description: Given 
 });
 
 describe('transient causes: unit tests generated from this BDD description: Given the cause of a failed run, When the runner asks whether the cause is transient, Then the causes of an outage, a lost session or a provider wait and the prefixes ownership-unknown and continue-refused are transient, a tool fault of a gate and a model cause are not, and the new causes are director-side', () => {
-  it('[ADDF-30] isTransientCause names outage, rate-limited, died, session-lost, stale and provider-wait, and the prefixes ownership-unknown and continue-refused (valid)', () => {
+  it('[ADDF-30] isTransientCause names outage, rate-limited, died, session-lost, stale, provider-wait and agent-error, and the prefixes ownership-unknown and continue-refused (valid)', () => {
     expect(TRANSIENT_CAUSES).toEqual([
       'outage',
       'rate-limited',
@@ -352,6 +352,7 @@ describe('transient causes: unit tests generated from this BDD description: Give
       'session-lost',
       'stale',
       'provider-wait',
+      'agent-error',
     ]);
     expect(TRANSIENT_PREFIXES).toEqual([
       'ownership-unknown',
@@ -391,6 +392,8 @@ describe('transient causes: unit tests generated from this BDD description: Give
     expect(isDirectorSideCause('continue-refused: x')).toBe(true);
     expect(isDirectorSideCause('gate-tool-fault: preflight: x')).toBe(true);
     expect(isDirectorSideCause('provider-wait')).toBe(true);
+    expect(isDirectorSideCause('agent-error')).toBe(true);
+    expect(isDirectorSideCause('the model said agent-error')).toBe(false);
     expect(isDirectorSideCause('the model said provider-wait')).toBe(false);
     expect(isDirectorSideCause('see gate-tool-fault: x')).toBe(false);
     expect(isDirectorSideCause('see continue-refused: x')).toBe(false);

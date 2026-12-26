@@ -242,6 +242,16 @@
       ]
     }
   ],
+  "commitAllow": [
+    {
+      "issue": 384,
+      "path": ".github/workflows/ci.yml",
+      "addsOnly": [
+        "      - name: DocsCI (pnpm nx run-many -t docs-ci -p tools)",
+        "        run: pnpm nx run-many -t docs-ci -p tools --output-style=static"
+      ]
+    }
+  ],
   "gateReuse": {
     "key": "inputs",
     "ignores": {
@@ -297,9 +307,20 @@
     "checkAsker": true,
     "quorum": "top-models"
   },
-  "claimWalk": { "freshReads": 0, "queueWaitMinutes": 5, "findPull": true, "warmWidth": 25 },
+  "claimWalk": {
+    "freshReads": 0,
+    "queueWaitMinutes": 5,
+    "findPull": true,
+    "warmWidth": 25,
+    "stopOnLimit": true
+  },
   "claims": { "refsBy": "git", "createBy": "api" },
-  "github": { "client": "http", "writes": "http" },
+  "github": {
+    "client": "http",
+    "writes": "http",
+    "itemReads": "graphql",
+    "questionScan": "created"
+  },
   "finishTail": { "detach": true, "scratches": true },
   "finish": { "holdSlot": false, "poolSize": "auto", "carryFacts": true },
   "detachedJobs": { "enabled": true },
@@ -309,6 +330,7 @@
     "requeueSeconds": 60,
     "generateTries": 2,
     "requeueUntilRepeat": true,
+    "waitForLimit": true,
     "keepMainOutputs": true,
     "mergeMainInRun": true
   },
@@ -337,6 +359,7 @@
     "createsPerHour": 400,
     "claimPercent": 10,
     "firstPercent": 4,
+    "claimCreates": 3,
     "batchMs": 500,
     "beatGridMs": 30000
   },
@@ -375,6 +398,8 @@
     "holdMaxMinutes": 30,
     "vendorBaseMinutes": 15,
     "vendorMaxMinutes": 120,
+    "vendorAgentErrorSlots": 3,
+    "vendorAgentErrorWindowMinutes": 10,
     "slotParkBaseMinutes": 15,
     "slotParkMaxHours": 4,
     "jobParkBaseMinutes": 60,
