@@ -59,9 +59,9 @@ function withSeed(c: WiringContext): void {
 async function takenBy(cloneOnAsk: boolean, asked: boolean) {
   const places: string[] = [];
   const { base, c, queued } = contextOf({ roomPool: { ...POOL, cloneOnAsk } }, () =>
-    op('looks-at-the-places')(() => {
+    op('looks-at-the-places')(async () => {
       places.push(...placesAtStop(c.heavy, fakeHeavyJobs()).map((place) => place.kind));
-      return { code: 0, stdout: '', stderr: '' };
+      return Promise.resolve({ code: 0, stdout: '', stderr: '' });
     }),
   );
   withSeed(c);
@@ -123,9 +123,9 @@ describe('wiring of the room asks and of the prepare steps: unit tests generated
       const { heavyQueue } = testDeps().plan.config;
       const seen: unknown[] = [];
       const { c } = contextOf({ heavyQueue: { ...heavyQueue, prepareStepsApart } }, () =>
-        op('looks-at-the-places')(() => {
+        op('looks-at-the-places')(async () => {
           seen.push(...placesAtStop(c.heavy, fakeHeavyJobs()).map((place) => place.kind));
-          return { code: 0, stdout: '', stderr: '' };
+          return Promise.resolve({ code: 0, stdout: '', stderr: '' });
         }),
       );
       const { exec } = requestContextOf(c, SAMPLE_SLOT, { aborted: false });
