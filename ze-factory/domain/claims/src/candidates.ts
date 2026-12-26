@@ -19,6 +19,7 @@ import type { Shared } from './candidate-walk.ts';
 import type { DirectorState, OpMeter, SlotRecord, StateError } from '@better-effect/zf-model';
 import { DEFAULT_STAGE_VIEWS, clampCooldowns } from '@better-effect/zf-model';
 import { claimParallelOf } from './claim-parallel.ts';
+import { claimTurns } from './claim-turn.ts';
 import { resolvePending } from './recover.ts';
 import { servePool } from './serve-pool.ts';
 import { tickReads } from './tick-reads.ts';
@@ -300,6 +301,7 @@ function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateE
       wip: wipOf(ports.limitsText),
       reserved: new Set(),
       reads: tickReads(),
+      turns: claimTurns(ports.writeWidth ?? 0),
       ...(input.keepGoing === undefined ? {} : { keepGoing: input.keepGoing }),
       ...(input.onClaimed === undefined ? {} : { onClaimed: input.onClaimed }),
     };

@@ -1,7 +1,7 @@
 import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { countAddedLines } from '../pr-size.ts';
+import { countAddedLines } from '../src/pr-size.ts';
 import {
   BODY_LINES,
   PLAIN,
@@ -61,7 +61,7 @@ describe('[pr-size] spec files are not counted', () => {
     expectWarning(run(repo), 1001);
   });
 
-  it('[PS-25] [regression] only a path ending in .spec.ts is left out; other test paths count', () => {
+  it('[PS-25] only a path ending in .spec.ts is left out; other test paths count', () => {
     const repo = repository();
     commit(repo, {
       'test/util.ts': lines(500, 'util'),
@@ -122,7 +122,7 @@ describe('[pr-size] spec files are not counted', () => {
     );
   });
 
-  it('[PS-28] [regression] no notice is printed when no spec lines were left out', () => {
+  it('[PS-28] no notice is printed when no spec lines were left out', () => {
     const outcome = run(added(5));
 
     expectPass(outcome, 5);
