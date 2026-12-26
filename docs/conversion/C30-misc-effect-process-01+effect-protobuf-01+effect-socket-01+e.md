@@ -1097,9 +1097,9 @@ import { NamedError, op } from '@better-effect/core';
 class SocketOpenFailed extends NamedError('SocketOpenFailed')<{ kind: 'timeout' | 'unknown'; cause: unknown }> {}
 
 // Open a WebSocket inside an op: resolves when the socket is open, fails typed on error or timeout.
-export const openWebSocket = (url: string, openTimeoutMs = 10_000) =>
+export const openWebSocket = (url: string, openTimeout = 10_000) =>
   op<{ errors: SocketOpenFailed; deps: {} }>('openWebSocket')(async ({ fail, signal }) => {
-    const timer = AbortSignal.timeout(openTimeoutMs);
+    const timer = AbortSignal.timeout(openTimeout);
     const until = AbortSignal.any([signal, timer]);
     const ws = new WebSocket(url);
     ws.binaryType = 'arraybuffer';
@@ -1250,7 +1250,7 @@ One abstraction over TCP, WebSocket and transform streams, so that all three can
 
 Upstream purpose: A clock implementation for tests in which time only moves when the test says so: `adjust` moves it forward by a duration and wakes, in order, every sleeper whose deadline has passed; `setTime` jumps to an absolute timestamp; `withLive` runs one effect against the real clock. It is installed as a layer together with a tracking scheduler, can warn when a test sleeps but never advances time, and exposes its pending sleeps for inspection.
 
-Module disposition: package → `fakeClock()` from `@better-effect/test`, passed per run: `run(op, deps, { clock })`; `clock.advance(ms)` and `clock.set(time)` (surface to confirm: Q-P03-05)
+Module disposition: package → `fakeClock()` from `@better-effect/test`, passed per run: `run(op, deps, { clock })`; `clock.advance(ms)` and `clock.setTime(time)` (surface to confirm: Q-P03-05)
 
 Package fate: see package summary (`testing/index`)
 
@@ -1258,13 +1258,13 @@ Package fate: see package summary (`testing/index`)
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `TestClock` | interface | `package` | `const clock = fakeClock()`: `clock.advance(ms)`, `clock.set(time)`, `clock.pending` | `@better-effect/test` (G2). Names and whether `advance` is async are Q-P03-05; rows use the P03 reading (both return promises that resolve after due sleepers have run) ⚑ D-53 (recommended, not decided): C30:305 becomes `package` like C30:304 / C30:306 once confirmed. |
+| `TestClock` | interface | `package` | `const clock = fakeClock()`: `clock.advance(ms)`, `clock.setTime(time)`, `clock.pending` | `@better-effect/test` (G2). Names and whether `advance` is async are Q-P03-05; rows use the P03 reading (both return promises that resolve after due sleepers have run) ⚑ D-53 (recommended, not decided): C30:305 becomes `package` like C30:304 / C30:306 once confirmed. |
 | `TestClock` | namespace | `open` | Q-P03-05. Today: start time as a constructor argument, `fakeClock({ now: new Date('2026-01-01T00:00:00Z') })`, pending sleeps as `clock.pending`, and a stuck test caught by the runner's own timeout (`test('…', { timeout: 1_000 }, …)`) | Q-P03-05 (open since P03: `fakeClock` control surface) decides this row. Sub-question from this batch: upstream's `Options.warningDelay` prints a warning when an op sleeps and the test never advances the clock, and `State` exposes the current timestamp and pending sleeps. Should `fakeClock` (a) expose `pending` and nothing else, leaving stalls to the test runner's timeout (assumed), or (b) also take a `stallWarningMs` option that names the op that is waiting? ⚑ D-53 (recommended, not decided): C30:305 becomes `package` like C30:304 / C30:306 once confirmed. |
 | `make` | const | `package` | `const clock = fakeClock()` | A plain object; no scope to open, nothing to dispose ⚑ D-53 (recommended, not decided): C30:305 becomes `package` like C30:304 / C30:306 once confirmed. |
 | `layer` | const | `not-needed` | `await run(op, deps, { clock })` | No layers (CC-08); the composition root is `wire({ … })`. The clock is ambient on the op context and set per run (DL-08, CC-04) |
 | `testClockWith` | const | `not-needed` | Nothing to write: `clock` is the variable you created in the test | Upstream fetches the clock from fiber state because the test did not create it |
 | `adjust` | const | `package` | `await clock.advance(60_000)` | Milliseconds (convention). Wakes sleepers in deadline order. Q-P03-05 for the exact name |
-| `setTime` | const | `package` | `await clock.set(new Date('2026-01-01T09:00:00Z'))` | Timestamps are `Date` (convention). Q-P03-05 |
+| `setTime` | const | `package` | `await clock.setTime(new Date('2026-01-01T09:00:00Z'))` | Timestamps are `Date` (convention). Q-P03-05 |
 | `withLive` | const | `not-needed` | `await run(realTimeStep, deps)` (no `clock` option) for the part that needs real time | The clock is chosen per `run`, so "live" is simply a run without the fake. Inside one faked run there is no switch; split the test instead |
 
 ## You already have this
@@ -1273,10 +1273,10 @@ To fake time upstream you swap a clock service and a scheduler and reach both th
 
 **In another `@better-effect/*` package** (`package`, 4)
 
-- `TestClock.TestClock` (interface) → `const clock = fakeClock()`: `clock.advance(ms)`, `clock.set(time)`, `clock.pending`
+- `TestClock.TestClock` (interface) → `const clock = fakeClock()`: `clock.advance(ms)`, `clock.setTime(time)`, `clock.pending`
 - `TestClock.make` → `const clock = fakeClock()`
 - `TestClock.adjust` → `await clock.advance(60_000)`
-- `TestClock.setTime` → `await clock.set(new Date('2026-01-01T09:00:00Z'))`
+- `TestClock.setTime` → `await clock.setTime(new Date('2026-01-01T09:00:00Z'))`
 
 **The concept is gone; write this instead** (`not-needed`, 3)
 
