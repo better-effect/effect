@@ -1,5 +1,5 @@
 import { basename, join } from 'node:path';
-import { NamedError, run } from '@better-effect/core';
+import { NamedError, panic, run, yieldNow } from '@better-effect/core';
 import { cancellation } from '@better-effect/kernel/internal';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { measureProjectBenches } from '../../src/bench/project-benches.ts';
@@ -109,6 +109,15 @@ function rejecting(ports: Ports, thrown: Error): Ports {
     run: async (command, args, cwd) =>
       args.at(-1) === AFTER.path ? Promise.reject(thrown) : ports.exec.run(command, args, cwd),
   };
+  return { ...ports, exec };
+}
+
+function answeringNothing(ports: Ports): Ports {
+  const exec: Ports['exec'] = { run: ports.exec.run };
+  Object.defineProperty(exec, 'run', {
+    value: async (command: string, args: readonly string[], cwd: string) =>
+      args.at(-1) === AFTER.path ? null : ports.exec.run(command, args, cwd),
+  });
   return { ...ports, exec };
 }
 
@@ -320,9 +329,7 @@ describe('the project benches', () => {
   it('[HB-312-10] a thrown value with no text form gives a reason that says so', async () => {
     const thrown = new ChildError({ message: 'hidden' });
     Object.defineProperty(thrown, 'message', {
-      get: () => {
-        throw new ChildError({ message: 'no text' });
-      },
+      get: () => panic(new ChildError({ message: 'no text' })),
     });
 
     const benches = await measure(rejecting(benchWorld(quiet).ports, thrown));
@@ -335,17 +342,17 @@ describe('the project benches', () => {
   it('[HB-312-11] a child result that cannot be read is a failure of its side', async () => {
     const unreadable: ExecResult = {
       get code(): number {
-        throw new ChildError({ message: 'unreadable' });
+        return panic(new ChildError({ message: 'unreadable' }));
       },
       stdout: '',
       stderr: '',
     };
-    const nothing: ExecResult = JSON.parse('null');
+    const world = benchWorld((child) => (child.side === 'after' ? unreadable : quiet(child)));
 
-    for (const answer of [unreadable, nothing]) {
-      const world = benchWorld((child) => (child.side === 'after' ? answer : quiet(child)));
-      expect(afterFailures(await measure(world.ports))).toStrictEqual(ONE_AFTER_FAILURE);
-    }
+    expect(afterFailures(await measure(world.ports))).toStrictEqual(ONE_AFTER_FAILURE);
+    expect(afterFailures(await measure(answeringNothing(benchWorld(quiet).ports)))).toStrictEqual(
+      ONE_AFTER_FAILURE,
+    );
   });
 
   it('[HB-312-12] a reason holds at most 300 characters', async () => {
@@ -397,13 +404,14 @@ describe('the project benches', () => {
       },
     };
 
-    await run(
+    const outcome = await run(
       measureProjectBenches(BEFORE, AFTER, { ...world.ports, exec }),
       {},
       { signal: controller.signal },
     );
-    await new Promise((resolve) => setImmediate(resolve));
+    await yieldNow();
 
+    expect(outcome.kind).toBe('aborted');
     expect(world.execCalls).toHaveLength(3);
     expect(signals[2]?.aborted).toBe(true);
   });
