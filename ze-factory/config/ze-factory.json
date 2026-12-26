@@ -313,6 +313,7 @@
     }
   },
   "gateJudge": { "exact": true },
+  "codeReview": { "redChecks": "runner" },
   "healMainClone": false,
   "sandboxWorkOrders": false,
   "permissionPrompts": { "graceSeconds": 0 },
