@@ -32,13 +32,13 @@ describe('reportExitRewrite', () => {
   it('[XR-01] without a leftover use the rewrite itself is reported', () => {
     const reports: unknown[] = [];
     reportExitRewrite(recording(reports), REWRITE, []);
-    expect(reports).toEqual([REWRITE]);
+    expect(reports).toStrictEqual([REWRITE]);
   });
 
   it('[XR-02] with two leftover uses each use is reported and only the first carries the fix', () => {
     const reports: unknown[] = [];
     reportExitRewrite(recording(reports), REWRITE, [FIRST, SECOND]);
-    expect(reports).toEqual([
+    expect(reports).toStrictEqual([
       { node: FIRST, messageId: 'fallbackExitUsage', fix: REWRITE.fix },
       { node: SECOND, messageId: 'fallbackExitUsage' },
     ]);

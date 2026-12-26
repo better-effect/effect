@@ -99,6 +99,7 @@ export type {
   HeavyQueueConfig,
   ShortByCoresConfig,
   PermissionPromptsConfig,
+  RedCaseJudgeConfig,
   RetentionConfig,
   RunnerTuning,
   SessionTimes,
@@ -177,6 +178,8 @@ export { DEFAULT_EARLY_GATES } from './early-gates-config.ts';
 export type { EarlyGatesConfig } from './early-gates-config.ts';
 export { gateLanesProblem } from './gate-lanes-config.ts';
 export type { GateLanesConfig } from './gate-lanes-config.ts';
+export { DEFAULT_CODE_REVIEW } from './code-review-config.ts';
+export type { CodeReviewConfig } from './code-review-config.ts';
 export { DEFAULT_GATE_JUDGE } from './gate-judge-config.ts';
 export { DEFAULT_LINT_PARTS } from './lint-parts-config.ts';
 export type { LintPartsConfig } from './lint-parts-config.ts';

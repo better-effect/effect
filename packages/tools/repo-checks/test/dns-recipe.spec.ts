@@ -548,4 +548,24 @@ describe('the rendered DNS pages', () => {
       ).toBe(false);
     }
   });
+
+  it('[DN-07] the NodeDns page says after the sample that queryDns needs one Resolver per op', () => {
+    const page = readPage(CANONICAL_PAGE);
+    const afterSample = page.slice(page.lastIndexOf('\n```\n'));
+    expect(afterSample).toContain('`queryDns` needs one `Resolver` per op');
+    expect(afterSample).toContain('`resolver.cancel()` drops every pending query on that resolver');
+  });
+
+  it('[DN-08] the Bun page wires a function that makes a resolver, not one shared resolver', () => {
+    const page = pageOf('platform/bun/BunDns');
+    expect(page).not.toMatch(/\bresolver: \(/);
+    expect(page).toContain('newResolver: () => () => new Resolver()');
+    expect(page).toContain('newResolver: ({ settings }: { settings: Settings }) => () =>');
+  });
+
+  it('[DN-09] the Node page makes the resolver inside the op that passes it to queryDns', () => {
+    expect(pageOf('platform/node/NodeDns')).toContain(
+      'const r = new Resolver(); return queryDns(r, signal, () => r.resolve4(name));',
+    );
+  });
 });

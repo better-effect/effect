@@ -14,7 +14,7 @@ import { checkSequence } from '@better-effect/zf-effects';
 import type { Held } from './finish-common.ts';
 import type { FinishDeps } from './finish-types.ts';
 
-const QUESTION_NUMBER: Readonly<RegExp> = Object.freeze(/^##[ \t]+(Q\d+):/mu);
+const QUESTION_NUMBER: Readonly<RegExp> = Object.freeze(/^##[ \t]+(Q(?:\d+|#\d+(?:-\d+)?)):/mu);
 
 function questionBodyOf(
   d: FinishDeps,

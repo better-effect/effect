@@ -46,7 +46,7 @@ describe('config key gateLanes: unit tests generated from this BDD description: 
         ['clean-room'],
         ['red-lint-types', 'lint-types'],
         ['red-proof'],
-        ['red-repository', 'vocabulary', 'api-report'],
+        ['red-repository', 'vocabulary', 'api-report', 'red-coverage', 'green-repository'],
       ],
     });
   });

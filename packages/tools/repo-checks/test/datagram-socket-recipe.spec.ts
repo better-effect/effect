@@ -13,6 +13,8 @@ const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const CHILD_TIMEOUT_MS = 90_000;
 const PROBE_TIMEOUT_MS = 200_000;
 const PROBE_FILE = 'probe.ts';
+const COMPILE_COMMAND = `${process.execPath} ${TSC} -p tsconfig.json`;
+const RUN_COMMAND = `${process.execPath} ${SOURCE_CONDITION} ${PROBE_FILE}`;
 const CLASSIFICATION_HEADING = /^### .*error classification/i;
 const HEADING = /^#{1,3} /;
 const OLD_IDENTIFIERS =
@@ -146,11 +148,21 @@ function classificationFences(page: string): readonly string[] {
   return [...body.matchAll(/^```ts\n([\s\S]*?)^```$/gm)].map((match) => match[1] ?? '');
 }
 
-function runNode(cwd: string, args: readonly string[]) {
-  return spawnSync(process.execPath, args, { cwd, encoding: 'utf8', timeout: CHILD_TIMEOUT_MS });
+interface StepLimits {
+  readonly compileMs: number;
+  readonly runMs: number;
 }
 
-function writeProject(directory: string, example: string): void {
+const STEP_LIMITS: StepLimits = Object.freeze({
+  compileMs: CHILD_TIMEOUT_MS,
+  runMs: CHILD_TIMEOUT_MS,
+});
+
+function runNode(cwd: string, args: readonly string[], timeout: number) {
+  return spawnSync(process.execPath, args, { cwd, encoding: 'utf8', timeout });
+}
+
+function writeProject(directory: string, source: string): void {
   const scope = path.join(directory, 'node_modules/@better-effect');
   mkdirSync(scope, { recursive: true });
   symlinkSync(path.join(ROOT, 'packages/core'), path.join(scope, 'core'), 'junction');
@@ -172,19 +184,50 @@ function writeProject(directory: string, example: string): void {
       files: [PROBE_FILE],
     }),
   );
-  writeFileSync(path.join(directory, PROBE_FILE), `${example}${PROBE_LINES.join('\n')}`);
+  writeFileSync(path.join(directory, PROBE_FILE), source);
 }
 
-function compileAndRun(directory: string): Observed {
-  const compiled = runNode(directory, [TSC, '-p', 'tsconfig.json']);
-  if (compiled.status !== 0)
-    return unavailable(`the example does not type-check:\n${compiled.stdout}`);
-  const ran = runNode(directory, [SOURCE_CONDITION, PROBE_FILE]);
-  if (ran.status !== 0) return unavailable(`the example does not run:\n${ran.stderr}`);
+type NodeChild = ReturnType<typeof runNode>;
+type DetailValue = string | number | null | undefined;
+
+const detail = (label: string, value: DetailValue): readonly string[] =>
+  value === null || value === undefined || value === '' ? [] : [`${label}: ${String(value)}`];
+
+function stepFailure(what: string, args: readonly string[], child: NodeChild): string | undefined {
+  if (child.error === undefined && child.status === 0) return undefined;
+  return [
+    what,
+    `command: ${[process.execPath, ...args].join(' ')}`,
+    ...detail('error', child.error?.message),
+    ...detail('signal', child.signal),
+    ...detail('exit code', child.status),
+    ...detail('stdout', child.stdout),
+    ...detail('stderr', child.stderr),
+  ].join('\n');
+}
+
+function compileAndRun(directory: string, limits: StepLimits = STEP_LIMITS): Observed {
+  const compileArgs = [TSC, '-p', 'tsconfig.json'];
+  const compiled = runNode(directory, compileArgs, limits.compileMs);
+  const typeFailure = stepFailure('the type check of the example failed', compileArgs, compiled);
+  if (typeFailure !== undefined) return unavailable(typeFailure);
+  const runArgs = [SOURCE_CONDITION, PROBE_FILE];
+  const ran = runNode(directory, runArgs, limits.runMs);
+  const runFailure = stepFailure('the run of the example failed', runArgs, ran);
+  if (runFailure !== undefined) return unavailable(runFailure);
   const report = reportOf(ran.stdout);
   if (report === undefined)
     return unavailable(`the probe printed an unexpected shape:\n${ran.stdout}`);
   return { kind: 'ran', report };
+}
+
+function inScratch<T>(body: (directory: string) => T): T {
+  const directory = mkdtempSync(path.join(tmpdir(), 'datagram-recipe-'));
+  try {
+    return body(directory);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 }
 
 function observeExample(): Observed {
@@ -195,14 +238,22 @@ function observeExample(): Observed {
       `expected one ts fence under an "error classification" heading, found ${String(fences.length)}`,
     );
   }
-  const directory = mkdtempSync(path.join(tmpdir(), 'datagram-recipe-'));
-  try {
-    writeProject(directory, example);
+  return inScratch((directory) => {
+    writeProject(directory, `${example}${PROBE_LINES.join('\n')}`);
     return compileAndRun(directory);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 }
+
+function failureText(observed: Observed): string {
+  if (observed.kind === 'ran') assert.fail('the probe ran without a failure');
+  return observed.reason;
+}
+
+const failureOf = (source: string, limits: StepLimits = STEP_LIMITS): string =>
+  inScratch((directory) => {
+    writeProject(directory, source);
+    return failureText(compileAndRun(directory, limits));
+  });
 
 function builtFor(group: Readonly<Record<string, Built>>, key: string): Built {
   const built = group[key];
@@ -278,6 +329,68 @@ describe('the DatagramSocket recipe example', () => {
     const { open } = builtFor(report().errno, OPEN_ERRNO);
     expect(open).toMatchObject({ hasOwnCode: true, code: OPEN_ERRNO, keepsCause: true });
   });
+});
+
+const VALID_SOURCE = 'export const count: number = 1;\n';
+const MISTYPED_SOURCE = "export const count: number = 'text';\n";
+const KILLED_SOURCE = [
+  "import { writeSync } from 'node:fs';",
+  "writeSync(1, 'probe stdout\\n');",
+  "writeSync(2, 'probe stderr\\n');",
+  "process.kill(process.pid, 'SIGKILL');",
+  '',
+].join('\n');
+
+describe('the failure report of the recipe probe', () => {
+  it('[DS-20] names the compiler command and the launch error, and leaves out absent details', () => {
+    const text = inScratch((directory) =>
+      failureText(compileAndRun(path.join(directory, 'missing'))),
+    );
+    expect(text).toContain(COMPILE_COMMAND);
+    expect(text).toContain('ENOENT');
+    expect(text).not.toMatch(/\b(?:undefined|null)\b/);
+  });
+
+  it('[DS-21] names the compiler command, the timeout and the signal when the compiler times out', () => {
+    const text = failureOf(VALID_SOURCE, { ...STEP_LIMITS, compileMs: 1 });
+    expect(text).toContain(COMPILE_COMMAND);
+    expect(text).toContain('ETIMEDOUT');
+    expect(text).toContain('SIGTERM');
+  });
+
+  it(
+    '[DS-22] names the Node command, the timeout and the signal when the run times out',
+    () => {
+      const text = failureOf(VALID_SOURCE, { ...STEP_LIMITS, runMs: 1 });
+      expect(text).toContain(RUN_COMMAND);
+      expect(text).toContain('ETIMEDOUT');
+      expect(text).toContain('SIGTERM');
+    },
+    PROBE_TIMEOUT_MS,
+  );
+
+  it(
+    '[DS-23] names the Node command, the signal and both outputs when a signal ends the run',
+    () => {
+      const text = failureOf(KILLED_SOURCE);
+      expect(text).toContain(RUN_COMMAND);
+      expect(text).toContain('SIGKILL');
+      expect(text).toContain('probe stdout');
+      expect(text).toContain('probe stderr');
+    },
+    PROBE_TIMEOUT_MS,
+  );
+
+  it(
+    '[DS-24] names the compiler command, the exit code and the finding when the type check fails',
+    () => {
+      const text = failureOf(MISTYPED_SOURCE);
+      expect(text).toContain(COMPILE_COMMAND);
+      expect(text).toContain('exit code: ');
+      expect(text).toContain('TS2322');
+    },
+    PROBE_TIMEOUT_MS,
+  );
 });
 
 const LIFECYCLE_STATEMENTS: readonly (readonly [string, boolean])[] = Object.freeze([
