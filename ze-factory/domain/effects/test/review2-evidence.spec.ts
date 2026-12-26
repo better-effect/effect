@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import type { ResultEffect, TrackerComment, WorkState } from '@better-effect/zf-model';
 import { itemMarkersOf } from '../src/effect-checks.ts';
-import { evidenceOf, listsNoRedFiles } from '@better-effect/zf-process-rules';
+import { evidenceOf, listsNoRedFiles, statesNoRedFiles } from '@better-effect/zf-process-rules';
 import { checkSwap, tableOf } from '../src/transitions.ts';
 import type { RowCheck, Stage, SwapFacts } from '../src/transitions.ts';
 import type { MarkerKey } from '@better-effect/zf-process-rules';
@@ -318,5 +318,47 @@ describe('swap evidence: unit tests generated from this BDD description: Given t
     const excepted = `${EMPTY_LISTS}, except for one spec.\n${TEST_PLAN}`;
     expect(listsNoRedFiles(quoted, planReady)).toBe(false);
     expect(listsNoRedFiles(excepted, planReady)).toBe(false);
+  });
+
+  it('[EVD-23] [regression] "RED files: none" counts with bold text or code marks around its parts (valid)', () => {
+    for (const line of ['**RED files:** none', 'RED files: `none`', '- **RED files: none.**']) {
+      expect(listsNoRedFiles(`${TEST_PLAN}\n${line}`, planReady)).toBe(true);
+      expect(statesNoRedFiles(`${TEST_PLAN}\n${line}`, planReady)).toBe(true);
+    }
+    expect(listsNoRedFiles(`${TEST_PLAN}\n**RED files:** x.spec.ts`, planReady)).toBe(false);
+  });
+
+  it('[EVD-24] plan-approve to red is refused when the plan states that it has no RED files, and the text names the other row (invalid)', () => {
+    const e = swap('plan-approve', 'plan-review', 'red');
+    const base: World = {
+      bodies: [planReady],
+      state: 'plan-review',
+      agent: REVIEWER,
+      posted: ['verdict-approved'],
+    };
+    const stated = { ...base, body: `${TEST_PLAN}\nRED files: \`none\`` };
+    expect(why(checked(stated, e))).toContain('plan-approve-no-red');
+    expect(why(checked({ ...base, body: RENAME_PLAN }, e))).toContain('plan-approve-no-red');
+    expect(why(checked({ ...base, body: TEST_PLAN }, e))).toBe('ok');
+    const repair: World = {
+      bodies: [planReady, verdict('plan-review', '-')],
+      state: 'plan',
+      body: RENAME_PLAN,
+    };
+    expect(why(checked(repair, swap('plan-verdict-swap-repair', 'plan', 'red')))).toContain(
+      'the swap goes to green',
+    );
+    expect(why(checked(repair, swap('plan-verdict-swap-repair', 'plan', 'green')))).toBe('ok');
+  });
+
+  it('[EVD-25] plan-approve to red passes when no test path is found and the plan states nothing about RED files (exceptional)', () => {
+    expect(statesNoRedFiles(CLEAN_PLAN, planReady)).toBe(false);
+    const w: World = {
+      bodies: [planReady],
+      state: 'plan-review',
+      agent: REVIEWER,
+      posted: ['verdict-approved'],
+    };
+    expect(why(checked(w, swap('plan-approve', 'plan-review', 'red')))).toBe('ok');
   });
 });
