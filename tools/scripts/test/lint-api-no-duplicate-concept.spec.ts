@@ -647,4 +647,10 @@ describe('lint:api/no-duplicate-concept', () => {
     },
     CHECK_TIMEOUT_MS,
   );
+
+  it('[NDC-14] a constant set to notImplemented, the RED form of a function, is no second name for it', () => {
+    const stub = 'export function notImplemented(): never { throw new Error(); }';
+    const load = 'export const load: () => string = notImplemented;';
+    expect(check(createFixtureRoot({ alpha: pkg([stub, load]) }), noDuplicateConcept)).toEqual([]);
+  });
 });
