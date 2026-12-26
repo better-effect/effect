@@ -193,7 +193,7 @@ describe('[typescript-pins] the typecheck target', () => {
         actual.push([name, field(options, 'command'), field(options, 'cwd')]);
         wanted.push([
           name,
-          `node ${BUILD_INFO_CHECK} ${GATE_BIN} --build${String(field(data, 'root'))} --emitDeclarationOnly`,
+          `node ${BUILD_INFO_CHECK} ${GATE_BIN} --build ${String(field(data, 'root'))} --emitDeclarationOnly`,
           '',
         ]);
       }
