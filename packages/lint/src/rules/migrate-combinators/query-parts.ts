@@ -3,6 +3,10 @@ import { entityPath, identifierName, isRecord, nameOrValueOf, nodesOf } from '..
 
 export type Args = readonly NodeRecord[];
 
+/**
+ * The errors and deps of one call, written as the type texts of an op spec.
+ * @see https://better-effect.dev/api/lint/CallSpec
+ */
 export interface CallSpec {
   readonly error: string;
   readonly deps: string | undefined;
@@ -76,6 +80,10 @@ export function providedKeys(node: NodeRecord): string | undefined {
   return keys.length === 0 ? 'never' : keys.join(' | ');
 }
 
+/**
+ * Reads the source text of a syntax tree node.
+ * @see https://better-effect.dev/api/lint/TextOf
+ */
 export type TextOf = (node: NodeRecord) => string;
 
 const DEFAULT_ERROR = 'never';
@@ -93,10 +101,13 @@ function firstTypeArgument(callee: NodeRecord): NodeRecord | undefined {
   return Array.isArray(params) && isRecord(params[0]) ? params[0] : undefined;
 }
 
+const LEADING_OPERATOR = Object.freeze(/^[&|]/);
+
 function groupedMember(name: string, typeNode: NodeRecord, text: TextOf): string {
   const raw = text(typeNode);
   const groups = name === 'deps' ? DEP_GROUPS : ERROR_GROUPS;
-  return groups.has(String(typeNode['type'])) ? `(${raw})` : raw;
+  const grouped = groups.has(String(typeNode['type'])) || LEADING_OPERATOR.test(raw);
+  return grouped ? `(${raw})` : raw;
 }
 
 type MemberFate = 'ignore' | 'reject' | { readonly name: string; readonly value: string };
