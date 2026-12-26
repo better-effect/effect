@@ -66,6 +66,23 @@ describe('[preflight-config] the preflight groups of this repository', () => {
     expect(manifest).toContain('"preflight": "nx run tools-preflight:run"');
   });
 
+  it('[PF-19] the repository group runs generated-paths and every target of the action repository-gates', () => {
+    const repository = settings()?.groups.find((group) => group.name === 'repository');
+    expect(repository).toBeDefined();
+    const args = repository?.args ?? [];
+    const targetIndex = args.indexOf('-t');
+    const configured = args[targetIndex + 1]?.split(',') ?? [];
+    const guide = readFileSync(path.join(REPO_ROOT, 'ai-sdlc/repository/setup/build.md'), 'utf8');
+    const match = /^- `repository-gates`: `pnpm nx run-many -t ([\w,-]+) -p tools`[^\n]*$/m.exec(
+      guide,
+    );
+    expect(match).not.toBeNull();
+    const documented = match?.[1]?.split(',') ?? [];
+    const required = [...documented, 'generated-paths', 'lint-api', 'docs-samples'];
+    const message = `configured: ${configured.join(',')}; documented: ${documented.join(',')}`;
+    expect(configured, message).toEqual(expect.arrayContaining(required));
+  });
+
   it('[PF-21] only the stub check, which fails at red by design, lets the run go on after a failure (valid)', () => {
     const groups = settings()?.groups ?? [];
     expect(groups.filter((group) => group.continueOnFail).map((group) => group.name)).toEqual([
