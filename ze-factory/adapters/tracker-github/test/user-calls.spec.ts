@@ -50,7 +50,7 @@ const WRITES: Readonly<Record<string, Write>> = {
   'an open thread': (port) => port.unresolveThread('t'),
   'the verdict status': (port) => port.setVerdictStatus(SHA, 'success', 'text'),
   'the failed jobs again': (port) => port.rerunFailedJobs(5),
-  'the verdict job again': (port) => port.rerunVerdict(7),
+  'the verdict job again': (port) => port.rerunVerdict(7, '5'),
   'a claim ref': (port) => port.createRef('claim/red-7', SHA),
   'the end of a claim ref': (port) => port.deleteRef('claim/red-7'),
 };
