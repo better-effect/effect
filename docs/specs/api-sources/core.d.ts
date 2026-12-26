@@ -271,6 +271,8 @@ export interface OpContext<E, R> {
   /**
    * Which try this is, counted from 1 (tries made so far). The same number appears in spans.
    * Under `retry({ times: n })` the body sees 1 to n + 1 (`times` = extra tries).
+   * Nested work keeps it: an op started with `use` or `waitUntil` sees the attempt of its caller,
+   * and an inner `retry` counts its own tries from 1 (DL-210).
    * D-12 decided 1 Dec (DL-108), like p-retry's `attemptNumber`.
    */
   readonly attempt: number;
