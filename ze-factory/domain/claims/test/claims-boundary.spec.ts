@@ -32,6 +32,7 @@ const PURE_VALUES: readonly string[] = [
   'mayDecide',
   'priorityOf',
   'pullsByIssue',
+  'startedOrder',
   'stateOf',
   'vendorOf',
 ];

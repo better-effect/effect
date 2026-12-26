@@ -18,8 +18,6 @@ const P1 = 'priority:P1';
 const P2 = 'priority:P2';
 const NEW_FROM = 700;
 const WIP_FULL = '- `wip-plan`: 15. The limit.\n- `wip-code`: 10. The limit.\n';
-const NO_CAPS = { ...DEFAULT_FLOW, readyPlansPerPriority: 0 };
-const OLD_LIMITS = { ...FLOW, readyPlansPerPriority: 0 };
 const NO_WIP = '- `claim-parallel`: 4. The slots at once.\n';
 
 const OPEN: readonly Group[] = [
@@ -40,7 +38,7 @@ const BOARD: readonly Group[] = [...FRESH, ...OPEN];
 
 function uncapped(groups: readonly Group[], team: Team, limitsText = WIP_FULL): CandidateRig {
   const r = replay(groups, [team]);
-  return { ...r, ports: { ...r.ports, flow: NO_CAPS, limitsText } };
+  return { ...r, ports: { ...r.ports, flow: DEFAULT_FLOW, limitsText } };
 }
 
 function teamOf(model: string, count: number, states: readonly string[]): Team {
@@ -89,7 +87,7 @@ describe('no flow caps: unit tests generated from this BDD description: Given th
     ]);
     expect(newOf(made)).toStrictEqual([800, 801, 802, 803]);
     const old = uncapped(BOARD, team);
-    const capped = await madeBy({ ...old, ports: { ...old.ports, flow: OLD_LIMITS } });
+    const capped = await madeBy({ ...old, ports: { ...old.ports, flow: FLOW } });
     expect(capped).toHaveLength(20);
     expect(newOf(capped)).toStrictEqual([]);
   });
@@ -148,7 +146,7 @@ describe('no flow caps: unit tests generated from this BDD description: Given th
     const team = teamOf(LUNA, 48, ['merge', 'green', 'red', 'plan']);
     const withKey = (latestFirst: boolean): CandidateRig => {
       const r = uncapped(groups, team);
-      return { ...r, ports: { ...r.ports, flow: { ...NO_CAPS, latestFirst } } };
+      return { ...r, ports: { ...r.ports, flow: { ...DEFAULT_FLOW, latestFirst } } };
     };
     expect(statesOf(await madeBy(withKey(true)))).toStrictEqual([
       'merge',

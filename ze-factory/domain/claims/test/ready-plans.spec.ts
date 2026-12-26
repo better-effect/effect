@@ -14,7 +14,15 @@ const FULL_P1 = 'ready plans of priority:P1: 5, the cap is 5';
 const NONE: ReadonlySet<number> = new Set();
 const PLANNER: Team = { prefix: 'opus', model: OPUS, count: 1, states: ['plan'] };
 const REDS: Group = { stage: 'red', from: 700, count: 5, priority: P1, pull: false };
-const PLANS: Group = { stage: 'plan', from: 600, count: 2, priority: P1, pull: false };
+const STOPPED = 'RELEASED stage=plan reason=stopped';
+const PLANS: Group = {
+  stage: 'plan',
+  from: 600,
+  count: 2,
+  priority: P1,
+  pull: false,
+  said: STOPPED,
+};
 
 function red(number: number, labels: readonly string[], patch: Partial<Issue> = {}): Issue {
   return {
@@ -62,7 +70,7 @@ function eventsOf(r: CandidateRig, name: string): readonly unknown[] {
   return r.log.events.filter((event) => event.event === name).map((event) => event.detail);
 }
 
-describe('ready plans: unit tests generated from this BDD description: Given the approved plans of each priority level that a worker can take to red, When a slot reads its lines, Then a level with 5 such plans gives no line in plan, also for an urgent level, a returned plan and a plan that blocks another issue; a claimed plan, a blocked plan and a plan that waits for the owner do not count; another level and each other stage go on; the value 0 turns the cap off; and an idle slot names the full level', () => {
+describe('ready plans: unit tests generated from this BDD description: Given the approved plans of each priority level that a worker can take to red, When a slot reads its lines, Then a level with 5 such plans gives no line in plan, also for an urgent level and a plan that blocks another issue; a plan that came back and a plan with an open PR are work in progress and go on; a claimed plan, a blocked plan and a plan that waits for the owner do not count; another level and each other stage go on; the value 0 turns the cap off; and an idle slot names the full level', () => {
   it.each([...PRIORITY_ORDER])(
     '[RPC-01] with 5 ready plans of %s no plan line of the level is free, and with 4 it is (valid, invalid)',
     (priority) => {
@@ -78,13 +86,16 @@ describe('ready plans: unit tests generated from this BDD description: Given the
     },
   );
 
-  it('[RPC-02] a plan line with a PR and one whose issue blocks another issue stop too, and the own claim of the slot goes on (exceptional)', () => {
+  it('[RPC-02] a new plan whose issue blocks another issue stops too, and a plan with a PR, a returned plan and the own claim of the slot go on (exceptional)', () => {
     const board = boardOf([
       ...reds(5, P1),
       { ...red(99, []), labels: ['stage:plan', P1], blocking: 2 },
     ]);
     expect(kindOf(plan(), board)).toBe('stop');
-    expect(kindOf(plan({ number: 98, pull: 5 }), board)).toBe('stop');
+    expect(kindOf(plan({ number: 98, pull: 5 }), board)).toBe('free');
+    const load = flowLoadOf(board, new Set([97]));
+    expect(flowCheck(plan({ number: 97 }), load, NONE).kind).toBe('free');
+    expect(flowCheck(plan(), load, NONE).kind).toBe('stop');
     expect(kindOf(plan({ hint: OWN_HINT }), board)).toBe('free');
   });
 
@@ -129,6 +140,30 @@ describe('ready plans: unit tests generated from this BDD description: Given the
     expect(await claimed(rigOf(groups))).toMatchObject([{ issue: 650, state: 'plan' }]);
     const off = rigOf(groups, PLANNER, { ...DEFAULT_FLOW, readyPlansPerPriority: 0 });
     expect(await claimed(off)).toMatchObject([{ issue: 600, state: 'plan' }]);
+  });
+
+  it.each([
+    ['a returned plan', { said: 'PLAN READY round=1 planner=octo/mbp/w9 model=claude-opus-5-6' }],
+    ['a plan with an open PR', { pull: true }],
+  ])(
+    '[RPC-10] %s is taken while the level is full, with and without startedFirst, and the new plans before it are not (valid)',
+    async (_name, patch) => {
+      const old: Group = { ...PLANS, from: 650, count: 1, ...patch };
+      for (const startedFirst of [true, false]) {
+        const r = rigOf(
+          [REDS, PLANS, old],
+          { ...PLANNER, count: 2 },
+          { ...DEFAULT_FLOW, startedFirst },
+        );
+        expect(await claimed(r)).toMatchObject([{ issue: 650, state: 'plan' }]);
+      }
+    },
+  );
+
+  it('[RPC-11] a plan with a comment and no hand-off is new and is not taken, and one below the cap is (invalid)', async () => {
+    expect(await claimed(rigOf([REDS, PLANS]))).toStrictEqual([]);
+    const below: readonly Group[] = [{ ...REDS, count: 4 }, PLANS];
+    expect(await claimed(rigOf(below))).toMatchObject([{ issue: 600, state: 'plan' }]);
   });
 
   it('[RPC-08] a slot of plan and red takes a red while the level is full (valid)', async () => {

@@ -18,6 +18,7 @@ export interface FlowLoad {
   readonly approvedPlans: number;
   readonly readyPlans: ReadonlyMap<string, number>;
   readonly unblockers: ReadonlySet<number>;
+  readonly returnedPlans: ReadonlySet<number>;
 }
 
 export type FlowCheck =
@@ -44,7 +45,7 @@ function readyPlansOf(board: Board): ReadonlyMap<string, number> {
   return ready;
 }
 
-export function flowLoadOf(board: Board): FlowLoad {
+export function flowLoadOf(board: Board, returnedPlans: ReadonlySet<number> = new Set()): FlowLoad {
   const pulls = pullsByIssue(board.pulls);
   const red = board.issues.filter(
     (issue) => issue.labels.includes('stage:red') && !pulls.has(issue.number),
@@ -58,6 +59,7 @@ export function flowLoadOf(board: Board): FlowLoad {
         !claimed.includes(issue) && !issue.labels.some((label) => NOT_COUNTED.includes(label)),
     ).length,
     readyPlans: readyPlansOf(board),
+    returnedPlans,
     unblockers: new Set(
       board.issues.filter((issue) => issue.blocking > 0).map((issue) => issue.number),
     ),
@@ -85,13 +87,24 @@ function isNewWork(line: Pick): boolean {
   );
 }
 
-function readyPlansSkip(line: Pick, load: FlowLoad, flow: FlowConfig): Skip | undefined {
-  if (baseState(line.state) !== 'plan' || line.hint === OWN_HINT) return undefined;
+export function fullLevelOf(
+  priority: string,
+  load: FlowLoad,
+  flow: FlowConfig = DEFAULT_FLOW,
+): string | undefined {
   const cap = flow.readyPlansPerPriority ?? DEFAULT_READY_PLANS;
-  const count = load.readyPlans.get(line.priority) ?? 0;
+  const count = load.readyPlans.get(priority) ?? 0;
   if (cap === 0 || count < cap) return undefined;
-  const why = `ready plans of ${line.priority}: ${String(count)}, the cap is ${String(cap)}`;
-  return skipOf('flow-limit', why);
+  return `ready plans of ${priority}: ${String(count)}, the cap is ${String(cap)}`;
+}
+
+function isNewPlan(line: Pick, load: FlowLoad): boolean {
+  return (
+    baseState(line.state) === 'plan' &&
+    line.pull === undefined &&
+    line.hint !== OWN_HINT &&
+    !load.returnedPlans.has(line.number)
+  );
 }
 
 function newWorkCheck(
@@ -125,8 +138,8 @@ export function flowCheck(
 ): FlowCheck {
   const check = newWorkCheck(line, load, started, flow);
   if (check.kind === 'stop') return check;
-  const skip = readyPlansSkip(line, load, flow);
-  return skip === undefined ? check : { kind: 'stop', skip };
+  const why = isNewPlan(line, load) ? fullLevelOf(line.priority, load, flow) : undefined;
+  return why === undefined ? check : { kind: 'stop', skip: skipOf('flow-limit', why) };
 }
 
 export function latestStageFirst(lines: readonly Pick[]): readonly Pick[] {
@@ -142,8 +155,12 @@ export interface FlowState {
   readonly config: FlowConfig;
 }
 
-export function flowStateOf(board: Board, config: FlowConfig = DEFAULT_FLOW): FlowState {
-  return { load: flowLoadOf(board), started: new Set(), told: new Set(), config };
+export function flowStateOf(
+  board: Board,
+  config: FlowConfig = DEFAULT_FLOW,
+  returnedPlans?: ReadonlySet<number>,
+): FlowState {
+  return { load: flowLoadOf(board, returnedPlans), started: new Set(), told: new Set(), config };
 }
 
 export function flowWalk(line: Pick, flow: FlowState): FlowCheck {
