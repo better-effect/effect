@@ -249,7 +249,7 @@ describe('templates-http: airlocks/http.ts', () => {
     const result = await generateModules(await projectInfo(dir), ['src/a.ts'], realPorts);
     expect(result).toEqual([{ module: HTTP_ID, path: HTTP_ID, status: 'written' }]);
     expect(await readFileText(dir, HTTP_ID)).toBe(
-      `// better-effect template ${CLI_VERSION}\n${httpTemplate().text(PACKAGES_STYLE)}`,
+      `// better-effect template ${HTTP_ID} ${CLI_VERSION}\n${httpTemplate().text(PACKAGES_STYLE)}`,
     );
     const mine = await makeProject({ 'src/a.ts': IMPORT, [HTTP_ID]: '// mine\n' });
     const again = await generateModules(await projectInfo(mine), ['src/a.ts'], realPorts);
