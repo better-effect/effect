@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { GitError, attempt } from '@better-effect/zf-model';
-import type { StateError } from '@better-effect/zf-model';
+import type { GeneratorOutput, StateError } from '@better-effect/zf-model';
 import { parseStrayStatus } from '@better-effect/zf-worktrees';
 import type { StrayEntry } from '@better-effect/zf-worktrees';
 import type { ActInput } from './finish-stage.ts';
@@ -18,7 +18,7 @@ const UNTRACKED = '?? ';
 
 interface OneRun {
   readonly path: string;
-  readonly writes: string;
+  readonly writes: GeneratorOutput;
   readonly before: readonly string[];
   readonly ok: boolean;
   readonly batch: boolean;

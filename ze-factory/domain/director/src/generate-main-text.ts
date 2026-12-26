@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, outputPathsOf } from '@better-effect/zf-model';
+import { attempt } from '@better-effect/zf-model';
 import type { GeneratorOutput, GeneratorRun } from '@better-effect/zf-model';
 import type { Held } from './finish-common.ts';
 import type { ActInput } from './finish-stage.ts';
@@ -99,8 +99,8 @@ function heldOutput(
   writes: GeneratorOutput,
 ): Op<string | undefined> {
   return op('held-output')(async (inner) => {
-    for (const output of outputPathsOf(writes)) {
-      if (changed.has(output) && (await inner.use(holdsMainText(a, path, output)))) return output;
+    for (const file of changed) {
+      if (isOutput(writes, file) && (await inner.use(holdsMainText(a, path, file)))) return file;
     }
     return undefined;
   });
