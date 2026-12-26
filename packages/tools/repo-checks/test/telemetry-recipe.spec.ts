@@ -88,7 +88,7 @@ const probeShow = (seen) => {
 function sampleOfPage(): string {
   const page = pathExists(PAGE_PATH) ? readText(PAGE_PATH) : '';
   const blocks = [...page.matchAll(/^```ts[^\n]*\n([\s\S]*?)^```$/gmu)];
-  expect(blocks.length).toBe(1);
+  expect(blocks).toHaveLength(1);
   return blocks[0]?.[1] ?? '';
 }
 
