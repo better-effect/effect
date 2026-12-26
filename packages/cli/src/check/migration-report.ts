@@ -1,3 +1,5 @@
+import { op } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { join } from 'node:path';
 import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
@@ -39,12 +41,14 @@ function fallbacksOf(record: unknown): readonly FallbackSite[] {
   return listOf(record['sites']).flatMap((site) => fallbackOf(file, site));
 }
 
-export async function readReport(cwd: string, ports: Ports): Promise<ReportFacts | undefined> {
-  const read = await attempt(async () => {
-    const text = await ports.fs.readText(join(cwd, REPORT_DIR, REPORT_FILE));
-    const parsed: unknown = JSON.parse(text);
-    return isRecord(parsed) ? parsed : undefined;
+export function readReport(cwd: string, ports: Ports): Op<ReportFacts | undefined> {
+  return op('read-report')(async () => {
+    const read = await attempt(async () => {
+      const text = await ports.fs.readText(join(cwd, REPORT_DIR, REPORT_FILE));
+      const parsed: unknown = JSON.parse(text);
+      return isRecord(parsed) ? parsed : undefined;
+    });
+    if (read.kind !== 'ok' || read.value === undefined) return undefined;
+    return { fallbacks: listOf(read.value['files']).flatMap(fallbacksOf) };
   });
-  if (read.kind !== 'ok' || read.value === undefined) return undefined;
-  return { fallbacks: listOf(read.value['files']).flatMap(fallbacksOf) };
 }

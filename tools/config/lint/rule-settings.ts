@@ -141,7 +141,7 @@ export const RULE_OVERRIDES: Readonly<Record<string, readonly InternalSetting[]>
     { gate: 'changed', level: 'off' },
     { gate: 'changed', level: 'error', files: CHANGED_SOURCES },
     { gate: 'changed', level: 'off', files: KERNEL },
-    { ...ROOT_WARN_ALL, files: CHANGED_SOURCES },
+    on(CHANGED_SOURCES),
     rootOff(KERNEL, 'the kernel implements the ops that the rule asks for'),
   ],
   'no-repo-paths': [

@@ -115,7 +115,7 @@ const migrationChecks = (project: ProjectInfo, files: readonly string[], ports: 
       readonly notes: readonly CheckFinding[];
     }> => {
       const findings = await removedExportFindings(project.cwd, files, ports);
-      const fallbacks = fallbackNotes(await readReport(project.cwd, ports));
+      const fallbacks = fallbackNotes(await ctx.use(readReport(project.cwd, ports)));
       return {
         findings,
         notes: [...fallbacks, ...(await ctx.use(docMentions(project.cwd, ports)))],
