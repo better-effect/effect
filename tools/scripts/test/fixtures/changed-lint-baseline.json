@@ -91,6 +91,7 @@
     "@better-effect/no-unsafe-transient": "ed69d1d594309d2d",
     "@better-effect/no-untyped-failure": "ed69d1d594309d2d",
     "@better-effect/no-unused-deps": "ed69d1d594309d2d",
+    "@better-effect/no-unwrap-as-throw": "ed69d1d594309d2d",
     "@better-effect/no-use-in-stream-callback": "ed69d1d594309d2d",
     "@better-effect/no-weakmap-side-table": "dd3ca894b0694215",
     "@better-effect/no-wildcard-module-syntax": "ed69d1d594309d2d",
