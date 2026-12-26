@@ -6,6 +6,7 @@ import { claimForFreeSlots } from '../src/candidates.ts';
 import { wipOf } from '../src/candidate-order.ts';
 import { flowStateOf } from '../src/flow-cap.ts';
 import { tickReads } from '../src/tick-reads.ts';
+import { claimTurns } from '../src/claim-turn.ts';
 import { WIP_TEXT } from '../src/testkit/candidate-rig.ts';
 import type { CandidatePorts } from '../src/candidate-ports.ts';
 import type { Shared } from '../src/candidate-walk.ts';
@@ -57,6 +58,7 @@ async function sharedOf(r: CandidateRig, open: readonly number[] = []): Promise<
     wip: wipOf(WIP_TEXT),
     reserved: new Set(),
     reads: tickReads(),
+    turns: claimTurns(0),
   };
 }
 

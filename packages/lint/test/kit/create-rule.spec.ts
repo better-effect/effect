@@ -62,7 +62,7 @@ describe('defineYagniRule', () => {
   it('produces a rule with createOnce that reports through ESLint', () => {
     const rule = prefixRule();
     expect(typeof rule).toBe('object');
-    expect(lintWith(rule, 'const fooA = 1;').map((m) => m.messageId)).toEqual(['found']);
+    expect(lintWith(rule, 'const fooA = 1;').map((m) => m.messageId)).toStrictEqual(['found']);
   });
 
   it('uses default options and then the overriding options', () => {
@@ -162,8 +162,8 @@ describe('defineYagniRule returns a finished frozen rule', () => {
     const rule = prefixRule();
     const before = lintWith(rule, FOUND_CODE).map((m) => m.messageId);
     secondPass(rule);
-    expect(lintWith(rule, FOUND_CODE).map((m) => m.messageId)).toEqual(before);
-    expect(before).toEqual(['found']);
+    expect(lintWith(rule, FOUND_CODE).map((m) => m.messageId)).toStrictEqual(before);
+    expect(before).toStrictEqual(['found']);
   });
 
   it('[MR-04][regression] the default docs url is the guide url of the rule, and a given url is kept', () => {
@@ -175,11 +175,11 @@ describe('defineYagniRule returns a finished frozen rule', () => {
 describe('readOptions', () => {
   it('returns the defaults when the context carries no options', () => {
     const context = optionsContextOf([]);
-    expect(readOptions(context, [{ prefix: 'x' }])).toEqual([{ prefix: 'x' }]);
+    expect(readOptions(context, [{ prefix: 'x' }])).toStrictEqual([{ prefix: 'x' }]);
   });
 
   it('prefers the options of the context', () => {
     const context = optionsContextOf([{ prefix: 'y' }]);
-    expect(readOptions(context, [{ prefix: 'x' }])).toEqual([{ prefix: 'y' }]);
+    expect(readOptions(context, [{ prefix: 'x' }])).toStrictEqual([{ prefix: 'y' }]);
   });
 });

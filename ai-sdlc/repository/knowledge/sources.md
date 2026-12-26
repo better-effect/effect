@@ -10,6 +10,9 @@
 - The decision records are in `docs/architecture/arc42/D1.md`. `ai-sdlc/` holds no decision records.
 - The copy of `D1.md` can lag Drive. A decision id newer than its last row is not in the repo yet. Take its wording from the `ANSWER` comment, the issue or the PR that cites it, and do not search further. When none of them holds the wording, ask a question.
 - The conversion docs moved from `docs/architecture/conversion/` to `docs/conversion/`. An issue can still name the old folder.
+- The process text moved to `ai-sdlc/`: `docs/process.md`, `docs/agent-guide/runbooks/` and the numbered sections of `AGENTS.md` are gone. Search `ai-sdlc/` for the words of the cited section.
+- `docs/api-map/` and its generator are gone, and nothing replaces them. Drop a step or a criterion that asks for them. `docs/naming-audit/` is gone too: `tools/scripts/vocabulary.json` holds the names.
+- An issue can cite a list that the repository does not hold, for example a count of review cases. Search the repository and the linked issues once. When the list is not there, plan the cases that the acceptance criteria and the specs name, drop the count, and say so under Caveats. Ask no question.
 - An old question can have no issue that you find: search `docs/architecture/arc42/D1.md` for `Q<n> A`, the answer that a decision row names.
 - A cited `R5 D-<n>` is a row of `docs/architecture/decisions/R5-decision-list.md`. The folder `docs/architecture/arc42/` has no `R5.md` and no `G5.md`.
 - A spec that looks wrong, or a missing decision, is a question. Do not work around it. Do not decide it yourself.

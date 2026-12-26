@@ -1,4 +1,4 @@
-import { op } from '@better-effect/kernel';
+import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { PRIORITY_ORDER } from '@better-effect/tools-pick';
 import { PERSON_BUILT, STAGE_EVENT_KEYS, UNSTAGED_EXCLUDED_LABELS } from '@better-effect/zf-claims';
@@ -6,7 +6,13 @@ import { tried } from '@better-effect/zf-model';
 import type { BoardIssue } from '@better-effect/zf-model';
 import { STAGE_PREFIX, markerKeyOfLine } from '@better-effect/zf-process-rules';
 import { mayOf } from '@better-effect/zf-ports';
-import type { IssueTrackerPort, Log } from '@better-effect/zf-ports';
+import type {
+  HeldItem,
+  HeldItems,
+  IssueTrackerPort,
+  Log,
+  TrackerPacing,
+} from '@better-effect/zf-ports';
 import { firstLineOf, oneLineOf } from './intake-text.ts';
 import type {
   DeferReason,
@@ -19,6 +25,7 @@ import type {
 
 export const PLAN_LABEL = `${STAGE_PREFIX}plan`;
 export const ATTEMPT_FACTOR = 2;
+export const FAILED_IN_ROW = 2;
 export const TAKEN_EVENT = 'intake-taken';
 export const FAILED_EVENT = 'intake-take-failed';
 export const CONFLICT_EVENT = 'intake-take-conflict';
@@ -33,13 +40,15 @@ const BODY_KIND = Object.freeze(
 );
 
 export interface TakePorts {
-  readonly tracker: Pick<IssueTrackerPort, 'issue' | 'comments' | 'dependencies' | 'addLabel'>;
+  readonly tracker: Pick<IssueTrackerPort, 'issue' | 'comments' | 'dependencies' | 'addLabel'> &
+    Pick<TrackerPacing, 'heldItems' | 'budget'>;
   readonly log: Log;
 }
 export interface TakeInput {
   readonly pool: readonly BoardIssue[];
   readonly room: number;
   readonly mayGoOn?: () => boolean;
+  readonly batch?: number;
 }
 
 export type Verdict =
@@ -84,9 +93,16 @@ function errorOf(message: string): string {
   return firstLineOf(message, ERROR_MAX);
 }
 
-function recheck(ports: TakePorts, issue: BoardIssue): Op<Verdict | undefined> {
+function recheck(
+  ports: TakePorts,
+  issue: BoardIssue,
+  known: HeldItem | undefined,
+): Op<Verdict | undefined> {
   return op('intake-recheck')(async (ctx): Promise<Verdict | undefined> => {
-    const read = await ctx.use(tried(mayOf(ports.tracker).issue(issue.number)));
+    const read =
+      known === undefined
+        ? await ctx.use(tried(mayOf(ports.tracker).issue(issue.number)))
+        : ({ ok: true, value: known.issue } as const);
     if (!read.ok) return { kind: 'failed', why: errorOf(read.error.message) };
     const fresh = read.value;
     const same = fresh.state === 'open' && unstaged(fresh.labels);
@@ -96,9 +112,16 @@ function recheck(ports: TakePorts, issue: BoardIssue): Op<Verdict | undefined> {
   });
 }
 
-function dependencyCheck(ports: TakePorts, number: number): Op<Verdict | undefined> {
+function dependencyCheck(
+  ports: TakePorts,
+  number: number,
+  known: HeldItem['blockers'],
+): Op<Verdict | undefined> {
   return op('intake-dependency-check')(async (ctx): Promise<Verdict | undefined> => {
-    const read = await ctx.use(tried(mayOf(ports.tracker).dependencies(number)));
+    const read =
+      known === undefined
+        ? await ctx.use(tried(mayOf(ports.tracker).dependencies(number)))
+        : ({ ok: true, value: known } as const);
     if (!read.ok) return { kind: 'failed', why: errorOf(read.error.message) };
     return read.value.some((blocker) => blocker.open)
       ? { kind: 'skipped', why: 'open-dependency' }
@@ -106,9 +129,16 @@ function dependencyCheck(ports: TakePorts, number: number): Op<Verdict | undefin
   });
 }
 
-function historyCheck(ports: TakePorts, number: number): Op<Verdict | undefined> {
+function historyCheck(
+  ports: TakePorts,
+  number: number,
+  known: HeldItem['comments'],
+): Op<Verdict | undefined> {
   return op('intake-history-check')(async (ctx): Promise<Verdict | undefined> => {
-    const read = await ctx.use(tried(mayOf(ports.tracker).comments(number)));
+    const read =
+      known === undefined
+        ? await ctx.use(tried(mayOf(ports.tracker).comments(number)))
+        : ({ ok: true, value: known } as const);
     if (!read.ok) return { kind: 'failed', why: errorOf(read.error.message) };
     const staged = read.value.some((comment) => {
       if (!comment.trusted) return false;
@@ -134,12 +164,12 @@ function writeAndVerify(ports: TakePorts, number: number): Op<Verdict> {
   });
 }
 
-export function takeOne(ports: TakePorts, issue: BoardIssue): Op<Verdict> {
+export function takeOne(ports: TakePorts, issue: BoardIssue, known?: HeldItem): Op<Verdict> {
   return op('intake-take-one')(async (ctx): Promise<Verdict> => {
     const checks = [
-      () => recheck(ports, issue),
-      () => dependencyCheck(ports, issue.number),
-      () => historyCheck(ports, issue.number),
+      () => recheck(ports, issue, known),
+      () => dependencyCheck(ports, issue.number, known?.blockers),
+      () => historyCheck(ports, issue.number, known?.comments),
     ];
     for (const check of checks) {
       const stopped = await ctx.use(check());
@@ -157,14 +187,13 @@ interface Walk {
   counted: number;
 }
 
-function noteVerdict(walk: Walk, number: number, verdict: Verdict): boolean {
+function noteVerdict(walk: Walk, number: number, verdict: Verdict): void {
   if (verdict.kind === 'taken') {
     walk.taken.push({ number });
-    return true;
+    return;
   }
   const why = verdict.kind === 'skipped' ? verdict.why : verdict.skip;
   if (why !== undefined) walk.skipped.push({ number, why });
-  return verdict.kind === 'skipped';
 }
 
 function logResult(ports: TakePorts, walk: Walk): void {
@@ -194,9 +223,59 @@ function noteTried(walk: Walk, issue: BoardIssue, verdict: Verdict): void {
   if (verdict.kind === 'taken') walk.counted += 1;
 }
 
+const NO_ITEMS: ReadonlyMap<number, HeldItem> = new Map();
+
+function itemsRead(ports: TakePorts, numbers: readonly number[]): Op<HeldItems> {
+  return op('intake-items-read')(async (ctx) => {
+    const { heldItems, budget } = ports.tracker;
+    const level = budget?.()?.level ?? 'ok';
+    if (heldItems === undefined || level === 'no-claims' || level === 'first-only') return NO_ITEMS;
+    const read = await ctx.use(settle(heldItems(numbers, { blockers: numbers })));
+    return read.kind === 'ok' ? read.value : NO_ITEMS;
+  });
+}
+
+type KnownOf = (issue: BoardIssue) => Op<HeldItem | undefined>;
+
+function knownItems(ports: TakePorts, { pool, batch = 0 }: TakeInput): KnownOf {
+  const asked = new Set<number>();
+  let items = NO_ITEMS;
+  return (issue) =>
+    op('intake-known-item')(async (ctx) => {
+      if (batch <= 0) return undefined;
+      if (!asked.has(issue.number)) {
+        const numbers = pool
+          .slice(pool.indexOf(issue))
+          .filter((each) => deferReasonOf(each) === undefined)
+          .slice(0, batch)
+          .map((each) => each.number);
+        for (const number of numbers) asked.add(number);
+        items = await ctx.use(itemsRead(ports, numbers));
+      }
+      return items.get(issue.number);
+    });
+}
+
+function failuresOf(
+  ports: TakePorts,
+  { batch = 0 }: TakeInput,
+): (issue: BoardIssue, verdict: Verdict) => boolean {
+  const most = batch > 0 ? FAILED_IN_ROW : 1;
+  let inRow = 0;
+  return (issue, verdict) => {
+    inRow = verdict.kind === 'failed' ? inRow + 1 : 0;
+    if (verdict.kind === 'failed') {
+      ports.log.event({ event: FAILED_EVENT, detail: { issue: issue.number, why: verdict.why } });
+    }
+    return inRow >= most;
+  };
+}
+
 export function takeIntake(ports: TakePorts, input: TakeInput): Op<IntakeTake> {
   return op('intake-take')(async (ctx): Promise<IntakeTake> => {
     const walk: Walk = { taken: [], deferred: [], skipped: [], attempts: 0, counted: 0 };
+    const knownOf = knownItems(ports, input);
+    const isDown = failuresOf(ports, input);
     for (const issue of input.pool) {
       if (!hasRoom(issue, walk, input)) continue;
       const why = deferReasonOf(issue);
@@ -204,13 +283,10 @@ export function takeIntake(ports: TakePorts, input: TakeInput): Op<IntakeTake> {
         walk.deferred.push(deferredOf(issue, why));
         continue;
       }
-      const verdict = await ctx.use(takeOne(ports, issue));
+      const verdict = await ctx.use(takeOne(ports, issue, await ctx.use(knownOf(issue))));
       noteTried(walk, issue, verdict);
-      if (noteVerdict(walk, issue.number, verdict)) continue;
-      if (verdict.kind === 'failed') {
-        ports.log.event({ event: FAILED_EVENT, detail: { issue: issue.number, why: verdict.why } });
-        break;
-      }
+      noteVerdict(walk, issue.number, verdict);
+      if (isDown(issue, verdict)) break;
     }
     if (walk.taken.length > 0 || walk.deferred.length > 0 || walk.skipped.length > 0) {
       logResult(ports, walk);
