@@ -28,6 +28,7 @@ const PACKAGES: readonly string[] = [
   'schema',
   'sync',
   'test',
+  'tracing-channel',
   'wire',
 ];
 

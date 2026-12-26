@@ -1,0 +1,38 @@
+{
+  "name": "@better-effect/tracing-channel",
+  "version": "0.1.0-alpha.0",
+  "description": "Publishes each named op on a Node TracingChannel.",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "docs",
+    "README.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@better-effect/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      },
+      "./package.json": "./package.json"
+    }
+  },
+  "dependencies": {
+    "@better-effect/kernel": "workspace:^"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

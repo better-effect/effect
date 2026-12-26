@@ -357,6 +357,11 @@
             "fakeClock"
           ],
           "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
+          "packages/tracing-channel/src/tracing-channel.ts": [
+            "TRACING_CHANNEL_NAME",
+            "TracingChannelContext",
+            "tracingChannel"
+          ],
           "packages/wire/src/wire.ts": [
             "BadInputs",
             "Factories",
@@ -534,6 +539,7 @@
         "packages/tools/queue-verdict/src/**/*.ts",
         "packages/tools/release-version/src/**/*.ts",
         "packages/tools/test-support/src/**/*.ts",
+        "packages/tracing-channel/src/**/*.ts",
         "packages/wire/src/**/*.ts",
         "ze-factory/adapters/git/src/**/*.ts",
         "ze-factory/adapters/host-node/src/**/*.ts",
