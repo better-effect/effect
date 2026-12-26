@@ -326,6 +326,7 @@
   "codeReview": { "redChecks": "runner" },
   "redCaseJudge": { "sharedIds": ["^packages/lint/test/(?:rules|kit)/"] },
   "healMainClone": false,
+  "wipPush": true,
   "sandboxWorkOrders": false,
   "permissionPrompts": { "graceSeconds": 0 },
   "orderSpeed": {
