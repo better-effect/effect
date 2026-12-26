@@ -12,7 +12,7 @@ import {
   on,
   rootOff,
 } from '@better-effect/tools-lint-config';
-import { RUNTIME_SOURCES_ONLY, SOURCES_ONLY } from './settings.ts';
+import { RUNTIME_SOURCES_ONLY, SOURCES_ONLY, WARN_REASON } from './settings.ts';
 
 const BORDER = ref('kernel-folder');
 
@@ -43,7 +43,6 @@ const TYPE_IMPORT_OPTIONS = Object.freeze({
   prefer: 'type-imports',
   fixStyle: 'separate-type-imports',
 });
-const WARN_REASON = 'warn for the repository; enforced on touched files';
 const ROOT_WARN_ALL: InternalSetting = Object.freeze({ ...ROOT_WARN, reason: WARN_REASON });
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const PUBLIC_EXPORTS_OPTIONS = Object.freeze([

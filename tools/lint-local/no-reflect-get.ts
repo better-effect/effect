@@ -1,0 +1,68 @@
+import type { Context, CreateOnceRule, ESTree } from '@oxlint/plugins';
+import { GLOBAL_OBJECT_NAME, keyOf, unwrap } from './module-state-syntax.ts';
+
+type Scope = ReturnType<Context['sourceCode']['getScope']>;
+
+export const PLATFORM_OBJECT_NAMES: readonly string[] = Object.freeze([
+  'Object',
+  'JSON',
+  'Array',
+  'Function',
+  'Map',
+  'Set',
+]);
+
+function isDeclared(scope: Scope | null, name: string): boolean {
+  if (scope === null) return false;
+  const found = scope.set.get(name);
+  return found === undefined ? isDeclared(scope.upper, name) : found.defs.length > 0;
+}
+
+function globalNameOf(node: ESTree.Node, context: Context): string | undefined {
+  const target = unwrap(node);
+  if (target.type === 'Identifier') {
+    const scope = context.sourceCode.getScope(target);
+    return isDeclared(scope, target.name) ? undefined : target.name;
+  }
+  if (target.type !== 'MemberExpression') return undefined;
+  return globalNameOf(target.object, context) === GLOBAL_OBJECT_NAME ? keyOf(target) : undefined;
+}
+
+function isPlatformObject(node: ESTree.Node, context: Context): boolean {
+  const target = unwrap(node);
+  const owner =
+    target.type === 'MemberExpression' && keyOf(target) === 'prototype' ? target.object : target;
+  return PLATFORM_OBJECT_NAMES.includes(globalNameOf(owner, context) ?? '');
+}
+
+function isReflectGet(callee: ESTree.Node, context: Context): boolean {
+  const member = unwrap(callee);
+  return (
+    member.type === 'MemberExpression' &&
+    keyOf(member) === 'get' &&
+    globalNameOf(member.object, context) === 'Reflect'
+  );
+}
+
+export const noReflectGet: CreateOnceRule = {
+  meta: {
+    type: 'problem',
+    docs: { description: 'Disallow Reflect.get on a value whose type can be stated' },
+    schema: [],
+    messages: {
+      reflectGet:
+        '`Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards',
+    },
+  },
+  createOnce(context) {
+    return {
+      CallExpression(node): void {
+        const [value, key, ...rest] = node.arguments;
+        if (value === undefined || key === undefined || rest.length > 0) return;
+        if (value.type === 'SpreadElement' || key.type === 'SpreadElement') return;
+        if (!isReflectGet(node.callee, context) || isPlatformObject(value, context)) return;
+        context.report({ node, messageId: 'reflectGet' });
+      },
+    };
+  },
+};

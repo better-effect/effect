@@ -18,14 +18,15 @@ rslint --max-warnings 0 .
 
 ## Rules that warn at the repository root
 
-| Rule                     | Reason                                                                           |
-| ------------------------ | -------------------------------------------------------------------------------- |
-| `kernel-boundary`        | warn for the repository; enforced on touched files                               |
-| `max-lines-per-function` | warn for the repository; enforced on touched files; in `ts`                      |
-| `naming-convention`      | warn for the repository; enforced on touched files; in `ts`                      |
-| `no-comments`            | warn for the repository; enforced on touched files                               |
-| `no-io-outside-op`       | warn for the repository; enforced on touched files; in `src`, `tool-package-src` |
-| `suggest-extract`        | warn for the repository; enforced on touched files                               |
+| Rule                     | Reason                                                                                    |
+| ------------------------ | ----------------------------------------------------------------------------------------- |
+| `kernel-boundary`        | warn for the repository; enforced on touched files                                        |
+| `local/no-reflect-get`   | warn for the repository; enforced on touched files; in `tool-package-src`, `tool-scripts` |
+| `max-lines-per-function` | warn for the repository; enforced on touched files; in `ts`                               |
+| `naming-convention`      | warn for the repository; enforced on touched files; in `ts`                               |
+| `no-comments`            | warn for the repository; enforced on touched files                                        |
+| `no-io-outside-op`       | warn for the repository; enforced on touched files; in `src`, `tool-package-src`          |
+| `suggest-extract`        | warn for the repository; enforced on touched files                                        |
 
 ## airlock-at-edges
 
