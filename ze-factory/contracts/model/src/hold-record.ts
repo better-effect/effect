@@ -1,6 +1,6 @@
 import { isoOf } from './model.ts';
 import type { RunRecord } from './model.ts';
-import { withoutSplitGitHubTokens, withoutTokens } from './token-text.ts';
+import { withoutTokens } from './token-text.ts';
 
 export const RUNNER_HOLD_CAUSES = Object.freeze([
   'tracker-down',
@@ -84,7 +84,7 @@ function withoutControls(text: string, kept: string): string {
 
 function printable(text: string): string {
   const maskedWithLinesAndColourCodes = withoutTokens(
-    withoutControls(withoutSplitGitHubTokens(text, '[token]'), '\t\n\r\u001b'),
+    withoutControls(text, '\t\n\r\u001b'),
     '[token]',
   );
   return withoutTokens(withoutControls(maskedWithLinesAndColourCodes, ''), '[token]');
