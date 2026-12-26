@@ -231,4 +231,21 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
       recommendedOptionsOf('@typescript-eslint/consistent-type-imports'),
     );
   });
+
+  it('[GBD-19] no preset, a root warning, and an error on touched files', () => {
+    expect(rowOf('no-generic-airlock')?.presets).toStrictEqual([]);
+    const options = [
+      { airlockDirs: scopeRef('tools-border'), airlockModules: scopeRef('airlock-modules') },
+    ];
+    expect(settingsOfID('no-generic-airlock')).toStrictEqual([
+      { gate: 'changed', level: 'error' },
+      {
+        gate: 'root',
+        level: 'warn',
+        reason: 'warn for the repository; enforced on touched files',
+        options,
+      },
+      { gate: 'changed', level: 'error', options },
+    ]);
+  });
 });

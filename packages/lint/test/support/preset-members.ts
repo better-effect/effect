@@ -132,6 +132,7 @@ export const INTERNAL_EXTRA: readonly string[] = [
   'no-weakmap-side-table',
   'no-io-outside-op',
   'no-repo-paths',
+  'no-generic-airlock',
 ];
 
 export const TYPES_ROWS: readonly string[] = [

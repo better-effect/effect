@@ -355,4 +355,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       "make `{{fn}}` an op: `op('<name>')(async ({ signal }) => { … {{call}} … })`, and start it with `run(<op>)` at the edge (`runMain` at program start)",
     ],
   },
+  'no-generic-airlock': {
+    genericAirlock: [
+      'The exported function `{{fn}}` runs its parameter `{{callback}}` through an airlock, so the library call stays in the caller and the border checks nothing',
+      'wrap the library call itself in the airlock; use `settleSync` / `settle` in a caller that must run any callback',
+    ],
+  },
 };

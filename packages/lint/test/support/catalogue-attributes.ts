@@ -244,6 +244,16 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     presets: [],
     goal: 'A function that does I/O is an op, started by `run` (DL-484)',
   },
+  'no-generic-airlock': {
+    kind: 'enforce',
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: [],
+    goal: 'An airlock wraps one named library call, not any callback of its caller',
+  },
 };
 
 export const CK05_IDS: readonly string[] = [
