@@ -227,7 +227,7 @@ export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         autoConstruct: [
           'This Option constructor has a direct representation',
-          "Write `T` for `some` and `undefined` for `none` in a plain representation; use `{ kind: 'some', value: T }` and `{ kind: 'none' }` for a tagged representation; see `#rule-migrate-option`",
+          "Write `T` for `some` and `undefined` for `none` in a plain representation; use `{ kind: 'some' as const, value: T }` and `{ kind: 'none' as const }` for a tagged representation; see `#rule-migrate-option`",
         ],
         autoTest: [
           'This Option test has a direct representation',
@@ -251,7 +251,7 @@ export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         fallbackShape: [
           'This Option use has a shape without a safe automatic rewrite',
-          'Rewrite `Option.match(subject, handlers)` by hand; see `#rule-migrate-option`',
+          'Rewrite each reported use of `Option`, `some`, `none`, `isSome`, `isNone`, `match`, `getOrElse`, `fromNullishOr`, `fromUndefinedOr`, `fromNullOr`, `getOrUndefined` and `getOrNull` by hand; see `#rule-migrate-option`',
         ],
         fallbackRepresentation: [
           'The type does not establish which Option representation is safe',

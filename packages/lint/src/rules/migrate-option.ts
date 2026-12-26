@@ -42,6 +42,18 @@ type OptionMember = ValueMember | BridgeMember | ExtractMember | 'match' | 'getO
 
 const COMPARISONS: ReadonlySet<string> = new Set(['===', '!==', '==', '!=']);
 const LOGICAL: ReadonlySet<string> = new Set(['&&', '||']);
+const NEVER_OPTION: ReadonlySet<string> = new Set([
+  'ArrayExpression',
+  'ArrowFunctionExpression',
+  'BinaryExpression',
+  'ClassExpression',
+  'FunctionExpression',
+  'Literal',
+  'ObjectExpression',
+  'TemplateLiteral',
+  'UnaryExpression',
+  'UpdateExpression',
+]);
 
 function isValueMember(member: string): member is ValueMember {
   return member === 'some' || member === 'none' || member === 'isSome' || member === 'isNone';
@@ -106,6 +118,7 @@ function typedOptionOperand(
   node: NodeRecord,
 ): NodeRecord | undefined {
   return truthinessOperands(node).find((candidate) => {
+    if (NEVER_OPTION.has(String(candidate['type']))) return false;
     const type = typeOfNode(scan, candidate);
     return type !== undefined && isOptionLike(checker, type);
   });
