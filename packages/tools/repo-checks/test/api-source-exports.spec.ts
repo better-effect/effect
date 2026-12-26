@@ -8,6 +8,9 @@ const SPEC_TEXT = readFileSync(path.join(SCAN_ROOT, 'docs/specs/api-spec-all.md'
 const RESULT_DROPPED = /(?:asResult|settle)`? (?:is|was) dropped/u;
 const TRANSIENT_DROPPED =
   /`isTransient`(?: and its parameter type `MaybeTagged`)? (?:(?:was|were) )?(?:dropped|no longer exists)/u;
+const CORE_SOURCE = 'docs/specs/api-sources/core.d.ts';
+const AIRLOCK_ENDING = /\bQ-API-core-13\b/u;
+const AIRLOCK_ROW = '| Q-API-core-13 ';
 
 function declaredNames(statement: ts.Statement): readonly string[] {
   if (ts.isFunctionDeclaration(statement)) {
@@ -27,6 +30,15 @@ function documented(file: string, name: string): string {
 
 function staleLines(dropped: RegExp, decision: string): readonly string[] {
   return SPEC_TEXT.split('\n').filter((line) => dropped.test(line) && !line.includes(decision));
+}
+
+function airlockReturns(): readonly string[] {
+  const source = parsed(CORE_SOURCE);
+  return source.statements.flatMap((statement) =>
+    ts.isFunctionDeclaration(statement) && statement.name?.text === 'airlock'
+      ? [statement.type?.getText(source) ?? '']
+      : [],
+  );
 }
 
 describe('the API specs list the shipped exports of the decision', () => {
@@ -71,5 +83,23 @@ describe('the API specs list the shipped exports of the decision', () => {
 
   it('[ASE-07] a line on the dropped SQL isTransient names the one of core @DL-169', () => {
     expect(staleLines(TRANSIENT_DROPPED, 'DL-169')).toStrictEqual([]);
+  });
+
+  it('[ASE-08] each line on the airlock ending names its decision, also the row of the question @DL-201', () => {
+    const rows = SPEC_TEXT.split('\n').filter((line) => line.startsWith(AIRLOCK_ROW));
+    expect(rows).toHaveLength(1);
+    expect(staleLines(AIRLOCK_ENDING, 'DL-201')).toStrictEqual([]);
+  });
+
+  it('[ASE-09] each airlock overload keeps every classified failure in its failure type @DL-201', () => {
+    expect(airlockReturns()).toStrictEqual(['Airlock<C>', 'Airlock<C>', 'Airlock<C>']);
+  });
+
+  it('[ASE-10] core states the typed ending of an airlock and its decision @DL-201', () => {
+    const { text } = parsed(CORE_SOURCE);
+    const named = text.split('\n').filter((line) => AIRLOCK_ENDING.test(line));
+    expect(named.map((line) => line.includes('DL-201'))).toStrictEqual([true]);
+    expect(named.filter((line) => line.includes('(open)'))).toStrictEqual([]);
+    expect(text).toContain('(`err(last)`)');
   });
 });
