@@ -54,18 +54,11 @@ export interface Fail {
   readonly name: 'Fail';
 }
 
-export const seen: unknown[] = [];
-
 export function patient(target: Op<string, Fail>) {
   return retry(target, {
     times: 2,
     policy: (info) =>
       'value' in info && info.value !== undefined ? info.value.length : info.attempt * 100,
-    onAttempt: (info) => {
-      if ('error' in info) {
-        seen.push(info.error);
-      }
-    },
   });
 }
 `;
