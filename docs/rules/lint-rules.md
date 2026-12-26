@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 191 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 192 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -1424,6 +1424,15 @@ Severity: error. Autofix: none. Presets: strict-type-checked. A configured third
 
 - A type parameter is used only once, so it links nothing
   - Fix: Replace the type parameter with its constraint, as in `unknown`
+
+## no-unreachable-rethrow
+
+Severity: error. Autofix: editor suggestion. Presets: none.
+
+- `unreachable(...)` runs here for a result of kind {{kinds}}, so the real cause is replaced by an `UnreachableError`
+  - Fix: call `panic(causeOf({{result}}))` to throw the original value
+- The call throws an `UnreachableError` in place of the cause of the result
+  - Fix: replace it with `panic(causeOf({{result}}))`
 
 ## no-unsafe-argument
 

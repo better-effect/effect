@@ -93,6 +93,7 @@ export type RuleName =
   | 'no-unlisted-secret'
   | 'no-undeclared-use'
   | 'no-unmapped-failure'
+  | 'no-unreachable-rethrow'
   | 'no-untyped-failure'
   | 'no-unused-deps'
   | 'no-use-in-stream-callback'
