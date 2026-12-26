@@ -11,14 +11,16 @@ import {
   SRC,
   STRICT_BOOLEAN_SCOPE,
   STRICT_EQUAL_SPECS,
+  TEST,
   TOOL_SCRIPTS,
   TOOLS,
   TS,
 } from './scope-names.ts';
 import type { Scope } from './scope-names.ts';
 import { PRESET_ROWS } from './borrowed-presets.ts';
-import { CHANGED_ON, on, rootOff, rowBuilders } from '@better-effect/tools-lint-config';
+import { CHANGED_ON, ROOT_WARN, on, rootOff, rowBuilders } from '@better-effect/tools-lint-config';
 import type { BorrowedRow, RowBuilders } from '@better-effect/tools-lint-config';
+import { WARN_REASON } from './rule-settings.ts';
 import { testOff } from './settings.ts';
 
 const ESLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
@@ -238,6 +240,14 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       id: 'local/exact-message-assertion',
       host: OXLINT,
       internal: [{ ...CHANGED_ON, files: SPEC_FILES }],
+    },
+    {
+      id: 'local/short-suite-title',
+      host: OXLINT,
+      internal: [
+        { ...ROOT_WARN, files: TEST, reason: WARN_REASON },
+        { ...CHANGED_ON, files: TEST },
+      ],
     },
     { id: 'unicorn/no-array-sort', host: ESLINT, internal: [on(TS, [IN_PLACE_OPTIONS])] },
     { id: 'unicorn/no-array-reverse', host: ESLINT, internal: [on(TS, [IN_PLACE_OPTIONS])] },
