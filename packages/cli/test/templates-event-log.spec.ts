@@ -17,6 +17,11 @@ const EVENT_LOG_ID = 'src/migrated/event-log.ts';
 const FAILURES_ID = 'airlocks/sql-failures.ts';
 const IMPORT =
   "import { eventLog } from './migrated/event-log.ts';\nexport const makeLog = eventLog;\n";
+const expectedEventLogFile = (status: 'written' | 'present') => ({
+  module: EVENT_LOG_ID,
+  path: EVENT_LOG_ID,
+  status,
+});
 
 afterAll(cleanupProjects);
 
@@ -39,18 +44,12 @@ async function probe(dir: string, body: string): Promise<ReturnType<typeof spawn
 describe('cli/templates-event-log', () => {
   it('[EVL-01] src/migrated/event-log.ts and sql-failures are written in registry order, with nothing else', async () => {
     const { result } = await generated();
-    expect(result).toStrictEqual([
-      written(FAILURES_ID),
-      { module: EVENT_LOG_ID, path: EVENT_LOG_ID, status: 'written' },
-    ]);
+    expect(result).toStrictEqual([written(FAILURES_ID), expectedEventLogFile('written')]);
   });
 
   it('[EVL-02] an existing src/migrated/event-log.ts stays unchanged', async () => {
     const { dir, result } = await generated({ [EVENT_LOG_ID]: 'mine\n' });
-    expect(result).toStrictEqual([
-      written(FAILURES_ID),
-      { module: EVENT_LOG_ID, path: EVENT_LOG_ID, status: 'present' },
-    ]);
+    expect(result).toStrictEqual([written(FAILURES_ID), expectedEventLogFile('present')]);
     expect(await readFileText(dir, EVENT_LOG_ID)).toBe('mine\n');
   });
 
