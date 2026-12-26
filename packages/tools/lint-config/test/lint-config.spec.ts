@@ -108,6 +108,35 @@ describe('[lint-config] the repository lint config builder', () => {
     expect(text.endsWith('}\n')).toBe(true);
   });
 
+  it('[LCP-15] the oxlint config lists the plugin rules first and sorted by id over all top-level blocks, and keeps the order of the other rules', () => {
+    const text = renderOxlintrc(
+      [
+        { rules: { '@better-effect/b': 'error', 'no-var': 'error', '@better-effect/a': 'warn' } },
+        {
+          files: ['**/*.ts'],
+          rules: { '@better-effect/aa': 'error', 'no-eval': 'warn', '@better-effect/b': 'off' },
+        },
+        {
+          files: ['**/test/**'],
+          rules: {
+            '@better-effect-x/a': 'off',
+            '@better-effect/d': 'off',
+            '@better-effect/c': 'off',
+          },
+        },
+      ],
+      STATICS,
+      ['**/*.ts'],
+    );
+    const rules =
+      '{"@better-effect/a":"warn","@better-effect/aa":"error","@better-effect/b":"off","no-var":"error","no-eval":"warn"}';
+    const override =
+      '{"@better-effect/c":"off","@better-effect/d":"off","@better-effect-x/a":"off"}';
+    const compact = JSON.stringify(JSON.parse(text));
+    expect(compact).toContain(`"rules":${rules},"overrides"`);
+    expect(compact).toContain(`"rules":${override}}]`);
+  });
+
   it('[LCP-04] the command takes the root, the config module and the output file, and nothing else', () => {
     expect(argsOf(['--root', '.', '--config', 'c.ts', '--out', 'o.json'])).toStrictEqual({
       root: '.',

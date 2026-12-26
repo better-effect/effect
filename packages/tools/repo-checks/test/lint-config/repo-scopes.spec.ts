@@ -52,6 +52,21 @@ describe('[lint-config] the repository lint config joins the rows with the repos
     }
   });
 
+  it('[CDR-22] the generated oxlint config lists the plugin rules sorted by id, in rules and in each override', () => {
+    const generated: unknown = JSON.parse(renderOxlintrc());
+    const config = isRecord(generated) ? generated : {};
+    const overrides: readonly unknown[] = Array.isArray(config['overrides'])
+      ? config['overrides']
+      : [];
+    const lists = [config, ...overrides].map((entry) =>
+      isRecord(entry) && isRecord(entry['rules'])
+        ? Object.keys(entry['rules']).filter((id) => id.startsWith('@better-effect/'))
+        : [],
+    );
+    expect(lists[0]?.length).toBeGreaterThan(0);
+    expect(lists).toStrictEqual(lists.map((ids) => [...ids].toSorted()));
+  });
+
   it('[LC-07] the generated oxlint config gives no-comments the public exports of the repository, once', () => {
     const generated: unknown = JSON.parse(renderOxlintrc());
     const rules: unknown = Reflect.get(Object(generated), 'rules');
