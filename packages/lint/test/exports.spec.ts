@@ -119,6 +119,7 @@ const REGISTERED: Readonly<Record<string, true>> = {
   'no-mixed-rate-limiters': true,
   'no-nested-run': true,
   'no-nonexhaustive-switch': true,
+  'no-ok-flag-union': true,
   'no-orphan-promise': true,
   'no-pipe-chains': true,
   'no-platform-duplicate': true,

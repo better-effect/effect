@@ -355,4 +355,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       "make `{{fn}}` an op: `op('<name>')(async ({ signal }) => { … {{call}} … })`, and start it with `run(<op>)` at the edge (`runMain` at program start)",
     ],
   },
+  'no-ok-flag-union': {
+    okFlagUnion: [
+      'The type `{{name}}` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`',
+      'use `Result` from `@better-effect/core`',
+    ],
+  },
 };

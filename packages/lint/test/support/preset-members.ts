@@ -131,6 +131,7 @@ export const INTERNAL_EXTRA: readonly string[] = [
   'no-magic-option-values',
   'no-weakmap-side-table',
   'no-io-outside-op',
+  'no-ok-flag-union',
   'no-repo-paths',
 ];
 
