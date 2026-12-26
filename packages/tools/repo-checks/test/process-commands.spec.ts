@@ -95,4 +95,19 @@ describe('the commands in the process files', () => {
     });
     expect(problems).toStrictEqual([]);
   });
+
+  it('[PCMD-06] a check of an output needs no write argument of its target, and a command with neither mode still names it', () => {
+    const places: CommandPlaces = {
+      ...PLACES,
+      commands: [{ script: SCRIPT, args: ['--write', 'docs'] }],
+    };
+    const found = (text: string): readonly string[] => commandProblems(DOC, text, places);
+    expect(found(`\`node ${SCRIPT} --check docs\``)).toStrictEqual([]);
+    expect(found(`\`node ${SCRIPT} docs\``)).toStrictEqual([
+      `${DOC}:1: the target of ${SCRIPT} also passes: --write`,
+    ]);
+    expect(found(`\`node ${SCRIPT} --check\``)).toStrictEqual([
+      `${DOC}:1: the target of ${SCRIPT} also passes: docs`,
+    ]);
+  });
 });

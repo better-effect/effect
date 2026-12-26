@@ -3,6 +3,9 @@ export interface ToolCommand {
   readonly args: readonly string[];
 }
 
+const CHECK_MODE = '--check';
+const WRITE_MODE = '--write';
+
 export interface CommandPlaces {
   readonly targets: ReadonlyMap<string, readonly string[]>;
   readonly commands: readonly ToolCommand[];
@@ -37,12 +40,17 @@ function targetProblems(command: string, places: CommandPlaces): readonly string
     .map(([name, entry]) => `the project ${name} has no target ${entry}`);
 }
 
+function neededArgs(args: readonly string[], given: readonly string[]): readonly string[] {
+  const checks = given.includes(CHECK_MODE);
+  return args.filter((arg) => !given.includes(arg) && !(checks && arg === WRITE_MODE));
+}
+
 function scriptProblems(command: string, places: CommandPlaces): readonly string[] {
   const found = toolCommandOf(command);
   if (found === undefined) return [];
   if (!places.scriptExists(found.script)) return [`the script ${found.script} does not exist`];
   const same = places.commands.filter(({ script }) => script === found.script);
-  const lacking = same.map(({ args }) => args.filter((arg) => !found.args.includes(arg)));
+  const lacking = same.map(({ args }) => neededArgs(args, found.args));
   const [least = []] = lacking.toSorted((left, right) => left.length - right.length);
   return least.length === 0
     ? []
