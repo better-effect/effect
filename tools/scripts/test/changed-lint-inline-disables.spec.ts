@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
+import { isArray, isRecord, propertyOf } from '@better-effect/kernel/guards';
 import local from '../../lint-local/local.plugin.ts';
 import { changedBlocks, changedSet } from '../changed-lint-rules.ts';
 import { writeTree } from '@better-effect/tools-test-support/isolated-git';
@@ -93,8 +94,8 @@ function fileOf(kind: string, name: string): string {
 
 async function linter(earlier: readonly Linter.Config[]): Promise<ESLint> {
   const lintEntry: unknown = await import(pathToFileURL(LINT_ENTRY).href);
-  const ours: unknown = Reflect.get(Object(lintEntry), 'default');
-  if (!isPlugin(ours) || !isPlugin(local)) return fail('the rule plugins did not load');
+  const ours = propertyOf(lintEntry, 'default', isPlugin);
+  if (ours === undefined || !isPlugin(local)) return fail('the rule plugins did not load');
   const set = changedSet({ ours, local, blocks: await changedBlocks([]) });
   return new ESLint({
     cwd: FOLDER,
@@ -216,10 +217,10 @@ describe('[changed-lint-inline-disables][DL-321] a disable works on one line wit
       expect(linesOf(await reportsOn(file), TAG_RULE)).toStrictEqual([2, 3]);
       const eslint = await linter([]);
       const config: unknown = await eslint.calculateConfigForFile(path.join(FOLDER, file));
-      const rules: unknown = Reflect.get(Object(config), 'rules');
+      const rules = propertyOf(config, 'rules', isRecord) ?? {};
       const levels = ROOT_OFF_RULES.map((name) => {
-        const entry: unknown = Reflect.get(Object(rules), `@better-effect/${name}`);
-        const level: unknown = Array.isArray(entry) ? Reflect.get(entry, 0) : entry;
+        const entry: unknown = rules[`@better-effect/${name}`];
+        const level: unknown = isArray(entry) ? entry[0] : entry;
         return [name, level];
       });
       expect(levels).toStrictEqual(ROOT_OFF_RULES.map((name) => [name, 2]));
