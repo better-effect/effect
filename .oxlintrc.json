@@ -118,9 +118,11 @@
             "DEFAULT_SIGNAL"
           ],
           "packages/kernel/src/fake-clock.ts": [
+            "DEFAULT_FAKE_CLOCK_SLEEP",
             "DEFAULT_FAKE_CLOCK_START",
             "FakeClock",
             "FakeClockOptions",
+            "INVALID_FAKE_CLOCK_SLEEP_MESSAGE",
             "fakeClock"
           ],
           "packages/kernel/src/internal/abandon.ts": ["Abandonable", "startAbandonable"],
@@ -140,6 +142,7 @@
             "monotonicNow",
             "resolveContext"
           ],
+          "packages/kernel/src/internal/describe-received.ts": ["describeReceived"],
           "packages/kernel/src/internal/ending.ts": [
             "ENDING_SINK",
             "EndingContext",
