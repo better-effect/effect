@@ -175,7 +175,7 @@ describe('log: unit tests generated from this BDD description: Given a log on a 
       JSON.stringify(JSON.stringify({ password: 'n'.repeat(12) })),
       `x-api-key: ${'o'.repeat(12)}`,
       `run with DB_PASSWORD=ab@${'p'.repeat(12)} set`,
-      JSON.stringify({ GH_TOKEN: 'before"after', issue: 7 }),
+      String.raw`{"GH_TOKEN":"before\"after","issue":7}`,
     ];
     log.event({ event: 'failed', detail: { why: secrets } });
     log.say(`pushed with ${github}`);

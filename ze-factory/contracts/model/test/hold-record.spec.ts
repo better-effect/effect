@@ -240,7 +240,7 @@ describe('hold record: unit tests generated from this BDD description: Given hol
     expect(boundedEvidence(text)).toBe(
       'key [token] and Bearer [token] for https://x:[token]@github.com/o/r with [token] {"GH_TOKEN":"[token]"}',
     );
-    expect(boundedEvidence(JSON.stringify({ GH_TOKEN: 'before"after', issue: 7 }))).toBe(
+    expect(boundedEvidence(String.raw`{"GH_TOKEN":"before\"after","issue":7}`)).toBe(
       '{"GH_TOKEN":"[token]","issue":7}',
     );
   });
