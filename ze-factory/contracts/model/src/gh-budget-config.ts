@@ -8,6 +8,7 @@ export interface GhBudgetConfig {
   readonly createsPerHour: number;
   readonly claimPercent: number;
   readonly firstPercent: number;
+  readonly claimCreates: number;
   readonly batchMs: number;
   readonly beatGridMs: number;
 }
@@ -24,6 +25,7 @@ export const DEFAULT_GH_BUDGET: GhBudgetConfig = Object.freeze({
   createsPerHour: 400,
   claimPercent: 10,
   firstPercent: 4,
+  claimCreates: 0,
   batchMs: 500,
   beatGridMs: 30_000,
 });
