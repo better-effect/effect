@@ -36,18 +36,18 @@ function messageIds(moduleName: string, body: string): readonly unknown[] {
 
 describe('kernel-boundary with no-catch-all-in-op through a core namespace', () => {
   it('[KCN-01] [regression] a catch clause in a core.op body is left to no-catch-all-in-op', () => {
-    expect(messageIds('@better-effect/core', CATCH_CLAUSE)).toEqual(['catchAllToFailure']);
+    expect(messageIds('@better-effect/core', CATCH_CLAUSE)).toStrictEqual(['catchAllToFailure']);
   });
 
   it('[KCN-02] [regression] a catch call in a core.op body is left to no-catch-all-in-op', () => {
-    expect(messageIds('@better-effect/core', CATCH_CALL)).toEqual(['catchAllToFailure']);
+    expect(messageIds('@better-effect/core', CATCH_CALL)).toStrictEqual(['catchAllToFailure']);
   });
 
   it('[KCN-03] [regression] a catch clause in a foreign core.op body is a raw catch', () => {
-    expect(messageIds('./other', CATCH_CLAUSE)).toEqual(['rawCatch']);
+    expect(messageIds('./other', CATCH_CLAUSE)).toStrictEqual(['rawCatch']);
   });
 
   it('[KCN-04] [regression] a catch call in a foreign core.op body is a promise catch', () => {
-    expect(messageIds('./other', CATCH_CALL)).toEqual(['promiseCatch']);
+    expect(messageIds('./other', CATCH_CALL)).toStrictEqual(['promiseCatch']);
   });
 });

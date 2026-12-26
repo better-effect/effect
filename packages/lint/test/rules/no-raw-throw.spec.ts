@@ -167,7 +167,7 @@ describe('no-raw-throw with the other throw rules', () => {
       TYPESCRIPT,
     );
 
-    expect(messages.map((message) => message.messageId)).toEqual(['throwInOp']);
+    expect(messages.map((message) => message.messageId)).toStrictEqual(['throwInOp']);
   });
 
   it('[NRT-14] [regression] a throw in a foreign core.op body gets one message, from no-raw-throw', () => {
@@ -178,6 +178,6 @@ describe('no-raw-throw with the other throw rules', () => {
       TYPESCRIPT,
     );
 
-    expect(messages.map((message) => message.messageId)).toEqual(['rawThrow']);
+    expect(messages.map((message) => message.messageId)).toStrictEqual(['rawThrow']);
   });
 });
