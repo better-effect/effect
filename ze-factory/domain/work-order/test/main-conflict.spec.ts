@@ -93,10 +93,10 @@ describe('conflict with main in the order: unit tests generated from this BDD de
     expect(text).toContain('- 2 more files, with no copy here.');
   });
 
-  it('[MCF-05] the order of red says that no gate checks the merge, the order of green says that the push is refused, and neither tells the session to merge (valid)', () => {
+  it('[MCF-05] the orders of red and of green say that the push is refused, and neither tells the session to merge (valid)', () => {
     const red = renderOrder(orderOf('red', ['a.ts', 'b.ts']));
     expect(red).toContain('5 commits behind origin/main, and a merge conflicts in: a.ts, b.ts.');
-    expect(red).toContain('No gate of red checks this merge');
+    expect(red).toContain('The gate main-merge refuses the push while the conflict is there');
     expect(red).not.toContain('this is no sign of a conflict');
     const green = renderOrder(orderOf('green', ['a.ts']));
     expect(green).toContain('The gate main-merge refuses the push while the conflict is there');

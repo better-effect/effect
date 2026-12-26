@@ -137,9 +137,11 @@ export function refreshMainConflicts(
   });
 }
 
+const MAIN_MERGE_TEXT =
+  'The gate main-merge refuses the push while the conflict is there: clear it first.';
 const GATE_TEXT: Readonly<Partial<Record<WorkOrder['state'], string>>> = Object.freeze({
-  red: 'No gate of red checks this merge, so the conflict does not stop your hand-off.',
-  green: 'The gate main-merge refuses the push while the conflict is there: clear it first.',
+  red: MAIN_MERGE_TEXT,
+  green: MAIN_MERGE_TEXT,
 });
 
 export function mainConflictLines(
