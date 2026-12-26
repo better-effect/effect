@@ -22,6 +22,7 @@ export type {
 export { modelOfMessage } from './commit-model.ts';
 export { INDEPENDENCE_LEVELS, isIndependence } from './independence.ts';
 export {
+  AGENT_ERROR,
   BLOCKED_DIALOG_RUNNING,
   DIRECTOR_SIDE_CAUSES,
   DIRECTOR_SIDE_PREFIXES,
@@ -114,6 +115,7 @@ export {
   infraWhyOf,
   isHostFault,
   isInfraCause,
+  isLimitCause,
   isLockFault,
 } from './host-fault.ts';
 export { DEFAULT_START_CHECKS } from './start-checks-config.ts';
@@ -141,6 +143,17 @@ export type {
 } from './session-check.ts';
 export { DEFAULT_FLOW } from './flow-config.ts';
 export type { FlowConfig } from './flow-config.ts';
+export { DEFAULT_GAUGES, DEFAULT_OTEL, tracesURLOf } from './otel-config.ts';
+export type { GaugesConfig, OtelConfig } from './otel-config.ts';
+export {
+  attributesOfSpan,
+  gateOfLabel,
+  OUTCOME_COLUMNS,
+  programOfLabel,
+  stepNameOf,
+  wordOr,
+} from './span-attributes.ts';
+export type { RawAttributes, SpanAttributes, SpanValue } from './span-attributes.ts';
 export { DEFAULT_CHANGE_FEED } from './change-feed-config.ts';
 export type { ChangeFeedConfig } from './change-feed-config.ts';
 export { DEFAULT_STALL, DEFAULT_UNBLOCK } from './stall-config.ts';
@@ -153,7 +166,13 @@ export { CREATES_MIN, DEFAULT_GH_BUDGET } from './gh-budget-config.ts';
 export type { GhBudgetConfig } from './gh-budget-config.ts';
 export { DEFAULT_PROFILES, PROFILES_FOLDER, profileFolderOf } from './profiles-config.ts';
 export type { ProfilesConfig } from './profiles-config.ts';
-export type { ActsFor, GithubAppConfig, GithubConfig } from './github-config.ts';
+export type {
+  ActsFor,
+  GithubAppConfig,
+  GithubConfig,
+  ItemReads,
+  QuestionScan,
+} from './github-config.ts';
 export { DEFAULT_EARLY_GATES } from './early-gates-config.ts';
 export type { EarlyGatesConfig } from './early-gates-config.ts';
 export { gateLanesProblem } from './gate-lanes-config.ts';
@@ -161,6 +180,8 @@ export type { GateLanesConfig } from './gate-lanes-config.ts';
 export { DEFAULT_GATE_JUDGE } from './gate-judge-config.ts';
 export { DEFAULT_LINT_PARTS } from './lint-parts-config.ts';
 export type { LintPartsConfig } from './lint-parts-config.ts';
+export { commitAllowOf, isAllowablePath } from './commit-allow-config.ts';
+export type { CommitAllowEntry } from './commit-allow-config.ts';
 export type { GateJudgeConfig } from './gate-judge-config.ts';
 export { DEFAULT_WARM_START } from './warm-start-config.ts';
 export type { WarmStartConfig } from './warm-start-config.ts';
@@ -217,6 +238,7 @@ export {
   probeStarted,
   runnerHeld,
   sameHold,
+  sessionErrored,
   slotParked,
   startedHold,
   vendorHeld,
@@ -487,8 +509,8 @@ export {
   text,
   whole,
 } from './schema-kit.ts';
-export { opMeter, timedBy } from './op-times.ts';
-export type { OpMeter } from './op-times.ts';
+export { insideBy, opMeter, opTimesOf, STEP_SPANS_MAX, timedBy } from './op-times.ts';
+export type { OpMeter, OpTimes, TimedSpan } from './op-times.ts';
 export { attemptGit, serialLock } from './serial-lock.ts';
 export type { Attempt, SerialLock } from './serial-lock.ts';
 export { sameSha } from './sha.ts';

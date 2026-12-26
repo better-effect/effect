@@ -26,4 +26,5 @@ export interface TrackerBudget {
   readonly level?: BudgetLevel;
   readonly graphqlRemaining?: number;
   readonly graphqlResetAt?: number;
+  readonly writesShutMs?: number;
 }

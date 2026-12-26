@@ -9,6 +9,7 @@ const NOT_QUEUED: readonly string[] = [
   'remote-moved',
   'red-scope',
   'main-merge',
+  'closed-folders',
   'frozen-paths',
 ];
 const LIGHT: readonly string[] = [
