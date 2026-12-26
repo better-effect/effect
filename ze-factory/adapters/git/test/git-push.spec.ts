@@ -104,6 +104,11 @@ describe('git push by sha: unit tests generated from this BDD description: Given
       expect((await run(world.port().pushSha({ sha, branch: proof }))).kind).toBe('ok');
       expect(sh(lab, world.remote, 'rev-parse', `refs/heads/${proof}`)).toBe(sha);
       expect(sh(lab, world.main, 'for-each-ref', 'refs/remotes/origin/zf-plan')).toBe('');
+      const refs = await run(world.port().remoteRefs('refs/heads/zf-plan/issue-7/*'));
+      expect(refs).toMatchObject({ value: [`refs/heads/${proof}`] });
+      expect((await run(world.port().fetch(proof))).kind).toBe('ok');
+      const read = await run(world.port().revParse(`origin/${proof}`, world.main));
+      expect(read).toMatchObject({ value: sha });
       const near = ['zf-tests/ze/worker/2/issue-7', 'zf-tests/ze/../one/2/issue-7'];
       for (const bad of [
         'zf-gates/issue-7',

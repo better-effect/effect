@@ -19,7 +19,7 @@ const ACCEPTED = '2026-12-03T10:00:00Z dispute-accepted issue https://x/1 DISPUT
 const VERDICT = '2026-12-04T10:00:00Z verdict-changes-requested pull https://x/2 VERDICT: x';
 const UNREAD = 'RED scope (DL-423): the approved red-files list was not read: ';
 const OUTSIDE = 'RED scope (Q42, Q43): files outside RED scope since abc:';
-const HINT = 'A stub belongs in tools/scripts/*.ts';
+const HINT = 'A stub belongs in src/scripts/*.ts';
 
 function repair(how: 'pass' | 'fail', patch: Setup = {}): Setup {
   return {
