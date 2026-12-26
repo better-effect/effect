@@ -47,6 +47,7 @@ export interface CodemodResult {
   readonly residual: readonly SiteDraft[];
   readonly applied?: readonly SiteDraft[];
   readonly idempotentMarks?: readonly IdempotentMark[];
+  readonly idempotentCallsBefore?: ReadonlyMap<string, number>;
   readonly maxPassesReached: boolean;
   readonly errors: readonly CodemodWriteError[];
   readonly formatter?: FormatterName;

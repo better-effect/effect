@@ -1,4 +1,5 @@
 import { settleSync } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import { parser } from 'typescript-eslint';
 import { isArray, isRecordOrArray } from '@better-effect/kernel/guards';
 
@@ -143,3 +144,10 @@ export function retryCalls(text: string): readonly RetryCall[] {
   collectRetries(programOf(text), text, found);
   return found;
 }
+
+export interface AddedCall extends IdempotentCall {
+  readonly oldRetry: string;
+}
+
+export const addedIdempotentCalls: (before: string, after: string) => readonly AddedCall[] =
+  notImplemented;
