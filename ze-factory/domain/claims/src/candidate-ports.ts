@@ -19,6 +19,7 @@ import type { DecideGapMemory } from './decide-gap.ts';
 import type { OwnerWaitsMemory } from './owner-waits.ts';
 import type { SlotPass } from './slot-pass.ts';
 import type { OwedNote } from './escalation.ts';
+import type { Peers } from './claim-share.ts';
 
 export type { BoardRead, BoardSource } from '@better-effect/zf-ports';
 
@@ -60,6 +61,7 @@ export interface CandidateMemory {
   readonly stall: StallMemory;
   readonly ownerWaits: OwnerWaitsMemory;
   readonly prLines: PrLinesMemory;
+  readonly peers: Peers;
 }
 
 export interface CandidatePorts extends PendingPorts {
@@ -82,6 +84,10 @@ export interface CandidatePorts extends PendingPorts {
   readonly findPull?: boolean;
   readonly warmWidth?: number;
   readonly stopOnLimit?: boolean;
+  readonly writeWidth?: number;
+  readonly laneWaitMs?: number;
+  readonly shareNewWork?: boolean;
+  readonly listSlots?: boolean;
   readonly mergeQueue?: Pick<MergeQueuePort, 'queueState'>;
   readonly queueWaitMs?: number;
   readonly startRefusal?: (state: string) => Op<string | undefined>;
@@ -114,5 +120,6 @@ export function createCandidateMemory(): CandidateMemory {
     stall: { idleSince: undefined, said: undefined },
     ownerWaits: { said: undefined },
     prLines: { at: undefined, pulls: undefined },
+    peers: new Map(),
   };
 }

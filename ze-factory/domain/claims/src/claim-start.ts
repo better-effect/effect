@@ -154,9 +154,12 @@ export function createClaimRef(
   ref: string,
   sha: string,
 ): Op<'created' | 'exists' | 'ambiguous' | { readonly limited: ClaimLimit | undefined }> {
+  const after = ports.createsAfter ?? 1;
   return op('claim-create-ref')(async (ctx) => {
     for (let attempt = 1; attempt <= ports.retry['ambiguous-write']; attempt += 1) {
-      const got = await ctx.use(tried(ports, () => ports.tracker.createRef(ref, sha, 1), false));
+      const got = await ctx.use(
+        tried(ports, () => ports.tracker.createRef(ref, sha, after), false),
+      );
       if (got.ok) return got.value;
       if (got.error.class !== 'ambiguous-write') return { limited: limitOf(got.error) };
       const refs = await ctx.use(tried(ports, () => ports.tracker.claimRefs()));

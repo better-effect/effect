@@ -4,7 +4,7 @@ import path from 'node:path';
 import { useIsolatedGit } from '@better-effect/tools-test-support/git-environment';
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
 import { main } from '../lint-api-gate.ts';
-import { removeFixtureRoots } from './support/lint-api-root.ts';
+import { removeFixtureRoots } from '@better-effect/tools-test-support/lint-api-root';
 import { CHECK_TIMEOUT_MS, INDEX_FILE, demoRoot } from './support/lint-api-mirrors-tag.ts';
 
 const BASE = ['--base', 'HEAD'];

@@ -9,6 +9,7 @@ import { deferred, early, flushAll, gate } from './support/async.ts';
 import { virtualClock } from './support/clock.ts';
 import type { VirtualClock } from './support/clock.ts';
 import { defectOf, failureOf, suppressedOf } from './support/outcomes.ts';
+import { tolerate } from './support/provisional-log.ts';
 import { failingRelease } from './support/resources.ts';
 import { ConfigInvalid, TlsUnavailable, invalidUrl } from './support/typed-failures.ts';
 import type { Url } from './support/typed-failures.ts';
@@ -130,14 +131,15 @@ describe('wire/typed-failures', () => {
     });
   });
 
-  it('[DL-32] a value from an attempt that read an unbuilt dep and arrives after the build closed is disposed', async () => {
+  it('[DL-32] [regression] a value from an attempt that read an unbuilt dep and arrives after the build closed is disposed', async () => {
     const log: string[] = [];
     const answer = deferred<Disposable>();
     const boom = new Error('boom');
     let calls = 0;
     const app = wire({
-      consumer: async ({ config: _config }: { readonly config: Url }) => {
+      consumer: async (deps: { readonly config: Url }) => {
         calls += 1;
+        await tolerate(() => deps.config);
         return answer.promise;
       },
       config: () => ({ url: 'https://x' }),
@@ -158,7 +160,7 @@ describe('wire/typed-failures', () => {
     expect(unhandled).toEqual([]);
   });
 
-  it('[DL-32] disposing an abandoned value from an attempt that read an unbuilt dep does not hold the outcome', async () => {
+  it('[DL-32] [regression] disposing an abandoned value from an attempt that read an unbuilt dep does not hold the outcome', async () => {
     const log: string[] = [];
     const arrival = gate();
     const disposal = gate();
@@ -173,8 +175,9 @@ describe('wire/typed-failures', () => {
     };
     const app = wire({
       failing: async () => arrival.promise.then((): never => assert.fail(lateBoom)),
-      consumer: async ({ config: _config }: { readonly config: Url }) => {
+      consumer: async (deps: { readonly config: Url }) => {
         calls += 1;
+        await tolerate(() => deps.config);
         return arrival.promise.then(() => abandoned);
       },
       config: () => ({ url: 'https://x' }),

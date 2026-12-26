@@ -167,7 +167,12 @@ function pullFiles(snapshot: ItemSnapshot): readonly InputFile[] {
     branch: pull.branch,
     headSha: pull.headSha,
   };
-  const checks = pull.checks.map((c) => ({ name: c.name, state: checkStateOf(c), link: c.link }));
+  const checks = pull.checks.map((c) => ({
+    name: c.name,
+    state: checkStateOf(c),
+    link: c.link,
+    runId: c.runId,
+  }));
   return [
     file(
       'pr.json',
