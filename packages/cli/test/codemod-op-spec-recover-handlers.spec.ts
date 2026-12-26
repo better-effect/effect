@@ -21,7 +21,7 @@ const tscPath = createRequire(import.meta.url).resolve('typescript/bin/tsc');
 
 const SOURCE = [
   "import { Effect } from 'effect';",
-  "import { recover } from '@better-effect/core';",
+  "import { op, recover } from '@better-effect/core';",
   "import type { Op } from '@better-effect/core';",
   '',
   'export class Boom {',
@@ -41,6 +41,7 @@ const SOURCE = [
   '}',
   'declare const fanOut: (e: string) => Op<number[], Boom | Missing | Late, { fan: { go: number } }>;',
   'declare const lookup: (k: string) => Op<number[], Gone, { store: { get: number } }>;',
+  'declare const onGone: (_: Gone) => Op<number, never, { c: number }>;',
   '',
   'export const onBoom = (_: Boom) =>',
   '  Effect.gen(function* () {',
@@ -69,11 +70,19 @@ const SOURCE = [
   '    return yield* recover(fanOut(e), { Missing: valueOnMissing });',
   '  });',
   '',
+  'export const guarded = Effect.gen(function* () {',
+  '  return yield* Effect.catchTag(',
+  "    op<{ errors: Gone; deps: { a: number } | { b: number } }>('inner')(async () => 1),",
+  "    'Gone',",
+  '    onGone,',
+  '  );',
+  '});',
+  '',
 ];
 
 const CHECK = [
   "import type { Deps, ErrorOf } from '@better-effect/core';",
-  "import type { Boom, Gone, Late, Missing, Other, rescued, route, single } from './a.ts';",
+  "import type { Boom, Gone, guarded, Late, Missing, Other, rescued, route, single } from './a.ts';",
   '',
   'type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;',
   'type Fan = { fan: { go: number } };',
@@ -81,6 +90,7 @@ const CHECK = [
   'type R = ReturnType<typeof route>;',
   'type S = ReturnType<typeof single>;',
   'type C = ReturnType<typeof rescued>;',
+  'type G = typeof guarded;',
   '',
   'export const routeErrors: Same<ErrorOf<R>, Late | Other | Gone> = true;',
   'export const routeDeps: Same<Deps<R>, Fan & Store> = true;',
@@ -88,6 +98,8 @@ const CHECK = [
   'export const singleDeps: Same<Deps<S>, Fan> = true;',
   'export const rescuedErrors: Same<ErrorOf<C>, Boom | Late> = true;',
   'export const rescuedDeps: Same<Deps<C>, Fan> = true;',
+  'export const guardedErrors: Same<ErrorOf<G>, Gone> = true;',
+  'export const guardedDeps: Same<Deps<G>, ({ a: number } | { b: number }) & { c: number }> = true;',
   '',
 ];
 
@@ -157,5 +169,12 @@ describe('codemod over generators recovering an op through named handlers', () =
     expect(repaired.rounds).toBe(0);
     expect(repaired.changedFiles).toStrictEqual([]);
     expect(afterRepair).toBe(first);
+  });
+
+  it('[T-494-14] a recovered inline operand over one error class writes flat parts', async () => {
+    const { first } = await migrated();
+    expect(first).toContain(
+      "errors: Exclude<Gone, { readonly name: 'Gone' }> | ErrorOf<ReturnType<typeof onGone>> | Gone; deps: ({ a: number } | { b: number }) & Deps<ReturnType<typeof onGone>> }>('guarded')",
+    );
   });
 });

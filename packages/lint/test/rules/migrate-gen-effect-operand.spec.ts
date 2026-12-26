@@ -6,8 +6,7 @@ import { migrateGenRule } from '../../src/rules/migrate-gen.ts';
 const lines = (...rows: string[]): string => rows.join('\n');
 const HEADER = "import { Effect } from 'effect';";
 const q = (name: string): string => `ReturnType<typeof ${name}>`;
-const opOf = (name: string): string => `Op<unknown, ErrorOf<${q(name)}>, Deps<${q(name)}>>`;
-const mappedSpec = `<{ errors: ErrorOf<${opOf('deliver')}>; deps: Deps<${opOf('deliver')}> }>`;
+const mappedSpec = `<{ errors: ErrorOf<${q('deliver')}>; deps: Deps<${q('deliver')}> }>`;
 
 function genCase(title: string, name: string, operand: string, spec: string): InvalidCase {
   return {
@@ -70,7 +69,7 @@ const invalid: InvalidCase[] = [
     'catchTags over a forEach reads the inner forEach (exceptional)',
     'g',
     'Effect.catchTags(Effect.forEach(xs, (x) => deliver(x)), handlers)',
-    `<{ deps: Deps<${opOf('deliver')}> }>`,
+    `<{ deps: Deps<${q('deliver')}> }>`,
   ),
   genCase('a spread argument list has no entry (exceptional)', 'h', 'Effect.forEach(...items)', ''),
 ];
