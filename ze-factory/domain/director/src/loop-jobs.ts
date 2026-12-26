@@ -1,7 +1,7 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { heavyOf, queuedExec } from '@better-effect/zf-heavy-queue';
-import type { HeavyQueue, QueuedOwner } from '@better-effect/zf-heavy-queue';
+import type { HeavyQueue, QueuePlace, QueuedOwner } from '@better-effect/zf-heavy-queue';
 import { DEFAULT_DETACHED_JOBS } from '@better-effect/zf-model';
 import type { DirectorConfig, ExecError, StateError } from '@better-effect/zf-model';
 import type {
@@ -9,6 +9,7 @@ import type {
   HeavyJobOwner,
   HeavyJobRun,
   HeavyJobs,
+  HeavyKind,
   HeavyLanes,
   LaneGroup,
 } from '@better-effect/zf-ports';
@@ -21,6 +22,17 @@ export function detachedOf(
   return (config.detachedJobs ?? DEFAULT_DETACHED_JOBS).enabled ? deps.jobs : undefined;
 }
 
+function runsDetached(kind: HeavyKind): kind is HeavyJobOwner['kind'] {
+  return kind === 'gate' || kind === 'prepare';
+}
+
+export function placesAtStop(
+  queue: Pick<HeavyQueue, 'places'>,
+  jobs: HeavyJobs | undefined,
+): readonly QueuePlace[] {
+  return queue.places?.((kind) => jobs === undefined || !runsDetached(kind)) ?? [];
+}
+
 export function runExecOf(
   queue: HeavyQueue,
   owner: QueuedOwner,
@@ -29,7 +41,7 @@ export function runExecOf(
 ): Exec {
   const { jobs, run } = input;
   const { kind } = owner;
-  if (jobs === undefined || (kind !== 'gate' && kind !== 'prepare')) {
+  if (jobs === undefined || !runsDetached(kind)) {
     return queuedExec(queue, owner, exec);
   }
   const job: HeavyJobOwner = {

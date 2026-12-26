@@ -200,6 +200,7 @@ export { DEFAULT_GATE_REUSE, GATE_REUSE_KEYS, GATE_REUSE_UNITS } from './gate-re
 export type { GateReuseConfig, GateReuseKey } from './gate-reuse-config.ts';
 export {
   CI_EXECUTOR_GATES,
+  CI_JUDGED_GATES,
   DEFAULT_GATE_EXECUTOR,
   GATE_EXECUTOR_KINDS,
   GATE_READ_PRIORITIES,

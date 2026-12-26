@@ -7,7 +7,7 @@ name: Runner gates
 # The name of a step and the lines `runner-gate:` and `runner-gate-root:` are read by ze-factory/domain/gates/src/ci-trust.ts.
 # Each command is the command of the local gate: ze-factory/domain/gates/test/ci-workflow-steps.spec.ts
 # fails when they differ. A step runs also when an earlier gate failed, so one run answers every gate.
-# The two jobs start together, so the check of the affected projects waits for no other gate. Each job
+# The three jobs start together, so the check of the affected projects waits for no other gate. Each job
 # has its own checkout, so no two commands write one tree.
 
 on:
@@ -101,3 +101,51 @@ jobs:
           echo 'runner-gate: api-report'
           echo "runner-gate-root: $PWD"
           pnpm nx affected -t api-report --base=origin/main --output-style=static
+
+  # The runner runs the tool of its main clone on the tree of the item, so a branch cannot change its
+  # own check. This job does the same: main is the workspace, and the head is only read, in the folder
+  # head. It restores and saves no Nx cache, so it never takes the cache key of the other two jobs.
+  clean-room:
+    name: Runner gate of the clean room
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      # The commit is the one pinned in ai-sdlc/repository/setup/upstream.md. A cache of a gate branch
+      # serves no other branch, so the job fetches this one commit and no history.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Effect-TS/effect
+          ref: 713030eef4e7151d84fde7cdd122917988b2bae9
+          path: ai-plans/upstream/effect-src
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: head
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - id: setup
+        name: Install the tools of main
+        run: |
+          npm install --global "$(node -p "require('./package.json').packageManager")"
+          pnpm install --frozen-lockfile
+
+      # The tool ends with 0 when its reference is missing, so only the line of its verdict is a pass.
+      - name: Runner gate clean-room
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        shell: bash
+        run: |
+          echo 'runner-gate: clean-room'
+          echo "runner-gate-root: $PWD/head"
+          cd head
+          node --conditions=@better-effect/source ../packages/tools/clean-room/src/main.ts --upstream ../ai-plans/upstream/effect-src --size .jscpd.json packages tools ze-factory 2>&1 | tee "$RUNNER_TEMP/clean-room.log"
+          grep -qx 'clean-room: 0 shared lines' "$RUNNER_TEMP/clean-room.log"
