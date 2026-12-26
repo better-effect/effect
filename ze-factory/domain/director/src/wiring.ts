@@ -53,7 +53,8 @@ import { endAllRetiringRooms } from './wiring-rooms-end.ts';
 import { plannedPlaceFor } from './wiring-planned.ts';
 import { prepareAheadStepOf } from './wiring-ahead.ts';
 import { roomPoolStepOf } from './wiring-pool.ts';
-import { orderWithKit, readyStepOf } from './wiring-ready.ts';
+import { readyStepOf } from './wiring-ready.ts';
+import { orderWithRedChecks } from './wiring-red-checks.ts';
 import { sessionChecksOf } from './session-checks.ts';
 
 export { DOUBLE_MODEL_PROOF } from './wiring-deps.ts';
@@ -189,7 +190,7 @@ export function stepsOf(c: WiringContext): Steps {
     healMainClone: heal,
     prepareOrder: (input) => {
       c.memory.heldRuns.add(input.claimed.runId);
-      return orderWithKit(c, prepareContextOf(c, input), input.claimed);
+      return orderWithRedChecks(c, prepareContextOf(c, input), input.claimed);
     },
     answerRequests: (input) =>
       op<{ errors: StateError }>('wiring-answer-requests')(async (ctx) => {
