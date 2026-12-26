@@ -162,11 +162,40 @@ function generatedReaders(changed: string, index: RepositoryIndex): readonly Rea
   });
 }
 
+function kitReexports(changed: string, index: RepositoryIndex): readonly Reader[] {
+  const folder = packageOf(changed, index);
+  const entry = folder === undefined ? undefined : index.entries.get(folder);
+  if (folder === undefined || entry === undefined) return [];
+  const reached = reexportersOf(changed, index);
+  if (!reached.has(entry)) return [];
+  return [...reached]
+    .filter((file) => !file.startsWith(`${folder}/`))
+    .map((file) => ({ path: file, reason: `re-exports ${entry}: a new export needs its line` }));
+}
+
+function mentionReaders(changed: string, index: RepositoryIndex): readonly Reader[] {
+  const named = index.mentions.get(changed) ?? [];
+  const parts = changed.split('/');
+  const nearest = parts
+    .map((_part, at) => parts.slice(0, parts.length - 1 - at).join('/'))
+    .find((folder) => index.mentions.has(folder));
+  const scanning = nearest === undefined ? [] : (index.mentions.get(nearest) ?? []);
+  return [
+    ...named.map((file) => ({ path: file, reason: 'holds this path as text' })),
+    ...scanning.map((file) => ({
+      path: file,
+      reason: `holds the folder ${nearest ?? ''} as text`,
+    })),
+  ];
+}
+
 const FINDERS: readonly Finder[] = Object.freeze([
   importers,
   namingSpecs,
   configReaders,
   generatedReaders,
+  kitReexports,
+  mentionReaders,
 ]);
 
 function sortedByPath(readers: readonly Reader[]): readonly Reader[] {

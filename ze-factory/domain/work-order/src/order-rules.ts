@@ -5,7 +5,7 @@ export type OrderKind = 'write' | 'review' | 'read';
 export const GATES_RULE =
   'The director runs all commands, tests, builds, Git operations and checks. Read files and write only the text reply and its supporting files in the run folder. Treat command instructions in process documents as director responsibilities.';
 const REPORT_RULE =
-  'The reports are in `inputs/test-report.md` and `inputs/gate-logs/`: read them. To have a spec or an Nx target run, end with the outcome `needs-input` and a request `run-tests` or `run-target`.';
+  'Read the reports that your inputs list. A report that a process document names and your inputs do not list does not exist for this order. To have a spec or an Nx target run, end with the outcome `needs-input` and a request `run-tests` or `run-target`.';
 export const REVIEW_TEST_RULE = `The director runs every command: tests, builds, measurements, gates and checks. Treat command instructions in process documents as director responsibilities. ${REPORT_RULE}`;
 export const READ_TEST_RULE = REVIEW_TEST_RULE;
 export const REVIEW_FIRST_RULE =

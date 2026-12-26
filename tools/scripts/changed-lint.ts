@@ -7,14 +7,15 @@ import type { Linter } from 'eslint';
 import local from '../lint-local/local.plugin.ts';
 import {
   DEFAULT_BASE,
-  EXIT_FINDINGS,
-  EXIT_SETUP,
   GUEST_GIT_DIR,
   changedFiles,
   inScope,
   sweepRange,
-} from './changed-lint-files.ts';
-import type { Environment, SweepRange } from './changed-lint-files.ts';
+} from '@better-effect/tools-changed-files/changed-files';
+import type { SweepRange } from '@better-effect/tools-changed-files/changed-files';
+import { EXIT_FINDINGS, EXIT_SETUP } from '@better-effect/tools-changed-files/exit-codes';
+import type { Environment } from '@better-effect/tools-changed-files/pr-identity';
+import { CHANGED_LINT_SCOPE } from '../config/changed-lint/scope.ts';
 import { oxlintDirectiveSet } from './changed-lint-oxlint-directives.ts';
 import { publicExportsOf } from './changed-lint-public.ts';
 import { pagePathsOf } from './changed-lint-pages.ts';
@@ -227,7 +228,7 @@ async function countFiles(place: Place, files: readonly string[]): Promise<numbe
   const targets = targetsOf(root, files);
   if (!targets.ok) return refuse(targets.reason);
   const ordered = [...new Map(targets.value.map(({ file, target }) => [target, file]))];
-  const outside = ordered.find(([, file]) => !inScope(file));
+  const outside = ordered.find(([, file]) => !inScope(file, CHANGED_LINT_SCOPE));
   if (outside !== undefined) return refuse(`${outside[1]} is outside the changed-lint scope`);
   const configured = await configOf(place);
   if (!configured.ok) return refuse(configured.reason);
@@ -306,8 +307,8 @@ async function changedRun(place: Place, base: string): Promise<number> {
   if (!range.ok) return refuse(range.reason);
   const { base: from, head, queue } = range.range;
   const changed = queue
-    ? changedFiles(root, from, environment, head)
-    : changedFiles(root, base, environment);
+    ? changedFiles(root, from, environment, { scope: CHANGED_LINT_SCOPE, head })
+    : changedFiles(root, base, environment, { scope: CHANGED_LINT_SCOPE });
   if (!changed.ok) return refuse(changed.reason);
   if (!changed.enforced) {
     say(NOT_ENFORCED);

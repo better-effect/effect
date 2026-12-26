@@ -2,7 +2,8 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { NO_PUBLIC_EXPORTS, PUBLIC_ENTRIES, publicExportsOf } from '../changed-lint-public.ts';
+import { PUBLIC_ENTRIES } from '../../config/lint/public-entries.ts';
+import { NO_PUBLIC_EXPORTS, publicExportsOf } from '../changed-lint-public.ts';
 import { isRecord } from '@better-effect/kernel/guards';
 import { writeTree } from '@better-effect/tools-test-support/isolated-git';
 
