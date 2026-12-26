@@ -23,19 +23,21 @@ native.exec('create table users (id integer primary key, email text unique, name
 const calls = [];
 let returned;
 const driver = {
-  close: () => native.close(),
-  prepare: (sql) => {
-    const statement = native.prepare(sql);
+  native,
+  close() { this.native.close(); },
+  prepare(sql) {
+    const statement = this.native.prepare(sql);
     const record = (method, parameters) => {
       calls.push([method, parameters]);
       returned = statement[method](...parameters);
       return returned;
     };
     return {
+      record,
       columnNames: statement.columns().map((column) => column.name),
-      all: (...parameters) => record('all', parameters),
-      run: (...parameters) => record('run', parameters),
-      iterate: (...parameters) => record('iterate', parameters),
+      all(...parameters) { return this.record('all', parameters); },
+      run(...parameters) { return this.record('run', parameters); },
+      iterate(...parameters) { return this.record('iterate', parameters); },
     };
   },
 };
