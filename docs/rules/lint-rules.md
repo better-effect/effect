@@ -1792,6 +1792,8 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
 
 - `unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost
   - Fix: write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test
+- `unwrap(...)` is called inside the callback of `{{door}}`; it throws the failure, and `{{door}}` takes each throw as an error of the wrapped call, so the typed failure is lost
+  - Fix: check `result.kind` outside the callback of `{{door}}`, where the failure keeps its type, and keep only the third-party call inside it
 - `unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border
   - Fix: move the call into a file under `{{borders}}` and export that function from there
 - `unwrap(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}

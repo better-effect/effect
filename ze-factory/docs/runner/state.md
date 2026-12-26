@@ -51,7 +51,7 @@ What a new start resets:
 
 ## Holds
 
-- `resume.json` is written by a resume stop (`ze-factory/domain/director/src/resume-file.ts`). It holds the start id of the runner that stopped, the time of the stop, the end of each pause of the tracker by its rate limit bucket (`pausedUntil`) and the slots that waited in the heavy queue, the oldest first (`queue`). It is a file of its own because a runner refuses a field of `state.json` that it does not know. A file whose start id is not the start id of `state.json` is old and is ignored.
+- `resume.json` is written by a resume stop (`ze-factory/domain/director/src/resume-file.ts`). It holds the start id of the runner that stopped, the time of the stop, the end of each pause of the tracker by its rate limit bucket (`pausedUntil`) and the places in the heavy queue, the first one first (`queue`: `slot`, `issue`, `kind`, `label`, `since`, `passed`, `leftAt`). An entry of `queue` with a wrong or missing field is left out. It is a file of its own because a runner refuses a field of `state.json` that it does not know. A file whose start id is not the start id of `state.json` is old and is ignored.
 - `recovered.json` holds the last time at which a runner had its claims recovered and its loop running (`ze-factory/domain/director/src/recovered-file.ts`). The loop writes it at its first tick and then every 5 minutes. A start reads it before it holds the claims.
 - `holds` is an optional list in `state.json`. A state with no `holds` field is valid and means no hold.
 - A record has a scope (`runner`, `vendor:<vendor>` or `slot:<slot>`), a cause, `since`, `attempt`, `nextProbeAt`, `probing`, `evidence` and `escalatedAt`. One record exists for each scope and cause.
