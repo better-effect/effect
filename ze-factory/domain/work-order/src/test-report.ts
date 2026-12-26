@@ -31,13 +31,13 @@ function failureLine(failure: ReportFailure): string {
   return `- \`${name}\`: error type: ${types}. Message: ${messages}`;
 }
 
-function countsLine(run: SpecRun): string {
+export function countsLine(run: Pick<SpecRun, 'read'>): string {
   const counts = run.read?.counts;
   if (counts === undefined) return 'counts: not read';
   return `counts: ${String(counts.tests)} tests, ${String(counts.failedTests)} failed; ${String(counts.testFiles)} files, ${String(counts.failedFiles)} failed`;
 }
 
-function failuresOf(run: SpecRun): readonly string[] {
+export function failuresOf(run: Pick<SpecRun, 'read'>): readonly string[] {
   const failures = run.read?.failures ?? [];
   if (failures.length === 0) return ['- no failed case'];
   const shown = failures.slice(0, FAILURE_LIMIT).map(failureLine);

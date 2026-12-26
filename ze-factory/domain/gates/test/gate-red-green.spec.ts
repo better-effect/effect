@@ -78,7 +78,7 @@ function notesOf(result: Awaited<ReturnType<typeof gate>>['result']): string {
   return result.kind === 'pass' ? result.notes.join('\n') : result.kind;
 }
 
-describe('the trial of the RED cases with the planned code: unit tests generated from this BDD description: Given a RED hand-in that passes its gates and a published proof of the plan, When the key redGreenTrial is on, Then the runner puts the source part of the proof on the RED head in a scratch tree and runs the changed specs there: cases that pass there are right (RGT-31), a case that still fails is asked about once with its message and with no line of the patch (RGT-32), only the part of the patch outside the frozen paths is used (RGT-33), and with the key off, no proof, a proof that does not apply, no tree or a timeout the hand-in goes on with a note, and the tree is always dropped (RGT-34 to RGT-36)', () => {
+describe('the trial of the RED cases with the planned code: unit tests generated from this BDD description: Given a RED hand-in that passes its gates and a published proof of the plan, When the key redGreenTrial is on, Then the runner puts the source part of the proof on the RED head in a scratch tree and runs the changed specs there: cases that pass there are right (RGT-31), a case that still fails is asked about once with its message and with no line of the patch (RGT-32), only the part of the patch outside the frozen paths is used (RGT-33), and with the key off, no proof, a proof that does not apply, no tree or a timeout the hand-in goes on with a note, and the tree is always dropped (RGT-34 to RGT-36), and a proof that the patch rules refuse is never applied (RGT-37)', () => {
   it('[RGT-31] cases that fail on the stubs and pass with the planned code pass, and the tree is dropped (valid)', async () => {
     const own = trees();
     const made = await gate(redRun([RED, PASSED], { trialTree: own.tree }));
@@ -129,6 +129,23 @@ describe('the trial of the RED cases with the planned code: unit tests generated
     };
     const treeless = await gate(redRun([RED], { trialTree: failing }));
     expect(notesOf(treeless.result)).toContain('could not be made');
+  });
+
+  it('[RGT-37] a published proof that names a file of credentials is a note, and no tree is made and no spec runs with it (invalid)', async () => {
+    const own = trees();
+    const bad = `${SOURCE_PART}diff --git a/.npmrc b/.npmrc\n+x\n`;
+    const { tweak, ...run } = redRun([RED], { trialTree: own.tree, git: proofGit(bad) });
+    expect(tweak).toBeDefined();
+    const { result } = await gate({
+      ...run,
+      tweak: (git) => ({
+        ...git,
+        diff: (_cwd, _range, names) =>
+          op('diff')(async () => Promise.resolve(names ? `${SPEC}\n` : bad)),
+      }),
+    });
+    expect(notesOf(result)).toContain('the plan proof is refused: the patch names a file of');
+    expect(own.dropped).toStrictEqual([]);
   });
 
   it('[RGT-36] a trial that times out and one whose tool does not start are a note and no finding (exceptional)', async () => {

@@ -1,4 +1,4 @@
-import { panic, run } from '@better-effect/kernel';
+import { op, panic, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { PROOF_BRANCH_WORDS } from '@better-effect/zf-model';
@@ -9,6 +9,7 @@ import {
   dropClosedProofs,
   newestProof,
   planBaseOf,
+  privateWordsOf,
   proofBranchOf,
   proofMessageOf,
   publishProof,
@@ -21,6 +22,8 @@ const BRANCH = 'zf-plan/issue-7/octo-mbp-w-1@20261201T100000Z';
 const BASE = 'b'.repeat(40);
 const SHA = 'c'.repeat(40);
 const PATCH = 'diff --git a/src/a.ts b/src/a.ts\n+one\n';
+const REF = `refs/heads/${BRANCH}`;
+const PLAN = `# plan\nBase: ${BASE}\n\n## How\n\n### src/a.ts\n`;
 const MADE = { kind: 'made', sha: SHA, ours: BASE, theirs: undefined } as const;
 
 async function valueOf<A, E>(work: Op<A, E>): Promise<A> {
@@ -37,12 +40,45 @@ function published(seed: GitSeed = {}): GitSeed {
   };
 }
 
-async function publish(git: FakeGit, plan = `# plan\nBase: ${BASE}\n`) {
-  const proof = { patch: PATCH, text: 'ran on /Users/ann/work' };
-  return valueOf(publishProof({ git, mainClone: CLONE, issue: 7, runId: RUN, plan, proof }));
+type Publish = Parameters<typeof publishProof>[0];
+
+function yes(value = true): Op<boolean> {
+  return op('yes')(async () => Promise.resolve(value));
 }
 
-describe('the published proof of a plan: unit tests generated from this BDD description: Given the best proof patch of a plan run, When the runner publishes it, Then the branch name is one that the ref rules take (PPR-01), the commit stands on the base of the plan and its message holds no home path and no more than the limit (PPR-02, PPR-03), a patch that does not apply on the base is tried on main, and one that fits neither is not published (PPR-04), a patch that changes a workflow is never pushed (PPR-05), a branch that moved is made again once and any other push error is told (PPR-06), a reader gets the patch and the text back, and nothing for an absent ref, a merge commit or an empty diff (PPR-07, PPR-08), the newest proof of an issue wins by its time (PPR-09), and the proofs of closed issues are deleted (PPR-10)', () => {
+async function publish(git: FakeGit, patch: Partial<Publish> = {}) {
+  const input: Publish = {
+    git,
+    mainClone: CLONE,
+    issue: 7,
+    runId: RUN,
+    plan: PLAN,
+    proof: { patch: PATCH, text: 'ran on /Users/ann/work', report: 'whole' },
+    hidden: privateWordsOf(RUN, ['/Users/ann/work']),
+    isTest: (file) => file.endsWith('.spec.ts'),
+    made: [],
+    remember: () => yes(),
+    holdsClaim: () => yes(),
+    ...patch,
+  };
+  return valueOf(publishProof(input));
+}
+
+async function whyOf(git: FakeGit, patch: Partial<Publish> = {}): Promise<string> {
+  const done = await publish(git, patch);
+  return done.kind === 'published' ? 'published' : done.why;
+}
+
+function made(seed: GitSeed = {}): FakeGit {
+  return fakeGit({ treeCommit: MADE, diff: PATCH, ...seed });
+}
+
+function writesOf(git: FakeGit): readonly string[] {
+  const names = ['createRemoteRef', 'deleteRemoteRef', 'pushSha'];
+  return git.calls.map((call) => call.method).filter((name) => names.includes(name));
+}
+
+describe('the published proof of a plan: unit tests generated from this BDD description: Given the best proof patch of a plan run, When the runner publishes it, Then the branch name is one that the ref rules take (PPR-01), the commit stands on the base of the plan and its message holds no home path and no more than the limit (PPR-02, PPR-03), a patch that does not apply on the base is tried on main, and one that fits neither is not published (PPR-04), a patch that changes a workflow is never pushed (PPR-05), a branch of this run is made again, a branch that this run did not make stays, and any push error is told (PPR-06), a reader gets the patch and the text back, and nothing for an absent ref, a merge commit or an empty diff (PPR-07, PPR-08), the newest proof of an issue wins by its time (PPR-09), the proofs of closed issues are deleted (PPR-10), a secret in the patch or the report, a base that is not on main and a commit that changes more than the patch names are never pushed (PPR-11, PPR-12), a run that does not hold its claim or cannot keep its sha pushes nothing (PPR-13), a file that the plan does not name is left out and named (PPR-14), and the message holds no home path, name, machine or mail address (PPR-15)', () => {
   it('[PPR-01] the branch of a run id fits the ref rules, also for an id with a strange first sign (valid, exceptional)', () => {
     const form = new RegExp(`^(?:${PROOF_BRANCH_WORDS})$`, 'u');
     expect(proofBranchOf(7, RUN)).toBe(BRANCH);
@@ -51,10 +87,13 @@ describe('the published proof of a plan: unit tests generated from this BDD desc
     expect(proofBranchOf(7, '')).toMatch(form);
   });
 
-  it('[PPR-02] the patch is committed on the base of the plan and pushed (valid)', async () => {
-    const git = fakeGit({ treeCommit: MADE, diff: 'src/a.ts\n' });
+  it('[PPR-02] the patch is committed on the base of the plan and its new branch is made with no force (valid)', async () => {
+    const git = made();
     expect(await publish(git)).toStrictEqual({ kind: 'published', branch: BRANCH, sha: SHA });
-    expect(git.shaPushes).toStrictEqual([{ sha: SHA, branch: BRANCH }]);
+    expect(writesOf(git)).toStrictEqual(['createRemoteRef']);
+    expect(git.calls.find((call) => call.method === 'createRemoteRef')?.args).toStrictEqual([
+      { ref: REF, sha: SHA },
+    ]);
     expect(git.calls.find((call) => call.method === 'treeCommit')?.args).toStrictEqual([
       { ours: BASE, patch: PATCH, message: 'ran on ~/work' },
     ]);
@@ -70,42 +109,41 @@ describe('the published proof of a plan: unit tests generated from this BDD desc
   });
 
   it('[PPR-04] a patch that fits neither the base nor main is not published, and a plan with no base tries main alone (invalid)', async () => {
-    const git = fakeGit({ treeCommit: { kind: 'refused', why: 'patch failed' } });
-    const both = await publish(git);
-    expect(both).toStrictEqual({
-      kind: 'not-published',
-      why: 'the patch cannot be committed: patch failed',
-    });
+    const seed: GitSeed = { treeCommit: { kind: 'refused', why: 'patch failed' } };
+    const git = made(seed);
+    expect(await whyOf(git)).toBe('the patch cannot be committed: patch failed');
     expect(git.calls.filter((call) => call.method === 'treeCommit')).toHaveLength(2);
-    const bare = fakeGit({ treeCommit: { kind: 'refused', why: 'patch failed' } });
-    await publish(bare, '# plan');
+    const bare = made(seed);
+    await publish(bare, { plan: PLAN.replace('Base:', 'From:') });
     expect(bare.calls.filter((call) => call.method === 'treeCommit')).toHaveLength(1);
-    expect(git.shaPushes).toStrictEqual([]);
+    expect(writesOf(git)).toStrictEqual([]);
   });
 
   it('[PPR-05] a patch that changes a file under .github, and a diff that cannot be read, start no push (invalid, exceptional)', async () => {
-    const git = fakeGit({ treeCommit: MADE, diff: 'src/a.ts\n.github/workflows/ci.yml\n' });
-    expect(await publish(git)).toStrictEqual({
-      kind: 'not-published',
-      why: 'the patch changes a file under .github/',
-    });
-    const broken = fakeGit({ treeCommit: MADE });
+    const flow = PATCH.replaceAll('src/a.ts', '.github/workflows/ci.yml');
+    const git = made({ diff: flow });
+    const plan = PLAN.replace('src/a.ts', '.github/workflows/ci.yml');
+    const proof = { patch: flow, text: '', report: '' };
+    expect(await whyOf(git, { plan, proof })).toBe('the patch changes a file under .github/');
+    const broken = made();
     broken.failNext('diff', 'fatal: x', 'diff-failed');
-    expect(await publish(broken)).toMatchObject({ kind: 'not-published' });
-    expect([...git.shaPushes, ...broken.shaPushes]).toStrictEqual([]);
+    expect(await whyOf(broken)).toContain('the diff: ');
+    expect([...writesOf(git), ...writesOf(broken)]).toStrictEqual([]);
   });
 
-  it('[PPR-06] a branch that moved is deleted and pushed again, and another push error is told and never thrown (exceptional)', async () => {
-    const moved = fakeGit({ treeCommit: MADE, remote: { [BRANCH]: BASE } });
-    moved.failNext('pushSha', '', 'remote-moved');
-    expect(await publish(moved)).toMatchObject({ kind: 'published' });
-    expect(moved.calls.some((call) => call.method === 'deleteRemoteRef')).toBe(true);
-    const refused = fakeGit({ treeCommit: MADE });
-    refused.failNext('pushSha', '', 'push-auth');
-    expect(await publish(refused)).toStrictEqual({
-      kind: 'not-published',
-      why: 'the push: push-auth',
-    });
+  it('[PPR-06] a branch that this run made is made again, any other branch stays, and a push error is told and never thrown (valid, invalid, exceptional)', async () => {
+    const own = made({ remote: { [BRANCH]: BASE } });
+    expect(await publish(own, { made: [BASE] })).toMatchObject({ kind: 'published' });
+    expect(own.calls.find((call) => call.method === 'deleteRemoteRef')?.args).toStrictEqual([
+      { ref: REF, sha: BASE },
+    ]);
+    const other = made({ remote: { [BRANCH]: BASE } });
+    expect(await whyOf(other)).toBe('the push: the branch exists and this run did not make it');
+    expect(writesOf(other)).toStrictEqual(['createRemoteRef']);
+    expect(await valueOf(other.remoteHead(BRANCH))).toBe(BASE);
+    const refused = made();
+    refused.failNext('createRemoteRef', '', 'push-auth');
+    expect(await whyOf(refused)).toBe('the push: push-auth');
   });
 
   it('[PPR-07] a reader gets the patch and the text of the commit (valid)', async () => {
@@ -154,5 +192,73 @@ describe('the published proof of a plan: unit tests generated from this BDD desc
     expect(await valueOf(git.remoteHead(other))).toBe(SHA);
     git.failNext('remoteRefs', 'fatal: x');
     expect(await valueOf(dropClosedProofs(git, closed))).toStrictEqual([]);
+  });
+
+  it('[PPR-11] a secret in the patch, in the text or in the whole report is never committed, and the reason holds no value (invalid)', async () => {
+    const token = `ghp_${'a1'.repeat(18)}`;
+    const proof = { patch: PATCH, text: 'ran', report: 'whole' };
+    for (const patch of [
+      { proof: { ...proof, report: `GH=${token}` } },
+      { proof: { ...proof, text: token } },
+      { proof: { ...proof, patch: `${PATCH}+${token}\n` } },
+    ]) {
+      const git = made();
+      const why = await whyOf(git, patch);
+      expect(why).toContain('holds a GitHub token');
+      expect(why).not.toContain(token);
+      expect(git.calls).toStrictEqual([]);
+    }
+  });
+
+  it('[PPR-12] a base with a commit that main does not have, and a commit that changes another file, are never pushed (invalid, exceptional)', async () => {
+    const ranges = { [`${CLONE} origin/main..${BASE}`]: 1 };
+    const local = made({ ranges });
+    await publish(local);
+    const asks = local.calls.filter((call) => call.method === 'treeCommit');
+    expect(asks.map((call) => call.args[0])).toMatchObject([{ ours: 'origin/main' }]);
+    const more = made({ diff: PATCH.replaceAll('src/a.ts', 'src/b.ts') });
+    expect(await whyOf(more)).toBe('the commit changes a file that the patch does not name');
+    const lost = made();
+    lost.failNext('countCommits', 'fatal: x');
+    lost.failNext('countCommits', 'fatal: x');
+    expect(await whyOf(lost, { plan: PLAN.replace('Base:', 'From:') })).toContain(
+      'no commit of main',
+    );
+    expect([...writesOf(more), ...writesOf(lost)]).toStrictEqual([]);
+  });
+
+  it('[PPR-13] a run that does not hold its claim, or cannot keep its sha, writes no ref (invalid, exceptional)', async () => {
+    const git = made();
+    expect(await whyOf(git, { holdsClaim: () => yes(false) })).toContain('does not hold the claim');
+    expect(await whyOf(git, { remember: () => yes(false) })).toContain('cannot keep the sha');
+    expect(writesOf(git)).toStrictEqual([]);
+  });
+
+  it('[PPR-14] a file that the plan does not name is left out and named in the message, and a test file stays (valid)', async () => {
+    const spec = PATCH.replaceAll('src/a.ts', 'test/a.spec.ts');
+    const proof = {
+      patch: `${PATCH}${PATCH.replaceAll('src/a.ts', 'notes.md')}${spec}`,
+      text: 'ran',
+      report: '',
+    };
+    const git = made();
+    expect(await whyOf(git, { proof })).toBe('published');
+    const ask = git.calls.find((call) => call.method === 'treeCommit')?.args[0];
+    expect(ask).toMatchObject({ patch: `${PATCH}${spec}` });
+    expect(JSON.stringify(ask)).toContain('left these files out');
+    expect(JSON.stringify(ask)).toContain('notes.md');
+  });
+
+  it('[PPR-15] home paths, the login, the machine, the user and mail addresses are replaced, and a part of a longer word stays (valid, exceptional)', () => {
+    const { homes, words } = privateWordsOf('octo/mbp-14/w-1@20261201T100000Z', [
+      '/Users/ann.b/work',
+      '/work/x',
+    ]);
+    expect(homes).toStrictEqual(['/Users/ann.b']);
+    const text = String.raw`octo/mbp-14/w-1 MBP-14.local -Users-ann.b-work C:\Users\ann\x /private/var/folders/ab/cd12/T/x a.b@example.com @rstest/core@2.1.0 octopus`;
+    expect(proofMessageOf(text, words)).toBe(
+      String.raw`<name>/<name>/w-1 <name> -Users-<name>-work ~\x <tmp>/T/x <mail> @rstest/core@2.1.0 octopus`,
+    );
+    expect(privateWordsOf('', [])).toStrictEqual({ homes: [], words: [] });
   });
 });
