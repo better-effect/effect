@@ -327,9 +327,11 @@ describe('the project benches', () => {
   });
 
   it('[HB-312-10] a thrown value with no text form gives a reason that says so', async () => {
-    const thrown = new ChildError({ message: 'hidden' });
-    Object.defineProperty(thrown, 'message', {
-      get: () => panic(new ChildError({ message: 'no text' })),
+    const thrown = new Proxy(new ChildError({ message: 'hidden' }), {
+      get: (target, key): unknown =>
+        key === 'message'
+          ? panic(new ChildError({ message: 'no text' }))
+          : Reflect.get(target, key),
     });
 
     const benches = await measure(rejecting(benchWorld(quiet).ports, thrown));
