@@ -1,5 +1,6 @@
 import type { NodeRecord } from '../../kit/ast.ts';
 import { entityPath, identifierName, isRecord, nodesOf } from '../../kit/ast.ts';
+import { isEmitted } from '../../kit/emitted-names.ts';
 
 export type Args = readonly NodeRecord[];
 
@@ -59,4 +60,15 @@ export function migratedOpQuery(call: NodeRecord, text: TextOf): string | undefi
   const params = isRecord(typeArgs) ? typeArgs['params'] : undefined;
   const spec = Array.isArray(params) && isRecord(params[0]) ? text(params[0]) : '{}';
   return `ReturnType<ReturnType<typeof op<${spec}>>>`;
+}
+
+export function isBareOpCall(node: unknown): boolean {
+  if (!isRecord(node) || node['type'] !== 'CallExpression') return false;
+  const builder = node['callee'];
+  return (
+    isRecord(builder) &&
+    builder['type'] === 'CallExpression' &&
+    isEmitted(identifierName(builder['callee']), 'op') &&
+    !isRecord(builder['typeArguments'] ?? builder['typeParameters'])
+  );
 }

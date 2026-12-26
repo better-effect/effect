@@ -33,6 +33,7 @@ export interface PlanInput {
   readonly member: string;
   readonly args: readonly NodeRecord[];
   readonly failureOf: (node: unknown) => FailureInfo | undefined;
+  readonly nameOp: (text: string) => string;
 }
 
 type Planner = (input: PlanInput) => Plan | undefined;
@@ -58,6 +59,18 @@ function unary(build: (code: SourceCode, arg: NodeRecord) => Plan): Planner {
   return ({ code, args }) => {
     const [a] = args;
     return args.length === 1 && a !== undefined ? build(code, a) : undefined;
+  };
+}
+
+function planOrElse(handlerOf: (opCallee: string) => string): Planner {
+  return ({ code, args, nameOp }) => {
+    const [a] = args;
+    if (args.length !== 1 || a === undefined) return undefined;
+    const handler = nameOp(handlerOf(emittedName(code, 'op')));
+    return report(
+      'autoCombinator',
+      `${emittedName(code, 'orElse')}(${textOf(code, a)}, ${handler})`,
+    );
   };
 }
 
@@ -181,24 +194,8 @@ const PLANNERS: ReadonlyMap<string, Planner> = new Map<string, Planner>([
       report('autoOp', `${emittedName(code, 'op')}()(async () => ${syncText(code, a)})`),
     ),
   ],
-  [
-    'ignore',
-    unary((code, a) =>
-      report(
-        'autoCombinator',
-        `${emittedName(code, 'orElse')}(${textOf(code, a)}, () => ${emittedName(code, 'op')}()(async () => undefined))`,
-      ),
-    ),
-  ],
-  [
-    'orDie',
-    unary((code, a) =>
-      report(
-        'autoCombinator',
-        `${emittedName(code, 'orElse')}(${textOf(code, a)}, (e) => ${emittedName(code, 'op')}()(async () => { throw e; }))`,
-      ),
-    ),
-  ],
+  ['ignore', planOrElse((op) => `() => ${op}()(async () => undefined)`)],
+  ['orDie', planOrElse((op) => `(e) => ${op}()(async () => { throw e; })`)],
   ['fail', unary(planFail)],
   [
     'die',

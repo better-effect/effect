@@ -79,8 +79,17 @@ const invalid: InvalidCase[] = [
     errors: [report('autoResource')],
     output: converted('read(d.value)', 'ReturnType<typeof read>'),
   },
+  {
+    name: '[migrate-resources] orElse over a call reads the errors of the handler and the deps of both',
+    filename: 'src/sample.ts',
+    code: withHeader(`Effect.acquireUseRelease(open, (d) => orElse(inner(d), g), ${RELEASE});`),
+    errors: [report('autoResource')],
+    output: converted(
+      'orElse(inner(d.value), g)',
+      'Op<unknown, ErrorOf<ReturnType<typeof g>>, Deps<ReturnType<typeof inner>> & Deps<ReturnType<typeof g>>>',
+    ),
+  },
   unchanged(`Effect.acquireUseRelease(open, (d) => mapError(inner(d), f), ${RELEASE});`),
-  unchanged(`Effect.acquireUseRelease(open, (d) => orElse(inner(d), g), ${RELEASE});`),
   unchanged('Effect.ensuring(mapError(x, f), cleanup);'),
   unchanged(`Effect.acquireUseRelease(open, (d) => map(), ${RELEASE});`),
   unchanged(`Effect.acquireUseRelease(open, (d) => map(() => d, f), ${RELEASE});`),

@@ -39,7 +39,7 @@ const combinatorsInvalid: InvalidCase[] = [
     output: lines(
       EFFECT,
       'const orElse = 1;',
-      'export const a = orElseOp(load, () => op()(async () => undefined));',
+      "export const a = orElseOp(load, () => op('a')(async () => undefined));",
     ),
     filename: FILENAME,
   },
