@@ -96,6 +96,14 @@ const valid: readonly ValidCase[] = [
     '[NUAT-25] unwrap of the kernel with err of another module is accepted',
     source(LITERAL, "import { err } from 'other-result';", DIRECT),
   ),
+  accepted(
+    '[NUAT-28] unwrap of another module with err of the kernel is accepted',
+    source(
+      "import { err } from '@better-effect/kernel';",
+      "import { unwrap } from 'other-result';",
+      DIRECT,
+    ),
+  ),
 ];
 
 const invalid: readonly InvalidCase[] = [
