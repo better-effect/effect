@@ -43,6 +43,7 @@ export function gateInputOf(
     ...(d.faults?.testsAfterMain === true && result.outcome !== 'needs-input'
       ? { testsAfterMain: true }
       : {}),
+    ...(result.expectedRedFailures === undefined ? { redFlagUnset: true } : {}),
     ...(d.localGates?.[state] === undefined ? {} : { localGates: d.localGates[state] }),
     repository: d.repository,
     pull,

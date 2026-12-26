@@ -11,7 +11,7 @@ function decoded(patch: Record<string, unknown>) {
   return decodeConfig(JSON.stringify({ ...sampleConfig(), ...patch }));
 }
 
-describe('the generators key of the config: unit tests generated from this BDD description: Given a config with or without the key generators, When the config is decoded, Then a good list is kept and an empty list turns the step off (CGN-01), a config with no key has no generators (CGN-02), the repository config writes the API report and the doc pages of a changed package and the oxlint config (CGN-03), and a key that is no list, a bad pattern, an absolute output and an empty command are refused by their place in the list (CGN-04), and each source that the generator of the oxlint config reads starts it (CGN-05)', () => {
+describe('the generators key of the config: unit tests generated from this BDD description: Given a config with or without the key generators, When the config is decoded, Then a good list is kept and an empty list turns the step off (CGN-01), a config with no key has no generators (CGN-02), the repository config writes the API report and the doc pages of a changed package and the oxlint config (CGN-03), and a key that is no list, a bad pattern, an absolute output and an empty command are refused by their place in the list (CGN-04), each source that the generator of the oxlint config reads starts it (CGN-05), and a lint source, the list of deviations and a conversion file each start the pages that are made from them, once for each output (CGN-06)', () => {
   it('[CGN-01] a good list is kept as it is, and an empty list stays empty (valid)', () => {
     for (const generators of [[GOOD], [{ ...GOOD, repairs: '^a:b$' }], []]) {
       const found = decoded({ generators });
@@ -32,6 +32,8 @@ describe('the generators key of the config: unit tests generated from this BDD d
       'pnpm nx run kernel:api-report-write',
       'pnpm run gen:lint-config',
       'pnpm nx run tools:doc-pages --output-style=static -- --package kernel',
+      'pnpm run gen:kit-reexports',
+      'pnpm run gen:rules-page',
     ]);
     expect(
       generatorRunsForTasks(generators, ['cli:api-report', 'cli:lint']).map((run) => run.writes),
@@ -77,5 +79,28 @@ describe('the generators key of the config: unit tests generated from this BDD d
       'package.json',
     ];
     expect(other.filter(starts)).toStrictEqual([]);
+  });
+
+  it('[CGN-06] the pages of a lint source, of the deviations and of a conversion file are each written once, and another document writes nothing (valid, invalid)', () => {
+    const found = decodeConfig(readFileSync(REPO_CONFIG, 'utf8'));
+    const generators = found.kind === 'ok' ? (found.value.generators ?? []) : [];
+    const pagesOf = (...files: readonly string[]): readonly string[] =>
+      generatorRunsOf(generators, files)
+        .map((run) => run.writes)
+        .filter((writes) => writes.startsWith('docs/'));
+    const guide = [
+      'docs/migration/effect-to-better-effect.md',
+      'docs/agent-guide/llms-migration.txt',
+    ];
+    expect(pagesOf('packages/lint/src/mapping.ts', 'packages/lint/src/types.ts')).toStrictEqual([
+      'docs/rules/lint-rules.md',
+      ...guide,
+      'docs/migration/exports/',
+    ]);
+    expect(pagesOf('docs/architecture/arc42/effect-deviations.md')).toStrictEqual(guide);
+    expect(pagesOf('docs/conversion/C05-atom-01.md')).toStrictEqual(['docs/migration/exports/']);
+    expect(pagesOf('docs/rules/lint-rules.md', 'docs/architecture/arc42/index.md')).toStrictEqual(
+      [],
+    );
   });
 });

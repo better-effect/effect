@@ -235,6 +235,7 @@ export function finishDepsOf(
         ? {}
         : { closedFolders: c.plan.config.closedFolders }),
       exactJudge: c.plan.config.gateJudge?.exact === true,
+      redCaseJudge: c.plan.config.redCaseJudge,
     },
     selfCheckCommand: ['node', c.deps.tools.worker],
     processFolder: c.plan.config.processFolder,
