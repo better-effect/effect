@@ -58,10 +58,11 @@ export function withHandle<Args extends readonly unknown[], A, E, R>(
   };
 
   const peek = (key?: MemoKey): Result<A, E> | undefined => {
-    const found = table.slots.get(checkKey(key));
-    return found?.kind === 'stored' && found.expiresAt > readClock(clock)
-      ? found.result
-      : undefined;
+    const checked = checkKey(key);
+    if (table.slots.get(checked)?.kind !== 'stored') return undefined;
+    const now = readClock(clock);
+    const current = table.slots.get(checked);
+    return current?.kind === 'stored' && current.expiresAt > now ? current.result : undefined;
   };
 
   const has = (key?: MemoKey): boolean => peek(key) !== undefined;
