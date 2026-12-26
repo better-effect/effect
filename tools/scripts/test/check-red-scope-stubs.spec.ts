@@ -16,7 +16,17 @@ const CORE_OUTER = 'packages/core/src/outer.ts';
 
 const CORE_TYPES = 'packages/core/src/types.d.ts';
 
+const CORE_ARROW = 'packages/core/src/arrow.ts';
+
+const CORE_TEST = 'packages/core/test/x.ts';
+
+const CORE_SOURCE_TEST = 'packages/core/src/test/x.ts';
+
+const CORE_JSON = 'packages/core/src/data.json';
+
 const LOGIC_OP = 'export function op(a: number): number { return a + 1; }\n';
+
+const ARROW_OP = 'export const op = (a: number): number => a + 1;\n';
 
 const STUB_OP = `${KERNEL_IMPORT}export function op(): number {\n  return notImplemented();\n}\n`;
 
@@ -108,7 +118,7 @@ describe('check-red-scope reports logic that a RED commit adds to a function bod
     expect(result.output).toContain(STUB_GUIDE_LINE);
   });
 
-  it('[RSS-07] an arrow with an expression body, a constructor, an accessor and a method with logic are each reported (invalid)', () => {
+  it('[RSS-07] [regression] an arrow with an expression body, a constructor, an accessor and a method with logic are each reported (invalid)', () => {
     const box = [
       'export class Box {',
       '  readonly value: number;',
@@ -125,14 +135,15 @@ describe('check-red-scope reports logic that a RED commit adds to a function bod
       '',
     ].join('\n');
     const repo = makeRepo({
-      red: { [CORE_OP]: LOGIC_OP, [CORE_BOX]: box },
+      red: { [CORE_OP]: LOGIC_OP, [CORE_BOX]: box, [CORE_ARROW]: ARROW_OP },
     });
     const result = runRedScope(repo, [repo.redSha]);
     expectEnding(result, 1, `red-scope: ${CORE_BOX}:3 ${LOGIC_MESSAGE}`);
     expect(result.output).toContain(`red-scope: ${CORE_OP}:1 ${LOGIC_MESSAGE}`);
     expect(result.output).toContain(`red-scope: ${CORE_BOX}:6 ${LOGIC_MESSAGE}`);
     expect(result.output).toContain(`red-scope: ${CORE_BOX}:9 ${LOGIC_MESSAGE}`);
-    expect(logicLines(result.output)).toHaveLength(4);
+    expect(result.output).toContain(`red-scope: ${CORE_ARROW}:1 ${LOGIC_MESSAGE}`);
+    expect(logicLines(result.output)).toHaveLength(5);
   });
 
   it('[RSS-08] a nested arrow with logic is reported once, and its enclosing stub is not (edge)', () => {
@@ -156,8 +167,16 @@ describe('check-red-scope reports logic that a RED commit adds to a function bod
     expect(listedFiles(result)).toEqual([]);
   });
 
-  it('[RSS-10] a declaration file and a file outside the stub scope are not parsed for the stub shape (edge)', () => {
-    const repo = makeRepo({ red: { [CORE_TYPES]: LOGIC_OP } });
+  it('[RSS-10] [regression] a declaration file and a file outside the stub scope are not parsed for the stub shape (edge)', () => {
+    const repo = makeRepo({
+      base: { [CORE_JSON]: '{}\n' },
+      red: {
+        [CORE_TYPES]: LOGIC_OP,
+        [CORE_TEST]: LOGIC_OP,
+        [CORE_SOURCE_TEST]: LOGIC_OP,
+        [CORE_JSON]: `{}\n${LOGIC_OP}`,
+      },
+    });
     const result = runRedScope(repo, [repo.redSha]);
     expect(result.status).toBe(0);
     expect(result.output).not.toContain(LOGIC_MESSAGE);
