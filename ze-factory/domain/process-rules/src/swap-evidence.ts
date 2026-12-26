@@ -53,6 +53,9 @@ const TEST_FILE: Readonly<RegExp> = Object.freeze(
   /\.(?:spec|test)\.[cm]?[jt]sx?\b|(?:^|[\s`/(])test\/[\w./-]+/mu,
 );
 const NONE_STATED: Readonly<RegExp> = Object.freeze(/\bRED files:\s*none\b/iu);
+const BOLD_NONE_STATED: Readonly<RegExp> = Object.freeze(
+  /^(?:- )?\*\*(?:RED files|Tests \(RED\))(?::\*\*|\*\*:)[ \t]*none[ \t]*(?:[.(]|$)/imu,
+);
 const RED_LIST_EMPTY: Readonly<RegExp> = Object.freeze(
   /^(?:- )?The RED list and the GREEN list are empty(?:\.|$)/imu,
 );
@@ -85,7 +88,8 @@ function namesRedFiles(planReady: string | undefined): boolean {
 export function statesNoRedFiles(issueBody: string, planReady: string | undefined): boolean {
   if (namesRedFiles(planReady)) return false;
   const stated = `${planReady ?? ''}\n${issueBody}`;
-  return NONE_STATED.test(unmarked(stated)) || RED_LIST_EMPTY.test(stated);
+  const plain = stated.replaceAll('`', '');
+  return NONE_STATED.test(plain) || BOLD_NONE_STATED.test(plain) || RED_LIST_EMPTY.test(stated);
 }
 
 export function listsNoRedFiles(issueBody: string, planReady: string | undefined): boolean {

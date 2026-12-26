@@ -1461,12 +1461,12 @@ Bind, receive as an async iterator, send, and close with the op:
 import { createSocket } from "node:dgram";
 import { on } from "node:events";
 
-class UdpBindFailed extends NamedError("UdpBindFailed")<{ port: number; cause: unknown }> {}
+// The error classes and classifiers come from the "Error classification" example of the `DatagramSocket` page.
 
 const listen = (port: number, handle: (msg: Buffer, from: { address: string; port: number }) => void) =>
-  op<{ errors: UdpBindFailed }>('bindSocket')(async ({ signal, use }) => {
+  op<{ errors: DatagramSocketOpenError }>('bindSocket')(async ({ signal, use }) => {
     const socket = createSocket({ type: "udp4", reuseAddr: true, signal }); // abort closes the socket
-    await use(airlock({ classify: (cause) => new UdpBindFailed({ port, cause }) })(() => new Promise<void>((ok, no) => { socket.once("error", no); socket.bind(port, ok); })));
+    await use(airlock({ classify: (cause) => toDatagramSocketOpenError(cause) })(() => new Promise<void>((resolve, reject) => { socket.once("error", reject); socket.bind(port, resolve); })));
     socket.setBroadcast(true);
     try {
       for await (const [msg, rinfo] of on(socket, "message", { signal })) handle(msg, rinfo);
@@ -1475,12 +1475,12 @@ const listen = (port: number, handle: (msg: Buffer, from: { address: string; por
     }
   });
 
-// send: await new Promise<void>((ok, no) => socket.send(bytes, 41234, "192.0.2.10", (e) => (e ? no(e) : ok()))) lifted into UdpSendFailed
+// send: await new Promise<void>((resolve, reject) => socket.send(bytes, 41234, "192.0.2.10", (error) => (error ? reject(error) : resolve()))) lifted with toDatagramSocketWriteError(cause, { host, port }) into DatagramSocketWriteError
 ```
 
 ## Notes and gaps
 
-- Coherent with C30 (`socket/DatagramSocket` → `node:dgram`, packets as an async iterable with `on(sock, 'message', { signal })`, a `channel` from `@better-effect/sync` when the consumer can fall behind). Failure tags are C30's: `UdpBindFailed`, `UdpSendFailed`, `UdpReceiveFailed`, `UdpClosed`.
+- Coherent with C30 (`socket/DatagramSocket` → `node:dgram`, packets as an async iterable with `on(sock, 'message', { signal })`, a `channel` from `@better-effect/sync` when the consumer can fall behind). Failure classes are C30's: `DatagramSocketOpenError`, `DatagramSocketWriteError`, `DatagramSocketReadError`, `DatagramSocketClosedError`.
 - `node:dgram` is the portable choice (C-02: Node ≥ 24, Bun, Deno). `Bun.udpSocket` is faster and has `sendMany`, at the cost of running only on Bun.
 - Upstream resolves a host-name peer once when the socket opens and handles IPv6 zone ids itself. `dgram` resolves on each send unless you `connect()`; zone ids go in the address string (`fe80::1%eth0`).
 - UDP has no backpressure and no delivery guarantee: a typed "send failed" covers local errors only.
@@ -1503,8 +1503,8 @@ Package fate: not needed (`@effect/platform-bun`): no the process-main recipe (`
 |---|---|---|---|---|
 | `Options` | re-export | `platform` | `ResolverOptions` from `node:dns` (`{ timeout: 2_000, tries: 2 }`) plus `resolver.setServers(['1.1.1.1', '[2606:4700:4700::1111]:53'])` | Re-export from node-shared: servers, timeout, tries |
 | `make` | const | `platform` | `const resolver = new Resolver({ timeout: 2_000, tries: 2 }); const mx = await resolver.resolveMx('example.com')`; addresses: `await lookup(host, { all: true })`; Bun-native: `await Bun.dns.lookup(host, { family: 4 })` | `Resolver` and `lookup` from `node:dns/promises`. Pending queries are dropped with `resolver.cancel()`; wire it to the op's `signal` with `queryDns`, and classify with `toDnsError(host)` (both from the example on `platform/node-shared/NodeDns`) |
-| `layer` | const | `not-needed` | Nothing to wire: `await lookup(host)` in the op body; or `wire({ resolver: () => new Resolver() })` if tests replace it | No layers (CC-08); the composition root is `wire()` |
-| `layerConfig` | const | `package` | `wire({ settings: async () => unwrap(await run(config(DnsSettings, envSource()), {})), resolver: ({ settings }: { settings: Settings }) => { const r = new Resolver({ timeout: settings.timeoutMs }); r.setServers(settings.servers); return r } })` | `config` and `envSource` from `@better-effect/config`; `DnsSettings` is a validator (`z.object({ servers: z.array(z.string()), timeoutMs: z.number() })`). Settings are read once at the composition root |
+| `layer` | const | `not-needed` | Nothing to wire: `await lookup(host)` in the op body; or `wire({ newResolver: () => () => new Resolver() })` if tests replace it | No layers (CC-08); the composition root is `wire()`. The op calls `newResolver()` for a `Resolver` of its own: `queryDns` needs one per op (the note after the example on `platform/node-shared/NodeDns`) |
+| `layerConfig` | const | `package` | `wire({ settings: async () => unwrap(await run(config(DnsSettings, envSource()), {})), newResolver: ({ settings }: { settings: Settings }) => () => { const r = new Resolver({ timeout: settings.timeoutMs }); r.setServers(settings.servers); return r } })` | `config` and `envSource` from `@better-effect/config`; `DnsSettings` is a validator (`z.object({ servers: z.array(z.string()), timeoutMs: z.number() })`). Settings are read once at the composition root. The op calls `newResolver()`, as in the `layer` row |
 
 ## You already have this
 
@@ -1515,11 +1515,11 @@ Package fate: not needed (`@effect/platform-bun`): no the process-main recipe (`
 
 **The concept is gone; write this instead** (`not-needed`, 1)
 
-- `BunDns.layer` → Nothing to wire: `await lookup(host)` in the op body; or `wire({ resolver: () => new Resolver() })` if tests replace it
+- `BunDns.layer` → Nothing to wire: `await lookup(host)` in the op body; or `wire({ newResolver: () => () => new Resolver() })` if tests replace it
 
 **In another `@better-effect/*` package** (`package`, 1)
 
-- `BunDns.layerConfig` → `wire({ settings: async () => unwrap(await run(config(DnsSettings, envSource()), {})), resolver: ({ settings }: { settings: Settings }) => { const r = new Resolver({ timeout: settings.timeoutMs }); r.setServers(settings.servers); return r } })`
+- `BunDns.layerConfig` → `wire({ settings: async () => unwrap(await run(config(DnsSettings, envSource()), {})), newResolver: ({ settings }: { settings: Settings }) => () => { const r = new Resolver({ timeout: settings.timeoutMs }); r.setServers(settings.servers); return r } })`
 
 ## Use these instead
 
