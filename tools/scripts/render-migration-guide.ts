@@ -121,6 +121,10 @@ function referencedDeviations(
   return ok(referenced);
 }
 
+function withOpName(text: string): string {
+  return text.replaceAll("('name')", "('loadUser')");
+}
+
 export function renderGuide(input: GuideInput): Result<GuideOutput, MigrationGuideError> {
   const mapping = input.mapping.toSorted(byMappingEntry);
   const known = new Map(input.deviations.map((deviation) => [deviation.id, deviation]));
@@ -179,7 +183,7 @@ export function renderGuide(input: GuideInput): Result<GuideOutput, MigrationGui
     '',
   ].join('\n');
   return ok({
-    markdownBlocks: { naming, rules: ruleTable, deviations, retired },
+    markdownBlocks: { naming, rules: ruleTable, deviations: withOpName(deviations), retired },
     llms,
   });
 }

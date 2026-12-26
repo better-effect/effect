@@ -72,6 +72,9 @@
     },
     {
       "path": "../packages/lint/tsconfig.lib.json"
+    },
+    {
+      "path": "../packages/tools/changed-files/tsconfig.lib.json"
     }
   ]
 }

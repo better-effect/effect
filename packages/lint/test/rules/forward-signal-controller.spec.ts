@@ -52,6 +52,9 @@ const validLoad = (name: string, code: string): ValidCase => ({
 });
 
 const ctxHead = 'async (ctx)';
+const LINKED_TO = 'declare function linkedTo(signal: AbortSignal): AbortController;';
+const declaredBy = (keyword: 'let' | 'var', code: string): string =>
+  code.replace('const controller', `${keyword} controller`);
 const WORKER_BODY = [
   H,
   CONSUME,
@@ -223,6 +226,18 @@ const invalid: InvalidCase[] = [
     errors: [reportAt(ID, 6, 33, { controller: 'controller', run: 'signal' })],
     output: null,
   },
+  {
+    name: '[forward-signal] [UCS-01] [regression] a `let` controller that is never assigned again is reported',
+    code: declaredBy('let', loadCode(ctxHead)),
+    errors: [reportAt(ID, 5, 33, { controller: 'controller', run: 'ctx.signal' })],
+    output: declaredBy('let', loadWith(ctxHead, linked('ctx.signal'))),
+  },
+  {
+    name: '[forward-signal] [UCS-02] [regression] a `var` controller that is never assigned again is reported',
+    code: declaredBy('var', loadCode(ctxHead)),
+    errors: [reportAt(ID, 5, 33, { controller: 'controller', run: 'ctx.signal' })],
+    output: declaredBy('var', loadWith(ctxHead, linked('ctx.signal'))),
+  },
 ];
 
 const BASE_ARGS = 'async (ctx)';
@@ -308,6 +323,28 @@ const valid: ValidCase[] = [
     ),
   ),
   validLoad('the run signal itself is not a controller signal', loadWith(BASE_ARGS, 'ctx.signal')),
+  {
+    name: '[forward-signal] [UCS-03] a controller that is assigned again in the op body is not judged',
+    code: lines(
+      LINKED_TO,
+      declaredBy(
+        'let',
+        opLoad(BASE_ARGS, '    controller = linkedTo(ctx.signal);', FETCH_CONTROLLER),
+      ),
+    ),
+  },
+  {
+    name: '[forward-signal] [UCS-04] a controller that another function assigns again is not judged',
+    code: lines(
+      H,
+      'let shared = new AbortController();',
+      'export const relink = (next: AbortController) => {',
+      '  shared = next;',
+      '};',
+      'export const load = (url: string) =>',
+      "  op('load')(async (ctx) => fetch(url, { signal: shared.signal }));",
+    ),
+  },
 ];
 
 runRuleCases(

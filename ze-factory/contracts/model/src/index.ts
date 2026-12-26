@@ -8,8 +8,8 @@ export {
   localGatesProblem,
 } from './local-gates.ts';
 export type { LocalGatesConfig, LocalGateStage } from './local-gates.ts';
-export { generatorRunsForTasks, generatorRunsOf } from './generators.ts';
-export type { GeneratorConfig, GeneratorRun } from './generators.ts';
+export { generatorRunsForTasks, generatorRunsOf, outputPathsOf } from './generators.ts';
+export type { GeneratorConfig, GeneratorOutput, GeneratorRun } from './generators.ts';
 export type {
   Blocker,
   Board,
@@ -22,6 +22,7 @@ export type {
 export { modelOfMessage } from './commit-model.ts';
 export { INDEPENDENCE_LEVELS, isIndependence } from './independence.ts';
 export {
+  AGENT_ERROR,
   BLOCKED_DIALOG_RUNNING,
   DIRECTOR_SIDE_CAUSES,
   DIRECTOR_SIDE_PREFIXES,
@@ -114,6 +115,7 @@ export {
   infraWhyOf,
   isHostFault,
   isInfraCause,
+  isLimitCause,
   isLockFault,
 } from './host-fault.ts';
 export { DEFAULT_START_CHECKS } from './start-checks-config.ts';
@@ -164,7 +166,13 @@ export { CREATES_MIN, DEFAULT_GH_BUDGET } from './gh-budget-config.ts';
 export type { GhBudgetConfig } from './gh-budget-config.ts';
 export { DEFAULT_PROFILES, PROFILES_FOLDER, profileFolderOf } from './profiles-config.ts';
 export type { ProfilesConfig } from './profiles-config.ts';
-export type { ActsFor, GithubAppConfig, GithubConfig } from './github-config.ts';
+export type {
+  ActsFor,
+  GithubAppConfig,
+  GithubConfig,
+  ItemReads,
+  QuestionScan,
+} from './github-config.ts';
 export { DEFAULT_EARLY_GATES } from './early-gates-config.ts';
 export type { EarlyGatesConfig } from './early-gates-config.ts';
 export { gateLanesProblem } from './gate-lanes-config.ts';
@@ -172,6 +180,8 @@ export type { GateLanesConfig } from './gate-lanes-config.ts';
 export { DEFAULT_GATE_JUDGE } from './gate-judge-config.ts';
 export { DEFAULT_LINT_PARTS } from './lint-parts-config.ts';
 export type { LintPartsConfig } from './lint-parts-config.ts';
+export { commitAllowOf, isAllowablePath } from './commit-allow-config.ts';
+export type { CommitAllowEntry } from './commit-allow-config.ts';
 export type { GateJudgeConfig } from './gate-judge-config.ts';
 export { DEFAULT_WARM_START } from './warm-start-config.ts';
 export type { WarmStartConfig } from './warm-start-config.ts';
@@ -228,6 +238,7 @@ export {
   probeStarted,
   runnerHeld,
   sameHold,
+  sessionErrored,
   slotParked,
   startedHold,
   vendorHeld,
