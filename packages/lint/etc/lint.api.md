@@ -56,7 +56,7 @@ export interface BorrowedRule {
 // @public
 export function buildPresets(catalogue: readonly CatalogueRow[]): Presets;
 
-// @public
+// @public (undocumented)
 export interface CallSpec {
     // (undocumented)
     readonly deps: string | undefined;
@@ -64,7 +64,7 @@ export interface CallSpec {
     readonly error: string;
 }
 
-// @public
+// @public (undocumented)
 export function callSpecOf(node: NodeRecord, coreOf: CoreCallee, text?: TextOf, site?: NodeRecord, hoisted?: ReadonlySet<string>): CallSpec | undefined;
 
 // @public
@@ -473,7 +473,7 @@ export type SiteOutcome = 'exact' | 'inferred' | 'defaulted' | 'fallback';
 // @public
 export type TargetPackage = '@better-effect/core' | '@better-effect/schedule' | '@better-effect/cache' | '@better-effect/wire' | '@better-effect/test' | '@better-effect/schema' | 'platform';
 
-// @public
+// @public (undocumented)
 export type TextOf = (node: NodeRecord) => string;
 
 // @public

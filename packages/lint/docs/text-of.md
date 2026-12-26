@@ -1,6 +1,6 @@
 # TextOf
 
-Reads the source text of a syntax tree node.
+No summary yet.
 
 ```dts
 export type TextOf = (node: NodeRecord) => string;

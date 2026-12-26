@@ -56,10 +56,6 @@ function fallbackDeps(
   return text === undefined || query === undefined ? undefined : query.deps;
 }
 
-/**
- * Reads the errors and deps that a migrated op spec declares for a call.
- * @see https://better-effect.dev/api/lint/callSpecOf
- */
 export function callSpecOf(
   node: NodeRecord,
   coreOf: CoreCallee,

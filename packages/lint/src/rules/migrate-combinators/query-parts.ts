@@ -3,10 +3,6 @@ import { entityPath, identifierName, isRecord, nameOrValueOf, nodesOf } from '..
 
 export type Args = readonly NodeRecord[];
 
-/**
- * The errors and deps of one call, written as the type texts of an op spec.
- * @see https://better-effect.dev/api/lint/CallSpec
- */
 export interface CallSpec {
   readonly error: string;
   readonly deps: string | undefined;
@@ -80,10 +76,6 @@ export function providedKeys(node: NodeRecord): string | undefined {
   return keys.length === 0 ? 'never' : keys.join(' | ');
 }
 
-/**
- * Reads the source text of a syntax tree node.
- * @see https://better-effect.dev/api/lint/TextOf
- */
 export type TextOf = (node: NodeRecord) => string;
 
 const DEFAULT_ERROR = 'never';

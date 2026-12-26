@@ -1,6 +1,6 @@
 # CallSpec
 
-The errors and deps of one call, written as the type texts of an op spec.
+No summary yet.
 
 ```dts
 export interface CallSpec {
