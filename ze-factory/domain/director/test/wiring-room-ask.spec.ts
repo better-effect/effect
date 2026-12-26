@@ -59,7 +59,7 @@ function withSeed(c: WiringContext): void {
 async function takenBy(cloneOnAsk: boolean, asked: boolean) {
   const places: string[] = [];
   const { base, c, queued } = contextOf({ roomPool: { ...POOL, cloneOnAsk } }, () =>
-    op('looks-at-the-places')(async () => {
+    op('looks-at-the-places')(() => {
       places.push(...placesAtStop(c.heavy, fakeHeavyJobs()).map((place) => place.kind));
       return { code: 0, stdout: '', stderr: '' };
     }),
@@ -123,7 +123,7 @@ describe('wiring of the room asks and of the prepare steps: unit tests generated
       const { heavyQueue } = testDeps().plan.config;
       const seen: unknown[] = [];
       const { c } = contextOf({ heavyQueue: { ...heavyQueue, prepareStepsApart } }, () =>
-        op('looks-at-the-places')(async () => {
+        op('looks-at-the-places')(() => {
           seen.push(...placesAtStop(c.heavy, fakeHeavyJobs()).map((place) => place.kind));
           return { code: 0, stdout: '', stderr: '' };
         }),
