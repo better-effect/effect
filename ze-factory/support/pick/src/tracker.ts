@@ -292,7 +292,7 @@ function uncached(): Cache {
   };
 }
 
-export function trackerSources(_options?: DetailsOptions): Sources {
+function sourcesOf(): Sources {
   let cache: Cache | undefined;
   let token: string | undefined;
   let board: Board | undefined;
@@ -321,3 +321,5 @@ export function trackerSources(_options?: DetailsOptions): Sources {
     topModels: (file) => (file === undefined ? [] : topModelsFromFile(file)),
   };
 }
+
+export const trackerSources: (options?: DetailsOptions) => Sources = sourcesOf;
