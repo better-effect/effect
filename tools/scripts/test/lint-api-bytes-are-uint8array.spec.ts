@@ -647,4 +647,38 @@ describe('lint:api/bytes-are-uint8array', () => {
     },
     CHECK_TIMEOUT_MS,
   );
+
+  it(
+    '[BA-29] a numeric template key reads a number index signature before a plain string one (invalid, valid)',
+    () => {
+      const root = demoRoot(
+        'export declare function quiet<T extends { [index: number]: never; [name: string]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
+        'export declare function ranked<T extends { [index: number]: ArrayBuffer; [name: string]: unknown }, K extends keyof T & `${number}`>(key: K): T[K];',
+        'export declare function lone<T extends { [index: number]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
+      );
+      expect(headlinesOf(root)).toStrictEqual(
+        sorted('ranked@2 gives out ArrayBuffer (return)', 'lone@3 gives out ArrayBuffer (return)'),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-30] [regression] a number index signature leaves the other numeric template results as they are (invalid)',
+    () => {
+      const root = demoRoot(
+        'export declare function both<T extends { [index: number]: unknown; [name: `${number}`]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
+        'export declare function prefixed<T extends { [index: number]: never; [name: string]: ArrayBuffer }, K extends keyof T & `1${number}`>(key: K): T[K];',
+        'export declare function named<T extends { [name: string]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
+      );
+      expect(headlinesOf(root)).toStrictEqual(
+        sorted(
+          'both@1 gives out ArrayBuffer (return)',
+          'prefixed@2 gives out ArrayBuffer (return)',
+          'named@3 gives out ArrayBuffer (return)',
+        ),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
 });
