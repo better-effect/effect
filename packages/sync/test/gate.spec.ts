@@ -3,6 +3,7 @@ import { panic } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { flush } from '../../kernel/test/support/ops.ts';
+import { thrownBy } from '../../kernel/test/support/thrown-by.ts';
 import { collectUnhandled, settledProbe } from '../../kernel/test/support/unhandled.ts';
 import { gate } from '../src/index.ts';
 
@@ -176,13 +177,7 @@ describe('sync/gate', () => {
         return panic(boom);
       },
     };
-    let caught: unknown;
-    try {
-      gate(hostile);
-    } catch (error) {
-      caught = error;
-    }
-    expect(caught).toBe(boom);
+    expect(await thrownBy(() => gate(hostile))).toBe(boom);
     let reads = 0;
     const waitOptions = {
       get signal(): AbortSignal {
