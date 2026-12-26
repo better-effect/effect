@@ -3,7 +3,7 @@ import { panic } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import type { TrackerComment, TrackerError } from '@better-effect/zf-model';
 import { heldOf, mayOf, sharedOf } from '@better-effect/zf-ports';
-import type { CiRunsPort } from '@better-effect/zf-ports';
+import type { CiRunsPort, CiTextsPort } from '@better-effect/zf-ports';
 import { SAMPLE_REPOSITORY, fakeTracker, sampleIssue } from '@better-effect/zf-testkit';
 import type { FakeTracker } from '@better-effect/zf-testkit';
 import { shareTracker } from '../src/tracker-share.ts';
@@ -247,12 +247,43 @@ describe('the priority of the held view: unit tests generated from this BDD desc
     expect(plain.count('comments')).toBe(0);
   });
 
-  it('[TSF-04] the shared port passes the reader of CI runs on unchanged, and a port with none has no such key (valid, invalid)', () => {
+  it('[TSF-04] the shared port passes the readers of CI runs and of job logs on unchanged, and a port with none has no such keys (valid, invalid)', () => {
     const { fake } = rigOf();
     const unread = (): never => panic(new Error('no CI read is expected'));
     const ciRuns: CiRunsPort = { runsOf: unread, jobsOf: unread, jobLog: unread };
     const options = { now: () => START, shareMs: 0 };
     expect(shareTracker({ ...fake, ciRuns }, options).port.ciRuns).toBe(ciRuns);
-    expect('ciRuns' in shareTracker(fake, options).port).toBe(false);
+    const ciTexts: CiTextsPort = { jobText: unread };
+    expect(shareTracker({ ...fake, ciTexts }, options).port.ciTexts).toBe(ciTexts);
+    const names = Object.keys(shareTracker(fake, options).port);
+    expect(names.filter((name) => name.startsWith('ci'))).toStrictEqual([]);
+  });
+});
+
+describe('the urgent view: unit tests generated from this BDD description: Given a tracker with a first view, When the finish of a run reads and writes through the urgent port, Then every call uses the first view, the shared answers are the same shelves as those of the plain port, and a tracker with no first view gives the plain methods', () => {
+  it('[TSHU-01] a read of the urgent port uses the first view and fills the common share (valid)', async () => {
+    const plain = rigOf();
+    const first = rigOf();
+    const share = shareTracker(
+      { ...plain.fake, first: first.fake },
+      { now: () => START, shareMs: SHARE_MS },
+    );
+    await value(share.urgent.issue(12));
+    await value(sharedOf(share.port).issue(12));
+    expect([first.count('issue'), plain.count('issue')]).toStrictEqual([1, 0]);
+  });
+
+  it('[TSHU-02] a write through the urgent port drops the shared answer (invalid)', async () => {
+    const rig = rigOf();
+    await value(sharedOf(rig.share.port).issue(12));
+    await value(rig.share.urgent.addLabel(12, 'stage:code'));
+    await value(sharedOf(rig.share.port).issue(12));
+    expect(rig.count('issue')).toBe(2);
+  });
+
+  it('[TSHU-03] a tracker with no first view serves the urgent port itself (exceptional)', async () => {
+    const rig = rigOf();
+    await value(rig.share.urgent.comments(12));
+    expect(rig.count('comments')).toBe(1);
   });
 });

@@ -38,7 +38,7 @@ Upstream prefers the library's own API over platform APIs. For us it flips: outs
 | `abortControllerInEffect`  | covered by  | `forward-signal` (`unlinkedControllerSignal`, #2883, DL-458)                                                                     |           |
 | `asyncFunction`            | not needed  | `async` functions are our op bodies (DL-66)                                                                                      |           |
 | `cryptoRandomUUID`         | not needed  | outside ops the platform API is right (DL-66)                                                                                    |           |
-| `cryptoRandomUUIDInEffect` | open        | `no-ambient-clock` will report it and name the `IdSource` dep (DL-454)                                                           | #2847     |
+| `cryptoRandomUUIDInEffect` | covered by  | `no-ambient-clock` (`ambientUUID`); fix: the `IdSource` dep (DL-454)                                                             |           |
 | `extendsNativeError`       | covered by  | `no-generic-error` (`platformErrorSubclass`, #2860, DL-457)                                                                      |           |
 | `globalConsole`            | not needed  | apps may print outside ops                                                                                                       |           |
 | `globalConsoleInEffect`    | covered by  | `no-ambient-deps` (`ambientDep`)                                                                                                 |           |

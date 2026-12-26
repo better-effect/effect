@@ -8,8 +8,8 @@ export {
   localGatesProblem,
 } from './local-gates.ts';
 export type { LocalGatesConfig, LocalGateStage } from './local-gates.ts';
-export { generatorRunsForTasks, generatorRunsOf } from './generators.ts';
-export type { GeneratorConfig, GeneratorRun } from './generators.ts';
+export { generatorRunsForTasks, generatorRunsOf, outputPathsOf } from './generators.ts';
+export type { GeneratorConfig, GeneratorOutput, GeneratorRun } from './generators.ts';
 export type {
   Blocker,
   Board,
@@ -22,6 +22,7 @@ export type {
 export { modelOfMessage } from './commit-model.ts';
 export { INDEPENDENCE_LEVELS, isIndependence } from './independence.ts';
 export {
+  AGENT_ERROR,
   BLOCKED_DIALOG_RUNNING,
   DIRECTOR_SIDE_CAUSES,
   DIRECTOR_SIDE_PREFIXES,
@@ -75,6 +76,15 @@ export {
 export type { RoomPoolConfig, RoomPoolSetting } from './room-pool-config.ts';
 export { AUTO_SIZE, poolSizeOf } from './pool-size.ts';
 export type { PoolSize } from './pool-size.ts';
+export { DEFAULT_START } from './start-config.ts';
+export type { StartConfig } from './start-config.ts';
+export {
+  DEFAULT_READY_BUFFER,
+  READY_AGE_MIN,
+  READY_EVERY_MIN,
+  READY_PARALLEL_MIN,
+} from './ready-buffer-config.ts';
+export type { ReadyBufferConfig } from './ready-buffer-config.ts';
 export type {
   BaseFollowConfig,
   SelfUpdateStop,
@@ -87,6 +97,7 @@ export type {
   GitExtras,
   GitTimes,
   HeavyQueueConfig,
+  ShortByCoresConfig,
   PermissionPromptsConfig,
   RetentionConfig,
   RunnerTuning,
@@ -104,6 +115,7 @@ export {
   infraWhyOf,
   isHostFault,
   isInfraCause,
+  isLimitCause,
   isLockFault,
 } from './host-fault.ts';
 export { DEFAULT_START_CHECKS } from './start-checks-config.ts';
@@ -131,16 +143,45 @@ export type {
 } from './session-check.ts';
 export { DEFAULT_FLOW } from './flow-config.ts';
 export type { FlowConfig } from './flow-config.ts';
+export { DEFAULT_GAUGES, DEFAULT_OTEL, tracesURLOf } from './otel-config.ts';
+export type { GaugesConfig, OtelConfig } from './otel-config.ts';
+export {
+  attributesOfSpan,
+  gateOfLabel,
+  OUTCOME_COLUMNS,
+  programOfLabel,
+  stepNameOf,
+  wordOr,
+} from './span-attributes.ts';
+export type { RawAttributes, SpanAttributes, SpanValue } from './span-attributes.ts';
+export { DEFAULT_CHANGE_FEED } from './change-feed-config.ts';
+export type { ChangeFeedConfig } from './change-feed-config.ts';
 export { DEFAULT_STALL, DEFAULT_UNBLOCK } from './stall-config.ts';
 export type { StallConfig, UnblockConfig } from './stall-config.ts';
+export { DEFAULT_PR_LINES } from './pr-lines-config.ts';
+export type { PrLinesConfig } from './pr-lines-config.ts';
 export { DEFAULT_ORDER_SPEED } from './order-speed-config.ts';
 export type { OrderSpeedConfig } from './order-speed-config.ts';
 export { CREATES_MIN, DEFAULT_GH_BUDGET } from './gh-budget-config.ts';
 export type { GhBudgetConfig } from './gh-budget-config.ts';
 export { DEFAULT_PROFILES, PROFILES_FOLDER, profileFolderOf } from './profiles-config.ts';
 export type { ProfilesConfig } from './profiles-config.ts';
-export type { GithubConfig } from './github-config.ts';
+export type {
+  ActsFor,
+  GithubAppConfig,
+  GithubConfig,
+  ItemReads,
+  QuestionScan,
+} from './github-config.ts';
+export { DEFAULT_EARLY_GATES } from './early-gates-config.ts';
+export type { EarlyGatesConfig } from './early-gates-config.ts';
+export { gateLanesProblem } from './gate-lanes-config.ts';
+export type { GateLanesConfig } from './gate-lanes-config.ts';
 export { DEFAULT_GATE_JUDGE } from './gate-judge-config.ts';
+export { DEFAULT_LINT_PARTS } from './lint-parts-config.ts';
+export type { LintPartsConfig } from './lint-parts-config.ts';
+export { commitAllowOf, isAllowablePath } from './commit-allow-config.ts';
+export type { CommitAllowEntry } from './commit-allow-config.ts';
 export type { GateJudgeConfig } from './gate-judge-config.ts';
 export { DEFAULT_WARM_START } from './warm-start-config.ts';
 export type { WarmStartConfig } from './warm-start-config.ts';
@@ -148,6 +189,8 @@ export { DEFAULT_DETACHED_JOBS } from './detached-jobs-config.ts';
 export type { DetachedJobsConfig } from './detached-jobs-config.ts';
 export { DEFAULT_CLAIM_WALK } from './claim-walk-config.ts';
 export type { ClaimWalkConfig } from './claim-walk-config.ts';
+export { DEFAULT_CLAIMS } from './claims-config.ts';
+export type { ClaimRefsBy, ClaimsConfig } from './claims-config.ts';
 export { DEFAULT_FINISH_POOL, inFinishPool } from './finish-pool-config.ts';
 export type { FinishPoolConfig, SeatLine } from './finish-pool-config.ts';
 export { DEFAULT_GATE_REUSE, GATE_REUSE_KEYS, GATE_REUSE_UNITS } from './gate-reuse-config.ts';
@@ -156,9 +199,26 @@ export {
   CI_EXECUTOR_GATES,
   DEFAULT_GATE_EXECUTOR,
   GATE_EXECUTOR_KINDS,
+  GATE_READ_PRIORITIES,
   GATE_POLL_MIN_SECONDS,
+  DEFAULT_MAX_LOCAL_WAIT_SECONDS,
 } from './gate-executor-config.ts';
-export type { GateExecutorConfig, GateExecutorKind } from './gate-executor-config.ts';
+export type {
+  GateExecutorConfig,
+  GateExecutorKind,
+  GateReadPriority,
+} from './gate-executor-config.ts';
+export { DEFAULT_TOOL_WORKER } from './tool-starts-config.ts';
+export type { ToolStartsConfig, ToolWorkerConfig } from './tool-starts-config.ts';
+export { DEFAULT_CPU_TARGET } from './cpu-target-config.ts';
+export type { CpuTargetConfig, CpuTimes } from './cpu-target-config.ts';
+export {
+  DEFAULT_REQUEST_EXECUTOR,
+  REQUEST_BRANCH_PREFIX,
+  REQUEST_BRANCH_WORDS,
+  REQUEST_EXECUTOR_KINDS,
+} from './request-executor-config.ts';
+export type { RequestExecutorConfig, RequestExecutorKind } from './request-executor-config.ts';
 export { DEFAULT_CLEANUP } from './cleanup-config.ts';
 export type { CleanupConfig } from './cleanup-config.ts';
 export { DEFAULT_FINISH_TAIL } from './finish-tail-config.ts';
@@ -178,6 +238,7 @@ export {
   probeStarted,
   runnerHeld,
   sameHold,
+  sessionErrored,
   slotParked,
   startedHold,
   vendorHeld,
@@ -216,6 +277,7 @@ export {
   DEFAULT_DECIDE_QUORUM,
   DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_HOT_RELOAD_WAIT_MINUTES,
+  DEFAULT_MAX_WAIT_MINUTES,
   DEFAULT_PERMISSION_PROMPTS,
   DEFAULT_SANDBOX_WORK_ORDERS,
   DEFAULT_HEAVY_QUEUE,
@@ -243,6 +305,7 @@ export {
   HEAL_EVERY_MS,
   HEAVY_LANES_FOLDER,
   HOME_FILES,
+  HANDOVER_VARIABLE,
   HOME_VARIABLE,
   BAD_COMMIT_VARIABLE,
   CHILD_VARIABLE,
@@ -446,8 +509,8 @@ export {
   text,
   whole,
 } from './schema-kit.ts';
-export { opMeter, timedBy } from './op-times.ts';
-export type { OpMeter } from './op-times.ts';
+export { insideBy, opMeter, opTimesOf, STEP_SPANS_MAX, timedBy } from './op-times.ts';
+export type { OpMeter, OpTimes, TimedSpan } from './op-times.ts';
 export { attemptGit, serialLock } from './serial-lock.ts';
 export type { Attempt, SerialLock } from './serial-lock.ts';
 export { sameSha } from './sha.ts';

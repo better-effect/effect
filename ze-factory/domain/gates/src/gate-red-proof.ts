@@ -5,6 +5,8 @@ import type { GateFinding } from '@better-effect/zf-model';
 import { changedFilesOf, projectRootsOf } from './gate-affected.ts';
 import { toolFault } from './gate-fault.ts';
 import { findingOf, findingsFollowUp } from './gate-findings.ts';
+import { redBuilds } from './gate-red-builds.ts';
+import type { SpecPlace } from './gate-red-builds.ts';
 import { caseVerdictOf, mainTextOf } from './gate-red-cases.ts';
 import type { Place as CasePlace } from './gate-red-cases.ts';
 import type { ReportFailure, ReportRead } from './gate-rstest-report.ts';
@@ -353,6 +355,19 @@ function ranOf(g: Gate, gate: ProofGate, groups: readonly Group[]): Op<Runs | St
   });
 }
 
+function builtFor(g: Gate, gate: ProofGate, groups: readonly Group[]): Op<Step> {
+  return op('gate-red-proof-built')(async (ctx) => {
+    if (gate === 'preflight') return { kind: 'ok' };
+    const places: SpecPlace[] = [];
+    for (const [project, root] of await ctx.use(projectRootsOf(g))) {
+      for (const { paths, config } of groups.filter((group) => group.root === root)) {
+        places.push(...paths.map((spec) => ({ project, spec, config })));
+      }
+    }
+    return ctx.use(redBuilds(g, places));
+  });
+}
+
 export function changedSpecRuns(g: Gate, gate: ProofGate): Op<Collected> {
   return op('gate-red-proof-collect')(async (ctx) => {
     const listed = await ctx.use(changedSpecsOf(g, gate));
@@ -360,6 +375,8 @@ export function changedSpecRuns(g: Gate, gate: ProofGate): Op<Collected> {
     const { specs, changed } = listed;
     const groups = await ctx.use(groupsFor(g, gate, specs));
     if ('kind' in groups) return stepOf(groups);
+    const built = await ctx.use(builtFor(g, gate, groups));
+    if (built.kind !== 'ok') return stepOf(built);
     const runs = await ctx.use(ranOf(g, gate, groups));
     if ('kind' in runs) return stepOf(runs);
     return { kind: 'ran', specs, changed, failures: runs.failures };

@@ -18,7 +18,12 @@ import { memoryFolder, recorded } from '@better-effect/zf-state/testkit';
 import { workOrderProblems } from '../src/order-schema.ts';
 import { writeOrder } from '../src/order-write.ts';
 import { builtOrderTree, mergedTreePrepared } from '../src/order-tree-build.ts';
-import { orderStepsOf, preparedText, scratchStepsOf } from '../src/prepare-steps.ts';
+import {
+  orderStepsOf,
+  preparedText,
+  requestStepsOf,
+  scratchStepsOf,
+} from '../src/prepare-steps.ts';
 import type { RequestContext } from '../src/request-kinds.ts';
 
 const TREE = '/main/.worktrees/code-review-12';
@@ -202,5 +207,42 @@ describe('prepare steps of a review: unit tests generated from this BDD descript
     const stopped = bed({}, INSTALL);
     await stopped.write(['install']);
     expect(await stopped.merged()).toBe('the prepare was stopped');
+  });
+});
+
+describe('the prepare steps of a request: unit tests generated from this BDD description: Given a run-tests, run-target or scratch-worktree request, When the config names requestSteps, Then the tree gets the install, the build and the named steps, and the website sync only for a request that reads the website or lints a branch, and with no key the steps of the state stay (PRST-30 to PRST-32)', () => {
+  const LEAN: OrderSpeedConfig = { ...BARE, requestSteps: ['install', 'build-lint'] };
+  const BUILT = ['install', 'build-lint'];
+  const SYNCED = [...BUILT, 'sync-website'];
+  const LINT = { kind: 'run-target', project: 'tools', target: 'changed-lint' } as const;
+
+  it('[PRST-30] a spec, a target and a changed-lint of a patch on main need no sync and no hooks (valid)', () => {
+    for (const request of [
+      { kind: 'run-tests', specs: ['packages/cli/test/a.spec.ts'] },
+      { kind: 'run-target', project: 'cli', target: 'lint' },
+      { ...LINT, base: 'origin/main', patch: 'diff --git a/packages/a.ts b/packages/a.ts\n' },
+      { kind: 'scratch-worktree', base: 'origin/main' },
+    ] as const) {
+      expect(requestStepsOf(LEAN, request)).toStrictEqual(BUILT);
+    }
+  });
+
+  it('[PRST-31] a request that reads the website and a changed-lint of a branch get the sync (valid)', () => {
+    for (const request of [
+      { kind: 'run-tests', specs: ['apps/website/test/a.spec.ts'] },
+      { kind: 'run-target', project: 'website', target: 'lint' },
+      { ...LINT, base: 'origin/main', patch: 'diff --git a/apps/website/a.ts b/apps/website/a.ts' },
+      { ...LINT, base: 'issue-branch' },
+      LINT,
+    ] as const) {
+      expect(requestStepsOf(LEAN, request)).toStrictEqual(SYNCED);
+    }
+  });
+
+  it('[PRST-32] with no key the request names no steps of its own, and a list with no build still gets it (invalid, exceptional)', () => {
+    const request = { kind: 'run-tests', specs: ['a.spec.ts'] } as const;
+    expect(requestStepsOf(undefined, request)).toBeUndefined();
+    expect(requestStepsOf(BARE, request)).toBeUndefined();
+    expect(requestStepsOf({ ...BARE, requestSteps: [] }, request)).toStrictEqual(BUILT);
   });
 });

@@ -4,6 +4,7 @@ import type { Clock, Op, Scope, Task } from '@better-effect/kernel';
 import type { StateError, EndReason } from '@better-effect/zf-model';
 import type { LoopContext, LoopDeps, LoopMemory } from './loop-context.ts';
 import { contain, problemOf } from './loop-contain.ts';
+import { tracedSlot, tracedTask } from './traced.ts';
 import { runControlsOf } from './loop-memory.ts';
 import { endMeter, runIDOf, startMeter } from './loop-meter.ts';
 import { KILL_GRACE_MS, TICK_MS } from '@better-effect/zf-model';
@@ -37,7 +38,8 @@ function guarded(
   return op(`guard-${key}`)(async (task) => {
     const runID = runIDOf(context, key);
     const meter = startMeter(context, memory, key);
-    const problem = problemOf(await task.use(settle(step)));
+    const work = tracedSlot(context, { key, runID }, step);
+    const problem = problemOf(await task.use(settle(work)));
     endMeter(context, memory, key, { meter, runID });
     if (problem !== undefined) await task.use(contain(key, problem, memory, context));
     memory.tasks.delete(key);
@@ -50,7 +52,7 @@ export function spawnerOf(
   memory: LoopMemory,
   context: LoopContext,
 ): (key: string, step: Op<void, StateError>) => void {
-  memory.spawn = (work) => scope.spawn(work);
+  memory.spawn = (work) => scope.spawn(tracedTask(context, work));
   return (key, step) => {
     memory.tasks.set(key, scope.spawn(guarded(key, step, memory, context)));
   };

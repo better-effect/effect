@@ -9,6 +9,17 @@ function fits(size: PoolSize | undefined): size is PoolSize {
   return size === AUTO_SIZE || (size !== undefined && size <= MAX_POOL_SIZE);
 }
 
+function carryFactsIn(
+  section: Record<string, unknown>,
+  problems: string[],
+): Pick<FinishPoolConfig, 'carryFacts'> {
+  if (!Object.hasOwn(section, 'carryFacts')) return {};
+  const { carryFacts } = section;
+  if (isBoolean(carryFacts)) return { carryFacts };
+  problems.push('finish.carryFacts');
+  return {};
+}
+
 export function finishPoolIn(
   root: Record<string, unknown>,
   problems: string[],
@@ -25,5 +36,8 @@ export function finishPoolIn(
   const poolSize = poolSizeIn(section, 'poolSize', DEFAULT_FINISH_POOL.poolSize);
   if (!isBoolean(holdSlot)) problems.push('finish.holdSlot');
   if (!fits(poolSize)) problems.push('finish.poolSize');
-  return isBoolean(holdSlot) && fits(poolSize) ? { finish: { holdSlot, poolSize } } : {};
+  const carried = carryFactsIn(section, problems);
+  return isBoolean(holdSlot) && fits(poolSize)
+    ? { finish: { holdSlot, poolSize, ...carried } }
+    : {};
 }

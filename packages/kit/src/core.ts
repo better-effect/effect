@@ -69,6 +69,7 @@ export type {
   Idempotent,
   Intersect,
   MainArgs,
+  MainContext,
   MainOptions,
   MainSignal,
   MemberOf,
@@ -107,4 +108,5 @@ export type {
   UnknownTags,
   ValueOf,
   ValuesOf,
+  Work,
 } from '@better-effect/core';

@@ -66,15 +66,15 @@ describe('config key stall: unit tests generated from this BDD description: Give
     }
   });
 
-  it('[CSTL-03] the repository config sets 10 minutes and 2 runs, tells a stall with no limit, and leaves rootsFirst and unblock off (exceptional)', () => {
+  it('[CSTL-03] the repository config sets 10 minutes and 2 runs, tells a stall with no limit, and turns rootsFirst and unblock on (exceptional)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind === 'ok' ? found.value.stall : undefined).toStrictEqual({
       afterMinutes: 10,
       maxRuns: 2,
       withoutLimit: true,
-      rootsFirst: false,
-      unblock: { enabled: false, perPass: 0 },
+      rootsFirst: true,
+      unblock: { enabled: true, perPass: 0 },
       ownerWaits: 20,
     });
   });

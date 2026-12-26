@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { generateModules } from '../src/generate.ts';
+import { CLI_VERSION } from '../src/upgrade/run.ts';
 import { FS_ID, PACKAGES_STYLE, TIMEOUT, fsTemplate } from './support/templates-fs-shared.ts';
 import {
   cleanupProjects,
@@ -292,7 +293,9 @@ describe('the file-system recipe airlocks/fs.ts', () => {
     const dir = await makeProject({ 'src/uses.ts': IMPORTER, 'package.json': '{}' });
     const result = await generateModules(await projectInfo(dir), ['src/uses.ts'], realPorts);
     expect(result).toEqual([{ module: FS_ID, path: FS_ID, status: 'written' }]);
-    expect(await readFileText(dir, FS_ID)).toBe(fsTemplate().text(PACKAGES_STYLE));
+    expect(await readFileText(dir, FS_ID)).toBe(
+      `// better-effect template ${CLI_VERSION}\n${fsTemplate().text(PACKAGES_STYLE)}`,
+    );
   });
 
   it('[FS-02] an existing module is reported present and keeps its bytes', TIMEOUT, async () => {

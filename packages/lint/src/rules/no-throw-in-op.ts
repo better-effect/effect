@@ -2,13 +2,7 @@ import type { Fixer, Node, Scope } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, nameOrValueOf, parentOf, span } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { childOf, listOf } from '../kit/node-guards.ts';
-import {
-  accessOfParam,
-  coreNames,
-  emptyParens,
-  isFunctionNode,
-  isOpBody,
-} from '../kit/core-ops.ts';
+import { accessOfParam, coreNames, emptyParens, isOpBody } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -24,6 +18,9 @@ import {
 import { isJavaScriptFile } from '../kit/javascript-file.ts';
 import { declarationEdits, reachesContextFail } from '../kit/op-spec.ts';
 import { messagesOf } from '../catalogue.ts';
+import { declaredPanic, panicImports } from './no-throw-in-op/declared-panic.ts';
+import type { PanicImports } from './no-throw-in-op/declared-panic.ts';
+import { nearestFunction } from './no-throw-in-op/nearest-function.ts';
 
 export const DEFAULT_TAGGED_MODULES: readonly string[] = Object.freeze([]);
 
@@ -94,16 +91,6 @@ function taggedClasses(
     }
   }
   return tagged;
-}
-
-function nearestFunction(node: NodeRecord): NodeRecord | undefined {
-  let current = parentOf(node);
-  while (current !== undefined) {
-    if (isFunctionNode(current)) return current;
-    if (current['type'] === 'ClassBody') return undefined;
-    current = parentOf(current);
-  }
-  return undefined;
 }
 
 function rethrowsCatchParameter(
@@ -211,6 +198,7 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
       let tagged: ReadonlySet<string> = new Set();
       let importedFromModules: ReadonlySet<string> = new Set();
       let lastImport: NodeRecord | undefined;
+      let panics: PanicImports = { names: new Map(), namespaces: new Map() };
 
       const failAccess = (
         fixer: Fixer,
@@ -356,6 +344,20 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
         });
       };
 
+      const checkPanic = (node: Node): void => {
+        const found = declaredPanic(context, asRecord(node), names, panics);
+        if (found === undefined) return;
+        const { callee, fn, beforeFail } = found;
+        context.report({
+          node,
+          messageId: 'panicInOp',
+          suggest:
+            beforeFail === undefined
+              ? []
+              : returnFailSuggestions(callee, fn, (access) => `${beforeFail}${access}`, []),
+        });
+      };
+
       return {
         before(): void {
           const [options] = readOptions<readonly [{ readonly taggedModules: readonly string[] }]>(
@@ -370,8 +372,10 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
           tagged = taggedClasses(classes, names);
           importedFromModules = importedFrom(program, modules);
           lastImport = lastCoreSpecifier(program);
+          panics = panicImports(program);
         },
         ThrowStatement: check,
+        CallExpression: checkPanic,
       };
     },
   }),

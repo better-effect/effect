@@ -6,6 +6,7 @@ export interface FaultsConfig {
   readonly generateTries?: number;
   readonly keepMainOutputs?: boolean;
   readonly mergeMainInRun?: boolean;
+  readonly waitForLimit?: boolean;
 }
 
 export const FAULTS_OFF: FaultsConfig = Object.freeze({

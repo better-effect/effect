@@ -65,6 +65,7 @@ export interface Issue {
   readonly labels: readonly string[];
   readonly createdAt: string;
   readonly body: string;
+  readonly comments?: number;
   readonly blockedBy: number;
   readonly blocking: number;
   readonly updatedAt?: string;
@@ -156,6 +157,8 @@ export interface Candidate {
   readonly held: boolean;
 }
 
+export type Progress = 'returned' | 'started' | 'fresh';
+
 export interface Pick {
   readonly number: number;
   readonly state: string;
@@ -163,6 +166,7 @@ export interface Pick {
   readonly pull: number | undefined;
   readonly title: string;
   readonly hint: string;
+  readonly progress?: Progress;
 }
 
 export function isConflicted(mergeState: string): boolean {
@@ -281,6 +285,7 @@ export interface PickTrace {
   readonly ranked?: (items: readonly Candidate[]) => void;
   readonly skip: (issue: number, reason: string) => void;
   readonly conflict: (issue: number) => void;
+  readonly progress?: (issue: number, progress: Progress) => void;
 }
 const ASKER_LINE: Readonly<RegExp> = Object.freeze(/^Asker-vendor:[ \t]*\S/mu);
 function decisionExclusion(issue: Issue, state: string, worker: Worker): string | undefined {

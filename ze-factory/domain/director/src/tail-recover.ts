@@ -22,6 +22,7 @@ import type { TailAt, TailRecord } from './finish-tail.ts';
 
 export const TAIL_MAX_BYTES = 16_384;
 export const PENDING_MAX_BYTES = 262_144;
+export const TAILS_PER_TURN = 50;
 const TEXT_KEYS = Object.freeze(['slot', 'runId', 'outcome', 'at', 'state', 'harness', 'model']);
 const NULLABLE_KEYS = Object.freeze(['cause', 'reason']);
 const NUMBER_KEYS = Object.freeze(['issue', 'minutes']);
@@ -180,9 +181,12 @@ export function recoverTails(d: PostDeps, input: RecoverTailsInput): Op<number> 
   return op('tail-recover')(async (ctx) => {
     let count = 0;
     for (const root of input.roots) {
-      const rows = await ctx.use(settle(d.files.listRuns(root)));
-      if (rows.kind !== 'ok') continue;
-      for (const row of rows.value) count += await ctx.use(recoverOne(d, input, row.dir));
+      const dirs = await ctx.use(settle(d.files.runDirs(root)));
+      if (dirs.kind !== 'ok') continue;
+      for (const [index, dir] of dirs.value.entries()) {
+        if (index > 0 && index % TAILS_PER_TURN === 0) await ctx.sleep(0);
+        count += await ctx.use(recoverOne(d, input, dir));
+      }
     }
     d.log.event({ event: 'tails-recovered', detail: { count } });
     return count;

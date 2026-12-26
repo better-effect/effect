@@ -4,6 +4,7 @@ import { attempt } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import type { ActInput } from './finish-stage.ts';
 import type { Held, Step } from './finish-common.ts';
+import { allowedDiffStep } from './proposal-allowed.ts';
 import { commitRecorded, retry, stop } from './proposal-common.ts';
 import type { CommitInput } from './proposal-common.ts';
 
@@ -50,6 +51,8 @@ export function commitChecked(a: ActInput, held: Held, input: CheckedCommit): Op
   return op<{ errors: StateError }>('commit-checked')(async (inner) => {
     const problem = await inner.use(indexProblem(a, held, input));
     if (problem !== undefined) return problem;
+    const refused = await inner.use(allowedDiffStep(a, held, input.path));
+    if (refused !== undefined) return refused;
     const step = await inner.use(commitRecorded(a, held, input));
     if (step.kind === 'go') return { ...step, extra: input.notes };
     const at = await inner.use(attempt(a.d.git.head(input.path)));

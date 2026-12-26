@@ -125,7 +125,7 @@ describe('cache/memo-persist-faults', () => {
     const recorded = recordingStore();
     const persist = { ...persistIn(recorded), failure: notFoundSchema };
     const source = loader<string, User, NotFound>(always(failWith(new NotFound({ id: '1' }))));
-    const first = memo(source.factory, { ttl: () => TTL_MS, persist });
+    const first = memo(source.factory, { ttl: () => TTL_MS, clock, persist });
     const expiresAt = clock.now() + TTL_MS;
     expect((await call(first('1'), { clock })).kind).toBe('failure');
     expect(recorded.map.get(USER_KEY)).toStrictEqual({
@@ -134,7 +134,7 @@ describe('cache/memo-persist-faults', () => {
       expiresAt,
     });
     const later = mustNotLoad<NotFound>();
-    const second = memo(later.factory, { persist });
+    const second = memo(later.factory, { clock, persist });
     const outcome = await call(second('1'), { clock });
     const error = outcome.kind === 'failure' ? outcome.error : undefined;
     expect(error).toBeInstanceOf(NotFound);
@@ -185,6 +185,7 @@ describe('cache/memo-persist-faults', () => {
           }
           return TTL_MS;
         },
+        clock,
         persist: persistIn(recorded),
       });
       const caller = start(memoized('1'), { clock });

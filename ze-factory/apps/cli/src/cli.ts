@@ -29,7 +29,7 @@ import type {
   Flags,
 } from '@better-effect/zf-model';
 import { parseFlags } from './flags.ts';
-import { runningLine, savedStateOf } from './start-state.ts';
+import { outageOf, runningLine, savedStateOf } from './start-state.ts';
 import { moveAndInstall, moveInputOf, NEWER_CODE_LINE } from './main-install.ts';
 import { reloadPortOf } from './reload-port.ts';
 import { readForRestart } from './restart-answer.ts';
@@ -140,6 +140,7 @@ function stopped(report: MachineReport): CheckFailed | undefined {
         check: line.name,
         message: `${line.name}: ${line.detail}`,
         fix: line.fix ?? '',
+        ...(line.outage === true ? { outage: true } : {}),
       });
 }
 
@@ -304,6 +305,7 @@ function startPlan(
           config,
           env: deps.env,
           restart: deps.restart > 0,
+          outage: await ctx.use(outageOf(deps, config, { repository, mainClone })),
         },
         {
           core,
@@ -313,6 +315,9 @@ function startPlan(
           exec: deps.exec,
           harnesses: (listedIDs) => pluginsOf(sourceOf(deps), listedIDs, start.factories),
           ...gateStartOf(deps),
+          say: (line) => {
+            deps.prompter.say(line);
+          },
         },
       ),
     );

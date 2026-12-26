@@ -105,6 +105,47 @@ describe('event log schema: unit tests generated from this BDD description: Give
     );
   });
 
+  it('[EVL-10] the events of the PR lines and of new work take their fields, and a missing or a wrong field is a problem (valid, invalid)', () => {
+    const lines = { at: AT, v: EVENT_VERSION, event: 'pr-lines' };
+    const detail = {
+      openPrs: 4,
+      merged: 1,
+      lines: 3,
+      free: 1,
+      freeIssues: [7],
+      reasons: { cooldown: 1 },
+      gaps: 1,
+      gapIssues: [{ issue: 8, state: 'code-review', why: 'no slot lists the stage' }],
+      noLine: 0,
+      noLinePrs: [],
+    };
+    expect(eventProblems({ ...lines, detail })).toStrictEqual([]);
+    expect(eventProblems({ ...lines, detail: { ...detail, free: 'one' } })).toHaveLength(1);
+    const started = { at: AT, v: EVENT_VERSION, event: 'new-work-started' };
+    const told = {
+      issue: 9,
+      state: 'red',
+      prLines: 3,
+      missed: 0,
+      missedIssues: [],
+      unblocks: false,
+      reasons: {},
+    };
+    expect(eventProblems({ ...started, detail: told })).toStrictEqual([]);
+    expect(eventProblems({ ...started, detail: { ...told, unblocks: 1 } })).toHaveLength(1);
+    const more = {
+      ...told,
+      progress: 'fresh',
+      jumped: false,
+      startedLeft: 1,
+      startedLeftIssues: [7],
+      startedWaiting: 2,
+      startedReasons: { 'Waiting for owner': 2 },
+    };
+    expect(eventProblems({ ...started, detail: more })).toStrictEqual([]);
+    expect(eventProblems({ ...started, detail: { ...more, startedLeft: 'x' } })).toHaveLength(1);
+  });
+
   it('[EVL-04] an unknown field, a bad name and a bad time are problems, and a value that is no object is told (invalid, exceptional)', () => {
     expect(eventProblems({ at: 'soon', event: 'Bad Name', extra: 1 })).toHaveLength(3);
     expect(eventProblems('text')).toStrictEqual(['#: expected type object']);
@@ -118,5 +159,48 @@ describe('event log schema: unit tests generated from this BDD description: Give
     expect(
       decodeEvent({ at: AT, event: 'x', v: 'two', slot: 1, runId: 2, issue: 'a', detail: [] }),
     ).toStrictEqual({ at: AT, event: 'x' });
+  });
+
+  it('[EVL-06] a ready-adopted event names the parts it kept, and one with no saved time is a problem (valid, invalid)', () => {
+    const detail = {
+      issue: 7,
+      state: 'plan',
+      savedMs: 9000,
+      orderMs: 4000,
+      ageMs: 60_000,
+      level: 9,
+      kept: ['linked'],
+      refreshed: [],
+    };
+    const event = { at: AT, v: EVENT_VERSION, event: 'ready-adopted' };
+    expect(eventProblems({ ...event, detail })).toStrictEqual([]);
+    expect(eventProblems({ ...event, detail: { ...detail, savedMs: undefined } })).toHaveLength(1);
+  });
+
+  it('[EVL-14] the events of the times and of the gauges take their fields, an old op-times line with no places is still right, and a missing count is a problem (valid, invalid)', () => {
+    const lineOf = (event: string, detail: Readonly<Record<string, unknown>>) => ({
+      at: AT,
+      v: EVENT_VERSION,
+      event,
+      detail,
+    });
+    const times = { totalMs: 5, steps: { a: 5 }, from: 1, spans: [['a', 0, 5]] };
+    const good = [
+      lineOf('op-times', { totalMs: 5, steps: { a: 5 } }),
+      lineOf('op-times', times),
+      lineOf('tick-times', { ...times, tick: 3 }),
+      lineOf('claim-times', { ...times, claimed: 0 }),
+      lineOf('start-timing', { step: 'slots-open', ms: 4 }),
+      lineOf('start-timing', { step: 'first-claim', ms: 4, from: 1, issue: 7 }),
+      lineOf('loop-blocked', { ms: 300, from: 1, more: 0 }),
+      lineOf('call-times', { from: 1, calls: [['git.fetch', 0, 5]], dropped: 0 }),
+      lineOf('op-counts', { ops: 2, names: 1, top: [['a', 2, 0.1]] }),
+      lineOf('otel-started', { sample: 1, minSpanMs: 20 }),
+      lineOf('otel-spans', { made: 1, sent: 1, failed: 0, dropped: 0, queued: 0 }),
+    ];
+    for (const line of good) expect(eventProblems(line)).toStrictEqual([]);
+    expect(eventProblems(lineOf('tick-times', times))).toHaveLength(1);
+    expect(eventProblems(lineOf('otel-spans', { made: 1 }))).toHaveLength(4);
+    expect(eventProblems(lineOf('gauges', {}))).toHaveLength(6);
   });
 });

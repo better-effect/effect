@@ -111,11 +111,22 @@ export function flowWalk(line: Pick, flow: FlowState): FlowCheck {
   return flowCheck(line, flow.load, flow.started, flow.config);
 }
 
+function returnedFirst(lines: readonly Pick[]): readonly Pick[] {
+  const leads = (line: Pick): boolean => line.progress === 'returned' || line.hint === OWN_HINT;
+  return [...lines.filter(leads), ...lines.filter((line) => !leads(line))];
+}
+
 export function latestFirst(lines: readonly Pick[], flow: FlowState): readonly Pick[] {
   if (atMaxPrs(flow.load, flow.started, flow.config)) return latestStageFirst(lines);
-  if (flow.config.latestFirst !== true) return lines;
+  const { latestFirst: byStage = false, startedFirst = false } = flow.config;
+  if (!byStage && !startedFirst) return lines;
   const isOpen = (line: Pick): boolean => line.pull !== undefined || line.hint === OWN_HINT;
-  return [...latestStageFirst(lines.filter(isOpen)), ...lines.filter((line) => !isOpen(line))];
+  const open = lines.filter(isOpen);
+  const sorted = byStage ? latestStageFirst(open) : open;
+  return [
+    ...(startedFirst ? returnedFirst(sorted) : sorted),
+    ...lines.filter((line) => !isOpen(line)),
+  ];
 }
 
 export function startsPr(line: Pick): boolean {

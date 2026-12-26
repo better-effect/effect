@@ -1,3 +1,4 @@
+import type { AuthorTrust } from '@better-effect/tools-pick';
 import { CHANNELS_TOOL, EVENTS_PAGE, POST_MAX, WORKSPACES_TOOL } from './config.ts';
 import type { Feed, Pass } from './bridge.ts';
 import {
@@ -28,6 +29,7 @@ export interface FeedRooms {
 export interface FeedInput {
   readonly repository: string;
   readonly owner: string;
+  readonly trust?: AuthorTrust;
   readonly events: () => Promise<Outcome<readonly unknown[]>>;
   readonly comments: () => Promise<Outcome<readonly unknown[]>>;
   readonly rows: () => Promise<Outcome<readonly RosterRow[]>>;
@@ -103,8 +105,8 @@ async function toldOf(input: FeedInput, state: BridgeState): Promise<Outcome<Tol
   if (read.kind !== 'ok') return read;
   const comments = said.kind === 'ok' ? said.value : [];
   const events = eventsOf(read.value);
-  const ran = runsOf(comments, state.traces);
-  const notes = notesOf(comments, events);
+  const ran = runsOf(comments, state.traces, input.trust);
+  const notes = notesOf(comments, events, input.trust);
   const next = statusText(events, state.events, input.repository, notes, ran.runs);
   const alone = ran.runs.filter((run) => !next.used.includes(run.id));
   const runs = runText(alone, input.repository, events);

@@ -1,35 +1,30 @@
-# Add the stubs
+# Add the stubs that the backbone lacks
 
 <when>
 
-- The spec needs a declaration that does not exist yet.
+- The spec needs a declaration that the backbone does not hold.
 
 </when>
 
 <contract>
 
 - changes:
-  - artifact: the stubs and the generated files, on the work branch.
-  - marker: <fact>tracker.markers:plan-gap</fact>, when the runner reports that the test-scope check refuses a listed file.
-  - label: the stage label, back to plan, with the plan gap.
-- retry: read-back: the files of your worktree before a second write, the comments of the issue before a second post, and the labels of the issue before a swap.
+  - artifact: the missing types and stubs and their generated files, on the work branch.
+- retry: read-back: the files of your worktree before a second write.
 - judgment: model: the declarations and the stubs.
 
 </contract>
 
 <do>
 
-- Add only type declarations and stubs, in the source files that the plan lists.
-- When a declaration changes a public API: write the generated API report and a changeset. Write the report with <action>build:api-report-write</action> for each package whose public API changes. Write the doc pages with <action>build:doc-pages</action> too, and keep what they change for the test commit: their gates fail at RED when the exports change. They are generated files, so the RED scope check allows them. Name them in the RED READY comment.
-- The runner runs the `typecheck`, `lint` and `build` targets of each affected project before the push, and sends each failure back as a follow-up. Run no target for the stubs yourself.
-- When the runner sends a follow-up for the gate `red-scope` that refuses a file that the plan lists: drop the effect `push` and report a plan gap as `ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md` says. Ask for the file in the red-files block of the plan.
+- Add only the missing types and stubs, in the files that the plan lists, in the forms of the backbone. They go into the test commit.
+- When the plan does not list the file, or the gate `red-scope` refuses it: add no `push`, and report a plan gap.
 
 </do>
 
 <do-not>
 
 - Do not write real logic.
-- Do not edit the API report by hand.
 
 </do-not>
 
@@ -41,9 +36,7 @@
 
 <knowledge>
 
-- `ai-sdlc/common-knowledge/commands/red-scope-check.md`
 - `ai-sdlc/repository/knowledge/stubs.md`
-- `ai-sdlc/repository/knowledge/scope.md`
-- `ai-sdlc/repository/knowledge/checks.md`
+- `ai-sdlc/common-knowledge/commands/red-scope-check.md`
 
 </knowledge>

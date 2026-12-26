@@ -12,6 +12,7 @@ import type {
   IssueTrackerPort,
   MergeQueuePort,
   PullRequestPort,
+  RequestExecutor,
 } from '@better-effect/zf-ports';
 import type { MarkerText } from '@better-effect/zf-process-rules';
 import type { RunFiles } from '@better-effect/zf-state';
@@ -39,6 +40,8 @@ export interface RequestContext extends OrderTuning {
   readonly markerRows?: ReadonlyMap<string, string>;
   readonly rows: readonly TransitionRowView[];
   readonly signal: StopSignal;
+  readonly making?: SerialLock;
+  readonly requestExecutor?: RequestExecutor;
   readonly now: () => number;
   readonly privateDir?: string | undefined;
   readonly record: (patch: {
@@ -85,6 +88,7 @@ export interface Scratched {
         readonly conflicts: readonly string[];
         readonly prepared: boolean;
         readonly sha?: string;
+        readonly steps?: readonly string[];
       }
     | undefined;
   readonly failed: readonly string[];

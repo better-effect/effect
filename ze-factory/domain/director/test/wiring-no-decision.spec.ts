@@ -31,7 +31,7 @@ function noDecisionOf(config: ReturnType<typeof sampleConfig>): readonly string[
   return portsOf(config).noDecision;
 }
 
-describe('wiring no decision: unit tests generated from this BDD description: Given a director config with decide.excludedModels, When the director builds the candidate ports, Then the ports carry the excluded models, an empty list for the default, and the list in its order (ADWN-01 to ADWN-03); When the config holds or lacks claimWalk.freshReads, Then the ports carry that cap or the default (ADWN-04); When it holds or lacks decide.unstaffedMinutes, Then the ports carry that time or 0 (ADWN-05); When it holds or lacks flow, stall and stageViews, Then the ports carry each key that is there and no other (ADWN-06); When it holds or lacks claimWalk.findPull, Then the ports carry the switch or off (ADWN-07)', () => {
+describe('wiring no decision: unit tests generated from this BDD description: Given a director config with decide.excludedModels, When the director builds the candidate ports, Then the ports carry the excluded models, an empty list for the default, and the list in its order (ADWN-01 to ADWN-03); When the config holds or lacks claimWalk.freshReads, Then the ports carry that cap or the default (ADWN-04); When it holds or lacks decide.unstaffedMinutes, Then the ports carry that time or 0 (ADWN-05); When it holds or lacks flow, stall and stageViews, Then the ports carry each key that is there and no other (ADWN-06); When it holds or lacks claimWalk.findPull, Then the ports carry the switch or off, and claimWalk.warmWidth reaches them as written or not at all (ADWN-07, ADWN-08); When it holds or lacks claimWalk.listSlots, Then the ports carry the switch or off (ADWN-09)', () => {
   it('[ADWN-01] the default config gives an empty list (valid)', () => {
     expect(noDecisionOf(sampleConfig())).toStrictEqual([]);
   });
@@ -78,6 +78,19 @@ describe('wiring no decision: unit tests generated from this BDD description: Gi
     expect(portsOf(bare)).not.toHaveProperty('stall');
     expect(portsOf(bare)).not.toHaveProperty('flow');
     expect(portsOf(bare)).not.toHaveProperty('stageViews');
+  });
+
+  it('[ADWN-08] claimWalk.warmWidth reaches the ports, and a config without it leaves it out (valid, exceptional)', () => {
+    const on = sampleConfig({ claimWalk: { freshReads: 7, warmWidth: 25 } });
+    expect(portsOf(on).warmWidth).toBe(25);
+    expect('warmWidth' in portsOf(sampleConfig())).toBe(false);
+  });
+
+  it('[ADWN-09] the switch claimWalk.listSlots reaches the ports, and a config without it gives off (valid, exceptional)', () => {
+    expect(portsOf(sampleConfig({ claimWalk: { freshReads: 7, listSlots: true } })).listSlots).toBe(
+      true,
+    );
+    expect(portsOf(sampleConfig()).listSlots).toBe(false);
   });
 
   it('[ADWN-07] the switch claimWalk.findPull reaches the ports, and a config without it gives off (valid, exceptional)', () => {

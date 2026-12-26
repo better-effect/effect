@@ -57,12 +57,19 @@ function joined(newer: Thread, older: Thread | undefined): Thread | undefined {
   return { ...older, comments: [...older.comments, ...newer.comments] };
 }
 
+export function itemAlias(n: number, issueFields: string, pullFields = issueFields): string {
+  const number = String(n);
+  return `i${number}:issueOrPullRequest(number:${number}){...on Issue{${issueFields}} ...on PullRequest{${pullFields}}}`;
+}
+
 export function olderQuery(
   threads: readonly { readonly number: number; readonly before: string }[],
 ): string {
-  const aliases = threads.map(
-    ({ number, before }) =>
-      `i${String(number)}:issue(number:${String(number)}){comments(last:${String(HELD_COMMENTS)},before:${JSON.stringify(before)}){${COMMENT_FIELDS}}}`,
+  const aliases = threads.map(({ number, before }) =>
+    itemAlias(
+      number,
+      `comments(last:${String(HELD_COMMENTS)},before:${JSON.stringify(before)}){${COMMENT_FIELDS}}`,
+    ),
   );
   return `query($o:String!,$r:String!){repository(owner:$o,name:$r){${aliases.join(' ')}}}`;
 }

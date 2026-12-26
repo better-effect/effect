@@ -17,6 +17,7 @@ describe('cache/memo ttl at completion', () => {
       capacity: 2,
       ttl: (_result: Result<number, never>, key: string) =>
         key === 'extra' ? extraTtl : Number.POSITIVE_INFINITY,
+      clock,
     });
     for (const key of ['a', 'extra', 'b', 'a', 'b']) await call(m(key), { clock });
     expect(l.loads).toStrictEqual(['a', 'extra', 'b']);
@@ -26,6 +27,7 @@ describe('cache/memo ttl at completion', () => {
       capacity: 2,
       ttl: (_result: Result<number, never>, key: string) =>
         key === 'extra' ? extraTtl : Number.POSITIVE_INFINITY,
+      clock,
     });
     l.loads.length = 0;
     extraTtl = SECOND;
@@ -49,6 +51,7 @@ describe('cache/memo ttl at completion', () => {
         asked.push(result);
         return result.kind === 'ok' ? SECOND : 0;
       },
+      clock,
     });
     const outcomes = [];
     for (let calls = 0; calls < 3; calls += 1) outcomes.push(await call(m('k'), { clock }));
@@ -86,7 +89,7 @@ describe('cache/memo ttl at completion', () => {
   it('[B-Effect-coreconc01-93] [regression] the ttl counts from the moment that the value is there', async () => {
     const clock = fakeClock();
     const l = loader<string, number, never>(always(succeed(1, 2 * SECOND)));
-    const m = memo(l.factory, { key: id, ttl: () => SECOND });
+    const m = memo(l.factory, { key: id, ttl: () => SECOND, clock });
     const first = call(m('k'), { clock });
     await flush();
     await clock.advance(SECOND);

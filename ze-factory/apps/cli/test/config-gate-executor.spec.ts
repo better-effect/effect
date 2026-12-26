@@ -16,7 +16,7 @@ function messageOf(section: unknown): string | undefined {
   return found.kind === 'failure' ? found.error.message : undefined;
 }
 
-describe('config key gateExecutor: unit tests generated from this BDD description: Given the text of a config file with or without the key gateExecutor, When the start decodes the config, Then a missing key leaves the field out and an empty section keeps the gates on this machine (CGEX-01), the written values are kept (CGEX-02), a bad value is refused with its name (CGEX-03), and a workflow outside the workflow folder or a gate that CI cannot judge is refused (CGEX-04); and the file of the repository sends the two lint and type gates to CI (CGEX-05)', () => {
+describe('config key gateExecutor: unit tests generated from this BDD description: Given the text of a config file with or without the key gateExecutor, When the start decodes the config, Then a missing key leaves the field out and an empty section keeps the gates on this machine (CGEX-01), the written values are kept (CGEX-02), a bad value is refused with its name (CGEX-03), and a workflow outside the workflow folder or a gate that CI cannot judge is refused (CGEX-04); and the file of the repository runs each gate on this machine first and sends the five that CI can judge to CI when the wait is over 300 seconds, with shared reads that do not stop at a slow budget (CGEX-05); and the bound and the list of the kind overflow are kept or refused by name (CGEX-06)', () => {
   it('[CGEX-01] a missing key has no field, and an empty section is the default with the kind local (valid)', () => {
     expect(executorOf({})).toBeUndefined();
     expect(executorOf({ gateExecutor: {} })).toStrictEqual(DEFAULT_GATE_EXECUTOR);
@@ -32,6 +32,8 @@ describe('config key gateExecutor: unit tests generated from this BDD descriptio
       startSeconds: 30,
       limitMinutes: 5,
       pollSeconds: 10,
+      readPriority: 'must',
+      shareReads: true,
     };
     expect(executorOf({ gateExecutor: section })).toStrictEqual(section);
   });
@@ -44,6 +46,8 @@ describe('config key gateExecutor: unit tests generated from this BDD descriptio
       startSeconds: 0,
       limitMinutes: 1.5,
       pollSeconds: 4,
+      readPriority: 'first',
+      shareReads: 'yes',
     };
     for (const [key, value] of Object.entries(bad)) {
       expect(messageOf({ [key]: value })).toBe(`the config file has no valid gateExecutor.${key}`);
@@ -69,13 +73,30 @@ describe('config key gateExecutor: unit tests generated from this BDD descriptio
     ]);
   });
 
-  it('[CGEX-05] the repository config sends the two lint and type gates to CI (valid)', () => {
+  it('[CGEX-06] the kind overflow keeps its bound and its list, and bad ones are refused (valid, invalid)', () => {
+    const section = { kind: 'overflow', maxLocalWaitSeconds: 0, alwaysCi: ['lint-types'] };
+    expect(executorOf({ gateExecutor: section })).toStrictEqual({
+      ...DEFAULT_GATE_EXECUTOR,
+      ...section,
+    });
+    for (const [key, value] of [
+      ['maxLocalWaitSeconds', -1],
+      ['alwaysCi', ['clean-room']],
+      ['alwaysCi', 'lint-types'],
+    ] as const) {
+      expect(messageOf({ [key]: value })).toBe(`the config file has no valid gateExecutor.${key}`);
+    }
+  });
+
+  it('[CGEX-05] the repository config sends the five gates to CI only over the bound, shares their reads and reads them as must (valid)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
-    expect(found.kind === 'ok' ? found.value.gateExecutor?.kind : undefined).toBe('ci');
-    expect(found.kind === 'ok' ? found.value.gateExecutor?.ciGates : undefined).toStrictEqual([
-      'lint-types',
-      'red-lint-types',
-    ]);
+    expect(found.kind === 'ok' ? found.value.gateExecutor : undefined).toMatchObject({
+      kind: 'overflow',
+      maxLocalWaitSeconds: 300,
+      ciGates: ['vocabulary', 'lint-types', 'red-lint-types', 'red-repository', 'api-report'],
+      readPriority: 'must',
+      shareReads: true,
+    });
   });
 });

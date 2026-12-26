@@ -6,6 +6,7 @@ import {
   isRecord,
   nodesOf,
   rangeOf,
+  span,
   stringTextOf,
 } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
@@ -49,6 +50,7 @@ interface Mismatch {
 
 interface HeldBase {
   readonly at: NodeRecord;
+  readonly literals: readonly NodeRecord[];
   readonly shared: boolean;
 }
 
@@ -76,12 +78,15 @@ function mismatchOf(node: NodeRecord, call: NodeRecord): Mismatch | undefined {
   return { name, tag };
 }
 
-function renameTag({ name, tag }: Mismatch) {
-  const quote = quoteOf(tag);
-  const [start, end] = rangeOf(tag);
+function renameTag({ name, tag }: Mismatch, literals: readonly NodeRecord[]) {
+  const text = stringTextOf(tag);
+  const strings = [...literals.filter((literal) => stringTextOf(literal) === text), tag];
   return {
     messageId: 'renameTag',
-    fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], `${quote}${name}${quote}`),
+    fix: (fixer: Fixer) =>
+      strings.map((node) =>
+        fixer.replaceTextRange(span(node), `${quoteOf(node)}${name}${quoteOf(node)}`),
+      ),
   };
 }
 
@@ -137,10 +142,11 @@ const createNoNameClassMismatchRule = (): YagniRule =>
       const checkTagged = (node: NodeRecord, call: NodeRecord, held?: HeldBase): void => {
         const mismatch = mismatchOf(node, call);
         if (mismatch === undefined) return;
+        const literals = held?.literals ?? [];
         context.report({
           node: asNode(held?.at ?? mismatch.tag),
           messageId: 'tagMismatch',
-          ...(held?.shared === true ? {} : { suggest: [renameTag(mismatch)] }),
+          ...(held?.shared === true ? {} : { suggest: [renameTag(mismatch, literals)] }),
         });
       };
 
@@ -173,7 +179,7 @@ const createNoNameClassMismatchRule = (): YagniRule =>
           checkError(node, base);
           return;
         }
-        checkTagged(node, found.call, { at: base, shared: found.shared });
+        checkTagged(node, found.call, { at: base, literals: found.literals, shared: found.shared });
       };
 
       const checkClass = (node: Node): void => {

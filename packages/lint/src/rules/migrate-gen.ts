@@ -25,7 +25,7 @@ import { typeOnlyImportAfterGen } from './migrate-gen/type-import.ts';
 import { opContextTidies } from './migrate-gen/op-context.ts';
 import { coreNames } from '../kit/core-ops.ts';
 import { paramsText } from '../kit/text.ts';
-import { printRef } from './migrate-gen/typed-inline.ts';
+import { printRef, raisesOneErrorClass } from './migrate-gen/typed-inline.ts';
 import { messagesOf } from '../catalogue.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
 import { descendantsOf } from './migrate-services/edits.ts';
@@ -145,6 +145,10 @@ export const migrateGenRule: YagniRule = Object.freeze(
         },
         lookup,
         pipeUse: (call) => pipeUseOf(context, call, bindings),
+        raisesOneErrorClass(operand) {
+          const services = getTypedServices(context);
+          return services !== undefined && raisesOneErrorClass(services, operand);
+        },
         analyze(call) {
           const cached = analyses.get(call);
           if (cached !== undefined) return cached;

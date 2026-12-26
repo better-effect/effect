@@ -37,6 +37,7 @@ export type RulesRead =
   | { readonly kind: 'restart'; readonly keys: readonly string[] };
 
 export interface ReadyRules {
+  readonly inPlace: boolean;
   readonly sha: string;
   readonly paths: readonly string[];
   readonly rules: ReloadedRules;

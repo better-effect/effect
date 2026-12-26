@@ -288,7 +288,12 @@ describe('finishing pool: unit tests generated from this BDD description: Given 
   it('[FPL-08] a run that enters the pool wakes the loop, also after a claim step that is at work (valid)', () => {
     expect(poolOf(wiringOf(undefined))).toBeUndefined();
     const c = wiringOf(ON);
+    let asked = 0;
+    c.memory.claimSoon = () => {
+      asked += 1;
+    };
     poolOf(c)?.entered();
+    expect(asked).toBe(1);
     expect([c.memory.wake.take(), c.memory.freedInClaim]).toStrictEqual([true, false]);
     c.memory.claimTask = {
       done: Promise.withResolvers<never>().promise,

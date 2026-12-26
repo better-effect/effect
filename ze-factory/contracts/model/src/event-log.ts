@@ -20,12 +20,19 @@ export interface LoggedEvent {
 const NUMBER: JSONValue = Object.freeze({ type: 'number' });
 const COUNTS: JSONValue = Object.freeze({ type: 'object' });
 
+const ROWS: JSONValue = Object.freeze({ type: 'array' });
+
 function open(shape: Shape, optional: readonly string[] = []): JSONValue {
   return {
     type: 'object',
     required: Object.keys(shape).filter((name) => !optional.includes(name)),
     properties: { ...shape },
   };
+}
+
+function timesOf(more: Shape = {}): JSONValue {
+  const shape = { ...more, totalMs: NUMBER, steps: COUNTS, from: NUMBER, spans: ROWS };
+  return open(shape, ['from', 'spans']);
 }
 
 export function eventDetails(): Readonly<Record<string, JSONValue>> {
@@ -52,7 +59,29 @@ export function eventDetails(): Readonly<Record<string, JSONValue>> {
       result: choice(['ok', 'failed']),
     }),
     'heavy-dropped': open({ ...job, waitMs: NUMBER }),
-    'op-times': open({ totalMs: NUMBER, steps: COUNTS }),
+    'op-times': timesOf(),
+    'tick-times': timesOf({ tick: whole() }),
+    'claim-times': timesOf({ claimed: whole() }),
+    'start-timing': open({ step: text(), ms: NUMBER, from: NUMBER }, ['from']),
+    gauges: open({
+      slots: open({ total: whole(), busy: whole(), free: whole(), held: whole() }),
+      lanes: COUNTS,
+      gh: COUNTS,
+      tick: open({ tick: whole(), ms: NUMBER, sinceMs: NUMBER }),
+      loop: open({ p50: NUMBER, p99: NUMBER, max: NUMBER, use: NUMBER }),
+      children: whole(),
+    }),
+    'loop-blocked': open({ ms: NUMBER, from: NUMBER, more: whole() }),
+    'call-times': open({ from: NUMBER, calls: ROWS, dropped: whole() }),
+    'op-counts': open({ ops: whole(), names: whole(), top: ROWS }),
+    'otel-started': open({ sample: NUMBER, minSpanMs: NUMBER }),
+    'otel-spans': open({
+      made: whole(),
+      sent: whole(),
+      failed: whole(),
+      dropped: whole(),
+      queued: whole(),
+    }),
     'run-started': open({ harness: text(), model: text() }),
     'run-ended': open({
       outcome: text(),
@@ -85,6 +114,44 @@ export function eventDetails(): Readonly<Record<string, JSONValue>> {
       ['ownerCount', 'owner'],
     ),
     'owner-waits': open({ ownerCount: whole(), owner }),
+    'pr-opened': open({ pull: orNull('integer') }),
+    'pr-lines': open({
+      openPrs: whole(),
+      merged: whole(),
+      lines: whole(),
+      free: whole(),
+      freeIssues: listOf(whole()),
+      reasons: COUNTS,
+      gaps: whole(),
+      gapIssues: listOf(open({ issue: whole(), state: text(), why: text() })),
+      noLine: whole(),
+      noLinePrs: listOf(whole()),
+    }),
+    'new-work-started': open(
+      {
+        issue: whole(),
+        state: text(),
+        prLines: whole(),
+        missed: whole(),
+        missedIssues: listOf(whole()),
+        unblocks: { type: 'boolean' },
+        reasons: COUNTS,
+        progress: text(),
+        jumped: { type: 'boolean' },
+        startedLeft: whole(),
+        startedLeftIssues: listOf(whole()),
+        startedWaiting: whole(),
+        startedReasons: COUNTS,
+      },
+      [
+        'progress',
+        'jumped',
+        'startedLeft',
+        'startedLeftIssues',
+        'startedWaiting',
+        'startedReasons',
+      ],
+    ),
     'flow-moving': open({ minutes: whole(), slots: whole() }),
     'unblock-take': open({ issue: whole(), holds: whole() }),
     'unblock-pass': open(
@@ -98,6 +165,17 @@ export function eventDetails(): Readonly<Record<string, JSONValue>> {
       ['why'],
     ),
     'gh-calls': open({ calls: whole(), total: whole(), kinds: COUNTS }, ['kinds']),
+    'claim-ref': open(
+      {
+        op: choice(['create', 'delete']),
+        by: choice(['git', 'api']),
+        ref: text(),
+        answer: text(),
+        ms: NUMBER,
+        why: text(),
+      },
+      ['why'],
+    ),
     'gate-ran': open({
       gate: text(),
       head: text(),
@@ -106,6 +184,20 @@ export function eventDetails(): Readonly<Record<string, JSONValue>> {
       ms: NUMBER,
       issue: whole(),
     }),
+    'ready-made': open({ issue: whole(), state: text(), ms: NUMBER, level: whole() }),
+    'ready-adopted': open({
+      issue: whole(),
+      state: text(),
+      savedMs: NUMBER,
+      orderMs: NUMBER,
+      ageMs: NUMBER,
+      level: whole(),
+      kept: listOf(text()),
+      refreshed: listOf(text()),
+    }),
+    'ready-missed': open({ issue: whole(), state: text(), orderMs: NUMBER, level: whole() }),
+    'ready-stale': open({ issue: whole(), state: text(), why: text(), level: whole() }),
+    'ready-dropped': open({ issue: whole(), state: text(), why: text(), level: whole() }),
     'gate-failure-repeated': open({ gate: text(), head: text(), issue: whole() }),
     'generate-failed': open({ command: text(), why: text() }),
     'start-beat': open({ slots: whole() }),

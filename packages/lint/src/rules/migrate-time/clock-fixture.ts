@@ -1,5 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { asRecord, childNodes, isRecord } from '../../kit/ast.ts';
+import { asRecord, isRecord, pushChildNodes } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isEmitted } from '../../kit/emitted-names.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
@@ -55,7 +55,7 @@ function definitionOf(program: NodeRecord, name: string): unknown {
     if (current['type'] === 'FunctionDeclaration' && nameOf(current['id']) === name) {
       return { type: 'FunctionExpression', body: current['body'] };
     }
-    stack.push(...childNodes(current));
+    pushChildNodes(stack, current);
   }
   return undefined;
 }

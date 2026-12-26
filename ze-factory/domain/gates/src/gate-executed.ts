@@ -65,9 +65,22 @@ function remoteRan(g: Gate, step: string, command: Command, gate: string): Op<Ra
   });
 }
 
-export function executedOf(g: Gate, step: string, command: Command, gate: string = step): Op<Ran> {
+export interface ExecutedHow {
+  readonly gate?: string;
+  readonly here?: { readonly command: Command; readonly queue?: string; readonly party: string };
+}
+
+export function executedOf(
+  g: Gate,
+  step: string,
+  command: Command,
+  how: ExecutedHow = {},
+): Op<Ran> {
   return op('gate-executed')(async (ctx) => {
+    const { gate = step, here } = how;
     const remote = await ctx.use(remoteRan(g, step, command, gate));
-    return remote ?? (await ctx.use(runOf(g, step, command, { heavy: true, gate })));
+    if (remote !== undefined) return remote;
+    const { command: own = command, ...place } = here ?? {};
+    return ctx.use(runOf(g, step, own, { heavy: true, gate, ...place }));
   });
 }

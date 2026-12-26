@@ -32,6 +32,9 @@ const RUN_MAIN_NAME_EXPORTS: Readonly<Record<(typeof RUN_MAIN_NAME_PAGES)[number
 };
 const EXAMPLES_HEADING = '\n## Examples\n';
 const CORE_SAMPLE = /^```ts\n[^`]*from '@better-effect\/core';\n[^`]*^```$/mu;
+const WORK_PAGE = 'packages/core/docs/work.md';
+const WORK_SAMPLE =
+  /^```ts\n[^`]*import type \{ Work \} from '@better-effect\/core';\n[^`]*^```$/mu;
 
 function projectTargets(): unknown {
   const project: unknown = JSON.parse(readRepoFile('tools/project.json'));
@@ -76,6 +79,12 @@ describe('doc sample gate: wiring', () => {
       expect(definition, page).toBeDefined();
       expect(examples, page).toMatch(CORE_SAMPLE);
     }
+  });
+
+  it('[DX-36] the Work page holds a ts sample that imports the type Work from @better-effect/core, below Examples', () => {
+    const [, examples = ''] = readRepoFile(WORK_PAGE).split(EXAMPLES_HEADING);
+    expect(examples).not.toContain('No examples yet.');
+    expect(examples).toMatch(WORK_SAMPLE);
   });
 });
 

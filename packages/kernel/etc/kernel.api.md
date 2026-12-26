@@ -18,31 +18,31 @@ export class AbandonedWork extends Error {
     readonly names: readonly string[];
 }
 
-// @public (undocumented)
+// @public
 export type Airlock<E> = <A>(call: (signal: AbortSignal) => PromiseLike<A> | A) => Op<A, E>;
 
-// @public (undocumented)
+// @public
 export function airlock<E>(options: AirlockOptions<E>): Airlock<E>;
 
-// @public (undocumented)
+// @public
 export const AIRLOCK_RETRY_BASE = 100;
 
-// @public (undocumented)
+// @public
 export const AIRLOCK_RETRY_FACTOR = 2;
 
-// @public (undocumented)
+// @public
 export const AIRLOCK_RETRY_MAX_DELAY = 2000;
 
-// @public (undocumented)
+// @public
 export const AIRLOCK_RETRY_TIMES = 3;
 
-// @public (undocumented)
+// @public
 export interface AirlockBaseOptions<E> {
     // (undocumented)
     readonly classify: (thrown: unknown) => E;
 }
 
-// @public (undocumented)
+// @public
 export type AirlockOptions<E> = AirlockBaseOptions<E> & {
     readonly retryOnError?: RetryOnError<NoInfer<E>> | false;
     readonly times?: number;
@@ -128,7 +128,7 @@ export function err<E>(error: E): Err<E>;
 // @public (undocumented)
 export type ErrorOf<O> = O extends Op<unknown, infer E, never> ? E : never;
 
-// @public (undocumented)
+// @public
 export type FailureClass = abstract new (...args: never[]) => unknown;
 
 // @public (undocumented)
@@ -178,7 +178,7 @@ export const INVALID_ABANDON_AFTER_MESSAGE = "abandonAfter must be a positive nu
 // @public
 export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
 
-// @public (undocumented)
+// @public
 export const isTransient: (failure: unknown) => boolean;
 
 // @public
@@ -187,7 +187,12 @@ export type MainArgs<A, E, R> = {} extends R ? [options?: MainOptions<A, E, R>] 
 }];
 
 // @public
+export type MainContext = Omit<RunContext, 'signal' | 'shutdown' | 'waitUntil' | 'detachGraceMs'>;
+
+// @public
 export interface MainOptions<A, E, R> {
+    // (undocumented)
+    readonly context?: MainContext;
     // (undocumented)
     readonly deps?: R;
     // (undocumented)

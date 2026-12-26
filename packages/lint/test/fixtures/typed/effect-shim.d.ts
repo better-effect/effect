@@ -19,15 +19,12 @@ declare module 'effect' {
     }): Effect<A, E>;
   }
   export interface Some<out A> {
-    readonly _tag: 'Some';
     readonly value: A;
   }
   export interface None<out A> {
-    readonly _tag: 'None';
     readonly _A: (_: never) => A;
   }
   export namespace Option {
-    // eslint-disable-next-line @better-effect/no-tag-on-data -- mirrors Effect's Option, whose _tag union the migration reads
     type Option<A> = None<A> | Some<A>;
     function some<A>(value: A): Option<A>;
     function none<A = never>(): Option<A>;

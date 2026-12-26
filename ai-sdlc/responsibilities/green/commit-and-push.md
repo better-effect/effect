@@ -2,7 +2,7 @@
 
 <when>
 
-- All spec cases pass and no stub is left.
+- All spec cases pass, and no stub or old shape is left.
 
 </when>
 

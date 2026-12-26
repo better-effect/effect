@@ -11,7 +11,7 @@
 - Check that each criterion has the form Given, When, Then, and that a test can check it.
 - Check that the criteria cover the valid, the invalid and the exceptional paths.
 - Check that one criterion covers the callers that did not change.
-- Report a shim, an alias or an overload that only avoids a break.
+- Report a shim, an alias or an overload that only avoids a break and stays after GREEN. A backbone type that takes both shapes is no finding when the plan says that GREEN removes the old shape.
 
 </do>
 

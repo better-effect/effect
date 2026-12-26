@@ -12,7 +12,7 @@ A plan verdict that approves and is newer than a "conflict" marker (`MERGE CONFL
 
 A plan verdict that approves can come after a red review verdict that requests changes, when the plan went back to plan review in between. When the tests of an earlier RED READY carry and that red review verdict is newer than the newest RED READY, its findings are still open: route to the line of a verdict that requests changes, and answer the findings on the approved plan. Then prove the tests and hand off.
 
-A `SETTLED` marker names the step that its answer asks for, for example "replace the logic with the typed stub". Actualize the plan, then follow the RED files as usual, and do that step when you reach its file, for example `add-the-stubs.md`. Then prove the tests fail and hand off.
+A `SETTLED` marker names the step that its answer asks for, for example "replace the logic with the typed stub". Actualize the plan, then follow the RED files as usual, and do that step when you reach its file, for example `write-the-backbone.md`. Then prove the tests fail and hand off.
 
 A branch with GREEN commits and no `RED READY` marker needs a decision before RED can work.
 

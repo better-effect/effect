@@ -54,7 +54,7 @@ export function runnerChecks(env: RunEnv): ReadonlyMap<string, (record: NodeReco
     const read =
       tag === undefined
         ? `await ${text}.then((r) => (r.kind === 'failure' ? r.error : ${unwrapName()}(r)))`
-        : `${emitted('expectFailure')}(await ${text}, ${quoteString(tag)})`;
+        : `${emitted('assertFailure')}(await ${text}, ${quoteString(tag)})`;
     const renames =
       declarator?.['type'] === 'VariableDeclarator'
         ? flippedTagEdits(declarator, context.sourceCode.text)
@@ -117,7 +117,7 @@ export function runnerChecks(env: RunEnv): ReadonlyMap<string, (record: NodeReco
 
   const runPromiseFix = (call: NodeRecord, awaited: NodeRecord | undefined, text: string) => {
     if (state.testFile && isExpectSubject(awaited ?? call)) {
-      return replaceFix(rangeOf(call), `${text}.then(${emitted('expectOk')})`);
+      return replaceFix(rangeOf(call), `${text}.then(${emitted('assertOk')})`);
     }
     return awaited === undefined
       ? replaceFix(rangeOf(call), `${text}.then(${unwrapName()})`)

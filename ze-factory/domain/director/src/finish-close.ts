@@ -160,6 +160,7 @@ function finished(
           slot: c.slot,
           vendor: held.slot.vendor,
           class: runEndClassOf(ending.outcome, ending.cause),
+          cause: ending.cause,
         },
         now,
       ),

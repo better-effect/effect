@@ -1,5 +1,6 @@
 import { isRecord } from '@better-effect/kernel/guards';
-import { isTrustedAuthor, NO_TRUSTED_LOGINS } from '@better-effect/tools-pick';
+import { actingLogin, isTrustedAuthor, NO_TRUSTED_LOGINS } from '@better-effect/tools-pick';
+import type { AuthorTrust } from '@better-effect/tools-pick';
 
 type Obj = Record<string, unknown>;
 
@@ -7,11 +8,20 @@ function text(v: unknown): string {
   return typeof v === 'string' ? v : '';
 }
 
-export function isTrustedNode(node: Obj): boolean {
+function loginOf(author: Obj): string {
+  const login = text(author['login']);
+  return author['__typename'] === 'Bot' && login !== '' ? `${login}[bot]` : login;
+}
+
+export function authorOfNode(node: Obj, trust: AuthorTrust = NO_TRUSTED_LOGINS): string {
+  return actingLogin(loginOf(isRecord(node['author']) ? node['author'] : {}), trust);
+}
+
+export function isTrustedNode(node: Obj, trust: AuthorTrust = NO_TRUSTED_LOGINS): boolean {
   const author = isRecord(node['author']) ? node['author'] : {};
   return isTrustedAuthor(
-    { login: text(author['login']), association: text(node['authorAssociation']) },
-    NO_TRUSTED_LOGINS,
+    { login: loginOf(author), association: text(node['authorAssociation']) },
+    trust,
   );
 }
 

@@ -1,5 +1,5 @@
 import { all } from '@better-effect/core';
-import { op } from '@better-effect/kernel';
+import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { IssueSnapshot, TrackerComment } from '@better-effect/zf-model';
 import { freshComments } from '@better-effect/zf-ports';
@@ -26,14 +26,25 @@ function assigned(ports: ClaimPorts, issue: IssueSnapshot): Op<boolean> {
   });
 }
 
-export function readAfterPost(ports: ClaimPorts, item: IssueSnapshot): Op<PostReads> {
+function refsNow(ports: ClaimPorts, ref: string | undefined): Op<Got<readonly string[]>> {
+  return op('claim-refs-now')(async (ctx) => {
+    const { refSha } = ports.tracker;
+    if (ref !== undefined && refSha !== undefined) {
+      const read = await ctx.use(settle(refSha(ref)));
+      if (read.kind === 'ok') return { ok: true, value: read.value === undefined ? [] : [ref] };
+    }
+    return ctx.use(tried(ports, () => ports.tracker.claimRefs()));
+  });
+}
+
+export function readAfterPost(ports: ClaimPorts, item: IssueSnapshot, ref?: string): Op<PostReads> {
   const issue = item.number;
   return op('claim-read-after-post')(async (ctx) => {
     const read = await ctx.use(
       all({
         assigned: assigned(ports, item),
         comments: tried(ports, () => freshComments(ports.tracker, issue)),
-        refs: tried(ports, () => ports.tracker.claimRefs()),
+        refs: refsNow(ports, ref),
       }),
     );
     return { assigned: read.assigned, comments: read.comments, refs: read.refs };

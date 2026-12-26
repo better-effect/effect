@@ -4,6 +4,7 @@ import type { PoolSize } from './pool-size.ts';
 export interface FinishPoolConfig {
   readonly holdSlot: boolean;
   readonly poolSize: PoolSize;
+  readonly carryFacts?: boolean;
 }
 
 export interface SeatLine {

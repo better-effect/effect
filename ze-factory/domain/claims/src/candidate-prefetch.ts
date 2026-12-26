@@ -27,7 +27,7 @@ export function prefetchSnapshots(
     const numbers = wanted
       .filter((line) => memo?.fresh(ports, { issue: line.number, pull: line.pull }) !== false)
       .map((line) => line.number);
-    await ctx.use(prefetchItems(ports.tracker, numbers, numbers));
+    await ctx.use(prefetchItems(ports.tracker, numbers, numbers, true));
     const reads = await ctx.use(
       allSettled(
         wanted.map((line) => {

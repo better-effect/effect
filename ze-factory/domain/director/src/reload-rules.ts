@@ -19,6 +19,14 @@ export function hotReloads(context: LoopContext): boolean {
   return context.plan.config.base.hotReload === true && context.deps.reload !== undefined;
 }
 
+function configInPlace(context: LoopContext, newer: NewerSelf): boolean {
+  const { base } = context.plan.config;
+  const { reload } = context.deps;
+  if (base.hotReload === true || base.hotReloadConfig !== true || reload === undefined)
+    return false;
+  return newer.paths.every((each) => each === reload.configPath);
+}
+
 export function reloadTakes(
   context: LoopContext,
   memory: LoopMemory,
@@ -26,7 +34,8 @@ export function reloadTakes(
 ): NewerSelf | undefined {
   const { reload } = context.deps;
   const { newer } = stand;
-  if (!hotReloads(context) || reload === undefined || newer === undefined) return undefined;
+  if (reload === undefined || newer === undefined) return undefined;
+  if (!hotReloads(context) && !configInPlace(context, newer)) return undefined;
   if (context.steps.readRules === undefined || memory.reload.restartFor === newer.sha) {
     return undefined;
   }
@@ -80,12 +89,18 @@ function taken(context: LoopContext, memory: LoopMemory, newer: NewerSelf, read:
     case 'restart':
       needsRestart(context, memory, {
         sha: newer.sha,
-        why: `a start reads these config keys: ${read.keys.join(', ')}`,
+        why: configInPlace(context, newer)
+          ? `these config keys need a new start: ${read.keys.join(', ')}`
+          : `a start reads these config keys: ${read.keys.join(', ')}`,
       });
       return;
     case 'ready':
       memory.reload.since ??= context.deps.clock.now();
-      memory.reload.ready = { ...newer, rules: read.rules };
+      memory.reload.ready = {
+        ...newer,
+        rules: read.rules,
+        inPlace: configInPlace(context, newer),
+      };
       wakeTick(memory);
       return;
     default:
@@ -101,7 +116,9 @@ function readStep(
   return op<{ errors: StateError }>('rules-reload-read')(async (task) => {
     const { readRules } = context.steps;
     if (readRules === undefined) return;
-    const read = await task.use(settle(readRules(newer)));
+    const read = await task.use(
+      settle(readRules({ ...newer, inPlace: configInPlace(context, newer) })),
+    );
     if (read.kind === 'ok') taken(context, memory, newer, read.value);
     else failed(context, newer.sha, messageOf(read));
   });
@@ -141,11 +158,24 @@ function said(
   const paths = ready.paths.slice(0, SHOWN);
   context.deps.log.event({
     event: 'rules-reloaded',
-    detail: { sha: ready.sha, paths, keys: ready.rules.keys, ...how },
+    detail: { sha: ready.sha, paths, keys: ready.rules.keys, inPlace: ready.inPlace, ...how },
   });
   context.deps.log.say(
     `contribute: this runner loaded newer process pages or a newer config from main without a restart (${paths.join(', ')}).`,
   );
+}
+
+function cloneMoved(context: LoopContext, memory: LoopMemory, ready: ReadyRules): Op<boolean> {
+  return op('rules-reload-clone')(async (task) => {
+    const { moveClone } = context.steps;
+    if (moveClone === undefined) return false;
+    const moved = await task.use(settle(moveClone({ sha: ready.sha })));
+    memory.base = undefined;
+    if (moved.kind === 'ok' && moved.value === 'moved') return true;
+    memory.reload.ready = undefined;
+    failed(context, ready.sha, moved.kind === 'ok' ? 'the clone is dirty' : messageOf(moved));
+    return false;
+  });
 }
 
 function applyStep(
@@ -155,15 +185,7 @@ function applyStep(
 ): Op<void, StateError> {
   return op<{ errors: StateError }>('rules-reload-apply')(async (task) => {
     const { ready, since, inUse } = input;
-    const { moveClone } = context.steps;
-    if (moveClone === undefined) return;
-    const moved = await task.use(settle(moveClone({ sha: ready.sha })));
-    memory.base = undefined;
-    if (moved.kind !== 'ok' || moved.value === 'dirty') {
-      memory.reload.ready = undefined;
-      failed(context, ready.sha, moved.kind === 'ok' ? 'the clone is dirty' : messageOf(moved));
-      return;
-    }
+    if (!ready.inPlace && !(await task.use(cloneMoved(context, memory, ready)))) return;
     const { config, knowledge } = ready.rules;
     const swapped = settleSync(() => context.swap?.({ config, knowledge }));
     if (swapped.kind !== 'ok') {
@@ -183,7 +205,7 @@ export function reloadStep(context: LoopContext, memory: LoopMemory): void {
   if (ready === undefined || memory.signal.kind !== 'none' || memory.tasks.has(RELOAD_KEY)) return;
   const now = context.deps.clock.now();
   const since = memory.reload.since ?? now;
-  const inUse = cloneInUse(context);
+  const inUse = !ready.inPlace && cloneInUse(context);
   if (inUse && now - since < waitMsOf(context)) return;
   memory.start(RELOAD_KEY, applyStep(context, memory, { ready, since, inUse }));
 }

@@ -3,7 +3,8 @@ import type { Op } from '@better-effect/core';
 import { CHECK_DEFAULTS, rowOf } from '@better-effect/lint';
 import { join } from 'node:path';
 import { attempt } from './airlocks/attempt.ts';
-import { PROBE_SUFFIX, checkAirlocks } from './check/airlocks.ts';
+import { AIRLOCK_DIR, PROBE_SUFFIX, checkAirlocks } from './check/airlocks.ts';
+import { checkAirlockTemplates, holdAirlocks } from './check/airlock-templates.ts';
 import { checkConfigs } from './check/configs.ts';
 import { checkDepNames } from './check/dep-names.ts';
 import { docMentions } from './check/doc-mentions.ts';
@@ -151,6 +152,7 @@ export const checkWithLookup = (
     const lockfile = await lockfileFindings(project, ports);
     const configs = await checkConfigs(project.cwd, ports);
     const airlocks = await ctx.use(checkAirlocks(project, ports));
+    const templates = await ctx.use(checkAirlockTemplates(project, ports));
     const fixMessages = await fixMessageFindings(plugin);
     const depNames = await checkDepNames(project, ports);
     const migration = await ctx.use(migrationChecks(project, files, ports));
@@ -174,6 +176,7 @@ export const checkWithLookup = (
       ...(options.strict ? [] : lockfile),
       ...(options.strict ? [] : duplicates.duplicates),
       ...duplicates.unavailable,
+      ...templates,
     ];
     const assembled: CheckResult = {
       findings,
@@ -464,6 +467,12 @@ const withSites =
       return { ...result, findings: [...result.findings, ...sites], exitCode: 1 };
     });
 
+async function realAirlocksDir(cwd: string, ports: Ports): Promise<string> {
+  const path = join(cwd, AIRLOCK_DIR);
+  if (!(await ports.fs.exists(path))) return path;
+  return (await ports.fs.realpath?.(path)) ?? path;
+}
+
 const applyFixes = (
   project: ProjectInfo,
   ports: Ports,
@@ -475,9 +484,10 @@ const applyFixes = (
     const collected = await ctx.use(
       collectMechanicalFixes(project.cwd, ports, hooks?.generators ?? FIX_GENERATORS, scope),
     );
-    const fixes = scopeFixes(collected, scope);
-    const siteLines = (collected.sites ?? []).map(siteLine);
-    const leftOut = leftOutLines(collected, scope);
+    const held = holdAirlocks(collected, await realAirlocksDir(project.cwd, ports));
+    const fixes = scopeFixes(held.fixes, scope);
+    const siteLines = (held.fixes.sites ?? []).map(siteLine);
+    const leftOut = [...leftOutLines(held.fixes, scope), ...held.lines];
     if (fixes.texts.size === 0) {
       return { lines: [NO_FIXES_LINE, ...leftOut, ...siteLines], written: [] };
     }

@@ -1,10 +1,20 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import {
+  FIXTURE_IDENTITY,
   commitAll,
   fixtureGit,
   isolatedGitEnvironment,
@@ -27,6 +37,10 @@ const PRE_PUSH_COMMAND =
 const HOOKS_CONFIG_FILE = 'tools/config/hooks/hooks.json';
 const MARKER = '.hook-ran';
 const HOOKS_PATH = '.husky/_';
+const SHIM = `${HOOKS_PATH}/pre-commit`;
+const SHIM_START = '#!/usr/bin/env sh\n';
+const EXECUTABLE = 0o111;
+const NOT_EXECUTABLE = 0o644;
 const TIMEOUT_MS = 240_000;
 const temporary: string[] = [];
 
@@ -59,11 +73,24 @@ function installHusky(cwd: string, environment: GitEnvironment) {
   );
 }
 
+function runShim(cwd: string, environment: GitEnvironment) {
+  return spawnSync('sh', [SHIM], { cwd, env: environment, encoding: 'utf8' });
+}
+
+function probeCommit(cwd: string, environment: GitEnvironment) {
+  const args = ['commit', '--quiet', '--allow-empty', '--message', 'probe'];
+  return spawnSync('git', [...FIXTURE_IDENTITY, ...args], {
+    cwd,
+    env: environment,
+    encoding: 'utf8',
+  });
+}
+
 afterAll(() => {
   for (const folder of temporary) rmSync(folder, { recursive: true, force: true });
 });
 
-describe('[husky-hooks] the husky pre-commit hook is installed and wired', () => {
+describe('[husky-hooks] the husky pre-commit hook is installed and wired: unit tests generated from this BDD description: Given the hook files, the hooks config and a linked worktree, When husky installs and a commit starts, Then git picks the installed shim of the linked worktree and the shim runs the pre-commit file there, the hook files hold only their one command, an install outside a checkout does not throw, and the lint scope takes and rejects the right files (HK-01 to HK-12)', () => {
   it('[HK-01] package.json has prepare = "husky" and husky as a catalog devDependency', () => {
     const manifest = readJSON('package.json');
     expect(field(field(manifest, 'scripts'), 'prepare')).toBe('husky');
@@ -97,7 +124,7 @@ describe('[husky-hooks] the husky pre-commit hook is installed and wired', () =>
   });
 
   it(
-    "[HK-05] husky's install in a linked worktree sets core.hooksPath to .husky/_ and a commit there runs the pre-commit file",
+    "[HK-05] husky's install in a linked worktree sets core.hooksPath to .husky/_ and a commit there picks the installed shim, which runs the pre-commit file",
     () => {
       const { folder, environment } = scratch();
       const main = path.join(folder, 'main');
@@ -112,9 +139,19 @@ describe('[husky-hooks] the husky pre-commit hook is installed and wired', () =>
       const installed = installHusky(linked, environment);
       expect(installed.status, installed.stderr).toBe(0);
       expect(fixtureGit(linked, ['config', 'core.hooksPath'], environment).trim()).toBe(HOOKS_PATH);
-      fixtureGit(linked, ['commit', '--quiet', '--allow-empty', '--message', 'probe'], environment);
+      const shim = path.join(linked, SHIM);
+      expect(readFileSync(shim, 'utf8').startsWith(SHIM_START)).toBe(true);
+      expect(statSync(shim).mode & EXECUTABLE).toBe(EXECUTABLE);
+      const ran = runShim(linked, environment);
+      expect(ran.status, ran.stderr).toBe(0);
       expect(readFileSync(path.join(linked, MARKER), 'utf8')).toBe(linked);
       expect(existsSync(path.join(main, MARKER))).toBe(false);
+      for (const name of readdirSync(path.dirname(shim))) {
+        chmodSync(path.join(linked, HOOKS_PATH, name), NOT_EXECUTABLE);
+      }
+      const committed = probeCommit(linked, environment);
+      expect(committed.status, committed.stderr).toBe(0);
+      expect(committed.stderr).toContain(`'${SHIM}'`);
     },
     TIMEOUT_MS,
   );

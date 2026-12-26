@@ -851,6 +851,17 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     expect(nextPick(r)).toBe(isoOf(r.clock.now() + r.ports.limits.breaker));
   });
 
+  it('[ADCA-26B] a rate limit of the board that names its reset picks again at the reset, and never later than the breaker gap (valid, exceptional)', async () => {
+    const waits = [90_000, 999_999_999].map(async (retryAfter) => {
+      const r = candidateRig({
+        failure: new GhRateLimitError({ message: 'slow down', transient: true, retryAfter }),
+      });
+      await tick(r);
+      return [nextPick(r), isoOf(r.clock.now() + Math.min(retryAfter, r.ports.limits.breaker))];
+    });
+    for (const [next, wanted] of await Promise.all(waits)) expect(next).toBe(wanted);
+  });
+
   it('[ADCA-27] any other board failure reports pick, prints a contribute line and picks again after pick-wait', async () => {
     const r = candidateRig({ failure: new PickError({ message: 'no token' }) });
     const result = await tick(r);

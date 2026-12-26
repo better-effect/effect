@@ -13,6 +13,7 @@ function due(memory: LoopMemory, now: number): boolean {
 export function tailRecoveryStep(context: LoopContext, memory: LoopMemory): void {
   const recover = context.steps.recoverTails;
   const now = context.deps.clock.now();
+  if (memory.claimFirst.on && memory.tick <= 1) return;
   if (recover === undefined || !due(memory, now)) return;
   memory.tailRecoveryAt = now;
   memory.start(

@@ -32,6 +32,7 @@
 - A new or removed export of a package that `packages/kit` re-exports: the generated `packages/kit/src/<package>.ts`.
 - A dogfood child that converts only test files: nothing more.
 - A `packages/*/src` file or a top-level `tools/scripts/*.ts` file that RED stubs: a file block of the plan with its RED 5W1H line, not a line in the `red-files` block. The red-scope check allows those paths by default, and RED review checks them against the file blocks of the plan (`ai-sdlc/repository/knowledge/scope.md`). The block is only for the other paths that the hand-off of the plan names.
+- A changed type of an existing function: the callers of the old shape. RED moves the callers in frozen paths, such as `test/` folders and fixtures. GREEN moves the others and removes the old shape, and then the API report, the doc pages and the changeset change once more. Do not plan a type case that refuses the old shape: both shapes compile at RED, so its `@ts-expect-error` fails the type check. Code review checks the final type.
 - The folder of the lint rules and the presets: `packages/lint/src`. A plan round that refreshes its `Base:` line checks this folder for changes on main.
 
 ## Rows that every plan names

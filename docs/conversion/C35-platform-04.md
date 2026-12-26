@@ -1032,7 +1032,7 @@ Package fate: see package summary (`packages/platform/node/index`): not needed; 
 
 ## Notes and gaps
 
-- Same fate as C33 `BunRedis` and C25: KV use goes through an app port (`Kv { get, set(key, value, ttlMs?), delete }`) or the client directly; queues are `bullmq` territory ("Queues and Redis: bring a client library").
+- Same fate as C33 `BunRedis` and C25: KV use goes through an app port (`KeyValueStore { get, set(key, value, ttlMs?), delete }`) or the client directly; queues are `bullmq` territory ("Queues and Redis: bring a client library").
 - Open, already recorded: Q-C25-02 (a user-owned redis recipe (DL-05; not listed in recipes-plan.md, name open) (`airlocks/redis.ts`) vs recipe), Q-C10-02 (pool). No new question.
 
 ---

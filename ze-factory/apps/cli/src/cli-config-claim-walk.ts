@@ -33,11 +33,15 @@ export function claimWalkIn(
   if (section === undefined) return {};
   const freshReads = wholeFrom(section, { key: 'freshReads', least: 0 }, problems);
   const queueWaitMinutes = wholeFrom(section, { key: 'queueWaitMinutes', least: 0 }, problems);
+  const warmWidth = wholeFrom(section, { key: 'warmWidth', least: 1 }, problems);
   return {
     claimWalk: {
       freshReads: freshReads ?? DEFAULT_CLAIM_WALK.freshReads,
       ...(queueWaitMinutes === undefined ? {} : { queueWaitMinutes }),
       ...(flagFrom(section, 'findPull', problems) ? { findPull: true } : {}),
+      ...(flagFrom(section, 'stopOnLimit', problems) ? { stopOnLimit: true } : {}),
+      ...(flagFrom(section, 'listSlots', problems) ? { listSlots: true } : {}),
+      ...(warmWidth === undefined ? {} : { warmWidth }),
     },
   };
 }

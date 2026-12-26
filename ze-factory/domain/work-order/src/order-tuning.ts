@@ -1,5 +1,6 @@
 import type {
   Command,
+  CommitAllowEntry,
   OrderSpeedConfig,
   RetryBudget,
   TrackerError,
@@ -7,6 +8,7 @@ import type {
   WorkState,
 } from '@better-effect/zf-model';
 import type { PrepareTimes, TakeRoom } from '@better-effect/zf-worktrees';
+import type { OrderKit } from './order-kit.ts';
 
 export interface OrderTuning {
   readonly measureMs?: number;
@@ -20,7 +22,9 @@ export interface OrderTuning {
   readonly sessionCheckCommand?: Command;
   readonly snapshotRetry?: SnapshotRetry;
   readonly takeRoom?: TakeRoom;
+  readonly kit?: OrderKit;
   readonly topModels?: readonly string[];
+  readonly commitAllow?: readonly CommitAllowEntry[];
 }
 
 export interface SnapshotRetry {

@@ -15,7 +15,7 @@ function messageOf(patch: Record<string, unknown>): string | undefined {
   return found.kind === 'failure' ? found.error.message : undefined;
 }
 
-describe('config key claimWalk: unit tests generated from this BDD description: Given the text of a config file with or without the key claimWalk, When the start decodes the config, Then a missing key leaves the field out, an empty section gives 40 fresh reads, a whole number from 0 is kept (CCWK-01, CCWK-02); a section that is no object names claimWalk and any other value names claimWalk.freshReads (CCWK-03, CCWK-04); and the file of the repository turns the cap off with 0 and holds a queue wait of 5 minutes (CCWK-05); and queueWaitMinutes is kept from 0 and any other value is named (CCWK-06, CCWK-07), and the flag findPull is read the same way (CCWK-08)', () => {
+describe('config key claimWalk: unit tests generated from this BDD description: Given the text of a config file with or without the key claimWalk, When the start decodes the config, Then a missing key leaves the field out, an empty section gives 40 fresh reads, a whole number from 0 is kept (CCWK-01, CCWK-02); a section that is no object names claimWalk and any other value names claimWalk.freshReads (CCWK-03, CCWK-04); and the file of the repository turns the cap off with 0 and holds a queue wait of 5 minutes (CCWK-05); and queueWaitMinutes is kept from 0 and any other value is named (CCWK-06, CCWK-07), the flag findPull is read the same way (CCWK-08), and warmWidth is kept from 1 (CCWK-09), and the flag stopOnLimit is read like findPull (CCWK-10), and so is the flag listSlots (CCWK-11)', () => {
   it('[CCWK-01] a config with no claimWalk key has no field, and an empty section gives the default (valid)', () => {
     expect(walkOf({})).toBeUndefined();
     expect(walkOf({ claimWalk: {} })).toStrictEqual({ freshReads: 40 });
@@ -49,6 +49,9 @@ describe('config key claimWalk: unit tests generated from this BDD description: 
       freshReads: 0,
       queueWaitMinutes: 5,
       findPull: true,
+      warmWidth: 25,
+      stopOnLimit: true,
+      listSlots: true,
     });
   });
 
@@ -61,6 +64,17 @@ describe('config key claimWalk: unit tests generated from this BDD description: 
     for (const findPull of ['yes', 1, null]) {
       expect(messageOf({ claimWalk: { findPull } })).toBe(
         'the config file has no valid claimWalk.findPull',
+      );
+    }
+  });
+
+  it('[CCWK-09] warmWidth is kept from 1, and any other value is refused by name (valid, invalid)', () => {
+    for (const warmWidth of [1, 25]) {
+      expect(walkOf({ claimWalk: { warmWidth } })).toStrictEqual({ freshReads: 40, warmWidth });
+    }
+    for (const warmWidth of [0, 2.5, '25', null]) {
+      expect(messageOf({ claimWalk: { warmWidth } })).toBe(
+        'the config file has no valid claimWalk.warmWidth',
       );
     }
   });
@@ -83,6 +97,28 @@ describe('config key claimWalk: unit tests generated from this BDD description: 
     }
     expect(messageOf({ claimWalk: { freshReads: -1, queueWaitMinutes: -1 } })).toBe(
       'the config file has no valid claimWalk.freshReads, claimWalk.queueWaitMinutes',
+    );
+  });
+
+  it('[CCWK-10] stopOnLimit is kept when it is true, is left out when it is false, and is refused by name when it is no boolean (valid, invalid)', () => {
+    expect(walkOf({ claimWalk: { stopOnLimit: true } })).toStrictEqual({
+      freshReads: 40,
+      stopOnLimit: true,
+    });
+    expect(walkOf({ claimWalk: { stopOnLimit: false } })).toStrictEqual({ freshReads: 40 });
+    expect(messageOf({ claimWalk: { stopOnLimit: 'yes' } })).toBe(
+      'the config file has no valid claimWalk.stopOnLimit',
+    );
+  });
+
+  it('[CCWK-11] listSlots is kept when it is true, is left out when it is false, and is refused by name when it is no boolean (valid, invalid)', () => {
+    expect(walkOf({ claimWalk: { listSlots: true } })).toStrictEqual({
+      freshReads: 40,
+      listSlots: true,
+    });
+    expect(walkOf({ claimWalk: { listSlots: false } })).toStrictEqual({ freshReads: 40 });
+    expect(messageOf({ claimWalk: { listSlots: 1 } })).toBe(
+      'the config file has no valid claimWalk.listSlots',
     );
   });
 });

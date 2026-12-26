@@ -200,8 +200,8 @@ Package fate: see package summary (`index`)
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `layerLocalStorage` | const | `platform` | `wire({ kv: () => storageKv(localStorage) })`; underneath `localStorage.getItem(key) ?? undefined`, `localStorage.setItem(key, value)`, `localStorage.removeItem(key)` | `storageKv` is the ten-line recipe from C25 `KeyValueStore.layerStorage`. Whether a `@better-effect/*` package exports the `Kv` port type is Q-C25-01 (open). No layers (CC-08); the composition root is `wire({ … })` |
-| `layerSessionStorage` | const | `platform` | `wire({ kv: () => storageKv(sessionStorage) })`; in a server process a `new Map<string, string>()` does the same job | Process-lifetime storage. Typed values: `decode(Schema)(JSON.parse(raw))` |
+| `layerLocalStorage` | const | `platform` | `wire({ store: () => storageKeyValueStore(localStorage) })`; underneath `localStorage.getItem(key) ?? undefined`, `localStorage.setItem(key, value)`, `localStorage.removeItem(key)` | `storageKeyValueStore` is the ten-line recipe from C25 `KeyValueStore.layerStorage`. Whether a `@better-effect/*` package exports the `KeyValueStore` port type is Q-C25-01 (open). No layers (CC-08); the composition root is `wire({ … })` |
+| `layerSessionStorage` | const | `platform` | `wire({ store: () => storageKeyValueStore(sessionStorage) })`; in a server process a `new Map<string, string>()` does the same job | Process-lifetime storage. Typed values: `decode(Schema)(JSON.parse(raw))` |
 
 ## You already have this
 
@@ -209,8 +209,8 @@ Two layers, each a lambda returning a global.
 
 **The platform already does it** (`platform`, 2)
 
-- `DenoKeyValueStore.layerLocalStorage` → `wire({ kv: () => storageKv(localStorage) })`; underneath `localStorage.getItem(key) ?? undefined`, `localStorage.setItem(key, value)`, `localStorage.removeItem(key)`
-- `DenoKeyValueStore.layerSessionStorage` → `wire({ kv: () => storageKv(sessionStorage) })`; in a server process a `new Map<string, string>()` does the same job
+- `DenoKeyValueStore.layerLocalStorage` → `wire({ store: () => storageKeyValueStore(localStorage) })`; underneath `localStorage.getItem(key) ?? undefined`, `localStorage.setItem(key, value)`, `localStorage.removeItem(key)`
+- `DenoKeyValueStore.layerSessionStorage` → `wire({ store: () => storageKeyValueStore(sessionStorage) })`; in a server process a `new Map<string, string>()` does the same job
 
 ## Use these instead
 
@@ -491,9 +491,9 @@ import { NamedError, op } from '@better-effect/core';
 class SocketOpenFailed extends NamedError('SocketOpenFailed')<{ kind: 'timeout' | 'unknown'; cause: unknown }> {}
 
 // Open a TCP connection inside an op: typed failure, open timeout, cancellation through the op's signal.
-export const openConn = (options: Deno.ConnectOptions, openTimeoutMs = 10_000) =>
+export const openConn = (options: Deno.ConnectOptions, openTimeout = 10_000) =>
   op<{ errors: SocketOpenFailed; deps: {} }>('openConn')(async ({ fail, signal }) => {
-    const timer = AbortSignal.timeout(openTimeoutMs);
+    const timer = AbortSignal.timeout(openTimeout);
     const until = AbortSignal.any([signal, timer]);
     const pending = Deno.connect(options);
     const gaveUp = new Promise<never>((_, reject) =>

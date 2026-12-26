@@ -4,6 +4,7 @@ import { afterAll, describe, expect, it, rstest } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { generateModules, TEMPLATES } from '../src/generate.ts';
 import type { Template } from '../src/generate.ts';
+import { CLI_VERSION } from '../src/upgrade/run.ts';
 import {
   cleanupProjects,
   linkWorkspace,
@@ -243,18 +244,20 @@ rstest.setConfig({ testTimeout: FIXTURE_TIMEOUT_MS });
 afterAll(cleanupProjects);
 
 describe('templates-http: airlocks/http.ts', () => {
-  it('[D-55] an import of airlocks/http.ts with no file writes it; an existing file is left alone', async () => {
+  it('[RP-17] an import of airlocks/http.ts with no file writes it; an existing file is left alone @D-55', async () => {
     const dir = await makeProject({ 'src/a.ts': IMPORT });
     const result = await generateModules(await projectInfo(dir), ['src/a.ts'], realPorts);
     expect(result).toEqual([{ module: HTTP_ID, path: HTTP_ID, status: 'written' }]);
-    expect(await readFileText(dir, HTTP_ID)).toBe(httpTemplate().text(PACKAGES_STYLE));
+    expect(await readFileText(dir, HTTP_ID)).toBe(
+      `// better-effect template ${CLI_VERSION}\n${httpTemplate().text(PACKAGES_STYLE)}`,
+    );
     const mine = await makeProject({ 'src/a.ts': IMPORT, [HTTP_ID]: '// mine\n' });
     const again = await generateModules(await projectInfo(mine), ['src/a.ts'], realPorts);
     expect(again).toEqual([{ module: HTTP_ID, path: HTTP_ID, status: 'present' }]);
     expect(await readFileText(mine, HTTP_ID)).toBe('// mine\n');
   });
 
-  it('[D-55] the http template type-checks under strict', async () => {
+  it('[RP-18] [regression] the http template type-checks under strict @D-55', async () => {
     const checked = await realPorts.exec.run(
       execPath,
       [tscPath, '--noEmit', '--pretty', 'false', '-p', 'tsconfig.json'],

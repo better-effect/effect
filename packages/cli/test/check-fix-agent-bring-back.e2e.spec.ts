@@ -18,7 +18,6 @@ import {
   committedFiles,
   fixBatch,
   expectBytes,
-  noProgressLine,
   dogfoodLine,
   STRICT_ONLY,
   drive,
@@ -124,7 +123,7 @@ describe('check --fix: what a batch may bring back', { timeout: AGENT_TEST_TIMEO
     await expectBytes(dir, { [lateName(1)]: FIXED_SOURCE });
   });
 
-  it('[AG-24] a batch that turns a file into a link out of the project is dropped', async () => {
+  it('[AG-24] [regression] a batch that turns a file into a link out of the project is dropped', async () => {
     const outside = await makeProject({ 'out.ts': FIXED_SOURCE });
     const { dir, base, outcome, text } = await drive({
       act: async (request) => {
@@ -139,7 +138,7 @@ describe('check --fix: what a batch may bring back', { timeout: AGENT_TEST_TIMEO
         /outside (?:the )?project|symlink|symbolic link/i.test(line),
     );
     expect(refusedLink, text).toBe(true);
-    expect(text).not.toContain(noProgressLine(1));
+    expect(text).not.toContain('batch 1 stopped: no progress');
     expect([outcome.exitCode, head(dir), status(dir), staged(dir)]).toStrictEqual([
       1,
       base,

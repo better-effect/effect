@@ -13,6 +13,7 @@
 - When the question is on that list: stop here. A person decides it.
 - Set the class of the decision. The class does not stop the decision.
 - Add the effect `file-issue` for one decision issue, with an `id`, the title, the body file and the labels. Give the question, the options with their ids and evidence in neutral words, the class and the rollback path, your vendor and the items that wait for it.
+- Write the line `Asker-vendor:` with your vendor. The runner adds the line `Asker-worker:` with your worker id. In a single-job session, write that line yourself.
 - Put the decision issue in the state "decide": its labels in the effect hold the stage label of that state (<fact>tracker.labels:decide</fact>), the label of the kind decision (<fact>tracker.labels:kind-decision</fact>) and the label of a decision by models (<fact>tracker.labels:decided-by-models</fact>).
 - Add the effect `add-dependency` with the decision issue as the blocker (the `id` of the `file-issue` effect) for each item that waits for it.
 - Commit your work in progress in the worktree. Add no effect `push`: the runner keeps a worktree that is not clean after a blocked run.

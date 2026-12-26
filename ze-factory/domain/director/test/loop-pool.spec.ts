@@ -4,6 +4,7 @@ import { RUN_FILES, StateError, runFolderOf, serialLock } from '@better-effect/z
 import type { RoomPoolConfig } from '@better-effect/zf-model';
 import { memoryFolder } from '@better-effect/zf-state/testkit';
 import { sampleConfig, sampleKnowledge, sampleState } from '@better-effect/zf-testkit';
+import type { HeavyRequest } from '@better-effect/zf-heavy-queue';
 import { newMemory } from '../src/loop-context.ts';
 import type { LoopContext, LoopMemory, WiringContext } from '../src/loop-context.ts';
 import { launchPool } from '../src/loop-pool.ts';
@@ -14,6 +15,7 @@ import { tailKey } from '../src/finish-tail.ts';
 import { cleanupPortsOf, housekeepingPortsOf } from '../src/wiring-housekeeping.ts';
 import { startPruneOf } from '../src/wiring-leftovers.ts';
 import { poolPortsOf, roomPoolStepOf, takeRoomOf } from '../src/wiring-pool.ts';
+import { recordingQueue } from '../src/testkit/finish-bench.ts';
 import { testDeps, testHeavy } from './support/context.ts';
 import { quietSteps } from './support/quiet-steps.ts';
 
@@ -94,7 +96,7 @@ function entryOf(): PoolEntry {
 const quietStep: Steps['roomPool'] = () =>
   op('fake-pool-pass')(async () => Promise.resolve(REPORT));
 
-describe('loop pool: unit tests generated from this BDD description: Given a loop context with a room pool config and a step that makes the rooms, When the loop launches the pool at a tick, Then the pass starts as a task beside the slots only when it is due and no pass runs, a stop signal, a dry run, a hold or a missing step starts nothing, a pool with the size 0 or with no key runs until it is empty, a step that fails is said as pool-pass-failed, and the wiring gives claims the pool only with a size above 0, queues the heavy steps in the background as the slot pool, and the cleanup counts a room as live (ZLP-01 to ZLP-06) and an ended run whose tail is not done as live (ZLP-07), and the time of the next clone care stays when a reload builds the steps again (ZLP-08), and the size auto follows the team (ZLP-09)', () => {
+describe('loop pool: unit tests generated from this BDD description: Given a loop context with a room pool config and a step that makes the rooms, When the loop launches the pool at a tick, Then the pass starts as a task beside the slots only when it is due and no pass runs, a stop signal, a dry run, a hold or a missing step starts nothing, a pool with the size 0 or with no key runs until it is empty, a step that fails is said as pool-pass-failed, and the wiring gives claims the pool only with a size above 0, queues the heavy steps in the background as the slot pool, and the cleanup counts a room as live (ZLP-01 to ZLP-06) and an ended run whose tail is not done as live (ZLP-07), and the time of the next clone care stays when a reload builds the steps again (ZLP-08), and the size auto follows the team (ZLP-09), and with the key parallel the jobs of the pool may run beside each other (ZLP-10), and a claim that waits for a prepare lane leaves the pool one room at a time (ZLP-11)', () => {
   it('[ZLP-01] the pass starts when due, not again within everySeconds, and again after it (valid)', async () => {
     const context = contextOf({ step: quietStep });
     const memory = newMemory();
@@ -241,5 +243,47 @@ describe('loop pool: unit tests generated from this BDD description: Given a loo
     const auto: WiringContext = { ...c, plan: { ...c.plan, ...planOf(44) } };
     expect(poolPortsOf(auto).config.size).toBe(22);
     expect(Object.keys(takeRoomOf(auto))).toStrictEqual(['takeRoom']);
+  });
+
+  it('[ZLP-10] the jobs of the pool may run beside each other only with parallel over 1 (valid, invalid)', async () => {
+    const besideWith = async (parallel: number): Promise<readonly unknown[]> => {
+      const queued: HeavyRequest[] = [];
+      const c = wiringOf(testDeps(), 2);
+      const wired: WiringContext = {
+        ...c,
+        heavy: recordingQueue(queued),
+        plan: { ...c.plan, config: { ...c.plan.config, roomPool: { ...ON, parallel } } },
+      };
+      const exec = poolPortsOf(wired).execFor(entryOf());
+      await run(exec({ command: 'pnpm', args: ['install'], timeout: 1000 }));
+      return queued.map((job) => job.beside);
+    };
+    expect(await besideWith(2)).toStrictEqual([true]);
+    expect(await besideWith(1)).toStrictEqual([undefined]);
+  });
+
+  it('[ZLP-11] the pool asks the queue for a free prepare lane, and a queue that cannot tell bars nothing (valid, invalid)', () => {
+    const asked: string[] = [];
+    const laneWith = (spare: boolean | undefined): boolean | undefined => {
+      const c = wiringOf(testDeps(), 2);
+      const queue = recordingQueue([]);
+      const heavy =
+        spare === undefined
+          ? queue
+          : {
+              ...queue,
+              spare: (group: string) => {
+                asked.push(group);
+                return spare;
+              },
+            };
+      return poolPortsOf({ ...c, heavy }).spareLane?.();
+    };
+    expect([laneWith(true), laneWith(false), laneWith(undefined)]).toStrictEqual([
+      true,
+      false,
+      true,
+    ]);
+    expect(asked).toStrictEqual(['prepare', 'prepare']);
   });
 });
