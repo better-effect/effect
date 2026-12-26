@@ -72,7 +72,7 @@ const tones: Readonly<Record<string, readonly [string, string]>> = {
   failed: ['Failed', 'bad'],
   recovery: ['Automatic repair', 'repair'],
 };
-function arrange({ points, links }: Diagram) {
+export function arrange({ points, links }: Diagram): { nodes: CardNode[]; edges: Edge[] } {
   const graph = new dagre.graphlib.Graph()
     .setGraph({ rankdir: 'LR', ranksep: 54, nodesep: 16, marginx: 12, marginy: 12 })
     .setDefaultEdgeLabel(() => ({}));
