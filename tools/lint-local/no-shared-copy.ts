@@ -1,10 +1,28 @@
-import { notImplemented } from '@better-effect/kernel';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import type { CreateOnceRule } from '@oxlint/plugins';
+import tseslint from 'typescript-eslint';
+import { STATIC_SCOPES } from '../config/lint/scopes.ts';
+import {
+  isTypeGuard,
+  moduleFunctions,
+  shapeReader,
+  takesUnknown,
+  tokensOf,
+} from './function-shape.ts';
+import type { ModuleFunction, NameAliases, SourceModule } from './function-shape.ts';
+import { isNode } from './module-state-syntax.ts';
+import { isGuardCopy } from './no-guard-copy.ts';
+import { SHARED_HELPERS } from './shared-helpers.ts';
 import type { SharedHelperEntry } from './shared-helpers.ts';
 
 export const MIN_HELPER_TOKENS = 12;
 
-export const GUARD_COPY_FILES: readonly string[] = Object.freeze([]);
+export const GUARD_COPY_FILES: readonly string[] = Object.freeze([
+  ...STATIC_SCOPES.src,
+  ...STATIC_SCOPES['tool-package-src'],
+  ...STATIC_SCOPES['tool-scripts'],
+]);
 
 export interface SharedHelper {
   readonly entry: SharedHelperEntry;
@@ -14,14 +32,137 @@ export interface SharedHelper {
 
 export interface SharedHelpers {
   readonly helpers: readonly SharedHelper[];
-  readonly aliases: ReadonlyMap<string, string>;
+  readonly aliases: NameAliases;
 }
 
 export type ReadHome = (home: string) => string;
 
-export const sharedHelpersFrom: (
+// The typed export of typescript-eslint hides the options. A home needs `module`, or its
+// imports and declarations get no module scope.
+interface HomeParser {
+  readonly parseForESLint: (
+    text: string,
+    options: { readonly sourceType: 'module'; readonly filePath: string },
+  ) => { readonly ast: unknown; readonly scopeManager: unknown };
+}
+
+const HOME_PARSER: HomeParser = tseslint.parser;
+
+const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../..');
+
+const readFromRepository: ReadHome = (home) =>
+  readFileSync(path.join(REPOSITORY_ROOT, home), 'utf8');
+
+function parsedHome(home: string, text: string): SourceModule {
+  const parsed = HOME_PARSER.parseForESLint(text, { sourceType: 'module', filePath: home });
+  return { file: home, program: parsed.ast, scopeManager: parsed.scopeManager };
+}
+
+function aliasesOf(entries: readonly SharedHelperEntry[]): NameAliases {
+  return new Map(
+    entries.map(({ home, name, importPath }) => [`${importPath}#${name}`, `${home}#${name}`]),
+  );
+}
+
+function helpersOfHome(
+  module: SourceModule,
+  entries: readonly SharedHelperEntry[],
+  aliases: NameAliases,
+): readonly SharedHelper[] {
+  const shape = shapeReader(module, aliases);
+  const functions = moduleFunctions(module.program);
+  return entries.flatMap((entry) => {
+    const found = functions.find(({ name }) => name['name'] === entry.name);
+    if (found === undefined || tokensOf(found.node, module.program) < MIN_HELPER_TOKENS) return [];
+    const guardsUnknown = isTypeGuard(found.node) && takesUnknown(found.node);
+    return [{ entry, shape: shape(found), guardsUnknown }];
+  });
+}
+
+export const sharedHelpersFrom = (
   entries: readonly SharedHelperEntry[],
   readHome: ReadHome,
-) => SharedHelpers = notImplemented;
+): SharedHelpers => {
+  const aliases = aliasesOf(entries);
+  const homes = [...new Set(entries.map(({ home }) => home))];
+  const helpers = homes.flatMap((home) =>
+    helpersOfHome(
+      parsedHome(home, readHome(home)),
+      entries.filter((entry) => entry.home === home),
+      aliases,
+    ),
+  );
+  return { helpers, aliases };
+};
 
-export const createNoSharedCopy: (load: () => SharedHelpers) => CreateOnceRule = notImplemented;
+function usableIn(file: string, helpers: readonly SharedHelper[]): readonly SharedHelper[] {
+  return helpers.filter(
+    ({ entry }) => entry.home !== file && entry.folders.some((folder) => file.startsWith(folder)),
+  );
+}
+
+function isReportedByGuardRule(file: string, { node }: ModuleFunction): boolean {
+  return (
+    isNode(node) &&
+    isGuardCopy(node) &&
+    GUARD_COPY_FILES.some((glob) => path.posix.matchesGlob(file, glob))
+  );
+}
+
+function helperFor(
+  module: SourceModule,
+  found: ModuleFunction,
+  shape: string,
+  helpers: readonly SharedHelper[],
+): SharedHelper | undefined {
+  const helper = helpers.find(
+    (candidate) =>
+      candidate.shape === shape && (!candidate.guardsUnknown || takesUnknown(found.node)),
+  );
+  const isSilent =
+    helper === undefined ||
+    tokensOf(found.node, module.program) < MIN_HELPER_TOKENS ||
+    isReportedByGuardRule(module.file, found);
+  return isSilent ? undefined : helper;
+}
+
+export const createNoSharedCopy = (load: () => SharedHelpers): CreateOnceRule => ({
+  meta: {
+    type: 'problem',
+    docs: { description: 'Disallow a local function whose body equals a shared helper' },
+    schema: [],
+    messages: {
+      sharedCopy:
+        '`{{name}}` has the same body as the shared `{{helper}}`. Delete it and import `{{helper}}` from `{{importPath}}`',
+    },
+  },
+  createOnce(context) {
+    let loaded: SharedHelpers | undefined;
+    return {
+      Program(program): void {
+        loaded ??= load();
+        const file = path
+          .relative(context.cwd, path.resolve(context.cwd, context.filename))
+          .replaceAll('\\', '/');
+        const usable = usableIn(file, loaded.helpers);
+        if (usable.length === 0) return;
+        const module = { file, program, scopeManager: context.sourceCode.scopeManager };
+        const shape = shapeReader(module, loaded.aliases);
+        for (const found of moduleFunctions(program)) {
+          const helper = helperFor(module, found, shape(found), usable);
+          if (helper === undefined || !isNode(found.name)) continue;
+          const { name: helperName, importPath } = helper.entry;
+          context.report({
+            node: found.name,
+            messageId: 'sharedCopy',
+            data: { name: String(found.name['name']), helper: helperName, importPath },
+          });
+        }
+      },
+    };
+  },
+});
+
+export const noSharedCopy: CreateOnceRule = createNoSharedCopy(() =>
+  sharedHelpersFrom(SHARED_HELPERS, readFromRepository),
+);

@@ -1,0 +1,324 @@
+import path from 'node:path';
+import { isArray, isRecord } from '@better-effect/kernel/guards';
+import type { UnknownRecord } from '@better-effect/kernel/guards';
+
+interface BindingDefinition {
+  readonly type: string;
+  readonly node: unknown;
+  readonly parent?: unknown;
+}
+
+interface Binding {
+  readonly name: string;
+  readonly identifiers: readonly unknown[];
+  readonly defs: readonly BindingDefinition[];
+}
+
+interface BindingReference {
+  readonly identifier: unknown;
+  readonly resolved: Binding | null;
+}
+
+interface BindingScope {
+  readonly variables: readonly Binding[];
+  readonly references: readonly BindingReference[];
+}
+
+export interface SourceModule {
+  readonly file: string;
+  readonly program: unknown;
+  readonly scopeManager: unknown;
+}
+
+export interface ModuleFunction {
+  readonly name: UnknownRecord;
+  readonly node: UnknownRecord;
+}
+
+export type NameAliases = ReadonlyMap<string, string>;
+
+export const MODULE_ALIASES: ReadonlyMap<string, string> = new Map([
+  ['@better-effect/core', '@better-effect/kernel'],
+  ['packages/kernel/src/result.ts', '@better-effect/kernel'],
+]);
+
+const ERASED_WRAPPERS: ReadonlySet<string> = new Set([
+  'ParenthesizedExpression',
+  'TSAsExpression',
+  'TSInstantiationExpression',
+  'TSNonNullExpression',
+  'TSSatisfiesExpression',
+  'TSTypeAssertion',
+]);
+
+const TYPE_DECLARATIONS: ReadonlySet<string> = new Set([
+  'TSInterfaceDeclaration',
+  'TSTypeAliasDeclaration',
+]);
+
+const FUNCTION_TYPES: ReadonlySet<string> = new Set([
+  'ArrowFunctionExpression',
+  'FunctionDeclaration',
+  'FunctionExpression',
+]);
+
+const SKIPPED_KEYS: ReadonlySet<string> = new Set([
+  'parent',
+  'loc',
+  'range',
+  'start',
+  'end',
+  'raw',
+  'tokens',
+  'comments',
+  'shorthand',
+  'typeAnnotation',
+  'returnType',
+  'typeParameters',
+  'typeArguments',
+  'superTypeArguments',
+  'superTypeParameters',
+  'implements',
+]);
+
+const NAME_KEYS: ReadonlySet<string> = new Set(['key', 'property']);
+
+interface Reader {
+  readonly file: string;
+  readonly aliases: NameAliases;
+  readonly self: ModuleFunction;
+  readonly bindings: ReadonlyMap<unknown, Binding | null>;
+  readonly locals: Map<Binding, number>;
+}
+
+function typeOf(node: UnknownRecord): string {
+  return typeof node['type'] === 'string' ? node['type'] : '';
+}
+
+function unwrapped(value: unknown): unknown {
+  let current = value;
+  while (isRecord(current) && ERASED_WRAPPERS.has(typeOf(current))) current = current['expression'];
+  return current;
+}
+
+function spanOf(node: unknown): readonly [number, number] {
+  const range = isRecord(node) ? node['range'] : undefined;
+  const [start, end] = isArray(range) ? range : [];
+  return typeof start === 'number' && typeof end === 'number' ? [start, end] : [-1, -1];
+}
+
+function isWithin(inner: unknown, outer: unknown): boolean {
+  const [start, end] = spanOf(inner);
+  const [outerStart, outerEnd] = spanOf(outer);
+  return start >= outerStart && end <= outerEnd;
+}
+
+function statementsOf(block: UnknownRecord): readonly unknown[] {
+  return isArray(block['body']) ? block['body'] : [];
+}
+
+export function resultOf(node: UnknownRecord): unknown {
+  const body = node['body'];
+  if (!isRecord(body) || typeOf(body) !== 'BlockStatement') return unwrapped(body);
+  const statements = statementsOf(body);
+  const [only] = statements;
+  if (statements.length !== 1 || !isRecord(only) || typeOf(only) !== 'ReturnStatement') return body;
+  const returned = unwrapped(only['argument']);
+  return isRecord(returned) ? returned : body;
+}
+
+export function tokensOf(node: UnknownRecord, program: unknown): number {
+  const tokens = isRecord(program) ? program['tokens'] : undefined;
+  const result = resultOf(node);
+  return isArray(tokens) ? tokens.filter((token) => isWithin(token, result)).length : 0;
+}
+
+function isBindingScope(value: unknown): value is BindingScope {
+  return isRecord(value) && isArray(value['variables']) && isArray(value['references']);
+}
+
+function bindingsOf(scopeManager: unknown): ReadonlyMap<unknown, Binding | null> {
+  const scopes = isRecord(scopeManager) ? scopeManager['scopes'] : undefined;
+  const found = new Map<unknown, Binding | null>();
+  for (const { variables, references } of isArray(scopes) ? scopes.filter(isBindingScope) : []) {
+    for (const variable of variables) {
+      for (const identifier of variable.identifiers) found.set(identifier, variable);
+    }
+    for (const { identifier, resolved } of references) found.set(identifier, resolved);
+  }
+  return found;
+}
+
+function nameOf(node: unknown): string {
+  if (!isRecord(node)) return '';
+  if (typeof node['name'] === 'string') return node['name'];
+  return typeof node['value'] === 'string' ? node['value'] : '';
+}
+
+function moduleOf(specifier: string, file: string): string {
+  const found = specifier.startsWith('.')
+    ? path.posix.join(path.posix.dirname(file), specifier)
+    : specifier;
+  return MODULE_ALIASES.get(found) ?? found;
+}
+
+function importedNameOf({ node, parent }: BindingDefinition, file: string): string | undefined {
+  const source = isRecord(parent) ? nameOf(parent['source']) : '';
+  if (source === '' || !isRecord(node)) return undefined;
+  const from = moduleOf(source, file);
+  switch (typeOf(node)) {
+    case 'ImportSpecifier':
+      return `${from}#${nameOf(node['imported'])}`;
+    case 'ImportDefaultSpecifier':
+      return `${from}#default`;
+    default:
+      return `${from}#*`;
+  }
+}
+
+function outerName(binding: Binding, { file, aliases }: Reader): string {
+  const [definition] = binding.defs;
+  if (definition === undefined) return `global:${binding.name}`;
+  const imported =
+    definition.type === 'ImportBinding' ? importedNameOf(definition, file) : undefined;
+  const found = imported ?? `${MODULE_ALIASES.get(file) ?? file}#${binding.name}`;
+  return `module:${aliases.get(found) ?? found}`;
+}
+
+function identifierShape(node: UnknownRecord, reader: Reader): string {
+  const binding = reader.bindings.get(node);
+  if (binding === undefined) return `name:${nameOf(node)}`;
+  if (binding === null) return `global:${nameOf(node)}`;
+  if (binding.identifiers.includes(reader.self.name)) return 'self';
+  if (!binding.identifiers.some((identifier) => isWithin(identifier, reader.self.node))) {
+    return outerName(binding, reader);
+  }
+  const number = reader.locals.get(binding) ?? reader.locals.size;
+  reader.locals.set(binding, number);
+  return `local:${String(number)}`;
+}
+
+function literalShape(node: UnknownRecord): string {
+  const { regex, bigint } = node;
+  if (isRecord(regex)) return `regex:${String(regex['pattern'])}/${String(regex['flags'])}`;
+  if (typeof bigint === 'string') return `bigint:${bigint}`;
+  return `literal:${JSON.stringify(node['value'])}`;
+}
+
+function templateShape({ value }: UnknownRecord): string {
+  return `text:${JSON.stringify(isRecord(value) ? value['cooked'] : null)}`;
+}
+
+function functionText(node: UnknownRecord, kind: string, reader: Reader): string {
+  const mode = `${node['async'] === true ? 'async ' : ''}${node['generator'] === true ? '*' : ''}`;
+  const params = shapeOf(node['params'], reader);
+  return `${mode}${kind}(${params})=>${shapeOf(resultOf(node), reader)}`;
+}
+
+function nestedFunctionShape(node: UnknownRecord, reader: Reader): string {
+  const name = isRecord(node['id']) ? shapeOf(node['id'], reader) : '';
+  return functionText(node, `${typeOf(node)} ${name}`, reader);
+}
+
+function fieldShape(node: UnknownRecord, key: string, reader: Reader): string {
+  const value = node[key];
+  const isMemberName =
+    NAME_KEYS.has(key) &&
+    node['computed'] !== true &&
+    isRecord(value) &&
+    typeOf(value) === 'Identifier';
+  return isMemberName ? `name:${nameOf(value)}` : shapeOf(value, reader);
+}
+
+function isWritten(value: unknown): boolean {
+  return value !== undefined && value !== null && value !== false;
+}
+
+function recordShape(node: UnknownRecord, reader: Reader): string {
+  const fields = Object.keys(node)
+    .filter((key) => key !== 'type' && !SKIPPED_KEYS.has(key) && isWritten(node[key]))
+    .toSorted()
+    .map((key) => `${key}=${fieldShape(node, key, reader)}`);
+  return `${typeOf(node)}{${fields.join(';')}}`;
+}
+
+function listShape(list: readonly unknown[], reader: Reader): string {
+  const items = list
+    .filter((item) => !isRecord(item) || !TYPE_DECLARATIONS.has(typeOf(item)))
+    .map((item) => shapeOf(item, reader));
+  return `[${items.join(',')}]`;
+}
+
+function nodeShape(node: UnknownRecord, reader: Reader): string {
+  if (FUNCTION_TYPES.has(typeOf(node))) return nestedFunctionShape(node, reader);
+  switch (typeOf(node)) {
+    case 'Identifier':
+      return identifierShape(node, reader);
+    case 'Literal':
+      return literalShape(node);
+    case 'TemplateElement':
+      return templateShape(node);
+    default:
+      return recordShape(node, reader);
+  }
+}
+
+function shapeOf(value: unknown, reader: Reader): string {
+  if (isArray(value)) return listShape(value, reader);
+  const node = unwrapped(value);
+  return isRecord(node) ? nodeShape(node, reader) : JSON.stringify(node);
+}
+
+export function shapeReader(
+  { file, scopeManager }: SourceModule,
+  aliases: NameAliases,
+): (found: ModuleFunction) => string {
+  const bindings = bindingsOf(scopeManager);
+  return (self) =>
+    functionText(self.node, '', { file, aliases, self, bindings, locals: new Map() });
+}
+
+function isFunctionRecord(value: unknown): value is UnknownRecord {
+  return isRecord(value) && FUNCTION_TYPES.has(typeOf(value)) && isRecord(value['body']);
+}
+
+function constantFunction(declarator: unknown): readonly ModuleFunction[] {
+  if (!isRecord(declarator)) return [];
+  const name = declarator['id'];
+  const node = unwrapped(declarator['init']);
+  if (!isRecord(name) || typeOf(name) !== 'Identifier') return [];
+  return isFunctionRecord(node) ? [{ name, node }] : [];
+}
+
+function constantFunctions(statement: UnknownRecord): readonly ModuleFunction[] {
+  if (typeOf(statement) !== 'VariableDeclaration' || statement['kind'] !== 'const') return [];
+  const declarators = statement['declarations'];
+  return isArray(declarators) ? declarators.flatMap(constantFunction) : [];
+}
+
+function declaredFunctions(statement: unknown): readonly ModuleFunction[] {
+  if (!isRecord(statement)) return [];
+  if (typeOf(statement).startsWith('Export')) return declaredFunctions(statement['declaration']);
+  if (typeOf(statement) !== 'FunctionDeclaration') return constantFunctions(statement);
+  const { id } = statement;
+  return isRecord(id) && isFunctionRecord(statement) ? [{ name: id, node: statement }] : [];
+}
+
+export function moduleFunctions(program: unknown): readonly ModuleFunction[] {
+  const body = isRecord(program) ? program['body'] : undefined;
+  return isArray(body) ? body.flatMap(declaredFunctions) : [];
+}
+
+export function isTypeGuard(node: UnknownRecord): boolean {
+  const returned = node['returnType'];
+  const type = isRecord(returned) ? returned['typeAnnotation'] : undefined;
+  return isRecord(type) && typeOf(type) === 'TSTypePredicate';
+}
+
+export function takesUnknown(node: UnknownRecord): boolean {
+  const [first] = isArray(node['params']) ? node['params'] : [];
+  const param = isRecord(first) && typeOf(first) === 'AssignmentPattern' ? first['left'] : first;
+  const written = isRecord(param) ? param['typeAnnotation'] : undefined;
+  const type = isRecord(written) ? written['typeAnnotation'] : undefined;
+  return !isRecord(type) || typeOf(type) === 'TSUnknownKeyword';
+}

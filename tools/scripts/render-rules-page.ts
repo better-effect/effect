@@ -7,6 +7,7 @@ import type { CatalogueRow } from '@better-effect/lint';
 import type { InternalSetting } from '@better-effect/lint/internal';
 import { isRecord } from '@better-effect/kernel/guards';
 import { repoLint } from '@better-effect/tools-lint-config';
+import { BORROWED_ROWS } from '../config/lint/borrowed.ts';
 import { LINT_CONFIG } from '../config/lint/index.ts';
 
 export interface RulesPageMessage {
@@ -119,7 +120,9 @@ function introOf(count: number): string {
   ].join('\n\n');
 }
 
-function byID(left: RulesPageRow, right: RulesPageRow): number {
+type WarnedRow = Pick<RulesPageRow, 'id' | 'internal'>;
+
+function byID(left: WarnedRow, right: WarnedRow): number {
   if (left.id === right.id) return 0;
   return left.id < right.id ? -1 : 1;
 }
@@ -130,7 +133,7 @@ function reasonOf(setting: RulesPageInternal): string {
   return `${setting.reason ?? ''}${where}`;
 }
 
-function warnAtRootOf(row: RulesPageRow): readonly OffAtRoot[] {
+function warnAtRootOf(row: WarnedRow): readonly OffAtRoot[] {
   return (row.internal ?? [])
     .filter(
       (candidate) =>
@@ -192,11 +195,14 @@ function alignTables(text: string): string {
   return out.join('\n');
 }
 
-export function renderRulesPage(rows: readonly RulesPageRow[]): RulesPage {
+export function renderRulesPage(
+  rows: readonly RulesPageRow[],
+  borrowed: readonly WarnedRow[] = [],
+): RulesPage {
   const built = rows.filter((row) => row.status === BUILT).toSorted(byID);
   const incomplete = built.filter(isIncomplete).map((row) => row.id);
   if (incomplete.length > 0) return { kind: 'incomplete', ids: incomplete };
-  const offAtRoot = built.flatMap(warnAtRootOf);
+  const offAtRoot = [...built, ...borrowed].toSorted(byID).flatMap(warnAtRootOf);
   const offBlocks = offAtRoot.length === 0 ? [] : [warnAtRootTable(offAtRoot)];
   const blocks = [introOf(built.length), ...offBlocks, ...built.map(sectionOf)];
   return { kind: 'page', text: `${blocks.join('\n\n')}\n` };
@@ -280,6 +286,7 @@ export async function runRulesPage(
   if (rows === undefined) return report(`${source} has no usable CATALOGUE array`, FAILED);
   const page = renderRulesPage(
     rows.map(withRepoSettings(repoLint(REPOSITORY_ROOT, LINT_CONFIG).settingsOf)),
+    BORROWED_ROWS,
   );
   if (page.kind === 'incomplete') {
     return report(`rules without a message or a fix: ${page.ids.join(', ')}`, FAILED);

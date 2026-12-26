@@ -17,13 +17,19 @@ import {
 } from './scope-names.ts';
 import type { Scope } from './scope-names.ts';
 import { PRESET_ROWS } from './borrowed-presets.ts';
-import { CHANGED_ON, on, rootOff, rowBuilders } from '@better-effect/tools-lint-config';
+import { CHANGED_ON, ROOT_WARN, on, rootOff, rowBuilders } from '@better-effect/tools-lint-config';
 import type { BorrowedRow, RowBuilders } from '@better-effect/tools-lint-config';
 import { testOff } from './settings.ts';
 
 const ESLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
 const OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
 const FILE_WIDE_SCOPE: Scope = Object.freeze([...SRC, ...TOOLS, 'ai-sdlc-tool-files'] as const);
+const SHARED_COPY_SCOPE: Scope = Object.freeze([
+  ...CHANGED_SOURCES,
+  ...TOOL_SCRIPTS,
+  ...SPEC_FILES,
+] as const);
+const SHARED_COPY_REASON = 'warn for the repository; enforced on touched files';
 const ARRAY_TYPE_OPTIONS = Object.freeze({ default: 'array' });
 const INFERRABLE_TYPE_OPTIONS = Object.freeze({ ignoreParameters: true });
 const MEMBER_ACCESS_OPTIONS = Object.freeze({ accessibility: 'no-public' });
@@ -149,6 +155,14 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
         on(CHANGED_SOURCES),
         on(TOOL_SCRIPTS),
         { ...CHANGED_ON, files: [...CHANGED_SOURCES, ...TOOL_SCRIPTS] },
+      ],
+    },
+    {
+      id: 'local/no-shared-copy',
+      host: OXLINT,
+      internal: [
+        { ...ROOT_WARN, files: SHARED_COPY_SCOPE, reason: SHARED_COPY_REASON },
+        { ...CHANGED_ON, files: SHARED_COPY_SCOPE },
       ],
     },
     {
