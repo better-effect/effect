@@ -72,9 +72,9 @@ const UNNAMEABLE = [
 
 const HANDLER = [
   "import { Effect, Layer, ManagedRuntime } from 'effect';",
-  'declare const handler: (ids: string[]) => Effect.Effect<number, Error>;',
+  'declare const svc: { readonly load: (ids: string[]) => Effect.Effect<number, Error> };',
   'const rt = ManagedRuntime.make(Layer.empty);',
-  "export const out = rt.runPromise(handler(['a']));",
+  "export const out = rt.runPromise(svc.load(['a']));",
   '',
 ].join('\n');
 
@@ -171,7 +171,7 @@ describe('codemod over the cache lookup leftovers (T-1414)', () => {
     await expectStable(dir, 'src/unnameable.ts', text);
   }, 120_000);
 
-  it('[T-1414] another services wrapper still carries no spec and tsc shows the gap', async () => {
+  it('[T-1414][regression] an operand that the wrapper spec cannot name carries no spec and tsc shows the gap', async () => {
     const { dir, text } = await migrate('src/handler.ts', HANDLER);
     expect(text).toContain("op('handler_L4')");
     expect(text).not.toContain('errors: ErrorOf');

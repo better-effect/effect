@@ -73,13 +73,13 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
-    name: '[migrate-services] a call of a function that is not a memo keeps a wrapper without a spec',
+    name: '[migrate-services] a call of a declared function that is not a memo gives the wrapper the errors of the call and of the runtime',
     filename: 'src/sample.ts',
     code: moduleOf('export const c = makeReader();', "export const out = rt.runPromise(c('a'));"),
     errors: [report('autoManagedRuntime')],
     output: wiredOf(
       'export const c = makeReader();',
-      `export const out = ${wrapper("c('a')", 4)}.then(unwrap);`,
+      `export const out = ${wrapper("c('a')", 4, '<{ errors: ErrorOf<ReturnType<typeof c>> | ErrorOf<typeof rt> }>')}.then(unwrap);`,
     ),
   },
   {

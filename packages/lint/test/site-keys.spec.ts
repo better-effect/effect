@@ -54,6 +54,8 @@ const EXPECTED_MESSAGE_KEYS: readonly (readonly [string, string])[] = [
   ['migrate-services/autoServiceImport', 'Context.Service'],
   ['migrate-services/autoServiceInterface', 'Context.Service'],
   ['migrate-services/autoStaticLayerUse', 'Layer.succeed'],
+  ['migrate-services/fallbackExitUsage', 'ManagedRuntime.runPromiseExit'],
+  ['migrate-services/fallbackRuntimeMember', 'ManagedRuntime.make'],
   ['migrate-tagged-error/autoErrorTagRead', 'Data.TaggedError'],
   ['migrate-time/autoClockMover', 'TestClock'],
   ['migrate-time/autoDuration', 'Duration.millis'],
@@ -99,7 +101,7 @@ describe('MESSAGE_KEYS (T-1272)', () => {
     });
   }
 
-  it('[MS-05] [regression] MESSAGE_KEYS keeps its entries and is frozen (valid)', () => {
+  it('[MS-05]MESSAGE_KEYS keeps its entries and is frozen (valid)', () => {
     expect(Object.entries(MESSAGE_KEYS).toSorted(([a], [b]) => (a < b ? -1 : 1))).toStrictEqual(
       EXPECTED_MESSAGE_KEYS,
     );
