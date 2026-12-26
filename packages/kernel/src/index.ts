@@ -80,6 +80,11 @@ export type { ScopeOptions } from './scope.ts';
 export { panic } from './panic.ts';
 export { unreachable } from './unreachable.ts';
 export { yieldNow } from './yield-now.ts';
-export { DEFAULT_FAKE_CLOCK_START, fakeClock } from './fake-clock.ts';
+export {
+  DEFAULT_FAKE_CLOCK_SLEEP,
+  DEFAULT_FAKE_CLOCK_START,
+  INVALID_FAKE_CLOCK_SLEEP_MESSAGE,
+  fakeClock,
+} from './fake-clock.ts';
 export type { FakeClock, FakeClockOptions } from './fake-clock.ts';
 export { notImplemented } from './not-implemented.ts';

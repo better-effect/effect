@@ -10,6 +10,19 @@ import type { Clock, SleepOptions } from './types.ts';
 export const DEFAULT_FAKE_CLOCK_START = 0;
 
 /**
+ * The `sleep` mode that `fakeClock` uses when the options have none: a sleep makes a virtual timer.
+ * @see https://better-effect.dev/api/test/fakeClock
+ */
+export const DEFAULT_FAKE_CLOCK_SLEEP = 'virtual';
+
+/**
+ * The start of the message for a `sleep` value that `fakeClock` does not accept; the received value follows.
+ * @see https://better-effect.dev/api/test/fakeClock
+ */
+export const INVALID_FAKE_CLOCK_SLEEP_MESSAGE =
+  "fakeClock: sleep must be 'virtual' or 'real', got ";
+
+/**
  * The options of `fakeClock`: the start time, and whether its sleeps are virtual or real.
  * @see https://better-effect.dev/api/test/FakeClockOptions
  */

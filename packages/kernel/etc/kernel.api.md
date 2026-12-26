@@ -92,6 +92,9 @@ export const DEFAULT_DETACH_GRACE = 30000;
 export const DEFAULT_EXIT_TIMEOUT = 10000;
 
 // @public
+export const DEFAULT_FAKE_CLOCK_SLEEP = "virtual";
+
+// @public
 export const DEFAULT_FAKE_CLOCK_START = 0;
 
 // @public
@@ -176,7 +179,10 @@ export type Intersect<U> = (U extends unknown ? (x: U) => void : never) extends 
 export const INVALID_ABANDON_AFTER_MESSAGE = "abandonAfter must be a positive number of milliseconds, or Infinity";
 
 // @public
-export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
+export const INVALID_FAKE_CLOCK_SLEEP_MESSAGE = "fakeClock: sleep must be 'virtual' or 'real', got ";
+
+// @public
+export const INVALID_ON_EXIT_MESSAGE = "scope: onExit must be 'abort' or 'join', got ";
 
 // @public
 export const isTransient: (failure: unknown) => boolean;

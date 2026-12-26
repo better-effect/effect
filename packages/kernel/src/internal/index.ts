@@ -11,6 +11,7 @@ export { ENDING_SINK, reportEnding, rethrowDefect, withSink } from './ending.ts'
 export type { EndingContext, EndingKind, EndingRecord, EndingSink } from './ending.ts';
 export { NO_ENDINGS_MESSAGE, combineEndings, endWith } from './combine.ts';
 export type { CombinedEnding, ObservedEnding } from './combine.ts';
+export { describeReceived } from './describe-received.ts';
 export { JOIN_LIST, detachedSignalOf, joinable, sinkOf } from './join.ts';
 export type { Work } from '../types.ts';
 export { retryAfterOf } from './retry-after.ts';

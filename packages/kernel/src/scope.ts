@@ -33,11 +33,11 @@ export const DEFAULT_ON_EXIT = 'abort';
 export const DEFAULT_ABANDON_AFTER = Infinity;
 
 /**
- * The message of the defect for an `onExit` value that `scope` does not accept.
+ * The start of the message for an `onExit` value that `scope` does not accept; the received value follows.
  *
  * @see https://better-effect.dev/api/core/scope
  */
-export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
+export const INVALID_ON_EXIT_MESSAGE = "scope: onExit must be 'abort' or 'join', got ";
 
 /**
  * The message of the defect for an `abandonAfter` value that `scope` does not accept.
