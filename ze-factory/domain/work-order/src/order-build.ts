@@ -14,6 +14,7 @@ import type {
   WorkState,
   WorktreeRecord,
   SerialLock,
+  OpMeter,
 } from '@better-effect/zf-model';
 import type { TransitionRowView } from './inputs.ts';
 import type {
@@ -56,6 +57,7 @@ import type { MadeTree } from './tree-facts.ts';
 import { orderKindOf, orderRulesOf } from './order-rules.ts';
 import { sessionCheckRuleFor } from './session-check-rule.ts';
 import { decideRulesOf } from './decide-quorum-rule.ts';
+import { commitAllowRulesOf } from './commit-allow-rule.ts';
 import type { Op } from '@better-effect/kernel';
 
 export interface PrepareContext extends OrderTuning {
@@ -81,6 +83,7 @@ export interface PrepareContext extends OrderTuning {
   readonly standing: StandingOf;
   readonly log?: Log;
   readonly signal: StopSignal;
+  readonly meter?: OpMeter | undefined;
   readonly now: () => number;
   readonly leaseUntil?: () => string | undefined;
   readonly mergedOpenGraceMs?: number;
@@ -170,6 +173,9 @@ export function orderOf(parts: OrderParts): WorkOrder {
   const { pull } = snapshot;
   const name = workflowOf(snapshot.issue);
   const expedited = snapshot.issue.labels.includes('priority:hotfix');
+  const allowedEffects = allowedEffectsOf(claimed.state);
+  const kind = orderKindOf({ worktree: worktree ?? null, allowedEffects });
+  const code = STAGES[claimed.state]?.code === true;
   return {
     workflow: { name, expedited },
     version: 1,
@@ -195,18 +201,16 @@ export function orderOf(parts: OrderParts): WorkOrder {
     entry: { ...parts.entry, path: `${context.layout.folder}/${parts.entry.path}` },
     facts: factsOf(parts),
     inputs: parts.inputs,
-    allowedEffects: allowedEffectsOf(claimed.state),
+    allowedEffects,
     limits: context.limits ?? { inputRounds: MAX_INPUT_ROUNDS, gateRounds: MAX_GATE_ROUNDS },
     rules: [
       ...decideRulesOf(claimed.state, context.slot.agentId, context.topModels),
+      ...commitAllowRulesOf(context.commitAllow, snapshot.issue.number, code && kind === 'write'),
       ...orderRulesOf(
         worktree?.record.path ?? null,
         context.hostRules,
-        orderKindOf({
-          worktree: worktree ?? null,
-          allowedEffects: allowedEffectsOf(claimed.state),
-        }),
-        STAGES[claimed.state]?.code === true,
+        kind,
+        code,
         sessionCheckRuleFor(context, worktree),
       ),
     ],

@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { runTraceOf } from '../src/otlp-ids.ts';
+import { runTraceOf } from '@better-effect/zf-model/trace-ids';
 import { traceDraft } from '../src/otlp-trace.ts';
 import { RUN } from './support/activity.ts';
 
