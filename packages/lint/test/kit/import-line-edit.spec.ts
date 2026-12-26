@@ -18,8 +18,8 @@ const FIXER = fixerOf({
   replaceTextRange: (range: readonly [number, number], text: string): Edit => ({ range, text }),
 });
 
-function run(importLineEdit: ImportLineEdit, code: string): { edit: Edit; result: string } {
-  const edit = importLineEdit(FIXER, parse(code).program, LINE);
+function run(editOf: ImportLineEdit, code: string): { edit: Edit; result: string } {
+  const edit = editOf(FIXER, parse(code).program, LINE);
   const result = code.slice(0, edit.range[0]) + edit.text + code.slice(edit.range[1]);
   return { edit, result };
 }

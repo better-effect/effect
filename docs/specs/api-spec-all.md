@@ -2264,14 +2264,16 @@ export const renameUser = (id: number, email: string) =>
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
 const tenants = keyed((tenant: string) => new Kysely<DB>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: `${env.DATABASE_URL}/${tenant}`, max: 2 }) }) }), { idleTtl: 60_000 });
 
+const toResponse = (error: K.DbFailure | NotFound | ParseError): Response =>
+  new Response(null, { status: error.name === "NotFound" ? 404 : 503 });
+
 export async function handleRequest(tenant: string, id: number, signal: AbortSignal): Promise<Response> {
   await using lease = scope();
   const leased = await run(lease.adopt(tenants.get(tenant)), {}, { signal });
   if (leased.kind !== "ok") return new Response("busy", { status: 503 });
   const outcome = await run(getUser(id), { db: leased.value }, { signal });
-  if (outcome.kind === "ok") return Response.json(outcome.value);
-  if (outcome.kind === "failure") return new Response(null, { status: outcome.error.name === "NotFound" ? 404 : 503 });
-  return new Response(null, { status: 500 }); // a defect or an abort
+  if (outcome.kind === "failure") return toResponse(outcome.error);
+  return Response.json(unwrap(outcome)); // a defect or an abort is thrown again; the platform answers
 }
 ```
 
@@ -4695,9 +4697,10 @@ const app = new Hono<{ Bindings: { deps: AppDeps } }>();
 
 app.get("/users/:id", async (c) => {
   const r = await recover(loadUser(c.req.param("id")), { NotFound: () => null })({ deps: c.env.deps, signal: c.req.raw.signal });
-  if (r.kind !== "ok") return c.json({ error: r.kind === "failure" ? r.error.name : r.kind }, 500);
+  if (r.kind === "failure") return c.json({ error: r.error.name }, 500);
+  const user = unwrap(r);
   c.env.waitUntil(touchVisit(c.req.param("id"))); // respond now, finish later
-  return r.value ? c.json(r.value) : c.notFound();
+  return user ? c.json(user) : c.notFound();
 });
 
 export default workerHandler({
@@ -5319,12 +5322,11 @@ export const accessToken = memo(() => exchange, {
 
 export const authFetch = (fetchImpl: typeof fetch) =>
   async (url: string, init: RequestInit = {}): Promise<Response> => {
-    const token = await run(accessToken(), {}, { signal: init.signal ?? undefined });
-    if (token.kind !== "ok") throw new Error("token exchange did not succeed", { cause: token.kind === "failure" ? token.error : token.kind === "defect" ? token.defect : token.reason });
-    const res = await fetchImpl(url, { ...init, headers: { ...init.headers, authorization: `Bearer ${token.value.accessToken}` } });
+    const token = unwrap(await run(accessToken(), {}, { signal: init.signal ?? undefined }));
+    const res = await fetchImpl(url, { ...init, headers: { ...init.headers, authorization: `Bearer ${token.accessToken}` } });
     if (res.status === 401) {
       const current = accessToken.peek();
-      if (current?.kind === "ok" && current.value.accessToken === token.value.accessToken) accessToken.invalidate();
+      if (current?.kind === "ok" && current.value.accessToken === token.accessToken) accessToken.invalidate();
     }
     return res;
   };
@@ -6389,12 +6391,12 @@ export const loadAppConfig = (env: EnvRecord) =>
 
 export async function main(env: EnvRecord) {
   const loaded = await run(loadAppConfig(env)); // never rejects (DL-27)
-  if (loaded.kind !== "ok") {
+  if (loaded.kind === "failure") {
     // a ConfigError lists every problem; the process-main recipe prints it and sets the exit code
-    console.error(loaded.kind === "failure" ? loaded.error.message : loaded);
+    console.error(loaded.error.message);
     return undefined;
   }
-  const cfg = loaded.value;
+  const cfg = unwrap(loaded);
   return { port: cfg.port, connect: () => reveal(cfg.database.url) };
 }
 ```
@@ -8738,7 +8740,7 @@ Columns: Tier 1 = the D-37 recommended set (the three G2 rules `no-floating-op`,
 | `@better-effect/no-ignored-outcome` | 2 | warn | syntax-subset | suggestion | `await use(settle(sub))` whose result is unused, or `const o = ...` that is never branched on `o.kind` (so `aborted` and `defect` are dropped). | Swallowing a settled outcome swallows a cancellation: the caller keeps running on an aborted signal (BP-05). (S-core-12, S-core-16, BP-05 of core) | Handle `kind` or pass the outcome on (suggestion). |
 | `@better-effect/no-swallowed-abort` | 2 | warn | syntax | suggestion | A `try { ... await use(...) ... } catch {}` (empty, or without a rethrow) around a sub-op. | Defects and aborts reach a body as rejections (S-core-27); an empty catch turns a cancelled run into a silent success. (S-core-27, S-core-33) | Rethrow, or move the recovery into `recover`/`orElse` (suggestion). |
 | `@better-effect/no-promise-all-of-ops` | 2 | warn | types | suggestion | `Promise.all`, `Promise.allSettled`, `Promise.race`, `Promise.any` over op calls inside an op body. | `all`, `allSettled`, `race` and `any` abort the losers, wait for their cleanup and keep typed failures typed (S-core-39, S-core-42). (S-core-37, S-core-39, S-core-42) | Swap for `await use(all([...]))` etc. (suggestion). |
-| `@better-effect/no-ambient-clock` | 2 | warn | syntax | suggestion | `Date.now()`, `new Date()`, `setTimeout`, `setInterval`, `Math.random()` inside an op body. | The run clock and random source are what `fakeClock` and `seeded` control; ambient timers are real in tests (S-test-11). (S-core-30, S-core-31, S-test-11) | `now()`, `await sleep(ms)`, `random()` from the op context (suggestion). |
+| `@better-effect/no-ambient-clock` | 2 | warn | syntax | suggestion | `Date.now()`, `new Date()`, `setTimeout`, `setInterval`, `Math.random()`, `crypto.randomUUID()` and `crypto.getRandomValues()` inside an op body. | The run clock and random source are what `fakeClock` and `seeded` control; ambient timers are real in tests (S-test-11). IDs and random bytes come from the declared `ids` dep (DL-454). (S-core-30, S-core-31, S-test-11) | `now()`, `await sleep(ms)`, `random()` from the op context, and `deps.ids.randomUUID()` or `deps.ids.randomBytes(length)` from the `ids` dep (suggestion). |
 | `@better-effect/explicit-scope-exit` | 1 | error | syntax | fix | A `scope(body)` or `scope(body, options)` call whose options do not state `onExit` (no second argument, or an object literal without the key; an options value that is not an object literal is flagged without a fix). | The exit mode decides what happens to children still running when the body returns: `'abort'` stops them, `'join'` waits for them. The default is `'abort'`, like Effect, but the earlier draft said join, and code moved from other libraries assumes either; nobody should rely on a silent default (DL-28; Q-API-core-04 re-decided 29 Nov evening: abort (DL-28)). (S-core-47, DL-28) | Add `{ onExit: 'abort' }` (the default, so the fix changes nothing; option `fixWith`). The message names both values and says when `'join'` is the right one. |
 | `@better-effect/no-undisposed-handle` | 2 | error | syntax | fix | `const r = await use(resource(...))`, `const l = await use(h.lease)`, `const p = await sem.acquire()`, `const s = topic.subscribe()` bound with `const`/`let` instead of `await using` or `using`. | Release runs only through the disposal keyword (S-core-53). A permit leaked this way blocks every waiter (S-sync-25). Which keyword applies depends on the factory (`await using` for resource and lease, `using` for permit, D-48). (S-core-53, S-wire-12, S-sync-22, S-sync-17, D-48) | Rewrite `const` to the right keyword. |
 
@@ -11057,7 +11059,7 @@ All six snippets are compiled by `tsc` against real valibot 1.5.0 and `@valibot/
 
 ```ts
 // Imports used by all six snippets
-import { NamedError, op, run, asResult, recover, all } from "@better-effect/core";
+import { NamedError, op, run, unwrap, asResult, recover, all } from "@better-effect/core";
 import { decode, formatIssues, jsonSchema, ParseError } from "@better-effect/schema";
 import { withSpan } from "@better-effect/opentelemetry";
 import { z } from "zod/mini";
@@ -11084,14 +11086,15 @@ const createUser = (body: unknown) =>
     return row;
   });
 
+const toResponse = (error: ParseError | EmailTaken): Response =>
+  error.name === "ParseError"
+    ? Response.json({ issues: error.issues }, { status: 400 }) // paths + validator text; decode adds no input (BP-02)
+    : Response.json({ name: error.name }, { status: 409 });
+
 export async function handleCreateUser(req: Request, db: Db): Promise<Response> {
   const o = await run(withSpan("users.create", createUser(await req.json())), { db }, { signal: req.signal });
-  if (o.kind === "ok") return Response.json(o.value, { status: 201 });
-  if (o.kind === "failure") {
-    if (o.error.name === "ParseError") return Response.json({ issues: o.error.issues }, { status: 400 }); // paths + validator text; decode adds no input (BP-02)
-    return Response.json({ name: o.error.name }, { status: 409 });
-  }
-  return new Response(null, { status: 500 }); // a defect or an abort
+  if (o.kind === "failure") return toResponse(o.error);
+  return Response.json(unwrap(o), { status: 201 }); // a defect or an abort is thrown again; the platform answers
 }
 ```
 
@@ -14728,13 +14731,15 @@ const app = wire({
   mailer: (): Mailer => ({ send: async () => {} }),
 });
 
+const toResponse = (error: DbError | ParseError): Response =>
+  Response.json({ error: error.name }, { status: error.name === "ParseError" ? 400 : 503 });
+
 export async function fetchHandler(req: Request): Promise<Response> {
   const built = await run(app, {}, { signal: req.signal });
   if (built.kind !== "ok") return new Response(null, { status: 503 }); // a typed build failure, a defect or an abort
   const outcome = await run(signup(await req.json()), built.value, { signal: req.signal });
-  if (outcome.kind === "ok") return Response.json(outcome.value, { status: 201 });
-  if (outcome.kind === "failure") return Response.json({ error: outcome.error.name }, { status: outcome.error.name === "ParseError" ? 400 : 503 });
-  return new Response(null, { status: 500 }); // a defect or an abort
+  if (outcome.kind === "failure") return toResponse(outcome.error);
+  return Response.json(unwrap(outcome), { status: 201 }); // a defect or an abort is thrown again; the platform answers
 }
 ```
 
