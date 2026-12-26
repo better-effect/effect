@@ -157,7 +157,7 @@ describe('conflict with main in the order: unit tests generated from this BDD de
     }
   });
 
-  it('[MCF-09]a leftover that was left aside while the worktree was made is logged as kept with its reason (invalid)', () => {
+  it('[MCF-09] a leftover that was left aside while the worktree was made is logged as kept with its reason (invalid)', () => {
     const log = fakeLog();
     const claimed = { slot: 'w-1', runId: 'o/m/w-1@20261224T100000Z' };
     const aside = { path: '/w/red-12', name: 'red-12', why: 'git refused the merge' };
