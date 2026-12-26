@@ -363,7 +363,10 @@
     "findPull": true,
     "warmWidth": 25,
     "stopOnLimit": true,
-    "listSlots": true
+    "listSlots": true,
+    "writeWidth": 3,
+    "laneWaitSeconds": 60,
+    "shareNewWork": true
   },
   "claims": { "refsBy": "git", "createBy": "api" },
   "github": {
@@ -535,7 +538,7 @@
     "mergedBranches": [],
     "mergedBranchDays": 7
   },
-  "intake": { "runnerTakes": true, "skipIdlePass": true },
+  "intake": { "runnerTakes": true, "skipIdlePass": true, "batch": 10 },
   "jobs": { "fromAnswer": true },
   "chatBridge": {
     "pollSeconds": 3,
