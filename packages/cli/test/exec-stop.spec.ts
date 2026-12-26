@@ -39,6 +39,7 @@ const SLOW_STOP = [
 const FLOOD = [
   "const { writeFileSync } = require('node:fs');",
   "process.on('SIGTERM', () => undefined);",
+  "writeFileSync('pid', String(process.pid));",
   "process.stdout.write('x'.repeat(4096));",
   "setTimeout(() => { writeFileSync('done', ''); process.exit(0); }, 5000);",
 ].join('\n');
@@ -77,6 +78,9 @@ async function endingOf(call: () => Promise<unknown>): Promise<unknown> {
 const runScript = async (script: string, folder: string, options: ExecOptions) =>
   nodeExec.run(process.execPath, ['-e', script], folder, options);
 
+const pidIn = async (folder: string): Promise<number> =>
+  Number(await readFile(join(folder, 'pid'), 'utf8'));
+
 const upgradePorts = (seen: (ExecOptions | undefined)[], signal: AbortSignal): Ports => {
   const exec = {
     run: async (_command: string, _args: readonly string[], _cwd: string, given?: ExecOptions) => {
@@ -94,7 +98,22 @@ describe('nodeExec.run with a timeout', () => {
       const folder = await scratch();
 
       const result = await runScript(HANG, folder, { timeout: SHORT_LIMIT_MS });
-      const pid = Number(await readFile(join(folder, 'pid'), 'utf8'));
+      const pid = await pidIn(folder);
+
+      expect(result).toStrictEqual({ code: 1, stdout: 'started', stderr: '', stopped: 'timeout' });
+      expect(() => process.kill(pid, 0)).toThrow('ESRCH');
+    },
+    CASE_TIMEOUT_MS,
+  );
+
+  it(
+    '[EXS-15] the timeout kills the child of a call whose signal does not abort',
+    async () => {
+      const folder = await scratch();
+      const { signal } = cancellation();
+
+      const result = await runScript(HANG, folder, { signal, timeout: SHORT_LIMIT_MS });
+      const pid = await pidIn(folder);
 
       expect(result).toStrictEqual({ code: 1, stdout: 'started', stderr: '', stopped: 'timeout' });
       expect(() => process.kill(pid, 0)).toThrow('ESRCH');
@@ -176,6 +195,8 @@ describe('nodeExec.run with a timeout', () => {
 
       expect(result).toStrictEqual({ code: 1, stdout: 'x'.repeat(1024), stderr: '' });
       expect(existsSync(join(folder, 'done'))).toBe(false);
+      const pid = await pidIn(folder);
+      expect(() => process.kill(pid, 0)).toThrow('ESRCH');
     },
     CASE_TIMEOUT_MS,
   );
@@ -208,8 +229,10 @@ describe('the timeout of a direct and of a wrapped port call', () => {
         return panic(thrown);
       },
     };
+    const script = "require('node:fs').writeFileSync('launched', '');";
 
-    expect(await endingOf(async () => runScript('', folder, options))).toBe(thrown);
+    expect(await endingOf(async () => runScript(script, folder, options))).toBe(thrown);
+    expect(existsSync(join(folder, 'launched'))).toBe(false);
   });
 
   it('[EXS-11] the ports of an upgrade pass the timeout on', async () => {
