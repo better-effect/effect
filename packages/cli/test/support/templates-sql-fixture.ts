@@ -100,8 +100,13 @@ const transient = Object.fromEntries([
 
 async function attempts(guarded: Airlock<DatabaseFailure>, error: unknown) {
   let calls = 0;
-  const outcome = await run(guarded(() => { calls += 1; return Promise.reject(error); }));
-  return { calls, kind: outcome.kind, name: outcome.kind === 'failure' ? outcome.error.name : undefined };
+  const waits: number[] = [];
+  const clock = {
+    now: () => 0,
+    sleep: async (ms: number): Promise<void> => { waits.push(ms); },
+  };
+  const outcome = await run(guarded(() => { calls += 1; return Promise.reject(error); }), {}, { clock, random: () => 1 });
+  return { calls, waits, kind: outcome.kind, name: outcome.kind === 'failure' ? outcome.error.name : undefined };
 }
 
 const pgLost = { code: '08006', message: 'connection lost' };
