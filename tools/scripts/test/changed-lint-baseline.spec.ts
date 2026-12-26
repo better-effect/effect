@@ -18,8 +18,7 @@ const LINT_ENTRY = path.join(ROOT, 'packages/lint/src/lint.plugin.ts');
 const CASE_TIMEOUT_MS = 120_000;
 const UNNAMED_FILE = 'docs/readme.md';
 const BASELINE_PATH = 'tools/scripts/test/fixtures/changed-lint-baseline.json';
-const MEASURE_COMMAND =
-  'cd tools && node ../node_modules/@rstest/core/bin/rstest.js run scripts/test/changed-lint-baseline.spec.ts';
+const DIGEST_LENGTH = 16;
 const SAMPLES: readonly string[] = [
   'packages/core/src/index.ts',
   'packages/kernel/src/airlock.ts',
@@ -84,65 +83,93 @@ function isOn([, entry]: readonly [string, unknown]): boolean {
   return !Array.isArray(entry) || Reflect.get(entry, 0) !== 0;
 }
 
-function fingerprint(rules: readonly (readonly [string, unknown])[]): object {
-  const kept = rules.filter(isOn).toSorted(([left], [right]) => left.localeCompare(right));
-  const digest = createHash('sha256')
-    .update(JSON.stringify(canonical(kept)))
-    .digest('hex');
-  return { count: kept.length, digest };
+function digestOf(settings: readonly unknown[]): string {
+  return createHash('sha256')
+    .update(JSON.stringify(canonical(settings)))
+    .digest('hex')
+    .slice(0, DIGEST_LENGTH);
 }
 
-function expectedFor(file: string): unknown {
+function rowsOf(
+  samples: readonly (readonly (readonly [string, unknown])[])[],
+): ReadonlyMap<string, string> {
+  const active = samples.map((rules) => new Map(rules.filter(isOn)));
+  const names = [...new Set(active.flatMap((rules) => [...rules.keys()]))].toSorted();
+  return new Map(
+    names.map((name) => [name, digestOf(active.map((rules) => rules.get(name) ?? null))]),
+  );
+}
+
+function savedRows(): ReadonlyMap<string, unknown> {
   const parsed: unknown = JSON.parse(readFileSync(BASELINE_FILE, 'utf8'));
-  const found: unknown = Reflect.get(Object(Reflect.get(Object(parsed), 'changed')), file);
-  return found;
+  const rules: unknown = Reflect.get(Object(parsed), 'rules');
+  return typeof rules === 'object' && rules !== null ? new Map(Object.entries(rules)) : new Map();
 }
 
-function staleEntry(file: string, measured: object, saved: unknown): readonly string[] {
-  const found = JSON.stringify(canonical(measured));
-  if (found === JSON.stringify(canonical(saved))) return [];
-  return [
-    `${file}: the changed-lint baseline is out of date. Re-measure it with: ${MEASURE_COMMAND}. Then put ${found} in ${BASELINE_PATH}`,
-  ];
+function staleRows(
+  measured: ReadonlyMap<string, string>,
+  saved: ReadonlyMap<string, unknown>,
+): readonly string[] {
+  const changed = [...measured]
+    .filter(([name, digest]) => saved.get(name) !== digest)
+    .map(([name, digest]) => `put the line "${name}": "${digest}"`);
+  const gone = [...saved.keys()]
+    .filter((name) => !measured.has(name))
+    .map((name) => `remove the line "${name}"`);
+  return [...changed, ...gone].map((step) => `${BASELINE_PATH}: ${step}`);
 }
 
 describe('[changed-lint-baseline][DL-224] the generated set keeps the effective rules', () => {
-  for (const file of SAMPLES) {
-    it(
-      `[CLB-1][regression] the changed-file rules of ${file} equal the rules of the old set`,
-      async () => {
-        const set = await setOf([]);
-        const measured = fingerprint(await effectiveRules(set, file));
-        expect(staleEntry(file, measured, expectedFor(file))).toStrictEqual([]);
-      },
-      CASE_TIMEOUT_MS,
-    );
-  }
+  it(
+    '[CLB-1][regression] each rule of the changed-file set has its saved row, over all sample files',
+    async () => {
+      const set = await setOf([]);
+      const samples = await Promise.all(SAMPLES.map(async (file) => effectiveRules(set, file)));
+      expect(staleRows(rowsOf(samples), savedRows())).toStrictEqual([]);
+    },
+    CASE_TIMEOUT_MS,
+  );
 
-  it('[CLB-2][regression] a changed level or option changes the digest and the order of the rules does not', () => {
-    const base = fingerprint([
-      ['alpha', [2]],
-      ['beta', [1, { max: 8, min: 1 }]],
+  it('[CLB-2][regression] a changed level or option changes the row of that rule only, and the order of the rules changes nothing', () => {
+    const base = rowsOf([
+      [
+        ['alpha', [2]],
+        ['beta', [1, { max: 8, min: 1 }]],
+      ],
     ]);
     expect(
-      fingerprint([
-        ['beta', [1, { min: 1, max: 8 }]],
-        ['alpha', [2]],
-        ['gamma', [0]],
+      rowsOf([
+        [
+          ['beta', [1, { min: 1, max: 8 }]],
+          ['alpha', [2]],
+          ['gamma', [0]],
+        ],
       ]),
     ).toStrictEqual(base);
-    expect(
-      fingerprint([
+    const level = rowsOf([
+      [
         ['alpha', [1]],
         ['beta', [1, { max: 8, min: 1 }]],
-      ]),
-    ).not.toStrictEqual(base);
-    expect(
-      fingerprint([
+      ],
+    ]);
+    expect(level.get('alpha')).not.toBe(base.get('alpha'));
+    expect(level.get('beta')).toBe(base.get('beta'));
+    const option = rowsOf([
+      [
         ['alpha', [2]],
         ['beta', [1, { max: 9, min: 1 }]],
-      ]),
-    ).not.toStrictEqual(base);
+      ],
+    ]);
+    expect(option.get('alpha')).toBe(base.get('alpha'));
+    expect(option.get('beta')).not.toBe(base.get('beta'));
+  });
+
+  it('[CLB-11] a rule that one sample file loses changes the row of that rule', () => {
+    const both = rowsOf([[['alpha', [2]]], [['alpha', [2]]]]);
+    const first = rowsOf([[['alpha', [2]]], []]);
+    const second = rowsOf([[], [['alpha', [2]]]]);
+    expect(new Set([both.get('alpha'), first.get('alpha'), second.get('alpha')]).size).toBe(3);
+    expect(rowsOf([[['alpha', [0]]], []]).size).toBe(0);
   });
 
   it(
@@ -200,13 +227,22 @@ describe('[changed-lint-baseline][DL-224] the generated set keeps the effective 
     CASE_TIMEOUT_MS,
   );
 
-  it('[CLB-10] a stale entry says to re-measure the fixture and names the command, and a current entry says nothing', () => {
-    const measured = { count: 2, digest: 'new' };
-    expect(staleEntry('a.ts', measured, { digest: 'new', count: 2 })).toStrictEqual([]);
-    for (const saved of [{ count: 1, digest: 'old' }, undefined]) {
-      expect(staleEntry('a.ts', measured, saved)).toStrictEqual([
-        'a.ts: the changed-lint baseline is out of date. Re-measure it with: cd tools && node ../node_modules/@rstest/core/bin/rstest.js run scripts/test/changed-lint-baseline.spec.ts. Then put {"count":2,"digest":"new"} in tools/scripts/test/fixtures/changed-lint-baseline.json',
-      ]);
-    }
+  it('[CLB-10] a stale, a missing and a left-over row each name the line to change, and current rows say nothing', () => {
+    const measured = new Map([
+      ['alpha', 'new'],
+      ['beta', 'same'],
+      ['delta', 'added'],
+    ]);
+    expect(staleRows(measured, new Map(measured))).toStrictEqual([]);
+    const saved = new Map([
+      ['alpha', 'old'],
+      ['beta', 'same'],
+      ['gamma', 'gone'],
+    ]);
+    expect(staleRows(measured, saved)).toStrictEqual([
+      'tools/scripts/test/fixtures/changed-lint-baseline.json: put the line "alpha": "new"',
+      'tools/scripts/test/fixtures/changed-lint-baseline.json: put the line "delta": "added"',
+      'tools/scripts/test/fixtures/changed-lint-baseline.json: remove the line "gamma"',
+    ]);
   });
 });

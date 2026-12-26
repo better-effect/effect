@@ -49,6 +49,28 @@ const DELETED_FILES: readonly string[] = Object.freeze([
   'tools/scripts/frozen-rename.ts',
   'tools/scripts/test/support/rename-repair.ts',
 ]);
+const CHANGED_FILES_GROUP: readonly string[] = Object.freeze([
+  'tools/scripts/changed-lint-files.ts',
+  'tools/scripts/touched-gate.ts',
+  'tools/scripts/test/changed-lint-files.spec.ts',
+  'tools/scripts/test/touched-gate.spec.ts',
+  'tools/scripts/test/support/lint-api-root.ts',
+  'tools/scripts/test/support/no-stubs-fixtures.ts',
+  'tools/scripts/test/support/pr-frozen.ts',
+]);
+const PR_SIZE_GROUP: readonly string[] = Object.freeze([
+  'tools/scripts/pr-size-claims.ts',
+  'tools/scripts/pr-size-rename.ts',
+  'tools/scripts/pr-size.ts',
+  'tools/scripts/rename-text.ts',
+  'tools/scripts/test/frozen-rename.spec.ts',
+  'tools/scripts/test/pr-size-formatter.spec.ts',
+  'tools/scripts/test/pr-size-rename.spec.ts',
+  'tools/scripts/test/pr-size-spec-lines.spec.ts',
+  'tools/scripts/test/pr-size-wiring.spec.ts',
+  'tools/scripts/test/pr-size.spec.ts',
+  'tools/scripts/test/support/pr-size.ts',
+]);
 const CONFIG_FILE = 'ze-factory/config/ze-factory.json';
 const MIN_FILES = 300;
 const roots: string[] = [];
@@ -188,6 +210,18 @@ describe('ze-factory and tools/scripts: unit tests generated from this BDD descr
   it('[ZNS-07] no deleted file is back under tools/scripts (invalid) @DL-580', () => {
     expect(
       DELETED_FILES.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
+    ).toStrictEqual([]);
+  });
+
+  it('[ZNS-08] no file of the changed-files group is at its old path under tools/scripts (invalid) @DL-580', () => {
+    expect(
+      CHANGED_FILES_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
+    ).toStrictEqual([]);
+  });
+
+  it('[ZNS-09] no file of the pr-size group is at its old path under tools/scripts (invalid) @DL-580', () => {
+    expect(
+      PR_SIZE_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
     ).toStrictEqual([]);
   });
 });

@@ -72,7 +72,7 @@ describe('a node with 400,001 children', () => {
       const start = text.indexOf(call);
       const program = asRecord(parse(text).program);
       const edits = replacedImportEdits(text, program, [start, start + call.length], 'other()');
-      expect(edits.map((edit) => edit.text)).toEqual(['op']);
+      expect(edits.map((edit) => edit.text)).toStrictEqual(['op']);
     },
     TIMEOUT_MS,
   );
@@ -84,7 +84,7 @@ describe('a node with 400,001 children', () => {
         "import { Effect, pipe } from 'effect';",
         `export const out = pipe(${WIDE}, Effect.map(f));`,
       );
-      expect(reportsOf(migratePipeRule, code)).toEqual(['autoPipe']);
+      expect(reportsOf(migratePipeRule, code)).toStrictEqual(['autoPipe']);
     },
     TIMEOUT_MS,
   );
@@ -99,7 +99,7 @@ describe('a node with 400,001 children', () => {
         `  ${WIDE_FILE}`,
         '});',
       );
-      expect(reportsOf(migrateConcurrencyRule, code)).toEqual(['autoScope']);
+      expect(reportsOf(migrateConcurrencyRule, code)).toStrictEqual(['autoScope']);
     },
     TIMEOUT_MS,
   );
@@ -118,7 +118,7 @@ describe('a node with 400,001 children', () => {
     () => {
       const names = new Set<string>();
       allIdentifierNames(asRecord(parse(WIDE_FILE).program), names);
-      expect([...names]).toEqual(['wide']);
+      expect([...names]).toStrictEqual(['wide']);
     },
     TIMEOUT_MS,
   );
@@ -131,7 +131,7 @@ describe('a node with 400,001 children', () => {
         'export const job = Effect.gen(function* () { return yield* other; });',
         WIDE_FILE,
       );
-      expect(reportsOf(migrateGenRule, code)).toEqual(['autoGen']);
+      expect(reportsOf(migrateGenRule, code)).toStrictEqual(['autoGen']);
     },
     TIMEOUT_MS,
   );
@@ -200,7 +200,7 @@ describe('a node with 400,001 children', () => {
         "import { Duration } from 'effect';",
         `export const out = Duration.toMillis(${WIDE});`,
       );
-      expect(reportsOf(migrateTimeRule, code)).toEqual(['autoDuration']);
+      expect(reportsOf(migrateTimeRule, code)).toStrictEqual(['autoDuration']);
     },
     TIMEOUT_MS,
   );
@@ -216,7 +216,7 @@ describe('a node with 400,001 children', () => {
         `  ${WIDE_FILE}`,
         '});',
       );
-      expect(reportsOf(migrateTimeRule, code)).toEqual(['autoClockMover']);
+      expect(reportsOf(migrateTimeRule, code)).toStrictEqual(['autoClockMover']);
     },
     TIMEOUT_MS,
   );
@@ -228,7 +228,7 @@ describe('a node with 400,001 children', () => {
         "import { Effect } from 'effect';",
         `export const out = Effect.raceAll([${WIDE}]);`,
       );
-      expect(reportsOf(migrateConcurrencyRule, code)).toEqual(['autoAny']);
+      expect(reportsOf(migrateConcurrencyRule, code)).toStrictEqual(['autoAny']);
     },
     TIMEOUT_MS,
   );
@@ -242,7 +242,7 @@ describe('a node with 400,001 children', () => {
         'export const out = Effect.scoped(job);',
         `export const wide = ${WIDE};`,
       );
-      expect(reportsOf(migrateResourcesRule, code)).toEqual(['autoScoped']);
+      expect(reportsOf(migrateResourcesRule, code)).toStrictEqual(['autoScoped']);
     },
     TIMEOUT_MS,
   );

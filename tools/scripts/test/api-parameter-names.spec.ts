@@ -2,7 +2,10 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import process from 'node:process';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
 
 const SCRIPT = path.resolve(import.meta.dirname, '../api-parameter-names.ts');
 const TIMEOUT_MS = 60_000;

@@ -76,7 +76,8 @@ export function redLintTypes(g: Gate): Op<Step> {
     const command = RED_LINT_TYPES_COMMAND;
     const here = { command, party: LINT_PARTY };
     const how = (await ctx.use(runsBeside(g))) ? { here } : {};
-    return ctx.use(plain(g, 'red-lint-types', command, how));
+    const ran = await ctx.use(executedOf(g, 'red-lint-types', command, how));
+    return ctx.use(judged(g, 'red-lint-types', ran, codeFindings));
   });
 }
 

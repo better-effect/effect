@@ -43,7 +43,7 @@ function findingsFor(file: string): readonly Linter.LintMessage[] {
 
 describe('compiler flag filter on tsconfig fixtures', () => {
   it('[RQ-14] a tsconfig with isolatedDeclarations true gives no explicit-return-type finding on an exported function without a return type', () => {
-    expect(findingsFor('isolated-declarations-on.tsconfig.json')).toEqual([]);
+    expect(findingsFor('isolated-declarations-on.tsconfig.json')).toStrictEqual([]);
   });
 
   it('[RQ-15] a tsconfig with isolatedDeclarations false gives one finding, at the function', () => {
