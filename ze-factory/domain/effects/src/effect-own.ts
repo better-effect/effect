@@ -78,7 +78,8 @@ function refBack(d: OwnerDeps, run: RunRecord): Op<boolean> {
     if (refs.kind === 'failed') return !isUnsent(refs.error);
     if (holdsRef(refs.value, run.claimRef)) return true;
     const main = await ctx.use(attempt(d.git.remoteHead('main')));
-    const sha = main.kind === 'ok' && main.value !== undefined ? main.value : run.head;
+    if (main.kind === 'failed') return false;
+    const sha = main.value ?? run.head;
     if (sha === '') return true;
     const made = await ctx.use(attempt(d.tracker.createRef(run.claimRef, sha)));
     return made.kind === 'ok' || !isUnsent(made.error);

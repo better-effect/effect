@@ -68,7 +68,14 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
         eventsKeep: 4,
       },
       disk: { minFreeGb: 30 },
-      git: { callSeconds: 30, fetchSeconds: 90, pushMinutes: 20, direct: true },
+      git: {
+        callSeconds: 30,
+        fetchSeconds: 90,
+        listSeconds: 25,
+        listTries: 2,
+        pushMinutes: 20,
+        direct: true,
+      },
       gates: { preflight: { limitMinutes: 100, hangMinutes: 10 }, lint: { limitMinutes: 15 } },
       sessions: {
         notReadySeconds: 200,
@@ -189,6 +196,20 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     expect(problemOf({ retention: { runFolderDays: 3651 } })).toBeUndefined();
     expect(problemOf({ base: { maxLagHours: 721 } })).toBeUndefined();
     expect(problemOf({ disk: { minFreeGb: 10_001 }, measureMinutes: 99_999_999 })).toBeUndefined();
+  });
+
+  it('[AD-CFT-31] git.listSeconds is 20 and git.listTries is 3 by default, and each takes a whole number from 1 up only (valid, invalid)', () => {
+    const plain = decodeConfig(withoutTuning());
+    expect(plain.kind === 'ok' ? plain.value.git : undefined).toMatchObject({
+      listSeconds: 20,
+      listTries: 3,
+    });
+    for (const key of ['listSeconds', 'listTries']) {
+      expect(problemOf({ git: { [key]: 1 } })).toBeUndefined();
+      for (const bad of [0, 1.5, '3', null]) {
+        expect(problemOf({ git: { [key]: bad } })).toBe(invalidText(`git.${key}`));
+      }
+    }
   });
 
   it('[AD-CFT-10] eventsKeep 51 and 5000 pass and 0 is refused (invalid)', () => {

@@ -61,7 +61,7 @@ export function pushedOf(output: ExecOutput, ref: string): Pushed {
 export function claimRefMethods(
   input: FetchInput,
 ): Pick<GitPort, 'createRemoteRef' | 'deleteRemoteRef'> {
-  const { mainClone, raw, out } = input;
+  const { mainClone, raw, list } = input;
   const target = (ref: string, sha: string | undefined): Op<Remote, GitError> =>
     op<{ errors: GitError }>('git-claim-ref-target')(async (ctx) => {
       if (!RUNNER_REF.test(ref)) {
@@ -77,9 +77,7 @@ export function claimRefMethods(
     });
   const shaAt = (remote: Remote, ref: string): Op<string | undefined, GitError> =>
     op<{ errors: GitError }>('git-claim-ref-read')(async (ctx) => {
-      const args = ['ls-remote', remote.url, ref];
-      const listed = await ctx.use(out({ args, cwd: mainClone, network: remote.words }));
-      return linesOf(listed)
+      return linesOf(await ctx.use(list(remote, ref)))
         .map((line) => line.split(/\s+/u))
         .find(([, name]) => name === ref)?.[0];
     });

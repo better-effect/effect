@@ -41,6 +41,8 @@ describe('director tuning: unit tests generated from this BDD description: Given
     expect(DEFAULT_TUNING.git).toStrictEqual({
       callSeconds: 60,
       fetchSeconds: 120,
+      listSeconds: 20,
+      listTries: 3,
       pushMinutes: 30,
     });
     expect(DEFAULT_TUNING.sessions).toStrictEqual({

@@ -16,7 +16,7 @@ describe('git extras of the config: unit tests generated from this BDD descripti
   });
 
   it('[ADGE-03] the times of a changed config reach the extras as they are (valid)', () => {
-    const git = { callSeconds: 9, fetchSeconds: 8, pushMinutes: 7 };
+    const git = { callSeconds: 9, fetchSeconds: 8, listSeconds: 6, listTries: 2, pushMinutes: 7 };
     expect(gitExtrasOf({ git }, 'main').times).toStrictEqual(git);
   });
 });

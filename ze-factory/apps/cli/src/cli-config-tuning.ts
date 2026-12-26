@@ -128,6 +128,8 @@ function gitOf(at: Section): GitTimes {
   return {
     callSeconds: at.whole('callSeconds', was.callSeconds),
     fetchSeconds: at.whole('fetchSeconds', was.fetchSeconds),
+    listSeconds: at.whole('listSeconds', was.listSeconds),
+    listTries: at.whole('listTries', was.listTries),
     pushMinutes: at.whole('pushMinutes', was.pushMinutes),
     ...(at.flag('direct', false) ? { direct: true } : {}),
   };

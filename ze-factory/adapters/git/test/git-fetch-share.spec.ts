@@ -72,7 +72,7 @@ function valueOf(result: {
   return result.kind === 'failure' ? (result.error?.message ?? 'failure') : result.kind;
 }
 
-describe('git shared network calls: unit tests generated from this BDD description: Given a main clone, a bare remote and many slots that fetch and read the remote head together, When the calls overlap, Then full fetches share one queued fetch that starts after their arrival (ZGY-01), a fetch of one branch is not shared (ZGY-02), reads of one remote branch share a call and other branches do not (ZGY-03), a lock text of the ref update is retried and any other text is not (ZGY-04, ZGY-05), the remote refs use the fetch time of the config (ZGY-06) and a sequential fetch is never answered from an old one (ZGY-07)', () => {
+describe('git shared network calls: unit tests generated from this BDD description: Given a main clone, a bare remote and many slots that fetch and read the remote head together, When the calls overlap, Then full fetches share one queued fetch that starts after their arrival (ZGY-01), a fetch of one branch is not shared (ZGY-02), reads of one remote branch share a call and other branches do not (ZGY-03), a lock text of the ref update is retried and any other text is not (ZGY-04, ZGY-05), the remote refs use the list time of the config (ZGY-06) and a sequential fetch is never answered from an old one (ZGY-07)', () => {
   let lab: Lab;
   beforeEach(() => {
     lab = quick(makeLab());
@@ -176,7 +176,7 @@ describe('git shared network calls: unit tests generated from this BDD descripti
   );
 
   it(
-    '[ZGY-06] the remote refs ask the fetch time of the config and not the fixed limit (valid)',
+    '[ZGY-06] the remote refs ask the list time of the config and not the fixed limit (valid)',
     async () => {
       const world = build(lab);
       const port = gitPort({
@@ -184,11 +184,11 @@ describe('git shared network calls: unit tests generated from this BDD descripti
         exec: realExec(lab.env, world.seen),
         env: lab.env,
         network: { kind: 'url', url: world.remote },
-        times: { callSeconds: 7, fetchSeconds: 9, pushMinutes: 2 },
+        times: { callSeconds: 7, fetchSeconds: 9, listSeconds: 5, listTries: 2, pushMinutes: 2 },
       });
       await run(port.remoteRefs('refs/heads/*'));
       const asked = world.seen.filter((call) => call.args.includes('ls-remote'));
-      expect(asked.map((call) => call.timeout)).toStrictEqual([9000]);
+      expect(asked.map((call) => call.timeout)).toStrictEqual([5000]);
     },
     LAB_TEST_MS,
   );

@@ -1,14 +1,8 @@
 import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt } from '@better-effect/zf-model';
-import type {
-  ItemSnapshot,
-  PullSnapshot,
-  ResultEffect,
-  GitError,
-  TrackerError,
-} from '@better-effect/zf-model';
+import { attempt, TrackerError } from '@better-effect/zf-model';
+import type { ItemSnapshot, PullSnapshot, ResultEffect, GitError } from '@better-effect/zf-model';
 import type { CheckFacts, ItemMarker } from './effect-checks.ts';
 import {
   itemMarkersOf,
@@ -156,19 +150,37 @@ function scratchBasesOf(d: EffectDeps, i: EffectInput): Op<readonly string[]> {
     : d.scratchBases(i.run);
 }
 
+function unreadHead(error: GitError): TrackerError {
+  return new TrackerError({
+    message: `the remote head is unknown: ${error.message}`,
+    class: 'outage',
+    status: undefined,
+    write: false,
+  });
+}
+
+interface Heads {
+  readonly pushed: string | undefined;
+  readonly remote: string | undefined;
+}
+
+function headsOf(d: EffectDeps, i: EffectInput): Op<Heads, TrackerError> {
+  return op<{ errors: TrackerError }>('effect-heads')(async (ctx) => {
+    const read = await ctx.use(attempt(d.git.remoteHead(`issue-${String(i.order.issue.number)}`)));
+    const pushed = pushedHeadOf(d, i);
+    if (read.kind === 'ok') return { pushed, remote: read.value };
+    return pushed === undefined ? ctx.fail(unreadHead(read.error)) : { pushed, remote: undefined };
+  });
+}
+
 export function gather(d: EffectDeps, i: EffectInput): Op<Gathered, TrackerError> {
   return op<{ errors: TrackerError }>('effect-gather')(async (ctx) => {
-    const [snapshot, remote, commits, scratchBases] = await ctx.use(
-      all([
-        snapshotOf(d, i),
-        attempt(d.git.remoteHead(`issue-${String(i.order.issue.number)}`)),
-        attempt(runCommitsOf(d, i)),
-        scratchBasesOf(d, i),
-      ]),
+    const [snapshot, heads, commits, scratchBases] = await ctx.use(
+      all([snapshotOf(d, i), headsOf(d, i), attempt(runCommitsOf(d, i)), scratchBasesOf(d, i)]),
     );
     const markers = itemMarkersOf(snapshot);
     const runCommits = commits.kind === 'ok' ? commits.value : [];
-    const stamped = pushedHeadOf(d, i) ?? (remote.kind === 'ok' ? remote.value : undefined);
+    const stamped = heads.pushed ?? heads.remote;
     const unpushed = await ctx.use(unpushedOf(d, i, runCommits, stamped));
     const authorKey = AUTHOR_KEY_OF_STATE[i.order.state];
     return {
@@ -181,8 +193,8 @@ export function gather(d: EffectDeps, i: EffectInput): Op<Gathered, TrackerError
         model: i.order.model,
         vendor: i.order.vendor,
         runId: i.order.runId,
-        pushedHead: pushedHeadOf(d, i),
-        remoteHead: remote.kind === 'ok' ? remote.value : undefined,
+        pushedHead: heads.pushed,
+        remoteHead: heads.remote,
         runCommits,
         unpushed,
         mainSha: i.order.mainSha,
