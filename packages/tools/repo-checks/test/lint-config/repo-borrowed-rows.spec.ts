@@ -17,6 +17,7 @@ const DOT_NOTATION = '@typescript-eslint/dot-notation';
 const MODULE_STATE = 'local/no-module-state';
 const FILE_WIDE = 'local/no-file-wide-disable';
 const EXACT_MESSAGE = 'local/exact-message-assertion';
+const SUITE_TITLE = 'local/short-suite-title';
 const ABUSIVE = 'unicorn/no-abusive-eslint-disable';
 const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
 const TOOL_PACKAGE_SRC: readonly string[] = [
@@ -197,6 +198,21 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
       Object.keys(block.rules),
     );
     expect(oxlintRoot).not.toContain(EXACT_MESSAGE);
+  });
+
+  it('[BR-4603-1] local/short-suite-title is an oxlint-only row that warns at the root and is an error on changed files, for the test scope', () => {
+    const found = rowOf(SUITE_TITLE);
+    const files = ['**/test/**', '**/*.spec.ts'];
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toStrictEqual([
+      {
+        gate: 'root',
+        level: 'warn',
+        files,
+        reason: 'warn for the repository; enforced on touched files',
+      },
+      { gate: 'changed', level: 'error', files },
+    ]);
   });
 
   it('[BR-23] jest/valid-title refuses a case title with no space after its id in every spec file', () => {
