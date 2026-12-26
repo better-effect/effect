@@ -189,7 +189,6 @@ function copyMessageOf(
   return isRecordOnly(fn) ? 'recordShape' : undefined;
 }
 
-/** Says whether this rule reports a function by its name, its shape or its whole result. */
 export function isGuardCopy(node: ESTree.Node): boolean {
   if (!isFunctionNode(node)) return false;
   const bound = boundName(node);

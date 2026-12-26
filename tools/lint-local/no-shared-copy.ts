@@ -37,16 +37,25 @@ export interface SharedHelpers {
 
 export type ReadHome = (home: string) => string;
 
-// The typed export of typescript-eslint hides the options. A home needs `module`, or its
-// imports and declarations get no module scope.
-interface HomeParser {
+interface ModuleScopeParser {
   readonly parseForESLint: (
     text: string,
     options: { readonly sourceType: 'module'; readonly filePath: string },
   ) => { readonly ast: unknown; readonly scopeManager: unknown };
 }
 
-const HOME_PARSER: HomeParser = tseslint.parser;
+const HOME_PARSER: ModuleScopeParser = tseslint.parser;
+
+function globPattern(glob: string): RegExp {
+  const source = glob
+    .replaceAll('.', String.raw`\.`)
+    .split('**/')
+    .map((part) => part.replaceAll('*', '[^/]*'))
+    .join('(?:.*/)?');
+  return new RegExp(`^${source}$`, 'u');
+}
+
+const GUARD_COPY_PATTERNS: readonly RegExp[] = Object.freeze(GUARD_COPY_FILES.map(globPattern));
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../..');
 
@@ -103,9 +112,7 @@ function usableIn(file: string, helpers: readonly SharedHelper[]): readonly Shar
 
 function isReportedByGuardRule(file: string, { node }: ModuleFunction): boolean {
   return (
-    isNode(node) &&
-    isGuardCopy(node) &&
-    GUARD_COPY_FILES.some((glob) => path.posix.matchesGlob(file, glob))
+    isNode(node) && isGuardCopy(node) && GUARD_COPY_PATTERNS.some((pattern) => pattern.test(file))
   );
 }
 
@@ -152,10 +159,11 @@ export const createNoSharedCopy = (load: () => SharedHelpers): CreateOnceRule =>
           const helper = helperFor(module, found, shape(found), usable);
           if (helper === undefined || !isNode(found.name)) continue;
           const { name: helperName, importPath } = helper.entry;
+          const { name } = found.name;
           context.report({
             node: found.name,
             messageId: 'sharedCopy',
-            data: { name: String(found.name['name']), helper: helperName, importPath },
+            data: { name: String(name), helper: helperName, importPath },
           });
         }
       },
