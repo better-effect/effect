@@ -255,6 +255,13 @@ describe('coreCalleeOfFile: core callees by their import binding', () => {
     const { diagnostics } = ts.transpileModule(alias, { reportDiagnostics: true });
     expect(diagnostics).toEqual([]);
   });
+
+  it('[T-494-13] a leading ampersand on errors and a leading bar on deps stay grouped', () => {
+    expect(specOf("use(op<{ errors: & A & B; deps: | C | D }>('n')(fn));")).toEqual({
+      error: '(& A & B)',
+      deps: '(| C | D)',
+    });
+  });
 });
 
 describe('repair-estree: invalid input', () => {

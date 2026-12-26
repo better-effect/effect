@@ -238,20 +238,41 @@ describe('lint/migrate-combinators-call-spec', () => {
     expect(() => parse(alias)).not.toThrow();
   });
 
+  it('[T-494-13] a leading ampersand on errors and a leading bar on deps stay grouped', () => {
+    expect(callSpec("op<{ errors: & A & B; deps: | C | D }>('n')(fn)")).toEqual({
+      error: '(& A & B)',
+      deps: '(| C | D)',
+    });
+  });
+
   it('[regression] invalid inputs keep their current fallback', () => {
     for (const source of [
       'timeout(f())',
       'provide(f(), { [k]: 1 })',
+      `provide(f(), { "it's": 1 })`,
+      'provide(f(), { ...x })',
+      'provide(f(), make())',
+      'provide(f())',
+      'race({ a: f() })',
+      'race([f()], 1)',
       'all([])',
       'all([...xs])',
-      'mapError(f(), g)',
       'all([1])',
+      'all()',
+      'all(xs.map((x) => { return f(x); }))',
+      "all(xs['map']((x) => f(x)))",
+      'all(xs.map((x) => f(x), y))',
+      'all(xs.map(...fs))',
+      'settle(...xs)',
+      'mapError(f(), g)',
       'all({ a: f(), ...rest })',
-      'recover(f(), h)',
     ]) {
-      const answer = callSpec(source);
-      expect(answer === undefined || answer.error === '').toBe(true);
+      expect([source, callSpec(source)]).toStrictEqual([source, { error: '', deps: undefined }]);
     }
+    expect(callSpec('recover(f(), h)')).toStrictEqual({
+      error: '',
+      deps: `Deps<${resultType}>`,
+    });
   });
 
   it('[regression] queryOf keeps its legacy text for nested and quoted specs', () => {
