@@ -41,9 +41,11 @@ export interface GuideInput {
   readonly deviations: readonly GuideDeviation[];
 }
 
-export const DEVIATIONS_FILE = 'docs/architecture/arc42/effect-deviations.md';
-export const CATALOGUE_SOURCE = 'packages/lint/src/catalogue.ts';
-export const MAPPING_SOURCE = 'packages/lint/src/mapping.ts';
+export interface GuideSources {
+  readonly mapping: string;
+  readonly catalogue: string;
+  readonly deviations: string;
+}
 
 export const failure = (message: string): Err<MigrationGuideError> =>
   err(new MigrationGuideError({ message }));
@@ -126,12 +128,15 @@ export function parseDeviations(markdown: string): readonly GuideDeviation[] {
   return rows;
 }
 
-export async function loadInput(root: string): Promise<Result<GuideInput, MigrationGuideError>> {
-  const mapping = await loadExport(root, MAPPING_SOURCE, 'MAPPING');
+export async function loadInput(
+  root: string,
+  sources: GuideSources,
+): Promise<Result<GuideInput, MigrationGuideError>> {
+  const mapping = await loadExport(root, sources.mapping, 'MAPPING');
   if (mapping.kind !== 'ok') return mapping;
-  const catalogue = await loadExport(root, CATALOGUE_SOURCE, 'CATALOGUE');
+  const catalogue = await loadExport(root, sources.catalogue, 'CATALOGUE');
   if (catalogue.kind !== 'ok') return catalogue;
-  const deviations = parseDeviations(readFileSync(path.resolve(root, DEVIATIONS_FILE), 'utf8'));
+  const deviations = parseDeviations(readFileSync(path.resolve(root, sources.deviations), 'utf8'));
   return ok({
     mapping: mapping.value.map(toMapping),
     catalogue: catalogue.value.map(toCatalogue),

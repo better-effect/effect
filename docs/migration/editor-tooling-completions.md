@@ -1,6 +1,6 @@
 # Completions and quick info of the Effect editor tooling
 
-This page maps the 18 upstream items of completions and quick info. Each row has one disposition: `covered by` (a rule of ours does the check), `platform/TS covers it`, `not needed` (our design has no such case), or `open` (a gap with an issue, named in the last column). The spec `tools/scripts/test/editor-tooling-completions.spec.ts` checks this table.
+This page maps the 18 upstream items of completions and quick info. Each row has one disposition: `covered by` (a rule of ours does the check), `platform/TS covers it`, `not needed` (our design has no such case), or `open` (a gap with an issue, named in the last column). The spec `packages/tools/repo-checks/test/editor-tooling-completions.spec.ts` checks this table.
 
 ## Mapping
 

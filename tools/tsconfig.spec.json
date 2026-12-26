@@ -20,7 +20,6 @@
     "scripts/test/**/*.ts",
     "lint-fixtures/test/**/*.ts",
     "rstest.config.ts",
-    "../docs/migration/examples/**/*.ts",
     "../packages/core/src/**/*.ts",
     "../packages/kernel/src/**/*.ts",
     "../packages/schedule/src/**/*.ts",

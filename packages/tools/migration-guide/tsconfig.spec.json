@@ -1,0 +1,38 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "../../..",
+    "outDir": "out-tsc/spec",
+    "tsBuildInfoFile": "out-tsc/spec/tsconfig.spec.tsbuildinfo",
+    "types": ["node"],
+    "isolatedDeclarations": false,
+    "rewriteRelativeImportExtensions": false,
+    "paths": {
+      "@better-effect/core": ["../../core/src/index.ts"],
+      "@better-effect/kernel": ["../../kernel/src/index.ts"],
+      "@better-effect/schedule": ["../../schedule/src/index.ts"],
+      "@better-effect/cache": ["../../cache/src/index.ts"],
+      "@better-effect/wire": ["../../wire/src/index.ts"],
+      "@better-effect/test": ["../../test/src/index.ts"]
+    }
+  },
+  "include": [
+    "test/**/*.ts",
+    "rstest.config.ts",
+    "../../../docs/migration/examples/**/*.ts",
+    "../../core/src/**/*.ts",
+    "../../kernel/src/**/*.ts",
+    "../../schedule/src/**/*.ts",
+    "../../cache/src/**/*.ts",
+    "../../wire/src/**/*.ts",
+    "../../test/src/**/*.ts"
+  ],
+  "references": [
+    {
+      "path": "./tsconfig.lib.json"
+    },
+    {
+      "path": "../test-support/tsconfig.lib.json"
+    }
+  ]
+}

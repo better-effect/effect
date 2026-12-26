@@ -1,0 +1,46 @@
+{
+  "name": "tools-migration-guide",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "packages/tools/migration-guide/src",
+  "tags": ["scope:tooling"],
+  "implicitDependencies": ["!tools"],
+  "targets": {
+    "run": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["^build"],
+      "cache": false,
+      "options": {
+        "command": "node packages/tools/migration-guide/src/main.ts --mapping packages/lint/src/mapping.ts --catalogue packages/lint/src/catalogue.ts --deviations docs/architecture/arc42/effect-deviations.md --guide docs/migration/effect-to-better-effect.md --llms docs/agent-guide/llms-migration.txt --write"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "inputs": [
+        "default",
+        "^production",
+        { "env": "FORCE_COLOR" },
+        { "env": "NO_COLOR" },
+        "{workspaceRoot}/docs/migration/**/*",
+        "{workspaceRoot}/docs/agent-guide/llms-migration.txt",
+        "{workspaceRoot}/docs/architecture/arc42/effect-deviations.md",
+        "{workspaceRoot}/packages/lint/src/**/*",
+        "{workspaceRoot}/packages/cache/src/**/*",
+        "{workspaceRoot}/packages/schedule/src/**/*",
+        "{workspaceRoot}/packages/test/src/**/*",
+        "{workspaceRoot}/packages/wire/src/**/*"
+      ],
+      "options": {
+        "command": "rstest run",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": ["oxlint {projectRoot}", "eslint {projectRoot}"],
+        "parallel": false
+      }
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -9,13 +10,15 @@ import {
   parseDeviations,
   runCli,
   slugify,
-} from '../render-migration-guide.ts';
-import type { GuideInput } from '../render-migration-guide.ts';
+} from '../src/render-migration-guide.ts';
+import type { GuideInput } from '../src/render-migration-guide.ts';
 import { messageOf, valueOf } from '@better-effect/tools-test-support/results';
-import { guidePath, readOrEmpty, root } from './support/migration-guide.ts';
+import { GUIDE_ARGS, guidePath, readOrEmpty, root } from './support/migration-guide.ts';
 import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const llmsPath = path.join(root, 'docs/agent-guide/llms-migration.txt');
+const PROJECT_FILE = 'packages/tools/migration-guide/project.json';
+const ENTRY = 'packages/tools/migration-guide/src/main.ts';
 
 const MARKER_ORDER: readonly string[] = ['naming', 'rules', 'deviations', 'retired'];
 
@@ -141,6 +144,21 @@ function builtRuleAnchors(input: GuideInput): readonly string[] {
     .map((row) => `rule-${row.id}`);
 }
 
+function runTargetCommand(): unknown {
+  const project: unknown = JSON.parse(readFileSync(path.join(root, PROJECT_FILE), 'utf8'));
+  const targets = isRecord(project) ? project['targets'] : undefined;
+  const target = isRecord(targets) ? targets['run'] : undefined;
+  const options = isRecord(target) ? target['options'] : undefined;
+  return isRecord(options) ? options['command'] : undefined;
+}
+
+function startEntry(args: readonly string[]) {
+  return spawnSync(process.execPath, ['--conditions=@better-effect/source', ENTRY, ...args], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+}
+
 const DEVIATION_EXAMPLES: readonly (readonly [string, string])[] = [
   ['dv-14', 'airlock-no-retry'],
   ['dv-34', 'build-failure'],
@@ -186,7 +204,7 @@ describe('migration guide', () => {
     const previous = process.cwd();
     process.chdir(root);
     try {
-      expect(await runCli(['--check'])).toBe(0);
+      expect(await runCli([...GUIDE_ARGS, '--check'])).toBe(0);
     } finally {
       process.chdir(previous);
     }
@@ -384,5 +402,19 @@ describe('migration guide', () => {
     expect(text).toContain('a timeout alone always compiles');
     expect(text).not.toContain('retryFailedBuild');
     expect(text).not.toMatch(/\bretry: false/);
+  });
+
+  it('[MG-20] the run target starts the entry with the five files of this repository and --write', () => {
+    expect(runTargetCommand()).toBe(['node', ENTRY, ...GUIDE_ARGS, '--write'].join(' '));
+  });
+
+  it('[MG-21] the entry prints the finding count and exits 0 on a clean check, and exits 2 with no arguments', () => {
+    const checked = startEntry([...GUIDE_ARGS, '--check']);
+    expect(checked.stdout, checked.stderr).toBe('render-migration-guide: 0 findings\n');
+    expect(checked.status).toBe(0);
+    const bare = startEntry([]);
+    expect(bare.stdout).toBe('');
+    expect(bare.stderr).toContain('usage: render-migration-guide.ts ');
+    expect(bare.status).toBe(2);
   });
 });

@@ -1,6 +1,6 @@
 # Migrating from Effect to better-effect
 
-This guide is for an agent or a person who has run the codemod and now has to finish and check the result. It describes the workflow, what the tool keeps the same on purpose, what it changes on purpose, the fallbacks, how to install without network access, and the practices to follow after the run. It is written in our own words. The tables between the generated markers are produced by `node tools/scripts/render-migration-guide.ts --write` from the mapping table, the rule catalogue and the deviation list; do not edit them by hand. A drift check (`--check`) fails when they are stale.
+This guide is for an agent or a person who has run the codemod and now has to finish and check the result. It describes the workflow, what the tool keeps the same on purpose, what it changes on purpose, the fallbacks, how to install without network access, and the practices to follow after the run. It is written in our own words. The tables between the generated markers are produced by `pnpm nx run tools:migration-guide` from the mapping table, the rule catalogue and the deviation list; do not edit them by hand. The spec `packages/tools/migration-guide/test/migration-guide.spec.ts` fails when the tables are stale.
 
 ## workflow
 

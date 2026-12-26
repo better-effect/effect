@@ -1,9 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { argv } from 'node:process';
 import { causeOf, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
 import type { MigrationGuideError } from './migration-guide-error.ts';
+import { USAGE, parseGuideOptions } from './guide-options.ts';
+import type { GuideOptions, GuidePaths } from './guide-options.ts';
 import { failure, loadInput } from './render-guide-input.ts';
 import type {
   GuideCatalogueRow,
@@ -13,12 +14,7 @@ import type {
 } from './render-guide-input.ts';
 import { outcomeMessage } from '@better-effect/kernel/guards';
 
-export {
-  CATALOGUE_SOURCE,
-  DEVIATIONS_FILE,
-  MAPPING_SOURCE,
-  parseDeviations,
-} from './render-guide-input.ts';
+export { parseDeviations } from './render-guide-input.ts';
 export type {
   GuideCatalogueRow,
   GuideDeviation,
@@ -44,24 +40,30 @@ export interface DriftFinding {
   readonly message: string;
 }
 
-export const GENERATED_BLOCKS: readonly string[] = ['naming', 'rules', 'deviations', 'retired'];
-export const RETIRED_NAMES: readonly string[] = ['runOrThrow', 'fromPromise'];
+export const GENERATED_BLOCKS: readonly string[] = Object.freeze([
+  'naming',
+  'rules',
+  'deviations',
+  'retired',
+]);
+export const RETIRED_NAMES: readonly string[] = Object.freeze(['runOrThrow', 'fromPromise']);
 export const MIGRATE_PRESET = 'migrate-from-effect';
-export const GUIDE_FILE = 'docs/migration/effect-to-better-effect.md';
-export const LLMS_FILE = 'docs/agent-guide/llms-migration.txt';
 const EXIT_OK = 0;
 const EXIT_FAILED = 1;
 const EXIT_USAGE = 2;
 
-export const EXIT_CODES: readonly (readonly [number, string])[] = [
-  [0, 'success: migrated, check clean, tests equal'],
-  [1, 'check findings: Effect is still present'],
-  [2, 'usage or configuration error'],
-  [3, 'type errors remain after the repair loop'],
-  [4, 'tests differ before and after, or an assertion changed'],
-  [6, 'not reproducible: dirty tree, no lockfile, or Node does not satisfy engines'],
-  [7, 'internal error of the tool'],
-];
+export const EXIT_CODES: readonly (readonly [number, string])[] = Object.freeze([
+  Object.freeze([0, 'success: migrated, check clean, tests equal'] as const),
+  Object.freeze([1, 'check findings: Effect is still present'] as const),
+  Object.freeze([2, 'usage or configuration error'] as const),
+  Object.freeze([3, 'type errors remain after the repair loop'] as const),
+  Object.freeze([4, 'tests differ before and after, or an assertion changed'] as const),
+  Object.freeze([
+    6,
+    'not reproducible: dirty tree, no lockfile, or Node does not satisfy engines',
+  ] as const),
+  Object.freeze([7, 'internal error of the tool'] as const),
+]);
 
 function cell(text: string): string {
   return text
@@ -315,14 +317,15 @@ function writeOutput(
   root: string,
   markdown: string,
   out: GuideOutput,
+  paths: GuidePaths,
 ): Result<number, MigrationGuideError> {
   const written = writeBlocks(markdown, out.markdownBlocks);
   if (written.kind !== 'ok') return written;
-  const llmsPath = path.resolve(root, LLMS_FILE);
-  writeFileSync(path.resolve(root, GUIDE_FILE), written.value);
+  const llmsPath = path.resolve(root, paths.llms);
+  writeFileSync(path.resolve(root, paths.guide), written.value);
   mkdirSync(path.dirname(llmsPath), { recursive: true });
   writeFileSync(llmsPath, out.llms);
-  console.log(`render-migration-guide: wrote ${GUIDE_FILE} and ${LLMS_FILE}`);
+  console.log(`render-migration-guide: wrote ${paths.guide} and ${paths.llms}`);
   return ok(EXIT_OK);
 }
 
@@ -330,8 +333,9 @@ function checkOutput(
   root: string,
   markdown: string,
   input: GuideInput,
+  paths: GuidePaths,
 ): Result<number, MigrationGuideError> {
-  const llmsPath = path.resolve(root, LLMS_FILE);
+  const llmsPath = path.resolve(root, paths.llms);
   const llms = existsSync(llmsPath) ? readFileSync(llmsPath, 'utf8') : '';
   const findings = checkDrift({ markdown, llms, input });
   if (findings.kind !== 'ok') return findings;
@@ -342,40 +346,38 @@ function checkOutput(
   return ok(findings.value.length > 0 ? EXIT_FAILED : EXIT_OK);
 }
 
-async function execute(write: boolean): Promise<Result<number, MigrationGuideError>> {
+async function execute({
+  paths,
+  write,
+}: GuideOptions): Promise<Result<number, MigrationGuideError>> {
   const root = process.cwd();
-  const input = await loadInput(root);
+  const input = await loadInput(root, paths);
   if (input.kind !== 'ok') return input;
-  const guidePath = path.resolve(root, GUIDE_FILE);
+  const guidePath = path.resolve(root, paths.guide);
   if (!existsSync(guidePath)) {
-    return failure(`${GUIDE_FILE} does not exist: the generated block markers are missing`);
+    return failure(`${paths.guide} does not exist: the generated block markers are missing`);
   }
   const markdown = readFileSync(guidePath, 'utf8');
-  if (!write) return checkOutput(root, markdown, input.value);
+  if (!write) return checkOutput(root, markdown, input.value, paths);
   const out = renderGuide(input.value);
-  return out.kind === 'ok' ? writeOutput(root, markdown, out.value) : out;
+  return out.kind === 'ok' ? writeOutput(root, markdown, out.value, paths) : out;
 }
 
-const program = (write: boolean): Op<number, MigrationGuideError> =>
+const program = (options: GuideOptions): Op<number, MigrationGuideError> =>
   op<{ errors: MigrationGuideError }>('render-migration-guide')(async (ctx) => {
-    const result = await execute(write);
+    const result = await execute(options);
     if (result.kind === 'ok') return result.value;
     return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
   });
 
 export async function runCli(args: readonly string[]): Promise<number> {
-  const check = args.includes('--check');
-  const write = args.includes('--write');
-  if (check === write || args.some((a) => a !== '--check' && a !== '--write')) {
-    console.error('usage: render-migration-guide.ts (--check | --write)');
+  const options = parseGuideOptions(args);
+  if (options === undefined) {
+    console.error(USAGE);
     return EXIT_USAGE;
   }
-  const outcome = await run(program(write));
+  const outcome = await run(program(options));
   if (outcome.kind === 'ok') return outcome.value;
   console.error(outcomeMessage(outcome));
   return EXIT_FAILED;
-}
-
-if (argv[1] === import.meta.filename) {
-  process.exitCode = await runCli(argv.slice(2));
 }

@@ -1,0 +1,23 @@
+{
+  "name": "@better-effect/tools-migration-guide",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "The renderer of the generated tables of the migration guide and of its llms section.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@better-effect/core": "workspace:*",
+    "@better-effect/kernel": "workspace:*",
+    "@better-effect/tools-io": "workspace:*"
+  },
+  "devDependencies": {
+    "@better-effect/tools-test-support": "workspace:*"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

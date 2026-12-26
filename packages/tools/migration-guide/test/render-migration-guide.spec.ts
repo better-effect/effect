@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
@@ -9,15 +9,19 @@ import {
   renderGuide,
   runCli,
   writeBlocks,
-} from '../render-migration-guide.ts';
+} from '../src/render-migration-guide.ts';
 import type {
   GuideCatalogueRow,
   GuideDeviation,
   GuideInput,
   GuideMappingEntry,
-} from '../render-migration-guide.ts';
+} from '../src/render-migration-guide.ts';
 import { messageOf, valueOf } from '@better-effect/tools-test-support/results';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
+import { GUIDE_ARGS } from './support/migration-guide.ts';
+
+const USAGE_LINE =
+  'usage: render-migration-guide.ts --mapping <file> --catalogue <file> --deviations <file> --guide <file> --llms <file> (--check | --write)';
 
 function entry(
   over: Partial<GuideMappingEntry> & Pick<GuideMappingEntry, 'module' | 'member'>,
@@ -379,7 +383,7 @@ describe('runCli', () => {
 
   it('[RMG-27] [regression] an unknown argument is exit code 2 with the usage line', async () => {
     expect(await runCli(['--bogus'])).toBe(2);
-    expect(capture.errors).toStrictEqual(['usage: render-migration-guide.ts (--check | --write)']);
+    expect(capture.errors).toStrictEqual([USAGE_LINE]);
     expect(capture.logs).toStrictEqual([]);
   });
 
@@ -397,13 +401,63 @@ describe('runCli', () => {
     const previous = process.cwd();
     process.chdir(root);
     try {
-      expect(await runCli(['--check'])).toBe(1);
+      expect(await runCli([...GUIDE_ARGS, '--check'])).toBe(1);
     } finally {
       process.chdir(previous);
       rmSync(root, { recursive: true, force: true });
     }
     expect(capture.errors).toStrictEqual([
       'docs/migration/effect-to-better-effect.md does not exist: the generated block markers are missing',
+    ]);
+  });
+
+  it('[RMG-31] each file option that is absent or has no value is exit code 2 with the usage line', async () => {
+    const names = GUIDE_ARGS.filter((arg) => arg.startsWith('--'));
+    expect(names).toStrictEqual(['--mapping', '--catalogue', '--deviations', '--guide', '--llms']);
+    for (const name of names) {
+      const at = GUIDE_ARGS.indexOf(name);
+      const absent = [...GUIDE_ARGS.slice(0, at), ...GUIDE_ARGS.slice(at + 2), '--check'];
+      for (const args of [absent, [...absent, name]]) {
+        capture.errors.splice(0);
+        expect(await runCli(args), args.join(' ')).toBe(2);
+        expect(capture.errors, args.join(' ')).toStrictEqual([USAGE_LINE]);
+      }
+    }
+    expect(capture.logs).toStrictEqual([]);
+  });
+
+  it('[RMG-30] the command reads and writes the files that its options name, under any file name', async () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'migration-guide-names-'));
+    const empty = Object.fromEntries(GENERATED_BLOCKS.map((name) => [name, '']));
+    writeFileSync(path.join(folder, 'names.ts'), 'export const MAPPING = [];\n');
+    writeFileSync(path.join(folder, 'checks.ts'), 'export const CATALOGUE = [];\n');
+    writeFileSync(path.join(folder, 'changes.md'), '');
+    writeFileSync(path.join(folder, 'page.md'), `intro\n\n${markers(empty)}\n`);
+    const files = [
+      ['--mapping', 'names.ts'],
+      ['--catalogue', 'checks.ts'],
+      ['--deviations', 'changes.md'],
+      ['--guide', 'page.md'],
+      ['--llms', 'out/summary.txt'],
+    ].flat();
+    const previous = process.cwd();
+    process.chdir(folder);
+    try {
+      expect(await runCli([...files, '--check'])).toBe(1);
+      expect(capture.errors).toHaveLength(5);
+      expect(await runCli([...files, '--write'])).toBe(0);
+      expect(readFileSync('page.md', 'utf8')).toContain('| Effect | better-effect |');
+      expect(readFileSync('out/summary.txt', 'utf8')).toContain('# Migrating from Effect');
+      expect(await runCli([...files, '--check'])).toBe(0);
+    } finally {
+      process.chdir(previous);
+      rmSync(folder, { recursive: true, force: true });
+    }
+    expect(capture.errors).toHaveLength(5);
+    expect(capture.logs).toStrictEqual([
+      'render-migration-guide: 5 findings',
+      'render-migration-guide: wrote page.md and out/summary.txt',
+      'render-migration-guide: 0 findings',
     ]);
   });
 });
