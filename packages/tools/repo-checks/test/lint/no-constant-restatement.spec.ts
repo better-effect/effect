@@ -62,16 +62,16 @@ describe('no-constant-restatement', () => {
       lines(
         LIMITS,
         "describe('limits', () => {",
-        "  it('[C-1] the pass limit', () => { expect(MAX_PASSES).toBe(10); });",
-        "  it('[C-2] the edge folders', () => {",
+        "  it('the pass limit', () => { expect(MAX_PASSES).toBe(10); });",
+        "  it('the edge folders', () => {",
         "    expect(EDGE_DIRS).toStrictEqual(['airlocks']);",
         '  });',
         '});',
-        "it('[C-3] the round limit', () => { expect(MAX_ROUNDS).toBe(5); });",
+        "it('the round limit', () => { expect(MAX_ROUNDS).toBe(5); });",
       ),
-      "it('[C-1]",
-      "it('[C-2]",
-      "it('[C-3]",
+      "it('the pass limit'",
+      "it('the edge folders'",
+      "it('the round limit'",
     );
   });
 
