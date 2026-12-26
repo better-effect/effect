@@ -12,7 +12,7 @@ import { isolateGit, restoreEnvironment } from './support/export-drift-environme
 
 const BUNDLES = 'docs/conversion';
 const DEFAULT_PIN = '713030eef4e7151d84fde7cdd122917988b2bae9';
-const USAGE = 'usage:--bundles <folder> --upstream <folder> [--pin <commit>] [--root <folder>]';
+const USAGE = 'usage: --bundles <folder> --upstream <folder> [--pin <commit>] [--root <folder>]';
 
 const DUMMY = 'noSuchName';
 
