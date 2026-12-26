@@ -40,6 +40,7 @@ interface ModelClass {
 }
 
 function onlyArgument(call: NodeRecord): NodeRecord | undefined {
+  if (call['type'] !== 'CallExpression') return undefined;
   const args = listOf(call['arguments']);
   const [only] = args;
   return args.length === 1 && isRecord(only) ? only : undefined;
