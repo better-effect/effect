@@ -115,6 +115,14 @@ export function gateExitsText(gate: string, editing = false): string {
   return `Your exits: change the tree and commit, or end with \`blocked\` and a cause that starts with \`gate not mine: ${gate}:\`, with the record of a blocked case. A result with no new commit gets the same failure back at once, with no gate run.`;
 }
 
+export function redFlagExits(gate: string): readonly string[] {
+  return gate === 'red-proof'
+    ? [
+        'When the failures are your new RED cases and only the field `expectedRedFailures` was missing: edit no file, and send the same result again with `"expectedRedFailures": true` and the same `change`, with its old `base`. The gates then run again on the commit that they already have.',
+      ]
+    : [];
+}
+
 function roundText(round: number, limit: number): string {
   return limit === NO_LIMIT ? String(round) : `${String(round)} of ${String(limit)}`;
 }
@@ -127,6 +135,7 @@ function gatePart(
   const more = cause.findings.length - shown.length;
   return [
     `The gate \`${cause.gate}\` failed after your result (round ${roundText(cause.round, order.limits.gateRounds)}).`,
+    ...redFlagExits(cause.gate),
     ...shown.flatMap(findingPart),
     ...(more > 0 ? [`and ${String(more)} more findings: read the logs`] : []),
     gateExitsText(cause.gate, STAGES[order.state]?.code === true),
