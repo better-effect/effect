@@ -2,8 +2,29 @@ import ts from 'typescript';
 import type { ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
 import { relativeFile } from '../lint-api-symbols.ts';
 import { genericTypes, mappedTemplate } from './bytes-generic-forms.ts';
-import { isPublicMember, noteAliases, originOf, publicRoots, writtenType } from './bytes-walk.ts';
-import type { Direction, PublicRoot, Spot, Walk } from './bytes-walk.ts';
+import {
+  expandedPath,
+  firstCarriedVisit,
+  isObjectType,
+  isPublicMember,
+  libraryBases,
+  noteAliases,
+  originOf,
+  publicRoots,
+  referenceArguments,
+  repeatedExpansions,
+  resolved,
+  writtenType,
+} from './bytes-walk.ts';
+import type {
+  Carried,
+  CarriedTrail,
+  Direction,
+  LibraryBase,
+  PublicRoot,
+  Spot,
+  Walk,
+} from './bytes-walk.ts';
 
 export const BYTES_ARE_UINT8ARRAY_RULE = 'bytes-are-uint8array';
 
@@ -58,12 +79,9 @@ interface Foreign {
   readonly types: readonly ts.Type[];
 }
 
-function isObjectType(type: ts.Type): type is ts.ObjectType {
-  return (type.flags & ts.TypeFlags.Object) !== 0;
-}
-
-function isReference(type: ts.Type): type is ts.TypeReference {
-  return isObjectType(type) && (type.objectFlags & ts.ObjectFlags.Reference) !== 0;
+interface Slotted {
+  readonly type: ts.Type;
+  readonly spot: Spot;
 }
 
 function flipped(direction: Direction): Direction {
@@ -113,10 +131,6 @@ function walkEach(walk: Walk, types: readonly ts.Type[], spot: Spot): void {
   for (const type of types) walkType(walk, type, spot);
 }
 
-function referenceArguments(walk: Walk, type: ts.Type): readonly ts.Type[] {
-  return isReference(type) ? walk.checker.getTypeArguments(type) : [];
-}
-
 function foreignOf(walk: Walk, type: ts.ObjectType): Foreign | undefined {
   const alias = type.aliasSymbol;
   if (alias !== undefined && originOf(walk, alias) !== 'own') {
@@ -130,16 +144,18 @@ function foreignOf(walk: Walk, type: ts.ObjectType): Foreign | undefined {
   return { name, types: referenceArguments(walk, type) };
 }
 
-function walkArguments(walk: Walk, { name, types }: Foreign, spot: Spot): void {
+function slotted({ name, types }: Foreign, spot: Spot): readonly Slotted[] {
   const slot = Object.hasOwn(CONSUMER_SLOTS, name) ? CONSUMER_SLOTS[name] : undefined;
   const consumer: Spot = {
     ...spot,
     direction: flipped(spot.direction),
     position: 'consumer type argument',
   };
-  for (const [index, type] of types.entries()) {
-    walkType(walk, type, index === slot ? consumer : spot);
-  }
+  return types.map((type, index) => ({ type, spot: index === slot ? consumer : spot }));
+}
+
+function walkArguments(walk: Walk, foreign: Foreign, spot: Spot): void {
+  for (const { type, spot: place } of slotted(foreign, spot)) walkType(walk, type, place);
 }
 
 function isTypedArray(walk: Walk, type: ts.Type): boolean {
@@ -199,6 +215,44 @@ function walkMembers(walk: Walk, type: ts.ObjectType, spot: Spot): void {
   if (properties.length === 0 && indexes.length === 0) {
     walkEach(walk, mappedTemplate(walk, type), spot);
   }
+  const carried: Carried = { type, given: new Map() };
+  for (const inherited of libraryBases(walk, carried, spot.direction)) {
+    walkInherited(walk, inherited, spot);
+  }
+}
+
+function holderOf(walk: Walk, type: ts.Type): Foreign | undefined {
+  if (!isObjectType(type) || isTypedArray(walk, type)) return undefined;
+  return binaryName(walk, type) === undefined ? foreignOf(walk, type) : undefined;
+}
+
+function walkCarried(walk: Walk, carried: Carried, spot: Spot, trail: CarriedTrail): void {
+  const { type, given } = resolved(carried);
+  const path = expandedPath(walk, trail.path, type);
+  if (repeatedExpansions(path) >= MAX_NESTED_INSTANCES) return;
+  if (!firstCarriedVisit(trail.visits, { type, given }, spot.direction)) return;
+  if (type.isUnionOrIntersection()) {
+    for (const part of type.types) walkCarried(walk, { type: part, given }, spot, trail);
+    return;
+  }
+  const holder = holderOf(walk, type);
+  if (holder === undefined) {
+    walkType(walk, type, spot);
+    return;
+  }
+  for (const { type: inner, spot: place } of slotted(holder, spot)) {
+    walkCarried(walk, { type: inner, given }, place, { ...trail, path });
+  }
+}
+
+function walkInherited(walk: Walk, { owner, declaration, base }: LibraryBase, spot: Spot): void {
+  const place: Spot = {
+    ...spot,
+    ...placeOf(walk, declaration),
+    name: ownerName(owner) ?? spot.name,
+    position: 'base type',
+  };
+  walkCarried(walk, base, place, { visits: { in: new Map(), out: new Map() }, path: [] });
 }
 
 function walkSignature(walk: Walk, signature: ts.Signature, spot: Spot): void {
@@ -267,6 +321,7 @@ function walkExports(api: PublicApi): { readonly walk: Walk; readonly roots: rea
     opened: [],
     places: new Map(),
     reached: new Set(),
+    recursive: new Map(),
   };
   const listed = publicRoots(api);
   const roots: string[] = [];

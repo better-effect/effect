@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { rowOf } from '../src/catalogue.ts';
-import type { CatalogueRow } from '../src/catalogue.ts';
+import type { CatalogueRow } from '../src/catalogue/row-types.ts';
 import { plan } from '../src/catalogue/rows/factory.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import {
@@ -11,6 +11,7 @@ import {
   buildPresets,
   configs,
   plugin,
+  presetRowIds,
   presets,
   renderOxlintPreset,
 } from '../src/presets.ts';
@@ -246,5 +247,18 @@ describe('user preset tiers', () => {
       how: 'list the row in the type-checked tiers of TYPE_CHECKED_OF.',
     });
     expect(row.presets).toStrictEqual(['recommended-type-checked', 'strict-type-checked']);
+  });
+
+  it('[TN-16][regression] presets and presetRowIds of a type-checked tier leave out the rules that only its base tier lists, and its config runs them', () => {
+    for (const [tier, base] of [
+      ['recommended-type-checked', 'recommended'],
+      ['strict-type-checked', 'strict'],
+    ] as const) {
+      const ids = presetRowIds(tier);
+      expect(Object.keys(presets[tier]).toSorted(), tier).toStrictEqual(ids.map(full).toSorted());
+      const baseOnly = presetRowIds(base).filter((id) => !ids.includes(id));
+      expect(baseOnly.length, tier).toBeGreaterThan(0);
+      expect(Object.keys(folded(tier)), tier).toEqual(expect.arrayContaining(baseOnly.map(full)));
+    }
   });
 });

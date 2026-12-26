@@ -22,7 +22,7 @@ import type {
   ParityPlaces,
 } from '../../../packages/tools/lint-parity/src/index.ts';
 import { parseJson } from '@better-effect/tools-io/script-io';
-import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/results';
 import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const FIXTURES: readonly FixtureName[] = ['migrate', 'recommended'];

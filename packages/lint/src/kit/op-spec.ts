@@ -10,10 +10,12 @@ import {
   rangeOf,
 } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
-import { accessOfParam } from './core-ops.ts';
+import { accessOfParam, hasUseStrictDirective } from './core-ops.ts';
 import type { Edit } from './edits.ts';
 import { isImportedCallee, scopeOf } from './imports.ts';
 import { childOf, listOf } from './node-guards.ts';
+import { replacesMember } from './core-callee.ts';
+import type { OpContextAccess } from './core-ops.ts';
 
 const LOOSE_TYPES: ReadonlySet<string> = new Set([
   'TSUnionType',
@@ -176,14 +178,8 @@ const hasRestProperty = (param: unknown): boolean =>
 
 const isThisParameter = (param: unknown): boolean => isRecord(param) && param['name'] === 'this';
 
-const isStrictWithoutParameters = (fn: NodeRecord): boolean => {
-  const body = childOf(fn, 'body');
-  return (
-    firstParamOf(fn) === undefined &&
-    body !== undefined &&
-    nodesOf(body['body']).some((statement) => statement['directive'] === 'use strict')
-  );
-};
+const isStrictWithoutParameters = (fn: NodeRecord): boolean =>
+  firstParamOf(fn) === undefined && hasUseStrictDirective(fn);
 
 function isUnassignedParameter(variable: Variable | undefined, fn: NodeRecord): boolean {
   const definition = definitionOf(variable);
@@ -196,6 +192,15 @@ function isUnassignedParameter(variable: Variable | undefined, fn: NodeRecord): 
   );
 }
 
+function isContextFail(
+  access: OpContextAccess,
+  variable: Variable | undefined,
+  fn: NodeRecord,
+): boolean {
+  if (variable === undefined || !isUnassignedParameter(variable, fn)) return false;
+  return access.kind === 'destructured' || !replacesMember(variable, 'fail');
+}
+
 export function reachesContextFail(
   context: Context,
   statement: NodeRecord,
@@ -205,11 +210,33 @@ export function reachesContextFail(
   if (isThisParameter(first) || isStrictWithoutParameters(fn)) return false;
   const existing = accessOfParam(first, 'fail');
   const variable = variableAt(scopeOf(context, statement), existing?.name ?? 'fail');
-  if (existing !== undefined) return isUnassignedParameter(variable, fn);
+  if (existing !== undefined) return isContextFail(existing, variable, fn);
   const found = definitionOf(variable);
   if (hasRestProperty(first)) return false;
   const captured = scopeOf(context, fn)?.through.some((use) => use.identifier.name === 'fail');
   return captured === false && (found === undefined || isOutside(found.node, fn));
+}
+
+function declaredErrors(builder: NodeRecord): unknown {
+  const [spec] = typeArgsOf(builder);
+  if (spec?.['type'] !== 'TSTypeLiteral') return undefined;
+  const errors = nodesOf(spec['members']).find(
+    (member) => isPlainMember(member) && nameOrValueOf(member['key']) === 'errors',
+  );
+  const annotation = errors?.['typeAnnotation'];
+  return isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
+}
+
+export function declaresFailure(context: Context, fn: NodeRecord, failure: NodeRecord): boolean {
+  const call = parentOf(fn);
+  const builder = call === undefined ? undefined : childOf(call, 'callee');
+  const name = identifierName(failure);
+  if (builder === undefined || name === undefined) return false;
+  if (!declaresName(declaredErrors(builder), name)) return false;
+  const [created, declared] = [failure, builder].map((node) =>
+    variableAt(scopeOf(context, node), name),
+  );
+  return created === declared;
 }
 
 interface ThrownClass {

@@ -13,7 +13,7 @@ import {
   statEntry,
   writeText,
 } from './airlocks/doc-pages-io.ts';
-import { readPackages, resolveMainEntry } from './api-map-workspace.ts';
+import { readPackages, resolveMainEntry } from './package-exports.ts';
 import { DOCS_FOLDER, EXAMPLES_HEADING, PAGE_SUFFIX } from './doc-pages-model.ts';
 import type { Page, PageProblem } from './doc-pages-model.ts';
 import {

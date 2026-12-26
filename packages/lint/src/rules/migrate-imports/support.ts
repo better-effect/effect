@@ -13,7 +13,7 @@ import {
   SCHEMA_NAMES,
   RETIRED_NAMES,
 } from '../../mapping.ts';
-import type { GeneratedName, KnownName } from '../../mapping.ts';
+import type { GeneratedName, KnownName, ModuleFate } from '../../mapping/entry-types.ts';
 
 export const PACKAGE_ORDER: readonly string[] = Object.freeze([
   '@better-effect/core',
@@ -171,7 +171,10 @@ export function isNamespaceUse(identifier: NodeRecord, name: string): boolean {
 }
 
 export function moduleFate(module: string): string {
-  const fate = fateOf(module);
+  return fateText(fateOf(module));
+}
+
+export function fateText(fate: ModuleFate | undefined): string {
   return fate === undefined ? 'unmapped' : `${fate.disposition}: ${fate.target}`;
 }
 

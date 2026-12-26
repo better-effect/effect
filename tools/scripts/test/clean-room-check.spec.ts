@@ -4,7 +4,7 @@ import path from 'node:path';
 import { run as runOp } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { main } from '../../../packages/tools/clean-room/src/index.ts';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { valueOf } from '@better-effect/tools-test-support/results';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console-capture';
 
 interface Output {
@@ -102,5 +102,21 @@ describe('clean-room-check', () => {
       expect(valueOf(await runOp(main(args, layout.tmp)))).toBe(2);
       expect(outputText()).toContain(message);
     }
+  });
+
+  it('[CRJ-15][regression] the removed --allow flag is rejected as an unknown option', async () => {
+    const result = await run(makeLayout(), ['--allow', 'allow.json']);
+    expect(result.code).toBe(2);
+    expect(result.text).toContain('unknown option: --allow');
+  });
+
+  it('[CRJ-16][regression] a block copied from upstream is reported with only the required options', async () => {
+    const layout = makeLayout();
+    write(layout.ours, 'a.ts', BLOCK);
+    write(layout.upstream, 'b.ts', BLOCK);
+    const result = await run(layout);
+    expect(result.code).toBe(1);
+    expect(result.text).toContain('copies upstream');
+    expect(result.text).toMatch(/clean-room: [1-9]\d* shared lines/);
   });
 });

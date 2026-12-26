@@ -30,6 +30,60 @@ const renamedAt = (line: number): string =>
   lines(
     ...unknownRows.map((row, index) => (index === line - 1 ? row.replace('_tag', 'name') : row)),
   );
+const shadowRows = (read: string, handler = '_tag', branch = '_tag'): readonly string[] => [
+  "import { recover } from '@better-effect/core';",
+  "import type { Op, Outcome } from '@better-effect/core';",
+  'declare const load: Op<string, { readonly name: string }, unknown>;',
+  'declare const other: { readonly _tag: string; readonly error: { readonly _tag: string } };',
+  'export const safe = recover(load, {',
+  '  A: (e) => {',
+  '    {',
+  '      const e = other;',
+  `      if (e.${handler} === 'A') return 1;`,
+  '    }',
+  `    return e.${read} === 'B' ? 2 : 3;`,
+  '  },',
+  '});',
+  FN_HEAD_BOOL,
+  "  if (r.kind === 'failure') {",
+  '    {',
+  '      const r = other;',
+  `      if (r.error.${branch} === 'A') return true;`,
+  '    }',
+  `    return r.error.${read} === 'B';`,
+  '  }',
+  '  return false;',
+  '}',
+];
+const caseRows = (read: string): readonly string[] => [
+  OUTCOME,
+  'declare const other: { readonly error: { readonly _tag: string } };',
+  FN_HEAD_BOOL,
+  '  switch (r.kind) {',
+  "    case 'failure':",
+  '      const r = other;',
+  `      return r.error.${read} === 'A';`,
+  '    default:',
+  '      return false;',
+  '  }',
+  '}',
+];
+const caseBlockRows = (read: string, shadowed = '_tag'): readonly string[] => [
+  OUTCOME,
+  'declare const other: { readonly error: { readonly _tag: string } };',
+  FN_HEAD_BOOL,
+  '  switch (r.kind) {',
+  "    case 'failure':",
+  '      {',
+  '        const r = other;',
+  `        if (r.error.${shadowed} === 'A') return true;`,
+  '      }',
+  `      return r.error.${read} === 'B';`,
+  '    default:',
+  '      return false;',
+  '  }',
+  '}',
+];
 const suggest = (
   base: ExpectedReport,
   suggestions: readonly ExpectedSuggestion[],
@@ -250,6 +304,44 @@ const invalid: InvalidCase[] = [
       suggest(reportAt('underscoreTag', 6, 12), []),
     ],
     output: null,
+  },
+  {
+    name: '[XSB-13] a shadowed name in a recover handler or a kind guard gets the suggestion only, the proven reads keep the autofix',
+    code: lines(...shadowRows('_tag')),
+    errors: [
+      suggest(reportAt('underscoreTag', 9, 13), [
+        { messageId: 'useName', output: lines(...shadowRows('_tag', 'name')) },
+      ]),
+      reportAt('underscoreTag', 11, 14),
+      suggest(reportAt('underscoreTag', 18, 19), [
+        { messageId: 'useName', output: lines(...shadowRows('_tag', '_tag', 'name')) },
+      ]),
+      reportAt('underscoreTag', 20, 20),
+    ],
+    output: lines(...shadowRows('name')),
+    followUp: true,
+  },
+  {
+    name: '[XSB-16] a const declared directly in a failure case gets the suggestion only',
+    code: lines(...caseRows('_tag')),
+    errors: [
+      suggest(reportAt('underscoreTag', 7, 22), [
+        { messageId: 'useName', output: lines(...caseRows('name')) },
+      ]),
+    ],
+    output: null,
+  },
+  {
+    name: '[XSB-18][regression] a block const in a failure case gets the suggestion only, the proven read keeps the autofix',
+    code: lines(...caseBlockRows('_tag')),
+    errors: [
+      suggest(reportAt('underscoreTag', 8, 21), [
+        { messageId: 'useName', output: lines(...caseBlockRows('_tag', 'name')) },
+      ]),
+      reportAt('underscoreTag', 10, 22),
+    ],
+    output: lines(...caseBlockRows('name')),
+    followUp: true,
   },
 ];
 
