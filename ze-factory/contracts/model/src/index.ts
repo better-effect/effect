@@ -257,6 +257,7 @@ export type {
   SlotParkCause,
   VendorHoldCause,
 } from './hold-record.ts';
+export { withoutTokens } from './token-text.ts';
 export {
   environmentHoldCauseOf,
   isUncountedCause,

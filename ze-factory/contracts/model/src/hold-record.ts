@@ -1,5 +1,6 @@
 import { isoOf } from './model.ts';
 import type { RunRecord } from './model.ts';
+import { withoutTokens } from './token-text.ts';
 
 export const RUNNER_HOLD_CAUSES = Object.freeze([
   'tracker-down',
@@ -73,12 +74,15 @@ const FNV_OFFSET = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
 
 function printable(text: string): string {
-  return Array.from(text)
-    .filter((char) => {
-      const code = char.codePointAt(0) ?? 0;
-      return code >= 32 && code !== 127;
-    })
-    .join('');
+  return withoutTokens(
+    Array.from(text)
+      .filter((char) => {
+        const code = char.codePointAt(0) ?? 0;
+        return code >= 32 && code !== 127;
+      })
+      .join(''),
+    '[token]',
+  );
 }
 
 export function boundedEvidence(text: string): string {
