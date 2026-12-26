@@ -1,0 +1,33 @@
+{
+  "name": "tools-doc-samples",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "packages/tools/doc-samples/src",
+  "tags": ["scope:tooling"],
+  "implicitDependencies": ["!tools"],
+  "targets": {
+    "test": {
+      "executor": "nx:run-commands",
+      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "inputs": [
+        "default",
+        "^production",
+        { "env": "FORCE_COLOR" },
+        { "env": "NO_COLOR" },
+        "{workspaceRoot}/tools/config/doc-samples/**/*",
+        "{workspaceRoot}/packages/*/package.json"
+      ],
+      "options": {
+        "command": "rstest run",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": ["oxlint {projectRoot}", "eslint {projectRoot}"],
+        "parallel": false
+      }
+    }
+  }
+}

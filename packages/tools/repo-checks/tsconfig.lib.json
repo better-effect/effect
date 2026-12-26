@@ -49,6 +49,9 @@
     },
     { "path": "../changed-files/tsconfig.lib.json" },
     {
+      "path": "../doc-samples/tsconfig.lib.json"
+    },
+    {
       "path": "../../lint/tsconfig.lib.json"
     }
   ]

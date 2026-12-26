@@ -618,6 +618,34 @@ importers:
         specifier: workspace:*
         version: link:../../../ze-factory/support/pick
 
+  packages/tools/doc-samples:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-changed-files':
+        specifier: workspace:*
+        version: link:../changed-files
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+      commonmark:
+        specifier: 'catalog:'
+        version: 0.31.2
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
+      '@types/commonmark':
+        specifier: 'catalog:'
+        version: 0.27.10
+
   packages/tools/docs-nav:
     dependencies:
       '@better-effect/core':
@@ -808,6 +836,9 @@ importers:
       '@better-effect/tools-check-boundaries':
         specifier: workspace:*
         version: link:../check-boundaries
+      '@better-effect/tools-doc-samples':
+        specifier: workspace:*
+        version: link:../doc-samples
       '@better-effect/tools-hooks':
         specifier: workspace:*
         version: link:../hooks
