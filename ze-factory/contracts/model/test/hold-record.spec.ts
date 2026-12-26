@@ -204,6 +204,17 @@ describe('hold record: unit tests generated from this BDD description: Given hol
     ).toBe(false);
   });
 
+  it('[ADHO-21] the evidence of a hold hides each shape that the log hides: a model key, a bearer value, the password of a url, the token of an app and a named secret in JSON (invalid)', () => {
+    const app = `ghs_1234567_eyJ${'f'.repeat(20)}.eyJ${'g'.repeat(20)}.${'h'.repeat(20)}`;
+    const text = `key sk-ant-${'b'.repeat(40)} and Bearer ${'d'.repeat(24)} for https://x:${'c'.repeat(24)}@github.com/o/r with ${app} {"GH_TOKEN":"${'i'.repeat(12)}"}`;
+    expect(boundedEvidence(text)).toBe(
+      'key [token] and Bearer [token] for https://x:[token]@github.com/o/r with [token] {"GH_TOKEN":"[token]"}',
+    );
+    expect(boundedEvidence(String.raw`{"GH_TOKEN":"before\"after","issue":7}`)).toBe(
+      '{"GH_TOKEN":"[token]","issue":7}',
+    );
+  });
+
   it('[ADHO-17] the vendor scope is the lower-case slug of the vendor name that models.md gives, so the scope fits the state schema (valid)', () => {
     expect(vendorScopeOf('Anthropic')).toBe('vendor:anthropic');
     expect(vendorScopeOf('OpenAI')).toBe('vendor:openai');
@@ -225,17 +236,6 @@ describe('hold record: unit tests generated from this BDD description: Given hol
     expect(vendorHeld(held, 'Anthropic')).toBe(true);
     expect(vendorHeld(held, 'anthropic')).toBe(true);
     expect(vendorHeld(held, 'OpenAI')).toBe(false);
-  });
-
-  it('[ADHO-21] the evidence of a hold hides each shape that the log hides: a model key, a bearer value, the password of a url, the token of an app and a named secret in JSON (invalid)', () => {
-    const app = `ghs_1234567_eyJ${'f'.repeat(20)}.eyJ${'g'.repeat(20)}.${'h'.repeat(20)}`;
-    const text = `key sk-ant-${'b'.repeat(40)} and Bearer ${'d'.repeat(24)} for https://x:${'c'.repeat(24)}@github.com/o/r with ${app} {"GH_TOKEN":"${'i'.repeat(12)}"}`;
-    expect(boundedEvidence(text)).toBe(
-      'key [token] and Bearer [token] for https://x:[token]@github.com/o/r with [token] {"GH_TOKEN":"[token]"}',
-    );
-    expect(boundedEvidence(String.raw`{"GH_TOKEN":"before\"after","issue":7}`)).toBe(
-      '{"GH_TOKEN":"[token]","issue":7}',
-    );
   });
 
   it('[ADHO-20] the evidence keeps no installation token of the long form with dots (exceptional)', () => {
