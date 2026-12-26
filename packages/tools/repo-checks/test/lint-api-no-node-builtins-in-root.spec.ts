@@ -41,6 +41,19 @@ describe('lint:api/no-node-builtins-in-root', () => {
     ]);
   });
 
+  it.each([
+    ['first', ['scope:lib', 'type:core']],
+    ['last', ['type:core', 'scope:lib']],
+    ['between other tags', ['type:core', 'scope:lib', 'layer:base']],
+    ['repeated', ['scope:lib', 'scope:lib']],
+  ])('[NBR-01] a library with its tag %s gives one finding (invalid)', (_place, tags) => {
+    const root = demoRoot({
+      'project.json': JSON.stringify({ tags }),
+      'src/index.ts': READS_FILES,
+    });
+    expect(places(root)).toStrictEqual(['packages/demo/src/index.ts:1 node:fs']);
+  });
+
   it('[NBR-02] a builtin two relative modules deep is reported in its own file (invalid)', () => {
     const root = demoRoot({
       'src/index.ts': lines("export { inner } from './inner.ts';"),
