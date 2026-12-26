@@ -106,19 +106,19 @@ async function played(scenario: string): Promise<unknown> {
 }
 
 describe('cli/templates-event-log', () => {
-  it('[EVL-01] src/migrated/event-log.ts and sql-failures are written in registry order, with nothing else', async () => {
+  it('[EVL-1686-1] src/migrated/event-log.ts and sql-failures are written in registry order, with nothing else', async () => {
     const { result } = await generated({ 'src/input.ts': IMPORT });
     expect(result).toStrictEqual([eventLogFile('written'), written(FAILURES_ID)]);
   });
 
-  it('[EVL-02] an existing src/migrated/event-log.ts stays unchanged', async () => {
+  it('[EVL-1686-2] an existing src/migrated/event-log.ts stays unchanged', async () => {
     const { dir, result } = await generated({ 'src/input.ts': IMPORT, [EVENT_LOG_ID]: 'mine\n' });
     expect(result).toStrictEqual([eventLogFile('present'), written(FAILURES_ID)]);
     expect(await readFileText(dir, EVENT_LOG_ID)).toBe('mine\n');
   });
 
   it(
-    '[EVL-03] the generated files compile strictly, also an append in a transaction, and eventLog requires an airlock',
+    '[EVL-1686-3] the generated files compile strictly, also an append in a transaction, and eventLog requires an airlock',
     async () => {
       const { tsc } = await shared();
       expect(tsc.stdout + tsc.stderr).toBe('');
@@ -128,7 +128,7 @@ describe('cli/templates-event-log', () => {
   );
 
   it(
-    '[EVL-04] two events appended in one call use one insert and are read back in order',
+    '[EVL-1686-4] two events appended in one call use one insert and are read back in order',
     async () => {
       const batch = await played('batch');
       assert(isBatch(batch), `unexpected batch: ${JSON.stringify(batch)}`);
@@ -157,7 +157,7 @@ describe('cli/templates-event-log', () => {
   );
 
   it(
-    '[EVL-05] an empty log has no entries, and an append of no events runs no statement',
+    '[EVL-1686-5] an empty log has no entries, and an append of no events runs no statement',
     async () => {
       expect(await played('nothing')).toStrictEqual({ entries: [], appended: [], statements: [] });
     },
@@ -165,7 +165,7 @@ describe('cli/templates-event-log', () => {
   );
 
   it(
-    '[EVL-06] an event appended in a transaction is kept after a value and gone after a failure',
+    '[EVL-1686-6] an event appended in a transaction is kept after a value and gone after a failure',
     async () => {
       expect(await played('inTransaction')).toStrictEqual({
         value: { kind: 'ok', statements: ['begin', 'insert', 'commit'], keys: ['t1'] },
@@ -176,7 +176,7 @@ describe('cli/templates-event-log', () => {
   );
 
   it(
-    '[EVL-07] a driver error becomes the typed failure with its cause after one statement',
+    '[EVL-1686-7] a driver error becomes the typed failure with its cause after one statement',
     async () => {
       const failure = { kind: 'failure', name: 'DatabaseTimeout', sameCause: true };
       expect(await played('driverError')).toStrictEqual({
@@ -188,7 +188,7 @@ describe('cli/templates-event-log', () => {
   );
 
   it(
-    '[EVL-08] an append with an already aborted signal ends aborted and leaves the log unchanged',
+    '[EVL-1686-8] an append with an already aborted signal ends aborted and leaves the log unchanged',
     async () => {
       expect(await played('aborted')).toStrictEqual({ kind: 'aborted', keys: ['t1'] });
     },
@@ -196,7 +196,7 @@ describe('cli/templates-event-log', () => {
   );
 
   it(
-    '[EVL-09] sequence and createdAt are numbers when the driver reads them as text',
+    '[EVL-1686-9] sequence and createdAt are numbers when the driver reads them as text',
     async () => {
       expect(await played('textNumbers')).toStrictEqual({ sequence: 1, createdAt: CLOCK_TIME });
     },
@@ -204,7 +204,7 @@ describe('cli/templates-event-log', () => {
   );
 
   it(
-    '[EVL-10] a returned event keeps its fields when the caller changes the input afterwards',
+    '[EVL-1686-10] a returned event keeps its fields when the caller changes the input afterwards',
     async () => {
       expect(await played('changedInput')).toStrictEqual({ event: 'todoAdded', primaryKey: 't1' });
     },
