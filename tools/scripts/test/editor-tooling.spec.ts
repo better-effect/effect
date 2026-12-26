@@ -506,4 +506,34 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
     expect(problems('')).toEqual([`${target}: no reason`]);
     expect(problems('   ')).toEqual([`${target}: no reason`]);
   });
+
+  it('[ET-18] the three type-to-schema rows are not needed, with the reason of #4471', () => {
+    const items = [
+      '`structuralTypeToSchema`',
+      '`typeToEffectSchema`',
+      '`codegen: type to schema (LS)`',
+    ];
+    const rows = rowsOf(read(PAGE), REFACTOR_HEADING).filter((row) => items.includes(row.item));
+    expect(rows).toEqual([
+      {
+        item: '`structuralTypeToSchema`',
+        disposition: 'not needed',
+        reason:
+          'the schema is the source and the type comes from it with `z.infer`; writing a schema for an existing type is a one-time step, so we ship no generator (#4471)',
+        followUp: '',
+      },
+      {
+        item: '`typeToEffectSchema`',
+        disposition: 'not needed',
+        reason: 'same reason as `structuralTypeToSchema`',
+        followUp: '',
+      },
+      {
+        item: '`codegen: type to schema (LS)`',
+        disposition: 'not needed',
+        reason: 'same reason as `structuralTypeToSchema`',
+        followUp: '',
+      },
+    ]);
+  });
 });
