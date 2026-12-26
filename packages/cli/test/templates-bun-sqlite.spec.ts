@@ -83,13 +83,13 @@ describe('cli/templates-bun-sqlite', () => {
     const result = await probe(
       dir,
       `const readers = [
-  database.prepare('select id from users').reader,
+  database.prepare('select id, email from users').reader,
   database.prepare('insert into users (email) values (?) returning id').reader,
   database.prepare('insert into users (email) values (?)').reader,
 ];
 let prepares = 0;
 let reads = 0;
-let names = ['id'];
+const names = ['id'];
 const counting = forKysely({
   close: () => {},
   prepare: () => {
@@ -103,7 +103,7 @@ const counting = forKysely({
   },
 });
 const statement = counting.prepare('select id from users');
-names = [];
+names.length = 0;
 const kept = [statement.reader, statement.reader];
 statement.all([]);
 statement.run([]);
