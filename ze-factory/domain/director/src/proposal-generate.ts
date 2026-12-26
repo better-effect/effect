@@ -48,6 +48,7 @@ interface OneGenerator {
   readonly run: GeneratorRun;
   readonly source: SourceTree | undefined;
   readonly fresh: boolean;
+  readonly batch: boolean;
 }
 
 type Made =
@@ -117,6 +118,11 @@ function failureOf(a: ActInput, held: Held, one: OneGenerator): Op<Failure | und
   });
 }
 
+function endsRun(a: ActInput, one: OneGenerator, count: number): boolean {
+  const firstBatch = one.batch && !one.fresh;
+  return !firstBatch && count >= (a.d.faults?.generateTries ?? 0);
+}
+
 function generated(a: ActInput, held: Held, one: OneGenerator): Op<Made, StateError> {
   return op<{ errors: StateError }>('generate-one')(async (inner) => {
     const { d } = a;
@@ -130,7 +136,7 @@ function generated(a: ActInput, held: Held, one: OneGenerator): Op<Made, StateEr
     if (source === undefined || isLate(why) || d.stopped(held.slot.slot))
       return { kind: 'bad', note, settled };
     const count = await inner.use(noteFailure(a, held, { ...source, command, why, settled }));
-    if (count < (d.faults?.generateTries ?? 0)) {
+    if (!endsRun(a, one, count)) {
       return { kind: 'bad', note: count > 1 ? `${note} ${LAST_CHANCE}` : note, settled };
     }
     const cause = `${GENERATOR_STUCK}\`${command}\` failed ${String(count)} times with the same text for the same files: ${why}`;
@@ -281,8 +287,8 @@ function madeOnce(
     const tree = a.d.gating.generated && (await inner.use(treeSeen(a, path)));
     const known = input.fresh ? undefined : knownNote(a, held, place, tree);
     if (known !== undefined) return noted([], known.note);
-    const made = await inner.use(generated(a, held, { path, run, source, fresh: input.fresh }));
-    const { before, batch } = input;
+    const { before, fresh, batch } = input;
+    const made = await inner.use(generated(a, held, { path, run, source, fresh, batch }));
     const one = { path, writes: run.writes, before, ok: made.kind === 'ok', batch };
     const output = await inner.use(settledOutput(a, one));
     if (output.kind === 'failed') return FAILED;
