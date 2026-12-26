@@ -355,4 +355,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       "make `{{fn}}` an op: `op('<name>')(async ({ signal }) => { … {{call}} … })`, and start it with `run(<op>)` at the edge (`runMain` at program start)",
     ],
   },
+  'no-unwrap-alias': {
+    unwrapAlias: [
+      '`unwrap` is exported under the name `{{name}}`, so a call of `{{name}}` in another file throws the typed failure and `unwrap-at-edges` does not see it',
+      'delete the export `{{name}}` and call `unwrap` from `@better-effect/core` in a border file',
+    ],
+  },
 };

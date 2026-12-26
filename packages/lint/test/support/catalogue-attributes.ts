@@ -244,6 +244,16 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     presets: [],
     goal: 'A function that does I/O is an op, started by `run` (DL-484)',
   },
+  'no-unwrap-alias': {
+    kind: 'enforce',
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['recommended', 'strict', 'migrate-from-effect'],
+    goal: '`unwrap` keeps its name, so `unwrap-at-edges` sees every call of it (#2699)',
+  },
 };
 
 export const CK05_IDS: readonly string[] = [

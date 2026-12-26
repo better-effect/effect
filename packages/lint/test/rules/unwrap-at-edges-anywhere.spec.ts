@@ -59,6 +59,7 @@ const BEHAVIOURS = {
   'UE-16': 'a project whose configuration cannot be read is reported with the reason',
   'UE-17': 'without anywhere an unreadable configuration changes nothing',
   'UE-27': 'inside an op an unreadable configuration is reported in place of the op report',
+  'UE-28': 'a forwarder of unwrap outside a border folder is reported',
 } as const;
 
 type Behaviour = keyof typeof BEHAVIOURS;
@@ -250,6 +251,13 @@ const places: readonly InvalidCase[] = [
     reported('UE-08', FILE, AIRLOCK_CALL, [AIRLOCK_AT]),
     'unwrap inside an airlock callback is reported with no suggestion',
   ),
+  pinned(
+    'UE-28',
+    reported('UE-28', FILE, lines(CORE, 'export const open = (result: R) => unwrap(result);'), [
+      outside(2, 36),
+    ]),
+    BEHAVIOURS['UE-28'],
+  ),
 ];
 
 const names: readonly InvalidCase[] = [
@@ -348,8 +356,10 @@ runRuleCases(
 );
 
 describe(`${NAME} anywhere catalogue and options`, () => {
-  it('[UE-10] the catalogue goal of the rule names DL-196', () => {
-    expect(rowOf(NAME)?.goal).toContain('DL-196');
+  it('[UE-10][regression] the catalogue goal of the rule names DL-196', () => {
+    expect(rowOf(NAME)?.goal).toBe(
+      '`unwrap` is for edges, never inside an op (⚑ LB-02, DL-62); with `anywhere`, only a border folder or the kernel calls it (DL-196)',
+    );
   });
 
   it('[UE-11] ESLint validates the new options', () => {

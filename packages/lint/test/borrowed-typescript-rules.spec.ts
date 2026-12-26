@@ -65,8 +65,8 @@ const STRICT_RULES = Object.fromEntries(
   ]),
 );
 const OXLINT_PRESETS = [
-  ['recommended', 66],
-  ['migrate-from-effect', 78],
+  ['recommended', 67],
+  ['migrate-from-effect', 79],
 ] as const;
 
 const EMPTY_CATCH = ['error', { allowEmptyCatch: false }] as const;

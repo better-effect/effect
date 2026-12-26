@@ -196,6 +196,7 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-hand-rolled-cache': 'D1 DL-34',
   'fallible-returns-result': 'D1 DL-557 and #3528',
   'no-io-outside-op': 'D1 DL-484 and #3123',
+  'no-unwrap-alias': '#2699 and #4408',
 };
 
 export function textsOf(id: string): readonly string[] {
