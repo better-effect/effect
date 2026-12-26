@@ -203,7 +203,6 @@ function startBuild(
   const { signal, abort: cancel } = cancellation();
   const stack = new AsyncDisposableStack();
   const built = new Map<string, unknown>();
-  const started = new Set<string>();
   const waits = new Map<string, string>();
   const endings: Ending[] = [];
   const state = { closed: false, finished: false };
@@ -283,7 +282,6 @@ function startBuild(
     if (attempt.status === 'fulfilled') await captured(async () => release(attempt.value, true));
   };
   const entry = async (key: string, factory: Factory): Promise<void> => {
-    started.add(key);
     for (;;) {
       const touched: string[] = [];
       const deps = new Proxy(
@@ -293,8 +291,7 @@ function startBuild(
             if (typeof name !== 'string' || !Object.hasOwn(factories, name)) return undefined;
             if (built.has(name)) return built.get(name);
             touched.push(name);
-            if (started.has(name)) panic(PARK);
-            return undefined;
+            return panic(PARK);
           },
         },
       );

@@ -5,7 +5,14 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { checkTestIds, formatFinding, readCatalogueRows } from '../check-test-ids.ts';
 import type { CatalogueRowFacts } from '../check-test-ids.ts';
-import type { TestIdMention } from '../test-id-map.ts';
+import { caseIdOf, duplicateTestIds, formatDuplicate, testCasesOf } from '../test-id-map.ts';
+import type { TestCase, TestIdMention } from '../test-id-map.ts';
+import {
+  commitAll,
+  fixtureGit,
+  isolatedGitEnvironment,
+  writeTree,
+} from '@better-effect/tools-test-support/isolated-git';
 
 const SCRIPT = path.resolve(import.meta.dirname, '../check-test-ids.ts');
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -279,6 +286,153 @@ describe('check-test-ids', () => {
       expect(outcome.stdout).toBe('');
       expect(outcome.stderr).toBe(`${line(tmp)}\n`);
       expect(outcome.status).toBe(EXIT_BAD_INPUT);
+    });
+  });
+
+  describe('two cases with one test id', () => {
+    const SPEC_A = 'packages/a/test/a.spec.ts';
+    const SPEC_B = 'packages/b/test/b.spec.ts';
+    const caseLine = (id: string, text: string): string => `it('[${id}] ${text}', () => {});\n`;
+    const caseOf = (id: string, text: string, file: string): TestCase => ({
+      id,
+      title: `[${id}] ${text}`,
+      file,
+      line: 1,
+    });
+
+    function branchedFrom(files: Readonly<Record<string, string>>): string {
+      const root = tempDir();
+      const environment = isolatedGitEnvironment(root);
+      fixtureGit(root, ['init', '--quiet'], environment);
+      commitAll(root, files, environment);
+      fixtureGit(root, ['switch', '--quiet', '--create', 'work'], environment);
+      return root;
+    }
+
+    function mainAdds(root: string, files: Readonly<Record<string, string>>): void {
+      const environment = isolatedGitEnvironment(root);
+      fixtureGit(root, ['switch', '--quiet', 'main'], environment);
+      commitAll(root, files, environment);
+      fixtureGit(root, ['switch', '--quiet', 'work'], environment);
+    }
+
+    const changed = (root: string) => run(['--changed', '--base', 'main'], root);
+
+    it('[TI-11] the id of a case is its first bracket tag that is an id, and a decision only when there is no other', () => {
+      expect(caseIdOf('[KG-01] reads')).toBe('KG-01');
+      expect(caseIdOf('[KG-01][regression] reads')).toBe('KG-01');
+      expect(caseIdOf('[DL-456][FF-26] reads')).toBe('FF-26');
+      expect(caseIdOf('[DL-456] reads')).toBe('DL-456');
+      expect(caseIdOf('[B-core-conc-012] ends')).toBe('B-core-conc-012');
+      expect(caseIdOf('[migrate-gen] reports')).toBeUndefined();
+      expect(caseIdOf('reads [KG-01]')).toBeUndefined();
+    });
+
+    it('[TI-12] each registration form is one case, and suites and computed ids are none', () => {
+      const text = [
+        "it('[A-1] plain', () => {});",
+        "it.each([1, 2])('[A-2] row %s', () => {});",
+        "it.skipIf(true)('[A-3] skipped', () => {});",
+        'it(`[A-4] text ${1}`, () => {});',
+        'it(`[${id}] computed`, () => {});',
+        "describe('[A-5] suite', () => {});",
+        "other('[A-6] helper');",
+        'it();',
+      ].join('\n');
+      expect(testCasesOf(text, SPEC_A).map(({ id, line }) => [id, line])).toStrictEqual([
+        ['A-1', 1],
+        ['A-2', 2],
+        ['A-3', 3],
+        ['A-4', 4],
+      ]);
+      expect(testCasesOf('', SPEC_A)).toStrictEqual([]);
+    });
+
+    it('[TI-13] a moved case, a new title and an old pair of cases are no finding, and one more case is one', () => {
+      const first = caseOf('A-1', 'one', SPEC_A);
+      const second = caseOf('A-1', 'two', SPEC_B);
+      const moved = caseOf('A-1', 'one', SPEC_B);
+      const renamed = caseOf('A-1', 'other text', SPEC_A);
+      expect(duplicateTestIds({ before: [first], after: [moved], others: [second] })).toStrictEqual(
+        [],
+      );
+      expect(
+        duplicateTestIds({ before: [first], after: [renamed], others: [second] }),
+      ).toStrictEqual([]);
+      expect(duplicateTestIds({ before: [], after: [first], others: [] })).toStrictEqual([]);
+      expect(
+        duplicateTestIds({ before: [first], after: [first, second], others: [] }),
+      ).toStrictEqual([{ added: second, other: first }]);
+    });
+
+    it('[TI-14] the message names both places and the next step, for a prefix id and for a ledger id', () => {
+      const line = (id: string) =>
+        formatDuplicate({ added: caseOf(id, 'one', SPEC_A), other: caseOf(id, 'two', SPEC_B) });
+      expect(line('KG-01')).toBe(
+        `${SPEC_A}:1 be/duplicate-test-id [KG-01] also names the case at ${SPEC_B}:1. Give this case [KG-<issue>-<n>] with the number of your issue, or take a prefix that no spec uses`,
+      );
+      expect(line('B-core-01')).toBe(
+        `${SPEC_A}:1 be/duplicate-test-id [B-core-01] also names the case at ${SPEC_B}:1. One case keeps the id. Give this case a prefix id of its own and name the row in its title`,
+      );
+    });
+
+    it('[TI-15] an id that another spec holds fails, in a committed file and in an untracked one', () => {
+      const root = branchedFrom({ [SPEC_A]: caseLine('KG-01', 'old') });
+      writeTree(root, { [SPEC_B]: caseLine('KG-01', 'new') });
+      const untracked = changed(root);
+      expect(untracked.stderr).toContain(`${SPEC_B}:1 be/duplicate-test-id [KG-01]`);
+      expect(untracked.stderr).toContain(`${SPEC_A}:1.`);
+      expect(untracked.status).toBe(EXIT_FAILED);
+      commitAll(root, {}, isolatedGitEnvironment(root));
+      expect(changed(root)).toStrictEqual(untracked);
+    });
+
+    it('[TI-16] an id that only the newer main holds fails, in another spec and in the same one', () => {
+      const root = branchedFrom({ [SPEC_A]: caseLine('KG-01', 'old') });
+      commitAll(
+        root,
+        { [SPEC_A]: `${caseLine('KG-01', 'old')}${caseLine('KG-02', 'mine')}` },
+        isolatedGitEnvironment(root),
+      );
+      mainAdds(root, { [SPEC_B]: caseLine('KG-02', 'theirs') });
+      expect(changed(root).stderr).toContain(`also names the case at ${SPEC_B}:1.`);
+      mainAdds(root, {
+        [SPEC_A]: `${caseLine('KG-01', 'old')}${caseLine('KG-02', 'theirs')}`,
+        [SPEC_B]: '',
+      });
+      const same = changed(root);
+      expect(same.stderr).toContain(`also names the case at ${SPEC_A}:2.`);
+      expect(same.status).toBe(EXIT_FAILED);
+    });
+
+    it('[TI-17] a new id passes beside old duplicates, and an id that main gave up is free', () => {
+      const old = { [SPEC_A]: caseLine('KG-01', 'old'), [SPEC_B]: caseLine('KG-01', 'also old') };
+      const root = branchedFrom({ ...old, 'c.spec.ts': caseLine('KG-07', 'renamed later') });
+      expect(changed(root).stdout).toBe('check-test-ids: 0 added test ids, 0 duplicates\n');
+      mainAdds(root, { 'c.spec.ts': caseLine('KG-08', 'renamed later') });
+      writeTree(root, { 'd.spec.ts': `${caseLine('KG-07', 'mine')}${caseLine('KG-09', 'mine')}` });
+      expect(changed(root)).toStrictEqual({
+        status: 0,
+        stdout: 'check-test-ids: 2 added test ids, 0 duplicates\n',
+        stderr: '',
+      });
+    });
+
+    it('[TI-18] an unknown base, a missing value and an unknown word exit 2 with one line', () => {
+      const root = branchedFrom({ [SPEC_A]: caseLine('KG-01', 'old') });
+      const noBase = run(['--changed'], root);
+      expect(noBase.stderr).toContain('check-test-ids: git merge-base origin/main HEAD: ');
+      expect(noBase.status).toBe(EXIT_BAD_INPUT);
+      expect(run(['--changed', '--base'], root)).toMatchObject({
+        status: EXIT_BAD_INPUT,
+        stderr: 'check-test-ids: --base needs a commit\n',
+      });
+      expect(run(['--changed', '--all'], root).stderr).toBe(
+        'check-test-ids: unknown argument: --all\n',
+      );
+      expect(run(['--changed', '--base', 'main', 'x'], root).stderr).toBe(
+        'check-test-ids: unknown argument: x\n',
+      );
     });
   });
 });

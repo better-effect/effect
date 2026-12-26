@@ -6,7 +6,9 @@ import {
   lateText,
   nextQuestionText,
   questionCacheOf,
+  questionNumbersOf,
   questionWaitOf,
+  withQuestionId,
 } from '../src/next-question.ts';
 
 const QUEUE = 730;
@@ -37,7 +39,7 @@ async function textOf(
   return parsed;
 }
 
-describe('next-question: unit tests generated from this BDD description: Given a tracker with a newest question number, When the next question number is read for an order with no cache or with a cache that has a time to live, Then no cache reads the tracker on every call, a cache reads it once in its time and hands out a free number to each order, an expired entry is read again, a failed read is shown as an error and is never kept, and the cache of one tracker or queue is never used for another (ADNQ-01 to ADNQ-07), and with a wait an order never stands longer than that time on a slow scan and says so, while a wait of 0 waits for the end (ADNQ-08 to ADNQ-10)', () => {
+describe('next-question: unit tests generated from this BDD description: Given a tracker with a newest question number, When the next question number is read for an order with no cache or with a cache that has a time to live, Then no cache reads the tracker on every call, a cache reads it once in its time and hands out a free number to each order, an expired entry is read again, a failed read is shown as an error and is never kept, and the cache of one tracker or queue is never used for another (ADNQ-01 to ADNQ-07), and with a wait an order never stands longer than that time on a slow scan and says so, while a wait of 0 waits for the end (ADNQ-08 to ADNQ-10), and with decide.numberQuestions the order gets the place Q<n> and the runner takes each number once (ADNQ-20 to ADNQ-23)', () => {
   it('[ADNQ-01] with no cache, or a time to live of 0, every call reads the tracker and gives newest and newest plus one (valid, regression)', async () => {
     const tracker = trackerOf();
     expect(await textOf(tracker)).toStrictEqual({ newest: 41, next: 42 });
@@ -162,5 +164,38 @@ describe('next-question: unit tests generated from this BDD description: Given a
     await clock.advance(60_000);
     const text = valueOf(await done);
     expect(JSON.parse(text)).toStrictEqual({ newest: 41, next: 42 });
+  });
+
+  it('[ADNQ-20] with numberQuestions the order gets the place and no number, and the tracker is not read (valid)', async () => {
+    const tracker = trackerOf();
+    const { questionCache } = questionCacheOf({ now: () => 1, numberQuestions: true });
+    expect(await textOf(tracker, questionCache)).toMatchObject({ newest: null, next: 'Q<n>' });
+    expect(reads(tracker)).toBe(0);
+    expect(questionCacheOf({ now: () => 1 })).toStrictEqual({});
+  });
+
+  it('[ADNQ-21] each take gives a new number while the tracker still shows the old one, and a failed read gives none and loses none (valid, exceptional)', async () => {
+    const tracker = trackerOf();
+    const numbers = questionNumbersOf(tracker, QUEUE, 0);
+    const take = async (): Promise<number | undefined> => valueOf(await run(numbers.take()));
+    expect([await take(), await take()]).toStrictEqual([42, 43]);
+    tracker.failNext('newestQuestion', 'outage');
+    expect(await take()).toBeUndefined();
+    expect(await take()).toBe(44);
+  });
+
+  it('[ADNQ-22] the id goes in the place, takes the place of a number that the worker chose, and marks a bare QUESTION line (valid)', () => {
+    expect(withQuestionId('## Q<n>: Pick\n\nQ<n> A', 'Q515')).toBe('## Q515: Pick\n\nQ515 A');
+    expect(withQuestionId('## Q52: Pick (Q521 is old)\n\nQ52 A', 'Q515')).toBe(
+      '## Q515: Pick (Q521 is old)\n\nQ515 A',
+    );
+    expect(withQuestionId('QUESTION\n\nWhich one?', 'Q515')).toBe('QUESTION Q515\n\nWhich one?');
+    expect(withQuestionId('## Q#??: Pick', 'Q515')).toBe('## Q515: Pick');
+  });
+
+  it('[ADNQ-23] a body that holds the id already, and a body with no title, stay as they are (invalid)', () => {
+    for (const body of ['## Q515: Pick\n\nQ515 A', 'QUESTIONS of Q3', '']) {
+      expect(withQuestionId(body, 'Q515')).toBe(body);
+    }
   });
 });

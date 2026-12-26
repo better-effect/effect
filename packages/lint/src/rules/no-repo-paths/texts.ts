@@ -1,5 +1,5 @@
 import type { Node } from '@oxlint/plugins';
-import { asRecord, isRecord, parentOf } from '../../kit/ast.ts';
+import { asRecord, identifierName, isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 
 const SEPARATOR = '/';
@@ -142,15 +142,6 @@ export function regexFolderOf(text: string, folders: readonly string[]): string 
   return found.toSorted((left, right) => left.at - right.at)[0]?.folder;
 }
 
-function nameOf(node: unknown): string | undefined {
-  if (!isRecord(node)) return undefined;
-  if (node['type'] === 'Identifier') {
-    const name = node['name'];
-    return typeof name === 'string' ? name : undefined;
-  }
-  return undefined;
-}
-
 function stringOf(node: unknown): string | undefined {
   if (!isRecord(node) || node['type'] !== 'Literal') return undefined;
   const value = node['value'];
@@ -158,17 +149,19 @@ function stringOf(node: unknown): string | undefined {
 }
 
 function isPathBuilder(callee: unknown): boolean {
-  if (PATH_BUILDERS.has(nameOf(callee) ?? '')) return true;
+  if (PATH_BUILDERS.has(identifierName(callee) ?? '')) return true;
   if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return false;
   return (
-    PATH_HOLDERS.has(nameOf(callee['object']) ?? '') &&
-    PATH_BUILDERS.has(nameOf(callee['property']) ?? '')
+    PATH_HOLDERS.has(identifierName(callee['object']) ?? '') &&
+    PATH_BUILDERS.has(identifierName(callee['property']) ?? '')
   );
 }
 
 function joinedArray(callee: unknown, args: readonly unknown[]): NodeRecord | undefined {
   if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return undefined;
-  if (nameOf(callee['property']) !== 'join' || stringOf(args[0]) !== SEPARATOR) return undefined;
+  if (identifierName(callee['property']) !== 'join' || stringOf(args[0]) !== SEPARATOR) {
+    return undefined;
+  }
   const array = callee['object'];
   return isRecord(array) && array['type'] === 'ArrayExpression' ? array : undefined;
 }
