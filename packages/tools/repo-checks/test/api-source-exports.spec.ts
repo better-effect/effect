@@ -8,6 +8,13 @@ const SPEC_TEXT = readFileSync(path.join(SCAN_ROOT, 'docs/specs/api-spec-all.md'
 const RESULT_DROPPED = /(?:asResult|settle)`? (?:is|was) dropped/u;
 const TRANSIENT_DROPPED =
   /`isTransient`(?: and its parameter type `MaybeTagged`)? (?:(?:was|were) )?(?:dropped|no longer exists)/u;
+const PARSE_ERROR_CLASS = `export declare class ParseError extends Error implements NamedError<"ParseError"> {
+  constructor(fields: { readonly issues: readonly Issue[]; readonly message: string });
+  readonly name: "ParseError";
+  readonly issues: readonly Issue[];
+  readonly message: string;
+  toJSON(): { readonly name: "ParseError"; readonly [field: string]: unknown };
+}`;
 
 function declaredNames(statement: ts.Statement): readonly string[] {
   if (ts.isFunctionDeclaration(statement)) {
@@ -71,5 +78,30 @@ describe('the API specs list the shipped exports of the decision', () => {
 
   it('[ASE-07] a line on the dropped SQL isTransient names the one of core @DL-169', () => {
     expect(staleLines(TRANSIENT_DROPPED, 'DL-169')).toStrictEqual([]);
+  });
+
+  it('[ASE-08] schema declares ParseError with no Base constant @DL-379', () => {
+    const { text } = parsed('docs/specs/api-sources/schema.d.ts');
+    expect(text).toContain(PARSE_ERROR_CLASS);
+    expect(text).not.toContain('ParseErrorBase');
+    expect(SPEC_TEXT).not.toContain('ParseErrorBase');
+  });
+
+  it('[ASE-09] timeout aborts the op with TimeoutLimitError as the reason @DL-144', () => {
+    const text = documented('core.d.ts', 'timeout');
+    expect(text).toContain("the op's signal is aborted (reason: a `TimeoutLimitError`)");
+    expect(SPEC_TEXT).toContain(text);
+    expect(SPEC_TEXT).toContain(
+      '| A `TimeoutLimitError` instance | `timeout`, on the op it stops |',
+    );
+  });
+
+  it('[ASE-10] [regression] the type-only brands stay unexported @DL-434', () => {
+    expect(documented('config.d.ts', 'secretType')).toBe(
+      'declare const secretType: unique symbol;',
+    );
+    expect(documented('core.d.ts', 'resourceBrand')).toBe(
+      'declare const resourceBrand: unique symbol;',
+    );
   });
 });
