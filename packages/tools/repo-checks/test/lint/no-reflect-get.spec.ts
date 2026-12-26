@@ -1,8 +1,12 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { reportsOfRule } from '../../../../../tools/scripts/test/support/local-rule-lint.ts';
 
 const RULE = 'no-reflect-get';
 const PORT_FILE = 'ze-factory/contracts/ports/src/sample.ts';
+const RUN_TOOL_FILE = 'packages/tools/entry/src/run-tool.ts';
+const REPO_ROOT = path.resolve(import.meta.dirname, '../../../../..');
 
 const reportsOn = (code: string) => reportsOfRule(RULE, code, PORT_FILE);
 
@@ -50,5 +54,10 @@ describe('[no-reflect-get] Reflect.get on a value whose type can be stated', () 
   it('[NRG-04] a local value with the name of a platform object is reported', () => {
     const code = ['const Map = readMap();', "Reflect.get(Map, 'size');"].join('\n');
     expect(reportsOn(code)).toStrictEqual([['reflectGet', 2, 1]]);
+  });
+
+  it('[NRG-05] the source of runTool, whose project denies warnings, holds no reported call', () => {
+    const source = readFileSync(path.join(REPO_ROOT, RUN_TOOL_FILE), 'utf8');
+    expect(reportsOfRule(RULE, source, RUN_TOOL_FILE)).toStrictEqual([]);
   });
 });
