@@ -105,7 +105,7 @@ export function keyName(property: NodeRecord): string | undefined {
   return identifierName(key) ?? stringTextOf(key);
 }
 
-export function propertyOf(pattern: unknown, name: NodeRecord): NodeRecord | undefined {
+export function patternProperty(pattern: unknown, name: NodeRecord): NodeRecord | undefined {
   const properties = isRecord(pattern) ? nodesOf(pattern['properties']) : [];
   return properties.find((entry) => entry['type'] === 'Property' && isInside(name, entry));
 }
@@ -204,7 +204,7 @@ export function userSourceOf(reading: FileReading, node: NodeRecord): string | u
 }
 
 function isTakenFromProcess(reading: FileReading, { declarator, name }: Constant): boolean {
-  const property = propertyOf(declarator['id'], name);
+  const property = patternProperty(declarator['id'], name);
   if (property === undefined || keyName(property) !== ARGUMENT_VECTOR) return false;
   const value = property['value'];
   const isBound = value === name || (isRecord(value) && value['left'] === name);

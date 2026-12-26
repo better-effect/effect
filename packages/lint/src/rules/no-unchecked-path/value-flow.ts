@@ -10,7 +10,7 @@ import {
   isSourcePart,
   keyName,
   memberName,
-  propertyOf,
+  patternProperty,
   textOf,
   userSourceOf,
 } from './user-sources.ts';
@@ -76,7 +76,7 @@ function firstSource(walk: Walk, nodes: readonly unknown[]): string | undefined 
 
 function followKey(walk: Walk, declarator: NodeRecord, name: NodeRecord): string | undefined {
   const value = declarator['init'];
-  const property = propertyOf(declarator['id'], name);
+  const property = patternProperty(declarator['id'], name);
   const key = property?.['key'];
   if (isRecord(key) && SCRIPT_ENTRIES.has(key['value'])) {
     return isArgumentVector(walk.reading, value) ? undefined : follow(walk, value);
