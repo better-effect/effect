@@ -27,7 +27,7 @@ export const DEFAULT_LIMITER_WAIT = false;
 export const DEFAULT_RETRY_AFTER: (failure: unknown) => number | undefined;
 
 // @public
-export const limiter: (options: LimiterOptions) => <O extends AnyOp>(target: O) => Op<ValueOf<O>, ErrorOf<O> | RateLimitExceeded, Deps<O>>;
+export function limiter(options: LimiterOptions): <O extends AnyOp>(target: O) => Op<ValueOf<O>, ErrorOf<O> | RateLimitExceeded, Deps<O>>;
 
 // @public
 export type LimiterAlgorithm = 'token-bucket' | 'fixed-window';
