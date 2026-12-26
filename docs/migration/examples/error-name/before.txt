@@ -1,0 +1,3 @@
+// Effect-style sketch (not compiled).
+// A tagged error is told apart by its _tag field, and catchTag picks the handler by that tag.
+const user = Effect.catchTag(load(0), 'NotFound', () => Effect.succeed('guest'));

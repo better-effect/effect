@@ -274,6 +274,9 @@ importers:
       '@better-effect/lint':
         specifier: workspace:*
         version: link:packages/lint
+      '@better-effect/tools-changed-files':
+        specifier: workspace:*
+        version: link:packages/tools/changed-files
       '@better-effect/tools-hooks':
         specifier: workspace:*
         version: link:packages/tools/hooks
@@ -569,6 +572,19 @@ importers:
         specifier: workspace:*
         version: link:../test-support
 
+  packages/tools/changed-files:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
+
   packages/tools/check-boundaries:
     dependencies:
       '@better-effect/kernel':
@@ -644,6 +660,9 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
+      '@better-effect/tools-changed-files':
+        specifier: workspace:*
+        version: link:../changed-files
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io
@@ -706,6 +725,13 @@ importers:
       '@better-effect/tools-pick':
         specifier: workspace:*
         version: link:../../../ze-factory/support/pick
+      '@better-effect/tools-plan-readers':
+        specifier: workspace:*
+        version: link:../plan-readers
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
 
   packages/tools/plan-readers:
     dependencies:
@@ -721,6 +747,19 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
+
+  packages/tools/plan-shape:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-plan-base-check':
+        specifier: workspace:*
+        version: link:../plan-base-check
     devDependencies:
       '@better-effect/tools-test-support':
         specifier: workspace:*
@@ -769,6 +808,9 @@ importers:
       '@better-effect/lint':
         specifier: workspace:*
         version: link:../../lint
+      '@better-effect/tools-changed-files':
+        specifier: workspace:*
+        version: link:../changed-files
       '@better-effect/tools-check-boundaries':
         specifier: workspace:*
         version: link:../check-boundaries
@@ -805,6 +847,9 @@ importers:
       '@better-effect/core':
         specifier: workspace:*
         version: link:../../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
     devDependencies:
       '@rstest/core':
         specifier: 'catalog:'
