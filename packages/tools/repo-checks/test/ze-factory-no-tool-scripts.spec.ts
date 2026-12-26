@@ -29,8 +29,18 @@ import {
 import { removeWorkspaces, workspaceWith } from './support/ze-factory-workspace.ts';
 
 const MOVED_FILES: readonly string[] = Object.freeze([
+  'tools/scripts/migration-guide-error.ts',
+  'tools/scripts/render-guide-input.ts',
+  'tools/scripts/render-migration-guide.ts',
   'tools/scripts/setup-otel.sh',
   'tools/scripts/test/check-boundaries-zf.spec.ts',
+  'tools/scripts/test/datagram-socket-recipe.spec.ts',
+  'tools/scripts/test/dns-recipe.spec.ts',
+  'tools/scripts/test/editor-tooling-completions.spec.ts',
+  'tools/scripts/test/editor-tooling.spec.ts',
+  'tools/scripts/test/geolocation-recipe.spec.ts',
+  'tools/scripts/test/migration-guide-examples.spec.ts',
+  'tools/scripts/test/migration-guide.spec.ts',
   'tools/scripts/test/otel-report-compare.spec.ts',
   'tools/scripts/test/otel-report-entries.spec.ts',
   'tools/scripts/test/otel-report-harness.spec.ts',
@@ -40,6 +50,8 @@ const MOVED_FILES: readonly string[] = Object.freeze([
   'tools/scripts/test/otel-report-usage.spec.ts',
   'tools/scripts/test/otel-report-vendors.spec.ts',
   'tools/scripts/test/otel-report.spec.ts',
+  'tools/scripts/test/render-migration-guide.spec.ts',
+  'tools/scripts/test/support/migration-guide.ts',
   'tools/scripts/test/support/otel-recorded.ts',
   'tools/scripts/test/support/otel-report-ops.ts',
   'tools/scripts/test/worker-report-t3.spec.ts',

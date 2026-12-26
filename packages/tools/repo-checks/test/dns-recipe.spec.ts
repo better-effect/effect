@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from '@rstest/core';
 
-const ROOT = path.resolve(import.meta.dirname, '../../..');
+const ROOT = path.resolve(import.meta.dirname, '../../../..');
 const EXPORTS = path.join(ROOT, 'docs/migration/exports');
 const CANONICAL_PAGE = path.join(EXPORTS, 'platform/node-shared/NodeDns.md');
 const TSC = path.join(ROOT, 'node_modules/typescript/bin/tsc');

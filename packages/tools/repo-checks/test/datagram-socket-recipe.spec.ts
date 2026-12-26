@@ -6,7 +6,7 @@ import path from 'node:path';
 import { beforeAll, describe, expect, it } from '@rstest/core';
 import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
-const ROOT = path.resolve(import.meta.dirname, '../../..');
+const ROOT = path.resolve(import.meta.dirname, '../../../..');
 const PAGE = path.join(ROOT, 'docs/migration/exports/effect/socket/DatagramSocket.md');
 const TSC = path.join(ROOT, 'node_modules/typescript/bin/tsc');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';

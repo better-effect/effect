@@ -31,7 +31,8 @@
     "@better-effect/tools-test-support": "workspace:*",
     "@better-effect/zf-model": "workspace:*",
     "@better-effect/zf-process-rules": "workspace:*",
-    "@better-effect/zf-work-order": "workspace:*"
+    "@better-effect/zf-work-order": "workspace:*",
+    "typescript": "catalog:"
   },
   "engines": {
     "node": ">=24"
