@@ -13,7 +13,8 @@ const IDENTITY = Object.freeze({
 });
 
 export function gitEnvironmentOf(inherited: Environment): Environment {
-  return Object.freeze({ ...inherited, ...NO_USER_CONFIG });
+  const kept = Object.entries(inherited).filter(([name]) => !name.startsWith('GIT_'));
+  return Object.freeze({ ...Object.fromEntries(kept), ...NO_USER_CONFIG });
 }
 
 export const GIT_ENVIRONMENT: Environment = Object.freeze({
