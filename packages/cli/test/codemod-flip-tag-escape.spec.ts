@@ -39,7 +39,7 @@ async function migrate(): Promise<{ readonly first: string; readonly second: str
 }
 
 function tagLiteralOf(text: string): string | undefined {
-  return /expectFailure\(await run\(write, \{\}\), ('(?:[^'\\\n]|\\.)*')\)/u.exec(text)?.[1];
+  return /assertFailure\(await run\(write, \{\}\), ('(?:[^'\\\n]|\\.)*')\)/u.exec(text)?.[1];
 }
 
 describe('full codemod over a flipped test with an awkward tag', () => {

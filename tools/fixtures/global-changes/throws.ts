@@ -1,1 +1,3 @@
-throw new Error('fixture refuses to load');
+import { panic } from '@better-effect/kernel';
+
+panic(new Error('fixture refuses to load'));
