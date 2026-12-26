@@ -4,7 +4,7 @@ import { NamedError, TimeoutLimitError, op, run, airlock, recover, orElse, map, 
 import type { Clock } from "./core.js";
 import { decode } from "./schema.js";
 import { withSpan } from "./otel.js";
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 
 // #region ex1
 // 1. Declared errors and deps, checked by the compiler (DL-02)
