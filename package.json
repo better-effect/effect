@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "prepare": "husky",
+    "prepare": "HUSKY=1 husky",
     "gen:lint-config": "nx run tools-lint-config:run",
     "gen:kit-reexports": "node --conditions=@better-effect/source tools/scripts/kit-reexports.ts --write",
     "preflight": "nx run tools-preflight:run",
