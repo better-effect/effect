@@ -9,6 +9,7 @@ import {
   isPropertyAssignment,
   isSourceFile,
 } from 'typescript';
+import type { AirlockPlacement } from './init/placement.ts';
 import { applyEdits, importEdit, importedNames, relativeSpecifier } from './repair-spec-text.ts';
 import type { TextEdit } from './repair-spec-text.ts';
 import { isNamedCall } from './repair-type-names.ts';
@@ -23,6 +24,10 @@ export interface FixContext {
   readonly file: string;
   readonly importStyle: ImportStyle;
   readonly extension: ImportExtension;
+}
+
+export interface UnknownFixContext extends FixContext {
+  readonly airlocks: AirlockPlacement;
 }
 
 function closest(node: Node, test: (candidate: Node) => boolean): Node | undefined {
@@ -85,7 +90,7 @@ function unknownBodyEdit(arrow: ArrowFunction, file: SourceFile): TextEdit | und
 export function fixUnknownFailure(
   source: string,
   diagnostics: readonly TsDiagnostic[],
-  context: FixContext,
+  context: FixContext | UnknownFixContext,
 ): FileFix {
   const file = createSourceFile(context.file, source, ScriptTarget.Latest, true);
   const edits: TextEdit[] = [];
