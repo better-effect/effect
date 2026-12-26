@@ -376,7 +376,7 @@ export function mayWork(
     case 'merge':
       return { kind: 'yes', independence: null };
     case 'decide':
-      return decideEligibility(s, worker);
+      return decideEligibility(s, worker, policy);
     case 'plan-review':
     case 'red-review':
     case 'code-review': {

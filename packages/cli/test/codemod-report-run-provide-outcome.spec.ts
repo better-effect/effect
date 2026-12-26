@@ -15,6 +15,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { isNumberMap, isRecord } from './support/json-read.ts';
 import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
@@ -105,12 +106,6 @@ const applied = (result: CodemodResult): NonNullable<CodemodResult['applied']> =
 const provideSites = (result: CodemodResult, messageId: string) =>
   applied(result).filter((site) => site.rule === 'migrate-run' && site.messageID === messageId);
 
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null;
-
-const isCounts = (value: unknown): value is Readonly<Record<string, number>> =>
-  isRecord(value) && Object.values(value).every((item: unknown) => typeof item === 'number');
-
 interface ReportSite {
   readonly from: { readonly module: string };
   readonly group: string;
@@ -118,7 +113,7 @@ interface ReportSite {
   readonly confidence: string;
 }
 
-interface ReportJson {
+interface ReportJSON {
   readonly summary: {
     readonly byOutcome: Readonly<Record<string, number>>;
     readonly byConfidence: Readonly<Record<string, number>>;
@@ -135,21 +130,21 @@ const isSite = (value: unknown): value is ReportSite =>
   typeof value['outcome'] === 'string' &&
   typeof value['confidence'] === 'string';
 
-const isFileEntry = (value: unknown): value is ReportJson['files'][number] =>
+const isFileEntry = (value: unknown): value is ReportJSON['files'][number] =>
   isRecord(value) &&
   typeof value['file'] === 'string' &&
   Array.isArray(value['sites']) &&
   value['sites'].every(isSite);
 
-function reportJsonOf(text: string): ReportJson {
+function reportJSONOf(text: string): ReportJSON {
   const parsed: unknown = JSON.parse(text);
   const summary = isRecord(parsed) ? parsed['summary'] : undefined;
   const files = isRecord(parsed) ? parsed['files'] : undefined;
   if (
     !isRecord(summary) ||
-    !isCounts(summary['byOutcome']) ||
-    !isCounts(summary['byConfidence']) ||
-    !isCounts(summary['byGroup']) ||
+    !isNumberMap(summary['byOutcome']) ||
+    !isNumberMap(summary['byConfidence']) ||
+    !isNumberMap(summary['byGroup']) ||
     !Array.isArray(files) ||
     !files.every(isFileEntry)
   ) {
@@ -167,7 +162,7 @@ function reportJsonOf(text: string): ReportJson {
 
 async function reportOf(
   files: Readonly<Record<string, string>>,
-): Promise<{ readonly json: ReportJson; readonly markdown: string }> {
+): Promise<{ readonly json: ReportJSON; readonly markdown: string }> {
   const dir = await projectWith(files);
   const plugin = await loadRealPlugin();
   const ports = {
@@ -192,12 +187,12 @@ async function reportOf(
   const read = async (name: string): Promise<string> =>
     readFile(join(dir, 'be-migration', name), 'utf8');
   return {
-    json: reportJsonOf(await read('report.json')),
+    json: reportJSONOf(await read('report.json')),
     markdown: await read('report.md'),
   };
 }
 
-const rowsOf = (json: ReportJson, file: string): readonly ReportSite[] =>
+const rowsOf = (json: ReportJSON, file: string): readonly ReportSite[] =>
   json.files.find((entry) => entry.file === file)?.sites ?? [];
 
 describe('the report of an automatic provide rewrite (T-1415)', () => {

@@ -211,7 +211,7 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoRun', 2, 11)],
     output: withHeader(
       lines(
-        "const e = expectFailure(await run(write, {}), 'Boom');",
+        "const e = assertFailure(await run(write, {}), 'Boom');",
         'expect(e).toBeInstanceOf(mod.Boom);',
         'expect(other).toBeInstanceOf(Boom);',
         "expect(e.kind).toBe('x');",

@@ -13,7 +13,7 @@ import type {
   TrackerReview,
 } from '@better-effect/zf-model';
 import type { EligibilityComment, EligibilitySnapshot } from '@better-effect/zf-eligibility';
-import { sharedOf } from '@better-effect/zf-ports';
+import { watchedOf } from '@better-effect/zf-ports';
 
 export type SnapshotRead =
   | { readonly kind: 'ok'; readonly snapshot: ItemSnapshot }
@@ -41,8 +41,8 @@ function pullOf(ports: ClaimPorts, number: number | undefined): Op<PullRead> {
     if (number === undefined) return { kind: 'ok', pull: undefined, comments: [] };
     const both = await ctx.use(
       all({
-        pull: tried(ports, () => sharedOf(ports.tracker).pull(number)),
-        comments: tried(ports, () => sharedOf(ports.tracker).pullComments(number)),
+        pull: tried(ports, () => watchedOf(ports.tracker).pull(number)),
+        comments: tried(ports, () => watchedOf(ports.tracker).pullComments(number)),
       }),
     );
     if (!both.pull.ok) return { kind: 'failed', read: 'pull', error: both.pull.error };
@@ -65,10 +65,10 @@ export function readSnapshot(
   return op('candidate-read-snapshot')(async (ctx) => {
     const read = await ctx.use(
       all({
-        issue: tried(ports, () => sharedOf(ports.tracker).issue(input.issue)),
-        comments: tried(ports, () => sharedOf(ports.tracker).comments(input.issue)),
+        issue: tried(ports, () => watchedOf(ports.tracker).issue(input.issue)),
+        comments: tried(ports, () => watchedOf(ports.tracker).comments(input.issue)),
         pull: pullOf(ports, input.pull),
-        blockers: tried(ports, () => sharedOf(ports.tracker).dependencies(input.issue)),
+        blockers: tried(ports, () => watchedOf(ports.tracker).dependencies(input.issue)),
         refs: refsOf(ports),
       }),
     );
@@ -155,18 +155,29 @@ function commentsOf(s: ItemSnapshot): readonly Comment[] {
   }));
 }
 
-function checksAreDone(pull: PullSnapshot, sha: string): boolean {
-  return sha === pull.headSha && pull.checks.every((check) => checkStateOf(check) !== 'pending');
+function checksAreDone(pull: PullSnapshot): boolean {
+  return pull.checks.every((check) => checkStateOf(check) !== 'pending');
 }
 
-export function snapshotDetails(s: ItemSnapshot): Details {
+const NOT_DONE: Details['checksDone'] = () =>
+  op('snapshot-no-checks')(async () => Promise.resolve(false));
+
+export function hasNoChecks(s: ItemSnapshot): boolean {
+  return s.pull?.checks.length === 0;
+}
+
+export function snapshotDetails(
+  s: ItemSnapshot,
+  isGraceOver: Details['checksDone'] = NOT_DONE,
+): Details {
   const pull = s.pull;
   return {
     comments: () => op('snapshot-comments')(async () => Promise.resolve(commentsOf(s))),
     checksDone: (sha) =>
-      op('snapshot-checks-done')(async () =>
-        Promise.resolve(pull !== undefined && checksAreDone(pull, sha)),
-      ),
+      op('snapshot-checks-done')(async (ctx) => {
+        if (pull?.headSha !== sha) return false;
+        return hasNoChecks(s) ? ctx.use(isGraceOver(sha)) : checksAreDone(pull);
+      }),
     blockers: () => op('snapshot-blockers')(async () => Promise.resolve(s.blockers)),
     conflicted: () =>
       op('snapshot-conflicted')(async () =>

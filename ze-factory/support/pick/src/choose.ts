@@ -8,6 +8,7 @@ import {
   exclusion,
   repairRank,
   claimRef,
+  DECIDE_STATE,
   DECISION_LABEL,
   DEFAULT_LEASE_MS,
   DEFAULT_LIMIT,
@@ -15,8 +16,12 @@ import {
   OWN_HINT,
   STALE_HINT,
   takesStage,
+  topRefusal,
   wholePicks,
 } from './model.ts';
+import { decideFirst } from './choose-decide.ts';
+import { startedOrder } from './choose-started.ts';
+import type { StartedOrder } from './choose-started.ts';
 import { vendorOf } from './vendors.ts';
 import type { Board, Candidate, Details, HeldLimits, Pick, PickTrace, Worker } from './model.ts';
 import { lateRound, verdictsOfStage } from './verdicts.ts';
@@ -29,7 +34,7 @@ import {
 } from './approved-open.ts';
 import { everyApproved, openCategories, REVIEW_CATEGORIES, stageOf } from './categories.ts';
 import { conflictedAmong, warmDetails } from './choose-warm.ts';
-import { markersOf, newest } from './pick-markers.ts';
+import { markersOf, newest, pickMarkersOf } from './pick-markers.ts';
 import type { Marker } from './pick-markers.ts';
 
 const VERDICT_STATES: readonly string[] = Object.freeze([
@@ -112,7 +117,9 @@ function reviewReason(
   if (author === undefined) return undefined;
   const ready = newest(markers, author[0]);
   if (sameWorker(ready?.fields.get(author[1]), worker)) return 'Worker authored this change';
-  const waived = worker.sameVendorAllowed === true && VERDICT_STATES.includes(state);
+  const waived =
+    worker.sameVendorReviewer === true ||
+    (worker.sameVendorAllowed === true && VERDICT_STATES.includes(state));
   return (
     vendorReason(ready?.fields.get('model'), worker, waived) ??
     (reviewedBefore(candidate, markers, worker) ? 'Repeat reviewer in a late round' : undefined)
@@ -199,12 +206,9 @@ function pullReady(candidate: Candidate, details: Details): Op<boolean> {
   return op('pull-ready')(async (ctx) => {
     if (candidate.state !== 'code-review' && candidate.state !== 'merge') return true;
     const pull = candidate.pull;
-    return (
-      pull !== undefined &&
-      !pull.draft &&
-      pull.signals?.running !== true &&
-      (await ctx.use(details.checksDone(pull.headSha)))
-    );
+    if (pull === undefined || pull.draft || pull.signals?.running === true) return false;
+    if (await ctx.use(details.checksDone(pull.headSha))) return true;
+    return details.conflicted === undefined ? false : ctx.use(details.conflicted(pull));
   });
 }
 
@@ -245,6 +249,10 @@ function markerReason(
 ): string | undefined {
   const reason = worker ? reviewReason(candidate, markers, worker) : undefined;
   if (reason !== undefined) return reason;
+  if (worker && candidate.state === DECIDE_STATE) {
+    const refusal = topRefusal(candidate.issue, worker, pickMarkersOf(markers));
+    return refusal === undefined ? undefined : `Decision: ${refusal}`;
+  }
   if (worker && testsRefused(candidate, markers, worker)) return 'Worker wrote the failing tests';
   if (reviewDone(candidate, markers, worker))
     return 'Verdict already recorded after the latest handoff';
@@ -401,6 +409,8 @@ interface ChooseInput {
   readonly trace?: PickTrace;
   readonly pool?: PickPool;
   readonly wip: HeldLimits;
+  readonly warmWidth: number | undefined;
+  readonly startedFirst: boolean;
 }
 
 type ChooseArgs = readonly [
@@ -411,11 +421,15 @@ type ChooseArgs = readonly [
   trace?: PickTrace,
   pool?: PickPool,
   wip?: HeldLimits,
+  warmWidth?: number,
+  startedFirst?: boolean,
 ];
 
 function chooseOf(whole: boolean, args: ChooseArgs): Op<readonly Pick[]> {
-  const [board, worker, details, limit = DEFAULT_LIMIT, trace, pool, wip = {}] = args;
-  return chooseBy(inputOf({ board, worker, details, limit, whole, wip }, trace, pool));
+  const [board, worker, details, limit = DEFAULT_LIMIT, trace, pool, wip = {}, ...more] = args;
+  const [warmWidth, startedFirst = false] = more;
+  const input = { board, worker, details, limit, whole, wip, warmWidth, startedFirst };
+  return chooseBy(inputOf(input, trace, pool));
 }
 
 export function choose(...args: ChooseArgs): Op<readonly Pick[]> {
@@ -434,19 +448,30 @@ function inputOf(input: ChooseInput, trace?: PickTrace, pool?: PickPool): Choose
   };
 }
 
+function orderOf(ranked: readonly Candidate[], input: ChooseInput): Op<StartedOrder> {
+  return op('order-of')(async (ctx) => {
+    const listed = await ctx.use(decideFirst(ranked, input.worker, input.details));
+    if (!input.startedFirst) return { listed, progress: new Map() };
+    const order = await ctx.use(startedOrder(listed, input.details, input.warmWidth));
+    for (const [issue, progress] of order.progress) input.trace?.progress?.(issue, progress);
+    return order;
+  });
+}
+
 function chooseBy(input: ChooseInput): Op<readonly Pick[]> {
   const { board, worker, details, limit, trace, wip } = input;
   return op('choose')(async (ctx) => {
-    const listed = await ctx.use(
+    const ranked = await ctx.use(
       conflictFirst(candidates(board, worker, trace, wip), details, trace),
     );
+    const { listed, progress } = await ctx.use(orderOf(ranked, input));
     trace?.ranked?.(listed);
     const claimed = listed.filter((candidate) =>
       stagesOf(candidate.state).some((stage) =>
         board.claimRefs.has(claimRef(stage, candidate.issue.number)),
       ),
     );
-    const warmed = await ctx.use(warmDetails(claimed, listed, details));
+    const warmed = await ctx.use(warmDetails(claimed, listed, details, input.warmWidth));
     const found = new Map<number, readonly Pick[]>();
     const picksFor = async (candidate: Candidate): Promise<readonly Pick[]> => {
       const known = found.get(candidate.issue.number);
@@ -462,7 +487,9 @@ function chooseBy(input: ChooseInput): Op<readonly Pick[]> {
       const key = `${String(pick.number)}:${pick.state}`;
       if (seen.has(key)) return;
       seen.add(key);
-      (pick.hint === OWN_HINT ? own : others).push(pick);
+      const known = progress.get(pick.number);
+      const told = known === undefined ? pick : { ...pick, progress: known };
+      (pick.hint === OWN_HINT ? own : others).push(told);
     };
     for (const candidate of claimed) {
       for (const pick of await picksFor(candidate)) if (pick.hint === OWN_HINT) add(pick);

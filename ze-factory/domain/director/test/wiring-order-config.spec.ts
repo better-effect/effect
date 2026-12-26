@@ -1,9 +1,14 @@
 import { describe, expect, it } from '@rstest/core';
-import { DEFAULT_FROZEN_PATHS } from '@better-effect/zf-model';
+import { DEFAULT_FROZEN_PATHS, serialLock } from '@better-effect/zf-model';
+import type { CommitAllowEntry } from '@better-effect/zf-model';
+import { sampleKnowledge } from '@better-effect/zf-testkit';
+import { newMemory } from '../src/loop-context.ts';
+import { sessionDepsOf } from '../src/wiring-deps.ts';
+import { finishDepsOf } from '../src/wiring-finish.ts';
 import { orderConfigOf } from '../src/wiring-order-tuning.ts';
-import { testDeps } from './support/context.ts';
+import { testDeps, testHeavy } from './support/context.ts';
 
-describe('order config of the wiring: unit tests generated from this BDD description: Given the plan of a start with its config, When the wiring builds the prepare context and the request context of an order, Then both get the room prepare stages, the frozen path patterns, the plan-base command and the order speed of the config, and an absent order speed is left out', () => {
+describe('order config of the wiring: unit tests generated from this BDD description: Given the plan of a start with its config, When the wiring builds the prepare context and the request context of an order, Then both get the room prepare stages, the frozen path patterns, the plan-base command and the order speed of the config, an absent order speed is left out, the session check reaches the order only with its switch on, the top models reach it only when the vendor policy holds them, and the allowed files reach the order and the finish as the config lists them', () => {
   it('[ADOC-01] the frozen path patterns and the room prepare stages come from the config as written (valid)', () => {
     const { plan } = testDeps();
     const config = { ...plan.config, frozenPaths: ['^only/'], roomPrepareStages: [] };
@@ -26,5 +31,55 @@ describe('order config of the wiring: unit tests generated from this BDD descrip
     const speed = { nextQuestionCacheMs: 0, upfrontScratch: false };
     const fast = { ...plan.config, orderSpeed: speed };
     expect(orderConfigOf({ plan: { ...plan, config: fast } }).orderSpeed).toStrictEqual(speed);
+  });
+
+  it('[ADOC-04] the session check is named only when its switch is on (valid, invalid)', () => {
+    const { plan } = testDeps();
+    const got = (enabled: boolean): object =>
+      orderConfigOf({
+        plan: {
+          ...plan,
+          config: { ...plan.config, sessionChecks: { enabled, width: 2, command: ['node'] } },
+        },
+      });
+    expect(got(true)).toHaveProperty('sessionCheckCommand', ['node']);
+    expect(got(false)).not.toHaveProperty('sessionCheckCommand');
+    expect(orderConfigOf({ plan })).not.toHaveProperty('sessionCheckCommand');
+  });
+
+  it('[ADOC-05] the top models of the vendor policy reach the order, and a policy with none leaves the key out (valid, invalid)', () => {
+    const { plan } = testDeps();
+    const vendorPolicy = { ...plan.vendorPolicy, topModels: ['opus'] };
+    expect(orderConfigOf({ plan: { ...plan, vendorPolicy } }).topModels).toStrictEqual(['opus']);
+    expect(orderConfigOf({ plan })).not.toHaveProperty('topModels');
+  });
+
+  it('[ADOC-06] the allowed files of the config reach the order and the finish, and a config with none leaves the key out of both (valid, invalid)', () => {
+    const base = testDeps();
+    const wired = (config: typeof base.plan.config): readonly object[] => {
+      const { core, tracker, git, cell, deps } = base;
+      const c = {
+        core,
+        tracker,
+        git,
+        cell,
+        deps,
+        plan: { ...base.plan, config },
+        knowledge: sampleKnowledge(),
+        lock: serialLock(),
+        heavy: testHeavy(base),
+        memory: newMemory(),
+        commonDir: '/clone/.git',
+      };
+      const session = sessionDepsOf(c, new Set<string>());
+      return [orderConfigOf(c), finishDepsOf(c, { commonDir: c.commonDir, session })];
+    };
+    const commitAllow: readonly CommitAllowEntry[] = [
+      { issue: 384, path: '.github/workflows/ci.yml', addsOnly: ['x'] },
+    ];
+    for (const got of wired({ ...base.plan.config, commitAllow })) {
+      expect(got).toHaveProperty('commitAllow', commitAllow);
+    }
+    for (const got of wired(base.plan.config)) expect(got).not.toHaveProperty('commitAllow');
   });
 });

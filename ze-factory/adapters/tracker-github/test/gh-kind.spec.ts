@@ -11,7 +11,7 @@ function answering(output: ExecOutput): Exec {
   return () => async () => Promise.resolve(ok(output));
 }
 
-describe('gh call kinds: unit tests generated from this BDD description: Given the arguments of one gh call, When the counter files the call, Then it gets a short stable key of its shape with no number, no name and no body text, the tally of a tick holds the count per key and the count of 304 answers, and the tally starts again after each read', () => {
+describe('gh call kinds: unit tests generated from this BDD description: Given the arguments of one gh call, When the counter files the call, Then it gets a short stable key of its shape with no number, no name and no body text, the tally of a tick holds the count per key and the count of 304 answers, and the tally starts again after each read, and the comments of the whole repository and the query of the change feed have their own keys (GHK-07)', () => {
   it('[GHK-01] an issue read, its comments, a pull, the refs and a graphql query get their own short keys (valid)', () => {
     expect(ghKindOf(['api', `${API}/issues/12`])).toBe('issues.get');
     expect(
@@ -22,6 +22,17 @@ describe('gh call kinds: unit tests generated from this BDD description: Given t
       ghKindOf(['api', `${API}/git/refs`, '-f', 'ref=refs/heads/claim/x', '-f', 'sha=abc']),
     ).toBe('git.refs.post');
     expect(ghKindOf(['api', 'graphql', '-f', 'query=q'])).toBe('graphql');
+    const kindOf = (query: string): string => ghKindOf(['api', 'graphql', '-f', `query=${query}`]);
+    expect(kindOf('query{repository{i1:issueOrPullRequest(number:1){number}}}')).toBe(
+      'graphql.items',
+    );
+    expect(kindOf('query{repository{pullRequest(number:1){number}}}')).toBe('graphql.pull');
+    expect(kindOf('query{repository{pullRequests(first:25){nodes{number}}}}')).toBe(
+      'graphql.heads',
+    );
+    expect(kindOf('mutation{updateIssueComment(input:{}){x}}')).toBe('graphql.edit');
+    expect(kindOf('mutation{resolveReviewThread(input:{}){x}}')).toBe('graphql.write');
+    expect(ghKindOf(['api', 'graphql', '--input', 'f'])).toBe('graphql.edit');
     expect(ghKindOf(['issue', 'list', '-R', 'octo/repo'])).toBe('issue.list');
     expect(ghKindOf(['api', API, '--jq', '.permissions.push'])).toBe('repo');
     expect(ghKindOf(['api', 'user', '--jq', '.login'])).toBe('user');
@@ -75,6 +86,7 @@ describe('gh call kinds: unit tests generated from this BDD description: Given t
     expect(counter.tally()).toStrictEqual({
       kinds: { 'issues.get': 2, 'issue.list': 1 },
       notModified: 1,
+      notModifiedKinds: { 'issues.get': 1 },
     });
     expect(counter.tally()).toStrictEqual({ kinds: {}, notModified: 0 });
   });
@@ -88,5 +100,19 @@ describe('gh call kinds: unit tests generated from this BDD description: Given t
     );
     expect(result.kind).toBe('failure');
     expect(counter.tally()).toStrictEqual({ kinds: { 'pulls.get': 1 }, notModified: 0 });
+  });
+
+  it('[GHK-07] the comments of the whole repository and the query of the change feed have keys of their own, and a new comment or a list of pulls keeps its old key (valid, invalid)', () => {
+    expect(ghKindOf(['api', `${API}/issues/comments?sort=created&per_page=100`])).toBe(
+      'issues.comments.all',
+    );
+    expect(ghKindOf(['api', `${API}/issues/comments`])).toBe('issues.comments.all');
+    expect(ghKindOf(['api', `${API}/issues/7/comments?per_page=100`])).toBe('issues.comments');
+    expect(ghKindOf(['api', '-X', 'PATCH', `${API}/issues/comments/9`, '-f', 'body=x'])).toBe(
+      'issues.comments.patch',
+    );
+    const feed =
+      'query{repository{issues(first:100,orderBy:{field:UPDATED_AT}){nodes{number}}pullRequests(first:50){nodes{number}}}}';
+    expect(ghKindOf(['api', 'graphql', '-f', `query=${feed}`])).toBe('graphql.changes');
   });
 });

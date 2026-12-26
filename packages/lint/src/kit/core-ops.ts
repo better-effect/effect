@@ -1,5 +1,5 @@
 import type { Context, Node, SourceCode } from '@oxlint/plugins';
-import { asRecord, isRecord, parentOf, rangeOf } from './ast.ts';
+import { asNode, asRecord, isRecord, nodesOf, parentOf, programOf, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { isImportedCallee } from './imports.ts';
 import { listOf, scopeAt, visibleVariable } from './node-guards.ts';
@@ -51,12 +51,21 @@ export function coreExportOf(callee: unknown, names: CoreNames): string | undefi
   return names.get(String(callee['name']));
 }
 
+export function coreBuilderOf(callee: unknown, names: CoreNames): 'op' | 'airlock' | undefined {
+  if (!isRecord(callee)) return undefined;
+  const program = callee['type'] === 'MemberExpression' ? programOf(callee) : undefined;
+  const exported =
+    program === undefined
+      ? coreExportOf(callee, names)
+      : coreMemberOf(callee, names, coreNamespaces(asNode(program)));
+  return exported === 'op' || exported === 'airlock' ? exported : undefined;
+}
+
 export function isOpBuild(node: unknown, names: CoreNames): boolean {
   if (!isRecord(node) || node['type'] !== 'CallExpression') return false;
   const factory = node['callee'];
   if (!isRecord(factory) || factory['type'] !== 'CallExpression') return false;
-  const name = coreExportOf(factory['callee'], names);
-  return name === 'op' || name === 'airlock';
+  return coreBuilderOf(factory['callee'], names) !== undefined;
 }
 
 export interface OpContextAccess {
@@ -105,7 +114,7 @@ export function isOpBody(fn: NodeRecord, names: CoreNames): boolean {
     return false;
   }
   const factory = call['callee'];
-  return isRecord(factory) && coreExportOf(factory['callee'], names) === 'op';
+  return isRecord(factory) && coreBuilderOf(factory['callee'], names) === 'op';
 }
 
 export function contextAccessOf(fn: NodeRecord, member = 'use'): OpContextAccess | undefined {
@@ -184,6 +193,16 @@ export function isAirlockCallback(
   );
 }
 
+export function isAirlockSyncCallback(
+  sourceCode: SourceCode,
+  fn: NodeRecord,
+  names: CoreNames,
+): boolean {
+  const call = parentOf(fn);
+  if (call?.['type'] !== 'CallExpression' || listOf(call['arguments'])[0] !== fn) return false;
+  return importedCoreMemberOf(sourceCode, call['callee'], names) === 'airlockSync';
+}
+
 export function emptyParens(fn: NodeRecord, sourceText: string): [number, number] | undefined {
   const [start] = rangeOf(fn);
   const body = fn['body'];
@@ -191,6 +210,21 @@ export function emptyParens(fn: NodeRecord, sourceText: string): [number, number
   const [bodyStart] = rangeOf(body);
   const match = /\(\s*\)/.exec(sourceText.slice(start, bodyStart));
   return match === null ? undefined : [start + match.index, start + match.index + match[0].length];
+}
+
+export function hasUseStrictDirective(fn: NodeRecord): boolean {
+  const body = fn['body'];
+  return (
+    isRecord(body) &&
+    nodesOf(body['body']).some((statement) => statement['directive'] === 'use strict')
+  );
+}
+
+export function emptyParensForPattern(
+  fn: NodeRecord,
+  sourceText: string,
+): [number, number] | undefined {
+  return hasUseStrictDirective(fn) ? undefined : emptyParens(fn, sourceText);
 }
 
 export function coreNamespaces(program: Node): ReadonlySet<string> {

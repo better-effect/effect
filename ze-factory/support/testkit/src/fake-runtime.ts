@@ -1,5 +1,5 @@
-import { op } from '@better-effect/kernel';
-import { ExecError } from '@better-effect/zf-model';
+import { op, panic } from '@better-effect/kernel';
+import { EVENT_VERSION, eventProblems, ExecError } from '@better-effect/zf-model';
 import type {
   Exec,
   ExecInput,
@@ -16,6 +16,8 @@ export interface FakeLog extends Log {
   readonly warnings: readonly string[];
   readonly events: readonly LogEvent[];
 }
+
+const FAKE_AT = '2026-12-18T10:00:00.000Z';
 
 export function fakeLog(): FakeLog {
   const said: string[] = [];
@@ -37,6 +39,8 @@ export function fakeLog(): FakeLog {
       warnings.push(line);
     },
     event: (event) => {
+      const problems = eventProblems({ at: FAKE_AT, v: EVENT_VERSION, ...event });
+      if (problems.length > 0) panic(new TypeError(problems.join('; ')));
       events.push(event);
     },
   };
@@ -44,12 +48,19 @@ export function fakeLog(): FakeLog {
 
 export interface FakeSignals extends SignalPort {
   send: (name: 'SIGINT' | 'SIGTERM') => void;
+  wake: () => void;
 }
 
 export function fakeSignals(): FakeSignals {
   let counts: Signals = { sigint: 0, sigterm: 0 };
   let waiting: (() => void)[] = [];
+  const wake = (): void => {
+    const woken = waiting;
+    waiting = [];
+    for (const resolve of woken) resolve();
+  };
   return {
+    wake,
     counts: () => counts,
     arrival: async () =>
       new Promise<void>((resolve) => {
@@ -60,9 +71,7 @@ export function fakeSignals(): FakeSignals {
         name === 'SIGINT'
           ? { ...counts, sigint: counts.sigint + 1 }
           : { ...counts, sigterm: counts.sigterm + 1 };
-      const woken = waiting;
-      waiting = [];
-      for (const resolve of woken) resolve();
+      wake();
     },
   };
 }

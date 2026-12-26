@@ -31,13 +31,17 @@ export {
   tokenOf,
 } from './airlocks/gh.ts';
 export type { GhOptions } from './airlocks/gh.ts';
+export { accessOf } from './gh-access.ts';
+export type { GhAccess, GhParts, GhSend, HeldRows } from './gh-access.ts';
+export { actingLogin, botsOf, NO_TRUSTED_LOGINS } from './acting-login.ts';
+export type { AuthorTrust } from './acting-login.ts';
 export {
   isTrustedAuthor,
-  NO_TRUSTED_LOGINS,
   TRUSTED_ASSOCIATIONS,
+  trustOfConfig,
   withOwnLogin,
 } from './author-trust.ts';
-export type { AuthorTrust } from './author-trust.ts';
+export { trustFromFile } from './trust-file.ts';
 export { COLOR_VARIABLES, GhRateLimitError, PickError } from './gh-support.ts';
 export type { GhFailure } from './gh-support.ts';
 export { CACHE_FOLDER_NAME, cacheFile, cacheFolder, fileStore } from './file-store.ts';
@@ -45,6 +49,10 @@ export { BOARD_MAX_AGE, LOCK_POLL, LOCK_STALE, LOCK_WAIT, openCache, statsLine }
 export type { Cache, CacheStats, Store, StoredValue } from './cache.ts';
 export {
   AUTHOR_STATES,
+  DECIDE_STATE,
+  mayDecide,
+  PICKED_BY_PREFIX,
+  topRefusal,
   byPickOrder,
   comparePicks,
   PICK_LIMIT,
@@ -54,7 +62,6 @@ export {
   candidates,
   claimRef,
   closesLineOf,
-  CODE_QUEUE_LIMIT,
   DEFAULT_LEASE_MS,
   DEFAULT_LIMIT,
   DEFAULT_PRIORITY,
@@ -65,16 +72,43 @@ export {
   OWN_HINT,
   STALE_HINT,
   UNMOVED_HINT,
-  PLAN_REVIEW_LIMIT,
   PRIORITY_ORDER,
   pullsByIssue,
   REVIEW_STATES,
   SKIPPED_KINDS,
   STAGE_ORDER,
+  baseState,
   URGENT_PRIORITIES,
+  WAIT_LABEL,
   WORK_STATES,
 } from './model.ts';
-export { vendorRulesFromFile } from './models-file.ts';
+export {
+  askerVendor,
+  askerWorkersOf,
+  countedPicks,
+  DECIDE_QUORUMS,
+  decideRefusal,
+  pickFieldsOf,
+  QUORUM_PICKS,
+  sameWorkerID,
+  topFamilyOf,
+} from './decide-rule.ts';
+export type {
+  CountedPick,
+  DecideQuestion,
+  DecideQuorum,
+  DecideRefusal,
+  DecideWorker,
+  PickFields,
+} from './decide-rule.ts';
+export {
+  modelsSetupOf,
+  sameVendorReviewersFromFile,
+  topModelsFromFile,
+  vendorRulesFromFile,
+} from './models-file.ts';
+export { heldLimitsFromFile, heldLimitsOfText } from './limits-file.ts';
+export type { ModelsSetup } from './models-file.ts';
 export {
   MODEL_FAMILIES,
   familyOf,
@@ -82,7 +116,14 @@ export {
   isFamilyName,
   sameModelOrFamily,
 } from './model-family.ts';
-export { VENDOR_LINE, vendorNamed, vendorOf, vendorRulesOf } from './vendors.ts';
+export {
+  VENDOR_LINE,
+  sameVendorReviewersOf,
+  topModelsOf,
+  vendorNamed,
+  vendorOf,
+  vendorRulesOf,
+} from './vendors.ts';
 export type { VendorRule } from './vendors.ts';
 export type {
   Blocker,
@@ -93,6 +134,8 @@ export type {
   HeldLimits,
   Issue,
   Pick,
+  PickTrace,
+  Progress,
   PullRequest,
   Sources,
   Worker,
@@ -110,7 +153,14 @@ export {
   USAGE,
 } from './pick.ts';
 export type { Options, Outcome } from './pick.ts';
-export { DEFAULT_REPOSITORY, loadBoard, trackerDetails, trackerSources } from './tracker.ts';
+export type { DetailsOptions } from './tracker.ts';
+export {
+  boardClaimsKey,
+  DEFAULT_REPOSITORY,
+  loadBoard,
+  trackerDetails,
+  trackerSources,
+} from './tracker.ts';
 
 export {
   GH_RATE_LIMIT_DELAY,

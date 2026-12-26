@@ -1,7 +1,9 @@
 import { timeout } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { NO_LIMIT } from '@better-effect/zf-model';
 import {
+  AGENT_ERROR,
   CHECK_LIMIT_MS,
   HALF_OPEN_CAUSES,
   boundedEvidence,
@@ -13,6 +15,7 @@ import {
   probeFailed,
   probeStarted,
   sameHold,
+  sessionErrored,
   startedHold,
   vendorScopeOf,
 } from '@better-effect/zf-model';
@@ -37,8 +40,10 @@ import { breakerHolds, countersCleared, failedRunsPassed } from './breakers.ts';
 import type { HoldStart } from './breakers.ts';
 import { escalationPending, heldMinutes, holdEvent } from './hold-report.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
+import { jobsOfPlan, poolPlanOf } from './pool-plan.ts';
 import { FATAL_CLASSES } from './stop-policy.ts';
 import type { ProbeResult } from './steps.ts';
+import { PROBE_ENDED, erroredSlots, providerWaiting, waitKindOf } from './vendor-faults.ts';
 import type { WatchMemory } from './watch.ts';
 
 const MINUTE_MS = 60_000;
@@ -182,6 +187,16 @@ function applyResult(
   });
 }
 
+function halfOpen(
+  held: SlotRecord,
+  cause: HoldRecord['cause'],
+  limit: number,
+): Pick<SlotRecord, 'failedInRow' | 'repeatedCause'> {
+  if (!PROBE_RESET.includes(cause)) return { failedInRow: held.failedInRow };
+  if (limit !== NO_LIMIT) return { failedInRow: limit - 1 };
+  return { failedInRow: held.failedInRow, repeatedCause: null };
+}
+
 function openSlot(context: LoopContext, record: HoldRecord): Op<void, StateError> {
   return op<{ errors: StateError }>('holds-open-slot')(async (task) => {
     if (!record.scope.startsWith('slot:')) return;
@@ -191,7 +206,7 @@ function openSlot(context: LoopContext, record: HoldRecord): Op<void, StateError
     await task.use(
       patchSlot(context.cell, slot, (held) => ({
         ...held,
-        failedInRow: PROBE_RESET.includes(record.cause) ? limit - 1 : held.failedInRow,
+        ...halfOpen(held, record.cause, limit),
         session:
           held.session.state === 'needs-person'
             ? { ...held.session, state: 'cleared' }
@@ -226,7 +241,7 @@ function probeOne(
   return op<{ errors: StateError }>('holds-probe-one')(async (task) => {
     if (
       record.cause === 'provider-limited' &&
-      vendorWaiting(context, memory, vendorOfScope(record.scope))
+      providerWaiting({ state: context.cell.get(), watch: memory.watch, scope: record.scope })
     ) {
       await task.use(
         applyResult(context, record, { kind: 'later', notBefore: now + LATER_MS }, now),
@@ -260,7 +275,7 @@ function scopeBusy(state: DirectorState, record: HoldRecord): boolean {
     if (slot.role !== 'worker' || slot.run === null) return false;
     return (
       record.scope === 'runner' ||
-      record.scope === vendorScopeOf(slot.vendor) ||
+      (record.scope === vendorScopeOf(slot.vendor) && !sessionErrored(slot.run)) ||
       record.scope === `slot:${slot.slot}`
     );
   });
@@ -368,6 +383,7 @@ export interface EndFacts {
   readonly slot: string;
   readonly vendor: string;
   readonly class: RunEndClass;
+  readonly cause?: string | undefined;
 }
 
 function failsProbe(cause: HoldCause, kind: RunEndClass): boolean {
@@ -393,11 +409,12 @@ export function settleHalfOpen(
   for (const record of holds) {
     const open = record.probing && HALF_OPEN_CAUSES.includes(record.cause);
     if (!open || !inScope(record, end) || end.class === 'person') continue;
+    if (end.cause === AGENT_ERROR) continue;
     if (end.class === 'none') {
       next = holdLifted(next, keyOf(record));
     } else if (failsProbe(record.cause, end.class)) {
       const policy = holdPolicyOf(breakers, record.scope, record.cause);
-      const evidence = `the probe run ended as ${end.class}`;
+      const evidence = `${PROBE_ENDED}${end.class}`;
       next = probeFailed(next, { ...keyOf(record), evidence, now, policy });
     }
   }
@@ -514,9 +531,9 @@ function coreProbe(context: LoopContext, memory: LoopMemory): Op<ProbeResult, St
     const ensured = await task.use(
       settle(
         context.steps.ensureSlots({
-          answer: plan.answer,
+          answer: poolPlanOf(plan).answer,
           coreId: memory.coreID,
-          jobs: plan.flags.jobs,
+          jobs: jobsOfPlan(plan),
         }),
       ),
     );
@@ -698,14 +715,48 @@ export function dueNowFor(
   );
 }
 
-function vendorOfScope(scope: string): string {
-  return scope.slice('vendor:'.length);
+function vendorFaulty(
+  context: LoopContext,
+  memory: LoopMemory,
+  scope: HoldScope,
+  now: number,
+): boolean {
+  const facts = { state: context.cell.get(), watch: memory.watch, scope };
+  const { vendorAgentErrorSlots } = context.plan.config.breakers;
+  return (
+    providerWaiting(facts) ||
+    erroredNow(context, memory, scope, now).length >= vendorAgentErrorSlots
+  );
 }
 
-function vendorWaiting(context: LoopContext, memory: LoopMemory, vendor: string): boolean {
-  return context.cell.get().slots.some((slot) => {
-    if (slot.vendor !== vendor || slot.run === null) return false;
-    return memory.watch.get(slot.run.runId)?.providerSince !== undefined;
+function erroredNow(
+  context: LoopContext,
+  memory: LoopMemory,
+  scope: HoldScope,
+  now: number,
+): readonly string[] {
+  return erroredSlots(
+    { state: context.cell.get(), watch: memory.watch, scope },
+    {
+      now,
+      windowMs: context.plan.config.breakers.vendorAgentErrorWindowMinutes * MINUTE_MS,
+      goodAt: memory.vendorGoodAt.get(scope),
+    },
+  );
+}
+
+function sessionErrorStep(
+  context: LoopContext,
+  memory: LoopMemory,
+  scope: HoldScope,
+  now: number,
+): Op<void, StateError> {
+  return op<{ errors: StateError }>('holds-session-error')(async (task) => {
+    const { vendorAgentErrorSlots, vendorAgentErrorWindowMinutes } = context.plan.config.breakers;
+    const slots = erroredNow(context, memory, scope, now);
+    if (slots.length < vendorAgentErrorSlots) return;
+    const evidence = `${AGENT_ERROR} on ${String(slots.length)} slots in ${String(vendorAgentErrorWindowMinutes)} minutes`;
+    await task.use(startHolds(context, [{ scope, cause: 'provider-limited', evidence }], now));
   });
 }
 
@@ -719,30 +770,53 @@ export function providerStep(
   },
 ): Op<void, StateError> {
   return op<{ errors: StateError }>('holds-provider')(async (task) => {
-    const { slot, before, after } = input;
-    const was = before?.providerSince !== undefined;
-    const is = after.providerSince !== undefined;
-    const scope: HoldScope = vendorScopeOf(slot.vendor);
+    const was = waitKindOf(input.before);
+    const is = waitKindOf(input.after);
+    if (was === is) return;
+    const scope = vendorScopeOf(input.slot.vendor);
     const now = context.deps.clock.now();
-    if (!was && is) {
-      const evidence = after.providerSaid ?? 'provider-wait';
+    if (is === 'provider') {
+      const evidence = input.after.providerSaid ?? 'provider-wait';
       await task.use(startHolds(context, [{ scope, cause: 'provider-limited', evidence }], now));
       return;
     }
-    if (was && !is && !vendorWaiting(context, memory, slot.vendor)) {
-      await task.use(liftVendor(context, scope, now));
+    if (is === 'session') {
+      await task.use(sessionErrorStep(context, memory, scope, now));
+      return;
     }
+    if (!vendorFaulty(context, memory, scope, now)) await task.use(liftVendor(context, scope, now));
   });
 }
 
-function liftVendor(context: LoopContext, scope: HoldScope, now: number): Op<void, StateError> {
+export function vendorAnswered(
+  context: LoopContext,
+  memory: LoopMemory,
+  slot: SlotRecord,
+): Op<void, StateError> {
+  return op<{ errors: StateError }>('holds-vendor-answered')(async (task) => {
+    const scope = vendorScopeOf(slot.vendor);
+    const now = context.deps.clock.now();
+    memory.vendorGoodAt.set(scope, now);
+    await task.use(liftVendor(context, scope, now, { goodTurnOf: slot.slot }));
+  });
+}
+
+function liftVendor(
+  context: LoopContext,
+  scope: HoldScope,
+  now: number,
+  extra: Readonly<Record<string, string>> = {},
+): Op<void, StateError> {
   return op<{ errors: StateError }>('holds-lift-vendor')(async (task) => {
     const open = holdsOf(context.cell.get()).find(
       (record) => record.scope === scope && record.cause === 'provider-limited',
     );
     if (open === undefined) return;
     await task.use(updateHolds(context.cell, (holds) => holdLifted(holds, keyOf(open))));
-    holdEvent(context.deps.log, 'hold-lifted', open, { minutes: heldMinutes(open, now) });
+    holdEvent(context.deps.log, 'hold-lifted', open, {
+      minutes: heldMinutes(open, now),
+      ...extra,
+    });
   });
 }
 

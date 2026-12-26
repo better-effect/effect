@@ -1,15 +1,18 @@
 import type { Op } from '@better-effect/kernel';
-import type { Board, Details, Pick, Worker } from '@better-effect/tools-pick';
-import { checkLine, workStateOf } from './candidate-check.ts';
+import type { Board, Details, Pick } from '@better-effect/tools-pick';
+import { NO_CHECKS_WHY, checkLine, workStateOf } from './candidate-check.ts';
 import type { Deferral, LineCheck } from './candidate-check.ts';
-import { cheapSkip, holdOf } from './candidate-order.ts';
+import { cheapSkip, holdOf, samePullSkip, windowOf } from './candidate-order.ts';
 import type { Wip } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
-import { prefetchSnapshots } from './candidate-prefetch.ts';
+import { lineWithPull } from './candidate-pull.ts';
+import type { PullFound } from './candidate-pull.ts';
+import { PREFETCH_LIMIT, prefetchSnapshots } from './candidate-prefetch.ts';
 import type { Prefetched } from './candidate-prefetch.ts';
 import type { SnapshotRead } from './candidate-snapshot.ts';
 import { clearReleasedRef, claimItem, continuePaused, takeOverExpired } from './claim.ts';
 import type { ClaimInput, ClaimResult } from './claim.ts';
+import type { ClaimLimit } from './claim-io.ts';
 import { skipOf } from '@better-effect/zf-model';
 import {
   CLEAR_REF_CODE,
@@ -17,12 +20,14 @@ import {
   TAKE_OVER_CODE,
   heldEvent,
   skipped,
+  skippedQuiet,
+  skippedStop,
   unknownState,
 } from './candidate-skip.ts';
+import { flowWalk, startsPr } from './flow-cap.ts';
+import type { FlowState } from './flow-cap.ts';
 import { escalationSkip } from './escalation.ts';
-import type { Independence, SlotRecord, StateError, VendorPolicy } from '@better-effect/zf-model';
-import type { SlotWorker } from '@better-effect/zf-eligibility';
-import { limitOf } from '@better-effect/zf-process-rules';
+import type { Independence, Skip, SlotRecord, StateError } from '@better-effect/zf-model';
 import type { ClaimMarker } from '@better-effect/zf-process-rules';
 import { pausedAnswer } from './paused-eligibility.ts';
 import { markFinishing } from './recover.ts';
@@ -30,14 +35,17 @@ import type { Claimed, ClaimTick } from './claim-types.ts';
 import { startRefusedOf } from './candidate-gate-start.ts';
 import { op } from '@better-effect/kernel';
 import { checkLimitsOf } from './candidate-limits.ts';
-import { statesOf } from './pick-states.ts';
-import type { TickReads } from './tick-reads.ts';
+import { slotWorkerOf } from './candidate-worker.ts';
+import { knownQueued, queuedSkipOf } from './candidate-queued.ts';
+import { knownRefusal, noteUnclear, rememberRefusal } from './candidate-refusals.ts';
+import type { ReadBudget, TickReads } from './tick-reads.ts';
 
 export interface Shared {
   readonly now: number;
   readonly board: Board;
   readonly details: Details;
   readonly wip: Wip;
+  readonly flow: FlowState;
   readonly reserved: Set<number>;
   readonly reads: TickReads;
   readonly keepGoing?: () => boolean;
@@ -46,34 +54,17 @@ export interface Shared {
 
 export type SlotWalk =
   | { readonly kind: 'claimed'; readonly claimed: Claimed }
-  | { readonly kind: 'none' }
+  | { readonly kind: 'none'; readonly capped?: true }
   | { readonly kind: 'stop' }
   | { readonly kind: 'cut' }
   | { readonly kind: 'fatal'; readonly fatal: NonNullable<ClaimTick['fatal']> }
-  | { readonly kind: 'outage'; readonly failure: 'outage' | 'rate-limited' };
+  | {
+      readonly kind: 'outage';
+      readonly failure: 'outage' | 'rate-limited';
+      readonly waitMs?: number;
+    };
 
 type LineWalk = SlotWalk | { readonly kind: 'next' };
-
-export function workerOf(
-  slot: SlotRecord,
-  policy?: VendorPolicy,
-  noDecision?: readonly string[],
-  allowed?: readonly string[],
-): Worker {
-  const own = statesOf(slot.model, noDecision);
-  return {
-    id: slot.agentId,
-    model: slot.model,
-    vendor: policy?.vendorOf(slot.model) ?? slot.vendor,
-    states: allowed === undefined ? own : own.filter((state) => allowed.includes(state)),
-    sameVendorAllowed: policy?.unknownAuthorsAllowed === true,
-    vendorRules: policy?.vendors ?? [],
-  };
-}
-
-function slotWorkerOf(slot: SlotRecord): SlotWorker {
-  return { agentId: slot.agentId, model: slot.model, vendor: slot.vendor };
-}
 
 function claimInputOf(
   slot: SlotRecord,
@@ -101,6 +92,17 @@ function claimInputOf(
   };
 }
 
+function refusedWalk(
+  ports: CandidatePorts,
+  next: LineWalk,
+  limited: ClaimLimit | undefined,
+): LineWalk {
+  if (ports.stopOnLimit !== true || limited === undefined) return next;
+  const { waitMs } = limited;
+  const waits = waitMs === undefined ? {} : { waitMs };
+  return { kind: 'outage', failure: 'rate-limited', ...waits };
+}
+
 function afterClaim(
   ports: CandidatePorts,
   slot: SlotRecord,
@@ -113,7 +115,7 @@ function afterClaim(
         ports.memory.deferrals.delete(line.number);
         return { kind: 'claimed', claimed: result.claimed };
       case 'rejected':
-        return skipped(ports, slot, line, result);
+        return refusedWalk(ports, skipped(ports, slot, line, result), result.limited);
       case 'pending':
         return { kind: 'stop' };
       case 'own-untrusted':
@@ -150,6 +152,8 @@ function passed(
     if (claimInput === undefined) return skipped(ports, slot, line, unknownState());
     const refused = await ctx.use(startRefusedOf(ports, { slot, line, state: claimInput.state }));
     if (refused !== undefined) return refused;
+    const queued = await ctx.use(queuedSkipOf(ports, input));
+    if (queued !== undefined) return skipped(ports, slot, line, queued);
     if (check.ref === 'expired' && check.expired !== undefined) {
       const taken = await ctx.use(
         takeOverExpired(ports, { ...claimInput, expired: check.expired }),
@@ -243,7 +247,12 @@ function decided(
       }
       case 'escalate': {
         const skip = await ctx.use(
-          escalationSkip(ports, { slot: slot.slot, issue: line.number, check }),
+          escalationSkip(ports, {
+            slot: slot.slot,
+            issue: line.number,
+            check,
+            owed: ports.memory.owedNotes,
+          }),
         );
         return skipped(ports, slot, line, skip);
       }
@@ -270,6 +279,31 @@ function forgetAfterCheck(
   if (refused) shared.reserved.delete(line.number);
 }
 
+function rememberLasting(
+  ports: CandidatePorts,
+  asked: Parameters<typeof rememberRefusal>[1],
+): void {
+  const { check } = asked;
+  if (check.kind === 'skip' && check.why === NO_CHECKS_WHY) return;
+  rememberRefusal(ports.memory, asked);
+}
+
+export function quickSkip(
+  ports: CandidatePorts,
+  shared: Shared,
+  slot: SlotRecord,
+  line: Pick,
+): Skip | undefined {
+  const window = windowOf(ports.limits, shared.now);
+  const state = ports.state.get();
+  return (
+    cheapSkip(line, slot, state, shared.reserved, window) ??
+    (ports.seats === undefined ? undefined : samePullSkip(line, state)) ??
+    knownQueued(ports.memory, { board: shared.board, line, now: shared.now }) ??
+    knownRefusal(ports.memory, { board: shared.board, line, worker: slot.agentId, now: shared.now })
+  );
+}
+
 function unreadWalk(
   ports: CandidatePorts,
   input: {
@@ -293,6 +327,17 @@ function unreadWalk(
   );
 }
 
+function readAhead(
+  prefetched: Prefetched,
+  sought: Extract<PullFound, { kind: 'line' }>,
+): ReturnType<Prefetched['get']> {
+  return sought.found ? undefined : prefetched.get(sought.line.number);
+}
+
+function blockingOf(shared: Shared, line: Pick): number {
+  return shared.board.issues.find((issue) => issue.number === line.number)?.blocking ?? 0;
+}
+
 function tryLine(
   ports: CandidatePorts,
   shared: Shared,
@@ -304,16 +349,19 @@ function tryLine(
   },
 ): Op<LineWalk, StateError> {
   return op<{ errors: StateError }>('candidate-try-line')(async (ctx) => {
-    const { slot, line } = input;
+    const { slot } = input;
     if (shared.keepGoing?.() === false) return { kind: 'cut' };
     if (ports.memory.own.untrusted) return { kind: 'stop' };
-    shared.reserved.add(line.number);
+    shared.reserved.add(input.line.number);
+    const sought = await ctx.use(lineWithPull(ports, input.line));
+    if (sought.kind === 'failed')
+      return unreadWalk(ports, { slot, line: input.line, read: sought });
+    const { line } = sought;
     const read =
-      input.prefetched.get(line.number) ??
+      readAhead(input.prefetched, sought) ??
       (await ctx.use(shared.reads.snapshot(ports, { issue: line.number, pull: line.pull })));
     if (read.kind === 'failed') return unreadWalk(ports, { slot, line, read });
-    const blocking =
-      shared.board.issues.find((issue) => issue.number === line.number)?.blocking ?? 0;
+    const blocking = blockingOf(shared, line);
     const deferral = ports.memory.deferrals.get(line.number);
     const check = await ctx.use(
       checkLine(ports, {
@@ -327,33 +375,49 @@ function tryLine(
         now: shared.now,
         leaseMs: ports.leaseMs,
         repository: ports.state.get().repository,
+        isGraceOver: shared.details.checksDone,
         ...checkLimitsOf(ports, slot),
       }),
     );
     forgetAfterCheck(ports, shared, { line, deferral, check });
-    return ctx.use(decided(ports, { ...input, check, snapshot: read.snapshot, now: shared.now }));
+    if (check.kind === 'unknown') noteUnclear(ports, line, check);
+    rememberLasting(ports, {
+      board: shared.board,
+      line,
+      worker: slot.agentId,
+      now: shared.now,
+      check,
+    });
+    return ctx.use(
+      decided(ports, { ...input, line, check, snapshot: read.snapshot, now: shared.now }),
+    );
   });
 }
 
-function readable(
-  ports: CandidatePorts,
-  shared: Shared,
-  input: { readonly slot: SlotRecord; readonly lines: readonly Pick[] },
-): readonly Pick[] {
+interface Walk {
+  readonly slot: SlotRecord;
+  readonly lines: readonly Pick[];
+  readonly runID: string;
+  readonly budget: ReadBudget;
+}
+
+function readable(ports: CandidatePorts, shared: Shared, input: Walk): readonly Pick[] {
   if (ports.memory.own.untrusted) return [];
-  const window = { now: shared.now, ms: ports.limits.itemFailureWindow };
-  const state = ports.state.get();
-  return input.lines.filter(
+  const wanted = input.lines.filter(
     (line) =>
-      cheapSkip(line, input.slot, state, shared.reserved, window) === undefined &&
+      quickSkip(ports, shared, input.slot, line) === undefined &&
+      flowWalk(line, shared.flow).kind === 'free' &&
       holdOf(line, shared.board, shared.wip).kind === 'free',
   );
+  return wanted
+    .slice(0, PREFETCH_LIMIT)
+    .filter((line) => input.budget({ issue: line.number, pull: line.pull }));
 }
 
 export function walkLines(
   ports: CandidatePorts,
   shared: Shared,
-  input: { readonly slot: SlotRecord; readonly lines: readonly Pick[]; readonly runID: string },
+  input: Walk,
 ): Op<SlotWalk, StateError> {
   return op<{ errors: StateError }>('candidate-walk-lines')(async (ctx) => {
     const { slot, runID } = input;
@@ -361,20 +425,33 @@ export function walkLines(
     const prefetched = await ctx.use(
       prefetchSnapshots(ports, readable(ports, shared, input), undefined, shared.reads),
     );
+    const attempt = async (line: Pick): Promise<LineWalk> => {
+      const fresh = startsPr(line) && !shared.flow.started.has(line.number);
+      if (fresh) shared.flow.started.add(line.number);
+      const walked = await ctx.use(tryLine(ports, shared, { slot, line, runID, prefetched }));
+      if (fresh && walked.kind !== 'claimed') shared.flow.started.delete(line.number);
+      return walked;
+    };
     const visit = async (line: Pick, held: boolean): Promise<LineWalk> => {
-      const cheap = cheapSkip(line, slot, ports.state.get(), shared.reserved, {
-        now: shared.now,
-        ms: ports.limits.itemFailureWindow,
-      });
-      if (cheap !== undefined) return skipped(ports, slot, line, cheap);
+      const quick = quickSkip(ports, shared, slot, line);
+      if (quick !== undefined) return skippedQuiet(ports, slot, line, quick);
+      const flow = flowWalk(line, shared.flow);
+      if (flow.kind === 'stop')
+        return skippedStop(ports, shared.flow.told, { slot, line, skip: flow.skip });
+      if (flow.kind === 'later' && !held) {
+        heldLines.push(line);
+        return { kind: 'next' };
+      }
       const hold = held ? ({ kind: 'free' } as const) : holdOf(line, shared.board, shared.wip);
       if (hold.kind !== 'free') {
         heldEvent(ports, slot, line, hold);
         heldLines.push(line);
         return { kind: 'next' };
       }
-      shared.reserved.add(line.number);
-      return ctx.use(tryLine(ports, shared, { slot, line, runID, prefetched }));
+      const read = { issue: line.number, pull: line.pull };
+      if (!prefetched.has(line.number) && !input.budget(read))
+        return { kind: 'none', capped: true };
+      return attempt(line);
     };
     for (const line of input.lines) {
       const walked = await visit(line, false);
@@ -386,8 +463,4 @@ export function walkLines(
     }
     return { kind: 'none' };
   });
-}
-
-export function wipOf(text: string): Wip {
-  return { 'wip-plan': limitOf(text, 'wip-plan'), 'wip-code': limitOf(text, 'wip-code') };
 }

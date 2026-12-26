@@ -65,12 +65,15 @@ const BORDER_OPTIONS = {
   airlockDirs: ['tools/scripts/airlocks'],
 };
 const AIRLOCK_MODULES: readonly string[] = [
-  'packages/core/src/airlock',
   'packages/kernel/src/airlock',
   'packages/kernel/src/airlock-sync',
   'packages/core/src/index',
 ];
-const UNWRAP_MODULES: readonly string[] = ['packages/core/src/result', 'packages/core/src/index'];
+const UNWRAP_MODULES: readonly string[] = [
+  'packages/kernel/src/result',
+  'packages/kernel/src/index',
+  'packages/core/src/index',
+];
 const SCOPED_OPTIONS = { depth: 2 };
 const SCOPED_ROW: RepoRow = {
   id: SCOPED_RULE,
@@ -333,12 +336,12 @@ describe('[changed-lint-rules] the full rule set', () => {
     }
   });
 
-  it('[CLR-10] changedBlocks gives the eslint blocks of the changed gate with no extra rows', async () => {
+  it('[CLR-10] [regression] changedBlocks gives the eslint blocks of the changed gate with no extra rows', async () => {
     const names = namedIn(await changedBlocks([]));
-    const wanted = [MODULE_STATE, EXPORT_ALL];
-    expect(wanted.filter((name) => !names.includes(name))).toStrictEqual([]);
+    expect([MODULE_STATE, EXPORT_ALL].filter((name) => !names.includes(name))).toStrictEqual([]);
     expect(names.filter((name) => name.startsWith('typescript/'))).toStrictEqual([]);
     expect(names.filter((name) => ROOT_ONLY.includes(name))).toStrictEqual([]);
+    expect(names).not.toContain(STRICT_BOOLEAN);
   });
 
   it('[CLR-11] an extra row keeps its changed settings in order and drops its root setting', async () => {
@@ -375,23 +378,23 @@ describe('[changed-lint-rules] the full rule set', () => {
     ]);
   });
 
-  it('[SB-5] strict-boolean-expressions is a root error with its options on source and test files', async () => {
-    const blocks = rootBlocks([STRICT_BOOLEAN]);
-    const sources: ChangedSources = { ...SOURCES, blocks };
+  it('[SB-5] [regression] strict-boolean-expressions is a root error with its options on source and test files', async () => {
+    const sources: ChangedSources = { ...SOURCES, blocks: rootBlocks([STRICT_BOOLEAN]) };
+    const blocks = [...sources.blocks, ...(await realBlocks([], [STRICT_BOOLEAN]))];
+    expect(namedIn(blocks)).toStrictEqual([STRICT_BOOLEAN]);
     for (const file of [CORE_FILE, TOOL_FILE, SPEC_FILE, TOOL_SPEC_FILE]) {
       const entry = (await rulesAt(file, sources))[STRICT_BOOLEAN];
-      expect(severity(entry)).toBe(ERROR);
-      expect(options(entry)).toStrictEqual([STRICT_BOOLEAN_OPTIONS]);
+      expect(entry).toStrictEqual([ERROR, STRICT_BOOLEAN_OPTIONS]);
     }
   });
 
-  it('[CLR-13] strict-boolean-expressions is a root error with options on tool source and test files', async () => {
-    const blocks = rootBlocks([STRICT_BOOLEAN]);
-    const sources: ChangedSources = { ...SOURCES, blocks };
+  it('[CLR-13] [regression] strict-boolean-expressions is a root error with options on tool source and test files', async () => {
+    const sources: ChangedSources = { ...SOURCES, blocks: rootBlocks([STRICT_BOOLEAN]) };
+    const blocks = [...sources.blocks, ...(await realBlocks([], [STRICT_BOOLEAN]))];
+    expect(namedIn(blocks)).toStrictEqual([STRICT_BOOLEAN]);
     for (const file of [TOOL_PACKAGE_FILE, TOOL_FILE, TOOL_PACKAGE_SPEC_FILE, TOOL_SPEC_FILE]) {
       const entry = (await rulesAt(file, sources))[STRICT_BOOLEAN];
-      expect(severity(entry)).toBe(ERROR);
-      expect(options(entry)).toStrictEqual([STRICT_BOOLEAN_OPTIONS]);
+      expect(entry).toStrictEqual([ERROR, STRICT_BOOLEAN_OPTIONS]);
     }
   });
 });

@@ -98,6 +98,12 @@ const openCase: Check = async (kit) => {
     : 'the listed address is not the placed one';
 };
 
+function listedShell({ foreground = [] }: HostTerminal): string | undefined {
+  return foreground.every(isShellName)
+    ? undefined
+    : `a new terminal is listed with no shell: ${JSON.stringify(foreground)}`;
+}
+
 const reuseCase: Check = async (kit) => {
   const { host } = kit.world();
   const first = await settled(host.open(OPEN));
@@ -111,7 +117,7 @@ const reuseCase: Check = async (kit) => {
   }
   const agent = await settled(host.agent(OPEN.name));
   if (!agent.ok) return said(agent, 'agent');
-  return agent.value === undefined ? undefined : 'a new shell terminal reports an agent';
+  return agent.value === undefined ? listedShell(row) : 'a new shell terminal reports an agent';
 };
 
 const labelCase: Check = async (kit) => {

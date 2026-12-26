@@ -1,6 +1,6 @@
 # Runner: telemetry, trace note and usage
 
-Package: `ze-factory/domain/director`. It does the trace note, the usage of a run and the telemetry self-check, as steps of the finish of a run. `ze-factory/adapters/telemetry` holds the OTel report and the usage reader of the runner. The OTel setup lives in `ze-factory/adapters/otel-setup` (`@better-effect/zf-otel-setup`).
+Package: `ze-factory/domain/director`. It does the trace note, the usage of a run and the telemetry self-check, as steps of the finish of a run. `ze-factory/adapters/telemetry` holds the OTel report and the usage reader of the runner. The OTel setup lives in `ze-factory/adapters/otel-setup` (`@better-effect/zf-otel-setup`). Its collector sends the traces of the service `zf-director` to their own file with no filter, and to the local viewer when `pnpm setup-otel --viewer` installed it. A viewer that is down gives `SKIP` in the telemetry check, so it never stops a start.
 
 ## The trace note: one note for each run
 
@@ -9,7 +9,7 @@ Package: `ze-factory/domain/director`. It does the trace note, the usage of a ru
 - The first line also holds the times of the run and the class of a failure. `ai-sdlc/common-knowledge/tracker/markers.md` names the fields.
 - The class of a failure comes from the cause (`traceClassOf` in `ze-factory/contracts/model/src/trace-class.ts`). A cause that a word of the runner names gets the class of that word. A cause that the model wrote in its own result, on a run with the outcome `failed` or `blocked`, gets the class `model-reported`. The runner marks such a cause when it reads the result (`modelCause` of the ending in `ze-factory/domain/director/src/finish-act.ts`). A model cause that names a failure class of `ai-sdlc/common-knowledge/failures/failure-classes.md` on a `failed` or `blocked` run keeps that class. The model text never matches a word or a prefix of the runner.
 - The class `unrecognized` is kept for what `ai-sdlc/common-knowledge/failures/failure-classes.md` defines: a failed read that no class names. A failed run whose cause the runner did not write and that has no cause text also gets `unrecognized`.
-- The closed list of classes: the failure classes of `ai-sdlc/common-knowledge/failures/failure-classes.md`, then `ownership-lost`, `setup-named`, `gate-refused`, `model-result-invalid`, `harness-exited`, `session-stuck`, `runner-fault`, `lease-expired`, `model-reported`, `stopped-by-person`, `cap-stop`, `needs-person` and `none`. The class `cap-stop` is for a run that the bound of the drain after a cap cut (`ze-factory/docs/runner/sessions.md`).
+- The closed list of classes: the failure classes of `ai-sdlc/common-knowledge/failures/failure-classes.md`, then `ownership-lost`, `setup-named`, `gate-refused`, `model-result-invalid`, `harness-exited`, `session-stuck`, `runner-fault`, `lease-expired`, `model-reported`, `stopped-by-person`, `cap-stop`, `runner-stop`, `needs-person` and `none`. The class `cap-stop` is for a run that the bound of the drain after a cap cut (`ze-factory/docs/runner/sessions.md`). The class `runner-stop` is for a run that the runner stopped for its own update, a breaker or its own error.
 
 ## The self-check
 
@@ -19,6 +19,7 @@ Package: `ze-factory/domain/director`. It does the trace note, the usage of a ru
 
 - The runner reads the usage of a run once, when it posts the trace. It reads no usage when the run sent no prompt: the trace then holds 0 and `usage=no-session`.
 - The cost is computed for each request from `ze-factory/support/pricing/prices.json`, with the long-context rates for a request over the threshold. A cost that the harness reports is not used.
+- A run that is started with a family name (`haiku`) is `unpriced` when one request of that family has no price row. Claude Code sends a quota check with `claude-haiku-4-5` in each session, so the table holds that model too.
 - Grok reports one usage record for a turn. The record sums every request of the turn, and it names how many (`modelCalls`). The runner cannot see the prompt size of each request. For the long-context rule it uses the average prompt of the turn: the input and cached tokens divided by the count of requests. The rates it picks apply to all counts of the turn. A turn whose requests are partly over the limit is priced too low or too high by this rule. A record with no count, or with a count under 2, counts as one request. The other harnesses report each request apart.
 - Claude reports its cache writes apart from the fresh input. The runner prices a cache write at the 5-minute cache-write rate of the row (`cacheWrite`). A row with no `cacheWrite` prices it as fresh input. A cache write of 1 hour costs more, so the runner under-prices it.
 - `tokens-in` holds the fresh input and the cache writes. The cache writes are part of the input count of the harness.

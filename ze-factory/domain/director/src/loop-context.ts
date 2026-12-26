@@ -16,28 +16,36 @@ import type {
   ExitCode,
   EndReason,
   HarnessID,
+  HoldScope,
   HostInfo,
+  JobName,
   Knowledge,
   Limits,
   StartPlan,
   SerialLock,
   GhBudgetConfig,
   FollowUp,
+  OpMeter,
 } from '@better-effect/zf-model';
 import type {
   AttemptLedger,
+  CallTimes,
   DirectorFiles,
   Exec,
   GitPort,
+  HeavyJobs,
   HeavyLanes,
   LaneGroup,
   Log,
+  LoopProbe,
   SignalPort,
   TrackerPort,
+  Tracing,
   TelemetryCache,
   TelemetryLayout,
   TelemetryReader,
   GhTally,
+  WatchFile,
 } from '@better-effect/zf-ports';
 import type { HeavyQueue } from '@better-effect/zf-heavy-queue';
 import type { BaseStand } from '@better-effect/zf-worktrees';
@@ -48,9 +56,18 @@ import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { StateCell } from '@better-effect/zf-state';
 import type { WatchMemory } from './watch.ts';
 import { newAheadMemory } from './ahead-state.ts';
+import { newReadyMemory } from './ready-state.ts';
+import type { ReadyMemory } from './ready-state.ts';
+import { newWake } from './wake.ts';
+import type { Wake } from './wake.ts';
+import type { ResultWatch } from './loop-results.ts';
 import { newGhNote } from './gh-note.ts';
 import type { GhNoteMemory } from './gh-note.ts';
+import { newReloadMemory } from './reload-types.ts';
+import type { ReloadedRules, ReloadMemory, ReloadPort } from './reload-types.ts';
 import type { AheadMemory } from './ahead-state.ts';
+import { newPoolMemory } from './pool-state.ts';
+import type { PoolMemory } from './pool-state.ts';
 
 export interface ToolEntries {
   readonly otel: string;
@@ -76,6 +93,7 @@ export interface WiringContext {
   readonly deps: Omit<LoopDeps, 'steps'>;
   readonly core: SessionHost;
   readonly tracker: TrackerPort;
+  readonly urgent?: TrackerPort;
   readonly git: GitPort;
   readonly cell: StateCell;
   readonly knowledge: Knowledge;
@@ -90,6 +108,7 @@ export interface LoopDeps {
   readonly exec: Exec;
   readonly files: DirectorFiles;
   readonly signals: SignalPort;
+  readonly watchFile?: WatchFile;
   readonly log: Log;
   readonly host: HostInfo;
   readonly env: Environment;
@@ -104,15 +123,25 @@ export interface LoopDeps {
   readonly git: (mainClone: string, repository: string, extras?: GitExtras) => GitPort;
   readonly tools: ToolEntries;
   readonly cell?: StateCell;
-  readonly board: (repository: string, trustedLogins: readonly string[]) => BoardSource;
+  readonly board: (
+    repository: string,
+    trustedLogins: readonly string[],
+    tracker?: Pick<TrackerPort, 'ghRead' | 'heldItems'>,
+  ) => BoardSource;
   readonly attempts: AttemptLedgerOf;
   readonly lanes: (width: number, group: LaneGroup) => HeavyLanes;
+  readonly jobs?: HeavyJobs;
   readonly telemetry: TelemetryReaderOf;
   readonly token: () => Op<string, TrackerError>;
   readonly programFound?: (program: string) => Op<boolean>;
   readonly ghCalls?: () => number;
   readonly ghTally?: () => GhTally;
   readonly dailyChecks?: () => Op<DailyReport>;
+  readonly reload?: ReloadPort;
+  readonly probe?: LoopProbe;
+  readonly calls?: CallTimes;
+  readonly children?: () => number;
+  readonly tracing?: Tracing;
 }
 
 export interface DailyReport {
@@ -126,6 +155,7 @@ export interface DirectorEnd {
   readonly exit: ExitCode;
   readonly reason: EndReason;
   readonly lines: readonly string[];
+  readonly moveTo?: string;
 }
 
 export interface PendingChange {
@@ -144,27 +174,64 @@ export interface StartBeatMemory {
   task: Task<void, never> | undefined;
 }
 
+export interface SelfUpdateMemory {
+  dueAt: number | undefined;
+  firstAt: number | undefined;
+  lookedAt: string | undefined;
+  refused: string | undefined;
+  moveTo: string | undefined;
+}
+
+export interface ClaimFirstMemory {
+  on: boolean;
+  walked: boolean;
+  left: (() => Op<void>) | undefined;
+}
+
+export interface TickNote {
+  at: number | undefined;
+  ms: number;
+  lagMs: number;
+}
+
 export interface LoopMemory {
+  readonly claimFirst: ClaimFirstMemory;
+  readonly wake: Wake;
+  readonly slotWakes: Set<string>;
+  readonly resultWatches: Map<string, ResultWatch>;
+  onResult: (slot: string) => void;
+  afterTask: (key: string, hadRun: boolean) => void;
+  freedInClaim: boolean;
+  claimSoon: () => void;
   tasks: Map<string, Task<void, never>>;
   start: (key: string, step: Op<void, StateError>) => void;
   spawn: <A>(work: Op<A>) => Task<A, never>;
+  readonly meters: Map<string, OpMeter>;
   beats: Map<string, BeatHandle>;
   ended: Map<string, BeatEnd>;
   watch: Map<string, WatchMemory>;
+  readonly vendorGoodAt: Map<HoldScope, number>;
+  readonly heldRuns: Set<string>;
   finishing: Set<string>;
   usageUnknown: Set<string>;
+  unmarkedEnds: Set<string>;
   endTranscript: Map<string, string>;
   follows: Map<string, FollowUp>;
+  begun: Map<string, { readonly followUp: FollowUp; readonly turn: number | undefined }>;
   defects: Map<string, number>;
   defected: Map<string, string>;
   readonly candidates: CandidateMemory;
   readonly ahead: AheadMemory;
+  readonly pool: PoolMemory;
+  readonly ready: ReadyMemory;
   readonly startBeat: StartBeatMemory;
   ledger: RunSummary[];
   tick: number;
+  readonly tickNote: TickNote;
   signal: StopSignal;
   capDrainSince: number | undefined;
   selfDrainSince: number | undefined;
+  stopAskedAt?: number;
   fatal: string | undefined;
   fault: string | undefined;
   lastTry: Map<string, number>;
@@ -189,6 +256,7 @@ export interface LoopMemory {
   coreDownSince: number | undefined;
   silentSaid: boolean;
   releaseSaid: Set<string>;
+  releaseBy: Map<string, string>;
   finishRetry: Map<string, { readonly at: number; readonly wait: number }>;
   startCheckFailedAt: number | undefined;
   holdTask: Task<void, never> | undefined;
@@ -198,15 +266,26 @@ export interface LoopMemory {
   ledgerCounts: Map<string, number>;
   clockAt: { readonly wall: number; readonly mono: number } | undefined;
   selfUpdateSaid: boolean;
+  readonly selfUpdate: SelfUpdateMemory;
+  readonly reload: ReloadMemory;
   baseCheckAt: number | undefined;
   laggingSince: number | undefined;
   startLinePending: boolean;
   newerSaidAt: number | undefined;
   healFailedAt: number | undefined;
   startedAt: number | undefined;
+  walkAt: number | undefined;
   timed: Set<string>;
   housekeepingFailedSaid: boolean;
-  tailsRecovered: boolean;
+  tailRecoveryAt: number | undefined;
+  recoveredAt: number | undefined;
+  resuming: boolean;
+  ending: boolean;
+}
+
+export interface LoopSwap extends Partial<Pick<ReloadedRules, 'config' | 'knowledge'>> {
+  readonly answer?: StartPlan['answer'];
+  readonly jobs?: readonly JobName[];
 }
 
 export interface LoopContext {
@@ -218,7 +297,9 @@ export interface LoopContext {
   readonly git: GitPort;
   readonly cell: StateCell;
   readonly knowledge: Knowledge;
+  readonly heavy?: HeavyQueue;
   readonly steps: Steps;
+  readonly swap?: (next: LoopSwap) => void;
 }
 
 export const NO_STOP: StopSignal = Object.freeze({
@@ -230,21 +311,36 @@ export const NO_STOP: StopSignal = Object.freeze({
 
 export function newMemory(): LoopMemory {
   return {
+    claimFirst: { on: false, walked: false, left: undefined },
+    wake: newWake(),
+    slotWakes: new Set(),
+    resultWatches: new Map(),
+    onResult: () => undefined,
+    afterTask: () => undefined,
+    freedInClaim: false,
+    claimSoon: () => undefined,
     tasks: new Map(),
     start: () => undefined,
     spawn: () =>
       panic(new WiringFault({ message: 'the loop spawns no task before its first tick' })),
+    meters: new Map(),
     beats: new Map(),
     ended: new Map(),
     watch: new Map(),
+    vendorGoodAt: new Map(),
+    heldRuns: new Set(),
     finishing: new Set(),
     usageUnknown: new Set(),
+    unmarkedEnds: new Set(),
     endTranscript: new Map(),
     follows: new Map(),
+    begun: new Map(),
     defects: new Map(),
     defected: new Map(),
     candidates: createCandidateMemory(),
     ahead: newAheadMemory(),
+    pool: newPoolMemory(),
+    ready: newReadyMemory(),
     startBeat: {
       fields: undefined,
       gone: false,
@@ -254,6 +350,7 @@ export function newMemory(): LoopMemory {
     },
     ledger: [],
     tick: 0,
+    tickNote: { at: undefined, ms: 0, lagMs: 0 },
     signal: NO_STOP,
     capDrainSince: undefined,
     selfDrainSince: undefined,
@@ -281,6 +378,7 @@ export function newMemory(): LoopMemory {
     coreDownSince: undefined,
     silentSaid: false,
     releaseSaid: new Set(),
+    releaseBy: new Map(),
     finishRetry: new Map(),
     startCheckFailedAt: undefined,
     holdTask: undefined,
@@ -290,15 +388,27 @@ export function newMemory(): LoopMemory {
     ledgerCounts: new Map(),
     clockAt: undefined,
     selfUpdateSaid: false,
+    selfUpdate: {
+      dueAt: undefined,
+      firstAt: undefined,
+      lookedAt: undefined,
+      refused: undefined,
+      moveTo: undefined,
+    },
+    reload: newReloadMemory(),
     baseCheckAt: undefined,
     laggingSince: undefined,
     startLinePending: false,
     newerSaidAt: undefined,
     healFailedAt: undefined,
     startedAt: undefined,
+    walkAt: undefined,
     timed: new Set(),
     housekeepingFailedSaid: false,
-    tailsRecovered: false,
+    tailRecoveryAt: undefined,
+    recoveredAt: undefined,
+    resuming: false,
+    ending: false,
   };
 }
 

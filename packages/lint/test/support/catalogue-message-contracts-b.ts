@@ -6,6 +6,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       "this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect",
       "use this op's own `fail` and declare the error in this op's spec",
     ],
+    foreignUse: [
+      "this `use(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so a failure of its sub-op ends the run as a defect",
+      "use this op's own `use` and declare the errors and deps of the sub-op in this op's spec",
+    ],
   },
   'no-result-in-factory': {
     resultInFactory: [
@@ -29,11 +33,11 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
   },
   'airlock-at-edges': {
     airlockOutsideEdge: [
-      '`airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
-      'move the call into a file under `{{borders}}`, export the op from there and import it where it is used',
+      '`airlock(...)` or `airlockSync(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
+      'move the call into a file under `{{borders}}`, export the function that holds the call from there and import it where it is used',
     ],
     borderConfigUnreadable: [
-      '`airlock(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
+      '`airlock(...)` or `airlockSync(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
       'make `{{config}}` valid JSON; comments are allowed in it',
     ],
   },
@@ -109,6 +113,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     callUnreachable: [
       'A thrown `Error` marks a branch that cannot happen',
       'Call `return unreachable(...)` to end it as a defect on purpose',
+    ],
+    panicInOp: [
+      'A `panic` of a failure that the op declares ends the run as a defect, so `recover` and `retryOnError` never see it',
+      'Return it with `return ctx.fail(new X(...))`',
     ],
   },
   'no-throwing-parse': {
@@ -303,6 +311,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     transientUndeclared: [
       '`{{name}}` can be returned by an airlock `classify` and does not declare `transient`, so nobody has decided whether the call may be repeated',
       'Declare `readonly transient = true` in the class when a repeat is safe and may succeed, else `readonly transient = false`',
+    ],
+    transientDeadlock: [
+      'The deadlock or serialization failure `{{name}}` has `transient = true`, so each airlock that classifies into it retries it by default, and an airlock that wraps one SQL statement would repeat one statement of a lost transaction',
+      "Declare `readonly transient = false` in `{{name}}`, and name it in the `retryOnError` of the airlock that wraps the whole transaction, as in `retryOnError: ['{{name}}']`",
     ],
   },
   'no-mixed-breakers': {

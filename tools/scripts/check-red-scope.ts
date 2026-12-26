@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { argv } from 'node:process';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
@@ -10,7 +11,7 @@ import { EXIT_ERROR, knowsCommit, mergeBase, refuse, runAsEntry } from './frozen
 import type { GateFailure } from './frozen-history.ts';
 import { branchCommits, isOwnerPassFile, ownershipOf } from './red-scope-history.ts';
 import type { Commit } from './red-scope-history.ts';
-import { approvedRedFiles, targetOf } from './red-scope-plan.ts';
+import { approvedRedFiles, botsOfConfig, targetOf } from './red-scope-plan.ts';
 import type { ApprovedPlan, PlanEvidenceError } from './red-scope-plan.ts';
 import {
   isSourcePath,
@@ -22,6 +23,7 @@ import {
 export const DEFAULT_BASE_REF = 'origin/main';
 
 const RED_SHA_LINE = /^RED-SHA:[ \t]*([0-9a-f]{7,40})[ \t]*\r?$/gimu;
+const RUNNER_CONFIG = 'ze-factory/config/ze-factory.json';
 const ENV_BODY = 'PR_BODY';
 const ENV_BASE = 'RED_SCOPE_BASE';
 const EXIT_PASS = 0;
@@ -307,7 +309,10 @@ async function lookupPlan(
   env: Readonly<Record<string, string | undefined>>,
 ): Promise<Result<ApprovedPlan, PlanEvidenceError>> {
   const target = targetOf(env, env[ENV_BODY] ?? '');
-  return target.kind === 'ok' ? await approvedRedFiles(getJson, target.value) : target;
+  if (target.kind !== 'ok') return target;
+  const config = settleSync(() => readFileSync(RUNNER_CONFIG, 'utf8'));
+  const bots = config.kind === 'ok' ? botsOfConfig(config.value) : [];
+  return await approvedRedFiles(getJson, { ...target.value, bots });
 }
 
 interface Remaining {

@@ -16,15 +16,28 @@ export function orderTimesOf(c: WiringContext): OrderTimes {
 
 export type OrderConfig = Pick<
   PrepareContext,
-  'roomPrepareStages' | 'frozenPaths' | 'planBase' | 'orderSpeed'
+  | 'roomPrepareStages'
+  | 'frozenPaths'
+  | 'planBase'
+  | 'orderSpeed'
+  | 'sessionCheckCommand'
+  | 'topModels'
+  | 'mergeInRun'
+  | 'commitAllow'
 >;
 
 export function orderConfigOf(c: Pick<WiringContext, 'plan'>): OrderConfig {
-  const { config } = c.plan;
+  const { config, vendorPolicy } = c.plan;
   return {
     roomPrepareStages: config.roomPrepareStages,
     frozenPaths: config.frozenPaths,
     planBase: config.planBase,
+    ...(config.faults?.mergeMainInRun === true ? { mergeInRun: true } : {}),
     ...(config.orderSpeed === undefined ? {} : { orderSpeed: config.orderSpeed }),
+    ...(config.sessionChecks?.enabled === true
+      ? { sessionCheckCommand: config.sessionChecks.command }
+      : {}),
+    ...(config.commitAllow === undefined ? {} : { commitAllow: config.commitAllow }),
+    ...(vendorPolicy.topModels === undefined ? {} : { topModels: vendorPolicy.topModels }),
   };
 }

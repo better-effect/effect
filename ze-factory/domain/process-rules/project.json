@@ -7,6 +7,13 @@
   "implicitDependencies": ["!tools"],
   "targets": {
     "test": {
+      "inputs": [
+        "default",
+        "^production",
+        { "env": "FORCE_COLOR" },
+        { "env": "NO_COLOR" },
+        "{workspaceRoot}/ai-sdlc/**/*"
+      ],
       "executor": "nx:run-commands",
       "options": {
         "command": "rstest run",
@@ -14,7 +21,6 @@
       }
     },
     "lint": {
-      "dependsOn": ["^typecheck", { "projects": ["core"], "target": "build" }],
       "executor": "nx:run-commands",
       "options": {
         "commands": ["oxlint {projectRoot}", "eslint {projectRoot}"],

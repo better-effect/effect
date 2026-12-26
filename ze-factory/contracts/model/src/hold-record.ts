@@ -1,4 +1,5 @@
 import { isoOf } from './model.ts';
+import type { RunRecord } from './model.ts';
 
 export const RUNNER_HOLD_CAUSES = Object.freeze([
   'tracker-down',
@@ -81,7 +82,7 @@ function printable(text: string): string {
 }
 
 export function boundedEvidence(text: string): string {
-  const tokens = /gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}/gu;
+  const tokens = /gh[a-z]_[A-Za-z0-9_.-]{20,}|github_pat_[A-Za-z0-9_]{20,}/gu;
   return printable(text).replaceAll(tokens, '[token]').slice(0, EVIDENCE_MAX);
 }
 
@@ -230,6 +231,10 @@ export function vendorScopeOf(vendor: string): HoldScope {
 
 export function vendorHeld(holds: readonly HoldRecord[], vendor: string): boolean {
   return heldIn(holds, vendorScopeOf(vendor));
+}
+
+export function sessionErrored(run: Pick<RunRecord, 'lastWorkingAt'> | null): boolean {
+  return run !== null && run.lastWorkingAt !== null;
 }
 
 export function escalationDue(record: HoldRecord, now: number, escalateMs: number): boolean {

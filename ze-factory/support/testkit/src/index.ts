@@ -4,7 +4,15 @@ export { bench } from './fake-bench.ts';
 export type { Bench, Call, Hook } from './fake-bench.ts';
 export { FAKE_PID, FAKE_RUN_ROOT, fakeFiles } from './fake-files.ts';
 export type { FakeFiles, FilesSeed } from './fake-files.ts';
-export { FAKE_SHA, FAKE_TREE, RAW_NEW_SHA, RAW_OLD_SHA, fakeGit, rawLine } from './fake-git.ts';
+export {
+  FAKE_SHA,
+  FAKE_SNAPSHOT,
+  FAKE_TREE,
+  RAW_NEW_SHA,
+  RAW_OLD_SHA,
+  fakeGit,
+  rawLine,
+} from './fake-git.ts';
 export type { FakeGit, GitSeed } from './fake-git.ts';
 export { FAILED, gitContractCases } from './git-contract.ts';
 export type { GitContractCase, GitContractRig, GitContractWorld } from './git-contract.ts';
@@ -35,6 +43,7 @@ export {
   sampleAnswer,
   sampleFlags,
   sampleIssue,
+  SAMPLE_LIMITS_TEXT,
   sampleKnowledge,
   sampleLimits,
   sampleOrder,

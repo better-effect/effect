@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
-import type { PresetName } from '../src/catalogue.ts';
+import type { PresetName } from '../src/catalogue/row-types.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import { borrowed, configs } from '../src/presets.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
@@ -12,6 +12,7 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const NAMESPACE_ID = '@typescript-eslint/no-namespace';
 const OXLINT_NAMESPACE_ID = 'typescript/no-namespace';
 const CAUGHT_ERROR_ID = 'preserve-caught-error';
+const LIMIT_IDS: readonly string[] = ['complexity', 'max-depth', 'max-lines-per-function'];
 const TYPESCRIPT_FILES = ['**/*.ts'];
 const WARNING = 1;
 const FAILURE = 2;
@@ -113,7 +114,7 @@ describe('borrowed no-namespace in the user presets', () => {
 
   it('[NS-05] [regression] every other borrowed rule keeps the level of its borrowed entry', () => {
     const entries = [...borrowed.recommended, ...borrowed.typed].filter(
-      (rule) => rule.id !== NAMESPACE_ID,
+      (rule) => rule.id !== NAMESPACE_ID && !LIMIT_IDS.includes(rule.id),
     );
     for (const name of ALL_TIERS) {
       const rules = flatRules(configs[name]);

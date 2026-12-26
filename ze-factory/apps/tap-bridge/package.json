@@ -19,11 +19,15 @@
     "@better-effect/core": "workspace:*",
     "@better-effect/kernel": "workspace:*",
     "@better-effect/tools-io": "workspace:*",
+    "@better-effect/tools-pick": "workspace:*",
     "@better-effect/zf-harness-claude": "workspace:*",
     "@better-effect/zf-host-node": "workspace:*",
     "@better-effect/zf-model": "workspace:*",
+    "@better-effect/zf-ports": "workspace:*",
     "@better-effect/zf-registry": "workspace:*",
-    "@better-effect/zf-sessions": "workspace:*"
+    "@better-effect/zf-session-host-contract": "workspace:*",
+    "@better-effect/zf-sessions": "workspace:*",
+    "@better-effect/zf-tracker-github": "workspace:*"
   },
   "engines": {
     "node": ">=24"

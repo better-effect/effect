@@ -1,12 +1,20 @@
 import type { Context, Fixer, Node, SourceCode } from '@oxlint/plugins';
-import { asNode, asRecord, childNodes, isRecord, nodesOf, rangeOf } from '../kit/ast.ts';
+import {
+  asNode,
+  asRecord,
+  childNodes,
+  isRecord,
+  nodesOf,
+  pushChildNodes,
+  rangeOf,
+} from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { effectBindingsOf, resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { scopeAt } from '../kit/node-guards.ts';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -169,15 +177,19 @@ function hasPipelineBelow(context: Context, root: NodeRecord, bindings: Bindings
     ) {
       return true;
     }
-    stack.push(...childNodes(current));
+    pushChildNodes(stack, current);
   }
   return false;
 }
 
+function gapBeforeDot(sourceCode: SourceCode, property: NodeRecord): string {
+  const dot = sourceCode.getTokenBefore(asNode(property));
+  const last = dot === null ? null : sourceCode.getTokenBefore(dot);
+  return dot === null || last === null ? '' : sourceCode.text.slice(last.range[1], dot.range[0]);
+}
+
 function receiverText(sourceCode: SourceCode, receiver: NodeRecord, call: NodeRecord): string {
-  const text = sourceCode.text;
-  const [start, end] = rangeOf(receiver);
-  let body = text.slice(start, end);
+  let body = sourceCode.text.slice(...rangeOf(receiver));
   if (receiver['type'] === 'SequenceExpression') body = `(${body})`;
   const callee = call['callee'];
   if (!isRecord(callee) || callee['type'] !== 'MemberExpression' || callee['object'] !== receiver) {
@@ -185,8 +197,7 @@ function receiverText(sourceCode: SourceCode, receiver: NodeRecord, call: NodeRe
   }
   const property = callee['property'];
   if (!isRecord(property)) return body;
-  const dot = text.lastIndexOf('.', rangeOf(property)[0]);
-  const gap = dot > end ? text.slice(end, dot) : '';
+  const gap = gapBeforeDot(sourceCode, property);
   if (!gap.includes('//') && !gap.includes('/*')) return body;
   const kept = gap.includes('//') ? gap.slice(0, gap.lastIndexOf('\n') + 1) : gap.trimEnd();
   return `${body}${kept}`;
@@ -231,7 +242,7 @@ function migratePipe(): YagniRule {
       schema: [],
       docs: {
         description: 'Replace Effect pipelines with nested data-first calls.',
-        url: guideUrl('pipe'),
+        url: guideURL('pipe'),
       },
       messages: messagesOf('migrate-pipe'),
     },

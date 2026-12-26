@@ -56,7 +56,7 @@ function start(): DirectorState {
   return sampleState({ slots: [sampleSlot()] });
 }
 
-describe('finish state of the cooldown: unit tests generated from this BDD description: Given run ends of one item with model, environment and good ends, in one or in two stages, at times that are near or far apart, When afterRun records each end, Then only a model end counts for the slot, the runner window and the item skip, an environment end adds to the environment list and gives a cooldown of 5 minutes that doubles up to 4 hours, an old or stage-moved count starts again at 1, a completed run clears the count, and the lists keep their window and their size', () => {
+describe('finish state of the cooldown: unit tests generated from this BDD description: Given run ends of one item with model, environment and good ends, in one or in two stages, at times that are near or far apart, When afterRun records each end, Then only a model end counts for the slot, the runner window and the item skip, an environment end adds to the environment list and gives a cooldown of 5 minutes that doubles up to 4 hours, an old or stage-moved count starts again at 1, a completed run clears the count, and the lists keep their window and their size, and an end by a fault of the host gives the item a cooldown and counts once for each item (FST-20, FST-21)', () => {
   it('[FST-01] two outage failures in two stages give a model count of 0, one environment count each and a cooldown of 5 minutes (valid)', () => {
     const first = after(start(), { cause: 'outage', stage: 'red' }, NOW);
     const second = after(first, { cause: 'outage', stage: 'green' }, NOW + HOUR);
@@ -203,6 +203,28 @@ describe('finish state of the cooldown: unit tests generated from this BDD descr
     expect(state.counters.environmentEnds).toStrictEqual([{ at: isoOf(NOW), cause: 'outage' }]);
   });
 
+  it('[FST-20] an end that stopped by a fault of the host gives the item the cooldown of an environment end, and a stop by a person gives none (valid, invalid)', () => {
+    const cause = "infra-fault: worktree-add-failed: Unable to create 'index.lock'";
+    const fault = { outcome: 'stopped', cause } as const;
+    const first = after(start(), fault, NOW);
+    expect(only(first)).toMatchObject({ until: isoOf(NOW + 300_000), failures: 0, why: cause });
+    expect(only(after(first, fault, NOW + 1000)).until).toBe(isoOf(NOW + 1000 + 600_000));
+    const person = after(start(), { outcome: 'stopped', cause: 'stopped-by-a-person' }, NOW);
+    expect(person.cooldowns).toStrictEqual([]);
+  });
+
+  it('[FST-21] one item with a lasting fault of the host counts once in the window of the breaker, two items count twice, and an older end with no item stays (exceptional)', () => {
+    const fault = { outcome: 'stopped', cause: 'infra-fault: no end' } as const;
+    let state = after(start(), { cause: 'outage' }, NOW, 7);
+    for (let at = 1; at <= 6; at += 1) state = after(state, fault, NOW + at, 7);
+    state = after(state, fault, NOW + 7, 9);
+    expect(state.counters.environmentEnds).toStrictEqual([
+      { at: isoOf(NOW), cause: 'outage' },
+      { at: isoOf(NOW + 6), cause: fault.cause, issue: 7 },
+      { at: isoOf(NOW + 7), cause: fault.cause, issue: 9 },
+    ]);
+  });
+
   it('[FSTV-01] a provider-wait end gives the item its environment cooldown but is not added to environmentEnds, because the vendor hold handles it, and an outage end next to it is (valid, exceptional)', () => {
     const waited = after(start(), { cause: 'provider-wait' }, NOW);
     expect(waited.counters.environmentEnds).toBeUndefined();
@@ -212,6 +234,14 @@ describe('finish state of the cooldown: unit tests generated from this BDD descr
     expect(mixed.counters.environmentEnds).toStrictEqual([
       { at: isoOf(NOW + 1000), cause: 'outage' },
     ]);
+  });
+
+  it('[FSTV-02] the ends of two items with a dead session are not added to environmentEnds, so they start no runner hold, and count as no model failure (invalid)', () => {
+    const one = after(start(), { cause: 'agent-error' }, NOW, 7);
+    const two = after(one, { cause: 'agent-error' }, NOW + 1000, 9);
+    expect(two.counters.environmentEnds).toBeUndefined();
+    expect(two.counters.failedAt).toStrictEqual([]);
+    expect(two.cooldowns.map((each) => each.director?.cause)).toContain('agent-error');
   });
 
   it('[FST-13] the environment ends of one item give cooldowns of 5, 10 and 20 minutes, and never more than 4 hours (valid)', () => {

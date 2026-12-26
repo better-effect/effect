@@ -1,6 +1,14 @@
 import type { Fixer, Node, SourceCode } from '@oxlint/plugins';
 import { emittedName } from '../kit/emitted-names.ts';
-import { asNode, asRecord, childNodes, parentOf, rangeOf, nodesOf } from '../kit/ast.ts';
+import {
+  asNode,
+  asRecord,
+  childNodes,
+  parentOf,
+  pushChildNodes,
+  rangeOf,
+  nodesOf,
+} from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -8,7 +16,7 @@ import { isInsideEffectGenerator } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { withTestingBindings } from './migrate-time/testing-bindings.ts';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
 import {
   clockEffectLayerPlan,
@@ -255,7 +263,7 @@ export const migrateTimeRule: YagniRule = Object.freeze(
       docs: {
         description:
           'Replace Effect durations and clock access with milliseconds, op context members and fake clocks.',
-        url: guideUrl('time'),
+        url: guideURL('time'),
       },
       messages: messagesOf('migrate-time'),
     },
@@ -277,7 +285,7 @@ export const migrateTimeRule: YagniRule = Object.freeze(
           const next = stack.pop();
           if (next === undefined) break;
           if (planOf(next, current)?.auto === true) return true;
-          stack.push(...childNodes(next));
+          pushChildNodes(stack, next);
         }
         return false;
       };

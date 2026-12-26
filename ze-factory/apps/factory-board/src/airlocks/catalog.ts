@@ -18,21 +18,20 @@ import {
   PICK_LIMIT,
   OWN_HINT,
   vendorOf,
-  vendorRulesFromFile,
+  modelsSetupOf,
   WORK_STATES,
   STAGE_ORDER,
   PRIORITY_ORDER,
 } from '@better-effect/tools-pick';
-import type { VendorRule } from '@better-effect/tools-pick';
+import type { ModelsSetup } from '@better-effect/tools-pick';
 import { BOARD_CONFIG, SNAPSHOT_FAILED_MS, SNAPSHOT_KEEP_MS } from '../config.ts';
 import { snapshotCache } from '../server/snapshot-cache.ts';
 import { mentionsDebt } from '../model/workflow.ts';
 import type { Catalog, Queue, ReadWorkspace, LocalTimer, Profile } from '../model/workflow.ts';
 
 const stages = Object.freeze(['decide', ...STAGE_ORDER]);
-interface Setup {
+interface Setup extends ModelsSetup {
   readonly routes: Catalog['routes'];
-  readonly vendors: readonly VendorRule[];
 }
 
 function readSetup(): Op<Setup, BoardError> {
@@ -47,15 +46,18 @@ function readSetup(): Op<Setup, BoardError> {
       }),
     );
     if (!isRecord(config) || typeof config['processFolder'] !== 'string')
-      return { routes: {}, vendors: [] };
+      return { routes: {}, vendors: [], reviewers: [] };
     const folder = config['processFolder'];
     const modelsFile = config['modelsFile'];
-    const vendors =
+    const models = modelsSetupOf(
       typeof modelsFile === 'string'
-        ? vendorRulesFromFile(
-            fileURLToPath(new URL(`../../../../../${modelsFile}`, import.meta.url)),
-          )
-        : [];
+        ? fileURLToPath(new URL(`../../../../../${modelsFile}`, import.meta.url))
+        : undefined,
+    );
+    const decide = config['decide'];
+    const top =
+      isRecord(decide) && decide['quorum'] === 'top-models' ? models.topModels : undefined;
+    const { vendors, reviewers } = models;
     const entries = await Promise.all(
       [
         ...STAGE_ORDER,
@@ -83,7 +85,12 @@ function readSetup(): Op<Setup, BoardError> {
         return [name, rules] as const;
       }),
     );
-    return { routes: Object.fromEntries(entries), vendors };
+    return {
+      routes: Object.fromEntries(entries),
+      vendors,
+      reviewers,
+      ...(top === undefined ? {} : { topModels: top }),
+    };
   });
 }
 
@@ -109,7 +116,9 @@ export function workspaceReader(): Op<ReadWorkspace, BoardError> {
   })(async () => {
     const setup = await run(readSetup());
     const routes = setup.kind === 'ok' ? setup.value.routes : {};
-    const vendors = setup.kind === 'ok' ? setup.value.vendors : [];
+    const { vendors, reviewers, topModels } =
+      setup.kind === 'ok' ? setup.value : modelsSetupOf(undefined);
+    const topPart = topModels === undefined ? {} : { topModels };
     const load = async () => {
       const ports = trackerSources();
       const result = await run(ports.board(BOARD_CONFIG.repo));
@@ -123,6 +132,8 @@ export function workspaceReader(): Op<ReadWorkspace, BoardError> {
           vendor: vendorOf(model, vendors),
           states: [...WORK_STATES, 'decide'],
           vendorRules: vendors,
+          sameVendorReviewer: reviewers.includes(vendorOf(model, vendors)),
+          ...topPart,
         }));
 
         const report = await run(pickReport(board, workers ? { details, workers } : undefined));
@@ -187,6 +198,8 @@ export function workspaceReader(): Op<ReadWorkspace, BoardError> {
         vendor: vendorOf(model, vendors),
         states: [...WORK_STATES, 'decide'],
         vendorRules: vendors,
+        sameVendorReviewer: reviewers.includes(vendorOf(model, vendors)),
+        ...topPart,
       };
       if (preview) {
         const items = candidates(data.board, profile)

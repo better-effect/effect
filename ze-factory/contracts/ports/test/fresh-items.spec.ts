@@ -126,10 +126,12 @@ describe('the fresh read of an item through GraphQL: unit tests generated from t
 
   it('[FRI-06] a prefetch runs only on a port that has one and never fails the caller, and a flush runs only when the port has one (valid)', async () => {
     const asked: (readonly number[])[] = [];
+    const options: (ItemsOptions | undefined)[] = [];
     let flushed = 0;
     const port = {
-      prefetch: (numbers: readonly number[]) => {
+      prefetch: (numbers: readonly number[], given?: ItemsOptions) => {
         asked.push(numbers);
+        options.push(given);
         return async () => Promise.resolve(err(DOWN));
       },
       flush: () => {
@@ -140,6 +142,8 @@ describe('the fresh read of an item through GraphQL: unit tests generated from t
     expect((await prefetchItems(port, [])({})).kind).toBe('ok');
     expect((await prefetchItems({}, [3])({})).kind).toBe('ok');
     expect(asked).toStrictEqual([[3, 4]]);
+    expect((await prefetchItems(port, [5], [], true)({})).kind).toBe('ok');
+    expect(options).toStrictEqual([{ blockers: [3] }, { blockers: [], watched: true }]);
     flushTracker(port);
     flushTracker({});
     expect(flushed).toBe(1);

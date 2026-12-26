@@ -1,6 +1,7 @@
 import type { Op } from '@better-effect/kernel';
 import type {
   BreakerConfig,
+  FaultsConfig,
   FollowUp,
   GateTimes,
   OffPath,
@@ -16,22 +17,31 @@ import type {
   DeniedVariables,
   Command,
   FailureClass,
+  OpMeter,
   RUNNER_FAULT_CLASS,
   Outcome,
   ReleaseReason,
   SerialLock,
   RunRecord,
   HarnessID,
+  GateLanesConfig,
+  LintPartsConfig,
+  GateReuseConfig,
+  CommitAllowEntry,
+  GeneratorConfig,
   LocalGatesConfig,
+  StopKind,
 } from '@better-effect/zf-model';
 import type { EffectDeps } from '@better-effect/zf-effects';
-import type { GateCommands, GatePassStore } from '@better-effect/zf-gates';
+import type { EarlyPasses, EarlyRun, GateCommands, GatePassStore } from '@better-effect/zf-gates';
 import type { HeavyQueue } from '@better-effect/zf-heavy-queue';
-import type { Exec } from '@better-effect/zf-ports';
+import type { Exec, GateExecutor, HeavyJobs } from '@better-effect/zf-ports';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { EndOutcome } from '@better-effect/zf-sessions';
 import type { BeatHandle, Claimed, ContinueResult } from '@better-effect/zf-claims';
+import type { GeneratorMemory } from './generate-memory.ts';
 import type { RunSummary } from './steps.ts';
+import type { HostWatch } from './steady-git.ts';
 
 export interface UsageInput {
   readonly agentId: string;
@@ -40,7 +50,7 @@ export interface UsageInput {
   readonly run: RunRecord;
   readonly endedAt: number;
 }
-export type Stopping = 'none' | 'drain' | 'now';
+export type Stopping = StopKind;
 export interface MadeResult {
   readonly outcome: 'completed' | 'handed-off' | 'blocked';
   readonly releaseReason: ReleaseReason;
@@ -76,13 +86,50 @@ export type FinishResult =
   | { readonly kind: 'wait'; readonly why: string; readonly until?: number }
   | { readonly kind: 'busy' }
   | { readonly kind: 'no-run' };
+export interface EarlyTreeAsk {
+  readonly slot: string;
+  readonly runId: string;
+  readonly issue: number;
+  readonly sha: string;
+  readonly from: string;
+  readonly runDir: string;
+}
+export interface EarlyTrees {
+  readonly skip: readonly string[];
+  readonly make: (ask: EarlyTreeAsk) => Op<string | undefined>;
+  readonly drop: (ask: Pick<EarlyTreeAsk, 'slot' | 'sha'>) => Op<void>;
+}
+export interface EarlyGates {
+  readonly start: (run: EarlyRun, drop: Op<void>) => void;
+  readonly passes: () => EarlyPasses | undefined;
+}
 export interface GateRuntime {
   readonly queue: HeavyQueue;
   readonly passes: GatePassStore;
+  readonly reuse?: GateReuseConfig;
+  readonly lanes?: GateLanesConfig;
+  readonly lintParts?: LintPartsConfig;
+  readonly generated?: GeneratorMemory;
   readonly runner: () => Op<string | undefined>;
+  readonly jobs?: HeavyJobs;
   readonly remoteWaitsMs?: readonly number[];
+  readonly executor?: GateExecutor;
+  readonly earlyTrees?: EarlyTrees;
 }
-export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow' | 'scratchBases'> {
+export type SessionEnd =
+  | { readonly kind: 'free' }
+  | { readonly kind: 'held'; readonly why: string };
+export interface EarlyEnd {
+  readonly start: () => void;
+  readonly ended: () => Promise<SessionEnd | undefined>;
+}
+export interface FinishDeps extends Omit<
+  EffectDeps,
+  'release' | 'beatNow' | 'scratchBases' | 'meter'
+> {
+  readonly meterOf?: (slot: string) => OpMeter | undefined;
+  readonly early?: EarlyEnd;
+  readonly earlyGates?: EarlyGates;
   readonly gitLock?: SerialLock;
   readonly exec: Exec;
   readonly denied: DeniedVariables;
@@ -98,26 +145,42 @@ export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow' | 'sc
   }) => Op<FollowUp, StateError>;
   readonly usageOf: (input: UsageInput) => Op<Usage>;
   readonly localGates?: LocalGatesConfig;
+  readonly generators?: readonly GeneratorConfig[];
+  readonly commitAllow?: readonly CommitAllowEntry[];
   readonly later: (key: string, work: Op<void, StateError>) => void;
   readonly detachTail?: boolean;
+  readonly pool?: { readonly entered: () => void };
+  readonly lateScratches?: boolean;
+  readonly carryFacts?: boolean;
+  readonly faults?: FaultsConfig;
+  readonly hostWatch?: HostWatch;
   readonly usageUnknown: Set<string>;
+  readonly unmarkedEnds: Set<string>;
   readonly stopping: () => boolean;
   readonly pricesChecked: string;
   readonly continuePaused: (slot: string) => Op<ContinueResult, StateError>;
   readonly endSession: (slot: string, transcript: string) => Op<EndOutcome, StateError>;
   readonly readText: (file: string) => Op<string | undefined, StateError>;
   readonly exists: (file: string) => Op<boolean>;
+  readonly mergedTree?: (input: {
+    readonly slot: string;
+    readonly path: string;
+    readonly head: string;
+  }) => Op<string | undefined, StateError>;
   readonly gating: GateRuntime;
   readonly running: Set<string>;
+  readonly releaseBy: Map<string, string>;
   readonly mainClone: string;
   readonly questionsToQuorum?: boolean;
   readonly worktreesFolder: string;
+  readonly privateDirOf?: (runID: string) => string;
   readonly cooldownMs: number;
   readonly failureWindowMs: number;
   readonly pausedRounds: number;
   readonly rounds: WorkOrder['limits'];
   readonly stopped: (slot: string) => boolean;
   readonly capCut: () => boolean;
+  readonly stopCause?: () => string;
   readonly commands: GateCommands;
   readonly selfCheckCommand: Command;
   readonly processFolder: string;
@@ -127,6 +190,7 @@ export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow' | 'sc
   readonly windows: {
     readonly runnerWindowMs: number;
     readonly environmentWindowMs: number;
+    readonly environmentByCause?: boolean;
   };
 }
 export interface Ending {

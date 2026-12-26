@@ -190,7 +190,7 @@ describe('director-fault: unit tests generated from this BDD description: Given 
 
   it('[ADDF-10] the state schema accepts a cooldown with and with no director record, and refuses a bad one and an older version (invalid)', () => {
     const base = {
-      version: 3,
+      version: 4,
       repository: 'o/r',
       mainClone: '/m',
       baseRef: 'main',
@@ -283,7 +283,7 @@ describe('director-fault: unit tests generated from this BDD description: Given 
 
   it('[ADDF-17] the state schema accepts a cooldown with a stage and refuses a stage that is not a string (invalid)', () => {
     const base = {
-      version: 3,
+      version: 4,
       repository: 'o/r',
       mainClone: '/m',
       baseRef: 'main',
@@ -310,7 +310,7 @@ describe('director-fault: unit tests generated from this BDD description: Given 
 
   it('[ADDF-14] the state schema accepts a cooldown with and with no failedAt and refuses a failedAt that is not a string (invalid)', () => {
     const base = {
-      version: 3,
+      version: 4,
       repository: 'o/r',
       mainClone: '/m',
       baseRef: 'main',
@@ -344,7 +344,7 @@ describe('director-fault: unit tests generated from this BDD description: Given 
 });
 
 describe('transient causes: unit tests generated from this BDD description: Given the cause of a failed run, When the runner asks whether the cause is transient, Then the causes of an outage, a lost session or a provider wait and the prefixes ownership-unknown and continue-refused are transient, a tool fault of a gate and a model cause are not, and the new causes are director-side', () => {
-  it('[ADDF-30] isTransientCause names outage, rate-limited, died, session-lost, stale and provider-wait, and the prefixes ownership-unknown and continue-refused (valid)', () => {
+  it('[ADDF-30] isTransientCause names outage, rate-limited, died, session-lost, stale, provider-wait and agent-error, and the prefixes ownership-unknown and continue-refused (valid)', () => {
     expect(TRANSIENT_CAUSES).toEqual([
       'outage',
       'rate-limited',
@@ -352,6 +352,7 @@ describe('transient causes: unit tests generated from this BDD description: Give
       'session-lost',
       'stale',
       'provider-wait',
+      'agent-error',
     ]);
     expect(TRANSIENT_PREFIXES).toEqual([
       'ownership-unknown',
@@ -391,6 +392,8 @@ describe('transient causes: unit tests generated from this BDD description: Give
     expect(isDirectorSideCause('continue-refused: x')).toBe(true);
     expect(isDirectorSideCause('gate-tool-fault: preflight: x')).toBe(true);
     expect(isDirectorSideCause('provider-wait')).toBe(true);
+    expect(isDirectorSideCause('agent-error')).toBe(true);
+    expect(isDirectorSideCause('the model said agent-error')).toBe(false);
     expect(isDirectorSideCause('the model said provider-wait')).toBe(false);
     expect(isDirectorSideCause('see gate-tool-fault: x')).toBe(false);
     expect(isDirectorSideCause('see continue-refused: x')).toBe(false);
@@ -400,7 +403,7 @@ describe('transient causes: unit tests generated from this BDD description: Give
 describe('director record time: unit tests generated from this BDD description: Given a director count with or without a time and a stage, When the runner reads the skip line or the state schema, Then a count with no time or an old time reads as 0, and the schema accepts the time and the stage as text only', () => {
   it('[ADDF-40] the state schema accepts a director record with at and stage, and refuses an at that is not a string (invalid)', () => {
     const state = (director: unknown) => ({
-      version: 3,
+      version: 4,
       repository: 'o/r',
       mainClone: '/m',
       baseRef: 'main',
@@ -495,7 +498,7 @@ describe('clamp of the cooldowns: unit tests generated from this BDD description
 
   it('[ADDF-43] the state schema accepts a counter of gate faults in a row that is a whole number and refuses one that is not (valid, invalid)', () => {
     const base = {
-      version: 3,
+      version: 4,
       repository: 'o/r',
       mainClone: '/m',
       baseRef: 'main',
