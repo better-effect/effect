@@ -20,7 +20,7 @@ const REPORT = 'packages/*/etc/*.api.md';
 const LOCK = '/pnpm-lock.yaml';
 const KIT_SOURCE = '/packages/kit/src/**';
 const PRESETS = 'presets/**';
-const SPEC_GATE = 'spec:tools/scripts/test/render-export-migration.spec.ts';
+const SPEC_GATE = 'spec:packages/tools/repo-checks/test/export-migration-repo.spec.ts';
 const GENERATED = 'linguist-generated=true';
 const EXPORTS_LINE = `${EXPORTS} ${GENERATED} generator=nx:export-migration gate=${SPEC_GATE}`;
 const REPORT_LINE = `${REPORT} ${GENERATED} generator=nx:api-report-write gate=check:api-report`;
@@ -89,7 +89,7 @@ const BASE: Files = {
     '      - name: Nx workspace is in sync (pnpm nx sync:check)',
     '        run: pnpm nx sync:check',
   ),
-  'tools/scripts/test/render-export-migration.spec.ts': '',
+  'packages/tools/repo-checks/test/export-migration-repo.spec.ts': '',
 };
 
 function put(root: string, relative: string, content: string): void {

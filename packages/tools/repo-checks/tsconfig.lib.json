@@ -49,6 +49,7 @@
     },
     { "path": "../changed-files/tsconfig.lib.json" },
     { "path": "../pr-size/tsconfig.lib.json" },
+    { "path": "../export-migration/tsconfig.lib.json" },
     {
       "path": "../../lint/tsconfig.lib.json"
     }

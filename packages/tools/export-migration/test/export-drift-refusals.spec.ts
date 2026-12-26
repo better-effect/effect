@@ -1,31 +1,24 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import {
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { TreeError } from '../export-drift-error.ts';
-import { main } from '../export-drift-report.ts';
-import { readPinnedTree } from '../export-drift-tree.ts';
+import { TreeError } from '../src/export-drift-error.ts';
+import { main } from '../src/export-drift-report.ts';
+import { readPinnedTree } from '../src/export-drift-tree.ts';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 import { isolateGit, restoreEnvironment } from './support/export-drift-environment.ts';
 
-const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-const DEFAULT_DIR = 'ai-plans/upstream/effect-4.2.0';
+const BUNDLES = 'docs/conversion';
 const DEFAULT_PIN = '713030eef4e7151d84fde7cdd122917988b2bae9';
+const USAGE = 'usage: --bundles <folder> --upstream <folder> [--pin <commit>] [--root <folder>]';
 
 const DUMMY = 'noSuchName';
 
 type Files = Readonly<Record<string, string>>;
 type Tables = Readonly<Record<string, readonly string[]>>;
+type Form = readonly [name: string, args: readonly string[]];
 
 interface Fixture {
   readonly root: string;
@@ -110,7 +103,16 @@ function fixture(files: Files, tables: Tables, name = 'case'): Fixture {
 }
 
 function argumentsOf(made: Fixture): readonly string[] {
-  return ['--root', made.root, '--upstream', made.checkout, '--pin', made.pin];
+  return [
+    '--root',
+    made.root,
+    '--bundles',
+    BUNDLES,
+    '--upstream',
+    made.checkout,
+    '--pin',
+    made.pin,
+  ];
 }
 
 const capture = useConsoleCapture();
@@ -129,6 +131,37 @@ async function reportOf(made: Fixture): Promise<string> {
   expect({ code: result.code, err: result.err }).toStrictEqual({ code: 0, err: '' });
   expect(result.out.split('\n')[0]).toBe(`export drift against ${made.pin}`);
   return result.out;
+}
+
+function unusableForms(given: ReadonlyMap<string, string>): readonly Form[] {
+  return [...given].flatMap(([name, value]): readonly Form[] => {
+    const flag = `--${name}`;
+    const others = [...given].flatMap(([other, kept]) =>
+      other === name ? [] : [`--${other}`, kept],
+    );
+    const forms: readonly Form[] = [
+      [`${flag} as the last argument`, [...others, flag]],
+      [`${flag} with an empty value`, [flag, '', ...others]],
+      [`${flag}= with an empty value`, [`${flag}=`, ...others]],
+      [`${flag} before another option`, [flag, ...others]],
+      [`${flag}= with an option as its value`, [`${flag}=--x`, ...others]],
+    ];
+    if (name === 'root') return forms;
+    return [
+      ...forms,
+      [`${flag} absent`, others],
+      [`${flag} after a bare --`, [...others, '--', flag, value]],
+    ];
+  });
+}
+
+async function resultsOf(
+  forms: readonly Form[],
+  cwd: string,
+): Promise<Readonly<Record<string, Run>>> {
+  const results: Record<string, Run> = {};
+  for (const [name, args] of forms) results[name] = await run(args, cwd);
+  return results;
 }
 
 function fetchCommand(dir: string, pin: string): string {
@@ -182,7 +215,16 @@ describe('export-drift', () => {
     const empty = path.join(folder, 'empty');
     mkdirSync(empty);
     for (const dir of [path.join(folder, 'absent'), empty, path.join(made.checkout, 'packages')]) {
-      const result = await run(['--root', made.root, '--upstream', dir, '--pin', made.pin]);
+      const result = await run([
+        '--root',
+        made.root,
+        '--bundles',
+        BUNDLES,
+        '--upstream',
+        dir,
+        '--pin',
+        made.pin,
+      ]);
       expectToolError(result, dir, fetchCommand(dir, made.pin));
     }
   });
@@ -211,28 +253,24 @@ describe('export-drift', () => {
     const made = fixture(SMALL, SMALL_TABLES);
     const bare = path.join(folder, 'bare');
     mkdirSync(bare);
-    const result = await run(['--root', bare, '--upstream', made.checkout, '--pin', made.pin]);
+    const result = await run([
+      '--root',
+      bare,
+      '--bundles',
+      BUNDLES,
+      '--upstream',
+      made.checkout,
+      '--pin',
+      made.pin,
+    ]);
     expectToolError(result, 'docs/conversion');
   });
 
-  it('[ED-12] the default checkout and pin are named when they are missing', async () => {
+  it('[ED-12] the given checkout and the default pin are named when they are missing', async () => {
     const made = fixture(SMALL, SMALL_TABLES);
-    const result = await run(['--root', made.root]);
-    expectToolError(result, DEFAULT_DIR, DEFAULT_PIN);
-  });
-
-  it('[ED-13] [regression] no gate runs the report', () => {
-    const workflows = readdirSync(path.join(REPO_ROOT, '.github/workflows')).map(
-      (name) => `.github/workflows/${name}`,
-    );
-    expect(workflows.length).toBeGreaterThan(0);
-    for (const file of [...workflows, 'package.json', 'tools/project.json']) {
-      const text = readFileSync(path.join(REPO_ROOT, file), 'utf8');
-      expect({
-        file,
-        named: text.includes('export-drift.ts') || text.includes('export-drift-report.ts'),
-      }).toStrictEqual({ file, named: false });
-    }
+    const absent = path.join(folder, 'absent');
+    const result = await run(['--root', made.root, '--bundles', BUNDLES, '--upstream', absent]);
+    expectToolError(result, absent, DEFAULT_PIN);
   });
 
   it('[ED-14] the report reads the pinned commit, not the working tree', async () => {
@@ -258,17 +296,85 @@ describe('export-drift', () => {
     expect(holds(made.checkout, blob)).toBe(true);
   });
 
-  it('[ED-23] [regression] a manifest that is not JSON ends the run without a clone command', async () => {
+  it('[ED-23] a manifest that is not JSON ends the run without a clone command', async () => {
     const made = fixture({ ...SMALL, 'packages/fix/package.json': '{' }, SMALL_TABLES);
     const result = await run(argumentsOf(made));
     expectToolError(result, 'JSON');
     expect(result.err).not.toContain('git clone');
   });
 
-  it('[ED-24] [regression] a missing source ends the run without a clone command', async () => {
+  it('[ED-24] a missing source ends the run without a clone command', async () => {
     const made = fixture(pack('fix', { 'Alpha.ts': "export * from './gone.ts';" }), SMALL_TABLES);
     const result = await run(argumentsOf(made));
     expectToolError(result, 'fix/Alpha', './gone.ts');
     expect(result.err).not.toContain('git clone');
+  });
+
+  it('[ED-30] the drift report prints its usage for each unusable form of a location and reads each other form', async () => {
+    const made = fixture(SMALL, SMALL_TABLES);
+    const { root, checkout, pin } = made;
+    const given = new Map([
+      ['root', root],
+      ['bundles', BUNDLES],
+      ['upstream', checkout],
+    ]);
+    const unusable: readonly Form[] = [
+      ...unusableForms(given),
+      ['an unknown option and no --bundles', ['--nope', '--root', root, '--upstream', checkout]],
+    ];
+    const usage: Run = { code: 2, out: '', err: `${USAGE}\n` };
+    expect(await resultsOf(unusable, root)).toStrictEqual(
+      Object.fromEntries(unusable.map(([name]) => [name, usage])),
+    );
+
+    const report: Run = { code: 0, out: await reportOf(made), err: '' };
+    const locations = ['--bundles', BUNDLES, '--upstream', checkout, '--pin', pin];
+    const usable: readonly Form[] = [
+      [
+        'each value after an equals sign',
+        [`--root=${root}`, `--bundles=${BUNDLES}`, `--upstream=${checkout}`, `--pin=${pin}`],
+      ],
+      [
+        'each location given twice',
+        [
+          '--root',
+          'nowhere',
+          '--bundles',
+          'nowhere',
+          '--upstream',
+          'nowhere',
+          ...argumentsOf(made),
+        ],
+      ],
+      [
+        'bundles as an absolute path',
+        ['--bundles', `/${BUNDLES}`, '--upstream', checkout, '--pin', pin],
+      ],
+      [
+        'upstream relative to the working folder',
+        ['--bundles', BUNDLES, '--upstream', path.relative(root, checkout), '--pin', pin],
+      ],
+      ['no --root', locations],
+    ];
+    expect(await resultsOf(usable, root)).toStrictEqual(
+      Object.fromEntries(usable.map(([name]) => [name, report])),
+    );
+
+    expect(
+      await resultsOf(
+        [
+          ['an unknown option', ['--nope', ...locations]],
+          ['a pin with no value', ['--bundles', BUNDLES, '--upstream', checkout, '--pin']],
+        ],
+        root,
+      ),
+    ).toStrictEqual({
+      'an unknown option': { code: 2, out: '', err: "export-drift: Unknown option '--nope'\n" },
+      'a pin with no value': {
+        code: 2,
+        out: '',
+        err: "export-drift: Option '--pin <value>' argument missing\n",
+      },
+    });
   });
 });
