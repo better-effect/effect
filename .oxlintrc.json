@@ -322,6 +322,7 @@
             "RuleOptions",
             "Severity"
           ],
+          "packages/schedule/src/attempt.ts": ["AttemptEvent", "AttemptPosition"],
           "packages/schedule/src/retry.ts": [
             "DEFAULT_RETRY_AFTER",
             "RetryOptions",

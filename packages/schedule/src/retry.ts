@@ -1,4 +1,5 @@
 import { op, panic } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import type { Policy, PolicyInfo, RetryOnError } from '@better-effect/kernel';
 import {
   isNonNegativeFinite,
@@ -18,6 +19,7 @@ import type {
   RunContext,
   ValueOf,
 } from '@better-effect/core';
+import type { AttemptEvent } from './attempt.ts';
 
 const INVALID_TIMES_MESSAGE = 'retry needs times of 0 or more, as a whole number';
 const INVALID_DELAY_MESSAGE = 'retry needs a delay of 0 or more whole milliseconds';
@@ -31,15 +33,15 @@ interface RetryBase<A, E> {
   readonly retryAfter?: RetryAfter<E>;
   readonly retryOnError?: RetryOnError<E>;
   readonly retryIf?: (value: A) => boolean | Promise<boolean>;
-  readonly onAttempt?: (info: PolicyInfo<E, A>) => void;
 }
 
 /**
  * The options of `retry`: how often it runs the op again, how long it waits and which results count.
  * @see https://better-effect.dev/api/schedule/RetryOptions
  */
-export type RetryOptions<A, E> = RetryBase<A, E> &
-  (
+export type RetryOptions<A, E> = RetryBase<A, E> & {
+  readonly onAttempt?: (event: AttemptEvent<A, E> & PolicyInfo<E, A>) => void;
+} & (
     | {
         readonly times: number;
         readonly policy?: Policy<E, A>;
@@ -153,9 +155,10 @@ async function wantsAgain<A, E>(
   return wanted(retryOnError, result.error);
 }
 
-function notify<A, E>(hook: (info: PolicyInfo<E, A>) => void, info: PolicyInfo<E, A>): void {
-  hook(info);
-}
+const notify: <A, E>(
+  hook: (event: AttemptEvent<A, E> & PolicyInfo<E, A>) => void,
+  info: PolicyInfo<E, A>,
+) => void = notImplemented;
 
 /**
  * `times: Infinity` is for migrated retries; `no-unbounded-retry` reports new uses outside deprecated code.
