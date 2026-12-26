@@ -18,7 +18,7 @@ import { RetryOnError } from '@better-effect/kernel';
 import type { ValueOf } from '@better-effect/core';
 
 // @public
-export const breaker: (options?: BreakerOptions) => <O extends AnyOp>(target: O) => Op<ValueOf<O>, ErrorOf<O> | CircuitOpen, Deps<O>>;
+export function breaker(options?: BreakerOptions): <O extends AnyOp>(target: O) => Op<ValueOf<O>, ErrorOf<O> | CircuitOpen, Deps<O>>;
 
 // @public
 export const BREAKER_DEFAULTS: Readonly<{
