@@ -15,6 +15,7 @@ export interface BoardIssue {
   readonly blockedBy: number;
   readonly blocking: number;
   readonly updatedAt?: string;
+  readonly comments?: number;
 }
 
 interface BoardPullSignals {

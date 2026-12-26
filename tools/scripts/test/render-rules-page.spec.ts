@@ -221,6 +221,14 @@ describe('render-rules-page text', () => {
     expect(prose).toMatch(WARNING_WORD);
   });
 
+  it('[RP-17] the intro says which presets also run the rules of a base preset', () => {
+    const prose = withoutBlocksOf(introOf(textOf(renderRulesPage([row('own-rule')]))));
+    expect(prose).toContain(
+      '`recommended-type-checked` also runs every rule of `recommended`, `strict-type-checked` also runs every rule of `strict`',
+    );
+    expect(prose).toContain('`adopt` runs every rule of `strict` as a warning');
+  });
+
   it('[RP-13] each built row that warns at the root for the whole repo gets one table row with its reason, sorted by id', () => {
     const text = textOf(
       renderRulesPage([

@@ -86,7 +86,9 @@ export interface FinishSeed extends BenchSeed {
   readonly pausedRounds?: number;
   readonly continued?: ContinueResult;
   readonly localGates?: LocalGatesConfig;
+  readonly closedFolders?: string;
   readonly gateLanes?: GateRuntime['lanes'];
+  readonly lintParts?: GateRuntime['lintParts'];
   readonly questionsToQuorum?: boolean;
 }
 
@@ -178,6 +180,13 @@ function gitSeedOf(seed: FinishSeed): NonNullable<BenchSeed['git']> {
   };
 }
 
+function besideOf(seed: FinishSeed): Pick<GateRuntime, 'lanes' | 'lintParts'> {
+  return {
+    ...(seed.gateLanes === undefined ? {} : { lanes: seed.gateLanes }),
+    ...(seed.lintParts === undefined ? {} : { lintParts: seed.lintParts }),
+  };
+}
+
 export function finishBench(seed: FinishSeed = {}): FinishBench {
   const state: WorkState = seed.state ?? 'plan';
   const b = seedBench({
@@ -235,7 +244,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     passes: seed.passes ?? memoryPasses(),
     runner: () => valueOp(seed.runner),
     remoteWaitsMs: seed.remoteWaitsMs ?? [0, 0, 0],
-    ...(seed.gateLanes === undefined ? {} : { lanes: seed.gateLanes }),
+    ...besideOf(seed),
   };
   const running = new Set<string>();
   const deps: FinishDeps = {
@@ -316,6 +325,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
       cacheFolder: '.nx/cache',
       preflight: DEFAULT_PREFLIGHT,
       planBase: DEFAULT_PLAN_BASE,
+      ...(seed.closedFolders === undefined ? {} : { closedFolders: seed.closedFolders }),
       frozenPaths: DEFAULT_FROZEN_PATHS,
     },
     selfCheckCommand: ['node', 'worker-report.ts'],

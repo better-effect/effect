@@ -14,6 +14,8 @@ const ESLINT_ERROR: Readonly<RegExp> = Object.freeze(
   /^\s+(?<line>\d+):(?<column>\d+)\s+error\s+(?<message>.*)$/u,
 );
 
+const TYPE_PROBLEM: Readonly<RegExp> = Object.freeze(/^\S.*?:\d+:\d+: TS\d+: /u);
+
 function problemOf(found: RegExpExecArray, file: string, root: string): string {
   const { line = '', column = '', message = '' } = found.groups ?? {};
   const shown = file.startsWith(`${root}/`) ? file.slice(root.length + 1) : file;
@@ -49,12 +51,24 @@ function unreadTasksOf(log: string, root: string): readonly string[] {
     });
 }
 
+function shownOf(problems: readonly string[]): readonly string[] {
+  const types = problems.filter((problem) => TYPE_PROBLEM.test(problem)).length;
+  const others = problems.length - types;
+  const typesShown = Math.min(types, Math.max(SHOWN_LINES / 2, SHOWN_LINES - others));
+  const left = { types: typesShown, others: SHOWN_LINES - typesShown };
+  return problems.filter((problem) => {
+    const kind = TYPE_PROBLEM.test(problem) ? 'types' : 'others';
+    left[kind] -= 1;
+    return left[kind] >= 0;
+  });
+}
+
 export function codeFindings(g: Gate, ran: Ran): readonly GateFinding[] {
   const log = uncolored(ran.stdout);
   const problems = codeProblemsOf(log, g.i.worktree);
   const more = problems.length - SHOWN_LINES;
   return [
-    ...problems.slice(0, SHOWN_LINES).map((problem) => problem.slice(0, SHOWN_WIDTH)),
+    ...shownOf(problems).map((problem) => problem.slice(0, SHOWN_WIDTH)),
     ...(more > 0 ? [`and ${String(more)} more errors in the log`] : []),
     ...unreadTasksOf(log, g.i.worktree).map((task) => `failed task ${taskTextOf(log, task)}`),
   ].map((what) => findingOf(what, [ran.log]));

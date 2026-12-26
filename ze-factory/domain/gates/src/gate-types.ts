@@ -7,12 +7,14 @@ import type {
   GateReuseConfig,
   GateFinding,
   GateTimes,
+  LintPartsConfig,
   StateError,
   TrackerError,
 } from '@better-effect/zf-model';
-import type { Exec, GateExecutor, GitPort, Log } from '@better-effect/zf-ports';
+import type { CommitFacts, Exec, GateExecutor, GitPort, Log } from '@better-effect/zf-ports';
 import type { GateName } from './gate-parse.ts';
 import type { GatePassStore } from './gate-pass-memory.ts';
+import type { GatePass, PassKey } from './gate-pass.ts';
 
 export interface GateCommands {
   readonly redScope: Command;
@@ -22,6 +24,10 @@ export interface GateCommands {
   readonly planBase: Command;
   readonly frozenPaths: readonly string[];
   readonly exactJudge?: boolean;
+  readonly closedFolders?: string;
+}
+export interface EarlyPasses {
+  readonly passOf: (key: PassKey, commit: CommitFacts) => Op<GatePass | undefined>;
 }
 export interface GateDeps {
   readonly exec: Exec;
@@ -35,6 +41,7 @@ export interface GateDeps {
   readonly runner: string | undefined;
   readonly reuse?: GateReuseConfig;
   readonly lanes?: GateLanesConfig;
+  readonly lintParts?: LintPartsConfig;
   readonly now: () => number;
   readonly log: Log;
   readonly mainSides?: (files: readonly string[]) => Op<void, StateError>;
@@ -44,6 +51,8 @@ export interface GateDeps {
     readonly writeLog: (file: string, text: string) => Op<void, StateError>;
   };
   readonly times: (gate: string) => GateTimes;
+  readonly early?: EarlyPasses;
+  readonly began?: (gate: GateName, key: PassKey | undefined) => void;
 }
 export interface GateInput {
   readonly state: 'red' | 'green';

@@ -187,7 +187,12 @@ export type MainArgs<A, E, R> = {} extends R ? [options?: MainOptions<A, E, R>] 
 }];
 
 // @public
+export type MainContext = Omit<RunContext, 'signal' | 'shutdown' | 'waitUntil' | 'detachGraceMs'>;
+
+// @public
 export interface MainOptions<A, E, R> {
+    // (undocumented)
+    readonly context?: MainContext;
     // (undocumented)
     readonly deps?: R;
     // (undocumented)

@@ -131,7 +131,7 @@ describe('[repo-config][DL-219] the repository lint config is generated from the
     expect(await eslintSeverityAt(blocks, SPEC_FILE, 'no-eval')).toBe(0);
   });
 
-  it('[RC-04] one rule keeps different options for each host', () => {
+  it('[RC-04] [regression] one rule keeps different options for each host', () => {
     const rows = [
       row('complexity', [
         setting({ options: [10], hosts: ['eslint'] }),

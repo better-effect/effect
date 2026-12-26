@@ -1,4 +1,4 @@
-import { op, settleSync } from '@better-effect/kernel';
+import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { API_REPORT_COMMAND, RED_REPOSITORY_COMMAND } from './gate-ci-names.ts';
 import type { CiGateName } from './gate-ci-names.ts';
@@ -8,8 +8,10 @@ import { findingOf } from './gate-findings.ts';
 import { executedOf } from './gate-executed.ts';
 import { followUp } from './gate-run.ts';
 import type { Gate, Ran } from './gate-run.ts';
+import { LINT_PARTY, runsBeside, withNoTasksBefore } from './gate-lint-parts.ts';
 import { taskBodyOf, taskTextOf } from './gate-task-lines.ts';
 import type { Step } from './gate-types.ts';
+import { pathMatcherOf } from './path-patterns.ts';
 
 export const API_REPORT_EXIT =
   'The director writes the report files again itself: run no generator and edit no report by hand. Fix the source that the finding names, for example a public export with no doc block, and send the change again. When the source is right, send `change` with no edited file, and the director writes the reports.';
@@ -51,14 +53,6 @@ export function apiReport(g: Gate): Op<Step> {
       tasks: found.tasks,
     };
   });
-}
-
-function matcherOf(patterns: readonly string[]): (file: string) => boolean {
-  const made = patterns.flatMap((source) => {
-    const pattern = settleSync(() => new RegExp(source, 'u'));
-    return pattern.kind === 'ok' ? [pattern.value] : [];
-  });
-  return (file) => made.some((pattern) => pattern.test(file));
 }
 
 interface LintReport {
@@ -120,10 +114,12 @@ function redStep(found: Failure, how: RedJudge): Step {
 
 export function redRepository(g: Gate): Op<Step> {
   return op('gate-red-repository')(async (ctx) => {
-    const ran = await ctx.use(executedOf(g, 'red-repository', RED_REPOSITORY_COMMAND));
+    const here = { command: withNoTasksBefore(RED_REPOSITORY_COMMAND), party: LINT_PARTY };
+    const how = (await ctx.use(runsBeside(g))) ? { here } : {};
+    const ran = await ctx.use(executedOf(g, 'red-repository', RED_REPOSITORY_COMMAND, how));
     const found = failureOf('red-repository', ran);
     if ('kind' in found) return found;
     const { exactJudge = false, frozenPaths } = g.i.commands;
-    return redStep(found, { exact: exactJudge, frozen: matcherOf(frozenPaths) });
+    return redStep(found, { exact: exactJudge, frozen: pathMatcherOf(frozenPaths) });
   });
 }

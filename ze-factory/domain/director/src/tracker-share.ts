@@ -1,6 +1,6 @@
 import { ok, op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { ChangeFeedConfig, TrackerError } from '@better-effect/zf-model';
+import type { ChangeFeedConfig, ItemReads, TrackerError } from '@better-effect/zf-model';
 import type { HeldItems, TrackerMethods, TrackerPort } from '@better-effect/zf-ports';
 import { changeFeed } from './change-feed.ts';
 import type { FeedReport } from './change-feed.ts';
@@ -24,10 +24,12 @@ export interface ShareOptions {
   readonly shareMs: number;
   readonly heldEveryMs?: number;
   readonly feed?: ChangeFeedConfig;
+  readonly itemReads?: ItemReads;
 }
 
 export interface TrackerShare {
   readonly port: TrackerPort;
+  readonly urgent: TrackerPort;
   readonly newTick: () => void;
   readonly feedReport: () => FeedReport | undefined;
   readonly refreshHeld: (numbers: readonly number[]) => Op<void>;
@@ -127,8 +129,9 @@ function refreshOf(
 
 function stateOf(port: TrackerPort, options: ShareOptions): State {
   const { feed: config, now } = options;
-  const { changes } = port;
+  const { changes, heldItems } = port;
   return {
+    ...(options.itemReads === 'graphql' && heldItems !== undefined ? { items: heldItems } : {}),
     ...(config?.enabled === true && changes !== undefined
       ? { feed: changeFeed({ port: changes, config, now }) }
       : {}),
@@ -149,12 +152,16 @@ function stateOf(port: TrackerPort, options: ShareOptions): State {
   };
 }
 
-function unsharedOf(port: TrackerPort): Pick<TrackerPort, 'pausedUntil' | 'pauseUntil' | 'ciRuns'> {
-  const { pausedUntil, pauseUntil, ciRuns } = port;
+function unsharedOf(
+  port: TrackerPort,
+): Pick<TrackerPort, 'pausedUntil' | 'pauseUntil' | 'ciRuns' | 'ciTexts' | 'ghRead'> {
+  const { pausedUntil, pauseUntil, ciRuns, ciTexts, ghRead } = port;
   return {
+    ...(ghRead === undefined ? {} : { ghRead }),
     ...(pausedUntil === undefined ? {} : { pausedUntil }),
     ...(pauseUntil === undefined ? {} : { pauseUntil }),
     ...(ciRuns === undefined ? {} : { ciRuns }),
+    ...(ciTexts === undefined ? {} : { ciTexts }),
   };
 }
 
@@ -175,10 +182,10 @@ export function shareTracker(port: TrackerPort, options: ShareOptions): TrackerS
     const unchanged = unchangedOf(state, where);
     return unchanged && Math.max(unchanged.at, feed?.provenAt() ?? unchanged.at);
   };
-  const wrapped: TrackerPort = {
-    ...viewOver(state, port, NO_AGES),
-    shared: viewOver(state, port, sharedAges),
-    ...(watched ? { watched: viewOver(state, port, { ...sharedAges, watched }) } : {}),
+  const wrappedOver = (base: TrackerMethods): TrackerPort => ({
+    ...viewOver(state, base, NO_AGES),
+    shared: viewOver(state, base, sharedAges),
+    ...(watched ? { watched: viewOver(state, base, { ...sharedAges, watched }) } : {}),
     held: viewOver(state, first, heldAges),
     heldAt,
     ...(may === undefined ? {} : { may: viewOver(state, may, NO_AGES) }),
@@ -187,9 +194,10 @@ export function shareTracker(port: TrackerPort, options: ShareOptions): TrackerS
     ...(heldItems === undefined ? {} : sharedItemsOf(state, heldItems, shareMs)),
     ...(flush === undefined ? {} : { flush }),
     ...unsharedOf(port),
-  };
+  });
   return {
-    port: wrapped,
+    port: wrappedOver(port),
+    urgent: wrappedOver(first),
     newTick: () => {
       for (const shelf of callShelves(state)) {
         if (feed === undefined) shelf.clear();

@@ -1,9 +1,11 @@
-import { isString, propertyOf } from '@better-effect/kernel/guards';
+import { isBoolean, isString, propertyOf } from '@better-effect/kernel/guards';
 import {
   CI_EXECUTOR_GATES,
   DEFAULT_GATE_EXECUTOR,
+  DEFAULT_MAX_LOCAL_WAIT_SECONDS,
   GATE_EXECUTOR_KINDS,
   GATE_POLL_MIN_SECONDS,
+  GATE_READ_PRIORITIES,
 } from '@better-effect/zf-model';
 import type { GateExecutorConfig, GateExecutorKind } from '@better-effect/zf-model';
 import { namesIn } from './cli-config-names.ts';
@@ -36,6 +38,40 @@ function listIn(
   return names?.every(allowed) === true ? names : undefined;
 }
 
+function readsIn(
+  section: Record<string, unknown>,
+  problems: string[],
+): Pick<GateExecutorConfig, 'readPriority' | 'shareReads'> {
+  const named = propertyOf(section, 'readPriority', isString);
+  const readPriority = GATE_READ_PRIORITIES.find((one) => one === named);
+  const shareReads = propertyOf(section, 'shareReads', isBoolean);
+  for (const [key, found] of Object.entries({ readPriority, shareReads })) {
+    if (found === undefined && Object.hasOwn(section, key)) problems.push(`${KEY}.${key}`);
+  }
+  return {
+    ...(readPriority === undefined ? {} : { readPriority }),
+    ...(shareReads === undefined ? {} : { shareReads }),
+  };
+}
+
+function overflowIn(
+  section: Record<string, unknown>,
+  problems: string[],
+): Pick<GateExecutorConfig, 'maxLocalWaitSeconds' | 'alwaysCi'> {
+  const seconds = wholeIn(section, 'maxLocalWaitSeconds', DEFAULT_MAX_LOCAL_WAIT_SECONDS, 0);
+  const names = namesIn(section, 'alwaysCi', []);
+  const alwaysCi =
+    names?.every((name) => CI_EXECUTOR_GATES.includes(name)) === true ? names : undefined;
+  if (seconds === undefined) problems.push(`${KEY}.maxLocalWaitSeconds`);
+  if (alwaysCi === undefined) problems.push(`${KEY}.alwaysCi`);
+  return {
+    ...(Object.hasOwn(section, 'maxLocalWaitSeconds') && seconds !== undefined
+      ? { maxLocalWaitSeconds: seconds }
+      : {}),
+    ...(Object.hasOwn(section, 'alwaysCi') && alwaysCi !== undefined ? { alwaysCi } : {}),
+  };
+}
+
 export function gateExecutorIn(
   root: unknown,
   problems: string[],
@@ -66,6 +102,8 @@ export function gateExecutorIn(
       startSeconds: whole('startSeconds', 1),
       limitMinutes: whole('limitMinutes', 1),
       pollSeconds: whole('pollSeconds', GATE_POLL_MIN_SECONDS),
+      ...readsIn(section, problems),
+      ...overflowIn(section, problems),
     },
   };
 }

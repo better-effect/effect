@@ -112,9 +112,21 @@ function finishPoolOf(c: WiringContext): Pick<FinishDeps, 'pool'> {
     pool: {
       entered: () => {
         if (c.memory.claimTask !== undefined) c.memory.freedInClaim = true;
+        c.memory.claimSoon();
         c.memory.wake.wake();
       },
     },
+  };
+}
+
+function finishTailOf(
+  config: WiringContext['plan']['config'],
+): Pick<FinishDeps, 'detachTail' | 'lateScratches' | 'carryFacts'> {
+  const { finish, finishTail } = config;
+  return {
+    detachTail: finishTail?.detach ?? DEFAULT_FINISH_TAIL.detach,
+    lateScratches: finishTail?.scratches ?? false,
+    carryFacts: finish?.carryFacts === true,
   };
 }
 
@@ -124,7 +136,7 @@ export function finishDepsOf(
 ): FinishDeps {
   const { limits } = c.knowledge;
   return {
-    tracker: c.tracker,
+    tracker: c.urgent ?? c.tracker,
     git: c.git,
     gitLock: c.lock,
     files: c.deps.files.runs,
@@ -161,10 +173,8 @@ export function finishDepsOf(
       if (!c.memory.tasks.has(key)) c.memory.start(key, work);
     },
     ...(c.plan.config.faults === undefined ? {} : { faults: c.plan.config.faults }),
-    detachTail: c.plan.config.finishTail?.detach ?? DEFAULT_FINISH_TAIL.detach,
     ...finishPoolOf(c),
-    lateScratches: c.plan.config.finishTail?.scratches ?? false,
-    carryFacts: c.plan.config.finish?.carryFacts === true,
+    ...finishTailOf(c.plan.config),
     usageUnknown: c.memory.usageUnknown,
     unmarkedEnds: c.memory.unmarkedEnds,
     stopping: () => c.memory.signal.kind !== 'none',
@@ -191,6 +201,7 @@ export function finishDepsOf(
     releaseBy: c.memory.releaseBy,
     ...(c.plan.config.localGates === undefined ? {} : { localGates: c.plan.config.localGates }),
     ...(c.plan.config.generators === undefined ? {} : { generators: c.plan.config.generators }),
+    ...(c.plan.config.commitAllow === undefined ? {} : { commitAllow: c.plan.config.commitAllow }),
     mainClone: c.plan.mainClone,
     questionsToQuorum: c.plan.config.decide.questionsToQuorum,
     checkAsker: c.plan.config.decide.checkAsker === true,
@@ -210,6 +221,9 @@ export function finishDepsOf(
       preflight: c.plan.config.preflight,
       planBase: c.plan.config.planBase,
       frozenPaths: c.plan.config.frozenPaths,
+      ...(c.plan.config.closedFolders === undefined
+        ? {}
+        : { closedFolders: c.plan.config.closedFolders }),
       exactJudge: c.plan.config.gateJudge?.exact === true,
     },
     selfCheckCommand: ['node', c.deps.tools.worker],
