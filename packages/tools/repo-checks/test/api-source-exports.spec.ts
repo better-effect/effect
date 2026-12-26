@@ -36,6 +36,21 @@ function staleLines(dropped: RegExp, decision: string): readonly string[] {
   return SPEC_TEXT.split('\n').filter((line) => dropped.test(line) && !line.includes(decision));
 }
 
+function abortReasonRows(setBy: string): readonly string[] {
+  const [, after = ''] = SPEC_TEXT.split('\n### Abort reasons set by core\n');
+  const [section = ''] = after.split('\n#');
+  return section.split('\n').filter((line) => line.startsWith('|') && line.includes(setBy));
+}
+
+function locallyExported(file: string): readonly string[] {
+  return parsed(`docs/specs/api-sources/${file}`).statements.flatMap((statement) => {
+    if (!ts.isExportDeclaration(statement) || statement.moduleSpecifier !== undefined) return [];
+    const { exportClause } = statement;
+    if (exportClause === undefined || !ts.isNamedExports(exportClause)) return [];
+    return exportClause.elements.map(({ name, propertyName }) => (propertyName ?? name).text);
+  });
+}
+
 describe('the API specs list the shipped exports of the decision', () => {
   it('[ASE-01] cache declares DEFAULT_MEMO_CAPACITY with a doc line @DL-233', () => {
     const text = documented('cache.d.ts', 'DEFAULT_MEMO_CAPACITY');
@@ -80,28 +95,30 @@ describe('the API specs list the shipped exports of the decision', () => {
     expect(staleLines(TRANSIENT_DROPPED, 'DL-169')).toStrictEqual([]);
   });
 
-  it('[ASE-08] schema declares ParseError with no Base constant @DL-379', () => {
+  it('[ASE-589-1] schema declares ParseError with no Base constant @DL-379', () => {
     const { text } = parsed('docs/specs/api-sources/schema.d.ts');
     expect(text).toContain(PARSE_ERROR_CLASS);
     expect(text).not.toContain('ParseErrorBase');
     expect(SPEC_TEXT).not.toContain('ParseErrorBase');
   });
 
-  it('[ASE-09] timeout aborts the op with TimeoutLimitError as the reason @DL-144', () => {
+  it('[ASE-589-2] timeout aborts the op with TimeoutLimitError as the reason @DL-144', () => {
     const text = documented('core.d.ts', 'timeout');
     expect(text).toContain("the op's signal is aborted (reason: a `TimeoutLimitError`)");
     expect(SPEC_TEXT).toContain(text);
-    expect(SPEC_TEXT).toContain(
+    expect(abortReasonRows('`timeout`')).toStrictEqual([
       '| A `TimeoutLimitError` instance | `timeout`, on the op it stops |',
-    );
+    ]);
   });
 
-  it('[ASE-10] [regression] the type-only brands stay unexported @DL-434', () => {
+  it('[ASE-589-3] [regression] the type-only brands stay unexported @DL-434', () => {
     expect(documented('config.d.ts', 'secretType')).toBe(
       'declare const secretType: unique symbol;',
     );
     expect(documented('core.d.ts', 'resourceBrand')).toBe(
       'declare const resourceBrand: unique symbol;',
     );
+    expect(locallyExported('config.d.ts')).not.toContain('secretType');
+    expect(locallyExported('core.d.ts')).not.toContain('resourceBrand');
   });
 });
