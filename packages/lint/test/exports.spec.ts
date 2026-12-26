@@ -134,6 +134,7 @@ const REGISTERED: Readonly<Record<string, true>> = {
   'no-repo-paths': true,
   'no-weakmap-side-table': true,
   'airlock-at-edges': true,
+  'airlock-needs-library-call': true,
   'no-shared-op-state': true,
   'no-signal-swallow': true,
   'no-suspicious-duration': true,

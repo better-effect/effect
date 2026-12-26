@@ -219,6 +219,17 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
+  it('[NLC-07] airlock-needs-library-call is in no preset, warns at the root gate and is an error on changed files, with the border scope', () => {
+    expect(rowOf('airlock-needs-library-call')?.presets).toStrictEqual([]);
+    const options = [{ airlockDirs: scopeRef('tools-border') }];
+    const reason = 'warn for the repository; enforced on touched files';
+    expect(settingsOfID('airlock-needs-library-call')).toStrictEqual([
+      { gate: 'changed', level: 'error' },
+      { gate: 'root', level: 'warn', options, reason },
+      { gate: 'changed', level: 'error', options },
+    ]);
+  });
+
   it('[RC-18] the options of the root settings of no-empty and consistent-type-imports equal the ones of borrowed.recommended', () => {
     const noEmpty = rootOptionsOf('no-empty');
     expect(noEmpty).toStrictEqual([{ allowEmptyCatch: false }]);
