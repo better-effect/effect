@@ -21,6 +21,13 @@ The upgrade command migrates Effect code and writes a migration report.
 
 The check command verifies a migrated tree.
 
+## upgrade: the lines of the migration report
+
+1. The line and the column of a site row refer to the file as it is when the report is written. This holds for each codemod pass and for sites that are left in place.
+2. A rewritten site points at the text that replaced it.
+3. When a later edit deleted the text of a site, the row points at the text that follows that place, or at the last line with text when nothing follows.
+4. The id of a row is `<file>:<line>:<column>`. The second row at the same position ends with `#2`, the third with `#3`.
+
 ## check: which presets run
 
 `better-effect check` and `check --fix` choose the lint presets from the files in scope. If no file in scope imports `effect` or `@effect/*`, the run uses `strict`. If one file in scope imports it, the run uses `migrate-from-effect` and `strict` together. The step 1 fixes and the agent step use the same rule.
