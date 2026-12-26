@@ -72,7 +72,7 @@ function normalizeEntry(path: string): string | undefined {
 }
 
 export function findEntries(project: ProjectInfo): readonly EntryPoint[] {
-  const pkg = project.packageJson;
+  const pkg = project.packageJSON;
   const bin = pkg['bin'];
   const named: Record<EntryPoint['origins'][number], readonly string[]> = {
     main: typeof pkg['main'] === 'string' ? [pkg['main']] : [],

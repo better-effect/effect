@@ -5,7 +5,7 @@ export type ImportExtension = '.ts' | '.js' | '';
 export interface ProjectInfo {
   readonly cwd: string;
   readonly tsconfig: string;
-  readonly packageJson: Readonly<Record<string, unknown>>;
+  readonly packageJSON: Readonly<Record<string, unknown>>;
   readonly bundlerEntries: readonly string[];
   readonly importStyle: ImportStyle;
   readonly extension: ImportExtension;
