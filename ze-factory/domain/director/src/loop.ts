@@ -134,6 +134,7 @@ function begin(
       shareMs: budget.shareMs,
       heldEveryMs: budget.heldEveryMs,
       feed: plan.config.changeFeed ?? DEFAULT_CHANGE_FEED,
+      itemReads: plan.config.github?.itemReads ?? 'rest',
     });
     const tracker = share.port;
     const wiring: WiringContext = {
