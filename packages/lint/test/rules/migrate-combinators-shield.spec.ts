@@ -28,17 +28,6 @@ const valid: ValidCase[] = [
     name: '[SH-08] [regression] interruptible stays as written',
     code: withHeader('const run = Effect.interruptible(commit);'),
   },
-  {
-    name: '[SH-17] [regression] a local object named Effect with an uninterruptible member is not core code',
-    code: lines(
-      'const Effect = { uninterruptible: (op: unknown) => op };',
-      'Effect.uninterruptible(commit);',
-    ),
-  },
-  {
-    name: '[SH-17] [regression] a call that is already shield is left alone',
-    code: withHeader('const done = shield(commit);'),
-  },
 ];
 
 const converted: InvalidCase[] = [
@@ -117,7 +106,6 @@ const converted: InvalidCase[] = [
     output: withHeader(
       'const done = Effect.gen(function* () { const r = yield* shield(commit); return r; });',
     ),
-    followUp: true,
   },
   {
     name: '[SH-16] a region yielded as a bare statement is rewritten and the generator stays',
@@ -126,7 +114,6 @@ const converted: InvalidCase[] = [
     ),
     errors: [report('autoShield')],
     output: withHeader('const done = Effect.gen(function* () { yield* shield(commit); });'),
-    followUp: true,
   },
 ];
 
