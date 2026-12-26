@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { execPath } from 'node:process';
 import { describe, expect, it } from '@rstest/core';
@@ -12,6 +12,7 @@ const PACKAGE = 'packages/tools/behaviour-coverage';
 const ENTRY = `${PACKAGE}/src/main.ts`;
 const OLD_SCRIPT = 'tools/scripts/behaviour-coverage.ts';
 const PROCESS_TIMEOUT_MS = 60_000;
+const REMOVED_TEXTS: readonly string[] = ['BehaviourCoverageExit', 'args[index]'];
 const LINT_LISTS: readonly string[] = Object.freeze([
   'eslint.config.ts',
   '.oxlintrc.json',
@@ -35,7 +36,7 @@ function keysOf(value: unknown): readonly string[] {
 }
 
 describe('behaviour-coverage package', () => {
-  it('[BCP-01] the manifest is private, needs only the kernel, the tools io package and typescript and exports one entry', async () => {
+  it('[BCP-01] [regression] the manifest is private, needs only the kernel, the entry package, the tools io package and typescript and exports one entry', async () => {
     const manifest = await jsonOf(`${PACKAGE}/package.json`);
     expect(manifest).toMatchObject({
       name: '@better-effect/tools-behaviour-coverage',
@@ -43,6 +44,7 @@ describe('behaviour-coverage package', () => {
     });
     expect(keysOf(manifest['dependencies'])).toStrictEqual([
       '@better-effect/kernel',
+      '@better-effect/tools-entry',
       '@better-effect/tools-io',
       'typescript',
     ]);
@@ -80,11 +82,27 @@ describe('behaviour-coverage package', () => {
       timeout: PROCESS_TIMEOUT_MS,
     });
     expect(ran.status).toBe(2);
-    expect(ran.stderr).toContain('unknown argument: --bogus');
+    expect(ran.stderr).toContain("BehaviourCoverageUsageError: Unknown option '--bogus'");
   });
 
   it('[BCP-05] the old script is gone and no lint list names it', () => {
     expect(existsSync(path.join(ROOT, OLD_SCRIPT))).toBe(false);
     expect(LINT_LISTS.filter((file) => textOf(file).includes(OLD_SCRIPT))).toStrictEqual([]);
+  });
+
+  it('[BCP-06] the entry is one runTool call and no argument loop or exit class is left', () => {
+    const statements = textOf(ENTRY)
+      .split('\n')
+      .filter((line) => line !== '' && !line.startsWith('import '));
+    expect(statements).toStrictEqual(['runTool(checkBehaviourCoverage, EXIT_CODES);']);
+    const sources = readdirSync(path.join(ROOT, PACKAGE, 'src'), {
+      encoding: 'utf8',
+      recursive: true,
+    }).filter((file) => file.endsWith('.ts'));
+    const left = sources.filter((file) => {
+      const text = textOf(`${PACKAGE}/src/${file}`);
+      return REMOVED_TEXTS.some((removed) => text.includes(removed));
+    });
+    expect(left).toStrictEqual([]);
   });
 });

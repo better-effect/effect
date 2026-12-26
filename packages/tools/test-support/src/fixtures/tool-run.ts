@@ -1,4 +1,4 @@
-import { run, unreachable } from '@better-effect/kernel';
+import { causeOf, panic, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 
 const EXIT_PASSED = 0;
@@ -21,7 +21,7 @@ export async function runToolMain(
 ): Promise<ToolRun> {
   const result = await run(main, { args, cwd });
   if (result.kind === 'ok') return { code: EXIT_PASSED, failure: '' };
-  if (result.kind !== 'failure') return unreachable(`expected an exit code, got ${result.kind}`);
+  if (result.kind !== 'failure') return panic(causeOf(result));
   const { name, message } = result.error;
   return { code: exitCodes[name], failure: `${name}: ${message}` };
 }
