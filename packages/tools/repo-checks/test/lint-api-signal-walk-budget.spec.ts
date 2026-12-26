@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { callbackSignalLast } from '../lint-api/callback-signal-last.ts';
-import { signalInOptions } from '../lint-api/signal-in-options.ts';
-import { reportOk } from './support/lint-api-entries.ts';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
-import { SOURCES } from './support/lint-api-sources.ts';
+import { callbackSignalLast } from '../../../../tools/scripts/lint-api/callback-signal-last.ts';
+import { signalInOptions } from '../../../../tools/scripts/lint-api/signal-in-options.ts';
+import { reportOk } from '../../../../tools/scripts/test/support/lint-api-entries.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '../../../../tools/scripts/test/support/lint-api-root.ts';
+import { SOURCES } from '../../../../tools/scripts/test/support/lint-api-sources.ts';
 
 const CHECK_TIMEOUT_MS = 60_000;
 const STOPPED = 'the signal check stopped';
