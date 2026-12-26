@@ -500,6 +500,28 @@ describe('channel feeds: unit tests generated from this BDD description: Given t
     });
   });
 
+  it('[FD-21] a comment of the bot reads as one of the login that it acts for, also with a claim that the login posted, and another bot does not (valid, invalid)', async () => {
+    const trust = { trustedLogins: [], actsFor: { 'runner-app[bot]': 'octo' } };
+    const said = (id: number, login: string, body: string): unknown => ({
+      id,
+      issue_url: 'https://api.github.com/repos/owner/name/issues/5',
+      user: { login },
+      body,
+    });
+    const claim = said(1, 'octo', 'CLAIM stage=code-review worker=octo/mac/w9 model=m9');
+    const byOf = (login: string): string | undefined =>
+      notesOf([said(2, login, 'VERDICT: APPROVED'), claim], [], trust)[5]?.by;
+    expect(byOf('runner-app[bot]')).toBe('w9 (m9) on mac, a runner of octo');
+    expect(byOf('other[bot]')).toBe('a runner of other bot');
+    const ended = said(3, 'runner-app[bot]', 'TRACE worker=w1 outcome=completed');
+    expect(runsOf([ended], 2, trust).runs[0]?.who).toBe('w1, a runner of octo');
+    const run = world();
+    run.feeds.comments = done([ended]);
+    const feed = feedOf({ ...run.input, trust });
+    await feed({ after: 1, own: [], events: 1, traces: 2 });
+    expect(run.posts.some(({ text }) => text.includes('a runner of octo'))).toBe(true);
+  });
+
   it('[FD-16] a note with no claim of the same account names only the account, and a note with no account names nobody (invalid, exceptional)', () => {
     const said = (login: string | undefined, body: string, number: number): unknown => ({
       issue_url: `https://api.github.com/repos/owner/name/issues/${String(number)}`,
