@@ -1,7 +1,8 @@
 import { all, run, unreachable } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
+import { limiter } from '../src/index.ts';
 import type { LimiterAlgorithm } from '../src/index.ts';
-import { brokenStore, memoryStore, probeOf } from './support/limiter.ts';
+import { brokenStore, memoryStore, probeOf, probeWrapped } from './support/limiter.ts';
 import { flush } from './support/ops.ts';
 import { abortable } from './support/retry.ts';
 
@@ -69,6 +70,13 @@ describe('schedule/limiter store', () => {
     const { calls, rejected } = probeOf({ limit: 2, window: 1000, store, key: 'a' });
     expect(await calls(3)).toStrictEqual(['ok', 'ok', 500]);
     expect((await rejected()).key).toBe('a');
+
+    const shared = limiter({ limit: 1, window: 1000, store, key: 'a' });
+    const one = probeWrapped(shared);
+    const other = probeWrapped(shared, one.clock);
+    expect(await one.calls(1)).toStrictEqual(['ok']);
+    expect(await other.calls(1)).toStrictEqual([1000]);
+    expect(other.runs()).toBe(0);
     expect(storeCalls).toStrictEqual([]);
   });
 
@@ -244,6 +252,20 @@ describe('schedule/limiter store', () => {
     });
     expect(runs()).toBe(3);
     expect(await call()).toBe(1000);
+
+    const spread = memoryStore();
+    const shared = limiter({ limit: 3, window: 3000, store: spread.store, key: 'a' });
+    const one = probeWrapped(shared, clock);
+    const other = probeWrapped(shared, clock);
+    const mixed = await run(
+      all([one.limited, other.limited, one.limited, other.limited, one.limited]),
+      {},
+      { clock },
+    );
+    expect(mixed.kind === 'failure' && mixed.error.name).toBe('RateLimitExceeded');
+    expect(one.runs() + other.runs()).toBe(3);
+    expect(await one.call()).toBe(1000);
+    expect(await other.call()).toBe(1000);
   });
 
   it('[LMS-17] a rejected call writes nothing to the store', async () => {

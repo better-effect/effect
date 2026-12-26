@@ -2,7 +2,7 @@ import { run } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
 import { RateLimitExceeded, limiter } from '../src/index.ts';
-import { probeOf } from './support/limiter.ts';
+import { probeOf, probeWrapped } from './support/limiter.ts';
 import { failWith, scripted, succeed } from './support/ops.ts';
 import { Busy } from './support/retry.ts';
 
@@ -132,6 +132,13 @@ describe('schedule/limiter', () => {
     expect(await first.calls(2)).toStrictEqual(['ok', 1000]);
     expect(await second.calls(2)).toStrictEqual(['ok', 1000]);
     expect(await first.calls(1)).toStrictEqual([1000]);
+
+    const shared = limiter(options);
+    const one = probeWrapped(shared, clock);
+    const other = probeWrapped(shared, clock);
+    expect(await one.calls(1)).toStrictEqual(['ok']);
+    expect(await other.calls(1)).toStrictEqual([1000]);
+    expect(other.runs()).toBe(0);
   });
 
   it('[LMR-11] without a store the error has no key, also not in toJSON', async () => {
