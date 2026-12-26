@@ -258,7 +258,9 @@ describe('user preset tiers', () => {
       expect(Object.keys(presets[tier]).toSorted(), tier).toStrictEqual(ids.map(full).toSorted());
       const baseOnly = presetRowIds(base).filter((id) => !ids.includes(id));
       expect(baseOnly.length, tier).toBeGreaterThan(0);
-      expect(Object.keys(folded(tier)), tier).toEqual(expect.arrayContaining(baseOnly.map(full)));
+      expect(Object.keys(folded(tier)), tier).toStrictEqual(
+        expect.arrayContaining(baseOnly.map(full)),
+      );
     }
   });
 });
