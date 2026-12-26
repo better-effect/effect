@@ -39,9 +39,9 @@ const CONFIGS = {
   avoid80: { arrowParens: 'avoid', printWidth: 80, quoteProps: 'consistent' },
 };
 const CODE_EDITS = [
-  ['response, now())', 'response, now)'],
+  ['date.getUTCMonth()', 'date.getUTCMonth'],
   ['* 100 + shortYear', '* (100 + shortYear)'],
-  ['const failure =', 'let failure ='],
+  ['const response =', 'let response ='],
   ['if (!TRANSIENT_STATUSES', 'if (TRANSIENT_STATUSES'],
   ["'Jan Feb", "'JanFeb"],
   ['readonly transient', 'transient'],
@@ -208,7 +208,7 @@ describe('check: generated airlocks against the latest template', () => {
     );
   });
 
-  it('[ATD-10] an edit that changes the code is a difference', async () => {
+  it('[ATD-10] [regression] an edit that changes the code is a difference', async () => {
     expect(await reported(CODE_EDITS)).toStrictEqual(CODE_EDITS.map(([, to]) => to));
   });
 
