@@ -1,6 +1,5 @@
-import { causeOf, op } from '@better-effect/core';
-import type { Op } from '@better-effect/core';
-import { randomUUID } from 'node:crypto';
+import { causeOf, cryptoIds, op, provide } from '@better-effect/core';
+import type { IdSource, Op } from '@better-effect/core';
 import { dirname, join } from 'node:path';
 import type { CheckOptions, check } from '../check.ts';
 import { attempt } from '../airlocks/attempt.ts';
@@ -258,12 +257,12 @@ const inCheckout = (run: AgentRun, ctx: BatchContext) =>
   });
 
 const oneBatch = (run: AgentRun, live: ScopedCheck, batch: number) =>
-  op('oneBatch')(async (ctx): Promise<BatchResult> => {
+  op<{ deps: { ids: IdSource } }>('oneBatch')(async (ctx): Promise<BatchResult> => {
     const { ports, project } = run;
     const clean = await ports.git.isClean(project.cwd, { signal: ctx.signal });
     if (!clean) return stopped(BETWEEN_LINE);
     const start = await ports.git.headSha(project.cwd, { signal: ctx.signal });
-    const name = `${CHECKOUT_PREFIX}${randomUUID()}-${String(batch)}`;
+    const name = `${CHECKOUT_PREFIX}${ctx.deps.ids.randomUUID()}-${String(batch)}`;
     const dir = join(dirname(project.cwd), name);
     const added = await addCheckout(ports, project.cwd, dir, start);
     if (!added.ok) {
@@ -299,7 +298,7 @@ export const runAgentStep = (run: AgentRun, first: ScopedCheck): Op<readonly str
         runCheck: run.runCheck,
         tools: run.tools,
       };
-      const step = await ctx.use(oneBatch(activeRun, live, batch));
+      const step = await ctx.use(provide(oneBatch(activeRun, live, batch), { ids: cryptoIds }));
       if (step.kind === 'stopped') {
         lines.push(step.line);
         if (step.blockedRule === undefined) break;

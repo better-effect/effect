@@ -1,8 +1,7 @@
-import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { causeOf, NamedError, op, panic, run } from '@better-effect/core';
-import type { Op } from '@better-effect/core';
+import { causeOf, cryptoIds, NamedError, op, panic, provide, run } from '@better-effect/core';
+import type { IdSource, Op } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
 import type { Worktree } from './bench/types.ts';
 import type { Ports } from './ports.ts';
@@ -55,6 +54,11 @@ const realTmpdir = (ports: Ports) =>
     return (resolved.kind === 'ok' ? resolved.value : undefined) ?? tmpdir();
   });
 
+const beforeRoot = (ports: Ports) =>
+  op<{ deps: { ids: IdSource } }>('beforeRoot')(async (ctx): Promise<string> =>
+    join(await ctx.use(realTmpdir(ports)), `be-before-${ctx.deps.ids.randomUUID()}`),
+  );
+
 const checkoutBefore = (cwd: string, { path, root }: BeforeWorktree, ports: Ports): Op<void> =>
   op('checkoutBefore')(async (ctx): Promise<void> => {
     const add = await ports.exec.run('git', ['worktree', 'add', '--detach', root, 'HEAD'], cwd, {
@@ -85,7 +89,7 @@ export const addBeforeWorktree = (
 ): Op<BeforeWorktree> =>
   op('addBeforeWorktree')(async (ctx): Promise<BeforeWorktree> => {
     const prefix = await projectPrefix(cwd, ports);
-    const root = join(await ctx.use(realTmpdir(ports)), `be-before-${randomUUID()}`);
+    const root = await ctx.use(provide(beforeRoot(ports), { ids: cryptoIds }));
     const path = prefix === '' ? root : join(root, prefix);
     const gitSha = await ports.git.headSha(cwd, { signal: ctx.signal });
     const before: BeforeWorktree = { path, gitSha, root };
