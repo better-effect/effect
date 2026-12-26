@@ -104,6 +104,16 @@ export const TAGGED_ERROR_TO_SCHEMA_CASES: readonly SiteCase[] = [
   },
   {
     rule: 'migrate-schema',
+    messageId: 'autoTaggedStruct',
+    code: "import { Schema } from 'effect';\nconst Circle = Schema.TaggedStruct('Circle', { radius: aField });",
+  },
+  {
+    rule: 'migrate-schema',
+    messageId: 'autoTaggedUnion',
+    code: "import { Schema } from 'effect';\nconst Shape = Schema.TaggedUnion({ Circle: { radius: aField }, Dot: {} });",
+  },
+  {
+    rule: 'migrate-schema',
     messageId: 'autoAnnotate',
     code: "import { Schema } from 'effect';\nconst Name = Schema.String.annotate({ message: 'Name must be text' });",
   },

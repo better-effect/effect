@@ -42,6 +42,8 @@ const EXPECTED_MESSAGE_KEYS: readonly (readonly [string, string])[] = [
   ['migrate-schema/autoMissingKey', 'Schema.annotateKey'],
   ['migrate-schema/autoSchemaError', 'Schema.SchemaError'],
   ['migrate-schema/autoSchemaType', 'Schema.Type'],
+  ['migrate-schema/autoTaggedStruct', 'Schema.Struct'],
+  ['migrate-schema/autoTaggedUnion', 'Schema.Struct'],
   ['migrate-schema/fallbackFilterThrows', 'Checks.canThrow'],
   ['migrate-services/autoLayerEntry', 'Layer.succeed'],
   ['migrate-services/autoLayerMerge', 'Layer.mergeAll'],
@@ -99,7 +101,7 @@ describe('MESSAGE_KEYS (T-1272)', () => {
     });
   }
 
-  it('[MS-05] [regression] MESSAGE_KEYS keeps its entries and is frozen (valid)', () => {
+  it('[MS-05] MESSAGE_KEYS keeps its entries and is frozen (valid)', () => {
     expect(Object.entries(MESSAGE_KEYS).toSorted(([a], [b]) => (a < b ? -1 : 1))).toStrictEqual(
       EXPECTED_MESSAGE_KEYS,
     );
