@@ -1,6 +1,12 @@
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { causeOf, panic } from '@better-effect/core';
+import { DEFAULT_BASE, changedPaths } from '@better-effect/tools-changed-files/changed-files';
 import ts from 'typescript';
 import { PUBLIC_ENTRIES } from '../config/lint/public-entries.ts';
+import { readDeclarations } from './airlocks/api-report-io.ts';
+import { projectRootOf } from './api-report-settings.ts';
+import { publicExportsOf } from './changed-lint-public.ts';
 import type { PublicExports } from './changed-lint-public.ts';
 
 export const UNDOCUMENTED_MESSAGE_ID = 'ae-undocumented';
@@ -187,4 +193,55 @@ export function docVerdict(findings: readonly DocFinding[], scope: DocScope): Do
     (file) => `${file} has no source file: judged by the src folder of package ${project}`,
   );
   return { failures, warnings, notes: [...refused, ...judged] };
+}
+
+export interface DocSubject {
+  readonly root: string;
+  readonly project: string;
+}
+
+const BUILD_CONFIG = 'rslib.config.ts';
+const DIST_ROOT = /root:\s*'(?:\.\/)?([^']+)'/u;
+const DEFAULT_DIST = 'dist';
+const DEFAULT_SOURCE = 'src';
+
+function layoutOf(subject: DocSubject): SourceLayout {
+  const projectRoot = projectRootOf(subject.root, subject.project);
+  const folder = `packages/${subject.project}`;
+  const config = path.join(projectRoot, 'tsconfig.lib.json');
+  const parsed = ts.readConfigFile(config, (file) => ts.sys.readFile(file));
+  const options =
+    parsed.config === undefined
+      ? undefined
+      : ts.parseJsonConfigFileContent(parsed.config, ts.sys, projectRoot).options;
+  const sourceDir =
+    options?.rootDir === undefined
+      ? DEFAULT_SOURCE
+      : path.relative(projectRoot, options.rootDir).split(path.sep).join('/');
+  const build = path.join(projectRoot, BUILD_CONFIG);
+  const distDir = existsSync(build)
+    ? (DIST_ROOT.exec(readFileSync(build, 'utf8'))?.[1] ?? DEFAULT_DIST)
+    : DEFAULT_DIST;
+  return { distDir: `${folder}/${distDir}`, sourceDir: `${folder}/${sourceDir}` };
+}
+
+export async function docFailures(
+  subject: DocSubject,
+  messages: readonly UndocumentedMessage[],
+): Promise<readonly string[]> {
+  const declarations = await readDeclarations(messages.map((message) => message.file));
+  if (declarations.kind === 'failure') return [declarations.error.message];
+  if (declarations.kind !== 'ok') return panic(causeOf(declarations));
+  const changed = changedPaths(subject.root, DEFAULT_BASE, process.env);
+  const layout = layoutOf(subject);
+  const verdict = docVerdict(undocumentedExports(messages, declarations.value, subject.root), {
+    project: subject.project,
+    changed: changed.ok ? changed.files : undefined,
+    publicExports: publicExportsOf(subject.root),
+    sourceOf: (file) =>
+      sourceFileOf(file, layout, (candidate) => existsSync(path.join(subject.root, candidate))),
+  });
+  for (const note of verdict.notes) console.warn(`note: ${note}`);
+  for (const warning of verdict.warnings) console.warn(`warning: ${warning}`);
+  return verdict.failures;
 }

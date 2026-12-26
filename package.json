@@ -25,7 +25,7 @@
     "pack:offline": "nx run tools:pack",
     "changeset": "changeset",
     "release:version": "nx run tools-release-version:run",
-    "release:check": "nx run tools:tested-reuse"
+    "release:check": "nx run-many -t tested-reuse,release-record --output-style=static"
   },
   "devDependencies": {
     "@better-effect/core": "workspace:*",
@@ -35,6 +35,7 @@
     "@better-effect/tools-hooks": "workspace:*",
     "@better-effect/tools-io": "workspace:*",
     "@better-effect/tools-lint-config": "workspace:*",
+    "@better-effect/tools-pr-size": "workspace:*",
     "@better-effect/tools-queue-verdict": "workspace:*",
     "@better-effect/tools-test-support": "workspace:*",
     "@changesets/cli": "catalog:",

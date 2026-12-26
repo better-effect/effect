@@ -1,13 +1,10 @@
-import { causeOf, NamedError, op, runMain } from '@better-effect/kernel';
+import { causeOf, op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
-import { argv, cwd } from 'node:process';
-import { realPath } from '@better-effect/tools-io';
 import { BOOTSTRAP_FLAG, EXIT_FAILURE, EXIT_PASS, EXIT_USAGE, USAGE } from './constants.ts';
 import { bootstrapAlpha, releaseVersion } from './release.ts';
+import { startCommand } from './start-command.ts';
 import { TREE_USAGE, treeArgs, treeOf } from './tree-args.ts';
-
-class ReleaseVersionExit extends NamedError('ReleaseVersionExit')<{ readonly code: number }> {}
 
 const runCommand = (root: string, args: readonly string[]): Op<number> =>
   op('release-version-command')(async (ctx) => {
@@ -31,18 +28,4 @@ const runCommand = (root: string, args: readonly string[]): Op<number> =>
     return EXIT_PASS;
   });
 
-function isThisFile(entry: string | undefined): boolean {
-  if (entry === undefined) return false;
-  const real = realPath(entry);
-  return real.kind === 'ok' && real.value === import.meta.filename;
-}
-
-if (isThisFile(argv[1])) {
-  runMain(
-    op<{ errors: ReleaseVersionExit }>('release-version-entry')(async (ctx) => {
-      const code = await ctx.use(runCommand(cwd(), argv.slice(2)));
-      return code === EXIT_PASS ? code : ctx.fail(new ReleaseVersionExit({ code }));
-    }),
-    { exitCode: (failure) => failure.code, report: false, signals: [] },
-  );
-}
+startCommand(import.meta.filename, runCommand);

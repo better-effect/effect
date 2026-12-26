@@ -15,7 +15,7 @@ function messageOf(patch: Record<string, unknown>): string | undefined {
   return found.kind === 'failure' ? found.error.message : undefined;
 }
 
-describe('config key claimWalk: unit tests generated from this BDD description: Given the text of a config file with or without the key claimWalk, When the start decodes the config, Then a missing key leaves the field out, an empty section gives 40 fresh reads, a whole number from 0 is kept (CCWK-01, CCWK-02); a section that is no object names claimWalk and any other value names claimWalk.freshReads (CCWK-03, CCWK-04); and the file of the repository turns the cap off with 0 and holds a queue wait of 5 minutes (CCWK-05); and queueWaitMinutes is kept from 0 and any other value is named (CCWK-06, CCWK-07), the flag findPull is read the same way (CCWK-08), and warmWidth is kept from 1 (CCWK-09), and the flag stopOnLimit is read like findPull (CCWK-10), and so is the flag listSlots (CCWK-11)', () => {
+describe('config key claimWalk: unit tests generated from this BDD description: Given the text of a config file with or without the key claimWalk, When the start decodes the config, Then a missing key leaves the field out, an empty section gives 40 fresh reads, a whole number from 0 is kept (CCWK-01, CCWK-02); a section that is no object names claimWalk and any other value names claimWalk.freshReads (CCWK-03, CCWK-04); and the file of the repository turns the cap off with 0 and holds a queue wait of 5 minutes (CCWK-05); and queueWaitMinutes is kept from 0 and any other value is named (CCWK-06, CCWK-07), the flag findPull is read the same way (CCWK-08), and warmWidth is kept from 1 (CCWK-09), and the flag stopOnLimit is read like findPull (CCWK-10), and so is the flag listSlots (CCWK-11), and writeWidth and laneWaitSeconds are kept from 0 and shareNewWork is a flag (CCWK-12)', () => {
   it('[CCWK-01] a config with no claimWalk key has no field, and an empty section gives the default (valid)', () => {
     expect(walkOf({})).toBeUndefined();
     expect(walkOf({ claimWalk: {} })).toStrictEqual({ freshReads: 40 });
@@ -52,6 +52,9 @@ describe('config key claimWalk: unit tests generated from this BDD description: 
       warmWidth: 25,
       stopOnLimit: true,
       listSlots: true,
+      writeWidth: 3,
+      laneWaitSeconds: 60,
+      shareNewWork: true,
     });
   });
 
@@ -108,6 +111,20 @@ describe('config key claimWalk: unit tests generated from this BDD description: 
     expect(walkOf({ claimWalk: { stopOnLimit: false } })).toStrictEqual({ freshReads: 40 });
     expect(messageOf({ claimWalk: { stopOnLimit: 'yes' } })).toBe(
       'the config file has no valid claimWalk.stopOnLimit',
+    );
+  });
+
+  it('[CCWK-12] writeWidth and laneWaitSeconds are kept from 0, shareNewWork is a flag, and any other value is refused by name (valid, invalid)', () => {
+    const keys = { writeWidth: 3, laneWaitSeconds: 60, shareNewWork: true };
+    expect(walkOf({ claimWalk: keys })).toStrictEqual({ freshReads: 40, ...keys });
+    expect(walkOf({ claimWalk: { writeWidth: 0, shareNewWork: false } })).toStrictEqual({
+      freshReads: 40,
+      writeWidth: 0,
+    });
+    expect(
+      messageOf({ claimWalk: { writeWidth: -1, laneWaitSeconds: 0.5, shareNewWork: 1 } }),
+    ).toBe(
+      'the config file has no valid claimWalk.writeWidth, claimWalk.laneWaitSeconds, claimWalk.shareNewWork',
     );
   });
 
