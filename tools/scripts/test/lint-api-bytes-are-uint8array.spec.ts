@@ -619,6 +619,40 @@ describe('lint:api/bytes-are-uint8array', () => {
   );
 
   it(
+    '[BA-30] a numeric template key reads a number index signature before a plain string one (invalid, valid)',
+    () => {
+      const root = demoRoot(
+        'export declare function quiet<T extends { [index: number]: never; [name: string]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
+        'export declare function ranked<T extends { [index: number]: ArrayBuffer; [name: string]: unknown }, K extends keyof T & `${number}`>(key: K): T[K];',
+        'export declare function lone<T extends { [index: number]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
+      );
+      expect(headlinesOf(root)).toStrictEqual(
+        sorted('ranked@2 gives out ArrayBuffer (return)', 'lone@3 gives out ArrayBuffer (return)'),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-31] [regression] a number index signature leaves the other numeric template results as they are (invalid)',
+    () => {
+      const root = demoRoot(
+        'export declare function both<T extends { [index: number]: unknown; [name: `${number}`]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
+        'export declare function prefixed<T extends { [index: number]: never; [name: string]: ArrayBuffer }, K extends keyof T & `1${number}`>(key: K): T[K];',
+        'export declare function named<T extends { [name: string]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
+      );
+      expect(headlinesOf(root)).toStrictEqual(
+        sorted(
+          'both@1 gives out ArrayBuffer (return)',
+          'prefixed@2 gives out ArrayBuffer (return)',
+          'named@3 gives out ArrayBuffer (return)',
+        ),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
     '[BA-28] [regression] an exported type that only the base of an output names is still read (invalid)',
     () => {
       const dropped = demoRoot(
@@ -649,35 +683,13 @@ describe('lint:api/bytes-are-uint8array', () => {
   );
 
   it(
-    '[BA-29] a numeric template key reads a number index signature before a plain string one (invalid, valid)',
+    '[BA-29] [regression] a string signature that yields to a number or a template signature is not read (valid) @DL-353',
     () => {
       const root = demoRoot(
-        'export declare function quiet<T extends { [index: number]: never; [name: string]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
-        'export declare function ranked<T extends { [index: number]: ArrayBuffer; [name: string]: unknown }, K extends keyof T & `${number}`>(key: K): T[K];',
-        'export declare function lone<T extends { [index: number]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
+        'export declare function counted<T extends { [index: number]: string; [name: string]: string | ArrayBuffer }, K extends number>(key: K): T[K];',
+        'export declare function prefixed<T extends { [name: string]: string | ArrayBuffer; [name: `prefix-${string}`]: string }, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
       );
-      expect(headlinesOf(root)).toStrictEqual(
-        sorted('ranked@2 gives out ArrayBuffer (return)', 'lone@3 gives out ArrayBuffer (return)'),
-      );
-    },
-    CHECK_TIMEOUT_MS,
-  );
-
-  it(
-    '[BA-30] [regression] a number index signature leaves the other numeric template results as they are (invalid)',
-    () => {
-      const root = demoRoot(
-        'export declare function both<T extends { [index: number]: unknown; [name: `${number}`]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
-        'export declare function prefixed<T extends { [index: number]: never; [name: string]: ArrayBuffer }, K extends keyof T & `1${number}`>(key: K): T[K];',
-        'export declare function named<T extends { [name: string]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
-      );
-      expect(headlinesOf(root)).toStrictEqual(
-        sorted(
-          'both@1 gives out ArrayBuffer (return)',
-          'prefixed@2 gives out ArrayBuffer (return)',
-          'named@3 gives out ArrayBuffer (return)',
-        ),
-      );
+      expect(placesOf(root)).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
