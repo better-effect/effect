@@ -348,6 +348,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly preflight: Command;
   readonly planBase: Command;
   readonly closedFolders?: string;
+  readonly publicEntries?: string;
   readonly roomPrepareStages: readonly WorkState[];
   readonly frozenPaths: readonly string[];
   readonly localGates?: LocalGatesConfig;

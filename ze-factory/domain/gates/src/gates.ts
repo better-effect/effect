@@ -36,6 +36,7 @@ import { repeatedFailure, rememberFailure } from './gate-failure-memory.ts';
 import { preflight } from './gate-preflight.ts';
 import { firstFound, lanePlanOf } from './gate-lanes.ts';
 import { redOnly } from './gate-red-only.ts';
+import { testIds } from './gate-test-ids.ts';
 import { treeLock } from './gate-tree-lock.ts';
 import { RED_SCOPE_UNREAD_EXIT, findingOf } from './gate-findings.ts';
 import { failed, followUp, runOf } from './gate-run.ts';
@@ -167,6 +168,7 @@ const STEPS: Readonly<Record<RunGateName, (g: Gate, head: string) => Op<Step>>> 
   'remote-moved': (g) => remoteMoved(g),
   'main-merge': (g) => mainMerge(g),
   'closed-folders': (g) => closedFolders(g),
+  'test-ids': (g) => testIds(g),
   'frozen-paths': (g) => frozenPaths(g),
   preflight: (g) => preflight(g),
   'red-proof': (g) => redOnly(g),

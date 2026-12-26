@@ -14,6 +14,7 @@ export const LOCAL_GATE_NAMES: Readonly<Record<LocalGateStage, readonly string[]
     'remote-moved',
     'main-merge',
     'closed-folders',
+    'test-ids',
     'red-scope',
     'clean-room',
     'vocabulary',

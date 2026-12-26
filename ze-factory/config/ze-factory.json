@@ -152,6 +152,7 @@
       "remote-moved",
       "main-merge",
       "closed-folders",
+      "test-ids",
       "red-scope",
       "clean-room",
       "vocabulary",
@@ -421,6 +422,7 @@
     "--file"
   ],
   "closedFolders": "tools/config/closed-folders/closed-folders.json",
+  "publicEntries": "tools/scripts/changed-lint-public.ts",
   "roomPrepareStages": ["plan", "plan-review"],
   "frozenPaths": [
     "(^|/)(fixtures|fixture|__snapshots__)/",

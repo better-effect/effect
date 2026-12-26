@@ -21,7 +21,7 @@ function plan(how: readonly string[], other: readonly string[] = []): string {
   ].join('\n');
 }
 
-describe('measure-kit: unit tests generated from this BDD description: Given the text of a plan and a path of the saved issue body, When the command lines and the plan files are made, Then the base check names the saved file and never the issue, the plan files are the existing lintable paths under the How heading that are not new, with any other note, a number or a line in the heading (ADMK-08), an unsafe or foreign path is dropped, and a report starts with its command line and exit code', () => {
+describe('measure-kit: unit tests generated from this BDD description: Given the text of a plan and a path of the saved issue body, When the command lines and the plan files are made, Then the base check names the saved file and never the issue, the plan files are the existing lintable paths under the How heading that are not new, with any other note, a number or a line in the heading (ADMK-68), an unsafe or foreign path is dropped, and a report starts with its command line and exit code', () => {
   it('[ADMK-01] the base check takes the saved file in the build tool form, and never --issue', () => {
     expect(baseCheckArgs(FILE)).toStrictEqual([
       'nx',
@@ -64,7 +64,7 @@ describe('measure-kit: unit tests generated from this BDD description: Given the
     expect(planFilesOf(text)).toStrictEqual(['packages/a/src/kept.tsx']);
   });
 
-  it('[ADMK-08] a heading with a note, a number or a line names its file, and a deleted or a new file does not (valid, invalid)', () => {
+  it('[ADMK-68] a heading with a note, a number or a line names its file, and a deleted or a new file does not (valid, invalid)', () => {
     const text = plan([
       '### packages/a/src/a.ts (edit)',
       '### 2. `packages/a/src/b.ts`',

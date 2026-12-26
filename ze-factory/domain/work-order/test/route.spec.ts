@@ -360,7 +360,7 @@ describe('route: unit tests generated from this BDD description: Given a snapsho
     expect(entryPath(route(MERGING, requeued))).toBe('responsibilities/merge/queue-a-merge.md');
   });
 
-  it('[ADRT-46] a removal that is older than the newest approval of the code review does not eject the PR again, and a removal with no readable time does (valid, exceptional)', () => {
+  it('[ADRT-68] a removal that is older than the newest approval of the code review does not eject the PR again, and a removal with no readable time does (valid, exceptional)', () => {
     const queueAt = (at: string): QueueState => ({
       state: 'OPEN',
       headSha: HEAD,

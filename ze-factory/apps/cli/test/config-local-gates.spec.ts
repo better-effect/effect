@@ -42,6 +42,7 @@ describe('the localGates key of the config: unit tests generated from this BDD d
       'remote-moved',
       'main-merge',
       'closed-folders',
+      'test-ids',
       'red-scope',
       'clean-room',
       'vocabulary',

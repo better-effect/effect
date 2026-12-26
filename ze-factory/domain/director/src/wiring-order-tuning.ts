@@ -24,6 +24,7 @@ export type OrderConfig = Pick<
   | 'topModels'
   | 'mergeInRun'
   | 'commitAllow'
+  | 'publicEntries'
 >;
 
 export function orderConfigOf(c: Pick<WiringContext, 'plan'>): OrderConfig {
@@ -38,6 +39,7 @@ export function orderConfigOf(c: Pick<WiringContext, 'plan'>): OrderConfig {
     ...(config.sessionChecks?.enabled === true
       ? { sessionCheckCommand: config.sessionChecks.command }
       : {}),
+    ...(config.publicEntries === undefined ? {} : { publicEntries: config.publicEntries }),
     ...(config.commitAllow === undefined ? {} : { commitAllow: config.commitAllow }),
     ...(vendorPolicy.topModels === undefined ? {} : { topModels: vendorPolicy.topModels }),
   };
