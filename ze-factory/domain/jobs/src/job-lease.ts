@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import { blankRun } from '@better-effect/zf-claims';
-import { LEASE_MS, leaseUntilOf } from '@better-effect/zf-model';
+import { LEASE_MS, leaseUntilOf, oldestFirst } from '@better-effect/zf-model';
 import type {
   TrackerComment,
   StateError,
@@ -192,8 +192,7 @@ export function leasesOf(
 }
 
 function olderThan(a: JobLease, b: JobLease): boolean {
-  const gap = Date.parse(a.createdAt) - Date.parse(b.createdAt);
-  return gap === 0 ? a.id < b.id : gap < 0;
+  return oldestFirst(a, b) < 0;
 }
 
 export function newestLease(leases: readonly JobLease[], job: JobName): JobLease | undefined {

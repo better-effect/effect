@@ -517,6 +517,7 @@ export { insideBy, opMeter, opTimesOf, STEP_SPANS_MAX, timedBy } from './op-time
 export type { OpMeter, OpTimes, TimedSpan } from './op-times.ts';
 export { attemptGit, serialLock } from './serial-lock.ts';
 export type { Attempt, SerialLock } from './serial-lock.ts';
+export { oldestFirst } from './oldest-first.ts';
 export { sameSha } from './sha.ts';
 export { SKIP_CODES, isSkipCode, skipOf } from './skip-code.ts';
 export type { Skip, SkipCode } from './skip-code.ts';
