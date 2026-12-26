@@ -7,7 +7,7 @@ import { describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
 import { parseSource } from '@better-effect/tools-io/typescript-source';
 
-const WORKSPACE = path.resolve(import.meta.dirname, '../../..');
+const WORKSPACE = path.resolve(import.meta.dirname, '../../../..');
 const PACKAGES = 'packages';
 const TARGET = 'dist-scan';
 const GATE_COMMAND = 'node packages/cli/scripts/dist-scan-gate.ts';
@@ -15,8 +15,8 @@ const PUBLISHED_PACKAGES_AT_LEAST = 9;
 const CHECK_TARGETS = /\bnx run-many -t ([\w,:-]+)/;
 const PREFLIGHT_TARGETS = /pnpm nx affected -t ([\w,:-]+) --base=origin\/main/m;
 const BUILD_TARGET = 'es2022';
-const SIZE_CHECK = 'tools/scripts/size-check.ts';
-const SIZE_CHECK_IO = 'tools/scripts/airlocks/size-check-io.ts';
+const SIZE_CHECK = 'packages/tools/release-checks/src/size-check.ts';
+const SIZE_CHECK_IO = 'packages/tools/release-checks/src/airlocks/size-check-io.ts';
 const SIZE_TARGET_NAME = 'SIZE_BUILD_TARGET';
 const LOAD_TIMEOUT_MS = 30_000;
 const PRINT_SYNTAXES = [
@@ -112,7 +112,7 @@ function targetList(pattern: RegExp, text: string, separator: string): readonly 
 }
 
 describe('dist scan gate wiring', () => {
-  it('[DG-11] every published package has the dist-scan target (valid)', () => {
+  it('[DG-11] [regression] every published package has the dist-scan target (valid)', () => {
     const folders = publishedFolders();
     expect(folders.length).toBeGreaterThanOrEqual(PUBLISHED_PACKAGES_AT_LEAST);
     for (const folder of folders) {
@@ -123,12 +123,12 @@ describe('dist scan gate wiring', () => {
     }
   });
 
-  it('[DG-12] the target runs after the build and is never cached (valid)', () => {
+  it('[DG-12] [regression] the target runs after the build and is never cached (valid)', () => {
     const defaults = recordOf(jsonOf('nx.json')['targetDefaults'], 'targetDefaults');
     expect(defaults[TARGET]).toMatchObject({ dependsOn: ['build'], cache: false });
   });
 
-  it('[DG-13] pnpm check and the local preflight run the target (valid)', () => {
+  it('[DG-13] [regression] pnpm check and the local preflight run the target (valid)', () => {
     const scripts = recordOf(jsonOf('package.json')['scripts'], 'scripts');
     expect(targetList(CHECK_TARGETS, String(scripts['check']), ',')).toContain(TARGET);
     expect(
@@ -143,7 +143,10 @@ describe('dist scan gate wiring', () => {
       for (const [file, syntaxes] of suppliedSyntaxes(configs)) {
         expect([...new Set(Array.isArray(syntaxes) ? syntaxes : [])], file).toEqual([BUILD_TARGET]);
       }
-      const sizeTarget: unknown = Reflect.get(await import('../size-check.ts'), SIZE_TARGET_NAME);
+      const sizeTarget: unknown = Reflect.get(
+        await import('@better-effect/tools-release-checks/size-check'),
+        SIZE_TARGET_NAME,
+      );
       expect(sizeTarget).toBe(BUILD_TARGET);
       expect(buildTargets(SIZE_CHECK, 'bundleSize', 1)).toEqual([SIZE_TARGET_NAME]);
       expect(buildTargets(SIZE_CHECK_IO)).toEqual([undefined]);

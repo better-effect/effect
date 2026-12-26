@@ -14,7 +14,7 @@ const RETHROWING_SOURCES: readonly string[] = [
   'packages/tools/queue-verdict/src/queue-verdict.ts',
   'tools/scripts/render-export-migration.ts',
   'tools/scripts/render-migration-guide.ts',
-  'tools/scripts/size-check.ts',
+  'packages/tools/release-checks/src/size-check.ts',
   'packages/tools/hooks/src/staged-checks.ts',
   'packages/tools/behaviour-coverage/src/behaviour-coverage.ts',
 ];
