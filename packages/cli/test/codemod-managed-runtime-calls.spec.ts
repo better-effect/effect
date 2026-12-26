@@ -156,7 +156,8 @@ describe('codemod over the calls of a managed runtime', () => {
   it(
     '[RTC-21] the migrated calls run, and a failure that is an Error rejects as that error',
     async () => {
-      const { dir } = await migrate(CALLS);
+      const { dir, text } = await migrate(CALLS);
+      expect(text).not.toContain("from 'effect'");
       expect(await printed(dir, CHECK_CALLS)).toStrictEqual([3, 0, 3, 'Boom', 'stopped']);
     },
     PIPELINE_TEST_TIMEOUT_MS,
