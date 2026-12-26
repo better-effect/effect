@@ -25,7 +25,7 @@ const USE_MEMBER = 'use';
 
 const MOVER_OF: Readonly<Record<string, string>> = Object.freeze({
   adjust: 'advance',
-  setTime: 'set',
+  setTime: 'setTime',
 });
 
 function isEffectRunner(node: NodeRecord, context: ClockContext): boolean {
