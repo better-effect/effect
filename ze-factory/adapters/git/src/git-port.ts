@@ -27,6 +27,7 @@ import {
   parentsOfCommit,
 } from './git-merge-check.ts';
 import { commitFactsOf, snapshotCommitOf } from './git-snapshot.ts';
+import { keptCommitOf } from './git-kept-commit.ts';
 import { treeCommitOf } from './git-tree-commit.ts';
 import { pushShaOf } from './git-push.ts';
 import { careMethods } from './git-care.ts';
@@ -329,6 +330,7 @@ export function gitPort(input: GitInput): GitPort {
     snapshotCommit: snapshotCommitOf({ out, checked }),
     commitFacts: commitFactsOf(out),
     treeCommit: treeCommitOf({ mainClone, raw, out, guard, commonOf: tools.commonOf }),
+    keptCommit: keptCommitOf({ mainClone, out, guard, commonOf: tools.commonOf }),
     mergedCommit: mergedCommitOf({ mainClone, raw, out, guard }),
     readGitFile,
     writeGitFile,

@@ -6,6 +6,7 @@ export { FAKE_PID, FAKE_RUN_ROOT, fakeFiles } from './fake-files.ts';
 export type { FakeFiles, FilesSeed } from './fake-files.ts';
 export {
   FAKE_SHA,
+  FAKE_KEPT,
   FAKE_SNAPSHOT,
   FAKE_TREE,
   RAW_NEW_SHA,

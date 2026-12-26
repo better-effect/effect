@@ -34,7 +34,7 @@ import {
 import { timed } from './finish-common.ts';
 import { poolPlanOf } from './pool-plan.ts';
 import { graceOf } from './wiring-grace.ts';
-import { orderConfigOf, orderTimesOf } from './wiring-order-tuning.ts';
+import { orderConfigOf, orderTimesOf, wipPushOf } from './wiring-order-tuning.ts';
 import { startRefusalOf } from './wiring-gate-start.ts';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import { markerPrefixesOf } from '@better-effect/zf-process-rules';
@@ -411,6 +411,7 @@ export function prepareContextOf(
     ...graceOf(c),
     ...orderTimesOf(c),
     ...orderConfigOf(c),
+    wip: wipPushOf(c.plan.config),
     ...takeRoomOf(c),
     privateDir: privateDirOf(c, input.claimed.runId),
     record: patchOf(c, input.claimed.slot),

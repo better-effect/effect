@@ -25,6 +25,7 @@ export interface OrderTuning {
   readonly snapshotRetry?: SnapshotRetry;
   readonly takeRoom?: TakeRoom;
   readonly kit?: OrderKit;
+  readonly wip?: boolean;
   readonly topModels?: readonly string[];
   readonly commitAllow?: readonly CommitAllowEntry[];
 }

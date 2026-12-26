@@ -25,6 +25,7 @@ import { orderOf } from './order-build.ts';
 import type { PrepareContext } from './order-build.ts';
 import { mainConflictInputs } from './main-conflict.ts';
 import { RESUMED_FILE, RESUMED_WHAT } from '@better-effect/zf-worktrees';
+import { WIP_FILE, WIP_WHAT, wipInputText } from './wip-input.ts';
 import { failed } from './prepared.ts';
 import type { Prepared } from './prepared.ts';
 import { isSwapRepair } from './swap-repair.ts';
@@ -162,8 +163,22 @@ type Inputs =
     }
   | { readonly kind: 'end'; readonly end: Prepared };
 
-function resumedFile(text: string): InputFile {
-  return { name: RESUMED_FILE, path: `${INPUTS_FOLDER}/${RESUMED_FILE}`, what: RESUMED_WHAT, text };
+function namedFile(name: string, what: string, text: string): InputFile {
+  return { name, path: `${INPUTS_FOLDER}/${name}`, what, text };
+}
+
+function earlierWork(
+  context: PrepareContext,
+  issue: number,
+  resumed: string | undefined,
+): Op<readonly InputFile[]> {
+  return op('order-earlier-work')(async (ctx) => {
+    const wip = context.wip === true ? await ctx.use(wipInputText(context, issue)) : undefined;
+    return [
+      ...(resumed === undefined ? [] : [namedFile(RESUMED_FILE, RESUMED_WHAT, resumed)]),
+      ...(wip === undefined ? [] : [namedFile(WIP_FILE, WIP_WHAT, wip)]),
+    ];
+  });
 }
 
 interface Collecting {
@@ -224,11 +239,11 @@ function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError
   const { markers } = input;
   return op<{ errors: StateError }>('order-inputs')(async (ctx) => {
     const list = tree.collected ?? (await ctx.use(collectOf(context, input)));
-    const resumed = tree.resumed === undefined ? list : [resumedFile(tree.resumed), ...list];
+    const earlier = await ctx.use(earlierWork(context, claimed.issue, tree.resumed));
     const proof = await ctx.use(
       planProofInputs({ files: context.files, ...claimed }, claimed.state, markers),
     );
-    const known = [...resumed, ...proof];
+    const known = [...earlier, ...list, ...proof];
     const listed = tree.fault === undefined ? known : [prepareFaultFile(tree.fault), ...known];
     const written = await ctx.use(unwritable(writtenInputs(context, input, listed)));
     if (!written.ok) {

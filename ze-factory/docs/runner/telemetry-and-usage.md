@@ -13,7 +13,7 @@ Package: `ze-factory/domain/director`. It does the trace note, the usage of a ru
 
 ## The self-check
 
-- `self-check`: `node --conditions=@better-effect/source <root of the main clone>/ze-factory/apps/worker-report/src/main.ts --self` The runner runs it in the worktree of a run, from its root, before the release. Never in the main clone or in a scratch worktree. A run with no worktree skips it, and the trace note says `self-check: no worktree`. It prints `clean` and ends with 0, or it prints the files that are not committed and the count of commits that are not pushed, and ends with 1. With `--tracked-only` it ignores files that git does not track. The runner adds that flag for a run in a review stage (`red-review`, `code-review`), so a scratch note in a review worktree does not block a verdict.
+- `self-check`: `node --conditions=@better-effect/source <root of the main clone>/ze-factory/apps/worker-report/src/main.ts --self` The runner runs it in the worktree of a run, from its root, before the release. Never in the main clone or in a scratch worktree. A run with no worktree skips it, and the trace note says `self-check: no worktree`. It prints `clean` and ends with 0, or it prints the files that are not committed and the count of commits that are not pushed, and ends with 1. A commit that only a branch `wip/<issue>` of the remote holds counts as not pushed, because that push hands nothing off (`UNPUSHED_COUNT` in `ze-factory/apps/worker-report/src/git-facts.ts`, WRT-05). With `--tracked-only` it ignores files that git does not track. The runner adds that flag for a run in a review stage (`red-review`, `code-review`), so a scratch note in a review worktree does not block a verdict.
 
 ## The usage of a run
 
@@ -55,6 +55,7 @@ Package: `ze-factory/domain/director`. It does the trace note, the usage of a ru
 - A no-write ending (the tracker cannot be read) tries the trace note once.
 - With the config key `finishTail.detach` on, the usage read and the post of the trace note run in a tail task after the slot is free. The usage window still ends when the slot is freed, so the tokens of the next run of the slot stay out. The section "The detached tail" of `ze-factory/docs/runner/effects-and-writes.md` gives the rules.
 - The whole body of the trace note is at most 60000 characters, under the 65536 that GitHub takes. When the lists are too long, the runner cuts the `read:` list and the off-path lines first, and it adds the line `[cut <n> entries]`. The first line, the self-check line and the summary line stay. When the other lines are still too long, the body is cut by characters and ends with `[cut]`.
+- With the config key `wipPush` on, the note on the item has only its first line and the line that names the wip branch and the sha. The whole note is `trace.md` in that commit. The section "The wip branch" of `ze-factory/docs/runner/effects-and-writes.md` has the rule.
 - The self-check can fail in three ways: it cannot spawn, it exits with a code and prints no line of its report, or it prints a report. Only a report counts as `not clean`. The other two end the run as `failed` with the cause `self-check-failed`, with no follow-up round.
 - The class of a failure that the model wrote on a paused run is `needs-person`. A PR cap stop has the class `cap-stop`. A pull head in a fork has the class `needs-person`.
 

@@ -43,6 +43,7 @@ import { scratchBasesOf } from './finish-scratch-bases.ts';
 import { RELEASE_REASON_OF } from './finish-state.ts';
 import type { Ending, FinishDeps } from './finish-types.ts';
 import { sessionPushCheck } from '@better-effect/zf-gates';
+import { pushWork } from './wip-push.ts';
 import { parkSlot, patchSlot } from '@better-effect/zf-state';
 
 const MOVING: readonly EffectKind[] = Object.freeze([
@@ -311,6 +312,12 @@ const effects: Stage = (a, held) =>
     return waiting ?? ctx.use(endOf(a, held, end));
   });
 
+const wipStage: Stage = (a, held) =>
+  op<{ errors: StateError }>('finish-wip')(async (ctx) => {
+    await ctx.use(pushWork(a.d, held.slot.slot, held.run));
+    return GO;
+  });
+
 const STAGES: readonly (readonly [string, Stage])[] = Object.freeze([
   Object.freeze(['rules', resultRules] as const),
   Object.freeze(['ownership', ownership] as const),
@@ -318,6 +325,7 @@ const STAGES: readonly (readonly [string, Stage])[] = Object.freeze([
   Object.freeze(['pr-cap', prCap] as const),
   Object.freeze(['proposal', proposal] as const),
   Object.freeze(['main-in-run', mainInRun] as const),
+  Object.freeze(['wip', wipStage] as const),
   Object.freeze(['question-check', questionCheck] as const),
   Object.freeze(['clean-before', cleanBefore] as const),
   Object.freeze(['dispute-patch', disputePatch] as const),
