@@ -6904,7 +6904,8 @@ export declare function err<E>(error: E): Err<E>;
  *     queryFn: async ({ signal }) => unwrap(await run(loadUser(id), deps, { signal }))
  *
  * - `failure`: throws the failure itself when it is an `Error` (every `NamedError` instance is one);
- *   any other value is thrown as an `Error` whose `cause` is that value.
+ *   any other value is thrown as an `UnwrapError` with message `unwrap: typed failure` and the
+ *   failure as its `cause`.
  * - `defect`: throws the defect, same object. `aborted`: throws `reason`, same object.
  * - The thrown object is never modified; a result's `errors` list is not attached to it.
  * - Edges only: lint `unwrap-at-edges` (error) rejects it inside an op body, where `use` is the
