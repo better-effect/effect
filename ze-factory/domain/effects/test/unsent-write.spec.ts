@@ -131,7 +131,7 @@ async function openByOther(bench: Bench): Promise<void> {
   expect(made.kind).toBe('ok');
 }
 
-describe('writes that were never sent: unit tests generated from this BDD description: Given an effect whose write the lane, a pause or a low budget refuses before it is sent, When the finish waits and applies the effects again, Then no intent and no attempt of that call is left, so a pull request that a person opened meanwhile is refused and not taken as the own one (UWR-01, UWR-02), a write whose answer was lost keeps its intent (UWR-03), an earlier intent stays when a later try is refused (UWR-04), the full budget is left for the first real send and sent attempts still count (UWR-05, UWR-06), an effect that was sent in part counts as sent (UWR-07, UWR-11), only the newest intent of the index is dropped (UWR-08), and the create of a missing claim ref is tried again when it was refused (UWR-09), and with no other PR the run opens its own (UWR-10); a machine that has no gh leaves no trace either, but ends the run as blocked (UWR-12); a label swap whose cleanup was refused is not complete while another stage label stands, so the next finish does the cleanup (UWR-14, UWR-15), also when it is refused again (UWR-16), and a cleanup that removed one label before a refusal counts as sent (UWR-17); a resumed cleanup removes nothing and does not succeed when the target stage is gone (UWR-18) or the item cannot be read (UWR-19); a move to a third stage after the swap gets no further write (UWR-20), a swap goes out only from the source stage, and a landed one is only cleaned up (UWR-21)', () => {
+describe('writes that were never sent: unit tests generated from this BDD description: Given an effect whose write the lane, a pause or a low budget refuses before it is sent, When the finish waits and applies the effects again, Then no intent and no attempt of that call is left, so a pull request that a person opened meanwhile is refused and not taken as the own one (UWR-01, UWR-02), a write whose answer was lost keeps its intent (UWR-03), an earlier intent stays when a later try is refused (UWR-04), the full budget is left for the first real send and sent attempts still count (UWR-05, UWR-06), an effect that was sent in part counts as sent (UWR-07, UWR-11), only the newest intent of the index is dropped (UWR-08), and the create of a missing claim ref is tried again when it was refused (UWR-09), and with no other PR the run opens its own (UWR-10); a machine that has no gh leaves no trace either, but ends the run as blocked (UWR-12); a label swap whose cleanup was refused is not complete while another stage label stands, so the next finish does the cleanup (UWR-14, UWR-15), also when it is refused again (UWR-16), and a cleanup that removed one label before a refusal counts as sent (UWR-17); a resumed cleanup removes nothing and does not succeed when the target stage is gone (UWR-18) or the item cannot be read (UWR-19); a move to a third stage after the swap gets no further write (UWR-20), a swap goes out only from the source stage, and a landed one is only cleaned up (UWR-21), and a claim ref that is gone waits for the next gate when the head of main cannot be read (UWR-4976-1)', () => {
   it('[UWR-01] a refused open-pr leaves no intent, and a PR that a person opens during the wait is refused and not recorded (exceptional)', async () => {
     for (const refused of ['lane', 'paused', 'budget-low'] as const) {
       const bench = await redBench();
@@ -253,6 +253,18 @@ describe('writes that were never sent: unit tests generated from this BDD descri
       await run(ownershipGate(deps, bench.input.run, backed));
       expect(backed.done).toBe(done);
     }
+  });
+
+  it('[UWR-4976-1] a claim ref that is gone is not created again when the head of main cannot be read, and the next gate creates it (exceptional)', async () => {
+    const bench = seedBench({ state: 'decide', refs: [] });
+    const backed = { done: false };
+    bench.git.failNext('remoteHead', '', 'git ls-remote: timed out');
+    await run(ownershipGate(bench.deps, bench.input.run, backed));
+    expect(backed.done).toBe(false);
+    expect(bench.tracker.refs()).toStrictEqual([]);
+    await run(ownershipGate(bench.deps, bench.input.run, backed));
+    expect(backed.done).toBe(true);
+    expect(bench.tracker.refs()).toContain(bench.input.run.claimRef);
   });
 
   it('[UWR-10] a refused open-pr is opened by the run itself when nobody took the branch meanwhile (valid)', async () => {

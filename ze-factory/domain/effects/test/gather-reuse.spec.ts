@@ -18,7 +18,7 @@ import {
   knownBefore,
   youngOf,
 } from '../src/effect-known.ts';
-import { runBench, seedBench } from '../src/testkit/effects-bench.ts';
+import { BUDGETS, runBench, seedBench } from '../src/testkit/effects-bench.ts';
 import type { Bench } from '../src/testkit/effects-bench.ts';
 
 const PR = 7;
@@ -95,7 +95,7 @@ async function personMoves(bench: Bench): Promise<void> {
   await run(bench.tracker.removeLabel(SAMPLE_ISSUE, 'stage:plan'));
 }
 
-describe('gather reuse: unit tests generated from this BDD description: Given a result with several effects, When no effect has written a fact since the last read, Then the snapshot of that read is reused and the tracker issue is read once (GRU-01); When a comment of the run lands, Then the held snapshot carries it and the next effect reads nothing again (GRU-02); When a label of the own issue is added, Then the held snapshot carries the label and no read follows (GRU-03); When the ownership gate runs for each effect, Then the claim refs are checked once per result (GRU-04); When the snapshot is gathered, Then the independent reads run at the same time (GRU-05); When one read fails, Then the gather fails and no partial snapshot is returned (GRU-06); When the push or a write of another issue lands, Then no snapshot is kept (GRU-07); When a swap releases the claim before it is written, Then the item is read again for the precheck and that snapshot is used for the swap (GRU-08); When a person moves the stage label after the first gather, Then the swap is refused before the release and the label stays (GRU-09); When the release takes longer than 15 seconds and a person moves the label in that time, Then the swap is refused too (GRU-10); When the effect is no move of the item, Then the carried item is used (GRU-11); When the key carryFacts is on and a new issue, a body or the draft state is written, Then the held snapshot carries it and no read follows (GRU-12, GRU-13), and with the key off, a snapshot over the limit, no write or no PR it is read again (GRU-14), and a stage label that a person moves after a carried write still stops the swap (GRU-15)', () => {
+describe('gather reuse: unit tests generated from this BDD description: Given a result with several effects, When no effect has written a fact since the last read, Then the snapshot of that read is reused and the tracker issue is read once (GRU-01); When a comment of the run lands, Then the held snapshot carries it and the next effect reads nothing again (GRU-02); When a label of the own issue is added, Then the held snapshot carries the label and no read follows (GRU-03); When the ownership gate runs for each effect, Then the claim refs are checked once per result (GRU-04); When the snapshot is gathered, Then the independent reads run at the same time (GRU-05); When one read fails, Then the gather fails and no partial snapshot is returned (GRU-06); When the push or a write of another issue lands, Then no snapshot is kept (GRU-07); When a swap releases the claim before it is written, Then the item is read again for the precheck and that snapshot is used for the swap (GRU-08); When a person moves the stage label after the first gather, Then the swap is refused before the release and the label stays (GRU-09); When the release takes longer than 15 seconds and a person moves the label in that time, Then the swap is refused too (GRU-10); When the effect is no move of the item, Then the carried item is used (GRU-11); When the key carryFacts is on and a new issue, a body or the draft state is written, Then the held snapshot carries it and no read follows (GRU-12, GRU-13), and with the key off, a snapshot over the limit, no write or no PR it is read again (GRU-14), and a stage label that a person moves after a carried write still stops the swap (GRU-15); When the remote head cannot be read and the run has no pushed head, Then the gather fails and nothing is written (GRU-4976-1), and a run with a pushed head goes on (GRU-4976-2)', () => {
   it('[GRU-01] a reply and a resolve of one result read the issue once (valid)', async () => {
     const bench = threadBench([reply, resolve]);
     expect(await runBench(bench, BODIES)).toMatchObject({ kind: 'done', effectsDone: 2 });
@@ -304,5 +304,23 @@ describe('gather reuse: unit tests generated from this BDD description: Given a 
     expect(calls(bench, 'editPullBody')).toBe(1);
     expect(calls(bench, 'swapLabel')).toBe(0);
     expect(bench.tracker.labelsOf(SAMPLE_ISSUE)).toStrictEqual(['stage:decide']);
+  });
+
+  it('[GRU-4976-1] a remote head that cannot be read is retried, then the result is kept for a later finish and nothing is written (exceptional)', async () => {
+    const bench = seedBench({ state: 'plan', effects: HAND_OFF, run: { head: 'none' } });
+    for (let left = 0; left < BUDGETS.outage; left += 1) {
+      bench.git.failNext('remoteHead', '', 'git ls-remote: timed out');
+    }
+    const end = await runBench(bench, READY);
+    expect(end).toMatchObject({ kind: 'kept', index: 0, cause: 'snapshot-unreadable' });
+    expect(calls(bench, 'postComment')).toBe(0);
+    expect(calls(bench, 'swapLabel')).toBe(0);
+    expect(bench.releases).toStrictEqual([]);
+  });
+
+  it('[GRU-4976-2] a remote head that cannot be read does not stop a run that knows the head of its own push (valid)', async () => {
+    const bench = seedBench({ state: 'plan', run: { head: 'a'.repeat(40) } });
+    bench.git.failNext('remoteHead', '', 'git ls-remote: timed out');
+    expect((await gathered(bench))?.facts.pushedHead).toBe('a'.repeat(40));
   });
 });

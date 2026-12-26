@@ -35,7 +35,7 @@ describe('main wiring of the loop: unit tests generated from this BDD descriptio
     const exec = fakeExec([{ match: ['git'], output: { code: 0, stdout: `${SHA}\n` } }]);
     const make = gitMakerOf({ exec, env: { PATH: '/bin' } });
     const port = make('/clone', 'octo/repo', {
-      times: { callSeconds: 7, fetchSeconds: 9, pushMinutes: 3 },
+      times: { callSeconds: 7, fetchSeconds: 9, listSeconds: 5, listTries: 2, pushMinutes: 3 },
       defaultBranch: 'issue-5',
     });
     await run(port.head('/clone'));

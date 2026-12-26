@@ -70,6 +70,7 @@ import { noteAppOff } from './app-off.ts';
 import { programLookup } from './cli-harnesses.ts';
 import { endMoveOf, installClone, moveAfterDrain, RESUME_INSTALL_MS } from './main-install.ts';
 import { contribute } from './cli.ts';
+import { gitNotes } from './git-notes.ts';
 import { readDefaultBranch } from './default-branch.ts';
 import type { ContributeDeps, ContributeEnd } from './cli.ts';
 import { claimRefsWiring } from './claim-refs-wiring.ts';
@@ -209,7 +210,8 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
         hostInputOf({ command, exec, harnessOf: programLookup(plugins) }, home),
       );
     const program = await ctx.use(gitProgramOf({ exec, env: base }));
-    const git = gitMakerOf({ exec, env: base, program });
+    const notes = gitNotes(() => REPORT_LOG);
+    const git = gitMakerOf({ exec, env: base, program, note: notes.note });
     const prices: ContributeDeps['prices'] = {
       file: DEFAULT_PRICES,
       read: () => readPrices(DEFAULT_PRICES),
@@ -287,6 +289,7 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
         err: CONSOLE.err,
         quiet: CONSOLE.isQuiet,
       });
+      notes.use(log);
       const show = (stream: 'out' | 'err', lines: readonly string[]): void => {
         for (const text of lines) {
           if (CONSOLE.isQuiet()) log.event({ event: 'console', detail: { stream, text } });

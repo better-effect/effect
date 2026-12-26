@@ -5,6 +5,7 @@ import type { GitPort } from '@better-effect/zf-ports';
 import { gitFailure } from './git-call.ts';
 import { keyedOp, sharedOp } from './git-flight.ts';
 import type { GitOut, GitRaw } from './git-call.ts';
+import type { RemoteList } from './git-list.ts';
 import { refspecOf } from './git-network.ts';
 import type { Remote } from './git-network.ts';
 import { firstColumn, linesOf } from './git-parse.ts';
@@ -24,13 +25,14 @@ export interface FetchInput {
   readonly out: GitOut;
   readonly guard: (cwd: string) => Op<void, GitError>;
   readonly remote: () => Op<Remote, GitError>;
+  readonly list: RemoteList;
   readonly fetchMs?: number;
 }
 
 export function fetchMethods(
   input: FetchInput,
 ): Pick<GitPort, 'fetch' | 'remoteHead' | 'remoteRefs'> {
-  const { mainClone, raw, out } = input;
+  const { mainClone, raw, list } = input;
   const fetchMs = input.fetchMs ?? GIT_FETCH_LIMIT_MS;
   const fetchOnce: GitPort['fetch'] = (refspec) =>
     op<{ errors: GitError }>('git-fetch')(async (ctx) => {
@@ -55,11 +57,7 @@ export function fetchMethods(
     op<{ errors: GitError }>('git-remote-head')(async (ctx) => {
       await ctx.use(input.guard(mainClone));
       const target = await ctx.use(input.remote());
-      const args = ['ls-remote', target.url, `refs/heads/${branch}`];
-      const output = await ctx.use(
-        out({ args, cwd: mainClone, timeout: fetchMs, network: target.words }),
-      );
-      return firstColumn(output);
+      return firstColumn(await ctx.use(list(target, `refs/heads/${branch}`)));
     });
   const remoteHead: GitPort['remoteHead'] = keyedOp('git-remote-head-shared', headOnce);
   const refsOnce = (pattern: string): Op<readonly string[], GitError> =>
@@ -75,11 +73,7 @@ export function fetchMethods(
       }
       await ctx.use(input.guard(mainClone));
       const target = await ctx.use(input.remote());
-      const args = ['ls-remote', target.url, pattern];
-      const output = await ctx.use(
-        out({ args, cwd: mainClone, timeout: fetchMs, network: target.words }),
-      );
-      return linesOf(output).flatMap((line) => {
+      return linesOf(await ctx.use(list(target, pattern))).flatMap((line) => {
         const ref = line.split(/\s+/u)[1];
         return ref === undefined || ref === '' ? [] : [ref];
       });

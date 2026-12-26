@@ -216,6 +216,7 @@ export function gitMakerOf(parts: {
   readonly exec: Exec;
   readonly env: Environment;
   readonly program?: Command;
+  readonly note?: NonNullable<GitInput['note']>;
 }): ContributeDeps['git'] {
   return (clone, repository, extras) =>
     gitPort({
@@ -225,6 +226,7 @@ export function gitMakerOf(parts: {
         extras?.times,
         extras?.defaultBranch,
       ),
+      ...(parts.note === undefined ? {} : { note: parts.note }),
       command: extras?.times?.direct === true ? (parts.program ?? PLAIN_GIT) : PLAIN_GIT,
     });
 }

@@ -150,6 +150,8 @@ export interface DiskConfig {
 export interface GitTimes {
   readonly callSeconds: number;
   readonly fetchSeconds: number;
+  readonly listSeconds: number;
+  readonly listTries: number;
   readonly pushMinutes: number;
   readonly direct?: boolean;
 }
@@ -231,7 +233,13 @@ export const DEFAULT_TUNING: RunnerTuning = Object.freeze({
     eventsKeep: 5,
   }),
   disk: Object.freeze({ minFreeGb: 20 }),
-  git: Object.freeze({ callSeconds: 60, fetchSeconds: 120, pushMinutes: 30 }),
+  git: Object.freeze({
+    callSeconds: 60,
+    fetchSeconds: 120,
+    listSeconds: 20,
+    listTries: 3,
+    pushMinutes: 30,
+  }),
   gates: Object.freeze({}),
   sessions: Object.freeze({
     notReadySeconds: 300,

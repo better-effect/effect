@@ -25,7 +25,13 @@ async function seenExtras(patch: {
   readonly git?: number;
 }): Promise<readonly (GitExtras | undefined)[]> {
   const config = sampleConfig({
-    git: { callSeconds: patch.git ?? 60, fetchSeconds: 120, pushMinutes: 30 },
+    git: {
+      callSeconds: patch.git ?? 60,
+      fetchSeconds: 120,
+      listSeconds: 20,
+      listTries: 3,
+      pushMinutes: 30,
+    },
   });
   const parts: TestDeps = testDeps({
     steps: quietSteps(),
@@ -74,7 +80,7 @@ describe('git extras of the loop: unit tests generated from this BDD description
   it('[ADGX-01] the loop builds its git port with the config git times and the default branch of the plan (valid)', async () => {
     const seen = await seenExtras({ defaultBranch: 'trunk', git: 45 });
     expect(seen[0]).toStrictEqual({
-      times: { callSeconds: 45, fetchSeconds: 120, pushMinutes: 30 },
+      times: { callSeconds: 45, fetchSeconds: 120, listSeconds: 20, listTries: 3, pushMinutes: 30 },
       defaultBranch: 'trunk',
     });
   });
@@ -82,7 +88,7 @@ describe('git extras of the loop: unit tests generated from this BDD description
   it('[ADGX-02] a plan with no default branch gives extras with the times only (invalid)', async () => {
     const seen = await seenExtras({});
     expect(seen[0]).toStrictEqual({
-      times: { callSeconds: 60, fetchSeconds: 120, pushMinutes: 30 },
+      times: { callSeconds: 60, fetchSeconds: 120, listSeconds: 20, listTries: 3, pushMinutes: 30 },
     });
     expect('defaultBranch' in (seen[0] ?? {})).toBe(false);
   });
