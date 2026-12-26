@@ -36,8 +36,9 @@ export const CHOICE_WORDS = /\b(?:or|either|otherwise)\b/i;
 export const CODE_SPAN = /`([^`]*)`/g;
 export const GUIDE_LINK_SPAN = /^#\S*$/;
 export const GUIDE_LINK_TAIL = /; see `#[^\s`]*`$/;
-export const GUIDE_ADDRESS = /(?<=\bGuide: )https?:\/\/[^\s`]*/g;
-export const GUIDE_ADDRESS_TAIL = /(?<=\bGuide: )https?:\/\/[^\s`]*[^\s`.,;:!?]$/;
+export const GUIDE_ADDRESS = /(?<=\bGuide: (?:https?:\/\/[^\s`]*Guide: )*)https?:\/\/[^\s`]*/g;
+export const GUIDE_ADDRESS_TAIL =
+  /(?<=\bGuide: (?:https?:\/\/[^\s`]*Guide: )*)(?=https?:\/\/(?:[^\s`/?#]*@)?[^\s`/?#:@][^\s`/?#@]*(?:[/?#]|$))https?:\/\/[^\s`]*[^\s`.,;:!?]$/;
 export const PACKAGE_SPAN = /^@better-effect\/([a-z0-9-]+)$/;
 export const IMPORT_SPAN = /^import\s*\{([^}]*)\}\s*from\s*['"]@better-effect\/([a-z0-9-]+)['"]/;
 export const FROM_JOINER = ' from ';
