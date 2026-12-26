@@ -40,6 +40,7 @@ export function claimWalkIn(
       ...(queueWaitMinutes === undefined ? {} : { queueWaitMinutes }),
       ...(flagFrom(section, 'findPull', problems) ? { findPull: true } : {}),
       ...(flagFrom(section, 'stopOnLimit', problems) ? { stopOnLimit: true } : {}),
+      ...(flagFrom(section, 'listSlots', problems) ? { listSlots: true } : {}),
       ...(warmWidth === undefined ? {} : { warmWidth }),
     },
   };

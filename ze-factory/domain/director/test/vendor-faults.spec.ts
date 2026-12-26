@@ -1,6 +1,13 @@
 import { describe, expect, it } from '@rstest/core';
 import { SAMPLE_TIME, sampleRun, sampleSlot, sampleState } from '@better-effect/zf-testkit';
-import { erroredSlots, goodTurn, providerWaiting, waitKindOf } from '../src/vendor-faults.ts';
+import {
+  PROBE_ENDED,
+  erroredSlots,
+  goodTurn,
+  oneSessionEvidence,
+  providerWaiting,
+  waitKindOf,
+} from '../src/vendor-faults.ts';
 import type { VendorFacts } from '../src/vendor-faults.ts';
 import type { WatchMemory } from '../src/watch.ts';
 import { WATCH_MEMORY } from './support/drive.ts';
@@ -77,5 +84,20 @@ describe('vendor faults: unit tests generated from this BDD description: Given t
     expect(erroredSlots(facts, { ...WINDOW, goodAt: NOW - 3 * MINUTE })).toStrictEqual(['w1']);
     expect(erroredSlots(factsOf({ w1: waits('agent-error') }, 'OpenAI'), WINDOW)).toHaveLength(0);
     expect(erroredSlots({ ...facts, watch: new Map() }, WINDOW)).toHaveLength(0);
+  });
+
+  it('[ADVF-07] the error of one session and the end of one probe run are evidence about one session (valid)', () => {
+    expect(oneSessionEvidence('agent-error')).toBe(true);
+    expect(oneSessionEvidence(`${PROBE_ENDED}environment`)).toBe(true);
+  });
+
+  it('[ADVF-08] a statement of the provider and the error of three slots are evidence about the vendor (invalid)', () => {
+    expect(oneSessionEvidence('usage-limit')).toBe(false);
+    expect(oneSessionEvidence('agent-error on 3 slots in 10 minutes')).toBe(false);
+  });
+
+  it('[ADVF-09] an empty text and a text that only holds the probe words later are no evidence about one session (exceptional)', () => {
+    expect(oneSessionEvidence('')).toBe(false);
+    expect(oneSessionEvidence(`usage-limit, then ${PROBE_ENDED}environment`)).toBe(false);
   });
 });

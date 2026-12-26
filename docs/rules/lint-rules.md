@@ -617,6 +617,10 @@ Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrat
 
 - `Date.now`, `new Date`, `setTimeout`, `setInterval` or `Math.random` inside an op cannot be controlled in tests
   - Fix: Replace the ambient call with `now()` for the time, `await sleep(ms)` for a wait and `random()` for a random number, all from the op context
+- `crypto.randomUUID` inside an op makes an ID that tests cannot predict
+  - Fix: Declare `deps: { ids: IdSource }` on the op with `IdSource` from `@better-effect/core`, call `deps.ids.randomUUID()`, wire `cryptoIds` from `@better-effect/core` in the app, pass `fakeIds({ seed: 1 })` from `@better-effect/test` in tests, and do not write your own ID wrapper; see `#rule-no-ambient-clock`
+- `crypto.getRandomValues` inside an op makes random bytes that tests cannot predict
+  - Fix: Declare `deps: { ids: IdSource }` on the op with `IdSource` from `@better-effect/core`, call `deps.ids.randomBytes(length)` for a new `Uint8Array`, wire `cryptoIds` from `@better-effect/core` in the app, pass `fakeIds({ seed: 1 })` from `@better-effect/test` in tests, and do not write your own ID wrapper; see `#rule-no-ambient-clock`
 - The op context has a clock that tests can control
   - Fix: Use `now()` from the op context
 - The op context has a random source that tests can seed

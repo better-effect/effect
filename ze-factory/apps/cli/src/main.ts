@@ -66,6 +66,7 @@ import {
   trackerPort,
 } from '@better-effect/zf-tracker-github';
 import type { BoardInput } from '@better-effect/zf-tracker-github';
+import { noteAppOff } from './app-off.ts';
 import { programLookup } from './cli-harnesses.ts';
 import { endMoveOf, installClone, moveAfterDrain, RESUME_INSTALL_MS } from './main-install.ts';
 import { contribute } from './cli.ts';
@@ -293,6 +294,7 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
           else CONSOLE.err(text);
         }
       };
+      noteAppOff(login.appOff(), { show, log });
       const jobs = detachedJobs({
         base,
         denied: phase.value.denied,
