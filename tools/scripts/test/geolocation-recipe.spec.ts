@@ -9,7 +9,7 @@ import ts from 'typescript';
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const PAGE = 'docs/migration/exports/platform/browser/Geolocation.md';
 const SECTION = '\n## Use these instead\n';
-const FENCE = /^```ts\n([\s\S]*?)^```$/m;
+const FENCE = /^```ts(?: reference)?\n([\s\S]*?)^```$/m;
 const CHILD_TIMEOUT_MS = 120_000;
 const SETUP_TIMEOUT_MS = 300_000;
 

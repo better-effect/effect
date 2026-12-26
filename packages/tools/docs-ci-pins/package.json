@@ -1,0 +1,25 @@
+{
+  "name": "@better-effect/tools-docs-ci-pins",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "The docs CI pin check: every recipe library has one exact version, equal in the manifest and the lockfile.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./docs-ci-pins": {
+      "@better-effect/source": "./src/docs-ci-pins.ts",
+      "types": "./src/docs-ci-pins.ts",
+      "import": "./src/docs-ci-pins.ts",
+      "default": "./src/docs-ci-pins.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@better-effect/kernel": "workspace:*",
+    "@better-effect/tools-io": "workspace:*"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

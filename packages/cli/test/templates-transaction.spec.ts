@@ -58,7 +58,7 @@ async function expectWritten(library: 'kysely' | 'drizzle'): Promise<void> {
 }
 
 const fences = (text: string): readonly string[] =>
-  [...text.matchAll(/^```ts\n([\s\S]*?)^```$/gmu)].map((match) => match[1] ?? '');
+  [...text.matchAll(/^```ts(?: reference)?\n([\s\S]*?)^```$/gmu)].map((match) => match[1] ?? '');
 
 afterAll(cleanupProjects);
 
