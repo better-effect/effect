@@ -428,7 +428,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - A refused effect, a failed gate or a wrong result file comes back to you as a follow-up. A line `gate-rounds` in the limits file is the most follow-ups of one run. With no line the run ends when the same refusal comes back on the same files.
 - A push by the session itself ends the run as `failed` with the cause `session-pushed`. The slot is parked with the cause `session-pushed`, and its label says `parked: session-pushed`. It rests for its wait, then claims once. The item gets the label "needs you". The commits stay on the branch. A person removes them or keeps them. The next run sees them as foreign commits, as the section "The push of a result" says.
 - The runner knows its own push. The `intent` line of a push in the ledger holds the sha that the runner is about to push (`receipt.head`). When the runner dies after the push and before it stores the head, the next finish finds the sha in the ledger, logs `own-push-found` and goes on to the effects. It pushes nothing more. A commit of the run on the remote that no ledger line names is a push by the session.
-- The runner reads a plan as one with no RED files when the `red-files` block of the plan-ready comment names no path and either the plan or that comment states "RED files: none", or the plan names no test file. A `red-files` block that names a path always means RED files.
+- The runner reads a plan as one with no RED files when the `red-files` block of the plan-ready comment names no path and one of these is true: the plan or that comment states "RED files: none", a line of the plan or of that comment starts with the sentence "The RED list and the GREEN list are empty.", or the plan names no test file. A `red-files` block that names a path always means RED files.
 
 ## Tracker writes of the runner for an effect
 
@@ -491,6 +491,7 @@ The runner reads the same facts through its ports and gives them to the worker a
 ## The read-back of `file-issue`
 
 - After a lost answer, the read-back lists the issues of the login of the run that were created since the claim (`tracker.issuesCreatedBy(login, since)`, any state). It finds the issue by its exact title and by its body: the body must be the written body or one of the signed bodies of the effect. So an issue with the same title that another slot filed in the same window is not taken as the issue of this run. When it finds one, the effect is done, and no second issue is filed. The check against a duplicate title uses the same list for the open titles.
+- A read-back that fails says nothing about the write. The runner tries the read again within the budget of its class and writes nothing in that time. When an outage or a rate limit uses up the budget, the run is kept with that cause, and the next apply reads again first. Another class ends the run as `failed`. This holds for each effect with a read of the tracker, not for a push. Code: `ze-factory/domain/effects/src/effect-look-back.ts`.
 
 ## The limit of paused rounds
 
@@ -569,6 +570,7 @@ Scenarios of the finish:
 | E6   | two identical comments                                           | I    | the second is posted, the receipt url is not a match                                                                                                        |
 | E6   | lost answer of a review                                          | X    | found by read-back, no second review                                                                                                                        |
 | E6   | lost answer of `file-issue`                                      | X    | found by `issuesCreatedBy` and the exact title, no second issue                                                                                             |
+| E6   | lost answer, and the read-back fails too                         | X    | the read is tried again, no second write; used up: kept, or failed for a class that no wait repairs (LOB-09 to LOB-12)                                      |
 | E6   | `rerun-failed-jobs` of a foreign run                             | I    | refused round                                                                                                                                               |
 | E6   | push refused by a hook or protection                             | I    | blocked `permission-denied` with a `QUESTION`                                                                                                               |
 | E6b  | push refused by push protection (GH013) or a size limit (GH001)  | I    | blocked `push-content-refused: <line>` with a `NEEDS-HUMAN` line and the label `wait:owner`, no `permission-denied`, no stop of the runner (PSH-09, PSH-10) |

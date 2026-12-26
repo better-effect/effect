@@ -58,7 +58,7 @@ describe('config key github: unit tests generated from this BDD description: Giv
     }
   });
 
-  it('[AD-CGH-09] the repository config sends the reads and the claim writes from the process (exceptional)', () => {
+  it('[AD-CGH-09] the repository config sends the reads and the claim writes from the process and names the login that the bot acts for (exceptional)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind === 'ok' ? found.value.github : undefined).toStrictEqual({
@@ -66,6 +66,7 @@ describe('config key github: unit tests generated from this BDD description: Giv
       writes: 'http',
       itemReads: 'graphql',
       questionScan: 'created',
+      actsFor: { 'ze-factory[bot]': 'valorkin' },
     });
   });
 
