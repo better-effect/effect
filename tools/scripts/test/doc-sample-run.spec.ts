@@ -76,15 +76,18 @@ const scratchNames = (): ReadonlySet<string> =>
     ? new Set(readdirSync(SCRATCH_PARENT).filter((name) => name.startsWith('run-')))
     : new Set();
 
-const SLEEP_CELL = new Int32Array(new SharedArrayBuffer(4));
-
-function leftoversSince(before: ReadonlySet<string>): readonly string[] {
+async function leftoversSince(before: ReadonlySet<string>): Promise<readonly string[]> {
   const deadline = Date.now() + SETTLE_MS;
-  let extra = [...scratchNames()].filter((name) => !before.has(name));
-  while (extra.length > 0 && Date.now() < deadline) {
-    Atomics.wait(SLEEP_CELL, 0, 0, POLL_MS);
-    extra = [...scratchNames()].filter((name) => !before.has(name));
-  }
+  let extra: readonly string[] = [];
+  await expect
+    .poll(
+      () => {
+        extra = [...scratchNames()].filter((name) => !before.has(name));
+        return extra.length === 0 || Date.now() >= deadline;
+      },
+      { interval: POLL_MS, timeout: 2 * SETTLE_MS },
+    )
+    .toBe(true);
   return extra;
 }
 
@@ -226,7 +229,7 @@ describe('doc sample run: the whole gate over fixture pages', () => {
 
   it(
     '[DX-28] after a passing run and after a failing run, the scratch parent holds no run folder that was not there before',
-    () => {
+    async () => {
       const before = scratchNames();
       const passing = runDocSamples({
         pageRoot: pageRootWith({ [`${DOCS}/ok.md`]: PAGES[`${DOCS}/ok.md`] ?? [] }),
@@ -234,7 +237,7 @@ describe('doc sample run: the whole gate over fixture pages', () => {
       });
       expect(passing.problems).toStrictEqual([]);
       expect(passing.samples).toBe(1);
-      expect(leftoversSince(before)).toStrictEqual([]);
+      expect(await leftoversSince(before)).toStrictEqual([]);
       const failing = runDocSamples({
         pageRoot: pageRootWith({
           [`${DOCS}/type-error.md`]: PAGES[`${DOCS}/type-error.md`] ?? [],
@@ -243,7 +246,7 @@ describe('doc sample run: the whole gate over fixture pages', () => {
         workspace: WORKSPACE,
       });
       expect(failing.problems.length).toBeGreaterThan(0);
-      expect(leftoversSince(before)).toStrictEqual([]);
+      expect(await leftoversSince(before)).toStrictEqual([]);
     },
     RUN_TIMEOUT_MS,
   );
