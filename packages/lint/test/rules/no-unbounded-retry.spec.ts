@@ -54,6 +54,18 @@ const valid: readonly ValidCase[] = [
     '  run() { return retry(load, { times: Infinity }); }',
     '}',
   ]),
+  quiet('[NUR-61] a tag with migration guidance is quiet', [
+    '/** @deprecated Use the bounded loader instead. */',
+    'function first() { return retry(load, { times: Infinity }); }',
+  ]),
+  quiet('[NUR-62] a tag on its own line below a summary is quiet', [
+    '/**',
+    ' * Loads until it succeeds.',
+    ' *',
+    ' * @deprecated',
+    ' */',
+    'export const second = retry(load, { times: Infinity });',
+  ]),
   quiet('[NUR-03] a deprecated object member is quiet', [
     'const api = {',
     '  /** @deprecated */',
@@ -263,6 +275,15 @@ const invalid: readonly InvalidCase[] = [
     ENDLESS,
     ["import * as schedule from '@better-effect/schedule';", LOAD],
   ),
+  reported(
+    '[NUR-57] an optional call of a namespace member is followed',
+    ['schedule.retry?.(load, { times: Infinity });'],
+    ENDLESS,
+    ["import * as schedule from '@better-effect/schedule';", LOAD],
+  ),
+  reported('[NUR-58] an optional call of a named import is followed', [
+    'retry?.(load, { times: Infinity });',
+  ]),
   reported('[NUR-22] a retry inside a retry gives one report each', [
     'retry(',
     '  retry(load, { times: Infinity }),',
@@ -303,6 +324,12 @@ const invalid: readonly InvalidCase[] = [
     '}',
   ]),
   reported('[NUR-40] a retry with no filter is reported at the count', [UNFILTERED]),
+  reported('[NUR-59] a filter before the count is no bound', [
+    "retry(load, { retryOnError: 'TimeoutLimitError', times: Infinity });",
+  ]),
+  reported('[NUR-60] a filter after the count is no bound', [
+    'retry(load, { times: Infinity, retryOnError: () => true });',
+  ]),
   reported(
     '[NUR-48] a signed endless count is reported',
     [
