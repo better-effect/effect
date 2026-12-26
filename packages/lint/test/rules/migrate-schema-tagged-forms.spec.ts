@@ -288,6 +288,37 @@ const keptText: InvalidCase[] = [
     "export const Shape = Schema.Union([Circle, Square]).pipe(Schema.toTaggedUnion('_tag'));",
     'export type Shape = typeof Shape.Type;',
   ),
+  kept(
+    '[TSU-64] a tagged schema in a const with a type annotation @DL-56',
+    [WIRE],
+    HEAD,
+    "const Circle: Loose = Schema.TaggedStruct('Circle', { radius: aField });",
+  ),
+  kept(
+    '[TSU-65] a tagged schema held by let @DL-56',
+    [WIRE],
+    HEAD,
+    "let Circle = Schema.TaggedStruct('Circle', { radius: aField });",
+  ),
+  kept(
+    '[TSU-66] a tagged schema as the default export @DL-56',
+    [WIRE],
+    HEAD,
+    "export default Schema.TaggedStruct('A', {});",
+  ),
+  kept(
+    '[TSU-67] a field that is already named _tag @DL-118',
+    [UNMAPPED],
+    HEAD,
+    "const A = Schema.TaggedStruct('A', { _tag: aField });",
+  ),
+  kept(
+    '[TSU-68] a union with a schema that has no tag keeps its tagged member @DL-56',
+    [WIRE],
+    HEAD,
+    CIRCLE,
+    'const Shape = Schema.Union([Circle, Schema.Number]);',
+  ),
 ];
 
 runRuleCases(
