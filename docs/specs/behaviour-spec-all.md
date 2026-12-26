@@ -1652,7 +1652,7 @@ Totals: 62 spec, 42 open, 20 n/a (before pass 4: 61 / 43 / 20) rows; case covera
 
 #### @better-effect/sync taskSlot child failure
 
-**B-FiberHandle-coreconc02-06** (open) Assumed answer: given a slot (or a task map) whose first child is replaced (aborted by the slot) and whose second child fails with typed `'fail'`, then the replacement abort is never reported as a failure, while the typed failure surfaces as the owning scope's failure (leaving `scope(...)` settles `failure` with `'fail'`, siblings aborted as in RT-02); a later `run` on the same slot only works in a new scope. — upstream: FiberHandle#join; tests: FiberHandle.test.ts:160, FiberMap.test.ts:187; differs: Upstream reports the first child error through a join call without aborting siblings, and the container keeps accepting runs (later failures are ignored); under RT-02 a child failure fails its scope.; Q: Q-B-coreconc02-05 (new): does a typed failure of a `taskSlot`/`taskMap` child fail the owning scope (assumed, RT-02) or is it only recorded and reported by `idle()`/join while the container keeps accepting runs?
+**B-FiberHandle-coreconc02-06** (open) Assumed answer: given a slot (or a task map) whose first child is replaced (aborted by the slot) and whose second child fails with typed `'fail'`, then the replacement abort is never reported as a failure, while the typed failure surfaces as the owning scope's failure (leaving `scope(...)` settles `failure` with `'fail'`, siblings aborted as in RT-02); a later `run` on the same slot only works in a new scope. — upstream: FiberHandle#join; tests: FiberHandle.test.ts:160, FiberMap.test.ts:187; differs: Upstream reports the first child error through a join call without aborting siblings, and the container keeps accepting runs (later failures are ignored); under RT-02 a child failure fails its scope.; Q: Q-B-coreconc02-05 (new): does a typed failure of a `taskSlot`/`taskMap` child fail the owning scope (assumed, RT-02) or is it only recorded and reported by `whenEmpty()`/join while the container keeps accepting runs?
 
 
 #### @better-effect/sync taskSlot.abort(reason)
@@ -1665,9 +1665,9 @@ Totals: 62 spec, 42 open, 20 n/a (before pass 4: 61 / 43 / 20) rows; case covera
 **B-FiberHandle-coreconc02-08** (open) Assumed answer (as Q-B-coreconc02-01): given a slot child aborted from outside the slot (its own handle / caller signal), then by default the slot records nothing and the scope continues; with the propagate opt-in the abort becomes the owning scope's outcome (`aborted`). — upstream: FiberHandle#run, FiberHandle#join; tests: FiberHandle.test.ts:250, FiberHandle.test.ts:261, FiberMap.test.ts:263, FiberMap.test.ts:274; Q: Q-B-coreconc02-01
 
 
-#### @better-effect/sync taskSlot.idle(signal)
+#### @better-effect/sync taskSlot.whenEmpty(signal)
 
-**B-FiberHandle-coreconc02-09** (spec) Given a slot running a child that sleeps 1000 ms under `fakeClock`, when `slot.idle(signal)` is awaited, then it is still pending after advancing 500 ms and resolves once 1000 ms have elapsed and the child finished; aborting `signal` rejects only the wait with the signal's reason. — upstream: FiberHandle#awaitEmpty; tests: FiberHandle.test.ts:276
+**B-FiberHandle-coreconc02-09** (spec) Given a slot running a child that sleeps 1000 ms under `fakeClock`, when `slot.whenEmpty(signal)` is awaited, then it is still pending after advancing 500 ms and resolves once 1000 ms have elapsed and the child finished; aborting `signal` rejects only the wait with the signal's reason. — upstream: FiberHandle#awaitEmpty; tests: FiberHandle.test.ts:276
 
 
 #### @better-effect/sync taskMap.run (replace waits for cleanup at exit) (N-C09-02)
@@ -1705,9 +1705,9 @@ Totals: 62 spec, 42 open, 20 n/a (before pass 4: 61 / 43 / 20) rows; case covera
 **B-FiberMap-coreconc02-07** (spec) Given key 'a' holding a running child, when `tasks.run('a', op, { ifBusy: 'skip' })` is called twice, then both returned handles settle `aborted` without their ops starting, and the original child under 'a' is still running and still returned by `tasks.get('a')`; other keys are unaffected. — upstream: FiberMap#run, FiberMap#makeRuntime; tests: FiberMap.test.ts:211, FiberMap.test.ts:251
 
 
-#### @better-effect/sync taskMap.idle(signal)
+#### @better-effect/sync taskMap.whenEmpty(signal)
 
-**B-FiberMap-coreconc02-08** (spec) Given four children under keys a..d that each sleep 1000 ms under `fakeClock`, when `tasks.idle(signal)` is awaited, then it is pending after 500 ms and resolves once all four finished at 1000 ms (map empty). — upstream: FiberMap#awaitEmpty; tests: FiberMap.test.ts:291
+**B-FiberMap-coreconc02-08** (spec) Given four children under keys a..d that each sleep 1000 ms under `fakeClock`, when `tasks.whenEmpty(signal)` is awaited, then it is pending after 500 ms and resolves once all four finished at 1000 ms (map empty). — upstream: FiberMap#awaitEmpty; tests: FiberMap.test.ts:291
 
 
 #### @better-effect/sync gate().pulse() (N-C09-03)
@@ -1981,7 +1981,7 @@ Totals: 62 spec, 42 open, 20 n/a (before pass 4: 61 / 43 / 20) rows; case covera
 - **Q-B-coreconc02-02** When abort cleanup (`finally`, async disposer) throws, does `settle` report `defect` with the abort reason attached (assumed) or `aborted` with the defect attached? Related Q-P01-06, Q-C08-12.
 - **Q-B-coreconc02-03** If the run's signal aborts while the body is running and the body still returns normally without awaiting anything abort-aware, is the outcome `ok` (assumed, cooperative cancellation) or `aborted`?
 - **Q-B-coreconc02-04** Does `s.spawn` (and `slot.run` / `tasks.run`) run the child body synchronously up to its first `await` before returning (assumed), or start it on the next microtask; is a deferred-start option needed?
-- **Q-B-coreconc02-05** Does a typed failure of a `taskSlot` / `taskMap` child fail the owning scope and abort siblings (assumed, consistent with RT-02), or is it only recorded and reported by `idle()` / a join while the container keeps accepting runs (upstream behaviour)?
+- **Q-B-coreconc02-05** Does a typed failure of a `taskSlot` / `taskMap` child fail the owning scope and abort siblings (assumed, consistent with RT-02), or is it only recorded and reported by `whenEmpty()` / a join while the container keeps accepting runs (upstream behaviour)?
 - **Q-B-coreconc02-06** Does `wire` take an `AbortSignal` (cold-start deadline) and pass a per-factory signal, and does a failing or aborted build stop waiting for factories that never settle (assumed yes to all)?
 - **Q-B-coreconc02-07** Does a caller's abort only cancel its own wait for a shared `lazy` / `keyed` build (assumed), or can the last waiter's abort cancel the build itself?
 - **Q-B-coreconc02-08** Do `lazy` and `keyed` take a `preload` option (eager build at creation, making creation async and failing on a build error), or is preloading the caller's `await h()` at startup?
