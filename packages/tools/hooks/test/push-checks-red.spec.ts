@@ -1,13 +1,13 @@
 import { ok } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { main } from '@better-effect/tools-hooks/push-checks';
-import type { Environment, PushedRef, Tools } from '@better-effect/tools-hooks/push-checks';
+import { main } from '../src/push-checks.ts';
+import type { Environment, PushedRef, Tools } from '../src/push-checks.ts';
 import {
   isRedSubject,
   redCommitOfPush,
   redScopeEnvironment,
   repositoryOf,
-} from '@better-effect/tools-hooks/push-red-scope';
+} from '../src/push-red-scope.ts';
 import {
   commit,
   git,
@@ -26,15 +26,17 @@ const RED_SUBJECT = 'test(tools): x red';
 const FEAT_SUBJECT = 'feat(tools): x';
 
 const CHECK_SCRIPT = 'scripts/check-red-scope.ts';
+const CHECK_CONFIG = 'config/red-scope.json';
 const SETTINGS = {
   base: 'origin/main',
   buildProject: 'lint',
   pushTargets: 'lint,typecheck',
   redScopeScript: CHECK_SCRIPT,
+  redScopeConfig: CHECK_CONFIG,
 };
 
 const CHECK_LINE = (sha: string): string =>
-  `node --conditions=@better-effect/source ${CHECK_SCRIPT} ${sha}`;
+  `node --conditions=@better-effect/source ${CHECK_SCRIPT} --config ${CHECK_CONFIG} ${sha}`;
 
 const BUILD_LINE = 'pnpm nx run-many -t build -p lint --output-style=static';
 
@@ -126,7 +128,7 @@ describe('[push-checks-red] a RED push runs check-red-scope before the build', (
     expect(commands).toEqual([CHECK_LINE(tip)]);
   });
 
-  it('[PC-RED-03] a non-RED push runs no check: another branch, a feat tip, a tag and a deletion (valid)', async () => {
+  it('[PC-RED-03] [regression] a non-RED push runs no check: another branch, a feat tip, a tag and a deletion (valid)', async () => {
     const repo = redRepo();
     const red = redCommitOn(repo);
     const feat = commit(repo.cwd, FEAT_SUBJECT, {
@@ -168,7 +170,7 @@ describe('[push-checks-red] a RED push runs check-red-scope before the build', (
     expect(commands[0]).toBe(CHECK_LINE(red));
   });
 
-  it('[PC-RED-05] the environment of the check: PR body, head ref, repository from the origin URL, and the token (valid)', async () => {
+  it('[PC-RED-05] [regression] the environment of the check: PR body, head ref, repository from the origin URL, and the token (valid)', async () => {
     const repo = redRepo();
     git(repo.cwd, ['remote', 'add', 'origin', ORIGIN_URL]);
     const env = await redScopeEnvironment(
@@ -188,7 +190,7 @@ describe('[push-checks-red] a RED push runs check-red-scope before the build', (
     expect(repositoryOf('https://example.com/owner/repo')).toBeUndefined();
   });
 
-  it('[PC-RED-06] without a token variable, the token comes from GH_TOKEN, then from the gh CLI, and is absent when neither gives one (edge)', async () => {
+  it('[PC-RED-06] [regression] without a token variable, the token comes from GH_TOKEN, then from the gh CLI, and is absent when neither gives one (edge)', async () => {
     const repo = redRepo();
     git(repo.cwd, ['remote', 'add', 'origin', ORIGIN_URL]);
     const fromFallback = await redScopeEnvironment(
@@ -209,14 +211,14 @@ describe('[push-checks-red] a RED push runs check-red-scope before the build', (
     expect(absent[TOKEN_VARIABLE]).toBeUndefined();
   });
 
-  it('[PC-RED-07] only a subject of the RED form is a RED subject (valid, invalid)', () => {
+  it('[PC-RED-07] [regression] only a subject of the RED form is a RED subject (valid, invalid)', () => {
     expect(isRedSubject(RED_SUBJECT)).toBe(true);
     expect(isRedSubject('test: x red')).toBe(true);
     expect(isRedSubject('test(tools): split spec')).toBe(false);
     expect(isRedSubject('feat(tools): x red')).toBe(false);
   });
 
-  it('[PC-RED-08] the RED commit of a pushed ref is undefined for a non-RED tip and the tip for a RED one (valid, invalid)', async () => {
+  it('[PC-RED-08] [regression] the RED commit of a pushed ref is undefined for a non-RED tip and the tip for a RED one (valid, invalid)', async () => {
     const repo = redRepo();
     const red = redCommitOn(repo);
     const feat = commit(repo.cwd, FEAT_SUBJECT, {

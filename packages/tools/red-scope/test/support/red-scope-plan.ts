@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { ok } from '@better-effect/core';
-import type { GetJSON } from '../../red-scope-plan.ts';
+import type { GetJSON } from '../../src/red-scope-plan.ts';
 import type { Variables } from '@better-effect/tools-test-support/pr-frozen';
 
 export const NOTE_PREFIX = 'RED scope (DL-423): the approved red-files list was not read: ';

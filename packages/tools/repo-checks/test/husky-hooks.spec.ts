@@ -269,6 +269,7 @@ describe('[husky-hooks] the husky pre-commit hook is installed and wired: unit t
       oxlintConfig: '.oxlintrc.json',
     });
     expect(existsSync(path.join(REPO_ROOT, settings?.redScopeScript ?? 'missing'))).toBe(true);
+    expect(existsSync(path.join(REPO_ROOT, settings?.redScopeConfig ?? 'missing'))).toBe(true);
     const oxlintConfig: unknown =
       settings === undefined ? undefined : Reflect.get(settings, 'oxlintConfig');
     expect(

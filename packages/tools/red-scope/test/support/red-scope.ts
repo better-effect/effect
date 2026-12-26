@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { execPath } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import {
@@ -8,8 +9,14 @@ import {
   runProcess,
 } from '@better-effect/tools-test-support/pr-frozen';
 import type { ProcessResult, Repo, Variables } from '@better-effect/tools-test-support/pr-frozen';
+import { redScopeSettingsOf } from '../../src/settings.ts';
+import type { RedScopeSettings } from '../../src/settings.ts';
 
-export const RED_SCOPE_SCRIPT = fileURLToPath(new URL('../../check-red-scope.ts', import.meta.url));
+export const RED_SCOPE_SCRIPT = fileURLToPath(new URL('../../src/main.ts', import.meta.url));
+
+export const CONFIG_FILE = fileURLToPath(
+  new URL('../../../../../tools/config/red-scope/red-scope.json', import.meta.url),
+);
 
 export const GENERATED_FLAGS = 'linguist-generated=true generator=tool:nx gate=ci:sync:check';
 
@@ -21,8 +28,7 @@ export const ALLOW_FILE = 'tools/scripts/example-list.json';
 
 export const NOT_CHECKED = 'no RED-SHA line: RED scope is not checked';
 
-export const USAGE_LINE =
-  'usage: node --conditions=@better-effect/source tools/scripts/check-red-scope.ts [<red-sha>]';
+export const USAGE_LINE = 'usage: node main.ts --config <file> [<red-sha>]';
 
 export const HINT_START = 'A stub belongs in ';
 
@@ -43,7 +49,13 @@ export function skippedLine(count: number): string {
   return `RED scope (Q42, Q43): GREEN commits on the branch: ${String(count)}`;
 }
 
-export function runRedScope(
+export function repoSettings(): RedScopeSettings {
+  const settings = redScopeSettingsOf(CONFIG_FILE);
+  if (settings === undefined) assert.fail(`no settings in ${CONFIG_FILE}`);
+  return settings;
+}
+
+export function runEntry(
   repo: Pick<Repo, 'cwd'>,
   args: readonly string[],
   variables: Variables = {},
@@ -52,6 +64,14 @@ export function runRedScope(
     RED_SCOPE_BASE: 'main',
     ...variables,
   });
+}
+
+export function runRedScope(
+  repo: Pick<Repo, 'cwd'>,
+  args: readonly string[],
+  variables: Variables = {},
+): ProcessResult {
+  return runEntry(repo, ['--config', CONFIG_FILE, ...args], variables);
 }
 
 export function listedFiles(result: ProcessResult): readonly string[] {
