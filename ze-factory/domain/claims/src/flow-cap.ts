@@ -4,10 +4,11 @@ import {
   URGENT_PRIORITIES,
   baseState,
   claimRef,
+  priorityOf,
   pullsByIssue,
 } from '@better-effect/tools-pick';
 import type { Board, Pick } from '@better-effect/tools-pick';
-import { DEFAULT_FLOW, skipOf } from '@better-effect/zf-model';
+import { DEFAULT_FLOW, DEFAULT_READY_PLANS, skipOf } from '@better-effect/zf-model';
 import type { FlowConfig, Skip } from '@better-effect/zf-model';
 import { NOT_COUNTED } from './candidate-order.ts';
 
@@ -15,6 +16,7 @@ export interface FlowLoad {
   readonly openPrs: number;
   readonly redClaims: ReadonlySet<number>;
   readonly approvedPlans: number;
+  readonly readyPlans: ReadonlyMap<string, number>;
   readonly unblockers: ReadonlySet<number>;
 }
 
@@ -26,6 +28,21 @@ export type FlowCheck =
 const FREE: FlowCheck = Object.freeze({ kind: 'free' });
 const LATER: FlowCheck = Object.freeze({ kind: 'later' });
 const BEFORE_PR: readonly string[] = Object.freeze(['plan', 'plan-review', 'red']);
+
+function readyPlansOf(board: Board): ReadonlyMap<string, number> {
+  const ready = new Map<string, number>();
+  for (const issue of board.issues) {
+    const waits =
+      !issue.labels.includes('stage:red') ||
+      issue.blockedBy > 0 ||
+      board.claimRefs.has(claimRef('red', issue.number)) ||
+      issue.labels.some((label) => NOT_COUNTED.includes(label));
+    if (waits) continue;
+    const priority = priorityOf(issue);
+    ready.set(priority, (ready.get(priority) ?? 0) + 1);
+  }
+  return ready;
+}
 
 export function flowLoadOf(board: Board): FlowLoad {
   const pulls = pullsByIssue(board.pulls);
@@ -40,6 +57,7 @@ export function flowLoadOf(board: Board): FlowLoad {
       (issue) =>
         !claimed.includes(issue) && !issue.labels.some((label) => NOT_COUNTED.includes(label)),
     ).length,
+    readyPlans: readyPlansOf(board),
     unblockers: new Set(
       board.issues.filter((issue) => issue.blocking > 0).map((issue) => issue.number),
     ),
@@ -67,11 +85,20 @@ function isNewWork(line: Pick): boolean {
   );
 }
 
-export function flowCheck(
+function readyPlansSkip(line: Pick, load: FlowLoad, flow: FlowConfig): Skip | undefined {
+  if (baseState(line.state) !== 'plan' || line.hint === OWN_HINT) return undefined;
+  const cap = flow.readyPlansPerPriority ?? DEFAULT_READY_PLANS;
+  const count = load.readyPlans.get(line.priority) ?? 0;
+  if (cap === 0 || count < cap) return undefined;
+  const why = `ready plans of ${line.priority}: ${String(count)}, the cap is ${String(cap)}`;
+  return skipOf('flow-limit', why);
+}
+
+function newWorkCheck(
   line: Pick,
   load: FlowLoad,
   started: ReadonlySet<number>,
-  flow: FlowConfig = DEFAULT_FLOW,
+  flow: FlowConfig,
 ): FlowCheck {
   if (!isNewWork(line) || load.unblockers.has(line.number)) return FREE;
   const count = prCountOf(load, started);
@@ -88,6 +115,18 @@ export function flowCheck(
     return { kind: 'stop', skip: skipOf('flow-limit', why) };
   }
   return flow.softOpenPrs > 0 && count >= flow.softOpenPrs ? LATER : FREE;
+}
+
+export function flowCheck(
+  line: Pick,
+  load: FlowLoad,
+  started: ReadonlySet<number>,
+  flow: FlowConfig = DEFAULT_FLOW,
+): FlowCheck {
+  const check = newWorkCheck(line, load, started, flow);
+  if (check.kind === 'stop') return check;
+  const skip = readyPlansSkip(line, load, flow);
+  return skip === undefined ? check : { kind: 'stop', skip };
 }
 
 export function latestStageFirst(lines: readonly Pick[]): readonly Pick[] {

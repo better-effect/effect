@@ -88,6 +88,7 @@
     "maxOpenPrs": 0,
     "softOpenPrs": 0,
     "planBuffer": 0,
+    "readyPlansPerPriority": 5,
     "latestFirst": true,
     "startedFirst": true
   },
