@@ -12,6 +12,7 @@ import type { ActInput } from './finish-stage.ts';
 import type { Held, Step } from './finish-common.ts';
 import { earlyGatesStarted } from './finish-early-gates.ts';
 import { headProblem, retry, stop, unsafePath } from './proposal-common.ts';
+import { allowedPathsOf } from './proposal-allowed.ts';
 import { formatChanged, ownFiles } from './proposal-format.ts';
 import { commitChecked } from './proposal-index.ts';
 import { stuckStep } from './generate-failures.ts';
@@ -42,6 +43,7 @@ function named(paths: readonly string[]): string {
 export function editProblem(
   paths: readonly ChangedPath[],
   own: readonly string[] = [],
+  allowed: readonly string[] = [],
 ): string | undefined {
   if (paths.length === 0) return NO_CHANGE_TEXT;
   const known = new Set(own);
@@ -53,7 +55,9 @@ export function editProblem(
   if (odd.length > 0) {
     return `The director commits plain files only. These entries are a link, a folder with its own repository, a submodule, a file with a new mode or an unmerged file: ${named(odd)}. Restore them.`;
   }
-  const unsafe = paths.map((each) => each.path).filter(unsafePath);
+  const unsafe = paths
+    .map((each) => each.path)
+    .filter((file) => unsafePath(file) && !allowed.includes(file));
   return unsafe.length === 0
     ? undefined
     : `The director commits no file with these paths: ${named(unsafe)}. Restore them.`;
@@ -180,7 +184,7 @@ function stagedEdit(
     const { d } = a;
     const { path, head, change, found } = input;
     const own = await inner.use(ownFiles(a, path));
-    const problem = editProblem(found, own);
+    const problem = editProblem(found, own, allowedPathsOf(a, held));
     if (problem !== undefined) return inner.use(retry(a, held, problem));
     const edited = found.map((each) => each.path);
     await inner.use(formatChanged(a, held, { path, files: [...new Set([...edited, ...own])] }));

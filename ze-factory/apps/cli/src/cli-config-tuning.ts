@@ -99,6 +99,11 @@ function breakersOf(at: Section): BreakerConfig {
     holdMaxMinutes: at.whole('holdMaxMinutes', was.holdMaxMinutes),
     vendorBaseMinutes: at.whole('vendorBaseMinutes', was.vendorBaseMinutes),
     vendorMaxMinutes: at.whole('vendorMaxMinutes', was.vendorMaxMinutes),
+    vendorAgentErrorSlots: at.whole('vendorAgentErrorSlots', was.vendorAgentErrorSlots),
+    vendorAgentErrorWindowMinutes: at.whole(
+      'vendorAgentErrorWindowMinutes',
+      was.vendorAgentErrorWindowMinutes,
+    ),
     slotParkBaseMinutes: at.whole('slotParkBaseMinutes', was.slotParkBaseMinutes),
     slotParkMaxHours: at.whole('slotParkMaxHours', was.slotParkMaxHours),
     jobParkBaseMinutes: at.whole('jobParkBaseMinutes', was.jobParkBaseMinutes),
