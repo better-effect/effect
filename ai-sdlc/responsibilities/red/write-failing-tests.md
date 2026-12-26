@@ -19,11 +19,16 @@
 
 <do>
 
-- Work in the worktree of your work order.
-- Read the RED section of the plan and the red-files block of its PLAN READY comment. Change only the files that they list.
-- Write one case for each behaviour of the acceptance criteria. Give it a title in plain words, in our own words.
+- Work in the worktree of your work order. Change only the files that the RED section of the plan and the red-files block of its PLAN READY comment list. A new file that they put under `tools/scripts/` is a plan gap: the gate `closed-folders` refuses it.
+- Write one case for each behaviour of the acceptance criteria, and for each rule, limit, message and table row that the plan states. When a criterion says "each" or "either", each form has its own case or row. The title is in plain words, in our own words.
+- Cover the valid, the invalid and the exceptional paths, with the empty input, a limit at its value and one past it.
+- For each case, name one wrong implementation that must fail it: it does nothing, returns an empty or constant value, handles only the first element, ignores an option, swaps two values, or does a step too late. When it passes the case, change the case.
+- Compare the whole value, list or message with its exact text (`toBe`, `toStrictEqual`), not a part (`toContain`, `toMatch`, `toMatchObject`), a length or an exit code alone.
+- For a rule about a list or an order, use two or more elements with different values. Two inputs that the criterion separates have different values. No input equals its default or its index.
+- Change one cause in each invalid case. For "never" and "before", let the fake record each call, and assert its arguments and its place.
+- The test does not do the act, or write the value, that it checks. Two missing values are equal: assert first that the value is there.
+- Give each new case an id that no other case has: search all spec files, as `ai-sdlc/repository/knowledge/checks.md` says.
 - Use only the new shape of a changed type, also in each helper and fixture that the plan lists.
-- Cover the valid, the invalid and the exceptional paths.
 - Put the reference to the source behaviour in the title or in the ledger row.
 
 </do>

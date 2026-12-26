@@ -1,6 +1,15 @@
 import type { Fixer, Node } from '@oxlint/plugins';
 import { emittedName } from '../kit/emitted-names.ts';
-import { asNode, asRecord, childNodes, isRecord, nodesOf, parentOf, rangeOf } from '../kit/ast.ts';
+import {
+  asNode,
+  asRecord,
+  childNodes,
+  identifierName,
+  isRecord,
+  nodesOf,
+  parentOf,
+  rangeOf,
+} from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -27,14 +36,10 @@ import { childOf, isProgramNode, listOf } from '../kit/node-guards.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
-function nameOf(node: unknown): string | undefined {
-  return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
-}
-
 function awaitedStatement(call: NodeRecord): NodeRecord | undefined {
   const wrapper = parentOf(call);
   const useName = localNameOf(enclosingFunction(call), 'use');
-  if (wrapper?.['type'] !== 'CallExpression' || nameOf(wrapper['callee']) !== useName) {
+  if (wrapper?.['type'] !== 'CallExpression' || identifierName(wrapper['callee']) !== useName) {
     return undefined;
   }
   const awaited = parentOf(wrapper);
