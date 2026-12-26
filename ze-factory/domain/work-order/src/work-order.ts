@@ -225,7 +225,8 @@ function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError
   const { markers } = input;
   return op<{ errors: StateError }>('order-inputs')(async (ctx) => {
     const list = tree.collected ?? (await ctx.use(collectOf(context, input)));
-    const unread = unreadThreadsOf(claimed.state, list);
+    const unread =
+      context.mergeNeedsThreads === true ? unreadThreadsOf(claimed.state, list) : undefined;
     if (unread !== undefined) {
       return { kind: 'end', end: failed(unread.cause, unread.detail, record) };
     }

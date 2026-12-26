@@ -1543,11 +1543,15 @@ describe('work-order inputs beside the prepare: unit tests generated from this B
     expect(early.spans().map(([name]) => name)).toStrictEqual(['order:snapshot']);
   });
 
-  it('[ADWO-125] a merge whose threads cannot be read two times starts no session, and one failed read or another state goes on (valid, invalid, exceptional)', async () => {
-    const outOf = async (seed: Seed, failures: readonly FailureClass[]): Promise<Prepared> => {
+  it('[ADWO-125] with the key mergeNeedsThreads a merge whose threads cannot be read two times starts no session, and one failed read, another state or no key goes on (valid, invalid, exceptional)', async () => {
+    const outOf = async (
+      seed: Seed,
+      failures: readonly FailureClass[],
+      mergeNeedsThreads = true,
+    ): Promise<Prepared> => {
       const b = bed(seed);
       for (const failure of failures) b.tracker.failNext('reviewThreads', failure);
-      return valueOf(await run(prepareOrder(b.context, b.claimed)));
+      return valueOf(await run(prepareOrder({ ...b.context, mergeNeedsThreads }, b.claimed)));
     };
     const merge: Seed = { state: 'merge' };
     expect((await outOf(merge, ['outage'])).kind).toBe('ordered');
@@ -1557,6 +1561,7 @@ describe('work-order inputs beside the prepare: unit tests generated from this B
     const limited = await outOf(merge, ['rate-limited', 'rate-limited']);
     expect(limited).toMatchObject({ kind: 'failed', cause: 'rate-limited' });
     expect((await outOf({ state: 'code-review' }, ['outage', 'outage'])).kind).toBe('ordered');
+    expect((await outOf(merge, ['outage', 'outage'], false)).kind).toBe('ordered');
   });
 
   it('[ADWO-126] the order holds the run targets of the config, and an order with no such key has no list (valid, invalid)', async () => {

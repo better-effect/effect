@@ -28,6 +28,7 @@ export interface OrderTuning {
   readonly publishPlanProof?: boolean;
   readonly planVocabulary?: boolean;
   readonly samePlanFiles?: boolean;
+  readonly mergeNeedsThreads?: boolean;
   readonly openPlans?: () => Op<readonly OpenPlan[] | undefined>;
   readonly runTargets?: readonly string[];
   readonly mergeInRun?: boolean;

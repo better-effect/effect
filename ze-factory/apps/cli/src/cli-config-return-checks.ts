@@ -9,6 +9,7 @@ const SWITCHES = Object.freeze([
   'verdictForm',
   'planVocabulary',
   'samePlanFiles',
+  'mergeNeedsThreads',
 ] as const);
 const CLAIM_SWITCHES = Object.freeze(['mainRed', 'buildsOn', 'approvedTests'] as const);
 const RUN_TARGET: Readonly<RegExp> = Object.freeze(

@@ -28,16 +28,21 @@ export type OrderConfig = Pick<
   | 'publishPlanProof'
   | 'planVocabulary'
   | 'samePlanFiles'
+  | 'mergeNeedsThreads'
   | 'runTargets'
 >;
 
 function planChecksOf(
   config: WiringContext['plan']['config'],
-): Pick<OrderConfig, 'publishPlanProof' | 'planVocabulary' | 'samePlanFiles' | 'runTargets'> {
+): Pick<
+  OrderConfig,
+  'publishPlanProof' | 'planVocabulary' | 'samePlanFiles' | 'mergeNeedsThreads' | 'runTargets'
+> {
   return {
     ...(config.publishPlanProof === true ? { publishPlanProof: true } : {}),
     ...(config.planVocabulary === true ? { planVocabulary: true } : {}),
     ...(config.samePlanFiles === true ? { samePlanFiles: true } : {}),
+    ...(config.mergeNeedsThreads === true ? { mergeNeedsThreads: true } : {}),
     ...(config.runTargets === undefined ? {} : { runTargets: config.runTargets }),
   };
 }

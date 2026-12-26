@@ -8,7 +8,7 @@ import { finishDepsOf } from '../src/wiring-finish.ts';
 import { orderConfigOf } from '../src/wiring-order-tuning.ts';
 import { testDeps, testHeavy } from './support/context.ts';
 
-describe('order config of the wiring: unit tests generated from this BDD description: Given the plan of a start with its config, When the wiring builds the prepare context and the request context of an order, Then both get the room prepare stages, the frozen path patterns, the plan-base command and the order speed of the config, an absent order speed is left out, the session check reaches the order only with its switch on, the top models reach it only when the vendor policy holds them, the allowed files reach the order and the finish as the config lists them, the file of the public entries reaches the order only when the config names it, and the switches of the proof patch, the vocabulary and the same files and the run targets reach it only when the config sets them', () => {
+describe('order config of the wiring: unit tests generated from this BDD description: Given the plan of a start with its config, When the wiring builds the prepare context and the request context of an order, Then both get the room prepare stages, the frozen path patterns, the plan-base command and the order speed of the config, an absent order speed is left out, the session check reaches the order only with its switch on, the top models reach it only when the vendor policy holds them, the allowed files reach the order and the finish as the config lists them, the file of the public entries reaches the order only when the config names it, and the switches of the proof patch, the vocabulary, the same files and the threads of a merge and the run targets reach it only when the config sets them', () => {
   it('[ADOC-01] the frozen path patterns and the room prepare stages come from the config as written (valid)', () => {
     const { plan } = testDeps();
     const config = { ...plan.config, frozenPaths: ['^only/'], roomPrepareStages: [] };
@@ -92,14 +92,24 @@ describe('order config of the wiring: unit tests generated from this BDD descrip
     expect(orderConfigOf({ plan: { ...plan, config: named } }).publicEntries).toBe('a/list.ts');
   });
 
-  it('[ADOC-08] the switches of the proof patch, the vocabulary and the same files and the run targets reach the order, and a switch that is off or absent leaves its key out (valid, invalid, exceptional)', () => {
+  it('[ADOC-08] the switches of the proof patch, the vocabulary, the same files and the threads of a merge and the run targets reach the order, and a switch that is off or absent leaves its key out (valid, invalid, exceptional)', () => {
     const { plan } = testDeps();
     const got = (patch: Partial<typeof plan.config>) =>
       orderConfigOf({ plan: { ...plan, config: { ...plan.config, ...patch } } });
-    const on = { publishPlanProof: true, planVocabulary: true, samePlanFiles: true };
+    const on = {
+      publishPlanProof: true,
+      planVocabulary: true,
+      samePlanFiles: true,
+      mergeNeedsThreads: true,
+    };
     const runTargets = ['test', 'jscpd'];
     expect(got({ ...on, runTargets })).toMatchObject({ ...on, runTargets });
-    const off = { publishPlanProof: false, planVocabulary: false, samePlanFiles: false };
+    const off = {
+      publishPlanProof: false,
+      planVocabulary: false,
+      samePlanFiles: false,
+      mergeNeedsThreads: false,
+    };
     for (const order of [got({}), got(off)]) {
       for (const key of [...Object.keys(on), 'runTargets']) expect(order).not.toHaveProperty(key);
     }

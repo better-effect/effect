@@ -17,5 +17,6 @@ export interface ReturnChecksConfig {
   readonly verdictForm?: boolean;
   readonly planVocabulary?: boolean;
   readonly samePlanFiles?: boolean;
+  readonly mergeNeedsThreads?: boolean;
   readonly claimChecks?: ClaimChecksConfig;
 }

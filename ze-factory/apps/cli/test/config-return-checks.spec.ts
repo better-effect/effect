@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from '@rstest/core';
 import { sampleConfig } from '@better-effect/zf-testkit';
 import { decodeConfig } from '../src/cli-config.ts';
@@ -9,7 +10,10 @@ const SWITCHES = [
   'verdictForm',
   'planVocabulary',
   'samePlanFiles',
+  'mergeNeedsThreads',
 ] as const;
+
+const REPO_CONFIG = new URL('../../../config/ze-factory.json', import.meta.url);
 
 function decoded(patch: Record<string, unknown>) {
   return decodeConfig(JSON.stringify({ ...sampleConfig(), ...patch }));
@@ -20,7 +24,7 @@ function messageOf(patch: Record<string, unknown>): string {
   return found.kind === 'failure' ? found.error.message : 'ok';
 }
 
-describe('config keys of the checks against returns: unit tests generated from this BDD description: Given the text of a config file with or without the keys publishPlanProof, redGreenTrial, verdictForm, planVocabulary, samePlanFiles, planRunOnRecord, runTargets and claimChecks, When the start decodes the config, Then a missing key gives no field (CFRC-01), a good value of each key is kept as written (CFRC-02), a switch that is no boolean and an unknown mode are refused by name (CFRC-03), a target list that is no list, is empty or holds a wrong word is refused (CFRC-04), a wrong section and a wrong switch in claimChecks are refused by name (CFRC-05), and a root that is no object gives no field and no problem (CFRC-06)', () => {
+describe('config keys of the checks against returns: unit tests generated from this BDD description: Given the text of a config file with or without the keys publishPlanProof, redGreenTrial, verdictForm, planVocabulary, samePlanFiles, mergeNeedsThreads, planRunOnRecord, runTargets and claimChecks, When the start decodes the config, Then a missing key gives no field (CFRC-01), a good value of each key is kept as written (CFRC-02), a switch that is no boolean and an unknown mode are refused by name (CFRC-03), a target list that is no list, is empty or holds a wrong word is refused (CFRC-04), a wrong section and a wrong switch in claimChecks are refused by name (CFRC-05), a root that is no object gives no field and no problem (CFRC-06), and the repository config publishes no proof patch, moves no label by a claim check and only notes a plan run that is missing (CFRC-07)', () => {
   it('[CFRC-01] a config with none of the keys gets none of the fields (valid)', () => {
     const found = decoded({});
     const keys = found.kind === 'ok' ? Object.keys(found.value) : ['failure'];
@@ -76,5 +80,21 @@ describe('config keys of the checks against returns: unit tests generated from t
     const problems: string[] = [];
     expect(returnChecksIn('text', problems)).toStrictEqual({});
     expect(problems).toStrictEqual([]);
+  });
+
+  it('[CFRC-07] the repository config turns on the checks that only note or read, and leaves off the proof branch, the trial and the check that moves labels (valid)', () => {
+    const found = decodeConfig(readFileSync(REPO_CONFIG, 'utf8'));
+    const value = found.kind === 'ok' ? found.value : undefined;
+    expect(value).toMatchObject({
+      publishPlanProof: false,
+      planRunOnRecord: 'note',
+      verdictForm: true,
+      planVocabulary: true,
+      samePlanFiles: true,
+      mergeNeedsThreads: true,
+      claimChecks: { mainRed: true, buildsOn: true, approvedTests: false },
+    });
+    expect(value?.redGreenTrial).toBeUndefined();
+    expect(value?.runTargets).toContain('tools-process-docs:run');
   });
 });
