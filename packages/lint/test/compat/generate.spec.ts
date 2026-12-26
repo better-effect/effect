@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { panic } from '@better-effect/kernel';
+import { panic, settleSync } from '@better-effect/kernel';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { ALL_ROWS } from '../../src/catalogue/generated.ts';
 import { CompatGenerateError, generateCompat, markerIDsIn } from '../../src/compat/generate.ts';
@@ -11,45 +11,11 @@ import type { CompatGenerateInput } from '../../src/compat/generate.ts';
 import { compatMarker, compatTable } from '../../src/compat/table.ts';
 import type { CompatPiece } from '../../src/compat/table.ts';
 import { isRecord } from '../../src/kit/ast.ts';
+import { COMPAT_TEXTS } from '../support/preset-members.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '../..');
 const PIECES: readonly CompatPiece[] = compatTable();
 const RULE_IDS: readonly string[] = PIECES.map((entry) => entry.ruleId);
-
-const TEXTS: readonly (readonly [what: string, fix: string])[] = [
-  [
-    "`concurrency: 1` keeps Effect's one-at-a-time default here",
-    'remove `concurrency: 1` when these calls may run in parallel',
-  ],
-  [
-    "`retryOnError: false` keeps Effect's no-retry behaviour for this airlock",
-    'remove `retryOnError: false` to retry the failures marked transient',
-  ],
-  [
-    "`onBuildFailure: 'keep'` keeps Effect's rule that a failed build is never tried again",
-    "remove `onBuildFailure: 'keep'` to build again on the next use",
-  ],
-  [
-    "`algorithm: 'fixed-window'` keeps Effect's rate-limit counting",
-    "remove `algorithm: 'fixed-window'` to use the token bucket",
-  ],
-  [
-    "This `_tag` field keeps Effect's wire shape for errors",
-    'replace `_tag` with `name` once every receiver reads `name`',
-  ],
-  [
-    "This `z.codec` maps Effect's `_tag` to `kind` at the edge",
-    'remove `z.codec` once both sides use `kind`',
-  ],
-  [
-    "This large `capacity` stands in for Effect's unbounded size",
-    'replace `capacity` with the size the workload needs',
-  ],
-  [
-    "`times: Infinity` keeps Effect's endless retry",
-    'replace `times: Infinity` with a bounded number of tries',
-  ],
-];
 
 const scratchRoots: string[] = [];
 
@@ -84,6 +50,17 @@ function loadGenerated(text: string): Readonly<Record<string, unknown>> {
 function generatedRows(): readonly Readonly<Record<string, unknown>>[] {
   const { rows } = loadGenerated(generateCompat(repositoryTableInput()).generated);
   return Array.isArray(rows) ? rows.filter(isRecord) : [];
+}
+
+function failureOf(input: CompatGenerateInput): unknown {
+  const settled = settleSync(() => generateCompat(input));
+  return settled.kind === 'defect' ? settled.defect : undefined;
+}
+
+function expectGenerateError(input: CompatGenerateInput, message: string): void {
+  const failure = failureOf(input);
+  expect(failure, message).toBeInstanceOf(CompatGenerateError);
+  expect(failure).toHaveProperty('message', message);
 }
 
 const counted = <T extends object>(target: T, reads: Map<string, number>, label: string): T =>
@@ -126,7 +103,7 @@ describe('[compat-generate][DL-236] the compat table generates one rule row and 
   it('[CPG-02] a row message splits at the semicolon into what and fix, and the fix names the written code span in place of it', () => {
     const messages = new Map(generatedRows().map((entry) => [entry['id'], entry['messages']]));
     for (const index of [0, 4]) {
-      const [what, fix] = TEXTS[index] ?? ['', ''];
+      const [what, fix] = COMPAT_TEXTS[index] ?? ['', ''];
       const id = RULE_IDS[index] ?? '';
       expect(messages.get(id), id).toStrictEqual({ compat: { what, fix } });
     }
@@ -156,7 +133,7 @@ describe('[compat-generate][DL-236] the compat table generates one rule row and 
     const { guideBlock } = generateCompat(repositoryTableInput());
     expect(guideBlock.split('\n').filter((line) => line !== '')).toStrictEqual(
       PIECES.flatMap((entry, index) => {
-        const [what, fix] = TEXTS[index] ?? ['', ''];
+        const [what, fix] = COMPAT_TEXTS[index] ?? ['', ''];
         return [
           `### rule-${entry.ruleId}`,
           `${what} (${entry.decisions.join(', ')}). Severity: warn. Fix: ${fix}.`,
@@ -165,30 +142,36 @@ describe('[compat-generate][DL-236] the compat table generates one rule row and 
     );
   });
 
-  it('[CPG-05] a marker id that names no row fails and the message names the id (invalid)', () => {
-    const run = (): unknown =>
-      generateCompat({ ...repositoryTableInput(), markerIds: ['no-such-piece'] });
-    expect(run).toThrow(CompatGenerateError);
-    expect(run).toThrow('no-such-piece');
+  it('[CPG-05] marker ids of known pieces change no output, and a marker id that names no row fails and the message names the id (invalid)', () => {
+    const input = repositoryTableInput();
+    const known = PIECES.map((entry) => entry.id);
+    expect(generateCompat({ ...input, markerIds: known })).toStrictEqual(generateCompat(input));
+    for (const unknownID of ['no-such-piece', 'wire-tag-extra']) {
+      expectGenerateError(
+        { ...input, markerIds: ['wire-tag', unknownID] },
+        `the marker id \`${unknownID}\` names no row of the compat table`,
+      );
+    }
   });
 
-  it('[CPG-06] a row whose rule id a hand-written rule has fails and the message names the rule id and the piece (invalid)', () => {
-    const clashing = PIECES.map((entry, index) =>
-      index === 0 ? { ...entry, id: 'odd-piece', ruleId: 'race-semantics' } : entry,
+  it('[CPG-06] a row whose rule id a hand-written rule has fails and the message names the rule id and the piece, and the same rows pass without that hand-written id (invalid)', () => {
+    const input = repositoryTableInput();
+    const handWrittenIds = [...input.handWrittenIds, 'no-legacy-fixed-window'];
+    expectGenerateError(
+      { ...input, handWrittenIds },
+      'the rule id `no-legacy-fixed-window` of the compat piece `fixed-window` is the id of a hand-written rule',
     );
-    const run = (): unknown => generateCompat({ ...repositoryTableInput(), rows: clashing });
-    expect(run).toThrow(CompatGenerateError);
-    expect(run).toThrow('race-semantics');
-    expect(run).toThrow('odd-piece');
+    expect(generateCompat(input).generated).toContain("'no-legacy-fixed-window'");
   });
 
   it('[CPG-07] a row message with no semicolon fails and the message names the piece (invalid)', () => {
     const unsplit = PIECES.map((entry, index) =>
       index === 0 ? { ...entry, message: 'One sentence with no second part.' } : entry,
     );
-    const run = (): unknown => generateCompat({ ...repositoryTableInput(), rows: unsplit });
-    expect(run).toThrow(CompatGenerateError);
-    expect(run).toThrow('sequential-concurrency');
+    expectGenerateError(
+      { ...repositoryTableInput(), rows: unsplit },
+      'the message of the compat piece `sequential-concurrency` has no `; ` between its two parts',
+    );
   });
 
   it('[CPG-08] markerIDsIn finds the marker calls and literals in source order, and nothing in other text', () => {
@@ -214,16 +197,13 @@ describe('[compat-generate][DL-236] the compat table generates one rule row and 
   });
 
   it('[CPG-09] a row getter that throws makes the generator fail with that error (exceptional)', () => {
+    const original = new Error('the message getter failed');
     const broken = PIECES.map((entry, index) =>
       index === 1
-        ? Object.defineProperty({ ...entry }, 'message', {
-            get: (): string => panic(new Error('the message getter failed')),
-          })
+        ? Object.defineProperty({ ...entry }, 'message', { get: (): string => panic(original) })
         : entry,
     );
-    expect(() => generateCompat({ ...repositoryTableInput(), rows: broken })).toThrow(
-      'the message getter failed',
-    );
+    expect(failureOf({ ...repositoryTableInput(), rows: broken })).toBe(original);
   });
 
   it('[CPG-10] the lint package declares the gen:compat script', () => {

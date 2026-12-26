@@ -6,12 +6,12 @@ import { OXLINT_PRESET_FILES, buildPresets, configs, plugin, presets } from '../
 import type { FlatConfigEntry } from '../../src/presets.ts';
 import { rules } from '../../src/rules/index.ts';
 import { eslintMessages } from '../support/options.ts';
+import { COMPAT_IDS, COMPAT_TEXTS } from '../support/preset-members.ts';
 import { fullId, oxlintJSON } from '../support/preset-rows.ts';
 
 const FIRST = 'sequential-concurrency';
 const MESSAGE =
   "`concurrency: 1` keeps Effect's one-at-a-time default here. Fix: remove `concurrency: 1` when these calls may run in parallel";
-const COMPAT_IDS: readonly string[] = compatTable().map((entry) => entry.ruleId);
 const OTHER_PRESETS = [
   'recommended',
   'recommended-type-checked',
@@ -73,9 +73,27 @@ describe('[no-legacy-sequential-concurrency][no-legacy-airlock-no-retry][no-lega
     expect(reportsOf(FIRST, code)).toStrictEqual([]);
   });
 
-  it('[NLR-05] each generated rule is registered under its rule id', () => {
+  it('[NLR-05] each generated rule is registered under its rule id and reports the marker of its own piece with its own message', () => {
     expect(COMPAT_IDS.filter((id) => rules[id] === undefined)).toStrictEqual([]);
     expect(COMPAT_IDS.filter((id) => plugin.rules[id] === undefined)).toStrictEqual([]);
+    const registered = Object.fromEntries(
+      Object.entries(plugin.rules).filter(([id]) => COMPAT_IDS.includes(id)),
+    );
+    const code = compatTable()
+      .map((entry) => `${docComment(markerOf(entry.id))}\n`)
+      .join('');
+    expect(
+      eslintMessages(registered, code, 'a.ts').map(({ ruleId, message, line }) => ({
+        ruleId,
+        message,
+        line,
+      })),
+    ).toStrictEqual(
+      COMPAT_IDS.map((id, index) => {
+        const [what, fix] = COMPAT_TEXTS[index] ?? ['', ''];
+        return { ruleId: `h/${id}`, message: `${what}. Fix: ${fix}`, line: index + 1 };
+      }),
+    );
   });
 
   it('[NLR-06] migrate-from-effect holds each generated rule at warn, in the flat config and the oxlint preset', () => {

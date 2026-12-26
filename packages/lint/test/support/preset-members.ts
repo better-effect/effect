@@ -4,6 +4,41 @@ import type { PresetRules } from '../../src/presets.ts';
 
 export const COMPAT_IDS: readonly string[] = compatTable().map((row) => row.ruleId);
 
+export const COMPAT_TEXTS: readonly (readonly [what: string, fix: string])[] = [
+  [
+    "`concurrency: 1` keeps Effect's one-at-a-time default here",
+    'remove `concurrency: 1` when these calls may run in parallel',
+  ],
+  [
+    "`retryOnError: false` keeps Effect's no-retry behaviour for this airlock",
+    'remove `retryOnError: false` to retry the failures marked transient',
+  ],
+  [
+    "`onBuildFailure: 'keep'` keeps Effect's rule that a failed build is never tried again",
+    "remove `onBuildFailure: 'keep'` to build again on the next use",
+  ],
+  [
+    "`algorithm: 'fixed-window'` keeps Effect's rate-limit counting",
+    "remove `algorithm: 'fixed-window'` to use the token bucket",
+  ],
+  [
+    "This `_tag` field keeps Effect's wire shape for errors",
+    'replace `_tag` with `name` once every receiver reads `name`',
+  ],
+  [
+    "This `z.codec` maps Effect's `_tag` to `kind` at the edge",
+    'remove `z.codec` once both sides use `kind`',
+  ],
+  [
+    "This large `capacity` stands in for Effect's unbounded size",
+    'replace `capacity` with the size the workload needs',
+  ],
+  [
+    "`times: Infinity` keeps Effect's endless retry",
+    'replace `times: Infinity` with a bounded number of tries',
+  ],
+];
+
 export const RECOMMENDED_IDS: readonly string[] = [
   'no-unsafe-transient',
   'explicit-scope-exit',
