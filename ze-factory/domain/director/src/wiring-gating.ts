@@ -8,6 +8,7 @@ import {
 } from '@better-effect/zf-model';
 import type { GateExecutor } from '@better-effect/zf-ports';
 import type { GateRuntime } from './finish-types.ts';
+import { earlyTreesOf } from './wiring-early-gates.ts';
 import { memoryGenerated } from './generate-memory.ts';
 import { detachedOf } from './loop-jobs.ts';
 import { keptFor } from './kept.ts';
@@ -105,6 +106,7 @@ export function gatingOf(c: WiringContext): GateRuntime {
   const reuse = c.plan.config.gateReuse ?? DEFAULT_GATE_REUSE;
   const executor = executorOf(c);
   const { gateLanes, lintParts } = c.plan.config;
+  const earlyTrees = earlyTreesOf(c);
   return {
     queue: c.heavy,
     passes: passesFor(c.memory),
@@ -115,5 +117,6 @@ export function gatingOf(c: WiringContext): GateRuntime {
     ...(executor === undefined ? {} : { executor }),
     ...(gateLanes === undefined ? {} : { lanes: gateLanes }),
     ...(lintParts === undefined ? {} : { lintParts }),
+    ...(earlyTrees === undefined ? {} : { earlyTrees }),
   };
 }

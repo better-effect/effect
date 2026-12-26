@@ -34,6 +34,12 @@ function asEntries(value: unknown): readonly Record<string, unknown>[] {
 const RUNTIME_EXPORTS: readonly string[] = [
   'BORROWED_TYPESCRIPT_FILES',
   'CHECK_DEFAULTS',
+  'DEFAULT_RECOMMENDED_COMPLEXITY',
+  'DEFAULT_RECOMMENDED_MAX_DEPTH',
+  'DEFAULT_RECOMMENDED_MAX_LINES_PER_FUNCTION',
+  'DEFAULT_STRICT_COMPLEXITY',
+  'DEFAULT_STRICT_MAX_DEPTH',
+  'DEFAULT_STRICT_MAX_LINES_PER_FUNCTION',
   'FIX_MESSAGE_MISSING',
   'GENERATED_NAMES',
   'KNOWN_NAMES',
@@ -224,7 +230,7 @@ describe('lint public entry', () => {
     );
   });
 
-  it('[names] RuleName is the union of the registered rule names', () => {
+  it('[names] [regression] RuleName is the union of the registered rule names', () => {
     expect(Object.keys(plugin.rules).toSorted()).toStrictEqual(Object.keys(REGISTERED).toSorted());
   });
 

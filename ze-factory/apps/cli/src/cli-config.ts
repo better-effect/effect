@@ -46,9 +46,12 @@ import { backgroundAgeIn } from './cli-config-background-age.ts';
 import { cloneCareIn } from './cli-config-clone-care.ts';
 import { intakeConfigOf } from './cli-config-intake.ts';
 import { jobsConfigIn } from './cli-config-jobs.ts';
+import { closedFoldersIn } from './cli-config-closed-folders.ts';
 import { gateJudgeIn } from './cli-config-gate-judge.ts';
+import { earlyGatesIn } from './cli-config-early-gates.ts';
 import { gateLanesIn } from './cli-config-gate-lanes.ts';
 import { lintPartsIn } from './cli-config-lint-parts.ts';
+import { commitAllowIn } from './cli-config-commit-allow.ts';
 import { warmStartIn } from './cli-config-warm.ts';
 import { profilesIn } from './cli-config-profiles.ts';
 import { detachedJobsIn } from './cli-config-detached.ts';
@@ -72,6 +75,7 @@ import { readyBufferIn } from './cli-config-ready.ts';
 import { startChecksIn } from './cli-config-start-checks.ts';
 import { flowIn } from './cli-config-flow.ts';
 import { changeFeedIn } from './cli-config-change-feed.ts';
+import { gaugesIn, otelIn } from './cli-config-otel.ts';
 import { stallIn } from './cli-config-stall.ts';
 import { prLinesIn } from './cli-config-pr-lines.ts';
 import { orderSpeedIn } from './cli-config-order-speed.ts';
@@ -312,8 +316,11 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...generatorsIn(root, problems),
     ...gateReuseIn(root, problems),
     ...gateJudgeIn(root, problems),
+    ...closedFoldersIn(root, problems),
     ...gateLanesIn(root, problems),
+    ...earlyGatesIn(root, problems),
     ...lintPartsIn(root, problems),
+    ...commitAllowIn(root, problems),
     healMainClone: healOf(root, problems),
     sandboxWorkOrders: sandboxOf(root, problems),
     permissionPrompts: permissionPromptsOf(root, problems),
@@ -340,6 +347,8 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...orderSpeedIn(root, problems),
     ...flowIn(root, problems),
     ...changeFeedIn(root, problems),
+    ...otelIn(root, problems),
+    ...gaugesIn(root, problems),
     ...stallIn(root, problems),
     ...prLinesIn(root, problems),
     ...sessionChecksIn(root, problems),

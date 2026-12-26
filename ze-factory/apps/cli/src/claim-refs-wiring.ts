@@ -4,11 +4,24 @@ import type { GitPort, Log } from '@better-effect/zf-ports';
 import { gitClaimsBoard } from '@better-effect/zf-tracker-github';
 import type { BoardClient, TrackerInput } from '@better-effect/zf-tracker-github';
 
-export type ClaimRefsParts = Pick<TrackerInput, 'remoteRefs' | 'claimRefs' | 'restAssign'>;
+export type ClaimRefsParts = Pick<
+  TrackerInput,
+  'remoteRefs' | 'claimRefs' | 'restAssign' | 'questionScan'
+>;
 
 export interface ClaimRefsWiring {
   readonly tracker: ClaimRefsParts;
   readonly board: BoardClient | undefined;
+}
+
+function githubParts(
+  github: GithubConfig | undefined,
+): Pick<ClaimRefsParts, 'restAssign' | 'questionScan'> {
+  const { writes, questionScan } = github ?? {};
+  return {
+    ...(writes === 'http' ? { restAssign: true } : {}),
+    ...(questionScan === undefined ? {} : { questionScan }),
+  };
 }
 
 export function claimRefsWiring(input: {
@@ -24,7 +37,7 @@ export function claimRefsWiring(input: {
   return {
     tracker: {
       remoteRefs,
-      ...(input.github?.writes === 'http' ? { restAssign: true } : {}),
+      ...githubParts(input.github),
       claimRefs: {
         ...(refsBy === 'git' ? { git } : {}),
         ...(createBy === 'api' && refsBy === 'git' ? { createsByAPI: true } : {}),
