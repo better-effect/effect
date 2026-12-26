@@ -65,6 +65,13 @@ assertType<Equal<keyof RuleOptions extends RuleName ? true : false, true>>();
 export const clockOptions: RuleOptions['no-ambient-clock'] = {
   sources: ['Date.now', 'Math.random'],
 };
+export const cryptoSources: RuleOptions['no-ambient-clock'] = {
+  sources: ['setInterval', 'crypto.randomUUID', 'crypto.getRandomValues'],
+};
+export const wrongSource: RuleOptions['no-ambient-clock'] = {
+  // @ts-expect-error -- not an ambient source
+  sources: ['crypto.subtle'],
+};
 export const scopeOptions: RuleOptions['no-duplicate-error-name'] = { scope: 'workspace' };
 export const platformNamesOptions: RuleOptions['no-duplicate-error-name'] = {
   platformNames: 'all',

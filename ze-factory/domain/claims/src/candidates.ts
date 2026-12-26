@@ -220,17 +220,18 @@ function readBoard(
 function outageTick(
   ports: CandidatePorts,
   input: {
-    readonly shared: Shared;
     readonly free: readonly SlotRecord[];
     readonly claimed: readonly Claimed[];
     readonly idle: readonly string[];
     readonly failure: 'outage' | 'rate-limited';
+    readonly waitMs: number | undefined;
   },
 ): Op<ClaimTick, StateError> {
   return op<{ errors: StateError }>('candidate-outage-tick')(async (ctx) => {
     const { claimed, idle, failure } = input;
+    const waitMs = Math.min(input.waitMs ?? ports.limits.breaker, ports.limits.breaker);
     const waiting = input.free.filter((each) => !claimed.some((made) => made.slot === each.slot));
-    await ctx.use(setPickTime(ports, waiting, input.shared.now + ports.limits.breaker));
+    await ctx.use(setPickTime(ports, waiting, ports.clock.now() + waitMs));
     return { claimed, idle, resumed: [], boardFailure: failure, fatal: undefined };
   });
 }
@@ -252,7 +253,8 @@ function serveSlots(
     );
     const { claimed, idle, terminal } = pooled;
     if (terminal?.kind === 'outage') {
-      return ctx.use(outageTick(ports, { shared, free, claimed, idle, failure: terminal.failure }));
+      const { failure, waitMs } = terminal;
+      return ctx.use(outageTick(ports, { free, claimed, idle, failure, waitMs }));
     }
     const fatal = terminal?.kind === 'fatal' ? terminal.fatal : undefined;
     return { claimed, idle, resumed: [], boardFailure: undefined, fatal };

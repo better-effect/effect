@@ -81,6 +81,7 @@ export interface CandidatePorts extends PendingPorts {
   readonly freshReads?: number;
   readonly findPull?: boolean;
   readonly warmWidth?: number;
+  readonly stopOnLimit?: boolean;
   readonly mergeQueue?: Pick<MergeQueuePort, 'queueState'>;
   readonly queueWaitMs?: number;
   readonly startRefusal?: (state: string) => Op<string | undefined>;
