@@ -46,7 +46,7 @@ function stringsOf(value: unknown): readonly string[] {
     : [];
 }
 
-async function readJson(file: string): Promise<unknown> {
+async function readJSON(file: string): Promise<unknown> {
   const loaded: unknown = await import(pathToFileURL(file).href, { with: { type: 'json' } });
   return isRecordOrArray(loaded) ? loaded['default'] : undefined;
 }
@@ -55,10 +55,10 @@ async function libraryOf(packages: string, name: string): Promise<LibraryPackage
   const folder = path.join(packages, name);
   const projectFile = path.join(folder, 'project.json');
   if (!existsSync(projectFile)) return undefined;
-  const project = await readJson(projectFile);
+  const project = await readJSON(projectFile);
   if (!isRecordOrArray(project) || !stringsOf(project['tags']).includes(LIBRARY_TAG))
     return undefined;
-  const manifest = await readJson(path.join(folder, 'package.json'));
+  const manifest = await readJSON(path.join(folder, 'package.json'));
   const manifestName = isRecordOrArray(manifest) ? manifest['name'] : undefined;
   const peerField = isRecordOrArray(manifest) ? manifest['peerDependencies'] : undefined;
   return {

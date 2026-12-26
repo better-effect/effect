@@ -1,7 +1,7 @@
 import { globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { DOCS_FOLDER, PAGE_SUFFIX } from './doc-pages-model.ts';
-import { namesOnPage, pageUrlPath } from './doc-pages-render.ts';
+import { namesOnPage, pageURLPath } from './doc-pages-render.ts';
 
 const PACKAGES_FOLDER = 'packages';
 
@@ -11,7 +11,7 @@ export function pagePathsOf(root: string): readonly string[] {
   }).flatMap((file) => {
     const packageName = path.basename(path.dirname(path.dirname(file)));
     const text = readFileSync(path.join(root, file), 'utf8');
-    return namesOnPage(text).map((name) => pageUrlPath(packageName, name));
+    return namesOnPage(text).map((name) => pageURLPath(packageName, name));
   });
   return [...new Set(paths)].toSorted();
 }

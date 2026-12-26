@@ -11,7 +11,7 @@ import {
   namesOnPage,
   pageFileName,
   pageFileNameFor,
-  pageUrlPath,
+  pageURLPath,
   renderPage,
   titleOf,
 } from '../doc-pages-render.ts';
@@ -353,9 +353,9 @@ describe('tools/doc-pages-render', () => {
   });
 
   it('[DP-14] the URL path uses the package name without its scope and the export name as it is', () => {
-    expect(pageUrlPath('@better-effect/core', 'run')).toBe('/api/core/run');
-    expect(pageUrlPath('@better-effect/core', 'Op')).toBe('/api/core/Op');
-    expect(pageUrlPath('alpha', 'run')).toBe('/api/alpha/run');
+    expect(pageURLPath('@better-effect/core', 'run')).toBe('/api/core/run');
+    expect(pageURLPath('@better-effect/core', 'Op')).toBe('/api/core/Op');
+    expect(pageURLPath('alpha', 'run')).toBe('/api/alpha/run');
   });
 
   it('[DP-18] a type-only export says so between its summary and its signature', () => {

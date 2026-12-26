@@ -231,7 +231,7 @@ export function isInsideFolder(folder: string, destination: string): boolean {
   return posix.dirname(destination) === folder && posix.basename(destination) !== DOCS_FOLDER;
 }
 
-export function pageUrlPath(packageName: string, name: string): string {
+export function pageURLPath(packageName: string, name: string): string {
   const slash = packageName.indexOf('/');
   const bare =
     packageName.startsWith('@') && slash !== -1 ? packageName.slice(slash + 1) : packageName;
