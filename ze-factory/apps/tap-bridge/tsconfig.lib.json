@@ -9,6 +9,9 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
+      "path": "../../support/pick/tsconfig.lib.json"
+    },
+    {
       "path": "../registry/tsconfig.lib.json"
     },
     {
