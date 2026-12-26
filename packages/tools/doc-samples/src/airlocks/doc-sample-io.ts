@@ -15,6 +15,7 @@ import { isRecord, isString } from '@better-effect/kernel/guards';
 import { ioFailureOf, SCRATCH_DIR } from '../doc-sample-model.ts';
 import type { DocSample, SampleRun } from '../doc-sample-model.ts';
 import { sampleFileName } from '../doc-sample-report.ts';
+import type { SampleRunSettings } from '../settings.ts';
 import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 
 export interface Scratch {
@@ -22,9 +23,13 @@ export interface Scratch {
   readonly workspace: string;
 }
 
+export interface ScratchOptions {
+  readonly workspace: string;
+  readonly settings: SampleRunSettings;
+}
+
 const SCRATCH_PREFIX = 'run-';
 const SCOPE = '@better-effect/';
-const GUARD_FILE = 'tools/scripts/doc-sample-guard.ts';
 const TSC_FILE = 'node_modules/typescript-7/bin/tsc';
 const MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
 const JSON_INDENT = 2;
@@ -43,7 +48,7 @@ export function readPages(
 }
 
 export function withScratch<T>(
-  workspace: string,
+  { workspace, settings }: ScratchOptions,
   samples: readonly DocSample[],
   body: (scratch: Scratch) => T,
 ): SyncResult<T, ScriptIoError> {
@@ -53,7 +58,7 @@ export function withScratch<T>(
     const folder = mkdtempSync(path.join(parent, SCRATCH_PREFIX));
     try {
       function linkPackages(): void {
-        const packages = path.join(workspace, 'packages');
+        const packages = path.join(workspace, settings.packagesFolder);
         for (const manifestFile of globSync('*/package.json', { cwd: packages })) {
           const entry = path.dirname(manifestFile);
           const manifest: unknown = JSON.parse(
@@ -73,7 +78,7 @@ export function withScratch<T>(
         writeFileSync(
           path.join(folder, 'tsconfig.json'),
           json({
-            extends: path.join(workspace, 'tsconfig.base.json'),
+            extends: path.join(workspace, settings.baseConfig),
             include: ['sample-*.ts'],
             compilerOptions: {
               noEmit: true,
@@ -124,7 +129,7 @@ export function runSample(
         '--permission',
         `--allow-fs-read=${workspace}`,
         '--import',
-        path.join(workspace, GUARD_FILE),
+        path.resolve(import.meta.dirname, '../doc-sample-guard.ts'),
         sampleFileName(index),
       ],
       {

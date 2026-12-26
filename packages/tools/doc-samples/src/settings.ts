@@ -1,4 +1,6 @@
-import { notImplemented } from '@better-effect/kernel';
+import path from 'node:path';
+import { isArray, isRecord, isString } from '@better-effect/kernel/guards';
+import { readJsonFileSync } from '@better-effect/tools-io/script-io';
 
 export interface SampleCheckSettings {
   readonly pages: readonly string[];
@@ -16,7 +18,46 @@ export interface DocSampleSettings {
   readonly run: SampleRunSettings;
 }
 
-export const docSampleSettingsOf: (
+export const CONFIG_OPTION = '--config';
+
+const SETTINGS_LABEL = 'the settings file';
+
+function textOf(value: unknown): string | undefined {
+  return isString(value) && value !== '' ? value : undefined;
+}
+
+function textsOf(value: unknown): readonly string[] | undefined {
+  if (!isArray(value) || value.length === 0) return undefined;
+  const texts = value.flatMap((entry) => textOf(entry) ?? []);
+  return texts.length === value.length ? texts : undefined;
+}
+
+function checkSettingsOf(value: unknown): SampleCheckSettings | undefined {
+  if (!isRecord(value)) return undefined;
+  const pages = textsOf(value['pages']);
+  const sources = textsOf(value['sources']);
+  return pages === undefined || sources === undefined ? undefined : { pages, sources };
+}
+
+function runSettingsOf(value: unknown): SampleRunSettings | undefined {
+  if (!isRecord(value)) return undefined;
+  const pages = textsOf(value['pages']);
+  const packagesFolder = textOf(value['packagesFolder']);
+  const baseConfig = textOf(value['baseConfig']);
+  if (pages === undefined || packagesFolder === undefined || baseConfig === undefined) {
+    return undefined;
+  }
+  return { pages, packagesFolder, baseConfig };
+}
+
+export function docSampleSettingsOf(
   file: string | undefined,
   cwd: string,
-) => DocSampleSettings | undefined = notImplemented;
+): DocSampleSettings | undefined {
+  if (file === undefined) return undefined;
+  const read = readJsonFileSync(path.resolve(cwd, file), SETTINGS_LABEL);
+  if (read.kind !== 'ok' || !isRecord(read.value)) return undefined;
+  const check = checkSettingsOf(read.value['check']);
+  const run = runSettingsOf(read.value['run']);
+  return check === undefined || run === undefined ? undefined : { check, run };
+}

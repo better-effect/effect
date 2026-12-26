@@ -316,18 +316,12 @@ importers:
       '@rstest/core':
         specifier: 'catalog:'
         version: 0.12.6
-      '@types/commonmark':
-        specifier: 'catalog:'
-        version: 0.27.10
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.4
       '@types/pako':
         specifier: 'catalog:'
         version: 2.0.3
-      commonmark:
-        specifier: 'catalog:'
-        version: 0.31.2
       esbuild:
         specifier: 'catalog:'
         version: 0.28.2

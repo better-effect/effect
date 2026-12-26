@@ -610,10 +610,11 @@
       }
     },
     "docs-samples": {
+      "dependsOn": [{ "projects": ["core"], "target": "build" }],
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/docs-samples.ts"
+        "command": "node packages/tools/doc-samples/src/docs-samples.ts --config tools/config/doc-samples/doc-samples.json"
       }
     },
     "doc-samples": {
@@ -621,7 +622,7 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/doc-sample-run.ts"
+        "command": "node packages/tools/doc-samples/src/doc-sample-run.ts --config tools/config/doc-samples/doc-samples.json"
       }
     },
     "tested-reuse": {
