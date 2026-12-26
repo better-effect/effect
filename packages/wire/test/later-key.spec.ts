@@ -30,6 +30,7 @@ describe('wire/later-key', () => {
     });
     const defect = defectOf(await run(app));
     expect(defect).toMatchObject({ name: 'WireCycleError' });
+    expect(String(defect)).toContain('wire: cycle');
     const path: unknown = Reflect.get(Object(defect), 'path');
     expect(path).toHaveLength(4);
   });
