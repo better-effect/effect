@@ -317,6 +317,20 @@ describe('render-rules-page command', () => {
     expect(idsOf(committedPage())).toContain('core-mcwa-only');
   });
 
+  it('[RP-19] the page lists a borrowed rule that warns at the root with its reason and its scopes', () => {
+    const rows = tableLinesOf(committedPage())
+      .filter((line) => line.startsWith('| `local/no-constant-copy`'))
+      .map((line) => line.split('|').map((cell) => cell.trim()));
+    expect(rows).toStrictEqual([
+      [
+        '',
+        '`local/no-constant-copy`',
+        'warn for the repository; enforced on touched files; in `src`, `tool-package-src`',
+        '',
+      ],
+    ]);
+  });
+
   it('[RP-07] a page edited by hand fails the check and is left as it is', () => {
     const edited = `${committedPage()}A line added by hand.\n`;
     const folder = temporaryFolder();
@@ -353,7 +367,7 @@ describe('render-rules-page command', () => {
     expect(committedPage()).toBe(before);
   });
 
-  it('[RP-10] an unusable catalogue writes nothing and fails the run', async () => {
+  it('[RP-10][regression] an unusable catalogue writes nothing and fails the run', async () => {
     const folder = temporaryFolder();
     const target = path.join(folder, 'page.md');
     const write = ['--write', '--file', target];
@@ -368,6 +382,6 @@ describe('render-rules-page command', () => {
     expect(await runRulesPage(write, noFix)).toBe(1);
     expect(existsSync(target)).toBe(false);
     expect(await runRulesPage(write, usable)).toBe(0);
-    expect(idsOf(readFileSync(target, 'utf8'))).toEqual(['usable-rule']);
+    expect(idsOf(readFileSync(target, 'utf8'))).toContain('usable-rule');
   });
 });

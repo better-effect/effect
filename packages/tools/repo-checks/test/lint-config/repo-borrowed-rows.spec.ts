@@ -17,6 +17,7 @@ const DOT_NOTATION = '@typescript-eslint/dot-notation';
 const MODULE_STATE = 'local/no-module-state';
 const FILE_WIDE = 'local/no-file-wide-disable';
 const EXACT_MESSAGE = 'local/exact-message-assertion';
+const CONSTANT_COPY = 'local/no-constant-copy';
 const ABUSIVE = 'unicorn/no-abusive-eslint-disable';
 const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
 const TOOL_PACKAGE_SRC: readonly string[] = [
@@ -219,6 +220,17 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
         ],
       },
     ]);
+  });
+
+  it('[BR-24] local/no-constant-copy is an oxlint-only row that warns at the root and is an error on touched sources', () => {
+    const found = rowOf(CONSTANT_COPY);
+    const files = [...SRC, ...TOOL_PACKAGE_SRC];
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'warn', files },
+      { gate: 'changed', level: 'error', files },
+    ]);
+    expect(found?.internal).toHaveLength(2);
   });
 
   it('[BR-22] [regression] unicorn/no-abusive-eslint-disable is an oxlint-only row at error for every ts file', () => {
