@@ -360,6 +360,21 @@ describe('route: unit tests generated from this BDD description: Given a snapsho
     expect(entryPath(route(MERGING, requeued))).toBe('responsibilities/merge/queue-a-merge.md');
   });
 
+  it('[ADRT-68] a removal that is older than the newest approval of the code review does not eject the PR again, and a removal with no readable time does (valid, exceptional)', () => {
+    const queueAt = (at: string): QueueState => ({
+      state: 'OPEN',
+      headSha: HEAD,
+      entry: null,
+      events: [{ kind: 'removed', at, reason: 'merge_conflict', beforeSha: HEAD }],
+    });
+    expect(entryPath(route(MERGING, queueAt('2020-01-01T00:00:00Z')))).toBe(
+      'responsibilities/merge/queue-a-merge.md',
+    );
+    for (const at of ['2099-01-01T00:00:00Z', 'no time']) {
+      expect(entryPath(route(MERGING, queueAt(at)))).toBe('routes/in-merge-after-an-ejection.md');
+    }
+  });
+
   it('[ADRT-44] merge of a PR that is not merge-ready any more (a failed check or a conflict): the withdraw responsibility; a failed Verdict job is not a reason', () => {
     const open: QueueState = { state: 'OPEN', headSha: HEAD, entry: null, events: [] };
     const withdraw = 'responsibilities/merge/withdraw-a-merge-that-is-not-ready.md';

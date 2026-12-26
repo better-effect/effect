@@ -3,6 +3,7 @@ import { run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import { deferred, flushAll } from './support/async.ts';
 import { defectOf, valueOf } from './support/outcomes.ts';
+import { tolerate } from './support/provisional-log.ts';
 import { acquire } from './support/resources.ts';
 
 const INVALID_INPUT_MESSAGE = 'wire: factories must be functions';
@@ -56,14 +57,13 @@ describe('wire/conversion', () => {
 
   it('[wire-conv:4] [regression] a value that arrives after the build closed and fails to dispose does not leak a rejection', async () => {
     const answer = deferred<AsyncDisposable>();
-    const reads: (string | undefined)[] = [];
     const boom = new Error('boom');
     const stubborn: AsyncDisposable = {
       [Symbol.asyncDispose]: async () => Promise.reject(new Error('release failed')),
     };
     const app = wire({
       consumer: async (deps: { readonly config: string }) => {
-        reads.push(deps.config);
+        await tolerate(() => deps.config);
         return answer.promise;
       },
       config: () => 'https://x',

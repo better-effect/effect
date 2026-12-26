@@ -647,4 +647,16 @@ describe('lint:api/bytes-are-uint8array', () => {
     },
     CHECK_TIMEOUT_MS,
   );
+
+  it(
+    '[BA-29] [regression] a string signature that yields to a number or a template signature is not read (valid) @DL-353',
+    () => {
+      const root = demoRoot(
+        'export declare function counted<T extends { [index: number]: string; [name: string]: string | ArrayBuffer }, K extends number>(key: K): T[K];',
+        'export declare function prefixed<T extends { [name: string]: string | ArrayBuffer; [name: `prefix-${string}`]: string }, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
+      );
+      expect(placesOf(root)).toStrictEqual([]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
 });

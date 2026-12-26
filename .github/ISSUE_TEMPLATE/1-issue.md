@@ -20,9 +20,9 @@ Delete a surface section when it has no change, or merge unchanged surfaces into
 
 ## ✅ Acceptance criteria
 
-- **Given** …, **when** …, **then** …
-- **Given** existing callers / unmigrated code, **when** …, **then** behaviour is unchanged (or state the breaking change and migration rule)
-- **Given** `pnpm check`, **then** every gate (`format-check`, `lint`, `typecheck`, `test`, `build`, `size`, `boundaries`, `clean-room`, `jscpd`, `behaviour-coverage`) passes
+1. **Given** …, **when** …, **then** …
+2. **Given** existing callers / unmigrated code, **when** …, **then** behaviour is unchanged (or state the breaking change and migration rule)
+3. **Given** the change is complete, **when** `pnpm check` runs, **then** every gate (`format-check`, `lint`, `typecheck`, `test`, `build`, `size`, `boundaries`, `clean-room`, `jscpd`, `behaviour-coverage`) passes
 
 ## 📦 Public API & types
 

@@ -43,10 +43,14 @@ import { prepareWidthIn } from './cli-config-prepare-width.ts';
 import { shortByCoresIn } from './cli-config-short-cores.ts';
 import { cpuTargetIn } from './cli-config-cpu-target.ts';
 import { backgroundAgeIn } from './cli-config-background-age.ts';
+import { keepPlacesIn } from './cli-config-keep-places.ts';
 import { cloneCareIn } from './cli-config-clone-care.ts';
 import { intakeConfigOf } from './cli-config-intake.ts';
 import { jobsConfigIn } from './cli-config-jobs.ts';
 import { closedFoldersIn } from './cli-config-closed-folders.ts';
+import { publicEntriesIn } from './cli-config-public-entries.ts';
+import { codeReviewIn } from './cli-config-code-review.ts';
+import { redCaseJudgeIn } from './cli-config-red-case-judge.ts';
 import { gateJudgeIn } from './cli-config-gate-judge.ts';
 import { earlyGatesIn } from './cli-config-early-gates.ts';
 import { gateLanesIn } from './cli-config-gate-lanes.ts';
@@ -147,6 +151,7 @@ function heavyQueueOf(root: unknown, problems: string[]): HeavyQueueConfig {
     ...machineLoadIn(found, problems),
     ...cpuTargetIn(found, problems),
     ...backgroundAgeIn(found, problems),
+    ...keepPlacesIn(found, problems),
   };
 }
 
@@ -197,14 +202,25 @@ function quorumNameOf(
   return {};
 }
 
-function checkAskerIn(
+type DecideFlag = 'checkAsker' | 'checkQuestions' | 'numberQuestions';
+const DECIDE_FLAGS: readonly DecideFlag[] = Object.freeze([
+  'checkAsker',
+  'checkQuestions',
+  'numberQuestions',
+]);
+
+function decideFlagsIn(
   section: Record<string, unknown>,
   problems: string[],
-): Pick<DecideConfig, 'checkAsker'> {
-  if (!Object.hasOwn(section, 'checkAsker')) return {};
-  const found = section['checkAsker'];
-  if (!isBoolean(found)) problems.push('decide.checkAsker');
-  return found === true ? { checkAsker: true } : {};
+): Pick<DecideConfig, DecideFlag> {
+  const on: Partial<Record<DecideFlag, true>> = {};
+  for (const key of DECIDE_FLAGS) {
+    if (!Object.hasOwn(section, key)) continue;
+    const found = section[key];
+    if (!isBoolean(found)) problems.push(`decide.${key}`);
+    if (found === true) on[key] = true;
+  }
+  return on;
 }
 
 function decideOf(root: unknown, problems: string[]): DecideConfig {
@@ -221,7 +237,7 @@ function decideOf(root: unknown, problems: string[]): DecideConfig {
   const every = wholeIn(section, 'unstaffedMinutes', DEFAULT_UNSTAFFED_MINUTES, 0);
   if (every === undefined) problems.push('decide.unstaffedMinutes');
   const quorum = quorumNameOf(section, problems);
-  const asker = checkAskerIn(section, problems);
+  const flags = decideFlagsIn(section, problems);
   return {
     excludedModels: valid ? names : DEFAULT_DECIDE.excludedModels,
     questionsToQuorum,
@@ -229,7 +245,7 @@ function decideOf(root: unknown, problems: string[]): DecideConfig {
       ? {}
       : { unstaffedMinutes: every }),
     ...quorum,
-    ...asker,
+    ...flags,
   };
 }
 
@@ -316,7 +332,10 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...generatorsIn(root, problems),
     ...gateReuseIn(root, problems),
     ...gateJudgeIn(root, problems),
+    ...codeReviewIn(root, problems),
+    ...redCaseJudgeIn(root, problems),
     ...closedFoldersIn(root, problems),
+    ...publicEntriesIn(root, problems),
     ...gateLanesIn(root, problems),
     ...earlyGatesIn(root, problems),
     ...lintPartsIn(root, problems),

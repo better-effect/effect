@@ -7,6 +7,7 @@ export interface FaultsConfig {
   readonly keepMainOutputs?: boolean;
   readonly mergeMainInRun?: boolean;
   readonly waitForLimit?: boolean;
+  readonly testsAfterMain?: boolean;
 }
 
 export const FAULTS_OFF: FaultsConfig = Object.freeze({
