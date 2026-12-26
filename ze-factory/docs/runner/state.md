@@ -24,6 +24,7 @@ This file says what the runner keeps on disk between ticks and between starts. P
 
 - `state.json` holds the repository, the main clone, the base ref, the login, the machine and the prefix, the start id, the start sha, the caps and the counters, the cooldowns, the hold, the holds, the sweep log issue and its comment ids, and one record for each slot with its run.
 - A run in the finishing pool has the optional field `pooledAt`, the time when its result was accepted. A run is in the pool only when its slot is in the phase `finishing` and the field holds a time. A start keeps the field and goes on with the finish. A runner from before the field refuses a state file that has it. So a person who goes back to such a runner first sets `finish.holdSlot` to `true` and lets the runs with the field end.
+- `lastWorkingAt` of a run is null while its session works. When the session shows the status `error`, the field holds the time of the error. A restart reads it, so the wait of a dead session goes on. The field is as old as the state file, so an older runner reads a file that has it.
 - The file has a version. The runner reads versions 2, 3 and 4 and writes version 4. A file of an older version or of a newer one is refused with a message and a fix line. Version 4 adds optional fields only: `infraWaits`, `generateFailures` and `pooledAt` of a run, and `issue` of an environment end. A runner that writes version 3 refuses a version 4 file and names the newer runner. It does not read the file as broken and does not start from the backup. So a rollback to such a runner needs `state.json` and `state.json.bak` deleted once no runner runs.
 - A file that is not JSON, that holds a field the runner does not know or that misses a field is invalid. The runner never repairs a state file.
 - The runner writes the file whole. It writes a temp file, syncs it to the disk (fsync), renames the old `state.json` to `state.json.bak` when it exists, and renames the temp file to `state.json`. A crash in the middle of a write leaves a temp file and a whole old state, or no `state.json` and a whole `state.json.bak`. A write that fails (the sync, the backup or the rename) leaves the old file in place.
@@ -35,7 +36,7 @@ What a new start keeps, for the same repository and the same main clone:
 
 - the cooldowns (a failure count older than the failure window is reset),
 - the hold,
-- the holds (the runner holds are due at once, and the holds `self-update` and `base-move` are dropped),
+- the holds (the runner holds are due at once, and the holds `self-update` and `base-move` and a vendor hold with the evidence `agent-error` are dropped),
 - the sweep log issue,
 - each slot record with its run, its session and its claim, so the start can recover it.
 
