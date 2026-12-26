@@ -115,7 +115,7 @@ export function send(
   return op<{ errors: HTTPFailure; deps: HTTPDeps }>('http.send')(async ({ deps, use, now }) => {
     return await use(
       http(async (signal) => {
-        const request = input instanceof Request ? input.clone() : input;
+        const request = input instanceof Request && init?.body == null ? input.clone() : input;
         const response = await deps.fetch(request, { ...init, signal });
         if (response.ok) return response;
         const failure = statusFailure(response, now());
