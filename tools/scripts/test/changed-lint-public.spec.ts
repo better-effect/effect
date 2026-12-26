@@ -167,7 +167,7 @@ describe('[repo-public-exports] the public exports of the package entries', () =
     expect(publicExportsOf(root)).toStrictEqual({ 'packages/b/src/b.ts': ['kept'] });
   });
 
-  it('[RPE-07]an exports target whose file is missing is skipped and the other entries still count (invalid input)', () => {
+  it('[RPE-07] an exports target whose file is missing is skipped and the other entries still count (invalid input)', () => {
     const root = rootWith({
       'packages/a/package.json': packageManifest({ '.': './src/missing.ts' }),
       'packages/b/package.json': packageManifest({ '.': './src/b.ts' }),

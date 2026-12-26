@@ -322,7 +322,7 @@ describe('api-report checks docs on public exports (DL-217)', () => {
     },
   );
 
-  it('[DC-14][regression] unknown changed paths fail a finding of a package with no public entry (exceptional)', () => {
+  it('[DC-14] [regression] unknown changed paths fail a finding of a package with no public entry (exceptional)', () => {
     const found = [finding('packages/cli/dist/ports.d.ts')];
     const verdict = docVerdict(found, {
       project: 'cli',
