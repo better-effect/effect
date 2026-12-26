@@ -312,7 +312,8 @@
     "queueWaitMinutes": 5,
     "findPull": true,
     "warmWidth": 25,
-    "stopOnLimit": true
+    "stopOnLimit": true,
+    "listSlots": true
   },
   "claims": { "refsBy": "git", "createBy": "api" },
   "github": {

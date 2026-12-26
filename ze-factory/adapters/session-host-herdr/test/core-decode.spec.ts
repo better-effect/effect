@@ -26,7 +26,7 @@ const live = (overrides: Readonly<Record<string, unknown>>): Readonly<Record<str
   ...overrides,
 });
 
-describe('herdr-core decoding: unit tests generated from this BDD description: Given the JSON that herdr-core answers with, When the decoder reads a reply, a status, a terminal, a place or a read, Then it keeps what the director needs, maps each status word to one of six, and drops what is not a terminal, and the harness of a program comes from the lookup that the caller gives and from no list of its own (AD-HRC-97, AD-HRC-98, AD-HRC-99)', () => {
+describe('herdr-core decoding: unit tests generated from this BDD description: Given the JSON that herdr-core answers with, When the decoder reads a reply, a status, a terminal, a place or a read, Then it keeps what the director needs, maps each status word to one of six, and drops what is not a terminal, and the harness of a program comes from the lookup that the caller gives and from no list of its own (AD-HRC-97, AD-HRC-98, AD-HRC-99), and a live row of the list carries its foreground program (AD-HRC-101)', () => {
   it('[AD-HRC-20] idle, working, done, blocked and error map to themselves, error is no longer a dialog, and null or an unknown word maps to unknown (valid, invalid)', () => {
     for (const word of ['idle', 'working', 'done', 'blocked', 'error']) {
       expect(statusOf({ state: word })).toBe(word);
@@ -86,6 +86,7 @@ describe('herdr-core decoding: unit tests generated from this BDD description: G
       slot: 's1',
       placement: undefined,
       labels: { ad: 'agent-director', 'ad-slot': 's1' },
+      foreground: ['claude'],
       agent: { name: 's1', address: 't1', kind: 'claude', status: 'idle', turn: 2 },
     });
     expect(
@@ -101,6 +102,17 @@ describe('herdr-core decoding: unit tests generated from this BDD description: G
       turn: 0,
       status: 'unknown',
     });
+  });
+
+  it('[AD-HRC-101] a live row carries its foreground program, and a row with no foreground or of a finished terminal carries none (valid, invalid)', () => {
+    const shell = live({ foreground: { name: 'zsh', argv: ['/bin/zsh', '-l'] } });
+    expect(toTerminalRow(shell, KNOWN_PROGRAMS)).toMatchObject({
+      foreground: ['zsh'],
+      agent: undefined,
+    });
+    for (const bare of [live({ foreground: null }), live({ state: 'finished' })]) {
+      expect(toTerminalRow(bare, KNOWN_PROGRAMS)).not.toHaveProperty('foreground');
+    }
   });
 
   it('[AD-HRC-96] a terminal that is not live carries the reason of herdr-core, else its state; a live terminal carries none (valid, invalid)', () => {
