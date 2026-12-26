@@ -129,6 +129,7 @@ const REGISTERED: Readonly<Record<string, true>> = {
   'no-result-in-factory': true,
   'no-retry-if': true,
   'no-runtime-sniffing': true,
+  'no-settled-as-catch': true,
   'kernel-boundary': true,
   'no-io-outside-op': true,
   'no-repo-paths': true,
@@ -228,7 +229,7 @@ describe('lint public entry', () => {
     );
   });
 
-  it('[names] [regression] RuleName is the union of the registered rule names', () => {
+  it('[names] RuleName is the union of the registered rule names', () => {
     expect(Object.keys(plugin.rules).toSorted()).toStrictEqual(Object.keys(REGISTERED).toSorted());
   });
 

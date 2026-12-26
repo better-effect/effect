@@ -28,6 +28,15 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     presets: [],
     goal: 'Only the kernel function `panic` throws; every other throw calls it (#2593)',
   },
+  'no-settled-as-catch': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: [],
+    goal: '`Promise.allSettled` collects several results; it never stands in for a `catch` around one call (#2703)',
+  },
   'no-foreign-fail': {
     severity: 'error',
     needs: 'syntax',

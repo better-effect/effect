@@ -71,6 +71,7 @@
     "@better-effect/no-result-in-factory": "ed69d1d594309d2d",
     "@better-effect/no-retry-if": "ed69d1d594309d2d",
     "@better-effect/no-runtime-sniffing": "847fa187d37bbb5f",
+    "@better-effect/no-settled-as-catch": "ed69d1d594309d2d",
     "@better-effect/no-shared-op-state": "ed69d1d594309d2d",
     "@better-effect/no-signal-swallow": "ed69d1d594309d2d",
     "@better-effect/no-suspicious-duration": "ed69d1d594309d2d",
