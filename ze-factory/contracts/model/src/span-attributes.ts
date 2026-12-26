@@ -1,6 +1,15 @@
 import { isBoolean, isNumber, isString } from '@better-effect/kernel/guards';
-import { isRunID, WORK_STATE_NAMES } from '@better-effect/zf-model';
-import { OUTCOME_COLUMNS } from './runs.ts';
+import { WORK_STATE_NAMES } from './constants.ts';
+import { isRunID } from './model.ts';
+
+export const OUTCOME_COLUMNS: readonly string[] = Object.freeze([
+  'handed-off',
+  'no-turn',
+  'completed',
+  'failed',
+  'blocked',
+  'stopped',
+]);
 
 const NUMBERS = Object.freeze([
   'issue',
@@ -9,6 +18,12 @@ const NUMBERS = Object.freeze([
   'rounds',
   'gate.rounds',
   'restart',
+  'tick',
+  'slots.busy',
+  'slots.free',
+  'loop.lag_ms',
+  'children',
+  'heavy.waiting',
 ] as const);
 const WORDS = Object.freeze([
   'slot',
@@ -22,6 +37,7 @@ const WORDS = Object.freeze([
   'program',
   'status',
   'outcome',
+  'error.type',
 ] as const);
 
 type NumberName = (typeof NUMBERS)[number];
@@ -33,6 +49,7 @@ export type RawAttributes = Partial<Readonly<Record<NumberName | WordName | 'app
 const NAME_MAX = 48;
 const WORD: Readonly<RegExp> = Object.freeze(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u);
 const PLAIN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9]+(?:[-./:][A-Za-z0-9]+)*$/u);
+const ERROR_NAME: Readonly<RegExp> = Object.freeze(/^(?:defect|[A-Z][A-Za-z]{2,47})$/u);
 const STEP: Readonly<RegExp> = Object.freeze(/^[a-z][a-z-]*(?::[a-z][a-z-]*)*$/u);
 const EFFECT_INDEX: Readonly<RegExp> = Object.freeze(/:\d+(?=:)/u);
 const GATE_LOG: Readonly<RegExp> = Object.freeze(/^gate-\d+-([a-z]+(?:-[a-z]+)*)(?:-\d+)*\.log$/u);
@@ -68,6 +85,7 @@ const CHECKS: Readonly<Record<WordName, (text: string) => boolean>> = Object.fre
   program: (text) => text === OTHER_PROGRAM || PROGRAMS.some(([name]) => name === text),
   status: isWord,
   outcome: (text) => text === 'other' || OUTCOME_COLUMNS.includes(text),
+  'error.type': (text) => ERROR_NAME.test(text),
 });
 
 export function attributesOfSpan(raw: RawAttributes): SpanAttributes {
