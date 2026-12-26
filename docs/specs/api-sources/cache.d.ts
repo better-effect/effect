@@ -6,7 +6,7 @@
  * Clean room (ST-46): written from the better-effect design docs and behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 2 (proposed budget 12, Q-API-schedule-04). Type-only exports: 12.
+ * Runtime exports: 4 (proposed budget 12, Q-API-schedule-04). Type-only exports: 12.
  * Keyed resources with leases (upstream ScopedCache) live in `@better-effect/wire` `keyed` (N-C09-04).
  */
 import type { Clock, Op, Result, RunOptions } from "./core.js";
@@ -80,6 +80,12 @@ export interface MemoPersistOptions<A, E> {
   /** Checks a stored typed failure on read. Without it, typed failures are not written to the store. */
   readonly failure?: StandardSchemaLike<E>;
 }
+
+/** Most entries one `memo` keeps when `capacity` is not given (CC-15: a named default). */
+export declare const DEFAULT_MEMO_CAPACITY: 1000;
+
+/** The `inFlight` value of `memo` when none is given: calls for one key share one load (CC-15). */
+export declare const DEFAULT_MEMO_IN_FLIGHT: "share";
 
 /** Options of `memo`. */
 export interface MemoOptions<Args extends readonly unknown[], A, E, K extends MemoKey> {

@@ -942,7 +942,7 @@ Everything in common §1 "What the integrations do not own", and specifically fo
 
 | Measure | Budget | This spec | Result |
 |---|---|---|---|
-| Runtime exports | ≤ 12 (⚑ Q-API-schedule-04; D-57 names "three functions and seven classes"; `isTransient` dropped 1 Dec, DL-92) | 10 | within budget, 2 to spare |
+| Runtime exports | ≤ 12 (⚑ Q-API-schedule-04; D-57 names "three functions and seven classes"; `isTransient` dropped 1 Dec, DL-92; core exports its own, DL-169) | 10 | within budget, 2 to spare |
 | Type-only exports | not counted (as ⚑ D-36 for core) | 12 | — |
 | Named defaults (CC-15) | — | 0 | — |
 
@@ -1995,7 +1995,7 @@ Every ledger row this package replaces is in §7. B-id counts are the statements
 
 | Measure | Budget | This spec | Result |
 |---|---|---|---|
-| Runtime exports | ≤ 12 (⚑ Q-API-schedule-04; D-57 names "three functions and seven classes"; `isTransient` dropped 1 Dec, DL-92) | 10 | within budget, 2 to spare |
+| Runtime exports | ≤ 12 (⚑ Q-API-schedule-04; D-57 names "three functions and seven classes"; `isTransient` dropped 1 Dec, DL-92; core exports its own, DL-169) | 10 | within budget, 2 to spare |
 | Type-only exports | not counted (as ⚑ D-36 for core) | 9 | — |
 | Named defaults (CC-15) | — | 0 (no numeric default; the rollback deadline is core's `DEFAULT_RELEASE_DEADLINE_MS`) | — |
 
@@ -2026,7 +2026,7 @@ The declarations below are `phase2/api/adapter-kysely.d.ts` verbatim; the shared
  *
  * Runtime exports: 10 (`transaction`, `query`, `toDbFailure` and the seven failure
  * classes; proposed budget 12, Q-API-schedule-04; D-57 names "three functions and seven classes",
- * `isTransient` was dropped 1 Dec, DL-92). Type-only exports: 8.
+ * `isTransient` was dropped 1 Dec, DL-92; core exports its own, DL-169). Type-only exports: 8.
  */
 import type { IsolationLevel as KyselyIsolationLevel, Kysely } from "kysely";
 import type { Op } from "./core.js";
@@ -2137,7 +2137,7 @@ export declare function query<A, DB = any>(
 - K1: inside a body, `query((db, signal) => …)` infers `DB` from the body's declared deps; an unknown table is a compile error.
 - K3: `transaction` keeps the body's value and deps and adds `DbFailure`; `isolation` accepts Kysely's list (including `'snapshot'`) and nothing else.
 - K4: a body without a Kysely `db` dep is a compile error.
-- K5: `retryOnError: ["Deadlock", "SerializationFailure"]` compiles; `isTransient` no longer exists (DL-92).
+- K5: `retryOnError: ["Deadlock", "SerializationFailure"]` compiles; `isTransient` no longer exists in the recipe (DL-92; core exports its own, DL-169).
 - K6: `recover(op, { UniqueViolation })` removes the tag.
 - K7: `constraint` exists only on the two constraint tags; `isTransient` on a caught `unknown` is a compile error.
 
@@ -3728,7 +3728,7 @@ There is no `@better-effect/sql` (C29, CONVENTIONS "SQL (C29)"). The application
 
 1. `transaction(body, options?)`: runs an op inside a database transaction, hands the transaction to the body as `deps.db`, nests as savepoints, and maps the control statements' failures to typed failures.
 2. `query(run)`: lifts one builder call into an op that reads `deps.db`, forwards the run's signal and classifies rejections.
-3. `toDbFailure(cause)` with seven flat `NamedError` failures whose classes decide retry safety (DL-92; the predicate `isTransient` was dropped), so that "retry a deadlock, never retry a duplicate key" (CC-06) is one option instead of a per-app code table.
+3. `toDbFailure(cause)` with seven flat `NamedError` failures whose classes decide retry safety (DL-92; the predicate `isTransient` was dropped; core exports its own, DL-169), so that "retry a deadlock, never retry a duplicate key" (CC-06) is one option instead of a per-app code table.
 
 Both integrations implement the same contract; they differ only in how the builder is driven (S-kysely-nn, S-drizzle-nn).
 
@@ -3833,7 +3833,7 @@ The declarations below are `phase2/api/adapter-sql-common.d.ts` verbatim. Each i
  * `instanceof` across the two integrations (same rule as `ParseError`, schema.d.ts).
  *
  * Runtime exports defined here (re-exported by each integration): 8 — the seven failure classes and
- * `toDbFailure` (`isTransient` dropped 1 Dec, DL-92). Type-only: 7 (`DbFailureFields`, `ConstraintFields`,
+ * `toDbFailure` (`isTransient` dropped 1 Dec, DL-92; core exports its own, DL-169). Type-only: 7 (`DbFailureFields`, `ConstraintFields`,
  * `DbFailureJson`, `DbFailure`, `TransientDbFailure`, `IsolationLevel`, `TransactionOptions`).
  */
 import type { NamedError } from "./core.js";
@@ -3999,7 +3999,7 @@ export type TransientDbFailure = ConnectionFailed | Deadlock | SerializationFail
 export declare function toDbFailure(cause: unknown): DbFailure;
 
 /*
- * `isTransient` and its parameter type `MaybeTagged` were dropped 1 Dec (DL-92, Q-P3-41): retry
+ * `isTransient` and its parameter type `MaybeTagged` were dropped 1 Dec (DL-92, Q-P3-41; core exports its own, DL-169): retry
  * safety comes from separate error classes. Retry the transaction-conflict classes by name,
  * `retry(transaction(body), { times: 3, retryOnError: ["Deadlock", "SerializationFailure"] })`;
  * the recipe's code table picks the class. `ConnectionFailed` is not in that list on purpose: a
@@ -4268,7 +4268,7 @@ The rows of the failure model (upstream `sql/SqlError` and the driver error rows
 | Q-API-sql-13 | Transaction body as an op only, or also a plain async function `(db, signal) => …`? | Op only: the body declares its failures and deps like any op | Overload for async functions; failures of the function are then all classified |
 | Q-API-sql-14 | `retry(transaction(body), { retryOnError })` written inline did not infer (tsc 5.9.3 and 7.0.2; the same happened with core `shield`, so it was `retry`'s signature) | Resolved in the consistency pass (29 Nov): schedule's `retry` / `repeat` / `fallback` and otel's `withSpan` take the op itself as type parameter (`<O extends AnyOp>`), so the inline form infers; example K2 is written inline again. Close | — (if reverted: bind the transaction to a `const` first) |
 | Q-API-sql-15 | `ConnectionFailed` at COMMIT has an unknown outcome: separate tag or field? | No: seven tags as D-57; documented (S-sql-05, BP-05) | A `phase: 'commit'` field or a `CommitUnknown` tag; `isTransient` false for it |
-| Q-API-sql-16 | Export budget for the integrations | 10 runtime exports each since 1 Dec (budget 12, Q-API-schedule-04; D-57's "three functions and seven classes"; `isTransient` dropped, DL-92) | — |
+| Q-API-sql-16 | Export budget for the integrations | 10 runtime exports each since 1 Dec (budget 12, Q-API-schedule-04; D-57's "three functions and seven classes"; `isTransient` dropped, DL-92; core exports its own, DL-169) | — |
 
 ### 8.3 Behaviour-batch questions (Q-B-misc02-05 … 11): adopted or flagged
 
@@ -4280,7 +4280,7 @@ The rows of the failure model (upstream `sql/SqlError` and the driver error rows
 | Q-B-misc02-08 | Options on the outermost call only; nested with options is a defect | **Adopted** (S-sql-10), extended: an option the dialect cannot honour is a defect too |
 | Q-B-misc02-09 | Concurrent nested calls run one at a time, FIFO, abort while queued honoured | **Adopted** (S-sql-09) |
 | Q-B-misc02-10 | Unknown constraint name is `undefined` | **Adopted** (S-sql-23) |
-| Q-B-misc02-11 | Export `isTransient` "for use as `retryIf`" | **Superseded 1 Dec (DL-92): `isTransient` dropped; retry by class.** Earlier: adopted with a correction: exported, but for `retryOnError` (schedule spelling); `retryIf: isTransient` is a compile error (Q-API-sql-11); B-transaction-misc02-09 re-bases |
+| Q-B-misc02-11 | Export `isTransient` "for use as `retryIf`" | **Superseded 1 Dec (DL-92): `isTransient` dropped; retry by class; core exports its own, DL-169.** Earlier: adopted with a correction: exported, but for `retryOnError` (schedule spelling); `retryIf: isTransient` is a compile error (Q-API-sql-11); B-transaction-misc02-09 re-bases |
 
 ### 8.4 Places where R5, conversion rows, other specs or finished batches disagree; needs from other packages
 
@@ -4944,12 +4944,14 @@ flowchart TD
 
 ## 2. Public surface
 
-### 2.1 Exports (2 runtime, 13 type-only)
+### 2.1 Exports (4 runtime, 13 type-only)
 
 | Export | Kind | Contract | Stability (CC-11) | Upstream rows it replaces | S rules | B-ids |
 |---|---|---|---|---|---|---|
 | `memo` | function | Caches the outcome of `make(...args)` per key with result-dependent TTL, shared loads, LRU capacity and a handle | stable | 19 (C01:109, C03:160, C07:110, C07:111, C07:947, C08:350, … (+13)) | S-cache-01, S-cache-02, S-cache-03, S-cache-04, S-cache-05, S-cache-06, S-cache-07, S-cache-08, S-cache-09, S-cache-12 | 32 |
 | `batch` | function | Coalesces single-key calls in a window into one loader call; per-key `Result`s; ref-counted shared signal | stable | 39 (C01:112, C02:40, C02:43, C02:52, C02:55, C07:82, … (+33)) | S-cache-13, S-cache-14, S-cache-15, S-cache-16, S-cache-17, S-cache-18, S-cache-19 | 19 |
+| `DEFAULT_MEMO_CAPACITY` | const | Named default of `capacity`: 1 000 entries (CC-15) | stable | 0 | none | 0 |
+| `DEFAULT_MEMO_IN_FLIGHT` | const | Named default of `inFlight`: `'share'` (CC-15) | stable | 0 | none | 0 |
 | `Memoised` | type | The memoised function plus `invalidate`, `clear`, `refresh`, `peek`, `set`, `has`, `size` (N-C08-01, ⚑ D-23) | stable (`has`/`size` ⚑ D-23) | 9 (C08:351, C08:356, C08:357, C08:358, C08:360, C08:361, … (+3)) | S-cache-10, S-cache-11 | 9 |
 | `MemoOptions` | type | `{ key?, ttl?(result, key), inFlight?, capacity?, clock?, persist? }` | stable (`persist` beta) | 1 (C25:69) | S-cache-05, S-cache-06, S-cache-07 | 10 |
 | `MemoKey` | type | Primitive key: `string \| number \| bigint \| boolean \| null \| undefined` | stable | 0 | S-cache-01 | 2 |
@@ -4970,11 +4972,11 @@ Every row of the conversion ledgers that this package replaces is listed in §7 
 
 | Measure | Budget | This spec | Result |
 |---|---|---|---|
-| Runtime exports | ≤ 12 (⚑ Q-API-schedule-04; QG-01 budgets core only) | 2 | within budget, 10 to spare |
+| Runtime exports | ≤ 12 (⚑ Q-API-schedule-04; QG-01 budgets core only) | 4 | within budget, 8 to spare |
 | Type-only exports | not counted (as ⚑ D-36 for core) | 13 | — |
 | Size | no budget for S2 packages (QG-08 covers core) | not measurable from a spec | open until implemented |
 
-- Runtime list: `memo`, `batch`.
+- Runtime list: `memo`, `batch`, `DEFAULT_MEMO_CAPACITY`, `DEFAULT_MEMO_IN_FLIGHT`.
 - Each function has its own subpath (`@better-effect/cache/memo`, ⚑ D-26), so an app pays only for what it imports.
 
 ## 3. Signatures
@@ -4990,7 +4992,7 @@ The declarations below are `phase2/api/cache.d.ts` verbatim. They import `Clock`
  * Clean room (ST-46): written from the better-effect design docs and behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 2 (proposed budget 12, Q-API-schedule-04). Type-only exports: 12.
+ * Runtime exports: 4 (proposed budget 12, Q-API-schedule-04). Type-only exports: 12.
  * Keyed resources with leases (upstream ScopedCache) live in `@better-effect/wire` `keyed` (N-C09-04).
  */
 import type { Clock, Op, Result, RunOptions } from "./core.js";
@@ -5064,6 +5066,12 @@ export interface MemoPersistOptions<A, E> {
   /** Checks a stored typed failure on read. Without it, typed failures are not written to the store. */
   readonly failure?: StandardSchemaLike<E>;
 }
+
+/** Most entries one `memo` keeps when `capacity` is not given (CC-15: a named default). */
+export declare const DEFAULT_MEMO_CAPACITY: 1000;
+
+/** The `inFlight` value of `memo` when none is given: calls for one key share one load (CC-15). */
+export declare const DEFAULT_MEMO_IN_FLIGHT: "share";
 
 /** Options of `memo`. */
 export interface MemoOptions<Args extends readonly unknown[], A, E, K extends MemoKey> {
@@ -5560,7 +5568,7 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 - Out-of-package statements listed (§4): 6. B-ids cited that do not exist in a behaviour ledger: 0. S rules without a B-id: 0. References to an S rule that does not exist: 0. Statements marked "(re-base)": 6.
 - Behaviour batches read (ledger present): B-ai-01, B-ai-02, B-ai-03, B-ai-04, B-core-conc-01, B-core-conc-02, B-core-conc-03, B-core-conc-04, B-core-conc-05, B-core-other-01, B-core-other-02, B-core-other-03, B-core-other-04, B-http-01, B-http-02, B-http-03, B-misc-01, B-misc-02, B-schema-01, B-schema-02, B-schema-03, B-schema-04, B-schema-05, B-schema-06.
 - S rules: **21**.
-- Runtime exports in `cache.d.ts`: **2** (proposed budget 12). Type-only exports: 13. Surface table vs `.d.ts` mismatch: 0.
+- Runtime exports in `cache.d.ts`: **4** (proposed budget 12). Type-only exports: 13. Surface table vs `.d.ts` mismatch: 0.
 - `tsc -p phase2/scripts/consistency/tc/cache.json` (`--strict --erasableSyntaxOnly`, target es2024, lib es2024 + esnext.disposable + dom, module preserve / bundler; files cache.d.ts cache.typetest.ts cache.examples.ts; real valibot 1.5.0 and @opentelemetry/api 1.10.0 through paths; all packages together: `node phase2/scripts/consistency/check-all.mjs`): Version 5.9.3: FAIL
 
 ```
@@ -6633,8 +6641,8 @@ Clean room (C-05, ST-46): every statement is written in our own words from the b
 |---|---|---|
 | The op and its body context | `op`, `Op`, context members `use`, `fail`, `deps`, `signal`, `now`, `sleep`, `random` | DL-01, DL-02, DL-08, G2 §5.2 "op", "context" |
 | Running | `run` (the only runner, never rejects, DL-27), `unwrap` (value or throw, edges only, DL-62) | G2 §3.2, QG-03 |
-| Bringing outside calls in | `airlock` (DL-16, DL-29; transient retry on by default, DL-54), the four `AIRLOCK_RETRY_*` constants | CC-17 Airlocks, CC-15 Defaults, QG-03 |
-| Results | `Result` (one type, four kinds, DL-62), `ok`, `err`, `settle` | CC-01 Errors, DL-27, DL-46, R3 B-04 |
+| Bringing outside calls in | `airlock` (DL-16, DL-29; transient retry on by default, DL-54), the four `AIRLOCK_RETRY_*` constants, `isTransient` (DL-169) | CC-17 Airlocks, CC-15 Defaults, QG-03 |
+| Results | `Result` (one type, four kinds, DL-62), `ok`, `err`, `settle`, `asResult` (DL-153) | CC-01 Errors, DL-27, DL-46, R3 B-04 |
 | Idempotency | `idempotent` (the marker `timeout` keeps and `retry` checks) | CC-06 Retries, DL-48 |
 | Platform shim | separate entry `@better-effect/core/shim` (`core-shim.d.ts`; no runtime exports) | DL-62, runtime matrix |
 | Typed failures | `NamedError`, `TimeoutLimitError` | CC-01 Errors |
@@ -6688,7 +6696,7 @@ flowchart TD
 
 Versions stay 0.x until the user declares readiness; 1.0 is cut only on the user's call, and until then a minor version may break (DL-52). Stability tags follow CC-11 Stability and versioning: `stable` = frozen at 1.0; `beta` = shape depends on a ⚑ decision or was added during conversion, may change before 1.0; `labs` = none in core. All rows are proposed.
 
-### 2.1 Runtime exports (32)
+### 2.1 Runtime exports (34)
 
 | Export | Kind | Contract | Stability | Upstream rows replaced (count: top modules) | B-ids (by behaviour target) |
 |---|---|---|---|---|---|
@@ -6697,6 +6705,7 @@ Versions stay 0.x until the user declares readiness; 1.0 is cut only on the user
 | `unwrap` | function | Edge helper: the value of an `ok` result, or throws the failure, defect or abort reason (DL-62); edges only (lint `unwrap-at-edges`) | stable | 0 | none |
 | `airlock` | function | The one way to bring a promise-returning call into an op: `airlock({ classify, transient?, retry? })(call)`; listed transient classes are retried by default (DL-16, DL-29, DL-54) | stable | 25: Effect (2), crypto/CryptoError (2), rpc/RpcClientError (2), … | 5: B-Deferred-coreconc01-{03, 04}; B-Effect-coreconc01-{12, 13, 61} |
 | `AIRLOCK_RETRY_TIMES`, `AIRLOCK_RETRY_BASE_MS`, `AIRLOCK_RETRY_FACTOR`, `AIRLOCK_RETRY_MAX_DELAY_MS` | const (4) | Named defaults of the airlock's transient retry: 3 extra tries, 100 ms base, ×2 with jitter, cap 2 000 ms (DL-54, CC-15) | stable | 0 | none |
+| `isTransient` | function | Tells whether a failure carries the flag `transient: true` (DL-169) | stable | 0 | none |
 | `ok` | function | Builds `{ kind: 'ok', value }` | stable | 27: Result (10), Exit (6), Cause (2), … | none |
 | `err` | function | Builds `{ kind: 'failure', error }` | stable | 0 | none |
 | `NamedError` | function (class factory) | Base for typed failures: `class X extends NamedError('X')<Fields> {}` | stable | 175: http-api/HttpApiError (14), jose/JoseError (11), socket/Socket (6), … | 7: B-Data-coreother02-{01, 02, 04–06}; B-Migrator-coreother03-01; B-TextDiff-coreother04-01 |
@@ -6708,7 +6717,7 @@ Versions stay 0.x until the user declares readiness; 1.0 is cut only on the user
 | `recover` | function | Handles failures by `name` and removes the handled classes from `E` (DL-58) | stable | 21: Effect (4), ai-docs/01_effect/04_errors/01_error-handling (3), ai-docs/01_effect/04_errors/10_catch-tags (2), … | 6: B-Data-coreother02-03; B-Effect-coreconc01-81; B-Schema-schema01-03; B-SchemaTransformation-schema03-{01, 02}; B-SchemaTransformation-schema05-01 |
 | `provide` | function | Supplies some deps; the result requires only the rest | stable | 16: Effect (9), DateTime (4), Sink (2), … | 6: B-Context-coreother02-{01, 02}; B-DateTime-coreother02-03; B-Effect-coreconc01-{04, 10, 95} |
 | `settle` | function | Turns every ending into a `Result` value (four kinds) ⚑ D-01 | stable | 50: Effect (22), Cause (14), Exit (6), … | 18: B-Cause-coreconc01-{01–03, 05}; B-Data-coreother02-03; B-Effect-coreconc01-{73, 76, 80, 87}; B-Effect-coreconc02-{07–11}; B-Fiber-coreconc02-01; B-Metric-coreother03-01; B-SchemaParser-schema05-{03, 04} |
-| `settle` | function | Turns the typed failure into a `Result` value (kinds `ok` and `failure`; a defect or an abort still rejects) ⚑ D-02 | beta | 3: Effect (3) | none |
+| `asResult` | function | Turns the typed failure into a `Result` value (kinds `ok` and `failure`; a defect or an abort still rejects) (DL-153) | beta | 3: Effect (3) | none |
 | `shield` | function | Lets an op finish even if the caller is aborted (N-C08-02) ⚑ D-38 | beta | 2: Effect (1), rpc/Rpc (1) | 4: B-Effect-coreconc01-{09, 55, 65}; B-Effect-coreconc02-12 |
 | `scope` | function | Region that owns concurrent children; `group.spawn`, `s.abort`, `s.size`; options `{ onExit: 'abort' | 'join', abandonAfter? }`, default abort (RT-02, DL-28, DL-17) ⚑ D-38 | stable | 0 | 31: B-Effect-coreconc01-{03, 62–64, 66–71}; B-Effect-coreconc02-{08, 13}; B-Fiber-coreconc02-{01, 02}; B-FiberSet-coreconc02-{01–05}; B-Scope-coreconc02-{01–04}; B-Scope-coreconc03-{01–06}; B-scope-misc02-{01, 02} |
 | `AbandonedWork` | class (defect) | The defect a scope reports when `abandonAfter` passes (DL-17) | beta | 0 | none |
@@ -6761,14 +6770,14 @@ They are not exports: the body receives them (`async ({ use, fail, deps, signal,
 
 | Measure | Budget | This spec | Result |
 |---|---|---|---|
-| Runtime exports | ≤ 60 (QG-01) | 32 | within budget, 29 to spare (pass 4: 26 − the removed error class + `unwrap` + `idempotent` + four airlock constants) |
-| Runtime plus type-only exports | ≤ 60 only if types count | 32 + 50 | over, if types are counted |
+| Runtime exports | ≤ 60 (QG-01) | 34 | within budget, 26 to spare (pass 4: 26 − the removed error class + `unwrap` + `idempotent` + four airlock constants) |
+| Runtime plus type-only exports | ≤ 60 only if types count | 34 + 50 | over, if types are counted |
 | Size | ≤ 3 kB min+gz (QG-08) | not measurable from a spec | open until the prototype is promoted (G2 S1 exit) |
 
 - ⚑ D-36 / Q-U-P02-13 (recommended, not decided): type-only exports do not count toward the 60. Under that answer nothing has to move.
 - If the user decides that types count: stop exporting the 15 helper aliases in the last row of §2.3 (declare them without `export`; they still appear in hovers by name) and fold `SpecErrors`, `SpecDeps`, `RunArgs`, `SleepOptions`, `SpawnOptions`, `AllOptions`, `TimeoutOptions`, `ResourceOptions` into their one use site. That leaves 17 named types and a total of 43.
 - Size: each function has its own entry point (C-06; `@better-effect/core/recover`, ⚑ D-26), so an application pays only for what it imports. If the full bundle misses 3 kB, the first candidates to leave the root entry, in this order, are `any`, `allSettled`, `shield` and `tap` (each is expressible with the rest), then `resource` to a `@better-effect/core/resource` subpath only. This is a proposal; nothing was measured.
-- The runtime list: `ok`, `err`, `unwrap`, `op`, `run`, `AIRLOCK_RETRY_TIMES`, `AIRLOCK_RETRY_BASE_MS`, `AIRLOCK_RETRY_FACTOR`, `AIRLOCK_RETRY_MAX_DELAY_MS`, `airlock`, `NamedError`, `TimeoutLimitError`, `unreachable`, `map`, `mapError`, `tap`, `orElse`, `recover`, `provide`, `settle`, `shield`, `AbandonedWork`, `scope`, `all`, `allSettled`, `race`, `any`, `idempotent`, `timeout`, `DEFAULT_RELEASE_DEADLINE_MS`, `resource`, `yieldNow`.
+- The runtime list: `ok`, `err`, `unwrap`, `op`, `run`, `AIRLOCK_RETRY_TIMES`, `AIRLOCK_RETRY_BASE_MS`, `AIRLOCK_RETRY_FACTOR`, `AIRLOCK_RETRY_MAX_DELAY_MS`, `airlock`, `NamedError`, `TimeoutLimitError`, `unreachable`, `map`, `mapError`, `tap`, `orElse`, `recover`, `provide`, `settle`, `shield`, `AbandonedWork`, `scope`, `all`, `allSettled`, `race`, `any`, `idempotent`, `timeout`, `DEFAULT_RELEASE_DEADLINE_MS`, `resource`, `yieldNow`, `asResult`, `isTransient`.
 
 ## 3. Signatures
 
@@ -6789,14 +6798,14 @@ Three points differ from the typing prototype (`ref/03-core-typing-prototype.ts`
  * Clean room (ST-46): written from the better-effect design docs and behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 32 (budget QG-01: 60; DL-79: development-only exports such as `liveOps` do not count).
+ * Runtime exports: 34 (budget QG-01: 60; DL-79: development-only exports such as `liveOps` do not count).
  * Cap rule decided 1 Dec (DL-90, Q-P3-47): the cap counts runtime exports plus hand-written types
  * (about 52 together); the inferred helper types move to the subpath `@better-effect/core/types`
  * (re-exported by `core-types.d.ts`; 26 helper types, 21 hand-written types stay on the main entry).
  *
  * Voice decisions of 1 Dec 2026 (D1 DL-84 to DL-125), applied in this file:
  * - `Tagged` is renamed `NamedError` (DL-123); the instance type is `NamedError<'X'>`.
- * - `settle` is dropped; `settle` is the one way to observe an outcome (DL-91, D-01 / DL-113).
+ * - `asResult` is kept (DL-153 reverses DL-91); `settle` reports all four kinds (D-01 / DL-113).
  * - The op context carries `attempt` (DL-108) and `waitUntil(op)` (DL-102); `random()` is
  *   decided (DL-105).
  * - A bare `timeout` adds `TimeoutLimitError { ms }` (DL-114).
@@ -6828,6 +6837,7 @@ Three points differ from the typing prototype (`ref/03-core-typing-prototype.ts`
  *   first use (DL-62).
  * Count: 26 − the removed error class + `unwrap` + `idempotent` + 4 airlock constants = 31.
  * Voice decisions of 30 Nov afternoon: + `yieldNow` (DL-19, listed in G2, missing here until now) = 32 (DL-79).
+ * Decisions of 2 Dec: + `asResult` (DL-153) + `isTransient` (DL-169) = 34.
  */
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -7142,6 +7152,9 @@ export declare const AIRLOCK_RETRY_FACTOR: 2;
 /** Upper bound of one wait, in ms (DL-54). */
 export declare const AIRLOCK_RETRY_MAX_DELAY_MS: 2000;
 
+/** Tells whether a failure carries the flag `transient: true` (DL-169). */
+export declare const isTransient: (failure: unknown) => boolean;
+
 /**
  * How an airlock retries its transient failures. Every field has a named default. Each wait is
  * `min(maxDelay, base * factor ** (try - 1))` with full jitter (a random value below it, PT-20),
@@ -7424,10 +7437,18 @@ export declare function provide<A, E, R, P extends Partial<R>>(op: Op<A, E, R>, 
  * four kinds, so no `settle` is needed there (DL-27).
  * After observing an `aborted` outcome the caller should stop or re-check `signal.aborted`.
  *
- * D-01 decided 1 Dec (DL-113): combinator form, `await use(settle(sub))`. `settle` was dropped
- * (DL-91, Q-P3-39; D-02 closed): `settle` covers it.
+ * D-01 decided 1 Dec (DL-113): combinator form, `await use(settle(sub))`. When only the typed
+ * failure matters, use `asResult` (DL-153).
  */
 export declare function settle<A, E, R>(op: Op<A, E, R>): Op<Result<A, E>, never, R>;
+
+/**
+ * Turns the typed failure of an op into a value. The returned op resolves `ok` with a `Result` of
+ * kind `ok` or `failure`; a defect or an abort of the wrapped op still rejects.
+ *
+ * In a body: `const r = await use(asResult(sub))`. Use `settle` to get all four kinds (DL-153).
+ */
+export declare function asResult<A, E, R>(op: Op<A, E, R>): Op<Result<A, E>, never, R>;
 
 /**
  * Lets an op finish even if the caller is aborted (N-C08-02). Inside, `signal` never aborts.
@@ -8239,7 +8260,7 @@ const placeOrder = (orderId: string) =>
     throw reserved.kind === "defect" ? reserved.defect : reserved.reason;
   });
 
-// settle when only the typed failure matters (asResult was dropped, DL-91)
+// settle when a defect or an abort must come back as a value too; asResult gives the typed failure only (DL-153)
 const tryCharge = (orderId: string) =>
   op<{ deps: { pay: Payments } }>("tryCharge")(async ({ use }) => {
     const r = await use(settle(charge(orderId)));
@@ -8641,7 +8662,7 @@ These are not new questions; they are listed so that the answer to the ⚑ items
 - Behaviour batches read (ledger present): B-ai-01, B-ai-02, B-ai-03, B-ai-04, B-core-conc-01, B-core-conc-02, B-core-conc-03, B-core-conc-04, B-core-conc-05, B-core-other-01, B-core-other-02, B-core-other-03, B-core-other-04, B-http-01, B-http-02, B-http-03, B-misc-01, B-misc-02, B-schema-01, B-schema-02, B-schema-03, B-schema-04, B-schema-05, B-schema-06.
 - Behaviour batches not included (no ledger yet): none.
 - S rules: **64**. Statements listed for re-base: 21; re-based in the behaviour final pass: 21; still to re-base: 0.
-- Runtime exports in `core.d.ts`: **32** (budget 60). Type-only exports: 50. Surface table vs `.d.ts` mismatch: 12.
+- Runtime exports in `core.d.ts`: **34** (budget 60). Type-only exports: 50. Surface table vs `.d.ts` mismatch: 12.
 - `tsc -p phase2/scripts/consistency/tc/core.json` (`--strict --erasableSyntaxOnly`, target es2024, lib es2024 + esnext.disposable + dom, module preserve / bundler; files core.d.ts core.typetest.ts core.examples.ts, which pull in schema.d.ts and otel.d.ts; real valibot 1.5.0 and @opentelemetry/api 1.10.0 through paths): Version 5.9.3: FAIL
 core.examples.ts(7,20): error TS2307: Cannot find module 'zod/mini' or its corresponding type declarations.
 ; Version 7.0.2: FAIL
@@ -13440,10 +13461,11 @@ sequenceDiagram
 
 Stability per CC-11: `stable` = frozen at 1.0; `beta` = shape depends on a ⚑ decision or was added during conversion. All rows are proposed.
 
-### 2.1 Runtime exports (6)
+### 2.1 Runtime exports (7)
 
 | Export | Kind | Contract | Stability | Upstream rows replaced (count: top modules) | B-ids |
 |---|---|---|---|---|---|
+| `DEFAULT_FAKE_CLOCK_START` | const | Named default start of a `fakeClock`: epoch ms `0` (CC-15) | beta | 0 | none |
 | `fakeClock` | function | A core `Clock` that moves only on `advance` / `setTime`; `pending` deadlines ⚑ D-53 | beta | 7: testing/TestClock (3), testing/index (2), Clock (1), … | 22: B-DateTime-coreother02-{01, 02}; B-Metric-coreother03-02; B-TestClock-coreconc05-{01–16}; B-fakeClock-misc02-{01–03} |
 | `seeded` | function | `() => number` in [0, 1), same seed same sequence ⚑ D-09 | beta | 0 direct; 3 open rows resolved by ⚑ D-09 (C10:585, C10:586, C10:594, §7) | 3: B-Random-coreother04-{01–03} |
 | `fakeDeps` | function | Full deps from scripted parts; unscripted members throw `Unimplemented` | stable | 14: FileSystem (2), Layer (2), chat/ChatTest (2), … | 1: B-Layer-coreconc02-10 |
@@ -13463,9 +13485,9 @@ Stability per CC-11: `stable` = frozen at 1.0; `beta` = shape depends on a ⚑ d
 
 | Measure | Budget | This spec | Result |
 |---|---|---|---|
-| Runtime exports | G2 §5.1 names 4 (`fakeClock`, deterministic scheduler, `fakeDeps`, `assertFailure`); R5 fix 31 / D-53 add `assertOk` and the seeded generator | 6 (scheduler folded into `fakeClock`, ⚑ Q-API-test-01; `Unimplemented` new, ⚑ Q-API-test-04) | 6 of 6; `Unimplemented` takes the scheduler's place |
+| Runtime exports | G2 §5.1 names 4 (`fakeClock`, deterministic scheduler, `fakeDeps`, `assertFailure`); R5 fix 31 / D-53 add `assertOk` and the seeded generator | 7 (scheduler folded into `fakeClock`, ⚑ Q-API-test-01; `Unimplemented` new, ⚑ Q-API-test-04; `DEFAULT_FAKE_CLOCK_START`, CC-15) | 7; the functions and the class are 6, `Unimplemented` takes the scheduler's place |
 | Type-only exports | do not count (⚑ D-36) | 4 | n/a |
-| Subpaths | one per export (⚑ D-26 / Q-C40-04, user-owned): `@better-effect/test/fakeClock`, … | 6 | n/a |
+| Subpaths | one per export (⚑ D-26 / Q-C40-04, user-owned): `@better-effect/test/fakeClock`, … | 7 | n/a |
 
 ## 3. Signatures
 
@@ -13480,7 +13502,7 @@ The block below is `phase2/api/test.d.ts`, verbatim.
  * NOT decided. Clean room (ST-46): written from the better-effect design docs and the
  * behaviour spec only. Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 6 (`fakeClock`, `seeded`, `fakeDeps`, `Unimplemented`, `assertOk`, `assertFailure`).
+ * Runtime exports: 7 (`fakeClock`, `DEFAULT_FAKE_CLOCK_START`, `seeded`, `fakeDeps`, `Unimplemented`, `assertOk`, `assertFailure`).
  * Budget: G2 §5.1 names 4 (`fakeClock`, deterministic scheduler, `fakeDeps`, `assertFailure`);
  * R5 fix 31 / D-53 adds `assertOk` and the seeded generator; the deterministic scheduler is
  * folded into `fakeClock.advance` (Q-API-test-01); `Unimplemented` is new (Q-API-test-04).
@@ -13498,6 +13520,9 @@ import type { Clock, Result, NameOf } from "./core.js";
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. fakeClock
 // ─────────────────────────────────────────────────────────────────────────────
+
+/** Wall time a `fakeClock` starts at when `now` is not given, in epoch ms (CC-15: a named default). */
+export declare const DEFAULT_FAKE_CLOCK_START: 0;
 
 /** Options of `fakeClock`. */
 export interface FakeClockOptions {
@@ -13653,7 +13678,7 @@ export interface TestAssertionError extends Error {
  * This is the test spelling of "run and unwrap" since `run` never rejects (DL-27).
  *
  * Accepts a `Result` (the one result type, DL-62): what `run` resolves to, and the value of
- * `settle` (`settle` was dropped, DL-91). Throws a `TestAssertionError` when the argument is:
+ * `settle` or `asResult` (DL-153). Throws a `TestAssertionError` when the argument is:
  * - a typed failure: the message names its `name` and message; `actual` is the argument;
  * - a defect: the message names the thrown value, and `cause` is that original object, so the
  *   test runner prints the real stack;
@@ -14010,7 +14035,7 @@ Batch questions used that R5 does not cover:
 
 - Ledger rows (disposition core / package / new-in-be / adapter) whose target names `@better-effect/test` or uses its exports: 23; in §7.1: 23; missing: 0. Open rows resolved by a ⚑ answer: 6 (§7.2).
 - Behaviour rows with `beTarget` in this package (kind spec or open): 34; cited by an S-test rule: 31; listed in "Not covered": 1; missing: 2 (B-Effect-coreconc01-06, B-Result-coreother04-04). Rules: 22. Statements cited that have another first target: none.
-- Runtime exports: 6 (`fakeClock`, `seeded`, `fakeDeps`, `Unimplemented`, `assertOk`, `assertFailure`). Type-only exports: 4 (`FakeClockOptions`, `FakeClock`, `FakeDepsInput`, `TestAssertionError`).
+- Runtime exports: 7 (`fakeClock`, `DEFAULT_FAKE_CLOCK_START`, `seeded`, `fakeDeps`, `Unimplemented`, `assertOk`, `assertFailure`). Type-only exports: 4 (`FakeClockOptions`, `FakeClock`, `FakeDepsInput`, `TestAssertionError`).
 - `tsc -p phase2/scripts/consistency/tc/otel-test.json` (`--strict --erasableSyntaxOnly`, target es2024, lib es2024 + esnext.disposable + dom, module preserve / bundler; files otel.d.ts test.d.ts otel-test.typetest.ts otel-test.examples.ts; real valibot 1.5.0, `schema.d.ts` and `@opentelemetry/api` 1.10.0 through paths; all packages together: `node phase2/scripts/consistency/check-all.mjs`): Version 5.9.3: FAIL
 otel-test.examples.ts(11,20): error TS2307: Cannot find module 'zod/mini' or its corresponding type declarations.
 ; Version 7.0.2: FAIL

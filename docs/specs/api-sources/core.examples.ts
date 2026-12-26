@@ -71,7 +71,7 @@ const placeOrder = (orderId: string) =>
     throw reserved.kind === "defect" ? reserved.defect : reserved.reason;
   });
 
-// settle when only the typed failure matters (asResult was dropped, DL-91)
+// settle when a defect or an abort must come back as a value too; asResult gives the typed failure only (DL-153)
 const tryCharge = (orderId: string) =>
   op<{ deps: { pay: Payments } }>("tryCharge")(async ({ use }) => {
     const r = await use(settle(charge(orderId)));
