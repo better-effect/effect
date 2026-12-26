@@ -1,3 +1,7 @@
+import { run } from '@better-effect/core';
+import type { Result } from '@better-effect/core';
+import { captureOp } from './airlocks/attempt.ts';
+
 /**
  * The place of one run: its number overall, the index of its step and its number inside that step.
  * @see https://better-effect.dev/api/schedule/AttemptPosition
@@ -40,3 +44,31 @@ export type AttemptEvent<A, E> =
       readonly reason: unknown;
       readonly duration: number;
     };
+
+export function endEventOf<A, E>(
+  result: Result<A, E>,
+  position: AttemptPosition,
+  duration: number,
+  delay: number | undefined,
+): AttemptEvent<A, E> {
+  switch (result.kind) {
+    case 'ok':
+      return { kind: 'ok', position, value: result.value, duration, delay };
+    case 'failure':
+      return { kind: 'failure', position, error: result.error, duration, delay };
+    case 'defect':
+      return { kind: 'defect', position, defect: result.defect, duration };
+    case 'aborted':
+      return { kind: 'aborted', position, reason: result.reason, duration };
+    default:
+      return result satisfies never;
+  }
+}
+
+interface Delivery {
+  readonly work: Promise<Result<unknown, unknown>>;
+}
+
+export function deliver<Event>(hook: (event: Event) => unknown, event: Event): Delivery {
+  return { work: run(captureOp(() => hook(event))) };
+}

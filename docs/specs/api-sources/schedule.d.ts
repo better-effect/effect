@@ -94,7 +94,7 @@ export declare function maxElapsed<E, A>(policy: Policy<E, A>, ms: number): Poli
 // 2. Attempt events (observability hook shared by retry, repeat and fallback)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Position of a run. All counters start at 1 except `step`, which is an index (⚑ D-52 / Q-B-coreother02-07). */
+/** Position of a run. All counters start at 1 except `step`, which is an index (DL-375). */
 export interface AttemptPosition {
   /** Run number across the whole call (1 for the first run). */
   readonly attempt: number;
@@ -107,15 +107,15 @@ export interface AttemptPosition {
 /**
  * One event per run start and exactly one end event per started run, in order.
  * A data union, so the discriminant is `kind` (D-29). End kinds mirror `Result` (D-01).
- * `duration`: ms that the run took. `delay`: ms until the next run, or `undefined` when no run follows (⚑ D-52 / Q-C01-03).
- * An abort is its own event, never a failure (⚑ D-52 / Q-B-coreother02-09).
+ * `duration`: ms that the run took. `delay`: ms until the next run, or `undefined` when no run follows (DL-375).
+ * An abort is its own event, never a failure (DL-375).
  */
 export type AttemptEvent<A, E> =
-  | (AttemptPosition & { readonly kind: "start" })
-  | (AttemptPosition & { readonly kind: "ok"; readonly value: A; readonly duration: number; readonly delay: number | undefined })
-  | (AttemptPosition & { readonly kind: "failure"; readonly error: E; readonly duration: number; readonly delay: number | undefined })
-  | (AttemptPosition & { readonly kind: "defect"; readonly defect: unknown; readonly duration: number })
-  | (AttemptPosition & { readonly kind: "aborted"; readonly reason: unknown; readonly duration: number });
+  | { readonly kind: "start"; readonly position: AttemptPosition }
+  | { readonly kind: "ok"; readonly position: AttemptPosition; readonly value: A; readonly duration: number; readonly delay: number | undefined }
+  | { readonly kind: "failure"; readonly position: AttemptPosition; readonly error: E; readonly duration: number; readonly delay: number | undefined }
+  | { readonly kind: "defect"; readonly position: AttemptPosition; readonly defect: unknown; readonly duration: number }
+  | { readonly kind: "aborted"; readonly position: AttemptPosition; readonly reason: unknown; readonly duration: number };
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 3. retry
