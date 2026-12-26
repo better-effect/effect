@@ -16,7 +16,7 @@ function queryOf(numbers: readonly number[]): string {
   return [
     'query($owner: String!, $name: String!, $search: String!) {',
     'repository(owner: $owner, name: $name) {',
-    'pullRequests(states: OPEN, first: 100) { totalCount nodes { number title url isDraft updatedAt body headRefOid author { login } labels(first: 20) { nodes { name } } closingIssuesReferences(first: 5) { nodes { number title labels(first: 20) { nodes { name } } } } commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes { __typename ... on CheckRun { name status conclusion } ... on StatusContext { context state description } } } } } } } } }',
+    'pullRequests(states: OPEN, first: 100) { totalCount nodes { number title url isDraft updatedAt body headRefOid author { __typename login } labels(first: 20) { nodes { name } } closingIssuesReferences(first: 5) { nodes { number title labels(first: 20) { nodes { name } } } } commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes { __typename ... on CheckRun { name status conclusion } ... on StatusContext { context state description } } } } } } } } }',
     `sweepLog: issues(labels: ["${BOARD_CONFIG.sweepLogLabel}"], states: OPEN, first: 1) { nodes { number } }`,
     ...numbers.map(aliasOf),
     '}',

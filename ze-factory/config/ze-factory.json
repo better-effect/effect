@@ -302,6 +302,11 @@
   "github": {
     "client": "http",
     "writes": "http",
+    "app": {
+      "appId": 6398597,
+      "installationId": 197541533,
+      "privateKeyFile": "~/.config/ze-factory/app.pem"
+    },
     "actsFor": { "ze-factory[bot]": "valorkin" }
   },
   "finishTail": { "detach": true, "scratches": true },
