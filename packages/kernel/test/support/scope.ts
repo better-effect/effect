@@ -1,19 +1,13 @@
-import { op } from '../../../kernel/src/op.ts';
-import { AbandonedWork } from '../../../kernel/src/scope.ts';
-import { NamedError } from '../../../kernel/src/named-error.ts';
-import type { Result } from '../../../kernel/src/result.ts';
-import type { Op, RunContext } from '../../../kernel/src/types.ts';
-import { unreachable } from '../../../kernel/src/unreachable.ts';
-import type { Deferred } from '../../../kernel/test/support/deferred.ts';
-import {
-  early,
-  flushAll,
-  settledPlain,
-  throwNow,
-  untilAborted,
-} from '../../../kernel/test/support/ops.ts';
-import { rejectionOf } from '../../../kernel/test/support/thrown-by.ts';
-import { settledProbe } from '../../../kernel/test/support/unhandled.ts';
+import { op } from '../../src/op.ts';
+import { AbandonedWork } from '../../src/scope.ts';
+import { NamedError } from '../../src/named-error.ts';
+import type { Result } from '../../src/result.ts';
+import type { Op, RunContext } from '../../src/types.ts';
+import { unreachable } from '../../src/unreachable.ts';
+import type { Deferred } from './deferred.ts';
+import { early, flushAll, settledPlain, throwNow, untilAborted } from './ops.ts';
+import { rejectionOf } from './thrown-by.ts';
+import { settledProbe } from './unhandled.ts';
 
 export const thrownByChild = new Error('child-broke');
 

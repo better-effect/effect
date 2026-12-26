@@ -1,14 +1,14 @@
 import { describe, expect, it } from '@rstest/core';
-import { op } from '../../kernel/src/op.ts';
-import { settle } from '../../kernel/src/outcome.ts';
-import type { Result } from '../../kernel/src/result.ts';
-import { run } from '../../kernel/src/run.ts';
-import type { Op } from '../../kernel/src/types.ts';
-import { abortController } from '../../kernel/test/support/abort-controller.ts';
-import { deferred } from '../../kernel/test/support/deferred.ts';
-import { manualClock } from '../../kernel/test/support/manual-clock.ts';
-import { flush, flushAll, throwNow, untilAborted } from '../../kernel/test/support/ops.ts';
-import { collectUnhandled, settledProbe } from '../../kernel/test/support/unhandled.ts';
+import { op } from '../src/op.ts';
+import { settle } from '../src/outcome.ts';
+import type { Result } from '../src/result.ts';
+import { run } from '../src/run.ts';
+import type { Op } from '../src/types.ts';
+import { abortController } from './support/abort-controller.ts';
+import { deferred } from './support/deferred.ts';
+import { manualClock } from './support/manual-clock.ts';
+import { flush, flushAll, throwNow, untilAborted } from './support/ops.ts';
+import { collectUnhandled, settledProbe } from './support/unhandled.ts';
 
 const COOPERATIVE_TIMEOUT = 3000;
 const TURNS = 10;

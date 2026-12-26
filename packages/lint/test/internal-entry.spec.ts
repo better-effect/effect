@@ -21,7 +21,7 @@ const PLUGIN_PREFIX = '@better-effect';
 const HOSTS: readonly (keyof RepoConfigs)[] = ['eslint'];
 const SAMPLE_FILES: readonly string[] = [
   'packages/core/src/index.ts',
-  'packages/core/test/named-error.spec.ts',
+  'packages/core/test/named-error-reexport.spec.ts',
   'packages/lint/src/rules/index.ts',
   'tools/scripts/changed-lint.ts',
 ];

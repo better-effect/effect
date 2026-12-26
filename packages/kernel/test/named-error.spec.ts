@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 
-import { NamedError, TimeoutLimitError } from '../../kernel/src/named-error.ts';
-import { unreachable } from '../../kernel/src/unreachable.ts';
+import { NamedError, TimeoutLimitError } from '../src/named-error.ts';
+import { unreachable } from '../src/unreachable.ts';
 
 interface Resource {
   readonly resource: string;
@@ -279,7 +279,7 @@ describe('core/named-error', () => {
     expect(timeout).toBeInstanceOf(Error);
     expect(timeout.name).toBe('TimeoutLimitError');
     expect(timeout.ms).toBe(1500);
-    expect(timeout.message).toContain('1500 ms');
+    expect(timeout.message).toBe('timed out after 1500 ms');
   });
 
   it('[B-Effect-coreconc01-52] TimeoutLimitError wire form', () => {
@@ -355,15 +355,6 @@ describe('core/named-error', () => {
     expect(error.message).toBe('gone');
   });
 
-  it('[DL-123] the factory is exported as NamedError and the old name is gone', async () => {
-    const exported = Object.keys(await import('../src/index.ts'));
-    expect(exported).toContain('NamedError');
-    expect(typeof NamedError).toBe('function');
-    expect(exported).not.toContain('Tagged');
-    expect(exported).not.toContain('TaggedError');
-    expect(exported).not.toContain('TaggedConstructor');
-  });
-
   it('[DL-123] the factory called with a name returns a constructor whose instances carry that name', () => {
     class Gone extends NamedError('Gone')<{ id: string }> {}
     const error = new Gone({ id: '7' });
@@ -377,12 +368,5 @@ describe('core/named-error', () => {
     const typed: NamedError<'Gone'> = new Gone();
     const literal: 'Gone' = typed.name;
     expect(literal).toBe('Gone');
-  });
-
-  it('[DL-123] the duration failure keeps its current name in this change', async () => {
-    const exported = Object.keys(await import('../src/index.ts'));
-    expect(exported).toContain('TimeoutLimitError');
-    expect(exported).not.toContain('TimeoutError');
-    expect(new TimeoutLimitError({ ms: 1 }).name).toBe('TimeoutLimitError');
   });
 });

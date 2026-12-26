@@ -1,13 +1,13 @@
 import { describe, expect, it } from '@rstest/core';
-import { op } from '../../kernel/src/op.ts';
-import { settle } from '../../kernel/src/outcome.ts';
-import { run } from '../../kernel/src/run.ts';
-import { scope } from '../../kernel/src/scope.ts';
-import type { Result } from '../../kernel/src/result.ts';
-import type { Op, Scope } from '../../kernel/src/types.ts';
-import { deferred } from '../../kernel/test/support/deferred.ts';
-import { manualClock } from '../../kernel/test/support/manual-clock.ts';
-import { settledPlain } from '../../kernel/test/support/ops.ts';
+import { op } from '../src/op.ts';
+import { settle } from '../src/outcome.ts';
+import { run } from '../src/run.ts';
+import { scope } from '../src/scope.ts';
+import type { Result } from '../src/result.ts';
+import type { Op, Scope } from '../src/types.ts';
+import { deferred } from './support/deferred.ts';
+import { manualClock } from './support/manual-clock.ts';
+import { settledPlain } from './support/ops.ts';
 import { watcher, sleeper, started } from './support/scope.ts';
 import type { NoDeps } from './support/scope.ts';
 

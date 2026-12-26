@@ -18,7 +18,8 @@ import {
   throwNow,
   throwing,
 } from '../../kernel/test/support/ops.ts';
-import { NotFound, settleAborted } from './support/outcome.ts';
+import { settleAborted } from '../../kernel/test/support/outcome.ts';
+import { NotFound } from './support/outcome.ts';
 
 class Other extends NamedError('Other')<{ n: number }> {}
 
