@@ -3,17 +3,18 @@ import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from './lint-api-types.
 import {
   MAX_RECURSIVE_EXPANSIONS,
   MAX_RECURSIVE_TYPES,
-  MAX_RESOLVED_ALIASES,
   addSite,
   addStop,
   compareText,
-  holdsNoSignal,
   isOurs,
   isSignal,
   isSkipped,
-  isUnbound,
+  isTypeReference,
+  passedWithin,
   shapeOf,
+  startsOpen,
   thenBy,
+  typeArgumentsOf,
   withoutImplementations,
 } from './lint-api-signals-sites.ts';
 import type {
@@ -74,17 +75,7 @@ function addDeclaredCalls(walk: Walk, place: Place, type: ts.TypeNode): readonly
   return addTypeSignatures(walk, place, declared.getCallSignatures(), 'callable');
 }
 
-function isTypeReference(type: ts.Type): type is ts.TypeReference {
-  if (!('objectFlags' in type) || typeof type.objectFlags !== 'number') return false;
-  return (type.objectFlags & ts.ObjectFlags.Reference) !== 0;
-}
-
 type Inner = readonly [name: string, type: ts.Type];
-
-function typeArgumentsOf(walk: Walk, type: ts.Type): readonly ts.Type[] {
-  if (type.aliasTypeArguments !== undefined) return type.aliasTypeArguments;
-  return isTypeReference(type) ? walk.checker.getTypeArguments(type) : [];
-}
 
 function bindsNothing(walk: Walk, type: ts.Type): boolean {
   const passed = typeArgumentsOf(walk, type);
@@ -132,14 +123,6 @@ function innerShown(walk: Walk, { place, type, lineage }: Shown, at: ts.Node): r
   return inner.map(([name, found]) => ({ place: { ...place, name }, type: found, lineage }));
 }
 
-function passedWithin(walk: Walk, whole: ts.Type): ReadonlySet<ts.Type> {
-  const parts = new Set(typeArgumentsOf(walk, whole));
-  for (const part of parts) {
-    for (const inner of typeArgumentsOf(walk, part)) parts.add(inner);
-  }
-  return parts;
-}
-
 function expansionsOf(open: boolean): Map<ts.Type, number> | undefined {
   return open ? undefined : new Map();
 }
@@ -165,28 +148,6 @@ function descend(
   if (recurs && !spend(spent, origin)) return undefined;
   if (declared === undefined || first !== undefined) return { ...lineage, origin };
   return { origin, firsts: new Map([...lineage.firsts, [declared, type]]) };
-}
-
-function aliasedElementsOf(walk: Walk, type: ts.Type): readonly ts.Type[] {
-  if (type.aliasTypeArguments === undefined || !isTypeReference(type)) return [];
-  const { checker } = walk;
-  const listed = checker.isTupleType(type) || checker.isArrayType(type);
-  return listed ? checker.getTypeArguments(type) : [];
-}
-
-function startsOpen(walk: Walk, whole: ts.Type): boolean {
-  const found = new Set([...typeArgumentsOf(walk, whole), ...aliasedElementsOf(walk, whole)]);
-  let aliases = 0;
-  for (const part of found) {
-    const elements = aliasedElementsOf(walk, part);
-    aliases += elements.length === 0 ? 0 : 1;
-    if (aliases > MAX_RESOLVED_ALIASES) break;
-    for (const inner of [...typeArgumentsOf(walk, part), ...elements]) found.add(inner);
-  }
-  const parts = [...found];
-  return (
-    parts.some((part) => isUnbound(walk, part)) && parts.every((part) => holdsNoSignal(walk, part))
-  );
 }
 
 function isOverBudget(walk: Walk, binding: Binding, { origin }: Lineage): boolean {

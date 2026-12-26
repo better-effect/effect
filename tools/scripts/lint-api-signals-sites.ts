@@ -134,15 +134,76 @@ export function isSignal(walk: Walk, type: ts.Type, seen: Set<ts.Type> = new Set
   return constraint !== undefined && isSignal(walk, constraint, seen);
 }
 
-export function isUnbound(walk: Walk, type: ts.Type): boolean {
+function isUnbound(walk: Walk, type: ts.Type): boolean {
   if ((type.flags & ts.TypeFlags.Instantiable) === 0) return false;
   const constraint = walk.checker.getBaseConstraintOfType(type);
   return constraint === undefined || !isSignal(walk, constraint);
 }
 
-export function holdsNoSignal(walk: Walk, type: ts.Type): boolean {
+function holdsNoSignal(walk: Walk, type: ts.Type): boolean {
   if (isUnbound(walk, type) || (type.flags & PLAIN_TYPE) !== 0) return true;
   return walk.checker.isTupleType(type) || walk.checker.isArrayType(type);
+}
+
+export function isTypeReference(type: ts.Type): type is ts.TypeReference {
+  if (!('objectFlags' in type) || typeof type.objectFlags !== 'number') return false;
+  return (type.objectFlags & ts.ObjectFlags.Reference) !== 0;
+}
+
+export function typeArgumentsOf(walk: Walk, type: ts.Type): readonly ts.Type[] {
+  if (type.aliasTypeArguments !== undefined) return type.aliasTypeArguments;
+  return isTypeReference(type) ? walk.checker.getTypeArguments(type) : [];
+}
+
+export function passedWithin(walk: Walk, whole: ts.Type): ReadonlySet<ts.Type> {
+  const parts = new Set(typeArgumentsOf(walk, whole));
+  for (const part of parts) {
+    for (const inner of typeArgumentsOf(walk, part)) parts.add(inner);
+  }
+  return parts;
+}
+
+function aliasedElementsOf(walk: Walk, type: ts.Type): readonly ts.Type[] {
+  if (type.aliasTypeArguments === undefined || !isTypeReference(type)) return [];
+  const { checker } = walk;
+  const listed = checker.isTupleType(type) || checker.isArrayType(type);
+  return listed ? checker.getTypeArguments(type) : [];
+}
+
+function isNewGrowth(
+  walk: Walk,
+  first: ts.Type | undefined,
+  part: ts.Type,
+  elements: readonly ts.Type[],
+): boolean {
+  return elements.length > 0 && first !== undefined && !passedWithin(walk, first).has(part);
+}
+
+function referencedBy(walk: Walk, whole: ts.Type): readonly ts.Type[] {
+  const roots = [...typeArgumentsOf(walk, whole), ...aliasedElementsOf(walk, whole)];
+  const found = new Map<ts.Type, Lineage['firsts']>(roots.map((root) => [root, new Map()]));
+  let grown = 0;
+  for (const [part, firsts] of found) {
+    const alias = part.aliasSymbol;
+    const first = alias === undefined ? undefined : firsts.get(alias);
+    const elements = aliasedElementsOf(walk, part);
+    const grows = isNewGrowth(walk, first, part, elements);
+    grown += grows ? 1 : 0;
+    const followed = grows && grown > MAX_RESOLVED_ALIASES ? [] : elements;
+    const below =
+      alias === undefined || first !== undefined ? firsts : new Map([...firsts, [alias, part]]);
+    for (const inner of [...typeArgumentsOf(walk, part), ...followed]) {
+      if (!found.has(inner)) found.set(inner, below);
+    }
+  }
+  return [...found.keys()];
+}
+
+export function startsOpen(walk: Walk, whole: ts.Type): boolean {
+  const parts = referencedBy(walk, whole);
+  return (
+    parts.some((part) => isUnbound(walk, part)) && parts.every((part) => holdsNoSignal(walk, part))
+  );
 }
 
 function parameterType(
