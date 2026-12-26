@@ -43,8 +43,7 @@ export function heldBack(
   written: readonly string[],
 ): Op<void, GitError | StateError> {
   return op<{ errors: GitError | StateError }>('generated-held-back')(async (inner) => {
-    const status = await inner.use(a.d.git.status(path));
-    await inner.use(broughtBack(a, path, written, status));
+    await inner.use(a.d.git.restorePaths(path, written));
   });
 }
 
@@ -58,7 +57,13 @@ export function settledOutput(a: ActInput, input: OneRun): Op<Settled> {
     if (changed.length === 0) return SAME;
     if (ok && batch) return { kind: 'settled', written: changed };
     const done = await inner.use(
-      attempt(ok ? git.stagePaths(path, changed) : broughtBack(a, path, changed, after.value)),
+      attempt(
+        ok
+          ? git.stagePaths(path, changed)
+          : batch
+            ? git.restorePaths(path, changed)
+            : broughtBack(a, path, changed, after.value),
+      ),
     );
     if (done.kind !== 'ok') return FAILED;
     return ok ? { kind: 'settled', written: changed } : SAME;

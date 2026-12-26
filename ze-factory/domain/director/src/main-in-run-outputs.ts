@@ -8,9 +8,10 @@ import { committedOutputs } from './finish-gate-reports.ts';
 import type { ActInput } from './finish-stage.ts';
 import { stuckStep } from './generate-failures.ts';
 import { stop, stoppedByPerson } from './proposal-common.ts';
-import { changedOnBranch, regenerated } from './proposal-generate.ts';
+import { regenerated } from './proposal-generate.ts';
 
 export const MERGED_MESSAGE = 'chore: write the generated files again after the merge of main';
+const BRANCH_RANGE = 'origin/main...HEAD';
 
 export type MergedOutputs =
   | { readonly kind: 'done'; readonly head: string; readonly lines: readonly string[] }
@@ -62,7 +63,9 @@ export function mergedOutputs(
 ): Op<MergedOutputs, StateError> {
   return op<{ errors: StateError }>('merged-outputs')(async (ctx) => {
     const { path, head } = input;
-    const files = await ctx.use(changedOnBranch(a, path, []));
+    const found = await ctx.use(attempt(a.d.git.diff(path, BRANCH_RANGE, true)));
+    if (found.kind !== 'ok') return { kind: 'ended', step: stop('director-commit-failed') };
+    const files = found.value.split('\n').filter((file) => file !== '');
     const made = await ctx.use(regenerated(a, held, { path, files, batch: true }));
     const moved = await ctx.use(movedStep(a, path, head));
     if (moved !== undefined) return { kind: 'ended', step: moved };

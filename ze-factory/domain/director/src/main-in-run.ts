@@ -3,7 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { NO_LIMIT, attempt } from '@better-effect/zf-model';
 import type { RunRecord, StateError } from '@better-effect/zf-model';
 import { MAIN_CLEARED_CAUSE, MAIN_CONFLICT_PATH } from '@better-effect/zf-work-order';
-import { MAIN_REF, tryMerge } from '@better-effect/zf-worktrees';
+import { MAIN_REF, RESUMED_FILE, tryMerge } from '@better-effect/zf-worktrees';
 import type { MergeTry } from '@better-effect/zf-worktrees';
 import { heldOf, patchRun } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
@@ -60,7 +60,26 @@ function settledTree(
 function afterChange(a: ActInput, held: Held, path: string): Op<Step, StateError> {
   return op<{ errors: StateError }>('main-in-run-after-change')(async (ctx) => {
     const receipt = held.run.proposal;
-    if (receipt === undefined || held.run.mainMerge !== undefined) return GO;
+    if (receipt === undefined) return GO;
+    const mergeHead = held.run.mainMerge;
+    const resumedRetry =
+      mergeHead !== undefined &&
+      receipt.base === mergeHead &&
+      receipt.head === mergeHead &&
+      !receipt.verified &&
+      a.result.change?.base === mergeHead &&
+      a.order.inputs.some((item) => item.name === RESUMED_FILE);
+    if (resumedRetry && mergeHead !== undefined) {
+      const made = await ctx.use(mergedOutputs(a, held, { path, head: mergeHead }));
+      if (made.kind === 'ended') return made.step;
+      if (made.kind === 'broken') {
+        return ctx.use(
+          givenBack(a, held, made, 'The director retried the generated output batch.'),
+        );
+      }
+      return GO;
+    }
+    if (mergeHead !== undefined) return GO;
     const conflicted = await ctx.use(a.d.exists(`${held.run.runDir}/${MAIN_CONFLICT_PATH}`));
     if (!conflicted) return GO;
     const tried = await ctx.use(mergeTried(a, path));
