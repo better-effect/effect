@@ -1,6 +1,6 @@
 import { planWatches } from './nx-task-plans.ts';
 import type { TaskPlans } from './nx-task-plans.ts';
-import { readsBehind, readsOf } from './spec-reads.ts';
+import { readsBehind } from './spec-reads.ts';
 import type { FileRead, SourceFiles } from './spec-reads.ts';
 
 export interface TestTask {
@@ -16,16 +16,6 @@ export function unwatchedReads(
 ): readonly FileRead[] {
   const plan = plans.get(task) ?? [];
   return readsBehind(specs, files).filter(({ file }) => !planWatches(plan, file));
-}
-
-export function newReads(
-  reads: readonly FileRead[],
-  files: SourceFiles,
-  baseText: (file: string) => string,
-): readonly FileRead[] {
-  return reads.filter(
-    ({ by, file }) => !readsOf(by, { has: files.has, textOf: baseText }).includes(file),
-  );
 }
 
 export function readProblem(task: string, { by, file }: FileRead): string {

@@ -24,6 +24,13 @@
     },
     "test": {
       "executor": "nx:run-commands",
+      "inputs": [
+        "default",
+        "^production",
+        { "env": "FORCE_COLOR" },
+        { "env": "NO_COLOR" },
+        "{workspaceRoot}/ze-factory/config/ze-factory.json"
+      ],
       "options": {
         "command": "rstest run",
         "cwd": "{projectRoot}"

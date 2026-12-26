@@ -8,6 +8,13 @@
   "targets": {
     "test": {
       "executor": "nx:run-commands",
+      "inputs": [
+        "default",
+        "^production",
+        { "env": "FORCE_COLOR" },
+        { "env": "NO_COLOR" },
+        "{workspaceRoot}/ai-sdlc/common-knowledge/tracker/markers.md"
+      ],
       "options": {
         "command": "rstest run",
         "cwd": "{projectRoot}"

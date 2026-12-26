@@ -4,12 +4,11 @@ import path from 'node:path';
 import { beforeAll, describe, expect, it } from '@rstest/core';
 import { isRecord, isString } from '@better-effect/kernel/guards';
 import { REPOSITORY_ROOT } from '../src/index.ts';
-import { branchBase } from './support/branch-base.ts';
 import { plansOf, planWatches, taskPlans } from './support/nx-task-plans.ts';
 import { readsBehind, readsOf } from './support/spec-reads.ts';
 import type { TaskPlans } from './support/nx-task-plans.ts';
 import type { SourceFiles } from './support/spec-reads.ts';
-import { newReads, packageTestTasks, readProblem, unwatchedReads } from './support/task-reads.ts';
+import { packageTestTasks, readProblem, unwatchedReads } from './support/task-reads.ts';
 import type { TestTask } from './support/task-reads.ts';
 
 const NX_TIMEOUT_MS = 240_000;
@@ -129,12 +128,6 @@ describe('the inputs of the test targets hold the files that their specs read', 
     expect(unwatchedReads(DEMO_TASK, new Map(), DEMO)).toHaveLength(3);
   });
 
-  it('[TTI-05] a read that the base already has is old, and a read in a new or changed file is new', () => {
-    const reads = [{ by: 'packages/other/test/c.ts', file: 'docs/page.md' }];
-    expect(newReads(reads, DEMO, DEMO.textOf)).toStrictEqual([]);
-    expect(newReads(reads, DEMO, () => '')).toStrictEqual(reads);
-  });
-
   it('[TTI-06] an Nx output with no task plans is an error', () => {
     expect(() => plansOf({ graph: {} })).toThrow('nx printed no task plans');
     expect(() => plansOf('text')).toThrow('nx printed no task plans');
@@ -179,19 +172,12 @@ describe('the plans that Nx makes for the test targets of this repository', () =
     expect(problems).toStrictEqual([]);
   });
 
-  it('[TTI-09] a read that this branch adds to the specs of a package, and that no input holds, is printed as a note', () => {
+  it('[TTI-09] each package test watches each file that its specs read, also through other modules', () => {
     expect(packages.map(({ task }) => task)).toContain('core:test');
     expect(packages.filter(({ task }) => !plans.has(task))).toStrictEqual([]);
-    const main = branchBase();
-    const baseText = (file: string): string => {
-      const base = main.textOf(file);
-      return base.kind === 'text' ? base.text : '';
-    };
     const problems = packages.flatMap((entry) =>
-      newReads(unwatchedReads(entry, plans, files), files, baseText).map((found) =>
-        readProblem(entry.task, found),
-      ),
+      unwatchedReads(entry, plans, files).map((found) => readProblem(entry.task, found)),
     );
-    if (problems.length > 0) process.stderr.write(`NOTE ${problems.join('\nNOTE ')}\n`);
+    expect(problems).toStrictEqual([]);
   });
 });

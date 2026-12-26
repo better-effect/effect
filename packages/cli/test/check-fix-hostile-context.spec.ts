@@ -45,7 +45,7 @@ const EVERY_CONTEXT: readonly Context[] = ['windows', 'mark', 'bracket', 'hidden
 const STEPS: readonly Step[] = [
   {
     generator: requireAwaitFixes,
-    holds: ['windows', 'mark'],
+    holds: EVERY_CONTEXT,
     file: 'test/a.spec.ts',
     sample: 'export const one = async (): Promise<number> => {\n  return 1;\n}\n',
     fixed: 'export const one = async (): Promise<number> => Promise.resolve(1)\n',
@@ -55,7 +55,7 @@ const STEPS: readonly Step[] = [
   },
   {
     generator: airlockFixes,
-    holds: ['bracket'],
+    holds: EVERY_CONTEXT,
     file: 'packages/core/test/a.spec.ts',
     sample:
       "import { airlock } from '@better-effect/core';\nimport type { A } from './a.ts';\nexport const door = airlock({ classify: String })\n",
@@ -92,7 +92,7 @@ const STEPS: readonly Step[] = [
   },
   {
     generator: emptyAssertionFixes,
-    holds: ['windows', 'mark', 'hidden'],
+    holds: EVERY_CONTEXT,
     file: 'src/a.ts',
     sample:
       'export const names = [] as string[]\nexport const open = { path: [] as readonly string[] }\n',
