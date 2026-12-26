@@ -1,7 +1,7 @@
-import { fakeClock, run } from '@better-effect/kernel';
+import { fakeClock, op, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { HOOK_FILE, MODULES_FILE } from '@better-effect/zf-worktrees';
-import { serialLock } from '@better-effect/zf-model';
+import { ExecError, serialLock } from '@better-effect/zf-model';
 import type { ResultRequest } from '@better-effect/zf-model';
 import {
   fakeGit,
@@ -15,6 +15,7 @@ import {
   scriptedExec,
   stopper,
 } from '@better-effect/zf-testkit';
+import type { Exec } from '@better-effect/zf-ports';
 import type { FakeGit, ScriptedExec } from '@better-effect/zf-testkit';
 import { sampleClaimed } from '@better-effect/zf-claims/testkit';
 import { MARKER_TEXTS, valueOf } from '@better-effect/zf-process-rules/testkit';
@@ -23,6 +24,7 @@ import type { MemoryFolder } from '@better-effect/zf-state/testkit';
 import { answerRequests } from '../src/input-requests.ts';
 import { PROOF_GATES, runProofGates } from '../src/proof-gates.ts';
 import type { ProofVerdict } from '../src/proof-gates.ts';
+import { planTreeOf } from '../src/plan-tree.ts';
 import type { RequestContext, RequestRun } from '../src/request-kinds.ts';
 
 const MAIN = 'c'.repeat(40);
@@ -107,7 +109,7 @@ async function proven(b: Bed): Promise<void> {
 }
 
 async function verdictOf(b: Bed): Promise<ProofVerdict> {
-  return valueOf(await run(runProofGates(b.context, b.order)));
+  return valueOf(await run(runProofGates(b.context, b.order, 7)));
 }
 
 const ranGates = (b: Bed): readonly string[] =>
@@ -154,5 +156,49 @@ describe('unit tests generated from this BDD description: Given a plan run that 
     await proven(b);
     expect(await verdictOf(b)).toStrictEqual({ kind: 'stopped' });
     expect(ranGates(b)).toStrictEqual(LINES.slice(0, 2));
+  });
+  it('[PRG-05] a gate over its time is a finding with its name and the limit, and another failure to start is a fault (exceptional)', async () => {
+    for (const reason of ['timeout', 'not-installed'] as const) {
+      const b = bed();
+      await proven(b);
+      const limits: number[] = [];
+      const exec: Exec = (input) => {
+        if ([input.command, ...input.args].join(' ') !== LINES[0]) return b.exec(input);
+        limits.push(input.timeout);
+        return op<{ errors: ExecError }>('gate-fails')(async (ctx) =>
+          Promise.resolve(ctx.fail(new ExecError({ message: 'gone', command: [], reason }))),
+        );
+      };
+      const verdict = await verdictOf({ ...b, context: { ...b.context, exec } });
+      expect(limits).toStrictEqual([420_000]);
+      if (reason === 'timeout') {
+        expect(verdict).toMatchObject({ kind: 'refused', check: 'lint' });
+        const [finding] = verdict.kind === 'refused' ? verdict.findings : [];
+        expect(finding?.what).toContain('ran longer than 7 minutes');
+        expect(ranGates(b)).toStrictEqual(LINES.slice(1));
+      } else {
+        expect(verdict).toStrictEqual({ kind: 'fault', why: 'lint: gone' });
+      }
+    }
+  });
+
+  it('[PTR-01] the tree of a plan is a worktree of the run at the base commit, made once and not in the main clone (valid)', async () => {
+    const b = bed();
+    const treeOf = async () => valueOf(await run(planTreeOf(b.context, b.order, MAIN)));
+    const first = await treeOf();
+    expect(first).toMatchObject({ kind: 'tree' });
+    const path = first.kind === 'tree' ? first.path : '';
+    expect(path).toContain('/main/.worktrees/');
+    expect(valueOf(await run(b.git.head(path)))).toBe(MAIN);
+    expect(b.exec.calls).toHaveLength(0);
+    expect(await treeOf()).toStrictEqual(first);
+    await proven(b);
+    expect(b.exec.calls.some((call) => call.args[0] === 'install')).toBe(true);
+  });
+
+  it('[PTR-02] a base commit that cannot be read gives no tree (invalid)', async () => {
+    const b = bed();
+    const gone = await run(planTreeOf(b.context, b.order, 'e'.repeat(40)));
+    expect(valueOf(gone)).toMatchObject({ kind: 'failed' });
   });
 });

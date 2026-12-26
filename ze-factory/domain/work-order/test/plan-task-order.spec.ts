@@ -3,7 +3,12 @@ import { PLAN_TASKS, WORK_STATE_NAMES } from '@better-effect/zf-model';
 import { sampleOrder, sampleResult } from '@better-effect/zf-testkit';
 import { planTasksOf } from '../src/order-build.ts';
 import { workOrderProblems } from '../src/order-schema.ts';
-import { planRepairLines, planTaskLines } from '../src/plan-task-text.ts';
+import {
+  PLAN_TASK_BODY,
+  planRepairLines,
+  planTaskLines,
+  PROOF_HELP,
+} from '../src/plan-task-text.ts';
 import { checkResult } from '../src/result.ts';
 import type { ResultContext } from '../src/result.ts';
 import { resultProblems } from '../src/result-schema.ts';
@@ -92,5 +97,14 @@ describe('unit tests generated from this BDD description: Given a plan order wit
       'The micro task `files` is not done: its check `plan-files` failed. This is repair 1 of 2.',
     );
     expect(lines.slice(1, 3)).toStrictEqual(['- one', '- two']);
+    expect(lines[3]).toContain('Repair `bodies/plan.md`.');
+  });
+
+  it('[PTO-07] a repair of the proof asks for a new patch and not for an edit of the plan alone (valid)', () => {
+    const failed = { check: 'lint', findings: ['x'], repair: 1, limit: 2, help: PROOF_HELP };
+    const text = planRepairLines({ task: 'proof', written: [] }, failed).join('\n');
+    expect(text).toContain('Send a new `run-tests` request with the repaired `patch`');
+    expect(text).not.toContain('Repair `bodies/plan.md`.');
+    expect(PLAN_TASK_BODY).toBe('bodies/plan.md');
   });
 });

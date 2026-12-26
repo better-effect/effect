@@ -221,7 +221,8 @@
   },
   "planTasks": {
     "enabled": false,
-    "repairs": 2
+    "repairs": 2,
+    "proofMinutes": 10
   },
   "requestExecutor": {
     "kind": "local",

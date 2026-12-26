@@ -3,6 +3,8 @@ import { PLAN_TASKS } from '@better-effect/zf-model';
 
 export const PLAN_TASK_BODY = 'bodies/plan.md';
 export const EMPTY_SECTIONS_TITLE = 'Sections that the file list proves empty';
+export const EMPTY_SECTIONS_END = 'This is the end of the lines that the agent-director wrote.';
+export const PROOF_HELP = `The gates run on the last patch of this run that applied and ran, so an edit of \`${PLAN_TASK_BODY}\` alone does not clear this. Send a new \`run-tests\` request with the repaired \`patch\`, or a \`run-target\` request when no spec covers it, and leave \`task\` out of that result. Then bring \`${PLAN_TASK_BODY}\` in line with the patch.`;
 
 const TASK_LINES: Readonly<Record<PlanTask, readonly string[]>> = Object.freeze({
   facts: Object.freeze([
@@ -31,7 +33,7 @@ const TASK_LINES: Readonly<Record<PlanTask, readonly string[]>> = Object.freeze(
   proof: Object.freeze([
     'Prove the plan. Send a `run-tests` request with a `patch` that holds the throwaway spec and the edits that the proof needs. For that result leave `task` out.',
     `Then add the output to \`${PLAN_TASK_BODY}\` and end the task. The agent-director runs the lint, vocabulary, docs and API report gates on the last patch that ran.`,
-    'A plan that lists only documents, data and configs needs no patch.',
+    'Only a plan whose every file is a `.md`, `.txt` or `.csv` file outside `docs/`, `packages/` and `website/` needs no patch. When no spec covers the change, send the patch with a `run-target` request.',
   ]),
   base: Object.freeze([
     `Hand the plan off, as \`hand-off-a-plan.md\` says: \`edit-issue-body\` with \`${PLAN_TASK_BODY}\`, the \`plan-ready\` comment, then the swap with the row \`plan-handoff\`. Leave \`task\` out.`,
@@ -71,7 +73,7 @@ function tableLines({ task, written }: TaskAsk): readonly string[] {
     ...(written.length === 0
       ? []
       : [
-          `The agent-director wrote these from the file list, under the heading "${EMPTY_SECTIONS_TITLE}": ${written.join(', ')}. Do not write them, and leave that section as it is.`,
+          `The agent-director wrote these from the file list, under the heading "${EMPTY_SECTIONS_TITLE}": ${written.join(', ')}. Do not write them, and leave those lines as they are. Write your own text above that heading or after its last line.`,
         ]),
   ];
 }
@@ -96,12 +98,13 @@ export function planRepairLines(
     readonly findings: readonly string[];
     readonly repair: number;
     readonly limit: number;
+    readonly help?: string | undefined;
   },
 ): readonly string[] {
   return [
     `The micro task \`${ask.task}\` is not done: its check \`${failed.check}\` failed. This is repair ${String(failed.repair)} of ${String(failed.limit)}.`,
     ...failed.findings.map((finding) => `- ${finding}`),
-    `Repair \`${PLAN_TASK_BODY}\`. Then write the result of the same task again.`,
+    `${failed.help ?? `Repair \`${PLAN_TASK_BODY}\`.`} Then write the result of the same task again.`,
     endLine(ask.task),
   ];
 }

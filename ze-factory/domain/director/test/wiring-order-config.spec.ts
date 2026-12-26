@@ -51,7 +51,10 @@ describe('order config of the wiring: unit tests generated from this BDD descrip
     const { plan } = testDeps();
     const got = (enabled: boolean): object =>
       orderConfigOf({
-        plan: { ...plan, config: { ...plan.config, planTasks: { enabled, repairs: 3 } } },
+        plan: {
+          ...plan,
+          config: { ...plan.config, planTasks: { enabled, repairs: 3, proofMinutes: 10 } },
+        },
       });
     expect(got(true)).toHaveProperty('planTasks', { repairs: 3 });
     expect(got(false)).not.toHaveProperty('planTasks');

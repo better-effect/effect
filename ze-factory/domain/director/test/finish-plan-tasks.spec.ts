@@ -27,6 +27,7 @@ const PLAN = 'bodies/plan.md';
 const READY = 'PLAN READY round=1 planner=claude model=claude-sonnet-5-5';
 const CODE_BODY = '# plan\n\n## How\n\n### packages/a/src/a.ts\n\n- What: change `a`.\n';
 const DOCS_BODY = '# plan\n\n## How\n\n### docs/a.md\n\n- What: one sentence.\n';
+const NOTES_BODY = DOCS_BODY.replace('docs/a.md', 'notes/a.md');
 const SHAPE_PASS = 'plan-shape: the plan is complete (1 file block, 1 criterion).';
 const MAIN = 'c'.repeat(40);
 const PASSED: ProofVerdict = { kind: 'passed', gates: ['lint'] };
@@ -174,6 +175,7 @@ describe('unit tests generated from this BDD description: Given a plan run whose
       'gate-failed: plan-tasks: task facts, check plan-shape',
     );
     expect(session.bench.followUps).toHaveLength(2);
+    expect(await session.body()).toBe(CODE_BODY);
     expect(planLine(session.bench)).toMatch(/^plan-tasks: facts:\d+\/2$/u);
   });
 
@@ -197,6 +199,9 @@ describe('unit tests generated from this BDD description: Given a plan run whose
     await session.end('files');
     expect(session.last()).toContain('its check `plan-importers` failed');
     expect(session.last()).toContain('packages/b/src/b.ts');
+    const { args = [] } =
+      session.bench.exec.calls.findLast((call) => call.args.includes(READERS)) ?? {};
+    expect(args.slice(-2)).toStrictEqual(['--root', `${SAMPLE_RUN_DIR}/tree-${SAMPLE_SHA}`]);
   });
 
   it('[PTK-06] the tests task runs plan-shape with the tests requirement (valid)', async () => {
@@ -220,10 +225,12 @@ describe('unit tests generated from this BDD description: Given a plan run whose
     await session.end('proof');
     expect(session.last()).toContain('its check `lint` failed');
     expect(session.last()).toContain('Log: `logs/proof-lint.log`');
+    expect(session.last()).toContain('Send a new `run-tests` request with the repaired `patch`');
+    expect(session.last()).not.toContain('Repair `bodies/plan.md`.');
     await session.end('proof');
     expect(session.last()).toContain('its check `proof-patch` failed');
     const docs = await sessionOf({ proofs: [{ kind: 'no-patch' }] });
-    await upTo(docs, 'base', DOCS_BODY);
+    await upTo(docs, 'base', NOTES_BODY);
     expect(docs.last()).toContain('Do the micro task 6 of 6 now: `base`.');
   });
 
@@ -334,5 +341,29 @@ describe('unit tests generated from this BDD description: Given a plan run whose
       effects: HANDOFF.slice(1),
     });
     expect(session.last()).toContain('The hand-off has no effect `edit-issue-body`');
+  });
+
+  it('[PTK-17] text that the session appends after the section of the director reaches the checks and the issue (valid)', async () => {
+    const session = await sessionOf({ proofs: [{ kind: 'no-patch' }] });
+    await upTo(session, 'tests', NOTES_BODY);
+    const line = 'criterion 1: no test, a document only.';
+    const design = '- Base: the class RunTree.';
+    await session.end('tests', `${await session.body()}\n${line}\n${design}\n`);
+    await session.end('proof');
+    await session.end('base');
+    const issue = session.bench.tracker.issueOf(SAMPLE_ISSUE)?.body ?? '';
+    expect(issue).toContain(line);
+    expect(issue).toContain(design);
+    const copy = await run(
+      session.bench.files.runs.readSafe(SAMPLE_RUN_DIR, 'logs/plan-task-4.md', 65_536),
+    );
+    expect(copy.kind === 'ok' && copy.value.kind === 'text' ? copy.value.text : '').toContain(line);
+  });
+
+  it('[PTK-18] a plan of a shell script with no patch is refused at the proof (invalid)', async () => {
+    const session = await sessionOf({ proofs: [{ kind: 'no-patch' }] });
+    await upTo(session, 'proof', CODE_BODY.replace('packages/a/src/a.ts', 'scripts/x.sh'));
+    await session.end('proof');
+    expect(session.last()).toContain('its check `proof-patch` failed');
   });
 });

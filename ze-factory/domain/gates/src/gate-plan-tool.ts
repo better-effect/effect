@@ -24,7 +24,7 @@ const SHAPE_COMMAND: Command = Object.freeze([
   BLOCK_GUIDE,
 ]);
 const PLAN_TOOL_COMMANDS: Readonly<Record<PlanToolName, Command>> = Object.freeze({
-  'plan-shape': Object.freeze([...SHAPE_COMMAND, '--file']),
+  'plan-shape': Object.freeze([...SHAPE_COMMAND, '--require', 'form', '--file']),
   'plan-files': Object.freeze([...SHAPE_COMMAND, '--require', 'files', '--file']),
   'plan-tests': Object.freeze([...SHAPE_COMMAND, '--require', 'tests', '--file']),
   'plan-importers': Object.freeze([
@@ -33,8 +33,6 @@ const PLAN_TOOL_COMMANDS: Readonly<Record<PlanToolName, Command>> = Object.freez
     `${TOOLS}/plan-readers/src/main.ts`,
     '--guide',
     PLAN_GUIDE,
-    '--root',
-    '{mainClone}',
     '--report',
     'importers',
     '--plan',
@@ -67,14 +65,15 @@ function findingsOf(ran: Ran): Step | undefined {
 export function planToolGate(
   d: GateDeps,
   i: PlanBaseInput,
-  tool: { readonly name: PlanToolName; readonly copy: string },
+  tool: { readonly name: PlanToolName; readonly copy: string; readonly root?: string },
 ): Op<Step> {
   return op('gate-plan-tool')(async (ctx) => {
     const place = { mainClone: i.mainClone, worktree: i.mainClone };
     const made = await ctx.use(mainCloneCommandOf(PLAN_TOOL_COMMANDS[tool.name], place, d.exists));
     if (made.kind === 'missing') return missingToolFault('plan-tasks', made.path);
+    const root = tool.root === undefined ? [] : ['--root', tool.root];
     const ran = await ctx.use(
-      runOf(mainSiteOf(d, i), tool.name, [...made.command, tool.copy], {
+      runOf(mainSiteOf(d, i), tool.name, [...made.command, tool.copy, ...root], {
         heavy: false,
         cwd: i.mainClone,
       }),

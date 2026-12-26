@@ -22,13 +22,13 @@ import { checkFiles, checkTests, withoutRedBlock } from './planned-tests.ts';
 
 export const LINE_PREFIX = 'plan-shape:';
 export const USAGE =
-  'usage: plan-shape --guide <path> --block-guide <path> (--file <path> | --issue <n>) [--repo <owner/name>] [--require files|tests]';
+  'usage: plan-shape --guide <path> --block-guide <path> (--file <path> | --issue <n>) [--repo <owner/name>] [--require form|files|tests]';
 
 const MAX_ARGS = 64;
 const QUOTE_LENGTH = 80;
 const BLOCK_GUIDE_OPTION = '--block-guide';
 const REQUIRE_OPTION = '--require';
-const REQUIREMENTS: readonly Requirement[] = Object.freeze(['files', 'tests'] as const);
+const REQUIREMENTS: readonly Requirement[] = Object.freeze(['form', 'files', 'tests'] as const);
 const NO_BASE: PlanProblem = Object.freeze({
   line: 0,
   guide: 'plan',
@@ -46,7 +46,7 @@ const HINTS: readonly (readonly [string, string])[] = Object.freeze([
   Object.freeze(['How', 'numbered steps and the command that checks the file.'] as const),
 ]);
 
-export type Requirement = 'files' | 'tests';
+export type Requirement = 'form' | 'files' | 'tests';
 
 interface Request {
   readonly options: Options;
@@ -105,6 +105,7 @@ function placeholderProblems(lines: readonly PlanLine[]): readonly PlanProblem[]
 function requiredProblems(text: string, require: Requirement | undefined): readonly PlanProblem[] {
   switch (require) {
     case undefined:
+    case 'form':
       return [];
     case 'files':
       return checkFiles(text, LINE_PREFIX);
@@ -116,7 +117,7 @@ function requiredProblems(text: string, require: Requirement | undefined): reado
 }
 
 export function checkPlan(text: string, require?: Requirement): readonly PlanProblem[] {
-  const lines = outsideFences(withoutRedBlock(text));
+  const lines = outsideFences(require === undefined ? text : withoutRedBlock(text));
   const problems = [
     ...blockProblems(lines),
     ...criterionProblems(lines),

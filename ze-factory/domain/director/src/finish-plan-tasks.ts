@@ -80,7 +80,7 @@ function noted(open: Open, event: string, detail: Readonly<Record<string, unknow
 
 function refusedStep(open: Open, refused: Refusal, body: string): Op<Step, StateError> {
   return op<{ errors: StateError }>('plan-task-refused')(async (ctx) => {
-    const { check, base } = refused;
+    const { check, base, help } = refused;
     const { task, repairs } = open.record;
     const more = refused.findings.length - MAX_FINDINGS;
     const findings = [
@@ -103,7 +103,7 @@ function refusedStep(open: Open, refused: Refusal, body: string): Op<Step, State
     const ask: TaskAsk = { task, written: withEmptySections(body).written };
     const repair = repairs + 1;
     const lines = [
-      ...planRepairLines(ask, { check, findings, repair, limit: open.limit }),
+      ...planRepairLines(ask, { check, findings, repair, limit: open.limit, help }),
       ...(check === 'order' ? ['', ...planTaskLines(ask)] : []),
     ];
     const record = { ...open.record, repairs: repair, ...(base === undefined ? {} : { base }) };

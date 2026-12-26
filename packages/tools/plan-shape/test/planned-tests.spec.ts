@@ -24,7 +24,7 @@ function planWith(parts: readonly string[], criteria = 3): string {
   );
 }
 
-function headlines(text: string, require?: 'files' | 'tests'): readonly string[] {
+function headlines(text: string, require?: 'form' | 'files' | 'tests'): readonly string[] {
   return checkPlan(text, require).map((problem) => problem.message[0] ?? '');
 }
 
@@ -35,7 +35,7 @@ describe('unit tests generated from this BDD description: Given a plan with acce
       'plan-shape: the criterion 2 has no planned test.',
       'plan-shape: the criterion 3 has no planned test.',
     ]);
-    expect(headlines(text)).toStrictEqual([]);
+    expect(headlines(text, 'form')).toStrictEqual([]);
   });
 
   it('[PSH-19] a list, a range, a section on tests and a line with a reason each plan a test (valid)', () => {
@@ -83,9 +83,14 @@ describe('unit tests generated from this BDD description: Given a plan with acce
     ]);
   });
 
-  it('[PSH-24] the red-files comment is no template placeholder, another comment is one (valid)', () => {
-    expect(headlines(planWith([validBlock(), RED_BLOCK]))).toStrictEqual([]);
-    expect(headlines(planWith([validBlock(), RED_BLOCK, '<!-- fill this -->']))).toHaveLength(1);
+  it('[PSH-24] with --require the red-files comment is no template placeholder, another comment is one (valid)', () => {
+    expect(headlines(planWith([validBlock(), RED_BLOCK]), 'form')).toStrictEqual([]);
+    const filled = planWith([validBlock(), RED_BLOCK, '<!-- fill this -->']);
+    expect(headlines(filled, 'form')).toHaveLength(1);
+  });
+
+  it('[PSH-26] with no --require the red-files comment is a placeholder as before (invalid)', () => {
+    expect(headlines(planWith([validBlock(), RED_BLOCK]))).toHaveLength(1);
   });
 
   it('[PSH-25] --require selects the checks, and an unknown value is a usage error (invalid)', async () => {

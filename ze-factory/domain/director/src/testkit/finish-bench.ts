@@ -321,6 +321,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
             seed.tools?.includes(file) === true,
         ),
       ),
+    planTree: (_slot, sha) => valueOp({ kind: 'tree', path: `${SAMPLE_RUN_DIR}/tree-${sha}` }),
     proofGates: () => valueOp(proofs.shift() ?? { kind: 'no-patch' }),
     gating,
     running,

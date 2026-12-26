@@ -20,7 +20,13 @@ async function check(
   s: Setup,
 ): Promise<{ readonly step: GateStep; readonly args: readonly string[] }> {
   const made = setup(s);
-  const out = await run(planToolGate(made.deps, made.input, { name, copy: COPY }));
+  const out = await run(
+    planToolGate(made.deps, made.input, {
+      name,
+      copy: COPY,
+      ...(name === 'plan-importers' ? { root: '/tree' } : {}),
+    }),
+  );
   return {
     step: out.kind === 'ok' ? out.value : { kind: 'failed', cause: `planToolGate ${out.kind}` },
     args: made.exec.calls.at(-1)?.args ?? [],
@@ -36,7 +42,14 @@ describe('unit tests generated from this BDD description: Given a copy of a plan
     const every = 'plan-readers: the plan lists every importer of a changed name.';
     const readers = await check('plan-importers', { rules: [rule(READERS, 0, every)] });
     expect(readers.step).toStrictEqual({ kind: 'ok' });
-    expect(readers.args.slice(-4)).toStrictEqual(['--report', 'importers', '--plan', COPY]);
+    expect(readers.args.slice(-6)).toStrictEqual([
+      '--report',
+      'importers',
+      '--plan',
+      COPY,
+      '--root',
+      '/tree',
+    ]);
   });
 
   it('[GPT-02] each problem of the tool is one finding with its fix and with no guide line (invalid)', async () => {

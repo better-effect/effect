@@ -1,3 +1,4 @@
+import { map, recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
@@ -6,10 +7,9 @@ import {
   RED_REPOSITORY_COMMAND,
   VOCABULARY_COMMAND,
 } from '@better-effect/zf-gates';
-import type { Command, GateFinding, StateError } from '@better-effect/zf-model';
-import { ranOf } from '@better-effect/zf-ports';
+import type { Command, ExecError, GateFinding, StateError } from '@better-effect/zf-model';
+import type { ExecOutput } from '@better-effect/zf-ports';
 import { lastLines } from './inputs.ts';
-import { MEASURE_LIMIT_MS } from './measure-kit.ts';
 import { lastProofOf } from './plan-proof.ts';
 import type { Patched } from './plan-proof.ts';
 import { requestStepsOf } from './prepare-steps.ts';
@@ -47,6 +47,42 @@ type GateRun =
 interface Place {
   readonly tree: string;
   readonly runDir: string;
+  readonly minutes: number;
+}
+
+type Ran =
+  | { readonly kind: 'ran'; readonly output: ExecOutput }
+  | { readonly kind: 'late' }
+  | { readonly kind: 'fault'; readonly why: string };
+
+const MINUTE_MS = 60_000;
+
+function gateRan(
+  context: RequestContext,
+  { tree, minutes }: Place,
+  [program = '', ...args]: Command,
+): Op<Ran> {
+  const ran = context.exec({
+    command: program,
+    args,
+    cwd: tree,
+    env: targetEnv(context, tree, true),
+    timeout: minutes * MINUTE_MS,
+    abort: context.signal,
+    heavy: true,
+  });
+  return recover(
+    map(ran, (output): Ran => ({ kind: 'ran', output })),
+    {
+      ExecError: ({ reason, message }: ExecError): Ran =>
+        reason === 'timeout' ? { kind: 'late' } : { kind: 'fault', why: message },
+    },
+  );
+}
+
+function lateFinding(line: string, minutes: number): GateFinding {
+  const what = `\`${line}\` ran longer than ${String(minutes)} minutes on the proof patch and was stopped. When the patch is not the cause, end the task again: the gate then runs again.`;
+  return { what, logs: [], exit: undefined };
 }
 
 function proofGate(
@@ -55,21 +91,11 @@ function proofGate(
   [name, command]: readonly [string, Command],
 ): Op<GateRun, StateError> {
   return op<{ errors: StateError }>('proof-gate')(async (ctx) => {
-    const [program = '', ...args] = command;
-    const ran = await ctx.use(
-      ranOf(
-        context.exec({
-          command: program,
-          args,
-          cwd: place.tree,
-          env: targetEnv(context, place.tree, true),
-          timeout: context.measureMs ?? MEASURE_LIMIT_MS,
-          abort: context.signal,
-          heavy: true,
-        }),
-      ),
-    );
-    if (ran.kind === 'error') return { kind: 'fault', why: `${name}: ${ran.text}` };
+    const ran = await ctx.use(gateRan(context, place, command));
+    if (ran.kind === 'fault') return { kind: 'fault', why: `${name}: ${ran.why}` };
+    if (ran.kind === 'late') {
+      return { kind: 'refused', finding: lateFinding(command.join(' '), place.minutes) };
+    }
     if (ran.output.code === 0) return { kind: 'passed' };
     const output = `${ran.output.stdout}${ran.output.stderr}`;
     const log = `${LOGS_FOLDER}/proof-${name}.log`;
@@ -122,6 +148,7 @@ function treeAsk(context: RequestContext, proof: Patched) {
 export function runProofGates(
   context: RequestContext,
   run: RequestRun,
+  minutes: number,
 ): Op<ProofVerdict, StateError> {
   return op<{ errors: StateError }>('proof-gates')(async (ctx) => {
     const { runDir } = run.order;
@@ -138,7 +165,7 @@ export function runProofGates(
         findings: [{ what, logs: [], exit: undefined }],
       };
     }
-    const verdict = await ctx.use(gatesOn(context, { tree: tree.path, runDir }));
+    const verdict = await ctx.use(gatesOn(context, { tree: tree.path, runDir, minutes }));
     const patched = { kind: 'run-target', patch: proof.patch } as const;
     await ctx.use(unpatchedTree(context, { runDir, path: tree.path }, patched));
     return verdict;

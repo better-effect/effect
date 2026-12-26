@@ -25,8 +25,13 @@ export interface PlanTaskRecord {
 export interface PlanTasksConfig {
   readonly enabled: boolean;
   readonly repairs: number;
+  readonly proofMinutes: number;
 }
-export const DEFAULT_PLAN_TASKS: PlanTasksConfig = Object.freeze({ enabled: false, repairs: 2 });
+export const DEFAULT_PLAN_TASKS: PlanTasksConfig = Object.freeze({
+  enabled: false,
+  repairs: 2,
+  proofMinutes: 10,
+});
 
 const SECOND_MS = 1000;
 
