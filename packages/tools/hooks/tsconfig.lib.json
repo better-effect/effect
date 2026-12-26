@@ -9,6 +9,9 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
+      "path": "../changed-files/tsconfig.lib.json"
+    },
+    {
       "path": "../io/tsconfig.lib.json"
     },
     {

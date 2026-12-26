@@ -2,7 +2,7 @@ import type { SpawnSyncReturns } from 'node:child_process';
 import { mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { ENV_BASE, ENV_PR, ENV_QUEUE_REF } from '../../pr-size.ts';
+import { ENV_BASE, ENV_PR, ENV_QUEUE_REF } from '@better-effect/tools-changed-files/pr-identity';
 import { BASE_REF, spawnChangedLint } from './changed-lint.ts';
 import {
   commitAll,
