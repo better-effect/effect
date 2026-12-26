@@ -1002,12 +1002,11 @@ describe('git airlock, the staged copy and the trusted git folder: unit tests ge
   });
 
   it('[ADG-47] a gitdir pointer that is relative is resolved against the folder of the pointer file and not the working folder of the process, so adminDir still trusts such a worktree (valid)', async () => {
-    sh(main, 'config', 'worktree.useRelativePaths', 'true');
     const scratch = await stagedScratch('scratch-relative');
-    const pointer = readFileSync(
-      path.join(sh(scratch, 'rev-parse', '--absolute-git-dir'), 'gitdir'),
-      'utf8',
-    ).trim();
+    const admin = sh(scratch, 'rev-parse', '--absolute-git-dir');
+    const pointerFile = path.join(admin, 'gitdir');
+    writeFileSync(pointerFile, `${path.relative(admin, path.join(scratch, '.git'))}\n`);
+    const pointer = readFileSync(pointerFile, 'utf8').trim();
     expect(path.isAbsolute(pointer)).toBe(false);
     expect(valueOf(await git.adminDir(scratch)({}))).toBe(
       sh(scratch, 'rev-parse', '--absolute-git-dir'),
