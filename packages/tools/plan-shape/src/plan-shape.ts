@@ -35,12 +35,12 @@ const NO_BASE: PlanProblem = Object.freeze({
   ]),
 });
 const HINTS: readonly (readonly [string, string])[] = Object.freeze([
-  ['Who', 'RED or GREEN, and the reviewer.'],
-  ['What', 'the exports, test cases or edits, with names and signatures.'],
-  ['Where', 'the package, the build project and the allowed imports.'],
-  ['When', 'RED commit, before RED READY.'],
-  ['Why', 'the acceptance criterion or decision that needs this file.'],
-  ['How', 'numbered steps and the command that checks the file.'],
+  Object.freeze(['Who', 'RED or GREEN, and the reviewer.'] as const),
+  Object.freeze(['What', 'the exports, test cases or edits, with names and signatures.'] as const),
+  Object.freeze(['Where', 'the package, the build project and the allowed imports.'] as const),
+  Object.freeze(['When', 'RED commit, before RED READY.'] as const),
+  Object.freeze(['Why', 'the acceptance criterion or decision that needs this file.'] as const),
+  Object.freeze(['How', 'numbered steps and the command that checks the file.'] as const),
 ]);
 
 interface Request {

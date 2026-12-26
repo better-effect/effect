@@ -54,9 +54,9 @@ const LIST_ITEM: Readonly<RegExp> = Object.freeze(/^(?:[-*+]|\d+\.) (.*)$/);
 const HEADING: Readonly<RegExp> = Object.freeze(/^#{1,6}\s/);
 const COLUMN_ZERO: Readonly<RegExp> = Object.freeze(/^\S/);
 const CRITERION_WORDS: readonly (readonly [string, Readonly<RegExp>])[] = Object.freeze([
-  ['Given', Object.freeze(/\bgiven\b/i)],
-  ['When', Object.freeze(/\bwhen\b/i)],
-  ['Then', Object.freeze(/\bthen\b/i)],
+  Object.freeze(['Given', Object.freeze(/\bgiven\b/i)] as const),
+  Object.freeze(['When', Object.freeze(/\bwhen\b/i)] as const),
+  Object.freeze(['Then', Object.freeze(/\bthen\b/i)] as const),
 ]);
 const CODE_SPAN: Readonly<RegExp> = Object.freeze(/`[^`]*`/);
 const PLACEHOLDER: Readonly<RegExp> = Object.freeze(/<!--|PC-xx|EA-xx|T-xxxx|#…|(?:^|\s)…(?:\s|$)/);
