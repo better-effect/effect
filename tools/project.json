@@ -100,7 +100,6 @@
         "{projectRoot}/scripts/lint-api/**/*",
         "{projectRoot}/scripts/llms.ts",
         "{projectRoot}/scripts/vocabulary*",
-        "{projectRoot}/scripts/touched-gate.ts",
         "{projectRoot}/scripts/test/lint-api*",
         "{projectRoot}/scripts/test/llms*",
         "{projectRoot}/scripts/test/support/lint-api*.ts"
@@ -174,8 +173,6 @@
         "toolsShared",
         "toolsRepoConfig",
         "{projectRoot}/scripts/pr-size*.ts",
-        "{projectRoot}/scripts/changed-lint-files.ts",
-        "{projectRoot}/scripts/touched-gate.ts",
         "{projectRoot}/scripts/vocabulary.json",
         "{projectRoot}/scripts/test/pr-size*",
         "{projectRoot}/scripts/test/push-checks-red*",
@@ -203,7 +200,6 @@
         "toolsShared",
         "toolsRepo",
         "{projectRoot}/scripts/vocabulary*",
-        "{projectRoot}/scripts/touched-gate.ts",
         "{projectRoot}/scripts/test/vocabulary-*",
         "{projectRoot}/scripts/test/support/vocabulary-check.ts"
       ],
@@ -333,7 +329,6 @@
         "toolsShared",
         "toolsRepo",
         "{projectRoot}/scripts/docs-samples.ts",
-        "{projectRoot}/scripts/touched-gate.ts",
         "{projectRoot}/scripts/render-migration-guide.ts",
         "{projectRoot}/scripts/render-guide-input.ts",
         "{projectRoot}/scripts/migration-guide-error.ts",
