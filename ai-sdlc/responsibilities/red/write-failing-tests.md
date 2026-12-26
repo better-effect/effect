@@ -19,7 +19,7 @@
 
 <do>
 
-- Work in the worktree of your work order. Change only the files that the RED section of the plan and the red-files block of its PLAN READY comment list. A new file that they put under `tools/scripts/` is a plan gap: the gate `closed-folders` refuses it.
+- Work in the worktree of your work order. Change only the files that the RED section of the plan and the red-files block of its PLAN READY comment list. A new file that they put in a closed folder (`ai-sdlc/repository/knowledge/scope.md` names the list) is a plan gap: the gate `closed-folders` refuses it.
 - Write one case for each behaviour of the acceptance criteria, and for each rule, limit, message and table row that the plan states. When a criterion says "each" or "either", each form has its own case or row. The title is in plain words, in our own words.
 - Cover the valid, the invalid and the exceptional paths, with the empty input, a limit at its value and one past it.
 - For each case, name one wrong implementation that must fail it: it does nothing, returns an empty or constant value, handles only the first element, ignores an option, swaps two values, or does a step too late. When it passes the case, change the case.

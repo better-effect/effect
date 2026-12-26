@@ -5,7 +5,7 @@
 - The setup level changes with the choice of tools: `ai-sdlc/setup/`, one file for each tool, with the command of each action.
 - The repository level is everything that one repository writes for itself, in `ai-sdlc/repository/`:
   - `knowledge/`: its rules, one file for each topic.
-  - `config/`: its values: the repository, the models and the slots.
+  - `config/`: its values: the repository, the folders of its product, the models and the slots.
   - `setup/`: the actions of its own tools.
   - `responsibilities/`: its own steps of the work.
   - `steps/`: one task for each stage. It lists the responsibilities of the repository for that stage.
