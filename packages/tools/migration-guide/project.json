@@ -6,6 +6,14 @@
   "tags": ["scope:tooling"],
   "implicitDependencies": ["!tools"],
   "targets": {
+    "run": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["^build"],
+      "cache": false,
+      "options": {
+        "command": "node packages/tools/migration-guide/src/main.ts --mapping packages/lint/src/mapping.ts --catalogue packages/lint/src/catalogue.ts --deviations docs/architecture/arc42/effect-deviations.md --guide docs/migration/effect-to-better-effect.md --llms docs/agent-guide/llms-migration.txt --write"
+      }
+    },
     "test": {
       "executor": "nx:run-commands",
       "inputs": [

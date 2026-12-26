@@ -1,7 +1,18 @@
-import type { Result } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { causeOf, ok, op, panic, run } from '@better-effect/core';
+import type { Err, Op, Result } from '@better-effect/core';
 import type { MigrationGuideError } from './migration-guide-error.ts';
-import type { GuideInput } from './render-guide-input.ts';
+import { USAGE, parseGuideOptions } from './guide-options.ts';
+import type { GuideOptions, GuidePaths } from './guide-options.ts';
+import { failure, loadInput } from './render-guide-input.ts';
+import type {
+  GuideCatalogueRow,
+  GuideDeviation,
+  GuideInput,
+  GuideMappingEntry,
+} from './render-guide-input.ts';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 
 export { parseDeviations } from './render-guide-input.ts';
 export type {
@@ -36,19 +47,337 @@ export const GENERATED_BLOCKS: readonly string[] = Object.freeze([
   'retired',
 ]);
 export const RETIRED_NAMES: readonly string[] = Object.freeze(['runOrThrow', 'fromPromise']);
+export const MIGRATE_PRESET = 'migrate-from-effect';
+const EXIT_OK = 0;
+const EXIT_FAILED = 1;
+const EXIT_USAGE = 2;
 
-export const renderGuide: (input: GuideInput) => Result<GuideOutput, MigrationGuideError> =
-  notImplemented;
+const exitRow = (code: number, meaning: string): readonly [number, string] =>
+  Object.freeze<readonly [number, string]>([code, meaning]);
 
-export const slugify: (heading: string) => string = notImplemented;
+export const EXIT_CODES: readonly (readonly [number, string])[] = Object.freeze([
+  exitRow(0, 'success: migrated, check clean, tests equal'),
+  exitRow(1, 'check findings: Effect is still present'),
+  exitRow(2, 'usage or configuration error'),
+  exitRow(3, 'type errors remain after the repair loop'),
+  exitRow(4, 'tests differ before and after, or an assertion changed'),
+  exitRow(6, 'not reproducible: dirty tree, no lockfile, or Node does not satisfy engines'),
+  exitRow(7, 'internal error of the tool'),
+]);
 
-export const checkDrift: (
+function cell(text: string): string {
+  return text
+    .replaceAll('\\', '\\\\')
+    .replaceAll('|', '\\|')
+    .replaceAll(/\s*\n\s*/g, ' ')
+    .trim();
+}
+
+function table(header: readonly string[], rows: readonly (readonly string[])[]): string {
+  const lines = [
+    `| ${header.join(' | ')} |`,
+    `|${header.map(() => '---').join('|')}|`,
+    ...rows.map((row) => `| ${row.map(cell).join(' | ')} |`),
+  ];
+  return lines.join('\n');
+}
+
+function byText(a: string, b: string): number {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+}
+
+function byMappingEntry(a: GuideMappingEntry, b: GuideMappingEntry): number {
+  const byModule = byText(a.module, b.module);
+  if (byModule !== 0) return byModule;
+  const byMember = byText(a.member, b.member);
+  return byMember === 0 ? byText(a.key, b.key) : byMember;
+}
+
+function migrationRules(catalogue: readonly GuideCatalogueRow[]): readonly GuideCatalogueRow[] {
+  return catalogue
+    .filter((row) => row.status === 'built' && row.presets.includes(MIGRATE_PRESET))
+    .toSorted((a, b) => byText(a.id, b.id));
+}
+
+function joinMessages(
+  row: GuideCatalogueRow,
+  pick: (message: { readonly what: string; readonly fix: string }) => string,
+): string {
+  return Object.values(row.messages).map(pick).join('<br>');
+}
+
+function referencedDeviations(
+  mapping: readonly GuideMappingEntry[],
+  known: ReadonlyMap<string, GuideDeviation>,
+): Result<ReadonlySet<string>, MigrationGuideError> {
+  const referenced = new Set<string>();
+  for (const entry of mapping) {
+    for (const id of entry.deviations) {
+      if (!known.has(id)) {
+        return failure(`mapping entry ${entry.key} references unknown deviation ${id}`);
+      }
+      referenced.add(id);
+    }
+  }
+  return ok(referenced);
+}
+
+function withOpName(text: string): string {
+  return text.replaceAll("('name')", "('loadUser')");
+}
+
+export function renderGuide(input: GuideInput): Result<GuideOutput, MigrationGuideError> {
+  const mapping = input.mapping.toSorted(byMappingEntry);
+  const known = new Map(input.deviations.map((deviation) => [deviation.id, deviation]));
+  const checked = referencedDeviations(mapping, known);
+  if (checked.kind !== 'ok') return checked;
+  const referenced = checked.value;
+  const rules = migrationRules(input.catalogue);
+  const naming = table(
+    ['Effect', 'better-effect', 'Outcome', 'Confidence', 'Group', 'Deviations'],
+    mapping.map((entry) => [
+      `\`${entry.key}\``,
+      entry.target,
+      entry.outcome,
+      entry.confidence,
+      entry.group,
+      entry.deviations.toSorted(byText).join(', '),
+    ]),
+  );
+  const ruleTable = table(
+    ['Rule', 'What', 'Fix', 'Severity', 'Presets'],
+    rules.map((row) => [
+      `\`${row.id}\``,
+      joinMessages(row, (m) => m.what),
+      joinMessages(row, (m) => m.fix),
+      row.severity,
+      row.presets.join(', '),
+    ]),
+  );
+  const deviations = table(
+    ['Deviation', 'Effect default', 'better-effect default', 'What the migration writes'],
+    [...referenced]
+      .toSorted(byText)
+      .flatMap((id) => {
+        const deviation = known.get(id);
+        return deviation === undefined ? [] : [deviation];
+      })
+      .map((d) => [d.id, d.effectDefault, d.ourDefault, d.migration]),
+  );
+  const retired = [
+    'These names no longer exist and have no replacement under the same name:',
+    '',
+    ...RETIRED_NAMES.map((name) => `- \`${name}\``),
+  ].join('\n');
+  const llms = [
+    '# Migrating from Effect',
+    '',
+    'Commands:',
+    '- `better-effect upgrade`: rewrites a project from Effect to better-effect.',
+    '- `better-effect check`: lists what is still left; `better-effect check --fix` applies the fixes it can.',
+    '',
+    'Exit codes:',
+    ...EXIT_CODES.map(([code, meaning]) => `${String(code)} ${meaning}`),
+    '',
+    `Rules of the ${MIGRATE_PRESET} preset:`,
+    ...rules.map((row) => `- ${row.id}`),
+    '',
+  ].join('\n');
+  return ok({
+    markdownBlocks: { naming, rules: ruleTable, deviations: withOpName(deviations), retired },
+    llms,
+  });
+}
+
+const missingMarkers = (name: string): Err<MigrationGuideError> =>
+  failure(`guide is missing the generated block markers for "${name}"`);
+
+function markerPattern(name: string): RegExp {
+  return new RegExp(`<!-- generated:${name} -->\\n([\\s\\S]*?)\\n?<!-- /generated:${name} -->`);
+}
+
+export function slugify(heading: string): string {
+  return heading
+    .trim()
+    .toLowerCase()
+    .replaceAll(/[^\p{L}\p{N}\p{M}_\- ]/gu, '')
+    .replaceAll(' ', '-');
+}
+
+function headingSlugs(markdown: string): Set<string> {
+  const seen = new Map<string, number>();
+  const slugs = new Set<string>();
+  let fenced = false;
+  for (const line of markdown.split('\n')) {
+    if (line.startsWith('```')) fenced = !fenced;
+    const match = fenced ? null : /^#{1,6}\s+(.+?)\s*#*\s*$/.exec(line);
+    const text = match?.[1];
+    if (text === undefined) continue;
+    const base = slugify(text.replaceAll(/[`*_]/g, (c) => (c === '_' ? '_' : '')));
+    const count = seen.get(base) ?? 0;
+    seen.set(base, count + 1);
+    slugs.add(count === 0 ? base : `${base}-${String(count)}`);
+  }
+  return slugs;
+}
+
+export function checkDrift(
   files: GuideFiles,
-) => Result<readonly DriftFinding[], MigrationGuideError> = notImplemented;
+): Result<readonly DriftFinding[], MigrationGuideError> {
+  const rendered = renderGuide(files.input);
+  if (rendered.kind !== 'ok') return rendered;
+  const fresh = rendered.value;
+  const findings: DriftFinding[] = [];
+  for (const name of GENERATED_BLOCKS) {
+    const match = markerPattern(name).exec(files.markdown);
+    if (match === null) return missingMarkers(name);
+    if ((match[1] ?? '').trim() !== (fresh.markdownBlocks[name] ?? '').trim()) {
+      findings.push({
+        file: 'markdown',
+        block: name,
+        kind: 'drift',
+        message: `generated block "${name}" differs from the render; run render-migration-guide --write`,
+      });
+    }
+  }
+  if (files.llms.trim() !== fresh.llms.trim()) {
+    findings.push({
+      file: 'llms',
+      block: 'llms',
+      kind: 'drift',
+      message: 'llms section differs from the render; run render-migration-guide --write',
+    });
+  }
+  const slugs = headingSlugs(files.markdown);
+  const anchors = new Set<string>([
+    ...files.input.mapping.map((entry) => entry.anchor),
+    ...migrationRules(files.input.catalogue).map((row) => `rule-${row.id}`),
+  ]);
+  for (const anchor of [...anchors].toSorted(byText)) {
+    if (!slugs.has(anchor)) {
+      findings.push({
+        file: 'markdown',
+        block: 'anchors',
+        kind: 'missing-anchor',
+        message: `no heading in the guide has the anchor "${anchor}"`,
+      });
+    }
+  }
+  findings.push(...staleRuleFixes(files.markdown, files.input.catalogue));
+  return ok(findings);
+}
 
-export const writeBlocks: (
+function normalizeFix(text: string): string {
+  const trimmed = text.trim().replace(/\.$/, '');
+  return trimmed.charAt(0).toLowerCase() + trimmed.slice(1);
+}
+
+function staleRuleFixes(
+  markdown: string,
+  catalogue: readonly GuideCatalogueRow[],
+): readonly DriftFinding[] {
+  const rows = new Map(catalogue.map((row) => [row.id, row]));
+  const findings: DriftFinding[] = [];
+  for (const match of markdown.matchAll(/^### rule-(\S+)\n+([^\n]*)/gm)) {
+    const id = match[1] ?? '';
+    const row = rows.get(id);
+    if (row === undefined) continue;
+    const fix = /\bFix: (.*)$/.exec(match[2] ?? '')?.[1];
+    const known = Object.values(row.messages).map((message) => normalizeFix(message.fix));
+    if (fix !== undefined && known.includes(normalizeFix(fix))) continue;
+    findings.push({
+      file: 'markdown',
+      block: `rule-${id}`,
+      kind: 'stale-fix',
+      message: `section "rule-${id}" has a fix text that is not a catalogue fix of ${id}; copy one from packages/lint/src/catalogue/rows.ts`,
+    });
+  }
+  return findings;
+}
+
+export function writeBlocks(
   markdown: string,
   blocks: Readonly<Record<string, string>>,
-) => Result<string, MigrationGuideError> = notImplemented;
+): Result<string, MigrationGuideError> {
+  let result = markdown;
+  for (const name of GENERATED_BLOCKS) {
+    const pattern = markerPattern(name);
+    if (!pattern.test(result)) return missingMarkers(name);
+    const body = blocks[name] ?? '';
+    result = result.replace(
+      pattern,
+      () => `<!-- generated:${name} -->\n${body}\n<!-- /generated:${name} -->`,
+    );
+  }
+  return ok(result);
+}
 
-export const runCli: (args: readonly string[]) => Promise<number> = notImplemented;
+function writeOutput(
+  root: string,
+  markdown: string,
+  out: GuideOutput,
+  paths: GuidePaths,
+): Result<number, MigrationGuideError> {
+  const written = writeBlocks(markdown, out.markdownBlocks);
+  if (written.kind !== 'ok') return written;
+  const llmsPath = path.resolve(root, paths.llms);
+  writeFileSync(path.resolve(root, paths.guide), written.value);
+  mkdirSync(path.dirname(llmsPath), { recursive: true });
+  writeFileSync(llmsPath, out.llms);
+  console.log(`render-migration-guide: wrote ${paths.guide} and ${paths.llms}`);
+  return ok(EXIT_OK);
+}
+
+function checkOutput(
+  root: string,
+  markdown: string,
+  input: GuideInput,
+  paths: GuidePaths,
+): Result<number, MigrationGuideError> {
+  const llmsPath = path.resolve(root, paths.llms);
+  const llms = existsSync(llmsPath) ? readFileSync(llmsPath, 'utf8') : '';
+  const findings = checkDrift({ markdown, llms, input });
+  if (findings.kind !== 'ok') return findings;
+  for (const finding of findings.value) {
+    console.error(`${finding.file}/${finding.block}: ${finding.message}`);
+  }
+  console.log(`render-migration-guide: ${String(findings.value.length)} findings`);
+  return ok(findings.value.length > 0 ? EXIT_FAILED : EXIT_OK);
+}
+
+async function execute({
+  paths,
+  write,
+}: GuideOptions): Promise<Result<number, MigrationGuideError>> {
+  const root = process.cwd();
+  const input = await loadInput(root, paths);
+  if (input.kind !== 'ok') return input;
+  const guidePath = path.resolve(root, paths.guide);
+  if (!existsSync(guidePath)) {
+    return failure(`${paths.guide} does not exist: the generated block markers are missing`);
+  }
+  const markdown = readFileSync(guidePath, 'utf8');
+  if (!write) return checkOutput(root, markdown, input.value, paths);
+  const out = renderGuide(input.value);
+  return out.kind === 'ok' ? writeOutput(root, markdown, out.value, paths) : out;
+}
+
+const program = (options: GuideOptions): Op<number, MigrationGuideError> =>
+  op<{ errors: MigrationGuideError }>('render-migration-guide')(async (ctx) => {
+    const result = await execute(options);
+    if (result.kind === 'ok') return result.value;
+    return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
+  });
+
+export async function runCli(args: readonly string[]): Promise<number> {
+  const options = parseGuideOptions(args);
+  if (options === undefined) {
+    console.error(USAGE);
+    return EXIT_USAGE;
+  }
+  const outcome = await run(program(options));
+  if (outcome.kind === 'ok') return outcome.value;
+  console.error(outcomeMessage(outcome));
+  return EXIT_FAILED;
+}

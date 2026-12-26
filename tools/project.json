@@ -496,7 +496,7 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node --conditions=@better-effect/source tools/scripts/render-migration-guide.ts --write"
+        "command": "nx run tools-migration-guide:run"
       }
     },
     "rules-page": {
