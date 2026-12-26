@@ -52,6 +52,8 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
         holdMaxMinutes: 20,
         vendorBaseMinutes: 10,
         vendorMaxMinutes: 100,
+        vendorAgentErrorSlots: 1,
+        vendorAgentErrorWindowMinutes: 25,
         slotParkBaseMinutes: 5,
         slotParkMaxHours: 3,
         jobParkBaseMinutes: 45,
@@ -147,6 +149,12 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     );
     expect(problemOf({ breakers: { environmentFailures: { count: -1 } } })).toBe(
       invalidText('breakers.environmentFailures.count'),
+    );
+    expect(problemOf({ breakers: { vendorAgentErrorSlots: 0 } })).toBe(
+      invalidText('breakers.vendorAgentErrorSlots'),
+    );
+    expect(problemOf({ breakers: { vendorAgentErrorWindowMinutes: 'x' } })).toBe(
+      invalidText('breakers.vendorAgentErrorWindowMinutes'),
     );
     expect(problemOf({ breakers: { environmentFailures: 3 } })).toBe(
       invalidText('breakers.environmentFailures'),

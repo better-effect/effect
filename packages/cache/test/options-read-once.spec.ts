@@ -1,5 +1,5 @@
 import { run } from '@better-effect/core';
-import { expectOk } from '@better-effect/test';
+import { assertOk } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
 import { memo } from '../src/index.ts';
 import { always, loader, succeed } from './support/ops.ts';
@@ -16,8 +16,8 @@ describe('cache/memo options are read once at the call (PC-019)', () => {
       next += 1;
       return next;
     });
-    expectOk(await run(memoized(7)));
-    expectOk(await run(memoized(7)));
+    assertOk(await run(memoized(7)));
+    assertOk(await run(memoized(7)));
     expect(source.loads).toStrictEqual([7]);
   });
 
@@ -27,7 +27,7 @@ describe('cache/memo options are read once at the call (PC-019)', () => {
     const memoized = memo(source.factory, options);
     Reflect.set(options, 'capacity', 100);
     for (const id of [1, 2, 1]) {
-      expectOk(await run(memoized(id)));
+      assertOk(await run(memoized(id)));
     }
     expect(source.loads).toStrictEqual([1, 2, 1]);
   });
