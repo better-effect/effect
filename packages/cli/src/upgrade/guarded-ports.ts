@@ -46,7 +46,7 @@ export function isInside(path: string, folder: string): boolean {
   return path === folder || path.startsWith(`${folder}${sep}`);
 }
 
-function nearestReal(path: string, containment: Containment): Op<string | undefined> {
+export function nearestReal(path: string, containment: Containment): Op<string | undefined> {
   return op('nearest-real')(async (ctx) => {
     const real = await attempt(async () => containment.realpath(path));
     if (real.kind === 'ok') return real.value;

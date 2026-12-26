@@ -1,7 +1,12 @@
-import { matchesGlob, resolve } from 'node:path';
-import { causeOf, NamedError, op, panic } from '@better-effect/core';
-import type { Op } from '@better-effect/core';
+import { matchesGlob, posix, resolve } from 'node:path';
+import { causeOf, cryptoIds, NamedError, op, panic, provide } from '@better-effect/core';
+import type { IdSource, Op } from '@better-effect/core';
 import type { ESLint, Linter } from 'eslint';
+import type { AirlockPlacement } from './airlock-clashes.ts';
+import { placeAirlocks, unmarkFiles, withNotes } from './airlock-placement.ts';
+import type { PlacementInput } from './airlock-placement.ts';
+import { markEntries, policyNotes, readAirlockPolicy } from './airlock-policy.ts';
+import type { AirlockPolicy } from './airlock-policy.ts';
 import { attempt } from './airlocks/attempt.ts';
 import { writeAtomic } from './atomic-write.ts';
 import {
@@ -21,11 +26,11 @@ import {
   usesEffect,
 } from './codemod-rules.ts';
 import type { CodemodWriteError, FileHintOptions, KeyChannel } from './codemod-rules.ts';
-import { idempotentCalls, retryCalls } from './idempotent-marks.ts';
+import { readMarks, textOrEmpty, tidyChanged } from './codemod-tidy.ts';
 import { loadMappingTable, loadMessageKeyWins, loadMessageKeys } from './mapping-table.ts';
+import { NO_RETRY_FILE } from './no-retry-helper.ts';
 import type { Ports } from './ports.ts';
-import { formatFiles, mergeImports } from './tidy.ts';
-import type { FormatOutcome, FormatterName } from './tidy.ts';
+import type { FormatterName } from './tidy.ts';
 import type { IdempotentMark, SiteDraft } from './types.ts';
 import { errorMessage } from '@better-effect/kernel/guards';
 
@@ -47,6 +52,7 @@ export interface CodemodResult {
   readonly residual: readonly SiteDraft[];
   readonly applied?: readonly SiteDraft[];
   readonly idempotentMarks?: readonly IdempotentMark[];
+  readonly airlockPlacement?: AirlockPlacement;
   readonly maxPassesReached: boolean;
   readonly errors: readonly CodemodWriteError[];
   readonly formatter?: FormatterName;
@@ -76,62 +82,6 @@ export async function loadDefaultPlugin(): Promise<ESLint.Plugin> {
     }),
   );
 }
-
-const tidyChanged = (
-  cwd: string,
-  files: readonly string[],
-  ports: Ports,
-  fail: (file: string, cause: unknown) => void,
-) =>
-  op('tidyChanged')(async (ctx): Promise<FormatOutcome> => {
-    const tidied: string[] = [];
-    for (const file of files) {
-      const merge = await attempt(async () => {
-        const current = await ports.fs.readText(resolve(cwd, file));
-        const merged = mergeImports(current);
-        if (merged !== current) await ctx.use(writeAtomic(ports, resolve(cwd, file), merged));
-      });
-      if (merge.kind === 'ok') tidied.push(file);
-      else fail(file, causeOf(merge));
-    }
-    return ctx.use(formatFiles(cwd, tidied, ports));
-  });
-
-const textOrEmpty = (path: string, ports: Ports) =>
-  op('textOrEmpty')(async (): Promise<string> => {
-    const read = await attempt(async () => ports.fs.readText(path));
-    return read.kind === 'ok' ? read.value : '';
-  });
-
-const readMarks = (
-  cwd: string,
-  before: ReadonlyMap<string, string>,
-  changed: ReadonlySet<string>,
-  ports: Ports,
-) =>
-  op('readMarks')(async (ctx): Promise<readonly IdempotentMark[]> => {
-    const marks: IdempotentMark[] = [];
-    for (const file of [...changed].toSorted()) {
-      const text = await ctx.use(textOrEmpty(resolve(cwd, file), ports));
-      const calls = idempotentCalls(text);
-      if (calls.length === 0) continue;
-      const after = retryCalls(text);
-      const olds = retryCalls(before.get(file) ?? '');
-      const paired = after.length === olds.length;
-      const wrapped = after.flatMap((retry, index) =>
-        retry.marked ? [olds[index]?.text ?? ''] : [],
-      );
-      for (const [index, call] of calls.entries()) {
-        marks.push({
-          file,
-          line: call.line,
-          op: call.op,
-          oldRetry: paired && wrapped.length === calls.length ? (wrapped[index] ?? '') : '',
-        });
-      }
-    }
-    return marks;
-  });
 
 interface CodemodRun {
   readonly cwd: string;
@@ -309,43 +259,80 @@ const fixPass = (run: CodemodRun, active: readonly string[]) =>
     },
   );
 
+type Fixpoint = Pick<CodemodResult, 'passes' | 'residual' | 'maxPassesReached'>;
+
 const fixToFixpoint = (run: CodemodRun, files: readonly string[], maxPasses: number) =>
-  op('fixToFixpoint')(
-    async (
-      ctx,
-    ): Promise<{
-      readonly passes: number;
-      readonly residual: readonly SiteDraft[];
-      readonly maxPassesReached: boolean;
-    }> => {
-      let active = [...files];
-      let passes = 0;
-      let maxPassesReached = false;
-      let residual: readonly SiteDraft[] = [];
-      let probed: ReadonlyMap<string, number> = new Map();
-      while (active.length > 0 && passes < maxPasses) {
-        passes += 1;
-        probed = await ctx.use(probeApplied(run, active, probed));
-        const pass = await ctx.use(fixPass(run, active));
-        residual = pass.residual;
-        if (pass.failed.size > 0) {
-          active = active.filter((file) => !pass.failed.has(file));
-          residual = residual.filter((draft) => !pass.failed.has(draft.file));
-        }
-        if (!pass.fixedAny) break;
-        if (passes === maxPasses) maxPassesReached = true;
+  op('fixToFixpoint')(async (ctx): Promise<Fixpoint> => {
+    let active = [...files];
+    let passes = 0;
+    let maxPassesReached = false;
+    let residual: readonly SiteDraft[] = [];
+    let probed: ReadonlyMap<string, number> = new Map();
+    while (active.length > 0 && passes < maxPasses) {
+      passes += 1;
+      probed = await ctx.use(probeApplied(run, active, probed));
+      const pass = await ctx.use(fixPass(run, active));
+      residual = pass.residual;
+      if (pass.failed.size > 0) {
+        active = active.filter((file) => !pass.failed.has(file));
+        residual = residual.filter((draft) => !pass.failed.has(draft.file));
       }
-      return { passes, residual, maxPassesReached };
-    },
+      if (!pass.fixedAny) break;
+      if (passes === maxPasses) maxPassesReached = true;
+    }
+    return { passes, residual, maxPassesReached };
+  });
+
+interface Placed extends Fixpoint {
+  readonly airlockPlacement: AirlockPlacement | undefined;
+}
+
+const fixAndPlace = (
+  run: CodemodRun,
+  active: readonly string[],
+  maxPasses: number,
+  policy: AirlockPolicy,
+) =>
+  op<{ deps: { ids: IdSource } }>('fixAndPlace')(async (ctx): Promise<Placed> => {
+    const { cwd, plugin, ports, rules, ruleOptions } = run;
+    const mark = `be-created-${ctx.deps.ids.randomUUID()}`;
+    const marks = markEntries(policy, { plugin, mark, ruleOptions, rules });
+    const marked: CodemodRun = { ...run, perFile: [...run.perFile, ...marks] };
+    const fixed = await attempt(async () => ctx.use(fixToFixpoint(marked, active, maxPasses)));
+    const input: PlacementInput = {
+      cwd,
+      mark,
+      files: [...run.changed].toSorted(),
+      borders: policy.borders,
+      fail: (file, cause) => {
+        failFile(run, file, cause);
+      },
+    };
+    if (fixed.kind !== 'ok') {
+      await ctx.use(unmarkFiles(input, ports));
+      return panic(causeOf(fixed));
+    }
+    const placement = await ctx.use(placeAirlocks(input, ports));
+    const applied = run.applied.filter((draft) => run.changed.has(draft.file));
+    const notes = policyNotes(policy, plugin, applied);
+    return { ...fixed.value, airlockPlacement: withNotes(placement, notes) };
+  });
+
+function errorsOf(run: CodemodRun): readonly CodemodWriteError[] {
+  const listed = run.files.flatMap((file) => run.errors.get(file) ?? []);
+  const helpers = [...run.errors.values()].filter(
+    ({ file }) => posix.basename(file) === NO_RETRY_FILE && !run.files.includes(file),
   );
+  return [...listed, ...helpers];
+}
 
 export const runCodemod = (options: CodemodOptions, ports: Ports): Op<CodemodResult> =>
   op('runCodemod')(async (ctx): Promise<CodemodResult> => {
-    const { cwd } = options;
+    const { cwd, ruleOptions = {} } = options;
     const plugin = options.plugin ?? (await loadDefaultPlugin());
-    const rules = buildRules(plugin, options.ruleOptions ?? {});
+    const rules = buildRules(plugin, ruleOptions);
     const hints = await ctx.use(readHints(cwd, options.files, ports));
-    const perFile = hintEntries(hints, options.ruleOptions ?? {}, rules);
+    const perFile = hintEntries(hints, ruleOptions, rules);
     const channel: KeyChannel = {
       rows: (await ctx.use(loadMappingTable())).rows,
       messageKeys: await ctx.use(loadMessageKeys()),
@@ -359,7 +346,7 @@ export const runCodemod = (options: CodemodOptions, ports: Ports): Op<CodemodRes
       perFile,
       hints,
       files: options.files,
-      ruleOptions: options.ruleOptions ?? {},
+      ruleOptions,
       channel,
       errors: new Map(),
       changed: new Set(),
@@ -369,12 +356,15 @@ export const runCodemod = (options: CodemodOptions, ports: Ports): Op<CodemodRes
     const before = new Map<string, string>();
     for (const file of active) before.set(file, await ctx.use(readOrEmpty(run, file)));
 
-    const { passes, residual, maxPassesReached } = await ctx.use(
-      fixToFixpoint(run, active, options.maxPasses ?? DEFAULT_MAX_PASSES),
+    const policy = await ctx.use(readAirlockPolicy(cwd, active, ports));
+    const placing = fixAndPlace(run, active, options.maxPasses ?? DEFAULT_MAX_PASSES, policy);
+    const { passes, residual, maxPassesReached, airlockPlacement } = await ctx.use(
+      provide(placing, { ids: cryptoIds }),
     );
 
+    const written = airlockPlacement?.written ?? [];
     const { formatter, formatError } = await ctx.use(
-      tidyChanged(cwd, [...run.changed], ports, (file, cause) => {
+      tidyChanged(cwd, [...run.changed, ...written], ports, (file, cause) => {
         failFile(run, file, cause);
       }),
     );
@@ -389,9 +379,7 @@ export const runCodemod = (options: CodemodOptions, ports: Ports): Op<CodemodRes
       residual,
       applied: run.applied.filter((draft) => run.changed.has(draft.file)),
       maxPassesReached,
-      errors: options.files.flatMap((file) => {
-        const error = run.errors.get(file);
-        return error === undefined ? [] : [error];
-      }),
+      ...(airlockPlacement === undefined ? {} : { airlockPlacement }),
+      errors: errorsOf(run),
     };
   });

@@ -577,6 +577,8 @@ Promise APIs and the airlock. A call that returns a promise and may throw anythi
 
 The `recommended` and `migrate-from-effect` presets accept an airlock in any file. The `strict` preset asks for a border folder: put the airlock in `airlocks/`, export the op from there and import it where it is used. For another layout, set `airlockDirs` of `airlock-at-edges`.
 
+When the ESLint config of the project uses `strict`, `better-effect upgrade` does this for the airlocks that it creates. It writes one helper, `noRetryAirlock`, and each migrated call imports it. The helper goes into `airlocks/no-retry.ts` at the project root. When the compiler cannot use that folder, for example with `rootDir: "src"`, it goes into the `airlocks/` folder of the source root, as in `src/airlocks/no-retry.ts`. The file is yours after that: a later run does not change it. When another `no-retry.ts` without a usable `noRetryAirlock` stands there, the airlocks stay inline, and the migration report lists the file under "Airlock clashes".
+
 For file reads, glob listings and paths from outside input, use the recipe in [File-system airlocks](file-system-airlocks.md).
 
 For one database transaction, use the recipe in [SQL transaction airlocks](sql-transaction-airlocks.md).
