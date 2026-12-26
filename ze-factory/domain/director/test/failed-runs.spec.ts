@@ -302,7 +302,7 @@ describe('stop by a person: unit tests generated from this BDD description: Give
     const parts = build(
       {
         stopKind,
-        endAll: (input) => done({ exit: exitCodeOf(input.reason), endPosted: true, lines: [] }),
+        endAll: (input) => done({ exit: exitCodeOf(input.reason), lines: [] }),
       },
       sampleState({
         slots: workers(4),

@@ -27,7 +27,7 @@ describe('loop bounds: unit tests generated from this BDD description: Given tas
         },
         endAll: () => {
           endedAt.push(parts.clock.now());
-          return done({ exit: 0, endPosted: true, lines: ['ended'] });
+          return done({ exit: 0, lines: ['ended'] });
         },
       },
       sampleState({ slots: [ordered()] }),
@@ -69,7 +69,7 @@ describe('loop bounds: unit tests generated from this BDD description: Given tas
         }),
       endAll: () => {
         order.push('end');
-        return done({ exit: 0, endPosted: true, lines: ['ended'] });
+        return done({ exit: 0, lines: ['ended'] });
       },
     });
     const driven = drive(parts);

@@ -20,7 +20,6 @@ export function fakeSteps(set: Partial<Steps>): FakeSteps {
     retryStart: hook('retryStart', set.retryStart),
     endSession: hook('endSession', set.endSession),
     postStartLine: hook('postStartLine', set.postStartLine),
-    postEndLine: hook('postEndLine', set.postEndLine),
     beatStartLine: hook('beatStartLine', set.beatStartLine),
     followSweepLog: hook('followSweepLog', set.followSweepLog),
     sendOrder: hook('sendOrder', set.sendOrder),

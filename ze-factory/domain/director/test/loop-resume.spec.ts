@@ -55,10 +55,6 @@ function forbidden(seen: Seen): Partial<Steps> {
       seen.calls.push('endSession');
       return done('skipped');
     },
-    postEndLine: () => {
-      seen.calls.push('postEndLine');
-      return done({ kind: 'posted', id: 1 });
-    },
     applyStop: () => {
       seen.calls.push('applyStop');
       return done(undefined);
@@ -69,7 +65,7 @@ function forbidden(seen: Seen): Partial<Steps> {
     },
     endAll: () => {
       seen.calls.push('endAll');
-      return done({ exit: 0, endPosted: true, lines: [] });
+      return done({ exit: 0, lines: [] });
     },
   };
 }

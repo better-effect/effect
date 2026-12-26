@@ -9,7 +9,7 @@ import type {
   SlotPhase,
   SlotRecord,
 } from '@better-effect/zf-model';
-import { keepsOnlyRef, recoverAll, recoverDecision, resolvePending } from '../src/recover.ts';
+import { keepsOnlyRef, recoverAll, recoverPlan, resolvePending } from '../src/recover.ts';
 import type { RecoverAction, RecoverPorts } from '../src/recover.ts';
 import type { Agent } from '@better-effect/zf-session-host-contract';
 import type { Claimed } from '../src/claim-types.ts';
@@ -421,7 +421,7 @@ describe('recover: unit tests generated from this BDD description: Given the sta
     });
   });
 
-  it('[ADRC-22] the trace marker of the run gives its outcome to the finish', () => {
+  it('[ADRC-22] [regression] the trace marker of the run gives its outcome to the finish', () => {
     const slot = slotOf('running', {});
     const run = slot.run ?? sampleRun();
     const trace = `TRACE worker=${SAMPLE_AGENT} model=${SAMPLE_MODEL} run=${SAMPLE_RUN} outcome=completed off-path=0 tokens=1 cost=0\nread: x`;
@@ -439,7 +439,7 @@ describe('recover: unit tests generated from this BDD description: Given the sta
         createdAt: isoOf(SAMPLE_TIME),
       },
     ];
-    const action = recoverDecision(slot, run, {
+    const { action } = recoverPlan(slot, run, {
       markers,
       readFailed: false,
       agent: undefined,

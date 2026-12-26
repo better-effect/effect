@@ -110,7 +110,7 @@ export interface EndAllInput {
 
 export interface EndReport {
   readonly exit: 0 | 4 | 75 | 130;
-  readonly endPosted: boolean;
+  readonly endPosted?: boolean;
   readonly lines: readonly string[];
 }
 export type OrderOutcome = Prepared;
@@ -158,7 +158,7 @@ export interface Steps {
     readonly previous: DirectorState | undefined;
     readonly liftHold: boolean;
   }) => Op<number, TrackerError | StateError>;
-  postEndLine: (input: EndLineInput) => Op<EndLineResult, StateError>;
+  postEndLine?: (input: EndLineInput) => Op<EndLineResult, StateError>;
   beatStartLine: (input: { readonly now: number }) => Op<StartBeatResult>;
   followSweepLog: (input: { readonly now: number }) => Op<FollowResult, StateError>;
   sendOrder: (input: SendInput) => Op<SendOutcome, StateError>;

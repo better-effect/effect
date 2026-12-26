@@ -24,7 +24,7 @@ import { endAllRetiringRooms } from '../src/wiring-rooms-end.ts';
 import { testDeps, testHeavy } from './support/context.ts';
 
 const MAIN = 'a'.repeat(40);
-const REPORT: EndReport = { exit: 0, endPosted: true, lines: ['stopped'] };
+const REPORT: EndReport = { exit: 0, lines: ['stopped'] };
 const ended = (): Op<EndReport> => op('ended')(async () => Promise.resolve(REPORT));
 
 const ENDED_RUN = 'older-run';
