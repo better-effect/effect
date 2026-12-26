@@ -140,6 +140,10 @@ function passedWithin(walk: Walk, whole: ts.Type): ReadonlySet<ts.Type> {
   return parts;
 }
 
+function expansionsOf(open: boolean): Map<ts.Type, number> | undefined {
+  return open ? undefined : new Map();
+}
+
 function spend(spent: Map<ts.Type, number> | undefined, origin: ts.Type | undefined): boolean {
   if (spent === undefined || origin === undefined) return true;
   const used = spent.get(origin) ?? 0;
@@ -199,7 +203,7 @@ function addInstantiated(walk: Walk, place: Place, at: ts.TypeNode): readonly ts
   const root: Lineage = { firsts: new Map(), origin: undefined };
   const first = walk.checker.getTypeFromTypeNode(at);
   const open = startsOpen(walk, first);
-  const spent = open ? undefined : new Map<ts.Type, number>();
+  const spent = expansionsOf(open);
   const queue: Shown[] = [{ place, type: first, lineage: root }];
   const calls: ts.Node[] = [];
   for (const next of queue) {
