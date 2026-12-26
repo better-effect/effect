@@ -48,6 +48,7 @@ export type RuleName =
   | 'no-foreign-fail'
   | 'no-floating-spawn'
   | 'no-generator-ops'
+  | 'no-generic-airlock'
   | 'no-generic-error'
   | 'no-hand-rolled-cache'
   | 'no-handle-in-op-body'
@@ -144,6 +145,10 @@ export interface RuleOptions {
     readonly airlockModules?: readonly string[];
   };
   'fallible-returns-result': {
+    readonly airlockDirs?: readonly string[];
+    readonly airlockModules?: readonly string[];
+  };
+  'no-generic-airlock': {
     readonly airlockDirs?: readonly string[];
     readonly airlockModules?: readonly string[];
   };
