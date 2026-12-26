@@ -63,7 +63,7 @@ No comments in code, tests or tools, except a `// workaround: <link>` to the iss
 
 - Fix the finding. A disable is the last form. It is never a config entry that turns a rule off for some files, and never a disable for a whole file.
 - Two cases need no question. A test that shows a banned pattern on purpose disables that one rule on that line. The two cases of the section "No repository paths in packages" disable `no-repo-paths` on that line.
-- Each other new disable weakens a check, so a person decides it. The plan names the place, the rule and the answer. With no answer, plan the fix.
+- Add no other new disable. Fix the code. No person is asked for a disable. When the fix needs a file that the plan does not list, report a plan gap. When a frozen test needs the disable, GREEN disputes the test. When a rule itself is wrong, the plan names an issue for the rule as its blocker.
 - The form: `// <tool>-disable-next-line <rule id> -- <reason>`. The tool is the one that runs the rule in this repository. One comment names one rule and covers one line.
 - A disable that main already holds is no finding on a file that you touch, while its reason is still true.
 
@@ -92,6 +92,7 @@ No comments in code, tests or tools, except a `// workaround: <link>` to the iss
 ## Names in lint rules
 
 - In `packages/lint/src`, the scope of the host says what an identifier refers to. Use `bindingOf` (`packages/lint/src/kit/local-binding.ts`), or `scopeOf` (`packages/lint/src/kit/imports.ts`) with `visibleVariable` (`packages/lint/src/kit/node-guards.ts`).
+- For an Effect import use `resolveEffectMember`. For a core import use `coreExportOf` or `importedCoreMemberOf`. For any other name of the module use `isHiddenInModule`. All are in `packages/lint/src/kit/`.
 - Never compare spellings, never search the source text for a name, never keep one entry per name for a whole file, and never walk the parents to collect declarations.
 - A fix that writes a name takes a free one from `emittedName` (`packages/lint/src/kit/emitted-names.ts`). `writesShadowedName` (`packages/lint/src/kit/shadowed-names.ts`) says when the name is hidden at that place.
 - To read through parentheses and type wrappers, use `ERASED_WRAPPERS` of `packages/lint/src/kit/platform-globals.ts`. Write no new set of wrapper types.

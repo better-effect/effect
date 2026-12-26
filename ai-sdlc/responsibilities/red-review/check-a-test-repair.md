@@ -18,7 +18,7 @@
 - Check in `inputs/test-report.md` that every case passes at the last commit.
 - Check that the fix is the planned one.
 - Or check that the one commit has the evidence that the plan names.
-- The runner pushed only after its lint gate passed on the last commit. Look for no log of it: a red review order holds none.
+- The runner pushed only after its lint gate passed on the last commit. `inputs/gate-logs/` holds the log when that run was on this machine. Do not ask for it when it is missing.
 
 </do>
 

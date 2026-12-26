@@ -12,6 +12,13 @@ Report every finding against a row of `docs/architecture/arc42/G8-platform-conve
 
 - A code pattern that review reports for the third time gets a lint rule. File an issue under the lint epic (`ai-sdlc/repository/knowledge/sources.md`), with a failing sample, a passing sample and a message that names the fix. Search for an open issue first.
 
+## PRs that a person merges
+
+- The PR that adds the development registry of running operations in `packages/core/src/internal/`.
+- A change of the deploy configuration of `apps/website`.
+- A change of the workflow that publishes benchmark results.
+- A change of a secret or of a repository setting.
+
 ## Bug knowledge of this repository
 
 - An expected error is returned with `fail(...)`. A thrown error outside the kernel is a bug.

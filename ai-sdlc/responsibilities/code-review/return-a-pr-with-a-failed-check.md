@@ -4,12 +4,13 @@
 
 - A check on the PR failed. The PR has no conflict.
 - The check is not `Verdict`, `review/verdict` or a `CI` that fails only with them. `Verdict` fails until your review approves the head. Go on with the review in that case: `ai-sdlc/responsibilities/code-review/review-code.md`.
+- The runner returns such a PR itself, with no session. You get this step only when it could not: a log that it cannot read, or a cause that needs judgement.
 
 </when>
 
 <do>
 
-- Read the log of each failed check in `inputs/failed-logs/`. When a log is missing, ask for it with the request `failed-log` and the outcome `needs-input`. The `run` is the number after `/runs/` in the `link` of the check in `inputs/pr-checks.json`. The number after `/job/` is the id of a job, and the request fails with it.
+- Read the log of each failed check in `inputs/failed-logs/`. When a log is missing, ask for it with the request `failed-log` and the outcome `needs-input`. The `run` is the field `runId` of the check in `inputs/pr-checks.json`.
 - Add one effect `comment` on the issue, not on the PR, with the marker <fact>tracker.markers:failed-check</fact> and the name of the check, as the checks input file gives it. Add only one comment, also when several checks failed: the first line names a check whose cause you know. Under it, put one line each:
   - the link of the failed run;
   - the head commit of the PR;

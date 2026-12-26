@@ -15,10 +15,10 @@
 
 <do>
 
-- Read the API report check of the head in `inputs/pr-checks.json`. A red review order holds no gate log.
+- Read the API report check of the head in `inputs/pr-checks.json`. The gates of RED check no API report, so `inputs/gate-logs/` holds no log of it.
 - Check in `inputs/diff.patch` that each changed line of the report follows from a declaration change of the tests. A line that no declaration change explains is a hand edit: report it as a critical finding.
 - Check that a changeset exists.
-- Report each new public name that neither the approved plan nor an answer names, as a <fact>tracker.markers:finding-decision</fact> finding. Plan review settles the names of the plan: do not ask for them again.
+- Report each new public name that neither the approved plan, nor `docs/specs/api-sources/`, nor an answer names, as a <fact>tracker.markers:finding-decision</fact> finding. Plan review settles the names of the plan: do not ask for them again.
 
 </do>
 
