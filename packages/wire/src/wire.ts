@@ -202,13 +202,22 @@ interface Build extends Started {
 }
 type Factory = (deps: object, context: FactoryContext<unknown>) => unknown;
 
-function withoutAbortReasons(
+function holds(values: readonly unknown[], value: unknown): boolean {
+  return values.some((other) => Object.is(other, value));
+}
+
+function unreceivedOf(
   values: readonly unknown[],
+  handled: readonly unknown[],
   endings: readonly Ending[],
 ): readonly unknown[] {
+  const aborts = endings
+    .filter((ending) => ending.kind === 'aborted')
+    .map((ending) => ending.value);
+  const skipped = [...handled, ...aborts];
   return values.filter(
-    (value) =>
-      !endings.some((ending) => ending.kind === 'aborted' && Object.is(ending.value, value)),
+    (value, at) =>
+      !holds(skipped, value) && values.findIndex((other) => Object.is(other, value)) === at,
   );
 }
 
@@ -230,8 +239,13 @@ function startBuild(
   const shutSignal = new Promise<void>((resolve) => {
     shut = resolve;
   });
+  const reportedLate: unknown[] = [];
+  const cleanupErrors: unknown[] = [];
   const reportLate = (error: unknown): void => {
-    if (!Object.is(error, signal.reason)) report(error);
+    const carried = [...endings.map((ending) => ending.value), ...cleanupErrors];
+    if (holds([signal.reason, ...carried, ...reportedLate], error)) return;
+    reportedLate.push(error);
+    report(error);
   };
   const close = (ending: Ending): void => {
     if (state.collected) {
@@ -365,21 +379,23 @@ function startBuild(
       return { kind: 'ok', value: deps, errors: [], unreceived: [], stack };
     }
     const [cleaned] = await captured(async () => stack.disposeAsync());
-    const cleanup: unknown[] = cleaned.status === 'fulfilled' ? [] : [thrownOf(cleaned)];
+    if (cleaned.status !== 'fulfilled') cleanupErrors.push(thrownOf(cleaned));
     state.collected = true;
     const [main, ...rest] = endings.toSorted(
       (a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind),
     );
     if (main === undefined) return unreachable(CLOSED_WITHOUT_ENDING);
     const lost = rest.map((ending) => ending.value);
-    if (cleanup.length === 0) {
-      const unreceived = withoutAbortReasons([main.value, ...lost], endings);
+    if (cleanupErrors.length === 0) {
+      const unreceived = unreceivedOf([main.value, ...lost], reportedLate, endings);
       return { ...main, errors: lost, unreceived, stack };
     }
+    const [cleanupError] = cleanupErrors;
     const defect = main.kind === 'defect';
-    const value = defect ? new SuppressedError(cleanup[0], main.value) : cleanup[0];
+    const value = defect ? new SuppressedError(cleanupError, main.value) : cleanupError;
     const errors = defect ? lost : [main.value, ...lost];
-    const unreceived = withoutAbortReasons([value, ...errors], endings);
+    const wrapped = defect ? [cleanupError, main.value] : [];
+    const unreceived = unreceivedOf([value, ...errors], [...reportedLate, ...wrapped], endings);
     return { kind: 'defect', value, errors, unreceived, stack };
   })();
 
