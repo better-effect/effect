@@ -13,9 +13,9 @@ import {
   timeout,
 } from '../src/index.ts';
 import {
-  parseJsonObject,
+  parseJSONObject,
   pathExists,
-  readJson,
+  readJSON,
   readText,
   typescriptFilesUnder,
 } from '../../kernel/test/support/files.ts';
@@ -312,7 +312,7 @@ describe('core/index', () => {
   });
 
   it('[new] the built entry has no side effects either', () => {
-    expect(readJson(PACKAGE_PATH)['sideEffects']).toBe(false);
+    expect(readJSON(PACKAGE_PATH)['sideEffects']).toBe(false);
     if (!pathExists(DIST_PATH)) return;
     const child = runNode([
       '--input-type=module',
@@ -321,7 +321,7 @@ describe('core/index', () => {
     ]);
     expect(child.stderr).toBe('');
     expect(child.status).toBe(0);
-    const report = parseJsonObject(child.stdout);
+    const report = parseJSONObject(child.stdout);
     expect(report['active']).not.toContain('Timeout');
     expect(report['active']).not.toContain('Immediate');
   });
@@ -345,7 +345,7 @@ describe('core/index', () => {
   });
 
   it('[new] the package has only the root entry', () => {
-    const exportsMap = readJson(PACKAGE_PATH)['exports'];
+    const exportsMap = readJSON(PACKAGE_PATH)['exports'];
     expect(typeof exportsMap).toBe('object');
     const keys = (
       typeof exportsMap === 'object' && exportsMap !== null ? Object.keys(exportsMap) : []
@@ -368,7 +368,7 @@ describe('core/index', () => {
   });
 
   it('[new] running under an older Node without disposal support is not supported', () => {
-    expect(readJson(PACKAGE_PATH)['engines']).toStrictEqual({ node: '>=24' });
+    expect(readJSON(PACKAGE_PATH)['engines']).toStrictEqual({ node: '>=24' });
     for (const file of typescriptFilesUnder(join(CORE_DIR, 'src'))) {
       const text = readText(file);
       expect(text).not.toMatch(/Symbol\.asyncDispose\s*=[^=]/);

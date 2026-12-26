@@ -64,7 +64,7 @@ describe('core/airlock', () => {
   it('[new] a callback-style library is wrapped by a promise that wires the signal', async () => {
     type Handler = (error: unknown) => void;
     const requests: { readonly fail: (error: Error) => void }[] = [];
-    const fakeHttp = {
+    const fakeHTTP = {
       request(options: { signal: AbortSignal }) {
         let onError: Handler = () => {};
         options.signal.addEventListener(
@@ -90,7 +90,7 @@ describe('core/airlock', () => {
     const wrap = pg(
       async (signal) =>
         new Promise<string>((_resolve, reject) => {
-          const req = fakeHttp.request({ signal });
+          const req = fakeHTTP.request({ signal });
           req.on('error', reject);
         }),
     );

@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readJson } from './files.ts';
+import { readJSON } from './files.ts';
 import { runNode } from './node-child.ts';
 import type { NodeChild } from './node-child.ts';
 
@@ -36,7 +36,7 @@ export function compileFixture(project: ScratchProject, fixture: ScratchFixture)
       join(dir, 'tsconfig.json'),
       JSON.stringify({
         extends: project.baseConfigPath,
-        compilerOptions: readJson(project.typetestConfigPath)['compilerOptions'],
+        compilerOptions: readJSON(project.typetestConfigPath)['compilerOptions'],
         include: [fixture.fileName],
       }),
     );
