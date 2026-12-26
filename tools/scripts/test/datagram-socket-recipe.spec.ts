@@ -187,12 +187,34 @@ function writeProject(directory: string, source: string): void {
   writeFileSync(path.join(directory, PROBE_FILE), source);
 }
 
+type NodeChild = ReturnType<typeof runNode>;
+type DetailValue = string | number | null | undefined;
+
+const detail = (label: string, value: DetailValue): readonly string[] =>
+  value === null || value === undefined || value === '' ? [] : [`${label}: ${String(value)}`];
+
+function stepFailure(what: string, args: readonly string[], child: NodeChild): string | undefined {
+  if (child.error === undefined && child.status === 0) return undefined;
+  return [
+    what,
+    `command: ${[process.execPath, ...args].join(' ')}`,
+    ...detail('error', child.error?.message),
+    ...detail('signal', child.signal),
+    ...detail('exit code', child.status),
+    ...detail('stdout', child.stdout),
+    ...detail('stderr', child.stderr),
+  ].join('\n');
+}
+
 function compileAndRun(directory: string, limits: StepLimits = STEP_LIMITS): Observed {
-  const compiled = runNode(directory, [TSC, '-p', 'tsconfig.json'], limits.compileMs);
-  if (compiled.status !== 0)
-    return unavailable(`the example does not type-check:\n${compiled.stdout}`);
-  const ran = runNode(directory, [SOURCE_CONDITION, PROBE_FILE], limits.runMs);
-  if (ran.status !== 0) return unavailable(`the example does not run:\n${ran.stderr}`);
+  const compileArgs = [TSC, '-p', 'tsconfig.json'];
+  const compiled = runNode(directory, compileArgs, limits.compileMs);
+  const typeFailure = stepFailure('the type check of the example failed', compileArgs, compiled);
+  if (typeFailure !== undefined) return unavailable(typeFailure);
+  const runArgs = [SOURCE_CONDITION, PROBE_FILE];
+  const ran = runNode(directory, runArgs, limits.runMs);
+  const runFailure = stepFailure('the run of the example failed', runArgs, ran);
+  if (runFailure !== undefined) return unavailable(runFailure);
   const report = reportOf(ran.stdout);
   if (report === undefined)
     return unavailable(`the probe printed an unexpected shape:\n${ran.stdout}`);
