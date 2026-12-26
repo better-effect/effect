@@ -199,6 +199,28 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(oxlintRoot).not.toContain(EXACT_MESSAGE);
   });
 
+  it('[BR-23] jest/valid-title refuses a case title with no space after its id in every spec file', () => {
+    expect(rowOf('jest/valid-title')?.internal).toStrictEqual([
+      {
+        gate: 'root',
+        level: 'error',
+        files: [...SPEC_FILES],
+        options: [
+          {
+            ignoreTypeOfDescribeName: true,
+            ignoreTypeOfTestName: true,
+            mustNotMatch: {
+              it: [
+                String.raw`^\[[^\]]+\][^ \[]`,
+                "Put one space between the id and the text of the title. Fix: it('[CS-01] reads the file', …).",
+              ],
+            },
+          },
+        ],
+      },
+    ]);
+  });
+
   it('[BR-22] [regression] unicorn/no-abusive-eslint-disable is an oxlint-only row at error for every ts file', () => {
     const found = rowOf(ABUSIVE);
     expect(found?.host).toStrictEqual(['oxlint']);

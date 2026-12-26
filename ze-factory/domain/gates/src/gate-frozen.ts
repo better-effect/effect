@@ -19,6 +19,7 @@ export const OWN_COMMIT_LIMIT = 200;
 export interface FrozenRead {
   readonly git: GitPort;
   readonly mainClone: string;
+  readonly worktree?: string;
 }
 export interface FrozenRange {
   readonly frozenSha: string;
@@ -164,6 +165,25 @@ function gathered(g: FrozenRead, range: FrozenRange): Op<Files> {
   });
 }
 
+function stillChanged(
+  g: FrozenRead,
+  range: FrozenRange,
+  touched: readonly string[],
+): Op<readonly string[]> {
+  return op('gate-frozen-still')(async (ctx) => {
+    if (g.worktree === undefined || touched.length === 0) return touched;
+    const base = await ctx.use(attempt(g.git.mergeBase(g.worktree, 'origin/main')));
+    if (base.kind === 'failed' || base.value === undefined) return touched;
+    const wanted = await ctx.use(attempt(g.git.mergeCheck(range.frozenSha, base.value)));
+    if (wanted.kind === 'failed') return touched;
+    const { value } = wanted;
+    const changed = await ctx.use(attempt(g.git.changedFiles(value.tree, range.head, [])));
+    if (changed.kind === 'failed') return touched;
+    const unsure = value.kind === 'conflict' ? value.files : [];
+    return touched.filter((file) => changed.value.includes(file) || unsure.includes(file));
+  });
+}
+
 export function frozenChangesOf(
   g: FrozenRead & { readonly patterns: readonly string[] },
   range: FrozenRange,
@@ -175,7 +195,8 @@ export function frozenChangesOf(
     }
     const found = await ctx.use(gathered(g, range));
     if (found.kind === 'fault') return found;
-    const touched = found.files.filter((file) => patterns.some((pattern) => pattern.test(file)));
+    const named = found.files.filter((file) => patterns.some((pattern) => pattern.test(file)));
+    const touched = await ctx.use(stillChanged(g, range, named));
     return { kind: 'changes', touched, by: found.by };
   });
 }
@@ -189,7 +210,12 @@ export function frozenPaths(g: FrozenSite): Op<Step> {
     }
     const head = await ctx.use(attempt(g.d.git.head(g.i.worktree)));
     if (head.kind === 'failed') return toolFault('frozen-paths', head.error.message);
-    const read = { git: g.d.git, mainClone: g.i.mainClone, patterns: g.i.commands.frozenPaths };
+    const read = {
+      git: g.d.git,
+      mainClone: g.i.mainClone,
+      worktree: g.i.worktree,
+      patterns: g.i.commands.frozenPaths,
+    };
     const found = await ctx.use(frozenChangesOf(read, { frozenSha, head: head.value }));
     if (found.kind === 'fault') return toolFault('frozen-paths', found.why);
     const { touched } = found;
@@ -197,7 +223,7 @@ export function frozenPaths(g: FrozenSite): Op<Step> {
     const named = touched.map((file) => `${file} (${(found.by[file] ?? []).join(', ')})`);
     return followUp(
       'frozen-paths',
-      `GREEN changed frozen paths in commits since the RED commit ${frozenSha.slice(0, SHORT)}: ${namesOf(named)}. The short shas are the commits that changed each path. Undo each change that your own commits made to them, and keep every line that came from main. A commit that another person made is not yours to undo: end with blocked and name it in the question. When a test is wrong, dispute it (ai-sdlc/responsibilities/green/dispute-a-frozen-test.md) and do not edit it.`,
+      `GREEN changed frozen paths in commits since the RED commit ${frozenSha.slice(0, SHORT)}: ${namesOf(named)}. The short shas are the commits that changed each path. Undo each change that your own commits made to them, and keep every line that came from main: a file with the text of the RED commit plus the changes of main passes this gate, although old commits touched it. A commit that another person made is not yours to undo: dispute the file. When a test is wrong, dispute it (ai-sdlc/responsibilities/green/dispute-a-frozen-test.md) and do not edit it.`,
     );
   });
 }

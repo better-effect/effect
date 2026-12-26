@@ -1,5 +1,6 @@
-import { DEFAULT_BASE, EXIT_FINDINGS, EXIT_SETUP, changedPaths } from './changed-lint-files.ts';
-import type { Environment } from './changed-lint-files.ts';
+import { DEFAULT_BASE, changedPaths } from './changed-files.ts';
+import { EXIT_CLEAN, EXIT_FINDINGS, EXIT_SETUP } from './exit-codes.ts';
+import type { Environment } from './pr-identity.ts';
 
 export const BASE_FLAG = '--base';
 
@@ -49,5 +50,5 @@ export function touchedGate<Finding extends Placed>(input: GateInput<Finding>): 
   console.log(
     `${label}: ${String(warnings.length)} warnings in untouched files, ${String(failures.length)} findings in touched files`,
   );
-  return failures.length > 0 ? EXIT_FINDINGS : 0;
+  return failures.length > 0 ? EXIT_FINDINGS : EXIT_CLEAN;
 }

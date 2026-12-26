@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { baseOf, splitByTouched } from '../touched-gate.ts';
+import { baseOf, splitByTouched } from '../src/touched-gate.ts';
 
 const finding = (file: string): { readonly file: string } => ({ file });
 

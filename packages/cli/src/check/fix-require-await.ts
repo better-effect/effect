@@ -1,19 +1,22 @@
 import { causeOf, panic, run } from '@better-effect/core';
 import type { AST, Rule, Scope, SourceCode } from 'eslint';
 import { plugin as typescriptPlugin } from 'typescript-eslint';
-import type { FileEdit, FixGenerator, FixSite } from './fix.ts';
+import type { FixGenerator } from './fix.ts';
 import {
   LEFT_NOT_ALLOW_LISTED,
   LEFT_NOT_AN_ARROW,
   LEFT_NOT_A_SINGLE_RETURN,
   REQUIRE_AWAIT_RULE,
-  editFileOf,
+  editFilesOf,
   hasCommentIn,
+  leftPlan,
+  planAt,
   resolveVariable,
   siteLinter,
+  siteOfRule,
   testFilesOf,
 } from './fix-sites.ts';
-import type { FixPlanRecord, TextEdit } from './fix-sites.ts';
+import type { FixPlanRecord, LeftPlan, SitePosition, TextEdit } from './fix-sites.ts';
 
 type EsNode = Parameters<SourceCode['getScope']>[0];
 
@@ -21,9 +24,7 @@ type ArrowNode = Parameters<NonNullable<Rule.RuleListener['ArrowFunctionExpressi
 
 type ObjectNode = Extract<EsNode, { readonly type: 'ObjectExpression' }>;
 
-type ArrowPlan =
-  | { readonly kind: 'rewrite'; readonly edit: TextEdit }
-  | { readonly kind: 'left'; readonly suggestion: string };
+type ArrowPlan = { readonly kind: 'rewrite'; readonly edit: TextEdit } | LeftPlan;
 
 type ArrowRecord = FixPlanRecord<ArrowPlan>;
 
@@ -38,10 +39,6 @@ const ARROW_TOKEN = '=>';
 const PROMISE_RESOLVE = 'Promise.resolve';
 
 const UNDEFINED_NAME = 'undefined';
-
-function left(suggestion: string): ArrowPlan {
-  return { kind: 'left', suggestion };
-}
 
 function isArrowToken(token: { readonly type: string; readonly value: string }): boolean {
   return token.type === 'Punctuator' && token.value === ARROW_TOKEN;
@@ -92,13 +89,15 @@ function returnedValue(node: ArrowNode): { readonly value: EsNode | undefined } 
 
 function planOf(node: ArrowNode, arrow: AST.Token, sourceCode: SourceCode): ArrowPlan {
   const end = node.range?.[1];
-  if (end === undefined) return left(LEFT_NOT_A_SINGLE_RETURN);
+  if (end === undefined) return leftPlan(LEFT_NOT_A_SINGLE_RETURN);
   const returned = returnedValue(node);
   if (returned === undefined || hasCommentIn(sourceCode, arrow.range[1], end)) {
-    return left(LEFT_NOT_A_SINGLE_RETURN);
+    return leftPlan(LEFT_NOT_A_SINGLE_RETURN);
   }
   const { value } = returned;
-  if (value !== undefined && !isAllowed(value, sourceCode)) return left(LEFT_NOT_ALLOW_LISTED);
+  if (value !== undefined && !isAllowed(value, sourceCode)) {
+    return leftPlan(LEFT_NOT_ALLOW_LISTED);
+  }
   const argument = value === undefined ? '' : sourceCode.getText(value);
   return {
     kind: 'rewrite',
@@ -125,21 +124,8 @@ function recorderRule(records: ArrowRecord[]): Rule.RuleModule {
   };
 }
 
-function planFor(
-  records: readonly ArrowRecord[],
-  message: { readonly line: number; readonly column: number },
-): ArrowPlan {
-  const found = records.find(
-    (record) => record.line === message.line && record.column === message.column,
-  );
-  return found?.plan ?? left(LEFT_NOT_AN_ARROW);
-}
-
-function siteOf(file: string, line: number, plan: ArrowPlan): FixSite {
-  const base = { file, line, rule: REQUIRE_AWAIT_RULE };
-  return plan.kind === 'rewrite'
-    ? { ...base, outcome: 'mechanical' }
-    : { ...base, outcome: 'left', suggestion: plan.suggestion };
+function planFor(records: readonly ArrowRecord[], message: SitePosition): ArrowPlan {
+  return planAt(records, message) ?? leftPlan(LEFT_NOT_AN_ARROW);
 }
 
 export const requireAwaitFixes: FixGenerator = Object.freeze<FixGenerator>({
@@ -158,20 +144,13 @@ export const requireAwaitFixes: FixGenerator = Object.freeze<FixGenerator>({
       rules: { [REQUIRE_AWAIT_RULE]: 'error', [RECORDER_RULE]: 'error' },
       typed: true,
     });
-    const edits: FileEdit[] = [];
-    for (const file of files) {
-      const edit = await editFileOf(
-        context,
-        eslint,
-        records,
-        file,
-        REQUIRE_AWAIT_RULE,
-        planFor,
-        siteOf,
-        (plan) => (plan.kind === 'rewrite' ? [plan.edit] : []),
-      );
-      if (edit !== undefined) edits.push(edit);
-    }
-    return edits;
+    return editFilesOf(context, files, {
+      eslint,
+      records,
+      rule: REQUIRE_AWAIT_RULE,
+      planFor,
+      siteOf: siteOfRule(REQUIRE_AWAIT_RULE),
+      editsOf: (plan) => (plan.kind === 'rewrite' ? [plan.edit] : []),
+    });
   },
 });

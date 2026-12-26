@@ -2,8 +2,8 @@ import { causeOf, panic, run } from '@better-effect/core';
 import type { Rule, SourceCode } from 'eslint';
 import type { FixGenerator } from './fix.ts';
 import {
-  EMPTY_ASSERTION_RULE,
   LEFT_JSON_ASSERTION,
+  TYPE_ASSERTION_RULE,
   lintSiteFile,
   resolveVariable,
   siteLinter,
@@ -28,13 +28,24 @@ function isJSONParse(node: CallNode, sourceCode: SourceCode): boolean {
   return variable === undefined || variable.defs.length === 0;
 }
 
+export function jsonAssertionEnds(node: CallNode, sourceCode: SourceCode): readonly number[] {
+  if (!isJSONParse(node, sourceCode)) return [];
+  const ends: number[] = [];
+  let parent: Rule.Node | null = node.parent;
+  while (parent !== null && ASSERTION_TYPES.has(parent.type)) {
+    const end = parent.range?.[1];
+    if (end !== undefined) ends.push(end);
+    parent = parent.parent;
+  }
+  return ends;
+}
+
 function recorderRule(): Rule.RuleModule {
   return {
     meta: { schema: [] },
     create: (context) => ({
       CallExpression: (node) => {
-        if (!ASSERTION_TYPES.has(node.parent.type)) return;
-        if (!isJSONParse(node, context.sourceCode)) return;
+        if (jsonAssertionEnds(node, context.sourceCode).length === 0) return;
         context.report({ node, message: LEFT_JSON_ASSERTION });
       },
     }),
@@ -60,7 +71,7 @@ export const jsonAssertionFixes: FixGenerator = Object.freeze<FixGenerator>({
         context.site({
           file,
           line: message.line,
-          rule: EMPTY_ASSERTION_RULE,
+          rule: TYPE_ASSERTION_RULE,
           outcome: 'left',
           suggestion: LEFT_JSON_ASSERTION,
         });
