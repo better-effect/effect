@@ -1,7 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import { matchesGlob, posix, resolve } from 'node:path';
-import { causeOf, NamedError, op, panic } from '@better-effect/core';
-import type { Op } from '@better-effect/core';
+import { causeOf, cryptoIds, NamedError, op, panic, provide } from '@better-effect/core';
+import type { IdSource, Op } from '@better-effect/core';
 import type { ESLint, Linter } from 'eslint';
 import type { AirlockPlacement } from './airlock-clashes.ts';
 import { placeAirlocks, unmarkFiles, withNotes } from './airlock-placement.ts';
@@ -294,9 +293,9 @@ const fixAndPlace = (
   maxPasses: number,
   policy: AirlockPolicy,
 ) =>
-  op('fixAndPlace')(async (ctx): Promise<Placed> => {
+  op<{ deps: { ids: IdSource } }>('fixAndPlace')(async (ctx): Promise<Placed> => {
     const { cwd, plugin, ports, rules, ruleOptions } = run;
-    const mark = `be-created-${randomUUID()}`;
+    const mark = `be-created-${ctx.deps.ids.randomUUID()}`;
     const marks = markEntries(policy, { plugin, mark, ruleOptions, rules });
     const marked: CodemodRun = { ...run, perFile: [...run.perFile, ...marks] };
     const fixed = await attempt(async () => ctx.use(fixToFixpoint(marked, active, maxPasses)));
@@ -358,8 +357,9 @@ export const runCodemod = (options: CodemodOptions, ports: Ports): Op<CodemodRes
     for (const file of active) before.set(file, await ctx.use(readOrEmpty(run, file)));
 
     const policy = await ctx.use(readAirlockPolicy(cwd, active, ports));
+    const placing = fixAndPlace(run, active, options.maxPasses ?? DEFAULT_MAX_PASSES, policy);
     const { passes, residual, maxPassesReached, airlockPlacement } = await ctx.use(
-      fixAndPlace(run, active, options.maxPasses ?? DEFAULT_MAX_PASSES, policy),
+      provide(placing, { ids: cryptoIds }),
     );
 
     const written = airlockPlacement?.written ?? [];
