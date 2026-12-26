@@ -9,6 +9,7 @@ type Finding = readonly [string, number];
 type Row = readonly [id: string, subject: string, rule: string, line: string];
 
 const TEST_FILE = 'packages/core/test/rstest-rules-sample.spec.ts';
+const CLI_TEST_FILE = 'packages/cli/test/rstest-rules-sample.spec.ts';
 const LOOSE_FILE = 'packages/wire/test/rstest-rules-sample.spec.ts';
 const LIBRARY_FILE = 'packages/test/src/index.ts';
 const STRICT_EQUAL = 'jest/prefer-strict-equal';
@@ -508,7 +509,16 @@ describe('lint hosts', () => {
   );
 
   it(
-    '[LH-1796-13] [regression] an expect helper with a message counts as the assertion (valid)',
+    '[LH-2525-1] a cli test file has exactly the listed rules and the strict equality rule (valid)',
+    async () => {
+      const strict = [...SPEC_RULES, STRICT_EQUAL].toSorted();
+      expect(await specRulesOf(CLI_TEST_FILE)).toStrictEqual(strict);
+    },
+    LINT_TIMEOUT_MS,
+  );
+
+  it(
+    '[LH-1796-13][regression] an expect helper with a message counts as the assertion (valid)',
     async () => {
       expect(await findingsIn(HELPER_CASE)).toEqual([]);
     },

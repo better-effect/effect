@@ -125,7 +125,7 @@ describe('[tooling-edge] quoted scripts', () => {
     };
     const { dir, outcome } = await applyTo({ 'package.json': manifestWith(scripts) });
     const written = readJson(await readFileText(dir, 'package.json'), isManifest, 'package.json');
-    expect(written.scripts).toEqual(scripts);
+    expect(written.scripts).toStrictEqual(scripts);
     for (const name of ['prepare', 'setup']) {
       expect(outcome.tooling).toContainEqual(containing({ kind: 'script-left', name }));
     }
@@ -206,19 +206,19 @@ async function formattedFirst(tooling: readonly ToolingChange[]): Promise<readon
 
 describe('[tooling-edge] package.json changed flag', () => {
   it('[tooling-edge] a left script does not mark package.json', async () => {
-    expect(await formattedFirst([change('script-left', 'package.json', 'lint')])).toEqual([]);
+    expect(await formattedFirst([change('script-left', 'package.json', 'lint')])).toStrictEqual([]);
   });
 
   it('[tooling-edge] a removed script marks package.json', async () => {
-    expect(await formattedFirst([change('script-removed', 'package.json', 'prepare')])).toEqual([
-      'package.json',
-    ]);
+    expect(
+      await formattedFirst([change('script-removed', 'package.json', 'prepare')]),
+    ).toStrictEqual(['package.json']);
   });
 
   it('[tooling-edge] a removed tsconfig plugin marks tsconfig.json only', async () => {
-    expect(await formattedFirst([change('tsconfig-plugin-removed', 'tsconfig.json', LS)])).toEqual([
-      'tsconfig.json',
-    ]);
+    expect(
+      await formattedFirst([change('tsconfig-plugin-removed', 'tsconfig.json', LS)]),
+    ).toStrictEqual(['tsconfig.json']);
   });
 });
 
@@ -250,6 +250,6 @@ describe('[tooling-edge] report on disk', () => {
       hasFields({ dependencies: hasFields({ tooling: isListOf(isRecord) }) }),
       'report.json',
     );
-    expect(report.dependencies.tooling).toEqual(tooling);
+    expect(report.dependencies.tooling).toStrictEqual(tooling);
   });
 });
