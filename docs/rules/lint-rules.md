@@ -8,6 +8,8 @@ Run a preset with every warning counted, as shown. Never pass `--quiet`: it hide
 
 The test files of this repository also run eight `jest/*` rules on `@rstest/core` tests: `jest/` is the name of the lint plugin, not of the test runner.
 
+The `Presets:` line of a rule names the presets that list it. `recommended-type-checked` also runs every rule of `recommended`, `strict-type-checked` also runs every rule of `strict`, and `adopt` runs every rule of `strict` as a warning.
+
 ```sh
 eslint --max-warnings 0 .
 oxlint --max-warnings 0 .

@@ -1,5 +1,5 @@
 import type { TelemetryRow, AgentStatus, Limits, RunRecord } from '@better-effect/zf-model';
-import { MAX_NUDGES, TICK_MS, startedAtOf } from '@better-effect/zf-model';
+import { AGENT_ERROR, MAX_NUDGES, TICK_MS, startedAtOf } from '@better-effect/zf-model';
 
 export const IDLE_GRACE_MS = 60_000;
 export const MISSED_TICKS_LIMIT = 5;
@@ -18,6 +18,7 @@ export const STUCK_REASONS = Object.freeze([
   'active-run',
   'unknown-state',
   'provider-wait',
+  AGENT_ERROR,
 ] as const);
 export type StuckReason = (typeof STUCK_REASONS)[number];
 export type AgentView =
@@ -44,6 +45,7 @@ export interface RunView {
   readonly promptSentAt: number;
   readonly nudges: number;
   readonly lastActivityAt: number | undefined;
+  readonly erroredAt?: number | undefined;
 }
 export interface WatchMemory {
   readonly screen: string | undefined;
@@ -96,6 +98,7 @@ export function runViewOf(run: RunRecord): RunView {
     promptSentAt: timeOf(run.promptSentAt) ?? startedAt,
     nudges: run.nudges,
     lastActivityAt: timeOf(run.lastActivityAt),
+    erroredAt: timeOf(run.lastWorkingAt),
   };
 }
 
@@ -108,8 +111,8 @@ export function memoryOf(run: RunView, now: number): WatchMemory {
     head: undefined,
     progressAt: run.startedAt,
     nudgedAt: undefined,
-    providerSaid: undefined,
-    providerSince: undefined,
+    providerSaid: run.erroredAt === undefined ? undefined : AGENT_ERROR,
+    providerSince: run.erroredAt,
     tickAt: undefined,
     missedTicks: 0,
     transcriptLines: undefined,
@@ -229,8 +232,6 @@ function workingObserved(
   return { decision: { kind: 'working', summary: summaryOf(run, 'working', now) }, memory };
 }
 
-export const AGENT_ERROR = 'agent-error';
-
 function errorObserved(input: WatchInput, memory: WatchMemory): Observed {
   const { telemetry } = input;
   const known = telemetry === 'no-data' ? undefined : providerObserved(telemetry, memory);
@@ -320,13 +321,19 @@ function shifted(memory: WatchMemory, by: number, measured: boolean): WatchMemor
   };
 }
 
-function withProviderWait(seen: Observed, now: number, limits: Limits): Observed {
+function waitStartOf(run: RunView, memory: WatchMemory, verdict: string, now: number): number {
+  if (memory.providerSince !== undefined) return memory.providerSince;
+  if (verdict !== AGENT_ERROR || memory.tickAt !== undefined) return now;
+  return Math.min(now, Math.max(memory.screenChangedAt, memory.progressAt, run.promptSentAt));
+}
+
+function withProviderWait(run: RunView, seen: Observed, now: number, limits: Limits): Observed {
   const { decision, memory } = seen;
   if (decision.kind === 'provider-wait') {
-    const since = memory.providerSince ?? now;
+    const since = waitStartOf(run, memory, decision.verdict, now);
     const held = { ...memory, providerSince: since };
     return now - since >= limits.providerWait
-      ? stuck('provider-wait', held)
+      ? stuck(decision.verdict === AGENT_ERROR ? AGENT_ERROR : 'provider-wait', held)
       : { decision, memory: held };
   }
   if (!CLEARS_PROVIDER_WAIT.includes(decision.kind)) return seen;
@@ -356,7 +363,7 @@ export function observe(
   const by = shiftOf(memory, input);
   const measured = input.mono !== undefined && memory.monoAt !== undefined;
   const base = by === undefined ? memory : shifted(memory, by, measured);
-  const seen = withProviderWait(observeAt(run, input, limits, base), input.now, limits);
+  const seen = withProviderWait(run, observeAt(run, input, limits, base), input.now, limits);
   return {
     ...seen,
     memory: { ...seen.memory, tickAt: input.now, monoAt: input.mono },

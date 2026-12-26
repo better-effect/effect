@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { panic, settleSync } from '@better-effect/kernel';
 import { describe, it } from '@rstest/core';
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { RuleTester as EslintRuleTester } from 'eslint';
@@ -74,6 +75,35 @@ export function ruleOf(plugin: unknown, name: string): Rule.RuleModule {
   const rule: unknown = rulesOf(plugin)[name];
   assert(isRuleModule(rule), `the plugin has no rule object named ${name}`);
   return rule;
+}
+
+function hasReadOnlyMessage(value: unknown): value is Error {
+  return (
+    value instanceof Error && Object.getOwnPropertyDescriptor(value, 'message')?.writable === false
+  );
+}
+
+function writableErrorOf(thrown: unknown): unknown {
+  if (!hasReadOnlyMessage(thrown)) return thrown;
+  return new Error(`${thrown.name}: ${thrown.message}`, { cause: thrown });
+}
+
+function withReadableThrow(rule: Rule.RuleModule): Rule.RuleModule {
+  return {
+    ...rule,
+    create(context) {
+      const created = settleSync(() => rule.create(context));
+      return created.kind === 'ok' ? created.value : panic(writableErrorOf(created.defect));
+    },
+  };
+}
+
+export function eslintRuleOf(name: string, rule: YagniRule): Rule.RuleModule {
+  const plugin = eslintCompatPlugin({
+    meta: { name: 'better-effect-lint-harness' },
+    rules: { [name]: rule },
+  });
+  return withReadableThrow(ruleOf(plugin, name));
 }
 
 export function eslintPluginOf(plugin: unknown): ESLint.Plugin {
@@ -209,11 +239,7 @@ export function runRuleCases(
     EslintRuleTester.describe = describe;
     EslintRuleTester.it = it;
     EslintRuleTester.itOnly = it;
-    const plugin = eslintCompatPlugin({
-      meta: { name: 'better-effect-lint-harness' },
-      rules: { [name]: rule },
-    });
-    const eslintRule = ruleOf(plugin, name);
+    const eslintRule = eslintRuleOf(name, rule);
     const tester = new EslintRuleTester({
       languageOptions: {
         parser: tseslint.parser,

@@ -132,7 +132,7 @@ async function said<A>(work: Op<A, TrackerError>): Promise<unknown> {
   return result.kind === 'failure' ? `failed: ${result.error.class}` : result.kind;
 }
 
-describe('claim refs wiring: unit tests generated from this BDD description: Given one machine that writes its claim refs by git and one that writes them by the API, over one real bare repository, When both claim, list and release the same item, Then a claim of one is exists for the other and both list it (CRW-01, CRW-02), a claim that the API makes while the push is on its way wins and the push reads exists (CRW-03), a ref that the other machine made again is not deleted (CRW-04), a git that does not reach the remote falls back to the API (CRW-05), the key decides the path, the board client and the event (CRW-06), and a claim that is created by the API is still one lock with the git machine and is deleted by git (CRW-07)', () => {
+describe('claim refs wiring: unit tests generated from this BDD description: Given one machine that writes its claim refs by git and one that writes them by the API, over one real bare repository, When both claim, list and release the same item, Then a claim of one is exists for the other and both list it (CRW-01, CRW-02), a claim that the API makes while the push is on its way wins and the push reads exists (CRW-03), a ref that the other machine made again is not deleted (CRW-04), a git that does not reach the remote falls back to the API (CRW-05), the key decides the path, the board client and the event (CRW-06), and a claim that is created by the API is still one lock with the git machine and is deleted by git (CRW-07), and the key questionScan of github reaches the tracker with its file (CRW-08)', () => {
   let root = '';
   beforeEach(() => {
     root = realpathSync(mkdtempSync(path.join(tmpdir(), 'zf-claim-wiring-')));
@@ -267,4 +267,23 @@ describe('claim refs wiring: unit tests generated from this BDD description: Giv
     },
     CASE_MS,
   );
+
+  it('[CRW-08] the key questionScan reaches the tracker input with the file of the home, and with no key neither is there (valid, invalid)', () => {
+    const inputOf = (github: GithubConfig | undefined) => {
+      const wiring = claimRefsWiring({
+        claims: undefined,
+        github,
+        repository: REPOSITORY,
+        git: gitPort({ mainClone: root, exec: execOf(ENVIRONMENT), env: ENVIRONMENT }),
+        log: { event: () => undefined },
+      });
+      const parts = { home: root, exec: execOf(ENVIRONMENT), ...wiring.tracker };
+      return trackerInputOf(parts, REPOSITORY, []);
+    };
+    expect(inputOf({ questionScan: 'created' })).toMatchObject({
+      questionScan: 'created',
+      questionFile: path.join(root, 'question-scan.json'),
+    });
+    expect(inputOf(undefined)).not.toHaveProperty('questionFile');
+  });
 });
