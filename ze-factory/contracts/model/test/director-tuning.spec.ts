@@ -22,6 +22,8 @@ describe('director tuning: unit tests generated from this BDD description: Given
       holdMaxMinutes: 30,
       vendorBaseMinutes: 15,
       vendorMaxMinutes: 120,
+      vendorAgentErrorSlots: 3,
+      vendorAgentErrorWindowMinutes: 10,
       slotParkBaseMinutes: 15,
       slotParkMaxHours: 4,
       jobParkBaseMinutes: 60,

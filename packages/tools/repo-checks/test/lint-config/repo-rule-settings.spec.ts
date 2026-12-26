@@ -126,6 +126,13 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
+  it('[RRS-08] no-raw-throw is an error at both gates and has no off setting', () => {
+    expect(settingsOfID('no-raw-throw')).toStrictEqual([
+      { gate: 'changed', level: 'error' },
+      { gate: 'root', level: 'error', files: ['ts'] },
+    ]);
+  });
+
   it('[NCB-4] the root ESLint blocks carry naming-convention at warn and the changed ESLint blocks at error, both with the options; the oxlint root blocks carry no entry for it', () => {
     expect(entryOf(gateBlocks('eslint', 'root', []), NAMING_RULE)).toEqual([
       'warn',
