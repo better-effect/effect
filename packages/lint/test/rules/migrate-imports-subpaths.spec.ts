@@ -154,6 +154,11 @@ const areaCases: readonly InvalidCase[] = [
     "import * as protobuf from 'effect/unstable/protobuf';",
     atColumn(8, 'effect/unstable/protobuf', 'effect/protobuf'),
   ),
+  reported(
+    '[SMF-09] [regression] a named import from an unstable area keeps its import path',
+    "import { X } from 'effect/unstable/protobuf';",
+    atColumn(10, 'effect/unstable/protobuf/X', 'effect/protobuf'),
+  ),
 ];
 
 const otherImports: readonly InvalidCase[] = [

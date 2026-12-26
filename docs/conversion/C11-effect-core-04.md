@@ -959,7 +959,7 @@ A user-land scheduler, for when the engine's own one felt too built-in.
 
 # packages/effect/Schema → better-effect
 
-`jsonText` on this page is the shared JSON-text codec: `z.codec(z.string(), z.json(), { decode: (s, ctx) => { try { return JSON.parse(s) } catch { ctx.issues.push({ code: "invalid_format", format: "json", input: s }); return z.NEVER } }, encode: (v) => JSON.stringify(v) })`, kept in `domain/schemas.ts`. Bad JSON becomes a `ParseError` issue, never a throw (S-schema-09, DL-104).
+`jsonText` on this page is the codec that "Notes and gaps" defines (DL-455).
 
 Upstream purpose: The upstream data-modelling library: schema constructors for every TypeScript shape, a large catalogue of ready-made schemas (strings, numbers, dates, binary, network addresses, DNS records, crypto keys, HTTP pieces, upstream data types), refinements and checks, transformations and codecs, class-based models, decoding and encoding in several result styles, and derivation of JSON Schema, formatters, equivalences, optics and Standard Schema recipes.
 
@@ -1275,9 +1275,9 @@ Package fate: see package summary (the Schema family inside `effect`: Schema, Sc
 | `DateFromString` | const | `standard` | `z.pipe(z.iso.datetime(), z.transform((s) => new Date(s)))` |  |
 | `DateFromMillis` | interface | `not-needed` | Nothing to declare: write `typeof DateFromMillis` after `const DateFromMillis = z.pipe(z.number(), z.transform((ms) => new Date(ms)))`; the value type is `z.output<typeof DateFromMillis>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `DateFromMillis` | const | `standard` | `z.pipe(z.number(), z.transform((ms) => new Date(ms)))` |  |
-| `fromJsonString` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `z.pipe(jsonText, Payload)` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `fromJsonString` | function | `standard` | `z.pipe(jsonText, Payload)` | A `JSON.parse` throw should become an issue: use the validator's JSON codec where it has one |
-| `UnknownFromJsonString` | const | `standard` | `jsonText` |  |
+| `fromJsonString` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `decodeJSON(Payload)(text)` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `fromJsonString` | function | `package` | `decodeJSON(Payload)(text)` | From `@better-effect/schema`: text that is not JSON and a wrong shape both fail with `ParseError` |
+| `UnknownFromJsonString` | const | `package` | `decodeJSON(z.unknown())(text)` | From `@better-effect/schema`: the value stays `unknown`, and text that is not JSON fails with `ParseError` |
 | `File` | interface | `not-needed` | Nothing to declare: write `typeof File` after `const File = z.file()`; the value type is `z.output<typeof File>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `File` | const | `standard` | `z.file()` |  |
 | `FormData` | interface | `not-needed` | Nothing to declare: write `typeof FormData` after `const FormData = z.instanceof(FormData)`; the value type is `z.output<typeof FormData>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
@@ -1788,7 +1788,7 @@ Seven hundred and nine exports, including a schema for IPv6 unique-local address
 - `Schema.Date` (interface) → Nothing to declare: write `typeof Date` after `const Date = z.date()`; the value type is `z.output<typeof Date>`
 - `Schema.DateFromString` (interface) → Nothing to declare: write `typeof DateFromString` after `const DateFromString = z.pipe(z.iso.datetime(), z.transform((s) => new Date(s)))`; the value type is `z.output<typeof DateFromString>`
 - `Schema.DateFromMillis` (interface) → Nothing to declare: write `typeof DateFromMillis` after `const DateFromMillis = z.pipe(z.number(), z.transform((ms) => new Date(ms)))`; the value type is `z.output<typeof DateFromMillis>`
-- `Schema.fromJsonString` (interface) → Nothing to declare: the type is inferred from what you write, `z.pipe(jsonText, Payload)`
+- `Schema.fromJsonString` (interface) → Nothing to declare: the type is inferred from what you write, `decodeJSON(Payload)(text)`
 - `Schema.File` (interface) → Nothing to declare: write `typeof File` after `const File = z.file()`; the value type is `z.output<typeof File>`
 - `Schema.FormData` (interface) → Nothing to declare: write `typeof FormData` after `const FormData = z.instanceof(FormData)`; the value type is `z.output<typeof FormData>`
 - `Schema.fromFormData` (interface) → Nothing to declare: the type is inferred from what you write, `decode(SignupForm)(Object.fromEntries(formData))`
@@ -1902,7 +1902,7 @@ Seven hundred and nine exports, including a schema for IPv6 unique-local address
 - `Schema.overrideToEquivalence` → `util.isDeepStrictEqual(a, b)`
 - `Schema.toEquivalence` → `util.isDeepStrictEqual(a, b)`
 
-**An open standard covers it** (`standard`, 224)
+**An open standard covers it** (`standard`, 222)
 
 - `Schema.MakeOptions` → Validator parse options, e.g. `User.parse(input, { reportInput: false })`
 - `Schema.BottomWithoutNew` → `StandardSchemaV1<Input, Output>` from `@standard-schema/spec`
@@ -2072,8 +2072,6 @@ Seven hundred and nine exports, including a schema for IPv6 unique-local address
 - `Schema.Date` (const) → `z.date()`
 - `Schema.DateFromString` (const) → `z.pipe(z.iso.datetime(), z.transform((s) => new Date(s)))`
 - `Schema.DateFromMillis` (const) → `z.pipe(z.number(), z.transform((ms) => new Date(ms)))`
-- `Schema.fromJsonString` (function) → `z.pipe(jsonText, Payload)`
-- `Schema.UnknownFromJsonString` → `jsonText`
 - `Schema.File` (const) → `z.file()`
 - `Schema.FormData` (const) → `z.instanceof(FormData)`
 - `Schema.fromFormData` (function) → `decode(SignupForm)(Object.fromEntries(formData))`
@@ -2388,6 +2386,8 @@ A validation library, a codec framework, a network-address catalogue and a class
 - Upstream data types (Option, Chunk, HashMap, Cause, Exit, Redacted, Duration, DateTime, BigDecimal) follow their own modules: absent values are `undefined`, collections are platform collections, failures are `NamedError` values, secrets use the `redacted` proposal, time is milliseconds or (in application code) Temporal.
 - Class-based models (`Schema.Class`, `TaggedClass`) become an object schema plus an inferred type. Behaviour lives in functions beside the data, not in methods on a validated class (C-07).
 - Sketch (example only): `const User = z.object({ id: z.uuid(), email: z.email(), role: z.prefault(z.enum(["admin", "member"]), "member") }); const createUser = (body: unknown) => op<{ errors: ParseError | DbError; deps: { db: Db } }>('createUser')(async ({ use, deps, signal }) => { const user = await use(decode(User)(body)); return deps.db.insert(user, { signal }); });`
+- JSON text: `fromJsonString` and `UnknownFromJsonString` become `decodeJSON(schema)(text)` from `@better-effect/schema` (DL-455), an op that fails with `ParseError`. `encodeJSON(schema)(value)` writes the text.
+- JSON text inside a schema field: `decodeJSON` returns an op, not a schema, so the field keeps a codec: `z.pipe(jsonText, Payload)`. `jsonText` is not a zod export. You keep it in `domain/schemas.ts`: `z.codec(z.string(), z.json(), { decode: async (text, context) => { const decoded = await run(decodeJSON(z.json())(text)); if (decoded.kind !== "failure") return unwrap(decoded); context.issues.push({ code: "custom", input: text, message: decoded.error.message }); return z.NEVER; }, encode: async (value, context) => { const encoded = await run(encodeJSON(z.json())(value)); if (encoded.kind !== "failure") return unwrap(encoded); context.issues.push({ code: "custom", input: value, message: encoded.error.message }); return z.NEVER; } })`. `run` and `unwrap` come from `@better-effect/core`. The codec is async, so read the schema with `decode(schema)`, not with `z.parse`. Text that is not JSON becomes an issue at the path of the field.
 
 ---
 <!-- file: api/packages/effect/SchemaAST.md -->
@@ -3492,7 +3492,7 @@ A bespoke schema-of-schemas plus ninety revivers to bring it back to life. JSON 
 
 # packages/effect/SchemaTransformation → better-effect
 
-`jsonText` on this page is the shared JSON-text codec: `z.codec(z.string(), z.json(), { decode: (s, ctx) => { try { return JSON.parse(s) } catch { ctx.issues.push({ code: "invalid_format", format: "json", input: s }); return z.NEVER } }, encode: (v) => JSON.stringify(v) })`, kept in `domain/schemas.ts`. Bad JSON becomes a `ParseError` issue, never a throw (S-schema-09, DL-104).
+JSON text is decoded with `decodeJSON(schema)(text)` from `@better-effect/schema` (DL-455).
 
 Upstream purpose: Two-way transformations for upstream schemas: a transformation pairs a decode getter with an encode getter, and a middleware wraps the whole parse. Includes constructors, composition and a catalogue of ready-made pairs (string to number, bigint, date, duration, URL, bytes; Option conversions; JSON, form data and URL params; time zones and date-times).
 
@@ -3548,7 +3548,7 @@ Package fate: see package summary
 | `stringFromBase64UrlString` | const | `standard` | `z.pipe(z.string().check(z.regex(/^[A-Za-z0-9_-]*={0,2}$/)), z.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s, { alphabet: "base64url" }))))` | Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64url'))`. |
 | `stringFromHexString` | const | `standard` | `z.pipe(z.hex(), z.transform((s) => new TextDecoder().decode(Uint8Array.fromHex(s))))` | Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'hex'))`. |
 | `stringFromUriComponent` | const | `standard` | `z.pipe(z.string(), z.transform((s) => decodeURIComponent(s)))` |  |
-| `fromJsonString` | function | `standard` | `z.pipe(jsonText, Payload)` |  |
+| `fromJsonString` | function | `package` | `decodeJSON(Payload)(text)` | From `@better-effect/schema`: text that is not JSON and a wrong shape both fail with `ParseError` |
 | `fromFormData` | const | `standard` | `decode(Form)(Object.fromEntries(formData))` | Convert, then decode |
 | `fromURLSearchParams` | const | `standard` | `decode(Query)(Object.fromEntries(url.searchParams))` | Convert, then decode |
 | `timeZoneOffsetFromNumber` | const | `standard` | `z.int()` | Offset in milliseconds |
@@ -3575,7 +3575,7 @@ Pairs of functions, promoted to a concept. The decode half is `.transform`; the 
 - `SchemaTransformation.optionFromOptionalKey` → `z.object({ nick: z.optional(z.string()) })`
 - `SchemaTransformation.optionFromOptional` → `z.object({ nick: z.optional(z.string()) })`
 
-**An open standard covers it** (`standard`, 33)
+**An open standard covers it** (`standard`, 32)
 
 - `SchemaTransformation.transform` → `z.pipe(z.string(), z.transform((s) => s.length))`
 - `SchemaTransformation.transformOptional` → `z.pipe(z.optional(z.string()), z.transform((s) => s ?? "n/a"))`
@@ -3602,7 +3602,6 @@ Pairs of functions, promoted to a concept. The decode half is `.transform`; the 
 - `SchemaTransformation.stringFromBase64UrlString` → `z.pipe(z.string().check(z.regex(/^[A-Za-z0-9_-]*={0,2}$/)), z.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s, { alphabet: "base64url" }))))` (Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64url'))`)
 - `SchemaTransformation.stringFromHexString` → `z.pipe(z.hex(), z.transform((s) => new TextDecoder().decode(Uint8Array.fromHex(s))))` (Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'hex'))`)
 - `SchemaTransformation.stringFromUriComponent` → `z.pipe(z.string(), z.transform((s) => decodeURIComponent(s)))`
-- `SchemaTransformation.fromJsonString` → `z.pipe(jsonText, Payload)`
 - `SchemaTransformation.fromFormData` → `decode(Form)(Object.fromEntries(formData))`
 - `SchemaTransformation.fromURLSearchParams` → `decode(Query)(Object.fromEntries(url.searchParams))`
 - `SchemaTransformation.timeZoneOffsetFromNumber` → `z.int()`
@@ -3629,6 +3628,7 @@ A catalogue of conversion pairs. Validators ship the same ones as coercions and 
 - Middleware around parsing is not a schema feature in better-effect: `decode(schema)(input)` is an op, so `recover`, `mapError`, `timeout` and `traced` apply to it like to any other op.
 - Effectful transformations are split in two steps: decode, then run an op on the decoded value (see SchemaGetter).
 - Option-producing transformations disappear with Option: optional and nullable inputs normalise to `undefined`.
+- `fromJsonString` is one op here, not a transformation: `decodeJSON(Payload)(text)` from `@better-effect/schema` (DL-455). For JSON text inside a schema field, see the notes of the Schema page.
 
 ---
 <!-- file: api/packages/effect/Scope.md -->
