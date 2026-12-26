@@ -99,10 +99,10 @@ describe('local/short-suite-title', () => {
   });
 
   it('[SST-07] an id that no it title holds is named and stops the fix', () => {
-    const two = suite(`load gate: ${PHRASE}: Given a load (LG-01, LG-02)`);
-    const first = "it('[LG-01] waits', () => {});";
-    const both = `${first}\nit('[LG-02] starts', () => {});`;
-    expectKept(`${two}\n${first}`, lostIds('LG-02'));
+    const two = suite(`load gate: ${PHRASE}: Given a load (QXA-01, QXA-02)`);
+    const first = "it('[QXA-01] waits', () => {});";
+    const both = `${first}\nit('[QXA-02] starts', () => {});`;
+    expectKept(`${two}\n${first}`, lostIds('QXA-02'));
     expectCut(`${two}\n${both}`, `${CUT}\n${both}`);
   });
 
@@ -126,19 +126,19 @@ describe('local/short-suite-title', () => {
   });
 
   it('[SST-11] an id in the it title of the file before does not count', () => {
-    expectSilent("it('[LG-01] waits', () => {});");
-    expectKept(suite(`load gate: ${PHRASE}: Given a load (LG-01)`), lostIds('LG-01'));
+    expectSilent("it('[QXA-01] waits', () => {});");
+    expectKept(suite(`load gate: ${PHRASE}: Given a load (QXA-01)`), lostIds('QXA-01'));
     expectSilent('');
   });
 
   it('[SST-12] a renamed, a namespace and an aliased describe are cut', () => {
-    const before = `('load gate: ${PHRASE}: Given a load (LG-01)', () => {});`;
+    const before = `('load gate: ${PHRASE}: Given a load (QXA-01)', () => {});`;
     const after = "('load gate', () => {});";
     const heads = [
-      "import { describe as group } from '@rstest/core';\nit('[LG-01] waits', () => {});\ngroup",
-      "import * as rstest from '@rstest/core';\nrstest.it('[LG-01] waits', () => {});\nrstest.describe.only",
-      "const group = describe.skipIf(true);\nit('[LG-01] waits', () => {});\ngroup",
-      "const modeIt = it.skipIf(true);\nmodeIt('[LG-01] waits', () => {});\ndescribe",
+      "import { describe as group } from '@rstest/core';\nit('[QXA-01] waits', () => {});\ngroup",
+      "import * as rstest from '@rstest/core';\nrstest.it('[QXA-01] waits', () => {});\nrstest.describe.only",
+      "const group = describe.skipIf(true);\nit('[QXA-01] waits', () => {});\ngroup",
+      "const modeIt = it.skipIf(true);\nmodeIt('[QXA-01] waits', () => {});\ndescribe",
     ];
     for (const head of heads) expectCut(`${head}${before}`, `${head}${after}`);
   });
@@ -183,12 +183,12 @@ describe('local/short-suite-title', () => {
     const range = suite(`load gate: ${PHRASE}: each case passes (HC-claude-01..28)`);
     const built = 'for (const each of cases) it(`[${each.id}] ${each.title}`, () => {});';
     const other = "it('[HC-codex-01] starts', () => {});";
-    const capital = suite(`load gate: ${PHRASE}: Given a gate (GAT-18B)`);
-    const parent = "it('[GAT-18] runs', () => {});";
-    const held = "it('[GAT-18B] runs', () => {});";
+    const capital = suite(`load gate: ${PHRASE}: Given a gate (QXB-18B)`);
+    const parent = "it('[QXB-18] runs', () => {});";
+    const held = "it('[QXB-18B] runs', () => {});";
     expectKept(`${range}\n${built}`, lostIds('HC-claude-01'));
     expectKept(`${range}\n${other}`, lostIds('HC-claude-01'));
-    expectKept(`${capital}\n${parent}`, lostIds('GAT-18B'));
+    expectKept(`${capital}\n${parent}`, lostIds('QXB-18B'));
     expectCut(`${capital}\n${held}`, `${CUT}\n${held}`);
   });
 });
