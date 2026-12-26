@@ -1,6 +1,6 @@
 import path from 'node:path';
 import ts from 'typescript';
-import { PUBLIC_ENTRIES } from './changed-lint-public.ts';
+import { PUBLIC_ENTRIES } from '../config/lint/public-entries.ts';
 import type { PublicExports } from './changed-lint-public.ts';
 
 export const UNDOCUMENTED_MESSAGE_ID = 'ae-undocumented';

@@ -427,7 +427,7 @@
     "--file"
   ],
   "closedFolders": "tools/config/closed-folders/closed-folders.json",
-  "publicEntries": "tools/scripts/changed-lint-public.ts",
+  "publicEntries": "tools/config/lint/public-entries.ts",
   "roomPrepareStages": ["plan", "plan-review"],
   "frozenPaths": [
     "(^|/)(fixtures|fixture|__snapshots__)/",

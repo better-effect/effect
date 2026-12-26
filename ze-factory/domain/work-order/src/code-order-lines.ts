@@ -39,11 +39,11 @@ export function reviewFileLines(order: WorkOrder): readonly string[] {
   ];
 }
 
-const CI_GATE = 'preflight';
+const NOT_NAMED: readonly string[] = Object.freeze(['preflight', 'repo-checks']);
 
 export function gateNamesOf(state: WorkOrder['state']): string | undefined {
   return state === 'red' || state === 'green'
-    ? LOCAL_GATE_NAMES[state].filter((name) => name !== CI_GATE).join(', ')
+    ? LOCAL_GATE_NAMES[state].filter((name) => !NOT_NAMED.includes(name)).join(', ')
     : undefined;
 }
 

@@ -9,7 +9,7 @@ import type {
   MergeQueuePort,
   PullRequestPort,
 } from '@better-effect/zf-ports';
-import { listsNoRedFiles, newestOfKey } from '@better-effect/zf-process-rules';
+import { listsNoRedFiles } from '@better-effect/zf-process-rules';
 import type { CodeLookup, Marker, MarkerText } from '@better-effect/zf-process-rules';
 import { logTail } from './input-cut.ts';
 import { failedRuns, inputFilesOf } from './inputs.ts';
@@ -242,7 +242,8 @@ function none(): Op<undefined> {
 }
 
 function planHasNoRed({ snapshot, markers }: CollectInput): boolean {
-  return listsNoRedFiles(snapshot.issue.body, newestOfKey(markers, 'plan-ready')?.body);
+  const ready = markers.findLast((marker) => marker.key === 'plan-ready');
+  return listsNoRedFiles(snapshot.issue.body, ready?.body);
 }
 
 function partsOf(tracker: Tracker, git: GitPort, input: CollectInput, refs: Refs) {

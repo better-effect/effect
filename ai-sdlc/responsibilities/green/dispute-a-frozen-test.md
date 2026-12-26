@@ -22,7 +22,7 @@
 
 - Do not edit the test.
 - Do not end with `blocked`, and ask no question: the dispute is the exit for a frozen path, also for a conflict with main in it.
-- Do not commit or push a change to a frozen path, also not a regenerated fixture or a new digest that you measured. Put the new values, and the way you measured them, in the dispute marker. RED commits them.
+- Do not commit or push a change to a frozen path, also not a regenerated fixture or a new digest that you measured. When the gate `main-merge` lists specs and files of main, copy the list into the dispute. Put the new values, and the way you measured them, in the dispute marker. RED commits them.
 
 </do-not>
 

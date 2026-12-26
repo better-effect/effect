@@ -7,6 +7,7 @@ Before your order the runner made a scratch worktree at `origin/main` and ran th
 <switch>
 
 - When the issue is closed: go back to your task.
+- When it is an approved plan verdict of a plan that concludes `Not needed`: the close did not land, and no row closes the issue from the state plan. Write no plan and post no verdict. Add the effect `comment` with the marker <fact>tracker.markers:plan-ready</fact> for the same plan. Add the effect `swap-state-label` from `plan` to `plan-review`, with the row `plan-handoff`. The next plan review closes the issue. The outcome is `handed-off` with the release reason `handoff`, and go back to your task.
 - When it is an approved plan verdict: the review missed its label swap. Write no plan. Read `ai-sdlc/responsibilities/plan-review/write-the-plan-verdict.md`.
 - When it is "plan ready": the hand-off missed its label swap. Write no plan. Add the effect `swap-state-label` from `plan` to `plan-review`, with the row `plan-handoff-swap-repair`. The outcome is `handed-off` with the release reason `handoff`, and go back to your task.
 - When it is "lint plan gap": read `ai-sdlc/responsibilities/plan/add-files-for-a-plan-gap.md`.

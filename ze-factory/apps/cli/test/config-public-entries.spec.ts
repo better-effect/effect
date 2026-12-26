@@ -35,8 +35,8 @@ describe('config key publicEntries: unit tests generated from this BDD descripti
     const text = readFileSync(path.join(ROOT, 'ze-factory/config/ze-factory.json'), 'utf8');
     const { publicEntries } = publicEntriesIn(JSON.parse(text), problems);
     expect(problems).toStrictEqual([]);
-    expect(publicEntries).toBe('tools/scripts/changed-lint-public.ts');
-    const file = path.join(ROOT, 'tools/scripts/changed-lint-public.ts');
+    expect(publicEntries).toBe('tools/config/lint/public-entries.ts');
+    const file = path.join(ROOT, 'tools/config/lint/public-entries.ts');
     expect(existsSync(file)).toBe(true);
     expect(readFileSync(file, 'utf8')).toContain('PUBLIC_ENTRIES');
   });

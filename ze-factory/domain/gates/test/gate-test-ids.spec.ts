@@ -1,19 +1,11 @@
 import { describe, expect, it } from '@rstest/core';
-import { SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
 import type { ExecRule } from '@better-effect/zf-testkit';
 import { gatesFor } from '../src/gate-parse.ts';
 import { gate, setup, whyOf } from './support/gate-bench.ts';
 import type { Setup } from './support/gate-bench.ts';
 
-const TOOL = `${SAMPLE_MAIN_CLONE}/tools/scripts/check-test-ids.ts`;
-const COMMAND = [
-  'node',
-  '--conditions=@better-effect/source',
-  TOOL,
-  '--changed',
-  '--base',
-  'origin/main',
-];
+const SCRIPT = 'test-ids';
+const COMMAND = ['pnpm', '--silent', SCRIPT];
 const OWN =
   'a/test/x.spec.ts:7 be/duplicate-test-id [XY-01] also names the case at b/test/y.spec.ts:3. Give this case [XY-<issue>-<n>]';
 const SHARED =
@@ -22,7 +14,6 @@ const SHARED =
 function red(output: ExecRule['output'], patch: Setup = {}): Setup {
   const { commands } = setup().input;
   return {
-    present: [TOOL],
     rules: [{ match: COMMAND, ...(output === undefined ? {} : { output }) }],
     ...patch,
     input: {
@@ -33,7 +24,7 @@ function red(output: ExecRule['output'], patch: Setup = {}): Setup {
   };
 }
 
-describe('the test-ids gate: unit tests generated from this BDD description: Given a RED branch and the check of the test ids in the main clone, When the runner runs the gates before the hand-in, Then the gate belongs to RED only (GTID-01), a branch with no duplicate passes (GTID-02), each duplicate is one finding with the text of the tool (GTID-03), a spec file with shared ids gives no finding (GTID-04), and a missing tool or a run with no verdict stops nothing (GTID-05)', () => {
+describe('the test-ids gate: unit tests generated from this BDD description: Given a RED branch and the check of the test ids that the root script `test-ids` runs, When the runner runs the gates before the hand-in, Then the gate belongs to RED only (GTID-01), a branch with no duplicate passes (GTID-02), each duplicate is one finding with the text of the tool (GTID-03), a spec file with shared ids gives no finding (GTID-04), and a missing script or a run with no verdict stops nothing (GTID-05)', () => {
   it('[GTID-01] the gate runs at RED after closed-folders, and GREEN has no such gate (valid)', () => {
     const names = ['closed-folders', 'test-ids', 'red-scope'];
     expect(gatesFor('red', names)).toStrictEqual(names);
@@ -45,7 +36,7 @@ describe('the test-ids gate: unit tests generated from this BDD description: Giv
       red({ stdout: 'check-test-ids: 2 added test ids, 0 duplicates' }),
     );
     expect(result.kind).toBe('pass');
-    const calls = s.exec.calls.filter((call) => call.args.includes(TOOL));
+    const calls = s.exec.calls.filter((call) => call.args.includes(SCRIPT));
     expect(calls.map(({ heavy, cwd }) => ({ heavy, cwd }))).toStrictEqual([
       { heavy: false, cwd: s.input.worktree },
     ]);
@@ -69,9 +60,9 @@ describe('the test-ids gate: unit tests generated from this BDD description: Giv
     expect(whyOf(both.result)).not.toContain('[XR-1]');
   });
 
-  it('[GTID-05] a missing tool, a tool that refuses its input and a crash let the branch go (exceptional)', async () => {
+  it('[GTID-05] a missing script, a tool that refuses its input and a crash let the branch go (exceptional)', async () => {
     const runs = [
-      red(undefined, { present: [], absent: [TOOL] }),
+      red({ code: 1, stderr: 'ERR_PNPM_NO_SCRIPT Missing script: test-ids' }),
       red({ code: 2, stderr: 'check-test-ids: unknown argument: --changed' }),
       red({ code: 1, stderr: 'SyntaxError: Unexpected token' }),
     ];

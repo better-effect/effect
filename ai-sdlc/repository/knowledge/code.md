@@ -110,7 +110,7 @@ No comments in code, tests or tools, except a `// workaround: <link>` to the iss
 
 ## Doc blocks and examples
 
-- A public export is a name that an entry in `PUBLIC_ENTRIES` of `tools/scripts/changed-lint-public.ts` exports. Read that list. A package that has no entry in it has no public exports for this rule.
+- A public export is a name that an entry in `PUBLIC_ENTRIES` of `tools/config/lint/public-entries.ts` exports. Read that list. A package that has no entry in it has no public exports for this rule.
 - A `/** */` block on any other name fails the lint rule `no-comments` with the message id `docNotPublic` (`packages/lint/src/rules/no-comments.ts`). Read `inputs/changed-lint.txt` for it; do not plan a doc block there.
 - A public export has one `/** */` block. The API doc gate fails on each public export with no block in a source file that the change touches, also on an export that the change leaves as it is (`tools/scripts/api-report-docs.ts`). In a file that the change does not touch, it is a warning.
 - The block holds one summary sentence, the tags `@deprecated`, `@internal` or `@mirrors <target>`, and `@see` to its doc page. The link has the form `https://better-effect.dev/api/<package>/<name>`, with no query and no fragment. `<name>` is the export name with its capitals (`/api/core/mapError`), not the file name of the page (`map-error.md`). The lint rule `see-link-resolves` (`packages/lint/src/rules/see-link-resolves/judge.ts`) reports any other form as malformed, and a link to a page that its page list does not hold as dead. `changed-lint` gives the rule the pages that `packages/*/docs/*.md` hold.
