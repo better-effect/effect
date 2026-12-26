@@ -19,7 +19,7 @@ import {
   type ModelDeps,
   type ToolFailureOutput,
 } from "./recipe-ai.js";
-import { elicit, toMcpTool, toMcpFailure, type McpFailure } from "./recipe-ai.mcp.js";
+import { elicit, toMCPTool, toMcpFailure, type McpFailure } from "./recipe-ai.mcp.js";
 
 class InvoiceNotFound extends NamedError("InvoiceNotFound")<{ id: string }> {}
 class RateLimited extends NamedError("RateLimited")<{ retryAfter: number }> {}
@@ -146,7 +146,7 @@ const server = new McpServer({ name: "billing", version: "1.0.0" });
 server.registerTool(
   "get_invoice",
   { description: "Look up one invoice", inputSchema: Input },
-  toMcpTool((input: { id: string }) => getInvoice(input.id), {
+  toMCPTool((input: { id: string }) => getInvoice(input.id), {
     deps: { db },
     failures: { InvoiceNotFound: (e) => "No invoice " + e.id, RateLimited: () => "Busy" },
   }),
@@ -154,8 +154,8 @@ server.registerTool(
 server.registerTool(
   "bad",
   { inputSchema: Input },
-  // @ts-expect-error toMcpTool failures are exhaustive too
-  toMcpTool((input: { id: string }) => getInvoice(input.id), { deps: { db }, failures: { InvoiceNotFound: () => "" } }),
+  // @ts-expect-error toMCPTool failures are exhaustive too
+  toMCPTool((input: { id: string }) => getInvoice(input.id), { deps: { db }, failures: { InvoiceNotFound: () => "" } }),
 );
 const callRemote = (ctxSignalUser: (signal: AbortSignal) => Promise<CallToolResult>) =>
   op<{ errors: McpFailure }>("callRemote")(async ({ use, signal }) => {
