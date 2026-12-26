@@ -94,6 +94,7 @@ export const STRICT_EXTRA: readonly string[] = [
   'no-leaky-failure-body',
   'no-tag-on-data',
   'no-unbounded-capacity',
+  'no-unbounded-retry',
   'no-unlisted-secret',
   'no-untyped-failure',
   'suggest-extract',
