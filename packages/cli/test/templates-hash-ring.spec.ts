@@ -260,7 +260,9 @@ const result = { stable: JSON.stringify(first) === JSON.stringify(keys.map((key)
 
   it('[HR-11] [regression] a member added without a weight takes the exported DEFAULT_WEIGHT of 1', async () => {
     const { dir, generated } = await writeRing();
-    expect(generated).toEqual([{ module: HASH_RING_ID, path: HASH_RING_ID, status: 'written' }]);
+    expect(generated).toStrictEqual([
+      { module: HASH_RING_ID, path: HASH_RING_ID, status: 'written' },
+    ]);
     const shipped = await readFileText(dir, HASH_RING_ID);
     const heavier = shipped.replace('DEFAULT_WEIGHT = 1;', 'DEFAULT_WEIGHT = 3;');
     expect(heavier).not.toBe(shipped);
@@ -286,7 +288,9 @@ const result = { value: DEFAULT_WEIGHT, omittedIsOne: owners(hashRing) === owner
 
   it('[HR-12] [regression] members whose points collide give the first member name in either add order', async () => {
     const { dir, generated } = await writeRing();
-    expect(generated).toEqual([{ module: HASH_RING_ID, path: HASH_RING_ID, status: 'written' }]);
+    expect(generated).toStrictEqual([
+      { module: HASH_RING_ID, path: HASH_RING_ID, status: 'written' },
+    ]);
     const shipped = await readFileText(dir, HASH_RING_ID);
     const untied = shipped.replace(TIE_BREAK, '');
     expect(untied).not.toBe(shipped);
