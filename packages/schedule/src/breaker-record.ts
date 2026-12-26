@@ -1,4 +1,4 @@
-import { isArray, isRecord } from '@better-effect/kernel/guards';
+import { isArray, isNonNegativeSafeInteger, isRecord } from '@better-effect/kernel/guards';
 
 /**
  * The plain JSON state of one `breaker`, as a store holds it.
@@ -59,10 +59,20 @@ export function recordOf(value: unknown): BreakerRecord {
   const { state, period, failures, openedAt, successes, trials } = value;
   const running = trialsOf(trials);
   if (!isState(state) || running === undefined) return FRESH_RECORD;
-  if (!isTime(period) || !isTime(failures) || !isTime(openedAt) || !isTime(successes)) {
+  if (
+    !isNonNegativeSafeInteger(period) ||
+    !isNonNegativeSafeInteger(failures) ||
+    !isNonNegativeSafeInteger(successes) ||
+    !isTime(openedAt)
+  ) {
     return FRESH_RECORD;
   }
   return { state, period, failures, openedAt, successes, trials: running };
+}
+
+// Past the largest safe integer, adding one can give the same number again.
+function after(period: number): number {
+  return period === Number.MAX_SAFE_INTEGER ? 0 : period + 1;
 }
 
 function admitTrial(record: BreakerRecord, limits: Limits, now: number): Admission {
@@ -82,7 +92,7 @@ export function admit(record: BreakerRecord, limits: Limits, now: number): Admis
   if (record.state === 'half-open') return admitTrial(record, limits, now);
   const left = record.openedAt + limits.open - now;
   if (left > 0) return { record, retryAfter: Math.ceil(left) };
-  const period = record.period + 1;
+  const period = after(record.period);
   return admitTrial(
     { ...record, state: 'half-open', period, successes: 0, trials: [] },
     limits,
@@ -91,7 +101,7 @@ export function admit(record: BreakerRecord, limits: Limits, now: number): Admis
 }
 
 function opened(record: BreakerRecord, now: number): BreakerRecord {
-  return { ...FRESH_RECORD, state: 'open', period: record.period + 1, openedAt: now };
+  return { ...FRESH_RECORD, state: 'open', period: after(record.period), openedAt: now };
 }
 
 function afterClosed(
@@ -121,7 +131,7 @@ function afterTrial(
   if (ending === 'abort') return trials === record.trials ? record : { ...record, trials };
   const successes = record.successes + 1;
   return successes >= limits.halfOpenTrials
-    ? { ...FRESH_RECORD, period: record.period + 1 }
+    ? { ...FRESH_RECORD, period: after(record.period) }
     : { ...record, successes, trials };
 }
 
