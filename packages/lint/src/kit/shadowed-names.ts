@@ -1,7 +1,17 @@
 import type { Fix, SourceCode } from '@oxlint/plugins';
+import { commentFreeText } from './comment-free-text.ts';
 import { importedNames } from './imports.ts';
 
 const BETTER_EFFECT_SCOPE = '@better-effect/';
+const QUOTED = /'[^'\\\n\r]*(?:\\[\s\S][^'\\\n\r]*)*'|"[^"\\\n\r]*(?:\\[\s\S][^"\\\n\r]*)*"/u
+  .source;
+const QUOTE = Object.freeze(/^['"`]/u);
+const DEPTH_STEPS: ReadonlyMap<string, number> = new Map([
+  ['[', 1],
+  ['{', 1],
+  [']', -1],
+  ['}', -1],
+]);
 const IDENTIFIER_AT_START = Object.freeze(/^(?:[\p{ID_Start}$_]|\\u)/u);
 const TYPEOF_OPERAND_AT_START = Object.freeze(
   /^(?:async(?!\s*=>)|class|function)(?![\p{ID_Continue}$])/u,
@@ -47,15 +57,44 @@ function isHiddenFrom(
   });
 }
 
+const unquoted = (piece: string): string => (QUOTE.test(piece) ? '""' : piece);
+
+function membersOf(pattern: string): readonly string[] {
+  const pieces =
+    /'[^'\\]*(?:\\[\s\S][^'\\]*)*'|"[^"\\]*(?:\\[\s\S][^"\\]*)*"|`[^`\\]*(?:\\[\s\S][^`\\]*)*`|[[\]{},]|[^'"`[\]{},]+/gu;
+  const members = [''];
+  let depth = 0;
+  for (const [piece] of pattern.matchAll(pieces)) {
+    const step = DEPTH_STEPS.get(piece) ?? 0;
+    depth += Math.min(step, 0);
+    if (depth === 0 && piece === '}') break;
+    if (depth === 1 && piece === ',') members.push('');
+    else if (depth > 0) members.push(`${members.pop() ?? ''}${unquoted(piece)}`);
+    depth += Math.max(step, 0);
+  }
+  return members;
+}
+
 function parameterNames(parameters: string): readonly string[] {
-  const members = /^\s*\{([^{}]*)\}/u.exec(parameters)?.[1];
-  const names =
-    members === undefined
-      ? parameters.replace(/[:=?][\s\S]*$/u, '').split(',')
-      : members
-          .split(',')
-          .map((member) => member.replace(/=[\s\S]*$/u, '').replace(/^[^:]*:/u, ''));
+  const names = /^\s*\{/u.test(parameters)
+    ? membersOf(parameters).map((member) =>
+        member.replace(/=[\s\S]*$/u, '').replace(/^[^:]*:/u, ''),
+      )
+    : parameters.replace(/[:=?][\s\S]*$/u, '').split(',');
   return names.map((name) => name.trim());
+}
+
+function withoutCopiedComments(sourceCode: SourceCode, text: string): string {
+  const comments = sourceCode
+    .getAllComments()
+    .map(({ range }) => sourceCode.text.slice(...range))
+    .toSorted((left, right) => right.length - left.length);
+  if (comments.length === 0) return text;
+  const spellings = comments.map((comment) =>
+    comment.replaceAll(/[$()*+./?[\\\]^{|}]/gu, String.raw`\$&`),
+  );
+  const token = new RegExp([QUOTED, ...spellings].join('|'), 'gu');
+  return text.replace(token, (found) => (QUOTE.test(found) ? found : ' '));
 }
 
 function bindingsOf(text: string, name: string): number {
@@ -68,12 +107,9 @@ function bindingsOf(text: string, name: string): number {
   return [...parameters, ...declared].filter((bound) => bound === name).length;
 }
 
-function bindsItself(
-  sourceCode: SourceCode,
-  name: string,
-  { range: [from, to], text }: Fix,
-): boolean {
-  return bindingsOf(text, name) > bindingsOf(sourceCode.text.slice(from, to), name);
+function bindsItself(sourceCode: SourceCode, name: string, { range, text }: Fix): boolean {
+  const written = withoutCopiedComments(sourceCode, text);
+  return bindingsOf(written, name) > bindingsOf(commentFreeText(sourceCode, range), name);
 }
 
 export function writesShadowedName(sourceCode: SourceCode, fixes: readonly Fix[]): boolean {
