@@ -3,7 +3,7 @@ import { check, itemOf, pullOf } from '@better-effect/zf-process-rules/testkit';
 import { inputFilesOf } from '../src/inputs.ts';
 
 describe('pr-checks.json of the inputs', () => {
-  it('[ADIN-31] each check has the id of its CI run, and null when it has no run (valid, invalid)', () => {
+  it('[ADIN-31] [regression] each check has the id of its CI run, and null when it has no run (valid, invalid)', () => {
     const checks = [check('lint', 'failure', 123), check('review/verdict', 'success')];
     const files = inputFilesOf({
       state: 'merge',
@@ -18,8 +18,8 @@ describe('pr-checks.json of the inputs', () => {
     const parsed: unknown = JSON.parse(text);
     expect(parsed).toMatchObject({
       checks: [
-        { name: 'lint', run: 123 },
-        { name: 'review/verdict', run: null },
+        { name: 'lint', runId: 123 },
+        { name: 'review/verdict', runId: null },
       ],
     });
   });

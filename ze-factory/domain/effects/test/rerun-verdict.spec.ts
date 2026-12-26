@@ -31,6 +31,10 @@ function withJob(job: PullCheck): Partial<PullSnapshot> {
   return { checks: [job, CI, SUCCESS] };
 }
 
+function withStatus(status: PullCheck): Partial<PullSnapshot> {
+  return { checks: [checkOf('Verdict', 'failure', BEFORE), CI, status] };
+}
+
 function approval(sha: string) {
   const body = `VERDICT: APPROVED\nROUND: 1\nstage=code-review round=1 reviewer=${SAMPLE_AGENT} model=${SAMPLE_MODEL} sha=${sha}`;
   return { ...claimComment(901), body };
@@ -104,23 +108,34 @@ describe('rerun-verdict of an approved head', () => {
     expect(writes(bench)).toStrictEqual([]);
   });
 
-  it('[RVD-06] a second attempt with no QUEUED marker is refused, because Verdict ran after the success (invalid)', async () => {
+  it('[RVD-06] a second attempt with no QUEUED marker is refused, because Verdict started at or after the success (invalid)', async () => {
     const first = benchOf();
     const second = benchOf({}, withJob(checkOf('Verdict', 'failure', AFTER)));
+    const equal = benchOf({}, withJob(checkOf('Verdict', 'failure', APPROVED_AT)));
     expect(await refusalOf(first)).toBe('done');
     expect(await refusalOf(second)).toBe(UNPROVEN);
-    expect([first, second].flatMap((bench) => writes(bench))).toStrictEqual(['rerunVerdict']);
+    expect(await refusalOf(equal)).toBe(UNPROVEN);
+    const benches = [first, second, equal];
+    expect(benches.flatMap((bench) => writes(bench))).toStrictEqual(['rerunVerdict']);
   });
 
   it('[RVD-07] a check with no readable time is refused, and an old red job beside a running one is not red (exceptional)', async () => {
+    const red = checkOf('Verdict', 'failure', BEFORE);
+    const queued = checkOf('Verdict', 'queued');
     const untimed = benchOf({}, withJob(checkOf('Verdict', 'failure')));
-    const running = benchOf(
-      {},
-      { checks: [checkOf('Verdict', 'failure', BEFORE), checkOf('Verdict', 'queued'), SUCCESS] },
-    );
+    const undated = benchOf({}, withJob(checkOf('Verdict', 'failure', 'no date')));
+    const noTime = benchOf({}, withStatus(checkOf('review/verdict', 'success')));
+    const noDate = benchOf({}, withStatus(checkOf('review/verdict', 'success', 'no date')));
+    const running = benchOf({}, { checks: [red, queued, SUCCESS] });
+    const turned = benchOf({}, { checks: [queued, red, SUCCESS] });
     expect(await refusalOf(untimed)).toBe(UNPROVEN);
+    expect(await refusalOf(undated)).toBe(UNPROVEN);
+    expect(await refusalOf(noTime)).toBe(UNPROVEN);
+    expect(await refusalOf(noDate)).toBe(UNPROVEN);
     expect(await refusalOf(running)).toBe('the job Verdict is not red');
-    expect([untimed, running].flatMap((bench) => writes(bench))).toStrictEqual([]);
+    expect(await refusalOf(turned)).toBe('the job Verdict is not red');
+    const benches = [untimed, undated, noTime, noDate, running, turned];
+    expect(benches.flatMap((bench) => writes(bench))).toStrictEqual([]);
   });
 
   it('[RVD-08] two of them in one result are a problem of the result (invalid)', () => {
