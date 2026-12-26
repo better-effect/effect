@@ -304,7 +304,25 @@ describe('api-report checks docs on public exports (DL-217)', () => {
     expect(verdict).toEqual({ failures: [], warnings: [], notes: [] });
   });
 
-  it('[DC-14] [regression] unknown changed paths fail a finding of a package with no public entry (exceptional)', () => {
+  it.each([
+    ['another package', 'packages/other/src/index.ts'],
+    ['the test folder of the package', 'packages/kernel/test/index.ts'],
+    ['a folder whose name starts with src', 'packages/kernel/src2/index.ts'],
+  ] as const)(
+    '[DC-20] a listed file of %s does not make the package public (invalid)',
+    (_what, listed) => {
+      const verdict = docVerdict([finding('packages/kernel/dist/a.d.ts')], {
+        project: 'kernel',
+        changed: ['packages/kernel/src/a.ts'],
+        publicExports: { [listed]: ['x'] },
+        sourceOf: mapped,
+      });
+
+      expect(verdict).toEqual({ failures: [], warnings: [], notes: [] });
+    },
+  );
+
+  it('[DC-14][regression] unknown changed paths fail a finding of a package with no public entry (exceptional)', () => {
     const found = [finding('packages/cli/dist/ports.d.ts')];
     const verdict = docVerdict(found, {
       project: 'cli',

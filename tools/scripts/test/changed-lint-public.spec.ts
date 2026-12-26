@@ -107,6 +107,19 @@ describe('[repo-public-exports] the public exports of the package entries', () =
     expect(Object.keys(first)).toStrictEqual(Object.keys(first).toSorted());
   });
 
+  it('[RPE-13] the keys are sorted when the entry names its files in reverse order (valid)', () => {
+    const root = rootWith({
+      'packages/a/package.json': packageManifest({ '.': './src/index.ts' }),
+      'packages/a/src/index.ts': "export { z } from './z.ts';\nexport { a } from './a.ts';\n",
+      'packages/a/src/z.ts': 'export const z = 1;\n',
+      'packages/a/src/a.ts': 'export const a = 1;\n',
+    });
+    expect(Object.keys(publicExportsOf(root))).toStrictEqual([
+      'packages/a/src/a.ts',
+      'packages/a/src/z.ts',
+    ]);
+  });
+
   it('[RPE-03] a name re-exported through two barrels is listed under the declaring file only (valid)', () => {
     const root = rootWith({
       'packages/a/package.json': packageManifest({ '.': './src/index.ts' }),
@@ -147,13 +160,14 @@ describe('[repo-public-exports] the public exports of the package entries', () =
       }),
       'packages/a/data.json': '{}\n',
       'packages/bare/src/index.ts': 'export const hidden = 1;\n',
-      'packages/b/package.json': packageManifest({ '.': './src/b.ts' }),
+      'packages/b/package.json': packageManifest({ '.': './src/main.js', './ok': './src/b.ts' }),
+      'packages/b/src/main.js': 'export const hidden = 1;\n',
       'packages/b/src/b.ts': 'export const kept = 1;\n',
     });
     expect(publicExportsOf(root)).toStrictEqual({ 'packages/b/src/b.ts': ['kept'] });
   });
 
-  it('[RPE-07] an exports target whose file is missing is skipped and the other entries still count (invalid input)', () => {
+  it('[RPE-07]an exports target whose file is missing is skipped and the other entries still count (invalid input)', () => {
     const root = rootWith({
       'packages/a/package.json': packageManifest({ '.': './src/missing.ts' }),
       'packages/b/package.json': packageManifest({ '.': './src/b.ts' }),
