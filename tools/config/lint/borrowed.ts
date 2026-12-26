@@ -174,6 +174,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     plain('unicorn/prefer-module', ESLINT),
     plain('unicorn/prefer-structured-clone', ESLINT),
     plain('unicorn/prefer-node-protocol', ESLINT),
+    plain('unicorn/throw-new-error', ESLINT),
     plain('promise/no-nesting', ESLINT),
     plain('promise/no-return-wrap', ESLINT),
     { id: 'unicorn/catch-error-name', host: ESLINT, internal: [on(TS, [CATCH_NAME_OPTIONS])] },
