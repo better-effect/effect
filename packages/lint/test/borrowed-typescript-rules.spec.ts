@@ -65,7 +65,7 @@ const STRICT_RULES = Object.fromEntries(
   ]),
 );
 const OXLINT_PRESETS = [
-  ['recommended', 63],
+  ['recommended', 66],
   ['migrate-from-effect', 78],
 ] as const;
 
@@ -79,12 +79,28 @@ const PROMISE_RUN = {
   'no-promise-executor-return': 'error',
   'preserve-caught-error': 'warn',
 } as const;
+const RECOMMENDED_LIMITS = {
+  complexity: ['warn', 15],
+  'max-depth': ['warn', 4],
+  'max-lines-per-function': ['warn', { max: 600, skipBlankLines: true, skipComments: true }],
+} as const;
+const STRICT_LIMITS = {
+  complexity: ['error', 10],
+  'max-depth': ['error', 3],
+  'max-lines-per-function': ['error', { max: 400, skipBlankLines: true, skipComments: true }],
+} as const;
 
 const CORE_BORROWED: Readonly<
   Record<(typeof USER_PRESETS)[number], Readonly<Record<string, RuleEntry>>>
 > = {
-  recommended: { 'no-empty': EMPTY_CATCH, ...STRING_RUN, ...FINALLY_RULES },
-  strict: { 'no-empty': EMPTY_CATCH, ...STRING_RUN, ...FINALLY_RULES, ...PROMISE_RUN },
+  recommended: { 'no-empty': EMPTY_CATCH, ...STRING_RUN, ...FINALLY_RULES, ...RECOMMENDED_LIMITS },
+  strict: {
+    'no-empty': EMPTY_CATCH,
+    ...STRING_RUN,
+    ...FINALLY_RULES,
+    ...PROMISE_RUN,
+    ...STRICT_LIMITS,
+  },
   'migrate-from-effect': { 'no-empty': EMPTY_CATCH },
 };
 
