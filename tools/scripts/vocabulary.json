@@ -341,7 +341,7 @@
     {
       "meaning": "wait until a task map or slot is empty",
       "name": "whenEmpty",
-      "banned": ["awaitEmpty"],
+      "banned": ["awaitEmpty", "idle"],
       "context": "On TaskMap and TaskSlot.",
       "where": [
         {
