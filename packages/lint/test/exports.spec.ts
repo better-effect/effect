@@ -132,6 +132,7 @@ const REGISTERED: Readonly<Record<string, true>> = {
   'kernel-boundary': true,
   'no-io-outside-op': true,
   'no-repo-paths': true,
+  'no-repeated-airlock': true,
   'no-weakmap-side-table': true,
   'airlock-at-edges': true,
   'no-shared-op-state': true,

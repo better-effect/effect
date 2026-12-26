@@ -1,6 +1,12 @@
 import type { MessageTable } from './catalogue-constants.ts';
 
 export const MESSAGE_CONTRACTS_B: MessageTable = {
+  'no-repeated-airlock': {
+    repeatedAirlock: [
+      'The function `{{fn}}` wraps `{{call}}`, and the border file `{{other}}` already has a wrapper for the same call',
+      'import the wrapper from `{{other}}` and delete `{{fn}}`; when this package cannot import that file, move the wrapper into a package that both can import',
+    ],
+  },
   'no-foreign-fail': {
     foreignFail: [
       "this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect",
