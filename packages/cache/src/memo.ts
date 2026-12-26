@@ -316,34 +316,35 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     }
   };
 
-  const refresh =
-    (...args: Args): Op<A, E, R> =>
-    async (deps: R, ctx?: RunContext): Promise<Done<A, E>> => {
-      const signal = ctx?.signal;
-      if (signal?.aborted === true) return panic(signal.reason);
-      const key = keyFor(args);
-      const now = readClock(clock);
-      const found = table.slots.get(key);
-      const live = found?.kind === 'stored' && found.expiresAt > now;
-      table.outdate(key);
-      const load = newLoad<A, E>(key, 'refresh');
-      table.track(load);
-      const turn = takeTurn(key);
-      const pending = launch(load, args, deps, ctx);
-      if (share && !live) table.refreshing.set(key, pending);
-      return await deliverInTurn(turn, table.join(pending, signal), signal);
-    };
+  const beginRefresh = (key: MemoKey, args: Args, deps: R, ctx: RunContext | undefined) => {
+    const now = readClock(clock);
+    const found = table.slots.get(key);
+    const live = found?.kind === 'stored' && found.expiresAt > now;
+    table.outdate(key);
+    const load = newLoad<A, E>(key, 'refresh');
+    table.track(load);
+    const turn = takeTurn(key);
+    const pending = launch(load, args, deps, ctx);
+    if (share && !live) table.refreshing.set(key, pending);
+    return { turn, pending };
+  };
 
-  const call =
+  const opFor =
+    (fresh: boolean) =>
     (...args: Args): Op<A, E, R> =>
     async (deps: R, ctx?: RunContext): Promise<Done<A, E>> => {
       const signal = ctx?.signal;
       if (signal?.aborted === true) return panic(signal.reason);
       const key = keyFor(args);
+      if (fresh) {
+        const { turn, pending } = beginRefresh(key, args, deps, ctx);
+        return await deliverInTurn(turn, table.join(pending, signal), signal);
+      }
       const hit = lookup(key, signal);
       if (hit !== undefined) return await hit;
       return share ? await startShared(key, args, deps, ctx) : await runAlone(key, args, deps, ctx);
     };
 
-  return withHandle(call, { table, clock, ttl, checkKey, store, refresh });
+  const refresh = opFor(true);
+  return withHandle(opFor(false), { table, clock, ttl, checkKey, store, refresh });
 }
