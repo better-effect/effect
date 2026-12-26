@@ -102,7 +102,9 @@ function endingOf(kind: Result<unknown, unknown>['kind']): Ending {
 export function breaker(
   options?: BreakerOptions,
 ): <O extends AnyOp>(target: O) => Op<ValueOf<O>, ErrorOf<O> | CircuitOpen, Deps<O>>;
-export function breaker(options: BreakerOptions = {}) {
+export function breaker(
+  options: BreakerOptions = {},
+): <A, E, R>(target: Op<A, E, R>) => Op<A, E | CircuitOpen, R> {
   const {
     failureThreshold = BREAKER_DEFAULTS.failureThreshold,
     open = BREAKER_DEFAULTS.open,

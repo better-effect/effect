@@ -36,7 +36,7 @@ function entryOf(
 ): Entry {
   if (admission.ticket === undefined) return { retryAfter: admission.retryAfter };
   const { ticket } = admission;
-  return { record: (ending) => end(ticket, ending) };
+  return { record: (ending): Promise<void> | void => end(ticket, ending) };
 }
 
 export function memoryGate(limits: Limits, from: BreakerRecord = FRESH_RECORD): Memory {
