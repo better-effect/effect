@@ -53,7 +53,7 @@ describe('catalogue fix format: one action', () => {
     ).toStrictEqual([]);
   });
 
-  it('[DL-456][FF-03] [regression] steps joined by a comma, then and and have no finding', () => {
+  it('[DL-456][FF-03] [regression] steps joined by a comma, the word then and the word and have no finding', () => {
     expect(findingsOf('Add `a`, then run `b` and read `c`')).toStrictEqual([]);
   });
 
