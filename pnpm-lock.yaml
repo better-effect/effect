@@ -858,6 +858,22 @@ importers:
         specifier: workspace:*
         version: link:../../../ze-factory/domain/work-order
 
+  packages/tools/test-ids:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
+
   packages/tools/test-support:
     dependencies:
       '@better-effect/core':
