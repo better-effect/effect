@@ -1,20 +1,19 @@
 import type { ReactNode } from 'react';
-import { list } from './ui.tsx';
 import { itemPage } from './item.tsx';
 import { journey } from './journey.tsx';
-import { lessons, chapters, glossary, type Topic } from './help.tsx';
+import { lessons, chapters, glossary } from './help.tsx';
+import type { Topic } from './help.tsx';
 import { pickerFlow } from './picker-flow.tsx';
-import { workspacePage, workflowReference } from './workspace.tsx';
+import { needsPerson, workspacePage, workflowReference } from './workspace.tsx';
 import type { Workspace } from '../model/workflow.ts';
 import { Director } from './canvas.tsx';
 import { workRows, FLOWS } from '../model/workflow.ts';
 import { forecast } from '../model/forecast.ts';
-import { needsPerson } from './workspace.tsx';
 
 import type { BoardHead, FactoryBoardState } from '../model/types.ts';
 import { boardStatus } from '../reader/policy.ts';
 import type { ReadFailure, ReadStatus } from '../reader/types.ts';
-import { anchor, ageText, countdownText, digits, hhmm } from './ui.tsx';
+import { anchor, ageText, countdownText, digits, hhmm, list } from './ui.tsx';
 import { pullsPending, renderDiagnostics } from './diagnostics.tsx';
 import { renderOverview } from './overview.tsx';
 import type { BoardView, Route, TabName } from './route.ts';
@@ -108,14 +107,26 @@ interface TabSpec {
   readonly label: string;
 }
 
-const groups = [
-  ['Monitor', ['overview', 'attention', 'workflows', 'picker']],
-  ['Work', ['issues', 'prs', 'questions', 'decisions']],
-  ['People & machines', ['director', 'contributors', 'runners', 'jobs', 'claims']],
-  ['Activity', ['runs', 'events', 'analytics', 'diagnostics']],
-  ['How it works', ['how-it-works', 'concepts']],
-] as const;
-const TABS: readonly TabSpec[] = [
+const groups: readonly (readonly [string, readonly TabName[]])[] = Object.freeze([
+  Object.freeze([
+    'Monitor',
+    Object.freeze(['overview', 'attention', 'workflows', 'picker'] as const),
+  ] as const),
+  Object.freeze([
+    'Work',
+    Object.freeze(['issues', 'prs', 'questions', 'decisions'] as const),
+  ] as const),
+  Object.freeze([
+    'People & machines',
+    Object.freeze(['director', 'contributors', 'runners', 'jobs', 'claims'] as const),
+  ] as const),
+  Object.freeze([
+    'Activity',
+    Object.freeze(['runs', 'events', 'analytics', 'diagnostics'] as const),
+  ] as const),
+  Object.freeze(['How it works', Object.freeze(['how-it-works', 'concepts'] as const)] as const),
+]);
+const TABS: readonly TabSpec[] = Object.freeze([
   Object.freeze({ tab: 'overview', href: '#/', label: 'Overview' }),
   Object.freeze({ tab: 'attention', href: '#/attention', label: 'Needs attention' }),
   Object.freeze({ tab: 'how-it-works', href: '#/how-it-works', label: 'How it works' }),
@@ -134,26 +145,34 @@ const TABS: readonly TabSpec[] = [
   Object.freeze({ tab: 'analytics', href: '#/analytics', label: 'Analytics' }),
   Object.freeze({ tab: 'diagnostics', href: '#/diagnostics', label: 'Diagnostics' }),
   Object.freeze({ tab: 'concepts', href: '#/concepts', label: 'Glossary' }),
-  { tab: 'director', href: '#/director', label: 'Director' },
-];
+  Object.freeze({ tab: 'director', href: '#/director', label: 'Director' }),
+]);
+const BADGE_TITLES: Readonly<Partial<Record<TabName, string>>> = Object.freeze({
+  director: 'Live runners',
+  picker: 'Checked and eligible',
+  attention: 'High findings plus waiting items',
+});
 function counts(
   state: FactoryBoardState,
   ws: Workspace,
   scoped = state,
 ): Partial<Record<TabName, number | string>> {
   const rows = workRows(state, ws.catalog);
-  const issues = rows.filter((r) => r.issue);
+  const issues = rows.filter((r) => r.issue !== undefined);
   const high = state.findings.filter((f) => f.level === 'HIGH').length;
   return {
     attention: high + rows.filter(needsPerson).length,
     workflows: FLOWS.length,
-    picker: ws.catalog?.verified
-      ? forecast(state, ws.catalog).filter((r) => r.skip === undefined && r.issue?.checked).length
-      : '…',
+    picker:
+      ws.catalog?.verified === true
+        ? forecast(state, ws.catalog).filter(
+            (r) => r.skip === undefined && r.issue?.checked === true,
+          ).length
+        : '…',
     issues: ws.catalog ? issues.length : '…',
     prs: scoped.head.openPulls === undefined ? '…' : scoped.pulls.length,
     questions: ws.catalog
-      ? issues.filter((r) => r.issue?.labels.includes('wait:owner')).length
+      ? issues.filter((r) => r.issue?.labels.includes('wait:owner') === true).length
       : (state.head.questionsWaiting ?? '…'),
     decisions: ws.catalog ? issues.filter((r) => r.flow === 'Decision').length : '…',
     director: state.head.runnersLive,
@@ -173,138 +192,145 @@ export function renderTabs(
   all: FactoryBoardState = state,
 ): ReactNode {
   const badges = counts(all, ws, state);
+  const high = state.findings.some((f) => f.level === 'HIGH');
+  const tabLink = (tab: TabName): ReactNode => {
+    const spec = TABS.find((t) => t.tab === tab);
+    if (!spec) return null;
+    const value = badges[tab];
+    return (
+      <a
+        key={tab}
+        id={`tab-${tab}`}
+        className={tab === 'diagnostics' && high ? 'level-high' : undefined}
+        href={spec.href}
+        aria-current={tab === route.tab ? 'page' : undefined}
+      >
+        {tab === 'how-it-works' ? 'Guides' : spec.label}
+        {value !== undefined && (
+          <span className="badge" title={BADGE_TITLES[tab] ?? spec.label}>
+            {value}
+          </span>
+        )}
+      </a>
+    );
+  };
   return groups.map(([group, tabs]) => (
     <div key={group}>
       <span className="group">{group}</span>
-      {tabs.map((tab) => {
-        const spec = TABS.find((t) => t.tab === tab)!;
-        const value = badges[tab];
-        return (
-          <a
-            key={tab}
-            id={'tab-' + tab}
-            className={
-              tab === 'diagnostics' && state.findings.some((f) => f.level === 'HIGH')
-                ? 'level-high'
-                : undefined
-            }
-            href={spec.href}
-            aria-current={tab === route.tab ? 'page' : undefined}
-          >
-            {tab === 'how-it-works' ? 'Guides' : spec.label}
-            {value !== undefined && (
-              <span
-                className="badge"
-                title={
-                  tab === 'director'
-                    ? 'Live runners'
-                    : tab === 'picker'
-                      ? 'Checked and eligible'
-                      : tab === 'attention'
-                        ? 'High findings plus waiting items'
-                        : spec.label
-                }
-              >
-                {value}
-              </span>
-            )}
-          </a>
-        );
-      })}
+      {tabs.map(tabLink)}
     </div>
   ));
 }
-function learn(state: FactoryBoardState, view: BoardView, ws: Workspace): ReactNode {
-  const params = new URLSearchParams(view.search);
-  const topic =
-    view.route.card || (params.has('journey') ? 'journey' : params.has('phase') ? 'picker' : '');
-  const badges = counts(state, ws);
-  if (!Object.hasOwn(lessons, topic))
+function isTopic(value: string): value is Topic {
+  return Object.hasOwn(lessons, value);
+}
+function topicOf(card: string, params: URLSearchParams): string {
+  if (card !== '') return card;
+  if (params.has('journey')) return 'journey';
+  return params.has('phase') ? 'picker' : '';
+}
+function guideIndex(): ReactNode {
+  return (
+    <div className="guide-grid">
+      {chapters.map(([name, topics]) => (
+        <section className="box" key={name}>
+          <h3>{name}</h3>
+          {topics.map((t) => (
+            <a key={t} href={`?#/how-it-works/${t}`}>
+              <b>{lessons[t][3]}</b>
+              <span>{lessons[t][0]}</span>
+            </a>
+          ))}
+        </section>
+      ))}
+    </div>
+  );
+}
+function topicBody(
+  topic: Topic,
+  state: FactoryBoardState,
+  ws: Workspace,
+  params: URLSearchParams,
+): ReactNode {
+  if (topic === 'journey') return journey(params);
+  if (topic === 'director') return <Director />;
+  if (topic === 'concepts') return glossary();
+  if (topic === 'picker')
     return (
       <>
-        <div className="guide-grid">
-          {chapters.map(([name, topics]) => (
-            <section className="box" key={name}>
-              <h3>{name}</h3>
-              {topics.map((t) => (
-                <a key={t} href={'?#/how-it-works/' + t}>
-                  <b>{lessons[t][3]}</b>
-                  <span>{lessons[t][0]}</span>
-                </a>
-              ))}
-            </section>
-          ))}
-        </div>
+        <a href="?#/how-it-works/director">How the director calls the picker →</a>
+        <p>
+          The director asks for a candidate when a worker is free. Only a confirmed claim lets that
+          worker start.
+        </p>
+        {pickerFlow(state, params, ws.catalog, 'how-it-works')}
       </>
     );
-  const key = topic as Topic;
-  const [question, explanation, action, label] = lessons[key];
+  if (topic !== 'workflows') return null;
+  return (
+    <>
+      {workflowReference(state, ws, params)}
+      <h3>What is Intake?</h3>
+      <p>
+        These items have no stage label. New requests can be waiting for triage. If work already
+        started, the picker checks the issue history and linked reviews for a stage it can safely
+        restore. A new unblocked hotfix without a linked PR can enter planning automatically.
+      </p>
+      <h3>Where is the bottleneck?</h3>
+      <p>
+        The top bar shows the stage with the most flagged items. For a tie, the larger queue comes
+        first. Intake and tracking records are excluded. Open the bottleneck to inspect failed
+        checks, dependencies and other blockers.
+      </p>
+      <p>
+        Stage priority is one part of the picking order.{' '}
+        <a href="?#/how-it-works/picker">See how the picker compares candidates →</a>
+      </p>
+    </>
+  );
+}
+function pagination(topic: Topic): ReactNode {
   const order = chapters.flatMap(([, topics]) => topics);
-  const index = order.indexOf(key);
-  const previous = order[index - 1],
-    next = order[index + 1];
+  const index = order.indexOf(topic);
+  const previous = order[index - 1];
+  const next = order[index + 1];
+  return (
+    <nav className="guide-pagination" aria-label="Guide navigation">
+      {previous !== undefined && (
+        <a rel="prev" href={`?#/how-it-works/${previous}`}>
+          ← Previous · {lessons[previous][3]}
+        </a>
+      )}
+      {next === undefined ? (
+        <a href="?#/how-it-works">Back to all guides →</a>
+      ) : (
+        <a rel="next" href={`?#/how-it-works/${next}`}>
+          Next · {lessons[next][3]} →
+        </a>
+      )}
+    </nav>
+  );
+}
+function learn(state: FactoryBoardState, view: BoardView, ws: Workspace): ReactNode {
+  const params = new URLSearchParams(view.search);
+  const topic = topicOf(view.route.card, params);
+  if (!isTopic(topic)) return guideIndex();
+  const [question, explanation, action, label] = lessons[topic];
   return (
     <>
       <div className="bar">
         <a href="?#/how-it-works">← All guides</a>
-        {key !== 'journey' && (
-          <a href={key === 'overview' ? '?#/' : '?#/' + key}>
-            Open {label} {badges[key]} →
+        {topic !== 'journey' && (
+          <a href={topic === 'overview' ? '?#/' : `?#/${topic}`}>
+            Open {label} {counts(state, ws)[topic]} →
           </a>
         )}
       </div>
       <h2>{question}</h2>
       <p>{explanation}</p>
       <p>{action}</p>
-      {key === 'workflows' && (
-        <>
-          {workflowReference(state, ws, params)}
-          <h3>What is Intake?</h3>
-          <p>
-            These items have no stage label. New requests can be waiting for triage. If work already
-            started, the picker checks the issue history and linked reviews for a stage it can
-            safely restore. A new unblocked hotfix without a linked PR can enter planning
-            automatically.
-          </p>
-          <h3>Where is the bottleneck?</h3>
-          <p>
-            The top bar shows the stage with the most flagged items. For a tie, the larger queue
-            comes first. Intake and tracking records are excluded. Open the bottleneck to inspect
-            failed checks, dependencies and other blockers.
-          </p>
-          <p>
-            Stage priority is one part of the picking order.{' '}
-            <a href="?#/how-it-works/picker">See how the picker compares candidates →</a>
-          </p>
-        </>
-      )}
-      {key === 'journey' && journey(params)}
-      {key === 'picker' && (
-        <>
-          <a href="?#/how-it-works/director">How the director calls the picker →</a>
-          <p>
-            The director asks for a candidate when a worker is free. Only a confirmed claim lets
-            that worker start.
-          </p>
-          {pickerFlow(state, params, ws.catalog, 'how-it-works')}
-        </>
-      )}
-      {key === 'director' && <Director />}
-      {key === 'concepts' && glossary()}
-      <nav className="guide-pagination" aria-label="Guide navigation">
-        {previous && (
-          <a rel="prev" href={'?#/how-it-works/' + previous}>
-            ← Previous · {lessons[previous][3]}
-          </a>
-        )}
-        {next ? (
-          <a rel="next" href={'?#/how-it-works/' + next}>
-            Next · {lessons[next][3]} →
-          </a>
-        ) : (
-          <a href="?#/how-it-works">Back to all guides →</a>
-        )}
-      </nav>
+      {topicBody(topic, state, ws, params)}
+      {pagination(topic)}
     </>
   );
 }
@@ -317,7 +343,7 @@ function directorPage(state: FactoryBoardState, ws: Workspace, now: number): Rea
         <a href="#/runners">Worker reports →</a>
       </div>
       {state.runners.map((r) => (
-        <details key={r.login + '/' + r.machine}>
+        <details key={`${r.login}/${r.machine ?? 'undefined'}`}>
           <summary>
             {r.login} / {r.machine ?? 'unknown'} · {r.rows.length} workers
           </summary>
@@ -343,7 +369,8 @@ type TabRenderer = (
   ws: Workspace,
 ) => ReactNode;
 
-const extraPage: TabRenderer = (state, now, view, ws) => workspacePage(state, view, ws, now);
+const extraPage: TabRenderer = (state, now, view, ws): ReactNode =>
+  workspacePage(state, view, ws, now);
 const RENDERERS: Readonly<Record<TabName, TabRenderer>> = Object.freeze({
   attention: extraPage,
   workflows: extraPage,
@@ -352,9 +379,9 @@ const RENDERERS: Readonly<Record<TabName, TabRenderer>> = Object.freeze({
   issues: extraPage,
   questions: extraPage,
   decisions: extraPage,
-  jobs: (state, now) => renderJobs(state.jobs, now),
-  analytics: (state) => renderTotals(state.totals),
-  claims: (state, now) => (
+  jobs: (state, now): ReactNode => renderJobs(state.jobs, now),
+  analytics: (state): ReactNode => renderTotals(state.totals),
+  claims: (state, now): ReactNode => (
     <>
       <h2>Reported claims</h2>
       {renderRunners(
@@ -366,12 +393,12 @@ const RENDERERS: Readonly<Record<TabName, TabRenderer>> = Object.freeze({
       {renderEvents(state.events.filter((e) => e.kind === 'CLAIM' || e.kind === 'RELEASED'))}
     </>
   ),
-  journey: (_state, now, view, ws) => itemPage(view, ws, now),
+  journey: (_state, now, view, ws): ReactNode => itemPage(view, ws, now),
   concepts: glossary,
-  'how-it-works': (state, _now, view, ws) => learn(state, view, ws),
-  director: (state, now, _view, ws) => directorPage(state, ws, now),
-  overview: (state, now, view) => renderOverview(state, now, view.search),
-  runners: (state, now) => (
+  'how-it-works': (state, _now, view, ws): ReactNode => learn(state, view, ws),
+  director: (state, now, _view, ws): ReactNode => directorPage(state, ws, now),
+  overview: (state, now, view): ReactNode => renderOverview(state, now, view.search),
+  runners: (state, now): ReactNode => (
     <>
       <a href="#/director">Check limits and idle workers →</a>
       {renderRunners(state.runners, now)}
@@ -381,7 +408,7 @@ const RENDERERS: Readonly<Record<TabName, TabRenderer>> = Object.freeze({
       </details>
     </>
   ),
-  prs: (state, now, view) =>
+  prs: (state, now, view): ReactNode =>
     state.head.openPulls === undefined ? (
       <>
         <h2>OPEN PRS (unknown)</h2>
@@ -390,7 +417,7 @@ const RENDERERS: Readonly<Record<TabName, TabRenderer>> = Object.freeze({
     ) : (
       renderPulls(state.pulls, now, view.pulls)
     ),
-  runs: (state, now, view) => (
+  runs: (state, now, view): ReactNode => (
     <>
       {renderRuns(state.runs, now, view.runs)}
       <details>
@@ -399,8 +426,8 @@ const RENDERERS: Readonly<Record<TabName, TabRenderer>> = Object.freeze({
       </details>
     </>
   ),
-  events: (state) => renderEvents(state.events),
-  diagnostics: (state, now) => renderDiagnostics(state, now),
+  events: (state): ReactNode => renderEvents(state.events),
+  diagnostics: (state, now): ReactNode => renderDiagnostics(state, now),
 });
 
 export function renderBoard(
