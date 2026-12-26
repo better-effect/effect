@@ -45,6 +45,7 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>> = Obj
   'migrate-cache/autoCacheMember': 'Cache.invalidate',
   'migrate-schema/autoAnnotate': 'Schema.annotate',
   'migrate-schema/autoMissingKey': 'Schema.annotateKey',
+  'migrate-schema/autoModelClass': 'Schema.Struct',
   'migrate-schema/autoSchemaType': 'Schema.Type',
   'migrate-schema/autoErrorIssues': 'Schema.SchemaError',
   'migrate-schema/autoIssueRead': 'SchemaIssue.makeFormatterStandardSchemaV1',
