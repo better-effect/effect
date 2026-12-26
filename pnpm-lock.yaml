@@ -274,6 +274,9 @@ importers:
       '@better-effect/lint':
         specifier: workspace:*
         version: link:packages/lint
+      '@better-effect/tools-changed-files':
+        specifier: workspace:*
+        version: link:packages/tools/changed-files
       '@better-effect/tools-hooks':
         specifier: workspace:*
         version: link:packages/tools/hooks
@@ -563,6 +566,19 @@ importers:
         specifier: workspace:*
         version: link:../test-support
 
+  packages/tools/changed-files:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
+
   packages/tools/check-boundaries:
     dependencies:
       '@better-effect/kernel':
@@ -638,6 +654,9 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
+      '@better-effect/tools-changed-files':
+        specifier: workspace:*
+        version: link:../changed-files
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io
@@ -770,6 +789,9 @@ importers:
       '@better-effect/lint':
         specifier: workspace:*
         version: link:../../lint
+      '@better-effect/tools-changed-files':
+        specifier: workspace:*
+        version: link:../changed-files
       '@better-effect/tools-check-boundaries':
         specifier: workspace:*
         version: link:../check-boundaries
@@ -806,6 +828,9 @@ importers:
       '@better-effect/core':
         specifier: workspace:*
         version: link:../../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
     devDependencies:
       '@rstest/core':
         specifier: 'catalog:'

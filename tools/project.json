@@ -19,7 +19,6 @@
     ],
     "toolsShared": [
       "{projectRoot}/scripts/airlocks/**/*",
-      "{projectRoot}/scripts/changed-lint-files.ts",
       "{projectRoot}/scripts/changed-lint-public.ts",
       "{projectRoot}/scripts/pr-size.ts",
       "{projectRoot}/scripts/pr-size-claims.ts",
@@ -110,7 +109,6 @@
         "{projectRoot}/scripts/lint-api/**/*",
         "{projectRoot}/scripts/llms.ts",
         "{projectRoot}/scripts/vocabulary*",
-        "{projectRoot}/scripts/touched-gate.ts",
         "{projectRoot}/scripts/test/lint-api*",
         "{projectRoot}/scripts/test/llms*",
         "{projectRoot}/scripts/test/support/lint-api*.ts"
@@ -168,8 +166,6 @@
         "{projectRoot}/scripts/test/test-id-map*",
         "{projectRoot}/scripts/red-scope-plan*.ts",
         "{projectRoot}/scripts/test/red-scope-plan*",
-        "{projectRoot}/scripts/test/support/no-stubs-fixtures.ts",
-        "{projectRoot}/scripts/test/support/pr-frozen.ts",
         "{projectRoot}/scripts/test/support/red-scope.ts",
         "{projectRoot}/scripts/test/support/red-scope-plan.ts"
       ],
@@ -186,8 +182,6 @@
         "toolsShared",
         "toolsRepoConfig",
         "{projectRoot}/scripts/pr-size*.ts",
-        "{projectRoot}/scripts/changed-lint-files.ts",
-        "{projectRoot}/scripts/touched-gate.ts",
         "{projectRoot}/scripts/vocabulary.json",
         "{projectRoot}/scripts/test/pr-size*",
         "{projectRoot}/scripts/test/push-checks-red*",
@@ -198,7 +192,8 @@
         "{workspaceRoot}/ze-factory/support/process-docs/rstest.config.ts",
         "{workspaceRoot}/ze-factory/support/process-docs/test/**/*.spec.ts",
         "{workspaceRoot}/ze-factory/support/*/project.json",
-        "{projectRoot}/scripts/test/support/pr-frozen.ts",
+        "{workspaceRoot}/packages/tools/changed-files/src/**/*",
+        "{workspaceRoot}/packages/tools/test-support/src/**/*",
         "{projectRoot}/scripts/test/support/pr-size.ts",
         "{workspaceRoot}/packages/tools/dependencies-migration/src/**/*",
         "{workspaceRoot}/packages/tools/plan-base-check/src/**/*",
@@ -218,15 +213,12 @@
         "toolsShared",
         "toolsRepo",
         "{projectRoot}/scripts/vocabulary*",
-        "{projectRoot}/scripts/touched-gate.ts",
         "{projectRoot}/scripts/test/vocabulary-*",
-        "{projectRoot}/scripts/test/touched-gate*",
-        "{projectRoot}/scripts/test/support/vocabulary-check.ts",
-        "{projectRoot}/scripts/test/support/lint-api-root.ts"
+        "{projectRoot}/scripts/test/support/vocabulary-check.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/vocabulary- scripts/test/touched-gate",
+        "command": "rstest run scripts/test/vocabulary-",
         "cwd": "tools"
       }
     },
@@ -249,7 +241,6 @@
         "{projectRoot}/scripts/test/behaviour-*",
         "{projectRoot}/scripts/test/entry-*",
         "{projectRoot}/scripts/test/support/banned-words-workspace.ts",
-        "{projectRoot}/scripts/test/support/lint-api-root.ts",
         "{projectRoot}/scripts/test/support/run-tool-child.ts",
         "{projectRoot}/scripts/behaviour-owners.ts"
       ],
@@ -354,7 +345,6 @@
         "toolsShared",
         "toolsRepo",
         "{projectRoot}/scripts/docs-samples.ts",
-        "{projectRoot}/scripts/touched-gate.ts",
         "{projectRoot}/scripts/render-migration-guide.ts",
         "{projectRoot}/scripts/render-guide-input.ts",
         "{projectRoot}/scripts/migration-guide-error.ts",

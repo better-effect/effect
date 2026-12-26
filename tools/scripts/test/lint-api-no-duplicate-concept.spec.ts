@@ -10,8 +10,11 @@ import {
   publicExports,
 } from '../lint-api/no-duplicate-concept.ts';
 import type { PublicExport } from '../lint-api/no-duplicate-concept.ts';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
-import type { FixturePackage } from './support/lint-api-root.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
+import type { FixturePackage } from '@better-effect/tools-test-support/lint-api-root';
 import { SOURCES } from './support/lint-api-sources.ts';
 import { reportOk } from './support/lint-api-entries.ts';
 import { CHECK_TIMEOUT_MS, check, lines } from './support/lint-api-mirrors-tag.ts';

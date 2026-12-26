@@ -4,7 +4,7 @@ import path from 'node:path';
 import { err, ok } from '@better-effect/core';
 import { afterAll, afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
-import { EXIT_SETUP } from '../src/exit-codes.ts';
+import { EXIT_SETUP } from '@better-effect/tools-changed-files/exit-codes';
 import { main, withSqliteRetry } from '../src/push-checks.ts';
 import type { TeedRun, Tools } from '../src/push-checks.ts';
 import type { Captured } from '../src/airlocks/hook-io.ts';
