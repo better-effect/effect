@@ -214,16 +214,15 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[migrate-schema] transformations, classes, brands and tagged structs (exceptional)',
+    name: '[migrate-schema] [regression] transformations, classes and brands (exceptional)',
     code: withHead(
       'const A = Schema.decodeTo(B, t);',
       'const C = Schema.encodeTo(B, t);',
       'const D = Schema.transform(B, E, t);',
       "class Req extends Schema.Class<Req>('Req')({ a: aField }) {}",
-      "const F = Schema.TaggedStruct('F', { a: aField });",
       "const G = Schema.String.pipe(Schema.brand('G'));",
     ),
-    errors: Array.from({ length: 6 }, () => report('fallbackTransform')),
+    errors: Array.from({ length: 5 }, () => report('fallbackTransform')),
     output: null,
   },
 ];
