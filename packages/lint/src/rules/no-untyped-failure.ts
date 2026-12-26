@@ -23,7 +23,12 @@ export const OP_EXPORT = 'op';
 
 export const ERRORS_MEMBER = 'errors';
 
+export const ERROR_TYPE_NAME = 'error';
+
 type Declared = typeof ANY_TYPE_TEXT | typeof UNKNOWN_TYPE_TEXT;
+
+const isErrorType = (type: Type): boolean =>
+  'intrinsicName' in type && type.intrinsicName === ERROR_TYPE_NAME;
 
 function failureTypeOf(services: TypedServices, spec: Type): Type | undefined {
   const member = services.checker.getPropertyOfType(spec, ERRORS_MEMBER);
@@ -38,11 +43,12 @@ function declaredOf(
   isAny: TypeTest,
   argument: NodeRecord,
 ): Declared | undefined {
+  const isDeclaredAny: TypeTest = (type) => isAny(type) && !isErrorType(type);
   const spec = services.checker.getTypeAtLocation(services.toTsNode(asNode(argument)));
-  if (isAny(spec)) return ANY_TYPE_TEXT;
+  if (isDeclaredAny(spec)) return ANY_TYPE_TEXT;
   const failures = failureTypeOf(services, spec);
   if (failures === undefined) return undefined;
-  if (isAny(failures)) return ANY_TYPE_TEXT;
+  if (isDeclaredAny(failures)) return ANY_TYPE_TEXT;
   return isUnknownType(services.checker, failures) ? UNKNOWN_TYPE_TEXT : undefined;
 }
 

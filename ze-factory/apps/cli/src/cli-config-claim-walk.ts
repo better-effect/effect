@@ -39,6 +39,8 @@ export function claimWalkIn(
       freshReads: freshReads ?? DEFAULT_CLAIM_WALK.freshReads,
       ...(queueWaitMinutes === undefined ? {} : { queueWaitMinutes }),
       ...(flagFrom(section, 'findPull', problems) ? { findPull: true } : {}),
+      ...(flagFrom(section, 'stopOnLimit', problems) ? { stopOnLimit: true } : {}),
+      ...(flagFrom(section, 'listSlots', problems) ? { listSlots: true } : {}),
       ...(warmWidth === undefined ? {} : { warmWidth }),
     },
   };

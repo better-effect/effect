@@ -30,6 +30,14 @@ describe('config key github: unit tests generated from this BDD description: Giv
     expect(githubOf({})).toStrictEqual({});
     for (const client of ['gh', 'http']) expect(githubOf({ client })).toStrictEqual({ client });
     for (const writes of ['gh', 'http']) expect(githubOf({ writes })).toStrictEqual({ writes });
+    for (const block of [
+      { itemReads: 'rest' },
+      { itemReads: 'graphql' },
+      { questionScan: 'updated' },
+      { questionScan: 'created' },
+    ]) {
+      expect(githubOf(block)).toStrictEqual(block);
+    }
   });
 
   it('[AD-CGH-03] an odd value, both sources or an unknown key names the key (invalid)', () => {
@@ -42,18 +50,28 @@ describe('config key github: unit tests generated from this BDD description: Giv
       [{ token: 'x' }, 'github'],
       [{ client: 'curl' }, 'github.client'],
       [{ writes: true }, 'github.writes'],
+      [{ itemReads: 'soap' }, 'github.itemReads'],
+      [{ questionScan: 1 }, 'github.questionScan'],
     ];
     for (const [block, name] of bad) {
       expect(messageOf(block)).toBe(`the config file has no valid ${name}`);
     }
   });
 
-  it('[AD-CGH-09] the repository config sends the reads and the claim writes from the process (exceptional)', () => {
+  it('[AD-CGH-09] the repository config sends the reads and the claim writes from the process, names the App with a key file under the home folder and names the login that the bot acts for (exceptional)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind === 'ok' ? found.value.github : undefined).toStrictEqual({
       client: 'http',
       writes: 'http',
+      app: {
+        appId: 6_398_597,
+        installationId: 197_541_533,
+        privateKeyFile: '~/.config/ze-factory/app.pem',
+      },
+      itemReads: 'graphql',
+      questionScan: 'created',
+      actsFor: { 'ze-factory[bot]': 'valorkin' },
     });
   });
 

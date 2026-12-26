@@ -27,6 +27,7 @@ import type {
   GateLanesConfig,
   LintPartsConfig,
   GateReuseConfig,
+  CommitAllowEntry,
   GeneratorConfig,
   LocalGatesConfig,
   StopKind,
@@ -145,6 +146,7 @@ export interface FinishDeps extends Omit<
   readonly usageOf: (input: UsageInput) => Op<Usage>;
   readonly localGates?: LocalGatesConfig;
   readonly generators?: readonly GeneratorConfig[];
+  readonly commitAllow?: readonly CommitAllowEntry[];
   readonly later: (key: string, work: Op<void, StateError>) => void;
   readonly detachTail?: boolean;
   readonly pool?: { readonly entered: () => void };
