@@ -14,13 +14,16 @@ const UPDATE_BRANCH: Readonly<RegExp> = Object.freeze(/\/pulls\/\d+\/update-bran
 const ME = '@me';
 const PUSH_FILTER = '.permissions.push';
 const ENQUEUE = 'enqueuePullRequest';
+const USER_PULL_VERBS: readonly string[] = Object.freeze(['create', 'merge']);
 const REFUSED: readonly TrackerError['class'][] = Object.freeze([
   'credentials-lost',
   'permission-denied',
+  'invalid-transition',
 ]);
 
 export function needsUser(args: readonly string[]): boolean {
-  if ((args[0] === 'pr' && args[1] === 'merge') || args.includes(ME)) return true;
+  const [group, verb = ''] = args;
+  if ((group === 'pr' && USER_PULL_VERBS.includes(verb)) || args.includes(ME)) return true;
   const path = apiCallOf(args)?.path;
   if (path === undefined) return false;
   if (path === 'graphql') return args.some((arg) => arg.includes(ENQUEUE));

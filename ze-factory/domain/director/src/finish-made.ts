@@ -3,11 +3,12 @@ import type { Op } from '@better-effect/kernel';
 import { isArray, isRecord, isString } from '@better-effect/kernel/guards';
 import type { UnknownRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import { attempt } from '@better-effect/zf-model';
+import { RUN_FILES, attempt } from '@better-effect/zf-model';
 import type { EffectKind, ResultFile, StateError, WorkOrder } from '@better-effect/zf-model';
 import { decodeResult } from '@better-effect/zf-work-order';
 import { runnerFileOf } from './finish-common.ts';
 import type { Held } from './finish-common.ts';
+import { orderSealed } from './order-seal.ts';
 import type { FinishDeps, FinishRequest, MadeResult } from './finish-types.ts';
 
 export const MADE_FILE = 'made.json';
@@ -105,6 +106,12 @@ export function madeOf(text: string, runID: string): MadeResult | undefined {
   return madeKept(result, routeLine, read);
 }
 
+function sessionWrote(d: FinishDeps, held: Held): Op<boolean, StateError> {
+  return op<{ errors: StateError }>('finish-session-wrote')(async (ctx) =>
+    orderSealed(held.run) ? true : ctx.use(d.files.exists(held.run.runDir, RUN_FILES.result)),
+  );
+}
+
 export function madeRequest(
   d: FinishDeps,
   r: FinishRequest,
@@ -118,7 +125,7 @@ export function madeRequest(
       );
       return r;
     }
-    if (r.from !== 'result' || hasOrder) return r;
+    if (r.from !== 'result' || (hasOrder && (await ctx.use(sessionWrote(d, held))))) return r;
     const text = await ctx.use(runnerFileOf(d, held.run.runDir, MADE_FILE));
     const made = text === undefined ? undefined : madeOf(text, held.run.runId);
     return made === undefined ? r : { ...r, from: 'made', made };

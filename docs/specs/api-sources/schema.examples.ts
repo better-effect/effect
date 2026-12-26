@@ -3,10 +3,10 @@
 // In the spec the imports read "@better-effect/core", "@better-effect/schema", "@better-effect/opentelemetry",
 // "valibot" and "@valibot/to-json-schema". Any Standard Schema validator works; valibot is the example.
 
-import { NamedError, op, run, settle, recover, all } from "./core.js";
+import { NamedError, op, run, unwrap, settle, recover, all } from "./core.js";
 import { decode, formatIssues, jsonSchema, ParseError } from "./schema.js";
 import { withSpan } from "./otel.js";
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 
 // #region ex1
 // 1. Decode at the edge; the parent declares ParseError; the edge reads one outcome by `kind`
@@ -27,14 +27,15 @@ const createUser = (body: unknown) =>
     return row;
   });
 
+const toResponse = (error: ParseError | EmailTaken): Response =>
+  error.name === "ParseError"
+    ? Response.json({ issues: error.issues }, { status: 400 }) // paths + validator text; decode adds no input (BP-02)
+    : Response.json({ name: error.name }, { status: 409 });
+
 export async function handleCreateUser(req: Request, db: Db): Promise<Response> {
   const o = await run(withSpan("users.create", createUser(await req.json())), { db }, { signal: req.signal });
-  if (o.kind === "ok") return Response.json(o.value, { status: 201 });
-  if (o.kind === "failure") {
-    if (o.error.name === "ParseError") return Response.json({ issues: o.error.issues }, { status: 400 }); // paths + validator text; decode adds no input (BP-02)
-    return Response.json({ name: o.error.name }, { status: 409 });
-  }
-  return new Response(null, { status: 500 }); // a defect or an abort
+  if (o.kind === "failure") return toResponse(o.error);
+  return Response.json(unwrap(o), { status: 201 }); // a defect or an abort is thrown again; the platform answers
 }
 // #endregion ex1
 

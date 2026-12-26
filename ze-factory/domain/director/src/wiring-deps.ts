@@ -194,20 +194,33 @@ export function recoverPortsOf(c: WiringContext, session: SessionDeps): RecoverP
   };
 }
 
-function flowPortsOf({
+type DirectorConfig = WiringContext['plan']['config'];
+
+function walkPortsOf({
   claimWalk,
+}: DirectorConfig): Pick<
+  CandidatePorts,
+  'warmWidth' | 'stopOnLimit' | 'listSlots' | 'writeWidth' | 'laneWaitMs' | 'shareNewWork'
+> {
+  const { warmWidth, stopOnLimit, listSlots, shareNewWork } = claimWalk ?? {};
+  const { writeWidth = 0, laneWaitSeconds = 0 } = claimWalk ?? {};
+  return {
+    ...(warmWidth === undefined ? {} : { warmWidth }),
+    stopOnLimit: stopOnLimit === true,
+    listSlots: listSlots === true,
+    writeWidth,
+    laneWaitMs: laneWaitSeconds * 1000,
+    shareNewWork: shareNewWork === true,
+  };
+}
+
+function flowPortsOf({
   flow,
   stall,
   stageViews,
   prLines,
-}: WiringContext['plan']['config']): Pick<
-  CandidatePorts,
-  'flow' | 'stall' | 'stageViews' | 'prLines' | 'warmWidth' | 'stopOnLimit'
-> {
-  const warmWidth = claimWalk?.warmWidth;
+}: DirectorConfig): Pick<CandidatePorts, 'flow' | 'stall' | 'stageViews' | 'prLines'> {
   return {
-    ...(warmWidth === undefined ? {} : { warmWidth }),
-    stopOnLimit: claimWalk?.stopOnLimit === true,
     ...(flow === undefined ? {} : { flow }),
     ...(stall === undefined ? {} : { stall }),
     ...(stageViews === undefined ? {} : { stageViews }),
@@ -235,6 +248,7 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
     noDecision: c.plan.config.decide.excludedModels,
     unstaffedMinutes: c.plan.config.decide.unstaffedMinutes ?? DEFAULT_UNSTAFFED_MINUTES,
     ...flowPortsOf(c.plan.config),
+    ...walkPortsOf(c.plan.config),
     freshReads: c.plan.config.claimWalk?.freshReads ?? DEFAULT_CLAIM_WALK.freshReads,
     findPull: c.plan.config.claimWalk?.findPull === true,
     mergeQueue: c.tracker,

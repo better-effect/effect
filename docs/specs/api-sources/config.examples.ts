@@ -3,10 +3,10 @@
 // In the spec the imports read "@better-effect/core", "@better-effect/config",
 // "@better-effect/config/fs" and "valibot". Any Standard Schema validator works.
 
-import { op, orElse, recover, run } from "./core.js";
+import { op, orElse, recover, run, unwrap } from "./core.js";
 import { config, envSource, dirSource, jsonSource, redacted, reveal, secret, ConfigError } from "./config.js";
 import type { EnvRecord, Redacted, SourceFunction } from "./config.js";
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 
 // #region ex1
 // 1. Typed config from the environment, loaded once at the composition root.
@@ -24,12 +24,12 @@ export const loadAppConfig = (env: EnvRecord) =>
 
 export async function main(env: EnvRecord) {
   const loaded = await run(loadAppConfig(env)); // never rejects (DL-27)
-  if (loaded.kind !== "ok") {
+  if (loaded.kind === "failure") {
     // a ConfigError lists every problem; the process-main recipe prints it and sets the exit code
-    console.error(loaded.kind === "failure" ? loaded.error.message : loaded);
+    console.error(loaded.error.message);
     return undefined;
   }
-  const cfg = loaded.value;
+  const cfg = unwrap(loaded);
   return { port: cfg.port, connect: () => reveal(cfg.database.url) };
 }
 // #endregion ex1
