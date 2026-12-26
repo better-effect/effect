@@ -99,8 +99,8 @@ const retrying = run(
   { fetch: throttledOnce },
   { clock },
 );
-for (let turn = 0; turn < 1_000 && clock.pending.length === 0; turn += 1) await Promise.resolve();
-const armed = clock.pending.map((due) => due - startedAt);
+for (let turn = 0; turn < 1_000 && clock.pending().length === 0; turn += 1) await Promise.resolve();
+const armed = clock.pending().map((due) => due - startedAt);
 await clock.advance(1999);
 const early = calls.length;
 await clock.advance(1);

@@ -1,4 +1,5 @@
 import { isNonNegativeFinite } from './guards.ts';
+import { notImplemented } from './not-implemented.ts';
 import { panic } from './panic.ts';
 import { DEFAULT_CLOCK } from './clock.ts';
 import type { Clock, SleepOptions } from './types.ts';
@@ -26,7 +27,7 @@ export interface FakeClock extends Clock {
   readonly monotonic: () => number;
   readonly advance: (ms: number) => Promise<void>;
   readonly setTime: (time: number) => Promise<void>;
-  readonly pending: readonly number[];
+  readonly pending: () => number[];
 }
 
 interface Timer {
@@ -137,8 +138,6 @@ export function fakeClock(options: FakeClockOptions = {}): FakeClock {
     advance,
     // eslint-disable-next-line @typescript-eslint/promise-function-async -- invalid times must throw synchronously
     setTime: (next) => moveTo(toMillis(next, 'setTime')),
-    get pending() {
-      return timers.map((timer) => timer.at);
-    },
+    pending: notImplemented,
   };
 }

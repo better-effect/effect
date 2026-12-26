@@ -30,7 +30,7 @@ async function firstWait(error: Throttled, options: Options) {
   const clock = fakeClock();
   const outcome = run(retry(target.op, options), {}, { clock });
   await flush();
-  const waits = [...clock.pending];
+  const waits = clock.pending();
   const runs = target.runs();
   return { waits, runs, outcome: await driven(clock, outcome, DRIVE_STEP) };
 }
@@ -105,7 +105,7 @@ describe('retry with the retryAfter option', () => {
       { clock },
     );
     await flush();
-    expect(clock.pending).toEqual([]);
+    expect(clock.pending()).toEqual([]);
     expect(target.runs()).toBe(1);
     const settled = await outcome;
     expect(settled.kind).toBe('defect');
@@ -157,7 +157,7 @@ describe('retry with the retryAfter option', () => {
     await flush();
     expect(seen.asked).toEqual([]);
     expect(target.runs()).toBe(1);
-    expect(clock.pending).toEqual([]);
+    expect(clock.pending()).toEqual([]);
     const settled = await outcome;
     expect(settled.kind).toBe('defect');
     const defect = settled.kind === 'defect' ? settled.defect : undefined;
@@ -177,7 +177,7 @@ describe('retry with the retryAfter option', () => {
       const clock = fakeClock();
       const outcome = run(retry(target.op, { times: 1 }), {}, { clock });
       await flush();
-      expect(clock.pending).toEqual([700]);
+      expect(clock.pending()).toEqual([700]);
       expect(await driven(clock, outcome, DRIVE_STEP)).toEqual({ kind: 'ok', value: VALUE });
     }
   });
@@ -191,7 +191,7 @@ describe('retry with the retryAfter option', () => {
     const clock = fakeClock();
     const outcome = run(retried, {}, { clock });
     await flush();
-    expect(clock.pending).toEqual([700]);
+    expect(clock.pending()).toEqual([700]);
     expect(await driven(clock, outcome, DRIVE_STEP)).toEqual({ kind: 'ok', value: VALUE });
   });
 
@@ -201,7 +201,7 @@ describe('retry with the retryAfter option', () => {
     const clock = fakeClock();
     const outcome = run(retry(target.op, { times: 1 }), {}, { clock });
     await flush();
-    expect(clock.pending).toEqual([700]);
+    expect(clock.pending()).toEqual([700]);
     expect(await driven(clock, outcome, DRIVE_STEP)).toEqual({ kind: 'ok', value: VALUE });
   });
 

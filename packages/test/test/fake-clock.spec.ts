@@ -226,7 +226,7 @@ describe('test/fake-clock', () => {
     const clock = fakeClock();
     watch(clock.sleep(2 * 60_000));
     watch(clock.sleep(60_000));
-    expect(clock.pending).toEqual([60_000, 120_000]);
+    expect(clock.pending()).toEqual([60_000, 120_000]);
   });
 
   it('[B-TestClock-coreconc05-03] an aborted sleep disappears', async () => {
@@ -240,10 +240,10 @@ describe('test/fake-clock', () => {
         seen.push(clock.now());
       }),
     );
-    expect(clock.pending).toContain(60_000);
+    expect(clock.pending()).toContain(60_000);
     controller.abort(reason);
     await expect(sleeper).rejects.toBe(reason);
-    expect(clock.pending).not.toContain(60_000);
+    expect(clock.pending()).not.toContain(60_000);
     await clock.advance(120_000);
     await observer;
     expect(seen).not.toContain(60_000);
@@ -253,7 +253,7 @@ describe('test/fake-clock', () => {
     const clock = fakeClock();
     const quick = op('quick')(async () => Promise.resolve(5));
     expect(await run(timeout(quick, 60_000), {}, { clock })).toEqual({ kind: 'ok', value: 5 });
-    expect(clock.pending).toEqual([]);
+    expect(clock.pending()).toEqual([]);
     const stops: number[] = [];
     const watcher = early(
       clock.sleep(100_000).then(() => {

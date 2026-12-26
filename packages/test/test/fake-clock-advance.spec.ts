@@ -107,10 +107,10 @@ describe('test/fake-clock', () => {
     const aborted = early(clock.sleep(10_000, { signal: controller.signal }));
     controller.abort(reason);
     await expect(aborted).rejects.toBe(reason);
-    expect(clock.pending).toEqual([]);
+    expect(clock.pending()).toEqual([]);
     await clock.advance(1000);
     expect(clock.now()).toBe(NOW + 1000);
-    expect(clock.pending).toEqual([]);
+    expect(clock.pending()).toEqual([]);
   });
 
   it('[DL-25] an already aborted signal', async () => {
@@ -119,7 +119,7 @@ describe('test/fake-clock', () => {
     for (const mode of ['virtual', 'real'] as const) {
       const clock = fakeClock({ sleep: mode });
       await expect(clock.sleep(100, { signal })).rejects.toBe(reason);
-      expect(clock.pending).toEqual([]);
+      expect(clock.pending()).toEqual([]);
     }
   });
 
@@ -135,7 +135,7 @@ describe('test/fake-clock', () => {
     await flushAll();
     expect(watcher.isDone()).toBe(false);
     expect(Date.now() - began).toBeLessThan(2000);
-    expect(clock.pending).toEqual([100_000]);
+    expect(clock.pending()).toEqual([100_000]);
     await clock.advance(100_000);
     expect(await pending).toEqual({ kind: 'ok', value: 'woke' });
   });
@@ -217,7 +217,7 @@ describe('test/fake-clock', () => {
     );
     controller.abort(reason);
     await expect(sleeper).rejects.toBe(reason);
-    expect(clock.pending).toEqual([]);
+    expect(clock.pending()).toEqual([]);
     await clock.advance(60_000);
     expect(ran).toBe(false);
   });
@@ -255,7 +255,7 @@ describe('test/fake-clock', () => {
     );
     await clock.advance(0);
     expect(woke).not.toContain('ten');
-    expect(clock.pending).toEqual([10]);
+    expect(clock.pending()).toEqual([10]);
     await zero;
     expect(woke).toContain('zero');
     await clock.advance(10);
@@ -272,7 +272,7 @@ describe('test/fake-clock', () => {
     expect(sleeps.map((sleeping) => sleeping.isDone())).toEqual(
       Array.from({ length: 6 }, () => false),
     );
-    expect(clocks.map((clock) => clock.pending)).toEqual([[], []]);
+    expect(clocks.map((clock) => clock.pending())).toEqual([[], []]);
     await hostTimerTurn();
     expect(sleeps.map((sleeping) => sleeping.isDone())).toEqual(
       Array.from({ length: 6 }, () => true),

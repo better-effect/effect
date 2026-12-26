@@ -93,7 +93,7 @@ async function started(bench: Bench, input: ExecInput, killGrace = GRACE) {
   };
   const running = track();
   const ready = await until(
-    () => bench.host.groups.list().length > 0 && bench.clock.pending.length > 0,
+    () => bench.host.groups.list().length > 0 && bench.clock.pending().length > 0,
   );
   expect(ready).toBe(true);
   return { running, state };
@@ -136,7 +136,7 @@ describe('exec bound: unit tests generated from this BDD description: Given a co
     expect(failureOf(await running).reason).toBe('timeout');
     expect(bench.child.stdout?.destroyed).toBe(true);
     expect(bench.child.stderr?.destroyed).toBe(true);
-    expect(bench.clock.pending).toStrictEqual([]);
+    expect(bench.clock.pending()).toStrictEqual([]);
     expect(bench.host.groups.list()).toStrictEqual([LEADER]);
     const sent = [...bench.signals];
     bench.child.emit('exit', null, 'SIGKILL');
@@ -155,7 +155,7 @@ describe('exec bound: unit tests generated from this BDD description: Given a co
     expect(state.settled).toBe(true);
     expect((await running).kind).toBe('aborted');
     expect(bench.signals).toStrictEqual(['SIGTERM', 'SIGKILL']);
-    expect(bench.clock.pending).toStrictEqual([]);
+    expect(bench.clock.pending()).toStrictEqual([]);
   });
 
   it('[ADX-36] a stop flag on a command that never exits gives the stopped failure at the bound, not a timeout (invalid)', async () => {
@@ -196,7 +196,7 @@ describe('exec bound: unit tests generated from this BDD description: Given a co
     expect(failureOf(await running).reason).toBe('timeout');
     expect(bench.child.stdout?.destroyed).toBe(true);
     expect(bench.child.stderr?.destroyed).toBe(true);
-    expect(bench.clock.pending).toStrictEqual([]);
+    expect(bench.clock.pending()).toStrictEqual([]);
     expect(bench.host.groups.list()).toStrictEqual([]);
   });
 

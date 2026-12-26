@@ -43,7 +43,7 @@ describe('wake of the tick: unit tests generated from this BDD description: Give
     await clock.advance(0);
     await done;
     expect(seen.at).toBe(4000);
-    expect(clock.pending).toStrictEqual([]);
+    expect(clock.pending()).toStrictEqual([]);
   });
 
   it('[WKE-02] many wakes right after a tick give one tick, one second after the last (valid)', async () => {

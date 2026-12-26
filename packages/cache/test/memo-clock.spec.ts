@@ -77,8 +77,8 @@ describe('cache/memo clock', () => {
     const m = memo(l.factory, { key: id, ttl: MINUTE, clock });
     const first = call(m('k'), { clock: runClock });
     await flush();
-    expect(runClock.pending).toEqual([LOAD_MS]);
-    expect(clock.pending).toEqual([]);
+    expect(runClock.pending()).toEqual([LOAD_MS]);
+    expect(clock.pending()).toEqual([]);
     await runClock.advance(LOAD_MS);
     expect(await first).toEqual({ kind: 'ok', value: 5 });
   });

@@ -11,7 +11,7 @@ describe('wake of the heavy queue: unit tests generated from this BDD descriptio
     turns.wake();
     expect((await Promise.all(naps)).map((each) => each.kind)).toStrictEqual(['ok', 'ok']);
     expect(clock.now()).toBe(100);
-    expect(clock.pending).toStrictEqual([]);
+    expect(clock.pending()).toStrictEqual([]);
   });
 
   it('[HQW-02] with no wake the nap takes the poll time (valid)', async () => {
@@ -33,7 +33,7 @@ describe('wake of the heavy queue: unit tests generated from this BDD descriptio
     turns.wake();
     const nap = run(turns.nap(500));
     await clock.advance(0);
-    expect(clock.pending).toStrictEqual([500]);
+    expect(clock.pending()).toStrictEqual([500]);
     await clock.advance(500);
     expect((await nap).kind).toBe('ok');
   });
@@ -51,6 +51,6 @@ describe('wake of the heavy queue: unit tests generated from this BDD descriptio
       }),
     );
     expect(kinds).toStrictEqual(['aborted']);
-    expect(clock.pending).toStrictEqual([]);
+    expect(clock.pending()).toStrictEqual([]);
   });
 });
