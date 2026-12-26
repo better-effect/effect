@@ -88,6 +88,7 @@ export type RuleName =
   | 'no-unannotated-factory'
   | 'no-unbounded-capacity'
   | 'no-unbounded-repeat'
+  | 'no-unbounded-retry'
   | 'no-underscore-tag'
   | 'no-unfiltered-retry'
   | 'no-unlisted-secret'
