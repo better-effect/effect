@@ -21,6 +21,22 @@ The upgrade command migrates Effect code and writes a migration report.
 
 The check command verifies a migrated tree.
 
+## upgrade: bundle size of a Worker
+
+Cloudflare receives the bundle of wrangler, not the bundle of rslib. The bench of `upgrade` therefore measures both when a tree, before or after the migration, has a `wrangler.json`, `wrangler.jsonc` or `wrangler.toml` in its folder. In that tree it runs these commands:
+
+```text
+pnpm exec wrangler --version
+pnpm exec wrangler deploy --dry-run --outdir <temporary folder>/raw
+pnpm exec wrangler deploy --dry-run --outdir <temporary folder>/min --minify
+```
+
+Nothing is deployed, and the temporary folder is removed. The CLI does not depend on wrangler: the command is the wrangler of your project.
+
+The `## Bundle size` section of `report.md` names the minified size and the gzip size of each rslib entry and each Workers entry, before and after. `harness.json` also holds the unminified sizes of the Worker. A Workers entry is a `.js` or `.mjs` file at the top of the output folder. Source maps, WebAssembly and other files are not counted.
+
+When wrangler does not run, the dry run fails or it leaves no module, the report holds a note in place of the Workers numbers. For a project without wrangler the note says `pnpm add -D wrangler`. No limit applies to the Workers sizes, and they do not change the exit code.
+
 ## check: which presets run
 
 `better-effect check` and `check --fix` choose the lint presets from the files in scope. If no file in scope imports `effect` or `@effect/*`, the run uses `strict`. If one file in scope imports it, the run uses `migrate-from-effect` and `strict` together. The step 1 fixes and the agent step use the same rule.

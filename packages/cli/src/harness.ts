@@ -2,7 +2,6 @@ import { arch, cpus, platform, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
 import { measureBundles, readEntries } from './bench/bundle.ts';
 import type { BundleSizes, EntryMap } from './bench/bundle.ts';
 import { RUNTIME_DEFAULTS, measureRuntime } from './bench/runtime.ts';
@@ -11,7 +10,8 @@ import { compareTests, runTests } from './bench/tests.ts';
 import type { TestComparison, TestRun } from './bench/tests.ts';
 import { measureTypecheck } from './bench/typecheck.ts';
 import type { TypecheckSeries } from './bench/typecheck.ts';
-import type { WorkersBundle, measureWorkersBundle } from './bench/workers.ts';
+import { measureWorkersBundle } from './bench/workers.ts';
+import type { WorkersBundle } from './bench/workers.ts';
 import { runtimeVersions } from './process-info.ts';
 import type { Worktree } from './bench/types.ts';
 import type { Ports } from './ports.ts';
@@ -94,6 +94,7 @@ export interface HarnessResult {
 interface SideMeasure {
   readonly tests: TestRun;
   readonly bundle: BundleSizes;
+  readonly workers: WorkersBundle;
   readonly typecheck: TypecheckSeries;
   readonly runtime: readonly RuntimeSeries[];
 }
@@ -115,6 +116,7 @@ const measureSide = (
 ) =>
   op('measureSide')(async (ctx): Promise<SideMeasure> => {
     const bundle = await ctx.use(measures.measureBundles(side, entries, ports));
+    const workers = await ctx.use(measures.measureWorkersBundle(side, ports));
     const tests = await ctx.use(measures.runTests(side, options.runs, ports));
     const typecheck = await measures.measureTypecheck(side, options.runs, ports);
     const runtime: RuntimeSeries[] = [];
@@ -132,7 +134,7 @@ const measureSide = (
         ),
       );
     }
-    return { tests, bundle, typecheck, runtime };
+    return { tests, bundle, workers, typecheck, runtime };
   });
 
 function seriesOf(runtime: readonly RuntimeSeries[], entry: string): RuntimeSeries | undefined {
@@ -260,7 +262,7 @@ export const runHarness = (
       runTests,
       readEntries,
       measureBundles,
-      measureWorkersBundle: notImplemented,
+      measureWorkersBundle,
       measureTypecheck,
       measureRuntime,
       ...options.measures,
@@ -285,6 +287,9 @@ export const runHarness = (
       tests: { before: was.tests, after: now.tests, comparison },
       entries,
       bundle: { before: was.bundle, after: now.bundle },
+      ...(was.workers.kind === 'absent' && now.workers.kind === 'absent'
+        ? {}
+        : { workers: { before: was.workers, after: now.workers } }),
       typecheck: { before: was.typecheck, after: now.typecheck },
       runtime: { before: was.runtime, after: now.runtime },
       gateMisses: misses,
