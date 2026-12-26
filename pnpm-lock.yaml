@@ -855,6 +855,9 @@ importers:
       '@better-effect/tools-lint-config':
         specifier: workspace:*
         version: link:../lint-config
+      '@better-effect/tools-new-package':
+        specifier: workspace:*
+        version: link:../new-package
       '@better-effect/tools-pr-size':
         specifier: workspace:*
         version: link:../pr-size
