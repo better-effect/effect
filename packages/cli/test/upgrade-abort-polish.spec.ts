@@ -6,7 +6,7 @@ import { attempt } from '../src/airlocks/attempt.ts';
 import { ExitCode } from '../src/exit-codes.ts';
 import type { FileChange, PolishGit, PolishHarness } from '../src/polish.ts';
 import { launcherFor } from '../src/polish/launchers.ts';
-import type { Exec, Ports } from '../src/ports.ts';
+import type { Ports } from '../src/ports.ts';
 import { upgrade } from '../src/upgrade.ts';
 import type { UpgradePolish } from '../src/upgrade.ts';
 import { fakeWorld } from './support/fake-ports.ts';
@@ -295,7 +295,11 @@ describe('upgrade abort in the polish loop: the record after a commit', () => {
   });
 });
 
-function gitExec(calls: string[], tree: { dirty: boolean }, during: (line: string) => void): Exec {
+function gitExec(
+  calls: string[],
+  tree: { dirty: boolean },
+  during: (line: string) => void,
+): SignalExec {
   return {
     run: async (command, args) => {
       const line = [command, ...args].join(' ');
