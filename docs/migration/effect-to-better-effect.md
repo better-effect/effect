@@ -1487,7 +1487,7 @@ Durations, sleeps and clocks become milliseconds, op context calls and fake cloc
 
 ### rule-name-your-ops
 
-Ops have names in traces (QG-02). Severity: error. Fix: name it where it is defined, `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`; use `traced('name', x)` only for an extra span.
+Ops have names in traces (QG-02). Severity: error. Fix: name it where it is defined, `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`; use `withSpan('name', x)` only for an extra span.
 
 ### rule-no-ambient-clock
 
@@ -1669,7 +1669,7 @@ A throw in an op body is returned with `fail`, or ended with `unreachable()` (G1
 
 Bad input is a typed failure (G1). Severity: warn. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`.
 
-### rule-no-traced-single-op
+### rule-no-redundant-span
 
 A named op is traced once, by its own span (DL-68, DL-232). Severity: warn (error in strict and migrate-from-effect). When the span name is computed by a call, the rule reports without a fix. For a call of a factory in the same file that returns only named ops, the rule offers an editor suggestion and no autofix. Fix: remove `withSpan`; the op name already gives you a span.
 

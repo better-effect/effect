@@ -1254,7 +1254,7 @@ Target: better-effect page "Coordination primitives" (`@better-effect/sync`), se
 | `Semaphore.make` | package | `@better-effect/sync` `semaphore(n)` |  |
 | `Semaphore.withPermits` | package | `sem.with(op, { permits: k })` |  |
 | `Semaphore.take` | package | `await using p = await sem.acquire(k, { signal })` | release via `Symbol.asyncDispose` |
-| `Effect.withLogSpan` | package | `@better-effect/opentelemetry` `traced(name, op)` | spans, not log spans |
+| `Effect.withLogSpan` | package | `@better-effect/opentelemetry` `withSpan(name, op)` | spans, not log spans |
 | `Effect.runPromise` | core | `const r = await run(op, deps, { signal })` | Never rejects: `r.kind` is `ok`, `failure`, `defect` or `aborted` (DL-27) |
 | `Effect.log` | platform | `deps.log.info('charged', { orderId })` on your logger port, or `console.info(…)` | no logger shipped (CC-07); aligned to API ledger packages/effect/Effect#log (R-B) |
 | `Effect.gen` | core | `op<{ errors; deps }>('loadUser')(async ({ use, fail, deps, signal, now, sleep }) => …)` | native `await use(sub)` instead of `yield*` |
@@ -1275,7 +1275,7 @@ await use(sem.with(task, { permits: 2 }));          // released on success, fail
 
 - `Semaphore.make(n)` → `semaphore(n)`; `withPermits(k)(op)` → `sem.with(op, { permits: k })`; `Semaphore.take` → `await using` permit
 - A one-permit semaphore is a mutex: `semaphore(1)`
-- `Effect.withLogSpan` → `traced("name", op)` (spans, not log spans); `Effect.log` → app logger dep, Q-C09-06
+- `Effect.withLogSpan` → `withSpan("name", op)` (spans, not log spans); `Effect.log` → app logger dep, Q-C09-06
 - Partitioned permits → N-C10-01; resize → Q-C11-06
 
 ## Use these instead
@@ -2241,7 +2241,7 @@ if (r.kind === "ok" && r.value < 0) return fail(new Negative({ value: r.value })
 
 ## Notes and gaps
 
-- OPEN (Q-C08-02): observe a typed failure without short-circuiting (`tapError`), or document `settle`/`traced` only.
+- OPEN (Q-C08-02): observe a typed failure without short-circuiting (`tapError`), or document `settle`/`withSpan` only.
 
 ---
 <!-- file: web/content/docs/v4/error-management/expected-errors.mdx.md -->
@@ -2419,21 +2419,21 @@ Target: better-effect page "Errors" (`@better-effect/core`), section "Both outco
 
 ## You already have this
 
-"`Effect.matchCauseEffect`. A `switch`, in a four-word trench coat."
+"`Effect.matchEffect`. An `if`, in a four-word trench coat."
 
 ```ts
-const r = await use(settle(op));
-switch (r.kind) {
-  case "ok": return render(r.value);
-  case "failure": return renderError(r.error);
-  case "defect": throw r.defect;
-  case "aborted": return undefined;
+// The two typed outcomes. A defect or an abort is no branch here: use() passes it on.
+const r = await use(asResult(op));
+if (r.kind === "failure") {
+  return renderError(r.error);
 }
+
+return render(r.value);
 ```
 
 - `Effect.match(op, { onFailure, onSuccess })` → `settle` then `if` / `switch` (typed failure only)
 - `Effect.matchEffect` → same, branches may `await use(...)`
-- `Effect.matchCause / matchCauseEffect` → the `defect` and `aborted` branches of the switch
+- `Effect.matchCause / matchCauseEffect` → `settle(op)`, with its `defect` and `aborted` outcomes
 - `Effect.ignore` → `await use(settle(op))` and carry on for typed failures only (`if (r.kind === "defect") throw r.defect`)
 - `Effect.ignoreCause` → `await use(settle(op))`; discards everything, so it is greppable on purpose
 - `Cause.hasDies` → `r.kind === "defect"`
@@ -2515,7 +2515,7 @@ Target: better-effect page "Retry and repeat" (`@better-effect/schedule`). Reaso
 - Policies: `exponential`, `jitter`, `maxElapsed`
 - After exhaustion: `orElse(retry(...), fallback)`
 - Idempotency and timeouts
-- One span per attempt with `traced` (RT-03)
+- One span per attempt with `withSpan` (RT-03)
 - Testing with `fakeClock`
 
 ## Upstream APIs mentioned → better-effect

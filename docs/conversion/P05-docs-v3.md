@@ -79,7 +79,7 @@ Target: new better-effect page "Coming from fp-ts" (migration and comparison sec
 |---|---|---|---|
 | `ReaderTaskEither<R, E, A>` | core | `Op<A, E, R>` | declared errors and deps |
 | `Typed services (Tag, Context, Layer)` | core | deps object and `wire` (CC-03) | by-name addressing (ST-09) |
-| `Built-in services (Clock, Random, Tracer)` | core | ambient `now`, `sleep` on the context (CC-04); random is Q-C10-05; tracing is `traced` over OTel | Q-C10-05 ambient random |
+| `Built-in services (Clock, Random, Tracer)` | core | ambient `now`, `sleep` on the context (CC-04); random is Q-C10-05; tracing is `withSpan` over OTel | Q-C10-05 ambient random |
 | `Typed errors` | core | declared `errors` union checked by `use` (DL-02) |  |
 | `Pipeable and dual APIs` | not-needed | statements and one calling convention (CC-08) | no data-first/data-last pairs |
 | `Testability (TestClock, TestRandom, ConfigProvider.fromMap)` | package | `fakeClock` in `@better-effect/test` (Q-P03-05); fake deps object; plain object config | random: Q-C10-05 |
@@ -94,7 +94,7 @@ Target: new better-effect page "Coming from fp-ts" (migration and comparison sec
 | `Built-in caching` | package | `memo` in `@better-effect/cache` |  |
 | `Built-in batching` | package | `batch(loader)` in `@better-effect/cache` |  |
 | `Metrics` | standard | `@opentelemetry/api` metrics |  |
-| `Tracing` | standard | `traced("name", op)` plus the OTel SDK |  |
+| `Tracing` | standard | `withSpan("name", op)` plus the OTel SDK |  |
 | `Configuration` | package | `config()` in `@better-effect/config` |  |
 | `Immutable data structures (Chunk, HashSet, HashMap)` | platform | `ReadonlyArray`, `ReadonlySet`, `ReadonlyMap`, `Object.freeze`, `structuredClone` | optional `immutable` if you need persistent structures |
 | `Stream processing` | package | `@better-effect/stream` on async iterables / Web Streams |  |
@@ -411,7 +411,7 @@ Target: new better-effect page "AI: models, tools and structured output" (recipe
 - Port in deps: `deps: { model: LanguageModel }`, `deps: { embedder: EmbeddingModel }`
 - Provider swap and test fakes (a fake model object in `fakeDeps`)
 - Concurrency: `all`, `race`, `scope` with linked abort for stale requests
-- Observability: `traced("llm.generate", op)` with GenAI semantic attributes via OTel
+- Observability: `withSpan("llm.generate", op)` with GenAI semantic attributes via OTel
 - Experimental in upstream; ours inherits the `ai` package stability (R2 F-08 note)
 
 ## Upstream APIs mentioned → better-effect
@@ -465,7 +465,7 @@ Target: section "Retries and fallback models (upstream: ExecutionPlan, Effect.wi
 - One step: `retry(op, { times: 3, delay: exponential(100), retryOnError: ["NetworkError"] })`
 - Two steps: `fallback(primary, [secondary])` with per-step retry options
 - Bounded by default (CC-06); no unbounded retries
-- Telemetry: one span per attempt through `traced` (Q-C01-03 knows the next-delay question)
+- Telemetry: one span per attempt through `withSpan` (Q-C01-03 knows the next-delay question)
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
@@ -1481,7 +1481,7 @@ Target: better-effect page "Coordination primitives" (`@better-effect/sync`), se
 |---|---|---|---|
 | `Effect.makeSemaphore` | package | `semaphore(n)` from `@better-effect/sync` |  |
 | `semaphore.withPermits(n)` | package | `await using p = await sem.acquire({ permits: n })` (weighted: assumption) | Q-C11-06 resize |
-| `Effect.withLogSpan` | package | `traced('step', sub)` from `@better-effect/opentelemetry` | Durations belong on spans |
+| `Effect.withLogSpan` | package | `withSpan('step', sub)` from `@better-effect/opentelemetry` | Durations belong on spans |
 | `Effect.all` | core | `await use(all([a, b], { concurrency: 1 }))` (migration keeps Effect's sequential default, DL-59); `await use(all([a, b]))` runs in parallel; `all({ user, orders }, { concurrency: 4 })` | G1 parity table |
 | `Effect.delay` | core | `await sleep(250); return use(sub)` | Ambient `sleep` (CC-04) |
 | `Effect.sleep` | core | `await sleep(250)` | Honours the op's signal and `fakeClock` |
@@ -2268,7 +2268,7 @@ Target: better-effect page "Errors" (`@better-effect/core`). Reason: Same page a
 - Short-circuit rule: first `fail` ends the body
 - Catch all: `orElse(op, handler)`; both outcomes: `settle`
 - Catch some: `recover(op, { Tag: handler })`; by predicate: `orElse(op, (e) => isX(e) ? … : fail(e))`
-- Named, traced ops: `traced("name", op)` replaces `Effect.fn` span export
+- Named, traced ops: `withSpan("name", op)` replaces `Effect.fn` span export
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
@@ -2874,7 +2874,7 @@ Target: better-effect page "Tooling" (`@better-effect/lint`, `@better-effect/cli
 |---|---|---|---|
 | `@effect/language-service (tsconfig plugin)` | tooling | not needed; `@better-effect/lint` for the few semantic checks | CC-10 |
 | `DevTools.layer / VS Code extension tracer` | standard | `@opentelemetry/sdk-node` with a local OTLP viewer | see Observability page |
-| `Effect.withSpan` | package | `traced("name", op)` |  |
+| `Effect.withSpan` | package | `withSpan("name", op)` |  |
 | `Effect.Service / Context.Tag` | not-needed | a plain deps type: `deps: { db: Db }`; implementation is any object | no tag class, CC-03 / C-07 |
 | `Effect.gen` | core | `op<{ errors: E; deps: R }>('loadUser')(async ({ use, fail, deps, signal, now }) => { … })` | `await use(sub)` replaces `yield*` |
 | `Effect.delay` | core | `await sleep(250); return use(sub)` | Ambient `sleep` (CC-04) |
@@ -2889,7 +2889,7 @@ Target: better-effect page "Tooling" (`@better-effect/lint`, `@better-effect/cli
 `@effect/language-service`: 52-ish diagnostics for mistakes the type system could not see. Our version is a handful of lint rules.
 
 - [`@opentelemetry/sdk-node`](https://www.npmjs.com/package/@opentelemetry/sdk-node) (0.301.2): OTel SDK for Node. replaces the devtools tracer: any OTLP viewer works; Apache-2.0
-- [`@opentelemetry/api`](https://www.npmjs.com/package/@opentelemetry/api) (1.10.0): tracing and metrics API. what `traced` emits to; Apache-2.0
+- [`@opentelemetry/api`](https://www.npmjs.com/package/@opentelemetry/api) (1.10.0): tracing and metrics API. what `withSpan` emits to; Apache-2.0
 - [`pino`](https://www.npmjs.com/package/pino) (10.4.0): fast JSON logger. logs stay plain; MIT
 
 ## Notes and gaps
@@ -3296,7 +3296,7 @@ Target: better-effect page "Observability with OpenTelemetry" (`@better-effect/o
 | `Effect.logFatal` | platform | `deps.log.info('charged', { orderId })` on your logger port, or `console.info(…)` | No bespoke logger (CC-07); OTel Logs if you want them correlated |
 | `Effect.annotateLogs` | platform | `const log = deps.log.child({ requestId }); provide(sub, { log })` | Child-logger bindings of the logging library |
 | `Effect.annotateLogsScoped` | platform | `const log = deps.log.child({ requestId }); provide(sub, { log })` | Child-logger bindings of the logging library |
-| `Effect.withLogSpan` | package | `traced('step', sub)` from `@better-effect/opentelemetry` | Durations belong on spans |
+| `Effect.withLogSpan` | package | `withSpan('step', sub)` from `@better-effect/opentelemetry` | Durations belong on spans |
 | `Logger.make` | not-needed | `const log: Log = { info: (m, f) => console.log(JSON.stringify({ level: 'info', m, ...f })) }` | Nothing to construct |
 | `Logger.defaultLogger` | not-needed | `console` (nothing logs unless your code does) | No default logger; nothing logs unless the app does |
 | `ManagedRuntime.make` | package | `const app = wire({ config: () => config(AppConfig, envSource(process.env)), db: ({ config }: { config: Config }) => openDb(config.url) }, { onBuildFailure: 'keep' })` | Built on first call, kept while warm, not retried after a failed build because the migrated `wire` sets `{ onBuildFailure: 'keep' }` (RT-04) |
@@ -3377,7 +3377,7 @@ Target: better-effect page "Observability with OpenTelemetry" (`@better-effect/o
 
 Six metric kinds; OTel has the same ones with a standard exporter.
 
-- [`@opentelemetry/api`](https://www.npmjs.com/package/@opentelemetry/api) (1.10.0): tracing, metrics and context API. what `traced` calls; zero lock-in; Apache-2.0
+- [`@opentelemetry/api`](https://www.npmjs.com/package/@opentelemetry/api) (1.10.0): tracing, metrics and context API. what `withSpan` calls; zero lock-in; Apache-2.0
 - [`@opentelemetry/sdk-node`](https://www.npmjs.com/package/@opentelemetry/sdk-node) (0.301.2): Node SDK with exporters. one setup at the composition root; Apache-2.0
 - [`@prometheus-io/client`](https://www.npmjs.com/package/@prometheus-io/client) (15.1.3): Prometheus client. plain registry if not using OTel; Apache-2.0
 
@@ -3411,7 +3411,7 @@ Target: better-effect page "Concurrency and cancellation" (`@better-effect/core`
 
 - Why supervision exists in a fiber runtime and what replaces it
 - Counting live children: `scope(async s => { … s.size … }, { onExit: 'abort' })`
-- Lifecycle events: `traced` spans per child (`better_effect.child.start`/`end` span events)
+- Lifecycle events: `withSpan` spans per child (`better_effect.child.start`/`end` span events)
 - Poll loop with `repeat` and `sleep`
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
@@ -3462,11 +3462,11 @@ What it teaches:
 
 Page disposition: keep: better-effect page "Observability with OpenTelemetry" (`@better-effect/opentelemetry`)
 
-Target: better-effect page "Observability with OpenTelemetry" (`@better-effect/opentelemetry`). Reason: Same page as v4. `traced("name", op)`; SDK at the composition root (C24)
+Target: better-effect page "Observability with OpenTelemetry" (`@better-effect/opentelemetry`). Reason: Same page as v4. `withSpan("name", op)`; SDK at the composition root (C24)
 
 ## better-effect page outline
 
-- `traced("charge", op)`
+- `withSpan("charge", op)`
 - Annotations: `span.setAttribute` through `ctx` (Q-C12-02)
 - Errors: status and exception event
 - Nesting: nested ops are child spans
@@ -3479,7 +3479,7 @@ Target: better-effect page "Observability with OpenTelemetry" (`@better-effect/o
 | `Tracer.layerGlobal` | not-needed | register the SDK; `@opentelemetry/api` global tracer is picked up |  |
 | `Resource.layer` | standard | `resourceFromAttributes({ "service.name": … })` in the SDK |  |
 | `Effect.catchAllCause` | core | `const o = await use(settle(op)); if (o.kind === "defect") …` | no cause tree (DL-27) |
-| `Effect.withSpan` | package | `traced('charge', sub)` from `@better-effect/opentelemetry` | Records failure tag and status (RT-03) |
+| `Effect.withSpan` | package | `withSpan('charge', sub)` from `@better-effect/opentelemetry` | Records failure tag and status (RT-03) |
 | `Effect.annotateCurrentSpan` | standard | `trace.getActiveSpan()?.setAttributes({ userId })` |  |
 | `NodeSdk.layer` | standard | `const sdk = new NodeSDK({ resource, spanProcessors, metricReaders, logRecordProcessors }); sdk.start(); process.once('SIGTERM', () => void sdk.shutdown())` | One call wires traces, metrics and logs and registers cleanup. Cleanup is an explicit `await sdk.shutdown()` at the end of `main` (or `runMain`'s exit hook); the old `shutdownTimeout` is `await Promise.race([sdk.shutdown(), new Promise((r) => setTimeout(r, 3_000))])`. Who flushes at exit: Q-C24-01. `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES` are read by the SDK's default detectors |
 | `Effect.log` | platform | `deps.log.info('charged', { orderId })` on your logger port, or `console.info(…)` | No bespoke logger (CC-07); OTel Logs if you want them correlated |
@@ -3501,7 +3501,7 @@ Target: better-effect page "Observability with OpenTelemetry" (`@better-effect/o
 
 
 
-- [`@opentelemetry/api`](https://www.npmjs.com/package/@opentelemetry/api) (1.10.0): tracing, metrics and context API. what `traced` calls; zero lock-in; Apache-2.0
+- [`@opentelemetry/api`](https://www.npmjs.com/package/@opentelemetry/api) (1.10.0): tracing, metrics and context API. what `withSpan` calls; zero lock-in; Apache-2.0
 - [`@opentelemetry/sdk-node`](https://www.npmjs.com/package/@opentelemetry/sdk-node) (0.301.2): Node SDK with exporters. one setup at the composition root; Apache-2.0
 - [`@sentry/node`](https://www.npmjs.com/package/@sentry/node) (11.20.0): Sentry with OpenTelemetry. receives OTel spans; MIT
 

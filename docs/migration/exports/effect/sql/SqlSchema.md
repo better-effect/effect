@@ -37,7 +37,7 @@ Five combinators for "run the query, then validate the rows". It is two lines; h
 ```ts
 import { NamedError, airlock, op } from '@better-effect/core';
 import { decode, type ParseError } from '@better-effect/schema';
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 
 const User = z.object({ id: z.uuid(), email: z.email(), name: z.string() });
 type User = z.output<typeof User>;

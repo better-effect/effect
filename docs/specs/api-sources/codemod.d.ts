@@ -75,7 +75,7 @@ export type TransformName =
   | "stream-ops"
   | "sync-primitives"
   | "config-sources"
-  | "span-to-traced"
+  | "span-to-with-span"
   | "test-to-fake"
   | "delete-import"
   | "native-expression";

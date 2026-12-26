@@ -640,7 +640,7 @@ Target: better-effect site template "Docs page". Reason: The docs shell is neede
 - Layout: sidebar (from the Docs sidebar config), article, ToC for h2–h3, prev/next
 - Header actions: 'Copy as Markdown' and 'Open .md' (the machine-readable twin, CC-12), 'Edit on GitHub'
 - An `UpstreamNote` callout on migrated pages: the upstream concept name and the better-effect replacement side by side (user rule 'Show everything')
-- All code blocks type-checked with Twoslash; snippets use valibot-style `v.`, curried `decode(schema)(input)`, `settle(op)` → `{ kind }`, `traced('name', op)`
+- All code blocks type-checked with Twoslash; snippets use valibot-style `v.`, curried `decode(schema)(input)`, `settle(op)` → `{ kind }`, `withSpan('name', op)`
 - Mermaid diagrams rendered at build time (ST-18)
 - Version menu: see Q-P04-08
 - URL scheme and redirects (upstream: legacy /docs/api/<version> redirects): `/docs/<page>` and `/api/<package>/<entry>`; redirects only when a published URL moves, as `_redirects` lines on the static host
@@ -1194,7 +1194,7 @@ Target: better-effect site page "Home". Reason: A landing page is needed; the pi
 
 - Hero: one sentence (typed errors, typed dependencies, cancellation and retries, written as plain `async` functions) and two buttons: Getting started, Why not a runtime (FAQ)
 - Side by side: a plain `async` function and the same function as an `Op` (`op`, `use`, `fail`, `NamedError`, `run`); the diff is three lines (F-02)
-- What you get, by package: `@better-effect/core`, `@better-effect/schedule` `retry`, `@better-effect/cache` `memo`/`batch`, `@better-effect/wire`, `@better-effect/opentelemetry` `traced`, `@better-effect/schema` `decode`, `@better-effect/test` `fakeClock` (G2 §5.1)
+- What you get, by package: `@better-effect/core`, `@better-effect/schedule` `retry`, `@better-effect/cache` `memo`/`batch`, `@better-effect/wire`, `@better-effect/opentelemetry` `withSpan`, `@better-effect/schema` `decode`, `@better-effect/test` `fakeClock` (G2 §5.1)
 - What you don't need: no runtime, no generators, no `pipe`, no layers; breakpoints and stack traces are native (QG-02, DL-01)
 - Adopt one function at a time; leave any time with `eject` (QG-03, QG-04)
 - For AI coding agents: versioned `llms.txt` and API manifest (QG-07, CC-12)
@@ -1213,7 +1213,7 @@ const getUser = (id: string) =>
     return user ?? fail(new NotFound({ id }));
   });
 
-const result = await run(traced('getUser', getUser('42')), { db });
+const result = await run(withSpan('getUser', getUser('42')), { db });
 ```
 
 ## Upstream APIs mentioned → better-effect
@@ -1566,7 +1566,7 @@ export const openExample = (title: string, code: string) =>
 | Upstream API or feature | Disposition | better-effect equivalent | Note |
 |---|---|---|---|
 | CodeEditor with live terminal | open | StackBlitz project per example (assumed) | Q-P04-05 |
-| trace viewer | standard | `traced('name', op)` + OpenTelemetry console exporter in the example | CC-07 |
+| trace viewer | standard | `withSpan('name', op)` + OpenTelemetry console exporter in the example | CC-07 |
 | version toggle | not-needed | the example's package.json pins the version |  |
 | shareable links | platform | code in the URL hash (see shortener pages) |  |
 | COEP / COOP headers | not-needed | no self-hosted WebContainer |  |
@@ -1575,7 +1575,7 @@ export const openExample = (title: string, code: string) =>
 
 Open standards:
 
-- trace viewer → `traced('name', op)` + OpenTelemetry console exporter in the example (CC-07)
+- trace viewer → `withSpan('name', op)` + OpenTelemetry console exporter in the example (CC-07)
 
 Gone by design:
 

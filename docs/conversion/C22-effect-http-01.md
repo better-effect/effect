@@ -492,7 +492,7 @@ Package fate: see package summary (`http/index`): no `@better-effect/http`. Clie
 
 Upstream purpose: Upstream's outgoing HTTP client: a service with `execute` and one shortcut per method, plus combinators that return a modified client (map the request, transform or filter the response, handle errors, retry including a transient-error preset, timeout, rate limit, circuit breaker, cookie jar, redirects) and tracing switches.
 
-Module disposition: platform → `fetch` (taken from `deps`), lifted once into an op that fails with `NetworkError | HttpStatusError`; resilience comes from `@better-effect/schedule` `retry`, `@better-effect/core` `timeout` and `@better-effect/opentelemetry` `traced`
+Module disposition: platform → `fetch` (taken from `deps`), lifted once into an op that fails with `NetworkError | HttpStatusError`; resilience comes from `@better-effect/schedule` `retry`, `@better-effect/core` `timeout` and `@better-effect/opentelemetry` `withSpan`
 
 Package fate: see package summary (`http/index`): no `@better-effect/http`. Client side is `fetch` plus `@better-effect/core`/`@better-effect/schedule`; server side is the framework behind the Hono recipe (`airlocks/hono.ts`) / the Fastify recipe (`airlocks/fastify.ts`) (DL-05)
 
@@ -546,7 +546,7 @@ Package fate: see package summary (`http/index`): no `@better-effect/http`. Clie
 | `TracerDisabledWhen` | const | `standard` | `new UndiciInstrumentation({ ignoreRequestHook: (req) => req.path === '/health' })` | OpenTelemetry instrumentation configuration (CC-07, ST-16); better-effect adds no tracing switches of its own |
 | `TracerHeaderFilter` | const | `standard` | `new UndiciInstrumentation({ headersToSpanAttributes: { requestHeaders: ['x-request-id'], responseHeaders: ['content-type'] } })` | OpenTelemetry instrumentation configuration (CC-07, ST-16); better-effect adds no tracing switches of its own. An allow-list, so secrets are excluded by default |
 | `TracerPropagationEnabled` | const | `standard` | `propagation.inject(context.active(), headers, { set: (h, k, v) => h.set(k, v) })` when you want it; leave it out for third-party hosts | W3C Trace Context injection from `@opentelemetry/api` (ST-17). The instrumentation injects automatically |
-| `SpanNameGenerator` | const | `package` | `traced('GET /users/:id', send(url))` | `traced(name, op)` from `@better-effect/opentelemetry`: the name is the first argument (span options beyond the name: Q-C12-02) |
+| `SpanNameGenerator` | const | `package` | `withSpan('GET /users/:id', send(url))` | `withSpan(name, op)` from `@better-effect/opentelemetry`: the name is the first argument (span options beyond the name: Q-C12-02) |
 | `layerMergedContext` | const | `not-needed` | Nothing to write: `wire({ fetch: ({ auth }: { auth: Auth }) => withAuth(fetch, auth.token) })` | A factory's captured values are a closure. No layers (CC-08); the composition root is `wire()` |
 | `isTransientError` | const | `platform` | `const isTransient = (e: NetworkError \| HttpStatusError) => e.name === 'NetworkError' \|\| [408, 429, 500, 502, 503, 504].includes(e.status)` | A predicate over the flat failure union; retryability lives in retry options, not on the error (CONVENTIONS) |
 | `isTransientResponse` | const | `platform` | `const isTransientStatus = (res: Response) => [408, 429, 500, 502, 503, 504].includes(res.status)` | The same six statuses upstream treats as retryable |
@@ -618,7 +618,7 @@ Fifty exports for sending a request. `fetch` has one, and it takes a `signal`.
 - `HttpClient.tap` → `tap(send(url), (res) => { requests.add(1, { status: res.status }) })` (`core`)
 - `HttpClient.tapError` → Q-C08-02. Today: `const out = await use(settle(send(url))); if (out.kind === 'failure') { log(out.error); return fail(out.error) }` (`open`)
 - `HttpClient.withScope` → `scope(async (group) => { const res = await use(send(url)); … }, { onExit: 'abort' })`: leaving the scope aborts `signal`, which aborts the request and an unread body (`core`)
-- `HttpClient.SpanNameGenerator` → `traced('GET /users/:id', send(url))` (`package`)
+- `HttpClient.SpanNameGenerator` → `withSpan('GET /users/:id', send(url))` (`package`)
 
 ## Use these instead
 
@@ -628,7 +628,7 @@ Fifty exports for sending a request. `fetch` has one, and it takes a `signal`.
 
 `effect/http/HttpClient`: a client for people who found `fetch` insufficiently parameterised.
 
-- Nothing to install: `fetch` with `AbortSignal`; `retry` from `@better-effect/schedule`, `timeout` from `@better-effect/core`, `traced` from `@better-effect/opentelemetry`
+- Nothing to install: `fetch` with `AbortSignal`; `retry` from `@better-effect/schedule`, `timeout` from `@better-effect/core`, `withSpan` from `@better-effect/opentelemetry`
 - [ky](https://www.npmjs.com/package/ky): `fetch` wrapper with hooks, retries honouring `Retry-After`, timeouts, base URL. Fits because: promise-based and `signal`-aware, so `airlock({ classify: toFailure })((signal) => ky.get(url, { signal }).json())` is the whole integration.
 - [undici](https://www.npmjs.com/package/undici): pools, proxies, interceptors and `MockAgent` for Node. Fits because: configures the global dispatcher; call sites stay `fetch`.
 - [cockatiel](https://www.npmjs.com/package/cockatiel): circuit breaker, bulkhead and timeout policies. Fits because: policies take and forward an `AbortSignal`; interim answer for Q-C22-02.
@@ -641,7 +641,7 @@ Fifty exports for sending a request. `fetch` has one, and it takes a `signal`.
 - **Open, Q-C22-01** (asked in `http/index`): ship this lifter and its two failure classes, or document the recipe only.
 - **Open, Q-C22-02:** circuit breaker for ops: a `breaker` in `@better-effect/schedule` (PT-23 is cited by CC-02) or a library pick (`cockatiel`, `opossum`)? Must agree with the fate of `persistence/CircuitBreaker` (C25).
 - **Open, Q-C22-03:** rate limiter for ops: a primitive in `@better-effect/sync`/`@better-effect/schedule` or a library pick (`p-throttle`)? Must agree with the fate of `persistence/RateLimiter` (C25).
-- Existing questions referenced, not re-asked: Q-C08-01 (bare timeout error), Q-C08-02 (observe a failure without handling it), Q-C12-02 (`traced` span options).
+- Existing questions referenced, not re-asked: Q-C08-01 (bare timeout error), Q-C08-02 (observe a failure without handling it), Q-C12-02 (`withSpan` span options).
 - A response is only headers until the body is read. Upstream ties the unread body to a scope; with `fetch`, forwarding `signal` does the same, and `await res.body?.cancel()` releases a body you decide not to read.
 - CC-06 applies with force here: a timed-out `POST` may already have been processed. `retryTransient`-style policies belong on idempotent requests or on requests with an idempotency key.
 
@@ -1150,7 +1150,7 @@ Package fate: see package summary (`http/index`): no `@better-effect/http`. Clie
 | `TracerHeaderFilter` | const | `standard` | `new HttpInstrumentation({ headersToSpanAttributes: { server: { requestHeaders: ['x-request-id'], responseHeaders: ['content-type'] } } })` | Allow-list, so credentials are never recorded by default |
 | `logger` | const | `out-of-scope` | `app.use(logger())` from `hono/logger`; Fastify: `fastify({ logger: true })` (pino) | No bespoke logger in better-effect (CC-07); recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
 | `isTracerDisabledUnsafe` | const | `not-needed` | Nothing to write; `trace.getActiveSpan()?.isRecording() ?? false` if code must know | No fiber state to peek at (DL-01) |
-| `tracer` | const | `out-of-scope` | `app.use(httpInstrumentationMiddleware())` from `@hono/otel`; Fastify: `await app.register(new FastifyOtelInstrumentation().plugin())`; ops inside add spans with `traced('loadUser', op)` | Server span, context extraction and HTTP attributes come from the instrumentation (ST-16, ST-17); `traced` is `@better-effect/opentelemetry`; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
+| `tracer` | const | `out-of-scope` | `app.use(httpInstrumentationMiddleware())` from `@hono/otel`; Fastify: `await app.register(new FastifyOtelInstrumentation().plugin())`; ops inside add spans with `withSpan('loadUser', op)` | Server span, context extraction and HTTP attributes come from the instrumentation (ST-16, ST-17); `withSpan` is `@better-effect/opentelemetry`; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
 | `TrustedProxyOptions` | interface | `out-of-scope` | Fastify: `fastify({ trustProxy: ['10.0.0.0/8', '127.0.0.1'] })`; standalone: `proxyaddr.compile(['10.0.0.0/8'])` from `proxy-addr` | A list of trusted networks or a predicate, same idea; recipe: airlocks/fastify.ts (Q-P3-18 open: disposition word) |
 | `xForwardedHeaders` | const | `out-of-scope` | Fastify `trustProxy` then `request.ip`, `request.host`, `request.protocol`; Hono on Node: `proxyaddr(c.env.incoming, trust)` | Only trust `X-Forwarded-*` from proxies you run; both spellings enforce that; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
 | `searchParamsParser` | const | `platform` | `const q = new URL(req.url).searchParams`; Hono `c.req.query('page')`, `c.req.queries('tag')` | `URLSearchParams` |
@@ -1185,7 +1185,7 @@ CORS, compression and request logging: three problems no framework had solved be
 - `HttpMiddleware.make` → `const timing = createMiddleware(async (c, next) => { const t = performance.now(); await next(); c.header('server-timing', 'app;dur=' + (performance.now() - t)) })` from `hono/factory`
 - `HttpMiddleware.withLoggerDisabled` → `app.use('*', except('/health', logger()))` from `hono/combine`; Fastify: route option `{ logLevel: 'silent' }`
 - `HttpMiddleware.logger` → `app.use(logger())` from `hono/logger`; Fastify: `fastify({ logger: true })` (pino)
-- `HttpMiddleware.tracer` → `app.use(httpInstrumentationMiddleware())` from `@hono/otel`; Fastify: `await app.register(new FastifyOtelInstrumentation().plugin())`; ops inside add spans with `traced('loadUser', op)`
+- `HttpMiddleware.tracer` → `app.use(httpInstrumentationMiddleware())` from `@hono/otel`; Fastify: `await app.register(new FastifyOtelInstrumentation().plugin())`; ops inside add spans with `withSpan('loadUser', op)`
 - `HttpMiddleware.TrustedProxyOptions` (interface) → Fastify: `fastify({ trustProxy: ['10.0.0.0/8', '127.0.0.1'] })`; standalone: `proxyaddr.compile(['10.0.0.0/8'])` from `proxy-addr`
 - `HttpMiddleware.xForwardedHeaders` → Fastify `trustProxy` then `request.ip`, `request.host`, `request.protocol`; Hono on Node: `proxyaddr(c.env.incoming, trust)`
 - `HttpMiddleware.cors` → `app.use('/api/*', cors({ origin: ['https://app.example.com'], credentials: true }))` from `hono/cors`; Fastify: `await app.register(cors, { origin: […] })` from `@fastify/cors`
@@ -1198,7 +1198,7 @@ CORS, compression and request logging: three problems no framework had solved be
 - [hono](https://www.npmjs.com/package/hono): `hono/cors`, `hono/compress`, `hono/logger`, `hono/body-limit`, `hono/etag`, `hono/secure-headers` built in. Fits because: Web-standard, runs on every C-02 target; behind the Hono recipe (`airlocks/hono.ts`).
 - [@fastify/cors](https://www.npmjs.com/package/@fastify/cors): CORS for Fastify. Fits because: official plugin; behind the Fastify recipe (`airlocks/fastify.ts`).
 - [@fastify/compress](https://www.npmjs.com/package/@fastify/compress): response compression and request decompression for Fastify. Fits because: official plugin, includes brotli and zstd.
-- [@hono/otel](https://www.npmjs.com/package/@hono/otel): OpenTelemetry server spans for Hono. Fits because: standard instrumentation; `traced` spans from `@better-effect/opentelemetry` nest under it.
+- [@hono/otel](https://www.npmjs.com/package/@hono/otel): OpenTelemetry server spans for Hono. Fits because: standard instrumentation; `withSpan` spans from `@better-effect/opentelemetry` nest under it.
 - [proxy-addr](https://www.npmjs.com/package/proxy-addr): resolve the client address behind trusted proxies. Fits because: one function over `IncomingMessage`, used by Express and Fastify.
 
 ## Notes and gaps
@@ -1911,7 +1911,7 @@ Three trace header formats, parsed by hand, next to an ecosystem whose whole job
 
 ## Notes and gaps
 
-- With HTTP instrumentation registered (`@opentelemetry/instrumentation-undici` for outgoing `fetch`, `@hono/otel` / `@fastify/otel` / `@opentelemetry/instrumentation-http` for incoming), neither call is written by hand; `traced('name', op)` spans nest under the extracted parent.
+- With HTTP instrumentation registered (`@opentelemetry/instrumentation-undici` for outgoing `fetch`, `@hono/otel` / `@fastify/otel` / `@opentelemetry/instrumentation-http` for incoming), neither call is written by hand; `withSpan('name', op)` spans nest under the extracted parent.
 - Same answer as the core ledger's `Tracer#externalSpan` row (C-batch for `effect/Tracer`).
 
 ---
@@ -2208,7 +2208,7 @@ A substring search, promoted to a public module.
 
 Upstream purpose: Barrel of upstream's HTTP toolkit (`effect/unstable/http`): a full HTTP client, a server with router, middleware and static files, the request/response/body/header/cookie models both share, multipart parsing, MIME and status tables, trace-header propagation, and (in batch C23) URL, URL-parameter, HTML-template and problem-details helpers.
 
-Module disposition: platform → no `@better-effect/http`. Client side: `fetch` + `@better-effect/core` (`airlock`, `timeout`, `recover`) + `@better-effect/schedule` `retry` + `@better-effect/opentelemetry` `traced`. Server side: the framework behind the Hono recipe (`airlocks/hono.ts`) / the Fastify recipe (`airlocks/fastify.ts`) (or the Workers recipe (`airlocks/workers.ts`), the Lambda recipe (`airlocks/lambda.ts`)), whose handlers call `run`
+Module disposition: platform → no `@better-effect/http`. Client side: `fetch` + `@better-effect/core` (`airlock`, `timeout`, `recover`) + `@better-effect/schedule` `retry` + `@better-effect/opentelemetry` `withSpan`. Server side: the framework behind the Hono recipe (`airlocks/hono.ts`) / the Fastify recipe (`airlocks/fastify.ts`) (or the Workers recipe (`airlocks/workers.ts`), the Lambda recipe (`airlocks/lambda.ts`)), whose handlers call `run`
 
 Package fate: not needed as a package: there is no `@better-effect/http` (DL-05, G1 parity row 'HTTP … out of core'). The client half is the platform (`fetch`, `Request`, `Response`, `Headers`, `URL`) plus existing `@better-effect/*` combinators; the server half is a recipe concern (the Hono recipe (`airlocks/hono.ts`), the Fastify recipe (`airlocks/fastify.ts`), the Workers recipe (`airlocks/workers.ts`), the Lambda recipe (`airlocks/lambda.ts`) in G2); cookies, MIME, multipart and trace headers go to verified npm packages. Two things are open: whether to ship a small `fetch` lifter (Q-C22-01) and what the server recipes export (Q-C22-04)
 
@@ -2222,7 +2222,7 @@ Package fate: not needed as a package: there is no `@better-effect/http` (DL-05,
 | `FindMyWay` | namespace-re-export | `out-of-scope` | `new Hono()` / `fastify()`; standalone `findMyWay()` | See `http/FindMyWay`; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
 | `Headers` | namespace-re-export | `platform` | `new Headers(init)` | See `http/Headers` |
 | `HttpBody` | namespace-re-export | `platform` | `body: JSON.stringify(value)` and the other `BodyInit` kinds | See `http/HttpBody` |
-| `HttpClient` | namespace-re-export | `open` | Q-C22-01. Today: `const user = await use(decode(User)(await (await use(send(url))).json()))` with the 15-line app-owned `send` lifter over `deps.fetch` (recipe in `http/HttpClient`), wrapped as needed: `traced('getUser', retry(timeout(getUser(id), 5_000), { times: 3 }))` | Should better-effect ship the lifter (`send`, `NetworkError`, `HttpStatusError`, a `Retry-After`-aware policy), and if so where: a new the HTTP client recipe (`airlocks/http.ts`), or `@better-effect/core` (it has zero dependencies but HTTP is 'out of core' in G1)? Or recipe only, as these files assume? For: every team writes the same lines and the failure classes will differ per repo. Against: G2's recipe list has no fetch entry and `airlock` already does the lifting |
+| `HttpClient` | namespace-re-export | `open` | Q-C22-01. Today: `const user = await use(decode(User)(await (await use(send(url))).json()))` with the 15-line app-owned `send` lifter over `deps.fetch` (recipe in `http/HttpClient`), wrapped as needed: `withSpan('getUser', retry(timeout(getUser(id), 5_000), { times: 3 }))` | Should better-effect ship the lifter (`send`, `NetworkError`, `HttpStatusError`, a `Retry-After`-aware policy), and if so where: a new the HTTP client recipe (`airlocks/http.ts`), or `@better-effect/core` (it has zero dependencies but HTTP is 'out of core' in G1)? Or recipe only, as these files assume? For: every team writes the same lines and the failure classes will differ per repo. Against: G2's recipe list has no fetch entry and `airlock` already does the lifting |
 | `HttpClientError` | namespace-re-export | `core` | `type HttpFailure = NetworkError \| HttpStatusError \| BadBody \| ParseError` (`NamedError` classes) | See `http/HttpClientError` |
 | `HttpClientRequest` | namespace-re-export | `platform` | `new Request(url, { method: 'POST', headers, body })` | See `http/HttpClientRequest` |
 | `HttpClientResponse` | namespace-re-export | `platform` | `Response`; `await use(decode(User)(await res.json()))` | See `http/HttpClientResponse` |
@@ -2297,7 +2297,7 @@ Thirty-one modules reimplementing the half of the web platform that was already 
 
 **Provided or proposed by better-effect, or still open** (3)
 
-- `index.HttpClient` → Q-C22-01. Today: `const user = await use(decode(User)(await (await use(send(url))).json()))` with the 15-line app-owned `send` lifter over `deps.fetch` (recipe in `http/HttpClient`), wrapped as needed: `traced('getUser', retry(timeout(getUser(id), 5_000), { times: 3 }))` (`open`)
+- `index.HttpClient` → Q-C22-01. Today: `const user = await use(decode(User)(await (await use(send(url))).json()))` with the 15-line app-owned `send` lifter over `deps.fetch` (recipe in `http/HttpClient`), wrapped as needed: `withSpan('getUser', retry(timeout(getUser(id), 5_000), { times: 3 }))` (`open`)
 - `index.HttpClientError` → `type HttpFailure = NetworkError | HttpStatusError | BadBody | ParseError` (`NamedError` classes) (`core`)
 - `index.HttpEffect` → Q-C22-04. Today: `app.get('/users/:id', async (c) => { const r = await run(loadUser(c.req.param('id')), deps, { signal: c.req.raw.signal }); return r.kind === 'ok' ? c.json(r.value) : toResponse(r.error) })` (`open`)
 
@@ -2318,7 +2318,7 @@ Thirty-one modules reimplementing the half of the web platform that was already 
 - **Open, Q-C22-02** (in `http/HttpClient`): circuit breaker for ops, a `@better-effect/schedule` primitive or a library pick; must match `persistence/CircuitBreaker` (C25).
 - **Open, Q-C22-03** (in `http/HttpClient`): rate limiter for ops, a `@better-effect/sync`/`@better-effect/schedule` primitive or a library pick; must match `persistence/RateLimiter` (C25).
 - **Open, Q-C22-04:** export surface of the Hono recipe (`airlocks/hono.ts`) / the Fastify recipe (`airlocks/fastify.ts`). See the `HttpEffect` row. Every server-side snippet in this batch uses only `run`, `provide`, `settle` and the framework's own API, so none of them depends on the answer.
-- Existing questions this batch leans on without re-asking: Q-C08-11 (schema encode direction; three `schemaJson`-style rows), Q-C08-02 (observe failure), Q-C08-01 (bare timeout error), Q-C11-09 (schema-backed `NamedError` across processes), Q-C12-02 (`traced` options).
+- Existing questions this batch leans on without re-asking: Q-C08-11 (schema encode direction; three `schemaJson`-style rows), Q-C08-02 (observe failure), Q-C08-01 (bare timeout error), Q-C11-09 (schema-backed `NamedError` across processes), Q-C12-02 (`withSpan` options).
 - No new proposals. `http/Headers#redact` is `package` (accepted `redacted` / `reveal` in `@better-effect/config`, same as `http/UrlParams#redact`). One row is `new-in-be` only because it reuses an accepted proposal that is not yet in G2: `runMain` (the process-main recipe (`airlocks/main.ts`)) in `http/HttpServer#serveEffect`.
 - Suggested docs pages (per the convention for areas without a `@better-effect/*` package): 'HTTP client: use fetch' (the lifter, typed failures, decode, retry with `Retry-After`, timeout, tracing, cookie jar, testing with a fake `fetch`) and 'HTTP server: bring a framework' (handler → `run`, failure → response, per-request deps with `provide`, validation at the edge, middleware that runs ops, graceful shutdown, testing with `app.request`). Each upstream module name appears as a heading or table row there, so nothing vanishes.
 - Coherence with batch C21 (`effect/http-api`, converted in parallel): same stance, no `@better-effect/http*` package; frameworks through recipes; Standard Schema validators at the edge.

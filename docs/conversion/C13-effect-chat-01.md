@@ -16,7 +16,7 @@ Package fate: see package summary (`chat/index`)
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `Chat` | class | `out-of-scope` | `deps.chat` typed by your own port: `type ChatPort = { post(t: ThreadRef, c: { markdown: string }): Op<Posted, ChatFailure, {}>; … }`; call `await use(deps.chat.post(thread, { markdown: 'Hello' }))` | Routing by platform is `ports[thread.platform] ?? fail(new NoAdapter({ platform }))`. Spans: `traced('chat.post', op)` from `@better-effect/opentelemetry` |
+| `Chat` | class | `out-of-scope` | `deps.chat` typed by your own port: `type ChatPort = { post(t: ThreadRef, c: { markdown: string }): Op<Posted, ChatFailure, {}>; … }`; call `await use(deps.chat.post(thread, { markdown: 'Hello' }))` | Routing by platform is `ports[thread.platform] ?? fail(new NoAdapter({ platform }))`. Spans: `withSpan('chat.post', op)` from `@better-effect/opentelemetry` |
 | `layer` | const | `not-needed` | `wire({ chat: ({ slack, discord }: { slack: SlackPort; discord: DiscordPort }) => routeByPlatform({ slack, discord }) })` | No layers (CC-08). A platform that is off is a key you leave out of the object |
 | `withoutRetries` | const | `not-needed` | Call the port method directly instead of the one wrapped in `retry(…)`: `await use(deps.chat.post(t, c))` | Retries are explicit at the call site (`@better-effect/schedule`, CC-06), so there is no ambient switch to turn off |
 
@@ -45,7 +45,7 @@ A Slack bot framework, inside the effect system, inside the standard library. Th
 
 - Chat bots are a product area (G1 parity table last rows, DL-05). better-effect ships no chat abstraction and G2 lists no chat recipe; this batch does not propose one.
 - `history` and `download` are upstream streams. In a port they are `AsyncIterable<ChatMessage>` and `ReadableStream<Uint8Array>`; how a mid-stream failure is typed is the already recorded Q-C08-10.
-- The per-call span attributes (`chat.platform`, `chat.op`, failure reason) are a `traced('chat.post', op)` wrapper plus `trace.getActiveSpan()?.setAttribute(…)` from `@opentelemetry/api` (CC-07).
+- The per-call span attributes (`chat.platform`, `chat.op`, failure reason) are a `withSpan('chat.post', op)` wrapper plus `trace.getActiveSpan()?.setAttribute(…)` from `@opentelemetry/api` (CC-07).
 
 ---
 <!-- file: api/packages/effect/chat/ChatAdapter.md -->
@@ -290,7 +290,7 @@ Package fate: see package summary (`chat/index`)
 |---|---|---|---|---|
 | `NotAccepted` | class | `out-of-scope` | `class NotAccepted extends NamedError('NotAccepted') {}` | App-defined; the webhook maps it to a non-2xx so the platform redelivers |
 | `ChatHandler` | class | `not-needed` | `const handle = (event: ChatEvent) => op<{ errors: NotAccepted; deps: { chat: ChatPort } }>('handle')(async ({ use, deps }) => { … })` | No service tag for a callback (CC-03); pass the function to whatever receives webhooks |
-| `layer` | const | `not-needed` | `if (event.kind === 'MessageCreated' && event.message.author.isSelf) return;` then `traced('chat.handle', handle(event))` | No layers (CC-08). The self-message filter is one `if`; the span is `@better-effect/opentelemetry` `traced` |
+| `layer` | const | `not-needed` | `if (event.kind === 'MessageCreated' && event.message.author.isSelf) return;` then `withSpan('chat.handle', handle(event))` | No layers (CC-08). The self-message filter is one `if`; the span is `@better-effect/opentelemetry` `withSpan` |
 
 ## You already have this
 
@@ -299,7 +299,7 @@ A service whose interface is one function, provided by a layer that takes that f
 **The concept is gone; write this instead** (`not-needed`, 2)
 
 - `ChatHandler.ChatHandler` → `const handle = (event: ChatEvent) => op<{ errors: NotAccepted; deps: { chat: ChatPort } }>('handle')(async ({ use, deps }) => { … })`
-- `ChatHandler.layer` → `if (event.kind === 'MessageCreated' && event.message.author.isSelf) return;` then `traced('chat.handle', handle(event))`
+- `ChatHandler.layer` → `if (event.kind === 'MessageCreated' && event.message.author.isSelf) return;` then `withSpan('chat.handle', handle(event))`
 
 **Not ours to ship; write or use this instead** (`out-of-scope`, 1)
 

@@ -1062,7 +1062,7 @@ Package fate: see package summary (`ai/index`): the `effect/unstable/ai` subpath
 | `ExtractServices` | type | `not-needed` | Nothing to write; the op declares `deps: { model: LanguageModel; db: Db }` | Tool handler requirements are the op's own declared deps |
 | `ProviderOptions` | interface | `out-of-scope` | `import type { LanguageModelV4CallOptions } from '@ai-sdk/provider'`: what a provider's `doGenerate` / `doStream` receives | Only provider authors see this. Response-id reuse fields are provider options on the call (see `ResponseIdTracker`); recipe: airlocks/ai.ts (Q-P3-18 open: disposition word) |
 | `make` | const | `out-of-scope` | A provider package, or by hand: `const model: LanguageModelV4 = { specificationVersion: 'v4', provider: 'acme', modelId, supportedUrls: {}, doGenerate, doStream }`; wrap an existing one with `wrapLanguageModel({ model, middleware })`; in tests `new MockLanguageModelV4({ doGenerate: async () => ({ content: [{ type: 'text', text: 'ok' }], finishReason, usage, warnings: [] }) })` | The provider contract is the `LanguageModelV4` interface in `@ai-sdk/provider`. better-effect does not define a second one (DL-03); recipe: airlocks/ai.ts (Q-P3-18 open: disposition word) |
-| `generateText` | const | `new-in-be` | `const r = await use(generate({ prompt: 'Summarise this', tools }))`. Today without the helper: `airlock({ classify: toAiFailure })((signal) => generateText({ model, prompt, abortSignal: signal, maxRetries: 0 }))` | N-C07-02 model ports in `deps`: no port type of our own; `deps: { model: LanguageModel }` and `deps: { embedder: EmbeddingModel }` use the AI SDK's provider-neutral types. `generate(options)` and `embed(values)` are ops that read the model from `deps`, pass the op's `signal` as `abortSignal` and set `maxRetries: 0`. Failures are `AiFailure` (N-C07-03). Wrap as usual: `traced('summarise', retry(timeout(generate(…), 30_000), { times: 3, retryOnError: ['AiRateLimited', 'AiUnavailable'] }))` |
+| `generateText` | const | `new-in-be` | `const r = await use(generate({ prompt: 'Summarise this', tools }))`. Today without the helper: `airlock({ classify: toAiFailure })((signal) => generateText({ model, prompt, abortSignal: signal, maxRetries: 0 }))` | N-C07-02 model ports in `deps`: no port type of our own; `deps: { model: LanguageModel }` and `deps: { embedder: EmbeddingModel }` use the AI SDK's provider-neutral types. `generate(options)` and `embed(values)` are ops that read the model from `deps`, pass the op's `signal` as `abortSignal` and set `maxRetries: 0`. Failures are `AiFailure` (N-C07-03). Wrap as usual: `withSpan('summarise', retry(timeout(generate(…), 30_000), { times: 3, retryOnError: ['AiRateLimited', 'AiUnavailable'] }))` |
 | `generateObject` | const | `new-in-be` | `const r = await use(generate({ prompt, output: Output.object({ schema: Answer }) })); r.output` | N-C07-02 model ports in `deps`: no port type of our own; `deps: { model: LanguageModel }` and `deps: { embedder: EmbeddingModel }` use the AI SDK's provider-neutral types. `generate(options)` and `embed(values)` are ops that read the model from `deps`, pass the op's `signal` as `abortSignal` and set `maxRetries: 0`. One function for text and objects, because the SDK made structured output an option. A reply that does not match the schema fails with `AiInvalidOutput { text, cause }` |
 | `streamText` | const | `new-in-be` | `for await (const part of await use(stream({ prompt }))) { if (part.type === 'text-delta') write(part.text); if (part.type === 'error') return fail(toAiFailure(part.error)); }` | N-C07-05 `stream(options)`: an op whose value is the SDK's `ReadableStream<TextStreamPart>`, consumed with `for await` or `@better-effect/stream` operators; failure typing depends on Q-C08-10. The SDK never throws from a stream: every failure, including a 401 before the first token, arrives as an in-band `{ type: 'error', error }` part, and `textStream` just ends. Whether the helper keeps that, converts it to a stream error, or fails the op when the first part is an error is Q-C08-10 (existing, user-owned core semantics): how a stream ends with a typed failure; the same choice decides how an oRPC streaming procedure forwards it (Q-C27-01) |
 | `getObjectName` | const | `not-needed` | Nothing to write; `Output.object({ schema, name: 'Answer' })` when the provider wants a name | Helper that derives a name from schema annotations |
@@ -1182,7 +1182,7 @@ export const answer = (question: string) =>
       ),
     };
     const result = await use(
-      traced('answer', retry(
+      withSpan('answer', retry(
         generate({ instructions: 'You are a billing assistant.', prompt: question, tools, stopWhen: isStepCount(5), output: Output.object({ schema: Answer }) }),
         { times: 3, retryOnError: ['AiRateLimited', 'AiUnavailable'] },
       )),
@@ -1198,7 +1198,7 @@ export const answer = (question: string) =>
 - Cancellation: verified that `generateText` rejects when `abortSignal` aborts. The helper rethrows in that case instead of classifying, so `settle(op)` reports `{ kind: 'aborted' }` (CC-02 Cancellation).
 - Tool loop: upstream resolves the tool calls of one model reply and returns. The SDK does the same by default (verified: one step) and loops only with `stopWhen`. Keep every loop bounded: `stopWhen: isStepCount(5)`.
 - Tool approval (`needsApproval`, approval request / response parts) exists in the SDK with the same shape as upstream; it is experimental there (Q-C07-08).
-- Telemetry: upstream opens a span per operation and writes GenAI attributes. Here the SDK's OpenTelemetry integration does that and `traced` gives the parent span; see `ai/Telemetry` (Q-C07-05).
+- Telemetry: upstream opens a span per operation and writes GenAI attributes. Here the SDK's OpenTelemetry integration does that and `withSpan` gives the parent span; see `ai/Telemetry` (Q-C07-05).
 - Open (package): Q-C07-01 (user-owned, package-or-recipe): does AI get a package? G1 §1.1 and D1 DL-05 name AI as a recipe area, but G2 §5.1 lists no AI recipe. Candidates: (a) the AI recipe (`airlocks/ai.ts`) over the Vercel AI SDK (`ai`), about six exports: `generate`, `stream`, `embed`, `toTool`, `toAiFailure`, the `AiFailure` classes (N-C07-01..05); (b) recipe only: the same sixty lines shown in the docs, each app owns them (the chat / cli / graphql treatment); (c) recipes over provider SDKs directly (`@anthropic-ai/sdk`, `openai`), which means one recipe per provider. This file set assumes (a) and shows the `airlock` spelling beside every helper so (b) costs nothing to switch to
 - Open (failures): Q-C07-03: the `AiFailure` tag set and its classifier (N-C07-03). Confirm (a) the eight tags (`AiRateLimited`, `AiQuotaExceeded`, `AiAuthFailed`, `AiContentFiltered`, `AiInvalidRequest`, `AiUnavailable`, `AiInvalidOutput`, catch-all `AiError`); (b) that a `content-filter` or `length` finish reason stays a value on the result (`result.finishReason`) and is not turned into a failure; (c) that the recipe always passes `maxRetries: 0` so retries exist in one place, `@better-effect/schedule` `retry` (CC-06), with `retryAfter` read from the `retry-after` header; (d) that the classifier is replaceable per call (same question as Q-C29-02 for `toDbError`)
 
@@ -1895,7 +1895,7 @@ Package fate: see package summary (`ai/index`): the `effect/unstable/ai` subpath
 | `MiddlewareMethod` | type | `not-needed` | Nothing to write; you wrap the callbacks you choose | Method filter of upstream middleware |
 | `MiddlewareOptions` | interface | `not-needed` | The callback arguments: `(input, ctx)` with `ctx.mcpReq.method`, `ctx.mcpReq.id`, `ctx.http?.authInfo` | Request metadata is on `ctx` |
 | `Middleware` | interface | `not-needed` | `type Wrap = <F extends (...args: never[]) => Promise<unknown>>(callback: F) => F` | A function from callback to callback |
-| `middleware` | const | `platform` | `const audited = <I>(cb: (input: I, ctx: ServerContext) => Promise<CallToolResult>) => async (input: I, ctx: ServerContext) => { const r = await cb(input, ctx); audit(ctx.mcpReq.method, r.isError === true); return r; }` then `registerTool(name, config, audited(toMCPTool(…)))` | Function composition. Cross-cutting behaviour that belongs to the op (tracing, retry, timeout) wraps the op instead: `toMCPTool((i) => traced('get_invoice', getInvoice(i.id)), …)`. HTTP-level concerns go in the web framework's middleware |
+| `middleware` | const | `platform` | `const audited = <I>(cb: (input: I, ctx: ServerContext) => Promise<CallToolResult>) => async (input: I, ctx: ServerContext) => { const r = await cb(input, ctx); audit(ctx.mcpReq.method, r.isError === true); return r; }` then `registerTool(name, config, audited(toMCPTool(…)))` | Function composition. Cross-cutting behaviour that belongs to the op (tracing, retry, timeout) wraps the op instead: `toMCPTool((i) => withSpan('get_invoice', getInvoice(i.id)), …)`. HTTP-level concerns go in the web framework's middleware |
 | `middleware` | namespace | `not-needed` | Nothing to write | No namespaces |
 | `visibility` | const | `out-of-scope` | Per request: `createMcpHandler((reqCtx) => buildServer(deps, { admin: isAdmin(reqCtx) }))` and register only what this caller may see; on a long-lived server: `registration.disable()` / `enable()` | Visibility is which tools you register for this request. Authentication for it: `requireBearerAuth` / `verifyBearerToken` from the SDK, or the framework's auth middleware; recipe: airlocks/mcp-server.ts (Q-P3-18 open: disposition word) |
 | `visibility` | namespace | `not-needed` | Nothing to write | No namespaces |
@@ -2838,7 +2838,7 @@ The name pattern above is the usual lower-case-with-hyphens rule; check it again
 
 Upstream purpose: Upstream's typing of the OpenTelemetry GenAI semantic conventions: interfaces for the `gen_ai.*` attribute groups (provider, operation, output type, token usage, request settings, response), unions of the well-known values, a helper that writes those attributes onto a span with the right prefixes and snake_case names, and a service through which an application can add its own attributes to every model-call span.
 
-Module disposition: standard → the OpenTelemetry GenAI semantic conventions as published: constants from `@opentelemetry/semantic-conventions/incubating`, spans emitted by the AI SDK's OpenTelemetry integration (`registerTelemetry(new OpenTelemetry({ tracer }))` from `@ai-sdk/otel`), parent span from `traced('name', op)` (`@better-effect/opentelemetry`). Ownership and span options are Q-C07-05
+Module disposition: standard → the OpenTelemetry GenAI semantic conventions as published: constants from `@opentelemetry/semantic-conventions/incubating`, spans emitted by the AI SDK's OpenTelemetry integration (`registerTelemetry(new OpenTelemetry({ tracer }))` from `@ai-sdk/otel`), parent span from `withSpan('name', op)` (`@better-effect/opentelemetry`). Ownership and span options are Q-C07-05
 
 Package fate: see package summary (`ai/index`): the `effect/unstable/ai` subpath becomes the AI recipe (`airlocks/ai.ts`) over the Vercel AI SDK (proposed, N-C07-01) and the MCP recipes (`airlocks/mcp-client.ts`, `airlocks/mcp-server.ts`) over the official MCP SDK (proposed, N-C07-06); AG-UI, tokenizers and agent frameworks are out of scope. There is no `@better-effect/ai` (DL-05)
 
@@ -2860,9 +2860,9 @@ Package fate: see package summary (`ai/index`): the `effect/unstable/ai` subpath
 | `FormatAttributeName` | type | `not-needed` | Nothing to write; `ATTR_GEN_AI_USAGE_INPUT_TOKENS === 'gen_ai.usage.input_tokens'` | Type-level camelCase to snake_case conversion |
 | `addSpanAttributes` | const | `standard` | `trace.getActiveSpan()?.setAttributes({ 'app.tenant': tenant, 'app.plan': plan })` | `Span.setAttributes` from `@opentelemetry/api` takes a record |
 | `GenAITelemetryAttributeOptions` | type | `not-needed` | Nothing to write; an `Attributes` object literal keyed by the constants | Options type of the upstream writer |
-| `addGenAIAnnotations` | const | `standard` | Automatic with `registerTelemetry(new OpenTelemetry({ tracer }))` (`@ai-sdk/otel`). By hand, for a call made through a provider SDK: `span.setAttributes({ [ATTR_GEN_AI_OPERATION_NAME]: 'chat', [ATTR_GEN_AI_REQUEST_MODEL]: modelId, [ATTR_GEN_AI_USAGE_INPUT_TOKENS]: usage.input_tokens })` | The by-hand form runs inside a `traced` op today; setting span kind CLIENT and attributes at span start needs Q-C12-02 |
+| `addGenAIAnnotations` | const | `standard` | Automatic with `registerTelemetry(new OpenTelemetry({ tracer }))` (`@ai-sdk/otel`). By hand, for a call made through a provider SDK: `span.setAttributes({ [ATTR_GEN_AI_OPERATION_NAME]: 'chat', [ATTR_GEN_AI_REQUEST_MODEL]: modelId, [ATTR_GEN_AI_USAGE_INPUT_TOKENS]: usage.input_tokens })` | The by-hand form runs inside a `withSpan` op today; setting span kind CLIENT and attributes at span start needs Q-C12-02 |
 | `SpanTransformer` | interface | `out-of-scope` | `new OpenTelemetry({ enrichSpan: ({ spanType, operationId, callId, runtimeContext }) => ({ 'app.tenant': tenant }) })` from `@ai-sdk/otel` | A function from call information to extra attributes. Unlike upstream it does not receive the response; response-derived attributes are set in the op after the call; recipe: airlocks/ai.ts (Q-P3-18 open: disposition word) |
-| `CurrentSpanTransformer` | class | `open` | Q-C07-05. Today: the `enrichSpan` option above, set once at the composition root; per request, set attributes on the `traced` parent span: `trace.getActiveSpan()?.setAttributes(…)` | Q-C07-05: who emits GenAI telemetry. Today the AI SDK does it when the app registers `registerTelemetry(new OpenTelemetry({ tracer }))` from `@ai-sdk/otel` at the composition root, and `traced('answer', op)` supplies the parent span. Open points: (a) does the AI recipe (`airlocks/ai.ts`) register the integration itself or leave it to the app (assumed: the app, like every other SDK setup in C24); (b) which tracer and instrumentation scope it uses (Q-C24-03); (c) calls made through a provider SDK without the AI SDK need `gen_ai.*` attributes and span kind CLIENT on the `traced` span, which needs span options on `traced` (Q-C12-02); (d) prompt and completion text in spans (`recordInputs` / `recordOutputs`) default off or on; (e) flushing per invocation is Q-C24-01 and the fetch-only setup is Q-C24-02 |
+| `CurrentSpanTransformer` | class | `open` | Q-C07-05. Today: the `enrichSpan` option above, set once at the composition root; per request, set attributes on the `withSpan` parent span: `trace.getActiveSpan()?.setAttributes(…)` | Q-C07-05: who emits GenAI telemetry. Today the AI SDK does it when the app registers `registerTelemetry(new OpenTelemetry({ tracer }))` from `@ai-sdk/otel` at the composition root, and `withSpan('answer', op)` supplies the parent span. Open points: (a) does the AI recipe (`airlocks/ai.ts`) register the integration itself or leave it to the app (assumed: the app, like every other SDK setup in C24); (b) which tracer and instrumentation scope it uses (Q-C24-03); (c) calls made through a provider SDK without the AI SDK need `gen_ai.*` attributes and span kind CLIENT on the `withSpan` span, which needs span options on `withSpan` (Q-C12-02); (d) prompt and completion text in spans (`recordInputs` / `recordOutputs`) default off or on; (e) flushing per invocation is Q-C24-01 and the fetch-only setup is Q-C24-02 |
 
 ## You already have this
 
@@ -2895,14 +2895,14 @@ Template-literal types that convert `inputTokens` to `gen_ai.usage.input_tokens`
 
 **Still open; what you write today** (`open`, 1)
 
-- `Telemetry.CurrentSpanTransformer` → Q-C07-05. Today: the `enrichSpan` option above, set once at the composition root; per request, set attributes on the `traced` parent span: `trace.getActiveSpan()?.setAttributes(…)`
+- `Telemetry.CurrentSpanTransformer` → Q-C07-05. Today: the `enrichSpan` option above, set once at the composition root; per request, set attributes on the `withSpan` parent span: `trace.getActiveSpan()?.setAttributes(…)`
 
 ## Use these instead
 
 `Telemetry`: a private copy of a public convention. Import the convention.
 
 - [@opentelemetry/semantic-conventions](https://www.npmjs.com/package/@opentelemetry/semantic-conventions): `ATTR_GEN_AI_*` attribute names and `GEN_AI_*_VALUE_*` well-known values (incubating entry point). Fits because: the standard itself, as constants; no wrapper to keep in sync
-- [@ai-sdk/otel](https://www.npmjs.com/package/@ai-sdk/otel): the AI SDK's OpenTelemetry integration: one span per call, step, model call and tool execution, with `gen_ai.*` attributes and metrics. Fits because: takes your `Tracer`, so spans nest under `traced` spans; `enrichSpan` adds your attributes
+- [@ai-sdk/otel](https://www.npmjs.com/package/@ai-sdk/otel): the AI SDK's OpenTelemetry integration: one span per call, step, model call and tool execution, with `gen_ai.*` attributes and metrics. Fits because: takes your `Tracer`, so spans nest under `withSpan` spans; `enrichSpan` adds your attributes
 - [@opentelemetry/api](https://www.npmjs.com/package/@opentelemetry/api): `trace.getActiveSpan()?.setAttributes(…)` for anything custom. Fits because: the API better-effect already uses (CC-07 Observability)
 
 ### Recipe: GenAI spans today
@@ -2919,7 +2919,7 @@ registerTelemetry(new OpenTelemetry({
 }));
 
 // in the app: the parent span is an ordinary traced op
-const answerTraced = traced('answer', answer(question));
+const answerTraced = withSpan('answer', answer(question));
 ```
 
 ## Notes and gaps
@@ -2928,7 +2928,7 @@ const answerTraced = traced('answer', answer(question));
 - Stability: the GenAI conventions are still published under the incubating entry point, so attribute names can change between semantic-conventions releases. Pin the package and treat a rename as a dashboard migration.
 - What `@ai-sdk/otel` emits was checked in its build: `gen_ai.operation.name`, `gen_ai.provider.name`, `gen_ai.request.*`, `gen_ai.response.*`, `gen_ai.usage.*`, `gen_ai.tool.*` and the client duration metrics. `LegacyOpenTelemetry` keeps the SDK's older `ai.*` attribute names for existing dashboards.
 - Prompt and completion text in spans is governed per call by `telemetry: { recordInputs, recordOutputs }`. Decide the default before production; upstream has the same switch for tool arguments (`Toolkit.RecordToolArguments`).
-- Open (`CurrentSpanTransformer`): Q-C07-05: who emits GenAI telemetry. Today the AI SDK does it when the app registers `registerTelemetry(new OpenTelemetry({ tracer }))` from `@ai-sdk/otel` at the composition root, and `traced('answer', op)` supplies the parent span. Open points: (a) does the AI recipe (`airlocks/ai.ts`) register the integration itself or leave it to the app (assumed: the app, like every other SDK setup in C24); (b) which tracer and instrumentation scope it uses (Q-C24-03); (c) calls made through a provider SDK without the AI SDK need `gen_ai.*` attributes and span kind CLIENT on the `traced` span, which needs span options on `traced` (Q-C12-02); (d) prompt and completion text in spans (`recordInputs` / `recordOutputs`) default off or on; (e) flushing per invocation is Q-C24-01 and the fetch-only setup is Q-C24-02
+- Open (`CurrentSpanTransformer`): Q-C07-05: who emits GenAI telemetry. Today the AI SDK does it when the app registers `registerTelemetry(new OpenTelemetry({ tracer }))` from `@ai-sdk/otel` at the composition root, and `withSpan('answer', op)` supplies the parent span. Open points: (a) does the AI recipe (`airlocks/ai.ts`) register the integration itself or leave it to the app (assumed: the app, like every other SDK setup in C24); (b) which tracer and instrumentation scope it uses (Q-C24-03); (c) calls made through a provider SDK without the AI SDK need `gen_ai.*` attributes and span kind CLIENT on the `withSpan` span, which needs span options on `withSpan` (Q-C12-02); (d) prompt and completion text in spans (`recordInputs` / `recordOutputs`) default off or on; (e) flushing per invocation is Q-C24-01 and the fetch-only setup is Q-C24-02
 
 ---
 <!-- file: api/packages/effect/ai/Tokenizer.md -->
@@ -3380,7 +3380,7 @@ Package fate: recipe. `effect/unstable/ai` is not rebuilt. Twenty-nine modules: 
 | `Response` | namespace-re-export | `out-of-scope` | `result.text`, `result.toolCalls`, `result.usage`; streaming: `for await (const part of parts) if (part.type === 'text-delta') …` | See `ai/Response`; recipe: airlocks/ai.ts (Q-P3-18 open: disposition word) |
 | `ResponseIdTracker` | namespace-re-export | `out-of-scope` | `providerOptions: { openai: { previousResponseId } }` | See `ai/ResponseIdTracker`; recipe: airlocks/ai.ts (Q-P3-18 open: disposition word) |
 | `Skill` | namespace-re-export | `out-of-scope` | `parse` / `stringify` from `yaml` plus `decode(Frontmatter)`; upload with `uploadSkill` from `ai` | See `ai/Skill` |
-| `Telemetry` | namespace-re-export | `standard` | `registerTelemetry(new OpenTelemetry({ tracer }))` from `@ai-sdk/otel`; constants from `@opentelemetry/semantic-conventions/incubating`; parent span `traced('answer', op)` | See `ai/Telemetry`. Q-C07-05 |
+| `Telemetry` | namespace-re-export | `standard` | `registerTelemetry(new OpenTelemetry({ tracer }))` from `@ai-sdk/otel`; constants from `@opentelemetry/semantic-conventions/incubating`; parent span `withSpan('answer', op)` | See `ai/Telemetry`. Q-C07-05 |
 | `Tokenizer` | namespace-re-export | `out-of-scope` | `encode(text).length` from `gpt-tokenizer`, or the provider's count endpoint | See `ai/Tokenizer` |
 | `Tool` | namespace-re-export | `new-in-be` | `toTool({ description, inputSchema, op }, { deps, failures })` | See `ai/Tool`. N-C07-04, Q-C07-04, Q-C11-08 |
 | `Toolkit` | namespace-re-export | `out-of-scope` | `const tools = { getInvoice: getInvoiceTool, listInvoices: listInvoicesTool }` | See `ai/Toolkit`; recipe: airlocks/ai-tools.ts (Q-P3-18 open: disposition word) |
@@ -3398,7 +3398,7 @@ Twenty-nine modules: a model abstraction, two protocols re-implemented from thei
 
 - `ai.AgUiSchema` → `import type { RunAgentInput, AGUIEvent } from '@ag-ui/core'`; `import { RunAgentInputSchema } from '@ag-ui/core/schemas'`
 - `ai.McpSchema` → `import type { CallToolResult, Tool } from '@modelcontextprotocol/server'`; `specTypeSchemas.CallToolResult` for run-time checks
-- `ai.Telemetry` → `registerTelemetry(new OpenTelemetry({ tracer }))` from `@ai-sdk/otel`; constants from `@opentelemetry/semantic-conventions/incubating`; parent span `traced('answer', op)`
+- `ai.Telemetry` → `registerTelemetry(new OpenTelemetry({ tracer }))` from `@ai-sdk/otel`; constants from `@opentelemetry/semantic-conventions/incubating`; parent span `withSpan('answer', op)`
 
 **The concept is gone; write this instead** (`not-needed`, 5)
 
@@ -3478,7 +3478,7 @@ flowchart LR
 | N-C07-04 | `toTool(config, { deps, failures })` | Q-C07-04 (failures and defects in tools); Q-C21-01 (`{ deps, failures }` shape); Q-C11-08 (JSON Schema from Standard Schema) |
 | N-C07-05 | `stream(options)` returning the SDK's `ReadableStream` of parts | Q-C08-10 (typed stream failures); Q-C27-01 (streaming procedures); Q-P03-01 (operator scope) |
 | N-C07-06 | the MCP recipes (`airlocks/mcp-client.ts`, `airlocks/mcp-server.ts`): `toMCPTool`, `toMcpFailure`, `McpFailure` | Q-C07-02 (package or recipe, SDK line); Q-C07-04; Q-C11-09 |
-| (no proposal) | GenAI telemetry through `@ai-sdk/otel` and `traced` | Q-C07-05; Q-C12-02 (span options); Q-C24-01..03 (flush, fetch-only runtimes, scope) |
+| (no proposal) | GenAI telemetry through `@ai-sdk/otel` and `withSpan` | Q-C07-05; Q-C12-02 (span options); Q-C24-01..03 (flush, fetch-only runtimes, scope) |
 
 ## Notes and gaps
 

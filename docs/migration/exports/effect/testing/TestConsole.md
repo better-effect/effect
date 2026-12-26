@@ -72,5 +72,5 @@ Nothing to install beyond your test runner. `node:test` has the same facility: `
 
 ## Notes and gaps
 
-- Preferred style: ops do not print. They return values and emit spans (`traced('name', op)`, `@better-effect/opentelemetry`); output happens at the edge (CLI entry, HTTP handler). Then there is little console output to assert on, and what there is goes through a port you can fake (C11 `Console`, C12 `Stdio`).
+- Preferred style: ops do not print. They return values and emit spans (`withSpan('name', op)`, `@better-effect/opentelemetry`); output happens at the edge (CLI entry, HTTP handler). Then there is little console output to assert on, and what there is goes through a port you can fake (C11 `Console`, C12 `Stdio`).
 - Spying on the global console is process-wide; tests that run concurrently in one worker will see each other's output. The logger-in-deps route does not have that problem.

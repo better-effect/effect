@@ -813,7 +813,7 @@ Package fate: see package summary (`packages/platform/cloudflare/index`): out of
 
 Upstream purpose: A tracer that records the library's spans into the trace Cloudflare already collects for each Worker invocation, using the runtime's custom-span API. Runtime-created spans for `fetch` and binding calls then nest under the application span that made them, and Cloudflare exports the trace, so there is no exporter or flush. It needs `AsyncLocalStorage`, cannot honour explicit parents or root spans, drops span events, and stops recording spans that outlive their invocation.
 
-Module disposition: open → Q-C24-02 (existing). Today: `traced('name', op)` from `@better-effect/opentelemetry` over `@opentelemetry/api`, with Workers' built-in tracing switched on in `wrangler.jsonc`; which provider is registered on Workers is the open part Verified 29 Nov: `tracing` from `cloudflare:workers` and `ctx.tracing` exist (beta); see Q-API-adapter-workers-05.
+Module disposition: open → Q-C24-02 (existing). Today: `withSpan('name', op)` from `@better-effect/opentelemetry` over `@opentelemetry/api`, with Workers' built-in tracing switched on in `wrangler.jsonc`; which provider is registered on Workers is the open part Verified 29 Nov: `tracing` from `cloudflare:workers` and `ctx.tracing` exist (beta); see Q-API-adapter-workers-05.
 
 Package fate: see package summary (`packages/platform/cloudflare/index`): out of scope; Cloudflare's own primitives are the durable platform
 
@@ -821,7 +821,7 @@ Package fate: see package summary (`packages/platform/cloudflare/index`): out of
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `make` | const | `open` | Q-C24-02. Today: `"observability": { "traces": { "enabled": true } }` in `wrangler.jsonc` (runtime spans for `fetch` and bindings, exported by Cloudflare), and in code `const getUser = traced('getUser', op<…>('getUser')(…))` | Q-C24-02 asks which OTel setup better-effect recommends and tests on fetch-only runtimes: (a) `@opentelemetry/sdk-trace` + OTLP HTTP exporter flushed per invocation, (b) the runtime's native tracing only, (c) a Workers-specific SDK. This module adds evidence for a fourth candidate, recorded as a sub-question, not decided: (d) a small `TracerProvider` in the Workers recipe (`airlocks/workers.ts`) that forwards `@opentelemetry/api` spans to the Workers custom-span API (`tracing.startSpan` / `tracing.withActiveSpan` from `cloudflare:workers`, as used upstream; verify against current Cloudflare docs), so `traced` spans join the invocation trace with no exporter and no flush |
+| `make` | const | `open` | Q-C24-02. Today: `"observability": { "traces": { "enabled": true } }` in `wrangler.jsonc` (runtime spans for `fetch` and bindings, exported by Cloudflare), and in code `const getUser = withSpan('getUser', op<…>('getUser')(…))` | Q-C24-02 asks which OTel setup better-effect recommends and tests on fetch-only runtimes: (a) `@opentelemetry/sdk-trace` + OTLP HTTP exporter flushed per invocation, (b) the runtime's native tracing only, (c) a Workers-specific SDK. This module adds evidence for a fourth candidate, recorded as a sub-question, not decided: (d) a small `TracerProvider` in the Workers recipe (`airlocks/workers.ts`) that forwards `@opentelemetry/api` spans to the Workers custom-span API (`tracing.startSpan` / `tracing.withActiveSpan` from `cloudflare:workers`, as used upstream; verify against current Cloudflare docs), so `withSpan` spans join the invocation trace with no exporter and no flush |
 | `layer` | const | `not-needed` | register once at module scope: `trace.setGlobalTracerProvider(provider)` from `@opentelemetry/api`; ops are unchanged | No tracer service to provide: the OpenTelemetry global is the registration point (CC-07). Which `provider` is the open Q-C24-02; per-invocation flush is Q-C24-01 |
 
 ## You already have this
@@ -832,13 +832,13 @@ Package fate: see package summary (`packages/platform/cloudflare/index`): out of
 
 **Still open; what you write today (`open`)** (1)
 
-- `CloudflareTracer.make` → Q-C24-02. Today: `"observability": { "traces": { "enabled": true } }` in `wrangler.jsonc` (runtime spans for `fetch` and bindings, exported by Cloudflare), and in code `const getUser = traced('getUser', op<…>('getUser')(…))`
+- `CloudflareTracer.make` → Q-C24-02. Today: `"observability": { "traces": { "enabled": true } }` in `wrangler.jsonc` (runtime spans for `fetch` and bindings, exported by Cloudflare), and in code `const getUser = withSpan('getUser', op<…>('getUser')(…))`
 
 ## Use these instead
 
 `CloudflareTracer`: a tracer recipe with five documented limitations, to reach a tracing system that was already tracing.
 
-- [`@opentelemetry/api`](https://www.npmjs.com/package/@opentelemetry/api) (Apache-2.0): the span API `traced` uses. Fits because: the standard (ST-16); a no-op until a provider is registered, so op code is identical on every runtime.
+- [`@opentelemetry/api`](https://www.npmjs.com/package/@opentelemetry/api) (Apache-2.0): the span API `withSpan` uses. Fits because: the standard (ST-16); a no-op until a provider is registered, so op code is identical on every runtime.
 - [`@opentelemetry/sdk-trace`](https://www.npmjs.com/package/@opentelemetry/sdk-trace) (Apache-2.0): tracer provider that runs without Node built-ins. Fits because: `TracerProvider` + a span processor; flush with `ctx.waitUntil(provider.forceFlush())`.
 - [`@opentelemetry/exporter-trace-otlp-http`](https://www.npmjs.com/package/@opentelemetry/exporter-trace-otlp-http) (Apache-2.0): send spans to your own OTLP endpoint. Fits because: HTTP exporter; pair with the provider above when Cloudflare's destinations are not enough.
 
@@ -906,7 +906,7 @@ Package fate: out of scope. Despite the name, this package is not "the platform 
 | `CloudflareDurableObjectPrograms` | namespace-re-export | `out-of-scope` | method bodies: `return unwrap(await run(add(n), this.deps))` | See `CloudflareDurableObjectPrograms` |
 | `CloudflareDurableObjects` | namespace-re-export | `out-of-scope` | your own classes exported from the Worker entry; init via `lazy(() => wire(env))` from `@better-effect/wire` | See `CloudflareDurableObjects` (`setInitializer` → `@better-effect/wire`) |
 | `CloudflarePersistedQueue` | namespace-re-export | `out-of-scope` | `await env.JOBS.send(job)` and `async queue(batch, env) { … msg.ack() }` | See `CloudflarePersistedQueue`; C25 |
-| `CloudflareTracer` | namespace-re-export | `open` | Q-C24-02. Today: `traced('name', op)` plus `"observability": { "traces": { "enabled": true } }` | See `CloudflareTracer` |
+| `CloudflareTracer` | namespace-re-export | `open` | Q-C24-02. Today: `withSpan('name', op)` plus `"observability": { "traces": { "enabled": true } }` | See `CloudflareTracer` |
 | `CloudflareWorkflowEngine` | namespace-re-export | `out-of-scope` | `await env.ORDER_WF.create({ id, params })` against a `WorkflowEntrypoint` class | See `CloudflareWorkflowEngine`; C31, Q-C31-01 |
 
 ## You already have this
@@ -921,7 +921,7 @@ Package fate: out of scope. Despite the name, this package is not "the platform 
 
 **Still open; what you write today (`open`)** (1)
 
-- `CloudflareTracer` → Q-C24-02. Today: `traced('name', op)` plus `"observability": { "traces": { "enabled": true } }`
+- `CloudflareTracer` → Q-C24-02. Today: `withSpan('name', op)` plus `"observability": { "traces": { "enabled": true } }`
 
 ## Use these instead
 
