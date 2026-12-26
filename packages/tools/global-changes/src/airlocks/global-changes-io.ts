@@ -16,14 +16,14 @@ export function execProbe<E>(
   return airlockSync(() => execFileSync(file, [...args], options), toFailure);
 }
 
-export function readJsonFile<E>(
+export function readJSONFile<E>(
   file: string,
   toFailure: (thrown: unknown) => E | undefined,
 ): SyncResult<unknown, E> {
   return airlockSync((): unknown => JSON.parse(readFileSync(file, 'utf8')), toFailure);
 }
 
-export function parseJsonText<E>(
+export function parseJSONText<E>(
   text: string,
   toFailure: (thrown: unknown) => E | undefined,
 ): SyncResult<unknown, E> {
