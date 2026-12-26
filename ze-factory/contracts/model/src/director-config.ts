@@ -65,6 +65,7 @@ export interface HeavyQueueConfig {
   readonly backgroundAgeSeconds?: number;
   readonly sharedLook?: boolean;
   readonly upkeepLane?: UpkeepLane;
+  readonly keepPlacesMinutes?: number;
 }
 export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
   width: 1,
