@@ -380,10 +380,16 @@
     "{mainClone}/ai-sdlc/common-knowledge/planning/plan-sections.md",
     "--cwd",
     "{mainClone}",
+    "--measures",
+    "note",
+    "--decisions",
+    "docs/architecture/arc42/D1.md",
+    "--workspace",
+    "nx.json",
     "--file"
   ],
   "closedFolders": "tools/config/closed-folders/closed-folders.json",
-  "roomPrepareStages": [],
+  "roomPrepareStages": ["plan", "plan-review"],
   "frozenPaths": [
     "(^|/)(fixtures|fixture|__snapshots__)/",
     "(^|/)(?<!^packages/)test/",
