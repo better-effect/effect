@@ -340,7 +340,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
     queuePull: (pr, head) => inv('queuePull', [pr, head ?? null], () => done),
     enqueuePull: (pr, head) => inv('enqueuePull', [pr, head ?? null], () => done),
     updateBranch: (pr) => inv('updateBranch', [pr], () => done),
-    rerunVerdict: (pr) => inv('rerunVerdict', [pr], () => done),
+    rerunVerdict: (pr, head) => inv('rerunVerdict', [pr, head], () => done),
     rerunFailedJobs: (runID) => inv('rerunFailedJobs', [runID], () => done),
     dismissReview: (pr, review, message) => inv('dismissReview', [pr, review, message], () => done),
     pullLabels: (pr) =>

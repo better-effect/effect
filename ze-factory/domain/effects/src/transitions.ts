@@ -209,7 +209,7 @@ export function releasePlan(
 }
 
 function countProblems(effects: readonly ResultEffect[]): readonly ResultProblem[] {
-  return (['push', 'swap-state-label', 'close-issue'] as const).flatMap((kind) =>
+  return (['push', 'swap-state-label', 'close-issue', 'rerun-verdict'] as const).flatMap((kind) =>
     effects.filter((effect) => effect.kind === kind).length > 1
       ? [{ path: '/effects', message: `at most one ${kind} effect in a result` }]
       : [],

@@ -1,6 +1,6 @@
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import { actingLogin, isTrustedAuthor } from '@better-effect/tools-pick';
+import { actingLogin } from '@better-effect/tools-pick';
 import type { AuthorTrust, Blocker } from '@better-effect/tools-pick';
 import type {
   BodyEdit,
@@ -22,6 +22,8 @@ import type { Row } from './row-fields.ts';
 
 export { numberField, textField };
 export type { Row };
+export { toListedPull } from './listed-pull-decode.ts';
+export type { ListedPull } from './listed-pull-decode.ts';
 
 export type PullBase = Omit<PullSnapshot, 'checks' | 'reviews' | 'reviewComments'>;
 
@@ -229,38 +231,9 @@ function mergedAtOf(row: Row): { readonly mergedAt?: string; readonly closedAt?:
   };
 }
 
-export interface ListedPull {
-  readonly number: number;
-  readonly state: 'open' | 'closed' | 'merged';
-  readonly closedAt: string;
-  readonly mergedAt?: string;
-  readonly headRepository: string;
-  readonly trusted: boolean;
-}
-
-function listedState(text: string | undefined): ListedPull['state'] | undefined {
-  if (text === 'OPEN') return 'open';
-  if (text === 'CLOSED') return 'closed';
-  return text === 'MERGED' ? 'merged' : undefined;
-}
-
-export function toListedPull(row: unknown, trust: AuthorTrust): ListedPull | undefined {
-  if (!isRecord(row)) return undefined;
-  const number = numberField(row, 'number');
-  const state = listedState(textField(row, 'state'));
-  if (number === undefined || state === undefined) return undefined;
-  const merged = textField(row, 'mergedAt');
-  return {
-    number,
-    state,
-    closedAt: textOrEmpty(row, 'closedAt'),
-    headRepository: textOrEmpty(row, 'headRepository'),
-    trusted: isTrustedAuthor(
-      { login: textOrEmpty(row, 'author'), association: textOrEmpty(row, 'association') },
-      trust,
-    ),
-    ...(merged === undefined ? {} : { mergedAt: merged }),
-  };
+function timeOf(row: Row, key: string): { readonly at?: string } {
+  const at = textField(row, key);
+  return at === undefined ? {} : { at };
 }
 
 function toCheck(row: unknown): PullCheck | undefined {
@@ -274,6 +247,7 @@ function toCheck(row: unknown): PullCheck | undefined {
     status: textField(row, 'conclusion') ?? textOrEmpty(row, 'status'),
     link,
     runId: run === undefined ? null : Number(run),
+    ...timeOf(row, 'started_at'),
   };
 }
 
@@ -284,7 +258,13 @@ function toStatus(row: unknown): PullCheck | undefined {
   if (name === undefined || state === undefined) return undefined;
   const link = textOrEmpty(row, 'target_url');
   const run = RUN_LINK.exec(link)?.[1];
-  return { name, status: state, link, runId: run === undefined ? null : Number(run) };
+  return {
+    name,
+    status: state,
+    link,
+    runId: run === undefined ? null : Number(run),
+    ...timeOf(row, 'created_at'),
+  };
 }
 
 export function toStatuses(rows: readonly unknown[]): readonly PullCheck[] | undefined {

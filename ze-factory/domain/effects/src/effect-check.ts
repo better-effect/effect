@@ -14,7 +14,7 @@ import { checkLabel } from './effect-labels.ts';
 import { markerKeyNamed, postedKeys, swapFactsOf } from './effect-gather.ts';
 import type { Gathered } from './effect-gather.ts';
 import { draftHandOffProblem } from './effect-draft.ts';
-import { reviewOnlyFailure } from './effect-failed-check.ts';
+import { reviewOnlyFailure, verdictRerunProblem } from './effect-failed-check.ts';
 import { reviewProblem } from './effect-review.ts';
 import { threadProblem } from './effect-thread.ts';
 import type { ThreadRead } from './effect-thread.ts';
@@ -302,9 +302,7 @@ const CHECKS: Readonly<Partial<Record<EffectKind, Check>>> = Object.freeze({
         )
       : undefined,
   'rerun-verdict': (_e, env) =>
-    lastIs(env, 'verdict-status', 'success')
-      ? undefined
-      : refuse('rerun-verdict follows a success status'),
+    lastIs(env, 'verdict-status', 'success') ? undefined : refuse(verdictRerunProblem(env.g)),
   'dismiss-review': (e, env) => (e.kind === 'dismiss-review' ? checkDismiss(e, env) : undefined),
   'update-branch': (_e, env) =>
     checkPull(env, (pull) =>
