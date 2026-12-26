@@ -624,6 +624,7 @@
       }
     },
     "docs-samples": {
+      "dependsOn": [{ "projects": ["core"], "target": "build" }],
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
