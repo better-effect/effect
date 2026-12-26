@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { prIdentity } from '../pr-size.ts';
+import { prIdentity } from '@better-effect/tools-changed-files/pr-identity';
 import type { PrSizeEnvironment } from '../pr-size.ts';
 import { containsAll } from '@better-effect/tools-test-support/matchers';
 import { FAILURE, REPO_ROOT, WARNING, added, removeTempDirs, run } from './support/pr-size.ts';
@@ -104,22 +104,27 @@ describe('[pr-size] pull request identity', () => {
     });
   }
 
-  const unidentified: readonly (readonly [string, PrSizeEnvironment])[] = [
-    ['a leading zero', { PR_NUMBER: '0938' }],
-    ['a negative number', { PR_NUMBER: '-1' }],
-    ['a word', { PR_NUMBER: 'abc' }],
-    ['a short queue sha', { PR_SIZE_QUEUE_REF: queueRef('main', 'a'.repeat(39)) }],
-    ['an issue branch', { PR_SIZE_QUEUE_REF: 'refs/heads/issue-938' }],
-    ['both variables', { PR_NUMBER: '938', PR_SIZE_QUEUE_REF: queueRef('main', 'a'.repeat(40)) }],
-    ['neither variable', {}],
+  const badNumber = 'PR_NUMBER is not a pull request number';
+  const badRef = 'PR_SIZE_QUEUE_REF is not a merge queue ref';
+
+  const unidentified: readonly (readonly [string, PrSizeEnvironment, boolean, string])[] = [
+    ['a leading zero', { PR_NUMBER: '0938' }, false, badNumber],
+    ['a negative number', { PR_NUMBER: '-1' }, false, badNumber],
+    ['a word', { PR_NUMBER: 'abc' }, false, badNumber],
+    ['a short queue sha', { PR_SIZE_QUEUE_REF: queueRef('main', 'a'.repeat(39)) }, true, badRef],
+    ['an issue branch', { PR_SIZE_QUEUE_REF: 'refs/heads/issue-938' }, true, badRef],
+    [
+      'both variables',
+      { PR_NUMBER: '938', PR_SIZE_QUEUE_REF: queueRef('main', 'a'.repeat(40)) },
+      true,
+      'both PR_NUMBER and PR_SIZE_QUEUE_REF are set',
+    ],
+    ['neither variable', {}, false, 'neither PR_NUMBER nor PR_SIZE_QUEUE_REF is set'],
   ];
 
-  for (const [name, env] of unidentified) {
+  for (const [name, env, queue, note] of unidentified) {
     it(`[PS-19] ${name} gives no identity and says why`, () => {
-      const identity = prIdentity(env);
-
-      expect(identity.pr).toBeUndefined();
-      expect(identity.note).toEqual(expect.stringMatching(/\S/u));
+      expect(prIdentity(env)).toStrictEqual({ pr: undefined, queue, note });
     });
   }
 });
