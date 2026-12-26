@@ -299,7 +299,11 @@
   },
   "claimWalk": { "freshReads": 0, "queueWaitMinutes": 5, "findPull": true, "warmWidth": 25 },
   "claims": { "refsBy": "git", "createBy": "api" },
-  "github": { "client": "http", "writes": "http" },
+  "github": {
+    "client": "http",
+    "writes": "http",
+    "actsFor": { "ze-factory[bot]": "valorkin" }
+  },
   "finishTail": { "detach": true, "scratches": true },
   "finish": { "holdSlot": false, "poolSize": "auto", "carryFacts": true },
   "detachedJobs": { "enabled": true },
