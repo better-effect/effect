@@ -94,7 +94,7 @@ A process change is permitted only in one of these cases:
 Two samples:
 
 - A green run has a product plan. Its change renames the review eligibility file under `ai-sdlc/` to a path under `docs/`. The old path is a process path, so the change touches a process path. The product grant does not cover it, and the rename is denied.
-- An issue declares `AGENTS.md` and the files under `ai-sdlc/`, and a person approved it. The change edits two files under `ai-sdlc/`. It is permitted. The same change also edits a file under `packages/`. That file is outside the declared files and needs a new request.
+- An issue declares `AGENTS.md` and the files under `ai-sdlc/`, and a person approved it. The change edits two files under `ai-sdlc/`. It is permitted. The same change also edits a source file of the product. That file is outside the declared files and needs a new request.
 
 ## Permission changes
 

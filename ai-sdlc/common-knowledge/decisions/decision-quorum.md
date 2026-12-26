@@ -20,7 +20,7 @@ These rules say who may pick an option of a decision issue, what a picker may re
 - In the stage key of the pick order, decide comes first, before merge. A decision issue has no PR. So every line with an open PR still comes before it.
 - A slot of a model that is no top model gets no line in decide. It keeps its lines in every other state.
 - A slot of a model that the runner config key `decide.excludedModels` names gets no line in decide, also when it is a top model. It keeps its lines in every other state.
-- Sample: the only open item is decision issue #7 in decide. Worker W1 asked it. W1 and W2 run on one top model, and W3 runs on a model that is no top model. The list of W2 holds the one line #7. The lists of W1 and W3 are empty. The runner claims #7 for W2. When #7 moves to approval, no slot gets a line for it.
+- Sample: the only open item is decision issue #<n> in decide. Worker W1 asked it. W1 and W2 run on one top model, and W3 runs on a model that is no top model. The list of W2 holds the one line #<n>. The lists of W1 and W3 are empty. The runner claims #<n> for W2. When #<n> moves to approval, no slot gets a line for it.
 
 ## The asker
 

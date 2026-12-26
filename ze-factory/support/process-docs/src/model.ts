@@ -140,7 +140,6 @@ const ITEM_LINE = Object.freeze(/^ {2}- (.*)$/u);
 const SETUP_WORD = Object.freeze(
   /\b(?:T3|Codex|Claude|Gemini|Grok|DeepSeek|GLM|Luna|Sonnet|Opus|OpenAI|GitHub|Nx|pnpm|[Gg]it|Herdr|herdr-core|agent-director)\b|gpt-/u,
 );
-const DECISION_ID = Object.freeze(/\bDL-\d+\b/u);
 const COMMAND = Object.freeze(
   /`(?:gh|pnpm|git|node|npm|npx) [^`]*`|^\s*(?:gh|pnpm|git|node|npm|npx) /mu,
 );
@@ -471,46 +470,76 @@ function extensionProblems(docs: ProcessDocs, p: ProcessPlaces): readonly string
   ];
 }
 
-const ownerOf = (docs: ProcessDocs, p: ProcessPlaces): string | undefined =>
-  /^- `R`: `([\w.-]+)\//mu.exec(docs.get(p.repositoryName) ?? '')?.[1];
+const decisionId = (): RegExp => /\bDL-\d+\b/gu;
 
-function productNames(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
-  const owner = ownerOf(docs, p);
-  if (owner === undefined) return [];
-  return [...docs.keys()]
-    .filter((file) => isCore(file, p) || file.startsWith(`${p.setup}/`))
-    .flatMap((file) =>
-      textOf(docs, file)
-        .split('\n')
-        .flatMap((line, index) =>
-          line.includes(owner) ? [`${file}:${String(index + 1)} holds ${owner}`] : [],
-        ),
-    );
-}
+const ownerOf = (config: string): string | undefined => /^- `R`: `([\w.-]+)\//mu.exec(config)?.[1];
 
-const MONTH = '(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)';
-const anyValue = (): RegExp =>
-  new RegExp(`#\\d{2,}\\b|\\bQ\\d+\\b|\\b\\d{1,2} ${MONTH}\\b|\\b20\\d{2}-\\d{2}-\\d{2}\\b`, 'gu');
+const productFolders = (config: string): readonly string[] => {
+  const named = /^- `product-folders`: (.*)$/mu.exec(config)?.[1] ?? '';
+  return [...named.matchAll(/`([^`]+\/)`/gu)].map(([, folder = '']) => folder);
+};
+
+const anyValue = (): RegExp => {
+  const month =
+    '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';
+  return new RegExp(
+    [
+      '#\\d+\\b',
+      '/(?:issues|pull)/\\d+\\b',
+      '\\bQ\\d+\\b',
+      `\\b\\d{1,2} ${month}\\b`,
+      `\\b${month} \\d{1,2}\\b`,
+      '\\b20\\d{2}-\\d{2}-\\d{2}\\b',
+      '\\b20\\d{2} \\d{1,2}:\\d{2}\\b',
+    ].join('|'),
+    'gu',
+  );
+};
 const coreValue = (): RegExp =>
-  /\b(?:gpt|grok|glm|deepseek)-\d(?:[\w.-]*\w)?|\bclaude-(?:opus|sonnet|haiku)(?:[\w.-]*\w)?|\bworker-\d+\b/gu;
+  /\b(?:gpt|grok|glm|deepseek|gemini)-\d(?:[\w.-]*\w)?|\bclaude-(?:opus|sonnet|haiku|fable|[a-z]+-\d)(?:[\w.-]*\w)?|\bworker-\d+\b/gu;
 
 const valuesIn = (line: string, patterns: readonly RegExp[]): readonly string[] =>
   patterns.flatMap((pattern) => [...line.matchAll(pattern)].map(([value]) => value));
 
-function repositoryValues(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
-  return [...docs.keys()]
-    .filter((file) => !file.startsWith(`${p.inbox}/`))
-    .flatMap((file) => {
-      const patterns = file.startsWith(`${p.repository}/`)
-        ? [anyValue()]
-        : [anyValue(), coreValue()];
-      return textOf(docs, file)
-        .split('\n')
-        .flatMap((line, index) =>
-          valuesIn(line, patterns).map((value) => `${file}:${String(index + 1)} holds ${value}`),
-        );
-    });
+const sharedFiles = (docs: ProcessDocs, p: ProcessPlaces): readonly string[] =>
+  [...docs.keys()].filter((file) => isCore(file, p) || file.startsWith(`${p.setup}/`));
+
+const filesOutsideInbox = (docs: ProcessDocs, p: ProcessPlaces): readonly string[] =>
+  [...docs.keys()].filter((file) => !file.startsWith(`${p.inbox}/`));
+
+function heldValues(
+  docs: ProcessDocs,
+  files: readonly string[],
+  found: (line: string, file: string) => readonly string[],
+): readonly string[] {
+  return files.flatMap((file) =>
+    textOf(docs, file)
+      .split('\n')
+      .flatMap((line, index) =>
+        found(line, file).map((value) => `${file}:${String(index + 1)} holds ${value}`),
+      ),
+  );
 }
+
+function productValues(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
+  const config = textOf(docs, p.repositoryName);
+  const owner = ownerOf(config);
+  const folders = productFolders(config);
+  return heldValues(docs, sharedFiles(docs, p), (line) => [
+    ...(owner !== undefined && line.includes(owner) ? [owner] : []),
+    ...[...line.matchAll(/`([^`]+)`/gu)]
+      .map(([, span = '']) => span)
+      .filter((span) => folders.some((folder) => span.startsWith(folder))),
+  ]);
+}
+
+const repositoryValues = (docs: ProcessDocs, p: ProcessPlaces): readonly string[] =>
+  heldValues(docs, filesOutsideInbox(docs, p), (line, file) =>
+    valuesIn(line, file.startsWith(`${p.repository}/`) ? [anyValue()] : [anyValue(), coreValue()]),
+  );
+
+const decisionIds = (docs: ProcessDocs, p: ProcessPlaces): readonly string[] =>
+  heldValues(docs, filesOutsideInbox(docs, p), (line) => valuesIn(line, [decisionId()]));
 
 const actionsIn = (text: string): readonly string[] =>
   [...text.matchAll(actionPattern())].map(([, action = '']) => action);
@@ -626,10 +655,7 @@ export function checkProcessDocs(docs: ProcessDocs, p: ProcessPlaces): readonly 
     check(
       'decision-ids',
       'no process file outside the inbox holds a decision id',
-      [...docs.keys()]
-        .filter((file) => !file.startsWith(`${p.inbox}/`))
-        .filter((file) => DECISION_ID.test(textOf(docs, file)))
-        .map((file) => `${file} holds a decision id`),
+      decisionIds(docs, p),
     ),
     check(
       'commands',
@@ -647,8 +673,8 @@ export function checkProcessDocs(docs: ProcessDocs, p: ProcessPlaces): readonly 
     ),
     check(
       'repository-values',
-      'no file holds an issue number, a question id or a date, and only the repository level names a model or a slot',
-      [...repositoryValues(docs, p), ...productNames(docs, p)],
+      'no file holds an issue number, a question id or a date, and only the repository level names a model, a slot or a product path',
+      [...repositoryValues(docs, p), ...productValues(docs, p)],
     ),
     check(
       'extension-points',
