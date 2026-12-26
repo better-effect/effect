@@ -1,25 +1,17 @@
 import { gitSync } from '@better-effect/tools-io/git';
-import { ENV_BASE, QUEUE_REMOTE, prIdentity } from './pr-size.ts';
 import { outcomeMessage } from '@better-effect/kernel/guards';
+import { ENV_BASE, QUEUE_REMOTE, prIdentity } from './pr-identity.ts';
+import type { Environment } from './pr-identity.ts';
 
 export const DEFAULT_BASE = 'origin/main';
-export const EXIT_FINDINGS = 1;
-export const EXIT_SETUP = 2;
-export const IN_SCOPE: Readonly<RegExp> = Object.freeze(
-  /^(?:(?:apps\/[^/]+|packages\/(?:tools\/)?[^/]+|ze-factory\/[^/]+\/[^/]+)\/(?:src|test)|tools\/scripts)\/.+\.ts$/,
-);
-export const DATA_FOLDER: Readonly<RegExp> = Object.freeze(/(?:^|\/)fixtures\//);
 export const GIT_VARIABLE_PREFIX = 'GIT_';
 export const GUEST_GIT_DIR = 'CHANGED_LINT_GUEST_GIT_DIR';
-export const KERNEL_MANIFEST = 'packages/kernel/package.json';
 export const WORKTREE_HEAD = 'HEAD';
 export const PR_HEAD_REF = 'refs/changed-lint/head';
 
 export type ChangedFiles =
   | { readonly ok: true; readonly enforced: boolean; readonly files: readonly string[] }
   | { readonly ok: false; readonly reason: string };
-
-export type Environment = Readonly<Record<string, string | undefined>>;
 
 export interface SweepRange {
   readonly base: string;
@@ -35,6 +27,21 @@ export type GitResult =
   | { readonly ok: true; readonly output: string }
   | { readonly ok: false; readonly detail: string };
 
+export interface FileScope {
+  readonly files: Readonly<RegExp>;
+  readonly data: Readonly<RegExp>;
+  readonly manifest: string;
+}
+
+export interface ChangedFilesOptions {
+  readonly scope: FileScope;
+  readonly head?: string;
+}
+
+export type ChangedPaths =
+  | { readonly ok: true; readonly fork: string; readonly files: readonly string[] }
+  | { readonly ok: false; readonly reason: string };
+
 export function git(root: string, args: readonly string[], environment: Environment): GitResult {
   const gitDir = environment[GUEST_GIT_DIR];
   const pin = gitDir === undefined ? [] : [`--git-dir=${gitDir}`, `--work-tree=${root}`];
@@ -48,20 +55,16 @@ export function git(root: string, args: readonly string[], environment: Environm
     : { ok: false, detail: outcomeMessage(result) };
 }
 
-export function inScope(file: string): boolean {
-  return IN_SCOPE.test(file) && !DATA_FOLDER.test(file);
+export function inScope(file: string, scope: FileScope): boolean {
+  return scope.files.test(file) && !scope.data.test(file);
 }
-
-export type ChangedPaths =
-  | { readonly ok: true; readonly enforced: boolean; readonly files: readonly string[] }
-  | { readonly ok: false; readonly reason: string };
 
 export function changedPaths(
   root: string,
   base: string,
   environment: Environment,
-  head = WORKTREE_HEAD,
-): ChangedFiles {
+  head: string = WORKTREE_HEAD,
+): ChangedPaths {
   const fork = git(root, ['merge-base', base, head], environment);
   if (!fork.ok) {
     return {
@@ -69,12 +72,6 @@ export function changedPaths(
       reason: `no merge base of ${base} and ${head} (run: git fetch origin) ${fork.detail}`,
     };
   }
-  const kernel = git(
-    root,
-    ['ls-tree', '--name-only', fork.output.trim(), '--', KERNEL_MANIFEST],
-    environment,
-  );
-  if (!kernel.ok) return { ok: false, reason: `git ls-tree failed: ${kernel.detail}` };
   const tracked = git(
     root,
     [
@@ -96,17 +93,26 @@ export function changedPaths(
       : { ok: true as const, output: '' };
   if (!untracked.ok) return { ok: false, reason: `git ls-files failed: ${untracked.detail}` };
   const files = `${tracked.output}${untracked.output}`.split('\0').filter((file) => file !== '');
-  return { ok: true, enforced: kernel.output.trim() !== '', files: [...new Set(files)].toSorted() };
+  return { ok: true, fork: fork.output.trim(), files: [...new Set(files)].toSorted() };
 }
 
 export function changedFiles(
   root: string,
   base: string,
   environment: Environment,
-  head = WORKTREE_HEAD,
+  options: ChangedFilesOptions,
 ): ChangedFiles {
+  const { scope, head } = options;
   const paths = changedPaths(root, base, environment, head);
-  return paths.ok ? { ...paths, files: paths.files.filter(inScope) } : paths;
+  if (!paths.ok) return paths;
+  const manifest = git(
+    root,
+    ['ls-tree', '--name-only', paths.fork, '--', scope.manifest],
+    environment,
+  );
+  if (!manifest.ok) return { ok: false, reason: `git ls-tree failed: ${manifest.detail}` };
+  const files = paths.files.filter((file) => inScope(file, scope));
+  return { ok: true, enforced: manifest.output.trim() !== '', files };
 }
 
 function queuePull(environment: Environment): number | undefined {

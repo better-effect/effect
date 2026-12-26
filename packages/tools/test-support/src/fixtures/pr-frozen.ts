@@ -1,12 +1,13 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { devNull, tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { devNull } from 'node:os';
 import path from 'node:path';
 import { env } from 'node:process';
 import { unreachable } from '@better-effect/core';
 import { expect } from '@rstest/core';
+import { removeTemporaryFolders, temporaryFolder } from './temporary-folders.ts';
 
-export const NODE_ARGS: readonly string[] = ['--conditions=@better-effect/source'];
+export const NODE_ARGS: readonly string[] = Object.freeze(['--conditions=@better-effect/source']);
 
 export const SOURCE = 'src/a.ts';
 
@@ -41,12 +42,14 @@ export interface ProcessResult {
   readonly output: string;
 }
 
-export const tempDirs: string[] = [];
+const TEMP_GROUP = 'pr-frozen';
 
-export function tempDir(prefix: string): string {
-  const dir = mkdtempSync(path.join(tmpdir(), prefix));
-  tempDirs.push(dir);
-  return dir;
+export function tempDir(): string {
+  return temporaryFolder(TEMP_GROUP);
+}
+
+export function removeTempDirs(): void {
+  removeTemporaryFolders(TEMP_GROUP);
 }
 
 export function cleanEnv(variables: Variables = {}): NodeJS.ProcessEnv {
@@ -61,13 +64,9 @@ export function cleanEnv(variables: Variables = {}): NodeJS.ProcessEnv {
     XDG_CONFIG_HOME: devNull,
     ...variables,
   };
-  const forceColorKey = 'FORCE_COLOR';
-  const noColorKey = 'NO_COLOR';
-  if (typeof clean[forceColorKey] === 'string' && clean[forceColorKey] !== '') {
-    // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- Remove the overridden color variable.
-    delete clean[noColorKey];
-  }
-  return clean;
+  const forced = clean['FORCE_COLOR'] ?? '';
+  if (forced === '') return clean;
+  return Object.fromEntries(Object.entries(clean).filter(([name]) => name !== 'NO_COLOR'));
 }
 
 export function git(cwd: string, args: readonly string[]): string {
@@ -96,7 +95,7 @@ export function commit(cwd: string, message: string, files: Files = {}): string 
 }
 
 export function makeRepo(options: RepoOptions = {}): Repo {
-  const cwd = tempDir('pr-frozen-');
+  const cwd = tempDir();
   git(cwd, ['init', '-q', '-b', 'main']);
   identify(cwd);
   const baseSha = commit(cwd, 'base', {
