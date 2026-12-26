@@ -176,6 +176,20 @@ describe('schedule/retry events', () => {
     });
     await outcomeOf(rewinding, { times: 0, onAttempt: backwards.hook }, reversed);
     expect(backwards.events).toStrictEqual([started(1), failed(1, undefined, 0)]);
+
+    const patient = recorder();
+    const deciding = fakeClock();
+    const valued = scripted<string, Trouble>(() => succeed('done'));
+    const slowDecision: Options = {
+      times: 1,
+      retryIf: async () => {
+        await deciding.sleep(70);
+        return false;
+      },
+      onAttempt: patient.hook,
+    };
+    await outcomeOf(valued.op, slowDecision, deciding);
+    expect(patient.events).toStrictEqual([started(1), succeeded(1, 'done', undefined)]);
   });
 
   it('[AE-05] an op that throws gives one defect event before the retry ends with that defect', async () => {
@@ -193,6 +207,7 @@ describe('schedule/retry events', () => {
     const cleanup = new Error('cleanup failed');
     const order: unknown[] = [];
     const leaky = op<{ errors: Trouble }>('leaky')(async (ctx): Promise<string> => {
+      order.push('body');
       try {
         await flush();
         return ctx.fail(trouble(1));
@@ -200,14 +215,20 @@ describe('schedule/retry events', () => {
         throwNow(cleanup);
       }
     });
-    const second = await outcomeOf(leaky, {
+    const watched: Options = {
       times: 3,
       onAttempt: (event) => {
         order.push(event.kind === 'defect' ? event.defect : event.kind);
       },
-    });
-    order.push('settled');
-    expect(order).toEqual(['start', cleanup, 'settled']);
+    };
+    const clock = fakeClock();
+    const settling = async (): Promise<Result<string, Trouble>> => {
+      const ended = await run(retry(leaky, watched), {}, { clock });
+      order.push('settled');
+      return ended;
+    };
+    const second = await driven(clock, settling(), DRIVE_STEP);
+    expect(order).toEqual(['start', 'body', cleanup, 'settled']);
     expect(second).toEqual({ kind: 'defect', defect: cleanup, errors: [trouble(1)] });
   });
 
