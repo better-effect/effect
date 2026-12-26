@@ -11,6 +11,11 @@ import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 
 type FlagPair = readonly [flag: string, value: string];
 
+interface RunResult {
+  readonly code: number;
+  readonly text: string;
+}
+
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const SCRIPT = path.resolve(import.meta.dirname, '../src/main.ts');
 const FIXTURE = path.resolve(import.meta.dirname, 'fixtures/rendered-packages.json');
@@ -154,16 +159,13 @@ function snapshot(dir: string): readonly string[] {
     .toSorted();
 }
 
-async function runWith(
-  tmp: string,
-  args: readonly string[],
-): Promise<{ readonly code: number; readonly text: string }> {
+async function runWith(tmp: string, args: readonly string[]): Promise<RunResult> {
   capture.lines.splice(0);
   const code = await main(args, tmp);
   return { code, text: capture.lines.splice(0).join('\n') };
 }
 
-const run = (tmp: string, args: readonly string[]): ReturnType<typeof runWith> =>
+const run = async (tmp: string, args: readonly string[]): Promise<RunResult> =>
   runWith(tmp, [...LAYOUT_ARGS, ...args]);
 
 function badLayouts(flag: string): readonly (readonly [string, readonly string[]])[] {
