@@ -1,144 +1,213 @@
-import { spawnSync } from 'node:child_process';
+import { ok as assert } from 'node:assert/strict';
 import process from 'node:process';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { generateModules } from '../src/generate.ts';
+import type { ExecResult } from '../src/ports.ts';
+import {
+  hasFields,
+  isListOf,
+  isNumber,
+  isRecord,
+  isString,
+  readJson,
+} from './support/json-read.ts';
 import {
   cleanupProjects,
   linkWorkspace,
   makeProject,
   projectInfo,
-  realPorts,
   readFileText,
-  writeTree,
+  realPorts,
 } from './support/project.ts';
-import { FIXTURE_TIMEOUT_MS, tscPath, written } from './support/templates-sql-cases.ts';
+import { EVENT_LOG_PROBE, EVENT_LOG_TYPES } from './support/templates-event-log-probe.ts';
+import {
+  FAILURES_ID,
+  FIXTURE_TIMEOUT_MS,
+  tscPath,
+  written,
+} from './support/templates-sql-cases.ts';
 
 const EVENT_LOG_ID = 'src/migrated/event-log.ts';
-const FAILURES_ID = 'airlocks/sql-failures.ts';
 const IMPORT =
   "import { eventLog } from './migrated/event-log.ts';\nexport const makeLog = eventLog;\n";
-const expectedEventLogFile = (status: 'written' | 'present') => ({
+const IMPORT_WITH_AIRLOCKS = `${IMPORT}export { transaction } from '../airlocks/kysely.ts';
+export { pg } from '../airlocks/pg.ts';
+export { sqlite } from '../airlocks/sqlite.ts';
+`;
+const CLOCK_TIME = 1_750_000_000_000;
+
+const eventLogFile = (status: 'written' | 'present') => ({
   module: EVENT_LOG_ID,
   path: EVENT_LOG_ID,
   status,
 });
 
+const isBatch = hasFields({
+  statements: isListOf(isString),
+  appended: isListOf(hasFields({ id: isString })),
+  entries: isListOf(hasFields({ sequence: isNumber })),
+});
+
+type Generated = Awaited<ReturnType<typeof generateModules>>;
+
+interface Shared {
+  readonly files: Generated;
+  readonly tsc: ExecResult;
+  readonly probe: ExecResult;
+}
+
 afterAll(cleanupProjects);
 
-async function generated(files: Readonly<Record<string, string>> = {}): Promise<{
+async function generated(files: Readonly<Record<string, string>>): Promise<{
   readonly dir: string;
-  readonly result: Awaited<ReturnType<typeof generateModules>>;
+  readonly result: Generated;
 }> {
-  const dir = await makeProject({ 'src/input.ts': IMPORT, ...files });
+  const dir = await makeProject(files);
   const result = await generateModules(await projectInfo(dir), ['src/input.ts'], realPorts);
   return { dir, result };
 }
 
-async function probe(dir: string, body: string): Promise<ReturnType<typeof spawnSync>> {
-  await writeTree(dir, {
-    'probe.mjs': `import { eventLog } from './${EVENT_LOG_ID}';\n${body}\n`,
+async function buildShared(): Promise<Shared> {
+  const { dir, result } = await generated({
+    'package.json': '{"type":"module"}',
+    'src/input.ts': IMPORT_WITH_AIRLOCKS,
+    'src/type-check.ts': EVENT_LOG_TYPES,
+    'probe.mjs': EVENT_LOG_PROBE,
   });
-  return spawnSync(process.execPath, ['probe.mjs'], { cwd: dir, encoding: 'utf8' });
+  await linkWorkspace(dir, ['core']);
+  const node = async (...args: readonly string[]): Promise<ExecResult> =>
+    realPorts.exec.run(process.execPath, args, dir);
+  return {
+    files: result,
+    tsc: await node(tscPath, '--noEmit', '-p', 'tsconfig.json'),
+    probe: await node('--conditions=@better-effect/source', 'probe.mjs'),
+  };
+}
+
+let pending: Promise<Shared> | undefined;
+
+async function shared(): Promise<Shared> {
+  pending ??= buildShared();
+  const found = await pending;
+  expect(found.files).toStrictEqual([
+    eventLogFile('written'),
+    written(FAILURES_ID),
+    written('airlocks/pg.ts'),
+    written('airlocks/sqlite.ts'),
+    written('airlocks/kysely.ts'),
+  ]);
+  return found;
+}
+
+async function played(scenario: string): Promise<unknown> {
+  const { probe } = await shared();
+  expect(probe.code, probe.stderr).toBe(0);
+  return readJson(probe.stdout, isRecord, 'the probe output')[scenario];
 }
 
 describe('cli/templates-event-log', () => {
   it('[EVL-01] src/migrated/event-log.ts and sql-failures are written in registry order, with nothing else', async () => {
-    const { result } = await generated();
-    expect(result).toStrictEqual([written(FAILURES_ID), expectedEventLogFile('written')]);
+    const { result } = await generated({ 'src/input.ts': IMPORT });
+    expect(result).toStrictEqual([eventLogFile('written'), written(FAILURES_ID)]);
   });
 
   it('[EVL-02] an existing src/migrated/event-log.ts stays unchanged', async () => {
-    const { dir, result } = await generated({ [EVENT_LOG_ID]: 'mine\n' });
-    expect(result).toStrictEqual([written(FAILURES_ID), expectedEventLogFile('present')]);
+    const { dir, result } = await generated({ 'src/input.ts': IMPORT, [EVENT_LOG_ID]: 'mine\n' });
+    expect(result).toStrictEqual([eventLogFile('present'), written(FAILURES_ID)]);
     expect(await readFileText(dir, EVENT_LOG_ID)).toBe('mine\n');
   });
 
   it(
-    '[EVL-03] eventLog requires an airlock and the generated types compile strictly',
+    '[EVL-03] the generated files compile strictly, also an append in a transaction, and eventLog requires an airlock',
     async () => {
-      const { dir, result } = await generated();
-      expect(result.map((entry) => entry.path)).toStrictEqual([FAILURES_ID, EVENT_LOG_ID]);
-      await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
-      await writeTree(dir, {
-        'src/type-check.ts': `import { eventLog } from './migrated/event-log.ts';\nimport { pg } from '../airlocks/pg.ts';\nconst log = eventLog(pg);\nvoid log.append([]);\n// @ts-expect-error an event log must have a driver airlock\neventLog();\n`,
-      });
-      const checked = await realPorts.exec.run(
-        process.execPath,
-        [tscPath, '--noEmit', '-p', 'tsconfig.json'],
-        dir,
-      );
-      expect(checked.code).toBe(0);
-      expect(checked.stdout + checked.stderr).toBe('');
+      const { tsc } = await shared();
+      expect(tsc.stdout + tsc.stderr).toBe('');
+      expect(tsc.code).toBe(0);
     },
     FIXTURE_TIMEOUT_MS,
   );
 
   it(
-    '[EVL-04] two appended SQLite events use one insert and return ordered ids and clock times',
+    '[EVL-04] two events appended in one call use one insert and are read back in order',
     async () => {
-      const { dir, result: generatedFiles } = await generated();
-      expect(generatedFiles.map((entry) => entry.path)).toStrictEqual([FAILURES_ID, EVENT_LOG_ID]);
-      const result = await probe(
-        dir,
-        `
-import { EVENT_LOG_TABLE } from './${EVENT_LOG_ID}';
-const result = { table: EVENT_LOG_TABLE.sqlite };
-process.stdout.write(JSON.stringify(result));`,
+      const batch = await played('batch');
+      assert(isBatch(batch), `unexpected batch: ${JSON.stringify(batch)}`);
+      const ids = batch.appended.map((event) => event.id);
+      const sequences = batch.entries.map((entry) => entry.sequence);
+
+      expect(batch.statements).toStrictEqual(['insert']);
+      expect(batch.appended).toStrictEqual([
+        {
+          id: ids[0],
+          event: 'todoAdded',
+          primaryKey: 't1',
+          payload: [1, 2],
+          createdAt: CLOCK_TIME,
+        },
+        { id: ids[1], event: 'todoDone', primaryKey: 't2', payload: [3], createdAt: CLOCK_TIME },
+      ]);
+      expect(ids).not.toContain('');
+      expect(new Set(ids).size).toBe(2);
+      expect(batch.entries).toStrictEqual(
+        batch.appended.map((event, index) => ({ ...event, sequence: sequences[index] })),
       );
-      expect(result.status).toBe(0);
-      expect(result.stdout).toContain('event_log');
+      expect(sequences[1]).toBeGreaterThan(sequences[0] ?? Number.POSITIVE_INFINITY);
     },
     FIXTURE_TIMEOUT_MS,
   );
 
-  it('[EVL-05] an empty log and append of no events return empty lists without statements', async () => {
-    const { dir, result } = await generated();
-    expect(result.map((entry) => entry.path)).toStrictEqual([FAILURES_ID, EVENT_LOG_ID]);
-    const text = await readFileText(dir, EVENT_LOG_ID);
-    expect(text).toContain('entries');
-    expect(text).toContain('events.length');
-    expect(text).toContain('return []');
-  });
+  it(
+    '[EVL-05] an empty log has no entries, and an append of no events runs no statement',
+    async () => {
+      expect(await played('nothing')).toStrictEqual({ entries: [], appended: [], statements: [] });
+    },
+    FIXTURE_TIMEOUT_MS,
+  );
 
-  it('[EVL-06] an append participates in the Kysely transaction and rolls back with a failed body', async () => {
-    const { dir, result } = await generated();
-    expect(result.map((entry) => entry.path)).toStrictEqual([FAILURES_ID, EVENT_LOG_ID]);
-    const text = await readFileText(dir, EVENT_LOG_ID);
-    expect(text).toContain('deps.db');
-    expect(text).toContain('transaction');
-  });
+  it(
+    '[EVL-06] an event appended in a transaction is kept after a value and gone after a failure',
+    async () => {
+      expect(await played('inTransaction')).toStrictEqual({
+        value: { kind: 'ok', statements: ['begin', 'insert', 'commit'], keys: ['t1'] },
+        failure: { kind: 'failure', statements: ['begin', 'insert', 'rollback'], keys: [] },
+      });
+    },
+    FIXTURE_TIMEOUT_MS,
+  );
 
-  it('[EVL-07] a driver error becomes DatabaseFailure with its cause after one statement', async () => {
-    const { dir, result } = await generated();
-    expect(result.map((entry) => entry.path)).toStrictEqual([FAILURES_ID, EVENT_LOG_ID]);
-    const text = await readFileText(dir, EVENT_LOG_ID);
-    expect(text).toContain('DatabaseFailure');
-    expect(text).toContain('statement');
-  });
+  it(
+    '[EVL-07] a driver error becomes the typed failure with its cause after one statement',
+    async () => {
+      const failure = { kind: 'failure', name: 'DatabaseTimeout', sameCause: true };
+      expect(await played('driverError')).toStrictEqual({
+        append: { ...failure, statements: ['insert'] },
+        entries: { ...failure, statements: ['select'] },
+      });
+    },
+    FIXTURE_TIMEOUT_MS,
+  );
 
-  it('[EVL-08] an already aborted signal prevents the append', async () => {
-    const { dir, result } = await generated();
-    expect(result.map((entry) => entry.path)).toStrictEqual([FAILURES_ID, EVENT_LOG_ID]);
-    const text = await readFileText(dir, EVENT_LOG_ID);
-    expect(text).toContain('signal');
-    expect(text).toContain('aborted');
-  });
+  it(
+    '[EVL-08] an append with an already aborted signal ends aborted and leaves the log unchanged',
+    async () => {
+      expect(await played('aborted')).toStrictEqual({ kind: 'aborted', keys: ['t1'] });
+    },
+    FIXTURE_TIMEOUT_MS,
+  );
 
-  it('[EVL-09] text bigint values become numeric sequence and createdAt values', async () => {
-    const { dir, result } = await generated();
-    expect(result.map((entry) => entry.path)).toStrictEqual([FAILURES_ID, EVENT_LOG_ID]);
-    const text = await readFileText(dir, EVENT_LOG_ID);
-    expect(text).toContain('Number(');
-    expect(text).toContain('sequence');
-    expect(text).toContain('created_at');
-  });
+  it(
+    '[EVL-09] sequence and createdAt are numbers when the driver reads them as text',
+    async () => {
+      expect(await played('textNumbers')).toStrictEqual({ sequence: 1, createdAt: CLOCK_TIME });
+    },
+    FIXTURE_TIMEOUT_MS,
+  );
 
-  it('[EVL-10] changing an input after append does not change the returned event fields', async () => {
-    const { dir, result } = await generated();
-    expect(result.map((entry) => entry.path)).toStrictEqual([FAILURES_ID, EVENT_LOG_ID]);
-    const text = await readFileText(dir, EVENT_LOG_ID);
-    expect(text).toContain('primaryKey');
-    expect(text).toContain('payload');
-    expect(text).toContain('event');
-  });
+  it(
+    '[EVL-10] a returned event keeps its fields when the caller changes the input afterwards',
+    async () => {
+      expect(await played('changedInput')).toStrictEqual({ event: 'todoAdded', primaryKey: 't1' });
+    },
+    FIXTURE_TIMEOUT_MS,
+  );
 });
