@@ -127,7 +127,7 @@ describe('catalogue H7 texts', () => {
   it('[DL-50] name-your-ops shows the named form op<Spec>(name)', () => {
     const fix = fixOf('name-your-ops', 'unnamedOp');
     expect(fix).toContain("op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) =>");
-    expect(fix).toContain("`traced('name', x)` only for an extra span");
+    expect(fix).toContain("`withSpan('name', x)` only for an extra span");
     expect(whatOf('name-your-ops', 'unnamedOp')).toContain('`liveOps`');
     expect(fix).not.toContain("op('chargeCard')");
   });

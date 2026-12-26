@@ -40,6 +40,9 @@
     "../../../tools/scripts/lint-api-symbols.ts",
     "../../../tools/scripts/lint-api-types.ts",
     "../../../tools/scripts/lint-api/**/*.ts",
+    "../../../tools/scripts/vocabulary-model.ts",
+    "../../../tools/scripts/vocabulary-parse.ts",
+    "../../../tools/scripts/airlocks/vocabulary-io.ts",
     "../../../tools/scripts/test/support/lint-api-entries.ts",
     "../../../tools/scripts/test/support/lint-api-sources.ts"
   ],

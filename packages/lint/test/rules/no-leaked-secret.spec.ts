@@ -168,6 +168,17 @@ const valid: ValidCase[] = [
     options: [{ allowRevealIn: [] }],
     filename: 'src/app.ts',
   },
+  {
+    name: '[SPW-04] valid, a revealed value in the `attributes` of `traced` from @better-effect/otel is not reported',
+    code: lines(
+      "import { reveal } from '@better-effect/config';",
+      "import type { Redacted } from '@better-effect/config';",
+      "import { traced } from '@better-effect/otel';",
+      "import type { Op } from '@better-effect/core';",
+      'declare const load: Op<string>;',
+      "export const run = (key: Redacted<string>) => traced('load', load, { attributes: { key: reveal(key) } });",
+    ),
+  },
 ];
 
 const invalid: InvalidCase[] = [
@@ -262,16 +273,16 @@ const invalid: InvalidCase[] = [
     {},
   ),
   invalid1(
-    'a revealed value in the `attributes` of `traced` is reported',
+    'a revealed value in the `attributes` of `withSpan` is reported',
     lines(
       "import { reveal } from '@better-effect/config';",
       "import type { Redacted } from '@better-effect/config';",
-      "import { traced } from '@better-effect/otel';",
+      "import { withSpan } from '@better-effect/opentelemetry';",
       "import type { Op } from '@better-effect/core';",
       'declare const load: Op<string>;',
-      "export const run = (key: Redacted<string>) => traced('load', load, { attributes: { key: reveal(key) } });",
+      "export const run = (key: Redacted<string>) => withSpan('load', load, { attributes: { key: reveal(key) } });",
     ),
-    [at('leakedSecret', 6, 89, 'reveal(key)', undefined)],
+    [at('leakedSecret', 6, 91, 'reveal(key)', undefined)],
     null,
     {},
   ),

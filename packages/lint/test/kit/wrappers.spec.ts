@@ -13,7 +13,7 @@ import { nodeOf, parse } from '../support/parse.ts';
 
 const IMPORTS = `import { timeout, shield, recover } from '@better-effect/core';
 import { retry } from '@better-effect/schedule';
-import { traced } from '@better-effect/otel';
+import { withSpan } from '@better-effect/opentelemetry';
 `;
 
 function chainOf(code: string, imports = IMPORTS): { chain: readonly WrapperLink[]; text: string } {
@@ -52,7 +52,16 @@ describe('DEFAULT_WRAPPERS', () => {
     ]);
     expect(DEFAULT_WRAPPERS['schedule']).toStrictEqual(['retry', 'repeat']);
     expect(DEFAULT_WRAPPERS['cache']).toStrictEqual(['memo']);
-    expect(DEFAULT_WRAPPERS['otel']).toStrictEqual(['traced']);
+    expect(DEFAULT_WRAPPERS['opentelemetry']).toStrictEqual(['withSpan']);
+  });
+
+  it('[SPW-05] the default table has no row for the package otel', () => {
+    expect(Object.keys(DEFAULT_WRAPPERS).toSorted()).toStrictEqual([
+      'cache',
+      'core',
+      'opentelemetry',
+      'schedule',
+    ]);
   });
 });
 
@@ -69,9 +78,9 @@ describe('wrapperChain', () => {
     expect(chain.map((link) => link.name)).toStrictEqual(['timeout', 'retry', 'recover', 'shield']);
   });
 
-  it('reads the op of traced from the second argument', () => {
-    const { chain } = chainOf(`traced('name', retry(base(), opts))`);
-    expect(chain.map((link) => link.name)).toStrictEqual(['traced', 'retry']);
+  it('reads the op of withSpan from the second argument', () => {
+    const { chain } = chainOf(`withSpan('name', retry(base(), opts))`);
+    expect(chain.map((link) => link.name)).toStrictEqual(['withSpan', 'retry']);
     expect(chain[0]?.opArgIndex).toBe(1);
     expect(chain[1]?.opArgIndex).toBe(0);
   });

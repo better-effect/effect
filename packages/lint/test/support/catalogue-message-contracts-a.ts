@@ -90,7 +90,7 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
   'name-your-ops': {
     unnamedOp: [
       'An op is defined without a name, so its span, its stack frame and `liveOps` cannot say which op it is',
-      "name it where it is defined, `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`; use `traced('name', x)` only for an extra span",
+      "name it where it is defined, `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`; use `withSpan('name', x)` only for an extra span",
     ],
     nameFromBinding: [
       'The constant that holds the op already has a good name',
