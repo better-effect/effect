@@ -53,8 +53,11 @@ async function expectWritten(library: 'kysely' | 'drizzle'): Promise<void> {
 
   expect(statuses(result)).toStrictEqual({ [FAILURES_ID]: 'written', [id]: 'written' });
   expect(await readFileText(dir, id)).toBe(
-    `// better-effect template ${CLI_VERSION}\n${textOf(library)}`,
+    `// better-effect template ${id} ${CLI_VERSION}\n${textOf(library)}`,
   );
+  const failures = await readFileText(dir, FAILURES_ID);
+  expect(failures.split('\n')[0]).toBe(`// better-effect template ${FAILURES_ID} ${CLI_VERSION}`);
+  expect(failures).toContain('\nexport type DatabaseFailure =');
 }
 
 const fences = (text: string): readonly string[] =>
