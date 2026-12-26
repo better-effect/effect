@@ -241,6 +241,47 @@ describe('catalogue fix format: the edges of a full address', () => {
     const fix = 'Write `x`. Guide: https://example.com/aGuide: https://example.com/b';
     expect(reasonsOf(fix)).toStrictEqual(['guide-not-last']);
   });
+
+  it('[FF-50] the word or in an address after a glued label is not a choice @DL-456', () => {
+    expect(
+      reasonsOf(
+        'Write `x`. Guide: https://example.com/aGuide: https://example.com/this-or-that',
+        'Write `x`. Guide: http://example.com/aGuide: http://example.com/either',
+        'Write `x`. Guide: https://example.com/1Guide: https://example.com/otherwise',
+        'Write `x`. Guide: https://example.com/aGuide: https://example.com/bGuide: https://example.com/or',
+      ),
+    ).toStrictEqual(['guide-not-last', 'guide-not-last', 'guide-not-last', 'guide-not-last']);
+  });
+
+  it('[FF-51] a query, fragment, path or port does not stand in for the host @DL-456', () => {
+    expect(
+      reasonsOf(
+        'Write `x`. Guide: https://?q=1',
+        'Write `x`. Guide: http://#anchor',
+        'Write `x`. Guide: https:///a',
+        'Write `x`. Guide: https://:443/a',
+        'Write `x`. Guide: https://user@/a',
+      ),
+    ).toStrictEqual([
+      'guide-not-last',
+      'guide-not-last',
+      'guide-not-last',
+      'guide-not-last',
+      'guide-not-last',
+    ]);
+  });
+
+  it('[FF-52] [regression] a host with a query, fragment, port or user has no finding @DL-456', () => {
+    expect(
+      findingsOf(
+        'Write `x`. Guide: https://example.com?q=1',
+        'Write `x`. Guide: http://example.com#anchor',
+        'Write `x`. Guide: https://example.com:443',
+        'Write `x`. Guide: https://user@example.com/a',
+        'Write `x`. Guide: http://[::1]:3000/a',
+      ),
+    ).toStrictEqual([]);
+  });
 });
 
 describe('catalogue fix format: exports that exist', () => {
