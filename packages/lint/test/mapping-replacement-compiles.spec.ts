@@ -48,7 +48,7 @@ const codesOf = (replacement: string): readonly string[] =>
   snippetsIn([row(replacement)]).map(({ code }) => code);
 
 describe('the code in the mapping replacements', () => {
-  it('[MRC-01] each replacement that calls only what the packages ship compiles', () => {
+  it('[RTC-01] each replacement that calls only what the packages ship compiles', () => {
     const planned = [...plannedValues(), ...missingMemoMembers()];
     const callsPlanned = new RegExp(String.raw`\b(?:${['never', ...planned].join('|')})\(`, 'u');
     const snippets = snippetsIn(MAPPING).filter(({ code }) => !callsPlanned.test(code));
@@ -57,7 +57,7 @@ describe('the code in the mapping replacements', () => {
     expect(problemsIn(snippets)).toStrictEqual([]);
   });
 
-  it('[MRC-02] a call in plain words, a code span and a placeholder for an op give code', () => {
+  it('[RTC-02] a call in plain words, a code span and a placeholder for an op give code', () => {
     expect(codesOf('settle(op), then causeOf(outcome) when it is not ok')).toStrictEqual([
       'settle(sub)',
       'causeOf(outcome)',
@@ -71,7 +71,7 @@ describe('the code in the mapping replacements', () => {
     ]);
   });
 
-  it('[MRC-03] an op with no name, a settle with no use and an extra argument are problems with their row (invalid)', () => {
+  it('[RTC-03] an op with no name, a settle with no use and an extra argument are problems with their row (invalid)', () => {
     const wrong = [
       'op()(async () => value)',
       '`const o = await settle(sub); return o.kind`',
@@ -84,7 +84,7 @@ describe('the code in the mapping replacements', () => {
     ]);
   });
 
-  it('[MRC-04] prose, a call that stays open and a sketch with dots give no broken code (exceptional)', () => {
+  it('[RTC-04] prose, a call that stays open and a sketch with dots give no broken code (exceptional)', () => {
     expect(codesOf('')).toStrictEqual([]);
     expect(codesOf('a plain value, and a reuse(x) of it')).toStrictEqual([]);
     expect(codesOf('any([...]): the first success wins')).toStrictEqual([]);

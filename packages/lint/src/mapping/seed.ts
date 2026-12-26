@@ -110,7 +110,7 @@ function schemaSeedEntries(): readonly MappingEntry[] {
       source: 'G2',
     }),
     build('SchemaIssue', 'makeFormatterStandardSchemaV1', {
-      replacement: 'error.issues, or formatIssues(error.issues, { includeInput: true })',
+      replacement: 'error.issues, or formatIssues(error.issues)',
       target: '@better-effect/schema',
       introduces: [],
       fix: 'auto',

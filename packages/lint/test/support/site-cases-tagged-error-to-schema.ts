@@ -54,7 +54,7 @@ export const TAGGED_ERROR_TO_SCHEMA_CASES: readonly SiteCase[] = [
   {
     rule: 'migrate-time',
     messageId: 'autoClockMover',
-    code: "import { Clock, Duration, Effect, Layer, TestClock } from 'effect';\nconst clock = fakeClock({ now: NOW_MS });\nconst t = op()(async ({ use }) => {\n  await use(TestClock.adjust(1000));\n  await use(TestClock.adjust('2 seconds'));\n  await use(TestClock.setTime(NOW_MS));\n});",
+    code: "import { Clock, Duration, Effect, Layer, TestClock } from 'effect';\nconst clock = fakeClock({ now: NOW_MS });\nconst t = op('t')(async ({ use }) => {\n  await use(TestClock.adjust(1000));\n  await use(TestClock.adjust('2 seconds'));\n  await use(TestClock.setTime(NOW_MS));\n});",
   },
   {
     rule: 'migrate-time',
