@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import {
   access,
   lstat,
@@ -171,10 +172,21 @@ export const execOp = (
   })(
     async () =>
       new Promise<ExecResult>((resolve) => {
-        execFile(command, [...args], { cwd, ...options }, (error, stdout, stderr) => {
-          const failure = typeof error?.code === 'number' ? error.code : 1;
-          const code = error === null ? 0 : failure;
-          resolve({ code, stdout, stderr });
-        });
+        const child: ChildProcess = execFile(
+          command,
+          [...args],
+          { cwd, ...options },
+          (error, stdout, stderr) => {
+            const failure = typeof error?.code === 'number' ? error.code : 1;
+            const code = error === null ? 0 : failure;
+            const settle = (): void => {
+              resolve({ code, stdout, stderr });
+            };
+            const running =
+              child.pid !== undefined && child.exitCode === null && child.signalCode === null;
+            if (running && options?.signal?.aborted === true) child.once('exit', settle);
+            else settle();
+          },
+        );
       }),
   );

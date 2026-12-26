@@ -1,7 +1,13 @@
 import { execPath } from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { NODE_ARGS, SHORT_SHA_LENGTH, git, linesOf, runProcess } from './pr-frozen.ts';
-import type { ProcessResult, Repo, Variables } from './pr-frozen.ts';
+import {
+  NODE_ARGS,
+  SHORT_SHA_LENGTH,
+  git,
+  linesOf,
+  runProcess,
+} from '@better-effect/tools-test-support/pr-frozen';
+import type { ProcessResult, Repo, Variables } from '@better-effect/tools-test-support/pr-frozen';
 
 export const RED_SCOPE_SCRIPT = fileURLToPath(new URL('../../check-red-scope.ts', import.meta.url));
 

@@ -18,7 +18,7 @@ function messageOf(patch: Readonly<Record<string, unknown>>): string {
   return found.kind === 'failure' ? found.error.message : 'ok';
 }
 
-describe('config key planBase: unit tests generated from this BDD description: Given the text of the config file with or without the key planBase, When the start decodes the config, Then an absent key gets the plan-base tool of the main clone, the file of the repository holds the same command, and an empty list or a list with a wrong word is refused and named', () => {
+describe('config key planBase: unit tests generated from this BDD description: Given the text of the config file with or without the key planBase, When the start decodes the config, Then an absent key gets the plan-base tool of the main clone, the file of the repository holds the same command with the measures on, and an empty list or a list with a wrong word is refused and named', () => {
   it('[AD-CLI-99] a config with no planBase gets the plan-base tool of the main clone with its guide and the main clone as cwd (valid)', () => {
     const found = decodeConfig(withoutPlanBase());
     expect(found.kind).toBe('ok');
@@ -36,12 +36,21 @@ describe('config key planBase: unit tests generated from this BDD description: G
     ]);
   });
 
-  it('[AD-CLI-100] the repository config holds the default plan-base command (valid)', () => {
+  it('[AD-CLI-100] the repository config holds the default plan-base command with the measures on (valid)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind).toBe('ok');
     if (found.kind !== 'ok') return;
-    expect(found.value.planBase).toStrictEqual(DEFAULT_PLAN_BASE);
+    expect(found.value.planBase).toStrictEqual([
+      ...DEFAULT_PLAN_BASE.slice(0, -1),
+      '--measures',
+      'note',
+      '--decisions',
+      'docs/architecture/arc42/D1.md',
+      '--workspace',
+      'nx.json',
+      '--file',
+    ]);
   });
 
   it('[AD-CLI-101] a planBase that is empty, not a list or holds a number is refused and named (invalid)', () => {

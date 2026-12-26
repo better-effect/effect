@@ -18,6 +18,7 @@
 <do>
 
 - Add only the missing types and stubs, in the files that the plan lists, in the forms of the backbone. They go into the test commit.
+- Run no generator. Your `change` makes the director write the API reports, the doc pages and `.oxlintrc.json`. For another generated file, send a `run-tests` request whose `patch` holds your edits and a throwaway spec that prints the output, and copy that text into the file.
 - When the plan does not list the file, or the gate `red-scope` refuses it: add no `push`, and report a plan gap.
 
 </do>

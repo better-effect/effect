@@ -3,7 +3,7 @@ import { copyFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { cleanRoots, makeTree } from './support/no-stubs-fixtures.ts';
+import { cleanRoots, makeTree } from '@better-effect/tools-test-support/no-stubs-fixtures';
 
 const CHECK = fileURLToPath(new URL('../check-no-stubs.ts', import.meta.url));
 const HEADLINE =

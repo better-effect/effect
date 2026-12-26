@@ -115,7 +115,7 @@ The rows of merge are in the order of the route. A new head wins over every othe
 - `merge-retry`: merge to merge.
   - From: merge.
   - Entry: `in-merge-after-an-ejection` "the cause is outside the PR".
-  - Guards: the queue state is "ejected", as `ai-sdlc/common-knowledge/review/queue-state.md` says. The cause is outside the PR. It is the first ejection of this head. The queue is empty.
+  - Guards: the queue state is "ejected", as `ai-sdlc/common-knowledge/review/queue-state.md` says. The cause is outside the PR. It is the first ejection of this head.
   - Event: <fact>tracker.markers:queue-retry</fact>, with the reason.
   - To: merge.
   - After: the PR is in the queue for the approved head.
