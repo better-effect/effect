@@ -119,6 +119,16 @@ const invalid: InvalidCase[] = [
     ),
     errors: [made(2, 10), listener(3, 12)],
   },
+  {
+    name: '[KB-33] typeof still evaluates a Promise constructor @DL-191',
+    filename: SAMPLE_FILE,
+    code: source(
+      'typeof Promise;',
+      'typeof new Promise<void>(() => {});',
+      'typeof new globalThis.Promise<void>(() => {});',
+    ),
+    errors: [made(2, 8), made(3, 8)],
+  },
 ];
 
 runRuleCases(
