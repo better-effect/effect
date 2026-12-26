@@ -79,12 +79,14 @@ export const DEP_SECTIONS: readonly string[] = Object.freeze([
   'optionalDependencies',
 ]);
 
-const PNPM_V5_NAME = Object.freeze(/^\/(?:@[^/@]+\/)?[^/@]+(?=\/.)/);
+const PNPM_V5_NAME = Object.freeze(/^\/(?:@[^/@]+\/)?[^/@]+(?=\/)/);
+const PNPM_V5_VERSION = Object.freeze(/^[^/_(]/);
 
 export function pnpmId(key: string): string {
   const name = PNPM_V5_NAME.exec(key)?.[0];
-  if (name !== undefined) return `${name.slice(1)}@${key.slice(name.length + 1)}`;
-  return key.startsWith('/') ? key.slice(1) : key;
+  if (name === undefined) return key.startsWith('/') ? key.slice(1) : key;
+  const version = key.slice(name.length + 1);
+  return PNPM_V5_VERSION.test(version) ? `${name.slice(1)}@${version}` : name.slice(1);
 }
 
 const PNPM_NODE_VERSION = Object.freeze(/^(?:\d+\.\d+\.\d+[^_(]*|[^(]*)/);
