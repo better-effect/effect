@@ -27,7 +27,7 @@ function minutesOf(patch: Record<string, unknown>): number | undefined {
 
 const PROBLEM = 'the config file has no valid decide.excludedModels';
 
-describe('config key decide: unit tests generated from this BDD description: Given the text of a config file with or without the key decide, When the start decodes the config, Then a missing key or a missing excludedModels gives an empty list, an array of non-empty model ids (no cap on the count) with the characters letters, digits, dot, underscore, colon and dash is kept, any other value names decide.excludedModels, a section that is no object names decide, and the file of the repository names the family haiku (AD-CDX-01 to AD-CDX-07), and the key questionsToQuorum is a boolean that is false when it is missing, is kept when it is valid, names decide.questionsToQuorum when it is not a boolean, and is true in the file of the repository (AD-CDX-08 to AD-CDX-10), and checkAsker is read the same way (AD-CDX-13), and the key quorum is vendors or top-models, is absent when the file has none, and names decide.quorum for each other value (AD-CDX-14, AD-CDX-15)', () => {
+describe('config key decide: unit tests generated from this BDD description: Given the text of a config file with or without the key decide, When the start decodes the config, Then a missing key or a missing excludedModels gives an empty list, an array of non-empty model ids (no cap on the count) with the characters letters, digits, dot, underscore, colon and dash is kept, any other value names decide.excludedModels, a section that is no object names decide, and the file of the repository names the family haiku (AD-CDX-01 to AD-CDX-07), and the key questionsToQuorum is a boolean that is false when it is missing, is kept when it is valid, names decide.questionsToQuorum when it is not a boolean, and is true in the file of the repository (AD-CDX-08 to AD-CDX-10), and checkAsker is read the same way (AD-CDX-13), and so are checkQuestions and numberQuestions (AD-CDX-16), and the key quorum is vendors or top-models, is absent when the file has none, and names decide.quorum for each other value (AD-CDX-14, AD-CDX-15)', () => {
   it('[AD-CDX-01] a config with no decide key, or a decide section with no excludedModels, gives an empty list (valid)', () => {
     const text = JSON.stringify(
       Object.fromEntries(Object.entries(sampleConfig()).filter(([key]) => key !== 'decide')),
@@ -89,6 +89,8 @@ describe('config key decide: unit tests generated from this BDD description: Giv
       unstaffedMinutes: 30,
       quorum: 'top-models',
       checkAsker: true,
+      checkQuestions: true,
+      numberQuestions: true,
     });
   });
 
@@ -162,6 +164,23 @@ describe('config key decide: unit tests generated from this BDD description: Giv
       expect(messageOf({ decide: { checkAsker: value } })).toBe(
         'the config file has no valid decide.checkAsker',
       );
+    }
+  });
+
+  it('[AD-CDX-16] checkQuestions and numberQuestions are off with no value, are kept as written, and are refused by name when they are no boolean (valid, invalid)', () => {
+    for (const key of ['checkQuestions', 'numberQuestions'] as const) {
+      const flagIn = (decide: Record<string, unknown>): unknown => {
+        const found = decodeConfig(JSON.stringify({ ...sampleConfig(), decide }));
+        return found.kind === 'ok' ? found.value.decide[key] : undefined;
+      };
+      expect(flagIn({})).toBeUndefined();
+      expect(flagIn({ [key]: false })).toBeUndefined();
+      expect(flagIn({ [key]: true })).toBe(true);
+      for (const value of ['yes', 1, null]) {
+        expect(messageOf({ decide: { [key]: value } })).toBe(
+          `the config file has no valid decide.${key}`,
+        );
+      }
     }
   });
 });

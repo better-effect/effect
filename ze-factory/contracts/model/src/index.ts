@@ -8,8 +8,8 @@ export {
   localGatesProblem,
 } from './local-gates.ts';
 export type { LocalGatesConfig, LocalGateStage } from './local-gates.ts';
-export { generatorRunsForTasks, generatorRunsOf } from './generators.ts';
-export type { GeneratorConfig, GeneratorRun } from './generators.ts';
+export { generatorRunsForTasks, generatorRunsOf, outputPathsOf } from './generators.ts';
+export type { GeneratorConfig, GeneratorOutput, GeneratorRun } from './generators.ts';
 export type {
   Blocker,
   Board,
@@ -99,6 +99,7 @@ export type {
   HeavyQueueConfig,
   ShortByCoresConfig,
   PermissionPromptsConfig,
+  RedCaseJudgeConfig,
   RetentionConfig,
   RunnerTuning,
   SessionTimes,
@@ -177,6 +178,8 @@ export { DEFAULT_EARLY_GATES } from './early-gates-config.ts';
 export type { EarlyGatesConfig } from './early-gates-config.ts';
 export { gateLanesProblem } from './gate-lanes-config.ts';
 export type { GateLanesConfig } from './gate-lanes-config.ts';
+export { DEFAULT_CODE_REVIEW } from './code-review-config.ts';
+export type { CodeReviewConfig } from './code-review-config.ts';
 export { DEFAULT_GATE_JUDGE } from './gate-judge-config.ts';
 export { DEFAULT_LINT_PARTS } from './lint-parts-config.ts';
 export type { LintPartsConfig } from './lint-parts-config.ts';
@@ -197,6 +200,7 @@ export { DEFAULT_GATE_REUSE, GATE_REUSE_KEYS, GATE_REUSE_UNITS } from './gate-re
 export type { GateReuseConfig, GateReuseKey } from './gate-reuse-config.ts';
 export {
   CI_EXECUTOR_GATES,
+  CI_JUDGED_GATES,
   DEFAULT_GATE_EXECUTOR,
   GATE_EXECUTOR_KINDS,
   GATE_READ_PRIORITIES,

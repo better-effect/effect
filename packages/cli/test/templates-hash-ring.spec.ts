@@ -17,6 +17,8 @@ const IMPORT =
   "import { hashRing } from './migrated/hash-ring.ts';\nexport const makeRing = hashRing;\n";
 const KEYS = Array.from({ length: 1_000 }, (_, index) => `key-${String(index)}`);
 const MANY_KEYS = Array.from({ length: 10_000 }, (_, index) => `key-${String(index)}`);
+const COLLIDING_MEMBERS = ['node-danxbu', 'node-vmzejl'];
+const TIE_BREAK = '    compareText(left.member, right.member) ||\n';
 
 afterAll(cleanupProjects);
 
@@ -236,5 +238,57 @@ const result = { stable: JSON.stringify(first) === JSON.stringify(keys.map((key)
     );
     expect(result.status).toBe(0);
     expect(result.stdout).toBe('{"stable":true,"emptyMember":true,"found":true}');
+  });
+
+  it('[HR-11] [regression] a member added without a weight takes the exported DEFAULT_WEIGHT of 1', async () => {
+    const { dir, generated } = await writeRing();
+    expect(generated).toEqual([{ module: HASH_RING_ID, path: HASH_RING_ID, status: 'written' }]);
+    const shipped = await readFileText(dir, HASH_RING_ID);
+    const heavier = shipped.replace('DEFAULT_WEIGHT = 1;', 'DEFAULT_WEIGHT = 3;');
+    expect(heavier).not.toBe(shipped);
+    await writeTree(dir, { 'src/migrated/heavier-ring.ts': heavier });
+    const result = await probe(
+      dir,
+      `import { DEFAULT_WEIGHT } from './${HASH_RING_ID}';
+import { hashRing as heavierRing } from './src/migrated/heavier-ring.ts';
+const keys = ${JSON.stringify(KEYS)};
+const owners = (makeRing, ...weight) => {
+  const ring = makeRing();
+  ring.add('alpha', ...weight);
+  ring.add('beta', 1);
+  return JSON.stringify(keys.map((key) => ring.get(key)));
+};
+const result = { value: DEFAULT_WEIGHT, omittedIsOne: owners(hashRing) === owners(hashRing, 1), omittedIsThree: owners(hashRing) === owners(hashRing, 3), followsConstant: owners(heavierRing) === owners(hashRing, 3) };`,
+    );
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe(
+      '{"value":1,"omittedIsOne":true,"omittedIsThree":false,"followsConstant":true}',
+    );
+  });
+
+  it('[HR-12] [regression] members whose points collide give the first member name in either add order', async () => {
+    const { dir, generated } = await writeRing();
+    expect(generated).toEqual([{ module: HASH_RING_ID, path: HASH_RING_ID, status: 'written' }]);
+    const shipped = await readFileText(dir, HASH_RING_ID);
+    const untied = shipped.replace(TIE_BREAK, '');
+    expect(untied).not.toBe(shipped);
+    await writeTree(dir, { 'src/migrated/untied-ring.ts': untied });
+    const result = await probe(
+      dir,
+      `import { hashRing as untiedRing } from './src/migrated/untied-ring.ts';
+const keys = ${JSON.stringify(KEYS)};
+const members = ${JSON.stringify(COLLIDING_MEMBERS)};
+const owners = (makeRing, order) => {
+  const ring = makeRing();
+  for (const member of order) ring.add(member);
+  return [...new Set(keys.map((key) => ring.get(key)))];
+};
+const inBothOrders = (makeRing) => [owners(makeRing, members), owners(makeRing, members.toReversed())];
+const result = { shipped: inBothOrders(hashRing), withoutTieBreak: inBothOrders(untiedRing) };`,
+    );
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe(
+      '{"shipped":[["node-danxbu"],["node-danxbu"]],"withoutTieBreak":[["node-danxbu"],["node-vmzejl"]]}',
+    );
   });
 });

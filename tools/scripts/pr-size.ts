@@ -3,6 +3,8 @@ import { realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { argv } from 'node:process';
+import { ENV_BASE, QUEUE_REMOTE, prIdentity } from '@better-effect/tools-changed-files/pr-identity';
+import type { PrIdentity } from '@better-effect/tools-changed-files/pr-identity';
 import {
   countAddedLines,
   countSpecLines,
@@ -34,19 +36,13 @@ export type { FormatterClaim, PrSizeEnvironment } from './pr-size-claims.ts';
 export const PR_SIZE_WARN_LINES = 1000;
 export const PR_SIZE_MAX_LINES = 2000;
 export const DEFAULT_BASE_REF = 'origin/main';
-export const ENV_BASE = 'PR_SIZE_BASE';
-export const ENV_PR = 'PR_NUMBER';
-export const ENV_QUEUE_REF = 'PR_SIZE_QUEUE_REF';
 export const ENV_REPOSITORY = 'GITHUB_REPOSITORY';
 export const ENV_LABELS = 'PR_SIZE_LABELS';
 export const EXEMPT_LABEL = 'epic-merge';
-export const QUEUE_REMOTE = 'origin';
 const EXIT_PASS = 0;
 const EXIT_VIOLATION = 1;
 const EXIT_ERROR = 2;
 const PR_HEAD_REF = 'refs/pr-size/head';
-const QUEUE_REF = /^refs\/heads\/gh-readonly-queue\/\S+\/pr-([1-9][0-9]*)-[0-9a-f]{40,64}$/u;
-const PR_NUMBER = /^[1-9][0-9]*$/u;
 const WARNING_MARK = 'is above 1000;';
 const FAILURE_MARK = 'is above the limit of';
 const REFUSAL_MARK = 'Formatter-only claim does not hold';
@@ -55,12 +51,6 @@ const EXEMPT_MARK = 'lifts the limit of';
 export interface Reconciliation {
   readonly total: number;
   readonly applied: number;
-}
-
-export interface PrIdentity {
-  readonly pr: number | undefined;
-  readonly queue: boolean;
-  readonly note: string | undefined;
 }
 
 export interface VerdictInput {
@@ -82,26 +72,6 @@ export const reconcile = (
   );
   const credited = applied.reduce((running, part) => running + part, 0);
   return { total: sum(raw) - credited, applied: credited };
-};
-
-const none = (queue: boolean, note: string): PrIdentity => ({ pr: undefined, queue, note });
-
-export const prIdentity = (env: PrSizeEnvironment): PrIdentity => {
-  const number = env[ENV_PR] ?? '';
-  const queueRef = env[ENV_QUEUE_REF] ?? '';
-  if (queueRef !== '' && number !== '') {
-    return none(true, `both ${ENV_PR} and ${ENV_QUEUE_REF} are set`);
-  }
-  if (queueRef !== '') {
-    const queued = QUEUE_REF.exec(queueRef)?.[1];
-    return queued === undefined
-      ? none(true, `${ENV_QUEUE_REF} is not a merge queue ref`)
-      : { pr: Number(queued), queue: true, note: undefined };
-  }
-  if (number === '') return none(false, `neither ${ENV_PR} nor ${ENV_QUEUE_REF} is set`);
-  return PR_NUMBER.test(number)
-    ? { pr: Number(number), queue: false, note: undefined }
-    : none(false, `${ENV_PR} is not a pull request number`);
 };
 
 export const evaluate = ({ added }: VerdictInput): Verdict => {
