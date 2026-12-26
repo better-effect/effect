@@ -240,6 +240,24 @@
         "--package",
         "$1"
       ]
+    },
+    {
+      "when": "^(?:docs/conversion/|packages/lint/src/mapping)",
+      "writes": "docs/migration/exports/",
+      "command": ["pnpm", "nx", "run", "tools:export-migration"]
+    },
+    {
+      "when": "^(?:packages/lint/src/|docs/architecture/arc42/effect-deviations\\.md$)",
+      "writes": [
+        "docs/migration/effect-to-better-effect.md",
+        "docs/agent-guide/llms-migration.txt"
+      ],
+      "command": ["pnpm", "nx", "run", "tools:migration-guide"]
+    },
+    {
+      "when": "^(?:packages/lint/src|tools/config/lint|packages/tools/lint-config/src)/",
+      "writes": "docs/rules/lint-rules.md",
+      "command": ["pnpm", "nx", "run", "tools:rules-page"]
     }
   ],
   "commitAllow": [
@@ -312,7 +330,8 @@
     "queueWaitMinutes": 5,
     "findPull": true,
     "warmWidth": 25,
-    "stopOnLimit": true
+    "stopOnLimit": true,
+    "listSlots": true
   },
   "claims": { "refsBy": "git", "createBy": "api" },
   "github": {
