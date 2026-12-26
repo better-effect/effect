@@ -61,7 +61,8 @@
     "parallel": 4,
     "trees": 3,
     "everySeconds": 15,
-    "maxAgeMinutes": 20
+    "maxAgeMinutes": 20,
+    "keepForRun": true
   },
   "roomPool": {
     "size": "auto",
@@ -73,10 +74,12 @@
     "loadPerCore": 2,
     "minFreeMemoryPercent": 10,
     "mendFirst": true,
-    "clone": true
+    "clone": true,
+    "cloneOnAsk": true
   },
   "leanPnpm": true,
   "dropEmptyHooks": true,
+  "skipMatchedInstall": true,
   "prepareAhead": {
     "count": 0,
     "states": ["red", "green"],
@@ -142,6 +145,7 @@
       "eventEverySeconds": 60
     },
     "backgroundAgeSeconds": 600,
+    "prepareStepsApart": true,
     "staggerSeconds": 15,
     "followWindowSeconds": 0
   },
@@ -324,7 +328,8 @@
     "lazyRoomHarnesses": ["claude", "grok"],
     "prepareSteps": { "code-review": [], "red-review": ["install", "build-lint"] },
     "parallelRuns": true,
-    "requestSteps": ["install", "build-lint"]
+    "requestSteps": ["install", "build-lint"],
+    "keepUntouchedBuild": true
   },
   "warmStart": { "enabled": true, "harnesses": ["claude", "grok"], "reviewTrees": true },
   "profiles": { "harnesses": [] },

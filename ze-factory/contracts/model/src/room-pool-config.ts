@@ -11,6 +11,7 @@ export interface RoomPoolConfig {
   readonly minFreeMemoryPercent?: number;
   readonly mendFirst?: boolean;
   readonly clone?: boolean;
+  readonly cloneOnAsk?: boolean;
 }
 
 export interface RoomPoolSetting extends Omit<RoomPoolConfig, 'size'> {

@@ -1,6 +1,6 @@
 import { fakeClock, op, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { HOOK_FILE, MODULES_FILE, slotRoomPathOf } from '@better-effect/zf-worktrees';
+import { GRAPH_FILE, HOOK_FILE, MODULES_FILE, slotRoomPathOf } from '@better-effect/zf-worktrees';
 import { GitError, serialLock } from '@better-effect/zf-model';
 import type { OrderSpeedConfig } from '@better-effect/zf-model';
 import {
@@ -299,7 +299,7 @@ describe('patched target: unit tests generated from this BDD description: Given 
   });
 });
 
-describe('the prepare of a request tree: unit tests generated from this BDD description: Given a plan order and a config that names requestSteps and parallelRuns, When the model asks for runs, Then a tree is installed once and a patched target costs only a new build, a patch of a manifest costs the install again, a later request that reads the website adds only the sync, runs on different trees go at the same time and runs on one tree one after the other, and with no key every step runs again (PTG-20 to PTG-26)', () => {
+describe('the prepare of a request tree: unit tests generated from this BDD description: Given a plan order and a config that names requestSteps and parallelRuns, When the model asks for runs, Then a tree is installed once and a patched target costs only a new build, a patch of a manifest costs the install again, a later request that reads the website adds only the sync, runs on different trees go at the same time and runs on one tree one after the other, and with no key every step runs again (PTG-20 to PTG-26), and with keepUntouchedBuild a patched target keeps the build when the patch changes no input of it (PTG-27 to PTG-29)', () => {
   const SPEED: OrderSpeedConfig = {
     nextQuestionCacheMs: 0,
     upfrontScratch: true,
@@ -374,5 +374,56 @@ describe('the prepare of a request tree: unit tests generated from this BDD desc
     expect(out.kind).toBe('follow-up');
     expect(runs(b)).toStrictEqual([]);
     expect(text(b, LOG)).toContain('refused:');
+  });
+
+  const graphOf = (): string => {
+    const node = (root: string): unknown => ({ data: { root } });
+    return JSON.stringify({
+      nodes: {
+        lint: node('packages/lint'),
+        core: node('packages/core'),
+        kernel: node('packages/kernel'),
+        cli: node('packages/cli'),
+      },
+      dependencies: { core: [{ target: 'kernel' }], cli: [{ target: 'core' }] },
+    });
+  };
+  const patchOf = (file: string): InputRequest => ({
+    ...TARGET,
+    base: 'origin/main',
+    patch: `diff --git a/${file} b/${file}\n`,
+  });
+  async function thrice(
+    file: string,
+    given: { readonly keep?: boolean; readonly graph?: boolean; readonly built?: string } = {},
+  ): Promise<readonly string[]> {
+    const b = bed({ speed: { ...SPEED, keepUntouchedBuild: given.keep ?? true } });
+    const builtFiles = given.built === undefined ? [] : [given.built];
+    const own = { ...b, context: { ...b.context, builtFiles } };
+    await answer(own, [patchOf(file)]);
+    const [tree = ''] = runs(own);
+    if (given.graph !== false) own.files.texts.set(`${tree}/${GRAPH_FILE}`, graphOf());
+    await answer(own, [patchOf(file)], 1);
+    await answer(own, [patchOf(file)], 2);
+    return steps(own);
+  }
+  const REBUILT = [INSTALL, BUILD, RUN, BUILD, RUN, BUILD, RUN];
+
+  it('[PTG-27] with keepUntouchedBuild a patch that no build of lint or core reads keeps the build as soon as the tree has its project graph (valid)', async () => {
+    const kept = [INSTALL, BUILD, RUN, BUILD, RUN, RUN];
+    expect(await thrice('packages/cli/src/a.ts')).toStrictEqual(kept);
+    expect(await thrice('packages/core/test/a.spec.ts')).toStrictEqual(kept);
+  });
+
+  it('[PTG-28] a patch of a project that lint or core reads, a patch of a file of no project and a run without the key build again (invalid)', async () => {
+    expect(await thrice('packages/kernel/src/a.ts')).toStrictEqual(REBUILT);
+    expect(await thrice('tsconfig.base.json')).toStrictEqual(REBUILT);
+    expect(await thrice('packages/cli/src/a.ts', { keep: false })).toStrictEqual(REBUILT);
+  });
+
+  it('[PTG-29] with no project graph or with a missing built file the build runs again (exceptional)', async () => {
+    const file = 'packages/cli/src/a.ts';
+    expect(await thrice(file, { graph: false })).toStrictEqual(REBUILT);
+    expect(await thrice(file, { built: 'packages/lint/dist/a.js' })).toStrictEqual(REBUILT);
   });
 });

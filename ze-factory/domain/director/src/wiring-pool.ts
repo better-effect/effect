@@ -1,4 +1,5 @@
 import { queuedExec } from '@better-effect/zf-heavy-queue';
+import type { QueuedOwner } from '@better-effect/zf-heavy-queue';
 import { runFilesOf } from '@better-effect/zf-state';
 import { POOL_SLOT } from '@better-effect/zf-worktrees';
 import type { TakeRoom } from '@better-effect/zf-worktrees';
@@ -56,7 +57,38 @@ export function roomPoolStepOf(c: WiringContext): Pick<Steps, 'roomPool'> {
   return { roomPool: (input) => poolPass(ports, c.memory.pool, input.now) };
 }
 
-export function takeRoomOf(c: WiringContext): { readonly takeRoom?: TakeRoom } {
-  if (roomPoolOf(c.plan).size <= 0) return {};
-  return { takeRoom: takeRoomFor(takePortsOf(c), c.memory.pool) };
+export interface RoomAsker {
+  readonly slot: string;
+  readonly issue: number;
+  readonly follows: boolean;
+  readonly noteWait?: NonNullable<QueuedOwner['noteWait']>;
+}
+
+function askPortsOf(c: WiringContext, asker: RoomAsker): PoolPorts {
+  const { slot, issue, follows, noteWait } = asker;
+  return {
+    ...poolPortsOf(c),
+    execFor: (entry) => {
+      const queued = queuedExec(
+        c.heavy,
+        {
+          kind: 'prepare',
+          slot,
+          issue,
+          cancelled: () => entry.flag.aborted,
+          beside: true,
+          ...(noteWait === undefined ? {} : { noteWait }),
+        },
+        c.deps.exec,
+      );
+      return (input) => queued(follows ? { ...input, follows } : input);
+    },
+  };
+}
+
+export function takeRoomOf(c: WiringContext, asker?: RoomAsker): { readonly takeRoom?: TakeRoom } {
+  const { size, cloneOnAsk } = roomPoolOf(c.plan);
+  if (size <= 0) return {};
+  const makes = cloneOnAsk === true && asker !== undefined ? askPortsOf(c, asker) : undefined;
+  return { takeRoom: takeRoomFor(takePortsOf(c), c.memory.pool, makes) };
 }

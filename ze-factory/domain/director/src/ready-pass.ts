@@ -11,6 +11,7 @@ import type { FillAsk, Filled, OrderKit } from '@better-effect/zf-work-order';
 import { MAIN_REF } from '@better-effect/zf-worktrees';
 import { say } from './ahead-pass.ts';
 import { askBoard } from './board-read.ts';
+import { orderSealed } from './order-seal.ts';
 import { levelOf } from './ready-state.ts';
 import type { ReadyEntry, ReadyMemory, ReadyReport } from './ready-state.ts';
 
@@ -61,10 +62,23 @@ function runsIssue(ports: ReadyPorts, issue: number): boolean {
   return ports.candidates.state.get().slots.some((slot) => slot.run?.issue === issue);
 }
 
+function waitsForRun(ports: ReadyPorts, entry: ReadyEntry): boolean {
+  if (ports.config.keepForRun !== true) return false;
+  return ports.candidates.state
+    .get()
+    .slots.some(
+      ({ run }) => run?.issue === entry.issue && run.state === entry.state && !orderSealed(run),
+    );
+}
+
+function openEntries(ports: ReadyPorts, memory: ReadyMemory): number {
+  return [...memory.entries.values()].filter((entry) => !waitsForRun(ports, entry)).length;
+}
+
 function sweep(ports: ReadyPorts, memory: ReadyMemory): number {
   let dropped = 0;
   for (const entry of memory.entries.values()) {
-    if (!runsIssue(ports, entry.issue)) continue;
+    if (!runsIssue(ports, entry.issue) || waitsForRun(ports, entry)) continue;
     drop(ports, memory, entry, 'a slot runs the item');
     dropped += 1;
   }
@@ -85,7 +99,7 @@ function noteHeld(ports: ReadyPorts, memory: ReadyMemory, why: string | undefine
 
 function boardDue(ports: ReadyPorts, memory: ReadyMemory, now: number): boolean {
   const age = memory.boardAt === undefined ? Infinity : now - memory.boardAt;
-  if (memory.entries.size >= ports.config.size) return age >= READY_BOARD_EVERY_MS;
+  if (openEntries(ports, memory) >= ports.config.size) return age >= READY_BOARD_EVERY_MS;
   return !memory.dry || age >= READY_DRY_EVERY_MS;
 }
 
@@ -129,6 +143,7 @@ function follow(ports: ReadyPorts, memory: ReadyMemory, lines: readonly AheadLin
   for (const entry of memory.entries.values()) {
     const line = lines.find((each) => each.number === entry.issue && each.state === entry.state);
     if (line === undefined) {
+      if (waitsForRun(ports, entry)) continue;
       drop(ports, memory, entry, 'left the list');
       dropped += 1;
     } else if (line.pull?.headSha !== entry.pull?.headSha) {
@@ -154,7 +169,7 @@ function newEntries(
   const made: ReadyEntry[] = [];
   for (const line of lines) {
     const state = stateOf(line.state);
-    if (memory.entries.size >= ports.config.size) break;
+    if (openEntries(ports, memory) >= ports.config.size) break;
     if (state === undefined || memory.entries.has(line.number)) continue;
     if (runsIssue(ports, line.number)) continue;
     const entry: ReadyEntry = {
@@ -172,7 +187,7 @@ function newEntries(
     memory.entries.set(line.number, entry);
     made.push(entry);
   }
-  memory.dry = memory.entries.size < ports.config.size;
+  memory.dry = openEntries(ports, memory) < ports.config.size;
   return made;
 }
 

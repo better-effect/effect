@@ -1,8 +1,16 @@
+import { recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attemptGit } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
-import { isManifest, shaBaseOf } from '@better-effect/zf-worktrees';
+import {
+  GRAPH_FILE,
+  builtThere,
+  isManifest,
+  poolInputsOf,
+  readySteps,
+  shaBaseOf,
+} from '@better-effect/zf-worktrees';
 import type { ScratchBase } from '@better-effect/zf-worktrees';
 import { MEASURE_BASE } from './measure-kit.ts';
 import { ALL_STEPS, BUILD_STEP } from './prepare-steps.ts';
@@ -35,27 +43,53 @@ function relisted(
   });
 }
 
-export function stepsKeptAfter(patch: string): readonly string[] {
-  const files = [...patch.matchAll(/^diff --git a\/(.+) b\/(.+)$/gmu)].flatMap(
+function filesOf(patch: string): readonly string[] {
+  return [...patch.matchAll(/^diff --git a\/(.+) b\/(.+)$/gmu)].flatMap(
     ([, from = '', to = '']) => [from, to],
   );
+}
+
+export function stepsKeptAfter(patch: string, buildStands = false): readonly string[] {
+  const files = filesOf(patch);
   if (files.length === 0 || files.some(isManifest)) return [];
-  return ALL_STEPS.filter((key) => key !== BUILD_STEP);
+  return ALL_STEPS.filter((key) => buildStands || key !== BUILD_STEP);
+}
+
+export type PatchedPlace = ScratchListing &
+  Partial<Pick<ScratchContext, 'builtFiles' | 'orderSpeed'>>;
+
+function buildStandsAfter(context: PatchedPlace, path: string, patch: string): Op<boolean> {
+  const { files, builtFiles = [], orderSpeed } = context;
+  return op('patched-build-stands')(async (ctx) => {
+    if (orderSpeed?.keepUntouchedBuild !== true) return false;
+    const graph = await ctx.use(
+      recover(files.readText(`${path}/${GRAPH_FILE}`), { StateError: (): undefined => undefined }),
+    );
+    if (!readySteps(poolInputsOf(graph), filesOf(patch)).includes(BUILD_STEP)) return false;
+    return ctx.use(builtThere(files, path, builtFiles));
+  });
 }
 
 export function forgetPatchedBuild(
-  context: ScratchListing,
+  context: PatchedPlace,
   runDir: string,
   path: string,
   patch?: string,
 ): Op<void, StateError> {
-  const kept = patch === undefined ? {} : { steps: stepsKeptAfter(patch) };
-  return relisted(context, { runDir, path }, (used) => ({
-    prepared: false,
-    ...(kept.steps === undefined
-      ? {}
-      : { steps: kept.steps.filter((key) => (used.steps ?? ALL_STEPS).includes(key)) }),
-  }));
+  return op<{ errors: StateError }>('forget-patched-build')(async (ctx) => {
+    const kept =
+      patch === undefined
+        ? undefined
+        : stepsKeptAfter(patch, await ctx.use(buildStandsAfter(context, path, patch)));
+    await ctx.use(
+      relisted(context, { runDir, path }, (used) => ({
+        prepared: false,
+        ...(kept === undefined
+          ? {}
+          : { steps: kept.filter((key) => (used.steps ?? ALL_STEPS).includes(key)) }),
+      })),
+    );
+  });
 }
 
 export function giveUpScratch(

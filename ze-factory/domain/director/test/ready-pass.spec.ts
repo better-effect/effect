@@ -310,4 +310,39 @@ describe('ready pass: unit tests generated from this BDD description: Given a re
       },
     ]);
   });
+
+  it('[RDP-17] with keepForRun an item whose run has no order yet stays for that run, does not fill a place of the buffer, and goes when the order is there or the run is in another state (valid, invalid)', async () => {
+    const rig = rigOf({ config: { ...ON, keepForRun: true } });
+    const { memory } = await pass(rig);
+    const passWith = async (record: ReturnType<typeof sampleRun>): Promise<void> => {
+      const state = sampleState({ slots: [sampleSlot({ phase: 'running', run: record })] });
+      const candidates = {
+        ...rig.ports.candidates,
+        state: { ...rig.r.ports.state, get: () => state },
+      };
+      const ports = { ...rig.ports, candidates };
+      await pass({ ...rig, ports }, memory, READY_BOARD_EVERY_MS);
+    };
+    const open = sampleRun({ issue: 7 });
+    await passWith({ ...open, state: 'red' });
+    expect([...memory.entries.keys()]).toStrictEqual([7, 8, 9]);
+    expect(events(rig, 'ready-dropped')).toStrictEqual([]);
+    await passWith({ ...open, state: 'red', orderDigest: 'x' });
+    expect(memory.entries.has(7)).toBe(false);
+    expect(events(rig, 'ready-dropped')).toMatchObject([{ issue: 7, why: 'a slot runs the item' }]);
+  });
+
+  it('[RDP-18] with keepForRun an item of a run in another state is dropped (invalid)', async () => {
+    const rig = rigOf({ config: { ...ON, keepForRun: true } });
+    const { memory } = await pass(rig);
+    const open = sampleRun({ issue: 7 });
+    const slots = [sampleSlot({ phase: 'running', run: { ...open, state: 'green' } })];
+    const state = sampleState({ slots });
+    const candidates = {
+      ...rig.ports.candidates,
+      state: { ...rig.r.ports.state, get: () => state },
+    };
+    await pass({ ...rig, ports: { ...rig.ports, candidates } }, memory, 1000);
+    expect(memory.entries.has(7)).toBe(false);
+  });
 });
