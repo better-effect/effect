@@ -34,13 +34,13 @@ assert.equal(calls, 2);
 assert.equal(rejected.kind === 'failure' && rejected.error.name, 'CircuitOpen');
 ```
 
-With a `store`, give a `key`. Each breaker over the same store and key shares one state.
+With a `store`, give a `key`. Each breaker over the same store and key shares one state. `BreakerOptions` types the options, and `BREAKER_DEFAULTS` holds the values that you leave out.
 
 ```ts
 import { strict as assert } from 'node:assert';
 import { NamedError, op, run } from '@better-effect/core';
-import { breaker } from '@better-effect/schedule';
-import type { BreakerRecord } from '@better-effect/schedule';
+import { BREAKER_DEFAULTS, breaker } from '@better-effect/schedule';
+import type { BreakerOptions, BreakerRecord } from '@better-effect/schedule';
 
 class PaymentDown extends NamedError('PaymentDown') {}
 
@@ -49,7 +49,14 @@ const charge = op<{ errors: PaymentDown }>('charge')(async (context) =>
 );
 
 const store = new Map<string, BreakerRecord>();
-const options = { failureThreshold: 1, store, key: 'payments' };
+const options: BreakerOptions = {
+  ...BREAKER_DEFAULTS,
+  failureThreshold: 1,
+  store,
+  key: 'payments',
+};
+
+assert.equal(BREAKER_DEFAULTS.failureThreshold, 5);
 
 await run(breaker(options)(charge));
 const rejected = await run(breaker(options)(charge));

@@ -98,7 +98,8 @@ async function save(
   record: BreakerRecord,
   ctx: RunContext | undefined,
 ): Promise<boolean> {
-  const written = await answerOf(async () => await store.set(key, record), ctx);
+  const given = { ...record, trials: [...record.trials] };
+  const written = await answerOf(async () => await store.set(key, given), ctx);
   return written.answered;
 }
 
@@ -188,7 +189,12 @@ export function storeGate(place: Place, limits: Limits): Gate {
 
   return {
     admit: async (caller) => {
-      const held = outage ?? (await inLine(async () => outage ?? (await fromStore(caller))));
+      const held =
+        outage ??
+        (await inLine(async () => {
+          caller.ctx?.signal?.throwIfAborted();
+          return outage ?? (await fromStore(caller));
+        }));
       return 'admit' in held ? await inOutage(held, caller) : held;
     },
   };

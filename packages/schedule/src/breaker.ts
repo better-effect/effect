@@ -118,7 +118,10 @@ export function breaker(
       const seen = await readEnvironment({}, ctx);
       if (seen.kind !== 'ok') return seen;
       const rc = seen.value;
+      rc.signal.throwIfAborted();
       const entry = await gate.admit({ ctx, now: () => rc.now() });
+      if (rc.signal.aborted) await entry.record?.('abort');
+      rc.signal.throwIfAborted();
       if (entry.record === undefined) return err(rejection(entry.retryAfter, key));
       let ending: Ending | undefined;
       try {
