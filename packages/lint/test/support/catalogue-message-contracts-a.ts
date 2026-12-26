@@ -41,6 +41,16 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
       'return the failure with `fail` in an op',
     ],
   },
+  'no-unreachable-rethrow': {
+    unreachableRethrow: [
+      '`unreachable(...)` runs here for a result of kind {{kinds}}, so the real cause is replaced by an `UnreachableError`',
+      'call `panic(causeOf({{result}}))` to throw the original value',
+    ],
+    panicWithCause: [
+      'The call throws an `UnreachableError` in place of the cause of the result',
+      'replace it with `panic(causeOf({{result}}))`',
+    ],
+  },
   'no-weakmap-side-table': {
     sideTable: [
       'a module-level `new {{name}}` is a side table: it is module state, and a second copy of the package or another realm does not share it (DL-226)',

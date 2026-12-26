@@ -128,6 +128,7 @@ export const INTERNAL_EXTRA: readonly string[] = [
   'no-runtime-sniffing',
   'kernel-boundary',
   'no-raw-throw',
+  'no-unreachable-rethrow',
   'no-magic-option-values',
   'no-weakmap-side-table',
   'no-io-outside-op',
