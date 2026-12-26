@@ -5,7 +5,7 @@ import type { Op } from '@better-effect/kernel';
 import { makeDirectory, pathExists, readText, writeFile } from '@better-effect/tools-io';
 import { GitError } from '@better-effect/zf-model';
 import type { GitTimes } from '@better-effect/zf-model';
-import { adminTools } from './git-admin.ts';
+import { adminTools, listedAdminsOf } from './git-admin.ts';
 import {
   CONFIG_LIST_ARGS,
   CONFIG_LIST_LIMIT,
@@ -16,6 +16,7 @@ import {
 import { checkedOf, gitFailure, hardenedRaw, optionalOf, rawOf, trimmed } from './git-call.ts';
 import type { GitCall, GitRaw } from './git-call.ts';
 import { fetchMethods } from './git-fetch.ts';
+import { claimRefMethods } from './git-claim-ref.ts';
 import { remoteTools } from './git-network.ts';
 import type { GitNetwork } from './git-network.ts';
 import {
@@ -25,11 +26,14 @@ import {
   mergedCommitOf,
   parentsOfCommit,
 } from './git-merge-check.ts';
+import { commitFactsOf, snapshotCommitOf } from './git-snapshot.ts';
+import { treeCommitOf } from './git-tree-commit.ts';
 import { pushShaOf } from './git-push.ts';
+import { careMethods } from './git-care.ts';
 import { editMethods } from './git-edit.ts';
 import { stageMethods } from './git-stage.ts';
 import { ignoredOf, isMissingFile, linesOf, nulListOf, worktreesOf } from './git-parse.ts';
-import { processesInOf } from './git-processes.ts';
+import { processReadsOf } from './git-processes.ts';
 import type { Command, Environment } from '@better-effect/zf-model';
 import type { Exec, GitPort, LocalBranch } from '@better-effect/zf-ports';
 
@@ -82,7 +86,7 @@ export function gitPort(input: GitInput): GitPort {
   const callMs = input.times === undefined ? undefined : input.times.callSeconds * 1000;
   const bare = hardenedRaw(rawOf(input.exec, input.command ?? ['git'], callMs), input.env ?? {});
   const bareOut = checkedOf(bare);
-  const tools = adminTools({ mainClone, raw: bare, out: bareOut });
+  const tools = adminTools({ mainClone, out: bareOut });
   const raw: GitRaw = (call) =>
     op<{ errors: GitError }>('git-pinned-raw')(async (ctx) => {
       const pinWord = call.args[0] ?? '';
@@ -146,10 +150,14 @@ export function gitPort(input: GitInput): GitPort {
   const revParse: GitPort['revParse'] = (ref, cwd) =>
     map(
       optional({
-        args: ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`],
+        args: ['rev-parse', '--verify', '--quiet', ref.includes(':') ? ref : `${ref}^{commit}`],
         cwd: cwd ?? mainClone,
       }),
       (sha) => (sha === undefined ? undefined : trimmed(sha)),
+    );
+  const mergeBase: GitPort['mergeBase'] = (cwd, ref) =>
+    map(optional({ args: ['merge-base', '--end-of-options', ref, 'HEAD'], cwd }), (sha) =>
+      sha === undefined ? undefined : trimmed(sha),
     );
   const pinned = (cwd: string, args: readonly string[]): Op<string, GitError> => out({ args, cwd });
   const checked = (cwd: string, args: readonly string[]): Op<string, GitError> =>
@@ -163,14 +171,15 @@ export function gitPort(input: GitInput): GitPort {
     raw: bare,
     guard,
   });
-  const { fetch, remoteHead, remoteRefs } = fetchMethods({
+  const networked = {
     mainClone,
     raw,
     out,
     guard,
     remote: network.remote,
     ...(input.times === undefined ? {} : { fetchMs: input.times.fetchSeconds * 1000 }),
-  });
+  };
+  const { fetch, remoteHead, remoteRefs } = fetchMethods(networked);
   const localBranch: GitPort['localBranch'] = (branch) =>
     op<{ errors: GitError }>('git-local-branch')(async (ctx) => {
       const local = `refs/heads/${branch}`;
@@ -215,7 +224,7 @@ export function gitPort(input: GitInput): GitPort {
     });
   const readMark: GitPort['readWorktreeMark'] = (folder) => markLine(folder, 0);
   const readInstance: GitPort['readWorktreeInstance'] = (folder) => markLine(folder, 1);
-  const processesIn = processesInOf({
+  const processes = processReadsOf({
     mainClone,
     exec: input.exec,
     ...(input.lsof === undefined ? {} : { lsof: input.lsof }),
@@ -265,6 +274,7 @@ export function gitPort(input: GitInput): GitPort {
   return {
     fetch,
     revParse,
+    mergeBase,
     worktrees,
     localBranch,
     standOn,
@@ -273,7 +283,7 @@ export function gitPort(input: GitInput): GitPort {
     markWorktree: mark,
     readWorktreeMark: readMark,
     readWorktreeInstance: readInstance,
-    processesIn,
+    ...processes,
     commonDir: (cwd) =>
       map(
         bareOut({ args: ['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd }),
@@ -289,6 +299,7 @@ export function gitPort(input: GitInput): GitPort {
     diffWorking: (cwd, paths = []) => checked(cwd, diffArgsOf(false, paths)),
     operationIn,
     adminDir: tools.adminOf,
+    adminDirs: () => map(tools.commonOf(), listedAdminsOf),
     ...stageMethods({
       out: bareOut,
       raw: bare,
@@ -311,14 +322,27 @@ export function gitPort(input: GitInput): GitPort {
     listCommits: listCommitsOf(out),
     parentsOf: parentsOfCommit(out),
     branchCount: branchCountOf(out, mainClone),
+    ...careMethods({
+      checked: (args, extra) => checkedCall(mainClone, args, extra),
+      defaultBranch: input.defaultBranch,
+    }),
+    snapshotCommit: snapshotCommitOf({ out, checked }),
+    commitFacts: commitFactsOf(out),
+    treeCommit: treeCommitOf({ mainClone, raw, out, guard, commonOf: tools.commonOf }),
     mergedCommit: mergedCommitOf({ mainClone, raw, out, guard }),
     readGitFile,
     writeGitFile,
-    applyPatch: (cwd, patch, reverse) =>
+    applyPatch: (cwd, patch, reverse, whitespace = 'error') =>
       map(
         checkedCall(
           cwd,
-          ['apply', '--index', '--whitespace=error', ...(reverse === true ? ['-R'] : []), '-'],
+          [
+            'apply',
+            '--index',
+            `--whitespace=${whitespace}`,
+            ...(reverse === true ? ['-R'] : []),
+            '-',
+          ],
           {
             stdin: patch,
             timeout: PROPOSAL_LIMIT_MS,
@@ -341,6 +365,7 @@ export function gitPort(input: GitInput): GitPort {
         checkedInMain([
           'diff',
           ...DIFF_SAFE_WORDS,
+          '--no-renames',
           '--name-only',
           from,
           to,
@@ -358,6 +383,7 @@ export function gitPort(input: GitInput): GitPort {
       ]),
     remoteHead,
     remoteRefs,
+    ...claimRefMethods(networked),
     addWorktree: (added) => map(checkedInMain(worktreeArgs(added)), () => undefined),
     removeWorktree: (folder, force) =>
       op<{ errors: GitError }>('git-remove-worktree')(async (ctx) => {

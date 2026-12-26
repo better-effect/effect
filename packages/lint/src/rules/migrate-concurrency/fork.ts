@@ -1,20 +1,21 @@
-import { localNameOf } from '../../kit/core-ops.ts';
+import { enclosingFunction, isFunctionNode, localNameOf } from '../../kit/core-ops.ts';
 import { emittedName } from '../../kit/emitted-names.ts';
 import type { SourceCode } from '@oxlint/plugins';
 import {
   asNode,
   asRecord,
-  childNodes,
   isHostNode,
   isRecord,
   nodesOf,
   parentOf,
+  pushChildNodes,
   rangeOf,
 } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { canIntroduceName } from '../../kit/names.ts';
+import { separateWords } from '../../kit/separate-words.ts';
 import { indentBefore } from '../../kit/text.ts';
 import { declaredVariablesAt, listOf, scopeAt } from '../../kit/node-guards.ts';
 
@@ -32,22 +33,6 @@ export interface ForkEnv {
 export interface ForkEdit {
   readonly range: readonly [number, number];
   readonly text: string;
-}
-
-const FUNCTION_TYPES: ReadonlySet<string> = new Set([
-  'ArrowFunctionExpression',
-  'FunctionExpression',
-  'FunctionDeclaration',
-]);
-
-function isFunction(node: NodeRecord | undefined): node is NodeRecord {
-  return node !== undefined && FUNCTION_TYPES.has(String(node['type']));
-}
-
-function enclosingFunction(from: NodeRecord): NodeRecord | undefined {
-  let current = parentOf(from);
-  while (current !== undefined && !isFunction(current)) current = parentOf(current);
-  return current;
 }
 
 function memberOf(call: NodeRecord, bindings: Bindings): string | undefined {
@@ -119,7 +104,7 @@ function returnsValue(nodes: readonly NodeRecord[]): boolean {
     const current = stack.pop();
     if (current === undefined) break;
     if (current['type'] === 'ReturnStatement' && current['argument'] !== null) return true;
-    if (!isFunction(current)) stack.push(...childNodes(current));
+    if (!isFunctionNode(current)) pushChildNodes(stack, current);
   }
   return false;
 }
@@ -160,6 +145,11 @@ function soleOperand(call: NodeRecord): NodeRecord | undefined {
     : undefined;
 }
 
+function functionOfBlock(block: NodeRecord | undefined): NodeRecord | undefined {
+  const fn = block?.['type'] === 'BlockStatement' ? parentOf(block) : undefined;
+  return fn !== undefined && isFunctionNode(fn) ? fn : undefined;
+}
+
 function forkSite(call: NodeRecord): ForkSite | undefined {
   const operand = soleOperand(call);
   const awaited = awaitedUse(call);
@@ -168,8 +158,8 @@ function forkSite(call: NodeRecord): ForkSite | undefined {
     return undefined;
   }
   const block = parentOf(holder.statement);
-  const fn = block === undefined ? undefined : parentOf(block);
-  if (block?.['type'] !== 'BlockStatement' || !isFunction(fn)) return undefined;
+  const fn = functionOfBlock(block);
+  if (block === undefined || fn === undefined) return undefined;
   const statements = nodesOf(block['body']);
   return statements.includes(holder.statement) ? { operand, holder, statements, fn } : undefined;
 }
@@ -191,7 +181,7 @@ function referenceEdits(
     : fiberEdits(env, fiberCall, identifier, member, fn);
 }
 
-function fiberIdOf(holder: Holder): NodeRecord | undefined {
+function fiberIDOf(holder: Holder): NodeRecord | undefined {
   const id = holder.declarator?.['id'];
   return isRecord(id) && id['type'] === 'Identifier' && typeof id['name'] === 'string'
     ? id
@@ -208,7 +198,7 @@ function declaredEdits(
   spawn: string,
 ): readonly ForkEdit[] | undefined {
   const { holder, fn } = site;
-  const id = fiberIdOf(holder);
+  const id = fiberIDOf(holder);
   if (id === undefined) return undefined;
   const fiberName = String(id['name']);
   const edits: ForkEdit[] = [
@@ -237,7 +227,7 @@ function rewrittenBody(
   const start = rangeOf(holder.statement)[0];
   const lastStatement = statements.at(-1) ?? holder.statement;
   const end = rangeOf(lastStatement)[1];
-  const ordered = [...edits].toSorted(
+  const ordered = separateWords(sourceCode.text, edits).toSorted(
     (leftEdit, rightEdit) => leftEdit.range[0] - rightEdit.range[0],
   );
   let cursor = start;

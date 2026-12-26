@@ -7,6 +7,7 @@ import type { Remote } from './gate-remote-retry.ts';
 import { failed, followUp } from './gate-run.ts';
 import type { Gate } from './gate-run.ts';
 import type { Step } from './gate-types.ts';
+import { pathMatcherOf } from './path-patterns.ts';
 
 const SHORT = 7;
 const NAMES_LIMIT = 30;
@@ -35,6 +36,8 @@ function short(sha: string): string {
   return sha.slice(0, SHORT);
 }
 
+const SCRATCH_TEXT =
+  'ask for a `scratch-worktree` with the base `origin/main` and read the file there.';
 const COMMITS_UNREAD = 'git: the commits of the branch cannot be read';
 
 export function hasCommits(g: Gate): Op<Step> {
@@ -102,8 +105,8 @@ function movedFollowUp(g: Gate, branch: string, head: string, ahead: number): Op
     const moved = movedText({ branch, ahead, head, foreign: foreign.value });
     const how =
       merge.value.kind === 'clean'
-        ? `Run git -C ${g.i.worktree} merge --no-edit ${theirs}, then write the result again.`
-        : `The merge conflicts in: ${namesOf(merge.value.files)}. Merge it in your worktree and resolve each file.`;
+        ? `The merge has no conflict, and the agent-director makes it before the next run of this item.`
+        : `The merge conflicts in: ${namesOf(merge.value.files)}. The next run of this item starts at the remote branch, and your commits stay in ${g.i.worktree}.`;
     return followUp('remote-moved', `${moved} ${how}`);
   });
 }
@@ -138,6 +141,36 @@ export function remoteMoved(g: Gate): Op<Step> {
   });
 }
 
+function mainText(g: Gate, files: readonly string[]): Op<string> {
+  return op('gate-main-text')(async (ctx) => {
+    const { mainSides } = g.d;
+    const main = await ctx.use(attempt(g.d.git.revParse('origin/main')));
+    const at = main.kind === 'ok' && main.value !== undefined ? ` at \`${main.value}\`` : '';
+    const wrote = mainSides === undefined ? undefined : await ctx.use(attempt(mainSides(files)));
+    return wrote?.kind === 'ok'
+      ? `Read \`inputs/main-conflicts.md\` of your run again. The agent-director wrote it and the copies in \`inputs/main-side\` new now, with the text of main${at}. Do not use text of main that you read before. For a file with no copy there, ${SCRATCH_TEXT}`
+      : `The copies of main in your run can be old: do not use them. For the text of main${at}, ${SCRATCH_TEXT}`;
+  });
+}
+
+interface ConflictText {
+  readonly files: string;
+  readonly last: string;
+}
+
+const RED_LAST =
+  'Add your cases again on the text of main, and measure each pinned value again. GREEN may not edit these files after the review, so the review cannot pass them.';
+const GREEN_LAST = 'A frozen test: change nothing in it and dispute it.';
+
+function conflictOf(g: Gate, files: readonly string[]): ConflictText | undefined {
+  if (g.i.state === 'green') return { files: namesOf(files), last: GREEN_LAST };
+  const own = files.filter(pathMatcherOf(g.i.commands.frozenPaths));
+  if (own.length === 0) return undefined;
+  const rest = files.filter((file) => !own.includes(file));
+  const also = rest.length === 0 ? '' : `, and also in: ${namesOf(rest)}`;
+  return { files: `${namesOf(own)}${also}`, last: RED_LAST };
+}
+
 export function mainMerge(g: Gate): Op<Step> {
   return op('gate-main-merge')(async (ctx) => {
     const fetched = await ctx.use(fetchMain(g));
@@ -150,9 +183,15 @@ export function mainMerge(g: Gate): Op<Step> {
     const merge = await ctx.use(attempt(g.d.git.mergeCheck(head.value, 'origin/main')));
     if (merge.kind === 'failed') return toolFault('main-merge', merge.error.message);
     if (merge.value.kind === 'clean') return { kind: 'ok' };
+    const found = conflictOf(g, merge.value.files);
+    if (found === undefined) {
+      const left = `${namesOf(merge.value.files)}; GREEN clears it`;
+      return { kind: 'ok', notes: [`main-merge: the branch conflicts with main in ${left}`] };
+    }
+    const text = await ctx.use(mainText(g, merge.value.files));
     return followUp(
       'main-merge',
-      `Your branch conflicts with main in: ${namesOf(merge.value.files)}. Merge origin/main into your worktree (git -C ${g.i.worktree} merge --no-edit origin/main), resolve each file, run the tests of the files, then write the result again.`,
+      `Your branch conflicts with main in: ${found.files}. You may not merge. Clear the conflict with your file tools: write the text of main into each file, then add your change again, but not on a line that main changed and not next to one. ${text} ${found.last} Then send the files as \`change\`.`,
     );
   });
 }

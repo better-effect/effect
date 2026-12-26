@@ -2,7 +2,7 @@ import { ok, op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { TrackerError } from '@better-effect/zf-model';
 import type { HeldItem, HeldItems, ItemsOptions, TrackerPacing } from '@better-effect/zf-ports';
-import { learnIDs } from './tracker-share-read.ts';
+import { learnIDs, unchangedOf } from './tracker-share-read.ts';
 import type { State } from './tracker-share-read.ts';
 
 type ItemsRead = NonNullable<TrackerPacing['heldItems']>;
@@ -19,7 +19,8 @@ function keepOne(state: State, n: number, item: HeldItem, at: number): void {
     comments.keep(`${String(n)}|`, { item: n, at, read: Promise.resolve(ok(item.comments)) });
   }
   if (item.blockers !== undefined) {
-    dependencies.keep(String(n), { item: n, at, read: Promise.resolve(ok(item.blockers)) });
+    const on = item.blockers.map((blocker) => blocker.number);
+    dependencies.keep(String(n), { item: n, at, on, read: Promise.resolve(ok(item.blockers)) });
   }
 }
 
@@ -37,6 +38,19 @@ function freshIn(state: State, n: number, withBlockers: boolean, shareMs: number
     issue.fresh(key, now, shareMs) !== undefined &&
     comments.fresh(`${key}|`, now, shareMs) !== undefined &&
     (!withBlockers || dependencies.fresh(key, now, shareMs) !== undefined)
+  );
+}
+
+export function unchangedItem(state: State, n: number, withBlockers: boolean): boolean {
+  const { issue, comments, dependencies, heldIssue, heldComments } = state.shelves;
+  const key = String(n);
+  const cover = 'item';
+  return (
+    unchangedOf(state, { shelf: issue, held: heldIssue, key, cover }) !== undefined &&
+    unchangedOf(state, { shelf: comments, held: heldComments, key: `${key}|`, cover }) !==
+      undefined &&
+    (!withBlockers ||
+      unchangedOf(state, { shelf: dependencies, key, cover: 'edges' }) !== undefined)
   );
 }
 
@@ -59,9 +73,10 @@ export function sharedItemsOf(state: State, read: ItemsRead, shareMs: number): S
       op('tracker-share-prefetch')(async (ctx) => {
         if (shareMs <= 0) return;
         const blockers = options?.blockers ?? [];
-        const wanted = [...new Set(numbers)].filter(
-          (n) => !freshIn(state, n, blockers.includes(n), shareMs),
-        );
+        const known = (n: number): boolean =>
+          freshIn(state, n, blockers.includes(n), shareMs) ||
+          (options?.watched === true && unchangedItem(state, n, blockers.includes(n)));
+        const wanted = [...new Set(numbers)].filter((n) => !known(n));
         if (wanted.length === 0) return;
         const asked = blockers.filter((n) => wanted.includes(n));
         await ctx.use(settle(heldItems(wanted, { blockers: asked })));

@@ -72,8 +72,8 @@ function refsFailing(message: string): RemoteRefs {
 
 const context = (run: GhRun) => ({ run, repository: REPOSITORY, trust: NO_TRUSTED_LOGINS });
 
-describe('github tracker modules: unit tests generated from this BDD description: Given the four github modules and the factory that composes them, When each module is built with a scripted gh runner, Then it holds only the methods of its concern, sends the gh arguments of its methods, and a second host can replace one module', () => {
-  it('[ADTG-01] the composed trackerPort holds exactly the methods of TrackerPort and the held read (valid)', () => {
+describe('github tracker modules: unit tests generated from this BDD description: Given the four github modules and the factory that composes them, When each module is built with a scripted gh runner, Then it holds only the methods of its concern, sends the gh arguments of its methods, a second host can replace one module, and the pauses that an earlier start saved hold their own bucket (RSM-87)', () => {
+  it('[ADTG-01] the composed trackerPort holds exactly the methods of TrackerPort and the reads and the pause of the runner (valid)', () => {
     const port = trackerPort({
       repository: REPOSITORY,
       trustedLogins: [],
@@ -83,8 +83,41 @@ describe('github tracker modules: unit tests generated from this BDD description
       exec: () => async () => Promise.resolve(ok({ code: 0, stdout: '', stderr: '' })),
     });
     expect(Object.keys(port).toSorted()).toStrictEqual(
-      [...Object.keys(TRACKER_METHODS), 'heldItems'].toSorted(),
+      [
+        ...Object.keys(TRACKER_METHODS),
+        'changes',
+        'ciRuns',
+        'ciTexts',
+        'heldItems',
+        'pauseUntil',
+        'pausedUntil',
+      ].toSorted(),
     );
+  });
+
+  it('[RSM-87] the pauses of an earlier start come back for their own rate limit bucket only (valid, invalid)', async () => {
+    const spawned: (readonly string[])[] = [];
+    const port = trackerPort({
+      repository: REPOSITORY,
+      trustedLogins: [],
+      command: ['gh'],
+      remoteRefs: () => async () => Promise.resolve(ok([])),
+      bodyFolder: '/bodies',
+      exec: ({ args }) => {
+        spawned.push(args);
+        return async () => Promise.resolve(ok({ code: 0, stdout: '[]', stderr: '' }));
+      },
+    });
+    expect(port.pausedUntil?.()).toStrictEqual({});
+    const far = Date.now() + 3_600_000;
+    port.pauseUntil?.({ search: far });
+    expect(port.pausedUntil?.()).toStrictEqual({ search: far });
+    await settled(port.comments(7));
+    expect(spawned.length).toBeGreaterThan(0);
+    const seen = spawned.length;
+    port.pauseUntil?.({ all: far });
+    expect(await settled(port.comments(7))).toContain('rate-limited');
+    expect(spawned).toHaveLength(seen);
   });
 
   it('[ADTG-02] each module holds exactly the methods of its own concern (valid)', () => {
@@ -193,6 +226,31 @@ describe('github tracker modules: unit tests generated from this BDD description
       'ok:{"number":9,"state":"open","body":"Closes #7","labels":["stage:red"]}',
     );
     expect(seen).toStrictEqual([{ args: ['api', `${API}/issues/9`], write: false }]);
+  });
+
+  it('[ADTG-106] a label change through the composed port goes by the label name, with no read of an id and no GraphQL call (valid)', async () => {
+    const sent: (readonly string[])[] = [];
+    const port = trackerPort({
+      repository: REPOSITORY,
+      trustedLogins: [],
+      command: ['gh'],
+      remoteRefs: refsOf([]).read,
+      bodyFolder: '/nowhere',
+      exec: (input) => async () => {
+        sent.push(input.args);
+        return Promise.resolve(ok({ code: 0, stdout: '', stderr: '' }));
+      },
+    });
+    expect(await settled(port.swapLabel(9, 'stage:red', 'stage:green'))).toBe('ok:undefined');
+    expect(await settled(port.labelPull(9, { add: ['stage:green'], remove: ['stage:red'] }))).toBe(
+      'ok:undefined',
+    );
+    const edit = ['issue', 'edit', '9', '-R', REPOSITORY];
+    expect(sent).toStrictEqual([
+      [...edit, '--remove-label', 'stage:red', '--add-label', 'stage:green'],
+      ['api', '-X', 'POST', `${API}/issues/9/labels`, '-f', 'labels[]=stage:green'],
+      ['api', '-X', 'DELETE', `${API}/issues/9/labels/stage%3Ared`],
+    ]);
   });
 
   it('[ADTG-09] labelPull posts the added labels in one call and deletes each removed label with its name encoded (valid)', async () => {

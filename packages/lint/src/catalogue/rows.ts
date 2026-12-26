@@ -1,10 +1,11 @@
-import type { CatalogueRow } from '../catalogue.ts';
+import type { CatalogueRow } from './row-types.ts';
 import { plan } from './rows/factory.ts';
 import { COMPOSITION_ROWS } from './rows/migrate/composition.ts';
 import { RUNNING_ROWS } from './rows/migrate/running.ts';
 import { SCHEMA_ROWS } from './rows/migrate/schema.ts';
 import { SOURCE_FORM_ROWS } from './rows/migrate/source-forms.ts';
 import { NAMING_ROWS } from './rows/naming.ts';
+import { STRICT_TYPE_CHECKED_ROWS } from './rows/strict-type-checked/table.ts';
 
 const CODE_AS_STRING_BAN = Object.freeze({
   goal: 'Borrowed: no string is run as code (QG-02)',
@@ -46,7 +47,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       goal: 'Exported functions declare their return type, so op types stay visible',
       severity: 'warn',
       needs: 'syntax',
-      fix: 'suggestion',
+      fix: 'fix',
       letter: 'S',
       status: 'built',
       docRow: 'REPLAN-tooling §3.3',
@@ -172,6 +173,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
           "this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect",
           "use this op's own `fail` and declare the error in this op's spec",
         ],
+        foreignUse: [
+          "this `use(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so a failure of its sub-op ends the run as a defect",
+          "use this op's own `use` and declare the errors and deps of the sub-op in this op's spec",
+        ],
       },
     }),
   ),
@@ -219,6 +224,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         callUnreachable: [
           'A thrown `Error` marks a branch that cannot happen',
           'Call `return unreachable(...)` to end it as a defect on purpose',
+        ],
+        panicInOp: [
+          'A `panic` of a failure that the op declares ends the run as a defect, so `recover` and `retryOnError` never see it',
+          'Return it with `return ctx.fail(new X(...))`',
         ],
       },
     }),
@@ -333,9 +342,9 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
           'The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost',
           'check `kind` of the result before you use the value',
         ],
-        expectOk: [
+        assertOk: [
           'A test drops the result of `run` or `settle`',
-          'wrap the awaited call in `expectOk(...)`',
+          'wrap the awaited call in `assertOk(...)`',
         ],
       },
       status: 'built',
@@ -890,7 +899,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         detachedWork: [
           'Work is started outside the structured scope (`queueMicrotask`, `setTimeout` or `setImmediate` callbacks that call ops, `void run(...)`), so nobody waits for it or cancels it',
-          'Use `s.spawn` inside a scope',
+          'Use `waitUntil(op)` on the op context so the app owns the work; where no op context exists, give `run` a `waitUntil` sink',
         ],
       },
       status: 'built',
@@ -947,7 +956,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       goal: 'Our own code carries no comments except workaround links, tool directives with a reason and DL-217 doc blocks on public exports (DL-216, DL-217)',
       severity: 'error',
       needs: 'syntax',
-      fix: 'none',
+      fix: 'fix',
       letter: 'flag',
       messages: {
         comment: [
@@ -1220,6 +1229,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
           '`{{name}}` can be returned by an airlock `classify` and does not declare `transient`, so nobody has decided whether the call may be repeated',
           'Declare `readonly transient = true` in the class when a repeat is safe and may succeed, else `readonly transient = false`',
         ],
+        transientDeadlock: [
+          'The deadlock or serialization failure `{{name}}` has `transient = true`, so each airlock that classifies into it retries it by default, and an airlock that wraps one SQL statement would repeat one statement of a lost transaction',
+          "Declare `readonly transient = false` in `{{name}}`, and name it in the `retryOnError` of the airlock that wraps the whole transaction, as in `retryOnError: ['{{name}}']`",
+        ],
       },
     }),
   ),
@@ -1433,9 +1446,17 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
           'a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
           'read the outcome with `settle`',
         ],
+        rawCatchSync: [
+          'a `catch` clause around a synchronous call is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
+          'move the call into a file under `airlocks/`, wrap it there in `airlockSync(call, toFailure)`, and rethrow through `panic()`, never with `throw`. Guide: https://better-effect.dev/api/core/airlockSync',
+        ],
         promiseCatch: [
           '`.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)',
           'remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option',
+        ],
+        cancellationController: [
+          '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
+          'call `cancellation()` from `@better-effect/kernel/internal` and pass its `signal` to the work',
         ],
         cancellationGraph: [
           '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
@@ -1500,19 +1521,19 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'airlock-at-edges',
-      goal: '`airlock` is called only in a border folder (`airlocks/**`) or the kernel (DL-196)',
+      goal: '`airlock` and `airlockSync` are called only in a border folder (`airlocks/**`) or the kernel (DL-196, DL-278)',
       severity: 'error',
       needs: 'syntax',
       fix: 'none',
-      letter: 'flag',
+      letter: 'S',
       docRow: 'D1 DL-196',
       messages: {
         airlockOutsideEdge: [
-          '`airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
-          'move the call into a file under `{{borders}}`, export the op from there and import it where it is used',
+          '`airlock(...)` or `airlockSync(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
+          'move the call into a file under `{{borders}}`, export the function that holds the call from there and import it where it is used',
         ],
         borderConfigUnreadable: [
-          '`airlock(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
+          '`airlock(...)` or `airlockSync(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
           'make `{{config}}` valid JSON; comments are allowed in it',
         ],
       },
@@ -1936,6 +1957,51 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
+      id: 'complexity',
+      goal: 'Borrowed: a function has few branches (EA-01)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'RS',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.2',
+      what: 'A function has too many branches to follow',
+      how: 'Move a group of branches into a named helper function, as in `const kind = kindOf(input)`',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'max-depth',
+      goal: 'Borrowed: blocks are not nested deeply (EA-01)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'RS',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.2',
+      what: 'Blocks are nested too deeply to follow',
+      how: 'Return early to remove a level of nesting, as in `if (!ready) return;`',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'max-lines-per-function',
+      goal: 'Borrowed: a function is short enough to read at a glance (EA-04)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'RS',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.2',
+      what: 'A function is too long to read at a glance',
+      how: 'Extract named steps into functions of their own, as in `const parsed = parseInput(input)`',
+    }),
+  ),
+  Object.freeze(
+    plan({
       id: 'consistent-type-assertions',
       goal: 'Borrowed: no type assertion hides the real shape of a value (DL-301)',
       severity: 'error',
@@ -1958,4 +2024,5 @@ export const ALL_ROWS: readonly CatalogueRow[] = Object.freeze([
   ...SCHEMA_ROWS,
   ...ENFORCE_ROWS,
   ...NAMING_ROWS,
+  ...STRICT_TYPE_CHECKED_ROWS,
 ]);

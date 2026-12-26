@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
+import type { ApiFinding } from '../lint-api.ts';
+import { publicNames } from '../lint-api-casing-names.ts';
+import { TAGGED } from './support/lint-api-mirrors-tag.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import {
   CHECK_TIMEOUT_MS,
+  ENTRY,
+  apiOf,
   findingsOf,
   fixOf,
   fixesOf,
@@ -52,14 +57,14 @@ describe('lint:api/casing scope', () => {
   );
 
   it(
-    '[CA-10] union parts, static members, object members and two declarations on one line are judged (invalid)',
+    '[CA-10] union parts, static members, object members and two declarations on one line are judged (invalid) [regression]',
     () => {
       const findings = findingsOf(
         rootOf(
           'export type Reply = { ok_value: 1 } | { error_value: 2 };',
           'export declare class Vault { static make_one(): void }',
           'export const files = { read_all: (): number => 1 };',
-          'export type Pair = { raw_id: 1 } | { raw_id: 2 };',
+          'export type Pair = { raw_url: 1 } | { raw_url: 2 };',
         ),
       );
       expect(fixesOf(findings)).toStrictEqual(
@@ -68,26 +73,28 @@ describe('lint:api/casing scope', () => {
           'Reply.error_value -> errorValue',
           'Vault.make_one -> makeOne',
           'files.read_all -> readAll',
-          'Pair.raw_id -> rawID',
-          'Pair.raw_id -> rawID',
+          'Pair.raw_url -> rawURL',
+          'Pair.raw_url -> rawURL',
         ]),
       );
       expect(
-        findings.filter((finding) => finding.name === 'Pair.raw_id').map((finding) => finding.line),
+        findings
+          .filter((finding) => finding.name === 'Pair.raw_url')
+          .map((finding) => finding.line),
       ).toStrictEqual([4, 4]);
     },
     CHECK_TIMEOUT_MS,
   );
 
   it(
-    '[CA-11] a declaration is reported once, after its declaring type, and a renamed export by its public name (invalid)',
+    '[CA-11] a declaration is reported once, after its declaring type, and a renamed export by its public name (invalid) [regression]',
     () => {
       const root = createFixtureRoot({
         demo: {
           exports: TWO_ENTRIES,
           files: {
             'src/base.ts': lines(
-              'interface Base { testId: string }',
+              'interface Base { rawUrl: string }',
               'export interface First extends Base {}',
               'export interface Second extends Base {}',
               'export function toJSON(): void {}',
@@ -101,7 +108,7 @@ describe('lint:api/casing scope', () => {
         },
       });
       expect(placesOf(findingsOf(root))).toStrictEqual([
-        [BASE, 1, 'Base.testId'],
+        [BASE, 1, 'Base.rawUrl'],
         [BASE, 4, 'to_json'],
       ]);
     },
@@ -139,22 +146,91 @@ describe('lint:api/casing scope', () => {
   );
 
   it(
-    '[CA-19] a merged property carries every name that was written (invalid)',
+    '[CA-19] a merged property carries every name that was written (invalid) [regression]',
     () => {
       const findings = findingsOf(
         rootOf(
-          'export type Combined = { raw_id: 1 } & { raw_id: 1 };',
+          'export type Combined = { raw_url: 1 } & { raw_url: 1 };',
           'export declare class Cache { get max_size(): number; set max_size(value: number) }',
         ),
       );
       expect(
         byRow(findings.map((found) => `${String(found.line)} ${found.name} -> ${fixOf(found)}`)),
       ).toStrictEqual([
-        '1 Combined.raw_id -> rawID',
-        '1 Combined.raw_id -> rawID',
+        '1 Combined.raw_url -> rawURL',
+        '1 Combined.raw_url -> rawURL',
         '2 Cache.max_size -> maxSize',
         '2 Cache.max_size -> maxSize',
       ]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+});
+
+const UNTAGGED = '';
+const SHARED_MEMBER = 'HostShape.baseUrl';
+const SPELLING = 'breaks platform casing: write baseURL';
+
+const mixedRoot = (foreignTag: string, ownTag: string): string =>
+  rootOf(
+    'interface HostShape { readonly baseUrl: string }',
+    foreignTag,
+    'export type Foreign = HostShape;',
+    ownTag,
+    'export type Own = HostShape;',
+  );
+
+const breachesOf = (
+  findings: readonly ApiFinding[],
+): readonly (readonly [string, number, string, string, string])[] =>
+  findings.map(({ file, line, name, exportName, message }) => [
+    file,
+    line,
+    name,
+    exportName,
+    message.slice(0, SPELLING.length),
+  ]);
+
+describe('lint:api/casing with mirror tags', () => {
+  afterEach(() => {
+    removeFixtureRoots();
+  });
+
+  it(
+    '[CM-01] a breach reached through a tagged alias and an ordinary alias is reported once through the ordinary alias (invalid)',
+    () => {
+      expect(breachesOf(findingsOf(mixedRoot(TAGGED, UNTAGGED)))).toStrictEqual([
+        [ENTRY, 1, SHARED_MEMBER, 'Own', SPELLING],
+      ]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[CM-02] [regression] two ordinary aliases report the breach once through the first (valid)',
+    () => {
+      expect(breachesOf(findingsOf(mixedRoot(UNTAGGED, UNTAGGED)))).toStrictEqual([
+        [ENTRY, 1, SHARED_MEMBER, 'Foreign', SPELLING],
+      ]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[CM-03] [regression] two tagged aliases keep the declaration exempt (valid)',
+    () => {
+      expect(findingsOf(mixedRoot(TAGGED, TAGGED))).toStrictEqual([]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[CM-04] [regression] publicNames without a preference lists one member with the first binding (valid)',
+    () => {
+      const members = publicNames(apiOf(mixedRoot(TAGGED, UNTAGGED))).filter(
+        (found) => found.name === SHARED_MEMBER,
+      );
+      expect(members.map((found) => found.exportName)).toStrictEqual(['Foreign']);
     },
     CHECK_TIMEOUT_MS,
   );

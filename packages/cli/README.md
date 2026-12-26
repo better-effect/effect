@@ -27,6 +27,8 @@ The check command verifies a migrated tree.
 
 Scope is the whole project, or the `files` arguments of `check --fix`. A plain file in scope gets `strict` even when another file of the project imports Effect. The `upgrade` command runs its check stage with `migrate-from-effect` only. When the CLI runs the agent step, each check runs in a child process that has no file arguments. The CLI then keeps only the findings of the rules that the presets of the scope turn on, so the agent step and the final run use the same presets.
 
+The comment `// eslint-disable-next-line @better-effect/<rule> -- <reason>` silences a finding of that rule on the next line, and `check --fix` does not apply the fix of that rule there. A disable of a rule of another tool is ignored. `check --fix` never removes a disable comment, also when the comment silences nothing in the run.
+
 The presets that ran are named in three places:
 
 - the text report has one `presets: strict` or `presets: migrate-from-effect, strict` line before the progress line;
@@ -41,6 +43,19 @@ The detection reads the files that the lint run covers (`.ts`, `.tsx`, `.mts`, `
 - A file in a skipped folder is not scanned, although the lint run may still read it.
 - An import that the pattern cannot see, such as a computed `require`, does not count.
 
+## check: airlocks and their templates
+
+The generator writes one version line at the top of each airlock that it creates. The line is a `//` comment with the words `better-effect` and `template`, then the version of the CLI that wrote the file. A helper under `src/migrated/` has no such line.
+
+`better-effect check` compares the code of each airlock that has this line with the latest template. A difference is one warning, `be/airlock-differs-from-template`. It names the file, the version it came from, the latest version, and a command that prints the difference. The warning does not change the exit code. The file is yours: check never overwrites it with the template.
+
+- The compare ignores the version line, white space between tokens, semicolons (not those in the head of a `for`), commas between items, the kind of quote of a string, a leading `|` of a union, redundant parentheses, the import style and the import extension.
+- The compare ignores comments too, also a directive such as `@ts-expect-error`. An edit of a comment alone is not reported.
+- A file with no version line is not compared. Delete the line to stop the compare. This also allows `check --fix` to edit the file.
+- `check --fix` applies no mechanical fix to an airlock that has the line. The agent step can edit the file.
+- The command in the warning needs `@better-effect/cli` in the project.
+- `--format=json` and `--format=agent` print no warnings. The file `be-check.jsonl` holds them for every format.
+
 ## check --fix: mechanical fixes
 
 Step 1 of `better-effect check --fix` also reads the test files of the project: files under a `test`, `tests` or `__tests__` folder, and files named `*.spec.*` or `*.test.*`. Other files are not scanned. A project with no test file starts no extra analysis. The `files` arguments limit the scan.
@@ -53,6 +68,10 @@ Each site gets one report line after the `fixed:` lines, in file and line order:
 With file arguments, step 1 does not apply an edit for a file outside them. Each such file gets one line, in file order, after the `fixed:` lines and before the site lines:
 
 - `check --fix: <file> (<producers>): not selected, so this edit was not applied. Add the file to the file arguments to apply it.`
+
+Step 1 does not apply an edit to a generated airlock that has its version line, also when the file is a file argument. Each such file gets one line, after the "not selected" lines:
+
+- `check --fix: <file> (<producers>): a generated airlock is your file, so this edit was not applied. Make the edit by hand, or delete its version line to allow fixes.`
 
 ### Await-free callbacks
 
@@ -72,3 +91,13 @@ Everything else is left for the agent: a call, an imported, `let` or global iden
 The rule is `@better-effect/airlock-at-edges`. A call `airlock({ classify })` or `airlock({ classify: <function> })`, with `airlock` imported from `@better-effect/core`, `@better-effect/kernel` or the source of those packages, becomes `classifyingAirlock(<function>)`. The file gains an import of the `classifyingAirlock` test helper of the kernel package, and the `airlock` import is removed when nothing else uses it.
 
 The helper must be reachable: the file is a test file of the kernel package, or of a package whose `tsconfig.spec.json` references `../kernel/tsconfig.spec.json`. A call with other options, an argument that is not an object literal with one `classify` property, or a file that cannot reach the helper is left for the agent.
+
+The rule is `@typescript-eslint/consistent-type-assertions` for empty array assertions. A variable initializer moves the asserted type to the variable, and a readonly object property uses a named constant before its statement.
+
+Variable initializers accept `T[]`, `readonly T[]`, `Array<T>` and `ReadonlyArray<T>`; property hoists require a readonly array type.
+
+Other empty array assertions are left for the agent, including mutable properties, values in other positions, assertions with a comment inside, unsafe hoists and non-array types. Non-empty arrays are not sites.
+
+### Assertions on JSON.parse in tests
+
+The rule is `@typescript-eslint/consistent-type-assertions` for a type assertion directly on `JSON.parse(...)` in a test file. The tool never rewrites the site. It is left for the agent: declare the result as `unknown`, and check its shape with a type guard before use. A chain such as `as unknown as T` is one line, and a call on a local variable named `JSON` is not a site.

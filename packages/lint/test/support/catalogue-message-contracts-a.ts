@@ -6,9 +6,17 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
       'a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
       'read the outcome with `settle`',
     ],
+    rawCatchSync: [
+      'a `catch` clause around a synchronous call is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
+      'move the call into a file under `airlocks/`, wrap it there in `airlockSync(call, toFailure)`, and rethrow through `panic()`, never with `throw`. Guide: https://better-effect.dev/api/core/airlockSync',
+    ],
     promiseCatch: [
       '`.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)',
       'remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option',
+    ],
+    cancellationController: [
+      '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
+      'call `cancellation()` from `@better-effect/kernel/internal` and pass its `signal` to the work',
     ],
     cancellationGraph: [
       '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
@@ -119,7 +127,7 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
   'no-detached-work': {
     detachedWork: [
       'Work is started outside the structured scope (`queueMicrotask`, `setTimeout` or `setImmediate` callbacks that call ops, `void run(...)`), so nobody waits for it or cancels it',
-      'Use `s.spawn` inside a scope',
+      'Use `waitUntil(op)` on the op context so the app owns the work; where no op context exists, give `run` a `waitUntil` sink',
     ],
   },
   'no-dynamic-span-name': {
@@ -209,9 +217,9 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
       'The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost',
       'check `kind` of the result before you use the value',
     ],
-    expectOk: [
+    assertOk: [
       'A test drops the result of `run` or `settle`',
-      'wrap the awaited call in `expectOk(...)`',
+      'wrap the awaited call in `assertOk(...)`',
     ],
   },
   'no-instanceof-failure': {

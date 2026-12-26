@@ -17,8 +17,10 @@ export interface TransitionsRead {
   readonly problems: readonly string[];
 }
 
+export type KnowledgeFiles = Pick<DirectorFiles, 'readText'>;
+
 export interface KnowledgeInput {
-  readonly files: DirectorFiles;
+  readonly files: KnowledgeFiles;
   readonly mainClone: string;
   readonly config: DirectorConfig;
   readonly parse: (
@@ -30,7 +32,7 @@ function failure(message: string): CheckFailed {
   return new CheckFailed({ message, check: KNOWLEDGE_CHECK, fix: KNOWLEDGE_FIX });
 }
 
-function textOf(files: DirectorFiles, mainClone: string, file: string): Op<string, CheckFailed> {
+function textOf(files: KnowledgeFiles, mainClone: string, file: string): Op<string, CheckFailed> {
   const full = path.join(mainClone, file);
   const read = mapError(files.readText(full), (error) =>
     failure(`${file} cannot be read: ${error.message}`),
@@ -66,7 +68,7 @@ export function knowledgeOf(input: KnowledgeInput): Op<Knowledge, CheckFailed> {
 }
 
 export function knowledgeOfPlan(
-  files: DirectorFiles,
+  files: KnowledgeFiles,
   plan: { readonly mainClone: string; readonly config: DirectorConfig },
 ): Op<Knowledge, CheckFailed> {
   return knowledgeOf({

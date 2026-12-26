@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { op, panic } from '@better-effect/kernel';
+import { err, ok, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { TrackerError } from '@better-effect/zf-model';
 import { claimLine } from '@better-effect/zf-process-rules';
@@ -79,13 +79,35 @@ function peaked(r: Rig): Peak {
   return { ports: { ...r.ports, tracker }, peak: () => peak };
 }
 
+const DOWN = 'down';
+
+interface OneRef {
+  readonly ports: ClaimPorts;
+  readonly asked: string[];
+}
+
+function withRefSha(r: Rig, answer: (ref: string) => string | undefined): OneRef {
+  const asked: string[] = [];
+  const refSha = (ref: string): Op<string | undefined, TrackerError> => {
+    asked.push(ref);
+    const found = answer(ref);
+    const down = new TrackerError({ message: 'x', class: 'outage', status: 502, write: false });
+    return async () => Promise.resolve(found === DOWN ? err(down) : ok(found));
+  };
+  return { ports: { ...r.ports, tracker: { ...r.tracker, refSha } }, asked };
+}
+
+function refLists(r: Rig): number {
+  return r.tracker.calls.filter((call) => call.method === 'claimRefs').length;
+}
+
 async function claimed(ports: ClaimPorts): Promise<ClaimResult> {
   const result = await claimItem(ports, input())({});
   if (result.kind !== 'ok') return panic(new Error(`claimItem did not return: ${result.kind}`));
   return result.value;
 }
 
-describe('claim reads: unit tests generated from this BDD description: Given a claim of an item, When the runner reads the head of main and the fresh item, Then the head of main is read once for the claims of 30 seconds, the fresh reads and the reads after the post run at the same time, and a failure keeps its old meaning', () => {
+describe('claim reads: unit tests generated from this BDD description: Given a claim of an item, When the runner reads the head of main and the fresh item, Then the head of main is read once for the claims of 30 seconds, the fresh reads and the reads after the post run at the same time, a failure keeps its old meaning, and a tracker that reads one ref gives the head of main and the own ref with no git call and no list of all refs, with git as the fallback', () => {
   it('[ADCT-01] two claims in one half minute read the head of main once (valid)', async () => {
     const r = rigOf();
     await mainHeadOf(r.ports)({});
@@ -156,7 +178,7 @@ describe('claim reads: unit tests generated from this BDD description: Given a c
 
   it('[ADCT-08] the assign, the comments and the refs after the post are read at once (valid)', async () => {
     const m = peaked(rigOf());
-    const read = await readAfterPost(m.ports, ISSUE)({});
+    const read = await readAfterPost(m.ports, sampleIssue({ number: ISSUE }))({});
     expect(read.kind === 'ok' ? read.value.assigned : false).toBe(true);
     expect(m.peak()).toBe(3);
   });
@@ -196,6 +218,40 @@ describe('claim reads: unit tests generated from this BDD description: Given a c
     expect(ownMarkerIsUntrusted(make([own]), 10)).toBe(false);
     const down = new TrackerError({ message: 'down', class: 'outage', status: 502, write: false });
     expect(ownMarkerIsUntrusted({ ok: false, error: down }, 9)).toBe(false);
+  });
+
+  it('[ADCT-13] a tracker that reads one ref serves the head of main and the read back, with no git read and no list of the refs (valid)', async () => {
+    const r = rigOf();
+    const one = withRefSha(r, () => SAMPLE_SHA);
+    expect((await claimed(one.ports)).kind).toBe('claimed');
+    expect(one.asked).toStrictEqual(['main', 'claim/red-7']);
+    expect([headCalls(r), refLists(r)]).toStrictEqual([0, 0]);
+  });
+
+  it('[ADCT-14] an own ref that reads as gone is created again, and the claim stays (invalid)', async () => {
+    const r = rigOf();
+    const one = withRefSha(r, (ref) => (ref === 'main' ? SAMPLE_SHA : undefined));
+    expect((await claimed(one.ports)).kind).toBe('claimed');
+    expect(r.tracker.calls.filter((call) => call.method === 'createRef')).toHaveLength(2);
+  });
+
+  it('[ADCT-15] when one ref cannot be read, git gives the head and the list gives the own ref (exceptional)', async () => {
+    const r = rigOf();
+    const one = withRefSha(r, () => DOWN);
+    expect((await claimed(one.ports)).kind).toBe('claimed');
+    expect([headCalls(r), refLists(r)]).toStrictEqual([1, 1]);
+  });
+
+  it('[ADCT-16] a lost race with a tracker that reads one ref posts no comment and no assignee (invalid)', async () => {
+    const r = rig({
+      issues: [sampleIssue({ number: ISSUE, labels: ['stage:red'] })],
+      refs: ['refs/heads/claim/red-7'],
+    });
+    const one = withRefSha(r, () => SAMPLE_SHA);
+    expect(await claimed(one.ports)).toMatchObject({ kind: 'rejected', code: 'claim-ref' });
+    const wrote = r.tracker.calls.map((call) => call.method);
+    for (const method of ['postComment', 'assign', 'deleteRef'])
+      expect(wrote).not.toContain(method);
   });
 
   it('[ADCT-12] with no mainHead memory in the ports every claim reads the head of main (valid)', async () => {

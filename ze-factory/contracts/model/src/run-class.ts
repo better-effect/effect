@@ -7,6 +7,7 @@ import {
   TRANSIENT_CAUSES,
   TRANSIENT_PREFIXES,
 } from './director-fault.ts';
+import { isInfraCause } from './host-fault.ts';
 import type { RunnerHoldCause } from './hold-record.ts';
 import type { Outcome } from './model.ts';
 import { traceClassOf } from './trace-class.ts';
@@ -48,7 +49,7 @@ function failedClassOf(cause: string | undefined): RunEndClass {
 }
 
 export function runEndClassOf(outcome: Outcome, cause: string | undefined): RunEndClass {
-  if (outcome === 'stopped') return 'person';
+  if (outcome === 'stopped') return isInfraCause(cause) ? 'environment' : 'person';
   if (outcome === 'blocked')
     return cause?.startsWith(ENVIRONMENT_PREFIX) === true ? 'environment' : 'none';
   return outcome === 'failed' ? failedClassOf(cause) : 'none';

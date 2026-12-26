@@ -26,6 +26,10 @@ export function fakeSteps(set: Partial<Steps>): FakeSteps {
     sendOrder: hook('sendOrder', set.sendOrder),
     sendFollowUp: hook('sendFollowUp', set.sendFollowUp),
     answerDialog: hook('answerDialog', set.answerDialog),
+    holdAll: (input) => hook('holdAll', set.holdAll ?? (() => done(new Set<string>())))(input),
+    ...(set.refreshBoard === undefined
+      ? {}
+      : { refreshBoard: () => hook('refreshBoard', set.refreshBoard)(undefined) }),
     recoverAll: hook('recoverAll', set.recoverAll),
     claimForFreeSlots: hook('claimForFreeSlots', set.claimForFreeSlots),
     startBeat: hook('startBeat', set.startBeat),
@@ -47,6 +51,10 @@ export function fakeSteps(set: Partial<Steps>): FakeSteps {
     finishRun: hook('finishRun', set.finishRun),
     tickJobs: hook('tickJobs', set.tickJobs),
     selfUpdateDue: hook('selfUpdateDue', set.selfUpdateDue),
+    checkNewCode: () => hook('checkNewCode', set.checkNewCode)(undefined),
+    ...(set.readRules === undefined ? {} : { readRules: hook('readRules', set.readRules) }),
+    ...(set.moveClone === undefined ? {} : { moveClone: hook('moveClone', set.moveClone) }),
+    ...(set.roomPool === undefined ? {} : { roomPool: hook('roomPool', set.roomPool) }),
     probeHold: hook('probeHold', set.probeHold),
     postHoldEscalation: hook('postHoldEscalation', set.postHoldEscalation),
     housekeeping: hook('housekeeping', set.housekeeping ?? (() => done(QUIET_REPORT))),

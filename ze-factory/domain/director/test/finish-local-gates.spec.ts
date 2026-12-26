@@ -1,8 +1,10 @@
 import { describe, expect, it } from '@rstest/core';
+import { run } from '@better-effect/kernel';
 import {
   SAMPLE_AGENT,
   SAMPLE_ISSUE,
   SAMPLE_MODEL,
+  SAMPLE_RUN_DIR,
   SAMPLE_SHA,
   samplePull,
 } from '@better-effect/zf-testkit';
@@ -91,7 +93,7 @@ function skipped(bench: Awaited<ReturnType<typeof finished>>['bench']): readonly
   return bench.log.events.filter((event) => event.event === 'gate-skipped');
 }
 
-describe('the local gates of the finish: unit tests generated from this BDD description: Given a config that lists the local gates of a stage, When a green run finishes, Then the runner runs the listed gates only, still pushes and hands off, and writes one gate-skipped event for the gate that it leaves out (LGF-01), a red run with the same config still runs the preflight (LGF-02), a config with no key runs every gate as before and writes no event (LGF-03), a list for the other stage changes nothing (LGF-04), a red run with red-proof in place of the preflight runs no preflight, pushes, hands off and writes one gate-skipped event for the preflight of red (LGF-05), and a finding of red-proof comes back to the model as a follow-up with no push (LGF-06)', () => {
+describe('the local gates of the finish: unit tests generated from this BDD description: Given a config that lists the local gates of a stage, When a green run finishes, Then the runner runs the listed gates only, still pushes and hands off, and writes one gate-skipped event for the gate that it leaves out (LGF-01), a red run with the same config still runs the preflight (LGF-02), a config with no key runs every gate as before and writes no event (LGF-03), a list for the other stage changes nothing (LGF-04), a red run with red-proof in place of the preflight runs no preflight, pushes, hands off and writes one gate-skipped event for the preflight of red (LGF-05), and a finding of red-proof comes back to the model as a follow-up with no push (LGF-06), and a conflict with main writes the conflict files of the run again from the fetched main (LGF-07), and lanes of gates let the jobs of one run go beside each other (LGF-08), and so does the key of the parts of a lint gate, with no lanes (LGF-09)', () => {
   it('[LGF-01] a green run with the preflight left out runs no preflight, pushes, hands off and writes one gate-skipped event (valid)', async () => {
     const { bench, end } = await finished(seedOf({ localGates: GREEN_LOCAL }));
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'handed-off' } });
@@ -104,6 +106,33 @@ describe('the local gates of the finish: unit tests generated from this BDD desc
       },
     ]);
     expect(bench.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body ?? '').not.toContain('preflight');
+  });
+
+  it('[LGF-07] a green head that conflicts with main gets the conflict files written again from the fetched main, with no push (invalid)', async () => {
+    const seed = seedOf({
+      git: {
+        head: SAMPLE_SHA,
+        remote: { 'origin/main': MAIN, 'issue-3562': SAMPLE_SHA },
+        ranges: { [`${WORKTREE} HEAD..origin/issue-3562`]: 0 },
+        files: { [`${MAIN}:a.ts`]: 'main now\n' },
+        mergeChecks: {
+          [`${SAMPLE_SHA}|origin/main`]: {
+            kind: 'conflict',
+            tree: 't'.repeat(40),
+            files: ['a.ts'],
+          },
+        },
+      },
+    });
+    const { bench, end } = await finished(seed);
+    expect(end.kind).toBe('follow-up');
+    expect(bench.git.calls.map((call) => call.method)).not.toContain('pushSha');
+    const read = async (dir: string, name: string): Promise<unknown> =>
+      run(bench.files.runs.read(`${SAMPLE_RUN_DIR}/inputs${dir}`, name));
+    expect(await read('/main-side', 'a.ts')).toMatchObject({ value: 'main now\n' });
+    expect(JSON.stringify(await read('', 'main-conflicts.md'))).toContain(
+      `the text of main at \`${MAIN}\``,
+    );
   });
 
   it('[LGF-02] a red run runs its preflight when only green leaves it out (valid)', async () => {
@@ -171,5 +200,26 @@ describe('the local gates of the finish: unit tests generated from this BDD desc
     expect(bench.followUps).toHaveLength(1);
     expect(bench.followUps[0]?.lines.join('\n') ?? '').toContain('red-proof');
     expect(bench.followUps[0]?.lines.join('\n') ?? '').toContain('change no spec file');
+  });
+
+  it('[LGF-08] with lanes of gates the green run passes and hands off, and its queue jobs may run beside each other, while with no lanes they may not (valid, invalid)', async () => {
+    const lanes = [['clean-room'], ['lint-types'], ['vocabulary']];
+    const wide = await finished(seedOf({ localGates: GREEN_LOCAL, gateLanes: lanes }));
+    expect(wide.end).toMatchObject({ kind: 'finished', summary: { outcome: 'handed-off' } });
+    expect(wide.bench.queued.length).toBeGreaterThan(0);
+    expect(wide.bench.queued.every((job) => job.beside === true)).toBe(true);
+    const row = await finished(seedOf({ localGates: GREEN_LOCAL }));
+    expect(row.bench.queued.some((job) => job.beside === true)).toBe(false);
+  });
+
+  it('[LGF-09] with the parts of a lint gate beside each other the green run hands off, its jobs may run beside each other with no lanes, and the key off keeps them in a row (valid, invalid)', async () => {
+    const lintParts = { beside: true, alone: [] };
+    const wide = await finished(seedOf({ localGates: GREEN_LOCAL, lintParts }));
+    expect(wide.end).toMatchObject({ kind: 'finished', summary: { outcome: 'handed-off' } });
+    expect(wide.bench.queued.length).toBeGreaterThan(0);
+    expect(wide.bench.queued.every((job) => job.beside === true)).toBe(true);
+    const off = { beside: false, alone: [] };
+    const row = await finished(seedOf({ localGates: GREEN_LOCAL, lintParts: off }));
+    expect(row.bench.queued.some((job) => job.beside === true)).toBe(false);
   });
 });

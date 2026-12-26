@@ -8,6 +8,7 @@ import {
   LEASE_MS,
   MAX_GATE_ROUNDS,
   MAX_INPUT_ROUNDS,
+  NO_LIMIT,
   PICK_WAIT_MS,
   POLISH_EVERY_MS,
 } from '@better-effect/zf-model';
@@ -54,6 +55,7 @@ const UNIT_MS: Readonly<Record<string, number>> = Object.freeze({
   day: DAY_MS,
 });
 export const RETRY_KEY = 'retry';
+export const WINDOW_KEY = 'item-failure-window';
 export const WIP_PLAN_KEY = 'wip-plan';
 export const WIP_CODE_KEY = 'wip-code';
 
@@ -78,7 +80,6 @@ export const DEFAULT_PREPARE_ATTEMPTS = 3;
 export const DEFAULT_PREPARE_STEP_MS: Readonly<Record<string, number>> = Object.freeze({
   install: 20 * MINUTE_MS,
   'build-lint': 30 * MINUTE_MS,
-  'build-core': 30 * MINUTE_MS,
   'sync-website': 10 * MINUTE_MS,
   hooks: 5 * MINUTE_MS,
 });
@@ -156,15 +157,20 @@ function durationOf(line: string): LimitRead {
   return { kind: 'valid', value: Number(found[1]) * unit };
 }
 
+export function flowLimitOf(text: string, key: string): LimitRead {
+  const line = lineOfKey(text, key);
+  return line === undefined ? { kind: 'valid', value: NO_LIMIT } : countOf(line);
+}
+
 export function limitCountOf(text: string, key: string): LimitRead {
   const line = lineOfKey(text, key);
   return line === undefined ? { kind: 'invalid', line: undefined } : countOf(line);
 }
 
 export function limitOf(text: string, key: string): LimitRead {
+  if (key.startsWith('wip-')) return flowLimitOf(text, key);
   const line = lineOfKey(text, key);
-  if (line === undefined) return { kind: 'invalid', line: undefined };
-  return key.startsWith('wip-') ? countOf(line) : durationOf(line);
+  return line === undefined ? { kind: 'invalid', line: undefined } : durationOf(line);
 }
 
 function isFailureClass(name: string): name is FailureClass {
@@ -195,7 +201,7 @@ function timesOf(text: string): {
   for (const { key, field } of TIME_KEYS) {
     const read = limitOf(text, key);
     if (read.kind === 'valid') times[field] = read.value;
-    else missing.push(key);
+    else if (key !== WINDOW_KEY || read.line !== undefined) missing.push(key);
   }
   return { times, missing };
 }
@@ -216,11 +222,18 @@ function bodyOfKey(text: string, key: string): string {
 }
 
 function roundsOf(text: string, key: string): number | undefined {
-  const read = limitCountOf(text, key);
+  const read = flowLimitOf(text, key);
   return read.kind === 'valid' && read.value > 0 ? read.value : undefined;
 }
 
+const NO_FAILED_RUNS: Limits['failedRuns'] = Object.freeze({
+  ...DEFAULT_FAILED_RUNS,
+  slotInRow: NO_LIMIT,
+  runnerCount: NO_LIMIT,
+});
+
 function failedRunsOf(text: string): Limits['failedRuns'] | undefined {
+  if (lineOfKey(text, 'failed-runs') === undefined) return NO_FAILED_RUNS;
   const body = bodyOfKey(text, 'failed-runs');
   const inRow = positiveIn(body, /(\d+) failed runs?(?: of the model)? in a row/u);
   const count = positiveIn(body, /(\d+) failed runs?(?: of the model)? in \d+ minutes?/u);
@@ -256,7 +269,14 @@ export interface IntakeLimits {
   readonly perPass: number;
 }
 
+const NO_INTAKE_LIMIT: IntakeLimits = Object.freeze({
+  limit: NO_LIMIT,
+  perPlanner: NO_LIMIT,
+  perPass: NO_LIMIT,
+});
+
 export function intakeOf(text: string): IntakeLimits | undefined {
+  if (lineOfKey(text, 'intake') === undefined) return NO_INTAKE_LIMIT;
   const body = bodyOfKey(text, 'intake');
   const limit = wholeIn(body, /At most (\d+) pickable issues in plan/u);
   const perPlanner = positiveIn(body, /At least (\d+) for each active planner/u);
@@ -285,6 +305,7 @@ export function limitsOf(text: string): {
   const absent = checked.filter(([, value]) => value === undefined).map(([key]) => key);
   const limits: Limits = {
     ...times,
+    ...(lineOfKey(text, WINDOW_KEY) === undefined ? { itemFailureSkip: false } : {}),
     wipPlan: countFrom(text, WIP_PLAN_KEY),
     wipCode: countFrom(text, WIP_CODE_KEY),
     retry: retryBudgets(text),

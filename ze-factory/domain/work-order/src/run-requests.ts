@@ -4,6 +4,9 @@ import { attemptGit } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import { askedOf, input } from './request-kinds.ts';
 import type { Gathered, InputRequest, RequestContext, RequestRun } from './request-kinds.ts';
+import { namedPatch, PATCH_APPLIED } from './plan-proof.ts';
+import { requestStepsOf } from './prepare-steps.ts';
+import { forgetPatchedBuild, giveUpScratch } from './patched-target.ts';
 import { namesOfRound, runTargetProblems, runTestsProblems, targetLogName } from './run-rules.ts';
 import { runTreeOf } from './run-tree.ts';
 import type { RunTree } from './run-tree.ts';
@@ -39,10 +42,21 @@ function headOf(context: RequestContext, tree: string): Op<string> {
   });
 }
 
-function unpatchedTree(context: RequestContext, path: string, patch: string | undefined): Op<void> {
-  return op('run-tree-unpatch')(async (ctx) => {
+function unpatchedTree(
+  context: RequestContext,
+  place: { readonly runDir: string; readonly path: string },
+  request: RunRequest,
+): Op<void, StateError> {
+  const { runDir, path } = place;
+  const { patch } = request;
+  return op<{ errors: StateError }>('run-tree-unpatch')(async (ctx) => {
     if (patch === undefined) return;
-    await ctx.use(attemptGit(context.git.applyPatch(path, patch, true)));
+    const undone = await ctx.use(attemptGit(context.git.applyPatch(path, patch, true, 'nowarn')));
+    if (!undone.ok) await ctx.use(giveUpScratch(context, runDir, path));
+    else if (request.kind === 'run-target') {
+      const named = context.orderSpeed?.requestSteps === undefined ? undefined : patch;
+      await ctx.use(forgetPatchedBuild(context, runDir, path, named));
+    }
   });
 }
 
@@ -55,7 +69,7 @@ function gatherTests(
   const names = namesOfRound(slot.round, slot.ordinal);
   return op('gather-run-tests')(async (ctx) => {
     const head = await ctx.use(headOf(context, tree.path));
-    const patch = tree.patched ? ', with the patch of your request applied' : '';
+    const patch = tree.patched ? `, ${PATCH_APPLIED}` : '';
     const where = `${tree.label}, at \`${head}\`${patch}`;
     const runs = await ctx.use(runSpecs(context, { tree: tree.path, where }, request.specs));
     if (runs === undefined) return { files: [], failed: [], stopped: true };
@@ -90,8 +104,11 @@ function gatherTarget(
       }
     }
     const head = await ctx.use(headOf(context, tree.path));
-    const where = `${tree.label}, at \`${head}\``;
-    const ran = await ctx.use(runTarget(context, { tree: tree.path, where }, request));
+    const patch = tree.patched ? `, ${PATCH_APPLIED}` : '';
+    const where = `${tree.label}, at \`${head}\`${patch}`;
+    const ran = await ctx.use(
+      runTarget(context, { tree: tree.path, where, patched: tree.patched }, request),
+    );
     if (context.signal.aborted) return { files: [], failed: [], stopped: true };
     return {
       files: [
@@ -107,27 +124,49 @@ function gatherTarget(
   });
 }
 
+function reportNameOf(request: RunRequest, slot: RunSlot): string {
+  return request.kind === 'run-tests'
+    ? namesOfRound(slot.round, slot.ordinal).report
+    : targetLogName(slot.round, slot.ordinal, request.project, request.target);
+}
+
 export function gatherRun(
+  context: RequestContext,
+  run: RequestRun,
+  asked: RunRequest,
+  slot: RunSlot,
+): Op<RunGathered, StateError> {
+  return op<{ errors: StateError }>('gather-named-run')(async (ctx) => {
+    const read = await ctx.use(namedPatch(context.files, run.order.runDir, asked.patch));
+    if (read.kind === 'missing') {
+      return refused(asked, reportNameOf(asked, slot), read.why);
+    }
+    const { patch, ...rest } = asked;
+    const named = read.patch ?? patch;
+    const request = named === undefined ? rest : { ...rest, patch: named };
+    return ctx.use(gatherOne(context, run, request, slot));
+  });
+}
+
+function gatherOne(
   context: RequestContext,
   run: RequestRun,
   request: RunRequest,
   slot: RunSlot,
 ): Op<RunGathered, StateError> {
-  const name =
-    request.kind === 'run-tests'
-      ? namesOfRound(slot.round, slot.ordinal).report
-      : targetLogName(slot.round, slot.ordinal, request.project, request.target);
+  const name = reportNameOf(request, slot);
   return op<{ errors: StateError }>('gather-run')(async (ctx) => {
     const problems =
       request.kind === 'run-tests' ? runTestsProblems(request) : runTargetProblems(request);
     if (problems.length > 0) return refused(request, name, problems.join(' '));
+    const steps = requestStepsOf(context.orderSpeed, request);
     const tree = await ctx.use(
       runTreeOf(
         context,
         run,
         request.kind === 'run-tests'
-          ? { at: request.at, base: request.base, patch: request.patch }
-          : { at: undefined, patch: undefined },
+          ? { at: request.at, base: request.base, patch: request.patch, steps }
+          : { at: undefined, base: request.base, patch: request.patch, builds: true, steps },
       ),
     );
     if (tree.kind === 'stopped') return { files: [], failed: [], stopped: true };
@@ -137,8 +176,9 @@ export function gatherRun(
         ? gatherTests(context, tree, request, slot)
         : gatherTarget(context, tree, request, slot),
     );
-    if (tree.patched && request.kind === 'run-tests') {
-      await ctx.use(unpatchedTree(context, tree.path, request.patch));
+    if (tree.patched) {
+      const place = { runDir: run.order.runDir, path: tree.path };
+      await ctx.use(unpatchedTree(context, place, request));
     }
     return gathered;
   });
