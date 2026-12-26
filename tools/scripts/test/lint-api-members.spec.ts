@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it } from '@rstest/core';
 import { publicMembers } from '../lint-api-members.ts';
 import { publicEntryExports } from '../lint-api-symbols.ts';
 import { apiOk } from './support/lint-api-entries.ts';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
 import { SOURCES } from './support/lint-api-sources.ts';
 
 const CHECK_TIMEOUT_MS = 60_000;

@@ -2,7 +2,7 @@ import { globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv, env } from 'node:process';
 import { fencedBlocks, sampleShapes } from './doc-sample-blocks.ts';
-import { BASE_FLAG, baseOf, touchedGate } from './touched-gate.ts';
+import { BASE_FLAG, baseOf, touchedGate } from '@better-effect/tools-changed-files/touched-gate';
 
 export type SampleRule = 'copied-result-switch' | 'placeholder-op-name' | 'wildcard-module-syntax';
 

@@ -26,7 +26,7 @@ import {
 import type { FactReader, FileFact } from './result-files.ts';
 import { runRequestProblemsOf } from './run-rules.ts';
 import { changeBodyProblems, changeScopeProblems, changeShapeProblems } from './result-change.ts';
-import { isResultFile, resultProblems, withDefaultEffects } from './result-schema.ts';
+import { isResultFile, resultProblems, withDefaultEffects, withStepName } from './result-schema.ts';
 
 export interface ResultProblem {
   readonly path: string;
@@ -371,7 +371,7 @@ export function readResult(
     if (parsed.kind !== 'ok') {
       return { kind: 'invalid', problems: [{ path: '', message: 'the file is not valid JSON' }] };
     }
-    const value = withDefaultEffects(parsed.value);
+    const value = withStepName(withDefaultEffects(parsed.value));
     const schema = schemaProblemsOf(value);
     const decoded = decodeResult(value);
     if (schema.length > 0 || decoded === undefined) {

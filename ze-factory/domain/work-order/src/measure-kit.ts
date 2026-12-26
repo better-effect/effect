@@ -15,7 +15,10 @@ export const LINT_ARGS: readonly string[] = Object.freeze([
 ]);
 export const LINT_LINE = 'NX_DAEMON=false pnpm nx run tools:changed-lint --output-style=static';
 const HOW_HEADING: Readonly<RegExp> = Object.freeze(/^## .*\bHow\b/u);
-const FILE_HEADING: Readonly<RegExp> = Object.freeze(/^### `?([^\s`]+)`?(\s+\(new\))?\s*$/u);
+const FILE_HEADING: Readonly<RegExp> = Object.freeze(
+  /^### (?:\d+[.)]\s+)?`?([^\s`:]+)(?::\d+(?:-\d+)?)?`?(?:\s+\(([^()]*)\))?\s*$/u,
+);
+const NOT_ON_MAIN: Readonly<RegExp> = Object.freeze(/^(?:new|moved|deleted)(?: file)?(?:,|$)/u);
 const SAFE_PATH: Readonly<RegExp> = Object.freeze(/^[\w@.-]+(?:\/[\w@.-]+)+$/u);
 const LINTABLE: Readonly<RegExp> = Object.freeze(/\.(?:[cm]?[jt]sx?)$/u);
 const MAX_FILES = 60;
@@ -68,18 +71,29 @@ function safe(path: string): boolean {
   );
 }
 
-export function planFilesOf(issueText: string): readonly string[] {
-  const found: string[] = [];
+export interface PlanHeading {
+  readonly path: string;
+  readonly note: string;
+}
+
+export function planHeadingsOf(issueText: string): readonly PlanHeading[] {
+  const found: PlanHeading[] = [];
   let inHow = false;
   for (const line of issueText.split('\n')) {
     if (line.startsWith('## ')) inHow = HOW_HEADING.test(line);
     if (!inHow) continue;
     const heading = FILE_HEADING.exec(line);
     const path = heading?.[1];
-    if (path === undefined || heading?.[2] !== undefined || !safe(path)) continue;
-    if (!found.includes(path)) found.push(path);
+    if (path !== undefined) found.push({ path, note: heading?.[2]?.trim() ?? '' });
   }
-  return found.slice(0, MAX_FILES);
+  return found;
+}
+
+export function planFilesOf(issueText: string): readonly string[] {
+  const kept = planHeadingsOf(issueText)
+    .filter(({ path, note }) => safe(path) && !NOT_ON_MAIN.test(note))
+    .map(({ path }) => path);
+  return [...new Set(kept)].slice(0, MAX_FILES);
 }
 
 export interface MeasureReport {
