@@ -40,11 +40,13 @@ function flagsFrom(
 function writesFrom(
   section: Record<string, unknown>,
   problems: string[],
-): Pick<ClaimWalkConfig, 'writeWidth' | 'laneWaitSeconds' | 'shareNewWork'> {
+): Pick<ClaimWalkConfig, 'writeWidth' | 'parallelClaims' | 'laneWaitSeconds' | 'shareNewWork'> {
   const writeWidth = wholeFrom(section, { key: 'writeWidth', least: 0 }, problems);
+  const parallelClaims = wholeFrom(section, { key: 'parallelClaims', least: 0 }, problems);
   const laneWaitSeconds = wholeFrom(section, { key: 'laneWaitSeconds', least: 0 }, problems);
   return {
     ...(writeWidth === undefined ? {} : { writeWidth }),
+    ...(parallelClaims === undefined ? {} : { parallelClaims }),
     ...(laneWaitSeconds === undefined ? {} : { laneWaitSeconds }),
     ...(flagFrom(section, 'shareNewWork', problems) ? { shareNewWork: true } : {}),
   };

@@ -85,6 +85,7 @@ export interface CandidatePorts extends PendingPorts {
   readonly warmWidth?: number;
   readonly stopOnLimit?: boolean;
   readonly writeWidth?: number;
+  readonly parallelClaims?: number;
   readonly laneWaitMs?: number;
   readonly shareNewWork?: boolean;
   readonly listSlots?: boolean;

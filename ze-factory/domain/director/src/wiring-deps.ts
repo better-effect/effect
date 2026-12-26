@@ -200,15 +200,22 @@ function walkPortsOf({
   claimWalk,
 }: DirectorConfig): Pick<
   CandidatePorts,
-  'warmWidth' | 'stopOnLimit' | 'listSlots' | 'writeWidth' | 'laneWaitMs' | 'shareNewWork'
+  | 'warmWidth'
+  | 'stopOnLimit'
+  | 'listSlots'
+  | 'writeWidth'
+  | 'parallelClaims'
+  | 'laneWaitMs'
+  | 'shareNewWork'
 > {
   const { warmWidth, stopOnLimit, listSlots, shareNewWork } = claimWalk ?? {};
-  const { writeWidth = 0, laneWaitSeconds = 0 } = claimWalk ?? {};
+  const { writeWidth = 0, parallelClaims = 0, laneWaitSeconds = 0 } = claimWalk ?? {};
   return {
     ...(warmWidth === undefined ? {} : { warmWidth }),
     stopOnLimit: stopOnLimit === true,
     listSlots: listSlots === true,
     writeWidth,
+    parallelClaims,
     laneWaitMs: laneWaitSeconds * 1000,
     shareNewWork: shareNewWork === true,
   };

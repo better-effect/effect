@@ -11,14 +11,16 @@ export interface ClaimTurns {
     input: { readonly refuses: () => W | undefined; readonly shuts: (walked: W) => boolean },
   ) => Op<W, E>;
   readonly shut: () => boolean;
+  readonly slow: () => void;
 }
 
 export function claimTurns(width: number): ClaimTurns {
   const waiting: (() => void)[] = [];
   let held = 0;
   let isShut = false;
+  let most = width;
   const enter = async (): Promise<void> => {
-    if (held < width) {
+    if (held < most) {
       held += 1;
       return;
     }
@@ -29,12 +31,19 @@ export function claimTurns(width: number): ClaimTurns {
     await turn.promise;
   };
   const leave = (): void => {
-    const next = waiting.shift();
-    if (next === undefined) held -= 1;
-    else next();
+    held -= 1;
+    while (held < most) {
+      const next = waiting.shift();
+      if (next === undefined) return;
+      held += 1;
+      next();
+    }
   };
   return {
     shut: () => isShut,
+    slow: () => {
+      most = Math.min(most, 1);
+    },
     take: <W extends Walked, E>(
       work: Op<W, E>,
       input: { readonly refuses: () => W | undefined; readonly shuts: (walked: W) => boolean },

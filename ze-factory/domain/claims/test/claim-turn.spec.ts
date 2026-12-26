@@ -33,7 +33,7 @@ function refusesWhenShut(turns: ClaimTurns): typeof OPEN {
   return { ...OPEN, refuses: () => (turns.shut() ? { kind: 'cut' } : undefined) };
 }
 
-describe('claim turns: unit tests generated from this BDD description: Given a width and claims that want to write, When they take their turns, Then at most that many write at one time and each of them runs (CTU-01), a width of 0 has no queue (CTU-02), a claim that finds the tracker shut stops each claim behind it before it writes (CTU-03), and a claim that breaks gives its turn back (CTU-04)', () => {
+describe('claim turns: unit tests generated from this BDD description: Given a width and claims that want to write, When they take their turns, Then at most that many write at one time and each of them runs (CTU-01), a width of 0 has no queue (CTU-02), a claim that finds the tracker shut stops each claim behind it before it writes (CTU-03), and a claim that breaks gives its turn back (CTU-04), and turns that slow down let the claims in work end and then go one at a time (CTU-05)', () => {
   it('[CTU-01] ten claims with width 3 all run, at most three at one time (valid)', async () => {
     const turns = claimTurns(3);
     const seen = { now: 0, peak: 0, ran: 0 };
@@ -56,6 +56,18 @@ describe('claim turns: unit tests generated from this BDD description: Given a w
     const works = Array.from({ length: 5 }, () => turns.take(counted('outage', seen), input));
     expect(await kindsOf(works)).toStrictEqual(['outage', 'cut', 'cut', 'cut', 'cut']);
     expect(seen.ran).toBe(1);
+  });
+
+  it('[CTU-05] after a slow down the claims in work end and each later claim runs alone (valid)', async () => {
+    const turns = claimTurns(3);
+    const seen = { now: 0, peak: 0, ran: 0 };
+    const first = Array.from({ length: 3 }, () => turns.take(counted('claimed', seen), OPEN));
+    const later = { now: 0, peak: 0, ran: 0 };
+    const rest = Array.from({ length: 6 }, () => turns.take(counted('claimed', later), OPEN));
+    const all = kindsOf([...first, ...rest]);
+    turns.slow();
+    expect(new Set(await all)).toStrictEqual(new Set(['claimed']));
+    expect([seen.peak, later.ran, later.peak]).toStrictEqual([3, 6, 1]);
   });
 
   it('[CTU-04] a claim that breaks ends as a defect and the next claim still gets its turn (exceptional)', async () => {
