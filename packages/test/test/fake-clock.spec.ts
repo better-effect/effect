@@ -222,11 +222,15 @@ describe('test/fake-clock', () => {
     expect(nested.n).toBe(5);
   });
 
-  it('[B-TestClock-coreconc05-01] pending lists absolute deadlines', () => {
-    const clock = fakeClock();
+  it('[B-TestClock-coreconc05-01] pending() lists absolute deadlines, soonest first', async () => {
+    const clock = fakeClock({ now: 5_000 });
     watch(clock.sleep(2 * 60_000));
     watch(clock.sleep(60_000));
-    expect(clock.pending()).toEqual([60_000, 120_000]);
+    expect(clock.pending()).toEqual([65_000, 125_000]);
+    await clock.advance(60_000);
+    expect(clock.now()).toBe(65_000);
+    expect(clock.monotonic()).toBe(60_000);
+    expect(clock.pending()).toEqual([125_000]);
   });
 
   it('[B-TestClock-coreconc05-03] an aborted sleep disappears', async () => {

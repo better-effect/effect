@@ -4,10 +4,11 @@ import { describe, expect, it } from '@rstest/core';
 import { abortController } from '../../../kernel/test/support/abort-controller.ts';
 import { nextTask, trackTimers } from '../../../kernel/test/support/host-timers.ts';
 import { throwNow } from '../../../kernel/test/support/ops.ts';
-import { early, watch } from './async.ts';
+import { early, flush, watch } from './async.ts';
 
 export interface ClockDriver {
   readonly name: string;
+  readonly zeroSleepHostTimers: number;
   readonly context: () => RunContext;
   readonly pass: (ms: number) => Promise<void>;
   readonly idle: () => Promise<void>;
@@ -70,8 +71,8 @@ function countHostTimers<T>(act: () => T) {
 }
 
 export function clockContract(driver: ClockDriver): void {
-  const title = (scenarioNumber: number, behaviour: string): string =>
-    `[clock-contract:${String(scenarioNumber)}] ${driver.name}: ${behaviour}`;
+  const title = (scenarioNumber: number, behaviour: string, tag = ''): string =>
+    `[clock-contract:${String(scenarioNumber)}]${tag} ${driver.name}: ${behaviour}`;
 
   describe(`clock contract: ${driver.name}`, () => {
     it(title(1, 'now() grows by the time that passed'), async () => {
@@ -125,7 +126,8 @@ export function clockContract(driver: ClockDriver): void {
     it(
       title(
         5,
-        'sleep of 0, a negative or NaN ms resolves on the next host timer turn while the clock stands still',
+        'sleep of 0, a negative or NaN ms resolves on the next host turn while the clock stands still',
+        ' [regression]',
       ),
       async () => {
         const clock = await clockSeenBy(driver.context());
@@ -133,6 +135,7 @@ export function clockContract(driver: ClockDriver): void {
         await microtasks();
         expect(sleeps.map((sleeping) => sleeping.isDone())).toEqual([false, false, false]);
         await hostTimerTurn();
+        await flush();
         expect(sleeps.map((sleeping) => sleeping.isDone())).toEqual([true, true, true]);
         const outcomes = await Promise.all(sleeps.map(async (sleeping) => sleeping.outcome));
         expect(outcomes).toEqual([RESOLVED, RESOLVED, RESOLVED]);
@@ -152,7 +155,7 @@ export function clockContract(driver: ClockDriver): void {
         controller.abort(reason);
         return zero;
       });
-      expect(created).toBe(1);
+      expect(created).toBe(driver.zeroSleepHostTimers);
       expect(live).toBe(0);
       await hostTimerTurn();
       expect(sleeping.isDone()).toBe(true);

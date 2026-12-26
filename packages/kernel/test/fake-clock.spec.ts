@@ -1,7 +1,10 @@
 import { describe, expect, it } from '@rstest/core';
 import { DEFAULT_FAKE_CLOCK_START, fakeClock, op, run } from '../src/index.ts';
 import type { Clock, FakeClock } from '../src/index.ts';
+import { abortController } from './support/abort-controller.ts';
 import { expectAssignable } from './support/expect-type.ts';
+import { trackTimers } from './support/host-timers.ts';
+import { abortListenerCount } from './support/listeners.ts';
 import { early, flush } from './support/ops.ts';
 
 const MINUTE = 60_000;
@@ -189,5 +192,69 @@ describe('kernel/fake-clock', () => {
     expect(clock.pending()).toEqual([10 * MINUTE]);
     await clock.advance(10 * MINUTE);
     expect(await pending).toEqual({ kind: 'ok', value: 'woke' });
+  });
+
+  it('[FCK-01] pending() returns a fresh array on each call that no later change alters @DL-250', async () => {
+    const clock = fakeClock();
+    const sleeping = early(clock.sleep(MINUTE));
+    const first = clock.pending();
+    const second = clock.pending();
+    first.push(7);
+    expect(second).not.toBe(first);
+    expect(second).toEqual([MINUTE]);
+    await clock.advance(MINUTE);
+    await sleeping;
+    expect(second).toEqual([MINUTE]);
+    expect(clock.pending()).toEqual([]);
+  });
+
+  it('[FCK-02] a virtual sleep(0) resolves on the next settle turn without a move or a host timer @DL-250', async () => {
+    const clock = fakeClock({ now: 5_000 });
+    const timers = trackTimers();
+    try {
+      let isDone = false;
+      const sleeping = early(
+        clock.sleep(0).then(() => {
+          isDone = true;
+        }),
+      );
+      expect(clock.pending()).toEqual([]);
+      await flush();
+      expect(isDone).toBe(true);
+      await sleeping;
+      expect(timers.created()).toBe(0);
+    } finally {
+      timers.restore();
+    }
+    expect(clock.pending()).toEqual([]);
+    expect([clock.now(), clock.monotonic()]).toEqual([5_000, 0]);
+  });
+
+  it('[FCK-03] [regression] a virtual sleep(0) with an aborted signal rejects with the reason and leaves no listener @DL-250', async () => {
+    const clock = fakeClock();
+    const reason = new Error('stop');
+    const before = abortController();
+    before.abort(reason);
+    await expect(clock.sleep(0, { signal: before.signal })).rejects.toBe(reason);
+    expect(abortListenerCount(before.signal)).toBe(0);
+    const during = abortController();
+    const sleeping = early(clock.sleep(0, { signal: during.signal }));
+    during.abort(reason);
+    await expect(sleeping).rejects.toBe(reason);
+    expect(abortListenerCount(during.signal)).toBe(0);
+    const quiet = abortController();
+    await clock.sleep(0, { signal: quiet.signal });
+    expect(abortListenerCount(quiet.signal)).toBe(0);
+  });
+
+  it('[FCK-04] pending() is empty after a virtual sleep(0) with a signal resolves or aborts @DL-250', async () => {
+    const clock = fakeClock();
+    await clock.sleep(0, { signal: abortController().signal });
+    expect(clock.pending()).toEqual([]);
+    const controller = abortController();
+    const sleeping = early(clock.sleep(0, { signal: controller.signal }));
+    controller.abort(new Error('stop'));
+    await expect(sleeping).rejects.toThrow('stop');
+    expect(clock.pending()).toEqual([]);
   });
 });

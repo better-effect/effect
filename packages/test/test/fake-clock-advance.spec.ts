@@ -240,7 +240,7 @@ describe('test/fake-clock', () => {
     await chain;
   });
 
-  it('[new] advance(0) wakes no virtual timer that is not due; a 0 ms sleep resolves on the host timer', async () => {
+  it('[new] advance(0) wakes no virtual timer that is not due; a 0 ms sleep resolves on the next settle turn', async () => {
     const clock = fakeClock();
     const woke: string[] = [];
     const zero = early(
@@ -274,6 +274,7 @@ describe('test/fake-clock', () => {
     );
     expect(clocks.map((clock) => clock.pending())).toEqual([[], []]);
     await hostTimerTurn();
+    await flush();
     expect(sleeps.map((sleeping) => sleeping.isDone())).toEqual(
       Array.from({ length: 6 }, () => true),
     );
