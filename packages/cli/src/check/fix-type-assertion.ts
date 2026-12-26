@@ -1,5 +1,6 @@
 import { causeOf, panic, run } from '@better-effect/core';
 import { isRecord } from '@better-effect/kernel/guards';
+import { relative, sep } from 'node:path';
 import type { Rule, SourceCode } from 'eslint';
 import {
   TypeFlags,
@@ -30,6 +31,7 @@ import type {
   TypeNode,
 } from 'typescript';
 import type { FixGenerator } from './fix.ts';
+import { jsonAssertionEnds } from './fix-json-assertion.ts';
 import {
   LEFT_ASSERTION_ANY,
   LEFT_ASSERTION_COMMENT,
@@ -39,6 +41,7 @@ import {
   TYPE_ASSERTION_RULE,
   editFilesOf,
   hasCommentIn,
+  isTestFile,
   leftPlan,
   planAt,
   siteLinter,
@@ -64,6 +67,8 @@ const RECORDER_RULE = `${RECORDER_PLUGIN}/type-assertions`;
 const AS_WORD = Object.freeze(/\bas\b/u);
 
 const WORD_CHARACTER = Object.freeze(/[$\p{ID_Continue}]/u);
+
+const JOINING_TOKEN = Object.freeze(/^[([`]/u);
 
 function isProgram(value: unknown): value is Program {
   return (
@@ -168,25 +173,35 @@ function onceOf(read: () => boolean): () => boolean {
   };
 }
 
-function editOf(node: AsExpression): TextEdit {
+function terminatorAt(sourceCode: SourceCode, end: number): string {
+  const next = sourceCode.ast.tokens.find((token) => token.range[0] >= end);
+  return next !== undefined && JOINING_TOKEN.test(next.value) ? ';' : '';
+}
+
+function editOf(node: AsExpression, sourceCode: SourceCode): TextEdit {
   const replaced = isParenthesizedExpression(node.parent) ? node.parent : node;
   const start = replaced.getStart();
   const before = replaced.getSourceFile().text.charAt(start - 1);
   const space = WORD_CHARACTER.test(before) ? ' ' : '';
-  return { start, end: replaced.end, text: `${space}${node.expression.getText()}` };
+  const terminator = terminatorAt(sourceCode, replaced.end);
+  return { start, end: replaced.end, text: `${space}${node.expression.getText()}${terminator}` };
 }
 
 function planOf(site: AssertionSite, sourceCode: SourceCode, hasErrors: () => boolean): Plan {
   const { node, value, declared } = site;
   if (isAny(value)) return leftPlan(LEFT_ASSERTION_ANY);
   if (!isNameRead(node.expression)) return leftPlan(LEFT_ASSERTION_NOT_A_NAME);
-  const edit = editOf(node);
+  const edit = editOf(node, sourceCode);
   if (hasCommentIn(sourceCode, edit.start, edit.end)) return leftPlan(LEFT_ASSERTION_COMMENT);
   if (isAny(declared) || hasErrors()) return leftPlan(LEFT_ASSERTION_UNPROVEN);
   return { kind: 'rewrite', edit };
 }
 
-function recordFile(context: Rule.RuleContext, records: RecordOfSite[]): void {
+function recordFile(
+  context: Rule.RuleContext,
+  records: RecordOfSite[],
+  owned: ReadonlySet<number>,
+): void {
   const parserServices: unknown = context.sourceCode.parserServices;
   const program = programIn(parserServices);
   const file = program?.getSourceFile(context.filename);
@@ -194,6 +209,7 @@ function recordFile(context: Rule.RuleContext, records: RecordOfSite[]): void {
   const checker = program.getTypeChecker();
   const hasErrors = onceOf(() => hasTypeError(program, file));
   for (const node of assertionsIn(file)) {
+    if (owned.has(node.end)) continue;
     const site = siteAt(checker, node);
     if (site === undefined) continue;
     const loc = context.sourceCode.getLocFromIndex(node.getStart());
@@ -209,11 +225,19 @@ function recordFile(context: Rule.RuleContext, records: RecordOfSite[]): void {
 function recorderRule(records: RecordOfSite[]): Rule.RuleModule {
   return {
     meta: { schema: [] },
-    create: (context) => ({
-      Program: () => {
-        recordFile(context, records);
-      },
-    }),
+    create: (context) => {
+      const owned = new Set<number>();
+      const isTest = isTestFile(relative(context.cwd, context.filename).split(sep).join('/'));
+      return {
+        CallExpression: (node) => {
+          if (!isTest) return;
+          for (const end of jsonAssertionEnds(node, context.sourceCode)) owned.add(end);
+        },
+        'Program:exit': () => {
+          recordFile(context, records, owned);
+        },
+      };
+    },
   };
 }
 

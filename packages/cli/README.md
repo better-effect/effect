@@ -58,7 +58,7 @@ The generator writes one version line at the top of each airlock that it creates
 
 ## check --fix: mechanical fixes
 
-Step 1 of `better-effect check --fix` also runs fixes of its own. The await and airlock fixes read the test files of the project: files under a `test`, `tests` or `__tests__` folder, and files named `*.spec.*` or `*.test.*`. The two assertion fixes, for empty arrays and for returned values, read every TypeScript file in scope. The fix for returned values type-checks each file that holds the word `as`, also when the word stands only in an import alias. The `files` arguments limit the scan.
+Step 1 of `better-effect check --fix` also runs fixes of its own. The await, airlock and `JSON.parse` fixes read only the test files of the project: files under a `test`, `tests` or `__tests__` folder, and files named `*.spec.*` or `*.test.*`. The two assertion fixes, for empty arrays and for returned values, read every TypeScript file in scope. The fix for returned values type-checks each file that holds the word `as`, also when the word stands only in an import alias. The `files` arguments limit the scan.
 
 Each site gets one report line after the `fixed:` lines, in file and line order:
 
@@ -102,7 +102,7 @@ Other empty array assertions are left for the agent, including mutable propertie
 
 ### Type assertions that the return type does not need
 
-The lines of this fix name the rule `@typescript-eslint/consistent-type-assertions`. A site is an `as` assertion, other than `as const`, that a function, method or arrow with a written return type returns. It may stand inside parentheses and inside the branches of a conditional expression. The declared type must accept the value without the assertion. An empty array belongs to the section above.
+The lines of this fix name the rule `@typescript-eslint/consistent-type-assertions`. A site is an `as` assertion, other than `as const`, that a function, method or arrow with a written return type returns. It may stand inside parentheses and inside the branches of a conditional expression. The declared type must accept the value without the assertion. An empty array belongs to the section above. An assertion on `JSON.parse` in a test file belongs to the section "Assertions on JSON.parse in tests".
 
 For example, `Array.isArray(inputs) ? (inputs as readonly unknown[]) : undefined` becomes `Array.isArray(inputs) ? inputs : undefined`.
 
@@ -113,6 +113,8 @@ For example, `Array.isArray(inputs) ? (inputs as readonly unknown[]) : undefined
 | A comment sits inside the replaced text              | left for the agent: a comment sits inside the assertion: move the comment, then remove the assertion by hand                                           |
 | The declared type is `any`, or there is a type error | left for the agent: the declared return type is `any`, or this file or a file that it imports has a type error: fix that first, then run the fix again |
 | Each other site                                      | mechanical (allow-list)                                                                                                                                |
+
+When the next line starts with `(`, `[` or a template literal, the edit ends with `;`, so that the two statements stay apart.
 
 A type error in the file, or in a project file that it imports, stops the edit, also when the error has nothing to do with the site. Install the packages and generate the files before you run the fix.
 
