@@ -1,16 +1,48 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { unreachable } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import type { PackageOptions } from '../new-package.ts';
-import { main, renderPackage } from '../new-package.ts';
+import type { PackageOptions, WorkspaceLayout } from '../src/index.ts';
+import { main, renderPackage } from '../src/index.ts';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 
+type FlagPair = readonly [flag: string, value: string];
+
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
-const SCRIPT = path.resolve(import.meta.dirname, '../new-package.ts');
+const SCRIPT = path.resolve(import.meta.dirname, '../src/main.ts');
+const FIXTURE = path.resolve(import.meta.dirname, 'fixtures/rendered-packages.json');
+const SCHEMA_MANIFEST = '@better-effect/schema/package.json';
+const VERSION_FIELD = /"version": "[^"]*"/u;
 const ROOT_TSCONFIG = JSON.stringify({ references: [{ path: './tools' }] }, null, 2);
+const LAYOUT: WorkspaceLayout = {
+  packagesFolder: 'packages',
+  sizeCheckScript: 'tools/scripts/size-check.ts',
+  apiReportScript: 'tools/scripts/api-report.ts',
+  distScanScript: 'packages/cli/scripts/dist-scan-gate.ts',
+  loweredUsingFile: 'tools/rslib/lowered-using.json',
+};
+const LAYOUT_PAIRS: readonly FlagPair[] = [
+  ['--packages', LAYOUT.packagesFolder],
+  ['--size-check', LAYOUT.sizeCheckScript],
+  ['--api-report', LAYOUT.apiReportScript],
+  ['--dist-scan', LAYOUT.distScanScript],
+  ['--lowered-using', LAYOUT.loweredUsingFile],
+];
+const LAYOUT_ARGS: readonly string[] = LAYOUT_PAIRS.flat();
+const RECORDED: readonly Omit<PackageOptions, 'layout'>[] = [
+  { name: 'core', kind: 'core', peers: [], description: 'Core package.' },
+  { name: 'demo', kind: 'package', peers: ['core'], description: 'Demo package.' },
+  { name: 'sample-plugin', kind: 'plugin', peers: [], description: 'Sample plugin.' },
+  {
+    name: 'kit',
+    kind: 'kit',
+    peers: ['core', 'schedule'],
+    description: 'One subpath per package.',
+  },
+];
 const tempDirs: string[] = [];
 const capture = useConsoleCapture();
 
@@ -20,6 +52,7 @@ function options(overrides: Partial<PackageOptions> = {}): PackageOptions {
     kind: 'core',
     peers: [],
     description: 'Core package.',
+    layout: LAYOUT,
     ...overrides,
   };
 }
@@ -121,13 +154,26 @@ function snapshot(dir: string): readonly string[] {
     .toSorted();
 }
 
-async function run(
+async function runWith(
   tmp: string,
   args: readonly string[],
 ): Promise<{ readonly code: number; readonly text: string }> {
   capture.lines.splice(0);
   const code = await main(args, tmp);
   return { code, text: capture.lines.splice(0).join('\n') };
+}
+
+const run = (tmp: string, args: readonly string[]): ReturnType<typeof runWith> =>
+  runWith(tmp, [...LAYOUT_ARGS, ...args]);
+
+function badLayouts(flag: string): readonly (readonly [string, readonly string[]])[] {
+  const others = LAYOUT_PAIRS.filter(([name]) => name !== flag);
+  const own = LAYOUT_PAIRS.filter(([name]) => name === flag);
+  return [
+    [`${flag} is missing`, others.flat()],
+    [`${flag} is empty`, [...others.flat(), flag, '']],
+    [`${flag} is repeated`, [...LAYOUT_ARGS, ...own.flat()]],
+  ];
 }
 
 afterEach(() => {
@@ -368,7 +414,7 @@ describe('new-package', () => {
     const tmp = makeWorkspace();
     const { status, stdout, stderr } = spawnSync(
       process.execPath,
-      [SOURCE_CONDITION, SCRIPT, '--name', 'demo', '--kind', 'core', '--dry-run'],
+      [SOURCE_CONDITION, SCRIPT, ...LAYOUT_ARGS, '--name', 'demo', '--kind', 'core', '--dry-run'],
       { cwd: tmp, encoding: 'utf8' },
     );
     expect(status, stderr).toBe(0);
@@ -489,6 +535,42 @@ describe('new-package', () => {
     for (const kind of ['core', 'package', 'plugin'] as const) {
       const files = render({ name: kind === 'plugin' ? '@better-effect/lint' : 'demo', kind });
       expect(json(files, 'project.json')['implicitDependencies']).toStrictEqual(['!tools']);
+    }
+  });
+
+  it('[NP-31] every kind renders the recorded files', () => {
+    const rendered = Object.fromEntries(
+      RECORDED.map((recorded) => [
+        recorded.kind,
+        renderPackage(options(recorded)).map((file) => ({
+          path: file.path,
+          content: file.content.replace(VERSION_FIELD, '"version": "<version>"'),
+        })),
+      ]),
+    );
+    expect(rendered).toStrictEqual(parseObject(readFileSync(FIXTURE, 'utf8')));
+  });
+
+  it('[NP-32] a kit with the peer schema repeats the optional zod peer of the schema manifest', () => {
+    const schema: unknown = createRequire(import.meta.url)(SCHEMA_MANIFEST);
+    const range = child(schema, 'peerDependencies')['zod'];
+    expect(range).toStrictEqual(expect.any(String));
+    const manifest = json(
+      render({ name: 'kit', kind: 'kit', peers: ['core', 'schema'] }),
+      'package.json',
+    );
+    expect(manifest['peerDependencies']).toStrictEqual({ zod: range });
+    expect(manifest['peerDependenciesMeta']).toStrictEqual({ zod: { optional: true } });
+  });
+
+  it('[NP-33] a missing, an empty and a repeated layout argument print the usage, write nothing and exit 2', async () => {
+    const tmp = makeWorkspace();
+    const before = snapshot(tmp);
+    for (const [label, layout] of LAYOUT_PAIRS.flatMap(([flag]) => badLayouts(flag))) {
+      const result = await runWith(tmp, [...layout, '--name', 'demo', '--kind', 'core']);
+      expect(result.code, label).toBe(2);
+      for (const [flag] of LAYOUT_PAIRS) expect(result.text, label).toContain(flag);
+      expect(snapshot(tmp), label).toStrictEqual(before);
     }
   });
 });

@@ -34,7 +34,7 @@ export const ALPHA_LINE = /^0\.1\.0-alpha\.(\d+)$/;
 export const DEPS = 'packages/cli/src/deps.ts';
 export const RUN = 'packages/cli/src/upgrade/run.ts';
 export const PRESETS = 'packages/lint/src/presets.ts';
-export const SCAFFOLD = 'tools/scripts/new-package.ts';
+export const SCAFFOLD = 'packages/tools/new-package/src/manifest.ts';
 export const SITES: readonly string[] = [DEPS, RUN, PRESETS, SCAFFOLD];
 
 export const CONFIG = '.changeset/config.json';
