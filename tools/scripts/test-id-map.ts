@@ -156,7 +156,7 @@ function namedBy(
 }
 
 export function scanTestIds(source: string, file: string): readonly TestIdMention[] {
-  const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+  const sourceFile = parseSource(file, source);
   const nodes = nodesOf(sourceFile);
   const proving = provingCalls(sourceFile, file, nodes);
   return nodes.filter(ts.isCallExpression).flatMap((call) => {
