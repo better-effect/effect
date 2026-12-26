@@ -114,6 +114,7 @@ export {
   infraWhyOf,
   isHostFault,
   isInfraCause,
+  isLimitCause,
   isLockFault,
 } from './host-fault.ts';
 export { DEFAULT_START_CHECKS } from './start-checks-config.ts';
@@ -164,7 +165,13 @@ export { CREATES_MIN, DEFAULT_GH_BUDGET } from './gh-budget-config.ts';
 export type { GhBudgetConfig } from './gh-budget-config.ts';
 export { DEFAULT_PROFILES, PROFILES_FOLDER, profileFolderOf } from './profiles-config.ts';
 export type { ProfilesConfig } from './profiles-config.ts';
-export type { ActsFor, GithubAppConfig, GithubConfig } from './github-config.ts';
+export type {
+  ActsFor,
+  GithubAppConfig,
+  GithubConfig,
+  ItemReads,
+  QuestionScan,
+} from './github-config.ts';
 export { DEFAULT_EARLY_GATES } from './early-gates-config.ts';
 export type { EarlyGatesConfig } from './early-gates-config.ts';
 export { gateLanesProblem } from './gate-lanes-config.ts';
