@@ -15,6 +15,15 @@ export interface KeyFileInput {
   readonly repositories: readonly string[];
 }
 
+export function keyPathOf(
+  { file, home }: Pick<KeyFileInput, 'file' | 'home'>,
+  paths: Pick<typeof path, 'join' | 'resolve'> = path,
+): string {
+  return file.startsWith(HOME_START)
+    ? paths.join(home, file.slice(HOME_START.length))
+    : paths.resolve(file);
+}
+
 function isInside(folder: string, file: string): boolean {
   const relative = path.relative(folder, file);
   return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
@@ -40,10 +49,8 @@ export function keyOfText(text: string): Op<KeyObject, TrackerError> {
 
 export function keyOfFile(input: KeyFileInput): Op<KeyObject, TrackerError> {
   return op<{ errors: TrackerError }>('github-app-key-file')(async (ctx) => {
-    const { file, home, repositories } = input;
-    const full = file.startsWith(HOME_START)
-      ? path.join(home, file.slice(HOME_START.length))
-      : path.resolve(file);
+    const { repositories } = input;
+    const full = keyPathOf(input);
     const real = realFile(full);
     if (real.kind !== 'ok') return ctx.fail(refusalOf(real));
     const named = path.join(realOr(path.dirname(full)), path.basename(full));

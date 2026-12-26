@@ -1,10 +1,4 @@
-import {
-  AGENT_ERROR,
-  STATE_VERSION,
-  failureExpired,
-  isoOf,
-  startIDOf,
-} from '@better-effect/zf-model';
+import { STATE_VERSION, failureExpired, isoOf, startIDOf } from '@better-effect/zf-model';
 import type {
   Caps,
   Cooldown,
@@ -15,6 +9,7 @@ import type {
   SlotRecord,
   StartPlan,
 } from '@better-effect/zf-model';
+import { oneSessionEvidence } from './vendor-faults.ts';
 
 export interface StartInput {
   readonly plan: StartPlan;
@@ -67,7 +62,7 @@ function keptCooldown(
 const DROPPED_AT_START: readonly string[] = Object.freeze(['self-update', 'base-move']);
 
 function droppedAtStart(record: HoldRecord, byPerson: boolean): boolean {
-  if (record.cause === 'provider-limited' && record.evidence === AGENT_ERROR) return true;
+  if (record.cause === 'provider-limited' && oneSessionEvidence(record.evidence)) return true;
   if (record.scope === 'runner') {
     return DROPPED_AT_START.includes(record.cause) || (byPerson && record.cause === 'failed-runs');
   }

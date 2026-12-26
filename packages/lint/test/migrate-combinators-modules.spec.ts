@@ -102,12 +102,12 @@ const graphTargets =
     graph[file] ?? [];
 
 function expectWorkingReaders(): void {
-  expect(moduleTargets(PROBE_PATH, "import type { CallSpec } from './suggest.js';")).toEqual([
+  expect(moduleTargets(PROBE_PATH, "import type { CallSpec } from './suggest.js';")).toStrictEqual([
     { specifier: './suggest.js', resolved: ENTRY_PATH },
   ]);
   const directory = moduleTargets(PROBE_PATH, `void import('${DIRECTORY_SPECIFIER}');`);
-  expect(directory).toEqual([{ specifier: DIRECTORY_SPECIFIER, resolved: undefined }]);
-  expect(unresolvedEdges(PROBE_PATH, directory)).toEqual([
+  expect(directory).toStrictEqual([{ specifier: DIRECTORY_SPECIFIER, resolved: undefined }]);
+  expect(unresolvedEdges(PROBE_PATH, directory)).toStrictEqual([
     `${FOLDER_NAME}/probe.ts -> ${DIRECTORY_SPECIFIER} (unresolved)`,
   ]);
   const cycle = graphTargets({
@@ -122,22 +122,24 @@ function expectWorkingReaders(): void {
 
 describe('lint/migrate-combinators-modules', () => {
   it('[SM-01] [regression] the entry keeps its eight runtime exports', async () => {
-    expect(Object.keys(await load(ENTRY_NAME)).toSorted()).toEqual([...ENTRY_EXPORTS].toSorted());
+    expect(Object.keys(await load(ENTRY_NAME)).toSorted()).toStrictEqual(
+      [...ENTRY_EXPORTS].toSorted(),
+    );
   });
 
   it('[SM-02] each module exports its own names and the entry passes the same values on', async () => {
-    expect(missingModules()).toEqual([]);
+    expect(missingModules()).toStrictEqual([]);
     const entry = await load(ENTRY_NAME);
     const passedOn: string[] = [];
     for (const [name, exported] of Object.entries(MODULE_EXPORTS)) {
       const loaded = await load(name);
-      expect(Object.keys(loaded).toSorted(), name).toEqual([...exported].toSorted());
+      expect(Object.keys(loaded).toSorted(), name).toStrictEqual([...exported].toSorted());
       for (const shared of exported.filter((symbol) => ENTRY_EXPORTS.includes(symbol))) {
         expect(entry[shared], shared).toBe(loaded[shared]);
         passedOn.push(shared);
       }
     }
-    expect(passedOn.toSorted()).toEqual([...ENTRY_EXPORTS].toSorted());
+    expect(passedOn.toSorted()).toStrictEqual([...ENTRY_EXPORTS].toSorted());
   });
 
   it('[SM-03] each file of the folder stays within 400 lines', () => {
@@ -147,14 +149,14 @@ describe('lint/migrate-combinators-modules', () => {
       .filter(
         (file) => lineCount(readFileSync(join(MODULE_DIR, file), 'utf8')) > MODULE_LINE_LIMIT,
       );
-    expect(tooLong).toEqual([]);
+    expect(tooLong).toStrictEqual([]);
   });
 
   it('[SM-04] no module behind the entry depends on it or on itself', () => {
     expectWorkingReaders();
-    expect(missingModules()).toEqual([]);
+    expect(missingModules()).toStrictEqual([]);
     const files = MODULE_NAMES.map(rulePath);
-    expect(files.flatMap((file) => unresolvedEdges(file, targetsIn(file)))).toEqual([]);
+    expect(files.flatMap((file) => unresolvedEdges(file, targetsIn(file)))).toStrictEqual([]);
     for (const file of files) {
       expect(fileTargets(file), file).not.toContain(ENTRY_PATH);
       const reached = reachable(file, fileTargets);
