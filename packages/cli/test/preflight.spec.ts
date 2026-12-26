@@ -19,7 +19,7 @@ function project(packageJson: Readonly<Record<string, unknown>>): ProjectInfo {
   return {
     cwd: CWD,
     tsconfig: 'tsconfig.json',
-    packageJson,
+    packageJSON: packageJson,
     bundlerEntries: [],
     importStyle: 'packages',
     extension: '.ts',
