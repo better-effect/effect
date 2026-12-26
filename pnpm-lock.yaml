@@ -816,6 +816,15 @@ importers:
         specifier: workspace:*
         version: link:../../../ze-factory/domain/work-order
 
+  packages/tools/rule-findings:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+
   packages/tools/test-support:
     dependencies:
       '@better-effect/core':
