@@ -198,21 +198,27 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     return done.kind === 'ok' ? done.value : done;
   };
 
+  const hitAfterClock = (key: MemoKey): Done<A, E> | undefined => {
+    if (table.slots.get(key)?.kind !== 'stored') return undefined;
+    const now = readClock(clock);
+    const current = table.slots.get(key);
+    if (current?.kind !== 'stored') return undefined;
+    if (current.expiresAt > now) {
+      table.put(key, current);
+      return current.result;
+    }
+    table.slots.delete(key);
+    return undefined;
+  };
+
   const lookup = (
     key: MemoKey,
     signal: AbortSignal | undefined,
   ): Promise<Done<A, E>> | undefined => {
-    const now = table.slots.get(key)?.kind === 'stored' ? readClock(clock) : undefined;
-    // The clock is user code that can write or remove the key, so the slot is read after it.
-    const found = table.slots.get(key);
-    if (found?.kind === 'stored' && now !== undefined) {
-      if (found.expiresAt > now) {
-        table.put(key, found);
-        return Promise.resolve(found.result);
-      }
-      table.slots.delete(key);
-    }
+    const hit = hitAfterClock(key);
+    if (hit !== undefined) return Promise.resolve(hit);
     if (!share) return undefined;
+    const found = table.slots.get(key);
     const pending = found?.kind === 'pending' ? found : undefined;
     const waiting = table.refreshing.get(key) ?? pending;
     return waiting === undefined ? undefined : table.join(waiting, signal);
@@ -254,7 +260,6 @@ export function memo<Args extends readonly unknown[], A, E, R>(
         load.stop = (reason): void => {
           task.abort(reason);
         };
-        // The last waiter can leave while the loader starts, before `stop` can reach the task.
         if (isCancelled(load)) task.abort(load.reason);
         const done = await task.done;
         return done.kind === 'ok' ? done.value : done;
