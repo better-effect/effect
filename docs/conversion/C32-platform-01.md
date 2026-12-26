@@ -1461,12 +1461,12 @@ Bind, receive as an async iterator, send, and close with the op:
 import { createSocket } from "node:dgram";
 import { on } from "node:events";
 
-class UdpBindFailed extends NamedError("UdpBindFailed")<{ port: number; cause: unknown }> {}
+// The error classes and classifiers come from the "Error classification" example of the `DatagramSocket` page.
 
 const listen = (port: number, handle: (msg: Buffer, from: { address: string; port: number }) => void) =>
-  op<{ errors: UdpBindFailed }>('bindSocket')(async ({ signal, use }) => {
+  op<{ errors: DatagramSocketOpenError }>('bindSocket')(async ({ signal, use }) => {
     const socket = createSocket({ type: "udp4", reuseAddr: true, signal }); // abort closes the socket
-    await use(airlock({ classify: (cause) => new UdpBindFailed({ port, cause }) })(() => new Promise<void>((ok, no) => { socket.once("error", no); socket.bind(port, ok); })));
+    await use(airlock({ classify: (cause) => toDatagramSocketOpenError(cause) })(() => new Promise<void>((resolve, reject) => { socket.once("error", reject); socket.bind(port, resolve); })));
     socket.setBroadcast(true);
     try {
       for await (const [msg, rinfo] of on(socket, "message", { signal })) handle(msg, rinfo);
@@ -1475,12 +1475,12 @@ const listen = (port: number, handle: (msg: Buffer, from: { address: string; por
     }
   });
 
-// send: await new Promise<void>((ok, no) => socket.send(bytes, 41234, "192.0.2.10", (e) => (e ? no(e) : ok()))) lifted into UdpSendFailed
+// send: await new Promise<void>((resolve, reject) => socket.send(bytes, 41234, "192.0.2.10", (error) => (error ? reject(error) : resolve()))) lifted with toDatagramSocketWriteError(cause, { host, port }) into DatagramSocketWriteError
 ```
 
 ## Notes and gaps
 
-- Coherent with C30 (`socket/DatagramSocket` → `node:dgram`, packets as an async iterable with `on(sock, 'message', { signal })`, a `channel` from `@better-effect/sync` when the consumer can fall behind). Failure tags are C30's: `UdpBindFailed`, `UdpSendFailed`, `UdpReceiveFailed`, `UdpClosed`.
+- Coherent with C30 (`socket/DatagramSocket` → `node:dgram`, packets as an async iterable with `on(sock, 'message', { signal })`, a `channel` from `@better-effect/sync` when the consumer can fall behind). Failure classes are C30's: `DatagramSocketOpenError`, `DatagramSocketWriteError`, `DatagramSocketReadError`, `DatagramSocketClosedError`.
 - `node:dgram` is the portable choice (C-02: Node ≥ 24, Bun, Deno). `Bun.udpSocket` is faster and has `sendMany`, at the cost of running only on Bun.
 - Upstream resolves a host-name peer once when the socket opens and handles IPv6 zone ids itself. `dgram` resolves on each send unless you `connect()`; zone ids go in the address string (`fe80::1%eth0`).
 - UDP has no backpressure and no delivery guarantee: a typed "send failed" covers local errors only.
