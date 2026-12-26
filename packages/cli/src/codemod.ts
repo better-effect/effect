@@ -21,7 +21,7 @@ import {
   usesEffect,
 } from './codemod-rules.ts';
 import type { CodemodWriteError, FileHintOptions, KeyChannel } from './codemod-rules.ts';
-import { idempotentCalls, retryCalls } from './idempotent-marks.ts';
+import { addedIdempotentCalls, idempotentCalls } from './idempotent-marks.ts';
 import { loadMappingTable, loadMessageKeyWins, loadMessageKeys } from './mapping-table.ts';
 import type { Ports } from './ports.ts';
 import { formatFiles, mergeImports } from './tidy.ts';
@@ -114,21 +114,8 @@ const readMarks = (
     const marks: IdempotentMark[] = [];
     for (const file of [...changed].toSorted()) {
       const text = await ctx.use(textOrEmpty(resolve(cwd, file), ports));
-      const calls = idempotentCalls(text);
-      if (calls.length === 0) continue;
-      const after = retryCalls(text);
-      const olds = retryCalls(before.get(file) ?? '');
-      const paired = after.length === olds.length;
-      const wrapped = after.flatMap((retry, index) =>
-        retry.marked ? [olds[index]?.text ?? ''] : [],
-      );
-      for (const [index, call] of calls.entries()) {
-        marks.push({
-          file,
-          line: call.line,
-          op: call.op,
-          oldRetry: paired && wrapped.length === calls.length ? (wrapped[index] ?? '') : '',
-        });
+      for (const call of addedIdempotentCalls(before.get(file) ?? '', text)) {
+        marks.push({ file, ...call });
       }
     }
     return marks;
@@ -385,6 +372,9 @@ export const runCodemod = (options: CodemodOptions, ports: Ports): Op<CodemodRes
       passes,
       formatter,
       idempotentMarks,
+      idempotentCallsBefore: new Map(
+        [...before].map(([file, text]) => [file, idempotentCalls(text).length]),
+      ),
       ...(formatError === undefined ? {} : { formatError }),
       changedFiles: options.files.filter((file) => run.changed.has(file)),
       residual,

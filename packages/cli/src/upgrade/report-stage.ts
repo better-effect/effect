@@ -147,6 +147,13 @@ const spansNoteOf = (run: Run, inputs: ReportInputs): Op<string | undefined> =>
     return undefined;
   });
 
+type CallsBefore = Pick<ReportOf['files'][number], 'idempotentCallsBefore'>;
+
+function callsBeforeOf(codemod: CodemodResult, file: string): CallsBefore {
+  const count = codemod.idempotentCallsBefore?.get(file);
+  return count === undefined ? {} : { idempotentCallsBefore: count };
+}
+
 const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof buildReport>> =>
   op('buildRunReport')(async (ctx): Promise<ReturnType<typeof buildReport>> => {
     const finishedAt = new Date(wallNow(run.context)).toISOString();
@@ -178,6 +185,7 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
         file,
         sha256Before: inputs.hashBefore.get(file) ?? '',
         sha256After: inputs.hashAfter.get(file) ?? '',
+        ...callsBeforeOf(inputs.codemod, file),
       })),
       sites,
       mapping: rows,
