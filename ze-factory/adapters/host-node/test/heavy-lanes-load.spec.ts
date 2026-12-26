@@ -40,7 +40,7 @@ describe('lanes under load and the cost of a take: unit tests generated from thi
   const clock = fakeClock({ now: NOW });
 
   beforeEach(async () => {
-    await clock.set(NOW);
+    await clock.setTime(NOW);
     folder = mkdtempSync(path.join(tmpdir(), 'ad-lanes-load-'));
     alive = [OWN_PID, OTHER_PID];
     reads = [];
@@ -85,7 +85,7 @@ describe('lanes under load and the cost of a take: unit tests generated from thi
     expect((await take(lanesOf(OWN_PID), OWN_PID))?.lane).toBe(0);
     alive = [OWN_PID, OTHER_PID];
     const later = NOW + 11 * STALE_MS;
-    await clock.set(later);
+    await clock.setTime(later);
     expect((await take(lanesOf(OTHER_PID), OTHER_PID))?.lane).toBe(0);
   });
 
