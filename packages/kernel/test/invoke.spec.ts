@@ -76,6 +76,11 @@ describe('kernel/invoke', () => {
     expect(names).toEqual(['op', 'deps', 'ctx']);
   });
 
+  it('[KI-01] invoke carries the internal tag in its doc block @DL-210', () => {
+    const tags = ts.getJSDocTags(invokeDeclaration()).map((tag) => tag.tagName.text);
+    expect(tags).toContain('internal');
+  });
+
   it('[new] invoke and MAX_SYNC_DEPTH are exported by the internal entry and not by the root', async () => {
     const internal = Object.keys(await import('../src/internal/index.ts'));
     const root = Object.keys(await import('../src/index.ts'));

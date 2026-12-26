@@ -1,6 +1,7 @@
 import { all, timeout } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import type { QueuePlace } from '@better-effect/zf-heavy-queue';
 import { EXIT } from '@better-effect/zf-model';
 import type { DirectorState, SlotRecord } from '@better-effect/zf-model';
 import type { DirectorEnd, LoopContext, LoopMemory } from './loop-context.ts';
@@ -8,6 +9,7 @@ import { abortPool } from './pool-state.ts';
 import { quietSlots } from './loop-results.ts';
 import { writeResume } from './resume-file.ts';
 import type { LiveClaim, StopSignal } from './steps.ts';
+import { detachedOf, placesAtStop } from './loop-jobs.ts';
 import { keepJobs } from './stop-seams.ts';
 
 export const RESUME_DEADLINE_MS = 10_000;
@@ -105,19 +107,21 @@ function halted(context: LoopContext, memory: LoopMemory): Op<number | undefined
   });
 }
 
-function saved(context: LoopContext): Op<void> {
+function placesLeft(context: LoopContext): readonly QueuePlace[] {
+  const { deps, heavy } = context;
+  if (heavy === undefined) return [];
+  return placesAtStop(heavy, detachedOf(context.plan.config, deps));
+}
+
+function saved(context: LoopContext, queue: readonly QueuePlace[]): Op<void> {
   return op('resume-stop-saved')(async (task) => {
-    const { cell, deps, heavy, tracker } = context;
+    const { cell, deps, tracker } = context;
     const state = cell.get();
-    const queue = state.slots.flatMap(({ slot }) => {
-      const since = heavy?.waitingSince(slot);
-      return since === undefined ? [] : [{ slot, since }];
-    });
     const data = {
       startId: state.startId,
       at: deps.clock.now(),
       pausedUntil: tracker.pausedUntil?.() ?? {},
-      queue: queue.toSorted((a, b) => a.since - b.since),
+      queue,
     };
     const unheld = (next: DirectorState): DirectorState =>
       next.hold?.by === 'sweep-log' ? next : { ...next, hold: null };
@@ -161,9 +165,10 @@ export function resumeStop(
       'contribute',
       `stopping for a resume (${signal.why}). The runs stay in their sessions.`,
     );
+    const places = placesLeft(context);
     const beaten = await task.use(halted(context, memory));
     for (const beat of memory.beats.values()) beat.stop();
-    await task.use(saved(context));
+    await task.use(saved(context, places));
     const lines = linesOf(context.cell.get());
     log.event({
       event: 'resume-stopped',

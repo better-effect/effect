@@ -115,6 +115,78 @@ describe('scanGenOpImports', () => {
   });
 });
 
+const decodeListed = (...rows: string[]): readonly string[] | undefined =>
+  listedFor({
+    '/p/decode.ts': lines(...rows),
+    '/p/route.ts': "import { decode } from './decode.ts';",
+  });
+
+describe('scanGenOpImports reads the Effect import of the defining module', () => {
+  it('[GOI-11] lists a function annotated with the Effect type of another module', () => {
+    const found = decodeListed(
+      "import type * as Other from './other.ts';",
+      'export const decode = (text: string): Other.Effect<string> => load(text);',
+    );
+    expect(found).toStrictEqual(['decode']);
+  });
+
+  it('[GOI-12] does not list a function that returns a call on an aliased Effect import', () => {
+    const found = decodeListed(
+      "import { Effect as Fx } from 'effect';",
+      'export const decode = (text: string) => Fx.succeed(text);',
+    );
+    expect(found).toBeUndefined();
+  });
+
+  it('[GOI-13] does not list a function that returns a call on the effect/Effect namespace', () => {
+    const found = decodeListed(
+      "import * as Fx from 'effect/Effect';",
+      'export const decode = (text: string) => Fx.succeed(text);',
+    );
+    expect(found).toBeUndefined();
+  });
+
+  it('[GOI-14] does not list a function that calls a member imported from effect/Effect', () => {
+    const found = decodeListed(
+      "import { succeed as done } from 'effect/Effect';",
+      'export const decode = (text: string) => done(text);',
+    );
+    expect(found).toBeUndefined();
+  });
+
+  it('[GOI-15] does not list a function that calls Effect through the root namespace', () => {
+    const found = decodeListed(
+      "import * as Root from 'effect';",
+      'export const decode = (text: string) => Root.Effect.succeed(text);',
+    );
+    expect(found).toBeUndefined();
+  });
+
+  it('[GOI-16] lists a function annotated through the root namespace, as migrate-gen does', () => {
+    const found = decodeListed(
+      "import type * as Root from 'effect';",
+      'export const decode = (text: string): Root.Effect.Effect<string> => load(text);',
+    );
+    expect(found).toStrictEqual(['decode']);
+  });
+
+  it('[GOI-17] lists a function that calls an Effect imported from a local module', () => {
+    const found = decodeListed(
+      "import { Effect } from './own-effect.ts';",
+      'export const decode = (text: string) => Effect.succeed(text);',
+    );
+    expect(found).toStrictEqual(['decode']);
+  });
+
+  it('[GOI-18] [regression] does not list a function annotated with an aliased Effect type', () => {
+    const found = decodeListed(
+      "import type { Effect as Fx } from 'effect';",
+      'export const decode = (text: string): Fx.Effect<string> => load(text);',
+    );
+    expect(found).toBeUndefined();
+  });
+});
+
 describe('readFactoryHints', () => {
   it(
     '[GOI-10] [regression] keeps memoExports and opImports of one file',

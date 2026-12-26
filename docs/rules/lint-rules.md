@@ -585,7 +585,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - A pinned clock layer is a fake clock passed to the run
   - Fix: Use `fakeClock({ now, sleep: 'real' })` and `run(op, deps, { clock })`; see `#time`
 - TestClock moves with async mover calls
-  - Fix: Write `await clock.advance(ms)` to move by a delta and `await clock.set(time)` to move to a time; see `#time`
+  - Fix: Write `await clock.advance(ms)` to move by a delta and `await clock.setTime(time)` to move to a time; see `#time`
 - This duration text is not a plain literal of the duration grammar
   - Fix: Wrap it in `parseDurationMs(text)` from the generated duration helper; see `#time`
 - This duration has no automatic rewrite
@@ -1792,6 +1792,8 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
 
 - `unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost
   - Fix: write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test
+- `unwrap(...)` is called inside the callback of `{{door}}`; it throws the failure, and `{{door}}` takes each throw as an error of the wrapped call, so the typed failure is lost
+  - Fix: check `result.kind` outside the callback of `{{door}}`, where the failure keeps its type, and keep only the third-party call inside it
 - `unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border
   - Fix: move the call into a file under `{{borders}}` and export that function from there
 - `unwrap(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}

@@ -15,6 +15,15 @@
         "cwd": "{workspaceRoot}"
       }
     },
+    "release-record": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["^build"],
+      "options": {
+        "command": "node packages/tools/release-version/src/record-main.ts --packages packages --packages packages/tools --template docs/release/record-template.md --records docs/release/records",
+        "cwd": "{workspaceRoot}"
+      }
+    },
     "lint": {
       "executor": "nx:run-commands",
       "options": {
