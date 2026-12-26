@@ -31,8 +31,6 @@ export interface Occurrence {
 
 const HUNK_HEADER = Object.freeze(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/u);
 
-const LINTER_LINE_BREAK = Object.freeze(/\r\n|[\n\r\u2028\u2029]/gu);
-
 function rangeOf(start = '0', count = '1'): LineRange {
   const from = count === '0' ? Number(start) + 1 : Number(start);
   return { from, to: from + Number(count) };
@@ -50,8 +48,9 @@ export function occurrencesOf(
   text: string,
   reported: readonly ReportedFinding[],
 ): readonly Occurrence[] {
+  const linterLineBreak = /\r\n|[\n\r\u2028\u2029]/gu;
   const starts = [0];
-  for (const lineBreak of text.matchAll(LINTER_LINE_BREAK)) {
+  for (const lineBreak of text.matchAll(linterLineBreak)) {
     starts.push(lineBreak.index + lineBreak[0].length);
   }
   const textUntil = (line: number, column: number): string =>
