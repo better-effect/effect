@@ -66,7 +66,7 @@ export function placesOf(
     return { rank: rankOf(job), place: { slot, issue, kind, label, passed, since, leftAt: now } };
   };
   const running = state.running
-    .filter((job) => own(job) && isLost(job.kind))
+    .filter((job) => own(job) && (job.endsWithRunner === true || isLost(job.kind)))
     .toSorted((a, b) => (isBefore(a, b) ? -1 : 1));
   const waiting = [...left, ...state.waiting.filter(own).map(ranked)];
   return [...running.map(ranked), ...waiting.toSorted((a, b) => a.rank - b.rank)].map(

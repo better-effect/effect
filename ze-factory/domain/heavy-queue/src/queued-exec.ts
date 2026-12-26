@@ -21,6 +21,7 @@ export interface QueuedOwner {
   readonly background?: () => boolean;
   readonly beside?: boolean;
   readonly stepsApart?: boolean;
+  readonly endsWithRunner?: boolean;
   readonly noteWait?: (waitMs: number, runMs: number) => Op<void, StateError>;
 }
 
@@ -60,6 +61,7 @@ export function queuedExec(queue: HeavyQueue, owner: QueuedOwner, exec: Exec): E
       ...(input.follows === true ? { follows: true } : {}),
       ...(owner.background?.() === true ? { background: true } : {}),
       ...(owner.beside === true ? { beside: true } : {}),
+      ...(owner.endsWithRunner === true ? { endsWithRunner: true } : {}),
     };
     const cancelled = (): boolean => owner.cancelled() || input.abort?.aborted === true;
     return op<{ errors: ExecError }>('queued-exec')(async (ctx) => {

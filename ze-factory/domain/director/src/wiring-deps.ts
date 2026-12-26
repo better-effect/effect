@@ -435,6 +435,7 @@ function requestExecOf(c: WiringContext, slot: string): Exec {
       issue: recordOf(c, slot)?.run?.issue ?? 0,
       cancelled: () => false,
       beside,
+      endsWithRunner: true,
       stepsApart: c.plan.config.heavyQueue.prepareStepsApart === true,
       noteWait: (waitMs, runMs) => {
         const to = c.deps.clock.now() - runMs;

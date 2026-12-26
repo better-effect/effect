@@ -77,6 +77,7 @@ function askPortsOf(c: WiringContext, asker: RoomAsker): PoolPorts {
           issue,
           cancelled: () => entry.flag.aborted,
           beside: true,
+          endsWithRunner: true,
           ...(noteWait === undefined ? {} : { noteWait }),
         },
         c.deps.exec,
