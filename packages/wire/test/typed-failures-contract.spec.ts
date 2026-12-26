@@ -7,7 +7,7 @@ import { failureOf, valueOf } from './support/outcomes.ts';
 import {
   ConfigInvalid,
   TlsUnavailable,
-  invalidUrl,
+  invalidURL,
   parseConfig,
 } from './support/typed-failures.ts';
 import { expectMutual } from './support/types.ts';
@@ -15,7 +15,7 @@ import { expectMutual } from './support/types.ts';
 describe('wire/typed-failures', () => {
   it('[DL-32] the union of errors comes from the declared factory contexts', async () => {
     const app = wire({
-      config: (_deps: object, { fail }: FactoryContext<ConfigInvalid>) => fail(invalidUrl()),
+      config: (_deps: object, { fail }: FactoryContext<ConfigInvalid>) => fail(invalidURL()),
       client: (_deps: object, { fail }: FactoryContext<TlsUnavailable>) =>
         fail(new TlsUnavailable()),
       plain: () => 1,

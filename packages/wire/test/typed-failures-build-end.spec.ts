@@ -10,8 +10,8 @@ import { virtualClock } from './support/clock.ts';
 import type { VirtualClock } from './support/clock.ts';
 import { defectOf, failureOf, suppressedOf } from './support/outcomes.ts';
 import { failingRelease } from './support/resources.ts';
-import { ConfigInvalid, TlsUnavailable, invalidUrl } from './support/typed-failures.ts';
-import type { Url } from './support/typed-failures.ts';
+import { ConfigInvalid, TlsUnavailable, invalidURL } from './support/typed-failures.ts';
+import type { URLConfig } from './support/typed-failures.ts';
 
 function releasable(log: string[], name: string): Disposable {
   return {
@@ -136,7 +136,7 @@ describe('wire/typed-failures', () => {
     const boom = new Error('boom');
     let calls = 0;
     const app = wire({
-      consumer: async ({ config: _config }: { readonly config: Url }) => {
+      consumer: async ({ config: _config }: { readonly config: URLConfig }) => {
         calls += 1;
         return answer.promise;
       },
@@ -173,7 +173,7 @@ describe('wire/typed-failures', () => {
     };
     const app = wire({
       failing: async () => arrival.promise.then((): never => assert.fail(lateBoom)),
-      consumer: async ({ config: _config }: { readonly config: Url }) => {
+      consumer: async ({ config: _config }: { readonly config: URLConfig }) => {
         calls += 1;
         return arrival.promise.then(() => abandoned);
       },
@@ -205,9 +205,9 @@ describe('wire/typed-failures', () => {
     const trigger = gate();
     const draining = gate();
     const answer = deferred<Disposable>();
-    const failure = invalidUrl();
+    const failure = invalidURL();
     const app = wire({
-      consumer: async ({ config: _config }: { readonly config: Url }) => answer.promise,
+      consumer: async ({ config: _config }: { readonly config: URLConfig }) => answer.promise,
       config: () => ({ url: 'https://x' }),
       slowToRelease: (): AsyncDisposable => ({
         [Symbol.asyncDispose]: async () => {
@@ -248,7 +248,7 @@ describe('wire/typed-failures', () => {
     const app = wire({
       a: () => failingRelease(log, 'a', 'cleanup bad'),
       c: ({ a: _a }: { readonly a: unknown }, { fail }: FactoryContext<ConfigInvalid>) =>
-        fail(invalidUrl()),
+        fail(invalidURL()),
     });
     const outcome = await run(app);
     expect(defectOf(outcome)).toBe('cleanup bad');
