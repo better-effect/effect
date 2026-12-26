@@ -136,6 +136,18 @@ describe('planShape', () => {
         `Guide: ${GUIDE}`,
       ],
     });
+    const blockLast = [
+      BASE,
+      'PC-xx',
+      '## Acceptance criteria',
+      '- Given a plan, it passes.',
+      '',
+      '## How',
+      block('packages/tools/a.ts', ['- Who: RED.']),
+    ].join('\n');
+    const reordered = checkPlan(blockLast);
+    expect(reordered.map((problem) => problem.line)).toStrictEqual([2, 4, 7]);
+    expect(reordered.map((problem) => problem.guide)).toStrictEqual(['plan', 'plan', 'block']);
   });
 
   it('[PSH-12] rejects wrong options without calling the source and ignores cwd', async () => {
