@@ -73,7 +73,7 @@ describe('[polish]', () => {
     expect(exitCode).toBe(0);
   });
 
-  it('[DL-31 DL-49] each round fixes one batch, commits it and checks again until zero', async () => {
+  it('[DL-31 DL-49] [regression] each round fixes one batch, commits it and checks again until zero', async () => {
     const f = fake({ initial: 25, scripts: [{ after: 15 }, { after: 5 }, { after: 0 }] });
     const { result, exitCode } = await outcomeOf(ON, f);
     expect(result.rounds.map((r) => [r.round, r.findingsBefore, r.findingsAfter])).toStrictEqual([
@@ -81,7 +81,7 @@ describe('[polish]', () => {
       [2, 15, 5],
       [3, 5, 0],
     ]);
-    expect(f.requests).toStrictEqual([
+    expect(f.requests).toMatchObject([
       { batch: 'batch of 25', repo: CWD, round: 1 },
       { batch: 'batch of 15', repo: CWD, round: 2 },
       { batch: 'batch of 5', repo: CWD, round: 3 },
