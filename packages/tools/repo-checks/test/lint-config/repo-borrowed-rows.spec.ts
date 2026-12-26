@@ -201,15 +201,26 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(oxlintRoot).not.toContain(EXACT_MESSAGE);
   });
 
-  it('[BR-23] local/no-pass-through-module is an oxlint-only row that warns for the repository and fails a touched file', () => {
-    const found = rowOf(PASS_THROUGH);
-    const files = [...SRC, ...TOOL_PACKAGE_SRC, TOOL_SCRIPT_FILES];
-    expect(found?.host).toStrictEqual(['oxlint']);
-    expect(found?.internal).toMatchObject([
-      { gate: 'root', level: 'warn', files },
-      { gate: 'changed', level: 'error', files },
+  it('[BR-23] jest/valid-title refuses a case title with no space after its id in every spec file', () => {
+    expect(rowOf('jest/valid-title')?.internal).toStrictEqual([
+      {
+        gate: 'root',
+        level: 'error',
+        files: [...SPEC_FILES],
+        options: [
+          {
+            ignoreTypeOfDescribeName: true,
+            ignoreTypeOfTestName: true,
+            mustNotMatch: {
+              it: [
+                String.raw`^\[[^\]]+\][^ \[]`,
+                "Put one space between the id and the text of the title. Fix: it('[CS-01] reads the file', …).",
+              ],
+            },
+          },
+        ],
+      },
     ]);
-    expect(found?.internal).toHaveLength(2);
   });
 
   it('[BR-22] [regression] unicorn/no-abusive-eslint-disable is an oxlint-only row at error for every ts file', () => {
@@ -223,6 +234,17 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(rowOf('@typescript-eslint/method-signature-style')?.internal).toStrictEqual([
       { gate: 'root', level: 'error', files: EVERY_TS, options: ['property'] },
     ]);
+  });
+
+  it('[BR-24] local/no-pass-through-module is an oxlint-only row that warns for the repository and fails a touched file', () => {
+    const found = rowOf(PASS_THROUGH);
+    const files = [...SRC, ...TOOL_PACKAGE_SRC, TOOL_SCRIPT_FILES];
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'warn', files },
+      { gate: 'changed', level: 'error', files },
+    ]);
+    expect(found?.internal).toHaveLength(2);
   });
 
   it('[PF-4] promise-function-async applies to all TypeScript files in ESLint only', () => {
