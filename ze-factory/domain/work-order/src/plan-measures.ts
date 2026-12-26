@@ -31,6 +31,7 @@ import type { MeasureReport } from './measure-kit.ts';
 import { fromKit } from './order-kit.ts';
 import { prepareEnv } from '@better-effect/zf-worktrees';
 import { UNBUILT_TEXT } from './follow-up-text.ts';
+import { publicDutyIn } from './public-packages.ts';
 import { input } from './request-kinds.ts';
 import { roomScratchOf, wantsPrepare } from './room-scratch.ts';
 import { scratchOf } from './scratch-request.ts';
@@ -249,7 +250,7 @@ function indexText(scratch: ScratchFacts, why: string, rows: readonly string[]):
 function filesOf(
   scratch: ScratchFacts,
   why: string,
-  steps: { readonly base: Step; readonly lint: Step },
+  steps: { readonly base: Step; readonly lint: Step; readonly duty: readonly string[] },
 ): readonly InputFile[] {
   const place =
     scratch.path === undefined
@@ -262,6 +263,7 @@ function filesOf(
       indexText(scratch, why, [
         `- \`inputs/${BASE_CHECK_FILE}\`: ${steps.base.status}`,
         `- \`inputs/${CHANGED_LINT_FILE}\`: ${steps.lint.status}`,
+        ...steps.duty,
       ]),
     ),
     input(
@@ -321,11 +323,12 @@ export function measureInputs(
       if (lint.kind === 'stopped') return { kind: 'stopped' };
       steps = { base, lint };
     }
+    const duty = await ctx.use(publicDutyIn(context, path ?? context.mainClone, issueText));
     const refs = await ctx.use(
       writeInputs(
         context.files,
         target.runDir,
-        filesOf({ path, prepared, sha: scratch.info?.sha }, why, steps),
+        filesOf({ path, prepared, sha: scratch.info?.sha }, why, { ...steps, duty }),
       ),
     );
     return { kind: 'measured', refs };

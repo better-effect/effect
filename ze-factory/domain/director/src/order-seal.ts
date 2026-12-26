@@ -13,6 +13,10 @@ export function orderSealOf(order: WorkOrder): Seals {
     : { orderDigest: digestOf(order) };
 }
 
+export function orderSealed(run: Seals): boolean {
+  return run.orderDigest !== undefined || run.plainOrderDigest !== undefined;
+}
+
 export function orderChanged(run: Seals, stored: WorkOrder | undefined): boolean {
   const seals = [run.orderDigest, run.plainOrderDigest].filter((seal) => seal !== undefined);
   if (seals.length === 0) return false;
