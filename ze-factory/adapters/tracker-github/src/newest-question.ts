@@ -8,6 +8,8 @@ import { toComment } from './author-decode.ts';
 import { oneFirst } from './first-scan.ts';
 import { COMMENT_PAGE, PAGE_LIMIT, pagePath } from './gh-tools.ts';
 import type { GhContext, GhTools } from './gh-tools.ts';
+import { createdPath, loadMark, oldestOf, pagesBack, saveMark } from './question-scan.ts';
+import type { CreatedPage } from './question-scan.ts';
 import { decodeAll, unreadable } from './tracker-decode.ts';
 
 export const QUESTION_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
@@ -49,6 +51,18 @@ function highest(outputs: readonly string[]): number {
   );
 }
 
+function scanFrom(now: number, scannedAt = -Infinity): number {
+  return Math.max(now - QUESTION_WINDOW_MS, scannedAt - QUESTION_MARGIN_MS);
+}
+
+function maxOf(before: Seen | undefined, found: number): number {
+  return Math.max(before?.commentsMax ?? 0, found);
+}
+
+function tooMany(): TrackerError {
+  return unreadable(`question comments: more than ${String(PAGE_LIMIT)} pages`, false);
+}
+
 function asksOrAnswers(row: unknown): boolean {
   if (!isRecord(row)) return true;
   const { body } = row;
@@ -59,7 +73,7 @@ export function newestQuestionOf(
   context: GhContext,
   tools: Pick<GhTools, 'api' | 'read' | 'rows'>,
 ): IssueTrackerPort['newestQuestion'] {
-  const { repository, trust } = context;
+  const { repository, trust, questionScan: created } = context;
   const { api, read, rows } = tools;
   let seen: Seen | undefined;
   let scan: Scan | undefined;
@@ -88,15 +102,18 @@ export function newestQuestionOf(
       );
       return highest([queueText, titles]);
     });
+  const highestIn = (lines: readonly unknown[]): number | undefined => {
+    const comments = decodeAll(lines.filter(asksOrAnswers), (row) => toComment(row, trust));
+    const bodies = comments?.filter((each) => each.trusted).map((each) => each.body);
+    return bodies === undefined ? undefined : highest(bodies);
+  };
   const pageOf = (from: number, page: number): Op<Page, TrackerError> =>
     op<{ errors: TrackerError }>('question-page')(async (ctx) => {
       const path = `${api}/issues/comments?since=${isoOf(from)}&per_page=${String(COMMENT_PAGE)}`;
       const [found] = await ctx.use(
         rows('question comments', ['api', pagePath(path, page), '--jq', '.[]'], (lines) => {
-          const comments = decodeAll(lines.filter(asksOrAnswers), (row) => toComment(row, trust));
-          if (comments === undefined) return undefined;
-          const bodies = comments.filter((each) => each.trusted).map((each) => each.body);
-          return [{ rows: lines.length, max: highest(bodies) }];
+          const max = highestIn(lines);
+          return max === undefined ? undefined : [{ rows: lines.length, max }];
         }),
       );
       return found ?? { rows: 0, max: 0 };
@@ -119,25 +136,58 @@ export function newestQuestionOf(
         scan = at;
       }
       scan = undefined;
-      return ctx.fail(
-        unreadable(`question comments: more than ${String(PAGE_LIMIT)} pages`, false),
-      );
+      return ctx.fail(tooMany());
     });
+  const createdPageOf = (page: number): Op<CreatedPage, TrackerError> =>
+    op<{ errors: TrackerError }>('question-created-page')(async (ctx) => {
+      const path = pagePath(createdPath(api, COMMENT_PAGE), page);
+      const [found] = await ctx.use(
+        rows('question comments', ['api', path, '--jq', '.[]'], (lines) => {
+          const max = highestIn(lines);
+          const oldest = oldestOf(lines);
+          if (max === undefined || oldest === undefined) return undefined;
+          return [{ rows: lines.length, max, oldest }];
+        }),
+      );
+      return found ?? { rows: 0, max: 0, oldest: 0 };
+    });
+  const createdScan = (first: Scan): Op<Scan, TrackerError> =>
+    op<{ errors: TrackerError }>('question-created-scan')(async (ctx) => {
+      const { from, startedAt } = first;
+      const max = await ctx.use(
+        pagesBack({
+          from,
+          page: first.page,
+          max: first.max,
+          width: QUESTION_PAGES_AT_ONCE,
+          most: PAGE_LIMIT,
+          fullPage: COMMENT_PAGE,
+          read: createdPageOf,
+          reached: (page, found) => {
+            scan = { from, startedAt, page, max: found };
+          },
+        }),
+      );
+      if (max !== undefined) return { ...first, max };
+      scan = undefined;
+      return ctx.fail(tooMany());
+    });
+  const markOf = (queue: number, now: number): Seen | undefined => {
+    const mark = loadMark(created?.file, queue, { now, ms: QUESTION_WINDOW_MS });
+    return mark && { ...mark, sourcesMax: 0, sourcesAt: -Infinity };
+  };
+  const scanOf = created === undefined ? scanned : createdScan;
   const newest = (queue: number): Op<number, TrackerError> =>
     op<{ errors: TrackerError }>('newest-question')(async (ctx) => {
       const now = ctx.now();
-      const known = seen?.queue === queue ? seen : undefined;
-      const windowStart = now - QUESTION_WINDOW_MS;
-      const from =
-        known === undefined
-          ? windowStart
-          : Math.max(windowStart, known.scannedAt - QUESTION_MARGIN_MS);
+      const known = seen?.queue === queue ? seen : markOf(queue, now);
+      const from = scanFrom(now, known?.scannedAt);
       const fresh = known !== undefined && now - known.sourcesAt < QUESTION_TTL_MS;
       const sourcesMax = fresh ? known.sourcesMax : await ctx.use(sourcesOf(queue));
       const start = scan ?? { from, startedAt: now, page: 1, max: 0 };
-      const done = await ctx.use(scanned(start));
+      const done = await ctx.use(scanOf(start));
       scan = undefined;
-      const commentsMax = Math.max(seen?.commentsMax ?? 0, done.max);
+      const commentsMax = maxOf(seen ?? known, done.max);
       seen = {
         queue,
         sourcesMax,
@@ -145,6 +195,7 @@ export function newestQuestionOf(
         commentsMax,
         scannedAt: done.startedAt,
       };
+      saveMark(created?.file, { queue, commentsMax, scannedAt: done.startedAt });
       return Math.max(sourcesMax, commentsMax);
     });
   return oneFirst({ known: (queue) => seen?.queue === queue, read: newest });
