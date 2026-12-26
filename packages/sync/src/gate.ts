@@ -37,7 +37,6 @@ export function gate(options?: GateOptions): Gate {
     if (!closed) return;
     const { promise, resolve, reject } = Promise.withResolvers<undefined>();
     const onAbort = (): void => {
-      // A dispatched `abort` event on a live signal is not an abort, so the listener stays.
       if (signal?.aborted !== true) return;
       signal.removeEventListener('abort', onAbort);
       waiters.delete(release);
