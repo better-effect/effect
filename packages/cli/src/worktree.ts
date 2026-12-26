@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { NamedError, op, panic } from '@better-effect/core';
+import { causeOf, NamedError, op, panic, run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
 import type { Worktree } from './bench/types.ts';
@@ -55,21 +55,20 @@ const realTmpdir = (ports: Ports) =>
     return (resolved.kind === 'ok' ? resolved.value : undefined) ?? tmpdir();
   });
 
-export const addBeforeWorktree = (cwd: string, ports: Ports): Op<BeforeWorktree> =>
-  op('addBeforeWorktree')(async (ctx): Promise<BeforeWorktree> => {
-    const prefix = await projectPrefix(cwd, ports);
-    const root = join(await ctx.use(realTmpdir(ports)), `be-before-${randomUUID()}`);
-    const path = prefix === '' ? root : join(root, prefix);
-    const gitSha = await ports.git.headSha(cwd);
-    const add = await ports.exec.run('git', ['worktree', 'add', '--detach', root, 'HEAD'], cwd);
+const checkoutBefore = (cwd: string, { path, root }: BeforeWorktree, ports: Ports): Op<void> =>
+  op('checkoutBefore')(async (ctx): Promise<void> => {
+    const add = await ports.exec.run('git', ['worktree', 'add', '--detach', root, 'HEAD'], cwd, {
+      signal: ctx.signal,
+    });
     if (add.code !== 0) {
-      return panic(failure('git worktree add', add.code, `${add.stderr}${add.stdout}`));
+      panic(failure('git worktree add', add.code, `${add.stderr}${add.stdout}`));
     }
     const install = await frozenInstall(cwd, ports);
-    const result = await ports.exec.run(install.command, install.args, path);
+    const result = await ports.exec.run(install.command, install.args, path, {
+      signal: ctx.signal,
+    });
     if (result.code !== 0) {
-      await ctx.use(removeWorktree(cwd, root, ports));
-      return panic(
+      panic(
         failure(
           `${install.command} ${install.args.join(' ')}`,
           result.code,
@@ -77,10 +76,33 @@ export const addBeforeWorktree = (cwd: string, ports: Ports): Op<BeforeWorktree>
         ),
       );
     }
-    return { path, gitSha, root };
+  });
+
+export const addBeforeWorktree = (
+  cwd: string,
+  ports: Ports,
+  cleanup: Ports = ports,
+): Op<BeforeWorktree> =>
+  op('addBeforeWorktree')(async (ctx): Promise<BeforeWorktree> => {
+    const prefix = await projectPrefix(cwd, ports);
+    const root = join(await ctx.use(realTmpdir(ports)), `be-before-${randomUUID()}`);
+    const path = prefix === '' ? root : join(root, prefix);
+    const gitSha = await ports.git.headSha(cwd, { signal: ctx.signal });
+    const before: BeforeWorktree = { path, gitSha, root };
+    const added = await attempt(async () => ctx.use(checkoutBefore(cwd, before, ports)));
+    if (added.kind === 'ok') return before;
+    await removeDetached(cwd, root, cleanup);
+    return panic(causeOf(added));
   });
 
 export const removeWorktree = (cwd: string, path: string, ports: Ports): Op<void> =>
-  op('removeWorktree')(async (): Promise<void> => {
-    await attempt(async () => ports.exec.run('git', ['worktree', 'remove', '--force', path], cwd));
+  op('removeWorktree')(async (ctx): Promise<void> => {
+    await attempt(async () =>
+      ports.exec.run('git', ['worktree', 'remove', '--force', path], cwd, { signal: ctx.signal }),
+    );
   });
+
+export async function removeDetached(cwd: string, path: string, ports: Ports): Promise<void> {
+  const removed = await run(removeWorktree(cwd, path, ports));
+  if (removed.kind !== 'ok') panic(causeOf(removed));
+}

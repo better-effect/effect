@@ -248,7 +248,7 @@ const inCheckout = (run: AgentRun, ctx: BatchContext) =>
     const before = ctx.live.total;
     const batch = batchOf({ ...ctx.live.result, findings: ctx.live.findings }).text;
     const fixed = await attempt(async () =>
-      run.harness.fix({ batch, repo: ctx.dir, round: ctx.batch }),
+      run.harness.fix({ batch, repo: ctx.dir, round: ctx.batch, signal: opCtx.signal }),
     );
     if (fixed.kind !== 'ok') {
       return stopped(stoppedLine(ctx.batch, `agent failed: ${errorMessage(causeOf(fixed))}`));
@@ -260,8 +260,9 @@ const inCheckout = (run: AgentRun, ctx: BatchContext) =>
 const oneBatch = (run: AgentRun, live: ScopedCheck, batch: number) =>
   op('oneBatch')(async (ctx): Promise<BatchResult> => {
     const { ports, project } = run;
-    if (!(await ports.git.isClean(project.cwd))) return stopped(BETWEEN_LINE);
-    const start = await ports.git.headSha(project.cwd);
+    const clean = await ports.git.isClean(project.cwd, { signal: ctx.signal });
+    if (!clean) return stopped(BETWEEN_LINE);
+    const start = await ports.git.headSha(project.cwd, { signal: ctx.signal });
     const name = `${CHECKOUT_PREFIX}${randomUUID()}-${String(batch)}`;
     const dir = join(dirname(project.cwd), name);
     const added = await addCheckout(ports, project.cwd, dir, start);
