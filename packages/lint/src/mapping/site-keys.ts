@@ -54,6 +54,7 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>> = Obj
   'migrate-schema/autoFilterThrows': 'Checks.canThrow',
   'migrate-schema/autoFilterCheckThrows': 'Checks.canThrow',
   'migrate-schema/fallbackFilterThrows': 'Checks.canThrow',
+  'migrate-schema/fallbackFilterAsyncOrGenerator': 'Checks.canThrow',
 });
 
 /**
@@ -66,4 +67,5 @@ export const MESSAGE_KEY_WINS: ReadonlySet<string> = new Set([
   'migrate-schema/autoFilterThrows',
   'migrate-schema/autoFilterCheckThrows',
   'migrate-schema/fallbackFilterThrows',
+  'migrate-schema/fallbackFilterAsyncOrGenerator',
 ]);
