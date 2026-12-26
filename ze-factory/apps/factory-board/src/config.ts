@@ -8,6 +8,7 @@ export interface FindingLimits {
 
 export interface BoardConfig {
   readonly repo: string;
+  readonly actsFor: Readonly<Record<string, string>>;
   readonly sweepLog: number;
   readonly apiRoot: string;
   readonly sweepLogLabel: string;
@@ -20,6 +21,7 @@ export const DAY_MS = 86_400_000;
 
 export const BOARD_CONFIG: BoardConfig = Object.freeze({
   repo: 'better-effect/effect',
+  actsFor: Object.freeze({ 'ze-factory[bot]': 'valorkin' }),
   sweepLog: 3050,
   apiRoot: 'https://api.github.com',
   sweepLogLabel: 'kind:sweep-log',

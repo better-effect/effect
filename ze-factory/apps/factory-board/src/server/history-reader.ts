@@ -6,7 +6,7 @@ import type { AuthorTrust } from '@better-effect/tools-pick';
 import { parseMarker, markerKeyOfLine } from '@better-effect/zf-process-rules';
 import { BOARD_CONFIG } from '../config.ts';
 import type { RecordItem, History, Related, Moment } from '../model/history.ts';
-import { isSameRepository, isTrustedNode } from './history-trust.ts';
+import { authorOfNode, isSameRepository, isTrustedNode } from './history-trust.ts';
 
 const query = `query($owner:String!,$repo:String!,$number:Int!,$endCursor:String){
 repository(owner:$owner,name:$repo){
@@ -207,7 +207,9 @@ function event(v: Obj, entry: Related, trust: AuthorTrust): Moment | undefined {
   const author = object(commit['author']);
   const trusted = isTrustedNode(v, trust);
   const actor = firstText(
-    str(object(v['actor'] ?? v['author'] ?? author['user'])['login']),
+    str(object(v['actor'])['login']),
+    authorOfNode(v, trust),
+    str(object(author['user'])['login']),
     str(author['name']),
     'Unknown account',
   );

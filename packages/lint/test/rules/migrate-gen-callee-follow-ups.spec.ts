@@ -308,27 +308,56 @@ const TYPED_HEAD = lines(
   'declare const load: (value: number) => never;',
 );
 const UNION = 'Rejected | DiscoveryFailed';
-const verify = (type: string): string =>
-  `const verify = (value: number): ${type}<string, ${UNION}> => load(value);`;
+const verify = (type: string, errors = UNION): string =>
+  `const verify = (value: number): ${type}<string, ${errors}> => load(value);`;
 const generator = 'Effect.gen(function* () { return yield* verify(x); });';
 const inlined = (errors: string): string =>
   `op<{ errors: ${errors} }>('file_L7')(async ({ use }) => { return await use(verify(x)); });`;
 
+const MIXED_HEAD = lines(
+  TYPED_HEAD,
+  "class RejectedLate { readonly kind = 'late'; }",
+  "class Missing { readonly kind = 'missing'; }",
+  'declare const read: (value: number) => Effect<string, Missing>;',
+);
+const MIXED_GENERATOR = 'Effect.gen(function* () { yield* verify(x); return yield* read(x); });';
+const mixedOp = (errors: string, deps = ''): string =>
+  `op<{ errors: ${errors}${deps} }>('file_L10')(async ({ use }) => { await use(verify(x)); return await use(read(x)); });`;
+const besideDerived = (name: string, errors: string): InvalidCase => ({
+  name,
+  code: lines(MIXED_HEAD, verify('Effect.Effect', errors), MIXED_GENERATOR),
+  errors: [
+    report('autoEffectType'),
+    reportWithSuggestions('autoGen', [
+      {
+        messageId: 'inlineSpec',
+        output: lines(MIXED_HEAD, verify('Effect.Effect', errors), mixedOp(`${errors} | Missing`)),
+      },
+    ]),
+  ],
+  output: lines(
+    MIXED_HEAD,
+    verify('Op', errors),
+    mixedOp(`${errors} | ErrorOf<${q('read')}>`, `; deps: Deps<${q('read')}>`),
+  ),
+});
+
 const typedInvalid: InvalidCase[] = [
   {
-    name: '[PCS-20] [regression] the inlined spec of a declared union repeats its second member',
+    name: '[PCS-20] a declared union that the fix already states gives no inlined spec',
     code: lines(TYPED_HEAD, verify('Effect.Effect'), generator),
-    errors: [
-      report('autoEffectType'),
-      reportWithSuggestions('autoGen', [
-        {
-          messageId: 'inlineSpec',
-          output: lines(TYPED_HEAD, verify('Effect.Effect'), inlined(`${UNION} | DiscoveryFailed`)),
-        },
-      ]),
-    ],
+    errors: [report('autoEffectType'), report('autoGen')],
     output: lines(TYPED_HEAD, verify('Op'), inlined(UNION)),
   },
+  besideDerived('[PCS-21] the inlined spec of a declared union states each member once', UNION),
+  besideDerived(
+    '[PCS-22] [regression] one declared error beside a derived callee is inlined once',
+    'Rejected',
+  ),
+  besideDerived(
+    '[PCS-23] two declared errors with similar names both stay',
+    'Rejected | RejectedLate',
+  ),
 ];
 
 describe('pendingCalleeSpec message', () => {

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { isArray, isNumber, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
 import { CLAUDE_BINARY, claudeRemoteCommand } from '@better-effect/zf-harness-claude';
 import { makeDirectory, parseJson } from '@better-effect/tools-io';
+import { trustFromFile } from '@better-effect/tools-pick';
 import { execOf, readTextFile, writeAtomicFile } from '@better-effect/zf-host-node';
 import { CORE_LABELS, instanceIDOf } from '@better-effect/zf-model';
 import type { Environment } from '@better-effect/zf-model';
@@ -525,6 +526,7 @@ async function openFeeds(run: Running): Promise<Outcome<Feeds>> {
     events: async () => read(`${route}/events?${page}`),
     comments: async () => read(`${route}/comments?sort=created&direction=desc&${page}`),
     owner: config.ownerLogin,
+    trust: trustFromFile(),
     rows: async () => rowsOf(host),
     post: async (role, text, key) => {
       const sent = await ports[role]?.post(text, key);
