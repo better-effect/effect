@@ -50,7 +50,7 @@ function isStubScope(file: string, settings: RedScopeSettings): boolean {
 }
 
 function normalize(text: string): string {
-  return text.split(/\s+/u).join(' ').trim();
+  return text.replaceAll(/\s+/gu, ' ').trim();
 }
 
 export function addedLines(diff: string): readonly number[] {
