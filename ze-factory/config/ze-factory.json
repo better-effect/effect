@@ -192,7 +192,15 @@
   "gateExecutor": {
     "kind": "overflow",
     "maxLocalWaitSeconds": 300,
-    "ciGates": ["vocabulary", "lint-types", "red-lint-types", "red-repository", "api-report"],
+    "alwaysCi": ["clean-room"],
+    "ciGates": [
+      "vocabulary",
+      "lint-types",
+      "red-lint-types",
+      "red-repository",
+      "api-report",
+      "clean-room"
+    ],
     "workflow": ".github/workflows/runner-gates.yml",
     "reuseWorkflows": [".github/workflows/ci.yml"],
     "startSeconds": 90,
@@ -343,7 +351,10 @@
     "findPull": true,
     "warmWidth": 25,
     "stopOnLimit": true,
-    "listSlots": true
+    "listSlots": true,
+    "writeWidth": 3,
+    "laneWaitSeconds": 60,
+    "shareNewWork": true
   },
   "claims": { "refsBy": "git", "createBy": "api" },
   "github": {
@@ -492,7 +503,7 @@
     "mergedBranches": [],
     "mergedBranchDays": 7
   },
-  "intake": { "runnerTakes": true, "skipIdlePass": true },
+  "intake": { "runnerTakes": true, "skipIdlePass": true, "batch": 10 },
   "jobs": { "fromAnswer": true },
   "chatBridge": {
     "pollSeconds": 3,
