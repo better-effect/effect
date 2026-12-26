@@ -15,7 +15,7 @@ function messageOf(patch: Record<string, unknown>): string | undefined {
   return found.kind === 'failure' ? found.error.message : undefined;
 }
 
-describe('config key intake: unit tests generated from this BDD description: Given the text of a config file with or without the key intake, When the start decodes the config, Then a missing key gives runnerTakes and skipIdlePass as false, each flag that is present must be a boolean and is kept, a flag with another value names intake.runnerTakes or intake.skipIdlePass, a section that is no object names intake, an unknown inner key is ignored, and the file of the repository gives both flags as true (AD-CIN-01 to AD-CIN-03)', () => {
+describe('config key intake: unit tests generated from this BDD description: Given the text of a config file with or without the key intake, When the start decodes the config, Then a missing key gives runnerTakes and skipIdlePass as false, each flag that is present must be a boolean and is kept, a flag with another value names intake.runnerTakes or intake.skipIdlePass, a section that is no object names intake, an unknown inner key is ignored, and the file of the repository gives both flags as true (AD-CIN-01 to AD-CIN-03), and batch is kept from 0 and any other value names intake.batch (AD-CIN-04)', () => {
   it('[AD-CIN-01] a config with no intake key gives both flags false, and the file of the repository gives both true (valid)', () => {
     const bare = Object.fromEntries(
       Object.entries(sampleConfig()).filter(([key]) => key !== 'intake'),
@@ -28,6 +28,7 @@ describe('config key intake: unit tests generated from this BDD description: Giv
     expect(real.kind === 'ok' ? real.value.intake : undefined).toStrictEqual({
       runnerTakes: true,
       skipIdlePass: true,
+      batch: 10,
     });
   });
 
@@ -53,5 +54,14 @@ describe('config key intake: unit tests generated from this BDD description: Giv
       runnerTakes: false,
       skipIdlePass: true,
     });
+  });
+
+  it('[AD-CIN-04] batch is a whole number from 0, and any other value is refused by name (valid, invalid)', () => {
+    for (const batch of [0, 10]) {
+      expect(intakeOf({ intake: { batch } })).toStrictEqual({ ...DEFAULT_INTAKE, batch });
+    }
+    for (const batch of [-1, 1.5, '10', null]) {
+      expect(messageOf({ intake: { batch } })).toBe('the config file has no valid intake.batch');
+    }
   });
 });
