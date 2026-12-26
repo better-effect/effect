@@ -10,7 +10,7 @@ const UNKNOWN = 'unknown';
 
 export function list(nodes: readonly ReactNode[], separator = ''): ReactNode {
   const visible = nodes.filter((n) => n !== '' && n != null && n !== false);
-  return visible.length
+  return visible.length > 0
     ? visible.map((n, i) => (
         <Fragment key={i}>
           {i > 0 ? separator : ''}
@@ -59,12 +59,16 @@ export function tableOf(headers: Cells, body: ReactNode): ReactNode {
     </div>
   );
 }
-function DataTable({ headers, rows }: { headers: Cells; rows: readonly Cells[] }) {
+interface DataTableProps {
+  readonly headers: Cells;
+  readonly rows: readonly Cells[];
+}
+const DataTable = ({ headers, rows }: DataTableProps): ReactNode => {
   const columns = useMemo(
     () =>
       Array.from({ length: headers.length }, (_, i) => ({
         id: String(i),
-        accessorFn: (row: Cells) => row[i],
+        accessorFn: (row: Cells): ReactNode => row[i],
       })),
     [headers.length],
   );
@@ -84,7 +88,7 @@ function DataTable({ headers, rows }: { headers: Cells; rows: readonly Cells[] }
       </tr>
     )),
   );
-}
+};
 export function table(headers: Cells, rows: readonly Cells[]): ReactNode {
   return <DataTable headers={headers} rows={rows} />;
 }

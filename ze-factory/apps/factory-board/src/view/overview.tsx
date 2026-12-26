@@ -59,7 +59,7 @@ function slotCount(card: RunnerCard, status: string): number {
 
 function runnerLine(card: RunnerCard): ReactNode {
   const key = cardKey(card);
-  const machine = card.machine === undefined ? 'machine unknown' : card.machine;
+  const machine = card.machine ?? 'machine unknown';
   const name = (
     <a id={`runner-${key}`} href={`#/runners/${key}`}>
       {card.login} / {machine}
@@ -105,7 +105,9 @@ function openPulls(state: FactoryBoardState, search: string): ReactNode {
   const { stages } = state;
   if (state.head.openPulls === undefined) return labelled('OPEN PRS', 'unknown');
   const total = totalOf(stages.map((row) => row.open));
-  const links = stages.filter((row) => row.open > 0).map((row) => stageLink(row, search));
+  const links = stages
+    .filter((row) => row.open > 0)
+    .map((row): ReactNode => stageLink(row, search));
   return labelled(
     'OPEN PRS',
     links.length === 0 ? (
