@@ -7,6 +7,7 @@
   "base": "origin/main",
   "pushTargets": "lint,typecheck",
   "buildProject": "lint",
-  "redScopeScript": "tools/scripts/check-red-scope.ts",
+  "redScopeScript": "packages/tools/red-scope/src/main.ts",
+  "redScopeConfig": "tools/config/red-scope/red-scope.json",
   "oxlintConfig": ".oxlintrc.json"
 }

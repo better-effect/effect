@@ -1,0 +1,15 @@
+{
+  "frozenPatterns": [
+    "(^|/)(fixtures|fixture|__snapshots__)/",
+    "(^|/)(?<!^packages/)test/",
+    "\\.spec\\.ts$",
+    "^tools/lint-fixtures/"
+  ],
+  "neverFrozen": "^ai-plans/bdd/.+\\.feature\\.md$",
+  "sourceFiles": "^(?:packages/(?:tools/)?[^/]+|ze-factory/[^/]+/[^/]+)/src/.+\\.ts$",
+  "toolScripts": "^tools/scripts/[^/]+\\.ts$",
+  "runnerConfig": "ze-factory/config/ze-factory.json",
+  "ownerPassLine": "tools/scripts/run-rslint.ts",
+  "stubGuide": "ai-sdlc/repository/knowledge/stubs.md",
+  "hint": "A stub belongs in tools/scripts/*.ts, packages/*/src, packages/tools/*/src or ze-factory/<group>/<name>/src; a generated file needs generator= and gate= in .gitattributes on main; move any other file to GREEN, or ask for the plan to list it."
+}

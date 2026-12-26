@@ -1,10 +1,26 @@
-import { NamedError } from '@better-effect/core';
+import { NamedError, err, ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
+import { isRecord, isString } from '@better-effect/kernel/guards';
+import {
+  GITHUB_API_ORIGIN,
+  REPOSITORY_PATTERN,
+} from '@better-effect/tools-queue-verdict/queue-verdict';
+import { parseJson } from '@better-effect/tools-io';
 import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 
 export const COMMENT_PAGE_SIZE = 100;
 export const MAX_COMMENT_PAGES = 20;
+const TRUSTED_ASSOCIATIONS: readonly string[] = Object.freeze(['MEMBER', 'OWNER']);
+
+const RED_FILES_BLOCK = Object.freeze(/<!--\s*red-files\b([\s\S]*?)-->/u);
+const BRANCH_PATTERN = Object.freeze(/^issue-(\d+)$/u);
+const VERDICT_START = Object.freeze(/^VERDICT: (APPROVED|CHANGES_REQUESTED)\b/u);
+const VERDICT_STAGE = Object.freeze(/^stage=plan-review\b/mu);
+const PLAN_READY_START = Object.freeze(/^PLAN READY\b/u);
+const BOT_SUFFIX = '[bot]';
+const APPROVED = 'APPROVED';
+const MISSING_VERDICT = 'no VERDICT: APPROVED for stage=plan-review from a MEMBER or OWNER';
+const MISSING_PLAN = 'no PLAN READY comment from a MEMBER or OWNER before the approving verdict';
 
 export class PlanEvidenceError extends NamedError('PlanEvidenceError')<{
   readonly message: string;
@@ -30,16 +46,159 @@ export interface ApprovedPlan {
   readonly files: readonly string[];
 }
 
+interface Comment {
+  readonly id: number;
+  readonly body: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly created: number;
+}
+
 type Variables = Readonly<Record<string, string | undefined>>;
 
-export const redFilesOf: (text: string) => readonly string[] = notImplemented;
+const refuse = (message: string): Result<never, PlanEvidenceError> =>
+  err(new PlanEvidenceError({ message }));
 
-export const targetOf: (env: Variables, body: string) => Result<PlanTarget, PlanEvidenceError> =
-  notImplemented;
+export function redFilesOf(text: string): readonly string[] {
+  const block = RED_FILES_BLOCK.exec(text);
+  const lines = block?.[1]?.split('\n') ?? [];
+  return lines.map((line) => line.trim()).filter((line) => line !== '');
+}
 
-export const botsOfConfig: (text: string) => readonly string[] = notImplemented;
+function issueNumbersOf(body: string): readonly number[] {
+  const closes = body.matchAll(/^Closes #(\d+)\b/gmu);
+  return [...new Set(Array.from(closes, (match) => Number(match[1])))];
+}
 
-export const approvedRedFiles: (
+function issueOf(body: string): Result<number, PlanEvidenceError> {
+  const numbers = issueNumbersOf(body);
+  const [first] = numbers;
+  if (first === undefined) return refuse('the pull request body has no "Closes #<n>" line');
+  if (numbers.length > 1) {
+    const named = numbers.map((number) => `#${String(number)}`).join(', ');
+    return refuse(`the pull request body closes more than one issue (${named})`);
+  }
+  return ok(first);
+}
+
+function originOf(env: Variables): Result<string, PlanEvidenceError> {
+  const origin = env['GITHUB_API_URL'];
+  if (origin === undefined || origin === '') return ok(GITHUB_API_ORIGIN);
+  return URL.canParse(origin) ? ok(origin) : refuse('GITHUB_API_URL is not a URL');
+}
+
+function branchProblem(env: Variables, issue: number): string | undefined {
+  const branch = env['GITHUB_HEAD_REF'] ?? '';
+  const named = BRANCH_PATTERN.exec(branch)?.[1];
+  if (named === undefined || Number(named) === issue) return undefined;
+  return `the branch ${branch} does not match "Closes #${String(issue)}"`;
+}
+
+export function targetOf(env: Variables, body: string): Result<PlanTarget, PlanEvidenceError> {
+  const token = env['GITHUB_TOKEN'] ?? '';
+  if (token === '') return refuse('GITHUB_TOKEN is missing');
+  const repository = env['GITHUB_REPOSITORY'] ?? '';
+  if (!REPOSITORY_PATTERN.test(repository)) {
+    return refuse('GITHUB_REPOSITORY is missing or malformed');
+  }
+  const origin = originOf(env);
+  if (origin.kind !== 'ok') return origin;
+  const issue = issueOf(body);
+  if (issue.kind !== 'ok') return issue;
+  const problem = branchProblem(env, issue.value);
+  if (problem !== undefined) return refuse(problem);
+  return ok({ origin: origin.value, repository, token, issue: issue.value });
+}
+
+export function botsOfConfig(text: string): readonly string[] {
+  const parsed = parseJson(text);
+  const github =
+    parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value['github'] : undefined;
+  const actsFor = isRecord(github) ? github['actsFor'] : undefined;
+  return isRecord(actsFor) ? Object.keys(actsFor).filter((name) => name.endsWith(BOT_SUFFIX)) : [];
+}
+
+function isTrusted(entry: Readonly<Record<string, unknown>>, bots: readonly string[]): boolean {
+  const { author_association: association, user } = entry;
+  if (isString(association) && TRUSTED_ASSOCIATIONS.includes(association)) return true;
+  const login = isRecord(user) ? user['login'] : undefined;
+  return isString(login) && login.endsWith(BOT_SUFFIX) && bots.includes(login);
+}
+
+function commentOf(entry: unknown, bots: readonly string[]): Comment | undefined {
+  if (!isRecord(entry)) return undefined;
+  const { id, body, created_at: createdAt, updated_at: updatedAt } = entry;
+  if (typeof id !== 'number' || !isString(body) || !isString(createdAt) || !isString(updatedAt)) {
+    return undefined;
+  }
+  const created = Date.parse(createdAt);
+  return isTrusted(entry, bots) && !Number.isNaN(created)
+    ? { id, body, createdAt, updatedAt, created }
+    : undefined;
+}
+
+async function commentsOf(
   getJSON: GetJSON,
   target: PlanTarget,
-) => Promise<Result<ApprovedPlan, PlanEvidenceError>> = notImplemented;
+): Promise<Result<readonly Comment[], PlanEvidenceError>> {
+  const comments: Comment[] = [];
+  const base = `/repos/${target.repository}/issues/${String(target.issue)}/comments?per_page=${String(COMMENT_PAGE_SIZE)}`;
+  for (let page = 1; page <= MAX_COMMENT_PAGES; page += 1) {
+    const reply = await getJSON(target.origin, `${base}&page=${String(page)}`, target.token);
+    if (reply.kind === 'failure') return refuse(reply.error.message);
+    if (reply.kind !== 'ok') return reply;
+    if (!Array.isArray(reply.value)) return refuse('the comments answer is not a list');
+    for (const entry of reply.value) {
+      const comment = commentOf(entry, target.bots ?? []);
+      if (comment !== undefined) comments.push(comment);
+    }
+    if (reply.value.length < COMMENT_PAGE_SIZE) return ok(comments);
+  }
+  return refuse(`the issue has more than ${String(MAX_COMMENT_PAGES)} pages of comments`);
+}
+
+function newestFirst(left: Comment, right: Comment): number {
+  const byTime = right.created - left.created;
+  return byTime === 0 ? right.id - left.id : byTime;
+}
+
+function newestVerdict(comments: readonly Comment[]): Comment | undefined {
+  return comments
+    .filter((comment) => {
+      const text = comment.body.trimStart();
+      return VERDICT_START.test(text) && VERDICT_STAGE.test(text);
+    })
+    .toSorted(newestFirst)[0];
+}
+
+function newestPlanBefore(comments: readonly Comment[], verdict: Comment): Comment | undefined {
+  return comments
+    .filter(
+      (comment) =>
+        PLAN_READY_START.test(comment.body.trimStart()) && comment.created <= verdict.created,
+    )
+    .toSorted(newestFirst)[0];
+}
+
+export async function approvedRedFiles(
+  getJSON: GetJSON,
+  target: PlanTarget,
+): Promise<Result<ApprovedPlan, PlanEvidenceError>> {
+  const comments = await commentsOf(getJSON, target);
+  if (comments.kind !== 'ok') return comments;
+  const verdict = newestVerdict(comments.value);
+  if (verdict === undefined) return refuse(MISSING_VERDICT);
+  if (VERDICT_START.exec(verdict.body.trimStart())?.[1] !== APPROVED) {
+    return refuse(
+      `the newest plan-review verdict is CHANGES_REQUESTED (comment ${String(verdict.id)}); ${MISSING_VERDICT}`,
+    );
+  }
+  const plan = newestPlanBefore(comments.value, verdict);
+  if (plan === undefined) return refuse(MISSING_PLAN);
+  if (!(Date.parse(plan.updatedAt) <= verdict.created)) {
+    return refuse(
+      `plan comment ${String(plan.id)} was edited at ${plan.updatedAt}, after the approving verdict at ${verdict.createdAt}`,
+    );
+  }
+  return ok({ issue: target.issue, commentId: plan.id, files: redFilesOf(plan.body) });
+}

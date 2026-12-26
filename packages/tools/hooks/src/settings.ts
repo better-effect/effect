@@ -8,7 +8,7 @@ export interface HookSettings {
   readonly pushTargets: string;
   readonly buildProject: string;
   readonly redScopeScript: string;
-  readonly redScopeConfig?: string;
+  readonly redScopeConfig: string;
   readonly oxlintConfig: string;
 }
 
@@ -33,10 +33,13 @@ export function hookSettingsOf(file: string): HookSettings | undefined {
   const pushTargets = field(read.value, 'pushTargets');
   const buildProject = field(read.value, 'buildProject');
   const redScopeScript = field(read.value, 'redScopeScript');
+  const redScopeConfig = field(read.value, 'redScopeConfig');
   const oxlintConfig = field(read.value, 'oxlintConfig');
   if (lintScope === undefined) return undefined;
   if (typeof binFolder !== 'string' || typeof base !== 'string') return undefined;
   if (typeof pushTargets !== 'string' || typeof buildProject !== 'string') return undefined;
   if (typeof redScopeScript !== 'string' || typeof oxlintConfig !== 'string') return undefined;
-  return { lintScope, binFolder, base, pushTargets, buildProject, redScopeScript, oxlintConfig };
+  if (typeof redScopeConfig !== 'string') return undefined;
+  const scripts = { redScopeScript, redScopeConfig, oxlintConfig };
+  return { lintScope, binFolder, base, pushTargets, buildProject, ...scripts };
 }

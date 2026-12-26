@@ -277,9 +277,6 @@ importers:
       '@better-effect/tools-changed-files':
         specifier: workspace:*
         version: link:packages/tools/changed-files
-      '@better-effect/tools-hooks':
-        specifier: workspace:*
-        version: link:packages/tools/hooks
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:packages/tools/io
@@ -289,9 +286,6 @@ importers:
       '@better-effect/tools-pr-size':
         specifier: workspace:*
         version: link:packages/tools/pr-size
-      '@better-effect/tools-queue-verdict':
-        specifier: workspace:*
-        version: link:packages/tools/queue-verdict
       '@better-effect/tools-test-support':
         specifier: workspace:*
         version: link:packages/tools/test-support
