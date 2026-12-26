@@ -1,4 +1,4 @@
-import type { Context, Node } from '@oxlint/plugins';
+import type { Context, Node, Variable } from '@oxlint/plugins';
 import { asRecord, identifierName, isRecord, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { floatingOwnedCall, isImportedOpBuild } from '../kit/core-callee.ts';
@@ -6,6 +6,7 @@ import { createCoreImports, isFunctionNode } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { importedNames, scopeOf, variableNamed } from '../kit/imports.ts';
+import { isErased } from '../kit/platform-globals.ts';
 import { messagesOf } from '../catalogue.ts';
 
 export const DEFERRING_CALLS: ReadonlySet<string> = new Set([
@@ -21,10 +22,14 @@ const isAmbient = (declaration: unknown): boolean =>
   isRecord(declaration) &&
   (declaration['declare'] === true || parentOf(declaration)?.['declare'] === true);
 
+const bindsValue = (variable: Variable): boolean => !variable.defs.every(isErased);
+
 function isPlatformTimer(context: Context, callee: NodeRecord): boolean {
   const name = identifierName(callee);
   if (name === undefined || !DEFERRING_CALLS.has(name)) return false;
-  const definition = variableNamed(scopeOf(context, callee), name)?.defs.at(0);
+  const definition = variableNamed(scopeOf(context, callee), name, bindsValue)?.defs.find(
+    (candidate) => !isErased(candidate),
+  );
   if (definition === undefined) return true;
   if (definition.type !== 'ImportBinding') return isAmbient(definition.node);
   const source = importedNames(context.sourceCode.ast).get(name)?.source;
