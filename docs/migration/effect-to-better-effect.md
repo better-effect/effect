@@ -1343,6 +1343,8 @@ Small combinators. Constructors such as succeed, sync and fail become a plain re
 
 Error handling. Catch-all handlers become a typed `recover` or an explicit kind check after `run`. Making a failure fatal means throwing it, which is then a defect. Ignoring a failure is written out, not implied.
 
+The text of a defect. `Cause.pretty(Cause.die(x))` becomes `x instanceof Error ? x.stack ?? x.message : String(x)`: an `Error` gives its stack, or its message when it has no stack, and any other value gives `String(x)`. When `x` is a call, the codemod reports it and changes nothing, because the new text reads `x` more than once: store the value in a `const` first, then write the same expression with that name.
+
 ## flip
 
 Flip. Swapping the success and failure channels has no direct form. Use `settle` or `asResult` and read the kind, then build the op you need.
