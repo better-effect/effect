@@ -1,5 +1,6 @@
-import { causeOf, ok, panic } from '@better-effect/kernel';
+import { causeOf, notImplemented, ok, panic } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
+import type { ToolMain } from '@better-effect/tools-entry';
 import { entryKind, listEntries, readText } from '@better-effect/tools-io';
 import type { DirectoryEntry, EntryKind, ToolIoError } from '@better-effect/tools-io';
 import path from 'node:path';
@@ -11,7 +12,7 @@ import {
   parseSource,
   sourceLines,
 } from './code-hits.ts';
-import type { ExceptionsError } from './errors.ts';
+import type { BannedWordsFailure, ExceptionsError } from './errors.ts';
 import { exportNameHits, parseExceptions } from './export-names.ts';
 import { locationsOf } from './locations.ts';
 import {
@@ -319,3 +320,5 @@ export function main(args: readonly string[], cwd: string): number {
   }
   return findings.length > 0 ? 1 : 0;
 }
+
+export const checkBannedWords: ToolMain<BannedWordsFailure> = notImplemented;

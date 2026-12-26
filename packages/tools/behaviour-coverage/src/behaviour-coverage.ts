@@ -1,7 +1,9 @@
 import path from 'node:path';
-import { causeOf, ok, op, panic, run } from '@better-effect/kernel';
+import { causeOf, notImplemented, ok, op, panic, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import type { ToolMain } from '@better-effect/tools-entry';
 import { readText } from '@better-effect/tools-io';
+import type { CoverageFailure } from './errors.ts';
 import { collectSpecIDs, fromIo, loadRowsByPackage, ROWS_SUFFIX } from './files.ts';
 import type { Failure, Options, Paths, RowsByPackage, Step } from './files.ts';
 import { computeCoverage, parseRows } from './ledger.ts';
@@ -221,3 +223,5 @@ export async function main(args: readonly string[], cwd: string): Promise<number
   console.error(outcomeMessage(outcome));
   return EXIT_USAGE;
 }
+
+export const checkBehaviourCoverage: ToolMain<CoverageFailure> = notImplemented;

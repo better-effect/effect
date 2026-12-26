@@ -1,9 +1,11 @@
 import path from 'node:path';
 import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
-import { op } from '@better-effect/kernel';
+import { notImplemented, op } from '@better-effect/kernel';
 import type { Op, SyncResult } from '@better-effect/kernel';
+import type { ToolMain } from '@better-effect/tools-entry';
 import { pathExists, readJsonFile, realPath, removePath, writeFile } from '@better-effect/tools-io';
 import { runJscpd, withTempDirectory } from './airlocks/clean-room-io.ts';
+import type { CleanRoomFailure } from './errors.ts';
 import { loadSize, parseArgs } from './options.ts';
 import type { Options, Size } from './options.ts';
 
@@ -256,3 +258,5 @@ export const main: (args: readonly string[], cwd: string) => Op<number> = (args,
     console.error(outcomeMessage(outcome));
     return 2;
   });
+
+export const checkCleanRoom: ToolMain<CleanRoomFailure> = notImplemented;
