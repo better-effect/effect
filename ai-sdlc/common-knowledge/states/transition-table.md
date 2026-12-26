@@ -237,7 +237,7 @@ In these moves the route moves the label, but no stage marker records the move. 
 - `not-needed-approve`: plan review to closed, as not planned.
   - From: plan review.
   - Entry: `in-plan-review-by-conclusion` "the plan concludes not needed".
-  - Guards: the plan states the reason and the decision that it rests on, and the reviewer agrees.
+  - Guards: the plan states the reason and its proof (a decision, a merged PR, or the file and the text on main), and the reviewer agrees.
   - Event: a plan verdict that approves.
   - To: closed, as not planned.
   - After: the close links the verdict. No PR opens.
