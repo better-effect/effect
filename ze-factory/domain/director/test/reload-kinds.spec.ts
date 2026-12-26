@@ -53,6 +53,8 @@ describe('kinds of a change: unit tests generated from this BDD description: Giv
 
   it('[ADHK-06] in place are only value keys: a key of a file, a folder or a command, a key that a start reads and an unknown key need a new start, and the key start itself is in place (valid, invalid, exceptional)', () => {
     expect(outOfPlaceKeysIn(['flow', 'intake', 'start'])).toStrictEqual([]);
+    const checks = ['claimChecks', 'planRunOnRecord', 'publishPlanProof', 'verdictForm'];
+    expect(outOfPlaceKeysIn(checks)).toStrictEqual([]);
     const others = ['cleanRoom', 'preflight', 'limitsFile', 'generators', 'nonsense'];
     expect(outOfPlaceKeysIn(['disk', ...others])).toStrictEqual(others);
     expect(startKeysIn(IN_PLACE_KEYS)).toStrictEqual(['start']);

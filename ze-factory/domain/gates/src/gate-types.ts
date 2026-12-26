@@ -8,6 +8,7 @@ import type {
   GateFinding,
   GateTimes,
   LintPartsConfig,
+  PlanRunMode,
   RedCaseJudgeConfig,
   StateError,
   TrackerError,
@@ -27,6 +28,9 @@ export interface GateCommands {
   readonly exactJudge?: boolean;
   readonly redCaseJudge?: RedCaseJudgeConfig | undefined;
   readonly closedFolders?: string;
+  readonly publishPlanProof?: boolean;
+  readonly redGreenTrial?: boolean;
+  readonly planRunOnRecord?: PlanRunMode;
 }
 export interface EarlyPasses {
   readonly passOf: (key: PassKey, commit: CommitFacts) => Op<GatePass | undefined>;

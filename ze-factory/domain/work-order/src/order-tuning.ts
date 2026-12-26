@@ -18,6 +18,10 @@ export interface OrderTuning {
   readonly frozenPaths?: readonly string[];
   readonly planBase?: Command;
   readonly publicEntries?: string;
+  readonly publishPlanProof?: boolean;
+  readonly planVocabulary?: boolean;
+  readonly samePlanFiles?: boolean;
+  readonly runTargets?: readonly string[];
   readonly mergeInRun?: boolean;
   readonly orderSpeed?: OrderSpeedConfig;
   readonly numberQuestions?: boolean;

@@ -3,6 +3,7 @@ import type { BoardSource, MergeQueuePort } from '@better-effect/zf-ports';
 import type { Deferral } from './candidate-check.ts';
 import type { VendorPolicy } from '@better-effect/zf-eligibility';
 import type {
+  ClaimChecksConfig,
   FlowConfig,
   Limits,
   PrLinesConfig,
@@ -83,6 +84,7 @@ export interface CandidatePorts extends PendingPorts {
   readonly warmWidth?: number;
   readonly stopOnLimit?: boolean;
   readonly listSlots?: boolean;
+  readonly claimChecks?: ClaimChecksConfig;
   readonly mergeQueue?: Pick<MergeQueuePort, 'queueState'>;
   readonly queueWaitMs?: number;
   readonly startRefusal?: (state: string) => Op<string | undefined>;

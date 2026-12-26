@@ -222,6 +222,7 @@ export interface WorkOrder {
   readonly facts: OrderFacts;
   readonly inputs: readonly OrderInput[];
   readonly allowedEffects: readonly EffectKind[];
+  readonly runTargets?: readonly string[];
   readonly limits: { readonly inputRounds: number; readonly gateRounds: number };
   readonly rules: readonly string[];
 }

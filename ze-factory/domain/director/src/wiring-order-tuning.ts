@@ -25,7 +25,22 @@ export type OrderConfig = Pick<
   | 'mergeInRun'
   | 'commitAllow'
   | 'publicEntries'
+  | 'publishPlanProof'
+  | 'planVocabulary'
+  | 'samePlanFiles'
+  | 'runTargets'
 >;
+
+function planChecksOf(
+  config: WiringContext['plan']['config'],
+): Pick<OrderConfig, 'publishPlanProof' | 'planVocabulary' | 'samePlanFiles' | 'runTargets'> {
+  return {
+    ...(config.publishPlanProof === true ? { publishPlanProof: true } : {}),
+    ...(config.planVocabulary === true ? { planVocabulary: true } : {}),
+    ...(config.samePlanFiles === true ? { samePlanFiles: true } : {}),
+    ...(config.runTargets === undefined ? {} : { runTargets: config.runTargets }),
+  };
+}
 
 export function orderConfigOf(c: Pick<WiringContext, 'plan'>): OrderConfig {
   const { config, vendorPolicy } = c.plan;
@@ -40,6 +55,7 @@ export function orderConfigOf(c: Pick<WiringContext, 'plan'>): OrderConfig {
       ? { sessionCheckCommand: config.sessionChecks.command }
       : {}),
     ...(config.publicEntries === undefined ? {} : { publicEntries: config.publicEntries }),
+    ...planChecksOf(config),
     ...(config.commitAllow === undefined ? {} : { commitAllow: config.commitAllow }),
     ...(vendorPolicy.topModels === undefined ? {} : { topModels: vendorPolicy.topModels }),
   };
