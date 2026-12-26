@@ -24,7 +24,7 @@
     "pack:offline": "nx run tools:pack",
     "changeset": "changeset",
     "release:version": "nx run tools-release-version:run",
-    "release:check": "nx run tools:tested-reuse"
+    "release:check": "nx run-many -t tested-reuse,release-record --output-style=static"
   },
   "devDependencies": {
     "@better-effect/core": "workspace:*",
