@@ -319,7 +319,8 @@
     "client": "http",
     "writes": "http",
     "itemReads": "graphql",
-    "questionScan": "created"
+    "questionScan": "created",
+    "actsFor": { "ze-factory[bot]": "valorkin" }
   },
   "finishTail": { "detach": true, "scratches": true },
   "finish": { "holdSlot": false, "poolSize": "auto", "carryFacts": true },
