@@ -186,6 +186,21 @@ const REWRITES: readonly Rewrite[] = [
     ),
     filename: 'src/sample.ts',
   },
+  {
+    name: '[WJ-33] [regression] migrate-services keeps await apart from a later edit of its spanned rewrite',
+    rule: 'migrate-services',
+    code: lines(
+      "import { ManagedRuntime } from 'effect';",
+      'const rt = ManagedRuntime.make(layer);',
+      'export async function shutdown() { await(rt).dispose(); }',
+    ),
+    errors: [reportAt('autoManagedRuntime', 2, 12)],
+    output: lines(
+      "import { ManagedRuntime } from 'effect';",
+      "const rt = wire(layer, { onBuildFailure: 'keep' });",
+      'export async function shutdown() { await rt[Symbol.asyncDispose](); }',
+    ),
+  },
 ];
 
 for (const { rule, ...entry } of REWRITES) {
