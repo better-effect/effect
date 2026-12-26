@@ -39,7 +39,7 @@ export const EXIT_VIOLATIONS = 1;
 
 export const EXIT_ENVIRONMENT = 2;
 
-type Json = Readonly<Record<string, unknown>>;
+type JSONRecord = Readonly<Record<string, unknown>>;
 
 function isStringArray(value: unknown): value is readonly string[] {
   return isArray(value) && value.every((v) => typeof v === 'string');
@@ -53,7 +53,7 @@ function readString(value: unknown, key: string): string | undefined {
 const failed = (message: string): Err<BoundaryCheckError> =>
   err(new BoundaryCheckError({ message }));
 
-function readBoundaryJson(file: string): Result<unknown, BoundaryCheckError> {
+function readBoundaryJSON(file: string): Result<unknown, BoundaryCheckError> {
   return mapIoError(
     readJsonFile(file),
     (error) => new BoundaryCheckError({ message: error.message }),
@@ -124,7 +124,7 @@ export function parseGraph(json: unknown): Result<WorkspaceGraph, BoundaryCheckE
 }
 
 function optionalList(
-  entry: Json,
+  entry: JSONRecord,
   key: string,
   index: number,
 ): Result<readonly string[] | undefined, BoundaryCheckError> {
@@ -274,7 +274,7 @@ const loadGraph = (
   op('loadGraph')(async () => {
     const json = await (file === undefined
       ? exportGraph(cwd)
-      : readBoundaryJson(path.resolve(cwd, file)));
+      : readBoundaryJSON(path.resolve(cwd, file)));
     return json.kind === 'ok' ? parseGraph(json.value) : json;
   });
 
@@ -283,7 +283,7 @@ const loadRules = (
   cwd: string,
 ): Op<Result<readonly BoundaryRule[], BoundaryCheckError>> =>
   op('loadRules')(async () => {
-    const json = readBoundaryJson(path.resolve(cwd, file));
+    const json = readBoundaryJSON(path.resolve(cwd, file));
     return Promise.resolve(json.kind === 'ok' ? parseRules(json.value) : json);
   });
 
@@ -294,7 +294,7 @@ const loadManifests = (
   op('loadManifests')(async () => {
     const roots = libraryProjects(graph).map((project) => project.root);
     const read = collect(
-      roots.map((root) => readBoundaryJson(path.resolve(cwd, root, 'package.json'))),
+      roots.map((root) => readBoundaryJSON(path.resolve(cwd, root, 'package.json'))),
     );
     if (read.kind !== 'ok') return Promise.resolve(read);
     return Promise.resolve(ok(new Map(roots.map((root, index) => [root, read.value[index]]))));

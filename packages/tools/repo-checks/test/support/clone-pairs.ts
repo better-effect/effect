@@ -23,13 +23,13 @@ export const SCAN_TIMEOUT_MS = 60_000;
 const CONFIG_FILE = '.jscpd.json';
 const REPORT_FILE = 'jscpd-report.json';
 
-type Json = Readonly<Record<string, unknown>>;
+type JSONRecord = Readonly<Record<string, unknown>>;
 
-function isRecord(value: unknown): value is Json {
+function isRecord(value: unknown): value is JSONRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function baselineFreeConfig(root: string): Json {
+function baselineFreeConfig(root: string): JSONRecord {
   const file = join(root, CONFIG_FILE);
   if (!existsSync(file)) return panic(new Error(`no settings file ${file}`));
   const config: unknown = JSON.parse(readFileSync(file, 'utf8'));

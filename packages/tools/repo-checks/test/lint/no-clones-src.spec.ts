@@ -19,15 +19,15 @@ const SLICE_PAIRS: readonly ClonePair[] = [
   pair('no-unbounded-repeat.ts', 'no-unfiltered-retry.ts'),
 ];
 
-type Json = Readonly<Record<string, unknown>>;
+type JSONRecord = Readonly<Record<string, unknown>>;
 
-const isJson = (value: unknown): value is Json =>
+const isJSON = (value: unknown): value is JSONRecord =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value);
 
-function jsonAt(value: unknown, field: string): Json {
-  assert(isJson(value), `${field} is no object`);
+function jsonAt(value: unknown, field: string): JSONRecord {
+  assert(isJSON(value), `${field} is no object`);
   return value;
 }
 
@@ -41,7 +41,7 @@ function textAt(value: unknown, field: string): string {
   return value;
 }
 
-function readSettings(file: string): Json {
+function readSettings(file: string): JSONRecord {
   const parsed: unknown = JSON.parse(readFileSync(join(REPO_ROOT, file), 'utf8'));
   return jsonAt(parsed, file);
 }
