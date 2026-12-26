@@ -11,7 +11,7 @@
       "cache": false,
       "dependsOn": ["^build"],
       "options": {
-        "command": "node packages/tools/plan-base-check/src/main.ts --guide ai-sdlc/common-knowledge/planning/plan-sections.md --measures note --decisions docs/architecture/arc42/D1.md --workspace nx.json --allow ze-factory/config/ze-factory.json",
+        "command": "node packages/tools/plan-base-check/src/main.ts --guide ai-sdlc/common-knowledge/planning/plan-sections.md --measures note --decisions docs/architecture/arc42/D1.md --workspace nx.json",
         "cwd": "{workspaceRoot}"
       }
     },
