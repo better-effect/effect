@@ -2,8 +2,8 @@ import { mkdtempSync, realpathSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { changedFiles, inScope } from '../changed-lint-files.ts';
-import type { ChangedFiles } from '../changed-lint-files.ts';
+import { changedFiles } from '../src/changed-files.ts';
+import type { ChangedFiles, FileScope } from '../src/changed-files.ts';
 import {
   callerRepository,
   commitAll,
@@ -22,6 +22,12 @@ const EDITED = 'export const answer = 43;\n';
 const KERNEL = 'packages/kernel/package.json';
 const MANIFEST = '{}\n';
 const ANSWER = 'packages/a/src/a.ts';
+const SCOPE: FileScope = Object.freeze({
+  files: Object.freeze(/\.ts$/u),
+  data: Object.freeze(/(?:^|\/)fixtures\//u),
+  manifest: KERNEL,
+});
+const OPTIONS = Object.freeze({ scope: SCOPE });
 const temporary: string[] = [];
 
 interface Fixture {
@@ -31,7 +37,7 @@ interface Fixture {
 }
 
 function repository(files: Readonly<Record<string, string>>): Fixture {
-  const folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'changed-lint-files-')));
+  const folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'changed-files-')));
   temporary.push(folder);
   const root = path.join(folder, 'repository');
   const environment = isolatedGitEnvironment(path.join(folder, 'home'));
@@ -48,7 +54,7 @@ function listed(result: ChangedFiles): readonly string[] {
 }
 
 function expectAnswer({ root, environment }: Fixture, enforced: boolean): void {
-  expect(changedFiles(root, BASE, environment)).toMatchObject({ ok: true, enforced });
+  expect(changedFiles(root, BASE, environment, OPTIONS)).toMatchObject({ ok: true, enforced });
 }
 
 function refusal(result: ChangedFiles): string {
@@ -61,90 +67,6 @@ afterAll(() => {
 });
 
 describe('[changed-lint-files] the files a change touches', () => {
-  it('[CLF-1] sources, tests, test helpers and tool scripts are in scope', () => {
-    const files = [
-      'packages/a/src/x.ts',
-      'packages/a/test/x.spec.ts',
-      'packages/a/test/support/y.ts',
-      'tools/scripts/z.ts',
-      'tools/scripts/test/z.spec.ts',
-    ];
-    expect(files.filter(inScope)).toStrictEqual(files);
-  });
-
-  it('[CLF-2] config files, other tool folders, other file kinds and fixture data are out of scope', () => {
-    const files = [
-      'packages/a/rslib.config.ts',
-      'packages/a/README.md',
-      'packages/a/src/x.tsx',
-      'packages/a/src/x.json',
-      'tools/lint-local/x.ts',
-      'tools/rstest.config.ts',
-      'eslint.config.ts',
-      'docs/x.ts',
-      'packages/a/src/fixtures/x.ts',
-      'packages/a/test/fixtures/deep/y.ts',
-      'tools/scripts/test/fixtures/z.ts',
-      'apps/website/astro.config.ts',
-      'apps/website/.astro/types.d.ts',
-    ];
-    expect(files.filter(inScope)).toStrictEqual([]);
-  });
-
-  it('[CLF-10] sources, tests and test helpers of a tool package are in scope, its config and fixtures are not', () => {
-    const inside = [
-      'packages/tools/a/src/x.ts',
-      'packages/tools/a/src/airlocks/b.ts',
-      'packages/tools/a/test/x.spec.ts',
-      'packages/tools/a/test/support/y.ts',
-    ];
-    const outside = [
-      'packages/tools/a/rslib.config.ts',
-      'packages/tools/a/README.md',
-      'packages/tools/a/src/fixtures/x.ts',
-    ];
-    expect(inside.filter(inScope)).toStrictEqual(inside);
-    expect(outside.filter(inScope)).toStrictEqual([]);
-  });
-
-  it('[CLF-12] sources and tests of the support packages pick and process-docs under ze-factory/support are in scope, their config is not, and the old place is no longer a source', () => {
-    const inside = [
-      'ze-factory/support/pick/src/x.ts',
-      'ze-factory/support/pick/src/airlocks/b.ts',
-      'ze-factory/support/process-docs/test/x.spec.ts',
-      'ze-factory/support/pick/test/support/y.ts',
-    ];
-    const outside = [
-      'ze-factory/support/pick/rstest.config.ts',
-      'ze-factory/support/pick/project.json',
-      'ze-factory/legacy/test/x.spec.ts',
-      'packages/ai-sdlc/tools/pick/src/x.ts',
-    ];
-    expect(inside.filter(inScope)).toStrictEqual(inside);
-    expect(outside.filter(inScope)).toStrictEqual([]);
-  });
-
-  it('[CLF-13] sources and tests of a ze-factory package are in scope, their config, manifests and a third level are not', () => {
-    const inside = [
-      'ze-factory/contracts/model/test/x.spec.ts',
-      'ze-factory/contracts/model/src/airlocks/b.ts',
-    ];
-    const outside = [
-      'ze-factory/contracts/model/rstest.config.ts',
-      'ze-factory/contracts/model/project.json',
-      'ze-factory/README.md',
-      'ze-factory/a/b/c/src/x.ts',
-      'ze-factory/x.ts',
-    ];
-    expect(inside.filter(inScope)).toStrictEqual(inside);
-    expect(outside.filter(inScope)).toStrictEqual([]);
-  });
-
-  it('[CLF-11] sources and tests of an app are in scope', () => {
-    const files = ['apps/website/src/x.ts', 'apps/website/test/x.spec.ts'];
-    expect(files.filter(inScope)).toEqual(files);
-  });
-
   it(
     '[CLF-3] committed, uncommitted and untracked changes are listed once and sorted',
     () => {
@@ -167,7 +89,7 @@ describe('[changed-lint-files] the files a change touches', () => {
       });
       writeTree(root, { 'packages/a/src/a.ts': SOURCE });
       fixtureGit(root, ['add', 'packages/a/src/a.ts'], environment);
-      expect(listed(changedFiles(root, BASE, environment))).toStrictEqual([
+      expect(listed(changedFiles(root, BASE, environment, OPTIONS))).toStrictEqual([
         'packages/a/src/a.ts',
         'packages/a/src/b.ts',
         'packages/a/src/c.ts',
@@ -191,7 +113,7 @@ describe('[changed-lint-files] the files a change touches', () => {
         path.join(root, 'packages/a/src/after.ts'),
       );
       commitAll(root, {}, environment);
-      expect(listed(changedFiles(root, BASE, environment))).toStrictEqual([
+      expect(listed(changedFiles(root, BASE, environment, OPTIONS))).toStrictEqual([
         'packages/a/src/after.ts',
       ]);
     },
@@ -202,12 +124,12 @@ describe('[changed-lint-files] the files a change touches', () => {
     '[CLF-5] a missing base ref and an unrelated history are refused with the ref named',
     () => {
       const { root, environment } = repository({ 'packages/a/src/a.ts': SOURCE });
-      expect(refusal(changedFiles(root, 'origin/absent', environment))).toContain(
+      expect(refusal(changedFiles(root, 'origin/absent', environment, OPTIONS))).toContain(
         'no merge base of origin/absent and HEAD',
       );
       fixtureGit(root, ['checkout', '--quiet', '--orphan', 'unrelated'], environment);
       commitAll(root, { 'packages/a/src/b.ts': SOURCE }, environment);
-      expect(refusal(changedFiles(root, BASE, environment))).toContain(
+      expect(refusal(changedFiles(root, BASE, environment, OPTIONS))).toContain(
         `no merge base of ${BASE} and HEAD`,
       );
     },
@@ -224,7 +146,7 @@ describe('[changed-lint-files] the files a change touches', () => {
       fixtureGit(root, ['update-ref', BASE_REF, 'HEAD'], environment);
       fixtureGit(root, ['checkout', '--quiet', 'work'], environment);
       commitAll(root, { 'packages/a/src/mine.ts': SOURCE }, environment);
-      expect(listed(changedFiles(root, BASE, environment))).toStrictEqual([
+      expect(listed(changedFiles(root, BASE, environment, OPTIONS))).toStrictEqual([
         'packages/a/src/mine.ts',
       ]);
     },
@@ -239,7 +161,9 @@ describe('[changed-lint-files] the files a change touches', () => {
       const caller = path.join(folder, 'caller');
       const inherited = callerRepository(caller, environment);
       const before = repositoryState(caller, environment);
-      expect(listed(changedFiles(root, BASE, inherited))).toStrictEqual(['packages/a/src/a.ts']);
+      expect(listed(changedFiles(root, BASE, inherited, OPTIONS))).toStrictEqual([
+        'packages/a/src/a.ts',
+      ]);
       expect(repositoryState(caller, environment)).toStrictEqual(before);
     },
     GIT_TIMEOUT_MS,
@@ -250,14 +174,14 @@ describe('[changed-lint-files] the files a change touches', () => {
     () => {
       const without = repository({ [ANSWER]: SOURCE });
       commitAll(without.root, { [ANSWER]: EDITED }, without.environment);
-      expect(changedFiles(without.root, BASE, without.environment)).toMatchObject({
+      expect(changedFiles(without.root, BASE, without.environment, OPTIONS)).toMatchObject({
         ok: true,
         enforced: false,
         files: [ANSWER],
       });
       const held = repository({ [KERNEL]: MANIFEST, [ANSWER]: SOURCE });
       commitAll(held.root, { [ANSWER]: EDITED }, held.environment);
-      expect(changedFiles(held.root, BASE, held.environment)).toMatchObject({
+      expect(changedFiles(held.root, BASE, held.environment, OPTIONS)).toMatchObject({
         ok: true,
         enforced: true,
         files: [ANSWER],
