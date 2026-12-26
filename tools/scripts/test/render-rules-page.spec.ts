@@ -29,6 +29,15 @@ const USAGE = /usage:/i;
 const FENCE = /```[^\n]*\n([\s\S]*?)```/g;
 const QUIET_FLAG = /--quiet/g;
 const WARNING_WORD = /warning/i;
+const ENFORCED = 'warn for the repository; enforced on touched files';
+const EARLIER_WARNINGS: readonly string[] = [
+  `| \`kernel-boundary\` | ${ENFORCED} |`,
+  `| \`max-lines-per-function\` | ${ENFORCED}; in \`ts\` |`,
+  `| \`naming-convention\` | ${ENFORCED}; in \`ts\` |`,
+  `| \`no-comments\` | ${ENFORCED} |`,
+  `| \`no-io-outside-op\` | ${ENFORCED}; in \`src\`, \`tool-package-src\` |`,
+  `| \`suggest-extract\` | ${ENFORCED} |`,
+];
 
 const tempDirs: string[] = [];
 
@@ -371,12 +380,11 @@ describe('render-rules-page command', () => {
     expect(idsOf(readFileSync(target, 'utf8'))).toEqual([OFF_AT_ROOT, 'usable-rule']);
   });
 
-  it('[RP-19] the committed page lists local/no-loop-only-expect once as a warning at the root for the spec files', () => {
-    const lines = tableLinesOf(committedPage())
-      .filter((line) => line.includes('no-loop-only-expect'))
-      .map((line) => line.replaceAll(/ +/g, ' '));
-    expect(lines).toStrictEqual([
-      '| `local/no-loop-only-expect` | warn for the repository; enforced on touched files; in `spec-files` |',
+  it('[RP-19] the committed page adds local/no-loop-only-expect once as a warning at the root for the spec files and keeps the earlier warnings', () => {
+    const lines = tableLinesOf(committedPage()).map((line) => line.replaceAll(/ +/g, ' '));
+    expect(lines).toEqual(expect.arrayContaining([...EARLIER_WARNINGS]));
+    expect(lines.filter((line) => line.includes('no-loop-only-expect'))).toStrictEqual([
+      `| \`local/no-loop-only-expect\` | ${ENFORCED}; in \`spec-files\` |`,
     ]);
   });
 });

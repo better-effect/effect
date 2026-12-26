@@ -18,12 +18,17 @@ const ROWS = "const ROWS = ['a', 'b'];";
 const TABLE = 'const TABLE = { first: 1, second: 2 };';
 const CASES = "const CASES = { valid: ['a', 'b'], other: ['c'] };";
 const CASES_WITH_EMPTY = "const CASES = { valid: ['a', 'b'], none: [] };";
+const OUTER_COMPUTED = 'const table = read();';
+const OUTER_WRITTEN = 'const table = { first: 1 };';
 
 const inTest = (...lines: readonly string[]): string =>
   ["it('case', () => {", ...lines, '});'].join('\n');
 
 const loopOver = (list: string, ...setup: readonly string[]): string =>
   [...setup, inTest(`  for (const row of ${list}) expect(row).toBe(1);`)].join('\n');
+
+const innerLoopOver = (list: string, outer: string, inner: string): string =>
+  [outer, inTest(`  ${inner}`, `  for (const row of ${list}) expect(row).toBe(1);`)].join('\n');
 
 const awaitedLoopOver = (list: string, ...setup: readonly string[]): string =>
   [
@@ -115,6 +120,10 @@ describe('no-loop-only-expect: the loop and the checks', () => {
       loopOver("'abc'"),
       loopOver('`abc`'),
       loopOver("isSlow ? ['a'] : ['b', 'c']"),
+      innerLoopOver('Object.entries(table)', OUTER_COMPUTED, OUTER_WRITTEN),
+      innerLoopOver('Object.keys(table)', OUTER_COMPUTED, OUTER_WRITTEN),
+      innerLoopOver('Object.values(table)', OUTER_COMPUTED, OUTER_WRITTEN),
+      innerLoopOver('table.map((name) => name.length)', OUTER_COMPUTED, "const table = ['a'];"),
     );
   });
 
@@ -246,8 +255,10 @@ describe('no-loop-only-expect: names, members and wrappers', () => {
       loopOver('ROWS', "import { ROWS } from './rows.ts';"),
       loopOver('rows', "import { ALL_ROWS as rows } from './rows.ts';"),
       loopOver('ROWS.valid', "import { ROWS } from './rows.ts';"),
+      innerLoopOver('rows', "import { rows } from './rows.ts';", "const rows = ['a'];"),
     );
     expectEachReported(
+      innerLoopOver('rows', "import { ROWS as rows } from './rows.ts';", 'const rows = read();'),
       loopOver('rows', "import { rows } from './rows.ts';"),
       loopOver('ROWS', "import { rows as ROWS } from './rows.ts';"),
       loopOver('rows.valid', "import { rows } from './rows.ts';"),
@@ -307,6 +318,19 @@ describe('no-loop-only-expect: names, members and wrappers', () => {
       outside('assert(total() > 0)', "import { assert } from '@rstest/core';"),
       outside('check(total() > 0)', "import { assert as check } from '@rstest/core';"),
     );
+    const underParameter = (setup: string): string =>
+      [
+        setup,
+        'const run = (check) => {',
+        "  check('case', () => {",
+        `    ${COMPUTED_LOOP}`,
+        '  });',
+        '};',
+      ].join('\n');
+    expectSilent(
+      underParameter("import { it as check } from '@rstest/core';"),
+      underParameter("import { test as check } from '@rstest/core';"),
+    );
   });
 
   it('[NLE-13] a local name that hides a known one is read as the local one', () => {
@@ -319,6 +343,17 @@ describe('no-loop-only-expect: names, members and wrappers', () => {
       ['function assert(value) {}', inTest('  assert(total() > 0);', `  ${COMPUTED_LOOP}`)].join(
         '\n',
       ),
+      innerLoopOver('Object.entries(table)', OUTER_WRITTEN, 'const table = {};'),
+      innerLoopOver('Object.keys(table)', OUTER_WRITTEN, 'const table = {};'),
+      innerLoopOver('Object.values(table)', OUTER_WRITTEN, 'const table = {};'),
+      innerLoopOver('table.map((name) => name)', "const table = ['a'];", 'const table = [];'),
+    );
+    const hiddenCheck = (setup: string, name: string): string =>
+      [setup, inTest(`  const ${name} = log;`, `  ${name}(1);`, `  ${COMPUTED_LOOP}`)].join('\n');
+    expectEachReported(
+      hiddenCheck("import { ok as verify } from 'node:assert';", 'verify'),
+      hiddenCheck("import assert from 'node:assert';", 'assert'),
+      hiddenCheck("import { expect as verify } from '@rstest/core';", 'verify'),
     );
     expectSilent(
       ['function it(name, run) {}', inTest(`  ${COMPUTED_LOOP}`)].join('\n'),
@@ -396,8 +431,12 @@ describe('no-loop-only-expect: names, members and wrappers', () => {
       loopOver('list', CASES, 'const { valid: list } = CASES;'),
       loopOver('LISTS[0]', "const LISTS = [['a'], ['b', 'c']];"),
       loopOver('CASES.valid', "const BASE = { valid: ['a'] };", 'const CASES = { ...BASE };'),
+      innerLoopOver('table.valid', OUTER_COMPUTED, "const table = { valid: ['a'] };"),
     );
+    const outerValid = "const table = { valid: ['a'] };";
     expectEachReported(
+      innerLoopOver('table.valid', outerValid, 'const table = { valid: [] };'),
+      innerLoopOver('table.valid', outerValid, 'const table = { valid: read() };'),
       loopOver('CASES.none', CASES_WITH_EMPTY),
       loopOver("CASES['none']", CASES_WITH_EMPTY),
       loopOver('CASES[key]', CASES_WITH_EMPTY),

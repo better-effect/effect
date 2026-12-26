@@ -255,7 +255,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(row?.internal).toStrictEqual([{ gate: 'root', level: 'error', files: EVERY_TS }]);
   });
 
-  it('prefer-for-of has no file exceptions', () => {
+  it('[BR-25] [regression] prefer-for-of has no file exceptions', () => {
     expect(rowOf('@typescript-eslint/prefer-for-of')?.internal).toStrictEqual([
       { gate: 'root', level: 'error', files: EVERY_TS },
     ]);
