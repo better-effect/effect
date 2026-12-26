@@ -1,0 +1,48 @@
+{
+  "name": "@better-effect/tools-export-migration",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "The export migration pages, the export path report and the export drift report from the conversion bundles.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./export-drift-report": {
+      "@better-effect/source": "./src/export-drift-report.ts",
+      "types": "./src/export-drift-report.ts",
+      "import": "./src/export-drift-report.ts",
+      "default": "./src/export-drift-report.ts"
+    },
+    "./export-paths": {
+      "@better-effect/source": "./src/export-paths.ts",
+      "types": "./src/export-paths.ts",
+      "import": "./src/export-paths.ts",
+      "default": "./src/export-paths.ts"
+    },
+    "./migration-paths": {
+      "@better-effect/source": "./src/migration-paths.ts",
+      "types": "./src/migration-paths.ts",
+      "import": "./src/migration-paths.ts",
+      "default": "./src/migration-paths.ts"
+    },
+    "./package.json": "./package.json",
+    "./render-export-migration": {
+      "@better-effect/source": "./src/render-export-migration.ts",
+      "types": "./src/render-export-migration.ts",
+      "import": "./src/render-export-migration.ts",
+      "default": "./src/render-export-migration.ts"
+    }
+  },
+  "dependencies": {
+    "@better-effect/core": "workspace:*",
+    "@better-effect/kernel": "workspace:*",
+    "@better-effect/tools-io": "workspace:*",
+    "typescript": "catalog:"
+  },
+  "devDependencies": {
+    "@better-effect/tools-test-support": "workspace:*"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

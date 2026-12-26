@@ -643,6 +643,25 @@ importers:
         specifier: workspace:*
         version: link:../../kernel
 
+  packages/tools/export-migration:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
+
   packages/tools/global-changes:
     dependencies:
       '@better-effect/kernel':
@@ -827,6 +846,9 @@ importers:
       '@better-effect/tools-check-boundaries':
         specifier: workspace:*
         version: link:../check-boundaries
+      '@better-effect/tools-export-migration':
+        specifier: workspace:*
+        version: link:../export-migration
       '@better-effect/tools-hooks':
         specifier: workspace:*
         version: link:../hooks

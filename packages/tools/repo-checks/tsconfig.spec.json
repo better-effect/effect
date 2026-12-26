@@ -57,6 +57,9 @@
       "path": "../pr-size/tsconfig.lib.json"
     },
     {
+      "path": "../export-migration/tsconfig.lib.json"
+    },
+    {
       "path": "../test-support/tsconfig.lib.json"
     }
   ]
