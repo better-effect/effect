@@ -5,7 +5,7 @@ import { CLAIM_REF_UNCLEAR } from '@better-effect/zf-ports';
 import type { GitPort } from '@better-effect/zf-ports';
 
 export const GIT_REST_MS = 60_000;
-const RUNNER_REF: Readonly<RegExp> = Object.freeze(/^refs\/heads\/(?:claim|zf-gates)\//u);
+const RUNNER_REF: Readonly<RegExp> = Object.freeze(/^refs\/heads\/(?:claim|zf-gates|zf-tests)\//u);
 const CLAIM_REF = 'refs/heads/claim/';
 const RESTING = 'git rests after a failure';
 
