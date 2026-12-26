@@ -533,6 +533,7 @@
         "packages/tools/preflight/src/**/*.ts",
         "packages/tools/queue-verdict/src/**/*.ts",
         "packages/tools/release-version/src/**/*.ts",
+        "packages/tools/rule-findings/src/**/*.ts",
         "packages/tools/test-support/src/**/*.ts",
         "packages/wire/src/**/*.ts",
         "ze-factory/adapters/git/src/**/*.ts",
