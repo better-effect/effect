@@ -1,10 +1,11 @@
-import type { Node } from '@oxlint/plugins';
-import { asRecord, isRecord, parentOf } from '../kit/ast.ts';
+import type { Context, Node } from '@oxlint/plugins';
+import { asRecord, identifierName, isRecord, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { floatingOwnedCall, isImportedOpBuild } from '../kit/core-callee.ts';
 import { createCoreImports, isFunctionNode } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { importedNames, scopeOf, variableNamed } from '../kit/imports.ts';
 import { messagesOf } from '../catalogue.ts';
 
 export const DEFERRING_CALLS: ReadonlySet<string> = new Set([
@@ -13,6 +14,22 @@ export const DEFERRING_CALLS: ReadonlySet<string> = new Set([
   'setInterval',
   'setImmediate',
 ]);
+
+const TIMER_MODULES: ReadonlySet<string> = new Set(['node:timers', 'timers']);
+
+const isAmbient = (declaration: unknown): boolean =>
+  isRecord(declaration) &&
+  (declaration['declare'] === true || parentOf(declaration)?.['declare'] === true);
+
+function isPlatformTimer(context: Context, callee: NodeRecord): boolean {
+  const name = identifierName(callee);
+  if (name === undefined || !DEFERRING_CALLS.has(name)) return false;
+  const definition = variableNamed(scopeOf(context, callee), name)?.defs.at(0);
+  if (definition === undefined) return true;
+  if (definition.type !== 'ImportBinding') return isAmbient(definition.node);
+  const source = importedNames(context.sourceCode.ast).get(name)?.source;
+  return source !== undefined && TIMER_MODULES.has(source);
+}
 
 export const noDetachedWorkRule: YagniRule = Object.freeze(
   defineYagniRule({
@@ -36,11 +53,10 @@ export const noDetachedWorkRule: YagniRule = Object.freeze(
         const args = owner?.['arguments'];
         return (
           owner?.['type'] === 'CallExpression' &&
-          isRecord(callee) &&
-          callee['type'] === 'Identifier' &&
-          DEFERRING_CALLS.has(String(callee['name'])) &&
           Array.isArray(args) &&
-          args[0] === fn
+          args[0] === fn &&
+          isRecord(callee) &&
+          isPlatformTimer(context, callee)
         );
       };
 
