@@ -22,6 +22,7 @@ export type {
 export { modelOfMessage } from './commit-model.ts';
 export { INDEPENDENCE_LEVELS, isIndependence } from './independence.ts';
 export {
+  AGENT_ERROR,
   BLOCKED_DIALOG_RUNNING,
   DIRECTOR_SIDE_CAUSES,
   DIRECTOR_SIDE_PREFIXES,
@@ -228,6 +229,7 @@ export {
   probeStarted,
   runnerHeld,
   sameHold,
+  sessionErrored,
   slotParked,
   startedHold,
   vendorHeld,

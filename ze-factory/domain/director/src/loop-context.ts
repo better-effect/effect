@@ -16,6 +16,7 @@ import type {
   ExitCode,
   EndReason,
   HarnessID,
+  HoldScope,
   HostInfo,
   JobName,
   Knowledge,
@@ -209,6 +210,7 @@ export interface LoopMemory {
   beats: Map<string, BeatHandle>;
   ended: Map<string, BeatEnd>;
   watch: Map<string, WatchMemory>;
+  readonly vendorGoodAt: Map<HoldScope, number>;
   readonly heldRuns: Set<string>;
   finishing: Set<string>;
   usageUnknown: Set<string>;
@@ -325,6 +327,7 @@ export function newMemory(): LoopMemory {
     beats: new Map(),
     ended: new Map(),
     watch: new Map(),
+    vendorGoodAt: new Map(),
     heldRuns: new Set(),
     finishing: new Set(),
     usageUnknown: new Set(),

@@ -124,6 +124,8 @@ export interface BreakerConfig {
   readonly holdMaxMinutes: number;
   readonly vendorBaseMinutes: number;
   readonly vendorMaxMinutes: number;
+  readonly vendorAgentErrorSlots: number;
+  readonly vendorAgentErrorWindowMinutes: number;
   readonly slotParkBaseMinutes: number;
   readonly slotParkMaxHours: number;
   readonly jobParkBaseMinutes: number;
@@ -204,6 +206,8 @@ export const DEFAULT_TUNING: RunnerTuning = Object.freeze({
     holdMaxMinutes: 30,
     vendorBaseMinutes: 15,
     vendorMaxMinutes: 120,
+    vendorAgentErrorSlots: 3,
+    vendorAgentErrorWindowMinutes: 10,
     slotParkBaseMinutes: 15,
     slotParkMaxHours: 4,
     jobParkBaseMinutes: 60,
