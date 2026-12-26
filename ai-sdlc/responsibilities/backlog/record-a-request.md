@@ -9,6 +9,8 @@
 <do>
 
 - Record the request or the bug as an issue.
+- Write each acceptance criterion with Given, When and Then.
+- Copy each case of a list outside the repository into the issue. A count or a link alone, such as `~26 review cases`, is no criterion.
 - Missing details never block the record.
 
 </do>
