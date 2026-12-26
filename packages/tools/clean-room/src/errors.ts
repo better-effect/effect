@@ -5,10 +5,6 @@ export class CleanRoomError extends NamedError('CleanRoomError')<{
   readonly message: string;
 }> {}
 
-export class CleanRoomExit extends NamedError('CleanRoomExit')<{
-  readonly code: number;
-}> {}
-
 export class CleanRoomUsageError extends NamedError('CleanRoomUsageError')<{
   readonly message: string;
 }> {}

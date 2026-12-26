@@ -1,4 +1,4 @@
-import { causeOf, notImplemented, ok, panic } from '@better-effect/kernel';
+import { causeOf, ok, op, panic } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import type { ToolMain } from '@better-effect/tools-entry';
 import { entryKind, listEntries, readText } from '@better-effect/tools-io';
@@ -12,6 +12,7 @@ import {
   parseSource,
   sourceLines,
 } from './code-hits.ts';
+import { BannedWordsFoundError } from './errors.ts';
 import type { BannedWordsFailure, ExceptionsError } from './errors.ts';
 import { exportNameHits, parseExceptions } from './export-names.ts';
 import { locationsOf } from './locations.ts';
@@ -297,28 +298,35 @@ function formatFinding(finding: Finding): string {
   return finding.name === undefined ? base : `${base} (exported name ${finding.name})`;
 }
 
-export function main(args: readonly string[], cwd: string): number {
-  const parsed = locationsOf(args);
-  if (typeof parsed === 'string') {
-    console.error(parsed);
-    return 2;
-  }
-  const result = scan({ ...parsed.locations, root: cwd });
-  if (result.kind === 'failure') {
-    console.error(result.error.message);
-    return 2;
-  }
-  if (result.kind !== 'ok') return panic(causeOf(result));
-  const findings = result.value;
-  if (parsed.json) {
+function printFindings(findings: readonly Finding[], json: boolean): void {
+  if (json) {
     console.log(JSON.stringify(findings));
-  } else {
-    for (const finding of findings) {
-      console.error(formatFinding(finding));
-    }
-    console.log(`banned words: ${String(findings.length)} findings`);
+    return;
   }
-  return findings.length > 0 ? 1 : 0;
+  for (const finding of findings) {
+    console.error(formatFinding(finding));
+  }
+  console.log(`banned words: ${String(findings.length)} findings`);
 }
 
-export const checkBannedWords: ToolMain<BannedWordsFailure> = notImplemented;
+export const checkBannedWords: ToolMain<BannedWordsFailure> = Object.freeze(
+  op<{
+    errors: BannedWordsFailure;
+    deps: { readonly args: readonly string[]; readonly cwd: string };
+    // eslint-disable-next-line @typescript-eslint/require-await -- an op handler must return a promise, and the scan is synchronous
+  }>('banned-words')(async (ctx) => {
+    const { args, cwd } = ctx.deps;
+    const parsed = locationsOf(args);
+    if (parsed.kind !== 'ok') return ctx.fail(parsed.error);
+    const result = scan({ ...parsed.value.locations, root: cwd });
+    if (result.kind === 'failure') return ctx.fail(result.error);
+    if (result.kind !== 'ok') return panic(causeOf(result));
+    const findings = result.value;
+    printFindings(findings, parsed.value.json);
+    if (findings.length > 0) {
+      const message = `${String(findings.length)} findings`;
+      return ctx.fail(new BannedWordsFoundError({ message }));
+    }
+    return undefined;
+  }),
+);
