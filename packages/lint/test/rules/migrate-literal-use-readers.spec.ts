@@ -65,7 +65,7 @@ const timeCases: InvalidCase[] = [
     output: time(
       lines(
         FAKE,
-        "const t = op('t')(async ({ use: step }) => { await clock.set(5); await step(other); });",
+        "const t = op('t')(async ({ use: step }) => { await clock.setTime(5); await step(other); });",
       ),
     ),
   },
