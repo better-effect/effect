@@ -342,9 +342,9 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
           'The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost',
           'check `kind` of the result before you use the value',
         ],
-        expectOk: [
+        assertOk: [
           'A test drops the result of `run` or `settle`',
-          'wrap the awaited call in `expectOk(...)`',
+          'wrap the awaited call in `assertOk(...)`',
         ],
       },
       status: 'built',

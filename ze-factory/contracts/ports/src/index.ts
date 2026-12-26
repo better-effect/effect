@@ -5,6 +5,9 @@ export type {
   ItemChanges,
   ItemEvents,
 } from './change-feed.ts';
+export type { CallBatch, CallTime, CallTimes } from './call-times.ts';
+export type { LoopBlock, LoopLag, LoopProbe, LoopProbeHooks } from './loop-probe.ts';
+export type { EndedRun, RootPlace, RunPlace, Tracing } from './tracing.ts';
 export type { AttemptLedger } from './attempts-port.ts';
 export type { BoardRead, BoardSource } from './board.ts';
 export type { ClaimRefReads, ClaimRefsPort } from './claim-refs-port.ts';
@@ -111,3 +114,5 @@ export type {
   TrackerBudget,
   WriteLaneReport,
 } from './gh-budget.ts';
+export { every, tickerOn } from './ticker.ts';
+export type { Ticker } from './ticker.ts';

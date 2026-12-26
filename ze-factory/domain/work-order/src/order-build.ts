@@ -14,6 +14,7 @@ import type {
   WorkState,
   WorktreeRecord,
   SerialLock,
+  OpMeter,
 } from '@better-effect/zf-model';
 import type { TransitionRowView } from './inputs.ts';
 import type {
@@ -81,6 +82,7 @@ export interface PrepareContext extends OrderTuning {
   readonly standing: StandingOf;
   readonly log?: Log;
   readonly signal: StopSignal;
+  readonly meter?: OpMeter | undefined;
   readonly now: () => number;
   readonly leaseUntil?: () => string | undefined;
   readonly mergedOpenGraceMs?: number;

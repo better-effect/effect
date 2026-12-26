@@ -73,6 +73,7 @@ import { readyBufferIn } from './cli-config-ready.ts';
 import { startChecksIn } from './cli-config-start-checks.ts';
 import { flowIn } from './cli-config-flow.ts';
 import { changeFeedIn } from './cli-config-change-feed.ts';
+import { gaugesIn, otelIn } from './cli-config-otel.ts';
 import { stallIn } from './cli-config-stall.ts';
 import { prLinesIn } from './cli-config-pr-lines.ts';
 import { orderSpeedIn } from './cli-config-order-speed.ts';
@@ -342,6 +343,8 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...orderSpeedIn(root, problems),
     ...flowIn(root, problems),
     ...changeFeedIn(root, problems),
+    ...otelIn(root, problems),
+    ...gaugesIn(root, problems),
     ...stallIn(root, problems),
     ...prLinesIn(root, problems),
     ...sessionChecksIn(root, problems),

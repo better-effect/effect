@@ -10,6 +10,7 @@ import { sqlTemplate } from './templates/sql.ts';
 import { transactionTemplate } from './templates/transaction.ts';
 import { unknownTemplate } from './templates/unknown.ts';
 import { hashRingTemplate } from './templates/hash-ring.ts';
+import { withVersionLine } from './template-version.ts';
 import type { Ports } from './ports.ts';
 import type {
   GeneratedFile,
@@ -47,7 +48,7 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.f
 
 const SOURCE_EXTENSION = Object.freeze(/\.(?:ts|mts|js|mjs)$/);
 
-function templateIds(): readonly GeneratedModuleId[] {
+function templateIDs(): readonly GeneratedModuleId[] {
   const ids: GeneratedModuleId[] = [];
   for (const template of Object.values(TEMPLATES)) ids.push(template.path);
   return ids;
@@ -68,14 +69,14 @@ function textOfModule(id: GeneratedModuleId, project: ProjectInfo): string {
   return TEMPLATES[id].text({ importStyle: project.importStyle, extension: project.extension });
 }
 
-function isModuleId(path: string): path is GeneratedModuleId {
+function isModuleID(path: string): path is GeneratedModuleId {
   return Object.hasOwn(TEMPLATES, path);
 }
 
 function addTemplateImports(wanted: Set<GeneratedModuleId>, project: ProjectInfo): void {
   for (const id of wanted) {
     for (const path of importedPaths(id, textOfModule(id, project))) {
-      if (isModuleId(path)) wanted.add(path);
+      if (isModuleID(path)) wanted.add(path);
     }
   }
 }
@@ -89,19 +90,20 @@ export async function generateModules(
   for (const file of migratedFiles) {
     const text = await ports.fs.readText(join(project.cwd, file));
     for (const path of importedPaths(file, text)) {
-      if (isModuleId(path)) wanted.add(path);
+      if (isModuleID(path)) wanted.add(path);
     }
   }
   addTemplateImports(wanted, project);
   const result: GeneratedFile[] = [];
-  for (const id of templateIds()) {
+  for (const id of templateIDs()) {
     if (!wanted.has(id)) continue;
     const target = join(project.cwd, id);
     if (await ports.fs.exists(target)) {
       result.push({ module: id, path: id, status: 'present' });
       continue;
     }
-    await ports.fs.writeText(target, textOfModule(id, project));
+    const text = textOfModule(id, project);
+    await ports.fs.writeText(target, id.startsWith('airlocks/') ? withVersionLine(text) : text);
     result.push({ module: id, path: id, status: 'written' });
   }
   return result;
