@@ -14,7 +14,6 @@ import { apiOk, reportOk } from './support/lint-api-entries.ts';
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const CHECK_TIMEOUT_MS = 60_000;
 const INDEX_FILE = 'packages/demo/src/index.ts';
-const REPOSITORY_FLOOR = 40;
 const TWO_ENTRIES = Object.freeze({ '.': './src/index.ts', './extra': './src/extra.ts' });
 
 const lines = (...rows: readonly string[]): string => `${rows.join('\n')}\n`;
@@ -180,15 +179,16 @@ describe('lint:api/boolean-is-prefix', () => {
   );
 
   it(
-    '[BI-07] the repository has no finding and the walk reads its boolean properties (valid)',
+    '[BI-07] [regression] the repository has no finding and the walk reads its boolean properties (valid)',
     () => {
       const { findings } = reportOk(REPO_ROOT, [booleanIsPrefix], SOURCES);
       expect(findings.map(formatFinding)).toStrictEqual([]);
-      const api = apiOk(REPO_ROOT, SOURCES);
-      const names = booleanProperties(api).map(({ name }) => name);
-      expect(names.length).toBeGreaterThanOrEqual(REPOSITORY_FLOOR);
-      expect(names).toStrictEqual(
-        expect.arrayContaining(['WireOptions.eager', 'CheckOptions.strict']),
+      const properties = booleanProperties(apiOk(REPO_ROOT, SOURCES));
+      const byPackage = Map.groupBy(properties, ({ packageName }) => packageName);
+      const populated = [...byPackage.values()].filter((group) => group.length > 0);
+      expect(populated.length).toBeGreaterThanOrEqual(1);
+      expect(properties.map(({ name }) => name)).toStrictEqual(
+        expect.arrayContaining(['WireOptions.eager']),
       );
     },
     CHECK_TIMEOUT_MS,

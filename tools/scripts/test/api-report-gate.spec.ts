@@ -32,6 +32,8 @@ interface GateTree {
   readonly writeDefault?: object;
   readonly tracked?: boolean;
   readonly privateRootEntry?: boolean;
+  readonly manifest?: string;
+  readonly noReport?: boolean;
 }
 
 const PROJECT = 'packages/demo/project.json';
@@ -43,6 +45,19 @@ const OLD_COMMAND = 'node tools/scripts/api-report.ts demo';
 const CHECK_COMMAND = SOURCE_COMMAND;
 
 const CHECK_TARGET: Target = { executor: 'nx:run-commands', options: { command: CHECK_COMMAND } };
+
+const CLI_ROOTLESS_MANIFEST = JSON.stringify({
+  name: '@better-effect/cli',
+  exports: { './package.json': './package.json' },
+  publishConfig: { exports: { './package.json': './package.json' } },
+  bin: { 'better-effect': './dist/main.js' },
+});
+
+const ROOTLESS_DEMO_MANIFEST = JSON.stringify({
+  name: '@better-effect/demo',
+  exports: { './package.json': './package.json' },
+  publishConfig: { exports: { './package.json': './package.json' } },
+});
 
 const WRITE_TARGET: Target = {
   executor: 'nx:run-commands',
@@ -100,12 +115,13 @@ function gateTree(tree: GateTree = {}): string {
         'api-report-write': tree.writeDefault ?? { cache: false, dependsOn: BUILT },
       },
     }),
-    [MANIFEST]: DEMO_MANIFEST,
+    [MANIFEST]: tree.manifest ?? DEMO_MANIFEST,
     'packages/secret/package.json': secretManifest(tree),
     ...(project === null ? {} : { [PROJECT]: project }),
   });
   git(root, 'init', '-q', '-b', 'main');
   git(root, 'add', '--all');
+  if (tree.noReport ?? false) return root;
   write(root, { [REPORT]: '## API Report File for "@better-effect/demo"\n' });
   if (tree.tracked ?? true) {
     git(root, 'add', '--', REPORT);
@@ -116,9 +132,7 @@ function gateTree(tree: GateTree = {}): string {
 function isReportable(manifest: unknown): boolean {
   const published = field(field(manifest, 'publishConfig'), 'exports');
   return (
-    field(manifest, 'private') !== true ||
-    field(field(manifest, 'exports'), '.') !== undefined ||
-    field(published, '.') !== undefined
+    field(field(manifest, 'exports'), '.') !== undefined || field(published, '.') !== undefined
   );
 }
 
@@ -212,6 +226,18 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
   it('[AR-18] [regression] a private package with no root entry stays out (valid)', async () => {
     const root = gateTree();
     expect(valueOf(await reportedPackages(root))).toStrictEqual(['demo']);
+    expect(valueOf(await reportProblems(root))).toStrictEqual([]);
+  });
+
+  it('[AR-23] a published non-CLI package with no root export stays in the report gate (valid)', async () => {
+    const root = gateTree({ manifest: ROOTLESS_DEMO_MANIFEST });
+    expect(valueOf(await reportedPackages(root))).toStrictEqual(['demo']);
+    expect(valueOf(await reportProblems(root))).toStrictEqual([]);
+  });
+
+  it('[AR-26] [regression] a rootless CLI package stays out of the report gate (valid)', async () => {
+    const root = gateTree({ manifest: CLI_ROOTLESS_MANIFEST, noReport: true });
+    expect(valueOf(await reportedPackages(root))).toStrictEqual([]);
     expect(valueOf(await reportProblems(root))).toStrictEqual([]);
   });
 
