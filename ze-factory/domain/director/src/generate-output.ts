@@ -22,16 +22,26 @@ interface OneRun {
   readonly batch: boolean;
 }
 
-function broughtBack(
-  a: ActInput,
-  path: string,
-  changed: readonly string[],
-  status: readonly string[],
-): Op<void, GitError | StateError> {
+interface Undo {
+  readonly path: string;
+  readonly changed: readonly string[];
+  readonly status: readonly string[];
+  readonly staged: readonly string[];
+}
+
+function stagedIn(status: readonly string[]): readonly string[] {
+  return status
+    .filter((line) => !line.startsWith(' ') && !line.startsWith(UNTRACKED))
+    .map((line) => line.slice(UNTRACKED.length));
+}
+
+function broughtBack(a: ActInput, undo: Undo): Op<void, GitError | StateError> {
   return op<{ errors: GitError | StateError }>('generated-brought-back')(async (inner) => {
     const { git, files } = a.d;
+    const { path, changed, status, staged } = undo;
     const added = changed.filter((file) => status.includes(`${UNTRACKED}${file}`));
-    const edited = changed.filter((file) => !added.includes(file));
+    const edited = changed.filter((file) => !added.includes(file) && !staged.includes(file));
+    if (staged.length > 0) await inner.use(git.restorePaths(path, staged));
     if (edited.length > 0) await inner.use(git.restoreUnstaged(path, edited));
     for (const file of added) await inner.use(files.remove(`${path}/${file}`));
   });
@@ -39,11 +49,21 @@ function broughtBack(
 
 export function heldBack(
   a: ActInput,
-  path: string,
-  written: readonly string[],
+  input: {
+    readonly path: string;
+    readonly before: readonly string[];
+    readonly written: readonly string[];
+  },
 ): Op<void, GitError | StateError> {
   return op<{ errors: GitError | StateError }>('generated-held-back')(async (inner) => {
-    await inner.use(a.d.git.restorePaths(path, written));
+    const { path, before } = input;
+    const changed = [...new Set(input.written)];
+    const status = await inner.use(a.d.git.status(path));
+    const stagedBefore = stagedIn(before);
+    const staged = stagedIn(status).filter(
+      (file) => changed.includes(file) && !stagedBefore.includes(file),
+    );
+    await inner.use(broughtBack(a, { path, changed, status, staged }));
   });
 }
 
@@ -58,8 +78,8 @@ export function settledOutput(a: ActInput, input: OneRun): Op<Settled> {
     if (ok && batch) return { kind: 'settled', written: changed };
     let operation: Op<void, GitError | StateError>;
     if (ok) operation = git.stagePaths(path, changed);
-    else if (batch) operation = git.restorePaths(path, changed);
-    else operation = broughtBack(a, path, changed, after.value);
+    else if (batch) operation = heldBack(a, { path, before, written: changed });
+    else operation = broughtBack(a, { path, changed, status: after.value, staged: [] });
     const done = await inner.use(attempt(operation));
     if (done.kind !== 'ok') return FAILED;
     return ok ? { kind: 'settled', written: changed } : SAME;

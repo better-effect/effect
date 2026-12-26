@@ -318,12 +318,21 @@ function madeAll(
   });
 }
 
-function wholeBatch(a: ActInput, path: string, all: AllMade): Op<Regenerated> {
+interface BatchWork {
+  readonly path: string;
+  readonly before: readonly string[];
+  readonly batch: boolean;
+}
+
+function wholeBatch(a: ActInput, work: BatchWork, all: AllMade): Op<Regenerated> {
   return op('generated-batch')(async (inner) => {
+    const { path, before } = work;
     const { written, notes, broken, end } = all;
     if (written.length > 0) {
       const done = await inner.use(
-        attempt(broken ? heldBack(a, path, written) : a.d.git.stagePaths(path, written)),
+        attempt(
+          broken ? heldBack(a, { path, before, written }) : a.d.git.stagePaths(path, written),
+        ),
       );
       if (done.kind !== 'ok') return FAILED;
     }
@@ -332,13 +341,9 @@ function wholeBatch(a: ActInput, path: string, all: AllMade): Op<Regenerated> {
   });
 }
 
-function settledAll(
-  a: ActInput,
-  work: { readonly path: string; readonly batch: boolean },
-  all: AllMade,
-): Op<Regenerated> {
+function settledAll(a: ActInput, work: BatchWork, all: AllMade): Op<Regenerated> {
   return op('generated-settled')(async (inner) => {
-    if (work.batch) return inner.use(wholeBatch(a, work.path, all));
+    if (work.batch) return inner.use(wholeBatch(a, work, all));
     return all.end ?? { kind: 'done', written: all.written, notes: all.notes };
   });
 }
