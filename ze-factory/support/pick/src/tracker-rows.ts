@@ -4,7 +4,7 @@ import type { Op, OpResult } from '@better-effect/kernel';
 import { isArray, isNumber, isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import { isTrustedAuthor } from './author-trust.ts';
-import type { AuthorTrust } from './author-trust.ts';
+import type { AuthorTrust } from './acting-login.ts';
 import { accessOf } from './gh-access.ts';
 import type { GhAccess } from './gh-access.ts';
 import type { Cache } from './cache.ts';
