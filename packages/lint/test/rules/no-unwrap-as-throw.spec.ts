@@ -6,6 +6,7 @@ import type { ExpectedReport } from '../support/cases.ts';
 
 const SAMPLE_FILE = 'src/memo.ts';
 const KERNEL_SPEC_FILE = 'packages/kernel/test/unwrap.spec.ts';
+const PACKAGE_SPEC_FILE = 'packages/cache/test/memo.spec.ts';
 const KERNEL = "import { err, unwrap } from '@better-effect/kernel';";
 const KERNEL_PANIC = "import { err, unwrap, panic } from '@better-effect/kernel';";
 const LITERAL = "import { unwrap } from '@better-effect/kernel';";
@@ -90,6 +91,10 @@ const valid: readonly ValidCase[] = [
       'export const read = (value: unknown): never => unwrap(err(value));',
     ),
     KERNEL_SPEC_FILE,
+  ),
+  accepted(
+    '[NUAT-25] unwrap of the kernel with err of another module is accepted',
+    source(LITERAL, "import { err } from 'other-result';", DIRECT),
   ),
 ];
 
@@ -208,6 +213,33 @@ const invalid: readonly InvalidCase[] = [
     followUp: true,
     filename: SAMPLE_FILE,
   },
+  {
+    name: '[NUAT-23] a spec file that imports from the kernel is reported like any other file',
+    code: source(KERNEL, DIRECT),
+    output: source(KERNEL_PANIC, FIXED),
+    errors: [report('unwrapAsThrow')],
+    filename: PACKAGE_SPEC_FILE,
+  },
+  fixed(
+    '[NUAT-24] panic joins a named import of the core package',
+    source("import { err, unwrap } from '@better-effect/core';", DIRECT),
+    source("import { err, unwrap, panic } from '@better-effect/core';", FIXED),
+  ),
+  reportedOnly(
+    '[NUAT-26] a file with no named import to extend gets the report only',
+    source(NAMESPACE, 'const { err, unwrap } = core;', DIRECT),
+  ),
+  reportedOnly(
+    '[NUAT-27] a computed member access gets the report only',
+    source(NAMESPACE, CLASS, "export const value = core['unwrap'](core['err'](new E()));"),
+  ),
+  reportedOnly(
+    '[NUAT-11] a parameter named panic around the call gives the report only',
+    source(
+      KERNEL,
+      "export const read = (panic: unknown): never => unwrap(err(new RangeError('x')));",
+    ),
+  ),
 ];
 
 runRuleCases(
