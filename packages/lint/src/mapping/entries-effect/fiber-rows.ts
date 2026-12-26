@@ -211,7 +211,7 @@ export const FIBER_ROWS: readonly EffectRow[] = Object.freeze([
     member: 'forkChild',
     type: false,
     core: true,
-    replacement: '`scope(async (s) => { const task = s.spawn(sub); … })`',
+    replacement: '`scope<void, E, R>(async (s) => { const task = s.spawn(sub); … })`',
     line: 2657,
   }),
   Object.freeze({
@@ -225,7 +225,7 @@ export const FIBER_ROWS: readonly EffectRow[] = Object.freeze([
     member: 'forkScoped',
     type: false,
     core: true,
-    replacement: '`scope(async (s) => { const task = s.spawn(sub); … })`',
+    replacement: '`scope<void, E, R>(async (s) => { const task = s.spawn(sub); … })`',
     line: 2659,
   }),
   Object.freeze({

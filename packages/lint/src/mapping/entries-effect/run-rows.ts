@@ -73,7 +73,7 @@ export const RUN_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const loadUser = (id: string) => op<{ errors: NotFound; deps: { db: Db } }>()(async ({ deps }) => { … })`; add `traced('loadUser', …)` for a span",
+      "`const loadUser = (id: string) => op<{ errors: NotFound; deps: { db: Db } }>('loadUser')(async ({ deps }) => { … })`; add `traced('loadUser', …)` for a span",
     line: 2678,
   }),
   Object.freeze({
@@ -187,7 +187,7 @@ export const RUN_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      "`const o = await settle(sub); counter.add(1, { outcome: o.kind })` with `metrics.getMeter('svc').createCounter('jobs')`",
+      "`const o = await use(settle(sub)); counter.add(1, { outcome: o.kind })` with `metrics.getMeter('svc').createCounter('jobs')`",
     line: 2694,
   }),
   Object.freeze({
@@ -195,7 +195,7 @@ export const RUN_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      "`const o = await settle(sub); counter.add(1, { outcome: o.kind })` with `metrics.getMeter('svc').createCounter('jobs')`",
+      "`const o = await use(settle(sub)); counter.add(1, { outcome: o.kind })` with `metrics.getMeter('svc').createCounter('jobs')`",
     line: 2695,
   }),
   Object.freeze({
@@ -203,7 +203,7 @@ export const RUN_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      "`const o = await settle(sub); counter.add(1, { outcome: o.kind })` with `metrics.getMeter('svc').createCounter('jobs')`",
+      "`const o = await use(settle(sub)); counter.add(1, { outcome: o.kind })` with `metrics.getMeter('svc').createCounter('jobs')`",
     line: 2696,
   }),
   Object.freeze({
@@ -211,7 +211,7 @@ export const RUN_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      "`const o = await settle(sub); counter.add(1, { outcome: o.kind })` with `metrics.getMeter('svc').createCounter('jobs')`",
+      "`const o = await use(settle(sub)); counter.add(1, { outcome: o.kind })` with `metrics.getMeter('svc').createCounter('jobs')`",
     line: 2697,
   }),
   Object.freeze({

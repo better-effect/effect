@@ -6,7 +6,7 @@ export const CONTROL_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const o = await settle(sub); if (o.kind === 'defect') deps.log.error(o.defect)` then continue with `o`",
+      "`const o = await use(settle(sub)); if (o.kind === 'defect') deps.log.error(o.defect)` then continue with `o`",
     line: 2554,
   }),
   Object.freeze({
@@ -43,21 +43,21 @@ export const CONTROL_ROWS: readonly EffectRow[] = Object.freeze([
     member: 'sandbox',
     type: false,
     core: true,
-    replacement: '`const outcome = await settle(sub)`',
+    replacement: '`const outcome = await use(settle(sub))`',
     line: 2559,
   }),
   Object.freeze({
     member: 'ignore',
     type: false,
     core: true,
-    replacement: '`await use(orElse(sub, () => op()(async () => undefined)))`',
+    replacement: "`await use(orElse(sub, () => op('skipFailure')(async () => undefined)))`",
     line: 2560,
   }),
   Object.freeze({
     member: 'ignoreCause',
     type: false,
     core: true,
-    replacement: '`await settle(sub)` and drop the outcome',
+    replacement: '`await use(settle(sub))` and drop the outcome',
     line: 2561,
   }),
   Object.freeze({
@@ -65,7 +65,7 @@ export const CONTROL_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      '`fallback(makeOp, steps)` from `@better-effect/schedule` (sibling proposal N-C09-01); without it: `orElse(retry(provide(sub, a), p), () => retry(provide(sub, b), p))`',
+      '`fallback(makeOp, steps)` from `@better-effect/schedule` (sibling proposal N-C09-01); without it: `orElse(retry(provide(sub, primary), options), () => retry(provide(sub, backup), options))`',
     line: 2562,
   }),
   Object.freeze({
@@ -80,7 +80,7 @@ export const CONTROL_ROWS: readonly EffectRow[] = Object.freeze([
     member: 'orElseSucceed',
     type: false,
     core: true,
-    replacement: '`orElse(sub, () => op()(async () => defaultValue))`',
+    replacement: "`orElse(sub, () => op('useDefault')(async () => defaultValue))`",
     line: 2564,
   }),
   Object.freeze({
@@ -102,7 +102,7 @@ export const CONTROL_ROWS: readonly EffectRow[] = Object.freeze([
     member: 'timeoutOption',
     type: false,
     core: true,
-    replacement: '`timeout(sub, 5_000, { orElse: () => op()(async () => undefined) })`',
+    replacement: "`timeout(sub, 5_000, { orElse: () => op('useDefault')(async () => undefined) })`",
     line: 2567,
   }),
   Object.freeze({
@@ -110,7 +110,7 @@ export const CONTROL_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`timeout(sub, 5_000, { orElse: () => op()(async () => ({ status: 0, error: 'timeout' })) })`",
+      "`timeout(sub, 5_000, { orElse: () => op('useDefault')(async () => ({ status: 0, error: 'timeout' })) })`",
     line: 2568,
   }),
   Object.freeze({
@@ -190,14 +190,14 @@ export const CONTROL_ROWS: readonly EffectRow[] = Object.freeze([
     member: 'filterOrElse',
     type: false,
     core: false,
-    replacement: '`const a = await use(sub); return ok(a) ? a : use(other(a))`',
+    replacement: '`const a = await use(sub); return isValid(a) ? a : use(other(a))`',
     line: 2579,
   }),
   Object.freeze({
     member: 'filterMapOrElse',
     type: false,
     core: false,
-    replacement: '`const a = await use(sub); return ok(a) ? a : use(other(a))`',
+    replacement: '`const a = await use(sub); return isValid(a) ? a : use(other(a))`',
     line: 2580,
   }),
   Object.freeze({
@@ -241,7 +241,7 @@ export const CONTROL_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const o = await settle(sub); switch (o.kind) { case 'ok': …; case 'failure': …; case 'defect': …; case 'aborted': … }`",
+      "`const o = await use(settle(sub)); switch (o.kind) { case 'ok': …; case 'failure': …; case 'defect': …; case 'aborted': … }`",
     line: 2586,
   }),
   Object.freeze({
@@ -263,7 +263,7 @@ export const CONTROL_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const o = await settle(sub); switch (o.kind) { case 'ok': …; case 'failure': …; case 'defect': …; case 'aborted': … }`",
+      "`const o = await use(settle(sub)); switch (o.kind) { case 'ok': …; case 'failure': …; case 'defect': …; case 'aborted': … }`",
     line: 2589,
   }),
   Object.freeze({
