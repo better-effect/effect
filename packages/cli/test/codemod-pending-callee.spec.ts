@@ -130,4 +130,38 @@ describe('a codemod run over a caller that waits on a callee', () => {
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
+
+  it(
+    '[NOC-05] names a callee that calls an aliased Effect import and that no rule converts',
+    async () => {
+      const { first } = await migrateTwice(
+        lines(
+          "import { Effect as Fx, Option } from 'effect';",
+          'export const decode = (text: Option.Option<Fx.Effect<string>>) =>',
+          '  Fx.transposeOption(text);',
+        ),
+        IMPORTING_ROUTE,
+      );
+      const rows = pendingRows(first.residual);
+      expect(rows.map((row) => row.file)).toStrictEqual([ROUTE]);
+      expect(rows[0]?.message).toBe(WAITS_ON_DECODE);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[NOC-06] derives the spec of a callee annotated with the Effect type of another module',
+    async () => {
+      const { first } = await migrateTwice(
+        lines(
+          "import type * as Other from './other.ts';",
+          'export const decode = (text: string): Other.Effect<string> => load(text);',
+        ),
+        IMPORTING_ROUTE,
+      );
+      expect(pendingRows(first.residual)).toStrictEqual([]);
+      expect(first.route).toContain(DERIVED);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

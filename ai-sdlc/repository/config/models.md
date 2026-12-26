@@ -10,6 +10,7 @@
 - Top model for decisions: `opus`. The Opus family of Anthropic.
 - Top model for decisions: `fable`. The Fable family of Anthropic.
 - Top model for decisions: `astra`. The Astra family of OpenAI.
+- Top model for decisions: `grok`. The Grok family of xAI.
 - To add a family, add one line with the same first words and the family in backticks. A family is one word of the model id between hyphens. The runner reads the lines at its start.
 - The fallback reviewers are Grok and DeepSeek.
 - A plan that an OpenAI model wrote goes to a Claude plan reviewer.

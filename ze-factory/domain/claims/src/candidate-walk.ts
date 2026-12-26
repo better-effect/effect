@@ -12,7 +12,10 @@ import type { Prefetched } from './candidate-prefetch.ts';
 import type { SnapshotRead } from './candidate-snapshot.ts';
 import { clearReleasedRef, claimItem, continuePaused, takeOverExpired } from './claim.ts';
 import type { ClaimInput, ClaimResult } from './claim.ts';
+import { markersOf } from './claim-io.ts';
 import type { ClaimLimit } from './claim-io.ts';
+import { notePeers } from './claim-share.ts';
+import type { ClaimTurns } from './claim-turn.ts';
 import { skipOf } from '@better-effect/zf-model';
 import {
   CLEAR_REF_CODE,
@@ -48,6 +51,7 @@ export interface Shared {
   readonly flow: FlowState;
   readonly reserved: Set<number>;
   readonly reads: TickReads;
+  readonly turns: ClaimTurns;
   readonly keepGoing?: () => boolean;
   readonly onClaimed?: (claimed: Claimed) => void;
 }
@@ -135,25 +139,80 @@ function afterClaim(
   });
 }
 
+const LANE_STEP_MS = 1000;
+
+function laneWaitOf(
+  ports: CandidatePorts,
+  shared: Shared,
+  result: ClaimResult,
+): number | undefined {
+  const waitMs = result.kind === 'rejected' ? result.limited?.waitMs : undefined;
+  if (waitMs === undefined || waitMs > (ports.laneWaitMs ?? 0)) return undefined;
+  return shared.keepGoing?.() === false ? undefined : Math.max(waitMs, LANE_STEP_MS);
+}
+
+function claimWhenOpen(
+  ports: CandidatePorts,
+  shared: Shared,
+  claim: () => Op<ClaimResult, StateError>,
+): Op<ClaimResult, StateError> {
+  return op<{ errors: StateError }>('candidate-claim-when-open')(async (ctx) => {
+    for (;;) {
+      const result = await ctx.use(claim());
+      const waitMs = laneWaitOf(ports, shared, result);
+      if (waitMs === undefined) return result;
+      await ports.clock.sleep(waitMs, { signal: ctx.signal });
+    }
+  });
+}
+
+function inTurn(
+  ports: CandidatePorts,
+  shared: Shared,
+  work: Op<LineWalk, StateError>,
+): Op<LineWalk, StateError> {
+  return shared.turns.take<LineWalk, StateError>(work, {
+    refuses: () => {
+      if (shared.turns.shut() || shared.keepGoing?.() === false) return { kind: 'cut' };
+      return ports.memory.own.untrusted ? { kind: 'stop' } : undefined;
+    },
+    shuts: (walked) => walked.kind === 'outage' || walked.kind === 'fatal',
+  });
+}
+
+interface PassedInput {
+  readonly slot: SlotRecord;
+  readonly line: Pick;
+  readonly check: Extract<LineCheck, { kind: 'pass' }>;
+  readonly snapshot: ClaimInput['snapshot'];
+  readonly runID: string;
+}
+
 function passed(
   ports: CandidatePorts,
-  input: {
-    readonly slot: SlotRecord;
-    readonly line: Pick;
-    readonly check: Extract<LineCheck, { kind: 'pass' }>;
-    readonly snapshot: ClaimInput['snapshot'];
-    readonly runID: string;
-  },
+  shared: Shared,
+  input: PassedInput,
 ): Op<LineWalk, StateError> {
   return op<{ errors: StateError }>('candidate-passed')(async (ctx) => {
     const { slot, line, check } = input;
-    const seen = check.claimId;
-    const claimInput = claimInputOf(slot, line, check, { ...input, seenClaimId: seen });
+    const claimInput = claimInputOf(slot, line, check, { ...input, seenClaimId: check.claimId });
     if (claimInput === undefined) return skipped(ports, slot, line, unknownState());
     const refused = await ctx.use(startRefusedOf(ports, { slot, line, state: claimInput.state }));
     if (refused !== undefined) return refused;
     const queued = await ctx.use(queuedSkipOf(ports, input));
     if (queued !== undefined) return skipped(ports, slot, line, queued);
+    return ctx.use(inTurn(ports, shared, claimPassed(ports, shared, input, claimInput)));
+  });
+}
+
+function claimPassed(
+  ports: CandidatePorts,
+  shared: Shared,
+  input: PassedInput,
+  claimInput: ClaimInput,
+): Op<LineWalk, StateError> {
+  return op<{ errors: StateError }>('candidate-claim-passed')(async (ctx) => {
+    const { slot, line, check } = input;
     if (check.ref === 'expired' && check.expired !== undefined) {
       const taken = await ctx.use(
         takeOverExpired(ports, { ...claimInput, expired: check.expired }),
@@ -163,20 +222,21 @@ function passed(
       }
     }
     if (check.ref === 'released') {
+      const { state } = claimInput;
       const cleared = await ctx.use(
-        clearReleasedRef(ports, { issue: line.number, state: claimInput.state, seenClaimId: seen }),
+        clearReleasedRef(ports, { issue: line.number, state, seenClaimId: check.claimId }),
       );
       if (cleared !== 'go') {
-        return skipped(
-          ports,
-          slot,
-          line,
-          skipOf(CLEAR_REF_CODE[cleared], `released ref ${cleared}`),
-        );
+        const skip = skipOf(CLEAR_REF_CODE[cleared], `released ref ${cleared}`);
+        return skipped(ports, slot, line, skip);
       }
     }
+    const { mainHead } = ports.memory;
+    const createsAfter = Math.max(1, ports.writeWidth ?? 0);
     const result = await ctx.use(
-      claimItem({ ...ports, mainHead: ports.memory.mainHead }, claimInput),
+      claimWhenOpen(ports, shared, () =>
+        claimItem({ ...ports, mainHead, createsAfter }, claimInput),
+      ),
     );
     return ctx.use(afterClaim(ports, slot, line, result));
   });
@@ -184,6 +244,7 @@ function passed(
 
 function pausedWalk(
   ports: CandidatePorts,
+  shared: Shared,
   input: {
     readonly slot: SlotRecord;
     readonly line: Pick;
@@ -208,20 +269,25 @@ function pausedWalk(
       { ...input, seenClaimId: old.id },
     );
     if (claimInput === undefined) return skipped(ports, slot, line, unknownState());
-    const result = await ctx.use(continuePaused(ports, { ...claimInput, old }));
-    return ctx.use(afterClaim(ports, slot, line, result));
+    const resume = op<{ errors: StateError }>('candidate-resume-paused')(async (inner) => {
+      const result = await inner.use(
+        claimWhenOpen(ports, shared, () => continuePaused(ports, { ...claimInput, old })),
+      );
+      return inner.use(afterClaim(ports, slot, line, result));
+    });
+    return ctx.use(inTurn(ports, shared, resume));
   });
 }
 
 function decided(
   ports: CandidatePorts,
+  shared: Shared,
   input: {
     readonly slot: SlotRecord;
     readonly line: Pick;
     readonly check: LineCheck;
     readonly snapshot: ClaimInput['snapshot'];
     readonly runID: string;
-    readonly now: number;
   },
 ): Op<LineWalk, StateError> {
   return op<{ errors: StateError }>('candidate-decided')(async (ctx) => {
@@ -257,9 +323,9 @@ function decided(
         return skipped(ports, slot, line, skip);
       }
       case 'continue-paused':
-        return ctx.use(pausedWalk(ports, { ...input, old: check.old }));
+        return ctx.use(pausedWalk(ports, shared, { ...input, old: check.old }));
       case 'pass':
-        return ctx.use(passed(ports, { ...input, check }));
+        return ctx.use(passed(ports, shared, { ...input, check }));
       default:
         return check satisfies never;
     }
@@ -361,6 +427,7 @@ function tryLine(
       readAhead(input.prefetched, sought) ??
       (await ctx.use(shared.reads.snapshot(ports, { issue: line.number, pull: line.pull })));
     if (read.kind === 'failed') return unreadWalk(ports, { slot, line, read });
+    notePeers(ports.memory.peers, markersOf(read.snapshot.issueComments));
     const blocking = blockingOf(shared, line);
     const deferral = ports.memory.deferrals.get(line.number);
     const check = await ctx.use(
@@ -388,9 +455,7 @@ function tryLine(
       now: shared.now,
       check,
     });
-    return ctx.use(
-      decided(ports, { ...input, line, check, snapshot: read.snapshot, now: shared.now }),
-    );
+    return ctx.use(decided(ports, shared, { ...input, line, check, snapshot: read.snapshot }));
   });
 }
 
