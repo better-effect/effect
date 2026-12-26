@@ -12,11 +12,11 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { op, run as runOp } from '@better-effect/kernel';
+import { op, run as runOp, settleSync } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
+import { cancellation } from '@better-effect/kernel/internal';
 import { RuleFindingsError, run, SOURCES, USAGE } from '../src/index.ts';
 import type { HostCommand, HostOutput, Outcome, ProjectFile, Sources } from '../src/index.ts';
 
@@ -216,7 +216,8 @@ async function eslintEntries(rules: readonly string[]): Promise<readonly unknown
       encoding: 'utf8',
     });
     const value: unknown = JSON.parse(text);
-    if (Array.isArray(value)) entries.push(...value);
+    const list: readonly unknown[] = Array.isArray(value) ? value : [];
+    entries.push(...list);
     return eslintAnswer({});
   });
   const outcome = await ran(argsOf(root, rules, 'eslint.base.mjs'), fake.sources);
@@ -299,19 +300,20 @@ function eslintCommand(root: string): HostCommand {
 }
 
 function alive(pid: number): boolean {
-  try {
-    return process.kill(pid, 0);
-  } catch {
-    return false;
-  }
+  return settleSync(() => process.kill(pid, 0)).kind === 'ok';
 }
 
 async function until(done: () => boolean): Promise<boolean> {
-  for (let attempt = 0; attempt < POLLS; attempt += 1) {
-    if (done()) return true;
-    await delay(POLL_MS);
-  }
-  return false;
+  const waited = await runOp(
+    op('until')(async (ctx) => {
+      for (let attempt = 0; attempt < POLLS; attempt += 1) {
+        if (done()) return true;
+        await ctx.sleep(POLL_MS);
+      }
+      return false;
+    }),
+  );
+  return waited.kind === 'ok' && waited.value;
 }
 
 describe('rule-findings output and paths', () => {
@@ -661,7 +663,7 @@ describe('rule-findings with the real hosts', () => {
       "require('node:fs').writeFileSync('pid', String(process.pid));\nsetInterval(() => {}, 1000);\n",
     );
     const command = eslintCommand(root);
-    const abort = new AbortController();
+    const abort = cancellation();
     const pending = runOp(SOURCES.runHost(command), {}, { signal: abort.signal });
     const pidFile = path.join(root, 'pid');
     const started = await until(() => existsSync(pidFile) && readFileSync(pidFile, 'utf8') !== '');
