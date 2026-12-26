@@ -74,6 +74,9 @@
       "@better-effect/airlock-at-edges": [
         "packages/kernel/test/support/classifying-airlock.ts"
       ]
-    }
+    },
+    "agentRules": [
+      "@better-effect/no-comments"
+    ]
   }
 }

@@ -16,6 +16,7 @@ import {
   companionRules,
   companionsOf,
 } from './fix-agent-companions.ts';
+import { agentRulesOf } from './fix-agent-rules.ts';
 import { NO_REALPATH_LINE, isInScope, resolveScope } from './fix-agent-scope.ts';
 import { CHECK_REPORT_FILE } from './output.ts';
 
@@ -219,6 +220,8 @@ const agentSteps = (
     const { options, project, ports, runCheck } = input;
     const tools = agentToolsOf(ports);
     if (typeof tools === 'string') return refused(tools);
+    const agentRules = await agentRulesOf(project);
+    if (!agentRules.ok) return refused(agentRules.line);
     const refusal = await gitRefusal(project, ports);
     if (refusal !== undefined) return refused(refusal);
     const run: AgentRun = {
@@ -232,6 +235,7 @@ const agentSteps = (
       allowed: [],
       companions: [],
       companionRules: COMPANION_RULES,
+      agentRules: agentRules.rules,
       blockedRules: new Set(),
       runCheck,
       tools,

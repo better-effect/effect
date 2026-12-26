@@ -101,3 +101,32 @@ Other empty array assertions are left for the agent, including mutable propertie
 ### Assertions on JSON.parse in tests
 
 The rule is `@typescript-eslint/consistent-type-assertions` for a type assertion directly on `JSON.parse(...)` in a test file. The tool never rewrites the site. It is left for the agent: declare the result as `unknown`, and check its shape with a type guard before use. A chain such as `as unknown as T` is one line, and a call on a local variable named `JSON` is not a site.
+
+## check --fix: rules for the agent
+
+A repository can have rules that the presets of `check` do not run. List them in the root `package.json`, and the agent step of `check --fix` keeps no batch that adds a finding of one of them:
+
+```json
+{
+  "better-effect": {
+    "agentRules": ["@better-effect/no-comments"]
+  }
+}
+```
+
+The field is optional. Without it, the agent step works as before. The field changes nothing in `check` or in step 1 of `check --fix`.
+
+Each entry is the full name of a syntax rule that the plugin of `@better-effect/lint` supplies itself. A rule that needs type data, a rule of another plugin and a borrowed rule, such as `@better-effect/no-empty`, are wrong entries. A wrong entry stops the command with exit code 2 before anything is written, and the line names the entry.
+
+The text of each batch names the rules and their goals. When the agent returns, the tool compares each changed source file with its text before the batch. When a file has a new finding, or cannot be analysed, the agent gets one more request in the same checkout, with only these findings and files. When the second answer does not solve them, the batch is not applied and the agent step stops with one of these lines:
+
+- `check --fix: batch <n> stopped: <file>:<line> breaks <rule>, which package.json lists in better-effect.agentRules`
+- `check --fix: batch <n> stopped: <file> could not be checked for better-effect.agentRules: <reason>`
+
+What counts as a new finding:
+
+- A finding that was there before the batch does not count, also when it moved to another line of the same file.
+- A finding counts as new when the batch added, removed or rewrote a line of the text that it covers. A new indent alone does not count.
+- A finding in a new or renamed file counts as new.
+- When the text before the batch cannot be analysed, each finding in the new text counts as new.
+- A disable comment hides nothing from this check. The rules run with their default options.
