@@ -1,4 +1,4 @@
-import { OUTCOME_COLUMNS } from './runs.ts';
+import { OUTCOME_COLUMNS } from '@better-effect/zf-model';
 import { ROUND_GROUPS } from './rounds.ts';
 import { PHASES } from './report-types.ts';
 import type {
