@@ -157,6 +157,11 @@ runRuleCases(
         ['export const later = op()(async () => {', '  return setTimeout(flush, 5);', '});'],
         [clockAt(2, 10)],
       ),
+      clockCase(
+        '[ETN-14] cryptoRandomUUIDInEffect: no-ambient-clock reports crypto.randomUUID() in an op body',
+        ['export const make = op()(async () => {', '  return crypto.randomUUID();', '});'],
+        [{ ...clockAt(2, 10), messageId: 'ambientUUID' }],
+      ),
     ],
   },
   HOSTS,

@@ -6,6 +6,7 @@ import {
   isRecordOrArray,
   isString,
 } from '@better-effect/kernel/guards';
+import { actingLogin } from '@better-effect/tools-pick/acting-login';
 import { SWEEP_LOG_WINDOW_MS } from '@better-effect/zf-model';
 import { BOARD_CONFIG } from '../config.ts';
 import { firstDiff, timeOf } from '../model/order.ts';
@@ -27,6 +28,8 @@ interface Context {
 }
 
 const GHOST = 'ghost';
+const BOT = 'Bot';
+const BOT_SUFFIX = '[bot]';
 const RATE_LIMITED = 'RATE_LIMITED';
 const VERDICT_CHECK = 'review/verdict';
 const PASSED_CONCLUSIONS: readonly string[] = Object.freeze(['SUCCESS', 'NEUTRAL', 'SKIPPED']);
@@ -62,7 +65,12 @@ function textOf(value: unknown, key: string): string | undefined {
 }
 
 function loginOf(value: unknown, key: string): string {
-  return at(value, [key, 'login'], isString) ?? GHOST;
+  const login = at(value, [key, 'login'], isString) ?? GHOST;
+  const bot = at(value, [key, '__typename'], isString) === BOT && !login.endsWith(BOT_SUFFIX);
+  return actingLogin(bot ? `${login}${BOT_SUFFIX}` : login, {
+    trustedLogins: [],
+    actsFor: BOARD_CONFIG.actsFor,
+  });
 }
 
 function issueNumberOf(url: string): number | undefined {

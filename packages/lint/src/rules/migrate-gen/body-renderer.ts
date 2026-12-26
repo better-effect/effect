@@ -313,7 +313,7 @@ export class Renderer {
   private useErrors(call: NodeRecord, errors: readonly string[]): string {
     const [first = '', ...rest] = errors;
     const out = this.use(call, first, undefined);
-    for (const error of rest) this.state.refs.push({ error, deps: undefined, operand: undefined });
+    for (const error of rest) this.state.refs.push({ error, deps: undefined, operand: call });
     return out;
   }
 
