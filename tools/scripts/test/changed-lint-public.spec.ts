@@ -162,7 +162,9 @@ describe('[changed-lint-public] the public exports of an entry', () => {
   });
 
   it('[CLP-7] the schedule retry exports of this repository are public exports', () => {
-    expect(publicExportsOf(REPOSITORY)[RETRY_FILE]).toEqual(RETRY_NAMES);
+    expect(publicExportsOf(REPOSITORY)[RETRY_FILE]).toEqual(
+      [...RETRY_NAMES, 'DEFAULT_RETRY_TIMES', 'Spacing'].toSorted(),
+    );
   });
 
   it.each(['cache', 'core', 'lint', 'test', 'wire'])(

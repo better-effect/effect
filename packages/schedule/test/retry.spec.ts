@@ -58,8 +58,16 @@ describe('schedule/retry', () => {
       clock,
       run(retry(open.op, { retryOnError: decide, policy: () => 0 }), {}, { clock }),
     );
-    expect(open.runs()).toBe(10);
-    expect(first).toEqual({ kind: 'failure', error: { name: 'N', n: 0 } });
+    expect(open.runs()).toBe(4);
+    expect(first).toEqual({ kind: 'failure', error: { name: 'N', n: 6 } });
+
+    const raised = scripted(plan);
+    const last = await driven(
+      clock,
+      run(retry(raised.op, { retryOnError: decide, times: 9, policy: () => 0 }), {}, { clock }),
+    );
+    expect(raised.runs()).toBe(10);
+    expect(last).toEqual({ kind: 'failure', error: { name: 'N', n: 0 } });
 
     const capped = scripted(plan);
     const second = await driven(
@@ -81,8 +89,8 @@ describe('schedule/retry', () => {
         { clock },
       ),
     );
-    expect(asynchronous.runs()).toBe(10);
-    expect(third).toEqual({ kind: 'failure', error: { name: 'N', n: 0 } });
+    expect(asynchronous.runs()).toBe(4);
+    expect(third).toEqual({ kind: 'failure', error: { name: 'N', n: 6 } });
   });
 
   it('[B-Stream-coreconc04-59] tag filters retry only the named failures and cleanup finishes first', async () => {

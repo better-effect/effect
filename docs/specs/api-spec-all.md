@@ -9795,7 +9795,8 @@ export type RetryOptions<A, E> = Spacing<E, A> & {
   /**
    * Number of extra tries after the first run, so at most `times + 1` runs (DL-33: decided,
    * like Effect; was ⚑ D-52 / Q-B-coreconc01-08).
-   * Default 3 (⚑ Q-API-schedule-01: the number is proposed, not decided). A non-negative safe
+   * Default `DEFAULT_RETRY_TIMES` (3, DL-363). The count also bounds a `policy`: whichever
+   * stops first ends the run. A non-negative safe
    * integer or `Infinity`; anything else throws `RangeError` when `retry(…)` is called.
    * `Infinity` is for migrated code (DL-463): `no-unbounded-retry` reports it outside
    * `@deprecated` code (CC-06).
@@ -10059,7 +10060,7 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it. A B-id
 
 ### Counting runs
 
-- **S-schedule-01** `retry(op, { times })` runs `op` at most `times + 1` times: `times` counts extra tries after the first run (decided, DL-33, like Effect; was ⚑ D-52 / Q-B-coreconc01-08). It stops early at the first run that is not retryable (success, non-retryable failure, defect, abort). `times` defaults to 3 (the number is ⚑ Q-API-schedule-01, not decided); it must be a non-negative safe integer or `Infinity`, otherwise `retry(…)` throws `RangeError` when called (misuse is a defect, DL-27; like ⚑ D-48 / Q-B-coreconc03-01). `Infinity` is accepted since DL-463: the migration of an Effect retry with no count writes it, and `no-unbounded-retry` reports it outside `@deprecated` code (CC-06). When both `times` and a stopping policy (for example `maxElapsed`) are present, whichever is exhausted first stops the loop. B-ids: B-Effect-coreconc01-39, B-Effect-coreconc01-41, B-Schedule-coreconc03-04, B-Schedule-coreconc03-06.
+- **S-schedule-01** `retry(op, { times })` runs `op` at most `times + 1` times: `times` counts extra tries after the first run (decided, DL-33, like Effect; was ⚑ D-52 / Q-B-coreconc01-08). It stops early at the first run that is not retryable (success, non-retryable failure, defect, abort). `times` defaults to `DEFAULT_RETRY_TIMES` (3, decided by DL-363), and the count also bounds a `policy`; it must be a non-negative safe integer or `Infinity`, otherwise `retry(…)` throws `RangeError` when called (misuse is a defect, DL-27; like ⚑ D-48 / Q-B-coreconc03-01). `Infinity` is accepted since DL-463: the migration of an Effect retry with no count writes it, and `no-unbounded-retry` reports it outside `@deprecated` code (CC-06). When both `times` and a stopping policy (for example `maxElapsed`) are present, whichever is exhausted first stops the loop. B-ids: B-Effect-coreconc01-39, B-Effect-coreconc01-41, B-Schedule-coreconc03-04, B-Schedule-coreconc03-06.
 - **S-schedule-02** `repeat(op, { times })` runs `op` at most `times + 1` times (one run plus `times` repeats); `times: 1` means two runs with no delay unless one is given. `times` defaults to `Infinity` for `repeat` only (⚑ D-52 / Q-U-P02-41): the loop then ends by `until`, the policy, a failure or the signal. B-ids: B-Effect-coreconc01-34, B-Schedule-coreconc03-05, B-Resource-coreother04-05.
 
 ### Policies
@@ -10412,7 +10413,6 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 
 | Q-id | Question | Recommended here (not decided) | If decided otherwise |
 |---|---|---|---|
-| Q-API-schedule-01 (**spacing part decided 29 Nov evening, DL-33: no wait by default**) | Defaults of `retry`. Decided: no spacing unless `delay` or `policy` is given; `times` = extra tries. Still open: the default number of extra tries when `times` is left out | 3 (CC-06 says every retry is bounded) | Another number changes only S-schedule-01 text; an unbounded default would contradict CC-06 |
 | Q-API-schedule-09 (new, pass 4) | How does the DL-48 guard report a missing `idempotent` marker? An intersection on the op parameter (`O & Idempotent`) broke inference for ops built inline by a generic factory (tsc 5.9.3 and 7.0.2) | A rest argument that no value can fill, named `markTheOpIdempotent` (the pattern core's `recover` uses for unknown keys); message "Expected 3 arguments" | A branded error type on the options argument; or lint only (weaker than DL-48) |
 | Q-API-schedule-10 (new, pass 4) | The guard keys on core's `TimeoutLimitError` being in the op's failures. `mapError` can rename a `TimeoutLimitError` and so hide it; a `timeout(…, { orElse })` has no `TimeoutLimitError` at all | Accepted: lint `no-instant-network-retry` and the docs cover the renamed case; with `orElse` nothing timed out is retried as a failure | Track "was timed out" as a second marker type that only `idempotent` clears |
 | Q-API-schedule-11 (new, 30 Nov) | DL-73 ships a circuit breaker in this package. Its API is not written: the factory name (a noun per C1), the options (trip rule, open duration as a number or policy function, rejection mode), the store interface, the typed rejection error's name and fields, and the named default constants. Which shape, and do our defaults copy Effect's (Q-CB-02)? | Write the declarations in the next API pass from DL-73 and the deviations check (QS-42). | — |

@@ -1,5 +1,5 @@
-import { op, panic } from '@better-effect/core';
-import type { Policy, PolicyInfo, RetryOnError } from '@better-effect/kernel';
+import { DEFAULT_CLOCK, op, panic } from '@better-effect/core';
+import type { Clock, Policy, PolicyInfo, RetryOnError } from '@better-effect/kernel';
 import {
   isNonNegativeFinite,
   isNonNegativeInteger,
@@ -21,34 +21,40 @@ import type {
 
 const INVALID_TIMES_MESSAGE = 'retry needs times of 0 or more, as a whole number';
 const INVALID_DELAY_MESSAGE = 'retry needs a delay of 0 or more whole milliseconds';
+const INVALID_SPACING_MESSAGE = 'retry takes a delay or a policy, not both';
 const INVALID_POLICY_RESULT_MESSAGE =
   'retry needs a policy result of 0 or more milliseconds, or undefined to stop';
 
 type RetryAfter<E> = false | ((error: E) => number | undefined);
 
-interface RetryBase<A, E> {
-  readonly delay?: number;
-  readonly retryAfter?: RetryAfter<E>;
-  readonly retryOnError?: RetryOnError<E>;
-  readonly retryIf?: (value: A) => boolean | Promise<boolean>;
-  readonly onAttempt?: (info: PolicyInfo<E, A>) => void;
-}
+/**
+ * The number of extra tries `retry` makes when `times` is left out.
+ *
+ * @see https://better-effect.dev/api/schedule/DEFAULT_RETRY_TIMES
+ */
+export const DEFAULT_RETRY_TIMES = 3;
 
 /**
- * The options of `retry`: how often it runs the op again, how long it waits and which results count.
+ * The wait between tries, given as a fixed `delay` or as a `policy`, never both.
+ *
+ * @see https://better-effect.dev/api/schedule/Spacing
+ */
+export type Spacing<E, A> =
+  | { readonly delay?: number; readonly policy?: never }
+  | { readonly delay?: never; readonly policy?: Policy<E, A> };
+
+/**
+ * The options of `retry`: how many extra tries, how long to wait and what to retry.
+ *
  * @see https://better-effect.dev/api/schedule/RetryOptions
  */
-export type RetryOptions<A, E> = RetryBase<A, E> &
-  (
-    | {
-        readonly times: number;
-        readonly policy?: Policy<E, A>;
-      }
-    | {
-        readonly times?: number;
-        readonly policy: Policy<E, A>;
-      }
-  );
+export type RetryOptions<A, E> = Spacing<E, A> & {
+  readonly times?: number;
+  readonly retryAfter?: false | ((error: E) => number | undefined);
+  readonly retryOnError?: RetryOnError<E>;
+  readonly retryIf?: (value: A) => boolean | PromiseLike<boolean>;
+  readonly onAttempt?: (info: PolicyInfo<E, A>) => void;
+};
 
 /**
  * The type check of `retry` that asks for `idempotent` when the op can end with a `TimeoutLimitError`.
@@ -106,14 +112,35 @@ function isRetriable<A, E>(result: Result<A, E>): result is Retriable<A, E> {
   return result.kind === 'ok' || result.kind === 'failure';
 }
 
+function monotonicOf(clock: Clock): number {
+  return clock.monotonic === undefined ? clock.now() : clock.monotonic();
+}
+
+function elapsedReader(ctx?: RunContext): () => number {
+  const clock = ctx?.clock ?? DEFAULT_CLOCK;
+  const begun = monotonicOf(clock);
+  return () => monotonicOf(clock) - begun;
+}
+
 function infoOf<A, E>(
   result: Retriable<A, E>,
   attempt: number,
+  elapsed: number,
   startedAt: number,
   rc: Rc,
 ): PolicyInfo<E, A> {
-  const base = { attempt, elapsed: rc.now() - startedAt, startedAt, random: () => rc.random() };
+  const base = { attempt, elapsed, startedAt, random: () => rc.random() };
   return result.kind === 'ok' ? { ...base, value: result.value } : { ...base, error: result.error };
+}
+
+function givesBoth({
+  delay,
+  policy,
+}: {
+  readonly delay?: unknown;
+  readonly policy?: unknown;
+}): boolean {
+  return delay !== undefined && policy !== undefined;
 }
 
 interface Waits<A, E> {
@@ -123,7 +150,7 @@ interface Waits<A, E> {
 }
 
 interface Wants<A, E> {
-  readonly retryIf: ((value: A) => boolean | Promise<boolean>) | undefined;
+  readonly retryIf: ((value: A) => boolean | PromiseLike<boolean>) | undefined;
   readonly retryOnError: RetryOnError<E> | undefined;
 }
 
@@ -158,36 +185,40 @@ function notify<A, E>(hook: (info: PolicyInfo<E, A>) => void, info: PolicyInfo<E
 }
 
 /**
- * `times: Infinity` is for migrated retries; `no-unbounded-retry` reports new uses outside deprecated code.
+ * Runs an op again after a retryable failure or value, up to the count and the policy; `times: Infinity` is for migrated retries, and `no-unbounded-retry` reports new uses outside deprecated code.
  * @see https://better-effect.dev/api/schedule/retry
  */
 export function retry<O extends AnyOp>(
   target: O,
-  options: RetryOptions<ValueOf<O>, ErrorOf<O>>,
+  options?: RetryOptions<ValueOf<O>, ErrorOf<O>>,
   ..._idempotency: RetrySafe<O>
 ): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;
-export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>): Op<A, E, R> {
-  const { times, delay, onAttempt, policy, retryAfter, retryIf } = options;
+export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E> = {}): Op<A, E, R> {
+  const { times = DEFAULT_RETRY_TIMES, delay, onAttempt, policy, retryAfter, retryIf } = options;
   const retryOnError = tagsOf(options.retryOnError);
   const waits: Waits<A, E> = { delay, policy, retryAfter };
   const wants: Wants<A, E> = { retryIf, retryOnError };
-  if (times !== undefined && !isTimes(times)) {
+  if (!isTimes(times)) {
     return panic(new RangeError(INVALID_TIMES_MESSAGE));
   }
   if (delay !== undefined && !isNonNegativeInteger(delay)) {
     return panic(new RangeError(INVALID_DELAY_MESSAGE));
   }
+  if (givesBoth({ delay, policy })) {
+    return panic(new RangeError(INVALID_SPACING_MESSAGE));
+  }
   return async (deps: R, ctx?: RunContext) => {
     const seen = await readEnvironment({}, ctx);
     if (seen.kind !== 'ok') return seen;
     const rc = seen.value;
+    const elapsed = elapsedReader(ctx);
     const start = rc.now();
     for (let attempt = 1; ; attempt += 1) {
       const result = await target(deps, { ...ctx, attempt });
       if (!isRetriable(result)) return result;
       if (!(await wantsAgain(result, wants))) return result;
-      if (times !== undefined && attempt > times) return result;
-      const info = infoOf(result, attempt, start, rc);
+      if (attempt > times) return result;
+      const info = infoOf(result, attempt, elapsed(), start, rc);
       if (onAttempt !== undefined) notify(onAttempt, info);
       const wait = waitOf(result, info, waits);
       if (wait === undefined) return result;

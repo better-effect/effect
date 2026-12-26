@@ -324,8 +324,10 @@
           ],
           "packages/schedule/src/retry.ts": [
             "DEFAULT_RETRY_AFTER",
+            "DEFAULT_RETRY_TIMES",
             "RetryOptions",
             "RetrySafe",
+            "Spacing",
             "retry"
           ],
           "packages/schema/src/decode-json.ts": ["decodeJSON"],
