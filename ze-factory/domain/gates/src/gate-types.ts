@@ -8,6 +8,7 @@ import type {
   GateFinding,
   GateTimes,
   LintPartsConfig,
+  RedCaseJudgeConfig,
   StateError,
   TrackerError,
 } from '@better-effect/zf-model';
@@ -24,6 +25,7 @@ export interface GateCommands {
   readonly planBase: Command;
   readonly frozenPaths: readonly string[];
   readonly exactJudge?: boolean;
+  readonly redCaseJudge?: RedCaseJudgeConfig | undefined;
   readonly closedFolders?: string;
 }
 export interface EarlyPasses {
@@ -66,6 +68,8 @@ export interface GateInput {
   readonly runDir: string;
   readonly round: number;
   readonly expectedRedFailures: boolean;
+  readonly testsAfterMain?: boolean;
+  readonly redFlagUnset?: boolean;
   readonly localGates?: readonly string[];
   readonly repository: string;
   readonly pull:

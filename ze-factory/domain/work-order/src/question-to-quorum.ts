@@ -19,7 +19,39 @@ const OWNER_WAIT = 'wait:owner';
 const DECIDED_BY_MODELS = 'decided-by:models';
 const TITLE_MAX = 200;
 const NEVER_LINE: Readonly<RegExp> = Object.freeze(/^Never:[ \t]*`?([a-z-]+)`?[ \t]*\r?$/mu);
-const HEADING_LINE: Readonly<RegExp> = Object.freeze(/^##[ \t]+(Q\d+):[ \t]*(.*?)[ \t]*\r?$/mu);
+const HEADING_LINE: Readonly<RegExp> = Object.freeze(
+  /^##[ \t]+(Q(?:\d+|#\d+(?:-\d+)?)):[ \t]*(.*?)[ \t]*\r?$/mu,
+);
+
+const OPTIONS_START: Readonly<RegExp> = Object.freeze(
+  /^[ \t]*(?:#{1,6}[ \t]+)?(?:\*\*)?(?:the[ \t]+)?options?\b(?![ \t]+[A-Z0-9]\b)/imu,
+);
+const OPTION_FORMS: readonly Readonly<RegExp>[] = Object.freeze([
+  /^[ \t]*(?:[-*][ \t]+|#{2,6}[ \t]+)?(?:[A-Z\d]{1,2}[.):]?[ \t]+)?(?:\*\*)?`([a-z0-9]+(?:-[a-z0-9]+)*|[A-Z])`/u,
+  /^[ \t]*(?:[-*][ \t]+|#{2,6}[ \t]+)?(?:\*\*)?(?:option[ \t]+)?([A-Z]|\d{1,2})(?:\*\*)?[.):]/iu,
+  /^#{2,6}[ \t]+option[ \t]+([A-Z]|\d{1,2})(?:[ \t]|$)/iu,
+  /^#{2,6}[ \t]+([A-Z]|\d{1,2})[ \t]+[-\u2013\u2014]/u,
+]);
+export const MIN_OPTIONS = 2;
+
+export function optionIdsOf(body: string): readonly string[] {
+  const start = OPTIONS_START.exec(body);
+  const part = start === null ? body : body.slice(start.index);
+  const ids = part.split(/\r?\n/u).flatMap((line) => {
+    const id = OPTION_FORMS.map((form) => form.exec(line)?.[1]).find((each) => each !== undefined);
+    return id === undefined ? [] : [id];
+  });
+  return [...new Set(ids)];
+}
+
+export function optionsProblemOf(body: string): string | undefined {
+  const ids = optionIdsOf(body);
+  const [only] = ids;
+  if (ids.length >= MIN_OPTIONS) return undefined;
+  const found =
+    only === undefined ? 'holds no option with an id' : `holds only one option, \`${only}\``;
+  return `The question goes to a vote of models, and its body ${found}. Write 2 to 5 options, one line each: - \`<id>\`: <the option>. The id is one or more lower-case words with hyphens, and each id is different. When there is nothing to choose and a person must act, add the line \`Never: person-acts\` and name the act.`;
+}
 
 export type QuorumKeep =
   | 'off'
@@ -78,7 +110,7 @@ function isOwnWait(effect: ResultEffect, issue: number): boolean {
   );
 }
 
-function isDecisionIssue(effect: ResultEffect): effect is FileIssueEffect {
+export function isDecisionIssue(effect: ResultEffect): effect is FileIssueEffect {
   return (
     effect.kind === 'file-issue' &&
     effect.labels.includes('kind:decision') &&
@@ -103,6 +135,11 @@ function titleOf(body: string, issue: number, run: string): string {
   return line.slice(0, TITLE_MAX);
 }
 
+function lineOf(question: string, name: 'Reversibility' | 'Rollback'): string {
+  const found = new RegExp(`^${name}:[ \\t]*(\\S.*?)[ \\t]*\\r?$`, 'mu').exec(question)?.[1];
+  return `${name}: ${found ?? 'unknown'}`;
+}
+
 function bodyOf(input: QuorumInput, question: string): string {
   const number = HEADING_LINE.exec(question)?.[1];
   const text = question
@@ -114,10 +151,10 @@ function bodyOf(input: QuorumInput, question: string): string {
     number === undefined ? '## Question' : `## Question (was ${number})`,
     text,
     '',
-    'The number or letter that starts each option above is its id.',
+    'The word, number or letter that starts each option above is its id.',
     "The recommendation of the question is the asker's preference. It is one input to each pick.",
-    'Reversibility: unknown',
-    'Rollback: unknown',
+    lineOf(question, 'Reversibility'),
+    lineOf(question, 'Rollback'),
     `Asker-vendor: ${input.vendor}`,
     'Used by:',
     `- #${String(input.issue)}`,

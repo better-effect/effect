@@ -1,6 +1,6 @@
 import { isBoolean, isString, propertyOf } from '@better-effect/kernel/guards';
 import {
-  CI_EXECUTOR_GATES,
+  CI_JUDGED_GATES,
   DEFAULT_GATE_EXECUTOR,
   DEFAULT_MAX_LOCAL_WAIT_SECONDS,
   GATE_EXECUTOR_KINDS,
@@ -61,7 +61,7 @@ function overflowIn(
   const seconds = wholeIn(section, 'maxLocalWaitSeconds', DEFAULT_MAX_LOCAL_WAIT_SECONDS, 0);
   const names = namesIn(section, 'alwaysCi', []);
   const alwaysCi =
-    names?.every((name) => CI_EXECUTOR_GATES.includes(name)) === true ? names : undefined;
+    names?.every((name) => CI_JUDGED_GATES.includes(name)) === true ? names : undefined;
   if (seconds === undefined) problems.push(`${KEY}.maxLocalWaitSeconds`);
   if (alwaysCi === undefined) problems.push(`${KEY}.alwaysCi`);
   return {
@@ -92,7 +92,7 @@ export function gateExecutorIn(
       kind: kept('kind', kindIn(section)),
       ciGates: kept(
         'ciGates',
-        listIn(section, 'ciGates', (name) => CI_EXECUTOR_GATES.includes(name)),
+        listIn(section, 'ciGates', (name) => CI_JUDGED_GATES.includes(name)),
       ),
       workflow: kept('workflow', workflowIn(section)),
       reuseWorkflows: kept(

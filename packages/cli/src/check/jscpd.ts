@@ -100,7 +100,7 @@ const unavailable = (reason: string): JscpdOutcome => ({
 });
 
 export const checkDuplicates = (project: ProjectInfo, ports: Ports): Op<JscpdOutcome> =>
-  op('checkDuplicates')(async (): Promise<JscpdOutcome> => {
+  op('checkDuplicates')(async (ctx): Promise<JscpdOutcome> => {
     const dirs: string[] = [];
     for (const dir of JSCPD_DIRS) {
       if (await ports.fs.exists(join(project.cwd, dir))) dirs.push(dir);
@@ -131,6 +131,7 @@ export const checkDuplicates = (project: ProjectInfo, ports: Ports): Op<JscpdOut
           output,
         ],
         project.cwd,
+        { signal: ctx.signal },
       );
       if (result.code === 127) return unavailable('jscpd not found');
       const report = await attempt(async () => ports.fs.readText(reportPath));
