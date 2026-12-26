@@ -8,6 +8,22 @@ import {
 } from '../../src/kit/create-rule.ts';
 import type { YagniRule } from '../../src/kit/create-rule.ts';
 import { guideURL } from '../../src/mapping.ts';
+import { explicitReturnTypeRule } from '../../src/rules/explicit-return-type.ts';
+import { forwardSignalRule } from '../../src/rules/forward-signal.ts';
+import { migrateConcurrencyRule } from '../../src/rules/migrate-concurrency.ts';
+import { migrateErrorHandlingRule } from '../../src/rules/migrate-error-handling.ts';
+import { noDuplicateErrorNameRule } from '../../src/rules/no-duplicate-error-name.ts';
+import { noFloatingOpRule } from '../../src/rules/no-floating-op.ts';
+import { noHandRolledCacheRule } from '../../src/rules/no-hand-rolled-cache.ts';
+import { noIoOutsideOpRule } from '../../src/rules/no-io-outside-op.ts';
+import { noMixedBreakersRule } from '../../src/rules/no-mixed-breakers.ts';
+import { noMixedRateLimitersRule } from '../../src/rules/no-mixed-rate-limiters.ts';
+import { noNameClassMismatchRule } from '../../src/rules/no-name-class-mismatch.ts';
+import { noRawLibraryCallRule } from '../../src/rules/no-raw-library-call.ts';
+import { noRepoPathsRule } from '../../src/rules/no-repo-paths.ts';
+import { noUndeclaredUseRule } from '../../src/rules/no-undeclared-use.ts';
+import { noWireDepsRule } from '../../src/rules/no-wire-deps.ts';
+import { suggestExtractRule } from '../../src/rules/suggest-extract.ts';
 import { optionsContextOf } from '../support/fakes.ts';
 import { lintWith } from '../support/parse.ts';
 
@@ -19,6 +35,24 @@ const PROBE: unique symbol = Symbol('probe');
 const OWN_URL = 'https://example.test/own-url';
 const RULE_NAME = 'prefix';
 const FOUND_CODE = 'const fooA = 1;';
+const ESLINT_READY_RULES = Object.freeze({
+  explicitReturnTypeRule,
+  forwardSignalRule,
+  migrateConcurrencyRule,
+  migrateErrorHandlingRule,
+  noDuplicateErrorNameRule,
+  noFloatingOpRule,
+  noHandRolledCacheRule,
+  noIoOutsideOpRule,
+  noMixedBreakersRule,
+  noMixedRateLimitersRule,
+  noNameClassMismatchRule,
+  noRawLibraryCallRule,
+  noRepoPathsRule,
+  noUndeclaredUseRule,
+  noWireDepsRule,
+  suggestExtractRule,
+});
 
 const isObject = (value: unknown): value is object => typeof value === 'object' && value !== null;
 
@@ -169,6 +203,16 @@ describe('defineYagniRule returns a finished frozen rule', () => {
   it('[MR-04][regression] the default docs url is the guide url of the rule, and a given url is kept', () => {
     expect(prefixRule().meta?.docs?.url).toBe(guideURL(`rule-${RULE_NAME}`));
     expect(prefixRule(OWN_URL).meta?.docs?.url).toBe(OWN_URL);
+  });
+});
+
+describe('the rules that are ready for ESLint', () => {
+  it('[MR-4639-1] [regression] each rule is frozen and has a create and a createOnce function', () => {
+    for (const [name, rule] of Object.entries(ESLINT_READY_RULES)) {
+      expect(typeof rule.create, name).toBe('function');
+      expect('createOnce' in rule && typeof rule.createOnce, name).toBe('function');
+      expect(Object.isFrozen(rule), name).toBe(true);
+    }
   });
 });
 
