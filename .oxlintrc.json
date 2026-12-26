@@ -293,6 +293,7 @@
             "TargetPackage"
           ],
           "packages/lint/src/mapping/site-keys.ts": ["MESSAGE_KEYS", "MESSAGE_KEY_WINS"],
+          "packages/lint/src/name-length.ts": ["NAME_LENGTH_RULE"],
           "packages/lint/src/presets.ts": [
             "BORROWED_TYPESCRIPT_FILES",
             "FlatConfigEntry",

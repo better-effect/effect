@@ -315,6 +315,9 @@ export const MESSAGE_KEY_WINS: ReadonlySet<string>;
 export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>>;
 
 // @public
+export const NAME_LENGTH_RULE: BorrowedRule;
+
+// @public
 export type NodeRecord = Readonly<Record<string, unknown>>;
 
 // @public

@@ -31,6 +31,7 @@ export {
   DEFAULT_STRICT_MAX_DEPTH,
   DEFAULT_STRICT_MAX_LINES_PER_FUNCTION,
 } from './limits.ts';
+export { NAME_LENGTH_RULE } from './name-length.ts';
 export { GENERATED_NAMES, KNOWN_NAMES, MAPPING, MAPPING_HASH } from './mapping.ts';
 export { MESSAGE_KEYS, MESSAGE_KEY_WINS } from './mapping/site-keys.ts';
 export type {

@@ -2,7 +2,7 @@ import { causeOf, op, panic } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import { BenchError } from '../bench/types.ts';
-import { UPGRADE_PRESETS } from '../check/presets.ts';
+import { POLISH_PRESETS, UPGRADE_PRESETS } from '../check/presets.ts';
 import type { CodemodResult } from '../codemod.ts';
 import type { UsedImport } from '../deps.ts';
 import { ExitCode } from '../exit-codes.ts';
@@ -10,7 +10,7 @@ import { DEFAULT_HARNESS_RUNS } from '../harness.ts';
 import { batchOf, PolishHarnessVersionError } from '../polish.ts';
 import type { PolishOutcome } from '../polish.ts';
 import { bundlerEntriesOf, effectStillImported, listSourceFiles, loadProject } from '../project.ts';
-import type { CheckResult, ProjectInfo } from '../types.ts';
+import type { CheckPreset, CheckResult, ProjectInfo } from '../types.ts';
 import type { UpgradePolish, UpgradeStages } from '../upgrade.ts';
 import { addBeforeWorktree } from '../worktree.ts';
 import { abortablePolish } from './abort.ts';
@@ -240,8 +240,7 @@ const startPolish = (
 const polishStage = (
   run: Run,
   polish: UpgradePolish,
-  runCheck: () => Promise<CheckResult>,
-  checked: CheckResult,
+  runCheck: (presets: readonly CheckPreset[]) => Promise<CheckResult>,
 ): Op<CheckResult> =>
   op('polishStage')(async (ctx): Promise<CheckResult> => {
     const { cwd, options } = run;
@@ -261,22 +260,23 @@ const polishStage = (
           {
             harness,
             git,
-            batch: async () => batchOf(await runCheck()),
+            batch: async () => batchOf(await runCheck(POLISH_PRESETS)),
             ...(polish.markedTests === undefined ? {} : { markedTests: polish.markedTests }),
           },
         ),
       ),
     );
     if (polished === undefined) {
-      run.results.push(checked.exitCode);
-      return checked;
+      const plain = await runCheck(UPGRADE_PRESETS);
+      run.results.push(plain.exitCode);
+      return plain;
     }
     recordPolished(run, polished);
     for (const round of keptRounds(polished.result)) {
       for (const file of round.filesChanged) run.changed.add(file);
     }
     await ctx.use(formatPolished(run, polished.result));
-    const after = await runCheck();
+    const after = await runCheck(POLISH_PRESETS);
     run.results.push(...polishCodes(polished.exitCode, after.exitCode));
     return after;
   });
@@ -284,19 +284,19 @@ const polishStage = (
 const checkStage = (run: Run, project: ProjectInfo): Op<CheckResult> =>
   op('checkStage')(async (ctx): Promise<CheckResult> => {
     beginStage(run, 'check');
-    const runCheck = async (): Promise<CheckResult> =>
+    const runCheck = async (presets: readonly CheckPreset[]): Promise<CheckResult> =>
       run.stages.check(
         project,
-        { strict: false, json: false, duplicates: false, presets: UPGRADE_PRESETS },
+        { strict: false, json: false, duplicates: false, presets },
         run.ports,
       );
-    const checked = await runCheck();
     const { polish } = run.options;
+    const checked = await runCheck(polish === undefined ? UPGRADE_PRESETS : POLISH_PRESETS);
     if (polish === undefined || checked.clean) {
       run.results.push(checked.exitCode);
       return checked;
     }
-    return ctx.use(polishStage(run, polish, runCheck, checked));
+    return ctx.use(polishStage(run, polish, runCheck));
   });
 
 const harnessStage = (run: Run): Op<void> =>

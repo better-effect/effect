@@ -1,13 +1,15 @@
 import { relative, resolve, sep } from 'node:path';
 import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
+import { NAME_LENGTH_RULE } from '@better-effect/lint';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { parser } from 'typescript-eslint';
 import { loadDefaultPlugin } from '../codemod.ts';
+import { TEST_PATH } from '../polish/fence.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, CheckPreset } from '../types.ts';
-import { detectPresets, mergedLevels, mergedOptions } from './presets.ts';
+import { POLISH_PRESET, detectPresets, mergedLevels, mergedOptions } from './presets.ts';
 
 const NAMESPACE = '@better-effect';
 
@@ -58,6 +60,9 @@ function sourceRules(plugin: ESLint.Plugin, presets: readonly CheckPreset[]): Li
     if (!available.includes(name)) continue;
     rules[`${NAMESPACE}/${name}`] = ['error', ...(options.get(name) ?? [])];
   }
+  if (presets.includes(POLISH_PRESET)) {
+    rules[NAME_LENGTH_RULE.id] = ['error', ...NAME_LENGTH_RULE.options];
+  }
   return rules;
 }
 
@@ -85,7 +90,8 @@ function fatalEntry(
 }
 
 function ruleFinding(file: string, message: Linter.LintMessage, ruleId: string): CheckFinding {
-  return { rule: ruleId, file, line: message.line, message: message.message };
+  const fix = ruleId === NAME_LENGTH_RULE.id ? ` Fix: ${NAME_LENGTH_RULE.note}` : '';
+  return { rule: ruleId, file, line: message.line, message: `${message.message}${fix}` };
 }
 
 async function sourceLinter(
@@ -184,6 +190,7 @@ export async function lintSources(
         continue;
       }
       if (message.ruleId === null || !linted.has(message.ruleId)) continue;
+      if (message.ruleId === NAME_LENGTH_RULE.id && TEST_PATH.test(file)) continue;
       withEffect.add(file);
       findings.push(ruleFinding(file, message, message.ruleId));
     }
