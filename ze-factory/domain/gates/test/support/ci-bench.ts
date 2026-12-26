@@ -81,6 +81,7 @@ export interface CiSeed {
   readonly git?: GitSeed;
   readonly config?: Partial<GateExecutorConfig>;
   readonly holdsWorkflow?: boolean;
+  readonly workflowText?: string;
   readonly tweak?: (git: FakeGit) => void;
 }
 
@@ -135,7 +136,10 @@ export function ciBench(seed: CiSeed = {}): CiBench {
   const config = { ...CI_CONFIG, ...seed.config };
   const git = fakeGit({
     ...seed.git,
-    files: seed.holdsWorkflow === false ? {} : { [`${FAKE_SHA}:${config.workflow}`]: 'name: x' },
+    files:
+      seed.holdsWorkflow === false
+        ? {}
+        : { [`${FAKE_SHA}:${config.workflow}`]: seed.workflowText ?? 'name: x' },
   });
   seed.tweak?.(git);
   const deleted: string[] = [];
