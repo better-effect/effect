@@ -20,7 +20,7 @@ import type { Step } from './support/ci-workflow-test-support.ts';
 
 const PROCESS_FILE = 'ai-sdlc/repository/setup/upstream.md';
 
-const CLONE = /^git clone [^;|]* ai-plans\/upstream\/effect-src$/;
+const CLONE = /^git clone(?: --[\w-]+(?:=\S+)?)* (\S+) ai-plans\/upstream\/effect-src$/;
 
 const REFERENCE = /git clone(?: --[\w-]+(?:=\S+)?)* (\S+) ai-plans\/upstream\/effect-src\b/;
 
@@ -56,11 +56,11 @@ function referenceURL(): string {
 }
 
 function checkoutsOf(text: string): readonly Step[] {
-  return stepsOf(text).filter((step) => step.uses.startsWith(CHECKOUT_ACTION));
+  return stepsOf(text).filter((step) => step.enforced && step.uses.startsWith(CHECKOUT_ACTION));
 }
 
 function fetchKind(command: string): string {
-  if (CLONE.test(command)) return 'clone';
+  if (CLONE.exec(command)?.[1] === referenceURL()) return 'clone';
   return CHECKOUT.test(command) ? 'checkout' : '';
 }
 
@@ -102,7 +102,7 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
 
     expect(fetchTimeline(steps)).toStrictEqual(FETCH_ORDER);
 
-    const clone = 'git clone https://example.invalid/reference.git ai-plans/upstream/effect-src';
+    const clone = `git clone ${referenceURL()} ai-plans/upstream/effect-src`;
     const checkout = `git -C ai-plans/upstream/effect-src checkout ${OTHER_SHA}`;
     const gate = sampleStep('gate', [TOOLS_COMMAND]);
     const timelineOf = (...lists: readonly (readonly string[])[]): readonly string[] =>
