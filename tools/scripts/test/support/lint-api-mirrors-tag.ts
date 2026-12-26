@@ -1,7 +1,7 @@
 import type { ApiFinding, ApiRule } from '../../lint-api.ts';
 import { mirroredDeclarations } from '../../lint-api/mirrors-tag.ts';
 import type { MirroredDeclaration } from '../../lint-api/mirrors-tag.ts';
-import { createFixtureRoot } from './lint-api-root.ts';
+import { createFixtureRoot } from '@better-effect/tools-test-support/lint-api-root';
 import { SOURCES } from './lint-api-sources.ts';
 import { apiOk, reportOk } from './lint-api-entries.ts';
 

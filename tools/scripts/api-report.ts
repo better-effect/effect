@@ -24,7 +24,7 @@ import {
 } from './api-report-docs.ts';
 import type { SourceLayout, UndocumentedMessage } from './api-report-docs.ts';
 import { ApiReportUsageError } from './api-report-error.ts';
-import { DEFAULT_BASE, changedPaths } from './changed-lint-files.ts';
+import { DEFAULT_BASE, changedPaths } from '@better-effect/tools-changed-files/changed-files';
 import {
   API_REPORT_FOLDER,
   API_REPORT_TEMP_FOLDER,
