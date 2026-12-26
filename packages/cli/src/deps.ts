@@ -191,7 +191,7 @@ function planZod(
     const notes =
       major !== undefined && major < 4
         ? [
-            `deps: zod ${first[1]} is kept, but \`zod/mini\` needs zod >= 4.1; upgrade zod (the migrated schemas import \`zod/mini\`)`,
+            `deps: zod ${first[1]} is kept, but the migrated schemas need zod ^4.1.0 (the peer range of \`@better-effect/schema\`); upgrade zod`,
           ]
         : [];
     return { changes: [], notes };
