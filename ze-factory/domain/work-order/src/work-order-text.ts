@@ -3,6 +3,13 @@ import { CHANGE_HANDOFF_LINE, CODE_CHANGE_TEXT } from './change-handoff-text.ts'
 import { workflowCheck, isWorkflow, STAGES } from '@better-effect/tools-pick';
 import { NO_LIMIT } from '@better-effect/zf-model';
 import type { OrderInput, WorkOrder } from '@better-effect/zf-model';
+import {
+  baseText,
+  codeOrderLines,
+  gateNamesOf,
+  ownIssueText,
+  reviewFileLines,
+} from './code-order-lines.ts';
 import { failedChecksText } from './failed-checks.ts';
 import { GATE_LOG_INDEX } from './gate-log-inputs.ts';
 import { MEASURE_INDEX } from './measure-kit.ts';
@@ -103,7 +110,7 @@ function whereLines(order: WorkOrder, steps?: readonly string[]): readonly strin
   const index = measured(order);
   if (worktree === null && index !== undefined) {
     lines.push(
-      `No worktree of your own: this run is read only. Read the code in the main clone \`${order.mainClone}\` at \`${order.mainSha}\`. The agent-director made a scratch worktree and ran the measurements of this stage in it: \`${index.path}\` names the worktree. Read the supplied measurements only. If absent, request a scratch-worktree from the director.`,
+      `No worktree of your own: this run is read only. Read the code in the main clone \`${order.mainClone}\` at \`${order.mainSha}\`. The agent-director made a scratch worktree and ran the measurements of this stage in it: \`${index.path}\` names the worktree and its commit of \`origin/main\`. Read the supplied measurements only.${baseText(order)} If absent, request a scratch-worktree from the director.`,
     );
   } else if (worktree === null) {
     lines.push(
@@ -132,11 +139,6 @@ function whereLines(order: WorkOrder, steps?: readonly string[]): readonly strin
 }
 
 const NO_PR_STATES: readonly string[] = Object.freeze(['red', 'green', 'code-review', 'merge']);
-const GATE_NAMES: Readonly<Record<string, string>> = Object.freeze({
-  red: 'clean-tree, has-commits, remote-moved, red-scope, clean-room, vocabulary, red-proof, red-lint-types, red-repository',
-  green:
-    'clean-tree, has-commits, remote-moved, main-merge, frozen-paths, clean-room, vocabulary, lint-types, api-report',
-});
 const CI_NOTES: Readonly<Record<string, string>> = Object.freeze({
   red: ' The gate red-proof runs only the specs that your RED commits change. Each new case must fail on a stub or on an assertion. The full preflight runs in CI at GREEN.',
   green:
@@ -157,7 +159,7 @@ function followUpLine(order: WorkOrder): string {
     gateRounds === NO_LIMIT
       ? `They come ${byProgress}: ${SAME_STATE}`
       : `These share at most ${String(gateRounds)} follow-ups in one run.`;
-  const names = GATE_NAMES[order.state];
+  const names = gateNamesOf(order.state);
   const ci = CI_NOTES[order.state] ?? '';
   const file =
     inputRounds === NO_LIMIT
@@ -273,7 +275,7 @@ function changeLines(order: WorkOrder): readonly string[] {
   return [
     '- `change`, with no requests: `base` is the head that this order names, `message` is one commit subject on one line, at most 200 characters. Send no `patch`: the director stages every changed file of the worktree, commits it and runs the gates. A follow-up names the new head: use it as `base` of your next `change`. Your tools cannot delete a file: to delete files, add `remove` to `change`, a list of at most 100 paths from the root of the worktree. The director removes them before it stages the rest. A new package needs no lockfile edit and no `nx sync` from you: the director does both before it commits, and it refuses a new external dependency.',
     CHANGE_HANDOFF_LINE,
-    `- Example of a change with no hand-off: \`{"outcome":"needs-input","effects":[],"change":{"base":"${base}","message":"Add the parser for the plan file"}}\`. The file has the other fields too.`,
+    `- Example of a change with no hand-off: \`{"outcome":"needs-input",${order.state === 'red' ? '"expectedRedFailures":true,' : ''}"effects":[],"change":{"base":"${base}","message":"Add the parser for the plan file"}}\`. The file has the other fields too.`,
   ];
 }
 
@@ -285,7 +287,7 @@ function answerLines(order: WorkOrder): readonly string[] {
     '',
     `- \`version\` 1, \`runId\` \`${order.runId}\`.`,
     '- `outcome` with `releaseReason`: `completed` with `done`; `handed-off` with `handoff` or `waiting`; `blocked` with `blocked`; `failed` with `stopped`; `paused` and `needs-input` with none.',
-    '- `step`: the responsibility file that you worked in last, without `.md`. `summary`: at most 500 characters. `cause`: why, for `blocked`, `paused`, `failed`.',
+    '- `step`: the file name of the responsibility that you worked in last, with no folder and no `.md`, for example `hand-off-a-plan`. `summary`: at most 500 characters. `cause`: why, for `blocked`, `paused`, `failed`.',
     ...evidenceLines(order),
     `- \`effects\`: in order, at most 30, of these kinds only: ${order.allowedEffects.join(', ')}. Never \`claim\`, \`released\` or \`trace\`.`,
     ...commentLines(),
@@ -294,7 +296,9 @@ function answerLines(order: WorkOrder): readonly string[] {
     ...directorLines(order),
     ...bodyLines(),
     ...changeLines(order),
-    `- \`requests\`, only with \`needs-input\`, at most 10: \`issue\` or \`pr\` with \`number\`; \`search\` with \`query\` (GitHub search words, for example \`is:pr head:issue-391\`, at most 20 issues or PRs); \`failed-log\` with \`run\`; \`scratch-worktree\` with \`base\` \`origin/main\`, \`issue-branch\` or \`issue-branch-merged-with-main\`; \`run-tests\` with \`specs\` (1 to 10 relative paths of \`.spec.ts\` files in the repository, no \`..\`), optionally \`at\` (a commit of the branch) or \`base\` (the base of a scratch worktree, as for \`scratch-worktree\`), and \`patch\` (a git text diff that the agent-director applies in a scratch worktree before the run); \`run-target\` with \`target\` (\`test\`, \`typecheck\`, \`lint\`, \`build\`, \`changed-lint\` or a test group \`test-<name>\`) and \`project\` (an Nx project name), optionally \`base\` and \`patch\` as for \`run-tests\`. The agent-director runs each spec or target and answers with a follow-up that names the report files. ${roundsLine(order)}`,
+    ...codeOrderLines(order),
+    ...reviewFileLines(order),
+    `- \`requests\`, only with \`needs-input\`, at most 10: \`issue\` or \`pr\` with \`number\`${ownIssueText(order)}; \`search\` with \`query\` (GitHub search words, at most 20 hits: open issues, or closed issues with \`is:closed\`, or PRs of each state with \`is:pr\`, for example \`is:pr head:issue-391\`); \`failed-log\` with \`run\`; \`scratch-worktree\` with \`base\` \`origin/main\`, \`issue-branch\` or \`issue-branch-merged-with-main\`; \`run-tests\` with \`specs\` (1 to 10 relative paths of \`.spec.ts\` files in the repository, no \`..\`), optionally \`at\` (a commit of the branch) or \`base\` (the base of a scratch worktree, as for \`scratch-worktree\`), and \`patch\` (a git text diff that the agent-director applies in a scratch worktree before the run); \`run-target\` with \`target\` (\`test\`, \`typecheck\`, \`lint\`, \`build\`, \`changed-lint\` or a test group \`test-<name>\`) and \`project\` (an Nx project name), optionally \`base\` and \`patch\` as for \`run-tests\`. The agent-director runs each spec or target and answers with a follow-up that names the report files. ${roundsLine(order)}`,
     `- \`trace.read\`: each process file that you ${order.pack === undefined ? 'read' : 'opened'}, in order,${order.pack === undefined ? '' : ' with no entry for a file that this order copies,'} as a path relative to the main clone, for example \`ai-sdlc/routes/in-red.md\`. The agent-director cuts the prefix of the main clone and of your worktree from an absolute path; a path with \`..\` is refused. \`trace.offPath\`: each place where a file did not say what to do: \`{"kind":"guess","file":"<path>","missing":"<what was missing>"}\`, with the kind \`guess\`, \`search\` or \`stop\`, and no other field.`,
   ];
   if (order.state !== 'decide') {
@@ -304,7 +308,7 @@ function answerLines(order: WorkOrder): readonly string[] {
   }
   if (order.state === 'red') {
     lines.push(
-      '- `expectedRedFailures`: true when your new cases fail on purpose. The gate then needs at least one failure inside a test case that your change adds. A spec that fails while it loads counts as RED when every error is `NotImplemented` from a stub of your change. Any other load error is refused. An old case may fail on a stub or on an assertion: it is accepted with this flag, and it is no RED failure by itself. Name it in the ready marker as "passed before, fails on the stub". An old case that fails with another error is refused: fix the change.',
+      '- `expectedRedFailures`: true when your new cases fail on purpose, in each result that holds a `change`, also with the outcome `needs-input`. Leave it out only when every case of your change passes. The gate then needs at least one failure inside a test case that your change adds. A spec that fails while it loads counts as RED when every error is `NotImplemented` from a stub of your change. Any other load error is refused. An old case may fail on a stub or on an assertion: it is accepted with this flag, and it is no RED failure by itself. Name it in the ready marker as "passed before, fails on the stub". An old case that fails with another error is refused: fix the change.',
     );
   }
   if (order.state === 'decide') {
@@ -317,7 +321,11 @@ function answerLines(order: WorkOrder): readonly string[] {
 }
 
 function entryLines(order: WorkOrder): readonly string[] {
-  const line = `The agent-director chose this route line from the data of the tracker: ${oneLine(order.entry.line)}.`;
+  const inside =
+    order.entry.kind === 'route'
+      ? ' This line led to the entry file. The agent-director chose no line inside that file: read its switch yourself.'
+      : '';
+  const line = `The agent-director chose this route line from the data of the tracker: ${oneLine(order.entry.line)}.${inside}`;
   return order.pack === undefined
     ? [
         `Read \`${order.mainClone}/${order.entry.path}\` and follow it from there.`,

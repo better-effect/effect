@@ -18,9 +18,10 @@ import { preflight } from './preflight.ts';
 import { buildReport, writeReport } from './report.ts';
 import { repairLoop } from './repair.ts';
 import type { ImportStyle } from './types.ts';
+import { abortableRun, recordAbort } from './upgrade/abort.ts';
 import { failRun, runPipeline } from './upgrade/pipeline.ts';
-import { newRun } from './upgrade/run.ts';
-import { removeWorktree } from './worktree.ts';
+import { checkSignal, newRun } from './upgrade/run.ts';
+import { removeDetached } from './worktree.ts';
 
 export type AirlockTransientSemantics = 'preserve' | 'enable';
 
@@ -127,10 +128,24 @@ export const upgrade = (
   context?: RunContext,
 ): Op<ExitCode> =>
   op('upgrade')(async (ctx): Promise<ExitCode> => {
-    const run = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages }, context);
-    const finished = await attempt(async () => ctx.use(runPipeline(run)));
-    const code =
-      finished.kind === 'ok' ? finished.value : await ctx.use(failRun(run, causeOf(finished)));
-    if (run.before !== undefined) await ctx.use(removeWorktree(run.cwd, run.before.root, ports));
-    return code;
+    const signal = context?.signal;
+    checkSignal(signal);
+    const started = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages }, context);
+    const run = signal === undefined ? started : abortableRun(started, signal);
+    const finished = await attempt(async () => {
+      const piped = await attempt(async () => ctx.use(runPipeline(run)));
+      if (piped.kind === 'ok') return piped.value;
+      const cause = causeOf(piped);
+      return signal?.aborted === true ? panic(cause) : ctx.use(failRun(run, cause));
+    });
+    if (run.before !== undefined) await removeDetached(run.cwd, run.before.root, ports);
+    const live = await attempt(() => {
+      checkSignal(signal);
+    });
+    if (live.kind !== 'ok') {
+      const reason = causeOf(live);
+      await attempt(async () => promised(recordAbort)(run, reason));
+      return panic(reason);
+    }
+    return finished.kind === 'ok' ? finished.value : panic(causeOf(finished));
   });

@@ -103,6 +103,7 @@ export const childCheck: typeof check = (project, options, ports) =>
     const args = [entry, 'check', '--format=json'];
     const output = await ports.exec.run(executablePath(), args, project.cwd, {
       maxBuffer: CHILD_CHECK_OUTPUT_LIMIT,
+      signal: ctx.signal,
     });
     const detail = output.stderr.trim();
     if (output.code !== 0 && output.code !== 1) return failed(output.code, detail);

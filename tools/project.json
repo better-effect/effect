@@ -17,7 +17,14 @@
       { "env": "FORCE_COLOR" },
       { "env": "NO_COLOR" }
     ],
-    "toolsShared": ["{projectRoot}/scripts/airlocks/**/*"],
+    "toolsShared": [
+      "{projectRoot}/scripts/airlocks/**/*",
+      "{projectRoot}/scripts/changed-lint-public.ts",
+      "{projectRoot}/scripts/pr-size.ts",
+      "{projectRoot}/scripts/pr-size-claims.ts",
+      "{projectRoot}/scripts/pr-size-rename.ts",
+      "{projectRoot}/scripts/rename-text.ts"
+    ],
     "toolsRepoConfig": [
       "{workspaceRoot}/docs/**/*",
       "{workspaceRoot}/AGENTS.md",
@@ -82,7 +89,9 @@
         "{projectRoot}/scripts/test/runtime-entries*",
         "{projectRoot}/scripts/test/export-paths*",
         "{projectRoot}/scripts/test/support/export-drift-environment.ts",
-        "{projectRoot}/scripts/test/support/lint-api*.ts"
+        "{projectRoot}/scripts/test/support/lint-api*.ts",
+        "{projectRoot}/scripts/lint-api*.ts",
+        "{projectRoot}/scripts/lint-api/**/*.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
@@ -185,7 +194,11 @@
         "{workspaceRoot}/ze-factory/support/*/project.json",
         "{workspaceRoot}/packages/tools/changed-files/src/**/*",
         "{workspaceRoot}/packages/tools/test-support/src/**/*",
-        "{projectRoot}/scripts/test/support/pr-size.ts"
+        "{projectRoot}/scripts/test/support/pr-size.ts",
+        "{workspaceRoot}/packages/tools/dependencies-migration/src/**/*",
+        "{workspaceRoot}/packages/tools/plan-base-check/src/**/*",
+        "{workspaceRoot}/packages/tools/repo-checks/src/**/*",
+        "{workspaceRoot}/ze-factory/support/pick/src/**/*"
       ],
       "executor": "nx:run-commands",
       "options": {
@@ -228,7 +241,8 @@
         "{projectRoot}/scripts/test/behaviour-*",
         "{projectRoot}/scripts/test/entry-*",
         "{projectRoot}/scripts/test/support/banned-words-workspace.ts",
-        "{projectRoot}/scripts/test/support/run-tool-child.ts"
+        "{projectRoot}/scripts/test/support/run-tool-child.ts",
+        "{projectRoot}/scripts/behaviour-owners.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
@@ -266,7 +280,8 @@
         "{projectRoot}/scripts/test/typescript-pins*",
         "{projectRoot}/scripts/test/support/package-check-*.ts",
         "{projectRoot}/scripts/test/support/release-versions-tree.ts",
-        "{projectRoot}/scripts/test/support/runtime-smoke-fixtures.ts"
+        "{projectRoot}/scripts/test/support/runtime-smoke-fixtures.ts",
+        "{projectRoot}/scripts/test/support/banned-words-workspace.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
@@ -305,7 +320,8 @@
         "{projectRoot}/scripts/test/render-rules-page*",
         "{projectRoot}/scripts/test/support/deviations.ts",
         "{projectRoot}/scripts/test/support/module-state-lint.ts",
-        "{projectRoot}/config/lint/**/*"
+        "{projectRoot}/config/lint/**/*",
+        "{projectRoot}/scripts/test/support/local-rule-lint.ts"
       ],
       "executor": "nx:run-commands",
       "options": {

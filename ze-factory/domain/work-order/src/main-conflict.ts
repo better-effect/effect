@@ -22,7 +22,7 @@ const STEPS: readonly string[] = Object.freeze([
   '',
   '1. Write the text of the copy of main into the file of your worktree. Keep all of it.',
   '2. Add the change of your branch again. Change no line that main changed, and no line next to one. Otherwise git finds the conflict again.',
-  '3. A generated file: write the text of main only. Ask for its generator with a `run-target` request.',
+  '3. A generated file: write the text of main only. The director runs its generator after the merge.',
   '4. A file that main deleted: do not edit it. Name it in `remove` of your `change`. Find the new place of its code on main and put your change there.',
   '5. A frozen test in green: change nothing in it. Go on as `ai-sdlc/responsibilities/green/dispute-a-frozen-test.md` says.',
   '',
@@ -34,6 +34,9 @@ const NEXT_RUN: readonly string[] = Object.freeze([
 const IN_RUN: readonly string[] = Object.freeze([
   'Send the files with the `change` of your result. When git then finds no conflict, the agent-director merges main into your worktree in this same run, before the checks. The next follow-up names the new head.',
   `When a step needs the code of main now, send the \`change\` with \`needs-input\` first, and go on after the follow-up. Do not end the run for the merge. When no follow-up says that main is merged and you can do no more work, end with the outcome \`failed\`, the reason \`stopped\` and the cause \`${MAIN_CLEARED_CAUSE}, the next run merges main\`. The agent-director then tries the merge again before it ends the run.`,
+]);
+const LAST_IN_RUN: readonly string[] = Object.freeze([
+  'When your change must be on a line that main changed, take two steps. First send a `change` in which the file holds the text of main only. The agent-director then merges main. A gate can fail on this step: go on. Then put your change on that line, on top of the new head, and send the next `change`. Do not end with `blocked` for a conflict with main, and ask no question about it. When main now does what the plan says, or does the opposite, report a plan gap.',
 ]);
 const LAST_STEPS: readonly string[] = Object.freeze([
   'When your change must be on a line that main changed, the conflict cannot be cleared this way. Do the work that does not need main. When no such work is left, end with the outcome `blocked`, name the file and the line in `cause`, and add the record of a blocked case.',
@@ -106,7 +109,7 @@ export function mainConflictInputs(
       '',
       ...STEPS,
       ...(context.mergeInRun === true ? IN_RUN : NEXT_RUN),
-      ...LAST_STEPS,
+      ...(context.mergeInRun === true ? LAST_IN_RUN : LAST_STEPS),
       '',
       '## The files',
       '',
@@ -137,9 +140,11 @@ export function refreshMainConflicts(
   });
 }
 
+const MAIN_MERGE_TEXT =
+  'The gate main-merge refuses the push while the conflict is there: clear it first.';
 const GATE_TEXT: Readonly<Partial<Record<WorkOrder['state'], string>>> = Object.freeze({
-  red: 'No gate of red checks this merge, so the conflict does not stop your hand-off.',
-  green: 'The gate main-merge refuses the push while the conflict is there: clear it first.',
+  red: MAIN_MERGE_TEXT,
+  green: MAIN_MERGE_TEXT,
 });
 
 export function mainConflictLines(

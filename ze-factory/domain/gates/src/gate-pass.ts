@@ -32,6 +32,7 @@ export interface PassConfigInput {
     | undefined;
   readonly state: 'red' | 'green';
   readonly expectedRedFailures: boolean;
+  readonly redFlagUnset?: boolean;
   readonly commands: { readonly preflight: Command; readonly cleanRoom?: Command };
 }
 
@@ -39,6 +40,9 @@ export const CACHED_GATES: readonly GateName[] = Object.freeze([
   'api-report',
   'clean-room',
   'red-repository',
+  'red-coverage',
+  'green-repository',
+  'repo-checks',
   'vocabulary',
   'preflight',
   'red-proof',
@@ -81,7 +85,11 @@ export function passConfigOf(gate: GateName, input: PassConfigInput): string | u
   return configHashOf(
     command,
     STATE_GATES.includes(gate)
-      ? { state: input.state, expectedRedFailures: input.expectedRedFailures }
+      ? {
+          state: input.state,
+          expectedRedFailures: input.expectedRedFailures,
+          ...(input.redFlagUnset === true ? { redFlagUnset: true } : {}),
+        }
       : {},
   );
 }
