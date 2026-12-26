@@ -55,7 +55,7 @@ describe('[mapping-table]', () => {
     }
   });
 
-  it('[MT-09] the table of the installed lint package has the rows and the hash of its internal entry', async () => {
+  it('[MT-23] the table of the installed lint package has the rows and the hash of its internal entry', async () => {
     const { hash, rows } = await valueOfOp(loadMappingTable());
     expect(hash).toBe(MAPPING_HASH);
     expect(
@@ -75,17 +75,17 @@ describe('[mapping-table]', () => {
     );
   });
 
-  it('[MT-10] the message keys of the installed lint package are those of its internal entry', async () => {
+  it('[MT-24] the message keys of the installed lint package are those of its internal entry', async () => {
     const keys = await valueOfOp(loadMessageKeys());
     expect(keys).toStrictEqual(new Map(Object.entries(MESSAGE_KEYS)));
   });
 
-  it('[MT-11] the winning message keys of the installed lint package are those of its internal entry', async () => {
+  it('[MT-25] the winning message keys of the installed lint package are those of its internal entry', async () => {
     const wins = await valueOfOp(loadMessageKeyWins());
     expect(wins).toStrictEqual(new Set(MESSAGE_KEY_WINS));
   });
 
-  it('[MT-12] the generated names of the installed lint package are those of its internal entry', async () => {
+  it('[MT-26] the generated names of the installed lint package are those of its internal entry', async () => {
     const names = await valueOfOp(loadGeneratedNames());
     expect(names).toStrictEqual([...GENERATED_NAMES]);
   });
