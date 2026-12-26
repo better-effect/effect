@@ -1,5 +1,5 @@
 import { settleSync } from '@better-effect/kernel';
-import type { Type, TypeReference } from 'typescript';
+import type { Type, TypeChecker, TypeReference } from 'typescript';
 import { asNode } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { TypedServices } from '../../kit/typed.ts';
@@ -42,4 +42,29 @@ export function printRef(services: TypedServices, ref: SpecRef): ResolvedRef | u
   if (operand === undefined) return { error: ref.error, deps: ref.deps };
   const read = settleSync(() => printedRef(services, operand));
   return read.kind === 'ok' ? read.value : undefined;
+}
+
+const membersOf = (type: Type): readonly Type[] => (type.isUnion() ? type.types : [type]);
+
+function failureTypes(checker: TypeChecker, type: Type): readonly Type[] {
+  const [signature] = type.getCallSignatures();
+  if (signature === undefined) {
+    const error = isTypeReference(type) ? checker.getTypeArguments(type)[1] : undefined;
+    return error === undefined ? [] : membersOf(error);
+  }
+  const result = checker.getAwaitedType(signature.getReturnType());
+  return (result === undefined ? [] : membersOf(result)).flatMap((member) => {
+    const error = member.getProperty('error');
+    return error === undefined ? [] : membersOf(checker.getTypeOfSymbol(error));
+  });
+}
+
+export function raisesOneErrorClass(services: TypedServices, operand: NodeRecord): boolean {
+  const read = settleSync(() => {
+    const type = services.checker.getTypeAtLocation(services.toTsNode(asNode(operand)));
+    const errors = new Set(failureTypes(services.checker, type));
+    const [error] = errors;
+    return errors.size === 1 && error?.getProperty('name') !== undefined;
+  });
+  return read.kind === 'ok' && read.value;
 }

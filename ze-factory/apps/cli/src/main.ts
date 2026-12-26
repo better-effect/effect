@@ -1,5 +1,5 @@
 import { writeSync } from 'node:fs';
-import { availableParallelism, homedir, hostname, loadavg, totalmem } from 'node:os';
+import { availableParallelism, cpus, homedir, hostname, loadavg, totalmem } from 'node:os';
 import path from 'node:path';
 import process, { argv, cwd, env, stderr, stdin, stdout } from 'node:process';
 import { mapError, orElse } from '@better-effect/core';
@@ -19,6 +19,7 @@ import { programFoundOf } from '@better-effect/zf-gates';
 import { gitProgramOf } from '@better-effect/zf-git';
 import {
   attemptLedger,
+  callRecorder,
   endLiveExecGroups,
   execOf,
   FORCE_END_MS,
@@ -28,8 +29,14 @@ import {
   FORCE_AFTER,
   ignoreHangups,
   listenCrashes,
+  ghCallKind,
+  gitCallKind,
+  liveExecGroups,
+  loopProbe,
   fileLanes,
   LANE_STALE_MS,
+  cpuTimesOf,
+  toolingOf,
   loadGate,
   listenSignals,
   watchFile,
@@ -53,6 +60,7 @@ import {
   ghLogin,
   pickBoardSource,
   ghCounter,
+  ghKindOf,
   httpCallOf,
   httpExec,
   trackerPort,
@@ -65,12 +73,13 @@ import { readDefaultBranch } from './default-branch.ts';
 import type { ContributeDeps, ContributeEnd } from './cli.ts';
 import { claimRefsWiring } from './claim-refs-wiring.ts';
 import type { ClaimRefsParts } from './claim-refs-wiring.ts';
-import { runPlan } from './contribute-run.ts';
+import { runPlan, traceSwitch } from './contribute-run.ts';
 import { claimsLive } from './live-claims.ts';
 import { finishLines } from './main-finish.ts';
 import { loadCheck, noteEnd, noteFailure } from './start-failure.ts';
 import type { FailureEvent } from './start-failure.ts';
 import { reportLines } from './report-run.ts';
+import { SPAN_OUT } from './report-spans.ts';
 import { restartOf } from './restart-kit.ts';
 import { supervisorEntry } from './supervisor-entry.ts';
 import { roleOf } from './supervisor.ts';
@@ -139,7 +148,14 @@ function ownEntry(): readonly string[] {
 function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
   return op<{ errors: ContributeExit }>('contribute-entry')(async (ctx) => {
     const base = env;
-    const phase = phaseOne({ factories: HARNESSES, base, buildExec: execOf });
+    const calls = callRecorder(() => DEFAULT_CLOCK.now());
+    const traces = traceSwitch();
+    const phase = phaseOne({
+      factories: HARNESSES,
+      base,
+      buildExec: (given, options) =>
+        calls.wrap(execOf(given, { ...options, traceParent: traces.parent }), gitCallKind),
+    });
     if (phase.kind === 'failure') return ctx.fail(phase.error);
     if (phase.kind !== 'ok') return panic(causeOf(phase));
     const { exec, plugins } = phase.value;
@@ -153,13 +169,18 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
       app: { call: httpCallOf(), home: homedir(), repositories: () => [mainClone, cwd()] },
     });
     const ghExec = login.wrap(exec);
-    const trackerExec = httpExec(ghExec, {
-      call: httpCallOf(),
-      token: login.token,
-      enabled: login.inProcess,
-      rotates: login.rotates,
-    });
-    const userExec = counter.wrapUser(login.asUser(exec));
+    const ghKind = ghCallKind(ghKindOf);
+    const trackerExec = calls.wrap(
+      httpExec(ghExec, {
+        call: httpCallOf(),
+        token: login.token,
+        enabled: login.inProcess,
+        writes: login.writesInProcess,
+        rotates: login.rotates,
+      }),
+      ghKind,
+    );
+    const userExec = counter.wrapUser(calls.wrap(login.asUser(exec), ghKind));
     const home = homeOf(base, homedir());
     const nothing = op('nothing')(async () => Promise.resolve(undefined));
     const mainClone = await ctx.use(
@@ -227,6 +248,7 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
       git,
       sessionHost: DEFAULT_SESSION_HOST,
       core,
+      spans: SPAN_OUT,
       tracker,
       useLogin: login.use,
       checkApp: login.checkApp,
@@ -277,10 +299,19 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
         plain: exec,
         headOf: (folder) => git(end.plan.mainClone, end.plan.repository).head(folder),
         home,
+        traceParent: traces.parent,
       });
       const { config, defaultBranch, repository: planned } = end.plan;
+      const tooling = toolingOf({
+        config: config.toolStarts,
+        exec,
+        jobs,
+        base,
+        denied: phase.value.denied,
+      });
       const claimRefs = claimRefsWiring({
         claims: config.claims,
+        github: config.github,
         repository: planned,
         git: git(end.plan.mainClone, planned, gitExtrasOf(config, defaultBranch)),
         log,
@@ -295,76 +326,89 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
       try {
         const ended = await ctx.use(
           mapError(
-            runPlan(end, {
-              clock: DEFAULT_CLOCK,
-              exec,
-              files: loopFiles,
-              signals,
-              watchFile,
-              log,
-              host: {
-                pid: process.pid,
-                hostName: hostname(),
-                userHome: homedir(),
-                load: coreLoad,
-                cores: availableParallelism(),
-                freeMemory,
-              },
-              env: base,
-              harnesses: end.harnesses,
-              reload: end.reload,
-              steps: stepsOf,
-              tools: { otel, worker: workerEntry((specifier) => import.meta.resolve(specifier)) },
-              jobs,
-              attempts: attemptLedger,
-              lanes: (width, group) =>
-                fileLanes({
-                  folder: path.join(homedir(), HEAVY_LANES_FOLDER),
-                  width,
-                  group,
+            runPlan(
+              end,
+              {
+                clock: DEFAULT_CLOCK,
+                exec: tooling.exec,
+                files: loopFiles,
+                signals,
+                watchFile,
+                log,
+                host: {
                   pid: process.pid,
-                  isAlive,
-                  startOf: startOfPid,
-                  clock: DEFAULT_CLOCK,
-                  staleMs: LANE_STALE_MS,
-                  busy: machineBusy,
-                }),
-              telemetry: (scope) =>
-                telemetryReader({ ...scope, exec, entry: otel, clock: () => DEFAULT_CLOCK.now() }),
-              core,
-              tracker: withLogin(
-                trackerOver(() => claimRefs.tracker),
-                end.plan.login,
-              ),
-              git,
-              board: withLogin(
-                (repository, trustedLogins, reader?: BoardInput['tracker']) =>
-                  pickBoardSource(
-                    boardInputOf(
-                      base,
-                      repository,
-                      trustedLogins,
-                      login,
-                      end.plan.config.tracker,
-                      reader,
+                  hostName: hostname(),
+                  userHome: homedir(),
+                  load: coreLoad,
+                  cores: availableParallelism(),
+                  freeMemory,
+                  cpuTimes: () => cpuTimesOf(cpus()),
+                },
+                env: base,
+                harnesses: end.harnesses,
+                reload: end.reload,
+                steps: stepsOf,
+                tools: { otel, worker: workerEntry((specifier) => import.meta.resolve(specifier)) },
+                jobs: tooling.jobs,
+                attempts: attemptLedger,
+                lanes: (width, group) =>
+                  fileLanes({
+                    folder: path.join(homedir(), HEAVY_LANES_FOLDER),
+                    width,
+                    group,
+                    pid: process.pid,
+                    isAlive,
+                    startOf: startOfPid,
+                    clock: DEFAULT_CLOCK,
+                    staleMs: LANE_STALE_MS,
+                    busy: machineBusy,
+                  }),
+                telemetry: (scope) =>
+                  telemetryReader({
+                    ...scope,
+                    exec,
+                    entry: otel,
+                    clock: () => DEFAULT_CLOCK.now(),
+                  }),
+                core,
+                tracker: withLogin(
+                  trackerOver(() => claimRefs.tracker),
+                  end.plan.login,
+                ),
+                git,
+                board: withLogin(
+                  (repository, trustedLogins, reader?: BoardInput['tracker']) =>
+                    pickBoardSource(
+                      boardInputOf(
+                        base,
+                        repository,
+                        trustedLogins,
+                        login,
+                        end.plan.config.tracker,
+                        reader,
+                      ),
+                      claimRefs.board,
                     ),
-                    claimRefs.board,
-                  ),
-                end.plan.login,
-              ),
-              token: login.token,
-              programFound: programFoundOf(base['PATH'], (file) => loopFiles.exists(file)),
-              ghCalls: counter.calls,
-              ghTally: counter.tally,
-              dailyChecks: dailyChecksFor({
-                plan: end.plan,
-                plugins: end.harnesses,
-                prices,
-                now: () => DEFAULT_CLOCK.now(),
-                exec,
-                tracker,
-              }),
-            }),
+                  end.plan.login,
+                ),
+                token: login.token,
+                programFound: programFoundOf(base['PATH'], (file) => loopFiles.exists(file)),
+                ghCalls: counter.calls,
+                ghTally: counter.tally,
+                dailyChecks: dailyChecksFor({
+                  plan: end.plan,
+                  plugins: end.harnesses,
+                  prices,
+                  now: () => DEFAULT_CLOCK.now(),
+                  exec,
+                  tracker,
+                }),
+                probe: loopProbe(),
+                calls,
+                children: liveExecGroups,
+              },
+              { traces },
+            ),
             toExit,
           ),
         );
@@ -412,6 +456,7 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
         if (ended.exit === EXIT.resume) endCommands();
         return ended.exit === 0 ? 0 : ctx.fail(new ContributeExit({ code: ended.exit, line: '' }));
       } finally {
+        tooling.close();
         await ctx.use(jobs.close());
         signals.close();
       }
