@@ -69,7 +69,7 @@ function whatsOf(result: GateResult): readonly string[] {
   return result.kind === 'follow-up' ? result.findings.map((found) => found.what) : [];
 }
 
-describe('the parts of a lint gate beside each other: unit tests generated from this BDD description: Given the key lintParts, When a gate that lints and checks types runs, Then the repository part and the affected part of lint-types are open at the same time (GLP-01), the repository part runs no task before its own and waits in the queue under its own name with the time limit of the gate (GLP-02), the findings of both parts come back in one follow-up in the old order, whichever ends first (GLP-03), no key, a change of the website and an unread diff keep the old row and the old commands (GLP-04, GLP-05), a pattern that cannot be read keeps the row (GLP-06), red-lint-types and red-repository share the tree in lanes while vocabulary never does (GLP-07), and never for a change of the website (GLP-08), type errors and lint errors both show when there are more than eight (GLP-09), a stop ends the gate as a stop (GLP-10), the values of the works keep their order and a defect is not lost (GLP-11), a tool fault of one part is no pass when the other part passes, and a finding of the other part wins over it (GLP-12), and a part over the time limit leaves a note and keeps no pass (GLP-13)', () => {
+describe('the parts of a lint gate beside each other: unit tests generated from this BDD description: Given the key lintParts, When a gate that lints and checks types runs, Then the repository part and the affected part of lint-types are open at the same time (GLP-01), the repository part runs no task before its own and waits in the queue under its own name with the time limit of the gate (GLP-02), the findings of both parts come back in one follow-up in the old order, whichever ends first (GLP-03), no key, a change of the website and an unread diff keep the old row and the old commands (GLP-04, GLP-05), a pattern that cannot be read keeps the row (GLP-06), red-lint-types and red-repository share the tree in lanes while vocabulary never does (GLP-07), and never for a change of the website (GLP-08), type errors and lint errors both show when there are more than eight (GLP-09), a stop ends the gate as a stop (GLP-10), the values of the works keep their order and a defect is not lost (GLP-11), a tool fault of one part is no pass when the other part passes, and a finding of the other part wins over it (GLP-12), and a part over the time limit leaves a note and keeps no pass (GLP-13), and an error of red-lint-types comes back with its file, line and message (GLP-14)', () => {
   it('[GLP-01] both parts are open at the same time, also when a round has lanes (valid)', async () => {
     const both = ['format-check,changed-lint', 'lint,typecheck'];
     const plain = await gated({});
@@ -227,5 +227,24 @@ describe('the parts of a lint gate beside each other: unit tests generated from 
     const found = failing(AFFECTED, 'a:typecheck', ['a.ts(1,1): error TS2322: no']);
     const both = await gated({ rules: [late, found] });
     expect(whatsOf(both.result)).toStrictEqual(['a.ts:1:1: TS2322: no']);
+  });
+
+  it('[GLP-14] an error of red-lint-types comes back with its file, line and message, and a task with no such line with its name (invalid)', async () => {
+    const input = {
+      state: 'red',
+      localGates: ['clean-tree', 'has-commits', 'red-lint-types'],
+    } as const;
+    const line = 'packages/a/src/a.ts(3,5): error TS2322: Type string is not assignable';
+    const typed = await gated({
+      input,
+      rules: [failing(AFFECTED.slice(0, 4), 'a:typecheck', [line])],
+    });
+    expect(typed.result).toMatchObject({ kind: 'follow-up', gate: 'red-lint-types' });
+    expect(whatsOf(typed.result).join(' ')).toContain('packages/a/src/a.ts:3:5: TS2322');
+    const build = await gated({
+      input,
+      rules: [failing(AFFECTED.slice(0, 4), 'a:build', ['no entry file'])],
+    });
+    expect(whatsOf(build.result).join(' ')).toContain('failed task a:build');
   });
 });

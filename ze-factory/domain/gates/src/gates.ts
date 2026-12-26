@@ -13,6 +13,7 @@ import {
   runnerFaultCause,
 } from './gate-fault.ts';
 import { apiReport, redRepository } from './gate-ci.ts';
+import { repositoryGate } from './gate-repository.ts';
 import { closedFolders } from './gate-closed-folders.ts';
 import { frozenPaths } from './gate-frozen.ts';
 import { lintTypes, plain, redLintTypes } from './gate-plain.ts';
@@ -174,6 +175,9 @@ const STEPS: Readonly<Record<RunGateName, (g: Gate, head: string) => Op<Step>>> 
   'clean-room': (g) => cleanRoom(g),
   'api-report': (g) => apiReport(g),
   'red-repository': (g) => redRepository(g),
+  'red-coverage': (g) => repositoryGate(g, 'red-coverage'),
+  'green-repository': (g) => repositoryGate(g, 'green-repository'),
+  'repo-checks': (g) => repositoryGate(g, 'repo-checks'),
   'red-scope': (g, head) => redScope(g, head),
   vocabulary: (g) => plain(g, 'vocabulary', VOCABULARY_COMMAND),
 });

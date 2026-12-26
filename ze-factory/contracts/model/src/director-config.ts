@@ -198,6 +198,10 @@ export interface RunnerTuning {
   readonly measureMinutes: number;
   readonly base: BaseFollowConfig;
 }
+export interface RedCaseJudgeConfig {
+  readonly sharedIds: readonly string[];
+}
+
 export const DEFAULT_GATE_TIMES: GateTimes = Object.freeze({ limitMinutes: 120, hangMinutes: 5 });
 export const DEFAULT_TUNING: RunnerTuning = Object.freeze({
   breakers: Object.freeze({
@@ -352,6 +356,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly gateReuse?: GateReuseConfig;
   readonly gateJudge?: GateJudgeConfig;
   readonly codeReview?: CodeReviewConfig;
+  readonly redCaseJudge?: RedCaseJudgeConfig;
   readonly gateLanes?: GateLanesConfig;
   readonly earlyGates?: EarlyGatesConfig;
   readonly lintParts?: LintPartsConfig;

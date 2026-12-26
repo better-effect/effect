@@ -27,7 +27,7 @@ function mergeGit(patch: NonNullable<Setup['git']>): NonNullable<Setup['git']> {
   };
 }
 
-describe('the frozen-paths gate: unit tests generated from this BDD description: Given a GREEN head, the frozen RED commit and a merge of main in between, When the gate looks for a change of a frozen path, Then only the changes of the own commits of GREEN count (GFP-01), a clean merge of main that changed a frozen file which RED also changed is no violation (GFP-02), a merge that was resolved by hand outside its conflicts counts (GFP-06, GFP-07), the patterns come from the config and a feature file is frozen (GFP-04, GFP-09), no frozen sha means no git read (GFP-03), and a bad pattern or a failed git read is a fault of the runner (GFP-05, GFP-08), the parents of a merge come from the parents member and a merge of three parents is a fault (GFP-10, GFP-11)', () => {
+describe('the frozen-paths gate: unit tests generated from this BDD description: Given a GREEN head, the frozen RED commit and a merge of main in between, When the gate looks for a change of a frozen path, Then only the changes of the own commits of GREEN count (GFP-01), a clean merge of main that changed a frozen file which RED also changed is no violation (GFP-02), a merge that was resolved by hand outside its conflicts counts (GFP-06, GFP-07), the patterns come from the config and a feature file is frozen (GFP-04, GFP-09), no frozen sha means no git read (GFP-03), and a bad pattern or a failed git read is a fault of the runner (GFP-05, GFP-08), the parents of a merge come from the parents member and a merge of three parents is a fault (GFP-10, GFP-11), and a frozen file whose text is the one of the frozen commit with main merged into it is no violation, but the text of main alone is one (GFP-13)', () => {
   it('[GFP-01] a GREEN own commit that changes a spec is a follow-up that names the spec and keeps the lines of main (invalid)', async () => {
     const { result } = await gate(
       frozenRun({
@@ -235,5 +235,33 @@ describe('the frozen-paths gate: unit tests generated from this BDD description:
     );
     expect(whyOf(hand.result)).toContain(`${SPEC} (2222222)`);
     expect(whyOf(hand.result)).toContain('A commit that another person made is not yours to undo');
+  });
+
+  it('[GFP-13] an edit that a later commit undid passes, and a frozen file that is set back to the text of main, or that git cannot compare, still fails (valid, invalid, exceptional)', async () => {
+    const edited = {
+      commitLists: { [OWN]: [OWN_COMMIT], [ALL]: [OWN_COMMIT] },
+      changedBy: { [`${OWN_COMMIT}^..${OWN_COMMIT}`]: [SPEC] },
+    };
+    const files = { [`${FAKE_SHA}:${SPEC}`]: 'red and main', [`origin/main:${SPEC}`]: 'main' };
+    const right = { ...files, [`${MERGED_TREE}:${SPEC}`]: 'red and main' };
+    const clean = {
+      mergeChecks: { [`${FROZEN}|origin/main`]: { kind: 'clean', tree: MERGED_TREE } },
+    } as const;
+    const undone = await gate(frozenRun({ ...edited, ...clean, files: right }));
+    expect(undone.result.kind).toBe('pass');
+    const dropped = await gate(
+      frozenRun({ ...edited, ...clean, files: { ...right, [`${FAKE_SHA}:${SPEC}`]: 'main' } }),
+    );
+    expect(whyOf(dropped.result)).toContain(`${SPEC} (1111111)`);
+    const unsure = await gate(
+      frozenRun({
+        ...edited,
+        files: right,
+        mergeChecks: {
+          [`${FROZEN}|origin/main`]: { kind: 'conflict', tree: MERGED_TREE, files: [SPEC] },
+        },
+      }),
+    );
+    expect(whyOf(unsure.result)).toContain(`${SPEC} (1111111)`);
   });
 });

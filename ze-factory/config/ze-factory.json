@@ -157,7 +157,8 @@
       "vocabulary",
       "red-proof",
       "red-lint-types",
-      "red-repository"
+      "red-repository",
+      "red-coverage"
     ],
     "green": [
       "clean-tree",
@@ -169,14 +170,15 @@
       "clean-room",
       "vocabulary",
       "lint-types",
-      "api-report"
+      "api-report",
+      "green-repository"
     ]
   },
   "gateLanes": [
     ["clean-room"],
     ["red-lint-types", "lint-types"],
     ["red-proof"],
-    ["red-repository", "vocabulary", "api-report"]
+    ["red-repository", "vocabulary", "api-report", "red-coverage", "green-repository"]
   ],
   "lintParts": { "beside": true, "alone": ["^apps/"] },
   "earlyGates": { "enabled": false },
@@ -314,6 +316,7 @@
   },
   "gateJudge": { "exact": true },
   "codeReview": { "redChecks": "runner" },
+  "redCaseJudge": { "sharedIds": ["^packages/lint/test/(?:rules|kit)/"] },
   "healMainClone": false,
   "sandboxWorkOrders": false,
   "permissionPrompts": { "graceSeconds": 0 },

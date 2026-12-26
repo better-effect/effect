@@ -99,6 +99,7 @@ export type {
   HeavyQueueConfig,
   ShortByCoresConfig,
   PermissionPromptsConfig,
+  RedCaseJudgeConfig,
   RetentionConfig,
   RunnerTuning,
   SessionTimes,

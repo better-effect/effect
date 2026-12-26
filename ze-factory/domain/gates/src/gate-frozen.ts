@@ -180,6 +180,27 @@ export function frozenChangesOf(
   });
 }
 
+function stillChanged(
+  g: FrozenRead,
+  range: FrozenRange,
+  touched: readonly string[],
+): Op<readonly string[]> {
+  return op('gate-frozen-still-changed')(async (ctx) => {
+    if (touched.length === 0) return touched;
+    const { git } = g;
+    const right = await ctx.use(attempt(git.mergeCheck(range.frozenSha, 'origin/main')));
+    if (right.kind === 'failed' || right.value.kind === 'conflict') return touched;
+    const kept: string[] = [];
+    for (const file of touched) {
+      const now = await ctx.use(attempt(git.showFile(range.head, file)));
+      const wanted = await ctx.use(attempt(git.showFile(right.value.tree, file)));
+      const text = now.kind === 'ok' ? now.value : undefined;
+      if (text === undefined || wanted.kind !== 'ok' || wanted.value !== text) kept.push(file);
+    }
+    return kept;
+  });
+}
+
 export function frozenPaths(g: FrozenSite): Op<Step> {
   return op('gate-frozen-paths')(async (ctx) => {
     const { frozenSha } = g.i;
@@ -190,9 +211,10 @@ export function frozenPaths(g: FrozenSite): Op<Step> {
     const head = await ctx.use(attempt(g.d.git.head(g.i.worktree)));
     if (head.kind === 'failed') return toolFault('frozen-paths', head.error.message);
     const read = { git: g.d.git, mainClone: g.i.mainClone, patterns: g.i.commands.frozenPaths };
-    const found = await ctx.use(frozenChangesOf(read, { frozenSha, head: head.value }));
+    const range = { frozenSha, head: head.value };
+    const found = await ctx.use(frozenChangesOf(read, range));
     if (found.kind === 'fault') return toolFault('frozen-paths', found.why);
-    const { touched } = found;
+    const touched = await ctx.use(stillChanged(read, range, found.touched));
     if (touched.length === 0) return { kind: 'ok' };
     const named = touched.map((file) => `${file} (${(found.by[file] ?? []).join(', ')})`);
     return followUp(

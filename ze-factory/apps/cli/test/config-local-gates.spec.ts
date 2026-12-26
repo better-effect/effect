@@ -34,6 +34,7 @@ describe('the localGates key of the config: unit tests generated from this BDD d
       'vocabulary',
       'lint-types',
       'api-report',
+      'green-repository',
     ]);
     expect(gates?.red).toStrictEqual([
       'clean-tree',
@@ -47,6 +48,7 @@ describe('the localGates key of the config: unit tests generated from this BDD d
       'red-proof',
       'red-lint-types',
       'red-repository',
+      'red-coverage',
     ]);
   });
 
