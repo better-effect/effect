@@ -6,7 +6,7 @@ export const FINAL_NEWLINE = 'final newline';
 const ARROW = '->';
 const IDENTIFIER: RegExp = Object.freeze(/^[A-Za-z_$][\w$]*$/u);
 const NO_TOKEN = '';
-const REGEX_PREFIX_WORDS = new Set([
+const REGEX_PREFIX_WORDS: ReadonlySet<string> = new Set([
   'await',
   'case',
   'delete',
