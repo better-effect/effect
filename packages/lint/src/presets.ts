@@ -262,7 +262,11 @@ function oxlintRules(name: PresetName): PresetRules {
   const typed = new Set(
     CATALOGUE.filter((row) => row.needs === 'types').map((row) => `${PLUGIN_PREFIX}/${row.id}`),
   );
-  return Object.fromEntries(Object.entries(presets[name]).filter(([id]) => !typed.has(id)));
+  return Object.fromEntries(
+    Object.entries(presets[name])
+      .filter(([id]) => !typed.has(id))
+      .toSorted(([left], [right]) => (left < right ? -1 : 1)),
+  );
 }
 
 function oxlintTypescriptRules(name: PresetName): Readonly<Record<string, RuleEntry>> {
