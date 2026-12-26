@@ -29,8 +29,8 @@ interface Mover {
 }
 
 const MOVER_OF: Readonly<Record<string, Mover>> = Object.freeze({
-  adjust: { method: 'advance', messageId: 'autoClockMover' },
-  setTime: { method: 'set', messageId: 'autoClockSet' },
+  adjust: Object.freeze({ method: 'advance', messageId: 'autoClockMover' }),
+  setTime: Object.freeze({ method: 'set', messageId: 'autoClockSet' }),
 });
 
 function isEffectRunner(node: NodeRecord, context: ClockContext): boolean {

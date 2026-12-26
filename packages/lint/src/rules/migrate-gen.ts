@@ -54,10 +54,10 @@ interface TypeRename {
 }
 
 const TYPE_NAMES: Readonly<Record<string, TypeRename>> = Object.freeze({
-  Effect: { name: 'Op', messageId: 'autoEffectType' },
-  Success: { name: 'ValueOf', messageId: 'autoValueType' },
-  Error: { name: 'ErrorOf', messageId: 'autoErrorType' },
-  Services: { name: 'Deps', messageId: 'autoDepsType' },
+  Effect: Object.freeze({ name: 'Op', messageId: 'autoEffectType' }),
+  Success: Object.freeze({ name: 'ValueOf', messageId: 'autoValueType' }),
+  Error: Object.freeze({ name: 'ErrorOf', messageId: 'autoErrorType' }),
+  Services: Object.freeze({ name: 'Deps', messageId: 'autoDepsType' }),
 });
 
 function needsParens(call: NodeRecord): boolean {
