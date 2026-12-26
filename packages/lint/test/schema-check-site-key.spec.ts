@@ -3,11 +3,18 @@ import { CATALOGUE } from '../src/catalogue.ts';
 import { MAPPING } from '../src/mapping.ts';
 import { MESSAGE_KEYS, MESSAGE_KEY_WINS } from '../src/mapping/site-keys.ts';
 
-const THROWING = ['autoFilterThrows', 'autoFilterCheckThrows', 'fallbackFilterThrows'] as const;
+const THROWING = [
+  'autoFilterThrows',
+  'autoFilterCheckThrows',
+  'fallbackFilterThrows',
+  'fallbackFilterAsyncOrGenerator',
+] as const;
 const THROWING_IDS = THROWING.map((messageId) => `migrate-schema/${messageId}` as const);
 const CHECK_KEY = 'Checks.canThrow';
 
 const rowOf = (key: string) => MAPPING.find((entry) => entry.key === key);
+const messageOf = (messageId: string) =>
+  CATALOGUE.find((row) => row.id === 'migrate-schema')?.messages[messageId];
 
 function resolvedKey(text: string, id: `migrate-schema/${string}`): string | undefined {
   const named = MESSAGE_KEYS[id];
@@ -18,8 +25,9 @@ function resolvedKey(text: string, id: `migrate-schema/${string}`): string | und
 }
 
 describe('site keys of a schema check that can throw', () => {
-  it('[CT-16] the three throwing messages are keyed to an automatic row that carries SP-35', () => {
+  it('[CT-16] the four throwing messages are keyed to an automatic row that carries SP-35', () => {
     expect(THROWING_IDS.map((id) => MESSAGE_KEYS[id])).toStrictEqual([
+      CHECK_KEY,
       CHECK_KEY,
       CHECK_KEY,
       CHECK_KEY,
@@ -52,5 +60,25 @@ describe('site keys of a schema check that can throw', () => {
     });
     expect(texts.filter((text) => !text.includes('defect'))).toStrictEqual([]);
     expect(texts.filter((text) => /\bcatch/i.test(text))).toStrictEqual([]);
+  });
+
+  it('[FG-13] the message of an async or generator filter names the function and the rewrite', () => {
+    expect(messageOf('fallbackFilterAsyncOrGenerator')).toStrictEqual({
+      what: 'This filter is an async or generator function: it returns a promise or an iterator, never `true` or a message',
+      fix: "Write a synchronous test, as in `z.refine<T>(test, { error: 'message' })`, and move async work out of the schema into the op that calls `decode(schema)(input)`; an exception the test throws still propagates as a defect; see `#rule-migrate-schema`",
+    });
+  });
+
+  it('[FG-14] [regression] the messages of a synchronous filter keep their texts', () => {
+    expect([messageOf('fallbackFilter'), messageOf('fallbackFilterThrows')]).toStrictEqual([
+      {
+        what: 'This filter builds its message at run time',
+        fix: 'Write a `z.check` that pushes the issue by hand; see `#rule-migrate-schema`',
+      },
+      {
+        what: 'This filter builds its message at run time and can throw; a throw now ends the decode as a defect, not an issue',
+        fix: 'Write a `z.check` that pushes an issue for each value the function rejects; an exception it throws still propagates as a defect; see `#rule-migrate-schema`',
+      },
+    ]);
   });
 });

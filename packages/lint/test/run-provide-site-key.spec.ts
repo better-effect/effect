@@ -10,6 +10,7 @@ const THROWING_CHECK_MESSAGES = [
   'migrate-schema/autoFilterThrows',
   'migrate-schema/autoFilterCheckThrows',
   'migrate-schema/fallbackFilterThrows',
+  'migrate-schema/fallbackFilterAsyncOrGenerator',
 ] as const;
 
 describe('run provide site keys (T-1415)', () => {
@@ -43,7 +44,7 @@ describe('run provide site keys (T-1415)', () => {
     ]);
   });
 
-  it('[run-provide-site-key] MESSAGE_KEY_WINS holds the two provide messages and the three throwing-check messages', () => {
+  it('[run-provide-site-key] MESSAGE_KEY_WINS holds the two provide messages and the four throwing-check messages', () => {
     expect([...MESSAGE_KEY_WINS].toSorted()).toStrictEqual(
       [...PROVIDE_MESSAGES, ...THROWING_CHECK_MESSAGES].toSorted(),
     );
