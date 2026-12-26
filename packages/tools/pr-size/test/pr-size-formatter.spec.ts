@@ -1,11 +1,12 @@
 import { renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { main, reconcile } from '../pr-size.ts';
+import { main, reconcile } from '../src/pr-size.ts';
 import { fixtureGit } from '@better-effect/tools-test-support/isolated-git';
 import type { GitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 import {
   BODY_LINES,
+  GUIDE,
   INDENT_FILES,
   PLAIN,
   QUEUE_PR,
@@ -168,8 +169,9 @@ describe('[pr-size] formatter-only commits', () => {
   it('[PS-17] a formatter that cannot run exits 2', () => {
     const { repo } = wrappedThenFormatted();
     const missing = path.join(repo.cwd, 'no-formatter');
+    const env = { ...repo.env, PR_SIZE_BASE: 'main' };
 
-    expect(main({ ...repo.env, PR_SIZE_BASE: 'main' }, repo.cwd, missing)).toBe(2);
+    expect(main({ env, cwd: repo.cwd, guide: GUIDE, formatter: missing })).toBe(2);
   });
 
   it('[PS-18] a credit never reaches lines written later in another file', () => {

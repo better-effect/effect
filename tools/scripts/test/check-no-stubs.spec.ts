@@ -8,7 +8,8 @@ import { cleanRoots, makeTree } from '@better-effect/tools-test-support/no-stubs
 const CHECK = fileURLToPath(new URL('../check-no-stubs.ts', import.meta.url));
 const HEADLINE =
   'notImplemented() stubs remain (owner decisions Q42, Q43, Q97); GREEN replaces each before its handoff:';
-const PASS_LINE = 'no notImplemented() stub in packages/*/src or tools/scripts/*.ts';
+const PASS_LINE =
+  'no notImplemented() stub in packages/*/src, packages/tools/*/src or tools/scripts/*.ts';
 const USAGE = 'usage: [STUBS=warn|error] node tools/scripts/check-no-stubs.ts';
 const BAD_MODE = 'STUBS must be unset, "warn" or "error"; got "eror"';
 const STUB = 'export function later(): string {\n  throw notImplemented();\n}\n';
@@ -56,7 +57,7 @@ describe('tools/check-no-stubs scan', () => {
     });
   });
 
-  it('[SC-03] [regression] a tree without a stub or without packages passes with STUBS unset and in error mode', () => {
+  it('[SC-03] a tree without a stub or without packages passes with STUBS unset and in error mode', () => {
     const clean = makeTree({ 'packages/demo/src/a.ts': 'export const one = 1;\n' });
     const bare = makeTree({ 'README.md': 'nothing here\n' });
     const runs = [clean, bare].flatMap((root) => [runCheck(root), runCheck(root, 'error')]);
@@ -207,6 +208,23 @@ describe('tools/check-no-stubs scan', () => {
         'packages/lint/src/a.ts:3',
         'tools/scripts/a.ts:1',
         'tools/scripts/a.ts:3',
+      ]),
+    });
+  });
+
+  it('[SC-26] a stub in a tool package is listed, and its test folder and a nested src folder are not', () => {
+    const root = makeTree({
+      'packages/tools/x/src/a.ts': STUB,
+      'packages/tools/x/src/airlocks/b.ts': STUB,
+      'packages/tools/x/test/c.spec.ts': STUB,
+      'packages/tools/x/deep/src/d.ts': STUB,
+    });
+    expect(runCheck(root, 'error')).toEqual({
+      status: 1,
+      stdout: '',
+      stderr: report('error', [
+        'packages/tools/x/src/a.ts:2',
+        'packages/tools/x/src/airlocks/b.ts:2',
       ]),
     });
   });
