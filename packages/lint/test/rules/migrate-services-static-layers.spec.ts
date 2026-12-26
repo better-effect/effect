@@ -57,6 +57,16 @@ const valid: ValidCase[] = [
     ),
   },
   {
+    name: '[migrate-services] [T-1310] a parameter that hides a listed class keeps its member read',
+    options: [{ staticLayerImports: ['Delivery.alb:Delivery'] }],
+    code: withHeader(
+      lines(
+        "import { Delivery } from './delivery.ts';",
+        'export const read = (Delivery: Local) => Delivery.alb;',
+      ),
+    ),
+  },
+  {
     name: '[migrate-services] [T-1310] malformed hint entries are ignored',
     options: [
       {

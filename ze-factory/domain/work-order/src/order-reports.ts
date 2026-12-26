@@ -5,6 +5,7 @@ import { frozenOf } from '@better-effect/zf-process-rules';
 import type { Marker } from '@better-effect/zf-process-rules';
 import { FROZEN_DIFF_STATES, frozenDiffInput } from './frozen-diff.ts';
 import { gateLogInputs } from './gate-log-inputs.ts';
+import { redCommitInput } from './red-commit.ts';
 import { writeInputs } from './inputs.ts';
 import type { InputFile } from './inputs.ts';
 import type { Measured } from './plan-measures.ts';
@@ -51,13 +52,13 @@ export function reportedInputs(
   facts: ReportFacts,
 ): Op<Measured, StateError> {
   return op<{ errors: StateError }>('reported-inputs')(async (ctx) => {
+    const copies = await ctx.use(
+      gateLogInputs(
+        { files: context.files, runDir: target.runDir, runId: target.runId },
+        facts.markers,
+      ),
+    );
     if (GATE_LOG_STATES.includes(target.state)) {
-      const copies = await ctx.use(
-        gateLogInputs(
-          { files: context.files, runDir: target.runDir, runId: target.runId },
-          facts.markers,
-        ),
-      );
       const frozen = await ctx.use(frozenFiles(context, target, facts.markers));
       const refs = await ctx.use(writeInputs(context.files, target.runDir, [...copies, ...frozen]));
       return { kind: 'measured', refs };
@@ -69,7 +70,9 @@ export function reportedInputs(
       specReports(context, target, { tree: facts.tree, changedText, markers: facts.markers }),
     );
     if (reports.kind === 'stopped') return { kind: 'stopped' };
-    const refs = await ctx.use(writeInputs(context.files, target.runDir, reports.files));
+    const commit = await ctx.use(redCommitInput(context, facts.markers));
+    const list = [...reports.files, ...copies, commit];
+    const refs = await ctx.use(writeInputs(context.files, target.runDir, list));
     return { kind: 'measured', refs: [...upfront.refs, ...refs] };
   });
 }

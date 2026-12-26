@@ -141,7 +141,7 @@ describe('no-raw-throw with the other throw rules', () => {
       TYPESCRIPT,
     );
 
-    expect(messages.map((message) => message.ruleId)).toEqual(['h/no-throw-in-op']);
+    expect(messages.map((message) => message.ruleId)).toStrictEqual(['h/no-throw-in-op']);
   });
 
   it('[NRT-12] a throw outside an op gets one message, from no-raw-throw', () => {
@@ -156,7 +156,7 @@ describe('no-raw-throw with the other throw rules', () => {
       TYPESCRIPT,
     );
 
-    expect(messages.map((message) => message.ruleId)).toEqual(['h/no-raw-throw']);
+    expect(messages.map((message) => message.ruleId)).toStrictEqual(['h/no-raw-throw']);
   });
 
   it('[NRT-13] [regression] a throw in a core.op body gets one message, from no-throw-in-op', () => {

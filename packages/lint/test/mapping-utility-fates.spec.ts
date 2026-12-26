@@ -70,14 +70,14 @@ describe('utility module fates', () => {
   for (const [module, tokens] of NEW_DEFAULTS) {
     it(title('UF-01', module), () => {
       expect(fateOf(module)).toBeDefined();
-      expect(missingTokens(module, tokens)).toEqual([]);
+      expect(missingTokens(module, tokens)).toStrictEqual([]);
     });
   }
 
   for (const [module, tokens] of KEPT_DEFAULTS) {
     it(title('UF-02', module), () => {
       expect(fateOf(module)).toBeDefined();
-      expect(missingTokens(module, tokens)).toEqual([]);
+      expect(missingTokens(module, tokens)).toStrictEqual([]);
     });
   }
 
