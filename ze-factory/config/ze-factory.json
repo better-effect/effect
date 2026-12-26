@@ -191,7 +191,7 @@
     "nxFile": "nx.json"
   },
   "gateExecutor": {
-    "kind": "overflow",
+    "kind": "local",
     "maxLocalWaitSeconds": 300,
     "alwaysCi": ["clean-room"],
     "ciGates": [
