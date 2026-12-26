@@ -166,14 +166,14 @@ export function satisfiesRange(version: string, range: string): boolean {
   return false;
 }
 
-function enginesNode(packageJson: Readonly<Record<string, unknown>>): string | undefined {
-  return propertyOf(packageJson['engines'], 'node', isString);
+function enginesNode(manifest: Readonly<Record<string, unknown>>): string | undefined {
+  return propertyOf(manifest['engines'], 'node', isString);
 }
 
 const gitState = (project: ProjectInfo, ports: Ports) =>
-  op('gitState')(async (): Promise<{ readonly clean: boolean; readonly gitSha: string }> => {
-    const tree = await attempt(async () => await ports.git.isClean(project.cwd));
-    const head = await attempt(async () => await ports.git.headSha(project.cwd));
+  op('gitState')(async (ctx): Promise<{ readonly clean: boolean; readonly gitSha: string }> => {
+    const tree = await attempt(async () => ports.git.isClean(project.cwd, { signal: ctx.signal }));
+    const head = await attempt(async () => ports.git.headSha(project.cwd, { signal: ctx.signal }));
     return {
       clean: tree.kind === 'ok' && tree.value,
       gitSha: head.kind === 'ok' ? head.value : '',
