@@ -149,6 +149,33 @@ describe('website scripts', () => {
     expect(view.rows.map(({ item }) => item.hidden)).toEqual([true, true]);
   });
 
+  it('[SS-12] an answer with fewer hits hides the rows of the answer before it that it does not use', async () => {
+    const showAnswer = await exportOf(SEARCH_FILE, 'showAnswer');
+    const view = {
+      message: { textContent: NO_MATCH },
+      rows: [rowOf(false, 'Old'), rowOf(false, 'Older')],
+    };
+    showAnswer(view, { hits: [hitOf('New')], message: '' });
+    expect(view.message.textContent).toBe('');
+    expect(view.rows.map(({ item }) => item.hidden)).toEqual([false, true]);
+    expect(view.rows[0]?.link).toEqual({ textContent: 'New', href: '/New/' });
+  });
+
+  it('[SS-13] an older query that fails after a newer one is dropped (exceptional)', async () => {
+    const held = Promise.withResolvers<unknown>();
+    const search = await searchWith(async () =>
+      Promise.resolve({
+        search: async (query: string) =>
+          query === 'old' ? held.promise : Promise.resolve(foundPages(['New'])),
+      }),
+    );
+    const older = search('old');
+    const newer = await search('new');
+    held.reject(new Error(FAILURE));
+    expect(newer).toEqual({ hits: [hitOf('New')], message: '' });
+    expect(await older).toBeUndefined();
+  });
+
   it('[SS-07] a click on the nav toggle shows the side nav and a second click hides it', async () => {
     const connectNavToggle = await exportOf(TOGGLE_FILE, 'connectNavToggle');
     const button = new Map([['aria-expanded', 'false']]);
