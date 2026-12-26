@@ -64,6 +64,11 @@ export const LOGGING_TO_SERVICES_CASES: readonly SiteCase[] = [
     code: "import { Option } from 'effect';\ndeclare const a: unknown;\nexport const r = Option.getOrNull(a);",
   },
   {
+    rule: 'migrate-option',
+    messageId: 'autoGetOrThrow',
+    code: "import { Option } from 'effect';\ndeclare const a: unknown;\nconst r = Option.getOrThrow(a);",
+  },
+  {
     rule: 'migrate-pipe',
     messageId: 'autoPipe',
     code: "import * as Effect from 'effect/Effect';\nx.pipe(Effect.map(f));",

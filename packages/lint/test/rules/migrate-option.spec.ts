@@ -1118,12 +1118,344 @@ const bridgeDeferredCases: InvalidCase[] = [
   ),
 ];
 
+const GUARD_A = "if (a === undefined) throw new Error('a is missing');";
+const GUARD_N = "if (n === undefined) throw new Error('n is missing');";
+const GUARD_U = "if (u.kind !== 'some') throw new Error('u is missing');";
+const THROW_M = "() => new Error('m')";
+const ON_NONE = 'declare function onNone(): Error;';
+const LOCAL_ERROR = 'class Error {}';
+const DECLARED_V = 'const v = Option.getOrThrow(a);';
+
+const throwCase = (
+  name: string,
+  declaration: Declaration,
+  body: string,
+  result: string,
+): InvalidCase => siteCase(name, declaration, body, result, 'autoGetOrThrow');
+
+const throwValueCases: InvalidCase[] = [
+  throwCase(
+    '[OP-38] a plain option in a const gets a guard and the value',
+    PLAIN,
+    DECLARED_V,
+    lines(GUARD_A, 'const v = a;'),
+  ),
+  throwCase(
+    '[OP-3434-1] OP-38 a nullable option keeps null as a present value',
+    NULLABLE,
+    'const v = Option.getOrThrow(n);',
+    lines(GUARD_N, 'const v = n;'),
+  ),
+  throwCase(
+    '[OP-3434-2] OP-38 a union option is tested by its kind and gives its value',
+    UNION,
+    'const v = Option.getOrThrow(u);',
+    lines(GUARD_U, 'const v = u.value;'),
+  ),
+  throwCase(
+    '[OP-3434-3] OP-38 getOrThrowWith throws the body of its thunk',
+    PLAIN,
+    `const v = Option.getOrThrowWith(a, ${THROW_M});`,
+    lines("if (a === undefined) throw new Error('m');", 'const v = a;'),
+  ),
+  throwCase(
+    '[OP-3434-4] OP-38 getOrThrowWith on a union option throws the body of its thunk',
+    UNION,
+    `const v = Option.getOrThrowWith(u, ${THROW_M});`,
+    lines("if (u.kind !== 'some') throw new Error('m');", 'const v = u.value;'),
+  ),
+  throwCase(
+    '[OP-3434-5] OP-38 getOrThrowWith calls a function that is passed by name',
+    PLAIN,
+    lines(ON_NONE, 'const v = Option.getOrThrowWith(a, onNone);'),
+    lines(ON_NONE, 'if (a === undefined) throw onNone();', 'const v = a;'),
+  ),
+  throwCase(
+    '[OP-3434-6] OP-38 a let declaration gets the guard before it',
+    PLAIN,
+    'let v = Option.getOrThrow(a);',
+    lines(GUARD_A, 'let v = a;'),
+  ),
+];
+
+const throwStatementCases: InvalidCase[] = [
+  throwCase(
+    '[OP-39] a call that is a statement of its own becomes the guard alone',
+    PLAIN,
+    'Option.getOrThrow(a);',
+    GUARD_A,
+  ),
+  throwCase(
+    '[OP-3434-7] OP-39 a return on an indented line keeps the indent for both lines',
+    PLAIN,
+    lines('export function f() {', '  return Option.getOrThrow(a);', '}'),
+    lines('export function f() {', `  ${GUARD_A}`, '  return a;', '}'),
+  ),
+  throwCase(
+    '[OP-3434-8] OP-39 a return after other code on its line gets the guard one space before',
+    UNION,
+    'export function f() { return Option.getOrThrow(u); }',
+    `export function f() { ${GUARD_U} return u.value; }`,
+  ),
+  {
+    name: '[OP-3434-9] OP-39 a type parameter gives the tagged guard',
+    code: withHeader('function f<T>(o: Option.Option<T>) { return Option.getOrThrow(o); }'),
+    errors: [report('autoType'), report('autoGetOrThrow')],
+    output: withHeader(
+      `function f<T>(o: ${unionOf('T')}) { if (o.kind !== 'some') throw new Error('o is missing'); return o.value; }`,
+    ),
+  },
+  throwCase(
+    '[OP-3434-10] OP-39 a statement in a switch case gets the guard there',
+    PLAIN,
+    'switch (1) { case 1: Option.getOrThrow(a); }',
+    `switch (1) { case 1: ${GUARD_A} }`,
+  ),
+  throwCase(
+    '[OP-3434-11] OP-39 a statement in a static block gets the guard there',
+    PLAIN,
+    'export class C { static { Option.getOrThrow(a); } }',
+    `export class C { static { ${GUARD_A} } }`,
+  ),
+  throwCase(
+    '[OP-3434-12] OP-39 a statement in a namespace body gets the guard there',
+    PLAIN,
+    'namespace N { Option.getOrThrow(a); }',
+    `namespace N { ${GUARD_A} }`,
+  ),
+];
+
+const badShapeCase = (name: string, body: string): InvalidCase => shapeCase(name, PLAIN, body);
+
+const throwShapeCases: InvalidCase[] = [
+  badShapeCase(
+    '[OP-40] a call inside an array has no rewrite',
+    'export const r = [Option.getOrThrow(a)];',
+  ),
+  badShapeCase(
+    '[OP-3434-13] OP-40 an exported declaration has no rewrite',
+    'export const r = Option.getOrThrow(a);',
+  ),
+  badShapeCase(
+    '[OP-3434-14] OP-40 a second declarator has no rewrite',
+    'const k = 1, v = Option.getOrThrow(a);',
+  ),
+  badShapeCase(
+    '[OP-3434-15] OP-40 a var declaration has no rewrite',
+    'var v = Option.getOrThrow(a);',
+  ),
+  badShapeCase(
+    '[OP-3434-16] OP-40 the body of an if with no block has no rewrite',
+    'if (1 > 0) Option.getOrThrow(a);',
+  ),
+  badShapeCase(
+    '[OP-3434-17] OP-40 an arrow body has no rewrite',
+    'export const f = () => Option.getOrThrow(a);',
+  ),
+  badShapeCase(
+    '[OP-3434-18] OP-40 the initialiser of a for loop has no rewrite',
+    'for (const v = Option.getOrThrow(a); ; ) break;',
+  ),
+  badShapeCase(
+    '[OP-3434-19] OP-40 a labelled statement has no rewrite',
+    'label: Option.getOrThrow(a);',
+  ),
+  badShapeCase(
+    '[OP-3434-20] OP-40 a type assertion around the call has no rewrite',
+    'Option.getOrThrow(a) as string;',
+  ),
+  badShapeCase('[OP-3434-21] OP-40 an optional call has no rewrite', 'Option.getOrThrow?.(a);'),
+  shapeCase(
+    '[OP-3434-22] OP-40 a subject that is a call has no rewrite',
+    FIND_PLAIN,
+    'const v = Option.getOrThrow(find());',
+  ),
+  badShapeCase(
+    '[OP-3434-23] OP-40 getOrThrow with two arguments has no rewrite',
+    'Option.getOrThrow(a, a);',
+  ),
+  badShapeCase(
+    '[OP-3434-24] OP-40 getOrThrowWith with one argument has no rewrite',
+    'Option.getOrThrowWith(a);',
+  ),
+  noFixCase(
+    '[OP-3434-25] OP-40 getOrThrow with no argument has no rewrite',
+    'Option.getOrThrow();',
+    ['fallbackShape'],
+  ),
+  noFixCase(
+    '[OP-3434-26] OP-40 getOrThrow with a spread argument has no rewrite',
+    lines('declare const xs: unknown[];', 'Option.getOrThrow(...xs);'),
+    ['fallbackShape'],
+  ),
+  badShapeCase(
+    '[OP-3434-27] OP-40 a thunk with a block body has no rewrite',
+    "Option.getOrThrowWith(a, () => { return new Error('m'); });",
+  ),
+  badShapeCase(
+    '[OP-3434-28] OP-40 a handler with a parameter has no rewrite',
+    "Option.getOrThrowWith(a, (x) => new Error('m'));",
+  ),
+  badShapeCase(
+    '[OP-3434-29] OP-40 a handler that is a call has no rewrite',
+    lines('declare function make(): () => Error;', 'Option.getOrThrowWith(a, make());'),
+  ),
+  noFixCase(
+    '[OP-3434-30] OP-40 a throwing member used as a value has no rewrite',
+    lines('declare const xs: unknown[];', 'export const r = xs.map(Option.getOrThrow);'),
+    ['fallbackShape'],
+  ),
+  {
+    name: '[OP-3434-31] OP-40 a subject that is assigned again has no rewrite',
+    code: withHeader(
+      lines(
+        'declare function make(): Option.Option<string>;',
+        'let a = make();',
+        'a = make();',
+        'Option.getOrThrow(a);',
+      ),
+    ),
+    errors: [report('autoType'), report('fallbackShape')],
+    output: withHeader(
+      lines(
+        'declare function make(): string | undefined;',
+        'let a = make();',
+        'a = make();',
+        'Option.getOrThrow(a);',
+      ),
+    ),
+    followUp: true,
+  },
+  badShapeCase(
+    '[OP-3434-32] OP-40 getOrThrow under a local Error would throw the wrong class and has no rewrite',
+    lines(LOCAL_ERROR, DECLARED_V),
+  ),
+  {
+    name: '[OP-3434-33] OP-40 a call in the thunk of a rewritten call is reported and stays',
+    code: withHeader(lines(PLAIN[0], 'Option.getOrThrowWith(a, () => Option.getOrThrow(a));')),
+    errors: [report('autoType'), report('autoGetOrThrow'), report('fallbackShape')],
+    output: withHeader(lines(PLAIN[1], 'if (a === undefined) throw Option.getOrThrow(a);')),
+    followUp: true,
+  },
+  noFixCase(
+    '[OP-3434-34] OP-40 a value of type any says nothing about its form',
+    lines('declare const a: any;', DECLARED_V),
+    ['fallbackRepresentation'],
+  ),
+  noFixCase(
+    '[OP-3434-35] OP-40 an option of never says nothing about its form',
+    lines('const o = Option.none();', 'const v = Option.getOrThrow(o);'),
+    ['fallbackRepresentation', 'fallbackRepresentation'],
+  ),
+];
+
+const throwCommentCases: InvalidCase[] = [
+  badShapeCase(
+    '[OP-41] a comment inside a statement call stays and the call has no rewrite',
+    'Option.getOrThrow(/* keep */ a);',
+  ),
+  badShapeCase(
+    '[OP-3434-36] OP-41 a comment after a statement call stays and the call has no rewrite',
+    'Option.getOrThrow(a) /* keep */;',
+  ),
+  badShapeCase(
+    '[OP-3434-37] OP-41 a comment inside a declared call stays and the call has no rewrite',
+    'const v = Option.getOrThrow(a /* keep */);',
+  ),
+  badShapeCase(
+    '[OP-3434-38] OP-41 a comment before the body of a thunk stays and the call has no rewrite',
+    'const v = Option.getOrThrowWith(a, () => /* keep */ new Error());',
+  ),
+  throwCase(
+    '[OP-3434-39] OP-41 a comment before the value of a declaration is kept',
+    PLAIN,
+    'const v /* keep */ = Option.getOrThrow(a);',
+    lines(GUARD_A, 'const v /* keep */ = a;'),
+  ),
+  throwCase(
+    '[OP-3434-40] OP-41 a comment before the value of a return is kept',
+    PLAIN,
+    'export function f() { return /* keep */ Option.getOrThrow(a); }',
+    `export function f() { ${GUARD_A} return /* keep */ a; }`,
+  ),
+  throwCase(
+    '[OP-3434-41] OP-41 a comment inside the body of a thunk is copied with it',
+    PLAIN,
+    "const v = Option.getOrThrowWith(a, () => new Error(/* keep */ 'm'));",
+    lines("if (a === undefined) throw new Error(/* keep */ 'm');", 'const v = a;'),
+  ),
+];
+
+const throwSyntaxCases: InvalidCase[] = [
+  throwCase(
+    '[OP-3434-42] OP-38 a destructuring pattern is kept before the value',
+    PLAIN,
+    'const { length }: string = Option.getOrThrow(a);',
+    lines(GUARD_A, 'const { length }: string = a;'),
+  ),
+  throwCase(
+    '[OP-3434-43] OP-38 parentheses around the call are kept around the value',
+    PLAIN,
+    'const v = (Option.getOrThrow(a));',
+    lines(GUARD_A, 'const v = (a);'),
+  ),
+  throwCase(
+    '[OP-3434-44] OP-38 a declaration with no semicolon keeps its form',
+    PLAIN,
+    lines('const v = Option.getOrThrow(a)', 'export { v }'),
+    lines(GUARD_A, 'const v = a', 'export { v }'),
+  ),
+  {
+    name: '[OP-3434-45] OP-38 a subject that is converted already is read as it is',
+    code: withHeader(lines(PLAIN[1], DECLARED_V)),
+    errors: [report('autoGetOrThrow')],
+    output: withHeader(lines(PLAIN[1], GUARD_A, 'const v = a;')),
+  },
+  {
+    name: '[OP-3434-46] OP-38 a renamed Option import is rewritten',
+    code: lines(
+      "import { Option as Opt } from 'effect';",
+      'declare const a: Opt.Option<string>;',
+      'const v = Opt.getOrThrow(a);',
+    ),
+    errors: [report('autoType'), report('autoGetOrThrow')],
+    output: lines("import { Option as Opt } from 'effect';", PLAIN[1], GUARD_A, 'const v = a;'),
+  },
+  {
+    name: '[OP-3434-47] OP-38 two declarations in a row get one guard each',
+    code: withHeader(lines(PLAIN[0], DECLARED_V, 'const w = Option.getOrThrow(a);')),
+    errors: [report('autoType'), report('autoGetOrThrow'), report('autoGetOrThrow')],
+    output: withHeader(lines(PLAIN[1], GUARD_A, 'const v = a;', GUARD_A, 'const w = a;')),
+  },
+  throwCase(
+    '[OP-3434-48] OP-38 getOrThrowWith under a local Error copies the thunk',
+    PLAIN,
+    lines(LOCAL_ERROR, 'const v = Option.getOrThrowWith(a, () => new Error());'),
+    lines(LOCAL_ERROR, 'if (a === undefined) throw new Error();', 'const v = a;'),
+  ),
+];
+
 const typedValid: ValidCase[] = [
   {
     name: '[OP-31] [regression] a local Option object with the new member names is left alone',
     code: lines(
       'const Option = { getOrNull: (value: string | undefined): string | null => value ?? null };',
       'export const x = Option.getOrNull(undefined);',
+    ),
+  },
+  {
+    name: '[OP-44] [regression] a local Option object with the throwing names is left alone',
+    code: lines(
+      'const Option = { getOrThrow: (value: string): string => value };',
+      "const v = Option.getOrThrow('x');",
+    ),
+  },
+  {
+    name: '[OP-3434-49] [regression] OP-44 getOrThrow of the Result module is not a member of this rule',
+    code: lines(
+      "import { Result } from 'effect';",
+      'declare const r: unknown;',
+      'const v = Result.getOrThrow(r);',
     ),
   },
 ];
@@ -1140,6 +1472,11 @@ const typedInvalid: InvalidCase[] = [
   ...extractShapeCases,
   ...bridgeCommentCases,
   ...extractCommentCases,
+  ...throwValueCases,
+  ...throwStatementCases,
+  ...throwShapeCases,
+  ...throwCommentCases,
+  ...throwSyntaxCases,
   ...typeCases,
   ...constructCases,
   ...testCases,
@@ -1207,6 +1544,21 @@ const needsTypesCases: InvalidCase[] = [
     errors: [report('needsTypes')],
     output: null,
   },
+  noFixCase(
+    '[OP-42] without types getOrThrow needs types',
+    lines('declare const a: unknown;', 'const v = Option.getOrThrow(a);'),
+    ['needsTypes'],
+  ),
+  noFixCase(
+    '[OP-3434-50] OP-42 without types getOrThrowWith needs types',
+    lines('declare const a: unknown;', 'const v = Option.getOrThrowWith(a, () => 0);'),
+    ['needsTypes'],
+  ),
+  noFixCase(
+    '[OP-3434-51] OP-40 without types a bad position is reported as a shape and not as needing types',
+    lines('declare const a: unknown;', 'export const r = Option.getOrThrow(a);'),
+    ['fallbackShape'],
+  ),
   noFixCase(
     '[OP-32] without types getOrNull needs types',
     lines('declare const a: unknown;', 'export const r = Option.getOrNull(a);'),
@@ -1327,6 +1679,8 @@ const COVERED_MEMBERS: readonly string[] = [
   'fromNullOr',
   'getOrUndefined',
   'getOrNull',
+  'getOrThrow',
+  'getOrThrowWith',
 ];
 
 const coveredMemberCases: ValidCase[] = COVERED_MEMBERS.map((member) => ({

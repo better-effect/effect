@@ -41,5 +41,7 @@ declare module 'effect' {
     function fromNullOr<A>(a: A): Option<Exclude<A, null>>;
     function getOrUndefined<A>(self: Option<A>): A | undefined;
     function getOrNull<A>(self: Option<A>): A | null;
+    function getOrThrow<A>(self: Option<A>): A;
+    function getOrThrowWith<A>(self: Option<A>, onNone: () => unknown): A;
   }
 }

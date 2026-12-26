@@ -158,6 +158,17 @@ describe('mapping table', () => {
     }
   });
 
+  it('[OP-43] the two throwing Option members have an automatic MAPPING row for migrate-option', () => {
+    const rows = ['getOrThrow', 'getOrThrowWith'].map((member) => {
+      const entry = lookup('Option', member);
+      return { member, rule: entry?.rule, fix: entry?.fix };
+    });
+    expect(rows).toStrictEqual([
+      { member: 'getOrThrow', rule: 'migrate-option', fix: 'auto' },
+      { member: 'getOrThrowWith', rule: 'migrate-option', fix: 'auto' },
+    ]);
+  });
+
   it('[mapping] keys are unique and equal module.member', () => {
     expect(MAPPING.length).toBeGreaterThan(0);
     const seen = new Set<string>();
