@@ -8,7 +8,7 @@
 - A frozen test fails only because the plan's own change adds or changes an output that the test pins, and the plan lists that test file in neither the RED files nor the GREEN files. That is a plan gap, not a dispute: the test agrees with main, and the plan missed the file (`[CN-15]`).
 - The move-only split and the generator output do not cover it.
 - A one-line addition under a written convention does not cover it.
-- The frozen test does not fail because main changed what it reads, for example an export that main removed or renamed. That case is a dispute, not a plan gap: `ai-sdlc/responsibilities/green/dispute-a-frozen-test.md`.
+- The frozen test does not fail because main changed what it reads, for example an export that main removed or renamed. A frozen test whose path or text a check of main refuses is a dispute too, also when the plan ordered it. That case is a dispute, not a plan gap: `ai-sdlc/responsibilities/green/dispute-a-frozen-test.md`.
 - Or the gates of the runner refuse the push for the PR size: the plan must split the work.
 
 </when>

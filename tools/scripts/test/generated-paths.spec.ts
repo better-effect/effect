@@ -30,6 +30,7 @@ const HAND_WRITTEN: readonly string[] = ['docs/specs/**', 'ai-plans/**'];
 const BLOCK: readonly string[] = [EXPORTS, REPORT, LOCK, PRESETS];
 const REAL_PATTERNS: readonly string[] = [
   EXPORTS,
+  'docs/rules/lint-rules.md',
   LOCK,
   '**/__snapshots__/**',
   KIT_SOURCE,
