@@ -17,7 +17,7 @@
  * `instanceof` across the two integrations (same rule as `ParseError`, schema.d.ts).
  *
  * Runtime exports defined here (re-exported by each integration): 8 — the seven failure classes and
- * `toDbFailure` (`isTransient` dropped 1 Dec, DL-92). Type-only: 7 (`DbFailureFields`, `ConstraintFields`,
+ * `toDbFailure` (`isTransient` dropped 1 Dec, DL-92; core exports its own, DL-169). Type-only: 7 (`DbFailureFields`, `ConstraintFields`,
  * `DbFailureJson`, `DbFailure`, `TransientDbFailure`, `IsolationLevel`, `TransactionOptions`).
  */
 import type { NamedError } from "./core.js";
@@ -183,7 +183,7 @@ export type TransientDbFailure = ConnectionFailed | Deadlock | SerializationFail
 export declare function toDbFailure(cause: unknown): DbFailure;
 
 /*
- * `isTransient` and its parameter type `MaybeTagged` were dropped 1 Dec (DL-92, Q-P3-41): retry
+ * `isTransient` and its parameter type `MaybeTagged` were dropped 1 Dec (DL-92, Q-P3-41; core exports its own, DL-169): retry
  * safety comes from separate error classes. Retry the transaction-conflict classes by name,
  * `retry(transaction(body), { times: 3, retryOnError: ["Deadlock", "SerializationFailure"] })`;
  * the recipe's code table picks the class. `ConnectionFailed` is not in that list on purpose: a
