@@ -13,7 +13,7 @@ import { fail } from './errors.ts';
 import type { Step } from './errors.ts';
 import { isRecord } from '@better-effect/kernel/guards';
 
-export type Json = Readonly<Record<string, unknown>>;
+export type JSONRecord = Readonly<Record<string, unknown>>;
 
 export interface Member {
   readonly file: string;
@@ -27,7 +27,7 @@ export function readText(root: string, file: string): Step<string> {
   return there.kind === 'ok' && there.value ? readFileText(full) : fail(`${file} is missing`);
 }
 
-export function readJson(root: string, file: string): Step<Json> {
+export function readJSON(root: string, file: string): Step<JSONRecord> {
   const text = readText(root, file);
   if (text.kind !== 'ok') return text;
   const value = parseJson(text.value, `${file} is not valid JSON`);
@@ -64,7 +64,7 @@ export function members(tree: ReleaseTree): Step<readonly Member[]> {
     const file = `${folder}/${MANIFEST}`;
     const there = pathExists(path.join(root, file));
     if (there.kind !== 'ok' || !there.value) continue;
-    const manifest = readJson(root, file);
+    const manifest = readJSON(root, file);
     if (manifest.kind !== 'ok') return manifest;
     const { name, version, private: isPrivate } = manifest.value;
     if (isPrivate === true || typeof name !== 'string' || !name.startsWith(GROUP_PREFIX)) continue;
@@ -96,7 +96,7 @@ export function writeManifestVersion(root: string, file: string, version: string
     text.value.replace(MANIFEST_VERSION, `$1${version}$2`),
   );
   if (written.kind !== 'ok') return written;
-  const manifest = readJson(root, file);
+  const manifest = readJSON(root, file);
   if (manifest.kind !== 'ok') return manifest;
   return manifest.value['version'] === version
     ? ok(undefined)

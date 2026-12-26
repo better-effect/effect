@@ -17,12 +17,12 @@ import { fail } from './errors.ts';
 import type { Step } from './errors.ts';
 import { majorChangesets, markdownFiles } from './changesets.ts';
 import { readVersionConstants, syncVersionConstants } from './literals.ts';
-import { members, readGroupVersion, readJson, writeManifestVersion } from './manifests.ts';
+import { members, readGroupVersion, readJSON, writeManifestVersion } from './manifests.ts';
 import type { Member } from './manifests.ts';
 import { restoringOnFailure, restoringOnFailureOf } from './restore.ts';
 
 function checkNeverCommits({ root }: ReleaseTree): Step<void> {
-  const config = readJson(root, CONFIG_FILE);
+  const config = readJSON(root, CONFIG_FILE);
   if (config.kind !== 'ok') return config;
   const { commit } = config.value;
   return commit === false
@@ -33,7 +33,7 @@ function checkNeverCommits({ root }: ReleaseTree): Step<void> {
 }
 
 function checkPrereleaseMode({ root }: ReleaseTree): Step<void> {
-  const pre = readJson(root, PRE_FILE);
+  const pre = readJSON(root, PRE_FILE);
   if (pre.kind !== 'ok') return pre;
   const { mode, tag } = pre.value;
   return mode === PRERELEASE_MODE && tag === PRERELEASE_TAG
