@@ -22,13 +22,24 @@ export interface SignatureSite {
 }
 
 export const MAX_RECURSIVE_EXPANSIONS = 2000;
+export const MAX_RECURSIVE_TYPES = 20_000;
 
 const SIGNAL_TYPE = 'AbortSignal';
 const PACKAGES_FOLDER = 'packages';
 const DEPENDENCY_FOLDER = 'node_modules';
 const RECEIVER_PARAMETER = 'this';
+const PLAIN_TYPE =
+  ts.TypeFlags.StringLike |
+  ts.TypeFlags.NumberLike |
+  ts.TypeFlags.BigIntLike |
+  ts.TypeFlags.BooleanLike |
+  ts.TypeFlags.ESSymbolLike |
+  ts.TypeFlags.VoidLike |
+  ts.TypeFlags.Null;
 
 export type Binding = Pick<SignatureSite, 'packageName' | 'subpath' | 'exportName'>;
+
+export type WalkStop = Binding & Pick<SignatureSite, 'file' | 'line'>;
 
 export interface Exported {
   readonly binding: Binding;
@@ -43,6 +54,8 @@ export interface Walk {
   readonly visited: Map<ts.Declaration, Set<string>>;
   readonly sites: SignatureSite[];
   readonly seen: Set<string>;
+  readonly queued: Map<Binding, number>;
+  readonly stops: Map<Binding, WalkStop>;
 }
 
 export interface Place {
@@ -120,6 +133,17 @@ export function isSignal(walk: Walk, type: ts.Type, seen: Set<ts.Type> = new Set
   return constraint !== undefined && isSignal(walk, constraint, seen);
 }
 
+export function isUnbound(walk: Walk, type: ts.Type): boolean {
+  if ((type.flags & ts.TypeFlags.Instantiable) === 0) return false;
+  const constraint = walk.checker.getBaseConstraintOfType(type);
+  return constraint === undefined || !isSignal(walk, constraint);
+}
+
+export function holdsNoSignal(walk: Walk, type: ts.Type): boolean {
+  if (isUnbound(walk, type) || (type.flags & PLAIN_TYPE) !== 0) return true;
+  return walk.checker.isTupleType(type) || walk.checker.isArrayType(type);
+}
+
 function parameterType(
   walk: Walk,
   parameter: ts.ParameterDeclaration,
@@ -147,6 +171,17 @@ function signalsOf(
   });
 }
 
+function positionOf(root: string, node: ts.Node): Pick<SignatureSite, 'file' | 'line'> {
+  const source = node.getSourceFile();
+  const { line } = source.getLineAndCharacterOfPosition(node.getStart(source));
+  return { file: relativeFile(root, source.fileName), line: line + 1 };
+}
+
+export function addStop(walk: Walk, binding: Binding, at: ts.Node): void {
+  if (walk.stops.has(binding)) return;
+  walk.stops.set(binding, { ...binding, ...positionOf(walk.root, at) });
+}
+
 export function addSite(
   walk: Walk,
   place: Place,
@@ -154,14 +189,13 @@ export function addSite(
   shape: SiteShape,
   signature?: ts.Signature,
 ): void {
-  const source = node.getSourceFile();
   const signals = signalsOf(walk, node, signature);
   const key = [
     place.binding.packageName,
     place.binding.subpath,
     place.binding.exportName,
     String(node.pos),
-    source.fileName,
+    node.getSourceFile().fileName,
     JSON.stringify(signals),
   ].join(' ');
   if (walk.seen.has(key)) return;
@@ -170,8 +204,7 @@ export function addSite(
     ...place.binding,
     name: place.name,
     shape,
-    file: relativeFile(walk.root, source.fileName),
-    line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
+    ...positionOf(walk.root, node),
     signals,
   });
 }
