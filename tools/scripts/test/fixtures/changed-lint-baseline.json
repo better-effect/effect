@@ -1,51 +1,51 @@
 {
   "changed": {
     "packages/core/src/index.ts": {
-      "count": 118,
+      "count": 119,
       "digest": "f89186b4d681a6121d19e7a8d7fbb7c396e9af132e9cc6ca294d20ca49392ced"
     },
     "packages/kernel/src/airlock.ts": {
-      "count": 116,
+      "count": 117,
       "digest": "f159be89962c85f5253977b21396f1bc9a091b316ba7ae0b51915f1170e7920c"
     },
     "packages/cli/src/index.ts": {
-      "count": 116,
+      "count": 117,
       "digest": "783beffdac4b618e2f7381e18244f27230a56611b311cca5e8448ae2c7b48a20"
     },
     "packages/lint/src/rules/no-comments.ts": {
-      "count": 116,
+      "count": 117,
       "digest": "783beffdac4b618e2f7381e18244f27230a56611b311cca5e8448ae2c7b48a20"
     },
     "packages/wire/src/wire.ts": {
-      "count": 118,
+      "count": 119,
       "digest": "f89186b4d681a6121d19e7a8d7fbb7c396e9af132e9cc6ca294d20ca49392ced"
     },
     "packages/test/src/index.ts": {
-      "count": 118,
+      "count": 119,
       "digest": "f89186b4d681a6121d19e7a8d7fbb7c396e9af132e9cc6ca294d20ca49392ced"
     },
     "packages/core/test/types.spec.ts": {
-      "count": 111,
+      "count": 112,
       "digest": "2290eb725d2d5741da26168de6c32cd66b806c0c9a2e531a12bdf70bf192bbf9"
     },
     "packages/kernel/test/airlock.spec.ts": {
-      "count": 110,
+      "count": 111,
       "digest": "6371b364ca55fdbf8abce0d7c0eb27c89919c2982836ec2f9551fc4c48b15b87"
     },
     "packages/cache/test/memo.spec.ts": {
-      "count": 111,
+      "count": 112,
       "digest": "2290eb725d2d5741da26168de6c32cd66b806c0c9a2e531a12bdf70bf192bbf9"
     },
     "tools/scripts/changed-lint.ts": {
-      "count": 111,
+      "count": 112,
       "digest": "b12925ae336410b833490914328d75b2a572e79b8c99fd75dfbaf0ec0b39db4a"
     },
     "tools/scripts/test/changed-lint.spec.ts": {
-      "count": 112,
+      "count": 113,
       "digest": "91f7532ae0645bfb0e5a1027049274133aa4857bf2dc7e510dcb380540704d72"
     },
     "packages/kernel/src/fake-clock.ts": {
-      "count": 116,
+      "count": 117,
       "digest": "f159be89962c85f5253977b21396f1bc9a091b316ba7ae0b51915f1170e7920c"
     }
   }

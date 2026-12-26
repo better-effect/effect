@@ -105,6 +105,7 @@ const REGISTERED: Readonly<Record<string, true>> = {
   'no-foreign-fail': true,
   'no-floating-spawn': true,
   'no-generator-ops': true,
+  'no-generic-airlock': true,
   'no-generic-error': true,
   'no-hand-rolled-cache': true,
   'no-handle-in-op-body': true,
