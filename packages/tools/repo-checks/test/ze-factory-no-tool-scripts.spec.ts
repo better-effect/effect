@@ -71,6 +71,25 @@ const PR_SIZE_GROUP: readonly string[] = Object.freeze([
   'tools/scripts/test/pr-size.spec.ts',
   'tools/scripts/test/support/pr-size.ts',
 ]);
+const EXPORT_MIGRATION_GROUP: readonly string[] = Object.freeze([
+  'tools/scripts/export-drift-error.ts',
+  'tools/scripts/export-drift-release.ts',
+  'tools/scripts/export-drift-report.ts',
+  'tools/scripts/export-drift-tree.ts',
+  'tools/scripts/export-drift.ts',
+  'tools/scripts/export-migration-error.ts',
+  'tools/scripts/export-paths-model.ts',
+  'tools/scripts/export-paths.ts',
+  'tools/scripts/render-export-migration.ts',
+  'tools/scripts/render-export-parse.ts',
+  'tools/scripts/test/clean-room-pin.spec.ts',
+  'tools/scripts/test/export-drift-refusals.spec.ts',
+  'tools/scripts/test/export-drift-stars.spec.ts',
+  'tools/scripts/test/export-drift.spec.ts',
+  'tools/scripts/test/export-paths.spec.ts',
+  'tools/scripts/test/render-export-migration.spec.ts',
+  'tools/scripts/test/support/export-drift-environment.ts',
+]);
 const CONFIG_FILE = 'ze-factory/config/ze-factory.json';
 const MIN_FILES = 300;
 const roots: string[] = [];
@@ -222,6 +241,12 @@ describe('ze-factory and tools/scripts: unit tests generated from this BDD descr
   it('[ZNS-09] no file of the pr-size group is at its old path under tools/scripts (invalid) @DL-580', () => {
     expect(
       PR_SIZE_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
+    ).toStrictEqual([]);
+  });
+
+  it('[ZNS-4080-1] no file of the export-migration group is at its old path under tools/scripts (invalid) @DL-580', () => {
+    expect(
+      EXPORT_MIGRATION_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
     ).toStrictEqual([]);
   });
 });

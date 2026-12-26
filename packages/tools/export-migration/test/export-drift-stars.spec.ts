@@ -5,11 +5,11 @@ import path from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { main } from '../export-drift-report.ts';
+import { main } from '../src/export-drift-report.ts';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 import { isolateGit, restoreEnvironment } from './support/export-drift-environment.ts';
 
-const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
+const SOURCE_FOLDER = path.resolve(import.meta.dirname, '../src');
 
 const MISSING = 'exports no table names';
 const UNKNOWN = 'rows the release does not export';
@@ -107,7 +107,16 @@ function fixture(files: Files, tables: Tables, name = 'case'): Fixture {
 }
 
 function argumentsOf(made: Fixture): readonly string[] {
-  return ['--root', made.root, '--upstream', made.checkout, '--pin', made.pin];
+  return [
+    '--root',
+    made.root,
+    '--bundles',
+    'docs/conversion',
+    '--upstream',
+    made.checkout,
+    '--pin',
+    made.pin,
+  ];
 }
 
 const capture = useConsoleCapture();
@@ -324,7 +333,7 @@ describe('export-drift', () => {
   it('[ED-21] the command works through a linked folder', async () => {
     const made = fixture(SMALL, SMALL_TABLES);
     const link = path.join(folder, 'scripts');
-    symlinkSync(path.join(REPO_ROOT, 'tools/scripts'), link, 'dir');
+    symlinkSync(SOURCE_FOLDER, link, 'dir');
     const command = spawnSync(
       process.execPath,
       [SOURCE_CONDITION, path.join(link, 'export-drift.ts'), ...argumentsOf(made)],
@@ -339,7 +348,7 @@ describe('export-drift', () => {
   });
 
   it('[ED-22] [regression] importing the report module runs nothing', () => {
-    const module = pathToFileURL(path.join(REPO_ROOT, 'tools/scripts/export-drift-report.ts')).href;
+    const module = pathToFileURL(path.join(SOURCE_FOLDER, 'export-drift-report.ts')).href;
     const env = Object.fromEntries(
       Object.entries(process.env).filter(([name]) => !COLOR_VARIABLES.has(name)),
     );

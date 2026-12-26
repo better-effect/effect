@@ -7,12 +7,12 @@ const UNREACHABLE_ON_KIND = /unreachable\(\s*\w+\.kind\s*\)/u;
 const CAUSE_CALL = /\bcauseOf\(/u;
 const RETHROWING_SOURCES: readonly string[] = [
   'tools/scripts/api-report.ts',
-  'tools/scripts/export-drift-report.ts',
+  'packages/tools/export-migration/src/export-drift-report.ts',
   'tools/scripts/module-state-report.ts',
   'tools/scripts/new-package.ts',
   'tools/scripts/pack-offline.ts',
   'packages/tools/queue-verdict/src/queue-verdict.ts',
-  'tools/scripts/render-export-migration.ts',
+  'packages/tools/export-migration/src/render-export-migration.ts',
   'tools/scripts/render-migration-guide.ts',
   'tools/scripts/size-check.ts',
   'packages/tools/hooks/src/staged-checks.ts',
@@ -27,7 +27,7 @@ const DEAD_BRANCH_SOURCES: readonly string[] = [
 ];
 const LOCAL_COPIES: readonly (readonly [string, RegExp])[] = [
   ['tools/scripts/api-parameter-names.ts', /function describe\(/u],
-  ['tools/scripts/export-drift-report.ts', /function causeOf\(/u],
+  ['packages/tools/export-migration/src/export-drift-report.ts', /function causeOf\(/u],
   ['packages/tools/hooks/src/staged-checks.ts', /function reasonOf\(/u],
   ['packages/tools/release-version/src/errors.ts', /function thrownOf\(/u],
 ];

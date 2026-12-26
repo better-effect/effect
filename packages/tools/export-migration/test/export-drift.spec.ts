@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { main } from '../export-drift-report.ts';
+import { main } from '../src/export-drift-report.ts';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 import { isolateGit, restoreEnvironment } from './support/export-drift-environment.ts';
 
@@ -101,7 +101,16 @@ function fixture(files: Files, tables: Tables, name = 'case'): Fixture {
 }
 
 function argumentsOf(made: Fixture): readonly string[] {
-  return ['--root', made.root, '--upstream', made.checkout, '--pin', made.pin];
+  return [
+    '--root',
+    made.root,
+    '--bundles',
+    'docs/conversion',
+    '--upstream',
+    made.checkout,
+    '--pin',
+    made.pin,
+  ];
 }
 
 const capture = useConsoleCapture();
@@ -343,7 +352,7 @@ describe('export-drift', () => {
     ]);
   });
 
-  it('[ED-28] [regression] a name that no outside star can give stays unknown', async () => {
+  it('[ED-28] a name that no outside star can give stays unknown', async () => {
     const files = pack('fix', {
       'plain.ts': 'export const kept = 1;',
       'inner.ts': "export * from './plain.ts';",
@@ -361,7 +370,7 @@ describe('export-drift', () => {
     ]);
   });
 
-  it('[ED-29] [regression] a declaration of the release wins over an outside star', async () => {
+  it('[ED-29] a declaration of the release wins over an outside star', async () => {
     const files = pack('fix', {
       'a.ts': 'export const x = 1;\n/** @internal */\nexport const buried = 2;',
       'b.ts': 'export const x = 3;',

@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { EFFECT_PIN } from '../export-drift-report.ts';
+import { EFFECT_PIN } from '@better-effect/tools-export-migration/export-drift-report';
 
-const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
+const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const GATE_CLONE = 'effect-src';
 const OTHER_CLONE = 'effect-4.2.0';
 const OLD_PIN = '584c9e090c744210543fae05d03ef1082a0f5489';
@@ -43,13 +43,13 @@ function pinProblems(text: string): readonly string[] {
 
 describe('[clean-room-pin] the clean-room reference commit', () => {
   it.each(PINNED_FILES)(
-    '[CP-01] %s has one gate checkout and every checkout names the pin',
+    '[CP-01] [regression] %s has one gate checkout and every checkout names the pin',
     (file) => {
       expect(pinProblems(readFileSync(path.join(REPO_ROOT, file), 'utf8'))).toEqual([]);
     },
   );
 
-  it('[CP-03] the workflow of the runner gates checks out the reference at the pin', () => {
+  it('[CP-03] [regression] the workflow of the runner gates checks out the reference at the pin', () => {
     const text = readFileSync(path.join(REPO_ROOT, GATE_WORKFLOW), 'utf8');
     expect(text.split(actionCheckoutOf(EFFECT_PIN))).toHaveLength(2);
     expect(text.match(/Effect-TS\/effect/gu)).toHaveLength(1);

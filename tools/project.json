@@ -77,21 +77,16 @@
         "{projectRoot}/scripts/render-export-*.ts",
         "{projectRoot}/scripts/kit-reexports.ts",
         "{projectRoot}/scripts/runtime-entries.ts",
-        "{projectRoot}/scripts/test/export-drift*",
-        "{projectRoot}/scripts/test/clean-room-pin*",
         "{projectRoot}/scripts/test/kit-reexports*",
-        "{projectRoot}/scripts/test/render-export-migration*",
         "{projectRoot}/scripts/test/schema-json-names*",
         "{projectRoot}/scripts/test/runtime-entries*",
-        "{projectRoot}/scripts/test/export-paths*",
-        "{projectRoot}/scripts/test/support/export-drift-environment.ts",
         "{projectRoot}/scripts/test/support/lint-api*.ts",
         "{projectRoot}/scripts/lint-api*.ts",
         "{projectRoot}/scripts/lint-api/**/*.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/export-drift scripts/test/clean-room-pin scripts/test/kit-reexports scripts/test/render-export-migration scripts/test/schema-json-names scripts/test/runtime-entries scripts/test/export-paths",
+        "command": "rstest run scripts/test/kit-reexports scripts/test/schema-json-names scripts/test/runtime-entries",
         "cwd": "tools"
       }
     },
