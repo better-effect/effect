@@ -4,7 +4,7 @@ import type { Op } from '@better-effect/kernel';
 import type { IssueSnapshot, TrackerComment } from '@better-effect/zf-model';
 import { freshComments } from '@better-effect/zf-ports';
 import { newestOf } from '@better-effect/zf-process-rules';
-import { limitedOnce, markersOf, refIsIn, tried } from './claim-io.ts';
+import { limitedOnce, markersOf, noteLimit, refIsIn, tried } from './claim-io.ts';
 import type { ClaimInput, ClaimPorts, Got } from './claim-io.ts';
 import type { Started } from './claim-start.ts';
 
@@ -32,6 +32,7 @@ function refsNow(ports: ClaimPorts, ref: string | undefined): Op<Got<readonly st
     if (ref !== undefined && refSha !== undefined) {
       const read = await ctx.use(settle(refSha(ref)));
       if (read.kind === 'ok') return { ok: true, value: read.value === undefined ? [] : [ref] };
+      if (read.kind === 'failure') noteLimit(ports, read.error);
     }
     return ctx.use(tried(ports, () => ports.tracker.claimRefs()));
   });

@@ -5,6 +5,7 @@ export interface ClaimWalkConfig {
   readonly warmWidth?: number;
   readonly stopOnLimit?: boolean;
   readonly writeWidth?: number;
+  readonly parallelClaims?: number;
   readonly laneWaitSeconds?: number;
   readonly shareNewWork?: boolean;
   readonly listSlots?: boolean;

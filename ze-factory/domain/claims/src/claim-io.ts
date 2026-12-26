@@ -43,6 +43,7 @@ export interface ClaimPorts {
   readonly mainHead?: MainHeadMemory;
   readonly login?: string;
   readonly createsAfter?: number;
+  readonly onLimit?: (failure: TrackerError) => void;
 }
 
 export type Got<A> =
@@ -64,7 +65,11 @@ function gotOf<A>(result: Result<A, TrackerError>): Got<A> {
   }
 }
 
-export type BudgetPorts = Pick<ClaimPorts, 'retry' | 'waitOf'>;
+export type BudgetPorts = Pick<ClaimPorts, 'retry' | 'waitOf' | 'onLimit'>;
+
+export function noteLimit(ports: Pick<ClaimPorts, 'onLimit'>, failure: TrackerError): void {
+  if (failure.class === 'rate-limited') ports.onLimit?.(failure);
+}
 
 export function limitedOnce<P extends BudgetPorts>(ports: P): P {
   return { ...ports, retry: { ...ports.retry, 'rate-limited': 1 } };
@@ -78,8 +83,13 @@ export function tried<A>(
   const budgets: RetryBudget = ambiguousRetries
     ? ports.retry
     : { ...ports.retry, 'ambiguous-write': 1 };
+  const wait = (failure: TrackerError, attempt: number): number => {
+    noteLimit(ports, failure);
+    return ports.waitOf(failure, attempt);
+  };
   return op('claim-tried')(async (ctx) => {
-    const result = await ctx.use(settle(withBudget(make, { budgets, wait: ports.waitOf })));
+    const result = await ctx.use(settle(withBudget(make, { budgets, wait })));
+    if (result.kind === 'failure') noteLimit(ports, result.error);
     return gotOf<A>(result);
   });
 }

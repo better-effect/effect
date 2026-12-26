@@ -18,8 +18,7 @@ import { serveSlot, setPickTime } from './serve-slot.ts';
 import type { Shared } from './candidate-walk.ts';
 import type { DirectorState, OpMeter, SlotRecord, StateError } from '@better-effect/zf-model';
 import { DEFAULT_STAGE_VIEWS, clampCooldowns } from '@better-effect/zf-model';
-import { claimParallelOf } from './claim-parallel.ts';
-import { claimTurns } from './claim-turn.ts';
+import { pacedPass, slotWidthOf } from './claim-parallel.ts';
 import { resolvePending } from './recover.ts';
 import { servePool } from './serve-pool.ts';
 import { tickReads } from './tick-reads.ts';
@@ -237,7 +236,7 @@ function serveSlots(
   free: readonly SlotRecord[],
 ): Op<ClaimTick, StateError> {
   return op<{ errors: StateError }>('candidate-serve-slots')(async (ctx) => {
-    const limit = claimParallelOf(ports.limitsText, ports.state.get().caps.maxItems);
+    const limit = slotWidthOf(ports, ports.state.get().caps.maxItems);
     const pooled = await ctx.use(
       servePool(shared, {
         free,
@@ -293,6 +292,7 @@ function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateE
         ? await ctx.use(stepped(input, 'claim:stages', restoreMissingStages(ports, found)))
         : found;
     if (input.first === undefined) noteDecideGap(ports, board, input.now);
+    const pass = pacedPass(ports);
     const shared: Shared = {
       now: input.now,
       board,
@@ -301,11 +301,11 @@ function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateE
       wip: wipOf(ports.limitsText),
       reserved: new Set(),
       reads: tickReads(),
-      turns: claimTurns(ports.writeWidth ?? 0),
+      turns: pass.turns,
       ...(input.keepGoing === undefined ? {} : { keepGoing: input.keepGoing }),
       ...(input.onClaimed === undefined ? {} : { onClaimed: input.onClaimed }),
     };
-    const tick = await ctx.use(stepped(input, 'claim:serve', serveSlots(ports, shared, free)));
+    const tick = await ctx.use(stepped(input, 'claim:serve', serveSlots(pass.ports, shared, free)));
     if (input.first === undefined) {
       await ctx.use(stepped(input, 'claim:rebuild', rebuildAfter(ports, shared, tick)));
     }
