@@ -377,7 +377,7 @@ describe('new-package', () => {
     }
   });
 
-  it('[NP-19] the generated lint target runs eslint through the report script', () => {
+  it('[NP-19] [regression] the generated lint target runs oxlint and then eslint directly', () => {
     for (const kind of ['core', 'package', 'plugin'] as const) {
       const files = render({ name: kind === 'plugin' ? '@better-effect/lint' : 'demo', kind });
       const lint = child(child(json(files, 'project.json'), 'targets'), 'lint');

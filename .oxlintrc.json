@@ -265,6 +265,14 @@
           "packages/lint/src/kit/ast.ts": ["NodeRecord"],
           "packages/lint/src/kit/core-callee.ts": ["CoreCallee"],
           "packages/lint/src/kit/cross-file-hints.ts": ["RuleHints"],
+          "packages/lint/src/limits.ts": [
+            "DEFAULT_RECOMMENDED_COMPLEXITY",
+            "DEFAULT_RECOMMENDED_MAX_DEPTH",
+            "DEFAULT_RECOMMENDED_MAX_LINES_PER_FUNCTION",
+            "DEFAULT_STRICT_COMPLEXITY",
+            "DEFAULT_STRICT_MAX_DEPTH",
+            "DEFAULT_STRICT_MAX_LINES_PER_FUNCTION"
+          ],
           "packages/lint/src/mapping.ts": [
             "GENERATED_NAMES",
             "KNOWN_NAMES",
@@ -341,7 +349,7 @@
             "StandardResult",
             "StandardSchema"
           ],
-          "packages/test/src/expect.ts": ["expectFailure", "expectOk"],
+          "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
           "packages/test/src/fake-clock.ts": [
             "DEFAULT_FAKE_CLOCK_START",
             "FakeClock",
@@ -493,12 +501,6 @@
       }
     },
     {
-      "files": ["tools/fixtures/**", "tools/lint-fixtures/**", "packages/*/test/fixtures/**"],
-      "rules": {
-        "@better-effect/no-raw-throw": "off"
-      }
-    },
-    {
       "files": [
         "packages/cache/src/**/*.ts",
         "packages/cli/src/**/*.ts",
@@ -512,6 +514,7 @@
         "packages/test/src/**/*.ts",
         "packages/tools/banned-words/src/**/*.ts",
         "packages/tools/behaviour-coverage/src/**/*.ts",
+        "packages/tools/changed-files/src/**/*.ts",
         "packages/tools/check-boundaries/src/**/*.ts",
         "packages/tools/clean-room/src/**/*.ts",
         "packages/tools/dependencies-migration/src/**/*.ts",
@@ -535,6 +538,7 @@
         "ze-factory/adapters/otel-setup/src/**/*.ts",
         "ze-factory/adapters/session-host-herdr/src/**/*.ts",
         "ze-factory/adapters/telemetry/src/**/*.ts",
+        "ze-factory/adapters/tracing/src/**/*.ts",
         "ze-factory/adapters/tracker-github/src/**/*.ts",
         "ze-factory/apps/cli/src/**/*.ts",
         "ze-factory/apps/factory-board/src/**/*.ts",

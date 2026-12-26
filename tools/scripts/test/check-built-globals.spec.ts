@@ -7,8 +7,11 @@ import { run as runOp } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { main } from '../../../packages/tools/global-changes/src/index.ts';
 import { valueOf } from '@better-effect/tools-test-support/results';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
-import type { FixturePackage } from './support/lint-api-root.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
+import type { FixturePackage } from '@better-effect/tools-test-support/lint-api-root';
 
 const REPOSITORY = path.resolve(import.meta.dirname, '../../..');
 const GATE_SCRIPT = path.join(REPOSITORY, 'packages/tools/global-changes/src/main.ts');

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { expandInputs, watches } from './support/nx-input-coverage.ts';
 import { isRecord as isJson } from '@better-effect/kernel/guards';
-import { entryOf, linesOf, stepHolding } from '../../../../tools/scripts/test/support/pr-frozen.ts';
+import { entryOf, linesOf, stepHolding } from '@better-effect/tools-test-support/pr-frozen';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
 const WORKFLOW_DIRECTORY = '.github/workflows';

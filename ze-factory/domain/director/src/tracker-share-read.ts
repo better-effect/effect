@@ -1,4 +1,4 @@
-import { causeOf, op, panic, run } from '@better-effect/kernel';
+import { causeOf, op, panic, run, settle } from '@better-effect/kernel';
 import type { Op, Result, RunContext, SleepOptions } from '@better-effect/kernel';
 import type {
   Blocker,
@@ -7,7 +7,7 @@ import type {
   TrackerComment,
   TrackerError,
 } from '@better-effect/zf-model';
-import type { PullLabels, TrackerMethods } from '@better-effect/zf-ports';
+import type { HeldItem, PullLabels, TrackerMethods, TrackerPacing } from '@better-effect/zf-ports';
 import type { ChangeFeed, FeedCover } from './change-feed.ts';
 import type { Clearable, Entry, Shelf } from './tracker-shelf.ts';
 
@@ -24,12 +24,15 @@ export interface Shelves {
   readonly heldComments: Shelf<readonly TrackerComment[]>;
 }
 
+type ItemsRead = NonNullable<TrackerPacing['heldItems']>;
+
 export interface State {
   readonly shelves: Shelves;
   readonly ids: Map<number, number>;
   readonly wrote: Map<number, number>;
   readonly now: () => number;
   readonly feed?: ChangeFeed;
+  readonly items?: ItemsRead;
   wroteAll: number;
 }
 
@@ -140,6 +143,26 @@ export function readThrough<A>(
   });
 }
 
+function partRead<A>(
+  state: State,
+  ages: Ages,
+  n: number,
+  part: {
+    readonly blockers?: boolean;
+    readonly of: (item: HeldItem) => A | undefined;
+    readonly rest: () => Op<A, TrackerError>;
+  },
+): Op<A, TrackerError> {
+  const { items } = state;
+  if (items === undefined || ages.call <= 0) return part.rest();
+  return op<{ errors: TrackerError }>('tracker-share-part')(async (ctx) => {
+    const got = await ctx.use(settle(items([n], part.blockers === true ? { blockers: [n] } : {})));
+    const item = got.kind === 'ok' ? got.value.get(n) : undefined;
+    const found = item === undefined ? undefined : part.of(item);
+    return found ?? ctx.use(part.rest());
+  });
+}
+
 function sinceFilter(
   comments: readonly TrackerComment[],
   since: string,
@@ -167,7 +190,11 @@ export function commentsRead(
       const list = kept === undefined ? undefined : await kept.read;
       if (since !== undefined && list?.kind === 'ok') return sinceFilter(list.value, since);
       const key = `${whole}${since ?? ''}`;
-      const made = (): Op<readonly TrackerComment[], TrackerError> => methods.comments(n, since);
+      const rest = (): Op<readonly TrackerComment[], TrackerError> => methods.comments(n, since);
+      const made =
+        since === undefined
+          ? () => partRead(state, ages, n, { of: (item) => item.comments, rest })
+          : rest;
       return ctx.use(
         readThrough(state, { shelf, held, key, cover, item: n, made }, ages, learn(n)),
       );
@@ -197,16 +224,24 @@ export function readsOf(
           cover: 'item',
           key: String(n),
           item: n,
-          made: () => methods.issue(n),
+          made: () =>
+            partRead(state, ages, n, { of: (item) => item.issue, rest: () => methods.issue(n) }),
         },
         ages,
       ),
     comments: commentsRead(state, methods, ages),
     dependencies: (n) =>
-      one(shelves.dependencies, n, () => methods.dependencies(n), {
-        cover: 'edges',
-        on: (blockers) => blockers.map((blocker) => blocker.number),
-      }),
+      one(
+        shelves.dependencies,
+        n,
+        () =>
+          partRead(state, ages, n, {
+            blockers: true,
+            of: (item) => item.blockers,
+            rest: () => methods.dependencies(n),
+          }),
+        { cover: 'edges', on: (blockers) => blockers.map((blocker) => blocker.number) },
+      ),
     pull: (n) => one(shelves.pull, n, () => methods.pull(n)),
     pullComments: (n) =>
       readThrough(
@@ -216,7 +251,11 @@ export function readsOf(
           cover: 'item',
           key: String(n),
           item: n,
-          made: () => methods.pullComments(n),
+          made: () =>
+            partRead(state, ages, n, {
+              of: (item) => item.comments,
+              rest: () => methods.pullComments(n),
+            }),
         },
         ages,
         (value) => {

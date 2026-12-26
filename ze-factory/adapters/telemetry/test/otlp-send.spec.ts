@@ -4,7 +4,8 @@ import { unreachable } from '@better-effect/core';
 import { err, ok, run } from '@better-effect/kernel';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { OtelReportError } from '../src/errors.ts';
-import { sendOtlp, tracesURLOf } from '../src/otlp-send.ts';
+import { tracesURLOf } from '@better-effect/zf-model';
+import { sendOtlp } from '../src/otlp-send.ts';
 import type { OtlpPost, OtlpTarget } from '../src/otlp-send.ts';
 
 const TRACES = 'http://127.0.0.1:4318/v1/traces';

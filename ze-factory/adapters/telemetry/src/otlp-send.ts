@@ -1,7 +1,8 @@
 import { mapError, timeout } from '@better-effect/core';
-import { op, settleSync } from '@better-effect/kernel';
+import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
+import { DEFAULT_OTEL, tracesURLOf } from '@better-effect/zf-model';
 import { parseLine } from '@better-effect/zf-harness-contract/otel';
 import { loopbackPost } from './airlocks/loopback-post.ts';
 import type { LoopbackAnswer } from './airlocks/loopback-post.ts';
@@ -14,18 +15,8 @@ export interface OtlpTarget {
   readonly limitMs?: number;
 }
 
-export const LOCAL_COLLECTOR = 'http://127.0.0.1:4318';
-const TRACES_PATH = '/v1/traces';
+export const LOCAL_COLLECTOR: string = DEFAULT_OTEL.endpoint;
 const SEND_LIMIT_MS = 10_000;
-const LOOPBACK: readonly string[] = Object.freeze(['127.0.0.1', '[::1]']);
-
-export function tracesURLOf(endpoint: string): string | undefined {
-  const parsed = settleSync(() => new URL(endpoint));
-  if (parsed.kind !== 'ok') return undefined;
-  const { protocol, hostname, username, password, origin } = parsed.value;
-  const local = protocol === 'http:' && LOOPBACK.includes(hostname);
-  return local && username === '' && password === '' ? `${origin}${TRACES_PATH}` : undefined;
-}
 
 function rejectedIn(text: string): number {
   const answer = parseLine(text);

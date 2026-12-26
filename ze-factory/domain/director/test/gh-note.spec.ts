@@ -222,4 +222,16 @@ describe('the steps of a low budget: unit tests generated from this BDD descript
     ]);
     expect([claimsWait(undefined), claimsWait(budgetOf(true))]).toStrictEqual([false, false]);
   });
+
+  it('[GHST-04] a write lane that is shut holds the claims at any level and is in the gh-calls event, and an open lane does neither (valid, invalid)', () => {
+    const open = budgetOf(false, 4000);
+    expect(claimsWait({ ...open, level: 'ok', writesShutMs: 30_000 })).toBe(true);
+    expect(claimsWait({ ...open, level: 'ok', writesShutMs: 0 })).toBe(false);
+    const events: LogEvent[] = [];
+    const tally = () => ({ kinds: { 'issues.get': 1 }, notModified: 0 });
+    const budget = { ...open, writesShutMs: 30_000 };
+    noteGh(inputOf(events, { total: 1, tally, budget }), newGhNote());
+    noteGh(inputOf(events, { total: 1, tally, budget: open }), newGhNote());
+    expect(events.map((each) => each.detail?.['writesShutMs'])).toStrictEqual([30_000, undefined]);
+  });
 });

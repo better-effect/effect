@@ -37,11 +37,10 @@ export const STATIC_SCOPES: Readonly<
   'tooling-packages': ['packages/cli/**', 'packages/lint/**', 'packages/tools/**', 'ze-factory/**'],
   lib: ['packages/core/src/**/*.ts', 'packages/kernel/src/**/*.ts'],
   kernel: ['packages/kernel/**'],
-  'throw-fixtures': ['tools/fixtures/**', 'tools/lint-fixtures/**', 'packages/*/test/fixtures/**'],
   tools: ['tools/**/*.ts'],
   test: ['**/test/**', '**/*.spec.ts'],
   'spec-files': ['packages/*/test/**', 'tools/**/test/**', '**/*.spec.ts'],
-  'strict-equal-specs': ['packages/core/test/**'],
+  'strict-equal-specs': ['packages/core/test/**', 'packages/lint/test/**'],
   'config-files': ['**/*.config.ts', '**/*.plugin.ts'],
   'tool-scripts': ['tools/scripts/**/*.ts'],
   'strict-boolean-scope': [
