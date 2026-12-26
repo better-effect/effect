@@ -1,18 +1,20 @@
-import { identifierName, isInside, isRecord, nodesOf, stringTextOf } from '../../kit/ast.ts';
+import { isInside, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { scopeOf } from '../../kit/imports.ts';
 import { unwrapped } from '../../kit/local-binding.ts';
-import { listOf, visibleVariable } from '../../kit/node-guards.ts';
+import { listOf } from '../../kit/node-guards.ts';
 import {
+  constantOf,
   importOf,
   isArgumentVector,
   isGlobalNamed,
   isSourcePart,
+  keyName,
   memberName,
+  propertyOf,
   textOf,
   userSourceOf,
 } from './user-sources.ts';
-import type { FileReading } from './user-sources.ts';
+import type { Constant, FileReading } from './user-sources.ts';
 
 interface Walk {
   readonly reading: FileReading;
@@ -53,14 +55,15 @@ const GLOBAL_FUNCTIONS: ReadonlySet<string> = new Set([
   'decodeURIComponent',
 ]);
 
-const SCRIPT_ENTRIES: ReadonlySet<unknown> = new Set([0, 1]);
+const SCRIPT_ENTRIES: ReadonlySet<unknown> = new Set([0, 1, '0', '1']);
 
 const CLEAN_MEMBER = 'length';
 
 function follow(walk: Walk, node: unknown): string | undefined {
-  if (!isRecord(node) || walk.seen.has(node)) return undefined;
-  walk.seen.add(node);
-  return userSourceOf(walk.reading, node) ?? STEPS.get(String(node['type']))?.(walk, node);
+  const target = unwrapped(node);
+  if (target === undefined || walk.seen.has(target)) return undefined;
+  walk.seen.add(target);
+  return userSourceOf(walk.reading, target) ?? STEPS.get(String(target['type']))?.(walk, target);
 }
 
 function firstSource(walk: Walk, nodes: readonly unknown[]): string | undefined {
@@ -72,14 +75,13 @@ function firstSource(walk: Walk, nodes: readonly unknown[]): string | undefined 
 }
 
 function followKey(walk: Walk, declarator: NodeRecord, name: NodeRecord): string | undefined {
-  const pattern = declarator['id'];
   const value = declarator['init'];
-  const properties = isRecord(pattern) ? nodesOf(pattern['properties']) : [];
-  const property = properties.find(
-    (entry) => entry['type'] === 'Property' && isInside(name, entry),
-  );
+  const property = propertyOf(declarator['id'], name);
   const key = property?.['key'];
-  const part = identifierName(key) ?? stringTextOf(key);
+  if (isRecord(key) && SCRIPT_ENTRIES.has(key['value'])) {
+    return isArgumentVector(walk.reading, value) ? undefined : follow(walk, value);
+  }
+  const part = property === undefined ? undefined : keyName(property);
   if (part === CLEAN_MEMBER) return undefined;
   if (part === undefined || !isRecord(value) || !isSourcePart(walk.reading, value, part)) {
     return follow(walk, value);
@@ -109,25 +111,17 @@ function followDeclarator(
   return follow(walk, declarator['init']);
 }
 
-function followConstant(walk: Walk, declarator: NodeRecord, name: NodeRecord): string | undefined {
+function followConstant(walk: Walk, { declarator, name }: Constant): string | undefined {
   const declaration = declarator['parent'];
-  if (!isRecord(declaration) || declaration['kind'] !== 'const') return undefined;
-  const loop = declaration['parent'];
+  const loop = isRecord(declaration) ? declaration['parent'] : undefined;
   const isListed =
     isRecord(loop) && loop['type'] === 'ForOfStatement' && loop['left'] === declaration;
   return isListed ? follow(walk, loop['right']) : followDeclarator(walk, declarator, name);
 }
 
 function followName(walk: Walk, node: NodeRecord): string | undefined {
-  const scope = scopeOf(walk.reading.context, node);
-  const definitions = visibleVariable(scope, String(node['name']))?.defs ?? [];
-  const [definition] = definitions;
-  if (definitions.length !== 1 || definition?.type !== 'Variable') return undefined;
-  const declarator: unknown = definition.node;
-  const name: unknown = definition.name;
-  return isRecord(declarator) && isRecord(name)
-    ? followConstant(walk, declarator, name)
-    : undefined;
+  const constant = constantOf(walk.reading, node);
+  return constant === undefined ? undefined : followConstant(walk, constant);
 }
 
 function isScriptEntry(walk: Walk, member: NodeRecord): boolean {
@@ -200,12 +194,6 @@ const STEPS: ReadonlyMap<string, Step> = new Map<string, Step>([
   ['AwaitExpression', followArgument],
   ['SpreadElement', followArgument],
   ['ChainExpression', followExpression],
-  ['ParenthesizedExpression', followExpression],
-  ['TSAsExpression', followExpression],
-  ['TSInstantiationExpression', followExpression],
-  ['TSNonNullExpression', followExpression],
-  ['TSSatisfiesExpression', followExpression],
-  ['TSTypeAssertion', followExpression],
 ]);
 
 export function sourceReaching(reading: FileReading, node: NodeRecord): string | undefined {

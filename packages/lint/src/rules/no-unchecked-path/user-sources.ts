@@ -1,5 +1,12 @@
 import type { Context, Node } from '@oxlint/plugins';
-import { asNode, identifierName, isRecord, nodesOf, stringTextOf } from '../../kit/ast.ts';
+import {
+  asNode,
+  identifierName,
+  isInside,
+  isRecord,
+  nodesOf,
+  stringTextOf,
+} from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { importedNames, resolvesToImport, scopeOf } from '../../kit/imports.ts';
 import type { ImportedName } from '../../kit/imports.ts';
@@ -92,6 +99,41 @@ export function memberName(member: NodeRecord): string | undefined {
   return member['computed'] === true ? stringTextOf(property) : identifierName(property);
 }
 
+export function keyName(property: NodeRecord): string | undefined {
+  const key = property['key'];
+  if (property['computed'] === true) return stringTextOf(key);
+  return identifierName(key) ?? stringTextOf(key);
+}
+
+export function propertyOf(pattern: unknown, name: NodeRecord): NodeRecord | undefined {
+  const properties = isRecord(pattern) ? nodesOf(pattern['properties']) : [];
+  return properties.find((entry) => entry['type'] === 'Property' && isInside(name, entry));
+}
+
+export interface Constant {
+  readonly declarator: NodeRecord;
+  readonly name: NodeRecord;
+}
+
+export function constantOf(reading: FileReading, node: NodeRecord): Constant | undefined {
+  const variable = visibleVariable(scopeOf(reading.context, node), String(node['name']));
+  const definitions = variable?.defs ?? [];
+  const [definition] = definitions;
+  if (definitions.length !== 1 || definition?.type !== 'Variable') return undefined;
+  const declarator: unknown = definition.node;
+  const name: unknown = definition.name;
+  if (!isRecord(declarator) || !isRecord(name)) return undefined;
+  const declaration = declarator['parent'];
+  return isRecord(declaration) && declaration['kind'] === 'const'
+    ? { declarator, name }
+    : undefined;
+}
+
+function bare(node: unknown): NodeRecord | undefined {
+  const target = unwrapped(node);
+  return target?.['type'] === 'ChainExpression' ? unwrapped(target['expression']) : target;
+}
+
 interface Definition {
   readonly type: string;
   readonly node: unknown;
@@ -126,7 +168,7 @@ function isRequest(reading: FileReading, node: NodeRecord): boolean {
   if (node['type'] !== 'MemberExpression') return isParameterNamed(reading, node, REQUEST_NAMES);
   const name = memberName(node);
   return (
-    name !== undefined && REQUEST_NAMES.has(name) && isParameter(reading, unwrapped(node['object']))
+    name !== undefined && REQUEST_NAMES.has(name) && isParameter(reading, bare(node['object']))
   );
 }
 
@@ -139,7 +181,7 @@ function isProcess(reading: FileReading, node: NodeRecord): boolean {
 }
 
 export function isSourcePart(reading: FileReading, object: unknown, part: string): boolean {
-  const holder = unwrapped(object);
+  const holder = bare(object);
   if (holder === undefined) return false;
   if (part === ARGUMENT_VECTOR) return isProcess(reading, holder);
   if (REQUEST_PARTS.has(part) && isRequest(reading, holder)) return true;
@@ -161,10 +203,33 @@ export function userSourceOf(reading: FileReading, node: NodeRecord): string | u
     : undefined;
 }
 
-export function isArgumentVector(reading: FileReading, node: unknown): boolean {
-  const target = unwrapped(node);
+function isTakenFromProcess(reading: FileReading, { declarator, name }: Constant): boolean {
+  const property = propertyOf(declarator['id'], name);
+  if (property === undefined || keyName(property) !== ARGUMENT_VECTOR) return false;
+  const value = property['value'];
+  const isBound = value === name || (isRecord(value) && value['left'] === name);
+  return isBound && isSourcePart(reading, declarator['init'], ARGUMENT_VECTOR);
+}
+
+function isVectorName(reading: FileReading, node: NodeRecord, seen: Set<NodeRecord>): boolean {
+  if (isImportedVector(reading, node)) return true;
+  const constant = node['type'] === 'Identifier' ? constantOf(reading, node) : undefined;
+  if (constant === undefined || seen.has(constant.declarator)) return false;
+  seen.add(constant.declarator);
+  const { declarator, name } = constant;
+  return declarator['id'] === name
+    ? isArgumentVector(reading, declarator['init'], seen)
+    : isTakenFromProcess(reading, constant);
+}
+
+export function isArgumentVector(
+  reading: FileReading,
+  node: unknown,
+  seen = new Set<NodeRecord>(),
+): boolean {
+  const target = bare(node);
   if (target === undefined) return false;
-  if (target['type'] !== 'MemberExpression') return isImportedVector(reading, target);
+  if (target['type'] !== 'MemberExpression') return isVectorName(reading, target, seen);
   return (
     memberName(target) === ARGUMENT_VECTOR &&
     isSourcePart(reading, target['object'], ARGUMENT_VECTOR)
