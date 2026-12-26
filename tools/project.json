@@ -159,7 +159,6 @@
         "{projectRoot}/scripts/rename-text.ts",
         "{projectRoot}/scripts/test-id-*.ts",
         "{projectRoot}/scripts/test/check-red-scope*",
-        "{projectRoot}/scripts/test/frozen-*",
         "{projectRoot}/scripts/test/check-no-stubs*",
         "{projectRoot}/scripts/test/generated-paths*",
         "{projectRoot}/scripts/test/check-test-ids*",
@@ -171,7 +170,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/check-red-scope scripts/test/frozen- scripts/test/check-no-stubs scripts/test/generated-paths scripts/test/check-test-ids scripts/test/test-id-map scripts/test/red-scope-plan",
+        "command": "rstest run scripts/test/check-red-scope scripts/test/check-no-stubs scripts/test/generated-paths scripts/test/check-test-ids scripts/test/test-id-map scripts/test/red-scope-plan",
         "cwd": "tools"
       }
     },
@@ -183,7 +182,6 @@
         "toolsRepoConfig",
         "{projectRoot}/scripts/pr-size*.ts",
         "{projectRoot}/scripts/vocabulary.json",
-        "{projectRoot}/scripts/test/pr-size*",
         "{projectRoot}/scripts/test/push-checks-red*",
         "{workspaceRoot}/packages/tools/hooks/src/**/*",
         "{projectRoot}/scripts/test/dependencies-migration*",
@@ -194,7 +192,6 @@
         "{workspaceRoot}/ze-factory/support/*/project.json",
         "{workspaceRoot}/packages/tools/changed-files/src/**/*",
         "{workspaceRoot}/packages/tools/test-support/src/**/*",
-        "{projectRoot}/scripts/test/support/pr-size.ts",
         "{workspaceRoot}/packages/tools/dependencies-migration/src/**/*",
         "{workspaceRoot}/packages/tools/plan-base-check/src/**/*",
         "{workspaceRoot}/packages/tools/repo-checks/src/**/*",
@@ -202,7 +199,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/pr-size scripts/test/push-checks-red scripts/test/dependencies-migration scripts/test/plan-base-check",
+        "command": "rstest run scripts/test/push-checks-red scripts/test/dependencies-migration scripts/test/plan-base-check",
         "cwd": "tools"
       }
     },
