@@ -6,7 +6,7 @@ import { coreNames, opBodyAt } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { makeClassifier } from './no-ambient-clock/classify.ts';
-import type { Classified } from './no-ambient-clock/classify.ts';
+import type { AmbientSource, Classified } from './no-ambient-clock/classify.ts';
 import { contextRewrite } from './no-ambient-clock/suggest.ts';
 import type { FixBuilder } from './no-ambient-clock/suggest.ts';
 
@@ -16,9 +16,9 @@ export const AMBIENT_SOURCES: readonly AmbientSource[] = Object.freeze([
   'setTimeout',
   'setInterval',
   'Math.random',
+  'crypto.randomUUID',
+  'crypto.getRandomValues',
 ]);
-
-export type AmbientSource = 'Date.now' | 'new Date' | 'setTimeout' | 'setInterval' | 'Math.random';
 
 export interface NoAmbientClockOptions {
   readonly sources?: readonly AmbientSource[];
@@ -38,11 +38,17 @@ function reportAmbient(
   }
   context.report({
     node: asNode(node),
-    messageId: 'ambientClock',
+    messageId: messageIdOf(found.source),
     ...(fix === undefined || found.member === undefined
       ? {}
       : { suggest: [{ messageId: found.member === 'now' ? 'useNow' : 'useRandom', fix }] }),
   });
+}
+
+function messageIdOf(source: AmbientSource): string {
+  if (source === 'crypto.randomUUID') return 'ambientUUID';
+  if (source === 'crypto.getRandomValues') return 'ambientRandomBytes';
+  return 'ambientClock';
 }
 
 export const noAmbientClockRule: YagniRule = Object.freeze(
@@ -60,7 +66,9 @@ export const noAmbientClockRule: YagniRule = Object.freeze(
           additionalProperties: false,
         },
       ],
-      docs: { description: 'Report Date.now, new Date, timers and Math.random inside an op body.' },
+      docs: {
+        description: 'Report ambient time, timers, randomness and crypto IDs inside an op body.',
+      },
       messages: messagesOf('no-ambient-clock'),
     },
     defaultOptions: [{ sources: AMBIENT_SOURCES }],
@@ -75,7 +83,7 @@ export const noAmbientClockRule: YagniRule = Object.freeze(
         },
         Program(program: Node): void {
           const opNames = coreNames(program);
-          const classify = makeClassifier(context);
+          const classify = makeClassifier(context, program);
           const visit = (node: NodeRecord): void => {
             const found = classify(node);
             const body = found === undefined ? undefined : opBodyAt(node, opNames);

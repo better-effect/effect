@@ -235,7 +235,7 @@ export function replacesMember(variable: ScopeVariable, name: string): boolean {
   });
 }
 
-function writtenApartFromDeclaration(variable: ScopeVariable): boolean {
+export function writtenApartFromDeclaration(variable: ScopeVariable): boolean {
   const declared = firstDefinition(variable)?.name;
   const declaredRange = isRecord(declared) ? rangeOf(declared) : undefined;
   return variable.references.some((reference) => {
