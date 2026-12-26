@@ -34,9 +34,8 @@ The table repeats the Akamai column of the [runtime compatibility matrix](archit
 
 ### Not shipped yet
 
-Do not depend on a deployment on Akamai today. The vendor docs do not list `AbortController` or `AbortSignal` as globals, and core needs both. Two pieces that would bridge this gap are not shipped:
+Do not depend on a deployment on Akamai today. The vendor docs do not list `AbortController` or `AbortSignal` as globals, and core needs both. Make `import '@better-effect/core/shim'` the first import of the entry file: it is our own code that installs the two classes when they are missing. One piece is not shipped:
 
-- `@better-effect/core/shim`, our own code that installs the two classes when they are missing (#468).
 - The import that the `init` command adds for that shim (#310).
 
 Neither statement says that a deployment was tried, or that it fails. It says what is missing today.

@@ -1,6 +1,6 @@
 # DEFAULT_ATTEMPT
 
-No summary yet.
+The attempt number that an op sees when its run context gives none.
 
 ```dts
 export declare const DEFAULT_ATTEMPT = 1;
