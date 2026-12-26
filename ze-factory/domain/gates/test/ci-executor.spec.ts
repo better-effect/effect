@@ -27,6 +27,17 @@ const PR_RUN = runRow({
   headBranch: 'issue-3570',
 });
 
+const CLEAN_STEP = 'Runner gate clean-room';
+const CLEAN_ASK = {
+  gate: 'clean-room',
+  step: 'clean-room',
+  command: ['node', '/main/clean-room.ts', 'packages'],
+};
+const CLEAN_SEED: CiSeed = {
+  config: { ciGates: ['lint-types', 'clean-room'] },
+  workflowText: `      - name: ${CLEAN_STEP}\n`,
+};
+
 async function asked(bench: ReturnType<typeof ciBench>, patch: Partial<GateAsk> = {}) {
   const done = await run(bench.executor.run(askOf(patch)), {}, { clock: bench.clock });
   const answer: GateAnswer | undefined = done.kind === 'ok' ? done.value : undefined;
@@ -42,7 +53,7 @@ function pushesOf(bench: ReturnType<typeof ciBench>): number {
   return bench.git.calls.filter((call) => call.method === 'pushSha').length;
 }
 
-describe('the CI executor of a gate: unit tests generated from this BDD description: Given a gate that the config sends to CI, When no run exists for the head, Then the runner pushes the head to a gate branch, waits for the step of the gate and passes with it, and a second gate of the head starts no second run (CIX-01, CIX-02), a failed step gives its own part of the log (CIX-03), and a run that PR CI made for the head is used and nothing is pushed (CIX-04); When a run is of another sha, repository, event, workflow or branch, Then it is refused (CIX-05, CIX-06); When no run starts, the run is late, the step is skipped or cancelled, or the PR step failed, Then the answer is a fallback with its cause (CIX-07 to CIX-10); When the branch changes .github, holds no workflow, cannot be pushed or the tracker refuses a read, Then the answer is a fallback (CIX-11 to CIX-13); When a gate is not listed or the run is stopped, Then CI is not asked or no longer awaited (CIX-14, CIX-15); When the round ends, Then only a branch that this runner pushed is deleted (CIX-16); When an older gate branch of the item refuses the push, Then it is deleted and the head is pushed once more (CIX-17); When two gates of one item ask at the same time, Then they share one push (CIX-18); When the workflow has two jobs, Then a step is found in either job, and a failed step is answered when its own job ended while the other job still runs (CIX-19); Given shareReads, When more gates of one head wait, Then one read of the jobs serves them all, an answer that a read already holds costs no read, and an old read is made again (CIX-20, CIX-21), and without the key each gate reads for itself (CIX-22)', () => {
+describe('the CI executor of a gate: unit tests generated from this BDD description: Given a gate that the config sends to CI, When no run exists for the head, Then the runner pushes the head to a gate branch, waits for the step of the gate and passes with it, and a second gate of the head starts no second run (CIX-01, CIX-02), a failed step gives its own part of the log (CIX-03), and a run that PR CI made for the head is used and nothing is pushed (CIX-04); When a run is of another sha, repository, event, workflow or branch, Then it is refused (CIX-05, CIX-06); When no run starts, the run is late, the step is skipped or cancelled, or the PR step failed, Then the answer is a fallback with its cause (CIX-07 to CIX-10); When the branch changes .github, holds no workflow, cannot be pushed or the tracker refuses a read, Then the answer is a fallback (CIX-11 to CIX-13); When a gate is not listed or the run is stopped, Then CI is not asked or no longer awaited (CIX-14, CIX-15); When the round ends, Then only a branch that this runner pushed is deleted (CIX-16); When an older gate branch of the item refuses the push, Then it is deleted and the head is pushed once more (CIX-17); When two gates of one item ask at the same time, Then they share one push (CIX-18); When the workflow has two jobs, Then a step is found in either job, and a failed step is answered when its own job ended while the other job still runs (CIX-19); Given shareReads, When more gates of one head wait, Then one read of the jobs serves them all, an answer that a read already holds costs no read, and an old read is made again (CIX-20, CIX-21), and without the key each gate reads for itself (CIX-22); Given the clean room, whose command is no nx target, Then only its own step answers it (CIX-23), a commit whose workflow has no such step falls back at once with no push (CIX-24), and a run of the PR never answers it (CIX-25)', () => {
   it('[CIX-01] a passing step of the started run is a pass with code 0, and the log is not read (valid)', async () => {
     const { bench, answer } = await answered({
       runs: [[], [], [runRow()]],
@@ -360,5 +371,43 @@ describe('the CI executor of a gate: unit tests generated from this BDD descript
     await asked(bench);
     await asked(bench, VOCABULARY);
     expect(jobReads(bench)).toBe(2);
+  });
+
+  it('[CIX-23] the clean room takes the answer of its own step (valid, invalid)', async () => {
+    const seed = { ...CLEAN_SEED, runs: [[], [runRow()]] };
+    const passed = await answered({ ...seed, jobs: [[jobRow([stepRow(CLEAN_STEP)])]] }, CLEAN_ASK);
+    expect(passed.answer).toMatchObject({ kind: 'ran', code: 0, source: 'started' });
+    expect(pushesOf(passed.bench)).toBe(1);
+    const log = 'runner-gate: clean-room\nrunner-gate-root: /ci/head\n/ci/head/a.ts:1 copies\n';
+    const failed = await answered(
+      { ...seed, jobs: [[jobRow([stepRow(CLEAN_STEP, 'failure')])]], log },
+      CLEAN_ASK,
+    );
+    expect(failed.answer).toMatchObject({ code: 1, log: `${askOf().worktree}/a.ts:1 copies\n` });
+  });
+
+  it('[CIX-24] a commit whose workflow has no step for the clean room falls back at once, with no push and no read of GitHub (invalid)', async () => {
+    const { bench, answer } = await answered({ config: CLEAN_SEED.config ?? {} }, CLEAN_ASK);
+    expect(answer).toStrictEqual({
+      kind: 'fallback',
+      why: 'the .github/workflows/runner-gates.yml of the commit has no step for clean-room',
+    });
+    expect(bench.calls).toStrictEqual([]);
+    expect(pushesOf(bench)).toBe(0);
+    expect(bench.clock.slept).toStrictEqual([]);
+  });
+
+  it('[CIX-25] a run of the PR never answers the clean room, and a commit with no workflow file falls back (invalid, exceptional)', async () => {
+    const reused = await answered({ ...CLEAN_SEED, runs: [[PR_RUN]] }, CLEAN_ASK);
+    expect(reused.answer).toStrictEqual({
+      kind: 'fallback',
+      why: 'the run of the PR has no step that answers clean-room',
+    });
+    expect(reused.bench.clock.slept).toStrictEqual([]);
+    const none = await answered({ ...CLEAN_SEED, holdsWorkflow: false }, CLEAN_ASK);
+    expect(none.answer).toMatchObject({
+      why: 'the commit holds no .github/workflows/runner-gates.yml',
+    });
+    expect(pushesOf(none.bench)).toBe(0);
   });
 });

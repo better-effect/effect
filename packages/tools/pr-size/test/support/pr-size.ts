@@ -12,9 +12,9 @@ import {
 } from '@better-effect/tools-test-support/isolated-git';
 import type { GitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 
-export const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
+const SCRIPT = path.join(import.meta.dirname, '../../src/main.ts');
 
-const SCRIPT = path.join(REPO_ROOT, 'tools/scripts/pr-size.ts');
+export const GUIDE = 'ai-sdlc/responsibilities/plan/split-a-large-issue.md';
 
 const CALLER_VARIABLES: readonly string[] = [
   'PR_SIZE_BASE',
@@ -119,8 +119,12 @@ export function repository(base: Files = {}): Repo {
   return repo;
 }
 
-export function run(repo: Repo, variables: GitEnvironment = {}): Outcome {
-  const result = spawnSync(execPath, [SCRIPT], {
+export function run(
+  repo: Repo,
+  variables: GitEnvironment = {},
+  args: readonly string[] = ['--guide', GUIDE],
+): Outcome {
+  const result = spawnSync(execPath, ['--conditions=@better-effect/source', SCRIPT, ...args], {
     cwd: repo.cwd,
     env: { ...repo.env, PR_SIZE_BASE: 'main', ...variables },
     encoding: 'utf8',

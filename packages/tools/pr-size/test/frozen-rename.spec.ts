@@ -7,8 +7,8 @@ import {
   explainChange,
   firstUnexplained,
   renameOf,
-} from '../rename-text.ts';
-import type { Rename } from '../rename-text.ts';
+} from '../src/rename-text.ts';
+import type { Rename } from '../src/rename-text.ts';
 
 const swap = (oldName: string, newName: string): Rename => ({ oldName, newName });
 
@@ -27,14 +27,14 @@ const MALFORMED: readonly string[] = [
 ];
 
 describe('renameOf', () => {
-  it('[RN-01] a trailer with two different identifiers is read into the old and the new name [regression]', () => {
+  it('[RN-01] a trailer with two different identifiers is read into the old and the new name', () => {
     expect(RENAME_TRAILER_KEY).toBe('Rename-only');
     expect(renameOf('messageId -> messageID')).toEqual(swap('messageId', 'messageID'));
     expect(renameOf('  nowMs   ->   now  ')).toEqual(swap('nowMs', 'now'));
     expect(renameOf('$a -> _b9')).toEqual(swap('$a', '_b9'));
   });
 
-  it('[RN-02] each malformed trailer gives no rename (invalid) [regression]', () => {
+  it('[RN-02] each malformed trailer gives no rename (invalid)', () => {
     for (const text of MALFORMED) {
       expect({ text, rename: renameOf(text) }).toStrictEqual({ text, rename: undefined });
     }

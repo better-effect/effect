@@ -25,7 +25,13 @@ import {
 import { runDirector } from '../src/loop.ts';
 import { newMemory } from '../src/loop-context.ts';
 import type { WiringContext } from '../src/loop-context.ts';
-import { adoptAtStart, detachedOf, lanesBeside, runExecOf } from '../src/loop-jobs.ts';
+import {
+  adoptAtStart,
+  detachedOf,
+  lanesBeside,
+  placesAtStop,
+  runExecOf,
+} from '../src/loop-jobs.ts';
 import { testDeps } from './support/context.ts';
 import type { TestDeps } from './support/context.ts';
 import { quietSteps } from './support/quiet-steps.ts';
@@ -267,6 +273,21 @@ describe('detached jobs in the director: unit tests generated from this BDD desc
     }
     await finished;
     expect(order).toStrictEqual(['adopt', 'recover']);
+  });
+
+  it('[LPJ-10] the places at a stop ask for the kinds that end with the runner, and a queue with no places gives none (valid, invalid, exceptional)', () => {
+    const kinds = ['gate', 'prepare', 'request', 'upkeep'] as const;
+    const asked: string[] = [];
+    const queue: Pick<HeavyQueue, 'places'> = {
+      places: (isLost) => {
+        asked.push(kinds.filter((kind) => isLost(kind)).join(' '));
+        return [];
+      },
+    };
+    expect(placesAtStop(queue, fakeJobs().jobs)).toStrictEqual([]);
+    expect(placesAtStop(queue, undefined)).toStrictEqual([]);
+    expect(asked).toStrictEqual(['request upkeep', 'gate prepare request upkeep']);
+    expect(placesAtStop(queueOf([]), undefined)).toStrictEqual([]);
   });
 
   it.each(['check', 'request', 'upkeep'] as const)(

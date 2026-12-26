@@ -2,21 +2,17 @@ import { parseJson } from '@better-effect/tools-io';
 import { HOME_FILES, homeOf } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import { op } from '@better-effect/kernel';
-import { isRecord } from '@better-effect/kernel/guards';
+import { isRecord, isString } from '@better-effect/kernel/guards';
 import type { Op } from '@better-effect/kernel';
-import type { PauseEnds } from '@better-effect/zf-ports';
+import type { QueuePlace } from '@better-effect/zf-heavy-queue';
+import type { HeavyKind, PauseEnds } from '@better-effect/zf-ports';
 import type { LoopDeps } from './loop-context.ts';
-
-export interface QueuedSlot {
-  readonly slot: string;
-  readonly since: number;
-}
 
 export interface ResumeData {
   readonly startId: string;
   readonly at: number;
   readonly pausedUntil: PauseEnds;
-  readonly queue: readonly QueuedSlot[];
+  readonly queue: readonly QueuePlace[];
   readonly stop?: 'drain';
 }
 
@@ -30,10 +26,15 @@ function isTime(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
-function queuedOf(value: unknown): readonly QueuedSlot[] {
-  const slot = fieldOf(value, 'slot');
-  const since = fieldOf(value, 'since');
-  return typeof slot === 'string' && isTime(since) ? [{ slot, since }] : [];
+const KINDS: readonly HeavyKind[] = Object.freeze(['gate', 'prepare', 'request', 'upkeep']);
+
+function queuedOf(value: unknown): readonly QueuePlace[] {
+  if (!isRecord(value)) return [];
+  const { slot, issue, label, since, passed, leftAt } = value;
+  const kind = KINDS.find((each) => each === value['kind']);
+  if (!isString(slot) || !isString(label) || kind === undefined) return [];
+  if (!isTime(issue) || !isTime(since) || !isTime(passed) || !isTime(leftAt)) return [];
+  return [{ slot, issue, kind, label, since, passed, leftAt }];
 }
 
 function pausesOf(value: unknown): PauseEnds {
