@@ -2,8 +2,23 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach } from '@rstest/core';
+import type { DocSampleSettings } from '../../src/settings.ts';
 
-export const WORKSPACE = path.resolve(import.meta.dirname, '../../../..');
+export const WORKSPACE = path.resolve(import.meta.dirname, '../../../../..');
+
+export const SETTINGS_FILE = path.join(WORKSPACE, 'tools/config/doc-samples/doc-samples.json');
+
+export const SETTINGS: DocSampleSettings = {
+  check: {
+    pages: ['docs/**/*.md', 'packages/*/README.md', 'packages/*/docs/*.md'],
+    sources: ['docs/**/*.ts', 'docs/**/*.tsx'],
+  },
+  run: {
+    pages: ['packages/*/docs/*.md', 'docs/recipes/**/*.md'],
+    packagesFolder: 'packages',
+    baseConfig: 'tsconfig.base.json',
+  },
+};
 
 const roots: string[] = [];
 

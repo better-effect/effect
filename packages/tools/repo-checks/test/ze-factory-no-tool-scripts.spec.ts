@@ -58,6 +58,22 @@ const CHANGED_FILES_GROUP: readonly string[] = Object.freeze([
   'tools/scripts/test/support/no-stubs-fixtures.ts',
   'tools/scripts/test/support/pr-frozen.ts',
 ]);
+const DOC_SAMPLES_GROUP: readonly string[] = Object.freeze([
+  'tools/scripts/airlocks/doc-sample-io.ts',
+  'tools/scripts/doc-sample-blocks.ts',
+  'tools/scripts/doc-sample-guard.ts',
+  'tools/scripts/doc-sample-model.ts',
+  'tools/scripts/doc-sample-report.ts',
+  'tools/scripts/doc-sample-run.ts',
+  'tools/scripts/docs-samples.ts',
+  'tools/scripts/test/doc-sample-blocks.spec.ts',
+  'tools/scripts/test/doc-sample-gate.spec.ts',
+  'tools/scripts/test/doc-sample-guard.spec.ts',
+  'tools/scripts/test/doc-sample-report.spec.ts',
+  'tools/scripts/test/doc-sample-run.spec.ts',
+  'tools/scripts/test/docs-samples.spec.ts',
+  'tools/scripts/test/support/doc-sample-fixture.ts',
+]);
 const CONFIG_FILE = 'ze-factory/config/ze-factory.json';
 const MIN_FILES = 300;
 const roots: string[] = [];
@@ -203,6 +219,12 @@ describe('ze-factory and tools/scripts: unit tests generated from this BDD descr
   it('[ZNS-08] no file of the changed-files group is at its old path under tools/scripts (invalid) @DL-580', () => {
     expect(
       CHANGED_FILES_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
+    ).toStrictEqual([]);
+  });
+
+  it('[ZNS-09] no file of the doc sample group is at its old path under tools/scripts (invalid) @DL-580', () => {
+    expect(
+      DOC_SAMPLES_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
     ).toStrictEqual([]);
   });
 });

@@ -1,10 +1,16 @@
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { main, runDocSamples } from '../doc-sample-run.ts';
-import type { DocSampleReport, SampleProblem } from '../doc-sample-model.ts';
+import { main, runDocSamples } from '../src/doc-sample-run.ts';
+import type { DocSampleReport, SampleProblem } from '../src/doc-sample-model.ts';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
-import { WORKSPACE, fenced, pageRootWith } from './support/doc-sample-fixture.ts';
+import {
+  SETTINGS,
+  SETTINGS_FILE,
+  WORKSPACE,
+  fenced,
+  pageRootWith,
+} from './support/doc-sample-fixture.ts';
 
 const RUN_TIMEOUT_MS = 120_000;
 const HANG_LIMIT_MS = 1_500;
@@ -63,7 +69,11 @@ const reports: DocSampleReport[] = [];
 function sharedReport(): DocSampleReport {
   const [first] = reports;
   if (first !== undefined) return first;
-  const report = runDocSamples({ pageRoot: pageRootWith(PAGES), workspace: WORKSPACE });
+  const report = runDocSamples({
+    pageRoot: pageRootWith(PAGES),
+    workspace: WORKSPACE,
+    settings: SETTINGS.run,
+  });
   reports.push(report);
   return report;
 }
@@ -183,6 +193,7 @@ describe('doc sample run: the whole gate over fixture pages', () => {
           [`${DOCS}/hang.md`]: page('ts', ['setInterval(() => {}, 1000);']),
         }),
         workspace: WORKSPACE,
+        settings: SETTINGS.run,
         timeoutMs: HANG_LIMIT_MS,
       });
       expect(report.problems).toHaveLength(1);
@@ -214,7 +225,11 @@ describe('doc sample run: the whole gate over fixture pages', () => {
     '[DX-27] two runs over the same pages give the same problems in the same order',
     () => {
       const first = sharedReport();
-      const second = runDocSamples({ pageRoot: pageRootWith(PAGES), workspace: WORKSPACE });
+      const second = runDocSamples({
+        pageRoot: pageRootWith(PAGES),
+        workspace: WORKSPACE,
+        settings: SETTINGS.run,
+      });
       const places = (report: DocSampleReport) =>
         report.problems.map(({ file, line, column, kind }) => [file, line, column, kind]);
       expect(places(second)).toStrictEqual(places(first));
@@ -231,6 +246,7 @@ describe('doc sample run: the whole gate over fixture pages', () => {
       const passing = runDocSamples({
         pageRoot: pageRootWith({ [`${DOCS}/ok.md`]: PAGES[`${DOCS}/ok.md`] ?? [] }),
         workspace: WORKSPACE,
+        settings: SETTINGS.run,
       });
       expect(passing.problems).toStrictEqual([]);
       expect(passing.samples).toBe(1);
@@ -241,6 +257,7 @@ describe('doc sample run: the whole gate over fixture pages', () => {
           [`${DOCS}/throws.md`]: PAGES[`${DOCS}/throws.md`] ?? [],
         }),
         workspace: WORKSPACE,
+        settings: SETTINGS.run,
       });
       expect(failing.problems.length).toBeGreaterThan(0);
       expect(leftoversSince(before)).toStrictEqual([]);
@@ -266,25 +283,31 @@ describe('doc sample run: pages with nothing to run', () => {
   const capture = useConsoleCapture();
 
   it('[DX-29] a page root with no page, and a page with only dts blocks, give zero samples and no problem', () => {
-    const empty = runDocSamples({ pageRoot: pageRootWith({}), workspace: WORKSPACE });
+    const empty = runDocSamples({
+      pageRoot: pageRootWith({}),
+      workspace: WORKSPACE,
+      settings: SETTINGS.run,
+    });
     expect(empty).toStrictEqual({ pages: 0, samples: 0, problems: [] });
     const signatures = runDocSamples({
       pageRoot: pageRootWith({ [`${DOCS}/signatures.md`]: PAGES[`${DOCS}/signatures.md`] ?? [] }),
       workspace: WORKSPACE,
+      settings: SETTINGS.run,
     });
     expect(signatures).toStrictEqual({ pages: 1, samples: 0, problems: [] });
   });
 
   it('[DX-31] main with an unknown option prints the usage and returns 2, and main with --pages naming a clean page root returns 0', () => {
-    expect(main(['--bogus'], WORKSPACE)).toBe(2);
+    const config = ['--config', SETTINGS_FILE];
+    expect(main([...config, '--bogus'], WORKSPACE)).toBe(2);
     expect(capture.errors.join('\n')).toContain('--pages <dir>');
     capture.errors.splice(0);
     const clean = pageRootWith({ [`${DOCS}/signatures.md`]: PAGES[`${DOCS}/signatures.md`] ?? [] });
-    expect(main(['--pages', clean], WORKSPACE)).toBe(0);
+    expect(main([...config, '--pages', clean], WORKSPACE)).toBe(0);
     expect(capture.logs.at(-1)).toBe('doc-samples: 0 problems in 0 samples of 1 pages');
     expect(capture.errors).toStrictEqual([]);
     const marked = pageRootWith({ [`${DOCS}/skipped.md`]: page('ts skip', ['const a = 1;']) });
-    expect(main(['--pages', marked], WORKSPACE)).toBe(1);
+    expect(main([...config, '--pages', marked], WORKSPACE)).toBe(1);
     expect(capture.errors.join('\n')).toContain(`${DOCS}/skipped.md:${String(FENCE_LINE)} marker:`);
     expect(capture.logs.at(-1)).toBe('doc-samples: 1 problems in 0 samples of 1 pages');
   });

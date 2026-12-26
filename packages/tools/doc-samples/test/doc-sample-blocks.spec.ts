@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
-import { samplesOfPage } from '../doc-sample-blocks.ts';
-import type { DocSample, SampleProblem } from '../doc-sample-model.ts';
+import { samplesOfPage } from '../src/doc-sample-blocks.ts';
+import type { DocSample, SampleProblem } from '../src/doc-sample-model.ts';
 import { fenced } from './support/doc-sample-fixture.ts';
 
 const PAGE = 'packages/alpha/docs/page.md';
@@ -74,8 +74,9 @@ describe('doc sample blocks: reading samples from a page', () => {
       [1, 4, 7, 10, 13].map((line) => problem(line, 'marker')),
     );
     expect(scanned.problems.every(({ message }) => message.length > 0)).toBe(true);
-    expect(scanned.problems[0]?.message).toContain('fragment');
-    expect(scanned.problems[0]?.message).toContain('exit=');
+    expect(scanned.problems[0]?.message).toBe(
+      'unknown word "skip"; use "fragment" or "exit=<1 to 255>", one of them at most',
+    );
   });
 
   it('[DX-05] tsx, js, jsx, mjs and javascript blocks each give one language problem on the fence line', () => {
@@ -86,7 +87,9 @@ describe('doc sample blocks: reading samples from a page', () => {
     expect(scanned.problems.map(({ file, line, kind }) => ({ file, line, kind }))).toStrictEqual(
       [2, 5, 8, 11, 14].map((line) => problem(line, 'language')),
     );
-    expect(scanned.problems[0]?.message).toContain('fragment');
+    expect(scanned.problems[0]?.message).toBe(
+      'a tsx block is not a sample; write it as ts, or mark it "ts fragment"',
+    );
   });
 
   it('[DX-06] a page with no block, an empty block and a block that is never closed give no crash and no sample', () => {
