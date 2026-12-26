@@ -48,13 +48,14 @@ export function oxlintConfigText(
 
 export function eslintConfigText(baseFile: string, rules: readonly RuleRequest[]): string {
   const specifier = `./${encodeURIComponent(path.basename(baseFile))}`;
+  const measured = JSON.stringify(JSON.stringify(ruleEntries(rules)));
   return [
     `import base from ${JSON.stringify(specifier)};`,
     'const entries = [base].flat(Infinity);',
     'export default [',
     "  ...entries.map((entry) => ('rules' in entry ? { ...entry, rules: {} } : entry)),",
     `  { linterOptions: { ${UNUSED_DIRECTIVES}: 'off' } },`,
-    `  { files: ['**/*.ts'], rules: ${JSON.stringify(ruleEntries(rules))} },`,
+    `  { files: ['**/*.ts'], rules: JSON.parse(${measured}) },`,
     '];',
     '',
   ].join('\n');
@@ -73,12 +74,16 @@ function fieldsOf(value: unknown): UnknownRecord {
   return isRecord(value) ? value : {};
 }
 
+function textOf(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
 function oxlintFinding(diagnostic: unknown, root: string): SyncResult<Finding, RuleFindingsError> {
   const { filename, code, message } = fieldsOf(diagnostic);
   if (typeof filename !== 'string') return refused('oxlint gave a diagnostic with no file');
   const file = relativeFile(root, filename);
-  if (typeof code !== 'string') {
-    return refused(`oxlint cannot parse ${file}${detailOf(String(message))}`);
+  if (typeof code !== 'string' || code === '') {
+    return refused(`oxlint cannot parse ${file}${detailOf(textOf(message))}`);
   }
   return ok({ rule: code, file });
 }
@@ -103,10 +108,12 @@ function oxlintFindings(answer: unknown, root: string): Findings {
 
 function eslintFinding(message: unknown, file: string): Findings {
   if (!isRecord(message)) return refused(`eslint gave a message with no fields for ${file}`);
-  if (message['fatal'] === true) {
-    return refused(`eslint cannot parse ${file}${detailOf(String(message['message']))}`);
+  const { fatal = false, ruleId, message: text } = message;
+  if (typeof fatal !== 'boolean') {
+    return refused(`eslint gave a fatal flag that is no boolean for ${file}`);
   }
-  const rule = message['ruleId'] ?? undefined;
+  if (fatal) return refused(`eslint cannot parse ${file}${detailOf(textOf(text))}`);
+  const rule = ruleId ?? undefined;
   if (rule === undefined) return ok([]);
   return typeof rule === 'string'
     ? ok([{ rule, file }])

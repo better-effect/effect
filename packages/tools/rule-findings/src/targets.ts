@@ -7,6 +7,7 @@ import { RuleFindingsError } from './errors.ts';
 import type { HostName, ProjectFile } from './model.ts';
 
 const PROJECT_ROOT = '{projectRoot}';
+const OPTIONS_PATH: readonly string[] = Object.freeze(['targets', 'lint', 'options']);
 const SPACES: Readonly<RegExp> = Object.freeze(/\s+/);
 const DIGITS: Readonly<RegExp> = Object.freeze(/^\d+$/);
 
@@ -14,18 +15,26 @@ function refused(message: string): SyncResult<never, RuleFindingsError> {
   return err(new RuleFindingsError({ message }));
 }
 
-function fieldOf(value: unknown, name: string): unknown {
-  return isRecord(value) ? value[name] : undefined;
+function lintOptions(project: unknown): unknown {
+  let value = project;
+  for (const name of OPTIONS_PATH) {
+    if (!isRecord(value)) return value;
+    if (value[name] === undefined) return {};
+    value = value[name];
+  }
+  return value;
+}
+
+function commandsUnder(field: unknown): readonly unknown[] {
+  if (field === undefined) return [];
+  const entries = isArray(field) ? field : [field];
+  return entries.map((entry) => (isRecord(entry) ? entry['command'] : entry));
 }
 
 function lintCommands(project: unknown): readonly unknown[] {
-  const options = fieldOf(fieldOf(fieldOf(project, 'targets'), 'lint'), 'options');
-  const listed = fieldOf(options, 'commands') ?? [];
-  const entries = isArray(listed) ? listed : [listed];
-  return [
-    fieldOf(options, 'command') ?? [],
-    ...entries.map((entry) => (isRecord(entry) ? entry['command'] : entry)),
-  ].flat();
+  const options = lintOptions(project);
+  if (!isRecord(options)) return [null];
+  return [options['command'], options['commands']].flatMap(commandsUnder);
 }
 
 function pathsOfCommand(host: HostName, command: string, folder: string): readonly string[] {
@@ -48,8 +57,8 @@ function pathsOfProject(
   const folder = path.posix.dirname(file.path);
   const paths: string[] = [];
   for (const command of lintCommands(parsed.value)) {
-    if (typeof command !== 'string') {
-      return refused(`${file.path} has a lint command that is no text`);
+    if (typeof command !== 'string' || command.trim() === '') {
+      return refused(`${file.path} has a lint target or command of the wrong form`);
     }
     paths.push(...pathsOfCommand(host, command, folder));
   }

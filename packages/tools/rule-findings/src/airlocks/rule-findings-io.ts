@@ -127,7 +127,8 @@ function hostEnd(
   return door(
     async (signal) =>
       new Promise<HostEnd>((resolve, reject) => {
-        const child = spawn(execPath, [binary, '-c', configFile, '-f', 'json', ...paths], {
+        const targets = paths.map((entry) => (entry.startsWith('-') ? `./${entry}` : entry));
+        const child = spawn(execPath, [binary, '-c', configFile, '-f', 'json', ...targets], {
           cwd: root,
           stdio: ['ignore', 'pipe', 'pipe'],
           signal,

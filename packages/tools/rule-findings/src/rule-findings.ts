@@ -6,7 +6,7 @@ import { isArray } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import { RuleFindingsError } from './errors.ts';
 import { eslintConfigText, findingsOf, oxlintConfigText } from './hosts.ts';
-import type { HostCommand, HostName, Outcome, RuleRequest, Sources } from './model.ts';
+import type { Finding, HostCommand, HostName, Outcome, RuleRequest, Sources } from './model.ts';
 import { lintPathsOf } from './targets.ts';
 
 export const EXIT_PASS = 0;
@@ -15,6 +15,7 @@ export const USAGE =
   'usage: rule-findings --oxlint-config <path> --eslint-config <path> [--root <dir>] (--oxlint|--eslint) <rule>[=<JSON array>] ...';
 
 const LINE_PREFIX = 'rule-findings:';
+const UNSUPPORTED_ESLINT_ID = '__proto__';
 const CONFIG_PREFIX = '.rule-findings-';
 const CONFIG_SUFFIXES: Readonly<Record<HostName, string>> = Object.freeze({
   oxlint: '.oxlintrc.json',
@@ -56,6 +57,7 @@ function ruleOf(host: HostName, text: string): SyncResult<RuleRequest, RuleFindi
   const split = text.indexOf('=');
   const id = split === -1 ? text : text.slice(0, split);
   if (id === '') return refused(`--${host} needs a rule id`);
+  if (host === 'eslint' && id === UNSUPPORTED_ESLINT_ID) return refused(`eslint has no rule ${id}`);
   if (split === -1) return ok({ host, id, options: [] });
   const parsed = parseJson(text.slice(split + 1));
   if (parsed.kind === 'ok' && isArray(parsed.value)) return ok({ host, id, options: parsed.value });
@@ -102,8 +104,10 @@ function rulesOf(pairs: readonly Pair[]): SyncResult<readonly RuleRequest[], Rul
 
 function parseOptions(args: readonly string[]): SyncResult<Options, RuleFindingsError> {
   const pairs = pairsOf(args);
-  const empty = pairs.find(({ value }) => value === '');
-  if (empty !== undefined) return refused(`${empty.flag} needs a value`);
+  const missing = pairs.find(
+    ({ value }) => value === '' || RULE_FLAGS.has(value) || SETTING_FLAGS.includes(value),
+  );
+  if (missing !== undefined) return refused(`${missing.flag} needs a value`);
   const settings = new Map<string, string>();
   for (const { flag, value } of pairs.filter((pair) => !RULE_FLAGS.has(pair.flag))) {
     if (!SETTING_FLAGS.includes(flag)) return refused(`${flag} is no option`);
@@ -215,6 +219,19 @@ function sectionOf(rule: RuleRequest, files: readonly string[]): readonly string
   ];
 }
 
+function addResponse(
+  files: ReadonlyMap<RuleRequest, string[]>,
+  hostRun: HostRun,
+  findings: readonly Finding[],
+): void {
+  const counted = new Map([...files].map(([rule, found]) => [rule, new Set(found)]));
+  for (const { rule, file } of findings) {
+    const request = requestOf(hostRun, rule);
+    if (request === undefined || counted.get(request)?.has(file) === true) continue;
+    files.get(request)?.push(file);
+  }
+}
+
 function filesOfRules(
   options: Options,
   runs: readonly HostRun[],
@@ -226,10 +243,7 @@ function filesOfRules(
       const { host, root } = hostRun.command;
       const output = await ctx.use(sources.runHost(hostRun.command));
       const answer = labelled(labelOf(hostRun), findingsOf(host, output, root));
-      for (const { rule, file } of await ctx.use(given(answer))) {
-        const request = requestOf(hostRun, rule);
-        if (request !== undefined) files.get(request)?.push(file);
-      }
+      addResponse(files, hostRun, await ctx.use(given(answer)));
     }
     return files;
   });
