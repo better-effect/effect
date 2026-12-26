@@ -17,6 +17,8 @@ import {
   changesWorkflows,
   covers,
   gateBranchOf,
+  holdsStep,
+  onlyOwnStep,
   reusedRunOf,
   sectionOf,
   startedRunOf,
@@ -263,6 +265,31 @@ function openedOnce(input: CiExecutorInput, ask: GateAsk, sha: string, item: Ite
   );
 }
 
+function noOwnStep(input: CiExecutorInput, ask: GateAsk, sha: string): Op<string | undefined> {
+  return op('ci-gate-own-step')(async (ctx) => {
+    const { workflow } = input.config;
+    const held = await ctx.use(attempt(input.git.showFile(sha, workflow)));
+    if (held.kind === 'failed' || held.value === undefined) return undefined;
+    return holdsStep(held.value, ask.step)
+      ? undefined
+      : `the ${workflow} of the commit has no step for ${ask.step}`;
+  });
+}
+
+function answered(input: CiExecutorInput, ask: GateAsk, sha: string, item: Item): Op<GateAnswer> {
+  return op('ci-gate-answered')(async (ctx) => {
+    const own = onlyOwnStep(ask.command);
+    const lacking = own ? await ctx.use(noOwnStep(input, ask, sha)) : undefined;
+    if (lacking !== undefined) return fallback(lacking);
+    const found = await ctx.use(openedOnce(input, ask, sha, item));
+    if (found.kind === 'fallback') return found;
+    if (own && found.stand.source === 'reused') {
+      return fallback(`the run of the PR has no step that answers ${ask.step}`);
+    }
+    return ctx.use(waited(input, ask, found.stand));
+  });
+}
+
 export function ciExecutor(input: CiExecutorInput): GateExecutor {
   const items = new Map<string, Item>();
   const keyOf = (item: Pick<GateAsk, 'stage' | 'issue'>): string =>
@@ -275,8 +302,7 @@ export function ciExecutor(input: CiExecutorInput): GateExecutor {
         if (head.kind === 'failed') return fallback(`the head is unread: ${head.error.message}`);
         const item = items.get(keyOf(ask)) ?? { lock: serialLock(), opened: new Map() };
         items.set(keyOf(ask), item);
-        const found = await ctx.use(openedOnce(input, ask, head.value, item));
-        return found.kind === 'fallback' ? found : ctx.use(waited(input, ask, found.stand));
+        return ctx.use(answered(input, ask, head.value, item));
       }),
     close: (item) =>
       op('ci-gate-close')(async (ctx) => {
