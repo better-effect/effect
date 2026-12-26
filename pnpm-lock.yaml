@@ -680,6 +680,22 @@ importers:
         specifier: workspace:*
         version: link:../../kernel
 
+  packages/tools/migration-guide:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
+
   packages/tools/package-check:
     dependencies:
       '@better-effect/kernel':
@@ -793,6 +809,9 @@ importers:
       '@better-effect/zf-work-order':
         specifier: workspace:*
         version: link:../../../ze-factory/domain/work-order
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
 
   packages/tools/test-support:
     dependencies:
