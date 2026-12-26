@@ -22,20 +22,39 @@ export type ProjectConfig =
       readonly options: CompilerOptions;
       readonly files: readonly string[];
       readonly root: string;
-      readonly raw: {
-        readonly files?: readonly string[];
-        readonly include?: readonly string[];
-        readonly exclude?: readonly string[];
-      };
+      readonly raw: RawConfig;
     };
 
 type FoundConfig = Extract<ProjectConfig, { readonly kind: 'found' }>;
+type RawConfig = {
+  readonly files?: readonly string[];
+  readonly include?: readonly string[];
+  readonly exclude?: readonly string[];
+};
 
 const ROOT_FOLDER = 'airlocks';
 const NO_INPUT_CODES: readonly number[] = Object.freeze([18002, 18003]);
 const DECLARATION_FILE: RegExp = Object.freeze(/\.d\.[cm]?ts$/u);
 
 const slashed = (path: string): string => path.replaceAll('\\', '/');
+
+function stringList(value: unknown): readonly string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const strings = value.filter((item: unknown): item is string => typeof item === 'string');
+  return strings.length === value.length ? strings : undefined;
+}
+
+function rawConfigOf(value: unknown): RawConfig {
+  if (typeof value !== 'object' || value === null) return {};
+  const files = stringList(Reflect.get(value, 'files'));
+  const include = stringList(Reflect.get(value, 'include'));
+  const exclude = stringList(Reflect.get(value, 'exclude'));
+  return {
+    ...(files === undefined ? {} : { files }),
+    ...(include === undefined ? {} : { include }),
+    ...(exclude === undefined ? {} : { exclude }),
+  };
+}
 
 function isUnder(path: string, folder: string): boolean {
   return path === folder || path.startsWith(folder.endsWith('/') ? folder : `${folder}/`);
@@ -57,7 +76,7 @@ function readConfig(config: string): ProjectConfig {
     options: parsed.options,
     files: parsed.fileNames.map(slashed).filter((file) => !DECLARATION_FILE.test(file)),
     root: slashed(dirname(config)),
-    raw: parsed.raw ?? {},
+    raw: rawConfigOf(parsed.raw),
   };
 }
 

@@ -82,11 +82,28 @@ export function clashFieldsOf(readValue: () => unknown): ClashFields {
 }
 
 export function withPlainClashes(report: MigrationReport): MigrationReport {
-  const rest = Object.fromEntries(
-    Object.keys(report)
-      .filter((key) => key !== 'airlockClashes')
-      .map((key) => [key, (report as unknown as Record<string, unknown>)[key]]),
-  ) as Omit<MigrationReport, 'airlockClashes'>;
+  const rest: Omit<MigrationReport, 'airlockClashes'> = {
+    schemaVersion: report.schemaVersion,
+    tool: report.tool,
+    startedAt: report.startedAt,
+    finishedAt: report.finishedAt,
+    mode: report.mode,
+    configHash: report.configHash,
+    project: report.project,
+    summary: report.summary,
+    dependencies: report.dependencies,
+    generated: report.generated,
+    files: report.files,
+    check: report.check,
+    ...(report.harness === undefined ? {} : { harness: report.harness }),
+    ...(report.polish === undefined ? {} : { polish: report.polish }),
+    ...(report.repairNote === undefined ? {} : { repairNote: report.repairNote }),
+    ...(report.spansNote === undefined ? {} : { spansNote: report.spansNote }),
+    ...(report.testsRewritten === undefined ? {} : { testsRewritten: report.testsRewritten }),
+    idempotentMarks: report.idempotentMarks,
+    problems: report.problems,
+    exitCode: report.exitCode,
+  };
   const { fields, problems } = clashFieldsOf(() => report.airlockClashes);
   return problems.length === 0
     ? { ...rest, ...fields }
