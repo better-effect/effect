@@ -45,7 +45,11 @@
 
 - Step 1: `better-effect check --fix`.
 - Step 2: `better-effect check --fix --agent=codex` or `--agent=claude`.
-- One commit for each step.
+- Step 3: `changed-lint --sweep @better-effect/no-comments <file>...` on the target files (<action>build:changed-lint-sweep</action>). It deletes the banned comments and formats the files.
+- Run the steps in this order, before any hand edit.
+- One commit for each step. When the sweep rewrites 0 files, it has no commit.
+- The sweep commit has the trailer `Mechanical-sweep: @better-effect/no-comments` when its author can write a commit body. The `message` of a `change` is one line and cannot hold the trailer. The changed-lint check then lints the files in full.
+- In the `DOGFOOD:` line, the comments that the sweep deletes count as `fixed-by-tool`, and `findings` counts them too.
 
 <setup>
 

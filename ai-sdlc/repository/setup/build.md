@@ -25,6 +25,7 @@
 - `full-check`: `STUBS=error pnpm check`
 - `no-stubs-check`: `STUBS=error pnpm nx run tools:no-stubs`
 - `changed-lint`: `pnpm nx run tools:changed-lint` It loads the built packages that the changed files import. In a new worktree, `build-lint-plugin` is not enough: run `build-core` first. When it still fails on a missing `dist` of another package, build that package with `run-target` (core, wire and cli). Add `--output-style=static` when you read the result: without it, the line `changed-lint: <n> findings` can fall outside the end of the log that you read.
+- `changed-lint-sweep`: `node --conditions=@better-effect/source tools/scripts/changed-lint.ts --sweep <rule id> <file>...` It writes the autofix of one lint rule into the named files, formats them, and prints the trailer for the commit. It needs the same builds as `changed-lint`.
 - `format-files`: `pnpm exec oxfmt <paths>`
 - `red-scope-check`: `node --conditions=@better-effect/source tools/scripts/check-red-scope.ts <commit of the tests>`
 - When checking files allowed by an approved `red-files` block, also set `GITHUB_TOKEN`, `GITHUB_REPOSITORY`, `GITHUB_HEAD_REF` and `PR_BODY` from that pull request. A person or a single-job session does this. A worker run does not: it has no token, and the runner gives the gate the approved red-files list of the plan.
