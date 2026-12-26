@@ -1,0 +1,325 @@
+import { run } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { describe, expect, it } from '@rstest/core';
+import type { ResultEffect, StateError } from '@better-effect/zf-model';
+import {
+  SAMPLE_ISSUE,
+  SAMPLE_MAIN_CLONE,
+  SAMPLE_RUN,
+  SAMPLE_RUN_DIR,
+  SAMPLE_SHA,
+} from '@better-effect/zf-testkit';
+import { finishRun } from '../src/finish.ts';
+import type { FinishDeps, FinishRequest, FinishResult } from '../src/finish-types.ts';
+import { tailKey } from '../src/finish-tail.ts';
+import { recoverTails } from '../src/tail-recover.ts';
+import {
+  finishBench,
+  PLAN_BASE_TOOL,
+  prepareFiles,
+  WORKTREE,
+} from '../src/testkit/finish-bench.ts';
+import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
+import { publicText } from '../src/wip-end.ts';
+
+const BRANCH = `wip/${String(SAMPLE_ISSUE)}`;
+const TARGET = `issue-${String(SAMPLE_ISSUE)}`;
+const HEAD = 'd'.repeat(40);
+const OLD = 'c'.repeat(40);
+const JOIN = '1'.repeat(40);
+const END = '2'.repeat(40);
+const FOLDER = `.wip/${SAMPLE_RUN.replaceAll(/[/@]/gu, '-')}`;
+const RUNS_ROOT = SAMPLE_RUN_DIR.slice(0, -SAMPLE_RUN.length - 1);
+const PLAN_TEXT = '# the plan\nBase: 7566a135\n';
+const PLAN_BODIES = {
+  'bodies/0.md': 'PLAN READY round=1 planner=claude model=claude-sonnet-5-5',
+  'bodies/1.md': PLAN_TEXT,
+};
+const PLAN_EFFECTS: readonly ResultEffect[] = [
+  { kind: 'edit-issue-body', bodyFile: 'bodies/1.md' },
+  { kind: 'comment', on: 'issue', marker: 'plan-ready', bodyFile: 'bodies/0.md' },
+  { kind: 'swap-state-label', from: 'plan', to: 'plan-review', row: 'plan-handoff' },
+];
+
+function rangeOf(include: string, ...exclude: readonly string[]): string {
+  return `${SAMPLE_MAIN_CLONE}|${include}|${exclude.join(',')}|false`;
+}
+
+const STALE = { [rangeOf(HEAD, SAMPLE_SHA, SAMPLE_SHA, SAMPLE_SHA)]: [HEAD] };
+const OWN = { [rangeOf(HEAD, SAMPLE_SHA, SAMPLE_SHA)]: [HEAD] };
+
+function gitOf(patch: NonNullable<FinishSeed['git']> = {}): NonNullable<FinishSeed['git']> {
+  return { heads: { [WORKTREE]: HEAD }, commitLists: OWN, ...patch };
+}
+
+function remoteWith(tip: string): Readonly<Record<string, string>> {
+  return {
+    [TARGET]: SAMPLE_SHA,
+    main: SAMPLE_SHA,
+    [BRANCH]: tip,
+    [`origin/${BRANCH}`]: SAMPLE_SHA,
+  };
+}
+
+function planSeed(patch: FinishSeed = {}): FinishSeed {
+  return {
+    state: 'plan',
+    effects: PLAN_EFFECTS,
+    result: { outcome: 'handed-off', releaseReason: 'handoff' },
+    rules: [
+      {
+        match: ['node', '--conditions=@better-effect/source', PLAN_BASE_TOOL],
+        output: { code: 1, stdout: 'plan-base-check: 1 listed file changed' },
+      },
+    ],
+    git: gitOf(),
+    ...patch,
+  };
+}
+
+const DONE_SEED: FinishSeed = {
+  state: 'plan',
+  effects: [],
+  result: { outcome: 'completed', releaseReason: 'done' },
+  git: gitOf({ kept: [END] }),
+};
+
+interface Rig {
+  readonly bench: FinishBench;
+  readonly deps: FinishDeps;
+}
+
+async function rigOf(
+  seed: FinishSeed,
+  patch: Partial<FinishDeps> = { wip: { faults: new Map() } },
+): Promise<Rig> {
+  const bench = finishBench(seed);
+  await prepareFiles(bench, seed, PLAN_BODIES);
+  return { bench, deps: { ...bench.deps, ...patch } };
+}
+
+async function finish(rig: Rig, request: Partial<FinishRequest> = {}): Promise<FinishResult> {
+  const ended = await run(
+    finishRun(rig.deps, {
+      slot: rig.bench.input.slot,
+      from: 'result',
+      stopping: 'none',
+      ...request,
+    }),
+  );
+  return ended.kind === 'ok' ? ended.value : { kind: 'wait', why: ended.kind };
+}
+
+function traceOf({ bench }: Rig): string {
+  const bodies = bench.tracker.commentsOf(SAMPLE_ISSUE).map((comment) => comment.body);
+  return bodies.filter((body) => body.startsWith('TRACE')).join('\n---\n');
+}
+
+function wipPushes({ bench }: Rig): readonly string[] {
+  return bench.git.shaPushes.flatMap((push) => (push.branch === BRANCH ? [push.sha] : []));
+}
+
+function keptAsks({ bench }: Rig): readonly unknown[] {
+  return bench.git.calls.filter((call) => call.method === 'keptCommit').map((call) => call.args[0]);
+}
+
+function endAsk(rig: Rig): string {
+  return JSON.stringify(keptAsks(rig).at(-1) ?? {});
+}
+
+describe('work in progress of a run: unit tests generated from this BDD description: Given a run with a commit in its worktree and the key wipPush on, When a turn ends, Then the head goes to wip/<issue> before a gate runs and also when no gate runs or a gate refuses (WIPR-01, WIPR-02), a branch that the head does not descend from is joined with a merge that keeps the tree of the run (WIPR-03), a branch that moved is read again (WIPR-04), a head with no new commit is not pushed (WIPR-05); When the run ends, Then one commit holds the trace, the result and the gate output and the TRACE names the branch and the sha (WIPR-06), a plan run with no hand-off leaves its draft (WIPR-07), a failed push stops nothing and the trace names it (WIPR-08, WIPR-09), the pushes change no label and open no PR (WIPR-10), the detached tail and the recovery after a crash keep one commit (WIPR-11, WIPR-12), the kept text has no token and no home path (WIPR-13); and with the key off there is no call for the branch and the TRACE is whole (WIPR-14)', () => {
+  it('[WIPR-01] a turn that ends before any gate runs pushes the head of the run (valid)', async () => {
+    const rig = await rigOf({ ...DONE_SEED, resultText: 'not json' });
+    expect(await finish(rig)).toMatchObject({ kind: 'follow-up' });
+    expect(wipPushes(rig)).toStrictEqual([HEAD]);
+    expect(keptAsks(rig)).toStrictEqual([]);
+    expect(rig.bench.log.events).toContainEqual(
+      expect.objectContaining({
+        event: 'wip-pushed',
+        detail: { runId: SAMPLE_RUN, branch: BRANCH, sha: HEAD },
+      }),
+    );
+  });
+
+  it('[WIPR-02] a turn whose gate refuses has pushed the head, and only to the wip branch (valid)', async () => {
+    const rig = await rigOf(planSeed());
+    expect(await finish(rig)).toMatchObject({ kind: 'follow-up' });
+    expect(rig.bench.followUps).toHaveLength(1);
+    expect(rig.bench.git.shaPushes).toStrictEqual([{ sha: HEAD, branch: BRANCH }]);
+  });
+
+  it('[WIPR-03] a branch with other work is joined by a merge with the tree of the run, and the merge is pushed (valid)', async () => {
+    const lists = { ...STALE, [rangeOf(OLD, HEAD)]: [OLD], [rangeOf(HEAD, OLD)]: [HEAD] };
+    const git = gitOf({ remote: remoteWith(OLD), commitLists: lists, kept: [JOIN] });
+    const rig = await rigOf({ ...DONE_SEED, git, resultText: 'not json' });
+    await finish(rig);
+    expect(keptAsks(rig)).toStrictEqual([
+      {
+        tree: HEAD,
+        parents: [OLD, HEAD],
+        files: [],
+        message: `chore(wip): join the work of run ${SAMPLE_RUN}`,
+      },
+    ]);
+    expect(wipPushes(rig)).toStrictEqual([JOIN]);
+  });
+
+  it('[WIPR-04] a branch that moved between the read and the push is read again, and a head that the branch holds is not pushed (exceptional)', async () => {
+    const rig = await rigOf({ ...DONE_SEED, resultText: 'not json' });
+    rig.bench.git.failNext('pushSha', '', 'remote-moved');
+    await finish(rig);
+    expect(wipPushes(rig)).toStrictEqual([HEAD]);
+    const lists = { ...STALE, [rangeOf(OLD, HEAD)]: [OLD] };
+    const git = gitOf({ remote: remoteWith(OLD), commitLists: lists });
+    const held = await rigOf({ ...DONE_SEED, git, resultText: 'not json' });
+    await finish(held);
+    expect(wipPushes(held)).toStrictEqual([]);
+  });
+
+  it('[WIPR-05] a head with no commit of its own starts no network call for the branch (invalid)', async () => {
+    const git = gitOf({ commitLists: {} });
+    const rig = await rigOf({ ...DONE_SEED, git, resultText: 'not json' });
+    await finish(rig);
+    expect(rig.bench.git.calls.filter((call) => call.args.includes(BRANCH))).toStrictEqual([]);
+    expect(wipPushes(rig)).toStrictEqual([]);
+  });
+
+  it('[WIPR-06] the end commit holds the trace, the result and the gate output, and the TRACE has its first line, the branch and the sha (valid)', async () => {
+    const texts = {
+      [`${SAMPLE_RUN_DIR}/logs/gate-0-preflight.log`]: 'the gate output',
+      [`${SAMPLE_RUN_DIR}/logs/other.log`]: 'not a gate',
+    };
+    const rig = await rigOf({ ...DONE_SEED, texts });
+    expect(await finish(rig)).toMatchObject({ kind: 'finished' });
+    expect(wipPushes(rig)).toStrictEqual([HEAD, END]);
+    expect(keptAsks(rig)).toMatchObject([
+      {
+        tree: HEAD,
+        parents: [HEAD],
+        files: [
+          { path: `${FOLDER}/trace.md` },
+          { path: `${FOLDER}/result.json` },
+          { path: `${FOLDER}/logs/gate-0-preflight.log`, text: 'the gate output' },
+        ],
+        message: `chore(wip): keep the data of run ${SAMPLE_RUN}`,
+      },
+    ]);
+    expect(endAsk(rig)).toContain('self-check: clean');
+    expect(endAsk(rig)).toContain('releaseReason');
+    const [first, ...rest] = traceOf(rig).split('\n');
+    expect(first).toContain(`run=${SAMPLE_RUN}`);
+    expect(rest).toStrictEqual([`wip: branch=${BRANCH} sha=${END} folder=${FOLDER}`]);
+  });
+
+  it('[WIPR-07] a plan run that ends with no hand-off keeps its draft, and one that hands off keeps none (valid, invalid)', async () => {
+    const failed = await rigOf(planSeed());
+    await finish(failed);
+    await finish(failed, { from: 'release', outcome: 'failed', cause: 'gate-refused' });
+    expect(endAsk(failed)).toContain(
+      JSON.stringify({ path: `${FOLDER}/plan-draft.md`, text: PLAN_TEXT }),
+    );
+    expect(traceOf(failed)).not.toContain('# the plan');
+    const handed = await rigOf(planSeed({ rules: [] }));
+    expect(await finish(handed)).toMatchObject({ kind: 'finished' });
+    expect(endAsk(handed)).toContain('trace.md');
+    expect(endAsk(handed)).not.toContain('plan-draft.md');
+  });
+
+  it('[WIPR-08] pushes that fail leave the run as it is, and the whole trace names the failure (exceptional)', async () => {
+    const rig = await rigOf(DONE_SEED);
+    const git = {
+      ...rig.deps.git,
+      remoteHead: (branch: string) => {
+        if (branch === BRANCH) rig.bench.git.failNext('remoteHead', '', 'no network');
+        return rig.deps.git.remoteHead(branch);
+      },
+    };
+    const end = await finish({ ...rig, deps: { ...rig.deps, git } });
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'completed' } });
+    expect(wipPushes(rig)).toStrictEqual([]);
+    expect(traceOf(rig)).toContain('self-check: clean');
+    expect(traceOf(rig)).toContain('wip push failed: no network');
+    expect(rig.bench.log.events.map((event) => event.event)).toContain('wip-push-failed');
+  });
+
+  it('[WIPR-09] a work push that fails before an end commit that lands is named in the short trace and in the commit (exceptional)', async () => {
+    const rig = await rigOf(DONE_SEED);
+    const git = {
+      ...rig.deps.git,
+      head: (cwd: string) => {
+        rig.bench.git.failNext('head', '', 'no head');
+        return rig.deps.git.head(cwd);
+      },
+    };
+    await finish({ ...rig, deps: { ...rig.deps, git } });
+    expect(traceOf(rig)).toContain(`sha=${END}`);
+    expect(traceOf(rig)).toContain('wip push failed: no head');
+    expect(endAsk(rig)).toContain('wip push failed: no head');
+    expect(endAsk(rig)).toContain('"parents":["origin/main"]');
+  });
+
+  it('[WIPR-10] the pushes leave the labels and the PRs of the item as they are (invalid)', async () => {
+    const rig = await rigOf(planSeed());
+    const before = rig.bench.tracker.labelsOf(SAMPLE_ISSUE);
+    await finish(rig);
+    expect(rig.bench.tracker.labelsOf(SAMPLE_ISSUE)).toStrictEqual(before);
+    const writes = ['createPull', 'addLabel', 'removeLabel', 'markReady', 'postComment'];
+    expect(rig.bench.tracker.calls.filter((call) => writes.includes(call.method))).toStrictEqual(
+      [],
+    );
+  });
+
+  it('[WIPR-11] the detached tail makes the commit, and a usage that comes later keeps the short trace (valid)', async () => {
+    const rig = await rigOf(DONE_SEED, { wip: { faults: new Map() }, detachTail: true });
+    await finish(rig);
+    expect(wipPushes(rig)).toStrictEqual([HEAD]);
+    const tail = rig.bench.later.find((entry) => entry.key === tailKey(SAMPLE_RUN));
+    expect((await run(tail?.work ?? idle())).kind).toBe('ok');
+    expect(wipPushes(rig)).toStrictEqual([HEAD, END]);
+    expect(traceOf(rig).split('\n')).toHaveLength(2);
+  });
+
+  it('[WIPR-12] a tail that a crash left behind makes the commit once and posts the short trace (exceptional)', async () => {
+    const rig = await rigOf(DONE_SEED, { wip: { faults: new Map() }, detachTail: true });
+    await run(rig.bench.files.runs.write(SAMPLE_RUN_DIR, 'run-id', `${SAMPLE_RUN}\n`));
+    await finish(rig);
+    const works: Op<void, StateError>[] = [];
+    const ask = {
+      roots: [RUNS_ROOT],
+      live: () => new Set<string>(),
+      has: () => false,
+      start: (_: string, work: Op<void, StateError>) => {
+        works.push(work);
+      },
+    };
+    rig.bench.tracker.failNext('postComment', 'outage');
+    await run(recoverTails(rig.deps, ask));
+    for (const work of works.splice(0)) await run(work);
+    await run(rig.bench.files.runs.rename(SAMPLE_RUN_DIR, 'tail-done.json', 'tail.json'));
+    await run(recoverTails(rig.deps, ask));
+    for (const work of works.splice(0)) await run(work);
+    expect(keptAsks(rig)).toHaveLength(1);
+    expect(traceOf(rig)).toContain(`wip: branch=${BRANCH} sha=${END}`);
+  });
+
+  it('[WIPR-13] the kept text has no token, no home path and no path of the clone (invalid)', () => {
+    const token = `ghp_${'a'.repeat(36)}`;
+    const d = { mainClone: '/home/octo/repo', env: { HOME: '/home/octo' } };
+    expect(publicText(d, `/home/octo/repo/a /home/octo/b ${token}`)).toBe('<clone>/a ~/b [token]');
+    expect(publicText({ ...d, env: {} }, '/home/octo/b')).toBe('/home/octo/b');
+  });
+
+  it('[WIPR-14] with the key off the branch is never named to git and the TRACE is whole (invalid)', async () => {
+    const rig = await rigOf(DONE_SEED, {});
+    await finish(rig);
+    expect(rig.bench.git.calls.filter((call) => call.args.includes(BRANCH))).toStrictEqual([]);
+    expect(keptAsks(rig)).toStrictEqual([]);
+    expect(rig.bench.git.shaPushes).toStrictEqual([]);
+    expect(traceOf(rig)).toContain('self-check: clean');
+    expect(traceOf(rig)).not.toContain('wip');
+  });
+});
+
+function idle(): Op<void, StateError> {
+  return async () => Promise.resolve({ kind: 'ok', value: undefined });
+}

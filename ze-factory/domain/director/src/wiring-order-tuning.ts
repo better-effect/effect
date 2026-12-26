@@ -1,3 +1,5 @@
+import { DEFAULT_WIP_PUSH } from '@better-effect/zf-model';
+import type { DirectorConfig } from '@better-effect/zf-model';
 import type { PrepareContext } from '@better-effect/zf-work-order';
 import type { WiringContext } from './loop-context.ts';
 import { tuningOf } from './wiring-tuning.ts';
@@ -26,6 +28,10 @@ export type OrderConfig = Pick<
   | 'commitAllow'
   | 'publicEntries'
 >;
+
+export function wipPushOf(config: Pick<DirectorConfig, 'wipPush'>): boolean {
+  return config.wipPush ?? DEFAULT_WIP_PUSH;
+}
 
 export function orderConfigOf(c: Pick<WiringContext, 'plan'>): OrderConfig {
   const { config, vendorPolicy } = c.plan;

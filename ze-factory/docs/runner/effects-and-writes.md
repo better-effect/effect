@@ -19,6 +19,21 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - The slot is free only when the finish is recorded. So a finish that fails is never lost.
 - The self-check and the count of the commits that are not pushed run at the same time. The checks before a worktree removal also run at the same time, and the first reason in the old order is the one that is named.
 
+### The wip branch
+
+- The config key `wipPush` turns on the branch `wip/<issue>`. The code default is `false`: then nothing of this section applies and the runner sends no commit of a run before the gates pass. The repository config turns it on. The reader is `ze-factory/apps/cli/src/cli-config-wip.ts`.
+- Why. A run that a gate refuses, a run that a stop cuts and a run that fails kept their commits only in one local worktree. The next run did the same work again.
+- The runner pushes the head of the worktree at three times: when a turn ends, before any gate; after the stage that commits a proposal, before the gates; and before the worktree is removed (`pushWork` in `ze-factory/domain/director/src/wip-push.ts`). It pushes only when the head has a commit that `origin/main`, the issue branch and the wip branch do not hold. So a review run, which makes no commit, starts no push. A job has no wip branch.
+- The branch is one for each issue. Its name holds no stage and no run id. The runner never forces a push. When the head of a run does not descend from the branch, the runner makes a merge of both heads that keeps the tree of the run. So the older attempts stay in the history. When the branch moves between the read and the push, the runner reads it again, at most four times.
+- When the run ends, one more commit holds the data of the run in `.wip/<run id>/`, with `/` and `@` of the run id written as `-` (`ze-factory/domain/director/src/wip-end.ts`). `trace.md` is the whole trace note, `result.json` is the result, and `logs/` holds the last 200000 characters of each gate log. For a plan run that ends with no hand-off, `plan-draft.md` is the plan that it wrote. The runner posts no draft as a comment.
+- The repository can be public. So the runner writes the path of the main clone as `<clone>`, the home folder as `~` and each token shape as `[token]`. It reads the files with the safe read, so a link in the run folder is not followed.
+- After that commit the trace note on the item has two lines: its first line, and `wip: branch=wip/<issue> sha=<sha> folder=<folder>`. The file `wip-end.txt` of the run folder holds the sha, so a second finish makes no second commit.
+- A push to the wip branch changes no state of the item: no label, no PR and no review. No workflow runs on it. The gates still decide the hand-off.
+- A push that fails or takes more than 120 seconds (5 seconds on a stop now) stops nothing. The runner logs `wip-push-failed`, and the trace note gets the line `wip push failed: <why>`. When the last commit cannot be pushed, the trace note stays whole on the item.
+- The next run gets the branch, as `ze-factory/docs/runner/work-order.md` says. The housekeeping deletes it, as `ze-factory/docs/runner/state.md` says.
+- To turn all of it off, set `wipPush` to `false`.
+- The proofs are WIPR-01 to WIPR-14, WIPS-01 to WIPS-06, WIPI-01 to WIPI-04, ZKC-01 to ZKC-05, CWIP-01 to CWIP-04 and ADWO-119.
+
 ### The detached tail
 
 - The config key `finishTail.detach` turns on the detached tail. The code default is off: then the steps run in the order above, all inside the slot. The repository config `ze-factory/config/ze-factory.json` turns it on. The reader is `ze-factory/apps/cli/src/cli-config-tail.ts`.

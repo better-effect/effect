@@ -124,6 +124,9 @@ export interface EarlyEnd {
   readonly start: () => void;
   readonly ended: () => Promise<SessionEnd | undefined>;
 }
+export interface WipMemory {
+  readonly faults: Map<string, string>;
+}
 export interface FinishDeps extends Omit<
   EffectDeps,
   'release' | 'beatNow' | 'scratchBases' | 'meter'
@@ -148,6 +151,7 @@ export interface FinishDeps extends Omit<
   readonly localGates?: LocalGatesConfig;
   readonly generators?: readonly GeneratorConfig[];
   readonly commitAllow?: readonly CommitAllowEntry[];
+  readonly wip?: WipMemory;
   readonly later: (key: string, work: Op<void, StateError>) => void;
   readonly detachTail?: boolean;
   readonly pool?: { readonly entered: () => void };
