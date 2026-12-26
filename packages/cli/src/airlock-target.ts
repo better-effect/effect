@@ -1,4 +1,4 @@
-import { dirname, isAbsolute, posix, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, posix, relative, resolve } from 'node:path';
 import {
   ModuleResolutionKind,
   findConfigFile,
@@ -21,6 +21,12 @@ export type ProjectConfig =
       readonly kind: 'found';
       readonly options: CompilerOptions;
       readonly files: readonly string[];
+      readonly root: string;
+      readonly raw: {
+        readonly files?: readonly string[];
+        readonly include?: readonly string[];
+        readonly exclude?: readonly string[];
+      };
     };
 
 type FoundConfig = Extract<ProjectConfig, { readonly kind: 'found' }>;
@@ -50,6 +56,8 @@ function readConfig(config: string): ProjectConfig {
     kind: 'found',
     options: parsed.options,
     files: parsed.fileNames.map(slashed).filter((file) => !DECLARATION_FILE.test(file)),
+    root: slashed(dirname(config)),
+    raw: parsed.raw ?? {},
   };
 }
 
@@ -67,10 +75,47 @@ function sharedFolder(files: readonly string[], start: string = files[0] ?? '/')
   return isShared ? folder : sharedFolder(files, folder);
 }
 
+function globMatches(file: string, pattern: string): boolean {
+  const normalized = slashed(pattern).replace(/^\.\//u, '');
+  const expanded =
+    /\.[cm]?[jt]sx?$/u.test(normalized) || normalized.includes('*')
+      ? normalized
+      : `${normalized}/**/*`;
+  const escaped = expanded.replace(/[.+^${}()|[\]\\]/gu, '\\$&');
+  const expression = escaped
+    .replaceAll('**/', '(?:.*/)?')
+    .replaceAll('**', '.*')
+    .replaceAll('*', '[^/]*')
+    .replaceAll('?', '[^/]');
+  return new RegExp(`^${expression}$`, 'u').test(file);
+}
+
+function selectedCandidate(config: FoundConfig, file: string): boolean {
+  const { root, raw } = config;
+  const candidate = slashed(file);
+  const listed = raw.files?.map((path) => slashed(resolve(root, path)));
+  if (listed !== undefined) return listed.includes(candidate);
+  const relativeFile = slashed(relative(root, candidate));
+  const includes = raw.include ?? ['**/*'];
+  const excludes = [
+    ...(raw.exclude ?? ['node_modules', 'bower_components', 'jspm_packages']),
+    ...(config.options.outDir === undefined
+      ? []
+      : [slashed(relative(root, config.options.outDir))]),
+  ];
+  return (
+    includes.some((pattern) => globMatches(relativeFile, pattern)) &&
+    !excludes.some((pattern) => globMatches(relativeFile, pattern))
+  );
+}
+
 function compilerAccepts(config: FoundConfig, folder: string, isDetected: boolean): boolean {
   const { options, files } = config;
   const isFixed = options.composite === true || files.length === 0;
   if (isFixed && !isDetected) return false;
+  if (options.composite === true && !selectedCandidate(config, join(folder, 'no-retry.ts'))) {
+    return false;
+  }
   if (options.rootDir !== undefined) return isUnder(folder, slashed(options.rootDir));
   if (isFixed || options.noEmit === true) return true;
   return isUnder(folder, sharedFolder(files));

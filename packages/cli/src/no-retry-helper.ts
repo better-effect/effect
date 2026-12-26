@@ -37,7 +37,11 @@ import {
   isModuleDeclaration,
   isNamedExports,
   isNamedImports,
+  isArrayTypeNode,
+  isOptionalTypeNode,
+  isTupleTypeNode,
   isParameter,
+  isRestTypeNode,
   isReturnStatement,
   isStringLiteral,
   isTypeReferenceNode,
@@ -193,10 +197,36 @@ function isClassifierParameter(parameter: ParameterDeclaration | undefined): boo
   return parameter.type === undefined || isFunctionTypeNode(parameter.type);
 }
 
+function restAllowsEmpty(parameter: ParameterDeclaration): boolean {
+  const type = parameter.type;
+  if (type === undefined) return false;
+  if (isArrayTypeNode(type)) return true;
+  if (
+    isTypeReferenceNode(type) &&
+    isIdentifier(type.typeName) &&
+    (type.typeName.text === 'Array' || type.typeName.text === 'ReadonlyArray') &&
+    type.typeArguments?.length === 1
+  ) {
+    return true;
+  }
+  if (!isTupleTypeNode(type)) return false;
+  return type.elements.every(
+    (element) =>
+      isOptionalTypeNode(element) ||
+      (isRestTypeNode(element) &&
+        (isArrayTypeNode(element.type) ||
+          (isTypeReferenceNode(element.type) &&
+            isIdentifier(element.type.typeName) &&
+            (element.type.typeName.text === 'Array' ||
+              element.type.typeName.text === 'ReadonlyArray') &&
+            element.type.typeArguments?.length === 1))),
+  );
+}
+
 const isOptional = (parameter: ParameterDeclaration): boolean =>
   parameter.questionToken !== undefined ||
   parameter.initializer !== undefined ||
-  parameter.dotDotDotToken !== undefined;
+  (parameter.dotDotDotToken !== undefined && restAllowsEmpty(parameter));
 
 function takesOneClassifier({ parameters }: HelperFunction): boolean {
   return isClassifierParameter(parameters[0]) && parameters.slice(1).every(isOptional);

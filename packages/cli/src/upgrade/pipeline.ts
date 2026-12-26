@@ -1,6 +1,6 @@
 import { causeOf, op, panic } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { snapshotPlacement } from '../airlock-clashes.ts';
+import { snapshotOf, snapshotPlacement } from '../airlock-clashes.ts';
 import type { AirlockPlacement } from '../airlock-clashes.ts';
 import { attempt } from '../airlocks/attempt.ts';
 import { BenchError } from '../bench/types.ts';
@@ -85,9 +85,14 @@ async function initStage(run: Run): Promise<void> {
   run.notes.push(...lines);
 }
 
-function placementOf(run: Run, { airlockPlacement }: CodemodResult): AirlockPlacement | undefined {
-  if (airlockPlacement === undefined) return undefined;
-  const read = snapshotPlacement(airlockPlacement);
+function placementOf(run: Run, result: CodemodResult): AirlockPlacement | undefined {
+  const field = snapshotOf(() => result.airlockPlacement);
+  if (field.kind === 'unreadable') {
+    run.notes.push(`codemod: the airlock placement cannot be read: ${field.message}`);
+    return undefined;
+  }
+  if (field.value === undefined) return undefined;
+  const read = snapshotPlacement(field.value);
   if (read.kind === 'unreadable') {
     run.notes.push(`codemod: the airlock placement cannot be read: ${read.message}`);
     return undefined;

@@ -177,7 +177,14 @@ export function liftAirlocks(input: LiftInput): string | undefined {
   const imports = file.statements.filter(isImportDeclaration);
   const specifier = relativeSpecifier(input.file, target, styleOf(imports, input.style));
   const binding = name === NO_RETRY_NAME ? name : `${NO_RETRY_NAME} as ${name}`;
-  const line = `import { ${binding} } from '${specifier}';`;
+  const quotedSpecifier = `'${specifier
+    .replaceAll('\\', '\\\\')
+    .replaceAll("'", "\\'")
+    .replaceAll('\n', '\\n')
+    .replaceAll('\r', '\\r')
+    .replaceAll('\u2028', '\\u2028')
+    .replaceAll('\u2029', '\\u2029')}'`;
+  const line = `import { ${binding} } from ${quotedSpecifier};`;
   const lifted = applyEdits(text, [
     ...marked.flatMap((call) => callEdits(call, name, file)),
     ...importEdits(file, imports, unusedCallees(nodes, marked), line),

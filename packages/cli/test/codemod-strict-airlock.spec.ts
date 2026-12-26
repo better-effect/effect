@@ -345,6 +345,12 @@ describe('the codemod in a strict project', () => {
           '  return airlock({ classify, times });',
           '}',
         ),
+        'a required rest tuple element': textOf(
+          CORE_IMPORT,
+          'export function noRetryAirlock<E>(classify: (cause: unknown) => E, ...args: [number]) {',
+          '  return airlock({ classify, retryOnError: false, times: args[0] });',
+          '}',
+        ),
         'a re-export': textOf(`export { noRetryAirlock } from './other.ts';`),
       };
       for (const [label, text] of Object.entries(unusable)) {
@@ -489,6 +495,58 @@ describe('the folder of the airlock file', () => {
         codes: [],
         dist: ['gateway', 'load.js'],
       });
+
+      const quoted = await presetProject('strict', {
+        ...files,
+        'eslint.config.mjs': eslintConfigOf('strict', {
+          [EDGE_RULE]: ['error', { airlockDirs: ["src/team's-edge"] }],
+        }),
+        'tsconfig.json': emittingConfig({ rootDir: 'src' }),
+      });
+      const quotedResult = await migrate(quoted, ['src/load.ts']);
+      expect(quotedResult.airlockPlacement?.written).toStrictEqual(["src/team's-edge/no-retry.ts"]);
+      expect(await readFileText(quoted, 'src/load.ts')).toContain(
+        `from './team\\'s-edge/no-retry.js';`,
+      );
+      expect(await emitProject(quoted)).toStrictEqual({
+        codes: [],
+        dist: ["team's-edge", 'load.js'],
+      });
+
+      const compositeFiles = {
+        ...files,
+        'tsconfig.json': JSON.stringify({
+          compilerOptions: {
+            composite: true,
+            rootDir: 'src',
+            outDir: 'dist',
+            module: 'nodenext',
+            moduleResolution: 'nodenext',
+          },
+          files: ['src/load.ts'],
+        }),
+      };
+      const excluded = await presetProject('strict', compositeFiles);
+      const excludedResult = await migrate(excluded, ['src/load.ts']);
+      expect(excludedResult.airlockPlacement?.written).toStrictEqual([]);
+      expect(excludedResult.airlockPlacement?.notes).toHaveLength(1);
+      expect(await readFileText(excluded, 'src/load.ts')).toContain('airlock(');
+
+      const included = await presetProject('strict', {
+        ...files,
+        'tsconfig.json': JSON.stringify({
+          compilerOptions: {
+            composite: true,
+            rootDir: 'src',
+            outDir: 'dist',
+            module: 'nodenext',
+            moduleResolution: 'nodenext',
+          },
+          include: ['src'],
+        }),
+      });
+      const includedResult = await migrate(included, ['src/load.ts']);
+      expect(includedResult.airlockPlacement?.written).toStrictEqual(['src/airlocks/no-retry.ts']);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

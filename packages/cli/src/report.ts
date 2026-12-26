@@ -162,7 +162,7 @@ export function buildReport(parts: ReportParts): MigrationReport {
     problems.push(...siteProblems(site, row, known));
     byFile.set(site.file, [...(byFile.get(site.file) ?? []), recordOf(site, row)]);
   }
-  const clashes = clashFieldsOf(parts.airlockClashes);
+  const clashes = clashFieldsOf(() => parts.airlockClashes);
   problems.push(...clashes.problems);
   const files = fileRecords(parts.files, byFile);
   const sites = files.flatMap((file) => file.sites);

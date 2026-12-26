@@ -68,9 +68,13 @@ export interface ClashFields {
   readonly problems: readonly string[];
 }
 
-export function clashFieldsOf(value: unknown): ClashFields {
-  if (value === undefined) return { fields: {}, problems: [] };
-  const read = snapshotClashes(value);
+export function clashFieldsOf(readValue: () => unknown): ClashFields {
+  const field = snapshotOf(readValue);
+  if (field.kind === 'unreadable') {
+    return { fields: {}, problems: [`airlock clashes cannot be read: ${field.message}`] };
+  }
+  if (field.value === undefined) return { fields: {}, problems: [] };
+  const read = snapshotClashes(field.value);
   if (read.kind === 'unreadable') {
     return { fields: {}, problems: [`airlock clashes cannot be read: ${read.message}`] };
   }
@@ -78,8 +82,12 @@ export function clashFieldsOf(value: unknown): ClashFields {
 }
 
 export function withPlainClashes(report: MigrationReport): MigrationReport {
-  const { airlockClashes, ...rest } = report;
-  const { fields, problems } = clashFieldsOf(airlockClashes);
+  const rest = Object.fromEntries(
+    Object.keys(report)
+      .filter((key) => key !== 'airlockClashes')
+      .map((key) => [key, (report as unknown as Record<string, unknown>)[key]]),
+  ) as Omit<MigrationReport, 'airlockClashes'>;
+  const { fields, problems } = clashFieldsOf(() => report.airlockClashes);
   return problems.length === 0
     ? { ...rest, ...fields }
     : { ...rest, problems: [...rest.problems, ...problems], exitCode: ExitCode.INTERNAL };
@@ -88,7 +96,7 @@ export function withPlainClashes(report: MigrationReport): MigrationReport {
 const clashLine = ({ path, inlineFiles }: AirlockClash): string =>
   `- ${path} already exists and has no usable \`noRetryAirlock\`. Inline airlocks stay in ${inlineFiles.join(', ')}. Fix: move these airlocks into an airlock folder by hand. Or rename that file, restore the listed files from git and run the upgrade again.`;
 
-export function clashLines({ airlockClashes }: MigrationReport): readonly string[] {
-  const clashes = clashFieldsOf(airlockClashes).fields.airlockClashes ?? [];
+export function clashLines(report: MigrationReport): readonly string[] {
+  const clashes = clashFieldsOf(() => report.airlockClashes).fields.airlockClashes ?? [];
   return clashes.length === 0 ? [] : ['## Airlock clashes', ...clashes.map(clashLine), ''];
 }
