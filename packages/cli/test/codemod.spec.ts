@@ -2,7 +2,7 @@ import { chmod } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import type { ESLint, Rule } from 'eslint';
-import { MAPPING } from '@better-effect/lint';
+import { MAPPING } from '@better-effect/lint/internal';
 import { AFTER_B, EFFECT_A, EFFECT_B } from './support/codemod-fixtures.ts';
 import { DEFAULT_MAX_PASSES, runCodemod } from '../src/codemod.ts';
 import {

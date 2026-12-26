@@ -1,7 +1,7 @@
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { configs, filterByCompilerFlags } from '@better-effect/lint';
+import plugin, { filterByCompilerFlags } from '@better-effect/lint';
 import { planStrictLintConfig } from '../src/init/lint-config.ts';
 import { cleanupProjects, makeProject } from './support/project.ts';
 
@@ -16,7 +16,7 @@ const config = (compilerOptions: Readonly<Record<string, unknown>>, extra = {}):
   JSON.stringify({ compilerOptions, include: ['src'], ...extra });
 
 const lineOfLeftOut = (rule: string): string => {
-  const { leftOut } = filterByCompilerFlags(configs.strict, { isolatedDeclarations: true });
+  const { leftOut } = filterByCompilerFlags(plugin.configs.strict, { isolatedDeclarations: true });
   return leftOut.find((entry) => entry.rule.endsWith(`/${rule}`))?.line ?? '';
 };
 

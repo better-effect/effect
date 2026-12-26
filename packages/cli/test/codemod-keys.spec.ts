@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from '@rstest/core';
 import type { ESLint, Rule } from 'eslint';
-import { MAPPING } from '@better-effect/lint';
+import { MAPPING } from '@better-effect/lint/internal';
 import { runCodemod } from '../src/codemod.ts';
 import {
   cleanupProjects,

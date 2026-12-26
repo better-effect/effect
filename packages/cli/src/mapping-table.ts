@@ -1,10 +1,10 @@
 import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { attempt } from './airlocks/attempt.ts';
 import { isRecord } from './codemod-rules.ts';
 import type { MappingRow } from './report.ts';
 import type { GeneratedNameRow } from './report-sites.ts';
 import { isArray } from '@better-effect/kernel/guards';
+import { notImplemented } from '@better-effect/kernel';
 
 export const MAPPINGS_HASH_UNAVAILABLE = 'unavailable';
 
@@ -58,11 +58,8 @@ function rowOf(entry: unknown): readonly [string, MappingRow] | undefined {
   ];
 }
 
-const readLint = <Value>(read: (exported: unknown) => Value, empty: () => Value) =>
-  op('readLint')(async (): Promise<Value> => {
-    const loaded = await attempt(async () => read(await import('@better-effect/lint')));
-    return loaded.kind === 'ok' ? loaded.value : empty();
-  });
+const readLint: <Value>(read: (exported: unknown) => Value, empty: () => Value) => Op<Value> =
+  notImplemented;
 
 function exportOf(exported: unknown, name: string): unknown {
   return isRecord(exported) ? exported[name] : undefined;

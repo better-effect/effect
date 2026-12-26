@@ -26,7 +26,7 @@ const NOTHING = {
 };
 
 async function loadersWith(lint: () => Readonly<Record<string, unknown>>): Promise<Loaders> {
-  rs.doMock('@better-effect/lint', lint);
+  rs.doMock('@better-effect/lint/internal', lint);
   rs.resetModules();
   return await import('../src/mapping-table.ts');
 }
@@ -41,7 +41,7 @@ async function everyValueOf(loaders: Loaders): Promise<unknown> {
 }
 
 afterEach(() => {
-  rs.doUnmock('@better-effect/lint');
+  rs.doUnmock('@better-effect/lint/internal');
   rs.resetModules();
 });
 
