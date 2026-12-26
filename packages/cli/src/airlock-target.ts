@@ -26,11 +26,11 @@ export type ProjectConfig =
     };
 
 type FoundConfig = Extract<ProjectConfig, { readonly kind: 'found' }>;
-type RawConfig = {
+interface RawConfig {
   readonly files?: readonly string[];
   readonly include?: readonly string[];
   readonly exclude?: readonly string[];
-};
+}
 
 const ROOT_FOLDER = 'airlocks';
 const NO_INPUT_CODES: readonly number[] = Object.freeze([18002, 18003]);
