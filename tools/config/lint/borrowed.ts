@@ -17,13 +17,7 @@ import {
 } from './scope-names.ts';
 import type { Scope } from './scope-names.ts';
 import { PRESET_ROWS } from './borrowed-presets.ts';
-import {
-  CHANGED_ON,
-  changedError,
-  on,
-  rootOff,
-  rowBuilders,
-} from '@better-effect/tools-lint-config';
+import { CHANGED_ON, on, rootOff, rowBuilders } from '@better-effect/tools-lint-config';
 import type { BorrowedRow, RowBuilders } from '@better-effect/tools-lint-config';
 import { testOff } from './settings.ts';
 
@@ -44,6 +38,16 @@ const SHADOW_OPTIONS = Object.freeze({
   ignoreFunctionTypeParameterNameValueShadow: true,
 });
 const TEMPLATE_TEXT_REASON = 'test code writes placeholder text in plain strings on purpose';
+const TITLE_OPTIONS = Object.freeze({
+  ignoreTypeOfDescribeName: true,
+  ignoreTypeOfTestName: true,
+  mustNotMatch: Object.freeze({
+    it: Object.freeze([
+      String.raw`^\[[^\]]+\][^ \[]`,
+      "Put one space between the id and the text of the title. Fix: it('[CS-01] reads the file', …).",
+    ]),
+  }),
+});
 const COMPLEXITY_LIMIT = 10;
 const LIBRARY_COMPLEXITY_LIMIT = 8;
 const DEPTH_LIMIT = 3;
@@ -71,9 +75,9 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     {
       id: '@typescript-eslint/no-shadow',
       host: ESLINT,
-      internal: [changedError(SHADOW_OPTIONS)],
+      internal: [on(TS, [SHADOW_OPTIONS])],
     },
-    { id: '@typescript-eslint/prefer-optional-chain', host: ESLINT, internal: [CHANGED_ON] },
+    plain('@typescript-eslint/prefer-optional-chain', ESLINT),
     {
       id: '@typescript-eslint/require-array-sort-compare',
       host: ESLINT,
@@ -260,6 +264,8 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     specRule('jest/expect-expect', [{ assertFunctionNames: ['expect', 'expect*'] }]),
     specRule('jest/valid-expect', [{ maxArgs: 2 }]),
     specRule('jest/no-commented-out-tests'),
+    specRule('jest/no-conditional-expect'),
+    specRule('jest/require-to-throw-message'),
     specRule('jest/no-disabled-tests'),
     specRule('jest/no-focused-tests'),
     specRule('jest/no-identical-title'),
@@ -271,9 +277,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     { id: 'jest/prefer-strict-equal', host: ESLINT, internal: [on(STRICT_EQUAL_SPECS)] },
     specRule('jest/prefer-to-be'),
     specRule('jest/prefer-to-have-length'),
-    specRule('jest/valid-title', [{ ignoreTypeOfDescribeName: true, ignoreTypeOfTestName: true }]),
-    specRule('jest/no-conditional-expect'),
-    specRule('jest/require-to-throw-message'),
+    specRule('jest/valid-title', [TITLE_OPTIONS]),
     ...PRESET_ROWS,
   ]),
 );
