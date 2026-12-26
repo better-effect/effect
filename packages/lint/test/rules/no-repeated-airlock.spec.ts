@@ -64,7 +64,7 @@ describe('no-repeated-airlock across border files', () => {
     ]);
   });
 
-  it('[NRA-02] settleSync, an airlock applied to the callback, a door, run of a door and a local helper give the key of airlockSync', () => {
+  it('[NRA-02] settleSync, an airlock applied to the callback, a door, run of a door, a local helper, a body with no return, a type cast and a default or namespace import give the key of airlockSync', () => {
     const rule = createNoRepeatedAirlockRule();
     const door = 'const door = airlock({ classify: toFailure });';
     const forms: readonly (readonly [string, string])[] = [
@@ -81,6 +81,19 @@ describe('no-repeated-airlock across border files', () => {
           'function attempt(work) { return airlockSync(work, toFailure); }',
           `export async function helped(file) { return await attempt(() => ${READ}); }`,
         ),
+      ],
+      ['stated', `export function stated(file) { airlockSync(() => ${READ}, toFailure); }`],
+      [
+        'casted',
+        `export const casted = (file) => airlockSync(() => ${READ} as string, toFailure) as unknown;`,
+      ],
+      [
+        'defaulted',
+        lines("import disk from 'node:fs';", wrapper('defaulted', `disk.${READ}`, 'file')),
+      ],
+      [
+        'spaced',
+        lines("import * as disk from 'node:fs';", wrapper('spaced', `disk.${READ}`, 'file')),
       ],
     ];
 

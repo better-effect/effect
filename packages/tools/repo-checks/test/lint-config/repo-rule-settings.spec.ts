@@ -224,6 +224,7 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
       { airlockDirs: scopeRef('tools-border'), airlockModules: scopeRef('airlock-modules') },
     ];
     expect(settingsOfID('no-repeated-airlock')).toStrictEqual([
+      { gate: 'changed', level: 'error' },
       {
         gate: 'root',
         level: 'warn',

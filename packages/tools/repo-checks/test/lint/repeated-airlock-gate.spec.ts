@@ -146,6 +146,7 @@ describe('the gate tools:repeated-airlock', () => {
 
     expect(listOf(entry)[0]).toBe('warn');
     expect(gate['rules']).toStrictEqual({ [RULE_ID]: entry });
+    expect(gate['categories']).toStrictEqual({ correctness: 'off' });
     expect(gate['overrides']).toBeUndefined();
   });
 
