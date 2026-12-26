@@ -19,7 +19,7 @@ export interface BeforeRoots {
 export interface Portable {
   readonly root: string;
   readonly text: (value: string) => string;
-  readonly scrubJson: (json: string) => string;
+  readonly scrubJSON: (json: string) => string;
 }
 
 const posixOf = (path: string): string => path.split(sep).join('/');
@@ -112,6 +112,6 @@ export const portableOf = (cwd: string, ports: Ports, before?: BeforeRoots): Op<
     return {
       root: root === '' ? '.' : root,
       text: filterOf(swaps, 'plain'),
-      scrubJson: filterOf(swaps, 'json'),
+      scrubJSON: filterOf(swaps, 'json'),
     };
   });

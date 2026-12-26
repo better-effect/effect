@@ -251,12 +251,12 @@ function report(lines: readonly string[]): void {
   writeOut(`[${text}]`, () => exit(0));
 }
 
-async function probe(moduleUrl: string): Promise<void> {
+async function probe(moduleURL: string): Promise<void> {
   snapshotObjects(Array.from(watchedObjects().keys()));
   const labels = watchedObjects();
   const owners = Array.from(labels.keys());
   const before = snapshotObjects(owners);
-  await import(moduleUrl);
+  await import(moduleURL);
   report(diffSnapshots(before, snapshotObjects(owners), labels));
 }
 

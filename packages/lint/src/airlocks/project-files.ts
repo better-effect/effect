@@ -18,7 +18,7 @@ export function readProjectFile(file: string): SyncResult<string | undefined, Bo
   );
 }
 
-export function parseJsonText(text: string, file: string): SyncResult<unknown, BorderConfigError> {
+export function parseJSONText(text: string, file: string): SyncResult<unknown, BorderConfigError> {
   return airlockSync(
     (): unknown => JSON.parse(text),
     (thrown) => configError(file, 'is not valid JSON', thrown),

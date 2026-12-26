@@ -7,7 +7,7 @@ const PROJECT = '/work/app';
 
 async function scrubbed(value: unknown): Promise<string> {
   const portable = await valueOfOp(portableOf(PROJECT, fakeWorld().ports));
-  return portable.scrubJson(JSON.stringify(value));
+  return portable.scrubJSON(JSON.stringify(value));
 }
 
 describe('portable scrubJson', () => {
@@ -47,7 +47,7 @@ describe('portable scrubJson', () => {
   it('[PS-07] makes a Windows path in escaped JSON relative and keeps the text valid', async () => {
     const windows = 'C:\\Users\\jane\\proj';
     const portable = await valueOfOp(portableOf(windows, fakeWorld().ports));
-    const text = portable.scrubJson(
+    const text = portable.scrubJSON(
       JSON.stringify({ file: `${windows}\\src\\a.ts`, [`${windows}\\x`]: 1 }),
     );
     expect(text).not.toContain('jane');
@@ -61,7 +61,7 @@ describe('portable scrubJson', () => {
         path: '/tmp/be-before-1/lambda',
       }),
     );
-    const text = portable.scrubJson(
+    const text = portable.scrubJSON(
       JSON.stringify({ a: '/tmp/be-before-1/lambda/dist/a.js', b: `${PROJECT}/src/a.ts` }),
     );
     expect(JSON.parse(text)).toStrictEqual({ a: '<before>/dist/a.js', b: 'src/a.ts' });

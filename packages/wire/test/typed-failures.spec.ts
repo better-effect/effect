@@ -12,17 +12,17 @@ import { acquire } from './support/resources.ts';
 import {
   ConfigInvalid,
   TlsUnavailable,
-  invalidUrl,
+  invalidURL,
   parseConfig,
 } from './support/typed-failures.ts';
-import type { Url } from './support/typed-failures.ts';
+import type { URLConfig } from './support/typed-failures.ts';
 import { expectMutual } from './support/types.ts';
 
 const isMissing = (value: unknown): boolean => value === undefined;
 
 describe('wire/typed-failures', () => {
   it('[DL-32] fail on the factory context ends the run of deps with that failure', async () => {
-    const failure = invalidUrl();
+    const failure = invalidURL();
     const app = wire({
       config: (_deps: object, { fail }: FactoryContext<ConfigInvalid>) => fail(failure),
     });
@@ -52,7 +52,7 @@ describe('wire/typed-failures', () => {
     let attempts = 0;
     const last = op<{ errors: ConfigInvalid }>('c')(async (ctx) => {
       attempts += 1;
-      if (attempts === 1) return ctx.fail(invalidUrl());
+      if (attempts === 1) return ctx.fail(invalidURL());
       log.push('c ok');
       return Promise.resolve('c');
     });
@@ -117,9 +117,10 @@ describe('wire/typed-failures', () => {
   });
 
   it('[DL-32] a factory hands the deps it read to the op it uses', async () => {
-    const needsConfig = op<{ errors: TlsUnavailable; deps: { config: Url } }>('needsConfig')(async (
-      ctx,
-    ) => {
+    const needsConfig = op<{
+      errors: TlsUnavailable;
+      deps: { config: URLConfig };
+    }>('needsConfig')(async (ctx) => {
       if (!ctx.deps.config.url.startsWith('https')) return ctx.fail(new TlsUnavailable());
       return Promise.resolve('client');
     });
@@ -127,7 +128,7 @@ describe('wire/typed-failures', () => {
       wire({
         config: () => ({ url }),
         client: async (
-          { config }: { readonly config: Url },
+          { config }: { readonly config: URLConfig },
           { use }: FactoryContext<TlsUnavailable>,
         ) => use(provide(needsConfig, { config })),
       });
@@ -139,7 +140,10 @@ describe('wire/typed-failures', () => {
     const clock = virtualClock();
     const offered: string[] = [];
     const app = wire({
-      client: ({ config }: { readonly config: Url }, { fail }: FactoryContext<ConfigInvalid>) => {
+      client: (
+        { config }: { readonly config: URLConfig },
+        { fail }: FactoryContext<ConfigInvalid>,
+      ) => {
         offered.push(typeof fail);
         if (isMissing(config)) return fail(new ConfigInvalid({ field: 'config' }));
         return `client of ${config.url}`;
@@ -157,7 +161,7 @@ describe('wire/typed-failures', () => {
   });
 
   it('[DL-32] a fail the factory catches still ends the build', async () => {
-    const failure = invalidUrl();
+    const failure = invalidURL();
     const app = wire({
       config: (_deps: object, { fail }: FactoryContext<ConfigInvalid>): string => {
         assert.throws(() => fail(failure));

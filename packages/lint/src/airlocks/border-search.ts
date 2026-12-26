@@ -12,7 +12,7 @@ import {
 } from '../kit/airlock-border.ts';
 import type { Border, Unreadable } from '../kit/airlock-border.ts';
 import { absolutePath, resolvedPath } from '../kit/edges.ts';
-import { hasEntry, parseJsonText, readProjectFile } from './project-files.ts';
+import { hasEntry, parseJSONText, readProjectFile } from './project-files.ts';
 
 type Settings = { readonly value: unknown } | { readonly unreadable: Unreadable };
 
@@ -45,7 +45,7 @@ function sourceRoot(project: string, settings: unknown): SyncResult<string, neve
 function readSettings(config: string, root: string): SyncResult<Settings, never> {
   const read = readProjectFile(config);
   const parsed =
-    read.kind === 'ok' ? parseJsonText(withoutJsoncExtras(read.value ?? ''), config) : read;
+    read.kind === 'ok' ? parseJSONText(withoutJsoncExtras(read.value ?? ''), config) : read;
   if (parsed.kind === 'ok') return ok({ value: parsed.value });
   const reason = parsed.kind === 'failure' ? parsed.error.message : String(parsed.defect);
   return ok({ unreadable: { config: posix.relative(root, config), reason } });

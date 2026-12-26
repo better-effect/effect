@@ -6,8 +6,8 @@ import type { Op, SyncResult } from '@better-effect/kernel';
 import {
   execProbe,
   listPackageDirectories,
-  parseJsonText,
-  readJsonFile,
+  parseJSONText,
+  readJSONFile,
 } from './airlocks/global-changes-io.ts';
 import { GlobalProbeError } from './errors.ts';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
@@ -67,37 +67,37 @@ const MANIFEST_SUBPATH = './package.json';
 const PROBE_FILE: string = Object.freeze(join(import.meta.dirname, 'global-changes-probe.ts'));
 const MANIFEST_FILE = 'package.json';
 
-function probeBound(moduleUrl: string, timeoutMs: number): Probed<number> {
+function probeBound(moduleURL: string, timeoutMs: number): Probed<number> {
   if (Number.isSafeInteger(timeoutMs) && timeoutMs >= 1) return ok(timeoutMs);
   return err(
     new GlobalProbeError(
-      `cannot probe ${moduleUrl}: timeoutMs must be a positive whole number of milliseconds, got ${String(timeoutMs)}`,
+      `cannot probe ${moduleURL}: timeoutMs must be a positive whole number of milliseconds, got ${String(timeoutMs)}`,
     ),
   );
 }
 
-function probeFailure(moduleUrl: string, timeoutMs: number, cause: unknown): GlobalProbeError {
+function probeFailure(moduleURL: string, timeoutMs: number, cause: unknown): GlobalProbeError {
   const details = isRecord(cause) ? cause : {};
   if (details['code'] === 'ETIMEDOUT') {
     return new GlobalProbeError(
-      `cannot probe ${moduleUrl}: no result within ${String(timeoutMs)} ms`,
+      `cannot probe ${moduleURL}: no result within ${String(timeoutMs)} ms`,
       {
         cause,
       },
     );
   }
-  return new GlobalProbeError(`cannot probe ${moduleUrl}\n${String(details['stderr'])}`, { cause });
+  return new GlobalProbeError(`cannot probe ${moduleURL}\n${String(details['stderr'])}`, { cause });
 }
 
 const runProbe = (
-  moduleUrl: string,
+  moduleURL: string,
   { timeoutMs, conditions, env }: ProbeSettings,
 ): Op<Probed<string>> =>
   op('runProbe')(async () =>
     Promise.resolve(
       execProbe(
         process.execPath,
-        [...conditions.map((name) => `--conditions=${name}`), PROBE_FILE, moduleUrl],
+        [...conditions.map((name) => `--conditions=${name}`), PROBE_FILE, moduleURL],
         {
           encoding: 'utf8',
           stdio: ['ignore', 'pipe', 'pipe'],
@@ -105,7 +105,7 @@ const runProbe = (
           killSignal: 'SIGKILL',
           env,
         },
-        (thrown) => probeFailure(moduleUrl, timeoutMs, thrown),
+        (thrown) => probeFailure(moduleURL, timeoutMs, thrown),
       ),
     ),
   );
@@ -114,10 +114,10 @@ function isLines(value: unknown): value is readonly string[] {
   return isArray(value) && value.every((line) => typeof line === 'string');
 }
 
-const parseLines = (moduleUrl: string, output: string): Op<Probed<readonly string[]>> =>
+const parseLines = (moduleURL: string, output: string): Op<Probed<readonly string[]>> =>
   op('parseLines')(async () => {
-    const message = `cannot probe ${moduleUrl}: bad probe output`;
-    const parsed = parseJsonText(output, (cause) => new GlobalProbeError(message, { cause }));
+    const message = `cannot probe ${moduleURL}: bad probe output`;
+    const parsed = parseJSONText(output, (cause) => new GlobalProbeError(message, { cause }));
     if (parsed.kind !== 'ok') return Promise.resolve(parsed);
     return Promise.resolve(
       isLines(parsed.value) ? ok(parsed.value) : err(new GlobalProbeError(message)),
@@ -125,20 +125,20 @@ const parseLines = (moduleUrl: string, output: string): Op<Probed<readonly strin
   });
 
 export const globalChanges: (
-  moduleUrl: string,
+  moduleURL: string,
   options?: GlobalChangesOptions,
-) => Op<Probed<readonly string[]>> = (moduleUrl, options) =>
+) => Op<Probed<readonly string[]>> = (moduleURL, options) =>
   op('globalChanges')(async (ctx) => {
-    const timeoutMs = probeBound(moduleUrl, options?.timeoutMs ?? PROBE_TIMEOUT_MS);
+    const timeoutMs = probeBound(moduleURL, options?.timeoutMs ?? PROBE_TIMEOUT_MS);
     if (timeoutMs.kind !== 'ok') return timeoutMs;
     const output = await ctx.use(
-      runProbe(moduleUrl, {
+      runProbe(moduleURL, {
         timeoutMs: timeoutMs.value,
         conditions: options?.conditions ?? PROBE_CONDITIONS,
         env: options?.env ?? process.env,
       }),
     );
-    return output.kind === 'ok' ? await ctx.use(parseLines(moduleUrl, output.value)) : output;
+    return output.kind === 'ok' ? await ctx.use(parseLines(moduleURL, output.value)) : output;
   });
 
 function targetOf(value: unknown): string | undefined {
@@ -226,7 +226,7 @@ const entriesOfPackage = (
   published: boolean,
 ): Op<Probed<readonly string[]>> =>
   op('entriesOfPackage')(async () => {
-    const manifest = readJsonFile(
+    const manifest = readJSONFile(
       join(packagesDir, directory, MANIFEST_FILE),
       (cause) =>
         new GlobalProbeError(`${directory}: ${MANIFEST_FILE} cannot be read as JSON`, { cause }),

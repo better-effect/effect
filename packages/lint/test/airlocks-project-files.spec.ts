@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { parseJsonText, readProjectFile } from '../src/airlocks/project-files.ts';
+import { parseJSONText, readProjectFile } from '../src/airlocks/project-files.ts';
 import { BorderConfigError } from '../src/kit/border-config-error.ts';
 import { makeProjects, removeProjects } from './support/airlock-projects.ts';
 
@@ -53,7 +53,7 @@ describe('project file airlocks', () => {
 
   it('[PF-04] parseJsonText gives ok with the parsed value (valid)', () => {
     expect(
-      parseJsonText('{"compilerOptions":{"rootDir":"scripts"}}', 'tsconfig.json'),
+      parseJSONText('{"compilerOptions":{"rootDir":"scripts"}}', 'tsconfig.json'),
     ).toStrictEqual({
       kind: 'ok',
       value: { compilerOptions: { rootDir: 'scripts' } },
@@ -61,7 +61,7 @@ describe('project file airlocks', () => {
   });
 
   it('[PF-05] parseJsonText gives a failure holding a BorderConfigError for text that is not JSON (invalid)', () => {
-    const result = parseJsonText('{ "compilerOptions": ', 'tsconfig.json');
+    const result = parseJSONText('{ "compilerOptions": ', 'tsconfig.json');
     const error = result.kind === 'failure' ? result.error : undefined;
     expect(result.kind).toBe('failure');
     expect(error).toBeInstanceOf(BorderConfigError);

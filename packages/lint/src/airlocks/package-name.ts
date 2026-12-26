@@ -2,14 +2,14 @@ import { posix } from 'node:path';
 import { ok } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import { isRecord } from '../kit/ast.ts';
-import { parseJsonText, readProjectFile } from './project-files.ts';
+import { parseJSONText, readProjectFile } from './project-files.ts';
 
 const MANIFEST = 'package.json';
 
 function nameIn(manifest: string): SyncResult<string | undefined, never> {
   const read = readProjectFile(manifest);
   if (read.kind !== 'ok' || read.value === undefined) return ok(undefined);
-  const parsed = parseJsonText(read.value, manifest);
+  const parsed = parseJSONText(read.value, manifest);
   const name = parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value['name'] : undefined;
   return ok(typeof name === 'string' ? name : undefined);
 }

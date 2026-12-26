@@ -6,15 +6,15 @@ export class ConfigInvalid extends NamedError('ConfigInvalid')<{
 }> {}
 export class TlsUnavailable extends NamedError('TlsUnavailable') {}
 
-export interface Url {
+export interface URLConfig {
   readonly url: string;
 }
 
-export const invalidUrl = (): ConfigInvalid => new ConfigInvalid({ field: 'URL' });
+export const invalidURL = (): ConfigInvalid => new ConfigInvalid({ field: 'URL' });
 
 export function parseConfig(shouldFail: () => boolean): Op<{ url: string }, ConfigInvalid> {
   return op<{ errors: ConfigInvalid }>('parseConfig')(async (ctx) => {
-    if (shouldFail()) return ctx.fail(invalidUrl());
+    if (shouldFail()) return ctx.fail(invalidURL());
     return Promise.resolve({ url: 'https://x' });
   });
 }

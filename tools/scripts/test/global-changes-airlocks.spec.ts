@@ -8,9 +8,9 @@ import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import {
   execProbe,
   listPackageDirectories,
-  parseJsonText,
+  parseJSONText,
   pathExists,
-  readJsonFile,
+  readJSONFile,
 } from '../../../packages/tools/global-changes/src/airlocks/global-changes-io.ts';
 import { GlobalProbeError } from '../../../packages/tools/global-changes/src/errors.ts';
 import { messageOf, valueOf } from '@better-effect/tools-test-support/results';
@@ -78,17 +78,17 @@ describe('global-changes airlocks', () => {
   it('[GCI-04] readJsonFile gives the parsed value of a JSON file (valid)', () => {
     const file = path.join(root, 'data.json');
     writeFileSync(file, '{"entries":[1,2]}');
-    expect(valueOf(readJsonFile(file, toProbeError))).toStrictEqual({ entries: [1, 2] });
+    expect(valueOf(readJSONFile(file, toProbeError))).toStrictEqual({ entries: [1, 2] });
   });
 
   it('[GCI-05] readJsonFile of a missing file maps the ENOENT error through the callback (invalid)', () => {
-    const result = readJsonFile(path.join(root, MISSING_NAME), toProbeError);
+    const result = readJSONFile(path.join(root, MISSING_NAME), toProbeError);
     expect(nameOf(result)).toBe(ERROR_NAME);
     expect(String(causeOf(result))).toContain('ENOENT');
   });
 
   it('[GCI-06] parseJsonText of a half object maps the parser error through the callback (invalid)', () => {
-    const result = parseJsonText('{"a":', toProbeError);
+    const result = parseJSONText('{"a":', toProbeError);
     expect(nameOf(result)).toBe(ERROR_NAME);
     expect(causeOf(result)).toBeInstanceOf(SyntaxError);
   });

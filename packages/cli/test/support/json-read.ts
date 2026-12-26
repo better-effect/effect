@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 
-export type JsonRecord = Readonly<Record<string, unknown>>;
+export type JSONRecord = Readonly<Record<string, unknown>>;
 export type Check<Value> = (value: unknown) => value is Value;
 export type Guarded<Guard> = Guard extends Check<infer Value> ? Value : never;
 
-export function isRecord(value: unknown): value is JsonRecord {
+export function isRecord(value: unknown): value is JSONRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -45,7 +45,7 @@ export const isManifest = hasFields({
   pnpm: isOptional(isRecord),
 });
 
-export function readJson<Value>(text: string, check: Check<Value>, label: string): Value {
+export function readJSON<Value>(text: string, check: Check<Value>, label: string): Value {
   const parsed: unknown = JSON.parse(text);
   assert(check(parsed), `${label} does not have the shape the test reads`);
   return parsed;

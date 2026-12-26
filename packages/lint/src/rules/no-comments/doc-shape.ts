@@ -1,4 +1,4 @@
-import { isHttpsLink } from './links.ts';
+import { isHTTPSLink } from './links.ts';
 
 export const DOC_BLOCK_FORM: RegExp = Object.freeze(/^\*(?!\*)\s*\S/);
 
@@ -112,7 +112,7 @@ function seeProblem(tags: readonly Tag[], mirrored: boolean): string | undefined
   const sees = tags.filter((tag) => tag.name === 'see');
   if (sees.length === 0) return mirrored ? undefined : DOC_SHAPE_PROBLEMS.noSee;
   if (sees.length > 1) return DOC_SHAPE_PROBLEMS.twoSee;
-  return isHttpsLink(sees[0]?.value ?? '') ? undefined : DOC_SHAPE_PROBLEMS.seeNotHttps;
+  return isHTTPSLink(sees[0]?.value ?? '') ? undefined : DOC_SHAPE_PROBLEMS.seeNotHttps;
 }
 
 function summaryProblem(summary: string, mirrored: boolean): string | undefined {

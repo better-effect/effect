@@ -34,7 +34,7 @@ const SOURCE_FILE = Object.freeze(/\.(?:ts|tsx|mts|cts)$/);
 const LINT_FILE = Object.freeze(/\.(?:[cm]?[jt]s|[jt]sx)$/);
 const DECLARATION_FILE = Object.freeze(/\.d\.(?:ts|mts|cts)$/);
 
-export const readPackageJson = (cwd: string, ports: Ports): Op<Readonly<Record<string, unknown>>> =>
+export const readPackageJSON = (cwd: string, ports: Ports): Op<Readonly<Record<string, unknown>>> =>
   op('readPackageJson')(async (): Promise<Readonly<Record<string, unknown>>> => {
     const parsed = await attempt(async (): Promise<unknown> =>
       JSON.parse(await ports.fs.readText(join(cwd, 'package.json'))),
@@ -60,7 +60,7 @@ export const loadProject = (
     return {
       cwd,
       tsconfig: 'tsconfig.json',
-      packageJson: await ctx.use(readPackageJson(cwd, ports)),
+      packageJson: await ctx.use(readPackageJSON(cwd, ports)),
       bundlerEntries,
       importStyle,
       extension: '.ts',

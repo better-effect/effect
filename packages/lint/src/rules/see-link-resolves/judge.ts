@@ -1,4 +1,4 @@
-import { isHttpsLink } from '../no-comments/links.ts';
+import { isHTTPSLink } from '../no-comments/links.ts';
 
 export const API_PATH_SHAPE = Object.freeze(/^\/api\/[\w$-]+\/[\w$-]+$/);
 
@@ -8,7 +8,7 @@ export function originOf(docsOrigin: string): string | undefined {
   return URL.canParse(docsOrigin) ? new URL(docsOrigin).origin : undefined;
 }
 
-function isPageUrl(url: URL, origin: string | undefined): boolean {
+function isPageURL(url: URL, origin: string | undefined): boolean {
   return (
     url.origin === origin &&
     url.username === '' &&
@@ -24,8 +24,8 @@ export function verdictOf(
   origin: string | undefined,
   pages: ReadonlySet<string>,
 ): LinkVerdict {
-  if (!isHttpsLink(link)) return 'malformed';
+  if (!isHTTPSLink(link)) return 'malformed';
   const url = new URL(link);
-  if (!isPageUrl(url, origin)) return 'malformed';
+  if (!isPageURL(url, origin)) return 'malformed';
   return pages.has(url.pathname) ? 'resolves' : 'dead';
 }

@@ -1,4 +1,4 @@
-import { isHttpsLink } from './links.ts';
+import { isHTTPSLink } from './links.ts';
 
 export const WORKAROUND_FORM: RegExp = Object.freeze(/^workaround:\s+(\S+)$/);
 
@@ -22,7 +22,7 @@ interface CommentText {
 export function isWorkaround(comment: CommentText): boolean {
   if (comment.type !== 'Line') return false;
   const target = WORKAROUND_FORM.exec(comment.value.trim())?.[1];
-  return target !== undefined && (ISSUE_REFERENCE_FORM.test(target) || isHttpsLink(target));
+  return target !== undefined && (ISSUE_REFERENCE_FORM.test(target) || isHTTPSLink(target));
 }
 
 export function startsWorkaround(text: string): boolean {

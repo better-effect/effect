@@ -6,7 +6,7 @@ import {
   listMarkdownFiles,
   listSourceFiles,
   loadProject,
-  readPackageJson,
+  readPackageJSON,
 } from '../src/project.ts';
 import { valueOfOp } from './support/op-value.ts';
 import type { Ports } from '../src/ports.ts';
@@ -27,19 +27,19 @@ const unreadable = async (): Promise<never> => Promise.reject(new TypeError('EAC
 
 describe('readPackageJson', () => {
   it('[PJ-01] [regression] a missing file, invalid JSON and a JSON array each give an empty object', async () => {
-    await expect(valueOfOp(readPackageJson(ROOT, withFiles({})))).resolves.toStrictEqual({});
+    await expect(valueOfOp(readPackageJSON(ROOT, withFiles({})))).resolves.toStrictEqual({});
     await expect(
-      valueOfOp(readPackageJson(ROOT, withFiles({ 'package.json': '{' }))),
+      valueOfOp(readPackageJSON(ROOT, withFiles({ 'package.json': '{' }))),
     ).resolves.toStrictEqual({});
     await expect(
-      valueOfOp(readPackageJson(ROOT, withFiles({ 'package.json': '[1]' }))),
+      valueOfOp(readPackageJSON(ROOT, withFiles({ 'package.json': '[1]' }))),
     ).resolves.toStrictEqual({});
   });
 
   it('[PJ-02] [regression] a valid file gives its object', async () => {
     const ports = withFiles({ 'package.json': '{"name":"x","private":true}' });
 
-    await expect(valueOfOp(readPackageJson(ROOT, ports))).resolves.toStrictEqual({
+    await expect(valueOfOp(readPackageJSON(ROOT, ports))).resolves.toStrictEqual({
       name: 'x',
       private: true,
     });

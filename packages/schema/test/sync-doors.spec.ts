@@ -9,7 +9,7 @@ const DRAFT_07 = 'http://json-schema.org/draft-07/schema#';
 const MAX_SHOWN = 80;
 const UNREADABLE = '<unreadable>';
 
-function callJsonSchema(...args: readonly unknown[]): void {
+function callJSONSchema(...args: readonly unknown[]): void {
   Reflect.apply(jsonSchema, undefined, args);
 }
 
@@ -22,7 +22,7 @@ describe('schema/sync-doors', () => {
   it('[regression] [D-33] an unsupported target is a TypeError with the exact message, before the converter runs', () => {
     const person = withConverter(() => ({ type: 'object' }));
     expect(() => {
-      callJsonSchema(person, { target: 'draft-04' });
+      callJSONSchema(person, { target: 'draft-04' });
     }).toThrow(new TypeError("jsonSchema: unsupported target 'draft-04'"));
     expect(person.calls).toHaveLength(0);
   });
@@ -32,7 +32,7 @@ describe('schema/sync-doors', () => {
     const message = "jsonSchema: the 'fixture' validator does not implement Standard JSON Schema";
     for (const options of [undefined, { strict: true }]) {
       expect(() => {
-        callJsonSchema(plain, options);
+        callJSONSchema(plain, options);
       }).toThrow(new TypeError(message));
     }
   });
