@@ -10,26 +10,31 @@ import { NamedErrorConstructor } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { StandardSchema } from '@better-effect/schema';
 
-// @public (undocumented)
-export const config: <S extends StandardSchema>(schema: S, source: ConfigSource) => Op<InferOutput<S>, ConfigError>;
+// @public
+export function config<S extends StandardSchema>(schema: S, source: ConfigSource): Op<InferOutput<S>, ConfigError>;
 
 // Warning: (ae-forgotten-export) The symbol "ConfigError_base" needs to be exported by the entry point index.d.ts
 //
-// @public (undocumented)
+// @public
 export class ConfigError extends ConfigError_base<{
     readonly issues: readonly Issue[];
     readonly cause?: unknown;
     readonly message?: string;
 }> {
+    constructor(fields: {
+        readonly issues: readonly Issue[];
+        readonly cause?: unknown;
+        readonly message?: string;
+    });
 }
 
-// @public (undocumented)
+// @public
 export type ConfigRecord = Readonly<Record<string, unknown>>;
 
-// @public (undocumented)
+// @public
 export type ConfigSource = ConfigRecord | SourceFunction;
 
-// @public (undocumented)
+// @public
 export type SourceFunction = (signal: AbortSignal) => ConfigRecord | ConfigError | PromiseLike<ConfigRecord | ConfigError>;
 
 // (No @packageDocumentation comment for this package)

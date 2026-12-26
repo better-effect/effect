@@ -87,6 +87,9 @@
             "Memoized",
             "memo"
           ],
+          "packages/config/src/config-error.ts": ["ConfigError"],
+          "packages/config/src/config.ts": ["config"],
+          "packages/config/src/types.ts": ["ConfigRecord", "ConfigSource", "SourceFunction"],
           "packages/core/src/all.ts": ["DEFAULT_CONCURRENCY", "all", "allSettled"],
           "packages/core/src/idempotent.ts": ["Idempotent", "idempotent"],
           "packages/core/src/ids.ts": ["IdSource", "cryptoIds"],

@@ -6105,7 +6105,7 @@ export type ConfigRecord = { readonly [key: string]: unknown };
  *   variable, a file); `config` copies it into `issue.key` (⚑ D-51 / Q-B-coreother01-08).
  */
 export interface SourceFunction {
-  (signal: AbortSignal): ConfigRecord | PromiseLike<ConfigRecord>;
+  (signal: AbortSignal): ConfigRecord | ConfigError | PromiseLike<ConfigRecord | ConfigError>;
   readonly keyOf?: (path: readonly PropertyKey[]) => string | undefined;
 }
 

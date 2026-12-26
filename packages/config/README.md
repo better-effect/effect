@@ -15,13 +15,13 @@ Schema-typed configuration for @better-effect/core ops.
 ```ts
 import { run } from '@better-effect/core';
 import { config } from '@better-effect/config';
-import { coerce, object, string } from 'zod/mini';
+import { z } from 'zod/mini';
 
-const AppSchema = object({ HOST: string(), PORT: coerce.number() });
+const AppSchema = z.object({ HOST: z.string(), PORT: z.coerce.number() });
 const outcome = await run(config(AppSchema, process.env));
 ```
 
-When several values are wrong, one `ConfigError` lists every problem in `issues`. `config` converts no value itself: `coerce.number()` above belongs to the validator.
+When several values are wrong, one `ConfigError` lists every problem in `issues`. `config` converts no value itself: `z.coerce.number()` above belongs to the validator.
 
 ## Limit: the text of a validator
 
