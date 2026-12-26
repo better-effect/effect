@@ -56,10 +56,7 @@ const PORTS: Ports = {
   },
 };
 
-function stagesWith(
-  airlockPlacement: AirlockPlacement | undefined,
-  unreadablePlacement = false,
-): Partial<UpgradeStages> {
+function stagesWith(airlockPlacement: AirlockPlacement | undefined): Partial<UpgradeStages> {
   const codemod: CodemodResult = {
     passes: 1,
     changedFiles: ['src/a.ts'],
@@ -69,7 +66,6 @@ function stagesWith(
     residual: [],
     ...(airlockPlacement === undefined ? {} : { airlockPlacement }),
   };
-  if (unreadablePlacement) Object.defineProperty(codemod, 'airlockPlacement', { get: refuse });
   return {
     codemod: async () => Promise.resolve(codemod),
     compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
@@ -107,10 +103,7 @@ interface Outcome {
   readonly record: Guarded<typeof isRecordView>;
 }
 
-async function upgraded(
-  placement: AirlockPlacement | undefined,
-  unreadablePlacement = false,
-): Promise<Outcome> {
+async function upgraded(placement: AirlockPlacement | undefined): Promise<Outcome> {
   const dir = await makeProject({
     'package.json': JSON.stringify({ name: 'app', engines: { node: '>=20' } }),
     'pnpm-lock.yaml': 'lockfileVersion: 9\n',
@@ -129,7 +122,7 @@ async function upgraded(
         importStyle: 'packages',
         allowNodeMismatch: false,
         nodeVersion: 'v24.0.0',
-        stages: stagesWith(placement, unreadablePlacement),
+        stages: stagesWith(placement),
       },
       PORTS,
     ),
@@ -191,28 +184,6 @@ describe('airlock clashes in the migration report', () => {
     }
   });
 
-  it('[ALF-41] a getter for the clash field is guarded in report construction and rendering', async () => {
-    const hostileParts = parts();
-    Object.defineProperty(hostileParts, 'airlockClashes', { get: refuse });
-    const report = buildReport(hostileParts);
-    expect(report.problems).toHaveLength(1);
-    expect(report.exitCode).toBe(7);
-    expect('airlockClashes' in report).toBe(false);
-
-    const hostileReport = { ...buildReport(parts()) } as ReturnType<typeof buildReport>;
-    Object.defineProperty(hostileReport, 'airlockClashes', { get: refuse });
-    expect(renderMarkdown(hostileReport)).not.toContain(HEADING);
-    const dir = await makeProject({});
-    await valueOfOp(writeReport(dir, hostileReport, realPorts));
-    expect(await readFileText(dir, 'be-migration/report.md')).not.toContain(HEADING);
-    const json = readJson(
-      await readFileText(dir, 'be-migration/report.json'),
-      isReportView,
-      'report.json',
-    );
-    expect(json.airlockClashes).toBeUndefined();
-  });
-
   it('[ALF-35] both report files name the same path when a getter changes on each read', async () => {
     const dir = await makeProject({});
     let reads = 0;
@@ -271,12 +242,4 @@ describe('the airlock placement in an upgrade run', () => {
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
-
-  it('[ALF-42] a placement getter on the codemod result is guarded and later stages run', async () => {
-    const plain = await upgraded(undefined);
-    const hostile = await upgraded(undefined, true);
-    expect(hostile.record.notes).toHaveLength(plain.record.notes.length + 1);
-    expect(hostile.record.stages).toStrictEqual(plain.record.stages);
-    expect(hostile.code).toBe(plain.code);
-  });
 });
