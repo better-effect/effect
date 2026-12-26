@@ -1,7 +1,9 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt } from '@better-effect/zf-model';
-import type { GitError, StateError } from '@better-effect/zf-model';
+import { GitError, attempt } from '@better-effect/zf-model';
+import type { StateError } from '@better-effect/zf-model';
+import { parseStrayStatus } from '@better-effect/zf-worktrees';
+import type { StrayEntry } from '@better-effect/zf-worktrees';
 import type { ActInput } from './finish-stage.ts';
 import { isOutput } from './generate-memory.ts';
 import { changedBy } from './proposal-upkeep.ts';
@@ -29,6 +31,32 @@ interface Undo {
   readonly staged: readonly string[];
 }
 
+function needsExpansion(line: string): boolean {
+  const code = line.slice(0, UNTRACKED.length - 1);
+  const name = line.slice(UNTRACKED.length);
+  return name.startsWith('"') || name.endsWith('/') || code.includes('R') || code.includes('C');
+}
+
+function rowsOf(entry: StrayEntry): readonly string[] {
+  const { index, tree, path, from } = entry;
+  const row = `${index}${tree} ${path}`;
+  if (from === undefined || (index !== 'R' && tree !== 'R')) return [row];
+  return [row, `${index === 'R' ? 'D ' : ' D'} ${from}`];
+}
+
+export function literalStatus(a: ActInput, path: string): Op<readonly string[], GitError> {
+  return op<{ errors: GitError }>('generated-literal-status')(async (inner) => {
+    const { git } = a.d;
+    const lines = await inner.use(git.status(path));
+    if (!lines.some(needsExpansion)) return lines;
+    const entries = parseStrayStatus(await inner.use(git.strayStatus(path)));
+    if (entries === undefined) {
+      return inner.fail(new GitError({ message: 'status-unreadable', args: [], stderr: '' }));
+    }
+    return entries.flatMap(rowsOf);
+  });
+}
+
 function stagedIn(status: readonly string[]): readonly string[] {
   return status
     .filter((line) => !line.startsWith(' ') && !line.startsWith(UNTRACKED))
@@ -39,7 +67,9 @@ function broughtBack(a: ActInput, undo: Undo): Op<void, GitError | StateError> {
   return op<{ errors: GitError | StateError }>('generated-brought-back')(async (inner) => {
     const { git, files } = a.d;
     const { path, changed, status, staged } = undo;
-    const added = changed.filter((file) => status.includes(`${UNTRACKED}${file}`));
+    const added = changed.filter(
+      (file) => status.includes(`${UNTRACKED}${file}`) && !staged.includes(file),
+    );
     const edited = changed.filter((file) => !added.includes(file) && !staged.includes(file));
     if (staged.length > 0) await inner.use(git.restorePaths(path, staged));
     if (edited.length > 0) await inner.use(git.restoreUnstaged(path, edited));
@@ -58,7 +88,7 @@ export function heldBack(
   return op<{ errors: GitError | StateError }>('generated-held-back')(async (inner) => {
     const { path, before } = input;
     const changed = [...new Set(input.written)];
-    const status = await inner.use(a.d.git.status(path));
+    const status = await inner.use(literalStatus(a, path));
     const stagedBefore = stagedIn(before);
     const staged = stagedIn(status).filter(
       (file) => changed.includes(file) && !stagedBefore.includes(file),
@@ -71,7 +101,7 @@ export function settledOutput(a: ActInput, input: OneRun): Op<Settled> {
   return op('generated-output')(async (inner) => {
     const { git } = a.d;
     const { path, writes, before, ok, batch } = input;
-    const after = await inner.use(attempt(git.status(path)));
+    const after = await inner.use(attempt(literalStatus(a, path)));
     if (after.kind !== 'ok') return FAILED;
     const changed = changedBy(before, after.value, (file) => isOutput(writes, file));
     if (changed.length === 0) return SAME;

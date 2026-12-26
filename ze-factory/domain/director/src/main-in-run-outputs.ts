@@ -7,6 +7,7 @@ import type { Held, Step } from './finish-common.ts';
 import { committedOutputs } from './finish-gate-reports.ts';
 import type { ActInput } from './finish-stage.ts';
 import { stuckStep } from './generate-failures.ts';
+import { gitPathsOf } from './generate-main-text.ts';
 import { stop, stoppedByPerson } from './proposal-common.ts';
 import { regenerated } from './proposal-generate.ts';
 
@@ -59,14 +60,14 @@ function brokenOrStopped(
 export function mergedOutputs(
   a: ActInput,
   held: Held,
-  input: { readonly path: string; readonly head: string },
+  input: { readonly path: string; readonly head: string; readonly fresh?: boolean },
 ): Op<MergedOutputs, StateError> {
   return op<{ errors: StateError }>('merged-outputs')(async (ctx) => {
-    const { path, head } = input;
+    const { path, head, fresh = false } = input;
     const found = await ctx.use(attempt(a.d.git.diff(path, BRANCH_RANGE, true)));
     if (found.kind !== 'ok') return { kind: 'ended', step: stop('director-commit-failed') };
-    const files = found.value.split('\n').filter((file) => file !== '');
-    const made = await ctx.use(regenerated(a, held, { path, files, batch: true }));
+    const files = gitPathsOf(found.value);
+    const made = await ctx.use(regenerated(a, held, { path, files, batch: true, fresh }));
     const moved = await ctx.use(movedStep(a, path, head));
     if (moved !== undefined) return { kind: 'ended', step: moved };
     switch (made.kind) {

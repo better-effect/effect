@@ -25,9 +25,10 @@ function decodedGitPath(path: string): string {
   const bytes: number[] = [];
   const quoted = path.slice(1, -1);
   for (let at = 0; at < quoted.length; at += 1) {
-    const char = quoted[at] ?? '';
+    const char = String.fromCodePoint(quoted.codePointAt(at) ?? 0);
     if (char !== '\\') {
       bytes.push(...Buffer.from(char, 'utf8'));
+      at += char.length - 1;
       continue;
     }
     const next = quoted[at + 1] ?? '';
@@ -60,6 +61,13 @@ function decodedGitPath(path: string): string {
   return Buffer.from(bytes).toString('utf8');
 }
 
+export function gitPathsOf(names: string): readonly string[] {
+  return names
+    .split('\n')
+    .filter((name) => name !== '')
+    .map(decodedGitPath);
+}
+
 function noteOf(run: GeneratorRun, file: string, inRun: boolean): string {
   return `The director did not run \`${run.command.join(' ')}\`: ${file} holds the text of main, and your branch has not merged that change of main yet. A run now writes the text of your branch and brings the conflict back. ${inRun ? IN_RUN : NEXT_RUN}`;
 }
@@ -67,14 +75,7 @@ function noteOf(run: GeneratorRun, file: string, inRun: boolean): string {
 function changedOnMain(a: ActInput, path: string): Op<ReadonlySet<string>> {
   return op('changed-on-main')(async (inner) => {
     const found = await inner.use(attempt(a.d.git.diff(path, MAIN_RANGE, true)));
-    return new Set(
-      found.kind === 'ok'
-        ? found.value
-            .split('\n')
-            .filter((file) => file !== '')
-            .map(decodedGitPath)
-        : [],
-    );
+    return new Set(found.kind === 'ok' ? gitPathsOf(found.value) : []);
   });
 }
 

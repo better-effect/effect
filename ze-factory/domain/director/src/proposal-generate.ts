@@ -22,8 +22,8 @@ import {
   sourceTreeOf,
 } from './generate-failures.ts';
 import type { SourceTree } from './generate-failures.ts';
-import { runsWithoutMainText } from './generate-main-text.ts';
-import { heldBack, settledOutput } from './generate-output.ts';
+import { gitPathsOf, runsWithoutMainText } from './generate-main-text.ts';
+import { heldBack, literalStatus, settledOutput } from './generate-output.ts';
 import { passed } from './proposal-upkeep.ts';
 import type { UpkeepInput } from './proposal-upkeep.ts';
 
@@ -228,8 +228,8 @@ export function changedOnBranch(
 ): Op<readonly string[]> {
   return op('changed-on-branch')(async (inner) => {
     const found = await inner.use(attempt(a.d.git.diff(path, BRANCH_RANGE, true)));
-    const committed = found.kind === 'ok' ? found.value.split('\n') : [];
-    return [...new Set([...files, ...committed.filter((file) => file !== '')])];
+    const committed = found.kind === 'ok' ? gitPathsOf(found.value) : [];
+    return [...new Set([...files, ...committed])];
   });
 }
 
@@ -360,7 +360,7 @@ export function regenerated(
     const kept = await inner.use(runsWithoutMainText(a, held, { path, runs: wanted }));
     const { runs } = kept;
     if (runs.length === 0) return { kind: 'done', written: [], notes: kept.notes };
-    const status = await inner.use(attempt(d.git.status(path)));
+    const status = await inner.use(attempt(literalStatus(a, path)));
     if (status.kind !== 'ok') return FAILED;
     if (input.beside !== undefined) await inner.use(input.beside);
     const source = await inner.use(sourcesFor(a, input, runs));

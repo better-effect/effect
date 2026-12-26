@@ -79,7 +79,7 @@ function retryResumedOutput(
   head: string,
 ): Op<Step, StateError> {
   return op<{ errors: StateError }>('main-in-run-resumed-retry')(async (ctx) => {
-    const made = await ctx.use(mergedOutputs(a, held, { path, head }));
+    const made = await ctx.use(mergedOutputs(a, held, { path, head, fresh: true }));
     if (made.kind === 'ended') return made.step;
     if (made.kind === 'broken') {
       return ctx.use(givenBack(a, held, made, 'The director retried the generated output batch.'));
