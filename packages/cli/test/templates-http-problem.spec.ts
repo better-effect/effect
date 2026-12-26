@@ -157,6 +157,12 @@ const limits = {
   endless: await brief(watch(() => filler)),
 };
 
+const foreignSeen = { pulled: 0, cancelled: false };
+const foreign = new ReadableStream({
+  pull(controller) { foreignSeen.pulled += 1; controller.enqueue('{}'); },
+  cancel() { foreignSeen.cancelled = true; },
+}, { highWaterMark: 0 });
+
 const locked = problemResponse(watch(() => undefined).body);
 locked.body?.getReader();
 const faults = {
@@ -164,6 +170,7 @@ const faults = {
   locked: facts(await sent(replies(locked))),
   stuck: await brief(watch(() => filler, () => new Promise<void>(() => undefined))),
   empty: facts(await sent(replies(problemResponse(null)))),
+  foreign: { ...facts(await sent(replies(problemResponse(foreign)))), ...foreignSeen },
 };
 
 const small = watch(chunksOf('{"title":"small"}', 7));
@@ -256,7 +263,7 @@ async function listening(source: ReturnType<typeof watch>) {
       });
     }
     return Promise.resolve(problemResponse(source.body));
-  });
+  }, { signal: new AbortController().signal });
   return { listened, left: left.size };
 }
 
@@ -291,7 +298,7 @@ interface Probe {
     readonly over: Facts;
     readonly endless: Facts;
   };
-  readonly faults: Readonly<Record<'reset' | 'locked' | 'stuck' | 'empty', Facts>>;
+  readonly faults: Readonly<Record<'reset' | 'locked' | 'stuck' | 'empty' | 'foreign', Facts>>;
   readonly lengths: Readonly<Record<'overstated' | 'understated', Facts>>;
   readonly aborts: Readonly<Record<'quiet' | 'linked' | 'early', Facts>>;
   readonly fine: Facts;
@@ -524,5 +531,10 @@ describe('templates-http: problem details of airlocks/http.ts', () => {
       problem: { reads: 1, carries: true },
       other: { reads: 1, carries: false },
     });
+  });
+
+  it('[HPR-27] a body chunk that is no byte array gives the plain status failure', async () => {
+    const { faults } = await probe();
+    expect(faults.foreign).toStrictEqual({ ...PLAIN, pulled: 1, cancelled: true });
   });
 });
