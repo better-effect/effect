@@ -20,10 +20,12 @@ import { PRESET_ROWS } from './borrowed-presets.ts';
 import { CHANGED_ON, on, rootOff, rowBuilders } from '@better-effect/tools-lint-config';
 import type { BorrowedRow, RowBuilders } from '@better-effect/tools-lint-config';
 import { testOff } from './settings.ts';
+import { ROOT_WARN_ALL } from './rule-settings.ts';
 
 const ESLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
 const OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
 const FILE_WIDE_SCOPE: Scope = Object.freeze([...SRC, ...TOOLS, 'ai-sdlc-tool-files'] as const);
+const PASS_THROUGH_SCOPE: Scope = Object.freeze([...CHANGED_SOURCES, ...TOOL_SCRIPTS]);
 const ARRAY_TYPE_OPTIONS = Object.freeze({ default: 'array' });
 const INFERRABLE_TYPE_OPTIONS = Object.freeze({ ignoreParameters: true });
 const MEMBER_ACCESS_OPTIONS = Object.freeze({ accessibility: 'no-public' });
@@ -149,6 +151,14 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
         on(CHANGED_SOURCES),
         on(TOOL_SCRIPTS),
         { ...CHANGED_ON, files: [...CHANGED_SOURCES, ...TOOL_SCRIPTS] },
+      ],
+    },
+    {
+      id: 'local/no-pass-through-module',
+      host: OXLINT,
+      internal: [
+        { ...ROOT_WARN_ALL, files: PASS_THROUGH_SCOPE },
+        { ...CHANGED_ON, files: PASS_THROUGH_SCOPE },
       ],
     },
     {
