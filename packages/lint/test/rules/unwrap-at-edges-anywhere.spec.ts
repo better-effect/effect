@@ -175,7 +175,10 @@ const OFFERED_AT: ExpectedReport = {
   suggestions: [{ messageId: 'useUse', output: withUse.replace(OP_CALL, 'await use(g())') }],
 };
 
-const AIRLOCK_AT: ExpectedReport = { ...reportAt(IN_OP, 4, 40), suggestions: [] };
+const AIRLOCK_AT: ExpectedReport = {
+  ...reportAt('unwrapInAirlock', 4, 40, { door: 'airlock' }),
+  suggestions: [],
+};
 const AIRLOCK_CALL = lines(
   "import { airlock, op, run, unwrap } from '@better-effect/core';",
   'const job = op()(async () => 1);',
@@ -185,6 +188,13 @@ const AIRLOCK_CALL = lines(
 
 const places: readonly InvalidCase[] = [
   reported('UE-01', FILE, TOP, [outside(2, 22)]),
+  pinned(
+    'UE-28',
+    reported('UE-28', FILE, lines(CORE, 'export const open = (result: R) => unwrap(result);'), [
+      outside(2, 36),
+    ]),
+    BEHAVIOURS['UE-28'],
+  ),
   reported('UE-02', 'test/policy.spec.ts', TOP, [outside(2, 22)]),
   reported('UE-02', 'test/airlocks/policy.spec.ts', TOP, [outside(2, 22)]),
   reported('UE-02', 'src/airlocks/../policy.ts', TOP, [outside(2, 22)]),
@@ -246,18 +256,10 @@ const places: readonly InvalidCase[] = [
     REPO_MODULES,
   ),
   reported('UE-08', OP_FILE, withUse, [OFFERED_AT]),
-  pinned(
-    'UE-08',
-    reported('UE-08', FILE, AIRLOCK_CALL, [AIRLOCK_AT]),
-    'unwrap inside an airlock callback is reported with no suggestion',
-  ),
-  pinned(
-    'UE-28',
-    reported('UE-28', FILE, lines(CORE, 'export const open = (result: R) => unwrap(result);'), [
-      outside(2, 36),
-    ]),
-    BEHAVIOURS['UE-28'],
-  ),
+  {
+    ...reported('UE-08', FILE, AIRLOCK_CALL, [AIRLOCK_AT]),
+    name: '[UE-08] unwrap inside an airlock callback is reported with no suggestion (invalid)',
+  },
 ];
 
 const names: readonly InvalidCase[] = [
