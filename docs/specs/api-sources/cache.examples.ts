@@ -51,7 +51,7 @@ export const authFetch = (fetchImpl: typeof fetch) =>
 // #region ex3
 // 3. DataLoader-style batching built where the deps are known (⚑ D-49), with memo on top
 export const makeUserLoader = (db: Db) => {
-  const load = batch(async (ids: readonly string[], signal) => {
+  const load = batch(async (ids: readonly string[], { signal }) => {
     const rows = await db.selectUsers(ids, { signal });
     const byId = new Map<string, unknown>();
     for (const row of rows) byId.set((row as { id: string }).id, row);
@@ -72,7 +72,7 @@ export const makeUserLoader = (db: Db) => {
 //    the call that opened the window (its otelContext, clock, random), so the span nests under that caller's span.
 declare const loadManyOp: (ids: readonly string[]) => Op<Result<User, NotFound>[], DbError, { db: Db }>;
 export const makeTracedLoader = (deps: { db: Db }) =>
-  batch<string, User, NotFound | DbError>((ids, signal, ctx) => run(withSpan("users.batch", loadManyOp(ids)), deps, { ...ctx, signal }));
+  batch<string, User, NotFound | DbError>((ids, context) => run(withSpan("users.batch", loadManyOp(ids)), deps, context));
 // #endregion ex4
 
 // #region ex5
