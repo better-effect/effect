@@ -6,8 +6,12 @@
   "tags": ["scope:tooling"],
   "namedInputs": {
     "toolsBase": [
-      "{projectRoot}/**/*",
-      "!{projectRoot}/scripts/**/*",
+      "{projectRoot}/*",
+      "{projectRoot}/config/**/*",
+      "{projectRoot}/fixtures/**/*",
+      "{projectRoot}/lint-fixtures/**/*",
+      "{projectRoot}/lint-local/**/*",
+      "{projectRoot}/rslib/**/*",
       "sharedGlobals",
       "{workspaceRoot}/pnpm-workspace.yaml",
       "{workspaceRoot}/package.json",
