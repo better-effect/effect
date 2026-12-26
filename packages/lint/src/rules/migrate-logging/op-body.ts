@@ -1,6 +1,14 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { isEmitted } from '../../kit/emitted-names.ts';
-import { asNode, childNodes, isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
+import {
+  asNode,
+  childNodes,
+  identifierName,
+  isRecord,
+  nodesOf,
+  parentOf,
+  rangeOf,
+} from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { Edit } from '../../kit/edits.ts';
 import { CONTEXT_MEMBER_ORDER } from '../../kit/text.ts';
@@ -9,10 +17,6 @@ import { childOf } from '../../kit/node-guards.ts';
 export const LOGGER_TYPE = 'MigratedLogger';
 
 const LOG_ENTRY = `log: ${LOGGER_TYPE}`;
-
-function nameOf(node: unknown): string | undefined {
-  return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
-}
 
 function isFunction(node: NodeRecord): boolean {
   return (
@@ -34,7 +38,7 @@ export function opSpecCall(fn: NodeRecord): NodeRecord | undefined {
   const opCall = outer['callee'];
   return isRecord(opCall) &&
     opCall['type'] === 'CallExpression' &&
-    isEmitted(nameOf(opCall['callee']), 'op')
+    isEmitted(identifierName(opCall['callee']), 'op')
     ? opCall
     : undefined;
 }
@@ -51,7 +55,7 @@ function appendMember(sourceCode: SourceCode, literal: NodeRecord, member: strin
 
 function depsEdits(sourceCode: SourceCode, spec: NodeRecord): readonly Edit[] | undefined {
   const members = nodesOf(spec['members']);
-  const deps = members.find((member) => nameOf(member['key']) === 'deps');
+  const deps = members.find((member) => identifierName(member['key']) === 'deps');
   if (deps === undefined) return [appendMember(sourceCode, spec, `deps: { ${LOG_ENTRY} }`)];
   const annotation = deps['typeAnnotation'];
   const type = isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
@@ -61,7 +65,7 @@ function depsEdits(sourceCode: SourceCode, spec: NodeRecord): readonly Edit[] | 
     return [{ range: [end, end], text: ` & { ${LOG_ENTRY} }` }];
   }
   const entries = nodesOf(type['members']);
-  if (entries.some((member) => nameOf(member['key']) === 'log')) return [];
+  if (entries.some((member) => identifierName(member['key']) === 'log')) return [];
   return [appendMember(sourceCode, type, LOG_ENTRY)];
 }
 
@@ -88,7 +92,7 @@ function countUses(
   const walk = (current: NodeRecord): void => {
     const [start, end] = rangeOf(current);
     if (skipped.some(([from, to]) => start >= from && end <= to)) return;
-    if (nameOf(current) === name) {
+    if (identifierName(current) === name) {
       const parent = parentOf(current);
       const isMember =
         parent?.['type'] === 'MemberExpression' &&
@@ -136,8 +140,8 @@ function keptProperties(
   const kept: KeptProperty[] = [];
   let depsName: string | undefined;
   for (const property of nodesOf(pattern['properties'])) {
-    const key = nameOf(property['key']);
-    const value = nameOf(property['value']);
+    const key = identifierName(property['key']);
+    const value = identifierName(property['value']);
     if (property['type'] !== 'Property' || key === undefined || value === undefined) {
       return undefined;
     }
@@ -197,7 +201,7 @@ function opReturnType(owner: NodeRecord | undefined): NodeRecord | undefined {
   const type = isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
   return isRecord(type) &&
     type['type'] === 'TSTypeReference' &&
-    nameOf(type['typeName']) === OP_TYPE_NAME
+    identifierName(type['typeName']) === OP_TYPE_NAME
     ? type
     : undefined;
 }
