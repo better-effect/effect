@@ -13,6 +13,7 @@ const LOAD_MS = 50;
 const HALF_LOAD_MS = 25;
 const ENDINGS = ['ok', 'failure', 'zero ttl', 'aborted'] as const;
 const WRITES = ['invalidate', 'invalidateAll', 'set'] as const;
+const OLDER_LOADS = ['call', 'separate call', 'refresh'] as const;
 
 function held() {
   const gates: Deferred<Step<string, Failure>>[] = [];
@@ -75,7 +76,10 @@ describe('cache/memo refresh', () => {
     for (const older of ['call', 'refresh'] as const) {
       for (const ending of ENDINGS) {
         const source = held();
-        const m = memo(source.factory, { key: id, ttl: zeroFor });
+        const m = memo(source.factory, {
+          key: id,
+          ttl: (result) => (result.kind === 'ok' && result.value === 'zero' ? 0 : MINUTE),
+        });
         const pending = start(older === 'call' ? m('a') : m.refresh('a'));
         await flush();
         m.set('a', 'written');
@@ -238,34 +242,6 @@ describe('cache/memo refresh', () => {
     }
   });
 
-  it('[MHD-15] calls join a refresh of a missing key and leave nothing when all abort', async () => {
-    const source = held();
-    const m = memo(source.factory, { key: id });
-    const refreshed = call(m.refresh('a'));
-    await flush();
-    const joined = call(m('a'));
-    await flush();
-    expect(source.loads).toHaveLength(1);
-    await source.release(0, succeed('one'));
-    expect([await refreshed, await joined]).toStrictEqual([ok('one'), ok('one')]);
-
-    const first = start(m.refresh('b'));
-    await flush();
-    const second = start(m('b'));
-    await flush();
-    first.abort('first');
-    second.abort('second');
-    expect([await first.done, await second.done]).toStrictEqual([
-      { kind: 'aborted', reason: 'first' },
-      { kind: 'aborted', reason: 'second' },
-    ]);
-    const next = call(m('b'));
-    await flush();
-    expect(source.loads).toStrictEqual(['a', 'b', 'b']);
-    await source.release(2, succeed('two'));
-    expect(await next).toStrictEqual(ok('two'));
-  });
-
   it('[MHD-16] a refresh that is already aborted ends aborted and loads nothing', async () => {
     const source = held();
     const m = memo(source.factory, { key: id });
@@ -289,25 +265,28 @@ describe('cache/memo refresh', () => {
   });
 
   it('[MHD-18] a write during the ttl call keeps that load out of the cache', async () => {
-    for (const how of WRITES) {
-      const source = held();
-      const target: { act: () => void } = { act: () => undefined };
-      const m = memo(source.factory, {
-        key: id,
-        inFlight: 'separate',
-        ttl: (result) => {
-          if (result.kind === 'ok' && result.value === 'stale') target.act();
-          return MINUTE;
-        },
-      });
-      target.act = () => {
-        write(m, how);
-      };
-      const older = call(m('a'));
-      await flush();
-      await source.release(0, succeed('stale'));
-      expect(await older).toStrictEqual(ok('stale'));
-      expect(m.peek('a')).toStrictEqual(after(how));
+    for (const older of [...OLDER_LOADS, 'live refresh'] as const) {
+      for (const how of WRITES) {
+        const source = held();
+        const target: { act: () => void } = { act: () => undefined };
+        const m = memo(source.factory, {
+          key: id,
+          inFlight: older === 'separate call' ? 'separate' : 'share',
+          ttl: (result) => {
+            if (result.kind === 'ok' && result.value === 'stale') target.act();
+            return MINUTE;
+          },
+        });
+        if (older === 'live refresh') m.set('a', 'live');
+        target.act = () => {
+          write(m, how);
+        };
+        const pending = call(older.endsWith('refresh') ? m.refresh('a') : m('a'));
+        await flush();
+        await source.release(0, succeed('stale'));
+        expect(await pending).toStrictEqual(ok('stale'));
+        expect(m.peek('a')).toStrictEqual(after(how));
+      }
     }
   });
 
@@ -325,24 +304,27 @@ describe('cache/memo refresh', () => {
     }
   });
 
-  it('[MHD-20] a refresh makes an older shared load outdated', async () => {
-    for (const firstToEnd of ['older', 'refresh'] as const) {
-      const source = held();
-      const m = memo(source.factory, { key: id });
-      const older = call(m('a'));
-      await flush();
-      const refreshed = call(m.refresh('a'));
-      await flush();
-      if (firstToEnd === 'older') {
-        await source.release(0, succeed('old'));
-        expect(m.peek('a')).toBeUndefined();
-        await source.release(1, succeed('new'));
-      } else {
-        await source.release(1, succeed('new'));
-        await source.release(0, succeed('old'));
+  it('[MHD-20] a refresh makes an older load outdated', async () => {
+    for (const older of OLDER_LOADS) {
+      for (const firstToEnd of ['older', 'newer'] as const) {
+        const source = held();
+        const inFlight = older === 'separate call' ? 'separate' : 'share';
+        const m = memo(source.factory, { key: id, inFlight });
+        const pending = call(older === 'refresh' ? m.refresh('a') : m('a'));
+        await flush();
+        const refreshed = call(m.refresh('a'));
+        await flush();
+        if (firstToEnd === 'older') {
+          await source.release(0, succeed('old'));
+          expect(m.peek('a')).toBeUndefined();
+          await source.release(1, succeed('new'));
+        } else {
+          await source.release(1, succeed('new'));
+          await source.release(0, succeed('old'));
+        }
+        expect([await pending, await refreshed]).toStrictEqual([ok('old'), ok('new')]);
+        expect(m.peek('a')).toStrictEqual(ok('new'));
       }
-      expect([await older, await refreshed]).toStrictEqual([ok('old'), ok('new')]);
-      expect(m.peek('a')).toStrictEqual(ok('new'));
     }
   });
 

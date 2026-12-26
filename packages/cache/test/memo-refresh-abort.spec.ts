@@ -61,6 +61,42 @@ function left(reason: string) {
 describe('cache/memo refresh abort', () => {
   afterEach(stopWatching);
 
+  it('[MHD-15] calls join a refresh of a missing key and leave nothing when all abort', async () => {
+    const source = stubborn('ignores the signal');
+    const m = memo(source.factory, { key: id });
+    const refreshed = call(m.refresh('a'));
+    await flush();
+    const joined = call(m('a'));
+    await flush();
+    expect(source.loads).toHaveLength(1);
+    await source.release(0, succeed('one'));
+    expect([await refreshed, await joined]).toStrictEqual([ok('one'), ok('one')]);
+
+    const first = start(m.refresh('b'));
+    await flush();
+    const second = start(m('b'));
+    await flush();
+    first.abort('first');
+    second.abort('second');
+    expect([await first.done, await second.done]).toStrictEqual([left('first'), left('second')]);
+    const next = call(m('b'));
+    await flush();
+    expect(source.loads).toStrictEqual(['a', 'b', 'b']);
+    await source.release(2, succeed('two'));
+    expect(await next).toStrictEqual(ok('two'));
+
+    const leaver = start(m.refresh('c'));
+    await flush();
+    const stayer = call(m('c'));
+    await flush();
+    leaver.abort('left');
+    expect(await leaver.done).toStrictEqual(left('left'));
+    await source.release(3, succeed('three'));
+    expect(await stayer).toStrictEqual(ok('three'));
+    expect(m.peek('c')).toStrictEqual(ok('three'));
+    expect(source.loads).toStrictEqual(['a', 'b', 'b', 'c']);
+  });
+
   it('[MHD-35] a refresh that leaves while it waits for its turn keeps the order of the others', async () => {
     for (const ending of ['value', 'defect'] as const) {
       const source = stubborn('ignores the signal');
@@ -74,6 +110,7 @@ describe('cache/memo refresh abort', () => {
         settled.push(index + 1);
       });
       await source.release(1, succeed('two'));
+      expect(m.peek('a')).toStrictEqual(ok('old'));
       callers[1]?.abort('left');
       await flush();
       expect(settled).toStrictEqual([2]);
@@ -107,14 +144,22 @@ describe('cache/memo refresh abort', () => {
         expect(m.peek('a')).toStrictEqual(ok('old'));
         expect(watch.seen).toStrictEqual([]);
 
-        const first = start(m.refresh('a'));
+        const blocked = stubborn(behaviour);
+        const other = memo(blocked.factory, { key: id, inFlight });
+        other.set('a', 'old');
+        const first = start(other.refresh('a'));
         await flush();
-        const second = call(m.refresh('a'));
+        const second = call(other.refresh('a'));
         await flush();
         first.abort('first');
-        await source.release(2, succeed('second'));
+        await blocked.release(1, succeed('second'));
         expect(await second).toStrictEqual(ok('second'));
         expect(await first.done).toStrictEqual(left('first'));
+        await blocked.release(0, succeed('late'));
+        blocked.cleanup.resolve(undefined);
+        await flush();
+        expect(other.peek('a')).toStrictEqual(ok('second'));
+        expect(watch.seen).toStrictEqual([]);
       }
     }
 

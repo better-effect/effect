@@ -248,17 +248,33 @@ describe('cache/memo handle persist', () => {
     }
   });
 
-  it('[MHD-36] a set that fails in the store is not followed by a read of the old value', async () => {
+  it('[MHD-36] a failed store step of a member is not followed by a read of the old value', async () => {
     for (const mode of ['set-throws', 'set-rejects'] as const) {
+      for (const how of ['set', 'refresh'] as const) {
+        const watch = watchUnhandled();
+        const recorded = failingStore(mode, seededMap([USER_KEY, ADA]));
+        const source = users();
+        const m = memo(source.factory, { key: id, capacity: 1, persist: persistIn(recorded) });
+        if (how === 'set') m.set('1', GRACE);
+        else await call(m.refresh('1'));
+        await flush();
+        await call(m('2'));
+        expect(await call(m('1'))).toStrictEqual(ok(loaded('1')));
+        expect(source.loads).toStrictEqual(how === 'set' ? ['2', '1'] : ['1', '2', '1']);
+        expect(recorded.gets).toStrictEqual([SECOND_KEY]);
+        expect(watch.seen).toStrictEqual([]);
+      }
+    }
+    for (const mode of ['delete-throws', 'delete-rejects'] as const) {
       const watch = watchUnhandled();
       const recorded = failingStore(mode, seededMap([USER_KEY, ADA]));
       const source = users();
-      const m = memo(source.factory, { key: id, capacity: 1, persist: persistIn(recorded) });
-      m.set('1', GRACE);
+      const m = memo(source.factory, { key: id, persist: persistIn(recorded) });
+      expect(await call(m('1'))).toStrictEqual(ok(ADA));
+      m.invalidateIf(() => true);
       await flush();
-      await call(m('2'));
       expect(await call(m('1'))).toStrictEqual(ok(loaded('1')));
-      expect([source.loads, recorded.gets]).toStrictEqual([['2', '1'], [SECOND_KEY]]);
+      expect([source.loads, recorded.gets]).toStrictEqual([['1'], [USER_KEY]]);
       expect(watch.seen).toStrictEqual([]);
     }
   });

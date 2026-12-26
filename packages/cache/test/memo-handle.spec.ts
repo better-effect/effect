@@ -102,6 +102,7 @@ describe('cache/memo handle', () => {
     const source = counted();
     const m = memo(source.factory, { key: id, ttl: MINUTE, clock, capacity: 2 });
     m.set('a', 'first');
+    await clock.advance(MINUTE / 2);
     m.set('a', 'second');
     m.set('b', 'bee');
     expect(await call(m('a'))).toStrictEqual(ok('second'));
