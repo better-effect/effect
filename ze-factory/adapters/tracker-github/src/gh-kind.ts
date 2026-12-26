@@ -78,10 +78,14 @@ function wordsOf(path: string): { readonly words: readonly string[]; readonly si
   return { words: words.length === 0 ? ['repo'] : words, single: NUMBER.test(last) };
 }
 
+const REPO_COMMENTS: Readonly<RegExp> = Object.freeze(
+  /^repos\/[^/]+\/[^/]+\/issues\/comments(?:\?|$)/u,
+);
 const GRAPH_KINDS: readonly (readonly [Readonly<RegExp>, string])[] = Object.freeze([
   Object.freeze([Object.freeze(/\bi\d+:issueOrPullRequest\(/u), 'items'] as const),
   Object.freeze([Object.freeze(/\bupdateIssueComment\(/u), 'edit'] as const),
   Object.freeze([Object.freeze(/\bmutation\b/u), 'write'] as const),
+  Object.freeze([Object.freeze(/\bissues\(first:\d+,orderBy:/u), 'changes'] as const),
   Object.freeze([Object.freeze(/\bpullRequests\(/u), 'heads'] as const),
   Object.freeze([Object.freeze(/\bpullRequest\(/u), 'pull'] as const),
 ]);
@@ -93,13 +97,15 @@ function graphKind(args: readonly string[]): string {
   return found === undefined ? 'graphql' : `graphql.${found[1]}`;
 }
 
+function commandKind([first = 'gh', second]: readonly string[]): string {
+  return second === undefined || second.startsWith('-') ? first : `${first}.${second}`;
+}
+
 export function ghKindOf(args: readonly string[]): string {
   const call = apiCallOf(args);
-  if (call === undefined) {
-    const [first = 'gh', second] = args;
-    return second === undefined || second.startsWith('-') ? first : `${first}.${second}`;
-  }
+  if (call === undefined) return commandKind(args);
   if (call.path === 'graphql') return graphKind(args);
+  if (call.method === 'GET' && REPO_COMMENTS.test(call.path)) return 'issues.comments.all';
   const { words, single } = wordsOf(call.path);
   const shape = single && call.method === 'GET' ? [...words, 'get'] : words;
   const verb = call.method === 'GET' ? [] : [call.method.toLowerCase()];

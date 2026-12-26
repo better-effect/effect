@@ -76,6 +76,24 @@ describe('start state: unit tests generated from this BDD description: Given the
     ]);
   });
 
+  it('[ADHD-116] a vendor hold that an older runner started for the error of one session is dropped, and a hold with a statement of the provider or with three slots stays (invalid, exceptional)', () => {
+    const kept = startOf(
+      sampleState({
+        holds: [
+          hold('vendor:anthropic', 'provider-limited', { evidence: 'agent-error' }),
+          hold('vendor:openai', 'provider-limited', { evidence: 'usage-limit' }),
+          hold('vendor:xai', 'provider-limited', {
+            evidence: 'agent-error on 3 slots in 10 minutes',
+          }),
+        ],
+      }),
+    );
+    expect(kept.holds?.map((record) => record.scope)).toStrictEqual([
+      'vendor:openai',
+      'vendor:xai',
+    ]);
+  });
+
   it('[ADHD-113] a state with no holds field starts with no holds field (exceptional)', () => {
     const kept = startOf(sampleState());
     expect(kept.holds).toBeUndefined();

@@ -17,6 +17,7 @@ const BY_CAUSE: readonly (readonly [string, string])[] = [
   ['start-exited', 'harness-exited'],
   ['died', 'harness-exited'],
   ['session-lost', 'harness-exited'],
+  ['agent-error', 'harness-exited'],
   ['session-not-ready', 'harness-exited'],
   ['prompt-not-accepted', 'harness-exited'],
   ['prompt-not-delivered', 'harness-exited'],

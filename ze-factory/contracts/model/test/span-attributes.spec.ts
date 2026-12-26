@@ -5,10 +5,10 @@ import {
   programOfLabel,
   stepNameOf,
   wordOr,
-} from '../src/otlp-attributes.ts';
-import type { RawAttributes } from '../src/otlp-attributes.ts';
-import { RUN } from './support/activity.ts';
+} from '../src/span-attributes.ts';
+import type { RawAttributes } from '../src/span-attributes.ts';
 
+const RUN = 'o/m/w1@20261224T100000Z';
 const FREE_TEXT = 'please read this sentence';
 const LOOKS_LIKE_TOKEN = `ghx_${'a1B2'.repeat(9)}`;
 
@@ -36,6 +36,22 @@ describe('attributes of the spans: unit tests generated from this BDD descriptio
       outcome: 'other',
       program: 'other',
     });
+  });
+
+  it('[OTA-06] the numbers of a tick and the name of an error stay, and a message of an error does not (valid, invalid)', () => {
+    const tick = {
+      tick: 4,
+      'slots.busy': 2,
+      'slots.free': 1,
+      'loop.lag_ms': 12,
+      children: 3,
+      'heavy.waiting': 0,
+      'error.type': 'StateError',
+    };
+    expect(attributesOfSpan(tick)).toStrictEqual(tick);
+    expect(attributesOfSpan({ 'error.type': 'defect' })).toStrictEqual({ 'error.type': 'defect' });
+    expect(attributesOfSpan({ 'error.type': 'State file /a/b is broken' })).toStrictEqual({});
+    expect(attributesOfSpan({ 'error.type': LOOKS_LIKE_TOKEN })).toStrictEqual({});
   });
 
   it('[OTA-02] free text, a token, a path and a number that is no number are left out for each name (invalid)', () => {

@@ -24,6 +24,7 @@ export interface GateCommands {
   readonly planBase: Command;
   readonly frozenPaths: readonly string[];
   readonly exactJudge?: boolean;
+  readonly closedFolders?: string;
 }
 export interface EarlyPasses {
   readonly passOf: (key: PassKey, commit: CommitFacts) => Op<GatePass | undefined>;
