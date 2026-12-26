@@ -411,7 +411,7 @@ describe('runCli', () => {
     ]);
   });
 
-  it('[RMG-29] each file option that is absent or has no value is exit code 2 with the usage line', async () => {
+  it('[RMG-31] each file option that is absent or has no value is exit code 2 with the usage line', async () => {
     const names = GUIDE_ARGS.filter((arg) => arg.startsWith('--'));
     expect(names).toStrictEqual(['--mapping', '--catalogue', '--deviations', '--guide', '--llms']);
     for (const name of names) {
