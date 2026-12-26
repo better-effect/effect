@@ -1,5 +1,5 @@
 Effect.gen 85b97bb35e255416
-Effect.fn 762bce531b0c7053
+Effect.fn feb8f9f71ae869c9
 Effect.fnUntraced 5c2a4aef36916a54
 Effect.Effect ba286d2123dd5627
 Effect.Success 713343cfd83ff097
@@ -57,7 +57,7 @@ Duration.seconds 0cf216282d79aedc
 Duration.minutes 3d481292725a6133
 Duration.zero 34007bf43fbf0064
 Duration.toMillis 4ece2a37ce80caf8
-Effect.retry ae0236e712e5f832
+Effect.retry 38ffc42ee035ec24
 Schedule.spaced 4e9be1beac0e7bb2
 Schedule.recurs cc266a2cab165d27
 Schedule.exponential 91fa9fd7d4b017ca
@@ -70,7 +70,7 @@ Cache.invalidate 1513aaaf30aea6d4
 Cache.invalidateAll b9d339045bd133a3
 Exit.isSuccess 067a32ec7a907a59
 Exit.isFailure 0adb1698db38219d
-Data.TaggedError 6bf14cb82cf32a0d
+Data.TaggedError f35c25d290bc33fe
 Data.Error ce9e2cd6225ab396
 Data.TaggedClass e1d20469d0155732
 Data.Class eec9380b148283a7
@@ -97,8 +97,8 @@ Layer.mergeAll c731b94f62111afc
 Layer.provide ebc82f4318f0afa9
 Layer.provideMerge 170b4e7cc7e05e3a
 Layer.merge a195b97d7dd91477
-ManagedRuntime.make 30e4024bcbc50d16
-Effect.runPromise ec94e1653355ca09
+ManagedRuntime.make f9f42b59ea47a137
+Effect.runPromise 2a6dad6e55599199
 Effect.runPromiseExit 018ac5af3c2e8c0e
 Effect.runSync 190d6d8f60c36c9d
 Effect.runSyncExit 38c7426e27a16e1a
