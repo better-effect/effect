@@ -189,8 +189,8 @@ function nextText(text: string): string {
   return `<small>Likely next step</small>${text}</div>`;
 }
 
-function holdsOf(ws: Workspace): string {
-  return cut(page(ws), '<small>What might hold it up</small>', '</div>');
+function holdsOf(ws: Workspace, hash = '#/journey/7'): string {
+  return cut(page(ws, hash), '<small>What might hold it up</small>', '</div>');
 }
 
 function holdsText(content: string): string {
@@ -207,6 +207,14 @@ function whereOf(ws: Workspace, hash = '#/journey/7'): string {
 
 function whereText(text: string): string {
   return `<small>Where it is</small><b>${text}</b>`;
+}
+
+function standingOf(ws: Workspace): string {
+  return cut(page(ws), '<small>Where it is</small>', '</div>');
+}
+
+function standingText(where: string, rest: string): string {
+  return `${whereText(where)}${rest}</div>`;
 }
 
 const MERGED_TEXT = 'GitHub merged this change. Check the linked issue for any remaining work.';
@@ -276,11 +284,19 @@ const PULL_STEPS: readonly (readonly [Workspace, string])[] = Object.freeze([
   [linkedTo('code-review', { review: 'CHANGES_REQUESTED' }), CHANGES_TEXT],
   [linkedTo('merge', {}, ['system-change']), SYSTEM_TEXT],
   [linkedTo('code-review', { state: 'CLOSED', draft: true }), REVIEW_TEXT],
+  [
+    world(staged('code-review'), {
+      linked: pullOf({ draft: true }),
+      catalog: catalogOf([openIssue(7, ['stage:code-review'], 'cooldown')]),
+    }),
+    DRAFT_TEXT,
+  ],
 ]);
 
 const UNSTAGED_STEPS: readonly (readonly [Workspace, string])[] = Object.freeze([
   [skipped('green', 'cooldown'), SKIPPED_TEXT],
   [skipped('green', ''), GREEN_TEXT],
+  [world(issueOf(), { catalog: catalogOf([openIssue(7, [], 'No stage label')]) }), UNSTAGED_TEXT],
   [world(issueOf({ labels: ['stage:red', 'stage:green'] })), LABELS_TEXT],
   [world(issueOf({ labels: ['priority:hotfix'] })), HOTFIX_TEXT],
   [world(issueOf({ labels: ['process'] })), PROCESS_TEXT],
@@ -373,6 +389,28 @@ describe('facts that hold an item up', () => {
       holdsText('No blocker reported in the available data.'),
       holdsText('Finished or closed.'),
     ]);
+    const reported = catalogOf([openIssue(7, ['stage:green'], 'cooldown')]);
+    expect([
+      holdsOf(
+        world(staged('green'), {
+          catalog: catalogOf([openIssue(7, ['stage:red'], 'cooldown')]),
+        }),
+      ),
+      holdsOf(skipped('green', 'cooldown', { state: 'CLOSED' })),
+      holdsOf(
+        world(pullOf(), { linked: staged('green', { state: 'CLOSED' }), catalog: reported }),
+        '#/journey/9',
+      ),
+      holdsOf(
+        world(pullOf({ state: 'CLOSED' }), { linked: staged('green'), catalog: reported }),
+        '#/journey/9',
+      ),
+    ]).toStrictEqual([
+      holdsText('No blocker reported in the available data.'),
+      holdsText('Finished or closed.'),
+      holdsText('No blocker reported in the available data.'),
+      holdsText('Finished or closed.'),
+    ]);
   });
 });
 
@@ -388,8 +426,19 @@ describe('place of an item', () => {
       [whereOf(world(pullOf()), '#/journey/9'), 'Open PR'],
       [whereOf(world(issueOf())), 'No stage assigned'],
       [whereOf(world(staged('red-review'))), 'Test review'],
+      [whereOf(world(staged('code-review', { total: 3 }))), 'Code review'],
+      [
+        whereOf(
+          world(pullOf(), { linked: issueOf({ labels: ['epic'], total: 3, completed: 1 }) }),
+          '#/journey/9',
+        ),
+        'Open PR',
+      ],
     ];
     expect(rows.map(([where]) => where)).toStrictEqual(rows.map(([, text]) => whereText(text)));
+    expect(standingOf(world(staged('code-review', { events: [claimed(0)] })))).toBe(
+      standingText('Code review', 'luna · Working'),
+    );
   });
 });
 
@@ -601,6 +650,29 @@ const CARDS: readonly string[] = Object.freeze([
 ]);
 const NO_MATCH = '<li>No matching events in this part of the journey.</li>';
 
+const BOTH_RECORDS: Workspace = Object.freeze(
+  world(
+    staged('code-review', {
+      events: [
+        moment(0, 'Added stage:plan', { group: 'stage' }),
+        moment(2, 'Submitted a plan', { group: 'code' }),
+      ],
+    }),
+    {
+      linked: pullOf({
+        events: [
+          moment(1, 'Requested changes', { group: 'code', source: 9, url: PULL_URL }),
+          moment(3, 'Approved the work', { group: 'work', source: 9, url: PULL_URL }),
+        ],
+      }),
+    },
+  ),
+);
+
+function pullCard(minute: number, action: string): string {
+  return card(minute, action).replace(ISSUE_URL, PULL_URL).replace('>#7 ↗', '>#9 ↗');
+}
+
 function recorded(search: string): string {
   return page(world(staged('code-review', { events: HISTORY })), '#/journey/7', search);
 }
@@ -669,6 +741,28 @@ describe('recorded path of the item page', () => {
         cut(recorded(search), '<div class="choices">', '</div>'),
       ),
     ).toStrictEqual([filters('all'), filters('work'), filters('code'), filters('discussion', '2')]);
+    const both = page(BOTH_RECORDS);
+    expect([
+      cut(both, '<nav class="record-path"', '</nav>'),
+      cut(both, '<ol class="record-events">', '</ol>'),
+    ]).toStrictEqual([
+      `<nav class="record-path" aria-label="Recorded milestones">${[
+        stopLink(0, 'Planning', ''),
+        stopLink(1, 'Requested changes', '').replace('#7 ·', '#9 ·'),
+        stopLink(2, 'Submitted a plan', ''),
+        stopLink(3, 'Approved the work', '').replace('#7 ·', '#9 ·'),
+      ].join('')}</nav>`,
+      `<ol class="record-events">${[
+        pullCard(3, 'Approved the work'),
+        card(2, 'Submitted a plan'),
+        pullCard(1, 'Requested changes'),
+        card(0, 'Added stage:plan'),
+      ].join('')}</ol>`,
+    ]);
+    const blank = world(staged('code-review', { events: [claimed(0, { step: '' })] }));
+    expect(cut(page(blank), '<nav class="record-path"', '</nav>')).toBe(
+      `<nav class="record-path" aria-label="Recorded milestones">${stopLink(0, 'Claimed the work', '')}</nav>`,
+    );
   });
 });
 
@@ -786,6 +880,14 @@ describe('possible outcomes of an item with no stage graph', () => {
         HOTFIX_PATHS,
         365,
       ],
+      [
+        world(pullOf(), { linked: issueOf() }),
+        '#/journey/9',
+        'Open PR',
+        UNSTAGED_PULL_TEXT,
+        LOST_PATHS,
+        260,
+      ],
     ];
     expect(rows.map(([ws, hash]) => mapsOf(ws, hash)[1])).toStrictEqual(
       rows.map(([, , title, hint, paths, height]) => outcomes(title, hint, paths, height)),
@@ -807,8 +909,8 @@ describe('possible outcomes of an item with no stage graph', () => {
   });
 });
 
-function afterSummary(ws: Workspace): string {
-  const html = page(ws);
+function afterSummary(ws: Workspace, hash = '#/journey/7'): string {
+  const html = page(ws, hash);
   const end = '</p></section>';
   return html.slice(html.indexOf(end) + end.length, html.indexOf('<div class="record-grid">'));
 }
@@ -881,6 +983,21 @@ describe('item page around the summary', () => {
     expect(afterSummary(world(family, { linked: pullOf() }))).toBe(
       [
         relation('Waiting on', [WAITS_ROW, ELSEWHERE_ROW]),
+        relation('Parent', [ELSEWHERE_ROW]),
+        relation('Related work', [WAITS_ROW]),
+        `<details><summary>Child issues · 2</summary>${relation('Open a child journey', [WAITS_ROW, ELSEWHERE_ROW])}</details>`,
+      ].join(''),
+    );
+    const owner = issueOf({
+      blockers: [WAITS_FOR],
+      parent: ELSEWHERE,
+      children: [WAITS_FOR, ELSEWHERE],
+      total: 2,
+    });
+    const closing = pullOf({ state: 'CLOSED', related: [{ ...WAITS_FOR, number: 7 }, WAITS_FOR] });
+    expect(afterSummary(world(closing, { linked: owner }), '#/journey/9')).toBe(
+      [
+        relation('Waiting on', [WAITS_ROW]),
         relation('Parent', [ELSEWHERE_ROW]),
         relation('Related work', [WAITS_ROW]),
         `<details><summary>Child issues · 2</summary>${relation('Open a child journey', [WAITS_ROW, ELSEWHERE_ROW])}</details>`,
@@ -1010,6 +1127,52 @@ describe('whole item pages', () => {
         '</section>',
         emptyRecord(9),
       ].join(''),
+    );
+    const reviewed = world(pullOf(), { linked: active, catalog });
+    expect(masked(page(reviewed, '#/journey/9'))).toBe(
+      [
+        head(9, PULL_URL, ['PR', 'OPEN', 'Delivery', 'Refactors', 'stage:code-review']),
+        `<p>Linked Issue · <a href="?#/journey/7">#7 · ${TITLE}</a></p>`,
+        actual(9, `${COMPLETED}${IN_PROGRESS}`),
+        status(
+          '<b>Code review</b>luna · review-the-code<p>PR #9 · OPEN</p>',
+          'No blocker reported in the available data.',
+          'luna has the reservation. Watch for a handoff or a release.',
+          `Picker snapshot ${SINCE} ago`,
+        ),
+        '<h3>What can happen next</h3>',
+        masked(markup(graph)),
+        markup(stageGuide('code-review', 'Delivery')),
+        markup(stepGuide(routeSteps('code-review'), false)),
+        '</section>',
+        '<div class="record-grid"><section><div class="bar"><h3>Recorded path</h3><a href="?#/journey/9">Full history</a></div><p class="meta">Choose a point to see what happened until the next one.</p><nav class="record-path" aria-label="Recorded milestones">',
+        stopLink(0, 'Code review · review the code', '').replace('journey/7', 'journey/9'),
+        `</nav></section><section><h3>All activity · 1</h3>${filters('all').replaceAll('journey/7', 'journey/9')}<p class="meta">Newest first · Times in UTC</p><ol class="record-events">${card(0, 'Claimed the work')}</ol></section></div>`,
+      ].join(''),
+    );
+    expect(mapsOf(reviewed, '#/journey/9')).toStrictEqual([
+      {
+        items: [
+          {
+            ...trailStep(0, 'Code review · review the code'),
+            href: '?moment=0#/journey/9',
+          },
+          lastNode('Now · Code review'),
+        ],
+      },
+      branchProps({ step: 'review-the-code', counts: { 'code-review': 1 } }),
+    ]);
+    expect([
+      standingOf(linkedTo('code-review', { queued: true })),
+      standingOf(linkedTo('code-review', { review: 'CHANGES_REQUESTED' })),
+    ]).toStrictEqual([
+      standingText('Code review', '<p>PR #9 · OPEN · Queued</p>'),
+      standingText('Code review', '<p>PR #9 · OPEN · CHANGES REQUESTED</p>'),
+    ]);
+    const shortlisted = { ...openIssue(7, []), checked: true };
+    const shut = page(world(SHUT, { catalog: catalogOf([shortlisted]) }));
+    expect(cut(shut, '<p class="meta">History read', '</p>')).toBe(
+      `<p class="meta">History read ${SINCE} ago · Picker snapshot ${SINCE} ago</p>`,
     );
   });
 });
