@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { removeFixtureRoots } from './support/lint-api-root.ts';
+import { removeFixtureRoots } from '@better-effect/tools-test-support/lint-api-root';
 import {
   CHECK_TIMEOUT_MS,
   ENTRY,
