@@ -2,16 +2,12 @@ import ts from 'typescript';
 import { RULE_ID_PATTERN, UNKNOWN, unwrap, resolveLocal } from './test-id-syntax.ts';
 import type { PropertyValue, Names } from './test-id-syntax.ts';
 
-/** The hosts the harness registers tests for. */
-export const ACTIVE_HOSTS: readonly string[] = ['eslint', 'oxlint'];
+export const ACTIVE_HOSTS: readonly string[] = Object.freeze(['eslint', 'oxlint']);
 
-/** The host the harness leaves out for typed cases. */
 export const UNTYPED_ONLY_HOST = 'oxlint';
 
-/** The keys of the harness cases argument that register one test per entry. */
-export const CASE_KEYS: readonly string[] = ['valid', 'invalid'];
+export const CASE_KEYS: readonly string[] = Object.freeze(['valid', 'invalid']);
 
-/** True for an array literal with an element of its own, or with a spread of such an array. */
 export function isNonEmptyArray(
   node: ts.Expression,
   names: Names,
@@ -29,7 +25,6 @@ export function isNonEmptyArray(
   );
 }
 
-/** What one member of an object literal leaves under `key`; undefined when it leaves the key alone. */
 export function memberValue(
   member: ts.ObjectLiteralElementLike,
   key: string,
@@ -44,7 +39,6 @@ export function memberValue(
   return text === key && ts.isPropertyAssignment(member) ? member.initializer : UNKNOWN;
 }
 
-/** The value `key` ends up with in the object literal that the node resolves to: the last one wins. */
 export function propertyOf(
   node: ts.Expression | undefined,
   key: string,
@@ -62,7 +56,6 @@ export function propertyOf(
   return undefined;
 }
 
-/** True when `typed` is left out or is `false`; every other value may turn it on. */
 export function isUntyped(typed: PropertyValue, names: Names): boolean {
   if (typed === undefined) return true;
   return typed !== UNKNOWN && resolveLocal(typed, names).kind === ts.SyntaxKind.FalseKeyword;
@@ -82,7 +75,6 @@ export function hasActiveHost(options: ts.Expression | undefined, names: Names):
   );
 }
 
-/** The rule id a harness call names: its first argument as a literal that is exactly an id. */
 export function harnessId(call: ts.CallExpression): string | undefined {
   const label = call.arguments[0];
   if (label === undefined || !ts.isStringLiteral(label)) return undefined;
