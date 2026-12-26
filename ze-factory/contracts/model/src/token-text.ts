@@ -1,11 +1,18 @@
+function afterColourCodeOrEscapedBreak(): string {
+  return String.raw`(?<=\p{Cc}\[[0-9;]*m|\\[nrt])`;
+}
+
+function gitHubTokenStart(): string {
+  return String.raw`(?:(?<!\p{L})|${afterColourCodeOrEscapedBreak()})gh[pousr]_`;
+}
+
 export function withoutTokens(text: string, mask: string): string {
-  const boundaryOrAfterColourCodeOrEscapedBreak = String.raw`(?:\b|(?<=\p{Cc}\[[0-9;]*m|\\[nrt]))`;
-  const start = boundaryOrAfterColourCodeOrEscapedBreak;
+  const start = String.raw`(?:\b|${afterColourCodeOrEscapedBreak()})`;
   const longestJwtHeaderThatStaysFastOnHostileText = '4096';
   const tokens = new RegExp(
     [
       String.raw`${start}ghs_[A-Za-z0-9]+_eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+`,
-      String.raw`gh[pousr]_[A-Za-z0-9_.-]{20,}`,
+      String.raw`${gitHubTokenStart()}[A-Za-z0-9_.-]{20,}`,
       String.raw`github_pat_[A-Za-z0-9_]{20,}`,
       String.raw`${start}(?:sk|xai)-[A-Za-z0-9_-]{20,}`,
       String.raw`${start}AKIA[A-Z0-9]{16}\b`,
@@ -13,8 +20,9 @@ export function withoutTokens(text: string, mask: string): string {
     ].join('|'),
     'gu',
   );
+  const secretName = String.raw`(?:[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD)|TOKEN|SECRET|PASSWORD)`;
   const quoted = new RegExp(
-    String.raw`((?:${start}[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD)=|["'](?:[A-Za-z][\w-]*(?:KEY|[Kk]ey)|[\w-]*(?:TOKEN|[Tt]oken|SECRET|[Ss]ecret|PASSWORD|[Pp]assword)|[Aa]uthorization)\\?["'] *: *)\\?(["']))(?:(?<!\\["'])(?:\\[\s\S]|(?!\2)[^\\])+|(?<=\\["'])(?:\\\\(?:\\[\s\S]|[^\\])|\\(?!\\|\2)|(?!\2)[^\\])+)`,
+    String.raw`((?:${start}${secretName}=|["'](?:[A-Za-z][\w-]*(?:KEY|[Kk]ey)|[\w-]*(?:TOKEN|[Tt]oken|SECRET|[Ss]ecret|PASSWORD|[Pp]assword)|[Aa]uthorization)\\?["'] *: *)\\?(["']))(?:(?<!\\["'])(?:\\[\s\S]|(?!\2)[^\\])+|(?<=\\["'])(?:\\\\(?:\\[\s\S]|[^\\])|\\(?!\\|\2)|(?!\2)[^\\])+)`,
     'gu',
   );
   const header = new RegExp(
@@ -22,7 +30,7 @@ export function withoutTokens(text: string, mask: string): string {
     'giu',
   );
   const named = new RegExp(
-    String.raw`([Bb]earer +(?=\S{16})|${start}[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD)=)[^\s"'\\]+`,
+    String.raw`([Bb]earer +(?=\S{16})|${start}${secretName}=(?!\$\())[^\s"'\\]+`,
     'gu',
   );
   const inLink = /(:\/\/[^\s/:@]*:)[^\s/"]+(?=@)/gu;
@@ -33,4 +41,14 @@ export function withoutTokens(text: string, mask: string): string {
     .replaceAll(inLink, keepName)
     .replaceAll(header, keepName)
     .replaceAll(named, keepName);
+}
+
+export function withoutSplitGitHubTokens(text: string, mask: string): string {
+  const part = '[A-Za-z0-9_.-]';
+  const startOfAnotherSecret = String.raw`[Bb]earer |(?:authorization|Authorization|AUTHORIZATION):|[Xx]-[A-Za-z-]{0,128}:|${part}*(?:=|://)`;
+  const splitToken = new RegExp(
+    String.raw`${gitHubTokenStart()}(?=(?:\p{Cc}*${part}){20})${part}*(?:\p{Cc}+(?!${startOfAnotherSecret})${part}+)*`,
+    'gu',
+  );
+  return text.replaceAll(splitToken, () => mask);
 }
