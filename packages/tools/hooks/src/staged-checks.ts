@@ -9,6 +9,7 @@ import {
   EXIT_SETUP,
 } from '@better-effect/tools-changed-files/exit-codes';
 import type { HookSettings } from './settings.ts';
+import { readText } from '@better-effect/tools-io';
 import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 import { isFormattable, isLintTarget, partition, splitNul } from './staged-files.ts';
 import type { StagedPartition } from './staged-files.ts';
@@ -164,6 +165,11 @@ async function formatWhole(checkout: Checkout, files: readonly string[]): Promis
   return formatted.status === EXIT_CLEAN ? EXIT_CLEAN : EXIT_FINDINGS;
 }
 
+function holdsText(file: string, text: string): boolean {
+  const read = readText(file);
+  return read.kind === 'ok' && read.value === text;
+}
+
 async function checkPartial(checkout: Checkout, file: string): Promise<number> {
   const indexed = await gitOutput(checkout, ['show', `:0:${file}`]);
   if (indexed.kind !== 'ok') {
@@ -177,6 +183,12 @@ async function checkPartial(checkout: Checkout, file: string): Promise<number> {
     return EXIT_FINDINGS;
   }
   if (formatted.text === indexed.value) return EXIT_CLEAN;
+  if (holdsText(path.join(checkout.root, file), formatted.text)) {
+    report(
+      `${file} is committed unformatted, because the working tree holds the output of the formatter (next: stage ${file} and commit it with the trailer Formatter-only: true)`,
+    );
+    return EXIT_CLEAN;
+  }
   report(
     `${file} is not formatted and is partly staged, so it was not rewritten (run: ${checkout.settings.binFolder}/oxfmt ${file}, restage, commit again)`,
   );
