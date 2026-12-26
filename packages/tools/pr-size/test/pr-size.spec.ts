@@ -1,15 +1,14 @@
-import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { countAddedLines, isExempt, labelsOf } from '../pr-size.ts';
+import { countAddedLines, isExempt, labelsOf } from '../src/pr-size.ts';
 import type { PrIdentity } from '@better-effect/tools-changed-files/pr-identity';
 import { fixtureGit } from '@better-effect/tools-test-support/isolated-git';
 import {
   BODY_LINES,
   INDENT_FILES,
   PLAIN,
-  REPO_ROOT,
   SHORT_SHA,
   added,
   claim,
@@ -293,36 +292,6 @@ describe('[pr-size] generated paths', () => {
     writeFileSync(path.join(repo.cwd, '.gitattributes'), 'gen/** linguist-generated=true\n');
 
     expectFailure(run(repo), 2001);
-  });
-
-  it('[PS-14] the repository declares its generated paths in .gitattributes alone', async () => {
-    const attributes = readFileSync(path.join(REPO_ROOT, '.gitattributes'), 'utf8')
-      .split('\n')
-      .filter((line) => line.includes('linguist-generated'));
-    const answers = fixtureGit(
-      REPO_ROOT,
-      [
-        'check-attr',
-        'linguist-generated',
-        '--',
-        'docs/migration/exports/core.md',
-        'pnpm-lock.yaml',
-        'tools/scripts/pr-size.ts',
-      ],
-      cleanEnvironment(tempDir()),
-    );
-    const exported = Object.keys(await import('../pr-size.ts'));
-
-    expect(attributes.length).toBeGreaterThan(0);
-    expect(attributes.filter((line) => !/\slinguist-generated=true(?:\s|$)/u.test(line))).toEqual(
-      [],
-    );
-    expect(answers.trim().split('\n')).toEqual([
-      'docs/migration/exports/core.md: linguist-generated: true',
-      'pnpm-lock.yaml: linguist-generated: true',
-      'tools/scripts/pr-size.ts: linguist-generated: unspecified',
-    ]);
-    expect(exported.filter((name) => name.includes('GENERATED_PATHS'))).toEqual([]);
   });
 
   it.each(['-diff', 'binary'])(

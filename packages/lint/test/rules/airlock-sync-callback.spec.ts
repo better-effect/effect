@@ -32,10 +32,16 @@ const unwrapping = (door: string): string =>
 
 const IN_CALLBACK = unwrapping(`airlockSync(() => unwrap(last), ${TO_UNDEFINED})`);
 
-const reported = (name: string, code: string, call: string, messageId: string): InvalidCase => {
+const reported = (
+  name: string,
+  code: string,
+  call: string,
+  messageId: string,
+  data?: Record<string, unknown>,
+): InvalidCase => {
   const before = code.slice(0, code.indexOf(call)).split('\n');
   const column = (before.at(-1) ?? '').length + 1;
-  return { name, code, errors: [reportAt(messageId, before.length, column)], output: null };
+  return { name, code, errors: [reportAt(messageId, before.length, column, data)], output: null };
 };
 
 const IN_TO_FAILURE = inOp(
@@ -135,16 +141,18 @@ runRuleCases(
           '[ASC-08] unwrap in an airlockSync callback outside a border folder is reported',
           IN_CALLBACK,
           'unwrap(last)',
-          'unwrapInOp',
+          'unwrapInAirlock',
+          { door: 'airlockSync' },
         ),
         filename: CLIENT_FILE,
       },
       {
         ...reported(
-          '[ASC-09] with anywhere, unwrap in an airlockSync callback is reported as in an op',
+          '[ASC-09] with anywhere, unwrap in an airlockSync callback is reported as in that callback',
           IN_CALLBACK,
           'unwrap(last)',
-          'unwrapInOp',
+          'unwrapInAirlock',
+          { door: 'airlockSync' },
         ),
         filename: CLIENT_FILE,
         options: [{ anywhere: true }],
@@ -210,11 +218,12 @@ runRuleCases(
   HOSTS,
 );
 
-it('[ASC-12] the goal of airlock-at-edges names both doors and its messages name airlockSync', () => {
+it('[ASC-12][regression] the goal of airlock-at-edges names both doors and its messages name airlockSync', () => {
   const row = rowOf('airlock-at-edges');
   const door = '`airlockSync';
-  expect(row?.goal).toContain('`airlock`');
-  expect(row?.goal).toContain('`airlockSync`');
+  expect(row?.goal).toBe(
+    '`airlock` and `airlockSync` are called only in a border folder (`airlocks/**`) or the kernel (DL-196, DL-278)',
+  );
   expect(row?.messages['airlockOutsideEdge']?.what).toContain(door);
   expect(row?.messages['borderConfigUnreadable']?.what).toContain(door);
 });
