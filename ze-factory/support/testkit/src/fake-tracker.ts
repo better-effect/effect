@@ -1,4 +1,4 @@
-import { err, ok } from '@better-effect/kernel';
+import { err, notImplemented, ok } from '@better-effect/kernel';
 import type { Clock, OpResult } from '@better-effect/kernel';
 import type { Blocker } from '@better-effect/tools-pick';
 import type {
@@ -166,6 +166,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
       ),
     dependencies: (n) => inv('dependencies', [n], () => ok(blockers.get(n) ?? [])),
     claimRefs: () => inv('claimRefs', [], () => ok(refs.claims())),
+    questionRefs: notImplemented,
     createRef: (ref, sha, after) =>
       inv('createRef', after === undefined ? [ref, sha] : [ref, sha, after], () =>
         ok(refs.create(ref)),

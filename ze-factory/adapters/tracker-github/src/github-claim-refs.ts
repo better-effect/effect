@@ -1,4 +1,4 @@
-import { asResult, causeOf, op, panic } from '@better-effect/kernel';
+import { asResult, causeOf, notImplemented, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import { TrackerError } from '@better-effect/zf-model';
@@ -145,6 +145,7 @@ export function githubClaimRefs(context: ClaimRefsContext): ClaimRefsPort & Clai
         if (read.kind === 'ok') return read.value;
         return read.kind === 'failure' ? ctx.fail(lostRead(read.error)) : panic(causeOf(read));
       }),
+    questionRefs: notImplemented,
     createRef: (short, sha, createsAfter) => {
       const ref = refOf(short);
       const args = ['api', `${api}/git/refs`, '-f', `ref=${ref}`, '-f', `sha=${sha}`];
