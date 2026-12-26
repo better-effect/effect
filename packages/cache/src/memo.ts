@@ -112,6 +112,10 @@ function callerSignal<A, E>(
   return load.kind === 'separate' ? ctx?.signal : undefined;
 }
 
+function refuseAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted === true) panic(signal.reason);
+}
+
 function checkKey(key: unknown): MemoKey {
   return isMemoKey(key)
     ? key
@@ -198,9 +202,11 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     key: MemoKey,
     signal: AbortSignal | undefined,
   ): Promise<Done<A, E>> | undefined => {
+    const now = table.slots.get(key)?.kind === 'stored' ? readClock(clock) : undefined;
+    // The clock is user code that can write or remove the key, so the slot is read after it.
     const found = table.slots.get(key);
-    if (found?.kind === 'stored') {
-      if (found.expiresAt > readClock(clock)) {
+    if (found?.kind === 'stored' && now !== undefined) {
+      if (found.expiresAt > now) {
         table.put(key, found);
         return Promise.resolve(found.result);
       }
@@ -218,10 +224,6 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     ctx: RunContext | undefined,
   ): Promise<Done<A, E> | undefined> => {
     const { key } = load;
-    const left: { reason?: unknown } = {};
-    load.stop = (reason): void => {
-      left.reason = reason;
-    };
     const at = readBoth();
     if (at.kind !== 'ok') {
       if (load.slot !== undefined && table.slots.get(key) === load.slot) table.slots.delete(key);
@@ -232,7 +234,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     load.reading = true;
     const found = await waitOrAbort(readStored(stored, key, wall), callerSignal(load, ctx));
     load.reading = false;
-    if (isCancelled(load)) return panic(left.reason);
+    if (isCancelled(load)) return panic(load.reason);
     if (found === undefined) return undefined;
     const stays = found.expiresAt === null ? Number.POSITIVE_INFINITY : found.expiresAt - wall;
     table.putRead(load, { kind: 'stored', result: found.result, expiresAt: reading + stays });
@@ -245,12 +247,15 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     deps: R,
     ctx: RunContext | undefined,
   ): Promise<Result<A, E>> => {
+    if (isCancelled(load)) return panic(load.reason);
     const loading = scope<Result<A, E>, never, R>(
       async (s) => {
         const task = s.spawn(settle(delayed(args)));
         load.stop = (reason): void => {
           task.abort(reason);
         };
+        // The last waiter can leave while the loader starts, before `stop` can reach the task.
+        if (isCancelled(load)) task.abort(load.reason);
         const done = await task.done;
         return done.kind === 'ok' ? done.value : done;
       },
@@ -274,6 +279,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     const settled = (async (): Promise<Done<A, E>> => {
       await Promise.resolve();
       try {
+        if (isCancelled(load)) return panic(load.reason);
         if (persist !== undefined && load.kind === 'shared') {
           const hit = await recall(persist, load, ctx);
           if (hit !== undefined) return hit;
@@ -295,6 +301,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     deps: R,
     ctx: RunContext | undefined,
   ): Promise<Done<A, E>> => {
+    refuseAborted(ctx?.signal);
     const load = newLoad<A, E>(key, 'shared');
     table.track(load);
     const pending = launch(load, args, deps, ctx);
@@ -324,6 +331,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
 
   const beginRefresh = (key: MemoKey, args: Args, deps: R, ctx: RunContext | undefined) => {
     const now = readClock(clock);
+    refuseAborted(ctx?.signal);
     const found = table.slots.get(key);
     const live = found?.kind === 'stored' && found.expiresAt > now;
     table.outdate(key);
@@ -340,7 +348,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     (...args: Args): Op<A, E, R> =>
     async (deps: R, ctx?: RunContext): Promise<Done<A, E>> => {
       const signal = ctx?.signal;
-      if (signal?.aborted === true) return panic(signal.reason);
+      refuseAborted(signal);
       const key = keyFor(args);
       if (fresh) {
         const { turn, pending } = beginRefresh(key, args, deps, ctx);

@@ -13,6 +13,7 @@ export interface Load<A, E> {
   stop: (reason: unknown) => void;
   waiters: number;
   cancelled: boolean;
+  reason?: unknown;
   outdated: boolean;
   reading: boolean;
   staleRead: boolean;
@@ -152,6 +153,7 @@ export function slotTable<A, E>(capacity: number): SlotTable<A, E> {
     load.waiters -= 1;
     if (load.waiters > 0) return;
     load.cancelled = true;
+    load.reason = signal.reason;
     if (load.kind !== 'shared') load.outdated = true;
     if (load.slot !== undefined) {
       if (slots.get(load.key) === load.slot) slots.delete(load.key);
@@ -170,7 +172,8 @@ export function slotTable<A, E>(capacity: number): SlotTable<A, E> {
         abandon(load, signal);
         resolve({ kind: 'aborted', reason: signal.reason });
       };
-      signal.addEventListener('abort', onAbort, { once: true });
+      if (signal.aborted) onAbort();
+      else signal.addEventListener('abort', onAbort, { once: true });
     });
     try {
       const winner = await Promise.race([settled, gone]);
