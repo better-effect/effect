@@ -1,3 +1,4 @@
+import type { Context } from '@oxlint/plugins';
 import {
   asNode,
   childNodes,
@@ -10,6 +11,7 @@ import {
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
+import { scopeOf, variableNamed } from '../../kit/imports.ts';
 import { listOf } from '../../kit/node-guards.ts';
 
 export type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -71,25 +73,17 @@ function isMemberObject(identifier: NodeRecord): boolean {
   return parent?.['type'] === 'MemberExpression' && parent['object'] === identifier;
 }
 
-function initializerOf(statement: NodeRecord): readonly NodeRecord[] {
-  const declaration =
-    statement['type'] === 'ExportNamedDeclaration' && isRecord(statement['declaration'])
-      ? statement['declaration']
-      : statement;
-  return declaration['type'] === 'VariableDeclaration' ? nodesOf(declaration['declarations']) : [];
-}
-
-export function schemaConsts(program: NodeRecord, bindings: Bindings): ReadonlySet<string> {
-  const names = new Set<string>();
-  for (const statement of nodesOf(program['body'])) {
-    for (const declarator of initializerOf(statement)) {
-      const id = nameOf(declarator['id']);
-      const init = declarator['init'];
-      if (id !== undefined && isRecord(init) && isRootedAtEffectSchema(init, bindings))
-        names.add(id);
-    }
-  }
-  return names;
+export function isSchemaConst(
+  context: Context,
+  place: NodeRecord,
+  name: string,
+  bindings: Bindings,
+): boolean {
+  const definition: unknown = variableNamed(scopeOf(context, place), name)?.defs[0];
+  const declarator = isRecord(definition) ? definition['node'] : undefined;
+  if (!isRecord(declarator) || declarator['type'] !== 'VariableDeclarator') return false;
+  const init = declarator['init'];
+  return isRecord(init) && isRootedAtEffectSchema(init, bindings);
 }
 
 function isSchemaErrorType(annotation: unknown, bindings: Bindings): boolean {

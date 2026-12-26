@@ -64,6 +64,7 @@ export function extrasOf(
       review,
       threads,
       checkAsker: d.checkAsker === true,
+      verdictForm: d.verdictForm === true,
     };
   });
 }

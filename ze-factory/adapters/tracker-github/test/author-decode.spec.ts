@@ -16,7 +16,7 @@ function commentRow(login: string | undefined, association: string | undefined):
   };
 }
 
-function wholeComment(author: string, trusted: boolean): unknown {
+function wholeComment(author: string, trusted: boolean, association: string): unknown {
   return {
     id: 5,
     url: 'https://github.test/c/5',
@@ -25,6 +25,7 @@ function wholeComment(author: string, trusted: boolean): unknown {
     updatedAt: '2026-12-18T10:05:00Z',
     body: 'CLAIM',
     trusted,
+    association,
   };
 }
 
@@ -47,21 +48,23 @@ function pullRow(extra: Readonly<Record<string, unknown>>): unknown {
 describe('author-decode: unit tests generated from this BDD description: Given the rows of a comment, a review and a pull request from GitHub and the trusted logins of the config, When the adapter decodes them, Then each record says whether its author is trusted by the association OWNER, MEMBER or COLLABORATOR or by a listed login in any case, an author with no user or no association is untrusted, and a pull names its head repository', () => {
   it('[ADTG-30] toComment sets trusted for OWNER, MEMBER and COLLABORATOR and for a login of trustedLogins in another case (valid)', () => {
     expect(toComment(commentRow('alice', 'OWNER'), NOBODY)).toStrictEqual(
-      wholeComment('alice', true),
+      wholeComment('alice', true, 'OWNER'),
     );
-    expect(toComment(commentRow('bob', 'MEMBER'), NOBODY)).toStrictEqual(wholeComment('bob', true));
+    expect(toComment(commentRow('bob', 'MEMBER'), NOBODY)).toStrictEqual(
+      wholeComment('bob', true, 'MEMBER'),
+    );
     expect(toComment(commentRow('carol', 'COLLABORATOR'), NOBODY)).toStrictEqual(
-      wholeComment('carol', true),
+      wholeComment('carol', true, 'COLLABORATOR'),
     );
     expect(toComment(commentRow('bot-one', 'NONE'), TRUST)).toStrictEqual(
-      wholeComment('bot-one', true),
+      wholeComment('bot-one', true, 'NONE'),
     );
   });
 
   it('[ADTG-31] toComment sets trusted false for NONE, CONTRIBUTOR, FIRST_TIME_CONTRIBUTOR and a missing association (invalid)', () => {
     for (const association of ['NONE', 'CONTRIBUTOR', 'FIRST_TIME_CONTRIBUTOR', undefined]) {
       expect(toComment(commentRow('mallory', association), TRUST)).toStrictEqual(
-        wholeComment('mallory', false),
+        wholeComment('mallory', false, association ?? 'NONE'),
       );
     }
   });
@@ -86,10 +89,15 @@ describe('author-decode: unit tests generated from this BDD description: Given t
       submittedAt: '2026-12-18T11:00:00Z',
       url: 'https://github.test/r/3',
     };
-    expect(toReview(review, NOBODY)).toStrictEqual({ ...wholeReview, trusted: true });
+    expect(toReview(review, NOBODY)).toStrictEqual({
+      ...wholeReview,
+      trusted: true,
+      association: 'MEMBER',
+    });
     expect(toReview({ ...review, author_association: 'NONE' }, NOBODY)).toStrictEqual({
       ...wholeReview,
       trusted: false,
+      association: 'NONE',
     });
     expect(
       toPull(pullRow({ user: { login: 'bot-one' }, author_association: 'NONE' }), TRUST),
@@ -113,7 +121,9 @@ describe('author-decode: unit tests generated from this BDD description: Given t
   });
 
   it('[ADTG-33] a row with no user is untrusted with an empty author, and a pull with no head repository names an empty one (exceptional)', () => {
-    expect(toComment(commentRow(undefined, 'OWNER'), TRUST)).toStrictEqual(wholeComment('', false));
+    expect(toComment(commentRow(undefined, 'OWNER'), TRUST)).toStrictEqual(
+      wholeComment('', false, 'OWNER'),
+    );
     expect(toReview({ id: 4, author_association: 'OWNER' }, TRUST)?.trusted).toBe(false);
     const forkless = pullRow({
       user: { login: 'alice' },

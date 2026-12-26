@@ -5,6 +5,7 @@ import type { Op } from '@better-effect/kernel';
 import { makeDirectory, pathExists, readText, writeFile } from '@better-effect/tools-io';
 import { GitError } from '@better-effect/zf-model';
 import type { GitTimes } from '@better-effect/zf-model';
+import { applyPatchOf } from './git-apply.ts';
 import { adminTools, listedAdminsOf } from './git-admin.ts';
 import {
   CONFIG_LIST_ARGS,
@@ -332,24 +333,7 @@ export function gitPort(input: GitInput): GitPort {
     mergedCommit: mergedCommitOf({ mainClone, raw, out, guard }),
     readGitFile,
     writeGitFile,
-    applyPatch: (cwd, patch, reverse, whitespace = 'error') =>
-      map(
-        checkedCall(
-          cwd,
-          [
-            'apply',
-            '--index',
-            `--whitespace=${whitespace}`,
-            ...(reverse === true ? ['-R'] : []),
-            '-',
-          ],
-          {
-            stdin: patch,
-            timeout: PROPOSAL_LIMIT_MS,
-          },
-        ),
-        () => undefined,
-      ),
+    applyPatch: applyPatchOf(checkedCall),
     commitStaged: (cwd, message) =>
       map(
         checkedCall(cwd, ['commit', '--no-gpg-sign', '-m', message], {

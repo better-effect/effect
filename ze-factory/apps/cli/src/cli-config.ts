@@ -48,6 +48,7 @@ import { cloneCareIn } from './cli-config-clone-care.ts';
 import { intakeConfigOf } from './cli-config-intake.ts';
 import { jobsConfigIn } from './cli-config-jobs.ts';
 import { closedFoldersIn } from './cli-config-closed-folders.ts';
+import { returnChecksIn } from './cli-config-return-checks.ts';
 import { publicEntriesIn } from './cli-config-public-entries.ts';
 import { codeReviewIn } from './cli-config-code-review.ts';
 import { redCaseJudgeIn } from './cli-config-red-case-judge.ts';
@@ -336,6 +337,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...redCaseJudgeIn(root, problems),
     ...closedFoldersIn(root, problems),
     ...publicEntriesIn(root, problems),
+    ...returnChecksIn(root, problems),
     ...gateLanesIn(root, problems),
     ...earlyGatesIn(root, problems),
     ...lintPartsIn(root, problems),

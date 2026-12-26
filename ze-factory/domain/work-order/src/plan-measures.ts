@@ -4,7 +4,6 @@ import type { Op } from '@better-effect/kernel';
 import { attemptGit } from '@better-effect/zf-model';
 import { DEFAULT_PLAN_BASE } from '@better-effect/zf-model';
 import type { OrderInput, StateError } from '@better-effect/zf-model';
-import { ranOf } from '@better-effect/zf-ports';
 import type { Ran } from '@better-effect/zf-ports';
 import { lastLines, writeInputs } from './inputs.ts';
 import type { InputFile } from './inputs.ts';
@@ -19,7 +18,6 @@ import {
   LINT_LINE,
   MEASURE_BASE,
   MEASURE_INDEX,
-  MEASURE_LIMIT_MS,
   notRunText,
   planFilesOf,
   reportText,
@@ -28,14 +26,16 @@ import {
   UNPREPARED_WHY,
 } from './measure-kit.ts';
 import type { MeasureReport } from './measure-kit.ts';
+import { ranIn, statusOf } from './measure-run.ts';
 import { fromKit } from './order-kit.ts';
-import { prepareEnv } from '@better-effect/zf-worktrees';
 import { UNBUILT_TEXT } from './follow-up-text.ts';
 import { publicDutyIn } from './public-packages.ts';
 import { input } from './request-kinds.ts';
 import { roomScratchOf, wantsPrepare } from './room-scratch.ts';
 import { scratchOf } from './scratch-request.ts';
 import type { ScratchContext, ScratchTarget } from './scratch-request.ts';
+import { sameFilesInput } from './same-files.ts';
+import { vocabularyMeasure } from './vocabulary-measure.ts';
 
 export type Measured =
   | { readonly kind: 'stopped' }
@@ -49,36 +49,10 @@ type Stepped = { readonly kind: 'stopped' } | ({ readonly kind: 'done' } & Step)
 const OUTPUT_LINES = 400;
 const APPEND_SCRIPT = 'for f in "$@"; do printf "\\n" >> "$f"; done';
 
-function ranIn(
-  context: ScratchContext,
-  cwd: string,
-  command: string,
-  args: readonly string[],
-  heavy?: boolean,
-): Op<Ran> {
-  return ranOf(
-    context.exec({
-      command,
-      args,
-      cwd,
-      env: prepareEnv(context.mainClone, context.nxCacheFolder),
-      timeout: context.measureMs ?? MEASURE_LIMIT_MS,
-      abort: context.signal,
-      ...(heavy === undefined ? {} : { heavy }),
-    }),
-  );
-}
-
 function outputOf(ran: Ran): string {
   return ran.kind === 'error'
     ? `not run: ${ran.text}`
     : lastLines(`${ran.output.stdout}${ran.output.stderr}`, OUTPUT_LINES);
-}
-
-function statusOf(ran: Ran): string {
-  return ran.kind === 'error'
-    ? `not run: ${ran.text}`
-    : `ran, exit code ${String(ran.output.code)}`;
 }
 
 function reportOf(line: string, cwd: string, ran: Ran, note?: string): string {
@@ -295,6 +269,22 @@ function preparedOf(
   return info?.prepared === true || wantsPrepare(context, target.state);
 }
 
+function extrasOf(
+  context: ScratchContext,
+  target: ScratchTarget,
+  place: { readonly cwd: string | undefined; readonly prepared: boolean },
+  issueText: string,
+): Op<{ readonly rows: readonly string[]; readonly files: readonly InputFile[] }> {
+  return op('measure-extras')(async (ctx) => {
+    const names = await ctx.use(vocabularyMeasure(context, place, issueText));
+    const tree = place.cwd ?? context.mainClone;
+    const own = { issue: target.issue, body: issueText };
+    const same = await ctx.use(sameFilesInput(context, tree, own));
+    const duty = await ctx.use(publicDutyIn(context, tree, issueText));
+    return { rows: [...names.rows, ...duty], files: [...names.files, ...same] };
+  });
+}
+
 export function measureInputs(
   context: ScratchContext,
   target: ScratchTarget,
@@ -323,14 +313,11 @@ export function measureInputs(
       if (lint.kind === 'stopped') return { kind: 'stopped' };
       steps = { base, lint };
     }
-    const duty = await ctx.use(publicDutyIn(context, path ?? context.mainClone, issueText));
-    const refs = await ctx.use(
-      writeInputs(
-        context.files,
-        target.runDir,
-        filesOf({ path, prepared, sha: scratch.info?.sha }, why, { ...steps, duty }),
-      ),
-    );
+    const extra = await ctx.use(extrasOf(context, target, { cwd: path, prepared }, issueText));
+    if (context.signal.aborted) return { kind: 'stopped' };
+    const scratched = { path, prepared, sha: scratch.info?.sha };
+    const list = [...filesOf(scratched, why, { ...steps, duty: extra.rows }), ...extra.files];
+    const refs = await ctx.use(writeInputs(context.files, target.runDir, list));
     return { kind: 'measured', refs };
   });
 }

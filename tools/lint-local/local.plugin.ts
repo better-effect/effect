@@ -3,6 +3,7 @@ import { exactMessageAssertion } from './exact-message-assertion.ts';
 import { noFileWideDisable } from './no-file-wide-disable.ts';
 import { noGuardCopy } from './no-guard-copy.ts';
 import { noModuleState } from './no-module-state.ts';
+import { noOwnScopeWalk } from './no-own-scope-walk.ts';
 
 export default eslintCompatPlugin({
   meta: { name: 'local' },
@@ -11,5 +12,6 @@ export default eslintCompatPlugin({
     'no-file-wide-disable': noFileWideDisable,
     'no-guard-copy': noGuardCopy,
     'no-module-state': noModuleState,
+    'no-own-scope-walk': noOwnScopeWalk,
   },
 });

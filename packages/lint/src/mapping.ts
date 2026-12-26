@@ -179,7 +179,7 @@ const runSiteEntries: readonly MappingEntry[] = Object.freeze([
   Object.freeze(
     build('Run', 'provide', {
       replacement:
-        '`provide(op, deps)`, or `provide(op, factoryMap)` rewritten to a wrapper op that builds the map with `wire(map)`',
+        '`provide(op, deps)`; a factory map becomes a wrapper op that builds the deps with `wire(factoryMap)`',
       introduces: ['provide', 'wire'],
       fix: 'auto',
       rule: 'migrate-run',

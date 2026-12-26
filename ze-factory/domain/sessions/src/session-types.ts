@@ -14,6 +14,7 @@ export interface EnsureInput {
   readonly leftOut?: readonly string[];
   readonly only?: ReadonlySet<string>;
   readonly resumed?: boolean;
+  readonly listSlots?: boolean;
 }
 export interface EnsureReport {
   readonly reports: readonly SlotReport[];

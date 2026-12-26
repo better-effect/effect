@@ -13,6 +13,7 @@ import type { Gathered } from './effect-gather.ts';
 import { guardOf } from './effect-guard.ts';
 import { labelsAfter } from './effect-labels.ts';
 import type { ThreadRead } from './effect-thread.ts';
+import { followUpAsk } from './follow-up-ask.ts';
 import { prepare } from './effect-prepare.ts';
 import { checkStep, failedEnd, isGuarded } from './effect-step.ts';
 import { currentRun } from './effect-own.ts';
@@ -202,6 +203,13 @@ export function upfront(
       const ended = await ctx.use(oneUpfront(p, index, first));
       if (ended !== undefined) return ended;
     }
-    return undefined;
+    return ctx.use(
+      followUpAsk(
+        d,
+        i,
+        effects.map((effect, n) => (isPending(p, n) ? effect : undefined)),
+        g,
+      ),
+    );
   });
 }

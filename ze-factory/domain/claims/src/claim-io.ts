@@ -137,7 +137,7 @@ export function dependsOnLine(body: string): readonly number[] {
 
 const MISSING_TEXT: Readonly<RegExp> = Object.freeze(/not found|could not resolve to an?/iu);
 
-function isMissing(error: TrackerError): boolean {
+export function isMissing(error: TrackerError): boolean {
   return error.status === 404 || MISSING_TEXT.test(error.message);
 }
 
@@ -157,9 +157,21 @@ export function repairDependencyGap(
   body: string,
   blockers: readonly Blocker[],
 ): Op<'none' | 'added' | 'unknown'> {
+  return addOpenBlockers(ports, { issue, numbers: dependsOnLine(body), blockers });
+}
+
+export function addOpenBlockers(
+  ports: ClaimPorts,
+  input: {
+    readonly issue: number;
+    readonly numbers: readonly number[];
+    readonly blockers: readonly Blocker[];
+  },
+): Op<'none' | 'added' | 'unknown'> {
+  const { issue, numbers, blockers } = input;
   return op('claim-repair-dependency')(async (ctx) => {
     const known = new Set(blockers.map((blocker) => blocker.number));
-    const missing = dependsOnLine(body).filter((number) => !known.has(number));
+    const missing = numbers.filter((number) => !known.has(number));
     let added = false;
     for (const number of missing) {
       const read = await ctx.use(tried(ports, () => ports.tracker.issue(number)));

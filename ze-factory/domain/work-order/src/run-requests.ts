@@ -157,7 +157,9 @@ function gatherOne(
   const name = reportNameOf(request, slot);
   return op<{ errors: StateError }>('gather-run')(async (ctx) => {
     const problems =
-      request.kind === 'run-tests' ? runTestsProblems(request) : runTargetProblems(request);
+      request.kind === 'run-tests'
+        ? runTestsProblems(request)
+        : runTargetProblems(request, context.runTargets);
     if (problems.length > 0) return refused(request, name, problems.join(' '));
     const steps = requestStepsOf(context.orderSpeed, request);
     const tree = await ctx.use(

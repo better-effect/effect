@@ -13,7 +13,8 @@ const KERNEL_IMPORT = "import { NamedError } from '@better-effect/kernel';\n";
 const KERNEL_FILE = 'packages/kernel/src/named-error.ts';
 const LOCAL_FACTORY =
   "function NamedError(tag: string): string {\n  return tag;\n}\nconst B = NamedError('B');";
-const FIX_COMMAND = '. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>';
+const FIX_COMMAND =
+  '. Write that edit by hand. A person can also run `pnpm nx run tools:module-state -- --fix <file>`';
 const HAND_REPAIR =
   '. No mechanical fix applies here. If nothing changes the value, wrap it by hand. If this module changes it, create it inside the function, op or scope that changes it';
 

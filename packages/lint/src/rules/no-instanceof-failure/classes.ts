@@ -1,8 +1,9 @@
-import type { Node } from '@oxlint/plugins';
+import type { Context, Node } from '@oxlint/plugins';
 import { asRecord, childNodes, isRecord, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { betterEffectNames, betterEffectNamespaces } from '../../kit/better-effect-imports.ts';
 import { taggedHeritage } from '../../kit/failure-tag.ts';
+import { isImportedCallee } from '../../kit/imports.ts';
 import { listOf } from '../../kit/node-guards.ts';
 
 export const TIMEOUT_TAG = 'TimeoutLimitError';
@@ -17,8 +18,16 @@ function classId(node: NodeRecord): string | undefined {
   return isRecord(id) && typeof id['name'] === 'string' ? id['name'] : undefined;
 }
 
-function heritageOf(cls: NodeRecord, program: Node): NodeRecord | undefined {
-  return taggedHeritage(cls, betterEffectNames(program), betterEffectNamespaces(program));
+type HeritageOf = (cls: NodeRecord) => NodeRecord | undefined;
+
+function heritageIn(context: Context, program: Node): HeritageOf {
+  const names = betterEffectNames(program);
+  const namespaces = betterEffectNamespaces(program);
+  return (cls) => {
+    const call = taggedHeritage(cls, names, namespaces);
+    const callee = call?.['callee'];
+    return isRecord(callee) && isImportedCallee(context, callee) ? call : undefined;
+  };
 }
 
 function declaredClasses(program: Node): readonly NodeRecord[] {
@@ -34,11 +43,11 @@ function declaredClasses(program: Node): readonly NodeRecord[] {
 function addTaggedClasses(
   found: Map<string, FailureClass>,
   classes: readonly NodeRecord[],
-  program: Node,
+  heritageOf: HeritageOf,
 ): void {
   for (const cls of classes) {
     const name = classId(cls);
-    const call = heritageOf(cls, program);
+    const call = heritageOf(cls);
     if (name === undefined || call === undefined) continue;
     const args = call['arguments'];
     const first: unknown = listOf(args)[0];
@@ -46,17 +55,22 @@ function addTaggedClasses(
   }
 }
 
-function addDerived(found: Map<string, FailureClass>, cls: NodeRecord, program: Node): boolean {
+function addDerived(
+  found: Map<string, FailureClass>,
+  cls: NodeRecord,
+  heritageOf: HeritageOf,
+): boolean {
   const name = classId(cls);
   const base = cls['superClass'];
   if (name === undefined || found.get(name)?.derived === true) return false;
   if (!isRecord(base) || base['type'] !== 'Identifier') return false;
-  if (!found.has(String(base['name'])) || heritageOf(cls, program) !== undefined) return false;
+  if (!found.has(String(base['name'])) || heritageOf(cls) !== undefined) return false;
   found.set(name, { tag: undefined, derived: true });
   return true;
 }
 
 export function failureClassesOf(
+  context: Context,
   program: Node,
   timeoutNames: readonly string[],
   listed: readonly string[],
@@ -65,12 +79,13 @@ export function failureClassesOf(
   for (const name of listed) found.set(name, { tag: undefined, derived: false });
   for (const local of timeoutNames) found.set(local, { tag: TIMEOUT_TAG, derived: false });
   const classes = declaredClasses(program);
-  addTaggedClasses(found, classes, program);
+  const heritageOf = heritageIn(context, program);
+  addTaggedClasses(found, classes, heritageOf);
   let changed = true;
   while (changed) {
     changed = false;
     for (const cls of classes) {
-      if (addDerived(found, cls, program)) changed = true;
+      if (addDerived(found, cls, heritageOf)) changed = true;
     }
   }
   return found;

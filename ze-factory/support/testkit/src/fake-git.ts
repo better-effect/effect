@@ -1,7 +1,7 @@
 import { basename, dirname, join } from 'node:path';
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
-import { GitError, REQUEST_BRANCH_WORDS } from '@better-effect/zf-model';
+import { GitError, PROOF_BRANCH_WORDS, REQUEST_BRANCH_WORDS } from '@better-effect/zf-model';
 import type {
   ChangedPath,
   CommitFacts,
@@ -111,7 +111,7 @@ export interface FakeGit extends GitPort {
 const NOT_A_COMMIT = Object.freeze(/\^\{(?!commit\})[a-z]*\}$/u);
 const RUNNER_REF: Readonly<RegExp> = Object.freeze(
   new RegExp(
-    `^refs/heads/(claim/[a-z0-9]+(?:-[a-z0-9]+)*|zf-gates/(?:red|green)/issue-[0-9]+|${REQUEST_BRANCH_WORDS})$`,
+    `^refs/heads/(claim/[a-z0-9]+(?:-[a-z0-9]+)*|zf-gates/(?:red|green)/issue-[0-9]+|${REQUEST_BRANCH_WORDS}|${PROOF_BRANCH_WORDS})$`,
     'u',
   ),
 );

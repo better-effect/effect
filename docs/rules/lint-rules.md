@@ -507,8 +507,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Delete the formatter and read `issues` directly; see `#rule-migrate-schema`
 - The first issue message is read from `issues` directly
   - Fix: Write `error.issues[0]?.message`; see `#rule-migrate-schema`
-- Formatting the whole issue list can expose the rejected input
-  - Fix: Write `formatIssues(error.issues, { includeInput: true })` and check that the input is not secret; see `#rule-migrate-schema`
+- The whole issue list is formatted by one function, which leaves out the rejected input
+  - Fix: Write `formatIssues(error.issues)`. To print the input too, pass `{ includeInput: true, input }` and check that the input is not secret; see `#rule-migrate-schema`
 - This formatter is used as a value
   - Fix: Call `formatIssues(issues)` by hand; see `#rule-migrate-schema`
 - A transformation, class, brand or tagged struct has no automatic rewrite

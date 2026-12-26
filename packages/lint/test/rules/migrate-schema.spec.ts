@@ -181,7 +181,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoIssueFormatter'), report('autoSchemaError'), report('autoIssueFormat')],
     output: withIssueHead(
-      'export const describe = (error: ParseError) => formatIssues(error.issues, { includeInput: true }) /* may expose rejected input, e.g. secrets */;',
+      'export const describe = (error: ParseError) => formatIssues(error.issues);',
     ),
   },
   {

@@ -28,7 +28,7 @@ export const LINE_PREFIX = 'plan-base-check:';
 export const DEFAULT_REPOSITORY = 'better-effect/effect';
 export const SHORT_SHA_LENGTH = 8;
 export const USAGE =
-  'usage: plan-base-check --guide <path> (--file <path> | --issue <n>) [--repo <owner/name>] [--cwd <dir>] [--measures <note|off>] [--decisions <path>] [--workspace <path>]';
+  'usage: plan-base-check --guide <path> (--file <path> | --issue <n>) [--repo <owner/name>] [--cwd <dir>] [--measures <note|off>] [--decisions <path>] [--workspace <path>] [--allow <path>]';
 export const FIX_LINE =
   'Fix: read each file on origin/main, update its block in the plan, then set "Base:" to the new sha.';
 export const NO_BASE_LINE = `${LINE_PREFIX} the plan has no "Base:" line.`;
@@ -45,6 +45,7 @@ const OPTION_NAMES: readonly string[] = Object.freeze([
   '--measures',
   '--decisions',
   '--workspace',
+  '--allow',
 ]);
 const MEASURE_MODES: readonly string[] = Object.freeze(['note', 'off']);
 const ISSUE_NUMBER: Readonly<RegExp> = Object.freeze(/^[1-9]\d*$/);
@@ -60,6 +61,7 @@ export interface Options {
   readonly measures: boolean;
   readonly decisions: string | undefined;
   readonly workspace: string | undefined;
+  readonly allow: string | undefined;
 }
 
 export interface Outcome {
@@ -136,6 +138,7 @@ function optionsOf(values: ReadonlyMap<string, string>): Options | undefined {
     measures: mode === 'note',
     decisions: values.get('--decisions'),
     workspace: values.get('--workspace'),
+    allow: values.get('--allow'),
   };
 }
 
@@ -277,11 +280,17 @@ function checkBase(cwd: string, text: string, guide: string): Op<Outcome> {
   });
 }
 
+function issueOfInput(input: PlanInput): number | undefined {
+  return input.kind === 'issue' ? input.number : undefined;
+}
+
 function checkPlan(options: Options, text: string): Op<Outcome> {
   return op('check-plan')(async (ctx) => {
     const outcome = await ctx.use(checkBase(options.cwd, text, options.guide));
     if (!options.measures) return outcome;
-    const found = await ctx.use(planMeasures(text, options));
+    const found = await ctx.use(
+      planMeasures(text, { ...options, issue: issueOfInput(options.input) }),
+    );
     return { code: outcome.code, lines: [...outcome.lines, ...found] };
   });
 }

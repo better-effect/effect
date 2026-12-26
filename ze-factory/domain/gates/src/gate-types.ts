@@ -8,6 +8,7 @@ import type {
   GateFinding,
   GateTimes,
   LintPartsConfig,
+  PlanRunMode,
   RedCaseJudgeConfig,
   StateError,
   TrackerError,
@@ -27,9 +28,16 @@ export interface GateCommands {
   readonly exactJudge?: boolean;
   readonly redCaseJudge?: RedCaseJudgeConfig | undefined;
   readonly closedFolders?: string;
+  readonly publishPlanProof?: boolean;
+  readonly redGreenTrial?: boolean;
+  readonly planRunOnRecord?: PlanRunMode;
 }
 export interface EarlyPasses {
   readonly passOf: (key: PassKey, commit: CommitFacts) => Op<GatePass | undefined>;
+}
+export interface TrialTree {
+  readonly make: (sha: string) => Op<string | undefined>;
+  readonly drop: (sha: string) => Op<void>;
 }
 export interface GateDeps {
   readonly exec: Exec;
@@ -54,6 +62,7 @@ export interface GateDeps {
   };
   readonly times: (gate: string) => GateTimes;
   readonly early?: EarlyPasses;
+  readonly trialTree?: TrialTree;
   readonly began?: (gate: GateName, key: PassKey | undefined) => void;
 }
 export interface GateInput {
@@ -70,6 +79,7 @@ export interface GateInput {
   readonly expectedRedFailures: boolean;
   readonly testsAfterMain?: boolean;
   readonly redFlagUnset?: boolean;
+  readonly disputeAccepted?: boolean;
   readonly localGates?: readonly string[];
   readonly repository: string;
   readonly pull:

@@ -10,7 +10,7 @@
 <do>
 
 - Create the issue, or attach one.
-- Put the closing line in the PR body.
+- Put `Closes #<n>` on line 1 of the PR body. The runner links a PR to its issue by line 1 only.
 - Post the <fact>tracker.markers:adopted-pr</fact> marker.
 - Move the issue to plan (<fact>tracker.labels:swap</fact>). This is the row `adopt-a-pr`.
 

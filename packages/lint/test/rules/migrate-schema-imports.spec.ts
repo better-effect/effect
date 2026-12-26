@@ -56,7 +56,7 @@ const invalid: InvalidCase[] = [
     code: lines(
       "import * as Schema from 'effect/Schema';",
       "import * as SchemaIssue from 'effect/SchemaIssue';",
-      'export const show = (error: ParseError) => formatIssues(error.issues, { includeInput: true });',
+      'export const show = (error: ParseError) => formatIssues(error.issues);',
     ),
     errors: [
       report('autoRemoveSpecifier', { name: 'Schema' }),
@@ -67,7 +67,7 @@ const invalid: InvalidCase[] = [
     output: lines(
       "import type { ParseError } from '@better-effect/schema';",
       "import { formatIssues } from '@better-effect/schema';",
-      'export const show = (error: ParseError) => formatIssues(error.issues, { includeInput: true });',
+      'export const show = (error: ParseError) => formatIssues(error.issues);',
     ),
   },
   {

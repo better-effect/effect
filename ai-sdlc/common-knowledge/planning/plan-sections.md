@@ -1,6 +1,7 @@
 # The sections of a plan
 
 - The plan is the body of the issue. It holds the sections below and the 5W1H block of each file. A `PLAN READY` marker only sums up its round.
+- The text of the request is the sections What, Why, Acceptance criteria, Out of scope, Dependencies and Links. The other sections are the plan. A conclusion `Not needed` replaces only the plan.
 - Base: the `origin/main` sha that the plan was measured on, from <action>vcs:read-main-sha</action>. Write the line as `Base: <sha>`, or `**Base:** <sha>`: the sha comes right after the colon. The plan-base check reads only this form. `Base: origin/main <sha>` gives "no Base line". The line starts the line of the body, or follows a list dash. A `>` quote before it, or other words before `Base:`, also give "no Base line".
 - Acceptance criteria: Given, When, Then. One spec case can test each one. Number them. A new criterion takes the number after the highest. Do not renumber a criterion and do not reuse a removed number: verdicts, answers and specs refer to a criterion by its number.
 - The criteria include "callers that did not change still work" and "the full check passes".

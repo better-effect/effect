@@ -7,6 +7,7 @@ export const FROZEN_PATTERNS: readonly RegExp[] = [
   /(^|\/)(fixtures|fixture|__snapshots__)\//,
   /(^|\/)(?<!^packages\/)test\//,
   /\.spec\.ts$/,
+  /\.feature\.md$/,
   /^tools\/lint-fixtures\//,
 ];
 

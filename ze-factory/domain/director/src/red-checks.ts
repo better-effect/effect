@@ -8,6 +8,7 @@ import type { RunFiles } from '@better-effect/zf-state';
 import type { Prepared } from '@better-effect/zf-work-order';
 import { runIDOfLink, sectionsOf } from './red-check-log.ts';
 import type { CheckRow } from './red-check-log.ts';
+import type { MainRed } from './red-check-main.ts';
 import { redChecksBody, rerunBody, rerunPhrase } from './red-check-text.ts';
 import type { RunLog } from './red-check-text.ts';
 
@@ -22,6 +23,7 @@ type Made = Extract<Prepared, { readonly kind: 'no-model' }>;
 export interface RedChecksPorts {
   readonly files: Pick<RunFiles, 'readText' | 'writeText'>;
   readonly log: Log;
+  readonly mainRed?: MainRed;
 }
 
 interface Read {
@@ -135,6 +137,12 @@ function decided(ports: RedChecksPorts, ordered: Ordered, read: Read): Op<Made, 
     const head = pull?.headSha ?? '';
     const again = rerunOf(read);
     if (again === undefined) {
+      const names = read.checks.map((check) => check.name);
+      const onMain = ports.mainRed === undefined ? [] : await ctx.use(ports.mainRed(names));
+      if (onMain.length === names.length) {
+        const why = `the same checks fail on main: ${names.join(', ')}`;
+        return madeOf(ordered, 'waiting', why, []);
+      }
       const body = redChecksBody({ ...read, head, rerun: read.reran });
       await ctx.use(ports.files.writeText(`${runDir}/${RETURN_BODY}`, body));
       return madeOf(ordered, 'handoff', 'the runner returned the red checks', RETURN_EFFECTS);

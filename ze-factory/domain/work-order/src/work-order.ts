@@ -39,6 +39,7 @@ import type { Claimed } from '@better-effect/zf-claims';
 import { orderProblems } from './work-order-schema.ts';
 import { prepareFaultFile } from './prepare-fault.ts';
 import { snapshotOf, unreadCauseOf } from './order-snapshot.ts';
+import { unreadThreadsOf } from './unread-threads.ts';
 import { codePointers } from './code-pointers.ts';
 import { orderStepsOf } from './order-pack.ts';
 import type { OrderSteps } from './order-pack.ts';
@@ -224,9 +225,14 @@ function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError
   const { markers } = input;
   return op<{ errors: StateError }>('order-inputs')(async (ctx) => {
     const list = tree.collected ?? (await ctx.use(collectOf(context, input)));
+    const unread =
+      context.mergeNeedsThreads === true ? unreadThreadsOf(claimed.state, list) : undefined;
+    if (unread !== undefined) {
+      return { kind: 'end', end: failed(unread.cause, unread.detail, record) };
+    }
     const resumed = tree.resumed === undefined ? list : [resumedFile(tree.resumed), ...list];
     const proof = await ctx.use(
-      planProofInputs({ files: context.files, ...claimed }, claimed.state, markers),
+      planProofInputs({ ...context, ...claimed }, claimed.state, markers),
     );
     const known = [...resumed, ...proof];
     const listed = tree.fault === undefined ? known : [prepareFaultFile(tree.fault), ...known];

@@ -7,10 +7,12 @@ import {
   AIRLOCK_RULE,
   LEFT_CLASSIFY_OPTIONS,
   LEFT_CLASSIFY_SHAPE,
+  LEFT_HELPER_HIDDEN,
   LEFT_HELPER_UNREACHABLE,
   applyEdits,
   hasCommentIn,
   lintSiteFile,
+  readMarked,
   resolveVariable,
   siteLinter,
   testFilesOf,
@@ -79,6 +81,8 @@ const RECORDER_RULE = `${RECORDER_PLUGIN}/airlock`;
 
 const CLASSIFY_KEY = 'classify';
 
+const LINE_END = Object.freeze(/^\r?\n/u);
+
 function isTypeOnly(node: object): boolean {
   return 'importKind' in node && node.importKind === 'type';
 }
@@ -126,10 +130,16 @@ function classifyOf(node: CallNode): PropertyNode | string {
   return properties.length > 1 ? LEFT_CLASSIFY_OPTIONS : classify;
 }
 
+function isHelperHidden(node: CallNode, sourceCode: SourceCode): boolean {
+  const [definition] = resolveVariable(sourceCode.getScope(node), HELPER_NAME)?.defs ?? [];
+  return definition !== undefined && definition.type !== 'ImportBinding';
+}
+
 function callPlanOf(node: CallNode, sourceCode: SourceCode): CallPlan {
   const line = node.loc?.start.line ?? 0;
   const classify = classifyOf(node);
   if (typeof classify === 'string') return left(line, classify);
+  if (isHelperHidden(node, sourceCode)) return left(line, LEFT_HELPER_HIDDEN);
   const callee = node.callee.range;
   const range = node.arguments[0]?.range;
   const valueRange = classify.value.range;
@@ -180,8 +190,8 @@ function soleRemoval(
 ): TextEdit | undefined {
   const first = declaration.specifiers[0]?.range;
   if (declaration.specifiers.length === 1 || first === undefined) {
-    const newline = sourceCode.text[declared[1]] === '\n' ? 1 : 0;
-    return { start: declared[0], end: declared[1] + newline, text: '' };
+    const newline = LINE_END.exec(sourceCode.text.slice(declared[1]))?.[0] ?? '';
+    return { start: declared[0], end: declared[1] + newline.length, text: '' };
   }
   const brace = sourceCode.getTokenAfter(specifier, { filter: (token) => token.value === '}' });
   return brace === null ? undefined : { start: first[1], end: brace.range[1], text: '' };
@@ -323,7 +333,12 @@ function importEdits(record: FileRecord, importLine: string): readonly TextEdit[
     }
   }
   if (!inserted) {
-    edits.push({ start: record.lastImportEnd, end: record.lastImportEnd, text: `\n${importLine}` });
+    const eol = record.text.includes('\r\n') ? '\r\n' : '\n';
+    edits.push({
+      start: record.lastImportEnd,
+      end: record.lastImportEnd,
+      text: `${eol}${importLine}`,
+    });
   }
   return edits;
 }
@@ -346,8 +361,9 @@ async function editOf(
   found: FileRecord[],
   file: string,
 ): Promise<FileEdit | undefined> {
-  const text = await context.read(file);
-  if (text === undefined) return undefined;
+  const read = await readMarked(context, file);
+  if (read === undefined) return undefined;
+  const { mark, text } = read;
   found.length = 0;
   await lintSiteFile(eslint, context.cwd, file, text);
   const [recorded] = found;
@@ -362,7 +378,7 @@ async function editOf(
   if (helper === undefined) return undefined;
   const importLine = `import { ${HELPER_NAME} } from '${importPathOf(file, helper)}';`;
   const edits = [...callEdits(plans), ...importEdits(record, importLine)];
-  return { file, text: applyEdits(record.text, edits) };
+  return { file, text: `${mark}${applyEdits(record.text, edits)}` };
 }
 
 export const airlockFixes: FixGenerator = Object.freeze<FixGenerator>({

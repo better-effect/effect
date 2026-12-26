@@ -9,6 +9,7 @@ export interface TrackerComment {
   readonly updatedAt: string;
   readonly body: string;
   readonly trusted: boolean;
+  readonly association?: string;
 }
 export interface TrackerReview {
   readonly id: number;
@@ -19,6 +20,7 @@ export interface TrackerReview {
   readonly submittedAt: string;
   readonly url: string;
   readonly trusted: boolean;
+  readonly association?: string;
 }
 export interface IssueSnapshot {
   readonly number: number;
@@ -222,6 +224,7 @@ export interface WorkOrder {
   readonly facts: OrderFacts;
   readonly inputs: readonly OrderInput[];
   readonly allowedEffects: readonly EffectKind[];
+  readonly runTargets?: readonly string[];
   readonly limits: { readonly inputRounds: number; readonly gateRounds: number };
   readonly rules: readonly string[];
 }
@@ -292,13 +295,7 @@ export type ResultEffect =
       readonly thread: string;
     };
 export type EffectKind = ResultEffect['kind'];
-export type RunTargetName =
-  | 'test'
-  | 'typecheck'
-  | 'lint'
-  | 'build'
-  | 'changed-lint'
-  | `test-${string}`;
+export type RunTargetName = string;
 export type ResultRequest =
   | { readonly kind: 'issue' | 'pr'; readonly number: number }
   | { readonly kind: 'search'; readonly query: string }

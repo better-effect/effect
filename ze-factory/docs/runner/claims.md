@@ -313,6 +313,14 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 - A "Depends on" line in the body that names an open issue with no tracker dependency is a gap: add the dependency with `tracker:add-dependency`, then take the next line of the pick list. A number that names no issue, and a dependency that the tracker refuses as a cycle, are left out with the event `dependency-skipped`: they do not block the item.
 - The runner reads two forms of the line (`dependsOnLine` in `ze-factory/domain/claims/src/claim-io.ts`). In the plain form, a line that starts with `Depends on`, each number of the line counts. In the bold form of the issue template, `**Depends on:** #<n>, #<m> · **Blocks:** …`, only the list right after the bold words counts. A number in brackets, in a later sentence or in a later field does not count.
 
+## The checks before a claim
+
+The config key `claimChecks` holds three checks (`ze-factory/domain/claims/src/claim-checks.ts`). Each one is off when its field is not true. They run after the check of the "Depends on" line and before the fresh reads of the claim.
+
+- `buildsOn`, for the state `plan`: the runner reads `builds on #<n>`, `blocked by #<n>` and `needs #<n>` in the body, also with a list of numbers. Text in code and a negated phrase (`not blocked by`) do not count. While a named issue is open, the line is skipped with the code `blocker` and the reason. The runner posts nothing and adds no dependency. An issue that waits for this item, a tracking issue and a number that names no issue do not hold the item.
+- `mainRed`, for the states `green` and `code-review`: the newest `failed-check` marker counts when it names the head of the PR. When it has the line `cause outside the PR: #<n>` and that issue is open, the runner adds the dependency and skips the line with the code `blocker`.
+- `approvedTests`, for the state `green`: an item whose plan names RED files needs a `tests-ready` marker and a later approving verdict of `red-review`. With no `tests-ready` marker the runner moves the item to `red`. With no such verdict it moves the item to `red-review`. The skip has the code `stage-moved`, and the event is `stage-corrected`. The item stays where it is when its plan names no RED files, when it has an `implementation-ready` marker but no `tests-ready` marker, when a person approved, answered or settled it later, or while a claim ref of `green` stands.
+
 ## Hotfix: the check of a push
 
 - A push that is in progress when the emergency arrives finishes. Then the run verifies it: it runs `vcs:read-remote-head` and checks that the remote head is the commit that it pushed. Only then does the run go on.

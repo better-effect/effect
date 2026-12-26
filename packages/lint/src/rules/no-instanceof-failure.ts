@@ -80,7 +80,7 @@ export const noInstanceofFailureRule: YagniRule = Object.freeze(
           for (const [local, imported] of coreNames(program)) {
             if (imported === 'TimeoutLimitError') timeouts.push(local);
           }
-          classes = failureClassesOf(program, timeouts, listed);
+          classes = failureClassesOf(context, program, timeouts, listed);
         },
         BinaryExpression(node: Node): void {
           const binary = asRecord(node);

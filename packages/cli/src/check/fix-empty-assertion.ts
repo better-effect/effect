@@ -17,6 +17,7 @@ import {
   siteLinter,
   siteOfRule,
   sourceFilesOf,
+  terminatorAt,
 } from './fix-sites.ts';
 import type { FixPlanRecord, LeftPlan, TextEdit } from './fix-sites.ts';
 
@@ -265,7 +266,12 @@ function hoistPlan(
   };
 }
 
-function declaratorPlan(node: AssertionNode, parent: Node, typeText: string): Plan | undefined {
+function declaratorPlan(
+  node: AssertionNode,
+  parent: Node,
+  typeText: string,
+  sourceCode: SourceCode,
+): Plan | undefined {
   const id = parent.id;
   if (!isNode(id) || id.type !== 'Identifier' || id.typeAnnotation != null) return undefined;
   const idRange = id.range;
@@ -273,7 +279,11 @@ function declaratorPlan(node: AssertionNode, parent: Node, typeText: string): Pl
   return {
     kind: 'rewrite',
     edits: [
-      { start: node.range[0], end: node.range[1], text: '[]' },
+      {
+        start: node.range[0],
+        end: node.range[1],
+        text: `[]${terminatorAt(sourceCode, node.range[1])}`,
+      },
       { start: idRange[1], end: idRange[1], text: `: ${typeText}` },
     ],
   };
@@ -315,7 +325,7 @@ function planOf(
   if (arrayType === undefined) return leftPlan(LEFT_EMPTY_NOT_ARRAY_TYPE);
   const parent = node.parent;
   if (parent?.type === 'VariableDeclarator') {
-    const declarator = declaratorPlan(node, parent, typeText);
+    const declarator = declaratorPlan(node, parent, typeText, sourceCode);
     const commented = hasCommentIn(sourceCode, node.range[0], node.range[1]);
     if (declarator !== undefined) {
       return commented ? leftPlan(LEFT_EMPTY_UNSAFE_HOIST) : declarator;

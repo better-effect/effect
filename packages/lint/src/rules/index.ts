@@ -1,5 +1,5 @@
 import type { YagniRule } from '../kit/create-rule.ts';
-import { keepingComments, MIGRATION_RULE_PREFIX } from '../kit/keep-comments.ts';
+import { keepingComments } from '../kit/keep-comments.ts';
 import { noUnsafeTransientRule } from './no-unsafe-transient.ts';
 import { transientFlagRule } from './transient-flag.ts';
 import { coreMcwaOnlyRule } from './core-mcwa-only.ts';
@@ -204,11 +204,17 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'unwrap-at-edges': unwrapAtEdgesRule,
 });
 
+const COMMENT_REMOVER = 'no-comments';
+
+function editsCode({ meta }: YagniRule): boolean {
+  return meta?.fixable !== undefined || meta?.hasSuggestions === true;
+}
+
 export const rules: Readonly<Record<string, YagniRule>> = Object.freeze(
   Object.fromEntries(
     Object.entries(written).map(([name, rule]) => [
       name,
-      name.startsWith(MIGRATION_RULE_PREFIX) ? keepingComments(rule) : rule,
+      editsCode(rule) && name !== COMMENT_REMOVER ? keepingComments(rule) : rule,
     ]),
   ),
 );

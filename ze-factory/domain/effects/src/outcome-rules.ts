@@ -37,6 +37,7 @@ function rowsOfMarker(
   return [...t.rules.values()].filter(
     (row) =>
       row.from.some((stage) => stage === state) &&
+      row.settledFrom?.includes(state) !== true &&
       (row.events.kind === 'all' ||
         row.events.kind === 'one-of' ||
         (!required && row.events.kind === 'optional')) &&

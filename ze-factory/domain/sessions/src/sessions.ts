@@ -12,6 +12,7 @@ import { endSession } from './session-end.ts';
 import { prepareSession } from './session-start.ts';
 import { diffSlots, whereLabel } from './slots.ts';
 import type { SlotPlan } from './slots.ts';
+import { markProven, provenShells } from './proven-shells.ts';
 import { pendingOf, teamPlansOf } from './team-change.ts';
 import { patchSlot } from '@better-effect/zf-state';
 import type { EnsureInput, EnsureReport, SlotReport } from './session-types.ts';
@@ -107,6 +108,7 @@ function restartOf(
   });
 }
 
+const NONE_PROVEN: ReadonlySet<string> = new Set();
 const LATER_WHY = 'the loop starts the session beside the claims';
 const LEFT_OUT_WHY = 'the checks left the harness out at the restart';
 
@@ -210,14 +212,25 @@ export function ensureSlots(
       if (change.kind === 'gone' || leftAlone(input, change.plan.slot)) continue;
       actions.push(await ctx.use(decide(deps, view, change)));
     }
+    const starts = actions.flatMap((action) =>
+      action.kind === 'start' && !leftOutAction(deps, action, input.leftOut ?? [])
+        ? [action.plan.slot]
+        : [],
+    );
+    const { coreId } = input;
+    const isListed = input.listSlots === true && coreId !== undefined;
+    const proven = isListed ? provenShells(deps, rows, starts) : NONE_PROVEN;
+    if (isListed) await ctx.use(markProven(deps, proven, coreId));
     const reports = await ctx.use(
       all(
         actions.map((action) =>
-          started(deps, action, {
-            coreID: input.coreId,
-            leftOut: input.leftOut ?? [],
-            resumed: input.resumed === true,
-          }),
+          action.kind === 'start' && proven.has(action.plan.slot)
+            ? valueOp(reportOf(action.plan, 'ready', undefined))
+            : started(deps, action, {
+                coreID: input.coreId,
+                leftOut: input.leftOut ?? [],
+                resumed: input.resumed === true,
+              }),
         ),
         { concurrency: WORKER_LIMIT },
       ),
