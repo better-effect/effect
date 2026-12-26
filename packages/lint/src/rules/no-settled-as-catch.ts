@@ -150,14 +150,19 @@ function wrapsSyncCall(item: NodeRecord, reading: Reading): boolean {
   return isJSONCall(value, reading.sourceCode) || isNodeSyncCall(value, reading);
 }
 
+function importNameOf(node: unknown, sourceCode: SourceCode): string | undefined {
+  const root = peeled(node);
+  if (root?.['type'] !== 'Identifier') return undefined;
+  const name = String(root['name']);
+  return resolvesToImport(scopeAt(sourceCode, root), name) ? name : undefined;
+}
+
 function coreMemberAt(node: unknown, reading: Reading): string | undefined {
   const target = peeled(node);
-  const isMember = target?.['type'] === 'MemberExpression';
-  const root = isMember ? peeled(target['object']) : target;
-  if (target === undefined || root?.['type'] !== 'Identifier') return undefined;
-  const name = String(root['name']);
-  const variable = visibleVariable(scopeAt(reading.sourceCode, root), name);
-  if (variable?.defs[0]?.type !== 'ImportBinding') return undefined;
+  if (target === undefined) return undefined;
+  const isMember = target['type'] === 'MemberExpression';
+  const name = importNameOf(isMember ? target['object'] : target, reading.sourceCode);
+  if (name === undefined) return undefined;
   if (!isMember) return reading.names.get(name);
   return reading.namespaces.has(name) ? staticKey(target) : undefined;
 }
