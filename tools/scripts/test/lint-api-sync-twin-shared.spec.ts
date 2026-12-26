@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
-import { publicCallables } from '../lint-api/sync-twin-naming.ts';
+import { publicCallables, syncTwinNaming } from '../lint-api/sync-twin-naming.ts';
+import type { PublicApi } from '../lint-api-types.ts';
 import { apiOk } from './support/lint-api-entries.ts';
 import {
   createFixtureRoot,
@@ -35,8 +36,17 @@ const importedNames = (from: string): readonly string[] =>
     })
     .map((element) => (element.propertyName ?? element.name).text);
 
+const apiOf = (...rows: readonly string[]): PublicApi =>
+  apiOk(createFixtureRoot({ demo: `${rows.join('\n')}\n` }), SOURCES);
+
 const callableNames = (...rows: readonly string[]): readonly string[] =>
-  publicCallables(apiOk(createFixtureRoot({ demo: `${rows.join('\n')}\n` }), SOURCES))
+  publicCallables(apiOf(...rows))
+    .map(({ name }) => name)
+    .toSorted();
+
+const findingNames = (...rows: readonly string[]): readonly string[] =>
+  syncTwinNaming
+    .check(apiOf(...rows))
     .map(({ name }) => name)
     .toSorted();
 
@@ -98,6 +108,29 @@ describe('lint:api/sync-twin-naming over the shared member walk', () => {
     '[SW-05] [regression] an enum gives no callable for its members (valid)',
     () => {
       expect(callableNames('export enum Color { Red }')).toStrictEqual([]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[SW-06] [regression] an enum member with the Sync ending gives no callable and no finding (valid)',
+    () => {
+      const row = 'export declare enum Color { Red, BlueSync }';
+      expect(callableNames(row)).toStrictEqual([]);
+      expect(findingNames(row)).toStrictEqual([]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[SW-07] the callables of a class with a namespace are listed and checked (invalid)',
+    () => {
+      const rows = [
+        'export declare class Box { openAll(): void }',
+        'export declare namespace Box { function nsSync(): number }',
+      ];
+      expect(callableNames(...rows)).toStrictEqual(['Box.nsSync', 'Box.openAll']);
+      expect(findingNames(...rows)).toStrictEqual(['Box.nsSync']);
     },
     CHECK_TIMEOUT_MS,
   );
