@@ -20,7 +20,7 @@ async function textOf(plan: string, seed: GitSeed = {}) {
   return { git, text: valueOf(await run(planChangesText(git, '/main', plan))) };
 }
 
-describe('the plan files that changed on main: unit tests generated from this BDD description: Given an approved plan with a Base line, When the order of a red run is made, Then an input names each file of the plan that changed on origin/main since that base and the new sha (PLC-01), or says that none changed (PLC-02); a plan with no Base line (PLC-03) and a git that cannot compare (PLC-04) give a text that says so and never fail the order; only red gets the file (PLC-05)', () => {
+describe('the plan files that changed on main: unit tests generated from this BDD description: Given an approved plan with a Base line, When the order of a red run is made, Then an input names each file of the plan that changed on origin/main since that base and the new sha (PLC-01), or says that none changed (PLC-02); a plan with no Base line (PLC-03) and a git that cannot compare (PLC-04) give a text that says so and never fail the order; only red gets the file (PLC-05); an empty line of the diff is no file, also when the plan text has an empty word (PLC-06)', () => {
   it('[PLC-01] a heading, a code span with lines and a bare path are found, and a changed file that the plan does not name is left out (valid)', async () => {
     const diff = 'packages/a/src/x.ts\npackages/a/src/y.ts\npackages/a/src/z.ts\nREADME.md\n';
     const { git, text } = await textOf(PLAN, { diff });
@@ -58,6 +58,15 @@ describe('the plan files that changed on main: unit tests generated from this BD
     const text = valueOf(await run(planChangesText(git, '/main', PLAN)));
     expect(text).toContain(`not compared: git diff ${BASE}..origin/main failed`);
     expect(text).toContain('origin/main is at an unknown commit');
+  });
+
+  it('[PLC-06] a plan that ends with a line end or holds an empty code span does not list the empty path (invalid, exceptional)', async () => {
+    for (const end of ['\n', ' `` ', '\n`:12`\n']) {
+      const { text } = await textOf(`${PLAN}${end}`, { diff: 'README.md\n' });
+      expect(text).toBe(
+        `No file of the plan changed from the plan base ${BASE} to origin/main at ${MAIN}.\n`,
+      );
+    }
   });
 
   it('[PLC-05] only the state red gets the file (valid, invalid)', () => {

@@ -21,7 +21,7 @@ function namedIn(plan: string, changed: readonly string[]): readonly string[] {
   const words = new Set(
     plan.split(/[\s`()[\],;]+/u).map((word) => word.replace(/(?::\d+(?:-\d+)?)?[.:]?$/u, '')),
   );
-  return changed.filter((path) => words.has(path));
+  return changed.filter((path) => path !== '' && words.has(path));
 }
 
 function changesText(base: string, main: string, paths: readonly string[]): string {
