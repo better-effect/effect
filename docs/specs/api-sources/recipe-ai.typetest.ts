@@ -6,7 +6,7 @@
  */
 import { Output, isStepCount, jsonSchema, type LanguageModel, type EmbeddingModel } from "ai";
 import { McpServer, type CallToolResult, type ServerContext } from "@modelcontextprotocol/server";
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 import { NamedError, op, recover, run, settle, type Op, type Result } from "./core.js";
 import { retry } from "./schedule.js";
 import {

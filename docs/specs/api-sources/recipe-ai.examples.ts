@@ -15,7 +15,7 @@ import {
   type CallToolResult,
 } from "@modelcontextprotocol/server";
 import type { Client } from "@modelcontextprotocol/client";
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 import { NamedError, airlock, ok, op, recover, run, scope, unwrap } from "./core.js";
 import { retry } from "./schedule.js";
 import { batch } from "./cache.js";
