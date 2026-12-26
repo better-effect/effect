@@ -3,7 +3,11 @@ import { causeOf, ok, panic, run } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { outcomeMessage } from '@better-effect/kernel/guards';
 import { runCapturedOp, runInheritedOp } from './airlocks/hook-io.ts';
-import { EXIT_CLEAN, EXIT_FINDINGS, EXIT_SETUP } from './exit-codes.ts';
+import {
+  EXIT_CLEAN,
+  EXIT_FINDINGS,
+  EXIT_SETUP,
+} from '@better-effect/tools-changed-files/exit-codes';
 import type { HookSettings } from './settings.ts';
 import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 import { isFormattable, isLintTarget, partition, splitNul } from './staged-files.ts';

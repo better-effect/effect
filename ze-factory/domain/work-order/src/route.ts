@@ -216,11 +216,7 @@ function planReviewRoute(markers: readonly Marker[], newest: Marker | undefined)
 
 function approvedHeadOf(input: RouteInput): boolean {
   const { pull } = input.snapshot;
-  const verdict = input.markers.findLast(
-    (marker, at) =>
-      verdictFieldsOf(marker) !== undefined &&
-      verdictStageOf(marker, input.markers.slice(0, at)) === 'code-review',
-  );
+  const verdict = codeVerdictOf(input.markers);
   const fields = verdict === undefined ? undefined : verdictFieldsOf(verdict);
   const status = (pull?.checks ?? []).find((check) => check.name === VERDICT_CHECK);
   return (
@@ -265,10 +261,20 @@ function queuedOf(queue: QueueState | undefined): boolean {
   return queue !== undefined && queue.entry !== null;
 }
 
-function ejectedOf(queue: QueueState | undefined): boolean {
+function codeVerdictOf(markers: readonly Marker[]): Marker | undefined {
+  return markers.findLast(
+    (marker, at) =>
+      verdictFieldsOf(marker) !== undefined &&
+      verdictStageOf(marker, markers.slice(0, at)) === 'code-review',
+  );
+}
+
+function ejectedOf(queue: QueueState | undefined, markers: readonly Marker[]): boolean {
   if (queue?.entry !== null) return false;
   const newest = queue.events.toSorted((a, b) => a.at.localeCompare(b.at)).at(-1);
-  return newest?.kind === 'removed';
+  if (newest?.kind !== 'removed') return false;
+  const approvedAt = Date.parse(codeVerdictOf(markers)?.createdAt ?? '');
+  return !(Date.parse(newest.at) < approvedAt);
 }
 
 function notReadyOf(pull: PullSnapshot | undefined): boolean {
@@ -303,7 +309,8 @@ function mergeRoute(input: RouteInput): RouteResult {
     );
   }
   if (queuedOf(queue)) return noModel('waiting', L.queued);
-  if (ejectedOf(queue)) return entryOf('route', 'routes/in-merge-after-an-ejection.md', L.ejected);
+  if (ejectedOf(queue, input.markers))
+    return entryOf('route', 'routes/in-merge-after-an-ejection.md', L.ejected);
   if (notReadyOf(snapshot.pull)) {
     return entryOf(
       'responsibility',

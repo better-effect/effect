@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt } from '@better-effect/zf-model';
-import type { GeneratorRun } from '@better-effect/zf-model';
+import { attempt, outputPathsOf } from '@better-effect/zf-model';
+import type { GeneratorOutput, GeneratorRun } from '@better-effect/zf-model';
 import type { Held } from './finish-common.ts';
 import type { ActInput } from './finish-stage.ts';
 
@@ -18,8 +18,8 @@ const NEXT_RUN =
 const IN_RUN =
   'The director merges main in this run when the conflict is gone. The first `change` after that merge writes the file again, also one with no edited file.';
 
-function noteOf(run: GeneratorRun, inRun: boolean): string {
-  return `The director did not run \`${run.command.join(' ')}\`: ${run.writes} holds the text of main, and your branch has not merged that change of main yet. A run now writes the text of your branch and brings the conflict back. ${inRun ? IN_RUN : NEXT_RUN}`;
+function noteOf(run: GeneratorRun, file: string, inRun: boolean): string {
+  return `The director did not run \`${run.command.join(' ')}\`: ${file} holds the text of main, and your branch has not merged that change of main yet. A run now writes the text of your branch and brings the conflict back. ${inRun ? IN_RUN : NEXT_RUN}`;
 }
 
 function changedOnMain(a: ActInput, path: string): Op<ReadonlySet<string>> {
@@ -44,6 +44,20 @@ function holdsMainText(a: ActInput, path: string, file: string): Op<boolean> {
   });
 }
 
+function heldOutput(
+  a: ActInput,
+  path: string,
+  changed: ReadonlySet<string>,
+  writes: GeneratorOutput,
+): Op<string | undefined> {
+  return op('held-output')(async (inner) => {
+    for (const output of outputPathsOf(writes)) {
+      if (changed.has(output) && (await inner.use(holdsMainText(a, path, output)))) return output;
+    }
+    return undefined;
+  });
+}
+
 export function runsWithoutMainText(
   a: ActInput,
   held: Held,
@@ -56,17 +70,17 @@ export function runsWithoutMainText(
     const kept: GeneratorRun[] = [];
     const notes: string[] = [];
     for (const run of runs) {
-      const { writes } = run;
-      if (changed.has(writes) && (await inner.use(holdsMainText(a, path, writes)))) {
-        notes.push(noteOf(run, a.d.faults.mergeMainInRun === true));
+      const file = await inner.use(heldOutput(a, path, changed, run.writes));
+      if (file === undefined) {
+        kept.push(run);
+      } else {
+        notes.push(noteOf(run, file, a.d.faults.mergeMainInRun === true));
         a.d.log.event({
           slot: held.slot.slot,
           runId: held.run.runId,
           event: 'generate-held',
-          detail: { command: run.command.join(' '), file: writes },
+          detail: { command: run.command.join(' '), file },
         });
-      } else {
-        kept.push(run);
       }
     }
     return { runs: kept, notes };
