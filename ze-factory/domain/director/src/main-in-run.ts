@@ -3,17 +3,22 @@ import type { Op } from '@better-effect/kernel';
 import { NO_LIMIT, attempt } from '@better-effect/zf-model';
 import type { RunRecord, StateError } from '@better-effect/zf-model';
 import { MAIN_CLEARED_CAUSE, MAIN_CONFLICT_PATH } from '@better-effect/zf-work-order';
-import { MAIN_REF, tryMerge } from '@better-effect/zf-worktrees';
+import { MAIN_REF, RESUMED_FILE, tryMerge } from '@better-effect/zf-worktrees';
 import type { MergeTry } from '@better-effect/zf-worktrees';
 import { heldOf, patchRun } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
 import { gateStateOf } from './finish-gate-input.ts';
 import { GO } from './finish-stage.ts';
+import { mergedOutputs } from './main-in-run-outputs.ts';
+import type { MergedOutputs } from './main-in-run-outputs.ts';
 import { isKnownMark, mergeMarkOf, noteStuck, withMark } from './progress.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
 import { patchSlot } from '@better-effect/zf-state';
 
 type Merged = MergeTry | { readonly kind: 'current' };
+
+const CLEARED_TEXT =
+  'Your change cleared the conflict with main, and the director merged main into your worktree in this run.';
 
 function mergeTried(a: ActInput, path: string): Op<Merged> {
   return op('main-in-run-merge')(async (ctx) => {
@@ -29,7 +34,7 @@ function settledTree(
   a: ActInput,
   held: Held,
   input: { readonly path: string; readonly sha: string; readonly commits: number },
-): Op<readonly string[], StateError> {
+): Op<MergedOutputs, StateError> {
   return op<{ errors: StateError }>('main-in-run-tree')(async (ctx) => {
     const { path, sha, commits } = input;
     a.d.log.event({
@@ -39,13 +44,53 @@ function settledTree(
       detail: { path, sha, commits, inRun: true },
     });
     const prepare = a.d.mergedTree;
-    if (prepare === undefined) return [];
-    const fault = await ctx.use(prepare({ slot: held.slot.slot, path, head: sha }));
-    return fault === undefined ? [] : [`The prepare after the merge of main failed: ${fault}`];
+    const fault =
+      prepare === undefined
+        ? undefined
+        : await ctx.use(prepare({ slot: held.slot.slot, path, head: sha }));
+    if (fault !== undefined) {
+      const line = `The prepare after the merge of main failed: ${fault}`;
+      return { kind: 'broken', head: sha, lines: [line] };
+    }
+    const now = heldOf(a.d, held.slot.slot) ?? held;
+    return ctx.use(mergedOutputs(a, now, { path, head: sha }));
+  });
+}
+
+function resumedMergeHead(a: ActInput, held: Held): string | undefined {
+  const { proposal, mainMerge } = held.run;
+  if (
+    mainMerge === undefined ||
+    proposal?.base !== mainMerge ||
+    proposal.head !== mainMerge ||
+    proposal.verified ||
+    a.result.change?.base !== mainMerge ||
+    !a.order.inputs.some((item) => item.name === RESUMED_FILE)
+  ) {
+    return undefined;
+  }
+  return mainMerge;
+}
+
+function retryResumedOutput(
+  a: ActInput,
+  held: Held,
+  path: string,
+  head: string,
+): Op<Step, StateError> {
+  return op<{ errors: StateError }>('main-in-run-resumed-retry')(async (ctx) => {
+    const made = await ctx.use(mergedOutputs(a, held, { path, head, fresh: true }));
+    if (made.kind === 'ended') return made.step;
+    if (made.kind === 'broken') {
+      return ctx.use(givenBack(a, held, made, 'The director retried the generated output batch.'));
+    }
+    return GO;
   });
 }
 
 function afterChange(a: ActInput, held: Held, path: string): Op<Step, StateError> {
+  const resumeHead = resumedMergeHead(a, held);
+  if (resumeHead !== undefined) return retryResumedOutput(a, held, path, resumeHead);
   return op<{ errors: StateError }>('main-in-run-after-change')(async (ctx) => {
     const receipt = held.run.proposal;
     if (receipt === undefined || held.run.mainMerge !== undefined) return GO;
@@ -61,12 +106,14 @@ function afterChange(a: ActInput, held: Held, path: string): Op<Step, StateError
         proposal: { ...receipt, head: sha, verified: false },
       })),
     );
-    const faults = await ctx.use(settledTree(a, held, { path, sha, commits }));
+    const settled = await ctx.use(settledTree(a, held, { path, sha, commits }));
+    if (settled.kind === 'ended') return settled.step;
+    if (settled.kind === 'broken') return ctx.use(givenBack(a, held, settled, CLEARED_TEXT));
     return {
       kind: 'go',
       extra: [
-        `Your change cleared the conflict with main, and the director merged main into your worktree in this run. The head is now ${sha}. Use it as \`base\` of the next \`change\`, read a file again before you edit it, and do not end the run for the merge.`,
-        ...faults,
+        `${CLEARED_TEXT} The head is now ${settled.head}. Use it as \`base\` of the next \`change\`, read a file again before you edit it, and do not end the run for the merge.`,
+        ...settled.lines,
       ],
     };
   });
@@ -92,6 +139,32 @@ function mergedRun(run: RunRecord, sha: string): RunRecord {
   return { ...(proposal === undefined ? run : rest), mainMerge: sha };
 }
 
+function againText(head: string): string {
+  return `The director committed no generated file. Send \`change\` with \`base\` ${head}: with no edited file the director only runs the generators again. When it answers that you changed no file and names no failure, the files are current.`;
+}
+
+function givenBack(
+  a: ActInput,
+  held: Held,
+  settled: Exclude<MergedOutputs, { readonly kind: 'ended' }>,
+  said: string,
+): Op<Step, StateError> {
+  return op<{ errors: StateError }>('main-in-run-given-back')(async (ctx) => {
+    const { slot } = held.slot;
+    const { kind, head, lines } = settled;
+    await ctx.use(patchRun(a.d, slot, (run) => mergedRun(run, head)));
+    const now = heldOf(a.d, slot) ?? held;
+    const again = kind === 'broken' ? [againText(head)] : [];
+    return ctx.use(
+      followedUp(a, now, [
+        `${said} The head is now ${head}: use it as \`base\` of the next \`change\`. ${GO_ON}`,
+        ...lines,
+        ...again,
+      ]),
+    );
+  });
+}
+
 function barred(a: ActInput, held: Held, mark: string | undefined): boolean {
   if (held.run.gateRounds >= a.d.rounds.gateRounds) return true;
   if (!isKnownMark(held.run, mark)) return false;
@@ -113,14 +186,10 @@ function instead(a: ActInput, held: Held, path: string): Op<Step, StateError> {
     if (tried.kind !== 'merged') return GO;
     const { sha, commits } = tried.merged;
     await ctx.use(patchRun(a.d, held.slot.slot, (run) => withMark(mergedRun(run, sha), mark)));
-    const faults = await ctx.use(settledTree(a, held, { path, sha, commits }));
-    const now = heldOf(a.d, held.slot.slot) ?? held;
-    return ctx.use(
-      followedUp(a, now, [
-        `The director merged main into your worktree in this run. The head is now ${sha}: use it as \`base\` of the next \`change\`. ${GO_ON}`,
-        ...faults,
-      ]),
-    );
+    const settled = await ctx.use(settledTree(a, held, { path, sha, commits }));
+    if (settled.kind === 'ended') return settled.step;
+    const said = 'The director merged main into your worktree in this run.';
+    return ctx.use(givenBack(a, held, settled, said));
   });
 }
 
