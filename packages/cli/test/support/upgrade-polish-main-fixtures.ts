@@ -6,10 +6,6 @@ import { makeProject, readFileText, realPorts } from './project.ts';
 
 const PROGRAMS: readonly string[] = Object.freeze(Object.values(HARNESS_PROGRAM));
 export const PATH_FOLDER = '/fake/bin';
-export const HINT = 'Use claude-code, codex, cursor or gemini, or --polish alone to detect one.';
-export const OFF_AUTO = 'No AI harness found in PATH; the polish loop is off.';
-export const OFF_GEMINI = 'AI harness gemini (gemini) not found in PATH; the polish loop is off.';
-export const NOTICE_CODEX = `better-effect upgrade: polish loop on: codex (codex) runs headless after the deterministic pass and may edit source files`;
 export const BROKEN = 'broken stage';
 const UPGRADE_USAGE =
   'Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>]';

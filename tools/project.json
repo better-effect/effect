@@ -455,6 +455,13 @@
         "args": "--excludeTaskDependencies --output-style=static"
       }
     },
+    "knip": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "knip --no-progress"
+      }
+    },
     "jscpd": {
       "cache": false,
       "executor": "nx:run-commands",

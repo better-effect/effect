@@ -53,7 +53,6 @@ export interface OwnershipVerdict {
 export const repoRoot = path.resolve(import.meta.dirname, '../../../..');
 export const fixturesRoot = 'tools/lint-fixtures';
 export const HOSTS: readonly HostName[] = ['oxlint', 'eslint'];
-export const TYPED_HOSTS: readonly HostName[] = ['eslint'];
 export const FOLDERS: readonly Folder[] = ['violations', 'clean'];
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
