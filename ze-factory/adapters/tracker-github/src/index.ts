@@ -22,3 +22,5 @@ export { httpCallOf, httpExec } from './http-exec.ts';
 export { trackerPort } from './tracker-port.ts';
 export type { TrackerInput } from './tracker-port.ts';
 export type { ClaimRefNote, ClaimRefWrites } from './claim-refs-by-git.ts';
+export { writeLane } from './write-lane.ts';
+export type { WriteLane } from './write-lane.ts';
