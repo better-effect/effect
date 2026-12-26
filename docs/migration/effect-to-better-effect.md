@@ -424,7 +424,7 @@ The built rules of the preset migrate-from-effect.
 | `no-generic-error` | A bare `new Error(...)` in app code has no name to recover by and no typed fields<br>`class {{name}} extends {{base}}` has no literal `name` and no typed fields, so callers cannot match it exhaustively | Declare `class X extends NamedError('X')<{ ... }> {}` in the same file, under a short name that says what went wrong, and `fail(new X(...))`; `new TypeError(...)` / `new AggregateError(...)` stay allowed, and tests are exempt<br>Replace `extends {{base}}` with `extends NamedError('{{name}}')<{ ... }>` and put the class fields in the type argument. Import `NamedError` from `@better-effect/core` | error | recommended, strict, migrate-from-effect |
 | `no-hand-rolled-cache` | `{{entry}}` is returned only while its stored time `{{time}}` is younger than the clock, so this op holds a hand-written time-to-live cache, which only a cache that other processes share (a file store) may keep, with an inline disable that gives the reason (DL-368) | move the load into an op factory and wrap it in `memo` from `@better-effect/cache`: `const loadUser = memo((id: string) => fetchUser(id), { key: (id) => id, ttl: 60_000 })`, where `fetchUser` returns an op | error | recommended, strict, migrate-from-effect |
 | `no-handle-in-op-body` | `memo`, `batch`, `lazy`, `resourceMap` or `wire` is created inside an op, so every run builds a new cache | Create it once in a `wire` factory | warn | recommended, strict, migrate-from-effect |
-| `no-ignored-outcome` | The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost<br>A test drops the result of `run` or `settle` | check `kind` of the result before you use the value<br>wrap the awaited call in `expectOk(...)` | warn | recommended, strict, migrate-from-effect |
+| `no-ignored-outcome` | The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost<br>A test drops the result of `run` or `settle` | check `kind` of the result before you use the value<br>wrap the awaited call in `assertOk(...)` | warn | recommended, strict, migrate-from-effect |
 | `no-instanceof-failure` | `instanceof` on a tagged failure breaks when the failure crossed a process or a second package copy | compare `e.name === 'Name'` | error | recommended, strict, migrate-from-effect |
 | `no-instant-network-retry` | A retry of a network call has no delay, so a failing service is hit again at once | Add `delay: <milliseconds>` to the retry options | warn | recommended, strict, migrate-from-effect |
 | `no-leaked-secret` | `reveal(x)` is used in a log, template string, `JSON.stringify`, span attribute or failure, which would print the secret<br>`reveal(...)` is called in a file that is not listed in `allowRevealIn` | call `reveal` only at the last step, at the boundary that needs the raw value<br>move the `reveal(...)` call into a file listed in `allowRevealIn` | error | recommended, strict, migrate-from-effect |
@@ -528,7 +528,7 @@ Every group of the mapping table has a section below; findings link here.
 
 ## running
 
-Running an op and reading the result. Effect has several runners: one rejects when the program fails, one hands back an exit value, one runs synchronously. Here there is exactly one runner, `run(op, deps, { signal })`. It never rejects. It resolves an outcome that you read by its `kind`: `ok`, `failure` (a typed error, in `error`), `defect` (something thrown that nobody declared) or `aborted`. At the edge of an application, where the caller needs a rejection, check the kind and throw the original error yourself. In a test, use `expectOk` from `@better-effect/test`.
+Running an op and reading the result. Effect has several runners: one rejects when the program fails, one hands back an exit value, one runs synchronously. Here there is exactly one runner, `run(op, deps, { signal })`. It never rejects. It resolves an outcome that you read by its `kind`: `ok`, `failure` (a typed error, in `error`), `defect` (something thrown that nobody declared) or `aborted`. At the edge of an application, where the caller needs a rejection, check the kind and throw the original error yourself. In a test, use `assertOk` from `@better-effect/test`.
 
 Before (Effect style, a sketch in plain text, not compiled):
 
@@ -1141,6 +1141,8 @@ The flat configs apply it to `.ts` files. ESLint needs the typescript-eslint plu
 ### rule-explicit-return-type
 
 Exported functions declare their return type, so op types stay visible. Severity: warn. Fix: Write the return type after the parameter list of this exported function, as in `function f(): T`.
+
+With type information, `check --fix` writes the return type when all of these hold. The file is a TypeScript file. The type is made of primitives, literals, unions, arrays, tuples, type parameters and named types. Each name means the same type inside and outside the function. The function has no inferred type predicate. The type text has at most 80 characters. Write every other return type yourself: give an object type a named interface.
 
 ### rule-explicit-scope-exit
 

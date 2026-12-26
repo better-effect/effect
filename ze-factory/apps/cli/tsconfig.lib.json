@@ -72,6 +72,9 @@
       "path": "../../harnesses/claude/tsconfig.lib.json"
     },
     {
+      "path": "../../adapters/tracing/tsconfig.lib.json"
+    },
+    {
       "path": "../../adapters/git/tsconfig.lib.json"
     },
     {
