@@ -43,7 +43,7 @@ export type StepsAsker = Extract<
 
 export const ALL_STEPS: readonly string[] = Object.freeze(PREPARE_STEPS.map((step) => step.key));
 export const BUILD_STEP = 'build-lint';
-const SYNC_STEP = 'sync-website';
+export const SYNC_STEP = 'sync-website';
 const SYNC_PROJECT = 'website';
 const SYNC_FOLDER = `/${SYNC_PROJECT}/`;
 const MAIN_BASE = 'origin/main';

@@ -72,6 +72,16 @@
     "no-new-func": "error",
     "no-unsafe-finally": "error",
     "no-async-promise-executor": "error",
+    "complexity": ["warn", 15],
+    "max-depth": ["warn", 4],
+    "max-lines-per-function": [
+      "warn",
+      {
+        "max": 600,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
     "typescript/no-namespace": "warn",
     "typescript/consistent-type-imports": [
       "error",

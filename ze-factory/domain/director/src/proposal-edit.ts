@@ -10,6 +10,7 @@ import { dirtyHandoff } from './finish-clean.ts';
 import { GO } from './finish-stage.ts';
 import type { ActInput } from './finish-stage.ts';
 import type { Held, Step } from './finish-common.ts';
+import { earlyGatesStarted } from './finish-early-gates.ts';
 import { headProblem, retry, stop, unsafePath } from './proposal-common.ts';
 import { formatChanged, ownFiles } from './proposal-format.ts';
 import { commitChecked } from './proposal-index.ts';
@@ -193,7 +194,9 @@ function stagedEdit(
     if (upkept.kind === 'refused') return inner.use(retry(a, held, upkept.text));
     if (upkept.kind === 'failed') return stop('director-commit-failed');
     const sources = await inner.use(changedOnBranch(a, path, files));
-    const made = await inner.use(regenerated(a, held, { path, files: sources }));
+    const { message } = change;
+    const beside = earlyGatesStarted(a, held, { path, message });
+    const made = await inner.use(regenerated(a, held, { path, files: sources, beside }));
     if (made.kind === 'stuck') return stuckStep(made.cause);
     if (made.kind !== 'done') return stop('director-commit-failed');
     return inner.use(
