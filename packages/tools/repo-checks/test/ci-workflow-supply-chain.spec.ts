@@ -22,6 +22,8 @@ const PROCESS_FILE = 'ai-sdlc/repository/setup/upstream.md';
 
 const CLONE = /^git clone [^;|]* ai-plans\/upstream\/effect-src$/;
 
+const REFERENCE = /git clone(?: --[\w-]+(?:=\S+)?)* (\S+) ai-plans\/upstream\/effect-src\b/;
+
 const CHECKOUT = /^git -C ai-plans\/upstream\/effect-src checkout ([0-9a-f]{40})$/;
 
 const FETCH_ORDER: readonly string[] = ['clone', 'checkout', 'clean-room'];
@@ -36,8 +38,25 @@ const FULL_SHA = /^[0-9a-f]{40}$/;
 
 const OTHER_SHA = '0'.repeat(40);
 
+const OTHER_URL = 'https://example.invalid/reference.git';
+
+const CHECKOUT_ACTION = 'actions/checkout@';
+
+const checkoutStep = (keys: readonly string[] = []): readonly string[] => [
+  `      - uses: ${CHECKOUT_ACTION}${OTHER_SHA}`,
+  ...keys.map((key) => `        ${key}`),
+];
+
 function pinOf(text: string): string | undefined {
   return PIN.exec(text)?.[1];
+}
+
+function referenceURL(): string {
+  return REFERENCE.exec(readRepoFile(PROCESS_FILE))?.[1] ?? '';
+}
+
+function checkoutsOf(text: string): readonly Step[] {
+  return stepsOf(text).filter((step) => step.uses.startsWith(CHECKOUT_ACTION));
 }
 
 function fetchKind(command: string): string {
@@ -111,6 +130,15 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
     expect(pinOf('git clone https://example.invalid/reference.git')).toBeUndefined();
   });
 
+  it('[CI-709-2] a clone of another repository is no fetch of the clean-room reference', () => {
+    const action = setupAction();
+    expect(fetchTimeline(setupStepsOf(action))).toStrictEqual(['clone', 'checkout']);
+    const others = [OTHER_URL, `${referenceURL()}.invalid`].map((url) =>
+      fetchTimeline(setupStepsOf(action.replaceAll(referenceURL(), url))),
+    );
+    expect(others).toStrictEqual([[], []]);
+  });
+
   it('[CI-06] every action is pinned to a commit and names its version', () => {
     const text = `${workflow()}\n${setupAction()}`;
     expect(usesOf(text).length).toBeGreaterThan(0);
@@ -131,12 +159,22 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
     expect(ownKeys(filters)).toStrictEqual(['branches']);
     expect(valueOf(filters, 'branches')).toBe('[main]');
     expect(valueOf(under(triggers, 'merge_group'), 'types')).toBe('[checks_requested]');
-    const checkouts = stepsOf(text).filter((step) => step.uses.startsWith('actions/checkout@'));
+    const checkouts = checkoutsOf(text);
     const setups = stepsOf(text).filter((step) => step.uses.startsWith('./.github/actions/setup'));
     expect(checkouts.length).toBeGreaterThan(1);
     expect(checkouts).toHaveLength(setups.length);
     expect(
       checkouts.map((step) => valueOf(under(step.lines, 'with'), 'fetch-depth')),
     ).toStrictEqual(checkouts.map(() => '0'));
+  });
+
+  it('[CI-709-1] a checkout that can be skipped or can fail unseen is no checkout', () => {
+    expect(checkoutsOf(sampleJob([checkoutStep()]))).toHaveLength(1);
+    const idle = [
+      sampleJob([checkoutStep(['if: false'])]),
+      sampleJob([checkoutStep(['continue-on-error: true'])]),
+      sampleJob([checkoutStep()], ['if: false']),
+    ];
+    expect(idle.map((text) => checkoutsOf(text).length)).toStrictEqual([0, 0, 0]);
   });
 });
