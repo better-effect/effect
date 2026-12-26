@@ -76,23 +76,20 @@ function internalConstants(
 }
 
 function isWritten(node: ESTree.Node): boolean {
-  switch (node.type) {
-    case 'Literal':
-      return true;
-    case 'UnaryExpression':
-      return SIGNS.has(node.operator) && node.argument.type === 'Literal';
-    case 'TemplateLiteral':
-      return node.expressions.length === 0;
-    case 'ArrayExpression':
-      return node.elements.every((element) => element !== null && isWritten(element));
-    case 'ObjectExpression':
-      return node.properties.every(
-        (property) =>
-          property.type === 'Property' && !property.computed && isWritten(property.value),
-      );
-    default:
-      return false;
+  if (node.type === 'Literal') return true;
+  if (node.type === 'UnaryExpression') {
+    return SIGNS.has(node.operator) && node.argument.type === 'Literal';
   }
+  if (node.type === 'TemplateLiteral') return node.expressions.length === 0;
+  if (node.type === 'ArrayExpression') {
+    return node.elements.every((element) => element !== null && isWritten(element));
+  }
+  return (
+    node.type === 'ObjectExpression' &&
+    node.properties.every(
+      (property) => property.type === 'Property' && !property.computed && isWritten(property.value),
+    )
+  );
 }
 
 function expectedSubject(node: ESTree.Node): string | undefined {
