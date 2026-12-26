@@ -316,4 +316,25 @@ describe('generated files of a change: unit tests generated from this BDD descri
     expect(removed).toStrictEqual([`${WORKTREE}/${NEW_PAGE}`]);
     expect(commitsOf(bench)).toBe(1);
   });
+
+  it('[PGN-17] a generator with two outputs runs one time when only one of them exists, both are staged and committed, and a third file that it wrote is not (valid, invalid)', async () => {
+    const guide = 'docs/guide.md';
+    const summary = 'docs/guide.txt';
+    const bench = await finished({
+      status: [SOURCE],
+      writes: [` M ${guide}`, `?? ${summary}`, ' M docs/other.md'],
+      generators: [
+        { when: '^packages/kernel/src/', writes: [guide, summary], command: WRITE.split(' ') },
+      ],
+      exists: [guide],
+      index: [
+        { path: 'packages/kernel/src/scope.ts', regular: true },
+        { path: guide, regular: true },
+        { path: summary, regular: true },
+      ],
+    });
+    expect(commandsOf(bench).filter((words) => words === WRITE)).toHaveLength(1);
+    expect(stagedOf(bench)).toStrictEqual([['packages/kernel/src/scope.ts'], [guide, summary]]);
+    expect(commitsOf(bench)).toBe(1);
+  });
 });
