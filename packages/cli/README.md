@@ -23,13 +23,11 @@ The check command verifies a migrated tree.
 
 ## upgrade: bundle size of a Worker
 
-Cloudflare receives the bundle of wrangler, not the bundle of rslib. The bench of `upgrade` therefore measures both when a tree, before or after the migration, has a `wrangler.json`, `wrangler.jsonc` or `wrangler.toml` in its folder. In that tree it runs these commands:
+Cloudflare receives the bundle of wrangler, not the bundle of rslib. The bench of `upgrade` therefore measures both when a tree, before or after the migration, has a `wrangler.json`, `wrangler.jsonc` or `wrangler.toml` in its folder. In that tree it starts wrangler through `pnpm exec` and does these steps:
 
-```text
-pnpm exec wrangler --version
-pnpm exec wrangler deploy --dry-run --outdir <temporary folder>/raw
-pnpm exec wrangler deploy --dry-run --outdir <temporary folder>/min --minify
-```
+1. It asks the wrangler of your project for its version.
+2. It runs the `deploy` command of wrangler as a dry run into a temporary folder.
+3. It does the same dry run again with minified output.
 
 Nothing is deployed, and the temporary folder is removed. The CLI does not depend on wrangler: the command is the wrangler of your project.
 
