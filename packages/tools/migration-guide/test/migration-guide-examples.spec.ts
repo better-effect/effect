@@ -1,17 +1,17 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { scenario as clockScenario } from '../../../docs/migration/examples/clock/after.ts';
-import { scenario as cacheMemoScenario } from '../../../docs/migration/examples/cache-memo/after.ts';
-import { scenario as causeSettleScenario } from '../../../docs/migration/examples/cause-settle/after.ts';
-import { scenario as forkScopeScenario } from '../../../docs/migration/examples/fork-scope/after.ts';
-import { scenario as loggingScenario } from '../../../docs/migration/examples/logging/after.ts';
-import { scenario as promiseInteropScenario } from '../../../docs/migration/examples/promise-interop/after.ts';
-import { scenario as raceAnyScenario } from '../../../docs/migration/examples/race-any/after.ts';
-import { scenario as retryScenario } from '../../../docs/migration/examples/retry/after.ts';
-import { scenario as runnersScenario } from '../../../docs/migration/examples/runners/after.ts';
-import { scenario as servicesWireScenario } from '../../../docs/migration/examples/services-wire/after.ts';
-import { scenario as timeoutScenario } from '../../../docs/migration/examples/timeout/after.ts';
+import { scenario as clockScenario } from '../../../../docs/migration/examples/clock/after.ts';
+import { scenario as cacheMemoScenario } from '../../../../docs/migration/examples/cache-memo/after.ts';
+import { scenario as causeSettleScenario } from '../../../../docs/migration/examples/cause-settle/after.ts';
+import { scenario as forkScopeScenario } from '../../../../docs/migration/examples/fork-scope/after.ts';
+import { scenario as loggingScenario } from '../../../../docs/migration/examples/logging/after.ts';
+import { scenario as promiseInteropScenario } from '../../../../docs/migration/examples/promise-interop/after.ts';
+import { scenario as raceAnyScenario } from '../../../../docs/migration/examples/race-any/after.ts';
+import { scenario as retryScenario } from '../../../../docs/migration/examples/retry/after.ts';
+import { scenario as runnersScenario } from '../../../../docs/migration/examples/runners/after.ts';
+import { scenario as servicesWireScenario } from '../../../../docs/migration/examples/services-wire/after.ts';
+import { scenario as timeoutScenario } from '../../../../docs/migration/examples/timeout/after.ts';
 import { guidePath, readOrEmpty, root } from './support/migration-guide.ts';
 
 const examplesDir = path.join(root, 'docs/migration/examples');

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
 
-const ROOT = path.resolve(import.meta.dirname, '../../..');
+const ROOT = path.resolve(import.meta.dirname, '../../../..');
 const PAGE = 'docs/migration/exports/platform/browser/Geolocation.md';
 const SECTION = '\n## Use these instead\n';
 const FENCE = /^```ts\n([\s\S]*?)^```$/m;
