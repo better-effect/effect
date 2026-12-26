@@ -230,6 +230,20 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - A rate limit of the board read holds the free slots until the named reset, and at most for the breaker gap.
 - A start that meets a rate limit in the checks `gh login` or `gh may write` waits for the reset, says so in one line and tries again (`ze-factory/apps/cli/src/check-rate-limit.ts`). It waits at most `startChecks.rateLimitMinutes` (1440). With 0 the start fails at once. A restart with a saved login (`start.savedLogin`) does not wait: it makes one call of at most 10 seconds, prints `WARN` and goes on with that login. After a rate limit in the check `gh login` it does not make the call of `gh may write`. When the wait would pass the longest time and `start.savedLogin` is true, the start ends with the code 77, else with 1.
 
+## Tracker budget: a claim that GitHub does not take
+
+- A claim and its first comments are creates of content. While the write lane is on hold, or while the hour has no place for them, no claim can go. Before, each free slot still walked the pick list, read each line and was refused at its claim ref. In six hours of 25 December this happened 2,364 times and cost about 1,340 reads an hour.
+- `ghBudget.claimCreates` (0 when absent, 3 in the repo file) is the count of places that must be free before a claim starts. While the lane has no room for them, the budget of the tracker holds `writesShutMs`, the runner claims nothing new and reads no board for a claim (`claimsWait` in `ze-factory/domain/director/src/gh-note.ts`). A claim of an earlier start is still resumed. 0 turns the check off. The event `gh-calls` holds `writesShutMs` while the lane is shut.
+- `claimWalk.stopOnLimit` (false when absent, true in the repo file) ends the walk of all free slots when a rate limit refuses a claim ref or a claim marker (`refusedWalk` in `ze-factory/domain/claims/src/candidate-walk.ts`). The free slots wait for the time that the refusal names, and at most for the breaker gap. A refusal of another kind still skips its line only.
+- `faults.waitForLimit` (false when absent, true in the repo file) keeps a run whose gate GitHub refused with a 403, a 429 or a rate limit text. The step goes back to the queue until the reset when the budget is low, else for `faults.requeueSeconds`, and at most one hour. The claim and its beats stay. After 12 such waits the run ends as `stopped`, never as `failed` (`ze-factory/domain/director/src/finish-infra.ts`).
+
+## Tracker budget: the newest question number
+
+- Each work order needs the highest question number. With `github.questionScan` at `updated` (the value of a missing key) the runner reads all comments of the repository that changed since the last scan. A beat edits a comment, so this list is long and its path is new each time. No answer is a 304, and a restart reads three days again, about 150 pages.
+- With `created` (the repo file) the runner reads the comments from the newest to the oldest and stops at the first page that is older than the last scan (`ze-factory/adapters/tracker-github/src/question-scan.ts`). The path never changes, so an answer can be a 304. The last number and the time of the scan are in `question-scan.json` in the home of the director, so a restart reads one page. The file holds no text.
+- The scan by creation time does not see a question number that a person writes into an old comment by an edit. The queue issue and the titles of the decisions are still read each time.
+- The views of the tracker share one memory of this scan with `created`.
+
 ## Tracker budget: one call for many slots
 
 - The item reads that come inside `ghBudget.batchMs` (500 ms) go out as one GraphQL query with one alias per item (`batchedItems` in `ze-factory/adapters/tracker-github/src/held-batch.ts`). The query starts after the last of these reads asked. So an ownership gate still gets an answer from after its question. When a shared query fails, each reader asks alone. A rate limit fails each reader with the same wait.
@@ -238,6 +252,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - The comment edits that come inside two times `ghBudget.batchMs` go out as one mutation with one alias per comment (`batchedEdits` in `ze-factory/adapters/tracker-github/src/edit-batch.ts`). It is one write in the lane. An edit that the answer does not confirm goes to REST alone. An edit whose caller stopped before the send is left out.
 - The timer beats fall on marks of a common grid of `ghBudget.beatGridMs` (30 seconds), so the beats of many slots meet in one mutation. A beat is never later than 4 minutes, and at most one grid step earlier. 0 turns the grid off.
 - The pick board of the runner sends its calls through the tracker (`boardAccess` in `ze-factory/adapters/tracker-github/src/board-source.ts`). So they count in `gh-calls`, use ETags, and wait on the same pause. The comments and the blockers of the pick lines come from the batched item query.
+- With `github.itemReads` at `graphql` (`rest` when absent, `graphql` in the repo file) the shared views of a tick read an issue, its comments and its blockers through this batched query first. The conversation of a pull goes the same way. When the query fails or the item has too many comments or blockers, the read goes to REST. The plain view, which guards the writes, does not change (`partRead` in `ze-factory/domain/director/src/tracker-share-read.ts`).
 - `batchMs: 0` sends each item read and each edit alone, and the board calls gh by itself as before.
 
 ## Tracker budget: a login for each runner
