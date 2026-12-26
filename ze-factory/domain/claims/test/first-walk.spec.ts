@@ -14,6 +14,7 @@ import {
 } from '../src/testkit/candidate-rig.ts';
 import type { CandidateRig } from '../src/testkit/candidate-rig.ts';
 import { EXPIRED_LEASE, OTHER_RUN } from '../src/testkit/claim-rig.ts';
+import { opMeter } from '@better-effect/zf-model';
 import { sampleRun, sampleSlot, sampleState } from '@better-effect/zf-testkit';
 import { recoverWorld, slotName, slotWith } from './support/recover-world.ts';
 
@@ -150,5 +151,44 @@ describe('first claim walk of a resume: unit tests generated from this BDD descr
     expect(done.kind === 'ok' ? done.value.claimed : undefined).toStrictEqual([]);
     expect(moved.tracker.refs()).toStrictEqual([]);
     expect(moved.tracker.calls.some((call) => call.method === 'issue')).toBe(true);
+  });
+
+  it('[CLF-27] a walk with a meter has a time for each step and tells the end of each one, and the claim is the same (valid)', async () => {
+    const r = candidateRig({ numbers: [7], issues: [redIssue(7)] });
+    const meter = opMeter(() => r.clock.now());
+    const told: string[] = [];
+    const done = await run(
+      claimForFreeSlots(r.ports, {
+        now: r.clock.now(),
+        exclude: [],
+        meter,
+        onStep: (step) => told.push(step),
+      }),
+    );
+    expect(done.kind === 'ok' ? done.value.claimed.map((each) => each.issue) : []).toStrictEqual([
+      7,
+    ]);
+    const steps = [
+      'claim:notes',
+      'claim:slots',
+      'claim:board',
+      'claim:stages',
+      'claim:serve',
+      'claim:rebuild',
+    ];
+    expect(told).toStrictEqual(steps);
+    expect(meter.spans().map(([name]) => name)).toStrictEqual(steps);
+  });
+
+  it('[CLF-28] a board that fails ends the timed walk after its step (exceptional)', async () => {
+    const r = candidateRig({ numbers: [7] });
+    const source: BoardSource = {
+      board: () => async () => Promise.resolve(err(new PickError({ message: 'no board' }))),
+    };
+    const meter = opMeter(() => r.clock.now());
+    await run(
+      claimForFreeSlots({ ...r.ports, source }, { now: r.clock.now(), exclude: [], meter }),
+    );
+    expect(meter.spans().at(-1)?.[0]).toBe('claim:board');
   });
 });

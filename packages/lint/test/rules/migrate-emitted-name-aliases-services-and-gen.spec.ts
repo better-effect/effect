@@ -101,8 +101,8 @@ const importsInvalid: InvalidCase[] = [
       'const memo = 3;',
       'const wire = 4;',
       'const fakeClock = 5;',
-      'const expectOk = 6;',
-      'export const out = [mapOp(a), allOp(b), retryOp(c), memoOp(d), wireOp(e), fakeClockOp(f), expectOkOp(g), NamedErrorOp(h)];',
+      'const assertOk = 6;',
+      'export const out = [mapOp(a), allOp(b), retryOp(c), memoOp(d), wireOp(e), fakeClockOp(f), assertOkOp(g), NamedErrorOp(h)];',
     ),
     errors: [
       report('autoAddImport', {
@@ -130,7 +130,7 @@ const importsInvalid: InvalidCase[] = [
         source: '@better-effect/test',
       }),
       report('autoAddImport', {
-        name: 'expectOk as expectOkOp',
+        name: 'assertOk as assertOkOp',
         source: '@better-effect/test',
       }),
       report('autoAddImport', {
@@ -143,14 +143,14 @@ const importsInvalid: InvalidCase[] = [
       "import { retry as retryOp } from '@better-effect/schedule';",
       "import { memo as memoOp } from '@better-effect/cache';",
       "import { wire as wireOp } from '@better-effect/wire';",
-      "import { expectOk as expectOkOp, fakeClock as fakeClockOp } from '@better-effect/test';",
+      "import { assertOk as assertOkOp, fakeClock as fakeClockOp } from '@better-effect/test';",
       'const map = 1;',
       'const retry = 2;',
       'const memo = 3;',
       'const wire = 4;',
       'const fakeClock = 5;',
-      'const expectOk = 6;',
-      'export const out = [mapOp(a), allOp(b), retryOp(c), memoOp(d), wireOp(e), fakeClockOp(f), expectOkOp(g), NamedErrorOp(h)];',
+      'const assertOk = 6;',
+      'export const out = [mapOp(a), allOp(b), retryOp(c), memoOp(d), wireOp(e), fakeClockOp(f), assertOkOp(g), NamedErrorOp(h)];',
     ),
     filename: FILENAME,
   },
