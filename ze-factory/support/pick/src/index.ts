@@ -33,17 +33,15 @@ export {
 export type { GhOptions } from './airlocks/gh.ts';
 export { accessOf } from './gh-access.ts';
 export type { GhAccess, GhParts, GhSend, HeldRows } from './gh-access.ts';
+export { actingLogin, botsOf, NO_TRUSTED_LOGINS } from './acting-login.ts';
+export type { AuthorTrust } from './acting-login.ts';
 export {
-  actingLogin,
-  botsOf,
   isTrustedAuthor,
-  NO_TRUSTED_LOGINS,
   TRUSTED_ASSOCIATIONS,
   trustOfConfig,
   withOwnLogin,
 } from './author-trust.ts';
 export { trustFromFile } from './trust-file.ts';
-export type { AuthorTrust } from './author-trust.ts';
 export { COLOR_VARIABLES, GhRateLimitError, PickError } from './gh-support.ts';
 export type { GhFailure } from './gh-support.ts';
 export { CACHE_FOLDER_NAME, cacheFile, cacheFolder, fileStore } from './file-store.ts';
@@ -137,6 +135,7 @@ export type {
   Issue,
   Pick,
   PickTrace,
+  Progress,
   PullRequest,
   Sources,
   Worker,

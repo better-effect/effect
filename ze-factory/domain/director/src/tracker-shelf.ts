@@ -93,6 +93,7 @@ export const PASS_KEYS: readonly string[] = Object.freeze([
   'search',
   'issuesCreatedBy',
   'claimRefs',
+  'refSha',
   'openPullOf',
   'endedPullOf',
   'unresolvedThreads',
@@ -117,6 +118,7 @@ export const PACING_KEYS: readonly string[] = Object.freeze([
   'pausedUntil',
   'pauseUntil',
   'ciRuns',
+  'ciTexts',
   'changes',
 ]);
 

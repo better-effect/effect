@@ -1,5 +1,6 @@
 import { afterAll, afterEach, describe, expect, it } from '@rstest/core';
 import { generateModules } from '../src/generate.ts';
+import { CLI_VERSION } from '../src/upgrade/run.ts';
 import {
   cleanupProjects,
   FIXTURE_TSCONFIG,
@@ -36,12 +37,14 @@ afterAll(cleanupProjects);
 
 describe('templates-main', () => {
   it(
-    '[PM-01] [regression] an import of airlocks/main.ts with no file writes it; an existing file is left alone',
+    '[PM-01] an import of airlocks/main.ts with no file writes it; an existing file is left alone',
     async () => {
       const dir = await makeProject({ 'src/a.ts': IMPORT });
       const result = await generateModules(await projectInfo(dir), ['src/a.ts'], realPorts);
       expect(result).toEqual([{ module: MAIN_ID, path: MAIN_ID, status: 'written' }]);
-      expect(await readFileText(dir, MAIN_ID)).toBe(mainTemplate().text(PACKAGES_STYLE));
+      expect(await readFileText(dir, MAIN_ID)).toBe(
+        `// better-effect template ${CLI_VERSION}\n${mainTemplate().text(PACKAGES_STYLE)}`,
+      );
       const mine = await makeProject({ 'src/a.ts': IMPORT, [MAIN_ID]: '// mine\n' });
       const again = await generateModules(await projectInfo(mine), ['src/a.ts'], realPorts);
       expect(again).toEqual([{ module: MAIN_ID, path: MAIN_ID, status: 'present' }]);
@@ -181,7 +184,7 @@ describe('templates-main', () => {
   );
 
   it(
-    '[PM-12] an exitTimeout outside the timer range rejects with a RangeError before any listener',
+    '[PM-12] [regression] an exitTimeout outside the timer range rejects with a RangeError before any listener',
     async () => {
       const { badTimeouts } = await probe();
       expect(badTimeouts).toHaveLength(4);
@@ -242,7 +245,7 @@ describe('templates-main', () => {
   );
 
   it(
-    '[PM-17] an exit code that is not an integer from 0 to 255 rejects before the op starts; 0 and 255 are accepted',
+    '[PM-17] [regression] an exit code that is not an integer from 0 to 255 rejects before the op starts; 0 and 255 are accepted',
     async () => {
       const result = await probe();
       expect(result.badCodes).toHaveLength(2);

@@ -1,20 +1,23 @@
 import { DEFAULT_CLOCK, op } from '@better-effect/kernel';
 import type { AuthorTrust } from '@better-effect/tools-pick';
 import { DEFAULT_GH_BUDGET, TrackerError } from '@better-effect/zf-model';
-import type { ActsFor, Command, GhBudgetConfig } from '@better-effect/zf-model';
+import type { ActsFor, Command, GhBudgetConfig, QuestionScan } from '@better-effect/zf-model';
 import type {
   CallPriority,
   ChangeFeedPort,
   CiRunReads,
   CiRunsPort,
+  CiTextsPort,
   Exec,
   GhRead,
   PauseEnds,
+  TrackerBudget,
   TrackerMethods,
   TrackerPort,
 } from '@better-effect/zf-ports';
 import { githubChanges } from './github-changes.ts';
 import { githubCiRuns } from './github-ci-runs.ts';
+import { githubCiTexts } from './github-ci-texts.ts';
 import { githubClaimRefs } from './github-claim-refs.ts';
 import type { ClaimRefsContext, RemoteRefs } from './github-claim-refs.ts';
 import { claimRefWriter } from './claim-refs-by-git.ts';
@@ -22,9 +25,10 @@ import type { ClaimRefWrites } from './claim-refs-by-git.ts';
 import { githubIssues } from './github-issues.ts';
 import { githubMergeQueue } from './github-merge-queue.ts';
 import { githubPullRequests } from './github-pull-requests.ts';
-import type { GhRun } from './gh-tools.ts';
+import type { GhContext, GhRun } from './gh-tools.ts';
 import { ghPace } from './gh-pace.ts';
 import { writeLane } from './write-lane.ts';
+import type { WriteLane } from './write-lane.ts';
 import { newPause } from './rate-pause.ts';
 import { roomOf, runnerOf } from './tracker-run.ts';
 import type { RunnerInput } from './tracker-run.ts';
@@ -45,6 +49,9 @@ export interface TrackerInput {
   readonly command: Command;
   readonly remoteRefs: RemoteRefs;
   readonly claimRefs?: ClaimRefWrites;
+  readonly restAssign?: boolean;
+  readonly questionScan?: QuestionScan;
+  readonly questionFile?: string;
   readonly bodyFolder: string;
   readonly exec: Exec;
   readonly trustedLogins: readonly string[];
@@ -55,7 +62,13 @@ export interface TrackerInput {
     Partial<
       Pick<
         GhBudgetConfig,
-        'etagSaveMs' | 'writeGapMs' | 'createsPerHour' | 'claimPercent' | 'firstPercent' | 'batchMs'
+        | 'etagSaveMs'
+        | 'writeGapMs'
+        | 'createsPerHour'
+        | 'claimPercent'
+        | 'firstPercent'
+        | 'claimCreates'
+        | 'batchMs'
       >
     >;
   readonly etagFile?: string;
@@ -75,6 +88,11 @@ function ciRunsOf(input: TrackerInput, run: GhRun): CiRunsPort {
       trust: trustOf(input),
     });
   return { ...readsAt('may'), must: readsAt('must') };
+}
+
+function ciTextsOf(input: TrackerInput, run: GhRun): CiTextsPort {
+  const low: GhRun = (args, options) => run(args, { ...options, priority: 'may' });
+  return githubCiTexts({ run: low, repository: input.repository, trust: trustOf(input) });
 }
 
 function changesOf(input: TrackerInput, run: GhRun): ChangeFeedPort {
@@ -123,6 +141,12 @@ function userSplit(input: TrackerInput, run: GhRun, base: RunnerInput): GhRun {
   return splitRun(run, runnerOf({ ...base, exec: input.app.userExec, pause: newPause() }));
 }
 
+function questionScanOf(input: TrackerInput): Pick<GhContext, 'questionScan'> {
+  if (input.questionScan !== 'created') return {};
+  const { questionFile: file } = input;
+  return { questionScan: file === undefined ? {} : { file } };
+}
+
 type RefTools = Pick<ClaimRefsContext, 'writer' | 'room'>;
 
 function methodsOf(
@@ -132,7 +156,8 @@ function methodsOf(
   refs: RefTools,
 ): TrackerMethods {
   const { app, repository } = input;
-  const base = { run, repository, trust: trustOf(input) };
+  const restAssign = input.restAssign === true;
+  const base = { run, repository, trust: trustOf(input), restAssign, ...questionScanOf(input) };
   const context = app === undefined ? base : { ...base, actor: app.actor };
   const issues = githubIssues(context);
   return {
@@ -173,6 +198,7 @@ export function trackerPort(input: TrackerInput): TrackerPort {
       ...methodsOf(input, plain, edit, { writer, room: roomOf({ ...common, pause }) }),
       heldItems,
       ciRuns,
+      ciTexts: ciTextsOf(input, plain),
       changes,
       ...pausing,
     };
@@ -198,14 +224,19 @@ export function trackerPort(input: TrackerInput): TrackerPort {
   const refs: RefTools = { writer, room: roomOf({ ...common, pace, pause, lane }) };
   const held = heldReader(run, input.repository, trustOf(input));
   const edit = editOf(input, run, held);
-  const viewOf = (priority: CallPriority): TrackerMethods =>
-    methodsOf(input, (args, options) => run(args, { ...options, priority }), edit, refs);
+  const methods = methodsOf(input, run, edit, refs);
+  const { newestQuestion } = methods;
+  const viewOf = (priority: CallPriority): TrackerMethods => ({
+    ...methodsOf(input, (args, options) => run(args, { ...options, priority }), edit, refs),
+    ...(input.questionScan === 'created' ? { newestQuestion } : {}),
+  });
   return {
-    ...methodsOf(input, run, edit, refs),
+    ...methods,
     may: viewOf('may'),
     first: viewOf('first'),
-    budget: () => pace.budget(now()),
+    budget: () => withShut(pace.budget(now()), lane, now(), budget.claimCreates),
     ciRuns: ciRunsOf(input, run),
+    ciTexts: ciTextsOf(input, run),
     changes: changesOf(input, run),
     laneReport: () => lane.report(now()),
     ...(batchMsOf(input) > 0 ? { ghRead: ghReadOf(run) } : {}),
@@ -213,6 +244,16 @@ export function trackerPort(input: TrackerInput): TrackerPort {
     ...pausing,
     ...(store === undefined ? {} : { flush: () => void store.flush() }),
   };
+}
+
+function withShut(
+  found: TrackerBudget | undefined,
+  lane: WriteLane,
+  at: number,
+  creates: number = DEFAULT_GH_BUDGET.claimCreates,
+): TrackerBudget | undefined {
+  const writesShutMs = creates > 0 ? lane.shut(creates, at) : 0;
+  return found === undefined || writesShutMs === 0 ? found : { ...found, writesShutMs };
 }
 
 function ghReadOf(run: GhRun): GhRead {
