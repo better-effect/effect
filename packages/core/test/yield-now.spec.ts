@@ -147,7 +147,12 @@ describe('core/yield-now', () => {
 
       it('[DL-19] a rejection of the platform yield passes through unchanged', async () => {
         const reason = Symbol('R');
-        installScheduler({ yield: async () => Promise.resolve().then(() => throwNow(reason)) });
+        installScheduler({
+          yield: async () => {
+            await Promise.resolve();
+            return throwNow(reason);
+          },
+        });
         await expect(yieldNow()).rejects.toBe(reason);
       });
 

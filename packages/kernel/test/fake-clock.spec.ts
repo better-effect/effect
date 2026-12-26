@@ -6,13 +6,9 @@ import { early, flush } from './support/ops.ts';
 
 const MINUTE = 60_000;
 
-// eslint-disable-next-line @typescript-eslint/promise-function-async -- return the tracked sleep chain without an extra microtask
-function record(clock: FakeClock, ms: number, log: string[], name: string): Promise<void> {
-  return early(
-    clock.sleep(ms).then(() => {
-      log.push(name);
-    }),
-  );
+async function record(clock: FakeClock, ms: number, log: string[], name: string): Promise<void> {
+  await clock.sleep(ms);
+  log.push(name);
 }
 
 function readNow(clock: Clock): number {

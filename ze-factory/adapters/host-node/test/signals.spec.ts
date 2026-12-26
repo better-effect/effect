@@ -32,9 +32,11 @@ describe('signals: unit tests generated from this BDD description: Given the lis
     const target = new EventEmitter();
     const port = listenSignals(target);
     let arrived = false;
-    const waiting = port.arrival().then(() => {
+    const watchArrival = async (): Promise<void> => {
+      await port.arrival();
       arrived = true;
-    });
+    };
+    const waiting = watchArrival();
     await Promise.resolve();
     expect(arrived).toBe(false);
     target.emit('SIGTERM');
@@ -130,9 +132,11 @@ describe('signals: unit tests generated from this BDD description: Given the lis
       },
     });
     let arrived = false;
-    const waiting = port.arrival().then(() => {
+    const watchArrival = async (): Promise<void> => {
+      await port.arrival();
       arrived = true;
-    });
+    };
+    const waiting = watchArrival();
     for (let count = 0; count < 5; count += 1) target.emit('SIGHUP');
     await Promise.resolve();
     expect(arrived).toBe(false);
@@ -184,16 +188,16 @@ describe('signals: unit tests generated from this BDD description: Given the lis
     const target = new EventEmitter();
     const port = listenSupervisorSignals(target, () => undefined);
     let arrived = 0;
-    const first = port.arrival().then(() => {
+    const countArrival = async (): Promise<void> => {
+      await port.arrival();
       arrived += 1;
-    });
+    };
+    const first = countArrival();
     await Promise.resolve();
     expect(arrived).toBe(0);
     target.emit('SIGINT');
     await first;
-    const second = port.arrival().then(() => {
-      arrived += 1;
-    });
+    const second = countArrival();
     port.close();
     await second;
     expect(arrived).toBe(2);

@@ -13,9 +13,11 @@ export function start<A, E>(target: Op<A, E>, ctx?: RunContext): ScopedCall<A, E
     task = handle.spawn(target);
     return await task.done;
   };
-  const done = run(scope(body, { onExit: 'join' }), {}, ctx).then((outcome) =>
-    outcome.kind === 'ok' ? outcome.value : outcome,
-  );
+  const settled = async (): Promise<Result<A, E>> => {
+    const outcome = await run(scope(body, { onExit: 'join' }), {}, ctx);
+    return outcome.kind === 'ok' ? outcome.value : outcome;
+  };
+  const done = settled();
   return {
     done,
     abort: (reason) => {

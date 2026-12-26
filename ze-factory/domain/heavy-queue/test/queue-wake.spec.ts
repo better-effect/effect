@@ -17,9 +17,11 @@ describe('wake of the heavy queue: unit tests generated from this BDD descriptio
   it('[HQW-02] with no wake the nap takes the poll time (valid)', async () => {
     const clock = fakeClock();
     let ended = false;
-    const nap = run(turnWake(clock).nap(500)).then(() => {
+    const observeNap = async (): Promise<void> => {
+      await run(turnWake(clock).nap(500));
       ended = true;
-    });
+    };
+    const nap = observeNap();
     await clock.advance(499);
     expect(ended).toBe(false);
     await clock.advance(1);

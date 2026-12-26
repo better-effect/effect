@@ -235,11 +235,11 @@ describe('test/fake-clock', () => {
     const reason = new Error('stop');
     const seen: number[] = [];
     const sleeper = early(clock.sleep(60_000, { signal: controller.signal }));
-    const observer = early(
-      clock.sleep(90_000).then(() => {
-        seen.push(clock.now());
-      }),
-    );
+    const sleepThenRecord = async (): Promise<void> => {
+      await clock.sleep(90_000);
+      seen.push(clock.now());
+    };
+    const observer = early(sleepThenRecord());
     expect(clock.pending).toContain(60_000);
     controller.abort(reason);
     await expect(sleeper).rejects.toBe(reason);
@@ -255,11 +255,11 @@ describe('test/fake-clock', () => {
     expect(await run(timeout(quick, 60_000), {}, { clock })).toEqual({ kind: 'ok', value: 5 });
     expect(clock.pending).toEqual([]);
     const stops: number[] = [];
-    const watcher = early(
-      clock.sleep(100_000).then(() => {
-        stops.push(clock.now());
-      }),
-    );
+    const sleepThenRecord = async (): Promise<void> => {
+      await clock.sleep(100_000);
+      stops.push(clock.now());
+    };
+    const watcher = early(sleepThenRecord());
     await clock.advance(120_000);
     await watcher;
     expect(stops).toEqual([100_000]);

@@ -40,7 +40,10 @@ describe('core/scope', () => {
     const target = scope(
       async (s) => {
         s.spawn(watcher('tidy', []));
-        s.spawn(async () => gate.promise.then(() => ok(1)));
+        s.spawn(async () => {
+          await gate.promise;
+          return ok(1);
+        });
         return Promise.resolve(1);
       },
       { abandonAfter: 100 },
@@ -206,8 +209,6 @@ describe('core/scope', () => {
     expect(abandoned.name).toBe('AbandonedWork');
     expect(abandoned.names).toStrictEqual(['a', 'b']);
     expect(abandoned.ms).toBe(250);
-    expect(abandoned.message).toContain('a');
-    expect(abandoned.message).toContain('b');
-    expect(abandoned.message).toContain('250');
+    expect(abandoned.message).toBe('abandoned after 250 ms: a, b');
   });
 });
