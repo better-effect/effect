@@ -4,7 +4,7 @@ import { airlock, airlockSync, err, ok, run } from '@better-effect/core';
 import type { Result, SyncResult } from '@better-effect/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
-import { oxfmtBin } from '../pr-size.ts';
+import { oxfmtBin } from '@better-effect/tools-pr-size/pr-size';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { SweepError, sweepFailureOf } from '../sweep-error.ts';
 
