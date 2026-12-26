@@ -88,7 +88,7 @@ function statusOf(raw: unknown): TestStatus {
   return 'skipped';
 }
 
-function parseJson(text: string): unknown {
+function parseJSON(text: string): unknown {
   const whole = settleSync((): unknown => JSON.parse(text));
   if (whole.kind === 'ok') return whole.value;
   const start = text.indexOf('{');
@@ -231,7 +231,7 @@ export function readOutput(
   root: readonly string[],
 ): Map<string, Observed> {
   if (runner === 'node-test') return readTap(stdout);
-  const data = parseJson(stdout);
+  const data = parseJSON(stdout);
   if (!isRecord(data)) {
     return panic(new RunnerOutputError({ message: 'the result is not a JSON object' }));
   }

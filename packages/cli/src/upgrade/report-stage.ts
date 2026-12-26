@@ -167,7 +167,7 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
       startedAt: new Date(run.startedAt).toISOString(),
       finishedAt,
       mode: 'default',
-      configHash: sha256(portable.scrubJson(JSON.stringify({ ...run.options, stages: undefined }))),
+      configHash: sha256(portable.scrubJSON(JSON.stringify({ ...run.options, stages: undefined }))),
       project: {
         root: portable.root,
         tsconfig: inputs.project.tsconfig,
@@ -198,7 +198,7 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
 const writeReports = (run: Run, built: Parameters<UpgradeStages['writeReport']>[1]): Op<void> =>
   op('writeReports')(async (ctx): Promise<void> => {
     const portable = await ctx.use(portableFor(run));
-    const scrub = { json: portable.scrubJson, markdown: portable.text };
+    const scrub = { json: portable.scrubJSON, markdown: portable.text };
     if (run.options.reportDir === REPORT_DIR) {
       await run.stages.writeReport(run.cwd, built, run.ports, scrub);
       return;

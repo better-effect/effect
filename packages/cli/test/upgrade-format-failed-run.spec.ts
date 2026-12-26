@@ -33,7 +33,7 @@ const FAILING_CHOICES: StageChoices = {
   install: INSTALL_FAILED,
 };
 
-function isPlainJson(text: string | undefined): boolean {
+function isPlainJSON(text: string | undefined): boolean {
   if (text === undefined) return false;
   return text === `${JSON.stringify(JSON.parse(text), null, 2)}\n`;
 }
@@ -75,7 +75,7 @@ describe('[upgrade-format-failrun] a failed run with fake ports', () => {
     );
     expect(code).toBe(ExitCode.INTERNAL);
     expect(formatterCalls(w)).toStrictEqual([]);
-    expect(isPlainJson(w.files.get(RECORD))).toBe(true);
+    expect(isPlainJSON(w.files.get(RECORD))).toBe(true);
   });
 });
 

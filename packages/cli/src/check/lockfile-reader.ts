@@ -14,7 +14,7 @@ export const MAX_NPM_NESTING = 256;
 
 const NPM_VERSIONS: readonly unknown[] = Object.freeze([1, 2, 3]);
 
-function parseJson(text: string): { readonly value: unknown } | undefined {
+function parseJSON(text: string): { readonly value: unknown } | undefined {
   const parsed = settleSync((): unknown => JSON.parse(text));
   return parsed.kind === 'ok' ? { value: parsed.value } : undefined;
 }
@@ -73,7 +73,7 @@ function npmEntryProblem(path: string, entry: unknown): string | undefined {
 }
 
 function npmProblem(text: string): string | undefined {
-  const parsed = parseJson(text);
+  const parsed = parseJSON(text);
   if (parsed === undefined) return 'not valid JSON';
   const lock = parsed.value;
   if (!isRecord(lock)) return 'the top level is not an object';
@@ -119,7 +119,7 @@ function npmEdgeProblem(
 }
 
 function npmGapProblem(text: string): string | undefined {
-  const lock = parseJson(text)?.value;
+  const lock = parseJSON(text)?.value;
   const packages = isRecord(lock) ? lock['packages'] : undefined;
   if (!isRecord(packages)) return undefined;
   return firstProblem(Object.entries(packages), ([path, entry]) => {

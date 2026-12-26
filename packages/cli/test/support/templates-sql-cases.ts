@@ -1,12 +1,12 @@
 import { ok as assert } from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { TEMPLATES } from '../../src/generate.ts';
-import type { SqlModule } from '../../src/templates/sql.ts';
+import type { SQLModule } from '../../src/templates/sql.ts';
 import type { ImportStyle, ImportExtension, GeneratedFile } from '../../src/types.ts';
 
 export const FAILURES_ID = 'airlocks/sql-failures.ts';
-export const DRIVER_MODULES: readonly SqlModule[] = ['pg', 'mysql', 'sqlite'];
-export const ALL_MODULES: readonly SqlModule[] = ['sql-failures', ...DRIVER_MODULES];
+export const DRIVER_MODULES: readonly SQLModule[] = ['pg', 'mysql', 'sqlite'];
+export const ALL_MODULES: readonly SQLModule[] = ['sql-failures', ...DRIVER_MODULES];
 export const PACKAGES_STYLE = { importStyle: 'packages', extension: '.ts' } as const;
 export const IMPORT_STYLES: readonly ImportStyle[] = ['packages', 'kit'];
 export const EXTENSIONS: readonly ImportExtension[] = ['.ts', '.js', ''];
@@ -22,8 +22,8 @@ export const NO_RETRY_TEXT = 'retryOnError: false';
 export const FIXTURE_TIMEOUT_MS = 60_000;
 export const tscPath = createRequire(import.meta.url).resolve('typescript/bin/tsc');
 
-export const moduleId = (module: SqlModule): string => `airlocks/${module}.ts`;
-export const importOf = (module: SqlModule): string =>
+export const moduleId = (module: SQLModule): string => `airlocks/${module}.ts`;
+export const importOf = (module: SQLModule): string =>
   `import { ${module} } from '../airlocks/${module}.ts';\nexport const used = ${module};\n`;
 const isGeneratedModuleId = (value: string): value is GeneratedFile['module'] =>
   Object.hasOwn(TEMPLATES, value);

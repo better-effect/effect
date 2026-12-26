@@ -3,9 +3,9 @@ import type { ImportExtension, ImportStyle } from '../types.ts';
 import { importLines } from './imports.ts';
 import { sqlFailuresText } from './sql-failures.ts';
 
-export type SqlModule = 'sql-failures' | 'pg' | 'mysql' | 'sqlite';
+export type SQLModule = 'sql-failures' | 'pg' | 'mysql' | 'sqlite';
 
-type Driver = Exclude<SqlModule, 'sql-failures'>;
+type Driver = Exclude<SQLModule, 'sql-failures'>;
 
 const DRIVER_TITLES: Readonly<Record<Driver, string>> = Object.freeze({
   pg: 'Postgres',
@@ -34,7 +34,7 @@ function driverText(
   ].join('\n');
 }
 
-export function sqlTemplate(module: SqlModule): Template {
+export function sqlTemplate(module: SQLModule): Template {
   return Object.freeze<Template>({
     path: `airlocks/${module}.ts`,
     text: module === 'sql-failures' ? sqlFailuresText : (options) => driverText(module, options),
