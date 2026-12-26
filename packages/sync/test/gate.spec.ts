@@ -125,6 +125,22 @@ describe('sync/gate', () => {
     expect(second.isDone()).toBe(true);
   });
 
+  it('[gate:9] an abort wins over a pulse from an earlier abort listener', async () => {
+    const latch = gate();
+    const controller = abortController();
+    const reason = new Error('stop');
+    const order: number[] = [];
+    controller.signal.addEventListener('abort', latch.pulse, { once: true });
+    const cancelled = note(order, 1, latch.wait({ signal: controller.signal }));
+    const plain = note(order, 2, latch.wait());
+    controller.abort(reason);
+    expect(getEventListeners(controller.signal, 'abort')).toHaveLength(0);
+    await expect(cancelled).rejects.toBe(reason);
+    await expect(plain).resolves.toBeUndefined();
+    expect(order).toStrictEqual([2]);
+    expect(latch.closed).toBe(true);
+  });
+
   it('[gate:10] pulse on an open gate closes it', async () => {
     const latch = gate({ startOpen: true });
     latch.open();
