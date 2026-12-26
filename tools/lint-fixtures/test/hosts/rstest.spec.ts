@@ -268,6 +268,101 @@ const FOREIGN_CASE: readonly string[] = [
   '});',
 ];
 
+const NAMED_BODIES: readonly string[] = [
+  "import { describe, expect, it } from '@rstest/core';",
+  '',
+  'const ranIt = it.runIf(true);',
+  '',
+  'function assertsAbove(): void {',
+  '  expect(1).toBe(1);',
+  '}',
+  '',
+  "describe('named bodies', () => {",
+  "  it('has its function above', assertsAbove);",
+  "  it.skipIf(false)('skips with its function above', assertsAbove);",
+  "  ranIt('runs by alias with its function above', assertsAbove);",
+  "  it.skipIf(false)('skips with its function below', assertsBelow);",
+  "  ranIt('runs by alias with its function below', assertsBelow);",
+  "  it.runIf(true)('shares the function below', assertsBelow);",
+  "  it.skipIf(false).each([1])('repeats the function above', assertsAbove);",
+  "  it.skipIf(false)('has options', { timeout: 1 }, assertsAbove);",
+  "  it.skipIf(false)('has a checked type', assertsAbove satisfies () => void);",
+  "  it.runIf(true)('has a written type', assertsAbove as () => void);",
+  "  ranIt('has a non-null mark', assertsBelow!);",
+  '});',
+  '',
+  'function assertsBelow(): void {',
+  '  expect(1).toBe(1);',
+  '}',
+];
+
+const EMPTY_NAMED_BODIES: readonly string[] = [
+  "  it.skipIf(false)('skips an empty function', assertsNothing);",
+  "  ranIt('runs an empty function by alias', assertsNothing);",
+  "  it.runIf(true)('runs an empty function with a type', assertsNothing as () => void);",
+];
+
+const EMPTY_NAMED_CASE: readonly string[] = [
+  "import { describe, it } from '@rstest/core';",
+  '',
+  'const ranIt = it.runIf(true);',
+  '',
+  'function assertsNothing(): void {',
+  '  String(1);',
+  '}',
+  '',
+  "describe('empty named bodies', () => {",
+  ...EMPTY_NAMED_BODIES,
+  '});',
+];
+
+const NEAR_MISSES: readonly string[] = [
+  "import { expect, it } from '@rstest/core';",
+  '',
+  'function assertsNothing(): void {',
+  '  String(1);',
+  '}',
+  '',
+  'function assertsOne(): void {',
+  '  expect(1).toBe(1);',
+  '}',
+  '',
+  'function register(title: string, body: () => void): void {',
+  "  expect(title).toBe('case');",
+  '  it.skipIf(false)(title, assertsNothing);',
+  "  it.runIf(true)('takes its body as a parameter', body);",
+  '}',
+  '',
+  'function hides(assertsOne: () => void): void {',
+  "  it.skipIf(false)('takes a parameter with the name of a function', assertsOne);",
+  '}',
+  '',
+  'it.skipIf(false)(assertsOne, assertsNothing);',
+  "it.runIf(true)('takes the result of a function', assertsOne());",
+  "register('case', assertsNothing);",
+  'hides(assertsNothing);',
+];
+
+const BRACKET_CASES: readonly string[] = [
+  "it['skipIf'](false)('skips by a quoted name', () => {",
+  "it[`runIf`](true)('runs by a template name', () => {",
+  "it[`skip\\u0049f`](false)('skips by an escaped name', () => {",
+  "it['runIf' as 'runIf'](true)('runs by a typed name', () => {",
+  "quotedIt('skips by a quoted alias', () => {",
+  "templateIt('runs by a template alias', () => {",
+];
+
+const bracketFile = (body: string): readonly string[] => [
+  "import { describe, expect, it } from '@rstest/core';",
+  '',
+  "const quotedIt = it['skipIf'](false);",
+  'const templateIt = it[`runIf`](true);',
+  '',
+  "describe('bracketed conditions', () => {",
+  ...BRACKET_CASES.map((line) => `  ${line} ${body} });`),
+  '});',
+];
+
 const CONDITIONAL_CALLS: readonly string[] = [
   'it.skipIf(false)',
   'it.runIf(true)',
@@ -430,6 +525,53 @@ describe('lint hosts', () => {
       expect(await linesWith(FOREIGN_CASE, 'jest/no-standalone-expect')).toEqual([
         FOREIGN_CASE.indexOf(FOREIGN_ASSERTION) + 1,
       ]);
+    },
+    LINT_TIMEOUT_MS,
+  );
+
+  it(
+    '[LH-4256-1] a conditional case whose named body asserts has no finding (valid)',
+    async () => {
+      expect(await findingsIn(NAMED_BODIES)).toEqual([]);
+    },
+    LINT_TIMEOUT_MS,
+  );
+
+  it(
+    '[LH-4256-2] [regression] a conditional case whose named body asserts nothing is reported once (invalid)',
+    async () => {
+      expect(await linesWith(EMPTY_NAMED_CASE, 'jest/expect-expect')).toEqual(
+        EMPTY_NAMED_BODIES.map((line) => EMPTY_NAMED_CASE.indexOf(line) + 1),
+      );
+    },
+    LINT_TIMEOUT_MS,
+  );
+
+  it(
+    '[LH-4256-3] a bracketed skipIf or runIf case with an assertion has no finding (valid)',
+    async () => {
+      expect(await findingsIn(bracketFile('expect(1).toBe(1);'))).toEqual([]);
+    },
+    LINT_TIMEOUT_MS,
+  );
+
+  it(
+    '[LH-4256-4] a bracketed skipIf or runIf case with no assertion is reported once (invalid)',
+    async () => {
+      const source = bracketFile('String(1);');
+      expect(await linesWith(source, 'jest/expect-expect')).toEqual(
+        BRACKET_CASES.map((line) => source.findIndex((text) => text.includes(line)) + 1),
+      );
+    },
+    LINT_TIMEOUT_MS,
+  );
+
+  it(
+    '[LH-4256-5] [regression] a case whose body is no asserting function is reported once (invalid)',
+    async () => {
+      expect(await linesWith(NEAR_MISSES, 'jest/expect-expect')).toEqual(
+        NEAR_MISSES.flatMap((line, at) => (line.trimStart().startsWith('it.') ? [at + 1] : [])),
+      );
     },
     LINT_TIMEOUT_MS,
   );
