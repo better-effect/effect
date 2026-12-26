@@ -4,15 +4,21 @@ import type { Op } from '@better-effect/kernel';
 import { attempt, messageOf, wipBranchOf } from '@better-effect/zf-model';
 import type { GitError, RunRecord } from '@better-effect/zf-model';
 import type { FinishDeps } from './finish-types.ts';
+import { publicText } from './public-text.ts';
 
 export const WIP_LIMIT_MS = 120_000;
-export const WIP_HURRY_MS = 5000;
+export const WIP_HURRY_MS = 10_000;
 const MOVED_TRIES = 4;
 const MOVED_WORD = 'remote-moved';
+const LANDED_WORD = 'push-tracking-failed';
 const WHY_MAX = 300;
+const SPENT_WHY = 'the time limit of the wip pushes is used up';
 const BASE_REF = 'origin/main';
 
-export type WipDeps = Pick<FinishDeps, 'git' | 'mainClone' | 'log' | 'wip' | 'stopped'>;
+export type WipDeps = Pick<
+  FinishDeps,
+  'git' | 'mainClone' | 'env' | 'clock' | 'log' | 'wip' | 'stopped'
+>;
 
 export interface WipRun {
   readonly slot: string;
@@ -23,20 +29,23 @@ export type WipDone<A> =
   | { readonly kind: 'done'; readonly value: A }
   | { readonly kind: 'failed'; readonly why: string };
 
+function failedOf(d: WipDeps, run: WipRun, text: string): WipDone<never> {
+  const why = publicText(d, text).replaceAll(/\s+/gu, ' ').slice(0, WHY_MAX);
+  const { slot, runId } = run;
+  d.log.event({ slot, runId, event: 'wip-push-failed', detail: { runId, why } });
+  return { kind: 'failed', why };
+}
+
 export function bounded<A>(d: WipDeps, run: WipRun, work: Op<A, GitError>): Op<WipDone<A>> {
   return op('wip-bounded')(async (ctx) => {
-    const limit = d.stopped(run.slot) ? WIP_HURRY_MS : WIP_LIMIT_MS;
-    const done = await ctx.use(settle(timeout(work, limit)));
+    const spent = d.wip?.spent.get(run.runId) ?? 0;
+    const left = (d.stopped(run.slot) ? WIP_HURRY_MS : WIP_LIMIT_MS) - spent;
+    if (left <= 0) return failedOf(d, run, SPENT_WHY);
+    const startedAt = d.clock.now();
+    const done = await ctx.use(settle(timeout(work, left)));
+    d.wip?.spent.set(run.runId, spent + d.clock.now() - startedAt);
     if (done.kind === 'ok') return { kind: 'done', value: done.value };
-    if (done.kind === 'aborted') return panic(causeOf(done));
-    const why = messageOf(done).replaceAll(/\s+/gu, ' ').slice(0, WHY_MAX);
-    d.log.event({
-      slot: run.slot,
-      runId: run.runId,
-      event: 'wip-push-failed',
-      detail: { runId: run.runId, why },
-    });
-    return { kind: 'failed', why };
+    return done.kind === 'aborted' ? panic(causeOf(done)) : failedOf(d, run, messageOf(done));
   });
 }
 
@@ -60,7 +69,7 @@ export function appended(
       const sha = await ctx.use(next(tip));
       if (sha === tip) return sha;
       const pushed = await ctx.use(attempt(d.git.pushSha({ sha, branch })));
-      if (pushed.kind === 'ok') return sha;
+      if (pushed.kind === 'ok' || pushed.error.message === LANDED_WORD) return sha;
       if (pushed.error.message !== MOVED_WORD || tries >= MOVED_TRIES) {
         return ctx.fail(pushed.error);
       }

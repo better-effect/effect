@@ -66,6 +66,7 @@ function assigned(d: FinishDeps, held: Held, r: FinishRequest): WorkOrder | unde
 function turnKept(d: FinishDeps, slot: string, held: Held): Op<void, StateError> {
   return op<{ errors: StateError }>('finish-turn-kept')(async (ctx) => {
     await ctx.use(patchSlot(d.state, slot, finishingFrom));
+    d.wip?.spent.delete(held.run.runId);
     await ctx.use(timedBy(d.meterOf?.(slot), 'finish:wip', pushWork(d, slot, held.run)));
   });
 }

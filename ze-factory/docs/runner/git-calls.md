@@ -77,7 +77,7 @@ Attributes stay on. An attribute alone runs no code: a filter, a diff driver or 
 
 ## The claim refs
 
-`createRemoteRef({ ref, sha })` and `deleteRemoteRef({ ref, sha })` write one claim ref on the URL of the remote (`ze-factory/adapters/git/src/git-claim-ref.ts`). They take only `refs/heads/claim/<name>`, `refs/heads/zf-gates/<red or green>/issue-<n>` `refs/heads/zf-tests/<a>/<b>/<c>/<k>/issue-<n>` and `refs/heads/wip/<n>`. Any other ref, and a sha that is not 40 lowercase hex, fails with `claim-ref-input-invalid` before any git runs (ZCR-08). The calls have the same guard, pin, words and environment as the push of a branch, so no token reaches git (ZCR-07). No local ref moves.
+`createRemoteRef({ ref, sha })` and `deleteRemoteRef({ ref, sha })` write one claim ref on the URL of the remote (`ze-factory/adapters/git/src/git-claim-ref.ts`). They take only `refs/heads/claim/<name>`, `refs/heads/zf-gates/<red or green>/issue-<n>`, `refs/heads/zf-tests/<a>/<b>/<c>/<k>/issue-<n>` and `refs/heads/wip/<n>`. Any other ref, and a sha that is not 40 lowercase hex, fails with `claim-ref-input-invalid` before any git runs (ZCR-08). The calls have the same guard, pin, words and environment as the push of a branch, so no token reaches git (ZCR-07). No local ref moves.
 
 - The create is `push --porcelain --no-recurse-submodules --no-follow-tags --force-with-lease=<ref>: <url> <sha>:<ref>`. The empty value after the colon means that the ref must not exist. The push never moves a ref that exists.
 - The delete is the same push with `--force-with-lease=<ref>:<sha>` and `:<ref>`. With no sha the port reads the ref with `ls-remote` first, and an absent ref is `gone`.

@@ -7,6 +7,7 @@ import type { GitError } from '@better-effect/zf-model';
 import type { KeptFile } from '@better-effect/zf-ports';
 import { ACCEPTED_FILE } from './finish-intake.ts';
 import type { FinishDeps } from './finish-types.ts';
+import { publicText } from './public-text.ts';
 import { appended, bounded } from './wip-push.ts';
 import type { WipDeps } from './wip-push.ts';
 
@@ -20,7 +21,7 @@ const HANDED: readonly string[] = Object.freeze(['handed-off', 'completed', 'no-
 const GATE_LOG: Readonly<RegExp> = Object.freeze(/^gate-[\w.-]+\.log$/u);
 const SHA_FORM: Readonly<RegExp> = Object.freeze(/^[0-9a-f]{40}$/u);
 
-export type EndDeps = WipDeps & Pick<FinishDeps, 'files' | 'env'>;
+export type EndDeps = WipDeps & Pick<FinishDeps, 'files'>;
 
 export interface EndAsk {
   readonly slot: string;
@@ -41,14 +42,6 @@ const OFF: WipEnd = Object.freeze({ kind: 'off' });
 
 function folderOf(runID: string): string {
   return `${WIP_FOLDER}/${runID.replaceAll(/[^\w.-]+/gu, '-')}`;
-}
-
-export function publicText(d: Pick<EndDeps, 'mainClone' | 'env'>, text: string): string {
-  const tokens =
-    /\bgh[a-z]_[\w.-]{16,}|\bgithub_pat_\w{16,}|\bsk-[\w-]{16,}|\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/gu;
-  const home = d.env['HOME'] ?? '';
-  const short = text.replaceAll(d.mainClone, '<clone>');
-  return (home.length > 1 ? short.replaceAll(home, '~') : short).replaceAll(tokens, '[token]');
 }
 
 function fileText(d: EndDeps, dir: string, name: string): Op<string | undefined> {
@@ -91,7 +84,8 @@ function gateLogs(d: EndDeps, runDir: string): Op<readonly KeptFile[]> {
       : []) {
       const text = await ctx.use(fileText(d, dir, name));
       if (text !== undefined) {
-        kept.push({ path: `${RUN_FILES.logs}/${name}`, text: text.slice(-KEPT_LOG_CHARS) });
+        const masked = publicText(d, text).slice(-KEPT_LOG_CHARS);
+        kept.push({ path: `${RUN_FILES.logs}/${name}`, text: masked });
       }
     }
     return kept;
@@ -140,6 +134,7 @@ export function endCommit(d: EndDeps, ask: EndAsk): Op<WipEnd> {
     if (SHA_FORM.test(sha)) return { kind: 'kept', sha, fault };
     const files = await ctx.use(endFiles(d, ask, fault));
     const done = await ctx.use(bounded(d, ask, endPushed(d, ask, files)));
+    wip.spent.delete(ask.runId);
     if (done.kind === 'failed') return done;
     await ctx.use(attempt(d.files.write(ask.runDir, WIP_END_FILE, `${done.value}\n`)));
     return { kind: 'kept', sha: done.value, fault };

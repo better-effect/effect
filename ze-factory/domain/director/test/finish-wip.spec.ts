@@ -1,7 +1,7 @@
-import { run } from '@better-effect/kernel';
+import { op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import type { ResultEffect, StateError } from '@better-effect/zf-model';
+import type { GitError, ResultEffect, StateError } from '@better-effect/zf-model';
 import {
   SAMPLE_ISSUE,
   SAMPLE_MAIN_CLONE,
@@ -20,7 +20,10 @@ import {
   WORKTREE,
 } from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
-import { publicText } from '../src/wip-end.ts';
+import { KEPT_LOG_CHARS } from '../src/wip-end.ts';
+import type { ShaPush } from '@better-effect/zf-ports';
+import { publicText } from '../src/public-text.ts';
+import { WIP_HURRY_MS, WIP_LIMIT_MS } from '../src/wip-push.ts';
 
 const BRANCH = `wip/${String(SAMPLE_ISSUE)}`;
 const TARGET = `issue-${String(SAMPLE_ISSUE)}`;
@@ -30,6 +33,11 @@ const JOIN = '1'.repeat(40);
 const END = '2'.repeat(40);
 const FOLDER = `.wip/${SAMPLE_RUN.replaceAll(/[/@]/gu, '-')}`;
 const RUNS_ROOT = SAMPLE_RUN_DIR.slice(0, -SAMPLE_RUN.length - 1);
+const GATE_LOG = `${SAMPLE_RUN_DIR}/logs/gate-0-preflight.log`;
+const LONG = 'a'.repeat(36);
+const TOKEN = `ghp_${LONG}`;
+const PLACES = { mainClone: '/home/octo/repo', env: { HOME: '/home/octo' } };
+const HUNG_MS = 3_600_000;
 const PLAN_TEXT = '# the plan\nBase: 7566a135\n';
 const PLAN_BODIES = {
   'bodies/0.md': 'PLAN READY round=1 planner=claude model=claude-sonnet-5-5',
@@ -91,7 +99,7 @@ interface Rig {
 
 async function rigOf(
   seed: FinishSeed,
-  patch: Partial<FinishDeps> = { wip: { faults: new Map() } },
+  patch: Partial<FinishDeps> = { wip: { faults: new Map(), spent: new Map() } },
 ): Promise<Rig> {
   const bench = finishBench(seed);
   await prepareFiles(bench, seed, PLAN_BODIES);
@@ -127,7 +135,7 @@ function endAsk(rig: Rig): string {
   return JSON.stringify(keptAsks(rig).at(-1) ?? {});
 }
 
-describe('work in progress of a run: unit tests generated from this BDD description: Given a run with a commit in its worktree and the key wipPush on, When a turn ends, Then the head goes to wip/<issue> before a gate runs and also when no gate runs or a gate refuses (WIPR-01, WIPR-02), a branch that the head does not descend from is joined with a merge that keeps the tree of the run (WIPR-03), a branch that moved is read again (WIPR-04), a head with no new commit is not pushed (WIPR-05); When the run ends, Then one commit holds the trace, the result and the gate output and the TRACE names the branch and the sha (WIPR-06), a plan run with no hand-off leaves its draft (WIPR-07), a failed push stops nothing and the trace names it (WIPR-08, WIPR-09), the pushes change no label and open no PR (WIPR-10), the detached tail and the recovery after a crash keep one commit (WIPR-11, WIPR-12), the kept text has no token and no home path (WIPR-13); and with the key off there is no call for the branch and the TRACE is whole (WIPR-14)', () => {
+describe('work in progress of a run: unit tests generated from this BDD description: Given a run with a commit in its worktree and the key wipPush on, When a turn ends, Then the head goes to wip/<issue> before a gate runs and also when no gate runs or a gate refuses (WIPR-01, WIPR-02), a branch that the head does not descend from is joined with a merge that keeps the tree of the run (WIPR-03), a branch that moved is read again (WIPR-04), a head with no new commit is not pushed (WIPR-05); When the run ends, Then one commit holds the trace, the result and the gate output and the TRACE names the branch and the sha (WIPR-06), a plan run with no hand-off leaves its draft (WIPR-07), a failed push stops nothing and the trace names it (WIPR-08, WIPR-09), the pushes change no label and open no PR (WIPR-10), the detached tail and the recovery after a crash keep one commit (WIPR-11, WIPR-12), the kept text has no token and no home path (WIPR-13), also for a token after a JSON escape (WIPR-15), after a colour code (WIPR-16) and across the cut of a long log (WIPR-17), the reason of a failed push is masked too (WIPR-18), a push that landed with no tracking ref counts as pushed (WIPR-19); When another run holds the claim, Then the work still goes to the branch and nothing else is pushed (WIPR-20); When the remote hangs, Then all pushes of one finish share one time limit, also on a stop, and the next finish has its own (WIPR-21, WIPR-22); and with the key off there is no call for the branch and the TRACE is whole (WIPR-14)', () => {
   it('[WIPR-01] a turn that ends before any gate runs pushes the head of the run (valid)', async () => {
     const rig = await rigOf({ ...DONE_SEED, resultText: 'not json' });
     expect(await finish(rig)).toMatchObject({ kind: 'follow-up' });
@@ -270,7 +278,10 @@ describe('work in progress of a run: unit tests generated from this BDD descript
   });
 
   it('[WIPR-11] the detached tail makes the commit, and a usage that comes later keeps the short trace (valid)', async () => {
-    const rig = await rigOf(DONE_SEED, { wip: { faults: new Map() }, detachTail: true });
+    const rig = await rigOf(DONE_SEED, {
+      wip: { faults: new Map(), spent: new Map() },
+      detachTail: true,
+    });
     await finish(rig);
     expect(wipPushes(rig)).toStrictEqual([HEAD]);
     const tail = rig.bench.later.find((entry) => entry.key === tailKey(SAMPLE_RUN));
@@ -280,7 +291,10 @@ describe('work in progress of a run: unit tests generated from this BDD descript
   });
 
   it('[WIPR-12] a tail that a crash left behind makes the commit once and posts the short trace (exceptional)', async () => {
-    const rig = await rigOf(DONE_SEED, { wip: { faults: new Map() }, detachTail: true });
+    const rig = await rigOf(DONE_SEED, {
+      wip: { faults: new Map(), spent: new Map() },
+      detachTail: true,
+    });
     await run(rig.bench.files.runs.write(SAMPLE_RUN_DIR, 'run-id', `${SAMPLE_RUN}\n`));
     await finish(rig);
     const works: Op<void, StateError>[] = [];
@@ -303,10 +317,10 @@ describe('work in progress of a run: unit tests generated from this BDD descript
   });
 
   it('[WIPR-13] the kept text has no token, no home path and no path of the clone (invalid)', () => {
-    const token = `ghp_${'a'.repeat(36)}`;
-    const d = { mainClone: '/home/octo/repo', env: { HOME: '/home/octo' } };
-    expect(publicText(d, `/home/octo/repo/a /home/octo/b ${token}`)).toBe('<clone>/a ~/b [token]');
-    expect(publicText({ ...d, env: {} }, '/home/octo/b')).toBe('/home/octo/b');
+    expect(publicText(PLACES, `/home/octo/repo/a /home/octo/b ${TOKEN}`)).toBe(
+      '<clone>/a ~/b [token]',
+    );
+    expect(publicText({ ...PLACES, env: {} }, '/home/octo/b')).toBe('/home/octo/b');
   });
 
   it('[WIPR-14] with the key off the branch is never named to git and the TRACE is whole (invalid)', async () => {
@@ -318,7 +332,119 @@ describe('work in progress of a run: unit tests generated from this BDD descript
     expect(traceOf(rig)).toContain('self-check: clean');
     expect(traceOf(rig)).not.toContain('wip');
   });
+
+  it('[WIPR-15] a token after an escape of the JSON text of the result is masked in the end commit (invalid)', async () => {
+    const summary = `token:\n${TOKEN}\t${TOKEN} KEY_${TOKEN}`;
+    const rig = await rigOf({ ...DONE_SEED, result: { ...DONE_SEED.result, summary } });
+    await finish(rig);
+    expect(endAsk(rig)).toContain('[token]');
+    expect(endAsk(rig)).not.toContain('ghp_');
+    const kinds = [TOKEN, `github_pat_${LONG}`, `sk-ant-${LONG}`, `eyJ${LONG}.${LONG}.${LONG}`];
+    for (const kind of kinds) {
+      expect(publicText(PLACES, JSON.stringify(`a\n${kind}`))).toBe(String.raw`"a\n[token]"`);
+    }
+    const plain = `task-${LONG} height_of_${LONG}`;
+    expect(publicText(PLACES, plain)).toBe(plain);
+  });
+
+  it('[WIPR-16] a token after a colour code of a gate log is masked in the end commit (invalid)', async () => {
+    const texts = { [GATE_LOG]: `\u001B[32m${TOKEN}\u001B[0m` };
+    const rig = await rigOf({ ...DONE_SEED, texts });
+    await finish(rig);
+    expect(endAsk(rig)).toContain('[32m[token]');
+    expect(endAsk(rig)).not.toContain('ghp_');
+  });
+
+  it('[WIPR-17] a token across the cut of a long gate log leaves no part of it (invalid)', async () => {
+    const texts = { [GATE_LOG]: `${TOKEN}${' '.repeat(KEPT_LOG_CHARS - 20)}` };
+    const rig = await rigOf({ ...DONE_SEED, texts });
+    await finish(rig);
+    expect(endAsk(rig)).toContain('gate-0-preflight.log');
+    expect(endAsk(rig)).not.toContain('aaaa');
+  });
+
+  it('[WIPR-18] the reason of a failed push has no token and no path of the clone in the public trace, also across its cut (exceptional)', async () => {
+    const rig = await rigOf(DONE_SEED);
+    const why = `cannot lock ${SAMPLE_MAIN_CLONE}/.git ${TOKEN} ${'x '.repeat(100)}${TOKEN}`;
+    const deps = withRemote(rig, () => {
+      rig.bench.git.failNext('remoteHead', '', why);
+    });
+    await finish({ ...rig, deps });
+    expect(traceOf(rig)).toContain('wip push failed: cannot lock <clone>/.git [token]');
+    expect(traceOf(rig)).not.toContain('ghp_');
+  });
+
+  it('[WIPR-19] a push that landed but could not write the tracking ref counts as pushed (exceptional)', async () => {
+    const rig = await rigOf(DONE_SEED);
+    const git = {
+      ...rig.deps.git,
+      pushSha: (input: ShaPush) => {
+        rig.bench.git.failNext('pushSha', '', 'push-tracking-failed');
+        return rig.deps.git.pushSha(input);
+      },
+    };
+    await finish({ ...rig, deps: { ...rig.deps, git } });
+    expect(traceOf(rig)).toContain(`sha=${END}`);
+    expect(traceOf(rig)).not.toContain('wip push failed');
+    const events = rig.bench.log.events.map((event) => event.event);
+    expect(events).toContain('wip-pushed');
+    expect(events).not.toContain('wip-push-failed');
+  });
+
+  it('[WIPR-20] a run that lost its claim still appends its work and its data to the wip branch, and pushes nothing else (exceptional)', async () => {
+    const rig = await rigOf({ ...DONE_SEED, noClaim: true });
+    const before = rig.bench.tracker.labelsOf(SAMPLE_ISSUE);
+    const end = await finish(rig);
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'ownership-lost' } });
+    expect(rig.bench.git.shaPushes).toStrictEqual([
+      { sha: HEAD, branch: BRANCH },
+      { sha: END, branch: BRANCH },
+    ]);
+    expect(rig.bench.tracker.labelsOf(SAMPLE_ISSUE)).toStrictEqual(before);
+  });
+
+  it('[WIPR-21] a remote that hangs costs one time limit for all pushes of a finish, and the next finish has a new one (exceptional)', async () => {
+    const rig = await rigOf(DONE_SEED);
+    expect(await hungMs(rig, {})).toBe(WIP_LIMIT_MS);
+    expect(traceOf(rig)).toContain('wip push failed: the time limit of the wip pushes is used up');
+    const twice = await rigOf({ ...DONE_SEED, resultText: 'not json' });
+    expect(await hungMs(twice, {})).toBe(WIP_LIMIT_MS);
+    expect(await hungMs(twice, {})).toBe(WIP_LIMIT_MS);
+  });
+
+  it('[WIPR-22] on a stop now a remote that hangs costs the short limit once (exceptional)', async () => {
+    const rig = await rigOf({ ...DONE_SEED, stoppedFlag: true });
+    const request = { from: 'release', outcome: 'stopped' } as const;
+    expect(await hungMs(rig, request)).toBe(WIP_HURRY_MS);
+  });
 });
+
+function withRemote(rig: Rig, before: () => void): FinishDeps {
+  const remoteHead = (branch: string) => {
+    if (branch === BRANCH) before();
+    return rig.deps.git.remoteHead(branch);
+  };
+  return { ...rig.deps, git: { ...rig.deps.git, remoteHead } };
+}
+
+async function hungMs(rig: Rig, request: Partial<FinishRequest>): Promise<number> {
+  const { clock } = rig.bench;
+  const remoteHead = (branch: string) =>
+    op<{ errors: GitError }>('hung-remote-head')(async (ctx) => {
+      if (branch === BRANCH) await ctx.sleep(HUNG_MS);
+      return ctx.use(rig.deps.git.remoteHead(branch));
+    });
+  const deps = { ...rig.deps, git: { ...rig.deps.git, remoteHead } };
+  const from = clock.now();
+  const ask = { slot: rig.bench.input.slot, from: 'result', stopping: 'none', ...request } as const;
+  const ended = { done: false };
+  const work = run(finishRun(deps, ask), {}, { clock }).finally(() => {
+    ended.done = true;
+  });
+  while (!ended.done) await clock.advance(Math.max(0, (clock.pending[0] ?? from) - clock.now()));
+  expect((await work).kind).toBe('ok');
+  return clock.now() - from;
+}
 
 function idle(): Op<void, StateError> {
   return async () => Promise.resolve({ kind: 'ok', value: undefined });

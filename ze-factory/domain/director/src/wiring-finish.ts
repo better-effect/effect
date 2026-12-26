@@ -133,7 +133,9 @@ function finishTailOf(
   };
 }
 
-const wipMemoryFor = Object.freeze(keptFor((): WipMemory => ({ faults: new Map() })));
+const wipMemoryFor = Object.freeze(
+  keptFor((): WipMemory => ({ faults: new Map(), spent: new Map() })),
+);
 
 function questionNumbersIn(c: WiringContext): Pick<FinishDeps, 'questionNumbers'> {
   const { decide, orderSpeed, questionQueue } = c.plan.config;

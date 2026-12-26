@@ -126,6 +126,7 @@ export interface EarlyEnd {
 }
 export interface WipMemory {
   readonly faults: Map<string, string>;
+  readonly spent: Map<string, number>;
 }
 export interface FinishDeps extends Omit<
   EffectDeps,

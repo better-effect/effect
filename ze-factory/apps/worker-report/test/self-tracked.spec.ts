@@ -59,7 +59,7 @@ function environmentOf(folder: string) {
   };
 }
 
-describe('worker-report --self --tracked-only: unit tests generated from this BDD description. Given a git worktree with real git, When the self check runs with --tracked-only, Then an untracked file does not make the worktree not clean (WRT-01), a changed tracked file does and the report names it (WRT-02), and without the flag an untracked file still makes it not clean (WRT-03), and a commit that is not pushed does (WRT-04)', () => {
+describe('worker-report --self --tracked-only: unit tests generated from this BDD description. Given a git worktree with real git, When the self check runs with --tracked-only, Then an untracked file does not make the worktree not clean (WRT-01), a changed tracked file does and the report names it (WRT-02), and without the flag an untracked file still makes it not clean (WRT-03), and a commit that is not pushed does (WRT-04), also when only the wip branch of an issue holds it, while a branch of a person such as wip/feat/x counts as pushed (WRT-05)', () => {
   it(
     '[WRT-01] an untracked scratch note does not make the worktree not clean with --tracked-only (valid)',
     async () => {
@@ -116,6 +116,23 @@ describe('worker-report --self --tracked-only: unit tests generated from this BD
       );
       expect(outcome?.code).toBe(EXIT_FAILURE);
       expect(outcome?.text).toContain('commits not pushed: 1');
+    },
+    REAL_GIT_MS,
+  );
+
+  it(
+    '[WRT-05] a commit that only the wip branch of an issue holds is not pushed, and one on another branch is (valid, invalid)',
+    async () => {
+      const { folder, git } = repositoryOf();
+      writeFileSync(path.join(folder, 'file.txt'), 'two\n');
+      git('commit', '--quiet', '-am', 'second');
+      git('update-ref', 'refs/remotes/origin/wip/4923', 'HEAD');
+      const kept = await valueOf(workerReport(['--self'], environmentOf(folder)));
+      expect(kept?.code).toBe(EXIT_FAILURE);
+      expect(kept?.text).toContain('commits not pushed: 1');
+      git('update-ref', 'refs/remotes/origin/wip/feat/x', 'HEAD');
+      const pushed = await valueOf(workerReport(['--self'], environmentOf(folder)));
+      expect(pushed?.code).toBe(0);
     },
     REAL_GIT_MS,
   );
