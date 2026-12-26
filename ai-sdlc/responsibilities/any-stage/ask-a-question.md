@@ -9,7 +9,7 @@
 
 <do>
 
-- For a gate that fails only in files that equal the main branch: first do the merge steps for that case.
+- For a gate that fails only in files that equal the main branch, do first what `ai-sdlc/common-knowledge/gates/a-gate-fails-only-in-files-that-match-origin-main.md` says.
 - Otherwise add the effect `comment` with the marker <fact>tracker.markers:question</fact>, in the question format, with ranked options.
 - Name the line of the list that the question meets: `Never: <id>`. The runner files a question with no such line as a model decision.
 - Commit your work in progress in the worktree. Add no effect `push`: the runner keeps a worktree that is not clean after a blocked run.
