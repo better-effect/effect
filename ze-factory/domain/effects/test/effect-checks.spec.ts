@@ -197,12 +197,13 @@ describe('effect-checks: unit tests generated from this BDD description: Given a
     expect(checkMarkerBody('queued', `QUEUED sha=${OTHER}`, facts)).toContain('sha=');
   });
 
-  it('[ECK-09] DISPUTE ACCEPTED takes a repair commit of the run that is not the head', () => {
+  it('[ECK-09] DISPUTE ACCEPTED takes a repair commit of the run that is not the head, or the head of the branch that an earlier run pushed', () => {
     const dispute = [comment(1, 'DISPUTE round=1 worker=w model=m head=abc')];
     const body = (sha: string): string =>
       `DISPUTE ACCEPTED round=1 worker=${SAMPLE_AGENT} model=${SAMPLE_MODEL} sha=${sha}`;
     const facts = factsOf({ state: 'red', remoteHead: PUSHED }, dispute);
     expect(checkMarkerBody('dispute-accepted', body(OTHER), facts)).toBeUndefined();
+    expect(checkMarkerBody('dispute-accepted', body(PUSHED), facts)).toBeUndefined();
     expect(checkMarkerBody('dispute-accepted', body('f'.repeat(40)), facts)).toContain(
       'commit of this run',
     );
