@@ -150,7 +150,7 @@ describe('codemod', () => {
   );
 
   it(
-    '[codemod] a cache built in a generator is created once outside the op it becomes (T-1317)',
+    '[codemod] [regression] a cache built in a generator is created once outside the op it becomes (T-1317)',
     async () => {
       const dir = await makeProject({ 'src/h.ts': CACHE_IN_OP });
       const plugin = await loadRealPlugin();
@@ -164,7 +164,7 @@ describe('codemod', () => {
       expect(memoAt).toBeGreaterThan(-1);
       expect(memoAt).toBeLessThan(text.indexOf('export const program'));
       const draft = (result.applied ?? []).find(
-        (entry) => entry.rule === 'migrate-cache' && entry.line === 4,
+        (entry) => entry.rule === 'migrate-cache' && entry.key === 'Cache.makeWith',
       );
       expect(draft).toStrictEqual(draftWith({ file: 'src/h.ts', key: 'Cache.makeWith' }));
       const known = new Set(MAPPING.map((entry) => entry.key));
