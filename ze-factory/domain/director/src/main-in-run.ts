@@ -57,29 +57,43 @@ function settledTree(
   });
 }
 
+function resumedMergeHead(a: ActInput, held: Held): string | undefined {
+  const { proposal, mainMerge } = held.run;
+  if (
+    mainMerge === undefined ||
+    proposal?.base !== mainMerge ||
+    proposal.head !== mainMerge ||
+    proposal.verified ||
+    a.result.change?.base !== mainMerge ||
+    !a.order.inputs.some((item) => item.name === RESUMED_FILE)
+  ) {
+    return undefined;
+  }
+  return mainMerge;
+}
+
+function retryResumedOutput(
+  a: ActInput,
+  held: Held,
+  path: string,
+  head: string,
+): Op<Step, StateError> {
+  return op<{ errors: StateError }>('main-in-run-resumed-retry')(async (ctx) => {
+    const made = await ctx.use(mergedOutputs(a, held, { path, head }));
+    if (made.kind === 'ended') return made.step;
+    if (made.kind === 'broken') {
+      return ctx.use(givenBack(a, held, made, 'The director retried the generated output batch.'));
+    }
+    return GO;
+  });
+}
+
 function afterChange(a: ActInput, held: Held, path: string): Op<Step, StateError> {
+  const resumeHead = resumedMergeHead(a, held);
+  if (resumeHead !== undefined) return retryResumedOutput(a, held, path, resumeHead);
   return op<{ errors: StateError }>('main-in-run-after-change')(async (ctx) => {
     const receipt = held.run.proposal;
-    if (receipt === undefined) return GO;
-    const mergeHead = held.run.mainMerge;
-    const resumedRetry =
-      mergeHead !== undefined &&
-      receipt.base === mergeHead &&
-      receipt.head === mergeHead &&
-      !receipt.verified &&
-      a.result.change?.base === mergeHead &&
-      a.order.inputs.some((item) => item.name === RESUMED_FILE);
-    if (resumedRetry && mergeHead !== undefined) {
-      const made = await ctx.use(mergedOutputs(a, held, { path, head: mergeHead }));
-      if (made.kind === 'ended') return made.step;
-      if (made.kind === 'broken') {
-        return ctx.use(
-          givenBack(a, held, made, 'The director retried the generated output batch.'),
-        );
-      }
-      return GO;
-    }
-    if (mergeHead !== undefined) return GO;
+    if (receipt === undefined || held.run.mainMerge !== undefined) return GO;
     const conflicted = await ctx.use(a.d.exists(`${held.run.runDir}/${MAIN_CONFLICT_PATH}`));
     if (!conflicted) return GO;
     const tried = await ctx.use(mergeTried(a, path));

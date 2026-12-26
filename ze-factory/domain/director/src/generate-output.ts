@@ -56,15 +56,11 @@ export function settledOutput(a: ActInput, input: OneRun): Op<Settled> {
     const changed = changedBy(before, after.value, (file) => isOutput(writes, file));
     if (changed.length === 0) return SAME;
     if (ok && batch) return { kind: 'settled', written: changed };
-    const done = await inner.use(
-      attempt(
-        ok
-          ? git.stagePaths(path, changed)
-          : batch
-            ? git.restorePaths(path, changed)
-            : broughtBack(a, path, changed, after.value),
-      ),
-    );
+    let operation: Op<void, GitError | StateError>;
+    if (ok) operation = git.stagePaths(path, changed);
+    else if (batch) operation = git.restorePaths(path, changed);
+    else operation = broughtBack(a, path, changed, after.value);
+    const done = await inner.use(attempt(operation));
     if (done.kind !== 'ok') return FAILED;
     return ok ? { kind: 'settled', written: changed } : SAME;
   });

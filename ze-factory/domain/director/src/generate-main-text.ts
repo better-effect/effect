@@ -48,7 +48,7 @@ function decodedGitPath(path: string): string {
       at += 1;
       continue;
     }
-    const octal = quoted.slice(at + 1, at + 4).match(/^[0-7]{1,3}/u)?.[0];
+    const octal = /^[0-7]{1,3}/u.exec(quoted.slice(at + 1, at + 4))?.[0];
     if (octal !== undefined) {
       bytes.push(Number.parseInt(octal, 8));
       at += octal.length;
