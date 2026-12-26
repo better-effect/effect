@@ -128,7 +128,7 @@ describe('core/op', () => {
       const output: string[] = [];
       for (const [index, line] of lines.entries()) {
         const edit = script[index];
-        if (edit === undefined || edit.context !== line) {
+        if (edit?.context !== line) {
           return Promise.resolve(ctx.fail(new PatchRejected({ file })));
         }
         output.push(edit.replacement ?? line);
