@@ -18,8 +18,15 @@ export interface Probe {
 }
 
 export function probeOf(options: LimiterOptions, clock: FakeClock = fakeClock()): Probe {
+  return probeWrapped(limiter(options), clock);
+}
+
+export function probeWrapped(
+  wrap: ReturnType<typeof limiter>,
+  clock: FakeClock = fakeClock(),
+): Probe {
   const subject = scripted(() => succeed('ran'));
-  const limited = limiter(options)(subject.op);
+  const limited = wrap(subject.op);
   const call = async (): Promise<Seen> => {
     const outcome = await run(limited, {}, { clock });
     return outcome.kind === 'failure' ? outcome.error.retryAfter : outcome.kind;

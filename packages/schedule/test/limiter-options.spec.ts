@@ -2,9 +2,9 @@ import { op, run } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import { DEFAULT_LIMITER_ALGORITHM, DEFAULT_LIMITER_WAIT, limiter } from '../src/index.ts';
 import type { LimiterOptions } from '../src/index.ts';
-import { memoryStore, probeOf } from './support/limiter.ts';
+import { memoryStore, probeOf, probeWrapped } from './support/limiter.ts';
 import type { MemoryStore, Probe, Seen, StoreCall } from './support/limiter.ts';
-import { scripted, succeed, throwNow } from './support/ops.ts';
+import { throwNow } from './support/ops.ts';
 
 const OPTION_NAMES: readonly string[] = ['algorithm', 'key', 'limit', 'store', 'wait', 'window'];
 
@@ -21,14 +21,8 @@ function algorithmRefusal(got: string): string {
   return `limiter needs an algorithm of 'token-bucket' or 'fixed-window', got ${got}`;
 }
 
-interface Build {
-  readonly build: () => unknown;
-  readonly runs: () => number;
-}
-
-function buildOf(options: LimiterOptions): Build {
-  const subject = scripted(() => succeed('ran'));
-  return { build: () => limiter(options)(subject.op), runs: subject.runs };
+function buildOf(options: LimiterOptions): () => unknown {
+  return () => limiter(options);
 }
 
 function firstOptions(store: MemoryStore): LimiterOptions {
@@ -72,19 +66,17 @@ describe('schedule/limiter options', () => {
   it('[LMO-01] a limit that is not a positive safe integer is a RangeError that names limit', () => {
     const refused = [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1];
     for (const limit of refused) {
-      const { build, runs } = buildOf({ limit, window: 1000 });
+      const build = buildOf({ limit, window: 1000 });
       expect(build).toThrow(RangeError);
       expect(build).toThrow(new RangeError(LIMIT_REFUSAL));
-      expect(runs()).toBe(0);
     }
   });
 
   it('[LMO-02] a window that is not a positive finite number is a RangeError that names window', () => {
     for (const window of [0, -5, Number.NaN, Number.POSITIVE_INFINITY]) {
-      const { build, runs } = buildOf({ limit: 2, window });
+      const build = buildOf({ limit: 2, window });
       expect(build).toThrow(RangeError);
       expect(build).toThrow(new RangeError(WINDOW_REFUSAL));
-      expect(runs()).toBe(0);
     }
   });
 
@@ -105,7 +97,12 @@ describe('schedule/limiter options', () => {
         return Reflect.get(from, name);
       },
     });
-    const { calls } = probeOf(options);
+    const wrap = limiter(options);
+    expect(reads.toSorted()).toStrictEqual(OPTION_NAMES);
+    for (const [name, value] of Object.entries(laterOptions(memoryStore()))) {
+      expect(Reflect.set(options, name, value)).toBe(true);
+    }
+    const { calls } = probeWrapped(wrap);
     expect(reads.toSorted()).toStrictEqual(OPTION_NAMES);
     expect(await calls(3)).toStrictEqual(['ok', 'ok', 1000]);
     expect(reads.toSorted()).toStrictEqual(OPTION_NAMES);
@@ -132,11 +129,11 @@ describe('schedule/limiter options', () => {
     const first = memoryStore();
     const later = memoryStore();
     const options = firstOptions(first);
-    const probe = probeOf(options);
+    const wrap = limiter(options);
     for (const [name, value] of Object.entries(laterOptions(later))) {
       expect(Reflect.set(options, name, value)).toBe(true);
     }
-    expect(await drainedThenHalfway(probe)).toStrictEqual(['ok', 'ok', 1000, 500]);
+    expect(await drainedThenHalfway(probeWrapped(wrap))).toStrictEqual(['ok', 'ok', 1000, 500]);
     expect(first.calls).toStrictEqual(FIRST_STORE_CALLS);
     expect(later.calls).toStrictEqual([]);
   });
@@ -150,11 +147,10 @@ describe('schedule/limiter options', () => {
         get: (from, read): unknown => (read === name ? throwNow(thrown) : Reflect.get(from, read)),
       });
       for (const options of [withGetter, withTrap]) {
-        const { build, runs } = buildOf(options);
+        const build = buildOf(options);
         const outcome = await run(op('build')(async () => Promise.resolve(build())));
         expect(outcome.kind).toBe('defect');
         expect(outcome.kind === 'defect' && outcome.defect).toBe(thrown);
-        expect(runs()).toBe(0);
       }
     }
   });
@@ -166,10 +162,9 @@ describe('schedule/limiter options', () => {
 
   it('[LMO-09] [DL-388] an unknown algorithm string is a TypeError that names the option, both values and the quoted string, and the op never runs', () => {
     for (const algorithm of ['fixed_window', '', 'Token-Bucket']) {
-      const { build, runs } = buildOf(withOptions({ algorithm }));
+      const build = buildOf(withOptions({ algorithm }));
       expect(build).toThrow(TypeError);
       expect(build).toThrow(new TypeError(algorithmRefusal(`'${algorithm}'`)));
-      expect(runs()).toBe(0);
     }
   });
 
@@ -192,10 +187,9 @@ describe('schedule/limiter options', () => {
       [hostile, 'object'],
     ];
     for (const [algorithm, got] of rows) {
-      const { build, runs } = buildOf(withOptions({ algorithm }));
+      const build = buildOf(withOptions({ algorithm }));
       expect(build).toThrow(TypeError);
       expect(build).toThrow(new TypeError(algorithmRefusal(got)));
-      expect(runs()).toBe(0);
     }
     expect(ran).toBe(0);
   });
@@ -216,10 +210,10 @@ describe('schedule/limiter options', () => {
 
   it('[LMO-12] a bad limit is reported before a bad window, and a bad window before a bad algorithm', () => {
     const all = buildOf(withOptions({ limit: 0, window: 0, algorithm: 'later' }));
-    expect(all.build).toThrow(new RangeError(LIMIT_REFUSAL));
+    expect(all).toThrow(new RangeError(LIMIT_REFUSAL));
     const two = buildOf(withOptions({ window: 0, algorithm: 'later' }));
-    expect(two.build).toThrow(new RangeError(WINDOW_REFUSAL));
+    expect(two).toThrow(new RangeError(WINDOW_REFUSAL));
     const one = buildOf(withOptions({ algorithm: 'later' }));
-    expect(one.build).toThrow(new TypeError(algorithmRefusal("'later'")));
+    expect(one).toThrow(new TypeError(algorithmRefusal("'later'")));
   });
 });

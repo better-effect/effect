@@ -2,7 +2,7 @@ import { run } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
 import { RateLimitExceeded, limiter } from '../src/index.ts';
-import { probeOf } from './support/limiter.ts';
+import { probeOf, probeWrapped } from './support/limiter.ts';
 import { failWith, scripted, succeed } from './support/ops.ts';
 import { Busy } from './support/retry.ts';
 
@@ -132,6 +132,13 @@ describe('schedule/limiter', () => {
     expect(await first.calls(2)).toStrictEqual(['ok', 1000]);
     expect(await second.calls(2)).toStrictEqual(['ok', 1000]);
     expect(await first.calls(1)).toStrictEqual([1000]);
+
+    const shared = limiter(options);
+    const one = probeWrapped(shared, clock);
+    const other = probeWrapped(shared, clock);
+    expect(await one.calls(1)).toStrictEqual(['ok']);
+    expect(await other.calls(1)).toStrictEqual([1000]);
+    expect(other.runs()).toBe(0);
   });
 
   it('[LMR-11] without a store the error has no key, also not in toJSON', async () => {
@@ -173,17 +180,17 @@ describe('schedule/limiter', () => {
   it('[LMR-14] a clock that goes back admits no extra call and retryAfter includes that time', async () => {
     const bucket = probeOf({ limit: 2, window: 1000 }, fakeClock({ now: 5000 }));
     expect(await bucket.calls(1)).toStrictEqual(['ok']);
-    await bucket.clock.set(4000);
+    await bucket.clock.setTime(4000);
     expect(await bucket.calls(2)).toStrictEqual(['ok', 1500]);
-    await bucket.clock.set(6000);
+    await bucket.clock.setTime(6000);
     expect(await bucket.calls(3)).toStrictEqual(['ok', 'ok', 500]);
 
     const options = { limit: 2, window: 1000, algorithm: 'fixed-window' } as const;
     const period = probeOf(options, fakeClock({ now: 5000 }));
     expect(await period.calls(1)).toStrictEqual(['ok']);
-    await period.clock.set(4000);
+    await period.clock.setTime(4000);
     expect(await period.calls(2)).toStrictEqual(['ok', 2000]);
-    await period.clock.set(6000);
+    await period.clock.setTime(6000);
     expect(await period.calls(3)).toStrictEqual(['ok', 'ok', 1000]);
   });
 
