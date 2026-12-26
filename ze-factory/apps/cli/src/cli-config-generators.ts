@@ -1,6 +1,6 @@
 import { settleSync } from '@better-effect/kernel';
 import { isArray, isRecord, isString } from '@better-effect/kernel/guards';
-import type { GeneratorConfig } from '@better-effect/zf-model';
+import type { GeneratorConfig, GeneratorOutput } from '@better-effect/zf-model';
 import { sectionListIn } from './cli-config-section.ts';
 
 const KEY = 'generators';
@@ -14,6 +14,10 @@ function isInsidePath(value: unknown): value is string {
   return isString(value) && value !== '' && !value.startsWith('/');
 }
 
+function isOutput(value: unknown): value is GeneratorOutput {
+  return isArray(value) ? value.length > 0 && value.every(isInsidePath) : isInsidePath(value);
+}
+
 function isCommand(value: unknown): value is readonly string[] {
   return isArray(value) && value.length > 0 && value.every(isString) && value[0] !== '';
 }
@@ -22,7 +26,7 @@ function generatorOf(value: unknown): GeneratorConfig | undefined {
   if (!isRecord(value)) return undefined;
   const { when, repairs, writes, command } = value;
   if (repairs !== undefined && !isPattern(repairs)) return undefined;
-  return isPattern(when) && isInsidePath(writes) && isCommand(command)
+  return isPattern(when) && isOutput(writes) && isCommand(command)
     ? { when, writes, command, ...(repairs === undefined ? {} : { repairs }) }
     : undefined;
 }
