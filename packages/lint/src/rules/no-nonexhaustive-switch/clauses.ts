@@ -48,7 +48,7 @@ function lastOf(body: unknown): NodeRecord | undefined {
 
 function lastStatement(clause: NodeRecord): NodeRecord | undefined {
   let last = lastOf(clause['consequent']);
-  while (last !== undefined && last['type'] === 'BlockStatement') last = lastOf(last['body']);
+  while (last?.['type'] === 'BlockStatement') last = lastOf(last['body']);
   return last;
 }
 
