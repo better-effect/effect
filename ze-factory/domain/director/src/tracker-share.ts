@@ -1,6 +1,7 @@
 import { ok, op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { ChangeFeedConfig, ItemReads, TrackerError } from '@better-effect/zf-model';
+import { isPacingMember } from '@better-effect/zf-ports';
 import type { HeldItems, TrackerMethods, TrackerPort } from '@better-effect/zf-ports';
 import { changeFeed } from './change-feed.ts';
 import type { FeedReport } from './change-feed.ts';
@@ -13,7 +14,7 @@ import {
   unchangedOf,
 } from './tracker-share-read.ts';
 import type { Ages, State } from './tracker-share-read.ts';
-import { PACING_KEYS, PASS_KEYS, READ_KEYS, dropOf, shelfOf } from './tracker-shelf.ts';
+import { PASS_KEYS, READ_KEYS, dropOf, shelfOf } from './tracker-shelf.ts';
 import type { Drop } from './tracker-shelf.ts';
 import { sharedItemsOf, unchangedItem, writtenSince } from './tracker-share-items.ts';
 
@@ -80,7 +81,7 @@ function writing(state: State, methods: TrackerMethods, key: string): unknown {
 function viewOver(state: State, methods: TrackerMethods, ages: Ages): TrackerMethods {
   const view: TrackerMethods = { ...methods };
   for (const key of Object.keys(methods)) {
-    if (PACING_KEYS.includes(key)) Reflect.deleteProperty(view, key);
+    if (isPacingMember(key)) Reflect.deleteProperty(view, key);
     else if (!READ_KEYS.includes(key) && !PASS_KEYS.includes(key)) {
       Reflect.set(view, key, writing(state, methods, key));
     }
@@ -154,9 +155,10 @@ function stateOf(port: TrackerPort, options: ShareOptions): State {
 
 function unsharedOf(
   port: TrackerPort,
-): Pick<TrackerPort, 'pausedUntil' | 'pauseUntil' | 'ciRuns' | 'ciTexts' | 'ghRead'> {
-  const { pausedUntil, pauseUntil, ciRuns, ciTexts, ghRead } = port;
+): Pick<TrackerPort, 'pausedUntil' | 'pauseUntil' | 'ciRuns' | 'ciTexts' | 'ghRead' | 'prefetch'> {
+  const { pausedUntil, pauseUntil, ciRuns, ciTexts, ghRead, prefetch } = port;
   return {
+    ...(prefetch === undefined ? {} : { prefetch }),
     ...(ghRead === undefined ? {} : { ghRead }),
     ...(pausedUntil === undefined ? {} : { pausedUntil }),
     ...(pauseUntil === undefined ? {} : { pauseUntil }),
@@ -191,9 +193,9 @@ export function shareTracker(port: TrackerPort, options: ShareOptions): TrackerS
     ...(may === undefined ? {} : { may: viewOver(state, may, NO_AGES) }),
     ...(budget === undefined ? {} : { budget }),
     ...(laneReport === undefined ? {} : { laneReport }),
+    ...unsharedOf(port),
     ...(heldItems === undefined ? {} : sharedItemsOf(state, heldItems, shareMs)),
     ...(flush === undefined ? {} : { flush }),
-    ...unsharedOf(port),
   });
   return {
     port: wrappedOver(port),

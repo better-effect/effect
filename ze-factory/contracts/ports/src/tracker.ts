@@ -1,4 +1,3 @@
-import { notImplemented } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { TrackerError } from '@better-effect/zf-model';
 import type { ChangeFeedPort } from './change-feed.ts';
@@ -45,33 +44,33 @@ export interface TrackerPacing {
 
 export type TrackerPort = TrackerMethods & TrackerPacing & ClaimRefReads;
 
-const PACING_KEYS: readonly string[] = Object.freeze([
-  'may',
-  'first',
-  'shared',
-  'watched',
-  'held',
-  'heldAt',
-  'budget',
-  'laneReport',
-  'heldItems',
-  'prefetch',
-  'flush',
-  'ghRead',
-  'pausedUntil',
-  'pauseUntil',
-  'ciRuns',
-  'ciTexts',
-  'changes',
-]);
+const PACING_MEMBERS: Readonly<Record<keyof TrackerPacing, true>> = Object.freeze({
+  may: true,
+  first: true,
+  shared: true,
+  watched: true,
+  held: true,
+  heldAt: true,
+  budget: true,
+  laneReport: true,
+  heldItems: true,
+  prefetch: true,
+  flush: true,
+  ghRead: true,
+  pausedUntil: true,
+  pauseUntil: true,
+  ciRuns: true,
+  ciTexts: true,
+  changes: true,
+});
 
-export const isPacingMember: (name: string) => boolean = notImplemented;
+export const isPacingMember = (name: string): boolean => Object.hasOwn(PACING_MEMBERS, name);
 
 function sameShape<P extends object>(view: unknown, port: P): view is P {
   if (typeof view !== 'object' || view === null) return false;
   return Object.keys(port).every(
     (key) =>
-      PACING_KEYS.includes(key) ||
+      isPacingMember(key) ||
       typeof Reflect.get(port, key) !== 'function' ||
       typeof Reflect.get(view, key) === 'function',
   );

@@ -1,5 +1,3 @@
-import { notImplemented } from '@better-effect/kernel';
-
 export interface QuestionEntry {
   readonly newest: number;
   readonly at: number;
@@ -12,5 +10,5 @@ export interface QuestionRows {
 }
 
 export function newQuestionRows(): QuestionRows {
-  return notImplemented();
+  return new Map<number, QuestionEntry>();
 }
