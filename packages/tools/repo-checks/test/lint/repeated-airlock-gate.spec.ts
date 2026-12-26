@@ -59,12 +59,12 @@ const write = (relative: string, text: string): void => {
 };
 
 const writePackages = (folder: string): void => {
-  for (const [name, fn] of [
-    ['first', 'readText'],
-    ['second', 'readAgain'],
+  for (const { name, fn } of [
+    { name: 'first', fn: 'readText' },
+    { name: 'second', fn: 'readAgain' },
   ]) {
     write(`packages/${name}/tsconfig.json`, '{}\n');
-    write(`packages/${name}/${folder}/read.ts`, wrapperOf(fn ?? ''));
+    write(`packages/${name}/${folder}/read.ts`, wrapperOf(fn));
   }
   write('tools/scripts/index.ts', 'export const script = 1;\n');
   write('ze-factory/index.ts', 'export const factory = 1;\n');

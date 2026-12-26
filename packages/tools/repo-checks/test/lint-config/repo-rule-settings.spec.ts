@@ -234,7 +234,7 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
-  it('[RC-18]the options of the root settings of no-empty and consistent-type-imports equal the ones of borrowed.recommended', () => {
+  it('[RC-18] the options of the root settings of no-empty and consistent-type-imports equal the ones of borrowed.recommended', () => {
     const noEmpty = rootOptionsOf('no-empty');
     expect(noEmpty).toStrictEqual([{ allowEmptyCatch: false }]);
     expect(noEmpty).toStrictEqual(recommendedOptionsOf('no-empty'));
