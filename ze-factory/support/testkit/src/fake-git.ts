@@ -4,6 +4,7 @@ import type { OpResult } from '@better-effect/kernel';
 import { GitError, REQUEST_BRANCH_WORDS } from '@better-effect/zf-model';
 import type {
   ChangedPath,
+  CommitFacts,
   CommitRange,
   ConfigFinding,
   GitPort,
@@ -24,6 +25,7 @@ import type { Call } from './fake-bench.ts';
 
 export const FAKE_SHA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 export const FAKE_TREE = 'cccccccccccccccccccccccccccccccccccccccc';
+export const FAKE_SNAPSHOT = 'dddddddddddddddddddddddddddddddddddddddd';
 
 export interface GitSeed {
   readonly head?: string;
@@ -69,6 +71,8 @@ export interface GitSeed {
   readonly mergeChecks?: Readonly<Record<string, MergeCheck>>;
   readonly mergedCommits?: Readonly<Record<string, MergedCommit>>;
   readonly treeCommit?: TreeCommit;
+  readonly snapshot?: CommitFacts;
+  readonly commitFacts?: Readonly<Record<string, CommitFacts>>;
   readonly branchCounts?: Readonly<Record<string, BranchCount>>;
   readonly mergedBranches?: readonly RemovedBranch[];
   readonly commitLists?: Readonly<Record<string, readonly string[]>>;
@@ -145,6 +149,7 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
   const marks = new Map<string, string>(Object.entries(seed.marks ?? {}));
   const instances = new Map<string, string>(Object.entries(seed.instances ?? {}));
   let head = seed.head ?? FAKE_SHA;
+  let snapshot: CommitFacts | undefined;
   let trees: readonly WorktreeEntry[] = seed.worktrees ?? [];
   const inv = b.invoke;
   let strayReads = 0;
@@ -464,6 +469,23 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         [ours, theirs].some(refInvalid)
           ? refused('ref-invalid', [ours, theirs])
           : ok(seed.mergeChecks?.[`${ours}|${theirs}`] ?? { kind: 'clean', tree: FAKE_TREE }),
+      ),
+    snapshotCommit: (cwd, message) =>
+      inv('snapshotCommit', [cwd, message], () => {
+        const made = { sha: FAKE_SNAPSHOT, tree: FAKE_TREE, parents: [FAKE_SHA], message };
+        snapshot = seed.snapshot ?? made;
+        return ok(snapshot);
+      }),
+    commitFacts: (cwd, sha) =>
+      inv('commitFacts', [cwd, sha], () =>
+        ok(
+          seed.commitFacts?.[sha] ?? {
+            sha,
+            tree: snapshot?.tree ?? FAKE_TREE,
+            parents: snapshot?.parents ?? [FAKE_SHA],
+            message: snapshot?.message ?? '',
+          },
+        ),
       ),
     treeCommit: (ask) =>
       inv('treeCommit', [{ ...ask }], () =>

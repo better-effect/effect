@@ -14,14 +14,14 @@ Give an op a new `fakeIds` source with the same seed in each run, and it makes t
 import { strict as assert } from 'node:assert';
 import { op, run } from '@better-effect/core';
 import type { IdSource } from '@better-effect/core';
-import { expectOk, fakeIds } from '@better-effect/test';
+import { assertOk, fakeIds } from '@better-effect/test';
 
 const makeId = op<{ deps: { ids: IdSource } }>('makeId')(async ({ deps }) =>
   deps.ids.randomUUID(),
 );
 
-const first = expectOk(await run(makeId, { ids: fakeIds({ seed: 1 }) }));
-const second = expectOk(await run(makeId, { ids: fakeIds({ seed: 1 }) }));
+const first = assertOk(await run(makeId, { ids: fakeIds({ seed: 1 }) }));
+const second = assertOk(await run(makeId, { ids: fakeIds({ seed: 1 }) }));
 
 assert.equal(second, first);
 ```

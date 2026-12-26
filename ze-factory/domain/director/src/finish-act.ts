@@ -29,6 +29,7 @@ import { endingOf, heldOf, roundOrFail } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
 import { cleanBefore, dirtyHandoff } from './finish-clean.ts';
 import { disputePatch } from './finish-dispute-patch.ts';
+import { withEarlyGates } from './finish-early-gates.ts';
 import { gates } from './finish-gate-stage.ts';
 import { settledFault } from './finish-infra.ts';
 import { releaseClaim } from './finish-release.ts';
@@ -367,6 +368,10 @@ function withResultTrace(a: ActInput, ending: Ending): Ending {
 }
 
 export function act(input: ActInput): Op<Step, StateError> {
+  return withEarlyGates(input, acted);
+}
+
+function acted(input: ActInput): Op<Step, StateError> {
   return op<{ errors: StateError }>('finish-act')(async (ctx) => {
     const a = settledHandoff(input);
     const notes: string[] = [];
