@@ -3,7 +3,7 @@ import process from 'node:process';
 import { NamedError, op, runMain } from '@better-effect/kernel';
 import { run } from '@better-effect/core';
 import { readStandardInputOp } from './airlocks/hook-io.ts';
-import { EXIT_CLEAN, EXIT_SETUP } from './exit-codes.ts';
+import { EXIT_CLEAN, EXIT_SETUP } from '@better-effect/tools-changed-files/exit-codes';
 import { takeOption } from '@better-effect/tools-io/options';
 import { hookSettingsOf } from './settings.ts';
 import { defaultTools, main } from './push-checks.ts';

@@ -1,7 +1,8 @@
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { env } from 'node:process';
 import { unreachable } from '@better-effect/core';
+import { removeTemporaryFolders, temporaryFolder } from './temporary-folders.ts';
 
 export interface FixturePackage {
   readonly files: Readonly<Record<string, string>>;
@@ -11,12 +12,17 @@ export interface FixturePackage {
   readonly fields?: Readonly<Record<string, unknown>>;
 }
 
-const BASE_CONFIG = path.resolve(import.meta.dirname, '../../../../tsconfig.base.json');
-const DEFAULT_EXPORTS: Readonly<Record<string, string>> = {
+const BASE_CONFIG_VARIABLE = 'FIXTURE_BASE_CONFIG';
+const PACKAGES_FOLDER_VARIABLE = 'FIXTURE_PACKAGES_FOLDER';
+const ROOT_GROUP = 'lint-api';
+const DEFAULT_EXPORTS: Readonly<Record<string, string>> = Object.freeze({
   '.': './src/index.ts',
   './package.json': './package.json',
-};
-const roots: string[] = [];
+});
+
+function settingOf(name: string): string {
+  return env[name] ?? unreachable(`set ${name} in the env option of the rstest config`);
+}
 
 interface PublishedExport {
   readonly types: string;
@@ -70,7 +76,7 @@ function writeText(file: string, content: string): void {
 }
 
 function writePackage(root: string, name: string, fixture: FixturePackage): void {
-  const folder = path.join(root, 'packages', name);
+  const folder = path.join(root, settingOf(PACKAGES_FOLDER_VARIABLE), name);
   writeText(path.join(folder, 'package.json'), JSON.stringify(manifestOf(name, fixture), null, 2));
   for (const [relative, content] of Object.entries(fixture.files)) {
     writeText(path.join(folder, relative), content);
@@ -80,9 +86,9 @@ function writePackage(root: string, name: string, fixture: FixturePackage): void
 export function createFixtureRoot(
   packages: Readonly<Record<string, string | FixturePackage>>,
 ): string {
-  const root = mkdtempSync(path.join(tmpdir(), 'lint-api-'));
-  roots.push(root);
-  copyFileSync(BASE_CONFIG, path.join(root, 'tsconfig.base.json'));
+  const root = temporaryFolder(ROOT_GROUP);
+  const baseConfig = settingOf(BASE_CONFIG_VARIABLE);
+  copyFileSync(baseConfig, path.join(root, path.basename(baseConfig)));
   for (const [name, value] of Object.entries(packages)) {
     writePackage(
       root,
@@ -94,5 +100,5 @@ export function createFixtureRoot(
 }
 
 export function removeFixtureRoots(): void {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  removeTemporaryFolders(ROOT_GROUP);
 }
