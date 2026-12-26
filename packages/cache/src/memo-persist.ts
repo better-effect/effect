@@ -135,22 +135,37 @@ function entryOf<A, E>(result: Ok<A> | Err<E>, expiresAt: number | null): Stored
     : { kind: 'failure', error: wireForm(result.error), expiresAt };
 }
 
+export type StoreReport = 'done' | 'failed' | 'skipped';
+
 export async function writeStored<A, E>(
   persist: MemoPersistOptions<A, E>,
   key: MemoKey,
   result: Ok<A> | Err<E>,
   now: number,
   ms: number,
-): Promise<void> {
-  if (result.kind === 'failure' && persist.failure === undefined) return;
-  await attempt(async () => {
+): Promise<StoreReport> {
+  if (result.kind === 'failure' && persist.failure === undefined) return 'skipped';
+  const written = await attempt(async () => {
     const expiresAt = Number.isFinite(ms) ? now + ms : null;
     const name = storeKey(persist.namespace, key);
     const entry = entryOf(result, expiresAt);
     await (expiresAt === null
       ? persist.store.set(name, entry)
       : persist.store.set(name, entry, ms));
+    return true;
   });
+  return written === true ? 'done' : 'failed';
+}
+
+export async function deleteStored<A, E>(
+  persist: MemoPersistOptions<A, E>,
+  key: MemoKey,
+): Promise<StoreReport> {
+  const deleted = await attempt(async () => {
+    await persist.store.delete(storeKey(persist.namespace, key));
+    return true;
+  });
+  return deleted === true ? 'done' : 'failed';
 }
 
 export async function waitOrAbort<T>(
