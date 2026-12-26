@@ -72,7 +72,23 @@ export type MemoOptions<
  * A memoized factory: the same arguments as the factory, and the same op type.
  * @see https://better-effect.dev/api/cache/Memoized
  */
-export type Memoized<Args extends readonly unknown[], A, E, R> = (...args: Args) => Op<A, E, R>;
+export interface Memoized<
+  Args extends readonly unknown[],
+  A,
+  E,
+  R,
+  K extends MemoKey = Extract<DefaultKey<Args>, MemoKey>,
+> {
+  (...args: Args): Op<A, E, R>;
+  readonly invalidate: (...key: KeyArg<K>) => void;
+  readonly invalidateIf: (predicate: (key: K, result: Result<A, E>) => boolean) => void;
+  readonly invalidateAll: () => void;
+  readonly refresh: (...args: Args) => Op<A, E, R>;
+  readonly peek: (...key: KeyArg<K>) => Result<A, E> | undefined;
+  readonly set: (key: K, value: A) => void;
+  readonly has: (...key: KeyArg<K>) => boolean;
+  readonly size: number;
+}
 
 interface Load<A, E> {
   readonly key: MemoKey;
@@ -138,7 +154,7 @@ function callerSignal<A, E>(
 export function memo<Args extends readonly unknown[], A, E, R, K extends MemoKey>(
   factory: (...args: Args) => Op<A, E, R>,
   options: BaseMemoOptions<NoInfer<A>, NoInfer<E>, K> & { readonly key: (...args: Args) => K },
-): Memoized<Args, A, E, R>;
+): Memoized<Args, A, E, R, K>;
 /**
  * Caches the outcomes of an op factory with no argument or one key argument.
  * @see https://better-effect.dev/api/cache/memo
@@ -148,11 +164,11 @@ export function memo<Args extends readonly [] | readonly [key: MemoKey], A, E, R
   options?: BaseMemoOptions<NoInfer<A>, NoInfer<E>, DefaultKey<Args>> & {
     readonly key?: undefined;
   },
-): Memoized<Args, A, E, R>;
+): Memoized<Args, A, E, R, DefaultKey<Args>>;
 export function memo<Args extends readonly unknown[], A, E, R>(
   factory: (...args: Args) => Op<A, E, R>,
   options?: BaseMemoOptions<A, E> & { readonly key?: ((...args: Args) => MemoKey) | undefined },
-): Memoized<Args, A, E, R> {
+): (...args: Args) => Op<A, E, R> {
   const keyOf = options?.key;
   const capacity = options?.capacity ?? DEFAULT_MEMO_CAPACITY;
   if (!usableCapacity(capacity)) {
