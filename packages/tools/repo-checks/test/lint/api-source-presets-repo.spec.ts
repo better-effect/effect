@@ -1,10 +1,15 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
+import { rowOf } from '../../../../lint/src/catalogue.ts';
 import { configs } from '../../../../lint/src/presets.ts';
-import { parsed } from '../support/source-scan.ts';
+import { SCAN_ROOT, parsed } from '../support/source-scan.ts';
 
 const API_SOURCE = parsed('docs/specs/api-sources/lint.d.ts');
 const ALL_PRESET = /configs\.all\b|`all`/u;
+const SPEC_FILE = 'docs/specs/api-spec-all.md';
+const SPEC_ROW_START = '| `@better-effect/no-throw-in-op` |';
 
 function interfaceNamed(name: string): ts.InterfaceDeclaration | undefined {
   return API_SOURCE.statements
@@ -35,5 +40,16 @@ describe('api source of the lint plugin', () => {
     const text = interfaceNamed('RuleMeta')?.getFullText(API_SOURCE) ?? '';
     expect(text).toContain('fixMessage');
     expect(text).not.toMatch(ALL_PRESET);
+  });
+
+  it('[LPK-03] the spec row of no-throw-in-op names each report and each suggestion of the rule', () => {
+    const messageIds = Object.keys(rowOf('no-throw-in-op')?.messages ?? {});
+    expect(messageIds).toContain('panicInOp');
+    const rows = readFileSync(path.join(SCAN_ROOT, SPEC_FILE), 'utf8')
+      .split('\n')
+      .filter((line) => line.startsWith(SPEC_ROW_START));
+    expect(rows).toHaveLength(1);
+    const missing = messageIds.filter((id) => rows[0]?.includes(`\`${id}\``) !== true);
+    expect(missing).toStrictEqual([]);
   });
 });
