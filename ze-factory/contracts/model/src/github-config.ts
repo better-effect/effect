@@ -14,6 +14,7 @@ export interface GithubConfig {
   readonly user?: string;
   readonly tokenEnv?: string;
   readonly client?: GithubClient;
+  readonly writes?: GithubClient;
   readonly app?: GithubAppConfig;
   readonly actsFor?: ActsFor;
 }

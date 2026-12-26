@@ -47,7 +47,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       goal: 'Exported functions declare their return type, so op types stay visible',
       severity: 'warn',
       needs: 'syntax',
-      fix: 'suggestion',
+      fix: 'fix',
       letter: 'S',
       status: 'built',
       docRow: 'REPLAN-tooling §3.3',
@@ -225,6 +225,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
           'A thrown `Error` marks a branch that cannot happen',
           'Call `return unreachable(...)` to end it as a defect on purpose',
         ],
+        panicInOp: [
+          'A `panic` of a failure that the op declares ends the run as a defect, so `recover` and `retryOnError` never see it',
+          'Return it with `return ctx.fail(new X(...))`',
+        ],
       },
     }),
   ),
@@ -338,9 +342,9 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
           'The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost',
           'check `kind` of the result before you use the value',
         ],
-        expectOk: [
+        assertOk: [
           'A test drops the result of `run` or `settle`',
-          'wrap the awaited call in `expectOk(...)`',
+          'wrap the awaited call in `assertOk(...)`',
         ],
       },
       status: 'built',
@@ -1517,7 +1521,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'airlock-at-edges',
-      goal: '`airlock` is called only in a border folder (`airlocks/**`) or the kernel (DL-196)',
+      goal: '`airlock` and `airlockSync` are called only in a border folder (`airlocks/**`) or the kernel (DL-196, DL-278)',
       severity: 'error',
       needs: 'syntax',
       fix: 'none',
@@ -1525,11 +1529,11 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       docRow: 'D1 DL-196',
       messages: {
         airlockOutsideEdge: [
-          '`airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
-          'move the call into a file under `{{borders}}`, export the op from there and import it where it is used',
+          '`airlock(...)` or `airlockSync(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
+          'move the call into a file under `{{borders}}`, export the function that holds the call from there and import it where it is used',
         ],
         borderConfigUnreadable: [
-          '`airlock(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
+          '`airlock(...)` or `airlockSync(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
           'make `{{config}}` valid JSON; comments are allowed in it',
         ],
       },
@@ -1949,6 +1953,51 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'warn',
       what: 'A `throw` inside `catch` drops the caught error, so the original failure is lost',
       how: 'Pass the caught error as `{ cause: error }` to the new error',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'complexity',
+      goal: 'Borrowed: a function has few branches (EA-01)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'RS',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.2',
+      what: 'A function has too many branches to follow',
+      how: 'Move a group of branches into a named helper function, as in `const kind = kindOf(input)`',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'max-depth',
+      goal: 'Borrowed: blocks are not nested deeply (EA-01)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'RS',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.2',
+      what: 'Blocks are nested too deeply to follow',
+      how: 'Return early to remove a level of nesting, as in `if (!ready) return;`',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'max-lines-per-function',
+      goal: 'Borrowed: a function is short enough to read at a glance (EA-04)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'RS',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.2',
+      what: 'A function is too long to read at a glance',
+      how: 'Extract named steps into functions of their own, as in `const parsed = parseInput(input)`',
     }),
   ),
   Object.freeze(
