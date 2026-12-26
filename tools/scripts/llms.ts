@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
-import { NamedError, panic, settleSync } from '@better-effect/kernel';
+import { NamedError, notImplemented, panic, settleSync } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import ts from 'typescript';
 import { publicEntries, readPublicApi } from './lint-api.ts';
@@ -406,6 +406,8 @@ export function renderLlms(manifest: ApiManifest): string {
   ];
   return `${blocks.join('\n\n')}\n`;
 }
+
+export const renderNameTable: (manifest: ApiManifest) => string = notImplemented;
 
 function parseOut(args: readonly string[]): string | undefined {
   const [flag, value, ...rest] = args;
