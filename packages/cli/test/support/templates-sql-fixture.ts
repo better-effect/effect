@@ -144,6 +144,7 @@ interface Described {
 
 export interface Attempt {
   readonly calls: number;
+  readonly waits: readonly number[];
   readonly kind: string;
   readonly name?: string;
 }
