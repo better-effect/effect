@@ -1,4 +1,4 @@
-import { isAbsolute, join, relative, sep } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import {
   SymbolFlags,
   SyntaxKind,
@@ -34,7 +34,7 @@ import type {
   Symbol,
   TypeChecker,
 } from 'typescript';
-import { isInScope } from './fix-agent-scope.ts';
+import { escapes, isInScope } from './fix-agent-scope.ts';
 import type { FileEdit, FixContext, FixGenerator } from './fix.ts';
 import { fieldsOf, joinFields } from './named-error-fields.ts';
 
@@ -91,7 +91,7 @@ function keyOf(cwd: string, file: string): string {
 
 function isProjectFile(cwd: string, file: string): boolean {
   const key = relative(cwd, file);
-  return !key.startsWith('..') && !isAbsolute(key) && !key.split(sep).includes(NODE_MODULES);
+  return !escapes(key) && !key.split(sep).includes(NODE_MODULES);
 }
 
 async function configOf(context: FixContext): Promise<ParsedCommandLine | undefined> {
