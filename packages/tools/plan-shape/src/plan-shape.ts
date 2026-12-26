@@ -1,12 +1,178 @@
-import { notImplemented } from '@better-effect/kernel';
+import { causeOf, op, panic, settle, settleSync } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { Outcome, PlanSource } from '@better-effect/tools-plan-base-check';
-import type { PlanProblem } from './parse.ts';
+import {
+  EXIT_FAILURE,
+  EXIT_PASS,
+  EXIT_USAGE,
+  parseOptions,
+  readBase,
+  SOURCE,
+} from '@better-effect/tools-plan-base-check';
+import type { Options, Outcome, PlanSource } from '@better-effect/tools-plan-base-check';
+import {
+  criteria,
+  fileBlocks,
+  missingLines,
+  missingWords,
+  outsideFences,
+  placeholderLines,
+} from './parse.ts';
+import type { PlanLine, PlanProblem } from './parse.ts';
 
 export const LINE_PREFIX = 'plan-shape:';
 export const USAGE =
   'usage: plan-shape --guide <path> --block-guide <path> (--file <path> | --issue <n>) [--repo <owner/name>]';
 
-export const checkPlan: (text: string) => readonly PlanProblem[] = notImplemented;
-export const planShape: (args: readonly string[], source?: PlanSource) => Op<Outcome> =
-  notImplemented;
+const MAX_ARGS = 64;
+const QUOTE_LENGTH = 80;
+const BLOCK_GUIDE_OPTION = '--block-guide';
+const NO_BASE: PlanProblem = Object.freeze({
+  line: 0,
+  guide: 'plan',
+  message: Object.freeze([
+    `${LINE_PREFIX} the plan has no "Base:" line.`,
+    'Fix: add a line "Base: <sha>" with the output of: git rev-parse origin/main',
+  ]),
+});
+const HINTS: readonly (readonly [string, string])[] = Object.freeze([
+  ['Who', 'RED or GREEN, and the reviewer.'],
+  ['What', 'the exports, test cases or edits, with names and signatures.'],
+  ['Where', 'the package, the build project and the allowed imports.'],
+  ['When', 'RED commit, before RED READY.'],
+  ['Why', 'the acceptance criterion or decision that needs this file.'],
+  ['How', 'numbered steps and the command that checks the file.'],
+]);
+
+interface Request {
+  readonly options: Options;
+  readonly blockGuide: string;
+}
+
+function quoted(text: string): string {
+  return text.length > QUOTE_LENGTH ? `${text.slice(0, QUOTE_LENGTH)}...` : text;
+}
+
+function missingText(names: readonly string[]): string {
+  const items = names.map((name) => `no "${name}"`);
+  return [items.slice(0, -1).join(', '), ...items.slice(-1)]
+    .filter((part) => part !== '')
+    .join(' and ');
+}
+
+function blockProblems(lines: readonly PlanLine[]): readonly PlanProblem[] {
+  return fileBlocks(lines).flatMap((block): readonly PlanProblem[] => {
+    const missing = missingLines(block);
+    if (missing.length === 0) return [];
+    const hints = HINTS.filter(([label]) => missing.includes(label));
+    const message = [
+      `${LINE_PREFIX} the block for ${block.name} has ${missingText(missing)} line.`,
+      'Fix: add the missing lines.',
+      ...hints.map(([label, hint]) => `  - ${label}: ${hint}`),
+    ];
+    return [{ line: block.line, guide: 'block', message }];
+  });
+}
+
+function criterionProblems(lines: readonly PlanLine[]): readonly PlanProblem[] {
+  return criteria(lines).flatMap((criterion): readonly PlanProblem[] => {
+    const missing = missingWords(criterion);
+    if (missing.length === 0) return [];
+    const message = [
+      `${LINE_PREFIX} the criterion "${quoted(criterion.text)}" has ${missingText(missing)}.`,
+      'Fix: write the criterion as: Given <state>, when <action>, then <result>.',
+    ];
+    return [{ line: criterion.line, guide: 'plan', message }];
+  });
+}
+
+function placeholderProblems(lines: readonly PlanLine[]): readonly PlanProblem[] {
+  return placeholderLines(lines).map((line): PlanProblem => ({
+    line: line.number,
+    guide: 'plan',
+    message: [
+      `${LINE_PREFIX} line ${String(line.number)} holds a template placeholder: "${quoted(line.text)}".`,
+      'Fix: replace the placeholder with the content, or delete the line.',
+    ],
+  }));
+}
+
+export function checkPlan(text: string): readonly PlanProblem[] {
+  const lines = outsideFences(text);
+  const problems = [
+    ...blockProblems(lines),
+    ...criterionProblems(lines),
+    ...placeholderProblems(lines),
+  ].toSorted((left, right) => left.line - right.line);
+  const base = readBase(lines.map((line) => line.text).join('\n'));
+  return base === undefined ? [NO_BASE, ...problems] : problems;
+}
+
+function counted(count: number, one: string, many: string): string {
+  return `${String(count)} ${count === 1 ? one : many}`;
+}
+
+function passLine(text: string): string {
+  const lines = outsideFences(text);
+  const blocks = counted(fileBlocks(lines).length, 'file block', 'file blocks');
+  const items = counted(criteria(lines).length, 'criterion', 'criteria');
+  return `${LINE_PREFIX} the plan is complete (${blocks}, ${items}).`;
+}
+
+function report(text: string, { options, blockGuide }: Request): Outcome {
+  const problems = checkPlan(text);
+  if (problems.length === 0) return { code: EXIT_PASS, lines: [passLine(text)] };
+  const lines = problems.flatMap((problem) => [
+    ...problem.message,
+    `Guide: ${problem.guide === 'plan' ? options.guide : blockGuide}`,
+  ]);
+  return { code: EXIT_FAILURE, lines };
+}
+
+function copyArgs(args: readonly string[]): readonly string[] | undefined {
+  const { length } = args;
+  if (!Number.isInteger(length) || length < 0 || length > MAX_ARGS) return undefined;
+  const copy: string[] = [];
+  for (let index = 0; index < length; index += 1) copy.push(args[index] ?? '');
+  return copy;
+}
+
+function splitBlockGuide(args: readonly string[]): {
+  readonly blockGuide: string | undefined;
+  readonly rest: readonly string[];
+} {
+  const rest: string[] = [];
+  let blockGuide: string | undefined;
+  for (let index = 0; index < args.length; index += 2) {
+    const pair = args.slice(index, index + 2);
+    const [name, value] = pair;
+    if (name === BLOCK_GUIDE_OPTION && value !== undefined) blockGuide = value;
+    else rest.push(...pair);
+  }
+  return { blockGuide, rest };
+}
+
+function requestOf(args: readonly string[]): Request | undefined {
+  const { blockGuide, rest } = splitBlockGuide(args);
+  const options = parseOptions(rest);
+  if (options === undefined || blockGuide === undefined || blockGuide === '') return undefined;
+  return { options, blockGuide };
+}
+
+function failure(reason: string): Outcome {
+  return { code: EXIT_FAILURE, lines: [`${LINE_PREFIX} ${reason}.`] };
+}
+
+export function planShape(args: readonly string[], source: PlanSource = SOURCE): Op<Outcome> {
+  return op('plan-shape')(async (ctx) => {
+    const copy = settleSync(() => copyArgs(args));
+    if (copy.kind !== 'ok' || copy.value === undefined) return failure('cannot read the arguments');
+    const request = requestOf(copy.value);
+    if (request === undefined) return { code: EXIT_USAGE, lines: [USAGE] };
+    const called = settleSync(() => source(request.options));
+    if (called.kind !== 'ok') return failure('cannot read the plan source');
+    const text = await ctx.use(settle(called.value));
+    if (text.kind === 'failure') return failure(text.error.message);
+    if (text.kind !== 'ok') return panic(causeOf(text));
+    return report(text.value, request);
+  });
+}
