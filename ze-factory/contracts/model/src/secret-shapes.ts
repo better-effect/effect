@@ -1,4 +1,4 @@
-import { stripVTControlCharacters } from 'node:util';
+import util from 'node:util';
 
 type Shape = readonly [string, Readonly<RegExp>];
 
@@ -38,7 +38,7 @@ const PLAIN_WORD: Readonly<RegExp> = Object.freeze(/^(?:[A-Z]?[a-z]*|[A-Z]+|\d{1
 const READABLE_WORDS = 3;
 
 export function plainText(text: string): string {
-  return stripVTControlCharacters(text);
+  return util.stripVTControlCharacters(text);
 }
 
 function assignedIn(text: string): readonly string[] {

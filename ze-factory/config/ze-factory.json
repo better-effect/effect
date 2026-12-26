@@ -142,6 +142,7 @@
       "eventEverySeconds": 60
     },
     "backgroundAgeSeconds": 600,
+    "keepPlacesMinutes": 30,
     "staggerSeconds": 15,
     "followWindowSeconds": 0
   },
@@ -192,7 +193,15 @@
   "gateExecutor": {
     "kind": "overflow",
     "maxLocalWaitSeconds": 300,
-    "ciGates": ["vocabulary", "lint-types", "red-lint-types", "red-repository", "api-report"],
+    "alwaysCi": ["clean-room"],
+    "ciGates": [
+      "vocabulary",
+      "lint-types",
+      "red-lint-types",
+      "red-repository",
+      "api-report",
+      "clean-room"
+    ],
     "workflow": ".github/workflows/runner-gates.yml",
     "reuseWorkflows": [".github/workflows/ci.yml"],
     "startSeconds": 90,
