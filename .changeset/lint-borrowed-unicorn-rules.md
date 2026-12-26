@@ -1,3 +1,4 @@
+---
 '@better-effect/lint': minor
 ---
 
