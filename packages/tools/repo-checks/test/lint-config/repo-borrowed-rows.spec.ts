@@ -228,6 +228,22 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.internal).toHaveLength(1);
   });
 
+  it('[BR-24] local/no-shared-copy is an oxlint-only row that warns at the root and is an error on touched sources, scripts and specs', () => {
+    const found = rowOf('local/no-shared-copy');
+    const files = [...SRC, ...TOOL_PACKAGE_SRC, 'tools/scripts/**/*.ts', ...SPEC_FILES];
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toMatchObject([
+      {
+        gate: 'root',
+        level: 'warn',
+        reason: 'warn for the repository; enforced on touched files',
+        files,
+      },
+      { gate: 'changed', level: 'error', files },
+    ]);
+    expect(found?.internal).toHaveLength(2);
+  });
+
   it('[BR-6] method-signature-style requires properties across TypeScript files', () => {
     expect(rowOf('@typescript-eslint/method-signature-style')?.internal).toStrictEqual([
       { gate: 'root', level: 'error', files: EVERY_TS, options: ['property'] },
