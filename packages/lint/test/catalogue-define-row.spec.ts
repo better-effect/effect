@@ -51,6 +51,21 @@ const ROW_DIGESTS: Readonly<Record<string, string>> = {
   'no-effect-import': '176e8b326c4cb87bdc124b65b1f3f20c1ac17955fc6670d5a55daa5663103b36',
 };
 const MOVED_IDS = Object.keys(ROW_DIGESTS);
+const BORROWED_KEYS = {
+  recommended: [
+    'no-empty',
+    'no-eval',
+    'no-new-func',
+    'no-unsafe-finally',
+    'no-async-promise-executor',
+    'complexity',
+    'max-depth',
+    'max-lines-per-function',
+    'typescript/no-namespace',
+    'typescript/consistent-type-imports',
+  ],
+  'migrate-from-effect': ['no-empty', 'typescript/consistent-type-imports'],
+} as const;
 
 afterAll(() => {
   for (const root of scratchRoots) {
@@ -287,12 +302,14 @@ describe('[catalogue-define-row][DL-427] a rule folder holds a typed row and the
     }
   });
 
-  it('[CDR-21] the rendered oxlint presets list the plugin rules sorted by id', () => {
+  it('[CDR-21] the rendered oxlint presets list the plugin rules sorted by id, then the borrowed rules in their order', () => {
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
-      const text = renderOxlintPreset(name);
-      const own = [...text.matchAll(/"(@better-effect\/[^"]+)":/g)].map((match) => match[1] ?? '');
+      const parsed: unknown = JSON.parse(renderOxlintPreset(name));
+      const rules: unknown = Reflect.get(Object(parsed), 'rules');
+      const keys = typeof rules === 'object' && rules !== null ? Object.keys(rules) : [];
+      const own = keys.filter((id) => id.startsWith('@better-effect/'));
       expect(own.length, name).toBeGreaterThan(0);
-      expect(own, name).toStrictEqual([...own].toSorted());
+      expect(keys, name).toStrictEqual([...own.toSorted(), ...BORROWED_KEYS[name]]);
     }
   });
 });
