@@ -16,7 +16,6 @@
     }
   },
   "dependencies": {
-    "@better-effect/kernel": "workspace:*",
     "@better-effect/tools-changed-files": "workspace:*",
     "@better-effect/tools-io": "workspace:*",
     "oxfmt": "catalog:"

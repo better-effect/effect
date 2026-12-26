@@ -764,9 +764,6 @@ importers:
 
   packages/tools/pr-size:
     dependencies:
-      '@better-effect/kernel':
-        specifier: workspace:*
-        version: link:../../kernel
       '@better-effect/tools-changed-files':
         specifier: workspace:*
         version: link:../changed-files
