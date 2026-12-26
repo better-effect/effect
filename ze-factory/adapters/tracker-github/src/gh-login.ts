@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { asResult, causeOf, err, op, panic } from '@better-effect/kernel';
+import { asResult, causeOf, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { ExecError } from '@better-effect/zf-model';
 import type {
@@ -10,7 +10,8 @@ import type {
   TrackerError,
 } from '@better-effect/zf-model';
 import type { Exec, ExecInput, ExecOutput } from '@better-effect/zf-ports';
-import { keyOfFile, keyOfText } from './app-key.ts';
+import { isMissing } from './airlocks/app-key.ts';
+import { keyOfFile, keyOfText, keyPathOf } from './app-key.ts';
 import { appLogin } from './app-login.ts';
 import type { AppCheck, AppLogin, AppLoginInput } from './app-login.ts';
 import { ghAuthToken } from './auth-token.ts';
@@ -20,7 +21,9 @@ export const TOKEN_MASK = '***';
 export const LOGIN_LIMIT_MS = 20_000;
 const REFUSED: Readonly<RegExp> = Object.freeze(/HTTP 401|Bad credentials/iu);
 const DEFAULT_HOST = 'github.com';
-const INTEGRATION: Readonly<RegExp> = Object.freeze(/Resource not accessible by integration/iu);
+const INTEGRATION: Readonly<RegExp> = Object.freeze(
+  /Resource not accessible by integration|refusing to allow a GitHub App to/iu,
+);
 const UNSENT_TEXT =
   'gh: no GitHub token, so the call was not sent: connection refused by the login of the App';
 const tokenShape = (): RegExp =>
@@ -49,6 +52,7 @@ export interface GhLogin {
   readonly asUser: (inner: Exec) => Exec;
   readonly actor: () => string | undefined;
   readonly actsFor: () => ActsFor;
+  readonly appOff: () => string | undefined;
   readonly checkApp: (repository: string) => Op<AppCheck | undefined>;
 }
 
@@ -148,39 +152,41 @@ function withToken(
 interface AppSide {
   readonly config: GithubAppConfig;
   readonly actsFor: ActsFor;
-  readonly login: AppLogin;
-  readonly unset: string | undefined;
+  readonly login: AppLogin | undefined;
+  readonly off: string | undefined;
 }
 
-function noKey(why: string): AppLoginInput['key'] {
-  return () => async () => Promise.resolve(err(loginLost(why)));
-}
+type KeySource =
+  | { readonly kind: 'key'; readonly key: AppLoginInput['key'] }
+  | { readonly kind: 'none'; readonly why: string };
 
-function keyReader(
-  input: GhLoginInput,
-  config: GithubAppConfig,
-): { readonly key: AppLoginInput['key']; readonly unset: string | undefined } {
-  const { privateKeyFile: file, privateKeyEnv: variable } = config;
+function keySourceOf(input: GhLoginInput, config: GithubAppConfig): KeySource {
+  const { privateKeyFile: file = '', privateKeyEnv: variable } = config;
   if (variable !== undefined) {
     const text = input.env[variable] ?? '';
     input.forget(variable);
-    const why = `the variable ${variable} is empty`;
-    if (text.trim() === '') return { key: noKey(why), unset: why };
-    return { key: () => keyOfText(text), unset: undefined };
+    return text.trim() === ''
+      ? { kind: 'none', why: `the variable ${variable} is empty` }
+      : { kind: 'key', key: () => keyOfText(text) };
   }
   const { home = '', repositories = () => [] } = input.app ?? {};
-  return {
-    key: () => keyOfFile({ file: file ?? '', home, repositories: repositories() }),
-    unset: undefined,
-  };
+  const missing = isMissing(keyPathOf({ file, home }));
+  if (missing.kind === 'ok' && missing.value) {
+    return { kind: 'none', why: 'no key file on this machine' };
+  }
+  return { kind: 'key', key: () => keyOfFile({ file, home, repositories: repositories() }) };
 }
 
 function appSide(input: GhLoginInput, config: GithubConfig | undefined): AppSide | undefined {
   if (config?.app === undefined || input.app === undefined) return undefined;
   const { app, actsFor = {} } = config;
-  const { key, unset } = keyReader(input, app);
-  const login = appLogin({ app, actsFor, key, call: input.app.call });
-  return { config: app, actsFor, login, unset };
+  const source = keySourceOf(input, app);
+  if (source.kind === 'none') {
+    const off = `GitHub App: ${source.why}, the user token sends the calls`;
+    return { config: app, actsFor, login: undefined, off };
+  }
+  const login = appLogin({ app, actsFor, key: source.key, call: input.app.call });
+  return { config: app, actsFor, login, off: undefined };
 }
 
 function sameApp(side: AppSide | undefined, config: GithubConfig | undefined): boolean {
@@ -191,11 +197,8 @@ function sameApp(side: AppSide | undefined, config: GithubConfig | undefined): b
 
 function checkedApp(side: AppSide | undefined, repository: string): Op<AppCheck | undefined> {
   return op('gh-login-app-check')(async (ctx) => {
-    if (side === undefined) return undefined;
-    if (side.unset !== undefined) {
-      return { kind: 'unchecked', lines: [`GitHub App: not checked: ${side.unset}`] };
-    }
-    return ctx.use(side.login.check(repository));
+    if (side?.off !== undefined) return { kind: 'unchecked', lines: [side.off] };
+    return side?.login === undefined ? undefined : ctx.use(side.login.check(repository));
   });
 }
 
@@ -237,19 +240,20 @@ export function ghLogin(input: GhLoginInput): GhLogin {
       if (!sameApp(app, config)) app = appSide(input, config);
       useUser(sourceOf(config));
     },
-    named: () => app !== undefined || source !== undefined,
+    named: () => app?.login !== undefined || source !== undefined,
     inProcess: () => http,
     writesInProcess: () => httpWrites,
-    rotates: () => app !== undefined,
-    token: () => app?.login.token() ?? userToken(),
-    actor: () => app?.login.actor(),
+    rotates: () => app?.login !== undefined,
+    token: () => app?.login?.token() ?? userToken(),
+    actor: () => app?.login?.actor(),
     actsFor: () => actsFor,
+    appOff: () => app?.off,
     checkApp: (repository) => checkedApp(app, repository),
     asUser,
     wrap: (inner) => (call) => {
-      if (app === undefined) return asUser(inner)(call);
+      const login = app?.login;
+      if (login === undefined) return asUser(inner)(call);
       if (call.command !== 'gh') return inner(call);
-      const { login } = app;
       let tries = 0;
       return withToken(inner, call, login.token, (token) => {
         login.drop(token);
