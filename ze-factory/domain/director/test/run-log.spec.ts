@@ -10,7 +10,7 @@ import {
 } from '@better-effect/zf-testkit';
 import type { FakeLog } from '@better-effect/zf-testkit';
 import type { DirectorState } from '@better-effect/zf-model';
-import type { Log } from '@better-effect/zf-ports';
+import type { Log, LogEvent } from '@better-effect/zf-ports';
 import { runLog } from '../src/run-log.ts';
 
 const RUN = sampleRun();
@@ -53,17 +53,21 @@ describe('run log: unit tests generated from this BDD description: Given the sta
     expect(base.events[0]?.detail).toStrictEqual({ harness, model });
   });
 
-  it('[RLG-02] an event that names a run which left its slot keeps the issue and the state of that run (valid)', () => {
+  it('[RLG-02] [regression] an event that names a run which left its slot keeps the issue and the state of that run (valid)', () => {
     const { base, log, free } = rig();
-    log.event({ slot: SAMPLE_SLOT, event: 'one' });
+    log.event({ slot: SAMPLE_SLOT, event: 'board-read' });
     free();
     log.event({ slot: SAMPLE_SLOT, runId: SAMPLE_RUN, event: 'trace-posted' });
     expect(named(base, 'trace-posted')).toMatchObject(OWN);
   });
 
-  it('[RLG-03] an event of a free slot, of no slot, or of another item than the item of the run is not changed (invalid)', () => {
+  it('[RLG-03] [regression] an event of a free slot, of no slot, or of another item than the item of the run is not changed (invalid)', () => {
     const { base, log, free } = rig();
-    const other = { slot: SAMPLE_SLOT, event: 'line-skipped', detail: { issue: SAMPLE_ISSUE + 1 } };
+    const other: LogEvent = {
+      slot: SAMPLE_SLOT,
+      event: 'line-skipped',
+      detail: { issue: SAMPLE_ISSUE + 1 },
+    };
     log.event(other);
     log.event({ event: 'board-read' });
     free();

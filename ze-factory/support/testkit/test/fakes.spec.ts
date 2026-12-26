@@ -266,17 +266,17 @@ describe('fakes: unit tests generated from this BDD description: Given each fake
     expect(await value(git.log('/w/b', 'origin/main..HEAD'))).toStrictEqual([]);
   });
 
-  it('[ADFK-18] the fake log files its lines, and the fake signals count and wake the waiter', async () => {
+  it('[ADFK-18] [regression] the fake log files its lines, and the fake signals count and wake the waiter', async () => {
     const log = fakeLog();
     log.say('a');
     log.line('slot', 'b');
     log.warn('c');
-    log.event({ event: 'd' });
+    log.event({ event: 'board-read' });
     expect([log.said, log.lines, log.warnings, log.events]).toStrictEqual([
       ['a'],
       ['slot  b'],
       ['c'],
-      [{ event: 'd' }],
+      [{ event: 'board-read' }],
     ]);
     const signals = fakeSignals();
     const arrived = signals.arrival().then(() => signals.counts());
