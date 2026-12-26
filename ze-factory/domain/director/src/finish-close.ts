@@ -31,6 +31,7 @@ import type { CloseInput, Ending, FinishDeps, FinishResult, SessionEnd } from '.
 import { endedText, roomPathOf, slotRoomPathOf, unpushedCount } from '@better-effect/zf-worktrees';
 import { branchOf, endScratches, removeWorktree } from './finish-worktree.ts';
 import type { WorktreeEnd } from './finish-worktree.ts';
+import { planRefreshLines } from './plan-refresh-record.ts';
 import { setRoomsAside } from './finish-room-aside.ts';
 
 const FATAL: readonly FailureClass[] = Object.freeze(['credentials-lost', 'permission-denied']);
@@ -349,7 +350,10 @@ export function close(c: CloseInput): Op<FinishResult, StateError> {
     }
     const fresh = heldOf(c.d, c.slot) ?? held;
     const stopped = await ctx.use(sessionEnded(c.d, c.slot, fresh));
-    const usage = await ctx.use(endsThenTrace(c, { fresh, stopped, text }));
+    const lines = await ctx.use(planRefreshLines(c.d, held.run));
+    const { ending } = c;
+    const traced = { ...c, ending: { ...ending, extra: [...ending.extra, ...lines] } };
+    const usage = await ctx.use(endsThenTrace(traced, { fresh, stopped, text }));
     const settled = heldOf(c.d, c.slot) ?? fresh;
     return continues(c) ? ctx.use(continued(c, settled)) : ctx.use(finished(c, settled, usage));
   });

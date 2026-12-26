@@ -324,6 +324,7 @@
   },
   "gateJudge": { "exact": true },
   "codeReview": { "redChecks": "runner" },
+  "planReview": { "movedBase": "runner" },
   "redCaseJudge": { "sharedIds": ["^packages/lint/test/(?:rules|kit)/"] },
   "healMainClone": false,
   "sandboxWorkOrders": false,

@@ -193,6 +193,13 @@ export function rowRules(): readonly RowRule[] {
   ];
 }
 
+export function runnerTableOf(table: TransitionTable): TransitionTable {
+  const moved = rowOf('plan-base-moved', ['plan-review'], ['plan'], all('plan-gap'), {
+    reason: 'handoff',
+  });
+  return { rules: new Map([...table.rules, [moved.key, moved]]) };
+}
+
 export function tableOf(rules: readonly RowRule[] = rowRules()): TransitionTable {
   return { rules: new Map(rules.map((rule) => [rule.key, rule])) };
 }

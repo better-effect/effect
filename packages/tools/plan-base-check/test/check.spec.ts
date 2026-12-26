@@ -1,7 +1,3 @@
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { op, run } from '@better-effect/kernel';
 import { valueOf } from '@better-effect/tools-test-support/results';
@@ -14,55 +10,20 @@ import {
   USAGE,
 } from '../src/index.ts';
 import type { Outcome } from '../src/index.ts';
-
-const roots: string[] = [];
+import { commit, folder, removeFolders, text } from './support/repository.ts';
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  removeFolders();
 });
 
-function git(cwd: string, args: readonly string[]): string {
-  const who = ['-c', 'user.name=plan', '-c', 'user.email=plan@example.invalid'];
-  return execFileSync(
-    'git',
-    [...who, '-c', 'commit.gpgsign=false', '-c', 'maintenance.auto=false', ...args],
-    {
-      cwd,
-      encoding: 'utf8',
-      stdio: 'pipe',
-    },
-  ).trim();
-}
-
-function folder(): string {
-  const root = mkdtempSync(path.join(tmpdir(), 'plan-base-drift-'));
-  roots.push(root);
-  git(root, ['init', '-q', '-b', 'main']);
-  return root;
-}
-
-function commit(root: string, files: Readonly<Record<string, string | null>>): string {
-  for (const [file, text] of Object.entries(files)) {
-    const target = path.join(root, file);
-    mkdirSync(path.dirname(target), { recursive: true });
-    if (text === null) rmSync(target);
-    else writeFileSync(target, text);
-  }
-  git(root, ['add', '-A']);
-  git(root, ['commit', '-q', '--allow-empty', '-m', 'feat: change (#7)']);
-  git(root, ['update-ref', 'refs/remotes/origin/main', 'HEAD']);
-  return git(root, ['rev-parse', 'HEAD']);
-}
-
-async function check(root: string, text: string, more: readonly string[] = []): Promise<Outcome> {
+async function check(root: string, plan: string, more: readonly string[] = []): Promise<Outcome> {
   const args = ['--guide', 'g', '--file', 'plan.md', '--cwd', root, ...more];
   return valueOf(
-    await run(planBaseCheck(args, () => op('source')(async () => Promise.resolve(text)))),
+    await run(planBaseCheck(args, () => op('source')(async () => Promise.resolve(plan)))),
   );
 }
 
 const LINES = ['one', 'two', 'three', 'four', 'five'];
-const text = (lines: readonly string[]): string => `${lines.join('\n')}\n`;
 
 describe('the plan-base check on a moved main: unit tests generated from this BDD description: Given a plan with a Base and a main that changed its files, When the check runs, Then a file whose named lines only moved passes with their new numbers (PBC-01), a file with other text at a named line, a deleted file and a line that the Base never had fail (PBC-02), a generated file and a file that the plan only cites pass with a note (PBC-03), the measures come after the verdict, change no exit code and need no Base (PBC-04), and a wrong mode is a usage error and a main that cannot be read gives one line (PBC-05)', () => {
   it('[PBC-01] a moved line passes with its new number, and an unmoved line with a note (valid)', async () => {

@@ -14,6 +14,9 @@ export interface Listing {
 export const BASE_LINE: Readonly<RegExp> = Object.freeze(
   /^\s*(?:[-*]\s*)?(?:\*\*)?Base:(?:\*\*)?\s*`?([0-9a-f]{7,40})(?![0-9a-f])`?/,
 );
+export const ANCHOR: Readonly<RegExp> = Object.freeze(
+  /([\w@.][\w@./-]*\.[A-Za-z0-9]+):(\d+)(?:-(\d+))?/,
+);
 const HEADING: Readonly<RegExp> = Object.freeze(/^#{3,6} (.+)$/);
 const LINE_SUFFIX: Readonly<RegExp> = Object.freeze(/:\d+(?:-\d+)?$/);
 
@@ -53,8 +56,7 @@ export function listingOf(
 
 export function anchorsOf(text: string, path: string): readonly Anchor[] {
   const found = new Map<string, Anchor>();
-  const anchor = /([\w@.][\w@./-]*\.[A-Za-z0-9]+):(\d+)(?:-(\d+))?/g;
-  for (const [, name, from = '', to = from] of text.matchAll(anchor)) {
+  for (const [, name, from = '', to = from] of text.matchAll(new RegExp(ANCHOR, 'g'))) {
     if (name !== path) continue;
     const first = Number(from);
     found.set(`${from}-${to}`, { path, first, last: Math.max(first, Number(to)) });
