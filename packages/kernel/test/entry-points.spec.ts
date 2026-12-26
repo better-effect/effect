@@ -18,6 +18,7 @@ const PLUMBING_RUNTIME: readonly string[] = [
   'cancellation',
   'checkMs',
   'combineEndings',
+  'describeReceived',
   'detachedSignalOf',
   'endWith',
   'invoke',
@@ -70,9 +71,11 @@ const ROOT_RUNTIME_KEPT: readonly string[] = [
   'AIRLOCK_RETRY_TIMES',
   'AbandonedWork',
   'DEFAULT_ABANDON_AFTER',
+  'DEFAULT_FAKE_CLOCK_SLEEP',
   'DEFAULT_FAKE_CLOCK_START',
   'DEFAULT_ON_EXIT',
   'INVALID_ABANDON_AFTER_MESSAGE',
+  'INVALID_FAKE_CLOCK_SLEEP_MESSAGE',
   'INVALID_ON_EXIT_MESSAGE',
   'NamedError',
   'TimeoutLimitError',
@@ -247,7 +250,7 @@ function sorted(names: readonly string[]): string[] {
 }
 
 describe('kernel/entry-points', () => {
-  it('[regression] the root entry exports none of the 34 plumbing names', async () => {
+  it('[regression] the root entry exports none of the 35 plumbing names', async () => {
     const root = readSource(new URL('src/index.ts', KERNEL_FOLDER));
     const declared = [...exportedNames(root, false), ...exportedNames(root, true)];
     const runtime = Object.keys(await import('../src/index.ts'));
@@ -266,13 +269,13 @@ describe('kernel/entry-points', () => {
     expect(fromInternal).toEqual([]);
   });
 
-  it('[regression] the internal entry exports exactly the 25 runtime and 10 type names', async () => {
+  it('[regression] the internal entry exports exactly the 26 runtime and 10 type names', async () => {
     const internal = readSource(new URL('src/internal/index.ts', KERNEL_FOLDER));
     expect(sorted(Object.keys(await import('../src/internal/index.ts')))).toEqual(
       sorted(PLUMBING_RUNTIME),
     );
     expect(exportedNames(internal, true)).toEqual(sorted(PLUMBING_TYPES));
-    expect(PLUMBING_RUNTIME).toHaveLength(25);
+    expect(PLUMBING_RUNTIME).toHaveLength(26);
     expect(PLUMBING_TYPES).toHaveLength(10);
   });
 

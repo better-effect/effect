@@ -1,8 +1,15 @@
 import { describe, expect, it } from '@rstest/core';
-import { DEFAULT_FAKE_CLOCK_START, fakeClock, op, run } from '../src/index.ts';
+import {
+  DEFAULT_FAKE_CLOCK_SLEEP,
+  DEFAULT_FAKE_CLOCK_START,
+  fakeClock,
+  op,
+  run,
+} from '../src/index.ts';
 import type { Clock, FakeClock } from '../src/index.ts';
 import { expectAssignable } from './support/expect-type.ts';
 import { early, flush } from './support/ops.ts';
+import { changingOption, hostileObject, withOption } from './support/untyped-options.ts';
 
 const MINUTE = 60_000;
 
@@ -17,6 +24,10 @@ function record(clock: FakeClock, ms: number, log: string[], name: string): Prom
 
 function readNow(clock: Clock): number {
   return clock.now();
+}
+
+function refusedSleep(got: string): TypeError {
+  return new TypeError(`fakeClock: sleep must be 'virtual' or 'real', got ${got}`);
 }
 
 describe('kernel/fake-clock', () => {
@@ -153,6 +164,55 @@ describe('kernel/fake-clock', () => {
     // eslint-disable-next-line @typescript-eslint/promise-function-async -- invalid clock movements must throw synchronously
     expect(() => clock.setTime(Number.NEGATIVE_INFINITY)).toThrow(RangeError);
     expect(clock.now()).toBe(42);
+  });
+
+  it('[FK-01] an unknown sleep throws a TypeError that names sleep, both modes and the value, before now is checked @DL-388', () => {
+    const rows: readonly (readonly [unknown, string])[] = [
+      ['fast', "'fast'"],
+      ['', "''"],
+      ['Real', "'Real'"],
+      [1, '1'],
+      [true, 'boolean'],
+      [null, 'null'],
+      [{}, 'object'],
+    ];
+    for (const [value, got] of rows) {
+      const build = (): FakeClock => fakeClock(withOption('sleep', value, { now: Number.NaN }));
+      expect(build).toThrow(TypeError);
+      expect(build).toThrow(refusedSleep(got));
+    }
+  });
+
+  it('[FK-02] a sleep object with its own toString and Symbol.toPrimitive shows only object and neither method runs @DL-388', () => {
+    const hostile = hostileObject();
+    expect(() => fakeClock(withOption('sleep', hostile.value))).toThrow(refusedSleep('object'));
+    expect(hostile.calls()).toBe(0);
+  });
+
+  it('[FK-03] a sleep getter is read once and its first value decides @DL-388', () => {
+    const options = changingOption('sleep', 'fast', 'real');
+    expect(() => fakeClock(options.value)).toThrow(refusedSleep("'fast'"));
+    expect(options.calls()).toBe(1);
+  });
+
+  it('[FK-04] [regression] an undefined or missing sleep keeps the virtual default @DL-388', async () => {
+    expect(DEFAULT_FAKE_CLOCK_SLEEP).toBe('virtual');
+    for (const clock of [fakeClock(), fakeClock(withOption('sleep', undefined))]) {
+      const log: string[] = [];
+      const sleeping = record(clock, 1_000, log, 'woke');
+      await flush();
+      expect(log).toEqual([]);
+      await clock.advance(1_000);
+      expect(log).toEqual(['woke']);
+      await sleeping;
+    }
+  });
+
+  it('[FK-05] [regression] both modes still build a clock and still refuse a now of NaN with a RangeError @DL-388', () => {
+    for (const mode of ['virtual', 'real'] as const) {
+      expect(fakeClock({ sleep: mode }).now()).toBe(DEFAULT_FAKE_CLOCK_START);
+      expect(() => fakeClock({ now: Number.NaN, sleep: mode })).toThrow(RangeError);
+    }
   });
 
   it('[new] in real mode now stays pinned while the sleep is a real host wait', async () => {
