@@ -66,7 +66,7 @@ describe('catalogue row modules', () => {
     }
   });
 
-  it('[CRM-02]gives a catalogue no caller can change, down to every message', () => {
+  it('[CRM-02] gives a catalogue no caller can change, down to every message', () => {
     expect(isDeeplyFrozen(CATALOGUE)).toBe(true);
     expect(() => Object.assign(CATALOGUE, { 0: CATALOGUE.at(1) })).toThrow(TypeError);
     const writes = CATALOGUE.slice(0, 1).flatMap((row) => [

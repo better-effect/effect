@@ -234,7 +234,7 @@ describe('repository lint rule hosts', () => {
     ).toEqual([]);
   });
 
-  it('[RH-06][regression] the changed ESLint gate keeps every rule with a changed setting', () => {
+  it('[RH-06] [regression] the changed ESLint gate keeps every rule with a changed setting', () => {
     const changed = entries
       .filter((row) => row.internal.some((setting) => setting.gate === 'changed'))
       .map((row) => {
