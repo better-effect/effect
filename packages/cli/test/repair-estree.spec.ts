@@ -243,7 +243,7 @@ describe('coreCalleeOfFile: core callees by their import binding', () => {
     }
   });
 
-  it('[T-494-13] leading type operators stay grouped after another operand', () => {
+  it('[T-494-16] leading type operators stay grouped after another operand', () => {
     const operand = "op<{ errors: | A | B; deps: & C & D }>('n')(fn)";
     expect(specOf(`use(${operand});`)).toEqual({ error: '(| A | B)', deps: '(& C & D)' });
     const spec = specOf(`use(all([deliver(t), ${operand}]));`);
@@ -256,7 +256,7 @@ describe('coreCalleeOfFile: core callees by their import binding', () => {
     expect(diagnostics).toEqual([]);
   });
 
-  it('[T-494-15] a leading ampersand on errors and a leading bar on deps stay grouped', () => {
+  it('[T-494-17] a leading ampersand on errors and a leading bar on deps stay grouped', () => {
     expect(specOf("use(op<{ errors: & A & B; deps: | C | D }>('n')(fn));")).toEqual({
       error: '(& A & B)',
       deps: '(| C | D)',
