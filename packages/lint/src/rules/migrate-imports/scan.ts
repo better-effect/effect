@@ -3,7 +3,7 @@ import { asNode, asRecord, isHostNode, parentOf, rangeOf } from '../../kit/ast.t
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isInsideEffectGenerator } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
-import { pipeUseOf } from '../migrate-pipe.ts';
+import { isReportedPipe } from '../migrate-pipe.ts';
 import { BARE_IMPORT_MODULES, fateOf, lookup } from '../../mapping.ts';
 import type { GuideAnchor, MappingEntry } from '../../mapping/entry-types.ts';
 import {
@@ -254,7 +254,7 @@ function isBareValueUse(
   if (parent['superClass'] === node && REWRITTEN_AS_SUPERCLASS.has(key)) return false;
   if (parent['type'] !== 'CallExpression') return true;
   if (parent['callee'] === node) return false;
-  return pipeUseOf(context, parent, bindings) === 'none';
+  return !isReportedPipe(context, parent);
 }
 
 function isLeftToOwner(
