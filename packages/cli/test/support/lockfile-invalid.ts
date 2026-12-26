@@ -189,6 +189,11 @@ export const PNPM_INVALID: readonly Invalid[] = inFile(PNPM, [
     'line 3: dependencies > effect has no version',
   ],
   ['56', v9('packages: |-', '  effect'), 'line 2: packages is not a map'],
+  [
+    '57',
+    text('lockfileVersion: 5.4', 'packages:', ...resolved('/@scope/foo')),
+    'line 3: package key /@scope/foo has no version',
+  ],
 ]);
 
 const FOO_BLOCK: readonly string[] = ['foo@^1.0.0:', '  version "1.0.0"'];
