@@ -719,6 +719,13 @@ importers:
       '@better-effect/tools-pick':
         specifier: workspace:*
         version: link:../../../ze-factory/support/pick
+      '@better-effect/tools-plan-readers':
+        specifier: workspace:*
+        version: link:../plan-readers
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
 
   packages/tools/plan-readers:
     dependencies:

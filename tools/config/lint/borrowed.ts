@@ -38,6 +38,16 @@ const SHADOW_OPTIONS = Object.freeze({
   ignoreFunctionTypeParameterNameValueShadow: true,
 });
 const TEMPLATE_TEXT_REASON = 'test code writes placeholder text in plain strings on purpose';
+const TITLE_OPTIONS = Object.freeze({
+  ignoreTypeOfDescribeName: true,
+  ignoreTypeOfTestName: true,
+  mustNotMatch: Object.freeze({
+    it: Object.freeze([
+      String.raw`^\[[^\]]+\][^ \[]`,
+      "Put one space between the id and the text of the title. Fix: it('[CS-01] reads the file', …).",
+    ]),
+  }),
+});
 const COMPLEXITY_LIMIT = 10;
 const LIBRARY_COMPLEXITY_LIMIT = 8;
 const DEPTH_LIMIT = 3;
@@ -265,7 +275,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     { id: 'jest/prefer-strict-equal', host: ESLINT, internal: [on(STRICT_EQUAL_SPECS)] },
     specRule('jest/prefer-to-be'),
     specRule('jest/prefer-to-have-length'),
-    specRule('jest/valid-title', [{ ignoreTypeOfDescribeName: true, ignoreTypeOfTestName: true }]),
+    specRule('jest/valid-title', [TITLE_OPTIONS]),
     ...PRESET_ROWS,
   ]),
 );

@@ -36,7 +36,7 @@ const DEPRECATED_TEXT = 'kept for Effect behaviour; remove when no longer needed
 
 describe('compat table', () => {
   it('[DL-236] lists the eight pieces in the pinned order', () => {
-    expect(compatTable().map((row) => row.id)).toEqual(PIECE_IDS);
+    expect(compatTable().map((row) => row.id)).toStrictEqual(PIECE_IDS);
   });
 
   it('[DL-236] gives each piece the rule id no-legacy- plus its piece id', () => {
@@ -57,7 +57,7 @@ describe('compat table', () => {
 
   it('[DL-236] rejects a rule id that does not start with no-legacy-', () => {
     const invalid = compatTable().filter((row) => !row.ruleId.startsWith('no-legacy-'));
-    expect(invalid).toEqual([]);
+    expect(invalid).toStrictEqual([]);
   });
 
   it('[DL-236] points each docPage at the guide anchor of its rule id', () => {
@@ -95,7 +95,7 @@ describe('compat table', () => {
     const bad = compatTable().filter(
       (row) => !row.emitter.startsWith('src/') && !/^#\d+$/.test(row.emitter),
     );
-    expect(bad).toEqual([]);
+    expect(bad).toStrictEqual([]);
   });
 
   it('[DL-236] writes a one-sentence message that ends with a full stop', () => {

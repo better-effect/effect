@@ -20,6 +20,7 @@
 <do-not>
 
 - Do not edit by hand before the three tool steps ran.
+- Do not comment on the epic. The dogfood line in the PR body is the record.
 
 </do-not>
 

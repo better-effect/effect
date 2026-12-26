@@ -184,8 +184,18 @@ function execute(options: Options, sources: Sources): Op<Outcome, PlanReadersErr
       return reportOf({ listed, staysGreen: [], unparsed: [] }, index, guide);
     }
     const text = await ctx.use(planText(input, sources));
-    const index = await ctx.use(readRepository(root, sources));
-    return reportOf(parsePlan(text, index.tracked), index, guide);
+    return ctx.use(readersOfText(text, { root, guide }, sources));
+  });
+}
+
+export function readersOfText(
+  text: string,
+  place: { readonly root: string; readonly guide: string },
+  sources: Sources = SOURCES,
+): Op<Outcome, PlanReadersError> {
+  return op<{ errors: PlanReadersError }>('readers-of-text')(async (ctx) => {
+    const index = await ctx.use(readRepository(place.root, sources));
+    return reportOf(parsePlan(text, index.tracked), index, place.guide);
   });
 }
 

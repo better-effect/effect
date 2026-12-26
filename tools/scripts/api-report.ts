@@ -25,6 +25,7 @@ import {
 import type { SourceLayout, UndocumentedMessage } from './api-report-docs.ts';
 import { ApiReportUsageError } from './api-report-error.ts';
 import { DEFAULT_BASE, changedPaths } from '@better-effect/tools-changed-files/changed-files';
+import { publicExportsOf } from './changed-lint-public.ts';
 import {
   API_REPORT_FOLDER,
   API_REPORT_TEMP_FOLDER,
@@ -286,6 +287,7 @@ async function docFailures(
   const verdict = docVerdict(undocumentedExports(messages, declarations.value, subject.root), {
     project: subject.project,
     changed: changed.ok ? changed.files : undefined,
+    publicExports: publicExportsOf(subject.root),
     sourceOf: (file) =>
       sourceFileOf(file, layout, (candidate) => existsSync(path.join(subject.root, candidate))),
   });

@@ -91,7 +91,7 @@ describe('DL-85 presets', () => {
       expect(oxlintRulesOf(name)['no-empty'], name).toStrictEqual(expected);
     }
     for (const name of ['recommended-type-checked', 'strict-type-checked']) {
-      expect((configMap[name] ?? [])[0]?.rules['no-empty'], name).toEqual(expected);
+      expect((configMap[name] ?? [])[0]?.rules['no-empty'], name).toStrictEqual(expected);
     }
   });
 

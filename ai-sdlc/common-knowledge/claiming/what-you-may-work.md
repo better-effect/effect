@@ -24,7 +24,7 @@
 - Only a posted verdict counts as a review. A claim, a `released` marker or a trace marker of a review with no verdict excludes nobody.
 - No vendor rule, fallback or grant lifts the limits of this section. When every available reviewer is a contributor, the review waits for a reviewer with another worker id.
 
-- The author models of an artifact are the model of the newest author marker and the model of the newest work commit. They differ when that marker is a merge or another round with no work commit of its own. The model of a `VERIFIED` marker is the model of its comment author. The setup file names the vendor of each model.
+- The author models of an artifact are the model of the newest author marker and the model of the newest work commit. They differ when that marker is a merge or another round with no work commit of its own. A plan has no work commit: its author model is the model of the newest <fact>tracker.markers:plan-ready</fact> marker only. The model of a `VERIFIED` marker is the model of its comment author. The setup file names the vendor of each model.
 - A review has one of these independence levels, from the best to the worst:
   1. `cross-vendor`: your vendor is not the vendor of an author model.
   2. `same-vendor`: your vendor is the vendor of an author model, and the setup file names your vendor as a same-vendor reviewer.
