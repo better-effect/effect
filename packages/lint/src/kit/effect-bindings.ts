@@ -199,6 +199,20 @@ function rootNameOf(id: unknown): string | undefined {
     : identifierName(id);
 }
 
+const TS_NAMESPACE_DECLARATIONS: ReadonlySet<string> = new Set([
+  'TSEnumDeclaration',
+  'TSImportEqualsDeclaration',
+  'TSModuleDeclaration',
+]);
+
+function declaresTsNamespace(statement: NodeRecord, name: string): boolean {
+  const { declaration } = statement;
+  if (isRecord(declaration)) return declaresTsNamespace(declaration, name);
+  return (
+    TS_NAMESPACE_DECLARATIONS.has(String(statement['type'])) && rootNameOf(statement['id']) === name
+  );
+}
+
 function declaresTsValue(statement: NodeRecord, name: string): boolean {
   const { declaration } = statement;
   if (isRecord(declaration)) return declaresTsValue(declaration, name);
@@ -220,15 +234,39 @@ function bindsFor(scopeNode: NodeRecord, child: NodeRecord, name: string): boole
   return isVarBoundary(scopeNode) && !isOutsideBody && hoistsVar(scopeNode, name);
 }
 
-function isShadowed(from: NodeRecord, name: string): boolean {
+function bindsNamespaceFor(scopeNode: NodeRecord, name: string): boolean {
+  return statementsOf(scopeNode).some((item) => declaresTsNamespace(item, name));
+}
+
+function isTypeQualifier(identifier: NodeRecord): boolean {
+  let child = identifier;
+  let current = parentOf(identifier);
+  while (current?.['type'] === 'TSQualifiedName') {
+    child = current;
+    current = parentOf(current);
+  }
+  return child !== identifier && current?.['type'] !== 'TSTypeQuery';
+}
+
+function hiddenUpTo(from: NodeRecord, name: string, end: NodeRecord | undefined): boolean {
+  const isQualifier = isTypeQualifier(from);
   let child = from;
   let current = parentOf(from);
-  while (current !== undefined) {
-    if (bindsFor(current, child, name)) return true;
+  while (current !== undefined && current !== end) {
+    const binds = isQualifier ? bindsNamespaceFor(current, name) : bindsFor(current, child, name);
+    if (binds) return true;
     child = current;
     current = parentOf(current);
   }
   return false;
+}
+
+function isShadowed(from: NodeRecord, name: string): boolean {
+  return hiddenUpTo(from, name, undefined);
+}
+
+export function isHiddenInModule(from: NodeRecord, name: string): boolean {
+  return hiddenUpTo(from, name, rootProgram(from));
 }
 
 function rootProgram(node: NodeRecord): NodeRecord | undefined {

@@ -109,6 +109,31 @@ const HELPER_CASE: readonly string[] = [
   '});',
 ];
 
+const JOINED_TITLE = "  it('[AB-1]joins the id and the text', () => {";
+
+const TITLE_CASE: readonly string[] = [
+  "import { describe, expect, it } from '@rstest/core';",
+  '',
+  "describe('[titles]of a suite', () => {",
+  JOINED_TITLE,
+  '    expect(1).toBe(1);',
+  '  });',
+  "  it('[AB-2] has one space', () => {",
+  '    expect(1).toBe(1);',
+  '  });',
+  "  it('[AB-3][regression] has two tags', () => {",
+  '    expect(1).toBe(1);',
+  '  });',
+  "  it('reads list[0]of the result', () => {",
+  '    expect(1).toBe(1);',
+  '  });',
+  '});',
+];
+
+const TITLE_ROWS: readonly Row[] = [
+  ['LH-1808-9', 'a title with no space after its id', 'jest/valid-title', JOINED_TITLE],
+];
+
 const SETTLED_TO_EQUAL = '    await expect(Promise.resolve([1])).resolves.toEqual([1]);';
 
 const STRICT_CASE: readonly string[] = [
@@ -193,6 +218,7 @@ const TABLES: readonly (readonly [source: readonly string[], rows: readonly Row[
   [VIOLATIONS, ROWS],
   [ONE_WAY, ONE_WAY_ROWS],
   [STRICT_CASE, STRICT_ROWS],
+  [TITLE_CASE, TITLE_ROWS],
 ];
 
 const EMPTY_CONDITIONAL_CASES: readonly string[] = [
