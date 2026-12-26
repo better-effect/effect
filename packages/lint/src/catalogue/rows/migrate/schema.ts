@@ -91,8 +91,8 @@ export const SCHEMA_ROWS: readonly CatalogueRow[] = Object.freeze([
           `Write \`error.issues[0]?.message\`; ${SEE_RULE}`,
         ],
         autoIssueFormat: [
-          'Formatting the whole issue list can expose the rejected input',
-          `Write \`formatIssues(error.issues, { includeInput: true })\` and check that the input is not secret; ${SEE_RULE}`,
+          'The whole issue list is formatted by one function, which leaves out the rejected input',
+          `Write \`formatIssues(error.issues)\`. To print the input too, pass \`{ includeInput: true, input }\` and check that the input is not secret; ${SEE_RULE}`,
         ],
         fallbackIssueFormatter: [
           'This formatter is used as a value',

@@ -349,7 +349,9 @@ runRuleCases(
 
 describe(`${NAME} anywhere catalogue and options`, () => {
   it('[UE-10] the catalogue goal of the rule names DL-196', () => {
-    expect(rowOf(NAME)?.goal).toContain('DL-196');
+    expect(rowOf(NAME)?.goal).toBe(
+      '`unwrap` is for edges, never inside an op (⚑ LB-02, DL-62); with `anywhere`, only a border folder or the kernel calls it (DL-196)',
+    );
   });
 
   it('[UE-11] ESLint validates the new options', () => {

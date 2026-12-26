@@ -17,6 +17,7 @@ import { opNameAt, withOpName } from '../kit/op-naming.ts';
 import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { planCatchCause, queryOf, returnQueryOf } from './migrate-error-handling/catch-cause.ts';
 import { isCausePretty, planDefectText } from './migrate-error-handling/defect-text.ts';
+import { orElseSucceedEdits } from './migrate-error-handling/or-else-succeed.ts';
 import {
   isFunction,
   isMemberCallee,
@@ -46,7 +47,6 @@ function freshErrorName(sourceCode: SourceCode, call: NodeRecord): string {
 
 const CALLEE_SWAPS: Readonly<Record<string, CalleeSwap>> = Object.freeze({
   mapError: Object.freeze({ name: 'mapError', messageId: 'autoMapError', arity: 2 }),
-  orElseSucceed: Object.freeze({ name: 'orElse', messageId: 'autoOrElse', arity: 2 }),
   catch: Object.freeze({ name: 'orElse', messageId: 'autoOrElse', arity: 2 }),
   catchAll: Object.freeze({ name: 'orElse', messageId: 'autoOrElse', arity: 2 }),
   result: Object.freeze({ name: 'asResult', messageId: 'autoAsResult', arity: 1 }),
@@ -183,6 +183,28 @@ const createMigrateErrorHandlingRule = (): YagniRule =>
         });
       };
 
+      const checkOrElseSucceed = ({ node, call, args, calleeRange }: CallSite): void => {
+        const [, thunk] = args;
+        if (args.length !== 2 || thunk === undefined || thunk['type'] === 'SpreadElement') return;
+        if (hasPendingInnerUse(node, bindings)) {
+          context.report({ node, messageId: 'pendingInner' });
+          return;
+        }
+        const { sourceCode } = context;
+        const edits = orElseSucceedEdits({
+          sourceCode,
+          calleeRange,
+          thunk,
+          opName: opNameFor(call),
+        });
+        context.report({
+          node,
+          messageId: 'autoOrElse',
+          fix: (fixer: Fixer) =>
+            edits.map(({ range, text }) => fixer.replaceTextRange([range[0], range[1]], text)),
+        });
+      };
+
       const checkFallback = ({ node }: CallSite): void => {
         context.report({ node, messageId: 'fallbackCause' });
       };
@@ -235,6 +257,7 @@ const createMigrateErrorHandlingRule = (): YagniRule =>
       };
 
       const checkers: ReadonlyMap<string, (site: CallSite) => void> = new Map([
+        ['orElseSucceed', checkOrElseSucceed],
         ['sandbox', checkFallback],
         ['exit', checkExitCall],
         ['catchIf', checkCatchIfCall],

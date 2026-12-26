@@ -4,7 +4,7 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { depKey } from '../../kit/names.ts';
 import { childOf } from '../../kit/node-guards.ts';
-import { factoryConstants, isStaticLayerMember } from './factory.ts';
+import { constHeadAt, factoryConstants, isStaticLayerMember } from './factory.ts';
 import { declarationText } from './service-class.ts';
 import type { ServiceClass } from './service-class.ts';
 
@@ -36,13 +36,14 @@ export function classRewrite(
   const declaration =
     service.shape === undefined ? undefined : declarationText(sourceCode, record, service.shape);
   if (declaration === undefined || isUnrewritableClass(record, service, members)) return undefined;
+  const head = constHeadAt(record);
   if (service.kind === 'reference' && service.defaultValue !== undefined) {
-    const entry = `export const ${depKey(name)}Default = { ${depKey(name)}: ${sourceCode.getText(asNode(service.defaultValue))} };`;
+    const entry = `${head} ${depKey(name)}Default = { ${depKey(name)}: ${sourceCode.getText(asNode(service.defaultValue))} };`;
     return { messageId: 'autoServiceInterface', text: `${declaration}\n${entry}` };
   }
   if (members.length === 0) return { messageId: 'autoServiceInterface', text: declaration };
   const factories = members.every((member) => isStaticLayerMember(member, bindings))
-    ? factoryConstants(sourceCode, name, members, bindings)
+    ? factoryConstants(sourceCode, name, members, bindings, head)
     : undefined;
   return factories === undefined
     ? undefined

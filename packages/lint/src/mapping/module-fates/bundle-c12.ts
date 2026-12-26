@@ -208,7 +208,7 @@ export const BUNDLE_C12_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Unify',
     disposition: 'not-needed',
     target:
-      'declared specs: `op<{ errors: NotFound | DbError; deps: { db: Db } }>()` states the union once, so there is nothing to unify (DL-02)',
+      "declared specs: `op<{ errors: NotFound | DbError; deps: { db: Db } }>('loadUser')` states the union once, so there is nothing to unify (DL-02)",
     anchor: 'not-yet-covered',
     source: 'C12:2282',
   }),

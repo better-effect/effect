@@ -20,16 +20,14 @@ import {
   TRANSFORM_MEMBERS,
   containsTransform,
   isCheckArgument,
+  isSchemaConst,
   isSchemaErrorParam,
   nameOf,
-  schemaConsts,
   schemaMember,
   singleStringProperty,
 } from './migrate-schema/model.ts';
 import type { Bindings } from './migrate-schema/model.ts';
 import { childOf, isProgramNode, listOf } from '../kit/node-guards.ts';
-
-const ISSUE_COMMENT = '/* may expose rejected input, e.g. secrets */';
 
 export const migrateSchemaRule: YagniRule = Object.freeze(
   defineYagniRule({
@@ -48,7 +46,6 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
     defaultOptions: [],
     createOnce: (context) => {
       let bindings: Bindings = new Map();
-      let consts: ReadonlySet<string> = new Set();
       let formatters: ReadonlyMap<string, Formatter> = new Map();
       const source = (): string => context.sourceCode.text;
       const fixRange = (
@@ -194,8 +191,7 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
           return;
         }
         const format = emittedName(context.sourceCode, 'formatIssues');
-        const text = `${format}(${issues}, { includeInput: true }) ${ISSUE_COMMENT}`;
-        fixRange(call, 'autoIssueFormat', rangeOf(call), text);
+        fixRange(call, 'autoIssueFormat', rangeOf(call), `${format}(${issues})`);
       };
       const visitIssueRead = (member: NodeRecord): void => {
         const object = member['object'];
@@ -214,7 +210,6 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
           const root = asRecord(program);
           if (!isProgramNode(program)) return;
           bindings = collectBindingsWithGlobals(context.sourceCode, program);
-          consts = schemaConsts(root, bindings);
           formatters = collectFormatters(context.sourceCode, root, bindings);
           for (const formatter of formatters.values()) {
             const [start, end] = rangeOf(formatter.declaration);
@@ -265,7 +260,7 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
           if (!isRecord(target) || target['type'] !== 'TSQualifiedName') return;
           const base = nameOf(target['left']);
           const kind = nameOf(target['right']);
-          if (base === undefined || !consts.has(base)) return;
+          if (base === undefined || !isSchemaConst(context, target, base, bindings)) return;
           if (kind !== 'Type' && kind !== 'Encoded') return;
           const helper = kind === 'Type' ? 'infer' : 'input';
           fixRange(query, 'autoSchemaType', rangeOf(query), `z.${helper}<typeof ${base}>`);

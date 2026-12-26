@@ -313,7 +313,9 @@ describe('[no-duplicate-error-name] options, catalogue and configs', () => {
   });
 
   it('[no-duplicate-error-name] [DEN-11] the catalogue goal names the platform name decision', () => {
-    expect(rowOf(RULE)?.goal).toContain('DL-144');
+    expect(rowOf(RULE)?.goal).toBe(
+      'Failure tags identify one class and never reuse a platform error name (G1, DL-144)',
+    );
   });
 
   for (const preset of ['recommended', 'strict', 'migrate-from-effect'] as const) {
