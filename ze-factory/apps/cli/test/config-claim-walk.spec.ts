@@ -15,7 +15,7 @@ function messageOf(patch: Record<string, unknown>): string | undefined {
   return found.kind === 'failure' ? found.error.message : undefined;
 }
 
-describe('config key claimWalk: unit tests generated from this BDD description: Given the text of a config file with or without the key claimWalk, When the start decodes the config, Then a missing key leaves the field out, an empty section gives 40 fresh reads, a whole number from 0 is kept (CCWK-01, CCWK-02); a section that is no object names claimWalk and any other value names claimWalk.freshReads (CCWK-03, CCWK-04); and the file of the repository turns the cap off with 0 and holds a queue wait of 5 minutes (CCWK-05); and queueWaitMinutes is kept from 0 and any other value is named (CCWK-06, CCWK-07), the flag findPull is read the same way (CCWK-08), and warmWidth is kept from 1 (CCWK-09), and the flag stopOnLimit is read like findPull (CCWK-10)', () => {
+describe('config key claimWalk: unit tests generated from this BDD description: Given the text of a config file with or without the key claimWalk, When the start decodes the config, Then a missing key leaves the field out, an empty section gives 40 fresh reads, a whole number from 0 is kept (CCWK-01, CCWK-02); a section that is no object names claimWalk and any other value names claimWalk.freshReads (CCWK-03, CCWK-04); and the file of the repository turns the cap off with 0 and holds a queue wait of 5 minutes (CCWK-05); and queueWaitMinutes is kept from 0 and any other value is named (CCWK-06, CCWK-07), the flag findPull is read the same way (CCWK-08), and warmWidth is kept from 1 (CCWK-09), and the flag stopOnLimit is read like findPull (CCWK-10), and so is the flag listSlots (CCWK-11)', () => {
   it('[CCWK-01] a config with no claimWalk key has no field, and an empty section gives the default (valid)', () => {
     expect(walkOf({})).toBeUndefined();
     expect(walkOf({ claimWalk: {} })).toStrictEqual({ freshReads: 40 });
@@ -51,6 +51,7 @@ describe('config key claimWalk: unit tests generated from this BDD description: 
       findPull: true,
       warmWidth: 25,
       stopOnLimit: true,
+      listSlots: true,
     });
   });
 
@@ -107,6 +108,17 @@ describe('config key claimWalk: unit tests generated from this BDD description: 
     expect(walkOf({ claimWalk: { stopOnLimit: false } })).toStrictEqual({ freshReads: 40 });
     expect(messageOf({ claimWalk: { stopOnLimit: 'yes' } })).toBe(
       'the config file has no valid claimWalk.stopOnLimit',
+    );
+  });
+
+  it('[CCWK-11] listSlots is kept when it is true, is left out when it is false, and is refused by name when it is no boolean (valid, invalid)', () => {
+    expect(walkOf({ claimWalk: { listSlots: true } })).toStrictEqual({
+      freshReads: 40,
+      listSlots: true,
+    });
+    expect(walkOf({ claimWalk: { listSlots: false } })).toStrictEqual({ freshReads: 40 });
+    expect(messageOf({ claimWalk: { listSlots: 1 } })).toBe(
+      'the config file has no valid claimWalk.listSlots',
     );
   });
 });

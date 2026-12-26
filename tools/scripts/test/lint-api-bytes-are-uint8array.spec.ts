@@ -477,4 +477,174 @@ describe('lint:api/bytes-are-uint8array', () => {
     },
     CHECK_TIMEOUT_MS,
   );
+
+  it(
+    '[BA-20] binary types that a library base carries are findings at our declaration (invalid)',
+    () => {
+      const root = demoRoot(
+        'export declare class Store extends Map<string, ArrayBuffer> {}',
+        'export interface Table extends ReadonlyMap<string, Buffer> {}',
+        'export declare class Shelf extends Store {}',
+        'export declare class Cache<T> extends Map<string, T> {}',
+        'export declare function cache(): Cache<SharedArrayBuffer>;',
+        'export declare class Groups<T> extends Map<string, readonly T[]> {}',
+        'export declare class Views extends Groups<DataView> {}',
+        'export declare class Raw extends ArrayBuffer {}',
+      );
+      expect(headlinesOf(root)).toStrictEqual(
+        sorted(
+          'Store@1 gives out ArrayBuffer (base type)',
+          'Table@2 gives out Buffer (base type)',
+          'Cache@4 gives out SharedArrayBuffer (base type)',
+          'Groups@6 gives out DataView (base type)',
+          'Raw@8 gives out ArrayBuffer (base type)',
+        ),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-21] [regression] a library base that gives out no bytes is not a finding (valid)',
+    () => {
+      const root = demoRoot(
+        'export interface Sink extends WritableStream<ArrayBuffer> {}',
+        'export declare function sink(): Sink;',
+        'export interface Lookup extends ReadonlyMap<string, ArrayBuffer> {}',
+        'export declare function use(lookup: Lookup): void;',
+        'export declare class Chunk extends Uint8Array<ArrayBuffer> {}',
+        'interface Internal { readonly raw: ArrayBuffer; readonly id: string }',
+        "export interface Shown extends Omit<Internal, 'raw'> {}",
+      );
+      expect(placesOf(root)).toStrictEqual([]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-22] [regression] a # member is not read (valid)',
+    () => {
+      const root = demoRoot(
+        'export declare class Store { #raw: ArrayBuffer; readonly size: number }',
+      );
+      expect(placesOf(root)).toStrictEqual([]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-23] an alias or a type of ours that only the base of an input names is not reported (valid)',
+    () => {
+      const root = demoRoot(
+        'export type InputBuffer = ArrayBuffer;',
+        'export interface Lookup extends ReadonlyMap<string, InputBuffer> {}',
+        'export declare function use(lookup: Lookup): void;',
+        'export type InputTable = ReadonlyMap<string, ArrayBuffer>;',
+        'export interface Named extends InputTable {}',
+        'export interface Options { readonly raw: ArrayBuffer }',
+        'export interface SendOptions extends Options {}',
+        'export declare function send(named: Named, options: SendOptions): void;',
+      );
+      expect(placesOf(root)).toStrictEqual([]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-24] a type argument keeps its own bindings through each base of ours (invalid, valid, exceptional)',
+    () => {
+      const views = demoRoot(
+        'declare class Cache<V> extends Map<string, V> {}',
+        'declare class Wrapped<T> extends Cache<readonly T[]> {}',
+        'export declare class Views extends Wrapped<DataView> {}',
+      );
+      expect(headlinesOf(views)).toStrictEqual(['Cache@1 gives out DataView (base type)']);
+
+      const ports = demoRoot(
+        'interface Port<W> extends WritableStream<W> {}',
+        'export interface Drain<T> extends Port<readonly T[]> {}',
+        'export declare function drain(): Drain<ArrayBuffer>;',
+        'export declare function fill(target: Drain<Buffer>): void;',
+        'type Nested = SharedArrayBuffer | readonly Nested[];',
+        'export declare class Loop extends Map<string, Nested> {}',
+      );
+      expect(headlinesOf(ports)).toStrictEqual(
+        sorted(
+          'Port@1 gives out Buffer (consumer type argument)',
+          'Loop@6 gives out SharedArrayBuffer (base type)',
+        ),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-25] [regression] a base of ours that only an input reaches is not a finding (valid)',
+    () => {
+      const root = demoRoot(
+        'export interface Base extends ReadonlyMap<string, ArrayBuffer> {}',
+        'export interface Lookup extends Base {}',
+        'export declare function use(value: Lookup): void;',
+      );
+      expect(placesOf(root)).toStrictEqual([]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-26] a base of ours that an input and an output reach is one finding (invalid)',
+    () => {
+      const root = demoRoot(
+        'export interface Base extends ReadonlyMap<string, ArrayBuffer> {}',
+        'export interface Lookup extends Base {}',
+        'export declare function use(value: Lookup): void;',
+        'export declare function find(): Lookup;',
+      );
+      expect(headlinesOf(root)).toStrictEqual(['Base@1 gives out ArrayBuffer (base type)']);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-27] a merged interface is reported at the declaration that writes the library base (invalid)',
+    () => {
+      const root = demoRoot(
+        'interface Tag { readonly tag: string }',
+        'export interface Table extends Tag {}',
+        'export interface Table extends ReadonlyMap<string, ArrayBuffer> {}',
+      );
+      expect(headlinesOf(root)).toStrictEqual(['Table@3 gives out ArrayBuffer (base type)']);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-28] [regression] an exported type that only the base of an output names is still read (invalid)',
+    () => {
+      const dropped = demoRoot(
+        'export type Internal = { readonly raw: ArrayBuffer; readonly id: string };',
+        "export interface Shown extends Omit<Internal, 'raw'> {}",
+        'export declare function show(): Shown;',
+      );
+      expect(headlinesOf(dropped)).toStrictEqual([
+        'Internal.raw@1 gives out ArrayBuffer (property)',
+      ]);
+
+      const narrowed = demoRoot(
+        'export type Loose = { readonly raw: ArrayBuffer | Uint8Array };',
+        'export interface Narrow extends Loose { readonly raw: Uint8Array }',
+        'export declare function show(): Narrow;',
+        'export interface Wide { readonly raw: SharedArrayBuffer | Uint8Array }',
+        'export interface Tight extends Wide { readonly raw: Uint8Array }',
+        'export declare function tight(): Tight;',
+      );
+      expect(headlinesOf(narrowed)).toStrictEqual(
+        sorted(
+          'Loose.raw@1 gives out ArrayBuffer (property)',
+          'Wide.raw@4 gives out SharedArrayBuffer (property)',
+        ),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
 });

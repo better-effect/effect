@@ -245,7 +245,7 @@ describe('lint-api/no-bare-unknown', () => {
   );
 
   it(
-    '[NB-14] the rule runs in the default rules (invalid)',
+    '[NB-14] [regression] the rule runs in the default rules (invalid)',
     () => {
       expect(API_RULES).toContain(noBareUnknown);
       const root = demoRoot('export function f(x: unknown): void {}');

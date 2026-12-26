@@ -136,4 +136,28 @@ describe('lint:api/parameter-names', () => {
     },
     TIMEOUT_MS,
   );
+
+  it(
+    '[APN-05] [regression] a declaration published from two entry points is reported once',
+    () => {
+      const cwd = createFixtureRoot({
+        demo: {
+          files: {
+            'src/index.ts': "export { load } from './reader.ts';",
+            'src/again.ts': "export { load } from './reader.ts';",
+            'src/reader.ts': 'export function load(ctx: string): string { return ctx; }',
+          },
+          exports: { '.': './src/index.ts', './again': './src/again.ts' },
+        },
+      });
+
+      const result = spawnSync(process.execPath, [SCRIPT], { cwd, encoding: 'utf8' });
+      expect(result.status).toBe(0);
+      expect(result.stderr).toBe('');
+      const findings = result.stdout.trimEnd().split('\n');
+      expect(findings).toHaveLength(1);
+      expectFinding(findings, 'packages/demo/src/reader.ts:1', 'load', /\bctx\b/);
+    },
+    TIMEOUT_MS,
+  );
 });
