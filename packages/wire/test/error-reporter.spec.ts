@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
 import { panic, run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
@@ -29,7 +30,10 @@ describe('wire/error reporter', () => {
   it.each([
     {
       kind: 'defect' as const,
-      make: (error: Error, _fail: FactoryContext<Error>['fail']) => panic(error),
+      make: (error: Error, fail: FactoryContext<Error>['fail']) => {
+        void fail;
+        return panic(error);
+      },
     },
     {
       kind: 'typed failure' as const,
@@ -93,9 +97,10 @@ describe('wire/error reporter', () => {
     await pending;
     await flushAll();
     expect(reported).toHaveLength(1);
-    expect(reported[0]).toBeInstanceOf(SuppressedError);
-    expect((reported[0] as SuppressedError).error).toBe(cleanupError);
-    expect((reported[0] as SuppressedError).suppressed).toBe(defect);
+    const combined = reported[0];
+    assert(combined instanceof SuppressedError);
+    expect(combined.error).toBe(cleanupError);
+    expect(combined.suppressed).toBe(defect);
   });
 
   it('[OER-03] reports a late value disposal rejection after the run received the build defect', async () => {
@@ -153,7 +158,10 @@ describe('wire/error reporter', () => {
   it.each([
     {
       kind: 'defect' as const,
-      make: (error: Error, _fail: FactoryContext<Error>['fail']) => panic(error),
+      make: (error: Error, fail: FactoryContext<Error>['fail']) => {
+        void fail;
+        return panic(error);
+      },
     },
     {
       kind: 'typed failure' as const,
@@ -263,7 +271,11 @@ describe('wire/error reporter', () => {
 
     const abortReason = new Error('factory abort reason');
     const rejected = wire(
-      { value: () => Promise.reject(abortReason) },
+      {
+        value: async () => {
+          return Promise.reject(abortReason);
+        },
+      },
       {
         onError: (error) => {
           reported.push(error);
@@ -381,7 +393,7 @@ describe('wire/error reporter', () => {
         value: async () => {
           builds += 1;
           if (builds === 1) await buildGate.promise;
-          return failingRelease([], `resource-${builds}`, cleanupError);
+          return failingRelease([], `resource-${String(builds)}`, cleanupError);
         },
       },
       {
