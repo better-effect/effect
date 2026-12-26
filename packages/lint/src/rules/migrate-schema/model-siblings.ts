@@ -99,6 +99,7 @@ function isBareClass(declaration: NodeRecord): boolean {
     declaration['abstract'] !== true &&
     declaration['declare'] !== true &&
     !isRecord(declaration['typeParameters']) &&
+    !isRecord(declaration['superTypeArguments']) &&
     lists.every((list) => listOf(list).length === 0)
   );
 }
@@ -106,7 +107,8 @@ function isBareClass(declaration: NodeRecord): boolean {
 function selfNameOf(call: NodeRecord): string | undefined {
   const params = listOf(childOf(call, 'typeArguments')?.['params']);
   const [self] = params;
-  return params.length === 1 && isRecord(self) ? nameOf(self['typeName']) : undefined;
+  if (params.length !== 1 || !isRecord(self) || isRecord(self['typeArguments'])) return undefined;
+  return nameOf(self['typeName']);
 }
 
 function modelClassAt(member: NodeRecord): ModelClass | undefined {
@@ -117,6 +119,7 @@ function modelClassAt(member: NodeRecord): ModelClass | undefined {
   const name = nameOf(declaration['id']);
   const fields = onlyArgument(built);
   if (name === undefined || fields === undefined || !isBareClass(declaration)) return undefined;
+  if (isRecord(built['typeArguments'])) return undefined;
   const isNamed = stringTextOf(onlyArgument(named)) !== undefined && selfNameOf(named) === name;
   return isNamed ? { name, declaration, fields } : undefined;
 }
