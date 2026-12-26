@@ -6,6 +6,12 @@ import { buildSite, createSiteCopies } from './support/site-copy.ts';
 const CONFIG = '../astro.config.ts';
 const SITE = 'https://better-effect.website';
 const STARLIGHT = '@astrojs/starlight';
+const INTEGRATIONS: readonly string[] = [
+  '@astrojs/mdx',
+  '@astrojs/sitemap',
+  'astro-expressive-code',
+  'better-effect-search-index',
+];
 const BROKEN_PAGE = '---\ndescription: A page whose frontmatter lacks its heading.\n---\n\nText.\n';
 
 const copies = createSiteCopies('ws-');
@@ -23,7 +29,7 @@ afterAll(() => {
 });
 
 describe('website bootstrap', () => {
-  it('[WS-01] the site config names the domain and mounts Starlight (valid)', async () => {
+  it('[WS-01] the site config names the domain and mounts MDX, the sitemap, code blocks and the search index, not Starlight (valid)', async () => {
     const loaded: unknown = await import(CONFIG);
     const config = property(loaded, 'default');
     const integrations = property(config, 'integrations');
@@ -31,7 +37,11 @@ describe('website bootstrap', () => {
       ? integrations.map((integration: unknown) => property(integration, 'name'))
       : [];
     expect(property(config, 'site')).toBe(SITE);
-    expect(names.filter((name) => name === STARLIGHT)).toHaveLength(1);
+    for (const integration of INTEGRATIONS) {
+      const mounted = names.filter((name) => name === integration);
+      expect(mounted, integration).toHaveLength(1);
+    }
+    expect(names).not.toContain(STARLIGHT);
   });
 
   it('[WS-02] the site builds a home page, a 404 page and a sitemap (valid)', async () => {

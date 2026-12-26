@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
 import { buildSite, createSiteCopies } from './support/site-copy.ts';
@@ -14,20 +14,25 @@ const LANDING = 'index.html';
 const INTRODUCTION = 'docs/index.html';
 const NOT_FOUND = '404.html';
 const EVERY_PAGE: readonly string[] = [LANDING, INTRODUCTION, NOT_FOUND];
-const SIDEBAR_ENTRY = "{ slug: 'docs' }";
-const MISSING_ENTRY = "{ slug: 'missing' }";
-const SITE_HEADER = /<header\b[^>]*\bclass="header(?:\s[^"]*)?"[^>]*>([\s\S]*?)<\/header>/;
-const SIDEBAR = /<nav\b[^>]*\bclass="sidebar(?:\s[^"]*)?"[^>]*>([\s\S]*?)<\/nav>/;
+const MISSING_SLUG_NAVIGATION = [
+  {
+    id: 'start-here',
+    title: 'Start here',
+    pages: [{ slug: 'no-such-page', title: 'No such page' }],
+  },
+];
+const SITE_HEADER = /<header\b[^>]*\bdata-region="top-bar"[^>]*>([\s\S]*?)<\/header>/;
+const SIDEBAR = /<nav\b[^>]*\bdata-region="side-nav"[^>]*>([\s\S]*?)<\/nav>/;
 const HEADING = /<h1[^>]*>([^<]*)<\/h1>/;
-const TAGLINE = /<div[^>]*\bclass="[^"]*\btagline\b[^"]*"[^>]*>([^<]*)<\/div>/;
-const SITE_TITLE_LINK = /<a[^>]*\bclass="[^"]*\bsite-title\b[^"]*"[^>]*>([\s\S]*?)<\/a>/;
+const TAGLINE = /<p\b[^>]*\bdata-role="tagline"[^>]*>([^<]*)<\/p>/;
+const SITE_TITLE_LINK = /<a\b[^>]*\bdata-role="site-title"[^>]*>([\s\S]*?)<\/a>/;
 const CURRENT_DOCS_LINK =
-  /<a\b[^>]*\bhref="\/docs\/"[^>]*\baria-current="page"[^>]*>([\s\S]*?)<\/a>/;
+  /<a\b(?=[^>]*\bhref="\/docs\/")(?=[^>]*\baria-current="page")[^>]*>([\s\S]*?)<\/a>/;
 const TAG = /<[^>]*>/g;
 const HREF = /\bhref="([^"]*)"/g;
 const LINKS_OUTSIDE_THE_SHELL = [
-  '<header class="header"></header>',
-  '<nav class="sidebar print:hidden"></nav>',
+  '<header data-region="top-bar"></header>',
+  '<nav id="side-nav" data-region="side-nav"></nav>',
   `<main><a href="${DOCS_PATH}" aria-current="page">Introduction</a></main>`,
   `<footer><a href="${EXPECTED_REPOSITORY_URL}"></a><a href="${EXPECTED_FEED_URL}"></a></footer>`,
 ].join('');
@@ -75,7 +80,7 @@ describe('website shell', () => {
     expect(captured(HEADING, page(INTRODUCTION))).toBe('Introduction');
   });
 
-  it('[SH-02] [regression] the header names the site as text and holds no image', () => {
+  it('[SH-02] the header names the site as text and holds no image', () => {
     const rendered = EVERY_PAGE.filter((built) => page(built) !== '');
     expect(rendered).toEqual(expect.arrayContaining([LANDING, NOT_FOUND]));
     for (const name of rendered) {
@@ -108,12 +113,13 @@ describe('website shell', () => {
     '[SH-05] a sidebar entry without a page fails the build and names the missing slug',
     async () => {
       const { root } = copies.copy();
-      const configFile = path.join(root, 'astro.config.ts');
-      const original = readFileSync(configFile, 'utf8');
-      const changed = original.replace(SIDEBAR_ENTRY, MISSING_ENTRY);
-      expect(changed).not.toBe(original);
-      writeFileSync(configFile, changed);
-      await expect(buildSite(root, path.join(root, 'dist'))).rejects.toThrow(/missing/);
+      const dataFolder = path.join(root, 'src/data');
+      mkdirSync(dataFolder, { recursive: true });
+      writeFileSync(
+        path.join(dataFolder, 'navigation.json'),
+        JSON.stringify(MISSING_SLUG_NAVIGATION),
+      );
+      await expect(buildSite(root, path.join(root, 'dist'))).rejects.toThrow(/no-such-page/);
     },
     BUILD_TIMEOUT_MS,
   );
