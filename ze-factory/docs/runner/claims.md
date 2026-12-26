@@ -179,7 +179,7 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 
 ## Flow limits: open PRs and approved plans
 
-- The key `flow` of the config holds three limits (`ze-factory/domain/claims/src/flow-cap.ts`): `maxOpenPrs`, `softOpenPrs` and `planBuffer`. 0 turns a limit off. The repo file sets 0 for each one: the owner removed the caps that hold back work. A number turns a limit on again.
+- The key `flow` of the config holds three limits of the whole repository (`ze-factory/domain/claims/src/flow-cap.ts`): `maxOpenPrs`, `softOpenPrs` and `planBuffer`. 0 turns a limit off. The repo file sets 0 for each one of the three: the owner removed the caps that hold back work. A number turns a limit on again.
 - With each limit at 0 the order of the pick list does the work of the limits. A line with an open PR comes before all new work, at any priority. So a slot takes new work only when it can take no line with an open PR.
 - These things bound the count of open PRs with no limit: the order, the number of slots, the queue of the heavy commands, the budget of GitHub calls and the size limit of one PR. No number stops the count. It can grow while the open PRs wait for a person, for a check or for a reviewer of another vendor.
 - Between two lines with an open PR the pick order compares the priority before the stage. So a green of P1 comes before a merge of P2. `latestFirst` true changes that: the lines with an open PR go by stage alone, the stage closest to done first, and the new work keeps its own order behind them. It works only below `maxOpenPrs` or with that limit off. The code default is false, and the repo file sets true.
@@ -196,6 +196,17 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 - A stop by a limit is never kept as a refusal. When the count falls, the next pick of the slot can take the line.
 - The ahead pass and the dry run use the same check.
 - The rule of the blocking issue holds for each link of a chain. When an issue blocks a second issue, and the second blocks an issue with an open PR, both have a count above 0, so neither is stopped.
+
+## The cap of ready plans for each priority level
+
+- The key `flow.readyPlansPerPriority` is the most ready plans of one priority level. The default is 5, also with no key `flow`. 0 turns the cap off. Each of the levels hotfix, P0, P1, P2 and P3 has its own count. An issue with no priority label counts as P2.
+- A ready plan is an issue in red that a worker can take: it has no claim ref of red, no `wait:owner` and no open dependency. Its plan is approved, because the approval moves the issue to red. A blocked plan does not count. An issue in red with an open PR counts too. A claim ref whose lease has ended still counts as a claim until the runner clears it.
+- At the cap, each new plan of the level is skipped with the code `flow-limit` and the text `ready plans of priority:P1: 5, the cap is 5`. The plans of the other levels and the lines of each other stage stay free, so a slot that would plan takes other work.
+- The cap never stops work in progress: a plan with an open PR, a plan that came back, and the own claim of the slot. A plan came back when its issue has the marker PLAN READY, so each return from plan review or a later stage counts. This is the progress `returned` of the next section, and it holds with `flow.startedFirst` false too. The runner reads the comments for it only for the plans with no PR of a full level, through the cache of the pick (`ze-factory/domain/claims/src/plans-in-work.ts`). When that read fails, the plan counts as new.
+- A plan that a run began and did not hand off is still new. The cap has no exception for hotfix and P0, for an issue that blocks another issue, or for `--only`, which is an allow list. The cap cannot hold itself: each plan that counts can be taken, and a claim of one of them opens the level again.
+- The count is the one of the board of the tick. Several slots of one tick can start plans of one level together, and their approvals can take the level above 5.
+- An idle slot writes one `line-skipped` event for each full level, and its `pick-empty` event counts the stopped plans under `flow-limit`.
+- The pick, the page of the pick list and the dry run use the same check.
 
 ## Started work before new work
 
@@ -306,7 +317,7 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 - `not-pickable`: the pick tool does not list the item on fresh data, the item is not on `--only`, `--max-prs` is reached, or an independence rule bars this worker, for example it wrote the findings or it is a contributor.
 - `unknown`: a read failed, a write failed, the state is unknown, or the rules cannot tell. The rules cannot tell when the asker vendor is unknown or the author model has no vendor, because the item then refuses every vendor. Under the quorum `top-models`, an asker with no worker id and no vendor gives this code.
 - `empty-list`: the pick list holds no line for this slot.
-- `flow-limit`: the limit of open PRs or of approved plans is full, and the line is new work. A slot writes one such event for each pass and counts each line.
+- `flow-limit`: the limit of open PRs or of approved plans is full, and the line is new work. A slot writes one such event for each full limit in a pass and counts each line. The text names the limit.
 
 ## A gap in the dependencies
 
