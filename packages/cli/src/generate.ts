@@ -10,6 +10,7 @@ import { sqlTemplate } from './templates/sql.ts';
 import { transactionTemplate } from './templates/transaction.ts';
 import { unknownTemplate } from './templates/unknown.ts';
 import { hashRingTemplate } from './templates/hash-ring.ts';
+import { bunSqliteTemplate } from './templates/bun-sqlite.ts';
 import { withVersionLine } from './template-version.ts';
 import type { Ports } from './ports.ts';
 import type {
@@ -34,6 +35,7 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.f
   'src/migrated/duration.ts': durationTemplate,
   'src/migrated/log.ts': logTemplate,
   'src/migrated/hash-ring.ts': hashRingTemplate,
+  'src/migrated/bun-sqlite.ts': bunSqliteTemplate,
   'airlocks/lambda.ts': lambdaTemplate,
   'airlocks/main.ts': mainTemplate,
   'airlocks/http.ts': httpTemplate,
