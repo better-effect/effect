@@ -12,12 +12,13 @@ const GATE_PACKAGE = 'typescript-7';
 const API_PACKAGE = 'typescript';
 const GATE_BIN = 'node_modules/typescript-7/bin/tsc';
 const GATE_VERSION = '7.0.2';
-const API_VERSION = '5.9.3';
+const API_VERSION = '6.0.3';
 const GATE_SPEC = `npm:${API_PACKAGE}@${GATE_VERSION}`;
 const APPLICATION = 'application';
 const APPLICATION_NAME = 'website';
 const APPLICATION_TYPECHECK = 'astro check';
 const TS7_ONLY_CODE = 'TS5102';
+const DEPRECATED_OPTION_CODE = 'TS5101';
 const TYPE_ERROR_CODE = 'TS2322';
 const SOURCE_FILE = 'index.ts';
 const PROCESS_TIMEOUT_MS = 60_000;
@@ -133,8 +134,18 @@ describe('[typescript-pins] the gate compiler and the compiler API', () => {
       const gate = build(gateCompiler(), source, { baseUrl: '.' });
       expect(gate.output).toContain(TS7_ONLY_CODE);
       expect(gate.status).not.toBe(0);
-      const api = build(apiCompiler(), source, { baseUrl: '.' });
+      const api = build(apiCompiler(), source, { baseUrl: '.', ignoreDeprecations: '6.0' });
       expect(api.status, api.output).toBe(0);
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[TP-08] the API compiler reports an option that TypeScript 7 removes when the config does not accept the deprecation',
+    () => {
+      const api = build(apiCompiler(), 'export const ready = true;\n', { baseUrl: '.' });
+      expect(api.output).toContain(DEPRECATED_OPTION_CODE);
+      expect(api.status).not.toBe(0);
     },
     PROCESS_TIMEOUT_MS,
   );
