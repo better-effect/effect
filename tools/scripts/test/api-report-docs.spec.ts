@@ -322,6 +322,28 @@ describe('api-report checks docs on public exports (DL-217)', () => {
     },
   );
 
+  const CACHE_FILE = 'packages/cache/src/b.ts';
+  const KERNEL_FILE = 'packages/kernel/src/a.ts';
+  const WIRE_FILE = 'packages/wire/src/b.ts';
+
+  it.each([
+    ['after a file of another package', [CACHE_FILE, KERNEL_FILE]],
+    ['between files of other packages', [CACHE_FILE, KERNEL_FILE, WIRE_FILE]],
+  ] as const)(
+    '[DC-21] [regression] a listed file of the project %s makes it public (valid)',
+    (_where, listed) => {
+      const found = [{ file: 'packages/kernel/dist/a.d.ts', name: 'a', text: 'gap' }];
+      const verdict = docVerdict(found, {
+        project: 'kernel',
+        changed: [KERNEL_FILE],
+        publicExports: Object.fromEntries(listed.map((file) => [file, ['a']])),
+        sourceOf: mapped,
+      });
+
+      expect(verdict).toEqual({ failures: ['gap'], warnings: [], notes: [] });
+    },
+  );
+
   it('[DC-14] [regression] unknown changed paths fail a finding of a package with no public entry (exceptional)', () => {
     const found = [finding('packages/cli/dist/ports.d.ts')];
     const verdict = docVerdict(found, {

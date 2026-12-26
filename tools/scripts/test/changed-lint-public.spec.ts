@@ -95,6 +95,40 @@ describe('[repo-public-exports] the public exports of the package entries', () =
     });
   });
 
+  it('[RPE-14] each subpath of one manifest lists its own file (valid)', () => {
+    const root = rootWith({
+      'packages/a/package.json': packageManifest({
+        '.': './src/index.ts',
+        './other': './src/other.ts',
+      }),
+      'packages/a/src/index.ts': 'export const a = 1;\n',
+      'packages/a/src/other.ts': 'export const b = 1;\n',
+    });
+    expect(publicExportsOf(root)).toStrictEqual({
+      'packages/a/src/index.ts': ['a'],
+      'packages/a/src/other.ts': ['b'],
+    });
+  });
+
+  it.each([
+    ['exports that is one string', './src/index.ts'],
+    ['a target with only the default condition', { '.': { default: './src/index.ts' } }],
+  ] as const)('[RPE-15] %s is an entry (valid)', (_what, exported) => {
+    const root = rootWith({
+      'packages/a/package.json': packageManifest(exported),
+      'packages/a/src/index.ts': 'export const a = 1;\n',
+    });
+    expect(publicExportsOf(root)).toStrictEqual({ 'packages/a/src/index.ts': ['a'] });
+  });
+
+  it('[RPE-16] a declaration without export beside a public one is not listed (invalid input)', () => {
+    const root = rootWith({
+      'packages/a/package.json': packageManifest({ '.': './src/index.ts' }),
+      'packages/a/src/index.ts': 'export const a = 1;\nconst hidden = 2;\n',
+    });
+    expect(publicExportsOf(root)).toStrictEqual({ 'packages/a/src/index.ts': ['a'] });
+  });
+
   it('[RPE-02] [regression] two calls on the same root give equal results with sorted keys (valid)', () => {
     const root = rootWith({
       'packages/zeta/package.json': packageManifest({ '.': './src/z.ts' }),
@@ -149,6 +183,16 @@ describe('[repo-public-exports] the public exports of the package entries', () =
       'packages/a/src/index.ts': ['b'],
       'packages/a/src/x.ts': ['a'],
     });
+  });
+
+  it('[RPE-17] an import under another local name lists the declared name under its file (valid)', () => {
+    const root = rootWith({
+      'packages/a/package.json': packageManifest({ '.': './src/index.ts' }),
+      'packages/a/src/index.ts':
+        "import { b as inner } from './other.ts';\nexport { inner as outer };\n",
+      'packages/a/src/other.ts': 'export const b = 1;\n',
+    });
+    expect(publicExportsOf(root)).toStrictEqual({ 'packages/a/src/other.ts': ['b'] });
   });
 
   it('[RPE-06] a ./package.json target, a wildcard target and a non-ts target add no entry, and a folder with no package.json is skipped (invalid input)', () => {
