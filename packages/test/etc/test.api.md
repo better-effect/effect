@@ -38,7 +38,7 @@ export interface FakeIdsOptions {
 }
 
 // @public
-export const fakeRandom: (options: FakeRandomOptions) => () => number;
+export function fakeRandom(options: FakeRandomOptions): () => number;
 
 // @public
 export interface FakeRandomOptions {
