@@ -361,6 +361,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Write `value ?? undefined` for a plain representation; test the value and build the tagged union for a tagged representation; see `#rule-migrate-option`
 - This Option extractor has a direct value form
   - Fix: Use the value itself for `getOrUndefined` and `value ?? null` for `getOrNull` on a plain value; read `value` after a `kind` test for a tagged value; see `#rule-migrate-option`
+- This throwing Option extractor has a direct guard form
+  - Fix: Throw in an `if (value === undefined)` guard before the statement and use the narrowed value; test `kind !== 'some'` for a tagged value; see `#rule-migrate-option`
 - This Option use has a shape without a safe automatic rewrite
   - Fix: Rewrite `Option.match(subject, handlers)` by hand; see `#rule-migrate-option`
 - The type does not establish which Option representation is safe

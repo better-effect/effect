@@ -147,7 +147,7 @@ export function valueCallFinding(scan: Scan, call: NodeRecord, member: ValueMemb
     : testFinding(scan, call, member);
 }
 
-function shape(node: NodeRecord): Finding {
+export function shape(node: NodeRecord): Finding {
   return { node, messageId: 'fallbackShape' };
 }
 
@@ -173,7 +173,7 @@ function handlerProperties(object: NodeRecord): Map<string, NodeRecord> | undefi
   return found.size === 2 && found.has('onNone') && found.has('onSome') ? found : undefined;
 }
 
-function plainArrowBody(node: NodeRecord, arity: number): NodeRecord | undefined {
+export function plainArrowBody(node: NodeRecord, arity: number): NodeRecord | undefined {
   const body = node['body'];
   const params = nodesOf(node['params']);
   if (node['type'] !== 'ArrowFunctionExpression' || node['async'] === true) return undefined;
@@ -184,7 +184,7 @@ function branchText(body: NodeRecord, text: string): string {
   return body['type'] === 'SequenceExpression' ? `(${text})` : text;
 }
 
-function noneText(value: NodeRecord, scan: Scan): string | undefined {
+export function noneText(value: NodeRecord, scan: Scan): string | undefined {
   if (value['type'] === 'Identifier') return `${identifierName(value) ?? ''}()`;
   const body = plainArrowBody(value, 0);
   return body === undefined ? undefined : branchText(body, textOf(scan, body));

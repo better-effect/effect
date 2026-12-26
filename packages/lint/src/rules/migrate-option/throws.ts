@@ -1,0 +1,123 @@
+import { identifierName, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
+import type { NodeRecord } from '../../kit/ast.ts';
+import { editOf, isStableSubject, variableAtName } from './representation.ts';
+import type { Edit, Finding, Representation, Scan } from './representation.ts';
+import {
+  argumentsOf,
+  commentOutside,
+  hasSpread,
+  noneText,
+  plainArrowBody,
+  representationOfOperand,
+  shape,
+} from './rewrites.ts';
+
+export type ThrowMember = 'getOrThrow' | 'getOrThrowWith';
+
+interface Thrown {
+  readonly text: string;
+  readonly sources: readonly NodeRecord[];
+}
+
+interface ThrowParts {
+  readonly statement: NodeRecord;
+  readonly subject: NodeRecord;
+  readonly name: string;
+  readonly thrown: string;
+}
+
+const STATEMENT_LISTS: ReadonlySet<string> = new Set([
+  'Program',
+  'BlockStatement',
+  'StaticBlock',
+  'SwitchCase',
+  'TSModuleBlock',
+]);
+
+export function isThrowMember(member: string): member is ThrowMember {
+  return member === 'getOrThrow' || member === 'getOrThrowWith';
+}
+
+function declarationOf(call: NodeRecord): NodeRecord | undefined {
+  const declarator = parentOf(call);
+  if (declarator?.['type'] !== 'VariableDeclarator') return undefined;
+  const declaration = parentOf(declarator);
+  const kind = declaration?.['kind'];
+  const single = nodesOf(declaration?.['declarations']).length === 1;
+  return single && (kind === 'const' || kind === 'let') ? declaration : undefined;
+}
+
+function statementOf(call: NodeRecord): NodeRecord | undefined {
+  const parent = parentOf(call);
+  const type = parent?.['type'];
+  const direct = type === 'ExpressionStatement' || type === 'ReturnStatement';
+  const statement = direct ? parent : declarationOf(call);
+  const list = statement === undefined ? undefined : parentOf(statement);
+  return STATEMENT_LISTS.has(String(list?.['type'])) ? statement : undefined;
+}
+
+function subjectOf(scan: Scan, call: NodeRecord, member: ThrowMember): NodeRecord | undefined {
+  const args = argumentsOf(call);
+  const [subject] = args;
+  const arity = member === 'getOrThrow' ? 1 : 2;
+  if (subject === undefined || args.length !== arity || hasSpread(args)) return undefined;
+  return isStableSubject(scan, subject) ? subject : undefined;
+}
+
+function isErrorHidden(scan: Scan, call: NodeRecord): boolean {
+  return (variableAtName(scan, call, 'Error')?.defs.length ?? 0) > 0;
+}
+
+function defaultThrown(scan: Scan, call: NodeRecord, name: string): Thrown | undefined {
+  if (isErrorHidden(scan, call)) return undefined;
+  return { text: `new Error('${name} is missing')`, sources: [] };
+}
+
+function thrownOf(scan: Scan, call: NodeRecord, name: string): Thrown | undefined {
+  const [, handler] = argumentsOf(call);
+  if (handler === undefined) return defaultThrown(scan, call, name);
+  const source = handler['type'] === 'Identifier' ? handler : plainArrowBody(handler, 0);
+  const text = noneText(handler, scan);
+  return source === undefined || text === undefined ? undefined : { text, sources: [source] };
+}
+
+function throwParts(scan: Scan, call: NodeRecord, member: ThrowMember): ThrowParts | undefined {
+  const subject = subjectOf(scan, call, member);
+  const statement = statementOf(call);
+  if (subject === undefined || statement === undefined) return undefined;
+  const name = identifierName(subject) ?? '';
+  const thrown = thrownOf(scan, call, name);
+  if (thrown === undefined) return undefined;
+  const edited = statement['type'] === 'ExpressionStatement' ? statement : call;
+  return commentOutside(scan, edited, [subject, ...thrown.sources])
+    ? undefined
+    : { statement, subject, name, thrown: thrown.text };
+}
+
+function separatorAt(scan: Scan, start: number): string {
+  const lead = scan.text.slice(scan.text.lastIndexOf('\n', start - 1) + 1, start);
+  return lead.trim() === '' ? `\n${lead}` : ' ';
+}
+
+function editFor(scan: Scan, call: NodeRecord, parts: ThrowParts, decided: Representation): Edit {
+  const { name, statement, thrown } = parts;
+  const plain = decided === 'plain';
+  const test = plain ? `${name} === undefined` : `${name}.kind !== 'some'`;
+  const guard = `if (${test}) throw ${thrown};`;
+  if (statement['type'] === 'ExpressionStatement') return editOf(statement, guard);
+  const [start] = rangeOf(statement);
+  const [callStart, end] = rangeOf(call);
+  const before = scan.text.slice(start, callStart);
+  const value = plain ? name : `${name}.value`;
+  return { start, end, text: `${guard}${separatorAt(scan, start)}${before}${value}` };
+}
+
+export function throwFinding(scan: Scan, call: NodeRecord, member: ThrowMember): Finding {
+  const parts = throwParts(scan, call, member);
+  if (parts === undefined) return shape(call);
+  if (scan.typed === undefined) return { node: call, messageId: 'needsTypes' };
+  const decided = representationOfOperand(scan, parts.subject);
+  if (decided === 'undecided') return { node: call, messageId: 'fallbackRepresentation' };
+  const edit = editFor(scan, call, parts, decided);
+  return { node: call, messageId: 'autoGetOrThrow', edit };
+}
