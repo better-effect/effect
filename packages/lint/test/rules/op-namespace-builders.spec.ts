@@ -221,6 +221,19 @@ describe('op builders through a core namespace', () => {
     expect(isBuild(property)).toBe(true);
     expect(malformed.map(isBuild)).toStrictEqual([false, false, false, false, false]);
   });
+
+  it('[ONB-36] [regression] a computed core member is no builder for name-your-ops', () => {
+    const code = lines(CORE_IMPORT, "export const main = core['op']()(async () => 1);");
+    expect(reportsOf(nameYourOpsRule, code)).toStrictEqual([]);
+  });
+
+  it('[ONB-37] [regression] a type-only core namespace is no builder for name-your-ops', () => {
+    const code = lines(
+      "import type * as core from '@better-effect/core';",
+      'export const main = core.op()(async () => 1);',
+    );
+    expect(reportsOf(nameYourOpsRule, code)).toStrictEqual([]);
+  });
 });
 
 runRuleCases(

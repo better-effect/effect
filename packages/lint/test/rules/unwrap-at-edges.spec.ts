@@ -117,7 +117,7 @@ const invalid: InvalidCase[] = [
       '});',
     ),
     filename: 'src/clients/payments.ts',
-    errors: [reportAt('unwrapInOp', 5, 18)],
+    errors: [reportAt('unwrapInAirlock', 5, 18, { door: 'airlock' })],
     output: null,
   },
   {
@@ -159,6 +159,10 @@ const withSuggestion = (
 });
 const noSuggestion = (line: number, column: number): ReturnType<typeof reportAt> => ({
   ...reportAt('unwrapInOp', line, column),
+  suggestions: [],
+});
+const noSuggestionInAirlock = (line: number, column: number): ReturnType<typeof reportAt> => ({
+  ...reportAt('unwrapInAirlock', line, column, { door: 'airlock' }),
   suggestions: [],
 });
 
@@ -263,7 +267,7 @@ const suggestCases: InvalidCase[] = [
       'export const value = guard(async () => unwrap(await run(job, {})));',
     ),
     filename: 'src/clients/x.ts',
-    errors: [noSuggestion(4, 40)],
+    errors: [noSuggestionInAirlock(4, 40)],
     output: null,
   },
 ];

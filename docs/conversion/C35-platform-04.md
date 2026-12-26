@@ -515,7 +515,7 @@ Package fate: see package summary (`packages/platform/node/index`): not needed; 
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `*` (star re-export of `@effect/platform-node-shared/NodeDatagramSocket`) | star-re-export | `platform` | `const sock = createSocket({ type: 'udp4', reuseAddr: true, signal }); sock.bind(41234); for await (const [msg, rinfo] of on(sock, 'message', { signal })) sock.send(msg, rinfo.port, rinfo.address)` (`node:dgram`, `on` from `node:events`) | Star re-export of `@effect/platform-node-shared/NodeDatagramSocket`; its exports are mapped one by one in C34, and this row covers the re-export. Same mapping as C33 `DenoDatagramSocket`. Bounded receive buffer: a `channel({ capacity, overflow: 'drop' })` from `@better-effect/sync` between the listener and the consumer. Failure tags `UdpBindFailed` / `UdpSendFailed` / `UdpClosed` (C30) |
+| `*` (star re-export of `@effect/platform-node-shared/NodeDatagramSocket`) | star-re-export | `platform` | `const sock = createSocket({ type: 'udp4', reuseAddr: true, signal }); sock.bind(41234); for await (const [msg, rinfo] of on(sock, 'message', { signal })) sock.send(msg, rinfo.port, rinfo.address)` (`node:dgram`, `on` from `node:events`) | Star re-export of `@effect/platform-node-shared/NodeDatagramSocket`; its exports are mapped one by one in C34, and this row covers the re-export. Same mapping as C33 `DenoDatagramSocket`. Bounded receive buffer: a `channel({ capacity, overflow: 'drop' })` from `@better-effect/sync` between the listener and the consumer. Failure classes `DatagramSocketOpenError` / `DatagramSocketWriteError` / `DatagramSocketClosedError` (C30) |
 
 ## You already have this
 
