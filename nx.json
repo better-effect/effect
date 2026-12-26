@@ -75,6 +75,7 @@
       ],
       "options": {
         "env": {
+          "ESLINT_FLAGS": "unstable_native_nodejs_ts_config",
           "NODE_OPTIONS": "--conditions=@better-effect/source"
         }
       }
