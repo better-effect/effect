@@ -159,7 +159,7 @@ Also relevant: [drizzle-orm](https://www.npmjs.com/package/drizzle-orm) (the tab
 Recipe (schema-first, the validator-only route):
 
 ```ts
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 import { op, NamedError } from '@better-effect/core';
 import { decode, type ParseError } from '@better-effect/schema';
 
