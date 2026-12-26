@@ -2,6 +2,7 @@ import { arch, cpus, platform, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import { measureBundles, readEntries } from './bench/bundle.ts';
 import type { BundleSizes, EntryMap } from './bench/bundle.ts';
 import { RUNTIME_DEFAULTS, measureRuntime } from './bench/runtime.ts';
@@ -10,6 +11,7 @@ import { compareTests, runTests } from './bench/tests.ts';
 import type { TestComparison, TestRun } from './bench/tests.ts';
 import { measureTypecheck } from './bench/typecheck.ts';
 import type { TypecheckSeries } from './bench/typecheck.ts';
+import type { WorkersBundle, measureWorkersBundle } from './bench/workers.ts';
 import { runtimeVersions } from './process-info.ts';
 import type { Worktree } from './bench/types.ts';
 import type { Ports } from './ports.ts';
@@ -36,6 +38,7 @@ export interface HarnessMeasures {
   readonly runTests: typeof runTests;
   readonly readEntries: typeof readEntries;
   readonly measureBundles: typeof measureBundles;
+  readonly measureWorkersBundle: typeof measureWorkersBundle;
   readonly measureTypecheck: typeof measureTypecheck;
   readonly measureRuntime: typeof measureRuntime;
 }
@@ -78,6 +81,7 @@ export interface HarnessResult {
   };
   readonly entries: EntryMap;
   readonly bundle: { readonly before: BundleSizes; readonly after: BundleSizes };
+  readonly workers?: { readonly before: WorkersBundle; readonly after: WorkersBundle };
   readonly typecheck: { readonly before: TypecheckSeries; readonly after: TypecheckSeries };
   readonly runtime: {
     readonly before: readonly RuntimeSeries[];
@@ -256,6 +260,7 @@ export const runHarness = (
       runTests,
       readEntries,
       measureBundles,
+      measureWorkersBundle: notImplemented,
       measureTypecheck,
       measureRuntime,
       ...options.measures,

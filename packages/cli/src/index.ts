@@ -77,6 +77,8 @@ export {
   readEntries,
 } from './bench/bundle.ts';
 export type { BundleSize, BundleSizes, EntryMap } from './bench/bundle.ts';
+export { measureWorkersBundle } from './bench/workers.ts';
+export type { WorkersBundle, WorkersSizes } from './bench/workers.ts';
 export { MAX_RERUNS, NOISE_CV, series } from './bench/stats.ts';
 export type { Series } from './bench/stats.ts';
 export { measureTypecheck, parseExtendedDiagnostics } from './bench/typecheck.ts';

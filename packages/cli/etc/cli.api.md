@@ -6,6 +6,7 @@
 
 import type { ESLint } from 'eslint';
 import type { FixMessagePlugin } from '@better-effect/lint';
+import type { IdSource } from '@better-effect/core';
 import { NamedErrorConstructor } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { Program } from 'typescript';
@@ -615,6 +616,8 @@ export interface HarnessMeasures {
     // (undocumented)
     readonly measureTypecheck: typeof measureTypecheck;
     // (undocumented)
+    readonly measureWorkersBundle: typeof measureWorkersBundle;
+    // (undocumented)
     readonly readEntries: typeof readEntries;
     // (undocumented)
     readonly runTests: typeof runTests;
@@ -663,6 +666,11 @@ export interface HarnessResult {
     readonly typecheck: {
         readonly before: TypecheckSeries;
         readonly after: TypecheckSeries;
+    };
+    // (undocumented)
+    readonly workers?: {
+        readonly before: WorkersBundle;
+        readonly after: WorkersBundle;
     };
 }
 
@@ -770,6 +778,9 @@ export const measureRuntime: (side: Worktree, entry: RuntimeEntry, fixtures: rea
 
 // @public (undocumented)
 export function measureTypecheck(side: Worktree, runs: number, ports: Ports): Promise<TypecheckSeries>;
+
+// @public (undocumented)
+export const measureWorkersBundle: (side: Worktree, ports: Ports, ids?: IdSource) => Op<WorkersBundle>;
 
 // @public (undocumented)
 export const MIGRATION_DEFAULTS: Readonly<{
@@ -1611,6 +1622,20 @@ export interface UsedImport {
 
 // @public (undocumented)
 export function validateReport(report: MigrationReport): readonly string[];
+
+// @public (undocumented)
+export type WorkersBundle = {
+    readonly kind: 'measured';
+    readonly sizes: WorkersSizes;
+} | {
+    readonly kind: 'skipped';
+    readonly note: string;
+} | {
+    readonly kind: 'absent';
+};
+
+// @public (undocumented)
+export type WorkersSizes = Readonly<Record<string, Omit<BundleSize, 'minBrotli'>>>;
 
 // @public (undocumented)
 export interface Worktree {
