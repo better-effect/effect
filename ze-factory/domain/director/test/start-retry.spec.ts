@@ -3,7 +3,7 @@ import { err, ok, op, run } from '@better-effect/kernel';
 import { CheckFailed, HOME_FILES, StateError } from '@better-effect/zf-model';
 import { sampleFlags } from '@better-effect/zf-testkit';
 import type { Steps } from '../src/steps.ts';
-import { ensureWaitMs } from '../src/start-retry.ts';
+import { ensureWaitMs, trackerOpensIn } from '../src/start-retry.ts';
 import { stopKind } from '../src/stop.ts';
 import { build, drive } from './support/drive.ts';
 import { done } from './support/quiet-steps.ts';
@@ -164,6 +164,49 @@ describe('start retry: unit tests generated from this BDD description: Given a l
     expect(await driven.until(() => driven.end() !== undefined, 4)).toBe(true);
     expect(driven.end()?.reason).toBe('drain');
     expect(tries).toBe(1);
+  });
+
+  it('[ADBF-08] a start that the empty GitHub budget holds back waits for the reset and no longer (valid)', async () => {
+    let tries = 0;
+    const parts = build({
+      ensureSlots: () => {
+        tries += 1;
+        return failing();
+      },
+    });
+    const resetAt = parts.clock.now() + 12_000;
+    const budget = () => ({
+      limit: 5000,
+      remaining: 11,
+      resetAt,
+      low: true,
+      level: 'first-only' as const,
+    });
+    const tracker = Object.assign(parts.tracker, { budget });
+    const driven = drive({ ...parts, deps: { ...parts.deps, tracker: () => tracker } });
+    const waits = (): readonly unknown[] =>
+      parts.log.events
+        .filter((event) => event.event === 'ensure-slots-retry')
+        .map((event) => event.detail?.['waitMs']);
+    expect(await driven.until(() => tries >= 4, 12)).toBe(true);
+    expect(waits().slice(0, 3)).toStrictEqual([5000, 8000, 20_000]);
+    parts.signals.send('SIGINT');
+    await driven.until(() => driven.end() !== undefined);
+  });
+
+  it('[ADBF-09] only a budget for first calls or a pause gives a time, the earliest one counts, and it is never under 5 s (valid, invalid, exceptional)', () => {
+    const at = (level: 'first-only' | 'slow', resetAt: number) => ({
+      budget: () => ({ limit: 5000, remaining: 11, resetAt, low: true, level }),
+    });
+    expect(trackerOpensIn(at('first-only', 61_000), 1000)).toBe(61_000);
+    expect(trackerOpensIn(at('slow', 61_000), 1000)).toBeUndefined();
+    expect(trackerOpensIn(at('first-only', 900), 1000)).toBeUndefined();
+    expect(trackerOpensIn({ pausedUntil: () => ({ core: 31_000, graphql: 500 }) }, 1000)).toBe(
+      31_000,
+    );
+    const both = { ...at('first-only', 61_000), pausedUntil: () => ({ core: 1500 }) };
+    expect(trackerOpensIn(both, 1000)).toBe(5000);
+    expect(trackerOpensIn({}, 1000)).toBeUndefined();
   });
 
   it('[ADBF-03b] the wait is 5 s, 10 s, 20 s and so on, and never more than 5 minutes (valid, exceptional)', () => {
