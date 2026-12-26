@@ -40,28 +40,28 @@ async function hasConfig(side: Worktree, ports: Ports): Promise<boolean> {
   return false;
 }
 
-// A folder can have the name of a module. Each other read failure stays a failure.
-async function moduleBytes(path: string, ports: Ports): Promise<Uint8Array | undefined> {
-  const read = await attempt(async () => ports.fs.readText(path));
-  if (read.kind === 'ok') return new TextEncoder().encode(read.value);
-  const listed = await attempt(async () => ports.fs.list(path));
-  return listed.kind === 'ok' ? undefined : panic(causeOf(read));
-}
+const moduleBytes = (path: string, ports: Ports): Op<Uint8Array | undefined> =>
+  op('moduleBytes')(async (): Promise<Uint8Array | undefined> => {
+    const read = await attempt(async () => ports.fs.readText(path));
+    if (read.kind === 'ok') return new TextEncoder().encode(read.value);
+    const listed = await attempt(async () => ports.fs.list(path));
+    return listed.kind === 'ok' ? undefined : panic(causeOf(read));
+  });
 
-async function readModules(folder: string, ports: Ports): Promise<Modules> {
-  const names = (await ports.fs.exists(folder)) ? await ports.fs.list(folder) : [];
-  const modules = new Map<string, Uint8Array>();
-  for (const name of names.toSorted(compare)) {
-    if (!MODULE_EXTENSIONS.includes(extname(name))) continue;
-    const bytes = await moduleBytes(join(folder, name), ports);
-    if (bytes !== undefined) modules.set(name, bytes);
-  }
-  return modules;
-}
+const readModules = (folder: string, ports: Ports): Op<Modules> =>
+  op('readModules')(async (ctx): Promise<Modules> => {
+    const names = (await ports.fs.exists(folder)) ? await ports.fs.list(folder) : [];
+    const modules = new Map<string, Uint8Array>();
+    for (const name of names.toSorted(compare)) {
+      if (!MODULE_EXTENSIONS.includes(extname(name))) continue;
+      const bytes = await ctx.use(moduleBytes(join(folder, name), ports));
+      if (bytes !== undefined) modules.set(name, bytes);
+    }
+    return modules;
+  });
 
 const stemOf = (name: string): string => basename(name, extname(name));
 
-// An entry has the base name of its file, or the file name when the base name is not unique.
 function entryName(file: string, files: readonly string[]): string {
   const stem = stemOf(file);
   const taken = files.some((other) => other === stem || (other !== file && stemOf(other) === stem));
@@ -87,31 +87,30 @@ function bundleOf(raw: Modules, min: Modules): WorkersBundle {
     : { kind: 'measured', sizes: Object.fromEntries(sizes) };
 }
 
-async function dryRunIn(
-  side: Worktree,
-  folder: string,
-  ports: Ports,
-  signal: AbortSignal,
-): Promise<WorkersBundle> {
-  const rawFolder = join(folder, 'raw');
-  const minFolder = join(folder, 'min');
-  const runs = [[rawFolder], [minFolder, '--minify']];
-  for (const run of runs) {
-    const result = await ports.exec.run(
-      'pnpm',
-      ['exec', 'wrangler', 'deploy', '--dry-run', '--outdir', ...run],
-      side.path,
-      { signal },
-    );
-    if (result.code !== 0) {
-      const output = `${result.stderr}\n${result.stdout}`.trim();
-      return skipped(
-        `\`wrangler deploy --dry-run\` exited with code ${String(result.code)}: ${output}`,
+const dryRunIn = (side: Worktree, folder: string, ports: Ports): Op<WorkersBundle> =>
+  op('dryRunIn')(async (ctx): Promise<WorkersBundle> => {
+    const rawFolder = join(folder, 'raw');
+    const minFolder = join(folder, 'min');
+    const runs = [[rawFolder], [minFolder, '--minify']];
+    for (const run of runs) {
+      const result = await ports.exec.run(
+        'pnpm',
+        ['exec', 'wrangler', 'deploy', '--dry-run', '--outdir', ...run],
+        side.path,
+        { signal: ctx.signal },
       );
+      if (result.code !== 0) {
+        const output = `${result.stderr}\n${result.stdout}`.trim();
+        return skipped(
+          `\`wrangler deploy --dry-run\` exited with code ${String(result.code)}: ${output}`,
+        );
+      }
     }
-  }
-  return bundleOf(await readModules(rawFolder, ports), await readModules(minFolder, ports));
-}
+    return bundleOf(
+      await ctx.use(readModules(rawFolder, ports)),
+      await ctx.use(readModules(minFolder, ports)),
+    );
+  });
 
 export const measureWorkersBundle = (
   side: Worktree,
@@ -128,7 +127,7 @@ export const measureWorkersBundle = (
     }
     const folder = join(tmpdir(), `${FOLDER_PREFIX}${ids.randomUUID()}`);
     try {
-      return await dryRunIn(side, folder, ports, ctx.signal);
+      return await ctx.use(dryRunIn(side, folder, ports));
     } finally {
       await attempt(async () => ports.fs.remove(folder));
     }
