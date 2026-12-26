@@ -54,7 +54,7 @@ function logOf(events: LogEvent[]): { readonly event: (entry: LogEvent) => void 
   };
 }
 
-describe('a remote that never answers: unit tests generated from this BDD description: Given a server that takes a connection and stays silent, When the runner lists the claim refs over the real git and the real exec, Then each try ends its git process and its connection, the event log names each timeout and each retry, and the claim refs of the tracker are a failed read (LRH-01); Given the notes of the git port, When the loop has its own log, Then later notes go to that log (LRH-02)', () => {
+describe('a remote that never answers: unit tests generated from this BDD description: Given a server that takes a connection and stays silent, When the runner lists the claim refs over the real git and the real exec, Then each try ends its git process and its connection, the event log names each timeout and each retry, and the claim refs of the tracker are a failed read (LRH-4976-1); Given the notes of the git port, When the loop has its own log, Then later notes go to that log (LRH-4976-2)', () => {
   let root = '';
   let silent: Silent = silentServer();
   beforeEach(() => {
@@ -68,7 +68,7 @@ describe('a remote that never answers: unit tests generated from this BDD descri
   });
 
   it(
-    '[LRH-01] each hung ls-remote is killed with its connection, is named in the event log, and leaves the claim refs unknown (exceptional)',
+    '[LRH-4976-1] each hung ls-remote is killed with its connection, is named in the event log, and leaves the claim refs unknown (exceptional)',
     async () => {
       const port = await portOf(silent.server);
       spawnSync('git', ['init', '-q', '-b', 'main', root]);
@@ -103,7 +103,7 @@ describe('a remote that never answers: unit tests generated from this BDD descri
     TEST_MS,
   );
 
-  it('[LRH-02] a note goes to the log of the start until the loop gives its own log (valid)', () => {
+  it('[LRH-4976-2] a note goes to the log of the start until the loop gives its own log (valid)', () => {
     const start: LogEvent[] = [];
     const loop: LogEvent[] = [];
     const notes = gitNotes(() => logOf(start));

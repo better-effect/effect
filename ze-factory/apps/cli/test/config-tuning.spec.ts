@@ -198,7 +198,7 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     expect(problemOf({ disk: { minFreeGb: 10_001 }, measureMinutes: 99_999_999 })).toBeUndefined();
   });
 
-  it('[AD-CFT-31] git.listSeconds is 20 and git.listTries is 3 by default, and each takes a whole number from 1 up only (valid, invalid)', () => {
+  it('[AD-CFT-4976-1] git.listSeconds is 20 and git.listTries is 3 by default, and each takes a whole number from 1 up only (valid, invalid)', () => {
     const plain = decodeConfig(withoutTuning());
     expect(plain.kind === 'ok' ? plain.value.git : undefined).toMatchObject({
       listSeconds: 20,

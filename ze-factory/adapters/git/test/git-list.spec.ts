@@ -77,7 +77,7 @@ function textOf(result: {
   return result.kind === 'failure' ? (result.error?.message ?? '') : result.kind;
 }
 
-describe('git remote list with a limit: unit tests generated from this BDD description: Given a git port over a bare remote whose ls-remote calls can hang, When a call gives no answer in its limit, Then the port ends it and tries again (ZGL-01), a read whose every try hangs fails and never says absent or empty (ZGL-02), an answer that is an error is not tried again (ZGL-03), the limit and the count of tries come from the config (ZGL-04), and a claim ref is neither confirmed nor deleted after a read that failed (ZGL-05, ZGL-06)', () => {
+describe('git remote list with a limit: unit tests generated from this BDD description: Given a git port over a bare remote whose ls-remote calls can hang, When a call gives no answer in its limit, Then the port ends it and tries again (ZGL-4976-1), a read whose every try hangs fails and never says absent or empty (ZGL-4976-2), an answer that is an error is not tried again (ZGL-4976-3), the limit and the count of tries come from the config (ZGL-4976-4), and a claim ref is neither confirmed nor deleted after a read that failed (ZGL-4976-5, ZGL-4976-6)', () => {
   let lab: Lab;
   beforeEach(() => {
     lab = makeLab();
@@ -87,7 +87,7 @@ describe('git remote list with a limit: unit tests generated from this BDD descr
   });
 
   it(
-    '[ZGL-01] a hung read of a head is ended at 20 seconds and tried again, and the second try gives the head (valid)',
+    '[ZGL-4976-1] a hung read of a head is ended at 20 seconds and tried again, and the second try gives the head (valid)',
     async () => {
       const world = build(lab, 1);
       expect(await run(world.port.remoteHead('main'))).toMatchObject({
@@ -104,7 +104,7 @@ describe('git remote list with a limit: unit tests generated from this BDD descr
   );
 
   it(
-    '[ZGL-02] a list whose three tries all hang fails, is no empty list, and names each try (exceptional)',
+    '[ZGL-4976-2] a list whose three tries all hang fails, is no empty list, and names each try (exceptional)',
     async () => {
       const world = build(lab, 99);
       expect(textOf(await run(world.port.remoteRefs(CLAIMS)))).toContain('timed out');
@@ -122,7 +122,7 @@ describe('git remote list with a limit: unit tests generated from this BDD descr
   );
 
   it(
-    '[ZGL-03] a remote that answers with an error is asked once and gives no note (invalid)',
+    '[ZGL-4976-3] a remote that answers with an error is asked once and gives no note (invalid)',
     async () => {
       const world = build(lab, 0, undefined, path.join(lab.root, 'timed out.git'));
       expect((await run(world.port.remoteRefs(CLAIMS))).kind).toBe('failure');
@@ -133,7 +133,7 @@ describe('git remote list with a limit: unit tests generated from this BDD descr
   );
 
   it(
-    '[ZGL-04] the config gives the limit and the count of tries, and one try means no retry (valid)',
+    '[ZGL-4976-4] the config gives the limit and the count of tries, and one try means no retry (valid)',
     async () => {
       const world = build(lab, 99, TIMES);
       expect((await run(world.port.remoteHead('main'))).kind).toBe('failure');
@@ -148,7 +148,7 @@ describe('git remote list with a limit: unit tests generated from this BDD descr
   );
 
   it(
-    '[ZGL-05] a created claim ref whose read back hangs in every try is unclear and not created (exceptional)',
+    '[ZGL-4976-5] a created claim ref whose read back hangs in every try is unclear and not created (exceptional)',
     async () => {
       const world = build(lab, 99);
       const made = await run(
@@ -161,7 +161,7 @@ describe('git remote list with a limit: unit tests generated from this BDD descr
   );
 
   it(
-    '[ZGL-06] a delete with no sha whose read hangs in every try pushes nothing (exceptional)',
+    '[ZGL-4976-6] a delete with no sha whose read hangs in every try pushes nothing (exceptional)',
     async () => {
       const world = build(lab, 99);
       expect((await run(world.port.deleteRemoteRef({ ref: CLAIM, sha: undefined }))).kind).toBe(
