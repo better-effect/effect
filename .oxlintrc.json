@@ -501,6 +501,12 @@
       }
     },
     {
+      "files": ["**/test/**", "**/*.spec.ts"],
+      "rules": {
+        "local/short-suite-title": "warn"
+      }
+    },
+    {
       "files": [
         "packages/cache/src/**/*.ts",
         "packages/cli/src/**/*.ts",

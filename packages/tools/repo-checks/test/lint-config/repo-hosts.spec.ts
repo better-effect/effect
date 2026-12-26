@@ -39,6 +39,7 @@ const OXLINT_BORROWED = new Set([
   'local/no-guard-copy',
   'local/no-file-wide-disable',
   'local/exact-message-assertion',
+  'local/short-suite-title',
 ]);
 const REMOVED_BORROWED = [
   'local/no-export-all',
@@ -140,7 +141,7 @@ describe('repository lint rule hosts', () => {
     expect(mismatches.map((row) => row.id)).toEqual([]);
   });
 
-  it('[RH-03] borrowed rules go to ESLint except the rules reserved for oxlint', () => {
+  it('[RH-03] [regression] borrowed rules go to ESLint except the rules reserved for oxlint', () => {
     expect(staleHosts(BORROWED_ROWS, OXLINT_BORROWED)).toEqual([]);
     expect(
       BORROWED_ROWS.filter((row) => REMOVED_BORROWED.some((id) => id === row.id)).map(
