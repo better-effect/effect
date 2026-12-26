@@ -319,7 +319,7 @@ async function until(done: () => boolean): Promise<boolean> {
 describe('rule-findings output and paths', () => {
   it('[RLF-01] a rule prints its total line and one line for each file, highest count first, then by path', async () => {
     const files = ['b', 'z', 'a', 'z', 'z'].map((name) => `packages/a/src/${name}.ts`);
-    const fake = fakeSources(() => oxlintAnswer(files));
+    const fake = fakeSources(() => oxlintAnswer(files, 1, 1));
     const outcome = await measured(['--oxlint', 'eslint/no-var'], fake.sources);
     expect(outcome.code).toBe(0);
     expect(sectionOf(outcome, 'eslint/no-var', 5)).toStrictEqual({
@@ -342,6 +342,7 @@ describe('rule-findings output and paths', () => {
       'oxlint {projectRoot}/src',
       { command: 'oxlint {projectRoot}/test' },
       'oxlint {projectRoot}/src',
+      'eslint {projectRoot}',
     ];
     const projects = [
       project('packages/a', LINT_BOTH),
@@ -349,14 +350,26 @@ describe('rule-findings output and paths', () => {
       project('packages/c', { options: { command: 'oxlint {projectRoot}' } }),
       { path: 'packages/d/project.json', text: JSON.stringify({ targets: {} }) },
     ];
-    const fake = fakeSources(emptyAnswer, projects);
-    await measured(['--oxlint', 'eslint/no-var', '--eslint', 'no-eval'], fake.sources);
+    const onePerPath = (command: HostCommand): HostOutput =>
+      command.host === 'oxlint'
+        ? oxlintAnswer([])
+        : eslintAnswer(
+            Object.fromEntries(command.paths.map((folder) => [`${folder}/x.ts`, ['no-eval']])),
+          );
+    const fake = fakeSources(onePerPath, projects);
+    const rules = ['--oxlint', 'eslint/no-var', '--eslint', 'no-eval'];
+    const outcome = await measured(rules, fake.sources);
+    expect(outcome.code).toBe(0);
+    expect(sectionOf(outcome, 'no-eval', 2, ['eslint/no-var', 'no-eval'])).toStrictEqual({
+      total: true,
+      files: ['1 packages/a/x.ts', '1 packages/b/x.ts'],
+    });
     const pathsOf = (host: string): readonly (readonly string[])[] =>
       fake.commands.filter((command) => command.host === host).map((command) => command.paths);
     expect(pathsOf('oxlint')).toStrictEqual([
       ['packages/a', 'packages/b/src', 'packages/b/test', 'packages/c'],
     ]);
-    expect(pathsOf('eslint')).toStrictEqual([['packages/a']]);
+    expect(pathsOf('eslint')).toStrictEqual([['packages/a'], ['packages/b']]);
   });
 
   it('[RLF-04] flags and the number after a flag are no paths, and a command of another host is left out', async () => {
@@ -478,8 +491,8 @@ describe('rule-findings failures', () => {
   it('[RLF-10] output that is no JSON is a failure that names the host', async () => {
     for (const host of ['oxlint', 'eslint']) {
       const fake = fakeSources(() => answerOf('Failed to parse the configuration'));
-      const outcome = await measured([`--${host}`, 'eslint/no-var'], fake.sources);
-      expectFailure(outcome, host);
+      const outcome = await measured([`--${host}`, 'no-eval'], fake.sources);
+      expectFailure(outcome, host, 'packages/a');
     }
   });
 
@@ -527,23 +540,22 @@ describe('rule-findings failures', () => {
   it('[RLF-24] valid JSON with an exit code other than 0 or 1 is a failure that names the host and the code, not a count', async () => {
     const answers = {
       oxlint: oxlintAnswer(['packages/a/a.ts'], 1, 2),
-      eslint: eslintAnswer({ 'packages/a/a.ts': ['eslint/no-var'] }, 2),
+      eslint: eslintAnswer({ 'packages/a/a.ts': ['no-eval'] }, 2),
     };
     for (const host of ['oxlint', 'eslint'] as const) {
       const fake = fakeSources(() => answers[host]);
-      const outcome = await measured([`--${host}`, 'eslint/no-var'], fake.sources);
-      expectFailure(outcome, host);
+      const outcome = await measured([`--${host}`, 'no-eval'], fake.sources);
+      expectFailure(outcome, host, 'packages/a');
       expect(hasNumber(reasons(outcome), 2)).toBe(true);
     }
   });
 
   it('[RLF-25] an ESLint finding with an id that was not requested is in no total and in no file line, and the run passes', async () => {
-    const fake = fakeSources(() =>
-      eslintAnswer({
-        'packages/a/a.ts': ['no-eval'],
-        'packages/a/b.ts': ['local/undecided-side-table-disable'],
-      }),
-    );
+    const findings = {
+      'packages/a/a.ts': ['no-eval'],
+      'packages/a/b.ts': ['local/undecided-side-table-disable'],
+    };
+    const fake = fakeSources(() => eslintAnswer(findings, 1));
     const outcome = await measured(['--eslint', 'no-eval'], fake.sources);
     expect(outcome.code).toBe(0);
     expect(sectionOf(outcome, 'no-eval', 1)).toStrictEqual({
