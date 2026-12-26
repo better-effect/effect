@@ -18,6 +18,7 @@ const MODULE_STATE = 'local/no-module-state';
 const FILE_WIDE = 'local/no-file-wide-disable';
 const EXACT_MESSAGE = 'local/exact-message-assertion';
 const ABUSIVE = 'unicorn/no-abusive-eslint-disable';
+const NEW_ERROR = 'unicorn/throw-new-error';
 const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
 const TOOL_PACKAGE_SRC: readonly string[] = [
   'packages/tools/*/src/**/*.ts',
@@ -226,6 +227,12 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.host).toStrictEqual(['oxlint']);
     expect(found?.internal).toMatchObject([{ gate: 'root', level: 'error', files: EVERY_TS }]);
     expect(found?.internal).toHaveLength(1);
+  });
+
+  it('[BR-3836-1] unicorn/throw-new-error is an eslint-only row at error for every ts file, with no file left out', () => {
+    const found = rowOf(NEW_ERROR);
+    expect(found?.host).toStrictEqual(['eslint']);
+    expect(found?.internal).toStrictEqual([{ gate: 'root', level: 'error', files: EVERY_TS }]);
   });
 
   it('[BR-6] method-signature-style requires properties across TypeScript files', () => {
