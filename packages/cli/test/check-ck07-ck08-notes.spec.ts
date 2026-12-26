@@ -376,7 +376,7 @@ describe('check notes', () => {
         ...nodeFs,
         readText: async (path) => {
           reads.push(path);
-          return '{}';
+          return Promise.resolve('{}');
         },
       },
     };
