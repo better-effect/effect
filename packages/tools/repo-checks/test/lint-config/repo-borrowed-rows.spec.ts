@@ -134,7 +134,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.internal).toHaveLength(2);
   });
 
-  it('[BR-23] local/no-reflect-get is an oxlint-only row with a root warning and a changed error for the tool sources and scripts', () => {
+  it('[BR-4600-1] local/no-reflect-get is an oxlint-only row with a root warning and a changed error for the tool sources and scripts', () => {
     const found = rowOf(NO_REFLECT_GET);
     expect(found?.host).toStrictEqual(['oxlint']);
     expect(found?.internal).toMatchObject([
