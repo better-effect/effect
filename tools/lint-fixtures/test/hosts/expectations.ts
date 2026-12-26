@@ -13,8 +13,7 @@ interface Finding {
   readonly rule: string;
 }
 
-const WARNING_ONLY_RULES =
-  /kernel-boundary|no-comments|suggest-extract|no-io-outside-op|naming-convention/;
+const WARNING_ONLY_RULES = /kernel-boundary|no-comments|suggest-extract|naming-convention/;
 
 export function blockingFindings(findings: readonly Finding[]): readonly Finding[] {
   return findings.filter(({ rule }) => !WARNING_ONLY_RULES.test(rule));
