@@ -140,7 +140,7 @@ export const COMPOSITION_ROWS: readonly CatalogueRow[] = Object.freeze([
       ],
       autoOp: [
         'A standalone value, failure or defect is an op',
-        "Write `op('rejectOrder')(async ({ fail }) => fail(e))` for a failure and `op('stopOnBadConfig')(async () => { throw e; })` for a defect; see `#combinators`",
+        "Write `op<{ errors: E }>('rejectOrder')(async ({ fail }) => fail(e))` for a failure and `op('stopOnBadConfig')(async () => { throw e; })` for a defect; see `#combinators`",
       ],
       autoFlip: [
         '`flip` has no core counterpart',

@@ -98,9 +98,12 @@ describe('gate pass: unit tests generated from this BDD description: Given the p
     ).not.toBe(inRun);
     expect(Object.keys(GATE_COMMANDS).toSorted()).toStrictEqual([
       'api-report',
+      'green-repository',
       'lint-types',
+      'red-coverage',
       'red-lint-types',
       'red-repository',
+      'repo-checks',
       'vocabulary',
     ]);
   });

@@ -1,7 +1,20 @@
+import { parsePlan } from '@better-effect/tools-plan-readers';
+
+export interface Anchor {
+  readonly path: string;
+  readonly first: number;
+  readonly last: number;
+}
+
+export interface Listing {
+  readonly listed: readonly string[];
+  readonly cited: readonly string[];
+}
+
 export const BASE_LINE: Readonly<RegExp> = Object.freeze(
   /^\s*(?:[-*]\s*)?(?:\*\*)?Base:(?:\*\*)?\s*`?([0-9a-f]{7,40})(?![0-9a-f])`?/,
 );
-const HEADING: Readonly<RegExp> = Object.freeze(/^### (.+)$/);
+const HEADING: Readonly<RegExp> = Object.freeze(/^#{3,6} (.+)$/);
 const LINE_SUFFIX: Readonly<RegExp> = Object.freeze(/:\d+(?:-\d+)?$/);
 
 export function readBase(text: string): string | undefined {
@@ -23,7 +36,30 @@ function candidatesIn(text: string): ReadonlySet<string> {
   return new Set([...found].map((candidate) => candidate.replace(LINE_SUFFIX, '')));
 }
 
-export function listedPaths(text: string, changed: readonly string[]): readonly string[] {
+export function listingOf(
+  text: string,
+  changed: readonly string[],
+  tracked: ReadonlySet<string>,
+): Listing {
+  const files = new Set(parsePlan(text, tracked).listed);
   const candidates = candidatesIn(text);
-  return changed.filter((name) => candidates.has(name)).toSorted();
+  const named = changed.filter((name) => files.has(name) || candidates.has(name)).toSorted();
+  if (files.size === 0) return { listed: named, cited: [] };
+  return {
+    listed: named.filter((name) => files.has(name)),
+    cited: named.filter((name) => !files.has(name)),
+  };
+}
+
+export function anchorsOf(text: string, path: string): readonly Anchor[] {
+  const found = new Map<string, Anchor>();
+  const anchor = /([\w@.][\w@./-]*\.[A-Za-z0-9]+):(\d+)(?:-(\d+))?/g;
+  for (const [, name, from = '', to = from] of text.matchAll(anchor)) {
+    if (name !== path) continue;
+    const first = Number(from);
+    found.set(`${from}-${to}`, { path, first, last: Math.max(first, Number(to)) });
+  }
+  return [...found.values()].toSorted((a, b) =>
+    a.first === b.first ? a.last - b.last : a.first - b.first,
+  );
 }
