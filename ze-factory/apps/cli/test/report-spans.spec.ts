@@ -65,7 +65,7 @@ describe('--report --otlp and --otlp-file: unit tests generated from this BDD de
     const found = await spansRun([...WINDOW, '--otlp'], out);
     expect(endOf(found)).toStrictEqual({ kind: 'done', code: 0 });
     expect(found.prompter.said).toStrictEqual([
-      'report spans: 2026-12-18T09:00:00.000Z to 2026-12-18T10:00:00.000Z, 1 spans in 1 traces, 0 traces with no end yet, unreadable: 1; sent to http://127.0.0.1:4318/v1/traces',
+      'report spans: 2026-12-18T09:00:00.000Z to 2026-12-18T10:00:00.000Z, 1 spans in 1 traces, 0 traces with no end yet, 0 traces left out because the director sent them live, unreadable: 1; sent to http://127.0.0.1:4318/v1/traces',
     ]);
     expect(out.sent).toHaveLength(1);
     expect(out.sent[0]).toContain('"name":"run red"');

@@ -21,6 +21,7 @@ The activity comes first. It uses the event log only, so it also works beside a 
 - `rounds` counts the messages that were sent to the session. `gate rounds` counts the finishes that reached the gates.
 - The cause of a stopped run is what stopped the director, for example a drain that passed its limit. Other causes keep their first and last 60 characters.
 - Director: the starts, the stops, the drains with their length, the idle slot minutes by reason, the GitHub calls, and the queue wait by lane. An empty pick has the skip code with the most items as its reason. A slot minute is counted only from the first event of the log on.
+- Loop and calls: the blocked loop, the largest gauges and the GitHub and git calls with the longest sum. A window with no gauges has no such part.
 - Why idle: each time in the window in which at most `stall.maxRuns` slots held a run while the open PRs were at their limit. It shows the length, the reasons of the issues with an open PR, and the issues that hold back the most of them. The data is the newest `flow-stalled` event of that time ([claims.md](claims.md), section "A stall at the limit of open PRs"). A `flow-moving` event, a stop or a start of the runner ends it. With the unblock pass on ([jobs.md](jobs.md)), it also shows the issues that the director took into plan in this stall, the reasons for the roots that the newest pass left, and why a pass did not run. The code is `ze-factory/domain/run-report/src/why-idle.ts`.
 - Ready buffer: the items that were made, adopted, missed, stale and dropped, the adopt rate (adopted orders of all orders), the median time saved, the median time of an order with and without a ready item, and the mean level in 12 equal parts of the window. The part is absent when the log has no `ready-` event. The code is `ze-factory/domain/run-report/src/ready-level.ts`.
 - Waits for the owner: the open issues with the label `wait:owner`, from the newest `owner-waits` or `flow-stalled` event of the window. Each row shows the issue, its age in hours and the count of issues with an open PR that it holds back. The section says `none` when the window has no such event ([claims.md](claims.md), section "Issues that wait for the owner"). The code is `ze-factory/domain/run-report/src/owner-list.ts`.
@@ -71,16 +72,18 @@ The traces:
 - `director start`: from the restart to the first claim, with `boot`, `claims-held`, `slots-open`, `held-items`, `recover` and `walk`. The walk is the time from the end of the recovery to the first claim.
 - `housekeeping`, `pool make`, `pool refresh` and `ready order`: one trace for each pass.
 - A run or a start with no end has its children and no root. The printed line counts these traces. A heavy job with no end is left out.
-- The log holds no start time of a step, of a GitHub call or of a tick. A step is placed after the step before it, and it has the attribute `approx`. Its length is exact and its place is not. There is no span for a GitHub call or a tick.
+- `loop-tick` and `loop-claim`: a tick and a claim walk of 1 second or more, with their steps. The start also holds each GitHub and git call of 20 ms or more, under its kind.
+- A log of an older runner holds no start time of a step. Such a step is placed after the step before it, and it has the attribute `approx`. Its length is exact and its place is not. `ze-factory/docs/runner/live-spans.md` names the events with a start time.
+- A trace that the director sent live is left out, and the printed line counts it. `--otlp-all` takes it too.
 - A `result-wait` that starts before the end of the operation before it is left out, because that operation read the same result file.
 
 What a span holds:
 
-- The attributes are a closed list: `issue`, `slot`, `run.id`, `state`, `harness`, `model`, `gate`, `group`, `kind`, `program`, `status`, `outcome`, `lane`, `ahead`, `rounds`, `gate.rounds`, `restart` and `approx`. A value must have the form of its name, or it is left out.
+- The attributes are a closed list: `issue`, `slot`, `run.id`, `state`, `harness`, `model`, `gate`, `group`, `kind`, `program`, `status`, `outcome`, `lane`, `ahead`, `rounds`, `gate.rounds`, `restart`, `tick`, `slots.busy`, `slots.free`, `loop.lag_ms`, `children`, `heavy.waiting`, `error.type` and `approx`. A value must have the form of its name, or it is left out.
 - `run.id` holds the login and the machine name, as in the log. Read the file before you give it to another person.
 - A command gives its program from a closed list, for example `pnpm nx`. Its arguments and paths are left out. The texts `cause`, `reason`, `summary`, `why` and `text` never get into a span. An error has a status code and no message.
 
-The code is `ze-factory/domain/run-report/src/otlp-spans.ts`, `ze-factory/adapters/telemetry/src/otlp-send.ts` and `ze-factory/apps/cli/src/report-spans.ts`. The proofs are OTI, OTA, OTT, OTS, OTH, OTR, OTD, OTW and OTJ in `ze-factory/domain/run-report/test`, OTX in `ze-factory/adapters/telemetry/test/otlp-send.spec.ts`, and RSP in `ze-factory/apps/cli/test/report-spans.spec.ts`.
+The code is `ze-factory/domain/run-report/src/otlp-spans.ts`, `ze-factory/adapters/telemetry/src/otlp-send.ts` and `ze-factory/apps/cli/src/report-spans.ts`. The ids and the attributes are in `ze-factory/contracts/model/src` (OTI and OTA). The proofs are OTT, OTS, OTH, OTR, OTD, OTW and OTJ in `ze-factory/domain/run-report/test`, OTX in `ze-factory/adapters/telemetry/test/otlp-send.spec.ts`, and RSP in `ze-factory/apps/cli/test/report-spans.spec.ts`.
 
 ## Scenarios
 

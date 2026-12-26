@@ -912,7 +912,7 @@ Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrat
 - The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost
   - Fix: check `kind` of the result before you use the value
 - A test drops the result of `run` or `settle`
-  - Fix: wrap the awaited call in `expectOk(...)`
+  - Fix: wrap the awaited call in `assertOk(...)`
 
 ## no-implied-eval
 
