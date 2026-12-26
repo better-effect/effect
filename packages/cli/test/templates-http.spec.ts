@@ -176,9 +176,30 @@ const used = post();
 await used.text();
 const reused = facts(await run(send(used), { fetch: readsBody }));
 
+async function resend(input: Request, init: { readonly body: string | null }) {
+  const sentBodies: string[] = [];
+  const fetch: Fetch = async (target, options) => {
+    sentBodies.push(await new Request(target, options).text());
+    return new Response(null, { status: sentBodies.length === 1 ? 503 : 200 });
+  };
+  const result = await run(
+    retry(send(input, init), {
+      retryOnError: isTransient,
+      policy: ({ attempt }) => (attempt > 1 ? undefined : 0),
+    }),
+    { fetch },
+  );
+  return { ...facts(result), bodies: sentBodies };
+}
+const replaced = {
+  other: await resend(used, { body: 'other' }),
+  empty: await resend(used, { body: '' }),
+};
+const nullBody = await resend(post(), { body: null });
+
 process.stdout.write(JSON.stringify({
   listed: TRANSIENT_STATUSES, statuses, rejections, migrated, hints, once, cancels, unread, aborted,
-  resent, reused,
+  resent, reused, replaced, nullBody,
 }));
 process.exit(0);
 `;
@@ -190,6 +211,10 @@ interface Facts {
   readonly transient?: boolean;
   readonly hinted: boolean;
   readonly retryAfter?: number;
+}
+
+interface Resent extends Facts {
+  readonly bodies: readonly string[];
 }
 
 interface Probe {
@@ -209,11 +234,14 @@ interface Probe {
   readonly aborted: Facts;
   readonly resent: Facts & { readonly bodies: readonly string[]; readonly bodyUsed: boolean };
   readonly reused: Facts;
+  readonly replaced: Readonly<Record<'other' | 'empty', Resent>>;
+  readonly nullBody: Resent;
 }
 
-const PROBE_KEYS: readonly string[] = Object.freeze(
-  'listed statuses rejections migrated hints once cancels unread aborted resent reused'.split(' '),
-);
+const PROBE_KEYS: readonly string[] = Object.freeze([
+  ...'listed statuses rejections migrated hints once cancels unread aborted'.split(' '),
+  ...'resent reused replaced nullBody'.split(' '),
+]);
 
 const isProbe = (value: unknown): value is Probe =>
   typeof value === 'object' && value !== null && PROBE_KEYS.every((key) => key in value);
@@ -385,6 +413,17 @@ describe('templates-http: airlocks/http.ts', () => {
       transient: true,
       hinted: false,
     });
+  });
+
+  it('[HTR-03] [regression] a used Request with a new init.body sends that body on each attempt @DL-243', async () => {
+    const { replaced } = await probe();
+    const sentTwice = (body: string) => ({ kind: 'ok', hinted: false, bodies: [body, body] });
+    expect(replaced).toEqual({ other: sentTwice('other'), empty: sentTwice('') });
+  });
+
+  it('[HTR-04] a retried Request with a null init.body sends its own body on each attempt @DL-243', async () => {
+    const { nullBody } = await probe();
+    expect(nullBody).toEqual({ kind: 'ok', hinted: false, bodies: ['payload', 'payload'] });
   });
 
   it('[RP-01] the template names its transient statuses and holds no retry number, no platform error name and no comment', () => {
