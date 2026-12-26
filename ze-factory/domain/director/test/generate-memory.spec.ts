@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { ok, panic, run } from '@better-effect/kernel';
-import type { GeneratorRun } from '@better-effect/zf-model';
+import type { GeneratorConfig, GeneratorRun } from '@better-effect/zf-model';
 import type { ExecRule } from '@better-effect/zf-testkit';
 import { heldOf } from '../src/finish-common.ts';
 import type { ActInput } from '../src/finish-stage.ts';
@@ -51,6 +51,7 @@ interface Script {
   readonly status?: readonly string[];
   readonly tags?: string;
   readonly modules?: string;
+  readonly generators?: readonly GeneratorConfig[];
 }
 
 function seededBench(script: Script) {
@@ -73,7 +74,7 @@ function benchOf(script: Script = {}) {
   const bench = seededBench(script);
   const d = {
     ...bench.deps,
-    generators: GENERATORS,
+    generators: script.generators ?? GENERATORS,
     exists: () => async () => Promise.resolve(ok(true)),
     git: {
       ...bench.deps.git,
@@ -217,5 +218,18 @@ describe('generators once for one tree: unit tests generated from this BDD descr
     expect(memory.read()[0]?.runID).toBe('0');
     expect(isOutput('packages/kernel/docs/', PAGE)).toBe(true);
     expect(isOutput(REPORT, PAGE)).toBe(false);
+  });
+
+  it('[GNM-11] a generator with two outputs is not run again on the same tree, and a change of either output runs it again (valid, invalid)', async () => {
+    const generators = [
+      { when: '^packages/kernel/src/', writes: [REPORT, PAGE], command: WRITE.split(' ') },
+    ];
+    for (const output of [REPORT, PAGE]) {
+      const { tree, go } = benchOf({ generators });
+      expect((await go()).ran).toStrictEqual([WRITE]);
+      expect((await go()).ran).toStrictEqual([]);
+      tree[output] = 'b';
+      expect((await go()).ran).toStrictEqual([WRITE]);
+    }
   });
 });

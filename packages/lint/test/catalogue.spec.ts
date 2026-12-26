@@ -280,6 +280,6 @@ describe('catalogue messages', () => {
     const shared = sentences.filter(
       (sentence) => sentence.length >= MIN_SENTENCE_LENGTH && upstream.has(sentence),
     );
-    expect(shared).toEqual([]);
+    expect(shared).toStrictEqual([]);
   });
 });

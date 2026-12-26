@@ -1,20 +1,17 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { isRecord as isJson } from '@better-effect/kernel/guards';
+import { removeTemporaryFolders, temporaryFolder } from './temporary-folders.ts';
 
-export const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
-
-const roots: string[] = [];
+const TREE_GROUP = 'no-stubs';
 
 export function cleanRoots(): void {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  removeTemporaryFolders(TREE_GROUP);
 }
 
 export function makeTree(files: Readonly<Record<string, string>>): string {
-  const root = mkdtempSync(path.join(tmpdir(), 'no-stubs-'));
-  roots.push(root);
+  const root = temporaryFolder(TREE_GROUP);
   for (const [name, text] of Object.entries(files)) {
     const target = path.join(root, name);
     mkdirSync(path.dirname(target), { recursive: true });
@@ -30,11 +27,11 @@ export function jsonAt(value: unknown, field: string): JSONValue {
   return value;
 }
 
-export function readRepo(file: string): string {
-  return readFileSync(path.join(REPO_ROOT, file), 'utf8');
+export function readRepo(root: string, file: string): string {
+  return readFileSync(path.join(root, file), 'utf8');
 }
 
-export function readRepoJSON(file: string): JSONValue {
-  const parsed: unknown = JSON.parse(readRepo(file));
+export function readRepoJSON(root: string, file: string): JSONValue {
+  const parsed: unknown = JSON.parse(readRepo(root, file));
   return jsonAt(parsed, file);
 }

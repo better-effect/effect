@@ -3,7 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { countAddedLines, isExempt, labelsOf } from '../pr-size.ts';
-import type { PrIdentity } from '../pr-size.ts';
+import type { PrIdentity } from '@better-effect/tools-changed-files/pr-identity';
 import { fixtureGit } from '@better-effect/tools-test-support/isolated-git';
 import {
   BODY_LINES,
