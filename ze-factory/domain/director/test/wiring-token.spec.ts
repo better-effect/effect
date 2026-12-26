@@ -108,6 +108,7 @@ describe('wiring-token: unit tests generated from this BDD description: Given a 
       planBase: ['node', 'plan-base.ts', '--file'],
       frozenPaths: ['\\.snap$', '^spec/'],
       gateJudge: { exact: true },
+      redCaseJudge: { sharedIds: ['^shared/'] },
       closedFolders: 'config/closed.json',
     });
     const c: WiringContext = {
@@ -122,6 +123,7 @@ describe('wiring-token: unit tests generated from this BDD description: Given a 
     expect(deps.commands.planBase).toStrictEqual(['node', 'plan-base.ts', '--file']);
     expect(deps.commands.frozenPaths).toStrictEqual(['\\.snap$', '^spec/']);
     expect(deps.commands.exactJudge).toBe(true);
+    expect(deps.commands.redCaseJudge).toStrictEqual({ sharedIds: ['^shared/'] });
     expect(deps.commands.closedFolders).toBe('config/closed.json');
     expect(deps.commands.redScope).toStrictEqual(config.redScope);
     expect(deps.commands.cleanRoom).toStrictEqual(config.cleanRoom);
