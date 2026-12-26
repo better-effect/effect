@@ -197,14 +197,25 @@ function quorumNameOf(
   return {};
 }
 
-function checkAskerIn(
+type DecideFlag = 'checkAsker' | 'checkQuestions' | 'numberQuestions';
+const DECIDE_FLAGS: readonly DecideFlag[] = Object.freeze([
+  'checkAsker',
+  'checkQuestions',
+  'numberQuestions',
+]);
+
+function decideFlagsIn(
   section: Record<string, unknown>,
   problems: string[],
-): Pick<DecideConfig, 'checkAsker'> {
-  if (!Object.hasOwn(section, 'checkAsker')) return {};
-  const found = section['checkAsker'];
-  if (!isBoolean(found)) problems.push('decide.checkAsker');
-  return found === true ? { checkAsker: true } : {};
+): Pick<DecideConfig, DecideFlag> {
+  const on: Partial<Record<DecideFlag, true>> = {};
+  for (const key of DECIDE_FLAGS) {
+    if (!Object.hasOwn(section, key)) continue;
+    const found = section[key];
+    if (!isBoolean(found)) problems.push(`decide.${key}`);
+    if (found === true) on[key] = true;
+  }
+  return on;
 }
 
 function decideOf(root: unknown, problems: string[]): DecideConfig {
@@ -221,7 +232,7 @@ function decideOf(root: unknown, problems: string[]): DecideConfig {
   const every = wholeIn(section, 'unstaffedMinutes', DEFAULT_UNSTAFFED_MINUTES, 0);
   if (every === undefined) problems.push('decide.unstaffedMinutes');
   const quorum = quorumNameOf(section, problems);
-  const asker = checkAskerIn(section, problems);
+  const flags = decideFlagsIn(section, problems);
   return {
     excludedModels: valid ? names : DEFAULT_DECIDE.excludedModels,
     questionsToQuorum,
@@ -229,7 +240,7 @@ function decideOf(root: unknown, problems: string[]): DecideConfig {
       ? {}
       : { unstaffedMinutes: every }),
     ...quorum,
-    ...asker,
+    ...flags,
   };
 }
 

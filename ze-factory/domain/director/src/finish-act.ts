@@ -36,6 +36,7 @@ import { releaseClaim } from './finish-release.ts';
 import { capEnding, capReached, resultRules } from './finish-rules.ts';
 import { GO } from './finish-stage.ts';
 import { mainInRun } from './main-in-run.ts';
+import { questionCheck } from './question-check.ts';
 import { limitWait, ownerWait, ownerWaitOfCause } from './finish-owner-wait.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
 import { scratchBasesOf } from './finish-scratch-bases.ts';
@@ -317,6 +318,7 @@ const STAGES: readonly (readonly [string, Stage])[] = Object.freeze([
   Object.freeze(['pr-cap', prCap] as const),
   Object.freeze(['proposal', proposal] as const),
   Object.freeze(['main-in-run', mainInRun] as const),
+  Object.freeze(['question-check', questionCheck] as const),
   Object.freeze(['clean-before', cleanBefore] as const),
   Object.freeze(['dispute-patch', disputePatch] as const),
   Object.freeze(['gates', gates] as const),

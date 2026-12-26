@@ -33,6 +33,7 @@ export function orderConfigOf(c: Pick<WiringContext, 'plan'>): OrderConfig {
     frozenPaths: config.frozenPaths,
     planBase: config.planBase,
     ...(config.faults?.mergeMainInRun === true ? { mergeInRun: true } : {}),
+    ...(config.decide.numberQuestions === true ? { numberQuestions: true } : {}),
     ...(config.orderSpeed === undefined ? {} : { orderSpeed: config.orderSpeed }),
     ...(config.sessionChecks?.enabled === true
       ? { sessionCheckCommand: config.sessionChecks.command }

@@ -89,6 +89,8 @@ export interface DecideConfig {
   readonly unstaffedMinutes?: number;
   readonly quorum?: DecideQuorumName;
   readonly checkAsker?: boolean;
+  readonly checkQuestions?: boolean;
+  readonly numberQuestions?: boolean;
 }
 export const DEFAULT_DECIDE: DecideConfig = Object.freeze({
   excludedModels: Object.freeze([]),

@@ -66,6 +66,7 @@ export interface GateInput {
   readonly runDir: string;
   readonly round: number;
   readonly expectedRedFailures: boolean;
+  readonly testsAfterMain?: boolean;
   readonly localGates?: readonly string[];
   readonly repository: string;
   readonly pull:

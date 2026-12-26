@@ -26,6 +26,7 @@ import {
   writeRoundFollowUp,
   parseWorkOrder,
   RUNNER_FILE_MAX,
+  questionNumbersOf,
 } from '@better-effect/zf-work-order';
 import { continueOf } from './wiring-continue.ts';
 import { gatingOf } from './wiring-gating.ts';
@@ -130,6 +131,13 @@ function finishTailOf(
   };
 }
 
+function questionNumbersIn(c: WiringContext): Pick<FinishDeps, 'questionNumbers'> {
+  const { decide, orderSpeed, questionQueue } = c.plan.config;
+  if (decide.numberQuestions !== true) return {};
+  const waitMs = orderSpeed?.nextQuestionWaitMs ?? 0;
+  return { questionNumbers: questionNumbersOf(c.urgent ?? c.tracker, questionQueue, waitMs) };
+}
+
 export function finishDepsOf(
   c: WiringContext,
   input: { readonly commonDir: string; readonly session: SessionDeps },
@@ -204,6 +212,8 @@ export function finishDepsOf(
     ...(c.plan.config.commitAllow === undefined ? {} : { commitAllow: c.plan.config.commitAllow }),
     mainClone: c.plan.mainClone,
     questionsToQuorum: c.plan.config.decide.questionsToQuorum,
+    checkQuestions: c.plan.config.decide.checkQuestions === true,
+    ...questionNumbersIn(c),
     checkAsker: c.plan.config.decide.checkAsker === true,
     worktreesFolder: c.plan.config.worktreesFolder,
     privateDirOf: (runID) => privateDirOf(c, runID),

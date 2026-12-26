@@ -305,6 +305,8 @@
     "questionsToQuorum": true,
     "unstaffedMinutes": 30,
     "checkAsker": true,
+    "checkQuestions": true,
+    "numberQuestions": true,
     "quorum": "top-models"
   },
   "claimWalk": {
@@ -333,7 +335,8 @@
     "requeueUntilRepeat": true,
     "waitForLimit": true,
     "keepMainOutputs": true,
-    "mergeMainInRun": true
+    "mergeMainInRun": true,
+    "testsAfterMain": true
   },
   "cleanup": { "removeMerged": true },
   "start": {

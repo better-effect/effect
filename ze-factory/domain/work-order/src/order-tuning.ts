@@ -20,6 +20,7 @@ export interface OrderTuning {
   readonly publicEntries?: string;
   readonly mergeInRun?: boolean;
   readonly orderSpeed?: OrderSpeedConfig;
+  readonly numberQuestions?: boolean;
   readonly sessionCheckCommand?: Command;
   readonly snapshotRetry?: SnapshotRetry;
   readonly takeRoom?: TakeRoom;
