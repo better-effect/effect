@@ -9,17 +9,42 @@ export const EXACT_MESSAGE_TEXT: string = [
 
 const SPEC_SUFFIX = '.spec.ts';
 const PARTIAL_MATCHERS: readonly string[] = Object.freeze(['toContain', 'toMatch']);
+const MESSAGE_MEMBERS: readonly string[] = Object.freeze(['message']);
+const TEXT_MEMBERS: readonly string[] = Object.freeze([...MESSAGE_MEMBERS, 'goal']);
+const LINE_READERS: readonly string[] = Object.freeze(['at', 'join']);
 
 function unwrapChain(node: ESTree.Node): ESTree.Node {
   return node.type === 'ChainExpression' ? node.expression : node;
 }
 
-function isMessageRead(node: ESTree.Node): boolean {
+function memberName(node: ESTree.MemberExpression): unknown {
+  const { property } = node;
+  if (node.computed) return property.type === 'Literal' ? property.value : undefined;
+  return property.type === 'Identifier' ? property.name : undefined;
+}
+
+function isMemberNamed(node: ESTree.Node, names: readonly string[]): boolean {
   const target = unwrapChain(node);
   if (target.type !== 'MemberExpression') return false;
-  const { property } = target;
-  if (!target.computed) return property.type === 'Identifier' && property.name === 'message';
-  return property.type === 'Literal' && property.value === 'message';
+  const name = memberName(target);
+  return typeof name === 'string' && names.includes(name);
+}
+
+function messageLines(node: ESTree.Node): ESTree.Node | undefined {
+  const target = unwrapChain(node);
+  if (target.type === 'MemberExpression') {
+    return typeof memberName(target) === 'number' ? target.object : undefined;
+  }
+  if (target.type !== 'CallExpression') return undefined;
+  const callee = unwrapChain(target.callee);
+  if (callee.type !== 'MemberExpression') return undefined;
+  return isMemberNamed(callee, LINE_READERS) ? callee.object : undefined;
+}
+
+function isMessageRead(node: ESTree.Node): boolean {
+  if (isMemberNamed(node, TEXT_MEMBERS)) return true;
+  const lines = messageLines(node);
+  return lines !== undefined && isMemberNamed(lines, MESSAGE_MEMBERS);
 }
 
 function expectSubject(object: ESTree.Node): ESTree.Node | undefined {

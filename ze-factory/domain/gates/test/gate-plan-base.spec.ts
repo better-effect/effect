@@ -28,7 +28,7 @@ function whatOf(step: GateStep): string {
   return step.kind === 'follow-up' ? step.findings.map((found) => found.what).join('; ') : '';
 }
 
-describe('the plan-base gate: unit tests generated from this BDD description: Given a copy of the plan body in the run folder and the plan-base tool of the main clone, When the gate fetches main and runs the tool on the copy, Then a body that lists no changed file passes (GPB-01), a listed file that changed, a missing Base line and a Base that is not on main are a plan-base follow-up with the tool lines and the plan exits (GPB-02, GPB-03), a missing tool, a usage exit, a runner line or a log with no verdict line end with gate-tool-fault (GPB-05), a failed fetch is a runner fault (GPB-08), and the command is the configured planBase with the copy last, run in the main clone (GPB-09)', () => {
+describe('the plan-base gate: unit tests generated from this BDD description: Given a copy of the plan body in the run folder and the plan-base tool of the main clone, When the gate fetches main and runs the tool on the copy, Then a body that lists no changed file passes (GPB-01), a listed file that changed, a missing Base line and a Base that is not on main are a plan-base follow-up with the tool lines and the plan exits (GPB-02, GPB-03), a missing tool, a usage exit, a runner line or a log with no verdict line end with gate-tool-fault (GPB-05), a failed fetch is a runner fault (GPB-08), the command is the configured planBase with the copy last, run in the main clone (GPB-09), a pass that holds notes and measures passes with no finding (GPB-11), and the measures of a refused plan are a second finding that says that they refuse nothing, without the list of readers (GPB-12)', () => {
   it('[GPB-01] a body that lists no changed file passes (valid)', async () => {
     const { step } = await check({
       rules: [
@@ -161,5 +161,66 @@ describe('the plan-base gate: unit tests generated from this BDD description: Gi
     });
     expect(whatOf(step)).toContain('1 listed file changed');
     expect(whatOf(step)).not.toContain('The sha of origin/main');
+  });
+
+  it('[GPB-11] a pass with notes and measures passes with no finding (valid)', async () => {
+    const { step } = await check({
+      rules: [
+        rule(
+          0,
+          [
+            'plan-base-check: no listed file changed on main in a way that the plan must follow since the plan base 1.',
+            'note: src/a.ts:4 is now src/a.ts:9 (same text).',
+            'plan-measures: 1 point to look at. A point refuses nothing: check it, then correct the plan or leave it.',
+            '- criterion 2 has no When',
+          ].join('\n'),
+        ),
+      ],
+    });
+    expect(step).toStrictEqual({ kind: 'ok' });
+  });
+
+  it('[GPB-12] the points of a refused plan are a second finding, the readers stay in the log, and a measure with no point adds none (invalid)', async () => {
+    const refused = [
+      'plan-base-check: 1 listed file changed on main since the plan base 1.',
+      '  src/a.ts (changed in #3)',
+      'note: src/b.ts changed, and it is generated.',
+      'Guide: g',
+    ];
+    const measured = await check({
+      rules: [
+        rule(
+          1,
+          [
+            ...refused,
+            'plan-measures: 1 point to look at. A point refuses nothing: check it, then correct the plan or leave it.',
+            '- criterion 2 has no When',
+            'plan-readers: src/a.ts has 1 reader that the plan does not list.',
+            '  src/reader.ts (imports ./a.ts)',
+          ].join('\n'),
+        ),
+      ],
+    });
+    expect(measured.step.kind === 'follow-up' ? measured.step.findings : []).toStrictEqual([
+      {
+        what: `plan-base-check: 1 listed file changed on main since the plan base 1. note: src/b.ts changed, and it is generated. Files: src/a.ts (changed in #3). The sha of origin/main is ${MAIN_SHA}.`,
+        logs: [LOG],
+        exit: undefined,
+      },
+      {
+        what: 'These points refuse nothing. Check each one in this round, and read the readers that the plan does not list at the end of the log: criterion 2 has no When.',
+        logs: [LOG],
+        exit: undefined,
+      },
+    ]);
+    const none = await check({
+      rules: [
+        rule(
+          1,
+          [...refused, 'plan-measures: 0 points to look at. A point refuses nothing.'].join('\n'),
+        ),
+      ],
+    });
+    expect(none.step.kind === 'follow-up' ? none.step.findings : []).toHaveLength(1);
   });
 });

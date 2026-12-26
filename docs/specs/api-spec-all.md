@@ -5788,6 +5788,21 @@ Semantics:
   - *Platform shim.* When the project targets Fastly Compute or Akamai EdgeWorkers (detected from `fastly.toml`, `@fastly/js-compute`, or an EdgeWorkers `bundle.json`), `init` adds `import '@better-effect/core/shim'` as the first import of the entry file. Elsewhere it adds nothing; core's own feature check names the shim if it is ever missing (S-core-63).
   - *React.* When `react` is a dependency: if `@tanstack/react-query` (or `@tanstack/query-core`) is installed, the agent guide and the generated example use `run` inside the query's fetch function with `unwrap` at that edge (`queryFn: ({ signal }) => run(op, deps, { signal }).then(unwrap)`); otherwise `init` writes the hook recipe (about 15 lines: run on mount, abort on unmount, the four result kinds as state) into the project. Nothing is installed for React.
   - Everything `init` detects can be given as an option instead; `init` never asks (DL-24) and reports what it chose.
+- **S-codemod-19** **The names the mapping table introduces (D-181).** Each better-effect name that a row of the mapping table introduces has one of three kinds. An `export` comes from a `@better-effect/*` package. A `context member` is destructured from the parameter of an op body and is never imported. A `generated helper` is an entry of `GENERATED_NAMES`: a module that the engine writes into the user's project exports it, and no `@better-effect/*` package does. The table lists the names that are easy to take for another kind, and every entry of `GENERATED_NAMES`. It does not list the other exports of generated modules: the bridge (S-codemod-10), the airlocks (S-codemod-12) and the other templates.
+
+  | Name | Kind | Place |
+  |---|---|---|
+  | `use` | context member | `OpContext` |
+  | `fail` | context member | `OpContext` |
+  | `now` | context member | `OpContext` |
+  | `sleep` | context member | `OpContext` |
+  | `run` | export | `@better-effect/core` |
+  | `wire` | export | `@better-effect/wire` |
+  | `UnknownFailure` | generated helper | `airlocks/unknown.ts` |
+  | `flip` | generated helper | `src/migrated/flip.ts` |
+  | `parseDurationMs` | generated helper | `src/migrated/duration.ts` |
+  | `consoleLogger` | generated helper | `src/migrated/log.ts` |
+  | `MigratedLogger` | generated helper (type only) | `src/migrated/log.ts` |
 - **S-codemod-14** **`eject` (QG-04).** `be eject` rewrites ops to plain `async` functions that return `Result`, `use` to `await` plus an early return, `scope` to an `AbortController` with `try`/`finally`, and removes the `@better-effect/*` imports it can. Acceptance: the output compiles and the project's tests pass. Its transforms are specified later in S4 (⚑ Q-API-codemod-06).
 - **S-codemod-15** **Version codemods (QG-06).** A breaking change between better-effect versions ships with a codemod that `be upgrade` runs. The first ones follow from this propagation pass itself (the names removed on 29 Nov were never released, so they are listed for the docs and the agent guide, not as a shipped codemod).
 
