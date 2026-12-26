@@ -1,4 +1,4 @@
-import { op, run } from '@better-effect/kernel';
+import { op, panic, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import type { GitError, ResultEffect, StateError } from '@better-effect/zf-model';
@@ -22,7 +22,7 @@ import {
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
 import { KEPT_LOG_CHARS } from '../src/wip-end.ts';
 import type { ShaPush } from '@better-effect/zf-ports';
-import { publicText } from '../src/public-text.ts';
+import { keptText, publicText } from '../src/public-text.ts';
 import { WIP_HURRY_MS, WIP_LIMIT_MS } from '../src/wip-push.ts';
 
 const BRANCH = `wip/${String(SAMPLE_ISSUE)}`;
@@ -37,6 +37,9 @@ const GATE_LOG = `${SAMPLE_RUN_DIR}/logs/gate-0-preflight.log`;
 const LONG = 'a'.repeat(36);
 const TOKEN = `ghp_${LONG}`;
 const PLACES = { mainClone: '/home/octo/repo', env: { HOME: '/home/octo' } };
+const HOSTILE_CHARS = 2_000_000;
+const MASK_MS = 5000;
+const HOSTILE_TEST_MS = 120_000;
 const HUNG_MS = 3_600_000;
 const PLAN_TEXT = '# the plan\nBase: 7566a135\n';
 const PLAN_BODIES = {
@@ -135,7 +138,7 @@ function endAsk(rig: Rig): string {
   return JSON.stringify(keptAsks(rig).at(-1) ?? {});
 }
 
-describe('work in progress of a run: unit tests generated from this BDD description: Given a run with a commit in its worktree and the key wipPush on, When a turn ends, Then the head goes to wip/<issue> before a gate runs and also when no gate runs or a gate refuses (WIPR-01, WIPR-02), a branch that the head does not descend from is joined with a merge that keeps the tree of the run (WIPR-03), a branch that moved is read again (WIPR-04), a head with no new commit is not pushed (WIPR-05); When the run ends, Then one commit holds the trace, the result and the gate output and the TRACE names the branch and the sha (WIPR-06), a plan run with no hand-off leaves its draft (WIPR-07), a failed push stops nothing and the trace names it (WIPR-08, WIPR-09), the pushes change no label and open no PR (WIPR-10), the detached tail and the recovery after a crash keep one commit (WIPR-11, WIPR-12), the kept text has no token and no home path (WIPR-13), also for a token after a JSON escape (WIPR-15), after a colour code (WIPR-16) and across the cut of a long log (WIPR-17), the reason of a failed push is masked too (WIPR-18), a push that landed with no tracking ref counts as pushed (WIPR-19); When another run holds the claim, Then the work still goes to the branch and nothing else is pushed (WIPR-20); When the remote hangs, Then all pushes of one finish share one time limit, also on a stop, and the next finish has its own (WIPR-21, WIPR-22); and with the key off there is no call for the branch and the TRACE is whole (WIPR-14)', () => {
+describe('work in progress of a run: unit tests generated from this BDD description: Given a run with a commit in its worktree and the key wipPush on, When a turn ends, Then the head goes to wip/<issue> before a gate runs and also when no gate runs or a gate refuses (WIPR-01, WIPR-02), a branch that the head does not descend from is joined with a merge that keeps the tree of the run (WIPR-03), a branch that moved is read again (WIPR-04), a head with no new commit is not pushed (WIPR-05); When the run ends, Then one commit holds the trace, the result and the gate output and the TRACE names the branch and the sha (WIPR-06), a plan run with no hand-off leaves its draft (WIPR-07), a failed push stops nothing and the trace names it (WIPR-08, WIPR-09), the pushes change no label and open no PR (WIPR-10), the detached tail and the recovery after a crash keep one commit (WIPR-11, WIPR-12), the kept text has no token and no home path (WIPR-13), also for a token after a JSON escape (WIPR-15), after a colour code (WIPR-16) and across the cut of a long log (WIPR-17), the reason of a failed push is masked too (WIPR-18), a push that landed with no tracking ref counts as pushed (WIPR-19); When another run holds the claim, Then the work still goes to the branch and nothing else is pushed (WIPR-20); When the remote hangs, Then all pushes of one finish share one time limit, also on a stop, and the next finish has its own (WIPR-21, WIPR-22); When a text is long and hostile, Then the mask takes a time that grows with its length only and throws nothing (WIPR-23, WIPR-24); When a file is over its cap, Then it is cut at a space or a quote before the mask (WIPR-25); When a file cannot be masked, Then it is left out, the trace names it and the run goes on (WIPR-26, WIPR-27); and with the key off there is no call for the branch and the TRACE is whole (WIPR-14)', () => {
   it('[WIPR-01] a turn that ends before any gate runs pushes the head of the run (valid)', async () => {
     const rig = await rigOf({ ...DONE_SEED, resultText: 'not json' });
     expect(await finish(rig)).toMatchObject({ kind: 'follow-up' });
@@ -417,7 +420,97 @@ describe('work in progress of a run: unit tests generated from this BDD descript
     const request = { from: 'release', outcome: 'stopped' } as const;
     expect(await hungMs(rig, request)).toBe(WIP_HURRY_MS);
   });
+
+  it(
+    '[WIPR-23] the mask of 2 MB of base64url JSON, of repeated token starts and of many tokens stays fast (exceptional)',
+    () => {
+      const rows = Array.from({ length: 30_000 }, (_, id) => ({ id, name: `file-${String(id)}` }));
+      const list = JSON.stringify(rows.map((row) => ({ ...row, path: 'src/a.ts' })));
+      const encoded = Buffer.from(list).toString('base64url');
+      expect(encoded.length).toBeGreaterThan(HOSTILE_CHARS);
+      expect(maskMs(encoded)).toBeLessThan(MASK_MS);
+      for (const start of ['eyJ', 'ghp_', 'sk-', 'sk-ant-', 'github_pat_', `${TOKEN} `]) {
+        const text = start.repeat(Math.ceil(HOSTILE_CHARS / start.length));
+        expect(maskMs(text)).toBeLessThan(MASK_MS);
+      }
+    },
+    HOSTILE_TEST_MS,
+  );
+
+  it(
+    '[WIPR-24] one unbroken token of 8 MB is masked whole and throws nothing (exceptional)',
+    () => {
+      for (const start of ['ghp_', 'github_pat_', 'sk-', 'sk-ant-', 'eyJ']) {
+        const text = `a ${start}${'b'.repeat(8_000_000)} c`;
+        expect(publicText(PLACES, text)).toBe('a [token] c');
+      }
+    },
+    HOSTILE_TEST_MS,
+  );
+
+  it('[WIPR-25] a text over its cap is cut at the first space or quote of its last part, and one with neither is not kept (valid, invalid)', async () => {
+    expect(await kept(`${TOKEN} the end`, 20)).toBe(' the end');
+    expect(await kept(`"/home/octo/repo/a","b"`, 10)).toBe('","b"');
+    expect(await kept(TOKEN, 20)).toBe('[not kept: no place to cut]\n');
+    expect(await kept('whole text', 10)).toBe('whole text');
+  });
+
+  it('[WIPR-26] a gate log whose mask throws is left out, the short trace names it and the run ends as it would (exceptional)', async () => {
+    const other = `${SAMPLE_RUN_DIR}/logs/gate-1-lint.log`;
+    const rig = await rigOf({ ...DONE_SEED, texts: { [GATE_LOG]: 'bad', [other]: 'good' } });
+    const end = await finish({ ...rig, deps: failingMask(rig, 'gate-0-preflight.log') });
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'completed' } });
+    const line = 'wip file not kept: logs/gate-0-preflight.log (the mask failed)';
+    expect(traceOf(rig).split('\n').slice(1)).toStrictEqual([
+      `wip: branch=${BRANCH} sha=${END} folder=${FOLDER}`,
+      line,
+    ]);
+    expect(endAsk(rig)).toContain(line);
+    expect(endAsk(rig)).not.toContain(`${FOLDER}/logs/gate-0-preflight.log`);
+    expect(endAsk(rig)).toContain(`${FOLDER}/logs/gate-1-lint.log`);
+  });
+
+  it('[WIPR-27] when no text can be masked the run ends as it would and the trace stays whole on the item (exceptional)', async () => {
+    const rig = await rigOf(DONE_SEED);
+    const env = {
+      get HOME(): string {
+        return panic(new RangeError('no mask'));
+      },
+    };
+    const end = await finish({ ...rig, deps: { ...rig.deps, env } });
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'completed' } });
+    expect(keptAsks(rig)).toMatchObject([{ files: [] }]);
+    expect(traceOf(rig)).toContain('self-check: clean');
+    expect(traceOf(rig)).toContain('wip file not kept: trace.md (the mask failed)');
+  });
 });
+
+async function kept(text: string, max: number): Promise<string | undefined> {
+  const done = await run(keptText(PLACES, text, max));
+  return done.kind === 'ok' ? done.value : undefined;
+}
+
+function maskMs(text: string): number {
+  const from = performance.now();
+  publicText(PLACES, text);
+  return performance.now() - from;
+}
+
+function failingMask(rig: Rig, file: string): FinishDeps {
+  const armed = { now: false };
+  const env = {
+    get HOME(): string {
+      if (!armed.now) return '/home/octo';
+      armed.now = false;
+      return panic(new RangeError('no mask'));
+    },
+  };
+  const readSafe: FinishDeps['files']['readSafe'] = (dir, name, max) => {
+    armed.now = name === file;
+    return rig.deps.files.readSafe(dir, name, max);
+  };
+  return { ...rig.deps, env, files: { ...rig.deps.files, readSafe } };
+}
 
 function withRemote(rig: Rig, before: () => void): FinishDeps {
   const remoteHead = (branch: string) => {
