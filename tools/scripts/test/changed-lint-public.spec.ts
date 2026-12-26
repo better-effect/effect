@@ -11,6 +11,7 @@ const ENTRY = 'packages/kernel/src/index.ts';
 const INTERNAL_ENTRY = 'packages/kernel/src/internal/index.ts';
 const SRC = 'packages/kernel/src';
 const CACHE_ENTRY = 'packages/cache/src/index.ts';
+const CONFIG_ENTRY = 'packages/config/src/index.ts';
 const CORE_ENTRY = 'packages/core/src/index.ts';
 const LINT_ENTRY = 'packages/lint/src/lint.plugin.ts';
 const SCHEDULE_ENTRY = 'packages/schedule/src/index.ts';
@@ -135,9 +136,10 @@ describe('[changed-lint-public] the public exports of an entry', () => {
     expect(publicExportsOf(root, [`${SRC}/missing.ts`, ENTRY])).toEqual(OK_ONLY);
   });
 
-  it('[CLP-5] the default entries are the package entries of cache, core, kernel, kernel internal, lint, schedule, schema, sync, test and wire, and a root without them lists nothing', () => {
+  it('[CLP-5] the default entries are the package entries of cache, config, core, kernel, kernel internal, lint, schedule, schema, sync, test and wire, and a root without them lists nothing', () => {
     expect(PUBLIC_ENTRIES).toEqual([
       CACHE_ENTRY,
+      CONFIG_ENTRY,
       CORE_ENTRY,
       ENTRY,
       INTERNAL_ENTRY,

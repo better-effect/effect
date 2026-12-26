@@ -1,0 +1,457 @@
+import { describe, expect, it, rs } from '@rstest/core';
+import { map, run } from '@better-effect/core';
+import type { StandardResult, StandardSchema } from '@better-effect/schema';
+import { number, object, optional, picklist, string } from 'valibot';
+import { z } from 'zod/mini';
+import { ConfigError, config } from '../src/index.ts';
+import type { ConfigRecord, SourceFunction } from '../src/index.ts';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
+import { deferred } from '../../kernel/test/support/deferred.ts';
+import {
+  defectOf,
+  failureOf,
+  flushAll,
+  reasonOf,
+  throwNow,
+  valueOf,
+} from '../../kernel/test/support/ops.ts';
+import { thenableOf } from '../../kernel/test/support/thenable.ts';
+import { collectUnhandled, settledProbe } from '../../kernel/test/support/unhandled.ts';
+
+const SOURCE_FAILED = 'the config source failed';
+const DEFAULT_PORT = 3001;
+
+type Validate<Out> = (value: unknown) => StandardResult<Out> | Promise<StandardResult<Out>>;
+
+function validator<Out>(validate: Validate<Out>): StandardSchema<unknown, Out> {
+  return { '~standard': { version: 1, vendor: 'fixture', validate } };
+}
+
+interface Recorder {
+  readonly schema: StandardSchema;
+  readonly seen: unknown[];
+}
+
+function recorder(): Recorder {
+  const seen: unknown[] = [];
+  const schema = validator<unknown>((value) => {
+    seen.push(value);
+    return { value };
+  });
+  return { schema, seen };
+}
+
+function withoutPrototype(fields: ConfigRecord): object {
+  const target = { ...fields };
+  Reflect.setPrototypeOf(target, null);
+  return target;
+}
+
+const Host = z.object({ HOST: z.string('HOST must be text') });
+
+const Database = z.object({
+  database: z.object({ host: z.string('host must be text'), port: z.number() }),
+  items: z.array(z.object({ name: z.string('name must be text') })),
+});
+
+const WithDefaults = object({
+  PORT: optional(number('PORT must be a number'), 3000),
+  MODE: optional(picklist(['dev', 'prod'], 'MODE is not known'), 'dev'),
+});
+
+const WithLabel = object({
+  HOST: string('HOST must be text'),
+  LABEL: optional(string('LABEL must be text')),
+});
+
+const WithGroup = object({
+  database: optional(
+    object({ host: string(), port: number() }, 'the database group is not complete'),
+    { host: 'localhost', port: 5432 },
+  ),
+});
+
+const Ports = z.object({
+  PRIMARY: z.optional(z.number().check(z.lte(65_535, 'PRIMARY is out of range'))),
+  SECONDARY: z.optional(z.number().check(z.lte(65_535, 'SECONDARY is out of range'))),
+});
+
+describe('config', () => {
+  it('[B-Config-coreother01-01] valid values give exactly the output of the validator', async () => {
+    const schema = z.object({
+      database: z.object({ host: z.string(), port: z.number() }),
+      tags: z.array(z.string()),
+      limit: z.pipe(z.string(), z.transform(Number)),
+    });
+    const source = {
+      database: { host: 'db.local', port: 5432 },
+      tags: ['blue', 'green'],
+      limit: '12',
+    };
+    expect(await run(config(schema, source))).toStrictEqual({
+      kind: 'ok',
+      value: {
+        database: { host: 'db.local', port: 5432 },
+        tags: ['blue', 'green'],
+        limit: 12,
+      },
+    });
+  });
+
+  it('[B-Config-coreother01-02] an absent nested key gives an issue with the full path from the root', async () => {
+    const source = { database: { port: 5432 }, items: [{ name: 'first' }, {}] };
+    const failure = failureOf(await run(config(Database, source)));
+    expect(failure).toBeInstanceOf(ConfigError);
+    expect(failure.issues).toStrictEqual([
+      { message: 'host must be text', path: ['database', 'host'] },
+      { message: 'name must be text', path: ['items', 1, 'name'] },
+    ]);
+  });
+
+  it('[B-Config-coreother01-03] present invalid values stay issues at their keys and no default replaces them', async () => {
+    const failure = failureOf(await run(config(WithDefaults, { PORT: 'http', MODE: 'test' })));
+    expect(failure).toBeInstanceOf(ConfigError);
+    expect(failure.issues).toStrictEqual([
+      { message: 'PORT must be a number', path: ['PORT'] },
+      { message: 'MODE is not known', path: ['MODE'] },
+    ]);
+  });
+
+  it('[B-Config-coreother01-04] a default is used only for an absent key', async () => {
+    const absent = await run(config(WithDefaults, {}));
+    const partial = await run(config(WithDefaults, { PORT: 8080, MODE: undefined }));
+    const present = await run(config(WithDefaults, { PORT: 9090, MODE: 'prod' }));
+    expect([absent, partial, present].map(valueOf)).toStrictEqual([
+      { PORT: 3000, MODE: 'dev' },
+      { PORT: 8080, MODE: 'dev' },
+      { PORT: 9090, MODE: 'prod' },
+    ]);
+  });
+
+  it('[B-Config-coreother01-05] an absent optional key gives undefined, a valid one its value, and an invalid one an issue', async () => {
+    const absent = valueOf(await run(config(WithLabel, { HOST: 'a.local' })));
+    const present = valueOf(await run(config(WithLabel, { HOST: 'b.local', LABEL: 'blue' })));
+    const invalid = failureOf(await run(config(WithLabel, { HOST: 'c.local', LABEL: 7 })));
+    expect(absent.HOST).toBe('a.local');
+    expect(absent.LABEL).toBe(undefined);
+    expect(present).toStrictEqual({ HOST: 'b.local', LABEL: 'blue' });
+    expect(invalid.issues).toStrictEqual([{ message: 'LABEL must be text', path: ['LABEL'] }]);
+  });
+
+  it('[B-Config-coreother01-06] a partial or empty group is an error and the fallback of the group is not used', async () => {
+    const absent = await run(config(WithGroup, {}));
+    const partial = await run(config(WithGroup, { database: { host: 'db.local' } }));
+    const empty = await run(config(WithGroup, { database: {} }));
+    const message = 'the database group is not complete';
+    expect(valueOf(absent)).toStrictEqual({ database: { host: 'localhost', port: 5432 } });
+    expect(failureOf(partial).issues).toStrictEqual([{ message, path: ['database', 'port'] }]);
+    expect(failureOf(empty).issues).toStrictEqual([
+      { message, path: ['database', 'host'] },
+      { message, path: ['database', 'port'] },
+    ]);
+  });
+
+  it('[B-Config-coreother01-07] a wrong container shape is an issue at that key, also for an optional field', async () => {
+    const schema = z.object({
+      tags: z.optional(z.array(z.string(), 'tags must be a list')),
+      database: z.optional(z.object({ host: z.string() }, 'database must be a group')),
+    });
+    const source = { tags: 'blue,green', database: ['db.local'] };
+    const failure = failureOf(await run(config(schema, source)));
+    expect(failure.issues).toStrictEqual([
+      { message: 'tags must be a list', path: ['tags'] },
+      { message: 'database must be a group', path: ['database'] },
+    ]);
+  });
+
+  it('[B-Config-coreother01-09] an invalid primary key does not fall through to the secondary key', async () => {
+    const portOf = (source: ConfigRecord) =>
+      map(config(Ports, source), ({ PRIMARY, SECONDARY }) => PRIMARY ?? SECONDARY ?? DEFAULT_PORT);
+    expect(valueOf(await run(portOf({ SECONDARY: 4000 })))).toBe(4000);
+    expect(valueOf(await run(portOf({})))).toBe(DEFAULT_PORT);
+    const failure = failureOf(await run(portOf({ PRIMARY: 70_000, SECONDARY: 4000 })));
+    expect(failure.issues).toStrictEqual([
+      { message: 'PRIMARY is out of range', path: ['PRIMARY'] },
+    ]);
+  });
+
+  it('[B-Config-coreother01-14] a permissive schema gets the raw value', async () => {
+    const schema = z.object({ LIMIT: z.unknown(), LEVELS: z.unknown() });
+    const outcome = await run(config(schema, { LIMIT: '8080', LEVELS: ['1', 2] }));
+    expect(valueOf(outcome)).toStrictEqual({ LIMIT: '8080', LEVELS: ['1', 2] });
+  });
+
+  it('[B-Config-coreother01-15] a transform that changes the shape returns its output', async () => {
+    const address = z.pipe(
+      z.string(),
+      z.transform((text: string) => {
+        const [host = '', port = ''] = text.split(':');
+        return { host, port };
+      }),
+    );
+    const owner = z.pipe(
+      z.object({ first: z.string(), last: z.string() }),
+      z.transform((name: { first: string; last: string }) => `${name.last}, ${name.first}`),
+    );
+    const source = { address: 'db.local:5432', owner: { first: 'Ada', last: 'Byron' } };
+    const outcome = await run(config(z.object({ address, owner }), source));
+    expect(valueOf(outcome)).toStrictEqual({
+      address: { host: 'db.local', port: '5432' },
+      owner: 'Byron, Ada',
+    });
+  });
+
+  it('[B-Config-coreother01-16] unrelated keys cause no failure and are not in the result', async () => {
+    const source = { SHELL: '/bin/sh', HOST: 'a.local', NESTED: { deep: [1] } };
+    expect(valueOf(await run(config(Host, source)))).toStrictEqual({ HOST: 'a.local' });
+  });
+
+  it('[B-ConfigProvider-coreother01-01] a function source is called once for each run, with the signal of the run', async () => {
+    const signals: AbortSignal[] = [];
+    const answers = [{ HOST: 'a.local' }, Promise.resolve({ HOST: 'b.local' })];
+    const pending = deferred<ConfigRecord>();
+    const target = config(Host, (signal) => {
+      signals.push(signal);
+      return answers[signals.length - 1] ?? pending.promise;
+    });
+    expect(valueOf(await run(target))).toStrictEqual({ HOST: 'a.local' });
+    expect(signals).toHaveLength(1);
+    expect(valueOf(await run(target))).toStrictEqual({ HOST: 'b.local' });
+    expect(signals).toHaveLength(2);
+    const stop = new Error('stop');
+    const controller = abortController();
+    const running = run(target, {}, { signal: controller.signal });
+    await flushAll();
+    expect(signals).toHaveLength(3);
+    expect(signals[2]?.aborted).toBe(false);
+    controller.abort(stop);
+    expect(signals[2]?.aborted).toBe(true);
+    expect(signals[2]?.reason).toBe(stop);
+    expect(reasonOf(await running)).toBe(stop);
+  });
+
+  it('[B-ConfigProvider-coreother01-02] a source that throws or rejects gives a ConfigError with the same cause, also when each key has a default', async () => {
+    const thrown = new Error('disk is gone');
+    const rejected = { code: 'EACCES' };
+    const throwing = failureOf(await run(config(WithDefaults, () => throwNow(thrown))));
+    const rejecting = failureOf(
+      await run(
+        config(WithDefaults, async () => {
+          await flushAll(1);
+          return throwNow(rejected);
+        }),
+      ),
+    );
+    expect(throwing).toBeInstanceOf(ConfigError);
+    expect(rejecting).toBeInstanceOf(ConfigError);
+    expect(throwing.cause).toBe(thrown);
+    expect(rejecting.cause).toBe(rejected);
+    expect([throwing.issues, rejecting.issues]).toStrictEqual([
+      [{ message: SOURCE_FAILED, path: [] }],
+      [{ message: SOURCE_FAILED, path: [] }],
+    ]);
+  });
+
+  it('[B-ConfigProvider-coreother01-05] numbers, booleans and bigints reach the validator as they are', async () => {
+    const { schema, seen } = recorder();
+    await run(config(schema, { limit: 42, debug: false, size: 9n }));
+    expect(seen).toStrictEqual([withoutPrototype({ limit: 42, debug: false, size: 9n })]);
+  });
+
+  it('[CNFG-01] three invalid fields give one error with three issues in the order of the validator', async () => {
+    const schema = z.object({
+      PORT: z.number('PORT must be a number'),
+      HOST: z.string('HOST must be text'),
+      MODE: z.boolean('MODE must be true or false'),
+    });
+    const outcome = await run(config(schema, { MODE: 'on', HOST: 1, PORT: 'http' }));
+    const failure = failureOf(outcome);
+    expect(failure).toBeInstanceOf(ConfigError);
+    expect(failure.issues).toStrictEqual([
+      { message: 'PORT must be a number', path: ['PORT'] },
+      { message: 'HOST must be text', path: ['HOST'] },
+      { message: 'MODE must be true or false', path: ['MODE'] },
+    ]);
+    expect(failure.message).toBe(
+      'PORT: PORT must be a number\nHOST: HOST must be text\nMODE: MODE must be true or false',
+    );
+  });
+
+  it('[CNFG-04] a coercing schema returns its number and a text schema keeps the text', async () => {
+    const source = { PORT: '8080' };
+    const coerced = await run(config(z.object({ PORT: z.coerce.number() }), source));
+    const text = await run(config(z.object({ PORT: z.string() }), source));
+    expect(valueOf(coerced)).toStrictEqual({ PORT: 8080 });
+    expect(valueOf(text)).toStrictEqual({ PORT: '8080' });
+  });
+
+  it('[CNFG-05] a ConfigError that a source throws, rejects with, returns or resolves with is the failure itself and the validator is not called', async () => {
+    const given = new ConfigError({ issues: [{ message: 'no file', path: ['file'] }] });
+    const sources: Readonly<Record<string, SourceFunction>> = {
+      throws: () => throwNow(given),
+      rejects: async () => {
+        await flushAll(1);
+        return throwNow(given);
+      },
+      returns: () => given,
+      resolves: async () => Promise.resolve(given),
+    };
+    const { schema, seen } = recorder();
+    const same: (readonly [string, boolean])[] = [];
+    for (const [form, source] of Object.entries(sources)) {
+      same.push([form, failureOf(await run(config(schema, source))) === given]);
+    }
+    expect(same).toStrictEqual([
+      ['throws', true],
+      ['rejects', true],
+      ['returns', true],
+      ['resolves', true],
+    ]);
+    expect(seen).toStrictEqual([]);
+  });
+
+  it('[CNFG-08] an abort while the source is pending ends aborted at once and a late answer changes nothing', async () => {
+    const answer = deferred<ConfigRecord>();
+    const { schema, seen } = recorder();
+    const stop = new Error('stop');
+    const controller = abortController();
+    const running = run(
+      config(schema, async () => answer.promise),
+      {},
+      { signal: controller.signal },
+    );
+    const probe = settledProbe(running);
+    await flushAll();
+    expect(probe.isDone()).toBe(false);
+    controller.abort(stop);
+    await flushAll();
+    expect(probe.isDone()).toBe(true);
+    answer.resolve({ HOST: 'late.local' });
+    await flushAll();
+    expect(reasonOf(await running)).toBe(stop);
+    expect(seen).toStrictEqual([]);
+  });
+
+  it('[CNFG-09] an abort while the validator is pending ends aborted at once', async () => {
+    const answer = deferred<StandardResult<string>>();
+    const calls: unknown[] = [];
+    const slow = validator<string>(async (value) => {
+      calls.push(value);
+      return answer.promise;
+    });
+    const stop = new Error('stop');
+    const controller = abortController();
+    const running = run(config(slow, { HOST: 'a.local' }), {}, { signal: controller.signal });
+    const probe = settledProbe(running);
+    await flushAll();
+    expect(calls).toHaveLength(1);
+    expect(probe.isDone()).toBe(false);
+    controller.abort(stop);
+    await flushAll();
+    expect(probe.isDone()).toBe(true);
+    answer.resolve({ value: 'late' });
+    await flushAll();
+    expect(reasonOf(await running)).toBe(stop);
+  });
+
+  it('[CNFG-10] a validator that throws or rejects is a defect with the thrown value', async () => {
+    const thrown = new Error('validator exploded');
+    const rejected = new Error('validator rejected');
+    const throwing = validator<string>(() => throwNow(thrown));
+    const rejecting = validator<string>(async () => {
+      await flushAll(1);
+      return throwNow(rejected);
+    });
+    expect(defectOf(await run(config(throwing, { HOST: 'a.local' })))).toBe(thrown);
+    expect(defectOf(await run(config(rejecting, { HOST: 'a.local' })))).toBe(rejected);
+  });
+
+  it('[CNFG-11] building the op reads nothing and two runs read twice', async () => {
+    const reads: string[] = [];
+    const record = {
+      get HOST(): string {
+        reads.push('record');
+        return 'a.local';
+      },
+    };
+    const fromRecord = config(Host, record);
+    const fromFunction = config(Host, () => {
+      reads.push('function');
+      return { HOST: 'b.local' };
+    });
+    await flushAll();
+    expect(reads).toStrictEqual([]);
+    await run(fromRecord);
+    await run(fromRecord);
+    await run(fromFunction);
+    await run(fromFunction);
+    expect(reads).toStrictEqual(['record', 'record', 'function', 'function']);
+  });
+
+  it('[CNFG-12] a thenable output of the validator is returned as it is and is not awaited', async () => {
+    const thenable = thenableOf(1);
+    const then = rs.spyOn(thenable, 'then');
+    const schema = validator<PromiseLike<number>>(() => ({ value: thenable }));
+    const outcome = await run(config(schema, { HOST: 'a.local' }));
+    expect(valueOf(outcome) === thenable).toBe(true);
+    expect(then).not.toHaveBeenCalled();
+  });
+
+  it('[CNFG-20] a thrown error whose name getter throws becomes the cause of one ConfigError', async () => {
+    const hostile = new Error('hostile');
+    Object.defineProperty(hostile, 'name', { get: () => throwNow(new Error('name exploded')) });
+    const failure = failureOf(await run(config(Host, () => throwNow(hostile))));
+    expect(failure).toBeInstanceOf(ConfigError);
+    expect(failure.cause === hostile).toBe(true);
+    expect(failure.issues).toStrictEqual([{ message: SOURCE_FAILED, path: [] }]);
+  });
+
+  it('[CNFG-21] a record with the keys name and issues is data, not a failure, and each key is read once', async () => {
+    const reads: string[] = [];
+    const record = {
+      get name(): string {
+        reads.push('name');
+        return 'ConfigError';
+      },
+      get issues(): readonly unknown[] {
+        reads.push('issues');
+        return [];
+      },
+    };
+    const { schema, seen } = recorder();
+    const direct = await run(config(schema, record));
+    const returned = await run(config(schema, () => record));
+    expect([direct.kind, returned.kind]).toStrictEqual(['ok', 'ok']);
+    const data = withoutPrototype({ name: 'ConfigError', issues: [] });
+    expect(seen).toStrictEqual([data, data]);
+    expect(reads).toStrictEqual(['name', 'issues', 'name', 'issues']);
+  });
+
+  it('[CNFG-22] a thrown error with the name ConfigError and no list of issues becomes the cause of a new ConfigError', async () => {
+    const bare = Object.assign(new Error('no list'), { name: 'ConfigError' });
+    const text = Object.assign(new Error('text'), { name: 'ConfigError', issues: 'none' });
+    for (const thrown of [bare, text]) {
+      const failure = failureOf(await run(config(Host, () => throwNow(thrown))));
+      expect(failure).toBeInstanceOf(ConfigError);
+      expect(failure.cause).toBe(thrown);
+      expect(failure.issues).toStrictEqual([{ message: SOURCE_FAILED, path: [] }]);
+    }
+  });
+
+  it('[CNFG-23] a late rejection of an abandoned source does not leak', async () => {
+    const answer = deferred<ConfigRecord>();
+    const stop = new Error('stop');
+    const controller = abortController();
+    const unhandled = await collectUnhandled(async () => {
+      const target = config(Host, async () => answer.promise);
+      const running = run(target, {}, { signal: controller.signal });
+      await flushAll();
+      controller.abort(stop);
+      await flushAll();
+      answer.reject(new Error('late failure'));
+      await flushAll();
+      expect(reasonOf(await running)).toBe(stop);
+    });
+    expect(unhandled).toStrictEqual([]);
+  });
+});
