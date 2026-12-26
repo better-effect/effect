@@ -62,14 +62,16 @@ function prepareStepsIn(
   return {};
 }
 
-function parallelRunsIn(
+type Switches = Pick<OrderSpeedConfig, 'keepUntouchedBuild' | 'parallelRuns'>;
+
+function switchIn(
   source: Record<string, unknown>,
+  key: keyof Switches,
   problems: string[],
-): Pick<OrderSpeedConfig, 'parallelRuns'> {
-  const key = 'parallelRuns';
+): Switches {
   if (!Object.hasOwn(source, key)) return {};
-  const parallelRuns = propertyOf(source, key, isBoolean);
-  if (parallelRuns !== undefined) return { parallelRuns };
+  const found = propertyOf(source, key, isBoolean);
+  if (found !== undefined) return { [key]: found };
   problems.push(`${KEY}.${key}`);
   return {};
 }
@@ -99,8 +101,9 @@ export function orderSpeedIn(
       ...questionWaitIn(section, problems),
       ...lazyRoomIn(section, problems),
       ...prepareStepsIn(section, problems),
-      ...parallelRunsIn(section, problems),
+      ...switchIn(section, 'parallelRuns', problems),
       ...requestStepsIn(section, problems),
+      ...switchIn(section, 'keepUntouchedBuild', problems),
     },
   };
 }

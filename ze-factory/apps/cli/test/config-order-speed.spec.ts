@@ -146,4 +146,19 @@ describe('config key orderSpeed: unit tests generated from this BDD description:
       );
     }
   });
+
+  it('[CFOS-20] keepUntouchedBuild is kept as written, a missing one leaves the field out, and a value that is no boolean is refused by name (valid, invalid, exceptional)', () => {
+    for (const keepUntouchedBuild of [true, false]) {
+      expect(speedOf({ orderSpeed: { keepUntouchedBuild } })).toStrictEqual({
+        ...DEFAULT,
+        keepUntouchedBuild,
+      });
+    }
+    expect(speedOf({ orderSpeed: {} })).not.toHaveProperty('keepUntouchedBuild');
+    for (const keepUntouchedBuild of ['yes', 1, null]) {
+      expect(messageOf({ orderSpeed: { keepUntouchedBuild } })).toBe(
+        'the config file has no valid orderSpeed.keepUntouchedBuild',
+      );
+    }
+  });
 });

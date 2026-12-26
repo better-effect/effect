@@ -1,7 +1,7 @@
 import { settleSync } from '@better-effect/kernel';
 import { isArray, isRecord, isString } from '@better-effect/kernel/guards';
 import { agentIDOf, runIDOf } from '@better-effect/zf-model';
-import { MANIFEST_PATHS } from './ahead-text.ts';
+import { isManifest } from './ahead-text.ts';
 import { PREPARE_STEPS } from './prepare.ts';
 
 export const POOL_SLOT = 'pool';
@@ -118,12 +118,6 @@ export function parsePoolNote(text: string | undefined): PoolNote | undefined {
     return undefined;
   }
   return { sha, at, modules, projects, steps };
-}
-
-export function isManifest(path: string): boolean {
-  return MANIFEST_PATHS.some((form) =>
-    form.startsWith('*') ? path.endsWith(form.slice(1)) : path === form,
-  );
 }
 
 function ownerOfPath(projects: readonly string[], path: string): string | undefined {

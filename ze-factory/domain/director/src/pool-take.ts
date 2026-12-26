@@ -5,9 +5,9 @@ import type { StateError } from '@better-effect/zf-model';
 import { MAIN_REF, takePoolRoom } from '@better-effect/zf-worktrees';
 import type { PoolNote, PoolTaken, TakeRoom, TakeRoomAsk } from '@better-effect/zf-worktrees';
 import { say } from './ahead-pass.ts';
-import { dropRoom } from './pool-pass.ts';
-import type { PoolTakePorts } from './pool-pass.ts';
-import { noteAsk } from './pool-state.ts';
+import { dropRoom, makeRoomForAsk } from './pool-pass.ts';
+import type { PoolPorts, PoolTakePorts } from './pool-pass.ts';
+import { isRead, noteAsk } from './pool-state.ts';
 import type { PoolEntry, PoolMemory } from './pool-state.ts';
 
 interface Picked {
@@ -15,11 +15,18 @@ interface Picked {
   readonly note: PoolNote;
 }
 
-function pick(memory: PoolMemory, main: string | undefined): Picked | undefined {
+function pick(
+  memory: PoolMemory,
+  main: string | undefined,
+  keepsSeed: boolean,
+): Picked | undefined {
   const usable = [...memory.entries.values()].flatMap((entry) =>
-    entry.status === 'ready' && entry.note !== undefined ? [{ entry, note: entry.note }] : [],
+    entry.status === 'ready' && entry.note !== undefined && entry.forAsk !== true
+      ? [{ entry, note: entry.note }]
+      : [],
   );
-  const unread = usable.filter(({ entry }) => (entry.readers ?? 0) === 0);
+  const unread = usable.filter(({ entry }) => !isRead(entry));
+  if (keepsSeed && (usable.length < 2 || unread.length === 0)) return undefined;
   const newest = (unread.length > 0 ? unread : usable).toSorted(
     (left, right) => right.entry.since - left.entry.since,
   );
@@ -49,6 +56,7 @@ function settledTake(
         path: ask.add.path,
         sha: note.sha,
         ageMs: now - entry.since,
+        ...(entry.forAsk === true ? { forAsk: 1 } : {}),
         ms: now - started,
         rooms: memory.entries.size,
       });
@@ -65,13 +73,29 @@ function settledTake(
   });
 }
 
-export function takeRoomFor(ports: PoolTakePorts, memory: PoolMemory): TakeRoom {
+function clonedFor(
+  makes: PoolPorts | undefined,
+  memory: PoolMemory,
+  main: string | undefined,
+): Op<Picked | undefined, StateError> {
+  return op<{ errors: StateError }>('pool-cloned-for-ask')(async (ctx) => {
+    if (makes === undefined || main === undefined) return undefined;
+    const entry = await ctx.use(makeRoomForAsk(makes, memory, main));
+    if (entry?.note === undefined) return undefined;
+    entry.status = 'busy';
+    return { entry, note: entry.note };
+  });
+}
+
+export function takeRoomFor(ports: PoolTakePorts, memory: PoolMemory, makes?: PoolPorts): TakeRoom {
   const { git, lock, files, instance, built } = ports;
   return (ask) =>
     op<{ errors: StateError }>('pool-take-room')(async (ctx) => {
       noteAsk(memory, ports.now());
-      const main = await ctx.use(attemptGit(git.revParse(MAIN_REF)));
-      const picked = pick(memory, main.ok ? main.value : undefined);
+      const read = await ctx.use(attemptGit(git.revParse(MAIN_REF)));
+      const main = read.ok ? read.value : undefined;
+      const picked =
+        pick(memory, main, makes !== undefined) ?? (await ctx.use(clonedFor(makes, memory, main)));
       if (picked === undefined) {
         say(ports, 'pool-empty', { run: ask.runId, rooms: memory.entries.size });
         return undefined;
@@ -86,6 +110,7 @@ export function takeRoomFor(ports: PoolTakePorts, memory: PoolMemory): TakeRoom 
         return await ctx.use(settledTake(ports, memory, { picked, taken, ask, started }));
       } finally {
         if (entry.status === 'busy') entry.status = 'broken';
+        entry.forAsk = false;
       }
     });
 }
