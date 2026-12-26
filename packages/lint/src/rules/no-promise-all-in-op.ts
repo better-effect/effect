@@ -1,4 +1,4 @@
-import type { Node } from '@oxlint/plugins';
+import type { Node, SourceCode } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, nodesOf, parentOf, span } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
@@ -11,8 +11,7 @@ import {
 import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { scopeOf } from '../kit/imports.ts';
-import { listOf } from '../kit/node-guards.ts';
+import { listOf, scopeAt } from '../kit/node-guards.ts';
 import { messagesOf } from '../catalogue.ts';
 
 export const PROMISE_COMBINATORS: ReadonlySet<string> = new Set([
@@ -42,6 +41,56 @@ function promiseCombinatorOf(
   return { object, name: property['name'] };
 }
 
+export interface JudgingFunction {
+  readonly kind: 'airlock' | 'op';
+  readonly body: NodeRecord;
+}
+
+export interface OpCombinator {
+  readonly body: NodeRecord;
+  readonly name: string;
+}
+
+export function isLocallyBound(sourceCode: SourceCode, identifier: NodeRecord): boolean {
+  const name = String(identifier['name']);
+  let current = scopeAt(sourceCode, identifier);
+  while (current !== null) {
+    const variable = current.set.get(name);
+    if (variable !== undefined && variable.defs.length > 0) return true;
+    current = current.upper;
+  }
+  return false;
+}
+
+export function judgingFunction(
+  sourceCode: SourceCode,
+  call: NodeRecord,
+  names: CoreNames,
+): JudgingFunction | undefined {
+  let current = parentOf(call);
+  while (current !== undefined) {
+    if (isFunctionNode(current)) {
+      if (isOpBody(current, names)) return { kind: 'op', body: current };
+      if (isAirlockCallback(sourceCode, current, names)) return { kind: 'airlock', body: current };
+    }
+    current = parentOf(current);
+  }
+  return undefined;
+}
+
+export function reportedCombinator(
+  sourceCode: SourceCode,
+  call: NodeRecord,
+  names: CoreNames,
+): OpCombinator | undefined {
+  const combinator = promiseCombinatorOf(call['callee']);
+  if (combinator === undefined) return undefined;
+  const judge = judgingFunction(sourceCode, call, names);
+  return judge?.kind !== 'op' || isLocallyBound(sourceCode, combinator.object)
+    ? undefined
+    : { body: judge.body, name: combinator.name };
+}
+
 export const noPromiseAllInOpRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'no-promise-all-in-op',
@@ -57,28 +106,6 @@ export const noPromiseAllInOpRule: YagniRule = Object.freeze(
     defaultOptions: [],
     createOnce: (context) => {
       let names: CoreNames = new Map();
-
-      const isShadowed = (node: NodeRecord): boolean => {
-        let current = scopeOf(context, node);
-        while (current !== null) {
-          const variable = current.set.get('Promise');
-          if (variable !== undefined && variable.defs.length > 0) return true;
-          current = current.upper;
-        }
-        return false;
-      };
-
-      const judgeOf = (call: NodeRecord): NodeRecord | undefined => {
-        let current = parentOf(call);
-        while (current !== undefined) {
-          if (isFunctionNode(current)) {
-            if (isOpBody(current, names)) return current;
-            if (isAirlockCallback(context.sourceCode, current, names)) return undefined;
-          }
-          current = parentOf(current);
-        }
-        return undefined;
-      };
 
       const localOf = (combinator: string): string | undefined => {
         for (const [local, imported] of names) if (imported === combinator) return local;
@@ -139,12 +166,9 @@ export const noPromiseAllInOpRule: YagniRule = Object.freeze(
         },
         CallExpression(node: Node): void {
           const call = asRecord(node);
-          const combinator = promiseCombinatorOf(call['callee']);
+          const combinator = reportedCombinator(context.sourceCode, call, names);
           if (combinator === undefined) return;
-          const { object, name } = combinator;
-          const judge = judgeOf(call);
-          if (judge === undefined || isShadowed(object)) return;
-          const rewrite = rewriteOf(call, judge, name);
+          const rewrite = rewriteOf(call, combinator.body, combinator.name);
           if (rewrite === undefined) {
             context.report({ node, messageId: 'promiseCombinator' });
             return;
