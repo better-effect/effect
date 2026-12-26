@@ -2,8 +2,13 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeAll, describe, expect, it } from '@rstest/core';
-import { cleanRoots, makeTree, readRepoJSON, REPO_ROOT } from './support/no-stubs-fixtures.ts';
+import {
+  cleanRoots,
+  makeTree,
+  readRepoJSON,
+} from '@better-effect/tools-test-support/no-stubs-fixtures';
 
+const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const BASE = path.join(REPO_ROOT, 'tsconfig.base.json');
 const KERNEL_SOURCE = path.join(REPO_ROOT, 'packages/kernel/src/index.ts');
 const REMOVED_DECLARATION = path.join(REPO_ROOT, 'tools/scripts/not-implemented.d.ts');
@@ -82,7 +87,7 @@ describe('tools/check-no-stubs declaration', () => {
 
   it('[NS-01] the global declaration file is gone and the base config lists no files', () => {
     expect(existsSync(REMOVED_DECLARATION)).toBe(false);
-    expect(readRepoJSON('tsconfig.base.json')['files']).toBeUndefined();
+    expect(readRepoJSON(REPO_ROOT, 'tsconfig.base.json')['files']).toBeUndefined();
   });
 
   it('[NS-02] a source that uses notImplemented without importing it does not compile', () => {

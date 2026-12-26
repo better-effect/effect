@@ -4,6 +4,9 @@ export interface ClaimWalkConfig {
   readonly findPull?: boolean;
   readonly warmWidth?: number;
   readonly stopOnLimit?: boolean;
+  readonly writeWidth?: number;
+  readonly laneWaitSeconds?: number;
+  readonly shareNewWork?: boolean;
   readonly listSlots?: boolean;
 }
 

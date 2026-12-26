@@ -10,6 +10,7 @@ export type RunGateName =
   | 'remote-moved'
   | 'main-merge'
   | 'closed-folders'
+  | 'test-ids'
   | 'frozen-paths'
   | 'preflight'
   | 'red-proof'
@@ -74,6 +75,7 @@ function listedGatesOf(state: 'red' | 'green'): readonly RunGateName[] {
         ...all.slice(0, early),
         'main-merge',
         'closed-folders',
+        'test-ids',
         ...all.slice(early, at),
         'red-proof',
         ...all.slice(at),
