@@ -115,7 +115,8 @@ export function checkDocSamples(root: string, settings: SampleCheckSettings): Sa
 function main(args: readonly string[], cwd: string): number {
   const { value, rest } = takeOption(args, CONFIG_OPTION);
   const settings = docSampleSettingsOf(value, cwd);
-  if (settings === undefined || rest.includes(CONFIG_OPTION)) {
+  const repeated = rest.some((arg) => arg === CONFIG_OPTION || arg.startsWith(`${CONFIG_OPTION}=`));
+  if (settings === undefined || repeated) {
     console.error(USAGE);
     return EXIT_SETUP;
   }
