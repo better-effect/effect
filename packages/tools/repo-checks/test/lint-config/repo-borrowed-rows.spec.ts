@@ -17,6 +17,7 @@ const DOT_NOTATION = '@typescript-eslint/dot-notation';
 const MODULE_STATE = 'local/no-module-state';
 const FILE_WIDE = 'local/no-file-wide-disable';
 const EXACT_MESSAGE = 'local/exact-message-assertion';
+const LITERAL_EXPECT = 'local/no-literal-expect';
 const ABUSIVE = 'unicorn/no-abusive-eslint-disable';
 const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
 const TOOL_PACKAGE_SRC: readonly string[] = [
@@ -219,6 +220,16 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
         ],
       },
     ]);
+  });
+
+  it('[BR-24] local/no-literal-expect is an oxlint-only error at both gates for the spec files', () => {
+    const found = rowOf(LITERAL_EXPECT);
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'error', files: [...SPEC_FILES] },
+      { gate: 'changed', level: 'error', files: [...SPEC_FILES] },
+    ]);
+    expect(found?.internal).toHaveLength(2);
   });
 
   it('[BR-22] [regression] unicorn/no-abusive-eslint-disable is an oxlint-only row at error for every ts file', () => {
