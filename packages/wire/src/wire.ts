@@ -3,6 +3,7 @@ import type { Op, Result, RunContext } from '@better-effect/core';
 import { cancellation } from '@better-effect/kernel/internal';
 import { CAPTURE_TURNS, captured, thrownOf, turns } from './captured.ts';
 import type { Captured } from './captured.ts';
+import type { ErrorReporter } from './error-reporter.ts';
 
 declare class Bivariant<E> {
   fail(error: E): never;
@@ -125,13 +126,14 @@ export type WireResult<F> = [WireProblems<F>] extends [never]
   : WireInputError<WireProblems<F>>;
 
 /**
- * The options of `wire`: a signal that aborts the build, what happens after a failed build, and an eager start.
+ * The options of `wire`: a signal that aborts the build, what happens after a failed build, an eager start, and a reporter for errors no run receives.
  * @see https://better-effect.dev/api/wire/WireOptions
  */
 export interface WireOptions {
   readonly signal?: AbortSignal;
   readonly onBuildFailure?: 'retry' | 'keep';
   readonly eager?: boolean;
+  readonly onError?: ErrorReporter;
 }
 
 /**

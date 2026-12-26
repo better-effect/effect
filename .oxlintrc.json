@@ -357,6 +357,7 @@
             "fakeClock"
           ],
           "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
+          "packages/wire/src/error-reporter.ts": ["ErrorReporter"],
           "packages/wire/src/wire.ts": [
             "BadInputs",
             "Factories",

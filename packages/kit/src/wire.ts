@@ -1,6 +1,7 @@
 export { WIRE_DEFAULTS, wire } from '@better-effect/wire';
 export type {
   BadInputs,
+  ErrorReporter,
   Factories,
   FactoryContext,
   FactoryError,

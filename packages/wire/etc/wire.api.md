@@ -14,6 +14,9 @@ export type BadInputs<F> = {
 }[keyof F] | UnsatisfiedLiteralKeys<F>[keyof UnsatisfiedLiteralKeys<F>];
 
 // @public
+export type ErrorReporter = (error: unknown) => void;
+
+// @public
 export type Factories<D, E = never> = {
     readonly [K in keyof D]: (deps: D, context: FactoryContext<E>) => D[K] | PromiseLike<D[K]>;
 };
@@ -70,6 +73,8 @@ export interface WireOptions {
     readonly eager?: boolean;
     // (undocumented)
     readonly onBuildFailure?: 'retry' | 'keep';
+    // (undocumented)
+    readonly onError?: ErrorReporter;
     // (undocumented)
     readonly signal?: AbortSignal;
 }
