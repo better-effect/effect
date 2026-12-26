@@ -218,15 +218,15 @@ describe('[presets] generated presets', () => {
         sorted([...(await oxlintBuiltinIDs(env))]);
       const agent = await idsIn({ ...person, AI_AGENT: '1' });
       expect(agent).toContain('no-empty');
-      expect(await idsIn(person)).toEqual(agent);
-      expect(await idsIn({ ...person, GITHUB_ACTIONS: 'true' })).toEqual(agent);
+      expect(await idsIn(person)).toStrictEqual(agent);
+      expect(await idsIn({ ...person, GITHUB_ACTIONS: 'true' })).toStrictEqual(agent);
     },
     OXLINT_LIST_TIMEOUT_MS,
   );
 
   it('[presets] exceptional: a rule-list command that could not start, was stopped or exited non-zero is never trusted', async () => {
     const missing = spawnSync('be-no-such-command-712', [], { encoding: 'utf8' });
-    expect(await oxlintRuleIDs(missing)).toEqual({
+    expect(await oxlintRuleIDs(missing)).toStrictEqual({
       kind: 'failed',
       message:
         'oxlint --rules --format=json could not start: spawnSync be-no-such-command-712 ENOENT',
@@ -315,7 +315,7 @@ describe('[presets] generated presets', () => {
       expect(entries.length, name).toBeGreaterThan(baseEntries.length);
       const shape = (list: readonly FlatConfigEntry[]): readonly unknown[] =>
         list.map((entry) => [entry.name, entry.rules]);
-      expect(shape(entries.slice(0, baseEntries.length)), name).toEqual(shape(baseEntries));
+      expect(shape(entries.slice(0, baseEntries.length)), name).toStrictEqual(shape(baseEntries));
     }
   });
 
