@@ -126,21 +126,29 @@ describe('local/short-suite-title', () => {
   });
 
   it('[SST-11] an id in the it title of the file before does not count', () => {
-    expectSilent("it('[QXA-01] waits', () => {});");
-    expectKept(suite(`load gate: ${PHRASE}: Given a load (QXA-01)`), lostIds('QXA-01'));
+    expectSilent("it('[QXA-03] waits', () => {});");
+    expectKept(suite(`load gate: ${PHRASE}: Given a load (QXA-03)`), lostIds('QXA-03'));
     expectSilent('');
   });
 
   it('[SST-12] a renamed, a namespace and an aliased describe are cut', () => {
-    const before = `('load gate: ${PHRASE}: Given a load (QXA-01)', () => {});`;
     const after = "('load gate', () => {});";
-    const heads = [
-      "import { describe as group } from '@rstest/core';\nit('[QXA-01] waits', () => {});\ngroup",
-      "import * as rstest from '@rstest/core';\nrstest.it('[QXA-01] waits', () => {});\nrstest.describe.only",
-      "const group = describe.skipIf(true);\nit('[QXA-01] waits', () => {});\ngroup",
-      "const modeIt = it.skipIf(true);\nmodeIt('[QXA-01] waits', () => {});\ndescribe",
+    const heads: readonly (readonly [id: string, head: string])[] = [
+      [
+        'QXA-04',
+        "import { describe as group } from '@rstest/core';\nit('[QXA-04] waits', () => {});\ngroup",
+      ],
+      [
+        'QXA-05',
+        "import * as rstest from '@rstest/core';\nrstest.it('[QXA-05] waits', () => {});\nrstest.describe.only",
+      ],
+      ['QXA-06', "const group = describe.skipIf(true);\nit('[QXA-06] waits', () => {});\ngroup"],
+      ['QXA-07', "const modeIt = it.skipIf(true);\nmodeIt('[QXA-07] waits', () => {});\ndescribe"],
     ];
-    for (const head of heads) expectCut(`${head}${before}`, `${head}${after}`);
+    for (const [id, head] of heads) {
+      const before = `('load gate: ${PHRASE}: Given a load (${id})', () => {});`;
+      expectCut(`${head}${before}`, `${head}${after}`);
+    }
   });
 
   it('[SST-13] a describe of another module or of the file itself is silent', () => {
