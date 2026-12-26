@@ -153,17 +153,17 @@ describe('catalogue fix format: a guide link that is a full address', () => {
     expect(findingsOf('Write `x`. Guide: https://example.com/guide#a-b')).toStrictEqual([]);
   });
 
-  it('[FF-35] an address in the middle of the fix is reported @DL-456', () => {
+  it('[FF-35] [regression] an address in the middle of the fix is reported @DL-456', () => {
     expect(reasonsOf('Write `x`. Guide: https://example.com/a. Then add `y`')).toStrictEqual([
       'guide-not-last',
     ]);
   });
 
-  it('[FF-36] a dot after the address is reported @DL-456', () => {
+  it('[FF-36] [regression] a dot after the address is reported @DL-456', () => {
     expect(reasonsOf('Write `x`. Guide: https://example.com/a.')).toStrictEqual(['guide-not-last']);
   });
 
-  it('[FF-37] two links are reported, also when one is an anchor @DL-456', () => {
+  it('[FF-37] [regression] two links are reported, also when one is an anchor @DL-456', () => {
     expect(
       reasonsOf(
         'Write `x`. Guide: https://example.com/a Guide: https://example.com/b',
@@ -172,7 +172,7 @@ describe('catalogue fix format: a guide link that is a full address', () => {
     ).toStrictEqual(['guide-not-last', 'guide-not-last']);
   });
 
-  it('[FF-38] the word or inside an address is not a choice @DL-456', () => {
+  it('[FF-38] [regression] the word or inside an address is not a choice @DL-456', () => {
     expect(findingsOf('Write `x`. Guide: https://example.com/this-or-that')).toStrictEqual([]);
   });
 
@@ -184,7 +184,7 @@ describe('catalogue fix format: a guide link that is a full address', () => {
 });
 
 describe('catalogue fix format: the edges of a full address', () => {
-  it('[FF-40] a second link that touches the first address is reported @DL-456', () => {
+  it('[FF-40] [regression] a second link that touches the first address is reported @DL-456', () => {
     expect(
       reasonsOf(
         'Write `x`. Guide: https://example.com/a—Guide: https://example.com/b',
@@ -194,26 +194,26 @@ describe('catalogue fix format: the edges of a full address', () => {
     ).toStrictEqual(['guide-not-last', 'guide-not-last', 'guide-not-last']);
   });
 
-  it('[FF-41] code between the label and the address makes no guide link @DL-456', () => {
+  it('[FF-41] [regression] code between the label and the address makes no guide link @DL-456', () => {
     expect(findingsOf('Write `x`. Guide:`y`https://example.com/a then add `z`')).toStrictEqual([]);
   });
 
-  it('[FF-42] an address before a code span that holds an address is reported @DL-456', () => {
+  it('[FF-42] [regression] an address before a code span that holds an address is reported @DL-456', () => {
     const fix = 'Write `x`. Guide: https://example.com/a, then add `Guide: https://example.com/b`';
     expect(reasonsOf(fix)).toStrictEqual(['guide-not-last']);
   });
 
-  it('[FF-43] code that touches the end of the address is reported @DL-456', () => {
+  it('[FF-43] [regression] code that touches the end of the address is reported @DL-456', () => {
     expect(reasonsOf('Write `x`. Guide: https://example.com/a`y`')).toStrictEqual([
       'guide-not-last',
     ]);
   });
 
-  it('[FF-44] the word or in an address after code is a choice @DL-456', () => {
+  it('[FF-44] [regression] the word or in an address after code is a choice @DL-456', () => {
     expect(reasonsOf('Write `x`. Guide:`y`https://example.com/this-or-that')).toStrictEqual(['or']);
   });
 
-  it('[FF-45] the word or inside a second address is not a choice @DL-456', () => {
+  it('[FF-45] [regression] the word or inside a second address is not a choice @DL-456', () => {
     const fix = 'Write `x`. Guide: https://example.com/a,Guide: https://example.com/this-or-that';
     expect(reasonsOf(fix)).toStrictEqual(['guide-not-last']);
   });
@@ -222,7 +222,7 @@ describe('catalogue fix format: the edges of a full address', () => {
     expect(reasonsOf('Write `x` or `y`. Guide: https://example.com/a')).toStrictEqual(['or']);
   });
 
-  it('[FF-47] a label with an address that has no host is reported @DL-456', () => {
+  it('[FF-47] [regression] a label with an address that has no host is reported @DL-456', () => {
     expect(
       reasonsOf('Write `x`. Guide: https://`host`/a', 'Write `x`. Guide: https://'),
     ).toStrictEqual(['guide-not-last', 'guide-not-last']);
