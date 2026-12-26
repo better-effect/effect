@@ -19,6 +19,11 @@ export type ToolMain<E extends ToolFailure> = Op<
 
 export type ExitCodes<E extends ToolFailure> = Readonly<Record<E['name'], number>>;
 
+export interface ToolOptions {
+  readonly signals?: readonly MainSignal[];
+  readonly report?: false;
+}
+
 export const TOOL_FAILURE_EXIT_CODE = 1;
 
 export const TOOL_SIGNALS: readonly MainSignal[] = Object.freeze<MainSignal[]>([]);
@@ -78,6 +83,11 @@ function reportEnding(exitCodes: object, result: Result<unknown, ToolFailure>): 
   }
 }
 
+export function runTool<E extends ToolFailure>(
+  main: ToolMain<E>,
+  exitCodes: ExitCodes<E>,
+  options?: ToolOptions,
+): void;
 export function runTool<E extends ToolFailure>(main: ToolMain<E>, exitCodes: ExitCodes<E>): void {
   checkExitCodes(exitCodes);
   const deps: ToolInput = {
