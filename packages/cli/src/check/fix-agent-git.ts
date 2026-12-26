@@ -10,6 +10,7 @@ export interface GitOutcome {
 
 export interface ChangedEntry {
   readonly file: string;
+  readonly startMode: string;
   readonly mode: string;
 }
 
@@ -23,7 +24,7 @@ export interface Publication {
   readonly line?: string;
 }
 
-const DELETED_MODE = '000000';
+export const DELETED_MODE = '000000';
 const LINK_MODE = '120000';
 const GITLINK_MODE = '160000';
 const NODE_MODULES = 'node_modules';
@@ -80,8 +81,8 @@ function entriesOf(raw: string): readonly ChangedEntry[] {
   const tokens = raw.split('\0');
   const entries: ChangedEntry[] = [];
   for (let at = 0; at + 1 < tokens.length; at += 2) {
-    const mode = (tokens[at] ?? '').split(' ')[1] ?? '';
-    entries.push({ file: tokens[at + 1] ?? '', mode });
+    const [startMode = '', mode = ''] = (tokens[at] ?? '').replace(/^:/u, '').split(' ');
+    entries.push({ file: tokens[at + 1] ?? '', startMode, mode });
   }
   return entries;
 }
@@ -99,12 +100,48 @@ export async function snapshotOf(
     const done = await gitRun(ports, dir, args);
     if (!done.ok) return done;
   }
-  const [tree, changed] = await Promise.all([
-    gitRun(ports, dir, ['write-tree']),
-    gitRun(ports, dir, ['diff', '--cached', '--raw', '--no-renames', '-z', start]),
+  const written = await gitRun(ports, dir, ['write-tree']);
+  if (!written.ok) return written;
+  const tree = written.out.trim();
+  const changed = await gitRun(ports, dir, [
+    'diff-tree',
+    '-r',
+    '--raw',
+    '--no-renames',
+    '-z',
+    start,
+    tree,
   ]);
-  if (!tree.ok) return tree;
-  return changed.ok ? { tree: tree.out.trim(), entries: entriesOf(changed.out) } : changed;
+  return changed.ok ? { tree, entries: entriesOf(changed.out) } : changed;
+}
+
+export async function blobText(
+  ports: Ports,
+  dir: string,
+  revision: string,
+  file: string,
+): Promise<GitOutcome> {
+  return gitRun(ports, dir, ['cat-file', 'blob', `${revision}:${file}`]);
+}
+
+export async function blobDiff(
+  ports: Ports,
+  dir: string,
+  range: { readonly start: string; readonly tree: string },
+  file: string,
+): Promise<GitOutcome> {
+  return gitRun(ports, dir, [
+    'diff',
+    '--unified=0',
+    '--inter-hunk-context=0',
+    '--diff-algorithm=histogram',
+    '--no-color',
+    '--no-ext-diff',
+    '--no-textconv',
+    '--text',
+    `${range.start}:${file}`,
+    `${range.tree}:${file}`,
+  ]);
 }
 
 export function isSnapshot(value: Snapshot | GitOutcome): value is Snapshot {

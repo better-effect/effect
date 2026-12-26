@@ -23,9 +23,9 @@ export const CK_SOURCE_RULES: readonly string[] = Object.freeze([
 
 const CODEMOD_PREFIX = 'migrate-';
 
-const SOURCE_GLOB = '**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
+export const SOURCE_GLOB = '**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
 
-const IGNORED: readonly string[] = Object.freeze([
+export const IGNORED: readonly string[] = Object.freeze([
   '**/dist/**',
   '**/out-tsc/**',
   '**/coverage/**',
