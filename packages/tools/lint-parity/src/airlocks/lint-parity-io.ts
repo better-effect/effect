@@ -73,7 +73,7 @@ export async function resolveModule(fromFile: string, specifier: string): Answer
   return await run(door(() => createRequire(fromFile).resolve(specifier)));
 }
 
-export async function parseJson(text: string, label: string): Answer<unknown> {
+export async function parseJSON(text: string, label: string): Answer<unknown> {
   const parsed = await run(door((): unknown => JSON.parse(text)));
   if (parsed.kind === 'ok') return parsed;
   if (parsed.kind === 'failure') {
