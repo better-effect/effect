@@ -68,6 +68,22 @@ const caseRows = (read: string): readonly string[] => [
   '  }',
   '}',
 ];
+const caseBlockRows = (read: string, shadowed = '_tag'): readonly string[] => [
+  OUTCOME,
+  'declare const other: { readonly error: { readonly _tag: string } };',
+  FN_HEAD_BOOL,
+  '  switch (r.kind) {',
+  "    case 'failure':",
+  '      {',
+  '        const r = other;',
+  `        if (r.error.${shadowed} === 'A') return true;`,
+  '      }',
+  `      return r.error.${read} === 'B';`,
+  '    default:',
+  '      return false;',
+  '  }',
+  '}',
+];
 const suggest = (
   base: ExpectedReport,
   suggestions: readonly ExpectedSuggestion[],
@@ -314,6 +330,18 @@ const invalid: InvalidCase[] = [
       ]),
     ],
     output: null,
+  },
+  {
+    name: '[XSB-18][regression] a block const in a failure case gets the suggestion only, the proven read keeps the autofix',
+    code: lines(...caseBlockRows('_tag')),
+    errors: [
+      suggest(reportAt('underscoreTag', 8, 21), [
+        { messageId: 'useName', output: lines(...caseBlockRows('_tag', 'name')) },
+      ]),
+      reportAt('underscoreTag', 10, 22),
+    ],
+    output: lines(...caseBlockRows('name')),
+    followUp: true,
   },
 ];
 

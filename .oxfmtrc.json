@@ -5,6 +5,7 @@
   "semi": true,
   "trailingComma": "all",
   "ignorePatterns": [
+    "docs/rules/lint-rules.md",
     "docs/migration/exports/**",
     "/pnpm-lock.yaml",
     "**/__snapshots__/**",

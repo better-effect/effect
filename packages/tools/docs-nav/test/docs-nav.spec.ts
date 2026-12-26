@@ -193,6 +193,25 @@ describe('tools/docs-nav', () => {
     expect(main(CHECK_ARGS, root)).toBe(0);
   });
 
+  it('[NV-14] [regression] a guide file that lacks a page or holds a page with no row is stale', () => {
+    const root = repo({ 'P01-docs-v4.md': P01_BOTH }, ERROR_MANAGEMENT_ORDER, {});
+    expect(writeNav(root, PATHS)).toEqual(WROTE);
+    const guide = siteFile(NAV_FILES.guide);
+    const retrying = `      ${lineOf('error-management/retrying', RETRYING)},\n`;
+    const extra = `      ${JSON.stringify({ slug: 'error-management/extra', title: 'Extra' })},\n`;
+    for (const text of [
+      TWO_PAGES_GUIDE.replace(retrying, ''),
+      TWO_PAGES_GUIDE.replace(retrying, `${retrying}${extra}`),
+    ]) {
+      write(root, guide, text);
+      expect(checkNav(root, PATHS)).toEqual({
+        kind: 'ok',
+        value: [`${guide} is stale: run pnpm nx run tools:docs-nav`],
+      });
+      expect(main(CHECK_ARGS, root)).toBe(1);
+    }
+  });
+
   it('[NV-03] a page whose slug is missing from the order table fails and writes nothing', () => {
     const root = repo(
       { 'P01-docs-v4.md': P01_BOTH },

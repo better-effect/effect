@@ -113,7 +113,7 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
-  it('[NCB-3]naming-convention is a warning at the root and an error on the changed files, for every TypeScript file, with the exact options', () => {
+  it('[NCB-3] naming-convention is a warning at the root and an error on the changed files, for every TypeScript file, with the exact options', () => {
     expect(settingsOfID(NAMING_ROW)).toStrictEqual([
       {
         gate: 'root',
