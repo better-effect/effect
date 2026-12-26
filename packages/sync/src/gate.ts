@@ -1,5 +1,3 @@
-import { notImplemented } from '@better-effect/kernel';
-
 /** The options of `gate`. @see https://better-effect.dev/api/sync/GateOptions */
 export interface GateOptions {
   readonly startOpen?: boolean;
@@ -19,5 +17,54 @@ export interface Gate {
   readonly closed: boolean;
 }
 
+/** The default options of `gate`. @see https://better-effect.dev/api/sync/GATE_DEFAULTS */
+export const GATE_DEFAULTS: Readonly<Required<GateOptions>> = Object.freeze({ startOpen: false });
+
 /** Makes a gate that is closed unless `startOpen` is true. @see https://better-effect.dev/api/sync/gate */
-export const gate: (options?: GateOptions) => Gate = notImplemented;
+export function gate(options?: GateOptions): Gate {
+  let closed = !(options?.startOpen ?? GATE_DEFAULTS.startOpen);
+  let waiters = new Set<() => void>();
+
+  function releaseAll(): void {
+    const released = waiters;
+    waiters = new Set();
+    for (const release of released) release();
+  }
+
+  async function wait(waitOptions?: GateWaitOptions): Promise<void> {
+    const signal = waitOptions?.signal;
+    signal?.throwIfAborted();
+    if (!closed) return;
+    const { promise, resolve, reject } = Promise.withResolvers<undefined>();
+    const onAbort = (): void => {
+      waiters.delete(release);
+      reject(signal?.reason);
+    };
+    const release = (): void => {
+      signal?.removeEventListener('abort', onAbort);
+      if (signal?.aborted === true) reject(signal.reason);
+      else resolve(undefined);
+    };
+    waiters.add(release);
+    signal?.addEventListener('abort', onAbort, { once: true });
+    await promise;
+  }
+
+  return Object.freeze({
+    open: () => {
+      closed = false;
+      releaseAll();
+    },
+    close: () => {
+      closed = true;
+    },
+    pulse: () => {
+      releaseAll();
+      closed = true;
+    },
+    wait,
+    get closed() {
+      return closed;
+    },
+  });
+}

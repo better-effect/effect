@@ -19,7 +19,10 @@ export interface Gate {
 }
 
 // @public
-export const gate: (options?: GateOptions) => Gate;
+export function gate(options?: GateOptions): Gate;
+
+// @public
+export const GATE_DEFAULTS: Readonly<Required<GateOptions>>;
 
 // @public
 export interface GateOptions {
