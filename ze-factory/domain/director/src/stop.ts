@@ -5,6 +5,7 @@ import {
   NO_LIMIT,
   TEAM_STOP_READ_EVERY_MS,
   holdPolicyOf,
+  oldestFirst,
 } from '@better-effect/zf-model';
 import type {
   StateError,
@@ -63,14 +64,6 @@ export function requestStop(
   word: 'drain' | 'resume' | 'now',
 ): Op<void, StateError> {
   return files.write(`${word} flag\n`);
-}
-
-function byAge(
-  a: { readonly createdAt: string; readonly id: number },
-  b: { readonly createdAt: string; readonly id: number },
-): number {
-  const age = a.createdAt.localeCompare(b.createdAt);
-  return age === 0 ? a.id - b.id : age;
 }
 
 const FULL_READ_EVERY_MS = 3_600_000;
@@ -139,7 +132,7 @@ export function readTeamStop(
     memory.lastTeamReadAt = input.now;
     memory.teamReadSince = newestUpdate(fetched.comments, whole ? undefined : memory.teamReadSince);
     const found = teamStopLine(
-      [{ body: fetched.body, trusted: true }, ...fetched.comments.toSorted(byAge)],
+      [{ body: fetched.body, trusted: true }, ...fetched.comments.toSorted(oldestFirst)],
       ports.state.get().prefix,
       ports.markerHeads,
     );

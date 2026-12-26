@@ -1,4 +1,4 @@
-import { firstLineOf } from '@better-effect/zf-model';
+import { firstLineOf, oldestFirst } from '@better-effect/zf-model';
 import type { ItemSnapshot, TrackerComment, WorkState } from '@better-effect/zf-model';
 import type { ReviewStage } from './marker-keys.ts';
 import { endedSinceOf } from './stage-since.ts';
@@ -111,14 +111,6 @@ export function markerKeyOf(texts: readonly MarkerText[], firstLine: string): st
   return best?.key;
 }
 
-function byTime(
-  a: { readonly createdAt: string; readonly id: number },
-  b: { readonly createdAt: string; readonly id: number },
-): number {
-  const delta = timeOf(a) - timeOf(b);
-  return delta === 0 ? a.id - b.id : delta;
-}
-
 function timeOf(marker: { readonly createdAt: string }): number {
   const time = Date.parse(marker.createdAt);
   return Number.isNaN(time) ? 0 : time;
@@ -155,7 +147,7 @@ export function commentMarkersOf(
 ): readonly Marker[] {
   return comments
     .flatMap((comment) => markerOf(texts, comment, { on: 'issue', kind: 'comment' }) ?? [])
-    .toSorted(byTime);
+    .toSorted(oldestFirst);
 }
 
 export function markersOf(texts: readonly MarkerText[], snapshot: ItemSnapshot): readonly Marker[] {
@@ -174,7 +166,7 @@ export function markersOf(texts: readonly MarkerText[], snapshot: ItemSnapshot):
       markerOf(texts, { ...review, createdAt: review.submittedAt }, { on: 'pr', kind: 'review' }),
     );
   }
-  return found.toSorted(byTime);
+  return found.toSorted(oldestFirst);
 }
 
 export function newestMarkerOf(markers: readonly Marker[], state: WorkState): Marker | undefined {
@@ -280,7 +272,7 @@ export function approvedShaOf(markers: readonly Marker[]): string | undefined {
 }
 
 export function newestDecisionOf(comments: readonly TrackerComment[]): DecisionMarker | undefined {
-  const sorted = comments.toSorted(byTime);
+  const sorted = comments.toSorted(oldestFirst);
   const found = sorted.findLast((comment) => DECISION_MARKER.test(comment.body));
   const word = found === undefined ? undefined : DECISION_MARKER.exec(found.body)?.[1];
   return word === 'QUESTION' ||

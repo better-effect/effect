@@ -2,9 +2,9 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { Board, Comment, Details } from '@better-effect/tools-pick';
 import { all } from '@better-effect/core';
-import { byAge, tried } from './claim-io.ts';
+import { tried } from './claim-io.ts';
 import type { ClaimPorts, Got } from './claim-io.ts';
-import { checkStateOf } from '@better-effect/zf-model';
+import { checkStateOf, oldestFirst } from '@better-effect/zf-model';
 import type {
   ItemSnapshot,
   PullSnapshot,
@@ -147,7 +147,7 @@ function commentsOf(s: ItemSnapshot): readonly Comment[] {
     ...s.pullComments.map(commentRow),
     ...(s.pull?.reviews ?? []).map(reviewRow),
   ];
-  return rows.toSorted(byAge).map((each) => ({
+  return rows.toSorted(oldestFirst).map((each) => ({
     createdAt: each.createdAt,
     body: each.body,
     trusted: each.trusted,
