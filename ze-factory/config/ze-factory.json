@@ -239,12 +239,12 @@
       ]
     },
     {
-      "when": "^(?:docs/conversion/|packages/lint/src/mapping|tools/scripts/render-export-)",
+      "when": "^(?:docs/conversion/|packages/lint/src/mapping)",
       "writes": "docs/migration/exports/",
       "command": ["pnpm", "nx", "run", "tools:export-migration"]
     },
     {
-      "when": "^(?:packages/lint/src/|docs/architecture/arc42/effect-deviations\\.md$|tools/scripts/render-(?:migration-guide|guide-input)\\.ts$)",
+      "when": "^(?:packages/lint/src/|docs/architecture/arc42/effect-deviations\\.md$)",
       "writes": [
         "docs/migration/effect-to-better-effect.md",
         "docs/agent-guide/llms-migration.txt"
@@ -252,9 +252,9 @@
       "command": ["pnpm", "nx", "run", "tools:migration-guide"]
     },
     {
-      "when": "^(?:(?:packages/lint/src|tools/config/lint|packages/tools/lint-config/src)/|tools/scripts/render-rules-page\\.ts$)",
+      "when": "^(?:packages/lint/src|tools/config/lint|packages/tools/lint-config/src)/",
       "writes": "docs/rules/lint-rules.md",
-      "command": ["node", "tools/scripts/render-rules-page.ts", "--write"]
+      "command": ["pnpm", "nx", "run", "tools:rules-page"]
     }
   ],
   "gateReuse": {
