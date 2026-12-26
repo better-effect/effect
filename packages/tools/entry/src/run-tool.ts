@@ -86,9 +86,8 @@ function reportEnding(exitCodes: object, result: Result<unknown, ToolFailure>): 
 export function runTool<E extends ToolFailure>(
   main: ToolMain<E>,
   exitCodes: ExitCodes<E>,
-  options?: ToolOptions,
-): void;
-export function runTool<E extends ToolFailure>(main: ToolMain<E>, exitCodes: ExitCodes<E>): void {
+  options: ToolOptions = {},
+): void {
   checkExitCodes(exitCodes);
   const deps: ToolInput = {
     args: process.argv.slice(SCRIPT_ARGUMENT_OFFSET),
@@ -97,9 +96,11 @@ export function runTool<E extends ToolFailure>(main: ToolMain<E>, exitCodes: Exi
   runMain(main, {
     deps,
     exitCode: (failure) => mappedCodeOf(exitCodes, failure.name) ?? TOOL_FAILURE_EXIT_CODE,
-    report: (result) => {
-      reportEnding(exitCodes, result);
-    },
-    signals: TOOL_SIGNALS,
+    report:
+      options.report ??
+      ((result) => {
+        reportEnding(exitCodes, result);
+      }),
+    signals: options.signals ?? TOOL_SIGNALS,
   });
 }
