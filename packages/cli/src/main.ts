@@ -15,7 +15,7 @@ import type { DetectEnv } from './polish/launchers.ts';
 import { choosePolish } from './upgrade/polish-choice.ts';
 import { parseUpgradeArgs, upgrade } from './upgrade.ts';
 import { isNumber, isRecord, propertyOf } from '@better-effect/kernel/guards';
-import { notImplemented } from '@better-effect/kernel';
+import { projectBenchSummary } from './report-project-benches.ts';
 
 const NO_ENV: DetectEnv = Object.freeze({});
 
@@ -81,29 +81,28 @@ const SITE_OUTCOMES: readonly string[] = Object.freeze([
   'fallback',
 ]);
 
-function sitesLine(report: string): string {
+export function reportLines(report: string): readonly string[] {
   const parsed: unknown = JSON.parse(report);
   if (parsed === null) {
-    return NO_REPORT_LINE;
+    return [NO_REPORT_LINE];
   }
   const byOutcome = propertyOf(propertyOf(parsed, 'summary', isRecord), 'byOutcome', isRecord);
   const text = SITE_OUTCOMES.map((name) => {
     const count = propertyOf(byOutcome, name, isNumber);
     return `${name} ${String(count ?? 0)}`;
   }).join(' · ');
-  return `sites: ${text}`;
+  const benches = projectBenchSummary(propertyOf(parsed, 'harness', isRecord));
+  return [`sites: ${text}`, ...(benches === undefined ? [] : [benches])];
 }
-
-export const reportLines: (report: string) => readonly string[] = notImplemented;
 
 const summaryOf = (code: ExitCode, reportDir: string, io: Io): Op<string> =>
   op('summaryOf')(async (): Promise<string> => {
     const read = await attempt(async () =>
-      sitesLine(await io.fs.readText(join(io.cwd, reportDir, 'report.json'))),
+      reportLines(await io.fs.readText(join(io.cwd, reportDir, 'report.json'))),
     );
     const lines = [
       `better-effect upgrade: exit code ${String(code)}`,
-      read.kind === 'ok' ? read.value : NO_REPORT_LINE,
+      ...(read.kind === 'ok' ? read.value : [NO_REPORT_LINE]),
       `report: ${posix.join(reportDir, 'report.md')}`,
     ];
     return `${lines.join('\n')}\n`;

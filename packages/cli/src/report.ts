@@ -3,6 +3,7 @@ import type { Op } from '@better-effect/core';
 import { join } from 'node:path';
 import { writeAtomic } from './atomic-write.ts';
 import { benchmarkLines } from './report-benchmark.ts';
+import { projectBenchLines } from './report-project-benches.ts';
 import type { Ports } from './ports.ts';
 import {
   CONFIDENCES,
@@ -366,6 +367,7 @@ export function renderMarkdown(report: MigrationReport): string {
   return [
     ...summaryLines(report),
     ...benchmarkLines(report.harness),
+    ...projectBenchLines(report.harness),
     ...dependencyLines(report),
     ...generatedLines(report),
     ...fileLines(report),
