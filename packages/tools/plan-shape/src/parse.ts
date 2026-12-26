@@ -38,7 +38,7 @@ interface OpenCriterion {
   readonly parts: string[];
 }
 
-const LINE_BREAK: Readonly<RegExp> = Object.freeze(/\r?\n/);
+export const LINE_BREAK: Readonly<RegExp> = Object.freeze(/\r?\n/);
 const FENCE: Readonly<RegExp> = Object.freeze(/^\s*```/);
 const SECTION_HEADING: Readonly<RegExp> = Object.freeze(/^## (.*)$/);
 const HOW_TITLE: Readonly<RegExp> = Object.freeze(/\bHow\b/);

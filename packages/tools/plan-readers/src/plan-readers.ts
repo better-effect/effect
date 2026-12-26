@@ -4,6 +4,7 @@ import type { Op, SyncResult } from '@better-effect/kernel';
 import { git, mapIoError, readText } from '@better-effect/tools-io';
 import { DEFAULT_REPOSITORY, ghCallWithRetry } from '@better-effect/tools-pick';
 import { PlanReadersError } from './errors.ts';
+import { findImporters, IMPORTERS_FIX } from './importers.ts';
 import { parsePlan } from './plan.ts';
 import type { Plan } from './plan.ts';
 import { findReaders, LINE_PREFIX, renderReport } from './readers.ts';
@@ -26,11 +27,19 @@ export const EXIT_PASS = 0;
 export const EXIT_MISSING = 1;
 export const EXIT_USAGE = 2;
 export const USAGE =
-  'usage: plan-readers --guide <path> (--plan <file> | --issue <n> | --paths <a,b,...>) [--root <dir>]';
+  'usage: plan-readers --guide <path> (--plan <file> | --issue <n> | --paths <a,b,...>) [--root <dir>] [--report readers|importers]';
 export const UNPARSED_FIX = 'Fix: write each path of the heading in full, and close each "{".';
 const INPUT_NAMES: readonly string[] = Object.freeze(['--plan', '--issue', '--paths']);
-const OPTION_NAMES: readonly string[] = Object.freeze([...INPUT_NAMES, '--guide', '--root']);
+const OPTION_NAMES: readonly string[] = Object.freeze([
+  ...INPUT_NAMES,
+  '--guide',
+  '--root',
+  '--report',
+]);
+const REPORTS: readonly Report[] = Object.freeze(['readers', 'importers'] as const);
 const ISSUE_NUMBER: Readonly<RegExp> = Object.freeze(/^[1-9]\d*$/);
+
+type Report = 'readers' | 'importers';
 
 type PlanInput =
   | { readonly kind: 'plan'; readonly file: string }
@@ -41,6 +50,7 @@ interface Options {
   readonly input: PlanInput;
   readonly guide: string;
   readonly root: string;
+  readonly report: Report;
 }
 
 function readOnce<A>(
@@ -119,7 +129,10 @@ function parseOptions(args: readonly string[]): Options | undefined {
   const input = inputOf(values);
   const guide = values.get('--guide');
   if (input === undefined || guide === undefined || guide === '') return undefined;
-  return { input, guide, root: values.get('--root') ?? process.cwd() };
+  const wanted = values.get('--report') ?? 'readers';
+  const report = REPORTS.find((name) => name === wanted);
+  if (report === undefined || (report === 'importers' && input.kind === 'paths')) return undefined;
+  return { input, guide, root: values.get('--root') ?? process.cwd(), report };
 }
 
 function covers(entry: string, reader: string): boolean {
@@ -165,6 +178,32 @@ function reportOf(plan: Plan, index: RepositoryIndex, guide: string): Outcome {
   return { code: EXIT_PASS, lines: [line] };
 }
 
+function importersReport(text: string, index: RepositoryIndex, guide: string): Outcome {
+  const { listed, staysGreen } = parsePlan(text, index.tracked);
+  const known = [...listed, ...staysGreen];
+  const missing = findImporters(text, index).filter(
+    (importer) => !known.some((entry) => covers(entry, importer.path)),
+  );
+  if (missing.length === 0) {
+    return {
+      code: EXIT_PASS,
+      lines: [`${LINE_PREFIX} the plan lists every importer of a changed name.`],
+    };
+  }
+  const names = [...new Set(missing.map(({ name }) => name))].toSorted();
+  const files = new Set(missing.map((importer) => importer.path)).size;
+  const importers = files === 1 ? 'file that imports' : 'files that import';
+  return {
+    code: EXIT_MISSING,
+    lines: [
+      `${LINE_PREFIX} the plan does not list ${String(files)} ${importers} a changed name (${names.join(', ')}).`,
+      IMPORTERS_FIX,
+      ...missing.map((importer) => `  ${importer.path} (${importer.reason})`),
+      `Guide: ${guide}`,
+    ],
+  };
+}
+
 function planText(
   input: Exclude<PlanInput, { readonly kind: 'paths' }>,
   sources: Sources,
@@ -174,7 +213,7 @@ function planText(
 
 function execute(options: Options, sources: Sources): Op<Outcome, PlanReadersError> {
   return op<{ errors: PlanReadersError }>('execute')(async (ctx) => {
-    const { input, guide, root } = options;
+    const { input, guide, root, report } = options;
     if (input.kind === 'paths') {
       const index = await ctx.use(readRepository(root, sources));
       if (!input.paths.every((entry) => index.tracked.has(entry))) {
@@ -184,6 +223,9 @@ function execute(options: Options, sources: Sources): Op<Outcome, PlanReadersErr
       return reportOf({ listed, staysGreen: [], unparsed: [] }, index, guide);
     }
     const text = await ctx.use(planText(input, sources));
+    if (report === 'importers') {
+      return importersReport(text, await ctx.use(readRepository(root, sources)), guide);
+    }
     return ctx.use(readersOfText(text, { root, guide }, sources));
   });
 }

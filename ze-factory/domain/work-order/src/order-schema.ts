@@ -99,8 +99,9 @@ export const WORK_ORDER_SCHEMA = Object.freeze(
         limits: record({ inputRounds: whole(), gateRounds: whole() }),
         rules: listOf(text()),
         workflow: record({ name: text(), expedited: flag() }),
+        planTasks: record({ repairs: whole() }),
       },
-      ['workflow', 'originMain', 'markerRows', 'pack', 'pointers'],
+      ['workflow', 'originMain', 'markerRows', 'pack', 'pointers', 'planTasks'],
     ),
   ),
 );

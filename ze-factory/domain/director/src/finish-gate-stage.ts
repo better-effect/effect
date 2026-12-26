@@ -65,7 +65,7 @@ function ownCause(cause: string): boolean {
   );
 }
 
-function failedEnding(cause: string): Step {
+export function failedEnding(cause: string): Step {
   const stopped = cause === STOP_CAUSE;
   return {
     kind: 'ending',
@@ -259,6 +259,7 @@ const planGates: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-plan-gates')(async (ctx) => {
     const wanted = planGateWanted(a.order, a.result, held.run.effectsDone);
     if (wanted === undefined || a.r.from === 'made') return GO;
+    if (a.order.planTasks !== undefined && held.run.effectsDone === 0) return GO;
     const runner = await ctx.use(a.d.gating.runner());
     const deps = gateDepsOf(a, held, { runner, tally: newTally() });
     const step = await ctx.use(planBaseStep(a, held, deps, wanted));

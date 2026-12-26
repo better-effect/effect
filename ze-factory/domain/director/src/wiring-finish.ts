@@ -1,11 +1,12 @@
 import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { eligibilityView } from '@better-effect/zf-claims';
+import { eligibilityView, recoveredClaimed } from '@better-effect/zf-claims';
 import type { RunRecord, WorkOrder, Usage } from '@better-effect/zf-model';
 import { mayWork } from '@better-effect/zf-eligibility';
 import {
   DEFAULT_FINISH_TAIL,
+  DEFAULT_PLAN_TASKS,
   gapUsage,
   MAX_PAUSED_ROUNDS,
   noSessionUsage,
@@ -25,9 +26,12 @@ import {
   mergedTreePrepared,
   writeRoundFollowUp,
   parseWorkOrder,
+  planTreeOf,
+  runProofGates,
   RUNNER_FILE_MAX,
   questionNumbersOf,
 } from '@better-effect/zf-work-order';
+import type { RequestContext, RequestRun } from '@better-effect/zf-work-order';
 import { continueOf } from './wiring-continue.ts';
 import { gatingOf } from './wiring-gating.ts';
 import {
@@ -105,6 +109,48 @@ function gateFollowUp(c: WiringContext): FinishDeps['followUp'] {
       }
       return ctx.use(writeRoundFollowUp(runFilesFor(c), order, run, input));
     });
+}
+
+interface SlotRequest {
+  readonly context: RequestContext;
+  readonly run: RequestRun;
+}
+
+function slotRequest(c: WiringContext, slot: string): Op<SlotRequest | undefined, StateError> {
+  return op<{ errors: StateError }>('wiring-slot-request')(async (ctx) => {
+    const record = recordOf(c, slot);
+    const run = record?.run ?? undefined;
+    const order = run === undefined ? undefined : await ctx.use(orderOfRun(c, run));
+    if (record === undefined || run === undefined || order === undefined) return undefined;
+    const signal = {
+      get aborted() {
+        return c.memory.signal.kind === 'now';
+      },
+    };
+    const claimed = recoveredClaimed(record, run);
+    return {
+      context: requestContextOf(c, slot, signal),
+      run: { order, rounds: run.rounds, pickPosted: false, claimed },
+    };
+  });
+}
+
+function planPortsOf(c: WiringContext): Pick<FinishDeps, 'proofGates' | 'planTree'> {
+  return {
+    proofGates: (slot) =>
+      op<{ errors: StateError }>('wiring-proof-gates')(async (ctx) => {
+        const found = await ctx.use(slotRequest(c, slot));
+        if (found === undefined) return { kind: 'fault', why: `no work order for ${slot}` };
+        const { proofMinutes } = c.plan.config.planTasks ?? DEFAULT_PLAN_TASKS;
+        return ctx.use(runProofGates(found.context, found.run, proofMinutes));
+      }),
+    planTree: (slot, sha) =>
+      op<{ errors: StateError }>('wiring-plan-tree')(async (ctx) => {
+        const found = await ctx.use(slotRequest(c, slot));
+        if (found === undefined) return { kind: 'failed', why: `no work order for ${slot}` };
+        return ctx.use(planTreeOf(found.context, found.run, sha));
+      }),
+  };
 }
 
 function finishPoolOf(c: WiringContext): Pick<FinishDeps, 'pool'> {
@@ -204,6 +250,7 @@ export function finishDepsOf(
         runDir: recordOf(c, slot)?.run?.runDir ?? '',
         head,
       }),
+    ...planPortsOf(c),
     gating: gatingOf(c),
     running: c.memory.finishing,
     releaseBy: c.memory.releaseBy,

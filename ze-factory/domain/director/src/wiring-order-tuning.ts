@@ -1,3 +1,4 @@
+import type { PlanTasksConfig } from '@better-effect/zf-model';
 import type { PrepareContext } from '@better-effect/zf-work-order';
 import type { WiringContext } from './loop-context.ts';
 import { tuningOf } from './wiring-tuning.ts';
@@ -25,7 +26,12 @@ export type OrderConfig = Pick<
   | 'mergeInRun'
   | 'commitAllow'
   | 'publicEntries'
+  | 'planTasks'
 >;
+
+function planTasksOf(tasks: PlanTasksConfig | undefined): Pick<OrderConfig, 'planTasks'> {
+  return tasks?.enabled === true ? { planTasks: { repairs: tasks.repairs } } : {};
+}
 
 export function orderConfigOf(c: Pick<WiringContext, 'plan'>): OrderConfig {
   const { config, vendorPolicy } = c.plan;
@@ -39,6 +45,7 @@ export function orderConfigOf(c: Pick<WiringContext, 'plan'>): OrderConfig {
     ...(config.sessionChecks?.enabled === true
       ? { sessionCheckCommand: config.sessionChecks.command }
       : {}),
+    ...planTasksOf(config.planTasks),
     ...(config.publicEntries === undefined ? {} : { publicEntries: config.publicEntries }),
     ...(config.commitAllow === undefined ? {} : { commitAllow: config.commitAllow }),
     ...(vendorPolicy.topModels === undefined ? {} : { topModels: vendorPolicy.topModels }),

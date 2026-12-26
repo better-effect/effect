@@ -1,4 +1,10 @@
-export { gateEnv, gatesLeftOut } from './gate-parse.ts';
+export { gateEnv, gatesLeftOut, VOCABULARY_COMMAND } from './gate-parse.ts';
+export type { PlanToolName } from './gate-parse.ts';
+export {
+  API_REPORT_COMMAND,
+  DOCS_SAMPLES_COMMAND,
+  RED_REPOSITORY_COMMAND,
+} from './gate-ci-names.ts';
 export { CACHED_GATES, MODULES_FILE, foundPass, modulesHashOf, withPass } from './gate-pass.ts';
 export { digestOf, indexedTree } from './gate-inputs.ts';
 export type { TreeEntry } from './gate-inputs.ts';
@@ -22,6 +28,7 @@ export { ciRequests } from './ci-requests.ts';
 export type { CiRequestsInput, RequestNote } from './ci-requests.ts';
 export { planBaseGate } from './gate-plan-base.ts';
 export type { PlanBaseInput } from './gate-plan-base.ts';
+export { planToolGate } from './gate-plan-tool.ts';
 export { earlyGatesFor, earlyRun, sameCommit } from './early-gates.ts';
 export type { EarlyDeps, EarlyInput, EarlyRun } from './early-gates.ts';
 export { runGates, sessionPushCheck } from './gates.ts';

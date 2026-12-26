@@ -2,7 +2,7 @@ import { orderSealOf } from './order-seal.ts';
 import { all } from '@better-effect/core';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { BEAT_EVERY_MS, withOrder } from '@better-effect/zf-model';
+import { BEAT_EVERY_MS, firstPlanTask, withOrder } from '@better-effect/zf-model';
 import type { StateError, SlotRecord, FollowUp, RunRecord } from '@better-effect/zf-model';
 import { timed } from './finish-common.ts';
 import { begunOf, dropPending, markSending, savePending } from './follow-pending.ts';
@@ -312,6 +312,11 @@ function ordered(
                 ...orderSealOf(result.order),
                 step: result.step,
                 targetBranch: result.targetBranch,
+                ...(result.order.planTasks === undefined
+                  ? {}
+                  : {
+                      planTasks: firstPlanTask(new Date(context.deps.clock.now()).toISOString()),
+                    }),
               },
       })),
     );

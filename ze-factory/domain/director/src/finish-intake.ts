@@ -135,6 +135,7 @@ function readStep(d: FinishDeps, held: Held, order: WorkOrder): Op<Intake, State
         runDir: held.run.runDir,
         allowed: order.allowedEffects,
         done,
+        ...(order.planTasks === undefined ? {} : { planTasks: true }),
         settledBase: settledBaseOf(held.run),
         pickPosted: done.some((effect) => effect.kind === 'comment' && effect.marker === 'pick'),
         prefixes: [order.mainClone, ...(order.worktree === null ? [] : [order.worktree.path])],

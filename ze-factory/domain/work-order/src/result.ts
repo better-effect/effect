@@ -41,6 +41,7 @@ export interface ResultContext {
   readonly allowed: readonly EffectKind[];
   readonly done: readonly ResultEffect[];
   readonly pickPosted: boolean;
+  readonly planTasks?: boolean;
   readonly settledBase?: string | undefined;
   readonly prefixes?: readonly string[];
   readonly name?: string;
@@ -167,12 +168,22 @@ function noEffectsMessage(result: ResultFile, ctx: ResultContext): string {
     : `${result.outcome} carries no effects`;
 }
 
+function taskProblems(result: ResultFile, ctx: ResultContext): readonly ResultProblem[] {
+  if (result.task === undefined) return [];
+  const problem = (message: string): readonly ResultProblem[] => [{ path: '/task', message }];
+  if (ctx.planTasks !== true) return problem('this order has no micro tasks: leave task out');
+  if (result.outcome !== 'needs-input') return problem('task goes only with needs-input');
+  return (result.requests ?? []).length > 0
+    ? problem('a result that asks for inputs ends no micro task: leave task out')
+    : [];
+}
+
 function requestProblems(result: ResultFile): readonly ResultProblem[] {
   const count = (result.requests ?? []).length;
   const own = runRequestProblemsOf(result.requests ?? []);
   if (own.length > 0) return own;
   if (result.change !== undefined) return changeShapeProblems(result, count);
-  if (result.outcome === 'needs-input' && count === 0) {
+  if (result.outcome === 'needs-input' && count === 0 && result.task === undefined) {
     return [{ path: '/requests', message: 'needs-input names at least one request' }];
   }
   return result.outcome !== 'needs-input' && count > 0
@@ -301,6 +312,7 @@ function prefixProblems(result: ResultFile, ctx: ResultContext): readonly Result
 export function checkResult(result: ResultFile, ctx: ResultContext): readonly ResultProblem[] {
   return [
     ...headProblems(result, ctx),
+    ...taskProblems(result, ctx),
     ...filesProblems(result, ctx),
     ...effectListProblems(result, ctx),
     ...blockedProblems(result),

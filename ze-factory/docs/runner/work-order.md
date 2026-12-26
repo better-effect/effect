@@ -24,6 +24,32 @@ The scenarios of the work order, with the kind, the end state and the test id, s
 - The runner does not run the patch again before the session. The report of the plan run is already a run of the director.
 - Why. In 12 hours, reviewers spent 66 rounds and wrote about 150 patches that the planner had written before. The proofs are ADPP-01 to ADPP-11, ADPM-27 and ADRR-17.
 
+## The micro tasks of a plan run
+
+A plan run can write its plan in six micro tasks in one session: `facts`, `design`, `files`, `tests`, `proof` and `base`. The switch is `planTasks.enabled` in `ze-factory/config/ze-factory.json`. It is off. With the switch off, a plan order holds no word about micro tasks, a result with the field `task` is refused, and a plan run goes as before (PTK-13, PTO-01).
+
+- The order holds the switch: `planTasks` in `work-order.json`, with the number of repairs. A reload of the config changes the next order and no run that already started.
+- The order names the six tasks and asks for `facts`. The session grows one file, `bodies/plan.md`. It ends a task with a result `needs-input`, the field `task` and no request. The director then runs the checks of the task and sends the next task as a follow-up in the same session (PTK-01). A result with requests has no field `task`: the director answers it, and the task stays open.
+- The checks of each task run in this order. `plan-shape` and `plan-importers` run the tools of the main clone on a copy of the plan in `logs/plan-task-<n>.md`, with the base line filled in. `plan-importers` reads the files of a clean worktree of the run at the commit of the base line, and never those of the main clone. When the run has none, the director makes one with no install (PTR-01, PTR-02).
+
+| Task     | Checks                                                                                                                                                              |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `facts`  | `plan-shape`: the form of each criterion and block, no placeholder                                                                                                  |
+| `design` | `plan-shape`                                                                                                                                                        |
+| `files`  | `plan-files` (at least one file block), `closed-folders`, `plan-importers` (`plan-readers --report importers`)                                                      |
+| `tests`  | `plan-tests` (each criterion has a planned test or the line `criterion <n>: no test, <reason>`; test files need a RED block or `RED files: none`), `closed-folders` |
+| `proof`  | `plan-tests`, then `lint`, `vocabulary`, `docs` and `api-report` on the proof patch                                                                                 |
+| `base`   | `plan-tests`, `plan-importers`, then the gate `plan-base`                                                                                                           |
+
+- A changed name is an exported name of a listed file that stands in backticks or in a code fence of the What line of its block. A line in "Readers" that starts with the name in backticks and gives a reason settles the name for all its importers (PLR-25 to PLR-30).
+- A failed check goes back to the same session with its output. A result that ends another task than the open one counts as a failed check `order` (PTK-14). One task gets at most `planTasks.repairs` repairs. Then the run ends as `failed` with the cause `gate-failed: plan-tasks: task <task>, check <check>`, class `gate-refused` (PTK-02, PTK-03). A tool that cannot run ends the run with `gate-tool-fault` and counts no repair (PTK-08, GPT-03).
+- The proof patch is the last patch of a `run-tests` or `run-target` request of this run that applied and ran. The director applies it in a scratch worktree, runs the four gates, writes the output of a failed one to `logs/proof-<gate>.log` and takes the patch out (PRG-01, PRG-02). A plan with no such patch is refused. Only a plan whose every file is a `.md`, `.txt` or `.csv` file outside `docs/`, `packages/` and `website/` needs none (PTK-07, PTK-18, PTS-07). A gate that runs longer than `planTasks.proofMinutes` is stopped and refuses the task with its name and the limit (PRG-05). A repair of the proof asks for a new patch, because the gates never read the plan (PTO-07).
+- The director writes the sections that the file list proves empty into the plan, under one heading at its end, after the task `files`. The task `tests` asks only for the other tables (PTK-11). The kinds of files that prove a section empty are in `EMPTY_SECTIONS` of `ze-factory/domain/work-order/src/plan-task-sections.ts`. A list with a heading that names no single path proves nothing. The section starts with its heading and ends with the line `This is the end of the lines that the agent-director wrote.` Between these two lines the director takes out only lines that it wrote. All other text stays (PTS-09, PTS-10, PTK-17). When the list grows, the director takes its lines out again (PTS-01 to PTS-05).
+- The director writes the `Base:` line itself, after the last result. It replaces only a line that holds `Base:`, a sha and nothing else (PTS-11). It takes `origin/main` of the order. When `plan-base` finds a changed file, that goes back as a repair, and the next base line names the new `origin/main` (PTK-09, PTK-10).
+- The plan of a run that fails stays in `bodies/plan.md` of its run folder. A new run starts at `facts`.
+- A session can end the run from any task with a conclusion `Not needed`, a verification, a split or `blocked` (PTK-15).
+- The stage is `plan-tasks` in `ze-factory/domain/director/src/finish-plan-tasks.ts`. `TASK_STEPS` in `finish-plan-steps.ts` lists the steps of each task. A step of the type `TaskStep` that stands after the checks runs only when they passed, and it can refuse the task with findings of its own.
+
 ## Reports before the session in red review, code review and green
 
 The director runs the commands. The model reads the reports. Code: `ze-factory/domain/work-order/src/order-reports.ts`, `spec-reports.ts`, `spec-run.ts`, `test-report.ts` and `gate-log-inputs.ts`.

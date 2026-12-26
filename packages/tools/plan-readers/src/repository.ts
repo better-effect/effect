@@ -17,11 +17,17 @@ import type { ParsedFile } from './configs.ts';
 import type { PlanReadersError } from './errors.ts';
 import type { Sources } from './plan-readers.ts';
 
+export interface Binding {
+  readonly name: string;
+  readonly as: string;
+}
+
 export interface Edge {
   readonly from: string;
   readonly to: string;
   readonly kind: 'import' | 'reexport';
   readonly specifier: string;
+  readonly bindings: readonly Binding[];
 }
 
 export interface ConfigFile {
@@ -53,6 +59,10 @@ const SOURCE_FILE: Readonly<RegExp> = Object.freeze(/\.(?:ts|tsx|mts)$/);
 const SPEC_SUFFIX = '.spec.ts';
 const WORD_SPLIT: Readonly<RegExp> = Object.freeze(/[^A-Za-z0-9_$]+/u);
 const DEFAULT_NAME = 'default';
+export const EVERY_NAME = '*';
+const EVERY_BINDING: readonly Binding[] = Object.freeze([
+  Object.freeze({ name: EVERY_NAME, as: EVERY_NAME }),
+]);
 const TOOL_CONFIG: Readonly<RegExp> = Object.freeze(/(?:^|\/)config\/.+\.json$/);
 const SCRIPT_FOLDERS: Readonly<RegExp> = Object.freeze(/(?:^|\/)(?:test|scripts)\//);
 const FOLDER_DEPTH = 3;
@@ -60,6 +70,7 @@ const FOLDER_DEPTH = 3;
 interface Request {
   readonly specifier: string;
   readonly kind: Edge['kind'];
+  readonly bindings: readonly Binding[];
 }
 
 interface Parsed {
@@ -90,18 +101,47 @@ function isLoader(node: ts.CallExpression): boolean {
   return ts.isIdentifier(callee) && callee.text === 'require';
 }
 
+function elementBindings(
+  elements: readonly (ts.ImportSpecifier | ts.ExportSpecifier)[],
+): readonly Binding[] {
+  return elements.map(({ name, propertyName }) => ({
+    name: (propertyName ?? name).text,
+    as: name.text,
+  }));
+}
+
+function importBindings({ importClause }: ts.ImportDeclaration): readonly Binding[] {
+  if (importClause === undefined) return [];
+  const own =
+    importClause.name === undefined ? [] : [{ name: DEFAULT_NAME, as: importClause.name.text }];
+  const named = importClause.namedBindings;
+  if (named === undefined) return own;
+  if (ts.isNamedImports(named)) return [...own, ...elementBindings(named.elements)];
+  return [...own, { name: EVERY_NAME, as: named.name.text }];
+}
+
+function exportBindings({ exportClause }: ts.ExportDeclaration): readonly Binding[] {
+  if (exportClause === undefined) return EVERY_BINDING;
+  return ts.isNamespaceExport(exportClause)
+    ? [{ name: EVERY_NAME, as: exportClause.name.text }]
+    : elementBindings(exportClause.elements);
+}
+
 function requestOf(node: ts.Node): Request | undefined {
   if (ts.isImportDeclaration(node)) {
     const specifier = literalOf(node.moduleSpecifier);
-    return specifier === undefined ? undefined : { specifier, kind: 'import' };
+    if (specifier === undefined) return undefined;
+    return { specifier, kind: 'import', bindings: importBindings(node) };
   }
   if (ts.isExportDeclaration(node)) {
     const specifier = literalOf(node.moduleSpecifier);
-    return specifier === undefined ? undefined : { specifier, kind: 'reexport' };
+    if (specifier === undefined) return undefined;
+    return { specifier, kind: 'reexport', bindings: exportBindings(node) };
   }
   if (!ts.isCallExpression(node) || !isLoader(node)) return undefined;
   const specifier = literalOf(node.arguments[0]);
-  return specifier === undefined ? undefined : { specifier, kind: 'import' };
+  if (specifier === undefined) return undefined;
+  return { specifier, kind: 'import', bindings: EVERY_BINDING };
 }
 
 function requestsOf(source: ts.SourceFile): readonly Request[] {
@@ -311,9 +351,9 @@ function sourcedOf(
   for (const [file, text] of texts) {
     const parsed = parsedOf(file, text);
     literals.set(file, parsed.literals);
-    for (const { specifier, kind } of parsed.requests) {
+    for (const { specifier, kind, bindings } of parsed.requests) {
       const to = resolve(file, specifier, packages, tracked);
-      if (to !== undefined) edges.push({ from: file, to, kind, specifier });
+      if (to !== undefined) edges.push({ from: file, to, kind, specifier, bindings });
     }
     own.set(file, parsed.names);
     const targets = parsed.stars.map((star) => resolve(file, star, packages, tracked));
