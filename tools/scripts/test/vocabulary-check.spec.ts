@@ -205,11 +205,11 @@ describe('the wait of a task map and a task slot', () => {
     const members = specOccurrences(REPO_ROOT).filter(
       (found) => found.file === SYNC_SPEC && found.kind === 'member',
     );
-    const ownersOf = (name: string): readonly (string | undefined)[] =>
+    const ownersOf = (name: string): readonly string[] =>
       members
         .filter((found) => found.name === name)
-        .map((found) => found.owner)
-        .toSorted();
+        .map((found) => String(found.owner))
+        .toSorted((left, right) => left.localeCompare(right));
 
     expect(ownersOf('whenEmpty')).toStrictEqual(['TaskMap', 'TaskSlot']);
     expect(ownersOf('idle')).toStrictEqual([]);
