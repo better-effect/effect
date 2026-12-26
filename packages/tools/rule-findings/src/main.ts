@@ -8,12 +8,9 @@ class RuleFindingsExit extends NamedError('RuleFindingsExit')<{ readonly code: n
 runMain(
   op<{ errors: RuleFindingsExit }>('rule-findings-entry')(async (ctx) => {
     const { code, lines } = await ctx.use(run(argv.slice(2), SOURCES));
-    if (code === EXIT_PASS) {
-      stdout.write(`${lines.join('\n')}\n`);
-      return code;
-    }
-    stderr.write(`${lines.join('\n')}\n`);
-    return ctx.fail(new RuleFindingsExit({ code }));
+    const stream = code === EXIT_PASS ? stdout : stderr;
+    stream.write(`${lines.join('\n')}\n`);
+    return code === EXIT_PASS ? code : ctx.fail(new RuleFindingsExit({ code }));
   }),
   { exitCode: (failure) => failure.code, report: false },
 );
