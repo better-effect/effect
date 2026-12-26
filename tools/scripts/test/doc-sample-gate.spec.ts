@@ -43,12 +43,12 @@ describe('doc sample gate: wiring', () => {
     });
   });
 
-  it('[DX-43] the tools target test-docs depends on the core and schema builds', () => {
+  it('[DX-43] the tools target test-docs depends on the build of core and of every package', () => {
     expect(projectTargets()).toMatchObject({
       'test-docs': {
         dependsOn: [
           { projects: ['core'], target: 'build' },
-          { projects: ['schema'], target: 'build' },
+          { projects: ['packages/*'], target: 'build' },
         ],
       },
     });

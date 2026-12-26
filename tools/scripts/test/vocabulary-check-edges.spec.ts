@@ -134,7 +134,7 @@ describe('vocabulary check edges', () => {
     const groups = Object.keys(targets).filter((name) => name.startsWith('test-'));
     expect(groups.length).toBeGreaterThan(0);
     for (const name of [...groups, 'vocabulary']) {
-      expect(targets[name]).toHaveProperty('dependsOn', CORE_BUILD);
+      expect(targets[name]).toHaveProperty('dependsOn', expect.arrayContaining(CORE_BUILD));
     }
   });
 });
