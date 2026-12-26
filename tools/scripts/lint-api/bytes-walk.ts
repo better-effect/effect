@@ -36,6 +36,7 @@ export interface Walk {
   readonly opened: { readonly type: ts.Type; readonly direction: Direction }[];
   readonly places: Map<string, BinaryPlace>;
   readonly reached: Set<ts.Symbol>;
+  readonly recursive: Map<ts.TypeAliasDeclaration, boolean>;
 }
 
 export type Origin = 'library' | 'node' | 'dependency' | 'own';
@@ -96,13 +97,17 @@ function writtenArguments(node: ts.Node): readonly ts.Node[] {
   return written ? (node.typeArguments ?? []) : [];
 }
 
-function noteAlias(walk: Walk, name: ts.Node): void {
+function typeAliasAt(walk: Walk, name: ts.Node): ts.Symbol | undefined {
   const found = walk.checker.getSymbolAtLocation(name);
-  if (found === undefined) return;
+  if (found === undefined) return undefined;
   const symbol =
     (found.flags & ts.SymbolFlags.Alias) === 0 ? found : walk.checker.getAliasedSymbol(found);
-  const isAlias = (symbol.flags & ts.SymbolFlags.TypeAlias) !== 0;
-  if (!isAlias || walk.reached.has(symbol) || originOf(walk, symbol) !== 'own') return;
+  return (symbol.flags & ts.SymbolFlags.TypeAlias) === 0 ? undefined : symbol;
+}
+
+function noteAlias(walk: Walk, name: ts.Node): void {
+  const symbol = typeAliasAt(walk, name);
+  if (symbol === undefined || walk.reached.has(symbol) || originOf(walk, symbol) !== 'own') return;
   walk.reached.add(symbol);
   for (const declaration of symbol.declarations ?? []) {
     if (ts.isTypeAliasDeclaration(declaration)) noteAliases(walk, declaration.type);
@@ -122,6 +127,18 @@ export interface Carried {
   readonly given: ReadonlyMap<ts.Type, Carried>;
 }
 
+interface Expansion {
+  readonly node: ts.Node;
+  readonly alias: ts.TypeAliasDeclaration;
+}
+
+type CarriedVisits = Readonly<Record<Direction, Map<Carried['given'], Set<ts.Type>>>>;
+
+export interface CarriedTrail {
+  readonly visits: CarriedVisits;
+  readonly path: readonly Expansion[];
+}
+
 export interface LibraryBase {
   readonly owner: ts.Type;
   readonly declaration: ts.Declaration;
@@ -136,6 +153,69 @@ interface WrittenBase {
 export function resolved(carried: Carried): Carried {
   const next = carried.given.get(carried.type);
   return next === undefined ? carried : resolved(next);
+}
+
+export function firstCarriedVisit(
+  visits: CarriedVisits,
+  { type, given }: Carried,
+  direction: Direction,
+): boolean {
+  const seen = visits[direction].get(given) ?? new Set<ts.Type>();
+  visits[direction].set(given, seen);
+  if (seen.has(type)) return false;
+  seen.add(type);
+  return true;
+}
+
+function namedAliases(walk: Walk, node: ts.Node): readonly ts.TypeAliasDeclaration[] {
+  const name = referencedName(node);
+  const symbol = name === undefined ? undefined : typeAliasAt(walk, name);
+  const own = (symbol?.declarations ?? []).filter(ts.isTypeAliasDeclaration);
+  const inner: ts.TypeAliasDeclaration[] = [];
+  ts.forEachChild(node, (child) => {
+    inner.push(...namedAliases(walk, child));
+  });
+  return [...own, ...inner];
+}
+
+function namesItself(walk: Walk, alias: ts.TypeAliasDeclaration): boolean {
+  const reached = new Set(namedAliases(walk, alias.type));
+  for (const next of reached) {
+    for (const named of namedAliases(walk, next.type)) reached.add(named);
+  }
+  return reached.has(alias);
+}
+
+function isRecursive(walk: Walk, alias: ts.TypeAliasDeclaration): boolean {
+  const known = walk.recursive.get(alias) ?? namesItself(walk, alias);
+  walk.recursive.set(alias, known);
+  return known;
+}
+
+function growingExpansion(walk: Walk, type: ts.Type): Expansion | undefined {
+  const node = isReference(type) ? type.node : undefined;
+  if (node === undefined) return undefined;
+  const alias = ts.findAncestor(node, ts.isTypeAliasDeclaration);
+  if (alias?.typeParameters === undefined) return undefined;
+  return isRecursive(walk, alias) ? { node, alias } : undefined;
+}
+
+export function expandedPath(
+  walk: Walk,
+  path: CarriedTrail['path'],
+  type: ts.Type,
+): CarriedTrail['path'] {
+  const next = growingExpansion(walk, type);
+  if (next === undefined) return path;
+  const last = path.at(-1);
+  const inside =
+    last !== undefined &&
+    ts.findAncestor(next.node.parent, (ancestor) => ancestor === last.node) !== undefined;
+  return [...(inside ? path.slice(0, -1) : path), next];
+}
+
+export function repeatedExpansions(path: CarriedTrail['path']): number {
+  return path.length - new Set(path.map(({ alias }) => alias)).size;
 }
 
 function declaredForm(type: ts.Type): ts.InterfaceType | undefined {

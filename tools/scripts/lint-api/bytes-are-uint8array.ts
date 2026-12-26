@@ -3,6 +3,8 @@ import type { ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
 import { relativeFile } from '../lint-api-symbols.ts';
 import { genericTypes, mappedTemplate } from './bytes-generic-forms.ts';
 import {
+  expandedPath,
+  firstCarriedVisit,
   isObjectType,
   isPublicMember,
   libraryBases,
@@ -10,10 +12,19 @@ import {
   originOf,
   publicRoots,
   referenceArguments,
+  repeatedExpansions,
   resolved,
   writtenType,
 } from './bytes-walk.ts';
-import type { Carried, Direction, LibraryBase, PublicRoot, Spot, Walk } from './bytes-walk.ts';
+import type {
+  Carried,
+  CarriedTrail,
+  Direction,
+  LibraryBase,
+  PublicRoot,
+  Spot,
+  Walk,
+} from './bytes-walk.ts';
 
 export const BYTES_ARE_UINT8ARRAY_RULE = 'bytes-are-uint8array';
 
@@ -72,12 +83,6 @@ interface Slotted {
   readonly type: ts.Type;
   readonly spot: Spot;
 }
-
-type CarriedPath = readonly {
-  readonly type: ts.Type;
-  readonly given: Carried['given'];
-  readonly direction: Direction;
-}[];
 
 function flipped(direction: Direction): Direction {
   return direction === 'out' ? 'in' : 'out';
@@ -221,39 +226,13 @@ function holderOf(walk: Walk, type: ts.Type): Foreign | undefined {
   return binaryName(walk, type) === undefined ? foreignOf(walk, type) : undefined;
 }
 
-function walkCarried(walk: Walk, carried: Carried, spot: Spot, depth = 0): void {
+function walkCarried(walk: Walk, carried: Carried, spot: Spot, trail: CarriedTrail): void {
   const { type, given } = resolved(carried);
+  const path = expandedPath(walk, trail.path, type);
+  if (repeatedExpansions(path) >= MAX_NESTED_INSTANCES) return;
+  if (!firstCarriedVisit(trail.visits, { type, given }, spot.direction)) return;
   if (type.isUnionOrIntersection()) {
-    for (const part of type.types) walkCarried(walk, { type: part, given }, spot, depth);
-    return;
-  }
-  const holder = depth < MAX_NESTED_INSTANCES ? holderOf(walk, type) : undefined;
-  if (holder === undefined) {
-    if (depth >= MAX_NESTED_INSTANCES) {
-      walkRemainingCarried(walk, { type, given }, spot, []);
-    } else {
-      walkType(walk, type, spot);
-    }
-    return;
-  }
-  for (const { type: inner, spot: place } of slotted(holder, spot)) {
-    walkCarried(walk, { type: inner, given }, place, depth + 1);
-  }
-}
-
-function walkRemainingCarried(walk: Walk, carried: Carried, spot: Spot, path: CarriedPath): void {
-  const { type, given } = resolved(carried);
-  if (type.isUnionOrIntersection()) {
-    for (const part of type.types) {
-      walkRemainingCarried(walk, { type: part, given }, spot, path);
-    }
-    return;
-  }
-  if (
-    path.some(
-      (entry) => entry.type === type && entry.given === given && entry.direction === spot.direction,
-    )
-  ) {
+    for (const part of type.types) walkCarried(walk, { type: part, given }, spot, trail);
     return;
   }
   const holder = holderOf(walk, type);
@@ -261,19 +240,19 @@ function walkRemainingCarried(walk: Walk, carried: Carried, spot: Spot, path: Ca
     walkType(walk, type, spot);
     return;
   }
-  const nextPath = [...path, { type, given, direction: spot.direction }];
   for (const { type: inner, spot: place } of slotted(holder, spot)) {
-    walkRemainingCarried(walk, { type: inner, given }, place, nextPath);
+    walkCarried(walk, { type: inner, given }, place, { ...trail, path });
   }
 }
 
 function walkInherited(walk: Walk, { owner, declaration, base }: LibraryBase, spot: Spot): void {
-  walkCarried(walk, base, {
+  const place: Spot = {
     ...spot,
     ...placeOf(walk, declaration),
     name: ownerName(owner) ?? spot.name,
     position: 'base type',
-  });
+  };
+  walkCarried(walk, base, place, { visits: { in: new Map(), out: new Map() }, path: [] });
 }
 
 function walkSignature(walk: Walk, signature: ts.Signature, spot: Spot): void {
@@ -342,6 +321,7 @@ function walkExports(api: PublicApi): { readonly walk: Walk; readonly roots: rea
     opened: [],
     places: new Map(),
     reached: new Set(),
+    recursive: new Map(),
   };
   const listed = publicRoots(api);
   const roots: string[] = [];
