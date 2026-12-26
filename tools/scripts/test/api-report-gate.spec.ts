@@ -56,7 +56,6 @@ const BUILT = ['build', '^build'];
 const API_REPORT_SOURCES: string[] = [
   '{workspaceRoot}/tools/scripts/api-report.ts',
   '{workspaceRoot}/tools/scripts/api-report-error.ts',
-  '{workspaceRoot}/tools/scripts/api-report-extractor-config.ts',
   '{workspaceRoot}/tools/scripts/api-report-settings.ts',
   '{workspaceRoot}/tools/scripts/airlocks/api-report-io.ts',
   '{workspaceRoot}/tools/scripts/changed-lint-public.ts',

@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
+import { isRecord } from '@better-effect/kernel/guards';
+import { REPOSITORY_ROOT } from '../src/index.ts';
 
-const SCRIPTS = path.resolve(import.meta.dirname, '..');
+const SCRIPTS = path.join(REPOSITORY_ROOT, 'tools/scripts');
 const COMMAND = 'api-report.ts';
 const INVENTORY = 'api-report-inventory.ts';
 const MODULE_LINE_LIMIT = 400;
@@ -31,6 +33,16 @@ function reportModulesOf(entry: string): readonly string[] {
   return [...found];
 }
 
+function field(value: unknown, key: string): unknown {
+  return isRecord(value) ? value[key] : undefined;
+}
+
+function cacheInputs(): readonly unknown[] {
+  const nx: unknown = JSON.parse(readFileSync(path.join(REPOSITORY_ROOT, 'nx.json'), 'utf8'));
+  const inputs = field(field(field(nx, 'targetDefaults'), 'api-report'), 'inputs');
+  return Array.isArray(inputs) ? inputs.map((entry: unknown) => entry) : [];
+}
+
 describe('api-report: the modules of the command', () => {
   it('[ARM-01] the command, its modules and the inventory have at most 400 lines each (valid)', () => {
     const files = [...reportModulesOf(COMMAND), INVENTORY];
@@ -40,7 +52,14 @@ describe('api-report: the modules of the command', () => {
   it('[ARM-02] the command loads no inventory module and names no inventory check (invalid)', () => {
     const files = reportModulesOf(COMMAND);
     expect(files).toContain('api-report-settings.ts');
+    expect(files).toContain('airlocks/api-report-io.ts');
     expect(files).not.toContain(INVENTORY);
     expect(files.filter((file) => INVENTORY_NAMES.test(sourceOf(file)))).toStrictEqual([]);
+  });
+
+  it('[ARM-03] [regression] each module of the command is an input of the cached api-report target (valid)', () => {
+    const inputs = cacheInputs();
+    const files = reportModulesOf(COMMAND).map((file) => `{workspaceRoot}/tools/scripts/${file}`);
+    expect(files.filter((file) => !inputs.includes(file))).toStrictEqual([]);
   });
 });
