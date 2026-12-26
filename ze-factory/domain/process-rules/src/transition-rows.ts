@@ -158,6 +158,10 @@ export function rowRules(): readonly RowRule[] {
     }),
     rowOf('code-open-threads', ['code-review'], ['green'], all('not-ready')),
     rowOf('code-changes', ['code-review'], ['green'], all('verdict-changes-requested')),
+    rowOf('code-changes-swap-repair', ['code-review'], ['green'], none, {
+      evidence: ['verdict-changes-requested'],
+      reason: 'handoff',
+    }),
     rowOf('merge-new-head', ['merge'], ['code-review'], all('merge-withdrawn')),
     rowOf('merge-not-ready', ['merge'], ['green'], all('merge-withdrawn')),
     rowOf('merge-retry', ['merge'], ['same'], all('queue-retry')),

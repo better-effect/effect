@@ -8,6 +8,7 @@ const repairs: Readonly<Record<string, string>> = {
   'red-handoff-swap-repair': 'Restore test handoff',
   'approval-swap-repair': 'Restore approval',
   'green-handoff-swap-repair': 'Restore code handoff',
+  'code-changes-swap-repair': 'Restore change request',
 };
 import type { ReactNode } from 'react';
 import { list } from './ui.tsx';
@@ -127,6 +128,8 @@ const reasons: Readonly<Record<string, string>> = {
     'Review comments remain unresolved. The developer must respond before the change can move on.',
   'code-changes':
     'The reviewer found a problem. The developer fixes it and requests another review.',
+  'code-changes-swap-repair':
+    'The reviewer asked for changes but the stage did not change. Restore the return.',
   'merge-new-head':
     'Someone pushed new code after approval. The previous approval no longer covers this version.',
   'merge-not-ready': 'A requirement for merging is no longer met. The developer must fix it.',

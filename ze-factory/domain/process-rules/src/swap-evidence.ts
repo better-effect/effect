@@ -202,6 +202,8 @@ type Rule = (r: RuleInput) => string | undefined;
 const STATES_NO_RED =
   'the plan states that it has no RED files, so the swap goes to green: use the row plan-approve-no-red with a new verdict, or plan-verdict-swap-repair with an earlier one';
 const NO_GREEN = 'no GREEN READY marker is newer than the RED READY marker';
+const NO_CHANGES_ON_HEAD =
+  'the newest stage marker is not a code-review verdict that asks for changes on the head of the PR';
 const NOT_GREEN_ON_HEAD = 'the newest stage marker is not a GREEN READY on the head of the PR';
 
 const RULES: Readonly<Record<string, Rule>> = Object.freeze({
@@ -221,6 +223,12 @@ const RULES: Readonly<Record<string, Rule>> = Object.freeze({
     r.evidence.newest?.key === 'implementation-ready' && r.evidence.newest.sha === r.evidence.prHead
       ? undefined
       : NOT_GREEN_ON_HEAD,
+  'code-changes-swap-repair': ({ evidence: { newest, prHead } }) =>
+    newest?.key === 'verdict-changes-requested' &&
+    newest.stage === 'code-review' &&
+    newest.sha === prHead
+      ? undefined
+      : NO_CHANGES_ON_HEAD,
 });
 
 function keyedProblem(row: RowRule, newestKey: MarkerKey | undefined): string | undefined {

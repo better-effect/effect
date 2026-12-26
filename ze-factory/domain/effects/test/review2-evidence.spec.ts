@@ -266,6 +266,17 @@ describe('swap evidence: unit tests generated from this BDD description: Given t
     expect(why(checked({ bodies: [greenReady(OTHER)], state: 'green' }, e))).toContain('head');
   });
 
+  it('[EVD-26] code-changes-swap-repair needs a change request of code review on the head of the PR (valid, invalid)', () => {
+    const e = swap('code-changes-swap-repair', 'code-review', 'green');
+    const out = (body: string): string =>
+      why(checked({ bodies: [greenReady(), body], state: 'code-review', agent: REVIEWER }, e));
+    const asks = (stage: string, sha: string): string =>
+      verdict(stage, sha).replace('APPROVED', 'CHANGES_REQUESTED');
+    expect(out(asks('code-review', HEAD))).toBe('ok');
+    expect(out(asks('code-review', OTHER))).toContain('on the head of the PR');
+    expect(out(verdict('code-review', HEAD))).toContain('asks for changes');
+  });
+
   it('[EVD-18] listsNoRedFiles reads the red-files block of the plan-ready comment and the test paths of the plan', () => {
     expect(listsNoRedFiles(CLEAN_PLAN, planReady)).toBe(true);
     expect(listsNoRedFiles(CLEAN_PLAN, undefined)).toBe(true);

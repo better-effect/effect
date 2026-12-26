@@ -114,6 +114,7 @@ The runner reads the tracker before it writes the order, and it saves each read 
 - A code review of a head with failed checks. With the config key `codeReview.redChecks` on `runner`, the runner makes the return itself and starts no session (`ze-factory/domain/director/src/red-checks.ts`). The default is `session`: a model writes the return, as before.
   - The runner reads `pr-checks.json` and `failed-logs/`. It writes the marker of the failed check with the names of the checks, the failed step and the last lines of the log, and moves the item to green. The event is `red-checks-returned`.
   - When each failure in the log has a cause outside the PR, for example a network fault of the CI machine, the runner starts the failed jobs again one time and leaves the item in code review. A comment names the run. When the same run fails again, the item goes to green.
+  - With `claimChecks.mainRed` on, the runner first reads the failed checks of the newest commit of `main`. When every failed check of the PR fails there too, the PR is not returned: the run ends `waiting` and the item stays in code review.
   - A log that cannot be read does not stop the return. The text then says so.
   - A head with green checks gets the review as before.
   - The proofs are RCKL-01 to RCKL-06, RDCK-01 to RDCK-08 and WRDC-01 to WRDC-03 in `ze-factory/domain/director/test/`. Why. In 24 hours about 50 of 110 returns of code review were a session that only copied the failed check into a comment.
