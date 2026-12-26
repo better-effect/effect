@@ -7,8 +7,10 @@ import type { Err, Op, Result } from '@better-effect/core';
 import { parseJson, readBytes, runCommand } from '@better-effect/tools-io/script-io';
 import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 import { isUnknownList } from '@better-effect/tools-io/unknown-list';
-import { notImplemented } from '@better-effect/kernel';
 import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
+import { DOCS_FOLDER } from './doc-pages-model.ts';
+import type { Page } from './doc-pages-model.ts';
+import { pagesOfEntry } from './doc-pages.ts';
 
 export const DEFAULT_OUT_DIR = 'artifacts';
 
@@ -123,11 +125,50 @@ export function validatePacked(manifest: unknown, files: readonly string[]): rea
   return problems;
 }
 
-export const packedDocsProblems: (
+function shipsPages(packageDir: string, manifest: unknown): boolean {
+  if (existsSync(path.join(packageDir, DOCS_FOLDER))) {
+    return true;
+  }
+  const files = isRecord(manifest) ? manifest['files'] : undefined;
+  return isUnknownList(files) && files.includes(DOCS_FOLDER);
+}
+
+function missingPages(
+  folder: string,
+  pages: readonly Page[],
+  packed: readonly string[],
+): readonly string[] {
+  const fix = `write it with pnpm nx run tools:doc-pages -- --package ${folder} and list "${DOCS_FOLDER}" in "files"`;
+  return pages.flatMap((page) => {
+    const file = `${DOCS_FOLDER}/${page.fileName}`;
+    return packed.includes(file)
+      ? []
+      : page.specs.map((spec) => `export ${spec.name} has no page ${file} in the tarball; ${fix}`);
+  });
+}
+
+function strayPages(pages: readonly Page[], packed: readonly string[]): readonly string[] {
+  const known = new Set(pages.map((page) => `${DOCS_FOLDER}/${page.fileName}`));
+  return packed
+    .filter((file) => file.startsWith(`${DOCS_FOLDER}/`) && !known.has(file))
+    .map((file) => `${file} is no page of a public export; delete it or export its name again`);
+}
+
+export function packedDocsProblems(
   packageDir: string,
   manifest: unknown,
   packed: readonly string[],
-) => readonly string[] = notImplemented;
+): readonly string[] {
+  if (!shipsPages(packageDir, manifest)) {
+    return [];
+  }
+  const folder = path.basename(packageDir);
+  const pages = pagesOfEntry(folder, packageDir);
+  if (!pages.ok) {
+    return pages.problems.map((problem) => problem.message);
+  }
+  return [...missingPages(folder, pages.value, packed), ...strayPages(pages.value, packed)];
+}
 
 export interface SumEntry {
   readonly file: string;
@@ -240,7 +281,10 @@ async function packOne(pkg: PackageDir, out: string): Promise<Result<PackedOne, 
   const tarball = path.isAbsolute(filename) ? filename : path.join(out, filename);
   const manifest = await packedManifest(tarball);
   if (manifest.kind !== 'ok') return manifest;
-  const problems = validatePacked(manifest.value, files);
+  const problems = [
+    ...validatePacked(manifest.value, files),
+    ...packedDocsProblems(pkg.dir, manifest.value, files),
+  ];
   for (const problem of problems) {
     console.error(`${pkg.name}: ${problem}`);
   }
