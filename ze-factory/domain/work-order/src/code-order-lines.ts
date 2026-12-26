@@ -7,7 +7,9 @@ const CASE_LINE =
 const PULL_BODY_LINE =
   '- When your change adds, removes or renames a case, add the effect `edit-pr-body` with the whole body of `inputs/pr.json` and the new list of cases and counts. Keep line 1 and the `RED-SHA` line, when it has one, as they are.';
 const RUN_PLACE_LINE =
-  '- Where a `run-tests` or `run-target` request runs: with no `at`, no `base` and no `patch` it runs in your worktree as it is now, with your edits that nobody committed. With a `patch`, with a `base`, or with an `at` that is not the head of your worktree, it runs in a scratch worktree. That worktree holds only pushed commits, so your edits and a commit that the director did not push are not in it.';
+  '- A `run-tests` or `run-target` request with no `at`, no `base` and no `patch` runs in your worktree as it is now, with your edits that nobody committed. With a `patch`, a `base`, or an `at` that is not the head of your worktree, it runs in a scratch worktree of pushed commits only.';
+const RENAME_LINE =
+  '- Rename by hand in each file that the plan lists. The type check of the gates proves the result.';
 const STATIC_CHECK_LINE =
   '- Before the first `change` with your edits, end one turn with `needs-input`, no `change` and these `run-target` requests: `typecheck` and `lint` for each project that you edited, and `changed-lint` for the project `tools`, with no `base` and no `patch`. Repair each finding, then send the `change`. A finding that a gate reports costs a commit and a whole gate round.';
 
@@ -22,8 +24,21 @@ export function codeOrderLines(order: WorkOrder): readonly string[] {
     ...(state === 'red' ? [CASE_LINE] : []),
     ...(state === 'red' && pull !== null ? [PULL_BODY_LINE] : []),
     RUN_PLACE_LINE,
+    RENAME_LINE,
     ...(hasSessionCheck(order) ? [] : [STATIC_CHECK_LINE]),
   ];
+}
+
+const REPEAT_LINE =
+  '- Check each open finding of the last round on this head before you repeat it.';
+const REVIEW_STATES: readonly WorkOrder['state'][] = Object.freeze([
+  'plan-review',
+  'red-review',
+  'code-review',
+]);
+
+export function reviewRoundLines(order: WorkOrder): readonly string[] {
+  return REVIEW_STATES.includes(order.state) && (order.round ?? 1) > 1 ? [REPEAT_LINE] : [];
 }
 
 export function reviewFileLines(order: WorkOrder): readonly string[] {

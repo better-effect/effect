@@ -9,7 +9,7 @@ import {
   serialLock,
   valueOp,
 } from '@better-effect/zf-model';
-import type { ExecError } from '@better-effect/zf-model';
+import type { ExecError, FailureClass } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
 import type { PullCheck, QueueState, TrackerComment, WorkState } from '@better-effect/zf-model';
 import { HOOK_FILE } from '@better-effect/zf-worktrees';
@@ -1541,5 +1541,30 @@ describe('work-order inputs beside the prepare: unit tests generated from this B
     stopped.controller.abort();
     valueOf(await run(prepareOrder({ ...stopped.context, meter: early }, stopped.claimed)));
     expect(early.spans().map(([name]) => name)).toStrictEqual(['order:snapshot']);
+  });
+
+  it('[ADWO-125] a merge whose threads cannot be read two times starts no session, and one failed read or another state goes on (valid, invalid, exceptional)', async () => {
+    const outOf = async (seed: Seed, failures: readonly FailureClass[]): Promise<Prepared> => {
+      const b = bed(seed);
+      for (const failure of failures) b.tracker.failNext('reviewThreads', failure);
+      return valueOf(await run(prepareOrder(b.context, b.claimed)));
+    };
+    const merge: Seed = { state: 'merge' };
+    expect((await outOf(merge, ['outage'])).kind).toBe('ordered');
+    const outage = await outOf(merge, ['outage', 'outage']);
+    expect(outage).toMatchObject({ kind: 'failed', cause: 'snapshot-unreadable' });
+    expect(outage.kind === 'failed' ? outage.detail : '').toContain('pr-threads.json: outage');
+    const limited = await outOf(merge, ['rate-limited', 'rate-limited']);
+    expect(limited).toMatchObject({ kind: 'failed', cause: 'rate-limited' });
+    expect((await outOf({ state: 'code-review' }, ['outage', 'outage'])).kind).toBe('ordered');
+  });
+
+  it('[ADWO-126] the order holds the run targets of the config, and an order with no such key has no list (valid, invalid)', async () => {
+    const b = bed({ state: 'plan' });
+    const runTargets = ['test', 'jscpd'];
+    const made = valueOf(await run(prepareOrder({ ...b.context, runTargets }, b.claimed)));
+    expect(made.kind === 'ordered' ? made.order.runTargets : []).toStrictEqual(runTargets);
+    const { out } = await prepare({ state: 'plan' });
+    expect(out.kind === 'ordered' ? 'runTargets' in out.order : true).toBe(false);
   });
 });
