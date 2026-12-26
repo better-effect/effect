@@ -215,7 +215,7 @@ const invalid: InvalidCase[] = [
       'void pending.then(load);',
       'void pending.finally(load);',
     ),
-    [reportAt('rawCatch', 4, 19), rejection(8, 14, 'catch'), rejection(9, 14, 'then')],
+    [reportAt('rawCatchSync', 4, 19), rejection(8, 14, 'catch'), rejection(9, 14, 'then')],
   ),
   reported(
     '[KB-09] a rethrow in an op body keeps the catch finding, and no-raw-throw reports the throw',
@@ -229,7 +229,7 @@ const invalid: InvalidCase[] = [
       '  }',
       '});',
     ),
-    [reportAt('rawCatch', 5, 5)],
+    [reportAt('rawCatchSync', 5, 5)],
   ),
   reported(
     '[KB-09] a swallowing catch clause without a binding in an op body is reported',
@@ -243,7 +243,7 @@ const invalid: InvalidCase[] = [
       '  }',
       '});',
     ),
-    [reportAt('rawCatch', 5, 5)],
+    [reportAt('rawCatchSync', 5, 5)],
   ),
   reported(
     '[KB-11] the rule itself does not exempt the kernel folder',
@@ -371,17 +371,17 @@ describe('kernel-boundary in an ESLint configuration', () => {
         TYPESCRIPT,
       );
 
-      expect(messages.map((message) => message.ruleId)).toEqual([ruleId]);
+      expect(messages.map((message) => message.ruleId)).toStrictEqual([ruleId]);
     });
   }
 
   it('[KB-12] a files override switches the rule off for the kernel folder only', () => {
-    expect(messagesUnderKernelOverride('packages/kernel/src/x.ts')).toEqual([]);
+    expect(messagesUnderKernelOverride('packages/kernel/src/x.ts')).toStrictEqual([]);
     expect(
       messagesUnderKernelOverride('packages/kernel-tools/src/x.ts').map(
         (message) => message.messageId,
       ),
-    ).toEqual(['cancellationController']);
+    ).toStrictEqual(['cancellationController']);
   });
 
   it('[KB-14] ambient declarations in a declaration file are not reported', () => {
@@ -391,13 +391,13 @@ describe('kernel-boundary in an ESLint configuration', () => {
       'export declare class Failure extends Error {}',
     );
 
-    expect(boundaryMessages(declarations, 'src/api.d.ts')).toEqual([]);
+    expect(boundaryMessages(declarations, 'src/api.d.ts')).toStrictEqual([]);
   });
 
   it('[KB-15] [regression] a file that does not parse gets only the parse error', () => {
     const messages = boundaryMessages('export const = ;', 'src/broken.ts');
 
-    expect(messages.map(({ fatal, ruleId }) => ({ fatal, ruleId }))).toEqual([
+    expect(messages.map(({ fatal, ruleId }) => ({ fatal, ruleId }))).toStrictEqual([
       { fatal: true, ruleId: null },
     ]);
   });

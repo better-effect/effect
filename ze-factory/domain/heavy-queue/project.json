@@ -14,7 +14,6 @@
       }
     },
     "lint": {
-      "dependsOn": ["^typecheck", { "projects": ["core"], "target": "build" }],
       "executor": "nx:run-commands",
       "options": {
         "commands": ["oxlint {projectRoot}", "eslint {projectRoot}"],

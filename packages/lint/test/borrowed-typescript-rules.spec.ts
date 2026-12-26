@@ -285,12 +285,12 @@ describe('DL-166 generated presets', () => {
       const entries = tiers[name] ?? [];
       const typescript = entries.filter((entry) => entry.files !== undefined);
       expect(typescript.length, name).toBeGreaterThan(0);
-      expect(typescript[0]?.rules, name).toEqual({
+      expect(typescript[0]?.rules, name).toStrictEqual({
         [NAMESPACE_ID]: name === 'strict-type-checked' ? 'error' : 'warn',
         [FLAT_ID]: VALUE,
       });
     }
-    expect((tiers['adopt'] ?? [])[1]?.rules).toEqual({
+    expect((tiers['adopt'] ?? [])[1]?.rules).toStrictEqual({
       [NAMESPACE_ID]: 'warn',
       [FLAT_ID]: ['warn', OPTIONS],
     });

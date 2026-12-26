@@ -60,7 +60,7 @@ async function load(file: string): Promise<Readonly<Record<string, unknown>>> {
 async function expectExports(name: string): Promise<void> {
   const loaded = await load(modulePath(name));
   const expected = MODULE_EXPORTS[name] ?? [];
-  expect(Object.keys(loaded).toSorted(), name).toEqual([...expected].toSorted());
+  expect(Object.keys(loaded).toSorted(), name).toStrictEqual([...expected].toSorted());
 }
 
 function targetsOf(file: string): readonly string[] {
@@ -100,23 +100,23 @@ describe('lint/migrate-services-entry-modules', () => {
   it('[SE-03] the rule entry and the two modules exist and stay within 400 lines, a last line without a newline counted (exceptional)', () => {
     expect(lineCount(`${'line\n'.repeat(MODULE_LINE_LIMIT)}line`)).toBe(MODULE_LINE_LIMIT + 1);
     expect(existsSync(ENTRY_PATH)).toBe(true);
-    expect(missingFiles(MODULE_NAMES)).toEqual([]);
+    expect(missingFiles(MODULE_NAMES)).toStrictEqual([]);
     const files = [ENTRY_PATH, ...MODULE_NAMES.map(modulePath)];
     const tooLong = files.filter(
       (file) => lineCount(readFileSync(file, 'utf8')) > MODULE_LINE_LIMIT,
     );
-    expect(tooLong).toEqual([]);
+    expect(tooLong).toStrictEqual([]);
   });
 
   it('[SE-04] the two modules and the layer files depend one way, with no cycle and no way back to the rule entry (invalid)', () => {
     expect(hasCycle({ a: ['b'], b: ['a'] })).toBe(true);
     expect(hasCycle({ a: ['b'], b: [] })).toBe(false);
-    expect(missingFiles(GRAPH_NAMES)).toEqual([]);
+    expect(missingFiles(GRAPH_NAMES)).toStrictEqual([]);
     const graph = Object.fromEntries(
       GRAPH_NAMES.map((name) => [name, splitTargets(modulePath(name), GRAPH_PATHS)]),
     );
     for (const [name, expected] of Object.entries(MODULE_DEPENDS_ON)) {
-      expect(graph[name], name).toEqual([...expected].toSorted());
+      expect(graph[name], name).toStrictEqual([...expected].toSorted());
     }
     expect(hasCycle(graph)).toBe(false);
     for (const name of GRAPH_NAMES) {
@@ -125,11 +125,11 @@ describe('lint/migrate-services-entry-modules', () => {
   });
 
   it('[SE-05] the rule entry depends on both new modules (valid)', () => {
-    expect(splitTargets(ENTRY_PATH, MODULE_PATHS)).toEqual([...MODULE_NAMES].toSorted());
+    expect(splitTargets(ENTRY_PATH, MODULE_PATHS)).toStrictEqual([...MODULE_NAMES].toSorted());
   });
 
   it('[SE-06] the rule entry still exports only migrateServicesRule (valid) [regression]', async () => {
     const entry = await load(ENTRY_PATH);
-    expect(Object.keys(entry).toSorted()).toEqual([...ENTRY_EXPORTS].toSorted());
+    expect(Object.keys(entry).toSorted()).toStrictEqual([...ENTRY_EXPORTS].toSorted());
   });
 });

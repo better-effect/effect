@@ -29,7 +29,10 @@ import {
 import { turnWake } from './queue-wake.ts';
 import { followWindow } from './queue-follow.ts';
 import { DEFAULT_SEQUENCE_GAP_MS, sequences } from './queue-sequence.ts';
-import { LOAD_RENEW_MS, shortWidthOf } from './queue-width.ts';
+import { LOAD_RENEW_MS, shortWidthBy } from './queue-width.ts';
+import type { ShortWidth } from './queue-width.ts';
+import { widthNote } from './queue-width-note.ts';
+import type { WidthView } from './queue-width-note.ts';
 import { NO_START, heldDetail, holdOf } from './queue-guard.ts';
 import type { GuardRule } from './queue-guard.ts';
 import type { HeavyGroup, HeavyJob, HeavyRequest, HeavyResult } from './queue-state.ts';
@@ -69,6 +72,8 @@ export interface HeavyQueueOptions {
   readonly shortByCores?: {
     readonly loadPerCore: number;
     readonly minFreeMemoryPercent: number;
+    readonly ownJobLanes?: number;
+    readonly widthEverySeconds?: number;
   };
 }
 export type Queued<A> =
@@ -150,8 +155,16 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   };
 
   const shortStarts = new Map<number, number>();
+  const note = widthNote(options.shortByCores?.widthEverySeconds);
   const busyIn = (group: HeavyGroup): number =>
     runningIn(state, group) + claimsIn(state, group).length;
+
+  const noted = (width: ShortWidth, view: WidthView, now: number): number => {
+    const waiting = state.waiting.filter(({ group }) => group === 'short').length;
+    const detail = note.told(width, view, { now, waiting });
+    if (detail !== undefined) log.event({ event: 'heavy-width', detail });
+    return width.lanes;
+  };
 
   const shortByCores = (): number => {
     const floor = groups.widths.short;
@@ -160,17 +173,15 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     if (byCores === undefined || cores === undefined || load === undefined) return floor;
     const now = clock.now();
     const read = settleSync(() => ({ load: load(), freeMemory: freeMemory?.() ?? 1 }));
-    if (read.kind !== 'ok') return floor;
+    const busy = {
+      running: busyIn('short'),
+      others: busyIn('long') + busyIn('prepare'),
+    };
+    if (read.kind !== 'ok') return noted({ lanes: floor, by: 'unread' }, busy, now);
     const started = [...shortStarts.values()].filter((at) => now - at < LOAD_RENEW_MS).length;
-    return shortWidthOf(
-      { cores, floor, ...byCores },
-      {
-        running: busyIn('short'),
-        young: started + claimsIn(state, 'short').length,
-        others: busyIn('long') + busyIn('prepare'),
-        ...read.value,
-      },
-    );
+    const young = started + claimsIn(state, 'short').length;
+    const view = { ...busy, young, ...read.value };
+    return noted(shortWidthBy({ cores, floor, ...byCores }, view), view, now);
   };
 
   const widthOf = (group: HeavyGroup): number =>

@@ -249,7 +249,11 @@ const FIXED_FORMS: readonly string[] = [
   'toHaveBeenCalled()',
 ];
 
-async function resultOf(source: readonly string[], fix: boolean): Promise<ESLint.LintResult> {
+async function resultOf(
+  source: readonly string[],
+  fix: boolean,
+  file = TEST_FILE,
+): Promise<ESLint.LintResult> {
   const eslint = new ESLint({
     cwd: repoRoot,
     fix,
@@ -257,19 +261,26 @@ async function resultOf(source: readonly string[], fix: boolean): Promise<ESLint
     overrideConfig: { languageOptions: { parserOptions: { projectService: false } } },
   });
   const [result] = await eslint.lintText(`${source.join('\n')}\n`, {
-    filePath: path.join(repoRoot, TEST_FILE),
+    filePath: path.join(repoRoot, file),
   });
   ok(result !== undefined);
   return result;
 }
 
-async function findingsIn(source: readonly string[]): Promise<readonly Finding[]> {
-  const { messages } = await resultOf(source, false);
+async function findingsIn(
+  source: readonly string[],
+  file = TEST_FILE,
+): Promise<readonly Finding[]> {
+  const { messages } = await resultOf(source, false, file);
   return messages.map(({ ruleId, line }): Finding => [ruleId ?? 'fatal', line]);
 }
 
-async function linesWith(source: readonly string[], rule: string): Promise<readonly number[]> {
-  const findings = await findingsIn(source);
+async function linesWith(
+  source: readonly string[],
+  rule: string,
+  file = TEST_FILE,
+): Promise<readonly number[]> {
+  const findings = await findingsIn(source, file);
   return findings.filter(([reported]) => reported === rule).map(([, line]) => line);
 }
 
@@ -302,6 +313,16 @@ describe('lint hosts', () => {
       );
     }
   }
+
+  it(
+    '[LH-2524-1] a toEqual call in a spec of the lint package is reported by eslint (invalid)',
+    async () => {
+      expect(await linesWith(STRICT_CASE, STRICT_EQUAL, LINT_TEST_FILE)).toEqual([
+        STRICT_CASE.indexOf(SETTLED_TO_EQUAL) + 1,
+      ]);
+    },
+    LINT_TIMEOUT_MS,
+  );
 
   it(
     '[LH-2464-1] an expect inside a skipIf or runIf case or an alias of one is not standalone (valid)',

@@ -9794,8 +9794,9 @@ export type RetryOptions<A, E> = Spacing<E, A> & {
    * Number of extra tries after the first run, so at most `times + 1` runs (DL-33: decided,
    * like Effect; was ⚑ D-52 / Q-B-coreconc01-08).
    * Default 3 (⚑ Q-API-schedule-01: the number is proposed, not decided). A non-negative safe
-   * integer; anything else (including `Infinity`) throws `RangeError` when `retry(…)` is
-   * called: every retry is bounded (CC-06).
+   * integer or `Infinity`; anything else throws `RangeError` when `retry(…)` is called.
+   * `Infinity` is for migrated code (DL-463): `no-unbounded-retry` reports it outside
+   * `@deprecated` code (CC-06).
    */
   readonly times?: number;
   /** Failures that may be retried. A predicate that throws or rejects is a defect. */
@@ -10056,7 +10057,7 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it. A B-id
 
 ### Counting runs
 
-- **S-schedule-01** `retry(op, { times })` runs `op` at most `times + 1` times: `times` counts extra tries after the first run (decided, DL-33, like Effect; was ⚑ D-52 / Q-B-coreconc01-08). It stops early at the first run that is not retryable (success, non-retryable failure, defect, abort). `times` defaults to 3 (the number is ⚑ Q-API-schedule-01, not decided); it must be a non-negative safe integer, otherwise `retry(…)` throws `RangeError` when called (misuse is a defect, DL-27; like ⚑ D-48 / Q-B-coreconc03-01). `Infinity` is refused: CC-06 says every retry is bounded. When both `times` and a stopping policy (for example `maxElapsed`) are present, whichever is exhausted first stops the loop. B-ids: B-Effect-coreconc01-39, B-Effect-coreconc01-41, B-Schedule-coreconc03-04, B-Schedule-coreconc03-06.
+- **S-schedule-01** `retry(op, { times })` runs `op` at most `times + 1` times: `times` counts extra tries after the first run (decided, DL-33, like Effect; was ⚑ D-52 / Q-B-coreconc01-08). It stops early at the first run that is not retryable (success, non-retryable failure, defect, abort). `times` defaults to 3 (the number is ⚑ Q-API-schedule-01, not decided); it must be a non-negative safe integer or `Infinity`, otherwise `retry(…)` throws `RangeError` when called (misuse is a defect, DL-27; like ⚑ D-48 / Q-B-coreconc03-01). `Infinity` is accepted since DL-463: the migration of an Effect retry with no count writes it, and `no-unbounded-retry` reports it outside `@deprecated` code (CC-06). When both `times` and a stopping policy (for example `maxElapsed`) are present, whichever is exhausted first stops the loop. B-ids: B-Effect-coreconc01-39, B-Effect-coreconc01-41, B-Schedule-coreconc03-04, B-Schedule-coreconc03-06.
 - **S-schedule-02** `repeat(op, { times })` runs `op` at most `times + 1` times (one run plus `times` repeats); `times: 1` means two runs with no delay unless one is given. `times` defaults to `Infinity` for `repeat` only (⚑ D-52 / Q-U-P02-41): the loop then ends by `until`, the policy, a failure or the signal. B-ids: B-Effect-coreconc01-34, B-Schedule-coreconc03-05, B-Resource-coreother04-05.
 
 ### Policies
@@ -10165,7 +10166,7 @@ These statements were written for another answer than the one used here. The beh
 
 | Defect | When |
 |---|---|
-| `RangeError` | At construction: `times` not a non-negative safe integer (or `Infinity` for `retry`); empty `fallback` steps; `exponential` with `base ≤ 0`, `factor < 1` or a non-number; `maxElapsed` with a negative or `NaN` limit. At run time: a policy returned a negative, `NaN` or infinite delay |
+| `RangeError` | At construction: `times` not a non-negative safe integer (`retry` also accepts `Infinity`); empty `fallback` steps; `exponential` with `base ≤ 0`, `factor < 1` or a non-number; `maxElapsed` with a negative or `NaN` limit. At run time: a policy returned a negative, `NaN` or infinite delay |
 | `TypeError` | At construction: `delay` and `policy` both given (only reachable from untyped code) |
 | The thrown value itself | A policy, `retryIf`, `retryOnError` or `until` threw or rejected; the op threw (passed through, never retried) |
 
