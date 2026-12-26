@@ -24,9 +24,7 @@ export function onlyArgument(call: NodeRecord): NodeRecord | undefined {
 }
 
 function plainValue(property: NodeRecord | undefined): NodeRecord | undefined {
-  if (property === undefined || property['kind'] !== 'init' || property['method'] === true) {
-    return undefined;
-  }
+  if (property?.['kind'] !== 'init' || property['method'] === true) return undefined;
   const value = property['value'];
   return isRecord(value) ? value : undefined;
 }
