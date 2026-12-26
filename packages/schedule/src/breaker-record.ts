@@ -70,7 +70,6 @@ export function recordOf(value: unknown): BreakerRecord {
   return { state, period, failures, openedAt, successes, trials: running };
 }
 
-// Past the largest safe integer, adding one can give the same number again.
 function after(period: number): number {
   return period === Number.MAX_SAFE_INTEGER ? 0 : period + 1;
 }
