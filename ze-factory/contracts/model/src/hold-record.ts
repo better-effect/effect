@@ -73,16 +73,20 @@ const FNV_OFFSET = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
 
 function printable(text: string): string {
-  return Array.from(text)
-    .filter((char) => {
-      const code = char.codePointAt(0) ?? 0;
-      return code >= 32 && code !== 127;
-    })
-    .join('');
+  return withoutTokens(
+    Array.from(text)
+      .filter((char) => {
+        const code = char.codePointAt(0) ?? 0;
+        return code >= 32 && code !== 127;
+      })
+      .join(''),
+    '[token]',
+  );
 }
 
 export function boundedEvidence(text: string): string {
-  return withoutTokens(printable(text), '[token]').slice(0, EVIDENCE_MAX);
+  const tokens = /gh[a-z]_[A-Za-z0-9_.-]{20,}|github_pat_[A-Za-z0-9_]{20,}/gu;
+  return printable(text).replaceAll(tokens, '[token]').slice(0, EVIDENCE_MAX);
 }
 
 function fnv1a(text: string): number {
