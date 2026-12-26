@@ -196,12 +196,12 @@ const reportsOf = (rule: YagniRule, code: string): readonly unknown[] =>
 describe('op builders through a core namespace', () => {
   for (const [id, rule, messageId, source] of ROWS) {
     it(`[ONB-${id}] ${messageId} is reported once through op and through core.op`, () => {
-      expect(reportsOf(rule, namedForm(source))).toEqual([messageId]);
-      expect(reportsOf(rule, memberForm(CORE_IMPORT, source))).toEqual([messageId]);
+      expect(reportsOf(rule, namedForm(source))).toStrictEqual([messageId]);
+      expect(reportsOf(rule, memberForm(CORE_IMPORT, source))).toStrictEqual([messageId]);
     });
 
     it(`[ONB-1${id}] [regression] ${messageId} is not reported for a foreign core`, () => {
-      expect(reportsOf(rule, memberForm(FOREIGN_IMPORT, source))).toEqual([]);
+      expect(reportsOf(rule, memberForm(FOREIGN_IMPORT, source))).toStrictEqual([]);
     });
   }
 
@@ -219,7 +219,20 @@ describe('op builders through a core namespace', () => {
       { type: 'MemberExpression', computed: false, object, property },
     ];
     expect(isBuild(property)).toBe(true);
-    expect(malformed.map(isBuild)).toEqual([false, false, false, false, false]);
+    expect(malformed.map(isBuild)).toStrictEqual([false, false, false, false, false]);
+  });
+
+  it('[ONB-36] [regression] a computed core member is no builder for name-your-ops', () => {
+    const code = lines(CORE_IMPORT, "export const main = core['op']()(async () => 1);");
+    expect(reportsOf(nameYourOpsRule, code)).toStrictEqual([]);
+  });
+
+  it('[ONB-37] [regression] a type-only core namespace is no builder for name-your-ops', () => {
+    const code = lines(
+      "import type * as core from '@better-effect/core';",
+      'export const main = core.op()(async () => 1);',
+    );
+    expect(reportsOf(nameYourOpsRule, code)).toStrictEqual([]);
   });
 });
 

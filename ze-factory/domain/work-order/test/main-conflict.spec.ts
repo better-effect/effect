@@ -49,7 +49,7 @@ async function textOf(
   return { text: made[0]?.text ?? '', files };
 }
 
-describe('conflict with main in the order: unit tests generated from this BDD description: Given a branch whose merge with main has a conflict and a session that may run no git command, When the order is made, Then the order names the files, an input says how the conflict is cleared with file tools and holds the text of main for each file, a file that main deleted is to be named in remove, one that cannot be read is named as such, and a gate on a moved remote branch names one exit that needs no person', () => {
+describe('conflict with main in the order: unit tests generated from this BDD description: Given a gate that a frozen test can stop, When green reads its exits, Then the dispute without a push is one of them (MCF-11); Given a branch whose merge with main has a conflict and a session that may run no git command, When the order is made, Then the order names the files, an input says how the conflict is cleared with file tools and holds the text of main for each file, a file that main deleted is to be named in remove, one that cannot be read is named as such, and a gate on a moved remote branch names one exit that needs no person', () => {
   it('[MCF-01] each file gets a copy of the text of main in the run folder, and the input names it (valid)', async () => {
     const git = fakeGit({ files: { 'origin/main:tools/project.json': '{"main":true}\n' } });
     const { text, files } = await textOf(git, ['tools/project.json']);
@@ -93,10 +93,10 @@ describe('conflict with main in the order: unit tests generated from this BDD de
     expect(text).toContain('- 2 more files, with no copy here.');
   });
 
-  it('[MCF-05] the order of red says that no gate checks the merge, the order of green says that the push is refused, and neither tells the session to merge (valid)', () => {
+  it('[MCF-05] the orders of red and of green say that the push is refused, and neither tells the session to merge (valid)', () => {
     const red = renderOrder(orderOf('red', ['a.ts', 'b.ts']));
     expect(red).toContain('5 commits behind origin/main, and a merge conflicts in: a.ts, b.ts.');
-    expect(red).toContain('No gate of red checks this merge');
+    expect(red).toContain('The gate main-merge refuses the push while the conflict is there');
     expect(red).not.toContain('this is no sign of a conflict');
     const green = renderOrder(orderOf('green', ['a.ts']));
     expect(green).toContain('The gate main-merge refuses the push while the conflict is there');
@@ -178,10 +178,20 @@ describe('conflict with main in the order: unit tests generated from this BDD de
     expect(inRun).toContain('merges main into your worktree in this same run');
     expect(inRun).toContain('Do not end the run for the merge.');
     expect(inRun).toContain(MAIN_CLEARED_CAUSE);
-    expect(inRun).toContain('end with the outcome `blocked`');
+    expect(inRun).toContain('take two steps');
+    expect(inRun).not.toContain('end with the outcome `blocked`');
     for (const off of [await inputOf(false), await inputOf()]) {
       expect(off).toContain('The next run of this item merges main before it starts.');
       expect(off).not.toContain('in this same run');
+      expect(off).toContain('end with the outcome `blocked`');
     }
+  });
+
+  it('[MCF-11] the exits of main-merge and frozen-paths offer green the dispute without a push, and no other gate or stage gets it (valid, invalid)', () => {
+    for (const gate of ['main-merge', 'frozen-paths']) {
+      expect(gateExitsText(gate, true, true)).toContain('without the effect `push`');
+      expect(gateExitsText(gate, true)).not.toContain('green-dispute');
+    }
+    expect(gateExitsText('clean-room', true, true)).not.toContain('green-dispute');
   });
 });

@@ -4,13 +4,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "prepare": "husky",
+    "prepare": "HUSKY=1 husky",
     "gen:lint-config": "nx run tools-lint-config:run",
     "gen:kit-reexports": "node --conditions=@better-effect/source tools/scripts/kit-reexports.ts --write",
     "preflight": "nx run tools-preflight:run",
     "check-result": "node --conditions=@better-effect/source ze-factory/apps/cli/src/check-result-main.ts",
     "setup-otel": "node --conditions=@better-effect/source ze-factory/apps/cli/src/setup-otel-main.ts",
     "red-scope": "node --conditions=@better-effect/source tools/scripts/check-red-scope.ts",
+    "test-ids": "node --conditions=@better-effect/source tools/scripts/check-test-ids.ts --changed --base origin/main",
     "contribute": "node --conditions=@better-effect/source ze-factory/apps/cli/src/main.ts --config ze-factory/config/ze-factory.json",
     "factory-board": "nx run zf-factory-board:serve",
     "chat-bridge": "node --conditions=@better-effect/source ze-factory/apps/tap-bridge/src/main.ts",
@@ -24,7 +25,7 @@
     "pack:offline": "nx run tools:pack",
     "changeset": "changeset",
     "release:version": "nx run tools-release-version:run",
-    "release:check": "nx run tools:tested-reuse"
+    "release:check": "nx run-many -t tested-reuse,release-record --output-style=static"
   },
   "devDependencies": {
     "@better-effect/core": "workspace:*",
