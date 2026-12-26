@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { tried, valueOp } from '@better-effect/zf-model';
-import type { AgentStatus, JSONValue, StateError } from '@better-effect/zf-model';
+import type { AgentStatus, EventName, JSONValue, StateError } from '@better-effect/zf-model';
 import {
   failed,
   lineOf,
@@ -43,7 +43,7 @@ const IDLE: readonly AgentStatus[] = Object.freeze(['idle', 'done']);
 function say(
   deps: LaunchDeps,
   target: Target,
-  event: string,
+  event: EventName,
   detail: Readonly<Record<string, JSONValue>>,
 ): void {
   const record = recordOf(deps, target.slot);

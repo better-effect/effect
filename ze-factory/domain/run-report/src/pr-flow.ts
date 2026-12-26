@@ -5,7 +5,11 @@ import type { Span } from './spans.ts';
 import { sumOf } from './stats.ts';
 
 const HOUR_MS = 3_600_000;
-const FLOW_EVENTS: readonly string[] = Object.freeze(['pr-opened', 'pr-lines', 'new-work-started']);
+const FLOW_EVENTS: readonly ReportEvent['event'][] = Object.freeze([
+  'pr-opened',
+  'pr-lines',
+  'new-work-started',
+]);
 
 function isMissed(event: ReportEvent): boolean {
   return (detailNumber(event, 'missed') ?? 0) > 0 && event.detail['unblocks'] !== true;
@@ -21,7 +25,7 @@ function isFresh(event: ReportEvent): boolean {
 }
 
 function hourOf(events: readonly ReportEvent[], span: Span): FlowHour {
-  const named = (name: string): readonly ReportEvent[] =>
+  const named = (name: ReportEvent['event']): readonly ReportEvent[] =>
     events.filter((event) => event.event === name && event.at >= span.from && event.at < span.to);
   const boards = named('pr-lines');
   const last = boards.at(-1);

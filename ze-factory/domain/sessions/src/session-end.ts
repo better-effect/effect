@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { CORE_LABELS, slotParked, tried } from '@better-effect/zf-model';
-import type { StateError } from '@better-effect/zf-model';
+import type { EventName, StateError } from '@better-effect/zf-model';
 import { isNotFound } from '@better-effect/zf-session-host-contract';
 import { holdsOf, patchSlot } from '@better-effect/zf-state';
 import { showsDialog } from './dialogs.ts';
@@ -41,7 +41,12 @@ function expired(deps: SessionDeps, input: EndInput): boolean {
   return input.deadline !== undefined && deps.clock.now() >= input.deadline;
 }
 
-function say(deps: SessionDeps, slot: string, event: string, detail: Record<string, string>): void {
+function say(
+  deps: SessionDeps,
+  slot: string,
+  event: EventName,
+  detail: Record<string, string>,
+): void {
   deps.log.event({ slot, event, detail });
 }
 

@@ -2,7 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { ChildEnd } from '@better-effect/zf-host-node';
 import { DEFAULT_BASE_REF, EXIT, tried } from '@better-effect/zf-model';
-import type { JSONValue } from '@better-effect/zf-model';
+import type { EventName, JSONValue } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { parseFlags } from './flags.ts';
 
@@ -27,7 +27,7 @@ export interface BeforeStart {
   readonly last: ChildEnd | undefined;
 }
 
-export type HealEvent = (name: string, detail: Readonly<Record<string, JSONValue>>) => void;
+export type HealEvent = (name: EventName, detail: Readonly<Record<string, JSONValue>>) => void;
 
 export interface HealInput {
   readonly open: () => Op<HealTarget | undefined>;

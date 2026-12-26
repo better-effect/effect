@@ -3,13 +3,16 @@ import type { ReportEvent } from './events.ts';
 import type { DrainRow, StopRow } from './activity-types.ts';
 import type { Span } from './spans.ts';
 
-export const STARTS: readonly string[] = Object.freeze(['supervisor-start', 'supervisor-restart']);
-const STOP_MARKS: readonly string[] = Object.freeze([
+export const STARTS: readonly ReportEvent['event'][] = Object.freeze([
+  'supervisor-start',
+  'supervisor-restart',
+]);
+const STOP_MARKS: readonly ReportEvent['event'][] = Object.freeze([
   'stop-ended',
   'summary-skipped',
   'supervisor-end',
 ]);
-const ALIVE: readonly string[] = Object.freeze([
+const ALIVE: readonly ReportEvent['event'][] = Object.freeze([
   'tails-recovered',
   'start-timing',
   'start-beat',

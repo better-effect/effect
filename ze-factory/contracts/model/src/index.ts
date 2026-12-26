@@ -1,6 +1,8 @@
 export { attempt } from './attempt.ts';
 export { decodeEvent, eventDetails, EVENT_VERSION, eventProblems } from './event-log.ts';
 export type { LoggedEvent } from './event-log.ts';
+export { earlyNameOf, isEventName } from './event-names.ts';
+export type { EventName } from './event-names.ts';
 export {
   LOCAL_GATE_NAMES,
   LOCAL_GATE_STAGES,

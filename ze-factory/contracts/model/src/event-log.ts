@@ -1,4 +1,5 @@
 import { isRecord, isString } from '@better-effect/kernel/guards';
+import type { EventName } from './event-names.ts';
 import { checkSchema } from './json-schema.ts';
 import type { JSONValue } from './model.ts';
 import { choice, listOf, orNull, text, whole } from './schema-kit.ts';
@@ -35,7 +36,7 @@ function timesOf(more: Shape = {}): JSONValue {
   return open(shape, ['from', 'spans']);
 }
 
-export function eventDetails(): Readonly<Record<string, JSONValue>> {
+export function eventDetails(): Readonly<Partial<Record<EventName, JSONValue>>> {
   const job = { job: text(), label: text() };
   const group = choice(['long', 'short', 'prepare']);
   const owner = listOf(open({ issue: whole(), hours: whole(), holds: whole() }));
@@ -234,7 +235,7 @@ export function eventProblems(value: unknown): readonly string[] {
   const time = timed ? [] : ['#/at: is not a time'];
   const version = value['v'];
   const { event } = value;
-  const schemas = eventDetails();
+  const schemas: Readonly<Record<string, JSONValue | undefined>> = eventDetails();
   const schema = Object.hasOwn(schemas, event) ? schemas[event] : undefined;
   if (version === undefined || schema === undefined) return [...problems, ...time];
   const detail = checkSchema(schema, value['detail']);

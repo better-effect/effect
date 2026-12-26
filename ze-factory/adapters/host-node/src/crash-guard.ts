@@ -1,6 +1,7 @@
 import { settleSync } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { boundedEvidence } from '@better-effect/zf-model';
+import type { EventName } from '@better-effect/zf-model';
 
 export type CrashEvent = 'unhandledRejection' | 'uncaughtExceptionMonitor';
 
@@ -9,7 +10,7 @@ export interface CrashTarget {
   readonly off: (name: CrashEvent, handler: (value: unknown) => void) => unknown;
 }
 
-export type CrashLog = (event: string, detail: Readonly<Record<string, string>>) => void;
+export type CrashLog = (event: EventName, detail: Readonly<Record<string, string>>) => void;
 
 export const CRASH_EVENT = 'crash-guard';
 

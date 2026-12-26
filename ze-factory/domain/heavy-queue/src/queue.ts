@@ -2,7 +2,7 @@ import { map, recover } from '@better-effect/core';
 import { op, run, scope, settleSync } from '@better-effect/kernel';
 import type { Clock, Op, Result } from '@better-effect/kernel';
 import { valueOp } from '@better-effect/zf-model';
-import type { CpuTargetConfig, CpuTimes, JSONValue } from '@better-effect/zf-model';
+import type { CpuTargetConfig, CpuTimes, EventName, JSONValue } from '@better-effect/zf-model';
 import type { HeavyKind, HeavyLanes, LaneHolder, LaneTaken, Log } from '@better-effect/zf-ports';
 import {
   aheadOf,
@@ -227,7 +227,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     return read.kind === 'ok' && read.value < loadLimit;
   };
 
-  const emit = (job: HeavyJob, event: string, detail: Record<string, JSONValue>): void => {
+  const emit = (job: HeavyJob, event: EventName, detail: Record<string, JSONValue>): void => {
     log.event({ slot: job.slot, event, detail });
   };
 

@@ -64,7 +64,7 @@ function callsOf(events: readonly ReportEvent[]): readonly CallKindRow[] {
 }
 
 export function loopHealthOf(events: readonly ReportEvent[]): LoopHealth | undefined {
-  const named = (name: string): readonly ReportEvent[] =>
+  const named = (name: ReportEvent['event']): readonly ReportEvent[] =>
     events.filter((event) => event.event === name);
   const gauges = named('gauges');
   const blocks = named('loop-blocked');

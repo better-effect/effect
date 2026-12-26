@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { earlyNameOf } from '@better-effect/zf-model';
 import type { CommitFacts, Log, LogEvent } from '@better-effect/zf-ports';
 import { CACHED_GATES, MAIN_TIP_GATES, sameKey } from './gate-pass.ts';
 import type { GatePass, PassKey } from './gate-pass.ts';
@@ -12,7 +13,6 @@ import type { EarlyPasses, GateDeps, GateInput } from './gate-types.ts';
 import { runGates } from './gates.ts';
 
 const EARLY_FOLDER = 'early';
-const EARLY_WORD = 'early-';
 const EARLY_POLL_MS = 200;
 const NEVER_EARLY: readonly string[] = Object.freeze(['preflight']);
 
@@ -65,12 +65,12 @@ function earlyLog(log: Log): Log {
   return {
     ...log,
     event: (event: LogEvent) => {
-      log.event({ ...event, event: `${EARLY_WORD}${event.event}` });
+      log.event({ ...event, event: earlyNameOf(event.event) });
     },
   };
 }
 
-function noted(input: EarlyInput, event: string, detail: LogEvent['detail'] = {}): void {
+function noted(input: EarlyInput, event: LogEvent['event'], detail: LogEvent['detail'] = {}): void {
   const { slot, runID, issue } = input.input;
   const { tree } = input.snapshot;
   input.deps.log.event({ slot, runId: runID, event, detail: { issue, tree, ...detail } });

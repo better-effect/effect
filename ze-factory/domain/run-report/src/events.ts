@@ -1,6 +1,7 @@
 import { isNumber, isString } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import { decodeEvent } from '@better-effect/zf-model';
+import { decodeEvent, isEventName } from '@better-effect/zf-model';
+import type { EventName } from '@better-effect/zf-model';
 
 export interface ReportEvent {
   readonly at: number;
@@ -8,7 +9,8 @@ export interface ReportEvent {
   readonly runID: string | undefined;
   readonly issue?: number;
   readonly state?: string;
-  readonly event: string;
+  readonly event: EventName | 'unlisted';
+  readonly unlistedName?: string;
   readonly detail: Readonly<Record<string, unknown>>;
 }
 export interface ParsedEvents {
@@ -26,7 +28,7 @@ function eventOf(value: unknown): ReportEvent | undefined {
     runID: runId,
     ...(issue === undefined ? {} : { issue }),
     ...(state === undefined ? {} : { state }),
-    event,
+    ...(isEventName(event) ? { event } : { event: 'unlisted' as const, unlistedName: event }),
     detail,
   };
 }

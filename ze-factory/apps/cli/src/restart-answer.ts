@@ -1,7 +1,13 @@
 import { err, ok, op } from '@better-effect/kernel';
 import type { Op, OpResult } from '@better-effect/kernel';
 import { isoOf } from '@better-effect/zf-model';
-import type { Answer, AnswerLine, CheckFailed, StateError } from '@better-effect/zf-model';
+import type {
+  Answer,
+  AnswerLine,
+  CheckFailed,
+  EventName,
+  StateError,
+} from '@better-effect/zf-model';
 import type { AnswerFile, Prompter } from '@better-effect/zf-ports';
 import { offeredModel } from '@better-effect/zf-eligibility';
 import { answerFailure } from './ask-kit.ts';
@@ -71,7 +77,7 @@ export interface RestartDeps {
 
 export function eventTextOf(
   at: number,
-  event: string,
+  event: EventName,
   detail: Readonly<Record<string, string | number>>,
 ): string {
   return JSON.stringify({ at: isoOf(at), event, detail });

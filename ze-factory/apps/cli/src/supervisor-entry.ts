@@ -14,7 +14,7 @@ import {
   RESTART_VARIABLE,
   withoutDenied,
 } from '@better-effect/zf-model';
-import type { JSONValue } from '@better-effect/zf-model';
+import type { EventName, JSONValue } from '@better-effect/zf-model';
 import { ContributeExit } from './main-wiring.ts';
 import { childArgs, supervise } from './supervisor.ts';
 import type { SupervisorPlace, SupervisorPorts } from './supervisor.ts';
@@ -32,7 +32,7 @@ export interface SupervisorEntryInput extends Pick<
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly target: SignalTarget;
   readonly clock: Clock;
-  readonly event: (name: string, detail: Readonly<Record<string, JSONValue>>) => void;
+  readonly event: (name: EventName, detail: Readonly<Record<string, JSONValue>>) => void;
   readonly say: (line: string) => void;
   readonly renew?: (place: SupervisorPlace, next: NextSupervisor) => Op<number | undefined>;
   readonly badCommit?: () => string | undefined;
