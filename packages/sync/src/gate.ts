@@ -37,8 +37,11 @@ export function gate(options?: GateOptions): Gate {
     if (!closed) return;
     const { promise, resolve, reject } = Promise.withResolvers<undefined>();
     const onAbort = (): void => {
+      // A dispatched `abort` event on a live signal is not an abort, so the listener stays.
+      if (signal?.aborted !== true) return;
+      signal.removeEventListener('abort', onAbort);
       waiters.delete(release);
-      reject(signal?.reason);
+      reject(signal.reason);
     };
     const release = (): void => {
       signal?.removeEventListener('abort', onAbort);
@@ -46,7 +49,7 @@ export function gate(options?: GateOptions): Gate {
       else resolve(undefined);
     };
     waiters.add(release);
-    signal?.addEventListener('abort', onAbort, { once: true });
+    signal?.addEventListener('abort', onAbort);
     await promise;
   }
 
