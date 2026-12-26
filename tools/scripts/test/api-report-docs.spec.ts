@@ -1,5 +1,11 @@
 import { describe, expect, it } from '@rstest/core';
-import { DOC_HINT, declarationKindAt, docVerdict, sourceFileOf } from '../api-report-docs.ts';
+import {
+  DOC_HINT,
+  declarationKindAt,
+  docVerdict,
+  sourceFileOf,
+  undocumentedExports,
+} from '../api-report-docs.ts';
 import type { DocFinding } from '../api-report-docs.ts';
 import { command, reported } from './support/api-report-fixtures.ts';
 
@@ -171,13 +177,16 @@ describe('api-report checks docs on public exports (DL-217)', () => {
     const verdict = docVerdict(found, {
       project: 'kernel',
       changed: ['packages/kernel/src/a.ts'],
+      publicExports: {},
       sourceOf: mapped,
     });
 
     expect(verdict.failures).toEqual([found[0]?.text]);
     expect(verdict.warnings).toEqual([found[1]?.text]);
     expect(verdict.notes).toEqual([]);
-    expect(docVerdict([], { project: 'kernel', changed: [], sourceOf: mapped })).toEqual({
+    expect(
+      docVerdict([], { project: 'kernel', changed: [], publicExports: {}, sourceOf: mapped }),
+    ).toEqual({
       failures: [],
       warnings: [],
       notes: [],
@@ -193,12 +202,21 @@ describe('api-report checks docs on public exports (DL-217)', () => {
       'packages/kernel/docs/a.md',
     ];
 
-    expect(docVerdict(found, { project: 'kernel', changed, sourceOf: mapped })).toEqual({
+    expect(
+      docVerdict(found, { project: 'kernel', changed, publicExports: {}, sourceOf: mapped }),
+    ).toEqual({
       failures: [],
       warnings: [found[0]?.text],
       notes: [],
     });
-    expect(docVerdict(found, { project: 'kernel', changed, sourceOf: () => undefined })).toEqual({
+    expect(
+      docVerdict(found, {
+        project: 'kernel',
+        changed,
+        publicExports: {},
+        sourceOf: () => undefined,
+      }),
+    ).toEqual({
       failures: [],
       warnings: [found[0]?.text],
       notes: [
@@ -212,6 +230,7 @@ describe('api-report checks docs on public exports (DL-217)', () => {
     const verdict = docVerdict(found, {
       project: 'kernel',
       changed: ['packages/kernel/src/other.ts'],
+      publicExports: {},
       sourceOf: () => undefined,
     });
 
@@ -222,7 +241,14 @@ describe('api-report checks docs on public exports (DL-217)', () => {
   it('[DC-11] [regression] unknown changed paths fail every finding (invalid)', () => {
     const found = [finding('packages/kernel/dist/a.d.ts')];
 
-    expect(docVerdict(found, { project: 'kernel', changed: undefined, sourceOf: mapped })).toEqual({
+    expect(
+      docVerdict(found, {
+        project: 'kernel',
+        changed: undefined,
+        publicExports: {},
+        sourceOf: mapped,
+      }),
+    ).toEqual({
       failures: [found[0]?.text],
       warnings: [],
       notes: [],
@@ -250,6 +276,7 @@ describe('api-report checks docs on public exports (DL-217)', () => {
     const verdict = docVerdict(found, {
       project: 'cli',
       changed: ['packages/cli/src/ports.ts'],
+      publicExports: {},
       sourceOf: cliSource,
     });
 
@@ -258,8 +285,54 @@ describe('api-report checks docs on public exports (DL-217)', () => {
 
   it('[DC-14] [regression] unknown changed paths fail a finding of a package with no public entry (exceptional)', () => {
     const found = [finding('packages/cli/dist/ports.d.ts')];
-    const verdict = docVerdict(found, { project: 'cli', changed: undefined, sourceOf: cliSource });
+    const verdict = docVerdict(found, {
+      project: 'cli',
+      changed: undefined,
+      publicExports: {},
+      sourceOf: cliSource,
+    });
 
     expect(verdict).toEqual({ failures: [found[0]?.text], warnings: [], notes: [] });
+  });
+
+  const named = (name: string): DocFinding => ({
+    file: 'packages/kernel/dist/a.d.ts',
+    name,
+    text: `a.d.ts: ${name}`,
+  });
+
+  it('[DC-15] a public export that no-comments accepts fails, and a name that it refuses is a note in place of a failure', () => {
+    const verdict = docVerdict([named('listed'), named('deep')], {
+      project: 'kernel',
+      changed: ['packages/kernel/src/a.ts'],
+      publicExports: { 'packages/kernel/src/a.ts': ['listed'] },
+      sourceOf: mapped,
+    });
+
+    expect(verdict).toEqual({
+      failures: ['a.d.ts: listed'],
+      warnings: [],
+      notes: [
+        'packages/kernel/src/a.ts: deep needs no doc block, because no-comments refuses one: publicExportsOf does not list it',
+      ],
+    });
+  });
+
+  it('[DC-16] a finding holds the declared name of each kind of export, and no name for a position without one', () => {
+    const file = '/r/packages/demo/dist/index.d.ts';
+    const text = [
+      'export declare function inc(): number;',
+      'export declare const LIMIT: number;',
+      'export declare class Store {}',
+      'export interface Pool {}',
+      'export type Size = number;',
+      '',
+    ].join('\n');
+    const at = (line: number) => ({ file, line, column: 1, text: 'gap' });
+    const texts = new Map([[file, text]]);
+    expect(
+      undocumentedExports([1, 2, 3, 4, 5, 9].map(at), texts, '/r').map(({ name }) => name),
+    ).toStrictEqual(['inc', 'LIMIT', 'Store', 'Pool', 'Size', undefined]);
+    expect(undocumentedExports([at(1)], new Map(), '/r')[0]?.name).toBeUndefined();
   });
 });

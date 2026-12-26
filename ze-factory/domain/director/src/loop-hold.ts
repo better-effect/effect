@@ -29,6 +29,7 @@ function takeResume(context: LoopContext, memory: LoopMemory): Op<void> {
     const now = deps.clock.now();
     const pausedMs = Math.max(0, ...Object.values(data.pausedUntil).map((until) => until - now));
     if (pausedMs > 0) tracker.pauseUntil?.(data.pausedUntil);
+    const kept = context.heavy?.restore?.(data.queue) ?? 0;
     memory.housekeepingAt = now - HOUSEKEEPING_EVERY_MS + RESUME_HOUSEKEEPING_MS;
     await task.use(requeueKilled(context, data.at));
     if (data.stop === 'drain') await task.use(drainTaken(context));
@@ -39,6 +40,7 @@ function takeResume(context: LoopContext, memory: LoopMemory): Op<void> {
         downMs: now - data.at,
         pausedMs,
         queued: data.queue.length,
+        kept,
         claimFirst: memory.claimFirst.on,
       },
     });

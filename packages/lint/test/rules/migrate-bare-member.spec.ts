@@ -111,7 +111,7 @@ const LIMIT_MS = 60_000;
 it(
   '[BMU-01] a bare member that its owner leaves alone gets one fallbackMember with no fix',
   () => {
-    expect(unexpected(silentRows, BARE_FORMS, asMember, onlyFallback)).toEqual({});
+    expect(unexpected(silentRows, BARE_FORMS, asMember, onlyFallback)).toStrictEqual({});
   },
   LIMIT_MS,
 );
@@ -120,7 +120,7 @@ it(
   '[BMU-02] [regression] a bare member that its owner rewrites keeps its one owner report',
   () => {
     expect(ownerRows).toHaveLength(READ_WITHOUT_CALL.size);
-    expect(unexpected(ownerRows, BARE_FORMS, asMember, onlyOwner)).toEqual({});
+    expect(unexpected(ownerRows, BARE_FORMS, asMember, onlyOwner)).toStrictEqual({});
   },
   LIMIT_MS,
 );
@@ -143,14 +143,14 @@ it('[BMU-04] Data.Error as a constant and Data.TaggedError as a superclass get o
   const superclass =
     "import { Data } from 'effect'; export class Probed extends Data.TaggedError {}";
   for (const ids of [constant, superclass].map(idsOf)) {
-    expect(ids.filter((id) => id === FALLBACK)).toEqual([FALLBACK]);
+    expect(ids.filter((id) => id === FALLBACK)).toStrictEqual([FALLBACK]);
   }
 });
 
 it(
   '[BMU-05] [regression] a called or piped member gets no fallbackMember',
   () => {
-    expect(unexpected(rows, CALL_FORMS, besidePipe, noFallback)).toEqual({});
+    expect(unexpected(rows, CALL_FORMS, besidePipe, noFallback)).toStrictEqual({});
   },
   LIMIT_MS,
 );
@@ -160,18 +160,18 @@ it('[BMU-08] a member passed to an Effect call is reported at that member', () =
   const places = messagesOf(code)
     .filter((message) => idOf(message) === FALLBACK)
     .map((message) => code.slice(message.column - 1, (message.endColumn ?? 1) - 1));
-  expect(places).toEqual(['Effect.succeed']);
+  expect(places).toStrictEqual(['Effect.succeed']);
 });
 
 it('[BMU-09] a value export of a named import gets one fallbackMember', () => {
   const ids = idsOf("import { ignore } from 'effect/Effect'; export { ignore };");
-  expect(ids.filter((id) => id === FALLBACK)).toEqual([FALLBACK]);
+  expect(ids.filter((id) => id === FALLBACK)).toStrictEqual([FALLBACK]);
 });
 
 it(
   '[BMU-10] yield* of a member that its owner leaves alone gets one fallbackMember',
   () => {
-    expect(unexpected(silentRows, [yielded], asMember, onlyFallback)).toEqual({});
+    expect(unexpected(silentRows, [yielded], asMember, onlyFallback)).toStrictEqual({});
   },
   LIMIT_MS,
 );
@@ -179,7 +179,7 @@ it(
 it(
   '[BMU-11] [regression] yield* of a member that its owner rewrites keeps the owner report',
   () => {
-    expect(unexpected(ownerRows, [yielded], asMember, onlyOwner)).toEqual({});
+    expect(unexpected(ownerRows, [yielded], asMember, onlyOwner)).toStrictEqual({});
   },
   LIMIT_MS,
 );
@@ -187,7 +187,7 @@ it(
 it(
   '[BMU-12] every bare member as a named import gets one fallbackMember with no fix',
   () => {
-    expect(unexpected(rows, BARE_FORMS, asNamed, onlyFallback)).toEqual({});
+    expect(unexpected(rows, BARE_FORMS, asNamed, onlyFallback)).toStrictEqual({});
   },
   LIMIT_MS,
 );

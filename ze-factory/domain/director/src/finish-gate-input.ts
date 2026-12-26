@@ -40,6 +40,10 @@ export function gateInputOf(
     runDir: held.run.runDir,
     round: held.run.gateRounds + 1,
     expectedRedFailures: result.expectedRedFailures === true,
+    ...(d.faults?.testsAfterMain === true && result.outcome !== 'needs-input'
+      ? { testsAfterMain: true }
+      : {}),
+    ...(result.expectedRedFailures === undefined ? { redFlagUnset: true } : {}),
     ...(d.localGates?.[state] === undefined ? {} : { localGates: d.localGates[state] }),
     repository: d.repository,
     pull,
