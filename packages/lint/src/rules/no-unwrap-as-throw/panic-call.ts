@@ -1,5 +1,5 @@
 import type { Context, Node, Scope } from '@oxlint/plugins';
-import { asNode, isRecord, nameOrValueOf } from '../../kit/ast.ts';
+import { isRecord, nameOrValueOf, span } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { BORDER_EXPORT_SOURCES } from '../../kit/export-calls.ts';
 import { importDeclarations, resolvesToImport, scopeOf, variableNamed } from '../../kit/imports.ts';
@@ -64,6 +64,13 @@ function namedAccess(context: Context, program: Node, call: NodeRecord): PanicAc
   return { text: PANIC, importAfter: last };
 }
 
+function memberAccess(context: Context, callee: NodeRecord): PanicAccess | undefined {
+  const property = callee['property'];
+  if (!isRecord(property)) return undefined;
+  const kept = context.sourceCode.text.slice(span(callee)[0], span(property)[0]);
+  return { text: `${kept}${PANIC}` };
+}
+
 export function panicAccess(
   context: Context,
   program: Node,
@@ -73,7 +80,5 @@ export function panicAccess(
   if (!isRecord(callee) || callee['type'] !== 'MemberExpression') {
     return namedAccess(context, program, call);
   }
-  const object = callee['object'];
-  if (!isRecord(object)) return undefined;
-  return { text: `${context.sourceCode.getText(asNode(object))}.${PANIC}` };
+  return memberAccess(context, callee);
 }
