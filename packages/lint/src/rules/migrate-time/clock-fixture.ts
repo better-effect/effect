@@ -1,5 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { asRecord, isRecord, pushChildNodes } from '../../kit/ast.ts';
+import { asRecord, identifierName, isRecord, pushChildNodes } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isEmitted } from '../../kit/emitted-names.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
@@ -16,16 +16,10 @@ type Bindings = ReadonlyMap<string, EffectBinding>;
 
 const MAX_HOPS = 3;
 
-function nameOf(node: unknown): string | undefined {
-  return isRecord(node) && node['type'] === 'Identifier' && typeof node['name'] === 'string'
-    ? node['name']
-    : undefined;
-}
-
 function isClockCall(node: unknown, context: ClockContext): boolean {
   if (!isRecord(node) || node['type'] !== 'CallExpression') return false;
   return (
-    isEmitted(nameOf(node['callee']), FAKE_CLOCK_NAME) ||
+    isEmitted(identifierName(node['callee']), FAKE_CLOCK_NAME) ||
     isClockLayerCall(node, context) ||
     isClockEffectLayerCall(node, context) ||
     isTestClockLayerCall(node, context.bindings)
@@ -49,10 +43,10 @@ function definitionOf(program: NodeRecord, name: string): unknown {
   while (stack.length > 0) {
     const current = stack.pop();
     if (current === undefined) break;
-    if (current['type'] === 'VariableDeclarator' && nameOf(current['id']) === name) {
+    if (current['type'] === 'VariableDeclarator' && identifierName(current['id']) === name) {
       return current['init'];
     }
-    if (current['type'] === 'FunctionDeclaration' && nameOf(current['id']) === name) {
+    if (current['type'] === 'FunctionDeclaration' && identifierName(current['id']) === name) {
       return { type: 'FunctionExpression', body: current['body'] };
     }
     pushChildNodes(stack, current);
@@ -69,12 +63,12 @@ function fixtureAt(
   if (hops > MAX_HOPS || !isRecord(node)) return false;
   if (isClockCall(node, context)) return true;
   if (node['type'] === 'Identifier') {
-    const name = nameOf(node);
+    const name = identifierName(node);
     const init = name === undefined ? undefined : definitionOf(program, name);
     return init !== undefined && fixtureAt(init, context, program, hops + 1);
   }
   if (node['type'] !== 'CallExpression') return false;
-  const helper = nameOf(node['callee']);
+  const helper = identifierName(node['callee']);
   const definition = helper === undefined ? undefined : definitionOf(program, helper);
   return fixtureAt(returnedExpression(definition), context, program, hops + 1);
 }

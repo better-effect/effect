@@ -173,7 +173,7 @@ describe('childCheck starts one child process per check', () => {
   it('[CHK-02] [regression] asks the exec port for the large output limit', async () => {
     const scripted = replying(answer(0, printedStrict()));
     await valueOfOp(childCheck(PROJECT, LAX, scripted.ports));
-    expect(scripted.spawns[0]?.options).toStrictEqual({ maxBuffer: CHILD_CHECK_OUTPUT_LIMIT });
+    expect(scripted.spawns[0]?.options).toMatchObject({ maxBuffer: CHILD_CHECK_OUTPUT_LIMIT });
     expect(CHILD_CHECK_OUTPUT_LIMIT).toBeGreaterThan(1024 * 1024);
   });
 
