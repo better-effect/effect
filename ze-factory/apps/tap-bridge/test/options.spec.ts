@@ -41,4 +41,10 @@ describe('options of the bridge: unit tests generated from this BDD description:
       'the config file has no valid chatBridge.statusSeconds, chatBridge.pollSecond (an unknown key)',
     );
   });
+
+  it('[CKNK-11] an unknown key alone in the section is refused and named by its path (invalid)', () => {
+    expect(problemOf({ pollSecond: 3 })).toBe(
+      'the config file has no valid chatBridge.pollSecond (an unknown key)',
+    );
+  });
 });
