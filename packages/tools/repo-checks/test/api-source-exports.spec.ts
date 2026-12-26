@@ -72,4 +72,26 @@ describe('the API specs list the shipped exports of the decision', () => {
   it('[ASE-07] a line on the dropped SQL isTransient names the one of core @DL-169', () => {
     expect(staleLines(TRANSIENT_DROPPED, 'DL-169')).toStrictEqual([]);
   });
+
+  it('[ASE-958-1] schedule declares DEFAULT_RETRY_AFTER with a doc line @DL-356', () => {
+    const text = documented('schedule.d.ts', 'DEFAULT_RETRY_AFTER');
+    expect(text.startsWith('/**')).toBe(true);
+    expect(text).toContain(
+      'export declare const DEFAULT_RETRY_AFTER: (failure: unknown) => number | undefined;',
+    );
+    expect(SPEC_TEXT).toContain(text);
+  });
+
+  it('[ASE-958-2] the retryAfter option names its default reader and its decided name @DL-168', () => {
+    const { text } = parsed('docs/specs/api-sources/schedule.d.ts');
+    expect(text).toContain('Default: `DEFAULT_RETRY_AFTER`');
+    expect(text).toContain('DL-168 decided the field name `retryAfter`');
+  });
+
+  it('[ASE-958-3] the schedule surface counts DEFAULT_RETRY_AFTER and has no export limit @DL-356', () => {
+    expect(SPEC_TEXT).toContain('### 2.1 Exports (13 runtime, 19 type-only)');
+    expect(SPEC_TEXT).toContain('| `DEFAULT_RETRY_AFTER` | const |');
+    expect(SPEC_TEXT).toContain('| Runtime exports | no limit (DL-356) | 13 |');
+    expect(SPEC_TEXT).toContain('`schedule.d.ts`: **13** (no export limit');
+  });
 });
