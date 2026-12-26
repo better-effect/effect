@@ -12,11 +12,13 @@ import {
   call,
   gated,
   good,
+  ignoresAbort,
   pastOpen,
   together,
   trip,
   untilAborted,
 } from './support/breaker.ts';
+import type { Target } from './support/breaker.ts';
 import { blow, failWith, flush, scripted, succeed, throwNow } from './support/ops.ts';
 
 describe('schedule/breaker', () => {
@@ -132,14 +134,18 @@ describe('schedule/breaker', () => {
 
   it('[BRK-12] a signal that is already aborted ends the call before the op', async () => {
     const clock = fakeClock();
-    const guard = breaker({ failureThreshold: 1 });
-    const unused = good();
+    const guard = breaker({ failureThreshold: 2 });
+    const unused = ignoresAbort();
     const reason = new Error('gone');
     const signal = AbortSignal.abort(reason);
+    await trip(guard(bad().op), clock, 1);
     expect(reasonOf(await run(guard(unused.op), {}, { clock, signal }))).toBe(reason);
     expect(unused.runs()).toBe(0);
     await trip(guard(bad().op), clock, 1);
-    expect(await call(guard(good().op), clock)).toBe(OPEN);
+    expect(await call(guard(unused.op), clock)).toBe(OPEN);
+    expect(reasonOf(await run(guard(unused.op), {}, { clock, signal }))).toBe(reason);
+    expect(unused.runs()).toBe(0);
+    expect(clock.now()).toBe(0);
   });
 
   it('[BRK-15] a slow trial that lost its slot still closes the breaker', async () => {
@@ -210,6 +216,25 @@ describe('schedule/breaker', () => {
     expect(await call(guard(good().op), clock)).toBe('ok');
     await trip(guard(bad().op), clock, 1);
     expect(await call(guard(good().op), clock)).toBe(OPEN);
+    const boom = { name: 'Boom' };
+    const endings: readonly (readonly [Target, Result<never, unknown>])[] = [
+      [scripted(() => failWith(boom)).op, { kind: 'failure', error: boom }],
+      [scripted(() => blow(boom)).op, { kind: 'defect', defect: boom }],
+    ];
+    for (const [failing, ending] of endings) {
+      const parallel = await pastOpen(clock, { halfOpenTrials: 3 });
+      const older = gated();
+      const pending = call(parallel(older.op), clock);
+      await flush();
+      const result = await run(parallel(failing), {}, { clock });
+      expect(result).toStrictEqual(ending);
+      expect(result.kind === 'defect' ? result.defect : failureOf(result)).toBe(boom);
+      expect(await call(parallel(good().op), clock)).toBe(OPEN);
+      await clock.advance(100);
+      older.end('ok');
+      expect(await pending).toBe('ok');
+      expect(await call(parallel(good().op), clock)).toBe(OPEN - 100);
+    }
   });
 
   it('[BRK-22] retryAfter is the time left, rounded up to whole milliseconds', async () => {

@@ -1,4 +1,4 @@
-import { op, run } from '@better-effect/core';
+import { ok, op, run } from '@better-effect/core';
 import type { KeyValueStore, Op, OpContext, Result } from '@better-effect/core';
 import type { FakeClock } from '@better-effect/test';
 import { expect } from '@rstest/core';
@@ -33,6 +33,15 @@ export function good(wait?: number): Scripted<number, never> {
 
 export function bad(wait?: number): Scripted<never, string> {
   return scripted(() => failWith('x', wait));
+}
+
+export function ignoresAbort(): Scripted<number, never> {
+  let entered = 0;
+  const target: Op<number> = async () => {
+    entered += 1;
+    return Promise.resolve(ok(1));
+  };
+  return { op: target, runs: () => entered };
 }
 
 export function shown(result: Result<unknown, unknown>): string | number {
@@ -98,7 +107,7 @@ export function gated(): Gated {
   return { op: target, end: gate.resolve };
 }
 
-export type Mode = 'up' | 'down' | 'read-only' | 'silent';
+export type Mode = 'up' | 'down' | 'read-only' | 'silent' | 'silent-write';
 
 export type StoreCall =
   | { readonly method: 'get' | 'delete'; readonly key: string }
@@ -128,6 +137,7 @@ export function switchable(map = new Map<string, BreakerRecord>()): Switchable {
     set: async (key, value) => {
       calls.push({ method: 'set', key, value });
       if (mode === 'read-only') return throwNow(new Error('store is read-only'));
+      if (mode === 'silent-write') return deferred<never>().promise;
       return answer(() => map.set(key, value));
     },
     delete: async (key) => {

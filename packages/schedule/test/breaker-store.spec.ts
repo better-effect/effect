@@ -2,7 +2,7 @@ import { run } from '@better-effect/core';
 import type { KeyValueStore } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
-import { deferred } from '../../kernel/test/support/deferred.ts';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { failureOf, reasonOf } from '../../kernel/test/support/ops.ts';
 import { observe } from '../../kernel/test/support/probes.ts';
 import { CircuitOpen, breaker } from '../src/index.ts';
@@ -18,6 +18,7 @@ import {
   gated,
   good,
   holding,
+  ignoresAbort,
   pastOpen,
   storedFields,
   switchable,
@@ -63,52 +64,88 @@ describe('schedule/breaker over a store', () => {
     });
   });
 
+  it('[BRK-53] a call that the memory admitted changes nothing after the store is back', async () => {
+    const clock = fakeClock();
+    const shared = switchable();
+    shared.turn('down');
+    const guard = breaker({ failureThreshold: 1, store: shared.store, key: KEY });
+    const admitted = gated();
+    const pending = call(guard(admitted.op), clock);
+    await flush();
+    shared.turn('up');
+    expect(await call(guard(good().op), clock)).toBe('ok');
+    const recovered = { state: 'closed', period: 0, failures: 0 };
+    expect(storedFields(shared.map, 'state', 'period', 'failures')).toStrictEqual(recovered);
+    admitted.end('failure');
+    expect(await pending).toBe('failure');
+    expect(storedFields(shared.map, 'state', 'period', 'failures')).toStrictEqual(recovered);
+    expect(await call(guard(good().op), clock)).toBe('ok');
+  });
+
   it('[BRK-09] a store that never answers counts as down after one second', async () => {
     const clock = fakeClock();
     const shared = switchable();
     shared.turn('silent');
-    const waiting = good();
-    const pending = call(breaker({ store: shared.store, key: KEY })(waiting.op), clock);
+    const failing = bad();
+    const guard = breaker({ failureThreshold: 1, store: shared.store, key: KEY });
+    const target = guard(failing.op);
+    const pending = call(target, clock);
     const seen = observe(pending);
     await flush();
     await clock.advance(STORE_LIMIT - 1);
     expect(seen()).toStrictEqual({ state: 'pending' });
-    expect(waiting.runs()).toBe(0);
+    expect(failing.runs()).toBe(0);
     await clock.advance(1);
-    expect(await pending).toBe('ok');
+    expect(await pending).toBe('failure');
     expect(clock.now()).toBe(STORE_LIMIT);
     expect(clock.pending).toStrictEqual([]);
+    shared.turn('down');
+    expect(await call(target, clock)).toBe(OPEN);
+    expect(failing.runs()).toBe(1);
   });
 
   it('[BRK-51] a write that is never answered counts as down after one second', async () => {
     const clock = fakeClock();
     const shared = holding({ state: 'open', period: 1 });
     await clock.advance(OPEN);
-    const store: KeyValueStore<BreakerRecord> = {
-      ...shared.store,
-      set: async () => deferred<undefined>().promise,
-    };
-    const trial = good();
-    const pending = call(breaker({ store, key: KEY })(trial.op), clock);
+    shared.turn('silent-write');
+    const trial = bad();
+    const target = breaker({ store: shared.store, key: KEY })(trial.op);
+    const pending = call(target, clock);
     await flush();
     await clock.advance(STORE_LIMIT - 1);
     expect(trial.runs()).toBe(0);
     await clock.advance(1);
-    expect(await pending).toBe('ok');
+    expect(await pending).toBe('failure');
     expect(trial.runs()).toBe(1);
     expect(clock.now()).toBe(OPEN + STORE_LIMIT);
+    shared.turn('down');
+    expect(await call(target, clock)).toBe(OPEN);
+    expect(trial.runs()).toBe(1);
   });
 
   it('[BRK-10] an abort ends the wait on the store and the op does not run', async () => {
-    const clock = fakeClock();
-    const shared = switchable();
-    shared.turn('silent');
-    const unused = good();
-    const reason = new Error('gone');
-    const target = breaker({ store: shared.store, key: KEY })(unused.op);
-    expect(reasonOf(await abortMidway(target, clock, reason))).toBe(reason);
-    expect(clock.now()).toBe(0);
-    expect(unused.runs()).toBe(0);
+    for (const [mode, reached] of [
+      ['silent', ['get']],
+      ['silent-write', ['get', 'set']],
+    ] as const) {
+      const clock = fakeClock();
+      const shared = holding({ state: 'open', period: 1 });
+      await clock.advance(OPEN);
+      shared.turn(mode);
+      const unused = ignoresAbort();
+      const reason = new Error('gone');
+      const controller = abortController();
+      const target = breaker({ store: shared.store, key: KEY })(unused.op);
+      const pending = run(target, {}, { clock, signal: controller.signal });
+      await flush();
+      expect(shared.calls.map(({ method }) => method)).toStrictEqual(reached);
+      controller.abort(reason);
+      expect(reasonOf(await pending)).toBe(reason);
+      await flush();
+      expect(clock.now()).toBe(OPEN);
+      expect(unused.runs()).toBe(0);
+    }
   });
 
   it('[BRK-13] a stored trial of a stopped server frees its slot at its end time', async () => {
@@ -177,10 +214,15 @@ describe('schedule/breaker over a store', () => {
     const unreadable = Object.defineProperty({ ...FRESH }, 'state', {
       get: () => throwNow(new Error('no')),
     });
+    const clock = fakeClock();
     const shared = switchable();
+    const guard = breaker({ failureThreshold: 1, store: shared.store, key: KEY });
+    await trip(guard(bad().op), clock, 1);
     seedRaw(shared.map, unreadable);
-    const guard = breaker({ store: shared.store, key: KEY });
-    expect(await call(guard(good().op), fakeClock())).toBe('ok');
+    await clock.advance(40);
+    expect(await call(guard(good().op), clock)).toBe(OPEN - 40);
+    await clock.advance(OPEN - 40);
+    expect(await call(guard(good().op), clock)).toBe('ok');
     expect(shared.map.get(KEY)).toBe(unreadable);
   });
 
@@ -380,13 +422,18 @@ describe('schedule/breaker over a store', () => {
   });
 
   it('[BRK-52] a store whose methods throw counts as down', async () => {
-    const clock = fakeClock();
     const refuse = (): never => throwNow(new Error('store is broken'));
-    const store: KeyValueStore<BreakerRecord> = { get: refuse, set: refuse, delete: refuse };
-    const failing = bad();
-    const target = breaker({ store, key: KEY })(failing.op);
-    await trip(target, clock);
-    expect(await call(target, clock)).toBe(OPEN);
-    expect(failing.runs()).toBe(5);
+    const stores: readonly KeyValueStore<BreakerRecord>[] = [
+      { get: refuse, set: refuse, delete: refuse },
+      { ...switchable().store, set: refuse },
+    ];
+    for (const store of stores) {
+      const clock = fakeClock();
+      const failing = bad();
+      const target = breaker({ store, key: KEY })(failing.op);
+      await trip(target, clock);
+      expect(await call(target, clock)).toBe(OPEN);
+      expect(failing.runs()).toBe(5);
+    }
   });
 });
