@@ -29,8 +29,6 @@ const INFERRABLE_TYPE_OPTIONS = Object.freeze({ ignoreParameters: true });
 const MEMBER_ACCESS_OPTIONS = Object.freeze({ accessibility: 'no-public' });
 const CATCH_NAME_OPTIONS = Object.freeze({ name: 'error' });
 const FILENAME_OPTIONS = Object.freeze({ case: 'kebabCase' });
-const THEN_IN_TESTS_REASON =
-  'tests watch a promise settle without blocking, build thenables on purpose and drive fake clocks; #2757 replaces this exemption';
 const IN_PLACE_OPTIONS = Object.freeze({ allowExpressionStatement: false });
 const SORT_COMPARE_OPTIONS = Object.freeze({ ignoreStringArrays: true });
 const SHADOW_OPTIONS = Object.freeze({
@@ -178,11 +176,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     plain('promise/no-return-wrap', ESLINT),
     { id: 'unicorn/catch-error-name', host: ESLINT, internal: [on(TS, [CATCH_NAME_OPTIONS])] },
     { id: 'unicorn/filename-case', host: ESLINT, internal: [on(TS, [FILENAME_OPTIONS])] },
-    {
-      id: 'promise/prefer-await-to-then',
-      host: ESLINT,
-      internal: [on(TS), testOff(THEN_IN_TESTS_REASON)],
-    },
+    { id: 'promise/prefer-await-to-then', host: ESLINT, internal: [on(TS)] },
     {
       id: 'promise/param-names',
       host: ESLINT,
