@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
-import { report } from '../support/cases.ts';
+import { report, reportAt } from '../support/cases.ts';
 import { fixOf, whatOf } from '../support/catalogue-constants.ts';
 import { fateOf } from '../../src/mapping.ts';
 import { migrateImportsRule } from '../../src/rules/migrate-imports.ts';
@@ -14,10 +14,11 @@ const OTLP_TRACER =
 const NODE_SDK =
   'standard → `new NodeSDK({ resource, spanProcessors, metricReaders, logRecordProcessors }).start()` from `@opentelemetry/sdk-node`, shut down with `await sdk.shutdown()` (C24)';
 
-const otelTracer = report('fallbackTelemetry', {
+const otelTracerData = {
   api: 'opentelemetry.OtelTracer',
   replacement: OTEL_TRACER,
-});
+};
+const otelTracer = report('fallbackTelemetry', otelTracerData);
 const nodeSDKLayer = report('fallbackTelemetry', {
   api: 'opentelemetry/NodeSdk.layer',
   replacement: NODE_SDK,
@@ -81,33 +82,36 @@ const SETUP_MODULES: Replacements = [
 
 const barrelCases = (source: string, module: string, rows: Replacements): InvalidCase[] =>
   rows.map(([member, replacement]) => {
-    const expected = report('fallbackTelemetry', { api: `${module}.${member}`, replacement });
+    const data = { api: `${module}.${member}`, replacement };
     return {
-      name: `[OTI-16] each use of ${member} from ${source} is reported with its replacement`,
+      name: `[OTI-16] [regression] each use of ${member} from ${source} is reported at its position with its replacement`,
       code: lines(
         `import { ${member} } from '${source}';`,
         `export const first = ${member}.layer;`,
         `export const second = ${member}.make;`,
       ),
-      errors: [expected, expected],
+      errors: [
+        reportAt('fallbackTelemetry', 2, 22, data),
+        reportAt('fallbackTelemetry', 3, 23, data),
+      ],
       output: null,
     };
   });
 
 const subpathCases = (source: string, module: string, rows: Replacements): InvalidCase[] =>
   rows.map(([member, replacement]) => {
-    const expected = report('fallbackTelemetry', {
-      api: `${module}/${member}.layer`,
-      replacement,
-    });
+    const data = { api: `${module}/${member}.layer`, replacement };
     return {
-      name: `[OTI-17] each use of the subpath ${source}/${member} is reported with its replacement`,
+      name: `[OTI-17] [regression] each use of the subpath ${source}/${member} is reported at its position with its replacement`,
       code: lines(
         `import * as telemetry from '${source}/${member}';`,
         'export const first = telemetry.layer;',
         'export const second = telemetry.layer;',
       ),
-      errors: [expected, expected],
+      errors: [
+        reportAt('fallbackTelemetry', 2, 22, data),
+        reportAt('fallbackTelemetry', 3, 23, data),
+      ],
       output: null,
     };
   });
@@ -193,13 +197,16 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[OTI-10] each use of a telemetry member is reported',
+    name: '[OTI-10] [regression] each use of a telemetry member is reported at its position',
     code: lines(
       "import { OtelTracer } from '@effect/opentelemetry';",
       'export const layer = OtelTracer.layer;',
       'export const make = OtelTracer.make;',
     ),
-    errors: [otelTracer, otelTracer],
+    errors: [
+      reportAt('fallbackTelemetry', 2, 22, otelTracerData),
+      reportAt('fallbackTelemetry', 3, 21, otelTracerData),
+    ],
     output: null,
   },
   {
