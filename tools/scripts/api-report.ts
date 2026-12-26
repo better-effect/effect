@@ -12,20 +12,12 @@ import path from 'node:path';
 import { argv } from 'node:process';
 import { causeOf, err, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
-import ts from 'typescript';
 import { ExtractorConfig, ExtractorLogLevel } from '@microsoft/api-extractor';
 import type { ExtractorMessage } from '@microsoft/api-extractor';
-import { invokeExtractor, readDeclarations } from './airlocks/api-report-io.ts';
-import {
-  UNDOCUMENTED_MESSAGE_ID,
-  docVerdict,
-  sourceFileOf,
-  undocumentedExports,
-} from './api-report-docs.ts';
-import type { SourceLayout, UndocumentedMessage } from './api-report-docs.ts';
+import { invokeExtractor } from './airlocks/api-report-io.ts';
+import { UNDOCUMENTED_MESSAGE_ID, docFailures } from './api-report-docs.ts';
+import type { UndocumentedMessage } from './api-report-docs.ts';
 import { ApiReportUsageError } from './api-report-error.ts';
-import { DEFAULT_BASE, changedPaths } from '@better-effect/tools-changed-files/changed-files';
-import { publicExportsOf } from './changed-lint-public.ts';
 import {
   API_REPORT_FOLDER,
   API_REPORT_TEMP_FOLDER,
@@ -38,7 +30,7 @@ import {
   gitDiff,
   posix,
   projectRootOf,
-  readJsonFile,
+  readJSONFile,
   reportPathOf,
 } from './api-report-settings.ts';
 import { errorMessage } from '@better-effect/kernel/guards';
@@ -128,7 +120,7 @@ async function subjectOf(
   if (!existsSync(manifestFile)) {
     return usageError(`unknown project ${project}: ${manifestPath} does not exist`);
   }
-  const manifest = await readJsonFile(manifestFile, manifestPath);
+  const manifest = await readJSONFile(manifestFile, manifestPath);
   if (manifest.kind !== 'ok') return manifest;
   const packageName = field(manifest.value, 'name');
   const types =
@@ -248,52 +240,6 @@ function undocumentedOf(message: ExtractorMessage): UndocumentedMessage | undefi
   const { sourceFilePath: file, sourceFileLine: line, sourceFileColumn: column } = message;
   if (file === undefined || line === undefined || column === undefined) return undefined;
   return { file, line, column, text: message.text };
-}
-
-const BUILD_CONFIG = 'rslib.config.ts';
-const DIST_ROOT = /root:\s*'(?:\.\/)?([^']+)'/u;
-const DEFAULT_DIST = 'dist';
-const DEFAULT_SOURCE = 'src';
-
-function layoutOf(subject: Subject): SourceLayout {
-  const projectRoot = projectRootOf(subject.root, subject.project);
-  const folder = `packages/${subject.project}`;
-  const config = path.join(projectRoot, 'tsconfig.lib.json');
-  const parsed = ts.readConfigFile(config, (file) => ts.sys.readFile(file));
-  const options =
-    parsed.config === undefined
-      ? undefined
-      : ts.parseJsonConfigFileContent(parsed.config, ts.sys, projectRoot).options;
-  const sourceDir =
-    options?.rootDir === undefined
-      ? DEFAULT_SOURCE
-      : path.relative(projectRoot, options.rootDir).split(path.sep).join('/');
-  const build = path.join(projectRoot, BUILD_CONFIG);
-  const distDir = existsSync(build)
-    ? (DIST_ROOT.exec(readFileSync(build, 'utf8'))?.[1] ?? DEFAULT_DIST)
-    : DEFAULT_DIST;
-  return { distDir: `${folder}/${distDir}`, sourceDir: `${folder}/${sourceDir}` };
-}
-
-async function docFailures(
-  subject: Subject,
-  messages: readonly UndocumentedMessage[],
-): Promise<readonly string[]> {
-  const declarations = await readDeclarations(messages.map((message) => message.file));
-  if (declarations.kind === 'failure') return [declarations.error.message];
-  if (declarations.kind !== 'ok') return panic(causeOf(declarations));
-  const changed = changedPaths(subject.root, DEFAULT_BASE, process.env);
-  const layout = layoutOf(subject);
-  const verdict = docVerdict(undocumentedExports(messages, declarations.value, subject.root), {
-    project: subject.project,
-    changed: changed.ok ? changed.files : undefined,
-    publicExports: publicExportsOf(subject.root),
-    sourceOf: (file) =>
-      sourceFileOf(file, layout, (candidate) => existsSync(path.join(subject.root, candidate))),
-  });
-  for (const note of verdict.notes) console.warn(`note: ${note}`);
-  for (const warning of verdict.warnings) console.warn(`warning: ${warning}`);
-  return verdict.failures;
 }
 
 async function analyse(subject: Subject): Promise<Analysis> {
