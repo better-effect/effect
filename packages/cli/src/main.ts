@@ -15,6 +15,7 @@ import type { DetectEnv } from './polish/launchers.ts';
 import { choosePolish } from './upgrade/polish-choice.ts';
 import { parseUpgradeArgs, upgrade } from './upgrade.ts';
 import { isNumber, isRecord, propertyOf } from '@better-effect/kernel/guards';
+import { notImplemented } from '@better-effect/kernel';
 
 const NO_ENV: DetectEnv = Object.freeze({});
 
@@ -92,6 +93,8 @@ function sitesLine(report: string): string {
   }).join(' · ');
   return `sites: ${text}`;
 }
+
+export const reportLines: (report: string) => readonly string[] = notImplemented;
 
 const summaryOf = (code: ExitCode, reportDir: string, io: Io): Op<string> =>
   op('summaryOf')(async (): Promise<string> => {

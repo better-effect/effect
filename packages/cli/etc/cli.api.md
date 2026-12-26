@@ -44,6 +44,18 @@ export function assertionsUnchanged(beforeFiles: Readonly<Record<string, string>
 // @public (undocumented)
 export function batchOf(result: CheckResult, size?: number): PolishBatch;
 
+// @public (undocumented)
+export interface BenchComparison {
+    // (undocumented)
+    readonly after?: BenchTask;
+    // (undocumented)
+    readonly before?: BenchTask;
+    // (undocumented)
+    readonly id: string;
+    // (undocumented)
+    readonly ratio?: number;
+}
+
 // Warning: (ae-forgotten-export) The symbol "BenchError_base" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
@@ -55,6 +67,27 @@ export class BenchError extends BenchError_base<{
     constructor(code: string, exitCode: 2 | 4 | 7, message: string);
     // (undocumented)
     toString(): string;
+}
+
+// @public (undocumented)
+export interface BenchFailure {
+    // (undocumented)
+    readonly path: string;
+    // (undocumented)
+    readonly reason: string;
+    // (undocumented)
+    readonly side: BenchSide;
+}
+
+// @public (undocumented)
+export type BenchSide = 'before' | 'after';
+
+// @public (undocumented)
+export interface BenchTask {
+    // (undocumented)
+    readonly id: string;
+    // (undocumented)
+    readonly series: Series;
 }
 
 // @public (undocumented)
@@ -636,6 +669,8 @@ export interface HarnessOptions {
 // @public (undocumented)
 export interface HarnessResult {
     // (undocumented)
+    readonly benches?: ProjectBenches;
+    // (undocumented)
     readonly bundle: {
         readonly before: BundleSizes;
         readonly after: BundleSizes;
@@ -1057,6 +1092,14 @@ export interface PreflightResult {
 
 // @public (undocumented)
 export const PROBE_SUFFIX = ".be-probe.ts";
+
+// @public (undocumented)
+export interface ProjectBenches {
+    // (undocumented)
+    readonly comparisons: readonly BenchComparison[];
+    // (undocumented)
+    readonly failures: readonly BenchFailure[];
+}
 
 // @public (undocumented)
 export interface ProjectInfo {
