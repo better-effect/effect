@@ -391,6 +391,7 @@ export interface Exec {
     // (undocumented)
     run: (command: string, args: readonly string[], cwd: string, options?: {
         readonly maxBuffer?: number;
+        readonly signal?: AbortSignal;
     }) => Promise<ExecResult>;
 }
 
@@ -576,9 +577,13 @@ export function generateModules(project: ProjectInfo, migratedFiles: readonly st
 // @public (undocumented)
 export interface Git {
     // (undocumented)
-    headSha: (cwd: string) => Promise<string>;
+    headSha: (cwd: string, options?: {
+        readonly signal?: AbortSignal;
+    }) => Promise<string>;
     // (undocumented)
-    isClean: (cwd: string) => Promise<boolean>;
+    isClean: (cwd: string, options?: {
+        readonly signal?: AbortSignal;
+    }) => Promise<boolean>;
 }
 
 // @public (undocumented)
@@ -981,6 +986,8 @@ export interface PolishRequest {
     readonly repo: string;
     // (undocumented)
     readonly round: number;
+    // (undocumented)
+    readonly signal?: AbortSignal;
 }
 
 // @public (undocumented)
