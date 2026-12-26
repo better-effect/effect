@@ -8,7 +8,7 @@ import type { QuestionNumbers } from './next-question.ts';
 const QUESTION_TRIES = 20;
 const REF_SPAN = 10;
 const DROPS_AT_ONCE = 5;
-const REF: Readonly<RegExp> = Object.freeze(/^refs\/heads\/question\/(\d+)$/u);
+const REF: Readonly<RegExp> = Object.freeze(/^refs\/heads\/(question\/(\d+))$/u);
 
 export interface QuestionDesk {
   readonly tracker: IssueTrackerPort & ClaimRefsPort;
@@ -17,13 +17,33 @@ export interface QuestionDesk {
   readonly waitMs: number;
 }
 
+interface Reserved {
+  readonly name: string;
+  readonly n: number;
+}
+
 interface Seen {
   readonly newest: number;
-  readonly reserved: readonly number[];
+  readonly highest: number;
+  readonly reserved: readonly Reserved[];
 }
 
 function refOf(n: number): string {
   return `question/${String(n)}`;
+}
+
+function seenOf(newest: number, refs: readonly string[]): Seen {
+  const reserved: Reserved[] = [];
+  let highest = 0;
+  for (const ref of refs) {
+    const found = REF.exec(ref);
+    const name = found?.[1];
+    const n = Number(found?.[2]);
+    if (name === undefined || !Number.isSafeInteger(n)) continue;
+    reserved.push({ name, n });
+    highest = Math.max(highest, n);
+  }
+  return { newest, highest, reserved };
 }
 
 function seenNow(desk: QuestionDesk): Op<Seen | undefined> {
@@ -31,22 +51,21 @@ function seenNow(desk: QuestionDesk): Op<Seen | undefined> {
     const newest = await ctx.use(newestIn(desk.tracker, desk.queue, desk.waitMs));
     const refs = await ctx.use(readOf(desk.tracker.questionRefs()));
     if (newest.ok !== true || !refs.ok) return undefined;
-    const reserved = refs.value.flatMap((ref) => {
-      const n = Number(REF.exec(ref)?.[1]);
-      return Number.isSafeInteger(n) ? [n] : [];
-    });
-    return { newest: newest.value, reserved };
+    return seenOf(newest.value, refs.value);
   });
 }
 
 function isOwn(seen: Seen, n: number): boolean {
-  return seen.newest < n && seen.reserved.includes(n) && Math.max(...seen.reserved) < n + REF_SPAN;
+  const own = refOf(n);
+  return (
+    seen.newest < n && seen.highest < n + REF_SPAN && seen.reserved.some((ref) => ref.name === own)
+  );
 }
 
-function oldRefsDropped(desk: QuestionDesk, old: readonly number[]): Op<void> {
+function oldRefsDropped(desk: QuestionDesk, old: readonly Reserved[]): Op<void> {
   return op('question-old-refs')(async (ctx) => {
-    const lowest = old.toSorted((a, b) => a - b).slice(0, DROPS_AT_ONCE);
-    for (const n of lowest) await ctx.use(readOf(desk.tracker.deleteRef(refOf(n))));
+    const lowest = old.toSorted((a, b) => a.n - b.n).slice(0, DROPS_AT_ONCE);
+    for (const { name } of lowest) await ctx.use(readOf(desk.tracker.deleteRef(name)));
   });
 }
 
@@ -54,7 +73,7 @@ function reservedFrom(desk: QuestionDesk, sha: string): Op<number | undefined> {
   return op('question-reserved')(async (ctx): Promise<number | undefined> => {
     const before = await ctx.use(seenNow(desk));
     if (before === undefined) return undefined;
-    let next = Math.max(before.newest, ...before.reserved) + 1;
+    let next = Math.max(before.newest, before.highest) + 1;
     for (let tries = 0; tries < QUESTION_TRIES; tries += 1) {
       const now = next;
       const made = await ctx.use(readOf(desk.tracker.createRef(refOf(now), sha, 1)));
@@ -64,11 +83,11 @@ function reservedFrom(desk: QuestionDesk, sha: string): Op<number | undefined> {
       const after = await ctx.use(seenNow(desk));
       if (after === undefined) return undefined;
       if (isOwn(after, now)) {
-        const old = after.reserved.filter((n) => n <= now - REF_SPAN);
+        const old = after.reserved.filter((ref) => ref.n <= now - REF_SPAN);
         await ctx.use(oldRefsDropped(desk, old));
         return now;
       }
-      next = Math.max(now, after.newest, ...after.reserved) + 1;
+      next = Math.max(now, after.newest, after.highest) + 1;
     }
     return undefined;
   });
