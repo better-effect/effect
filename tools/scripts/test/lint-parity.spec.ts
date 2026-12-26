@@ -81,15 +81,25 @@ function sample(rule: string, line: number): ParityFinding {
   return { rule, file: 'src/a.ts', line, col: 1 };
 }
 
+function isComplete<A>(value: Partial<Record<HostName, A>>): value is Record<HostName, A> {
+  return HOSTS.every((host) => Object.hasOwn(value, host));
+}
+
+function byHost<A>(valueFor: (host: HostName) => A): Record<HostName, A> {
+  const out: Partial<Record<HostName, A>> = {};
+  for (const host of HOSTS) out[host] = valueFor(host);
+  return isComplete(out) ? out : unreachable('a lint host has no value');
+}
+
 function everyHost(findings: readonly ParityFinding[]): Record<HostName, readonly ParityFinding[]> {
-  return { rslint: findings, eslint: findings, oxlint: findings };
+  return byHost(() => findings);
 }
 
 async function projects(
   fixture: FixtureName,
   label: string,
 ): Promise<Readonly<Record<HostName, string>>> {
-  const dirs: Record<HostName, string> = { rslint: '', eslint: '', oxlint: '' };
+  const dirs = byHost(() => '');
   for (const host of HOSTS) {
     dirs[host] = valueOf(
       valueOf(
@@ -112,11 +122,7 @@ async function findingsOf(
   dirs: Readonly<Record<HostName, string>>,
   mode: 'lint' | 'fix',
 ): Promise<Record<HostName, readonly ParityFinding[]>> {
-  const out: Record<HostName, readonly ParityFinding[]> = {
-    rslint: [],
-    eslint: [],
-    oxlint: [],
-  };
+  const out = byHost<readonly ParityFinding[]>(() => []);
   for (const host of HOSTS)
     out[host] = valueOf(valueOf(await runOp(runHost(host, dirs[host], mode, REPO_NODE_MODULES))));
   return out;
@@ -125,11 +131,7 @@ async function findingsOf(
 async function treesOf(
   dirs: Readonly<Record<HostName, string>>,
 ): Promise<Record<HostName, FileTree>> {
-  const out: Record<HostName, FileTree> = {
-    rslint: {},
-    eslint: {},
-    oxlint: {},
-  };
+  const out = byHost<FileTree>(() => ({}));
   for (const host of HOSTS)
     out[host] = valueOf(valueOf(await runOp(readTree(path.join(dirs[host], 'src')))));
   return out;
@@ -163,27 +165,21 @@ describe('[lint-host-parity] compareHosts', () => {
   it('[lint-host-parity] compareHosts reports a finding that one host lacks', () => {
     const shared = [sample('@better-effect/migrate-gen', 1)];
     const extra = sample('@better-effect/no-floating-op', 4);
-    const report = compareHosts({
-      rslint: [...shared, extra],
-      eslint: [...shared, extra],
-      oxlint: shared,
-    });
+    const report = compareHosts(
+      byHost((host) => (host === 'oxlint' ? shared : [...shared, extra])),
+    );
     expect(report.identical).toBe(false);
     expect(report.differences).toHaveLength(1);
     const [difference] = report.differences;
     expect(difference === undefined ? undefined : same(difference.finding, extra)).toBe(true);
-    expect(difference?.presentIn).toStrictEqual(['rslint', 'eslint']);
+    expect(difference?.presentIn).toStrictEqual(['eslint']);
     expect(difference?.missingIn).toStrictEqual(['oxlint']);
   });
 
   it('[lint-host-parity] compareHosts ignores the order of findings', () => {
     const one = sample('@better-effect/migrate-gen', 1);
     const two = sample('@better-effect/no-floating-op', 4);
-    const report = compareHosts({
-      rslint: [one, two],
-      eslint: [two, one],
-      oxlint: [two, one],
-    });
+    const report = compareHosts(byHost((host) => (host === 'eslint' ? [one, two] : [two, one])));
     expect(report).toStrictEqual({ identical: true, differences: [] });
   });
 
@@ -196,6 +192,10 @@ describe('[lint-host-parity] compareHosts', () => {
 });
 
 describe('[lint-host-parity] gate values', () => {
+  it('[LPR-09] the gate compares ESLint and oxlint only @DL-366', () => {
+    expect(HOSTS).toStrictEqual(['eslint', 'oxlint']);
+  });
+
   it('[LPR-01] resolveHostBin returns the path of an installed host (valid)', () => {
     const root = folderWith('installed-hosts', { '.bin/oxlint': '' });
     expect(valueOf(resolveHostBin('oxlint', root))).toBe(path.join(root, '.bin', 'oxlint'));
@@ -248,23 +248,15 @@ describe('[lint-host-parity] real CLIs (integration, slow)', () => {
   });
 
   describe.each(FIXTURES)('fixture %s', (fixture) => {
-    let dirs: Readonly<Record<HostName, string>> = {
-      rslint: '',
-      eslint: '',
-      oxlint: '',
-    };
-    let before: Record<HostName, readonly ParityFinding[]> = {
-      rslint: [],
-      eslint: [],
-      oxlint: [],
-    };
+    let dirs: Readonly<Record<HostName, string>> = byHost(() => '');
+    let before = byHost<readonly ParityFinding[]>(() => []);
 
     beforeAll(async () => {
       dirs = await projects(fixture, 'lint');
       before = await findingsOf(dirs, 'lint');
     }, SLOW_MS);
 
-    it('[lint-host-parity] every syntax rule reports the same findings in the three hosts on its fixture', () => {
+    it('[lint-host-parity] every syntax rule reports the same findings in both hosts on its fixture', () => {
       const report = compareHosts(before);
       expect(report.differences).toStrictEqual([]);
       expect(report.identical).toBe(true);
@@ -279,7 +271,7 @@ describe('[lint-host-parity] real CLIs (integration, slow)', () => {
     });
 
     it(
-      '[lint-host-parity] after --fix the three fixed trees are byte-identical and equal the expected tree',
+      '[lint-host-parity] after --fix the two fixed trees are byte-identical and equal the expected tree',
       async () => {
         await findingsOf(dirs, 'fix');
         const trees = await treesOf(dirs);

@@ -1,4 +1,4 @@
-export type HostName = 'rslint' | 'eslint' | 'oxlint';
+export type HostName = 'eslint' | 'oxlint';
 
 export type RunMode = 'lint' | 'fix';
 
@@ -24,7 +24,7 @@ export interface ParityReport {
 
 export type FileTree = Readonly<Record<string, string>>;
 
-export const HOSTS: readonly HostName[] = Object.freeze(['rslint', 'eslint', 'oxlint']);
+export const HOSTS: readonly HostName[] = Object.freeze(['eslint', 'oxlint']);
 
 export interface ParityPlaces {
   readonly nodeModules: string;

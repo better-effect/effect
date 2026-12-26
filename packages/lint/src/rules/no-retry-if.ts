@@ -162,7 +162,7 @@ export const noRetryIfRule: YagniRule = Object.freeze(
       messages: messagesOf('no-retry-if'),
       docs: {
         description:
-          'Report a retryIf predicate that the types show takes the error; type-aware ESLint only (oxlint and rslint skip it).',
+          'Report a retryIf predicate that the types show takes the error; type-aware ESLint only (oxlint skips it).',
       },
     },
     defaultOptions: [],

@@ -85,13 +85,12 @@ export const hostConfig = (
       };
       return ok(['.oxlintrc.json', `${JSON.stringify(config, null, 2)}\n`]);
     }
-    if (host === 'eslint') {
-      const resolved = await resolveModule(places.manifest, 'typescript-eslint');
-      if (resolved.kind !== 'ok') return resolved;
-      const parser = JSON.stringify(pathToFileURL(resolved.value).href);
-      return ok([
-        'eslint.config.mjs',
-        `import tseslint from ${parser};
+    const resolved = await resolveModule(places.manifest, 'typescript-eslint');
+    if (resolved.kind !== 'ok') return resolved;
+    const parser = JSON.stringify(pathToFileURL(resolved.value).href);
+    return ok([
+      'eslint.config.mjs',
+      `import tseslint from ${parser};
 import plugin from ${entry};
 
 export default [
@@ -103,46 +102,7 @@ export default [
   },
 ];
 `,
-      ]);
-    }
-    return ok([
-      'rslint.config.mjs',
-      `import plugin from ${entry};
-
-export default [
-  {
-    files: ['**/*.ts'],
-    plugins: { [${prefix}]: plugin },
-    rules: plugin.configs[${preset}][0].rules,
-  },
-];
-`,
     ]);
-  });
-
-export const parseRslint = (
-  stdout: string,
-  cwd: string,
-): Op<Result<readonly ParityFinding[], LintParityError>> =>
-  op('parseRslint')(async (ctx) => {
-    const out: ParityFinding[] = [];
-    for (const line of stdout.split('\n')) {
-      if (!line.startsWith('{')) continue;
-      const entry = await parseJson(line, 'rslint output');
-      if (entry.kind !== 'ok') return entry;
-      if (!isRecord(entry.value) || !isRecord(entry.value['range'])) continue;
-      const start = entry.value['range']['start'];
-      if (!isRecord(start)) continue;
-      const file = await ctx.use(relativeFile(cwd, stringOf(entry.value['filePath'])));
-      if (file.kind !== 'ok') return file;
-      out.push({
-        rule: stringOf(entry.value['ruleName']),
-        file: file.value,
-        line: numberOf(start['line']),
-        col: numberOf(start['column']),
-      });
-    }
-    return ok(out);
   });
 
 export const parseEslint = (
@@ -171,7 +131,7 @@ export const parseEslint = (
     return ok(out);
   });
 
-function oxlintRuleId(code: string): string {
+function oxlintRuleID(code: string): string {
   const match = /^(.*)\((.*)\)$/.exec(code);
   if (match === null) return code;
   return match[1] === 'eslint' ? String(match[2]) : `${String(match[1])}/${String(match[2])}`;
@@ -193,7 +153,7 @@ export const parseOxlint = (
       const relative = await ctx.use(relativeFile(cwd, stringOf(diagnostic['filename'])));
       if (relative.kind !== 'ok') return relative;
       out.push({
-        rule: oxlintRuleId(stringOf(diagnostic['code'])),
+        rule: oxlintRuleID(stringOf(diagnostic['code'])),
         file: relative.value,
         line: isRecord(span) ? numberOf(span['line']) : 0,
         col: isRecord(span) ? numberOf(span['column']) : 0,
@@ -203,11 +163,6 @@ export const parseOxlint = (
   });
 
 export const CLI: Readonly<Record<HostName, HostCli>> = Object.freeze({
-  rslint: Object.freeze({
-    lint: Object.freeze(['--format', 'jsonline']),
-    fix: Object.freeze(['--format', 'jsonline', '--fix']),
-    parse: parseRslint,
-  }),
   eslint: Object.freeze({
     lint: Object.freeze(['-f', 'json', 'src']),
     fix: Object.freeze(['-f', 'json', '--fix', 'src']),

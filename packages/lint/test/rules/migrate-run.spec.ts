@@ -308,7 +308,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[migrate-run] same output in oxlint, ESLint and rslint',
+    name: '[migrate-run] same output in oxlint and ESLint',
     code: withHeader('await expect(Effect.runPromise(program)).rejects.toThrow(/x/);'),
     filename: 'src/sample.test.ts',
     errors: [report('autoRun')],
