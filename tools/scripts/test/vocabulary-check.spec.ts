@@ -2,11 +2,20 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 
-import { parseVocabulary, VocabularyError } from '../vocabulary-check.ts';
+import {
+  findBanned,
+  parseVocabulary,
+  specOccurrences,
+  surfaceOccurrences,
+  VocabularyError,
+} from '../vocabulary-check.ts';
 import type { Vocabulary } from '../vocabulary-check.ts';
 import {
   DURATION,
   DURATION_NAME,
+  INDEX,
+  makeRoot,
+  places,
   RUN_OPTIONS,
   vocabularyOf,
   VOCABULARY,
@@ -146,4 +155,85 @@ describe('vocabulary file', () => {
     expect(missing).toEqual([]);
     expect(vocabulary.entries.filter((item) => !cited(item))).toEqual([]);
   });
+});
+
+const SYNC_SPEC = 'docs/specs/api-sources/sync.d.ts';
+const WHEN_EMPTY = '  whenEmpty(signal?: AbortSignal): Promise<void>;';
+const OLD_WAIT = /\bidle\(|`idle`/u;
+
+const WAIT_FILES: readonly string[] = [
+  'docs/conversion/C09-effect-core-02.md',
+  'docs/specs/api-spec-all.md',
+  'docs/specs/behaviour-spec-all.md',
+  'docs/specs/behaviour-ledger-all.jsonl',
+];
+
+function awaitEmptyTarget(module: string): string | undefined {
+  return readRepo(`docs/migration/exports/effect/${module}.md`)
+    .split('\n')
+    .find((line) => line.startsWith('| <a id="awaitEmpty"></a>'))
+    ?.split('|')[4]
+    ?.trim();
+}
+
+describe('the wait of a task map and a task slot', () => {
+  it('[TWE-01] the committed vocabulary bans idle and awaitEmpty on both types only (valid and invalid)', () => {
+    const root = makeRoot({
+      demo: [
+        'export interface TaskMap { idle(): void; whenEmpty(): void }',
+        'export interface TaskSlot { awaitEmpty(): void; idle(): void }',
+        'export interface PoolOptions { idle: number }',
+        '',
+      ].join('\n'),
+    });
+
+    const findings = findBanned(parseVocabulary(readRepo(VOCABULARY)), surfaceOccurrences(root));
+
+    expect(places(findings)).toStrictEqual([
+      `${INDEX}:1 idle`,
+      `${INDEX}:2 awaitEmpty`,
+      `${INDEX}:2 idle`,
+    ]);
+    expect(findings.map((found) => found.chosen)).toStrictEqual([
+      'whenEmpty',
+      'whenEmpty',
+      'whenEmpty',
+    ]);
+  });
+
+  it('[TWE-02] the sync spec declares whenEmpty with a signal on both types, and no idle', () => {
+    const members = specOccurrences(REPO_ROOT).filter(
+      (found) => found.file === SYNC_SPEC && found.kind === 'member',
+    );
+    const ownersOf = (name: string): readonly (string | undefined)[] =>
+      members
+        .filter((found) => found.name === name)
+        .map((found) => found.owner)
+        .toSorted();
+
+    expect(ownersOf('whenEmpty')).toStrictEqual(['TaskMap', 'TaskSlot']);
+    expect(ownersOf('idle')).toStrictEqual([]);
+    expect(
+      readRepo(SYNC_SPEC)
+        .split('\n')
+        .filter((line) => line === WHEN_EMPTY),
+    ).toStrictEqual([WHEN_EMPTY, WHEN_EMPTY]);
+  });
+
+  it('[TWE-03] the export pages send awaitEmpty to whenEmpty', () => {
+    expect([awaitEmptyTarget('FiberHandle'), awaitEmptyTarget('FiberMap')]).toStrictEqual([
+      '`await slot.whenEmpty(signal)`',
+      '`await tasks.whenEmpty(signal)`',
+    ]);
+  });
+
+  for (const file of WAIT_FILES) {
+    it(`[TWE-04] ${file} does not name the old wait`, () => {
+      expect(
+        readRepo(file)
+          .split('\n')
+          .filter((line) => OLD_WAIT.test(line)),
+      ).toStrictEqual([]);
+    });
+  }
 });
