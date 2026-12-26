@@ -2,9 +2,10 @@ import ts from 'typescript';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { git } from '@better-effect/tools-io/git';
-import { isFrozenPath } from './frozen-diff.ts';
-import type { GateFailure } from './frozen-history.ts';
+import type { GateFailure } from './commits.ts';
+import { isFrozenPath } from './frozen-paths.ts';
 import type { Commit } from './red-scope-history.ts';
+import type { RedScopeSettings } from './settings.ts';
 
 export type StubShapeFinding =
   | {
@@ -15,7 +16,11 @@ export type StubShapeFinding =
     }
   | { readonly kind: 'missing-import'; readonly file: string };
 
-export const STUB_GUIDE = 'ai-sdlc/repository/knowledge/stubs.md';
+export interface StubRange {
+  readonly fork: string;
+  readonly red: string;
+  readonly commits: readonly Commit[];
+}
 
 const STUB_NAME = 'notImplemented';
 const STUB_IMPORT = "import { notImplemented } from '@better-effect/kernel';";
@@ -24,27 +29,28 @@ const SHORT_SHA = 8;
 const ADDED = 'A';
 const MODIFIED = 'M';
 const NUL = '\0';
-const HUNK = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/u;
-const WHITESPACE = /\s+/gu;
-const ARROW_END = /\s*=>$/u;
-const ALONE = /^[\s,]*$/u;
+const HUNK = Object.freeze(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/u);
+const ARROW_END = Object.freeze(/\s*=>$/u);
+const ALONE = Object.freeze(/^[\s,]*$/u);
 
-export function isSourcePath(file: string): boolean {
-  return /^(?:packages\/(?:tools\/)?[^/]+|ze-factory\/[^/]+\/[^/]+)\/src\/.+\.ts$/u.test(file);
+export function isSourcePath(file: string, settings: RedScopeSettings): boolean {
+  return settings.sourceFiles.test(file);
 }
 
-export function isToolScript(file: string): boolean {
-  return /^tools\/scripts\/[^/]+\.ts$/u.test(file);
+export function isToolScript(file: string, settings: RedScopeSettings): boolean {
+  return settings.toolScripts.test(file);
 }
 
-function isStubScope(file: string): boolean {
+function isStubScope(file: string, settings: RedScopeSettings): boolean {
   return (
-    (isSourcePath(file) || isToolScript(file)) && !file.endsWith('.d.ts') && !isFrozenPath(file)
+    (isSourcePath(file, settings) || isToolScript(file, settings)) &&
+    !file.endsWith('.d.ts') &&
+    !isFrozenPath(file, settings)
   );
 }
 
 function normalize(text: string): string {
-  return text.replaceAll(WHITESPACE, ' ').trim();
+  return text.replaceAll(/\s+/gu, ' ').trim();
 }
 
 export function addedLines(diff: string): readonly number[] {
@@ -282,13 +288,13 @@ interface Touched {
   readonly added: boolean;
 }
 
-function touchedFiles(output: string): readonly Touched[] {
+function touchedFiles(output: string, settings: RedScopeSettings): readonly Touched[] {
   const fields = output.split(NUL);
   const touched: Touched[] = [];
   for (let index = 0; index + 1 < fields.length; index += 2) {
     const status = String(fields[index]);
     const file = String(fields[index + 1]);
-    if ((status === ADDED || status === MODIFIED) && isStubScope(file)) {
+    if ((status === ADDED || status === MODIFIED) && isStubScope(file, settings)) {
       touched.push({ file, added: status === ADDED });
     }
   }
@@ -332,10 +338,10 @@ function compareFindings(left: StubShapeFinding, right: StubShapeFinding): numbe
 
 export async function stubShapeFindings(
   cwd: string,
-  fork: string,
-  red: string,
-  commits: readonly Commit[],
+  range: StubRange,
+  settings: RedScopeSettings,
 ): Promise<Result<readonly StubShapeFinding[], GateFailure>> {
+  const { fork, red, commits } = range;
   if (commits.some((entry) => entry.green)) {
     console.log(`${NOT_CHECKED} ${red.slice(0, SHORT_SHA)}.`);
     return ok([]);
@@ -352,7 +358,7 @@ export async function stubShapeFindings(
   ]);
   if (listed.kind !== 'ok') return listed;
   const found: StubShapeFinding[] = [];
-  for (const touched of touchedFiles(listed.value)) {
+  for (const touched of touchedFiles(listed.value, settings)) {
     const more = await fileFindings(cwd, fork, red, touched);
     if (more.kind !== 'ok') return more;
     found.push(...more.value);
@@ -360,19 +366,19 @@ export async function stubShapeFindings(
   return ok(found.toSorted(compareFindings));
 }
 
-export function stubShapeMessage(finding: StubShapeFinding): readonly string[] {
+export function stubShapeMessage(finding: StubShapeFinding, guide: string): readonly string[] {
   if (finding.kind === 'missing-import') {
     return [
       `red-scope: ${finding.file} uses notImplemented but does not import it.`,
       'Fix: add the import at the top of the file.',
       `  ${STUB_IMPORT}`,
-      `Guide: ${STUB_GUIDE}`,
+      `Guide: ${guide}`,
     ];
   }
   return [
     `red-scope: ${finding.file}:${String(finding.line)} holds logic in a RED stub.`,
     'Fix: replace the body with the stub. GREEN writes the logic.',
     `  ${finding.header} { return ${STUB_NAME}(); }`,
-    `Guide: ${STUB_GUIDE}`,
+    `Guide: ${guide}`,
   ];
 }

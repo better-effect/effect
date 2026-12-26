@@ -20,6 +20,7 @@ const SETTINGS = {
   buildProject: 'lint',
   pushTargets: 'lint,typecheck',
   redScopeScript: 'scripts/check-red-scope.ts',
+  redScopeConfig: 'config/red-scope.json',
 };
 const BUILD_COMMAND = 'pnpm nx run-many -t build -p lint --output-style=static';
 const AFFECTED_COMMAND =

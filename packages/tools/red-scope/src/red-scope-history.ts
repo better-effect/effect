@@ -2,15 +2,15 @@ import path from 'node:path';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { git } from '@better-effect/tools-io/git';
-import { nulPaths } from './frozen-diff.ts';
-import type { GateFailure } from './frozen-history.ts';
+import type { GateFailure } from './commits.ts';
+import { nulPaths } from './frozen-paths.ts';
 
-const TEST_SUBJECT = /^test(?:\([^)]*\))?!?:/u;
-const GREEN_SUBJECT =
-  /^(?:build|chore|ci|docs|feat|fix|perf|refactor|revert|style)(?:\([^)]*\))?!?:/u;
+const TEST_SUBJECT = Object.freeze(/^test(?:\([^)]*\))?!?:/u);
+const GREEN_SUBJECT = Object.freeze(
+  /^(?:build|chore|ci|docs|feat|fix|perf|refactor|revert|style)(?:\([^)]*\))?!?:/u,
+);
 const COMMIT_FORMAT = '--format=%H%x09%P%x09%s';
 const OWNER_PASS_FILE_NAME = 'project.json';
-const OWNER_PASS_LINE = 'tools/scripts/run-rslint.ts';
 
 export interface ChangedLines {
   readonly added: readonly string[];
@@ -26,6 +26,12 @@ export interface Commit {
 export interface Ownership {
   readonly greenOnly: ReadonlySet<string>;
   readonly keepers: ReadonlyMap<string, readonly string[]>;
+}
+
+export interface OwnerPass {
+  readonly file: string;
+  readonly keepers: readonly string[];
+  readonly line: string;
 }
 
 export function changedLines(diff: string): ChangedLines {
@@ -96,24 +102,22 @@ export async function ownershipOf(
 async function isOwnerPassDeletion(
   cwd: string,
   sha: string,
-  file: string,
+  pass: OwnerPass,
 ): Promise<Result<boolean, GateFailure>> {
-  const output = await git(cwd, ['show', '--format=', '--no-renames', '-U0', sha, '--', file]);
+  const output = await git(cwd, ['show', '--format=', '--no-renames', '-U0', sha, '--', pass.file]);
   if (output.kind !== 'ok') return output;
   const { added, deleted } = changedLines(output.value);
-  return ok(
-    added.length === 0 && deleted.length === 1 && deleted.join('').includes(OWNER_PASS_LINE),
-  );
+  return ok(added.length === 0 && deleted.length === 1 && deleted.join('').includes(pass.line));
 }
 
 export async function isOwnerPassFile(
   cwd: string,
-  file: string,
-  keepers: readonly string[],
+  pass: OwnerPass,
 ): Promise<Result<boolean, GateFailure>> {
+  const { file, keepers } = pass;
   if (path.posix.basename(file) !== OWNER_PASS_FILE_NAME || keepers.length === 0) return ok(false);
   for (const sha of keepers) {
-    const verdict = await isOwnerPassDeletion(cwd, sha, file);
+    const verdict = await isOwnerPassDeletion(cwd, sha, pass);
     if (verdict.kind !== 'ok' || !verdict.value) return verdict;
   }
   return ok(true);

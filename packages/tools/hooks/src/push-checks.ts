@@ -18,7 +18,7 @@ export const PUSHED_REF_FIELDS = 4;
 export const NOTHING_TO_CHECK = 'nothing to check (deletion or tag push)';
 export type PushSettings = Pick<
   HookSettings,
-  'base' | 'buildProject' | 'pushTargets' | 'redScopeScript'
+  'base' | 'buildProject' | 'pushTargets' | 'redScopeConfig' | 'redScopeScript'
 >;
 
 export const CHANGED_LINT_ARGS: readonly string[] = Object.freeze([
@@ -191,19 +191,23 @@ export function defaultTools(): Tools {
   };
 }
 
+export function redScopeArgs(settings: PushSettings): readonly string[] {
+  return [...RED_SCOPE_FLAGS, settings.redScopeScript, '--config', settings.redScopeConfig];
+}
+
 async function redScopeStep(
   tools: Tools,
-  checkout: { readonly root: string; readonly env: Environment; readonly script: string },
+  checkout: { readonly root: string; readonly env: Environment; readonly args: readonly string[] },
   refs: readonly PushedRef[],
 ): Promise<number> {
-  const { root, env, script } = checkout;
+  const { root, env, args } = checkout;
   for (const ref of refs) {
     const issue = issueOfRef(ref.remoteRef);
     if (issue === undefined || skipsChecks(ref)) continue;
     const red = await redCommitOfPush(root, env, ref);
     if (red === undefined) continue;
     const scoped = await redScopeEnvironment(root, env, issue, tools.ghToken);
-    const ended = await tools.run(NODE_RUNNER, [...RED_SCOPE_FLAGS, script, red], root, scoped);
+    const ended = await tools.run(NODE_RUNNER, [...args, red], root, scoped);
     if (ended.kind !== 'ok') {
       const detail = ended.kind === 'failure' ? ended.error.message : ended.kind;
       report(`${NODE_RUNNER} cannot start: ${detail}`);
@@ -241,7 +245,7 @@ export async function main(
     report(resolved.reason);
     return EXIT_SETUP;
   }
-  const scoped = await redScopeStep(tools, { root, env, script: settings.redScopeScript }, refs);
+  const scoped = await redScopeStep(tools, { root, env, args: redScopeArgs(settings) }, refs);
   if (scoped !== EXIT_CLEAN) return scoped;
   const built = await step(tools, root, buildArgs(settings));
   if (built !== EXIT_CLEAN) return built;

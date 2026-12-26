@@ -14,9 +14,6 @@
       "path": "../packages/tools/release-version/tsconfig.lib.json"
     },
     {
-      "path": "../packages/tools/hooks/tsconfig.lib.json"
-    },
-    {
       "path": "../packages/tools/plan-base-check/tsconfig.lib.json"
     },
     {
@@ -54,9 +51,6 @@
     },
     {
       "path": "../packages/tools/test-support/tsconfig.lib.json"
-    },
-    {
-      "path": "../packages/tools/queue-verdict/tsconfig.lib.json"
     },
     {
       "path": "../packages/kernel/tsconfig.lib.json"

@@ -10,14 +10,13 @@ import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 
 export const COMMENT_PAGE_SIZE = 100;
 export const MAX_COMMENT_PAGES = 20;
-export const TRUSTED_ASSOCIATIONS: readonly string[] = ['MEMBER', 'OWNER'];
+const TRUSTED_ASSOCIATIONS: readonly string[] = Object.freeze(['MEMBER', 'OWNER']);
 
-const RED_FILES_BLOCK = /<!--\s*red-files\b([\s\S]*?)-->/u;
-const CLOSES_LINE = /^Closes #(\d+)\b/gmu;
-const BRANCH_PATTERN = /^issue-(\d+)$/u;
-const VERDICT_START = /^VERDICT: (APPROVED|CHANGES_REQUESTED)\b/u;
-const VERDICT_STAGE = /^stage=plan-review\b/mu;
-const PLAN_READY_START = /^PLAN READY\b/u;
+const RED_FILES_BLOCK = Object.freeze(/<!--\s*red-files\b([\s\S]*?)-->/u);
+const BRANCH_PATTERN = Object.freeze(/^issue-(\d+)$/u);
+const VERDICT_START = Object.freeze(/^VERDICT: (APPROVED|CHANGES_REQUESTED)\b/u);
+const VERDICT_STAGE = Object.freeze(/^stage=plan-review\b/mu);
+const PLAN_READY_START = Object.freeze(/^PLAN READY\b/u);
 const BOT_SUFFIX = '[bot]';
 const APPROVED = 'APPROVED';
 const MISSING_VERDICT = 'no VERDICT: APPROVED for stage=plan-review from a MEMBER or OWNER';
@@ -67,7 +66,8 @@ export function redFilesOf(text: string): readonly string[] {
 }
 
 function issueNumbersOf(body: string): readonly number[] {
-  return [...new Set(Array.from(body.matchAll(CLOSES_LINE), (match) => Number(match[1])))];
+  const closes = body.matchAll(/^Closes #(\d+)\b/gmu);
+  return [...new Set(Array.from(closes, (match) => Number(match[1])))];
 }
 
 function issueOf(body: string): Result<number, PlanEvidenceError> {

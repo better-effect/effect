@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 import { useIsolatedGit } from '@better-effect/tools-test-support/git-environment';
-import { main } from '../check-red-scope.ts';
+import { main } from '../src/check-red-scope.ts';
 import {
   expectEnding,
   linesOf,
@@ -10,7 +10,13 @@ import {
   removeTempDirs,
 } from '@better-effect/tools-test-support/pr-frozen';
 import type { ProcessResult, Repo, Variables } from '@better-effect/tools-test-support/pr-frozen';
-import { HINT_LINE, headerLine, listedFiles, passedLine } from './support/red-scope.ts';
+import {
+  HINT_LINE,
+  headerLine,
+  listedFiles,
+  passedLine,
+  repoSettings,
+} from './support/red-scope.ts';
 import {
   EDITED_AT,
   ISSUE,
@@ -84,7 +90,7 @@ const DELETE_SHA = remove(handEditRepo.cwd, 'delete', [DELETED_FILE]);
 
 async function runRedScope(repo: Repo, variables: Variables): Promise<ProcessResult> {
   const start = capture.lines.length;
-  const status = await main([], variables, repo.cwd);
+  const status = await main([], variables, repo.cwd, repoSettings());
   const output = capture.lines.slice(start).join('\n');
   return { status, stdout: output, output };
 }

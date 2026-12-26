@@ -32,6 +32,7 @@ const HOOK_KEYS = {
   pushTargets: 'lint,typecheck',
   buildProject: 'lint',
   redScopeScript: 'scripts/check-red-scope.ts',
+  redScopeConfig: 'config/red-scope.json',
 };
 const DOCUMENTED_FILE = 'packages/kernel/src/run-main.ts';
 const DOCUMENTED_TEXT =
@@ -179,6 +180,44 @@ describe('[staged-entry] the pre-commit entry lints with the Oxlint config of it
         { status: EXIT_SETUP, stderr: USAGE_LINE },
         { status: EXIT_SETUP, stderr: USAGE_LINE },
       ]);
+      expect(toolCalls(fixture.calls)).toEqual([]);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    '[SC-27] settings without a red-scope config print the usage, exit with status 2 and start no tool',
+    () => {
+      const fixture = stagedRepository();
+      const config = settingsFile(fixture, 'hooks.json', {
+        ...HOOK_KEYS,
+        redScopeConfig: undefined,
+        oxlintConfig: FIXTURE_OXLINT_CONFIG,
+      });
+      const ended = runEntry(fixture, config);
+      expect({ status: ended.status, stderr: ended.stderr.trim() }).toEqual({
+        status: EXIT_SETUP,
+        stderr: USAGE_LINE,
+      });
+      expect(toolCalls(fixture.calls)).toEqual([]);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    '[SC-28] settings with a red-scope config that is no string print the usage, exit with status 2 and start no tool',
+    () => {
+      const fixture = stagedRepository();
+      const config = settingsFile(fixture, 'hooks.json', {
+        ...HOOK_KEYS,
+        redScopeConfig: 42,
+        oxlintConfig: FIXTURE_OXLINT_CONFIG,
+      });
+      const ended = runEntry(fixture, config);
+      expect({ status: ended.status, stderr: ended.stderr.trim() }).toEqual({
+        status: EXIT_SETUP,
+        stderr: USAGE_LINE,
+      });
       expect(toolCalls(fixture.calls)).toEqual([]);
     },
     TIMEOUT_MS,

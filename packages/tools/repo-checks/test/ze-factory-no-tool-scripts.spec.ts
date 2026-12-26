@@ -71,6 +71,24 @@ const PR_SIZE_GROUP: readonly string[] = Object.freeze([
   'tools/scripts/test/pr-size.spec.ts',
   'tools/scripts/test/support/pr-size.ts',
 ]);
+const RED_SCOPE_GROUP: readonly string[] = Object.freeze([
+  'tools/scripts/check-red-scope.ts',
+  'tools/scripts/frozen-diff.ts',
+  'tools/scripts/frozen-history.ts',
+  'tools/scripts/red-scope-history.ts',
+  'tools/scripts/red-scope-plan.ts',
+  'tools/scripts/red-scope-stubs.ts',
+  'tools/scripts/test/check-red-scope-one-line.spec.ts',
+  'tools/scripts/test/check-red-scope-plan.spec.ts',
+  'tools/scripts/test/check-red-scope-repair.spec.ts',
+  'tools/scripts/test/check-red-scope-stubs.spec.ts',
+  'tools/scripts/test/check-red-scope-wiring.spec.ts',
+  'tools/scripts/test/check-red-scope.spec.ts',
+  'tools/scripts/test/push-checks-red.spec.ts',
+  'tools/scripts/test/red-scope-plan.spec.ts',
+  'tools/scripts/test/support/red-scope-plan.ts',
+  'tools/scripts/test/support/red-scope.ts',
+]);
 const CONFIG_FILE = 'ze-factory/config/ze-factory.json';
 const MIN_FILES = 300;
 const roots: string[] = [];
@@ -222,6 +240,12 @@ describe('ze-factory and tools/scripts: unit tests generated from this BDD descr
   it('[ZNS-09] no file of the pr-size group is at its old path under tools/scripts (invalid) @DL-580', () => {
     expect(
       PR_SIZE_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
+    ).toStrictEqual([]);
+  });
+
+  it('[ZNS-10] no file of the red-scope group is at its old path under tools/scripts (invalid) @DL-322', () => {
+    expect(
+      RED_SCOPE_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
     ).toStrictEqual([]);
   });
 });

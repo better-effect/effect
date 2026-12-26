@@ -1,5 +1,7 @@
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { isRedScopePath } from '../check-red-scope.ts';
+import { isRedScopePath } from '../src/check-red-scope.ts';
 import {
   RED_SPEC,
   SECOND_RED_SPEC,
@@ -11,6 +13,7 @@ import {
   remove,
   expectEnding,
 } from '@better-effect/tools-test-support/pr-frozen';
+import type { ProcessResult, Repo } from '@better-effect/tools-test-support/pr-frozen';
 import {
   GENERATED_ATTRIBUTES,
   GENERATED_FILE,
@@ -22,10 +25,46 @@ import {
   headerLine,
   listedFiles,
   passedLine,
+  repoSettings,
+  runEntry,
   runRedScope,
 } from './support/red-scope.ts';
 
 const STUB_TEXT = 'export const stub = 1;\n';
+
+const COMPLETE_CONFIG = {
+  frozenPatterns: ['\\.spec\\.ts$', '(^|/)test/'],
+  neverFrozen: '^plans/',
+  sourceFiles: '^src/.+\\.ts$',
+  toolScripts: '^scripts/[^/]+\\.ts$',
+  runnerConfig: 'config/runner.json',
+  ownerPassLine: 'scripts/pass.ts',
+  stubGuide: 'docs/stubs.md',
+  hint: 'A hint.',
+};
+
+const BROKEN_PATTERN = '(';
+
+function configFile(repo: Repo): string {
+  return path.join(repo.cwd, 'red-scope.json');
+}
+
+function runWithConfig(repo: Repo, config: Readonly<object>): ProcessResult {
+  writeFileSync(configFile(repo), JSON.stringify(config));
+  return runEntry(repo, ['--config', configFile(repo)], { PR_BODY: PLAIN_BODY });
+}
+
+function withoutField(field: string): Readonly<object> {
+  return Object.fromEntries(Object.entries(COMPLETE_CONFIG).filter(([name]) => name !== field));
+}
+
+function refused(line: string): ProcessResult {
+  return { status: 2, stdout: '', output: `${line}\n` };
+}
+
+function badConfig(file: string): ProcessResult {
+  return refused(`check-red-scope: the config ${file} is missing or has a wrong field`);
+}
 
 afterEach(removeTempDirs);
 
@@ -189,6 +228,47 @@ describe('check-red-scope on its input', () => {
   });
 });
 
+describe('check-red-scope on its config file', () => {
+  it('[RS-24] a run without --config, with or without a commit, prints only the usage line on stderr and exits 2 (invalid)', () => {
+    const repo = makeRepo();
+    expect(runEntry(repo, [], { PR_BODY: PLAIN_BODY })).toStrictEqual(refused(USAGE_LINE));
+    expect(runEntry(repo, [repo.redSha])).toStrictEqual(refused(USAGE_LINE));
+  });
+
+  it('[RS-25] a config without its fields, without one of them, or with an empty frozenPatterns list exits 2 and names the file, and the complete config does not (invalid, valid)', () => {
+    const repo = makeRepo();
+    const bad = badConfig(configFile(repo));
+    expectEnding(runWithConfig(repo, COMPLETE_CONFIG), 0, NOT_CHECKED);
+    expect(runWithConfig(repo, {})).toStrictEqual(bad);
+    for (const field of Object.keys(COMPLETE_CONFIG)) {
+      expect(runWithConfig(repo, withoutField(field)), field).toStrictEqual(bad);
+    }
+    expect(runWithConfig(repo, { ...COMPLETE_CONFIG, frozenPatterns: [] })).toStrictEqual(bad);
+  });
+
+  it('[RS-26] a config with a pattern that does not compile, in the list or in a single field, exits 2 and names the file (invalid)', () => {
+    const repo = makeRepo();
+    const broken = [
+      { frozenPatterns: [...COMPLETE_CONFIG.frozenPatterns, BROKEN_PATTERN] },
+      { neverFrozen: BROKEN_PATTERN },
+      { sourceFiles: BROKEN_PATTERN },
+      { toolScripts: BROKEN_PATTERN },
+    ];
+    for (const change of broken) {
+      expect(
+        runWithConfig(repo, { ...COMPLETE_CONFIG, ...change }),
+        JSON.stringify(change),
+      ).toStrictEqual(badConfig(configFile(repo)));
+    }
+  });
+
+  it('[RS-27] a config file that does not exist exits 2 and names the file (exceptional)', () => {
+    const repo = makeRepo();
+    const missing = path.join(repo.cwd, 'missing.json');
+    expect(runEntry(repo, ['--config', missing, repo.redSha])).toStrictEqual(badConfig(missing));
+  });
+});
+
 describe('check-red-scope paths and message', () => {
   it('[RS-17] isRedScopePath accepts tools/scripts/not-implemented.d.ts and rejects tools/scripts/test-helper/x.ts, packages/core/package.json and docs/process.md (valid, invalid)', () => {
     const inScope = [
@@ -211,8 +291,8 @@ describe('check-red-scope paths and message', () => {
       '.changeset/config.json',
       'other/x.ts',
     ];
-    expect(inScope.filter((file) => !isRedScopePath(file))).toEqual([]);
-    expect(outOfScope.filter((file) => isRedScopePath(file))).toEqual([]);
+    expect(inScope.filter((file) => !isRedScopePath(file, repoSettings()))).toEqual([]);
+    expect(outOfScope.filter((file) => isRedScopePath(file, repoSettings()))).toEqual([]);
   });
 
   it('[RS-18] the error output ends with a hint that a stub belongs in tools/scripts/*.ts, and a stub in tools/scripts/airlocks/x.ts is listed (invalid)', () => {
@@ -259,8 +339,8 @@ describe('check-red-scope paths and message', () => {
       'packages/tools/entry/deep/src/x.ts',
       'packages/tools/entry/package.json',
     ]);
-    expect(isRedScopePath('packages/tools/entry/src/index.ts')).toBe(true);
-    expect(isRedScopePath('packages/tools/entry/src/notes.md')).toBe(false);
+    expect(isRedScopePath('packages/tools/entry/src/index.ts', repoSettings())).toBe(true);
+    expect(isRedScopePath('packages/tools/entry/src/notes.md', repoSettings())).toBe(false);
   });
 
   it('[RS-23] stubs under ze-factory/<group>/<name>/src and its airlocks folder are in scope, and a manifest, a nested src folder or a file at the root of ze-factory is listed (valid, invalid, exceptional)', () => {
@@ -280,8 +360,8 @@ describe('check-red-scope paths and message', () => {
       'ze-factory/contracts/model/package.json',
       'ze-factory/x.ts',
     ]);
-    expect(isRedScopePath('ze-factory/contracts/model/src/index.ts')).toBe(true);
-    expect(isRedScopePath('ze-factory/contracts/model/src/notes.md')).toBe(false);
+    expect(isRedScopePath('ze-factory/contracts/model/src/index.ts', repoSettings())).toBe(true);
+    expect(isRedScopePath('ze-factory/contracts/model/src/notes.md', repoSettings())).toBe(false);
   });
 
   it('[RS-21] a mark that reached main after the RED branch forked exempts the marked file, and no merge is needed (valid)', () => {

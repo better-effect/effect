@@ -10,8 +10,8 @@ import {
   botsOfConfig,
   redFilesOf,
   targetOf,
-} from '../red-scope-plan.ts';
-import type { PlanTarget } from '../red-scope-plan.ts';
+} from '../src/red-scope-plan.ts';
+import type { PlanTarget } from '../src/red-scope-plan.ts';
 import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 import {
   EDITED_AT,

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { addedLines } from '../red-scope-stubs.ts';
+import { addedLines } from '../src/red-scope-stubs.ts';
 import {
   commit,
   expectEnding,
