@@ -2,8 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { REPOSITORY_ROOT } from '../src/index.ts';
-import { filesAtBase, textAtBase } from './support/branch-base.ts';
-import { docsProblem, newDocsProblems } from './support/package-docs.ts';
+import { docsProblem } from './support/package-docs.ts';
 import type { PackageDocs } from './support/package-docs.ts';
 
 const PAGE = 'packages/demo/docs/a.md';
@@ -50,24 +49,9 @@ describe('the npm package of each package holds its doc pages', () => {
     expect(docsProblem(demo({}))).toBeUndefined();
   });
 
-  it('[PKDO-04] an old gap does not fail, and a new package, a first page or a lost entry does', () => {
-    expect(newDocsProblems([WITHOUT], () => WITHOUT)).toStrictEqual([]);
-    expect(newDocsProblems([WITHOUT], () => undefined)).toHaveLength(1);
-    expect(newDocsProblems([WITHOUT], () => ({ ...WITHOUT, pages: [] }))).toHaveLength(1);
-    expect(newDocsProblems([WITHOUT], () => WITH)).toHaveLength(1);
-    expect(newDocsProblems([WITH], () => WITHOUT)).toStrictEqual([]);
-  });
-
-  it('[PKDO-05] this branch adds no published package whose pages stay out of npm', () => {
+  it('[PKDO-04] each published package of this repository ships its pages', () => {
     const packages = currentPackages();
     expect(packages.map(({ folder }) => folder)).toContain('packages/core');
-    expect(textAtBase('packages/core/package.json').kind).toBe('text');
-    const problems = newDocsProblems(packages, (folder) => {
-      const manifest = textAtBase(`${folder}/package.json`);
-      return manifest.kind === 'text'
-        ? { folder, manifest: manifest.text, pages: filesAtBase(`${folder}/docs`) }
-        : undefined;
-    });
-    expect(problems).toStrictEqual([]);
+    expect(packages.flatMap((entry) => docsProblem(entry) ?? [])).toStrictEqual([]);
   });
 });

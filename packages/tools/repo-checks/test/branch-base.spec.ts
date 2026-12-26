@@ -8,7 +8,7 @@ import {
   isolatedGitEnvironment,
   writeTree,
 } from '@better-effect/tools-test-support/isolated-git';
-import { filesAtBase, textAtBase } from './support/branch-base.ts';
+import { branchBase } from './support/branch-base.ts';
 
 const temporary: string[] = [];
 
@@ -30,22 +30,34 @@ function branch(): string {
 describe('the files at the commit where the branch left main', () => {
   it('[BBS-01] a file and a folder have the content of the base, not of the worktree', () => {
     const root = branch();
-    expect(textAtBase('docs/a.md', root, 'main')).toStrictEqual({ kind: 'text', text: 'old\n' });
-    expect(filesAtBase('docs', root, 'main')).toStrictEqual(['docs/a.md', 'docs/b/c.md']);
+    expect(branchBase(root, 'main').textOf('docs/a.md')).toStrictEqual({
+      kind: 'text',
+      text: 'old\n',
+    });
+    expect(branchBase(root, 'main').filesIn('docs')).toStrictEqual(['docs/a.md', 'docs/b/c.md']);
   });
 
   it('[BBS-02] a file that the base does not hold is absent, and its folder is empty', () => {
     const root = branch();
-    expect(textAtBase('docs/d.md', root, 'main')).toStrictEqual({ kind: 'absent' });
-    expect(filesAtBase('packages', root, 'main')).toStrictEqual([]);
+    expect(branchBase(root, 'main').textOf('docs/d.md')).toStrictEqual({ kind: 'absent' });
+    expect(branchBase(root, 'main').filesIn('packages')).toStrictEqual([]);
   });
 
   it('[BBS-03] a base that the clone does not hold is named, and gives no files', () => {
     const root = branch();
-    expect(textAtBase('docs/a.md', root, 'gone')).toStrictEqual({
+    expect(branchBase(root, 'gone').textOf('docs/a.md')).toStrictEqual({
       kind: 'no-base',
       reason: 'gone is not a ref that this clone holds',
     });
-    expect(filesAtBase('docs', root, 'gone')).toStrictEqual([]);
+    expect(branchBase(root, 'gone').filesIn('docs')).toStrictEqual([]);
+  });
+
+  it('[BBS-04] an unchanged file, a deleted file and a file with a line break in its name have the text of the base', () => {
+    const root = branch();
+    rmSync(path.join(root, 'docs/a.md'));
+    const base = branchBase(root, 'main');
+    expect(base.textOf('docs/b/c.md')).toStrictEqual({ kind: 'text', text: 'old\n' });
+    expect(base.textOf('docs/a.md')).toStrictEqual({ kind: 'text', text: 'old\n' });
+    expect(base.textOf('docs/x\ny.md')).toStrictEqual({ kind: 'absent' });
   });
 });
