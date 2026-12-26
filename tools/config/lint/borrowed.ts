@@ -17,9 +17,9 @@ import {
 } from './scope-names.ts';
 import type { Scope } from './scope-names.ts';
 import { PRESET_ROWS } from './borrowed-presets.ts';
-import { CHANGED_ON, on, rootOff, rowBuilders } from '@better-effect/tools-lint-config';
+import { CHANGED_ON, ROOT_WARN, on, rootOff, rowBuilders } from '@better-effect/tools-lint-config';
 import type { BorrowedRow, RowBuilders } from '@better-effect/tools-lint-config';
-import { testOff } from './settings.ts';
+import { WARN_REASON, testOff } from './settings.ts';
 
 const ESLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
 const OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
@@ -149,6 +149,14 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
         on(CHANGED_SOURCES),
         on(TOOL_SCRIPTS),
         { ...CHANGED_ON, files: [...CHANGED_SOURCES, ...TOOL_SCRIPTS] },
+      ],
+    },
+    {
+      id: 'local/no-constant-copy',
+      host: OXLINT,
+      internal: [
+        { ...ROOT_WARN, files: CHANGED_SOURCES, reason: WARN_REASON },
+        { ...CHANGED_ON, files: CHANGED_SOURCES },
       ],
     },
     {

@@ -11,3 +11,4 @@ const SCOPED: ScopedSettings = scopedSettings({
 export const { testOff } = SCOPED;
 export const SOURCES_ONLY = SCOPED.sourcesOnly;
 export const RUNTIME_SOURCES_ONLY = SCOPED.runtimeSourcesOnly;
+export const WARN_REASON = 'warn for the repository; enforced on touched files';
