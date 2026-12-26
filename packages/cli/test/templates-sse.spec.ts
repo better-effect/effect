@@ -126,7 +126,9 @@ describe('cli/templates-sse', () => {
 };
 const result = [
   capture(() => formatSseEvent({ data: '', event: 'bad\\nevent' })),
+  capture(() => formatSseEvent({ data: '', event: 'bad\\revent' })),
   capture(() => formatSseEvent({ data: '', id: 'bad\\rid' })),
+  capture(() => formatSseEvent({ data: '', id: 'bad\\nid' })),
   capture(() => formatSseEvent({ data: '', id: 'bad\\u0000id' })),
 ];`,
     );
@@ -134,6 +136,8 @@ const result = [
     expect(result.stdout).toBe(
       JSON.stringify([
         'RangeError: formatSseEvent: event contains a line break',
+        'RangeError: formatSseEvent: event contains a line break',
+        'RangeError: formatSseEvent: id contains a line break',
         'RangeError: formatSseEvent: id contains a line break',
         'RangeError: formatSseEvent: id contains a null character',
       ]),
