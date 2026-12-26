@@ -12,13 +12,15 @@ import {
   sum,
   text,
 } from './pr-size-claims.ts';
-import type { Context, Result } from './pr-size-claims.ts';
+import type { Change, Context, Result } from './pr-size-claims.ts';
 import { RENAME_TRAILER_KEY, explainChange, renameOf } from './rename-text.ts';
 import type { Rename } from './rename-text.ts';
 
 export const RENAME_REFUSAL_MARK = 'Rename-only claim does not hold';
 const NOT_A_PLAIN_EDIT = 'not a plain edit';
 const PLAIN_EDIT = 'M';
+const ADDED_FILE = 'A';
+const CHANGESET: RegExp = Object.freeze(/^\.changeset\/[^/]+\.md$/u);
 
 type Counts = ReadonlyMap<string, number>;
 
@@ -26,6 +28,7 @@ export interface RenameClaim {
   readonly sha: string;
   readonly names: number;
   readonly raw: Counts;
+  readonly uncredited: Counts;
   readonly refused: string | undefined;
 }
 
@@ -101,14 +104,43 @@ function firstUnexplainedFile(
   return succeed(undefined);
 }
 
+function totalOf(parts: readonly Counts[]): Counts {
+  const total = new Map<string, number>();
+  for (const part of parts) {
+    for (const [file, count] of part) total.set(file, (total.get(file) ?? 0) + count);
+  }
+  return total;
+}
+
+const isNewChangeset = (change: Change): boolean =>
+  change.status === ADDED_FILE && CHANGESET.test(change.path);
+
+function changesIn(context: Context, sha: string): Result<readonly Change[]> {
+  const listing = git(context, ['diff', '-M', '--name-status', '-z', `${sha}^`, sha]);
+  return listing.ok
+    ? succeed(changesOf(text(listing)))
+    : refuse(`git diff failed for ${shortSha(sha)}`);
+}
+
+function changesToProve(
+  context: Context,
+  mergeBase: string,
+  changes: readonly Change[],
+): Result<readonly Change[]> {
+  const paths = changes.flatMap((change) => [change.from, change.path]);
+  const generated = generatedAmong(context, mergeBase, paths);
+  if (!generated.ok) return generated;
+  const isGenerated = (change: Change): boolean =>
+    generated.value.has(change.from) && generated.value.has(change.path);
+  return succeed(changes.filter((change) => !isNewChangeset(change) && !isGenerated(change)));
+}
+
 function refusalOf(
   context: Context,
   sha: string,
+  changes: readonly Change[],
   renames: readonly Rename[],
 ): Result<string | undefined> {
-  const listing = git(context, ['diff', '-M', '--name-status', '-z', `${sha}^`, sha]);
-  if (!listing.ok) return refuse(`git diff failed for ${shortSha(sha)}`);
-  const changes = changesOf(text(listing));
   const moved = changes.find((change) => change.status !== PLAIN_EDIT);
   if (moved !== undefined) return succeed(`${moved.path}: ${NOT_A_PLAIN_EDIT}`);
   return firstUnexplainedFile(
@@ -126,15 +158,30 @@ function verifyOne(
   trailers: readonly string[],
 ): Result<RenameClaim> {
   const named = namesOf(trailers);
-  const refused =
-    named.refused === undefined ? refusalOf(context, sha, named.renames) : succeed(named.refused);
+  const unproven: RenameClaim = {
+    sha,
+    names: trailers.length,
+    raw: new Map(),
+    uncredited: new Map(),
+    refused: named.refused,
+  };
+  if (named.refused !== undefined) return succeed(unproven);
+  const changes = changesIn(context, sha);
+  if (!changes.ok) return changes;
+  const toProve = changesToProve(context, mergeBase, changes.value);
+  if (!toProve.ok) return toProve;
+  const refused = refusalOf(context, sha, toProve.value, named.renames);
   if (!refused.ok) return refused;
-  const names = trailers.length;
-  if (refused.value !== undefined) {
-    return succeed({ sha, names, raw: new Map(), refused: refused.value });
-  }
-  const raw = addedBy(context, mergeBase, sha);
-  return raw.ok ? succeed({ sha, names, raw: raw.value, refused: undefined }) : raw;
+  if (refused.value !== undefined) return succeed({ ...unproven, refused: refused.value });
+  const added = addedBy(context, mergeBase, sha);
+  if (!added.ok) return added;
+  const changesets = new Set(changes.value.filter(isNewChangeset).map((change) => change.path));
+  const counted = [...added.value];
+  return succeed({
+    ...unproven,
+    raw: new Map(counted.filter(([file]) => !changesets.has(file))),
+    uncredited: new Map(counted.filter(([file]) => changesets.has(file))),
+  });
 }
 
 export function verifyRenames(
@@ -157,15 +204,13 @@ export function verifyRenames(
     mergeBase,
     shas.filter((sha) => !held.has(sha)),
   );
-  return others.ok ? succeed({ claims, others: others.value }) : others;
+  if (!others.ok) return others;
+  const uncredited = claims.map((claim) => claim.uncredited);
+  return succeed({ claims, others: totalOf([others.value, ...uncredited]) });
 }
 
 export function renameCredit(claims: readonly RenameClaim[]): Counts {
-  const credit = new Map<string, number>();
-  for (const claim of claims.filter(isHeld)) {
-    for (const [file, count] of claim.raw) credit.set(file, (credit.get(file) ?? 0) + count);
-  }
-  return credit;
+  return totalOf(claims.filter(isHeld).map((claim) => claim.raw));
 }
 
 export function renameLines(claims: readonly RenameClaim[], applied: number): readonly string[] {

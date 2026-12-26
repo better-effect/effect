@@ -35,6 +35,7 @@ interface GitOutput {
 
 export interface Change {
   readonly status: string;
+  readonly from: string;
   readonly path: string;
 }
 
@@ -151,7 +152,7 @@ export function changesOf(listing: string): readonly Change[] {
   while (index < tokens.length - 1) {
     const status = tokens[index] ?? '';
     const width = status.startsWith('R') || status.startsWith('C') ? 2 : 1;
-    changes.push({ status, path: tokens[index + width] ?? '' });
+    changes.push({ status, from: tokens[index + 1] ?? '', path: tokens[index + width] ?? '' });
     index += width + 1;
   }
   return changes;
