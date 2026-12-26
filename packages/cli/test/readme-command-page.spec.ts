@@ -57,10 +57,14 @@ describe('the README as the page of the command', () => {
     const sections = await commandSections();
     const found = sections.map(({ title, body }) => [
       title,
-      partsOf(body, '###').flatMap((part) => flagsIn(part.title)),
+      partsOf(body, '###')
+        .map((part) => flagsIn(part.title))
+        .filter((flags) => flags.length > 0),
     ]);
 
-    expect(found).toStrictEqual(COMMANDS.map((command) => [command, usageFlags(command)]));
+    expect(found).toStrictEqual(
+      COMMANDS.map((command) => [command, usageFlags(command).map((flag) => [flag])]),
+    );
   });
 
   it('[RCP-03] shows a sample for each command and each flag', async () => {
@@ -82,7 +86,9 @@ describe('the README as the page of the command', () => {
   it('[RCP-04] names the default report folder and the default batch size of the code', async () => {
     const sections = await commandSections();
 
-    expect(flagText(sections, 'upgrade', '--report-dir')).toContain(`\`${REPORT_DIR}\``);
+    expect(flagText(sections, 'upgrade', '--report-dir')).toContain(
+      `The default is \`${REPORT_DIR}\`.`,
+    );
     expect(flagText(sections, 'check', '--batch-size')).toContain(
       `The default is ${String(CHECK_DEFAULTS.agentBatchSize)}.`,
     );
