@@ -9,8 +9,22 @@ const APP = 'apps/website';
 const NX_TIMEOUT_MS = 240_000;
 const CATALOG_PINS: readonly string[] = [
   "  '@astrojs/check': 0.9.12",
-  "  '@astrojs/starlight': 0.43.2",
+  "  '@astrojs/mdx': 8.1.6",
+  "  '@astrojs/sitemap': 3.7.7",
+  "  '@tailwindcss/vite': 4.3.5",
   '  astro: 7.4.14',
+  '  astro-expressive-code: 0.44.4',
+  '  pagefind: 1.6.0',
+  '  tailwindcss: 4.3.5',
+];
+const STARLIGHT = '@astrojs/starlight';
+const SITE_PACKAGES: readonly string[] = [
+  '@astrojs/mdx',
+  '@astrojs/sitemap',
+  '@tailwindcss/vite',
+  'astro-expressive-code',
+  'pagefind',
+  'tailwindcss',
 ];
 const BANNED_SCRIPTS: readonly string[] = ['check', 'lint', 'format', 'format-check'];
 const TARGET_COMMANDS: Readonly<Record<string, string>> = {
@@ -158,5 +172,13 @@ describe('website project', () => {
     expect(stringsOf(own ?? defaults)).toEqual(
       expect.arrayContaining(['default', '^production', RULES_FILE_INPUT]),
     );
+  });
+
+  it('[WP-10] the catalog and the manifest hold no Starlight, and the manifest holds the six site packages', () => {
+    expect(textOf('pnpm-workspace.yaml')).not.toContain(STARLIGHT);
+    const dependencies = property(jsonOf(`${APP}/package.json`), 'devDependencies');
+    const names = Object.keys(isRecord(dependencies) ? dependencies : {});
+    expect(names).not.toContain(STARLIGHT);
+    expect(names).toEqual(expect.arrayContaining([...SITE_PACKAGES]));
   });
 });

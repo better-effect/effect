@@ -12,7 +12,7 @@ const PROBE_SECTION = `\n## ${PROBE_RULE}\n\n${PROBE_TEXT}\n`;
 const RULE_SECTION = /^## ([a-z][a-z0-9-]*)$/gm;
 const PAGE_HEADING = /<h1[^>]*>([^<]*)<\/h1>/;
 const SECTION_HEADING = /<h2\b[^>]*\bid="([^"]*)"/g;
-const SIDEBAR = /<nav\b[^>]*\bclass="sidebar(?:\s[^"]*)?"[^>]*>([\s\S]*?)<\/nav>/;
+const SIDEBAR = /<nav\b[^>]*\bdata-region="side-nav"[^>]*>([\s\S]*?)<\/nav>/;
 const CURRENT_LINK =
   /<a\b(?=[^>]*\baria-current="page")[^>]*\bhref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g;
 const TAG = /<[^>]*>/g;
