@@ -28,6 +28,8 @@
     "../../kernel/test/support/node-child.ts",
     "../../kernel/test/support/scratch-compile.ts",
     "../../../tools/scripts/changed-lint-public.ts",
+    "../../../tools/scripts/doc-sample-blocks.ts",
+    "../../../tools/scripts/doc-sample-model.ts",
     "../../../tools/scripts/lint-api.ts",
     "../../../tools/scripts/lint-api-casing-names.ts",
     "../../../tools/scripts/lint-api-casing-spelling.ts",
