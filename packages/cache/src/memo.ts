@@ -1,12 +1,18 @@
 import { causeOf, DEFAULT_CLOCK, panic, scope, settle } from '@better-effect/core';
 import type { Clock, Op, Result, RunContext } from '@better-effect/core';
 import { deliver, isMemoKey, loadContext, rejectedKind } from './memo-call.ts';
-import { committing, consulting } from './memo-commit.ts';
 import { withHandle } from './memo-handle.ts';
 import { sharesInFlight, usableCapacity } from './memo-options.ts';
 import { persistAtCall, readStored, waitOrAbort } from './memo-persist.ts';
 import type { MemoPersistOptions } from './memo-persist.ts';
-import { isCancelled, newLoad, readClock, slotTable } from './memo-slots.ts';
+import {
+  committing,
+  consulting,
+  isCancelled,
+  newLoad,
+  readClock,
+  slotTable,
+} from './memo-slots.ts';
 import type { Done, Load, PendingSlot } from './memo-slots.ts';
 import { storeQueue } from './memo-store-queue.ts';
 import type { StoreQueue } from './memo-store-queue.ts';
