@@ -20,7 +20,7 @@
  *
  * Runtime exports: 10 (`transaction`, `query`, `toDbFailure` and the seven failure
  * classes; proposed budget 12, Q-API-schedule-04; D-57 names "three functions and seven classes",
- * `isTransient` was dropped 1 Dec, DL-92). Type-only exports: 8.
+ * `isTransient` was dropped 1 Dec, DL-92; core exports its own, DL-169). Type-only exports: 8.
  */
 import type { IsolationLevel as KyselyIsolationLevel, Kysely } from "kysely";
 import type { Op } from "./core.js";
