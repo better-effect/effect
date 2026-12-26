@@ -184,15 +184,15 @@ async function eslintRules(file: string): Promise<EffectiveRules> {
   return normalizeRules(isRecord(rules) ? rules : {});
 }
 
-function readJsonFile(file: string): Readonly<Record<string, unknown>> {
+function readJSONFile(file: string): Readonly<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(readFileSync(path.join(REPO_ROOT, file), 'utf8'));
   return isRecord(parsed) ? parsed : {};
 }
 
 function oxlintRules(file: string): EffectiveRules {
-  const config = readJsonFile(OXLINT_CONFIG);
+  const config = readJSONFile(OXLINT_CONFIG);
   const extended = stringsOf(config['extends']).map((entry) =>
-    readJsonFile(path.join(path.dirname(OXLINT_CONFIG), entry)),
+    readJSONFile(path.join(path.dirname(OXLINT_CONFIG), entry)),
   );
   const categories = isRecord(config['categories']) ? config['categories'] : {};
   const categoryRules = Object.fromEntries(
