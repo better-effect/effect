@@ -37,7 +37,7 @@ const IN = {
 } as const satisfies Readonly<Record<string, Scope>>;
 const CORE_FILE = 'packages/core/src/index.ts';
 const SPEC_FILE = 'packages/core/test/unreachable.spec.ts';
-const OTHER_SPEC_FILE = 'packages/core/test/named-error.spec.ts';
+const OTHER_SPEC_FILE = 'packages/core/test/named-error-reexport.spec.ts';
 
 const buildHostBlocks = (
   host: LintHost,

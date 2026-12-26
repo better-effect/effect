@@ -22,7 +22,8 @@ import {
   untilAborted,
 } from '../../kernel/test/support/ops.ts';
 import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
-import { settleThenAbort, settleAborted, stackOf } from './support/outcome.ts';
+import { settleThenAbort, settleAborted } from '../../kernel/test/support/outcome.ts';
+import { stackOf } from './support/outcome.ts';
 
 async function rejecting(reason: unknown): Promise<never> {
   const pending = deferred<never>();

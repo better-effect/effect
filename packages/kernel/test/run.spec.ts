@@ -1,13 +1,13 @@
 import { describe, expect, it } from '@rstest/core';
-import { op } from '../../kernel/src/op.ts';
-import { settle } from '../../kernel/src/outcome.ts';
-import { err, ok } from '../../kernel/src/result.ts';
-import type { Result } from '../../kernel/src/result.ts';
-import { run } from '../../kernel/src/run.ts';
-import { NamedError } from '../../kernel/src/named-error.ts';
-import type { Op, RunContext } from '../../kernel/src/types.ts';
-import { deferred } from '../../kernel/test/support/deferred.ts';
-import { throwNow } from '../../kernel/test/support/ops.ts';
+import { op } from '../src/op.ts';
+import { settle } from '../src/outcome.ts';
+import { err, ok } from '../src/result.ts';
+import type { Result } from '../src/result.ts';
+import { run } from '../src/run.ts';
+import { NamedError } from '../src/named-error.ts';
+import type { Op, RunContext } from '../src/types.ts';
+import { deferred } from './support/deferred.ts';
+import { throwNow } from './support/ops.ts';
 
 class NotFound extends NamedError('NotFound')<{
   message: string;

@@ -1,13 +1,13 @@
 import { describe, expect, it } from '@rstest/core';
-import { op } from '../../kernel/src/op.ts';
-import { ok } from '../../kernel/src/result.ts';
-import { AbandonedWork, scope } from '../../kernel/src/scope.ts';
-import type { ScopeOptions } from '../../kernel/src/scope.ts';
-import { abortController } from '../../kernel/test/support/abort-controller.ts';
-import { deferred } from '../../kernel/test/support/deferred.ts';
-import { manualClock } from '../../kernel/test/support/manual-clock.ts';
-import { flushAll, throwNow, untilAborted } from '../../kernel/test/support/ops.ts';
-import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
+import { op } from '../src/op.ts';
+import { ok } from '../src/result.ts';
+import { AbandonedWork, scope } from '../src/scope.ts';
+import type { ScopeOptions } from '../src/scope.ts';
+import { abortController } from './support/abort-controller.ts';
+import { deferred } from './support/deferred.ts';
+import { manualClock } from './support/manual-clock.ts';
+import { flushAll, throwNow, untilAborted } from './support/ops.ts';
+import { rejectionOf } from './support/thrown-by.ts';
 import { watcher, stubborn, failingAs, sleeper, started, abandonedOf } from './support/scope.ts';
 
 describe('core/scope', () => {
@@ -191,7 +191,7 @@ describe('core/scope', () => {
   });
 
   it('[SD-02] the scope defaults are named, and passing them equals leaving them out', async () => {
-    const source: Record<string, unknown> = { ...(await import('../../kernel/src/scope.ts')) };
+    const source: Record<string, unknown> = { ...(await import('../src/scope.ts')) };
     expect(source['DEFAULT_ON_EXIT']).toBe('abort');
     expect(source['DEFAULT_ABANDON_AFTER']).toBe(Number.POSITIVE_INFINITY);
     const { DEFAULT_ON_EXIT: onExit, DEFAULT_ABANDON_AFTER: abandonAfter } = source;
@@ -206,8 +206,6 @@ describe('core/scope', () => {
     expect(abandoned.name).toBe('AbandonedWork');
     expect(abandoned.names).toStrictEqual(['a', 'b']);
     expect(abandoned.ms).toBe(250);
-    expect(abandoned.message).toContain('a');
-    expect(abandoned.message).toContain('b');
-    expect(abandoned.message).toContain('250');
+    expect(abandoned.message).toBe('abandoned after 250 ms: a, b');
   });
 });

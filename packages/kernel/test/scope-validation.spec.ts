@@ -1,9 +1,9 @@
 import { describe, expect, it } from '@rstest/core';
-import { op } from '../../kernel/src/op.ts';
-import { scope } from '../../kernel/src/scope.ts';
-import type { Op, Task } from '../../kernel/src/types.ts';
-import { expectType, typeOnly } from '../../kernel/test/support/expect-type.ts';
-import { settledPlain } from '../../kernel/test/support/ops.ts';
+import { op } from '../src/op.ts';
+import { scope } from '../src/scope.ts';
+import type { Op, Task } from '../src/types.ts';
+import { expectType, typeOnly } from './support/expect-type.ts';
+import { settledPlain } from './support/ops.ts';
 import { NotFound } from './support/scope.ts';
 import type { Db } from './support/scope.ts';
 
