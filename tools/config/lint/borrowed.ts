@@ -239,6 +239,11 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       host: OXLINT,
       internal: [{ ...CHANGED_ON, files: SPEC_FILES }],
     },
+    {
+      id: 'local/no-literal-expect',
+      host: OXLINT,
+      internal: [on(SPEC_FILES), { ...CHANGED_ON, files: SPEC_FILES }],
+    },
     { id: 'unicorn/no-array-sort', host: ESLINT, internal: [on(TS, [IN_PLACE_OPTIONS])] },
     { id: 'unicorn/no-array-reverse', host: ESLINT, internal: [on(TS, [IN_PLACE_OPTIONS])] },
     {
