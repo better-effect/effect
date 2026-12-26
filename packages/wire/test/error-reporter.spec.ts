@@ -264,7 +264,7 @@ describe('wire/error reporter', () => {
         },
       },
     );
-    await run(rejected);
+    expect(defectOf(await run(rejected))).toBe(abortReason);
     await rejected[Symbol.asyncDispose]();
     expect(reported).toStrictEqual([]);
   });
