@@ -1,24 +1,14 @@
 import { Buffer } from 'node:buffer';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt } from '@better-effect/zf-model';
-import type { GeneratorRun } from '@better-effect/zf-model';
+import { attempt, outputPathsOf } from '@better-effect/zf-model';
+import type { GeneratorOutput, GeneratorRun } from '@better-effect/zf-model';
 import type { Held } from './finish-common.ts';
 import type { ActInput } from './finish-stage.ts';
 import { isOutput } from './generate-memory.ts';
 
 const MAIN_REF = 'origin/main';
 const MAIN_RANGE = `HEAD...${MAIN_REF}`;
-
-export interface HeldRuns {
-  readonly runs: readonly GeneratorRun[];
-  readonly notes: readonly string[];
-}
-
-const NEXT_RUN =
-  'After the next run merged main, the first `change` writes the file again. When a gate needs the new file now, send no more change: end with the outcome `failed`, the reason `stopped` and the cause `environment: the conflict with main is cleared, the next run merges main`.';
-const IN_RUN =
-  'The director merges main in this run when the conflict is gone. It runs the generators again after that merge and commits the files that they write.';
 
 function decodedGitPath(path: string): string {
   if (!path.startsWith('"') || !path.endsWith('"')) return path;
@@ -68,6 +58,16 @@ export function gitPathsOf(names: string): readonly string[] {
     .map(decodedGitPath);
 }
 
+export interface HeldRuns {
+  readonly runs: readonly GeneratorRun[];
+  readonly notes: readonly string[];
+}
+
+const NEXT_RUN =
+  'After the next run merged main, the first `change` writes the file again. When a gate needs the new file now, send no more change: end with the outcome `failed`, the reason `stopped` and the cause `environment: the conflict with main is cleared, the next run merges main`.';
+const IN_RUN =
+  'The director merges main in this run when the conflict is gone. It runs the generators again after that merge and commits the files that they write.';
+
 function noteOf(run: GeneratorRun, file: string, inRun: boolean): string {
   return `The director did not run \`${run.command.join(' ')}\`: ${file} holds the text of main, and your branch has not merged that change of main yet. A run now writes the text of your branch and brings the conflict back. ${inRun ? IN_RUN : NEXT_RUN}`;
 }
@@ -94,16 +94,13 @@ function holdsMainText(a: ActInput, path: string, file: string): Op<boolean> {
 
 function heldOutput(
   a: ActInput,
-  input: {
-    readonly path: string;
-    readonly writes: string;
-    readonly changed: ReadonlySet<string>;
-  },
+  path: string,
+  changed: ReadonlySet<string>,
+  writes: GeneratorOutput,
 ): Op<string | undefined> {
   return op('held-output')(async (inner) => {
-    const { path, writes, changed } = input;
-    for (const file of changed) {
-      if (isOutput(writes, file) && (await inner.use(holdsMainText(a, path, file)))) return file;
+    for (const output of outputPathsOf(writes)) {
+      if (changed.has(output) && (await inner.use(holdsMainText(a, path, output)))) return output;
     }
     return undefined;
   });
@@ -121,8 +118,10 @@ export function runsWithoutMainText(
     const kept: GeneratorRun[] = [];
     const notes: string[] = [];
     for (const run of runs) {
-      const file = await inner.use(heldOutput(a, { path, writes: run.writes, changed }));
-      if (file !== undefined) {
+      const file = await inner.use(heldOutput(a, path, changed, run.writes));
+      if (file === undefined) {
+        kept.push(run);
+      } else {
         notes.push(noteOf(run, file, a.d.faults.mergeMainInRun === true));
         a.d.log.event({
           slot: held.slot.slot,
@@ -130,8 +129,6 @@ export function runsWithoutMainText(
           event: 'generate-held',
           detail: { command: run.command.join(' '), file },
         });
-      } else {
-        kept.push(run);
       }
     }
     return { runs: kept, notes };

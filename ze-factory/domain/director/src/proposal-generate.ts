@@ -6,8 +6,9 @@ import {
   generatorRunsForTasks,
   generatorRunsOf,
   isHostFault,
+  outputPathsOf,
 } from '@better-effect/zf-model';
-import type { GeneratorRun, StateError } from '@better-effect/zf-model';
+import type { GeneratorOutput, GeneratorRun, GitError, StateError } from '@better-effect/zf-model';
 import { ranOf } from '@better-effect/zf-ports';
 import { prepareEnv } from '@better-effect/zf-worktrees';
 import type { Held } from './finish-common.ts';
@@ -23,8 +24,8 @@ import {
 } from './generate-failures.ts';
 import type { SourceTree } from './generate-failures.ts';
 import { gitPathsOf, runsWithoutMainText } from './generate-main-text.ts';
-import { heldBack, literalStatus, settledOutput } from './generate-output.ts';
-import { passed } from './proposal-upkeep.ts';
+import { heldBack } from './generate-output.ts';
+import { changedBy, passed } from './proposal-upkeep.ts';
 import type { UpkeepInput } from './proposal-upkeep.ts';
 
 export const GENERATE_STEP_MS = 300_000;
@@ -162,6 +163,94 @@ function runsOf(a: ActInput, input: GenerateInput): Op<readonly GeneratorRun[]> 
       if (await inner.use(a.d.exists(`${input.path}/${run.writes}`))) runs.push(run);
     }
     return runs;
+  });
+}
+
+type Settled =
+  | { readonly kind: 'settled'; readonly written: readonly string[] }
+  | { readonly kind: 'failed' };
+
+const SAME: Settled = Object.freeze({ kind: 'settled', written: Object.freeze([]) });
+const UNTRACKED = '?? ';
+const FOLDER_LINE: Readonly<RegExp> = Object.freeze(/^\?\? (.+)\/$/u);
+
+interface OneRun {
+  readonly path: string;
+  readonly writes: GeneratorOutput;
+  readonly before: readonly string[];
+  readonly ok: boolean;
+}
+
+function folderOf(line: string): string | undefined {
+  return FOLDER_LINE.exec(line)?.[1];
+}
+
+function filesIn(folder: string, found: readonly { readonly path: string }[]): readonly string[] {
+  const prefix = `${folder}/`;
+  return found
+    .filter((entry) => entry.path.startsWith(prefix) && !entry.path.endsWith('/'))
+    .map((entry) => `${UNTRACKED}${entry.path}`);
+}
+
+function withFolderFiles(
+  lines: readonly string[],
+  found: readonly { readonly path: string }[],
+): readonly string[] {
+  return lines.flatMap((line) => {
+    const folder = folderOf(line);
+    return folder === undefined ? [line] : filesIn(folder, found);
+  });
+}
+
+function openedStatus(
+  a: ActInput,
+  path: string,
+  lines: readonly string[],
+): Op<readonly string[] | undefined> {
+  return op('generated-files')(async (inner) => {
+    if (!lines.some((line) => folderOf(line) !== undefined)) return lines;
+    const listed = await inner.use(attempt(a.d.git.changedPaths(path)));
+    return listed.kind === 'ok' ? [...new Set(withFolderFiles(lines, listed.value))] : undefined;
+  });
+}
+
+function statusBefore(a: ActInput, path: string): Op<readonly string[] | undefined> {
+  return op('generated-before')(async (inner) => {
+    const status = await inner.use(attempt(a.d.git.status(path)));
+    return status.kind === 'ok' ? inner.use(openedStatus(a, path, status.value)) : undefined;
+  });
+}
+
+function broughtBack(
+  a: ActInput,
+  path: string,
+  changed: readonly string[],
+  status: readonly string[],
+): Op<void, GitError | StateError> {
+  return op<{ errors: GitError | StateError }>('generated-brought-back')(async (inner) => {
+    const { git, files } = a.d;
+    const added = changed.filter((file) => status.includes(`${UNTRACKED}${file}`));
+    const edited = changed.filter((file) => !added.includes(file));
+    if (edited.length > 0) await inner.use(git.restoreUnstaged(path, edited));
+    for (const file of added) await inner.use(files.remove(`${path}/${file}`));
+  });
+}
+
+function settledOutput(a: ActInput, input: OneRun): Op<Settled> {
+  return op('generated-output')(async (inner) => {
+    const { git } = a.d;
+    const { path, writes, before, ok } = input;
+    const read = await inner.use(attempt(git.status(path)));
+    if (read.kind !== 'ok') return FAILED;
+    const after = await inner.use(openedStatus(a, path, read.value));
+    if (after === undefined) return FAILED;
+    const changed = changedBy(before, after, (file) => isOutput(writes, file));
+    if (changed.length === 0) return SAME;
+    const done = await inner.use(
+      attempt(ok ? git.stagePaths(path, changed) : broughtBack(a, path, changed, after)),
+    );
+    if (done.kind !== 'ok') return FAILED;
+    return ok ? { kind: 'settled', written: changed } : SAME;
   });
 }
 
@@ -360,15 +449,22 @@ export function regenerated(
     const kept = await inner.use(runsWithoutMainText(a, held, { path, runs: wanted }));
     const { runs } = kept;
     if (runs.length === 0) return { kind: 'done', written: [], notes: kept.notes };
-    const status = await inner.use(attempt(literalStatus(a, path)));
-    if (status.kind !== 'ok') return FAILED;
+    const before = await inner.use(statusBefore(a, path));
+    if (before === undefined) return FAILED;
     if (input.beside !== undefined) await inner.use(input.beside);
     const source = await inner.use(sourcesFor(a, input, runs));
-    const work = { path, runs, source, before: status.value, fresh, batch };
-    const all = await inner.use(madeAll(a, held, work));
-    const notes = [...kept.notes, ...all.notes];
-    const made = await inner.use(settledAll(a, work, { ...all, notes }));
-    if (made.kind === 'done' && made.written.length > 0) {
+    const written: string[] = [];
+    const notes = [...kept.notes];
+    for (const [at, run] of runs.entries()) {
+      if (d.stopped(held.slot.slot)) break;
+      const later = runs.slice(at).flatMap((each) => outputPathsOf(each.writes));
+      const place = { path, run, later, source };
+      const one = await inner.use(madeOnce(a, held, place, { before, fresh }));
+      if (one.kind !== 'done') return one;
+      written.push(...one.written);
+      if (one.note !== undefined) notes.push(one.note);
+    }
+    if (written.length > 0) {
       d.log.event({
         slot: held.slot.slot,
         runId: held.run.runId,
