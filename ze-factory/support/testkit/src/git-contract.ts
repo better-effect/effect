@@ -339,6 +339,24 @@ function remoteCases(): readonly GitContractCase[] {
           [FAILED, FAILED, FAILED],
         ),
     },
+    {
+      id: 'GCT-23',
+      title:
+        'createRemoteRef and deleteRemoteRef take the branch of a plan proof, and refuse one with a second folder',
+      kind: 'valid',
+      run: async ({ git, world }) => {
+        const ref = 'refs/heads/zf-plan/issue-9/octo-w-1@20261201T100000Z';
+        return outcome(
+          [
+            await settled(git.createRemoteRef({ ref, sha: world.base })),
+            await settled(git.remoteRefs('refs/heads/zf-plan/*')),
+            await settled(git.deleteRemoteRef({ ref, sha: undefined })),
+            await settled(git.createRemoteRef({ ref: `${ref}/x`, sha: world.base })),
+          ],
+          [{ ok: 'created' }, { ok: [ref] }, { ok: 'deleted' }, FAILED],
+        );
+      },
+    },
   ];
 }
 

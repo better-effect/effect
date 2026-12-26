@@ -85,7 +85,7 @@ describe('git push by sha: unit tests generated from this BDD description: Given
   );
 
   it(
-    '[ZGP-14] a gate branch and a test branch of the runner are pushed with no tracking ref, and a branch that only looks like one of them is refused (valid, invalid)',
+    '[ZGP-14] a gate branch, a test branch and a proof branch of the runner are pushed with no tracking ref, and a branch that only looks like one of them is refused (valid, invalid)',
     async () => {
       const world = build(lab);
       const sha = commit(lab, world.main, 'g.txt', 'two\n', 'second');
@@ -100,12 +100,18 @@ describe('git push by sha: unit tests generated from this BDD description: Given
       expect((await run(world.port().pushSha({ sha, branch: tests }))).kind).toBe('ok');
       expect(sh(lab, world.remote, 'rev-parse', `refs/heads/${tests}`)).toBe(sha);
       expect(sh(lab, world.main, 'for-each-ref', 'refs/remotes/origin/zf-tests')).toBe('');
+      const proof = 'zf-plan/issue-7/octo-w-1@20261201T100000Z';
+      expect((await run(world.port().pushSha({ sha, branch: proof }))).kind).toBe('ok');
+      expect(sh(lab, world.remote, 'rev-parse', `refs/heads/${proof}`)).toBe(sha);
+      expect(sh(lab, world.main, 'for-each-ref', 'refs/remotes/origin/zf-plan')).toBe('');
       const near = ['zf-tests/ze/worker/2/issue-7', 'zf-tests/ze/../one/2/issue-7'];
       for (const bad of [
         'zf-gates/issue-7',
         'zf-gates/blue/issue-7',
         `${branch}x`,
         `${tests}x`,
+        'zf-plan/issue-7',
+        `${proof}/x`,
         ...near,
       ]) {
         const failure = errorOf(await run(world.port().pushSha({ sha, branch: bad })));
