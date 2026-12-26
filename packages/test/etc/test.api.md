@@ -37,6 +37,15 @@ export interface FakeIdsOptions {
     readonly seed: number;
 }
 
+// @public
+export const fakeRandom: (options: FakeRandomOptions) => () => number;
+
+// @public
+export interface FakeRandomOptions {
+    // (undocumented)
+    readonly seed: string | number;
+}
+
 // (No @packageDocumentation comment for this package)
 
 ```
