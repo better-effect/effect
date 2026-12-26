@@ -7206,27 +7206,27 @@ export interface AirlockOptions<C> {
 export interface TransientAirlockOptions<C, T extends readonly TransientClass[]> extends AirlockOptions<C> {
   /**
    * Classes of classified errors that are safe to repeat. A call that ends in one of them is
-   * tried again, and these classes are removed from the returned op's failure type (DL-16).
+   * tried again (DL-16). These classes stay in the returned op's failure type.
    * Only classes whose instances carry `transient: true` are accepted (compile error otherwise);
    * lint `no-unsafe-transient` (error) checks the call sites. A SQL deadlock or serialization
    * failure is transient only on the airlock that wraps the whole transaction, never on a
    * statement-level one (DL-54, Q-P3-19 closed).
-   * ⚑ Q-API-core-13 (open): how the op ends when the tries are used up. The classes are gone
-   *   from `E`, so this spec reports the last transient error as a defect (the original
-   *   classified object); a typed "exhausted" failure is the alternative.
+   * When the retries run out, the op returns the last classified failure as a typed failure
+   * (`err(last)`), exactly like `retry()`: no defect and no wrapper.
+   * Decided: DL-201 (Q-API-core-13 closed).
    */
   readonly transient: T;
   /**
    * How the transient classes are retried. Default: on, with the `AIRLOCK_RETRY_*` constants
    * (3 extra tries, 100 ms base, ×2 with jitter, cap 2 s; DL-54, Q-P3-08 closed).
-   * `false` turns retry off: the listed classes then stay in the failure type, as if no list
+   * `false` turns retry off: the first classified failure is the result, as if no list
    * were given. Code migrated from Effect is written with `retry: false` (DL-56), because
    * Effect's promise wrapper does not retry.
    */
   readonly retry?: AirlockRetry;
 }
 
-/** The same list with retry switched off: nothing is repeated and nothing leaves the failure type. */
+/** The same list with retry switched off: nothing is repeated. */
 export interface NoRetryAirlockOptions<C, T extends readonly TransientClass[]> extends AirlockOptions<C> {
   readonly transient: T;
   readonly retry: false;
@@ -7271,7 +7271,7 @@ export declare function airlock<C, const T extends readonly TransientClass[]>(
 ): Airlock<C>;
 export declare function airlock<C, const T extends readonly TransientClass[]>(
   options: TransientAirlockOptions<C, T>,
-): Airlock<Exclude<C, InstanceType<T[number]>>>;
+): Airlock<C>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 5. NamedError failures
@@ -7837,7 +7837,7 @@ export declare function yieldNow(): Promise<void>;
 | `scope`: a child's undeclared failure or missing dep | 10 |
 | `all`: members' deps and failures are required of the parent; invalid `concurrency` | 11 |
 | A bare `timeout` adds `TimeoutLimitError` to `E`; durations are numbers | 12 |
-| `airlock` without a classifier; a transient class is not in the op's failures; `transient` takes classes; `release` with a second parameter | 13 |
+| `airlock` without a classifier; `transient` takes classes; `release` with a second parameter | 13 |
 | A fallback op's deps are required even when only one branch returns it | 14 |
 
 ## 4. Semantics
@@ -7977,9 +7977,9 @@ Words used below: an op **ends** `ok`, in a **typed failure**, in a **defect**, 
   - Tested by: B-Config-coreother01-19; B-Effect-coreconc01-58; B-Effect-coreconc02-{11, 13}.
 - **S-core-34** **Cleanup on abort.** An aborted body runs its `finally` blocks and `using` disposals exactly once; no body code after the aborted `await` runs. Whoever awaits the aborted op resumes only after that cleanup has finished. A region entered just before an abort still closes exactly once, and code after it sees the caller's original deps.
   - Tested by: B-Effect-coreconc01-{03, 59}; B-Scope-coreconc02-02.
-- **S-core-35** **`airlock`.** `airlock({ classify })(call)` is the one way to bring a promise-returning or throwing call into an op (DL-29; the promise-lifting helper is removed). `call` receives the run's own signal (no new controller). A resolved promise is `ok` and the classifier is not called; a rejection, or a synchronous throw inside `call`, goes through `classify` and becomes the typed failure; a classifier that throws is a defect. Without a `transient` list nothing is retried: one call, one result. On abort the op ends with the reason at once, without waiting for the promise and without calling `classify`; the abandoned promise's later result is ignored and its rejection is swallowed. With `transient: [ClassA, …]` (DL-16) a classified error of a listed class is tried again and the listed classes are removed from the op's failure type; the retry defaults and the opt-out are S-core-62.
-  - ⚑ D-61 / Q-B-coreconc01-10; Q-API-core-13: how the op ends when transient tries are used up; Q-API-core-18 (new): an airlock call builds an op without a name (recommended, not decided).
-  - Decided: DL-29 (29 Nov evening): an inline airlock with a classifier and no transient list replaces the removed helper; DL-54 (30 Nov): transient retry is on by default (DV-14, Q-P3-08, Q-P3-09 closed).
+- **S-core-35** **`airlock`.** `airlock({ classify })(call)` is the one way to bring a promise-returning or throwing call into an op (DL-29; the promise-lifting helper is removed). `call` receives the run's own signal (no new controller). A resolved promise is `ok` and the classifier is not called; a rejection, or a synchronous throw inside `call`, goes through `classify` and becomes the typed failure; a classifier that throws is a defect. Without a `transient` list nothing is retried: one call, one result. On abort the op ends with the reason at once, without waiting for the promise and without calling `classify`; the abandoned promise's later result is ignored and its rejection is swallowed. With `transient: [ClassA, …]` (DL-16) a classified error of a listed class is tried again; the listed classes stay in the op's failure type, because the last classified failure is the result when the retries run out (DL-201); the retry defaults and the opt-out are S-core-62.
+  - ⚑ D-61 / Q-B-coreconc01-10; Q-API-core-18 (new): an airlock call builds an op without a name (recommended, not decided).
+  - Decided: DL-29 (29 Nov evening): an inline airlock with a classifier and no transient list replaces the removed helper; DL-54 (30 Nov): transient retry is on by default (DV-14, Q-P3-08, Q-P3-09 closed); DL-201 (3 Dec): the last classified failure is a typed failure when the retries run out (Q-API-core-13 closed).
   - Tested by: B-Deferred-coreconc01-{03, 04}; B-Effect-coreconc01-{12, 13, 61}.
 - **S-core-36** **`shield`.** Inside `shield(op)` the signal never aborts: the op runs to completion, including later steps, recovery inside it and releases. If the caller is aborted meanwhile, the caller stays pending until the shielded op finishes and then ends `aborted` with the caller's reason; the shielded value or typed failure is dropped, and recovery placed outside the shield does not run. A defect raised inside the shield wins over the abort. Shielding a spawned child (`group.spawn(shield(child))`) or a whole scope works the same way.
   - ⚑ D-38 / Q-B-coreconc01-06 (recommended, not decided).
@@ -8098,9 +8098,9 @@ Words used below: an op **ends** `ok`, in a **typed failure**, in a **defect**, 
   - ⚑ Q-API-core-16 (new): should pass-through combinators keep the marker (recommended, not decided).
   - Decided: DL-48 (29 Nov): idempotency is a type that `retry` and `timeout` check (G6 QS-45).
   - Tested by: no behaviour statement yet (conformance test to be written from this rule).
-- **S-core-62** **Airlock transient retry.** With a `transient` list an airlock retries by default: `AIRLOCK_RETRY_TIMES` (3) extra tries; before each, a wait of at most `AIRLOCK_RETRY_BASE_MS` (100) × `AIRLOCK_RETRY_FACTOR` (2) per try, capped at `AIRLOCK_RETRY_MAX_DELAY_MS` (2 000), with full jitter, on the run's clock and random source. `retry: { times, base, factor, maxDelay }` replaces any of the four (the object lives in the user's shared `policies` module, DL-42: the airlock says which errors are transient, the policy says how to retry). `retry: false` turns retry off, and then the listed classes stay in the op's failure type. Only classes whose instances carry `transient: true` may be listed (compile error otherwise; lint `no-unsafe-transient`). A SQL deadlock or serialization failure is transient only on the airlock around the whole transaction. An abort during a wait ends the op at once. Code migrated from Effect is written with `retry: false`.
-  - ⚑ Q-API-core-13: how the op ends when the tries are used up; Q-API-core-17 (new): the flag is an instance field (recommended, not decided).
-  - Decided: DL-54 (30 Nov): defaults, opt-out, `transient` flag (Q-P3-08, Q-P3-09, Q-P3-19 closed); DL-42 (29 Nov): shared policies module; DL-56 (30 Nov): the migration writes `retry: false`.
+- **S-core-62** **Airlock transient retry.** With a `transient` list an airlock retries by default: `AIRLOCK_RETRY_TIMES` (3) extra tries; before each, a wait of at most `AIRLOCK_RETRY_BASE_MS` (100) × `AIRLOCK_RETRY_FACTOR` (2) per try, capped at `AIRLOCK_RETRY_MAX_DELAY_MS` (2 000), with full jitter, on the run's clock and random source. `retry: { times, base, factor, maxDelay }` replaces any of the four (the object lives in the user's shared `policies` module, DL-42: the airlock says which errors are transient, the policy says how to retry). When the retries run out, the op returns the last classified failure as a typed failure (`err(last)`), exactly like `retry()`: no defect and no wrapper (DL-201). `retry: false` turns retry off. The listed classes are in the op's failure type in both cases. Only classes whose instances carry `transient: true` may be listed (compile error otherwise; lint `no-unsafe-transient`). A SQL deadlock or serialization failure is transient only on the airlock around the whole transaction. An abort during a wait ends the op at once. Code migrated from Effect is written with `retry: false`.
+  - ⚑ Q-API-core-17 (new): the flag is an instance field (recommended, not decided).
+  - Decided: DL-54 (30 Nov): defaults, opt-out, `transient` flag (Q-P3-08, Q-P3-09, Q-P3-19 closed); DL-42 (29 Nov): shared policies module; DL-56 (30 Nov): the migration writes `retry: false`; DL-201 (3 Dec): the typed ending when the retries run out (Q-API-core-13 closed).
   - Tested by: no behaviour statement yet (conformance test to be written from this rule).
 - **S-core-63** **Platform feature check.** The first time a core function needs a platform feature (`AbortController`, `AbortSignal` with `any`, `timeout` and `throwIfAborted`, `Symbol.asyncDispose`), it checks that the feature exists. A missing one is a `TypeError` thrown by that call, whose message names the feature, the function that needed it and the fix: `import '@better-effect/core/shim'` as the first import of the entry file. The check runs once per feature and costs nothing afterwards. Core fails closed: it never continues with a missing feature.
   - Decided: DL-62 (30 Nov): feature check with a fix message naming the shim (Q-P3-32 closed).
@@ -8604,7 +8604,7 @@ Questions used that R5 does not cover yet (raised by batches finished after R5 w
 | Q-API-core-11 | Does `use` ever yield to the macrotask queue on its own? B-Effect-coreconc01-72 stops an endless `use` recursion with `timeout`, which needs a timer to fire. D-61 / Q-B-coreconc03-09 says the library yields "inside its own loops". | No. `await use(sub)` costs what `await sub(deps, ctx)` costs (DL-01, QG-09); a loop written by the application that never waits starves timers as any `async` loop does, and the docs say so. The yield of D-61 applies to `repeat` and stream loops | A counter in `use` that calls `scheduler.yield()` every N completions that did not wait: the statement holds as written, at a cost on every `use` and with a hidden reordering point |
 
 | Q-API-core-12 (**closed 30 Nov, DL-62 / Q-P3-31**) | `OpFailure` was what the removed throwing runner threw. Does it stay a core export? | **No: removed.** An edge that has to throw uses `unwrap`, which throws the typed failure itself | — |
-| Q-API-core-13 (new, propagation pass) | DL-16 removes `transient` classes from the op's failure type. How does the op end when the transient tries are used up? | A defect carrying the last classified transient error (the type has no room for it) | A typed `TransientExhausted { last, attempts }` failure added to the airlock's union (+1 export, visible to `recover`); or the transient classes stay in the union and only the retry is automatic. DV-14 and Q-P3-08 are decided (DL-54: retry on by default, `retry: false` keeps the classes in the union); the ending after the last try is still open |
+| Q-API-core-13 (**closed 3 Dec, DL-201 / Q121**) | How does the op end when the transient tries are used up? | **A typed failure:** the last classified failure, `err(last)`. It is part of the airlock's failure type, exactly like `retry()`; no defect and no wrapper | — (decided) |
 | Q-API-core-14 (new, pass 4) | DL-62 gives one result type with four kinds. An op called directly, `settle` and `allSettled` can only produce `ok` and `failure` (a defect or an abort rejects there). Should their types say so? | No: they are typed `Result<A, E>` like everything else (one type to learn); code branches with `r.kind === 'failure'` | Type them `Ok<A> \| Err<E>`: `if (r.kind !== 'ok') r.error` then compiles without a second check, at the price of a second spelling in hovers |
 | Q-API-core-15 (new, pass 4) | DL-46: for a logger the `errors` list becomes a native `AggregateError` (siblings) or `SuppressedError` (cleanup). Which function does the conversion, and does `unwrap` throw that native error when the result carries `errors`? | No new export yet. `unwrap` throws the primary ending unchanged and attaches nothing; the conversion is written out in the logging recipe (`@better-effect/opentelemetry` records one event per entry, S-otel-13) | A core `toError(result)` (+1 export) that `unwrap` also uses: the thrown value then differs from the original defect object when `errors` is present |
 | Q-API-core-16 (new, pass 4) | `idempotent(op)` marks one op; `timeout` keeps the marker. Should `map`, `tap`, `provide`, `shield`, `withSpan` and the other pass-through combinators keep it too? | No: only `timeout` keeps it; the op that is retried is marked (`retry(idempotent(…))`). An unmarked op is refused, never silently accepted | Keep it through every combinator that does not add a call: fewer re-marks, 10 more overloads, slower hovers (QG-05) |
@@ -8633,7 +8633,8 @@ Questions used that R5 does not cover yet (raised by batches finished after R5 w
 | D-01 field names of the result; D-02 `settle`; D-03 `TimeoutLimitError` | **open** (user-owned) | rows above |
 | Q-P3-14 inbound form of `airlock`; Q-P3-17 | **open** | `airlock` is outbound only here |
 | DL-19 `yieldNow`, DL-20 `liveOps` | decided 29 Nov, **not yet in this spec** (on neither propagation list) | reported as not done |
-| Q-API-core-13 to Q-API-core-20 | **open** (this spec's own) | rows above |
+| DL-201 the ending when the airlock retries run out (Q-API-core-13 closed) | decided 3 Dec, applied | `airlock` in §3, S-core-35, S-core-62 |
+| Q-API-core-14 to Q-API-core-20 | **open** (this spec's own) | rows above |
 
 ### 8.2a State after the propagation pass (29 Nov evening)
 
