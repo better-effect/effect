@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { panic } from '@better-effect/core';
+import { panic } from '@better-effect/kernel';
 import { isRecord, isString, outcomeMessage } from '@better-effect/kernel/guards';
 import { MISSING_CODE, readJsonFile } from '@better-effect/tools-io';
 import ts from 'typescript';
