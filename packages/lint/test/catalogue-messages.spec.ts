@@ -148,6 +148,41 @@ describe('catalogue fix format: guide link form', () => {
   });
 });
 
+describe('catalogue fix format: a guide link that is a full address', () => {
+  it('[DL-456][FF-34] [regression] one address at the end has no finding', () => {
+    expect(findingsOf('Write `x`. Guide: https://example.com/guide#a-b')).toStrictEqual([]);
+  });
+
+  it('[DL-456][FF-35] an address in the middle of the fix is reported', () => {
+    expect(reasonsOf('Write `x`. Guide: https://example.com/a. Then add `y`')).toStrictEqual([
+      'guide-not-last',
+    ]);
+  });
+
+  it('[DL-456][FF-36] a dot after the address is reported', () => {
+    expect(reasonsOf('Write `x`. Guide: https://example.com/a.')).toStrictEqual(['guide-not-last']);
+  });
+
+  it('[DL-456][FF-37] two links are reported, also when one is an anchor', () => {
+    expect(
+      reasonsOf(
+        'Write `x`. Guide: https://example.com/a Guide: https://example.com/b',
+        'Write `x`. Guide: https://example.com/a; see `#b`',
+      ),
+    ).toStrictEqual(['guide-not-last', 'guide-not-last']);
+  });
+
+  it('[DL-456][FF-38] the word or inside an address is not a choice', () => {
+    expect(findingsOf('Write `x`. Guide: https://example.com/this-or-that')).toStrictEqual([]);
+  });
+
+  it('[DL-456][FF-39] [regression] an address inside a code span is not a guide link', () => {
+    expect(findingsOf('Write `Guide: https://example.com/a` in the page, add `y`')).toStrictEqual(
+      [],
+    );
+  });
+});
+
 describe('catalogue fix format: exports that exist', () => {
   it('[DL-456][FF-18] [regression] a call of an exported name from a known package has no finding', () => {
     expect(findingsOf('Write `decode(schema)(input)` from `@better-effect/schema`')).toStrictEqual(
