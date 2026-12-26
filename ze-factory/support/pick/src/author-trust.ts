@@ -1,39 +1,15 @@
 import { isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
+import { BOT_SUFFIX, NO_TRUSTED_LOGINS, ownerOfBot } from './acting-login.ts';
+import type { AuthorTrust } from './acting-login.ts';
+
+export { NO_TRUSTED_LOGINS };
 
 export const TRUSTED_ASSOCIATIONS: readonly string[] = Object.freeze([
   'OWNER',
   'MEMBER',
   'COLLABORATOR',
 ]);
-
-const BOT_SUFFIX = '[bot]';
-
-export interface AuthorTrust {
-  readonly trustedLogins: readonly string[];
-  readonly actsFor?: Readonly<Record<string, string>>;
-}
-
-export const NO_TRUSTED_LOGINS: AuthorTrust = Object.freeze({
-  trustedLogins: Object.freeze([]),
-});
-
-function ownerOfBot(login: string, trust: AuthorTrust): string | undefined {
-  const bot = login.toLowerCase();
-  if (!bot.endsWith(BOT_SUFFIX)) return undefined;
-  return Object.entries(trust.actsFor ?? {}).find(([name]) => name.toLowerCase() === bot)?.[1];
-}
-
-export function actingLogin(login: string, trust: AuthorTrust): string {
-  return ownerOfBot(login, trust) ?? login;
-}
-
-export function botsOf(login: string, trust: AuthorTrust): readonly string[] {
-  const owner = login.toLowerCase();
-  return Object.entries(trust.actsFor ?? {})
-    .filter(([bot, name]) => bot.endsWith(BOT_SUFFIX) && name.toLowerCase() === owner)
-    .map(([bot]) => bot);
-}
 
 export function isTrustedAuthor(
   author: { readonly login: string; readonly association: string },

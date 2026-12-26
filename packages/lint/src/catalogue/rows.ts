@@ -47,7 +47,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       goal: 'Exported functions declare their return type, so op types stay visible',
       severity: 'warn',
       needs: 'syntax',
-      fix: 'suggestion',
+      fix: 'fix',
       letter: 'S',
       status: 'built',
       docRow: 'REPLAN-tooling §3.3',
@@ -173,6 +173,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
           "this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect",
           "use this op's own `fail` and declare the error in this op's spec",
         ],
+        foreignUse: [
+          "this `use(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so a failure of its sub-op ends the run as a defect",
+          "use this op's own `use` and declare the errors and deps of the sub-op in this op's spec",
+        ],
       },
     }),
   ),
@@ -220,6 +224,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         callUnreachable: [
           'A thrown `Error` marks a branch that cannot happen',
           'Call `return unreachable(...)` to end it as a defect on purpose',
+        ],
+        panicInOp: [
+          'A `panic` of a failure that the op declares ends the run as a defect, so `recover` and `retryOnError` never see it',
+          'Return it with `return ctx.fail(new X(...))`',
         ],
       },
     }),
@@ -334,9 +342,9 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
           'The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost',
           'check `kind` of the result before you use the value',
         ],
-        expectOk: [
+        assertOk: [
           'A test drops the result of `run` or `settle`',
-          'wrap the awaited call in `expectOk(...)`',
+          'wrap the awaited call in `assertOk(...)`',
         ],
       },
       status: 'built',
@@ -389,7 +397,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-ambient-clock',
-      goal: 'Time and randomness come from the op context (G2)',
+      goal: 'Time and randomness come from the op context, and IDs from the `ids` dep (G2)',
       severity: 'warn',
       needs: 'syntax',
       fix: 'suggestion',
@@ -398,6 +406,14 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         ambientClock: [
           '`Date.now`, `new Date`, `setTimeout`, `setInterval` or `Math.random` inside an op cannot be controlled in tests',
           'Replace the ambient call with `now()` for the time, `await sleep(ms)` for a wait and `random()` for a random number, all from the op context',
+        ],
+        ambientUUID: [
+          '`crypto.randomUUID` inside an op makes an ID that tests cannot predict',
+          'Declare `deps: { ids: IdSource }` on the op with `IdSource` from `@better-effect/core`, call `deps.ids.randomUUID()`, wire `cryptoIds` from `@better-effect/core` in the app, pass `fakeIds({ seed: 1 })` from `@better-effect/test` in tests, and do not write your own ID wrapper; see `#rule-no-ambient-clock`',
+        ],
+        ambientRandomBytes: [
+          '`crypto.getRandomValues` inside an op makes random bytes that tests cannot predict',
+          'Declare `deps: { ids: IdSource }` on the op with `IdSource` from `@better-effect/core`, call `deps.ids.randomBytes(length)` for a new `Uint8Array`, wire `cryptoIds` from `@better-effect/core` in the app, pass `fakeIds({ seed: 1 })` from `@better-effect/test` in tests, and do not write your own ID wrapper; see `#rule-no-ambient-clock`',
         ],
         useNow: [
           'The op context has a clock that tests can control',
@@ -1438,6 +1454,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
           'a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
           'read the outcome with `settle`',
         ],
+        rawCatchSync: [
+          'a `catch` clause around a synchronous call is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
+          'move the call into a file under `airlocks/`, wrap it there in `airlockSync(call, toFailure)`, and rethrow through `panic()`, never with `throw`. Guide: https://better-effect.dev/api/core/airlockSync',
+        ],
         promiseCatch: [
           '`.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)',
           'remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option',
@@ -1509,7 +1529,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'airlock-at-edges',
-      goal: '`airlock` is called only in a border folder (`airlocks/**`) or the kernel (DL-196)',
+      goal: '`airlock` and `airlockSync` are called only in a border folder (`airlocks/**`) or the kernel (DL-196, DL-278)',
       severity: 'error',
       needs: 'syntax',
       fix: 'none',
@@ -1517,11 +1537,11 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       docRow: 'D1 DL-196',
       messages: {
         airlockOutsideEdge: [
-          '`airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
-          'move the call into a file under `{{borders}}`, export the op from there and import it where it is used',
+          '`airlock(...)` or `airlockSync(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
+          'move the call into a file under `{{borders}}`, export the function that holds the call from there and import it where it is used',
         ],
         borderConfigUnreadable: [
-          '`airlock(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
+          '`airlock(...)` or `airlockSync(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
           'make `{{config}}` valid JSON; comments are allowed in it',
         ],
       },
@@ -1941,6 +1961,51 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'warn',
       what: 'A `throw` inside `catch` drops the caught error, so the original failure is lost',
       how: 'Pass the caught error as `{ cause: error }` to the new error',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'complexity',
+      goal: 'Borrowed: a function has few branches (EA-01)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'RS',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.2',
+      what: 'A function has too many branches to follow',
+      how: 'Move a group of branches into a named helper function, as in `const kind = kindOf(input)`',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'max-depth',
+      goal: 'Borrowed: blocks are not nested deeply (EA-01)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'RS',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.2',
+      what: 'Blocks are nested too deeply to follow',
+      how: 'Return early to remove a level of nesting, as in `if (!ready) return;`',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'max-lines-per-function',
+      goal: 'Borrowed: a function is short enough to read at a glance (EA-04)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'RS',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.2',
+      what: 'A function is too long to read at a glance',
+      how: 'Extract named steps into functions of their own, as in `const parsed = parseInput(input)`',
     }),
   ),
   Object.freeze(

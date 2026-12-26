@@ -3,8 +3,9 @@ import { generateKeyPairSync } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { keyOfFile, keyOfText } from '../src/app-key.ts';
-import { run } from '@better-effect/kernel';
+import { isMissing } from '../src/airlocks/app-key.ts';
+import { keyOfFile, keyOfText, keyPathOf } from '../src/app-key.ts';
+import { ok, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { KeyObject } from 'node:crypto';
 import type { TrackerError } from '@better-effect/zf-model';
@@ -40,7 +41,7 @@ async function whyOf(work: Op<KeyObject, TrackerError>): Promise<string> {
   return found.kind === 'failure' ? found.error.message : found.kind;
 }
 
-describe('the private key of the App: unit tests generated from this BDD description: Given a key file or a key text, When the runner reads it, Then only an RSA key is taken, and a file that others can read, that is inside the repository, also through a link, or that is missing is refused with a text that holds no path and no key', () => {
+describe('the private key of the App: unit tests generated from this BDD description: Given a key file or a key text, When the runner reads it, Then only an RSA key is taken, and a file that others can read, that is inside the repository, also through a link, or that is missing is refused with a text that holds no path and no key, a path from the home folder also gives a path of Windows, and only a file that is not there counts as missing', () => {
   it('[GHAK-01] a private file outside the repository is read, by its full path and from the home folder (valid)', async () => {
     expect(await read(written('key.pem', 0o600))).toBe('key');
     expect(await read('~/key.pem')).toBe('key');
@@ -77,5 +78,27 @@ describe('the private key of the App: unit tests generated from this BDD descrip
 
   it('[GHAK-05] a key text of one line with written line ends is read (valid)', async () => {
     expect(await whyOf(keyOfText(PAIR.pem.replaceAll('\n', String.raw`\n`)))).toBe('key');
+  });
+
+  it('[GHAK-06] a path from the home folder resolves on Windows and on other systems, and a full path stays (valid)', () => {
+    const file = '~/.config/runner/app.pem';
+    const windows = { file, home: String.raw`C:\Users\octo` };
+    expect(keyPathOf(windows, path.win32)).toBe(String.raw`C:\Users\octo\.config\runner\app.pem`);
+    expect(keyPathOf({ file, home: '/home/octo' }, path.posix)).toBe(
+      '/home/octo/.config/runner/app.pem',
+    );
+    expect(keyPathOf({ file: '/keys/app.pem', home: '/home/octo' }, path.posix)).toBe(
+      '/keys/app.pem',
+    );
+  });
+
+  it('[GHAK-07] a file or a folder that is not there is missing, and a closed file, a folder, a broken link and a path that cannot be read are not (valid, invalid, exceptional)', () => {
+    expect(isMissing(path.join(lab.home, 'none.pem'))).toStrictEqual(ok(true));
+    expect(isMissing(path.join(lab.home, 'none', 'app.pem'))).toStrictEqual(ok(true));
+    expect(isMissing(written('closed.pem', 0o000))).toStrictEqual(ok(false));
+    expect(isMissing(lab.repository)).toStrictEqual(ok(false));
+    symlinkSync(path.join(lab.home, 'gone.pem'), path.join(lab.home, 'broken.pem'));
+    expect(isMissing(path.join(lab.home, 'broken.pem'))).toStrictEqual(ok(false));
+    expect(isMissing(`${lab.home}/\0`).kind).toBe('failure');
   });
 });

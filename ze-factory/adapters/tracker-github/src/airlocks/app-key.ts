@@ -1,6 +1,6 @@
 import { createPrivateKey } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
-import { closeSync, fstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
+import { closeSync, fstatSync, lstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
 import process from 'node:process';
 import { err, ok, settleSync } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
@@ -9,6 +9,13 @@ import { loginLost } from '../login-lost.ts';
 
 const OTHERS = 0o077;
 const FILE = 'the private key file of the App';
+
+export function isMissing(file: string): Result<boolean, TrackerError> {
+  const seen = settleSync(() => lstatSync(file, { throwIfNoEntry: false }));
+  return seen.kind === 'ok'
+    ? ok(seen.value === undefined)
+    : err(loginLost(`${FILE} cannot be read`));
+}
 
 export function realFile(file: string): Result<string, TrackerError> {
   const real = settleSync(() => realpathSync(file));

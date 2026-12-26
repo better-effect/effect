@@ -5,9 +5,12 @@ export type {
   ItemChanges,
   ItemEvents,
 } from './change-feed.ts';
+export type { CallBatch, CallTime, CallTimes } from './call-times.ts';
+export type { LoopBlock, LoopLag, LoopProbe, LoopProbeHooks } from './loop-probe.ts';
+export type { EndedRun, RootPlace, RunPlace, Tracing } from './tracing.ts';
 export type { AttemptLedger } from './attempts-port.ts';
 export type { BoardRead, BoardSource } from './board.ts';
-export type { ClaimRefsPort } from './claim-refs-port.ts';
+export type { ClaimRefReads, ClaimRefsPort } from './claim-refs-port.ts';
 export { ranOf } from './exec-ran.ts';
 export type { Ran } from './exec-ran.ts';
 export type { Exec, ExecInput, ExecOutput } from './exec.ts';
@@ -34,12 +37,22 @@ export type { OwnerProof, OwnerStanding } from './owner-proof.ts';
 export type {
   CiJob,
   CiRun,
+  CiRunReads,
   CiRunsPort,
   CiStep,
   GateAnswer,
   GateAsk,
   GateExecutor,
 } from './gate-executor.ts';
+export type {
+  CiTextsPort,
+  RemoteAnswer,
+  RemoteAsk,
+  RemoteTree,
+  RemoteUnit,
+  RemoteUnitRun,
+  RequestExecutor,
+} from './request-executor.ts';
 export type { FileWatch, FileWatchInput, WatchFile } from './file-watch.ts';
 export type { HeavyKind, HeavyLanes, LaneHolder, LaneGroup, LaneTaken } from './heavy-lanes.ts';
 export { CLAIM_REF_UNCLEAR, GIT_NO_FSMONITOR, GIT_NO_HOOKS } from './git.ts';
@@ -48,6 +61,7 @@ export type {
   MergedBranches,
   RemovedBranch,
   ChangedPath,
+  CommitFacts,
   CommitRange,
   ConfigFinding,
   GitPort,
@@ -55,6 +69,8 @@ export type {
   MergeCheck,
   MergeMode,
   MergedCommit,
+  TreeCommit,
+  TreeCommitAsk,
   ProcessEntry,
   RemoteRefDrop,
   RemoteRefMake,
@@ -98,3 +114,5 @@ export type {
   TrackerBudget,
   WriteLaneReport,
 } from './gh-budget.ts';
+export { every, tickerOn } from './ticker.ts';
+export type { Ticker } from './ticker.ts';
