@@ -34,6 +34,12 @@ export function hasMain(cwd: string): Op<boolean> {
   return succeeds('has-main', cwd, ['rev-parse', '--verify', '--quiet', MAIN_REF]);
 }
 
+export function mainSha(cwd: string): Op<string, PlanBaseError> {
+  return op<{ errors: PlanBaseError }>('main-sha')(async (ctx) =>
+    (await ctx.use(textOf(cwd, ['rev-parse', '--verify', MAIN_REF]))).trim(),
+  );
+}
+
 export function isCommit(cwd: string, sha: string): Op<boolean> {
   return succeeds('is-commit', cwd, ['cat-file', '-e', `${sha}^{commit}`]);
 }

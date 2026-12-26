@@ -15,4 +15,6 @@ export type { MainFacts } from './measures.ts';
 export { MEASURE_PREFIX, planMeasures, READER_LIMIT, shortReaders } from './plan-measures.ts';
 export { anchorsOf, listingOf, readBase } from './plan.ts';
 export { changedPaths, MAIN_REF, PlanBaseError } from './repository.ts';
+export { planRefresh, refreshedBody } from './refresh.ts';
+export type { Refresh, RefreshAsk } from './refresh.ts';
 export type { MeasureSite } from './plan-measures.ts';

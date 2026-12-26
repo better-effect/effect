@@ -14,6 +14,7 @@ import { enterPool, finishingFrom } from './finish-pool.ts';
 import { madeOrderOf, madeRequest } from './finish-made.ts';
 import { intakeOf, orderOf } from './finish-intake.ts';
 import type { Ending, FinishDeps, FinishRequest, FinishResult } from './finish-types.ts';
+import { runnerTableOf } from '@better-effect/zf-process-rules';
 import { patchSlot } from '@better-effect/zf-state';
 
 export { afterRun, RELEASE_OF, WORKTREE_OF } from './finish-state.ts';
@@ -62,6 +63,10 @@ function assigned(d: FinishDeps, held: Held, r: FinishRequest): WorkOrder | unde
   return r.from === 'made' && r.made !== undefined ? madeOrderOf(d, held, r.made) : undefined;
 }
 
+function depsFor(d: FinishDeps, r: FinishRequest): FinishDeps {
+  return r.from === 'made' ? { ...d, table: runnerTableOf(d.table) } : d;
+}
+
 function inner(d: FinishDeps, first: FinishRequest): Op<FinishResult, StateError> {
   return op<{ errors: StateError }>('finish-run-inner')(async (ctx) => {
     const held = heldOf(d, first.slot);
@@ -72,7 +77,7 @@ function inner(d: FinishDeps, first: FinishRequest): Op<FinishResult, StateError
     const r = await ctx.use(madeRequest(d, first, held, stored !== undefined));
     const order = stored ?? assigned(d, held, r);
     const intake = await ctx.use(
-      timedBy(d.meterOf?.(r.slot), 'finish:intake', intakeOf(d, r, held, order)),
+      timedBy(d.meterOf?.(r.slot), 'finish:intake', intakeOf(depsFor(d, r), r, held, order)),
     );
     if (intake.kind === 'out') return intake.value;
     if (intake.kind === 'ending')
@@ -80,7 +85,7 @@ function inner(d: FinishDeps, first: FinishRequest): Op<FinishResult, StateError
     if (order === undefined) return { kind: 'no-run' };
     await ctx.use(closeRound(d, r.slot));
     await ctx.use(enterPool(d, r.slot, intake.result));
-    const step = await ctx.use(act({ d, r, order, result: intake.result }));
+    const step = await ctx.use(act({ d: depsFor(d, r), r, order, result: intake.result }));
     if (step.kind === 'out') return step.value;
     if (step.kind === 'ending') {
       return ctx.use(

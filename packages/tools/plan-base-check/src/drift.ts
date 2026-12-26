@@ -30,7 +30,7 @@ function isTouched(anchor: Anchor, hunk: Hunk): boolean {
   return hunk.start <= anchor.last && hunk.start + hunk.removed - 1 >= anchor.first;
 }
 
-function shiftOf(line: number, hunks: readonly Hunk[]): number {
+export function shiftOf(line: number, hunks: readonly Hunk[]): number {
   return hunks
     .filter((hunk) => (hunk.removed === 0 ? hunk.start < line : hunk.start + hunk.removed <= line))
     .reduce((sum, hunk) => sum + hunk.added - hunk.removed, 0);
