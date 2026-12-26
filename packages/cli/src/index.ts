@@ -92,6 +92,13 @@ export type {
   RuntimeOptions,
   RuntimeSeries,
 } from './bench/runtime.ts';
+export type {
+  BenchComparison,
+  BenchFailure,
+  BenchSide,
+  BenchTask,
+  ProjectBenches,
+} from './bench/project-benches.ts';
 export { LOCKFILE_NAMES, preflight, satisfiesRange } from './preflight.ts';
 export type { PreflightOptions, PreflightResult } from './preflight.ts';
 export { DEFAULT_HARNESS_RUNS, GATE_LIMITS, runHarness } from './harness.ts';

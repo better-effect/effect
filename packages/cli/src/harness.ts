@@ -2,6 +2,7 @@ import { arch, cpus, platform, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
+import type { ProjectBenches } from './bench/project-benches.ts';
 import { measureBundles, readEntries } from './bench/bundle.ts';
 import type { BundleSizes, EntryMap } from './bench/bundle.ts';
 import { RUNTIME_DEFAULTS, measureRuntime } from './bench/runtime.ts';
@@ -84,6 +85,7 @@ export interface HarnessResult {
     readonly after: readonly RuntimeSeries[];
   };
   readonly gateMisses: readonly GateMiss[];
+  readonly benches?: ProjectBenches;
   readonly exitCode: 0 | 4;
 }
 
