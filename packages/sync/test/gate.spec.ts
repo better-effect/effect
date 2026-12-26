@@ -176,7 +176,13 @@ describe('sync/gate', () => {
         return panic(boom);
       },
     };
-    expect(() => gate(hostile)).toThrow(boom);
+    let caught: unknown;
+    try {
+      gate(hostile);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBe(boom);
     let reads = 0;
     const waitOptions = {
       get signal(): AbortSignal {
