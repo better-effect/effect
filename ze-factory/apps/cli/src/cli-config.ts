@@ -47,6 +47,7 @@ import { cloneCareIn } from './cli-config-clone-care.ts';
 import { intakeConfigOf } from './cli-config-intake.ts';
 import { jobsConfigIn } from './cli-config-jobs.ts';
 import { gateJudgeIn } from './cli-config-gate-judge.ts';
+import { earlyGatesIn } from './cli-config-early-gates.ts';
 import { gateLanesIn } from './cli-config-gate-lanes.ts';
 import { lintPartsIn } from './cli-config-lint-parts.ts';
 import { warmStartIn } from './cli-config-warm.ts';
@@ -72,6 +73,7 @@ import { readyBufferIn } from './cli-config-ready.ts';
 import { startChecksIn } from './cli-config-start-checks.ts';
 import { flowIn } from './cli-config-flow.ts';
 import { changeFeedIn } from './cli-config-change-feed.ts';
+import { gaugesIn, otelIn } from './cli-config-otel.ts';
 import { stallIn } from './cli-config-stall.ts';
 import { prLinesIn } from './cli-config-pr-lines.ts';
 import { orderSpeedIn } from './cli-config-order-speed.ts';
@@ -313,6 +315,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...gateReuseIn(root, problems),
     ...gateJudgeIn(root, problems),
     ...gateLanesIn(root, problems),
+    ...earlyGatesIn(root, problems),
     ...lintPartsIn(root, problems),
     healMainClone: healOf(root, problems),
     sandboxWorkOrders: sandboxOf(root, problems),
@@ -340,6 +343,8 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...orderSpeedIn(root, problems),
     ...flowIn(root, problems),
     ...changeFeedIn(root, problems),
+    ...otelIn(root, problems),
+    ...gaugesIn(root, problems),
     ...stallIn(root, problems),
     ...prLinesIn(root, problems),
     ...sessionChecksIn(root, problems),

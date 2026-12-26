@@ -13,6 +13,12 @@
       "import": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./trace-ids": {
+      "@better-effect/source": "./src/trace-ids.ts",
+      "types": "./src/trace-ids.ts",
+      "import": "./src/trace-ids.ts",
+      "default": "./src/trace-ids.ts"
+    },
     "./package.json": "./package.json"
   },
   "dependencies": {
