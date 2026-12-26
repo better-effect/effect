@@ -38,7 +38,7 @@ describe('descendantNodes', () => {
   it('[DN-02] a leaf and a record without child nodes give an empty list (invalid)', () => {
     const leaf = asRecord(nodeOf(parse('alone;'), 'Identifier', 'alone'));
     for (const root of [leaf, {}, { value: { name: 1 } }]) {
-      expect(descendantNodes(root)).toEqual([]);
+      expect(descendantNodes(root)).toStrictEqual([]);
     }
   });
 
@@ -58,6 +58,6 @@ describe('descendantNodes', () => {
     const ordered = descendantsOf(asRecord(parsed.program));
     expectSameNodes(ordered, belowProgram(parsed));
     const starts = ordered.map((node) => rangeOf(node)[0]);
-    expect(starts).toEqual([...starts].toSorted((left, right) => left - right));
+    expect(starts).toStrictEqual([...starts].toSorted((left, right) => left - right));
   });
 });

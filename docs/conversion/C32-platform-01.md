@@ -1503,8 +1503,8 @@ Package fate: not needed (`@effect/platform-bun`): no the process-main recipe (`
 |---|---|---|---|---|
 | `Options` | re-export | `platform` | `ResolverOptions` from `node:dns` (`{ timeout: 2_000, tries: 2 }`) plus `resolver.setServers(['1.1.1.1', '[2606:4700:4700::1111]:53'])` | Re-export from node-shared: servers, timeout, tries |
 | `make` | const | `platform` | `const resolver = new Resolver({ timeout: 2_000, tries: 2 }); const mx = await resolver.resolveMx('example.com')`; addresses: `await lookup(host, { all: true })`; Bun-native: `await Bun.dns.lookup(host, { family: 4 })` | `Resolver` and `lookup` from `node:dns/promises`. Pending queries are dropped with `resolver.cancel()`; wire it to the op's `signal` with `queryDns`, and classify with `toDnsError(host)` (both from the example on `platform/node-shared/NodeDns`) |
-| `layer` | const | `not-needed` | Nothing to wire: `await lookup(host)` in the op body; or `wire({ resolver: () => new Resolver() })` if tests replace it | No layers (CC-08); the composition root is `wire()` |
-| `layerConfig` | const | `package` | `wire({ settings: async () => unwrap(await run(config(DnsSettings, envSource()), {})), resolver: ({ settings }: { settings: Settings }) => { const r = new Resolver({ timeout: settings.timeoutMs }); r.setServers(settings.servers); return r } })` | `config` and `envSource` from `@better-effect/config`; `DnsSettings` is a validator (`z.object({ servers: z.array(z.string()), timeoutMs: z.number() })`). Settings are read once at the composition root |
+| `layer` | const | `not-needed` | Nothing to wire: `await lookup(host)` in the op body; or `wire({ newResolver: () => () => new Resolver() })` if tests replace it | No layers (CC-08); the composition root is `wire()`. The op calls `newResolver()` for a `Resolver` of its own: `queryDns` needs one per op (the note after the example on `platform/node-shared/NodeDns`) |
+| `layerConfig` | const | `package` | `wire({ settings: async () => unwrap(await run(config(DnsSettings, envSource()), {})), newResolver: ({ settings }: { settings: Settings }) => () => { const r = new Resolver({ timeout: settings.timeoutMs }); r.setServers(settings.servers); return r } })` | `config` and `envSource` from `@better-effect/config`; `DnsSettings` is a validator (`z.object({ servers: z.array(z.string()), timeoutMs: z.number() })`). Settings are read once at the composition root. The op calls `newResolver()`, as in the `layer` row |
 
 ## You already have this
 
@@ -1515,11 +1515,11 @@ Package fate: not needed (`@effect/platform-bun`): no the process-main recipe (`
 
 **The concept is gone; write this instead** (`not-needed`, 1)
 
-- `BunDns.layer` → Nothing to wire: `await lookup(host)` in the op body; or `wire({ resolver: () => new Resolver() })` if tests replace it
+- `BunDns.layer` → Nothing to wire: `await lookup(host)` in the op body; or `wire({ newResolver: () => () => new Resolver() })` if tests replace it
 
 **In another `@better-effect/*` package** (`package`, 1)
 
-- `BunDns.layerConfig` → `wire({ settings: async () => unwrap(await run(config(DnsSettings, envSource()), {})), resolver: ({ settings }: { settings: Settings }) => { const r = new Resolver({ timeout: settings.timeoutMs }); r.setServers(settings.servers); return r } })`
+- `BunDns.layerConfig` → `wire({ settings: async () => unwrap(await run(config(DnsSettings, envSource()), {})), newResolver: ({ settings }: { settings: Settings }) => () => { const r = new Resolver({ timeout: settings.timeoutMs }); r.setServers(settings.servers); return r } })`
 
 ## Use these instead
 
