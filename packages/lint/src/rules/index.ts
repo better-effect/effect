@@ -71,6 +71,7 @@ import { noResultInFactoryRule } from './no-result-in-factory.ts';
 import { noRetryIfRule } from './no-retry-if.ts';
 import { noRuntimeSniffingRule } from './no-runtime-sniffing.ts';
 import { airlockAtEdgesRule } from './airlock-at-edges.ts';
+import { airlockNeedsLibraryCallRule } from './airlock-needs-library-call.ts';
 import { noSharedOpStateRule } from './no-shared-op-state.ts';
 import { noSignalSwallowRule } from './no-signal-swallow.ts';
 import { noSuspiciousDurationRule } from './no-suspicious-duration.ts';
@@ -172,6 +173,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-retry-if': noRetryIfRule,
   'no-runtime-sniffing': noRuntimeSniffingRule,
   'airlock-at-edges': airlockAtEdgesRule,
+  'airlock-needs-library-call': airlockNeedsLibraryCallRule,
   'no-shared-op-state': noSharedOpStateRule,
   'no-signal-swallow': noSignalSwallowRule,
   'no-suspicious-duration': noSuspiciousDurationRule,

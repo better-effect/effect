@@ -426,6 +426,12 @@
     "@better-effect/no-underscore-tag": "error",
     "@better-effect/no-traced-single-op": "warn",
     "@better-effect/no-unused-deps": "warn",
+    "@better-effect/airlock-needs-library-call": [
+      "warn",
+      {
+        "airlockDirs": ["tools/scripts/airlocks"]
+      }
+    ],
     "@better-effect/fallible-returns-result": [
       "error",
       {
