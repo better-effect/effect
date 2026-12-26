@@ -16,7 +16,7 @@ import { noteOwnerWaits } from './owner-waits.ts';
 import { notePrLines } from './pr-lines.ts';
 import { serveSlot, setPickTime } from './serve-slot.ts';
 import type { Shared } from './candidate-walk.ts';
-import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
+import type { DirectorState, OpMeter, SlotRecord, StateError } from '@better-effect/zf-model';
 import { DEFAULT_STAGE_VIEWS, clampCooldowns } from '@better-effect/zf-model';
 import { claimParallelOf } from './claim-parallel.ts';
 import { resolvePending } from './recover.ts';
@@ -149,6 +149,15 @@ export interface FirstWalk {
   readonly boardAgeMs: number;
 }
 
+export type ClaimStep =
+  | 'claim:notes'
+  | 'claim:pending'
+  | 'claim:slots'
+  | 'claim:board'
+  | 'claim:stages'
+  | 'claim:serve'
+  | 'claim:rebuild';
+
 export interface TickInput {
   readonly now: number;
   readonly exclude: readonly string[];
@@ -156,6 +165,17 @@ export interface TickInput {
   readonly keepGoing?: () => boolean;
   readonly first?: FirstWalk;
   readonly onClaimed?: (claimed: Claimed) => void;
+  readonly meter?: OpMeter;
+  readonly onStep?: (step: ClaimStep) => void;
+}
+
+function stepped<A, E>({ meter, onStep }: TickInput, step: ClaimStep, work: Op<A, E>): Op<A, E> {
+  if (meter === undefined) return work;
+  return op<{ errors: E }>('claim-step')(async (ctx) => {
+    const value = await ctx.use(meter.timed(step, work));
+    onStep?.(step);
+    return value;
+  });
 }
 
 type BoardOutcome =
@@ -263,16 +283,18 @@ function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateE
   return op<{ errors: StateError }>('candidate-walk-free')(async (ctx) => {
     await ctx.use(clampTick(ports, input.now));
     if (ports.state.get().hold !== null) return EMPTY;
-    const free = await ctx.use(freeSlots(ports, input));
+    const free = await ctx.use(stepped(input, 'claim:slots', freeSlots(ports, input)));
     if (free.length === 0) {
-      await ctx.use(timedRebuild(ports, input.now));
+      await ctx.use(stepped(input, 'claim:rebuild', timedRebuild(ports, input.now)));
       return EMPTY;
     }
-    const outcome = await ctx.use(readBoard(ports, free, input));
+    const outcome = await ctx.use(stepped(input, 'claim:board', readBoard(ports, free, input)));
     if (outcome.kind === 'failed') return outcome.tick;
     const { board: found } = outcome.read;
     const board =
-      input.first === undefined ? await ctx.use(restoreMissingStages(ports, found)) : found;
+      input.first === undefined
+        ? await ctx.use(stepped(input, 'claim:stages', restoreMissingStages(ports, found)))
+        : found;
     if (input.first === undefined) noteDecideGap(ports, board, input.now);
     const shared: Shared = {
       now: input.now,
@@ -285,9 +307,9 @@ function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateE
       ...(input.keepGoing === undefined ? {} : { keepGoing: input.keepGoing }),
       ...(input.onClaimed === undefined ? {} : { onClaimed: input.onClaimed }),
     };
-    const tick = await ctx.use(serveSlots(ports, shared, free));
+    const tick = await ctx.use(stepped(input, 'claim:serve', serveSlots(ports, shared, free)));
     if (input.first === undefined) {
-      await ctx.use(rebuildAfter(ports, shared, tick));
+      await ctx.use(stepped(input, 'claim:rebuild', rebuildAfter(ports, shared, tick)));
     }
     return tick;
   });
@@ -299,11 +321,11 @@ export function claimForFreeSlots(
 ): Op<ClaimTick, StateError> {
   return op<{ errors: StateError }>('candidate-claim-for-free-slots')(async (ctx) => {
     const resumed: string[] = [];
-    await ctx.use(sendOwedNotes(ports, ports.memory.owedNotes));
+    await ctx.use(stepped(input, 'claim:notes', sendOwedNotes(ports, ports.memory.owedNotes)));
     const pending = input.first === undefined ? ports.state.get().slots : [];
     for (const slot of pending) {
       if (slot.role === 'worker' && slot.run !== null && slot.run.claimCommentId === null) {
-        const action = await ctx.use(resolvePending(ports, slot));
+        const action = await ctx.use(stepped(input, 'claim:pending', resolvePending(ports, slot)));
         if (action.kind === 'continue') resumed.push(slot.slot);
       }
     }

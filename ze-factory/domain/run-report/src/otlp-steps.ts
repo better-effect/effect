@@ -1,5 +1,6 @@
-import { stepNameOf } from './otlp-attributes.ts';
+import { stepNameOf } from '@better-effect/zf-model';
 import type { TraceDraft } from './otlp-trace.ts';
+import type { StepRow } from './call-rows.ts';
 import type { Span } from './spans.ts';
 
 export interface Holder extends Span {
@@ -10,10 +11,12 @@ const BESIDE: readonly string[] = Object.freeze(['warm', 'close:session', 'close
 export const BEFORE = 'result-wait';
 const FINISH = 'finish';
 const EFFECTS = 'finish:effects';
-const HELD: Readonly<RegExp> = Object.freeze(/^(?:finish|close|effects):/u);
+const ORDER = 'order';
+const HELD: Readonly<RegExp> = Object.freeze(/^(?:finish|close|effects|order):/u);
 
-function holderOf(step: string, steps: ReadonlyMap<string, number>): string | undefined {
+function holderOf(step: string, steps: Pick<ReadonlySet<string>, 'has'>): string | undefined {
   if (!HELD.test(step)) return undefined;
+  if (step.startsWith('order:')) return steps.has(ORDER) ? ORDER : undefined;
   const wanted = step.startsWith('effects:') ? [EFFECTS, FINISH] : [FINISH];
   return wanted.find((name) => name !== step && steps.has(name));
 }
@@ -55,4 +58,29 @@ export function addSteps(
     }
   };
   place(holder, undefined);
+}
+
+export function addPlaced(
+  draft: TraceDraft,
+  holder: Holder,
+  rows: readonly StepRow[],
+  key: string,
+): void {
+  const names = new Set(rows.map((row) => row.step));
+  const drawn: (Holder & { readonly step: string })[] = [];
+  const outerFirst = rows.toSorted((a, b) => (a.from === b.from ? b.to - a.to : a.from - b.from));
+  for (const { step, from, to } of outerFirst) {
+    const name = stepNameOf(step);
+    if (name === undefined || to <= from) continue;
+    const held = holderOf(step, names);
+    const parent = drawn.findLast((each) => each.step === held && each.to >= to) ?? holder;
+    const id = draft.child({
+      from,
+      to,
+      key: `${key}:${step}`,
+      ...(step === BEFORE ? {} : { parentID: parent.id }),
+      name,
+    });
+    drawn.push({ step, from, to, id });
+  }
 }
