@@ -229,7 +229,7 @@ describe('lint public entry', () => {
     );
   });
 
-  it('[names] RuleName is the union of the registered rule names', () => {
+  it('[names] [regression] RuleName is the union of the registered rule names', () => {
     expect(Object.keys(plugin.rules).toSorted()).toStrictEqual(Object.keys(REGISTERED).toSorted());
   });
 

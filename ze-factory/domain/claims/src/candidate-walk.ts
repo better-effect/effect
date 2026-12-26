@@ -12,6 +12,7 @@ import type { Prefetched } from './candidate-prefetch.ts';
 import type { SnapshotRead } from './candidate-snapshot.ts';
 import { clearReleasedRef, claimItem, continuePaused, takeOverExpired } from './claim.ts';
 import type { ClaimInput, ClaimResult } from './claim.ts';
+import type { ClaimLimit } from './claim-io.ts';
 import { skipOf } from '@better-effect/zf-model';
 import {
   CLEAR_REF_CODE,
@@ -57,7 +58,11 @@ export type SlotWalk =
   | { readonly kind: 'stop' }
   | { readonly kind: 'cut' }
   | { readonly kind: 'fatal'; readonly fatal: NonNullable<ClaimTick['fatal']> }
-  | { readonly kind: 'outage'; readonly failure: 'outage' | 'rate-limited' };
+  | {
+      readonly kind: 'outage';
+      readonly failure: 'outage' | 'rate-limited';
+      readonly waitMs?: number;
+    };
 
 type LineWalk = SlotWalk | { readonly kind: 'next' };
 
@@ -87,6 +92,17 @@ function claimInputOf(
   };
 }
 
+function refusedWalk(
+  ports: CandidatePorts,
+  next: LineWalk,
+  limited: ClaimLimit | undefined,
+): LineWalk {
+  if (ports.stopOnLimit !== true || limited === undefined) return next;
+  const { waitMs } = limited;
+  const waits = waitMs === undefined ? {} : { waitMs };
+  return { kind: 'outage', failure: 'rate-limited', ...waits };
+}
+
 function afterClaim(
   ports: CandidatePorts,
   slot: SlotRecord,
@@ -99,7 +115,7 @@ function afterClaim(
         ports.memory.deferrals.delete(line.number);
         return { kind: 'claimed', claimed: result.claimed };
       case 'rejected':
-        return skipped(ports, slot, line, result);
+        return refusedWalk(ports, skipped(ports, slot, line, result), result.limited);
       case 'pending':
         return { kind: 'stop' };
       case 'own-untrusted':

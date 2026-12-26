@@ -13,6 +13,7 @@ import {
   runnerFaultCause,
 } from './gate-fault.ts';
 import { apiReport, redRepository } from './gate-ci.ts';
+import { closedFolders } from './gate-closed-folders.ts';
 import { frozenPaths } from './gate-frozen.ts';
 import { lintTypes, plain, redLintTypes } from './gate-plain.ts';
 import { branchOf, hasCommits, mainMerge, remoteMoved } from './gate-remote.ts';
@@ -164,6 +165,7 @@ const STEPS: Readonly<Record<RunGateName, (g: Gate, head: string) => Op<Step>>> 
   'has-commits': (g) => hasCommits(g),
   'remote-moved': (g) => remoteMoved(g),
   'main-merge': (g) => mainMerge(g),
+  'closed-folders': (g) => closedFolders(g),
   'frozen-paths': (g) => frozenPaths(g),
   preflight: (g) => preflight(g),
   'red-proof': (g) => redOnly(g),

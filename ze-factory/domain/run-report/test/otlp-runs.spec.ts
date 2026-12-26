@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { runTraceOf } from '../src/otlp-ids.ts';
+import { runTraceOf } from '@better-effect/zf-model/trace-ids';
 import type { EventSeed } from './support/events.ts';
 import { RUN, at, ended, opTimes } from './support/activity.ts';
 import { clocksOf, jobEvents, named, spansOf } from './support/spans.ts';

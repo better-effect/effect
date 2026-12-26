@@ -1,5 +1,6 @@
 import type {
   Command,
+  CommitAllowEntry,
   OrderSpeedConfig,
   RetryBudget,
   TrackerError,
@@ -23,6 +24,7 @@ export interface OrderTuning {
   readonly takeRoom?: TakeRoom;
   readonly kit?: OrderKit;
   readonly topModels?: readonly string[];
+  readonly commitAllow?: readonly CommitAllowEntry[];
 }
 
 export interface SnapshotRetry {
