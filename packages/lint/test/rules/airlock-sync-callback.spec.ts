@@ -213,8 +213,9 @@ runRuleCases(
 it('[ASC-12] the goal of airlock-at-edges names both doors and its messages name airlockSync', () => {
   const row = rowOf('airlock-at-edges');
   const door = '`airlockSync';
-  expect(row?.goal).toContain('`airlock`');
-  expect(row?.goal).toContain('`airlockSync`');
+  expect(row?.goal).toBe(
+    '`airlock` and `airlockSync` are called only in a border folder (`airlocks/**`) or the kernel (DL-196, DL-278)',
+  );
   expect(row?.messages['airlockOutsideEdge']?.what).toContain(door);
   expect(row?.messages['borderConfigUnreadable']?.what).toContain(door);
 });
