@@ -784,6 +784,31 @@ importers:
         specifier: workspace:*
         version: link:../test-support
 
+  packages/tools/release-checks:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+      esbuild:
+        specifier: 'catalog:'
+        version: 0.28.2
+      pako:
+        specifier: 'catalog:'
+        version: 2.1.0
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
+      '@types/pako':
+        specifier: 'catalog:'
+        version: 2.0.3
+
   packages/tools/release-version:
     dependencies:
       '@better-effect/kernel':
@@ -823,6 +848,9 @@ importers:
       '@better-effect/tools-process-docs':
         specifier: workspace:*
         version: link:../../../ze-factory/support/process-docs
+      '@better-effect/tools-release-checks':
+        specifier: workspace:*
+        version: link:../release-checks
       '@better-effect/tools-test-support':
         specifier: workspace:*
         version: link:../test-support
