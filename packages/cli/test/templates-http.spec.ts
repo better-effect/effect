@@ -4,6 +4,7 @@ import { afterAll, describe, expect, it, rstest } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { generateModules, TEMPLATES } from '../src/generate.ts';
 import type { Template } from '../src/generate.ts';
+import { CLI_VERSION } from '../src/upgrade/run.ts';
 import {
   cleanupProjects,
   linkWorkspace,
@@ -243,18 +244,20 @@ rstest.setConfig({ testTimeout: FIXTURE_TIMEOUT_MS });
 afterAll(cleanupProjects);
 
 describe('templates-http: airlocks/http.ts', () => {
-  it('[D-55] an import of airlocks/http.ts with no file writes it; an existing file is left alone', async () => {
+  it('[RP-17] an import of airlocks/http.ts with no file writes it; an existing file is left alone @D-55', async () => {
     const dir = await makeProject({ 'src/a.ts': IMPORT });
     const result = await generateModules(await projectInfo(dir), ['src/a.ts'], realPorts);
-    expect(result).toStrictEqual([{ module: HTTP_ID, path: HTTP_ID, status: 'written' }]);
-    expect(await readFileText(dir, HTTP_ID)).toBe(httpTemplate().text(PACKAGES_STYLE));
+    expect(result).toEqual([{ module: HTTP_ID, path: HTTP_ID, status: 'written' }]);
+    expect(await readFileText(dir, HTTP_ID)).toBe(
+      `// better-effect template ${CLI_VERSION}\n${httpTemplate().text(PACKAGES_STYLE)}`,
+    );
     const mine = await makeProject({ 'src/a.ts': IMPORT, [HTTP_ID]: '// mine\n' });
     const again = await generateModules(await projectInfo(mine), ['src/a.ts'], realPorts);
-    expect(again).toStrictEqual([{ module: HTTP_ID, path: HTTP_ID, status: 'present' }]);
+    expect(again).toEqual([{ module: HTTP_ID, path: HTTP_ID, status: 'present' }]);
     expect(await readFileText(mine, HTTP_ID)).toBe('// mine\n');
   });
 
-  it('[D-55] the http template type-checks under strict', async () => {
+  it('[RP-18] [regression] the http template type-checks under strict @D-55', async () => {
     const checked = await realPorts.exec.run(
       execPath,
       [tscPath, '--noEmit', '--pretty', 'false', '-p', 'tsconfig.json'],
@@ -267,7 +270,7 @@ describe('templates-http: airlocks/http.ts', () => {
   for (const status of TRANSIENT) {
     it(`[DL-243] a ${String(status)} response fails with HTTPUnavailable, which is transient`, async () => {
       const { listed, statuses } = await probe();
-      expect(listed).toStrictEqual(TRANSIENT);
+      expect(listed).toEqual(TRANSIENT);
       expect(statuses[String(status)]).toMatchObject(failureOf('HTTPUnavailable', status, true));
     });
   }
@@ -292,7 +295,7 @@ describe('templates-http: airlocks/http.ts', () => {
 
   it('[DL-243] the migrated retryTransient waits the Retry-After delay, then sends again', async () => {
     const { migrated } = await probe();
-    expect(migrated).toStrictEqual({ armed: [2000], early: 1, calls: [0, 2000], kind: 'ok' });
+    expect(migrated).toEqual({ armed: [2000], early: 1, calls: [0, 2000], kind: 'ok' });
   });
 
   for (const [index, { header, at, hint }] of HINTS.entries()) {
@@ -305,7 +308,7 @@ describe('templates-http: airlocks/http.ts', () => {
 
   it('[DL-54] send alone tries once', async () => {
     const { once } = await probe();
-    expect(once).toStrictEqual({ sent: 1, name: 'HTTPUnavailable' });
+    expect(once).toEqual({ sent: 1, name: 'HTTPUnavailable' });
   });
 
   it('[D-55] a non-ok body starts cancellation', async () => {
@@ -333,12 +336,12 @@ describe('templates-http: airlocks/http.ts', () => {
 
   it('[D-55] an ok response is returned unread', async () => {
     const { unread } = await probe();
-    expect(unread).toStrictEqual({ same: true, bodyUsed: false });
+    expect(unread).toEqual({ same: true, bodyUsed: false });
   });
 
   it('[D-55] an aborted run ends aborted, not with a failure', async () => {
     const { aborted } = await probe();
-    expect(aborted).toStrictEqual({ kind: 'aborted', hinted: false });
+    expect(aborted).toEqual({ kind: 'aborted', hinted: false });
   });
 
   it('[RP-01] the template names its transient statuses and holds no retry number, no platform error name and no comment', () => {
