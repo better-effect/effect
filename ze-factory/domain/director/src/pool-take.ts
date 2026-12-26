@@ -7,6 +7,7 @@ import type { PoolNote, PoolTaken, TakeRoom, TakeRoomAsk } from '@better-effect/
 import { say } from './ahead-pass.ts';
 import { dropRoom } from './pool-pass.ts';
 import type { PoolTakePorts } from './pool-pass.ts';
+import { noteAsk } from './pool-state.ts';
 import type { PoolEntry, PoolMemory } from './pool-state.ts';
 
 interface Picked {
@@ -18,7 +19,10 @@ function pick(memory: PoolMemory, main: string | undefined): Picked | undefined 
   const usable = [...memory.entries.values()].flatMap((entry) =>
     entry.status === 'ready' && entry.note !== undefined ? [{ entry, note: entry.note }] : [],
   );
-  const newest = usable.toSorted((left, right) => right.entry.since - left.entry.since);
+  const unread = usable.filter(({ entry }) => (entry.readers ?? 0) === 0);
+  const newest = (unread.length > 0 ? unread : usable).toSorted(
+    (left, right) => right.entry.since - left.entry.since,
+  );
   const best = newest.find(({ note }) => note.sha === main) ?? newest[0];
   if (best !== undefined) best.entry.status = 'busy';
   return best;
@@ -65,6 +69,7 @@ export function takeRoomFor(ports: PoolTakePorts, memory: PoolMemory): TakeRoom 
   const { git, lock, files, instance, built } = ports;
   return (ask) =>
     op<{ errors: StateError }>('pool-take-room')(async (ctx) => {
+      noteAsk(memory, ports.now());
       const main = await ctx.use(attemptGit(git.revParse(MAIN_REF)));
       const picked = pick(memory, main.ok ? main.value : undefined);
       if (picked === undefined) {

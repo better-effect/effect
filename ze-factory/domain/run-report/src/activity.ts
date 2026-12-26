@@ -14,8 +14,10 @@ import type {
 import { anomaliesOf } from './anomalies.ts';
 import { slotUse } from './director-idle.ts';
 import { directorLife, stopCauseOf } from './director-life.ts';
+import { loopHealthOf } from './loop-health.ts';
 import { heavyJobs } from './heavy-jobs.ts';
 import type { HeavyJobFacts } from './heavy-jobs.ts';
+import { readyPartOf } from './ready-level.ts';
 import { joinRuns } from './run-join.ts';
 import type { JoinedRun } from './run-join.ts';
 import { splitRun } from './run-split.ts';
@@ -23,6 +25,9 @@ import { outcomeOf } from './runs.ts';
 import { clipped, overlapMs } from './spans.ts';
 import type { Span } from './spans.ts';
 import { groupBy, medianOf, sumOf } from './stats.ts';
+import { ownerListOf } from './owner-list.ts';
+import { stallsOf } from './why-idle.ts';
+import { freshWorkFirst, newWorkFirst, prFlowOf } from './pr-flow.ts';
 
 const MINUTE_MS = 60_000;
 const QUIET_MS = 900_000;
@@ -62,14 +67,17 @@ function endFacts(
   return { outcome, cause: cause === undefined ? undefined : shortCause(cause) };
 }
 
-function textIn(events: readonly ReportEvent[], key: 'state' | 'model'): string | undefined {
+export function textIn(
+  events: readonly ReportEvent[],
+  key: 'state' | 'model' | 'harness',
+): string | undefined {
   const told = events.findLast(
     (event) => TELLS_RUN.includes(event.event) && detailText(event, key) !== undefined,
   );
   return told === undefined ? undefined : detailText(told, key);
 }
 
-function issueIn(events: readonly ReportEvent[]): number | undefined {
+export function issueIn(events: readonly ReportEvent[]): number | undefined {
   return (
     events.find((event) => event.issue !== undefined)?.issue ??
     events.map((event) => detailNumber(event, 'issue')).find((issue) => issue !== undefined)
@@ -174,6 +182,8 @@ export function buildActivity(input: ActivityInput): Activity {
   const shown = facts.filter(({ row }) => row.to >= from);
   const runs = facts.map(({ row }) => row);
   const logged: Span = { from: Math.min(to, Math.max(from, events[0]?.at ?? to)), to };
+  const ready = readyPartOf(inside, logged);
+  const loop = loopHealthOf(inside);
   const use = slotUse(events, runs, life, logged);
   return {
     from,
@@ -188,8 +198,17 @@ export function buildActivity(input: ActivityInput): Activity {
       ...use,
       lanes: lanesOf(jobs, window),
       gh: ghOf(inside),
+      ...(ready === undefined ? {} : { ready }),
+      ...(loop === undefined ? {} : { loop }),
     },
+    stalls: stallsOf(events, to).filter((stall) => stall.to > from),
+    owner: ownerListOf(events),
+    prFlow: prFlowOf(inside, { from, to }),
     health: healthOf(shown, window, use.slotMs),
-    anomalies: anomaliesOf(shown, { events, runs, life, window }, limits),
+    anomalies: [
+      ...newWorkFirst(inside),
+      ...freshWorkFirst(inside),
+      ...anomaliesOf(shown, { events, runs, life, window }, limits),
+    ],
   };
 }

@@ -249,10 +249,10 @@ describe('tail recovery: unit tests generated from this BDD description: Given a
       ...bench.deps,
       files: {
         ...files,
-        listRuns: (root: string) =>
+        runDirs: (root: string) =>
           root === '/gone'
             ? op('gone-root')(async () => Promise.resolve(panic('no such root')))
-            : files.listRuns(root),
+            : files.runDirs(root),
       },
     };
     const { count, started } = await recover(bench, { roots: ['/gone', ROOT], deps });

@@ -27,7 +27,8 @@ import {
 import type { JobEnd, LiveJob } from './detached-watch.ts';
 import { DETACHED_HOST } from './detached-host.ts';
 import type { DetachedHost, JobChild } from './detached-host.ts';
-import { environmentOf } from './exec-environment.ts';
+import { environmentOf, tracedEnvironment } from './exec-environment.ts';
+import type { TraceParent } from './exec-environment.ts';
 import { failureOf, timeoutFailure } from './exec-failures.ts';
 import { PIPE_GRACE_MS, STOP_POLL_MS } from './exec-run.ts';
 
@@ -39,6 +40,7 @@ export interface DetachedJobsInput {
   readonly home: string;
   readonly killGrace?: number;
   readonly host?: DetachedHost;
+  readonly traceParent?: TraceParent;
 }
 
 interface Entry {
@@ -247,7 +249,11 @@ export function detachedJobs(given: DetachedJobsInput): HeavyJobs {
         files,
         command,
         cwd: place.cwd,
-        env: environmentOf(given.base, input.env, given.denied),
+        env: tracedEnvironment(
+          environmentOf(given.base, input.env, given.denied),
+          { heavy: true },
+          given.traceParent,
+        ),
         merged: input.logFile !== undefined,
       });
     });

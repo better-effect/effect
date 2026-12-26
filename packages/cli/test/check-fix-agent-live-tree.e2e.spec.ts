@@ -188,7 +188,7 @@ describe(
 
     it('[AG-29] an edit made during the check of a useless batch is left alone', async () => {
       const outcome = await changedWhileChecked(lateName(1), false, idle);
-      expect(outcome.lines).toContain(noProgressLine(1));
+      expect(outcome.lines).toContain(noProgressLine(1, [1, 1]));
     });
 
     it('[AG-29] a clean user commit during checkout validation drops the batch', async () => {

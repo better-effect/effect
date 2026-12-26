@@ -1,6 +1,6 @@
 # CatalogueRow
 
-No summary yet.
+One rule in the catalogue, with its presets, hosts, severity and messages.
 
 ```dts
 export interface CatalogueRow {

@@ -1,7 +1,9 @@
 import type { Op } from '@better-effect/kernel';
 import type { TrackerError } from '@better-effect/zf-model';
-import type { ClaimRefsPort } from './claim-refs-port.ts';
+import type { ChangeFeedPort } from './change-feed.ts';
+import type { ClaimRefReads, ClaimRefsPort } from './claim-refs-port.ts';
 import type { CiRunsPort } from './gate-executor.ts';
+import type { CiTextsPort } from './request-executor.ts';
 import type { TrackerBudget, WriteLaneReport } from './gh-budget.ts';
 import type { HeldItems, ItemsOptions } from './held-items.ts';
 import type { IssueTrackerPort } from './issue-tracker-port.ts';
@@ -12,10 +14,16 @@ export type TrackerMethods = IssueTrackerPort & ClaimRefsPort & PullRequestPort 
 
 export type PauseEnds = Readonly<Record<string, number>>;
 
+export type GhRead = (
+  args: readonly string[],
+  options: { readonly timeoutMs: number; readonly pageRows?: number },
+) => Op<string, TrackerError>;
+
 export interface TrackerPacing {
   readonly may?: TrackerMethods;
   readonly first?: TrackerMethods;
   readonly shared?: TrackerMethods;
+  readonly watched?: TrackerMethods;
   readonly held?: TrackerMethods;
   readonly heldAt?: (issue: number) => number | undefined;
   readonly budget?: () => TrackerBudget | undefined;
@@ -26,17 +34,21 @@ export interface TrackerPacing {
   ) => Op<HeldItems, TrackerError>;
   readonly prefetch?: (numbers: readonly number[], options?: ItemsOptions) => Op<void>;
   readonly flush?: () => void;
+  readonly ghRead?: GhRead;
   readonly pausedUntil?: () => PauseEnds;
   readonly pauseUntil?: (ends: PauseEnds) => void;
   readonly ciRuns?: CiRunsPort;
+  readonly ciTexts?: CiTextsPort;
+  readonly changes?: ChangeFeedPort;
 }
 
-export type TrackerPort = TrackerMethods & TrackerPacing;
+export type TrackerPort = TrackerMethods & TrackerPacing & ClaimRefReads;
 
 const PACING_KEYS: readonly string[] = Object.freeze([
   'may',
   'first',
   'shared',
+  'watched',
   'held',
   'heldAt',
   'budget',
@@ -44,9 +56,12 @@ const PACING_KEYS: readonly string[] = Object.freeze([
   'heldItems',
   'prefetch',
   'flush',
+  'ghRead',
   'pausedUntil',
   'pauseUntil',
   'ciRuns',
+  'ciTexts',
+  'changes',
 ]);
 
 function sameShape<P extends object>(view: unknown, port: P): view is P {
@@ -70,6 +85,11 @@ export function mayOf<P extends object>(port: P): P {
 
 export function sharedOf<P extends object>(port: P): P {
   return viewOf(port, 'shared');
+}
+
+export function watchedOf<P extends object>(port: P): P {
+  const view = viewOf(port, 'watched');
+  return view === port ? sharedOf(port) : view;
 }
 
 type HeldAt = NonNullable<TrackerPacing['heldAt']>;

@@ -80,7 +80,7 @@ export type NoSuchOptions = RuleOptions['no-such-rule'];
 // @ts-expect-error -- unknown field
 export const extraField: RuleOptions['no-suspicious-duration'] = { maxMs: 5 };
 // @ts-expect-error -- wrong value type
-export const wrongType: RuleOptions['no-suspicious-duration'] = { minMs: '50' };
+export const wrongType: RuleOptions['no-suspicious-duration'] = { minimum: '50' };
 
 export const mod: RuleModule = {
   meta: {

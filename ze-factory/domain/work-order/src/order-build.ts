@@ -14,6 +14,7 @@ import type {
   WorkState,
   WorktreeRecord,
   SerialLock,
+  OpMeter,
 } from '@better-effect/zf-model';
 import type { TransitionRowView } from './inputs.ts';
 import type {
@@ -55,6 +56,7 @@ import { orderTreeOf } from './tree-facts.ts';
 import type { MadeTree } from './tree-facts.ts';
 import { orderKindOf, orderRulesOf } from './order-rules.ts';
 import { sessionCheckRuleFor } from './session-check-rule.ts';
+import { decideRulesOf } from './decide-quorum-rule.ts';
 import type { Op } from '@better-effect/kernel';
 
 export interface PrepareContext extends OrderTuning {
@@ -80,6 +82,7 @@ export interface PrepareContext extends OrderTuning {
   readonly standing: StandingOf;
   readonly log?: Log;
   readonly signal: StopSignal;
+  readonly meter?: OpMeter | undefined;
   readonly now: () => number;
   readonly leaseUntil?: () => string | undefined;
   readonly mergedOpenGraceMs?: number;
@@ -196,12 +199,18 @@ export function orderOf(parts: OrderParts): WorkOrder {
     inputs: parts.inputs,
     allowedEffects: allowedEffectsOf(claimed.state),
     limits: context.limits ?? { inputRounds: MAX_INPUT_ROUNDS, gateRounds: MAX_GATE_ROUNDS },
-    rules: orderRulesOf(
-      worktree?.record.path ?? null,
-      context.hostRules,
-      orderKindOf({ worktree: worktree ?? null, allowedEffects: allowedEffectsOf(claimed.state) }),
-      STAGES[claimed.state]?.code === true,
-      sessionCheckRuleFor(context, worktree),
-    ),
+    rules: [
+      ...decideRulesOf(claimed.state, context.slot.agentId, context.topModels),
+      ...orderRulesOf(
+        worktree?.record.path ?? null,
+        context.hostRules,
+        orderKindOf({
+          worktree: worktree ?? null,
+          allowedEffects: allowedEffectsOf(claimed.state),
+        }),
+        STAGES[claimed.state]?.code === true,
+        sessionCheckRuleFor(context, worktree),
+      ),
+    ],
   };
 }

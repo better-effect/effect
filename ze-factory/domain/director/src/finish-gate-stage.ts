@@ -1,8 +1,7 @@
-import path from 'node:path';
-import { patchSlot, runFilesOf } from '@better-effect/zf-state';
+import { patchSlot } from '@better-effect/zf-state';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { GATE_REMOTE_UNREACHABLE, STOP_CAUSE, withGates, withWait } from '@better-effect/zf-model';
+import { GATE_REMOTE_UNREACHABLE, STOP_CAUSE, withGates } from '@better-effect/zf-model';
 import type { OrderInput, StateError } from '@better-effect/zf-model';
 import { reportsWritten } from './finish-gate-reports.ts';
 import { endingOf, heldOf, patchRun, roundOrFail, timed } from './finish-common.ts';
@@ -11,11 +10,12 @@ import { gateInputOf, gateStateOf, pullOf } from './finish-gate-input.ts';
 import { dirtyHandoff } from './finish-clean.ts';
 import { planBaseStep, planGateWanted } from './finish-gate-plan.ts';
 import { GO } from './finish-stage.ts';
-import { runExecOf } from './loop-jobs.ts';
+import { gateDepsOf, newTally } from './finish-gate-deps.ts';
+import type { Tally } from './finish-gate-deps.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
 import { GATE_TOOL_FAULT, gatesLeftOut, runGates } from '@better-effect/zf-gates';
-import type { GateDeps, GateResult } from '@better-effect/zf-gates';
-import { isChangeHandoff, refreshMainConflicts } from '@better-effect/zf-work-order';
+import type { GateResult } from '@better-effect/zf-gates';
+import { isChangeHandoff } from '@better-effect/zf-work-order';
 import { handoffVerified } from './change-handoff.ts';
 
 function gateFollow(
@@ -42,62 +42,6 @@ function gateFollow(
     files,
     gate: { name: gate.gate, findings: [...gate.findings, ...notes] },
   });
-}
-
-interface Tally {
-  waitedMs: number;
-}
-
-function gateDepsOf(
-  a: ActInput,
-  held: Held,
-  input: { readonly runner: string | undefined; readonly tally: Tally },
-): GateDeps {
-  const { d } = a;
-  const slot = held.slot.slot;
-  const { runner, tally } = input;
-  return {
-    exec: runExecOf(
-      d.gating.queue,
-      {
-        kind: 'gate',
-        slot,
-        issue: held.run.issue,
-        claimedAt: held.run.phaseAt,
-        cancelled: () => d.stopped(slot),
-        noteWait: (waitMs) => {
-          tally.waitedMs += waitMs;
-          return patchRun(d, slot, (run) => timed(run, withWait(run.timing, waitMs)));
-        },
-      },
-      d.exec,
-      { jobs: d.gating.jobs, run: held.run },
-    ),
-    git: d.git,
-    mainSides: (files) =>
-      refreshMainConflicts({ git: d.git, files: runFilesOf(d.files) }, held.run.runDir, files),
-    readText: d.readText,
-    exists: d.exists,
-    clearLog: (file) => d.files.write(path.dirname(file), path.basename(file), ''),
-    env: d.env,
-    denied: d.denied,
-    passes: d.gating.passes,
-    runner,
-    ...(d.gating.reuse === undefined ? {} : { reuse: d.gating.reuse }),
-    now: () => d.clock.now(),
-    log: d.log,
-    ...(d.gating.remoteWaitsMs === undefined ? {} : { remoteWaitsMs: d.gating.remoteWaitsMs }),
-    ...(d.gating.executor === undefined
-      ? {}
-      : {
-          remote: {
-            executor: d.gating.executor,
-            writeLog: (file: string, text: string) =>
-              d.files.write(path.dirname(file), path.basename(file), text),
-          },
-        }),
-    times: d.times,
-  };
 }
 
 function gatesTimed(
@@ -295,7 +239,7 @@ const codeGates: Stage = (given, start) =>
     gatesLeftOutLogged(given, start, state);
     const pull = await ctx.use(pullOf(given.d, start));
     const runner = await ctx.use(given.d.gating.runner());
-    const tally: Tally = { waitedMs: 0 };
+    const tally = newTally();
     const startedAt = given.d.clock.now();
     const gated = await ctx.use(
       gatedTwice(given, start, (now) =>
@@ -316,7 +260,7 @@ const planGates: Stage = (a, held) =>
     const wanted = planGateWanted(a.order, a.result, held.run.effectsDone);
     if (wanted === undefined || a.r.from === 'made') return GO;
     const runner = await ctx.use(a.d.gating.runner());
-    const deps = gateDepsOf(a, held, { runner, tally: { waitedMs: 0 } });
+    const deps = gateDepsOf(a, held, { runner, tally: newTally() });
     const step = await ctx.use(planBaseStep(a, held, deps, wanted));
     if (step.kind === 'follow-up') return ctx.use(gateFollow(a, held, step));
     return step.kind === 'failed' ? failedEnding(step.cause) : GO;

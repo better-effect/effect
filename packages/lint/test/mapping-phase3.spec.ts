@@ -1,21 +1,29 @@
 import { describe, expect, it } from '@rstest/core';
 import { GENERATED_NAMES, KNOWN_NAMES, MAPPING, generatedModuleOf } from '../src/mapping.ts';
-import type { GeneratedModuleId, MappingEntry } from '../src/mapping.ts';
+import type { GeneratedModuleID, MappingEntry } from '../src/mapping/entry-types.ts';
 import { entryOf } from './support/mapping-fixtures.ts';
 
+function numberedID(prefix: string, ordinal: number): string {
+  return `${prefix}-${String(ordinal).padStart(2, '0')}`;
+}
+
+function numberedIDs(prefix: string, lastOrdinal: number): readonly string[] {
+  return Array.from({ length: lastOrdinal }, (_unused, index) => numberedID(prefix, index + 1));
+}
+
 const GROUP_IDS: ReadonlySet<string> = new Set([
-  ...Array.from({ length: 31 }, (_, i) => `MG-${String(i + 1).padStart(2, '0')}`),
+  ...numberedIDs('MG', 31),
   ...[
     2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 21, 22, 23, 24, 25, 26, 27, 28, 33, 34, 35, 38, 40,
     41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 52, 53, 54, 55, 56, 57, 58, 59, 60,
-  ].map((n) => `OQ:D-${String(n).padStart(2, '0')}`),
-  ...Array.from({ length: 23 }, (_, i) => `OS-${String(i + 1).padStart(2, '0')}`),
-  ...Array.from({ length: 4 }, (_, i) => `TL-${String(i + 1).padStart(2, '0')}`),
+  ].map((ordinal) => numberedID('OQ:D', ordinal)),
+  ...numberedIDs('OS', 23),
+  ...numberedIDs('TL', 4),
 ]);
 const IMPORT_LEVEL = 'IL';
 const RETIRED_NAMES: readonly string[] = ['runOrThrow', 'fromPromise'];
 
-const EXPECTED_GENERATED: Readonly<Record<string, GeneratedModuleId>> = {
+const EXPECTED_GENERATED: Readonly<Record<string, GeneratedModuleID>> = {
   UnknownFailure: 'airlocks/unknown.ts',
   flip: 'src/migrated/flip.ts',
   parseDurationMs: 'src/migrated/duration.ts',
@@ -86,9 +94,9 @@ describe('mapping table [phase3]', () => {
     }
   });
 
-  it('[mapping-phase3] airlock, any, expectOk, expectFailure and fakeDeps are known names', () => {
+  it('[mapping-phase3] airlock, any, assertOk, assertFailure and fakeDeps are known names', () => {
     const known = new Set(KNOWN_NAMES.map((entry) => entry.name));
-    for (const name of ['airlock', 'any', 'expectOk', 'expectFailure', 'fakeDeps']) {
+    for (const name of ['airlock', 'any', 'assertOk', 'assertFailure', 'fakeDeps']) {
       expect(known.has(name), name).toBe(true);
     }
   });
@@ -131,12 +139,12 @@ describe('mapping table [phase3]', () => {
     }
   });
 
-  it('[mapping-phase3] runPromise and runPromiseExit introduce run, expectOk only in tests', () => {
+  it('[mapping-phase3] runPromise and runPromiseExit introduce run, assertOk only in tests', () => {
     for (const member of ['runPromise', 'runPromiseExit']) {
       const entry = entryOf('Effect', member);
       expect(entry.introduces, member).toContain('run');
-      expect(entry.introduces, member).not.toContain('expectOk');
-      expect(entry.testOnlyIntroduces, member).toContain('expectOk');
+      expect(entry.introduces, member).not.toContain('assertOk');
+      expect(entry.testOnlyIntroduces, member).toContain('assertOk');
       expect(entry.deviations, member).toContain('DV-01');
       expect(entry.deviations, member).toContain('DV-03');
     }

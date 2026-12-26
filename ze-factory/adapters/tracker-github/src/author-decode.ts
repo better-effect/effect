@@ -1,5 +1,5 @@
 import { isRecord } from '@better-effect/kernel/guards';
-import { isTrustedAuthor } from '@better-effect/tools-pick';
+import { actingLogin, isTrustedAuthor } from '@better-effect/tools-pick';
 import type { AuthorTrust } from '@better-effect/tools-pick';
 import type { TrackerComment, TrackerReview } from '@better-effect/zf-model';
 import { numberField, recordField, textField, textOrEmpty } from './row-fields.ts';
@@ -24,7 +24,7 @@ export function toComment(row: unknown, trust: AuthorTrust): TrackerComment | un
   return {
     id,
     url: textOrEmpty(row, 'html_url'),
-    author: authorOf(row),
+    author: actingLogin(authorOf(row), trust),
     createdAt: created,
     updatedAt: textField(row, 'updated_at') ?? created,
     body: textOrEmpty(row, 'body'),
@@ -38,7 +38,7 @@ export function toReview(row: unknown, trust: AuthorTrust): TrackerReview | unde
   if (id === undefined) return undefined;
   return {
     id,
-    author: authorOf(row),
+    author: actingLogin(authorOf(row), trust),
     state: textOrEmpty(row, 'state'),
     commitId: textOrEmpty(row, 'commit_id'),
     body: textOrEmpty(row, 'body'),

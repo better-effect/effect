@@ -1,15 +1,27 @@
 import { CATALOGUE } from './catalogue.ts';
-import type { CatalogueRow, CompilerFlag, CompilerFlagNeed } from './catalogue.ts';
+import type { CatalogueRow, CompilerFlag, CompilerFlagNeed } from './catalogue/row-types.ts';
 import type { FlatConfigEntry, RuleEntry } from './presets.ts';
 
+/**
+ * The TypeScript compiler flags that a project sets, as far as the presets depend on them.
+ * @see https://better-effect.dev/api/lint/CompilerFlags
+ */
 export type CompilerFlags = Readonly<Partial<Record<CompilerFlag, boolean>>>;
 
+/**
+ * One rule that a preset leaves out because of a compiler flag, with the reason as a text line.
+ * @see https://better-effect.dev/api/lint/LeftOutRule
+ */
 export interface LeftOutRule {
   readonly rule: string;
   readonly flag: CompilerFlag;
   readonly line: string;
 }
 
+/**
+ * The config entries that stay after the flag filter, and the rules that it left out.
+ * @see https://better-effect.dev/api/lint/FlagFilteredEntries
+ */
 export interface FlagFilteredEntries {
   readonly entries: readonly FlatConfigEntry[];
   readonly leftOut: readonly LeftOutRule[];
@@ -33,6 +45,10 @@ function nameOf(rule: string): string {
   return rule.slice(rule.lastIndexOf('/') + 1);
 }
 
+/**
+ * Removes the rules that do not fit the compiler flags of a project from a list of config entries.
+ * @see https://better-effect.dev/api/lint/filterByCompilerFlags
+ */
 export function filterByCompilerFlags(
   entries: readonly FlatConfigEntry[],
   flags: CompilerFlags,

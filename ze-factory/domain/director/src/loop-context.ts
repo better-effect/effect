@@ -17,6 +17,7 @@ import type {
   EndReason,
   HarnessID,
   HostInfo,
+  JobName,
   Knowledge,
   Limits,
   StartPlan,
@@ -27,6 +28,7 @@ import type {
 } from '@better-effect/zf-model';
 import type {
   AttemptLedger,
+  CallTimes,
   DirectorFiles,
   Exec,
   GitPort,
@@ -34,8 +36,10 @@ import type {
   HeavyLanes,
   LaneGroup,
   Log,
+  LoopProbe,
   SignalPort,
   TrackerPort,
+  Tracing,
   TelemetryCache,
   TelemetryLayout,
   TelemetryReader,
@@ -51,6 +55,8 @@ import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { StateCell } from '@better-effect/zf-state';
 import type { WatchMemory } from './watch.ts';
 import { newAheadMemory } from './ahead-state.ts';
+import { newReadyMemory } from './ready-state.ts';
+import type { ReadyMemory } from './ready-state.ts';
 import { newWake } from './wake.ts';
 import type { Wake } from './wake.ts';
 import type { ResultWatch } from './loop-results.ts';
@@ -86,6 +92,7 @@ export interface WiringContext {
   readonly deps: Omit<LoopDeps, 'steps'>;
   readonly core: SessionHost;
   readonly tracker: TrackerPort;
+  readonly urgent?: TrackerPort;
   readonly git: GitPort;
   readonly cell: StateCell;
   readonly knowledge: Knowledge;
@@ -115,7 +122,11 @@ export interface LoopDeps {
   readonly git: (mainClone: string, repository: string, extras?: GitExtras) => GitPort;
   readonly tools: ToolEntries;
   readonly cell?: StateCell;
-  readonly board: (repository: string, trustedLogins: readonly string[]) => BoardSource;
+  readonly board: (
+    repository: string,
+    trustedLogins: readonly string[],
+    tracker?: Pick<TrackerPort, 'ghRead' | 'heldItems'>,
+  ) => BoardSource;
   readonly attempts: AttemptLedgerOf;
   readonly lanes: (width: number, group: LaneGroup) => HeavyLanes;
   readonly jobs?: HeavyJobs;
@@ -126,6 +137,10 @@ export interface LoopDeps {
   readonly ghTally?: () => GhTally;
   readonly dailyChecks?: () => Op<DailyReport>;
   readonly reload?: ReloadPort;
+  readonly probe?: LoopProbe;
+  readonly calls?: CallTimes;
+  readonly children?: () => number;
+  readonly tracing?: Tracing;
 }
 
 export interface DailyReport {
@@ -160,17 +175,33 @@ export interface StartBeatMemory {
 
 export interface SelfUpdateMemory {
   dueAt: number | undefined;
+  firstAt: number | undefined;
+  lookedAt: string | undefined;
   refused: string | undefined;
   moveTo: string | undefined;
 }
 
+export interface ClaimFirstMemory {
+  on: boolean;
+  walked: boolean;
+  left: (() => Op<void>) | undefined;
+}
+
+export interface TickNote {
+  at: number | undefined;
+  ms: number;
+  lagMs: number;
+}
+
 export interface LoopMemory {
+  readonly claimFirst: ClaimFirstMemory;
   readonly wake: Wake;
   readonly slotWakes: Set<string>;
   readonly resultWatches: Map<string, ResultWatch>;
   onResult: (slot: string) => void;
   afterTask: (key: string, hadRun: boolean) => void;
   freedInClaim: boolean;
+  claimSoon: () => void;
   tasks: Map<string, Task<void, never>>;
   start: (key: string, step: Op<void, StateError>) => void;
   spawn: <A>(work: Op<A>) => Task<A, never>;
@@ -190,9 +221,11 @@ export interface LoopMemory {
   readonly candidates: CandidateMemory;
   readonly ahead: AheadMemory;
   readonly pool: PoolMemory;
+  readonly ready: ReadyMemory;
   readonly startBeat: StartBeatMemory;
   ledger: RunSummary[];
   tick: number;
+  readonly tickNote: TickNote;
   signal: StopSignal;
   capDrainSince: number | undefined;
   selfDrainSince: number | undefined;
@@ -239,6 +272,7 @@ export interface LoopMemory {
   newerSaidAt: number | undefined;
   healFailedAt: number | undefined;
   startedAt: number | undefined;
+  walkAt: number | undefined;
   timed: Set<string>;
   housekeepingFailedSaid: boolean;
   tailRecoveryAt: number | undefined;
@@ -249,6 +283,7 @@ export interface LoopMemory {
 
 export interface LoopSwap extends Partial<Pick<ReloadedRules, 'config' | 'knowledge'>> {
   readonly answer?: StartPlan['answer'];
+  readonly jobs?: readonly JobName[];
 }
 
 export interface LoopContext {
@@ -274,12 +309,14 @@ export const NO_STOP: StopSignal = Object.freeze({
 
 export function newMemory(): LoopMemory {
   return {
+    claimFirst: { on: false, walked: false, left: undefined },
     wake: newWake(),
     slotWakes: new Set(),
     resultWatches: new Map(),
     onResult: () => undefined,
     afterTask: () => undefined,
     freedInClaim: false,
+    claimSoon: () => undefined,
     tasks: new Map(),
     start: () => undefined,
     spawn: () =>
@@ -300,6 +337,7 @@ export function newMemory(): LoopMemory {
     candidates: createCandidateMemory(),
     ahead: newAheadMemory(),
     pool: newPoolMemory(),
+    ready: newReadyMemory(),
     startBeat: {
       fields: undefined,
       gone: false,
@@ -309,6 +347,7 @@ export function newMemory(): LoopMemory {
     },
     ledger: [],
     tick: 0,
+    tickNote: { at: undefined, ms: 0, lagMs: 0 },
     signal: NO_STOP,
     capDrainSince: undefined,
     selfDrainSince: undefined,
@@ -346,7 +385,13 @@ export function newMemory(): LoopMemory {
     ledgerCounts: new Map(),
     clockAt: undefined,
     selfUpdateSaid: false,
-    selfUpdate: { dueAt: undefined, refused: undefined, moveTo: undefined },
+    selfUpdate: {
+      dueAt: undefined,
+      firstAt: undefined,
+      lookedAt: undefined,
+      refused: undefined,
+      moveTo: undefined,
+    },
     reload: newReloadMemory(),
     baseCheckAt: undefined,
     laggingSince: undefined,
@@ -354,6 +399,7 @@ export function newMemory(): LoopMemory {
     newerSaidAt: undefined,
     healFailedAt: undefined,
     startedAt: undefined,
+    walkAt: undefined,
     timed: new Set(),
     housekeepingFailedSaid: false,
     tailRecoveryAt: undefined,

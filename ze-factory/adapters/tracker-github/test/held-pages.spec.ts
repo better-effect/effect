@@ -167,7 +167,8 @@ describe('the older comments of a long item through GraphQL: unit tests generate
 
   it('[HPG-06] the query quotes the cursor and names one alias per item (valid)', () => {
     const query = olderQuery([{ number: 7, before: 'Y3Vyc29y' }]);
-    expect(query).toContain('i7:issue(number:7){comments(last:100,before:"Y3Vyc29y")');
+    expect(query).toContain('i7:issueOrPullRequest(number:7){...on Issue{comments(last:100,');
+    expect(query.split('before:"Y3Vyc29y"')).toHaveLength(3);
     expect(query).toContain('pageInfo{hasPreviousPage startCursor}');
   });
 });
