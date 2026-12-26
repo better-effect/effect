@@ -78,15 +78,15 @@ async function load(name: string): Promise<Readonly<Record<string, unknown>>> {
 describe('lint/migrate-time-clock-modules', () => {
   it('[CK-01] [regression] the entry keeps its twelve runtime exports (valid)', async () => {
     const entry = await load(ENTRY_NAME);
-    expect(Object.keys(entry).toSorted()).toEqual([...ENTRY_EXPORTS].toSorted());
+    expect(Object.keys(entry).toSorted()).toStrictEqual([...ENTRY_EXPORTS].toSorted());
   });
 
   it('[CK-02] each module exports its own names and the entry passes them on (valid)', async () => {
-    expect(missingModules()).toEqual([]);
+    expect(missingModules()).toStrictEqual([]);
     const entry = await load(ENTRY_NAME);
     for (const [name, exported] of Object.entries(MODULE_EXPORTS)) {
       const loaded = await load(name);
-      expect(Object.keys(loaded).toSorted(), name).toEqual([...exported].toSorted());
+      expect(Object.keys(loaded).toSorted(), name).toStrictEqual([...exported].toSorted());
       if (!PASSED_ON.includes(name)) continue;
       for (const passed of exported) {
         expect(entry[passed], passed).toBeDefined();
@@ -109,14 +109,16 @@ describe('lint/migrate-time-clock-modules', () => {
     const tooLong = files.filter(
       (name) => lineCount(readFileSync(modulePath(name), 'utf8')) > MODULE_LINE_LIMIT,
     );
-    expect(tooLong).toEqual([]);
+    expect(tooLong).toStrictEqual([]);
   });
 
   it('[CK-04] no module behind the entry depends on it, however the specifier is spelled (invalid)', () => {
     for (const [spelling, text] of ENTRY_SPELLINGS) {
-      expect(relativeTargets(modulePath('spelling.ts'), text), spelling).toEqual([ENTRY_PATH]);
+      expect(relativeTargets(modulePath('spelling.ts'), text), spelling).toStrictEqual([
+        ENTRY_PATH,
+      ]);
     }
-    expect(missingModules()).toEqual([]);
+    expect(missingModules()).toStrictEqual([]);
     for (const name of MODULE_NAMES) {
       const file = modulePath(name);
       expect(relativeTargets(file, readFileSync(file, 'utf8')), name).not.toContain(ENTRY_PATH);
