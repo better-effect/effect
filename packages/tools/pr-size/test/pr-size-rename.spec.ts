@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { reconcile } from '../pr-size.ts';
+import { reconcile } from '../src/pr-size.ts';
 import {
   INDENT_FILES,
   NO_RENAME_CLAIM,
@@ -102,13 +102,13 @@ describe('[pr-size] rename-only commits', () => {
     expectFailure(outcome, RENAMED + LATER);
   });
 
-  it('[PS-34] [regression] the same rename with no trailer counts as today', () => {
+  it('[PS-34] the same rename with no trailer counts as today', () => {
     const repo = repository({ 'src/a.ts': usage(RENAMED, 'messageId') });
     commit(repo, { 'src/a.ts': usage(RENAMED, 'messageID') });
     expectFailure(run(repo), RENAMED);
   });
 
-  it('[PS-35] [regression] a Rename-only line in the message body, outside the trailer block, is no trailer', () => {
+  it('[PS-35] a Rename-only line in the message body, outside the trailer block, is no trailer', () => {
     const repo = repository({ 'src/a.ts': usage(RENAMED, 'messageId') });
     commit(
       repo,
@@ -194,7 +194,7 @@ describe('[pr-size] rename-only commits', () => {
     },
   );
 
-  it('[PS-38] [regression] a later commit that rewrites the renamed lines leaves the count at the rewritten lines', () => {
+  it('[PS-38] a later commit that rewrites the renamed lines leaves the count at the rewritten lines', () => {
     const { repo } = renamed(RENAMED);
     commit(repo, { 'src/a.ts': lines(RENAMED, 'rewritten') });
     const outcome = run(repo);
@@ -210,7 +210,7 @@ describe('[pr-size] rename-only commits', () => {
     expect(outcome.output).toContain(applied(RENAMED));
   });
 
-  it('[PS-40] [regression] a commit with both Formatter-only and Rename-only is treated as a formatter commit', () => {
+  it('[PS-40] a commit with both Formatter-only and Rename-only is treated as a formatter commit', () => {
     const repo = repository({ 'src/a.ts': usage(SMALL, 'messageId') });
     const sha = commit(
       repo,
@@ -245,7 +245,7 @@ describe('[pr-size] rename-only commits', () => {
     expect(overlapping.output).not.toMatch(CREDITED);
   });
 
-  it('[PS-42] [regression] reconcile caps a rename credit by the lines the other commits added', () => {
+  it('[PS-42] reconcile caps a rename credit by the lines the other commits added', () => {
     const raw = new Map([['src/a.ts', RENAMED + LATER]]);
     const credit = new Map([['src/a.ts', RENAMED]]);
     expect(reconcile(raw, new Map([['src/a.ts', LATER]]), credit)).toStrictEqual({
@@ -262,7 +262,7 @@ describe('[pr-size] rename-only commits', () => {
     });
   });
 
-  it('[PS-43] [regression] a PR with no trailer prints no Rename-only line', () => {
+  it('[PS-43] a PR with no trailer prints no Rename-only line', () => {
     const repo = repository();
     commit(repo, { 'src/a.ts': lines(SMALL, 'plain') });
     const outcome = run(repo);

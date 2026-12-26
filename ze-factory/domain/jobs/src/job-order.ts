@@ -20,7 +20,13 @@ import type {
   JobName,
 } from '@better-effect/zf-model';
 import { jobResultProblems } from '@better-effect/zf-work-order';
-import type { DirectorFiles, Exec, IssueTrackerPort, Log } from '@better-effect/zf-ports';
+import type {
+  DirectorFiles,
+  Exec,
+  IssueTrackerPort,
+  Log,
+  TrackerPacing,
+} from '@better-effect/zf-ports';
 import type { StateCell } from '@better-effect/zf-state';
 import { JOB_LEASE_WORD, START_WORDS, END_WORDS } from '@better-effect/zf-process-rules';
 import { INTAKE_FILE, applyTake, logMissing, readIntake } from './job-intake.ts';
@@ -73,6 +79,7 @@ export interface JobConfig {
 export interface IntakePolicy {
   readonly runnerTakes: boolean;
   readonly skipIdlePass: boolean;
+  readonly batch?: number;
 }
 export type ReportOut =
   | { readonly ok: true; readonly text: string; readonly json: unknown }
@@ -99,7 +106,7 @@ export interface TeamState {
 export interface JobOrderPorts {
   readonly exec: Exec;
   readonly files: Pick<DirectorFiles, 'runs' | 'readText'>;
-  readonly tracker: IssueTrackerPort;
+  readonly tracker: IssueTrackerPort & Pick<TrackerPacing, 'heldItems' | 'budget'>;
   readonly intake?: IntakePorts;
   readonly state: StateCell;
   readonly config: JobConfig;
@@ -244,6 +251,7 @@ function finishIntake(
           pool: read.pool,
           room: read.file.room ?? NO_LIMIT,
           mayGoOn: () => ports.clock.now() - start < TAKE_LIMIT_MS,
+          batch: policy.batch ?? 0,
         },
       ),
     );
