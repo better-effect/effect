@@ -47,10 +47,43 @@ function isHiddenFrom(
   });
 }
 
+function parameterNames(parameters: string): readonly string[] {
+  const members = /^\s*\{([^{}]*)\}/u.exec(parameters)?.[1];
+  const names =
+    members === undefined
+      ? parameters.replace(/[:=?][\s\S]*$/u, '').split(',')
+      : members
+          .split(',')
+          .map((member) => member.replace(/=[\s\S]*$/u, '').replace(/^[^:]*:/u, ''));
+  return names.map((name) => name.trim());
+}
+
+function bindingsOf(text: string, name: string): number {
+  const parameters = [...text.matchAll(/\(([^()]*)\)\s*=>/gu)].flatMap(([, list = '']) =>
+    parameterNames(list),
+  );
+  const declared = [
+    ...text.matchAll(/(?<![\p{ID_Continue}$.])(?:const|using)\s+([\p{ID_Continue}$]+)/gu),
+  ].map(([, constant]) => constant);
+  return [...parameters, ...declared].filter((bound) => bound === name).length;
+}
+
+function bindsItself(
+  sourceCode: SourceCode,
+  name: string,
+  { range: [from, to], text }: Fix,
+): boolean {
+  return bindingsOf(text, name) > bindingsOf(sourceCode.text.slice(from, to), name);
+}
+
 export function writesShadowedName(sourceCode: SourceCode, fixes: readonly Fix[]): boolean {
   return [...importedNames(sourceCode.ast)].some(
     ([name, { source }]) =>
       source.startsWith(BETTER_EFFECT_SCOPE) &&
-      fixes.some((fix) => mentions(fix.text, name) && isHiddenFrom(sourceCode, name, fix)),
+      fixes.some(
+        (fix) =>
+          mentions(fix.text, name) &&
+          (isHiddenFrom(sourceCode, name, fix) || bindsItself(sourceCode, name, fix)),
+      ),
   );
 }
