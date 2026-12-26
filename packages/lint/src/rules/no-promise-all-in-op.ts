@@ -62,17 +62,23 @@ export function isLocallyBound(sourceCode: SourceCode, identifier: NodeRecord): 
   return false;
 }
 
+export type JudgingKindOf = (fn: NodeRecord) => JudgingFunction['kind'] | undefined;
+
+function spelledKindOf(sourceCode: SourceCode, names: CoreNames): JudgingKindOf {
+  return (fn) => {
+    if (isOpBody(fn, names)) return 'op';
+    return isAirlockCallback(sourceCode, fn, names) ? 'airlock' : undefined;
+  };
+}
+
 export function judgingFunction(
-  sourceCode: SourceCode,
   call: NodeRecord,
-  names: CoreNames,
+  kindOf: JudgingKindOf,
 ): JudgingFunction | undefined {
   let current = parentOf(call);
   while (current !== undefined) {
-    if (isFunctionNode(current)) {
-      if (isOpBody(current, names)) return { kind: 'op', body: current };
-      if (isAirlockCallback(sourceCode, current, names)) return { kind: 'airlock', body: current };
-    }
+    const kind = isFunctionNode(current) ? kindOf(current) : undefined;
+    if (kind !== undefined) return { kind, body: current };
     current = parentOf(current);
   }
   return undefined;
@@ -85,7 +91,7 @@ export function reportedCombinator(
 ): OpCombinator | undefined {
   const combinator = promiseCombinatorOf(call['callee']);
   if (combinator === undefined) return undefined;
-  const judge = judgingFunction(sourceCode, call, names);
+  const judge = judgingFunction(call, spelledKindOf(sourceCode, names));
   return judge?.kind !== 'op' || isLocallyBound(sourceCode, combinator.object)
     ? undefined
     : { body: judge.body, name: combinator.name };
