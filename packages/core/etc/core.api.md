@@ -91,6 +91,7 @@ import { unwrap } from '@better-effect/kernel';
 import type { ValueHandlers } from '@better-effect/kernel';
 import { ValueOf } from '@better-effect/kernel';
 import { ValuesOf } from '@better-effect/kernel';
+import { Work } from '@better-effect/kernel';
 import { yieldNow } from '@better-effect/kernel';
 
 export { AbandonedWork }
@@ -353,6 +354,8 @@ export { unwrap }
 export { ValueOf }
 
 export { ValuesOf }
+
+export { Work }
 
 export { yieldNow }
 

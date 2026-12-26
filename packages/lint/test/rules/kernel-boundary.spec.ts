@@ -190,15 +190,22 @@ const invalid: InvalidCase[] = [
     ],
   ),
   reported(
-    '[KB-04] a value import of a timer module is reported and a type import is not',
+    '[KB-04] [regression] a value import of each timer module is reported and a type import is not',
     source(
       "import { setTimeout as sleep } from 'node:timers/promises';",
       "import type { Immediate } from 'node:timers';",
       "import * as timers from 'timers';",
-      'export { sleep, timers };',
+      "import { setInterval } from 'node:timers';",
+      "import { scheduler } from 'timers/promises';",
+      'export { sleep, timers, setInterval, scheduler };',
       'export type Handle = Immediate;',
     ),
-    [scheduler(1, 1, 'node:timers/promises'), scheduler(3, 1, 'timers')],
+    [
+      scheduler(1, 1, 'node:timers/promises'),
+      scheduler(3, 1, 'timers'),
+      scheduler(4, 1, 'node:timers'),
+      scheduler(5, 1, 'timers/promises'),
+    ],
   ),
   reported(
     '[KB-06] a catch clause and a rejection handler are reported, a throw, finally and then are not',
@@ -277,15 +284,6 @@ const invalid: InvalidCase[] = [
       scheduler(4, 27, 'scheduler.wait'),
       yielded(5, 27, 'scheduler.yield'),
     ],
-  ),
-  reported(
-    '[KB-24] [regression] the other timer modules and their promise forms are reported as a host scheduler',
-    source(
-      "import { setInterval } from 'node:timers';",
-      "import { scheduler } from 'timers/promises';",
-      'export { setInterval, scheduler };',
-    ),
-    [scheduler(1, 1, 'node:timers'), scheduler(2, 1, 'timers/promises')],
   ),
   reported(
     '[KB-19] a rejection handler in a border folder is reported',

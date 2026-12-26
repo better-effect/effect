@@ -16,7 +16,7 @@ import { cacheFolder, fileStore } from './file-store.ts';
 import { BOARD_MAX_AGE, openCache, statsLine } from './cache.ts';
 import type { Cache } from './cache.ts';
 import { trustFromFile } from './trust-file.ts';
-import type { AuthorTrust } from './author-trust.ts';
+import type { AuthorTrust } from './acting-login.ts';
 import { checkRunsDone } from './check-runs.ts';
 import { ghCallWithRetry } from './gh-retry.ts';
 import type { GhFailure } from './gh-support.ts';

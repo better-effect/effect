@@ -312,12 +312,18 @@
     "queueWaitMinutes": 5,
     "findPull": true,
     "warmWidth": 25,
-    "stopOnLimit": true
+    "stopOnLimit": true,
+    "listSlots": true
   },
   "claims": { "refsBy": "git", "createBy": "api" },
   "github": {
     "client": "http",
     "writes": "http",
+    "app": {
+      "appId": 6398597,
+      "installationId": 197541533,
+      "privateKeyFile": "~/.config/ze-factory/app.pem"
+    },
     "itemReads": "graphql",
     "questionScan": "created",
     "actsFor": { "ze-factory[bot]": "valorkin" }
