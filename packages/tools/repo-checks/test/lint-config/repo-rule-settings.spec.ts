@@ -219,6 +219,22 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
+  it('[NRA-13] no-repeated-airlock is a warning at the root and an error on the changed files, both with the border folders and the airlock modules', () => {
+    const options = [
+      { airlockDirs: scopeRef('tools-border'), airlockModules: scopeRef('airlock-modules') },
+    ];
+    expect(settingsOfID('no-repeated-airlock')).toStrictEqual([
+      { gate: 'changed', level: 'error' },
+      {
+        gate: 'root',
+        level: 'warn',
+        options,
+        reason: 'warn for the repository; enforced on touched files',
+      },
+      { gate: 'changed', level: 'error', options },
+    ]);
+  });
+
   it('[RC-18] the options of the root settings of no-empty and consistent-type-imports equal the ones of borrowed.recommended', () => {
     const noEmpty = rootOptionsOf('no-empty');
     expect(noEmpty).toStrictEqual([{ allowEmptyCatch: false }]);
