@@ -44,6 +44,7 @@
 - `render-rules-page`: `node tools/scripts/render-rules-page.ts --write`
 - `lint-presets`: `pnpm --filter @better-effect/lint run gen:presets` It writes the generated oxlint presets of the lint package.
 - `lint-repo-config`: `pnpm run gen:lint-config` It writes `.oxlintrc.json` from the lint rows of `packages/lint` and the repository settings in `tools/config/lint/`.
+- `rule-findings`: `node packages/tools/rule-findings/src/main.ts --root . --oxlint-config .oxlintrc.json --eslint-config eslint.config.ts --eslint 'import/no-cycle=[{"includeTypes":true}]' --oxlint 'eslint/max-lines=[{"max":400}]'` It prints the count of findings of each given rule, in total and per file, over the paths of the lint targets. Give `--oxlint` or `--eslint` once for each rule, and keep the single quotes around a rule with options. Run `build-lint-plugin` first: the hosts read the `dist` of the lint package. The ESLint part takes minutes.
 - `lint-catalogue`: `pnpm --filter @better-effect/lint run gen:catalogue` It writes the generated catalogue files of the lint package.
 - `migration-guide`: `pnpm nx run tools:migration-guide` It writes the migration guide and `docs/agent-guide/llms-migration.txt`.
 - `render-rules-page-check`: `node tools/scripts/render-rules-page.ts --check` The script needs `--check` or `--write`. Without one, it prints its usage and fails.
