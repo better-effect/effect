@@ -1,9 +1,9 @@
-import type ts from 'typescript';
 import { expect, it } from '@rstest/core';
+import ts from 'typescript';
 import { runRuleCases } from '../../../../lint/test/harness.ts';
 import type { ValidCase } from '../../../../lint/test/harness.ts';
 import { transientFlagRule } from '../../../../lint/src/rules/transient-flag.ts';
-import { parsed, parsedText } from '../support/source-scan.ts';
+import { nodesOf, parsed, parsedText } from '../support/source-scan.ts';
 
 const NODE_LOCKS = 'packages/cli/src/airlocks/node.ts';
 const GIT_LOCKS = 'packages/tools/io/src/airlocks/git.ts';
@@ -14,8 +14,15 @@ const realFiles: ValidCase[] = [NODE_LOCKS, GIT_LOCKS].map((path) => ({
   code: parsed(path).text,
 }));
 
-const flagReport = (source: ts.SourceFile): string =>
-  `${source.fileName}: ${String(source.text.match(/readonly transient = false/g)?.length)}`;
+const flagReport = (source: ts.SourceFile): string => {
+  const counts = nodesOf(source)
+    .filter(ts.isClassDeclaration)
+    .map((declared) => {
+      const flags = declared.members.filter((member) => member.getText() === FLAG);
+      return `${declared.name?.text ?? 'unnamed class'} ${String(flags.length)}`;
+    });
+  return `${source.fileName}: ${counts.join(', ')}`;
+};
 
 const editedReport = (path: string, edit: (text: string) => string): string =>
   flagReport(parsedText(path, edit(parsed(path).text)));
