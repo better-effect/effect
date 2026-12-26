@@ -19,7 +19,7 @@ export interface ToolRun {
 }
 
 async function failureOf(
-  main: Op<unknown, NamedFailure, ToolInput>,
+  main: Op<unknown, NamedFailure, { readonly args: readonly string[]; readonly cwd: string }>,
   input: ToolInput,
 ): Promise<NamedFailure | undefined> {
   const result = await run(main, input);
@@ -28,7 +28,7 @@ async function failureOf(
 }
 
 export async function runToolMain(
-  main: Op<unknown, NamedFailure, ToolInput>,
+  main: Op<unknown, NamedFailure, { readonly args: readonly string[]; readonly cwd: string }>,
   exitCodes: Readonly<Record<string, number>>,
   args: readonly string[],
   cwd: string,
