@@ -216,6 +216,18 @@ function stagedEdit(
   });
 }
 
+function gatesAgain(a: ActInput, held: Held, head: string): Op<boolean, StateError> {
+  return op<{ errors: StateError }>('edit-gates-again')(async (inner) => {
+    const { proposal } = held.run;
+    if (a.order.state !== 'red' || proposal?.verified !== false || proposal.head !== head)
+      return false;
+    await inner.use(
+      patchRun(a.d, held.slot.slot, (r) => ({ ...r, proposal: { ...proposal, base: head } })),
+    );
+    return true;
+  });
+}
+
 function generatedOnly(a: ActInput, held: Held, input: EditInput): Op<Step, StateError> {
   return op<{ errors: StateError }>('edit-generated')(async (inner) => {
     const { path, head, change } = input;
@@ -225,6 +237,7 @@ function generatedOnly(a: ActInput, held: Held, input: EditInput): Op<Step, Stat
     if (made.kind !== 'done') return stop('director-commit-failed');
     const { written, notes } = made;
     if (written.length === 0) {
+      if (await inner.use(gatesAgain(a, held, head))) return { ...GO, extra: notes };
       return inner.use(retry(a, held, [NO_CHANGE_TEXT, ...notes].join(' ')));
     }
     const outputs = written.map((file) => ({ path: file, regular: true }));
