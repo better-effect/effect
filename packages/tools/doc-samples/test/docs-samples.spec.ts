@@ -171,17 +171,22 @@ describe('docs sample check: the command', () => {
   const git = (root: string, args: readonly string[]): void => {
     spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: root });
   };
-  const command = (
-    root: string,
-    committed = false,
-  ): { readonly code: number | null; readonly output: string } => {
+  const prepare = (root: string, committed: boolean): void => {
     git(root, ['init', '-q']);
     if (committed) git(root, ['add', '.']);
     git(root, ['commit', '-q', '--allow-empty', '-m', 'base']);
     git(root, ['add', '.']);
-    const args = [SCRIPT, '--config', SETTINGS_FILE, root, '--base', 'HEAD'];
-    const child = spawnSync(execPath, args, { encoding: 'utf8' });
+  };
+  const execute = (
+    args: readonly string[],
+    cwd: string,
+  ): { readonly code: number | null; readonly output: string } => {
+    const child = spawnSync(execPath, [SCRIPT, ...args], { cwd, encoding: 'utf8' });
     return { code: child.status, output: `${child.stdout}${child.stderr}` };
+  };
+  const command = (root: string, committed = false) => {
+    prepare(root, committed);
+    return execute(['--config', SETTINGS_FILE, root, '--base', 'HEAD'], import.meta.dirname);
   };
 
   it(
@@ -220,6 +225,29 @@ describe('docs sample check: the command', () => {
         'docs samples: 0 warnings in untouched files, 0 findings in touched files',
       );
       expect(result.code).toBe(0);
+    },
+    SPAWN_TIMEOUT_MS,
+  );
+
+  it(
+    '[DX-40] without a root the command reads the current folder, with the globs of a relative --config (invalid)',
+    () => {
+      const check = { pages: ['guide/*.md'], sources: ['guide/*.ts'] };
+      const root = fixtureRoot({
+        'settings.json': [JSON.stringify({ ...SETTINGS, check })],
+        'guide/page.md': fenced('ts', [CALL]),
+        [PAGE]: fenced('ts', [CALL]),
+      });
+      prepare(root, false);
+      const result = execute(['--config', 'settings.json', '--base', 'HEAD'], root);
+
+      expect(result.output).toContain(
+        `guide/page.md:2 placeholder-op-name: ${RULE_MESSAGES['placeholder-op-name']}`,
+      );
+      expect(result.output).toContain(
+        'docs samples: 0 warnings in untouched files, 1 findings in touched files',
+      );
+      expect(result.code).toBe(1);
     },
     SPAWN_TIMEOUT_MS,
   );
