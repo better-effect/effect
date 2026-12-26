@@ -62,6 +62,7 @@ export type RuleName =
   | 'no-mixed-rate-limiters'
   | 'no-nested-run'
   | 'no-nonexhaustive-switch'
+  | 'no-ok-flag-union'
   | 'no-orphan-promise'
   | 'no-pipe-chains'
   | 'no-platform-duplicate'
