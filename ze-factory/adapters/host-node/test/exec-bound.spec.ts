@@ -78,6 +78,7 @@ function memoryAfterCollect(): number {
 }
 
 async function started(bench: Bench, input: ExecInput, killGrace = GRACE) {
+  expect(bench.clock.pending()).toStrictEqual([]);
   const command = execOf({}, { killGrace, host: bench.host })(input);
   const state: Watch = { settled: false, abort: () => undefined };
   const watched = scope<Result<ExecOutput, ExecError>, ExecError>(async (commands) => {

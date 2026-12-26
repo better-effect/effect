@@ -145,7 +145,7 @@ describe('retry with the retryAfter option', () => {
     expect(ofValue.asked).toEqual([]);
   });
 
-  it('[RO-14] [regression] a policy that answers NaN ends the run before the reader is asked', async () => {
+  it('[RO-14] a policy that answers NaN ends the run before the reader is asked', async () => {
     const seen = recorder(100);
     const target = failsOnce(throttled(700));
     const clock = fakeClock();
@@ -170,7 +170,7 @@ describe('retry with the retryAfter option', () => {
     expect(seen).toEqual({ waits: [], runs: 2, outcome: { kind: 'ok', value: VALUE } });
   });
 
-  it('[RO-07] [regression] by default an own retryAfter is a hint', async () => {
+  it('[RO-07] by default an own retryAfter is a hint', async () => {
     const own = [throttled(700), withAccessor(700), new Hinted({ retryAfter: 700 })];
     for (const failure of own) {
       const target = scripted<string, unknown>(sequence([failWith(failure), succeed(VALUE)]));

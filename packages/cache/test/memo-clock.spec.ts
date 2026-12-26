@@ -70,7 +70,7 @@ describe('cache/memo clock', () => {
     }
   });
 
-  it('[MCL-03] [regression] a load sleeps on the clock of its run while the clock of the memo stands still @DL-230', async () => {
+  it('[MCL-03] a load sleeps on the clock of its run while the clock of the memo stands still @DL-230', async () => {
     const clock = fakeClock();
     const runClock = fakeClock();
     const l = loader<string, number, never>(always(succeed(5, LOAD_MS)));

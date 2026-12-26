@@ -43,7 +43,7 @@ describe('schedule/retry-refusals', () => {
     );
   });
 
-  it('[s2-only] [regression] two runs of one retry on two fake clocks each wait on their own clock', async () => {
+  it('[s2-only] two runs of one retry on two fake clocks each wait on their own clock', async () => {
     const retried = retry(flaky, { times: 1, delay: RETRY_DELAY_MS });
     const first = fakeClock();
     const second = fakeClock();

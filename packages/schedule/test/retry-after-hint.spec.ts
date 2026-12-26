@@ -78,7 +78,7 @@ describe('retry and the Retry-After hint', () => {
     });
   });
 
-  it('[RA-06] [regression] a value is never read as a hint', async () => {
+  it('[RA-06] a value is never read as a hint', async () => {
     const value = { retryAfter: 900 };
     const target = scripted<typeof value, never>(() => succeed(value));
     const clock = fakeClock();

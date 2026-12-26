@@ -213,7 +213,7 @@ describe('test/fake-clock-long-wait', () => {
     );
   });
 
-  it('[FW-12] [regression] a virtual wait above the limit arms no host timer', async () => {
+  it('[FW-12] a virtual wait above the limit arms no host timer', async () => {
     const host = useHost();
     const clock = fakeClock({ now: NOW });
     const sleep = sleeping(clock, LIMIT + 1);
