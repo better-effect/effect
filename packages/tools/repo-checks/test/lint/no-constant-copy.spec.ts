@@ -44,6 +44,14 @@ describe('no-constant-copy', () => {
     expect(messagesOf('const DAY = 24 * 60 * 60 * 1000;')).toStrictEqual([
       copyOf('DAY', 'DAY_MS', MODEL),
     ]);
+    expect(messagesOf('const MS_A_SECOND = 1000;')).toStrictEqual([
+      copyOf('MS_A_SECOND', 'SECOND_MS', MODEL),
+    ]);
+    const files = ['ze-factory/adapters/git/src/sample.ts', 'ze-factory/apps/cli/src/sample.ts'];
+    expect(files.flatMap((file) => messagesOf('const MINUTE_MS = 60_000;', file))).toStrictEqual([
+      copyOf('MINUTE_MS', 'MINUTE_MS', MODEL),
+      copyOf('MINUTE_MS', 'MINUTE_MS', MODEL),
+    ]);
   });
 
   it('[NCC-02] a label word and a git word are reported whatever the name of the constant is', () => {
@@ -163,5 +171,10 @@ describe('no-constant-copy', () => {
       "const WORDS = { owner: 'wait:owner' };",
     ];
     expect(sources.flatMap((code) => messagesOf(code))).toStrictEqual([]);
+  });
+
+  it('[NCC-12] the limits of the process rules hold no copy of a time unit', () => {
+    const file = 'ze-factory/domain/process-rules/src/limits.ts';
+    expect(messagesOf(readFileSync(path.join(ROOT, file), 'utf8'), file)).toStrictEqual([]);
   });
 });
