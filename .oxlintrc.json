@@ -512,6 +512,7 @@
         "packages/schema/src/**/*.ts",
         "packages/sync/src/**/*.ts",
         "packages/test/src/**/*.ts",
+        "packages/tools/api-spec-types/src/**/*.ts",
         "packages/tools/banned-words/src/**/*.ts",
         "packages/tools/behaviour-coverage/src/**/*.ts",
         "packages/tools/changed-files/src/**/*.ts",
