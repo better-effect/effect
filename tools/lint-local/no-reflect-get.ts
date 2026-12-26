@@ -12,31 +12,38 @@ export const PLATFORM_OBJECT_NAMES: readonly string[] = Object.freeze([
   'Set',
 ]);
 
-function isDeclared(scope: Scope | null, name: string): boolean {
+function bare(node: ESTree.Node): ESTree.Node {
+  const inner = unwrap(node);
+  return inner.type === 'ChainExpression' ? bare(inner.expression) : inner;
+}
+
+function isDeclared(scope: Scope | null, identifier: ESTree.Node): boolean {
   if (scope === null) return false;
-  const found = scope.set.get(name);
-  return found === undefined ? isDeclared(scope.upper, name) : found.defs.length > 0;
+  const reference = scope.references.find((candidate) => candidate.identifier === identifier);
+  return reference === undefined
+    ? isDeclared(scope.upper, identifier)
+    : (reference.resolved?.defs.length ?? 0) > 0;
 }
 
 function globalNameOf(node: ESTree.Node, context: Context): string | undefined {
-  const target = unwrap(node);
+  const target = bare(node);
   if (target.type === 'Identifier') {
     const scope = context.sourceCode.getScope(target);
-    return isDeclared(scope, target.name) ? undefined : target.name;
+    return isDeclared(scope, target) ? undefined : target.name;
   }
   if (target.type !== 'MemberExpression') return undefined;
   return globalNameOf(target.object, context) === GLOBAL_OBJECT_NAME ? keyOf(target) : undefined;
 }
 
 function isPlatformObject(node: ESTree.Node, context: Context): boolean {
-  const target = unwrap(node);
+  const target = bare(node);
   const owner =
     target.type === 'MemberExpression' && keyOf(target) === 'prototype' ? target.object : target;
   return PLATFORM_OBJECT_NAMES.includes(globalNameOf(owner, context) ?? '');
 }
 
 function isReflectGet(callee: ESTree.Node, context: Context): boolean {
-  const member = unwrap(callee);
+  const member = bare(callee);
   return (
     member.type === 'MemberExpression' &&
     keyOf(member) === 'get' &&
