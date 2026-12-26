@@ -9,7 +9,12 @@
 
 <do>
 
-- Add the effect `comment` with the marker <fact>tracker.markers:failed-check</fact> and the name of the check, as the checks input file gives it. Under it, put one line each: the link of the failed run, the head commit of the PR, and the failing file with its test case (for example `TPIN-01`) from the failed log (the request `failed-log` with the run, and the outcome `needs-input`).
+- Read the log of each failed check in `inputs/failed-logs/`. When a log is missing, ask for it with the request `failed-log` and the outcome `needs-input`. The `run` is the number after `/runs/` in the `link` of the check in `inputs/pr-checks.json`. The number after `/job/` is the id of a job, and the request fails with it.
+- Add one effect `comment` on the issue, not on the PR, with the marker <fact>tracker.markers:failed-check</fact> and the name of the check, as the checks input file gives it. Add only one comment, also when several checks failed: the first line names a check whose cause you know. Under it, put one line each:
+  - the link of the failed run;
+  - the head commit of the PR;
+  - the failing file with its test case, for example `TPIN-01`. For a lint, a format or a docs check, give the rule id or the name of the task in place of the test case. When the log names no file, write `file: not in the log` and the failed task. Do not guess the file from the source;
+  - each other failed check, with its file and its cause.
 - When the failing file is not in the PR, look for an open issue that tracks the failure with the request `search`, with the test case or the file name as the words. When one is open, add the line `cause outside the PR: #<issue>`. GREEN then adds the effect `add-dependency` with that issue as the blocker, ends with the outcome `blocked` and does not search again (`ai-sdlc/common-knowledge/gates/a-check-fails-only-in-ci.md`).
 - Add the effect `swap-state-label` from `code-review` to `green`, with the row `code-failed-check`.
 - The outcome is `handed-off` with the release reason `handoff`: GREEN has the next step.
