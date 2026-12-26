@@ -145,7 +145,7 @@ const invalid: readonly InvalidCase[] = [
 ];
 
 runRuleCases(
-  NAME,
+  'no-unwrap-alias',
   noUnwrapAliasRule,
   { valid, invalid },
   { hosts: ['eslint', 'oxlint'], cwd: cwd() },
