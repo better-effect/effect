@@ -61,7 +61,7 @@ const GLOBAL_FUNCTIONS: ReadonlySet<string> = new Set([
 
 const SCRIPT_ENTRIES: ReadonlySet<string | undefined> = new Set(['0', '1']);
 
-const ARRAY_INDEX = /^(?:0|[1-9]\d*)$/u;
+const ARRAY_INDEX = Object.freeze(/^(?:0|[1-9]\d*)$/u);
 
 const ENTRY_METHOD = 'at';
 
