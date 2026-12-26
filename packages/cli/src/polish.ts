@@ -23,6 +23,7 @@ export interface PolishRequest {
   readonly batch: string;
   readonly repo: string;
   readonly round: number;
+  readonly signal?: AbortSignal;
 }
 
 export interface PolishHarness {
@@ -286,10 +287,12 @@ function applyRound(state: LoopState, result: RoundResult): LoopState {
 }
 
 const runRound = (round: number, ctx: LoopContext, batch: PolishBatch): Op<RoundResult> =>
-  op('runRound')(async (): Promise<RoundResult> => {
+  op('runRound')(async ({ signal }): Promise<RoundResult> => {
     const { harness, git, markedTests } = ctx.deps;
     const { cwd } = ctx.options;
-    const fixed = await attempt(async () => harness.fix({ batch: batch.text, repo: cwd, round }));
+    const fixed = await attempt(async () =>
+      harness.fix({ batch: batch.text, repo: cwd, round, signal }),
+    );
     if (fixed.kind !== 'ok') {
       await git.discard(cwd);
       return { kind: 'harness-failed' };

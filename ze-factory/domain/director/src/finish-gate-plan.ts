@@ -5,6 +5,7 @@ import { closedFoldersInPlan, planBaseGate } from '@better-effect/zf-gates';
 import type { GateDeps, GateStep } from '@better-effect/zf-gates';
 import type { Held } from './finish-common.ts';
 import type { ActInput } from './finish-stage.ts';
+import { planCopyOf } from './progress.ts';
 
 export const PLAN_BODY_LIMIT = 65_536;
 export const SAVED_BODY = 'inputs/issue.md';
@@ -68,7 +69,7 @@ export function planBaseStep(
     if (read.kind === 'missing') return unreadable(name, limit, 'missing');
     if (read.kind === 'refused') return unreadable(name, limit, read.why);
     const round = held.run.gateRounds + 1;
-    const copy = `plan-base-${String(round)}.md`;
+    const copy = planCopyOf(round);
     await ctx.use(a.d.files.write(`${runDir}/logs`, copy, read.text));
     const base = await ctx.use(
       planBaseGate(

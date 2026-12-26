@@ -14,6 +14,7 @@ import { ENDING_FILE, storedEndingOf } from './finish-close-ending.ts';
 import type { Held, Step } from './finish-common.ts';
 import { settledBaseOf } from './change-handoff.ts';
 import { quorumIntake } from './finish-quorum.ts';
+import { questionsNumbered } from './question-number.ts';
 import { RELEASE_REASON_OF } from './finish-state.ts';
 import type { FinishDeps, FinishRequest } from './finish-types.ts';
 import { isWorkOrder, decodeResult, problemsText, readResult } from '@better-effect/zf-work-order';
@@ -151,6 +152,7 @@ function readStep(d: FinishDeps, held: Held, order: WorkOrder): Op<Intake, State
       };
     }
     if (read.kind === 'ok') {
+      await ctx.use(questionsNumbered(d, held, read.result));
       const result = await ctx.use(quorumIntake(d, held, order, read.result));
       return ctx.use(checked(d, held, result, order.state));
     }

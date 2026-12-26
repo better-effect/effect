@@ -18,7 +18,11 @@
   "dependencies": {
     "@better-effect/kernel": "workspace:*",
     "@better-effect/tools-io": "workspace:*",
-    "@better-effect/tools-pick": "workspace:*"
+    "@better-effect/tools-pick": "workspace:*",
+    "@better-effect/tools-plan-readers": "workspace:*"
+  },
+  "devDependencies": {
+    "@better-effect/tools-test-support": "workspace:*"
   },
   "engines": {
     "node": ">=24"
