@@ -35,6 +35,7 @@ const GREEN_STEPS = 'handbook/repository/steps/green.md';
 const PLAN_STEPS = 'handbook/repository/steps/plan.md';
 const CONFIG = 'handbook/repository/config/models.md';
 const BUILD = 'handbook/repository/setup/build.md';
+const REPOSITORY = 'handbook/repository/config/repository.md';
 const SWITCH = `<switch>\n\n- When the prompt asks for a run: read \`${TASK}\`.\n- Otherwise: read \`${TASK}\`.\n\n</switch>\n`;
 const WORK_TEXT = `# Do\n\n<when>\n\n- Always.\n\n</when>\n\n<do>\n\n- Work.\n\n</do>\n\n<then>\n\n- Go back to your task.\n\n</then>\n\n<knowledge>\n\n- \`${FACT}\`\n\n</knowledge>\n`;
 const ROUTE_TEXT = `# Route\n\n<switch>\n\n- When the item is a rename: read \`${WORK}\`.\n- Otherwise: read \`${WORK}\`.\n\n</switch>\n`;
@@ -65,6 +66,9 @@ const SAMPLE: Readonly<Record<string, string>> = {
   [FACT]: `# Fact\n\n- \`queue\`: Queue the PR: <action>tracker:queue-pr</action>.\n\n<setup>\n\n- \`${TRACKER}\`\n\n</setup>\n`,
   [TRACKER]: '# Setup: the tracker\n\n<actions>\n\n- `queue-pr`: `gh pr merge`\n\n</actions>\n',
 };
+
+const factWith = (line: string): string =>
+  (SAMPLE[FACT] ?? '').replace('# Fact\n', `# Fact\n\n- ${line}\n`);
 
 const withKnowledge = (file: string): string =>
   WORK_TEXT.replace(`- \`${FACT}\``, `- \`${FACT}\`\n- \`${file}\``);
@@ -254,7 +258,8 @@ describe('process-doc: unit tests generated from this BDD description: Given a t
   it('[PD-14] a decision id outside the inbox is reported', () => {
     expect(
       failuresWith({ [FACT]: `${SAMPLE[FACT] ?? ''}\n- The limit is 400 lines (DL-275).\n` }),
-    ).toStrictEqual({ 'decision-ids': [`${FACT} holds a decision id`] });
+    ).toStrictEqual({ 'decision-ids': [`${FACT}:11 holds DL-275`] });
+    expect(failuresWith({ 'handbook/inbox/note.md': 'See DL-275.\n' })).toStrictEqual({});
   });
 
   it('[PD-13] an action that no setup file defines, and a missing setup link, are reported', () => {
@@ -447,6 +452,15 @@ describe('process-doc: unit tests generated from this BDD description: Given a t
     ['a date in the ISO form', 'Since 2026-12-14.', '2026-12-14'],
     ['a model id', 'Run gpt-6-luna.', 'gpt-6-luna'],
     ['a slot name', 'Ask worker-10.', 'worker-10'],
+    ['an issue number of one digit', 'See #7.', '#7'],
+    ['a link to an issue', 'See acme/app/issues/3058.', '/issues/3058'],
+    ['a link to a pull request', 'See acme/app/pull/3058.', '/pull/3058'],
+    ['a date with the month first', 'Since December 14.', 'December 14'],
+    ['a date with the whole month', 'Since 14 December.', '14 December'],
+    ['a year with a time', 'Approved 2026 12:31.', '2026 12:31'],
+    ['a model id of a newer family', 'Run claude-fable-5-2.', 'claude-fable-5-2'],
+    ['a model id of an unknown family', 'Run claude-nova-9.', 'claude-nova-9'],
+    ['a model id of another vendor', 'Run gemini-3-pro.', 'gemini-3-pro'],
   ])('[PD-29] a core file that holds %s is reported with its line', (_name, text, value) => {
     expect(
       failuresWith({ [FACT]: SAMPLE[FACT]?.replace('# Fact\n', `# Fact\n\n- ${text}\n`) ?? '' })[
@@ -520,6 +534,45 @@ describe('process-doc: unit tests generated from this BDD description: Given a t
         [TRACKER]: (SAMPLE[TRACKER] ?? '').replace('gh pr merge', 'gh pr merge -R acme/app'),
       })['repository-values'],
     ).toStrictEqual([`${TRACKER}:5 holds acme`]);
+  });
+
+  it('[PD-3405-1] the core and the setup level hold no path of a product folder that the repository config names', () => {
+    const config = '# Repository\n\n- `product-folders`: `lib/`, `docs/design/`.\n';
+    expect(
+      failuresWith({
+        [REPOSITORY]: config,
+        [FACT]: factWith('See `docs/guide.md` and `my/lib/a.ts`.'),
+      }),
+    ).toStrictEqual({});
+    expect(
+      failuresWith({
+        [REPOSITORY]: config,
+        [FACT]: factWith('See `lib/a.ts` and `docs/design/b.md`.'),
+      })['repository-values'],
+    ).toStrictEqual([`${FACT}:3 holds lib/a.ts`, `${FACT}:3 holds docs/design/b.md`]);
+    expect(
+      failuresWith({
+        [REPOSITORY]: config,
+        [TRACKER]: (SAMPLE[TRACKER] ?? '').replace('tracker\n', 'tracker\n\n- See `lib/a.ts`.\n'),
+      })['repository-values'],
+    ).toStrictEqual([`${TRACKER}:3 holds lib/a.ts`]);
+    expect(failuresWith({ [FACT]: factWith('See `lib/a.ts`.') })).toStrictEqual({});
+  });
+
+  it('[PD-3405-2] the owner and the product folders come from one read of the repository config', () => {
+    const names = Array.from({ length: 90 }, (_item, index) => String(index + 10));
+    const line = names.map((name) => `own${name} \`dir${name}/a.ts\``).join(' ');
+    const docs = new Map(sampleWith({ [FACT]: factWith(line) }));
+    const get = docs.get.bind(docs);
+    let reads = 9;
+    docs.get = (file) => {
+      if (file !== REPOSITORY) return get(file);
+      reads += 1;
+      return `# Repository\n\n- \`R\`: \`own${String(reads)}/app\`.\n- \`product-folders\`: \`dir${String(reads)}/\`.\n`;
+    };
+    const found = problemsOf(checkProcessDocs(docs, PLACES))['repository-values'] ?? [];
+    const read = /own(\d+)$/u.exec(found[0] ?? '')?.[1] ?? '';
+    expect(found).toStrictEqual([`${FACT}:3 holds own${read}`, `${FACT}:3 holds dir${read}/a.ts`]);
   });
 
   it('[PD-34] the kind run-stop is no change kind and no output kind, and the kind close still is (valid, invalid)', () => {
