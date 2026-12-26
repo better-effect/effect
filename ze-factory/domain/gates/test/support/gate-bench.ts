@@ -46,6 +46,7 @@ export const MAIN_SHA = 'a'.repeat(40);
 export const RUNNER = 'runner-tree-1';
 export const NOW = 1_800_000_000_000;
 export const MODULES_FILE = `${WORKTREE}/node_modules/.modules.yaml`;
+const ASKED_MARK = '/logs/gate-asked-';
 export const MODULES_TEXT = 'layout: default';
 
 export function taskGraphText(
@@ -122,6 +123,7 @@ export interface Setup {
   readonly lanes?: GateDeps['lanes'];
   readonly lintParts?: GateDeps['lintParts'];
   readonly mainSides?: GateDeps['mainSides'];
+  readonly trialTree?: GateDeps['trialTree'];
 }
 
 export interface Made {
@@ -141,12 +143,7 @@ function reuseOf(s: Setup): Pick<GateDeps, 'lanes' | 'lintParts' | 'reuse'> {
   };
 }
 
-export function setup(s: Setup = {}): Made {
-  const files = new Map<string, string>();
-  const exec = logKeeping(fakeExec(rulesOf(s.rules)), files);
-  const git = fakeGit({ commits: 1, remote: { 'origin/main': MAIN_SHA }, ...s.git });
-  const log = fakeLog();
-  const passes = s.passes ?? memoryPassStore();
+function fillFiles(files: Map<string, string>, s: Setup): void {
   const modules = s.modules === undefined ? MODULES_TEXT : s.modules;
   for (const [file, content] of Object.entries({
     [LINT_FILE]: LINT_LOG,
@@ -155,6 +152,15 @@ export function setup(s: Setup = {}): Made {
   })) {
     if (!(s.missing ?? []).includes(file)) files.set(file, content);
   }
+}
+
+export function setup(s: Setup = {}): Made {
+  const files = new Map<string, string>();
+  const exec = logKeeping(fakeExec(rulesOf(s.rules)), files);
+  const git = fakeGit({ commits: 1, remote: { 'origin/main': MAIN_SHA }, ...s.git });
+  const log = fakeLog();
+  const passes = s.passes ?? memoryPassStore();
+  fillFiles(files, s);
   const deps: GateDeps = {
     exec,
     git: s.tweak === undefined ? git : s.tweak(git),
@@ -162,8 +168,10 @@ export function setup(s: Setup = {}): Made {
     exists: (file) => async () =>
       Promise.resolve(
         ok(
-          (s.present ?? []).includes(file) ||
-            (file.startsWith(`${SAMPLE_MAIN_CLONE}/`) && !(s.absent ?? []).includes(file)),
+          file.includes(ASKED_MARK)
+            ? files.has(file)
+            : (s.present ?? []).includes(file) ||
+                (file.startsWith(`${SAMPLE_MAIN_CLONE}/`) && !(s.absent ?? []).includes(file)),
         ),
       ),
     clearLog: (file) => async () => {
@@ -178,6 +186,7 @@ export function setup(s: Setup = {}): Made {
     now: () => NOW,
     log,
     ...(s.mainSides === undefined ? {} : { mainSides: s.mainSides }),
+    ...(s.trialTree === undefined ? {} : { trialTree: s.trialTree }),
     remoteWaitsMs: [0, 0, 0],
     times: () => DEFAULT_GATE_TIMES,
   };

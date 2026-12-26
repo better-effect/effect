@@ -34,14 +34,25 @@ function affectedLogOf(g: Gate, ran: Ran): Op<string> {
   });
 }
 
-export function rootsOfGraph(text: string | undefined): ReadonlyMap<string, string> {
-  const parsed = settleSync((): unknown => JSON.parse(text ?? ''));
+function graphNodesOf(
+  text: string,
+): readonly (readonly [string, Readonly<Record<string, unknown>>])[] {
+  const parsed = settleSync((): unknown => JSON.parse(text));
   const nodes = parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value['nodes'] : undefined;
-  const roots = new Map<string, string>();
-  for (const [name, node] of Object.entries(isRecord(nodes) ? nodes : {})) {
+  return Object.entries(isRecord(nodes) ? nodes : {}).flatMap(([name, node]) => {
     const data = isRecord(node) ? node['data'] : undefined;
-    const root = isRecord(data) ? data['root'] : undefined;
-    if (typeof root === 'string') roots.set(name, root);
+    return isRecord(data) ? [[name, data] as const] : [];
+  });
+}
+
+export function rootsOfGraph(
+  text: string | undefined,
+  target?: string,
+): ReadonlyMap<string, string> {
+  const roots = new Map<string, string>();
+  for (const [name, { root, targets }] of graphNodesOf(text ?? '')) {
+    const has = target === undefined || (isRecord(targets) && Object.hasOwn(targets, target));
+    if (typeof root === 'string' && has) roots.set(name, root);
   }
   return roots;
 }

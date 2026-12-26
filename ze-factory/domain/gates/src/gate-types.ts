@@ -35,6 +35,10 @@ export interface GateCommands {
 export interface EarlyPasses {
   readonly passOf: (key: PassKey, commit: CommitFacts) => Op<GatePass | undefined>;
 }
+export interface TrialTree {
+  readonly make: (sha: string) => Op<string | undefined>;
+  readonly drop: (sha: string) => Op<void>;
+}
 export interface GateDeps {
   readonly exec: Exec;
   readonly git: GitPort;
@@ -58,6 +62,7 @@ export interface GateDeps {
   };
   readonly times: (gate: string) => GateTimes;
   readonly early?: EarlyPasses;
+  readonly trialTree?: TrialTree;
   readonly began?: (gate: GateName, key: PassKey | undefined) => void;
 }
 export interface GateInput {
@@ -74,6 +79,7 @@ export interface GateInput {
   readonly expectedRedFailures: boolean;
   readonly testsAfterMain?: boolean;
   readonly redFlagUnset?: boolean;
+  readonly disputeAccepted?: boolean;
   readonly localGates?: readonly string[];
   readonly repository: string;
   readonly pull:

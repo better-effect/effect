@@ -231,7 +231,7 @@ function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError
     }
     const resumed = tree.resumed === undefined ? list : [resumedFile(tree.resumed), ...list];
     const proof = await ctx.use(
-      planProofInputs({ files: context.files, ...claimed }, claimed.state, markers),
+      planProofInputs({ ...context, ...claimed }, claimed.state, markers),
     );
     const known = [...resumed, ...proof];
     const listed = tree.fault === undefined ? known : [prepareFaultFile(tree.fault), ...known];

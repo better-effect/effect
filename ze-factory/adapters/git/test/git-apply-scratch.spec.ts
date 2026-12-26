@@ -33,7 +33,7 @@ const emptyLineAtEnd = (file: string): void => {
   appendFileSync(file, '\n');
 };
 
-describe('git apply in a scratch worktree: unit tests generated from this BDD description: Given a real repository and a patch that git makes from an edit, When the patch adds one empty line at the end of each file, as the text for a changed-lint measurement recommends, Then it applies with nowarn and comes out again (ZGS-01), the default call for a proposal still refuses it and changes nothing (ZGS-02), nowarn still refuses a patch whose context does not match (ZGS-03), and a patch that removes trailing blanks comes out in reverse only with nowarn (ZGS-04)', () => {
+describe('git apply in a scratch worktree: unit tests generated from this BDD description: Given a real repository and a patch that git makes from an edit, When the patch adds one empty line at the end of each file, as the text for a changed-lint measurement recommends, Then it applies with nowarn and comes out again (ZGS-01), the default call for a proposal still refuses it and changes nothing (ZGS-02), nowarn still refuses a patch whose context does not match (ZGS-03), and a patch that removes trailing blanks comes out in reverse only with nowarn (ZGS-04), and a patch with wrong hunk counts applies only with nowarn (ZGS-05, ZGS-06)', () => {
   let lab: Lab;
   beforeEach(() => {
     lab = makeLab();
@@ -96,6 +96,35 @@ describe('git apply in a scratch worktree: unit tests generated from this BDD de
       expect((await run(port.applyPatch(tree, patch, false, 'nowarn'))).kind).toBe('ok');
       expect((await run(port.applyPatch(tree, patch, true))).kind).toBe('failure');
       expect((await run(port.applyPatch(tree, patch, true, 'nowarn'))).kind).toBe('ok');
+      expect(sh(lab, tree, 'status', '--porcelain')).toBe('');
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZGS-05] a patch whose hunk counts are wrong applies and comes out again with nowarn, and the default call refuses it (valid, invalid)',
+    async () => {
+      const { tree, port } = build(lab);
+      const patch = patchOf(lab, tree, (file) => {
+        writeFileSync(file, TEXT.replace('two = 2;', 'two = 3;'));
+      }).replaceAll('@@ -1,2 +1,2 @@', '@@ -1,5 +1,7 @@');
+      expect(patch).toContain('@@ -1,5 +1,7 @@');
+      expect((await run(port.applyPatch(tree, patch))).kind).toBe('failure');
+      expect((await run(port.applyPatch(tree, patch, false, 'nowarn'))).kind).toBe('ok');
+      expect(readFileSync(path.join(tree, 'a.ts'), 'utf8')).toContain('two = 3;');
+      expect((await run(port.applyPatch(tree, patch, true, 'nowarn'))).kind).toBe('ok');
+      expect(sh(lab, tree, 'status', '--porcelain')).toBe('');
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZGS-06] a text that is no patch fails with the message of the first call and changes nothing (exceptional)',
+    async () => {
+      const { tree, port } = build(lab);
+      const failed = await run(port.applyPatch(tree, 'no patch\n', false, 'nowarn'));
+      expect(failed.kind).toBe('failure');
+      expect(JSON.stringify(failed)).not.toContain('--recount');
       expect(sh(lab, tree, 'status', '--porcelain')).toBe('');
     },
     LAB_TEST_MS,
