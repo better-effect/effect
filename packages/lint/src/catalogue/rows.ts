@@ -1443,7 +1443,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'kernel-boundary',
-      goal: 'Raw catch, rejection handlers, the cancellation graph and host schedulers are used only in `@better-effect/kernel` (DL-191)',
+      goal: 'Raw catch, promise callbacks, hand-made promises, the cancellation graph and host schedulers are used only in `@better-effect/kernel` (DL-191)',
       severity: 'error',
       needs: 'syntax',
       fix: 'none',
@@ -1481,6 +1481,22 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         hostYield: [
           '`{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)',
           'use `yieldNow` from `@better-effect/core`',
+        ],
+        promiseConstructor: [
+          '`{{name}}` makes a raw promise, which only `@better-effect/kernel` may do (DL-191)',
+          'take `promise`, `resolve` and `reject` from `Promise.withResolvers()`',
+        ],
+        promiseThen: [
+          '`.{{name}}(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191)',
+          'move the callback into an `async` function that awaits the promise, and call that function in place of the chain',
+        ],
+        promiseFinally: [
+          '`.{{name}}(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191)',
+          'move the callback into the `finally` block of an `async` function that awaits the promise in its `try` block, and call that function in place of the chain',
+        ],
+        abortListener: [
+          '`{{name}}` on an abort signal is raw cancellation code, which only `@better-effect/kernel` may hold (DL-191 reason b)',
+          'pass `signal` in the options of the call that waits, so that the call ends on abort',
         ],
       },
       status: 'built',
