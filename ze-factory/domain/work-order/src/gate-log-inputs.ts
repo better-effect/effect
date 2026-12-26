@@ -15,6 +15,9 @@ const RUN_FIELD: Readonly<RegExp> = Object.freeze(/\brun=(\S+)/u);
 const RUN_ID: Readonly<RegExp> = Object.freeze(/^[\w@.-]+(?:\/[\w@.-]+)*$/u);
 const GATE_LOG: Readonly<RegExp> = Object.freeze(/^gate-(\d+)-[\w.-]+\.log$/u);
 
+const NO_GAP =
+  'The gates passed before the push of the hand-off. This is no gap of the item: do not report it.\n';
+
 export interface GateLogSite {
   readonly files: RunFiles;
   readonly runDir: string;
@@ -49,12 +52,12 @@ export function newestGateLogs(names: readonly string[]): readonly string[] {
     .toSorted();
 }
 
-function none(why: string): readonly InputFile[] {
+function none(why: string, note = ''): readonly InputFile[] {
   return [
     input(
       GATE_LOG_INDEX,
       'The gate logs of the last hand-off run of the item: none on this machine.',
-      `none on this machine: ${why}\n`,
+      `none on this machine: ${why}\n${note}`,
     ),
   ];
 }
@@ -95,10 +98,10 @@ export function gateLogInputs(
     const run = lastHandoffRun(markers);
     if (run === undefined) return none('no hand-off run of the item is on record');
     const found = await ctx.use(handoffFolder(site, run));
-    if (found.folder === undefined) return none(found.why);
+    if (found.folder === undefined) return none(found.why, NO_GAP);
     const folder = found.folder;
     const names = await ctx.use(readNames(site.files, folder));
-    if (names === undefined) return none(`the run folder of ${run} is not on this machine`);
+    if (names === undefined) return none(`the run folder of ${run} is not on this machine`, NO_GAP);
     const newest = newestGateLogs(names);
     if (newest.length === 0) return none(`the run ${run} left no gate log`);
     const copies: InputFile[] = [];

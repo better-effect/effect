@@ -97,6 +97,8 @@ describe('gate logs of the last hand-off run: unit tests generated from this BDD
     const away = valueOf(await run(gateLogInputs(site, [released('handoff', PREVIOUS)])));
     expect(away[0]?.text).toContain('none on this machine');
     expect(away[0]?.text).toContain('is not on this machine');
+    expect(away[0]?.text).toContain('This is no gap of the item: do not report it.');
+    expect(noRun[0]?.text).not.toContain('no gap');
     const bare = memoryFolder({ [`${BASE}/${PREVIOUS}/logs/prepare-1.log`]: 'x' });
     const none = valueOf(
       await run(

@@ -71,7 +71,8 @@ function partOf(
 ): Op<RemotePart | undefined> {
   return op('remote-part')(async (ctx) => {
     const { request } = item;
-    if (!isRunRequest(request) || runRequestProblemsOf([request]).length > 0) return undefined;
+    if (!isRunRequest(request)) return undefined;
+    if (runRequestProblemsOf([request], context.runTargets).length > 0) return undefined;
     const read = await ctx.use(namedPatch(context.files, order.runDir, request.patch));
     if (read.kind === 'missing') return undefined;
     const place = await ctx.use(placeOf(context, order, request));

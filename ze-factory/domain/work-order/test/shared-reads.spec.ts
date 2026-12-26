@@ -8,7 +8,7 @@ import {
   SAMPLE_REPOSITORY,
   SAMPLE_TIME,
 } from '@better-effect/zf-testkit';
-import { valueOf } from '@better-effect/zf-process-rules/testkit';
+import { check, pullOf, valueOf } from '@better-effect/zf-process-rules/testkit';
 import { gatherIssue, gatherPull } from '../src/gather-reads.ts';
 import { linkedIssuesText } from '../src/linked-issues.ts';
 import { readSnapshot } from '../src/snapshot.ts';
@@ -73,5 +73,26 @@ describe('the shared view of the work order reads: unit tests generated from thi
     expect(gathered.failed).not.toHaveLength(0);
     await run(gatherPull({ tracker }, { kind: 'pr', number: 41 }, ['p.md']));
     expect(seen).toContain('pull');
+  });
+
+  it('[SHR-90] the checks file of a pull request holds the run id of each check, or null (valid, exceptional)', async () => {
+    const fake = fakeTracker(
+      {
+        repository: SAMPLE_REPOSITORY,
+        login: 'octo',
+        issues: [],
+        pulls: [pullOf({ number: 41, checks: [check('a', 'failure', 9), check('b', 'success')] })],
+      },
+      fakeClock({ now: SAMPLE_TIME, sleep: 'virtual' }),
+    );
+    const names = ['p.md', 'c.json', 'r.json', 'i.json', 'checks.json'];
+    const { files } = valueOf(
+      await run(gatherPull({ tracker: fake }, { kind: 'pr', number: 41 }, names)),
+    );
+    const checks: unknown = JSON.parse(files.at(-1)?.text ?? '[]');
+    expect(checks).toMatchObject([
+      { name: 'a', runId: 9 },
+      { name: 'b', runId: null },
+    ]);
   });
 });

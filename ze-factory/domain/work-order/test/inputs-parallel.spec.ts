@@ -107,6 +107,7 @@ describe('parallel input reads: unit tests generated from this BDD description: 
   it('[ADIP-02] a failed thread read does not stop the body history and the other inputs (invalid)', async () => {
     const tracker = seededTracker();
     tracker.failNext('reviewThreads', 'outage');
+    tracker.failNext('reviewThreads', 'outage');
     const files = await filesOf('code-review', tracker);
     const threads = jsonOf(files, 'pr-threads.json');
     const history = jsonOf(files, 'body-history.json');
@@ -141,7 +142,7 @@ describe('parallel input reads: unit tests generated from this BDD description: 
 
   const FAILED_RUNS = [101, 102, 103, 104, 105, 106];
 
-  function slowLogs(probe: Probe) {
+  function slowLogs(probe: Probe, broken?: number) {
     const tracker = fakeTracker(
       {
         repository: SAMPLE_REPOSITORY,
@@ -166,6 +167,7 @@ describe('parallel input reads: unit tests generated from this BDD description: 
           probe.most = Math.max(probe.most, probe.active);
           await ctx.sleep(5);
           probe.active -= 1;
+          if (number === broken) tracker.failNext('failedLog', 'outage');
           await ctx.use(tracker.failedLog(number));
           return `log of ${String(number)}`;
         }),
@@ -210,8 +212,7 @@ describe('parallel input reads: unit tests generated from this BDD description: 
   });
 
   it('[ADIP-06] a failed log download becomes the error text of one run and the other logs arrive (invalid)', async () => {
-    const tracker = slowLogs({ active: 0, most: 0 });
-    tracker.failNext('failedLog', 'outage');
+    const tracker = slowLogs({ active: 0, most: 0 }, FAILED_RUNS[0]);
     const files = await logFiles(tracker);
     const logs = files.filter((f) => f.name.startsWith('failed-logs/'));
     expect(logs).toHaveLength(6);
