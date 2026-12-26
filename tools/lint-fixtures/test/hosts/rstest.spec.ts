@@ -241,6 +241,60 @@ const FOREIGN_CASE: readonly string[] = [
   '});',
 ];
 
+const CONDITIONAL_CALLS: readonly string[] = [
+  'it.skipIf(false)',
+  'it.runIf(true)',
+  'it.concurrent.skipIf(false)',
+  'it.skipIf(false).runIf(true)',
+  'skippedIt',
+];
+
+const CONDITIONAL_FORMS: readonly string[] = [
+  ...CONDITIONAL_CALLS,
+  'it.skipIf(false).each([1])',
+  'it.concurrent.runIf(true).each([1])',
+  'skippedIt.each([1])',
+];
+
+const conditionalFile = (cases: readonly string[]): readonly string[] => [
+  "import { describe, expect, it, test } from '@rstest/core';",
+  '',
+  'const skippedIt = it.skipIf(false);',
+  'const skippedTest = test.skipIf(false);',
+  '',
+  "describe('conditional chains', () => {",
+  "  it('same title', () => { expect(1).toBe(1); });",
+  ...cases,
+  '});',
+  '',
+  STANDALONE_EXPECT,
+];
+
+const assertingCases = (forms: readonly string[], title: string): readonly string[] =>
+  forms.map((form) => `  ${form}('${title}', () => { expect(1).toBe(1); });`);
+
+const SAME_TITLES = assertingCases(CONDITIONAL_CALLS, 'same title');
+const EMPTY_TITLES = assertingCases(CONDITIONAL_FORMS, '');
+const TEST_WORDS = assertingCases(
+  CONDITIONAL_FORMS.map((form) => form.replace('it.', 'test.').replace('skippedIt', 'skippedTest')),
+  'uses test',
+);
+const EMPTY_FORMS = CONDITIONAL_FORMS.map((form) => `  ${form}('asserts nothing', () => {});`);
+const FLOATING_CHAINS = CONDITIONAL_CALLS.map(
+  (form) =>
+    `  ${form}('floats', () => { Promise.resolve(1).then((v) => { expect(v).toBe(1); }); });`,
+);
+
+type FormRow = readonly [id: string, subject: string, rule: string, cases: readonly string[]];
+
+const CONDITIONAL_ROWS: readonly FormRow[] = [
+  ['LH-3975-1', 'a repeated title', 'jest/no-identical-title', SAME_TITLES],
+  ['LH-3975-2', 'an empty title', 'jest/valid-title', EMPTY_TITLES],
+  ['LH-3975-3', 'the word test', 'jest/consistent-test-it', TEST_WORDS],
+  ['LH-3975-4', 'a floating promise', 'jest/valid-expect-in-promise', FLOATING_CHAINS],
+  ['LH-3975-5', 'a case with no assertion', 'jest/expect-expect', EMPTY_FORMS],
+];
+
 const FIXED_FORMS: readonly string[] = [
   "it('uses test'",
   '.toBe(true)',
@@ -328,6 +382,50 @@ describe('lint hosts', () => {
       expect(await linesWith(FOREIGN_CASE, 'jest/no-standalone-expect')).toEqual([
         FOREIGN_CASE.indexOf(FOREIGN_ASSERTION) + 1,
       ]);
+    },
+    LINT_TIMEOUT_MS,
+  );
+
+  for (const [id, subject, rule, cases] of CONDITIONAL_ROWS) {
+    it(
+      `[${id}] ${subject} is reported once on each conditional form (invalid)`,
+      async () => {
+        const source = conditionalFile(cases);
+        expect(await linesWith(source, rule)).toEqual(
+          cases.map((line) => source.indexOf(line) + 1),
+        );
+      },
+      LINT_TIMEOUT_MS,
+    );
+  }
+
+  it(
+    '[LH-3975-6] an expect inside a chained conditional case is not standalone (valid)',
+    async () => {
+      const source = conditionalFile(assertingCases(CONDITIONAL_FORMS, 'asserts'));
+      expect(await linesWith(source, 'jest/no-standalone-expect')).toEqual([source.length]);
+    },
+    LINT_TIMEOUT_MS,
+  );
+
+  it(
+    '[LH-3975-7] the autofix renames the test word and keeps the condition (valid)',
+    async () => {
+      const source = conditionalFile(TEST_WORDS);
+      const { output } = await resultOf(source, true);
+      const fixed = source.map((line) => line.replace('test.', 'it.'));
+      expect(output).toBe(`${fixed.join('\n')}\n`);
+    },
+    LINT_TIMEOUT_MS,
+  );
+
+  it(
+    '[LH-3975-8] [regression] a conditional case of another runner has no finding (valid)',
+    async () => {
+      const source = conditionalFile(SAME_TITLES).map((line) =>
+        line.replace('@rstest/core', 'another-runner'),
+      );
+      expect(await findingsIn(source)).toEqual([]);
     },
     LINT_TIMEOUT_MS,
   );
