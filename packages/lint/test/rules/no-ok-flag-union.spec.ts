@@ -95,7 +95,12 @@ const valid: ValidCase[] = [
   },
 ];
 
-runRuleCases(ID, noOkFlagUnionRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
+runRuleCases(
+  'no-ok-flag-union',
+  noOkFlagUnionRule,
+  { valid, invalid },
+  { hosts: ['eslint', 'oxlint'] },
+);
 
 describe('no-ok-flag-union options', () => {
   it('[OFU-09] the rule runs with an empty option list and rejects any option', () => {
