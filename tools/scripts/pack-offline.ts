@@ -7,6 +7,7 @@ import type { Err, Op, Result } from '@better-effect/core';
 import { parseJson, readBytes, runCommand } from '@better-effect/tools-io/script-io';
 import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 import { isUnknownList } from '@better-effect/tools-io/unknown-list';
+import { notImplemented } from '@better-effect/kernel';
 import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 
 export const DEFAULT_OUT_DIR = 'artifacts';
@@ -121,6 +122,12 @@ export function validatePacked(manifest: unknown, files: readonly string[]): rea
   }
   return problems;
 }
+
+export const packedDocsProblems: (
+  packageDir: string,
+  manifest: unknown,
+  packed: readonly string[],
+) => readonly string[] = notImplemented;
 
 export interface SumEntry {
   readonly file: string;
