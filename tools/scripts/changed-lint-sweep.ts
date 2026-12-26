@@ -8,8 +8,9 @@ import { calculatedConfig, eslintFor, formatText, lintedOutput } from './airlock
 import { fixedText, printedConfig } from './airlocks/oxlint-fix.ts';
 import type { SweepError } from './sweep-error.ts';
 import { SHORT_SHA_LENGTH } from '@better-effect/tools-io/git';
-import { git } from './changed-lint-files.ts';
-import type { Environment, SweepRange } from './changed-lint-files.ts';
+import { git } from '@better-effect/tools-changed-files/changed-files';
+import type { SweepRange } from '@better-effect/tools-changed-files/changed-files';
+import type { Environment } from '@better-effect/tools-changed-files/pr-identity';
 
 export const SWEEP_TRAILER = 'Mechanical-sweep';
 export const NO_AUTOFIX = 'changed-lint has no autofix for this rule';

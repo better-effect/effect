@@ -23,13 +23,13 @@ const SWEEP_FAILURE: Readonly<RegExp> = Object.freeze(
 );
 const SHOWN = 10;
 
-interface Failure {
+export interface Failure {
   readonly ran: Ran;
   readonly text: string;
   readonly tasks: readonly string[];
 }
 
-function failureOf(gate: CiGateName, ran: Ran): Failure | Step {
+export function failureOf(gate: CiGateName, ran: Ran): Failure | Step {
   const fault = faultOf(gate, ran);
   if (fault !== undefined) return fault;
   if (ran.code === 0) return { kind: 'ok' };

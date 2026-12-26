@@ -1,10 +1,15 @@
-import { rmSync } from 'node:fs';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 import { useIsolatedGit } from '@better-effect/tools-test-support/git-environment';
 import { main } from '../check-red-scope.ts';
-import { expectEnding, linesOf, makeRepo, remove, tempDirs } from './support/pr-frozen.ts';
-import type { ProcessResult, Repo, Variables } from './support/pr-frozen.ts';
+import {
+  expectEnding,
+  linesOf,
+  makeRepo,
+  remove,
+  removeTempDirs,
+} from '@better-effect/tools-test-support/pr-frozen';
+import type { ProcessResult, Repo, Variables } from '@better-effect/tools-test-support/pr-frozen';
 import { HINT_LINE, headerLine, listedFiles, passedLine } from './support/red-scope.ts';
 import {
   EDITED_AT,
@@ -40,11 +45,7 @@ const capture = useConsoleCapture();
 
 useIsolatedGit();
 
-afterAll(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
+afterAll(removeTempDirs);
 
 interface Outcome extends ProcessResult {
   readonly lines: readonly string[];

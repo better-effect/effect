@@ -1,5 +1,5 @@
 import type { Node } from '@oxlint/plugins';
-import { asRecord, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { asRecord, identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isFunctionNode } from '../../kit/core-ops.ts';
 import { listOf } from '../../kit/node-guards.ts';
@@ -20,10 +20,6 @@ function stringLiteral(node: unknown): string | undefined {
   return isRecord(node) && node['type'] === 'Literal' && typeof node['value'] === 'string'
     ? node['value']
     : undefined;
-}
-
-function nameOf(node: unknown): string | undefined {
-  return isRecord(node) && typeof node['name'] === 'string' ? node['name'] : undefined;
 }
 
 function declared(statement: unknown): NodeRecord | undefined {
@@ -55,7 +51,7 @@ export function tagUniverse(program: Node, classes: ReadonlySet<string>): TagUni
   const aliases = new Map<string, unknown>();
   for (const statement of listOf(asRecord(program)['body'])) {
     const inner = declared(statement);
-    const name = inner === undefined ? undefined : nameOf(inner['id']);
+    const name = inner === undefined ? undefined : identifierName(inner['id']);
     if (inner === undefined || name === undefined) continue;
     if (inner['type'] === 'ClassDeclaration' && classes.has(name)) {
       const tag = classTag(inner, name);
@@ -88,7 +84,7 @@ function tagsOfType(
 ): ReadonlySet<string> | undefined {
   if (!isRecord(type)) return undefined;
   if (type['type'] === 'TSUnionType') return unionOf(listOf(type['types']), universe, seen);
-  const name = type['type'] === 'TSTypeReference' ? nameOf(type['typeName']) : undefined;
+  const name = type['type'] === 'TSTypeReference' ? identifierName(type['typeName']) : undefined;
   if (name === undefined || seen.has(name) || isRecord(type['typeArguments'])) return undefined;
   const tag = universe.tags.get(name);
   if (tag !== undefined) return new Set([tag]);
@@ -99,20 +95,20 @@ function tagsOfType(
 function typeParameterDeclares(node: NodeRecord, name: string): boolean {
   const params = node['typeParameters'];
   return listOf(isRecord(params) ? params['params'] : undefined).some(
-    (param) => isRecord(param) && nameOf(param['name']) === name,
+    (param) => isRecord(param) && identifierName(param['name']) === name,
   );
 }
 
 function blockDeclares(node: NodeRecord, name: string): boolean {
   return listOf(node['type'] === 'BlockStatement' ? node['body'] : undefined).some(
-    (statement) => isRecord(statement) && nameOf(statement['id']) === name,
+    (statement) => isRecord(statement) && identifierName(statement['id']) === name,
   );
 }
 
 function typeNamesOf(type: unknown): readonly string[] {
   if (!isRecord(type)) return [];
   if (type['type'] === 'TSUnionType') return listOf(type['types']).flatMap(typeNamesOf);
-  const name = type['type'] === 'TSTypeReference' ? nameOf(type['typeName']) : undefined;
+  const name = type['type'] === 'TSTypeReference' ? identifierName(type['typeName']) : undefined;
   return name === undefined ? [] : [name];
 }
 
@@ -200,7 +196,7 @@ function hidden(node: NodeRecord, names: readonly string[]): boolean {
 }
 
 function memberTags(object: NodeRecord, universe: TagUniverse): ReadonlySet<string> | undefined {
-  const name = nameOf(object);
+  const name = identifierName(object);
   const annotation = name === undefined ? undefined : paramAnnotation(object, name);
   if (annotation === undefined || hidden(object, typeNamesOf(annotation))) return undefined;
   return tagsOfType(annotation, universe, new Set());

@@ -12,7 +12,8 @@ const TEST_FILE = 'packages/core/test/rstest-rules-sample.spec.ts';
 const LOOSE_FILE = 'packages/wire/test/rstest-rules-sample.spec.ts';
 const LIBRARY_FILE = 'packages/test/src/index.ts';
 const STRICT_EQUAL = 'jest/prefer-strict-equal';
-const STRICT_FILES: readonly string[] = [TEST_FILE];
+const LINT_TEST_FILE = 'packages/lint/test/rstest-rules-sample.spec.ts';
+const STRICT_FILES: readonly string[] = [TEST_FILE, LINT_TEST_FILE];
 const RULES_PAGE = 'docs/rules/lint-rules.md';
 const PREFIX = 'jest/';
 const LINT_TIMEOUT_MS = 240_000;
@@ -108,6 +109,31 @@ const HELPER_CASE: readonly string[] = [
   '});',
 ];
 
+const JOINED_TITLE = "  it('[AB-1]joins the id and the text', () => {";
+
+const TITLE_CASE: readonly string[] = [
+  "import { describe, expect, it } from '@rstest/core';",
+  '',
+  "describe('[titles]of a suite', () => {",
+  JOINED_TITLE,
+  '    expect(1).toBe(1);',
+  '  });',
+  "  it('[AB-2] has one space', () => {",
+  '    expect(1).toBe(1);',
+  '  });',
+  "  it('[AB-3][regression] has two tags', () => {",
+  '    expect(1).toBe(1);',
+  '  });',
+  "  it('reads list[0]of the result', () => {",
+  '    expect(1).toBe(1);',
+  '  });',
+  '});',
+];
+
+const TITLE_ROWS: readonly Row[] = [
+  ['LH-1808-9', 'a title with no space after its id', 'jest/valid-title', JOINED_TITLE],
+];
+
 const SETTLED_TO_EQUAL = '    await expect(Promise.resolve([1])).resolves.toEqual([1]);';
 
 const STRICT_CASE: readonly string[] = [
@@ -192,6 +218,7 @@ const TABLES: readonly (readonly [source: readonly string[], rows: readonly Row[
   [VIOLATIONS, ROWS],
   [ONE_WAY, ONE_WAY_ROWS],
   [STRICT_CASE, STRICT_ROWS],
+  [TITLE_CASE, TITLE_ROWS],
 ];
 
 const EMPTY_CONDITIONAL_CASES: readonly string[] = [
@@ -248,7 +275,11 @@ const FIXED_FORMS: readonly string[] = [
   'toHaveBeenCalled()',
 ];
 
-async function resultOf(source: readonly string[], fix: boolean): Promise<ESLint.LintResult> {
+async function resultOf(
+  source: readonly string[],
+  fix: boolean,
+  file = TEST_FILE,
+): Promise<ESLint.LintResult> {
   const eslint = new ESLint({
     cwd: repoRoot,
     fix,
@@ -256,19 +287,26 @@ async function resultOf(source: readonly string[], fix: boolean): Promise<ESLint
     overrideConfig: { languageOptions: { parserOptions: { projectService: false } } },
   });
   const [result] = await eslint.lintText(`${source.join('\n')}\n`, {
-    filePath: path.join(repoRoot, TEST_FILE),
+    filePath: path.join(repoRoot, file),
   });
   ok(result !== undefined);
   return result;
 }
 
-async function findingsIn(source: readonly string[]): Promise<readonly Finding[]> {
-  const { messages } = await resultOf(source, false);
+async function findingsIn(
+  source: readonly string[],
+  file = TEST_FILE,
+): Promise<readonly Finding[]> {
+  const { messages } = await resultOf(source, false, file);
   return messages.map(({ ruleId, line }): Finding => [ruleId ?? 'fatal', line]);
 }
 
-async function linesWith(source: readonly string[], rule: string): Promise<readonly number[]> {
-  const findings = await findingsIn(source);
+async function linesWith(
+  source: readonly string[],
+  rule: string,
+  file = TEST_FILE,
+): Promise<readonly number[]> {
+  const findings = await findingsIn(source, file);
   return findings.filter(([reported]) => reported === rule).map(([, line]) => line);
 }
 
@@ -301,6 +339,16 @@ describe('lint hosts', () => {
       );
     }
   }
+
+  it(
+    '[LH-2524-1] a toEqual call in a spec of the lint package is reported by eslint (invalid)',
+    async () => {
+      expect(await linesWith(STRICT_CASE, STRICT_EQUAL, LINT_TEST_FILE)).toEqual([
+        STRICT_CASE.indexOf(SETTLED_TO_EQUAL) + 1,
+      ]);
+    },
+    LINT_TIMEOUT_MS,
+  );
 
   it(
     '[LH-2464-1] an expect inside a skipIf or runIf case or an alias of one is not standalone (valid)',
