@@ -17,13 +17,13 @@ Columns: (1) becomes a better-effect api; (2) becomes plain javascript or a stan
 | [ai](#ai) | 52 | 440 | 6 | 88 | 98 | 246 | 2 |
 | [atom](#atom) | 9 | 51 | 0 | 1 | 8 | 42 | 0 |
 | [chat](#chat) | 14 | 108 | 0 | 32 | 15 | 60 | 1 |
-| [effect](#effect) | 464 | 10086 | 1143 | 4071 | 2301 | 2243 | 324 |
+| [effect](#effect) | 464 | 10086 | 1146 | 4068 | 2301 | 2243 | 324 |
 | [opentelemetry](#opentelemetry) | 7 | 41 | 0 | 33 | 7 | 0 | 1 |
 | [platform](#platform) | 127 | 569 | 37 | 273 | 128 | 125 | 6 |
 | [sql](#sql) | 43 | 373 | 14 | 5 | 75 | 223 | 56 |
 | [tools](#tools) | 63 | 345 | 1 | 59 | 78 | 37 | 170 |
 | [vitest](#vitest) | 2 | 35 | 4 | 17 | 7 | 0 | 7 |
-| **total** | 781 | 12048 | 1205 | 4579 | 2717 | 2976 | 567 |
+| **total** | 781 | 12048 | 1208 | 4576 | 2717 | 2976 | 567 |
 
 ## ai
 
@@ -222,13 +222,13 @@ Columns: (1) becomes a better-effect api; (2) becomes plain javascript or a stan
 | [Runtime](effect/Runtime.md) | 10 | 3 | 0 | 1 | 0 | 6 | new-in-be → the process-main recipe (`airlocks/main.ts`) `runMain(op, deps, { exitCode? })` (proposal recorded in the page batches; reused here) |
 | [Schedule](effect/Schedule.md) | 40 | 16 | 13 | 9 | 0 | 2 | package → `@better-effect/schedule`: `retry` / `repeat` options (`times`, `delay`, `policy`, `retryIf`, `retryOnError`) and policies as plain functions (`exponential`, `jitter`, `maxElapsed`) |
 | [Scheduler](effect/Scheduler.md) | 7 | 0 | 2 | 5 | 0 | 0 | not-needed → the JavaScript event loop (no own scheduler: DL-01, G2 3.1); the deterministic scheduler lives only in `@better-effect/test` |
-| [Schema](effect/Schema.md) | 709 | 14 | 228 | 207 | 235 | 25 | standard → any Standard Schema v1 validator, used through `@better-effect/schema` `decode(schema)` → `(input) => Op<A, ParseError>` (DL-03) |
+| [Schema](effect/Schema.md) | 709 | 16 | 226 | 207 | 235 | 25 | standard → any Standard Schema v1 validator, used through `@better-effect/schema` `decode(schema)` → `(input) => Op<A, ParseError>` (DL-03) |
 | [SchemaAST](effect/SchemaAST.md) | 172 | 1 | 112 | 57 | 0 | 2 | not-needed → no own AST: the portable description of a schema is JSON Schema (`toJsonSchema(schema)` or the Standard JSON Schema interface); deeper introspection is the validator's own API |
 | [SchemaGetter](effect/SchemaGetter.md) | 60 | 0 | 50 | 9 | 0 | 1 | not-needed → a plain function passed to the validator's `z.transform(fn)` / `z.pipe(S, schema)`; most catalogue entries are one platform call |
 | [SchemaIssue](effect/SchemaIssue.md) | 37 | 0 | 21 | 14 | 0 | 2 | standard → the flat Standard Schema `issues` array (`{ message, path }`), carried by `@better-effect/schema` `ParseError` |
 | [SchemaParser](effect/SchemaParser.md) | 36 | 11 | 9 | 4 | 0 | 12 | package → `@better-effect/schema` `decode(schema)` → `(input: unknown) => Op<A, ParseError>`; `run` from `@better-effect/core` choose the result style |
 | [SchemaRepresentation](effect/SchemaRepresentation.md) | 147 | 1 | 20 | 119 | 5 | 2 | not-needed → JSON Schema as the one portable representation: emit with the validator (`toJsonSchema(schema)`) or the Standard JSON Schema interface; validate against received JSON Schema with a JSON Schema validator |
-| [SchemaTransformation](effect/SchemaTransformation.md) | 52 | 2 | 33 | 11 | 1 | 5 | not-needed → the validator's `z.transform(fn)` / `z.pipe(S, schema)` for the decode direction, `recover` / `mapError` on the decode op for middleware; the encode half follows Q-C08-11 |
+| [SchemaTransformation](effect/SchemaTransformation.md) | 52 | 3 | 32 | 11 | 1 | 5 | not-needed → the validator's `z.transform(fn)` / `z.pipe(S, schema)` for the decode direction, `recover` / `mapError` on the decode op for middleware; the encode half follows Q-C08-11 |
 | [Scope](effect/Scope.md) | 14 | 5 | 6 | 3 | 0 | 0 | core → `scope(async (group) => …, { onExit: 'abort' })` and `resource(acquire, release)` in `@better-effect/core`, with `using` / `await using` and `AsyncDisposableStack` from the platform (CC-05) |
 | [ScopedCache](effect/ScopedCache.md) | 18 | 7 | 0 | 3 | 0 | 8 | new-in-be → `@better-effect/wire` `keyed((key) => wire({…}), { idleTtl, capacity })` with leases (proposal N-C09-04) |
 | [ScopedRef](effect/ScopedRef.md) | 6 | 5 | 0 | 1 | 0 | 0 | new-in-be → `@better-effect/wire` `lazy()` handle with `refresh()` (proposal N-C09-05) |

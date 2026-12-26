@@ -1,6 +1,7 @@
 import type { Context, Node, SourceCode } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, nodesOf, parentOf, programOf, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
+import { isHiddenInModule } from './effect-bindings.ts';
 import { isImportedCallee } from './imports.ts';
 import { listOf, scopeAt, visibleVariable } from './node-guards.ts';
 
@@ -46,9 +47,15 @@ export function coreNames(program: Node): CoreNames {
 
 export const FLOATING_RESULT_EXPORTS: ReadonlySet<string> = new Set(['run', 'settle', 'asResult']);
 
-export function coreExportOf(callee: unknown, names: CoreNames): string | undefined {
+function spelledExportOf(callee: unknown, names: CoreNames): string | undefined {
   if (!isRecord(callee) || callee['type'] !== 'Identifier') return undefined;
   return names.get(String(callee['name']));
+}
+
+export function coreExportOf(callee: unknown, names: CoreNames): string | undefined {
+  const exported = spelledExportOf(callee, names);
+  if (exported === undefined || !isRecord(callee)) return undefined;
+  return isHiddenInModule(callee, String(callee['name'])) ? undefined : exported;
 }
 
 export function coreBuilderOf(callee: unknown, names: CoreNames): 'op' | 'airlock' | undefined {
@@ -56,7 +63,7 @@ export function coreBuilderOf(callee: unknown, names: CoreNames): 'op' | 'airloc
   const program = callee['type'] === 'MemberExpression' ? programOf(callee) : undefined;
   const exported =
     program === undefined
-      ? coreExportOf(callee, names)
+      ? spelledExportOf(callee, names)
       : coreMemberOf(callee, names, coreNamespaces(asNode(program)));
   return exported === 'op' || exported === 'airlock' ? exported : undefined;
 }

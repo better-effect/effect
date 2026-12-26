@@ -99,7 +99,7 @@ describe('MESSAGE_KEYS (T-1272)', () => {
     });
   }
 
-  it('[MS-05] MESSAGE_KEYS keeps its entries and is frozen (valid)', () => {
+  it('[MS-05] [regression] MESSAGE_KEYS keeps its entries and is frozen (valid)', () => {
     expect(Object.entries(MESSAGE_KEYS).toSorted(([a], [b]) => (a < b ? -1 : 1))).toStrictEqual(
       EXPECTED_MESSAGE_KEYS,
     );
