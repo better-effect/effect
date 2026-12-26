@@ -138,7 +138,11 @@ describe('log: unit tests generated from this BDD description: Given a log on a 
     log.event({
       event: 'env',
       detail: {
-        call: { env: { GH_TOKEN: 'deep-one', HOME: '/home/x' }, attempt: 2 },
+        call: {
+          env: { GH_TOKEN: 'deep-one', HOME: '/home/x' },
+          attempt: 2,
+          password: ['deep-four'],
+        },
         list: [{ apiKey: 'deep-two' }, 'plain', null, true],
         token: 'deep-three',
       },
@@ -149,7 +153,7 @@ describe('log: unit tests generated from this BDD description: Given a log on a 
       v: 2,
       event: 'env',
       detail: {
-        call: { env: { GH_TOKEN: '***', HOME: '/home/x' }, attempt: 2 },
+        call: { env: { GH_TOKEN: '***', HOME: '/home/x' }, attempt: 2, password: '***' },
         list: [{ apiKey: '***' }, 'plain', null, true],
         token: '***',
       },
