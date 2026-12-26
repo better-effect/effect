@@ -274,6 +274,78 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
   );
 
   it(
+    '[SC-26] an unformatted staged file is accepted as staged when the working tree holds exactly the formatter output, and the report names the file and the trailer',
+    async () => {
+      const fixture = repository();
+      stage(fixture, { [SOURCE]: MESSY });
+      writeTree(fixture.root, { [SOURCE]: NEAT });
+      const before = indexEntries(fixture);
+      const { status, calls, stderr: message } = await hook(fixture);
+      expect(status).toBe(EXIT_CLEAN);
+      expect(message).toContain(SOURCE);
+      expect(message).toContain('Formatter-only: true');
+      expect(indexEntries(fixture)).toBe(before);
+      expect(worktreeText(fixture, SOURCE)).toBe(NEAT);
+      expect(calls.format).toEqual([]);
+    },
+    GIT_TIMEOUT_MS,
+  );
+
+  it(
+    '[SC-27] with the hook before each commit, the edit and the formatter step become two commits',
+    async () => {
+      const fixture = repository();
+      const { root, environment } = fixture;
+      stage(fixture, { [SOURCE]: MESSY });
+      writeTree(root, { [SOURCE]: NEAT });
+      const edit = await hook(fixture);
+      expect(edit.status).toBe(EXIT_CLEAN);
+      fixtureGit(root, ['commit', '--quiet', '--message', 'edit'], environment);
+      fixtureGit(root, ['add', '--', SOURCE], environment);
+      const step = await hook(fixture);
+      expect(step.status).toBe(EXIT_CLEAN);
+      fixtureGit(
+        root,
+        ['commit', '--quiet', '--message', 'format', '--message', 'Formatter-only: true'],
+        environment,
+      );
+      expect(fixtureGit(root, ['show', `HEAD~1:${SOURCE}`], environment)).toBe(MESSY);
+      expect(fixtureGit(root, ['show', `HEAD:${SOURCE}`], environment)).toBe(NEAT);
+    },
+    GIT_TIMEOUT_MS,
+  );
+
+  it(
+    '[SC-28] [regression] an unformatted staged file is blocked when the formatted working tree holds one more edit',
+    async () => {
+      const fixture = repository();
+      stage(fixture, { [SOURCE]: MESSY });
+      const unstaged = `${NEAT}export const extra = 2;\n`;
+      writeTree(fixture.root, { [SOURCE]: unstaged });
+      const before = indexEntries(fixture);
+      const { status, stderr: message } = await hook(fixture);
+      expect(status).toBe(EXIT_FINDINGS);
+      expect(message).toContain(`node_modules/.bin/oxfmt ${SOURCE}`);
+      expect(worktreeText(fixture, SOURCE)).toBe(unstaged);
+      expect(indexEntries(fixture)).toBe(before);
+    },
+    GIT_TIMEOUT_MS,
+  );
+
+  it(
+    '[SC-29] [regression] a lint finding still blocks a commit whose formatter step waits in the working tree',
+    async () => {
+      const fixture = repository();
+      stage(fixture, { [SOURCE]: MESSY });
+      writeTree(fixture.root, { [SOURCE]: NEAT });
+      const { status, calls } = await hook(fixture, { eslint: 1 });
+      expect(status).toBe(EXIT_FINDINGS);
+      expect(calls.eslint).toEqual([[SOURCE]]);
+    },
+    GIT_TIMEOUT_MS,
+  );
+
+  it(
     '[SC-05] [regression] a lint finding in a staged file ends the hook with status 1 and both linters still run',
     async () => {
       for (const behaviour of [{ oxlint: 1 }, { eslint: 1 }]) {
