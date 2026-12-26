@@ -86,7 +86,7 @@ export function questionWaitOf(context: Pick<OrderTuning, 'orderSpeed'>): {
 
 type Newest = Read<number> | { readonly ok: 'late' };
 
-function newestIn(tracker: IssueTrackerPort, queue: number, waitMs: number): Op<Newest> {
+export function newestIn(tracker: IssueTrackerPort, queue: number, waitMs: number): Op<Newest> {
   const read = readOf(tracker.newestQuestion(queue));
   return waitMs > 0
     ? timeout(read, waitMs, { orElse: () => valueOp<Newest>({ ok: 'late' }) })
@@ -136,23 +136,6 @@ function readQuestionText(
 
 export interface QuestionNumbers {
   readonly take: () => Op<number | undefined>;
-}
-
-export function questionNumbersOf(
-  tracker: IssueTrackerPort,
-  queue: number,
-  waitMs: number,
-): QuestionNumbers {
-  let last = 0;
-  return Object.freeze({
-    take: () =>
-      op('question-number')(async (ctx): Promise<number | undefined> => {
-        const read = await ctx.use(newestIn(tracker, queue, waitMs));
-        if (read.ok !== true) return undefined;
-        last = Math.max(last, read.value) + 1;
-        return last;
-      }),
-  });
 }
 
 const TITLE_ID: Readonly<RegExp> = Object.freeze(/^##[ \t]+(Q[^\s:]+):/mu);
