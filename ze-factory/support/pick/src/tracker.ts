@@ -160,7 +160,10 @@ function keptWhenRead(result: Result<unknown, unknown>): number {
 
 export interface DetailsOptions {
   readonly rereadLeftBlockers?: boolean;
+  readonly confirmBlockers?: boolean;
 }
+
+export const PICK_DETAILS: Readonly<DetailsOptions> = Object.freeze({ confirmBlockers: true });
 
 export function trackerDetails(
   repository: string,
@@ -289,7 +292,7 @@ function uncached(): Cache {
   };
 }
 
-export function trackerSources(): Sources {
+export function trackerSources(options: DetailsOptions = {}): Sources {
   let cache: Cache | undefined;
   let token: string | undefined;
   let board: Board | undefined;
@@ -310,6 +313,7 @@ export function trackerSources(): Sources {
         token ?? '',
         board ?? { issues: [], pulls: [], claimRefs: new Set(), now: 0 },
         trust,
+        options,
       ),
     summary: () => statsLine(cache?.stats() ?? { hits: 0, calls: 0 }),
     heldLimits: (file) => (file === undefined ? {} : heldLimitsFromFile(file)),
