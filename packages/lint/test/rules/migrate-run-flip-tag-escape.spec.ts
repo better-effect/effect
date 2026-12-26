@@ -18,7 +18,7 @@ const tagCase = (name: string, argument: string, literal: string): InvalidCase =
   errors: [reportAt('autoRun', 2, 11)],
   output: lines(
     HEADER,
-    `const e = expectFailure(await run(write, {}), ${literal});`,
+    `const e = assertFailure(await run(write, {}), ${literal});`,
     `expect(e.name).toBe(${argument});`,
   ),
 });

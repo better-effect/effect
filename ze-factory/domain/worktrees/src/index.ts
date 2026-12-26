@@ -110,6 +110,8 @@ export type {
   RoomPrepare,
   RoomPrepared,
 } from './room-reuse.ts';
+export { dropEarlyTree, earlyTreePathOf, makeEarlyTree } from './early-tree.ts';
+export type { EarlyTreeDeps, EarlyTreeInput, EarlyTreePlace } from './early-tree.ts';
 export { LEGACY_SCRATCH_FOLDER, pruneScratches } from './scratch-prune.ts';
 export type { ScratchPruneEnd, ScratchPruneInput } from './scratch-prune.ts';
 export { saveThenRemoveScratch } from './scratch-save.ts';
@@ -148,5 +150,6 @@ export {
   scanPool,
 } from './room-pool.ts';
 export type { PoolDeps, PoolFound, PoolRoomInput, PoolRoomMade } from './room-pool.ts';
+export type { PoolSeed } from './room-clone.ts';
 export { takePoolRoom } from './room-pool-take.ts';
 export type { PoolTaken, PoolTakeInput, TakeRoom, TakeRoomAsk } from './room-pool-take.ts';
