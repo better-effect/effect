@@ -156,7 +156,7 @@ describe('a generated file that holds the text of main', () => {
     expect(note).not.toContain('the next run merges main');
   });
 
-  it('[GMT-08] a folder with one file that holds the text of main is kept, and the note and the event name that file (valid)', async () => {
+  it('[GMT-10] a folder with one file that holds the text of main is kept, and the note and the event name that file (valid)', async () => {
     const file = 'packages/lint/docs/a.md';
     const mainChanged = ['packages/lint/docs/b.md', file];
     const { done, bench, ran } = await made({ writes: 'packages/lint/docs/', file, mainChanged });
