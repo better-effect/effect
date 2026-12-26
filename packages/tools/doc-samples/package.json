@@ -1,0 +1,39 @@
+{
+  "name": "@better-effect/tools-doc-samples",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "The check of the shapes of doc samples, and the command that type-checks and runs them.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./package.json": "./package.json",
+    "./docs-samples": {
+      "@better-effect/source": "./src/docs-samples.ts",
+      "types": "./src/docs-samples.ts",
+      "import": "./src/docs-samples.ts",
+      "default": "./src/docs-samples.ts"
+    },
+    "./settings": {
+      "@better-effect/source": "./src/settings.ts",
+      "types": "./src/settings.ts",
+      "import": "./src/settings.ts",
+      "default": "./src/settings.ts"
+    }
+  },
+  "dependencies": {
+    "@better-effect/core": "workspace:*",
+    "@better-effect/kernel": "workspace:*",
+    "@better-effect/tools-changed-files": "workspace:*",
+    "@better-effect/tools-io": "workspace:*",
+    "commonmark": "catalog:",
+    "typescript": "catalog:"
+  },
+  "devDependencies": {
+    "@better-effect/tools-test-support": "workspace:*",
+    "@types/commonmark": "catalog:"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

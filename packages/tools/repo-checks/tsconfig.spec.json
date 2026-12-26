@@ -48,6 +48,9 @@
       "path": "./tsconfig.lib.json"
     },
     {
+      "path": "../doc-samples/tsconfig.lib.json"
+    },
+    {
       "path": "../io/tsconfig.lib.json"
     },
     {

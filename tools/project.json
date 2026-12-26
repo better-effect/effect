@@ -334,7 +334,6 @@
         "toolsBase",
         "toolsShared",
         "toolsRepo",
-        "{projectRoot}/scripts/docs-samples.ts",
         "{projectRoot}/scripts/render-migration-guide.ts",
         "{projectRoot}/scripts/render-guide-input.ts",
         "{projectRoot}/scripts/migration-guide-error.ts",
@@ -342,22 +341,18 @@
         "{projectRoot}/scripts/package-exports.ts",
         "{projectRoot}/scripts/test/package-exports*",
         "{projectRoot}/scripts/test/doc-pages*",
-        "{projectRoot}/scripts/test/docs-samples*",
         "{projectRoot}/scripts/test/migration-guide*",
         "{projectRoot}/scripts/test/render-migration-guide*",
         "{projectRoot}/scripts/test/dns-recipe*",
         "{projectRoot}/scripts/test/datagram-socket-recipe*",
         "{projectRoot}/scripts/test/geolocation-recipe*",
         "{projectRoot}/scripts/test/support/migration-guide.ts",
-        "{projectRoot}/scripts/doc-sample*.ts",
-        "{projectRoot}/scripts/test/doc-sample*",
         "{projectRoot}/scripts/test/editor-tooling*",
-        "{projectRoot}/scripts/test/support/doc-sample-fixture.ts",
         "{workspaceRoot}/.vscode/extensions.json"
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/doc-pages scripts/test/package-exports scripts/test/docs-samples scripts/test/migration-guide scripts/test/render-migration-guide scripts/test/dns-recipe scripts/test/datagram-socket-recipe scripts/test/geolocation-recipe scripts/test/doc-sample scripts/test/editor-tooling",
+        "command": "rstest run scripts/test/doc-pages scripts/test/package-exports scripts/test/migration-guide scripts/test/render-migration-guide scripts/test/dns-recipe scripts/test/datagram-socket-recipe scripts/test/geolocation-recipe scripts/test/editor-tooling",
         "cwd": "tools"
       }
     },

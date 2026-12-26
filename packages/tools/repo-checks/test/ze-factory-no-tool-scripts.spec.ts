@@ -45,6 +45,22 @@ const MOVED_FILES: readonly string[] = Object.freeze([
   'tools/scripts/test/worker-report-t3.spec.ts',
   'tools/scripts/test/worker-report.spec.ts',
 ]);
+const DOC_SAMPLES_GROUP: readonly string[] = Object.freeze([
+  'tools/scripts/airlocks/doc-sample-io.ts',
+  'tools/scripts/doc-sample-blocks.ts',
+  'tools/scripts/doc-sample-guard.ts',
+  'tools/scripts/doc-sample-model.ts',
+  'tools/scripts/doc-sample-report.ts',
+  'tools/scripts/doc-sample-run.ts',
+  'tools/scripts/docs-samples.ts',
+  'tools/scripts/test/doc-sample-blocks.spec.ts',
+  'tools/scripts/test/doc-sample-gate.spec.ts',
+  'tools/scripts/test/doc-sample-guard.spec.ts',
+  'tools/scripts/test/doc-sample-report.spec.ts',
+  'tools/scripts/test/doc-sample-run.spec.ts',
+  'tools/scripts/test/docs-samples.spec.ts',
+  'tools/scripts/test/support/doc-sample-fixture.ts',
+]);
 const DELETED_FILES: readonly string[] = Object.freeze([
   'tools/scripts/frozen-rename.ts',
   'tools/scripts/test/support/rename-repair.ts',
@@ -205,6 +221,12 @@ describe('ze-factory and tools/scripts: unit tests generated from this BDD descr
     const entries = Array.isArray(folders) ? folders.filter(isRecord) : [];
     expect(entries.map((entry) => entry['folder'])).toStrictEqual(['tools/scripts/']);
     expect(entries.map((entry) => entry['instead']).join(' ')).toContain('packages/tools/');
+  });
+
+  it('[ZNS-10] no file of the doc sample group is at its old path under tools/scripts (invalid) @DL-580', () => {
+    expect(
+      DOC_SAMPLES_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
+    ).toStrictEqual([]);
   });
 
   it('[ZNS-07] no deleted file is back under tools/scripts (invalid) @DL-580', () => {
