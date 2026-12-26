@@ -7,7 +7,6 @@ import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { listOf, scopeAt } from '../kit/node-guards.ts';
 import { getTypedServices } from '../kit/typed.ts';
-import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { messagesOf } from '../catalogue.ts';
 import { planInsertion } from './forward-signal/insertion.ts';
 import type { Insertion } from './forward-signal/insertion.ts';
@@ -223,6 +222,4 @@ const createForwardSignalRule = (): YagniRule =>
     },
   });
 
-export const forwardSignalRule: YagniRule = Object.freeze(
-  withEslintCreate('forward-signal', createForwardSignalRule()),
-);
+export const forwardSignalRule: YagniRule = Object.freeze(createForwardSignalRule());
