@@ -134,7 +134,7 @@ export interface CheckOptions {
 }
 
 // @public (undocumented)
-export type CheckPreset = 'migrate-from-effect' | 'strict';
+export type CheckPreset = 'migrate-from-effect' | 'strict' | 'polish';
 
 // @public (undocumented)
 export interface CheckResult {

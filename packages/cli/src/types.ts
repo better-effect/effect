@@ -89,7 +89,7 @@ export interface CheckFinding {
   readonly message: string;
 }
 
-export type CheckPreset = 'migrate-from-effect' | 'strict';
+export type CheckPreset = 'migrate-from-effect' | 'strict' | 'polish';
 
 export interface CheckResult {
   readonly findings: readonly CheckFinding[];
