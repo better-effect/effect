@@ -15,6 +15,16 @@ const ROW_MODULES: readonly string[] = Object.freeze([
   'migrate/schema.ts',
 ]);
 
+const ENFORCE_MODULES: readonly string[] = Object.freeze([
+  '../rows.ts',
+  'enforce/outcomes.ts',
+  'enforce/resources.ts',
+  'enforce/failures-and-docs.ts',
+  'enforce/ops-and-imports.ts',
+  'enforce/boundaries.ts',
+  'enforce/borrowed.ts',
+]);
+
 const MIGRATE_IDS: readonly string[] = Object.freeze([
   'migrate-run',
   'migrate-promise-interop',
@@ -50,7 +60,13 @@ describe('catalogue row modules', () => {
     }
   });
 
-  it('[CRM-02] gives a catalogue no caller can change, down to every message', () => {
+  it('[CRM-03] holds rows.ts and the enforce row modules in modules of at most 400 lines', () => {
+    for (const file of ENFORCE_MODULES) {
+      expect(lineCount(file), file).toBeLessThanOrEqual(MAX_MODULE_LINES);
+    }
+  });
+
+  it('[CRM-02]gives a catalogue no caller can change, down to every message', () => {
     expect(isDeeplyFrozen(CATALOGUE)).toBe(true);
     expect(() => Object.assign(CATALOGUE, { 0: CATALOGUE.at(1) })).toThrow(TypeError);
     const writes = CATALOGUE.slice(0, 1).flatMap((row) => [

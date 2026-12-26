@@ -7,7 +7,22 @@ import {
   undocumentedExports,
 } from '../api-report-docs.ts';
 import type { DocFinding } from '../api-report-docs.ts';
-import { command, reported } from './support/api-report-fixtures.ts';
+import {
+  MANIFEST,
+  REPORT,
+  command,
+  fixture,
+  read,
+  reportOf,
+  reported,
+  useApiReportSandbox,
+  write,
+} from './support/api-report-fixtures.ts';
+import {
+  commitAll,
+  fixtureGit,
+  isolatedGitEnvironment,
+} from '@better-effect/tools-test-support/isolated-git';
 
 const DOCUMENTED_FUNCTION =
   '/** Adds one. */\nexport declare function inc(value: number): number;\n';
@@ -171,13 +186,14 @@ describe('api-report checks docs on public exports (DL-217)', () => {
   const finding = (file: string): DocFinding => ({ file, text: `${file}:1: ae-undocumented` });
   const mapped = (file: string): string | undefined =>
     sourceFileOf(file, LAYOUT, (candidate) => candidate.endsWith('.ts'));
+  const KERNEL_EXPORTS = { 'packages/kernel/src/index.ts': ['x'] };
 
   it('[DC-08] [regression] a finding fails when its source file is a changed path and only warns otherwise (valid and invalid)', () => {
     const found = [finding('packages/kernel/dist/a.d.ts'), finding('packages/kernel/dist/b.d.ts')];
     const verdict = docVerdict(found, {
       project: 'kernel',
       changed: ['packages/kernel/src/a.ts'],
-      publicExports: {},
+      publicExports: KERNEL_EXPORTS,
       sourceOf: mapped,
     });
 
@@ -203,7 +219,12 @@ describe('api-report checks docs on public exports (DL-217)', () => {
     ];
 
     expect(
-      docVerdict(found, { project: 'kernel', changed, publicExports: {}, sourceOf: mapped }),
+      docVerdict(found, {
+        project: 'kernel',
+        changed,
+        publicExports: KERNEL_EXPORTS,
+        sourceOf: mapped,
+      }),
     ).toEqual({
       failures: [],
       warnings: [found[0]?.text],
@@ -213,7 +234,7 @@ describe('api-report checks docs on public exports (DL-217)', () => {
       docVerdict(found, {
         project: 'kernel',
         changed,
-        publicExports: {},
+        publicExports: KERNEL_EXPORTS,
         sourceOf: () => undefined,
       }),
     ).toEqual({
@@ -230,7 +251,7 @@ describe('api-report checks docs on public exports (DL-217)', () => {
     const verdict = docVerdict(found, {
       project: 'kernel',
       changed: ['packages/kernel/src/other.ts'],
-      publicExports: {},
+      publicExports: KERNEL_EXPORTS,
       sourceOf: () => undefined,
     });
 
@@ -334,5 +355,62 @@ describe('api-report checks docs on public exports (DL-217)', () => {
       undocumentedExports([1, 2, 3, 4, 5, 9].map(at), texts, '/r').map(({ name }) => name),
     ).toStrictEqual(['inc', 'LIMIT', 'Store', 'Pool', 'Size', undefined]);
     expect(undocumentedExports([at(1)], new Map(), '/r')[0]?.name).toBeUndefined();
+  });
+});
+
+describe('api-report judges a package by its listed public exports (DL-268)', () => {
+  useApiReportSandbox();
+
+  const SOURCE = 'packages/demo/src/index.ts';
+  const PORTS = 'packages/cli/src/ports.ts';
+
+  async function touched(extra: object): Promise<string> {
+    const manifest = JSON.stringify({
+      name: '@better-effect/demo',
+      exports: { '.': { '@better-effect/source': './src/index.ts' } },
+      publishConfig: {
+        exports: { '.': { types: './dist/index.d.ts', import: './dist/index.js' } },
+      },
+      ...extra,
+    });
+    const root = fixture(UNDOCUMENTED_FUNCTION, {
+      [MANIFEST]: manifest,
+      [SOURCE]: 'export function inc(value: number): number { return value; }\n',
+    });
+    const environment = isolatedGitEnvironment(root);
+    fixtureGit(root, ['init', '--quiet'], environment);
+    commitAll(root, {}, environment);
+    fixtureGit(root, ['update-ref', 'refs/remotes/origin/main', 'HEAD'], environment);
+    await reportOf(root, 'demo', 'write');
+    expect(read(root, REPORT)).toContain('inc');
+    write(root, {
+      [SOURCE]: 'export function inc(value: number): number { return value + 1; }\n',
+    });
+    return root;
+  }
+
+  it('[DC-17] the verdict of a package follows its listed public exports and not its name', () => {
+    const found = [{ file: 'packages/cli/dist/ports.d.ts', name: 'Ports', text: 'ports' }];
+    const verdict = docVerdict(found, {
+      project: 'cli',
+      changed: [PORTS],
+      publicExports: { [PORTS]: ['Ports'] },
+      sourceOf: () => PORTS,
+    });
+    expect(verdict).toEqual({ failures: ['ports'], warnings: [], notes: [] });
+  });
+
+  it('[DC-18] a touched undocumented export fails when the manifest has no bin', async () => {
+    const result = command(await touched({}));
+    expect(result.output).toContain(
+      `packages/demo/dist/index.d.ts:1: ae-undocumented Missing documentation for "inc". ${DOC_HINT}`,
+    );
+    expect(result.status).toBe(1);
+  });
+
+  it('[DC-19] [regression] the same export passes when the manifest has a bin', async () => {
+    const result = command(await touched({ bin: { demo: './dist/main.js' } }));
+    expect(result.output).toContain(`${REPORT}: unchanged`);
+    expect(result.status).toBe(0);
   });
 });
