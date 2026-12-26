@@ -60,7 +60,31 @@ const valid: readonly ValidCase[] = [
     name: '[DW-16] an import of setTimeout from another module is no timer',
     code: code("import { setTimeout } from './timers.ts';", 'setTimeout(() => run(task, {}));'),
   },
+  {
+    name: '[DW-25] [regression] a const beside a type of the same name is no timer',
+    code: code(
+      'type setTimeout = number;',
+      'const setTimeout: Timer = (body) => void body();',
+      'setTimeout(() => run(task, {}));',
+    ),
+  },
+  {
+    name: '[DW-26] [regression] a parameter is no timer when a type of the same name is nearer',
+    code: code(
+      'export const later = (setTimeout: Timer) => () => {',
+      '  type setTimeout = number;',
+      '  setTimeout(() => run(task, {}));',
+      '};',
+    ),
+  },
 ];
+
+const besideType = (name: string, ...declarations: readonly string[]): InvalidCase => ({
+  name,
+  code: code(...declarations, 'setTimeout(() => run(task, {}));'),
+  errors: [detached(declarations.length + 1, 18)],
+  output: null,
+});
 
 const invalid: readonly InvalidCase[] = [
   {
@@ -99,6 +123,28 @@ const invalid: readonly InvalidCase[] = [
     errors: [detached(3, 20), detached(4, 22)],
     output: null,
   },
+  besideType('[DW-20] a type alias does not hide the platform timer', 'type setTimeout = number;'),
+  besideType('[DW-21] an interface does not hide the platform timer', 'interface setTimeout {}'),
+  {
+    name: '[DW-22] a type parameter does not hide the platform timer',
+    code: code(
+      'export function later<setTimeout>(value: setTimeout) {',
+      '  setTimeout(() => run(task, {}));',
+      '  return value;',
+      '}',
+    ),
+    errors: [detached(2, 20)],
+    output: null,
+  },
+  besideType(
+    '[DW-23] a type-only namespace does not hide the platform timer',
+    'namespace setTimeout { export type Id = number; }',
+  ),
+  besideType(
+    '[DW-24] a type beside an ambient declaration does not hide the platform timer',
+    'type setTimeout = number;',
+    'declare function setTimeout(body: () => unknown): void;',
+  ),
 ];
 
 runRuleCases(
