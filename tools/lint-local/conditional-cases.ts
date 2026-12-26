@@ -1,17 +1,25 @@
-import { isRecord } from '@better-effect/kernel/guards';
+import { isFunction, isRecord } from '@better-effect/kernel/guards';
 import type { ESLint, Rule, Scope } from 'eslint';
 
 const CASE_PACKAGE = '@rstest/core';
 const CASE_NAMES: readonly string[] = Object.freeze(['it', 'test']);
 const CONDITION_NAMES: readonly string[] = Object.freeze(['skipIf', 'runIf']);
-const CASE_RULES: readonly string[] = Object.freeze(['expect-expect', 'no-standalone-expect']);
 
 interface RulePlugin {
   readonly rules: Readonly<Record<string, Rule.RuleModule>>;
 }
 
-const isRuleContext = (value: unknown): value is Rule.RuleContext =>
-  isRecord(value) && 'sourceCode' in value && 'report' in value;
+type AstNode = Readonly<Record<string, unknown>>;
+
+interface Place {
+  readonly holder: AstNode;
+  readonly key: 'callee' | 'object';
+}
+
+interface PlainLink extends Place {
+  readonly written: AstNode;
+  readonly plain: AstNode;
+}
 
 function isCaseImport(definition: Scope.Definition): boolean {
   if (definition.type !== 'ImportBinding') return false;
@@ -20,54 +28,106 @@ function isCaseImport(definition: Scope.Definition): boolean {
   return node.imported.type === 'Identifier' && CASE_NAMES.includes(node.imported.name);
 }
 
-function isConditionalAlias(definition: Scope.Definition, cases: ReadonlySet<string>): boolean {
-  if (definition.type !== 'Variable' || definition.parent.kind !== 'const') return false;
-  const { init } = definition.node;
-  if (init?.type !== 'CallExpression' || init.callee.type !== 'MemberExpression') return false;
-  const { computed, object, property } = init.callee;
-  if (computed || object.type !== 'Identifier' || property.type !== 'Identifier') return false;
-  return cases.has(object.name) && CONDITION_NAMES.includes(property.name);
+function placeOf(node: AstNode): Place | undefined {
+  const { parent: holder } = node;
+  if (!isRecord(holder)) return undefined;
+  if (holder['type'] === 'CallExpression' && holder['callee'] === node) {
+    return { holder, key: 'callee' };
+  }
+  const isObject = holder['type'] === 'MemberExpression' && holder['object'] === node;
+  return isObject ? { holder, key: 'object' } : undefined;
 }
 
-function conditionalCaseNames(context: Rule.RuleContext): readonly string[] {
-  const variables = context.sourceCode.scopeManager.scopes.flatMap((scope) => scope.variables);
-  const namesOf = (accepts: (definition: Scope.Definition) => boolean): readonly string[] =>
-    variables.filter(({ defs }) => defs.some(accepts)).map(({ name }) => name);
-  const cases = new Set(namesOf(isCaseImport));
-  const direct = [...cases].flatMap((name) => CONDITION_NAMES.map((part) => `${name}.${part}`));
-  return [...direct, ...namesOf((definition) => isConditionalAlias(definition, cases))];
+function conditionCallOf({ holder, key }: Place): AstNode | undefined {
+  const { parent, property } = holder;
+  if (key !== 'object' || !isRecord(parent) || !isRecord(property)) return undefined;
+  const isCondition = CONDITION_NAMES.some(
+    (name) => property['name'] === name || property['value'] === name,
+  );
+  return isCondition && parent['callee'] === holder ? parent : undefined;
 }
 
-function isConditionCallee(node: unknown): boolean {
-  if (!isRecord(node) || node['type'] !== 'MemberExpression') return false;
-  const { property } = node;
-  if (!isRecord(property)) return false;
-  return CONDITION_NAMES.some((name) => property['name'] === name || property['value'] === name);
+function usesOf(variables: readonly Scope.Variable[]): readonly AstNode[] {
+  return variables
+    .flatMap(({ references }) => references.map(({ identifier }): unknown => identifier))
+    .filter(isRecord);
 }
 
-function caseContext(context: Rule.RuleContext): Rule.RuleContext {
-  const options: readonly unknown[] = context.options;
-  const first = isRecord(options[0]) ? options[0] : {};
-  const additionalTestBlockFunctions = conditionalCaseNames(context);
-  const report = (descriptor: Rule.ReportDescriptor): void => {
-    if ('node' in descriptor && isConditionCallee(descriptor.node)) return;
-    context.report(descriptor);
-  };
-  const derived: unknown = Object.create(context, {
-    options: { value: [{ ...first, additionalTestBlockFunctions }] },
-    report: { value: report },
-  });
-  return isRuleContext(derived) ? derived : context;
+function aliasUses(call: unknown, variables: readonly Scope.Variable[]): readonly AstNode[] {
+  const isAlias = (definition: Scope.Definition): boolean =>
+    definition.type === 'Variable' &&
+    definition.parent.kind === 'const' &&
+    definition.node.id === definition.name &&
+    definition.node.init === call;
+  return usesOf(variables.filter(({ defs }) => defs.some(isAlias)));
+}
+
+function plainAt(plain: AstNode, use: AstNode): AstNode {
+  const located: unknown = Object.create(plain, { loc: { value: use['loc'] } });
+  return isRecord(located) ? located : plain;
+}
+
+function linksFrom(
+  use: AstNode,
+  plain: AstNode,
+  variables: readonly Scope.Variable[],
+): readonly PlainLink[] {
+  const place = placeOf(use);
+  if (place === undefined) {
+    if (use === plain) return [];
+    return aliasUses(use, variables).flatMap((alias) =>
+      linksFrom(alias, plainAt(plain, alias), variables),
+    );
+  }
+  const call = conditionCallOf(place);
+  if (call !== undefined) return linksFrom(call, plain, variables);
+  const { holder, key } = place;
+  const links = use === plain ? [] : [{ holder, key, written: use, plain }];
+  return key === 'callee' ? links : [...links, ...linksFrom(holder, holder, variables)];
+}
+
+function conditionalLinks({ sourceCode }: Rule.RuleContext): readonly PlainLink[] {
+  const variables = sourceCode.scopeManager.scopes.flatMap((scope) => scope.variables);
+  const cases = variables.filter(({ defs }) => defs.some(isCaseImport));
+  return usesOf(cases).flatMap((use) => linksFrom(use, use, variables));
+}
+
+function plainListeners(
+  listeners: Rule.RuleListener,
+  links: readonly PlainLink[],
+): Rule.RuleListener {
+  const entries: readonly (readonly [string, unknown])[] = Object.entries(listeners);
+  return Object.fromEntries(
+    entries.map(([selector, listener]) => [
+      selector,
+      (...parts: readonly unknown[]): void => {
+        if (!isFunction(listener)) return;
+        for (const { holder, key, plain } of links) Reflect.set(holder, key, plain);
+        try {
+          Reflect.apply(listener, undefined, parts);
+        } finally {
+          for (const { holder, key, written } of links) Reflect.set(holder, key, written);
+        }
+      },
+    ]),
+  );
 }
 
 function readingConditionalCases(rule: Rule.RuleModule): Rule.RuleModule {
-  return { ...rule, create: (context) => rule.create(caseContext(context)) };
+  return {
+    ...rule,
+    create: (context) => {
+      const links = conditionalLinks(context);
+      const listeners = rule.create(context);
+      return links.length === 0 ? listeners : plainListeners(listeners, links);
+    },
+  };
 }
 
 export function withConditionalCases(plugin: RulePlugin): ESLint.Plugin {
   const rules = Object.entries(plugin.rules).map(([name, rule]): [string, Rule.RuleModule] => [
     name,
-    CASE_RULES.includes(name) ? readingConditionalCases(rule) : rule,
+    readingConditionalCases(rule),
   ]);
   return { ...plugin, rules: Object.fromEntries(rules) };
 }
