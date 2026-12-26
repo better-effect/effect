@@ -27,46 +27,37 @@ function setReportError(value: unknown): void {
 }
 
 describe('wire/error reporter', () => {
-  it.each([
-    {
-      kind: 'defect' as const,
-      make: (error: Error, fail: FactoryContext<Error>['fail']) => {
-        void fail;
-        return panic(error);
-      },
-    },
-    {
-      kind: 'typed failure' as const,
-      make: (error: Error, fail: FactoryContext<Error>['fail']) => fail(error),
-    },
-  ])('[OER-01] reports an abandoned build that ends late in a $kind', async ({ make }) => {
-    const buildGate = gate();
-    const reported: unknown[] = [];
-    const lateError = new Error('late build failure');
-    const controller = abortController();
-    const app = wire(
-      {
-        value: async (_deps: object, context: FactoryContext<Error>) => {
-          await buildGate.promise;
-          return make(lateError, context.fail);
+  it.each(['defect', 'typed failure'] as const)(
+    '[OER-01] reports an abandoned build that ends late in a $kind',
+    async (kind) => {
+      const buildGate = gate();
+      const reported: unknown[] = [];
+      const lateError = new Error('late build failure');
+      const controller = abortController();
+      const app = wire(
+        {
+          value: async (_deps: object, context: FactoryContext<Error>) => {
+            await buildGate.promise;
+            return kind === 'defect' ? panic(lateError) : context.fail(lateError);
+          },
         },
-      },
-      {
-        onError: (error) => {
-          reported.push(error);
+        {
+          onError: (error) => {
+            reported.push(error);
+          },
         },
-      },
-    );
-    const pending = early(run(app, {}, { signal: controller.signal }));
-    await flushAll();
-    const abortReason = new Error('caller left');
-    controller.abort(abortReason);
-    expect(reasonOf(await pending)).toBe(abortReason);
-    buildGate.resolve();
-    await flushAll();
-    expect(reported).toStrictEqual([lateError]);
-    expect(reported[0]).toBe(lateError);
-  });
+      );
+      const pending = early(run(app, {}, { signal: controller.signal }));
+      await flushAll();
+      const abortReason = new Error('caller left');
+      controller.abort(abortReason);
+      expect(reasonOf(await pending)).toBe(abortReason);
+      buildGate.resolve();
+      await flushAll();
+      expect(reported).toStrictEqual([lateError]);
+      expect(reported[0]).toBe(lateError);
+    },
+  );
 
   it('[OER-02] reports the defect with a cleanup error after gated cleanup drains', async () => {
     const cleanupGate = gate();
@@ -155,26 +146,17 @@ describe('wire/error reporter', () => {
     expect(reported[0]).toBe(cleanupError);
   });
 
-  it.each([
-    {
-      kind: 'defect' as const,
-      make: (error: Error, fail: FactoryContext<Error>['fail']) => {
-        void fail;
-        return panic(error);
-      },
-    },
-    {
-      kind: 'typed failure' as const,
-      make: (error: Error, fail: FactoryContext<Error>['fail']) => fail(error),
-    },
-  ])(
+  it.each(['defect', 'typed failure'] as const)(
     '[OER-05] reports an eager $kind only after both disposals with retry and keep',
-    async ({ make }) => {
+    async (kind) => {
       for (const onBuildFailure of ['retry', 'keep'] as const) {
         const error = new Error(`${onBuildFailure} eager failure`);
         const reported: unknown[] = [];
         const app = wire(
-          { value: (_deps: object, context: FactoryContext<Error>) => make(error, context.fail) },
+          {
+            value: (_deps: object, context: FactoryContext<Error>) =>
+              kind === 'defect' ? panic(error) : context.fail(error),
+          },
           {
             eager: true,
             onBuildFailure,
