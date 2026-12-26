@@ -450,7 +450,7 @@
   "closedFolders": "tools/config/closed-folders/closed-folders.json",
   "publicEntries": "tools/config/lint/public-entries.ts",
   "roomPrepareStages": ["plan", "plan-review"],
-  "publishPlanProof": false,
+  "publishPlanProof": true,
   "planRunOnRecord": "note",
   "runTargets": [
     "test",

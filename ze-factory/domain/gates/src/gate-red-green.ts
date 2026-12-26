@@ -6,9 +6,11 @@ import { findingOf, findingsFollowUp } from './gate-findings.ts';
 import { changedSpecRuns, timedOf } from './gate-red-proof.ts';
 import type { Failed } from './gate-red-proof.ts';
 import type { Gate } from './gate-run.ts';
-import type { Step } from './gate-types.ts';
+import type { GateCommands, Step } from './gate-types.ts';
 import { pathMatcherOf } from './path-patterns.ts';
 import { newestProof } from './plan-proof-ref.ts';
+import type { PlanProof } from './plan-proof-ref.ts';
+import { readPatch } from './proof-patch.ts';
 
 const GATE = 'red-green';
 const TRIAL_FOLDER = 'trial';
@@ -40,6 +42,17 @@ function findingFor([failure, repoPath]: Failed): ReturnType<typeof findingOf> {
   return findingOf(what, [], EXIT);
 }
 
+function sourceOf(
+  proof: PlanProof | undefined,
+  commands: Pick<GateCommands, 'frozenPaths'>,
+): { readonly patch: string } | { readonly why: string } {
+  if (proof === undefined) return { why: 'no plan proof is published for the issue' };
+  const read = readPatch(proof.patch);
+  if (read.kind === 'refused') return { why: `the plan proof is refused: ${read.why}` };
+  const patch = sourcePartOf(proof.patch, pathMatcherOf(commands.frozenPaths));
+  return patch === '' ? { why: 'the plan proof changes no source file' } : { patch };
+}
+
 function trialIn(g: Gate, worktree: string): Op<Step> {
   return op('gate-red-green-run')(async (ctx) => {
     const { d, env, ownEnv, i } = g;
@@ -62,10 +75,9 @@ export function redGreen(g: Gate, head: string): Op<Step> {
       return { kind: 'ok' };
     }
     if (trialTree === undefined) return skipped('this runner makes no scratch tree for it');
-    const proof = await ctx.use(newestProof({ git, mainClone }, issue));
-    if (proof === undefined) return skipped('no plan proof is published for the issue');
-    const patch = sourcePartOf(proof.patch, pathMatcherOf(commands.frozenPaths));
-    if (patch === '') return skipped('the plan proof changes no source file');
+    const source = sourceOf(await ctx.use(newestProof({ git, mainClone }, issue)), commands);
+    if ('why' in source) return skipped(source.why);
+    const { patch } = source;
     const made = await ctx.use(
       attempt(git.treeCommit({ ours: head, patch, message: TRIAL_MESSAGE })),
     );

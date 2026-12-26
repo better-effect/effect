@@ -82,11 +82,11 @@ describe('config keys of the checks against returns: unit tests generated from t
     expect(problems).toStrictEqual([]);
   });
 
-  it('[CFRC-07] the repository config turns on the checks that only note or read, and leaves off the proof branch, the trial and the check that moves labels (valid)', () => {
+  it('[CFRC-07] the repository config turns on the proof branch and the checks that only note or read, and leaves off the trial and the check that moves labels (valid)', () => {
     const found = decodeConfig(readFileSync(REPO_CONFIG, 'utf8'));
     const value = found.kind === 'ok' ? found.value : undefined;
     expect(value).toMatchObject({
-      publishPlanProof: false,
+      publishPlanProof: true,
       planRunOnRecord: 'note',
       verdictForm: true,
       planVocabulary: true,

@@ -24,11 +24,13 @@ export {
   dropClosedProofs,
   newestProof,
   planBaseOf,
+  privateWordsOf,
   proofBranchOf,
   publishProof,
   readProof,
 } from './plan-proof-ref.ts';
 export type { PlanProof, ProofPublished, ProofSite } from './plan-proof-ref.ts';
+export { readPatch } from './proof-patch.ts';
 export { askedOnce } from './gate-ask-once.ts';
 export { planRedFormGate } from './gate-red-form.ts';
 export { plannedFilesOf } from './planned-files.ts';
