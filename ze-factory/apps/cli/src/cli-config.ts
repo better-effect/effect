@@ -69,6 +69,7 @@ import { requestExecutorIn } from './cli-config-request-executor.ts';
 import { faultsIn } from './cli-config-faults.ts';
 import { cleanupIn } from './cli-config-cleanup.ts';
 import { finishTailIn } from './cli-config-tail.ts';
+import { wipPushIn } from './cli-config-wip.ts';
 import { gateReuseIn } from './cli-config-gate-reuse.ts';
 import { generatorsIn } from './cli-config-generators.ts';
 import { prepareAheadIn } from './cli-config-ahead.ts';
@@ -350,6 +351,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...stageViewsIn(root, problems),
     ...claimsIn(root, problems),
     ...finishTailIn(root, problems),
+    ...wipPushIn(root, problems),
     ...finishPoolIn(root, problems),
     ...faultsIn(root, problems),
     ...cleanupIn(root, problems),

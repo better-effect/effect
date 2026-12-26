@@ -1,7 +1,7 @@
 import { basename, dirname, join } from 'node:path';
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
-import { GitError, REQUEST_BRANCH_WORDS } from '@better-effect/zf-model';
+import { GitError, REQUEST_BRANCH_WORDS, WIP_BRANCH_WORDS } from '@better-effect/zf-model';
 import type {
   ChangedPath,
   CommitFacts,
@@ -25,6 +25,7 @@ import type { Call } from './fake-bench.ts';
 
 export const FAKE_SHA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 export const FAKE_TREE = 'cccccccccccccccccccccccccccccccccccccccc';
+export const FAKE_KEPT = 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
 export const FAKE_SNAPSHOT = 'dddddddddddddddddddddddddddddddddddddddd';
 
 export interface GitSeed {
@@ -71,6 +72,7 @@ export interface GitSeed {
   readonly mergeChecks?: Readonly<Record<string, MergeCheck>>;
   readonly mergedCommits?: Readonly<Record<string, MergedCommit>>;
   readonly treeCommit?: TreeCommit;
+  readonly kept?: readonly string[];
   readonly snapshot?: CommitFacts;
   readonly commitFacts?: Readonly<Record<string, CommitFacts>>;
   readonly branchCounts?: Readonly<Record<string, BranchCount>>;
@@ -111,7 +113,7 @@ export interface FakeGit extends GitPort {
 const NOT_A_COMMIT = Object.freeze(/\^\{(?!commit\})[a-z]*\}$/u);
 const RUNNER_REF: Readonly<RegExp> = Object.freeze(
   new RegExp(
-    `^refs/heads/(claim/[a-z0-9]+(?:-[a-z0-9]+)*|zf-gates/(?:red|green)/issue-[0-9]+|${REQUEST_BRANCH_WORDS})$`,
+    `^refs/heads/(claim/[a-z0-9]+(?:-[a-z0-9]+)*|zf-gates/(?:red|green)/issue-[0-9]+|${REQUEST_BRANCH_WORDS}|${WIP_BRANCH_WORDS})$`,
     'u',
   ),
 );
@@ -153,6 +155,7 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
   let trees: readonly WorktreeEntry[] = seed.worktrees ?? [];
   const inv = b.invoke;
   let strayReads = 0;
+  let keptCommits = 0;
   const diffReads = { cached: 0, working: 0 };
   const diffText = (
     seeded: string | readonly string[] | undefined,
@@ -491,6 +494,13 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
       inv('treeCommit', [{ ...ask }], () =>
         ok(seed.treeCommit ?? { kind: 'made', sha: FAKE_SHA, ours: FAKE_SHA, theirs: undefined }),
       ),
+    keptCommit: (ask) =>
+      inv('keptCommit', [{ ...ask, files: ask.files.map((file) => ({ ...file })) }], () => {
+        const list = seed.kept ?? [FAKE_KEPT];
+        const sha = list[Math.min(keptCommits, list.length - 1)] ?? FAKE_KEPT;
+        keptCommits += 1;
+        return ok(sha);
+      }),
     mergedCommit: (ours, theirs, message) =>
       inv('mergedCommit', [ours, theirs, message], () =>
         ok(seed.mergedCommits?.[`${ours}|${theirs}`] ?? { sha: FAKE_SHA, conflicts: [] }),
