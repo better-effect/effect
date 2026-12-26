@@ -9,6 +9,7 @@ import {
   rangeOf,
 } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { isImportedOpBody } from '../../kit/core-callee.ts';
 import { isFunctionNode, isOpBody } from '../../kit/core-ops.ts';
 import type { CoreNames } from '../../kit/core-ops.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
@@ -194,7 +195,7 @@ export function opContextTidies(program: NodeRecord, env: TidyEnv): readonly Con
   const taken = takenNames(env.sourceCode);
   const tidies: ContextTidy[] = [];
   for (const fn of descendantsOf(program)) {
-    if (!isFunctionNode(fn) || !isOpBody(fn, env.names)) continue;
+    if (!isFunctionNode(fn) || !isImportedOpBody(env.sourceCode, fn, env.names)) continue;
     const context = contextOf(env.sourceCode, fn);
     const root = outermostOpBody(fn, env.names);
     const done = settled.get(root) ?? !readsEffect(root, env.bindings);

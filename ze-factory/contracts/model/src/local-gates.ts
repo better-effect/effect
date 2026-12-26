@@ -14,6 +14,7 @@ export const LOCAL_GATE_NAMES: Readonly<Record<LocalGateStage, readonly string[]
     'remote-moved',
     'main-merge',
     'closed-folders',
+    'test-ids',
     'red-scope',
     'clean-room',
     'vocabulary',
@@ -21,6 +22,7 @@ export const LOCAL_GATE_NAMES: Readonly<Record<LocalGateStage, readonly string[]
     'red-proof',
     'red-lint-types',
     'red-repository',
+    'red-coverage',
   ]),
   green: Object.freeze([
     'clean-tree',
@@ -33,6 +35,8 @@ export const LOCAL_GATE_NAMES: Readonly<Record<LocalGateStage, readonly string[]
     'vocabulary',
     'lint-types',
     'api-report',
+    'green-repository',
+    'repo-checks',
     'preflight',
   ]),
 });

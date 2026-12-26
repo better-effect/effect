@@ -51,6 +51,7 @@ export const IN_PLACE_KEYS: readonly (keyof DirectorConfig)[] = Object.freeze([
   'orderSpeed',
   'permissionPrompts',
   'prepareAhead',
+  'publicEntries',
   'questionQueue',
   'roomPool',
   'start',

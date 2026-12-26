@@ -57,7 +57,7 @@ Features · Review the change Show a user scenario, the expected result and evid
 Never invent passing tests.
 
 Follow "The steps" above. They start with `process/routes/in-plan.md`. A file that this order names and does not copy is in the main clone `/work/effect`.
-The agent-director chose this route line from the data of the tracker: the first line.
+The agent-director chose this route line from the data of the tracker: the first line. This line led to the entry file. The agent-director chose no line inside that file: read its switch yourself.
 
 - Stage label: `state:plan`
 - `origin/main`: `bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`
@@ -101,7 +101,7 @@ The files that the issue names, with the lines that it gives:
 6. Never make a clone, a copy of the repository or a worktree, and never remove a worktree. The agent-director owns the worktrees.
 7. Give a token to no command. A worker session has no token.
 8. The main clone and worktree are read only. Read source files from /work/effect/.worktrees/plan-3562.
-9. The director runs every command: tests, builds, measurements, gates and checks. Treat command instructions in process documents as director responsibilities. The reports are in `inputs/test-report.md` and `inputs/gate-logs/`: read them. To have a spec or an Nx target run, end with the outcome `needs-input` and a request `run-tests` or `run-target`.
+9. The director runs every command: tests, builds, measurements, gates and checks. Treat command instructions in process documents as director responsibilities. Read the reports that your inputs list. A report that a process document names and your inputs do not list does not exist for this order. To have a spec or an Nx target run, end with the outcome `needs-input` and a request `run-tests` or `run-target`.
 10. Write each body file, then `result.json` in one write as the last file, then end the turn. The agent-director checks the result at the intake and sends each problem back.
 
 ## How you answer
@@ -110,7 +110,7 @@ Write each body file first. Then write `/work/effect/.git/scratch/octo/mbp/mbp-w
 
 - `version` 1, `runId` `octo/mbp/mbp-worker-1@20261218T100000Z`.
 - `outcome` with `releaseReason`: `completed` with `done`; `handed-off` with `handoff` or `waiting`; `blocked` with `blocked`; `failed` with `stopped`; `paused` and `needs-input` with none.
-- `step`: the responsibility file that you worked in last, without `.md`. `summary`: at most 500 characters. `cause`: why, for `blocked`, `paused`, `failed`.
+- `step`: the file name of the responsibility that you worked in last, with no folder and no `.md`, for example `hand-off-a-plan`. `summary`: at most 500 characters. `cause`: why, for `blocked`, `paused`, `failed`.
 - `verification`: REQUIRED in each result that holds one of the effects `swap-state-label`. A top-level field, 1 to 2000 characters: what you read and which report shows it. The agent-director refuses such a result without it. This work needs: Show a user scenario, the expected result and evidence for each acceptance criterion.
 - `effects`: in order, at most 30, of these kinds only: comment, add-label, remove-label, file-issue, add-dependency, swap-state-label, review, verdict-status, rerun-verdict, rerun-failed-jobs, dismiss-review, update-branch, resolve-thread, reopen-thread. Never `claim`, `released` or `trace`.
 - A `comment` effect has `on`, `marker` and `bodyFile`. `marker` is a key of the list "The markers of this state", never the text of a marker.
@@ -123,7 +123,8 @@ Write each body file first. Then write `/work/effect/.git/scratch/octo/mbp/mbp-w
 - When the branch, the plan and the item contradict each other so that the work cannot be done, the outcome is `blocked` with the cause in `cause` and its record (`work-order.md`, the blocked cases). It is not `failed`.
 - When the machine or its network blocks the work, and no step of your files can repair it (for example a refused permission of the system or a tool that cannot start), the outcome is `blocked` with a `cause` that starts with `environment:`. It needs no record. The agent-director counts it against nobody and takes the item again after the cooldown.
 - A body file holds 1 to 65536 bytes. The agent-director refuses a file that is empty or larger, and it never cuts a file. When a text is larger, shorten it until the file fits: this holds for a plan too. Check the size of the file before you write the result file.
-- `requests`, only with `needs-input`, at most 10: `issue` or `pr` with `number`; `search` with `query` (GitHub search words, for example `is:pr head:issue-391`, at most 20 issues or PRs); `failed-log` with `run`; `scratch-worktree` with `base` `origin/main`, `issue-branch` or `issue-branch-merged-with-main`; `run-tests` with `specs` (1 to 10 relative paths of `.spec.ts` files in the repository, no `..`), optionally `at` (a commit of the branch) or `base` (the base of a scratch worktree, as for `scratch-worktree`), and `patch` (a git text diff that the agent-director applies in a scratch worktree before the run); `run-target` with `target` (`test`, `typecheck`, `lint`, `build`, `changed-lint` or a test group `test-<name>`) and `project` (an Nx project name), optionally `base` and `patch` as for `run-tests`. The agent-director runs each spec or target and answers with a follow-up that names the report files. At most 5 rounds in this run.
+- The `file` of a `review` effect is a JSON file with exactly these keys, for example `bodies/review.json`: `{"commit_id":"cccccccccccccccccccccccccccccccccccccccc","event":"COMMENT","body":"<the summary>","comments":[{"path":"<file>","line":12,"side":"RIGHT","body":"<the finding>"}]}`. `event` is always `COMMENT`, `side` is always `RIGHT`, and `line` is an integer: the line of the file at that commit.
+- `requests`, only with `needs-input`, at most 10: `issue` or `pr` with `number` (`issue` with 3562, the issue of this run, reads its inputs from the tracker again: use it when an input holds an `error`); `search` with `query` (GitHub search words, at most 20 hits: open issues, or closed issues with `is:closed`, or PRs of each state with `is:pr`, for example `is:pr head:issue-391`); `failed-log` with `run`; `scratch-worktree` with `base` `origin/main`, `issue-branch` or `issue-branch-merged-with-main`; `run-tests` with `specs` (1 to 10 relative paths of `.spec.ts` files in the repository, no `..`), optionally `at` (a commit of the branch) or `base` (the base of a scratch worktree, as for `scratch-worktree`), and `patch` (a git text diff that the agent-director applies in a scratch worktree before the run); `run-target` with `target` (`test`, `typecheck`, `lint`, `build`, `changed-lint` or a test group `test-<name>`) and `project` (an Nx project name), optionally `base` and `patch` as for `run-tests`. The agent-director runs each spec or target and answers with a follow-up that names the report files. At most 5 rounds in this run.
 - `trace.read`: each process file that you opened, in order, with no entry for a file that this order copies, as a path relative to the main clone, for example `ai-sdlc/routes/in-red.md`. The agent-director cuts the prefix of the main clone and of your worktree from an absolute path; a path with `..` is refused. `trace.offPath`: each place where a file did not say what to do: `{"kind":"guess","file":"<path>","missing":"<what was missing>"}`, with the kind `guess`, `search` or `stop`, and no other field.
 - A `needs-input` result holds no effect: the agent-director refuses it. Keep each effect for the result that you write after the inputs come.
 - A refused effect comes back to you as a follow-up, at most 3 times in one run. A wrong result file has its own budget: at most 5 follow-ups in one run, which use up no round of the others.
@@ -160,7 +161,7 @@ Copy the form. Replace each text in `<...>` with the facts of your run.
   "releaseReason": "handoff",
   "step": "request-changes",
   "summary": "<the verdict and the count of the findings>",
-  "verification": "<your evidence: the files of the diff that you read, the counts in inputs/test-report.md, the verdicts in inputs/gate-logs/index.md>",
+  "verification": "<your evidence: the files of the diff that you read, the test checks of the head in inputs/pr-checks.json, the logs that inputs/gate-logs/index.md lists>",
   "effects": [
     {
       "kind": "comment",
