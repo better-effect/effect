@@ -111,6 +111,7 @@
     "local/exact-message-assertion": "1acb7687339c639f",
     "local/no-guard-copy": "3c63f8458cbb2267",
     "local/no-module-state": "dd3ca894b0694215",
+    "local/no-own-scope-walk": "f6885d78141d7bb4",
     "max-lines-per-function": "7037cca5c1ce0335",
     "no-async-promise-executor": "ed69d1d594309d2d",
     "no-empty": "2524a47676655cfa",
