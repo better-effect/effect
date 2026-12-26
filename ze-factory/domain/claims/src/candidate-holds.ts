@@ -1,4 +1,10 @@
-import { runnerHeld, slotParked, vendorHeld, vendorScopeOf } from '@better-effect/zf-model';
+import {
+  runnerHeld,
+  sessionErrored,
+  slotParked,
+  vendorHeld,
+  vendorScopeOf,
+} from '@better-effect/zf-model';
 import type { DirectorState, HoldRecord, SlotRecord } from '@better-effect/zf-model';
 
 function holdsOf(state: DirectorState): readonly HoldRecord[] {
@@ -42,7 +48,8 @@ export function probeAllowance(state: DirectorState): (slot: SlotRecord) => bool
     const vendorProbe = probing(holds, vendorScopeOf(slot.vendor));
     if (
       vendorProbe &&
-      (vendors.has(slot.vendor) || busy((each) => each.vendor === slot.vendor) > 0)
+      (vendors.has(slot.vendor) ||
+        busy((each) => each.vendor === slot.vendor && !sessionErrored(each.run)) > 0)
     ) {
       return false;
     }
