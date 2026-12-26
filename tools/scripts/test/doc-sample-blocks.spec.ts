@@ -185,7 +185,7 @@ describe('doc samples in the agent guide', () => {
     expect(page).toContain(`zod ${String(version)}`);
   });
 
-  it('[DX-36] the cheat sheet has three runnable samples that import zod/mini by name', () => {
+  it('[DX-44] the cheat sheet has three runnable samples that import zod/mini by name', () => {
     const file = path.join(WORKSPACE, GUIDE);
     expect(existsSync(file)).toBe(true);
     if (!existsSync(file)) return;
