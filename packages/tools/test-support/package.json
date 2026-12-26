@@ -43,10 +43,29 @@
       "import": "./src/matchers.ts",
       "default": "./src/matchers.ts"
     },
+    "./lint-api-root": {
+      "@better-effect/source": "./src/fixtures/lint-api-root.ts",
+      "types": "./src/fixtures/lint-api-root.ts",
+      "import": "./src/fixtures/lint-api-root.ts",
+      "default": "./src/fixtures/lint-api-root.ts"
+    },
+    "./no-stubs-fixtures": {
+      "@better-effect/source": "./src/fixtures/no-stubs-fixtures.ts",
+      "types": "./src/fixtures/no-stubs-fixtures.ts",
+      "import": "./src/fixtures/no-stubs-fixtures.ts",
+      "default": "./src/fixtures/no-stubs-fixtures.ts"
+    },
+    "./pr-frozen": {
+      "@better-effect/source": "./src/fixtures/pr-frozen.ts",
+      "types": "./src/fixtures/pr-frozen.ts",
+      "import": "./src/fixtures/pr-frozen.ts",
+      "default": "./src/fixtures/pr-frozen.ts"
+    },
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@better-effect/core": "workspace:*"
+    "@better-effect/core": "workspace:*",
+    "@better-effect/kernel": "workspace:*"
   },
   "devDependencies": {
     "@rstest/core": "catalog:"
