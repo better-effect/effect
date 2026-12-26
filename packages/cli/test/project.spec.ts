@@ -6,11 +6,10 @@ import {
   listMarkdownFiles,
   listSourceFiles,
   loadProject,
-  readManifest,
+  readPackageJson,
 } from '../src/project.ts';
 import { valueOfOp } from './support/op-value.ts';
 import type { Ports } from '../src/ports.ts';
-import { ROOT_AIRLOCKS } from '../src/init/placement.ts';
 import { at, fakeWorld } from './support/fake-ports.ts';
 import { cleanupProjects, makeProject, realPorts } from './support/project.ts';
 
@@ -26,21 +25,21 @@ function withFiles(files: Readonly<Record<string, string>>): Ports {
 
 const unreadable = async (): Promise<never> => Promise.reject(new TypeError('EACCES'));
 
-describe('readManifest', () => {
+describe('readPackageJson', () => {
   it('[PJ-01] [regression] a missing file, invalid JSON and a JSON array each give an empty object', async () => {
-    await expect(valueOfOp(readManifest(ROOT, withFiles({})))).resolves.toStrictEqual({});
+    await expect(valueOfOp(readPackageJson(ROOT, withFiles({})))).resolves.toStrictEqual({});
     await expect(
-      valueOfOp(readManifest(ROOT, withFiles({ 'package.json': '{' }))),
+      valueOfOp(readPackageJson(ROOT, withFiles({ 'package.json': '{' }))),
     ).resolves.toStrictEqual({});
     await expect(
-      valueOfOp(readManifest(ROOT, withFiles({ 'package.json': '[1]' }))),
+      valueOfOp(readPackageJson(ROOT, withFiles({ 'package.json': '[1]' }))),
     ).resolves.toStrictEqual({});
   });
 
   it('[PJ-02] [regression] a valid file gives its object', async () => {
     const ports = withFiles({ 'package.json': '{"name":"x","private":true}' });
 
-    await expect(valueOfOp(readManifest(ROOT, ports))).resolves.toStrictEqual({
+    await expect(valueOfOp(readPackageJson(ROOT, ports))).resolves.toStrictEqual({
       name: 'x',
       private: true,
     });
@@ -142,7 +141,6 @@ describe('loadProject', () => {
       bundlerEntries: ['src/index.ts'],
       importStyle: 'packages',
       extension: '.ts',
-      airlocks: ROOT_AIRLOCKS,
     });
   });
 });

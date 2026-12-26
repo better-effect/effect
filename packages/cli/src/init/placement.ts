@@ -1,8 +1,27 @@
 import { notImplemented } from '@better-effect/kernel';
 import type { Op } from '@better-effect/core';
 import type { Ports } from '../ports.ts';
-import type { AirlockPlacement, WorkspacePackage } from '../types.ts';
-import type { ImportExtension } from '../types.ts';
+import type { ImportExtension, ProjectInfo } from '../types.ts';
+import type { WorkspacePackage } from './workspace-packages.ts';
+
+export type AirlockPlacement =
+  | {
+      readonly kind: 'app-folder';
+      readonly folder: string;
+      readonly moduleFolder: string;
+      readonly policiesFile: string;
+      readonly evidence: string;
+    }
+  | {
+      readonly kind: 'library';
+      readonly folder: string;
+      readonly moduleFolder: string;
+      readonly policiesFile: string;
+      readonly evidence: string;
+      readonly name: string | undefined;
+      readonly isLinked: boolean;
+      readonly packages: readonly WorkspacePackage[];
+    };
 
 export const ROOT_AIRLOCKS: AirlockPlacement = Object.freeze({
   kind: 'app-folder',
@@ -29,6 +48,9 @@ export const readAirlockPlacement: (
   manifest: Readonly<Record<string, unknown>>,
   ports: Ports,
 ) => Op<AirlockPlacement> = notImplemented;
+
+export const airlockPlacementOf: (project: ProjectInfo, ports: Ports) => Op<AirlockPlacement> =
+  notImplemented;
 
 export const airlockSpecifier: (
   placement: AirlockPlacement,

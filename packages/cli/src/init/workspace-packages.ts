@@ -1,7 +1,12 @@
 import { notImplemented } from '@better-effect/kernel';
 import type { Op } from '@better-effect/core';
 import type { Ports } from '../ports.ts';
-import type { WorkspacePackage } from '../types.ts';
+
+export interface WorkspacePackage {
+  readonly folder: string;
+  readonly name: string | undefined;
+  readonly isApp: boolean;
+}
 
 export const workspacePatterns: (
   manifest: Readonly<Record<string, unknown>>,

@@ -3,7 +3,6 @@ import { describe, expect, it } from '@rstest/core';
 import { NamedError } from '@better-effect/core';
 import { preflight } from '../src/preflight.ts';
 import type { ProjectInfo } from '../src/types.ts';
-import { ROOT_AIRLOCKS } from '../src/init/placement.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
 import { valueOfOp } from './support/op-value.ts';
@@ -16,15 +15,14 @@ async function gitDown(): Promise<never> {
   return await Promise.reject(new GitDown({ message: 'git is down' }));
 }
 
-function project(manifest: Readonly<Record<string, unknown>>): ProjectInfo {
+function project(packageJson: Readonly<Record<string, unknown>>): ProjectInfo {
   return {
     cwd: CWD,
     tsconfig: 'tsconfig.json',
-    packageJson: manifest,
+    packageJson,
     bundlerEntries: [],
     importStyle: 'packages',
     extension: '.ts',
-    airlocks: ROOT_AIRLOCKS,
   };
 }
 

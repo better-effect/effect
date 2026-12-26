@@ -15,19 +15,32 @@ import {
   isStringLiteralLike,
 } from 'typescript';
 import type { Node } from 'typescript';
-import { notImplemented } from '@better-effect/kernel';
 import { attempt } from './airlocks/attempt.ts';
 import { readEntries } from './bench/bundle.ts';
 import type { Ports } from './ports.ts';
 import type { ImportStyle, ProjectInfo } from './types.ts';
-import { SKIPPED_DIRECTORIES } from './skipped-directories.ts';
+import { isRecord } from '@better-effect/kernel/guards';
+
+export const SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set([
+  'node_modules',
+  'dist',
+  'build',
+  'out',
+  'coverage',
+  'be-migration',
+]);
 
 const SOURCE_FILE = Object.freeze(/\.(?:ts|tsx|mts|cts)$/);
 const LINT_FILE = Object.freeze(/\.(?:[cm]?[jt]s|[jt]sx)$/);
 const DECLARATION_FILE = Object.freeze(/\.d\.(?:ts|mts|cts)$/);
 
-export const readManifest: (cwd: string, ports: Ports) => Op<Readonly<Record<string, unknown>>> =
-  notImplemented;
+export const readPackageJson = (cwd: string, ports: Ports): Op<Readonly<Record<string, unknown>>> =>
+  op('readPackageJson')(async (): Promise<Readonly<Record<string, unknown>>> => {
+    const parsed = await attempt(async (): Promise<unknown> =>
+      JSON.parse(await ports.fs.readText(join(cwd, 'package.json'))),
+    );
+    return parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value : {};
+  });
 
 export const bundlerEntriesOf = (cwd: string, ports: Ports): Op<readonly string[]> =>
   op('bundlerEntriesOf')(async (ctx): Promise<readonly string[]> => {
@@ -37,12 +50,22 @@ export const bundlerEntriesOf = (cwd: string, ports: Ports): Op<readonly string[
     return entries.kind === 'ok' ? Object.values(entries.value) : [];
   });
 
-export const loadProject: (
+export const loadProject = (
   cwd: string,
   importStyle: ImportStyle,
   ports: Ports,
-  bundlerEntries?: readonly string[],
-) => Op<ProjectInfo> = notImplemented;
+  bundlerEntries: readonly string[] = [],
+): Op<ProjectInfo> =>
+  op('loadProject')(async (ctx): Promise<ProjectInfo> => {
+    return {
+      cwd,
+      tsconfig: 'tsconfig.json',
+      packageJson: await ctx.use(readPackageJson(cwd, ports)),
+      bundlerEntries,
+      importStyle,
+      extension: '.ts',
+    };
+  });
 
 function isSourceFile(name: string): boolean {
   return SOURCE_FILE.test(name) && !DECLARATION_FILE.test(name);

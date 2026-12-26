@@ -1,7 +1,6 @@
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { causeOf, NamedError, op, panic, run } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
 import type { Op } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
 import { writeAtomic } from './atomic-write.ts';
@@ -9,7 +8,7 @@ import type { ExecResult, Ports } from './ports.ts';
 import { undeclaredUsesByFile } from './repair-analysis.ts';
 import type { FileUses } from './repair-analysis.ts';
 import { fixUnknownFailure } from './repair-fixes.ts';
-import type { FixContext, UnknownFixContext } from './repair-fixes.ts';
+import type { FixContext } from './repair-fixes.ts';
 import { widenSpecsForUses } from './repair-use-fixes.ts';
 import type { ProjectInfo, TsDiagnostic } from './types.ts';
 
@@ -131,7 +130,9 @@ function rewriter(project: ProjectInfo, ports: Ports, changed: Set<string>): Rew
     });
 }
 
-const fixContextOf: (project: ProjectInfo, file: string) => UnknownFixContext = notImplemented;
+function fixContextOf(project: ProjectInfo, file: string): FixContext {
+  return { file, importStyle: project.importStyle, extension: project.extension };
+}
 
 function widening(found: FileUses, context: FixContext): (source: string) => string | undefined {
   return (source) => {
