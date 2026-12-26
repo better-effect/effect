@@ -29,6 +29,13 @@ import {
 import { removeWorkspaces, workspaceWith } from './support/ze-factory-workspace.ts';
 
 const MOVED_FILES: readonly string[] = Object.freeze([
+  'tools/scripts/check-test-ids.ts',
+  'tools/scripts/test-id-focus.ts',
+  'tools/scripts/test-id-harness.ts',
+  'tools/scripts/test-id-map.ts',
+  'tools/scripts/test-id-syntax.ts',
+  'tools/scripts/test/check-test-ids.spec.ts',
+  'tools/scripts/test/test-id-map.spec.ts',
   'tools/scripts/setup-otel.sh',
   'tools/scripts/test/check-boundaries-zf.spec.ts',
   'tools/scripts/test/otel-report-compare.spec.ts',

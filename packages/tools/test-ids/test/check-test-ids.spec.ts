@@ -3,10 +3,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { checkTestIds, formatFinding, readCatalogueRows } from '../check-test-ids.ts';
-import type { CatalogueRowFacts } from '../check-test-ids.ts';
-import { caseIdOf, duplicateTestIds, formatDuplicate, testCasesOf } from '../test-id-map.ts';
-import type { TestCase, TestIdMention } from '../test-id-map.ts';
+import { checkTestIds, formatFinding, readCatalogueRows } from '../src/check-test-ids.ts';
+import type { CatalogueRowFacts } from '../src/check-test-ids.ts';
+import { caseIdOf, duplicateTestIds, formatDuplicate, testCasesOf } from '../src/test-id-map.ts';
+import type { TestCase, TestIdMention } from '../src/test-id-map.ts';
 import {
   commitAll,
   fixtureGit,
@@ -14,15 +14,26 @@ import {
   writeTree,
 } from '@better-effect/tools-test-support/isolated-git';
 
-const SCRIPT = path.resolve(import.meta.dirname, '../check-test-ids.ts');
-const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-const RULES_FOLDER = path.join(REPO_ROOT, 'packages/lint/test/rules');
+const SCRIPT = path.resolve(import.meta.dirname, '../src/main.ts');
+const SOURCE_CONDITION = '--conditions=@better-effect/source';
+const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
+const SPECS_FOLDER = 'packages/lint/test/rules';
+const RULES_FOLDER = path.join(REPO_ROOT, SPECS_FOLDER);
 const SCAN_TIMEOUT_MS = 120_000;
 const EXIT_FAILED = 1;
 const EXIT_BAD_INPUT = 2;
 const SUMMARY_LINE =
   /^check-test-ids: (\d+) rule ids named in (\d+) spec files; all (\d+) required rules covered\n$/u;
 const CATALOGUE_FILE = 'packages/lint/src/catalogue.ts';
+const ROWS_FILE = 'packages/lint/src/catalogue/rows.ts';
+const LOCATIONS: readonly string[] = [
+  '--catalogue',
+  CATALOGUE_FILE,
+  '--rows',
+  ROWS_FILE,
+  '--harness',
+  'packages/lint/test/harness.ts',
+];
 const NO_ARRAY = `${CATALOGUE_FILE} does not export an array CATALOGUE`;
 const NEXT_STEP_UNKNOWN =
   'is not a lint catalogue id. Change it to the id of a row in packages/lint/src/catalogue/rows.ts, or drop the brackets; [regression] is the only other bracket tag (Q86)';
@@ -45,8 +56,15 @@ function tempDir(files: Readonly<Record<string, string>> = {}): string {
 }
 
 function run(args: readonly string[], cwd: string = REPO_ROOT) {
-  const result = spawnSync(process.execPath, [SCRIPT, ...args], { cwd, encoding: 'utf8' });
+  const result = spawnSync(process.execPath, [SOURCE_CONDITION, SCRIPT, ...args], {
+    cwd,
+    encoding: 'utf8',
+  });
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
+}
+
+function runSpecs(args: readonly string[], cwd: string = REPO_ROOT) {
+  return run([...LOCATIONS, ...args], cwd);
 }
 
 const row = (
@@ -92,7 +110,10 @@ describe('check-test-ids', () => {
       { code: 'be/rule-without-test', id: 'a', location: undefined },
     ]);
     expect(
-      formatFinding(check.findings[0] ?? { code: 'be/rule-without-test', id: '', location: '' }),
+      formatFinding(
+        check.findings[0] ?? { code: 'be/rule-without-test', id: '', location: '' },
+        ROWS_FILE,
+      ),
     ).toBe(
       "be/rule-without-test a: no test that runs names it (DL-69). Add [a] to the title of a test that runs, or call runRuleCases('a', …) with an active host and non-empty cases",
     );
@@ -109,7 +130,10 @@ describe('check-test-ids', () => {
       { code: 'be/unknown-rule-in-test', id: 'nope', location: 'x.spec.ts:9' },
     ]);
     expect(
-      formatFinding(check.findings[0] ?? { code: 'be/rule-without-test', id: '', location: '' }),
+      formatFinding(
+        check.findings[0] ?? { code: 'be/rule-without-test', id: '', location: '' },
+        ROWS_FILE,
+      ),
     ).toBe(`x.spec.ts:4 be/unknown-rule-in-test [nope] ${NEXT_STEP_UNKNOWN}`);
   });
 
@@ -165,22 +189,22 @@ describe('check-test-ids', () => {
   ] as const)(
     '[TI-07] a loaded catalogue that is %s is rejected with one line',
     (_what, value, line) => {
-      expect(readCatalogueRows(value)).toEqual({ rows: [], errors: [line] });
+      expect(readCatalogueRows(value, CATALOGUE_FILE)).toEqual({ rows: [], errors: [line] });
     },
   );
 
   it('[TI-07] a valid two-row catalogue is read as it is', () => {
     const rows = [row('a'), row('b', 'migrate', 'backlog')];
 
-    expect(readCatalogueRows(rows)).toEqual({ rows, errors: [] });
+    expect(readCatalogueRows(rows, CATALOGUE_FILE)).toEqual({ rows, errors: [] });
   });
 
   it(
     '[TI-08] the repository passes with one summary line, whichever way the spec folder is spelled',
     () => {
-      const plain = run([]);
-      const absolute = run(['--specs', RULES_FOLDER]);
-      const relative = run(['--specs', './packages/lint/test/rules/']);
+      const plain = runSpecs(['--specs', SPECS_FOLDER]);
+      const absolute = runSpecs(['--specs', RULES_FOLDER]);
+      const relative = runSpecs(['--specs', './packages/lint/test/rules/']);
       const [, named, files, covered] = SUMMARY_LINE.exec(plain.stdout) ?? [];
 
       expect(plain.stderr).toBe('');
@@ -202,7 +226,7 @@ describe('check-test-ids', () => {
         'a.spec.ts': "import { it } from '@rstest/core';\nit('[no-such-rule] x', () => {});",
       });
 
-      const outcome = run(['--specs', specs]);
+      const outcome = runSpecs(['--specs', specs]);
       const lines = outcome.stderr.split('\n').filter((line) => line !== '');
       const unknown = lines.flatMap((line, index) =>
         line.includes('be/unknown-rule-in-test') ? [index] : [],
@@ -281,11 +305,66 @@ describe('check-test-ids', () => {
       const tmp = tempDir(files);
       const elsewhere = tempDir();
 
-      const outcome = run(args(tmp), elsewhere);
+      const outcome = runSpecs(args(tmp), elsewhere);
 
       expect(outcome.stdout).toBe('');
       expect(outcome.stderr).toBe(`${line(tmp)}\n`);
       expect(outcome.status).toBe(EXIT_BAD_INPUT);
+    });
+  });
+
+  it('[TI-4084-1] a run without the spec folder, or with no argument at all, exits 2 and names the missing argument', () => {
+    expect(runSpecs([])).toStrictEqual({
+      status: EXIT_BAD_INPUT,
+      stdout: '',
+      stderr: 'check-test-ids: missing argument: --specs\n',
+    });
+    expect(run([])).toStrictEqual({
+      status: EXIT_BAD_INPUT,
+      stdout: '',
+      stderr: 'check-test-ids: --catalogue needs a file\n',
+    });
+  });
+
+  it.each([
+    ['--catalogue', 0],
+    ['--rows', 2],
+    ['--harness', 4],
+  ] as const)('[TI-4084-2] a run without a value for %s exits 2 and names it', (flag, at) => {
+    const specs = ['--specs', SPECS_FOLDER];
+    const others = LOCATIONS.toSpliced(at, 2);
+    const absent = [...others, ...specs];
+    const beforeAnotherFlag = [...others, flag, ...specs];
+    const atTheEnd = [...others, ...specs, flag];
+    const empty = [...others, flag, '', ...specs];
+    for (const args of [absent, beforeAnotherFlag, atTheEnd, empty]) {
+      expect(run(args)).toStrictEqual({
+        status: EXIT_BAD_INPUT,
+        stdout: '',
+        stderr: `check-test-ids: ${flag} needs a file\n`,
+      });
+    }
+  });
+
+  it('[TI-4084-3] a catalogue path with no file exits 1 and prints the error', () => {
+    const missing = 'packages/lint/src/no-such-catalogue.ts';
+    const outcome = run([...LOCATIONS.toSpliced(1, 1, missing), '--specs', SPECS_FOLDER]);
+
+    expect(outcome.stderr).toContain(missing);
+    expect(outcome.stdout).toBe('');
+    expect(outcome.status).toBe(EXIT_FAILED);
+  });
+
+  it.each([
+    ['--catalogue given twice', ['--specs', 'x', '--catalogue', 'y'], '--catalogue'],
+    ['--rows given twice', ['--specs', 'x', '--rows', 'y'], '--rows'],
+    ['--harness given twice', ['--specs', 'x', '--harness', 'y'], '--harness'],
+    ['--changed after a location', ['--changed'], '--changed'],
+  ] as const)('[TI-4084-4] %s exits 2 and names the argument', (_what, args, named) => {
+    expect(runSpecs(args)).toStrictEqual({
+      status: EXIT_BAD_INPUT,
+      stdout: '',
+      stderr: `check-test-ids: unknown argument: ${named}\n`,
     });
   });
 
