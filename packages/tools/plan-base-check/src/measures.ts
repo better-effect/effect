@@ -37,7 +37,7 @@ const OPEN_ID: Readonly<RegExp> = Object.freeze(/\[(?:[A-Z][A-Z0-9-]*-(?:n+|x+|N
 const LEDGER_ID: Readonly<RegExp> = Object.freeze(/^(?:B|DL)-/);
 const DECISION_ROW: Readonly<RegExp> = Object.freeze(/^\| (DL-\d+) \|/);
 
-function unfenced(text: string): readonly string[] {
+export function unfenced(text: string): readonly string[] {
   const kept: string[] = [];
   let isFenced = false;
   for (const line of text.split(/\r?\n/)) {
@@ -99,7 +99,7 @@ function criterionLines(text: string): readonly string[] {
   ];
 }
 
-function wordsInCode(line: string): readonly string[] {
+export function wordsInCode(line: string): readonly string[] {
   return [...line.matchAll(/`([^`]+)`/g)].flatMap((found) => (found[1] ?? '').split(/\s+/));
 }
 

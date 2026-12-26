@@ -64,7 +64,7 @@ async function check(root: string, text: string, more: readonly string[] = []): 
 const LINES = ['one', 'two', 'three', 'four', 'five'];
 const text = (lines: readonly string[]): string => `${lines.join('\n')}\n`;
 
-describe('the plan-base check on a moved main: unit tests generated from this BDD description: Given a plan with a Base and a main that changed its files, When the check runs, Then a file whose named lines only moved passes with their new numbers (PBC-01), a file with other text at a named line, a deleted file and a line that the Base never had fail (PBC-02), a generated file and a file that the plan only cites pass with a note (PBC-03), the measures come after the verdict, change no exit code and need no Base (PBC-04), and a wrong mode is a usage error and a main that cannot be read gives one line (PBC-05)', () => {
+describe('the plan-base check on a moved main: unit tests generated from this BDD description: Given a plan with a Base and a main that changed its files, When the check runs, Then a file whose named lines only moved passes with their new numbers (PBC-01), a file with other text at a named line, a deleted file and a line that the Base never had fail (PBC-02), a generated file and a file that the plan only cites pass with a note (PBC-03), the measures come after the verdict, change no exit code and need no Base (PBC-04), a wrong mode is a usage error and a main that cannot be read gives one line (PBC-05), and the points read the allow list, the lockfile and the package names of main and change no exit code (PBC-06)', () => {
   it('[PBC-01] a moved line passes with its new number, and an unmoved line with a note (valid)', async () => {
     const root = folder();
     const base = commit(root, { 'src/a.ts': text(LINES), 'src/b.ts': text(LINES) });
@@ -143,17 +143,18 @@ describe('the plan-base check on a moved main: unit tests generated from this BD
     const measured = await check(root, plan, site);
     expect(measured.code).toBe(EXIT_PASS);
     expect(measured.lines.slice(1)).toStrictEqual([
-      `${MEASURE_PREFIX} 5 points to look at. A point refuses nothing: check it, then correct the plan or leave it.`,
+      `${MEASURE_PREFIX} 6 points to look at. A point refuses nothing: check it, then correct the plan or leave it.`,
       '- criterion 1 has no When',
       '- the path src/lost.ts is not on main',
       '- the project tools has no target gone',
       '- the test id [USED-01] is in use in test/a.spec.ts',
       '- DL-1 is replaced by DL-2, which the plan does not name',
+      '- no line for Readers, Hostile input, Unconverted files: write the section, or its name and `none` with the reason',
       'plan-readers: src/a.ts has 1 reader that the plan does not list.',
       '  src/b.ts (imports ./a.ts)',
     ]);
     const bare = await check(root, plan, ['--measures', 'note']);
-    expect(bare.lines[1]).toContain('3 points');
+    expect(bare.lines[1]).toContain('4 points');
     const request = await check(root, 'Change `src/lost.ts`.', ['--measures', 'note']);
     expect(request.code).toBe(EXIT_FAILURE);
     expect(request.lines).toContain('- the path src/lost.ts is not on main');
@@ -171,5 +172,41 @@ describe('the plan-base check on a moved main: unit tests generated from this BD
     expect(none.lines.slice(1)).toStrictEqual([
       `${MEASURE_PREFIX} not run: origin/main cannot be read.`,
     ]);
+  });
+
+  it('[PBC-06] the points read the allow list, the lockfile and the package names of main, and an unreadable allow list allows nothing (valid, invalid, exceptional)', async () => {
+    const root = folder();
+    const base = commit(root, {
+      '.github/workflows/ci.yml': 'on: push\n',
+      'allow.json': '{"commitAllow":[{"issue":7,"path":".github/workflows/ci.yml"},null]}\n',
+      'pnpm-lock.yaml': "packages:\n\n  'left@1.2.3':\n",
+      'packages/own/package.json': '{\n  "name": "@own/a"\n}\n',
+    });
+    const plan = [
+      '# #7 a title',
+      `Base: ${base}`,
+      '## How',
+      '### .github/workflows/ci.yml',
+      'It adds `left@1.2.3`, `right@1.2.3` and `@own/a@0.1.0`.',
+      '## Readers',
+      '- Hostile input: none',
+      '- Unconverted files: none',
+    ].join('\n');
+    const site = ['--measures', 'note', '--allow', 'allow.json'];
+    const packageLine =
+      '- pnpm-lock.yaml on main has no right@1.2.3: the runner refuses a new external dependency';
+    const allowed = await check(root, plan, site);
+    expect(allowed.code).toBe(EXIT_PASS);
+    expect(allowed.lines.filter((line) => line.startsWith('- '))).toStrictEqual([packageLine]);
+    for (const [body, file] of [
+      [plan.replace('# #7', '# #8'), 'allow.json'],
+      [plan, 'gone.json'],
+    ] as const) {
+      const refused = await check(root, body, ['--measures', 'note', '--allow', file]);
+      expect(refused.code).toBe(EXIT_PASS);
+      expect(
+        refused.lines.filter((line) => line.includes('commitAllow has no entry')),
+      ).toHaveLength(1);
+    }
   });
 });
