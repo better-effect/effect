@@ -47,10 +47,7 @@ interface ProbeHistogram {
 }
 type ProbeSame<X, Y> =
   (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2 ? true : false;
-type ProbeKept<O> = ProbeSame<
-  [ValueOf<O>, ErrorOf<O>, Deps<O>],
-  [{ id: string }, 'missing', { readonly db: string }]
->;
+type ProbeExpected = [{ id: string }, 'missing', { readonly db: string }];
 
 const probeFind = probeOp<{ errors: 'missing'; deps: { readonly db: string } }>('probeFind')(
   async ({ deps, fail }) => (deps.db === '' ? fail('missing') : { id: deps.db }),
@@ -60,9 +57,18 @@ export function probeTypes(calls: ProbeCounter, duration: ProbeHistogram): true[
   const viaCounted = counted(calls, probeFind);
   const viaTimed = timed(duration, probeFind);
   const viaMeasured = measured({ calls, duration }, probeFind);
-  const keptByCounted: ProbeKept<typeof viaCounted> = true;
-  const keptByTimed: ProbeKept<typeof viaTimed> = true;
-  const keptByMeasured: ProbeKept<typeof viaMeasured> = true;
+  const keptByCounted: ProbeSame<
+    [ValueOf<typeof viaCounted>, ErrorOf<typeof viaCounted>, Deps<typeof viaCounted>],
+    ProbeExpected
+  > = true;
+  const keptByTimed: ProbeSame<
+    [ValueOf<typeof viaTimed>, ErrorOf<typeof viaTimed>, Deps<typeof viaTimed>],
+    ProbeExpected
+  > = true;
+  const keptByMeasured: ProbeSame<
+    [ValueOf<typeof viaMeasured>, ErrorOf<typeof viaMeasured>, Deps<typeof viaMeasured>],
+    ProbeExpected
+  > = true;
   return [keptByCounted, keptByTimed, keptByMeasured];
 }
 `;
@@ -118,7 +124,7 @@ function runSample(source: string): NodeChild {
 
 function observe(probe: string): JsonObject {
   const child = runSample([sampleOfPage(), PROBE_SETUP, probe].join('\n'));
-  expect(child.status).toBe(0);
+  expect(child.status, child.stderr).toBe(0);
   return parseJsonObject(child.stdout.trim().split('\n').at(-1) ?? '');
 }
 
