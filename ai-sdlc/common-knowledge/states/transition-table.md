@@ -221,9 +221,10 @@ In these moves the route moves the label, but no stage marker records the move. 
 
 ## Rows: plan review
 
-- `verify-confirm`: plan review to closed, as completed.
-  - From: plan review.
+- `verify-confirm`: plan review or plan to closed, as completed.
+  - From: plan review, plan.
   - Entry: `in-plan-review` "verified".
+  - Entry from plan: `in-plan` "the close did not land". No second verdict: the close names the approving one.
   - Inputs: the <fact>tracker.markers:verified</fact> marker.
   - Guards: the rerun of the stated check at the stated commit agrees. For a delivered issue, each criterion holds at that commit.
   - Event: a plan verdict that approves.
@@ -234,10 +235,11 @@ In these moves the route moves the label, but no stage marker records the move. 
   - Evidence: the newest stage marker is a plan verdict that approves, and it follows the newest <fact>tracker.markers:plan-ready</fact> marker.
   - Event: none. No second verdict.
   - To: green when the plan lists no RED files. Red otherwise.
-- `not-needed-approve`: plan review to closed, as not planned.
-  - From: plan review.
+- `not-needed-approve`: plan review or plan to closed, as not planned.
+  - From: plan review, plan.
   - Entry: `in-plan-review-by-conclusion` "the plan concludes not needed".
-  - Guards: the plan states the reason and the decision that it rests on, and the reviewer agrees.
+  - Entry from plan: `in-plan` "the close did not land". No second verdict: the close names the approving one.
+  - Guards: the plan states the reason and its proof (a decision, a merged PR, or the file and the text on main), and the reviewer agrees.
   - Event: a plan verdict that approves.
   - To: closed, as not planned.
   - After: the close links the verdict. No PR opens.

@@ -1,6 +1,6 @@
 # A gate fails only in files that match origin/main
 
-When a gate fails only in files that match `origin/main`, do these steps before "ask a question". A red or green worker makes no merge: the runner merges main into the branch before a run, when the merge has no conflict.
+When a gate fails only in files that match `origin/main`, do these steps before "ask a question". A fault in the code of the gate itself is such a failure too. A red or green worker makes no merge: the runner merges main into the branch before a run, when the merge has no conflict.
 
 1. Ask for the failing spec or target on the newest main: a `run-tests` or a `run-target` request with the `base` `origin/main`.
 2. It passes there: main repaired it after your base. Send your `change`, so that no work is lost. Then the outcome is `paused`. The runner keeps the claim, and the next run starts with main merged. Ask no question.

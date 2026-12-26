@@ -106,4 +106,4 @@ The naming pass looks for public names that compete: two names for one meaning, 
 ## Then
 
 - Done when: Every closed naming decision with an answer has a `NAMING-HANDLED` comment. The checkpoint is at `origin/main`, or you reported why it is not. The lock file is gone.
-- A person desk posts the answer and closes the decision (a removed step, a removed step). A follow-up issue enters the normal pipeline. Report the checkpoint and the links of the decision issues.
+- A person desk posts the answer and closes the decision. A follow-up issue enters the normal pipeline. Report the checkpoint and the links of the decision issues.

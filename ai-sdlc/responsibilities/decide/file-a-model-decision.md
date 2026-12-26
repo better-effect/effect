@@ -9,8 +9,9 @@
 
 <do>
 
-- Check the question against the list of what models never decide.
-- When the question is on that list: stop here. A person decides it.
+- When the question is on the list of what models never decide: stop here. A person decides it.
+- When an open decision issue asks it: file none, add only the dependency.
+- Write the line `Searched: <paths>`: where you searched for a rule.
 - Set the class of the decision. The class does not stop the decision.
 - Add the effect `file-issue` for one decision issue, with an `id`, the title, the body file and the labels. Give the question, the options with their ids and evidence in neutral words, the class and the rollback path, your vendor and the items that wait for it.
 - Write 2 to 5 option lines, each as `ai-sdlc/common-knowledge/decisions/decision-policy.md` says: ``- `<id>`: <the option>``. A body with prose only gets no valid pick. For a question that yes or no answers, write the two options `yes` and `no` with what each one changes.
