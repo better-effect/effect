@@ -209,8 +209,8 @@ function whereText(text: string): string {
   return `<small>Where it is</small><b>${text}</b>`;
 }
 
-function standingOf(ws: Workspace): string {
-  return cut(page(ws), '<small>Where it is</small>', '</div>');
+function standingOf(ws: Workspace, hash = '#/journey/7'): string {
+  return cut(page(ws, hash), '<small>Where it is</small>', '</div>');
 }
 
 function standingText(where: string, rest: string): string {
@@ -329,6 +329,9 @@ describe('likely next step of the item page', () => {
   });
 });
 
+const PULL_OF_EPIC: Workspace = Object.freeze(
+  world(pullOf(), { linked: issueOf({ labels: ['epic'], total: 3, completed: 1 }) }),
+);
 const EVERY_FACT = Object.freeze(['stage:red', 'stage:green', 'wait:owner']);
 const TROUBLED_PULL: Partial<RecordItem> = Object.freeze({
   draft: true,
@@ -411,6 +414,16 @@ describe('facts that hold an item up', () => {
       holdsText('No blocker reported in the available data.'),
       holdsText('Finished or closed.'),
     ]);
+    const skippedEpic = catalogOf([openIssue(7, ['epic'], 'cooldown')]);
+    expect([
+      holdsOf(PULL_OF_EPIC, '#/journey/9'),
+      holdsOf({ ...PULL_OF_EPIC, catalog: skippedEpic }, '#/journey/9'),
+      holdsOf(skipped('green', '')),
+    ]).toStrictEqual([
+      holdsText('No blocker reported in the available data.'),
+      holdsText('No blocker reported in the available data.'),
+      holdsText('No blocker reported in the available data.'),
+    ]);
   });
 });
 
@@ -427,18 +440,18 @@ describe('place of an item', () => {
       [whereOf(world(issueOf())), 'No stage assigned'],
       [whereOf(world(staged('red-review'))), 'Test review'],
       [whereOf(world(staged('code-review', { total: 3 }))), 'Code review'],
-      [
-        whereOf(
-          world(pullOf(), { linked: issueOf({ labels: ['epic'], total: 3, completed: 1 }) }),
-          '#/journey/9',
-        ),
-        'Open PR',
-      ],
+      [whereOf(PULL_OF_EPIC, '#/journey/9'), 'Open PR'],
     ];
     expect(rows.map(([where]) => where)).toStrictEqual(rows.map(([, text]) => whereText(text)));
     expect(standingOf(world(staged('code-review', { events: [claimed(0)] })))).toBe(
       standingText('Code review', 'luna · Working'),
     );
+    const unnamed = world(staged('code-review', { events: [claimed(0, { step: '' })] }));
+    const onPull = world(pullOf({ events: [claimed(0)] }), { linked: staged('code-review') });
+    expect([standingOf(unnamed), standingOf(onPull, '#/journey/9')]).toStrictEqual([
+      standingText('Code review', 'luna · '),
+      standingText('Code review', '<p>PR #9 · OPEN</p>'),
+    ]);
   });
 });
 
@@ -888,6 +901,7 @@ describe('possible outcomes of an item with no stage graph', () => {
         LOST_PATHS,
         260,
       ],
+      [PULL_OF_EPIC, '#/journey/9', 'Open PR', UNSTAGED_PULL_TEXT, LOST_PATHS, 260],
     ];
     expect(rows.map(([ws, hash]) => mapsOf(ws, hash)[1])).toStrictEqual(
       rows.map(([, , title, hint, paths, height]) => outcomes(title, hint, paths, height)),
@@ -1015,9 +1029,9 @@ function mapMark(tones: string): string {
   return `[map]<div class="map-legend" aria-label="Diagram key">${tones}</div>`;
 }
 
-function head(number: number, url: string, tags: readonly string[]): string {
+function head(number: number, url: string, tags: readonly string[], title = TITLE): string {
   const spans = tags.map((tag) => `<span>${tag}</span>`).join('');
-  return `<section class="box record"><div class="bar"><h2>#${String(number)} · ${TITLE}</h2><a href="${url}" ${OUTSIDE}>GitHub ↗</a></div><div class="tags">${spans}</div>`;
+  return `<section class="box record"><div class="bar"><h2>#${String(number)} · ${title}</h2><a href="${url}" ${OUTSIDE}>GitHub ↗</a></div><div class="tags">${spans}</div>`;
 }
 
 function actual(number: number, tones: string): string {
@@ -1128,10 +1142,13 @@ describe('whole item pages', () => {
         emptyRecord(9),
       ].join(''),
     );
-    const reviewed = world(pullOf(), { linked: active, catalog });
+    const feature = 'feat(core): a sample';
+    const request = pullOf({ title: feature, labels: ['scope:tools'] });
+    const reviewed = world(request, { linked: active, catalog });
+    const tags = ['PR', 'OPEN', 'Delivery', 'Refactors', 'stage:code-review', 'scope:tools'];
     expect(masked(page(reviewed, '#/journey/9'))).toBe(
       [
-        head(9, PULL_URL, ['PR', 'OPEN', 'Delivery', 'Refactors', 'stage:code-review']),
+        head(9, PULL_URL, tags, feature),
         `<p>Linked Issue · <a href="?#/journey/7">#7 · ${TITLE}</a></p>`,
         actual(9, `${COMPLETED}${IN_PROGRESS}`),
         status(
