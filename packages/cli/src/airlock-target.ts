@@ -1,5 +1,4 @@
 import { dirname, isAbsolute, posix, relative, resolve } from 'node:path';
-import { commonFolder } from '@better-effect/lint/common-folder';
 import {
   ModuleResolutionKind,
   findConfigFile,
@@ -62,13 +61,19 @@ function configOf(path: string, known: Map<string, ProjectConfig>): ProjectConfi
   return found;
 }
 
+function sharedFolder(files: readonly string[], start: string = files[0] ?? '/'): string {
+  const folder = posix.dirname(start);
+  const isShared = folder === start || files.every((file) => isUnder(file, folder));
+  return isShared ? folder : sharedFolder(files, folder);
+}
+
 function compilerAccepts(config: FoundConfig, folder: string, isDetected: boolean): boolean {
   const { options, files } = config;
   const isFixed = options.composite === true || files.length === 0;
   if (isFixed && !isDetected) return false;
   if (options.rootDir !== undefined) return isUnder(folder, slashed(options.rootDir));
   if (isFixed || options.noEmit === true) return true;
-  return isUnder(folder, commonFolder(files.map((file) => posix.dirname(file))));
+  return isUnder(folder, sharedFolder(files));
 }
 
 function insideProject(cwd: string, border: string): string | undefined {
