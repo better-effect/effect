@@ -98,6 +98,9 @@ describe('the start check of the gate commands: unit tests generated from this B
       'lint-types',
       'api-report',
       'red-repository',
+      'red-coverage',
+      'green-repository',
+      'repo-checks',
     ]);
     expect(found[0]?.why).toBe(
       `the main clone has no ${MAIN}/node_modules/@rstest/core/bin/rstest.js`,

@@ -51,4 +51,15 @@ describe('generators of the config: unit tests generated from this BDD descripti
     ]);
     expect(generatorRunsForTasks([REPORT, LINT], tasks)).toStrictEqual([]);
   });
+
+  it('[GEN-06] a command with two outputs gives one run, and each output gets the groups of the match (valid)', () => {
+    const guide = {
+      when: '^docs/([a-z]+)/',
+      writes: ['out/$1.md', 'out/$1/'],
+      command: ['pnpm', 'gen', '$1'],
+    };
+    expect(generatorRunsOf([guide], ['docs/a/one.md', 'docs/a/two.md'])).toStrictEqual([
+      { writes: ['out/a.md', 'out/a/'], command: ['pnpm', 'gen', 'a'] },
+    ]);
+  });
 });
