@@ -1,3 +1,4 @@
+---
 '@better-effect/wire': patch
 '@better-effect/kit': patch
 ---
