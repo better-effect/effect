@@ -28,6 +28,7 @@
     "../../kernel/test/support/node-child.ts",
     "../../kernel/test/support/scratch-compile.ts",
     "../../../tools/scripts/changed-lint-public.ts",
+    "../../../tools/scripts/frozen-diff.ts",
     "../../../tools/scripts/test/support/pr-frozen.ts",
     "../../../tools/scripts/lint-api.ts",
     "../../../tools/scripts/lint-api-casing-names.ts",
