@@ -18,7 +18,7 @@ export const PUSHED_REF_FIELDS = 4;
 export const NOTHING_TO_CHECK = 'nothing to check (deletion or tag push)';
 export type PushSettings = Pick<
   HookSettings,
-  'base' | 'buildProject' | 'pushTargets' | 'redScopeScript'
+  'base' | 'buildProject' | 'pushTargets' | 'redScopeConfig' | 'redScopeScript'
 >;
 
 export const CHANGED_LINT_ARGS: readonly string[] = Object.freeze([

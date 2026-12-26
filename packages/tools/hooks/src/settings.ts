@@ -8,6 +8,7 @@ export interface HookSettings {
   readonly pushTargets: string;
   readonly buildProject: string;
   readonly redScopeScript: string;
+  readonly redScopeConfig?: string;
   readonly oxlintConfig: string;
 }
 

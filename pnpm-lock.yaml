@@ -803,6 +803,28 @@ importers:
         specifier: workspace:*
         version: link:../test-support
 
+  packages/tools/red-scope:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+      '@better-effect/tools-queue-verdict':
+        specifier: workspace:*
+        version: link:../queue-verdict
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
+
   packages/tools/release-version:
     dependencies:
       '@better-effect/kernel':
