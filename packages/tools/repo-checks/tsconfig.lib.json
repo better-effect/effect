@@ -48,6 +48,7 @@
       "path": "../check-boundaries/tsconfig.lib.json"
     },
     { "path": "../changed-files/tsconfig.lib.json" },
+    { "path": "../pr-size/tsconfig.lib.json" },
     {
       "path": "../doc-samples/tsconfig.lib.json"
     },

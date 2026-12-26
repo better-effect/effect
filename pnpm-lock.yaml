@@ -286,6 +286,9 @@ importers:
       '@better-effect/tools-lint-config':
         specifier: workspace:*
         version: link:packages/tools/lint-config
+      '@better-effect/tools-pr-size':
+        specifier: workspace:*
+        version: link:packages/tools/pr-size
       '@better-effect/tools-queue-verdict':
         specifier: workspace:*
         version: link:packages/tools/queue-verdict
@@ -787,6 +790,22 @@ importers:
         specifier: workspace:*
         version: link:../test-support
 
+  packages/tools/pr-size:
+    dependencies:
+      '@better-effect/tools-changed-files':
+        specifier: workspace:*
+        version: link:../changed-files
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+      oxfmt:
+        specifier: 'catalog:'
+        version: 0.77.0(@astrojs/compiler-rs@0.5.3)
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
+
   packages/tools/preflight:
     dependencies:
       '@better-effect/kernel':
@@ -848,6 +867,9 @@ importers:
       '@better-effect/tools-lint-config':
         specifier: workspace:*
         version: link:../lint-config
+      '@better-effect/tools-pr-size':
+        specifier: workspace:*
+        version: link:../pr-size
       '@better-effect/tools-preflight':
         specifier: workspace:*
         version: link:../preflight
