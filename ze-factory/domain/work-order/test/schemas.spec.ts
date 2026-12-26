@@ -217,6 +217,7 @@ describe('schemas: unit tests generated from this BDD description: Given a state
         agentMs: 1_210_000,
         gatesMs: 244_000,
         heavyWaitMs: 95_000,
+        waits: [{ from: 1_797_588_000_000, to: 1_797_588_095_000 }],
         refusedGate: 'clean-room',
         steps: [
           { step: 'claim-an-item', at: '2026-12-21T18:15:02.000Z' },

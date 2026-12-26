@@ -395,6 +395,8 @@ export {
   withWait,
 } from './run-timing.ts';
 export type { RunTiming, StepMark, StepSpan } from './run-timing.ts';
+export { spansLength, withSpan } from './wait-spans.ts';
+export type { WaitSpan } from './wait-spans.ts';
 export type { BodyEdit, BodyHistory, ReviewThread, ThreadComment } from './review-thread.ts';
 export { PR_CAP_CAUSE, TRACE_CLASSES, traceClassOf } from './trace-class.ts';
 export type { CauseSource, TraceClass } from './trace-class.ts';
