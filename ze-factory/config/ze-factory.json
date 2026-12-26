@@ -142,6 +142,8 @@
       "eventEverySeconds": 60
     },
     "backgroundAgeSeconds": 600,
+    "sharedLook": true,
+    "upkeepLane": "prepare",
     "staggerSeconds": 15,
     "followWindowSeconds": 0
   },
@@ -372,7 +374,8 @@
     "mergeMainInRun": true,
     "testsAfterMain": true
   },
-  "cleanup": { "removeMerged": true },
+  "cleanup": { "removeMerged": true, "passSeconds": 120 },
+  "stateFile": { "offLoop": true },
   "start": {
     "claimFirst": true,
     "claimOnReady": true,

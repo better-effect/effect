@@ -193,6 +193,7 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
       scratchFolder: string,
       commonDir: string,
       retention?: Parameters<typeof retentionOf>[0],
+      offLoop = false,
     ): ReturnType<typeof directorFiles> =>
       directorFiles({
         home,
@@ -201,6 +202,7 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
         pid: process.pid,
         isAlive,
         startOf: startOfPid,
+        offLoop,
         ...(retention === undefined ? {} : retentionOf(retention)),
       });
     const files = filesFor(NO_SCRATCH, path.join(mainClone, '.git'));
@@ -279,6 +281,7 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
         end.plan.config.scratchFolder,
         path.join(end.plan.mainClone, '.git'),
         end.plan.config.retention,
+        end.plan.config.stateFile?.offLoop,
       );
       const log = makeLog({
         append: loopFiles.appendEvent,

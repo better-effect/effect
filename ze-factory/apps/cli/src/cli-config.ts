@@ -67,6 +67,8 @@ import { gateExecutorIn } from './cli-config-gate-executor.ts';
 import { requestExecutorIn } from './cli-config-request-executor.ts';
 import { faultsIn } from './cli-config-faults.ts';
 import { cleanupIn } from './cli-config-cleanup.ts';
+import { queueLookIn } from './cli-config-queue-look.ts';
+import { stateFileIn } from './cli-config-state-file.ts';
 import { finishTailIn } from './cli-config-tail.ts';
 import { gateReuseIn } from './cli-config-gate-reuse.ts';
 import { generatorsIn } from './cli-config-generators.ts';
@@ -150,6 +152,7 @@ function heavyQueueOf(root: unknown, problems: string[]): HeavyQueueConfig {
     ...machineLoadIn(found, problems),
     ...cpuTargetIn(found, problems),
     ...backgroundAgeIn(found, problems),
+    ...queueLookIn(found, problems),
   };
 }
 
@@ -351,6 +354,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...finishPoolIn(root, problems),
     ...faultsIn(root, problems),
     ...cleanupIn(root, problems),
+    ...stateFileIn(root, problems),
     ...detachedJobsIn(root, problems),
     intake: intakeConfigOf(root, problems),
     ...jobsConfigIn(root, problems),
