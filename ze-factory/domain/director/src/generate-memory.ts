@@ -2,8 +2,8 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { MODULES_FILE, digestOf, indexedTree, modulesHashOf } from '@better-effect/zf-gates';
 import type { TreeEntry } from '@better-effect/zf-gates';
-import { attempt } from '@better-effect/zf-model';
-import type { GeneratorRun } from '@better-effect/zf-model';
+import { attempt, outputPathsOf } from '@better-effect/zf-model';
+import type { GeneratorOutput, GeneratorRun } from '@better-effect/zf-model';
 import type { ActInput } from './finish-stage.ts';
 
 export const MAX_GENERATED = 300;
@@ -42,15 +42,17 @@ export function memoryGenerated(): GeneratorMemory {
   };
 }
 
-export function isOutput(writes: string, file: string): boolean {
-  return writes.endsWith('/') ? file.startsWith(writes) : file === writes;
+export function isOutput(writes: GeneratorOutput, file: string): boolean {
+  return outputPathsOf(writes).some((output) =>
+    output.endsWith('/') ? file.startsWith(output) : file === output,
+  );
 }
 
 function inputsOf(tree: SeenTree, later: readonly string[]): string {
   return digestOf(tree.entries, (file) => !later.some((writes) => isOutput(writes, file))) ?? '';
 }
 
-function outputsOf(tree: SeenTree, writes: string): string {
+function outputsOf(tree: SeenTree, writes: GeneratorOutput): string {
   return digestOf(tree.entries, (file) => isOutput(writes, file)) ?? '';
 }
 

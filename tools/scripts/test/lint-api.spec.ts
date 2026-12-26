@@ -23,7 +23,10 @@ import {
   shippedEntries,
   sourceShape,
 } from './support/lint-api-spec-helpers.ts';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
 import { entriesOk, reportOk } from './support/lint-api-entries.ts';
 
 describe('lint-api', () => {

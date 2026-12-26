@@ -8,8 +8,8 @@ export {
   localGatesProblem,
 } from './local-gates.ts';
 export type { LocalGatesConfig, LocalGateStage } from './local-gates.ts';
-export { generatorRunsForTasks, generatorRunsOf } from './generators.ts';
-export type { GeneratorConfig, GeneratorRun } from './generators.ts';
+export { generatorRunsForTasks, generatorRunsOf, outputPathsOf } from './generators.ts';
+export type { GeneratorConfig, GeneratorOutput, GeneratorRun } from './generators.ts';
 export type {
   Blocker,
   Board,
