@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it } from '@rstest/core';
 import { API_RULES, formatFinding } from '../lint-api.ts';
 import type { ApiFinding, PublicApi } from '../lint-api.ts';
 import { noNegativeOption, optionMembers } from '../lint-api/no-negative-option.ts';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
 import { SOURCES } from './support/lint-api-sources.ts';
 import { apiOk, reportOk } from './support/lint-api-entries.ts';
 
