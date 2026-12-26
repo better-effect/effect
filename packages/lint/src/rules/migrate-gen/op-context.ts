@@ -2,6 +2,7 @@ import type { SourceCode, Variable } from '@oxlint/plugins';
 import {
   asNode,
   asRecord,
+  identifierName,
   isHostNode,
   isRecord,
   nodesOf,
@@ -34,10 +35,6 @@ export interface TidyEnv {
   readonly sourceCode: SourceCode;
   readonly bindings: Bindings;
   readonly names: CoreNames;
-}
-
-function identifierName(node: unknown): string | undefined {
-  return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
 }
 
 function plainProperty(property: NodeRecord): { key: string; local: string } | undefined {

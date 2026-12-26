@@ -27,8 +27,24 @@ async function settled<Value>(operation: Op<Value, NodeFailure>): Promise<Value>
   return result.kind === 'ok' ? result.value : panic(causeOf(result));
 }
 
+function checkSignal(signal: AbortSignal | undefined): void {
+  if (signal?.aborted === true) panic(signal.reason);
+}
+
 export const nodeExec: Exec = Object.freeze<Exec>({
-  run: async (command, args, cwd, options) => settled(execOp(command, args, cwd, options)),
+  run: async (command, args, cwd, options) => {
+    const signal = options?.signal;
+    const maxBuffer = options?.maxBuffer;
+    checkSignal(signal);
+    const ended = await run(
+      execOp(command, args, cwd, {
+        ...(maxBuffer === undefined ? {} : { maxBuffer }),
+        ...(signal === undefined ? {} : { signal }),
+      }),
+    );
+    checkSignal(signal);
+    return ended.kind === 'ok' ? ended.value : panic(causeOf(ended));
+  },
 });
 
 export const nodeFs: Fs = Object.freeze<Fs>({
@@ -52,9 +68,22 @@ export const nodeDistFs: DistFs = Object.freeze<DistFs>({
   entryKind: async (path) => settled(entryKindOp(path)),
 });
 
+async function gitOutput(
+  args: readonly string[],
+  cwd: string,
+  options: Parameters<Git['isClean']>[1],
+): Promise<string> {
+  const signal = options?.signal;
+  const { stdout } = await (signal === undefined
+    ? nodeExec.run('git', args, cwd)
+    : nodeExec.run('git', args, cwd, { signal }));
+  return stdout;
+}
+
 export const nodeGit: Git = Object.freeze<Git>({
-  isClean: async (cwd) => (await nodeExec.run('git', ['status', '--porcelain'], cwd)).stdout === '',
-  headSha: async (cwd) => (await nodeExec.run('git', ['rev-parse', 'HEAD'], cwd)).stdout.trim(),
+  isClean: async (cwd, options) =>
+    (await gitOutput(['status', '--porcelain'], cwd, options)) === '',
+  headSha: async (cwd, options) => (await gitOutput(['rev-parse', 'HEAD'], cwd, options)).trim(),
 });
 
 async function askOnTerminal(question: string): Promise<string> {
