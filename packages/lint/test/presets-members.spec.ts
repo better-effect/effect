@@ -5,6 +5,7 @@ import { presets } from '../src/presets.ts';
 import type { PresetRules } from '../src/presets.ts';
 import {
   BACKLOG_IDS,
+  COMPAT_IDS,
   INTERNAL_EXTRA,
   MIGRATE_EXTRA,
   RECOMMENDED_IDS,
@@ -37,15 +38,17 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(new Set(Object.values(presets.strict))).toStrictEqual(new Set(['error']));
   });
 
-  it('[presets] migrate-from-effect holds recommended plus race-semantics, no-effect-import, no-wire-deps and the 17 migrate rules', () => {
+  it('[presets] migrate-from-effect holds recommended plus race-semantics, no-effect-import, no-wire-deps, the 17 migrate rules and the compat rules at warn', () => {
     expect(MIGRATE_EXTRA).toHaveLength(20);
     expect(plainIds(presets['migrate-from-effect'])).toStrictEqual(
-      sorted([...RECOMMENDED_IDS, ...MIGRATE_EXTRA]),
+      sorted([...RECOMMENDED_IDS, ...MIGRATE_EXTRA, ...COMPAT_IDS]),
     );
-    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(80);
-    expect(new Set(Object.values(presets['migrate-from-effect']))).toStrictEqual(
-      new Set(['error']),
-    );
+    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(80 + COMPAT_IDS.length);
+    for (const id of [...RECOMMENDED_IDS, ...MIGRATE_EXTRA, ...COMPAT_IDS]) {
+      expect(presets['migrate-from-effect'][fullId(id)], id).toBe(
+        COMPAT_IDS.includes(id) ? 'warn' : 'error',
+      );
+    }
   });
 
   it('[presets] strict-type-checked holds the seven needs-types rows and recommended-type-checked the four of letter R', () => {

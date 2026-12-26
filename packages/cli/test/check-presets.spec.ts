@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { compatTable } from '@better-effect/lint/internal';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { check, runCheckCommand } from '../src/check.ts';
 import type { CheckOptions } from '../src/check.ts';
@@ -75,6 +76,29 @@ const EFFECT_SOURCE = [
 ].join('\n');
 
 const CLEAN_SOURCE = 'export const clean = 1;\n';
+
+const KEPT_SOURCE = [
+  'export const limits = {',
+  '  /** @deprecated kept for Effect behaviour; remove when no longer needed (compat: sequential-concurrency) */',
+  '  concurrency: 1,',
+  '};',
+  '',
+].join('\n');
+
+const KEPT_WARNING = {
+  rule: '@better-effect/no-legacy-sequential-concurrency',
+  file: 'src/kept.ts',
+  line: 2,
+  message:
+    "`concurrency: 1` keeps Effect's one-at-a-time default here. Fix: remove `concurrency: 1` when these calls may run in parallel",
+};
+
+const MIGRATE_ONLY: CheckOptions = {
+  strict: false,
+  json: false,
+  duplicates: false,
+  presets: ['migrate-from-effect'],
+};
 
 const DURATION_SOURCE = [
   "import { op } from '@better-effect/core';",
@@ -417,11 +441,10 @@ describe('check: presets by Effect in scope', () => {
     const shared = migrateRuns.filter((name) => strictRuns.includes(name));
     expect(shared).toHaveLength(60);
     expect(shared.filter((name) => migrate.get(name) !== strict.get(name))).toStrictEqual([]);
-    expect(migrateRuns.filter((name) => !strictRuns.includes(name))).toStrictEqual([
-      'no-effect-import',
-      'no-wire-deps',
-      'race-semantics',
-    ]);
+    const compatIDs: readonly string[] = compatTable().map((row) => row.ruleId);
+    expect(migrateRuns.filter((name) => !strictRuns.includes(name))).toStrictEqual(
+      ['no-effect-import', 'no-wire-deps', 'race-semantics', ...compatIDs].toSorted(),
+    );
     expect(strictRuns.filter((name) => !migrateRuns.includes(name))).toStrictEqual([
       'airlock-at-edges',
       'explicit-return-type',
@@ -433,12 +456,12 @@ describe('check: presets by Effect in scope', () => {
       'no-untyped-failure',
       'suggest-extract',
     ]);
-    expect(asRuns(both)).toHaveLength(72);
+    expect(asRuns(both)).toHaveLength(72 + compatIDs.length);
     expect(both.get('preserve-caught-error')).toBe('warn');
     expect(
       [...both]
         .filter(([name]) => name !== 'preserve-caught-error')
-        .every(([, level]) => level === 'error'),
+        .every(([name, level]) => level === (compatIDs.includes(name) ? 'warn' : 'error')),
     ).toBe(true);
   });
 
@@ -671,4 +694,67 @@ describe('check: presets by Effect in scope', () => {
     expect(options.presets).toStrictEqual(BOTH);
     expect(misspelt).toStrictEqual(['strcit']);
   });
+
+  it(
+    '[CP-14] a kept compat piece alone is one warning and leaves the check clean',
+    async () => {
+      const result = await inProject({ 'src/kept.ts': KEPT_SOURCE }, MIGRATE_ONLY);
+      expect(result.warnings).toStrictEqual([KEPT_WARNING]);
+      expect(result.findings).toStrictEqual([]);
+      expect(result.clean).toBe(true);
+      expect(result.exitCode).toBe(0);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[CP-15] a kept compat piece next to a race of ops is a warning and the race is the only finding',
+    async () => {
+      const result = await inProject(
+        { 'src/kept.ts': KEPT_SOURCE, 'src/race.ts': RACE_SOURCE },
+        MIGRATE_ONLY,
+      );
+      expect(result.warnings).toStrictEqual([KEPT_WARNING]);
+      expect(ruleNames(result)).toStrictEqual(['@better-effect/race-semantics']);
+      expect(result.clean).toBe(false);
+      expect(result.exitCode).toBe(1);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[CP-16] the text report writes the kept piece as a warning and counts one error',
+    async () => {
+      const dir = await makeProject({
+        'package.json': PLAIN_PACKAGE,
+        'src/kept.ts': KEPT_SOURCE,
+        'src/late.ts': EFFECT_SOURCE,
+      });
+      const outcome = await valueOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
+      expect(outcome.lines).toContain(
+        `warning: src/kept.ts:2: ${KEPT_WARNING.rule}: ${KEPT_WARNING.message}`,
+      );
+      expect(
+        outcome.lines.filter((line) => line.startsWith('1 errors, 1 warnings, ')),
+      ).toHaveLength(1);
+      expect(outcome.exitCode).toBe(1);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[CP-17] [regression] a comment in a checked file does not turn a preset error into a warning',
+    async () => {
+      const result = await inProject(
+        {
+          'src/race.ts': `/* eslint @better-effect/race-semantics: "warn" */\n${RACE_SOURCE}`,
+        },
+        MIGRATE_ONLY,
+      );
+      expect(ruleNames(result)).toStrictEqual(['@better-effect/race-semantics']);
+      expect(result.warnings).toStrictEqual([]);
+      expect(result.exitCode).toBe(1);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

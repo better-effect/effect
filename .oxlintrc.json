@@ -256,6 +256,7 @@
             "RuleNeeds"
           ],
           "packages/lint/src/check-defaults.ts": ["CHECK_DEFAULTS"],
+          "packages/lint/src/compat/generated.ts": ["CompatRuleName"],
           "packages/lint/src/compiler-flags.ts": [
             "CompilerFlags",
             "FlagFilteredEntries",

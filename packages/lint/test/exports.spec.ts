@@ -7,6 +7,7 @@ import { noIoOutsideOpRule } from '../src/rules/no-io-outside-op.ts';
 import { noForeignFailRule } from '../src/rules/no-foreign-fail.ts';
 import { noWeakmapSideTableRule } from '../src/rules/no-weakmap-side-table.ts';
 import { rules as registry } from '../src/rules/index.ts';
+import { COMPAT_IDS } from './support/preset-members.ts';
 
 const ENTRY = '../src/lint.plugin.ts';
 const ENTRY_PATH = new URL(ENTRY, import.meta.url);
@@ -162,6 +163,7 @@ const REGISTERED: Readonly<Record<string, true>> = {
   'no-duplicate-error-name': true,
   'unwrap-at-edges': true,
   'transient-flag': true,
+  ...Object.fromEntries(COMPAT_IDS.map((id) => [id, true as const])),
 };
 
 describe('lint public entry', () => {
@@ -232,10 +234,16 @@ describe('lint public entry', () => {
     expect(Object.keys(plugin.rules).toSorted()).toStrictEqual(Object.keys(REGISTERED).toSorted());
   });
 
-  it('[names] the RuleName union in the type source lists exactly the registered names', async () => {
-    const source = await readFile(new URL('../src/types.ts', import.meta.url), 'utf8');
-    const start = source.indexOf('export type RuleName =');
-    const union = source.slice(start, source.indexOf(';', start));
+  it('[names] [regression] the RuleName union in the type source lists exactly the registered names', async () => {
+    const unionIn = async (file: string, declaration: string): Promise<string> => {
+      const source = await readFile(new URL(file, import.meta.url), 'utf8');
+      const start = source.indexOf(declaration);
+      return source.slice(start, source.indexOf(';', start));
+    };
+    const union = [
+      await unionIn('../src/types.ts', 'export type RuleName ='),
+      await unionIn('../src/compat/generated.ts', 'export type CompatRuleName ='),
+    ].join('\n');
     const names = [...union.matchAll(/'([a-z0-9-]+)'/g)].map((match) => match[1] ?? '');
     expect(names.length).toBeGreaterThan(0);
     expect(names.toSorted()).toStrictEqual(Object.keys(REGISTERED).toSorted());
