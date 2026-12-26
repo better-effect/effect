@@ -274,6 +274,9 @@ importers:
       '@better-effect/lint':
         specifier: workspace:*
         version: link:packages/lint
+      '@better-effect/tools-changed-files':
+        specifier: workspace:*
+        version: link:packages/tools/changed-files
       '@better-effect/tools-hooks':
         specifier: workspace:*
         version: link:packages/tools/hooks
@@ -552,6 +555,29 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
+    devDependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@better-effect/tools-repo-checks':
+        specifier: workspace:*
+        version: link:../repo-checks
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
+
+  packages/tools/changed-files:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
 
   packages/tools/check-boundaries:
     dependencies:
@@ -592,6 +618,22 @@ importers:
         specifier: workspace:*
         version: link:../../../ze-factory/support/pick
 
+  packages/tools/docs-nav:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
+
   packages/tools/entry:
     dependencies:
       '@better-effect/kernel':
@@ -612,6 +654,9 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
+      '@better-effect/tools-changed-files':
+        specifier: workspace:*
+        version: link:../changed-files
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io
@@ -674,6 +719,45 @@ importers:
       '@better-effect/tools-pick':
         specifier: workspace:*
         version: link:../../../ze-factory/support/pick
+      '@better-effect/tools-plan-readers':
+        specifier: workspace:*
+        version: link:../plan-readers
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
+
+  packages/tools/plan-readers:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../../../ze-factory/support/pick
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
+
+  packages/tools/plan-shape:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-plan-base-check':
+        specifier: workspace:*
+        version: link:../plan-base-check
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
 
   packages/tools/preflight:
     dependencies:
@@ -718,6 +802,9 @@ importers:
       '@better-effect/lint':
         specifier: workspace:*
         version: link:../../lint
+      '@better-effect/tools-changed-files':
+        specifier: workspace:*
+        version: link:../changed-files
       '@better-effect/tools-check-boundaries':
         specifier: workspace:*
         version: link:../check-boundaries
@@ -754,19 +841,23 @@ importers:
       '@better-effect/core':
         specifier: workspace:*
         version: link:../../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
     devDependencies:
       '@rstest/core':
         specifier: 'catalog:'
         version: 0.12.6
 
   packages/wire:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:^
+        version: link:../kernel
     devDependencies:
       '@better-effect/core':
         specifier: workspace:*
         version: link:../core
-      '@better-effect/kernel':
-        specifier: workspace:*
-        version: link:../kernel
 
   ze-factory/adapters/git:
     dependencies:
@@ -870,6 +961,37 @@ importers:
       '@better-effect/zf-pricing':
         specifier: workspace:*
         version: link:../../support/pricing
+    devDependencies:
+      '@better-effect/zf-testkit':
+        specifier: workspace:*
+        version: link:../../support/testkit
+
+  ze-factory/adapters/tracing:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../../packages/core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../../contracts/model
+      '@better-effect/zf-ports':
+        specifier: workspace:*
+        version: link:../../contracts/ports
+      '@opentelemetry/api':
+        specifier: 1.10.0
+        version: 1.10.0
+      '@opentelemetry/exporter-trace-otlp-http':
+        specifier: 0.302.0
+        version: 0.302.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/resources':
+        specifier: 3.1.2
+        version: 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: 3.1.2
+        version: 3.1.2(@opentelemetry/api@1.10.0)
     devDependencies:
       '@better-effect/zf-testkit':
         specifier: workspace:*
@@ -992,6 +1114,9 @@ importers:
       '@better-effect/zf-state':
         specifier: workspace:*
         version: link:../../domain/state
+      '@better-effect/zf-tracing':
+        specifier: workspace:*
+        version: link:../../adapters/tracing
       '@better-effect/zf-tracker-github':
         specifier: workspace:*
         version: link:../../adapters/tracker-github
@@ -1118,6 +1243,9 @@ importers:
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../../../packages/tools/io
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../../support/pick
       '@better-effect/zf-harness-claude':
         specifier: workspace:*
         version: link:../../harnesses/claude
@@ -1127,12 +1255,21 @@ importers:
       '@better-effect/zf-model':
         specifier: workspace:*
         version: link:../../contracts/model
+      '@better-effect/zf-ports':
+        specifier: workspace:*
+        version: link:../../contracts/ports
       '@better-effect/zf-registry':
         specifier: workspace:*
         version: link:../registry
+      '@better-effect/zf-session-host-contract':
+        specifier: workspace:*
+        version: link:../../contracts/session-host
       '@better-effect/zf-sessions':
         specifier: workspace:*
         version: link:../../domain/sessions
+      '@better-effect/zf-tracker-github':
+        specifier: workspace:*
+        version: link:../../adapters/tracker-github
 
   ze-factory/apps/worker-report:
     dependencies:
@@ -3279,6 +3416,62 @@ packages:
 
   '@nx/workspace@24.0.6':
     resolution: {integrity: sha512-kOANsH9ks4A+s4iD7IgHpYhdk2tX5PPUxrQg5fuSWOdc/t9LmQjp/2e9HnKbzszp1i+vjl/1E/sPcLRU5U/Ztg==}
+
+  '@opentelemetry/api@1.10.0':
+    resolution: {integrity: sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ==}
+    engines: {node: '>=8.0.0'}
+
+  '@opentelemetry/core@3.1.2':
+    resolution: {integrity: sha512-Vbur9GXZq8dev/3urTac9519yJjQohCOyWBl1F2wF8oLvBmHo13QYL5VmBJUaU2GVyoGzYwv/tupCv/34s79OQ==}
+    engines: {node: '>=22.15.0'}
+    peerDependencies:
+      '@opentelemetry/api': '>=1.10.0 <1.11.0'
+
+  '@opentelemetry/exporter-trace-otlp-http@0.302.0':
+    resolution: {integrity: sha512-JIhzcga7ERPg6mi2sV9adK8/QcGitnk8Of7HQMbAnKw4KsDJNOgCtpumSUKKVqbRDsmmGvuKtXVhUh9erdIJWw==}
+    engines: {node: '>=22.15.0'}
+    peerDependencies:
+      '@opentelemetry/api': ^1.10.0
+
+  '@opentelemetry/otlp-exporter-base@0.302.0':
+    resolution: {integrity: sha512-gZhzzeTkN5wc1yPclYCoRcPkqN9ro9ZBP/2GzfVSX3OR5LqmqurnfGCOPLiaPEPxQc3RkMlBQ8vhgDmhVT9SHA==}
+    engines: {node: '>=22.15.0'}
+    peerDependencies:
+      '@opentelemetry/api': ^1.10.0
+
+  '@opentelemetry/otlp-transformer@0.302.0':
+    resolution: {integrity: sha512-xla6PaPPlqqAGeHWv7c+J1Rk94fgaXynBTbDLnahzoVknyJO12wZ3Kd31+9qHkhefv+bZxjuwOwUFVFutfUPKw==}
+    engines: {node: '>=22.15.0'}
+    peerDependencies:
+      '@opentelemetry/api': '>=1.10.0 <1.11.0'
+
+  '@opentelemetry/resources@3.1.2':
+    resolution: {integrity: sha512-/ac9vd4ociBgZmFSJp/p6E5FR3FAf2/q0wHpybVZnw7o6Xm4HVNh83HUxvq8LzDftqREtMO8bkyl3bou6Hayiw==}
+    engines: {node: '>=22.15.0'}
+    peerDependencies:
+      '@opentelemetry/api': '>=1.10.0 <1.11.0'
+
+  '@opentelemetry/sdk-logs@3.1.2':
+    resolution: {integrity: sha512-7v4vYf/zjc/FH42IhkDoc+cEkAGkkH+40TqOwPoA7zmWxYHFTXe4ForjdiI4jHT84SKoeIOhHLOh2HRVMhs2Ug==}
+    engines: {node: '>=22.15.0'}
+    peerDependencies:
+      '@opentelemetry/api': '>=1.10.0 <1.11.0'
+
+  '@opentelemetry/sdk-metrics@3.1.2':
+    resolution: {integrity: sha512-YtvERiB1MNAU3KXe0f5MEW1ShaVZz4avY8ugM0Tp2BQQ1H1MCMLy4cPmCig48mCsArrsxDxKkASZAw+vTHkGxQ==}
+    engines: {node: '>=22.15.0'}
+    peerDependencies:
+      '@opentelemetry/api': '>=1.10.0 <1.11.0'
+
+  '@opentelemetry/sdk-trace@3.1.2':
+    resolution: {integrity: sha512-zRZ9ECT3aZnBlVW9cuvnHJzs1Vl6nMT3PeeJLzRapCrOJ/Y/MPkkSV0FYu/P3mXSmtf8MSWTxUiwLPppCiJscg==}
+    engines: {node: '>=22.15.0'}
+    peerDependencies:
+      '@opentelemetry/api': '>=1.10.0 <1.11.0'
+
+  '@opentelemetry/semantic-conventions@1.45.0':
+    resolution: {integrity: sha512-aOP45mbcOKbQVvFWfQmgoOPT8R2iwbbbgl83k4CujGV9BrJhFr3qG55MFpwFs4YLabpuW3HhzUY9eQxPlDqaZw==}
+    engines: {node: '>=14'}
 
   '@oslojs/encoding@1.1.0':
     resolution: {integrity: sha512-70wQhgYmndg4GCPxPPxPGevRKqTIJ2Nh4OkiMWmDAVYsTQ+Ta7Sq+rPevXyXGdzr30/qZBnyOalCszoMxlyldQ==}
@@ -8495,6 +8688,63 @@ snapshots:
     transitivePeerDependencies:
       - '@swc-node/register'
       - '@swc/core'
+
+  '@opentelemetry/api@1.10.0': {}
+
+  '@opentelemetry/core@3.1.2(@opentelemetry/api@1.10.0)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/semantic-conventions': 1.45.0
+
+  '@opentelemetry/exporter-trace-otlp-http@0.302.0(@opentelemetry/api@1.10.0)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/otlp-exporter-base': 0.302.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/otlp-transformer': 0.302.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace': 3.1.2(@opentelemetry/api@1.10.0)
+
+  '@opentelemetry/otlp-exporter-base@0.302.0(@opentelemetry/api@1.10.0)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/core': 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/otlp-transformer': 0.302.0(@opentelemetry/api@1.10.0)
+
+  '@opentelemetry/otlp-transformer@0.302.0(@opentelemetry/api@1.10.0)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/core': 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/resources': 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-logs': 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics': 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace': 3.1.2(@opentelemetry/api@1.10.0)
+
+  '@opentelemetry/resources@3.1.2(@opentelemetry/api@1.10.0)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/core': 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/semantic-conventions': 1.45.0
+
+  '@opentelemetry/sdk-logs@3.1.2(@opentelemetry/api@1.10.0)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/core': 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/resources': 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/semantic-conventions': 1.45.0
+
+  '@opentelemetry/sdk-metrics@3.1.2(@opentelemetry/api@1.10.0)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/core': 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/resources': 3.1.2(@opentelemetry/api@1.10.0)
+
+  '@opentelemetry/sdk-trace@3.1.2(@opentelemetry/api@1.10.0)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/core': 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/resources': 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/semantic-conventions': 1.45.0
+
+  '@opentelemetry/semantic-conventions@1.45.0': {}
 
   '@oslojs/encoding@1.1.0': {}
 

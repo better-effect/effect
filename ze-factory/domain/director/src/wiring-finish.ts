@@ -11,24 +11,38 @@ import {
   noSessionUsage,
   StateError,
   RUN_FILES,
+  stopCauseOf,
 } from '@better-effect/zf-model';
-import { limitCountOf } from '@better-effect/zf-process-rules';
+import { flowLimitOf } from '@better-effect/zf-process-rules';
 import type { AttemptLedger } from '@better-effect/zf-ports';
 import type { FinishDeps, UsageInput } from './finish-types.ts';
 import { deniedOf } from '@better-effect/zf-harness-contract';
 import type { WiringContext } from './loop-context.ts';
 import { orderChanged } from './order-seal.ts';
+import { poolPlanOf } from './pool-plan.ts';
 import { tableOf } from '@better-effect/zf-effects';
-import { writeRoundFollowUp, parseWorkOrder, RUNNER_FILE_MAX } from '@better-effect/zf-work-order';
+import {
+  mergedTreePrepared,
+  writeRoundFollowUp,
+  parseWorkOrder,
+  RUNNER_FILE_MAX,
+  questionNumbersOf,
+} from '@better-effect/zf-work-order';
 import { continueOf } from './wiring-continue.ts';
 import { gatingOf } from './wiring-gating.ts';
-import { privateDirOf, recordOf, runFilesFor, telemetryOf } from './wiring-deps.ts';
+import {
+  privateDirOf,
+  recordOf,
+  requestContextOf,
+  runFilesFor,
+  telemetryOf,
+} from './wiring-deps.ts';
 import { tuningOf } from './wiring-tuning.ts';
 import { endSession } from '@better-effect/zf-sessions';
 import type { SessionDeps } from '@better-effect/zf-sessions';
 
 function pausedRoundsOf(c: WiringContext): number {
-  const read = limitCountOf(c.knowledge.limitsText, 'paused-rounds');
+  const read = flowLimitOf(c.knowledge.limitsText, 'paused-rounds');
   return read.kind === 'valid' ? read.value : MAX_PAUSED_ROUNDS;
 }
 
@@ -93,13 +107,44 @@ function gateFollowUp(c: WiringContext): FinishDeps['followUp'] {
     });
 }
 
+function finishPoolOf(c: WiringContext): Pick<FinishDeps, 'pool'> {
+  if (poolPlanOf(c.plan).seats === undefined) return {};
+  return {
+    pool: {
+      entered: () => {
+        if (c.memory.claimTask !== undefined) c.memory.freedInClaim = true;
+        c.memory.claimSoon();
+        c.memory.wake.wake();
+      },
+    },
+  };
+}
+
+function finishTailOf(
+  config: WiringContext['plan']['config'],
+): Pick<FinishDeps, 'detachTail' | 'lateScratches' | 'carryFacts'> {
+  const { finish, finishTail } = config;
+  return {
+    detachTail: finishTail?.detach ?? DEFAULT_FINISH_TAIL.detach,
+    lateScratches: finishTail?.scratches ?? false,
+    carryFacts: finish?.carryFacts === true,
+  };
+}
+
+function questionNumbersIn(c: WiringContext): Pick<FinishDeps, 'questionNumbers'> {
+  const { decide, orderSpeed, questionQueue } = c.plan.config;
+  if (decide.numberQuestions !== true) return {};
+  const waitMs = orderSpeed?.nextQuestionWaitMs ?? 0;
+  return { questionNumbers: questionNumbersOf(c.urgent ?? c.tracker, questionQueue, waitMs) };
+}
+
 export function finishDepsOf(
   c: WiringContext,
   input: { readonly commonDir: string; readonly session: SessionDeps },
 ): FinishDeps {
   const { limits } = c.knowledge;
   return {
-    tracker: c.tracker,
+    tracker: c.urgent ?? c.tracker,
     git: c.git,
     gitLock: c.lock,
     files: c.deps.files.runs,
@@ -135,8 +180,11 @@ export function finishDepsOf(
     later: (key, work) => {
       if (!c.memory.tasks.has(key)) c.memory.start(key, work);
     },
-    detachTail: c.plan.config.finishTail?.detach ?? DEFAULT_FINISH_TAIL.detach,
+    ...(c.plan.config.faults === undefined ? {} : { faults: c.plan.config.faults }),
+    ...finishPoolOf(c),
+    ...finishTailOf(c.plan.config),
     usageUnknown: c.memory.usageUnknown,
+    unmarkedEnds: c.memory.unmarkedEnds,
     stopping: () => c.memory.signal.kind !== 'none',
     pricesChecked: c.plan.pricesChecked,
     continuePaused: continueOf(c),
@@ -150,13 +198,23 @@ export function finishDepsOf(
       }),
     readText: (file) => c.deps.files.readText(file),
     exists: (file) => c.deps.files.exists(file),
+    mergedTree: ({ slot, path: tree, head }) =>
+      mergedTreePrepared(requestContextOf(c, slot, { aborted: false }), {
+        path: tree,
+        runDir: recordOf(c, slot)?.run?.runDir ?? '',
+        head,
+      }),
     gating: gatingOf(c),
     running: c.memory.finishing,
     releaseBy: c.memory.releaseBy,
     ...(c.plan.config.localGates === undefined ? {} : { localGates: c.plan.config.localGates }),
     ...(c.plan.config.generators === undefined ? {} : { generators: c.plan.config.generators }),
+    ...(c.plan.config.commitAllow === undefined ? {} : { commitAllow: c.plan.config.commitAllow }),
     mainClone: c.plan.mainClone,
     questionsToQuorum: c.plan.config.decide.questionsToQuorum,
+    checkQuestions: c.plan.config.decide.checkQuestions === true,
+    ...questionNumbersIn(c),
+    checkAsker: c.plan.config.decide.checkAsker === true,
     worktreesFolder: c.plan.config.worktreesFolder,
     privateDirOf: (runID) => privateDirOf(c, runID),
     cooldownMs: limits.itemCooldown,
@@ -164,6 +222,7 @@ export function finishDepsOf(
     pausedRounds: pausedRoundsOf(c),
     rounds: tuningOf(c).rounds,
     stopped: () => c.memory.signal.kind === 'now',
+    stopCause: () => stopCauseOf(c.memory.signal),
     capCut: () => c.memory.signal.kind === 'now' && c.memory.signal.reason === 'cap',
     commands: {
       redScope: c.plan.config.redScope,
@@ -172,6 +231,11 @@ export function finishDepsOf(
       preflight: c.plan.config.preflight,
       planBase: c.plan.config.planBase,
       frozenPaths: c.plan.config.frozenPaths,
+      ...(c.plan.config.closedFolders === undefined
+        ? {}
+        : { closedFolders: c.plan.config.closedFolders }),
+      exactJudge: c.plan.config.gateJudge?.exact === true,
+      redCaseJudge: c.plan.config.redCaseJudge,
     },
     selfCheckCommand: ['node', c.deps.tools.worker],
     processFolder: c.plan.config.processFolder,
@@ -180,6 +244,7 @@ export function finishDepsOf(
     breakers: c.plan.config.breakers,
     windows: {
       runnerWindowMs: limits.failedRuns.runnerWindowMs,
+      environmentByCause: c.plan.config.breakers.environmentFailures.count === 0,
       environmentWindowMs: c.plan.config.breakers.environmentFailures.windowMinutes * 60_000,
     },
   };

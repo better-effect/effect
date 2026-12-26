@@ -1,10 +1,19 @@
+import type { CloneCareConfig } from './clone-care-config.ts';
 import type { IntakeConfig } from './intake-config.ts';
+import type { JobsConfig } from './jobs-config.ts';
 import type { StartChecksConfig } from './start-checks-config.ts';
+import type { StartConfig } from './start-config.ts';
 import type { GhBudgetConfig } from './gh-budget-config.ts';
 import type { FlowConfig } from './flow-config.ts';
+import type { ChangeFeedConfig } from './change-feed-config.ts';
+import type { GaugesConfig, OtelConfig } from './otel-config.ts';
+import type { StallConfig } from './stall-config.ts';
+import type { PrLinesConfig } from './pr-lines-config.ts';
 import type { GithubConfig } from './github-config.ts';
 import { TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
+import type { GateReuseConfig } from './gate-reuse-config.ts';
+import type { CommitAllowEntry } from './commit-allow-config.ts';
 import type { GeneratorConfig } from './generators.ts';
 import type { LocalGatesConfig } from './local-gates.ts';
 import type { Command, HarnessID, JobName, WorkState } from './model.ts';
@@ -13,10 +22,32 @@ import type { ProfilesConfig } from './profiles-config.ts';
 import type { SessionChecksConfig } from './session-check.ts';
 import type { WarmStartConfig } from './warm-start-config.ts';
 import type { DetachedJobsConfig } from './detached-jobs-config.ts';
+import type { StageViewsConfig } from './stage-views-config.ts';
 import type { ClaimWalkConfig } from './claim-walk-config.ts';
+import type { CpuTargetConfig } from './cpu-target-config.ts';
+import type { ClaimsConfig } from './claims-config.ts';
+import type { FinishPoolConfig } from './finish-pool-config.ts';
+import type { FaultsConfig } from './faults-config.ts';
+import type { CleanupConfig } from './cleanup-config.ts';
 import type { FinishTailConfig } from './finish-tail-config.ts';
+import type { GateExecutorConfig } from './gate-executor-config.ts';
+import type { EarlyGatesConfig } from './early-gates-config.ts';
+import type { RequestExecutorConfig } from './request-executor-config.ts';
+import type { CodeReviewConfig } from './code-review-config.ts';
+import type { GateJudgeConfig } from './gate-judge-config.ts';
+import type { GateLanesConfig } from './gate-lanes-config.ts';
+import type { LintPartsConfig } from './lint-parts-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
+import type { RoomPoolSetting } from './room-pool-config.ts';
+import type { ToolStartsConfig } from './tool-starts-config.ts';
+import type { ReadyBufferConfig } from './ready-buffer-config.ts';
 
+export interface ShortByCoresConfig {
+  readonly loadPerCore: number;
+  readonly minFreeMemoryPercent: number;
+  readonly ownJobLanes?: number;
+  readonly widthEverySeconds?: number;
+}
 export interface HeavyQueueConfig {
   readonly width: number;
   readonly shortWidth: number;
@@ -25,6 +56,11 @@ export interface HeavyQueueConfig {
   readonly loadLimit: number;
   readonly staggerSeconds: number;
   readonly followWindowSeconds?: number;
+  readonly prepareWidth?: number;
+  readonly shortByCores?: ShortByCoresConfig;
+  readonly machineLoadPerCore?: number;
+  readonly cpuTarget?: CpuTargetConfig;
+  readonly backgroundAgeSeconds?: number;
 }
 export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
   width: 1,
@@ -44,9 +80,18 @@ export const DEFAULT_PERMISSION_PROMPTS: PermissionPromptsConfig = Object.freeze
 });
 export const DECIDE_MODEL_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9._:-]{1,100}$/u);
 export const DEFAULT_QUESTIONS_TO_QUORUM = false;
+export const DEFAULT_UNSTAFFED_MINUTES = 0;
+export const DECIDE_QUORUM_NAMES = Object.freeze(['vendors', 'top-models'] as const);
+export type DecideQuorumName = (typeof DECIDE_QUORUM_NAMES)[number];
+export const DEFAULT_DECIDE_QUORUM: DecideQuorumName = 'vendors';
 export interface DecideConfig {
   readonly excludedModels: readonly string[];
   readonly questionsToQuorum: boolean;
+  readonly unstaffedMinutes?: number;
+  readonly quorum?: DecideQuorumName;
+  readonly checkAsker?: boolean;
+  readonly checkQuestions?: boolean;
+  readonly numberQuestions?: boolean;
 }
 export const DEFAULT_DECIDE: DecideConfig = Object.freeze({
   excludedModels: Object.freeze([]),
@@ -83,6 +128,8 @@ export interface BreakerConfig {
   readonly holdMaxMinutes: number;
   readonly vendorBaseMinutes: number;
   readonly vendorMaxMinutes: number;
+  readonly vendorAgentErrorSlots: number;
+  readonly vendorAgentErrorWindowMinutes: number;
   readonly slotParkBaseMinutes: number;
   readonly slotParkMaxHours: number;
   readonly jobParkBaseMinutes: number;
@@ -103,6 +150,7 @@ export interface GitTimes {
   readonly callSeconds: number;
   readonly fetchSeconds: number;
   readonly pushMinutes: number;
+  readonly direct?: boolean;
 }
 export interface GitExtras {
   readonly times?: GitTimes;
@@ -122,6 +170,7 @@ export interface SessionTimes {
 }
 export interface TrackerTimes {
   readonly callSeconds: number;
+  readonly rereadLeftBlockers?: boolean;
 }
 export type SelfUpdateStop = 'resume' | 'drain';
 export interface BaseFollowConfig {
@@ -131,7 +180,15 @@ export interface BaseFollowConfig {
   readonly selfUpdateStop: SelfUpdateStop;
   readonly selfUpdateWaitMinutes: number;
   readonly selfUpdateDrainMinutes?: number;
+  readonly selfUpdateQuietMinutes?: number;
+  readonly selfUpdateMaxWaitMinutes?: number;
+  readonly hotReloadConfig?: boolean;
+  readonly hotReload?: boolean;
+  readonly hotReloadTeam?: boolean;
+  readonly hotReloadWaitMinutes?: number;
 }
+export const DEFAULT_HOT_RELOAD_WAIT_MINUTES = 10;
+export const DEFAULT_MAX_WAIT_MINUTES = 60;
 export interface RunnerTuning {
   readonly breakers: BreakerConfig;
   readonly retention: RetentionConfig;
@@ -143,6 +200,10 @@ export interface RunnerTuning {
   readonly measureMinutes: number;
   readonly base: BaseFollowConfig;
 }
+export interface RedCaseJudgeConfig {
+  readonly sharedIds: readonly string[];
+}
+
 export const DEFAULT_GATE_TIMES: GateTimes = Object.freeze({ limitMinutes: 120, hangMinutes: 5 });
 export const DEFAULT_TUNING: RunnerTuning = Object.freeze({
   breakers: Object.freeze({
@@ -153,6 +214,8 @@ export const DEFAULT_TUNING: RunnerTuning = Object.freeze({
     holdMaxMinutes: 30,
     vendorBaseMinutes: 15,
     vendorMaxMinutes: 120,
+    vendorAgentErrorSlots: 3,
+    vendorAgentErrorWindowMinutes: 10,
     slotParkBaseMinutes: 15,
     slotParkMaxHours: 4,
     jobParkBaseMinutes: 60,
@@ -254,23 +317,53 @@ export interface DirectorConfig extends RunnerTuning {
   readonly profiles?: ProfilesConfig;
   readonly decide: DecideConfig;
   readonly claimWalk?: ClaimWalkConfig;
+  readonly stageViews?: StageViewsConfig;
+  readonly claims?: ClaimsConfig;
   readonly finishTail?: FinishTailConfig;
+  readonly finish?: FinishPoolConfig;
+  readonly faults?: FaultsConfig;
+  readonly cleanup?: CleanupConfig;
   readonly detachedJobs?: DetachedJobsConfig;
   readonly intake?: IntakeConfig;
+  readonly jobs?: JobsConfig;
+  readonly cloneCare?: CloneCareConfig;
   readonly startChecks?: StartChecksConfig;
+  readonly start?: StartConfig;
   readonly ghBudget?: GhBudgetConfig;
   readonly github?: GithubConfig;
   readonly prepareAhead?: PrepareAheadConfig;
+  readonly roomPool?: RoomPoolSetting;
+  readonly leanPnpm?: boolean;
+  readonly dropEmptyHooks?: boolean;
+  readonly readyBuffer?: ReadyBufferConfig;
   readonly orderSpeed?: OrderSpeedConfig;
   readonly flow?: FlowConfig;
+  readonly changeFeed?: ChangeFeedConfig;
+  readonly otel?: OtelConfig;
+  readonly gauges?: GaugesConfig;
+  readonly stall?: StallConfig;
+  readonly prLines?: PrLinesConfig;
   readonly sessionChecks?: SessionChecksConfig;
   readonly trustedLogins: readonly string[];
   readonly preflight: Command;
   readonly planBase: Command;
+  readonly closedFolders?: string;
+  readonly publicEntries?: string;
   readonly roomPrepareStages: readonly WorkState[];
   readonly frozenPaths: readonly string[];
   readonly localGates?: LocalGatesConfig;
+  readonly gateExecutor?: GateExecutorConfig;
+  readonly toolStarts?: ToolStartsConfig;
+  readonly requestExecutor?: RequestExecutorConfig;
   readonly generators?: readonly GeneratorConfig[];
+  readonly gateReuse?: GateReuseConfig;
+  readonly gateJudge?: GateJudgeConfig;
+  readonly codeReview?: CodeReviewConfig;
+  readonly redCaseJudge?: RedCaseJudgeConfig;
+  readonly gateLanes?: GateLanesConfig;
+  readonly earlyGates?: EarlyGatesConfig;
+  readonly lintParts?: LintPartsConfig;
+  readonly commitAllow?: readonly CommitAllowEntry[];
 }
 
 export function gitExtrasOf(

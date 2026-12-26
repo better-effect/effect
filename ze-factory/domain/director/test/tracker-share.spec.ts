@@ -3,6 +3,7 @@ import { panic } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import type { TrackerComment, TrackerError } from '@better-effect/zf-model';
 import { heldOf, mayOf, sharedOf } from '@better-effect/zf-ports';
+import type { CiRunsPort, CiTextsPort } from '@better-effect/zf-ports';
 import { SAMPLE_REPOSITORY, fakeTracker, sampleIssue } from '@better-effect/zf-testkit';
 import type { FakeTracker } from '@better-effect/zf-testkit';
 import { shareTracker } from '../src/tracker-share.ts';
@@ -212,7 +213,7 @@ describe('the shared reads of one tick: unit tests generated from this BDD descr
   });
 });
 
-describe('the priority of the held view: unit tests generated from this BDD description: Given a tracker port with a first view for the calls that go before all others, When a beat reads through the held view, Then a read that the snapshot does not answer goes through the first view, every other read stays on the normal view, and a port with no first view serves both', () => {
+describe('the priority of the held view: unit tests generated from this BDD description: Given a tracker port with a first view for the calls that go before all others, When a beat reads through the held view, Then a read that the snapshot does not answer goes through the first view, every other read stays on the normal view, and a port with no first view serves both; the reader of CI runs is passed on unchanged (TSF-04)', () => {
   it('[TSF-01] a held read goes through the first view and a normal read does not (valid)', async () => {
     const plain = rigOf();
     const fast = rigOf();
@@ -244,5 +245,45 @@ describe('the priority of the held view: unit tests generated from this BDD desc
     const result = await heldOf(share.port).comments(12)({});
     expect(result.kind).toBe('failure');
     expect(plain.count('comments')).toBe(0);
+  });
+
+  it('[TSF-04] the shared port passes the readers of CI runs and of job logs on unchanged, and a port with none has no such keys (valid, invalid)', () => {
+    const { fake } = rigOf();
+    const unread = (): never => panic(new Error('no CI read is expected'));
+    const ciRuns: CiRunsPort = { runsOf: unread, jobsOf: unread, jobLog: unread };
+    const options = { now: () => START, shareMs: 0 };
+    expect(shareTracker({ ...fake, ciRuns }, options).port.ciRuns).toBe(ciRuns);
+    const ciTexts: CiTextsPort = { jobText: unread };
+    expect(shareTracker({ ...fake, ciTexts }, options).port.ciTexts).toBe(ciTexts);
+    const names = Object.keys(shareTracker(fake, options).port);
+    expect(names.filter((name) => name.startsWith('ci'))).toStrictEqual([]);
+  });
+});
+
+describe('the urgent view: unit tests generated from this BDD description: Given a tracker with a first view, When the finish of a run reads and writes through the urgent port, Then every call uses the first view, the shared answers are the same shelves as those of the plain port, and a tracker with no first view gives the plain methods', () => {
+  it('[TSHU-01] a read of the urgent port uses the first view and fills the common share (valid)', async () => {
+    const plain = rigOf();
+    const first = rigOf();
+    const share = shareTracker(
+      { ...plain.fake, first: first.fake },
+      { now: () => START, shareMs: SHARE_MS },
+    );
+    await value(share.urgent.issue(12));
+    await value(sharedOf(share.port).issue(12));
+    expect([first.count('issue'), plain.count('issue')]).toStrictEqual([1, 0]);
+  });
+
+  it('[TSHU-02] a write through the urgent port drops the shared answer (invalid)', async () => {
+    const rig = rigOf();
+    await value(sharedOf(rig.share.port).issue(12));
+    await value(rig.share.urgent.addLabel(12, 'stage:code'));
+    await value(sharedOf(rig.share.port).issue(12));
+    expect(rig.count('issue')).toBe(2);
+  });
+
+  it('[TSHU-03] a tracker with no first view serves the urgent port itself (exceptional)', async () => {
+    const rig = rigOf();
+    await value(rig.share.urgent.comments(12));
+    expect(rig.count('comments')).toBe(1);
   });
 });

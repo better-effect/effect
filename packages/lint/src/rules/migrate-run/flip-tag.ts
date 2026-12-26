@@ -1,13 +1,17 @@
-import { childNodes, isRecord, nodesOf, parentOf, rangeOf, stringTextOf } from '../../kit/ast.ts';
+import {
+  identifierName,
+  isRecord,
+  nodesOf,
+  parentOf,
+  pushChildNodes,
+  rangeOf,
+  stringTextOf,
+} from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isTagKey, renameTagRead } from '../../kit/failure-provenance.ts';
 import { listOf } from '../../kit/node-guards.ts';
 
 const TAG_MATCHERS: ReadonlySet<string> = new Set(['toBe', 'toEqual', 'toStrictEqual']);
-
-function nameOf(node: unknown): string | undefined {
-  return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
-}
 
 function expectSubject(call: NodeRecord): NodeRecord | undefined {
   const callee = call['callee'];
@@ -30,7 +34,7 @@ function expectationOf(call: NodeRecord): Expectation | undefined {
   if (!isRecord(callee) || callee['type'] !== 'MemberExpression' || callee['computed'] === true) {
     return undefined;
   }
-  const matcher = nameOf(callee['property']);
+  const matcher = identifierName(callee['property']);
   const subject = isRecord(callee['object']) ? expectSubject(callee['object']) : undefined;
   if (subject === undefined || matcher === undefined) return undefined;
   const args = call['arguments'];
@@ -42,14 +46,14 @@ function isTagAssertion(expectation: Expectation, name: string): boolean {
   return (
     TAG_MATCHERS.has(expectation.matcher) &&
     subject['type'] === 'MemberExpression' &&
-    nameOf(subject['object']) === name &&
-    nameOf(subject['property']) === '_tag'
+    identifierName(subject['object']) === name &&
+    identifierName(subject['property']) === '_tag'
   );
 }
 
 function assertedTag(expectation: Expectation, name: string): string | undefined {
-  if (expectation.matcher === 'toBeInstanceOf' && nameOf(expectation.subject) === name) {
-    const className = nameOf(expectation.argument);
+  if (expectation.matcher === 'toBeInstanceOf' && identifierName(expectation.subject) === name) {
+    const className = identifierName(expectation.argument);
     if (className !== undefined) return className;
   }
   return isTagAssertion(expectation, name) ? stringTextOf(expectation.argument) : undefined;
@@ -60,7 +64,7 @@ function tagInStatement(scope: NodeRecord, name: string): string | undefined {
   while (stack.length > 0) {
     const current = stack.pop();
     if (current === undefined) break;
-    stack.push(...childNodes(current));
+    pushChildNodes(stack, current);
     const expectation = current['type'] === 'CallExpression' ? expectationOf(current) : undefined;
     const tag = expectation === undefined ? undefined : assertedTag(expectation, name);
     if (tag !== undefined) return tag;
@@ -76,7 +80,7 @@ interface FollowingStatements {
 function statementsAfter(declarator: NodeRecord): FollowingStatements | undefined {
   const declaration = parentOf(declarator);
   const block = declaration === undefined ? undefined : parentOf(declaration);
-  const name = nameOf(declarator['id']);
+  const name = identifierName(declarator['id']);
   const body = block?.['body'];
   if (name === undefined || declaration === undefined || !Array.isArray(body)) return undefined;
   const statements = nodesOf(body);
@@ -94,7 +98,9 @@ export function flippedFailureTag(declarator: NodeRecord): string | undefined {
 }
 
 function tagReadOf(node: NodeRecord, name: string): NodeRecord | undefined {
-  if (node['type'] !== 'MemberExpression' || nameOf(node['object']) !== name) return undefined;
+  if (node['type'] !== 'MemberExpression' || identifierName(node['object']) !== name) {
+    return undefined;
+  }
   return isTagKey(node['property'], node['computed']) ? node : undefined;
 }
 
@@ -111,8 +117,8 @@ function expectedObject(argument: unknown): NodeRecord | undefined {
     argument['type'] === 'CallExpression' &&
     isRecord(callee) &&
     callee['type'] === 'MemberExpression' &&
-    nameOf(callee['object']) === 'expect' &&
-    nameOf(callee['property']) === 'objectContaining' &&
+    identifierName(callee['object']) === 'expect' &&
+    identifierName(callee['property']) === 'objectContaining' &&
     Array.isArray(args)
   ) {
     return expectedObject(listOf(args)[0]);
@@ -149,7 +155,7 @@ function tagKeyEdits(expected: NodeRecord | undefined, sourceText: string): read
 
 function expectationEdits(call: NodeRecord, name: string, sourceText: string): readonly TextEdit[] {
   const expectation = expectationOf(call);
-  if (expectation === undefined || nameOf(expectation.subject) !== name) return [];
+  if (expectation === undefined || identifierName(expectation.subject) !== name) return [];
   const { matcher, argument } = expectation;
   if (!isRecord(argument)) return [];
   if (matcher === 'toHaveProperty') return havePropertyEdits(argument, sourceText);
@@ -176,7 +182,7 @@ export function flippedTagEdits(declarator: NodeRecord, sourceText: string): rea
   while (stack.length > 0) {
     const current = stack.pop();
     if (current === undefined) break;
-    stack.push(...childNodes(current));
+    pushChildNodes(stack, current);
     edits.push(...tagEditsAt(current, following.name, sourceText));
   }
   return edits;

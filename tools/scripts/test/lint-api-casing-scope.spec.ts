@@ -1,7 +1,15 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import type { ApiFinding } from '../lint-api.ts';
+import { publicNames } from '../lint-api-casing-names.ts';
+import { TAGGED } from './support/lint-api-mirrors-tag.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
 import {
   CHECK_TIMEOUT_MS,
+  ENTRY,
+  apiOf,
   findingsOf,
   fixOf,
   fixesOf,
@@ -157,6 +165,75 @@ describe('lint:api/casing scope', () => {
         '2 Cache.max_size -> maxSize',
         '2 Cache.max_size -> maxSize',
       ]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+});
+
+const UNTAGGED = '';
+const SHARED_MEMBER = 'HostShape.baseUrl';
+const SPELLING = 'breaks platform casing: write baseURL';
+
+const mixedRoot = (foreignTag: string, ownTag: string): string =>
+  rootOf(
+    'interface HostShape { readonly baseUrl: string }',
+    foreignTag,
+    'export type Foreign = HostShape;',
+    ownTag,
+    'export type Own = HostShape;',
+  );
+
+const breachesOf = (
+  findings: readonly ApiFinding[],
+): readonly (readonly [string, number, string, string, string])[] =>
+  findings.map(({ file, line, name, exportName, message }) => [
+    file,
+    line,
+    name,
+    exportName,
+    message.slice(0, SPELLING.length),
+  ]);
+
+describe('lint:api/casing with mirror tags', () => {
+  afterEach(() => {
+    removeFixtureRoots();
+  });
+
+  it(
+    '[CM-01] a breach reached through a tagged alias and an ordinary alias is reported once through the ordinary alias (invalid)',
+    () => {
+      expect(breachesOf(findingsOf(mixedRoot(TAGGED, UNTAGGED)))).toStrictEqual([
+        [ENTRY, 1, SHARED_MEMBER, 'Own', SPELLING],
+      ]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[CM-02] [regression] two ordinary aliases report the breach once through the first (valid)',
+    () => {
+      expect(breachesOf(findingsOf(mixedRoot(UNTAGGED, UNTAGGED)))).toStrictEqual([
+        [ENTRY, 1, SHARED_MEMBER, 'Foreign', SPELLING],
+      ]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[CM-03] [regression] two tagged aliases keep the declaration exempt (valid)',
+    () => {
+      expect(findingsOf(mixedRoot(TAGGED, TAGGED))).toStrictEqual([]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[CM-04] [regression] publicNames without a preference lists one member with the first binding (valid)',
+    () => {
+      const members = publicNames(apiOf(mixedRoot(TAGGED, UNTAGGED))).filter(
+        (found) => found.name === SHARED_MEMBER,
+      );
+      expect(members.map((found) => found.exportName)).toStrictEqual(['Foreign']);
     },
     CHECK_TIMEOUT_MS,
   );

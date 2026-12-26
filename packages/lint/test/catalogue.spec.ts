@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, messagesOf, rowOf } from '../src/catalogue.ts';
-import type { CatalogueRow } from '../src/catalogue.ts';
+import type { CatalogueRow } from '../src/catalogue/row-types.ts';
 import { borrowed } from '../src/presets.ts';
 import { rules } from '../src/rules/index.ts';
 import {
@@ -21,6 +21,7 @@ import {
   STATUSES,
   registeredNames,
 } from './support/catalogue-constants.ts';
+import { STRICT_TYPE_CHECKED_EXPECTED } from './support/strict-type-checked-expected.ts';
 import {
   MIN_SENTENCE_LENGTH,
   normaliseSentence,
@@ -58,7 +59,7 @@ describe('catalogue rows', () => {
     }
   });
 
-  it('[TS-25] the no-traced-single-op row holds the fields and the message pair of row 61', () => {
+  it('[TS-25][regression] the no-traced-single-op row holds the fields, the presets, the host and the message pair of row 61', () => {
     const row = rowOf('no-traced-single-op');
     expect(row).toMatchObject({
       id: 'no-traced-single-op',
@@ -66,9 +67,12 @@ describe('catalogue rows', () => {
       needs: 'syntax',
       fix: 'fix',
       engine: 'L1',
+      presets: ['recommended', 'strict', 'migrate-from-effect'],
+      host: ['oxlint'],
       docRow: 'lint-and-tooling-plan §3.2d #61',
       status: 'built',
     });
+    expect(row).not.toHaveProperty('internal');
     expect(row?.messages['tracedSingleOp']).toStrictEqual({
       what: '`withSpan` wraps one named op, which already makes its own span, so the trace shows the same work twice',
       fix: 'remove `withSpan`; the op name already gives you a span',
@@ -169,10 +173,13 @@ describe('catalogue and the registered rules', () => {
     const builtBorrowed = CATALOGUE.filter(
       (row) => row.kind === 'borrowed' && row.status === 'built',
     );
-    expect(builtBorrowed.map((row) => row.id).toSorted()).toStrictEqual([
+    const expected = [
       'await-thenable',
+      'complexity',
       'consistent-type-assertions',
       'consistent-type-imports',
+      'max-depth',
+      'max-lines-per-function',
       'naming-convention',
       'no-async-promise-executor',
       'no-empty',
@@ -192,8 +199,14 @@ describe('catalogue and the registered rules', () => {
       'strict-boolean-expressions',
       'switch-exhaustiveness-check',
       'use-unknown-in-catch-callback-variable',
-    ]);
+      ...STRICT_TYPE_CHECKED_EXPECTED.map((rule) => rule.id),
+    ];
+    expect(expected).toHaveLength(90);
+    expect(builtBorrowed.map((row) => row.id).toSorted()).toStrictEqual(expected.toSorted());
     const CORE_IDS: ReadonlySet<string> = new Set([
+      'complexity',
+      'max-depth',
+      'max-lines-per-function',
       'no-async-promise-executor',
       'no-empty',
       'no-eval',
@@ -270,6 +283,6 @@ describe('catalogue messages', () => {
     const shared = sentences.filter(
       (sentence) => sentence.length >= MIN_SENTENCE_LENGTH && upstream.has(sentence),
     );
-    expect(shared).toEqual([]);
+    expect(shared).toStrictEqual([]);
   });
 });

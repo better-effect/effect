@@ -1,6 +1,5 @@
-import { causeOf, op } from '@better-effect/core';
-import type { Op } from '@better-effect/core';
-import { randomUUID } from 'node:crypto';
+import { causeOf, cryptoIds, op, provide } from '@better-effect/core';
+import type { IdSource, Op } from '@better-effect/core';
 import { dirname, join } from 'node:path';
 import type { CheckOptions, check } from '../check.ts';
 import { attempt } from '../airlocks/attempt.ts';
@@ -21,7 +20,7 @@ import {
   rollBackTree,
   snapshotOf,
 } from './fix-agent-git.ts';
-import type { ChangedEntry } from './fix-agent-git.ts';
+import type { ChangedEntry, Snapshot } from './fix-agent-git.ts';
 import { escapes, insideOf, isInScope } from './fix-agent-scope.ts';
 import { errorMessage } from '@better-effect/kernel/guards';
 
@@ -61,6 +60,12 @@ interface EntryRefusal {
   readonly blockedRule?: string;
 }
 
+interface BatchChange {
+  readonly files: readonly string[];
+  readonly before: number;
+  readonly after: number;
+}
+
 interface BatchContext {
   readonly live: ScopedCheck;
   readonly batch: number;
@@ -78,8 +83,16 @@ export const BETWEEN_LINE = 'check --fix: the working tree changed between batch
 export const confinementLine = (agent: string, flags: string): string =>
   `check --fix: ${agent} edits an isolated checkout under its own sandbox (${flags}); better-effect commits only a verified change`;
 
-const noProgressLine = (batch: number): string =>
-  `check --fix: batch ${String(batch)} stopped: no progress; rolled back`;
+const changeDetail = (change: BatchChange): string => {
+  const listed =
+    change.files.length > 0
+      ? `the agent changed ${change.files.join(', ')}`
+      : 'the agent changed no files';
+  return `${listed}; findings ${String(change.before)} before, ${String(change.after)} after`;
+};
+
+const noProgressLine = (batch: number, change: BatchChange): string =>
+  `check --fix: batch ${String(batch)} stopped: no progress; rolled back; ${changeDetail(change)}`;
 
 const stoppedLine = (batch: number, reason: string): string =>
   `check --fix: batch ${String(batch)} stopped: ${reason}`;
@@ -172,14 +185,14 @@ async function linkDependencies(run: AgentRun, dir: string): Promise<void> {
 const publish = (
   run: AgentRun,
   ctx: BatchContext,
-  tree: string,
+  snapshot: Snapshot,
   counts: { readonly before: number; readonly after: number },
 ) =>
   op('publish')(async (opCtx): Promise<BatchResult> => {
     const { ports, project } = run;
     const message = `check --fix agent batch ${String(ctx.batch)}: ${String(counts.before)} to ${String(counts.after)} findings`;
     const outcome = await publishTree(ports, project.cwd, {
-      tree,
+      tree: snapshot.tree,
       start: ctx.start,
       message,
       batch: ctx.batch,
@@ -192,7 +205,16 @@ const publish = (
       start: ctx.start,
       batch: ctx.batch,
     });
-    return stopped(trouble ?? noProgressLine(ctx.batch));
+    const change: BatchChange = {
+      files: snapshot.entries.map((entry) => entry.file),
+      before: counts.before,
+      after: live.total,
+    };
+    const line =
+      trouble === undefined
+        ? noProgressLine(ctx.batch, change)
+        : `${trouble}; ${changeDetail(change)}`;
+    return stopped(line);
   });
 
 const verified = (run: AgentRun, ctx: BatchContext, before: number) =>
@@ -206,9 +228,17 @@ const verified = (run: AgentRun, ctx: BatchContext, before: number) =>
     if (refusal !== undefined)
       return stopped(stoppedLine(ctx.batch, refusal.line), refusal.blockedRule);
     const after = (await opCtx.use(scopedCheck(run, { ...project, cwd: ctx.dir }))).total;
-    if (after >= before) return stopped(noProgressLine(ctx.batch));
+    if (after >= before) {
+      return stopped(
+        noProgressLine(ctx.batch, {
+          files: snapshot.entries.map((entry) => entry.file),
+          before,
+          after,
+        }),
+      );
+    }
     if (!(await isUnchanged(run, ctx.start))) return stopped(whileCheckedLine(ctx.batch));
-    return opCtx.use(publish(run, ctx, snapshot.tree, { before, after }));
+    return opCtx.use(publish(run, ctx, snapshot, { before, after }));
   });
 
 const inCheckout = (run: AgentRun, ctx: BatchContext) =>
@@ -217,7 +247,7 @@ const inCheckout = (run: AgentRun, ctx: BatchContext) =>
     const before = ctx.live.total;
     const batch = batchOf({ ...ctx.live.result, findings: ctx.live.findings }).text;
     const fixed = await attempt(async () =>
-      run.harness.fix({ batch, repo: ctx.dir, round: ctx.batch }),
+      run.harness.fix({ batch, repo: ctx.dir, round: ctx.batch, signal: opCtx.signal }),
     );
     if (fixed.kind !== 'ok') {
       return stopped(stoppedLine(ctx.batch, `agent failed: ${errorMessage(causeOf(fixed))}`));
@@ -227,11 +257,12 @@ const inCheckout = (run: AgentRun, ctx: BatchContext) =>
   });
 
 const oneBatch = (run: AgentRun, live: ScopedCheck, batch: number) =>
-  op('oneBatch')(async (ctx): Promise<BatchResult> => {
+  op<{ deps: { ids: IdSource } }>('oneBatch')(async (ctx): Promise<BatchResult> => {
     const { ports, project } = run;
-    if (!(await ports.git.isClean(project.cwd))) return stopped(BETWEEN_LINE);
-    const start = await ports.git.headSha(project.cwd);
-    const name = `${CHECKOUT_PREFIX}${randomUUID()}-${String(batch)}`;
+    const clean = await ports.git.isClean(project.cwd, { signal: ctx.signal });
+    if (!clean) return stopped(BETWEEN_LINE);
+    const start = await ports.git.headSha(project.cwd, { signal: ctx.signal });
+    const name = `${CHECKOUT_PREFIX}${ctx.deps.ids.randomUUID()}-${String(batch)}`;
     const dir = join(dirname(project.cwd), name);
     const added = await addCheckout(ports, project.cwd, dir, start);
     if (!added.ok) {
@@ -267,7 +298,7 @@ export const runAgentStep = (run: AgentRun, first: ScopedCheck): Op<readonly str
         runCheck: run.runCheck,
         tools: run.tools,
       };
-      const step = await ctx.use(oneBatch(activeRun, live, batch));
+      const step = await ctx.use(provide(oneBatch(activeRun, live, batch), { ids: cryptoIds }));
       if (step.kind === 'stopped') {
         lines.push(step.line);
         if (step.blockedRule === undefined) break;

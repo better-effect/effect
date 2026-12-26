@@ -1,6 +1,8 @@
 import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { NO_LIMIT } from '@better-effect/zf-model';
+import { isKnownMark, pauseMarkOf, withMark } from './progress.ts';
 import {
   attempt,
   isoOf,
@@ -20,7 +22,7 @@ import type { SelfCheck } from './finish-release.ts';
 import { releaseStep } from './finish-release-step.ts';
 import { afterRun, WORKTREE_OF } from './finish-state.ts';
 import type { WorktreeMode } from './finish-state.ts';
-import { traceStep } from './finish-tail.ts';
+import { detaches, traceStep } from './finish-tail.ts';
 import { endedFactsOf, logEnded } from './finish-ended.ts';
 import { settleLinks } from '@better-effect/zf-effects';
 import { sessionEnded } from './finish-end-session.ts';
@@ -63,17 +65,29 @@ function modeOf(c: CloseInput): WorktreeMode {
   return ending.toPlan && mode === 'remove' ? 'remove-when-clean' : mode;
 }
 
-function removal(c: CloseInput, held: Held): Op<readonly WorktreeEnd[], StateError> {
+function lateScratches(c: CloseInput, held: Held): boolean {
+  return c.d.lateScratches === true && held.run.worktree !== null && detaches(c, held);
+}
+
+function lateOf(c: CloseInput, held: Held): Op<readonly WorktreeEnd[], StateError> {
+  const mode = modeOf(c);
+  return mode === 'keep'
+    ? endScratches(c.d, held.run)
+    : removeWorktree(c.d, held.run, mode, 'scratches');
+}
+
+function removal(c: CloseInput, held: Held, late: boolean): Op<readonly WorktreeEnd[], StateError> {
   return op<{ errors: StateError }>('finish-removal')(async (ctx) => {
     const mode = modeOf(c);
     if (mode === 'keep') {
       const path = held.run.worktree?.path;
       const own: readonly WorktreeEnd[] =
         path === undefined ? [] : [{ path, kind: 'kept', why: 'the outcome keeps it' }];
-      return continues(c) ? own : [...own, ...(await ctx.use(endScratches(c.d, held.run)))];
+      const skip = late || continues(c);
+      return skip ? own : [...own, ...(await ctx.use(endScratches(c.d, held.run)))];
     }
     if (held.run.finish.worktreeRemoved) return [];
-    const ends = await ctx.use(removeWorktree(c.d, held.run, mode));
+    const ends = await ctx.use(removeWorktree(c.d, held.run, mode, late ? 'own' : 'all'));
     if (ends.every((end) => end.kind !== 'kept')) {
       await ctx.use(
         patchRun(c.d, c.slot, (run) => ({
@@ -146,6 +160,7 @@ function finished(
           slot: c.slot,
           vendor: held.slot.vendor,
           class: runEndClassOf(ending.outcome, ending.cause),
+          cause: ending.cause,
         },
         now,
       ),
@@ -157,7 +172,7 @@ function finished(
         slot: c.slot,
         issue: held.run.issue,
         state: held.run.state,
-        outcome: ending.outcome,
+        outcome: facts.outcome,
         minutes: facts.minutes,
         tokens: usage === undefined || usage.tokens === 'unknown' ? undefined : usage.tokens,
       },
@@ -202,7 +217,9 @@ function continued(c: CloseInput, held: Held): Op<FinishResult, StateError> {
 function pausedStep(c: CloseInput, held: Held): Op<CloseInput | undefined, StateError> {
   return op<{ errors: StateError }>('finish-paused')(async (ctx) => {
     const rounds = held.run.pausedRounds + 1;
-    if (rounds > c.d.pausedRounds) {
+    const mark =
+      c.d.pausedRounds === NO_LIMIT ? await ctx.use(pauseMarkOf(c.d, held.run)) : undefined;
+    if (rounds > c.d.pausedRounds || isKnownMark(held.run, mark)) {
       return {
         ...c,
         ending: endingOf({
@@ -213,7 +230,7 @@ function pausedStep(c: CloseInput, held: Held): Op<CloseInput | undefined, State
         }),
       };
     }
-    await ctx.use(patchRun(c.d, c.slot, (run) => ({ ...run, pausedRounds: rounds })));
+    await ctx.use(patchRun(c.d, c.slot, (run) => withMark({ ...run, pausedRounds: rounds }, mark)));
     await ctx.use(
       attempt(
         c.d.beatOf(c.slot)?.beatNow() ?? op('no-beat')(async () => Promise.resolve(undefined)),
@@ -288,10 +305,11 @@ function endsOf(
   c: CloseInput,
   fresh: Held,
   stopped: SessionEnd,
+  late: boolean,
 ): Op<readonly WorktreeEnd[], StateError> {
   return op<{ errors: StateError }>('finish-ends')(async (ctx) => {
     if (stopped.kind === 'held') return ctx.use(keptWhole(c, fresh, stopped.why));
-    const ends = await ctx.use(removal(c, heldOf(c.d, c.slot) ?? fresh));
+    const ends = await ctx.use(removal(c, heldOf(c.d, c.slot) ?? fresh, late));
     if (continues(c)) return ends;
     return [...ends, ...(await ctx.use(asideOf(c, heldOf(c.d, c.slot) ?? fresh)))];
   });
@@ -299,6 +317,25 @@ function endsOf(
 
 function continues(c: CloseInput): boolean {
   return c.ending.outcome === 'paused' && !c.ending.kept && c.r.stopping === 'none';
+}
+
+interface Closing {
+  readonly fresh: Held;
+  readonly stopped: SessionEnd;
+  readonly text: string;
+}
+
+function endsThenTrace(c: CloseInput, input: Closing): Op<Usage | undefined, StateError> {
+  return op<{ errors: StateError }>('finish-ends-then-trace')(async (ctx) => {
+    const { fresh, stopped, text } = input;
+    const later = stopped.kind !== 'held' && lateScratches(c, heldOf(c.d, c.slot) ?? fresh);
+    const work = endsOf(c, fresh, stopped, later);
+    const ends = await ctx.use(timedBy(meterOf(c), 'close:worktrees', work));
+    const posting = heldOf(c.d, c.slot) ?? fresh;
+    const late = later ? lateOf(c, posting) : undefined;
+    const facts = { check: text, ends, late };
+    return ctx.use(timedBy(meterOf(c), 'close:trace', traceStep(c, posting, facts)));
+  });
 }
 
 export function close(c: CloseInput): Op<FinishResult, StateError> {
@@ -312,11 +349,7 @@ export function close(c: CloseInput): Op<FinishResult, StateError> {
     }
     const fresh = heldOf(c.d, c.slot) ?? held;
     const stopped = await ctx.use(sessionEnded(c.d, c.slot, fresh));
-    const ends = await ctx.use(timedBy(meterOf(c), 'close:worktrees', endsOf(c, fresh, stopped)));
-    const posting = heldOf(c.d, c.slot) ?? fresh;
-    const usage = await ctx.use(
-      timedBy(meterOf(c), 'close:trace', traceStep(c, posting, { check: text, ends })),
-    );
+    const usage = await ctx.use(endsThenTrace(c, { fresh, stopped, text }));
     const settled = heldOf(c.d, c.slot) ?? fresh;
     return continues(c) ? ctx.use(continued(c, settled)) : ctx.use(finished(c, settled, usage));
   });

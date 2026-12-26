@@ -152,7 +152,7 @@ export function spelledLiterals(root: string): readonly string[] {
   const deps = read(root, DEPS);
   const start = deps.indexOf('const RELEASE_VERSIONS');
   expect(start).toBeGreaterThanOrEqual(0);
-  const block = deps.slice(start, deps.indexOf('};', start));
+  const block = deps.slice(start, deps.indexOf('\n}', start));
   const releases = [...block.matchAll(/': '([^']+)'/g)].map((match) => String(match[1]));
   expect(releases.length).toBeGreaterThan(0);
   const single = (file: string, name: string): string =>

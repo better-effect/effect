@@ -10,7 +10,7 @@ import {
   FILES,
   OPEN_CHANNEL,
   PAIR_TRIES,
-  POLL_MS,
+  PAIR_WAIT_MS,
   WORKSPACES_TOOL,
 } from './config.ts';
 import { stepOf } from './model/guide.ts';
@@ -213,7 +213,7 @@ async function paired(input: SetupInput, config: LocalConfig): Promise<Outcome<s
   for (const line of stepOf('pair')) input.print(line);
   input.print(`  THE CODE: ${code}`);
   for (let tries = 0; tries < PAIR_TRIES && input.running(); tries += 1) {
-    await input.sleep(POLL_MS);
+    await input.sleep(PAIR_WAIT_MS);
     const fresh = await newEntries(chat, cursor);
     if (fresh.kind !== 'ok') return fresh;
     const author = pairedAuthor(fresh.value, code);

@@ -7,7 +7,7 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { emittedName } from '../kit/emitted-names.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { isTestFile } from '../kit/test-file.ts';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
 import { provideCheck } from './migrate-run/provide-calls.ts';
 import { runnerChecks } from './migrate-run/run-calls.ts';
@@ -59,7 +59,7 @@ export const migrateRunRule: YagniRule = Object.freeze(
       docs: {
         description:
           'Replace Effect run functions with run, wrapped in unwrap where the caller relied on the rejection.',
-        url: guideUrl('running'),
+        url: guideURL('running'),
       },
       messages: messagesOf('migrate-run'),
     },

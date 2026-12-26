@@ -5,6 +5,7 @@ import { failLine, messageOf } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import type { EnsureReport } from '@better-effect/zf-sessions';
 import type { DirectorEnd, LoopContext, LoopMemory } from './loop-context.ts';
+import { jobsOfPlan, poolPlanOf } from './pool-plan.ts';
 import { resumeAsked } from './loop-resume.ts';
 import { lateStop } from './stop-resume-end.ts';
 import { resumeStop } from './stop-resume.ts';
@@ -121,10 +122,11 @@ export function ensureSlotsRetrying(
       const ensured = await task.use(
         settle(
           steps.ensureSlots({
-            answer: plan.answer,
+            answer: poolPlanOf(plan).answer,
             coreId: memory.coreID,
-            jobs: plan.flags.jobs,
+            jobs: jobsOfPlan(plan),
             leftOut: plan.leftOut ?? [],
+            ...(memory.claimFirst.on ? { resumed: true } : {}),
           }),
         ),
       );

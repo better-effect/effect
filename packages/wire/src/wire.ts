@@ -1,6 +1,6 @@
 import { NamedError, causeOf, err, ok, panic, unreachable } from '@better-effect/core';
 import type { Op, Result, RunContext } from '@better-effect/core';
-import { cancellation } from './cancellation.ts';
+import { cancellation } from '@better-effect/kernel/internal';
 import { CAPTURE_TURNS, captured, thrownOf, turns } from './captured.ts';
 import type { Captured } from './captured.ts';
 
@@ -9,26 +9,50 @@ declare class Bivariant<E> {
   use<A>(sub: Op<A, E>): Promise<A>;
 }
 
+/**
+ * The second argument of a factory: the abort signal of the build, `fail` for a typed failure and `use` to run an op.
+ * @see https://better-effect.dev/api/wire/FactoryContext
+ */
 export interface FactoryContext<E = never> {
   readonly signal: AbortSignal;
   readonly fail: Bivariant<E>['fail'];
   readonly use: Bivariant<E>['use'];
 }
 
+/**
+ * A record with one factory for each dependency of `D`, where each factory receives all of `D`.
+ * @see https://better-effect.dev/api/wire/Factories
+ */
 export type Factories<D, E = never> = {
   readonly [K in keyof D]: (deps: D, context: FactoryContext<E>) => D[K] | PromiseLike<D[K]>;
 };
 
+/**
+ * The widest type of the factories that `wire` accepts.
+ * @see https://better-effect.dev/api/wire/FactoryRecord
+ */
 export type FactoryRecord = Readonly<
   Record<string, (deps: never, context: FactoryContext) => unknown>
 >;
 
+/**
+ * The type of the dependencies that a factory reads.
+ * @see https://better-effect.dev/api/wire/InputOf
+ */
 export type InputOf<Fn> = Fn extends (deps: infer In, ...rest: never[]) => unknown ? In : never;
 
+/**
+ * The dependencies that a record of factories builds, each with the awaited type of its factory.
+ * @see https://better-effect.dev/api/wire/WiredDeps
+ */
 export type WiredDeps<F> = {
   readonly [K in keyof F]: F[K] extends (...args: never[]) => infer R ? Awaited<R> : never;
 };
 
+/**
+ * The error type that a factory declares through its context.
+ * @see https://better-effect.dev/api/wire/FactoryError
+ */
 export type FactoryError<Fn> = Fn extends (deps: never, context: infer C) => unknown
   ? unknown extends C
     ? never
@@ -37,13 +61,31 @@ export type FactoryError<Fn> = Fn extends (deps: never, context: infer C) => unk
       : never
   : never;
 
+/**
+ * The union of the error types that the factories of a record declare.
+ * @see https://better-effect.dev/api/wire/WireErrors
+ */
 export type WireErrors<F> = F extends unknown
   ? { [K in keyof F]-?: FactoryError<F[K]> }[keyof F]
   : never;
 
-export type BadInputs<F> = {
-  [K in keyof F]: WiredDeps<F> extends InputOf<F[K]> ? never : K;
-}[keyof F];
+type LiteralKey<K> = string extends K ? never : number extends K ? never : K;
+
+type LiteralKeyMembers<F> = {
+  [K in keyof F as LiteralKey<K>]: F[K];
+};
+
+type UnsatisfiedLiteralKeys<F> = {
+  [K in keyof F as LiteralKey<K>]-?: WiredDeps<F> extends InputOf<F[K]> ? never : K;
+};
+
+/**
+ * The keys of the factories whose input the built dependencies do not match.
+ * @see https://better-effect.dev/api/wire/BadInputs
+ */
+export type BadInputs<F> =
+  | { [K in keyof F]: WiredDeps<F> extends InputOf<F[K]> ? never : K }[keyof F]
+  | UnsatisfiedLiteralKeys<F>[keyof UnsatisfiedLiteralKeys<F>];
 
 type RejectsInput<D, Fn> = Fn extends (...args: never[]) => unknown
   ? [D] extends [InputOf<Fn>]
@@ -51,10 +93,13 @@ type RejectsInput<D, Fn> = Fn extends (...args: never[]) => unknown
     : true
   : never;
 
+type RefusedKeys<M, D> = {
+  [K in keyof M]: true extends RejectsInput<D, M[K]> ? K : never;
+}[keyof M];
+
 type MapProblems<F> =
-  | {
-      [K in keyof F]: true extends RejectsInput<WiredDeps<F>, F[K]> ? K : never;
-    }[keyof F]
+  | RefusedKeys<F, WiredDeps<F>>
+  | RefusedKeys<LiteralKeyMembers<F>, WiredDeps<F>>
   | Extract<keyof F, 'background'>;
 
 type WireProblems<F> = F extends unknown
@@ -63,26 +108,46 @@ type WireProblems<F> = F extends unknown
       | (F extends { readonly background: unknown } ? 'background' : never)
   : never;
 
+/**
+ * The type that `wire` returns in place of a wiring when the factories `K` do not fit together.
+ * @see https://better-effect.dev/api/wire/WireInputError
+ */
 export interface WireInputError<K> {
   readonly "wire: these factories read a missing dep, a dep of the wrong type, or the reserved key 'background'": K;
 }
 
+/**
+ * The return type of `wire`: a `Wiring`, or a `WireInputError` that names the factories with a problem.
+ * @see https://better-effect.dev/api/wire/WireResult
+ */
 export type WireResult<F> = [WireProblems<F>] extends [never]
   ? Wiring<F>
   : WireInputError<WireProblems<F>>;
 
+/**
+ * The options of `wire`: a signal that aborts the build, what happens after a failed build, and an eager start.
+ * @see https://better-effect.dev/api/wire/WireOptions
+ */
 export interface WireOptions {
   readonly signal?: AbortSignal;
   readonly onBuildFailure?: 'retry' | 'keep';
   readonly eager?: boolean;
 }
 
+/**
+ * The values that `wire` uses for `eager` and `onBuildFailure` when the options leave them out.
+ * @see https://better-effect.dev/api/wire/WIRE_DEFAULTS
+ */
 export const WIRE_DEFAULTS: { readonly eager: false; readonly onBuildFailure: 'retry' } =
   Object.freeze({
     eager: false,
     onBuildFailure: 'retry',
   });
 
+/**
+ * An op that returns the built dependencies, and a handle that disposes them.
+ * @see https://better-effect.dev/api/wire/Wiring
+ */
 export interface Wiring<F> extends Op<WiredDeps<F>, WireErrors<F>>, AsyncDisposable {
   readonly built: boolean;
 }
@@ -135,10 +200,9 @@ function startBuild(
   outer: AbortSignal | undefined,
   starter: RunContext | undefined,
 ): Started {
-  const { signal, cancel } = cancellation();
+  const { signal, abort: cancel } = cancellation();
   const stack = new AsyncDisposableStack();
   const built = new Map<string, unknown>();
-  const started = new Set<string>();
   const waits = new Map<string, string>();
   const endings: Ending[] = [];
   const state = { closed: false, finished: false };
@@ -218,7 +282,6 @@ function startBuild(
     if (attempt.status === 'fulfilled') await captured(async () => release(attempt.value, true));
   };
   const entry = async (key: string, factory: Factory): Promise<void> => {
-    started.add(key);
     for (;;) {
       const touched: string[] = [];
       const deps = new Proxy(
@@ -228,8 +291,7 @@ function startBuild(
             if (typeof name !== 'string' || !Object.hasOwn(factories, name)) return undefined;
             if (built.has(name)) return built.get(name);
             touched.push(name);
-            if (started.has(name)) panic(PARK);
-            return undefined;
+            return panic(PARK);
           },
         },
       );
@@ -339,6 +401,10 @@ function describeOnBuildFailure(value: unknown): string {
   return typeof value;
 }
 
+/**
+ * Builds a record of dependencies from factories that can read each other, and shares one build between callers.
+ * @see https://better-effect.dev/api/wire/wire
+ */
 export function wire<const F extends FactoryRecord>(
   factories: F,
   options?: WireOptions,

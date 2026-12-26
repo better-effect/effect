@@ -83,7 +83,15 @@ describe('github tracker modules: unit tests generated from this BDD description
       exec: () => async () => Promise.resolve(ok({ code: 0, stdout: '', stderr: '' })),
     });
     expect(Object.keys(port).toSorted()).toStrictEqual(
-      [...Object.keys(TRACKER_METHODS), 'heldItems', 'pauseUntil', 'pausedUntil'].toSorted(),
+      [
+        ...Object.keys(TRACKER_METHODS),
+        'changes',
+        'ciRuns',
+        'ciTexts',
+        'heldItems',
+        'pauseUntil',
+        'pausedUntil',
+      ].toSorted(),
     );
   });
 

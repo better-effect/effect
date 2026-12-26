@@ -1,14 +1,17 @@
-import { op, settleSync } from '@better-effect/kernel';
+import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { API_REPORT_COMMAND, RED_REPOSITORY_COMMAND } from './gate-ci-names.ts';
 import type { CiGateName } from './gate-ci-names.ts';
 import { faultOf, nxFailedIn, verdictLess } from './gate-fault.ts';
 import { failedTasksOf, uncolored } from './gate-parse.ts';
 import { findingOf } from './gate-findings.ts';
-import { followUp, runOf } from './gate-run.ts';
+import { executedOf } from './gate-executed.ts';
+import { followUp } from './gate-run.ts';
 import type { Gate, Ran } from './gate-run.ts';
-import { taskTextOf } from './gate-task-lines.ts';
+import { LINT_PARTY, runsBeside, withNoTasksBefore } from './gate-lint-parts.ts';
+import { taskBodyOf, taskTextOf } from './gate-task-lines.ts';
 import type { Step } from './gate-types.ts';
+import { pathMatcherOf } from './path-patterns.ts';
 
 export const API_REPORT_EXIT =
   'The director writes the report files again itself: run no generator and edit no report by hand. Fix the source that the finding names, for example a public export with no doc block, and send the change again. When the source is right, send `change` with no edited file, and the director writes the reports.';
@@ -20,13 +23,13 @@ const SWEEP_FAILURE: Readonly<RegExp> = Object.freeze(
 );
 const SHOWN = 10;
 
-interface Failure {
+export interface Failure {
   readonly ran: Ran;
   readonly text: string;
   readonly tasks: readonly string[];
 }
 
-function failureOf(gate: CiGateName, ran: Ran): Failure | Step {
+export function failureOf(gate: CiGateName, ran: Ran): Failure | Step {
   const fault = faultOf(gate, ran);
   if (fault !== undefined) return fault;
   if (ran.code === 0) return { kind: 'ok' };
@@ -37,7 +40,7 @@ function failureOf(gate: CiGateName, ran: Ran): Failure | Step {
 
 export function apiReport(g: Gate): Op<Step> {
   return op('gate-api-report')(async (ctx) => {
-    const ran = await ctx.use(runOf(g, 'api-report', API_REPORT_COMMAND, { heavy: true }));
+    const ran = await ctx.use(executedOf(g, 'api-report', API_REPORT_COMMAND));
     const found = failureOf('api-report', ran);
     if ('kind' in found) return found;
     const tasks = found.tasks.map((task) => taskTextOf(found.text, task));
@@ -50,14 +53,6 @@ export function apiReport(g: Gate): Op<Step> {
       tasks: found.tasks,
     };
   });
-}
-
-function matcherOf(patterns: readonly string[]): (file: string) => boolean {
-  const made = patterns.flatMap((source) => {
-    const pattern = settleSync(() => new RegExp(source, 'u'));
-    return pattern.kind === 'ok' ? [pattern.value] : [];
-  });
-  return (file) => made.some((pattern) => pattern.test(file));
 }
 
 interface LintReport {
@@ -84,10 +79,21 @@ function shownOf(lines: readonly string[]): string {
   return `${lines.slice(0, SHOWN).join(' | ')}${more}`;
 }
 
-function redStep(found: Failure, frozen: (file: string) => boolean): Step {
+function lintTextOf(found: Failure, exact: boolean): string {
+  if (!found.tasks.includes(LINT_TASK)) return '';
+  const body = exact ? taskBodyOf(found.text, LINT_TASK) : undefined;
+  return body === undefined ? found.text : body.join('\n');
+}
+
+interface RedJudge {
+  readonly exact: boolean;
+  readonly frozen: (file: string) => boolean;
+}
+
+function redStep(found: Failure, how: RedJudge): Step {
+  const { exact, frozen } = how;
   const others = found.tasks.filter((task) => task !== LINT_TASK);
-  const linted = found.tasks.includes(LINT_TASK);
-  const { findings, sweeps, counted } = lintReportOf(linted ? found.text : '');
+  const { findings, sweeps, counted } = lintReportOf(lintTextOf(found, exact));
   const own = findings.filter((finding) => frozen(finding.file)).map((finding) => finding.line);
   const parts = [
     ...others.map((task) => taskTextOf(found.text, task)),
@@ -108,8 +114,12 @@ function redStep(found: Failure, frozen: (file: string) => boolean): Step {
 
 export function redRepository(g: Gate): Op<Step> {
   return op('gate-red-repository')(async (ctx) => {
-    const ran = await ctx.use(runOf(g, 'red-repository', RED_REPOSITORY_COMMAND, { heavy: true }));
+    const here = { command: withNoTasksBefore(RED_REPOSITORY_COMMAND), party: LINT_PARTY };
+    const how = (await ctx.use(runsBeside(g))) ? { here } : {};
+    const ran = await ctx.use(executedOf(g, 'red-repository', RED_REPOSITORY_COMMAND, how));
     const found = failureOf('red-repository', ran);
-    return 'kind' in found ? found : redStep(found, matcherOf(g.i.commands.frozenPaths));
+    if ('kind' in found) return found;
+    const { exactJudge = false, frozenPaths } = g.i.commands;
+    return redStep(found, { exact: exactJudge, frozen: pathMatcherOf(frozenPaths) });
   });
 }

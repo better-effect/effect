@@ -1,4 +1,4 @@
-import { recover } from '@better-effect/core';
+import { all, recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
@@ -17,7 +17,7 @@ import type { ScratchContext } from './scratch-request.ts';
 
 export type SpecContext = Pick<
   ScratchContext,
-  'exec' | 'files' | 'mainClone' | 'nxCacheFolder' | 'signal' | 'measureMs'
+  'exec' | 'files' | 'mainClone' | 'nxCacheFolder' | 'signal' | 'measureMs' | 'orderSpeed'
 >;
 
 export interface SpecRun {
@@ -84,7 +84,7 @@ function lineOf(rstest: string, relative: string, config: string | undefined): s
     .join(' ');
 }
 
-function noteOf(read: ReportRead): string | undefined {
+export function noteOf(read: ReportRead): string | undefined {
   if (read.counts === undefined)
     return 'the run printed no report that the agent-director can read';
   return read.complete ? undefined : 'the report of the run is not complete';
@@ -150,12 +150,35 @@ export function runSpec(
   });
 }
 
+function runTogether(
+  context: SpecContext,
+  place: { readonly tree: string; readonly where: string },
+  specs: readonly string[],
+): Op<readonly SpecRun[]> {
+  const isE2e = (spec: string): boolean => spec.endsWith(E2E_SUFFIX);
+  return op('run-specs-together')(async (ctx) => {
+    const plain = specs.filter((spec) => !isE2e(spec));
+    const runs = new Map<string, SpecRun>();
+    const kept = await ctx.use(all(plain.map((spec) => runSpec(context, place, spec))));
+    for (const run of kept) runs.set(run.spec, run);
+    for (const spec of specs.filter(isE2e)) {
+      if (context.signal.aborted) break;
+      runs.set(spec, await ctx.use(runSpec(context, place, spec)));
+    }
+    return specs.flatMap((spec) => runs.get(spec) ?? []);
+  });
+}
+
 export function runSpecs(
   context: SpecContext,
   place: { readonly tree: string; readonly where: string },
   specs: readonly string[],
 ): Op<readonly SpecRun[] | undefined> {
   return op('run-specs')(async (ctx) => {
+    if (context.orderSpeed?.parallelRuns === true) {
+      const runs = await ctx.use(runTogether(context, place, specs));
+      return context.signal.aborted ? undefined : runs;
+    }
     const done: SpecRun[] = [];
     for (const spec of specs) {
       done.push(await ctx.use(runSpec(context, place, spec)));

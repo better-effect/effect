@@ -1,9 +1,17 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { claimRef } from '@better-effect/tools-pick';
-import { CLAIM_STEP, giveBackRef, limitedOnce, markersOf, tried } from './claim-io.ts';
-import type { ClaimPorts } from './claim-io.ts';
-import type { StateError, TrackerError, WorkState } from '@better-effect/zf-model';
+import {
+  CLAIM_STEP,
+  giveBackRef,
+  limitedBy,
+  limitedOnce,
+  limitOf,
+  markersOf,
+  tried,
+} from './claim-io.ts';
+import type { ClaimLimit, ClaimPorts } from './claim-io.ts';
+import type { Skip, StateError, TrackerError, WorkState } from '@better-effect/zf-model';
 import { withReadBack, leaseUntilOf, skipOf, RUN_FILES } from '@better-effect/zf-model';
 import {
   claimLine,
@@ -45,7 +53,7 @@ function postClaim(
 ): Op<
   | { readonly kind: 'posted'; readonly id: number }
   | { readonly kind: 'pending' }
-  | { readonly kind: 'failed' }
+  | { readonly kind: 'failed'; readonly limited: ClaimLimit | undefined }
 > {
   return op('claim-post')(async (ctx) => {
     for (let attempt = 1; attempt <= POST_TRIES; attempt += 1) {
@@ -53,7 +61,9 @@ function postClaim(
         tried(ports, () => ports.tracker.postComment(input.issue, line), false),
       );
       if (got.ok) return { kind: 'posted', id: got.value.id };
-      if (got.error.class !== 'ambiguous-write') return { kind: 'failed' };
+      if (got.error.class !== 'ambiguous-write') {
+        return { kind: 'failed', limited: limitOf(got.error) };
+      }
       const read = await ctx.use(tried(ports, () => ports.tracker.comments(input.issue)));
       if (!read.ok) return { kind: 'pending' };
       const found = markersOf(read.value).find(
@@ -98,7 +108,7 @@ export function recordClaimPost(
                 ...slot,
                 phase: 'claimed',
                 runsDone: slot.runsDone + 1,
-                run: { ...slot.run, claimCommentId: id },
+                run: { ...slot.run, claimCommentId: id, cause: null },
               }
             : slot,
         ),
@@ -143,12 +153,12 @@ function finishClaim(
     const posted = await ctx.use(postClaim(ports, input, started.runId, line));
     if (posted.kind === 'pending')
       return { kind: 'pending', why: 'the claim marker is unverified' };
-    if (posted.kind === 'failed')
-      return ctx.use(
-        abandoned(ports, input, started, skipOf('unknown', 'the claim marker was refused')),
-      );
+    if (posted.kind === 'failed') {
+      const skip = skipOf('unknown', 'the claim marker was refused');
+      return limitedBy(await ctx.use(abandoned(ports, input, started, skip)), posted.limited);
+    }
     await ctx.use(recordClaimPost(ports.state, input.slot, posted.id));
-    const after = await ctx.use(readAfterPost(ports, fresh.issue));
+    const after = await ctx.use(readAfterPost(ports, fresh.issue, started.ref));
     if (!after.assigned) {
       ports.log.event({ slot: input.slot, runId: started.runId, event: 'assign-failed' });
     }
@@ -165,7 +175,13 @@ function finishClaim(
       );
       return back.kind === 'rejected' ? { kind: 'own-untrusted', why: UNTRUSTED_WHY } : back;
     }
-    const read = await ctx.use(readBack(ports, input, started, { sha, refs: after.refs }));
+    const read = await ctx.use(
+      readBack(ports, input, started, {
+        ...after,
+        sha,
+        commentId: posted.id,
+      }),
+    );
     if (read === 'lost') {
       return {
         kind: 'lost',
@@ -176,6 +192,19 @@ function finishClaim(
     return { kind: 'claimed', claimed: claimedOf(input, started, posted.id, fresh, continues) };
   });
 }
+
+const TOOK_OVER = 'a newer claim took over';
+const CHANGED = 'the item changed after the create';
+const WAITS = 'waits for the owner';
+const REFUSED: Readonly<Record<Exclude<Verdict, 'go'>, Skip & { readonly isOwnRef: boolean }>> =
+  Object.freeze({
+    stay: Object.freeze({ code: 'live-claim', why: TOOK_OVER, isOwnRef: false }),
+    'stay-moved': Object.freeze({ code: 'stage-moved', why: TOOK_OVER, isOwnRef: false }),
+    'stay-waits': Object.freeze({ code: 'wait-owner', why: WAITS, isOwnRef: false }),
+    moved: Object.freeze({ code: 'stage-moved', why: CHANGED, isOwnRef: true }),
+    held: Object.freeze({ code: 'live-claim', why: CHANGED, isOwnRef: true }),
+    waits: Object.freeze({ code: 'wait-owner', why: WAITS, isOwnRef: true }),
+  });
 
 function checked(
   ports: ClaimPorts,
@@ -191,15 +220,9 @@ function checked(
     }
     const verdict = verdictFor(fresh.value);
     if (verdict === 'go') return fresh.value;
-    if (verdict === 'stay' || verdict === 'stay-moved') {
-      const code = verdict === 'stay' ? 'live-claim' : 'stage-moved';
-      return ctx.use(rejected(ports, input, started, skipOf(code, 'a newer claim took over')));
-    }
-    const changed = skipOf(
-      verdict === 'moved' ? 'stage-moved' : 'live-claim',
-      'the item changed after the create',
-    );
-    return ctx.use(abandoned(ports, input, started, changed));
+    const { code, why, isOwnRef } = REFUSED[verdict];
+    const skip = skipOf(code, why);
+    return ctx.use((isOwnRef ? abandoned : rejected)(ports, input, started, skip));
   });
 }
 
@@ -225,8 +248,11 @@ export function claimItem(ports: ClaimPorts, input: ClaimInput): Op<ClaimResult,
         await ctx.use(ports.files.write(started.runDir, RUN_FILES.refCreated, ''));
         return { kind: 'pending', why: 'the claim ref create is unclear: recover resolves it' };
       }
-      const code = created === 'exists' ? 'claim-ref' : 'unknown';
-      return ctx.use(rejected(ports, input, started, skipOf(code, `claim ref ${created}`)));
+      if (created === 'exists') {
+        return ctx.use(rejected(ports, input, started, skipOf('claim-ref', 'claim ref exists')));
+      }
+      const refused = skipOf('unknown', 'claim ref failed');
+      return limitedBy(await ctx.use(rejected(ports, input, started, refused)), created.limited);
     }
     await ctx.use(ports.files.write(started.runDir, RUN_FILES.refCreated, ''));
     const found = await ctx.use(
@@ -252,14 +278,24 @@ export function continuePaused(
   input: ClaimInput & { readonly old: ClaimMarker },
 ): Op<ClaimResult, StateError> {
   return op<{ errors: StateError }>('claim-continue-paused')(async (ctx) => {
-    const kept = ports.state.get().slots.find((slot) => slot.slot === input.slot)
-      ?.run?.pausedRounds;
+    const kept = ports.state.get().slots.find((slot) => slot.slot === input.slot)?.run;
+    const marks = kept?.progressMarks;
     const paused =
-      kept ?? pausedRoundsOf(markersOf(input.snapshot.issueComments), input.worker.agentId);
+      kept?.pausedRounds ??
+      pausedRoundsOf(markersOf(input.snapshot.issueComments), input.worker.agentId);
     const started = await ctx.use(begin(ports, input));
     await ctx.use(
       patchSlot(ports.state, input.slot, (slot) =>
-        slot.run === null ? slot : { ...slot, run: { ...slot.run, pausedRounds: paused } },
+        slot.run === null
+          ? slot
+          : {
+              ...slot,
+              run: {
+                ...slot.run,
+                pausedRounds: paused,
+                ...(marks === undefined ? {} : { progressMarks: marks }),
+              },
+            },
       ),
     );
     const { old } = input;

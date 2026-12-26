@@ -1,5 +1,5 @@
 import { all } from '@better-effect/core';
-import { op } from '@better-effect/kernel';
+import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { IssueSnapshot, TrackerComment } from '@better-effect/zf-model';
 import { freshComments } from '@better-effect/zf-ports';
@@ -26,14 +26,25 @@ function assigned(ports: ClaimPorts, issue: IssueSnapshot): Op<boolean> {
   });
 }
 
-export function readAfterPost(ports: ClaimPorts, item: IssueSnapshot): Op<PostReads> {
+function refsNow(ports: ClaimPorts, ref: string | undefined): Op<Got<readonly string[]>> {
+  return op('claim-refs-now')(async (ctx) => {
+    const { refSha } = ports.tracker;
+    if (ref !== undefined && refSha !== undefined) {
+      const read = await ctx.use(settle(refSha(ref)));
+      if (read.kind === 'ok') return { ok: true, value: read.value === undefined ? [] : [ref] };
+    }
+    return ctx.use(tried(ports, () => ports.tracker.claimRefs()));
+  });
+}
+
+export function readAfterPost(ports: ClaimPorts, item: IssueSnapshot, ref?: string): Op<PostReads> {
   const issue = item.number;
   return op('claim-read-after-post')(async (ctx) => {
     const read = await ctx.use(
       all({
         assigned: assigned(ports, item),
         comments: tried(ports, () => freshComments(ports.tracker, issue)),
-        refs: tried(ports, () => ports.tracker.claimRefs()),
+        refs: refsNow(ports, ref),
       }),
     );
     return { assigned: read.assigned, comments: read.comments, refs: read.refs };
@@ -47,27 +58,41 @@ export function ownMarkerIsUntrusted(
   return comments.ok && comments.value.some((each) => each.id === commentID && !each.trusted);
 }
 
+type Standing = 'own' | 'overtaken' | 'unknown';
+
+function standingOf(
+  comments: Got<readonly TrackerComment[]>,
+  own: { readonly runId: string; readonly id: number },
+): Standing {
+  if (!comments.ok || !comments.value.some((each) => each.id === own.id)) return 'unknown';
+  const newest = newestOf(markersOf(comments.value));
+  return newest?.kind === 'claim' && newest.run === own.runId ? 'own' : 'overtaken';
+}
+
 export function readBack(
   ports: ClaimPorts,
   input: ClaimInput,
   started: Started,
-  seen: { readonly sha: string | undefined; readonly refs: Got<readonly string[]> },
+  seen: Pick<PostReads, 'comments' | 'refs'> & {
+    readonly sha: string | undefined;
+    readonly commentId: number;
+  },
 ): Op<'claimed' | 'lost'> {
   return op('claim-read-back')(async (ctx) => {
     const { sha, refs } = seen;
+    const own = { runId: started.runId, id: seen.commentId };
+    if (standingOf(seen.comments, own) === 'overtaken') return 'lost';
     if (!refs.ok || refIsIn(refs.value, started.ref) || sha === undefined) return 'claimed';
-    const owns = async (): Promise<boolean | undefined> => {
+    const standing = async (): Promise<Standing> => {
       const read = await ctx.use(tried(ports, () => freshComments(ports.tracker, input.issue)));
-      if (!read.ok) return undefined;
-      const newest = newestOf(markersOf(read.value));
-      return newest?.kind === 'claim' && newest.run === started.runId;
+      return standingOf(read, own);
     };
-    const first = await owns();
-    if (first !== true) return first === false ? 'lost' : 'claimed';
+    const first = await standing();
+    if (first !== 'own') return first === 'overtaken' ? 'lost' : 'claimed';
     const again = await ctx.use(
       tried(limitedOnce(ports), () => ports.tracker.createRef(started.ref, sha), false),
     );
     if (!again.ok || again.value === 'created') return 'claimed';
-    return (await owns()) === false ? 'lost' : 'claimed';
+    return (await standing()) === 'overtaken' ? 'lost' : 'claimed';
   });
 }

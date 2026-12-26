@@ -99,12 +99,19 @@ describe('run report gather: unit tests generated from this BDD description: Giv
     expect(read.acceptedAt).toBe(T0 + 32 * MIN);
   });
 
-  it('[ADRR-42] the target of the state swap in the accepted result comes out, and an accepted result with no swap has none (valid, invalid)', async () => {
-    const swap = { kind: 'swap-state-label', from: 'red-review', to: 'green' };
+  it('[ADRR-42] the target, the row and the summary of the state swap in the accepted result come out, and an accepted result with no swap has none (valid, invalid)', async () => {
+    const swap = {
+      kind: 'swap-state-label',
+      from: 'red-review',
+      to: 'green',
+      row: 'tests-approve',
+    };
     const read = await facts(
-      memoryFolder({ [`${DIR}/result-accepted.json`]: JSON.stringify({ effects: [swap] }) }),
+      memoryFolder({
+        [`${DIR}/result-accepted.json`]: JSON.stringify({ effects: [swap], summary: 'x' }),
+      }),
     );
-    expect(read.swapTo).toBe('green');
+    expect(read).toMatchObject({ swapTo: 'green', swapRow: 'tests-approve', summary: 'x' });
     expect((await facts(seeded())).swapTo).toBeUndefined();
   });
 
@@ -148,14 +155,20 @@ describe('run report gather: unit tests generated from this BDD description: Giv
     });
     const text = [saved, endLine({ run: RUN, at: '2026-12-20T09:40:00.000Z' })].join('\n');
     expect(runsRootOf(parseEvents(text).events)).toBe('/repo/.git/scratch');
-    const found = await gathered({ files, eventsText: text, runsRoot: undefined, from: 0, to: 1 });
+    const found = await gathered({
+      files,
+      eventsText: text,
+      runsRoot: undefined,
+      from: 0,
+      to: T0 + 60 * MIN,
+    });
     expect(found.times[0]?.state).toBe('red-review');
     const lost = await gathered({
       files,
       eventsText: endLine({ run: RUN, at: '2026-12-20T09:40:00.000Z' }),
       runsRoot: undefined,
       from: 0,
-      to: 1,
+      to: T0 + 60 * MIN,
     });
     expect(lost.unreadable).toBe(1);
     expect(lost.ends).toHaveLength(1);
@@ -167,7 +180,7 @@ describe('run report gather: unit tests generated from this BDD description: Giv
       eventsText: undefined,
       runsRoot: undefined,
       from: 0,
-      to: 1,
+      to: T0 + 60 * MIN,
     });
     expect(empty.ends).toStrictEqual([]);
     expect(empty.unreadable).toBe(0);
@@ -202,7 +215,7 @@ describe('run report gather: unit tests generated from this BDD description: Giv
       eventsText: text,
       runsRoot: '/repo/.git/scratch',
       from: 0,
-      to: 1,
+      to: T0 + 60 * MIN,
     });
     expect(result.unreadable).toBe(2);
     expect(result.ends).toHaveLength(3);
@@ -235,7 +248,7 @@ describe('run report gather: unit tests generated from this BDD description: Giv
       eventsText: text,
       runsRoot: '/repo/.git/scratch',
       from: 0,
-      to: 1,
+      to: T0 + 60 * MIN,
     });
     expect(result.times[0]?.state).toBe('red-review');
     expect(files.calls.some((call) => call.includes('/other/root'))).toBe(false);

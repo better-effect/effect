@@ -13,6 +13,7 @@ export const WORK_STATE_NAMES = Object.freeze([
   'decide',
 ] as const);
 
+export const NO_LIMIT = Number.MAX_SAFE_INTEGER;
 export const FAILURE_CLASSES = Object.freeze([
   'outage',
   'rate-limited',
@@ -33,6 +34,8 @@ export const EXIT = Object.freeze({
   locked: 5,
   selfUpdate: 75,
   resume: 76,
+  outage: 77,
+  renew: 78,
   interrupted: 130,
 } as const);
 
@@ -66,7 +69,8 @@ export const HOME_VARIABLE = 'AGENT_DIRECTOR_HOME';
 export const CHILD_VARIABLE = 'AGENT_DIRECTOR_CHILD';
 export const RESTART_VARIABLE = 'AGENT_DIRECTOR_RESTART';
 export const BAD_COMMIT_VARIABLE = 'AGENT_DIRECTOR_BAD_COMMIT';
-export const STATE_VERSION = 3;
+export const HANDOVER_VARIABLE = 'AGENT_DIRECTOR_HANDOVER';
+export const STATE_VERSION = 4;
 export const HEAVY_LANES_FOLDER = '.better-effect/heavy-lanes';
 export const SLOT_VARIABLE = 'AGENT_DIRECTOR_SLOT';
 export const NO_PUSH_URL = 'no-push://agent-director';
@@ -80,6 +84,7 @@ export const CORE_LABELS = Object.freeze({
 } as const);
 export const CORE_OWNER = 'agent-director';
 export const HOME_FILES = Object.freeze({
+  questionScan: 'question-scan.json',
   answer: 'answer.json',
   state: 'state.json',
   stateBackup: 'state.json.bak',
@@ -87,6 +92,7 @@ export const HOME_FILES = Object.freeze({
   events: 'events.jsonl',
   stop: 'stop',
   resume: 'resume.json',
+  handover: 'supervisor.json',
   recovered: 'recovered.json',
   runsPrivate: 'runs-private',
   bodies: 'bodies',
@@ -111,6 +117,7 @@ export const RUN_FILES = Object.freeze({
   transcript: 'transcript.txt',
   startScreen: 'start-screen.txt',
   ended: 'run-ended.json',
+  treeSteps: 'tree-steps.json',
 } as const);
 export const SLOT_NAME_PATTERN: Readonly<RegExp> = Object.freeze(/^[a-z][a-z0-9_-]{0,31}$/u);
 export const MACHINE_PATTERN: Readonly<RegExp> = Object.freeze(/^[a-z][a-z0-9-]{0,15}$/u);

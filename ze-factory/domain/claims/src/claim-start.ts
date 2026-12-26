@@ -2,8 +2,8 @@ import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { claimRef } from '@better-effect/tools-pick';
-import { CLAIM_STEP, giveBackRef, refIsIn, tried } from './claim-io.ts';
-import type { ClaimPorts, Got } from './claim-io.ts';
+import { CLAIM_STEP, giveBackRef, limitOf, refIsIn, tried } from './claim-io.ts';
+import type { ClaimLimit, ClaimPorts, Got } from './claim-io.ts';
 import type {
   TrackerComment,
   IssueSnapshot,
@@ -28,7 +28,7 @@ export interface Fresh {
   readonly comments: readonly TrackerComment[];
   readonly headSha: string | undefined;
 }
-export type Verdict = 'go' | 'stay' | 'stay-moved' | 'moved' | 'held';
+export type Verdict = 'go' | 'stay' | 'stay-moved' | 'stay-waits' | 'moved' | 'held' | 'waits';
 
 export interface BlankRun {
   readonly runId: string;
@@ -153,12 +153,12 @@ export function createClaimRef(
   ports: ClaimPorts,
   ref: string,
   sha: string,
-): Op<'created' | 'exists' | 'ambiguous' | 'failed'> {
+): Op<'created' | 'exists' | 'ambiguous' | { readonly limited: ClaimLimit | undefined }> {
   return op('claim-create-ref')(async (ctx) => {
     for (let attempt = 1; attempt <= ports.retry['ambiguous-write']; attempt += 1) {
       const got = await ctx.use(tried(ports, () => ports.tracker.createRef(ref, sha, 1), false));
       if (got.ok) return got.value;
-      if (got.error.class !== 'ambiguous-write') return 'failed';
+      if (got.error.class !== 'ambiguous-write') return { limited: limitOf(got.error) };
       const refs = await ctx.use(tried(ports, () => ports.tracker.claimRefs()));
       if (!refs.ok || refIsIn(refs.value, ref)) return 'ambiguous';
     }

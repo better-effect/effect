@@ -1,22 +1,28 @@
 import type { Context, Diagnostic, Fix, FixFn, Rule, SourceCode } from '@oxlint/plugins';
 import { asRecord, isNode, isRecord, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
+import {
+  LINE_BREAK,
+  applied,
+  byRange,
+  covers,
+  governsOwnLine,
+  isDirective,
+  movesDirective,
+} from './directive-scope.ts';
+import type { ReadFile, Remark, Span } from './directive-scope.ts';
 import { aboveDirectives, nextLineDirectives } from './directive-stack.ts';
+import { writesShadowedName } from './shadowed-names.ts';
 import { commentsIn } from './replacement-comments.ts';
 import type { ReadComments } from './replacement-comments.ts';
 import { separateWords } from './separate-words.ts';
 
 export const MIGRATION_RULE_PREFIX = 'migrate-';
 
-const SENSITIVE_DIRECTIVE = Object.freeze(
-  /^[\s*/]*(?:(?:eslint|oxlint|rslint)-(?:disable|enable)|@ts-expect-error|@ts-ignore)/u,
-);
-const SAME_LINE_DIRECTIVE = Object.freeze(/^[\s*/]*(?:eslint|oxlint|rslint)-disable-line/u);
 const HEADER_DIRECTIVE = Object.freeze(
   /^(?:\/\/\/?\s*@ts-(?:no)?check(?=[\s:]|$)|\/\/\/\s*<(?:reference|amd-dependency|amd-module)\s|\/\*[\s\S]*?@jsx(?:frag|importsource|runtime)?(?![\w-]))/iu,
 );
 const SHEBANG = Object.freeze(/^#!.*/u);
-const LINE_BREAK = Object.freeze(/\r\n|[\n\r\u2028\u2029]/u);
 const LEADING_BREAK = Object.freeze(/^[\n\r\u2028\u2029]/u);
 const COMMENT_SECOND_CHARACTER = Object.freeze(/^[*/]/u);
 const STATEMENT_HOLDERS: ReadonlySet<string> = new Set([
@@ -33,20 +39,10 @@ const MARKUP_NODES: ReadonlySet<string> = new Set(['JSXElement', 'JSXFragment', 
 const CODE_CONTAINER = 'JSXExpressionContainer';
 const NOTHING_READ: ReadComments = Object.freeze({ comments: Object.freeze([]), complete: false });
 
-type Span = readonly [start: number, end: number];
-
 type TypedNode = NodeRecord & { readonly type: string };
 
-interface Remark {
-  readonly span: Span;
-  readonly value: string;
-  readonly line: boolean;
-}
-
-interface File {
+interface File extends ReadFile {
   readonly source: SourceCode;
-  readonly text: string;
-  readonly remarks: readonly Remark[];
 }
 
 interface Edit {
@@ -69,11 +65,6 @@ function fileOf(source: SourceCode): File {
 }
 
 const isWithin = (offset: number, [start, end]: Span): boolean => start < offset && offset < end;
-
-const covers = ([start, end]: Span, [from, to]: Span): boolean => start <= from && to <= end;
-
-const byRange = ({ range: [from, to] }: Fix, { range: [start, end] }: Fix): number =>
-  from === start ? to - end : from - start;
 
 const spelling = (file: File, { span }: Remark): string => file.text.slice(...span);
 
@@ -247,7 +238,7 @@ function lineSafePoint(
   const point = aboveDirectives(file.source, directives, anchor);
   if (point === undefined) return undefined;
   const governed = file.remarks.some(
-    ({ span, value }) => SAME_LINE_DIRECTIVE.test(value) && sharesLine(file, span, point),
+    (remark) => governsOwnLine(remark) && sharesLine(file, remark.span, point),
   );
   return governed ? undefined : point;
 }
@@ -292,11 +283,10 @@ function keptFixes(file: File, fixes: Fix[]): Fix[] | null {
     return owner === undefined ? [] : [{ remark, from: owner.range[0] }];
   });
   if (replaced.length === 0) return fixes;
-  if (replaced.some(({ remark }) => SENSITIVE_DIRECTIVE.test(remark.value))) return null;
   const edits = fixes.map((fix) => editOf(file, fix));
   if (isUnsettled(file, edits)) return null;
   const missing = missingFrom(file, replaced, edits);
-  if (missing === undefined) return null;
+  if (missing === undefined || missing.some(({ remark }) => isDirective(remark))) return null;
   if (missing.length === 0) return fixes;
   const placed = insertionsOf(file, missing);
   return placed === undefined ? null : withInsertions(fixes, placed);
@@ -319,15 +309,6 @@ function headerOf(text: string): Header {
   };
 }
 
-function applied(text: string, fixes: readonly Fix[]): string {
-  const sorted = fixes.toSorted(byRange);
-  const written = sorted.map(
-    ({ range, text: put }, index) =>
-      `${text.slice(sorted[index - 1]?.range[1] ?? 0, range[0])}${put}`,
-  );
-  return `${written.join('')}${text.slice(sorted.at(-1)?.range[1] ?? 0)}`;
-}
-
 function activatesDirective(text: string, fixes: readonly Fix[]): boolean {
   const before = headerOf(text);
   if (fixes.every(({ range }) => range[0] > before.end)) return false;
@@ -346,14 +327,27 @@ function listed(result: ReturnType<FixFn>): Fix[] {
   return all.filter((fix) => fix !== null && fix !== undefined);
 }
 
+const LONE_LINE_FEED = Object.freeze(/(?<!\r)\n/u);
+
+function withSourceLineBreaks(source: string, fixes: readonly Fix[]): Fix[] {
+  if (!source.includes('\r\n') || LONE_LINE_FEED.test(source)) return [...fixes];
+  return fixes.map(({ range, text }) => ({
+    range,
+    text: text.replaceAll(/(?<!\r)\n/gu, '\r\n'),
+  }));
+}
+
 const keeping =
   (host: Context, fix: FixFn): FixFn =>
   (fixer) => {
     const fixes = separateWords(host.sourceCode.text, listed(fix(fixer)));
     if (fixes.length === 0) return fixes;
+    if (writesShadowedName(host.sourceCode, fixes)) return null;
     const file = fileOf(host.sourceCode);
     const kept = keptFixes(file, fixes);
-    return kept === null || activatesDirective(file.text, kept) ? null : kept;
+    const unsafe =
+      kept === null || activatesDirective(file.text, kept) || movesDirective(file, kept);
+    return unsafe ? null : withSourceLineBreaks(file.text, kept);
   };
 
 function keptDiagnostic(host: Context, diagnostic: Diagnostic): Diagnostic {

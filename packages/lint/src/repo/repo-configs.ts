@@ -1,5 +1,5 @@
 import { CATALOGUE } from '../catalogue.ts';
-import type { CatalogueRow, LintHost } from '../catalogue.ts';
+import type { CatalogueRow, LintHost } from '../catalogue/row-types.ts';
 import { deepFreeze } from '../catalogue/freeze.ts';
 import { PLUGIN_PREFIX, plugin } from '../presets.ts';
 import type { FlatConfigEntry } from '../presets.ts';

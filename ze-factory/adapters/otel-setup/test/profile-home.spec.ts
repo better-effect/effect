@@ -92,7 +92,7 @@ async function messageOf(folder: string): Promise<string> {
   return result.kind === 'failure' ? result.error.message : result.kind;
 }
 
-describe('profile home: unit tests generated from this BDD description: Given a temp home of the director and a fake login file of a person, When the director opens and writes the profile home of a harness, Then the folder is made with mode 0700 and the login is a link that follows a replaced file (PFH-01), a login of the profile itself stays (PFH-02), a missing login file makes no link until the login is there (PFH-03), a pointer by a variable makes no file (PFH-04), a folder that is a link, a file or open to others is refused and nothing is written (PFH-05), the telemetry goes into the profile with the problem of the prepare step as the answer (PFH-06), a telemetry check that fails is a failure (PFH-07), a relative login path gives a link with the absolute path (PFH-08), and the check of a profile names a missing folder, a failed or skipped check and a damaged block, and writes nothing (PFH-09), and a relative folder or a config with a marker that has no partner is refused before any write (PFH-10), and a config that is there but cannot be read is not replaced (PFH-11), and the link of the director goes when the login of the person is gone, but no other link does (PFH-12), and when the home of the login changes the link follows it or goes, a link that the director cannot prove is refused with its path, and the login of the profile itself is never a target (PFH-13)', () => {
+describe('profile home: unit tests generated from this BDD description: Given a temp home of the director and a fake login file of a person, When the director opens and writes the profile home of a harness, Then the folder is made with mode 0700 and the login is a link that follows a replaced file (PFH-01), a login of the profile itself stays (PFH-02), a missing login file makes no link until the login is there (PFH-03), a pointer by a variable makes no file (PFH-04), a folder that is a link, a file or open to others is refused and nothing is written (PFH-05), the telemetry goes into the profile with the problem of the prepare step as the answer (PFH-06), a telemetry check that fails is a failure (PFH-07), a relative login path gives a link with the absolute path (PFH-08), and the check of a profile names a missing folder, a failed or skipped check and a damaged block, and writes nothing (PFH-09), and a relative folder or a config with a marker that has no partner is refused before any write (PFH-10), and a config that is there but cannot be read is not replaced (PFH-11), and the link of the director goes when the login of the person is gone, but no other link does (PFH-12), and when the home of the login changes the link follows it or goes, a link that the director cannot prove is refused with its path, and the login of the profile itself is never a target (PFH-13), and a link that was put in place of the config of the profile is replaced and never written through (PFH-14)', () => {
   it('[PFH-01] the folder is private and the login is a link that follows a replaced file (valid)', async () => {
     const { folder, auth } = place();
     expect((await run(openProfile({ folder, profile: linkTo(auth) }))).kind).toBe('ok');
@@ -314,5 +314,18 @@ describe('profile home: unit tests generated from this BDD description: Given a 
     }
     expect(readlinkSync(link)).toBe(auth);
     expect(readFileSync(auth, 'utf8')).toBe(FAKE);
+  });
+
+  it('[PFH-14] a link in place of the profile config is replaced, and its target stays as it was (exceptional)', async () => {
+    const { base, folder, auth } = place();
+    mkdirSync(folder, { recursive: true, mode: PRIVATE });
+    const config = path.join(folder, PROFILE_CONFIG_FILE);
+    const outside = path.join(base, 'person', PROFILE_CONFIG_FILE);
+    writeFileSync(outside, 'mine');
+    symlinkSync(outside, config);
+    const input = { folder, target: targetOf(true), env: {}, userHome: base, now: 0, cwd: base };
+    expect((await run(writeProfile({ ...input, profile: linkTo(auth) }))).kind).toBe('ok');
+    expect(lstatSync(config).isFile()).toBe(true);
+    expect(readFileSync(outside, 'utf8')).toBe('mine');
   });
 });

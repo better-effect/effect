@@ -2,6 +2,8 @@ export interface FlowConfig {
   readonly maxOpenPrs: number;
   readonly softOpenPrs: number;
   readonly planBuffer: number;
+  readonly latestFirst?: boolean;
+  readonly startedFirst?: boolean;
 }
 
 export const DEFAULT_FLOW: FlowConfig = Object.freeze({

@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
-import type { CatalogueRow, CompilerFlag, CompilerFlagNeed } from '../src/catalogue.ts';
+import type { CatalogueRow, CompilerFlag, CompilerFlagNeed } from '../src/catalogue/row-types.ts';
 import { filterByCompilerFlags } from '../src/compiler-flags.ts';
 import type { LeftOutRule } from '../src/compiler-flags.ts';
 import { configs, presets } from '../src/presets.ts';
@@ -78,13 +78,13 @@ describe('compiler flag filter', () => {
   it('[RQ-01] three strictNullChecks rows are left out and listed when the flag is off or missing', () => {
     for (const flags of [{ strictNullChecks: false }, {}]) {
       const result = filterByCompilerFlags([nullEntry()], flags, nullRows());
-      expect(ruleKeys(result.entries), JSON.stringify(flags)).toEqual([
+      expect(ruleKeys(result.entries), JSON.stringify(flags)).toStrictEqual([
         '@better-effect/no-pipe-chains',
       ]);
-      expect(result.leftOut.map((item) => item.flag)).toEqual(
+      expect(result.leftOut.map((item) => item.flag)).toStrictEqual(
         NULL_RULES.map(() => 'strictNullChecks'),
       );
-      expect(result.leftOut.map((item) => item.rule)).toEqual([
+      expect(result.leftOut.map((item) => item.rule)).toStrictEqual([
         '@typescript-eslint/no-unnecessary-condition',
         '@typescript-eslint/strict-boolean-expressions',
         '@typescript-eslint/prefer-nullish-coalescing',
@@ -100,14 +100,14 @@ describe('compiler flag filter', () => {
   it('[RQ-02] they are kept and nothing is listed when the flag is on', () => {
     const entry = nullEntry();
     const result = filterByCompilerFlags([entry], { strictNullChecks: true }, nullRows());
-    expect(result.entries).toEqual([entry]);
-    expect(result.leftOut).toEqual([]);
+    expect(result.entries).toStrictEqual([entry]);
+    expect(result.leftOut).toStrictEqual([]);
   });
 
   it('[RQ-03] explicit-return-type is kept in strict while isolatedDeclarations is off', () => {
     const result = filterByCompilerFlags(tierMap['strict'] ?? [], { isolatedDeclarations: false });
     expect(ruleKeys(result.entries)).toContain(RETURN_TYPE);
-    expect(result.leftOut).toEqual([]);
+    expect(result.leftOut).toStrictEqual([]);
   });
 
   it('[RQ-04] it is left out and explained when isolatedDeclarations is on', () => {
@@ -125,8 +125,8 @@ describe('compiler flag filter', () => {
   it('[RQ-05] a rule without a row is kept', () => {
     const entry = entryOf({ '@better-effect/no-such-row': 'error', 'no-such-core-rule': 'warn' });
     const result = filterByCompilerFlags([entry], { strictNullChecks: false }, nullRows());
-    expect(result.entries).toEqual([entry]);
-    expect(result.leftOut).toEqual([]);
+    expect(result.entries).toStrictEqual([entry]);
+    expect(result.leftOut).toStrictEqual([]);
   });
 
   it('[RQ-06] a row with two needs is listed once per unmet flag', () => {
@@ -137,24 +137,24 @@ describe('compiler flag filter', () => {
       { strictNullChecks: false, isolatedDeclarations: true },
       rows,
     );
-    expect(both.leftOut.map((item) => item.flag)).toEqual([
+    expect(both.leftOut.map((item) => item.flag)).toStrictEqual([
       'strictNullChecks',
       'isolatedDeclarations',
     ]);
-    expect(both.entries).toEqual([]);
+    expect(both.entries).toStrictEqual([]);
     const one = filterByCompilerFlags(
       [entry],
       { strictNullChecks: true, isolatedDeclarations: true },
       rows,
     );
-    expect(one.leftOut.map((item) => item.flag)).toEqual(['isolatedDeclarations']);
+    expect(one.leftOut.map((item) => item.flag)).toStrictEqual(['isolatedDeclarations']);
     const none = filterByCompilerFlags(
       [entry],
       { strictNullChecks: true, isolatedDeclarations: false },
       rows,
     );
-    expect(none.leftOut).toEqual([]);
-    expect(none.entries).toEqual([entry]);
+    expect(none.leftOut).toStrictEqual([]);
+    expect(none.entries).toStrictEqual([entry]);
   });
 
   it('[RQ-07] the three spellings of a rule id (plugin, typescript-eslint, bare) find the same row', () => {
@@ -164,8 +164,8 @@ describe('compiler flag filter', () => {
       expect(
         result.leftOut.map((item) => item.rule),
         id,
-      ).toEqual([id]);
-      expect(result.entries, id).toEqual([]);
+      ).toStrictEqual([id]);
+      expect(result.entries, id).toStrictEqual([]);
     }
   });
 
@@ -174,16 +174,16 @@ describe('compiler flag filter', () => {
     const kept = entryOf({ '@better-effect/no-pipe-chains': 'warn' }, 'kept');
     const before = JSON.stringify([dropped, kept]);
     const result = filterByCompilerFlags([dropped, kept], {}, nullRows());
-    expect(result.entries.map((entry) => entry.name)).toEqual(['kept']);
+    expect(result.entries.map((entry) => entry.name)).toStrictEqual(['kept']);
     expect(JSON.stringify([dropped, kept])).toBe(before);
   });
 
   it('[RQ-09] explicit-return-type has presets strict only and the requires of option A, and no other row has requires', () => {
     const row = rowOf('explicit-return-type');
-    expect(row?.presets).toEqual(['strict']);
-    expect(requiresOf(row)).toEqual([NEEDS_NO_DECLARATIONS]);
+    expect(row?.presets).toStrictEqual(['strict']);
+    expect(requiresOf(row)).toStrictEqual([NEEDS_NO_DECLARATIONS]);
     const withRequires = CATALOGUE.filter((candidate) => requiresOf(candidate) !== undefined);
-    expect(withRequires.map((candidate) => candidate.id)).toEqual(['explicit-return-type']);
+    expect(withRequires.map((candidate) => candidate.id)).toStrictEqual(['explicit-return-type']);
   });
 
   it("[RQ-10] presets.strict holds explicit-return-type at error, presets.adopt at warn, configs.strict and configs['strict-type-checked'] carry it, and recommended, recommended-type-checked, strict-type-checked (rows map) and migrate-from-effect do not hold it", () => {
@@ -216,8 +216,8 @@ describe('compiler flag filter', () => {
   });
 
   it('[RQ-12] an empty entry list gives an empty result (exceptional)', () => {
-    expect(filterByCompilerFlags([], {})).toEqual({ entries: [], leftOut: [] });
-    expect(filterByCompilerFlags([], { strictNullChecks: true }, nullRows())).toEqual({
+    expect(filterByCompilerFlags([], {})).toStrictEqual({ entries: [], leftOut: [] });
+    expect(filterByCompilerFlags([], { strictNullChecks: true }, nullRows())).toStrictEqual({
       entries: [],
       leftOut: [],
     });

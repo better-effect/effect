@@ -2,7 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { GateFinding } from '@better-effect/zf-model';
 import { withPass } from './gate-pass.ts';
-import type { GatePass } from './gate-pass.ts';
+import type { GatePass, PassKey } from './gate-pass.ts';
 
 export const MAX_FAILED_RUNS = 50;
 
@@ -14,6 +14,9 @@ export interface GateFailure {
   readonly gate: string;
   readonly findings: readonly GateFinding[];
   readonly at: string;
+  readonly key?: PassKey;
+  readonly confirmed?: true;
+  readonly tasks?: readonly string[];
 }
 
 export interface GatePassStore {

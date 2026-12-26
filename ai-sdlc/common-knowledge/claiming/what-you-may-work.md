@@ -1,6 +1,6 @@
 # What you may work
 
-- You may work every state. Every model may take every state. The limits below hold.
+- You may work every state. Every model may take every state, except decide: only a top model for decisions takes a decision issue. The limits below hold.
 - This file is the one eligibility policy. The pick tool, the check before a claim and the check before a verdict or a ready marker all apply it. When another file or the output of a tool disagrees with this file, this file holds.
 
 - Check eligibility on one snapshot of the item. A snapshot is one read of every marker and every verdict of the item, on all pages of the issue and of its PR. Every author marker is on the issue: `PLAN READY`, `VERIFIED`, `RED READY` and `GREEN READY`. The plan verdicts are on the issue. The verdicts of red review and code review are on the PR.
@@ -24,7 +24,7 @@
 - Only a posted verdict counts as a review. A claim, a `released` marker or a trace marker of a review with no verdict excludes nobody.
 - No vendor rule, fallback or grant lifts the limits of this section. When every available reviewer is a contributor, the review waits for a reviewer with another worker id.
 
-- The author models of an artifact are the model of the newest author marker and the model of the newest work commit. They differ when that marker is a merge or another round with no work commit of its own. The model of a `VERIFIED` marker is the model of its comment author. The setup file names the vendor of each model.
+- The author models of an artifact are the model of the newest author marker and the model of the newest work commit. They differ when that marker is a merge or another round with no work commit of its own. A plan has no work commit: its author model is the model of the newest <fact>tracker.markers:plan-ready</fact> marker only. The model of a `VERIFIED` marker is the model of its comment author. The setup file names the vendor of each model.
 - A review has one of these independence levels, from the best to the worst:
   1. `cross-vendor`: your vendor is not the vendor of an author model.
   2. `same-vendor`: your vendor is the vendor of an author model, and the setup file names your vendor as a same-vendor reviewer.
@@ -34,7 +34,7 @@
 - A `cross-vendor` reviewer and a `same-vendor` reviewer outrank a `granted` reviewer. A grant reserves nothing. While a grant stands, a reviewer of a better level may claim the line. When a reviewer of a better level holds a live claim, or posted a verdict on the head of the grant, the granted reviewer does not review.
 - A dispute is no review. The RED run that accepts or rejects a dispute may run on the vendor or the model of the dispute author.
 
-- A decision issue: take it only when your vendor is not the vendor of the asker and not a represented vendor, as the labels show before the pick. The rules of the asker vendor, of represented vendors and of hidden picks: `ai-sdlc/common-knowledge/decisions/decision-quorum.md`.
+- A decision issue: take it only when your model is a top model for decisions, your worker id asked no part of the question, and your worker id holds no pick on it. When the body names no worker id of an asker, take it only when your vendor is not the asker vendor. The vendor is no limit in every other case. The rules of the top models, of the asker, of the picks that count and of hidden picks: `ai-sdlc/common-knowledge/decisions/decision-quorum.md`.
 
 <setup>
 

@@ -6,6 +6,7 @@ import { TrackerError } from '@better-effect/zf-model';
 import type { ExecError, Command } from '@better-effect/zf-model';
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
 import { classOf, retryAfterMsOf, statusOf } from './tracker-decode.ts';
+import { refusedToApp } from './gh-login.ts';
 import { BODY_FILE } from './gh-tools.ts';
 import { EVERY_BUCKET, PAUSE_MAX_MS, isSecondary, isWriteLimit } from './rate-pause.ts';
 import { newPause, resetWait } from './rate-pause.ts';
@@ -50,7 +51,8 @@ function failure(
   failed: Pick<TrackerError, 'class' | 'status' | 'retryAfterMs' | 'refused'>,
   write: boolean,
 ): TrackerError {
-  const line = (detail.trim().split('\n')[0] ?? '').slice(0, LINE_LIMIT);
+  const lines = detail.trim().split('\n');
+  const line = (lines.find(refusedToApp) ?? lines[0] ?? '').slice(0, LINE_LIMIT);
   const head = `${program} ${args.join(' ')}`.slice(
     0,
     MESSAGE_LIMIT - line.length - SEPARATOR.length,
@@ -162,7 +164,7 @@ function spawned(
           input.exec({
             command: program,
             args: [...fixed, ...substitute(call.args, file)],
-            timeout: input.timeout,
+            timeout: options.timeoutMs ?? input.timeout,
           }),
         ),
       );
@@ -351,6 +353,25 @@ export function runnerOf(input: RunnerInput): GhRun {
       const stdout = await ctx.use(sentOnce(gate, memory, turn));
       if (options.write) input.lane?.passed(ctx.now());
       return stdout;
+    });
+}
+
+export type GhRoom = (args: readonly string[], creates: number) => Op<void, TrackerError>;
+
+function roomRefusal(gate: Gate, creates: number, now: number): TrackerError | undefined {
+  const blocked = blockedNow(gate, now);
+  if (blocked !== undefined) return blocked;
+  const waitMs = gate.input.lane?.room(creates, now) ?? 0;
+  return waitMs > 0 ? unsentLimit(gate, LANE_TEXT, 'lane', waitMs) : undefined;
+}
+
+export function roomOf(input: RunnerInput): GhRoom {
+  const pause = input.pause ?? newPause();
+  return (args, creates) =>
+    op<{ errors: TrackerError }>('tracker-room')(async (ctx) => {
+      const gate: Gate = { input, pause, args, options: { write: true } };
+      const refused = roomRefusal(gate, creates, ctx.now());
+      return refused === undefined ? Promise.resolve(undefined) : ctx.fail(refused);
     });
 }
 

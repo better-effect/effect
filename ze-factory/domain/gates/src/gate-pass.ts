@@ -8,6 +8,7 @@ export interface GatePass {
   readonly gate: GateName;
   readonly config: string;
   readonly head: string;
+  readonly content?: string;
   readonly base: string;
   readonly modules: string;
   readonly runner: string;
@@ -20,14 +21,18 @@ export interface PassKey {
   readonly gate: GateName;
   readonly config: string;
   readonly head: string;
+  readonly content?: string;
   readonly base: string;
   readonly modules: string;
   readonly runner: string;
 }
 export interface PassConfigInput {
-  readonly cleanRoom?: { readonly clone: string; readonly runID: string } | undefined;
+  readonly cleanRoom?:
+    | { readonly clone: string; readonly upstream: string; readonly runID: string }
+    | undefined;
   readonly state: 'red' | 'green';
   readonly expectedRedFailures: boolean;
+  readonly redFlagUnset?: boolean;
   readonly commands: { readonly preflight: Command; readonly cleanRoom?: Command };
 }
 
@@ -35,6 +40,9 @@ export const CACHED_GATES: readonly GateName[] = Object.freeze([
   'api-report',
   'clean-room',
   'red-repository',
+  'red-coverage',
+  'green-repository',
+  'repo-checks',
   'vocabulary',
   'preflight',
   'red-proof',
@@ -77,16 +85,24 @@ export function passConfigOf(gate: GateName, input: PassConfigInput): string | u
   return configHashOf(
     command,
     STATE_GATES.includes(gate)
-      ? { state: input.state, expectedRedFailures: input.expectedRedFailures }
+      ? {
+          state: input.state,
+          expectedRedFailures: input.expectedRedFailures,
+          ...(input.redFlagUnset === true ? { redFlagUnset: true } : {}),
+        }
       : {},
   );
 }
 
-function sameKey(pass: GatePass, key: PassKey): boolean {
+function contentOf(key: PassKey): string {
+  return key.content ?? `head:${key.head}`;
+}
+
+export function sameKey(pass: PassKey, key: PassKey): boolean {
   return (
     pass.gate === key.gate &&
     pass.config === key.config &&
-    pass.head === key.head &&
+    contentOf(pass) === contentOf(key) &&
     pass.base === key.base &&
     pass.modules === key.modules &&
     pass.runner === key.runner
@@ -104,6 +120,6 @@ export function withPass(passes: readonly GatePass[], pass: GatePass, now: numbe
   return [...kept, pass].slice(-MAX_PASSES);
 }
 
-export function passedEarlierLine(pass: GatePass): string {
-  return `${pass.gate}: passed earlier at ${isoOf(pass.passedAt)}`;
+export function passedEarlierLine(pass: GatePass, part?: string): string {
+  return `${part ?? pass.gate}: passed earlier at ${isoOf(pass.passedAt)}`;
 }

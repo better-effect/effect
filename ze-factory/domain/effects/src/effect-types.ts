@@ -63,9 +63,11 @@ export interface EffectDeps {
   readonly release: (reason: NonNullable<ReleasePlan['reason']>) => Op<ReleaseOutcome, StateError>;
   readonly beatNow: () => Op<unknown>;
   readonly meter?: OpMeter | undefined;
+  readonly carryFacts?: boolean;
   readonly proof?: (() => OwnerProof | undefined) | undefined;
   readonly standing?: (() => OwnerStanding | undefined) | undefined;
   readonly scratchBases?: (run: RunRecord) => Op<readonly string[]>;
+  readonly checkAsker?: boolean;
 }
 export type PushPlan =
   | { readonly kind: 'gated'; readonly sha: string }
@@ -116,4 +118,5 @@ export interface WriteJob {
   readonly claimAt?: string | undefined;
   readonly signed?: readonly string[] | undefined;
   readonly backed?: Backed | undefined;
+  readonly swept?: boolean;
 }

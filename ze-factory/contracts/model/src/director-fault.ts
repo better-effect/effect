@@ -5,6 +5,7 @@ export const FAILURES_BEFORE_SKIP = 2;
 export const STOP_CAUSE = 'stopped-by-a-person';
 export const CAP_DRAIN_CAUSE = 'cap-drain-timeout';
 export const SELF_CHECK_CAUSE = 'self-check-failed';
+export const AGENT_ERROR = 'agent-error';
 export const BLOCKED_DIALOG_RUNNING = 'blocked-dialog-running';
 
 export const DIRECTOR_SIDE_CAUSES: readonly string[] = Object.freeze([
@@ -37,6 +38,7 @@ export const DIRECTOR_SIDE_CAUSES: readonly string[] = Object.freeze([
   'stale',
   'unrecognized',
   'provider-wait',
+  AGENT_ERROR,
 ]);
 
 export const GATE_REMOTE_UNREACHABLE = 'gate-remote-unreachable';
@@ -92,11 +94,15 @@ export const TRANSIENT_CAUSES: readonly string[] = Object.freeze([
   'session-lost',
   'stale',
   'provider-wait',
+  AGENT_ERROR,
 ]);
 
 export const ENVIRONMENT_PREFIX = 'environment:';
 
-export const VENDOR_SCOPED_CAUSES: readonly string[] = Object.freeze(['provider-wait']);
+export const VENDOR_SCOPED_CAUSES: readonly string[] = Object.freeze([
+  'provider-wait',
+  AGENT_ERROR,
+]);
 
 export function isVendorScopedCause(cause: string | undefined): boolean {
   return cause !== undefined && VENDOR_SCOPED_CAUSES.includes(cause);
@@ -157,6 +163,7 @@ function directorKept(old: DirectorFailures, moment: DirectorMoment): boolean {
 export interface FailureWindow {
   readonly now: number;
   readonly ms: number;
+  readonly skip?: boolean;
 }
 
 const HOUR_MS = 3_600_000;
@@ -192,6 +199,7 @@ function modelSkipWhy(cooldown: Cooldown, window: FailureWindow): string {
 }
 
 export function skipWhyOf(cooldown: Cooldown, window: FailureWindow): string | undefined {
+  if (window.skip === false) return undefined;
   const expired = failureExpired(cooldown, window);
   const counts = countsOf(expired ? { ...cooldown, failures: 0 } : cooldown, window);
   return counts.model >= FAILURES_BEFORE_SKIP ? modelSkipWhy(cooldown, window) : undefined;
