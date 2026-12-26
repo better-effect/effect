@@ -51,7 +51,7 @@ describe('mapping tables are deeply frozen', () => {
     expectDeeplyFrozen(MESSAGE_KEYS);
   });
 
-  it('[FM-08]MAPPING_HASH is the hash of the entries on main', () => {
+  it('[FM-08] MAPPING_HASH is the hash of the entries on main', () => {
     expect(MAPPING_HASH).toBe(MAPPING_HASH_ON_MAIN);
   });
 });
