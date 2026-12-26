@@ -1,7 +1,7 @@
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
 import { retry } from '../src/index.ts';
-import type { PolicyInfo, RetryOptions } from '../src/index.ts';
+import type { AttemptEvent, RetryOptions } from '../src/index.ts';
 import { failWith, flush, scripted, sequence, succeed } from './support/ops.ts';
 import type { Scripted } from './support/ops.ts';
 import { abortable } from './support/retry.ts';
@@ -65,15 +65,19 @@ async function expectInvalidResult(target: Target, options: Options): Promise<vo
 }
 
 async function expectRefused(planned: number): Promise<void> {
-  const records: PolicyInfo<Trouble, string>[] = [];
+  const events: AttemptEvent<string, Trouble>[] = [];
   await expectInvalidResult(alwaysDown(), {
     times: 3,
     policy: () => planned,
-    onAttempt: (info) => {
-      records.push(info);
+    onAttempt: (event) => {
+      events.push(event);
     },
   });
-  expect(records).toHaveLength(1);
+  const position = { attempt: 1, step: 0, stepAttempt: 1 };
+  expect(events).toStrictEqual([
+    { kind: 'start', position },
+    { kind: 'failure', position, error: DOWN, duration: 0, delay: undefined },
+  ]);
 }
 
 async function afterFlush(planned: number | undefined) {

@@ -16,6 +16,44 @@ import { RetryOnError } from '@better-effect/kernel';
 import type { ValueOf } from '@better-effect/core';
 
 // @public
+export type AttemptEvent<A, E> = {
+    readonly kind: 'start';
+    readonly position: AttemptPosition;
+} | {
+    readonly kind: 'ok';
+    readonly position: AttemptPosition;
+    readonly value: A;
+    readonly duration: number;
+    readonly delay: number | undefined;
+} | {
+    readonly kind: 'failure';
+    readonly position: AttemptPosition;
+    readonly error: E;
+    readonly duration: number;
+    readonly delay: number | undefined;
+} | {
+    readonly kind: 'defect';
+    readonly position: AttemptPosition;
+    readonly defect: unknown;
+    readonly duration: number;
+} | {
+    readonly kind: 'aborted';
+    readonly position: AttemptPosition;
+    readonly reason: unknown;
+    readonly duration: number;
+};
+
+// @public
+export interface AttemptPosition {
+    // (undocumented)
+    readonly attempt: number;
+    // (undocumented)
+    readonly step: number;
+    // (undocumented)
+    readonly stepAttempt: number;
+}
+
+// @public
 export const DEFAULT_RETRY_AFTER: (failure: unknown) => number | undefined;
 
 export { Policy }
@@ -32,7 +70,9 @@ export { RetryOnError }
 // Warning: (ae-forgotten-export) The symbol "RetryBase" needs to be exported by the entry point index.d.ts
 //
 // @public
-export type RetryOptions<A, E> = RetryBase<A, E> & ({
+export type RetryOptions<A, E> = RetryBase<A, E> & {
+    readonly onAttempt?: (event: AttemptEvent<A, E> & PolicyInfo<E, A>) => void;
+} & ({
     readonly times: number;
     readonly policy?: Policy<E, A>;
 } | {
