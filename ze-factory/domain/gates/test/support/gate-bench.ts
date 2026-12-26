@@ -45,7 +45,7 @@ export const CLEAN_ROOM = 'clean-room: 0 shared lines';
 export const MAIN_SHA = 'a'.repeat(40);
 export const RUNNER = 'runner-tree-1';
 export const NOW = 1_800_000_000_000;
-export const MODULES_FILE = `${WORKTREE}/node_modules/.modules.yaml`;
+const MODULES_FILE = `${WORKTREE}/node_modules/.modules.yaml`;
 export const MODULES_TEXT = 'layout: default';
 
 export function taskGraphText(
