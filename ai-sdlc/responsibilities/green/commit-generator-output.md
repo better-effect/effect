@@ -12,7 +12,7 @@
 - For another generated file, for example the rules page or the re-exports of the kit package, send a `run-tests` request for the spec that compares the committed file with the generator. When its report prints the whole new text, copy that text into the file.
 - When the report does not print it, send a `run-tests` request whose `patch` holds your edits and a throwaway spec that calls the generator and prints its output. Copy that text from the log in `inputs/test-runs/`. Do not put the throwaway spec into your `change`.
 - When no spec can call the generator, end with `blocked` and name the generator command and the stale file.
-- In green, name the generator command in the PR body: add the effect `edit-pr-body` with the whole new body in a file of the run folder.
+- Name the generator command in the PR body: add the effect `edit-pr-body` with the whole new body in a file of the run folder.
 
 </do>
 
