@@ -12,6 +12,11 @@ export const PLATFORM_OBJECT_NAMES: readonly string[] = Object.freeze([
   'Set',
 ]);
 
+const TYPE_ONLY_DECLARATIONS: readonly string[] = Object.freeze([
+  'TSTypeAliasDeclaration',
+  'TSInterfaceDeclaration',
+]);
+
 function bare(node: ESTree.Node): ESTree.Node {
   const inner = unwrap(node);
   return inner.type === 'ChainExpression' ? bare(inner.expression) : inner;
@@ -20,9 +25,9 @@ function bare(node: ESTree.Node): ESTree.Node {
 function isDeclared(scope: Scope | null, identifier: ESTree.Node): boolean {
   if (scope === null) return false;
   const reference = scope.references.find((candidate) => candidate.identifier === identifier);
-  return reference === undefined
-    ? isDeclared(scope.upper, identifier)
-    : (reference.resolved?.defs.length ?? 0) > 0;
+  if (reference === undefined) return isDeclared(scope.upper, identifier);
+  const definitions = reference.resolved?.defs ?? [];
+  return definitions.some(({ node }) => !TYPE_ONLY_DECLARATIONS.includes(node.type));
 }
 
 function globalNameOf(node: ESTree.Node, context: Context): string | undefined {
