@@ -34,7 +34,10 @@ export const ALPHA_LINE = /^0\.1\.0-alpha\.(\d+)$/;
 export const DEPS = 'packages/cli/src/deps.ts';
 export const RUN = 'packages/cli/src/upgrade/run.ts';
 export const PRESETS = 'packages/lint/src/presets.ts';
-export const SCAFFOLD = 'packages/tools/new-package/src/manifest.ts';
+export const TREE_ARGS: readonly string[] = nxRunArgs('packages/tools/release-version');
+export const SCAFFOLD: string =
+  treeArgs(TREE_ARGS)?.sites.find((site) => site.name === 'SCAFFOLD_VERSION')?.file ??
+  unreachable('the run target of release-version names no site of SCAFFOLD_VERSION');
 export const SITES: readonly string[] = [DEPS, RUN, PRESETS, SCAFFOLD];
 
 export const CONFIG = '.changeset/config.json';
@@ -301,8 +304,6 @@ export function removeTempDirs(): void {
     rmSync(dir, { recursive: true, force: true });
   }
 }
-
-export const TREE_ARGS: readonly string[] = nxRunArgs('packages/tools/release-version');
 
 export function treeAt(root: string): ReleaseTree {
   const parsed = treeArgs(TREE_ARGS);
