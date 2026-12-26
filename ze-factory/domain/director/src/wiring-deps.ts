@@ -200,9 +200,17 @@ function flowPortsOf({
   stall,
   stageViews,
   prLines,
+  claimChecks,
 }: WiringContext['plan']['config']): Pick<
   CandidatePorts,
-  'flow' | 'stall' | 'stageViews' | 'prLines' | 'warmWidth' | 'stopOnLimit' | 'listSlots'
+  | 'flow'
+  | 'stall'
+  | 'stageViews'
+  | 'prLines'
+  | 'warmWidth'
+  | 'stopOnLimit'
+  | 'listSlots'
+  | 'claimChecks'
 > {
   const warmWidth = claimWalk?.warmWidth;
   return {
@@ -213,6 +221,7 @@ function flowPortsOf({
     ...(stall === undefined ? {} : { stall }),
     ...(stageViews === undefined ? {} : { stageViews }),
     ...(prLines === undefined ? {} : { prLines }),
+    ...(claimChecks === undefined ? {} : { claimChecks }),
   };
 }
 

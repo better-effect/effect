@@ -41,6 +41,7 @@ import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
 import type { RoomPoolSetting } from './room-pool-config.ts';
 import type { ToolStartsConfig } from './tool-starts-config.ts';
 import type { ReadyBufferConfig } from './ready-buffer-config.ts';
+import type { ReturnChecksConfig } from './return-checks-config.ts';
 
 export interface ShortByCoresConfig {
   readonly loadPerCore: number;
@@ -280,7 +281,7 @@ export function holdPolicyOf(
   return { baseMs: base * MINUTE_MS, maxMs: breakers.slotParkMaxHours * HOUR_MS };
 }
 
-export interface DirectorConfig extends RunnerTuning {
+export interface DirectorConfig extends RunnerTuning, ReturnChecksConfig {
   readonly modelsFile: string;
   readonly repositoryFile: string;
   readonly workOrderTask: string;

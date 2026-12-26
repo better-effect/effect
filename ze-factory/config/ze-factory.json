@@ -220,6 +220,16 @@
   },
   "generators": [
     {
+      "when": "^packages/lint/(?:src/catalogue/|src/rules/[^/]+/row\\.ts$|scripts/catalogue/)",
+      "writes": "packages/lint/src/catalogue/generated.ts",
+      "command": ["pnpm", "--filter", "@better-effect/lint", "run", "gen:catalogue"]
+    },
+    {
+      "when": "^packages/lint/src/",
+      "writes": "packages/lint/presets/",
+      "command": ["pnpm", "--filter", "@better-effect/lint", "run", "gen:presets"]
+    },
+    {
       "when": "^packages/([a-z][a-z-]*)/src/",
       "repairs": "^([a-z][a-z-]*):api-report$",
       "writes": "packages/$1/etc/$1.api.md",
@@ -266,6 +276,16 @@
       "when": "^(?:packages/lint/src|tools/config/lint|packages/tools/lint-config/src)/",
       "writes": "docs/rules/lint-rules.md",
       "command": ["pnpm", "nx", "run", "tools:rules-page"]
+    },
+    {
+      "when": "(?:^|/)vocabulary(?:\\.json|-(?:check|model|parse|table)\\.ts)$",
+      "writes": "docs/naming/vocabulary-table.md",
+      "command": ["pnpm", "run", "gen:vocabulary-table"]
+    },
+    {
+      "when": "^(?:docs/conversion/P0[1-6]-|docs/site/nav-(?:order|titles)\\.json$|packages/tools/docs-nav/src/)",
+      "writes": "docs/site/nav/",
+      "command": ["pnpm", "nx", "run", "tools:docs-nav", "--output-style=static"]
     }
   ],
   "commitAllow": [

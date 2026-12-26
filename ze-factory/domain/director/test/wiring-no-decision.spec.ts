@@ -31,7 +31,7 @@ function noDecisionOf(config: ReturnType<typeof sampleConfig>): readonly string[
   return portsOf(config).noDecision;
 }
 
-describe('wiring no decision: unit tests generated from this BDD description: Given a director config with decide.excludedModels, When the director builds the candidate ports, Then the ports carry the excluded models, an empty list for the default, and the list in its order (ADWN-01 to ADWN-03); When the config holds or lacks claimWalk.freshReads, Then the ports carry that cap or the default (ADWN-04); When it holds or lacks decide.unstaffedMinutes, Then the ports carry that time or 0 (ADWN-05); When it holds or lacks flow, stall and stageViews, Then the ports carry each key that is there and no other (ADWN-06); When it holds or lacks claimWalk.findPull, Then the ports carry the switch or off, and claimWalk.warmWidth reaches them as written or not at all (ADWN-07, ADWN-08); When it holds or lacks claimWalk.listSlots, Then the ports carry the switch or off (ADWN-09)', () => {
+describe('wiring no decision: unit tests generated from this BDD description: Given a director config with decide.excludedModels, When the director builds the candidate ports, Then the ports carry the excluded models, an empty list for the default, and the list in its order (ADWN-01 to ADWN-03); When the config holds or lacks claimWalk.freshReads, Then the ports carry that cap or the default (ADWN-04); When it holds or lacks decide.unstaffedMinutes, Then the ports carry that time or 0 (ADWN-05); When it holds or lacks flow, stall and stageViews, Then the ports carry each key that is there and no other (ADWN-06); When it holds or lacks claimWalk.findPull, Then the ports carry the switch or off, and claimWalk.warmWidth reaches them as written or not at all (ADWN-07, ADWN-08); When it holds or lacks claimWalk.listSlots, Then the ports carry the switch or off (ADWN-09); When it holds or lacks claimChecks, Then the ports carry it as written or not at all (ADWN-10)', () => {
   it('[ADWN-01] the default config gives an empty list (valid)', () => {
     expect(noDecisionOf(sampleConfig())).toStrictEqual([]);
   });
@@ -98,5 +98,11 @@ describe('wiring no decision: unit tests generated from this BDD description: Gi
       true,
     );
     expect(portsOf(sampleConfig()).findPull).toBe(false);
+  });
+
+  it('[ADWN-10] claimChecks reaches the ports as written, and a config without it leaves it out (valid, exceptional)', () => {
+    const claimChecks = { mainRed: true, buildsOn: false };
+    expect(portsOf(sampleConfig({ claimChecks })).claimChecks).toStrictEqual(claimChecks);
+    expect('claimChecks' in portsOf(sampleConfig())).toBe(false);
   });
 });

@@ -181,6 +181,8 @@ export type { GateLanesConfig } from './gate-lanes-config.ts';
 export { DEFAULT_CODE_REVIEW } from './code-review-config.ts';
 export type { CodeReviewConfig } from './code-review-config.ts';
 export { DEFAULT_GATE_JUDGE } from './gate-judge-config.ts';
+export { PLAN_RUN_MODES, PROOF_BRANCH_WORDS } from './return-checks-config.ts';
+export type { ClaimChecksConfig, PlanRunMode, ReturnChecksConfig } from './return-checks-config.ts';
 export { DEFAULT_LINT_PARTS } from './lint-parts-config.ts';
 export type { LintPartsConfig } from './lint-parts-config.ts';
 export { commitAllowOf, isAllowablePath } from './commit-allow-config.ts';
