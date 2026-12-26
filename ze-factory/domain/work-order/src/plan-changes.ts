@@ -13,8 +13,8 @@ const BASE_LINE: Readonly<RegExp> = Object.freeze(
   /^\s*(?:[-*]\s*)?(?:\*\*)?Base:(?:\*\*)?\s*`?([0-9a-f]{7,40})(?![0-9a-f])/mu,
 );
 
-export function wantsPlanChanges(state: WorkState): boolean {
-  return state === 'red';
+export function wantsPlanChanges(state: WorkState, noRedFiles = false): boolean {
+  return state === 'red' || (state === 'green' && noRedFiles);
 }
 
 function namedIn(plan: string, changed: readonly string[]): readonly string[] {

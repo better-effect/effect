@@ -22,7 +22,7 @@ const STEPS: readonly string[] = Object.freeze([
   '',
   '1. Write the text of the copy of main into the file of your worktree. Keep all of it.',
   '2. Add the change of your branch again. Change no line that main changed, and no line next to one. Otherwise git finds the conflict again.',
-  '3. A generated file: write the text of main only. Ask for its generator with a `run-target` request.',
+  '3. A generated file: write the text of main only. The director runs its generator after the merge.',
   '4. A file that main deleted: do not edit it. Name it in `remove` of your `change`. Find the new place of its code on main and put your change there.',
   '5. A frozen test in green: change nothing in it. Go on as `ai-sdlc/responsibilities/green/dispute-a-frozen-test.md` says.',
   '',
