@@ -1,6 +1,7 @@
 import type { HeavyJobFacts } from './heavy-jobs.ts';
 import type { ReportEvent } from './events.ts';
 import type { ReadyPart } from './ready-level.ts';
+import type { LoopHealth } from './loop-health.ts';
 import type { Split } from './run-split.ts';
 import type { Span } from './spans.ts';
 
@@ -103,6 +104,7 @@ export interface DirectorPart {
   readonly lanes: readonly LaneRow[];
   readonly gh: GhRow;
   readonly ready?: ReadyPart;
+  readonly loop?: LoopHealth;
 }
 export interface Health {
   readonly slotUse: number | undefined;

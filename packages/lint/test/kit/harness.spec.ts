@@ -1,7 +1,10 @@
+import { notImplemented, panic, settleSync } from '@better-effect/kernel';
 import { defineRule } from '@oxlint/plugins';
 import { expect, it } from '@rstest/core';
+import { Linter } from 'eslint';
+import { RuleNameError } from '../../src/kit/create-rule.ts';
 import type { YagniRule } from '../../src/kit/create-rule.ts';
-import { runRuleCases, withIdempotency } from '../harness.ts';
+import { eslintRuleOf, runRuleCases, withIdempotency } from '../harness.ts';
 import type { InvalidCase } from '../harness.ts';
 
 const renameFoo = defineRule({
@@ -84,6 +87,40 @@ it('[IH-02] [regression] a generated case keeps the output, the options and the 
     { code: 'bar(1);', options: [{ names: ['foo'] }], filename: 'src/placed.ts' },
   ]);
   expect(invalid).toStrictEqual([source]);
+});
+
+function verifyWith(createOnce: () => never): Linter.LintMessage[] {
+  const rule = defineRule({
+    meta: { type: 'problem', messages: { found: 'unused' }, schema: [] },
+    createOnce,
+  });
+  const config: Linter.Config = {
+    plugins: { probe: { rules: { stub: eslintRuleOf('stub', rule) } } },
+    rules: { 'probe/stub': 'error' },
+  };
+  return new Linter().verify('1;', config);
+}
+
+function defectOf(createOnce: () => never): unknown {
+  const settled = settleSync(() => verifyWith(createOnce));
+  return settled.kind === 'defect' ? settled.defect : undefined;
+}
+
+it('[IH-03] the eslint host names the NotImplemented error of a stub rule', () => {
+  expect(() => verifyWith(notImplemented)).toThrow(
+    "Error while loading rule 'probe/stub': NotImplemented: not implemented (RED placeholder)",
+  );
+});
+
+it('[IH-04] the eslint host keeps a thrown error with a read-only message as the cause', () => {
+  const failure = new RuleNameError({ message: 'probe failed' });
+  const defect = defectOf(() => panic(failure));
+  expect(defect instanceof Error ? defect.cause : undefined).toBe(failure);
+});
+
+it('[IH-05] [regression] the eslint host keeps a thrown error with a writable message', () => {
+  const failure = new Error('probe failed');
+  expect(defectOf(() => panic(failure))).toBe(failure);
 });
 
 runRuleCases(

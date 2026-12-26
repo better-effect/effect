@@ -1,7 +1,8 @@
 import { compared, counted, groupBy, maxOf, medianOf, percentileOf, sumOf } from './stats.ts';
 import { detailNumber, detailText } from './events.ts';
 import type { ReportEvent } from './events.ts';
-import { OUTCOME_COLUMNS, UNKNOWN_STATE, causeKey, claimedAtOf } from './runs.ts';
+import { OUTCOME_COLUMNS } from '@better-effect/zf-model';
+import { UNKNOWN_STATE, causeKey, claimedAtOf } from './runs.ts';
 import type { RunEnd } from './runs.ts';
 import type { FolderFacts } from './folder.ts';
 import { roundCauseOf } from './rounds.ts';

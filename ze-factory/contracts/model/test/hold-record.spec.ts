@@ -16,6 +16,7 @@ import {
   probeStarted,
   runnerHeld,
   sameHold,
+  sessionErrored,
   slotParked,
   startedHold,
   vendorHeld,
@@ -232,5 +233,11 @@ describe('hold record: unit tests generated from this BDD description: Given hol
     const kept = boundedEvidence(`refused ${token} here`);
     expect(kept).toContain('refused ');
     for (const piece of token.split('.')) expect(kept).not.toContain(piece);
+  });
+
+  it('[ADHO-21] sessionErrored is true only for a run with the time of its error (valid, invalid, exceptional)', () => {
+    expect(sessionErrored({ lastWorkingAt: '2026-12-22T10:00:00.000Z' })).toBe(true);
+    expect(sessionErrored({ lastWorkingAt: null })).toBe(false);
+    expect(sessionErrored(null)).toBe(false);
   });
 });
