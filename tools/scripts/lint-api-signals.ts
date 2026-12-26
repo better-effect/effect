@@ -3,6 +3,7 @@ import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from './lint-api-types.
 import {
   MAX_RECURSIVE_EXPANSIONS,
   MAX_RECURSIVE_TYPES,
+  MAX_RESOLVED_ALIASES,
   addSite,
   addStop,
   compareText,
@@ -139,8 +140,8 @@ function passedWithin(walk: Walk, whole: ts.Type): ReadonlySet<ts.Type> {
   return parts;
 }
 
-function spend(spent: Map<ts.Type, number>, origin: ts.Type | undefined): boolean {
-  if (origin === undefined) return true;
+function spend(spent: Map<ts.Type, number> | undefined, origin: ts.Type | undefined): boolean {
+  if (spent === undefined || origin === undefined) return true;
   const used = spent.get(origin) ?? 0;
   if (used >= MAX_RECURSIVE_EXPANSIONS) return false;
   spent.set(origin, used + 1);
@@ -149,7 +150,7 @@ function spend(spent: Map<ts.Type, number>, origin: ts.Type | undefined): boolea
 
 function descend(
   walk: Walk,
-  spent: Map<ts.Type, number>,
+  spent: Map<ts.Type, number> | undefined,
   lineage: Lineage,
   type: ts.Type,
 ): Lineage | undefined {
@@ -162,8 +163,23 @@ function descend(
   return { origin, firsts: new Map([...lineage.firsts, [declared, type]]) };
 }
 
-function startsOpen(walk: Walk, type: ts.Type): boolean {
-  const parts = [...passedWithin(walk, type)];
+function aliasedElementsOf(walk: Walk, type: ts.Type): readonly ts.Type[] {
+  if (type.aliasTypeArguments === undefined || !isTypeReference(type)) return [];
+  const { checker } = walk;
+  const listed = checker.isTupleType(type) || checker.isArrayType(type);
+  return listed ? checker.getTypeArguments(type) : [];
+}
+
+function startsOpen(walk: Walk, whole: ts.Type): boolean {
+  const found = new Set([...typeArgumentsOf(walk, whole), ...aliasedElementsOf(walk, whole)]);
+  let aliases = 0;
+  for (const part of found) {
+    const elements = aliasedElementsOf(walk, part);
+    aliases += elements.length === 0 ? 0 : 1;
+    if (aliases > MAX_RESOLVED_ALIASES) return false;
+    for (const inner of [...typeArgumentsOf(walk, part), ...elements]) found.add(inner);
+  }
+  const parts = [...found];
   return (
     parts.some((part) => isUnbound(walk, part)) && parts.every((part) => holdsNoSignal(walk, part))
   );
@@ -180,10 +196,10 @@ function charge(walk: Walk, binding: Binding, { origin }: Lineage, count: number
 
 function addInstantiated(walk: Walk, place: Place, at: ts.TypeNode): readonly ts.Node[] {
   const seen = new Set<ts.Type>();
-  const spent = new Map<ts.Type, number>();
   const root: Lineage = { firsts: new Map(), origin: undefined };
   const first = walk.checker.getTypeFromTypeNode(at);
   const open = startsOpen(walk, first);
+  const spent = open ? undefined : new Map<ts.Type, number>();
   const queue: Shown[] = [{ place, type: first, lineage: root }];
   const calls: ts.Node[] = [];
   for (const next of queue) {

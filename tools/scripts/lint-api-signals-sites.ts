@@ -23,6 +23,7 @@ export interface SignatureSite {
 
 export const MAX_RECURSIVE_EXPANSIONS = 2000;
 export const MAX_RECURSIVE_TYPES = 20_000;
+export const MAX_RESOLVED_ALIASES = 100;
 
 const SIGNAL_TYPE = 'AbortSignal';
 const PACKAGES_FOLDER = 'packages';
