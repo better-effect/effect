@@ -92,7 +92,6 @@ function directEnding(r: FinishRequest): Intake {
       cause: r.cause,
       reason: r.reason,
       keepWorktree: r.keepWorktree ?? outcome === 'failed',
-      extra: r.traceExtra ?? [],
     }),
   };
 }

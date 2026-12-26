@@ -350,7 +350,7 @@ function closing(a: ActInput, notes: readonly string[]): Op<Step, StateError> {
         moved: result.effects.some((effect) => MOVING.includes(effect.kind)),
         toPlan: dirtyHandoff(result.effects),
         keepWorktree: a.r.keepWorktree ?? false,
-        extra: [...(a.r.traceExtra ?? []), ...notes],
+        extra: [...notes],
         read: result.trace.read,
         offPath: result.trace.offPath,
         summary: a.r.from === 'made' ? undefined : result.summary,

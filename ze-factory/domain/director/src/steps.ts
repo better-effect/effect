@@ -42,12 +42,7 @@ import type {
   StartResult,
 } from '@better-effect/zf-sessions';
 import type { Signals, TelemetryCell } from '@better-effect/zf-ports';
-import type {
-  EndLineInput,
-  EndLineResult,
-  FollowResult,
-  StartBeatResult,
-} from '@better-effect/zf-jobs';
+import type { EndLineInput, FollowResult, StartBeatResult } from '@better-effect/zf-jobs';
 import type { HousekeepingReport } from './housekeeping.ts';
 import type { AheadReport } from './ahead-state.ts';
 import type { PoolReport } from './pool-state.ts';
@@ -110,7 +105,6 @@ export interface EndAllInput {
 
 export interface EndReport {
   readonly exit: 0 | 4 | 75 | 130;
-  readonly endPosted?: boolean;
   readonly lines: readonly string[];
 }
 export type OrderOutcome = Prepared;
@@ -158,7 +152,6 @@ export interface Steps {
     readonly previous: DirectorState | undefined;
     readonly liftHold: boolean;
   }) => Op<number, TrackerError | StateError>;
-  postEndLine?: (input: EndLineInput) => Op<EndLineResult, StateError>;
   beatStartLine: (input: { readonly now: number }) => Op<StartBeatResult>;
   followSweepLog: (input: { readonly now: number }) => Op<FollowResult, StateError>;
   sendOrder: (input: SendInput) => Op<SendOutcome, StateError>;

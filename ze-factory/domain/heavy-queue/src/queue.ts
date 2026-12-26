@@ -75,7 +75,6 @@ export interface HeavyQueueOptions {
   readonly loadLimit?: number;
   readonly staggerMs?: number;
   readonly followWindowMs?: number;
-  readonly sequenceGapMs?: number;
   readonly maxPassed?: number;
   readonly shortByCores?: {
     readonly loadPerCore: number;
@@ -168,7 +167,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   const stoodBack = new Map<number, number>();
   const turns = turnWake(clock);
   const windows = followWindow(options.followWindowMs ?? 0);
-  const chains = sequences(options.sequenceGapMs ?? DEFAULT_SEQUENCE_GAP_MS);
+  const chains = sequences(DEFAULT_SEQUENCE_GAP_MS);
   const book = placeBook(options.keepPlacesMs ?? 0);
   const openedAt = clock.now();
   const life = `${openedAt.toString(LIFE_RADIX)}-${String(deps.pid)}`;

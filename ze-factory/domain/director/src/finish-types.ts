@@ -68,7 +68,6 @@ export interface FinishRequest {
   readonly made?: MadeResult;
   readonly keepWorktree?: boolean;
   readonly stopping: Stopping;
-  readonly traceExtra?: readonly string[];
 }
 export type FinishResult =
   | {

@@ -236,9 +236,3 @@ export function vendorHeld(holds: readonly HoldRecord[], vendor: string): boolea
 export function sessionErrored(run: Pick<RunRecord, 'lastWorkingAt'> | null): boolean {
   return run !== null && run.lastWorkingAt !== null;
 }
-
-export function escalationDue(record: HoldRecord, now: number, escalateMs: number): boolean {
-  if (record.escalatedAt !== null) return false;
-  const since = Date.parse(record.since);
-  return !Number.isNaN(since) && now - since >= escalateMs;
-}

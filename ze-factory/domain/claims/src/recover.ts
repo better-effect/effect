@@ -183,14 +183,6 @@ export function recoverPlan(slot: SlotRecord, run: RunRecord, facts: RecoverFact
   return isOwned(facts.markers, run.runId) ? ownPlan(slot, facts) : lostPlan(slot);
 }
 
-export function recoverDecision(
-  slot: SlotRecord,
-  run: RunRecord,
-  facts: RecoverFacts,
-): RecoverAction {
-  return recoverPlan(slot, run, facts).action;
-}
-
 function stateOf(run: RunRecord): WorkState {
   return run.state === 'job' ? 'plan' : run.state;
 }
