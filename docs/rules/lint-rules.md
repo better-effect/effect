@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 191 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 192 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -1320,6 +1320,13 @@ Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect
 
 - `repeat` has no `times` and no `until`, so only the signal can end it
   - Fix: Add `times` to the repeat options
+
+## no-unchecked-path
+
+Severity: error. Autofix: none. Presets: none.
+
+- `{{call}}` gets its path from `{{source}}`, which a user supplies, so `..` and a link can reach a file outside the intended folder
+  - Fix: Call `resolveWithin(root, input)` from `airlocks/fs.ts` on the value and pass the path it returns to `{{call}}`. Guide: https://github.com/better-effect/effect/blob/main/docs/migration/file-system-airlocks.md#resolvewithin
 
 ## no-undeclared-use
 

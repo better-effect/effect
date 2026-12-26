@@ -83,6 +83,7 @@ import { noTracedSingleOpRule } from './no-traced-single-op.ts';
 import { noUnannotatedFactoryRule } from './no-unannotated-factory.ts';
 import { noUnboundedCapacityRule } from './no-unbounded-capacity.ts';
 import { noUnboundedRepeatRule } from './no-unbounded-repeat.ts';
+import { noUncheckedPathRule } from './no-unchecked-path.ts';
 import { noUnderscoreTagRule } from './no-underscore-tag.ts';
 import { noUnfilteredRetryRule } from './no-unfiltered-retry.ts';
 import { noUndeclaredUseRule } from './no-undeclared-use.ts';
@@ -184,6 +185,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-unannotated-factory': noUnannotatedFactoryRule,
   'no-unbounded-capacity': noUnboundedCapacityRule,
   'no-unbounded-repeat': noUnboundedRepeatRule,
+  'no-unchecked-path': noUncheckedPathRule,
   'no-underscore-tag': noUnderscoreTagRule,
   'no-unfiltered-retry': noUnfilteredRetryRule,
   'no-undeclared-use': noUndeclaredUseRule,
