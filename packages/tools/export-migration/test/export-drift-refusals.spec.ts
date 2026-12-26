@@ -337,7 +337,12 @@ describe('export-drift', () => {
       [
         'each location given twice',
         [
-          ...['--root', 'nowhere', '--bundles', 'nowhere', '--upstream', 'nowhere'],
+          '--root',
+          'nowhere',
+          '--bundles',
+          'nowhere',
+          '--upstream',
+          'nowhere',
           ...argumentsOf(made),
         ],
       ],

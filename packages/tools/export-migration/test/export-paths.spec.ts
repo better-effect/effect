@@ -241,8 +241,15 @@ describe('[export-paths] the report over a folder', () => {
       [
         'each location given twice',
         [
-          ...['--root', 'nowhere', '--bundles', 'nowhere', '--mapping', 'nowhere.ts'],
-          ...['--root', root, ...locations],
+          '--root',
+          'nowhere',
+          '--bundles',
+          'nowhere',
+          '--mapping',
+          'nowhere.ts',
+          '--root',
+          root,
+          ...locations,
         ],
       ],
       ['absolute paths', ['--bundles', `/${BUNDLES}`, '--mapping', `/${MAPPING}`]],
