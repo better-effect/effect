@@ -67,6 +67,7 @@
     "@better-effect/no-raw-library-call": "ed69d1d594309d2d",
     "@better-effect/no-raw-throw": "ed69d1d594309d2d",
     "@better-effect/no-renamed-api": "ed69d1d594309d2d",
+    "@better-effect/no-repeated-airlock": "a4b2b10db4722cd1",
     "@better-effect/no-repo-paths": "9d9bed430bc963ff",
     "@better-effect/no-result-in-factory": "ed69d1d594309d2d",
     "@better-effect/no-retry-if": "ed69d1d594309d2d",
