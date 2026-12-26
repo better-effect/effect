@@ -1,0 +1,48 @@
+{
+  "name": "@better-effect/config",
+  "version": "0.1.0-alpha.0",
+  "description": "Schema-typed configuration for @better-effect/core ops.",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@better-effect/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      },
+      "./package.json": "./package.json"
+    }
+  },
+  "dependencies": {
+    "@better-effect/kernel": "workspace:^"
+  },
+  "devDependencies": {
+    "@better-effect/core": "workspace:*",
+    "@better-effect/kernel": "workspace:*",
+    "@better-effect/schema": "workspace:*",
+    "valibot": "1.5.0",
+    "zod": "4.6.7"
+  },
+  "peerDependencies": {
+    "@better-effect/core": "workspace:^",
+    "@better-effect/schema": "workspace:^"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

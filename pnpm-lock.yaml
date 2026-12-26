@@ -437,6 +437,25 @@ importers:
         specifier: 'catalog:'
         version: 8.74.0(eslint@10.15.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3)
 
+  packages/config:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:^
+        version: link:../kernel
+    devDependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../core
+      '@better-effect/schema':
+        specifier: workspace:*
+        version: link:../schema
+      valibot:
+        specifier: 1.5.0
+        version: 1.5.0(typescript@5.9.3)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   packages/core:
     dependencies:
       '@better-effect/kernel':
@@ -450,6 +469,9 @@ importers:
       '@better-effect/cache':
         specifier: workspace:^
         version: link:../cache
+      '@better-effect/config':
+        specifier: workspace:^
+        version: link:../config
       '@better-effect/core':
         specifier: workspace:^
         version: link:../core

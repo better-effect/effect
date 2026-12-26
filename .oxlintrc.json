@@ -504,6 +504,7 @@
       "files": [
         "packages/cache/src/**/*.ts",
         "packages/cli/src/**/*.ts",
+        "packages/config/src/**/*.ts",
         "packages/core/src/**/*.ts",
         "packages/kernel/src/**/*.ts",
         "packages/kit/src/**/*.ts",

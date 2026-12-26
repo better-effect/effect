@@ -75,7 +75,7 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
   },
 ]);
 
-const NO_OPTION_PACKAGES: readonly string[] = Object.freeze(['schema', 'sync']);
+const NO_OPTION_PACKAGES: readonly string[] = Object.freeze(['config', 'schema', 'sync']);
 
 const quick = op('quick')(async () => {
   await Promise.resolve();
