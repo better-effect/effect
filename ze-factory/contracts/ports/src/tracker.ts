@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { TrackerError } from '@better-effect/zf-model';
 import type { ChangeFeedPort } from './change-feed.ts';
@@ -63,6 +64,8 @@ const PACING_KEYS: readonly string[] = Object.freeze([
   'ciTexts',
   'changes',
 ]);
+
+export const isPacingMember: (name: string) => boolean = notImplemented;
 
 function sameShape<P extends object>(view: unknown, port: P): view is P {
   if (typeof view !== 'object' || view === null) return false;

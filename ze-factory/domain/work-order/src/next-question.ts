@@ -6,6 +6,7 @@ import { errorText, readOf, valueOp } from '@better-effect/zf-model';
 import type { Read } from '@better-effect/zf-model';
 import type { IssueTrackerPort } from '@better-effect/zf-ports';
 import type { OrderTuning } from './order-tuning.ts';
+import type { QuestionRows } from './question-rows.ts';
 
 export const NEXT_QUESTION_FILE = 'next-question.json';
 export const NEXT_QUESTION_WHAT =
@@ -22,6 +23,7 @@ export interface QuestionCache {
   readonly ttlMs: number;
   readonly now: () => number;
   readonly byRunner?: boolean;
+  readonly rows?: QuestionRows;
 }
 
 interface Entry {
@@ -31,7 +33,9 @@ interface Entry {
 }
 
 export function questionCacheOf(
-  context: Pick<OrderTuning, 'orderSpeed' | 'numberQuestions'> & { readonly now: () => number },
+  context: Pick<OrderTuning, 'orderSpeed' | 'numberQuestions' | 'questionRows'> & {
+    readonly now: () => number;
+  },
 ): { readonly questionCache?: QuestionCache } {
   const ttlMs = context.orderSpeed?.nextQuestionCacheMs ?? 0;
   if (context.numberQuestions === true) {
