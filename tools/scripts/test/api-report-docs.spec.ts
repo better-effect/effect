@@ -161,7 +161,7 @@ describe('api-report checks docs on public exports (DL-217)', () => {
     ).toEqual(declarationPositions.map(([, , kind]) => kind));
   });
 
-  it('[DC-13] [regression] exported declarations in a namespace are exports and interface properties are members', () => {
+  it('[DC-15] [regression] exported declarations in a namespace are exports and interface properties are members', () => {
     const declarations = [
       'export interface Registry {',
       '  readonly value: string;',
