@@ -350,6 +350,11 @@
   "github": {
     "client": "http",
     "writes": "http",
+    "app": {
+      "appId": 6398597,
+      "installationId": 197541533,
+      "privateKeyFile": "~/.config/ze-factory/app.pem"
+    },
     "itemReads": "graphql",
     "questionScan": "created",
     "actsFor": { "ze-factory[bot]": "valorkin" }
