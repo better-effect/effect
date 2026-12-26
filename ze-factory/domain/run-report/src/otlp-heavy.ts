@@ -1,5 +1,5 @@
-import { gateOfLabel, programOfLabel, wordOr } from './otlp-attributes.ts';
-import type { RawAttributes } from './otlp-attributes.ts';
+import { gateOfLabel, programOfLabel, wordOr } from '@better-effect/zf-model';
+import type { RawAttributes } from '@better-effect/zf-model';
 import type { HeavyJobFacts } from './heavy-jobs.ts';
 import type { SpanInput, TraceDraft } from './otlp-trace.ts';
 
