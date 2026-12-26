@@ -114,7 +114,6 @@ describe('director-fault: unit tests generated from this BDD description: Given 
     expect(countsOf(cooldown({ failures: 2 }), WINDOW)).toStrictEqual({
       model: 2,
       director: 0,
-      directorCause: undefined,
     });
     const old = cooldown({
       why: 'prepare-failed: pnpm nx run website:sync',
@@ -124,7 +123,6 @@ describe('director-fault: unit tests generated from this BDD description: Given 
     expect(countsOf(old, WINDOW)).toStrictEqual({
       model: 2,
       director: 1,
-      directorCause: 'start-exited',
     });
   });
 

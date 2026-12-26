@@ -30,11 +30,11 @@ describe('director fakes: unit tests generated from this BDD description: Given 
     expect(parts.deps.core(['hc'])).toBe(parts.core);
   });
 
-  it('[ADFK-17] an unset hook of fakeSteps fails with its name and a set hook is recorded', () => {
+  it('[ADFK-17] [regression] an unset hook of fakeSteps fails with its name and a set hook is recorded', () => {
     const steps = fakeSteps({ mayLiftHold: () => true });
     expect(steps.mayLiftHold({ hold: null, teamStop: undefined })).toBe(true);
     expect(() => steps.tickJobs({ retiring: [] })).toThrow('fake step tickJobs is not set');
     expect(steps.calls).toStrictEqual(['mayLiftHold', 'tickJobs']);
-    expect(Object.keys(steps).filter((key) => key !== 'calls')).toHaveLength(38);
+    expect(Object.keys(steps).filter((key) => key !== 'calls')).toHaveLength(37);
   });
 });

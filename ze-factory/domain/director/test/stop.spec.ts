@@ -22,7 +22,6 @@ import {
   mayLiftHold,
   onceDone,
   readTeamStop,
-  requestStop,
   runTable,
   slotTripped,
   stopKind,
@@ -75,6 +74,10 @@ function noBannedCalls(r: StopRig): void {
   expect(calls(r)).not.toContain('open');
   const keys = r.core.calls.filter((call) => call.method === 'keys').flatMap((call) => call.args);
   expect(JSON.stringify(keys)).not.toContain('ctrl+c');
+}
+
+function notPosted(r: StopRig): boolean {
+  return r.log.events.some((event) => event.event === 'end-line-not-posted');
 }
 
 function slotOf(r: StopRig, name: string): SlotRecord | undefined {
@@ -385,9 +388,9 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(endLineInputOf('drain', [], [], 0).usageUnknown).toBe(0);
   });
 
-  it('[ADST-20] requestStop writes the word and the flag marker, and the next read says stop-flag', async () => {
+  it('[ADST-20] [regression] a stop word with the flag marker in the stop file is read back as stop-flag', async () => {
     const r = stopRig();
-    await value(requestStop(r.ports.stopFile, 'now'));
+    await value(r.ports.stopFile.write('now flag\n'));
     const text = await value(r.ports.stopFile.read());
     expect(text).toBe('now flag\n');
     expect(kind({ stopFile: text })).toMatchObject({ kind: 'now', by: 'stop-flag' });
@@ -624,7 +627,9 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(r.ended[0]?.liveClaims).toStrictEqual([]);
     staysKept(r);
   });
+});
 
+describe('stop: the status line of a drain, the stop-now and the end of the runner', () => {
   it('[ADST-29] the status line of a drain comes every 60 seconds, not more often', async () => {
     const r = stopRig();
     const status = () => r.log.lines.filter((text) => text.includes('still working'));
@@ -696,7 +701,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(r.log.lines.some((text) => text.includes('#7'))).toBe(true);
   });
 
-  it('[ADST-45] endAll in a hurry skips the release of the left claims and gives the end line 5 seconds, then names the unreleased claim and logs the time of each step (exceptional)', async () => {
+  it('[ADST-45] [regression] endAll in a hurry skips the release of the left claims and gives the end line 5 seconds, then names the unreleased claim and logs the time of each step (exceptional)', async () => {
     const r = stopRig();
     const stuck = (): Op<EndLineResult, StateError> =>
       op<{ errors: StateError }>('stuck-end-line')(async (task) => {
@@ -731,7 +736,8 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(r.finished).toStrictEqual([]);
     expect(result?.kind).toBe('ok');
     const lines = result?.kind === 'ok' ? result.value.lines : [];
-    expect(result?.kind === 'ok' ? result.value.endPosted : true).toBe(false);
+    const cut = r.log.events.filter((event) => event.event === 'stop-end-step-cut');
+    expect(cut.map((event) => event.detail)).toStrictEqual([{ step: 'end-line' }]);
     expect(lines.some((text) => text.includes('the claim of #7 stays live'))).toBe(true);
     const steps = r.log.events.filter((event) => event.event === 'stop-step-ended');
     expect(steps.map((event) => event.detail)).toStrictEqual([
@@ -765,7 +771,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(report.live).toStrictEqual([]);
   });
 
-  it('[ADST-37] endAll marks each session stopped, frees the slots, keeps the hold, unlocks and posts the end line once', async () => {
+  it('[ADST-37] [regression] endAll marks each session stopped, frees the slots, keeps the hold, unlocks and posts the end line once', async () => {
     const hold = holdFor('sigint', SAMPLE_TIME);
     const r = stopRig({ slots: [sampleSlot()], patch: { hold } });
     await value(r.files.state.lock());
@@ -783,7 +789,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
       endAll(r.ports, { reason: 'drain', ledger, live: [], runs: r.runs, usageUnknown: 0 }),
     );
     expect(report.exit).toBe(0);
-    expect(report.endPosted).toBe(true);
+    expect(notPosted(r)).toBe(false);
     expect(r.ended).toHaveLength(1);
     expect(r.ended[0]).toMatchObject({ reason: 'drain', liveClaims: [] });
     const names = calls(r);
@@ -834,15 +840,14 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     }
   });
 
-  it('[ADST-39] a refused end line is printed and named in an event, and the report says it was not posted', async () => {
+  it('[ADST-39] [regression] a refused end line is printed and named in an event', async () => {
     const r = stopRig({ slots: [sampleSlot()] });
     r.behaviour.endLine = { kind: 'refused', line: 'CONTRIBUTE END x' };
-    const report = await value(
+    await value(
       endAll(r.ports, { reason: 'drain', ledger: [], live: [], runs: r.runs, usageUnknown: 0 }),
     );
-    expect(report.endPosted).toBe(false);
     expect(r.log.said).toContain('CONTRIBUTE END x');
-    expect(r.log.events.some((e) => e.event === 'end-line-not-posted')).toBe(true);
+    expect(notPosted(r)).toBe(true);
   });
 
   it('[ADST-44] endAll passes the count of traces that stay unknown to the end line, and zero when none stays (valid)', async () => {
@@ -887,13 +892,14 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(report.lines.some((text) => text.includes('#7 stays live'))).toBe(true);
   });
 
-  it('[ADST-41] herdr-core down at the end: the end line still goes out, the state is still written', async () => {
+  it('[ADST-41] [regression] herdr-core down at the end: the end line still goes out, the state is still written', async () => {
     const r = stopRig({ slots: [sampleSlot()] });
     r.core.failNext('label', 'down');
-    const report = await value(
+    await value(
       endAll(r.ports, { reason: 'drain', ledger: [], live: [], runs: r.runs, usageUnknown: 0 }),
     );
-    expect(report.endPosted).toBe(true);
+    expect(r.ended).toHaveLength(1);
+    expect(notPosted(r)).toBe(false);
     expect(slotOf(r, 'mbp-worker-1')?.phase).toBe('free');
   });
 
@@ -907,7 +913,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(report.lines.some((text) => text.includes('#9 stays live'))).toBe(true);
   });
 
-  it('[ADST-J01] endAll with a held lease edits the comment to lease-until now and deletes the ref before the end line (valid)', async () => {
+  it('[ADST-J01] [regression] endAll with a held lease edits the comment to lease-until now and deletes the ref before the end line (valid)', async () => {
     const r = jobStopRig({ leaseUntilMinutes: 25 });
     const report = await value(
       endAll(r.ports, { reason: 'drain', ledger: [], live: [], runs: r.runs, usageUnknown: 0 }),
@@ -920,7 +926,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
       `lease-until=${leaseUntilOf(SAMPLE_TIME, 0)}`,
     );
     expect(r.tracker.refs()).not.toContain('claim/job-sweep');
-    expect(report.endPosted).toBe(true);
+    expect(notPosted(r)).toBe(false);
     expect(slotOf(r, 'mbp-sweep')).toMatchObject({ run: null, phase: 'free' });
     expect(report.lines.join('\n')).not.toContain('stays until');
   });

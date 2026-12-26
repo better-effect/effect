@@ -27,7 +27,7 @@ describe('loop hurry: unit tests generated from this BDD description: Given a st
                 resolve();
               });
             });
-            return { exit: 0, endPosted: false, lines: [] } satisfies EndReport;
+            return { exit: 0, lines: [] } satisfies EndReport;
           });
         },
       },
