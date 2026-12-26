@@ -178,7 +178,10 @@ const REFACTOR_ITEMS: readonly string[] = Object.freeze([
 
 const REFACTOR_HEADING = 'Refactors and code generators';
 
-const BORROWED_RULE_IDS: readonly string[] = Object.freeze(['no-empty']);
+const BORROWED_RULE_IDS: readonly string[] = Object.freeze([
+  'no-empty',
+  'strict-boolean-expressions',
+]);
 
 const RULE_ID = /^[a-z]+(?:-[a-z]+)+$/u;
 
@@ -390,11 +393,11 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
     expect(problemsOf(STYLE_ITEMS, rowsOf(read(PAGE), STYLE_HEADING))).toEqual([]);
   });
 
-  it('[ET-11] every "covered by" row of the style table names a backticked id, and each of its rule ids has its rule file (the borrowed no-empty excepted)', () => {
+  it('[ET-11] every "covered by" row of the style table names a backticked id, and each of its rule ids has its rule file (the borrowed rules excepted)', () => {
     const covered = rowsOf(read(PAGE), STYLE_HEADING).filter(
       (row) => row.disposition === 'covered by',
     );
-    expect(covered).toHaveLength(3);
+    expect(covered).toHaveLength(4);
     expect(
       ruleProblems(covered, (id) => BORROWED_RULE_IDS.includes(id) || ruleFileExists(id)),
     ).toEqual([]);
@@ -505,5 +508,21 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
     expect(problems('a reason')).toEqual([]);
     expect(problems('')).toEqual([`${target}: no reason`]);
     expect(problems('   ')).toEqual([`${target}: no reason`]);
+  });
+
+  it('[ET-18] the strictBooleanExpressions row is covered by strict-boolean-expressions and names no issue', () => {
+    const row = rowsOf(read(PAGE), STYLE_HEADING).find(
+      (candidate) => candidate.item === '`strictBooleanExpressions`',
+    );
+    expect(row).toMatchObject({ disposition: 'covered by', followUp: '' });
+    expect(row?.reason).toMatch(/^`strict-boolean-expressions` /u);
+  });
+
+  it('[ET-19] the text above the style table gives the number of its covered and open rows', () => {
+    const rows = rowsOf(read(PAGE), STYLE_HEADING);
+    expect(rows.filter((row) => row.disposition === 'open')).toHaveLength(2);
+    expect(sectionOf(read(PAGE), STYLE_HEADING)).toContain(
+      'Four rows are covered by a rule, and two open rows name the follow-up issue',
+    );
   });
 });
