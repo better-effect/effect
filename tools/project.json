@@ -259,8 +259,6 @@
         "{projectRoot}/scripts/new-package*.ts",
         "{projectRoot}/scripts/pack-offline.ts",
         "{projectRoot}/scripts/runtime-smoke*.ts",
-        "{projectRoot}/scripts/size-check*.ts",
-        "{projectRoot}/scripts/size-budgets.json",
         "{projectRoot}/scripts/tested-reuse.ts",
         "{projectRoot}/scripts/api-report-error.ts",
         "{projectRoot}/scripts/api-report-settings.ts",
