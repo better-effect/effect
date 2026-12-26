@@ -296,7 +296,7 @@ describe('core limit rules in the user presets', () => {
     });
   });
 
-  it('[CLIM-12] [regression] plugin.borrowed has exactly the keys recommended and typed', () => {
-    expect(Object.keys(plugin.borrowed)).toStrictEqual(['recommended', 'typed']);
+  it('[CLIM-12] [regression] plugin.borrowed has exactly the keys recommended, typed and unicorn', () => {
+    expect(Object.keys(plugin.borrowed)).toStrictEqual(['recommended', 'typed', 'unicorn']);
   });
 });
