@@ -325,6 +325,36 @@ describe('schedule/breaker over a store', () => {
     expect(await call(guard(good().op), clock)).toBe(OPEN);
   });
 
+  it('[BRK-54] a store that goes silent while the op runs holds its result for one second at most', async () => {
+    for (const [mode, reached] of [
+      ['silent', ['get', 'get']],
+      ['silent-write', ['get', 'get', 'set']],
+    ] as const) {
+      const clock = fakeClock();
+      const shared = switchable();
+      const guard = breaker({ failureThreshold: 1, store: shared.store, key: KEY });
+      const admitted = gated();
+      const pending = call(guard(admitted.op), clock);
+      const seen = observe(pending);
+      await flush();
+      expect(shared.calls.map(({ method }) => method)).toStrictEqual(['get']);
+      shared.turn(mode);
+      admitted.end('failure');
+      await flush();
+      expect(shared.calls.map(({ method }) => method)).toStrictEqual(reached);
+      await clock.advance(STORE_LIMIT - 1);
+      expect(seen()).toStrictEqual({ state: 'pending' });
+      await clock.advance(1);
+      expect(await pending).toBe('failure');
+      expect(clock.now()).toBe(STORE_LIMIT);
+      expect(clock.pending).toStrictEqual([]);
+      shared.turn('down');
+      const next = good();
+      expect(Number(await call(guard(next.op), clock))).toBeGreaterThan(0);
+      expect(next.runs()).toBe(0);
+    }
+  });
+
   it('[BRK-36] an aborted trial gives its slot back in the store', async () => {
     const clock = fakeClock();
     const shared = switchable();
