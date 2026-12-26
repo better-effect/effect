@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "prepare": "husky",
+    "prepare": "HUSKY=1 husky",
     "gen:lint-config": "nx run tools-lint-config:run",
     "gen:kit-reexports": "node --conditions=@better-effect/source tools/scripts/kit-reexports.ts --write",
     "preflight": "nx run tools-preflight:run",
@@ -25,7 +25,7 @@
     "pack:offline": "nx run tools:pack",
     "changeset": "changeset",
     "release:version": "nx run tools-release-version:run",
-    "release:check": "nx run tools:tested-reuse"
+    "release:check": "nx run-many -t tested-reuse,release-record --output-style=static"
   },
   "devDependencies": {
     "@better-effect/core": "workspace:*",
