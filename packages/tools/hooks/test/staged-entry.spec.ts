@@ -224,7 +224,7 @@ describe('[staged-entry] the pre-commit entry lints with the Oxlint config of it
   );
 
   it(
-    '[SC-24]the Oxlint config of the real hooks settings accepts a public doc block and still fails a plain comment',
+    '[SC-24] the Oxlint config of the real hooks settings accepts a public doc block and still fails a plain comment',
     () => {
       const config = oxlintConfigOf(REAL_HOOKS_CONFIG);
       expect(config).toBeTypeOf('string');
