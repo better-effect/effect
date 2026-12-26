@@ -166,8 +166,8 @@ export function satisfiesRange(version: string, range: string): boolean {
   return false;
 }
 
-function enginesNode(packageJson: Readonly<Record<string, unknown>>): string | undefined {
-  return propertyOf(packageJson['engines'], 'node', isString);
+function enginesNode(manifest: Readonly<Record<string, unknown>>): string | undefined {
+  return propertyOf(manifest['engines'], 'node', isString);
 }
 
 const gitState = (project: ProjectInfo, ports: Ports) =>

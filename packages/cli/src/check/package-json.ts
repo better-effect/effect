@@ -34,14 +34,14 @@ function collect(value: unknown, field: string, found: Place[]): void {
   }
 }
 
-export function checkPackageJson(
-  packageJson: Readonly<Record<string, unknown>>,
+export function checkPackageJSON(
+  manifest: Readonly<Record<string, unknown>>,
   file: string,
   keep: ReadonlySet<string> = new Set(),
 ): readonly CheckFinding[] {
   const places: Place[] = [];
-  for (const field of DEPENDENCY_FIELDS) collect(packageJson[field], field, places);
-  const pnpm = packageJson['pnpm'];
+  for (const field of DEPENDENCY_FIELDS) collect(manifest[field], field, places);
+  const pnpm = manifest['pnpm'];
   if (isRecord(pnpm)) collect(pnpm['overrides'], 'pnpm.overrides', places);
   return places
     .filter(({ key }) => !keep.has(nameOfKey(key)))

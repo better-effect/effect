@@ -43,10 +43,10 @@ const TOP_LEVEL_FIELDS = Object.freeze([
 ] as const);
 
 function entriesOf(
-  packageJson: Readonly<Record<string, unknown>>,
+  manifest: Readonly<Record<string, unknown>>,
   field: DependencyField,
 ): readonly (readonly [string, string])[] {
-  const holder = field === 'pnpm.overrides' ? packageJson['pnpm'] : packageJson;
+  const holder = field === 'pnpm.overrides' ? manifest['pnpm'] : manifest;
   const value = isRecord(holder)
     ? holder[field === 'pnpm.overrides' ? 'overrides' : field]
     : undefined;

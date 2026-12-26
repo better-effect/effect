@@ -46,7 +46,7 @@ import { lintSources } from './check/lint.ts';
 import { choosePresets, scopeOf } from './check/presets.ts';
 import { LOCKFILES, lockfileChains } from './check/lockfile.ts';
 import { readReport } from './check/migration-report.ts';
-import { checkPackageJson } from './check/package-json.ts';
+import { checkPackageJSON } from './check/package-json.ts';
 import { autofixableCount, withCatalogueCheck } from './check/catalogue.ts';
 import type { CatalogueLookup } from './check/catalogue.ts';
 import { removedExportFindings } from './check/removed-exports.ts';
@@ -148,7 +148,7 @@ export const checkWithLookup = (
     const source = await lintSources(project.cwd, presets);
     const files = await ctx.use(listSourceFiles(project.cwd, ports));
     const imported = new Set(await ctx.use(effectStillImported(project.cwd, files, ports)));
-    const manifest = checkPackageJson(project.packageJson, 'package.json', imported);
+    const manifest = checkPackageJSON(project.packageJson, 'package.json', imported);
     const lockfile = await lockfileFindings(project, ports);
     const configs = await checkConfigs(project.cwd, ports);
     const airlocks = await ctx.use(checkAirlocks(project, ports));
