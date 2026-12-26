@@ -71,7 +71,7 @@ function workerWorld(
   });
   const remove = async (path: string): Promise<void> => {
     removed.push(path);
-    for (const file of [...world.files.keys()]) {
+    for (const file of world.files.keys()) {
       if (file.startsWith(`${path}/`)) world.files.delete(file);
     }
     return world.ports.fs.remove(path);
