@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -16,13 +17,55 @@ import type { CatalogueRow } from '../src/catalogue/row-types.ts';
 import { generateCatalogue, ruleFoldersWithRow } from '../src/catalogue/generate.ts';
 import { ALL_ROWS as LEGACY_ROWS } from '../src/catalogue/rows.ts';
 import { defineRow } from '../src/internal/index.ts';
+import { renderOxlintPreset } from '../src/presets.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const RULES_DIR = path.join(PACKAGE_ROOT, 'src/rules');
 const GENERATED_FILE = path.join(PACKAGE_ROOT, 'src/catalogue/generated.ts');
 const DEFINE_ROW_URL = pathToFileURL(path.join(PACKAGE_ROOT, 'src/internal/define-row.ts')).href;
 const GEN_COMMAND = 'pnpm --filter @better-effect/lint gen:catalogue';
+const ROWS_FILE = path.join(PACKAGE_ROOT, 'src/catalogue/rows.ts');
+const ROWS_DIR = path.join(PACKAGE_ROOT, 'src/catalogue/rows');
 const scratchRoots: string[] = [];
+
+const ROW_DIGESTS: Readonly<Record<string, string>> = {
+  'airlock-at-edges': 'a3c6349b65246cd4c3f668b9c1dc82ee50b0bf43da1e9770e4ef22d91eaf227f',
+  'bound-hard-deadlines': '090263086d269b01504bf808e7ca4aa736da1004d169a7ee303a13efa3435647',
+  'check-signal-in-loops': 'd483433d1d78040910b0796980d13bcd06b36c1e7cd2dd6202f24118bca16a50',
+  'core-mcwa-only': 'ad9e5484a37ffa2c24172a2b24c9a62a51b24f4ab686d27d57800b702f5cdf8c',
+  'explicit-return-type': 'fc0f55b292eadc46da93c6bed2af7b4066651c00c512677b577360fc6f10cb11',
+  'explicit-scope-exit': 'b96a5de4153ed42f9ff24a1c60f018031295d8b8e00a7bf797c0c70221c611f1',
+  'forward-signal': '36d63b3f387ef4dc02d27cc213ce2ea6c523b2824628f8d863107e6cc26fd804',
+  'kernel-boundary': 'e0f83f7fcee0f52c56aa88fdfad345a669302ad3915369792d5dcd254fd5bfd7',
+  'max-wrapper-depth': 'e274c88e52fbaef7c0bd11867c8bcf2c60fe7ed4f209a7e5cfd0e825779f9b82',
+  'name-your-ops': '8c8ffaacb7e02e58906512dcbdfca3d0e3e8890978d1efe321ae04dc15f251e1',
+  'no-ambient-clock': 'f52408f2b753442edefedd7d17546e32a05bee4d905ee8949c7d0e52b5d771ca',
+  'no-ambient-deps': 'ff4c0e9613fcc4812022e5593bb70b0ed2ea89d955116c978214d498b8fe077d',
+  'no-catch-all-in-op': 'e65937289d222ba0b298067aded15439d8b13d521ea6e002733abc6bdffbbda2',
+  'no-comments': 'e377afbe2d1fe3b46fbe434b4bb32d2f1f70aea207f092ce959ece944a234934',
+  'no-detached-work': 'cb274181415aec6eadcad843cab84a2091313a289fbc3fe6d58bb6dae031a0fd',
+  'no-duplicate-error-name': '0d4c4a6a62112c9047bbd2509ced03c6a65f43e328dfcaf04b97f02f0a07eb41',
+  'no-duration-string': '1fbafaa3b4069a2eb17b70aff0a2922a53e46ede1fc5f4bdf16b0b4044c504f9',
+  'no-dynamic-span-name': '3b00533190e93868a9edcf9df306054b7442894f85d5df8ed28155eb537eb4ee',
+  'no-effect-data-shape': '636754d6ebdfe96aa285e1fbea29bd232e4947709672c5506b0918dfb09090b8',
+  'no-effect-import': '176e8b326c4cb87bdc124b65b1f3f20c1ac17955fc6670d5a55daa5663103b36',
+};
+const MOVED_IDS = Object.keys(ROW_DIGESTS);
+const BORROWED_KEYS = {
+  recommended: [
+    'no-empty',
+    'no-eval',
+    'no-new-func',
+    'no-unsafe-finally',
+    'no-async-promise-executor',
+    'complexity',
+    'max-depth',
+    'max-lines-per-function',
+    'typescript/no-namespace',
+    'typescript/consistent-type-imports',
+  ],
+  'migrate-from-effect': ['no-empty', 'typescript/consistent-type-imports'],
+} as const;
 
 afterAll(() => {
   for (const root of scratchRoots) {
@@ -225,5 +268,48 @@ describe('[catalogue-define-row][DL-427] a rule folder holds a typed row and the
       'presetMembers',
       'rowOf',
     ]);
+  });
+
+  it('[CDR-18] each moved rule from airlock-at-edges to no-effect-import has a row.ts in its folder', () => {
+    const folders = new Set(ruleFoldersWithRow(RULES_DIR));
+    expect(MOVED_IDS).toHaveLength(20);
+    expect(MOVED_IDS.filter((id) => !folders.has(id))).toStrictEqual([]);
+  });
+
+  it('[CDR-19] no shared row file names a moved rule id', () => {
+    const shared = [
+      ROWS_FILE,
+      ...readdirSync(ROWS_DIR, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => path.join(entry.parentPath, entry.name)),
+    ];
+    expect(shared).toContain(path.join(ROWS_DIR, 'factory.ts'));
+    const found = shared.flatMap((file) => {
+      const text = readFileSync(file, 'utf8');
+      return MOVED_IDS.filter((id) => text.includes(id)).map(
+        (id) => `${path.relative(PACKAGE_ROOT, file)}: ${id}`,
+      );
+    });
+    expect(found).toStrictEqual([]);
+  });
+
+  it('[CDR-20][regression] each moved row keeps every field and the order of its messages', () => {
+    for (const [id, digest] of Object.entries(ROW_DIGESTS)) {
+      const fields = Object.entries(rowOf(id) ?? {}).toSorted(([left], [right]) =>
+        left < right ? -1 : 1,
+      );
+      expect(createHash('sha256').update(JSON.stringify(fields)).digest('hex'), id).toBe(digest);
+    }
+  });
+
+  it('[CDR-21] the rendered oxlint presets list the plugin rules sorted by id, then the borrowed rules in their order', () => {
+    for (const name of ['recommended', 'migrate-from-effect'] as const) {
+      const parsed: unknown = JSON.parse(renderOxlintPreset(name));
+      const rules: unknown = Reflect.get(Object(parsed), 'rules');
+      const keys = typeof rules === 'object' && rules !== null ? Object.keys(rules) : [];
+      const own = keys.filter((id) => id.startsWith('@better-effect/'));
+      expect(own.length, name).toBeGreaterThan(0);
+      expect(keys, name).toStrictEqual([...own.toSorted(), ...BORROWED_KEYS[name]]);
+    }
   });
 });

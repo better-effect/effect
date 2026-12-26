@@ -1,7 +1,9 @@
+import { PLUGIN_PREFIX } from '@better-effect/lint';
 import type { HostBlock } from '@better-effect/lint/internal';
 
 const PRINT_WIDTH = 100;
 const STEP = '  ';
+const OWN_RULE_PREFIX = `${PLUGIN_PREFIX}/`;
 
 function entriesOf(value: object): readonly (readonly [string, unknown])[] {
   return Object.entries(value);
@@ -71,17 +73,25 @@ function sameFiles(files: readonly string[] | undefined, topLevel: readonly stri
   return files === undefined || JSON.stringify(files) === JSON.stringify(topLevel);
 }
 
+function ownRulesFirst(rules: object): Readonly<Record<string, unknown>> {
+  const entries = entriesOf(rules);
+  const own = entries.filter(([id]) => id.startsWith(OWN_RULE_PREFIX));
+  const others = entries.filter(([id]) => !id.startsWith(OWN_RULE_PREFIX));
+  const sorted = own.toSorted(([left], [right]) => (left < right ? -1 : 1));
+  return Object.fromEntries([...sorted, ...others]);
+}
+
 export function renderOxlintrc(
   blocks: readonly HostBlock[],
   statics: OxlintStatics,
   topLevel: readonly string[],
 ): string {
   const isTopLevel = ({ files }: HostBlock): boolean => sameFiles(files, topLevel);
-  const rules = Object.fromEntries(
-    blocks.filter(isTopLevel).flatMap((entry) => Object.entries(entry.rules)),
+  const rules = ownRulesFirst(
+    Object.fromEntries(blocks.filter(isTopLevel).flatMap((entry) => Object.entries(entry.rules))),
   );
   const overrides = blocks
     .filter((entry) => !isTopLevel(entry))
-    .map((entry) => ({ files: entry.files, rules: entry.rules }));
+    .map((entry) => ({ files: entry.files, rules: ownRulesFirst(entry.rules) }));
   return jsonText({ ...statics, rules, overrides });
 }
