@@ -34,17 +34,18 @@ function brokenClock(mode: 'now' | 'monotonic' | 'monotonic-getter') {
   let broken = false;
   const read = (): number => (broken ? throwNow(boom) : time.now());
   const base: Clock = { now: mode === 'now' ? read : time.now, sleep: time.sleep };
-  const clock: Clock =
-    mode === 'monotonic'
-      ? { ...base, monotonic: read }
-      : mode === 'monotonic-getter'
-        ? Object.defineProperty(base, 'monotonic', {
-            get: () => (broken ? throwNow(boom) : undefined),
-          })
-        : base;
+  const getter = (): Clock =>
+    Object.defineProperty(base, 'monotonic', {
+      get: () => (broken ? throwNow(boom) : undefined),
+    });
+  const builders = {
+    now: (): Clock => base,
+    monotonic: (): Clock => ({ ...base, monotonic: read }),
+    'monotonic-getter': getter,
+  };
   return {
     boom,
-    clock,
+    clock: builders[mode](),
     breakReads: (): void => {
       broken = true;
     },
@@ -78,21 +79,21 @@ describe('cache/memo handle', () => {
       key === 'bad' ? failWith(failure(1)) : succeed(5, key === 'slow' ? LOAD_MS : 0),
     );
     const m = memo(source.factory, { key: id, ttl: MINUTE, clock });
-    expect(m.peek('good')).toBe(undefined);
+    expect(m.peek('good')).toBeUndefined();
     await call(m('good'), { clock });
     await call(m('bad'), { clock });
     const slow = call(m('slow'), { clock });
     await flush();
     expect(m.peek('good')).toStrictEqual(ok(5));
     expect(m.peek('bad')).toStrictEqual({ kind: 'failure', error: failure(1) });
-    expect(m.peek('slow')).toBe(undefined);
+    expect(m.peek('slow')).toBeUndefined();
     expect(source.loads).toStrictEqual(['good', 'bad', 'slow']);
     await clock.advance(LOAD_MS);
     await slow;
     m.invalidate('good');
-    expect(m.peek('good')).toBe(undefined);
+    expect(m.peek('good')).toBeUndefined();
     await clock.advance(MINUTE);
-    expect(m.peek('bad')).toBe(undefined);
+    expect(m.peek('bad')).toBeUndefined();
     expect(source.loads).toStrictEqual(['good', 'bad', 'slow']);
   });
 
@@ -259,7 +260,7 @@ describe('cache/memo handle', () => {
     expect([m.peek('a'), m.peek('b'), m.size]).toStrictEqual([ok('fresh'), undefined, 1]);
   });
 
-  it('[MHD-05] a ttl that keeps nothing removes the entry on set and a ttl that throws keeps it', async () => {
+  it('[MHD-05] a ttl that keeps nothing removes the entry on set and a ttl that throws keeps it', () => {
     const boom = new Error('the ttl broke');
     for (const bad of [0, -1, Number.NaN]) {
       const m = memo(counted().factory, {
@@ -288,7 +289,7 @@ describe('cache/memo handle', () => {
     const source = counted();
     const holder: { key: MemoKey } = { key: 'fine' };
     Reflect.set(holder, 'key', { id: 1 });
-    const m = memo(source.factory, { key: (_name: string) => holder.key });
+    const m = memo(source.factory, { key: () => holder.key });
     const expected = new TypeError(`${INVALID_MEMO_KEY_MESSAGE}object`);
     expect(defectOf(await call(m('a')))).toStrictEqual(expected);
     const acts = [

@@ -8,7 +8,7 @@ import type { Deferred, Step } from './support/ops.ts';
 import { start } from './support/scoped-call.ts';
 import {
   GRACE,
-  USER_KEY as key,
+  USER_KEY,
   gatedStore,
   persistIn,
   stopWatching,
@@ -175,6 +175,6 @@ describe('cache/memo refresh abort', () => {
     gate.resolve(undefined);
     await flush();
     expect(m.peek('1')).toStrictEqual(ok(GRACE));
-    expect(recorded.map.get(key)).toStrictEqual({ kind: 'ok', value: GRACE, expiresAt: null });
+    expect(recorded.map.get(USER_KEY)).toStrictEqual({ kind: 'ok', value: GRACE, expiresAt: null });
   });
 });

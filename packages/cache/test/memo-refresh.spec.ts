@@ -108,7 +108,7 @@ describe('cache/memo refresh', () => {
     await flush();
     await clock.advance(HALF_LOAD_MS);
     expect(await first).toStrictEqual(ok('v1'));
-    expect(m.peek('a')).toBe(undefined);
+    expect(m.peek('a')).toBeUndefined();
     await clock.advance(HALF_LOAD_MS);
     expect(await second).toStrictEqual(ok('v2'));
     expect(await call(m('a'), { clock })).toStrictEqual(ok('v2'));
@@ -335,7 +335,7 @@ describe('cache/memo refresh', () => {
       await flush();
       if (firstToEnd === 'older') {
         await source.release(0, succeed('old'));
-        expect(m.peek('a')).toBe(undefined);
+        expect(m.peek('a')).toBeUndefined();
         await source.release(1, succeed('new'));
       } else {
         await source.release(1, succeed('new'));

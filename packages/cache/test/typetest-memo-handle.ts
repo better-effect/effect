@@ -7,7 +7,7 @@ declare const byString: (id: string) => Op<number, 'gone', never>;
 declare const noArguments: () => Op<number, never, never>;
 
 const keyed = memo(byString);
-const single = memo(noArguments);
+export const single = memo(noArguments);
 
 export const invalidateKeyed: Equal<Parameters<typeof keyed.invalidate>, [key: string]> = true;
 export const invalidateSingle: Equal<
@@ -22,13 +22,10 @@ export const size: Equal<(typeof keyed)['size'], number> = true;
 export const refreshed: Equal<ReturnType<typeof keyed.refresh>, Op<number, 'gone', never>> = true;
 export const refreshArguments: Equal<Parameters<typeof keyed.refresh>, [id: string]> = true;
 
-export const judged = (): void => {
-  keyed.invalidateIf((key, result) => {
-    const typedKey: Equal<typeof key, string> = true;
-    const typedResult: Equal<typeof result, Result<number, 'gone'>> = true;
-    return typedKey && typedResult;
-  });
-};
+export const judged: Equal<
+  Parameters<Parameters<typeof keyed.invalidateIf>[0]>,
+  [key: string, result: Result<number, 'gone'>]
+> = true;
 
 export const written = (handle: Memoized<[id: string], number, 'gone', never>): void => {
   handle.set('a', 1);
