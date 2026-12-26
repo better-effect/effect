@@ -6,8 +6,9 @@ import { unreachable } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import { isRecord } from '@better-effect/kernel/guards';
 
-const ROOT = path.resolve(import.meta.dirname, '../../..');
+const ROOT = path.resolve(import.meta.dirname, '../../../..');
 const SYNC_DIR = path.join(ROOT, 'packages/sync');
+const BUDGETS = 'tools/config/size/size-budgets.json';
 const CHILD_TIMEOUT_MS = 30_000;
 
 const PUBLISHED_ENTRY = {
@@ -50,7 +51,7 @@ function child(script: string, conditions: readonly string[] = []): ChildResult 
 }
 
 describe('sync/package', () => {
-  it('[sync-package:1] the manifest names the kernel as its one runtime dependency and has the shared export map', () => {
+  it('[sync-package:1] [regression] the manifest names the kernel as its one runtime dependency and has the shared export map', () => {
     const manifest = record(readJSON(path.join(SYNC_DIR, 'package.json')));
     expect(manifest['name']).toBe('@better-effect/sync');
     expect(typeof manifest['version']).toBe('string');
@@ -67,7 +68,7 @@ describe('sync/package', () => {
     });
   });
 
-  it('[sync-package:2] the public entry resolves by package name and loads', () => {
+  it('[sync-package:2] [regression] the public entry resolves by package name and loads', () => {
     const entry = path.join(SYNC_DIR, 'src/index.ts');
     expectExists(entry);
     const result = child(
@@ -80,7 +81,7 @@ describe('sync/package', () => {
     });
   });
 
-  it('[sync-package:3] a subpath that is not exported does not resolve', () => {
+  it('[sync-package:3] [regression] a subpath that is not exported does not resolve', () => {
     expectExists(SYNC_DIR);
     const result = child(
       "try { import.meta.resolve('@better-effect/sync/src/index.ts'); } catch (error) { process.stdout.write(String(error.code)); }",
@@ -89,8 +90,8 @@ describe('sync/package', () => {
   });
 
   it('[sync-package:4] the size gate knows the package', () => {
-    const budgets = record(readJSON(path.join(ROOT, 'tools/scripts/size-budgets.json')));
-    expect(budgets['sync'], 'tools/scripts/size-budgets.json has no "sync" entry').toStrictEqual({
+    const budgets = record(readJSON(path.join(ROOT, BUDGETS)));
+    expect(budgets['sync'], `${BUDGETS} has no "sync" entry`).toStrictEqual({
       entry: 'packages/sync/dist/index.js',
     });
   });

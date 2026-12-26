@@ -81,18 +81,22 @@
     },
     "size": {
       "cache": true,
-      "dependsOn": ["build"],
+      "dependsOn": ["build", { "projects": ["core", "kernel"], "target": "build" }],
+      "options": {
+        "args": "--budgets tools/config/size/size-budgets.json"
+      },
       "inputs": [
         "production",
         "{workspaceRoot}/packages/core/package.json",
         "{workspaceRoot}/packages/core/src/**/*",
         "{workspaceRoot}/packages/kernel/package.json",
         "{workspaceRoot}/packages/kernel/src/**/*",
-        "{workspaceRoot}/tools/scripts/size-check.ts",
-        "{workspaceRoot}/tools/scripts/size-check-error.ts",
-        "{workspaceRoot}/tools/scripts/airlocks/size-check-io.ts",
+        "{workspaceRoot}/packages/tools/release-checks/src/main.ts",
+        "{workspaceRoot}/packages/tools/release-checks/src/size-check.ts",
+        "{workspaceRoot}/packages/tools/release-checks/src/size-check-error.ts",
+        "{workspaceRoot}/packages/tools/release-checks/src/airlocks/size-check-io.ts",
         "{workspaceRoot}/packages/tools/io/src/**/*",
-        "{workspaceRoot}/tools/scripts/size-budgets.json",
+        "{workspaceRoot}/tools/config/size/size-budgets.json",
         "{workspaceRoot}/pnpm-lock.yaml"
       ]
     },

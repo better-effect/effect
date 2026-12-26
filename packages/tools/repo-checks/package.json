@@ -27,6 +27,7 @@
     "@better-effect/tools-lint-config": "workspace:*",
     "@better-effect/tools-preflight": "workspace:*",
     "@better-effect/tools-process-docs": "workspace:*",
+    "@better-effect/tools-release-checks": "workspace:*",
     "@better-effect/tools-test-support": "workspace:*",
     "@better-effect/zf-model": "workspace:*",
     "@better-effect/zf-process-rules": "workspace:*",

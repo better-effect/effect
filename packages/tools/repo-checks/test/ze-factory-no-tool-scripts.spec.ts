@@ -58,6 +58,16 @@ const CHANGED_FILES_GROUP: readonly string[] = Object.freeze([
   'tools/scripts/test/support/no-stubs-fixtures.ts',
   'tools/scripts/test/support/pr-frozen.ts',
 ]);
+const SIZE_CHECK_GROUP: readonly string[] = Object.freeze([
+  'tools/scripts/airlocks/size-check-io.ts',
+  'tools/scripts/size-budgets.json',
+  'tools/scripts/size-check-error.ts',
+  'tools/scripts/size-check.ts',
+  'tools/scripts/test/dist-scan-gate.spec.ts',
+  'tools/scripts/test/size-check-airlocks.spec.ts',
+  'tools/scripts/test/size-check.spec.ts',
+  'tools/scripts/test/sync-package.spec.ts',
+]);
 const CONFIG_FILE = 'ze-factory/config/ze-factory.json';
 const MIN_FILES = 300;
 const roots: string[] = [];
@@ -203,6 +213,12 @@ describe('ze-factory and tools/scripts: unit tests generated from this BDD descr
   it('[ZNS-08] no file of the changed-files group is at its old path under tools/scripts (invalid) @DL-580', () => {
     expect(
       CHANGED_FILES_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
+    ).toStrictEqual([]);
+  });
+
+  it('[ZNS-09] no file of the size check is at its old path under tools/scripts (invalid) @DL-580', () => {
+    expect(
+      SIZE_CHECK_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
     ).toStrictEqual([]);
   });
 });

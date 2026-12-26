@@ -30,7 +30,7 @@
     "size": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node --conditions=@better-effect/source tools/scripts/size-check.ts wire"
+        "command": "node packages/tools/release-checks/src/main.ts wire"
       }
     },
     "api-report": {

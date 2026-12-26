@@ -5,10 +5,12 @@ import { build } from 'esbuild';
 import { MeasureError } from '../size-check-error.ts';
 import { errorMessage } from '@better-effect/kernel/guards';
 
-const measurer: Airlock<MeasureError> = airlock({
-  classify: (thrown) => new MeasureError({ message: errorMessage(thrown) }),
-  retryOnError: false,
-});
+const measurer: Airlock<MeasureError> = Object.freeze(
+  airlock({
+    classify: (thrown) => new MeasureError({ message: errorMessage(thrown) }),
+    retryOnError: false,
+  }),
+);
 
 export interface BundleSettings {
   readonly external: readonly string[];

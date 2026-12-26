@@ -1,6 +1,5 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { argv } from 'node:process';
 import { causeOf, err, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
 import { gzip } from 'pako';
@@ -21,7 +20,7 @@ export interface SizeMeasure {
   readonly code: string;
 }
 
-export const DEFAULT_BUDGETS_FILE = 'tools/scripts/size-budgets.json';
+export const DEFAULT_BUDGETS_FILE = 'size-budgets.json';
 
 export const SIZE_BUILD_TARGET = 'es2022';
 
@@ -37,9 +36,18 @@ export function gzipSize(code: string): number {
   return gzip(code, { level: GZIP_LEVEL }).byteLength;
 }
 
-export const EXTERNAL_IMPORTS: readonly string[] = ['@better-effect/*', 'node:*', 'zod', 'zod/*'];
+export const EXTERNAL_IMPORTS: readonly string[] = Object.freeze([
+  '@better-effect/*',
+  'node:*',
+  'zod',
+  'zod/*',
+]);
 
-export const STANDALONE_EXTERNAL_IMPORTS: readonly string[] = ['node:*', 'zod', 'zod/*'];
+export const STANDALONE_EXTERNAL_IMPORTS: readonly string[] = Object.freeze([
+  'node:*',
+  'zod',
+  'zod/*',
+]);
 
 const usageError = (message: string): Err<SizeCheckError> => err(new SizeCheckError({ message }));
 
@@ -71,25 +79,31 @@ export async function parseBudgets(
   return ok(budgets);
 }
 
+const measurement = (entryPath: string, standalone: boolean): Op<SizeMeasure, MeasureError> =>
+  op<{ errors: MeasureError }>('size-measure')(async (ctx) => {
+    const built = await bundleSize(entryPath, {
+      external: standalone ? STANDALONE_EXTERNAL_IMPORTS : EXTERNAL_IMPORTS,
+      target: SIZE_BUILD_TARGET,
+    });
+    if (built.kind === 'failure') return ctx.fail(built.error);
+    if (built.kind !== 'ok') return panic(causeOf(built));
+    const code = built.value.code;
+    if (code === undefined) {
+      return ctx.fail(new MeasureError({ message: `esbuild produced no output for ${entryPath}` }));
+    }
+    return {
+      raw: built.value.raw,
+      minified: Buffer.byteLength(code),
+      gzip: gzipSize(code),
+      code,
+    };
+  });
+
 export async function measure(
   entryPath: string,
   standalone = false,
 ): Promise<Result<SizeMeasure, MeasureError>> {
-  const built = await bundleSize(entryPath, {
-    external: standalone ? STANDALONE_EXTERNAL_IMPORTS : EXTERNAL_IMPORTS,
-    target: SIZE_BUILD_TARGET,
-  });
-  if (built.kind !== 'ok') return built;
-  const code = built.value.code;
-  if (code === undefined) {
-    return err(new MeasureError({ message: `esbuild produced no output for ${entryPath}` }));
-  }
-  return ok({
-    raw: built.value.raw,
-    minified: Buffer.byteLength(code),
-    gzip: gzipSize(code),
-    code,
-  });
+  return run(measurement(entryPath, standalone));
 }
 
 interface Options {
@@ -208,8 +222,4 @@ export async function main(args: readonly string[], cwd: string): Promise<number
   return outcome.kind === 'failure' && outcome.error instanceof SizeCheckError
     ? EXIT_USAGE
     : EXIT_FAILED;
-}
-
-if (argv[1] === import.meta.filename) {
-  process.exitCode = await main(argv.slice(2), process.cwd());
 }

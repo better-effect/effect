@@ -1,0 +1,32 @@
+{
+  "name": "@better-effect/tools-release-checks",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "The checks that run on a built package before a release.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./package.json": "./package.json",
+    "./size-check": {
+      "@better-effect/source": "./src/size-check.ts",
+      "types": "./src/size-check.ts",
+      "import": "./src/size-check.ts",
+      "default": "./src/size-check.ts"
+    }
+  },
+  "dependencies": {
+    "@better-effect/core": "workspace:*",
+    "@better-effect/kernel": "workspace:*",
+    "@better-effect/tools-io": "workspace:*",
+    "esbuild": "catalog:",
+    "pako": "catalog:"
+  },
+  "devDependencies": {
+    "@better-effect/tools-test-support": "workspace:*",
+    "@types/pako": "catalog:"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

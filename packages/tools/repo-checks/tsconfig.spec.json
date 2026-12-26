@@ -55,6 +55,9 @@
     },
     {
       "path": "../test-support/tsconfig.lib.json"
+    },
+    {
+      "path": "../release-checks/tsconfig.lib.json"
     }
   ]
 }
