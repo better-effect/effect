@@ -10,7 +10,7 @@ import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 
 export const COMMENT_PAGE_SIZE = 100;
 export const MAX_COMMENT_PAGES = 20;
-export const TRUSTED_ASSOCIATIONS: readonly string[] = ['MEMBER', 'OWNER'];
+export const TRUSTED_ASSOCIATIONS: readonly string[] = ['MEMBER', 'OWNER', 'COLLABORATOR'];
 
 const RED_FILES_BLOCK = /<!--\s*red-files\b([\s\S]*?)-->/u;
 const CLOSES_LINE = /^Closes #(\d+)\b/gmu;
@@ -20,8 +20,10 @@ const VERDICT_STAGE = /^stage=plan-review\b/mu;
 const PLAN_READY_START = /^PLAN READY\b/u;
 const BOT_SUFFIX = '[bot]';
 const APPROVED = 'APPROVED';
-const MISSING_VERDICT = 'no VERDICT: APPROVED for stage=plan-review from a MEMBER or OWNER';
-const MISSING_PLAN = 'no PLAN READY comment from a MEMBER or OWNER before the approving verdict';
+const MISSING_VERDICT =
+  'no VERDICT: APPROVED for stage=plan-review from a MEMBER, OWNER or COLLABORATOR';
+const MISSING_PLAN =
+  'no PLAN READY comment from a MEMBER, OWNER or COLLABORATOR before the approving verdict';
 
 export class PlanEvidenceError extends NamedError('PlanEvidenceError')<{
   readonly message: string;
