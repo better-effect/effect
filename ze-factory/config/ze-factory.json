@@ -142,6 +142,7 @@
       "eventEverySeconds": 60
     },
     "backgroundAgeSeconds": 600,
+    "keepPlacesMinutes": 30,
     "staggerSeconds": 15,
     "followWindowSeconds": 0
   },
