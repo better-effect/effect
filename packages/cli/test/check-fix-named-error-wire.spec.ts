@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { CORE_PACKAGE, diagnosticsOf, generate } from './support/named-error-fixtures.ts';
 import {
+  FIXTURE_TSCONFIG,
   PIPELINE_TEST_TIMEOUT_MS,
   cleanupProjects,
   linkWorkspace,
@@ -83,6 +84,32 @@ const OTHER_ROWS: readonly (readonly [string, string])[] = [
   ],
 ];
 
+const ONE_MODULE_FILES: Readonly<Record<string, string>> = {
+  'tsconfig.base.json': FIXTURE_TSCONFIG,
+  'tsconfig.json': JSON.stringify({
+    extends: './tsconfig.base.json',
+    compilerOptions: {
+      paths: {
+        '@better-effect/core': ['./src/barrel.ts'],
+        '@better-effect/wire': ['./src/barrel.ts'],
+      },
+    },
+  }),
+  'src/barrel.ts': [
+    "export * from '../node_modules/@better-effect/core/src/index.ts';",
+    "export { wire } from '../node_modules/@better-effect/wire/src/index.ts';",
+    "export type { FactoryContext } from '../node_modules/@better-effect/wire/src/index.ts';",
+    '',
+  ].join('\n'),
+};
+
+const FACTORY_SOURCE = factory('{ fail }', `fail(${CREATION})`);
+
+const ONE_MODULE_ROWS: readonly (readonly [string, string, string])[] = [
+  ['a factory', FACTORY_SOURCE, withClass(FACTORY_SOURCE)],
+  ['an op and a factory', MIXED_SOURCE, MIXED_TEXT],
+];
+
 async function wireProject(
   files: Readonly<Record<string, string>>,
   linked: readonly string[] = ['core', 'wire'],
@@ -125,6 +152,14 @@ describe(
       const source = factory('{ fail }', `fail(${CREATION})`);
       expect(await generate(await wireProject({ [FILE]: source }, ['wire']))).toEqual(new Map());
     });
+
+    it.each(ONE_MODULE_ROWS)(
+      '[WF-06] %s gets each class when core and wire resolve to one module @DL-165',
+      async (_, source, text) => {
+        const dir = await wireProject({ ...ONE_MODULE_FILES, [FILE]: source });
+        await expectCompiledEdit(dir, text);
+      },
+    );
   },
   PIPELINE_TEST_TIMEOUT_MS,
 );
