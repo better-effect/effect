@@ -995,15 +995,15 @@ Package fate: see package summary (`socket/index`)
 | `isCloseEvent` | const | `platform` | `ev.type === 'close'` | Events arrive on separate listeners, so there is rarely a union to narrow |
 | `SocketErrorTypeId` | type | `not-needed` | Nothing to write | No runtime type-id brands (CC-08) |
 | `SocketErrorTypeId` | const | `not-needed` | Nothing to write | No runtime type-id brands (CC-08) |
-| `isSocketError` | const | `core` | `if (r.kind === 'failure' && r.error.name === 'SocketClosed') …` on the op's `Result` | Failures are narrowed by `name` (CC-01); no guard function |
+| `isSocketError` | const | `core` | `if (r.kind === 'failure' && r.error.name === 'SocketCloseError') …` on the op's `Result` | Failures are narrowed by `name` (CC-01); no guard function |
 | `SocketReadError` | class | `core` | `class SocketReadFailed extends NamedError('SocketReadFailed')<{ cause: unknown }> {}` | Declared by the app; produced where the stream is consumed. Stream error typing is Q-C08-10 |
 | `SocketWriteError` | class | `core` | `class SocketWriteFailed extends NamedError('SocketWriteFailed')<{ cause: unknown }> {}`; `airlock({ classify: (cause) => new SocketWriteFailed({ cause }) })(() => writer.write(bytes))` | `ws.send` throws only when the socket is not open (`InvalidStateError`) |
 | `SocketOpenError` | class | `core` | `class SocketOpenFailed extends NamedError('SocketOpenFailed')<{ kind: 'timeout' \| 'unknown'; cause: unknown }> {}` | Returned by the `openWebSocket` recipe. Same two kinds as upstream |
 | `SocketUpgradeError` | class | `core` | `class TlsUpgradeFailed extends NamedError('TlsUpgradeFailed')<{ cause: unknown }> {}` | From the `error` event of the socket `tlsConnect` returns. A `WebSocket` cannot be upgraded; that case is a type error here, not a run-time failure |
-| `SocketCloseError` | class | `core` | `class SocketClosed extends NamedError('SocketClosed')<{ code: number; reason: string }> {}` | Built from the `close` event. Upstream treats every close as an error and lets callers ignore code 1000; the recipe ends the stream on 1000 and errors otherwise |
-| `SocketErrorReason` | const | `open` | Q-C11-09. Today, if a socket failure must be sent to another process, a wire schema next to the classes: `const SocketFailureWire = z.discriminatedUnion('name', [z.object({ name: z.literal('SocketClosed'), code: z.number(), reason: z.string() }), z.object({ name: z.literal('SocketOpenFailed'), kind: z.enum(['timeout', 'unknown']) })])` | Q-C11-09 (open since C11): does `NamedError` get a schema-backed variant for failures that cross a process boundary? Upstream's socket errors are schemas so that its RPC layer can serialise them; here that need only arises if you forward them yourself |
-| `SocketErrorReason` | type | `core` | `type SocketFailure = SocketOpenFailed \| SocketReadFailed \| SocketWriteFailed \| SocketClosed \| TlsUpgradeFailed` | A flat union (C20 convention), listed in `errors` of the ops that can produce them |
-| `SocketError` | class | `not-needed` | Nothing to write: there is no wrapper around the union; `errors: SocketOpenFailed \| SocketClosed` names the cases directly | Failures are flat `NamedError` unions; a `reason` field one level down is the nesting we avoid (CC-01) |
+| `SocketCloseError` | class | `core` | `class SocketCloseError extends NamedError('SocketCloseError')<{ code: number; reason: string }> {}` | Built from the `close` event. Upstream treats every close as an error and lets callers ignore code 1000; the recipe ends the stream on 1000 and errors otherwise |
+| `SocketErrorReason` | const | `open` | Q-C11-09. Today, if a socket failure must be sent to another process, a wire schema next to the classes: `const SocketFailureWire = z.discriminatedUnion('name', [z.object({ name: z.literal('SocketCloseError'), code: z.number(), reason: z.string() }), z.object({ name: z.literal('SocketOpenFailed'), kind: z.enum(['timeout', 'unknown']) })])` | Q-C11-09 (open since C11): does `NamedError` get a schema-backed variant for failures that cross a process boundary? Upstream's socket errors are schemas so that its RPC layer can serialise them; here that need only arises if you forward them yourself |
+| `SocketErrorReason` | type | `core` | `type SocketFailure = SocketOpenFailed \| SocketReadFailed \| SocketWriteFailed \| SocketCloseError \| TlsUpgradeFailed` | A flat union (C20 convention), listed in `errors` of the ops that can produce them |
+| `SocketError` | class | `not-needed` | Nothing to write: there is no wrapper around the union; `errors: SocketOpenFailed \| SocketCloseError` names the cases directly | Failures are flat `NamedError` unions; a `reason` field one level down is the nesting we avoid (CC-01) |
 | `toChannel` | const | `open` | Q-C30-02. Today: `const pair = { readable: messages(ws), writable: new WritableStream<Uint8Array \| string>({ write: (chunk) => ws.send(chunk), close: () => ws.close(1000) }) }`; TCP needs nothing: `Duplex.toWeb(socket)` Recommended (⚑ D-45 / Q-C30-02, not decided): a recipe on "Sockets: use the runtime". | Q-C30-02 (open): a `WebSocket` is event-based and has no receive backpressure, while everything else in better-effect that moves bytes is a Web Stream (C12). Should `@better-effect/stream` ship a small bridge, say `fromWebSocket(ws, { capacity, overflow })` returning `{ readable, writable }` with a bounded receive buffer and close codes mapped to stream end or error; or is the twenty-line `ReadableStream` wrapper in the docs enough? Working assumption: recipe (shown in `socket/Socket`), no operator. Related: Q-P03-01 (stream operator scope), Q-C08-10 (stream error typing). |
 | `toChannelString` | const | `platform` | `pair.readable.pipeThrough(new TextDecoderStream())` | The text variant is one `pipeThrough` on the byte variant. No Channel type under streams (C12) |
 | `toChannelWith` | const | `not-needed` | Nothing to write: a type-parameter helper for the channel's input error | No Channel type (C12) |
@@ -1029,13 +1029,13 @@ Forty-one exports to make a WebSocket look like a TCP socket and a TCP socket lo
 
 **In `@better-effect/core`** (`core`, 7)
 
-- `Socket.isSocketError` → `if (r.kind === 'failure' && r.error.name === 'SocketClosed') …` on the op's `Result`
+- `Socket.isSocketError` → `if (r.kind === 'failure' && r.error.name === 'SocketCloseError') …` on the op's `Result`
 - `Socket.SocketReadError` → `class SocketReadFailed extends NamedError('SocketReadFailed')<{ cause: unknown }> {}`
 - `Socket.SocketWriteError` → `class SocketWriteFailed extends NamedError('SocketWriteFailed')<{ cause: unknown }> {}`; `airlock({ classify: (cause) => new SocketWriteFailed({ cause }) })(() => writer.write(bytes))`
 - `Socket.SocketOpenError` → `class SocketOpenFailed extends NamedError('SocketOpenFailed')<{ kind: 'timeout' | 'unknown'; cause: unknown }> {}`
 - `Socket.SocketUpgradeError` → `class TlsUpgradeFailed extends NamedError('TlsUpgradeFailed')<{ cause: unknown }> {}`
-- `Socket.SocketCloseError` → `class SocketClosed extends NamedError('SocketClosed')<{ code: number; reason: string }> {}`
-- `Socket.SocketErrorReason` (type) → `type SocketFailure = SocketOpenFailed | SocketReadFailed | SocketWriteFailed | SocketClosed | TlsUpgradeFailed`
+- `Socket.SocketCloseError` → `class SocketCloseError extends NamedError('SocketCloseError')<{ code: number; reason: string }> {}`
+- `Socket.SocketErrorReason` (type) → `type SocketFailure = SocketOpenFailed | SocketReadFailed | SocketWriteFailed | SocketCloseError | TlsUpgradeFailed`
 
 **In another `@better-effect/*` package** (`package`, 1)
 
@@ -1071,7 +1071,7 @@ Forty-one exports to make a WebSocket look like a TCP socket and a TCP socket lo
 - `Socket.make` → Nothing to construct in production. For a test, depend on a narrow port instead of the socket: `type Conn = { send(data: Uint8Array): void; incoming: AsyncIterable<Uint8Array>; close(): void }` and hand in a fake with `fakeDeps`
 - `Socket.SocketErrorTypeId` (type) → Nothing to write
 - `Socket.SocketErrorTypeId` (const) → Nothing to write
-- `Socket.SocketError` → Nothing to write: there is no wrapper around the union; `errors: SocketOpenFailed | SocketClosed` names the cases directly
+- `Socket.SocketError` → Nothing to write: there is no wrapper around the union; `errors: SocketOpenFailed | SocketCloseError` names the cases directly
 - `Socket.toChannelWith` → Nothing to write: a type-parameter helper for the channel's input error
 - `Socket.makeChannel` → `const { ws } = deps`, then as `toChannel`
 - `Socket.WebSocket` → `const ws = await use(openWebSocket(url))`: the socket is a local variable
@@ -1080,7 +1080,7 @@ Forty-one exports to make a WebSocket look like a TCP socket and a TCP socket lo
 
 **Still open; what you write today** (`open`, 2)
 
-- `Socket.SocketErrorReason` (const) → Q-C11-09. Today, if a socket failure must be sent to another process, a wire schema next to the classes: `const SocketFailureWire = z.discriminatedUnion('name', [z.object({ name: z.literal('SocketClosed'), code: z.number(), reason: z.string() }), z.object({ name: z.literal('SocketOpenFailed'), kind: z.enum(['timeout', 'unknown']) })])`
+- `Socket.SocketErrorReason` (const) → Q-C11-09. Today, if a socket failure must be sent to another process, a wire schema next to the classes: `const SocketFailureWire = z.discriminatedUnion('name', [z.object({ name: z.literal('SocketCloseError'), code: z.number(), reason: z.string() }), z.object({ name: z.literal('SocketOpenFailed'), kind: z.enum(['timeout', 'unknown']) })])`
 - `Socket.toChannel` → Q-C30-02. Today: `const pair = { readable: messages(ws), writable: new WritableStream<Uint8Array | string>({ write: (chunk) => ws.send(chunk), close: () => ws.close(1000) }) }`; TCP needs nothing: `Duplex.toWeb(socket)` Recommended (⚑ D-45 / Q-C30-02, not decided): a recipe on "Sockets: use the runtime".
 
 ## Use these instead
