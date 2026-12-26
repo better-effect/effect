@@ -79,9 +79,8 @@ describe('config key orderSpeed: unit tests generated from this BDD description:
     }
   });
 
-  it('[CFOS-10] a state that pushes, an unknown or repeated step, steps with no install, a red review that cannot run specs and a value of another kind are refused with orderSpeed.prepareSteps named (invalid)', () => {
+  it('[CFOS-10] an unknown or repeated step, steps with no install, a red review that cannot run specs and a value of another kind are refused with orderSpeed.prepareSteps named, and a state that pushes is refused with its own path (invalid)', () => {
     for (const prepareSteps of [
-      { green: [] },
       { 'code-review': ['nothing'] },
       { 'code-review': ['install', 'install'] },
       { 'code-review': ['hooks'] },
@@ -97,6 +96,13 @@ describe('config key orderSpeed: unit tests generated from this BDD description:
         'the config file has no valid orderSpeed.prepareSteps',
       );
     }
+    expect(messageOf({ orderSpeed: { prepareSteps: { green: [] } } })).toBe(
+      'the config file has no valid orderSpeed.prepareSteps.green (an unknown key)',
+    );
+    const mixed = { green: [], 'code-review': ['hooks'], 'red-review': [] };
+    expect(messageOf({ orderSpeed: { prepareSteps: mixed } })).toBe(
+      'the config file has no valid orderSpeed.prepareSteps.green (an unknown key), orderSpeed.prepareSteps',
+    );
   });
 
   it('[CFOS-06] a section that is no object is refused with orderSpeed named, and two wrong fields are named in one line (exceptional)', () => {
