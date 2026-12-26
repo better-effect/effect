@@ -52,17 +52,17 @@ const EXIT_OK = 0;
 const EXIT_FAILED = 1;
 const EXIT_USAGE = 2;
 
-const exitRow = (code: number, meaning: string): readonly [number, string] =>
-  Object.freeze<readonly [number, string]>([code, meaning]);
-
 export const EXIT_CODES: readonly (readonly [number, string])[] = Object.freeze([
-  exitRow(0, 'success: migrated, check clean, tests equal'),
-  exitRow(1, 'check findings: Effect is still present'),
-  exitRow(2, 'usage or configuration error'),
-  exitRow(3, 'type errors remain after the repair loop'),
-  exitRow(4, 'tests differ before and after, or an assertion changed'),
-  exitRow(6, 'not reproducible: dirty tree, no lockfile, or Node does not satisfy engines'),
-  exitRow(7, 'internal error of the tool'),
+  Object.freeze([0, 'success: migrated, check clean, tests equal'] as const),
+  Object.freeze([1, 'check findings: Effect is still present'] as const),
+  Object.freeze([2, 'usage or configuration error'] as const),
+  Object.freeze([3, 'type errors remain after the repair loop'] as const),
+  Object.freeze([4, 'tests differ before and after, or an assertion changed'] as const),
+  Object.freeze([
+    6,
+    'not reproducible: dirty tree, no lockfile, or Node does not satisfy engines',
+  ] as const),
+  Object.freeze([7, 'internal error of the tool'] as const),
 ]);
 
 function cell(text: string): string {
