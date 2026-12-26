@@ -145,9 +145,11 @@ describe('checks for an airlock library', () => {
       expect(await readFileText(dir, LIBRARY_UNKNOWN)).toBe(held);
       expect(after.mtimeNs).toBe(before.mtimeNs);
       expect(await readFileText(dir, LIBRARY_OWN)).not.toContain('5 seconds');
-      expect(outcome.lines.join('\n')).toContain(
-        `check --fix: ${LIBRARY_UNKNOWN} (lint): a generated airlock`,
-      );
+      expect(
+        outcome.lines.filter((line) => line.startsWith(`check --fix: ${LIBRARY_UNKNOWN} (`)),
+      ).toStrictEqual([
+        `check --fix: ${LIBRARY_UNKNOWN} (lint): a generated airlock is your file, so this edit was not applied. Make the edit by hand, or delete its version line to allow fixes.`,
+      ]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
