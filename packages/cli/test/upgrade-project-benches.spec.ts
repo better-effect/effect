@@ -5,10 +5,11 @@ import { series } from '../src/bench/stats.ts';
 import type { Worktree } from '../src/bench/types.ts';
 import { runHarness } from '../src/harness.ts';
 import type { HarnessMeasures, HarnessResult } from '../src/harness.ts';
-import { reportLines } from '../src/main.ts';
+import { main, reportLines } from '../src/main.ts';
+import type { ExecResult, Io } from '../src/ports.ts';
 import { upgrade } from '../src/upgrade.ts';
 import { fakeWorld } from './support/fake-ports.ts';
-import type { FakeWorld } from './support/fake-ports.ts';
+import type { ExecCall, FakeWorld } from './support/fake-ports.ts';
 import { harnessResult } from './support/harness-result.ts';
 import { valueOfOp } from './support/op-value.ts';
 import {
@@ -55,17 +56,20 @@ const MEASURES: Partial<HarnessMeasures> = {
   measureTypecheck: async () => Promise.resolve(harnessResult(0).typecheck.before),
 };
 
-async function harnessOver(files: Readonly<Record<string, string>>): Promise<HarnessResult> {
-  const world = fakeWorld({
-    files,
-    exec: (call) => ({
-      code: 0,
-      stdout: `better-effect-bench:[{"name":"parse","latency":${
-        call.args.at(-1) === AFTER.path ? '1' : '2'
-      }}]\n`,
-      stderr: '',
-    }),
-  });
+function measured(call: ExecCall): ExecResult {
+  const latency = call.args.at(-1) === AFTER.path ? '1' : '2';
+  return {
+    code: 0,
+    stdout: `better-effect-bench:[{"name":"parse","latency":${latency}}]\n`,
+    stderr: '',
+  };
+}
+
+async function harnessOver(
+  files: Readonly<Record<string, string>>,
+  exec: (call: ExecCall) => ExecResult = measured,
+): Promise<HarnessResult> {
+  const world = fakeWorld({ files, exec });
   return valueOfOp(runHarness(BEFORE, AFTER, { runs: 1, measures: MEASURES }, world.ports));
 }
 
@@ -108,6 +112,45 @@ describe('upgrade with project benches', () => {
     const result = await harnessOver({ '/work/app/src/index.ts': '' });
 
     expect(Object.keys(result)).not.toContain('benches');
+  });
+
+  it('[HB-312-14] runHarness keeps exit code 0 when a bench is not measured on one side', async () => {
+    const result = await harnessOver(
+      { '/tmp/before/src/parse.bench.ts': '', '/work/app/src/parse.bench.ts': '' },
+      (call) =>
+        call.args.at(-1) === AFTER.path
+          ? { code: 1, stdout: '', stderr: 'TypeError: boom\n' }
+          : measured(call),
+    );
+
+    expect({ failures: result.benches?.failures, exitCode: result.exitCode }).toStrictEqual({
+      failures: [{ path: 'src/parse.bench.ts', side: 'after', reason: 'exit 1: TypeError: boom' }],
+      exitCode: 0,
+    });
+  });
+
+  it('[HB-312-15] upgrade prints the benches line in the terminal summary', async () => {
+    const world = formatterWorld([], []);
+    world.files.set(inSrc('be-migration/report.json'), report({ benches: BENCHES }));
+    world.git.clean = false;
+    const out: string[] = [];
+    const io: Io = {
+      ...world.ports,
+      cwd: FAKE_BASE.cwd,
+      out: (text) => void out.push(text),
+      err: () => {},
+    };
+
+    const code = await valueOfOp(main(['upgrade'], io));
+
+    expect(code).toBe(6);
+    expect(out.join('').split('\n')).toStrictEqual([
+      'better-effect upgrade: exit code 6',
+      'sites: exact 1 · inferred 2 · defaulted 3 · fallback 4',
+      'benches: 1 compared, 0 not measured',
+      'report: be-migration/report.md',
+      '',
+    ]);
   });
 
   it('[HB-07] upgrade writes the section to report.md and the data to harness.json and exits 0', async () => {

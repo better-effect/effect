@@ -247,6 +247,9 @@ describe('the project benches', () => {
       '- src/parse.bench.ts after: not measured: exit 1: TypeError: boom',
     );
     expect(projectBenchSummary({ benches })).toBe('benches: 0 compared, 1 not measured');
+    expect(reportOf(benches).filter((line) => line.startsWith(`- ${PARSE_ID}: `))).toStrictEqual([
+      expect.stringContaining('before 2.000 ms (cv 1.9%)'),
+    ]);
   });
 
   it('[HB-04] a file that stays noisy runs again two times and is then marked noisy', async () => {
@@ -267,6 +270,9 @@ describe('the project benches', () => {
       failures: [],
     });
     expect(benches?.comparisons[0]?.after?.series.noisy).toBe(true);
+    expect(reportOf(benches).filter((line) => line.startsWith(`- ${PARSE_ID}: `))).toStrictEqual([
+      expect.stringContaining('noisy'),
+    ]);
   });
 
   it('[HB-312-1] a rerun of a noisy file that fails on a side keeps the earlier result of that side as noisy', async () => {
