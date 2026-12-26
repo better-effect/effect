@@ -19,6 +19,9 @@ const CHANGED_LINES: readonly Readonly<RegExp>[] = Object.freeze([
   Object.freeze(/^plan-base-check: "Base:" names \S+, which is not a commit on /mu),
 ]);
 const GUIDE_PREFIX = 'Guide: ';
+const MEASURE_PREFIX = 'plan-measures: ';
+const POINT_PREFIX = '- ';
+const POINT_LIMIT = 20;
 const RUNNER_LINES: readonly Readonly<RegExp>[] = Object.freeze([
   Object.freeze(/^plan-base-check: .* is not a git repository\..*$/mu),
   Object.freeze(/^plan-base-check: there is no \S+ ref\b.*$/mu),
@@ -31,8 +34,32 @@ function linesOf(output: string): readonly string[] {
     .filter((line) => line !== '');
 }
 
+interface Parts {
+  readonly check: readonly string[];
+  readonly points: readonly string[];
+}
+
+function partsOf(output: string): Parts {
+  const lines = linesOf(output);
+  const at = lines.findIndex((line) => line.startsWith(MEASURE_PREFIX));
+  if (at === -1) return { check: lines, points: [] };
+  return {
+    check: lines.slice(0, at),
+    points: lines
+      .slice(at)
+      .filter((line) => line.startsWith(POINT_PREFIX))
+      .map((line) => line.slice(POINT_PREFIX.length))
+      .slice(0, POINT_LIMIT),
+  };
+}
+
+function pointsText(points: readonly string[]): string {
+  return `These points refuse nothing. Check each one in this round, and read the readers that the plan does not list at the end of the log: ${points.join('; ')}.`;
+}
+
 function planBaseFinding(output: string, log: string, main: string | undefined): Step {
-  const lines = linesOf(output).filter((line) => !line.startsWith(GUIDE_PREFIX));
+  const { check, points } = partsOf(output);
+  const lines = check.filter((line) => !line.startsWith(GUIDE_PREFIX));
   const [headline = 'plan-base-check: the plan base changed', ...rest] = lines;
   const files = rest.filter((line) => line.startsWith('  ')).map((line) => line.trim());
   const notes = rest.filter((line) => !line.startsWith('  '));
@@ -42,7 +69,10 @@ function planBaseFinding(output: string, log: string, main: string | undefined):
     ...(files.length === 0 ? [] : [`Files: ${files.join('; ')}.`]),
     ...(main === undefined ? [] : [`The sha of origin/main is ${main}.`]),
   ];
-  return findingsFollowUp('plan-base', [findingOf(what.join(' '), [log])]);
+  return findingsFollowUp('plan-base', [
+    findingOf(what.join(' '), [log]),
+    ...(points.length === 0 ? [] : [findingOf(pointsText(points), [log])]),
+  ]);
 }
 
 function verdictOf(ran: Ran, main: string | undefined): Step {

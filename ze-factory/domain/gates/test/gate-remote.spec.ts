@@ -18,7 +18,7 @@ async function redMerge(
   });
 }
 
-describe('the remote-moved gate: unit tests generated from this BDD description: Given a branch whose remote head differs from the worktree head, When the gate checks it, Then the counts and the merge check run in the main clone with the head sha (GRM-01), a GREEN head is checked for a merge with main and a RED head is not (GMM-01 to GMM-04, GMM-07), an adopted PR is compared with its own branch, and the recorded branch comes before the branch of the PR (GRM-02, GRM-05), a tracking ref that is not the live remote head after the fetch is a runner fault (GRM-06), an error of the merge check ends the gates with gate-tool-fault and gives the model no round (GRM-03, GRM-04), and the runner never merges, commits or aborts in the worktree, and a RED run whose config lists the check is sent back only for a conflict in a file that GREEN may not edit (GMM-08, GMM-09, GMM-10)', () => {
+describe('the remote-moved gate: unit tests generated from this BDD description: Given a branch whose remote head differs from the worktree head, When the gate checks it, Then the counts and the merge check run in the main clone with the head sha (GRM-01), a GREEN head is checked for a merge with main and a RED head is not (GMM-01 to GMM-04, GMM-07), an adopted PR is compared with its own branch, and the recorded branch comes before the branch of the PR (GRM-02, GRM-05), a tracking ref that is not the live remote head after the fetch is a runner fault (GRM-06), an error of the merge check ends the gates with gate-tool-fault and gives the model no round (GRM-03, GRM-04), and the runner never merges, commits or aborts in the worktree, and a RED run whose config lists the check is sent back only for a conflict in a file that GREEN may not edit (GMM-08, GMM-09, GMM-10), and a conflict in a frozen file at GREEN names the dispute without a push (GMM-11)', () => {
   it('[GRM-01] the counts and the merge check run in the main clone with the head sha (valid)', async () => {
     const { s } = await gate({ git: movedBy(1) });
     const calls = s.git.calls.filter((call) =>
@@ -248,5 +248,16 @@ describe('the remote-moved gate: unit tests generated from this BDD description:
     expect(whyOf(recorded.result)).toContain('The branch feature-x moved on the remote');
     const fallback = await gate({ git: movedBy(1) });
     expect(whyOf(fallback.result)).toContain('The branch issue-3570 moved on the remote');
+  });
+
+  it('[GMM-11] at GREEN the follow-up names the frozen files of the conflict and the dispute that needs no push (invalid)', async () => {
+    const files = ['src/a.ts', 'test/a.spec.ts'];
+    const conflict = { kind: 'conflict', tree: FAKE_TREE, files } as const;
+    const { result } = await gate({
+      git: { mergeChecks: { [`${FAKE_SHA}|origin/main`]: conflict } },
+    });
+    expect(whyOf(result)).toContain('These files are frozen: test/a.spec.ts.');
+    expect(whyOf(result)).toContain('Send the dispute without the effect `push`');
+    expect(whyOf(result)).toContain('ask no question');
   });
 });

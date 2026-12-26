@@ -17,6 +17,7 @@ import {
 } from './gh-tools.ts';
 import type { GhContext } from './gh-tools.ts';
 import { newestQuestionOf } from './newest-question.ts';
+import { searchArgsOf } from './search-args.ts';
 import {
   decodeAll,
   numberField,
@@ -293,26 +294,7 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
         return found;
       }),
     search: (query) =>
-      rows(
-        'search',
-        [
-          'issue',
-          'list',
-          '-R',
-          repository,
-          '--state',
-          'open',
-          '--search',
-          `${query} in:title,body`,
-          '--limit',
-          '20',
-          '--json',
-          'number,title,state,labels',
-          '--jq',
-          '.[]',
-        ],
-        (lines) => decodeAll(lines, toIssueRef),
-      ),
+      rows('search', searchArgsOf(repository, query), (lines) => decodeAll(lines, toIssueRef)),
     editComment: (id, body) =>
       done(
         withBody(
