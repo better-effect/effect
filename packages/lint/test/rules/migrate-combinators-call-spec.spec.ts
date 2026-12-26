@@ -241,7 +241,7 @@ describe('lint/migrate-combinators-call-spec', () => {
     expect(() => parse(alias)).not.toThrow();
   });
 
-  it('[T-494-13] a leading ampersand on errors and a leading bar on deps stay grouped', () => {
+  it('[T-494-15] a leading ampersand on errors and a leading bar on deps stay grouped', () => {
     expect(callSpec("op<{ errors: & A & B; deps: | C | D }>('n')(fn)")).toStrictEqual({
       error: '(& A & B)',
       deps: '(| C | D)',
