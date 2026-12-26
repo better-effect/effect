@@ -6,7 +6,7 @@
  * NOT decided. Clean room (ST-46): written from the better-effect design docs and the
  * behaviour spec only. Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 6 (`fakeClock`, `seeded`, `fakeDeps`, `Unimplemented`, `assertOk`, `assertFailure`).
+ * Runtime exports: 7 (`fakeClock`, `DEFAULT_FAKE_CLOCK_START`, `seeded`, `fakeDeps`, `Unimplemented`, `assertOk`, `assertFailure`).
  * Budget: G2 §5.1 names 4 (`fakeClock`, deterministic scheduler, `fakeDeps`, `assertFailure`);
  * R5 fix 31 / D-53 adds `assertOk` and the seeded generator; the deterministic scheduler is
  * folded into `fakeClock.advance` (Q-API-test-01); `Unimplemented` is new (Q-API-test-04).
@@ -24,6 +24,9 @@ import type { Clock, Result, NameOf } from "./core.js";
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. fakeClock
 // ─────────────────────────────────────────────────────────────────────────────
+
+/** Wall time a `fakeClock` starts at when `now` is not given, in epoch ms (CC-15: a named default). */
+export declare const DEFAULT_FAKE_CLOCK_START: 0;
 
 /** Options of `fakeClock`. */
 export interface FakeClockOptions {
@@ -179,7 +182,7 @@ export interface TestAssertionError extends Error {
  * This is the test spelling of "run and unwrap" since `run` never rejects (DL-27).
  *
  * Accepts a `Result` (the one result type, DL-62): what `run` resolves to, and the value of
- * `settle` (`settle` was dropped, DL-91). Throws a `TestAssertionError` when the argument is:
+ * `settle` or `asResult` (DL-153). Throws a `TestAssertionError` when the argument is:
  * - a typed failure: the message names its `name` and message; `actual` is the argument;
  * - a defect: the message names the thrown value, and `cause` is that original object, so the
  *   test runner prints the real stack;
