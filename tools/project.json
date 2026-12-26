@@ -339,7 +339,10 @@
       }
     },
     "test-docs": {
-      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "dependsOn": [
+        { "projects": ["core"], "target": "build" },
+        { "projects": ["packages/*"], "target": "build" }
+      ],
       "inputs": [
         "toolsBase",
         "toolsShared",
