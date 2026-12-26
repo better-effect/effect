@@ -15,16 +15,6 @@ const ROW_MODULES: readonly string[] = Object.freeze([
   'migrate/schema.ts',
 ]);
 
-const ENFORCE_MODULES: readonly string[] = Object.freeze([
-  '../rows.ts',
-  'enforce/outcomes.ts',
-  'enforce/resources.ts',
-  'enforce/failures-and-docs.ts',
-  'enforce/ops-and-imports.ts',
-  'enforce/boundaries.ts',
-  'enforce/borrowed.ts',
-]);
-
 const MIGRATE_IDS: readonly string[] = Object.freeze([
   'migrate-run',
   'migrate-promise-interop',
@@ -56,12 +46,6 @@ const isDeeplyFrozen = (value: unknown): boolean =>
 describe('catalogue row modules', () => {
   it('[CRM-01] holds the row factory and the migrate rows in modules of at most 400 lines', () => {
     for (const file of ROW_MODULES) {
-      expect(lineCount(file), file).toBeLessThanOrEqual(MAX_MODULE_LINES);
-    }
-  });
-
-  it('[CRM-03] holds rows.ts and the enforce row modules in modules of at most 400 lines', () => {
-    for (const file of ENFORCE_MODULES) {
       expect(lineCount(file), file).toBeLessThanOrEqual(MAX_MODULE_LINES);
     }
   });

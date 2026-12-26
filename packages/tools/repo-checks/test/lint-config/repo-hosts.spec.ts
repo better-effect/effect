@@ -12,13 +12,9 @@ import {
   repoRootBlocks as rootBlocks,
 } from './repo-scopes.ts';
 import { sameFiles } from '../../../../lint/src/repo/rule-blocks.ts';
-import { PLUGIN_PREFIX, rowOf } from '@better-effect/lint';
-import { publicExportsOf } from '../../../../../tools/scripts/changed-lint-public.ts';
+import { PLUGIN_PREFIX } from '@better-effect/lint';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../../..');
-const NO_COMMENTS = 'no-comments';
-const SOURCE_GLOB = 'packages/*/src/**/*.ts';
-const SCOPES_WITH_NO_ERROR: readonly string[] = ['test', 'tools', 'ts'];
 const KNOWN_HOSTS = ['eslint', 'oxlint'] as const;
 const OXC_RULES = [
   'oxc/no-accumulating-spread',
@@ -172,41 +168,6 @@ describe('repository lint rule hosts', () => {
     }).toEqual({ correctness: 'off', extends: undefined, plugin: true });
     expect(rules).toStrictEqual(expectedRules);
     expect(overrides).toStrictEqual(expectedOverrides);
-  });
-
-  it('[RH-16] the generated config makes no-comments an error on the package sources, with the public exports of the repository', () => {
-    const config: unknown = JSON.parse(renderOxlintrc());
-    const overrides: unknown = isRecord(config) ? config['overrides'] : undefined;
-    const found = (Array.isArray(overrides) ? overrides : [])
-      .filter(isRecord)
-      .filter((override) => sameFiles(hostNames(override['files']), [SOURCE_GLOB]))
-      .map((override) => override['rules'])
-      .filter(isRecord)
-      .map((rules) => rules[`${PLUGIN_PREFIX}/${NO_COMMENTS}`]);
-    const publicExports = publicExportsOf(ROOT);
-    expect(Object.keys(publicExports).length).toBeGreaterThan(0);
-    expect(found).toStrictEqual([['error', { publicExports }]]);
-  });
-
-  it('[RH-17] no-comments is a root error on the package sources only, and stays a warning for the whole repository', () => {
-    const row = rowOf(NO_COMMENTS);
-    const root = (row === undefined ? [] : settingsOf(row)).filter(({ gate }) => gate === 'root');
-    const errors = root.filter(({ level }) => level === 'error');
-    expect(errors).toStrictEqual([
-      {
-        gate: 'root',
-        level: 'error',
-        files: ['src'],
-        options: [{ publicExports: publicExportsOf(ROOT) }],
-      },
-    ]);
-    expect(root).toContainEqual(expect.objectContaining({ level: 'warn' }));
-    expect(root.filter(({ level, files }) => level === 'warn' && files !== undefined)).toEqual([]);
-    expect(
-      errors
-        .flatMap(({ files = [] }) => files)
-        .filter((name) => SCOPES_WITH_NO_ERROR.includes(name)),
-    ).toEqual([]);
   });
 
   it('[RH-06] [regression] the changed ESLint gate keeps every rule with a changed setting', () => {

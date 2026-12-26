@@ -1,6 +1,6 @@
 # RuleHints
 
-What other modules do with the exports of one module, in two sorted lists without duplicates.
+What other modules do with the exports of one module; both lists are sorted and without duplicates.
 
 ```dts
 export interface RuleHints {

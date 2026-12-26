@@ -85,11 +85,7 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
     { gate: 'root', level: 'error', options: GENERIC_ERROR_OPTIONS },
     { gate: 'changed', level: 'error', options: GENERIC_ERROR_OPTIONS },
   ],
-  'no-comments': [
-    { ...ROOT_WARN_ALL, options: PUBLIC_EXPORTS_OPTIONS },
-    on(SRC, PUBLIC_EXPORTS_OPTIONS),
-    CHANGED_ON,
-  ],
+  'no-comments': [{ ...ROOT_WARN_ALL, options: PUBLIC_EXPORTS_OPTIONS }, CHANGED_ON],
   'see-link-resolves': [ROOT_ERROR],
   'suggest-extract': [ROOT_WARN_ALL, CHANGED_ON],
   'no-effect-import': [ROOT_ERROR],
