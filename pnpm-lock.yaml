@@ -816,9 +816,6 @@ importers:
       '@better-effect/tools-lint-config':
         specifier: workspace:*
         version: link:../lint-config
-      '@better-effect/tools-new-package':
-        specifier: workspace:*
-        version: link:../new-package
       '@better-effect/tools-preflight':
         specifier: workspace:*
         version: link:../preflight

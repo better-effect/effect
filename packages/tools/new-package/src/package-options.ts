@@ -20,3 +20,7 @@ export interface RenderedFile {
   readonly path: string;
   readonly content: string;
 }
+
+export function npmName(options: PackageOptions): string {
+  return options.kind === 'plugin' ? options.name : `@better-effect/${options.name}`;
+}
