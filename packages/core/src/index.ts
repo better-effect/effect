@@ -63,6 +63,7 @@ export type {
   Handlers,
   HookFields,
   Intersect,
+  KeyValueStore,
   MemberOf,
   NameOf,
   Op,

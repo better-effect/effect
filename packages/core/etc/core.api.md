@@ -39,6 +39,7 @@ import { Handlers } from '@better-effect/kernel';
 import { HookFields } from '@better-effect/kernel';
 import { Intersect } from '@better-effect/kernel';
 import { isTransient } from '@better-effect/kernel';
+import { KeyValueStore } from '@better-effect/kernel';
 import { MainArgs } from '@better-effect/kernel';
 import { MainContext } from '@better-effect/kernel';
 import { MainOptions } from '@better-effect/kernel';
@@ -207,6 +208,8 @@ export interface IdSource {
 export { Intersect }
 
 export { isTransient }
+
+export { KeyValueStore }
 
 export { MainArgs }
 

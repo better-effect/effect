@@ -149,4 +149,11 @@ repeat(chargeFor(1), { until: (v) => v > 2, times: 3 });
   expectType<5>()(BREAKER_DEFAULTS.failureThreshold);
   // @ts-expect-error a limiter needs a limit and a window (DL-101)
   limiter({ limit: 10 });
+  const store = new Map<string, string>();
+  const shared = limiter({ limit: 10, window: 1_000, store, key: "stripe" })(charge);
+  expectType<Op<{ id: string }, Transient | NotFound | RateLimitExceeded, { stripe: unknown }>>()(shared);
+  // @ts-expect-error a store needs a key (DL-171)
+  limiter({ limit: 10, window: 1_000, store });
+  // @ts-expect-error a key needs a store (DL-171)
+  limiter({ limit: 10, window: 1_000, key: "stripe" });
 }

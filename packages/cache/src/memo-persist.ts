@@ -1,16 +1,6 @@
 import { err, ok, panic, settle } from '@better-effect/core';
-import type { Err, Ok } from '@better-effect/core';
+import type { Err, KeyValueStore, Ok } from '@better-effect/core';
 import type { MemoKey } from './memo.ts';
-
-/**
- * The key-value port that a `memo` store fits, such as a `Map` or a Keyv instance.
- * @see https://better-effect.dev/api/cache/KeyValueStore
- */
-export interface KeyValueStore<V = unknown> {
-  readonly get: (key: string) => V | undefined | PromiseLike<V | undefined>;
-  readonly set: (key: string, value: V, ttl?: number) => unknown;
-  readonly delete: (key: string) => unknown;
-}
 
 /**
  * The structural Standard Schema v1 validator that checks what a store gives back.

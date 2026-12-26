@@ -23,6 +23,7 @@
  * and a flat limiter error (DL-86); they are declared in section 9 below.
  */
 import type { AnyOp, Deps, ErrorOf, Op, Intersect, NameOf, NamedError, ValueOf, Idempotent } from "./core.js";
+import type { KeyValueStore } from "./cache.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Policies: plain functions of the decision info
@@ -314,16 +315,6 @@ export declare function fallback<
 // 9. Circuit breaker and rate limiter (DL-73, DL-81; API DL-101, defaults DL-89, error DL-86)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/**
- * Shared state of breakers and limiters (and of memo, DL-112): `get` / `set` by key, per-key
- * prefix chosen by the caller. The default is in memory; the Redis recipe package
- * (`@better-effect/redis`, node-redis on Node, DL-86) provides the shared one (DL-82). `ttl` is in ms.
- */
-export interface KeyValueStore {
-  get(key: string, signal?: AbortSignal): Promise<string | undefined>;
-  set(key: string, value: string, options?: { readonly ttl?: number; readonly signal?: AbortSignal }): Promise<void>;
-}
-
 /** Named defaults of the breaker (CC-15). Decided 1 Dec (DL-89, Q-CB-02); migration writes Effect's explicit values. */
 export declare const BREAKER_DEFAULTS: {
   /** Consecutive failures that open the breaker. */
@@ -342,7 +333,7 @@ export interface BreakerOptions<K extends string = string> {
   /** One breaker state per key; default: one shared state. */
   readonly key?: K;
   /** Default: in memory. */
-  readonly store?: KeyValueStore;
+  readonly store?: KeyValueStore<string>;
 }
 
 /** The failure a breaker adds while open: flat, `name` `CircuitOpen` (DL-101). `retryAfter` is in ms. */
@@ -362,33 +353,51 @@ export declare class CircuitOpen extends Error implements NamedError<"CircuitOpe
  */
 export declare function breaker(options?: BreakerOptions): <O extends AnyOp>(op: O) => Op<ValueOf<O>, ErrorOf<O> | CircuitOpen, Deps<O>>;
 
-/** Options of `limiter` (DL-101). Token bucket by default (DL-81). */
-export interface LimiterOptions {
-  /** Calls allowed per window. */
-  readonly limit: number;
-  /** Window length in ms. */
-  readonly window: number;
-  /** One budget per key; default: one shared budget. */
-  readonly key?: string;
-  /** Default: in memory. */
-  readonly store?: KeyValueStore;
-  /**
-   * Counting algorithm. Default `"token-bucket"` (DL-81). Code migrated from Effect is written
-   * with `"fixed-window"`, Effect's default, marked `@deprecated` (DL-121, DV-40).
-   */
-  readonly algorithm?: "token-bucket" | "fixed-window";
-  /** Opt-in: wait for a slot (stopped by the signal) instead of failing at once. */
-  readonly wait?: boolean;
-}
+/** The counting algorithms of `limiter`. */
+export type LimiterAlgorithm = "token-bucket" | "fixed-window";
+
+/** Default of `algorithm` (CC-15, DL-81). */
+export declare const DEFAULT_LIMITER_ALGORITHM = "token-bucket";
+
+/** Default of `wait` (CC-15, DL-81): a call over the limit fails at once. */
+export declare const DEFAULT_LIMITER_WAIT = false;
 
 /**
- * The failure a limiter adds when a key is over its limit: flat, no outer wrapper
+ * Options of `limiter` (DL-101). Token bucket by default (DL-81). A `store` needs a `key`, and a
+ * `key` needs a `store` (DL-171): in memory each `limiter(…)` value holds its own budget.
+ */
+export type LimiterOptions = {
+  /** Calls allowed per window. A positive safe integer, or `RangeError` at the call to `limiter`. */
+  readonly limit: number;
+  /** Window length in ms. A positive finite number, or `RangeError` at the call to `limiter`. */
+  readonly window: number;
+  /**
+   * Counting algorithm. Default `"token-bucket"` (DL-81). Code migrated from Effect is written
+   * with `"fixed-window"`, Effect's default, marked `@deprecated` (DL-121, DV-40). Any other
+   * value is a `TypeError` at the call to `limiter` (DL-388).
+   */
+  readonly algorithm?: LimiterAlgorithm;
+  /** Opt-in: wait for a slot (stopped by the signal) instead of failing at once. */
+  readonly wait?: boolean;
+} & (
+  | { readonly store?: undefined; readonly key?: undefined }
+  | {
+      /** The shared state. While it fails, the limiter counts in memory (DL-171). */
+      readonly store: KeyValueStore<string>;
+      /** The entry of the budget in the store, used as it is. */
+      readonly key: string;
+    }
+);
+
+/**
+ * The failure a limiter adds when a call is over its limit: flat, no outer wrapper
  * (DL-86, Q-RL-02, DV-41). The codemod rewrites reads of Effect's inner fields. `retryAfter` is in ms.
+ * `key` is there only when the limiter has a `store` (DL-171).
  */
 export declare class RateLimitExceeded extends Error implements NamedError<"RateLimitExceeded"> {
-  constructor(fields: { readonly key: string; readonly retryAfter: number; readonly limit: number; readonly remaining: number });
+  constructor(fields: { readonly key?: string; readonly retryAfter: number; readonly limit: number; readonly remaining: number });
   readonly name: "RateLimitExceeded";
-  readonly key: string;
+  readonly key?: string;
   readonly retryAfter: number;
   readonly limit: number;
   readonly remaining: number;

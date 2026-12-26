@@ -66,6 +66,7 @@ export {
 } from './airlock.ts';
 export type { Airlock, AirlockBaseOptions, AirlockOptions, FailureClass } from './airlock.ts';
 export type { Policy, PolicyInfo, RetryDelay, RetryOnError } from './retry.ts';
+export type { KeyValueStore } from './key-value-store.ts';
 export { airlockSync } from './airlock-sync.ts';
 export type { SyncResult } from './airlock-sync.ts';
 export {
