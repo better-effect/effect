@@ -73,6 +73,12 @@ interface Slotted {
   readonly spot: Spot;
 }
 
+type CarriedPath = readonly {
+  readonly type: ts.Type;
+  readonly given: Carried['given'];
+  readonly direction: Direction;
+}[];
+
 function flipped(direction: Direction): Direction {
   return direction === 'out' ? 'in' : 'out';
 }
@@ -223,11 +229,41 @@ function walkCarried(walk: Walk, carried: Carried, spot: Spot, depth = 0): void 
   }
   const holder = depth < MAX_NESTED_INSTANCES ? holderOf(walk, type) : undefined;
   if (holder === undefined) {
-    walkType(walk, type, spot);
+    if (depth >= MAX_NESTED_INSTANCES) {
+      walkRemainingCarried(walk, { type, given }, spot, []);
+    } else {
+      walkType(walk, type, spot);
+    }
     return;
   }
   for (const { type: inner, spot: place } of slotted(holder, spot)) {
     walkCarried(walk, { type: inner, given }, place, depth + 1);
+  }
+}
+
+function walkRemainingCarried(walk: Walk, carried: Carried, spot: Spot, path: CarriedPath): void {
+  const { type, given } = resolved(carried);
+  if (type.isUnionOrIntersection()) {
+    for (const part of type.types) {
+      walkRemainingCarried(walk, { type: part, given }, spot, path);
+    }
+    return;
+  }
+  if (
+    path.some(
+      (entry) => entry.type === type && entry.given === given && entry.direction === spot.direction,
+    )
+  ) {
+    return;
+  }
+  const holder = holderOf(walk, type);
+  if (holder === undefined) {
+    walkType(walk, type, spot);
+    return;
+  }
+  const nextPath = [...path, { type, given, direction: spot.direction }];
+  for (const { type: inner, spot: place } of slotted(holder, spot)) {
+    walkRemainingCarried(walk, { type: inner, given }, place, nextPath);
   }
 }
 
