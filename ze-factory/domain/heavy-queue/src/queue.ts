@@ -35,6 +35,7 @@ import type { ShortWidth } from './queue-width.ts';
 import { widthNote } from './queue-width-note.ts';
 import type { WidthView } from './queue-width-note.ts';
 import { cpuLanes } from './cpu-lanes.ts';
+import { GROUPS } from './group-share.ts';
 import { expectedWaitOf, runTimes } from './expected-wait.ts';
 import { NO_START, heldDetail, holdOf } from './queue-guard.ts';
 import type { GuardRule } from './queue-guard.ts';
@@ -85,6 +86,13 @@ export interface HeavyQueueOptions {
 export type Queued<A> =
   | { readonly kind: 'ran'; readonly value: A; readonly waitMs: number; readonly runMs: number }
   | { readonly kind: 'dropped' };
+export interface GroupDepth {
+  readonly group: HeavyGroup;
+  readonly width: number;
+  readonly running: number;
+  readonly waiting: number;
+  readonly oldestMs: number;
+}
 export interface HeavyQueue {
   readonly run: <A, E>(
     request: HeavyRequest,
@@ -93,6 +101,7 @@ export interface HeavyQueue {
   ) => Op<Queued<A>, E>;
   readonly waitingSince: (slot: string) => number | undefined;
   readonly spare?: (group: HeavyGroup) => boolean;
+  readonly depths?: () => readonly GroupDepth[];
   readonly expectedWaitMs?: (request: Pick<HeavyRequest, 'gate' | 'kind'>) => number;
 }
 
@@ -169,6 +178,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   const busyIn = (group: HeavyGroup): number =>
     runningIn(state, group) + claimsIn(state, group).length;
 
+  const lastWidths = new Map<HeavyGroup, number>();
   const noted = (width: ShortWidth, view: WidthView, now: number): number => {
     const waiting = state.waiting.filter(({ group }) => group === 'short').length;
     const detail = note.told(width, view, { now, waiting });
@@ -197,8 +207,10 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   const byCpu = cpuLanes(deps, { ...options, widths: groups.widths });
 
   const widthOf = (group: HeavyGroup): number => {
-    if (byCpu !== undefined) return byCpu(group, state, clock.now());
-    return group === 'short' ? shortByCores() : groups.widths[group];
+    const fixed = (): number => (group === 'short' ? shortByCores() : groups.widths[group]);
+    const width = byCpu === undefined ? fixed() : byCpu(group, state, clock.now());
+    lastWidths.set(group, width);
+    return width;
   };
 
   const loadIsLow = (): boolean => {
@@ -398,7 +410,20 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     turns.wake();
   };
 
+  const depthOf = (group: HeavyGroup): GroupDepth => {
+    const waiting = state.waiting.filter((job) => job.group === group);
+    const now = clock.now();
+    return {
+      group,
+      width: lastWidths.get(group) ?? groups.widths[group],
+      running: runningIn(state, group),
+      waiting: waiting.length,
+      oldestMs: Math.max(0, ...waiting.map((job) => now - job.queuedAt)),
+    };
+  };
+
   return {
+    depths: () => GROUPS.map(depthOf),
     waitingSince: (slot) => waitingSinceOf(state, slot),
     spare: (asked) => {
       const group = asked === 'prepare' ? groups.prepareGroup : asked;

@@ -202,11 +202,12 @@ function flowPortsOf({
   prLines,
 }: WiringContext['plan']['config']): Pick<
   CandidatePorts,
-  'flow' | 'stall' | 'stageViews' | 'prLines' | 'warmWidth'
+  'flow' | 'stall' | 'stageViews' | 'prLines' | 'warmWidth' | 'stopOnLimit'
 > {
   const warmWidth = claimWalk?.warmWidth;
   return {
     ...(warmWidth === undefined ? {} : { warmWidth }),
+    stopOnLimit: claimWalk?.stopOnLimit === true,
     ...(flow === undefined ? {} : { flow }),
     ...(stall === undefined ? {} : { stall }),
     ...(stageViews === undefined ? {} : { stageViews }),
@@ -377,6 +378,7 @@ export function prepareContextOf(
     questionQueue: c.plan.config.questionQueue,
     hostRules: c.core.workerRules,
     base: input.base,
+    meter: c.memory.meters.get(input.claimed.slot),
     markerTexts: markerPrefixesOf(c.knowledge.markerTexts),
     markerRows: c.knowledge.markerTexts,
     rows: c.knowledge.transitions,

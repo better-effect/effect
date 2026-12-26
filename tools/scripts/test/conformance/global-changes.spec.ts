@@ -280,4 +280,10 @@ describe('PC-056 importing an entry changes no global', () => {
       'added Object.prototype.leakedOnObjectPrototype',
     ]);
   });
+
+  it('[PC-056:25] [regression] a module that replaces next on the array iterator prototype is still reported', async () => {
+    expect(valueOf(await probe(fixture('replaces-array-iterator.ts')))).toEqual([
+      'changed ArrayIterator.prototype.next',
+    ]);
+  });
 });

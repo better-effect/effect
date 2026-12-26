@@ -119,7 +119,7 @@ export function buildPresets(catalogue: readonly CatalogueRow[]): Presets {
 }
 
 /**
- * The rules of every preset, by preset name.
+ * The plugin rules of every preset, by preset name; a type-checked tier leaves out those that only its base tier lists.
  * @see https://better-effect.dev/api/lint/presets
  */
 export const presets: Presets = Object.freeze(buildPresets(CATALOGUE));
@@ -304,7 +304,7 @@ export const OXLINT_PRESET_FILES: readonly PresetName[] = Object.freeze<PresetNa
 ]);
 
 /**
- * Lists the ids of the rules that belong to a preset.
+ * Lists the ids of the plugin rules that name the preset; a type-checked tier leaves out those that only its base tier lists.
  * @see https://better-effect.dev/api/lint/presetRowIds
  */
 export function presetRowIds(name: PresetName): readonly string[] {

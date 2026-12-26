@@ -1,8 +1,16 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { claimRef } from '@better-effect/tools-pick';
-import { CLAIM_STEP, giveBackRef, limitedOnce, markersOf, tried } from './claim-io.ts';
-import type { ClaimPorts } from './claim-io.ts';
+import {
+  CLAIM_STEP,
+  giveBackRef,
+  limitedBy,
+  limitedOnce,
+  limitOf,
+  markersOf,
+  tried,
+} from './claim-io.ts';
+import type { ClaimLimit, ClaimPorts } from './claim-io.ts';
 import type { Skip, StateError, TrackerError, WorkState } from '@better-effect/zf-model';
 import { withReadBack, leaseUntilOf, skipOf, RUN_FILES } from '@better-effect/zf-model';
 import {
@@ -45,7 +53,7 @@ function postClaim(
 ): Op<
   | { readonly kind: 'posted'; readonly id: number }
   | { readonly kind: 'pending' }
-  | { readonly kind: 'failed' }
+  | { readonly kind: 'failed'; readonly limited: ClaimLimit | undefined }
 > {
   return op('claim-post')(async (ctx) => {
     for (let attempt = 1; attempt <= POST_TRIES; attempt += 1) {
@@ -53,7 +61,9 @@ function postClaim(
         tried(ports, () => ports.tracker.postComment(input.issue, line), false),
       );
       if (got.ok) return { kind: 'posted', id: got.value.id };
-      if (got.error.class !== 'ambiguous-write') return { kind: 'failed' };
+      if (got.error.class !== 'ambiguous-write') {
+        return { kind: 'failed', limited: limitOf(got.error) };
+      }
       const read = await ctx.use(tried(ports, () => ports.tracker.comments(input.issue)));
       if (!read.ok) return { kind: 'pending' };
       const found = markersOf(read.value).find(
@@ -143,10 +153,10 @@ function finishClaim(
     const posted = await ctx.use(postClaim(ports, input, started.runId, line));
     if (posted.kind === 'pending')
       return { kind: 'pending', why: 'the claim marker is unverified' };
-    if (posted.kind === 'failed')
-      return ctx.use(
-        abandoned(ports, input, started, skipOf('unknown', 'the claim marker was refused')),
-      );
+    if (posted.kind === 'failed') {
+      const skip = skipOf('unknown', 'the claim marker was refused');
+      return limitedBy(await ctx.use(abandoned(ports, input, started, skip)), posted.limited);
+    }
     await ctx.use(recordClaimPost(ports.state, input.slot, posted.id));
     const after = await ctx.use(readAfterPost(ports, fresh.issue, started.ref));
     if (!after.assigned) {
@@ -238,8 +248,11 @@ export function claimItem(ports: ClaimPorts, input: ClaimInput): Op<ClaimResult,
         await ctx.use(ports.files.write(started.runDir, RUN_FILES.refCreated, ''));
         return { kind: 'pending', why: 'the claim ref create is unclear: recover resolves it' };
       }
-      const code = created === 'exists' ? 'claim-ref' : 'unknown';
-      return ctx.use(rejected(ports, input, started, skipOf(code, `claim ref ${created}`)));
+      if (created === 'exists') {
+        return ctx.use(rejected(ports, input, started, skipOf('claim-ref', 'claim ref exists')));
+      }
+      const refused = skipOf('unknown', 'claim ref failed');
+      return limitedBy(await ctx.use(rejected(ports, input, started, refused)), created.limited);
     }
     await ctx.use(ports.files.write(started.runDir, RUN_FILES.refCreated, ''));
     const found = await ctx.use(

@@ -35,6 +35,7 @@ describe('config key ghBudget: unit tests generated from this BDD description: G
       createsPerHour: 600_000_000,
       claimPercent: 300,
       firstPercent: 200,
+      claimCreates: 3,
       batchMs: 900_000,
       beatGridMs: 1,
     };
@@ -64,6 +65,7 @@ describe('config key ghBudget: unit tests generated from this BDD description: G
       [{ createsPerHour: 'all' }, 'ghBudget.createsPerHour'],
       [{ claimPercent: -1 }, 'ghBudget.claimPercent'],
       [{ firstPercent: 0.5 }, 'ghBudget.firstPercent'],
+      [{ claimCreates: -1 }, 'ghBudget.claimCreates'],
       [{ batchMs: -1 }, 'ghBudget.batchMs'],
       [{ beatGridMs: '30' }, 'ghBudget.beatGridMs'],
     ];
@@ -103,6 +105,7 @@ describe('config key ghBudget: unit tests generated from this BDD description: G
       createsPerHour: 400,
       claimPercent: 10,
       firstPercent: 4,
+      claimCreates: 3,
       batchMs: 500,
       beatGridMs: 30_000,
     });
