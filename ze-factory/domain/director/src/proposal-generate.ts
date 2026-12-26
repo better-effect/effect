@@ -125,7 +125,7 @@ function generated(a: ActInput, held: Held, one: OneGenerator): Op<Made, StateEr
     if (failure === undefined) return MADE;
     const { ran, why, settled } = failure;
     const command = run.command.join(' ');
-    const note = `The director ran \`${command}\` and it failed, so it did not write ${run.writes} again. It printed: ${why}`;
+    const note = `The director ran \`${command}\` and it failed, so it did not write ${outputPathsOf(run.writes).join(' and ')} again. It printed: ${why}`;
     if (!ran) return { kind: 'bad', note: `${note} ${SAME_FILES}`, settled };
     if (source === undefined || isLate(why) || d.stopped(held.slot.slot))
       return { kind: 'bad', note, settled };
@@ -151,6 +151,15 @@ export interface GenerateInput extends UpkeepInput {
   readonly beside?: Op<void>;
 }
 
+function oneExists(a: ActInput, path: string, outputs: readonly string[]): Op<boolean> {
+  return op('output-exists')(async (inner) => {
+    for (const output of outputs) {
+      if (await inner.use(a.d.exists(`${path}/${output}`))) return true;
+    }
+    return false;
+  });
+}
+
 function runsOf(a: ActInput, input: GenerateInput): Op<readonly GeneratorRun[]> {
   return op('generator-runs')(async (inner) => {
     const runs: GeneratorRun[] = [];
@@ -160,7 +169,7 @@ function runsOf(a: ActInput, input: GenerateInput): Op<readonly GeneratorRun[]> 
       ...generatorRunsForTasks(generators, input.failedTasks ?? []),
     ];
     for (const run of wanted) {
-      if (await inner.use(a.d.exists(`${input.path}/${run.writes}`))) runs.push(run);
+      if (await inner.use(oneExists(a, input.path, outputPathsOf(run.writes)))) runs.push(run);
     }
     return runs;
   });

@@ -32,6 +32,7 @@ describe('the generators key of the config: unit tests generated from this BDD d
       'pnpm nx run kernel:api-report-write',
       'pnpm run gen:lint-config',
       'pnpm nx run tools:doc-pages --output-style=static -- --package kernel',
+      'pnpm nx run tools:rules-page',
     ]);
     expect(
       generatorRunsForTasks(generators, ['cli:api-report', 'cli:lint']).map((run) => run.writes),
@@ -77,5 +78,41 @@ describe('the generators key of the config: unit tests generated from this BDD d
       'package.json',
     ];
     expect(other.filter(starts)).toStrictEqual([]);
+  });
+
+  it('[CGN-06] the sources of the export pages, of the migration guide and of the rules page each start their own generators, and another source starts none of the three (valid, invalid)', () => {
+    const found = decodeConfig(readFileSync(REPO_CONFIG, 'utf8'));
+    const generators = found.kind === 'ok' ? (found.value.generators ?? []) : [];
+    const pages = 'pnpm nx run tools:export-migration';
+    const guide = 'pnpm nx run tools:migration-guide';
+    const rules = 'pnpm nx run tools:rules-page';
+    const started = (file: string): readonly string[] =>
+      generatorRunsOf(generators, [file])
+        .map((run) => run.command.join(' '))
+        .filter((command) => [pages, guide, rules].includes(command));
+    const expected: readonly [string, readonly string[]][] = [
+      ['docs/conversion/a.md', [pages]],
+      ['packages/lint/src/mapping/effect.ts', [pages, guide, rules]],
+      ['packages/lint/src/rules/a.ts', [guide, rules]],
+      ['docs/architecture/arc42/effect-deviations.md', [guide]],
+      ['tools/config/lint/index.ts', [rules]],
+      ['packages/tools/lint-config/src/discover.ts', [rules]],
+      ['packages/kernel/src/scope.ts', []],
+      ['packages/lint/test/a.spec.ts', []],
+    ];
+    expect(expected.map(([file]) => [file, started(file)])).toStrictEqual(expected);
+  });
+
+  it('[CGN-07] an entry that writes a list of outputs is kept as it is (valid)', () => {
+    const generators = [{ ...GOOD, writes: ['a.json', 'a/'] }];
+    const found = decoded({ generators });
+    expect(found.kind === 'ok' ? found.value.generators : undefined).toStrictEqual(generators);
+  });
+
+  it('[CGN-08] [regression] an empty list of outputs and a list with an absolute path are refused by their place (invalid)', () => {
+    for (const writes of [[], ['a.json', '/etc/x']]) {
+      const found = decoded({ generators: [GOOD, { ...GOOD, writes }] });
+      expect(found.kind === 'failure' ? found.error.message : 'ok').toContain('generators.1');
+    }
   });
 });
