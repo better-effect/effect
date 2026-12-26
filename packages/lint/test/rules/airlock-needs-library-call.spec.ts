@@ -50,6 +50,8 @@ const VALID: readonly string[] = [
   "export const a = decodeURI('a');",
   "export const a = decodeURIComponent('a');",
   "export const a = globalThis.fetch('/a');",
+  "export const a = fetch('/a');",
+  'export const a = crypto.randomUUID();',
   "export const a = crypto.subtle.digest('SHA-1', new Uint8Array());",
   "export const a = crypto['subtle']['digest']('SHA-1', new Uint8Array());",
   "import { unwrap } from '@better-effect/core'; import { parse } from '../parse.ts'; export const a = (text: string) => unwrap(parse(text));",
@@ -147,20 +149,29 @@ const invalid: readonly InvalidCase[] = [
   },
 ];
 
-function idsAt(workingFolder: string, filename: string): readonly (string | undefined)[] {
+function messagesAt(
+  code: string,
+  workingFolder: string,
+  filename: string,
+  options: readonly unknown[],
+): Linter.LintMessage[] {
   const rule = eslintRuleOf('airlock-needs-library-call', airlockNeedsLibraryCallRule);
-  const messages = new Linter({ cwd: workingFolder }).verify(
-    PLAIN,
+  return new Linter({ cwd: workingFolder }).verify(
+    code,
     [
       {
         files: ['**/*.ts'],
         languageOptions: { parser: tseslint.parser },
         plugins: { h: { rules: { 'airlock-needs-library-call': rule } } },
-        rules: { 'h/airlock-needs-library-call': ['error', ...GATEWAY_OPTIONS] },
+        rules: { 'h/airlock-needs-library-call': ['error', ...options] },
       },
     ],
     filename,
   );
+}
+
+function idsAt(workingFolder: string, filename: string): readonly (string | undefined)[] {
+  const messages = messagesAt(PLAIN, workingFolder, filename, GATEWAY_OPTIONS);
   return messages.map((message) => message.messageId);
 }
 
@@ -173,6 +184,19 @@ describe('airlock-needs-library-call options, list and message', () => {
       ]);
       expect(idsAt(folder, projects.at(project, FILE)), project).toStrictEqual([]);
     }
+  });
+
+  it('[NLC-04] the report is on the first statement of the file (invalid)', () => {
+    const messages = messagesAt('export const a = 1;\nexport const b = 2;', cwd(), FILE, []);
+    expect(
+      messages.map(({ messageId, line, column, endLine, endColumn }) => ({
+        messageId,
+        line,
+        column,
+        endLine,
+        endColumn,
+      })),
+    ).toStrictEqual([{ messageId: MESSAGE_ID, line: 1, column: 1, endLine: 1, endColumn: 20 }]);
   });
 
   it('[NLC-06] [regression] the list of platform calls is frozen and holds each call (valid)', () => {
