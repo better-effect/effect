@@ -192,6 +192,14 @@ describe('render-migration-guide', () => {
     expect(block).not.toContain('DV-07');
   });
 
+  it('[RMG-29] a deviation that shows the placeholder op name is rendered with a descriptive one', () => {
+    const named: GuideDeviation = { ...DV05, ourDefault: "(`op<Spec>('name')`)" };
+    const input: GuideInput = { ...INPUT, deviations: [named, DV06] };
+    const block = valueOf(renderGuide(input)).markdownBlocks['deviations'];
+    expect(block).toContain("(`op<Spec>('loadUser')`)");
+    expect(block).not.toContain("('name')");
+  });
+
   it('[RMG-06] a mapping entry that references an unknown deviation is an error', () => {
     const input: GuideInput = {
       ...INPUT,

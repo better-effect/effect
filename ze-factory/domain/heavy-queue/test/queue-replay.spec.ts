@@ -10,6 +10,7 @@ const NOT_QUEUED: readonly string[] = [
   'red-scope',
   'main-merge',
   'closed-folders',
+  'test-ids',
   'frozen-paths',
 ];
 const LIGHT: readonly string[] = [
@@ -17,7 +18,10 @@ const LIGHT: readonly string[] = [
   'vocabulary',
   'red-proof',
   'red-repository',
+  'red-coverage',
   'api-report',
+  'green-repository',
+  'repo-checks',
 ];
 const HEAVY: readonly string[] = ['red-lint-types', 'lint-types'];
 const CHECK_MS = 5000;

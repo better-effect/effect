@@ -30,7 +30,7 @@ const MAP = 'const flaky = { store: () => impl };\n';
 describe('planWiring', () => {
   it('[T-1334] plans a wiring in front of a module-level run', () => {
     const source = `${MAP}const r = await run(p, flaky);`;
-    expect(plan(source, 'flaky')).toEqual({ name: 'flakyWiring', anchor: MAP.length });
+    expect(plan(source, 'flaky')).toStrictEqual({ name: 'flakyWiring', anchor: MAP.length });
   });
 
   it('[T-1334] keeps a comment above the run statement attached', () => {

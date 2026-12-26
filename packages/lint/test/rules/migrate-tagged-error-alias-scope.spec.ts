@@ -139,7 +139,7 @@ describe('migrated tag switch over a union alias', () => {
     );
 
     expect(result.output).toBe(AFTER);
-    expect(result.messages).toEqual([]);
+    expect(result.messages).toStrictEqual([]);
   });
 
   it('[TAL-08][regression] closeTagSwitch writes the exhaustive default without the other rule', () => {
@@ -155,6 +155,6 @@ describe('migrated tag switch over a union alias', () => {
     );
 
     expect(result.output).toBe(AFTER);
-    expect(left).toEqual([]);
+    expect(left).toStrictEqual([]);
   });
 });

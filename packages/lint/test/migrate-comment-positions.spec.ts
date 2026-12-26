@@ -250,7 +250,7 @@ describe('migrate rules with a comment inside the rewritten code', () => {
   for (const row of ROWS) {
     it(`[${row.id}] ${row.fixture.rule} writes a ${row.comment} comment once in ${row.title}`, () => {
       const outcomes = row.gaps.map((gap) => ({ gap, outcome: outcomeAt(row, gap) }));
-      expect(outcomes).toEqual(
+      expect(outcomes).toStrictEqual(
         row.gaps.map((gap) => ({ gap, outcome: 'comment written 1 times' })),
       );
     });
@@ -262,7 +262,7 @@ describe('migrate rules with a comment inside the rewritten code', () => {
       const output = rewrite(fixture, fixture.code);
       return output === fixture.code || commentsOf(output) === undefined;
     });
-    expect(kept).toEqual([]);
+    expect(kept).toStrictEqual([]);
   });
 
   it('[MRC-12] [regression] adds no second pair of parentheses to a pipe receiver', () => {

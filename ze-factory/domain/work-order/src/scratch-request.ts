@@ -41,6 +41,7 @@ export type ScratchContext = Pick<
   | 'roomPrepareStages'
   | 'frozenPaths'
   | 'planBase'
+  | 'publicEntries'
   | 'orderSpeed'
   | 'takeRoom'
   | 'making'
