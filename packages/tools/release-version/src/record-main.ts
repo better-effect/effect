@@ -9,12 +9,9 @@ import { startCommand } from './start-command.ts';
 const PACKAGES_FLAG = '--packages';
 const TEMPLATE_FLAG = '--template';
 const RECORDS_FLAG = '--records';
-const USAGE = [
-  'usage: release-record',
-  `${PACKAGES_FLAG} <folder>...`,
-  `${TEMPLATE_FLAG} <file>`,
-  `${RECORDS_FLAG} <folder>`,
-].join(' ');
+const USAGE =
+  `usage: release-record ${PACKAGES_FLAG} <folder>... ${TEMPLATE_FLAG} <file> ` +
+  `${RECORDS_FLAG} <folder>`;
 
 interface RecordArgs {
   readonly packages: readonly string[];
