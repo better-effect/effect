@@ -195,8 +195,9 @@ function failDeclarationsOf(
   for (const { source, name } of FAIL_CONTEXTS) {
     const moduleFile = moduleFileOf(loaded, file, source);
     if (moduleFile === undefined) continue;
-    const declarations = known.get(moduleFile) ?? failDeclarationsIn(loaded, moduleFile, name);
-    known.set(moduleFile, declarations);
+    const key = `${moduleFile}#${name}`;
+    const declarations = known.get(key) ?? failDeclarationsIn(loaded, moduleFile, name);
+    known.set(key, declarations);
     for (const declaration of declarations) found.add(declaration);
   }
   return found;
