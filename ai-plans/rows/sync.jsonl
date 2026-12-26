@@ -1,7 +1,7 @@
 {"id":"B-Latch-coreconc02-na01","kind":"na"}
-{"id":"B-Latch-coreconc02-01","kind":"spec"}
-{"id":"B-Latch-coreconc02-02","kind":"spec"}
-{"id":"B-Latch-coreconc02-03","kind":"spec"}
-{"id":"B-Latch-coreconc02-04","kind":"spec"}
-{"id":"B-Latch-coreconc02-05","kind":"spec"}
-{"id":"B-Latch-coreconc02-06","kind":"spec"}
+{"id":"B-Latch-coreconc02-01","kind":"spec","target":"gate"}
+{"id":"B-Latch-coreconc02-02","kind":"spec","target":"gate"}
+{"id":"B-Latch-coreconc02-03","kind":"spec","target":"gate"}
+{"id":"B-Latch-coreconc02-04","kind":"spec","target":"gate"}
+{"id":"B-Latch-coreconc02-05","kind":"spec","target":"gate"}
+{"id":"B-Latch-coreconc02-06","kind":"spec","target":"gate"}
