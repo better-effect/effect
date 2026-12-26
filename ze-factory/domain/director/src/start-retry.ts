@@ -13,6 +13,7 @@ import { resumeStop } from './stop-resume.ts';
 export const ENSURE_FIRST_WAIT_MS = 5000;
 export const ENSURE_MAX_WAIT_MS = 300_000;
 export const START_LINE_RETRY_MS = 300_000;
+export const OPEN_SLACK_MS = 1000;
 
 export type Ensured =
   | { readonly kind: 'ready'; readonly report: EnsureReport; readonly letGo: boolean }
@@ -21,6 +22,20 @@ export type Ensured =
 export function ensureWaitMs(attempt: number): number {
   const wait = ENSURE_FIRST_WAIT_MS * 2 ** Math.max(0, attempt - 1);
   return Math.min(wait, ENSURE_MAX_WAIT_MS);
+}
+
+export function trackerOpensIn(
+  tracker: Pick<LoopContext['tracker'], 'budget' | 'pausedUntil'>,
+  now: number,
+): number | undefined {
+  const budget = tracker.budget?.();
+  const resets = budget?.level === 'first-only' ? [budget.resetAt, budget.graphqlResetAt] : [];
+  const ends = [...resets, ...Object.values(tracker.pausedUntil?.() ?? {})].filter(
+    (at): at is number => at !== undefined && at > now,
+  );
+  return ends.length === 0
+    ? undefined
+    : Math.max(Math.min(...ends) - now + OPEN_SLACK_MS, ENSURE_FIRST_WAIT_MS);
 }
 
 function signalled(context: LoopContext): boolean {
@@ -110,32 +125,37 @@ function claimTimer(context: LoopContext, memory: LoopMemory): ClaimTimer {
   };
 }
 
+function ensureInputOf(
+  { plan }: LoopContext,
+  memory: LoopMemory,
+): Parameters<LoopContext['steps']['ensureSlots']>[0] {
+  return {
+    answer: poolPlanOf(plan).answer,
+    coreId: memory.coreID,
+    jobs: jobsOfPlan(plan),
+    leftOut: plan.leftOut ?? [],
+    listSlots: plan.config.claimWalk?.listSlots === true,
+    ...(memory.claimFirst.on ? { resumed: true } : {}),
+  };
+}
+
 export function ensureSlotsRetrying(
   context: LoopContext,
   memory: LoopMemory,
 ): Op<Ensured, StateError> {
   return op<{ errors: StateError }>('ensure-slots-retrying')(async (task) => {
-    const { plan, steps, deps } = context;
+    const { steps, deps } = context;
     const claims = claimTimer(context, memory);
     for (let attempt = 1; ; attempt += 1) {
       if (attempt > 1) await task.use(refreshCoreID(context, memory));
-      const ensured = await task.use(
-        settle(
-          steps.ensureSlots({
-            answer: poolPlanOf(plan).answer,
-            coreId: memory.coreID,
-            jobs: jobsOfPlan(plan),
-            leftOut: plan.leftOut ?? [],
-            ...(memory.claimFirst.on ? { resumed: true } : {}),
-          }),
-        ),
-      );
+      const ensured = await task.use(settle(steps.ensureSlots(ensureInputOf(context, memory))));
       if (ensured.kind === 'ok')
         return { kind: 'ready', report: ensured.value, letGo: claims.gone() };
       if (ensured.kind === 'failure' && ensured.error.name === 'StateError') {
         return task.fail(ensured.error);
       }
-      const waitMs = claims.waitMs(attempt);
+      const opensIn = trackerOpensIn(context.tracker, deps.clock.now());
+      const waitMs = Math.min(claims.waitMs(attempt), opensIn ?? ENSURE_MAX_WAIT_MS);
       deps.log.event({
         event: 'ensure-slots-retry',
         detail: { attempt, waitMs, why: failLine(messageOf(ensured), '').slice(0, 300) },

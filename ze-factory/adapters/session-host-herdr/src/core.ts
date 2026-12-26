@@ -187,6 +187,7 @@ export function corePort(input: CorePortInput): HerdrPort {
         const listed = await ctx.use(call(input, 'terminal.list', {}));
         const items = propertyOf(listed, 'terminals', isArray) ?? [];
         const rows = items.flatMap((item) => toTerminalRow(item, input.harnessOf) ?? []);
+        guard.learn(rows);
         guard.prune(rows);
         return rows;
       }),

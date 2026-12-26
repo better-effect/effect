@@ -434,6 +434,40 @@ describe('herdr-core adapter: unit tests generated from this BDD description: Gi
     ]);
   });
 
+  it('[AD-HRC-47] a terminal list teaches the labels and the address of each own live terminal, so an equal label costs no call (valid)', async () => {
+    const free = { ...OURS, labels: { ...OURS.labels, 'ad-summary': 'free' } };
+    const { port, sent } = rigged((line) =>
+      line.method === 'terminal.list' ? result({ terminals: [free] }) : result({ turn: 1 }),
+    );
+    valueOf(await runOp(port.terminals()));
+    valueOf(await runOp(port.label('s1', { 'ad-summary': 'free' })));
+    expect(sent.map((line) => line.method)).toStrictEqual(['terminal.list']);
+    valueOf(await runOp(port.label('s1', { 'ad-summary': 'busy' })));
+    expect(sent.slice(1).map((line) => [line.method, line.params['terminal']])).toStrictEqual([
+      ['terminal.label', 't1'],
+    ]);
+  });
+
+  it('[AD-HRC-48] a list teaches nothing about a terminal of another runner, one with no instance, an ended one or a name that two terminals have (invalid; safety)', async () => {
+    const { 'ad-instance': own, ...unmarked } = OURS.labels;
+    const cases: readonly (readonly unknown[])[] = [
+      [{ ...OURS, labels: { ...OURS.labels, 'ad-instance': `${own}-b` } }],
+      [{ ...OURS, labels: unmarked }],
+      [{ ...OURS, state: 'finished', foreground: null }],
+      [OURS, { ...OURS, address: 't2' }],
+      [FOREIGN],
+    ];
+    for (const terminals of cases) {
+      const { port, sent } = rigged((line) => {
+        if (line.method === 'terminal.list') return result({ terminals });
+        return line.method === 'terminal.get' ? result(OURS) : result({ turn: 1 });
+      });
+      valueOf(await runOp(port.terminals()));
+      valueOf(await runOp(port.send('s1', 'a')));
+      expect(sent[1]?.method).toBe('terminal.get');
+    }
+  });
+
   it('[AD-HRC-36] label and place write only the pairs that the terminal does not hold yet, and a changed value is written once and then remembered (valid, invalid)', async () => {
     const { port, sent } = rigged((line) =>
       line.method === 'terminal.get'
