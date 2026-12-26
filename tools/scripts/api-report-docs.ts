@@ -1,5 +1,6 @@
 import path from 'node:path';
 import ts from 'typescript';
+import { isNamedDeclaration } from '@better-effect/tools-io/typescript-source';
 import { PUBLIC_ENTRIES } from '../config/lint/public-entries.ts';
 import type { PublicExports } from './changed-lint-public.ts';
 
@@ -29,16 +30,7 @@ function isMemberNode(node: ts.Node): boolean {
 }
 
 function isExportNode(node: ts.Node): boolean {
-  return (
-    ts.isFunctionDeclaration(node) ||
-    ts.isClassDeclaration(node) ||
-    ts.isInterfaceDeclaration(node) ||
-    ts.isTypeAliasDeclaration(node) ||
-    ts.isEnumDeclaration(node) ||
-    ts.isModuleDeclaration(node) ||
-    ts.isVariableDeclaration(node) ||
-    ts.isVariableStatement(node)
-  );
+  return isNamedDeclaration(node) || ts.isVariableDeclaration(node) || ts.isVariableStatement(node);
 }
 
 function chainAt(node: ts.Node, source: ts.SourceFile, position: number): readonly ts.Node[] {

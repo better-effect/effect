@@ -167,6 +167,26 @@ describe('api-report checks docs on public exports (DL-217)', () => {
     ).toEqual(declarationPositions.map(([, , kind]) => kind));
   });
 
+  it('[DC-15] [regression] exported declarations in a namespace are exports and interface properties are members', () => {
+    const declarations = [
+      'export interface Registry {',
+      '  readonly value: string;',
+      '}',
+      'export namespace Registry {',
+      "  export const value = 'ready';",
+      '}',
+    ].join('\n');
+    const positions = [
+      [1, 1, 'export'],
+      [2, 3, 'member'],
+      [4, 1, 'export'],
+      [5, 3, 'export'],
+    ] as const;
+    expect(
+      positions.map(([line, column]) => declarationKindAt(declarations, line, column)),
+    ).toEqual(positions.map(([, , kind]) => kind));
+  });
+
   const LAYOUT = { distDir: 'packages/kernel/dist', sourceDir: 'packages/kernel/src' };
   const finding = (file: string): DocFinding => ({ file, text: `${file}:1: ae-undocumented` });
   const mapped = (file: string): string | undefined =>
