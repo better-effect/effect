@@ -180,7 +180,7 @@ function startsOpen(walk: Walk, whole: ts.Type): boolean {
   for (const part of found) {
     const elements = aliasedElementsOf(walk, part);
     aliases += elements.length === 0 ? 0 : 1;
-    if (aliases > MAX_RESOLVED_ALIASES) return false;
+    if (aliases > MAX_RESOLVED_ALIASES) break;
     for (const inner of [...typeArgumentsOf(walk, part), ...elements]) found.add(inner);
   }
   const parts = [...found];
