@@ -14,7 +14,6 @@ import { isProgramNode, scopeAt } from '../kit/node-guards.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { guideURL } from '../mapping.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
-import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { planCatchCause, queryOf, returnQueryOf } from './migrate-error-handling/catch-cause.ts';
 import { isCausePretty, planDefectText } from './migrate-error-handling/defect-text.ts';
 import {
@@ -294,6 +293,4 @@ const createMigrateErrorHandlingRule = (): YagniRule =>
     },
   });
 
-export const migrateErrorHandlingRule: YagniRule = Object.freeze(
-  withEslintCreate('migrate-error-handling', createMigrateErrorHandlingRule()),
-);
+export const migrateErrorHandlingRule: YagniRule = Object.freeze(createMigrateErrorHandlingRule());

@@ -8,7 +8,6 @@ import { importsModule } from '../kit/edges.ts';
 import { createProgramRegistries } from '../kit/program-registries.ts';
 import { programOf } from '../kit/program-of.ts';
 import { packageKeyOf } from '../kit/program-registry.ts';
-import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import {
   ALL_RESERVED_FAILURE_NAMES,
   RESERVED_FAILURE_NAMES,
@@ -136,6 +135,4 @@ export function duplicateErrorNameRule(): YagniRule {
   });
 }
 
-export const noDuplicateErrorNameRule: YagniRule = Object.freeze(
-  withEslintCreate(RULE_NAME, duplicateErrorNameRule()),
-);
+export const noDuplicateErrorNameRule: YagniRule = Object.freeze(duplicateErrorNameRule());

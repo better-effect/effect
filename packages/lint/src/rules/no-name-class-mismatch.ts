@@ -18,7 +18,6 @@ import { betterEffectNames, betterEffectNamespaces } from '../kit/better-effect-
 import { taggedHeritage } from '../kit/failure-tag.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { superTypeArgs } from '../kit/text.ts';
-import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { messagesOf } from '../catalogue.ts';
 import { constBaseOf } from './no-name-class-mismatch/const-base.ts';
 import type { BetterEffectImports } from './no-name-class-mismatch/const-base.ts';
@@ -221,6 +220,4 @@ const createNoNameClassMismatchRule = (): YagniRule =>
     },
   });
 
-export const noNameClassMismatchRule: YagniRule = Object.freeze(
-  withEslintCreate(RULE_NAME, createNoNameClassMismatchRule()),
-);
+export const noNameClassMismatchRule: YagniRule = Object.freeze(createNoNameClassMismatchRule());

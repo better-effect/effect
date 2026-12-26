@@ -1,5 +1,4 @@
 import type { Fixer, Node } from '@oxlint/plugins';
-import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Expression, Node as TsNode, Symbol as TsSymbol, Type, TypeChecker } from 'typescript';
 import { asNode, asRecord, droppedValues, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
@@ -336,11 +335,4 @@ const createNoFloatingOpRule = (): YagniRule =>
     },
   });
 
-const withEslintCreate = (rule: YagniRule): YagniRule => {
-  eslintCompatPlugin({ rules: { 'no-floating-op': rule } });
-  return rule;
-};
-
-export const noFloatingOpRule: YagniRule = Object.freeze(
-  withEslintCreate(createNoFloatingOpRule()),
-);
+export const noFloatingOpRule: YagniRule = Object.freeze(createNoFloatingOpRule());
