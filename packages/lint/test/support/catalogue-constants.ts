@@ -68,6 +68,7 @@ export const IMPERATIVE_VERBS: readonly string[] = [
   'spawn',
   'state',
   'switch',
+  'take',
   'throw',
   'update',
   'use',

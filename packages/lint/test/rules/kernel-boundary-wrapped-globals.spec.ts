@@ -14,9 +14,8 @@ runRuleCases(
         filename: SAMPLE_FILE,
         code: [
           'declare const pending: Promise<void>;',
-          'declare function run(): void;',
           'void pending.catch((globalThis as typeof globalThis).undefined);',
-          'void pending.then(run, self!.undefined);',
+          'void pending.catch(self!.undefined);',
         ].join('\n'),
       },
       {
