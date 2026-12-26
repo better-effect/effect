@@ -376,4 +376,41 @@ describe('the pull read in one GraphQL query: unit tests generated from this BDD
       expect(pull?.checks).toStrictEqual([]);
     }
   });
+
+  it('[GQP-11] a check run gives the time of its start and a status the time of its creation, the same through GraphQL and REST (valid)', async () => {
+    const link = 'https://github.com/octo/repo/actions/runs/51/job/158';
+    const later = '2026-12-23T17:20:00Z';
+    const nodes = [
+      {
+        __typename: 'CheckRun',
+        name: 'Verdict',
+        conclusion: 'FAILURE',
+        status: 'COMPLETED',
+        detailsUrl: link,
+        url: link,
+        startedAt: AT,
+      },
+      {
+        __typename: 'StatusContext',
+        context: 'review/verdict',
+        state: 'SUCCESS',
+        targetUrl: link,
+        createdAt: later,
+      },
+    ];
+    const rest = {
+      ...REST,
+      checks: JSON.stringify({ name: 'Verdict', conclusion: 'failure', started_at: AT }),
+      statuses: JSON.stringify({ context: 'review/verdict', state: 'success', created_at: later }),
+    };
+    const graph = graphPullOf(graphAnswer(graphRow(contextsOf(nodes))), NO_TRUSTED_LOGINS);
+    const pull = await settled(restPull(context(runOf(undefined, rest).run))(9));
+    expect(graph?.checks.map((check) => check.at)).toStrictEqual([AT, later]);
+    expect(typeof pull === 'string' ? pull : pull.checks.map((check) => check.at)).toStrictEqual([
+      AT,
+      later,
+    ]);
+    expect(pullQuery(9)).toContain('detailsUrl url startedAt');
+    expect(pullQuery(9)).toContain('targetUrl createdAt');
+  });
 });

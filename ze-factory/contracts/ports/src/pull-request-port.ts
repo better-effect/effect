@@ -43,7 +43,7 @@ export interface PullRequestPort extends ReviewThreadPort {
     description: string,
   ) => Op<void, TrackerError>;
   updateBranch: (pr: number) => Op<void, TrackerError>;
-  rerunVerdict: (pr: number) => Op<void, TrackerError>;
+  rerunVerdict: (pr: number, head?: string) => Op<void, TrackerError>;
   rerunFailedJobs: (runId: number) => Op<void, TrackerError>;
   dismissReview: (pr: number, review: number, message: string) => Op<void, TrackerError>;
   pullLabels: (pr: number) => Op<PullLabels, TrackerError>;
