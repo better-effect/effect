@@ -5,17 +5,7 @@ import { describe, expect, it } from '@rstest/core';
 import { memo } from '../src/index.ts';
 import { MINUTE, failure, id } from './support/memo-fixtures.ts';
 import type { Failure } from './support/memo-fixtures.ts';
-import {
-  call,
-  deferred,
-  failWith,
-  flush,
-  loader,
-  succeed,
-  blow,
-  throwNow,
-  untilAborted,
-} from './support/ops.ts';
+import { call, deferred, failWith, flush, loader, succeed, blow, throwNow } from './support/ops.ts';
 import type { Deferred, Step } from './support/ops.ts';
 import { start } from './support/scoped-call.ts';
 
@@ -32,7 +22,14 @@ function held() {
       loads.push(key);
       const gate = deferred<Step<string, Failure>>();
       gates.push(gate);
-      const step = await Promise.race([gate.promise, untilAborted(ctx.signal)]);
+      ctx.signal.addEventListener(
+        'abort',
+        () => {
+          gate.reject(ctx.signal.reason);
+        },
+        { once: true },
+      );
+      const step = await gate.promise;
       if (step.kind === 'throw') return throwNow(step.thrown);
       if (step.kind === 'fail') return ctx.fail(step.error);
       return step.value;

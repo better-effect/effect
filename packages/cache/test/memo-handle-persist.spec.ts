@@ -30,11 +30,11 @@ const THIRD_KEY = storeKey('users', '3');
 const FOURTH_KEY = storeKey('users', '4');
 const FIFTH_KEY = storeKey('users', '5');
 
-class NotFound extends NamedError('NotFound')<{ readonly id: string }> {}
+class AbsentUser extends NamedError('AbsentUser')<{ readonly id: string }> {}
 
-const notFoundSchema = schemaOf((value) =>
+const absentUserSchema = schemaOf((value) =>
   typeof value === 'object' && value !== null && 'id' in value && typeof value.id === 'string'
-    ? new NotFound({ id: value.id })
+    ? new AbsentUser({ id: value.id })
     : undefined,
 );
 
@@ -127,8 +127,8 @@ describe('cache/memo handle persist', () => {
   it('[MHD-26] the store key is deleted when set or refresh keeps nothing', async () => {
     for (const how of ['set', 'refresh', 'failure with no validator'] as const) {
       const recorded = recordingStore(seededMap([USER_KEY, ADA]));
-      const source = loader<string, User, NotFound>((key) =>
-        how === 'refresh' ? succeed(loaded(key)) : failWith(new NotFound({ id: key })),
+      const source = loader<string, User, AbsentUser>((key) =>
+        how === 'refresh' ? succeed(loaded(key)) : failWith(new AbsentUser({ id: key })),
       );
       const m = memo(source.factory, {
         key: id,
@@ -213,10 +213,10 @@ describe('cache/memo handle persist', () => {
 
   it('[MHD-30] refresh writes a failure that has a validator', async () => {
     const recorded = recordingStore(seededMap([USER_KEY, ADA]));
-    const source = loader<string, User, NotFound>((key) => failWith(new NotFound({ id: key })));
+    const source = loader<string, User, AbsentUser>((key) => failWith(new AbsentUser({ id: key })));
     const m = memo(source.factory, {
       key: id,
-      persist: { ...persistIn(recorded), failure: notFoundSchema, value: userSchema },
+      persist: { ...persistIn(recorded), failure: absentUserSchema, value: userSchema },
     });
     await call(m.refresh('1'));
     await flush();

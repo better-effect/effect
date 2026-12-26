@@ -1,4 +1,4 @@
-import { DEFAULT_CLOCK } from '@better-effect/core';
+import { DEFAULT_CLOCK, settleSync } from '@better-effect/core';
 import type { Clock, Result } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
@@ -24,12 +24,8 @@ function defectOf(outcome: Result<unknown, unknown>): unknown {
 }
 
 function thrownBy(run: () => unknown): unknown {
-  try {
-    run();
-  } catch (error) {
-    return error;
-  }
-  return 'nothing was thrown';
+  const done = settleSync(run);
+  return done.kind === 'defect' ? done.defect : 'nothing was thrown';
 }
 
 function brokenClock(mode: 'now' | 'monotonic' | 'monotonic-getter') {
@@ -227,7 +223,7 @@ describe('cache/memo handle', () => {
     await clock.advance(MINUTE);
     const slow = call(m('slow'), { clock });
     await flush();
-    const judged: string[] = [];
+    const judged: unknown[] = [];
     m.invalidateIf((key) => {
       judged.push(key);
       return true;
