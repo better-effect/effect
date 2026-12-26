@@ -368,6 +368,15 @@ describe('render-rules-page command', () => {
     expect(await runRulesPage(write, noFix)).toBe(1);
     expect(existsSync(target)).toBe(false);
     expect(await runRulesPage(write, usable)).toBe(0);
-    expect(idsOf(readFileSync(target, 'utf8'))).toEqual(['usable-rule']);
+    expect(idsOf(readFileSync(target, 'utf8'))).toEqual([OFF_AT_ROOT, 'usable-rule']);
+  });
+
+  it('[RP-19] the committed page lists local/no-loop-only-expect once as a warning at the root for the spec files', () => {
+    const lines = tableLinesOf(committedPage())
+      .filter((line) => line.includes('no-loop-only-expect'))
+      .map((line) => line.replaceAll(/ +/g, ' '));
+    expect(lines).toStrictEqual([
+      '| `local/no-loop-only-expect` | warn for the repository; enforced on touched files; in `spec-files` |',
+    ]);
   });
 });

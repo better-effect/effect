@@ -17,6 +17,7 @@ const DOT_NOTATION = '@typescript-eslint/dot-notation';
 const MODULE_STATE = 'local/no-module-state';
 const FILE_WIDE = 'local/no-file-wide-disable';
 const EXACT_MESSAGE = 'local/exact-message-assertion';
+const LOOP_ONLY = 'local/no-loop-only-expect';
 const ABUSIVE = 'unicorn/no-abusive-eslint-disable';
 const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
 const TOOL_PACKAGE_SRC: readonly string[] = [
@@ -218,6 +219,20 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
           },
         ],
       },
+    ]);
+  });
+
+  it('[BR-24] local/no-loop-only-expect is an eslint-only row that warns at the root and is an error on touched files, both for the spec files', () => {
+    const found = rowOf(LOOP_ONLY);
+    expect(found?.host).toStrictEqual(['eslint']);
+    expect(found?.internal).toStrictEqual([
+      {
+        gate: 'root',
+        level: 'warn',
+        files: [...SPEC_FILES],
+        reason: 'warn for the repository; enforced on touched files',
+      },
+      { gate: 'changed', level: 'error', files: [...SPEC_FILES] },
     ]);
   });
 
