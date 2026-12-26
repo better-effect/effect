@@ -60,6 +60,7 @@
     "@better-effect/no-name-class-mismatch": "ed69d1d594309d2d",
     "@better-effect/no-nested-run": "ed69d1d594309d2d",
     "@better-effect/no-nonexhaustive-switch": "ed69d1d594309d2d",
+    "@better-effect/no-ok-flag-union": "ed69d1d594309d2d",
     "@better-effect/no-orphan-promise": "ed69d1d594309d2d",
     "@better-effect/no-pipe-chains": "ed69d1d594309d2d",
     "@better-effect/no-platform-duplicate": "ed69d1d594309d2d",
