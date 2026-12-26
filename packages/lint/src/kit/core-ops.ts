@@ -1,5 +1,14 @@
 import type { Context, Node, SourceCode } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, nodesOf, parentOf, programOf, rangeOf } from './ast.ts';
+import {
+  asNode,
+  asRecord,
+  identifierName,
+  isRecord,
+  nodesOf,
+  parentOf,
+  programOf,
+  rangeOf,
+} from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { isHiddenInModule } from './effect-bindings.ts';
 import { isImportedCallee } from './imports.ts';
@@ -63,7 +72,7 @@ export function coreBuilderOf(callee: unknown, names: CoreNames): 'op' | 'airloc
   const program = callee['type'] === 'MemberExpression' ? programOf(callee) : undefined;
   const exported =
     program === undefined
-      ? spelledExportOf(callee, names)
+      ? coreExportOf(callee, names)
       : coreMemberOf(callee, names, coreNamespaces(asNode(program)));
   return exported === 'op' || exported === 'airlock' ? exported : undefined;
 }
@@ -245,27 +254,26 @@ export function coreNamespaces(program: Node): ReadonlySet<string> {
   return found;
 }
 
+function namespaceMemberOf(
+  callee: NodeRecord,
+  namespaces: ReadonlySet<string>,
+): string | undefined {
+  if (callee['type'] !== 'MemberExpression' || callee['computed'] === true) return undefined;
+  const { object, property } = callee;
+  const namespace = identifierName(object);
+  if (!isRecord(object) || namespace === undefined || !namespaces.has(namespace)) return undefined;
+  return isHiddenInModule(object, namespace) ? undefined : identifierName(property);
+}
+
 export function coreMemberOf(
   callee: unknown,
   names: CoreNames,
   namespaces: ReadonlySet<string>,
 ): string | undefined {
   if (!isRecord(callee)) return undefined;
-  if (callee['type'] === 'Identifier') return names.get(String(callee['name']));
-  const object = callee['object'];
-  const property = callee['property'];
-  if (
-    callee['type'] === 'MemberExpression' &&
-    callee['computed'] !== true &&
-    isRecord(object) &&
-    object['type'] === 'Identifier' &&
-    namespaces.has(String(object['name'])) &&
-    isRecord(property) &&
-    typeof property['name'] === 'string'
-  ) {
-    return property['name'];
-  }
-  return undefined;
+  return callee['type'] === 'Identifier'
+    ? coreExportOf(callee, names)
+    : namespaceMemberOf(callee, namespaces);
 }
 
 export function importedCoreMemberOf(

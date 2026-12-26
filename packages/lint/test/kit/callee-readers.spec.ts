@@ -94,13 +94,16 @@ describe('the rules that read a callee in their own way', () => {
     expect(reportsOf(lintWith(noDurationStringRule, code))).toEqual(['durationString']);
   });
 
-  it('[CM-05] [regression] no-nested-run still reports a namespace run when the namespace is redeclared', () => {
+  it('[CM-05] no-nested-run reports a namespace run only where the namespace is not redeclared', () => {
     const code = [
       "import { op } from '@better-effect/core';",
       "import * as core from '@better-effect/core';",
-      'export const outer = op()(async ({ other }) => { const core = other; await core.run(sub); });',
+      'export const local = op()(async ({ other }) => { const core = other; await core.run(sub); });',
+      'export const outer = op()(async () => { await core.run(sub); });',
     ].join('\n');
-    expect(reportsOf(lintWith(noNestedRunRule, code))).toEqual(['nestedRun']);
+    const messages = lintWith(noNestedRunRule, code);
+    expect(reportsOf(messages)).toEqual(['nestedRun']);
+    expect(messages.map(({ line }) => line)).toEqual([4]);
   });
 });
 
