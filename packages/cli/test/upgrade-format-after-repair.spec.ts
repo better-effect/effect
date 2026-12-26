@@ -52,6 +52,7 @@ function repairResult(
 function quietStages(log: string[]): Partial<UpgradeStages> {
   return {
     compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
+    appLayout: async () => Promise.resolve({ written: [], lines: [] }),
     planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
     applyDependencies: async () =>
       Promise.resolve({ changes: [], installCode: undefined, installOutput: '', exitCode: 0 }),
@@ -146,7 +147,7 @@ function record(w: FakeWorld, dir = 'be-migration'): Guarded<typeof isNotes> {
   return readJson(text, isNotes, 'upgrade.json');
 }
 
-function isPlainJson(text: string | undefined): boolean {
+function isPlainJSON(text: string | undefined): boolean {
   if (text === undefined) return false;
   return text === `${JSON.stringify(JSON.parse(text), null, 2)}\n`;
 }
@@ -213,7 +214,7 @@ describe('[upgrade-format] with fake ports', () => {
       ),
     ).toBe(0);
     expect(formatterCalls(w)).toEqual([]);
-    expect(isPlainJson(w.files.get(`${CWD}/be-migration/report.json`))).toBe(true);
+    expect(isPlainJSON(w.files.get(`${CWD}/be-migration/report.json`))).toBe(true);
   });
 
   it('[upgrade-format] notes a failing formatter, keeps the text and keeps the exit code', async () => {
@@ -227,7 +228,7 @@ describe('[upgrade-format] with fake ports', () => {
     const notes = record(w).notes.join('\n');
     expect(notes).toContain('oxfmt');
     expect(notes).toContain('boom');
-    expect(isPlainJson(w.files.get(`${CWD}/be-migration/report.json`))).toBe(true);
+    expect(isPlainJSON(w.files.get(`${CWD}/be-migration/report.json`))).toBe(true);
   });
 
   it('[upgrade-format] formats only the report files when no stage changed a source file', async () => {
