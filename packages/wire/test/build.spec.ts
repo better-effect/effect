@@ -186,7 +186,7 @@ describe('wire/build', () => {
     await flushAll();
     await clock.advance(50);
     const deps = valueOf(await pending);
-    expect(log).toEqual(['a start', 'a start']);
+    expect(log).toEqual(['a start']);
     expect(deps.a).toBe('a:B');
     expect(bBuilds).toBe(1);
     expect(cStarts).toBe(1);

@@ -42,6 +42,7 @@ const SHIM_START = '#!/usr/bin/env sh\n';
 const EXECUTABLE = 0o111;
 const NOT_EXECUTABLE = 0o644;
 const TIMEOUT_MS = 240_000;
+const STOPPED_PUSH = { status: 1, ranInWorktree: true, remoteRefs: '' };
 const temporary: string[] = [];
 
 type JSONValue = Readonly<Record<string, unknown>>;
@@ -86,14 +87,53 @@ function probeCommit(cwd: string, environment: GitEnvironment) {
   });
 }
 
+function runPrepare(cwd: string, environment: GitEnvironment, husky: string | undefined) {
+  const script = field(field(readJSON('package.json'), 'scripts'), 'prepare');
+  expect(script).toBeTypeOf('string');
+  const binFolder = path.join(REPO_ROOT, 'node_modules/.bin');
+  const searchPath = [binFolder, environment['PATH'] ?? ''].join(path.delimiter);
+  return spawnSync('sh', ['-c', String(script)], {
+    cwd,
+    env: { ...environment, PATH: searchPath, HUSKY: husky },
+    encoding: 'utf8',
+  });
+}
+
+function pushFromWorktree(husky: string | undefined) {
+  const { folder, environment } = scratch();
+  const main = path.join(folder, 'main');
+  const linked = path.join(folder, 'linked');
+  const remote = path.join(folder, 'remote.git');
+  const hook = `printf '%s' "$PWD" > ${MARKER}\nexit 1\n`;
+  fixtureGit(folder, ['init', '--quiet', '--bare', remote], environment);
+  fixtureGit(folder, ['init', '--quiet', main], environment);
+  commitAll(main, { [PRE_PUSH_FILE]: hook }, environment);
+  fixtureGit(main, ['worktree', 'add', '--quiet', linked, '-b', 'linked'], environment);
+  const installed = runPrepare(main, environment, undefined);
+  expect(installed.status, installed.stderr).toBe(0);
+  const prepared = runPrepare(linked, environment, husky);
+  expect(prepared.status, prepared.stderr).toBe(0);
+  const pushed = spawnSync('git', ['push', '--quiet', remote, 'HEAD:refs/heads/linked'], {
+    cwd: linked,
+    env: { ...environment, HUSKY: undefined },
+    encoding: 'utf8',
+  });
+  const marker = path.join(linked, MARKER);
+  return {
+    status: pushed.status,
+    ranInWorktree: existsSync(marker) && readFileSync(marker, 'utf8') === linked,
+    remoteRefs: fixtureGit(remote, ['for-each-ref'], environment),
+  };
+}
+
 afterAll(() => {
   for (const folder of temporary) rmSync(folder, { recursive: true, force: true });
 });
 
-describe('[husky-hooks] the husky pre-commit hook is installed and wired: unit tests generated from this BDD description: Given the hook files, the hooks config and a linked worktree, When husky installs and a commit starts, Then git picks the installed shim of the linked worktree and the shim runs the pre-commit file there, the hook files hold only their one command, an install outside a checkout does not throw, and the lint scope takes and rejects the right files (HK-01 to HK-12)', () => {
-  it('[HK-01] package.json has prepare = "husky" and husky as a catalog devDependency', () => {
+describe('[husky-hooks] the husky pre-commit hook is installed and wired: unit tests generated from this BDD description: Given the hook files, the hooks config and a linked worktree, When husky installs and a commit or a push starts, Then git picks the installed shim of the linked worktree and the shim runs the hook file there, also after an install with HUSKY=0, the hook files hold only their one command, an install outside a checkout does not throw, and the lint scope takes and rejects the right files (HK-01 to HK-15)', () => {
+  it('[HK-01] package.json has prepare = "HUSKY=1 husky" and husky as a catalog devDependency', () => {
     const manifest = readJSON('package.json');
-    expect(field(field(manifest, 'scripts'), 'prepare')).toBe('husky');
+    expect(field(field(manifest, 'scripts'), 'prepare')).toBe('HUSKY=1 husky');
     expect(field(field(manifest, 'devDependencies'), 'husky')).toBe('catalog:');
   });
 
@@ -235,4 +275,31 @@ describe('[husky-hooks] the husky pre-commit hook is installed and wired: unit t
       existsSync(path.join(REPO_ROOT, typeof oxlintConfig === 'string' ? oxlintConfig : 'missing')),
     ).toBe(true);
   });
+
+  it(
+    '[HK-13] a push from a linked worktree that was prepared with HUSKY=0 runs the pre-push file there and stops when that file fails (valid)',
+    () => {
+      expect(pushFromWorktree('0')).toStrictEqual(STOPPED_PUSH);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    '[HK-14] [regression] a push from a linked worktree that was prepared without HUSKY runs the pre-push file there and stops when that file fails (valid)',
+    () => {
+      expect(pushFromWorktree(undefined)).toStrictEqual(STOPPED_PUSH);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    '[HK-15] [regression] the prepare script with HUSKY=0 outside a git checkout prints a message and exits with 0 (exceptional)',
+    () => {
+      const { folder, environment } = scratch();
+      const prepared = runPrepare(folder, environment, '0');
+      expect(prepared.status, prepared.stderr).toBe(0);
+      expect(prepared.stdout.trim()).not.toBe('');
+    },
+    TIMEOUT_MS,
+  );
 });
