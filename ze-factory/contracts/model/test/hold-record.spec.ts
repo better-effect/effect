@@ -16,6 +16,7 @@ import {
   probeStarted,
   runnerHeld,
   sameHold,
+  sessionErrored,
   slotParked,
   startedHold,
   vendorHeld,
@@ -204,6 +205,17 @@ describe('hold record: unit tests generated from this BDD description: Given hol
     ).toBe(false);
   });
 
+  it('[ADHO-22] the evidence of a hold hides each shape that the log hides: a model key, a bearer value, the password of a url, the token of an app and a named secret in JSON (invalid)', () => {
+    const app = `ghs_1234567_eyJ${'f'.repeat(20)}.eyJ${'g'.repeat(20)}.${'h'.repeat(20)}`;
+    const text = `key sk-ant-${'b'.repeat(40)} and Bearer ${'d'.repeat(24)} for https://x:${'c'.repeat(24)}@github.com/o/r with ${app} {"GH_TOKEN":"${'i'.repeat(12)}"}`;
+    expect(boundedEvidence(text)).toBe(
+      'key [token] and Bearer [token] for https://x:[token]@github.com/o/r with [token] {"GH_TOKEN":"[token]"}',
+    );
+    expect(boundedEvidence(String.raw`{"GH_TOKEN":"before\"after","issue":7}`)).toBe(
+      '{"GH_TOKEN":"[token]","issue":7}',
+    );
+  });
+
   it('[ADHO-17] the vendor scope is the lower-case slug of the vendor name that models.md gives, so the scope fits the state schema (valid)', () => {
     expect(vendorScopeOf('Anthropic')).toBe('vendor:anthropic');
     expect(vendorScopeOf('OpenAI')).toBe('vendor:openai');
@@ -227,11 +239,16 @@ describe('hold record: unit tests generated from this BDD description: Given hol
     expect(vendorHeld(held, 'OpenAI')).toBe(false);
   });
 
-  it('[ADHO-20] the evidence of a hold hides each shape that the log hides: a model key, a bearer value, the password of a url, the token of an app and a named secret in JSON (invalid)', () => {
-    const app = `ghs_1234567_eyJ${'f'.repeat(20)}.eyJ${'g'.repeat(20)}.${'h'.repeat(20)}`;
-    const text = `key sk-ant-${'b'.repeat(40)} and Bearer ${'d'.repeat(24)} for https://x:${'c'.repeat(24)}@github.com/o/r with ${app} {"GH_TOKEN":"${'i'.repeat(12)}"}`;
-    expect(boundedEvidence(text)).toBe(
-      'key [token] and Bearer [token] for https://x:[token]@github.com/o/r with [token] {"GH_TOKEN":"[token]"}',
-    );
+  it('[ADHO-20] the evidence keeps no installation token of the long form with dots (exceptional)', () => {
+    const token = ['ghs', `11_eyJhbGciOi.${'aB-9'.repeat(8)}.${'c_D-'.repeat(8)}`].join('_');
+    const kept = boundedEvidence(`refused ${token} here`);
+    expect(kept).toContain('refused ');
+    for (const piece of token.split('.')) expect(kept).not.toContain(piece);
+  });
+
+  it('[ADHO-21] sessionErrored is true only for a run with the time of its error (valid, invalid, exceptional)', () => {
+    expect(sessionErrored({ lastWorkingAt: '2026-12-22T10:00:00.000Z' })).toBe(true);
+    expect(sessionErrored({ lastWorkingAt: null })).toBe(false);
+    expect(sessionErrored(null)).toBe(false);
   });
 });

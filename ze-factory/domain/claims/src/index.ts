@@ -1,6 +1,6 @@
 export { beatInputOf, startBeat } from './beat.ts';
 export type { BeatPorts } from './beat.ts';
-export { PICK_LIMIT, holdOf, orderLines, wipOf } from './candidate-order.ts';
+export { PICK_LIMIT, holdOf, orderLines, slotReady, wipOf } from './candidate-order.ts';
 export { flowStateOf, flowWalk, latestFirst, startsPr } from './flow-cap.ts';
 export type { FlowState } from './flow-cap.ts';
 export { blockerRootsOf, flowChainOf } from './flow-chain.ts';
@@ -35,7 +35,7 @@ export { continueOutcome, continueRun, refusal } from './continue-run.ts';
 export type { ContinueResult } from './continue-run.ts';
 export { HOLD_DEADLINE_MS, holdAll } from './hold-all.ts';
 export type { HoldInput } from './hold-all.ts';
-export type { TickInput } from './candidates.ts';
+export type { ClaimStep, TickInput } from './candidates.ts';
 export {
   finishBeats,
   keepsOnlyRef,

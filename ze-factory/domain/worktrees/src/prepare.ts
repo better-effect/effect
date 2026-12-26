@@ -24,6 +24,7 @@ import {
 } from './prepare-ran.ts';
 import { SYNC_ARGS, SYNC_STEP_MS, syncMismatch, tsconfigPath } from './sync-repair.ts';
 import { branchFaultOf } from './prepare-branch-fault.ts';
+import { dropEmptyStubs } from './hook-stubs.ts';
 import { doneStepsOf } from './prepare-done.ts';
 import type { DoneSteps } from './prepare-done.ts';
 
@@ -58,6 +59,7 @@ export interface PrepareTimes {
   readonly stepMs: Readonly<Record<string, number>>;
   readonly attempts: number;
   readonly waitsMs?: readonly number[];
+  readonly dropEmptyHooks?: boolean | undefined;
 }
 
 const MINUTE_MS = 60_000;
@@ -366,6 +368,10 @@ function runSteps(
   });
 }
 
+function dropsStubs(input: PrepareInput): boolean {
+  return wantsStep(input, HOOKS_KEY) && input.times?.dropEmptyHooks === true;
+}
+
 function afterSteps(
   files: RunFiles,
   input: PrepareInput,
@@ -386,6 +392,7 @@ function afterSteps(
         log: last,
       };
     }
+    if (dropsStubs(input)) await ctx.use(dropEmptyStubs(files, input.worktree));
     if (input.git === undefined || before?.ok !== true) return { kind: 'ready', logs };
     const cause = dirtyCause(
       before.paths,

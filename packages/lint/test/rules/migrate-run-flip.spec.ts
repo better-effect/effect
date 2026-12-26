@@ -15,17 +15,17 @@ const invalid: InvalidCase[] = [
     code: withHeader('await expect(Effect.runPromise(p)).rejects.toThrow(/x/);'),
     filename: 'src/sample.test.ts',
     errors: [report('autoRun')],
-    output: withHeader('await expect(run(p, {}).then(expectOk)).rejects.toThrow(/x/);'),
+    output: withHeader('await expect(run(p, {}).then(assertOk)).rejects.toThrow(/x/);'),
   },
   {
     name: '[migrate-run] a value assertion in a test file',
     code: withHeader('expect(await Effect.runPromise(p)).toBe(1);'),
     filename: 'src/sample.test.ts',
     errors: [report('autoRun')],
-    output: withHeader('expect(await run(p, {}).then(expectOk)).toBe(1);'),
+    output: withHeader('expect(await run(p, {}).then(assertOk)).toBe(1);'),
   },
   {
-    name: '[migrate-run] flip inside a runner in a test becomes expectFailure',
+    name: '[migrate-run] flip inside a runner in a test becomes assertFailure',
     code: withHeader(
       lines(
         'const error = await Effect.runPromise(Effect.flip(write));',
@@ -36,7 +36,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoRun')],
     output: withHeader(
       lines(
-        "const error = expectFailure(await run(write, {}), 'SecretWriteFailed');",
+        "const error = assertFailure(await run(write, {}), 'SecretWriteFailed');",
         'expect(error).toBeInstanceOf(SecretWriteFailed);',
       ),
     ),
@@ -91,7 +91,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoRun')],
     output: withHeader(
       lines(
-        "const error = expectFailure(await run(write, {}), 'SecretWriteFailed');",
+        "const error = assertFailure(await run(write, {}), 'SecretWriteFailed');",
         "expect(error.name).toBe('SecretWriteFailed');",
       ),
     ),

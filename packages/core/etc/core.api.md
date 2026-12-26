@@ -40,6 +40,7 @@ import { HookFields } from '@better-effect/kernel';
 import { Intersect } from '@better-effect/kernel';
 import { isTransient } from '@better-effect/kernel';
 import { MainArgs } from '@better-effect/kernel';
+import { MainContext } from '@better-effect/kernel';
 import { MainOptions } from '@better-effect/kernel';
 import { MainSignal } from '@better-effect/kernel';
 import { MemberOf } from '@better-effect/kernel';
@@ -90,6 +91,7 @@ import { unwrap } from '@better-effect/kernel';
 import type { ValueHandlers } from '@better-effect/kernel';
 import { ValueOf } from '@better-effect/kernel';
 import { ValuesOf } from '@better-effect/kernel';
+import { Work } from '@better-effect/kernel';
 import { yieldNow } from '@better-effect/kernel';
 
 export { AbandonedWork }
@@ -207,6 +209,8 @@ export { Intersect }
 export { isTransient }
 
 export { MainArgs }
+
+export { MainContext }
 
 export { MainOptions }
 
@@ -350,6 +354,8 @@ export { unwrap }
 export { ValueOf }
 
 export { ValuesOf }
+
+export { Work }
 
 export { yieldNow }
 

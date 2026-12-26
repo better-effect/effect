@@ -1,8 +1,9 @@
 import type { Op } from '@better-effect/kernel';
 import type { TrackerError } from '@better-effect/zf-model';
 import type { ChangeFeedPort } from './change-feed.ts';
-import type { ClaimRefsPort } from './claim-refs-port.ts';
+import type { ClaimRefReads, ClaimRefsPort } from './claim-refs-port.ts';
 import type { CiRunsPort } from './gate-executor.ts';
+import type { CiTextsPort } from './request-executor.ts';
 import type { TrackerBudget, WriteLaneReport } from './gh-budget.ts';
 import type { HeldItems, ItemsOptions } from './held-items.ts';
 import type { IssueTrackerPort } from './issue-tracker-port.ts';
@@ -12,6 +13,11 @@ import type { PullRequestPort } from './pull-request-port.ts';
 export type TrackerMethods = IssueTrackerPort & ClaimRefsPort & PullRequestPort & MergeQueuePort;
 
 export type PauseEnds = Readonly<Record<string, number>>;
+
+export type GhRead = (
+  args: readonly string[],
+  options: { readonly timeoutMs: number; readonly pageRows?: number },
+) => Op<string, TrackerError>;
 
 export interface TrackerPacing {
   readonly may?: TrackerMethods;
@@ -28,13 +34,15 @@ export interface TrackerPacing {
   ) => Op<HeldItems, TrackerError>;
   readonly prefetch?: (numbers: readonly number[], options?: ItemsOptions) => Op<void>;
   readonly flush?: () => void;
+  readonly ghRead?: GhRead;
   readonly pausedUntil?: () => PauseEnds;
   readonly pauseUntil?: (ends: PauseEnds) => void;
   readonly ciRuns?: CiRunsPort;
+  readonly ciTexts?: CiTextsPort;
   readonly changes?: ChangeFeedPort;
 }
 
-export type TrackerPort = TrackerMethods & TrackerPacing;
+export type TrackerPort = TrackerMethods & TrackerPacing & ClaimRefReads;
 
 const PACING_KEYS: readonly string[] = Object.freeze([
   'may',
@@ -48,9 +56,11 @@ const PACING_KEYS: readonly string[] = Object.freeze([
   'heldItems',
   'prefetch',
   'flush',
+  'ghRead',
   'pausedUntil',
   'pauseUntil',
   'ciRuns',
+  'ciTexts',
   'changes',
 ]);
 

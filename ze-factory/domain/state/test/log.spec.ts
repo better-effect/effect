@@ -138,7 +138,11 @@ describe('log: unit tests generated from this BDD description: Given a log on a 
     log.event({
       event: 'env',
       detail: {
-        call: { env: { GH_TOKEN: 'deep-one', HOME: '/home/x' }, attempt: 2 },
+        call: {
+          env: { GH_TOKEN: 'deep-one', HOME: '/home/x' },
+          attempt: 2,
+          password: ['deep-four'],
+        },
         list: [{ apiKey: 'deep-two' }, 'plain', null, true],
         token: 'deep-three',
       },
@@ -146,9 +150,10 @@ describe('log: unit tests generated from this BDD description: Given a log on a 
     expect((await log.flush()({})).kind).toBe('ok');
     expect(JSON.parse(appended[0] ?? '')).toStrictEqual({
       at: '2026-12-18T10:00:00.000Z',
+      v: 2,
       event: 'env',
       detail: {
-        call: { env: { GH_TOKEN: '***', HOME: '/home/x' }, attempt: 2 },
+        call: { env: { GH_TOKEN: '***', HOME: '/home/x' }, attempt: 2, password: '***' },
         list: [{ apiKey: '***' }, 'plain', null, true],
         token: '***',
       },
@@ -174,6 +179,7 @@ describe('log: unit tests generated from this BDD description: Given a log on a 
       JSON.stringify(JSON.stringify({ password: 'n'.repeat(12) })),
       `x-api-key: ${'o'.repeat(12)}`,
       `run with DB_PASSWORD=ab@${'p'.repeat(12)} set`,
+      String.raw`{"GH_TOKEN":"before\"after","issue":7}`,
     ];
     log.event({ event: 'failed', detail: { why: secrets } });
     log.say(`pushed with ${github}`);
@@ -193,6 +199,7 @@ describe('log: unit tests generated from this BDD description: Given a log on a 
           String.raw`"{\"password\":\"***\"}"`,
           'x-api-key: ***',
           'run with DB_PASSWORD=*** set',
+          '{"GH_TOKEN":"***","issue":7}',
         ],
       },
     });

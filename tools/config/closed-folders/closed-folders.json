@@ -1,0 +1,8 @@
+{
+  "folders": [
+    {
+      "folder": "tools/scripts/",
+      "instead": "Put a new script or its test in the package of its tool, packages/tools/<tool>. Put a check of the repository in packages/tools/repo-checks/test."
+    }
+  ]
+}
