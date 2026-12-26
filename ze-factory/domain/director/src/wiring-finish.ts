@@ -201,6 +201,7 @@ export function finishDepsOf(
     releaseBy: c.memory.releaseBy,
     ...(c.plan.config.localGates === undefined ? {} : { localGates: c.plan.config.localGates }),
     ...(c.plan.config.generators === undefined ? {} : { generators: c.plan.config.generators }),
+    ...(c.plan.config.commitAllow === undefined ? {} : { commitAllow: c.plan.config.commitAllow }),
     mainClone: c.plan.mainClone,
     questionsToQuorum: c.plan.config.decide.questionsToQuorum,
     checkAsker: c.plan.config.decide.checkAsker === true,

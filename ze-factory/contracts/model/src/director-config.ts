@@ -13,6 +13,7 @@ import type { GithubConfig } from './github-config.ts';
 import { TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
 import type { GateReuseConfig } from './gate-reuse-config.ts';
+import type { CommitAllowEntry } from './commit-allow-config.ts';
 import type { GeneratorConfig } from './generators.ts';
 import type { LocalGatesConfig } from './local-gates.ts';
 import type { Command, HarnessID, JobName, WorkState } from './model.ts';
@@ -352,6 +353,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly gateLanes?: GateLanesConfig;
   readonly earlyGates?: EarlyGatesConfig;
   readonly lintParts?: LintPartsConfig;
+  readonly commitAllow?: readonly CommitAllowEntry[];
 }
 
 export function gitExtrasOf(

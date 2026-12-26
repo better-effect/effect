@@ -242,6 +242,16 @@
       ]
     }
   ],
+  "commitAllow": [
+    {
+      "issue": 384,
+      "path": ".github/workflows/ci.yml",
+      "addsOnly": [
+        "      - name: DocsCI (pnpm nx run-many -t docs-ci -p tools)",
+        "        run: pnpm nx run-many -t docs-ci -p tools --output-style=static"
+      ]
+    }
+  ],
   "gateReuse": {
     "key": "inputs",
     "ignores": {
