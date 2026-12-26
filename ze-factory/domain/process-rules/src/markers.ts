@@ -1,3 +1,4 @@
+import { leaseEndOf } from '@better-effect/tools-pick/lease';
 import { fieldsOf, firstLineOf, wordsOf } from '@better-effect/zf-model';
 import type { MarkerReleaseReason } from '@better-effect/zf-model';
 import { traceOf } from './trace-marker.ts';
@@ -75,8 +76,6 @@ export interface MarkerComment {
   readonly body: string;
   readonly trusted: boolean;
 }
-
-export const LEASE_CAP_FACTOR = 2;
 
 interface Chain {
   readonly claim: ClaimMarker | undefined;
@@ -208,10 +207,7 @@ function chainOf(markers: readonly ParsedMarker[]): Chain {
 }
 
 export function liveUntilOf(claim: ClaimMarker, leaseMs: number): number {
-  return Math.min(
-    Date.parse(claim.leaseUntil),
-    Date.parse(claim.editedAt) + LEASE_CAP_FACTOR * leaseMs,
-  );
+  return leaseEndOf({ leaseUntil: claim.leaseUntil, editedAt: claim.editedAt, leaseMs });
 }
 
 function isLive(claim: ClaimMarker, now: number, leaseMs: number): boolean {

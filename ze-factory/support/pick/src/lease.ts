@@ -1,7 +1,12 @@
-import { notImplemented } from '@better-effect/kernel';
+export const LEASE_CAP_FACTOR = 2;
 
-export const leaseEndOf: (claim: {
+export function leaseEndOf(claim: {
   readonly leaseUntil: string;
   readonly editedAt: string;
   readonly leaseMs: number;
-}) => number = notImplemented;
+}): number {
+  return Math.min(
+    Date.parse(claim.leaseUntil),
+    Date.parse(claim.editedAt) + LEASE_CAP_FACTOR * claim.leaseMs,
+  );
+}
