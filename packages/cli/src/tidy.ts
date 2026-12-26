@@ -190,12 +190,12 @@ export const formatFiles = (
   files: readonly string[],
   ports: Ports,
 ): Op<FormatOutcome> =>
-  op('formatFiles')(async (): Promise<FormatOutcome> => {
+  op('formatFiles')(async (ctx): Promise<FormatOutcome> => {
     const plan = await detectFormatter(cwd, ports);
     if (plan.name === 'none' || files.length === 0) return { formatter: plan.name };
     const ran = await attempt(async () => {
       const paths = files.map((file) => resolve(cwd, file));
-      return ports.exec.run(plan.bin, [...plan.args, ...paths], cwd);
+      return ports.exec.run(plan.bin, [...plan.args, ...paths], cwd, { signal: ctx.signal });
     });
     if (ran.kind !== 'ok') return { formatter: plan.name, formatError: errorMessage(causeOf(ran)) };
     if (ran.value.code === 0) return { formatter: plan.name };
