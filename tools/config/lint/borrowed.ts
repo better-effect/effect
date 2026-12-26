@@ -261,7 +261,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       internal: [on(DEPENDENCY_SCOPE)],
     },
     { id: 'no-console', host: ESLINT, internal: [on(CONSOLE_SCOPE)] },
-    specRule('jest/expect-expect', [{ assertFunctionNames: ['expect', 'expect*'] }]),
+    specRule('jest/expect-expect', [{ assertFunctionNames: ['expect', 'expect*', 'typeOnly'] }]),
     specRule('jest/valid-expect', [{ maxArgs: 2 }]),
     specRule('jest/no-commented-out-tests'),
     specRule('jest/no-disabled-tests'),
