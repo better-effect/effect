@@ -1,8 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { argv } from 'node:process';
 import { ENV_BASE, QUEUE_REMOTE, prIdentity } from '@better-effect/tools-changed-files/pr-identity';
 import type { PrIdentity } from '@better-effect/tools-changed-files/pr-identity';
 import {
@@ -47,6 +45,8 @@ const WARNING_MARK = 'is above 1000;';
 const FAILURE_MARK = 'is above the limit of';
 const REFUSAL_MARK = 'Formatter-only claim does not hold';
 const EXEMPT_MARK = 'lifts the limit of';
+const GUIDE_FLAG = '--guide';
+const USAGE = 'usage: pr-size --guide <path>';
 
 export interface Reconciliation {
   readonly total: number;
@@ -55,6 +55,7 @@ export interface Reconciliation {
 
 export interface VerdictInput {
   readonly added: number;
+  readonly guide: string;
 }
 
 export interface Verdict {
@@ -74,13 +75,13 @@ export const reconcile = (
   return { total: sum(raw) - credited, applied: credited };
 };
 
-export const evaluate = ({ added }: VerdictInput): Verdict => {
+export const evaluate = ({ added, guide }: VerdictInput): Verdict => {
   const limit = PR_SIZE_MAX_LINES;
   if (added > limit) {
     return {
       code: EXIT_VIOLATION,
       lines: [
-        `pr-size: ${String(added)} added lines ${FAILURE_MARK} ${String(limit)}; split the PR (ai-sdlc/responsibilities/plan/split-a-large-issue.md)`,
+        `pr-size: ${String(added)} added lines ${FAILURE_MARK} ${String(limit)}; split the PR (${guide})`,
       ],
     };
   }
@@ -240,7 +241,7 @@ function measure(context: Context, formatter: string): Result<Measurement> {
 }
 
 const LABEL_READ_MS = 30_000;
-const REPOSITORY_NAME = /^[\w.-]+\/[\w.-]+$/u;
+const REPOSITORY_NAME = Object.freeze(/^[\w.-]+\/[\w.-]+$/u);
 
 export type LabelReader = (repository: string, pr: number, env: PrSizeEnvironment) => string;
 
@@ -271,13 +272,13 @@ export const isExempt = (labels: string): boolean =>
     .map((name) => name.trim())
     .includes(EXEMPT_LABEL);
 
-function verdictOf(env: PrSizeEnvironment, identity: PrIdentity, added: number): Verdict {
-  const verdict = evaluate({ added });
+function verdictOf(env: PrSizeEnvironment, identity: PrIdentity, input: VerdictInput): Verdict {
+  const verdict = evaluate(input);
   if (verdict.code === EXIT_PASS || !isExempt(labelsOf(env, identity))) return verdict;
   return {
     code: EXIT_PASS,
     lines: [
-      `pr-size: ${String(added)} added lines; the label ${EXEMPT_LABEL} ${EXEMPT_MARK} ${String(PR_SIZE_MAX_LINES)} for this pull request`,
+      `pr-size: ${String(input.added)} added lines; the label ${EXEMPT_LABEL} ${EXEMPT_MARK} ${String(PR_SIZE_MAX_LINES)} for this pull request`,
     ],
   };
 }
@@ -285,8 +286,9 @@ function verdictOf(env: PrSizeEnvironment, identity: PrIdentity, added: number):
 function report(
   context: Context,
   { identity, claims, renames, counted, renamed, specLines }: Measurement,
+  guide: string,
 ): number {
-  const verdict = verdictOf(context.env, identity, counted.total);
+  const verdict = verdictOf(context.env, identity, { added: counted.total, guide });
   const note =
     identity.note === undefined
       ? []
@@ -308,15 +310,24 @@ function report(
   return refused ? EXIT_VIOLATION : verdict.code;
 }
 
-function gate(context: Context, formatter: string): number {
+function gate(context: Context, formatter: string, guide: string): number {
   const measured = measure(context, formatter);
-  return measured.ok ? report(context, measured.value) : stop(measured.message);
+  return measured.ok ? report(context, measured.value, guide) : stop(measured.message);
 }
 
-export function main(env: PrSizeEnvironment, cwd: string, formatter: string = oxfmtBin()): number {
-  return gate({ env, cwd }, formatter);
+export interface PrSizeOptions {
+  readonly env: PrSizeEnvironment;
+  readonly cwd: string;
+  readonly guide: string;
+  readonly formatter?: string;
 }
 
-if (argv[1] !== undefined && realpathSync(argv[1]) === import.meta.filename) {
-  process.exitCode = main(process.env, process.cwd());
+export function main({ env, cwd, guide, formatter = oxfmtBin() }: PrSizeOptions): number {
+  return gate({ env, cwd }, formatter, guide);
+}
+
+export function runPrSize(args: readonly string[], env: PrSizeEnvironment, cwd: string): number {
+  const [flag, guide = '', ...rest] = args;
+  const valid = flag === GUIDE_FLAG && guide !== '' && rest.length === 0;
+  return valid ? main({ env, cwd, guide }) : stop(USAGE);
 }
