@@ -5,9 +5,12 @@ import { testFunctionOf } from './test-callee.ts';
 export const DEFAULT_MAX_TITLE = 120;
 
 export const PASTED_PHRASE: Readonly<RegExp> = Object.freeze(
-  /(?:these )?(?:unit )?tests (?:are )?generated from this BDD description/iu,
+  /(?<![\w\uE000])(?:these )?(?:unit )?tests (?:are )?generated from this BDD description(?![\w\uE000])/iu,
 );
 
+const UNKNOWN_PART = '\uE000';
+const ID_HEAD: Readonly<RegExp> = Object.freeze(/^[\w-]+/u);
+const ID_TAIL: Readonly<RegExp> = Object.freeze(/[\w-]+$/u);
 const TRAILING_MARKS: Readonly<RegExp> = Object.freeze(/[\s:.,;-]+$/u);
 const TEST_CALLEES: readonly string[] = Object.freeze(['it', 'test']);
 const GUIDE = 'Guide: ai-sdlc/repository/knowledge/code.md';
@@ -15,32 +18,53 @@ const GUIDE = 'Guide: ai-sdlc/repository/knowledge/code.md';
 interface Title {
   readonly node: ESTree.Node;
   readonly text: string;
+  readonly known: string;
   readonly fixed: boolean;
 }
 
-function idsIn(text: string): readonly string[] {
-  return [...new Set(text.match(/\b[A-Z][A-Z0-9]*(?:-[A-Za-z0-9]+)*-\d+[A-Za-z]?\b/gu) ?? [])];
+function wholeIdsIn(known: string): readonly string[] {
+  const parts = known.split(UNKNOWN_PART);
+  const ids = parts.flatMap((part, index) => {
+    const headless = index === 0 ? part : part.replace(ID_HEAD, '');
+    const whole = index === parts.length - 1 ? headless : headless.replace(ID_TAIL, '');
+    return whole.match(/\b[A-Z][A-Z0-9]*(?:-[A-Za-z0-9]+)*-\d+[A-Za-z]?\b/gu) ?? [];
+  });
+  return [...new Set(ids)];
 }
 
 function templateTitle(node: ESTree.TemplateLiteral, context: Context): Title {
   const [only, ...rest] = node.quasis;
   const cooked = rest.length === 0 ? only?.value.cooked : undefined;
   const text = cooked ?? context.sourceCode.getText(node).slice(1, -1);
-  return { node, text, fixed: rest.length === 0 };
+  const known = node.quasis
+    .map((quasi, index) => {
+      const value = node.expressions[index];
+      const after = value === undefined ? '' : (titleOf(value, context)?.known ?? UNKNOWN_PART);
+      return `${quasi.value.cooked ?? UNKNOWN_PART}${after}`;
+    })
+    .join('');
+  return { node, text, known, fixed: rest.length === 0 };
 }
 
 function titleOf(wrapped: ESTree.Node, context: Context): Title | undefined {
   const node = unwrap(wrapped);
   if (node.type === 'TemplateLiteral') return templateTitle(node, context);
   if (node.type === 'Literal') {
-    return typeof node.value === 'string' ? { node, text: node.value, fixed: true } : undefined;
+    const { value } = node;
+    return typeof value === 'string' ? { node, text: value, known: value, fixed: true } : undefined;
   }
   if (node.type !== 'BinaryExpression' || node.operator !== '+') return undefined;
   const sides = [node.left, node.right].map(
-    (side) => titleOf(side, context) ?? { text: context.sourceCode.getText(side), fixed: false },
+    (side) =>
+      titleOf(side, context) ?? {
+        text: context.sourceCode.getText(side),
+        known: UNKNOWN_PART,
+        fixed: false,
+      },
   );
   const text = sides.map((side) => side.text).join('');
-  return { node, text, fixed: sides.every((side) => side.fixed) };
+  const known = sides.map((side) => side.known).join('');
+  return { node, text, known, fixed: sides.every((side) => side.fixed) };
 }
 
 function maxOf(options: readonly unknown[]): number {
@@ -74,8 +98,8 @@ export const shortSuiteTitle: CreateOnceRule = {
   createOnce(context) {
     const suites: Title[] = [];
     const held = new Set<string>();
-    function judge({ node, text, fixed }: Title, max: number): void {
-      const phrase = PASTED_PHRASE.exec(text);
+    function judge({ node, text, known, fixed }: Title, max: number): void {
+      const phrase = PASTED_PHRASE.exec(known);
       const limit = String(max);
       if (phrase === null) {
         const length = String(text.length);
@@ -84,8 +108,8 @@ export const shortSuiteTitle: CreateOnceRule = {
         }
         return;
       }
-      const name = text.slice(0, phrase.index).replace(TRAILING_MARKS, '');
-      const lost = idsIn(text.slice(phrase.index)).filter((id) => !held.has(id));
+      const name = known.slice(0, phrase.index).replace(TRAILING_MARKS, '');
+      const lost = wholeIdsIn(known.slice(phrase.index)).filter((id) => !held.has(id));
       const bare = context.sourceCode.getCommentsInside(node).length === 0;
       if (lost.length > 0) {
         context.report({ node, messageId: 'lostIds', data: { ids: lost.join(', ') } });
@@ -112,7 +136,8 @@ export const shortSuiteTitle: CreateOnceRule = {
         if (title === undefined) return;
         const name = testFunctionOf(node.callee, context) ?? '';
         if (name === 'describe') suites.push(title);
-        else if (TEST_CALLEES.includes(name)) for (const id of idsIn(title.text)) held.add(id);
+        else if (TEST_CALLEES.includes(name))
+          for (const id of wholeIdsIn(title.known)) held.add(id);
       },
       'Program:exit'(): void {
         for (const suite of suites) judge(suite, maxOf(context.options));
