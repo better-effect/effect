@@ -38,7 +38,10 @@ const OP_IMPORT = "import { op } from '@better-effect/core';";
 const NE01_CLASS = "class NotFound extends NamedError('NotFound')<{ id: string }> {}";
 const NE01_TEXT = FIND_SOURCE.replace(OP_IMPORT, `${NAMED_ERROR_IMPORT}\n${NE01_CLASS}\n`);
 
-const OUTSIDE_CONFIG = FIXTURE_TSCONFIG.replace('"include":["src"', '"include":["lib"]');
+const OUTSIDE_CONFIG = FIXTURE_TSCONFIG.replace(
+  '"include":["src","airlocks","*.ts"]',
+  '"include":["lib"]',
+);
 
 const NE10_HEAD = [
   OP_IMPORT,
@@ -184,7 +187,8 @@ describe(
       await expectCompiledEdit(dir, 'src/find.ts', NE11_TEXT);
     });
 
-    it('[NE-12] a tsx file, crlf line ends and a file outside include get the class', async () => {
+    it('[NE-12] [regression] a tsx file, crlf line ends and a file outside include get the class', async () => {
+      expect(JSON.parse(OUTSIDE_CONFIG)).toMatchObject({ include: ['lib'] });
       const tsx = await coreProject({ 'src/view.tsx': TSX_SOURCE });
       await expectCompiledEdit(tsx, 'src/view.tsx', TSX_TEXT);
       const crlf = await coreProject({ 'src/find.ts': CRLF_SOURCE });

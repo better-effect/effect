@@ -62,7 +62,7 @@ const NODE_MODULES = 'node_modules';
 
 const EDITABLE_FILE = Object.freeze(/\.(?:ts|tsx|mts)$/);
 
-const DECLARATION_FILE = Object.freeze(/\.d\.(?:ts|mts)$/);
+const DECLARATION_FILE = Object.freeze(/\.d\.(?:ts|mts|cts)$/);
 
 const ANY_MEANING: SymbolFlags =
   SymbolFlags.Value | SymbolFlags.Type | SymbolFlags.Namespace | SymbolFlags.Alias;
@@ -133,23 +133,33 @@ async function readAll(
   }
 }
 
+function rootNamesOf(context: FixContext, parsed: ParsedCommandLine): readonly string[] {
+  if (context.scope.length === 0) return parsed.fileNames;
+  const configured = parsed.fileNames.filter(
+    (file) => DECLARATION_FILE.test(file) || isInScope(keyOf(context.cwd, file), context.scope),
+  );
+  const named = context.scope
+    .filter((entry) => EDITABLE_FILE.test(entry))
+    .map((entry) => join(context.cwd, entry).split(sep).join('/'))
+    .filter((file) => sys.fileExists(file));
+  return [...new Set([...configured, ...named])];
+}
+
 async function loadProject(context: FixContext, parsed: ParsedCommandLine): Promise<Loaded> {
+  const rootNames = rootNamesOf(context, parsed);
   const texts = new Map<string, string>();
   const asked = new Set<string>();
-  let files = parsed.fileNames.filter((file) => isProjectFile(context.cwd, file));
+  let files = rootNames.filter((file) => isProjectFile(context.cwd, file));
+  await readAll(context, files, texts, asked);
   for (;;) {
-    await readAll(context, files, texts, asked);
     const host = stagedHost(parsed.options, texts);
-    const program = createProgram({
-      rootNames: parsed.fileNames,
-      options: parsed.options,
-      host,
-    });
+    const program = createProgram({ rootNames, options: parsed.options, host });
     files = program
       .getSourceFiles()
       .map((file) => file.fileName)
       .filter((file) => isProjectFile(context.cwd, file) && !asked.has(file));
-    if (files.length === 0) {
+    await readAll(context, files, texts, asked);
+    if (files.every((file) => program.getSourceFile(file)?.text === texts.get(file))) {
       return { program, checker: program.getTypeChecker(), host, options: parsed.options };
     }
   }
