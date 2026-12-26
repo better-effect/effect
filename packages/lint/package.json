@@ -5,6 +5,7 @@
   "license": "MIT",
   "files": [
     "dist",
+    "docs",
     "presets",
     "README.md"
   ],

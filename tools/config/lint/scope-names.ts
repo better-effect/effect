@@ -18,6 +18,7 @@ export const SCOPE_NAMES = Object.freeze([
   'strict-equal-specs',
   'config-files',
   'tool-scripts',
+  'lint-rule-sources',
   'strict-boolean-scope',
   'package-src',
   'kernel-folder',
@@ -53,6 +54,7 @@ export const SPEC_FILES: Scope = Object.freeze(['spec-files'] as const);
 export const STRICT_EQUAL_SPECS: Scope = Object.freeze(['strict-equal-specs'] as const);
 export const CONFIG_FILES: Scope = Object.freeze(['config-files'] as const);
 export const TOOL_SCRIPTS: Scope = Object.freeze(['tool-scripts'] as const);
+export const LINT_RULE_SOURCES: Scope = Object.freeze(['lint-rule-sources'] as const);
 export const STRICT_BOOLEAN_SCOPE: Scope = Object.freeze(['strict-boolean-scope'] as const);
 export const PACKAGE_SRC: Scope = Object.freeze(['package-src'] as const);
 

@@ -33,6 +33,10 @@ function newestOf(row: RowRule): EvidenceFacts['newest'] {
     const stage = row.key === 'approval-swap-repair' ? 'code-review' : 'plan-review';
     return { key: 'verdict-approved', stage, sha: HEAD, reviewer: 'other' };
   }
+  if (row.evidence?.includes('verdict-changes-requested') === true) {
+    const key = 'verdict-changes-requested';
+    return { key, stage: 'code-review', sha: HEAD, reviewer: 'other' };
+  }
   return row.evidence?.includes('implementation-ready') === true
     ? { key: 'implementation-ready', stage: undefined, sha: HEAD, reviewer: undefined }
     : undefined;

@@ -8,7 +8,7 @@
 
 <do>
 
-- Send `change` with `base` and a `message` in the message form for an implementation. The director commits every changed file of the worktree. The PR size gate reads only commits, so send all the work in `change` before the push.
+- Send `change` with `base` and a `message` in the message form for an implementation. Send all the work before the push.
 - When the commit hook refuses the change, the follow-up names each finding. Edit the files that your scope allows, and send `change` again with the new head as `base`. When the fix needs a file that the plan does not list, or the plan asks for what the hook refuses, report a plan gap with the output of the hook.
 - Add the effect `push` to the result, also when this run sent no new change. When the change ends your work, the `change`, the `push` and the hand-off go in one result. The runner runs the gates on the head, then pushes (`ai-sdlc/common-knowledge/team-tools/work-order.md`).
 - When a gate fails, the runner sends a follow-up. It names the gate, and an input file holds the log. Fix the cause in the files, send `change` again with the new head as `base`, and write the result file again with the same effects. When the gate is the PR size gate, the plan must split the work: report a plan gap.

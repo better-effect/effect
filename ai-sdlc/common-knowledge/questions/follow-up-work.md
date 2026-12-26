@@ -7,7 +7,7 @@ Every deferred, follow-up or tech-debt piece of work is filed as its own issue. 
 - Make the new issue a sub-issue of its source issue: the `parent` of a `file-issue` effect is the issue of the run, and the result accepts no other parent. When the source issue has an epic, name the epic in the body, so the sweep can move the new issue under it.
 - Give it the <fact>tracker.labels:priority-p2</fact> label and no stage label (<fact>tracker.labels:backlog</fact>). The sweep takes it in.
 - When the new issue cannot start before another open issue closes: write the line `Depends on #<n>` in its body file. The runner reads that line before it claims the issue. The effect `add-dependency` adds a blocker to the issue of the run only: use it when the issue of the run waits for the new one. Add no dependency on a closed issue.
-- Add the effect `comment` on the source issue after the effect `file-issue`. Its body file holds `Follow-up filed: {{issue:<id>}}`, with the `id` of that effect: the runner writes the number. To link a comment of the same result, write `{{url:<place>}}`: the place of its `comment` effect in the list, where the first effect has the place 0.
+- Add the effect `comment` on the source issue after the effect `file-issue`. Its body file holds `Follow-up filed: {{issue:<id>}}`, with the `id` of that effect: the runner writes the number. To link a comment of the same result, write `{{url:<place>}}`: the place of its `comment` effect in the list, where the first effect has the place 0. A review adds no such comment: the `[follow-up #<n>]` mark of its verdict takes its place.
 - Moving work into such an issue is never a decision of a person.
 
 <setup>

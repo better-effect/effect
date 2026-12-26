@@ -1,7 +1,13 @@
 import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { fakeGit } from '@better-effect/zf-testkit';
-import { closedFoldersIn, closedFoldersInPlan, plannedIn } from '../src/gate-closed-folders.ts';
+import {
+  closedFoldersIn,
+  closedFoldersInPlan,
+  plannedIn,
+  processPathListIn,
+  processPathsIn,
+} from '../src/gate-closed-folders.ts';
 import type { GateStep } from '../src/index.ts';
 import { gate, setup, whyOf, WORKTREE } from './support/gate-bench.ts';
 import type { Setup } from './support/gate-bench.ts';
@@ -41,7 +47,9 @@ function branch(state: 'red' | 'green', patch: Setup = {}): Setup {
   };
 }
 
-describe('the closed-folders gate: unit tests generated from this BDD description: Given a list on main of the folders that take no new file, When a plan or a branch is checked before its hand-off, Then the list is read as written and a broken list is no list (CLF-01), a plan heading with a new file of such a folder is found and a file that goes, a pattern, a fence and a file of another folder are not (CLF-02, CLF-03), the finding names the file and the place to use (CLF-04), a file that main has, no list in the config and a list that cannot be read stop nothing (CLF-05, CLF-06), a branch that adds such a file is a follow-up with the exit of its stage (CLF-07), a file of the fork point and a file that the branch removed again are no finding (CLF-08), and a git error or a missing list lets the branch go with a note (CLF-09)', () => {
+const PROCESS_LIST = '{"folders":[],"processPaths":["GUIDE.md","process/"]}';
+
+describe('the closed-folders gate: unit tests generated from this BDD description: Given a list on main of the folders that take no new file, When a plan or a branch is checked before its hand-off, Then the list is read as written and a broken list is no list (CLF-01), a plan heading with a new file of such a folder is found and a file that goes, a pattern, a fence and a file of another folder are not (CLF-02, CLF-03), the finding names the file and the place to use (CLF-04), a file that main has, no list in the config and a list that cannot be read stop nothing (CLF-05, CLF-06), a branch that adds such a file is a follow-up with the exit of its stage (CLF-07), a file of the fork point and a file that the branch removed again are no finding (CLF-08), and a git error or a missing list lets the branch go with a note (CLF-09), and a product plan that lists a process path of the same list is a follow-up (CLF-10, CLF-11)', () => {
   it('[CLF-01] a list is read as written, and a text that is no list of folders gives none (valid, invalid)', () => {
     expect(closedFoldersIn(LIST)).toStrictEqual(FOLDERS);
     expect(closedFoldersIn('{"folders":[]}')).toStrictEqual([]);
@@ -149,5 +157,36 @@ describe('the closed-folders gate: unit tests generated from this BDD descriptio
     );
     expect(failed.result.kind).toBe('pass');
     expect(JSON.stringify(failed.result)).toContain('cannot be read');
+  });
+
+  it('[CLF-10] a product plan that lists a process path of the list on main is a follow-up that names each path (invalid)', async () => {
+    const plan = [
+      '## How',
+      '### GUIDE.md',
+      '### src/a.ts',
+      '<!-- red-files',
+      'process/tasks/x.md',
+      '-->',
+    ].join('\n');
+    const git = fakeGit({ files: { [`origin/main:${FILE}`]: PROCESS_LIST } });
+    const made = await run(closedFoldersInPlan({ git, file: FILE, text: plan, labels: [] }));
+    expect(made).toMatchObject({ value: { kind: 'follow-up', gate: 'closed-folders' } });
+    const text = JSON.stringify(made);
+    expect(text).toContain('lists a process path: GUIDE.md, process/tasks/x.md.');
+    expect(text).toContain('Move it to its own process change');
+  });
+
+  it('[CLF-11] a system change, a block with the link of a comment, a plan with no such path and a list with no such key pass (valid, exceptional)', () => {
+    const plan = '## How\n### process/tasks/x.md\n';
+    const linked = `${plan}Allowed: https://example.com/o/r/issues/1#issuecomment-22\n`;
+    const paths = processPathListIn(PROCESS_LIST);
+    expect(paths).toStrictEqual(['GUIDE.md', 'process/']);
+    expect(processPathsIn(plan, [], paths)).toStrictEqual(['process/tasks/x.md']);
+    expect(processPathsIn(plan, ['system-change'], paths)).toStrictEqual([]);
+    expect(processPathsIn(linked, [], paths)).toStrictEqual([]);
+    expect(processPathsIn('## How\n### docs/process/x.md\n', [], paths)).toStrictEqual([]);
+    for (const text of ['{"folders":[]}', '{', '{"processPaths":"process/"}']) {
+      expect(processPathListIn(text)).toStrictEqual([]);
+    }
   });
 });

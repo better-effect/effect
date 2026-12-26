@@ -9,6 +9,16 @@ const lines = (...rows: string[]): string => rows.join('\n');
 
 const valid: ValidCase[] = [
   {
+    name: '[no-instanceof-failure] [regression] valid, a class built by a parameter that is named `NamedError` is not a failure of core',
+    code: lines(
+      "import { NamedError } from '@better-effect/core';",
+      'export function build(NamedError: (tag: string) => () => new () => object, e: unknown): boolean {',
+      "  class NotFound extends NamedError('NotFound')() {}",
+      '  return e instanceof NotFound;',
+      '}',
+    ),
+  },
+  {
     name: '[no-instanceof-failure] valid, `Error`, a class of another module, a class that only extends `Error` and a member operand are not judged',
     code: lines(
       "import { Remote } from 'remote-library';",

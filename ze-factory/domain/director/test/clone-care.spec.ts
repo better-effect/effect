@@ -30,7 +30,11 @@ function tipOf(branch: string) {
   return { branch, sha: SAMPLE_SHA };
 }
 
-function rigOf(config: Partial<CloneCareConfig> = {}, names: readonly string[] = ['issue-1']) {
+function rigOf(
+  config: Partial<CloneCareConfig> = {},
+  names: readonly string[] = ['issue-1'],
+  proofs?: readonly string[],
+) {
   const git = fakeGit({ mergedBranches: names.map(tipOf) });
   const log = fakeLog();
   const clock = { at: START };
@@ -51,6 +55,7 @@ function rigOf(config: Partial<CloneCareConfig> = {}, names: readonly string[] =
       baseRef: 'origin/main',
       liveBranches: () => ['issue-9'],
       config: { ...CONFIG, ...config },
+      ...(proofs === undefined ? {} : { dropProofs: () => done(proofs) }),
     },
     { dueAt: undefined },
   );
@@ -77,7 +82,7 @@ function portsOf(over: Partial<HousekeepingPorts>): HousekeepingPorts {
   };
 }
 
-describe('clone care: unit tests generated from this BDD description: Given a runner with a clone care config, When the full housekeeping passes come, Then the first care comes an hour after the first pass and the next ones after the hours of the config, each one removes the merged branches under the lock and then packs the clone (ADCC-01), the ask holds the patterns, the base ref and the age (ADCC-02), zero hours do nothing (ADCC-03), a failed delete packs nothing and waits for the next time (ADCC-04), and a housekeeping pass runs it only when it is full and the disk is not low, with a failure logged as a failed step (ADCC-05), the log names each deleted branch with its tip, also when the packing fails (ADCC-06), and the branches of live runs are kept (ADCC-07)', () => {
+describe('clone care: unit tests generated from this BDD description: Given a runner with a clone care config, When the full housekeeping passes come, Then the first care comes an hour after the first pass and the next ones after the hours of the config, each one removes the merged branches under the lock and then packs the clone (ADCC-01), the ask holds the patterns, the base ref and the age (ADCC-02), zero hours do nothing (ADCC-03), a failed delete packs nothing and waits for the next time (ADCC-04), and a housekeeping pass runs it only when it is full and the disk is not low, with a failure logged as a failed step (ADCC-05), the log names each deleted branch with its tip, also when the packing fails (ADCC-06), the branches of live runs are kept (ADCC-07), and the removed proof branches of closed plans get one event, none when none went (ADCC-08)', () => {
   it('[ADCC-01] the care waits an hour, runs once, and runs again after six hours (valid)', async () => {
     const rig = rigOf();
     await rig.at(0);
@@ -162,6 +167,20 @@ describe('clone care: unit tests generated from this BDD description: Given a ru
     const held = sampleRun({ issue: 7, targetBranch: 'other-7', worktree });
     const slots = [sampleSlot({ run: held }), sampleSlot({ run: null })];
     expect(liveBranchesOf(sampleState({ slots }))).toStrictEqual(['issue-7', 'other-7', 'topic-7']);
+  });
+
+  it('[ADCC-08] the proof branches that went are named in one event before the packing, and none gives no event (valid, invalid)', async () => {
+    const eventsOf = async (proofs: readonly string[]) => {
+      const rig = rigOf({}, [], proofs);
+      await rig.at(0);
+      await rig.at(1);
+      return rig.log.events.map((event) => event.event);
+    };
+    expect(await eventsOf(['refs/heads/zf-plan/issue-7/r1'])).toStrictEqual([
+      'plan-proofs-removed',
+      'clone-care',
+    ]);
+    expect(await eventsOf([])).toStrictEqual(['clone-care']);
   });
 
   it('[ADCC-05] a full pass runs the care, a light pass and a pass with low disk do not, and a failure is a failed step (valid, invalid, exceptional)', async () => {

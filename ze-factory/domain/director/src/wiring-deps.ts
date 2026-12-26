@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { map } from '@better-effect/core';
+import { settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type {
   BeatPorts,
@@ -219,12 +220,17 @@ function flowPortsOf({
   stall,
   stageViews,
   prLines,
-}: DirectorConfig): Pick<CandidatePorts, 'flow' | 'stall' | 'stageViews' | 'prLines'> {
+  claimChecks,
+}: DirectorConfig): Pick<
+  CandidatePorts,
+  'flow' | 'stall' | 'stageViews' | 'prLines' | 'claimChecks'
+> {
   return {
     ...(flow === undefined ? {} : { flow }),
     ...(stall === undefined ? {} : { stall }),
     ...(stageViews === undefined ? {} : { stageViews }),
     ...(prLines === undefined ? {} : { prLines }),
+    ...(claimChecks === undefined ? {} : { claimChecks }),
   };
 }
 
@@ -355,6 +361,18 @@ function runsParallel(c: WiringContext): boolean {
   return c.plan.config.orderSpeed?.parallelRuns === true;
 }
 
+function openPlansOf(c: WiringContext): Pick<PrepareContext, 'openPlans'> {
+  const { repository, config } = c.plan;
+  if (config.samePlanFiles !== true) return {};
+  const source = c.deps.board(repository, config.trustedLogins, c.tracker);
+  return {
+    openPlans: () =>
+      map(settle(source.board(c.deps.clock.now())), (read) =>
+        read.kind === 'ok' ? read.value.board.issues : undefined,
+      ),
+  };
+}
+
 export function prepareContextOf(
   c: WiringContext,
   input: {
@@ -410,6 +428,7 @@ export function prepareContextOf(
     leaseUntil: () => recordOf(c, input.claimed.slot)?.run?.leaseUntil,
     ...graceOf(c),
     ...orderTimesOf(c),
+    ...openPlansOf(c),
     ...orderConfigOf(c),
     ...takeRoomOf(c),
     privateDir: privateDirOf(c, input.claimed.runId),

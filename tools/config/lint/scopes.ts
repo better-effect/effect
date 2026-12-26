@@ -43,6 +43,7 @@ export const STATIC_SCOPES: Readonly<
   'strict-equal-specs': ['packages/core/test/**', 'packages/lint/test/**'],
   'config-files': ['**/*.config.ts', '**/*.plugin.ts'],
   'tool-scripts': ['tools/scripts/**/*.ts'],
+  'lint-rule-sources': ['packages/lint/src/rules/**/*.ts'],
   'strict-boolean-scope': [
     'packages/**/*.ts',
     'ze-factory/**/*.ts',

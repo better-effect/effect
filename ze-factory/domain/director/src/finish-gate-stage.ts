@@ -8,7 +8,7 @@ import { endingOf, heldOf, patchRun, roundOrFail, timed } from './finish-common.
 import type { Held, Step } from './finish-common.ts';
 import { gateInputOf, gateStateOf, pullOf } from './finish-gate-input.ts';
 import { dirtyHandoff } from './finish-clean.ts';
-import { planBaseStep, planGateWanted } from './finish-gate-plan.ts';
+import { planGateWanted, planHandoffStep } from './finish-gate-plan.ts';
 import { GO } from './finish-stage.ts';
 import { gateDepsOf, newTally } from './finish-gate-deps.ts';
 import type { Tally } from './finish-gate-deps.ts';
@@ -261,7 +261,7 @@ const planGates: Stage = (a, held) =>
     if (wanted === undefined || a.r.from === 'made') return GO;
     const runner = await ctx.use(a.d.gating.runner());
     const deps = gateDepsOf(a, held, { runner, tally: newTally() });
-    const step = await ctx.use(planBaseStep(a, held, deps, wanted));
+    const step = await ctx.use(planHandoffStep(a, held, deps, wanted));
     if (step.kind === 'follow-up') return ctx.use(gateFollow(a, held, step));
     if (step.kind === 'failed') return failedEnding(step.cause);
     return step.kind === 'ok' && step.notes !== undefined ? { ...GO, extra: step.notes } : GO;

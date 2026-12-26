@@ -38,6 +38,7 @@ export const START_KEYS: readonly (keyof DirectorConfig)[] = Object.freeze([
 export const IN_PLACE_KEYS: readonly (keyof DirectorConfig)[] = Object.freeze([
   'base',
   'breakers',
+  'claimChecks',
   'claimWalk',
   'cleanup',
   'cloneCare',
@@ -50,12 +51,19 @@ export const IN_PLACE_KEYS: readonly (keyof DirectorConfig)[] = Object.freeze([
   'measureMinutes',
   'orderSpeed',
   'permissionPrompts',
+  'planRunOnRecord',
+  'planVocabulary',
   'prepareAhead',
   'publicEntries',
+  'publishPlanProof',
   'questionQueue',
+  'redGreenTrial',
   'roomPool',
+  'runTargets',
+  'samePlanFiles',
   'start',
   'startChecks',
+  'verdictForm',
   'warmStart',
 ]);
 

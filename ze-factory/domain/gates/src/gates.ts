@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
-import type { Environment, StateError } from '@better-effect/zf-model';
+import type { StateError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { cachedStep } from './gate-cache.ts';
 import type { Cached } from './gate-cache.ts';
@@ -19,12 +19,9 @@ import type { RemoteVerdict } from './gate-executed.ts';
 import { closedFolders } from './gate-closed-folders.ts';
 import { frozenPaths } from './gate-frozen.ts';
 import { lintTypes, plain, redLintTypes } from './gate-plain.ts';
-import { branchOf, hasCommits, mainMerge, remoteMoved } from './gate-remote.ts';
-import { transientText, unreachable, waitsOf } from './gate-remote-retry.ts';
+import { hasCommits, mainMerge, remoteMoved } from './gate-remote.ts';
 import { mainCloneCommandOf } from './main-clone-command.ts';
 import {
-  RED_SCOPE_UNREAD,
-  RED_SCOPE_VERDICT,
   SKIPPED_CLEAN_ROOM,
   VOCABULARY_COMMAND,
   cleanRoomCount,
@@ -40,11 +37,16 @@ import { firstFound, lanePlanOf } from './gate-lanes.ts';
 import { redOnly } from './gate-red-only.ts';
 import { testIds } from './gate-test-ids.ts';
 import { treeLock } from './gate-tree-lock.ts';
-import { RED_SCOPE_UNREAD_EXIT, findingOf } from './gate-findings.ts';
-import { failed, followUp, runOf } from './gate-run.ts';
-import type { Gate, Ran } from './gate-run.ts';
+import { redScope } from './gate-red-scope.ts';
+import { askedOnce } from './gate-ask-once.ts';
+import { planFiles } from './gate-plan-files.ts';
+import { redGreen } from './gate-red-green.ts';
+import { findingOf } from './gate-findings.ts';
+import { failed, followUp } from './gate-run.ts';
+import type { Gate } from './gate-run.ts';
 import type { GateDeps, GateInput, GateResult, Step } from './gate-types.ts';
 
+export { redScopeWhy } from './gate-red-scope.ts';
 export type { GateCommands, GateDeps, GateInput, GateResult } from './gate-types.ts';
 
 function cleanTree(g: Gate): Op<Step> {
@@ -88,87 +90,6 @@ function cleanRoom(g: Gate): Op<Step> {
     return ran.code === 0
       ? { kind: 'ok' }
       : toolFault('clean-room', `exited with ${String(ran.code)} after it printed 0 shared lines`);
-  });
-}
-
-function unreadReason(output: string): string {
-  const at = output.indexOf(`${RED_SCOPE_UNREAD}: `);
-  if (at === -1) return RED_SCOPE_UNREAD;
-  const line = output.slice(at).split(/\r?\n/u)[0] ?? RED_SCOPE_UNREAD;
-  return line.trimEnd();
-}
-
-const PLAN_FACT: Readonly<RegExp> = Object.freeze(
-  /no VERDICT: APPROVED|no PLAN READY comment|newest plan-review verdict is CHANGES_REQUESTED|was edited at .+ after the approving verdict|has no "Closes #<n>" line|closes more than one issue|does not match "Closes #|pages of comments/u,
-);
-
-function redScopeEnv(i: GateInput, branch: string, token: string): Environment {
-  return {
-    GITHUB_TOKEN: token,
-    GITHUB_REPOSITORY: i.repository,
-    GITHUB_HEAD_REF: branch,
-    PR_BODY: i.pull?.body ?? `Closes #${String(i.issue)}`,
-  };
-}
-
-const RED_SCOPE_LINE = 'red-scope: ';
-const OUTSIDE_LINE = 'files outside RED scope';
-const RED_SCOPE_SHOWN = 8;
-const RED_SCOPE_WIDTH = 200;
-
-export function redScopeWhy(stdout: string): string {
-  const all = stdout.split(/\r?\n/u).map((line) => line.trim());
-  const outside = all.findIndex((line) => line.includes(OUTSIDE_LINE));
-  const paths = outside < 0 ? [] : all.slice(outside, all.indexOf('', outside) >>> 0);
-  const lines = [...paths, ...all.filter((line) => line.startsWith(RED_SCOPE_LINE))];
-  if (lines.length === 0) return 'the red scope check failed';
-  const shown = lines.slice(0, RED_SCOPE_SHOWN).map((line) => line.slice(0, RED_SCOPE_WIDTH));
-  const more = lines.length - shown.length;
-  return `the red scope check failed: ${shown.join(' | ')}${more > 0 ? ` | and ${String(more)} more in the log` : ''}`;
-}
-
-function redScopeStep(ran: Ran): Step {
-  const output = `${ran.stdout}\n${ran.stderr}`;
-  const unread = output.includes(RED_SCOPE_UNREAD);
-  if (ran.code === 0 && !unread) return { kind: 'ok' };
-  if (!unread && !RED_SCOPE_VERDICT.test(ran.stdout)) return verdictLess('red-scope', ran);
-  const reason = unread ? unreadReason(output) : redScopeWhy(ran.stdout);
-  if (unread && !PLAN_FACT.test(reason)) return toolFault('red-scope', reason);
-  return followUp('red-scope', reason, [ran.log], unread ? RED_SCOPE_UNREAD_EXIT : undefined);
-}
-
-function redScopeRun(g: Gate, head: string): Op<Ran | Step> {
-  return op('gate-red-scope-run')(async (ctx) => {
-    const token = await ctx.use(attempt(g.i.token()));
-    if (token.kind === 'failed') return failed(`gate-token: ${token.error.message}`);
-    const extra = redScopeEnv(g.i, branchOf(g), token.value);
-    const command = [...g.i.commands.redScope, head];
-    const waits = waitsOf(g.d);
-    for (let at = 0; ; at += 1) {
-      const ran = await ctx.use(
-        runOf(g, 'red-scope', command, { heavy: false, env: extra, cwd: g.i.mainClone }),
-      );
-      const wait = waits[at];
-      const output = `${ran.stdout}\n${ran.stderr}`;
-      const transient = output.includes(RED_SCOPE_UNREAD) && transientText(unreadReason(output));
-      if (!transient || wait === undefined) return ran;
-      await ctx.sleep(wait);
-    }
-  });
-}
-
-function redScope(g: Gate, head: string): Op<Step> {
-  return op('gate-red-scope')(async (ctx) => {
-    const ran = await ctx.use(redScopeRun(g, head));
-    if ('kind' in ran) return ran;
-    const fault = faultOf('red-scope', ran);
-    if (fault !== undefined) return fault;
-    const output = `${ran.stdout}\n${ran.stderr}`;
-    const reason = unreadReason(output);
-    if (output.includes(RED_SCOPE_UNREAD) && transientText(reason)) {
-      return unreachable('red-scope', reason);
-    }
-    return redScopeStep(ran);
   });
 }
 
@@ -301,6 +222,20 @@ function besideEachOther(
   });
 }
 
+function asksAfter(g: Gate, head: string, notes: string[]): Op<GateResult | undefined, StateError> {
+  return op<{ errors: StateError }>('gate-asks-after')(async (ctx) => {
+    const { runDir } = g.i;
+    const trial = await ctx.use(redGreen(g, head));
+    const trialStep = await ctx.use(askedOnce(g.d, { runDir, name: 'red-green' }, trial));
+    if (g.i.stopped()) return { kind: 'failed', cause: 'stopped-by-a-person' };
+    const ended = settled({ step: trialStep, note: undefined }, notes);
+    if (ended !== undefined) return ended;
+    const files = await ctx.use(planFiles(g));
+    const filesStep = await ctx.use(askedOnce(g.d, { runDir, name: 'plan-files' }, files));
+    return settled({ step: filesStep, note: undefined }, notes);
+  });
+}
+
 function gateRounds(d: GateDeps, i: GateInput): Op<GateResult, StateError> {
   return op<{ errors: StateError }>('gate-rounds')(async (ctx) => {
     const { before, lanes } = lanePlanOf(gatesFor(i.state, i.localGates), d.lanes);
@@ -320,7 +255,10 @@ function gateRounds(d: GateDeps, i: GateInput): Op<GateResult, StateError> {
     if (ended !== undefined) return ended;
     const head = await ctx.use(headRead(g));
     if ('kind' in head) return head;
-    return movedAt(progress, head.sha) ?? { kind: 'pass', head: head.sha, notes: walk.notes };
+    const moved = movedAt(progress, head.sha);
+    if (moved !== undefined) return moved;
+    const asked = await ctx.use(asksAfter(g, head.sha, walk.notes));
+    return asked ?? { kind: 'pass', head: head.sha, notes: walk.notes };
   });
 }
 

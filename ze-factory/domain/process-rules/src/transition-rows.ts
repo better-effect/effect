@@ -22,6 +22,7 @@ export interface RowRule {
   readonly reason: ReleaseReason | undefined;
   readonly evidence: readonly MarkerKey[] | undefined;
   readonly labels: readonly string[];
+  readonly settledFrom?: readonly Stage[] | undefined;
 }
 export interface TransitionTable {
   readonly rules: ReadonlyMap<string, RowRule>;
@@ -51,6 +52,7 @@ interface RowOptions {
   readonly reason?: ReleaseReason;
   readonly evidence?: readonly MarkerKey[];
   readonly labels?: readonly string[];
+  readonly settledFrom?: readonly Stage[];
 }
 
 function rowOf(
@@ -69,6 +71,7 @@ function rowOf(
     reason: options.reason,
     evidence: options.evidence,
     labels: options.labels ?? [],
+    settledFrom: options.settledFrom,
   };
 }
 
@@ -100,11 +103,23 @@ export function rowRules(): readonly RowRule[] {
       evidence: ['plan-ready'],
     }),
     rowOf('lint-gap-files', ['plan'], ['red', 'green'], all('plan-files-added')),
-    rowOf('verify-confirm', ['plan-review'], ['closed-completed'], all('verdict-approved')),
+    rowOf(
+      'verify-confirm',
+      ['plan-review', 'plan'],
+      ['closed-completed'],
+      all('verdict-approved'),
+      { settledFrom: ['plan'] },
+    ),
     rowOf('plan-verdict-swap-repair', ['plan-review', 'plan'], ['green', 'red'], none, {
       evidence: ['verdict-approved'],
     }),
-    rowOf('not-needed-approve', ['plan-review'], ['closed-not-planned'], all('verdict-approved')),
+    rowOf(
+      'not-needed-approve',
+      ['plan-review', 'plan'],
+      ['closed-not-planned'],
+      all('verdict-approved'),
+      { settledFrom: ['plan'] },
+    ),
     rowOf('plan-approve-no-red', ['plan-review'], ['green'], all('verdict-approved')),
     rowOf('plan-approve', ['plan-review'], ['red'], all('verdict-approved')),
     rowOf('plan-changes', ['plan-review'], ['plan'], all('verdict-changes-requested')),
@@ -143,6 +158,10 @@ export function rowRules(): readonly RowRule[] {
     }),
     rowOf('code-open-threads', ['code-review'], ['green'], all('not-ready')),
     rowOf('code-changes', ['code-review'], ['green'], all('verdict-changes-requested')),
+    rowOf('code-changes-swap-repair', ['code-review'], ['green'], none, {
+      evidence: ['verdict-changes-requested'],
+      reason: 'handoff',
+    }),
     rowOf('merge-new-head', ['merge'], ['code-review'], all('merge-withdrawn')),
     rowOf('merge-not-ready', ['merge'], ['green'], all('merge-withdrawn')),
     rowOf('merge-retry', ['merge'], ['same'], all('queue-retry')),
@@ -207,7 +226,7 @@ export function allowedEffectsOf(state: WorkState): readonly EffectKind[] {
   ];
   switch (state) {
     case 'plan':
-      return [...base, 'swap-state-label', 'edit-issue-body'];
+      return [...base, 'swap-state-label', 'edit-issue-body', 'close-issue'];
     case 'plan-review':
       return [...base, 'swap-state-label', 'close-issue'];
     case 'red':
@@ -276,7 +295,8 @@ export function allowedEffectsOf(state: WorkState): readonly EffectKind[] {
 export function eventMarkersOf(state: WorkState, table: TransitionTable): ReadonlySet<MarkerKey> {
   const markers = new Set<MarkerKey>(ALWAYS_MARKERS);
   for (const rule of table.rules.values()) {
-    if (!rule.from.includes(state) || rule.events.kind === 'none') continue;
+    if (!rule.from.includes(state) || rule.settledFrom?.includes(state) === true) continue;
+    if (rule.events.kind === 'none') continue;
     for (const marker of rule.events.markers) markers.add(marker);
   }
   return markers;

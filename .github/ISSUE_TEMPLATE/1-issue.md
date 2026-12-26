@@ -20,6 +20,8 @@ Delete a surface section when it has no change, or merge unchanged surfaces into
 
 ## ✅ Acceptance criteria
 
+<!-- A criterion names behaviour, not a file or an export, unless the issue is about that name. -->
+
 1. **Given** …, **when** …, **then** …
 2. **Given** existing callers / unmigrated code, **when** …, **then** behaviour is unchanged (or state the breaking change and migration rule)
 3. **Given** the change is complete, **when** `pnpm check` runs, **then** every gate (`format-check`, `lint`, `typecheck`, `test`, `build`, `size`, `boundaries`, `clean-room`, `jscpd`, `behaviour-coverage`) passes

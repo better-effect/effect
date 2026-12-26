@@ -17,8 +17,6 @@ import { commentsIn } from './replacement-comments.ts';
 import type { ReadComments } from './replacement-comments.ts';
 import { separateWords } from './separate-words.ts';
 
-export const MIGRATION_RULE_PREFIX = 'migrate-';
-
 const HEADER_DIRECTIVE = Object.freeze(
   /^(?:\/\/\/?\s*@ts-(?:no)?check(?=[\s:]|$)|\/\/\/\s*<(?:reference|amd-dependency|amd-module)\s|\/\*[\s\S]*?@jsx(?:frag|importsource|runtime)?(?![\w-]))/iu,
 );

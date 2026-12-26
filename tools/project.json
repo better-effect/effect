@@ -6,8 +6,12 @@
   "tags": ["scope:tooling"],
   "namedInputs": {
     "toolsBase": [
-      "{projectRoot}/**/*",
-      "!{projectRoot}/scripts/**/*",
+      "{projectRoot}/*",
+      "{projectRoot}/config/**/*",
+      "{projectRoot}/fixtures/**/*",
+      "{projectRoot}/lint-fixtures/**/*",
+      "{projectRoot}/lint-local/**/*",
+      "{projectRoot}/rslib/**/*",
       "sharedGlobals",
       "{workspaceRoot}/pnpm-workspace.yaml",
       "{workspaceRoot}/package.json",
@@ -312,6 +316,7 @@
         "{projectRoot}/scripts/module-state-report.ts",
         "{projectRoot}/scripts/test/no-module-state*",
         "{projectRoot}/scripts/test/no-file-wide-disable*",
+        "{projectRoot}/scripts/test/no-own-scope-walk*",
         "{projectRoot}/scripts/test/exact-message-assertion*",
         "{projectRoot}/scripts/test/module-state-io*",
         "{projectRoot}/scripts/test/lint-host-run*",
@@ -325,13 +330,19 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/no-module-state scripts/test/no-file-wide-disable scripts/test/exact-message-assertion scripts/test/module-state-io scripts/test/lint-host-run scripts/test/deviations-audit scripts/test/check-lint-rule-rows scripts/test/render-rules-page",
+        "command": "rstest run scripts/test/no-module-state scripts/test/no-file-wide-disable scripts/test/no-own-scope-walk scripts/test/exact-message-assertion scripts/test/module-state-io scripts/test/lint-host-run scripts/test/deviations-audit scripts/test/check-lint-rule-rows scripts/test/render-rules-page",
         "cwd": "tools"
       }
     },
     "test-lint-fixtures": {
       "dependsOn": [{ "projects": ["core"], "target": "build" }],
-      "inputs": ["toolsBase", "toolsShared", "toolsRepo", "{projectRoot}/scripts/lint-host-run.ts"],
+      "inputs": [
+        "toolsBase",
+        "toolsShared",
+        "toolsRepo",
+        "{projectRoot}/scripts/lint-host-run.ts",
+        "{projectRoot}/scripts/test/support/local-rule-lint.ts"
+      ],
       "executor": "nx:run-commands",
       "options": {
         "command": "rstest run lint-fixtures/test/",

@@ -71,7 +71,17 @@ export const LEFT_ASSERTION_COMMENT =
 export const LEFT_ASSERTION_UNPROVEN =
   'the declared return type is `any`, or this file or a file that it imports has a type error: fix that first, then run the fix again';
 
+export const LEFT_PROMISE_HIDDEN =
+  'the file has its own `Promise` here: rename it, or change the arrow function by hand';
+
+export const LEFT_HELPER_HIDDEN =
+  '`classifyingAirlock` is another local name here: rename it, or change the call by hand';
+
 const BYTE_ORDER_MARK = '\uFEFF';
+
+const JOINING_TOKEN = Object.freeze(/^[([`]/u);
+
+const TOKEN_AFTER_ARROW = Object.freeze(/^[([`/+-]/u);
 
 const TEST_DIRECTORIES: readonly string[] = Object.freeze(['test', 'tests', '__tests__']);
 
@@ -237,15 +247,24 @@ export function siteOfRule(rule: string): SiteOfPlan {
   };
 }
 
+export async function readMarked(
+  context: FixContext,
+  file: string,
+): Promise<{ readonly mark: string; readonly text: string } | undefined> {
+  const source = await context.read(file);
+  if (source === undefined) return undefined;
+  const mark = source.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK : '';
+  return { mark, text: source.slice(mark.length) };
+}
+
 async function editFileOf<Plan>(
   context: FixContext,
   editing: SiteEditing<Plan>,
   file: string,
 ): Promise<FileEdit | undefined> {
-  const source = await context.read(file);
-  if (source === undefined) return undefined;
-  const mark = source.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK : '';
-  const text = source.slice(mark.length);
+  const read = await readMarked(context, file);
+  if (read === undefined) return undefined;
+  const { mark, text } = read;
   editing.records.length = 0;
   const messages = await lintSiteFile(editing.eslint, context.cwd, file, text);
   const edits: TextEdit[] = [];
@@ -270,6 +289,12 @@ export async function editFilesOf<Plan>(
     if (edit !== undefined) edits.push(edit);
   }
   return edits;
+}
+
+export function terminatorAt(sourceCode: SourceCode, end: number, afterArrow = false): string {
+  const next = sourceCode.ast.tokens.find((token) => token.range[0] >= end);
+  const joining = afterArrow ? TOKEN_AFTER_ARROW : JOINING_TOKEN;
+  return next !== undefined && joining.test(next.value) ? ';' : '';
 }
 
 export function hasCommentIn(sourceCode: SourceCode, start: number, end: number): boolean {

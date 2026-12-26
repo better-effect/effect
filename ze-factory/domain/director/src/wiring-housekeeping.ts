@@ -31,6 +31,7 @@ import { fingerprintOf } from './cleanup-fingerprint.ts';
 import { instanceOf, liveBranchesOf, liveWorktreePaths, startPruneOf } from './wiring-leftovers.ts';
 import { aheadPaths } from './ahead-state.ts';
 import { poolPaths } from './pool-state.ts';
+import { dropProofsOf } from './proof-upkeep.ts';
 import { tidyPass } from './worktree-tidy.ts';
 import { newCleanupMemory, worktreeCleanupOf } from './worktree-cleanup.ts';
 import type { CleanupPorts, TidyInput } from './worktree-cleanup.ts';
@@ -225,6 +226,20 @@ export function housekeepingPortsOf(c: WiringContext, files: RunFiles): Housekee
               baseRef: c.plan.flags.baseRef,
               liveBranches: () => liveBranchesOf(c.cell.get()),
               config: c.plan.config.cloneCare,
+              ...(c.plan.config.publishPlanProof === true
+                ? {
+                    dropProofs: dropProofsOf({
+                      git: c.git,
+                      source: c.deps.board(
+                        c.plan.repository,
+                        c.plan.config.trustedLogins,
+                        c.tracker,
+                      ),
+                      tracker: c.tracker,
+                      now: () => c.deps.clock.now(),
+                    }),
+                  }
+                : {}),
             },
             cloneCareMemoryFor(c.memory),
           ),

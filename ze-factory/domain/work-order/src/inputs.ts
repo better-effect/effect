@@ -125,6 +125,7 @@ export function decideCommentFiles(
     updated: c.updatedAt,
     body: c.body,
     trusted: c.trusted,
+    association: c.association,
   }));
   const trusted = markers.filter((marker) => trustedSource(snapshot, marker));
   const lines = trusted.map((m) => `${m.createdAt} ${m.key} ${m.on} ${m.url} ${m.firstLine}`);

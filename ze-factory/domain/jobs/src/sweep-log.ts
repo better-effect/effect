@@ -1,7 +1,12 @@
 import { op } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import { LEASE_MS, SWEEP_LOG_WINDOW_MS, CheckFailed, isoOf, tried } from '@better-effect/zf-model';
-import type { TrackerComment, StateError, DirectorState } from '@better-effect/zf-model';
+import type {
+  TrackerComment,
+  TrackerError,
+  StateError,
+  DirectorState,
+} from '@better-effect/zf-model';
 import { parseEndLine, parseStartLine } from '@better-effect/zf-process-rules';
 import type { StartLineFields, StartSlot } from '@better-effect/zf-process-rules';
 import type { IssueTrackerPort, Log } from '@better-effect/zf-ports';
@@ -14,6 +19,8 @@ export const SWEEP_LOG_CHECK = 'sweep-log';
 export const MACHINE_CHECK = 'machine-name';
 export const MACHINE_FIX = `${SETUP_FIX} with another machine name`;
 export const SWEEP_LOG_FIX = 'ask a person to open the sweep log (label kind:sweep-log)';
+export const SWEEP_LOG_LIMIT_FIX =
+  'wait for the reset of the GitHub budget; the runner tries the read again';
 
 export interface Taken {
   readonly slot: string;
@@ -156,6 +163,11 @@ function checkFailed(check: string, message: string, fix: string): CheckFailed {
   return new CheckFailed({ message, check, fix });
 }
 
+function unreadLog(what: string, error: TrackerError): CheckFailed {
+  const fix = error.class === 'rate-limited' ? SWEEP_LOG_LIMIT_FIX : SWEEP_LOG_FIX;
+  return checkFailed(SWEEP_LOG_CHECK, `${what}: ${error.message}`, fix);
+}
+
 function clashMessage(self: SlotOwner, twins: readonly StartLineFields[]): string {
   const starts = twins.map(
     (twin) => `${twin.startId} (${twin.slots.map((slot) => slot.slot).join(', ')})`,
@@ -178,9 +190,7 @@ export function checkSlotNames(
 ): Op<{ readonly log: number }, CheckFailed | StateError> {
   return op<{ errors: CheckFailed | StateError }>('check-slot-names')(async (ctx) => {
     const found = await ctx.use(tried(deps.tracker.sweepLog()));
-    if (!found.ok) {
-      return ctx.fail(checkFailed(SWEEP_LOG_CHECK, 'the sweep log does not load', SWEEP_LOG_FIX));
-    }
+    if (!found.ok) return ctx.fail(unreadLog('the sweep log does not load', found.error));
     if (found.value === undefined) {
       return ctx.fail(checkFailed(SWEEP_LOG_CHECK, 'no open sweep log', SWEEP_LOG_FIX));
     }
@@ -188,7 +198,8 @@ export function checkSlotNames(
     const now = deps.clock.now();
     const read = await ctx.use(tried(deps.tracker.comments(log, isoStamp(now - NAME_WINDOW_MS))));
     if (!read.ok) {
-      return ctx.fail(checkFailed(SWEEP_LOG_CHECK, 'the sweep log does not load', SWEEP_LOG_FIX));
+      const what = `the comments of the sweep log #${String(log)} do not load`;
+      return ctx.fail(unreadLog(what, read.error));
     }
     await ctx.use(
       deps.book.update((state) => ({ ...state, sweepLog: { ...state.sweepLog, issue: log } })),

@@ -1,6 +1,6 @@
 import { asResult, causeOf, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { GitError, REQUEST_BRANCH_WORDS } from '@better-effect/zf-model';
+import { GitError, PROOF_BRANCH_WORDS, REQUEST_BRANCH_WORDS } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { TIMED_OUT } from './git-call.ts';
 import type { GitOut, GitRaw } from './git-call.ts';
@@ -13,11 +13,14 @@ const TRACKING_RETRIES = 2;
 const TRACKING_RETRY_WAIT_MS = 200;
 const TIMEOUT_TEXTS: readonly string[] = Object.freeze([TIMED_OUT, 'no end after']);
 const SHA_FORM = Object.freeze(/^[0-9a-f]{40}$/u);
-const BRANCH_FORM = Object.freeze(/^[A-Za-z0-9][A-Za-z0-9._/-]*$/u);
+const BRANCH_FORM = Object.freeze(/^[A-Za-z0-9][A-Za-z0-9._/@-]*$/u);
 const PROTECTED_BRANCHES: readonly string[] = Object.freeze(['main', 'master']);
 const ISSUE_BRANCH = Object.freeze(/^issue-[0-9]+$/u);
 const GATE_BRANCH: Readonly<RegExp> = Object.freeze(
-  new RegExp(`^(?:zf-gates/(?:red|green)/issue-[0-9]+|${REQUEST_BRANCH_WORDS})$`, 'u'),
+  new RegExp(
+    `^(?:zf-gates/(?:red|green)/issue-[0-9]+|${REQUEST_BRANCH_WORDS}|${PROOF_BRANCH_WORDS})$`,
+    'u',
+  ),
 );
 const AUTH_TEXTS: readonly string[] = Object.freeze([
   'Permission denied',

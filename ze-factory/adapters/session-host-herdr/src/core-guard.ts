@@ -29,6 +29,7 @@ export interface Guard {
   ) => void;
   readonly forget: (name: string) => void;
   readonly prune: (rows: readonly HostTerminal[]) => void;
+  readonly learn: (rows: readonly HostTerminal[]) => void;
 }
 
 function notOurs(why: string): CoreError {
@@ -121,6 +122,16 @@ export function guardOf(call: CoreCall, instance: string): Guard {
         if (entry === undefined) continue;
         const same = entry.address === row.address;
         if (row.ended === undefined ? !same : same) known.delete(row.name);
+      }
+    },
+    learn: (rows) => {
+      const live = rows.filter((row) => row.ended === undefined);
+      for (const [name, same] of Map.groupBy(live, (row) => row.name)) {
+        const [row] = same;
+        const labels = row?.labels ?? {};
+        const isOwn = row?.ours === true && labels[CORE_LABELS.instance] === instance;
+        if (row === undefined || same.length > 1 || !isOwn || known.has(name)) continue;
+        known.set(name, { address: row.address, labels });
       }
     },
   };

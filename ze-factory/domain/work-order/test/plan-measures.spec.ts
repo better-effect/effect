@@ -454,4 +454,23 @@ describe('plan-measures: unit tests generated from this BDD description: Given a
     expect(report).toContain(`${runDir}/inputs/issue.md`);
     expect(report).toContain(`cwd: ${slotRoomPathOf('/main', '.worktrees', slot)}`);
   });
+
+  it('[ADPM-31] the keys planVocabulary and samePlanFiles add their files to the order and a row to the index, and no key adds none (valid, invalid)', async () => {
+    const vocabulary = 'pnpm nx run tools:vocabulary --output-style=static';
+    const found = 'warning: packages/a/src/x.ts:3: vocabulary old: use new (D-1)';
+    const b = bed({ stdout: { [vocabulary]: found } });
+    const claimed = sampleClaimed({ state: 'plan', issue: ISSUE });
+    const plan = { number: 30, title: 'other', body: '## How\n### packages/a/src/x.ts\n' };
+    const openPlans = () => op('plans')(async () => Promise.resolve([plan]));
+    const keysOn = { planVocabulary: true, samePlanFiles: true, openPlans };
+    const out = valueOf(await run(prepareOrder({ ...b.context, ...keysOn }, claimed)));
+    const names = out.kind === 'ordered' ? out.order.inputs.map((item) => item.name) : [];
+    expect(names.slice(-2)).toStrictEqual(['vocabulary.txt', 'same-files.md']);
+    expect(text(b, 'vocabulary.txt')).toContain(found);
+    expect(text(b, 'same-files.md')).toContain('- #30 other: `packages/a/src/x.ts`');
+    expect(text(b, 'measurements.md')).toContain('- `inputs/vocabulary.txt`: ran, exit code 0');
+    const plain = await prepare();
+    expect(keys(plain.b)).not.toContain(vocabulary);
+    expect(text(plain.b, 'same-files.md')).toBe('');
+  });
 });

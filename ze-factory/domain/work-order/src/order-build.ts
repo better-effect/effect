@@ -155,16 +155,17 @@ function factsOf(parts: OrderParts): OrderFacts {
   };
 }
 
-type Supplied = Pick<WorkOrder, 'originMain' | 'markerRows' | 'pack' | 'pointers'>;
+type Supplied = Pick<WorkOrder, 'originMain' | 'markerRows' | 'pack' | 'pointers' | 'runTargets'>;
 
 function suppliedOf(parts: OrderParts): Supplied {
   const { originMain, context, claimed, pack, pointers = [], codes = () => undefined } = parts;
-  const { markerRows } = context;
+  const { markerRows, runTargets } = context;
   return {
     ...(originMain === undefined ? {} : { originMain }),
     ...(markerRows === undefined ? {} : { markerRows: markerRowsOf(claimed, markerRows, codes) }),
     ...(pack === undefined ? {} : { pack: pack.sources }),
     ...(pointers.length === 0 ? {} : { pointers }),
+    ...(runTargets === undefined ? {} : { runTargets }),
   };
 }
 

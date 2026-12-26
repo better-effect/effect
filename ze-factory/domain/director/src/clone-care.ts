@@ -15,6 +15,7 @@ export interface CloneCarePorts {
   readonly baseRef: string;
   readonly liveBranches: () => readonly string[];
   readonly config: CloneCareConfig;
+  readonly dropProofs?: () => Op<readonly string[]>;
 }
 export interface CloneCareMemory {
   dueAt: number | undefined;
@@ -47,6 +48,10 @@ export function cloneCareOf(
           .slice(at, at + PER_EVENT)
           .map(({ branch, sha }) => ({ branch, sha }));
         ports.log.event({ event: 'clone-branches-removed', detail: { branches } });
+      }
+      const proofs = ports.dropProofs === undefined ? [] : await ctx.use(ports.dropProofs());
+      if (proofs.length > 0) {
+        ports.log.event({ event: 'plan-proofs-removed', detail: { refs: proofs } });
       }
       await ctx.use(git.maintain());
       ports.log.event({

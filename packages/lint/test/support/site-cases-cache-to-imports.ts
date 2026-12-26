@@ -14,7 +14,7 @@ export const CACHE_TO_IMPORTS_CASES: readonly SiteCase[] = [
   {
     rule: 'migrate-cache',
     messageId: 'autoMemoHoist',
-    code: "import { Cache, Duration, Effect, Exit } from 'effect';\nconst program = op()(async ({ use }) => {\n  const cache = await use(Cache.make({ lookup, capacity: 2 }));\n  return await use(cache('a'));\n});",
+    code: "import { Cache, Duration, Effect, Exit } from 'effect';\nconst program = op('program')(async ({ use }) => {\n  const cache = await use(Cache.make({ lookup, capacity: 2 }));\n  return await use(cache('a'));\n});",
   },
   {
     rule: 'migrate-cache',
@@ -70,7 +70,7 @@ export const CACHE_TO_IMPORTS_CASES: readonly SiteCase[] = [
   {
     rule: 'migrate-concurrency',
     messageId: 'autoScope',
-    code: "import { Duration, Effect, Fiber } from 'effect';\nconst server = op()(async ({ use }) => {\n  await use(Effect.forkChild(beat));\n  return await use(serve);\n});",
+    code: "import { Duration, Effect, Fiber } from 'effect';\nconst server = op('server')(async ({ use }) => {\n  await use(Effect.forkChild(beat));\n  return await use(serve);\n});",
   },
   {
     rule: 'migrate-concurrency',
@@ -85,7 +85,7 @@ export const CACHE_TO_IMPORTS_CASES: readonly SiteCase[] = [
   {
     rule: 'migrate-concurrency',
     messageId: 'fallbackFiber',
-    code: "import { Duration, Effect, Fiber } from 'effect';\nconst start = op()(async ({ use }) => {\n  return await use(Effect.fork(job));\n});\nconst register = op()(async ({ use }) => {\n  const f = await use(Effect.forkChild(other));\n  registry.set(id, f);\n});",
+    code: "import { Duration, Effect, Fiber } from 'effect';\nconst start = op('start')(async ({ use }) => {\n  return await use(Effect.fork(job));\n});\nconst register = op('register')(async ({ use }) => {\n  const f = await use(Effect.forkChild(other));\n  registry.set(id, f);\n});",
   },
   {
     rule: 'migrate-concurrency',
@@ -136,7 +136,7 @@ export const CACHE_TO_IMPORTS_CASES: readonly SiteCase[] = [
   {
     rule: 'migrate-error-handling',
     messageId: 'autoSettleExit',
-    code: "import { Cause, Effect, Exit } from 'effect';\nconst probe = op()(async ({ use }) => {\n  const exit = await use(Effect.exit(x));\n  if (Exit.isFailure(exit)) report(Cause.squash(exit.cause));\n});",
+    code: "import { Cause, Effect, Exit } from 'effect';\nconst probe = op('probe')(async ({ use }) => {\n  const exit = await use(Effect.exit(x));\n  if (Exit.isFailure(exit)) report(Cause.squash(exit.cause));\n});",
   },
   {
     rule: 'migrate-error-handling',

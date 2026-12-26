@@ -4,6 +4,7 @@ import { git, mapIoError } from '@better-effect/tools-io';
 
 export const MAIN_REF = 'origin/main';
 const ATTRIBUTE = 'linguist-generated';
+const PACKAGE_NAME_LINE = '^  "name": "';
 export const PULL_REQUEST_SUBJECT: Readonly<RegExp> = Object.freeze(/\(#(\d+)\)\s*$/);
 
 export class PlanBaseError extends NamedError('PlanBaseError')<{
@@ -108,6 +109,16 @@ export function filesWithIds(
 
 export function textOnMain(cwd: string, file: string): string {
   return linesOrNone(cwd, ['show', `${MAIN_REF}:${file}`]).join('\n');
+}
+
+export function packageNamesOnMain(cwd: string): ReadonlySet<string> {
+  const found = linesOrNone(cwd, ['grep', '-z', '-E', PACKAGE_NAME_LINE, MAIN_REF]);
+  return new Set(
+    found.flatMap((line) => {
+      const [file = '', text = ''] = line.split('\0');
+      return file.endsWith('package.json') ? (text.split('"')[3] ?? []) : [];
+    }),
+  );
 }
 
 export function changingPullRequest(

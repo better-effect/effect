@@ -66,6 +66,7 @@ export const WORK_ORDER_SCHEMA = Object.freeze(
           ),
         ),
         markerRows: listOf(record({ key: text(), text: text() })),
+        runTargets: listOf(text()),
         issue: record({ number: whole(), title: text(), url: text() }),
         state: choice(WORK_STATE_NAMES),
         round: orNull('integer'),
@@ -100,7 +101,7 @@ export const WORK_ORDER_SCHEMA = Object.freeze(
         rules: listOf(text()),
         workflow: record({ name: text(), expedited: flag() }),
       },
-      ['workflow', 'originMain', 'markerRows', 'pack', 'pointers'],
+      ['workflow', 'originMain', 'markerRows', 'pack', 'pointers', 'runTargets'],
     ),
   ),
 );

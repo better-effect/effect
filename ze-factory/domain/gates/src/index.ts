@@ -20,13 +20,27 @@ export { closedFoldersInPlan } from './gate-closed-folders.ts';
 export type { ClosedPlan } from './gate-closed-folders.ts';
 export { ciRequests } from './ci-requests.ts';
 export type { CiRequestsInput, RequestNote } from './ci-requests.ts';
+export {
+  dropClosedProofs,
+  newestProof,
+  planBaseOf,
+  privateWordsOf,
+  proofBranchOf,
+  publishProof,
+  readProof,
+} from './plan-proof-ref.ts';
+export type { PlanProof, ProofPublished, ProofSite } from './plan-proof-ref.ts';
+export { readPatch } from './proof-patch.ts';
+export { askedOnce } from './gate-ask-once.ts';
+export { planRedFormGate } from './gate-red-form.ts';
+export { plannedFilesOf } from './planned-files.ts';
 export { planBaseGate } from './gate-plan-base.ts';
 export type { PlanBaseInput } from './gate-plan-base.ts';
 export { earlyGatesFor, earlyRun, sameCommit } from './early-gates.ts';
 export type { EarlyDeps, EarlyInput, EarlyRun } from './early-gates.ts';
 export { runGates, sessionPushCheck } from './gates.ts';
 export type { GateCommands, GateDeps, GateInput, GateResult } from './gates.ts';
-export type { EarlyPasses, Step as GateStep } from './gate-types.ts';
+export type { EarlyPasses, Step as GateStep, TrialTree } from './gate-types.ts';
 export { gateStartFindings, programFoundOf } from './gate-start-check.ts';
 export type { StartDeps, StartFinding, StartInput } from './gate-start-check.ts';
 export { GRAPH_FILE, rootsOfGraph } from './gate-affected.ts';

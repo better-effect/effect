@@ -16,6 +16,7 @@ import type { Gate } from './gate-run.ts';
 import { titleFindings } from './gate-red-titles.ts';
 import type { SpecFailure } from './gate-spec-parse.ts';
 import type { Step } from './gate-types.ts';
+import { MARKERS_FILE, disputeStands, runMarkersOf, savedText } from './run-markers.ts';
 
 export const RED_SPEC_FILE_LIMIT = 200;
 export const RED_COMMAND_FILE_LIMIT = 50;
@@ -263,10 +264,27 @@ function runGroups(
   });
 }
 
-function verdictOf(gate: ProofGate, judged: Judged, specs: readonly string[]): Step {
+const REPAIR_NOTE =
+  'red-proof: no new case fails; the specs are the repair of an accepted dispute, so that is right';
+
+function repairs(g: Gate): Op<boolean> {
+  return op('gate-red-proof-repair')(async (ctx) => {
+    if (g.i.disputeAccepted === true) return true;
+    const text = await ctx.use(savedText(g.d, g.i.runDir, MARKERS_FILE));
+    return disputeStands(runMarkersOf(text ?? ''));
+  });
+}
+
+function verdictOf(
+  gate: ProofGate,
+  judged: Judged,
+  specs: readonly string[],
+  repair: boolean,
+): Step {
   if (judged.fault !== undefined) return toolFault(gate, judged.fault);
   if (judged.findings.length > 0) return findingsFollowUp(gate, judged.findings);
   if (judged.red > 0) return { kind: 'ok' };
+  if (repair) return { kind: 'ok', notes: [REPAIR_NOTE], unjudged: true };
   const what = `The RED specs pass on the stubs or fail only in old cases: ${specs.join(', ')}. A RED case must fail on a stub of the plan.`;
   return findingsFollowUp(gate, [findingOf(what)]);
 }
@@ -412,7 +430,7 @@ export function ranJudged(g: Gate, gate: ProofGate, ran: RanSpecs): Op<Step> {
   return op('gate-red-proof-judged')(async (ctx) => {
     const place = { root: g.i.worktree, touched: ran.changed };
     const judged = await ctx.use(judge(g, ran.failures, { place, gate }));
-    const step = verdictOf(gate, judged, ran.specs);
+    const step = verdictOf(gate, judged, ran.specs, await ctx.use(repairs(g)));
     return gate === 'preflight'
       ? step
       : ctx.use(withTitles(g, ran.specs, { step, failures: ran.failures }));

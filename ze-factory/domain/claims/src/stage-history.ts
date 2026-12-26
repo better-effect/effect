@@ -6,6 +6,7 @@ import {
   listsNoRedFiles,
   markerKeyOfLine,
   newestOfKey,
+  saysNotNeeded,
 } from '@better-effect/zf-process-rules';
 import type { ItemMarker } from '@better-effect/zf-process-rules';
 
@@ -70,12 +71,7 @@ function verdict(
   const planVerdict = (): string | undefined => {
     if (!approved) return 'plan';
     const plan = newestOfKey(before, 'plan-ready')?.body;
-    if (
-      author?.key === 'verified' ||
-      /^(?:#+\s*)?(?:(?:plan )?conclusion:?\s*)?(?:this issue is )?not needed\b/imu.test(
-        [plan, s.issue.body].join('\n'),
-      )
-    )
+    if (author?.key === 'verified' || saysNotNeeded([plan, s.issue.body].join('\n')))
       return undefined;
     return listsNoRedFiles(s.issue.body, plan) ? 'green' : 'red';
   };
