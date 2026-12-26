@@ -1202,7 +1202,7 @@ Package fate: see package summary (`packages/platform/deno/index`, batch C34). W
 
 ## Notes and gaps
 
-- Send errors: `airlock({ classify: toUdpError })(() => new Promise<void>((res, rej) => sock.send(buf, port, host, (e) => e ? rej(e) : res())))` gives the typed failure upstream models as a reason union.
+- Send errors: `airlock({ classify: (cause) => toDatagramSocketWriteError(cause, { host, port }) })(() => new Promise<void>((res, rej) => sock.send(buf, port, host, (e) => e ? rej(e) : res())))` gives `DatagramSocketWriteError` (C30), the typed failure upstream models as a reason union.
 - Upstream quirk not carried over: a send-only client must still acquire a reader. With `node:dgram` a socket can send without binding.
 
 ---

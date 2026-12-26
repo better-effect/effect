@@ -18,7 +18,7 @@ export function blockedProblems(result: ResultFile): readonly ResultProblem[] {
         {
           path: '/effects',
           message:
-            'blocked needs its record: add-dependency with the blocking issue, add-label wait:owner, or a question comment',
+            'blocked needs its record: add-dependency with the blocking issue, add-label wait:owner, or a question comment. When the machine or its network is the cause, no record is needed: start `cause` with `environment:`. When the plan is wrong or too small, do not block: report a plan gap, with the comment `plan-gap` and the swap to `plan`',
         },
       ];
 }

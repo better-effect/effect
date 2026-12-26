@@ -12,6 +12,7 @@ import type { Shared, SlotWalk } from '../src/candidate-walk.ts';
 import { flowStateOf } from '../src/flow-cap.ts';
 import type { Claimed, ClaimTick } from '../src/claim-types.ts';
 import { tickReads } from '../src/tick-reads.ts';
+import { claimTurns } from '../src/claim-turn.ts';
 import { servePool } from '../src/serve-pool.ts';
 import type { PoolResult } from '../src/serve-pool.ts';
 import { WIP_TEXT, candidateRig, redIssue } from '../src/testkit/candidate-rig.ts';
@@ -45,6 +46,7 @@ async function sharedOf(extra: Partial<Shared> = {}): Promise<Shared> {
     flow: flowStateOf(read.value.board),
     reserved: new Set(),
     reads: tickReads(),
+    turns: claimTurns(0),
     ...extra,
   };
 }
