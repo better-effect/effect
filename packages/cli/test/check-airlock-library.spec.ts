@@ -7,6 +7,7 @@ import { checkAirlocks } from '../src/check/airlocks.ts';
 import { checkDuplicates } from '../src/check/jscpd.ts';
 import { TEMPLATES } from '../src/generate.ts';
 import type { ProjectInfo } from '../src/types.ts';
+import { CLI_VERSION } from '../src/upgrade/run.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import { valueOfOp } from './support/op-value.ts';
 import {
@@ -167,8 +168,9 @@ describe('checks for an airlock library', () => {
       );
       const warnings = result.warnings.filter(({ rule }) => rule === TEMPLATE_RULE);
       expect(warnings.map(({ file }) => file)).toStrictEqual([LIBRARY_UNKNOWN]);
-      expect(warnings[0]?.message).toContain("TEMPLATES['airlocks/unknown.ts']");
-      expect(warnings[0]?.message).toContain(`git diff --no-index ${LIBRARY_UNKNOWN} -`);
+      expect(warnings[0]?.message).toBe(
+        `This file differs from the latest template (written from 0.0.1, latest ${CLI_VERSION}). The file is yours: check never overwrites it with the template. To see the difference run: node -e "import('@better-effect/cli').then(({ TEMPLATES }) => process.stdout.write(TEMPLATES['airlocks/unknown.ts'].text({ importStyle: 'packages', extension: '.ts' })))" | git diff --no-index ${LIBRARY_UNKNOWN} -`,
+      );
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
