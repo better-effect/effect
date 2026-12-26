@@ -220,6 +220,13 @@ function openedStatus(
   });
 }
 
+function statusBefore(a: ActInput, path: string): Op<readonly string[] | undefined> {
+  return op('generated-before')(async (inner) => {
+    const status = await inner.use(attempt(a.d.git.status(path)));
+    return status.kind === 'ok' ? inner.use(openedStatus(a, path, status.value)) : undefined;
+  });
+}
+
 function broughtBack(
   a: ActInput,
   path: string,
@@ -378,9 +385,7 @@ export function regenerated(
     const kept = await inner.use(runsWithoutMainText(a, held, { path, runs: wanted }));
     const { runs } = kept;
     if (runs.length === 0) return { kind: 'done', written: [], notes: kept.notes };
-    const status = await inner.use(attempt(d.git.status(path)));
-    if (status.kind !== 'ok') return FAILED;
-    const before = await inner.use(openedStatus(a, path, status.value));
+    const before = await inner.use(statusBefore(a, path));
     if (before === undefined) return FAILED;
     if (input.beside !== undefined) await inner.use(input.beside);
     const source = await inner.use(sourcesFor(a, input, runs));
