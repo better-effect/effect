@@ -1,6 +1,7 @@
 import { settleSync } from '@better-effect/kernel';
 import { isArray, isRecord, isString } from '@better-effect/kernel/guards';
 import type { GeneratorConfig } from '@better-effect/zf-model';
+import { sectionListIn } from './cli-config-section.ts';
 
 const KEY = 'generators';
 
@@ -30,12 +31,8 @@ export function generatorsIn(
   root: unknown,
   problems: string[],
 ): { readonly generators?: readonly GeneratorConfig[] } {
-  if (!isRecord(root) || !Object.hasOwn(root, KEY)) return {};
-  const list = root[KEY];
-  if (!isArray(list)) {
-    problems.push(KEY);
-    return {};
-  }
+  const list = sectionListIn(root, KEY, problems);
+  if (list === undefined) return {};
   const generators: GeneratorConfig[] = [];
   for (const [at, value] of list.entries()) {
     const generator = generatorOf(value);
