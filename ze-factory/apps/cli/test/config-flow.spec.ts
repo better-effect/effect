@@ -14,7 +14,7 @@ function messageOf(patch: Record<string, unknown>): string | undefined {
   return found.kind === 'failure' ? found.error.message : undefined;
 }
 
-describe('config key flow: unit tests generated from this BDD description: Given the text of a config file with or without the key flow, When the start decodes the config, Then a missing key leaves the limits off, an empty section gives 0 for each limit, whole numbers from 0 are kept, a wrong value is refused and named, a soft level above the maximum is refused, and the file of the repository turns the three limits off', () => {
+describe('config key flow: unit tests generated from this BDD description: Given the text of a config file with or without the key flow, When the start decodes the config, Then a missing key leaves the limits off, an empty section gives 0 for each limit, whole numbers from 0 are kept, a wrong value is refused and named, a soft level above the maximum is refused, the two switches of the order are kept only as booleans, and the file of the repository turns the three limits off and both switches on', () => {
   it('[CFFL-01] a config with no flow key has no field, and an empty section turns each limit off (valid)', () => {
     expect(flowOf({})).toBeUndefined();
     expect(flowOf({ flow: {} })).toStrictEqual({ maxOpenPrs: 0, softOpenPrs: 0, planBuffer: 0 });
@@ -49,7 +49,7 @@ describe('config key flow: unit tests generated from this BDD description: Given
     );
   });
 
-  it('[CFFL-05] the repository config turns the three flow limits off and sorts the open PRs by stage (exceptional)', () => {
+  it('[CFFL-05] the repository config turns the three flow limits off and puts the latest stage and the started items first (exceptional)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind === 'ok' ? found.value.flow : undefined).toStrictEqual({
@@ -57,16 +57,19 @@ describe('config key flow: unit tests generated from this BDD description: Given
       softOpenPrs: 0,
       planBuffer: 0,
       latestFirst: true,
+      startedFirst: true,
     });
   });
 
-  it('[CFFL-06] latestFirst is absent with no key, a boolean is kept, and another value is refused with its name (valid, invalid)', () => {
-    expect(flowOf({ flow: {} })).not.toHaveProperty('latestFirst');
-    for (const latestFirst of [true, false]) {
-      expect(flowOf({ flow: { latestFirst } })).toMatchObject({ latestFirst });
-    }
-    for (const latestFirst of ['yes', 1, null]) {
-      expect(messageOf({ flow: { latestFirst } })).toContain('flow.latestFirst');
+  it('[CFFL-06] latestFirst and startedFirst are absent with no key, a boolean is kept, and another value is refused with its name (valid, invalid)', () => {
+    for (const key of ['latestFirst', 'startedFirst']) {
+      expect(flowOf({ flow: {} })).not.toHaveProperty(key);
+      for (const value of [true, false]) {
+        expect(flowOf({ flow: { [key]: value } })).toMatchObject({ [key]: value });
+      }
+      for (const value of ['yes', 1, null]) {
+        expect(messageOf({ flow: { [key]: value } })).toContain(`flow.${key}`);
+      }
     }
   });
 });

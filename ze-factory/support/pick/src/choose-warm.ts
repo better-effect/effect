@@ -44,6 +44,7 @@ export function warmDetails(
   claimed: readonly Candidate[],
   listed: readonly Candidate[],
   details: Details,
+  width: number = WARM_CONCURRENCY,
 ): Op<Details> {
   return op('warm-details')(async (ctx) => {
     const wanted = [...new Set([...claimed, ...listed.slice(0, WARM_LIMIT)])];
@@ -65,7 +66,7 @@ export function warmDetails(
             if (blocking !== undefined) blockers.set(issue, blocking);
           }),
         ),
-        { concurrency: WARM_CONCURRENCY },
+        { concurrency: width },
       ),
     );
     return {
