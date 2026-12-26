@@ -74,68 +74,71 @@ const callHeader = "import { Effect } from 'effect';";
 
 describe('lint/migrate-combinators-call-spec', () => {
   it('[T-494-01] a required inline spec reads its error and dependency types', () => {
-    expect(callSpec("op<{ errors: E; deps: D }>('n')(fn)")).toEqual({ error: 'E', deps: 'D' });
-    expect(callSpec("op<{ errors: E }>('n')(fn)")).toEqual({ error: 'E', deps: '{}' });
-    expect(callSpec("op<{ deps: D }>('n')(fn)")).toEqual({ error: 'never', deps: 'D' });
-    expect(callSpec("op('n')(fn)")).toEqual({ error: 'never', deps: '{}' });
+    expect(callSpec("op<{ errors: E; deps: D }>('n')(fn)")).toStrictEqual({
+      error: 'E',
+      deps: 'D',
+    });
+    expect(callSpec("op<{ errors: E }>('n')(fn)")).toStrictEqual({ error: 'E', deps: '{}' });
+    expect(callSpec("op<{ deps: D }>('n')(fn)")).toStrictEqual({ error: 'never', deps: 'D' });
+    expect(callSpec("op('n')(fn)")).toStrictEqual({ error: 'never', deps: '{}' });
   });
 
   it('[T-494-02] optional inline members use the core defaults', () => {
-    expect(callSpec("op<{ errors?: E; deps: D }>('n')(fn)")).toEqual({
+    expect(callSpec("op<{ errors?: E; deps: D }>('n')(fn)")).toStrictEqual({
       error: 'never',
       deps: 'D',
     });
-    expect(callSpec("op<{ errors: E; deps?: D }>('n')(fn)")).toEqual({
+    expect(callSpec("op<{ errors: E; deps?: D }>('n')(fn)")).toStrictEqual({
       error: 'E',
       deps: '{}',
     });
-    expect(callSpec("op<{ errors?: E; deps?: D }>('n')(fn)")).toEqual({
+    expect(callSpec("op<{ errors?: E; deps?: D }>('n')(fn)")).toStrictEqual({
       error: 'never',
       deps: '{}',
     });
   });
 
   it('[T-494-03] quoted inline keys use the same required and optional rules', () => {
-    expect(callSpec(`op<{ "errors": E; 'deps'?: D }>('n')(fn)`)).toEqual({
+    expect(callSpec(`op<{ "errors": E; 'deps'?: D }>('n')(fn)`)).toStrictEqual({
       error: 'E',
       deps: '{}',
     });
-    expect(callSpec(`op<{ "errors": E; 'deps': D }>('n')(fn)`)).toEqual({
+    expect(callSpec(`op<{ "errors": E; 'deps': D }>('n')(fn)`)).toStrictEqual({
       error: 'E',
       deps: 'D',
     });
   });
 
   it('[T-494-04] copied union and nested types stay grouped where needed', () => {
-    expect(callSpec("op<{ deps: A | B }>('n')(fn)")).toEqual({
+    expect(callSpec("op<{ deps: A | B }>('n')(fn)")).toStrictEqual({
       error: 'never',
       deps: '(A | B)',
     });
-    expect(callSpec("op<{ deps: A extends B ? C : D }>('n')(fn)")).toEqual({
+    expect(callSpec("op<{ deps: A extends B ? C : D }>('n')(fn)")).toStrictEqual({
       error: 'never',
       deps: '(A extends B ? C : D)',
     });
-    expect(callSpec("op<{ deps: (value: A) => B }>('n')(fn)")).toEqual({
+    expect(callSpec("op<{ deps: (value: A) => B }>('n')(fn)")).toStrictEqual({
       error: 'never',
       deps: '((value: A) => B)',
     });
-    expect(callSpec("op<{ deps: new (value: A) => B }>('n')(fn)")).toEqual({
+    expect(callSpec("op<{ deps: new (value: A) => B }>('n')(fn)")).toStrictEqual({
       error: 'never',
       deps: '(new (value: A) => B)',
     });
-    expect(callSpec("op<{ errors: A extends B ? C : D }>('n')(fn)")).toEqual({
+    expect(callSpec("op<{ errors: A extends B ? C : D }>('n')(fn)")).toStrictEqual({
       error: '(A extends B ? C : D)',
       deps: '{}',
     });
-    expect(callSpec("op<{ errors: (value: A) => B }>('n')(fn)")).toEqual({
+    expect(callSpec("op<{ errors: (value: A) => B }>('n')(fn)")).toStrictEqual({
       error: '((value: A) => B)',
       deps: '{}',
     });
-    expect(callSpec("op<{ errors: new (value: A) => B }>('n')(fn)")).toEqual({
+    expect(callSpec("op<{ errors: new (value: A) => B }>('n')(fn)")).toStrictEqual({
       error: '(new (value: A) => B)',
       deps: '{}',
     });
-    expect(callSpec("op<{ errors: A | B; deps: Plain }>('n')(fn)")).toEqual({
+    expect(callSpec("op<{ errors: A | B; deps: Plain }>('n')(fn)")).toStrictEqual({
       error: 'A | B',
       deps: 'Plain',
     });
@@ -153,7 +156,7 @@ describe('lint/migrate-combinators-call-spec', () => {
     ]) {
       const source = `op<${spec}>('n')(fn)`;
       const migrated = `ReturnType<ReturnType<typeof op<${spec}>>>`;
-      expect(callSpec(source)).toEqual({
+      expect(callSpec(source)).toStrictEqual({
         error: `ErrorOf<${migrated}>`,
         deps: `Deps<${migrated}>`,
       });
@@ -161,40 +164,40 @@ describe('lint/migrate-combinators-call-spec', () => {
   });
 
   it('[T-494-06] combinators use flat error and dependency parts', () => {
-    expect(callSpec('all(xs.map(f))')).toEqual({
+    expect(callSpec('all(xs.map(f))')).toStrictEqual({
       error: `ErrorOf<${resultType}>`,
       deps: `Deps<${resultType}>`,
     });
-    expect(callSpec('race(xs.map(f))')).toEqual({
+    expect(callSpec('race(xs.map(f))')).toStrictEqual({
       error: `ErrorOf<${resultType}>`,
       deps: `Deps<${resultType}>`,
     });
-    expect(callSpec('any(xs.map(f))')).toEqual({
+    expect(callSpec('any(xs.map(f))')).toStrictEqual({
       error: `ErrorOf<${resultType}>`,
       deps: `Deps<${resultType}>`,
     });
-    expect(callSpec('all([f(), g])')).toEqual({
+    expect(callSpec('all([f(), g])')).toStrictEqual({
       error: `ErrorOf<${resultType}> | ErrorOf<typeof g>`,
       deps: `Deps<${resultType}> & Deps<typeof g>`,
     });
-    expect(callSpec('settle(f())')).toEqual({ error: 'never', deps: `Deps<${resultType}>` });
-    expect(callSpec('timeout(f(), 10)')).toEqual({
+    expect(callSpec('settle(f())')).toStrictEqual({ error: 'never', deps: `Deps<${resultType}>` });
+    expect(callSpec('timeout(f(), 10)')).toStrictEqual({
       error: `ErrorOf<${resultType}> | TimeoutLimitError`,
       deps: `Deps<${resultType}>`,
     });
-    expect(callSpec("provide(f(), { a: 1, 'b': 2 })")).toEqual({
+    expect(callSpec("provide(f(), { a: 1, 'b': 2 })")).toStrictEqual({
       error: `ErrorOf<${resultType}>`,
       deps: `Omit<Deps<${resultType}>, 'a' | 'b'>`,
     });
-    expect(callSpec('Effect.forEach(xs, f)')).toEqual({
+    expect(callSpec('Effect.forEach(xs, f)')).toStrictEqual({
       error: `ErrorOf<${resultType}>`,
       deps: `Deps<${resultType}>`,
     });
-    expect(callSpec('timeout(settle(f()), 10)')).toEqual({
+    expect(callSpec('timeout(settle(f()), 10)')).toStrictEqual({
       error: 'never | TimeoutLimitError',
       deps: `Deps<${resultType}>`,
     });
-    expect(callSpec("all([op<{ deps: A | B }>('n')(fn), c])")).toEqual({
+    expect(callSpec("all([op<{ deps: A | B }>('n')(fn), c])")).toStrictEqual({
       error: 'never | ErrorOf<typeof c>',
       deps: '(A | B) & Deps<typeof c>',
     });
@@ -203,21 +206,21 @@ describe('lint/migrate-combinators-call-spec', () => {
   it('[T-494-07] recovery keeps grouped dependency parts and handler errors', () => {
     expect(
       callSpec("recover(op<{ errors: Boom; deps: A | B }>('n')(fn), { Boom: handler })"),
-    ).toEqual({
+    ).toStrictEqual({
       error: "Exclude<Boom, { readonly name: 'Boom' }>",
       deps: '(A | B)',
     });
-    expect(callSpec('Effect.catchTags(f(), { Boom: handler })')).toEqual({
+    expect(callSpec('Effect.catchTags(f(), { Boom: handler })')).toStrictEqual({
       error: `Exclude<ErrorOf<${resultType}>, { readonly name: 'Boom' }> | ErrorOf<ReturnType<typeof handler>>`,
       deps: `Deps<${resultType}> & Deps<ReturnType<typeof handler>>`,
     });
-    expect(callSpec("Effect.catchTag(f(), 'Boom', handler)")).toEqual({
+    expect(callSpec("Effect.catchTag(f(), 'Boom', handler)")).toStrictEqual({
       error: `Exclude<ErrorOf<${resultType}>, { readonly name: 'Boom' }> | ErrorOf<ReturnType<typeof handler>>`,
       deps: `Deps<${resultType}> & Deps<ReturnType<typeof handler>>`,
     });
     expect(
       callSpec("Effect.catchTags(op<{ errors: Boom; deps: A | B }>('n')(fn), { Boom: handler })"),
-    ).toEqual({
+    ).toStrictEqual({
       error: "Exclude<Boom, { readonly name: 'Boom' }> | ErrorOf<ReturnType<typeof handler>>",
       deps: '(A | B) & Deps<ReturnType<typeof handler>>',
     });
@@ -225,12 +228,12 @@ describe('lint/migrate-combinators-call-spec', () => {
 
   it('[T-494-13] leading type operators stay grouped after another operand', () => {
     const operand = "op<{ errors: | A | B; deps: & C & D }>('n')(fn)";
-    expect(callSpec(operand)).toEqual({ error: '(| A | B)', deps: '(& C & D)' });
+    expect(callSpec(operand)).toStrictEqual({ error: '(| A | B)', deps: '(& C & D)' });
     expect(query(operand)).toBe(
       'ReturnType<ReturnType<typeof op<{ errors: | A | B; deps: & C & D }>>>',
     );
     const spec = callSpec(`all([f(), ${operand}])`);
-    expect(spec).toEqual({
+    expect(spec).toStrictEqual({
       error: `ErrorOf<${resultType}> | (| A | B)`,
       deps: `Deps<${resultType}> & (& C & D)`,
     });
@@ -239,7 +242,7 @@ describe('lint/migrate-combinators-call-spec', () => {
   });
 
   it('[T-494-13] a leading ampersand on errors and a leading bar on deps stay grouped', () => {
-    expect(callSpec("op<{ errors: & A & B; deps: | C | D }>('n')(fn)")).toEqual({
+    expect(callSpec("op<{ errors: & A & B; deps: | C | D }>('n')(fn)")).toStrictEqual({
       error: '(& A & B)',
       deps: '(| C | D)',
     });
@@ -295,7 +298,7 @@ describe('lint/migrate-combinators-call-spec', () => {
     expect(queryOf(nested.node, coreOf, nested.text)).toBe(
       `Op<unknown, ErrorOf<Op<unknown, never, Deps<ReturnType<ReturnType<typeof op<{ errors: E; deps: D }>>>>>> | TimeoutLimitError, Deps<Op<unknown, never, Deps<ReturnType<ReturnType<typeof op<{ errors: E; deps: D }>>>>>>>`,
     );
-    expect(callSpecOf(nested.node, coreOf, nested.text)).toEqual({
+    expect(callSpecOf(nested.node, coreOf, nested.text)).toStrictEqual({
       error: 'never | TimeoutLimitError',
       deps: 'D',
     });

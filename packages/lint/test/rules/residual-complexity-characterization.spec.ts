@@ -121,8 +121,8 @@ describe('queryOf (characterization)', () => {
     });
     expect(callSpecOf(expressionOf('make()()').node, coreOf)).toBeUndefined();
     expect(callSpecOf(expressionOf('settle(f())').node, coreOf)).toStrictEqual({
-      error: `ErrorOf<Op<unknown, never, Deps<${R}>>>`,
-      deps: `Deps<Op<unknown, never, Deps<${R}>>>`,
+      error: 'never',
+      deps: `Deps<${R}>`,
     });
   });
 });
