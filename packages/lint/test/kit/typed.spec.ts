@@ -85,7 +85,7 @@ describe('getTypedServices', () => {
       ],
       join(TYPED_FIXTURE_DIR, 'file.ts'),
     );
-    expect(messages.map((message) => message.messageId)).toEqual(['ok']);
+    expect(messages.map((message) => message.messageId)).toStrictEqual(['ok']);
   });
 
   it('[TS-01] toTsNode throws the unreachable message when the node map has no entry (invalid)', () => {

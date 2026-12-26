@@ -19,10 +19,11 @@
 
 <do>
 
-- Make no commit and run no version control command. Edit only the RED scope: the test files, the stubs, the generated files, the changeset and the RED changes of the plan. Send `change` with `base` and a `message` in the message form for tests. The director stages every changed file of the worktree and commits it.
-- When the commit hook of the director refuses the change: its follow-up names each finding. Edit the files that your scope allows, and send `change` again with the new head as `base`. When the fix needs a file that the plan does not list, or the plan asks for what the hook refuses, report a plan gap with the output of the hook, as `ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md` says.
-- In a later round, send a new `change`.
-- Add the effect `push` to the result. When you read the failures of the new cases in a report already, the `change`, the `push` and the hand-off go in one result. The runner pushes after its gates; the gates replace the hook.
+- Edit only the RED scope: the test files, the stubs, the changeset and the RED changes of the plan. Send `change` with `base` and a `message` in the message form for tests.
+- When the commit hook refuses the change, the follow-up names each finding. Edit the files and send `change` again with the new head as `base`. When the fix needs a file that the plan does not list, or the plan asks for what the hook refuses, report a plan gap with the output of the hook.
+- Set `expectedRedFailures` to true in each result whose `change` holds a case that fails on purpose, also in a `needs-input` result: the gate `red-proof` judges each `change` by it. A `change` with no such case, for example the backbone, leaves it out.
+- Change each RED file that the plan lists, or say in the ready marker why it needs no change.
+- Add the effect `push` to the result. When you read the failures of the new cases in a report already, the `change`, the `push` and the hand-off go in one result.
 
 </do>
 

@@ -5,7 +5,7 @@ import { reportAt } from '../support/cases.ts';
 
 const HEAD: readonly string[] = [
   "import * as core from '@better-effect/core';",
-  "import { op, run, settle } from '@better-effect/core';",
+  "import { asResult, op, run, settle } from '@better-effect/core';",
   'const sub = op()(async () => 1);',
   'type Call = (value: unknown) => Promise<void>;',
   'type Build = (name: string) => (body: (ctx: { use: Call }) => Promise<void>) => void;',
@@ -76,6 +76,10 @@ const valid: readonly ValidCase[] = [
       '  await core.run(1);',
       '};',
     ),
+  },
+  {
+    name: '[IO-09] [regression] a dropped asResult is not claimed',
+    code: code('op()(async ({ use }) => {', '  await asResult(use(sub));', '});'),
   },
 ];
 

@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import {
   collectEffectBindings,
+  isHiddenInModule,
   isInsideEffectGenerator,
   resolveEffectMember,
 } from '../../src/kit/effect-bindings.ts';
+import { asRecord, isRecord } from '../../src/kit/ast.ts';
+import type { NodeRecord } from '../../src/kit/ast.ts';
 import { findAll, nodeOf, parse } from '../support/parse.ts';
 
 describe('collectEffectBindings', () => {
@@ -282,6 +285,73 @@ describe('resolveEffectMember in the scope of a local name', () => {
       expect(effectGenIn(code)).toStrictEqual({ module: 'Effect', member: 'gen' });
     });
   }
+});
+
+const TYPE_READS_OF_THE_IMPORT: readonly (readonly [string, string])[] = [
+  [
+    '[EFB-36] a parameter does not hide the import in a type name',
+    'function f(Effect: A) { let b: Effect.Effect; }',
+  ],
+  [
+    '[EFB-37] a const and a hoisted var do not hide the import in a type name',
+    'function f() { let b: Effect.Effect; { const Effect = a; } { var Effect = a; } }',
+  ],
+];
+
+const TYPE_READS_OF_A_LOCAL: readonly (readonly [string, string])[] = [
+  [
+    '[EFB-38] a namespace that holds only types hides the import in a type name',
+    'namespace N { namespace Effect { export type Effect = 1; } let b: Effect.Effect; }',
+  ],
+  [
+    '[EFB-39] [regression] an enum hides the import in a type name',
+    'function f() { enum Effect { Effect } let b: Effect.Effect; }',
+  ],
+  [
+    '[EFB-40] [regression] an import alias hides the import in a type name',
+    'namespace N { import Effect = Other.Effect; let b: Effect.Effect; }',
+  ],
+  [
+    '[EFB-41] [regression] a parameter hides the import in a typeof type',
+    'function f(Effect: A) { let b: typeof Effect.Effect; }',
+  ],
+];
+
+function effectTypeIn(code: string): ReturnType<typeof resolveEffectMember> {
+  const parsed = parse(`import { Effect } from 'effect';\n${code}`);
+  const bindings = collectEffectBindings(parsed.program);
+  return resolveEffectMember(nodeOf(parsed, 'TSQualifiedName', 'Effect.Effect'), bindings);
+}
+
+describe('resolveEffectMember in a type position', () => {
+  for (const [title, code] of TYPE_READS_OF_THE_IMPORT) {
+    it(title, () => {
+      expect(effectTypeIn(code)).toStrictEqual({ module: 'Effect', member: 'Effect' });
+    });
+  }
+
+  for (const [title, code] of TYPE_READS_OF_A_LOCAL) {
+    it(title, () => {
+      expect(effectTypeIn(code)).toBeUndefined();
+    });
+  }
+});
+
+describe('isHiddenInModule', () => {
+  it('[EFB-42] a parameter hides a name and a declaration of the module does not', () => {
+    const parsed = parse('class Store {}\nfunction f(Store: A) { Store.live; }\nStore.test;');
+    const objectOf = (text: string): NodeRecord => {
+      const { object } = asRecord(nodeOf(parsed, 'MemberExpression', text));
+      assert(isRecord(object), `the read ${text} has no object`);
+      return object;
+    };
+    expect(isHiddenInModule(objectOf('Store.live'), 'Store')).toBe(true);
+    expect(isHiddenInModule(objectOf('Store.test'), 'Store')).toBe(false);
+  });
+
+  it('[EFB-43] a node with no parent is not hidden (exceptional)', () => {
+    expect(isHiddenInModule({ type: 'Identifier', name: 'Store' }, 'Store')).toBe(false);
+  });
 });
 
 describe('isInsideEffectGenerator', () => {
