@@ -1,6 +1,7 @@
 import { argv, stderr, stdout } from 'node:process';
 import { NamedError, op, runMain } from '@better-effect/kernel';
-import { EXIT_PASS, planShape } from './plan-shape.ts';
+import { EXIT_PASS } from '@better-effect/tools-plan-base-check';
+import { planShape } from './plan-shape.ts';
 
 class PlanShapeExit extends NamedError('PlanShapeExit')<{ readonly code: number }> {}
 
