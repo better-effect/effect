@@ -294,7 +294,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
     const result = await generateModules(await projectInfo(dir), ['src/uses.ts'], realPorts);
     expect(result).toEqual([{ module: FS_ID, path: FS_ID, status: 'written' }]);
     expect(await readFileText(dir, FS_ID)).toBe(
-      `// better-effect template ${CLI_VERSION}\n${fsTemplate().text(PACKAGES_STYLE)}`,
+      `// better-effect template ${FS_ID} ${CLI_VERSION}\n${fsTemplate().text(PACKAGES_STYLE)}`,
     );
   });
 

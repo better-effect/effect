@@ -20,7 +20,7 @@ import {
 
 const RULE = 'be/airlock-differs-from-template';
 const STYLE = { importStyle: 'packages', extension: '.ts' } as const;
-const OLD = '// better-effect template 0.0.1\n';
+const OLD = '// better-effect template airlocks/unknown.ts 0.0.1\n';
 const FILE = 'airlocks/unknown.ts';
 const HTTP = 'airlocks/http.ts';
 const EDITED = `${OLD}${TEMPLATES[FILE].text(STYLE)}export const mine = 1;\n`;
@@ -124,7 +124,7 @@ describe('check: generated airlocks against the latest template', () => {
     );
   }
 
-  it('[ATD-03] an older version line alone is no difference', async () => {
+  it('[ATD-03] [regression] an older version line alone is no difference', async () => {
     expect(await drift(olderAirlocks(''))).toStrictEqual([]);
   });
 
@@ -137,7 +137,7 @@ describe('check: generated airlocks against the latest template', () => {
     ['ATD-22', 'avoid80', CONFIGS.avoid80],
   ] as const) {
     it(
-      `[${id}] a formatted airlock is no difference: ${name}`,
+      `[${id}] [regression] a formatted airlock is no difference: ${name}`,
       async () => {
         const dir = await makeProject({
           ...olderAirlocks(''),
@@ -160,7 +160,7 @@ describe('check: generated airlocks against the latest template', () => {
     expect(await drift({ [FILE]: 'export const mine = 1;\n' })).toStrictEqual([]);
   });
 
-  it('[ATD-06] the kit style and the .js extension are no difference', async () => {
+  it('[ATD-06] [regression] the kit style and the .js extension are no difference', async () => {
     const files = Object.fromEntries(
       AIRLOCKS.map((template) => [
         template.path,
@@ -195,7 +195,7 @@ describe('check: generated airlocks against the latest template', () => {
     });
     await generateModules(await projectInfo(dir), ['src/b.ts'], realPorts);
     expect(await readFileText(dir, FILE)).toBe(
-      `// better-effect template ${CLI_VERSION}\n${TEMPLATES[FILE].text(STYLE)}`,
+      `// better-effect template ${FILE} ${CLI_VERSION}\n${TEMPLATES[FILE].text(STYLE)}`,
     );
     expect(await readFileText(dir, 'src/migrated/flip.ts')).toBe(
       TEMPLATES['src/migrated/flip.ts'].text(STYLE),
@@ -212,7 +212,7 @@ describe('check: generated airlocks against the latest template', () => {
     expect(await reported(CODE_EDITS)).toStrictEqual(CODE_EDITS.map(([, to]) => to));
   });
 
-  it('[ATD-11] redundant syntax and comments are no difference', async () => {
+  it('[ATD-11] [regression] redundant syntax and comments are no difference', async () => {
     expect(await reported(FORM_EDITS)).toStrictEqual([]);
   });
 
@@ -252,6 +252,31 @@ describe('check: generated airlocks against the latest template', () => {
         'check --fix: airlocks/own.ts:1 @typescript-eslint/consistent-type-assertions: mechanical',
       );
       expect(printed).not.toContain(`check --fix: ${FILE}:2 `);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it('[ATD-23] a version line with no recipe id is not compared', async () => {
+    const edited = `${TEMPLATES[FILE].text(STYLE)}export const mine = 1;\n`;
+    expect(await drift({ [FILE]: `// better-effect template 0.0.1\n${edited}` })).toStrictEqual([]);
+  });
+
+  it(
+    '[ATD-24] each generated airlock names its own id, and check reads that line back',
+    async () => {
+      const imports = AIRLOCKS.map(({ path }) => `import '../${path}';\n`).join('');
+      const dir = await makeProject({ ...BASE, 'src/b.ts': imports });
+      await generateModules(await projectInfo(dir), ['src/b.ts'], realPorts);
+      const written = await Promise.all(
+        AIRLOCKS.map(async ({ path }) => ({ path, text: await readFileText(dir, path) })),
+      );
+      expect(written.map(({ text }) => text.split('\n')[0])).toStrictEqual(
+        AIRLOCKS.map(({ path }) => `// better-effect template ${path} ${CLI_VERSION}`),
+      );
+      const edited = Object.fromEntries(
+        written.map(({ path, text }) => [path, `${text}export const x = 1;\n`]),
+      );
+      expect(await drift(edited)).toStrictEqual(AIRLOCKS.map(({ path }) => path));
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
