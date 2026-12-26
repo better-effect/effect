@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
-import { fail, panic, run } from '@better-effect/core';
+import { panic, run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
-import type { ErrorReporter, WireOptions } from '../src/index.ts';
+import type { ErrorReporter, FactoryContext, WireOptions } from '../src/index.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { early, flushAll, gate } from './support/async.ts';
 import { defectOf, reasonOf, valueOf } from './support/outcomes.ts';
@@ -27,8 +27,14 @@ function setReportError(value: unknown): void {
 
 describe('wire/error reporter', () => {
   it.each([
-    { kind: 'defect' as const, make: (error: Error) => panic(error) },
-    { kind: 'typed failure' as const, make: (error: Error) => fail(error) },
+    {
+      kind: 'defect' as const,
+      make: (error: Error, _fail: FactoryContext<Error>['fail']) => panic(error),
+    },
+    {
+      kind: 'typed failure' as const,
+      make: (error: Error, fail: FactoryContext<Error>['fail']) => fail(error),
+    },
   ])('[OER-01] reports an abandoned build that ends late in a $kind', async ({ make }) => {
     const buildGate = gate();
     const reported: unknown[] = [];
@@ -36,9 +42,9 @@ describe('wire/error reporter', () => {
     const controller = abortController();
     const app = wire(
       {
-        value: async () => {
+        value: async (_deps: object, context: FactoryContext<Error>) => {
           await buildGate.promise;
-          return make(lateError);
+          return make(lateError, context.fail);
         },
       },
       {
@@ -69,7 +75,7 @@ describe('wire/error reporter', () => {
         resource: () => ({
           [Symbol.asyncDispose]: async () => {
             await cleanupGate.promise;
-            throw cleanupError;
+            return Promise.reject(cleanupError);
           },
         }),
         broken: () => panic(defect),
@@ -145,8 +151,14 @@ describe('wire/error reporter', () => {
   });
 
   it.each([
-    { kind: 'defect' as const, make: (error: Error) => panic(error) },
-    { kind: 'typed failure' as const, make: (error: Error) => fail(error) },
+    {
+      kind: 'defect' as const,
+      make: (error: Error, _fail: FactoryContext<Error>['fail']) => panic(error),
+    },
+    {
+      kind: 'typed failure' as const,
+      make: (error: Error, fail: FactoryContext<Error>['fail']) => fail(error),
+    },
   ])(
     '[OER-05] reports an eager $kind only after both disposals with retry and keep',
     async ({ make }) => {
@@ -154,7 +166,7 @@ describe('wire/error reporter', () => {
         const error = new Error(`${onBuildFailure} eager failure`);
         const reported: unknown[] = [];
         const app = wire(
-          { value: () => make(error) },
+          { value: (_deps: object, context: FactoryContext<Error>) => make(error, context.fail) },
           {
             eager: true,
             onBuildFailure,
@@ -307,7 +319,7 @@ describe('wire/error reporter', () => {
       },
       {
         onError: () => {
-          throw thrown;
+          return panic(thrown);
         },
       },
     );
@@ -351,7 +363,7 @@ describe('wire/error reporter', () => {
   });
 
   it('[OER-13] [regression] exposes the optional reporter type and accepts a call without it', async () => {
-    expectMutual<ErrorReporter, WireOptions['onError']>();
+    expectMutual<ErrorReporter, NonNullable<WireOptions['onError']>>();
     const app = wire({ value: () => 1 });
     valueOf(await run(app));
     // @ts-expect-error -- a reporter must be a function that receives an unknown error
