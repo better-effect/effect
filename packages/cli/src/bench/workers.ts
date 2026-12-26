@@ -1,6 +1,6 @@
 import { tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
-import { cryptoIds, op } from '@better-effect/core';
+import { causeOf, cryptoIds, op, panic } from '@better-effect/core';
 import type { IdSource, Op } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
@@ -16,7 +16,7 @@ export type WorkersBundle =
   | { readonly kind: 'skipped'; readonly note: string }
   | { readonly kind: 'absent' };
 
-type Modules = Readonly<Record<string, Uint8Array>>;
+type Modules = ReadonlyMap<string, Uint8Array>;
 
 const CONFIG_NAMES: readonly string[] = Object.freeze([
   'wrangler.json',
@@ -40,33 +40,51 @@ async function hasConfig(side: Worktree, ports: Ports): Promise<boolean> {
   return false;
 }
 
+// A folder can have the name of a module. Each other read failure stays a failure.
+async function moduleBytes(path: string, ports: Ports): Promise<Uint8Array | undefined> {
+  const read = await attempt(async () => ports.fs.readText(path));
+  if (read.kind === 'ok') return new TextEncoder().encode(read.value);
+  const listed = await attempt(async () => ports.fs.list(path));
+  return listed.kind === 'ok' ? undefined : panic(causeOf(read));
+}
+
 async function readModules(folder: string, ports: Ports): Promise<Modules> {
   const names = (await ports.fs.exists(folder)) ? await ports.fs.list(folder) : [];
-  const modules: Record<string, Uint8Array> = {};
+  const modules = new Map<string, Uint8Array>();
   for (const name of names.toSorted(compare)) {
-    const extension = extname(name);
-    if (!MODULE_EXTENSIONS.includes(extension)) continue;
-    const text = await ports.fs.readText(join(folder, name));
-    modules[basename(name, extension)] = new TextEncoder().encode(text);
+    if (!MODULE_EXTENSIONS.includes(extname(name))) continue;
+    const bytes = await moduleBytes(join(folder, name), ports);
+    if (bytes !== undefined) modules.set(name, bytes);
   }
   return modules;
 }
 
+const stemOf = (name: string): string => basename(name, extname(name));
+
+// An entry has the base name of its file, or the file name when the base name is not unique.
+function entryName(file: string, files: readonly string[]): string {
+  const stem = stemOf(file);
+  const taken = files.some((other) => other === stem || (other !== file && stemOf(other) === stem));
+  return taken ? file : stem;
+}
+
 function bundleOf(raw: Modules, min: Modules): WorkersBundle {
-  const sizes: Record<string, WorkersSizes[string]> = {};
-  for (const [entry, rawBytes] of Object.entries(raw)) {
-    const minBytes = min[entry];
-    if (minBytes === undefined) continue;
-    sizes[entry] = {
+  const files = [...raw.keys()].filter((file) => min.has(file));
+  const sizes = files.flatMap((file) => {
+    const rawBytes = raw.get(file);
+    const minBytes = min.get(file);
+    if (rawBytes === undefined || minBytes === undefined) return [];
+    const size: WorkersSizes[string] = {
       raw: rawBytes.length,
       rawGzip: gzipSize(rawBytes),
       min: minBytes.length,
       minGzip: gzipSize(minBytes),
     };
-  }
-  return Object.keys(sizes).length === 0
+    return [[entryName(file, files), size] as const];
+  });
+  return sizes.length === 0
     ? skipped('`wrangler deploy --dry-run` left no `.js` or `.mjs` module.')
-    : { kind: 'measured', sizes };
+    : { kind: 'measured', sizes: Object.fromEntries(sizes) };
 }
 
 async function dryRunIn(
