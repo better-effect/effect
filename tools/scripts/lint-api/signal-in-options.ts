@@ -1,4 +1,4 @@
-import { publicSignatureSites } from '../lint-api-signals.ts';
+import { signalRule } from '../lint-api-signals.ts';
 import type { SignalParameter, SignatureSite } from '../lint-api-signals.ts';
 import type { ApiFinding, ApiRule } from '../lint-api-types.ts';
 
@@ -53,7 +53,4 @@ function findingsOf(site: SignatureSite): readonly ApiFinding[] {
     });
 }
 
-export const signalInOptions: ApiRule = {
-  id: SIGNAL_IN_OPTIONS_RULE,
-  check: (api) => publicSignatureSites(api).flatMap(findingsOf),
-};
+export const signalInOptions: ApiRule = signalRule(SIGNAL_IN_OPTIONS_RULE, findingsOf);

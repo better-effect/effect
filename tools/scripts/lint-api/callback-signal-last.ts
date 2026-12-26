@@ -1,4 +1,4 @@
-import { publicSignatureSites } from '../lint-api-signals.ts';
+import { signalRule } from '../lint-api-signals.ts';
 import type { SignatureSite } from '../lint-api-signals.ts';
 import type { ApiFinding, ApiRule } from '../lint-api-types.ts';
 
@@ -24,7 +24,4 @@ function findingsOf(site: SignatureSite): readonly ApiFinding[] {
   return [finding];
 }
 
-export const callbackSignalLast: ApiRule = {
-  id: CALLBACK_SIGNAL_LAST_RULE,
-  check: (api) => publicSignatureSites(api).flatMap(findingsOf),
-};
+export const callbackSignalLast: ApiRule = signalRule(CALLBACK_SIGNAL_LAST_RULE, findingsOf);
