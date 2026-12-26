@@ -25,7 +25,7 @@ drizzle(drizzleBody);
 `;
 
 export const ONCE_TYPES = String.raw`${TYPES_HEAD}
-import type { Op } from '@better-effect/core';
+import type { ErrorOf, Op } from '@better-effect/core';
 import type { TransactionWithoutRetry as DrizzleOnce } from './airlocks/drizzle.ts';
 import type { TransactionWithoutRetry as KyselyOnce } from './airlocks/kysely.ts';
 import type { DatabaseFailure } from './airlocks/sql-failures.ts';
@@ -40,6 +40,12 @@ export const bareKysely: FromKysely = kysely(kyselyBody, { retryOnError: false }
 export const bareDrizzle: FromDrizzle = drizzle(drizzleBody, { retryOnError: false });
 export const markedKysely: FromKysely = kysely(idempotent(kyselyBody), kyselyOnce);
 export const markedDrizzle: FromDrizzle = drizzle(idempotent(drizzleBody), drizzleOnce);
+
+// An op that cannot fail fits the types above, so the failure of the new form is read too.
+const inferredKysely = kysely(kyselyBody, { retryOnError: false });
+const inferredDrizzle = drizzle(drizzleBody, { retryOnError: false });
+export const kyselyFailure = (failure: DatabaseFailure): ErrorOf<typeof inferredKysely> => failure;
+export const drizzleFailure = (failure: DatabaseFailure): ErrorOf<typeof inferredDrizzle> => failure;
 
 declare const flag: boolean;
 
