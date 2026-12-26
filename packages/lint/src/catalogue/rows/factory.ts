@@ -16,7 +16,7 @@ type Pair = readonly [what: string, fix: string];
 type Letter = 'R' | 'RS' | 'S' | 'M' | 'T' | 'TS' | 'STC' | 'flag' | 'none';
 
 const SYNTAX_HOSTS: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
-const TYPED_HOSTS: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
+const ESLINT_HOST: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
 
 const TYPE_READERS: ReadonlySet<string> = Object.freeze(
   new Set([
@@ -93,7 +93,7 @@ function requirementsOf(input: RowInput): Partial<Pick<CatalogueRow, 'requires'>
 
 function hostOf({ id, kind, needs }: RowInput): readonly LintHost[] {
   const typed = kind === 'borrowed' || needs === 'types' || TYPE_READERS.has(id);
-  return typed ? TYPED_HOSTS : SYNTAX_HOSTS;
+  return typed ? ESLINT_HOST : SYNTAX_HOSTS;
 }
 
 function toRow(input: RowInput): CatalogueRow {

@@ -17,13 +17,7 @@ import {
 } from './scope-names.ts';
 import type { Scope } from './scope-names.ts';
 import { PRESET_ROWS } from './borrowed-presets.ts';
-import {
-  CHANGED_ON,
-  changedError,
-  on,
-  rootOff,
-  rowBuilders,
-} from '@better-effect/tools-lint-config';
+import { CHANGED_ON, on, rootOff, rowBuilders } from '@better-effect/tools-lint-config';
 import type { BorrowedRow, RowBuilders } from '@better-effect/tools-lint-config';
 import { testOff } from './settings.ts';
 
@@ -81,9 +75,9 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     {
       id: '@typescript-eslint/no-shadow',
       host: ESLINT,
-      internal: [changedError(SHADOW_OPTIONS)],
+      internal: [on(TS, [SHADOW_OPTIONS])],
     },
-    { id: '@typescript-eslint/prefer-optional-chain', host: ESLINT, internal: [CHANGED_ON] },
+    plain('@typescript-eslint/prefer-optional-chain', ESLINT),
     {
       id: '@typescript-eslint/require-array-sort-compare',
       host: ESLINT,

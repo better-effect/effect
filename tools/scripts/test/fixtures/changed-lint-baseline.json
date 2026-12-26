@@ -106,8 +106,6 @@
     "@typescript-eslint/no-floating-promises": "d52c30b4c9881964",
     "@typescript-eslint/no-misused-promises": "ed69d1d594309d2d",
     "@typescript-eslint/no-namespace": "ed69d1d594309d2d",
-    "@typescript-eslint/no-shadow": "7c48bd7dc9c221de",
-    "@typescript-eslint/prefer-optional-chain": "ed69d1d594309d2d",
     "local/exact-message-assertion": "1acb7687339c639f",
     "local/no-guard-copy": "3c63f8458cbb2267",
     "local/no-module-state": "dd3ca894b0694215",

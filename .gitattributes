@@ -1,4 +1,4 @@
-docs/rules/lint-rules.md linguist-generated=true generator=script:package.json:gen:rules-page gate=spec:tools/scripts/test/render-rules-page.spec.ts
+docs/rules/lint-rules.md linguist-generated=true generator=nx:rules-page gate=spec:tools/scripts/test/render-rules-page.spec.ts
 docs/migration/exports/** linguist-generated=true generator=nx:export-migration gate=spec:tools/scripts/test/render-export-migration.spec.ts
 /pnpm-lock.yaml linguist-generated=true generator=tool:pnpm gate=ci:frozen-lockfile
 **/__snapshots__/** linguist-generated=true generator=tool:rstest gate=check:test

@@ -250,24 +250,22 @@
       "command": ["pnpm", "run", "gen:kit-reexports"]
     },
     {
-      "when": "^(?:packages/lint/src|tools/config/lint|packages/tools/lint-config/src)/",
-      "writes": "docs/rules/lint-rules.md",
-      "command": ["pnpm", "run", "gen:rules-page"]
+      "when": "^(?:docs/conversion/|packages/lint/src/mapping)",
+      "writes": "docs/migration/exports/",
+      "command": ["pnpm", "nx", "run", "tools:export-migration"]
     },
     {
       "when": "^(?:packages/lint/src/|docs/architecture/arc42/effect-deviations\\.md$)",
-      "writes": "docs/migration/effect-to-better-effect.md",
+      "writes": [
+        "docs/migration/effect-to-better-effect.md",
+        "docs/agent-guide/llms-migration.txt"
+      ],
       "command": ["pnpm", "nx", "run", "tools:migration-guide"]
     },
     {
-      "when": "^(?:packages/lint/src/|docs/architecture/arc42/effect-deviations\\.md$)",
-      "writes": "docs/agent-guide/llms-migration.txt",
-      "command": ["pnpm", "nx", "run", "tools:migration-guide", "--output-style=static"]
-    },
-    {
-      "when": "^(?:packages/lint/src/mapping|docs/conversion/)",
-      "writes": "docs/migration/exports/",
-      "command": ["pnpm", "nx", "run", "tools:export-migration"]
+      "when": "^(?:packages/lint/src|tools/config/lint|packages/tools/lint-config/src)/",
+      "writes": "docs/rules/lint-rules.md",
+      "command": ["pnpm", "nx", "run", "tools:rules-page"]
     }
   ],
   "commitAllow": [

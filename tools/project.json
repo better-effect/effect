@@ -530,6 +530,13 @@
         "command": "node --conditions=@better-effect/source tools/scripts/render-migration-guide.ts --write"
       }
     },
+    "rules-page": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/render-rules-page.ts --write"
+      }
+    },
     "export-paths": {
       "cache": false,
       "executor": "nx:run-commands",

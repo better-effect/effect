@@ -7,7 +7,6 @@
     "prepare": "husky",
     "gen:lint-config": "nx run tools-lint-config:run",
     "gen:kit-reexports": "node --conditions=@better-effect/source tools/scripts/kit-reexports.ts --write",
-    "gen:rules-page": "node --conditions=@better-effect/source tools/scripts/render-rules-page.ts --write",
     "preflight": "nx run tools-preflight:run",
     "check-result": "node --conditions=@better-effect/source ze-factory/apps/cli/src/check-result-main.ts",
     "setup-otel": "node --conditions=@better-effect/source ze-factory/apps/cli/src/setup-otel-main.ts",
