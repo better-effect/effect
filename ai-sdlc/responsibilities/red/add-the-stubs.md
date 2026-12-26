@@ -18,6 +18,7 @@
 <do>
 
 - Add only the missing types and stubs, in the files that the plan lists, in the forms of the backbone. They go into the test commit.
+- Run no generator: for each generated file, do as `ai-sdlc/responsibilities/green/commit-generator-output.md` says.
 - When the plan does not list the file, or the gate `red-scope` refuses it: add no `push`, and report a plan gap.
 
 </do>
