@@ -18,6 +18,8 @@ const MODULE_STATE = 'local/no-module-state';
 const FILE_WIDE = 'local/no-file-wide-disable';
 const EXACT_MESSAGE = 'local/exact-message-assertion';
 const ABUSIVE = 'unicorn/no-abusive-eslint-disable';
+const PASS_THROUGH = 'local/no-pass-through-module';
+const TOOL_SCRIPT_FILES = 'tools/scripts/**/*.ts';
 const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
 const TOOL_PACKAGE_SRC: readonly string[] = [
   'packages/tools/*/src/**/*.ts',
@@ -197,6 +199,17 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
       Object.keys(block.rules),
     );
     expect(oxlintRoot).not.toContain(EXACT_MESSAGE);
+  });
+
+  it('[BR-23] local/no-pass-through-module is an oxlint-only row that warns for the repository and fails a touched file', () => {
+    const found = rowOf(PASS_THROUGH);
+    const files = [...SRC, ...TOOL_PACKAGE_SRC, TOOL_SCRIPT_FILES];
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'warn', files },
+      { gate: 'changed', level: 'error', files },
+    ]);
+    expect(found?.internal).toHaveLength(2);
   });
 
   it('[BR-22] [regression] unicorn/no-abusive-eslint-disable is an oxlint-only row at error for every ts file', () => {

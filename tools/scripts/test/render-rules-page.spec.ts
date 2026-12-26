@@ -368,6 +368,27 @@ describe('render-rules-page command', () => {
     expect(await runRulesPage(write, noFix)).toBe(1);
     expect(existsSync(target)).toBe(false);
     expect(await runRulesPage(write, usable)).toBe(0);
-    expect(idsOf(readFileSync(target, 'utf8'))).toEqual(['usable-rule']);
+    expect(idsOf(readFileSync(target, 'utf8'))).toEqual([OFF_AT_ROOT, 'usable-rule']);
+  });
+
+  it('[RP-19] a borrowed rule that warns at the root with a reason is in the table with its scopes', async () => {
+    const folder = temporaryFolder();
+    const target = path.join(folder, 'page.md');
+    const source = catalogueModule(folder, 'plain.mjs', catalogueOf([row('plain-rule')]));
+    expect(await runRulesPage(['--write', '--file', target], source)).toBe(0);
+    const localRows = tableLinesOf(readFileSync(target, 'utf8'))
+      .map((line) =>
+        line
+          .split('|')
+          .map((cell) => cell.trim())
+          .filter((cell) => cell !== ''),
+      )
+      .filter(([rule = '']) => rule.startsWith('`local/'));
+    expect(localRows).toEqual([
+      [
+        '`local/no-pass-through-module`',
+        'warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts`',
+      ],
+    ]);
   });
 });

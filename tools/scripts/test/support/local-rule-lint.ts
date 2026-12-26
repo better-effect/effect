@@ -1,3 +1,4 @@
+import process from 'node:process';
 import { assert, expect } from '@rstest/core';
 import { Linter } from 'eslint';
 import type { ESLint } from 'eslint';
@@ -14,6 +15,7 @@ export function lintRule(
   ruleName: string,
   code: string,
   filename = 'packages/sample/src/sample.ts',
+  cwd = process.cwd(),
 ): readonly Linter.LintMessage[] {
   const rule: unknown = Reflect.get(plugin.rules, ruleName);
   expect(rule, `the plugin has the rule ${ruleName}`).toBeDefined();
@@ -25,16 +27,17 @@ export function lintRule(
     plugins: { local: registered },
     rules: { [`local/${ruleName}`]: 'error' },
   };
-  return new Linter({ configType: 'flat' }).verify(code, [config], { filename });
+  return new Linter({ configType: 'flat', cwd }).verify(code, [config], { filename });
 }
 
 export function reportsOfRule(
   ruleName: string,
   code: string,
   filename?: string,
+  cwd?: string,
 ): readonly Report[] {
   const ruleId = `local/${ruleName}`;
-  return lintRule(ruleName, code, filename).map((message): Report => {
+  return lintRule(ruleName, code, filename, cwd).map((message): Report => {
     const id = message.ruleId === ruleId ? message.messageId : undefined;
     return [id ?? message.message, message.line, message.column];
   });

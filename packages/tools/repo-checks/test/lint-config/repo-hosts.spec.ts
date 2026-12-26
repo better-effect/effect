@@ -37,6 +37,7 @@ const OXLINT_BORROWED = new Set([
   ...OXC_RULES,
   'unicorn/no-abusive-eslint-disable',
   'local/no-guard-copy',
+  'local/no-pass-through-module',
   'local/no-file-wide-disable',
   'local/exact-message-assertion',
 ]);
