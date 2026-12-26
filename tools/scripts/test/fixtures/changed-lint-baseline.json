@@ -44,6 +44,7 @@
     "@better-effect/no-floating-spawn": "ed69d1d594309d2d",
     "@better-effect/no-foreign-fail": "ed69d1d594309d2d",
     "@better-effect/no-generator-ops": "ed69d1d594309d2d",
+    "@better-effect/no-generic-airlock": "a4b2b10db4722cd1",
     "@better-effect/no-generic-error": "abb9c2357df41214",
     "@better-effect/no-hand-rolled-cache": "ed69d1d594309d2d",
     "@better-effect/no-handle-in-op-body": "ed69d1d594309d2d",
