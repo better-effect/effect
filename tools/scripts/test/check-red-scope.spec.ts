@@ -1,17 +1,16 @@
-import { rmSync } from 'node:fs';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { isRedScopePath } from '../check-red-scope.ts';
 import {
   RED_SPEC,
   SECOND_RED_SPEC,
   PLAIN_BODY,
-  tempDirs,
+  removeTempDirs,
   git,
   commit,
   makeRepo,
   remove,
   expectEnding,
-} from './support/pr-frozen.ts';
+} from '@better-effect/tools-test-support/pr-frozen';
 import {
   GENERATED_ATTRIBUTES,
   GENERATED_FILE,
@@ -28,11 +27,7 @@ import {
 
 const STUB_TEXT = 'export const stub = 1;\n';
 
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
+afterEach(removeTempDirs);
 
 describe('check-red-scope on the files of the RED commits', () => {
   it('[RS-01] a RED commit with specs, a src stub, a tools script stub and a changeset passes (valid)', () => {

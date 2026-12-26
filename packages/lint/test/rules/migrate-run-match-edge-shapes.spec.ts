@@ -257,7 +257,7 @@ describe('migrate-run on a data-last match', () => {
       { filename: FILE },
     );
 
-    expect(messages.map((message) => message.messageId)).toEqual(['autoRun']);
+    expect(messages.map((message) => message.messageId)).toStrictEqual(['autoRun']);
     expect(messages[0]?.message).toBe(
       "Effect's runner rejects on failure, while `run` never rejects. Fix: Write `unwrap(await run(op, deps))` where the caller relied on the rejection; see `#running`",
     );
