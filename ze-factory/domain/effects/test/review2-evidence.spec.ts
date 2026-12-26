@@ -273,6 +273,7 @@ describe('swap evidence: unit tests generated from this BDD description: Given t
     const asks = (stage: string, sha: string): string =>
       verdict(stage, sha).replace('APPROVED', 'CHANGES_REQUESTED');
     expect(out(asks('code-review', HEAD))).toBe('ok');
+    expect(out(asks('code-review', HEAD.slice(0, 12)))).toBe('ok');
     expect(out(asks('code-review', OTHER))).toContain('on the head of the PR');
     expect(out(verdict('code-review', HEAD))).toContain('asks for changes');
   });

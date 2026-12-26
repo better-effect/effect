@@ -247,8 +247,14 @@ export function siteOfRule(rule: string): SiteOfPlan {
   };
 }
 
-export function byteOrderMarkOf(source: string): string {
-  return source.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK : '';
+export async function readMarked(
+  context: FixContext,
+  file: string,
+): Promise<{ readonly mark: string; readonly text: string } | undefined> {
+  const source = await context.read(file);
+  if (source === undefined) return undefined;
+  const mark = source.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK : '';
+  return { mark, text: source.slice(mark.length) };
 }
 
 async function editFileOf<Plan>(
@@ -256,10 +262,9 @@ async function editFileOf<Plan>(
   editing: SiteEditing<Plan>,
   file: string,
 ): Promise<FileEdit | undefined> {
-  const source = await context.read(file);
-  if (source === undefined) return undefined;
-  const mark = byteOrderMarkOf(source);
-  const text = source.slice(mark.length);
+  const read = await readMarked(context, file);
+  if (read === undefined) return undefined;
+  const { mark, text } = read;
   editing.records.length = 0;
   const messages = await lintSiteFile(editing.eslint, context.cwd, file, text);
   const edits: TextEdit[] = [];

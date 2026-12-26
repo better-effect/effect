@@ -45,6 +45,15 @@ describe('the runner writes each generated file that .gitattributes names', () =
     expect(runnerGenerators('{"generators":[{"writes":"a"},1]}')).toStrictEqual([]);
   });
 
+  it('[GFR-06] an entry that writes a list of places counts for each place', () => {
+    const command = ['pnpm', 'x'];
+    const config = JSON.stringify({ generators: [{ writes: ['a.md', 'b/', 3], command }] });
+    expect(runnerGenerators(config)).toStrictEqual([
+      { writes: 'a.md', command },
+      { writes: 'b/', command },
+    ]);
+  });
+
   it('[GFR-05] each marked file of this repository has its entry, and the rules page is marked', () => {
     const marked = markedFiles(read('.gitattributes'));
     expect(marked.map(({ pattern }) => pattern)).toContain('docs/rules/lint-rules.md');

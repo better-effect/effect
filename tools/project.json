@@ -336,7 +336,13 @@
     },
     "test-lint-fixtures": {
       "dependsOn": [{ "projects": ["core"], "target": "build" }],
-      "inputs": ["toolsBase", "toolsShared", "toolsRepo", "{projectRoot}/scripts/lint-host-run.ts"],
+      "inputs": [
+        "toolsBase",
+        "toolsShared",
+        "toolsRepo",
+        "{projectRoot}/scripts/lint-host-run.ts",
+        "{projectRoot}/scripts/test/support/local-rule-lint.ts"
+      ],
       "executor": "nx:run-commands",
       "options": {
         "command": "rstest run lint-fixtures/test/",

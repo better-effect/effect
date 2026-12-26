@@ -97,6 +97,7 @@ describe('author-decode: unit tests generated from this BDD description: Given t
     expect(toReview({ ...review, author_association: 'NONE' }, NOBODY)).toStrictEqual({
       ...wholeReview,
       trusted: false,
+      association: 'NONE',
     });
     expect(
       toPull(pullRow({ user: { login: 'bot-one' }, author_association: 'NONE' }), TRUST),

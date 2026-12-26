@@ -69,7 +69,6 @@
         { "env": "FORCE_COLOR" },
         { "env": "NO_COLOR" },
         "{workspaceRoot}/packages/kernel/test/support/**/*",
-        "{workspaceRoot}/package.json",
         "{workspaceRoot}/tsconfig.json"
       ]
     },

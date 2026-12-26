@@ -26,9 +26,9 @@ export function runnerGenerators(config: string): readonly RunnerGenerator[] {
   return (isArray(listed) ? listed : []).flatMap((entry) => {
     const writes = isRecord(entry) ? entry['writes'] : undefined;
     const command = isRecord(entry) ? entry['command'] : undefined;
-    return isString(writes) && isArray(command)
-      ? [{ writes, command: command.filter(isString) }]
-      : [];
+    if (!isArray(command)) return [];
+    const places = (isArray(writes) ? writes : [writes]).filter(isString);
+    return places.map((place) => ({ writes: place, command: command.filter(isString) }));
   });
 }
 

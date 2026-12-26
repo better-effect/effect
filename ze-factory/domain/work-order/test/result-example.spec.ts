@@ -69,7 +69,7 @@ describe('result-example: unit tests generated from this BDD description: Given 
       expect(renderOrder(order)).toContain('- `verification`: REQUIRED in each result that holds');
     }
     expect(renderOrder(orderOf('plan'))).toContain(
-      'one of the effects `swap-state-label`. A top-level field, 1 to 2000 characters',
+      'one of the effects `swap-state-label`, `close-issue`. A top-level field, 1 to 2000 characters',
     );
     expect(JSON.stringify(RESULT_SCHEMA)).toContain('Required, and not empty, when effects holds');
   });

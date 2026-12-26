@@ -10,9 +10,9 @@ import {
   LEFT_HELPER_HIDDEN,
   LEFT_HELPER_UNREACHABLE,
   applyEdits,
-  byteOrderMarkOf,
   hasCommentIn,
   lintSiteFile,
+  readMarked,
   resolveVariable,
   siteLinter,
   testFilesOf,
@@ -361,10 +361,9 @@ async function editOf(
   found: FileRecord[],
   file: string,
 ): Promise<FileEdit | undefined> {
-  const source = await context.read(file);
-  if (source === undefined) return undefined;
-  const mark = byteOrderMarkOf(source);
-  const text = source.slice(mark.length);
+  const read = await readMarked(context, file);
+  if (read === undefined) return undefined;
+  const { mark, text } = read;
   found.length = 0;
   await lintSiteFile(eslint, context.cwd, file, text);
   const [recorded] = found;

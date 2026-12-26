@@ -1,5 +1,6 @@
 import { ALWAYS_MARKERS, newestOfKey } from './marker-keys.ts';
 import type { ItemMarker, MarkerKey } from './marker-keys.ts';
+import { sameSha } from '@better-effect/zf-model';
 import type { WorkState } from '@better-effect/zf-model';
 import type { RowRule } from './transition-rows.ts';
 
@@ -226,7 +227,7 @@ const RULES: Readonly<Record<string, Rule>> = Object.freeze({
   'code-changes-swap-repair': ({ evidence: { newest, prHead } }) =>
     newest?.key === 'verdict-changes-requested' &&
     newest.stage === 'code-review' &&
-    newest.sha === prHead
+    sameSha(newest.sha, prHead)
       ? undefined
       : NO_CHANGES_ON_HEAD,
 });
