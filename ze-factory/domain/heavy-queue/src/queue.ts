@@ -386,15 +386,22 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     const dropped = new Set(asks.filter(({ cancelled }) => cancelled()));
     let rest = state;
     for (const { job } of dropped) rest = drop(rest, job.id);
-    const isOpen = (group: HeavyGroup): boolean =>
-      hasWaiting(rest, group) &&
-      startableIDs(rest, group, widthOf(group), windows.slots(group, now)).length > 0;
-    const open = new Set(GROUPS.filter(isOpen));
-    for (const { job } of asks) if (!open.has(job.group)) stoodBack.delete(job.id);
-    const at = new Map(rest.waiting.map((job, index) => [job.id, index]));
+    const startable = new Map(
+      GROUPS.map((group) => [
+        group,
+        hasWaiting(rest, group)
+          ? startableIDs(rest, group, widthOf(group), windows.slots(group, now))
+          : [],
+      ]),
+    );
+    const isOpen = ({ job }: Pick<Ask, 'job'>): boolean =>
+      (startable.get(job.group) ?? []).length > 0;
+    for (const { job } of asks) if (!isOpen({ job })) stoodBack.delete(job.id);
+    const line = [...[...startable.values()].flat(), ...rest.waiting.map(({ id }) => id)];
+    const turnOf = new Map([...new Set(line)].map((id, index) => [id, index]));
     const others = asks
-      .filter((ask) => !dropped.has(ask) && open.has(ask.job.group))
-      .toSorted((a, b) => (at.get(a.job.id) ?? 0) - (at.get(b.job.id) ?? 0));
+      .filter((ask) => !dropped.has(ask) && isOpen(ask))
+      .toSorted((a, b) => (turnOf.get(a.job.id) ?? 0) - (turnOf.get(b.job.id) ?? 0));
     return [...dropped, ...others];
   };
   const looks =
@@ -416,7 +423,8 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     op('heavy-wait-turn')(async (ctx) => {
       const ask = { job, cancelled };
       try {
-        let turn = await ctx.use(step(ask));
+        const joins = looks?.isInRound() === true;
+        let turn = joins ? undefined : await ctx.use(step(ask));
         while (turn === undefined) {
           tellSlow(job, clock.now());
           turn = await ctx.use(nextStep(ask));

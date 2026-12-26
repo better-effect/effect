@@ -14,7 +14,9 @@ import type { HeavyGroup, QueueState } from '../src/queue-state.ts';
 import { searchSchedule } from './support/schedule.ts';
 
 const SEEDS_EACH = 100;
-const SHARED_LOOK_SEEDS = [54, 389, 747, 1328, 2869, 6475, 8072, 9937, 13_969, 15_367] as const;
+const SHARED_LOOK_SEEDS = [
+  54, 389, 747, 1328, 2869, 6475, 8072, 9937, 9937, 13_804, 13_969, 15_367, 15_813, 23_094,
+] as const;
 const SLOW_MS = 60_000;
 
 function added(state: QueueState, slot: string, group: HeavyGroup, follows = false) {

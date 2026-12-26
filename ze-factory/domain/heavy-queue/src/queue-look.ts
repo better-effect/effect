@@ -10,6 +10,7 @@ export interface LookRule<T, D> {
 }
 export interface TurnLook<T, D> {
   readonly wake: () => void;
+  readonly isInRound: () => boolean;
   readonly wait: (item: T) => Op<D>;
 }
 
@@ -21,7 +22,7 @@ export function turnLook<T, D>(
 ): TurnLook<T, D> {
   const waiters = new Map<T, () => void>();
   const decided = new Map<T, D>();
-  let round: readonly T[] = [];
+  let round: Set<T> | undefined;
   let leader: T | undefined;
   let isNapping = false;
   let isMissed = false;
@@ -36,13 +37,11 @@ export function turnLook<T, D>(
         isNapping = false;
       }
     });
-  const nextWinner = (): T | undefined => {
-    while (round.length > 0) {
-      const [item, ...rest] = round;
-      round = rest;
-      if (item === undefined || !waiters.has(item)) continue;
+  const nextWinner = (won: Set<T>): T | undefined => {
+    for (const item of rule.asksOf([...waiters.keys()].filter((each) => !won.has(each)))) {
       const decision = rule.decide(item);
       if (decision === undefined) continue;
+      won.add(item);
       decided.set(item, decision);
       return item;
     }
@@ -50,17 +49,18 @@ export function turnLook<T, D>(
   };
   const lead = (item: T): Op<void> =>
     op('heavy-round')(async (ctx) => {
-      if (round.length > 0) await clock.sleep(TURN_MS, { signal: ctx.signal });
-      else {
+      if (round === undefined) {
         await ctx.use(nap());
         isMissed = false;
-        round = rule.asksOf([...waiters.keys()]);
-      }
-      for (let winner = nextWinner(); winner !== undefined; winner = nextWinner()) {
+      } else await clock.sleep(TURN_MS, { signal: ctx.signal });
+      const won = round ?? new Set<T>();
+      round = won;
+      for (let winner = nextWinner(won); winner !== undefined; winner = nextWinner(won)) {
         if (winner === item) return;
         waiters.get(winner)?.();
         await clock.sleep(TURN_MS, { signal: ctx.signal });
       }
+      round = undefined;
     });
   const leave = (item: T): void => {
     const isAborted = !decided.delete(item);
@@ -68,10 +68,12 @@ export function turnLook<T, D>(
     if (leader !== item) return;
     isMissed ||= isAborted;
     [leader] = waiters.keys();
-    if (leader !== undefined) waiters.get(leader)?.();
+    if (leader === undefined) round = undefined;
+    else waiters.get(leader)?.();
   };
 
   return {
+    isInRound: () => round !== undefined,
     wake: () => {
       if (isNapping) turns.wake();
       else isMissed = waiters.size > 0;

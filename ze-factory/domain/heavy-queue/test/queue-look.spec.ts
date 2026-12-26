@@ -74,7 +74,7 @@ function queueOf(options: Partial<HeavyQueueOptions>) {
   return { clock, ask, slotsOf, loads: () => loads };
 }
 
-describe('shared look of the heavy queue: unit tests generated from this BDD description: Given many jobs that wait, When sharedLook is on, Then one timer looks for all of them (HQL-01), a wake looks at once and wins are told in order (HQL-02), a wake between two naps is not lost (HQL-03), a waiter that leaves hands the timer on (HQL-04), the last one leaves no timer (HQL-05), a cancelled job is dropped and a slow job is told once (HQL-06), the machine is read once for each look and not once for each waiter (HQL-07), and an upkeep job that a worker waits for takes a prepare lane only when upkeepLane says so (HQL-08, HQL-09)', () => {
+describe('shared look of the heavy queue: unit tests generated from this BDD description: Given many jobs that wait, When sharedLook is on, Then one timer looks for all of them (HQL-01), a wake looks at once and wins are told in order (HQL-02), a wake between two naps is not lost (HQL-03), a waiter that leaves hands the timer on (HQL-04), the last one leaves no timer (HQL-05), a job that comes in a round is asked in it (HQL-10), a job that waits again in the round of its turn gets the next turn at the next look (HQL-11), a cancelled job is dropped and a slow job is told once (HQL-06), the machine is read once for each look and not once for each waiter (HQL-07), and an upkeep job that a worker waits for takes a prepare lane only when upkeepLane says so (HQL-08, HQL-09)', () => {
   it('[HQL-01] three waiters share one timer and one look (valid)', async () => {
     const { clock, asked, open, told, wait } = lookOf();
     const jobs = ['a', 'b', 'c'].map(wait);
@@ -120,6 +120,41 @@ describe('shared look of the heavy queue: unit tests generated from this BDD des
     await clock.advance(5);
     await Promise.all(jobs);
     expect(told).toStrictEqual(['go b', 'go a']);
+  });
+
+  it('[HQL-10] a job that comes while a round tells its winners joins the line and is asked in the same round (exceptional)', async () => {
+    const { clock, open, looks, told, wait, asked } = lookOf();
+    open.add('a').add('b');
+    const jobs = ['a', 'b'].map(wait);
+    await clock.advance(0);
+    expect(looks.isInRound()).toBe(false);
+    looks.wake();
+    await clock.advance(0);
+    expect(told).toStrictEqual(['go a']);
+    expect(looks.isInRound()).toBe(true);
+    open.add('late');
+    jobs.push(wait('late'));
+    await clock.advance(1);
+    await clock.advance(1);
+    await Promise.all(jobs);
+    expect(told).toStrictEqual(['go a', 'go b', 'go late']);
+    expect(asked).toStrictEqual([['a', 'b'], ['b', 'late'], ['late']]);
+    expect(looks.isInRound()).toBe(false);
+  });
+
+  it('[HQL-11] a job that waits again in the round of its turn is not told twice, and the next look tells it (invalid)', async () => {
+    const { clock, open, looks, told, wait } = lookOf();
+    open.add('a').add('b');
+    const jobs = ['a', 'b'].map(wait);
+    await clock.advance(0);
+    looks.wake();
+    await clock.advance(0);
+    jobs.push(wait('a'));
+    for (let ms = 0; ms < 5; ms += 1) await clock.advance(1);
+    expect(told).toStrictEqual(['go a', 'go b']);
+    await clock.advance(POLL);
+    await Promise.all(jobs);
+    expect(told).toStrictEqual(['go a', 'go b', 'go a']);
   });
 
   it('[HQL-04] the waiter with the timer is aborted and the others still get their look (exceptional)', async () => {
