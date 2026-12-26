@@ -19,6 +19,14 @@ function stepListOf(found: unknown, needed: readonly string[]): readonly string[
 
 export function prepareStepsOf(
   found: unknown,
+): Readonly<Record<string, readonly string[]>> | undefined;
+export function prepareStepsOf(
+  found: unknown,
+  at: string,
+  problems: string[],
+): Readonly<Record<string, readonly string[]>> | undefined;
+export function prepareStepsOf(
+  found: unknown,
 ): Readonly<Record<string, readonly string[]>> | undefined {
   if (!isRecord(found)) return undefined;
   const entries: [string, readonly string[]][] = [];
