@@ -98,7 +98,7 @@ async function expectNamedFileFixed(main: string): Promise<void> {
     'src/find.ts': FIND_SOURCE,
   });
   const texts = await generate(dir, ['src/find.ts']);
-  expect([...texts.keys()]).toEqual(['src/find.ts']);
+  expect([...texts.keys()]).toStrictEqual(['src/find.ts']);
   expect(texts.get('src/find.ts')).toBe(FIXED_FIND);
 }
 
