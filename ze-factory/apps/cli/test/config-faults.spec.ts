@@ -10,7 +10,7 @@ function faultsOf(patch: Record<string, unknown>): unknown {
   return found.kind === 'ok' ? found.value.faults : found.error.message;
 }
 
-describe('config key faults: unit tests generated from this BDD description: Given the text of a config file with or without the key faults, When the start decodes the config, Then a missing key leaves the old behaviour and an empty section turns each number off (CFFL-01), the numbers are kept as written (CFFL-02), a wrong section or number is refused with its name (CFFL-03), and the file of the repository turns the retries on (CFFL-04), and the flag keepMainOutputs is read the same way (CFFL-05), and so is mergeMainInRun (CFFL-06), and waitForLimit (CFFL-08)', () => {
+describe('config key faults: unit tests generated from this BDD description: Given the text of a config file with or without the key faults, When the start decodes the config, Then a missing key leaves the old behaviour and an empty section turns each number off (CFFL-01), the numbers are kept as written (CFFL-02), a wrong section or number is refused with its name (CFFL-03), and the file of the repository turns the retries on (CFFL-04), and the flag keepMainOutputs is read the same way (CFFL-05), and so is mergeMainInRun (CFFL-06), and waitForLimit (CFFL-08), and testsAfterMain (CFFL-09)', () => {
   it('[CFFL-01] no key gives no field, and an empty section gives no waits and no requeues (valid)', () => {
     expect(faultsOf({})).toBeUndefined();
     expect(faultsOf({ faults: {} })).toMatchObject({ retryWaitsSeconds: [], requeues: 0 });
@@ -49,6 +49,7 @@ describe('config key faults: unit tests generated from this BDD description: Giv
       keepMainOutputs: true,
       mergeMainInRun: true,
       waitForLimit: true,
+      testsAfterMain: true,
     });
   });
 
@@ -90,5 +91,13 @@ describe('config key faults: unit tests generated from this BDD description: Giv
         'the config file has no valid faults.mergeMainInRun',
       );
     }
+  });
+
+  it('[CFFL-09] testsAfterMain is kept as written, is absent with no value, and is refused by its name when it is no boolean (valid, invalid)', () => {
+    expect(faultsOf({ faults: { testsAfterMain: true } })).toMatchObject({ testsAfterMain: true });
+    expect(faultsOf({ faults: {} })).not.toHaveProperty('testsAfterMain');
+    expect(faultsOf({ faults: { testsAfterMain: 'yes' } })).toBe(
+      'the config file has no valid faults.testsAfterMain',
+    );
   });
 });
