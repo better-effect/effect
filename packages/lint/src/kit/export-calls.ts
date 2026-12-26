@@ -133,18 +133,21 @@ function meaningOf(
   return meaningOf(file, expression['object'], open) === 'module' ? 'export' : undefined;
 }
 
+export function exportSourceTest(
+  context: Context,
+  modules: readonly string[],
+): (source: string) => boolean {
+  return (source) =>
+    BORDER_EXPORT_SOURCES.includes(source) ||
+    importsModule(context.filename, context.cwd, source, modules);
+}
+
 export function exportCallees(
   context: Context,
   program: Node,
   origin: ExportOrigin,
 ): (callee: unknown) => boolean {
-  const imports = exportImports(
-    program,
-    origin.name,
-    (source) =>
-      BORDER_EXPORT_SOURCES.includes(source) ||
-      importsModule(context.filename, context.cwd, source, origin.modules),
-  );
+  const imports = exportImports(program, origin.name, exportSourceTest(context, origin.modules));
   const file: FileReading = { context, exportName: origin.name, imports };
   return (callee) => meaningOf(file, callee, new Set()) === 'export';
 }

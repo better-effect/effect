@@ -90,6 +90,7 @@ Rules of the migrate-from-effect preset:
 - no-unmapped-failure
 - no-unsafe-transient
 - no-unused-deps
+- no-unwrap-alias
 - no-use-in-stream-callback
 - no-wildcard-module-syntax
 - no-wire-deps

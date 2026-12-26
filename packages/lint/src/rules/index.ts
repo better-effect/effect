@@ -91,6 +91,7 @@ import { noUnmappedFailureRule } from './no-unmapped-failure.ts';
 import { noUntypedFailureRule } from './no-untyped-failure.ts';
 import { noUnusedDepsRule } from './no-unused-deps.ts';
 import { noUseInStreamCallbackRule } from './no-use-in-stream-callback.ts';
+import { noUnwrapAliasRule } from './no-unwrap-alias.ts';
 import { noWeakmapSideTableRule } from './no-weakmap-side-table.ts';
 import { noWireDepsRule } from './no-wire-deps.ts';
 import { raceSemanticsRule } from './race-semantics.ts';
@@ -192,6 +193,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-untyped-failure': noUntypedFailureRule,
   'no-unused-deps': noUnusedDepsRule,
   'no-use-in-stream-callback': noUseInStreamCallbackRule,
+  'no-unwrap-alias': noUnwrapAliasRule,
   'no-weakmap-side-table': noWeakmapSideTableRule,
   'no-wire-deps': noWireDepsRule,
   'race-semantics': raceSemanticsRule,
