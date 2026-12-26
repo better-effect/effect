@@ -40,6 +40,10 @@ const valid: ValidCase[] = [
     ),
   },
   {
+    name: '[migrate-gen][T-1391] a parameter that hides the core op is not the core op (invalid)',
+    code: lines(CORE, "export const f = (op: Local) => op('a')(async ({ use }) => 1);"),
+  },
+  {
     name: '[migrate-gen][T-1391] an op tree that still reads Effect is left for a later pass (invalid)',
     code: lines(
       CORE,

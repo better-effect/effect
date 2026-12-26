@@ -68,8 +68,8 @@ describe('the overflow executor: unit tests generated from this BDD description:
   });
 
   it('[OVF-04] a gate that CI cannot judge stays here with no event (invalid)', async () => {
-    const { calls, executor, log } = rigOf(1e6, ['clean-room']);
-    await run(executor.run({ ...ASK, gate: 'clean-room' }));
+    const { calls, executor, log } = rigOf(1e6, ['red-proof']);
+    await run(executor.run({ ...ASK, gate: 'red-proof' }));
     expect([calls, log.events]).toStrictEqual([[], []]);
   });
 

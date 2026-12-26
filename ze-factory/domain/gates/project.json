@@ -17,7 +17,8 @@
         {
           "env": "NO_COLOR"
         },
-        "{workspaceRoot}/.github/workflows/runner-gates.yml"
+        "{workspaceRoot}/.github/workflows/runner-gates.yml",
+        "{workspaceRoot}/ze-factory/config/ze-factory.json"
       ],
       "options": {
         "command": "rstest run",
