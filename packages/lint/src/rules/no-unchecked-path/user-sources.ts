@@ -24,13 +24,13 @@ const PROCESS_GLOBAL: ReadonlySet<string> = new Set(['process']);
 
 const PROCESS_MODULES: ReadonlySet<string> = new Set(['node:process', 'process']);
 
-const MODULE_HOLDERS: ReadonlySet<string> = new Set(['default', '*']);
+export const MODULE_HOLDERS: ReadonlySet<string> = new Set(['default', '*']);
 
 const REQUEST_NAMES: ReadonlySet<string> = new Set(['req', 'request']);
 
 const EVENT_NAMES: ReadonlySet<string> = new Set(['event']);
 
-const ARGUMENT_VECTOR = 'argv';
+export const ARGUMENT_VECTOR = 'argv';
 
 const REQUEST_PARTS: ReadonlySet<string> = new Set([
   'params',
@@ -74,11 +74,17 @@ export function textOf(reading: FileReading, node: NodeRecord): string {
   return reading.context.sourceCode.getText(asNode(node));
 }
 
+export function bare(node: unknown): NodeRecord | undefined {
+  const target = unwrapped(node);
+  return target?.['type'] === 'ChainExpression' ? unwrapped(target['expression']) : target;
+}
+
 export function importOf(reading: FileReading, node: unknown): ImportedName | undefined {
-  const name = identifierName(node);
-  if (name === undefined || !isRecord(node)) return undefined;
+  const target = bare(node);
+  const name = identifierName(target);
+  if (name === undefined || target === undefined) return undefined;
   const entry = reading.imports.get(name);
-  return entry !== undefined && resolvesToImport(scopeOf(reading.context, node), name)
+  return entry !== undefined && resolvesToImport(scopeOf(reading.context, target), name)
     ? entry
     : undefined;
 }
@@ -94,15 +100,21 @@ export function isGlobalNamed(
   return variable === undefined || variable.defs.length === 0;
 }
 
+export function staticKey(node: unknown): string | undefined {
+  const target = unwrapped(node);
+  const value = target?.['type'] === 'Literal' ? target['value'] : undefined;
+  return typeof value === 'number' ? String(value) : stringTextOf(target);
+}
+
 export function memberName(member: NodeRecord): string | undefined {
   const property = member['property'];
-  return member['computed'] === true ? stringTextOf(property) : identifierName(property);
+  return member['computed'] === true ? staticKey(property) : identifierName(property);
 }
 
 export function keyName(property: NodeRecord): string | undefined {
   const key = property['key'];
-  if (property['computed'] === true) return stringTextOf(key);
-  return identifierName(key) ?? stringTextOf(key);
+  if (property['computed'] === true) return staticKey(key);
+  return identifierName(key) ?? staticKey(key);
 }
 
 export function patternProperty(pattern: unknown, name: NodeRecord): NodeRecord | undefined {
@@ -127,11 +139,6 @@ export function constantOf(reading: FileReading, node: NodeRecord): Constant | u
   return isRecord(declaration) && declaration['kind'] === 'const'
     ? { declarator, name }
     : undefined;
-}
-
-function bare(node: unknown): NodeRecord | undefined {
-  const target = unwrapped(node);
-  return target?.['type'] === 'ChainExpression' ? unwrapped(target['expression']) : target;
 }
 
 interface Definition {

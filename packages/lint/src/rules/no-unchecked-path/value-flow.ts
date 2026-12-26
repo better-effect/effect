@@ -3,6 +3,8 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import { unwrapped } from '../../kit/local-binding.ts';
 import { listOf } from '../../kit/node-guards.ts';
 import {
+  ARGUMENT_VECTOR,
+  bare,
   constantOf,
   importOf,
   isArgumentVector,
@@ -10,7 +12,9 @@ import {
   isSourcePart,
   keyName,
   memberName,
+  MODULE_HOLDERS,
   patternProperty,
+  staticKey,
   textOf,
   userSourceOf,
 } from './user-sources.ts';
@@ -55,9 +59,15 @@ const GLOBAL_FUNCTIONS: ReadonlySet<string> = new Set([
   'decodeURIComponent',
 ]);
 
-const SCRIPT_ENTRIES: ReadonlySet<unknown> = new Set([0, 1, '0', '1']);
+const SCRIPT_ENTRIES: ReadonlySet<string | undefined> = new Set(['0', '1']);
+
+const ARRAY_INDEX = /^(?:0|[1-9]\d*)$/u;
+
+const ENTRY_METHOD = 'at';
 
 const CLEAN_MEMBER = 'length';
+
+type Keys = readonly (string | undefined)[];
 
 function follow(walk: Walk, node: unknown): string | undefined {
   const target = unwrapped(node);
@@ -74,41 +84,69 @@ function firstSource(walk: Walk, nodes: readonly unknown[]): string | undefined 
   return undefined;
 }
 
-function followKey(walk: Walk, declarator: NodeRecord, name: NodeRecord): string | undefined {
-  const value = declarator['init'];
-  const property = patternProperty(declarator['id'], name);
-  const key = property?.['key'];
-  if (isRecord(key) && SCRIPT_ENTRIES.has(key['value'])) {
-    return isArgumentVector(walk.reading, value) ? undefined : follow(walk, value);
+function arrayOf(reading: FileReading, node: unknown): NodeRecord | undefined {
+  const seen = new Set<NodeRecord>();
+  let target = bare(node);
+  while (target?.['type'] === 'Identifier') {
+    const constant = constantOf(reading, target);
+    if (constant === undefined || seen.has(constant.declarator)) return undefined;
+    if (constant.declarator['id'] !== constant.name) return undefined;
+    seen.add(constant.declarator);
+    target = bare(constant.declarator['init']);
   }
-  const part = property === undefined ? undefined : keyName(property);
-  if (part === CLEAN_MEMBER) return undefined;
-  if (part === undefined || !isRecord(value) || !isSourcePart(walk.reading, value, part)) {
-    return follow(walk, value);
-  }
-  return `${textOf(walk.reading, value)}.${part}`;
+  return target?.['type'] === 'ArrayExpression' ? target : undefined;
 }
 
-function followEntry(walk: Walk, declarator: NodeRecord, name: NodeRecord): string | undefined {
-  const pattern = declarator['id'];
-  const value = declarator['init'];
-  const entries = isRecord(pattern) ? listOf(pattern['elements']) : [];
+function elementOf(
+  reading: FileReading,
+  node: unknown,
+  key: string | undefined,
+): { readonly element: unknown } | undefined {
+  if (key === undefined || !ARRAY_INDEX.test(key)) return undefined;
+  const array = arrayOf(reading, node);
+  if (array === undefined) return undefined;
+  const elements = listOf(array['elements']);
+  const index = Number(key);
+  const isShifted = elements
+    .slice(0, index + 1)
+    .some((element) => isRecord(element) && element['type'] === 'SpreadElement');
+  return isShifted ? undefined : { element: elements[index] };
+}
+
+function isScriptRead(reading: FileReading, vector: unknown, key: string | undefined): boolean {
+  return SCRIPT_ENTRIES.has(key) && isArgumentVector(reading, vector);
+}
+
+function followPath(walk: Walk, value: unknown, keys: Keys): string | undefined {
+  if (keys.length === 0) return follow(walk, value);
+  const [key, ...rest] = keys;
+  if (keys.includes(CLEAN_MEMBER) || isScriptRead(walk.reading, value, key)) return undefined;
+  if (key !== undefined && isRecord(value) && isSourcePart(walk.reading, value, key)) {
+    const isScript = key === ARGUMENT_VECTOR && SCRIPT_ENTRIES.has(rest[0]);
+    return isScript ? undefined : `${textOf(walk.reading, value)}.${key}`;
+  }
+  const selected = elementOf(walk.reading, value, key);
+  return selected === undefined ? follow(walk, value) : followPath(walk, selected.element, rest);
+}
+
+function propertyKeys(pattern: NodeRecord, name: NodeRecord): Keys {
+  const property = patternProperty(pattern, name);
+  return property === undefined ? [] : [keyName(property), ...keysTo(property['value'], name)];
+}
+
+function entryKeys(pattern: NodeRecord, name: NodeRecord): Keys {
+  const entries = listOf(pattern['elements']);
   const index = entries.findIndex((entry) => isRecord(entry) && isInside(name, entry));
   const entry = entries[index];
-  const isScript = SCRIPT_ENTRIES.has(index) && isRecord(entry) && entry['type'] !== 'RestElement';
-  return isScript && isArgumentVector(walk.reading, value) ? undefined : follow(walk, value);
+  if (!isRecord(entry) || entry['type'] === 'RestElement') return [];
+  return [String(index), ...keysTo(entry, name)];
 }
 
-function followDeclarator(
-  walk: Walk,
-  declarator: NodeRecord,
-  name: NodeRecord,
-): string | undefined {
-  const pattern = declarator['id'];
-  const type = isRecord(pattern) ? pattern['type'] : undefined;
-  if (type === 'ObjectPattern') return followKey(walk, declarator, name);
-  if (type === 'ArrayPattern') return followEntry(walk, declarator, name);
-  return follow(walk, declarator['init']);
+function keysTo(pattern: unknown, name: NodeRecord): Keys {
+  if (!isRecord(pattern) || pattern === name) return [];
+  if (pattern['type'] === 'ObjectPattern') return propertyKeys(pattern, name);
+  if (pattern['type'] === 'ArrayPattern') return entryKeys(pattern, name);
+  return keysTo(pattern['left'], name);
 }
 
 function followConstant(walk: Walk, { declarator, name }: Constant): string | undefined {
@@ -116,7 +154,8 @@ function followConstant(walk: Walk, { declarator, name }: Constant): string | un
   const loop = isRecord(declaration) ? declaration['parent'] : undefined;
   const isListed =
     isRecord(loop) && loop['type'] === 'ForOfStatement' && loop['left'] === declaration;
-  return isListed ? follow(walk, loop['right']) : followDeclarator(walk, declarator, name);
+  if (isListed) return follow(walk, loop['right']);
+  return followPath(walk, declarator['init'], keysTo(declarator['id'], name));
 }
 
 function followName(walk: Walk, node: NodeRecord): string | undefined {
@@ -124,19 +163,12 @@ function followName(walk: Walk, node: NodeRecord): string | undefined {
   return constant === undefined ? undefined : followConstant(walk, constant);
 }
 
-function isScriptEntry(walk: Walk, member: NodeRecord): boolean {
-  const property = member['property'];
-  return (
-    member['computed'] === true &&
-    isRecord(property) &&
-    SCRIPT_ENTRIES.has(property['value']) &&
-    isArgumentVector(walk.reading, member['object'])
-  );
-}
-
 function followMember(walk: Walk, member: NodeRecord): string | undefined {
-  if (memberName(member) === CLEAN_MEMBER || isScriptEntry(walk, member)) return undefined;
-  return follow(walk, member['object']);
+  const key = memberName(member);
+  const object = member['object'];
+  if (key === CLEAN_MEMBER || isScriptRead(walk.reading, object, key)) return undefined;
+  const selected = elementOf(walk.reading, object, key);
+  return follow(walk, selected === undefined ? object : selected.element);
 }
 
 function isModuleFunction(reading: FileReading, callee: NodeRecord): boolean {
@@ -149,19 +181,33 @@ function isModuleFunction(reading: FileReading, callee: NodeRecord): boolean {
   return name !== undefined && MODULE_FUNCTIONS.get(entry.source)?.has(name) === true;
 }
 
+function followMethod(walk: Walk, callee: NodeRecord, call: NodeRecord): string | undefined {
+  const [first] = listOf(call['arguments']);
+  const isScript =
+    memberName(callee) === ENTRY_METHOD &&
+    isScriptRead(walk.reading, callee['object'], staticKey(first));
+  return isScript ? undefined : follow(walk, callee);
+}
+
 function followCall(walk: Walk, call: NodeRecord): string | undefined {
-  const callee = unwrapped(call['callee']);
+  const callee = bare(call['callee']);
   if (callee === undefined) return undefined;
   const passes =
     isGlobalNamed(walk.reading, callee, GLOBAL_FUNCTIONS) || isModuleFunction(walk.reading, callee);
   if (passes) return firstSource(walk, listOf(call['arguments']));
-  return callee['type'] === 'MemberExpression' ? follow(walk, callee) : undefined;
+  return callee['type'] === 'MemberExpression' ? followMethod(walk, callee, call) : undefined;
 }
 
 function isURLClass(reading: FileReading, callee: unknown): boolean {
-  if (isGlobalNamed(reading, callee, URL_GLOBAL)) return true;
-  const entry = importOf(reading, callee);
-  return entry?.imported === URL_CLASS && URL_MODULES.has(entry.source);
+  const target = bare(callee);
+  if (isGlobalNamed(reading, target, URL_GLOBAL)) return true;
+  if (target?.['type'] !== 'MemberExpression') {
+    const named = importOf(reading, target);
+    return named?.imported === URL_CLASS && URL_MODULES.has(named.source);
+  }
+  const holder = importOf(reading, target['object']);
+  if (holder === undefined || memberName(target) !== URL_CLASS) return false;
+  return MODULE_HOLDERS.has(holder.imported) && URL_MODULES.has(holder.source);
 }
 
 function followNew(walk: Walk, node: NodeRecord): string | undefined {

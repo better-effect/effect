@@ -1,7 +1,6 @@
 import { nodesOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { unwrapped } from '../../kit/local-binding.ts';
-import { importOf, memberName, textOf } from './user-sources.ts';
+import { bare, importOf, memberName, textOf } from './user-sources.ts';
 import type { FileReading } from './user-sources.ts';
 
 export interface PathArguments {
@@ -78,7 +77,7 @@ function chainOf(callee: NodeRecord): Chain {
   let current: NodeRecord | undefined = callee;
   while (current?.['type'] === 'MemberExpression') {
     names.unshift(memberName(current));
-    current = unwrapped(current['object']);
+    current = bare(current['object']);
   }
   return { root: current, names };
 }
@@ -105,7 +104,7 @@ function leadingPaths(call: NodeRecord, count: number): readonly NodeRecord[] {
 }
 
 export function pathArgumentsOf(reading: FileReading, call: NodeRecord): PathArguments | undefined {
-  const callee = unwrapped(call['callee']);
+  const callee = bare(call['callee']);
   if (callee === undefined) return undefined;
   const name = functionNameOf(reading, callee);
   const count = name === undefined ? undefined : pathCountOf(name);
