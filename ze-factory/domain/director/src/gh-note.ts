@@ -50,7 +50,7 @@ const STEPS: Readonly<Record<BudgetLevel, number>> = Object.freeze({
 });
 
 export function claimsWait(budget: TrackerBudget | undefined): boolean {
-  return STEPS[budget?.level ?? 'ok'] >= STEPS['no-claims'];
+  return STEPS[budget?.level ?? 'ok'] >= STEPS['no-claims'] || (budget?.writesShutMs ?? 0) > 0;
 }
 
 function levelFields(budget: TrackerBudget): Readonly<Record<string, string | readonly string[]>> {
@@ -60,13 +60,14 @@ function levelFields(budget: TrackerBudget): Readonly<Record<string, string | re
 
 function budgetFields(budget: TrackerBudget | undefined): Readonly<Record<string, number>> {
   if (budget === undefined) return {};
-  const { remaining, limit, resetAt, graphqlRemaining, graphqlResetAt } = budget;
+  const { remaining, limit, resetAt, graphqlRemaining, graphqlResetAt, writesShutMs } = budget;
   return {
     remaining,
     limit,
     resetAt,
     ...(graphqlRemaining === undefined ? {} : { graphqlRemaining }),
     ...(graphqlResetAt === undefined ? {} : { graphqlResetAt }),
+    ...(writesShutMs === undefined ? {} : { writesShutMs }),
   };
 }
 
