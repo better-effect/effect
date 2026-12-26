@@ -130,7 +130,7 @@ export interface Memoised<Args extends readonly unknown[], A, E, R, K extends Me
    * `invalidate_entries_if`). There is no general key listing (D-23 decided 1 Dec, DL-112).
    */
   invalidateIf(predicate: (key: K, result: Result<A, E>) => boolean): void;
-  /** Removes every entry, in memory and in the store (DL-112). */
+  /** Removes every entry in memory and deletes the store key of each; an entry that only the store holds (evicted by `capacity`, or written by another process) stays until it expires or `invalidate(key)` deletes it (DL-112). */
   invalidateAll(): void;
 }
 

@@ -18,4 +18,19 @@ export interface Memoized<Args extends readonly unknown[], A, E, R, K extends Me
 
 ## Examples
 
-No examples yet.
+```ts
+import { op, run } from '@better-effect/core';
+import { memo } from '@better-effect/cache';
+import { strict as assert } from 'node:assert';
+
+const loadUser = (id: string) =>
+  op('loadUser')(async () => await Promise.resolve(`user ${id}`));
+const getUser = memo(loadUser);
+
+await run(getUser('1'));
+assert.deepEqual(getUser.peek('1'), { kind: 'ok', value: 'user 1' });
+getUser.set('1', 'renamed');
+assert.deepEqual(getUser.peek('1'), { kind: 'ok', value: 'renamed' });
+getUser.invalidate('1');
+assert.equal(getUser.peek('1'), undefined);
+```

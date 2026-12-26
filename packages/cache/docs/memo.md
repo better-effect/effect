@@ -17,4 +17,20 @@ export declare function memo<Args extends readonly [
 
 ## Examples
 
-No examples yet.
+```ts
+import { op, run } from '@better-effect/core';
+import { memo } from '@better-effect/cache';
+import { strict as assert } from 'node:assert';
+
+let loads = 0;
+const loadUser = (id: string) =>
+  op('loadUser')(async () => {
+    loads += 1;
+    return await Promise.resolve(`user ${id}`);
+  });
+const getUser = memo(loadUser);
+
+await run(getUser('1'));
+await run(getUser('1'));
+assert.equal(loads, 1);
+```
