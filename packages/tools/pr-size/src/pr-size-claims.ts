@@ -7,8 +7,8 @@ export const SPEC_SUFFIX = '.spec.ts';
 export const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 export const FORMATTER_ONLY_TRAILER = 'Formatter-only';
 const GIT_OUTPUT_LIMIT = 256 * 1024 * 1024;
-const GENERATED_VALUES: readonly string[] = ['true', 'set'];
-const NUMSTAT_RECORD = /^(-|\d+)\t(-|\d+)\t([\s\S]*)$/u;
+const GENERATED_VALUES: readonly string[] = Object.freeze(['true', 'set']);
+const NUMSTAT_RECORD = Object.freeze(/^(-|\d+)\t(-|\d+)\t([\s\S]*)$/u);
 
 export type PrSizeEnvironment = Readonly<Record<string, string | undefined>>;
 
