@@ -171,7 +171,7 @@ describe('schedule/retry events', () => {
     const backwards = recorder();
     const reversed = fakeClock({ now: 1_000 });
     const rewinding = op<{ errors: Trouble }>('rewinding')(async (ctx): Promise<string> => {
-      await reversed.set(500);
+      await reversed.setTime(500);
       return ctx.fail(trouble(1));
     });
     await outcomeOf(rewinding, { times: 0, onAttempt: backwards.hook }, reversed);
