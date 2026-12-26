@@ -150,9 +150,9 @@ import { NamedError, op } from '@better-effect/core';
 class SocketOpenFailed extends NamedError('SocketOpenFailed')<{ kind: 'timeout' | 'unknown'; cause: unknown }> {}
 
 // Open a WebSocket inside an op: resolves when the socket is open, fails typed on error or timeout.
-export const openWebSocket = (url: string, openTimeoutMs = 10_000) =>
+export const openWebSocket = (url: string, openTimeout = 10_000) =>
   op<{ errors: SocketOpenFailed; deps: {} }>('openWebSocket')(async ({ fail, signal }) => {
-    const timer = AbortSignal.timeout(openTimeoutMs);
+    const timer = AbortSignal.timeout(openTimeout);
     const until = AbortSignal.any([signal, timer]);
     const ws = new WebSocket(url);
     ws.binaryType = 'arraybuffer';
