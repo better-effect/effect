@@ -23,6 +23,11 @@ const LINE_SUFFIX: Readonly<RegExp> = Object.freeze(/:\d+(?:-\d+)?$/);
 const SPACE: Readonly<RegExp> = Object.freeze(/\s/);
 const BRACE: Readonly<RegExp> = Object.freeze(/[{}]/);
 const FILE_LINE: Readonly<RegExp> = Object.freeze(/^\s*- \[[ xX]\]\s/);
+const BLOCK_LABEL: Readonly<RegExp> = Object.freeze(
+  /^(?:[-*+]\s+)?(?:\*\*)?((?:Who|What|Where|When|Why|How)(?:\/(?:Who|What|Where|When|Why|How))*)(?:\*\*)?:/,
+);
+const WHAT_LABEL = 'What';
+const PLAIN_NAME: Readonly<RegExp> = Object.freeze(/^[A-Za-z_$][\w$]*$/);
 const LIST_ITEM: Readonly<RegExp> = Object.freeze(/^\s*[-*]\s+(.*)$/);
 const WORD_TEXT: Readonly<RegExp> = Object.freeze(/[\p{L}\p{N}]/u);
 
@@ -170,6 +175,76 @@ function readerOf(line: string): string | undefined {
     return WORD_TEXT.test(rest) ? candidate : undefined;
   }
   return undefined;
+}
+
+export interface PlanBlock {
+  readonly paths: readonly string[];
+  readonly names: ReadonlySet<string>;
+}
+
+interface OpenBlock {
+  readonly heading: Title;
+  readonly lines: string[];
+}
+
+function openedBy(title: Title, position: Position): OpenBlock | undefined {
+  if (title.level <= SECTION_LEVEL) position.inHow = HOW_TITLE.test(title.text);
+  const readers = READERS_TITLE.test(title.text.replace(TITLE_PREFIX, ''));
+  const isBlock = position.inHow && !readers && title.level >= BLOCK_LEVEL;
+  return isBlock ? { heading: title, lines: [] } : undefined;
+}
+
+function blockLines(text: string): readonly OpenBlock[] {
+  const blocks: OpenBlock[] = [];
+  const position: Position = { inHow: false, inReaders: false };
+  let open: OpenBlock | undefined;
+  let fenced = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (FENCE.test(line)) fenced = !fenced;
+    const title = fenced ? undefined : titleOf(line);
+    if (title === undefined) {
+      open?.lines.push(line);
+    } else {
+      open = openedBy(title, position);
+      if (open !== undefined) blocks.push(open);
+    }
+  }
+  return blocks;
+}
+
+function whatText(lines: readonly string[]): string {
+  let inside = false;
+  const kept = lines.filter((line) => {
+    const labels = BLOCK_LABEL.exec(line)?.[1];
+    if (labels !== undefined) inside = labels.split('/').includes(WHAT_LABEL);
+    return inside;
+  });
+  return kept.join('\n');
+}
+
+function namesInCode(text: string): ReadonlySet<string> {
+  const fence = /```[^\n]*\n([\s\S]*?)```/g;
+  const fenced = [...text.matchAll(fence)].map((found) => found[1] ?? '');
+  const spans = [...text.replaceAll(fence, '').matchAll(/`([^`\n]+)`/g)].map(
+    (found) => found[1] ?? '',
+  );
+  return new Set([...fenced, ...spans].flatMap((code) => code.match(/[A-Za-z_$][\w$]*/g) ?? []));
+}
+
+export function planBlocks(text: string, tracked: ReadonlySet<string>): readonly PlanBlock[] {
+  return blockLines(text).map(({ heading, lines }) => ({
+    paths: readHeading(heading, tracked).paths,
+    names: namesInCode(whatText(lines)),
+  }));
+}
+
+export function settledNames(text: string): ReadonlySet<string> {
+  const names = sectionsOf(text).readerLines.flatMap((line) => {
+    const found = /^`([^`]+)`(.*)$/.exec(LIST_ITEM.exec(line)?.[1] ?? '');
+    const [, name = '', reason = ''] = found ?? [];
+    return PLAIN_NAME.test(name) && WORD_TEXT.test(reason) ? [name] : [];
+  });
+  return new Set(names);
 }
 
 export function parsePlan(text: string, tracked: ReadonlySet<string>): Plan {

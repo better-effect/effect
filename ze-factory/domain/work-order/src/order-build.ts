@@ -168,6 +168,13 @@ function suppliedOf(parts: OrderParts): Supplied {
   };
 }
 
+export function planTasksOf(
+  state: WorkState,
+  { planTasks }: Pick<OrderTuning, 'planTasks'>,
+): Pick<WorkOrder, 'planTasks'> {
+  return state === 'plan' && planTasks !== undefined ? { planTasks } : {};
+}
+
 export function orderOf(parts: OrderParts): WorkOrder {
   const { context, claimed, snapshot, markers, worktree } = parts;
   const { pull } = snapshot;
@@ -202,6 +209,7 @@ export function orderOf(parts: OrderParts): WorkOrder {
     facts: factsOf(parts),
     inputs: parts.inputs,
     allowedEffects,
+    ...planTasksOf(claimed.state, context),
     limits: context.limits ?? { inputRounds: MAX_INPUT_ROUNDS, gateRounds: MAX_GATE_ROUNDS },
     rules: [
       ...decideRulesOf(claimed.state, context.slot.agentId, context.topModels),

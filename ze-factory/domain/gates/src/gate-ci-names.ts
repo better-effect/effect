@@ -40,6 +40,16 @@ export const GREEN_REPOSITORY_COMMAND: readonly string[] = Object.freeze([
   'tools',
   '--output-style=static',
 ]);
+export const DOCS_SAMPLES_COMMAND: readonly string[] = Object.freeze([
+  'pnpm',
+  'nx',
+  'run-many',
+  '-t',
+  'docs-samples',
+  '-p',
+  'tools',
+  '--output-style=static',
+]);
 export const REPO_CHECKS_COMMAND: readonly string[] = Object.freeze([
   'pnpm',
   'nx',

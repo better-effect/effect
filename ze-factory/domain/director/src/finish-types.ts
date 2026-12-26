@@ -39,7 +39,7 @@ import type { Exec, GateExecutor, HeavyJobs } from '@better-effect/zf-ports';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { EndOutcome } from '@better-effect/zf-sessions';
 import type { BeatHandle, Claimed, ContinueResult } from '@better-effect/zf-claims';
-import type { QuestionNumbers } from '@better-effect/zf-work-order';
+import type { ProofVerdict, QuestionNumbers } from '@better-effect/zf-work-order';
 import type { GeneratorMemory } from './generate-memory.ts';
 import type { RunSummary } from './steps.ts';
 import type { HostWatch } from './steady-git.ts';
@@ -168,6 +168,7 @@ export interface FinishDeps extends Omit<
     readonly path: string;
     readonly head: string;
   }) => Op<string | undefined, StateError>;
+  readonly proofGates: (slot: string) => Op<ProofVerdict, StateError>;
   readonly gating: GateRuntime;
   readonly running: Set<string>;
   readonly releaseBy: Map<string, string>;

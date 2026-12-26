@@ -54,6 +54,7 @@ import type { HeavyQueue, HeavyRequest, Queued } from '@better-effect/zf-heavy-q
 import { attempt, NO_DENIED, valueOp } from '@better-effect/zf-model';
 import type { GitError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
+import type { ProofVerdict } from '@better-effect/zf-work-order';
 import type { EndOutcome } from '@better-effect/zf-sessions';
 import { PLAN_BASE_GUIDE, PLAN_BASE_RULE, PLAN_BASE_TOOL, SELF_RULE } from './plan-base-rules.ts';
 
@@ -90,6 +91,8 @@ export interface FinishSeed extends BenchSeed {
   readonly gateLanes?: GateRuntime['lanes'];
   readonly lintParts?: GateRuntime['lintParts'];
   readonly questionsToQuorum?: boolean;
+  readonly tools?: readonly string[];
+  readonly proofs?: readonly ProofVerdict[];
 }
 
 export interface FinishBench extends Omit<Bench, 'deps'> {
@@ -187,6 +190,10 @@ function besideOf(seed: FinishSeed): Pick<GateRuntime, 'lanes' | 'lintParts'> {
   };
 }
 
+function proofsOf({ proofs = [] }: FinishSeed): ProofVerdict[] {
+  return [...proofs];
+}
+
 export function finishBench(seed: FinishSeed = {}): FinishBench {
   const state: WorkState = seed.state ?? 'plan';
   const b = seedBench({
@@ -247,6 +254,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     ...besideOf(seed),
   };
   const running = new Set<string>();
+  const proofs = proofsOf(seed);
   const deps: FinishDeps = {
     ...b.deps,
     ...(seed.localGates === undefined ? {} : { localGates: seed.localGates }),
@@ -306,7 +314,14 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     },
     readText: (file) => async () => Promise.resolve(ok(seed.texts?.[file] ?? benchText(file))),
     exists: (file) => async () =>
-      Promise.resolve(ok(file === PLAN_BASE_TOOL || file === PLAN_BASE_GUIDE)),
+      Promise.resolve(
+        ok(
+          file === PLAN_BASE_TOOL ||
+            file === PLAN_BASE_GUIDE ||
+            seed.tools?.includes(file) === true,
+        ),
+      ),
+    proofGates: () => valueOp(proofs.shift() ?? { kind: 'no-patch' }),
     gating,
     running,
     releaseBy: new Map(),

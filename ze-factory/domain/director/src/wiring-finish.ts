@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { eligibilityView } from '@better-effect/zf-claims';
+import { eligibilityView, recoveredClaimed } from '@better-effect/zf-claims';
 import type { RunRecord, WorkOrder, Usage } from '@better-effect/zf-model';
 import { mayWork } from '@better-effect/zf-eligibility';
 import {
@@ -25,6 +25,7 @@ import {
   mergedTreePrepared,
   writeRoundFollowUp,
   parseWorkOrder,
+  runProofGates,
   RUNNER_FILE_MAX,
   questionNumbersOf,
 } from '@better-effect/zf-work-order';
@@ -104,6 +105,32 @@ function gateFollowUp(c: WiringContext): FinishDeps['followUp'] {
         );
       }
       return ctx.use(writeRoundFollowUp(runFilesFor(c), order, run, input));
+    });
+}
+
+function proofGatesOf(c: WiringContext): FinishDeps['proofGates'] {
+  return (slot) =>
+    op<{ errors: StateError }>('wiring-proof-gates')(async (ctx) => {
+      const record = recordOf(c, slot);
+      const run = record?.run ?? undefined;
+      const order = run === undefined ? undefined : await ctx.use(orderOfRun(c, run));
+      if (record === undefined || run === undefined || order === undefined) {
+        return { kind: 'fault', why: `no work order for ${slot}` };
+      }
+      const signal = {
+        get aborted() {
+          return c.memory.signal.kind === 'now';
+        },
+      };
+      const claimed = recoveredClaimed(record, run);
+      return ctx.use(
+        runProofGates(requestContextOf(c, slot, signal), {
+          order,
+          rounds: run.rounds,
+          pickPosted: false,
+          claimed,
+        }),
+      );
     });
 }
 
@@ -204,6 +231,7 @@ export function finishDepsOf(
         runDir: recordOf(c, slot)?.run?.runDir ?? '',
         head,
       }),
+    proofGates: proofGatesOf(c),
     gating: gatingOf(c),
     running: c.memory.finishing,
     releaseBy: c.memory.releaseBy,

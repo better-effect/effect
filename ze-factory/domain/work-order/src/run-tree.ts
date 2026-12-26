@@ -11,6 +11,8 @@ import { installedScratchOf } from './room-scratch.ts';
 import { scratchOf, scratchTargetOf } from './scratch-request.ts';
 import type { ScratchTarget } from './scratch-request.ts';
 
+export const PATCH_REFUSED = 'the patch does not apply';
+
 export type RunTree =
   | {
       readonly kind: 'tree';
@@ -167,7 +169,7 @@ function scratchTree(
     const failed = await ctx.use(patchedTree(context, path, patch));
     return failed === undefined
       ? { kind: 'tree', path, label, patched: true }
-      : { kind: 'refused', why: `the patch does not apply: ${failed}` };
+      : { kind: 'refused', why: `${PATCH_REFUSED}: ${failed}` };
   });
 }
 

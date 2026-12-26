@@ -18,14 +18,17 @@ import {
   placeholderLines,
 } from './parse.ts';
 import type { PlanLine, PlanProblem } from './parse.ts';
+import { checkFiles, checkTests, withoutRedBlock } from './planned-tests.ts';
 
 export const LINE_PREFIX = 'plan-shape:';
 export const USAGE =
-  'usage: plan-shape --guide <path> --block-guide <path> (--file <path> | --issue <n>) [--repo <owner/name>]';
+  'usage: plan-shape --guide <path> --block-guide <path> (--file <path> | --issue <n>) [--repo <owner/name>] [--require files|tests]';
 
 const MAX_ARGS = 64;
 const QUOTE_LENGTH = 80;
 const BLOCK_GUIDE_OPTION = '--block-guide';
+const REQUIRE_OPTION = '--require';
+const REQUIREMENTS: readonly Requirement[] = Object.freeze(['files', 'tests'] as const);
 const NO_BASE: PlanProblem = Object.freeze({
   line: 0,
   guide: 'plan',
@@ -43,9 +46,12 @@ const HINTS: readonly (readonly [string, string])[] = Object.freeze([
   Object.freeze(['How', 'numbered steps and the command that checks the file.'] as const),
 ]);
 
+export type Requirement = 'files' | 'tests';
+
 interface Request {
   readonly options: Options;
   readonly blockGuide: string;
+  readonly require: Requirement | undefined;
 }
 
 function quoted(text: string): string {
@@ -96,15 +102,32 @@ function placeholderProblems(lines: readonly PlanLine[]): readonly PlanProblem[]
   }));
 }
 
-export function checkPlan(text: string): readonly PlanProblem[] {
-  const lines = outsideFences(text);
+function requiredProblems(text: string, require: Requirement | undefined): readonly PlanProblem[] {
+  switch (require) {
+    case undefined:
+      return [];
+    case 'files':
+      return checkFiles(text, LINE_PREFIX);
+    case 'tests':
+      return [...checkFiles(text, LINE_PREFIX), ...checkTests(text, LINE_PREFIX)];
+    default:
+      return require satisfies never;
+  }
+}
+
+export function checkPlan(text: string, require?: Requirement): readonly PlanProblem[] {
+  const lines = outsideFences(withoutRedBlock(text));
   const problems = [
     ...blockProblems(lines),
     ...criterionProblems(lines),
     ...placeholderProblems(lines),
   ].toSorted((left, right) => left.line - right.line);
   const base = readBase(lines.map((line) => line.text).join('\n'));
-  return base === undefined ? [NO_BASE, ...problems] : problems;
+  return [
+    ...(base === undefined ? [NO_BASE] : []),
+    ...problems,
+    ...requiredProblems(text, require),
+  ];
 }
 
 function counted(count: number, one: string, many: string): string {
@@ -118,8 +141,8 @@ function passLine(text: string): string {
   return `${LINE_PREFIX} the plan is complete (${blocks}, ${items}).`;
 }
 
-function report(text: string, { options, blockGuide }: Request): Outcome {
-  const problems = checkPlan(text);
+function report(text: string, { options, blockGuide, require }: Request): Outcome {
+  const problems = checkPlan(text, require);
   if (problems.length === 0) return { code: EXIT_PASS, lines: [passLine(text)] };
   const lines = problems.flatMap((problem) => [
     ...problem.message,
@@ -136,26 +159,31 @@ function copyArgs(args: readonly string[]): readonly string[] | undefined {
   return copy;
 }
 
-function splitBlockGuide(args: readonly string[]): {
+function splitOwnOptions(args: readonly string[]): {
   readonly blockGuide: string | undefined;
+  readonly require: string | undefined;
   readonly rest: readonly string[];
 } {
   const rest: string[] = [];
   let blockGuide: string | undefined;
+  let require: string | undefined;
   for (let index = 0; index < args.length; index += 2) {
     const pair = args.slice(index, index + 2);
     const [name, value] = pair;
     if (name === BLOCK_GUIDE_OPTION && value !== undefined) blockGuide = value;
+    else if (name === REQUIRE_OPTION && value !== undefined) require = value;
     else rest.push(...pair);
   }
-  return { blockGuide, rest };
+  return { blockGuide, require, rest };
 }
 
 function requestOf(args: readonly string[]): Request | undefined {
-  const { blockGuide, rest } = splitBlockGuide(args);
+  const { blockGuide, require: wanted, rest } = splitOwnOptions(args);
+  const require = REQUIREMENTS.find((name) => name === wanted);
+  if (require !== wanted) return undefined;
   const options = parseOptions(rest);
   if (options === undefined || blockGuide === undefined || blockGuide === '') return undefined;
-  return { options, blockGuide };
+  return { options, blockGuide, require };
 }
 
 function failure(reason: string): Outcome {

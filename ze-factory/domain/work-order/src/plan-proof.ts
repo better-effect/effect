@@ -29,7 +29,7 @@ const PLAN_STAGE: Readonly<RegExp> = Object.freeze(/\bstage=plan(?!\S)/u);
 const RESULT_NAME: Readonly<RegExp> = Object.freeze(/^result-(\d+)\.json$/u);
 
 type RunAsk = Extract<InputRequest, { kind: 'run-tests' | 'run-target' }>;
-type Patched = RunAsk & { readonly patch: string };
+export type Patched = RunAsk & { readonly patch: string };
 
 export interface PatchAsk {
   readonly request: Patched;
@@ -141,6 +141,14 @@ function bestProofOf(
       (await ctx.use(proofOf(files, folder, tests))) ??
       (await ctx.use(proofOf(files, folder, targets)))
     );
+  });
+}
+
+export function lastProofOf(files: RunFiles, runDir: string): Op<Patched | undefined> {
+  return op('plan-proof-last')(async (ctx) => {
+    const asks = patchAsksOf(await ctx.use(resultsOf(files, runDir)));
+    const whole = await ctx.use(wholeAsksOf(files, runDir, asks));
+    return (await ctx.use(bestProofOf(files, runDir, whole)))?.ask.request;
   });
 }
 

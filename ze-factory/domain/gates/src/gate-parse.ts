@@ -19,7 +19,8 @@ export type RunGateName =
   | 'clean-room'
   | 'red-scope'
   | 'vocabulary';
-export type GateName = RunGateName | 'plan-base';
+export type GateName = RunGateName | 'plan-base' | 'plan-tasks';
+export type PlanToolName = 'plan-shape' | 'plan-files' | 'plan-tests' | 'plan-importers';
 export interface GroupLine {
   readonly name: string;
   readonly seconds: number;

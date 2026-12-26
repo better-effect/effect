@@ -37,16 +37,12 @@ function followUp(what: string): GateStep {
   return { kind: 'follow-up', gate: 'plan-base', findings: [{ what, logs: [], exit: undefined }] };
 }
 
-function unreadable(
-  name: string,
-  limit: number,
-  why: 'missing' | 'link' | 'not-regular' | 'too-large' | 'outside',
-) {
+type Unread = 'missing' | 'link' | 'not-regular' | 'too-large' | 'outside';
+
+export function unreadableText(name: string, why: Unread, limit = PLAN_BODY_LIMIT): string {
   return why === 'missing'
-    ? followUp(`The body file ${name} is missing in the run folder.`)
-    : followUp(
-        `The body file ${name} is not a regular file in the run folder of at most ${String(limit)} bytes.`,
-      );
+    ? `The body file ${name} is missing in the run folder.`
+    : `The body file ${name} is not a regular file in the run folder of at most ${String(limit)} bytes.`;
 }
 
 function bothOf(base: GateStep, closed: GateStep): GateStep {
@@ -60,15 +56,15 @@ export function planBaseStep(
   held: Held,
   deps: GateDeps,
   wanted: PlanGate,
+  round = held.run.gateRounds + 1,
 ): Op<GateStep, StateError> {
   return op<{ errors: StateError }>('finish-plan-base')(async (ctx) => {
     const { runDir } = held.run;
     const name = wanted.bodyName ?? SAVED_BODY;
     const limit = wanted.bodyName === undefined ? SAVED_BODY_LIMIT : PLAN_BODY_LIMIT;
     const read = await ctx.use(a.d.files.readSafe(runDir, name, limit));
-    if (read.kind === 'missing') return unreadable(name, limit, 'missing');
-    if (read.kind === 'refused') return unreadable(name, limit, read.why);
-    const round = held.run.gateRounds + 1;
+    if (read.kind === 'missing') return followUp(unreadableText(name, 'missing', limit));
+    if (read.kind === 'refused') return followUp(unreadableText(name, read.why, limit));
     const copy = planCopyOf(round);
     await ctx.use(a.d.files.write(`${runDir}/logs`, copy, read.text));
     const base = await ctx.use(

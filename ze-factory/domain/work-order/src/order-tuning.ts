@@ -26,6 +26,7 @@ export interface OrderTuning {
   readonly takeRoom?: TakeRoom;
   readonly kit?: OrderKit;
   readonly topModels?: readonly string[];
+  readonly planTasks?: { readonly repairs: number };
   readonly commitAllow?: readonly CommitAllowEntry[];
 }
 

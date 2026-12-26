@@ -31,6 +31,7 @@ import { cleanBefore, dirtyHandoff } from './finish-clean.ts';
 import { disputePatch } from './finish-dispute-patch.ts';
 import { withEarlyGates } from './finish-early-gates.ts';
 import { gates } from './finish-gate-stage.ts';
+import { planTasks } from './finish-plan-tasks.ts';
 import { settledFault } from './finish-infra.ts';
 import { releaseClaim } from './finish-release.ts';
 import { capEnding, capReached, resultRules } from './finish-rules.ts';
@@ -316,6 +317,7 @@ const STAGES: readonly (readonly [string, Stage])[] = Object.freeze([
   Object.freeze(['ownership', ownership] as const),
   Object.freeze(['session-push', sessionPush] as const),
   Object.freeze(['pr-cap', prCap] as const),
+  Object.freeze(['plan-tasks', planTasks] as const),
   Object.freeze(['proposal', proposal] as const),
   Object.freeze(['main-in-run', mainInRun] as const),
   Object.freeze(['question-check', questionCheck] as const),

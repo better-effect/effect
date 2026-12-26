@@ -1,4 +1,10 @@
 export { writeRoundFollowUp } from './follow-up-write.ts';
+export { PLAN_TASK_BODY, planRepairLines, planTaskLines } from './plan-task-text.ts';
+export type { TaskAsk } from './plan-task-text.ts';
+export { isNotNeeded, needsProof, withBaseLine, withEmptySections } from './plan-task-sections.ts';
+export type { FilledBody } from './plan-task-sections.ts';
+export { runProofGates } from './proof-gates.ts';
+export type { ProofVerdict } from './proof-gates.ts';
 export { MAIN_CLEARED_CAUSE, MAIN_CONFLICT_PATH, refreshMainConflicts } from './main-conflict.ts';
 export { mergedTreePrepared } from './order-tree-build.ts';
 export { worktreeStamp } from './tree-stamp.ts';

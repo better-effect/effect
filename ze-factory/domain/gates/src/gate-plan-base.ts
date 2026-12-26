@@ -87,6 +87,15 @@ function verdictOf(ran: Ran, main: string | undefined): Step {
   return verdictLess('plan-base', ran);
 }
 
+export function mainSiteOf(d: GateDeps, i: PlanBaseInput): RunSite {
+  return {
+    d,
+    env: gateEnv(d.env, i.mainClone, i.commands.cacheFolder, d.denied),
+    ownEnv: gateOwnEnv(i.mainClone, i.commands.cacheFolder),
+    i: { ...i, worktree: i.mainClone },
+  };
+}
+
 export function planBaseGate(d: GateDeps, i: PlanBaseInput, copy: string): Op<Step> {
   return op('gate-plan-base')(async (ctx) => {
     const fetched = await ctx.use(retriedRemote(d, () => d.git.fetch()));
@@ -97,14 +106,11 @@ export function planBaseGate(d: GateDeps, i: PlanBaseInput, copy: string): Op<St
     const place = { mainClone: i.mainClone, worktree: i.mainClone };
     const made = await ctx.use(mainCloneCommandOf(i.commands.planBase, place, d.exists));
     if (made.kind === 'missing') return missingToolFault('plan-base', made.path);
-    const site: RunSite = {
-      d,
-      env: gateEnv(d.env, i.mainClone, i.commands.cacheFolder, d.denied),
-      ownEnv: gateOwnEnv(i.mainClone, i.commands.cacheFolder),
-      i: { ...i, worktree: i.mainClone },
-    };
     const ran = await ctx.use(
-      runOf(site, 'plan-base', [...made.command, copy], { heavy: false, cwd: i.mainClone }),
+      runOf(mainSiteOf(d, i), 'plan-base', [...made.command, copy], {
+        heavy: false,
+        cwd: i.mainClone,
+      }),
     );
     const main = await ctx.use(attempt(d.git.revParse('origin/main', i.mainClone)));
     return faultOf('plan-base', ran) ?? verdictOf(ran, main.kind === 'ok' ? main.value : undefined);
