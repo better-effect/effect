@@ -292,7 +292,7 @@ function uncached(): Cache {
   };
 }
 
-export function trackerSources(options: DetailsOptions = {}): Sources {
+export function trackerSources(_options?: DetailsOptions): Sources {
   let cache: Cache | undefined;
   let token: string | undefined;
   let board: Board | undefined;
@@ -313,7 +313,6 @@ export function trackerSources(options: DetailsOptions = {}): Sources {
         token ?? '',
         board ?? { issues: [], pulls: [], claimRefs: new Set(), now: 0 },
         trust,
-        options,
       ),
     summary: () => statsLine(cache?.stats() ?? { hits: 0, calls: 0 }),
     heldLimits: (file) => (file === undefined ? {} : heldLimitsFromFile(file)),
