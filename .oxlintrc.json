@@ -349,7 +349,7 @@
             "StandardResult",
             "StandardSchema"
           ],
-          "packages/test/src/expect.ts": ["expectFailure", "expectOk"],
+          "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
           "packages/test/src/fake-clock.ts": [
             "DEFAULT_FAKE_CLOCK_START",
             "FakeClock",
@@ -501,12 +501,6 @@
       }
     },
     {
-      "files": ["tools/fixtures/**", "tools/lint-fixtures/**", "packages/*/test/fixtures/**"],
-      "rules": {
-        "@better-effect/no-raw-throw": "off"
-      }
-    },
-    {
       "files": [
         "packages/cache/src/**/*.ts",
         "packages/cli/src/**/*.ts",
@@ -520,6 +514,7 @@
         "packages/test/src/**/*.ts",
         "packages/tools/banned-words/src/**/*.ts",
         "packages/tools/behaviour-coverage/src/**/*.ts",
+        "packages/tools/changed-files/src/**/*.ts",
         "packages/tools/check-boundaries/src/**/*.ts",
         "packages/tools/clean-room/src/**/*.ts",
         "packages/tools/dependencies-migration/src/**/*.ts",
@@ -533,6 +528,7 @@
         "packages/tools/package-check/src/**/*.ts",
         "packages/tools/plan-base-check/src/**/*.ts",
         "packages/tools/plan-readers/src/**/*.ts",
+        "packages/tools/plan-shape/src/**/*.ts",
         "packages/tools/preflight/src/**/*.ts",
         "packages/tools/queue-verdict/src/**/*.ts",
         "packages/tools/release-version/src/**/*.ts",
@@ -543,6 +539,7 @@
         "ze-factory/adapters/otel-setup/src/**/*.ts",
         "ze-factory/adapters/session-host-herdr/src/**/*.ts",
         "ze-factory/adapters/telemetry/src/**/*.ts",
+        "ze-factory/adapters/tracing/src/**/*.ts",
         "ze-factory/adapters/tracker-github/src/**/*.ts",
         "ze-factory/apps/cli/src/**/*.ts",
         "ze-factory/apps/factory-board/src/**/*.ts",

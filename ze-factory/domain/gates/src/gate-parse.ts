@@ -9,6 +9,8 @@ export type RunGateName =
   | 'has-commits'
   | 'remote-moved'
   | 'main-merge'
+  | 'closed-folders'
+  | 'test-ids'
   | 'frozen-paths'
   | 'preflight'
   | 'red-proof'
@@ -66,8 +68,19 @@ export function gatesOf(state: 'red' | 'green'): readonly RunGateName[] {
 
 function listedGatesOf(state: 'red' | 'green'): readonly RunGateName[] {
   const all = gatesOf(state);
+  const early = all.indexOf('remote-moved') + 1;
   const at = all.indexOf('preflight') + 1;
-  return state === 'red' ? [...all.slice(0, at), 'red-proof', ...all.slice(at)] : all;
+  return state === 'red'
+    ? [
+        ...all.slice(0, early),
+        'main-merge',
+        'closed-folders',
+        'test-ids',
+        ...all.slice(early, at),
+        'red-proof',
+        ...all.slice(at),
+      ]
+    : [...all.slice(0, early + 1), 'closed-folders', ...all.slice(early + 1)];
 }
 
 export function gatesFor(

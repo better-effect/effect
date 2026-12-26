@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
 import { publicCallables } from '../lint-api/sync-twin-naming.ts';
 import { apiOk } from './support/lint-api-entries.ts';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
 import { SOURCES } from './support/lint-api-sources.ts';
 
 const CHECK_TIMEOUT_MS = 60_000;

@@ -1,4 +1,4 @@
-import { op, settleSync } from '@better-effect/kernel';
+import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { API_REPORT_COMMAND, RED_REPOSITORY_COMMAND } from './gate-ci-names.ts';
 import type { CiGateName } from './gate-ci-names.ts';
@@ -11,6 +11,7 @@ import type { Gate, Ran } from './gate-run.ts';
 import { LINT_PARTY, runsBeside, withNoTasksBefore } from './gate-lint-parts.ts';
 import { taskBodyOf, taskTextOf } from './gate-task-lines.ts';
 import type { Step } from './gate-types.ts';
+import { pathMatcherOf } from './path-patterns.ts';
 
 export const API_REPORT_EXIT =
   'The director writes the report files again itself: run no generator and edit no report by hand. Fix the source that the finding names, for example a public export with no doc block, and send the change again. When the source is right, send `change` with no edited file, and the director writes the reports.';
@@ -22,13 +23,13 @@ const SWEEP_FAILURE: Readonly<RegExp> = Object.freeze(
 );
 const SHOWN = 10;
 
-interface Failure {
+export interface Failure {
   readonly ran: Ran;
   readonly text: string;
   readonly tasks: readonly string[];
 }
 
-function failureOf(gate: CiGateName, ran: Ran): Failure | Step {
+export function failureOf(gate: CiGateName, ran: Ran): Failure | Step {
   const fault = faultOf(gate, ran);
   if (fault !== undefined) return fault;
   if (ran.code === 0) return { kind: 'ok' };
@@ -52,14 +53,6 @@ export function apiReport(g: Gate): Op<Step> {
       tasks: found.tasks,
     };
   });
-}
-
-function matcherOf(patterns: readonly string[]): (file: string) => boolean {
-  const made = patterns.flatMap((source) => {
-    const pattern = settleSync(() => new RegExp(source, 'u'));
-    return pattern.kind === 'ok' ? [pattern.value] : [];
-  });
-  return (file) => made.some((pattern) => pattern.test(file));
 }
 
 interface LintReport {
@@ -127,6 +120,6 @@ export function redRepository(g: Gate): Op<Step> {
     const found = failureOf('red-repository', ran);
     if ('kind' in found) return found;
     const { exactJudge = false, frozenPaths } = g.i.commands;
-    return redStep(found, { exact: exactJudge, frozen: matcherOf(frozenPaths) });
+    return redStep(found, { exact: exactJudge, frozen: pathMatcherOf(frozenPaths) });
   });
 }

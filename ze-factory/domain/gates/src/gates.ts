@@ -13,6 +13,8 @@ import {
   runnerFaultCause,
 } from './gate-fault.ts';
 import { apiReport, redRepository } from './gate-ci.ts';
+import { repositoryGate } from './gate-repository.ts';
+import { closedFolders } from './gate-closed-folders.ts';
 import { frozenPaths } from './gate-frozen.ts';
 import { lintTypes, plain, redLintTypes } from './gate-plain.ts';
 import { branchOf, hasCommits, mainMerge, remoteMoved } from './gate-remote.ts';
@@ -34,6 +36,7 @@ import { repeatedFailure, rememberFailure } from './gate-failure-memory.ts';
 import { preflight } from './gate-preflight.ts';
 import { firstFound, lanePlanOf } from './gate-lanes.ts';
 import { redOnly } from './gate-red-only.ts';
+import { testIds } from './gate-test-ids.ts';
 import { treeLock } from './gate-tree-lock.ts';
 import { RED_SCOPE_UNREAD_EXIT, findingOf } from './gate-findings.ts';
 import { failed, followUp, runOf } from './gate-run.ts';
@@ -164,6 +167,8 @@ const STEPS: Readonly<Record<RunGateName, (g: Gate, head: string) => Op<Step>>> 
   'has-commits': (g) => hasCommits(g),
   'remote-moved': (g) => remoteMoved(g),
   'main-merge': (g) => mainMerge(g),
+  'closed-folders': (g) => closedFolders(g),
+  'test-ids': (g) => testIds(g),
   'frozen-paths': (g) => frozenPaths(g),
   preflight: (g) => preflight(g),
   'red-proof': (g) => redOnly(g),
@@ -172,6 +177,9 @@ const STEPS: Readonly<Record<RunGateName, (g: Gate, head: string) => Op<Step>>> 
   'clean-room': (g) => cleanRoom(g),
   'api-report': (g) => apiReport(g),
   'red-repository': (g) => redRepository(g),
+  'red-coverage': (g) => repositoryGate(g, 'red-coverage'),
+  'green-repository': (g) => repositoryGate(g, 'green-repository'),
+  'repo-checks': (g) => repositoryGate(g, 'repo-checks'),
   'red-scope': (g, head) => redScope(g, head),
   vocabulary: (g) => plain(g, 'vocabulary', VOCABULARY_COMMAND),
 });

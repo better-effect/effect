@@ -6,12 +6,14 @@ import type { StartConfig } from './start-config.ts';
 import type { GhBudgetConfig } from './gh-budget-config.ts';
 import type { FlowConfig } from './flow-config.ts';
 import type { ChangeFeedConfig } from './change-feed-config.ts';
+import type { GaugesConfig, OtelConfig } from './otel-config.ts';
 import type { StallConfig } from './stall-config.ts';
 import type { PrLinesConfig } from './pr-lines-config.ts';
 import type { GithubConfig } from './github-config.ts';
 import { TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
 import type { GateReuseConfig } from './gate-reuse-config.ts';
+import type { CommitAllowEntry } from './commit-allow-config.ts';
 import type { GeneratorConfig } from './generators.ts';
 import type { LocalGatesConfig } from './local-gates.ts';
 import type { Command, HarnessID, JobName, WorkState } from './model.ts';
@@ -31,6 +33,7 @@ import type { FinishTailConfig } from './finish-tail-config.ts';
 import type { GateExecutorConfig } from './gate-executor-config.ts';
 import type { EarlyGatesConfig } from './early-gates-config.ts';
 import type { RequestExecutorConfig } from './request-executor-config.ts';
+import type { CodeReviewConfig } from './code-review-config.ts';
 import type { GateJudgeConfig } from './gate-judge-config.ts';
 import type { GateLanesConfig } from './gate-lanes-config.ts';
 import type { LintPartsConfig } from './lint-parts-config.ts';
@@ -87,6 +90,8 @@ export interface DecideConfig {
   readonly unstaffedMinutes?: number;
   readonly quorum?: DecideQuorumName;
   readonly checkAsker?: boolean;
+  readonly checkQuestions?: boolean;
+  readonly numberQuestions?: boolean;
 }
 export const DEFAULT_DECIDE: DecideConfig = Object.freeze({
   excludedModels: Object.freeze([]),
@@ -123,6 +128,8 @@ export interface BreakerConfig {
   readonly holdMaxMinutes: number;
   readonly vendorBaseMinutes: number;
   readonly vendorMaxMinutes: number;
+  readonly vendorAgentErrorSlots: number;
+  readonly vendorAgentErrorWindowMinutes: number;
   readonly slotParkBaseMinutes: number;
   readonly slotParkMaxHours: number;
   readonly jobParkBaseMinutes: number;
@@ -193,6 +200,10 @@ export interface RunnerTuning {
   readonly measureMinutes: number;
   readonly base: BaseFollowConfig;
 }
+export interface RedCaseJudgeConfig {
+  readonly sharedIds: readonly string[];
+}
+
 export const DEFAULT_GATE_TIMES: GateTimes = Object.freeze({ limitMinutes: 120, hangMinutes: 5 });
 export const DEFAULT_TUNING: RunnerTuning = Object.freeze({
   breakers: Object.freeze({
@@ -203,6 +214,8 @@ export const DEFAULT_TUNING: RunnerTuning = Object.freeze({
     holdMaxMinutes: 30,
     vendorBaseMinutes: 15,
     vendorMaxMinutes: 120,
+    vendorAgentErrorSlots: 3,
+    vendorAgentErrorWindowMinutes: 10,
     slotParkBaseMinutes: 15,
     slotParkMaxHours: 4,
     jobParkBaseMinutes: 60,
@@ -326,12 +339,16 @@ export interface DirectorConfig extends RunnerTuning {
   readonly orderSpeed?: OrderSpeedConfig;
   readonly flow?: FlowConfig;
   readonly changeFeed?: ChangeFeedConfig;
+  readonly otel?: OtelConfig;
+  readonly gauges?: GaugesConfig;
   readonly stall?: StallConfig;
   readonly prLines?: PrLinesConfig;
   readonly sessionChecks?: SessionChecksConfig;
   readonly trustedLogins: readonly string[];
   readonly preflight: Command;
   readonly planBase: Command;
+  readonly closedFolders?: string;
+  readonly publicEntries?: string;
   readonly roomPrepareStages: readonly WorkState[];
   readonly frozenPaths: readonly string[];
   readonly localGates?: LocalGatesConfig;
@@ -341,9 +358,12 @@ export interface DirectorConfig extends RunnerTuning {
   readonly generators?: readonly GeneratorConfig[];
   readonly gateReuse?: GateReuseConfig;
   readonly gateJudge?: GateJudgeConfig;
+  readonly codeReview?: CodeReviewConfig;
+  readonly redCaseJudge?: RedCaseJudgeConfig;
   readonly gateLanes?: GateLanesConfig;
   readonly earlyGates?: EarlyGatesConfig;
   readonly lintParts?: LintPartsConfig;
+  readonly commitAllow?: readonly CommitAllowEntry[];
 }
 
 export function gitExtrasOf(

@@ -15,6 +15,10 @@ const OTHER = 'b'.repeat(40);
 const HEAD = 'c'.repeat(40);
 const CLEAN_PLAN = 'The plan changes one source file and lists no test file.';
 const TEST_PLAN = 'How: packages/x/test/x.spec.ts first, then packages/x/src/x.ts.';
+const EMPTY_LISTS = 'The RED list and the GREEN list are empty';
+const RENAME_PLAN = `${EMPTY_LISTS}. The one file list of the repair:\n- packages/x/test/x.spec.ts reads the name and stays unchanged.`;
+const UNCHANGED = 'Readers that stay green: packages/x/test/x.spec.ts reads the name.';
+const DOCS_PLAN = `**Tests (RED):** none. The change is prose.\n\n${UNCHANGED}`;
 
 function at(n: number): string {
   return `2026-12-18T10:${String(n).padStart(2, '0')}:00Z`;
@@ -287,5 +291,68 @@ describe('swap evidence: unit tests generated from this BDD description: Given t
     expect(listsNoRedFiles(`${TEST_PLAN} RED files: packages/x/test/x.spec.ts`, undefined)).toBe(
       false,
     );
+  });
+
+  it('[EVD-19] a plan whose line states that both lists are empty lists no RED files although it names an unchanged spec (valid)', () => {
+    expect(listsNoRedFiles(RENAME_PLAN, planReady)).toBe(true);
+    expect(listsNoRedFiles(RENAME_PLAN, undefined)).toBe(true);
+    expect(listsNoRedFiles(`${TEST_PLAN}\n- ${EMPTY_LISTS}.`, planReady)).toBe(true);
+    expect(listsNoRedFiles(`${EMPTY_LISTS}\n${TEST_PLAN}`, planReady)).toBe(true);
+    expect(listsNoRedFiles(TEST_PLAN, `${planReady}\n\n${EMPTY_LISTS}.`)).toBe(true);
+  });
+
+  it('[EVD-20] red-no-red-files-repair passes for a rename plan that states that both lists are empty and names an unchanged spec (valid)', () => {
+    const w: World = {
+      bodies: [planReady, verdict('plan-review', '-')],
+      state: 'red',
+      body: RENAME_PLAN,
+    };
+    expect(why(checked(w, swap('red-no-red-files-repair', 'red', 'green')))).toBe('ok');
+  });
+
+  it('[EVD-21] [regression] a red-files block that names a path wins over the sentence about empty lists (invalid)', () => {
+    const listed = `${planReady}\n<!-- red-files\na.json\n-->`;
+    expect(listsNoRedFiles(RENAME_PLAN, listed)).toBe(false);
+  });
+
+  it('[EVD-22] [regression] the sentence about empty lists does not count when other words quote it or add an exception (exceptional)', () => {
+    const quoted = `The plan says "${EMPTY_LISTS}." ${TEST_PLAN}`;
+    const excepted = `${EMPTY_LISTS}, except for one spec.\n${TEST_PLAN}`;
+    expect(listsNoRedFiles(quoted, planReady)).toBe(false);
+    expect(listsNoRedFiles(excepted, planReady)).toBe(false);
+  });
+
+  it('[EVD-23] a line that starts with a bold label and says none lists no RED files although the plan names an unchanged spec (valid)', () => {
+    const stated = `${planReady}\n\n- **RED files:** none. The change is prose.`;
+    const colonOutside = `${planReady}\n\n- **RED files**: none (docs only)`;
+    expect(listsNoRedFiles(UNCHANGED, stated)).toBe(true);
+    expect(listsNoRedFiles(DOCS_PLAN, planReady)).toBe(true);
+    expect(listsNoRedFiles(DOCS_PLAN, undefined)).toBe(true);
+    expect(listsNoRedFiles(UNCHANGED, colonOutside)).toBe(true);
+  });
+
+  it('[EVD-24] red-no-red-files-repair passes for a plan that says none after a bold label and names an unchanged spec (valid)', () => {
+    const w: World = {
+      bodies: [planReady, verdict('plan-review', '-')],
+      state: 'red',
+      body: DOCS_PLAN,
+    };
+    expect(why(checked(w, swap('red-no-red-files-repair', 'red', 'green')))).toBe('ok');
+  });
+
+  it('[EVD-25] [regression] a bold label does not count when it names a spec, adds words to none or stands in a quote (invalid)', () => {
+    const named = `**RED files:** packages/x/test/x.spec.ts\n${TEST_PLAN}`;
+    const added = `**Tests (RED):** none new, one changed\n${TEST_PLAN}`;
+    const excepted = `**RED files:** none, except for one spec.\n${TEST_PLAN}`;
+    const quoted = `The plan says "**RED files:** none." ${TEST_PLAN}`;
+    expect(listsNoRedFiles(named, planReady)).toBe(false);
+    expect(listsNoRedFiles(added, planReady)).toBe(false);
+    expect(listsNoRedFiles(excepted, planReady)).toBe(false);
+    expect(listsNoRedFiles(quoted, planReady)).toBe(false);
+  });
+
+  it('[EVD-26] [regression] a red-files block that names a path wins over a bold label that says none (exceptional)', () => {
+    const listed = `${planReady}\n**RED files:** none\n<!-- red-files\na.json\n-->`;
+    expect(listsNoRedFiles(DOCS_PLAN, listed)).toBe(false);
   });
 });

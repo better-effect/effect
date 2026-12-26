@@ -35,7 +35,7 @@ export { continueOutcome, continueRun, refusal } from './continue-run.ts';
 export type { ContinueResult } from './continue-run.ts';
 export { HOLD_DEADLINE_MS, holdAll } from './hold-all.ts';
 export type { HoldInput } from './hold-all.ts';
-export type { TickInput } from './candidates.ts';
+export type { ClaimStep, TickInput } from './candidates.ts';
 export {
   finishBeats,
   keepsOnlyRef,

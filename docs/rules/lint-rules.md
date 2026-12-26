@@ -8,6 +8,8 @@ Run a preset with every warning counted, as shown. Never pass `--quiet`: it hide
 
 The test files of this repository also run eight `jest/*` rules on `@rstest/core` tests: `jest/` is the name of the lint plugin, not of the test runner.
 
+The `Presets:` line of a rule names the presets that list it. `recommended-type-checked` also runs every rule of `recommended`, `strict-type-checked` also runs every rule of `strict`, and `adopt` runs every rule of `strict` as a warning.
+
 ```sh
 eslint --max-warnings 0 .
 oxlint --max-warnings 0 .
@@ -210,7 +212,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - A callback that returns an effect becomes an op body
   - Fix: Write `op<Spec>('loadUser')(async ({ use, fail }) => { ... })` with `await use(...)`; see `#combinators`
 - A standalone value, failure or defect is an op
-  - Fix: Write `op('rejectOrder')(async ({ fail }) => fail(e))` for a failure and `op('stopOnBadConfig')(async () => { throw e; })` for a defect; see `#combinators`
+  - Fix: Write `op<{ errors: E }>('rejectOrder')(async ({ fail }) => fail(e))` for a failure and `op('stopOnBadConfig')(async () => { throw e; })` for a defect; see `#combinators`
 - `flip` has no core counterpart
   - Fix: Import the generated `flip` helper; see `#flip`
 - `Effect.uninterruptible` becomes core `shield`, which lets the region finish when the caller aborts
@@ -615,6 +617,10 @@ Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrat
 
 - `Date.now`, `new Date`, `setTimeout`, `setInterval` or `Math.random` inside an op cannot be controlled in tests
   - Fix: Replace the ambient call with `now()` for the time, `await sleep(ms)` for a wait and `random()` for a random number, all from the op context
+- `crypto.randomUUID` inside an op makes an ID that tests cannot predict
+  - Fix: Declare `deps: { ids: IdSource }` on the op with `IdSource` from `@better-effect/core`, call `deps.ids.randomUUID()`, wire `cryptoIds` from `@better-effect/core` in the app, pass `fakeIds({ seed: 1 })` from `@better-effect/test` in tests, and do not write your own ID wrapper; see `#rule-no-ambient-clock`
+- `crypto.getRandomValues` inside an op makes random bytes that tests cannot predict
+  - Fix: Declare `deps: { ids: IdSource }` on the op with `IdSource` from `@better-effect/core`, call `deps.ids.randomBytes(length)` for a new `Uint8Array`, wire `cryptoIds` from `@better-effect/core` in the app, pass `fakeIds({ seed: 1 })` from `@better-effect/test` in tests, and do not write your own ID wrapper; see `#rule-no-ambient-clock`
 - The op context has a clock that tests can control
   - Fix: Use `now()` from the op context
 - The op context has a random source that tests can seed
@@ -910,7 +916,7 @@ Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrat
 - The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost
   - Fix: check `kind` of the result before you use the value
 - A test drops the result of `run` or `settle`
-  - Fix: wrap the awaited call in `expectOk(...)`
+  - Fix: wrap the awaited call in `assertOk(...)`
 
 ## no-implied-eval
 

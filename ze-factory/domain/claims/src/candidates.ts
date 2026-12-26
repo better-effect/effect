@@ -1,12 +1,12 @@
 import { restoreMissingStages } from './restore-stage.ts';
 import { sendOwedNotes } from './escalation.ts';
-import { all, timeout } from '@better-effect/core';
+import { timeout } from '@better-effect/core';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { GhRateLimitError } from '@better-effect/tools-pick';
 import { isFree, slotReady, wipOf } from './candidate-order.ts';
 import { slotHeld, probeAllowance } from './candidate-holds.ts';
-import { markTerminalGone, probeFreeSlot } from './free-slot.ts';
+import { markTerminalGone, probeFreeSlots } from './free-slot.ts';
 import type { BoardRead, CandidatePorts } from './candidate-ports.ts';
 import { seatRoomOf } from './seat-room.ts';
 import { flowStateOf } from './flow-cap.ts';
@@ -16,9 +16,10 @@ import { noteOwnerWaits } from './owner-waits.ts';
 import { notePrLines } from './pr-lines.ts';
 import { serveSlot, setPickTime } from './serve-slot.ts';
 import type { Shared } from './candidate-walk.ts';
-import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
+import type { DirectorState, OpMeter, SlotRecord, StateError } from '@better-effect/zf-model';
 import { DEFAULT_STAGE_VIEWS, clampCooldowns } from '@better-effect/zf-model';
 import { claimParallelOf } from './claim-parallel.ts';
+import { claimTurns } from './claim-turn.ts';
 import { resolvePending } from './recover.ts';
 import { servePool } from './serve-pool.ts';
 import { tickReads } from './tick-reads.ts';
@@ -35,9 +36,8 @@ export { readSnapshot } from './candidate-snapshot.ts';
 export type { SnapshotRead } from './candidate-snapshot.ts';
 export { createCandidateMemory } from './candidate-ports.ts';
 export type { BoardRead, BoardSource, CandidateMemory, CandidatePorts } from './candidate-ports.ts';
+export { PROBE_WIDTH } from './free-slot.ts';
 export { PICK_STATES } from './pick-states.ts';
-
-export const PROBE_WIDTH = 8;
 
 function freeSlots(
   ports: CandidatePorts,
@@ -54,14 +54,9 @@ function freeSlots(
       slotHeld(state, slot) ||
       !seats.has(slot.slot);
     const ready = state.slots.filter((slot) => !skipped(slot));
-    const probes = await ctx.use(
-      all(
-        ready.map((slot) => probeFreeSlot(ports, slot.slot)),
-        { concurrency: PROBE_WIDTH },
-      ),
-    );
-    for (const [at, slot] of ready.entries()) {
-      const probe = probes[at];
+    const probes = await ctx.use(probeFreeSlots(ports, ready));
+    for (const slot of ready) {
+      const probe = probes.get(slot.slot);
       if (probe === undefined || skipped(slot)) continue;
       if (probe.kind === 'gone') await ctx.use(markTerminalGone(ports, slot));
       if (probe.kind !== 'seen') continue;
@@ -149,6 +144,15 @@ export interface FirstWalk {
   readonly boardAgeMs: number;
 }
 
+export type ClaimStep =
+  | 'claim:notes'
+  | 'claim:pending'
+  | 'claim:slots'
+  | 'claim:board'
+  | 'claim:stages'
+  | 'claim:serve'
+  | 'claim:rebuild';
+
 export interface TickInput {
   readonly now: number;
   readonly exclude: readonly string[];
@@ -156,6 +160,17 @@ export interface TickInput {
   readonly keepGoing?: () => boolean;
   readonly first?: FirstWalk;
   readonly onClaimed?: (claimed: Claimed) => void;
+  readonly meter?: OpMeter;
+  readonly onStep?: (step: ClaimStep) => void;
+}
+
+function stepped<A, E>({ meter, onStep }: TickInput, step: ClaimStep, work: Op<A, E>): Op<A, E> {
+  if (meter === undefined) return work;
+  return op<{ errors: E }>('claim-step')(async (ctx) => {
+    const value = await ctx.use(meter.timed(step, work));
+    onStep?.(step);
+    return value;
+  });
 }
 
 type BoardOutcome =
@@ -200,17 +215,18 @@ function readBoard(
 function outageTick(
   ports: CandidatePorts,
   input: {
-    readonly shared: Shared;
     readonly free: readonly SlotRecord[];
     readonly claimed: readonly Claimed[];
     readonly idle: readonly string[];
     readonly failure: 'outage' | 'rate-limited';
+    readonly waitMs: number | undefined;
   },
 ): Op<ClaimTick, StateError> {
   return op<{ errors: StateError }>('candidate-outage-tick')(async (ctx) => {
     const { claimed, idle, failure } = input;
+    const waitMs = Math.min(input.waitMs ?? ports.limits.breaker, ports.limits.breaker);
     const waiting = input.free.filter((each) => !claimed.some((made) => made.slot === each.slot));
-    await ctx.use(setPickTime(ports, waiting, input.shared.now + ports.limits.breaker));
+    await ctx.use(setPickTime(ports, waiting, ports.clock.now() + waitMs));
     return { claimed, idle, resumed: [], boardFailure: failure, fatal: undefined };
   });
 }
@@ -232,7 +248,8 @@ function serveSlots(
     );
     const { claimed, idle, terminal } = pooled;
     if (terminal?.kind === 'outage') {
-      return ctx.use(outageTick(ports, { shared, free, claimed, idle, failure: terminal.failure }));
+      const { failure, waitMs } = terminal;
+      return ctx.use(outageTick(ports, { free, claimed, idle, failure, waitMs }));
     }
     const fatal = terminal?.kind === 'fatal' ? terminal.fatal : undefined;
     return { claimed, idle, resumed: [], boardFailure: undefined, fatal };
@@ -263,16 +280,18 @@ function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateE
   return op<{ errors: StateError }>('candidate-walk-free')(async (ctx) => {
     await ctx.use(clampTick(ports, input.now));
     if (ports.state.get().hold !== null) return EMPTY;
-    const free = await ctx.use(freeSlots(ports, input));
+    const free = await ctx.use(stepped(input, 'claim:slots', freeSlots(ports, input)));
     if (free.length === 0) {
-      await ctx.use(timedRebuild(ports, input.now));
+      await ctx.use(stepped(input, 'claim:rebuild', timedRebuild(ports, input.now)));
       return EMPTY;
     }
-    const outcome = await ctx.use(readBoard(ports, free, input));
+    const outcome = await ctx.use(stepped(input, 'claim:board', readBoard(ports, free, input)));
     if (outcome.kind === 'failed') return outcome.tick;
     const { board: found } = outcome.read;
     const board =
-      input.first === undefined ? await ctx.use(restoreMissingStages(ports, found)) : found;
+      input.first === undefined
+        ? await ctx.use(stepped(input, 'claim:stages', restoreMissingStages(ports, found)))
+        : found;
     if (input.first === undefined) noteDecideGap(ports, board, input.now);
     const shared: Shared = {
       now: input.now,
@@ -282,12 +301,13 @@ function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateE
       wip: wipOf(ports.limitsText),
       reserved: new Set(),
       reads: tickReads(),
+      turns: claimTurns(ports.writeWidth ?? 0),
       ...(input.keepGoing === undefined ? {} : { keepGoing: input.keepGoing }),
       ...(input.onClaimed === undefined ? {} : { onClaimed: input.onClaimed }),
     };
-    const tick = await ctx.use(serveSlots(ports, shared, free));
+    const tick = await ctx.use(stepped(input, 'claim:serve', serveSlots(ports, shared, free)));
     if (input.first === undefined) {
-      await ctx.use(rebuildAfter(ports, shared, tick));
+      await ctx.use(stepped(input, 'claim:rebuild', rebuildAfter(ports, shared, tick)));
     }
     return tick;
   });
@@ -299,11 +319,11 @@ export function claimForFreeSlots(
 ): Op<ClaimTick, StateError> {
   return op<{ errors: StateError }>('candidate-claim-for-free-slots')(async (ctx) => {
     const resumed: string[] = [];
-    await ctx.use(sendOwedNotes(ports, ports.memory.owedNotes));
+    await ctx.use(stepped(input, 'claim:notes', sendOwedNotes(ports, ports.memory.owedNotes)));
     const pending = input.first === undefined ? ports.state.get().slots : [];
     for (const slot of pending) {
       if (slot.role === 'worker' && slot.run !== null && slot.run.claimCommentId === null) {
-        const action = await ctx.use(resolvePending(ports, slot));
+        const action = await ctx.use(stepped(input, 'claim:pending', resolvePending(ports, slot)));
         if (action.kind === 'continue') resumed.push(slot.slot);
       }
     }

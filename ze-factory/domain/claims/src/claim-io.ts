@@ -42,6 +42,7 @@ export interface ClaimPorts {
   readonly waitOf: (failure: TrackerError, attempt: number) => number;
   readonly mainHead?: MainHeadMemory;
   readonly login?: string;
+  readonly createsAfter?: number;
 }
 
 export type Got<A> =
@@ -200,9 +201,21 @@ export interface ClaimInput {
   readonly snapshot: ItemSnapshot;
   readonly runId?: string;
 }
+export interface ClaimLimit {
+  readonly waitMs: number | undefined;
+}
+
+export function limitOf(error: TrackerError): ClaimLimit | undefined {
+  return error.class === 'rate-limited' ? { waitMs: error.retryAfterMs } : undefined;
+}
+
+export function limitedBy(result: ClaimResult, limited: ClaimLimit | undefined): ClaimResult {
+  return result.kind === 'rejected' && limited !== undefined ? { ...result, limited } : result;
+}
+
 export type ClaimResult =
   | { readonly kind: 'claimed'; readonly claimed: Claimed }
-  | ({ readonly kind: 'rejected' } & Skip)
+  | ({ readonly kind: 'rejected'; readonly limited?: ClaimLimit } & Skip)
   | { readonly kind: 'pending'; readonly why: string }
   | { readonly kind: 'own-untrusted'; readonly why: string }
   | { readonly kind: 'lost'; readonly runId: string; readonly why: string };

@@ -26,6 +26,7 @@ import {
   writeRoundFollowUp,
   parseWorkOrder,
   RUNNER_FILE_MAX,
+  questionNumbersOf,
 } from '@better-effect/zf-work-order';
 import { continueOf } from './wiring-continue.ts';
 import { gatingOf } from './wiring-gating.ts';
@@ -130,6 +131,13 @@ function finishTailOf(
   };
 }
 
+function questionNumbersIn(c: WiringContext): Pick<FinishDeps, 'questionNumbers'> {
+  const { decide, orderSpeed, questionQueue } = c.plan.config;
+  if (decide.numberQuestions !== true) return {};
+  const waitMs = orderSpeed?.nextQuestionWaitMs ?? 0;
+  return { questionNumbers: questionNumbersOf(c.urgent ?? c.tracker, questionQueue, waitMs) };
+}
+
 export function finishDepsOf(
   c: WiringContext,
   input: { readonly commonDir: string; readonly session: SessionDeps },
@@ -201,8 +209,11 @@ export function finishDepsOf(
     releaseBy: c.memory.releaseBy,
     ...(c.plan.config.localGates === undefined ? {} : { localGates: c.plan.config.localGates }),
     ...(c.plan.config.generators === undefined ? {} : { generators: c.plan.config.generators }),
+    ...(c.plan.config.commitAllow === undefined ? {} : { commitAllow: c.plan.config.commitAllow }),
     mainClone: c.plan.mainClone,
     questionsToQuorum: c.plan.config.decide.questionsToQuorum,
+    checkQuestions: c.plan.config.decide.checkQuestions === true,
+    ...questionNumbersIn(c),
     checkAsker: c.plan.config.decide.checkAsker === true,
     worktreesFolder: c.plan.config.worktreesFolder,
     privateDirOf: (runID) => privateDirOf(c, runID),
@@ -220,7 +231,11 @@ export function finishDepsOf(
       preflight: c.plan.config.preflight,
       planBase: c.plan.config.planBase,
       frozenPaths: c.plan.config.frozenPaths,
+      ...(c.plan.config.closedFolders === undefined
+        ? {}
+        : { closedFolders: c.plan.config.closedFolders }),
       exactJudge: c.plan.config.gateJudge?.exact === true,
+      redCaseJudge: c.plan.config.redCaseJudge,
     },
     selfCheckCommand: ['node', c.deps.tools.worker],
     processFolder: c.plan.config.processFolder,

@@ -111,7 +111,7 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
-  it('[NCB-3]naming-convention is a warning at the root and an error on the changed files, for every TypeScript file, with the exact options', () => {
+  it('[NCB-3] naming-convention is a warning at the root and an error on the changed files, for every TypeScript file, with the exact options', () => {
     expect(settingsOfID(NAMING_ROW)).toStrictEqual([
       {
         gate: 'root',
@@ -121,6 +121,13 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
         reason: 'warn for the repository; enforced on touched files',
       },
       { gate: 'changed', level: 'error', files: ['ts'], options: REPO_NAMING_OPTIONS },
+    ]);
+  });
+
+  it('[RRS-08] no-raw-throw is an error at both gates and has no off setting', () => {
+    expect(settingsOfID('no-raw-throw')).toStrictEqual([
+      { gate: 'changed', level: 'error' },
+      { gate: 'root', level: 'error', files: ['ts'] },
     ]);
   });
 
