@@ -62,6 +62,7 @@ export interface HeavyQueueConfig {
   readonly cpuTarget?: CpuTargetConfig;
   readonly backgroundAgeSeconds?: number;
   readonly prepareStepsApart?: boolean;
+  readonly keepPlacesMinutes?: number;
 }
 export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
   width: 1,

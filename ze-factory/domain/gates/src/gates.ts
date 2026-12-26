@@ -14,6 +14,8 @@ import {
 } from './gate-fault.ts';
 import { apiReport, redRepository } from './gate-ci.ts';
 import { repositoryGate } from './gate-repository.ts';
+import { executedOf } from './gate-executed.ts';
+import type { RemoteVerdict } from './gate-executed.ts';
 import { closedFolders } from './gate-closed-folders.ts';
 import { frozenPaths } from './gate-frozen.ts';
 import { lintTypes, plain, redLintTypes } from './gate-plain.ts';
@@ -55,11 +57,19 @@ function cleanTree(g: Gate): Op<Step> {
   });
 }
 
+const CLEAN_ROOM_REMOTE: RemoteVerdict = Object.freeze({
+  failed: (log: string) => (cleanRoomCount(log) ?? 0) > 0,
+  passed: 'clean-room: 0 shared lines\n',
+  name: 'clean-room',
+});
+
 function cleanRoom(g: Gate): Op<Step> {
   return op('gate-clean-room')(async (ctx) => {
     const made = await ctx.use(mainCloneCommandOf(g.i.commands.cleanRoom, g.i, g.d.exists));
     if (made.kind === 'missing') return missingToolFault('clean-room', made.path);
-    const ran = await ctx.use(runOf(g, 'clean-room', made.command, { heavy: true }));
+    const ran = await ctx.use(
+      executedOf(g, 'clean-room', made.command, { verdict: CLEAN_ROOM_REMOTE }),
+    );
     const fault = faultOf('clean-room', ran);
     if (fault !== undefined) return fault;
     if (ran.stdout.includes(SKIPPED_CLEAN_ROOM)) {

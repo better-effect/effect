@@ -4,7 +4,7 @@ import { NamedError, TimeoutLimitError, op, run, airlock, recover, orElse, map, 
 import type { Clock } from "./core.js";
 import { decode } from "./schema.js";
 import { withSpan } from "./otel.js";
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 
 // #region ex1
 // 1. Declared errors and deps, checked by the compiler (DL-02)
@@ -71,7 +71,7 @@ const placeOrder = (orderId: string) =>
     throw reserved.kind === "defect" ? reserved.defect : reserved.reason;
   });
 
-// settle when only the typed failure matters (asResult was dropped, DL-91)
+// settle when a defect or an abort must come back as a value too; asResult gives the typed failure only (DL-153)
 const tryCharge = (orderId: string) =>
   op<{ deps: { pay: Payments } }>("tryCharge")(async ({ use }) => {
     const r = await use(settle(charge(orderId)));
