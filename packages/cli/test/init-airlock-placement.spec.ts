@@ -1,14 +1,18 @@
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { chooseAirlockPlacement, ROOT_AIRLOCKS } from '../src/init/placement.ts';
-import { airlocksLine, readAirlockPlacement } from '../src/init/placement.ts';
-import type { AirlockPlacementFacts } from '../src/init/placement.ts';
+import {
+  ROOT_AIRLOCKS,
+  airlockPlacementOf,
+  airlocksLine,
+  chooseAirlockPlacement,
+  readAirlockPlacement,
+} from '../src/init/placement.ts';
+import type { AirlockPlacement, AirlockPlacementFacts } from '../src/init/placement.ts';
 import { readWorkspacePackages, workspacePatterns } from '../src/init/workspace-packages.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import { valueOfOp } from './support/op-value.ts';
 import { loadProject } from '../src/project.ts';
 import { runInit } from '../src/init/stage.ts';
 import { cleanupProjects, makeProject, realPorts } from './support/project.ts';
-import type { AirlockPlacement } from '../src/types.ts';
 
 afterAll(cleanupProjects);
 
@@ -240,12 +244,15 @@ describe('airlock placement', () => {
     }
   });
 
-  it('[APL-13] a throwing placement port leaves loadProject on the root placement', async () => {
+  it('[APL-13] a port that throws leaves loadProject working and gives the root placement', async () => {
     const world = fakeWorld({
       files: { '/p/package.json': '{"name":"@acme/root"}', '/p/nx.json': '{}' },
     });
-    await expect(valueOfOp(loadProject('/p', 'packages', world.ports))).resolves.toMatchObject({
-      airlocks: { kind: 'library', folder: 'libs/airlocks', name: '@acme/airlocks' },
+    const project = await valueOfOp(loadProject('/p', 'packages', world.ports));
+    await expect(valueOfOp(airlockPlacementOf(project, world.ports))).resolves.toMatchObject({
+      kind: 'library',
+      folder: 'libs/airlocks',
+      name: '@acme/airlocks',
     });
     const broken = {
       ...world.ports,
@@ -254,9 +261,14 @@ describe('airlock placement', () => {
         exists: async (): Promise<boolean> => Promise.reject(new Error('read failed')),
       },
     };
-    await expect(valueOfOp(loadProject('/p', 'packages', broken))).resolves.toMatchObject({
-      airlocks: ROOT_AIRLOCKS,
-    });
+    const loaded = await valueOfOp(loadProject('/p', 'packages', broken));
+    expect(loaded.packageJson).toStrictEqual({ name: '@acme/root' });
+    await expect(valueOfOp(airlockPlacementOf(loaded, broken))).resolves.toStrictEqual(
+      ROOT_AIRLOCKS,
+    );
+    await expect(
+      valueOfOp(readAirlockPlacement('/p', { name: '@acme/root' }, broken)),
+    ).rejects.toThrow(/read failed/);
   });
 
   it('[APL-14] init prints the placement line after react and before kit', async () => {
