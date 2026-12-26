@@ -2,6 +2,7 @@ import type { ValueOf } from '@better-effect/core';
 import { MAPPING } from '@better-effect/lint';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { check, runCheckCommand } from '../src/check.ts';
+import { readReport } from '../src/check/migration-report.ts';
 import { nodeFs } from '../src/node-host.ts';
 import type { Ports } from '../src/ports.ts';
 import { REPORT_DIR } from '../src/report.ts';
@@ -366,4 +367,21 @@ describe('check notes', () => {
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
+
+  it('[CN-3130-1] the report read is an op: a call without a run reads no file', () => {
+    const reads: string[] = [];
+    const ports: Ports = {
+      ...realPorts,
+      fs: {
+        ...nodeFs,
+        readText: async (path) => {
+          reads.push(path);
+          return '{}';
+        },
+      },
+    };
+    const report = readReport('/project', ports);
+    expect(typeof report).toBe('function');
+    expect(reads).toStrictEqual([]);
+  });
 });
