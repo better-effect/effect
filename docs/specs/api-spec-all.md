@@ -2264,14 +2264,16 @@ export const renameUser = (id: number, email: string) =>
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
 const tenants = keyed((tenant: string) => new Kysely<DB>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: `${env.DATABASE_URL}/${tenant}`, max: 2 }) }) }), { idleTtl: 60_000 });
 
+const toResponse = (error: K.DbFailure | NotFound | ParseError): Response =>
+  new Response(null, { status: error.name === "NotFound" ? 404 : 503 });
+
 export async function handleRequest(tenant: string, id: number, signal: AbortSignal): Promise<Response> {
   await using lease = scope();
   const leased = await run(lease.adopt(tenants.get(tenant)), {}, { signal });
   if (leased.kind !== "ok") return new Response("busy", { status: 503 });
   const outcome = await run(getUser(id), { db: leased.value }, { signal });
-  if (outcome.kind === "ok") return Response.json(outcome.value);
-  if (outcome.kind === "failure") return new Response(null, { status: outcome.error.name === "NotFound" ? 404 : 503 });
-  return new Response(null, { status: 500 }); // a defect or an abort
+  if (outcome.kind === "failure") return toResponse(outcome.error);
+  return Response.json(unwrap(outcome)); // a defect or an abort is thrown again; the platform answers
 }
 ```
 
@@ -4695,9 +4697,10 @@ const app = new Hono<{ Bindings: { deps: AppDeps } }>();
 
 app.get("/users/:id", async (c) => {
   const r = await recover(loadUser(c.req.param("id")), { NotFound: () => null })({ deps: c.env.deps, signal: c.req.raw.signal });
-  if (r.kind !== "ok") return c.json({ error: r.kind === "failure" ? r.error.name : r.kind }, 500);
+  if (r.kind === "failure") return c.json({ error: r.error.name }, 500);
+  const user = unwrap(r);
   c.env.waitUntil(touchVisit(c.req.param("id"))); // respond now, finish later
-  return r.value ? c.json(r.value) : c.notFound();
+  return user ? c.json(user) : c.notFound();
 });
 
 export default workerHandler({
@@ -5319,12 +5322,11 @@ export const accessToken = memo(() => exchange, {
 
 export const authFetch = (fetchImpl: typeof fetch) =>
   async (url: string, init: RequestInit = {}): Promise<Response> => {
-    const token = await run(accessToken(), {}, { signal: init.signal ?? undefined });
-    if (token.kind !== "ok") throw new Error("token exchange did not succeed", { cause: token.kind === "failure" ? token.error : token.kind === "defect" ? token.defect : token.reason });
-    const res = await fetchImpl(url, { ...init, headers: { ...init.headers, authorization: `Bearer ${token.value.accessToken}` } });
+    const token = unwrap(await run(accessToken(), {}, { signal: init.signal ?? undefined }));
+    const res = await fetchImpl(url, { ...init, headers: { ...init.headers, authorization: `Bearer ${token.accessToken}` } });
     if (res.status === 401) {
       const current = accessToken.peek();
-      if (current?.kind === "ok" && current.value.accessToken === token.value.accessToken) accessToken.invalidate();
+      if (current?.kind === "ok" && current.value.accessToken === token.accessToken) accessToken.invalidate();
     }
     return res;
   };
@@ -5778,6 +5780,21 @@ Semantics:
   - *Platform shim.* When the project targets Fastly Compute or Akamai EdgeWorkers (detected from `fastly.toml`, `@fastly/js-compute`, or an EdgeWorkers `bundle.json`), `init` adds `import '@better-effect/core/shim'` as the first import of the entry file. Elsewhere it adds nothing; core's own feature check names the shim if it is ever missing (S-core-63).
   - *React.* When `react` is a dependency: if `@tanstack/react-query` (or `@tanstack/query-core`) is installed, the agent guide and the generated example use `run` inside the query's fetch function with `unwrap` at that edge (`queryFn: ({ signal }) => run(op, deps, { signal }).then(unwrap)`); otherwise `init` writes the hook recipe (about 15 lines: run on mount, abort on unmount, the four result kinds as state) into the project. Nothing is installed for React.
   - Everything `init` detects can be given as an option instead; `init` never asks (DL-24) and reports what it chose.
+- **S-codemod-19** **The names the mapping table introduces (D-181).** Each better-effect name that a row of the mapping table introduces has one of three kinds. An `export` comes from a `@better-effect/*` package. A `context member` is destructured from the parameter of an op body and is never imported. A `generated helper` is an entry of `GENERATED_NAMES`: a module that the engine writes into the user's project exports it, and no `@better-effect/*` package does. The table lists the names that are easy to take for another kind, and every entry of `GENERATED_NAMES`. It does not list the other exports of generated modules: the bridge (S-codemod-10), the airlocks (S-codemod-12) and the other templates.
+
+  | Name | Kind | Place |
+  |---|---|---|
+  | `use` | context member | `OpContext` |
+  | `fail` | context member | `OpContext` |
+  | `now` | context member | `OpContext` |
+  | `sleep` | context member | `OpContext` |
+  | `run` | export | `@better-effect/core` |
+  | `wire` | export | `@better-effect/wire` |
+  | `UnknownFailure` | generated helper | `airlocks/unknown.ts` |
+  | `flip` | generated helper | `src/migrated/flip.ts` |
+  | `parseDurationMs` | generated helper | `src/migrated/duration.ts` |
+  | `consoleLogger` | generated helper | `src/migrated/log.ts` |
+  | `MigratedLogger` | generated helper (type only) | `src/migrated/log.ts` |
 - **S-codemod-14** **`eject` (QG-04).** `be eject` rewrites ops to plain `async` functions that return `Result`, `use` to `await` plus an early return, `scope` to an `AbortController` with `try`/`finally`, and removes the `@better-effect/*` imports it can. Acceptance: the output compiles and the project's tests pass. Its transforms are specified later in S4 (⚑ Q-API-codemod-06).
 - **S-codemod-15** **Version codemods (QG-06).** A breaking change between better-effect versions ships with a codemod that `be upgrade` runs. The first ones follow from this propagation pass itself (the names removed on 29 Nov were never released, so they are listed for the docs and the agent guide, not as a shipped codemod).
 
@@ -6389,12 +6406,12 @@ export const loadAppConfig = (env: EnvRecord) =>
 
 export async function main(env: EnvRecord) {
   const loaded = await run(loadAppConfig(env)); // never rejects (DL-27)
-  if (loaded.kind !== "ok") {
+  if (loaded.kind === "failure") {
     // a ConfigError lists every problem; the process-main recipe prints it and sets the exit code
-    console.error(loaded.kind === "failure" ? loaded.error.message : loaded);
+    console.error(loaded.error.message);
     return undefined;
   }
-  const cfg = loaded.value;
+  const cfg = unwrap(loaded);
   return { port: cfg.port, connect: () => reveal(cfg.database.url) };
 }
 ```
@@ -11057,7 +11074,7 @@ All six snippets are compiled by `tsc` against real valibot 1.5.0 and `@valibot/
 
 ```ts
 // Imports used by all six snippets
-import { NamedError, op, run, asResult, recover, all } from "@better-effect/core";
+import { NamedError, op, run, unwrap, asResult, recover, all } from "@better-effect/core";
 import { decode, formatIssues, jsonSchema, ParseError } from "@better-effect/schema";
 import { withSpan } from "@better-effect/opentelemetry";
 import { z } from "zod/mini";
@@ -11084,14 +11101,15 @@ const createUser = (body: unknown) =>
     return row;
   });
 
+const toResponse = (error: ParseError | EmailTaken): Response =>
+  error.name === "ParseError"
+    ? Response.json({ issues: error.issues }, { status: 400 }) // paths + validator text; decode adds no input (BP-02)
+    : Response.json({ name: error.name }, { status: 409 });
+
 export async function handleCreateUser(req: Request, db: Db): Promise<Response> {
   const o = await run(withSpan("users.create", createUser(await req.json())), { db }, { signal: req.signal });
-  if (o.kind === "ok") return Response.json(o.value, { status: 201 });
-  if (o.kind === "failure") {
-    if (o.error.name === "ParseError") return Response.json({ issues: o.error.issues }, { status: 400 }); // paths + validator text; decode adds no input (BP-02)
-    return Response.json({ name: o.error.name }, { status: 409 });
-  }
-  return new Response(null, { status: 500 }); // a defect or an abort
+  if (o.kind === "failure") return toResponse(o.error);
+  return Response.json(unwrap(o), { status: 201 }); // a defect or an abort is thrown again; the platform answers
 }
 ```
 
@@ -14728,13 +14746,15 @@ const app = wire({
   mailer: (): Mailer => ({ send: async () => {} }),
 });
 
+const toResponse = (error: DbError | ParseError): Response =>
+  Response.json({ error: error.name }, { status: error.name === "ParseError" ? 400 : 503 });
+
 export async function fetchHandler(req: Request): Promise<Response> {
   const built = await run(app, {}, { signal: req.signal });
   if (built.kind !== "ok") return new Response(null, { status: 503 }); // a typed build failure, a defect or an abort
   const outcome = await run(signup(await req.json()), built.value, { signal: req.signal });
-  if (outcome.kind === "ok") return Response.json(outcome.value, { status: 201 });
-  if (outcome.kind === "failure") return Response.json({ error: outcome.error.name }, { status: outcome.error.name === "ParseError" ? 400 : 503 });
-  return new Response(null, { status: 500 }); // a defect or an abort
+  if (outcome.kind === "failure") return toResponse(outcome.error);
+  return Response.json(unwrap(outcome), { status: 201 }); // a defect or an abort is thrown again; the platform answers
 }
 ```
 

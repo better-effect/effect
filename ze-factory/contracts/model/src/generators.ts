@@ -1,19 +1,33 @@
+import { isString } from '@better-effect/kernel/guards';
 import type { Command } from './model.ts';
+
+export type GeneratorOutput = string | readonly string[];
 
 export interface GeneratorConfig {
   readonly when: string;
   readonly repairs?: string;
-  readonly writes: string;
+  readonly writes: GeneratorOutput;
   readonly command: Command;
 }
 
 export interface GeneratorRun {
-  readonly writes: string;
+  readonly writes: GeneratorOutput;
   readonly command: Command;
 }
 
 function filled(text: string, groups: readonly (string | undefined)[]): string {
   return text.replaceAll(/\$(\d)/gu, (_whole, digit: string) => groups[Number(digit)] ?? '');
+}
+
+export function outputPathsOf(writes: GeneratorOutput): readonly string[] {
+  return isString(writes) ? [writes] : writes;
+}
+
+function filledOutput(
+  writes: GeneratorOutput,
+  groups: readonly (string | undefined)[],
+): GeneratorOutput {
+  return isString(writes) ? filled(writes, groups) : writes.map((text) => filled(text, groups));
 }
 
 export function generatorRunsOf(
@@ -27,7 +41,7 @@ export function generatorRunsOf(
       const match = when.exec(file);
       if (match !== null) {
         const command = generator.command.map((word) => filled(word, match));
-        const run = { writes: filled(generator.writes, match), command };
+        const run = { writes: filledOutput(generator.writes, match), command };
         runs.set(command.join(' '), run);
       }
     }

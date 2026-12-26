@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from 'no
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { ENV_BASE, ENV_PR, ENV_QUEUE_REF } from '../pr-size.ts';
+import { ENV_BASE, ENV_PR, ENV_QUEUE_REF } from '@better-effect/tools-changed-files/pr-identity';
 import {
   commitAll,
   fixtureGit,
