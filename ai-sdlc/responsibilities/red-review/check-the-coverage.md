@@ -15,7 +15,7 @@
 
 <do>
 
-- Check that each acceptance criterion has at least one case.
+- Check that each acceptance criterion has at least one case, and that each form that a criterion lists has its own case or row.
 - Check that the valid, the invalid and the exceptional paths are present.
 - Report a test of something that the issue does not ask for.
 
