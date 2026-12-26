@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, isUnsent, withBudget } from '@better-effect/zf-model';
-import type { StateError, Usage } from '@better-effect/zf-model';
+import { attempt, isUnsent, planTaskSpans, withBudget } from '@better-effect/zf-model';
+import type { PlanTaskRecord, StateError, Usage } from '@better-effect/zf-model';
 import { freshComments } from '@better-effect/zf-ports';
 import { parseMarker } from '@better-effect/zf-process-rules';
 import { patchRun } from './finish-common.ts';
@@ -14,6 +14,14 @@ import type { LateTrace, PostedTrace } from './finish-usage.ts';
 import type { WorktreeEnd } from './finish-worktree.ts';
 
 export const TRACE_UNPOSTED_FILE = 'trace-unposted.md';
+
+function planTasksLine(record: PlanTaskRecord | undefined, now: number): readonly string[] {
+  if (record === undefined) return [];
+  const spans = planTaskSpans(record, now).map(
+    ({ task, seconds, repairs }) => `${task}:${String(seconds)}/${String(repairs)}`,
+  );
+  return [`plan-tasks: ${spans.join(',')}`];
+}
 
 export function traceTextOf(
   c: CloseInput,
@@ -43,7 +51,7 @@ export function traceTextOf(
       selfCheck: input.check,
       cause: ending.cause,
       summary: ending.summary,
-      kept: [...kept, ...ending.extra],
+      kept: [...kept, ...planTasksLine(held.run.planTasks, input.endedAt), ...ending.extra],
       route: ending.routeLine,
       retry: ending.retry,
       stop: ending.stop,

@@ -44,6 +44,7 @@ Package: `ze-factory/domain/director`. It does the trace note, the usage of a ru
 - The runner writes the times of the run. A model writes none of them.
 - Then one line `read:` with the paths of `trace.read`, in order.
 - Then one line `steps:` with each step of the claim and its seconds, in order.
+- A plan run with micro tasks ([work-order.md](work-order.md)) has one line `plan-tasks:` among the ending lines. It names each task that started with its seconds and its repairs, for example `plan-tasks: facts:120/0,design:80/1` (PTK-12).
 - Then one line for each entry of `trace.offPath`: the kind (`guess`, `search` or `stop`), the file, and what was missing.
 - A `retry` line records the attempts of one operation, as the failure classes say (`ai-sdlc/common-knowledge/failures/failure-classes.md`). It is no place off the path.
 

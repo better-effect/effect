@@ -1,5 +1,5 @@
 import type { ResultFile } from '@better-effect/zf-model';
-import { checkSchema, frozenSchema } from '@better-effect/zf-model';
+import { checkSchema, frozenSchema, PLAN_TASKS } from '@better-effect/zf-model';
 import type { JSONValue } from '@better-effect/zf-model';
 import { RUN_TARGET_WORDS } from './run-rules.ts';
 
@@ -38,6 +38,7 @@ export const RESULT_SCHEMA = Object.freeze(
       summary: { type: 'string', maxLength: 500 },
       cause: { type: 'string', maxLength: 500 },
       expectedRedFailures: { type: 'boolean' },
+      task: { enum: PLAN_TASKS.filter((task) => task !== 'base') },
       verification: {
         type: 'string',
         maxLength: 2000,

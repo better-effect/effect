@@ -19,6 +19,7 @@ import type { LocalGatesConfig } from './local-gates.ts';
 import type { Command, HarnessID, JobName, WorkState } from './model.ts';
 import type { OrderSpeedConfig } from './order-speed-config.ts';
 import type { ProfilesConfig } from './profiles-config.ts';
+import type { PlanTasksConfig } from './plan-tasks.ts';
 import type { SessionChecksConfig } from './session-check.ts';
 import type { WarmStartConfig } from './warm-start-config.ts';
 import type { DetachedJobsConfig } from './detached-jobs-config.ts';
@@ -345,6 +346,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly stall?: StallConfig;
   readonly prLines?: PrLinesConfig;
   readonly sessionChecks?: SessionChecksConfig;
+  readonly planTasks?: PlanTasksConfig;
   readonly trustedLogins: readonly string[];
   readonly preflight: Command;
   readonly planBase: Command;

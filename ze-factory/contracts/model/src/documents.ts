@@ -1,3 +1,4 @@
+import type { NamedPlanTask } from './plan-tasks.ts';
 import type { Blocker } from './board.ts';
 import type { Independence, ReleaseReason, ResultOutcome, WorkState } from './model.ts';
 
@@ -224,6 +225,7 @@ export interface WorkOrder {
   readonly allowedEffects: readonly EffectKind[];
   readonly limits: { readonly inputRounds: number; readonly gateRounds: number };
   readonly rules: readonly string[];
+  readonly planTasks?: { readonly repairs: number };
 }
 export type IssueTarget = number | { readonly fromEffect: string };
 export type ResultEffect =
@@ -342,6 +344,7 @@ export interface ResultFile {
   readonly summary: string;
   readonly cause?: string;
   readonly expectedRedFailures?: boolean;
+  readonly task?: NamedPlanTask;
   readonly effects: readonly ResultEffect[];
   readonly requests?: readonly ResultRequest[];
   readonly trace: { readonly read: readonly string[]; readonly offPath: readonly OffPath[] };

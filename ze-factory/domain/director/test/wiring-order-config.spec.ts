@@ -47,6 +47,17 @@ describe('order config of the wiring: unit tests generated from this BDD descrip
     expect(orderConfigOf({ plan })).not.toHaveProperty('sessionCheckCommand');
   });
 
+  it('[ADOC-08] the micro tasks of a plan reach the order only when their switch is on (valid, invalid)', () => {
+    const { plan } = testDeps();
+    const got = (enabled: boolean): object =>
+      orderConfigOf({
+        plan: { ...plan, config: { ...plan.config, planTasks: { enabled, repairs: 3 } } },
+      });
+    expect(got(true)).toHaveProperty('planTasks', { repairs: 3 });
+    expect(got(false)).not.toHaveProperty('planTasks');
+    expect(orderConfigOf({ plan })).not.toHaveProperty('planTasks');
+  });
+
   it('[ADOC-05] the top models of the vendor policy reach the order, and a policy with none leaves the key out (valid, invalid)', () => {
     const { plan } = testDeps();
     const vendorPolicy = { ...plan.vendorPolicy, topModels: ['opus'] };

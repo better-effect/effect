@@ -42,10 +42,10 @@ function headOf(context: RequestContext, tree: string): Op<string> {
   });
 }
 
-function unpatchedTree(
+export function unpatchedTree(
   context: RequestContext,
   place: { readonly runDir: string; readonly path: string },
-  request: RunRequest,
+  request: Pick<RunRequest, 'kind' | 'patch'>,
 ): Op<void, StateError> {
   const { runDir, path } = place;
   const { patch } = request;

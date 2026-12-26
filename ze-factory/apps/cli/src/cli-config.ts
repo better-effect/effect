@@ -83,6 +83,7 @@ import { gaugesIn, otelIn } from './cli-config-otel.ts';
 import { stallIn } from './cli-config-stall.ts';
 import { prLinesIn } from './cli-config-pr-lines.ts';
 import { orderSpeedIn } from './cli-config-order-speed.ts';
+import { planTasksIn } from './cli-config-plan-tasks.ts';
 import { sessionChecksIn } from './cli-config-session-checks.ts';
 import { ghBudgetIn } from './cli-config-gh-budget.ts';
 import { githubIn } from './cli-config-github.ts';
@@ -371,6 +372,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...stallIn(root, problems),
     ...prLinesIn(root, problems),
     ...sessionChecksIn(root, problems),
+    ...planTasksIn(root, problems),
     ...ghBudgetIn(root, problems),
     ...githubIn(root, problems),
     trustedLogins: namesOf(root, 'trustedLogins', DEFAULT_TRUSTED_LOGINS, problems, () => true),

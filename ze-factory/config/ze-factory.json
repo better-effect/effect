@@ -219,6 +219,10 @@
       "{mainClone}/ze-factory/apps/session-check/src/main.ts"
     ]
   },
+  "planTasks": {
+    "enabled": false,
+    "repairs": 2
+  },
   "requestExecutor": {
     "kind": "local",
     "workflow": ".github/workflows/runner-tests.yml",

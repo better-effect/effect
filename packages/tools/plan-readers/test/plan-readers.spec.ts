@@ -502,6 +502,7 @@ describe('plan-readers', () => {
       to: 'src/index.ts',
       kind: 'import',
       specifier: '../src/index.ts',
+      bindings: [],
     });
     const index: RepositoryIndex = {
       tracked: new Set([
@@ -513,7 +514,13 @@ describe('plan-readers', () => {
         'test/four.spec.ts',
       ]),
       edges: [
-        { from: 'src/index.ts', to: 'src/a.ts', kind: 'reexport', specifier: './a.ts' },
+        {
+          from: 'src/index.ts',
+          to: 'src/a.ts',
+          kind: 'reexport',
+          specifier: './a.ts',
+          bindings: [],
+        },
         importEdge('test/one.spec.ts'),
         importEdge('test/two.spec.ts'),
         importEdge('test/three.spec.ts'),

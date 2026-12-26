@@ -5,6 +5,7 @@ import type { CpuTimes } from './cpu-target-config.ts';
 import type { Cooldown, Hold, SweepLogRecord } from './cooldown.ts';
 import type { DirectorConfig } from './director-config.ts';
 import type { HoldRecord } from './hold-record.ts';
+import type { PlanTaskRecord } from './plan-tasks.ts';
 import type { RunTiming } from './run-timing.ts';
 
 export {
@@ -288,6 +289,7 @@ export interface RunRecord {
   readonly lastWorkingAt: string | null;
   readonly unknownSince: string | null;
   readonly timing?: RunTiming;
+  readonly planTasks?: PlanTaskRecord;
   readonly targetBranch?: string;
   readonly pooledAt?: string | null;
 }

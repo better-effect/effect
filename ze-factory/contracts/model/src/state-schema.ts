@@ -4,6 +4,7 @@ import { RUNNER_HOLD_CAUSES, SLOT_PARK_CAUSES, VENDOR_HOLD_CAUSES } from './hold
 import type { HoldBy } from './cooldown.ts';
 import type { Answer, DirectorState, Outcome, ReleaseReason } from './model.ts';
 import type { SessionState, SlotPhase } from './model.ts';
+import { PLAN_TASKS } from './plan-tasks.ts';
 import {
   choice,
   flag,
@@ -127,6 +128,19 @@ const TIMING = Object.freeze(
   }),
 );
 
+const PLAN_TASK_RECORD = Object.freeze(
+  record(
+    {
+      task: choice(PLAN_TASKS),
+      at: text(),
+      repairs: whole(),
+      base: text(),
+      done: listOf(record({ task: choice(PLAN_TASKS), seconds: whole(), repairs: whole() })),
+    },
+    ['base'],
+  ),
+);
+
 const RUN = Object.freeze(
   record(
     {
@@ -180,11 +194,13 @@ const RUN = Object.freeze(
       lastWorkingAt: orNull('string'),
       unknownSince: orNull('string'),
       timing: TIMING,
+      planTasks: PLAN_TASK_RECORD,
       targetBranch: text(),
       pooledAt: orNull('string'),
     },
     [
       'timing',
+      'planTasks',
       'targetBranch',
       'intakeRounds',
       'infraWaits',

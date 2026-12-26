@@ -142,6 +142,20 @@ export type {
   SessionCheckVerdict,
   SessionChecksConfig,
 } from './session-check.ts';
+export {
+  DEFAULT_PLAN_TASKS,
+  firstPlanTask,
+  nextPlanTask,
+  PLAN_TASKS,
+  planTaskSpans,
+} from './plan-tasks.ts';
+export type {
+  NamedPlanTask,
+  PlanTask,
+  PlanTaskRecord,
+  PlanTasksConfig,
+  PlanTaskSpan,
+} from './plan-tasks.ts';
 export { DEFAULT_FLOW } from './flow-config.ts';
 export type { FlowConfig } from './flow-config.ts';
 export { DEFAULT_GAUGES, DEFAULT_OTEL, tracesURLOf } from './otel-config.ts';
