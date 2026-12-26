@@ -22,7 +22,8 @@ import { countOf } from './loop-run.ts';
 import { teamChanging, teamWaits } from './reload-team.ts';
 import { slotTask } from './loop-slot.ts';
 import { finishWaitOver } from './finish-retry.ts';
-import { noteStartTiming } from './start-timing.ts';
+import { FIRST_CLAIM, noteStartTiming } from './start-timing.ts';
+import { noteClaimTimes, noteWalkStep, passMeter } from './pass-times.ts';
 import { claimsWait } from './gh-note.ts';
 import { coreHealthOf } from './watch.ts';
 import type { CoreHealth } from './watch.ts';
@@ -133,7 +134,8 @@ function resumedStep(context: LoopContext, memory: LoopMemory, names: readonly s
 
 function startClaimed(context: LoopContext, memory: LoopMemory, claimed: Claimed): void {
   if (memory.tasks.has(claimed.slot)) return;
-  noteStartTiming(context, memory, 'first-claim', { slot: claimed.slot, issue: claimed.issue });
+  const walked = { slot: claimed.slot, issue: claimed.issue };
+  noteStartTiming(context, memory, FIRST_CLAIM, walked, memory.walkAt);
   startBeatOf(context, memory, claimed);
   if (memory.signal.kind === 'none') {
     memory.start(claimed.slot, prepareClaimed(context, memory, claimed));
@@ -184,15 +186,22 @@ export function launchClaim(context: LoopContext, memory: LoopMemory): void {
   const early = new Set<string>();
   const first = mayUseOldBoard(context, memory);
   if (first) memory.claimFirst.walked = true;
+  memory.walkAt ??= startedAt;
+  noteStartTiming(context, memory, 'walk-started');
   memory.claimTask = memory.spawn(
     op('loop-claim')(async (task) => {
       const keepGoing = (): boolean =>
         memory.signal.kind === 'none' &&
         countOf(context.deps) === 0 &&
         context.deps.clock.now() < startedAt + CLAIM_TICK_LIMIT_MS;
+      const meter = passMeter(context.deps.clock);
       const result = await task.use(
         settle(
           context.steps.claimForFreeSlots({
+            meter,
+            onStep: (step) => {
+              noteWalkStep(context, memory, { meter, step });
+            },
             now: startedAt,
             resumeOnly: claimsWait(context.tracker.budget?.()),
             exclude: [...memory.retiring, ...memory.reload.team.changing, ...memory.tasks.keys()],
@@ -207,6 +216,7 @@ export function launchClaim(context: LoopContext, memory: LoopMemory): void {
       );
       if (result.kind === 'ok') claimedStep(context, memory, result.value, early);
       else claimFailed(context, memory, result);
+      noteClaimTimes(context, meter, result.kind === 'ok' ? result.value.claimed.length : 0);
       memory.claimTask = undefined;
       if (goesOn(context, memory)) launchClaimed(context, memory);
       if (!memory.freedInClaim) return;
