@@ -1,6 +1,6 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { RUN_FILES, opMeter, timedBy } from '@better-effect/zf-model';
+import { RUN_FILES, opMeter, opTimesOf, timedBy } from '@better-effect/zf-model';
 import type { OpMeter, RunRecord } from '@better-effect/zf-model';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 
@@ -40,7 +40,7 @@ export function endMeter(
     slot: key,
     ...(runID === undefined ? {} : { runId: runID }),
     event: 'op-times',
-    detail: { totalMs: input.meter.totalMs(), steps },
+    detail: { ...opTimesOf(input.meter) },
   });
 }
 

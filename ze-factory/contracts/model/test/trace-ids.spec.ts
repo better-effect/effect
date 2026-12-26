@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
-import { childIDOf, otherTraceOf, runTraceOf } from '../src/otlp-ids.ts';
-import { RUN } from './support/activity.ts';
+import { childIDOf, otherTraceOf, runTraceOf } from '../src/trace-ids.ts';
+
+const RUN = 'o/m/w1@20261224T100000Z';
 
 describe('ids of the spans: unit tests generated from this BDD description: Given the id of a run or the key of other work, When the trace ids are made, Then they come from a hash of that text only, so a restarted runner makes the same ids, they have the length that OTLP wants, and two texts never share them', () => {
   it('[OTI-01] the ids of a run are the first bytes of the two fixed hashes, each time (valid)', () => {
