@@ -1,4 +1,5 @@
 import { isoOf } from './model.ts';
+import type { RunRecord } from './model.ts';
 
 export const RUNNER_HOLD_CAUSES = Object.freeze([
   'tracker-down',
@@ -230,6 +231,10 @@ export function vendorScopeOf(vendor: string): HoldScope {
 
 export function vendorHeld(holds: readonly HoldRecord[], vendor: string): boolean {
   return heldIn(holds, vendorScopeOf(vendor));
+}
+
+export function sessionErrored(run: Pick<RunRecord, 'lastWorkingAt'> | null): boolean {
+  return run !== null && run.lastWorkingAt !== null;
 }
 
 export function escalationDue(record: HoldRecord, now: number, escalateMs: number): boolean {

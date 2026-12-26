@@ -46,6 +46,7 @@
     "@better-effect/zf-session-host-herdr": "workspace:*",
     "@better-effect/zf-sessions": "workspace:*",
     "@better-effect/zf-state": "workspace:*",
+    "@better-effect/zf-tracing": "workspace:*",
     "@better-effect/zf-tracker-github": "workspace:*",
     "@better-effect/zf-work-order": "workspace:*",
     "@better-effect/zf-worktrees": "workspace:*"
