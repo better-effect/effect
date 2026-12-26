@@ -34,6 +34,11 @@ export const CI_EXECUTOR_GATES: readonly string[] = Object.freeze([
   'api-report',
 ]);
 
+export const CI_JUDGED_GATES: readonly string[] = Object.freeze([
+  ...CI_EXECUTOR_GATES,
+  'clean-room',
+]);
+
 export const GATE_POLL_MIN_SECONDS = 5;
 
 export const DEFAULT_GATE_EXECUTOR: GateExecutorConfig = Object.freeze({

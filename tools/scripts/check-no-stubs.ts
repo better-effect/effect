@@ -20,7 +20,8 @@ export interface StubFinding {
 const USAGE = 'usage: [STUBS=warn|error] node tools/scripts/check-no-stubs.ts';
 const HEADLINE =
   'notImplemented() stubs remain (owner decisions Q42, Q43, Q97); GREEN replaces each before its handoff:';
-const PASS_LINE = 'no notImplemented() stub in packages/*/src or tools/scripts/*.ts';
+const PASS_LINE =
+  'no notImplemented() stub in packages/*/src, packages/tools/*/src or tools/scripts/*.ts';
 
 const isSource = (name: string): boolean => name.endsWith('.ts') && !name.endsWith('.d.ts');
 
@@ -35,13 +36,17 @@ function walkSource(dir: string): readonly string[] {
   });
 }
 
-function packageSources(root: string): readonly string[] {
-  const packages = path.join(root, 'packages');
-  if (!existsSync(packages)) return [];
-  return readdirSync(packages, { withFileTypes: true }).flatMap((entry) => {
-    const src = path.join(packages, entry.name, 'src');
+function sourcesUnder(parent: string): readonly string[] {
+  if (!existsSync(parent)) return [];
+  return readdirSync(parent, { withFileTypes: true }).flatMap((entry) => {
+    const src = path.join(parent, entry.name, 'src');
     return entry.isDirectory() && existsSync(src) ? walkSource(src) : [];
   });
+}
+
+function packageSources(root: string): readonly string[] {
+  const packages = path.join(root, 'packages');
+  return [...sourcesUnder(packages), ...sourcesUnder(path.join(packages, 'tools'))];
 }
 
 function toolScripts(root: string): readonly string[] {
