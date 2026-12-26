@@ -93,7 +93,7 @@ function filterLinks(id: number, filter: string, start: number): ReactNode {
 
 function eventCards(events: readonly Moment[]): ReactNode {
   if (events.length === 0) return <li>No matching events in this part of the journey.</li>;
-  return list(events.toReversed().map((event) => eventCard(event)));
+  return list(events.toReversed().map(eventCard));
 }
 
 export function timeline(
