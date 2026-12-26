@@ -74,7 +74,7 @@ describe('borrowed no-namespace in the user presets', () => {
     expect(reports[0]?.severity).toBe(WARNING);
   });
 
-  it('[NS-01] ESLint reports nothing under recommended for a file without a namespace', () => {
+  it('[NS-01] [regression] ESLint reports nothing under recommended for a file without a namespace', () => {
     expect(namespaceReports('recommended', WITHOUT_NAMESPACE)).toStrictEqual([]);
     expect(namespaceReports('strict', WITHOUT_NAMESPACE)).toStrictEqual([]);
   });
