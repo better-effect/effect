@@ -86,6 +86,7 @@ export interface FinishSeed extends BenchSeed {
   readonly pausedRounds?: number;
   readonly continued?: ContinueResult;
   readonly localGates?: LocalGatesConfig;
+  readonly closedFolders?: string;
   readonly gateLanes?: GateRuntime['lanes'];
   readonly lintParts?: GateRuntime['lintParts'];
   readonly questionsToQuorum?: boolean;
@@ -324,6 +325,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
       cacheFolder: '.nx/cache',
       preflight: DEFAULT_PREFLIGHT,
       planBase: DEFAULT_PLAN_BASE,
+      ...(seed.closedFolders === undefined ? {} : { closedFolders: seed.closedFolders }),
       frozenPaths: DEFAULT_FROZEN_PATHS,
     },
     selfCheckCommand: ['node', 'worker-report.ts'],

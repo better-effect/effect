@@ -7,6 +7,7 @@ import type {
   UnblockPart,
 } from './activity-types.ts';
 import type { ReadyPart } from './ready-level.ts';
+import { loopHealthLines } from './loop-health.ts';
 import { prFlowLines } from './pr-flow-render.ts';
 import { PARTS } from './run-split.ts';
 import type { Part } from './run-split.ts';
@@ -126,6 +127,7 @@ function directorLines({ director }: Activity): readonly string[] {
           lanes.map((row) => [row.lane, String(row.jobs), mins(row.waitMs), mins(row.longestMs)]),
         )),
     ...readyLines(director.ready),
+    ...loopHealthLines(director.loop),
   ];
 }
 

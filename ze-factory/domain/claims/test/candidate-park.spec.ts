@@ -72,6 +72,25 @@ describe('claims under holds: unit tests generated from this BDD description: Gi
     expect(probeAllowance(busy)(second)).toBe(false);
   });
 
+  it('[CPKV-02] a dead session of the vendor does not take the place of the probe, and a run that works next to it does (exceptional)', () => {
+    const dead = sampleSlot({
+      slot: 'w1',
+      vendor: 'openai',
+      phase: 'running',
+      run: sampleRun({ lastWorkingAt: '2026-12-18T10:00:00.000Z' }),
+    });
+    const free = sampleSlot({ slot: 'w2', vendor: 'openai' });
+    const holds = hold('vendor:openai', 'provider-limited', true);
+    expect(probeAllowance(sampleState({ slots: [dead, free], holds }))(free)).toBe(true);
+    const working = sampleSlot({
+      slot: 'w3',
+      vendor: 'openai',
+      phase: 'running',
+      run: sampleRun(),
+    });
+    expect(probeAllowance(sampleState({ slots: [dead, working, free], holds }))(free)).toBe(false);
+  });
+
   it('[CPK-05] a probing runner hold lets one slot through and none while any run works, and no hold lets all through (valid, invalid)', () => {
     const first = sampleSlot({ slot: 'w1' });
     const second = sampleSlot({ slot: 'w2' });

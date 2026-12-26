@@ -1,10 +1,10 @@
 import { issueIn, textIn } from './activity.ts';
 import { detailNumber, detailText } from './events.ts';
 import type { ReportEvent } from './events.ts';
-import { wordOr } from './otlp-attributes.ts';
+import { wordOr } from '@better-effect/zf-model';
 import { addHeavyParts, heavyKeyOf, heavySpanOf } from './otlp-heavy.ts';
-import { runTraceOf } from './otlp-ids.ts';
-import { addSteps, BEFORE } from './otlp-steps.ts';
+import { runTraceOf } from '@better-effect/zf-model/trace-ids';
+import { addPlaced, addSteps, BEFORE } from './otlp-steps.ts';
 import type { Holder } from './otlp-steps.ts';
 import { traceDraft } from './otlp-trace.ts';
 import type { SpanInput, SpanRecord, TraceDraft } from './otlp-trace.ts';
@@ -19,6 +19,7 @@ export interface RunTrace {
 }
 
 const SLACK_MS = 50;
+const INSIDE_ORDER = 'order:';
 const TAIL_STEPS: readonly string[] = Object.freeze(['scratches', 'usage', 'post']);
 
 function endOf(run: JoinedRun): ReportEvent | undefined {
@@ -74,7 +75,13 @@ function addOperations(draft: TraceDraft, run: JoinedRun): readonly Holder[] {
     const key = `op:${String(to)}`;
     const name = steps.has('order') ? 'prepare' : 'turn';
     const holder = { from, to, id: draft.child({ key, name, from, to }) };
-    addSteps(draft, holder, steps, key);
+    if (operation.placed.length === 0) addSteps(draft, holder, steps, key);
+    else {
+      const fresh = operation.placed.filter(
+        (row) => steps.has(row.step) || row.step.startsWith(INSIDE_ORDER),
+      );
+      addPlaced(draft, holder, fresh, key);
+    }
     return holder;
   });
 }
