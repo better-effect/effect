@@ -48,16 +48,17 @@ class Level {
 
 describe('config/snapshot', () => {
   it('[B-Config-coreother01-25] __proto__ and constructor are plain data, only own enumerable text keys are read, and Object.prototype does not change', async () => {
-    const source: Record<string, unknown> = Object.fromEntries([
+    const entries: readonly (readonly [string, unknown])[] = [
       ['__proto__', { polluted: true }],
       ['constructor', 'text'],
       ['own', 1],
-    ]);
+    ];
+    const source = Object.fromEntries(entries);
     Reflect.setPrototypeOf(source, { inherited: 'no' });
     Object.defineProperty(source, 'hidden', { value: 'no', enumerable: false });
     Reflect.set(source, Symbol('tag'), 'no');
     const copy = await copyOf(source);
-    expect(Reflect.getPrototypeOf(copy)).toBe(null);
+    expect(Reflect.getPrototypeOf(copy)).toBeNull();
     expect(Reflect.ownKeys(copy)).toStrictEqual(['__proto__', 'constructor', 'own']);
     expect(Object.values(copy)).toStrictEqual([withoutPrototype({ polluted: true }), 'text', 1]);
     expect(Reflect.has({}, 'polluted')).toBe(false);
@@ -80,9 +81,11 @@ describe('config/snapshot', () => {
     };
     const { schema, seen } = recorder();
     const target = config(schema, source);
-    await run(target);
+    const first = await run(target);
+    expect(first.kind).toBe('ok');
     expect([topReads, nestedReads]).toStrictEqual([1, 1]);
-    await run(target);
+    const second = await run(target);
+    expect(second.kind).toBe('ok');
     expect([topReads, nestedReads]).toStrictEqual([2, 2]);
     expect(seen).toStrictEqual([
       withoutPrototype({ level: 1, group: withoutPrototype({ size: 10 }) }),

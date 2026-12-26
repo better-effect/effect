@@ -1,7 +1,19 @@
 import { describe, expect, it, rs } from '@rstest/core';
 import { map, run } from '@better-effect/core';
 import type { StandardResult, StandardSchema } from '@better-effect/schema';
-import { number, object, optional, picklist, string } from 'valibot';
+import {
+  array,
+  boolean,
+  maxValue,
+  number,
+  object,
+  optional,
+  picklist,
+  pipe,
+  string,
+  transform,
+  unknown,
+} from 'valibot';
 import { z } from 'zod/mini';
 import { ConfigError, config } from '../src/index.ts';
 import type { ConfigRecord, SourceFunction } from '../src/index.ts';
@@ -47,11 +59,11 @@ function withoutPrototype(fields: ConfigRecord): object {
   return target;
 }
 
-const Host = z.object({ HOST: z.string('HOST must be text') });
+const Host = object({ HOST: string('HOST must be text') });
 
-const Database = z.object({
-  database: z.object({ host: z.string('host must be text'), port: z.number() }),
-  items: z.array(z.object({ name: z.string('name must be text') })),
+const Database = object({
+  database: object({ host: string(), port: number() }, 'the database needs a host and a port'),
+  items: array(object({ name: string() }, 'an item needs a name')),
 });
 
 const WithDefaults = object({
@@ -71,17 +83,17 @@ const WithGroup = object({
   ),
 });
 
-const Ports = z.object({
-  PRIMARY: z.optional(z.number().check(z.lte(65_535, 'PRIMARY is out of range'))),
-  SECONDARY: z.optional(z.number().check(z.lte(65_535, 'SECONDARY is out of range'))),
+const Ports = object({
+  PRIMARY: optional(pipe(number(), maxValue(65_535, 'PRIMARY is out of range'))),
+  SECONDARY: optional(pipe(number(), maxValue(65_535, 'SECONDARY is out of range'))),
 });
 
 describe('config', () => {
   it('[B-Config-coreother01-01] valid values give exactly the output of the validator', async () => {
-    const schema = z.object({
-      database: z.object({ host: z.string(), port: z.number() }),
-      tags: z.array(z.string()),
-      limit: z.pipe(z.string(), z.transform(Number)),
+    const schema = object({
+      database: object({ host: string(), port: number() }),
+      tags: array(string()),
+      limit: pipe(string(), transform(Number)),
     });
     const source = {
       database: { host: 'db.local', port: 5432 },
@@ -103,8 +115,8 @@ describe('config', () => {
     const failure = failureOf(await run(config(Database, source)));
     expect(failure).toBeInstanceOf(ConfigError);
     expect(failure.issues).toStrictEqual([
-      { message: 'host must be text', path: ['database', 'host'] },
-      { message: 'name must be text', path: ['items', 1, 'name'] },
+      { message: 'the database needs a host and a port', path: ['database', 'host'] },
+      { message: 'an item needs a name', path: ['items', 1, 'name'] },
     ]);
   });
 
@@ -133,7 +145,7 @@ describe('config', () => {
     const present = valueOf(await run(config(WithLabel, { HOST: 'b.local', LABEL: 'blue' })));
     const invalid = failureOf(await run(config(WithLabel, { HOST: 'c.local', LABEL: 7 })));
     expect(absent.HOST).toBe('a.local');
-    expect(absent.LABEL).toBe(undefined);
+    expect(absent.LABEL).toBeUndefined();
     expect(present).toStrictEqual({ HOST: 'b.local', LABEL: 'blue' });
     expect(invalid.issues).toStrictEqual([{ message: 'LABEL must be text', path: ['LABEL'] }]);
   });
@@ -152,14 +164,16 @@ describe('config', () => {
   });
 
   it('[B-Config-coreother01-07] a wrong container shape is an issue at that key, also for an optional field', async () => {
-    const schema = z.object({
-      tags: z.optional(z.array(z.string(), 'tags must be a list')),
-      database: z.optional(z.object({ host: z.string() }, 'database must be a group')),
+    const schema = object({
+      tags: optional(array(string(), 'tags must be a list')),
+      ports: optional(array(number(), 'ports must be a list'), [3000]),
+      database: optional(object({ host: string() }, 'database must be a group')),
     });
-    const source = { tags: 'blue,green', database: ['db.local'] };
+    const source = { tags: 'blue,green', ports: { first: 8080 }, database: 'db.local' };
     const failure = failureOf(await run(config(schema, source)));
     expect(failure.issues).toStrictEqual([
       { message: 'tags must be a list', path: ['tags'] },
+      { message: 'ports must be a list', path: ['ports'] },
       { message: 'database must be a group', path: ['database'] },
     ]);
   });
@@ -176,25 +190,25 @@ describe('config', () => {
   });
 
   it('[B-Config-coreother01-14] a permissive schema gets the raw value', async () => {
-    const schema = z.object({ LIMIT: z.unknown(), LEVELS: z.unknown() });
+    const schema = object({ LIMIT: unknown(), LEVELS: unknown() });
     const outcome = await run(config(schema, { LIMIT: '8080', LEVELS: ['1', 2] }));
     expect(valueOf(outcome)).toStrictEqual({ LIMIT: '8080', LEVELS: ['1', 2] });
   });
 
   it('[B-Config-coreother01-15] a transform that changes the shape returns its output', async () => {
-    const address = z.pipe(
-      z.string(),
-      z.transform((text: string) => {
+    const address = pipe(
+      string(),
+      transform((text) => {
         const [host = '', port = ''] = text.split(':');
         return { host, port };
       }),
     );
-    const owner = z.pipe(
-      z.object({ first: z.string(), last: z.string() }),
-      z.transform((name: { first: string; last: string }) => `${name.last}, ${name.first}`),
+    const owner = pipe(
+      object({ first: string(), last: string() }),
+      transform((name) => `${name.last}, ${name.first}`),
     );
     const source = { address: 'db.local:5432', owner: { first: 'Ada', last: 'Byron' } };
-    const outcome = await run(config(z.object({ address, owner }), source));
+    const outcome = await run(config(object({ address, owner }), source));
     expect(valueOf(outcome)).toStrictEqual({
       address: { host: 'db.local', port: '5432' },
       owner: 'Byron, Ada',
@@ -210,7 +224,7 @@ describe('config', () => {
     const signals: AbortSignal[] = [];
     const answers = [{ HOST: 'a.local' }, Promise.resolve({ HOST: 'b.local' })];
     const pending = deferred<ConfigRecord>();
-    const target = config(Host, (signal) => {
+    const target = config(Host, (signal): ConfigRecord | Promise<ConfigRecord> => {
       signals.push(signal);
       return answers[signals.length - 1] ?? pending.promise;
     });
@@ -254,15 +268,16 @@ describe('config', () => {
 
   it('[B-ConfigProvider-coreother01-05] numbers, booleans and bigints reach the validator as they are', async () => {
     const { schema, seen } = recorder();
-    await run(config(schema, { limit: 42, debug: false, size: 9n }));
+    const outcome = await run(config(schema, { limit: 42, debug: false, size: 9n }));
+    expect(outcome.kind).toBe('ok');
     expect(seen).toStrictEqual([withoutPrototype({ limit: 42, debug: false, size: 9n })]);
   });
 
   it('[CNFG-01] three invalid fields give one error with three issues in the order of the validator', async () => {
-    const schema = z.object({
-      PORT: z.number('PORT must be a number'),
-      HOST: z.string('HOST must be text'),
-      MODE: z.boolean('MODE must be true or false'),
+    const schema = object({
+      PORT: number('PORT must be a number'),
+      HOST: string('HOST must be text'),
+      MODE: boolean('MODE must be true or false'),
     });
     const outcome = await run(config(schema, { MODE: 'on', HOST: 1, PORT: 'http' }));
     const failure = failureOf(outcome);
@@ -280,7 +295,7 @@ describe('config', () => {
   it('[CNFG-04] a coercing schema returns its number and a text schema keeps the text', async () => {
     const source = { PORT: '8080' };
     const coerced = await run(config(z.object({ PORT: z.coerce.number() }), source));
-    const text = await run(config(z.object({ PORT: z.string() }), source));
+    const text = await run(config(object({ PORT: string() }), source));
     expect(valueOf(coerced)).toStrictEqual({ PORT: 8080 });
     expect(valueOf(text)).toStrictEqual({ PORT: '8080' });
   });
@@ -381,10 +396,16 @@ describe('config', () => {
     });
     await flushAll();
     expect(reads).toStrictEqual([]);
-    await run(fromRecord);
-    await run(fromRecord);
-    await run(fromFunction);
-    await run(fromFunction);
+    const values: unknown[] = [];
+    for (const target of [fromRecord, fromRecord, fromFunction, fromFunction]) {
+      values.push(valueOf(await run(target)));
+    }
+    expect(values).toStrictEqual([
+      { HOST: 'a.local' },
+      { HOST: 'a.local' },
+      { HOST: 'b.local' },
+      { HOST: 'b.local' },
+    ]);
     expect(reads).toStrictEqual(['record', 'record', 'function', 'function']);
   });
 
