@@ -4,6 +4,11 @@ import type { WatchOutcome } from './watch-slot.ts';
 import type { WatchMemory } from './watch.ts';
 
 const TURN_OVER: readonly string[] = Object.freeze(['idle', 'done']);
+export const PROBE_ENDED = 'the probe run ended as ';
+
+export function oneSessionEvidence(evidence: string): boolean {
+  return evidence === AGENT_ERROR || evidence.startsWith(PROBE_ENDED);
+}
 
 export type WaitKind = 'none' | 'provider' | 'session';
 

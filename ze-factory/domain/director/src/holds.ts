@@ -43,7 +43,7 @@ import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { jobsOfPlan, poolPlanOf } from './pool-plan.ts';
 import { FATAL_CLASSES } from './stop-policy.ts';
 import type { ProbeResult } from './steps.ts';
-import { erroredSlots, providerWaiting, waitKindOf } from './vendor-faults.ts';
+import { PROBE_ENDED, erroredSlots, providerWaiting, waitKindOf } from './vendor-faults.ts';
 import type { WatchMemory } from './watch.ts';
 
 const MINUTE_MS = 60_000;
@@ -414,7 +414,7 @@ export function settleHalfOpen(
       next = holdLifted(next, keyOf(record));
     } else if (failsProbe(record.cause, end.class)) {
       const policy = holdPolicyOf(breakers, record.scope, record.cause);
-      const evidence = `the probe run ended as ${end.class}`;
+      const evidence = `${PROBE_ENDED}${end.class}`;
       next = probeFailed(next, { ...keyOf(record), evidence, now, policy });
     }
   }
