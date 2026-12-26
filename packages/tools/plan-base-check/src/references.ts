@@ -36,6 +36,7 @@ const MORE_AFTER: Readonly<RegExp> = Object.freeze(
 const LOOSE: readonly Readonly<RegExp>[] = Object.freeze([
   Object.freeze(/\blines?\W{0,4}(?:(?:no|numbers?|nr|from|at|about|around|near|and)\W{1,3})*\d/i),
   Object.freeze(/\d(?:st|nd|rd|th)\s+line\b/i),
+  Object.freeze(/\brows?\W{1,3}\d/i),
   Object.freeze(/#L\d/i),
   Object.freeze(/\bL\d+\b/),
   Object.freeze(/\bat\s+[`~]?\d+\b/i),
@@ -45,6 +46,17 @@ const QUOTED_LOOSE: Readonly<RegExp> = Object.freeze(
   /^\W*\d+[:-]|\blines?\W{0,4}\d|#L\d|^\W*@@ -\d/i,
 );
 const JSON_NUMBER: Readonly<RegExp> = Object.freeze(/"\w+":\d+/);
+const VERSION: Readonly<RegExp> = Object.freeze(
+  /(?<![\w.:#/(-]|\blines?\s)v?\d+\.\d+\.\d+(?:-[a-z]+(?:\.\d+)?)?(?![\w.:-]*\d)/,
+);
+const VALUE_AT = '\\b(?:complexity|coverage) (?:stays|remains) at \\d+\\b';
+const CASE_ID = '\\[([a-z]+(?:-[a-z]+)+):\\d+\\]';
+const LOG_LINE: Readonly<RegExp> = Object.freeze(
+  /^\W*(?:ERROR|FAIL(?:ED|URE)?|WARN(?:ING)?)\b|^[\s>*-]*[✖✗✘×]|\b(?:error|warning) TS\d|^\s*at .+:\d+\)?$/,
+);
+const LOG_START: Readonly<RegExp> = Object.freeze(
+  /^\s*[\w@./-]+:\d+(?::\d+)?(?::(?:\s|$)|\s+(?:- )?(?:error|warning|fail)\w*\b)/i,
+);
 const LINE_COLUMN: Readonly<RegExp> = Object.freeze(/\|\W*(?:lines?|line numbers?)\W*\|/i);
 const COMMIT: Readonly<RegExp> = Object.freeze(
   /\b[0-9a-f]{7,40}\b|\bcommits?\b|\brevisions?\b|\bHEAD\b|\b(?:on|in|at) (?:the|this|its|that) (?:\w+ )?branch\b|\b(?:after|before) (?:the|this|that) (?:change|merge|step|patch|move|edit)\b/i,
@@ -122,11 +134,16 @@ interface Found {
   readonly problems: readonly (readonly [string, string])[];
 }
 
+function isLogged(text: string, { start, column }: Numbered): boolean {
+  if (column !== '' && text[start - 1] !== '`') return true;
+  return LOG_LINE.test(text) || LOG_START.test(text);
+}
+
 function whyFixed(site: Site, each: Numbered): string | undefined {
   const { start, end, first, last } = each;
   const { text, quoted } = site.line;
   const before = text[start - 1];
-  if (quoted || isQuotedPart(text, start, end)) return QUOTED_WHY;
+  if (quoted || isQuotedPart(text, start, end) || isLogged(text, each)) return QUOTED_WHY;
   if (before !== undefined && !CLEAN_BEFORE.test(before)) return LOOSE_WHY;
   if (last < first || MORE_AFTER.test(text.slice(end))) return LOOSE_WHY;
   return site.dated ? COMMIT_WHY : undefined;
@@ -155,8 +172,22 @@ function foundIn(site: Site): Found {
   return { movable, problems };
 }
 
-function isLoose({ text, quoted }: PlanLine): boolean {
-  if (text.startsWith(NOTE_START)) return false;
+function hasStem(file: string, word: string): boolean {
+  return path.posix.basename(file).split('.').includes(word);
+}
+
+function withoutValues(text: string, changed: readonly string[]): string {
+  return text
+    .replaceAll(new RegExp(CASE_ID, 'g'), (whole, word: string) =>
+      changed.some((file) => hasStem(file, word)) ? whole : '',
+    )
+    .replaceAll(new RegExp(VERSION, 'g'), '')
+    .replaceAll(new RegExp(VALUE_AT, 'gi'), '');
+}
+
+function isLoose({ text: whole, quoted }: PlanLine, changed: readonly string[]): boolean {
+  if (whole.startsWith(NOTE_START)) return false;
+  const text = withoutValues(whole, changed);
   if (OTHER_NUMBER.test(text) || LINE_COLUMN.test(text)) return true;
   const rest = text.replaceAll(new RegExp(NUMBERED, 'g'), '').replace(JSON_NUMBER, '');
   return (quoted ? [QUOTED_LOOSE] : LOOSE).some((form) => form.test(rest));
@@ -202,8 +233,8 @@ interface Reading {
   readonly anywhere: ReadonlySet<string>;
 }
 
-function looseFiles(line: PlanLine, { sections, anywhere }: Reading): readonly string[] {
-  if (!isLoose(line)) return [];
+function looseFiles(line: PlanLine, { changed, sections, anywhere }: Reading): readonly string[] {
+  if (!isLoose(line, changed)) return [];
   const near = line.within.flatMap((id) => [...(sections.get(id) ?? [])]);
   return near.length === 0 ? [...anywhere] : near;
 }

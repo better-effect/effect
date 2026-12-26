@@ -33,7 +33,7 @@ function detailsOf(refresh: Refresh): readonly string[] {
   return refresh.case === 'real' ? refresh.details : [refresh.case];
 }
 
-describe('the refresh of a plan on a moved main: unit tests generated from this BDD description: Given a plan with a Base and a main that moved, When the tool refreshes the plan, Then a main with no change of a named file is no drift (PBR-01), a moved line gets the new Base and its new number and the rest of the text stays (PBR-02), a second refresh keeps the commit of the measurements (PBR-03), a changed file is real drift with its name (PBR-04), a proof patch that applies carries a changed file and a broken one is real drift (PBR-05), a value that the tool cannot write is real drift (PBR-06), a plan that cannot be compared is unread (PBR-07), the command prints one line of JSON and refuses a half proof (PBR-08), each form of a line reference that the tool can move is moved everywhere (PBR-09), each other form is real drift and no text comes back (PBR-10), a short name that fits more than one file is real drift unless the plan names one of them in full (PBR-11), and other text of the base line stays as the old base line, also when the base stands in a code block (PBR-12)', () => {
+describe('the refresh of a plan on a moved main: unit tests generated from this BDD description: Given a plan with a Base and a main that moved, When the tool refreshes the plan, Then a main with no change of a named file is no drift (PBR-01), a moved line gets the new Base and its new number and the rest of the text stays (PBR-02), a second refresh keeps the commit of the measurements (PBR-03), a changed file is real drift with its name (PBR-04), a proof patch that applies carries a changed file and a broken one is real drift (PBR-05), a value that the tool cannot write is real drift (PBR-06), a plan that cannot be compared is unread (PBR-07), the command prints one line of JSON and refuses a half proof (PBR-08), each form of a line reference that the tool can move is moved everywhere (PBR-09), each other form is real drift and no text comes back (PBR-10), a short name that fits more than one file is real drift unless the plan names one of them in full (PBR-11), a number that is no line reference stops no move and stays as it is (PBR-13), a log line with no quote and a row number are real drift (PBR-14), and other text of the base line stays as the old base line, also when the base stands in a code block (PBR-12)', () => {
   it('[PBR-01] a main that did not move, or that changed no named file, is no drift (valid)', async () => {
     const { root, base } = started();
     const plan = `Base: ${base}\n## How\n### src/a.ts\n`;
@@ -244,6 +244,67 @@ describe('the refresh of a plan on a moved main: unit tests generated from this 
     expect(other.case).toBe('none');
     const one = await refreshed(root, `Base: ${base}\n\nSee i.ts:3 of \`x/i.ts\`.\n`);
     expect(bodyOf(one)).toContain('See i.ts:4 of `x/i.ts`.');
+  });
+
+  it('[PBR-13] a case id, a value and a version are no line references, and they stay as they are (valid, exceptional)', async () => {
+    const { root, base } = started();
+    commit(root, { 'src/a.ts': DOWN });
+    const forms: readonly string[] = [
+      'The spec `[sync-package:3]` stays.',
+      'The complexity stays at 10.',
+      'The package is at 0.1.0 now.',
+      'The release is at `0.1.0-alpha.0` and `core.js@0.1.0`.',
+    ];
+    const planOf = (line: number, form: string): string =>
+      `## How\n### src/a.ts:${String(line)}\n${form}\n`;
+    for (const form of forms) {
+      const got = bodyOf(await refreshed(root, `Base: ${base}\n\n${planOf(3, form)}`));
+      expect(got).toContain(planOf(4, form));
+    }
+    const strict: readonly string[] = [
+      'The guard stays at 3.',
+      'The count is at 3.',
+      'The guard is on lines 3.4.5.',
+      'The guard is at 3, the version is 0.1.0.',
+      'See src/a.ts:3.4.5.',
+      'See [sync-package:3] and line 3.',
+    ];
+    for (const form of strict) {
+      const plan = `Base: ${base}\n\n${planOf(3, form)}`;
+      expect([form, (await refreshed(root, plan)).case]).toStrictEqual([form, 'real']);
+    }
+    const hooks = folder();
+    const first = commit(hooks, { '.husky/pre-push': text(LINES), 'src/sync-package.ts': 'x\n' });
+    commit(hooks, { '.husky/pre-push': DOWN, 'src/sync-package.ts': 'zero\nx\n' });
+    const named = 'The proof patch holds .husky/pre-push and src/sync-package.ts.\n';
+    for (const id of ['[pre-push:3]', '[sync-package:1]']) {
+      const plan = `Base: ${first}\n\n${named}See ${id}.\n`;
+      expect([id, detailsOf(await refreshed(hooks, plan)).join(' ')]).toStrictEqual([
+        id,
+        expect.stringContaining('a form that no tool can move'),
+      ]);
+    }
+  });
+
+  it('[PBR-14] a log line with no quote and a row number are real drift (invalid)', async () => {
+    const { root, base } = started();
+    commit(root, { 'src/a.ts': DOWN });
+    const forms: readonly string[] = [
+      '✖ src/a.ts:3 failed',
+      'FAIL src/a.ts:3',
+      'ERROR in src/a.ts:3',
+      'src/a.ts:3: other text',
+      'src/a.ts:3 - error TS2322: no',
+      'It ended with src/a.ts:3:7 on CI.',
+      '    at call (src/a.ts:3)',
+      'Change rows 3 to 4 of src/a.ts.',
+    ];
+    for (const form of forms) {
+      const plan = `Base: ${base}\n\n## How\n### src/a.ts:3\n${form}\n`;
+      expect([form, (await refreshed(root, plan)).case]).toStrictEqual([form, 'real']);
+    }
+    const times = `Base: ${base}\n\n## How\n- src/a.ts:3 runs 2× per call\n`;
+    expect(bodyOf(await refreshed(root, times))).toContain('- src/a.ts:4 runs 2× per call');
   });
 
   it('[PBR-12] other text of the base line is kept as the old base line, and no note goes into a code block (exceptional)', async () => {

@@ -3,6 +3,7 @@ import { describe, expect, it } from '@rstest/core';
 import { claimBody, sampleClaimed } from '@better-effect/zf-claims/testkit';
 import { serialLock } from '@better-effect/zf-model';
 import type { PlanReviewConfig } from '@better-effect/zf-model';
+import { ExecError } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
 import {
   SAMPLE_ISSUE,
@@ -37,6 +38,11 @@ const MECHANICAL = JSON.stringify({
   body: MOVED,
 });
 const REAL = JSON.stringify({ case: 'real', ...SPAN, files: ['src/a.ts'], details: ['src/a.ts'] });
+const LATE = new ExecError({
+  message: 'node: no end after 15000 ms',
+  command: ['node'],
+  reason: 'timeout',
+});
 const RUNNER: PlanReviewConfig = { movedBase: 'runner', baseReturns: 2 };
 const STEP_MS = 1000;
 const TURNS = 200;
@@ -53,7 +59,11 @@ function commentOf(id: number, body: string) {
   };
 }
 
-async function prepared(stdout: string, planReview?: PlanReviewConfig, holder = SAMPLE_RUN) {
+async function prepared(
+  stdout: string | undefined,
+  planReview?: PlanReviewConfig,
+  holder = SAMPLE_RUN,
+) {
   const state = sampleState({
     slots: [
       sampleSlot({
@@ -88,11 +98,16 @@ async function prepared(stdout: string, planReview?: PlanReviewConfig, holder = 
     base.clock,
   );
   const asked: string[] = [];
+  const limits: (number | undefined)[] = [];
   const exec: Exec = (input) =>
-    op('refresh-exec')(async () => {
+    op<{ errors: ExecError }>('refresh-exec')(async (ctx) => {
       const isRefresh = input.args.includes('--refresh');
-      if (isRefresh) asked.push(input.cwd ?? '');
-      return Promise.resolve({ code: 0, stdout: isRefresh ? stdout : '', stderr: '' });
+      if (isRefresh) {
+        asked.push(input.cwd ?? '');
+        limits.push(input.timeout);
+        if (stdout === undefined) return ctx.fail(LATE);
+      }
+      return Promise.resolve({ code: 0, stdout: isRefresh ? (stdout ?? '') : '', stderr: '' });
     });
   const c: WiringContext = {
     plan: {
@@ -137,14 +152,18 @@ async function prepared(stdout: string, planReview?: PlanReviewConfig, holder = 
   return {
     kind,
     asked,
+    limits,
     body: after.kind === 'ok' ? after.value.body : after.kind,
     given: inputs.some(([, text]) => text.includes(MOVED.trim())),
+    record: Object.entries(base.files.runFiles()).find(([file]) =>
+      file.endsWith('/plan-refresh.json'),
+    )?.[1],
     report: inputs.find(([file]) => file.endsWith('/plan-refresh.md'))?.[1],
     mainClone: c.plan.mainClone,
   };
 }
 
-describe('the order of a plan review on a moved main: unit tests generated from this BDD description: Given a claimed plan review and a main that moved, When the runner prepares the order, Then with the key planReview.movedBase on runner mechanical drift moves the plan of the issue before the inputs are written (WPLR-01), real drift gives no model turn (WPLR-02), a run that lost its claim writes no plan (WPLR-03), and with the key absent or on session the review starts as before (WPLR-04)', () => {
+describe('the order of a plan review on a moved main: unit tests generated from this BDD description: Given a claimed plan review and a main that moved, When the runner prepares the order, Then with the key planReview.movedBase on runner mechanical drift moves the plan of the issue before the inputs are written (WPLR-01), real drift gives no model turn (WPLR-02), a run that lost its claim writes no plan (WPLR-03), a check that does not end in its time limit starts the review as before (WPLR-05), and with the key absent or on session the review starts as before (WPLR-04)', () => {
   it('[WPLR-01] mechanical drift moves the plan, and the inputs of the review hold the moved plan (valid)', async () => {
     const got = await prepared(MECHANICAL, RUNNER);
     expect(got).toMatchObject({ kind: 'ordered', body: MOVED, given: true });
@@ -159,6 +178,12 @@ describe('the order of a plan review on a moved main: unit tests generated from 
   it('[WPLR-03] a run that lost its claim to another run writes no plan (invalid)', async () => {
     const other = 'octo/mbp/w-8@20261202T100000Z';
     expect(await prepared(MECHANICAL, RUNNER, other)).toMatchObject({ body: PLAN, given: false });
+  });
+
+  it('[WPLR-05] a check with no end in 15 s is not checked, and the review starts with the same plan (exceptional)', async () => {
+    const got = await prepared(undefined, RUNNER);
+    expect(got).toMatchObject({ kind: 'ordered', body: PLAN, given: false, limits: [15_000] });
+    expect(got.record).toContain('not checked');
   });
 
   it('[WPLR-04] with no key, or on session, the plan is not compared again (invalid)', async () => {

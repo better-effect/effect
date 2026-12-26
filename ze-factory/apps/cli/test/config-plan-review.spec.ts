@@ -10,7 +10,7 @@ function reviewOf(patch: Record<string, unknown>): unknown {
   return found.kind === 'ok' ? found.value.planReview : found.error.message;
 }
 
-describe('config key planReview: unit tests generated from this BDD description: Given the text of a config file with or without the key planReview, When the start decodes the config, Then a missing key gives no field and an empty section leaves a moved plan base to a session (CFPV-01), a known value is kept (CFPV-02), a wrong section or value is refused by its name (CFPV-03), the file of the repository gives a moved plan base to the runner (CFPV-04), and the count of base returns is 2 by default and a whole number from 0 (CFPV-05)', () => {
+describe('config key planReview: unit tests generated from this BDD description: Given the text of a config file with or without the key planReview, When the start decodes the config, Then a missing key gives no field and an empty section leaves a moved plan base to a session (CFPV-01), a known value is kept (CFPV-02), a wrong section or value is refused by its name (CFPV-03), the file of the repository leaves a moved plan base to a session (CFPV-04), and the count of base returns is 2 by default and a whole number from 0 (CFPV-05)', () => {
   it('[CFPV-01] no key gives no field, and an empty section is session (valid)', () => {
     expect(reviewOf({})).toBeUndefined();
     expect(reviewOf({ planReview: {} })).toStrictEqual({ movedBase: 'session', baseReturns: 2 });
@@ -43,10 +43,10 @@ describe('config key planReview: unit tests generated from this BDD description:
     }
   });
 
-  it('[CFPV-04] the config file of the repository gives a moved plan base to the runner (exceptional)', () => {
+  it('[CFPV-04] the config file of the repository leaves a moved plan base to a session (exceptional)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     expect(planReviewIn(JSON.parse(readFileSync(file, 'utf8')), [])).toStrictEqual({
-      planReview: { movedBase: 'runner', baseReturns: 2 },
+      planReview: { movedBase: 'session', baseReturns: 2 },
     });
   });
 });

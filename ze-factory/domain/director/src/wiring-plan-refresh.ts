@@ -10,7 +10,7 @@ import { planRefreshOf } from './plan-refresh.ts';
 import { recordOf } from './wiring-deps.ts';
 import { tuningOf } from './wiring-tuning.ts';
 
-const CHECK_LIMIT_MS = 120_000;
+const CHECK_LIMIT_MS = 15_000;
 
 function ownerOf(c: WiringContext, slot: string) {
   return op('plan-refresh-owner')(async (ctx): Promise<Gate> => {
