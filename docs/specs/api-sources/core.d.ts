@@ -6,14 +6,14 @@
  * Clean room (ST-46): written from the better-effect design docs and behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 32 (budget QG-01: 60; DL-79: development-only exports such as `liveOps` do not count).
+ * Runtime exports: 34 (budget QG-01: 60; DL-79: development-only exports such as `liveOps` do not count).
  * Cap rule decided 1 Dec (DL-90, Q-P3-47): the cap counts runtime exports plus hand-written types
  * (about 52 together); the inferred helper types move to the subpath `@better-effect/core/types`
  * (re-exported by `core-types.d.ts`; 26 helper types, 21 hand-written types stay on the main entry).
  *
  * Voice decisions of 1 Dec 2026 (D1 DL-84 to DL-125), applied in this file:
  * - `Tagged` is renamed `NamedError` (DL-123); the instance type is `NamedError<'X'>`.
- * - `settle` is dropped; `settle` is the one way to observe an outcome (DL-91, D-01 / DL-113).
+ * - `asResult` is kept (DL-153 reverses DL-91); `settle` reports all four kinds (D-01 / DL-113).
  * - The op context carries `attempt` (DL-108) and `waitUntil(op)` (DL-102); `random()` is
  *   decided (DL-105).
  * - A bare `timeout` adds `TimeoutLimitError { ms }` (DL-114).
@@ -45,6 +45,7 @@
  *   first use (DL-62).
  * Count: 26 − the removed error class + `unwrap` + `idempotent` + 4 airlock constants = 31.
  * Voice decisions of 30 Nov afternoon: + `yieldNow` (DL-19, listed in G2, missing here until now) = 32 (DL-79).
+ * Decisions of 2 Dec: + `asResult` (DL-153) + `isTransient` (DL-169) = 34.
  */
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -360,6 +361,9 @@ export declare const AIRLOCK_RETRY_FACTOR: 2;
 /** Upper bound of one wait, in ms (DL-54). */
 export declare const AIRLOCK_RETRY_MAX_DELAY_MS: 2000;
 
+/** Tells whether a failure carries the flag `transient: true` (DL-169). */
+export declare const isTransient: (failure: unknown) => boolean;
+
 /**
  * How an airlock retries its transient failures. Every field has a named default. Each wait is
  * `min(maxDelay, base * factor ** (try - 1))` with full jitter (a random value below it, PT-20),
@@ -656,10 +660,18 @@ export declare function provide<A, E, R, P extends Partial<R>>(op: Op<A, E, R>, 
  * four kinds, so no `settle` is needed there (DL-27).
  * After observing an `aborted` outcome the caller should stop or re-check `signal.aborted`.
  *
- * D-01 decided 1 Dec (DL-113): combinator form, `await use(settle(sub))`. `settle` was dropped
- * (DL-91, Q-P3-39; D-02 closed): `settle` covers it.
+ * D-01 decided 1 Dec (DL-113): combinator form, `await use(settle(sub))`. When only the typed
+ * failure matters, use `asResult` (DL-153).
  */
 export declare function settle<A, E, R>(op: Op<A, E, R>): Op<Result<A, E>, never, R>;
+
+/**
+ * Turns the typed failure of an op into a value. The returned op resolves `ok` with a `Result` of
+ * kind `ok` or `failure`; a defect or an abort of the wrapped op still rejects.
+ *
+ * In a body: `const r = await use(asResult(sub))`. Use `settle` to get all four kinds (DL-153).
+ */
+export declare function asResult<A, E, R>(op: Op<A, E, R>): Op<Result<A, E>, never, R>;
 
 /**
  * Lets an op finish even if the caller is aborted (N-C08-02). Inside, `signal` never aborts.
