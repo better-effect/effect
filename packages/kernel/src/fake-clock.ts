@@ -3,13 +3,25 @@ import { panic } from './panic.ts';
 import { DEFAULT_CLOCK } from './clock.ts';
 import type { Clock, SleepOptions } from './types.ts';
 
+/**
+ * The time, in epoch milliseconds, that `fakeClock` starts at when the options have no `now`.
+ * @see https://better-effect.dev/api/test/DEFAULT_FAKE_CLOCK_START
+ */
 export const DEFAULT_FAKE_CLOCK_START = 0;
 
+/**
+ * The options of `fakeClock`: the start time, and whether its sleeps are virtual or real.
+ * @see https://better-effect.dev/api/test/FakeClockOptions
+ */
 export interface FakeClockOptions {
   readonly now?: number;
   readonly sleep?: 'virtual' | 'real';
 }
 
+/**
+ * A clock for tests: its wall time stands still until the test moves it.
+ * @see https://better-effect.dev/api/test/FakeClock
+ */
 export interface FakeClock extends Clock {
   readonly monotonic: () => number;
   readonly advance: (ms: number) => Promise<void>;
@@ -52,6 +64,10 @@ function insertTimer(timers: readonly Timer[], timer: Timer): Timer[] {
   return [...timers.slice(0, index), timer, ...timers.slice(index)];
 }
 
+/**
+ * Makes a `FakeClock` with virtual sleeps, which wake when the test moves the time, or with real sleeps.
+ * @see https://better-effect.dev/api/test/fakeClock
+ */
 export function fakeClock(options: FakeClockOptions = {}): FakeClock {
   const real = options.sleep === 'real';
   let time = toMillis(options.now ?? DEFAULT_FAKE_CLOCK_START, 'fakeClock');
