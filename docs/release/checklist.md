@@ -58,6 +58,7 @@ The releaser runs the vendor checks using their own vendor accounts. The project
    - `blocked` means a known missing prerequisite stopped the run. Name its issue and include the error in the evidence cell.
    - `not run` means nobody ran the check. Give the reason in the evidence cell.
 2. Merge the completed record into `main` in its own pull request before publishing the version. The project owner decides whether to publish. Publish only after the owner approves (Q93.3).
+3. Before you publish, run `pnpm release:check` on the commit that holds the new version and the record. It fails while the record of a minor release is missing or incomplete, and it names the file or the row to fill in.
 
 ## Related gates
 

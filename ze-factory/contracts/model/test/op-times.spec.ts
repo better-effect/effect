@@ -38,7 +38,7 @@ describe('operation times: unit tests generated from this BDD description: Given
 
   it('[OPT-03] a clock that goes back gives zero (invalid)', async () => {
     const { clock, meter } = rig();
-    await clock.set(10);
+    await clock.setTime(10);
     meter.add('odd', -5);
     expect(meter.steps()).toStrictEqual({ odd: 0 });
     expect(meter.totalMs()).toBe(0);

@@ -26,6 +26,7 @@ export interface HeavyJob extends HeavyRequest {
   readonly told: boolean;
   readonly passed: number;
   readonly aged?: boolean;
+  readonly rank?: number;
 }
 export interface Claim {
   readonly job: HeavyJob;
@@ -52,6 +53,15 @@ export function isOverdue(state: QueueState, job: HeavyJob): boolean {
   if (state.agesBackground === true && job.background === true) return job.aged === true;
   const pending = state.claims.filter((other) => other.passes.includes(job.id)).length;
   return job.passed + pending >= state.maxPassed;
+}
+
+export function rankOf(job: HeavyJob): number {
+  return job.rank ?? job.id;
+}
+
+export function isBefore(a: HeavyJob, b: HeavyJob): boolean {
+  const gap = rankOf(a) - rankOf(b);
+  return gap === 0 ? a.id < b.id : gap < 0;
 }
 
 function isLongRerun(job: HeavyJob): boolean {
@@ -121,6 +131,19 @@ export function enqueue(
   return { state: { ...state, waiting: [...state.waiting, job], nextID: state.nextID + 1 }, job };
 }
 
+export function placed(
+  { state, job: old }: Enqueued,
+  rank: number,
+  place: { readonly since: number; readonly passed: number },
+): Enqueued {
+  const since = Math.min(old.since ?? old.queuedAt, place.since);
+  const job: HeavyJob = { ...old, rank, since, passed: place.passed };
+  const others = state.waiting.filter((other) => other.id !== old.id);
+  const found = others.findIndex((other) => isBefore(job, other));
+  const at = found === -1 ? others.length : found;
+  return { state: { ...state, waiting: others.toSpliced(at, 0, job) }, job };
+}
+
 function sameGroup(job: HeavyJob, group: HeavyGroup): boolean {
   return job.group === group;
 }
@@ -151,7 +174,7 @@ function mustWait(state: QueueState, job: HeavyJob): boolean {
     (other) =>
       sameGroup(other, job.group) &&
       isOverdue(state, other) &&
-      (other.id < job.id || !overdue) &&
+      (isBefore(other, job) || !overdue) &&
       slotIsFree(state, other),
   );
 }
@@ -203,7 +226,7 @@ export function hasWaiting(state: QueueState, group: HeavyGroup): boolean {
 function passedBy(state: QueueState, starting: HeavyJob): readonly number[] {
   return state.waiting
     .filter(
-      (job) => job.id < starting.id && sameGroup(job, starting.group) && slotIsFree(state, job),
+      (job) => isBefore(job, starting) && sameGroup(job, starting.group) && slotIsFree(state, job),
     )
     .map((job) => job.id);
 }
