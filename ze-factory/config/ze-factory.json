@@ -71,8 +71,12 @@
     "parallel": 4,
     "maxSize": 24,
     "loadPerCore": 2,
-    "minFreeMemoryPercent": 10
+    "minFreeMemoryPercent": 10,
+    "mendFirst": true,
+    "clone": true
   },
+  "leanPnpm": true,
+  "dropEmptyHooks": true,
   "prepareAhead": {
     "count": 0,
     "states": ["red", "green"],
@@ -80,7 +84,22 @@
     "maxAgeMinutes": 180,
     "minFreeGb": 40
   },
-  "flow": { "maxOpenPrs": 0, "softOpenPrs": 0, "planBuffer": 0, "latestFirst": true },
+  "flow": {
+    "maxOpenPrs": 0,
+    "softOpenPrs": 0,
+    "planBuffer": 0,
+    "latestFirst": true,
+    "startedFirst": true
+  },
+  "otel": {
+    "enabled": true,
+    "endpoint": "http://127.0.0.1:4318",
+    "serviceName": "zf-director",
+    "sample": 1,
+    "minSpanMs": 20,
+    "maxSpansPerSecond": 500
+  },
+  "gauges": { "everySeconds": 15 },
   "changeFeed": { "enabled": false, "everySeconds": 15, "maxAgeSeconds": 600 },
   "stall": {
     "afterMinutes": 10,
@@ -113,7 +132,16 @@
     "longGates": ["preflight", "red-lint-types", "lint-types"],
     "slowWaitMinutes": 10,
     "loadLimit": 0,
-    "machineLoadPerCore": 2,
+    "machineLoadPerCore": 0,
+    "cpuTarget": {
+      "busyShare": 0.9,
+      "band": 0.05,
+      "everySeconds": 3,
+      "maxLanes": 24,
+      "minFreeMemoryPercent": 10,
+      "eventEverySeconds": 60
+    },
+    "backgroundAgeSeconds": 600,
     "staggerSeconds": 15,
     "followWindowSeconds": 0
   },
@@ -122,6 +150,8 @@
       "clean-tree",
       "has-commits",
       "remote-moved",
+      "main-merge",
+      "closed-folders",
       "red-scope",
       "clean-room",
       "vocabulary",
@@ -134,6 +164,7 @@
       "has-commits",
       "remote-moved",
       "main-merge",
+      "closed-folders",
       "frozen-paths",
       "clean-room",
       "vocabulary",
@@ -148,8 +179,16 @@
     ["red-repository", "vocabulary", "api-report"]
   ],
   "lintParts": { "beside": true, "alone": ["^apps/"] },
+  "earlyGates": { "enabled": false },
+  "toolStarts": {
+    "directNx": true,
+    "directTargets": true,
+    "installFiles": ["pnpm-workspace.yaml", "pnpm-lock.yaml"],
+    "nxFile": "nx.json"
+  },
   "gateExecutor": {
-    "kind": "ci",
+    "kind": "overflow",
+    "maxLocalWaitSeconds": 300,
     "ciGates": ["vocabulary", "lint-types", "red-lint-types", "red-repository", "api-report"],
     "workflow": ".github/workflows/runner-gates.yml",
     "reuseWorkflows": [".github/workflows/ci.yml"],
@@ -167,6 +206,14 @@
       "--conditions=@better-effect/source",
       "{mainClone}/ze-factory/apps/session-check/src/main.ts"
     ]
+  },
+  "requestExecutor": {
+    "kind": "local",
+    "workflow": ".github/workflows/runner-tests.yml",
+    "maxRuns": 4,
+    "startSeconds": 90,
+    "limitMinutes": 20,
+    "pollSeconds": 40
   },
   "generators": [
     {
@@ -192,6 +239,16 @@
         "--",
         "--package",
         "$1"
+      ]
+    }
+  ],
+  "commitAllow": [
+    {
+      "issue": 384,
+      "path": ".github/workflows/ci.yml",
+      "addsOnly": [
+        "      - name: DocsCI (pnpm nx run-many -t docs-ci -p tools)",
+        "        run: pnpm nx run-many -t docs-ci -p tools --output-style=static"
       ]
     }
   ],
@@ -250,8 +307,21 @@
     "checkAsker": true,
     "quorum": "top-models"
   },
-  "claimWalk": { "freshReads": 0, "queueWaitMinutes": 5, "findPull": true },
-  "claims": { "refsBy": "git" },
+  "claimWalk": {
+    "freshReads": 0,
+    "queueWaitMinutes": 5,
+    "findPull": true,
+    "warmWidth": 25,
+    "stopOnLimit": true
+  },
+  "claims": { "refsBy": "git", "createBy": "api" },
+  "github": {
+    "client": "http",
+    "writes": "http",
+    "itemReads": "graphql",
+    "questionScan": "created",
+    "actsFor": { "ze-factory[bot]": "valorkin" }
+  },
   "finishTail": { "detach": true, "scratches": true },
   "finish": { "holdSlot": false, "poolSize": "auto", "carryFacts": true },
   "detachedJobs": { "enabled": true },
@@ -261,6 +331,7 @@
     "requeueSeconds": 60,
     "generateTries": 2,
     "requeueUntilRepeat": true,
+    "waitForLimit": true,
     "keepMainOutputs": true,
     "mergeMainInRun": true
   },
@@ -289,6 +360,7 @@
     "createsPerHour": 400,
     "claimPercent": 10,
     "firstPercent": 4,
+    "claimCreates": 3,
     "batchMs": 500,
     "beatGridMs": 30000
   },
@@ -310,6 +382,7 @@
     "{mainClone}",
     "--file"
   ],
+  "closedFolders": "tools/config/closed-folders/closed-folders.json",
   "roomPrepareStages": [],
   "frozenPaths": [
     "(^|/)(fixtures|fixture|__snapshots__)/",
@@ -326,6 +399,8 @@
     "holdMaxMinutes": 30,
     "vendorBaseMinutes": 15,
     "vendorMaxMinutes": 120,
+    "vendorAgentErrorSlots": 3,
+    "vendorAgentErrorWindowMinutes": 10,
     "slotParkBaseMinutes": 15,
     "slotParkMaxHours": 4,
     "jobParkBaseMinutes": 60,

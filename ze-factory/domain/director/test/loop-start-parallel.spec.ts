@@ -117,7 +117,7 @@ describe('start in parallel: unit tests generated from this BDD description: Giv
       parts.log.events
         .filter((event) => event.event === 'start-timing')
         .map((e) => e.detail?.['step']),
-    ).toStrictEqual(['first-cleanup']);
+    ).toStrictEqual(['walk-started', 'first-cleanup']);
     parts.signals.send('SIGINT');
     parts.signals.send('SIGINT');
     await driven.until(() => driven.end() !== undefined, 40);

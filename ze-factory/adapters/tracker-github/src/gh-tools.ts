@@ -6,6 +6,7 @@ import { TrackerError } from '@better-effect/zf-model';
 import type { TrackerComment } from '@better-effect/zf-model';
 import type { CallPriority } from '@better-effect/zf-ports';
 import { toComment } from './author-decode.ts';
+import type { QuestionScanInput } from './question-scan.ts';
 import { decodeAll, linesOf, unreadable } from './tracker-decode.ts';
 
 export const BODY_FILE = '{body-file}';
@@ -26,6 +27,8 @@ export interface GhContext {
   readonly repository: string;
   readonly trust: AuthorTrust;
   readonly actor?: () => string | undefined;
+  readonly restAssign?: boolean;
+  readonly questionScan?: QuestionScanInput;
 }
 
 export interface GhTools {

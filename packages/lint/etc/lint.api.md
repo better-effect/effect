@@ -44,6 +44,11 @@ export interface BorrowedRule {
     readonly note: string;
     // (undocumented)
     readonly options: readonly unknown[];
+    // (undocumented)
+    readonly strict?: {
+        readonly level: Severity;
+        readonly options: readonly unknown[];
+    };
 }
 
 // Warning: (ae-forgotten-export) The symbol "Presets" needs to be exported by the entry point lint.plugin.d.ts
@@ -136,6 +141,24 @@ export const configs: Readonly<Record<PresetName, readonly FlatConfigEntry[]>>;
 
 // @public
 export type CoreCallee = (callee: unknown) => string | undefined;
+
+// @public
+export const DEFAULT_RECOMMENDED_COMPLEXITY = 15;
+
+// @public
+export const DEFAULT_RECOMMENDED_MAX_DEPTH = 4;
+
+// @public
+export const DEFAULT_RECOMMENDED_MAX_LINES_PER_FUNCTION = 600;
+
+// @public
+export const DEFAULT_STRICT_COMPLEXITY = 10;
+
+// @public
+export const DEFAULT_STRICT_MAX_DEPTH = 3;
+
+// @public
+export const DEFAULT_STRICT_MAX_LINES_PER_FUNCTION = 400;
 
 // @public
 export function filterByCompilerFlags(entries: readonly FlatConfigEntry[], flags: CompilerFlags, rows?: readonly CatalogueRow[]): FlagFilteredEntries;
@@ -291,7 +314,7 @@ export const MESSAGE_KEY_WINS: ReadonlySet<string>;
 // @public
 export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>>;
 
-// @public (undocumented)
+// @public
 export type NodeRecord = Readonly<Record<string, unknown>>;
 
 // @public

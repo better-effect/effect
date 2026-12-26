@@ -6,12 +6,14 @@ import type { StartConfig } from './start-config.ts';
 import type { GhBudgetConfig } from './gh-budget-config.ts';
 import type { FlowConfig } from './flow-config.ts';
 import type { ChangeFeedConfig } from './change-feed-config.ts';
+import type { GaugesConfig, OtelConfig } from './otel-config.ts';
 import type { StallConfig } from './stall-config.ts';
 import type { PrLinesConfig } from './pr-lines-config.ts';
 import type { GithubConfig } from './github-config.ts';
 import { TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
 import type { GateReuseConfig } from './gate-reuse-config.ts';
+import type { CommitAllowEntry } from './commit-allow-config.ts';
 import type { GeneratorConfig } from './generators.ts';
 import type { LocalGatesConfig } from './local-gates.ts';
 import type { Command, HarnessID, JobName, WorkState } from './model.ts';
@@ -22,17 +24,21 @@ import type { WarmStartConfig } from './warm-start-config.ts';
 import type { DetachedJobsConfig } from './detached-jobs-config.ts';
 import type { StageViewsConfig } from './stage-views-config.ts';
 import type { ClaimWalkConfig } from './claim-walk-config.ts';
+import type { CpuTargetConfig } from './cpu-target-config.ts';
 import type { ClaimsConfig } from './claims-config.ts';
 import type { FinishPoolConfig } from './finish-pool-config.ts';
 import type { FaultsConfig } from './faults-config.ts';
 import type { CleanupConfig } from './cleanup-config.ts';
 import type { FinishTailConfig } from './finish-tail-config.ts';
 import type { GateExecutorConfig } from './gate-executor-config.ts';
+import type { EarlyGatesConfig } from './early-gates-config.ts';
+import type { RequestExecutorConfig } from './request-executor-config.ts';
 import type { GateJudgeConfig } from './gate-judge-config.ts';
 import type { GateLanesConfig } from './gate-lanes-config.ts';
 import type { LintPartsConfig } from './lint-parts-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
 import type { RoomPoolSetting } from './room-pool-config.ts';
+import type { ToolStartsConfig } from './tool-starts-config.ts';
 import type { ReadyBufferConfig } from './ready-buffer-config.ts';
 
 export interface ShortByCoresConfig {
@@ -52,6 +58,8 @@ export interface HeavyQueueConfig {
   readonly prepareWidth?: number;
   readonly shortByCores?: ShortByCoresConfig;
   readonly machineLoadPerCore?: number;
+  readonly cpuTarget?: CpuTargetConfig;
+  readonly backgroundAgeSeconds?: number;
 }
 export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
   width: 1,
@@ -117,6 +125,8 @@ export interface BreakerConfig {
   readonly holdMaxMinutes: number;
   readonly vendorBaseMinutes: number;
   readonly vendorMaxMinutes: number;
+  readonly vendorAgentErrorSlots: number;
+  readonly vendorAgentErrorWindowMinutes: number;
   readonly slotParkBaseMinutes: number;
   readonly slotParkMaxHours: number;
   readonly jobParkBaseMinutes: number;
@@ -197,6 +207,8 @@ export const DEFAULT_TUNING: RunnerTuning = Object.freeze({
     holdMaxMinutes: 30,
     vendorBaseMinutes: 15,
     vendorMaxMinutes: 120,
+    vendorAgentErrorSlots: 3,
+    vendorAgentErrorWindowMinutes: 10,
     slotParkBaseMinutes: 15,
     slotParkMaxHours: 4,
     jobParkBaseMinutes: 60,
@@ -314,25 +326,34 @@ export interface DirectorConfig extends RunnerTuning {
   readonly github?: GithubConfig;
   readonly prepareAhead?: PrepareAheadConfig;
   readonly roomPool?: RoomPoolSetting;
+  readonly leanPnpm?: boolean;
+  readonly dropEmptyHooks?: boolean;
   readonly readyBuffer?: ReadyBufferConfig;
   readonly orderSpeed?: OrderSpeedConfig;
   readonly flow?: FlowConfig;
   readonly changeFeed?: ChangeFeedConfig;
+  readonly otel?: OtelConfig;
+  readonly gauges?: GaugesConfig;
   readonly stall?: StallConfig;
   readonly prLines?: PrLinesConfig;
   readonly sessionChecks?: SessionChecksConfig;
   readonly trustedLogins: readonly string[];
   readonly preflight: Command;
   readonly planBase: Command;
+  readonly closedFolders?: string;
   readonly roomPrepareStages: readonly WorkState[];
   readonly frozenPaths: readonly string[];
   readonly localGates?: LocalGatesConfig;
   readonly gateExecutor?: GateExecutorConfig;
+  readonly toolStarts?: ToolStartsConfig;
+  readonly requestExecutor?: RequestExecutorConfig;
   readonly generators?: readonly GeneratorConfig[];
   readonly gateReuse?: GateReuseConfig;
   readonly gateJudge?: GateJudgeConfig;
   readonly gateLanes?: GateLanesConfig;
+  readonly earlyGates?: EarlyGatesConfig;
   readonly lintParts?: LintPartsConfig;
+  readonly commitAllow?: readonly CommitAllowEntry[];
 }
 
 export function gitExtrasOf(

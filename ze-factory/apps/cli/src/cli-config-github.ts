@@ -10,12 +10,17 @@ const USER: Readonly<RegExp> = Object.freeze(/^[a-z\d](?:[a-z\d_]|-(?=[a-z\d])){
 const BOT: Readonly<RegExp> = Object.freeze(/^[a-z\d][a-z\d-]{0,60}\[bot\]$/u);
 const VARIABLE: Readonly<RegExp> = Object.freeze(/^[A-Z][A-Z0-9_]{0,99}$/u);
 const CLIENT: Readonly<RegExp> = Object.freeze(/^(?:gh|http)$/u);
+const ITEM_READS: Readonly<RegExp> = Object.freeze(/^(?:rest|graphql)$/u);
+const QUESTION_SCAN: Readonly<RegExp> = Object.freeze(/^(?:updated|created)$/u);
 const KEY_FILE: Readonly<RegExp> = Object.freeze(/^(?:~\/|\/)[^\r\n]{1,1000}$/u);
 const KEYS: readonly string[] = Object.freeze([
   'host',
   'user',
   'tokenEnv',
   'client',
+  'writes',
+  'itemReads',
+  'questionScan',
   'app',
   'actsFor',
 ]);
@@ -101,6 +106,9 @@ export function githubIn(root: unknown, problems: string[]): { readonly github?:
     ...text('user', USER),
     ...text('tokenEnv', VARIABLE),
     ...text('client', CLIENT),
+    ...text('writes', CLIENT),
+    ...text('itemReads', ITEM_READS),
+    ...text('questionScan', QUESTION_SCAN),
     ...appIn(section, problems),
     ...actsForIn(section, problems),
   };
