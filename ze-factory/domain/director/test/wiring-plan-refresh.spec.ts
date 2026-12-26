@@ -30,9 +30,14 @@ const OLD = 'a'.repeat(40);
 const PLAN = `Base: ${OLD}\n`;
 const MOVED = `Base: ${SAMPLE_SHA}\n`;
 const SPAN = { base: OLD, main: SAMPLE_SHA };
-const MECHANICAL = JSON.stringify({ case: 'mechanical', ...SPAN, notes: [], body: MOVED });
+const MECHANICAL = JSON.stringify({
+  case: 'mechanical',
+  ...SPAN,
+  notes: ['note: moved'],
+  body: MOVED,
+});
 const REAL = JSON.stringify({ case: 'real', ...SPAN, files: ['src/a.ts'], details: ['src/a.ts'] });
-const RUNNER: PlanReviewConfig = { movedBase: 'runner' };
+const RUNNER: PlanReviewConfig = { movedBase: 'runner', baseReturns: 2 };
 const STEP_MS = 1000;
 const TURNS = 200;
 
@@ -134,6 +139,7 @@ async function prepared(stdout: string, planReview?: PlanReviewConfig, holder = 
     asked,
     body: after.kind === 'ok' ? after.value.body : after.kind,
     given: inputs.some(([, text]) => text.includes(MOVED.trim())),
+    report: inputs.find(([file]) => file.endsWith('/plan-refresh.md'))?.[1],
     mainClone: c.plan.mainClone,
   };
 }
@@ -143,6 +149,7 @@ describe('the order of a plan review on a moved main: unit tests generated from 
     const got = await prepared(MECHANICAL, RUNNER);
     expect(got).toMatchObject({ kind: 'ordered', body: MOVED, given: true });
     expect(got.asked).toStrictEqual([got.mainClone]);
+    expect(got.report).toContain('- note: moved');
   });
 
   it('[WPLR-02] real drift gives no model turn (valid)', async () => {
@@ -155,7 +162,7 @@ describe('the order of a plan review on a moved main: unit tests generated from 
   });
 
   it('[WPLR-04] with no key, or on session, the plan is not compared again (invalid)', async () => {
-    for (const planReview of [undefined, { movedBase: 'session' } as const]) {
+    for (const planReview of [undefined, { movedBase: 'session', baseReturns: 2 } as const]) {
       const got = await prepared(REAL, planReview);
       expect(got).toMatchObject({ kind: 'ordered', body: PLAN, asked: [] });
     }

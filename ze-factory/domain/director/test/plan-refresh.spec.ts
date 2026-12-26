@@ -1,4 +1,4 @@
-import { fakeClock, op, run } from '@better-effect/kernel';
+import { fakeClock, op, panic, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { sampleClaimed } from '@better-effect/zf-claims/testkit';
 import { allowedEffectsOf } from '@better-effect/zf-effects';
@@ -32,7 +32,12 @@ const SPAN = { base: BASE, main: MAIN };
 const PLAN = `Base: ${BASE}\n`;
 const MOVED = `Base: ${MAIN}\n`;
 const NONE = { case: 'none', ...SPAN };
-const MECHANICAL = { case: 'mechanical', ...SPAN, notes: [], body: MOVED };
+const MECHANICAL = {
+  case: 'mechanical',
+  ...SPAN,
+  notes: ['note: src/a.ts:3 is now src/a.ts:4 (same text).'],
+  body: MOVED,
+};
 const REAL = {
   case: 'real',
   ...SPAN,
@@ -63,6 +68,8 @@ interface World {
   readonly git?: GitSeed;
   readonly markers?: readonly Marker[];
   readonly aborted?: boolean;
+  readonly crash?: boolean;
+  readonly baseReturns?: number;
   readonly texts?: Readonly<Record<string, string>>;
 }
 
@@ -81,16 +88,23 @@ async function refreshed(world: World) {
     files,
     git,
     tracker,
-    log,
+    log: {
+      ...log,
+      event: (e) => {
+        if (world.crash === true) panic('crash');
+        log.event(e);
+      },
+    },
+    baseReturns: world.baseReturns ?? 2,
     aborted: () => world.aborted === true,
     check: (file, more) =>
       exec({ command: 'tool', args: [file, ...more], cwd: '/clone', timeout: 1 }),
     owner: () => op('owner')(async () => Promise.resolve(world.gate ?? { kind: 'verified' })),
   });
   const claimed = sampleClaimed({ issue: SAMPLE_ISSUE, state: 'plan-review' });
-  const got: PlanRefreshed = valueOf(
-    await run(refresh({ claimed, body: PLAN, markers: world.markers ?? [] })),
-  );
+  const work = run(refresh({ claimed, body: PLAN, markers: world.markers ?? [] }));
+  const crashed: PlanRefreshed = { kind: 'kept', report: 'crashed' };
+  const got = world.crash === true ? await work.then(() => crashed) : valueOf(await work);
   const read = async (name: string): Promise<string> =>
     valueOf(await run(files.readText(`${SAMPLE_RUN_DIR}/${name}`))) ?? '';
   const issue = valueOf(await run(tracker.issue(SAMPLE_ISSUE)));
@@ -127,10 +141,10 @@ function commentsOf(bench: FinishBench): readonly string[] {
   return bench.tracker.commentsOf(SAMPLE_ISSUE).map((comment) => comment.body);
 }
 
-describe('the refresh of a plan before its review: unit tests generated from this BDD description: Given a claimed plan review, When the runner compares the plan with the newest main, Then no drift keeps the plan and writes nothing (PLRF-01), mechanical drift writes the plan of the tool to the issue and the review gets it (PLRF-02), a lost claim or a plan that changed meanwhile is not overwritten (PLRF-03), real drift gives the return with the changed files and no write of the plan (PLRF-04), the proof patch is tried on main first and its state goes to the tool (PLRF-05), a check with no verdict keeps the review as before (PLRF-06), the finish of a return posts the files, moves the item to plan and names the case in the TRACE (PLRF-07), the TRACE of a review names the case (PLRF-08), a reviewer can neither edit the plan nor use the row of the runner (PLRF-09), and a runner that crashed before the return goes on with it (PLRF-10)', () => {
+describe('the refresh of a plan before its review: unit tests generated from this BDD description: Given a claimed plan review, When the runner compares the plan with the newest main, Then no drift keeps the plan and writes nothing (PLRF-01), mechanical drift writes the plan of the tool to the issue and the review gets it (PLRF-02), a lost claim or a plan that changed meanwhile is not overwritten (PLRF-03), real drift gives the return with the changed files and no write of the plan (PLRF-04), the proof patch is tried on main first and its state goes to the tool (PLRF-05), a check with no verdict keeps the review as before (PLRF-06), the finish of a return posts the files, moves the item to plan and names the case in the TRACE (PLRF-07), the TRACE of a review names the case (PLRF-08), a reviewer can neither edit the plan nor use the row of the runner (PLRF-09), a runner that crashed before the return goes on with it (PLRF-10), a plan that went back often enough is reviewed as it is and the TRACE says so (PLRF-11), and a runner that crashed between the edit and the record still names the move (PLRF-12)', () => {
   it('[PLRF-01] a plan with no drift goes to the review as it is, after a fetch of main (valid)', async () => {
     const { got, body, read, words } = await refreshed({ tool: NONE });
-    expect(got).toStrictEqual({ kind: 'kept' });
+    expect(got).toMatchObject({ kind: 'kept' });
     expect(body).toBe(PLAN);
     expect(words).toStrictEqual([`${SAMPLE_RUN_DIR}/logs/plan-refresh.md`, '--refresh', 'on']);
     expect(await read('logs/plan-refresh.md')).toBe(PLAN);
@@ -139,16 +153,11 @@ describe('the refresh of a plan before its review: unit tests generated from thi
 
   it('[PLRF-02] mechanical drift writes the body of the tool to the issue and gives it to the review (valid)', async () => {
     const { got, body, read, events } = await refreshed({ tool: MECHANICAL });
-    expect(got).toStrictEqual({ kind: 'moved', body: MOVED });
+    expect(got).toMatchObject({ kind: 'moved', body: MOVED });
+    expect('report' in got && got.report).toContain('- note: src/a.ts:3 is now src/a.ts:4');
     expect(body).toBe(MOVED);
     expect(await read(PLAN_REFRESH_FILE)).toContain('from aaaaaaaaaaaa to bbbbbbbbbbbb');
     expect(events.map((event) => event.event)).toStrictEqual(['plan-refresh']);
-    const earlier = JSON.stringify({ case: 'mechanical drift', line: 'moved before' });
-    const again = await refreshed({
-      tool: NONE,
-      texts: { [`${SAMPLE_RUN_DIR}/${PLAN_REFRESH_FILE}`]: earlier },
-    });
-    expect(await again.read(PLAN_REFRESH_FILE)).toBe(earlier);
   });
 
   it('[PLRF-03] a lost claim, an unknown owner and a plan that changed meanwhile keep the plan of the tracker (invalid)', async () => {
@@ -159,7 +168,7 @@ describe('the refresh of a plan before its review: unit tests generated from thi
     ];
     for (const world of worlds) {
       const { got, body, read } = await refreshed({ tool: MECHANICAL, ...world });
-      expect(got).toStrictEqual({ kind: 'kept' });
+      expect(got.kind).toBe('kept');
       expect(body).toBe(world.onTracker ?? PLAN);
       expect(await read(PLAN_REFRESH_FILE)).toContain('did not move the plan');
     }
@@ -215,7 +224,7 @@ describe('the refresh of a plan before its review: unit tests generated from thi
     ];
     for (const world of unreadable) {
       const { got, body, read } = await refreshed(world);
-      expect(got).toStrictEqual({ kind: 'kept' });
+      expect(got.kind).toBe('kept');
       expect(body).toBe(PLAN);
       const record = await read(PLAN_REFRESH_FILE);
       expect(record).toContain('"case":"not checked"');
@@ -271,5 +280,42 @@ describe('the refresh of a plan before its review: unit tests generated from thi
     const bench = await finishedReturn(true);
     expect(bench.tracker.labelsOf(SAMPLE_ISSUE)).toStrictEqual(['stage:plan']);
     expect(commentsOf(bench).filter((body) => body.startsWith('PLAN GAP: '))).toHaveLength(1);
+  });
+
+  it('[PLRF-11] after the set number of base returns the review runs on the plan as it is (valid, exceptional)', async () => {
+    const text = await (await refreshed({ tool: REAL })).read(PLAN_DRIFT_BODY);
+    const gap = (id: number, body: string): Marker => ({
+      key: 'plan-gap',
+      firstLine: 'PLAN GAP: x',
+      body,
+      url: `https://x/${String(id)}`,
+      createdAt: '2026-12-01T00:00:00Z',
+      id,
+      on: 'issue',
+      kind: 'comment',
+    });
+    const one = [gap(1, text), gap(2, 'PLAN GAP: src/c.ts — a person asks')];
+    expect((await refreshed({ tool: REAL, markers: one })).got.kind).toBe('returned');
+    const { got, body, read } = await refreshed({ tool: REAL, markers: [...one, gap(3, text)] });
+    expect([got.kind, body]).toStrictEqual(['kept', PLAN]);
+    expect('report' in got && got.report).toContain('- src/a.ts (changed in #7)');
+    expect(await lineOf(await read(PLAN_REFRESH_FILE))).toStrictEqual([
+      'plan base: real drift: the review runs on the plan as it is, because the plan went back 2 times for a moved base and the limit is 2. Main changed `src/a.ts`, `src/b.ts`',
+    ]);
+    expect((await refreshed({ tool: REAL, baseReturns: 0 })).got.kind).toBe('kept');
+  });
+
+  it('[PLRF-12] a crash after the edit leaves the record of the move, and the next attempt keeps it with its report (exceptional)', async () => {
+    const crashed = await refreshed({ tool: MECHANICAL, crash: true });
+    expect(crashed.body).toBe(MOVED);
+    const file = `${SAMPLE_RUN_DIR}/${PLAN_REFRESH_FILE}`;
+    const texts = { [file]: await crashed.read(PLAN_REFRESH_FILE) };
+    const moved = { case: 'none', base: MAIN, main: MAIN };
+    const again = await refreshed({ tool: moved, texts });
+    const [line] = await lineOf(await again.read(PLAN_REFRESH_FILE));
+    expect(line).toContain('mechanical drift: the runner moved the plan from aaaaaaaaaaaa');
+    expect('report' in again.got && again.got.report).toContain('src/a.ts:3 is now src/a.ts:4');
+    const other = await refreshed({ tool: NONE, texts });
+    expect(await other.read(PLAN_REFRESH_FILE)).toContain('"case":"no drift"');
   });
 });

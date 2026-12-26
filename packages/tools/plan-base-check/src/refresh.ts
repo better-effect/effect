@@ -4,7 +4,11 @@ import { isString } from '@better-effect/kernel/guards';
 import { changedLine, changesOf } from './changes.ts';
 import type { Change, Changes } from './changes.ts';
 import { shiftOf } from './drift.ts';
-import { ANCHOR, anchorsOf, BASE_LINE, readBase } from './plan.ts';
+import { BASE_LINE, anchorsOf, readBase } from './plan.ts';
+import { planLinesOf } from './plan-lines.ts';
+import type { PlanLine } from './plan-lines.ts';
+import { NOTE_START, OLD_BASE, referencesOf, rewritten } from './references.ts';
+import type { Reference, References } from './references.ts';
 import {
   changedPaths,
   changingPullRequest,
@@ -12,9 +16,8 @@ import {
   isCommit,
   isOnMain,
   mainSha,
+  trackedOnMain,
 } from './repository.ts';
-import { looseLineOf, measuredLineOf, planLinesOf, quotedLineOf } from './unsafe.ts';
-import type { PlanLine } from './unsafe.ts';
 
 export interface Proof {
   readonly patch: string;
@@ -46,16 +49,15 @@ export type Refresh =
     } & Span)
   | { readonly case: 'unread'; readonly why: string };
 
-const NOTE_START = 'The runner moved this plan from';
 const NOTE: Readonly<RegExp> = Object.freeze(
-  /^The runner moved this plan from ([0-9a-f]{7,40}) to ([0-9a-f]{40})\./,
+  /^The tool of the runner moved the base of this plan from ([0-9a-f]{7,40}) to ([0-9a-f]{40})\./,
 );
 const PATCHED: Readonly<RegExp> = Object.freeze(
   /^(?:diff --git a\/(\S+) b\/(\S+)|--- a\/(\S+)|\+\+\+ b\/(\S+))/,
 );
 const ATTEMPTS = 3;
 const BROKEN_PROOF = 'the proof patch of the plan no longer applies';
-const NAMED_LINE = 'the plan names a line of it, and it is generated';
+const NAMED_LINE = 'the plan names a line of it that no tool can compare';
 
 function patchedFiles(patch: string): ReadonlySet<string> {
   const found = patch.split('\n').flatMap((line) => PATCHED.exec(line)?.slice(1) ?? []);
@@ -68,35 +70,11 @@ function brokenOf(proof: Proof | undefined, changed: readonly string[]): readonl
   return changed.filter((path) => patched.has(path));
 }
 
-type Shifts = ReadonlyMap<string, number>;
+type Shift = (reference: Reference) => number;
 
-function keyOf(path: string, first: number, last: number): string {
-  return `${path}:${String(first)}-${String(last)}`;
-}
-
-function shiftsOf(held: readonly Change[]): Shifts {
-  return new Map(
-    held.flatMap(({ path, anchors, hunks }) =>
-      anchors.flatMap(({ first, last }) => {
-        const shift = shiftOf(first, hunks);
-        return shift === 0 ? [] : [[keyOf(path, first, last), shift] as const];
-      }),
-    ),
-  );
-}
-
-function movedLine(line: string, shifts: Shifts): string {
-  return line.replaceAll(
-    new RegExp(ANCHOR, 'g'),
-    (whole: string, name: string, from: string, to?: string) => {
-      const first = Number(from);
-      const last = Math.max(first, Number(to ?? from));
-      const shift = shifts.get(keyOf(name, first, last));
-      if (shift === undefined) return whole;
-      const start = `${name}:${String(first + shift)}`;
-      return to === undefined ? start : `${start}-${String(Number(to) + shift)}`;
-    },
-  );
+function shifterOf(held: readonly Change[]): Shift {
+  const hunks = new Map(held.map((change) => [change.path, change.hunks]));
+  return ({ path, first }) => shiftOf(first, hunks.get(path) ?? []);
 }
 
 function measuredOn(note: string, base: string): string {
@@ -105,25 +83,53 @@ function measuredOn(note: string, base: string): string {
 }
 
 function noteOf(from: string, main: string): string {
-  return `${NOTE_START} ${from} to ${main}. It wrote the \`Base:\` line and each moved line number. The measurements of the plan ran on ${from}, or on the commit that they name.`;
+  return `${NOTE_START} ${from} to ${main}. It wrote the \`Base:\` line and the line numbers of each file that moved. The measurements of the plan ran on ${from}, or on the commit that they name.`;
 }
 
-export function refreshedBody(text: string, span: Span, held: readonly Change[]): string {
+interface BaseLine {
+  readonly line: string;
+  readonly old: readonly string[];
+}
+
+function movedBase(line: string, base: string, main: string): BaseLine {
+  const head = BASE_LINE.exec(line)?.[0] ?? '';
+  const rest = line.slice(head.length);
+  const closed = head.replace(base, main);
+  if (rest.trim() === '' || rest.trim() === '**') return { line: `${closed}${rest}`, old: [] };
+  const end = line.endsWith('\r') ? '\r' : '';
+  return { line: `${closed}${end}`, old: [`${OLD_BASE} ${base}${rest}`] };
+}
+
+function placeOfNote(lines: readonly PlanLine[], baseAt: number): number {
+  if (lines[baseAt]?.fenced !== true) return baseAt + 1;
+  const after = lines.findIndex((line, at) => at > baseAt && !line.fenced);
+  return after === -1 ? lines.length : after;
+}
+
+export function refreshedBody(
+  text: string,
+  span: Span,
+  references: readonly Reference[],
+  shiftOfReference: Shift,
+): string {
   const { base, main } = span;
   const end = text.includes('\r\n') ? '\r' : '';
-  const shifts = shiftsOf(held);
   const lines = planLinesOf(text);
   const baseAt = lines.findIndex((line) => BASE_LINE.test(line.text));
   const noteAt = lines.findIndex((line) => !line.fenced && NOTE.test(line.text));
   const note = `${noteOf(measuredOn(lines[noteAt]?.text ?? '', base), main)}${end}`;
-  return lines
-    .flatMap((line, at) => {
-      if (at === noteAt) return [note];
-      if (at !== baseAt) return [line.fenced ? line.text : movedLine(line.text, shifts)];
-      const moved = line.text.replace(base, main);
-      return noteAt === -1 ? [moved, end, note, end] : [moved];
-    })
-    .join('\n');
+  const moved = rewritten(text, references, (each, range) => {
+    return `${each.name}:${range(shiftOfReference(each))}${each.column}`;
+  });
+  const { line, old } = movedBase(moved[baseAt] ?? '', base, main);
+  const own = noteAt === -1 ? [end, note, end] : [];
+  const kept = old.length > 0 && noteAt !== -1 ? [end, ...old] : old;
+  const next = moved.map((each, at) => {
+    if (at === baseAt) return line;
+    return at === noteAt ? note : each;
+  });
+  const place = placeOfNote(lines, baseAt);
+  return [...next.slice(0, place), ...own, ...kept, ...next.slice(place)].join('\n');
 }
 
 interface Judged {
@@ -131,38 +137,32 @@ interface Judged {
   readonly held: readonly Change[];
 }
 
-function reasonOf(
-  ask: RefreshAsk,
-  lines: readonly PlanLine[],
-  held: readonly Change[],
-  path: string,
-): string | undefined {
-  const { proof, text } = ask;
+function reasonOf(ask: Judging, held: readonly Change[], path: string): string | undefined {
+  const { proof, text, references } = ask;
   if (proof?.applies === false && patchedFiles(proof.patch).has(path)) return BROKEN_PROOF;
-  const own = held.filter((change) => change.path === path);
-  if (own.length === 0 && anchorsOf(text, path).length > 0) return NAMED_LINE;
-  const shifts = shiftsOf(own);
-  return (
-    measuredLineOf(lines, path) ??
-    looseLineOf(lines, path) ??
-    quotedLineOf(lines, (line) => movedLine(line, shifts) !== line)
-  );
+  const why = references.problems.get(path);
+  if (why !== undefined) return why;
+  const isHeld = held.some((change) => change.path === path);
+  return !isHeld && anchorsOf(text, path).length > 0 ? NAMED_LINE : undefined;
 }
 
-function judged(ask: RefreshAsk, found: Changes, shown: ReadonlyMap<string, string>): Judged {
+interface Judging extends RefreshAsk {
+  readonly references: References;
+}
+
+function judged(ask: Judging, found: Changes, shown: ReadonlyMap<string, string>): Judged {
   const { proof, text } = ask;
   const patched = patchedFiles(proof?.applies === true ? proof.patch : '');
   const isCarried = ({ path, drift }: Change): boolean =>
     drift.kind === 'text-changed' && patched.has(path) && anchorsOf(text, path).length === 0;
   const carried = found.failing.filter((change) => isCarried(change));
   const held = [...found.held, ...carried];
-  const lines = planLinesOf(text);
   const real = found.named.flatMap((path) => {
     const failing = found.failing.some((change) => change.path === path);
     if (failing && !carried.some((change) => change.path === path)) {
       return [{ path, line: shown.get(path) ?? path }];
     }
-    const why = reasonOf(ask, lines, held, path);
+    const why = reasonOf(ask, held, path);
     return why === undefined ? [] : [{ path, line: `${path} (${why})` }];
   });
   return { real, held };
@@ -194,12 +194,18 @@ function compared(ask: RefreshAsk, span: Span): Op<Refresh> {
     const changed = await ctx.use(settle(changedPaths(cwd, base)));
     if (changed.kind === 'failure') return unread(changed.error.message);
     if (changed.kind !== 'ok') return panic(causeOf(changed));
-    const listed = changesOf({ cwd, text, base, changed: changed.value });
+    const references = referencesOf(text, trackedOnMain(cwd), changed.value);
+    const full = rewritten(text, references.movable, (each, range) => {
+      return `${each.path}:${range(0).replace(each.dash, '-')}`;
+    }).join('\n');
+    const numbered = references.movable.map(({ path }) => path);
+    const listed = changesOf({ cwd, text: full, base, changed: changed.value, numbered });
     const broken = brokenOf(ask.proof, changed.value);
-    const found = { ...listed, named: [...new Set([...listed.named, ...broken])] };
+    const others = [...references.problems.keys(), ...broken];
+    const found = { ...listed, named: [...new Set([...listed.named, ...others])] };
     if (found.named.length === 0) return { case: 'none', ...span };
     const shown = await ctx.use(shownOf(cwd, base, found.failing));
-    const { real, held } = judged(ask, found, shown);
+    const { real, held } = judged({ ...ask, text: full, references }, found, shown);
     if (real.length > 0) {
       return {
         case: 'real',
@@ -214,9 +220,12 @@ function compared(ask: RefreshAsk, span: Span): Op<Refresh> {
       ...span,
       notes: [
         ...found.notes,
-        ...carried.map(({ path }) => `note: ${path} changed, and the proof patch still applies.`),
+        ...carried.map(
+          ({ path }) =>
+            `note: ${path} changed, the plan names no line of it, and the proof patch still applies.`,
+        ),
       ],
-      body: refreshedBody(text, { base, main }, held),
+      body: refreshedBody(text, { base, main }, references.movable, shifterOf(held)),
     };
   });
 }

@@ -110,6 +110,7 @@ interface Finish {
   readonly branch: string;
   readonly tree: Extract<Tree, { kind: 'ready' }>;
   readonly steps: OrderSteps;
+  readonly refresh: InputFile | undefined;
 }
 
 function unknownWordsText(words: readonly string[]): string {
@@ -229,7 +230,8 @@ function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError
     const proof = await ctx.use(
       planProofInputs({ files: context.files, ...claimed }, claimed.state, markers),
     );
-    const known = [...resumed, ...proof];
+    const refresh = input.refresh === undefined ? [] : [input.refresh];
+    const known = [...refresh, ...resumed, ...proof];
     const listed = tree.fault === undefined ? known : [prepareFaultFile(tree.fault), ...known];
     const written = await ctx.use(unwritable(writtenInputs(context, input, listed)));
     if (!written.ok) {
@@ -326,7 +328,7 @@ export function prepareOrder(context: PrepareContext, claimed: Claimed): Op<Prep
     );
     if (refreshed.kind === 'end') return refreshed.end;
     if (aborted()) return { kind: 'stopped', worktree: undefined };
-    const { snapshot } = refreshed;
+    const { snapshot, refresh } = refreshed;
     const branch = branchOf(context, claimed, snapshot);
     const steps = await ctx.use(
       insideBy(
@@ -346,7 +348,17 @@ export function prepareOrder(context: PrepareContext, claimed: Claimed): Op<Prep
     );
     if (tree.kind === 'end') return tree.end;
     return ctx.use(
-      finishOrder(context, { claimed, snapshot, queue, markers, route, branch, tree, steps }),
+      finishOrder(context, {
+        claimed,
+        snapshot,
+        queue,
+        markers,
+        route,
+        branch,
+        tree,
+        steps,
+        refresh,
+      }),
     );
   });
 }

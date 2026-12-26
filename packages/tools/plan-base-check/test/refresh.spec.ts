@@ -33,7 +33,7 @@ function detailsOf(refresh: Refresh): readonly string[] {
   return refresh.case === 'real' ? refresh.details : [refresh.case];
 }
 
-describe('the refresh of a plan on a moved main: unit tests generated from this BDD description: Given a plan with a Base and a main that moved, When the tool refreshes the plan, Then a main with no change of a named file is no drift (PBR-01), a moved line gets the new Base and its new number and the rest of the text stays (PBR-02), a second refresh keeps the commit of the measurements (PBR-03), a changed file is real drift with its name (PBR-04), a proof patch that applies carries a changed file and a broken one is real drift (PBR-05), a value that the tool cannot write is real drift (PBR-06), a plan that cannot be compared is unread (PBR-07), and the command prints one line of JSON and refuses a half proof (PBR-08)', () => {
+describe('the refresh of a plan on a moved main: unit tests generated from this BDD description: Given a plan with a Base and a main that moved, When the tool refreshes the plan, Then a main with no change of a named file is no drift (PBR-01), a moved line gets the new Base and its new number and the rest of the text stays (PBR-02), a second refresh keeps the commit of the measurements (PBR-03), a changed file is real drift with its name (PBR-04), a proof patch that applies carries a changed file and a broken one is real drift (PBR-05), a value that the tool cannot write is real drift (PBR-06), a plan that cannot be compared is unread (PBR-07), the command prints one line of JSON and refuses a half proof (PBR-08), each form of a line reference that the tool can move is moved everywhere (PBR-09), each other form is real drift and no text comes back (PBR-10), a short name that fits more than one file is real drift unless the plan names one of them in full (PBR-11), and other text of the base line stays as the old base line, also when the base stands in a code block (PBR-12)', () => {
   it('[PBR-01] a main that did not move, or that changed no named file, is no drift (valid)', async () => {
     const { root, base } = started();
     const plan = `Base: ${base}\n## How\n### src/a.ts\n`;
@@ -47,7 +47,7 @@ describe('the refresh of a plan on a moved main: unit tests generated from this 
     const main = commit(root, { 'src/a.ts': DOWN });
     const plan = `**Base:** \`${base.slice(0, 10)}\`\r\n## How\r\n### src/a.ts:3\r\nSee \`src/a.ts:2-4\` and x/src/a.ts:3.\r\n\`\`\`\r\nlog 3\r\n\`\`\`\r\n`;
     const short = base.slice(0, 10);
-    const note = `The runner moved this plan from ${short} to ${main}. It wrote the \`Base:\` line and each moved line number. The measurements of the plan ran on ${short}, or on the commit that they name.`;
+    const note = `The tool of the runner moved the base of this plan from ${short} to ${main}. It wrote the \`Base:\` line and the line numbers of each file that moved. The measurements of the plan ran on ${short}, or on the commit that they name.`;
     const got = await refreshed(root, plan);
     expect(bodyOf(got)).toBe(
       `**Base:** \`${main}\`\r\n\r\n${note}\r\n\r\n## How\r\n### src/a.ts:4\r\nSee \`src/a.ts:3-5\` and x/src/a.ts:3.\r\n\`\`\`\r\nlog 3\r\n\`\`\`\r\n`,
@@ -61,13 +61,15 @@ describe('the refresh of a plan on a moved main: unit tests generated from this 
     const third = commit(root, { 'src/a.ts': `zero\n${DOWN}` });
     const twice = bodyOf(await refreshed(root, once));
     expect(twice.split('\n')[0]).toBe(`Base: ${third}`);
-    expect(twice).toContain(`The runner moved this plan from ${base} to ${third}.`);
-    expect(twice.split('The runner moved this plan')).toHaveLength(2);
+    expect(twice).toContain(
+      `The tool of the runner moved the base of this plan from ${base} to ${third}.`,
+    );
+    expect(twice.split('The tool of the runner moved')).toHaveLength(2);
     expect(twice).toContain('### src/a.ts:5\n');
     const planned = once.replace(`Base: ${second}`, `Base: ${third}`);
     const last = commit(root, { 'src/a.ts': `zero\nzero\n${DOWN}` });
     expect(bodyOf(await refreshed(root, planned))).toContain(
-      `The runner moved this plan from ${third} to ${last}.`,
+      `The tool of the runner moved the base of this plan from ${third} to ${last}.`,
     );
   });
 
@@ -93,7 +95,9 @@ describe('the refresh of a plan on a moved main: unit tests generated from this 
     const carried = await refreshed(root, plan, true);
     expect(carried).toMatchObject({
       case: 'mechanical',
-      notes: ['note: src/a.ts changed, and the proof patch still applies.'],
+      notes: [
+        'note: src/a.ts changed, the plan names no line of it, and the proof patch still applies.',
+      ],
     });
     const named = `${plan}See \`src/a.ts:3\`.\n`;
     expect((await refreshed(root, named)).case).toBe('mechanical');
@@ -116,13 +120,14 @@ describe('the refresh of a plan on a moved main: unit tests generated from this 
       'src/a.ts (the plan holds a measured value of it that no tool can measure again)';
     const loose = 'src/a.ts (the plan names a line number of it in a form that no tool can move)';
     const quoted =
-      'src/a.ts (the plan names a moved line of it in a quoted block or on another commit)';
+      'src/a.ts (the plan names a line of it in a quoted block, a log or a longer code span)';
+    const dated = 'src/a.ts (the plan names a line of it beside another commit)';
     const cases: readonly (readonly [string, string])[] = [
       ['## 📏 Measurements\n### Runs\n| `a.ts` | 4 findings |\n', measured],
       ['Change lines 3 and 4.\n', loose],
       ['See `src/a.ts:3`, `4`.\n', loose],
       ['```\nsrc/a.ts:3 error\n```\n', quoted],
-      ['It was at `src/a.ts:3` on the branch.\n', quoted],
+      ['It was at `src/a.ts:3` on the branch.\n', dated],
     ];
     for (const [more, why] of cases) {
       expect(detailsOf(await refreshed(root, `${head}${more}`))).toStrictEqual([why]);
@@ -177,5 +182,82 @@ describe('the refresh of a plan on a moved main: unit tests generated from this 
     expect((await ran(['--proof', `${patch}-lost`, '--proof-state', 'applies'])).code).toBe(
       EXIT_FAILURE,
     );
+  });
+
+  it('[PBR-09] a full path, a short name, a hyphen range, an en dash range and a column all move together (valid)', async () => {
+    const { root, base } = started();
+    commit(root, { 'src/a.ts': DOWN });
+    const plan = (at: readonly [string, string, string]): string =>
+      `## How\n### src/a.ts:${at[0]}\nThe line \`a.ts:${at[0]}\` is in \`a.ts:${at[1]}\` and ./src/a.ts:${at[2]}.\nIt has \`src/a.ts:${at[0]}:7\`.\n    - deep\n`;
+    const got = bodyOf(await refreshed(root, `Base: ${base}\n${plan(['3', '2-4', '2–4'])}`));
+    expect(got).toContain(plan(['4', '3-5', '3–5']));
+  });
+
+  it('[PBR-10] a reference that the tool cannot account for is real drift, never a partial rewrite (invalid)', async () => {
+    const { root, base } = started();
+    commit(root, { 'src/a.ts': text(['zero', 'one', 'two', 'three', '4', 'five']) });
+    const forms: readonly string[] = [
+      'The guard is at `a.ts:4`.',
+      'The guard is at `:4`.',
+      'The guard is on line `3`, near line 3.',
+      'The guard is at 3.',
+      'See a.ts#L3 and L3.',
+      'See `src/a.ts:3`, `2`.',
+      'See `src/a.ts:2‒3`.',
+      'See `src/a.ts:2`–`3`.',
+      'See `src/a.ts:3-1`.',
+      'See a.ts(3,1).',
+      'See origin/main:src/a.ts:3.',
+      '`src/a.ts:3` (3d0d6db2f)',
+      'In commit 3d0d6db2f the call stood in `src/a.ts:3`.',
+      'The run was on 3d0d6db2f.\n\n- `src/a.ts:3`',
+      '> ```\n> src/a.ts:3 error\n> ```',
+      '> src/a.ts:3 error',
+      'The log:\n\n    src/a.ts:3 error',
+      '````\n```\nsrc/a.ts:3 error\n```\n````',
+      '````\n```\n````\n\n~~~\nsrc/a.ts:3\n~~~',
+      '```\nsrc/a.ts\n3: three\n```',
+      '<pre>\nsrc/a.ts:3\n</pre>',
+      'It printed `src/a.ts:3 error`.',
+      'It printed "src/a.ts:3 error".',
+      '| file | line |\n| --- | --- |\n| `src/a.ts` | 3 |',
+      '#### Details\nThe guard is at `:3`.',
+      '## Risks\nThe guard is on line 3.',
+    ];
+    for (const form of forms) {
+      const plan = `Base: ${base}\n\n## How\n### src/a.ts:3\n${form}\n`;
+      expect([form, (await refreshed(root, plan)).case]).toStrictEqual([form, 'real']);
+    }
+    const plain = `Base: ${base}\n\n## How\n### src/a.ts:3\nThe guard.\n`;
+    expect((await refreshed(root, plain)).case).toBe('mechanical');
+  });
+
+  it('[PBR-11] a short name is judged by the files that it can mean (valid, invalid)', async () => {
+    const root = folder();
+    const base = commit(root, { 'x/i.ts': text(LINES), 'y/i.ts': text(LINES) });
+    commit(root, { 'x/i.ts': DOWN });
+    const both = await refreshed(root, `Base: ${base}\n\nSee i.ts:3.\n`);
+    expect(detailsOf(both)).toStrictEqual([
+      'x/i.ts (the plan names a line of a file by a short name that fits more than one file)',
+    ]);
+    const other = await refreshed(root, `Base: ${base}\n\nSee i.ts:3 of \`y/i.ts\`.\n`);
+    expect(other.case).toBe('none');
+    const one = await refreshed(root, `Base: ${base}\n\nSee i.ts:3 of \`x/i.ts\`.\n`);
+    expect(bodyOf(one)).toContain('See i.ts:4 of `x/i.ts`.');
+  });
+
+  it('[PBR-12] other text of the base line is kept as the old base line, and no note goes into a code block (exceptional)', async () => {
+    const { root, base } = started();
+    const main = commit(root, { 'src/a.ts': DOWN });
+    const how = '## How\n### src/a.ts:3\n';
+    const got = bodyOf(await refreshed(root, `Base: ${base} (measured on ${base})\n${how}`));
+    expect(got.split('\n')[0]).toBe(`Base: ${main}`);
+    expect(got).toContain(`\nOld base: ${base} (measured on ${base})\n`);
+    const last = commit(root, { 'src/a.ts': `zero\n${DOWN}` });
+    const again = bodyOf(await refreshed(root, got));
+    expect(again.split('\n')[0]).toBe(`Base: ${last}`);
+    expect(again.split('Old base: ')).toHaveLength(2);
+    const block = bodyOf(await refreshed(root, `\`\`\`\nBase: ${base}\n\`\`\`\n${how}`));
+    expect(block.startsWith(`\`\`\`\nBase: ${last}\n\`\`\`\n\nThe tool of the runner`)).toBe(true);
   });
 });

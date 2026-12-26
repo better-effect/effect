@@ -5,10 +5,16 @@ import { insideBy } from '@better-effect/zf-model';
 import type { ItemSnapshot, OpMeter, OrderEntry, StateError } from '@better-effect/zf-model';
 import { stageSinceOf } from '@better-effect/zf-process-rules';
 import type { Marker } from '@better-effect/zf-process-rules';
+import type { InputFile } from './inputs.ts';
 import type { Prepared } from './prepared.ts';
+import { input as inputFile } from './request-kinds.ts';
 import type { NoModelRoute } from './route.ts';
 
 export const REVIEW_BY_CONCLUSION = 'routes/in-plan-review-by-conclusion.md';
+
+export const PLAN_REFRESH_INPUT = 'plan-refresh.md';
+const REFRESH_WHAT =
+  'What the runner did when main moved after the plan base: the changed files and the line numbers that the tool wrote. Check these files against the plan.';
 
 export interface PlanRefreshAsk {
   readonly claimed: Claimed;
@@ -17,14 +23,18 @@ export interface PlanRefreshAsk {
 }
 
 export type PlanRefreshed =
-  | { readonly kind: 'kept' }
-  | { readonly kind: 'moved'; readonly body: string }
+  | { readonly kind: 'kept'; readonly report: string }
+  | { readonly kind: 'moved'; readonly body: string; readonly report: string }
   | { readonly kind: 'returned'; readonly result: NoModelRoute };
 
 export type RefreshPlan = (ask: PlanRefreshAsk) => Op<PlanRefreshed, StateError>;
 
 export type Refreshed =
-  | { readonly kind: 'go'; readonly snapshot: ItemSnapshot }
+  | {
+      readonly kind: 'go';
+      readonly snapshot: ItemSnapshot;
+      readonly refresh: InputFile | undefined;
+    }
   | { readonly kind: 'end'; readonly end: Prepared };
 
 export function refreshedOf(
@@ -40,7 +50,7 @@ export function refreshedOf(
     const { claimed, snapshot, markers, entry } = input;
     const { refreshPlan, meter } = context;
     if (refreshPlan === undefined || !entry.path.endsWith(REVIEW_BY_CONCLUSION)) {
-      return { kind: 'go', snapshot };
+      return { kind: 'go', snapshot, refresh: undefined };
     }
     const { issue } = snapshot;
     const refreshed = await ctx.use(
@@ -53,8 +63,8 @@ export function refreshedOf(
         end: { kind: 'no-model', result, stageSince: stageSinceOf(markers) ?? null },
       };
     }
-    return refreshed.kind === 'kept'
-      ? { kind: 'go', snapshot }
-      : { kind: 'go', snapshot: { ...snapshot, issue: { ...issue, body: refreshed.body } } };
+    const refresh = inputFile(PLAN_REFRESH_INPUT, REFRESH_WHAT, refreshed.report);
+    const body = refreshed.kind === 'moved' ? refreshed.body : issue.body;
+    return { kind: 'go', snapshot: { ...snapshot, issue: { ...issue, body } }, refresh };
   });
 }

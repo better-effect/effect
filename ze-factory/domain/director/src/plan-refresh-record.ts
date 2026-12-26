@@ -16,15 +16,22 @@ export type RefreshCase = (typeof CASES)[number];
 export interface RefreshRecord {
   readonly case: RefreshCase;
   readonly line: string;
+  readonly to?: string;
+  readonly report?: string;
 }
 
 export function refreshRecordOf(text: string | undefined): RefreshRecord | undefined {
   const parsed = text === undefined ? undefined : parseJson(text);
   if (parsed?.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
-  const { case: name, line } = parsed.value;
+  const { case: name, line, to, report } = parsed.value;
   const known = CASES.find((each) => each === name);
   if (known === undefined || !isString(line) || line.includes('\n')) return undefined;
-  return { case: known, line: line.slice(0, LINE_LIMIT) };
+  return {
+    case: known,
+    line: line.slice(0, LINE_LIMIT),
+    ...(isString(to) ? { to } : {}),
+    ...(isString(report) ? { report } : {}),
+  };
 }
 
 export function planRefreshLines(

@@ -9,7 +9,11 @@ interface Span {
 
 export type ToolRefresh =
   | ({ readonly case: 'none' } & Span)
-  | ({ readonly case: 'mechanical'; readonly body: string } & Span)
+  | ({
+      readonly case: 'mechanical';
+      readonly body: string;
+      readonly notes: readonly string[];
+    } & Span)
   | ({
       readonly case: 'real';
       readonly files: readonly string[];
@@ -33,7 +37,7 @@ function comparedOf(root: UnknownRecord): ToolRefresh | undefined {
       return { case: 'none', base, main };
     case 'mechanical':
       return isString(body) && body.includes(main)
-        ? { case: 'mechanical', base, main, body }
+        ? { case: 'mechanical', base, main, body, notes: textsOf(root['notes']) }
         : undefined;
     case 'real': {
       const files = textsOf(root['files']);

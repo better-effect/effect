@@ -23,12 +23,15 @@ const STEP = 'return-a-plan-with-a-moved-base';
 const SHA_LENGTH = 12;
 const NAMED_FILES = 5;
 const LISTED_FILES = 50;
+const RETURNED =
+  'The runner compared the plan with main before the review. No model read the plan.';
 
 export interface PlanRefreshPorts {
   readonly files: RunFiles;
   readonly git: Pick<GitPort, 'fetch' | 'treeCommit'>;
   readonly tracker: Pick<IssueTrackerPort, 'issue' | 'comments' | 'editIssueBody'>;
   readonly log: Log;
+  readonly baseReturns: number;
   readonly aborted: () => boolean;
   readonly check: (file: string, more: readonly string[]) => Op<ExecOutput, ExecError>;
   readonly owner: () => Op<Gate>;
@@ -102,6 +105,10 @@ function written(p: PlanRefreshPorts, ask: PlanRefreshAsk, body: string): Op<Wri
   });
 }
 
+function fileOf(ask: PlanRefreshAsk): string {
+  return path.join(ask.claimed.runDir, PLAN_REFRESH_FILE);
+}
+
 function noted(
   p: PlanRefreshPorts,
   ask: PlanRefreshAsk,
@@ -109,17 +116,14 @@ function noted(
   why?: string,
 ): Op<void, StateError> {
   return op<{ errors: StateError }>('plan-refresh-noted')(async (ctx) => {
-    const { runDir, runId, slot, issue } = ask.claimed;
+    const { runId, slot, issue } = ask.claimed;
     p.log.event({
       slot,
       runId,
       event: 'plan-refresh',
       detail: { issue, case: record.case, line: record.line, why: why ?? null },
     });
-    const file = path.join(runDir, PLAN_REFRESH_FILE);
-    const earlier = refreshRecordOf(await ctx.use(p.files.readText(file)));
-    if (earlier?.case === 'mechanical drift' && record.case === 'no drift') return;
-    await ctx.use(p.files.writeText(file, JSON.stringify(record)));
+    await ctx.use(p.files.writeText(fileOf(ask), JSON.stringify(record)));
   });
 }
 
@@ -129,17 +133,31 @@ function namedOf(files: readonly string[]): string {
   return [...named, ...(more > 0 ? [`${String(more)} more`] : [])].join(', ');
 }
 
+function listedOf(lines: readonly string[]): readonly string[] {
+  const more = lines.length - LISTED_FILES;
+  return [
+    ...lines.slice(0, LISTED_FILES).map((line) => `- ${line}`),
+    ...(more > 0 ? [`- and ${String(more)} more`] : []),
+  ];
+}
+
+function reportOf(line: string, lines: readonly string[] = []): string {
+  return [`# The plan and the newest main`, '', `${line}.`, '', ...listedOf(lines), ''].join('\n');
+}
+
+function returnsOf(ask: PlanRefreshAsk): number {
+  return ask.markers.filter((marker) => marker.key === 'plan-gap' && marker.body.includes(RETURNED))
+    .length;
+}
+
 function driftBody(drift: RealDrift): string {
   const { base, main, files, details } = drift;
-  const listed = details.slice(0, LISTED_FILES).map((line) => `- ${line}`);
-  const more = details.length - LISTED_FILES;
   return [
     `PLAN GAP: ${namedOf(files)} — main changed after the plan base, so the plan must be made for the newest main`,
     '',
-    `The runner compared the plan with main before the review. No model read the plan. The plan base is ${base}. The sha of main is ${main}.`,
+    `${RETURNED} The plan base is ${base}. The sha of main is ${main}.`,
     '',
-    ...listed,
-    ...(more > 0 ? [`- and ${String(more)} more`] : []),
+    ...listedOf(details),
     '',
   ].join('\n');
 }
@@ -159,12 +177,25 @@ const RETURN_EFFECTS: readonly ResultEffect[] = Object.freeze([
   } as const),
 ]);
 
+function capped(
+  p: PlanRefreshPorts,
+  ask: PlanRefreshAsk,
+  drift: RealDrift,
+): Op<PlanRefreshed, StateError> {
+  return op<{ errors: StateError }>('plan-refresh-capped')(async (ctx) => {
+    const line = `the review runs on the plan as it is, because the plan went back ${String(returnsOf(ask))} times for a moved base and the limit is ${String(p.baseReturns)}. Main changed ${namedOf(drift.files)}`;
+    await ctx.use(noted(p, ask, { case: 'real drift', line }));
+    return { kind: 'kept', report: reportOf(line, drift.details) };
+  });
+}
+
 function returned(
   p: PlanRefreshPorts,
   ask: PlanRefreshAsk,
   drift: RealDrift,
 ): Op<PlanRefreshed, StateError> {
   return op<{ errors: StateError }>('plan-refresh-returned')(async (ctx) => {
+    if (returnsOf(ask) >= p.baseReturns) return ctx.use(capped(p, ask, drift));
     await ctx.use(
       p.files.writeText(path.join(ask.claimed.runDir, PLAN_DRIFT_BODY), driftBody(drift)),
     );
@@ -190,16 +221,49 @@ function moved(
   drift: Mechanical,
 ): Op<PlanRefreshed, StateError> {
   return op<{ errors: StateError }>('plan-refresh-moved')(async (ctx) => {
-    const span = `from ${short(drift.base)} to ${short(drift.main)}`;
-    const write = await ctx.use(written(p, ask, drift.body));
-    if (write.kind === 'not') {
-      const line = `the runner did not move the plan ${span}: ${write.why}`;
-      await ctx.use(noted(p, ask, { case: 'mechanical drift', line }));
-      return { kind: 'kept' };
-    }
+    const { body, base, main, notes } = drift;
+    const span = `from ${short(base)} to ${short(main)}`;
     const line = `the runner moved the plan ${span}`;
-    await ctx.use(noted(p, ask, { case: 'mechanical drift', line }));
-    return { kind: 'moved', body: drift.body };
+    const report = reportOf(line, notes);
+    const intent = { case: 'mechanical drift', line, to: main, report } as const;
+    await ctx.use(p.files.writeText(fileOf(ask), JSON.stringify(intent)));
+    const write = await ctx.use(written(p, ask, body));
+    if (write.kind === 'not') {
+      const kept = `the runner did not move the plan ${span}: ${write.why}`;
+      await ctx.use(noted(p, ask, { case: 'mechanical drift', line: kept }));
+      return { kind: 'kept', report: reportOf(kept, notes) };
+    }
+    await ctx.use(noted(p, ask, intent));
+    return { kind: 'moved', body, report };
+  });
+}
+
+function held(
+  p: PlanRefreshPorts,
+  ask: PlanRefreshAsk,
+  span: { readonly base: string; readonly main: string },
+): Op<PlanRefreshed, StateError> {
+  return op<{ errors: StateError }>('plan-refresh-held')(async (ctx) => {
+    const earlier = refreshRecordOf(await ctx.use(p.files.readText(fileOf(ask))));
+    if (earlier?.to === span.base) {
+      await ctx.use(noted(p, ask, earlier));
+      return { kind: 'kept', report: earlier.report ?? reportOf(earlier.line) };
+    }
+    const line = `the plan base ${short(span.base)} holds on main ${short(span.main)}`;
+    await ctx.use(noted(p, ask, { case: 'no drift', line }));
+    return { kind: 'kept', report: reportOf(line) };
+  });
+}
+
+function unchecked(
+  p: PlanRefreshPorts,
+  ask: PlanRefreshAsk,
+  why: string,
+): Op<PlanRefreshed, StateError> {
+  return op<{ errors: StateError }>('plan-refresh-unchecked')(async (ctx) => {
+    const line = 'the check gave no verdict, and the log of the runner has the reason';
+    await ctx.use(noted(p, ask, { case: 'not checked', line }, why));
+    return { kind: 'kept', report: reportOf(line) };
   });
 }
 
@@ -207,18 +271,12 @@ export function planRefreshOf(p: PlanRefreshPorts): RefreshPlan {
   return (ask) =>
     op<{ errors: StateError }>('plan-refresh')(async (ctx) => {
       const found = await ctx.use(compared(p, ask));
-      if (p.aborted()) return { kind: 'kept' };
+      if (p.aborted()) return { kind: 'kept', report: reportOf('the runner stops') };
       switch (found.case) {
-        case 'none': {
-          const line = `the plan base ${short(found.base)} holds on main ${short(found.main)}`;
-          await ctx.use(noted(p, ask, { case: 'no drift', line }));
-          return { kind: 'kept' };
-        }
-        case 'unread': {
-          const line = 'the check gave no verdict, and the log of the runner has the reason';
-          await ctx.use(noted(p, ask, { case: 'not checked', line }, found.why));
-          return { kind: 'kept' };
-        }
+        case 'none':
+          return ctx.use(held(p, ask, found));
+        case 'unread':
+          return ctx.use(unchecked(p, ask, found.why));
         case 'mechanical':
           return ctx.use(moved(p, ask, found));
         case 'real':

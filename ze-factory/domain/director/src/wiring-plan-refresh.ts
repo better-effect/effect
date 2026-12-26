@@ -42,6 +42,7 @@ export function withPlanRefresh(
       git: context.git,
       tracker: context.tracker,
       log: c.deps.log,
+      baseReturns: config.planReview.baseReturns,
       aborted: () => context.signal.aborted,
       check: (file, more) => {
         const [command = 'node', ...args] = sourceBaseCheckWords({

@@ -31,6 +31,7 @@ export interface ChangesAsk {
   readonly text: string;
   readonly base: string;
   readonly changed: readonly string[];
+  readonly numbered?: readonly string[];
 }
 
 export interface Changes {
@@ -40,9 +41,11 @@ export interface Changes {
   readonly notes: readonly string[];
 }
 
-export function changesOf({ cwd, text, base, changed }: ChangesAsk): Changes {
+export function changesOf({ cwd, text, base, changed, numbered = [] }: ChangesAsk): Changes {
   const tracked = trackedOnMain(cwd);
-  const { listed, cited } = listingOf(text, changed, new Set([...tracked, ...changed]));
+  const { listed, cited: spans } = listingOf(text, changed, new Set([...tracked, ...changed]));
+  const more = changed.filter((name) => numbered.includes(name) && !listed.includes(name));
+  const cited = [...new Set([...spans, ...more])].toSorted();
   const generated = generatedAmong(cwd, [...listed, ...cited]);
   const made = (path: string): Change => changeOf(cwd, text, base, tracked.has(path), path);
   const hand = (path: string): boolean => !generated.has(path);
