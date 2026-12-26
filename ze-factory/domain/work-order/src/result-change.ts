@@ -1,4 +1,10 @@
+import { createHash } from 'node:crypto';
 import type { EffectKind, ResultFile, WorkState } from '@better-effect/zf-model';
+
+export interface SettledChange {
+  readonly settledBase?: string | undefined;
+  readonly settledDigest?: string | undefined;
+}
 
 interface ChangeProblem {
   readonly path: string;
@@ -21,15 +27,28 @@ export function isChangeHandoff(result: ResultFile): boolean {
   return result.change !== undefined && result.outcome === 'handed-off';
 }
 
+export function changeDigest(change: NonNullable<ResultFile['change']>): string {
+  const { base, message, patch = null, remove = [] } = change;
+  return createHash('sha256')
+    .update(JSON.stringify([base, message, patch, remove]))
+    .digest('hex');
+}
+
+export function isSettledHandoff(result: ResultFile, settled: SettledChange): boolean {
+  const { change } = result;
+  if (change === undefined || !isChangeHandoff(result)) return false;
+  if (change.base !== settled.settledBase) return false;
+  return settled.settledDigest === undefined || changeDigest(change) === settled.settledDigest;
+}
+
 export function changeScopeProblems(
   result: ResultFile,
-  ctx: {
+  ctx: SettledChange & {
     readonly done: readonly unknown[];
     readonly state: WorkState;
-    readonly settledBase?: string | undefined;
   },
 ): readonly ChangeProblem[] {
-  const settled = isChangeHandoff(result) && result.change?.base === ctx.settledBase;
+  const settled = isSettledHandoff(result, ctx);
   const late = ctx.done.length > 0 && !settled;
   return result.change && (late || !['green', 'red'].includes(ctx.state))
     ? [
