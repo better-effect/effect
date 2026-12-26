@@ -14,11 +14,11 @@ const ROOT_CONFIGS = ['.oxlintrc.json', 'eslint.config.ts'];
 const ALPHA = 'packages/alpha/src/state.ts';
 const BETA = 'packages/beta/src/tables.ts';
 const LITERAL_MESSAGE =
-  'Any caller can change this module-level object or array. Fix: wrap it in `Object.freeze`, and each nested literal too. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>';
+  'Any caller can change this module-level object or array. Fix: wrap it in `Object.freeze`, and each nested literal too. Write that edit by hand. A person can also run `pnpm nx run tools:module-state -- --fix <file>`';
 const REGEX_MESSAGE =
-  'Any caller can change this module-level regular expression. Fix: wrap it in `Object.freeze`. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>';
+  'Any caller can change this module-level regular expression. Fix: wrap it in `Object.freeze`. Write that edit by hand. A person can also run `pnpm nx run tools:module-state -- --fix <file>`';
 const ERROR_BASE_MESSAGE =
-  'A module-level error base class can change. Fix: wrap the call in `Object.freeze`, keep the `NamedErrorConstructor` type on the const, and extend the const. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>';
+  'A module-level error base class can change. Fix: wrap the call in `Object.freeze`, keep the `NamedErrorConstructor` type on the const, and extend the const. Write that edit by hand. A person can also run `pnpm nx run tools:module-state -- --fix <file>`';
 const LET_MESSAGE =
   'A module-level `let` or `var` holds state that every caller of this module shares. Fix: use `const` with an immutable value, or move the state into a function, an op or a scope';
 const HAND_REPAIR =
