@@ -120,9 +120,15 @@ function modelClassAt(member: NodeRecord): ModelClass | undefined {
   return isNamed ? { name, declaration, fields } : undefined;
 }
 
+function isTypeUse(parent: NodeRecord | undefined): boolean {
+  if (TYPE_USE_PARENTS.has(parent?.['type'])) return true;
+  if (parent?.['type'] !== 'ExportSpecifier') return false;
+  return parent['exportKind'] === 'type' || parentOf(parent)?.['exportKind'] === 'type';
+}
+
 function isKeptUse(identifier: unknown, bindings: Bindings): boolean {
   const parent = isRecord(identifier) ? parentOf(identifier) : undefined;
-  if (TYPE_USE_PARENTS.has(parent?.['type'])) return true;
+  if (isTypeUse(parent)) return true;
   return (
     parent?.['type'] === 'CallExpression' &&
     parent['callee'] !== identifier &&
