@@ -155,6 +155,11 @@ export function typeArgumentsOf(walk: Walk, type: ts.Type): readonly ts.Type[] {
   return isTypeReference(type) ? walk.checker.getTypeArguments(type) : [];
 }
 
+export function boundArgumentsOf(walk: Walk, type: ts.Type): readonly ts.Type[] {
+  const own = isTypeReference(type) ? walk.checker.getTypeArguments(type) : [];
+  return [...typeArgumentsOf(walk, type), ...own];
+}
+
 export function passedWithin(walk: Walk, whole: ts.Type): ReadonlySet<ts.Type> {
   const parts = new Set(typeArgumentsOf(walk, whole));
   for (const part of parts) {
@@ -180,7 +185,7 @@ function isNewGrowth(
 }
 
 function referencedBy(walk: Walk, whole: ts.Type): readonly ts.Type[] {
-  const roots = [...typeArgumentsOf(walk, whole), ...aliasedElementsOf(walk, whole)];
+  const roots = boundArgumentsOf(walk, whole);
   const found = new Map<ts.Type, Lineage['firsts']>(roots.map((root) => [root, new Map()]));
   let grown = 0;
   for (const [part, firsts] of found) {

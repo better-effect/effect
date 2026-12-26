@@ -5,6 +5,7 @@ import {
   MAX_RECURSIVE_TYPES,
   addSite,
   addStop,
+  boundArgumentsOf,
   compareText,
   isOurs,
   isSignal,
@@ -14,7 +15,6 @@ import {
   shapeOf,
   startsOpen,
   thenBy,
-  typeArgumentsOf,
   withoutImplementations,
 } from './lint-api-signals-sites.ts';
 import type {
@@ -78,7 +78,7 @@ function addDeclaredCalls(walk: Walk, place: Place, type: ts.TypeNode): readonly
 type Inner = readonly [name: string, type: ts.Type];
 
 function bindsNothing(walk: Walk, type: ts.Type): boolean {
-  const passed = typeArgumentsOf(walk, type);
+  const passed = boundArgumentsOf(walk, type);
   return (
     passed.length > 0 &&
     passed.every(
