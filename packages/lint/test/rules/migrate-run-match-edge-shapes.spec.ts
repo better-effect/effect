@@ -203,6 +203,32 @@ const invalid: InvalidCase[] = [
     '[MED-15][regression] a return after another statement on one line stays',
     handle(`  log(id); return ${RUN};`),
   ),
+  stays(
+    '[MED-17] a return of a data-last match run stays',
+    handle(`  return Effect.runPromise(load(id).pipe(Effect.match(${REFS})));`),
+  ),
+  stays(
+    '[MED-18] an awaited data-last match run with run options stays',
+    handle(
+      `  return await Effect.runPromise(load(id).pipe(Effect.match(${REFS})), { signal });`,
+      'id: string, signal: AbortSignal',
+    ),
+  ),
+  stays(
+    '[MED-19] a pipe with more steps that ends in a match stays',
+    handle(`  return Effect.runPromise(load(id).pipe(annotate, Effect.match(${REFS})));`),
+  ),
+  stays(
+    '[MED-20][regression] a pipe with a step that another rule rewrites stays',
+    handle(
+      `  return Effect.runPromise(load(id).pipe(Effect.map(toLabel), Effect.match(${REFS})));`,
+    ),
+  ),
+  fixed(
+    '[MED-21][regression] a pipe without a match is fixed',
+    handle('  return Effect.runPromise(load(id).pipe(annotate));'),
+    handle('  return run(load(id).pipe(annotate), {}).then(unwrap);'),
+  ),
 ];
 
 runRuleCases(
