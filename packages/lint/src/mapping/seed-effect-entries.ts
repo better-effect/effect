@@ -200,7 +200,7 @@ function effectEntries(): readonly MappingEntry[] {
     }),
     ...many(E, ['catchTag', 'catchTags'], {
       replacement:
-        "orElse(sub, (e) => e.name === 'Tag' ? handler(e) : op()(async ({ fail }) => fail(e))); recover(sub, { Tag: () => value }) for Effect.succeed(value)",
+        "orElse(sub, (e) => e.name === 'Tag' ? handler(e) : op<{ errors: E }>()(async ({ fail }) => fail(e))); recover(sub, { Tag: () => value }) for Effect.succeed(value)",
       introduces: ['orElse', 'op', 'recover'],
       fix: 'auto',
       rule: 'migrate-error-handling',

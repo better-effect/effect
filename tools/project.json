@@ -17,7 +17,10 @@
       { "env": "FORCE_COLOR" },
       { "env": "NO_COLOR" }
     ],
-    "toolsShared": ["{projectRoot}/scripts/airlocks/**/*"],
+    "toolsShared": [
+      "{projectRoot}/scripts/airlocks/**/*",
+      "{projectRoot}/scripts/changed-lint-public.ts"
+    ],
     "toolsRepoConfig": [
       "{workspaceRoot}/docs/**/*",
       "{workspaceRoot}/AGENTS.md",
@@ -82,7 +85,9 @@
         "{projectRoot}/scripts/test/runtime-entries*",
         "{projectRoot}/scripts/test/export-paths*",
         "{projectRoot}/scripts/test/support/export-drift-environment.ts",
-        "{projectRoot}/scripts/test/support/lint-api*.ts"
+        "{projectRoot}/scripts/test/support/lint-api*.ts",
+        "{projectRoot}/scripts/lint-api*.ts",
+        "{projectRoot}/scripts/lint-api/**/*.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
@@ -119,7 +124,6 @@
         "{projectRoot}/scripts/changed-lint*",
         "{projectRoot}/scripts/doc-pages-model.ts",
         "{projectRoot}/scripts/doc-pages-render.ts",
-        "{projectRoot}/scripts/pr-size*.ts",
         "{projectRoot}/scripts/sweep-error.ts",
         "{projectRoot}/scripts/test/changed-lint*",
         "{projectRoot}/scripts/test/not-implemented-placeholder*",
@@ -144,13 +148,10 @@
         "{projectRoot}/scripts/check-*.ts",
         "{projectRoot}/scripts/frozen-*.ts",
         "{projectRoot}/scripts/generated-paths*.ts",
-        "{projectRoot}/scripts/pr-size-claims.ts",
         "{projectRoot}/scripts/red-scope-history.ts",
         "{projectRoot}/scripts/red-scope-stubs.ts",
-        "{projectRoot}/scripts/rename-text.ts",
         "{projectRoot}/scripts/test-id-*.ts",
         "{projectRoot}/scripts/test/check-red-scope*",
-        "{projectRoot}/scripts/test/frozen-*",
         "{projectRoot}/scripts/test/check-no-stubs*",
         "{projectRoot}/scripts/test/generated-paths*",
         "{projectRoot}/scripts/test/check-test-ids*",
@@ -162,7 +163,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/check-red-scope scripts/test/frozen- scripts/test/check-no-stubs scripts/test/generated-paths scripts/test/check-test-ids scripts/test/test-id-map scripts/test/red-scope-plan",
+        "command": "rstest run scripts/test/check-red-scope scripts/test/check-no-stubs scripts/test/generated-paths scripts/test/check-test-ids scripts/test/test-id-map scripts/test/red-scope-plan",
         "cwd": "tools"
       }
     },
@@ -172,9 +173,8 @@
         "toolsBase",
         "toolsShared",
         "toolsRepoConfig",
-        "{projectRoot}/scripts/pr-size*.ts",
+        "{workspaceRoot}/packages/tools/pr-size/src/**/*",
         "{projectRoot}/scripts/vocabulary.json",
-        "{projectRoot}/scripts/test/pr-size*",
         "{projectRoot}/scripts/test/push-checks-red*",
         "{workspaceRoot}/packages/tools/hooks/src/**/*",
         "{projectRoot}/scripts/test/dependencies-migration*",
@@ -185,11 +185,14 @@
         "{workspaceRoot}/ze-factory/support/*/project.json",
         "{workspaceRoot}/packages/tools/changed-files/src/**/*",
         "{workspaceRoot}/packages/tools/test-support/src/**/*",
-        "{projectRoot}/scripts/test/support/pr-size.ts"
+        "{workspaceRoot}/packages/tools/dependencies-migration/src/**/*",
+        "{workspaceRoot}/packages/tools/plan-base-check/src/**/*",
+        "{workspaceRoot}/packages/tools/repo-checks/src/**/*",
+        "{workspaceRoot}/ze-factory/support/pick/src/**/*"
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/pr-size scripts/test/push-checks-red scripts/test/dependencies-migration scripts/test/plan-base-check",
+        "command": "rstest run scripts/test/push-checks-red scripts/test/dependencies-migration scripts/test/plan-base-check",
         "cwd": "tools"
       }
     },
@@ -228,7 +231,8 @@
         "{projectRoot}/scripts/test/behaviour-*",
         "{projectRoot}/scripts/test/entry-*",
         "{projectRoot}/scripts/test/support/banned-words-workspace.ts",
-        "{projectRoot}/scripts/test/support/run-tool-child.ts"
+        "{projectRoot}/scripts/test/support/run-tool-child.ts",
+        "{projectRoot}/scripts/behaviour-owners.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
@@ -263,7 +267,8 @@
         "{projectRoot}/scripts/test/typescript-pins*",
         "{projectRoot}/scripts/test/support/package-check-*.ts",
         "{projectRoot}/scripts/test/support/release-versions-tree.ts",
-        "{projectRoot}/scripts/test/support/runtime-smoke-fixtures.ts"
+        "{projectRoot}/scripts/test/support/runtime-smoke-fixtures.ts",
+        "{projectRoot}/scripts/test/support/banned-words-workspace.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
@@ -302,7 +307,8 @@
         "{projectRoot}/scripts/test/render-rules-page*",
         "{projectRoot}/scripts/test/support/deviations.ts",
         "{projectRoot}/scripts/test/support/module-state-lint.ts",
-        "{projectRoot}/config/lint/**/*"
+        "{projectRoot}/config/lint/**/*",
+        "{projectRoot}/scripts/test/support/local-rule-lint.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
@@ -553,10 +559,11 @@
       }
     },
     "pr-size": {
+      "dependsOn": [{ "projects": ["core"], "target": "build" }],
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node --conditions=@better-effect/source tools/scripts/pr-size.ts"
+        "command": "node packages/tools/pr-size/src/main.ts --guide ai-sdlc/responsibilities/plan/split-a-large-issue.md"
       }
     },
     "generated-paths": {
