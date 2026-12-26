@@ -1086,7 +1086,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         unnamedOp: [
           'An op is defined without a name, so its span, its stack frame and `liveOps` cannot say which op it is',
-          "name it where it is defined, `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`; use `traced('name', x)` only for an extra span",
+          "name it where it is defined, `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`; use `withSpan('name', x)` only for an extra span",
         ],
         nameFromBinding: [
           'The constant that holds the op already has a good name',
@@ -1661,7 +1661,8 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
-      id: 'no-traced-single-op',
+      id: 'no-redundant-span',
+      renamedFrom: 'no-traced-single-op',
       goal: 'A named op is traced once, by its own span (DL-68, DL-232)',
       severity: 'warn',
       needs: 'syntax',
@@ -1669,7 +1670,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       letter: 'R',
       docRow: 'lint-and-tooling-plan §3.2d #61',
       messages: {
-        tracedSingleOp: [
+        redundantSpan: [
           '`withSpan` wraps one named op, which already makes its own span, so the trace shows the same work twice',
           'remove `withSpan`; the op name already gives you a span',
         ],
