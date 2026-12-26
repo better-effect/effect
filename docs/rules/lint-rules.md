@@ -212,7 +212,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - A callback that returns an effect becomes an op body
   - Fix: Write `op<Spec>('loadUser')(async ({ use, fail }) => { ... })` with `await use(...)`; see `#combinators`
 - A standalone value, failure or defect is an op
-  - Fix: Write `op('rejectOrder')(async ({ fail }) => fail(e))` for a failure and `op('stopOnBadConfig')(async () => { throw e; })` for a defect; see `#combinators`
+  - Fix: Write `op<{ errors: E }>('rejectOrder')(async ({ fail }) => fail(e))` for a failure and `op('stopOnBadConfig')(async () => { throw e; })` for a defect; see `#combinators`
 - `flip` has no core counterpart
   - Fix: Import the generated `flip` helper; see `#flip`
 - `Effect.uninterruptible` becomes core `shield`, which lets the region finish when the caller aborts

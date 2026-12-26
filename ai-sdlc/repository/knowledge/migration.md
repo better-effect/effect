@@ -10,7 +10,7 @@ This is the one place for these rules. The planning, plan-review, RED, RED-revie
 
 ## Convert on touch
 
-A PR that edits a file not yet converted converts the whole file in the same PR, so the file passes every rule (the full rule set on changed files). The changed-files full lint is the gate. The conversion counts toward the PR size (its added lines). If it would take the PR over the size limit, the file's dogfood child issue (epic), or else a new conversion issue, is pulled forward and merged first, and the feature issue names it on its `Depends on` line. An open PR that touches an unconverted file its plan does not list converts it too. The planner adds the file without a new plan round ("report a lint plan gap", "add files for a plan gap", ). New files pass every rule from the start and never join `pending`. A spec change is still a RED commit.
+A PR that edits a file not yet converted converts the whole file in the same PR, so the file passes every rule (the full rule set on changed files). The changed-files full lint is the gate. The conversion counts toward the PR size (its added lines). If it would take the PR over the size limit, the file's dogfood child issue (epic), or else a new conversion issue, is pulled forward and merged first, and the feature issue names it on its `Depends on` line. An open PR that touches an unconverted file its plan does not list converts it too. The planner adds the file without a new plan round ("report a lint plan gap", "add files for a plan gap"). New files pass every rule from the start and never join `pending`. A spec change is still a RED commit.
 
 To measure the conversion of a file, read `inputs/changed-lint.txt`. It holds the run of <action>build:changed-lint</action> with one empty line added to each existing file of the plan, or it says that the check did not run. When it did not run, ask for it with a `run-target` request: `ai-sdlc/repository/knowledge/checks.md`. The check reads the uncommitted tree and lists the findings of each changed file. Compare the file count that it prints with your list: "0 files" reads like a pass.
 
@@ -41,7 +41,9 @@ Every new lint rule or feature lands with a sweep issue under its epic. The swee
 - Plan conversions of `tools/scripts` last, in the order of the dogfood epic.
 - Plan a gate script as its own conversion, one at a time.
 - Where a test runner forces raw code, ask a question.
-- A change there that changes no behaviour is a cleanup repair.
+- A default follows JavaScript and the platform. Where Effect differs, the migration writes an option that keeps the behaviour of Effect. Use an existing option when one can say it. Add a new option only when none can, on the function that the migrated call uses. Each such piece is one row of `packages/lint/src/compat/table.ts`: the row gives the marker, the report entry and the warning of the migrate preset. This is settled, so ask no question about it.
+- A recipe uses the JavaScript or platform standard and does not rebuild it. Its page names the limits of the platform function.
+- A change in a frozen path that changes no behaviour is a cleanup repair.
 
 <setup>
 

@@ -1,6 +1,10 @@
-import { rmSync } from 'node:fs';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { tempDirs, commit, makeRepo, expectEnding } from './support/pr-frozen.ts';
+import {
+  commit,
+  makeRepo,
+  expectEnding,
+  removeTempDirs,
+} from '@better-effect/tools-test-support/pr-frozen';
 import {
   ALLOW_FILE,
   headOf,
@@ -28,11 +32,7 @@ function listText(entries: readonly string[]): string {
   return `{\n  "include": [\n${lines.join('\n')}\n  ]\n}\n`;
 }
 
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
+afterEach(removeTempDirs);
 
 describe('check-red-scope on one-line additions (DL-288)', () => {
   it('[RL-01] a one-line addition to an existing JSON list is not listed (valid)', () => {

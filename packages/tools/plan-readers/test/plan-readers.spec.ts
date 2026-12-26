@@ -528,6 +528,7 @@ describe('plan-readers', () => {
       configs: [],
       generated: [],
       entries: new Map(),
+      mentions: new Map(),
     };
     const specs = findReaders(['src/a.ts'], index).filter((reader) =>
       reader.path.endsWith('.spec.ts'),
@@ -603,5 +604,56 @@ describe('plan-readers', () => {
       expect(await outcomeOf(['--plan', planFile(heading)], root)).toEqual(plain);
       expect(await outcomeOf(['--plan', planFile(fileLine)], root)).toEqual(plain);
     }
+  });
+
+  it('[PLR-22] a deeper or numbered heading, and a longer Readers title, are read, and words with a slash are no file', () => {
+    const text = [
+      '## How',
+      '#### 1. `packages/a/src/changed.ts` (edit, GREEN)',
+      '##### packages/a/src/other.ts (new)',
+      '#### Before/after',
+      '### Readers that stay green',
+      '- `packages/a/test/direct.spec.ts` reads one export.',
+    ].join('\n');
+    expect(parsePlan(text, new Set())).toStrictEqual({
+      listed: [CHANGED, 'packages/a/src/other.ts'],
+      staysGreen: [DIRECT_SPEC],
+      unparsed: [],
+    });
+  });
+
+  it('[PLR-23] a file of another package that re-exports the entry is a reader of a file behind that entry', async () => {
+    const root = repository({
+      ...baseFiles(),
+      'packages/a/src/index.ts': "export { provide } from './changed.ts';\n",
+      'packages/a/package.json':
+        '{"name":"@x/a","exports":{".":{"@better-effect/source":"./src/index.ts"}}}',
+      'packages/kit/src/a.ts': "export { provide } from '@x/a';\n",
+    });
+    const index = valueOf(await runOp(readRepository(root, diskSources(''))));
+    expect(findReaders([CHANGED], index)).toContainEqual({
+      path: 'packages/kit/src/a.ts',
+      reason: 're-exports packages/a/src/index.ts: a new export needs its line',
+    });
+  });
+
+  it('[PLR-24] a spec, a script or a tool config that holds the path or its nearest folder as text is a reader, and a source file is not', async () => {
+    const root = repository({
+      ...baseFiles(),
+      'docs/page.md': 'text\n',
+      'tools/scripts/render.ts': "export const page = 'docs/page.md';\n",
+      'packages/a/test/scan.spec.ts': "const folder = '../src/';\nread(folder);\n",
+      'packages/a/src/names.ts': "export const own = 'docs/page.md';\n",
+      'tools/config/pages/pages.json': '{"pages":["docs/page.md","not a/path here"]}\n',
+    });
+    const index = valueOf(await runOp(readRepository(root, diskSources(''))));
+    expect(findReaders(['docs/page.md'], index)).toEqual([
+      { path: 'tools/config/pages/pages.json', reason: 'holds this path as text' },
+      { path: 'tools/scripts/render.ts', reason: 'holds this path as text' },
+    ]);
+    expect(findReaders([CHANGED], index)).toContainEqual({
+      path: 'packages/a/test/scan.spec.ts',
+      reason: 'holds the folder packages/a/src as text',
+    });
   });
 });
