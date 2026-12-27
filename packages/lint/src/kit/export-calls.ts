@@ -80,11 +80,17 @@ function isLookedThrough(file: FileReading, type: string): boolean {
   return type === 'TSInstantiationExpression' || ERASED_WRAPPERS.has(type);
 }
 
+function runtimeOperand(expression: NodeRecord, type: string): unknown {
+  if (type === 'SequenceExpression') return listOf(expression['expressions']).at(-1);
+  if (type === 'AwaitExpression') return expression['argument'];
+  if (type === 'AssignmentExpression' && expression['operator'] === '=') return expression['right'];
+  return undefined;
+}
+
 function innerExpression(file: FileReading, expression: NodeRecord): unknown {
   const type = String(expression['type']);
-  if (type === 'SequenceExpression' && file.followsRuntimeValue) {
-    return listOf(expression['expressions']).at(-1);
-  }
+  const operand = file.followsRuntimeValue ? runtimeOperand(expression, type) : undefined;
+  if (operand !== undefined) return operand;
   return isLookedThrough(file, type) ? expression['expression'] : undefined;
 }
 

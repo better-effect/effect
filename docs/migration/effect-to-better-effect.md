@@ -1705,6 +1705,10 @@ Every failure tag has a mapping entry (G1). Severity: error. Fix: remove the `as
 
 An op declares only the deps its body reads (G2). Severity: warn. Fix: remove the dep from the `deps` of the spec.
 
+### rule-no-unwrap-alias
+
+`unwrap` keeps its name, so `unwrap-at-edges` sees every call of it (#2699, #4408). Severity: error. Fix: delete the export `{{name}}` and call `unwrap` from `@better-effect/core` in a border file.
+
 ### rule-no-use-in-stream-callback
 
 Stream callbacks return ops (G3). Severity: warn. Fix: return the op instead of calling `use`.
