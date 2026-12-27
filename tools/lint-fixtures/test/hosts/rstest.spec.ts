@@ -368,6 +368,65 @@ const bracketFile = (body: string): readonly string[] => [
   '});',
 ];
 
+const LATE_TITLES: readonly string[] = [
+  'it(assertsLater, assertsNothing);',
+  'it.skipIf(false)(assertsLater, assertsNothing);',
+  'ranIt(assertsLater, assertsNothing);',
+  'it[`runIf`](true)(assertsLater, assertsNothing);',
+  'it.skipIf(false).each([1])(assertsLater, assertsNothing);',
+  'it.skipIf(false)(assertsLater, { timeout: 1 }, assertsNothing);',
+  'it.runIf(true)(assertsLater);',
+];
+
+const LATE_TITLE_FILE: readonly string[] = [
+  "import { expect, it } from '@rstest/core';",
+  '',
+  'const ranIt = it.runIf(true);',
+  '',
+  'function assertsNothing(): void {',
+  '  String(1);',
+  '}',
+  '',
+  ...LATE_TITLES,
+  "it.skipIf(false)('shares the title function as its body', assertsLater);",
+  'it.runIf(true)(assertsLater, assertsLater);',
+  '',
+  'function assertsLater(): void {',
+  ...LATE_TITLES.map(() => '  expect(1).toBe(1);'),
+  '}',
+];
+
+const LATE_PARAMETERS: readonly string[] = [
+  '  it.skipIf(false)(title, assertsNothing);',
+  "  it.runIf(true)('takes its options as a parameter', options, assertsNothing);",
+  "  it.skipIf(false)('takes its timeout as a parameter', assertsNothing, limit);",
+  "  it.runIf(true)('has an inline body', options, () => {});",
+];
+
+const LATE_PARAMETER_FILE: readonly string[] = [
+  "import { expect, it } from '@rstest/core';",
+  '',
+  'function assertsNothing(): void {',
+  '  String(1);',
+  '}',
+  '',
+  'export function register(title: string, options: object, limit: number): void {',
+  ...LATE_PARAMETERS,
+  ...LATE_PARAMETERS.map(() => '  expect(1).toBe(1);'),
+  '}',
+];
+
+const BODY_PARAMETER_FILE: readonly string[] = [
+  "import { expect, it } from '@rstest/core';",
+  '',
+  'export function register(options: object, body: () => void): void {',
+  "  it.skipIf(false)('takes its body as a parameter', body);",
+  "  it.runIf(true)('takes its options and its body as parameters', options, body);",
+  '  expect(1).toBe(1);',
+  '  expect(2).toBe(2);',
+  '}',
+];
+
 const CONDITIONAL_CALLS: readonly string[] = [
   'it.skipIf(false)',
   'it.runIf(true)',
@@ -605,6 +664,34 @@ describe('lint hosts', () => {
       expect(await linesWith(NEAR_MISSES, 'jest/expect-expect')).toEqual(
         NEAR_MISSES.flatMap((line, at) => (line.trimStart().startsWith('it.') ? [at + 1] : [])),
       );
+    },
+    LINT_TIMEOUT_MS,
+  );
+
+  it(
+    '[LH-4256-6] a case with no assertion is reported once when its title asserts further down (invalid)',
+    async () => {
+      expect(await linesWith(LATE_TITLE_FILE, 'jest/expect-expect')).toEqual(
+        LATE_TITLES.map((line) => LATE_TITLE_FILE.indexOf(line) + 1),
+      );
+    },
+    LINT_TIMEOUT_MS,
+  );
+
+  it(
+    '[LH-4256-7] a case with no assertion is reported once when it takes a parameter that is no body (invalid)',
+    async () => {
+      expect(await linesWith(LATE_PARAMETER_FILE, 'jest/expect-expect')).toEqual(
+        LATE_PARAMETERS.map((line) => LATE_PARAMETER_FILE.indexOf(line) + 1),
+      );
+    },
+    LINT_TIMEOUT_MS,
+  );
+
+  it(
+    '[LH-4256-8] [regression] a body parameter of a function that asserts after the case has no finding (valid)',
+    async () => {
+      expect(await linesWith(BODY_PARAMETER_FILE, 'jest/expect-expect')).toEqual([]);
     },
     LINT_TIMEOUT_MS,
   );
