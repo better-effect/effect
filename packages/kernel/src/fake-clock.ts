@@ -100,12 +100,9 @@ async function abortableWait(
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/promise-function-async -- forward the wait promise without another microtask
-function zeroSleep(signal: AbortSignal | null | undefined): Promise<void> {
-  return abortableWait(signal, (wake) => {
-    onNextSettle(wake);
-    return () => undefined;
-  });
+function armSettleTurn(wake: () => void): () => void {
+  onNextSettle(wake);
+  return () => undefined;
 }
 
 /**
@@ -119,26 +116,25 @@ export function fakeClock(options: FakeClockOptions = {}): FakeClock {
   const realStart = performance.now();
   let timers: Timer[] = [];
 
-  // eslint-disable-next-line @typescript-eslint/promise-function-async -- forward the wait promise without another microtask
-  function virtualSleep(ms: number, signal: AbortSignal | null | undefined): Promise<void> {
-    return abortableWait(signal, (wake) => {
+  function armTimer(ms: number): (wake: () => void) => () => void {
+    return (wake) => {
       const timer: Timer = { at: time + ms, wake };
       timers = insertTimer(timers, timer);
       return () => {
         timers = timers.filter((other) => other !== timer);
       };
-    });
+    };
   }
 
   // eslint-disable-next-line @typescript-eslint/promise-function-async -- forward the clock promise without another microtask
   function sleep(ms: number, sleepOptions?: SleepOptions): Promise<void> {
     if (!real && ms === 0) {
-      return zeroSleep(sleepOptions?.signal);
+      return abortableWait(sleepOptions?.signal, armSettleTurn);
     }
     if (real || !(ms > 0)) {
       return DEFAULT_CLOCK.sleep(ms > 0 ? ms : 0, sleepOptions);
     }
-    return virtualSleep(ms, sleepOptions?.signal);
+    return abortableWait(sleepOptions?.signal, armTimer(ms));
   }
 
   async function moveTo(target: number): Promise<void> {
