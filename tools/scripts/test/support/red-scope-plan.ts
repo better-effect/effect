@@ -114,6 +114,11 @@ export function planReadyComment(
   };
 }
 
+export function planTextComment(text: string, options: CommentOptions = {}): FakeComment {
+  const comment = planReadyComment(undefined, options);
+  return { ...comment, body: `${comment.body}\n\n${text}` };
+}
+
 export function chatterComment(id: number): FakeComment {
   return {
     id,
