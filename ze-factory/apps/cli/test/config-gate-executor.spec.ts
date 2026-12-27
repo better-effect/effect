@@ -16,7 +16,7 @@ function messageOf(section: unknown): string | undefined {
   return found.kind === 'failure' ? found.error.message : undefined;
 }
 
-describe('config key gateExecutor: unit tests generated from this BDD description: Given the text of a config file with or without the key gateExecutor, When the start decodes the config, Then a missing key leaves the field out and an empty section keeps the gates on this machine (CGEX-01), the written values are kept (CGEX-02), a bad value is refused with its name (CGEX-03), and a workflow outside the workflow folder or a gate that CI cannot judge is refused (CGEX-04); and the file of the repository runs each gate on this machine first and sends five of them to CI when the wait is over 300 seconds and the clean room always, with shared reads that do not stop at a slow budget (CGEX-05); and the bound and the list of the kind overflow are kept or refused by name (CGEX-06)', () => {
+describe('config key gateExecutor: unit tests generated from this BDD description: Given the text of a config file with or without the key gateExecutor, When the start decodes the config, Then a missing key leaves the field out and an empty section keeps the gates on this machine (CGEX-01), the written values are kept (CGEX-02), a bad value is refused with its name (CGEX-03), and a workflow outside the workflow folder or a gate that CI cannot judge is refused (CGEX-04); and the file of the repository keeps each gate on this machine with the kind local, and keeps the bound, the lists and the shared reads for a switch back to CI (CGEX-05); and the bound and the list of the kind overflow are kept or refused by name (CGEX-06)', () => {
   it('[CGEX-01] a missing key has no field, and an empty section is the default with the kind local (valid)', () => {
     expect(executorOf({})).toBeUndefined();
     expect(executorOf({ gateExecutor: {} })).toStrictEqual(DEFAULT_GATE_EXECUTOR);
@@ -93,11 +93,11 @@ describe('config key gateExecutor: unit tests generated from this BDD descriptio
     }
   });
 
-  it('[CGEX-05] the repository config sends the five gates to CI only over the bound and the clean room always, shares their reads and reads them as must (valid)', () => {
+  it('[CGEX-05] the repository config keeps each gate on this machine, and keeps the bound, the lists and the shared reads for a switch back to CI (valid)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind === 'ok' ? found.value.gateExecutor : undefined).toMatchObject({
-      kind: 'overflow',
+      kind: 'local',
       maxLocalWaitSeconds: 300,
       ciGates: [...CI_EXECUTOR_GATES, 'clean-room'],
       alwaysCi: ['clean-room'],
