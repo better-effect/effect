@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-5@20261227T053259Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested on #5096 at 7510d9849a. Four critical findings cover shadowed results, type-only helper imports, narrowing lost during replacement and excluded nested branches. The approved argument rule requires an unsafe edit, so return #2697 to plan.",
+  "verification": "Reviewed inputs/diff.patch, all 21 planned paths, body history, PR records and frozen-diff.md at 7510d9849a64eb237eaa2026fb2a667be7467fa7. No post-freeze edits. inputs/test-report-r1.md and inputs/test-runs/r1-1-no-unreachable-rethrow.spec.ts.log show 30 original cases and 23 controls passing, 18 scratch failures. AC1 typed rethrows should name the result and kinds. NUR-01–08,22,30 pass but F11–15 expose narrowing confined to the argument. AC2 editor users expect one compiling cause-preserving suggestion, imports once and no autofix. NUR-09–11 pass. F01–06 capture another binding, F07–10 duplicate type imports, F11–15 drop narrowing. AC3 exhaustive code stays silent in NUR-12,13,20. AC4 untyped lint returns nothing without throwing in NUR-18. AC5 excluded guards and unproven types should be silent. NUR-14–17,19,21,23–29 pass but F16–18 report. AC6 maintainers expect a typed ESLint row, root warning and changed error. Catalogue, registration, RuleName, rule-settings.ts:71 and gate-1-lint-types.log at results.ts:7 agree. AC7 upgrades should preserve presets and messages. The diff adds only the new pair. GREEN round 2 in issue-comments.json reports 28 preset and 14 membership passes plus settings, baseline and generated pages. AC8 maintainers expect all gates green. pr-checks.json shows successful static, unit, CLI, tools, Gates and smoke jobs. inputs/gate-logs/index.md lists clean-room (0 shared lines), lint/types, format and changed-lint (13 files, 0 findings), repository gates, vocabulary and unchanged API output. No single pnpm check run reported.",
+  "effects": [
+    {
+      "kind": "review",
+      "file": "bodies/review.json"
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "verdict-status",
+      "state": "failure",
+      "description": "CHANGES REQUESTED round 2 by gpt-6.3-astra"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-gap",
+      "bodyFile": "bodies/plan-gap.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "plan",
+      "row": "review-plan-gap"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/security.md",
+      "ai-sdlc/common-knowledge/review/performance.md",
+      "ai-sdlc/common-knowledge/review/bugs.md",
+      "ai-sdlc/responsibilities/any-stage/request-changes.md"
+    ],
+    "offPath": []
+  }
+}
