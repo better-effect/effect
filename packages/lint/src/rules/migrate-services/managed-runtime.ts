@@ -44,7 +44,7 @@ const UNMAPPED_APIS: ReadonlySet<string> = new Set([
   'ManagedRuntime.runCallback',
 ]);
 
-const RUN_METHODS: readonly string[] = ['runPromise', 'runPromiseExit'];
+const RUN_METHODS: readonly string[] = Object.freeze(['runPromise', 'runPromiseExit']);
 
 function managedLayerText(
   sourceCode: SourceCode,

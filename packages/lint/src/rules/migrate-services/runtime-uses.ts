@@ -118,7 +118,8 @@ function bareRunText(
   const { sourceCode, filename } = file;
   const { call, operand } = run;
   const site = siteNameOf(filename, sourceCode.getLocFromIndex(rangeOf(call)[0]).line);
-  const spec = cacheReadSpec(file, operand) || runWrapperErrors(sourceCode, operand, name);
+  const cacheSpec = cacheReadSpec(file, operand);
+  const spec = cacheSpec === '' ? runWrapperErrors(sourceCode, operand, name) : cacheSpec;
   const wrapper = withOpName(
     `${emittedName(sourceCode, 'op')}${spec}()(async ({ use }) => use(${emittedName(sourceCode, 'provide')}(${sourceCode.getText(asNode(operand))}, await use(${name}))))`,
     site,
