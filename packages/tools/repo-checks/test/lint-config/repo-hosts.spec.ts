@@ -38,6 +38,7 @@ const OXLINT_BORROWED = new Set([
   'local/no-reflect-get',
   'unicorn/no-abusive-eslint-disable',
   'local/no-guard-copy',
+  'local/no-literal-expect',
   'local/no-file-wide-disable',
   'local/exact-message-assertion',
   'local/no-constant-restatement',
