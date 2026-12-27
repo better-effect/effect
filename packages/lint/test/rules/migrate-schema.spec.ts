@@ -342,6 +342,6 @@ describe('migrate-schema with migrate-imports on a whole module (T-1505)', () =>
         '',
       ),
     );
-    expect(result.left).toEqual([]);
+    expect(result.left).toStrictEqual([]);
   });
 });
