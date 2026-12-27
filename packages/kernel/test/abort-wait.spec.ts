@@ -1,0 +1,90 @@
+import { describe, expect, it } from '@rstest/core';
+import { waitOrAbort } from '../src/internal/abort-wait.ts';
+import { abortController } from './support/abort-controller.ts';
+import { deferred } from './support/deferred.ts';
+import { abortListenerCount } from './support/listeners.ts';
+import { early, flushAll } from './support/ops.ts';
+
+describe('kernel/abort-wait', () => {
+  it('[KAW-01] the work answers with no signal and with a signal that stays quiet', async () => {
+    const { signal } = abortController();
+
+    expect(await waitOrAbort(Promise.resolve('done'), undefined)).toBe('done');
+    expect(await waitOrAbort(Promise.resolve('done'), signal)).toBe('done');
+    expect(abortListenerCount(signal)).toBe(0);
+  });
+
+  it('[KAW-02] an abort ends the wait on silent work with the same reason and leaves no listener', async () => {
+    const reason = { why: 'stop' };
+    const controller = abortController();
+    const waiting = early(waitOrAbort(deferred<string>().promise, controller.signal));
+
+    expect(abortListenerCount(controller.signal)).toBe(1);
+    controller.abort(reason);
+
+    await expect(waiting).rejects.toBe(reason);
+    expect(abortListenerCount(controller.signal)).toBe(0);
+  });
+
+  it('[KAW-03] a signal that is already aborted wins over work that is done and over work that has failed', async () => {
+    const reason = new Error('cancelled first');
+    const late = new Error('store failed later');
+    const controller = abortController();
+    controller.abort(reason);
+
+    await expect(waitOrAbort(Promise.resolve('done'), controller.signal)).rejects.toBe(reason);
+    await expect(waitOrAbort(Promise.reject(late), controller.signal)).rejects.toBe(reason);
+  });
+
+  it('[KAW-04] work that fails before an abort passes its own error and leaves no listener', async () => {
+    const error = new Error('store is down');
+    const { signal } = abortController();
+    const work = deferred<string>();
+    const waiting = early(waitOrAbort(work.promise, signal));
+    work.reject(error);
+
+    await expect(waiting).rejects.toBe(error);
+    expect(abortListenerCount(signal)).toBe(0);
+  });
+
+  it('[KAW-05] work that fails after the abort is no unhandled rejection', async () => {
+    const unhandled: unknown[] = [];
+    const note = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const controller = abortController();
+    const work = deferred<string>();
+    process.on('unhandledRejection', note);
+    const waiting = early(waitOrAbort(work.promise, controller.signal));
+    controller.abort('stop');
+    await expect(waiting).rejects.toBe('stop');
+
+    work.reject(new Error('too late'));
+    await flushAll();
+    process.off('unhandledRejection', note);
+
+    expect(unhandled).toEqual([]);
+  });
+
+  it('[KAW-06] an abort wins over work that fails right after it in the same turn', async () => {
+    const reason = new Error('cancelled first');
+    const controller = abortController();
+    const work = deferred<string>();
+    const waiting = early(waitOrAbort(work.promise, controller.signal));
+    controller.abort(reason);
+    work.reject(new Error('store failed later'));
+
+    await expect(waiting).rejects.toBe(reason);
+  });
+
+  it('[KAW-07] work that fails right before an abort in the same turn passes its own error', async () => {
+    const error = new Error('store failed first');
+    const controller = abortController();
+    const work = deferred<string>();
+    const waiting = early(waitOrAbort(work.promise, controller.signal));
+    work.reject(error);
+    controller.abort(new Error('cancelled later'));
+
+    await expect(waiting).rejects.toBe(error);
+  });
+});
