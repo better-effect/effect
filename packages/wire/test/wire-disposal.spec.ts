@@ -3,6 +3,7 @@ import { describe, expect, it } from '@rstest/core';
 import { panic, run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
+import { onAbort } from '../../kernel/test/support/ops.ts';
 import { early, flushAll, gate, untilAborted } from './support/async.ts';
 import { defectOf, valueOf } from './support/outcomes.ts';
 import { acquire, chainOf, failingRelease } from './support/resources.ts';
@@ -268,11 +269,13 @@ describe('wire/build', () => {
   it('[B-RcRef-coreconc03-04] disposing during the first build', async () => {
     const log: string[] = [];
     const buildGate = gate();
-    let factorySignal: AbortSignal | undefined;
+    let sawAbort = false;
     const app = wire({
       r: async (deps: unknown, { signal }: { readonly signal: AbortSignal }) => {
         ok(deps !== undefined);
-        factorySignal = signal;
+        onAbort(signal, () => {
+          sawAbort = true;
+        });
         await buildGate.promise;
         return acquire(log, 'late');
       },
@@ -282,7 +285,7 @@ describe('wire/build', () => {
     await flushAll();
     const disposing = early(Promise.resolve(app[Symbol.asyncDispose]()));
     await flushAll();
-    expect(factorySignal?.aborted).toBe(true);
+    expect(sawAbort).toBe(true);
     buildGate.resolve();
     await disposing;
     expect((await starting).kind).toBe('aborted');

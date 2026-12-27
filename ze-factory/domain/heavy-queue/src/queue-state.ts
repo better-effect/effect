@@ -14,6 +14,7 @@ export interface HeavyRequest {
   readonly follows?: boolean;
   readonly background?: boolean;
   readonly beside?: boolean;
+  readonly endsWithRunner?: boolean;
   readonly sequence?: object;
   readonly claimedAt?: number;
 }
