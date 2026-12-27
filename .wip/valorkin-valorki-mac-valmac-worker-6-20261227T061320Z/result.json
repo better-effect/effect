@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-6@20261227T061320Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Plan review round 3 requests changes on #2697. Three correctness findings cover narrowing through aliases, unused bindings after applying suggestions, and incompatible Result payloads. The director reproduced 16 failures in 21 additional cases.",
+  "verification": "Read the original request, amended issue, earlier verdicts and answers, PR #5096 diff including frozen specs, result-kinds.ts, guard.ts, rule, catalogue and settings, main's kernel Result and tsconfig.base.json, and the isolated NUR-45 proof (1 passed). inputs/plan-base-check.txt exited 0 and inputs/changed-lint.txt found 0 in 2 files. Reconstructed the issue trials on the merged branch at e9c455bfab. Director reports inputs/test-report-r1.md (19/29 failed before GREEN) and inputs/test-report-r1-2.md (29 new and 30 original passed on GREEN, 16/21 review cases failed). AC1 early return reports the expected kinds in NUR-37, but A7 lists an extra kind. AC2 applying edits should compile. U and S got five TS6133 and five TS2345 errors per r1-2-3 review log. AC3 exhaustive branches should be silent. NUR-20 passed, A4–5 failed. AC4 untyped host stays silent in NUR-18. AC5 discarded proofs and hidden names stay silent in NUR-31–36 and 42–47, but failure-only A1–3 reported. AC6 typed repo-only root warning and changed error match the PR, baseline 6/6. AC7 presets and earlier messages unchanged by diff, reader suites passed 6/6, 13/13, 6/6, 113/113 and 10/10. AC8 full pnpm check remains for GREEN. Four-file trials in inputs/target-runs/r1-3-lint-typecheck.log and r1-4-tools-changed-lint.log exited 0, 15 files with 0 findings.",
+  "effects": [
+    {"kind":"comment","on":"issue","marker":"verdict-changes-requested","bodyFile":"bodies/verdict.md"},
+    {"kind":"swap-state-label","from":"plan-review","to":"plan","row":"plan-changes"}
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
