@@ -169,6 +169,8 @@ const valid: readonly ValidCase[] = [
     'export default function () {}',
     'export default class run {}',
     'export default class {}',
+    'export default Math;',
+    'export default undefined;',
   ].map((code) => allowed('NC-23', lines(DOC, code), { options: publicNames('default') })),
 
   allowed('NC-14', lines(DOC, RUN), { filename: '/work/repo/packages/demo/src/sample.ts' }),

@@ -271,7 +271,94 @@ describe('[repo-public-exports] the public exports of the package entries', () =
     },
   );
 
-  it('[RPE-13] the keys are sorted when the entry names its files in reverse order (valid)', () => {
+  const INDEX = 'packages/a/src/index.ts';
+
+  it.each([
+    ['undefined in the entry', 'export default undefined;\n', '', { [INDEX]: ['default'] }],
+    ['a global object in the entry', 'export default Math;\n', '', { [INDEX]: ['default'] }],
+    [
+      'a global beside a named export',
+      'export const ok = 1;\nexport default JSON;\n',
+      '',
+      { [INDEX]: ['default', 'ok'] },
+    ],
+    ['a global behind a barrel', START, 'export default Math;\n', { [IMPL]: ['default'] }],
+    [
+      'a global behind a default import',
+      "import f from './impl.ts';\nexport { f as start };\n",
+      'export default Math;\n',
+      { [IMPL]: ['default'] },
+    ],
+  ] as const)(
+    '[RPE-26] a default export of %s is listed as default under its file (valid)',
+    (_what, entry, impl, listed) => {
+      expect(publicExportsOf(implRoot(entry, impl))).toStrictEqual(listed);
+    },
+  );
+
+  it.each([
+    ['a package import', "import Math from 'some-package';\n"],
+    ['a namespace import', "import * as Math from './impl.ts';\n"],
+    ['an import from a missing file', "import Math from './missing.ts';\n"],
+    ['an import of a name that the module lacks', "import { Math } from './impl.ts';\n"],
+    ['an import cycle', "import Math from './index.ts';\n"],
+  ] as const)(
+    '[RPE-27] [regression] a default export bound by %s adds no name (invalid input)',
+    (_what, line) => {
+      const entry = `${line}export const kept = 1;\nexport default Math;\n`;
+      expect(publicExportsOf(implRoot(entry, ''))).toStrictEqual(KEPT);
+    },
+  );
+
+  it('[RPE-28] [regression] a local declaration with the name of a global is listed by that name (valid)', () => {
+    const entry = 'const Math = 1;\nexport default Math;\n';
+    expect(publicExportsOf(implRoot(entry, ''))).toStrictEqual({ [INDEX]: ['Math'] });
+  });
+
+  const COMMAND = 'packages/command/src/main.ts';
+  const commandRoot = (entry: string, bin: unknown): string =>
+    rootWith({
+      'packages/a/package.json': packageManifest({ '.': './src/index.ts' }),
+      [INDEX]: `${entry}export const ok = 1;\n`,
+      'packages/a/src/barrel.ts': "export { cmd } from '../../command/src/main.ts';\n",
+      'packages/command/package.json': JSON.stringify({ name: 'command', bin }),
+      [COMMAND]: 'export const cmd = 1;\n',
+    });
+  const COMMAND_PATHS = [
+    ['a re-export', "export { cmd } from '../../command/src/main.ts';\n"],
+    [
+      'an import and a local list',
+      "import { cmd } from '../../command/src/main.ts';\nexport { cmd };\n",
+    ],
+    ['a second barrel', "export { cmd } from './barrel.ts';\n"],
+  ] as const;
+
+  it.each(COMMAND_PATHS)(
+    '[RPE-29] a name of a package with a bin that comes through %s is not listed (invalid input) @DL-268',
+    (_what, entry) => {
+      const root = commandRoot(entry, { command: './dist/main.js' });
+      expect(publicExportsOf(root)).toStrictEqual({ [INDEX]: ['ok'] });
+    },
+  );
+
+  it.each(COMMAND_PATHS)(
+    '[RPE-30] [regression] a name of a package with no bin that comes through %s is listed (valid)',
+    (_what, entry) => {
+      const root = commandRoot(entry, undefined);
+      expect(publicExportsOf(root)).toStrictEqual({ [INDEX]: ['ok'], [COMMAND]: ['cmd'] });
+    },
+  );
+
+  it('[RPE-31] [regression] a package whose folder starts with the name of a command folder keeps its names (valid)', () => {
+    const root = rootWith({
+      'packages/command/package.json': JSON.stringify({ name: 'command', bin: './dist/main.js' }),
+      'packages/command-line/package.json': packageManifest({ '.': './src/index.ts' }),
+      'packages/command-line/src/index.ts': 'export const ok = 1;\n',
+    });
+    expect(publicExportsOf(root)).toStrictEqual({ 'packages/command-line/src/index.ts': ['ok'] });
+  });
+
+  it('[RPE-13]the keys are sorted when the entry names its files in reverse order (valid)', () => {
     const root = rootWith({
       'packages/a/package.json': packageManifest({ '.': './src/index.ts' }),
       'packages/a/src/index.ts': "export { z } from './z.ts';\nexport { a } from './a.ts';\n",
