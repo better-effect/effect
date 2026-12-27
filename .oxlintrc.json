@@ -473,7 +473,8 @@
         "@better-effect/no-runtime-sniffing": "error",
         "@better-effect/no-weakmap-side-table": "error",
         "@better-effect/no-io-outside-op": "error",
-        "local/no-guard-copy": "error"
+        "local/no-guard-copy": "error",
+        "local/no-constant-copy": "warn"
       }
     },
     {

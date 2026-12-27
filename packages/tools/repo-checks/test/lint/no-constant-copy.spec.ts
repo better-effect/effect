@@ -16,7 +16,10 @@ const messagesOf = (code: string, file = CLAIMS): readonly string[] =>
   lintRule('no-constant-copy', code, file).map(({ message }) => message);
 
 const copyOf = (name: string, shared: string, from: string): string =>
-  `"${name}" copies ${shared}: delete it and write import { ${shared} } from '${from}'`;
+  [
+    `"${name}" copies ${shared}: delete it and write import { ${shared} } from '${from}'`,
+    'Guide: ai-sdlc/repository/knowledge/code.md',
+  ].join('\n');
 
 function allowedTags(tag: string): readonly unknown[] {
   const parsed: unknown = JSON.parse(
@@ -176,5 +179,62 @@ describe('no-constant-copy', () => {
   it('[NCC-12] the limits of the process rules hold no copy of a time unit', () => {
     const file = 'ze-factory/domain/process-rules/src/limits.ts';
     expect(messagesOf(readFileSync(path.join(ROOT, file), 'utf8'), file)).toStrictEqual([]);
+  });
+
+  it('[NCC-13] a declaration of a value that lives elsewhere is silent, and a plain const beside it is reported', () => {
+    const sources = [
+      'declare const MINUTE_MS = 60_000;',
+      'export declare const MINUTE_MS = 60_000;',
+      "declare const OWNER_WAIT = 'wait:owner';",
+      "export declare const OWNER_WAIT = 'wait:owner';",
+      "declare module 'external-clock' { export const MINUTE_MS = 60_000; }",
+      "declare module 'external-clock' { const MINUTE_MS = 60_000; }",
+      'declare global { const MINUTE_MS = 60_000; }',
+      'namespace Clock { export const MINUTE_MS = 60_000; }',
+    ];
+    expect(sources.flatMap((code) => messagesOf(code))).toStrictEqual([]);
+    const types = 'ze-factory/domain/claims/src/clock.d.ts';
+    expect(messagesOf('export const MINUTE_MS = 60_000;', types)).toStrictEqual([]);
+    expect(
+      messagesOf('declare const DAY_MS = 86_400_000; const MINUTE_MS = 60_000;'),
+    ).toStrictEqual([copyOf('MINUTE_MS', 'MINUTE_MS', MODEL)]);
+  });
+
+  it('[NCC-14] a string with the text of the run id pattern is silent, and the pattern itself is reported', () => {
+    const text = String.raw`'/@(\\d{4})(\\d{2})(\\d{2})T(\\d{2})(\\d{2})(\\d{2})Z$/u'`;
+    const pattern = String.raw`/@(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/`;
+    const silent = [
+      `const EXAMPLE: string = ${text};`,
+      `export const EXAMPLE = ${text};`,
+      `const EXAMPLE = Object.freeze(${text});`,
+      `const STAMP = ${pattern}gu;`,
+    ];
+    expect(silent.flatMap((code) => messagesOf(code))).toStrictEqual([]);
+    expect(messagesOf(`const STAMP = ${pattern}u;`)).toStrictEqual([
+      copyOf('STAMP', 'RUN_ID_TIME_PATTERN', MODEL),
+    ]);
+  });
+
+  it('[NCC-15] a value from a local Object is silent, and a value that the global Object freezes is reported', () => {
+    const minute = 'const MINUTE_MS = Object.freeze(60_000);';
+    const owner = "const OWNER_WAIT = Object.freeze('wait:owner');";
+    const silent = [
+      "const Object = { freeze: (word: string) => word.length }; const LENGTH = Object.freeze('wait:owner');",
+      `import { clock as Object } from './clock.ts'; export ${minute}`,
+      `import Object from './clock.ts'; ${minute}`,
+      `class Object { static freeze() { return 1; } } ${minute}`,
+      `declare const Object: Clock; ${minute}`,
+      `{ var Object = clock; } ${minute}`,
+      'const globalThis = clock; const MINUTE_MS = globalThis.Object.freeze(60_000);',
+    ];
+    expect(silent.flatMap((code) => messagesOf(code))).toStrictEqual([]);
+    const reported = [
+      `export ${owner}`,
+      `interface Object { readonly word: string } ${owner}`,
+      `{ const Object = clock; } ${owner}`,
+      "const OWNER_WAIT = globalThis.Object.freeze('wait:owner');",
+    ];
+    const copy = copyOf('OWNER_WAIT', 'WAIT_LABEL', PICK);
+    expect(reported.map((code) => messagesOf(code))).toStrictEqual(reported.map(() => [copy]));
   });
 });
