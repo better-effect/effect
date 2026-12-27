@@ -1635,7 +1635,7 @@ Library promises inside ops go through an airlock (G1, G2). Severity: warn. Fix:
 
 The old id `no-raw-throwing-call` no longer exists. Change a config that names it to `no-raw-library-call`.
 
-With type information, the rule skips a call only when its result type rules out `then`. A synchronous helper with an open object result is still reported. Wrap it in an airlock, or add its package to the `allow` option of the rule.
+With type information, the rule skips a call only when its result type rules out `then`. A synchronous helper with an open object result is still reported. Wrap it in an airlock, or add its package to the `allow` option of the rule. When you set `allow` in the options object of this rule, such as `{ allow: ['zod'] }`, give the same value to `forward-signal` as `noRawLibraryCall`: `{ noRawLibraryCall: { allow: ['zod'] } }`. Then that rule still reports a call that does not receive the signal.
 
 ### rule-no-renamed-api
 
