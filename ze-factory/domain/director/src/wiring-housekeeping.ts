@@ -31,9 +31,13 @@ import { fingerprintOf } from './cleanup-fingerprint.ts';
 import { instanceOf, liveBranchesOf, liveWorktreePaths, startPruneOf } from './wiring-leftovers.ts';
 import { aheadPaths } from './ahead-state.ts';
 import { poolPaths } from './pool-state.ts';
-import { tidyPass } from './worktree-tidy.ts';
+import { recentPaths, tidyPass } from './worktree-tidy.ts';
+import type { RecentRule } from './worktree-tidy.ts';
 import { newCleanupMemory, worktreeCleanupOf } from './worktree-cleanup.ts';
 import type { CleanupPorts, TidyInput } from './worktree-cleanup.ts';
+import { wipSweepOf } from './wip-sweep.ts';
+import type { WipSweepMemory } from './wip-sweep.ts';
+import { wipPushOf } from './wiring-order-tuning.ts';
 import { keptFor } from './kept.ts';
 import type { DailyMemory } from './daily-checks.ts';
 import type { HousekeepingMemory } from './housekeeping-steps.ts';
@@ -46,14 +50,43 @@ const housekeepingMemoryFor = Object.freeze(
 
 const cloneCareMemoryFor = Object.freeze(keptFor((): CloneCareMemory => ({ dueAt: undefined })));
 
+const wipSweepMemoryFor = Object.freeze(keptFor((): WipSweepMemory => ({ after: 0 })));
+
 const MARK_FILE = 'run-id';
+const MS_PER_SECOND = 1000;
+
+function recentRuleOf(c: WiringContext, now: number): RecentRule {
+  const { mainClone, config } = c.plan;
+  return {
+    roots: [
+      worktreesRootOf(mainClone, config.worktreesFolder),
+      path.join(c.commonDir, config.scratchFolder),
+    ],
+    scratchMarks: [`/${SCRATCH_SUBFOLDER}/`, `/${LEGACY_SCRATCH_FOLDER}/`],
+    scratchKeepDays: config.retention.scratchKeepDays,
+    modifiedAt: (entry) => c.deps.files.runs.modifiedAt(entry, ''),
+    now,
+  };
+}
+
+function boundPartOf(c: WiringContext): Pick<CleanupPorts, 'bound'> {
+  const passSeconds = c.plan.config.cleanup?.passSeconds ?? 0;
+  if (passSeconds === 0) return {};
+  return {
+    bound: {
+      passMs: passSeconds * MS_PER_SECOND,
+      now: () => c.deps.clock.now(),
+      recent: (paths, now) => recentPaths(recentRuleOf(c, now), paths),
+    },
+  };
+}
 
 function tidyOf(
   c: WiringContext,
   files: RunFiles,
   input: TidyInput,
 ): Op<PruneCounts, StateError | GitError> {
-  const { mainClone, config } = c.plan;
+  const { config } = c.plan;
   const base = startPruneOf(c, files);
   const aside: AsidePrune = {
     before: input.now - config.retention.scratchKeepDays * DAY_MS,
@@ -66,20 +99,11 @@ function tidyOf(
   };
   const merged = mergedPartOf(config, () => c.tracker);
   return tidyPass(
-    { ...base, ...merged, note: input.note, lockLight: true, aside },
+    { ...base, ...merged, note: input.note, lockLight: true, aside, bound: input.bound },
     {
       entries: input.entries,
       skip: input.skip,
-      recent: {
-        roots: [
-          worktreesRootOf(mainClone, config.worktreesFolder),
-          path.join(c.commonDir, config.scratchFolder),
-        ],
-        scratchMarks: [`/${SCRATCH_SUBFOLDER}/`, `/${LEGACY_SCRATCH_FOLDER}/`],
-        scratchKeepDays: config.retention.scratchKeepDays,
-        modifiedAt: (entry) => c.deps.files.runs.modifiedAt(entry, ''),
-        now: input.now,
-      },
+      recent: recentRuleOf(c, input.now),
     },
   );
 }
@@ -91,6 +115,7 @@ export function cleanupPortsOf(c: WiringContext, files: RunFiles): CleanupPorts 
   };
   const home = homeOf(c.deps.env, c.deps.host.userHome);
   return {
+    ...boundPartOf(c),
     log: c.deps.log,
     entries: () => c.git.worktrees(),
     isCandidate: (entry) => isTidyCandidate(shape, entry),
@@ -206,6 +231,14 @@ function runFoldersOf(c: WiringContext, now: number): Op<number, StateError> {
   });
 }
 
+function wipSweepPart(c: WiringContext): Pick<HousekeepingPorts, 'wipSweep'> {
+  if (!wipPushOf(c.plan.config)) return {};
+  const live = (): readonly number[] =>
+    c.cell.get().slots.flatMap(({ run }) => (run === null ? [] : [run.issue]));
+  const ports = { git: c.git, tracker: c.tracker, log: c.deps.log, live };
+  return { wipSweep: wipSweepOf(ports, wipSweepMemoryFor(c.memory)) };
+}
+
 export function housekeepingPortsOf(c: WiringContext, files: RunFiles): HousekeepingPorts {
   return {
     log: c.deps.log,
@@ -229,6 +262,7 @@ export function housekeepingPortsOf(c: WiringContext, files: RunFiles): Housekee
             cloneCareMemoryFor(c.memory),
           ),
         }),
+    ...wipSweepPart(c),
     freeBytes: () => c.deps.files.freeBytes(c.plan.mainClone),
     minFreeGb: c.plan.config.disk.minFreeGb,
     holdDiskLow: (evidence) =>

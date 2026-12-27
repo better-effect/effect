@@ -9,7 +9,7 @@ import { slotHeld, probeAllowance } from './candidate-holds.ts';
 import { markTerminalGone, probeFreeSlots } from './free-slot.ts';
 import type { BoardRead, CandidatePorts } from './candidate-ports.ts';
 import { seatRoomOf } from './seat-room.ts';
-import { flowStateOf } from './flow-cap.ts';
+import { readFlowState } from './plans-in-work.ts';
 import { noteDecideGap } from './decide-gap.ts';
 import { noteStall, watchRuns } from './flow-stall.ts';
 import { noteOwnerWaits } from './owner-waits.ts';
@@ -19,6 +19,7 @@ import type { Shared } from './candidate-walk.ts';
 import type { DirectorState, OpMeter, SlotRecord, StateError } from '@better-effect/zf-model';
 import { DEFAULT_STAGE_VIEWS, clampCooldowns } from '@better-effect/zf-model';
 import { claimParallelOf } from './claim-parallel.ts';
+import { claimTurns } from './claim-turn.ts';
 import { resolvePending } from './recover.ts';
 import { servePool } from './serve-pool.ts';
 import { tickReads } from './tick-reads.ts';
@@ -292,14 +293,19 @@ function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateE
         ? await ctx.use(stepped(input, 'claim:stages', restoreMissingStages(ports, found)))
         : found;
     if (input.first === undefined) noteDecideGap(ports, board, input.now);
+    const { details } = outcome.read;
+    const flow = await ctx.use(
+      readFlowState({ board, details, config: ports.flow, width: ports.warmWidth }),
+    );
     const shared: Shared = {
       now: input.now,
       board,
-      flow: flowStateOf(board, ports.flow),
-      details: outcome.read.details,
+      flow,
+      details,
       wip: wipOf(ports.limitsText),
       reserved: new Set(),
       reads: tickReads(),
+      turns: claimTurns(ports.writeWidth ?? 0),
       ...(input.keepGoing === undefined ? {} : { keepGoing: input.keepGoing }),
       ...(input.onClaimed === undefined ? {} : { onClaimed: input.onClaimed }),
     };

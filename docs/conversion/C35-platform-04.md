@@ -51,7 +51,7 @@ Package fate: see package summary (`packages/platform/node-shared/index`, stated
 ## Notes and gaps
 
 - No better-effect API is added. The recipe page suggested in C30, "Sockets: use the runtime", covers this module: open with `net.connect` / `tls.connect`, lift the open step with `airlock`, read with `for await`, close with `using` or the op's `signal`.
-- Failure tags follow C30 (`SocketOpenFailed { kind }`, `SocketReadFailed`, `SocketWriteFailed`, `SocketClosed { code, reason }`, `TlsUpgradeFailed`). Upstream folds end-of-stream into an error with a WebSocket-style close code (1000 clean, 1006 abnormal); here the `for await` loop simply ends on a clean close and throws on an abnormal one.
+- Failure tags follow C30 (`SocketOpenFailed { kind }`, `SocketReadFailed`, `SocketWriteFailed`, `SocketCloseError { code, reason }`, `TlsUpgradeFailed`). Upstream folds end-of-stream into an error with a WebSocket-style close code (1000 clean, 1006 abnormal); here the `for await` loop simply ends on a clean close and throws on an abnormal one.
 - Deno caveat that upstream works around (its `node:net` shim misbehaves after an explicit `pause()`): not relevant when you do not pause; `for await` and `Duplex.toWeb` manage flow themselves.
 - A WebSocket-to-stream bridge in `@better-effect/stream` remains the already-open Q-C30-02; nothing new is asked here.
 
@@ -515,7 +515,7 @@ Package fate: see package summary (`packages/platform/node/index`): not needed; 
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `*` (star re-export of `@effect/platform-node-shared/NodeDatagramSocket`) | star-re-export | `platform` | `const sock = createSocket({ type: 'udp4', reuseAddr: true, signal }); sock.bind(41234); for await (const [msg, rinfo] of on(sock, 'message', { signal })) sock.send(msg, rinfo.port, rinfo.address)` (`node:dgram`, `on` from `node:events`) | Star re-export of `@effect/platform-node-shared/NodeDatagramSocket`; its exports are mapped one by one in C34, and this row covers the re-export. Same mapping as C33 `DenoDatagramSocket`. Bounded receive buffer: a `channel({ capacity, overflow: 'drop' })` from `@better-effect/sync` between the listener and the consumer. Failure tags `UdpBindFailed` / `UdpSendFailed` / `UdpClosed` (C30) |
+| `*` (star re-export of `@effect/platform-node-shared/NodeDatagramSocket`) | star-re-export | `platform` | `const sock = createSocket({ type: 'udp4', reuseAddr: true, signal }); sock.bind(41234); for await (const [msg, rinfo] of on(sock, 'message', { signal })) sock.send(msg, rinfo.port, rinfo.address)` (`node:dgram`, `on` from `node:events`) | Star re-export of `@effect/platform-node-shared/NodeDatagramSocket`; its exports are mapped one by one in C34, and this row covers the re-export. Same mapping as C33 `DenoDatagramSocket`. Bounded receive buffer: a `channel({ capacity, overflow: 'drop' })` from `@better-effect/sync` between the listener and the consumer. Failure classes `DatagramSocketOpenError` / `DatagramSocketWriteError` / `DatagramSocketClosedError` (C30) |
 
 ## You already have this
 

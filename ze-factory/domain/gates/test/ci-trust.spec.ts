@@ -9,6 +9,8 @@ import {
   changesWorkflows,
   covers,
   gateBranchOf,
+  holdsStep,
+  onlyOwnStep,
   reusedRunOf,
   sectionOf,
   startedRunOf,
@@ -26,7 +28,7 @@ const AFFECTED =
 const REPOSITORY =
   'Repository gates (pnpm nx run-many -t format-check,boundaries,changed-lint -p tools)';
 
-describe('the trust rules of a CI result: unit tests generated from this BDD description: Given the name of a CI step and the command of a gate, When the step runs at least the targets of the gate with the same flags, Then the step covers the gate (CIT-01), and a step with fewer targets, other flags or no nx command does not (CIT-02); Given a list of changed files, Then only a path under .github counts as a workflow change, also when git writes it in quotes (CIT-03); Given an item, Then the gate branch names the stage and the issue, so a newer head of the item uses the same branch (CIT-04); Given a log, Then the part of a gate ends at the next mark and a missing mark gives nothing (CIT-05), and the folder of the CI machine is written as the worktree (CIT-06); Given a finished run of the workflow of the session tests on the head of a gate, Then it is no run of a gate, and none of its steps answers a gate (CIT-07)', () => {
+describe('the trust rules of a CI result: unit tests generated from this BDD description: Given the name of a CI step and the command of a gate, When the step runs at least the targets of the gate with the same flags, Then the step covers the gate (CIT-01), and a step with fewer targets, other flags or no nx command does not (CIT-02); Given a list of changed files, Then only a path under .github counts as a workflow change, also when git writes it in quotes (CIT-03); Given an item, Then the gate branch names the stage and the issue, so a newer head of the item uses the same branch (CIT-04); Given a log, Then the part of a gate ends at the next mark and a missing mark gives nothing (CIT-05), and the folder of the CI machine is written as the worktree (CIT-06); Given a finished run of the workflow of the session tests on the head of a gate, Then it is no run of a gate, and none of its steps answers a gate (CIT-07); Given the text of a workflow and a command, Then a step is held only by the full line of its name, and only a command with no nx target needs its own step (CIT-08)', () => {
   it('[CIT-01] a step with the same or more targets covers the command (valid)', () => {
     expect(covers(AFFECTED, LINT_TYPES_AFFECTED_COMMAND)).toBe(true);
     expect(covers(AFFECTED, RED_LINT_TYPES_COMMAND)).toBe(true);
@@ -67,6 +69,16 @@ describe('the trust rules of a CI result: unit tests generated from this BDD des
       `runner-gate: a\nrunner-gate-root: ${root}\n/home/runner/effect/a.ts\n/other/b.ts`;
     expect(sectionOf(log('/home/runner/effect'), 'a', '/w$&t')).toBe('/w$&t/a.ts\n/other/b.ts');
     expect(sectionOf(log('/'), 'a', '/wt')).toBe('/home/runner/effect/a.ts\n/other/b.ts');
+  });
+
+  it('[CIT-08] a workflow holds a step only by the full line of its name, and only a command with no nx target needs its own step (valid, invalid)', () => {
+    const text = 'steps:\r\n      - name: Runner gate clean-room\r\n        run: x\n';
+    expect(holdsStep(text, 'clean-room')).toBe(true);
+    expect(holdsStep(text, 'clean')).toBe(false);
+    expect(holdsStep('# - name: Runner gate clean-room', 'clean-room')).toBe(false);
+    expect(holdsStep('', 'clean-room')).toBe(false);
+    expect(onlyOwnStep(['node', 'clean-room.ts'])).toBe(true);
+    expect(onlyOwnStep(VOCABULARY_COMMAND)).toBe(false);
   });
 
   it('[CIT-07] a run of the session tests is never the run of a gate (invalid)', () => {
