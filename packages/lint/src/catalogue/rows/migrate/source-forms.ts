@@ -185,6 +185,10 @@ export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
         '`{{api}}` has no automatic migration',
         'Rewrite `{{api}}` by hand; see `#{{anchor}}`',
       ],
+      fallbackBareMember: [
+        '`{{api}}` is used as a value, and only a call of it migrates automatically',
+        'Write an arrow function that calls `{{api}}` with all its arguments, then run `better-effect check --fix` again; see `#{{anchor}}`',
+      ],
       fallbackMemberWithReplacement: [
         '`{{api}}` has no automatic migration',
         'Rewrite `{{api}}` by hand with the replacement of `{{module}}`: {{replacement}}; see `#{{anchor}}`',
