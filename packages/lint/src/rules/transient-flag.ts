@@ -1,6 +1,6 @@
 import type { Context, Node } from '@oxlint/plugins';
 import { messagesOf } from '../catalogue.ts';
-import { asNode, asRecord, isRecord, nameOrValueOf, stringTextOf } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, keyTextOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { betterEffectNames, betterEffectNamespaces } from '../kit/better-effect-imports.ts';
 import type { BeName } from '../kit/better-effect-imports.ts';
@@ -56,11 +56,6 @@ function literalFlag(node: unknown): Flag | undefined {
   const value = unwrapped(node);
   if (value?.['type'] !== 'Literal' || typeof value['value'] !== 'boolean') return undefined;
   return value['value'] ? 'transient' : 'lasting';
-}
-
-function keyTextOf(member: NodeRecord): string | undefined {
-  const key = member['key'];
-  return member['computed'] === true ? stringTextOf(key) : nameOrValueOf(key);
 }
 
 function emitsNothing(member: NodeRecord): boolean {
