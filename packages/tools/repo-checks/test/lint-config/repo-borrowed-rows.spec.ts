@@ -23,6 +23,7 @@ const FILE_WIDE = 'local/no-file-wide-disable';
 const EXACT_MESSAGE = 'local/exact-message-assertion';
 const CONSTANT_RESTATEMENT = 'local/no-constant-restatement';
 const ABUSIVE = 'unicorn/no-abusive-eslint-disable';
+const NEW_ERROR = 'unicorn/throw-new-error';
 const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
 const TOOL_PACKAGE_SRC: readonly string[] = [
   'packages/tools/*/src/**/*.ts',
@@ -247,18 +248,10 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.internal).toHaveLength(1);
   });
 
-  it('[BR-24] local/no-loop-only-expect is an eslint-only row that warns at the root and is an error on touched files, both for the spec files', () => {
-    const found = rowOf(LOOP_ONLY);
+  it('[BR-3836-1] unicorn/throw-new-error is an eslint-only row at error for every ts file, with no file left out', () => {
+    const found = rowOf(NEW_ERROR);
     expect(found?.host).toStrictEqual(['eslint']);
-    expect(found?.internal).toStrictEqual([
-      {
-        gate: 'root',
-        level: 'warn',
-        files: [...SPEC_FILES],
-        reason: 'warn for the repository; enforced on touched files',
-      },
-      { gate: 'changed', level: 'error', files: [...SPEC_FILES] },
-    ]);
+    expect(found?.internal).toStrictEqual([{ gate: 'root', level: 'error', files: EVERY_TS }]);
   });
 
   it('[BR-6] method-signature-style requires properties across TypeScript files', () => {
@@ -276,6 +269,20 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
   it('[BR-25] [regression] prefer-for-of has no file exceptions', () => {
     expect(rowOf('@typescript-eslint/prefer-for-of')?.internal).toStrictEqual([
       { gate: 'root', level: 'error', files: EVERY_TS },
+    ]);
+  });
+
+  it('[BR-24] local/no-loop-only-expect is an eslint-only row that warns at the root and is an error on touched files, both for the spec files', () => {
+    const found = rowOf(LOOP_ONLY);
+    expect(found?.host).toStrictEqual(['eslint']);
+    expect(found?.internal).toStrictEqual([
+      {
+        gate: 'root',
+        level: 'warn',
+        files: [...SPEC_FILES],
+        reason: 'warn for the repository; enforced on touched files',
+      },
+      { gate: 'changed', level: 'error', files: [...SPEC_FILES] },
     ]);
   });
 
