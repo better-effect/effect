@@ -19,7 +19,7 @@ async function rerunAt(head: string) {
 }
 
 describe('rerunVerdict of the GitHub adapter', () => {
-  it('[ADTG-119] [regression] a head that did not move re-runs the failed jobs of the CI run of that commit (valid)', async () => {
+  it('[ADTG-4103-1] [regression] a head that did not move re-runs the failed jobs of the CI run of that commit (valid)', async () => {
     const { result, seen } = await rerunAt(CHECKED);
     expect(result.kind).toBe('ok');
     expect(seen).toStrictEqual([
