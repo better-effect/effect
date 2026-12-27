@@ -911,6 +911,16 @@
       }
     },
     {
+      "files": [
+        "packages/tools/*/src/**/*.ts",
+        "ze-factory/*/*/src/**/*.ts",
+        "tools/scripts/**/*.ts"
+      ],
+      "rules": {
+        "local/no-reflect-get": "warn"
+      }
+    },
+    {
       "files": ["packages/*/src/**/*.ts", "tools/**/*.ts", "ze-factory/**/*.ts"],
       "rules": {
         "local/no-file-wide-disable": "error"
