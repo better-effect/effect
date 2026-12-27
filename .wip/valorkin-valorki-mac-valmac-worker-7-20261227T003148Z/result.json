@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261227T003148Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Round 5 closes the plan gap and answers the five code review findings: overlapping calls share one budget across store and memory, new fixed-window and token-bucket arithmetic, time read after get, no charge after an abort. RED adds eleven cases, GREEN changes limiter.ts. No run backs the new cases or the draft: all four requested runs were refused.",
+  "verification": "Read: the issue body, the plan gap, code review round 1 with its inline comments, inputs/diff.patch of head b2646f4d42, and fake-clock.ts and the schedule test support on origin/main aa2beb46a8. inputs/plan-base-check.txt: exit code 1, one listed file changed (docs/specs/api-spec-all.md, #4963); this round plans no edit of it and the Base is now aa2beb46a8. The body has a table with a user scenario, the expected result and the cases for each of the 15 criteria. Evidence that exists: the director reproduced the faults F01 to F11 on b2646f4d42 (11 of 12 temporary cases failed), and GREEN reported schedule:test with 147 passed on 6d76f5367f. NOT verified: my four requests (the new cases alone, the four limiter specs with the draft limiter.ts, schedule:typecheck, tools:changed-lint) were all refused with 'No valid patches in input' (inputs/test-report-r1.md, inputs/test-report-r1-2.md, inputs/target-runs/r1-3-schedule-typecheck.log, inputs/target-runs/r1-4-tools-changed-lint.log). So no run shows that the eleven new cases fail on the branch or that the draft passes them; both come from reading the code, and the plan says so.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "work-order.md",
+        "missing": "whether the patch field of a request takes a path of the run folder other than inputs/plan-proof.patch, or only the text of the diff"
+      }
+    ]
+  }
+}
