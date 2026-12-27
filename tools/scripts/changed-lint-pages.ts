@@ -49,7 +49,7 @@ function docPageOf({ file, folder, text }: PageText): DocPage {
   return { folder, title, placeholder: isPlaceholderExamples(examplesOf(text) ?? '') };
 }
 
-function compareUrlPaths(left: DocPage, right: DocPage): number {
+function compareByPagePath(left: DocPage, right: DocPage): number {
   const leftPath = pageUrlPath(left.folder, left.title);
   const rightPath = pageUrlPath(right.folder, right.title);
   if (leftPath === rightPath) return 0;
@@ -59,7 +59,7 @@ function compareUrlPaths(left: DocPage, right: DocPage): number {
 export function docPagesOf(root: string): readonly DocPage[] {
   return pageTextsOf(root)
     .map((page) => docPageOf(page))
-    .toSorted(compareUrlPaths);
+    .toSorted(compareByPagePath);
 }
 
 function pageLine({ folder, title, placeholder }: DocPage): string {
