@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-4@20261227T054415Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Approved round 2 tests at 02186d57. 72 planned failures are assertion errors on today's matcher; regressions and DSC pass. No critical finding. The round 1 title note still holds. Tests frozen; the issue moves to green.",
+  "verification": "Read the approved plan in inputs/issue.md (body last edited 2026-12-27T05:05:06Z, before the plan verdict at 2026-12-27T05:20:13Z) and RED commit 02186d57. inputs/test-report.md ran 17 changed specs at that sha: 643 tests, 72 failed, all AssertionError. The 72 are the planned must-fail cases: hidden names are reported, SPW-16 has 2 errors not 1, SPW-39 shows today's stripped loadone, SPW-40 and SPW-41 have 0 reports, SPW-64 is false and SPW-65 is true. Regression cases are not in the failure list. DSC passed 3/3. mapping-frozen passed 8/8. The 31 group C calls and sampled export pages match the plan table. pr-checks.json: 11 pending, 0 failed. The branch is 0 behind origin/main.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/responsibilities/red/write-failing-tests.md",
+      "ai-sdlc/common-knowledge/pipeline/one-line-additions.md"
+    ],
+    "offPath": []
+  }
+}
