@@ -73,8 +73,6 @@ function isNarrowedToAbsent(scan: Scan, subject: NodeRecord): boolean {
   return parts.every((part) => isAbsentPart(checker, part));
 }
 
-// For a subject with no representation, such as an inferred copy of a `None`.
-// `never` names no absent value, so it proves nothing here.
 export function isProvenAbsent(scan: Scan, subject: NodeRecord): boolean {
   const checker = scan.typed?.checker;
   const type = typeAtCall(scan, subject);
