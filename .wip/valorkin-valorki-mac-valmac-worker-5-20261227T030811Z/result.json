@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-5@20261227T030811Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 5 requests changes on #268 for two critical findings. A fixed-window queue admits a third call at limit two when the path switches after reset. Main #4366 also exposes two kernel-boundary violations in the PR’s cache file. Return to planning before RED and test review.",
+  "verification": "Read issue #268, owner answers, earlier verdicts, PR #5080 diff including frozen specs, limiter.ts and memo-persist.ts, D1 and G8. inputs/plan-base-check.txt exited 0. I rebuilt the three RED files and draft limiter functions. Director reports on merge 786d9bea21: inputs/test-report-r1-2.md 11 new failures in 49 tests, r1-3 68/68 passed with draft (22/27/12/7 cases), inputs/target-runs/r1-4-schedule-typecheck.log exit 0. Per-criterion evidence in bodies/verdict.md.\n1 Three calls leave 2/1/0 slots LMR-01/02.\n2 Quota skips op, 600 ms after 400 ms read LMS-20.\n3 Refill caps at limit LMR-05/06/18/19.\n4 Fixed window resets at boundary LMR-17/LMS-26, mixed paths overrun.\n5 Polling preserves deadline LMS-17, mixed paths report 999 vs 1000.\n6 Waiter wakes on time LMS-21/25.\n7 Aborted read costs nothing LMS-22.\n8 Same key shares quota, no memory key LMS-01–03/LMR-11 and typecheck.\n9 Local charge then recovery LMS-04–12/23/24, reset switch fails.\n10 Bad limit/window throw RangeError LMO-01–03.\n11 Retry unchanged, cache re-export in diff. Cache tests not rerun.\n12 Expected clean gates. inputs/target-runs/r1-1-tools-changed-lint.log exit 1, 17 files, 12 findings (2 cache from #4366, 10 in my temporary tests). No full check.\n13 Parallel calls should stay within quota. LMS-16/23/24 passed. inputs/test-report-r1-5.md and r1-5-1-limiter-overlap-review.spec.ts.log show 4/6 failed, three admitted in a window of two, both healthy controls passed.\n14 Mutations ignored and getter errors preserved LMO-04–07.\n15 Unknown algorithm throws, undefined defaults LMO-09–12.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/code.md"
+    ],
+    "offPath": []
+  }
+}
