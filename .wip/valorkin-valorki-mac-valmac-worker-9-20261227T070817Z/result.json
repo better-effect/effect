@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261227T070817Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Plan review round 4 requests changes on #3433. Four findings cover loss of the inner tagged form after parameter substitution, capture of computed keys, generic destinations receiving plain values and inconsistent untyped diagnostics. All six rerun plan specs passed.",
+  "verification": "Read inputs/issue.md, body history, previous verdicts and answers, SP-07, C10, G8, the current migrate-option and migrate-imports code, mapping, readers, specs and proof patch. inputs/plan-base-check.txt exited 1. The guide markers and scan.ts insertion remain valid. inputs/changed-lint.txt exited 0 with 13 files and 0 findings. inputs/test-report-r1.md on 751bf150 used the proof with the planner's three corrections. The probe pinned draft outputs, 48 tests, 46 passed and 2 failed because destructured tap got needsTypes on both hosts. AC1 string map should yield a conditional, callbacks 40 passed. PR-01 to PR-18 confirmed unsafe inlining and generic destinations. AC2 untraceable calls should remain with a report, untraced 28 and declared-form 17 passed but the new unsafe cases were fixed automatically. AC3 pnpm check should pass before merge, not run. AC4 untyped calls need needsTypes, shapes 63 passed but PR-19 confirmed six shapes get fallbackShape on each host. AC5 bare reads need one report and automatic rows, bare-member 46 and mapping-frozen 8 passed, mapping-table 10 passed in inputs/plan-proof.md. AC6 map/filter/orElse should compile with no Option calls and be stable on rerun, OC-74 passed once in the saved proof. AC7 older callers should stay unchanged except match parameter writes, OC-37 passed in shapes, existing Option 298 and second-pass 26 passed in the saved proof at 0141598c. No full CLI rerun on draft 4.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
