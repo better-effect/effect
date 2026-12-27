@@ -152,12 +152,16 @@ export type Spacing<E, A> =
   | { readonly delay?: number; readonly policy?: never }
   | { readonly delay?: never; readonly policy?: Policy<E, A> };
 
+/** Extra tries of `retry` when `times` is left out (DL-363). */
+export declare const DEFAULT_RETRY_TIMES: 3;
+
 /** Options of `retry` (the `RetryOptions` type of the conversion ledger). */
 export type RetryOptions<A, E> = Spacing<E, A> & {
   /**
    * Number of extra tries after the first run, so at most `times + 1` runs (DL-33: decided,
    * like Effect; was ⚑ D-52 / Q-B-coreconc01-08).
-   * Default 3 (⚑ Q-API-schedule-01: the number is proposed, not decided). A non-negative safe
+   * Default `DEFAULT_RETRY_TIMES` (3, DL-363). The count also bounds a `policy`: whichever
+   * stops first ends the run. A non-negative safe
    * integer or `Infinity`; anything else throws `RangeError` when `retry(…)` is called.
    * `Infinity` is for migrated code (DL-463): `no-unbounded-retry` reports it outside
    * `@deprecated` code (CC-06).
