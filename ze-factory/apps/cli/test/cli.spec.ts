@@ -1223,7 +1223,7 @@ function configAndStartCases(): void {
   });
 }
 
-describe('cli: unit tests generated from this BDD description: Given the flags and the ports of a machine, When pnpm contribute parses the flags and runs the flow up to go, Then each wrong flag is a usage error, the checks and the questions come in order, a config that names a harness that is not registered stops the flow before any port is used, the heavy queue section of the config defaults to width 1 and 10 minutes and refuses a width that is no whole number from 1 up, and nothing is written before go', () => {
+describe('cli: the flags, the config and the flow up to go', () => {
   flagAndFlowCases();
   configAndStartCases();
 });
