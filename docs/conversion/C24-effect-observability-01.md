@@ -385,7 +385,7 @@ Dependency injection for the choice between two import paths.
 
 Upstream purpose: Creates a tracer for upstream's tracing system whose spans, when they end and are sampled, are converted to OTLP spans (ids, parent, kind, timestamps, attributes, events, links, status from the exit value) and pushed to the batch exporter. Supports a ratio sampler (optionally parent-based, decided from the trace id), a hook to run code with the span installed in a foreign context, and configuration from `OTEL_*` variables including `OTEL_TRACES_SAMPLER`.
 
-Module disposition: standard → the OpenTelemetry trace SDK: `BatchSpanProcessor` + `OTLPTraceExporter` + a `Sampler`; spans are created by `withSpan('loadUser', op)` from `@better-effect/opentelemetry` or directly with `@opentelemetry/api` (CC-07, ST-16, ST-17; C12 `Tracer`)
+Module disposition: standard → the OpenTelemetry trace SDK: `BatchSpanProcessor` + `OTLPTraceExporter` + a `Sampler`; spans are created by `traced('loadUser', op)` from `@better-effect/opentelemetry` or directly with `@opentelemetry/api` (CC-07, ST-16, ST-17; C12 `Tracer`)
 
 Package fate: see package summary (`observability/index`)
 
@@ -485,7 +485,7 @@ A Prometheus formatter for metrics that were not in Prometheus format because th
 
 Upstream purpose: Barrel of upstream's built-in telemetry export (`effect/unstable/observability`): a home-grown OTLP/HTTP exporter for the library's own logs, metrics and spans (JSON or protobuf, batching, retry, env-var configuration), an OTLP relay route for browser telemetry, and a Prometheus text formatter with a `/metrics` route. None of it uses the OpenTelemetry SDK; it re-implements the export half of it for upstream's private tracer, logger and metric registry.
 
-Module disposition: standard → the OpenTelemetry SDK and its OTLP / Prometheus exporters, registered once at the composition root; op code keeps calling `@opentelemetry/api` and `withSpan(name, op)` from `@better-effect/opentelemetry` (CC-07, ST-16, ST-17)
+Module disposition: standard → the OpenTelemetry SDK and its OTLP / Prometheus exporters, registered once at the composition root; op code keeps calling `@opentelemetry/api` and `traced(name, op)` from `@better-effect/opentelemetry` (CC-07, ST-16, ST-17)
 
 Package fate: not needed as a package: there is no `@better-effect/otlp` and `@better-effect/opentelemetry` stays what G2 says it is (`withSpan`, automatic span names, ST-42 Version attribute). Upstream needs its own exporter because its tracer, logger and metric registry are private formats; better-effect emits through `@opentelemetry/api` (C10 `Metric`, C12 `Tracer`, `Logger`), so the stock SDK exports it. The OTLP relay is an out-of-scope recipe (framework route or the OpenTelemetry Collector). Three things are open: who flushes telemetry at exit (Q-C24-01), the recommended setup on fetch-only runtimes (Q-C24-02), and the instrumentation scope `withSpan` reports (Q-C24-03)
 

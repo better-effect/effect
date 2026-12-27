@@ -139,7 +139,7 @@ Package fate: see package summary (`opentelemetry/index`): not needed
 
 Upstream purpose: Makes upstream's private span interface produce real OpenTelemetry spans, and back again: service tags for the OTel tracer, provider, trace flags and trace state; layers that install the bridge on the global or a given provider; a way to build an external parent span from a trace and span id; a way to fetch the current OTel span; and a span class that wraps an OTel span.
 
-Module disposition: standard → `trace.getTracer(name)`, `trace.getActiveSpan()`, `trace.setSpanContext(…)` from `@opentelemetry/api`; op code uses `withSpan(name, op)` from `@better-effect/opentelemetry`, which starts OTel spans itself
+Module disposition: standard → `trace.getTracer(name)`, `trace.getActiveSpan()`, `trace.setSpanContext(…)` from `@opentelemetry/api`; op code uses `traced(name, op)` from `@better-effect/opentelemetry`, which starts OTel spans itself
 
 Package fate: see package summary (`opentelemetry/index`): not needed
 
@@ -295,7 +295,7 @@ Package fate: see package summary (`opentelemetry/index`): not needed
 
 Upstream purpose: Barrel of `@effect/opentelemetry`: a bridge that makes upstream's own tracer, logger and metric registry emit OpenTelemetry data, plus helpers to build the SDK resource, tracer provider, log provider and metric readers. The Node and web SDK setup modules are left out of the barrel because their trace SDK peers are optional.
 
-Module disposition: standard → `@opentelemetry/api` called directly from op code and `withSpan(name, op)` from `@better-effect/opentelemetry`; the stock OpenTelemetry SDK configured once at the composition root (CC-07, ST-16, ST-17; C24)
+Module disposition: standard → `@opentelemetry/api` called directly from op code and `traced(name, op)` from `@better-effect/opentelemetry`; the stock OpenTelemetry SDK configured once at the composition root (CC-07, ST-16, ST-17; C24)
 
 Package fate: not needed. There is no `@better-effect/opentelemetry` and no bridge package: `@better-effect/opentelemetry` stays what G2 says it is (`withSpan`, automatic span names, version attribute). Upstream needs a bridge because its spans, logs and metrics live in private formats; better-effect emits through `@opentelemetry/api` in the first place, so the stock SDK exports everything with no translation layer. SDK setup is `new NodeSDK({ resource, spanProcessors, metricReaders, logRecordProcessors })` (C24), shown row by row in this batch.
 

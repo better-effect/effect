@@ -39,7 +39,7 @@ export type RuleName =
   | 'no-detached-work'
   | 'no-duration-string'
   | 'no-dynamic-span-name'
-  | 'no-redundant-span'
+  | 'no-traced-single-op'
   | 'no-effect-data-shape'
   | 'no-effect-import'
   | 'no-escaping-lease-value'

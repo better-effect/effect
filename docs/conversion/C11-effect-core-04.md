@@ -543,7 +543,7 @@ A class hierarchy for describing a function call you have not made yet. DataLoad
 
 Upstream purpose: The executor side of request batching: a resolver receives the requests collected in a window and completes them, with constructors from plain or effectful functions, batch-window and batch-size controls, grouping, racing, tracing and caching wrappers, and a persisted variant.
 
-Module disposition: package → `@better-effect/cache` `batch(loader, options)`; caching by wrapping with `memo`; tracing with `withSpan`
+Module disposition: package → `@better-effect/cache` `batch(loader, options)`; caching by wrapping with `memo`; tracing with `traced`
 
 Package fate: see package summary
 
