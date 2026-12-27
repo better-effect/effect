@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-5@20261227T012310Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "queue-a-merge",
+  "summary": "PR #5010 at 4bee5073ca49815094c797d6f08a53e901b8e380 needs owner merge because it edits ai-sdlc/repository/setup/build.md. Request the owner handoff on #3144 and leave queueing to the owner.",
+  "verification": "The trusted round 2 code approval in inputs/pr-comments.json (comment 8104236869) names 4bee5073ca49815094c797d6f08a53e901b8e380, matching inputs/pr.json and inputs/branch.md. The review reports that the documented rule-findings command exited 0 with 173 ESLint findings and 186 oxlint findings, each total matching its per-file counts as requested in #3144. All 16 head checks in inputs/pr-checks.json succeeded, including review/verdict, Verdict and CI. inputs/pr-threads.json reports no error and all six threads resolved. All seven reviews in inputs/pr-reviews.json are COMMENTED. Later approvals address the earlier change requests, with no unanswered questions. The PR is open and ready for review, merge state unknown. inputs/queue-state.json shows no entry or ejection. inputs/diff.patch shows a new rule-findings action in ai-sdlc/repository/setup/build.md. The process path rule reserves this merge for a person under merge-owner in inputs/transitions.md.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "ready-for-owner-merge",
+      "bodyFile": "bodies/ready-for-owner-merge.md"
+    },
+    {
+      "kind": "add-label",
+      "issue": 3144,
+      "label": "wait:owner"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/merge-ready.md",
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md"
+    ],
+    "offPath": []
+  }
+}
