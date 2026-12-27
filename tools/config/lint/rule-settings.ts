@@ -97,6 +97,10 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
       airlockModules: ref('airlock-modules'),
     }),
   ]),
+  'airlock-needs-library-call': [
+    { ...ROOT_WARN_ALL, options: [{ airlockDirs: TOOLS_BORDER }] },
+    changedError({ airlockDirs: TOOLS_BORDER }),
+  ],
   'fallible-returns-result': bothGates([
     changedError({ airlockDirs: TOOLS_BORDER, airlockModules: ref('airlock-modules') }),
   ]),
