@@ -1,6 +1,5 @@
 import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { attempt } from '../airlocks/attempt.ts';
 import { ExitCode } from '../exit-codes.ts';
@@ -99,7 +98,7 @@ export function abortableStages(stages: UpgradeStages, signal: AbortSignal): Upg
   return {
     preflight: checked(stages.preflight),
     init: checked(stages.init),
-    appLayout: notImplemented,
+    appLayout: checked(stages.appLayout),
     codemod: checked(stages.codemod),
     compose: checked(stages.compose),
     generate: checked(stages.generate),

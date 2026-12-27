@@ -1,6 +1,5 @@
 import { causeOf, op, panic, run as runOp } from '@better-effect/core';
 import type { Op, RunContext, ValueOf } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
 import { attempt } from './airlocks/attempt.ts';
 import { check } from './check.ts';
 import { runCodemod } from './codemod.ts';
@@ -11,7 +10,7 @@ import { MAPPINGS_HASH_UNAVAILABLE } from './mapping-table.ts';
 import { generateModules } from './generate.ts';
 import { runHarness } from './harness.ts';
 import type { HarnessResult } from './harness.ts';
-import type { generateAppLayout } from './init/app-layout.ts';
+import { generateAppLayout } from './init/app-layout.ts';
 import { runInit } from './init/stage.ts';
 import { runPolish } from './polish.ts';
 import type { HarnessName, PolishGit, PolishHarness, PolishOutcome } from './polish.ts';
@@ -60,7 +59,7 @@ const promised =
 export const DEFAULT_STAGES: UpgradeStages = Object.freeze({
   preflight: Object.freeze(promised(preflight)),
   init: Object.freeze(promised(runInit)),
-  appLayout: notImplemented,
+  appLayout: Object.freeze(promised(generateAppLayout)),
   codemod: Object.freeze(promised(runCodemod)),
   compose: Object.freeze(promised(compose)),
   generate: generateModules,

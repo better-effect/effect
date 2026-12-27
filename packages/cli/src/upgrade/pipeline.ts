@@ -81,8 +81,17 @@ function nodeOf(refusal: Preflighted): Run['node'] {
 
 async function initStage(run: Run): Promise<void> {
   beginStage(run, 'init');
-  const { lines } = await run.stages.init(run.cwd, run.ports);
+  const { cwd, ports } = run;
+  const { only, importStyle } = run.options;
+  const { detections, lines } = await run.stages.init(cwd, ports);
   run.notes.push(...lines);
+  const layout = detections.find((found) => found.id === 'layout')?.value;
+  const app = await run.stages.appLayout(
+    { cwd, layout, importStyle, ...(only === undefined ? {} : { only }) },
+    ports,
+  );
+  run.notes.push(...app.lines);
+  for (const file of app.written) if (file.endsWith('.ts')) run.changed.add(file);
 }
 
 async function codemodStage(run: Run, files: readonly string[]): Promise<CodemodResult> {
