@@ -447,6 +447,16 @@
     "@better-effect/no-mixed-breakers": "error",
     "@better-effect/no-mixed-rate-limiters": "error",
     "@better-effect/no-ok-flag-union": "warn",
+    "@better-effect/no-unwrap-alias": [
+      "error",
+      {
+        "unwrapModules": [
+          "packages/kernel/src/result",
+          "packages/kernel/src/index",
+          "packages/core/src/index"
+        ]
+      }
+    ],
     "@better-effect/no-raw-throw": "error",
     "@better-effect/no-unwrap-as-throw": "error",
     "oxc/no-accumulating-spread": "error",
