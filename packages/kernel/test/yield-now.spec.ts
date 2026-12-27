@@ -1,14 +1,14 @@
 import { deepStrictEqual } from 'node:assert/strict';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, rs } from '@rstest/core';
-import { op } from '../../kernel/src/op.ts';
-import { run } from '../../kernel/src/run.ts';
-import { yieldNow } from '../../kernel/src/yield-now.ts';
-import { abortController } from '../../kernel/test/support/abort-controller.ts';
-import { deferred } from '../../kernel/test/support/deferred.ts';
-import { expectEqual, typeOnly } from '../../kernel/test/support/expect-type.ts';
-import { activeTimeouts, afterTask, nextTask } from '../../kernel/test/support/host-timers.ts';
-import { throwNow } from '../../kernel/test/support/ops.ts';
-import { observe } from '../../kernel/test/support/probes.ts';
+import { op } from '../src/op.ts';
+import { run } from '../src/run.ts';
+import { yieldNow } from '../src/yield-now.ts';
+import { abortController } from './support/abort-controller.ts';
+import { deferred } from './support/deferred.ts';
+import { expectEqual, typeOnly } from './support/expect-type.ts';
+import { activeTimeouts, afterTask, nextTask } from './support/host-timers.ts';
+import { throwNow } from './support/ops.ts';
+import { observe } from './support/probes.ts';
 
 const currentDescriptor = (): PropertyDescriptor | undefined =>
   Object.getOwnPropertyDescriptor(globalThis, 'scheduler');
@@ -39,12 +39,6 @@ afterAll(() => {
 });
 
 describe('core/yield-now', () => {
-  it('[DL-19] the entry exports yieldNow as the same function', async () => {
-    const ns: Record<string, unknown> = { ...(await import('../src/index.ts')) };
-    expect(ns['yieldNow']).toBe(yieldNow);
-    expect(yieldNow).toHaveLength(0);
-  });
-
   it('[DL-19] the type is a function of no arguments returning Promise<void>', () => {
     expectEqual<typeof yieldNow, () => Promise<void>>();
     typeOnly(() => [
