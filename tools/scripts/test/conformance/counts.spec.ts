@@ -50,7 +50,6 @@ const NO_COUNT_PACKAGES: readonly string[] = Object.freeze([
   'sync',
   'test',
   'wire',
-  'config',
 ]);
 
 const BAD_COUNTS: readonly (readonly [string, unknown])[] = Object.freeze([
