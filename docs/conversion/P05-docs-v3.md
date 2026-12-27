@@ -94,7 +94,7 @@ Target: new better-effect page "Coming from fp-ts" (migration and comparison sec
 | `Built-in caching` | package | `memo` in `@better-effect/cache` |  |
 | `Built-in batching` | package | `batch(loader)` in `@better-effect/cache` |  |
 | `Metrics` | standard | `@opentelemetry/api` metrics |  |
-| `Tracing` | standard | `traced("loadUser", op)` plus the OTel SDK |  |
+| `Tracing` | standard | `withSpan("loadUser", op)` plus the OTel SDK |  |
 | `Configuration` | package | `config()` in `@better-effect/config` |  |
 | `Immutable data structures (Chunk, HashSet, HashMap)` | platform | `ReadonlyArray`, `ReadonlySet`, `ReadonlyMap`, `Object.freeze`, `structuredClone` | optional `immutable` if you need persistent structures |
 | `Stream processing` | package | `@better-effect/stream` on async iterables / Web Streams |  |
@@ -2268,7 +2268,7 @@ Target: better-effect page "Errors" (`@better-effect/core`). Reason: Same page a
 - Short-circuit rule: first `fail` ends the body
 - Catch all: `orElse(op, handler)`; both outcomes: `settle`
 - Catch some: `recover(op, { Tag: handler })`; by predicate: `orElse(op, (e) => isX(e) ? … : fail(e))`
-- Named, traced ops: `traced("loadUser", op)` replaces `Effect.fn` span export
+- Named, traced ops: `withSpan("loadUser", op)` replaces `Effect.fn` span export
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
@@ -2874,7 +2874,7 @@ Target: better-effect page "Tooling" (`@better-effect/lint`, `@better-effect/cli
 |---|---|---|---|
 | `@effect/language-service (tsconfig plugin)` | tooling | not needed; `@better-effect/lint` for the few semantic checks | CC-10 |
 | `DevTools.layer / VS Code extension tracer` | standard | `@opentelemetry/sdk-node` with a local OTLP viewer | see Observability page |
-| `Effect.withSpan` | package | `traced("loadUser", op)` |  |
+| `Effect.withSpan` | package | `withSpan("loadUser", op)` |  |
 | `Effect.Service / Context.Tag` | not-needed | a plain deps type: `deps: { db: Db }`; implementation is any object | no tag class, CC-03 / C-07 |
 | `Effect.gen` | core | `op<{ errors: E; deps: R }>('loadUser')(async ({ use, fail, deps, signal, now }) => { … })` | `await use(sub)` replaces `yield*` |
 | `Effect.delay` | core | `await sleep(250); return use(sub)` | Ambient `sleep` (CC-04) |
@@ -3462,7 +3462,7 @@ What it teaches:
 
 Page disposition: keep: better-effect page "Observability with OpenTelemetry" (`@better-effect/opentelemetry`)
 
-Target: better-effect page "Observability with OpenTelemetry" (`@better-effect/opentelemetry`). Reason: Same page as v4. `traced("loadUser", op)`; SDK at the composition root (C24)
+Target: better-effect page "Observability with OpenTelemetry" (`@better-effect/opentelemetry`). Reason: Same page as v4. `withSpan("loadUser", op)`; SDK at the composition root (C24)
 
 ## better-effect page outline
 

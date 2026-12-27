@@ -366,7 +366,7 @@ Package fate: see package summary
 | `MaxOpsBeforeYield` | re-export | `not-needed` | Nothing to configure; in a long sync loop: `if (i % 1000 === 0) await new Promise((r) => setImmediate(r))` | No scheduler (DL-01) |
 | `MinimumTraceLevel` | re-export | `standard` | OTel sampler configuration (`OTEL_TRACES_SAMPLER=parentbased_traceidratio`, `OTEL_TRACES_SAMPLER_ARG=0.1`) | Same as CurrentTraceLevel |
 | `PreventSchedulerYield` | re-export | `not-needed` | Nothing to write; code between two `await`s already runs without interruption | No scheduler (DL-01) |
-| `Tracer` | re-export | `standard` | `trace.getTracer("my-service", version)` from `@opentelemetry/api`; `traced("loadUser", op)` from `@better-effect/opentelemetry` uses it | CC-07 |
+| `Tracer` | re-export | `standard` | `trace.getTracer("my-service", version)` from `@opentelemetry/api`; `withSpan("loadUser", op)` from `@better-effect/opentelemetry` uses it | CC-07 |
 | `CurrentLogAnnotations` | const | `not-needed` | `const log = deps.log.child({ requestId, tenant })` and pass `log` on | Bound fields are a logger feature |
 | `CurrentLogLevel` | const | `not-needed` | `deps.log.info(…)` / `deps.log.warn(…)`: the level is the method you call | No ambient "current level" |
 | `CurrentLogSpans` | const | `not-needed` | `const t0 = performance.now(); …; log.info({ ms: performance.now() - t0 }, "loaded")`, or a real span via `withSpan("load", op)` | Log spans are just elapsed time |
@@ -410,7 +410,7 @@ Twenty dials on a runtime better-effect does not have. The ones that mattered we
 - `References.CurrentTraceLevel` → OTel sampling: `new NodeSDK({ sampler: new ParentBasedSampler({ root: new TraceIdRatioBasedSampler(0.1) }) })`; per span: `span.setAttribute("level", "debug")`
 - `References.DisablePropagation` → `context.with(suppressTracing(context.active()), () => fetch(url, { signal }))` (`@opentelemetry/core`)
 - `References.MinimumTraceLevel` → OTel sampler configuration (`OTEL_TRACES_SAMPLER=parentbased_traceidratio`, `OTEL_TRACES_SAMPLER_ARG=0.1`)
-- `References.Tracer` → `trace.getTracer("my-service", version)` from `@opentelemetry/api`; `traced("loadUser", op)` from `@better-effect/opentelemetry` uses it
+- `References.Tracer` → `trace.getTracer("my-service", version)` from `@opentelemetry/api`; `withSpan("loadUser", op)` from `@better-effect/opentelemetry` uses it
 - `References.TracerEnabled` → Do not register an SDK (the OTel API is a no-op), or set `OTEL_SDK_DISABLED=true`
 - `References.TracerSpanAnnotations` → Resource attributes on the SDK for global ones; `trace.getActiveSpan()?.setAttributes({ tenant })` for local ones
 - `References.TracerSpanLinks` → `tracer.startActiveSpan("job", { links: [{ context: origin.spanContext() }] }, fn)`
