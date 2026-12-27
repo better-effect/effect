@@ -24,7 +24,7 @@ const STOP = new Error('stop now');
 const PROJECT: ProjectInfo = {
   cwd: CWD,
   tsconfig: `${CWD}/tsconfig.json`,
-  packageJson: {},
+  packageJSON: {},
   bundlerEntries: [],
   importStyle: 'packages',
   extension: '.ts',

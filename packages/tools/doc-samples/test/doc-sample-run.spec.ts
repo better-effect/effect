@@ -54,6 +54,11 @@ const PAGES: Readonly<Record<string, readonly string[]>> = {
     "import { runMain } from '@better-effect/core';",
     'console.log(typeof runMain);',
   ]),
+  'docs/agent-guide/guide.md': page('ts', [
+    "import { z } from 'zod/mini';",
+    "console.log(z.parse(z.string(), 'a'));",
+  ]),
+  'docs/agent-guide/notes.txt': page('ts', ["const unread: number = 'x';"]),
   [`${DOCS}/missing-package.md`]: page('ts', [
     "import { gone } from '@better-effect/not-a-package';",
     'console.log(gone);',
@@ -86,15 +91,18 @@ const scratchNames = (): ReadonlySet<string> =>
     ? new Set(readdirSync(SCRATCH_PARENT).filter((name) => name.startsWith('run-')))
     : new Set();
 
-const SLEEP_CELL = new Int32Array(new SharedArrayBuffer(4));
-
-function leftoversSince(before: ReadonlySet<string>): readonly string[] {
+async function leftoversSince(before: ReadonlySet<string>): Promise<readonly string[]> {
   const deadline = Date.now() + SETTLE_MS;
-  let extra = [...scratchNames()].filter((name) => !before.has(name));
-  while (extra.length > 0 && Date.now() < deadline) {
-    Atomics.wait(SLEEP_CELL, 0, 0, POLL_MS);
-    extra = [...scratchNames()].filter((name) => !before.has(name));
-  }
+  let extra: readonly string[] = [];
+  await expect
+    .poll(
+      () => {
+        extra = [...scratchNames()].filter((name) => !before.has(name));
+        return extra.length === 0 || Date.now() >= deadline;
+      },
+      { interval: POLL_MS, timeout: 2 * SETTLE_MS },
+    )
+    .toBe(true);
   return extra;
 }
 
@@ -103,8 +111,8 @@ describe('doc sample run: the whole gate over fixture pages', () => {
     '[DX-19] a block that type-checks and exits 0 gives no problem; this case runs the sample for real, so it fails if the scratch folder sits under node_modules',
     () => {
       const report = sharedReport();
-      expect(report.pages).toBe(14);
-      expect(report.samples).toBe(13);
+      expect(report.pages).toBe(15);
+      expect(report.samples).toBe(14);
       expect(problemsOf(report, `${DOCS}/ok.md`)).toStrictEqual([]);
       expect(problemsOf(report, `${DOCS}/ok-twin.md`)).toStrictEqual([]);
       expect(report.problems.map(({ file }) => file).toSorted()).toStrictEqual(
@@ -241,7 +249,7 @@ describe('doc sample run: the whole gate over fixture pages', () => {
 
   it(
     '[DX-28] after a passing run and after a failing run, the scratch parent holds no run folder that was not there before',
-    () => {
+    async () => {
       const before = scratchNames();
       const passing = runDocSamples({
         pageRoot: pageRootWith({ [`${DOCS}/ok.md`]: PAGES[`${DOCS}/ok.md`] ?? [] }),
@@ -250,7 +258,7 @@ describe('doc sample run: the whole gate over fixture pages', () => {
       });
       expect(passing.problems).toStrictEqual([]);
       expect(passing.samples).toBe(1);
-      expect(leftoversSince(before)).toStrictEqual([]);
+      expect(await leftoversSince(before)).toStrictEqual([]);
       const failing = runDocSamples({
         pageRoot: pageRootWith({
           [`${DOCS}/type-error.md`]: PAGES[`${DOCS}/type-error.md`] ?? [],
@@ -260,7 +268,7 @@ describe('doc sample run: the whole gate over fixture pages', () => {
         settings: SETTINGS.run,
       });
       expect(failing.problems.length).toBeGreaterThan(0);
-      expect(leftoversSince(before)).toStrictEqual([]);
+      expect(await leftoversSince(before)).toStrictEqual([]);
     },
     RUN_TIMEOUT_MS,
   );
@@ -277,6 +285,20 @@ describe('doc sample run: the whole gate over fixture pages', () => {
     },
     RUN_TIMEOUT_MS,
   );
+
+  it(
+    '[DX-40] an agent-guide page with a zod/mini sample runs and counts as a sample',
+    () => {
+      const report = sharedReport();
+      expect(problemsOf(report, 'docs/agent-guide/guide.md')).toStrictEqual([]);
+      expect(report.samples).toBe(14);
+    },
+    RUN_TIMEOUT_MS,
+  );
+
+  it('[DX-41] [regression] a text file in the agent guide is not read', () => {
+    expect(problemsOf(sharedReport(), 'docs/agent-guide/notes.txt')).toStrictEqual([]);
+  });
 });
 
 describe('doc sample run: pages with nothing to run', () => {
