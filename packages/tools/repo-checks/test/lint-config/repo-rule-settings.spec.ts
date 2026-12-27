@@ -28,7 +28,7 @@ const catalogueRow = (id: string): CatalogueRow => {
   return found;
 };
 
-const settingsOfID = (id: string): readonly InternalSetting[] => settingsOf(catalogueRow(id));
+const settingsOfId = (id: string): readonly InternalSetting[] => settingsOf(catalogueRow(id));
 
 const ruleNamesOf = (blocks: readonly HostBlock[]): readonly string[] =>
   blocks.flatMap((block) => Object.keys(block.rules));
@@ -37,7 +37,7 @@ const entryOf = (blocks: readonly HostBlock[], name: string): unknown =>
   blocks.map((block) => block.rules[name]).findLast((entry) => entry !== undefined);
 
 const rootOptionsOf = (id: string): unknown =>
-  settingsOfID(id).find((setting) => setting.gate === 'root')?.options;
+  settingsOfId(id).find((setting) => setting.gate === 'root')?.options;
 
 const recommendedOptionsOf = (id: string): unknown =>
   borrowed.recommended.find((candidate) => candidate.id === id)?.options;
@@ -50,11 +50,11 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
   });
 
   it('[RRS-02] a rule with no table entry gets the default settings: root at its severity and changed for a recommended rule, changed only for another rule, root error and changed for a migrate rule, none for a borrowed rule', () => {
-    expect(settingsOfID('no-fail-without-return')).toStrictEqual([
+    expect(settingsOfId('no-fail-without-return')).toStrictEqual([
       { gate: 'root', level: 'error' },
       { gate: 'changed', level: 'error' },
     ]);
-    expect(settingsOfID('migrate-pipe')).toStrictEqual([
+    expect(settingsOfId('migrate-pipe')).toStrictEqual([
       { gate: 'changed', level: 'error' },
       { gate: 'root', level: 'error' },
     ]);
@@ -62,7 +62,7 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
   });
 
   it('[RRS-03] each repository-only row runs in this repository, each setting names a known gate, and a backlog row runs nowhere', () => {
-    for (const id of REPO_ONLY_IDS) expect(settingsOfID(id).length, id).toBeGreaterThan(0);
+    for (const id of REPO_ONLY_IDS) expect(settingsOfId(id).length, id).toBeGreaterThan(0);
     for (const row of CATALOGUE) {
       const settings = settingsOf(row);
       for (const setting of settings) expect(['root', 'changed'], row.id).toContain(setting.gate);
@@ -92,21 +92,21 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
 
   it("[RRS-05] a row's user presets and its repository settings are independent", () => {
     expect(rowOf('no-pipe-chains')?.presets).toContain('recommended');
-    expect(settingsOfID('no-pipe-chains').length).toBeGreaterThan(0);
+    expect(settingsOfId('no-pipe-chains').length).toBeGreaterThan(0);
     expect(rowOf('kernel-boundary')?.presets).toStrictEqual([]);
-    expect(settingsOfID('kernel-boundary').map((setting) => setting.gate)).toContain('changed');
+    expect(settingsOfId('kernel-boundary').map((setting) => setting.gate)).toContain('changed');
   });
 
   it('[RRS-06] the L3 row no-conflicting-dep-names runs in no lint gate, and no-hand-rolled-cache runs at both gates at error', () => {
-    expect(settingsOfID('no-conflicting-dep-names')).toStrictEqual([]);
-    expect(settingsOfID('no-hand-rolled-cache')).toStrictEqual([
+    expect(settingsOfId('no-conflicting-dep-names')).toStrictEqual([]);
+    expect(settingsOfId('no-hand-rolled-cache')).toStrictEqual([
       { gate: 'root', level: 'error' },
       { gate: 'changed', level: 'error' },
     ]);
   });
 
   it('[RRS-07] kernel-boundary is off at the root gate for the kernel folder and a warning for every other file', () => {
-    const root = settingsOfID('kernel-boundary').filter((setting) => setting.gate === 'root');
+    const root = settingsOfId('kernel-boundary').filter((setting) => setting.gate === 'root');
     expect(root.map(({ level, files }) => ({ level, files }))).toStrictEqual([
       { level: 'warn', files: undefined },
       { level: 'off', files: ['kernel'] },
@@ -114,7 +114,7 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
   });
 
   it('[NCB-11] naming-convention is a warning at the root and an error on the changed files, for every TypeScript file, with the exact options', () => {
-    expect(settingsOfID(NAMING_ROW)).toStrictEqual([
+    expect(settingsOfId(NAMING_ROW)).toStrictEqual([
       {
         gate: 'root',
         level: 'warn',
@@ -127,7 +127,7 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
   });
 
   it('[RRS-08] no-raw-throw is an error at both gates and has no off setting', () => {
-    expect(settingsOfID('no-raw-throw')).toStrictEqual([
+    expect(settingsOfId('no-raw-throw')).toStrictEqual([
       { gate: 'changed', level: 'error' },
       { gate: 'root', level: 'error', files: ['ts'] },
     ]);
@@ -148,7 +148,7 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
   });
 
   it('[CR-3] the as ban is one root setting at error on every TypeScript file with the option assertionStyle never and no changed setting', () => {
-    expect(settingsOfID(ASSERTION_ROW)).toEqual([
+    expect(settingsOfId(ASSERTION_ROW)).toEqual([
       { gate: 'root', level: 'error', files: ['ts'], options: [NEVER] },
     ]);
   });
@@ -167,7 +167,7 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
   });
 
   it('[RQ-13] [regression] the explicit-return-type settings keep the root error on source files (DL-379)', () => {
-    const settings = settingsOfID('explicit-return-type');
+    const settings = settingsOfId('explicit-return-type');
     const onSource = settings.find(
       (setting) => setting.gate === 'root' && setting.files?.join() === SRC.join(),
     );
@@ -183,7 +183,7 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
 
   it('[DEN-22] the no-duplicate-error-name settings set the option on package sources only, by scope name and scope reference', () => {
     expect(
-      settingsOfID('no-duplicate-error-name').filter((setting) => setting.files !== undefined),
+      settingsOfId('no-duplicate-error-name').filter((setting) => setting.files !== undefined),
     ).toStrictEqual([
       {
         gate: 'root',
@@ -195,7 +195,7 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
   });
 
   it('[IOO-20] the no-io-outside-op settings make it an error at both gates on the sources without the kernel', () => {
-    const settings = settingsOfID('no-io-outside-op');
+    const settings = settingsOfId('no-io-outside-op');
     expect(settings).toHaveLength(5);
     expect(settings).toContainEqual({ gate: 'changed', level: 'off' });
     expect(settings).toContainEqual({
@@ -217,14 +217,14 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
   it('[NRP-05] no-repo-paths runs on the sources of every package with the top-level folders and the root files, at both gates', () => {
     expect(rowOf('no-repo-paths')?.presets).toStrictEqual([]);
     const options = [{ folders: scopeRef('top-level-folders'), files: scopeRef('root-files') }];
-    expect(settingsOfID('no-repo-paths')).toStrictEqual([
+    expect(settingsOfId('no-repo-paths')).toStrictEqual([
       { gate: 'root', level: 'error', files: PACKAGE_SRC, options },
       { gate: 'changed', level: 'error', files: PACKAGE_SRC, options },
     ]);
   });
 
   it('[NUAT-20] no-unwrap-as-throw is an error at both gates and has no off setting', () => {
-    expect(settingsOfID('no-unwrap-as-throw')).toStrictEqual([
+    expect(settingsOfId('no-unwrap-as-throw')).toStrictEqual([
       { gate: 'changed', level: 'error' },
       { gate: 'root', level: 'error', files: ['ts'] },
     ]);

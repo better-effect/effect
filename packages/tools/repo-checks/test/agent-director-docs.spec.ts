@@ -284,7 +284,7 @@ function problemsOf(
   });
 }
 
-describe('agent-director docs: unit tests generated from this BDD description: Given the route files, the markers file, the limits file and the inputs file of the process, When the agent-director code that mirrors them is compared with them, Then every switch line that the agent-director decides is in the inventory with the same words, no line of the inventory is stale, the marker prefixes come from the markers file, the limits file gives the watch limits, the inputs file names each input that the code requires, every row of the tables is named by a step, a swap names its row and its outcome, and a blocked end names its record', () => {
+describe('agent-director docs', () => {
   for (const routeFile of ['by-state', 'in-plan-review', 'in-code-review', 'in-merge'] as const) {
     it(`[ADDOC-01-${routeFile}] each switch line of ${routeFile}.md is in the inventory with the same condition and the same file to read, in the same order`, () => {
       expect(problemsOf(routeFile, read(`${ROUTES}/${routeFile}.md`))).toStrictEqual([]);

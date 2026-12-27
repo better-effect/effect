@@ -71,7 +71,7 @@ async function valueOf<A>(operation: Op<A>): Promise<A> {
   return result.kind === 'ok' ? result.value : panic(new Error(`op ended as ${result.kind}`));
 }
 
-describe('wiring gating: unit tests generated from this BDD description: Given a wiring context with the start commit and the self paths of the config, When the gate runtime is built, Then the runner fingerprint is the tree of each self path at the start commit, it is undefined when the start commit is unknown, the main clone was not clean at the start or a tree cannot be read, the Node version and the pnpm version are part of it, it is read once, and the passes are kept only in the memory of the process, shared by all slots, never in a file, and the executor of CI exists only when the config names it (ADWG-11), with the kind overflow a gate goes to CI only over its bound (ADWG-16), and the key of the parts of a lint gate reaches the gates only when the config has it (ADWG-12)', () => {
+describe('wiring gating', () => {
   it('[ADWG-01] the runner fingerprint lists the tree of each self path at the start commit, in the order of the config (valid)', async () => {
     const { c } = contextOf();
     expect(await valueOf(runnerOf(c)())).toBe(

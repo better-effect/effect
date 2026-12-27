@@ -74,7 +74,7 @@ async function finished(state: WorkState, keepChange: boolean) {
   return { bench, end, said: bench.followUps.map((each) => each.lines.join(' ')).join(' | ') };
 }
 
-describe('order-example: unit tests generated from this BDD description: Given the example result that a work order shows, When the director checks its evidence and the order of its effects, Then the example of each state passes, the same example with no verification is refused, and with changed files in the worktree the example of a code state is committed and no example is sent back for them', () => {
+describe('order-example', () => {
   const orders = WORK_STATE_NAMES.filter((state) => state !== 'decide').map((state) =>
     sampleOrder({
       state,

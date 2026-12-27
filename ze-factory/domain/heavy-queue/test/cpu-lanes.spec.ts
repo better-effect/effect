@@ -14,7 +14,7 @@ const TARGET: CpuTargetConfig = {
   eventEverySeconds: 60,
 };
 
-describe('the lanes that follow the CPU: unit tests generated from this BDD description: Given a total of lanes, Then a group uses what the others leave and keeps its own part when they want more (HVQ-190); Given idle cores and many waiting jobs, When the queue has a CPU target, Then more jobs run than the fixed width and an event tells it, and with no target the width is fixed (HVQ-191), and busy cores add none (HVQ-192), and the depths tell the width in use (HVQ-197)', () => {
+describe('the lanes that follow the CPU', () => {
   it('[HVQ-190] a group takes the lanes that the others do not use and gives them back (valid, invalid)', () => {
     const busy = { running: 5, waiting: 9 };
     expect(shareOf(13, WIDTHS, { long: NONE, short: busy, prepare: NONE }, 'short')).toBe(13);

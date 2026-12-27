@@ -38,7 +38,7 @@ const TABLE = {
   },
 };
 
-describe('price table: unit tests generated from this BDD description: Given a price table file, When it is parsed or a model is looked up, Then valid rows load, a row with no rates or a table with no checked date is refused, and a model id with a context mark, a date or an alias finds its row', () => {
+describe('price table', () => {
   it('[PRC-01] parses a table with its checked date, its rows and an optional source into the whole table (valid)', () => {
     expect(parsePrices(TABLE)).toStrictEqual({
       checked: '2026-12-21',

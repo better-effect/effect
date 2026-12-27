@@ -17,7 +17,7 @@ function runsDone(state: ReturnType<typeof sampleState>): readonly number[] {
   return state.slots.map((slot) => slot.runsDone);
 }
 
-describe('state cell: unit tests generated from this BDD description: Given a cell on a fake store, When two slots update it at once, Then both changes are kept, writes run in call order, and a failed write keeps the old state', () => {
+describe('state cell', () => {
   it('[ADSC-01] two parallel updates are both kept, and the writes follow the call order', async () => {
     const files = fakeFiles();
     const cell = stateCell(files.state, twoSlotState());
@@ -83,7 +83,7 @@ describe('state cell: unit tests generated from this BDD description: Given a ce
   });
 });
 
-describe('state cell health: unit tests generated from this BDD description: Given a cell that keeps its value when a write fails, When a write fails and later writes work, Then the cell reports unwritten with the first time and the error, keeps the new value in memory, reports ok after the next good write, and a strict cell fails as before', () => {
+describe('state cell health', () => {
   it('[ADDG-06] a failed write keeps the new value in memory and reports unwritten with the error and the first time (valid)', async () => {
     const files = fakeFiles();
     let at = 1000;
