@@ -1,7 +1,0 @@
-HEAD:packages/cli/test/codemod-option-throws.spec.ts
-HEAD:packages/lint/test/mapping-table.spec.ts
-HEAD:packages/lint/test/rules/migrate-option.spec.ts
-HEAD:ze-factory/apps/tap-bridge/test/options.spec.ts
-origin/main:packages/lint/test/mapping-table.spec.ts
-origin/main:packages/lint/test/rules/migrate-option.spec.ts
-origin/main:ze-factory/apps/tap-bridge/test/options.spec.ts
