@@ -27,7 +27,7 @@ export function discoverFocus(calls: readonly ts.CallExpression[], facts: Facts)
     if (callee.root !== SUITE_CALLEE) continue;
     const below = discoverFocus(suiteCalls(call), facts);
     facts.focusBelow.set(call, below);
-    found = found || below;
+    found ||= below;
   }
   return found;
 }

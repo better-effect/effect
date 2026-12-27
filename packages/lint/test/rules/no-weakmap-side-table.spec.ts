@@ -1,10 +1,9 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
-import type { Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { noWeakmapSideTableRule } from '../../src/rules/no-weakmap-side-table.ts';
-import { runRuleCases } from '../harness.ts';
+import { rulesOf, runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report, reportAt } from '../support/cases.ts';
 import type { ExpectedReport } from '../support/cases.ts';
@@ -190,7 +189,7 @@ function eslintMessagesOf(code: string): readonly Linter.LintMessage[] {
         languageOptions: { parser: tseslint.parser },
         linterOptions: { reportUnusedDisableDirectives: 'off' },
         plugins: {
-          [PLUGIN_NAME]: { rules: plugin.rules as unknown as Record<string, Rule.RuleModule> },
+          [PLUGIN_NAME]: { rules: rulesOf(plugin) },
         },
         rules: { [RULE_ID]: 'error' },
       },
@@ -227,18 +226,20 @@ describe('no-weakmap-side-table directives in an ESLint configuration', () => {
   it('[WS-08] a disable-next-line directive that cites a decision id silences the table and is not reported (valid)', () => {
     const code = source(`// eslint-disable-next-line ${RULE_ID} -- ${DECISION_REASON}`, TABLE_LINE);
 
-    expect(eslintMessagesOf(code)).toEqual([]);
+    expect(eslintMessagesOf(code)).toStrictEqual([]);
   });
 
   for (const [what, directive] of UNDECIDED_DIRECTIVES) {
     it(`[WS-09] a disable-next-line directive with ${what} is reported once, on the comment (invalid)`, () => {
-      expect(reportsOf(source(directive, TABLE_LINE))).toEqual([['disableWithoutDecision', 1]]);
+      expect(reportsOf(source(directive, TABLE_LINE))).toStrictEqual([
+        ['disableWithoutDecision', 1],
+      ]);
     });
   }
 
   for (const [host, directive] of FOREIGN_SPELLINGS) {
     it(`[WS-09] the ${host} spelling is not read by ESLint, so the directive is reported beside the table (edge)`, () => {
-      expect(reportsOf(source(directive, TABLE_LINE))).toEqual([
+      expect(reportsOf(source(directive, TABLE_LINE))).toStrictEqual([
         ['disableWithoutDecision', 1],
         ['sideTable', 2],
       ]);
@@ -246,7 +247,7 @@ describe('no-weakmap-side-table directives in an ESLint configuration', () => {
   }
 
   it('[WS-09] a disable-next-line directive that does not name the rule is not reported (edge)', () => {
-    expect(reportsOf(source('// eslint-disable-next-line no-console', TABLE_LINE))).toEqual([
+    expect(reportsOf(source('// eslint-disable-next-line no-console', TABLE_LINE))).toStrictEqual([
       ['sideTable', 2],
     ]);
   });

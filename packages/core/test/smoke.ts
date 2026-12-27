@@ -16,7 +16,7 @@ class Bad extends NamedError('Bad') {}
 
 const broken = process.env['CORE_SMOKE_BREAK'] === '1';
 
-const inner = op('inner')(() => Promise.resolve(1));
+const inner = op('inner')(async () => Promise.resolve(1));
 const outer = op('outer')(async (ctx) => (await ctx.use(inner)) + 1);
 check('use', await run(outer), { kind: 'ok', value: 2 });
 
@@ -26,7 +26,7 @@ check('recover', await run(recover(failing, { Bad: () => 'fallback' })), {
   value: 'fallback',
 });
 
-const three = [1, 2, 3].map((n) => op('three')(() => Promise.resolve(n)));
+const three = [1, 2, 3].map((n) => op('three')(async () => Promise.resolve(n)));
 check('all', await run(all(three)), {
   kind: 'ok',
   value: broken ? [1, 2, 4] : [1, 2, 3],
@@ -42,14 +42,14 @@ await clock.advance(10);
 const limitedOutcome = await limited;
 check('timeout', limitedOutcome.kind, 'failure');
 
-check('airlock', await run(guardedCall(airlock, () => Promise.resolve(5))), {
+check('airlock', await run(guardedCall(airlock, async () => Promise.resolve(5))), {
   kind: 'ok',
   value: 5,
 });
 
 let released = 0;
 const lease = resource(
-  op('smoke-57')(() => Promise.resolve('conn')),
+  op('smoke-57')(async () => Promise.resolve('conn')),
   () => {
     released += 1;
   },

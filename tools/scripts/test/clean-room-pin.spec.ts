@@ -9,11 +9,20 @@ const OTHER_CLONE = 'effect-4.2.0';
 const OLD_PIN = '584c9e090c744210543fae05d03ef1082a0f5489';
 const CHECKOUT = /git -C ai-plans\/upstream\/([\w.-]+) checkout\s+([0-9a-f]{7,40})\b/gu;
 const PINNED_FILES: readonly string[] = Object.freeze([
-  '.github/workflows/ci.yml',
-  '.github/workflows/merge-queue.yml',
-  'docs/process.md',
-  'docs/agent-guide/prerequisites.md',
+  '.github/actions/setup/action.yml',
+  'ai-sdlc/repository/setup/upstream.md',
+  'ai-sdlc/humans-readme/prerequisites.md',
 ]);
+
+const GATE_WORKFLOW = '.github/workflows/runner-gates.yml';
+
+const actionCheckoutOf = (commit: string): string =>
+  [
+    '          repository: Effect-TS/effect',
+    `          ref: ${commit}`,
+    `          path: ai-plans/upstream/${GATE_CLONE}`,
+    '',
+  ].join('\n');
 
 const checkoutOf = (clone: string, commit: string): string =>
   `git -C ai-plans/upstream/${clone} checkout ${commit}`;
@@ -39,6 +48,13 @@ describe('[clean-room-pin] the clean-room reference commit', () => {
       expect(pinProblems(readFileSync(path.join(REPO_ROOT, file), 'utf8'))).toEqual([]);
     },
   );
+
+  it('[CP-03] the workflow of the runner gates checks out the reference at the pin', () => {
+    const text = readFileSync(path.join(REPO_ROOT, GATE_WORKFLOW), 'utf8');
+    expect(text.split(actionCheckoutOf(EFFECT_PIN))).toHaveLength(2);
+    expect(text.match(/Effect-TS\/effect/gu)).toHaveLength(1);
+    expect(text).not.toContain(actionCheckoutOf(OLD_PIN));
+  });
 
   it('[CP-02] [regression] a text with one gate checkout at the pin has no problem', () => {
     expect(pinProblems(`run: ${checkoutOf(GATE_CLONE, EFFECT_PIN)}\n`)).toEqual([]);

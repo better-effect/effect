@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { main } from '../export-drift-report.ts';
-import { useConsoleCapture } from './support/console.ts';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 import { isolateGit, restoreEnvironment } from './support/export-drift-environment.ts';
 
 const MISSING = 'exports no table names';
@@ -117,7 +117,7 @@ async function run(args: readonly string[], cwd: string = folder): Promise<Run> 
 
 async function reportOf(made: Fixture): Promise<string> {
   const result = await run(argumentsOf(made));
-  expect({ code: result.code, err: result.err }).toEqual({ code: 0, err: '' });
+  expect({ code: result.code, err: result.err }).toStrictEqual({ code: 0, err: '' });
   expect(result.out.split('\n')[0]).toBe(`export drift against ${made.pin}`);
   return result.out;
 }
@@ -155,7 +155,7 @@ afterEach(() => {
 describe('export-drift', () => {
   it('[ED-01] an export that no row of its module names is listed', async () => {
     const made = fixture(SMALL, { 'fix/Alpha': [quoted('one')], 'fix/Beta': [quoted('three')] });
-    expect(section(await reportOf(made), MISSING)).toEqual(['fix/Alpha.two']);
+    expect(section(await reportOf(made), MISSING)).toStrictEqual(['fix/Alpha.two']);
   });
 
   it('[ED-02] a row that names nothing the release exports is listed', async () => {
@@ -163,7 +163,7 @@ describe('export-drift', () => {
       'fix/Alpha': [quoted('one'), quoted('two'), quoted('ghost')],
       'fix/Beta': [quoted('three')],
     });
-    expect(section(await reportOf(made), UNKNOWN)).toEqual(['fix/Alpha.ghost']);
+    expect(section(await reportOf(made), UNKNOWN)).toStrictEqual(['fix/Alpha.ghost']);
   });
 
   it('[ED-03] modules without a table and tables without a module are listed', async () => {
@@ -175,7 +175,7 @@ describe('export-drift', () => {
     const untabled = section(report, UNTABLED);
     expect(untabled).toHaveLength(1);
     expect(untabled[0]).toMatch(/^fix\/Alpha\D+2\D*$/);
-    expect(section(report, LACKING)).toEqual(['fix/Gone']);
+    expect(section(report, LACKING)).toStrictEqual(['fix/Gone']);
   });
 
   it('[ED-04] a grouping row covers its module', async () => {
@@ -184,8 +184,8 @@ describe('export-drift', () => {
       'fix/Beta': [quoted('three')],
     });
     const report = await reportOf(made);
-    expect(section(report, MISSING)).toEqual([]);
-    expect(section(report, UNKNOWN)).toEqual([]);
+    expect(section(report, MISSING)).toStrictEqual([]);
+    expect(section(report, UNKNOWN)).toStrictEqual([]);
     expect(report.split('\n')).toContain(`${GROUPED}: 1`);
   });
 
@@ -201,8 +201,8 @@ describe('export-drift', () => {
       'fix/Silent': [quoted('open')],
     });
     const report = await reportOf(made);
-    expect(section(report, MISSING)).toEqual([]);
-    expect(section(report, UNKNOWN)).toEqual([]);
+    expect(section(report, MISSING)).toStrictEqual([]);
+    expect(section(report, UNKNOWN)).toStrictEqual([]);
   });
 
   it('[ED-06] a name cell with a kind or a destructuring counts for its names', async () => {
@@ -217,8 +217,8 @@ describe('export-drift', () => {
       'fix/Kinds': ['`Config` (class)', quoted('{ $match: match, Added }')],
     });
     const report = await reportOf(made);
-    expect(section(report, MISSING)).toEqual([]);
-    expect(section(report, UNKNOWN)).toEqual([]);
+    expect(section(report, MISSING)).toStrictEqual([]);
+    expect(section(report, UNKNOWN)).toStrictEqual([]);
   });
 
   it('[ED-07] every export form is read', async () => {
@@ -240,7 +240,7 @@ describe('export-drift', () => {
     };
     const ids = ['fix/Forms', 'fix/Other', 'fix/Types', 'group/Top', 'group/leaf/Deep'];
     const report = await reportOf(fixture(files, dummyTables(ids)));
-    expect(section(report, MISSING)).toEqual([
+    expect(section(report, MISSING)).toStrictEqual([
       'fix/Forms.Space',
       'fix/Forms.default',
       'fix/Forms.left',
@@ -251,8 +251,8 @@ describe('export-drift', () => {
       'group/Top.top',
       'group/leaf/Deep.deep',
     ]);
-    expect(section(report, UNTABLED)).toEqual([]);
-    expect(section(report, LACKING)).toEqual([]);
+    expect(section(report, UNTABLED)).toStrictEqual([]);
+    expect(section(report, LACKING)).toStrictEqual([]);
     expect(report).not.toContain('buried');
     expect(report).not.toContain('internal/');
   });
@@ -274,15 +274,105 @@ describe('export-drift', () => {
     for (const title of [UNTABLED, LACKING, MISSING, UNKNOWN]) {
       const entries = section(report, title);
       expect(entries.length).toBeGreaterThanOrEqual(2);
-      expect(entries).toEqual([...entries].sort());
+      expect(entries).toStrictEqual([...entries].toSorted());
     }
-    expect(section(report, LACKING)).toEqual(['fix/Missing', 'fix/lost']);
-    expect(section(report, MISSING)).toEqual(['fix/Both.Yankee', 'fix/Both.zulu']);
-    expect(section(report, UNKNOWN)).toEqual(['fix/Both.Uniform', 'fix/Both.victor']);
+    expect(section(report, LACKING)).toStrictEqual(['fix/Missing', 'fix/lost']);
+    expect(section(report, MISSING)).toStrictEqual(['fix/Both.Yankee', 'fix/Both.zulu']);
+    expect(section(report, UNKNOWN)).toStrictEqual(['fix/Both.Uniform', 'fix/Both.victor']);
     const outside = section(
       await reportOf(fixture(files, dummyTables(['fix/outA', 'fix/OutB']), 'outside')),
       OUTSIDE,
     );
-    expect(outside).toEqual(['fix/OutB', 'fix/outA']);
+    expect(outside).toStrictEqual(['fix/OutB', 'fix/outA']);
+  });
+
+  it('[ED-25] a module that reaches an outside package through stars is marked', async () => {
+    const files = {
+      ...pack(
+        'carrier',
+        { 'index.ts': "export * from 'outside';" },
+        'fixture-carrier',
+        './src/index.ts',
+      ),
+      ...pack('fix', {
+        'internal/bridge.ts': "export * from 'fixture-carrier';",
+        'near.ts': "export * from './internal/bridge.ts';",
+        'far.ts': "export * from './near.ts';",
+        'space.ts': "export * as carrier from 'fixture-carrier';",
+      }),
+    };
+    const ids = ['carrier/index', 'fix/far', 'fix/near', 'fix/space'];
+    const report = await reportOf(fixture(files, dummyTables(ids)));
+    expect(section(report, OUTSIDE)).toStrictEqual(['carrier/index', 'fix/far', 'fix/near']);
+    expect(section(report, UNKNOWN)).toStrictEqual([`fix/space.${DUMMY}`]);
+  });
+
+  it('[ED-26] [regression] modules that star each other share the outside mark', async () => {
+    const files = pack('fix', {
+      'cycA.ts': "export * from './cycB.ts';\nexport * from 'outside';",
+      'cycB.ts': "export * from './cycC.ts';",
+      'cycC.ts': "export * from './cycA.ts';",
+      'loopA.ts': "export * from './loopB.ts';",
+      'loopB.ts': "export * from './loopA.ts';",
+    });
+    const ids = ['fix/cycA', 'fix/cycB', 'fix/cycC', 'fix/loopA', 'fix/loopB'];
+    const report = await reportOf(fixture(files, dummyTables(ids)));
+    expect(section(report, OUTSIDE)).toStrictEqual(['fix/cycA', 'fix/cycB', 'fix/cycC']);
+    expect(section(report, UNKNOWN)).toStrictEqual([`fix/loopA.${DUMMY}`, `fix/loopB.${DUMMY}`]);
+  });
+
+  it('[ED-27] a name re-exported by name from an outside star is exported', async () => {
+    const files = pack('fix', {
+      'wrapper.ts': "export * from 'outside';",
+      'picked.ts': "export { borrowed } from './wrapper.ts';",
+      'renamed.ts': "import { borrowed as own } from './wrapper.ts';\nexport { own as taken };",
+      'far.ts': "export * from './picked.ts';",
+    });
+    const made = fixture(files, {
+      'fix/far': [quoted('borrowed'), quoted(DUMMY)],
+      'fix/picked': [quoted('borrowed'), quoted(DUMMY)],
+      'fix/renamed': [quoted('taken'), quoted(DUMMY)],
+    });
+    const report = await reportOf(made);
+    expect(section(report, OUTSIDE)).toStrictEqual(['fix/wrapper']);
+    expect(section(report, MISSING)).toStrictEqual([]);
+    expect(section(report, UNKNOWN)).toStrictEqual([
+      `fix/far.${DUMMY}`,
+      `fix/picked.${DUMMY}`,
+      `fix/renamed.${DUMMY}`,
+    ]);
+  });
+
+  it('[ED-28] [regression] a name that no outside star can give stays unknown', async () => {
+    const files = pack('fix', {
+      'plain.ts': 'export const kept = 1;',
+      'inner.ts': "export * from './plain.ts';",
+      'wrapper.ts': "export * from 'outside';",
+      'missing.ts': "export { ghost } from './inner.ts';",
+      'fallen.ts': "export { default } from './wrapper.ts';",
+    });
+    const made = fixture(files, {
+      'fix/fallen': [quoted('default')],
+      'fix/missing': [quoted('ghost')],
+    });
+    expect(section(await reportOf(made), UNKNOWN)).toStrictEqual([
+      'fix/fallen.default',
+      'fix/missing.ghost',
+    ]);
+  });
+
+  it('[ED-29] [regression] a declaration of the release wins over an outside star', async () => {
+    const files = pack('fix', {
+      'a.ts': 'export const x = 1;\n/** @internal */\nexport const buried = 2;',
+      'b.ts': 'export const x = 3;',
+      'mixed.ts': "export * from 'outside';\nexport * from './a.ts';",
+      'clash.ts': "export * from 'outside';\nexport * from './a.ts';\nexport * from './b.ts';",
+      'one.ts': "export { buried, x } from './mixed.ts';",
+      'two.ts': "export { x } from './clash.ts';",
+    });
+    const made = fixture(files, { 'fix/one': [quoted(DUMMY)], 'fix/two': [quoted('x')] });
+    const report = await reportOf(made);
+    expect(section(report, MISSING)).toStrictEqual(['fix/one.x']);
+    expect(section(report, UNKNOWN)).toStrictEqual([`fix/one.${DUMMY}`, 'fix/two.x']);
   });
 });

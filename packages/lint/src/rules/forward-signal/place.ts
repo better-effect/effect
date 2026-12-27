@@ -1,10 +1,11 @@
 import type { Fix, Fixer } from '@oxlint/plugins';
-import type { Scope } from '@oxlint/plugins';
+import type { Scope, SourceCode } from '@oxlint/plugins';
 import { isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import {
   contextAccessOf,
   emptyParens,
+  hasUseStrictDirective,
   isAirlockCallback,
   isFunctionNode,
   isOpBody,
@@ -12,31 +13,39 @@ import {
 import type { CoreNames } from '../../kit/core-ops.ts';
 import { addToObjectPattern } from '../../kit/edits.ts';
 
-/** Where the run signal comes from at a call, and what a suggestion must add to make it reachable. */
 export interface SignalPlace {
-  /** How the signal is written at the call: `signal`, `sig`, `ctx.signal`. */
   readonly valueText: string;
-  /** Edits that bring the signal into the function; empty when it is already there. */
   readonly edits: (fixer: Fixer) => readonly Fix[];
-  /** Name that must not be declared between the call and the place (or in the place when it is added). */
   readonly guardName: string;
-  /** True when the signal is added to the place, so the place itself must not declare `guardName`. */
   readonly adds: boolean;
+  readonly writable: boolean;
 }
+
+export type AirlockCallee = (callee: NodeRecord) => boolean;
 
 const NO_EDITS = (): readonly Fix[] => [];
 
-/** Nearest enclosing function (any depth) that is an op body or an airlock callback. */
+function isCalledOnAirlock(fn: NodeRecord, isAirlockCallee: AirlockCallee): boolean {
+  const call = parentOf(fn);
+  if (call?.['type'] !== 'CallExpression') return false;
+  const args = call['arguments'];
+  const callee = call['callee'];
+  return Array.isArray(args) && args[0] === fn && isRecord(callee) && isAirlockCallee(callee);
+}
+
 export function placeFunction(
   node: NodeRecord,
+  sourceCode: SourceCode,
   names: CoreNames,
-  wrappers: ReadonlySet<string>,
+  isAirlockCallee: AirlockCallee,
 ): NodeRecord | undefined {
   let current = parentOf(node);
   while (current !== undefined) {
     if (
       isFunctionNode(current) &&
-      (isOpBody(current, names) || isAirlockCallback(current, names, wrappers))
+      (isOpBody(current, names) ||
+        isAirlockCallback(sourceCode, current, names) ||
+        isCalledOnAirlock(current, isAirlockCallee))
     ) {
       return current;
     }
@@ -45,11 +54,11 @@ export function placeFunction(
   return undefined;
 }
 
-/** The place that adds `signal` by writing `parameters` into empty parentheses, or undefined without them. */
 function placeInEmptyParens(
   fn: NodeRecord,
   sourceText: string,
   parameters: string,
+  writable: boolean,
 ): SignalPlace | undefined {
   const parens = emptyParens(fn, sourceText);
   if (parens === undefined) return undefined;
@@ -58,36 +67,45 @@ function placeInEmptyParens(
     edits: (fixer) => [fixer.replaceTextRange(parens, parameters)],
     guardName: 'signal',
     adds: true,
+    writable,
   };
 }
 
 function opBodyPlace(fn: NodeRecord, sourceText: string): SignalPlace | undefined {
   const present = contextAccessOf(fn, 'signal');
   if (present !== undefined) {
-    return { valueText: present.text, edits: NO_EDITS, guardName: present.name, adds: false };
+    return {
+      valueText: present.text,
+      edits: NO_EDITS,
+      guardName: present.name,
+      adds: false,
+      writable: true,
+    };
   }
   const params = fn['params'];
   const first: unknown = Array.isArray(params) ? params[0] : undefined;
-  if (first === undefined) return placeInEmptyParens(fn, sourceText, '({ signal })');
+  if (first === undefined) {
+    return placeInEmptyParens(fn, sourceText, '({ signal })', !hasUseStrictDirective(fn));
+  }
   if (!isRecord(first) || first['type'] !== 'ObjectPattern') return undefined;
   return {
     valueText: 'signal',
     edits: (fixer) => [addToObjectPattern(fixer, first, 'signal')],
     guardName: 'signal',
     adds: true,
+    writable: true,
   };
 }
 
 function airlockPlace(fn: NodeRecord, sourceText: string): SignalPlace | undefined {
   const params = fn['params'];
   const first: unknown = Array.isArray(params) ? params[0] : undefined;
-  if (first === undefined) return placeInEmptyParens(fn, sourceText, '(signal)');
+  if (first === undefined) return placeInEmptyParens(fn, sourceText, '(signal)', true);
   if (!isRecord(first) || first['type'] !== 'Identifier') return undefined;
   const name = String(first['name']);
-  return { valueText: name, edits: NO_EDITS, guardName: name, adds: false };
+  return { valueText: name, edits: NO_EDITS, guardName: name, adds: false, writable: true };
 }
 
-/** The signal source of a place function, or undefined when its parameters have a shape the rule does not edit. */
 export function signalPlace(
   fn: NodeRecord,
   names: CoreNames,
@@ -102,10 +120,6 @@ function sameNode(a: NodeRecord, b: NodeRecord): boolean {
   return aStart === bStart && aEnd === bEnd;
 }
 
-/**
- * True when `name` is declared in a scope between the call and the place function (the place's own scope
- * included when `includePlace` is set), which would shadow the signal.
- */
 export function isShadowed(
   scope: Scope | null,
   place: NodeRecord,
@@ -114,8 +128,8 @@ export function isShadowed(
 ): boolean {
   let current = scope;
   while (current !== null) {
-    const block = current.block as unknown as NodeRecord;
-    if (sameNode(block, place)) return includePlace && current.set.has(name);
+    const block = current.block;
+    if (isRecord(block) && sameNode(block, place)) return includePlace && current.set.has(name);
     if (current.set.has(name)) return true;
     current = current.upper;
   }

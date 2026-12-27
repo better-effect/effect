@@ -1,8 +1,8 @@
 import type { Context } from '@oxlint/plugins';
-import { isRecord } from '../../kit/ast.ts';
+import { asRecord, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { declaredVariablesAt, listOf } from '../../kit/node-guards.ts';
 
-/** The object-literal map of a `wire(map)` call with no type arguments, or undefined for any other node. */
 export function wireMapOf(
   node: NodeRecord,
   isWire: (callee: unknown) => boolean,
@@ -24,17 +24,14 @@ function factoryOf(property: NodeRecord): NodeRecord | undefined {
 }
 
 function isUsed(context: Context, factory: NodeRecord, param: NodeRecord): boolean {
-  const variables = context.sourceCode.getDeclaredVariables(
-    factory as unknown as Parameters<typeof context.sourceCode.getDeclaredVariables>[0],
-  );
+  const variables = declaredVariablesAt(context.sourceCode, factory);
   return variables.some(
     (variable) =>
       variable.name === String(param['name']) &&
-      variable.references.some((reference) => (reference.identifier as unknown) !== param),
+      variable.references.some((reference) => asRecord(reference.identifier) !== param),
   );
 }
 
-/** True when the first parameter is an unannotated destructure or a used unannotated identifier. */
 function needsAnnotation(context: Context, factory: NodeRecord, first: NodeRecord): boolean {
   if (isRecord(first['typeAnnotation'])) return false;
   if (first['type'] === 'ObjectPattern') {
@@ -43,12 +40,11 @@ function needsAnnotation(context: Context, factory: NodeRecord, first: NodeRecor
   return first['type'] === 'Identifier' && isUsed(context, factory, first);
 }
 
-/** First parameters of the factories of `map` that have no annotation and are used. */
 export function unannotatedParams(map: NodeRecord, context: Context): readonly NodeRecord[] {
   const found: NodeRecord[] = [];
   const properties = map['properties'];
   if (!Array.isArray(properties)) return found;
-  for (const property of properties as readonly unknown[]) {
+  for (const property of listOf(properties)) {
     if (!isRecord(property)) continue;
     const factory = factoryOf(property);
     const params = factory?.['params'];

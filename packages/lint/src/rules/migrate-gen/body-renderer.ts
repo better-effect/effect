@@ -1,15 +1,25 @@
 import type { NodeRecord } from '../../kit/ast.ts';
-import { asNode, entityPath, identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import {
+  asNode,
+  entityPath,
+  identifierName,
+  isRecord,
+  nodesOf,
+  parentOf,
+  rangeOf,
+} from '../../kit/ast.ts';
 import { effectMemberOf, isMember } from '../../kit/call-shapes.ts';
 import type { CoreCallee } from '../../kit/core-callee.ts';
 import { coreCalleeOf } from '../../kit/core-callee.ts';
 import { durationToMs } from '../../kit/duration.ts';
+import { applyEdits } from '../../kit/edits.ts';
+import type { Edit } from '../../kit/edits.ts';
 import type { EffectMember } from '../../kit/effect-bindings.ts';
 import { isEmitted } from '../../kit/emitted-names.ts';
 import { depKey } from '../../kit/names.ts';
 import { inScopeAt } from '../../kit/spec-scope.ts';
 import type { ContextMember } from '../../kit/text.ts';
-import { callSpecOf, effectFormOf } from '../migrate-combinators/suggest.ts';
+import { callSpecOf, effectFormOf, queryOf } from '../migrate-combinators/suggest.ts';
 import type { BodyEnv } from './body-env.ts';
 import { CONTEXT_NAMES, bodyLocals, capitalised } from './body-locals.ts';
 import { topYields } from './body-walk.ts';
@@ -21,24 +31,27 @@ import { calledText, inlineOpSpec } from './operand-text.ts';
 import { newState } from './spec.ts';
 import type { SpecState } from './spec.ts';
 import { serviceMember, serviceOperand } from './yield-shapes.ts';
+import { childOf } from '../../kit/node-guards.ts';
 
-/** Rewrite of the single argument of an Effect constructor call, or undefined when it has none. */
 type EffectLeaf = (value: NodeRecord, parent: NodeRecord | undefined) => string | undefined;
 
-/** Rewrites the nodes of a generator body into the body of an op. */
+type KnownCallee =
+  | { readonly kind: 'errors'; readonly errors: readonly string[] }
+  | { readonly kind: 'pending'; readonly name: string };
+
 export class Renderer {
   readonly state: SpecState = newState();
   readonly rejected: NodeRecord[] = [];
-  /** True once a callee turned out not to be an op yet: the spec would read an unknown (T-1580). */
-  calleePending = false;
+
+  readonly waitingCallees = new Set<string>();
   private readonly env: BodyEnv;
-  /** Body locals bound by `const local = yield* memo`, to the memo name (T-1261). */
+
   private readonly memoLocals = new Map<string, string>();
-  /** Core callees, then `effect` members: an operand still in its Effect form is read as its core form (T-1370). */
+
   private readonly combinatorOf: CoreCallee;
-  /** The generator body: what it declares is out of scope at the op spec, so no spec entry names it (T-1395). */
+
   private readonly body: NodeRecord;
-  /** Body locals migrate-cache moves to module level afterwards: in scope at the op spec (T-1317, T-1399). */
+
   private readonly hoisted: ReadonlySet<string>;
 
   constructor(env: BodyEnv, body: NodeRecord) {
@@ -54,7 +67,6 @@ export class Renderer {
     }
   }
 
-  /** Name under which a context member is visible in the generated body. */
   private m(member: ContextMember): string {
     return this.state.aliases.get(member) ?? member;
   }
@@ -63,23 +75,17 @@ export class Renderer {
     return this.env.sourceCode.getText(asNode(node));
   }
 
-  /**
-   * `node` with every top yield replaced; a failure that ends a statement replaces the whole statement (up to its
-   * semicolon) with `return fail(...)` (T-1378).
-   */
   node(node: NodeRecord): string {
-    const [start, end] = rangeOf(node);
-    const source = this.env.sourceCode.text;
-    let out = '';
-    let position = start;
-    for (const yieldNode of topYields(node)) {
-      const statement = failureStatementRange(yieldNode, this.env);
-      const [from, to] = statement ?? rangeOf(yieldNode);
-      out += source.slice(position, from) + (statement === undefined ? '' : 'return ');
-      out += this.yielded(yieldNode);
-      position = to;
-    }
-    return out + source.slice(position, end);
+    const edits = topYields(node).map((yieldNode) => this.yieldEdit(yieldNode));
+    return applyEdits(this.env.sourceCode, rangeOf(node), edits);
+  }
+
+  private yieldEdit(yieldNode: NodeRecord): Edit {
+    const statement = failureStatementRange(yieldNode, this.env);
+    const written = this.yielded(yieldNode);
+    return statement === undefined
+      ? { range: rangeOf(yieldNode), text: written }
+      : { range: statement, text: `return ${written}` };
   }
 
   private use(operand: NodeRecord, error: string, deps: string | undefined): string {
@@ -96,15 +102,18 @@ export class Renderer {
   }
 
   private yielded(yieldNode: NodeRecord): string {
-    const operand = yieldNode['argument'] as NodeRecord;
+    const operand = childOf(yieldNode, 'argument');
     const parent = parentOf(yieldNode);
+    if (operand === undefined) {
+      this.rejected.push(yieldNode);
+      return this.text(yieldNode);
+    }
     const out = this.operand(operand, parent);
     if (out !== undefined) return out;
     this.rejected.push(yieldNode);
     return this.text(yieldNode);
   }
 
-  /** A memo read is the memoised function itself (not an op): the plain name, no spec ref (T-1261). */
   private memoRead(operand: NodeRecord, parent: NodeRecord | undefined): string | undefined {
     const name = operand['type'] === 'Identifier' ? identifierName(operand) : undefined;
     if (name === undefined || !this.env.memos.has(name)) return undefined;
@@ -125,7 +134,6 @@ export class Renderer {
     );
   }
 
-  /** `yield* Service` reads the service from the deps (and records the local it is bound to). */
   private serviceRead(operand: NodeRecord, parent: NodeRecord | undefined): string | undefined {
     const klass = serviceOperand(operand);
     if (klass === undefined) return undefined;
@@ -134,7 +142,6 @@ export class Renderer {
     return `${this.m('deps')}.${this.service(klass)}`;
   }
 
-  /** `yield* (yield* Service).member` uses the member of the service from the deps. */
   private serviceMemberRead(operand: NodeRecord): string | undefined {
     const member = serviceMember(operand);
     if (member === undefined) return undefined;
@@ -148,7 +155,6 @@ export class Renderer {
     return `await ${this.m('use')}(${this.m('deps')}.${key}.${member.member})`;
   }
 
-  /** `yield* svc.member` / `yield* svc.method(...)` on a local bound to a service is typed from the service. */
   private serviceVarRead(operand: NodeRecord): string | undefined {
     const called = operand['type'] === 'CallExpression';
     const callee = called ? operand['callee'] : operand;
@@ -173,7 +179,6 @@ export class Renderer {
     return `${this.m('now')}()`;
   }
 
-  /** A failure, a call, an Effect value used as an op, or a query of any other entity. */
   private plainOperand(operand: NodeRecord, parent: NodeRecord | undefined): string | undefined {
     const type = String(operand['type']);
     if (type === 'NewExpression') return this.failWith(operand);
@@ -183,10 +188,6 @@ export class Renderer {
       : this.use(operand, '', undefined);
   }
 
-  /**
-   * `fail(<error>)`, recording the error class; undefined when the class has no plain path. `node` writes the
-   * `return` in front, for the statement the failure ends.
-   */
   private failWith(error: NodeRecord): string | undefined {
     const klass = entityPath(error['callee']);
     if (klass === undefined) return undefined;
@@ -195,7 +196,6 @@ export class Renderer {
     return `${this.m('fail')}(${this.node(error)})`;
   }
 
-  /** Rewrite of each single-argument Effect constructor that has a direct counterpart. */
   private readonly effectLeaves: ReadonlyMap<string, EffectLeaf> = new Map<string, EffectLeaf>([
     ['succeed', (value, parent) => this.succeed(value, parent)],
     ['sync', (value) => calledText(value, this.text(value))],
@@ -203,7 +203,6 @@ export class Renderer {
     ['sleep', (value) => this.sleep(value)],
   ]);
 
-  /** The leaf rewrite for a single-argument Effect constructor call, or undefined for any other call. */
   private effectLeafOf(
     used: EffectMember | undefined,
     args: readonly NodeRecord[],
@@ -219,7 +218,6 @@ export class Renderer {
     return `await ${this.m('sleep')}(${ms})`;
   }
 
-  /** `yield* op<S>()(...)`: used as is, contributing the members of its own spec. */
   private inlineOp(call: NodeRecord, callee: NodeRecord): string | undefined {
     if (!isEmitted(identifierName(callee['callee']), 'op')) return undefined;
     const spec = inlineOpSpec(this.env.sourceCode, call);
@@ -229,13 +227,11 @@ export class Renderer {
     return `await ${this.m('use')}(${text})`;
   }
 
-  /** The memo a body local is bound to, by the name of `node`; a hoisted local is one too (T-1414). */
   private boundMemo(node: unknown): string | undefined {
     const name = identifierName(node) ?? '';
     return this.memoLocals.get(name) ?? (this.hoisted.has(name) ? name : undefined);
   }
 
-  /** `Cache.get(local, key)` on a memo-bound local: the memo name. */
   private cacheGetMemo(
     used: EffectMember | undefined,
     args: readonly NodeRecord[],
@@ -248,17 +244,18 @@ export class Renderer {
   private call(call: NodeRecord, parent: NodeRecord | undefined): string | undefined {
     const callee = call['callee'];
     if (isRecord(callee) && callee['type'] === 'CallExpression') return this.inlineOp(call, callee);
-    const args = call['arguments'] as readonly NodeRecord[];
+    const args = nodesOf(call['arguments']);
     const used = effectMemberOf(callee, this.env.bindings);
     const leaf = this.effectLeafOf(used, args);
     const first = args[0];
     if (leaf !== undefined && first !== undefined) return leaf(first, parent);
-    const memo = this.cacheGetMemo(used, args) ?? generatorMemoRead(call, this.env.bindings);
+    const memo =
+      this.cacheGetMemo(used, args) ??
+      generatorMemoRead(call, this.env.bindings, this.env.memoNames);
     if (memo !== undefined) return this.memoCall(memo, call);
     return this.cacheFlatMap(call) ?? this.plainCall(call, callee);
   }
 
-  /** `Effect.flatMap(Cache.make(...), (cache) => Cache.get(cache, key))` fails and needs what the cache lookup does (T-1400). */
   private cacheFlatMap(call: NodeRecord): string | undefined {
     const query = cacheFlatMapQuery(call, this.env.bindings, this.combinatorOf, (node) =>
       this.text(node),
@@ -266,29 +263,38 @@ export class Renderer {
     return query === undefined ? undefined : this.use(call, `ErrorOf<${query}>`, `Deps<${query}>`);
   }
 
-  /**
-   * A call of a memo-bound local, or a call typed by the combinator rules: an `effect` member call gets the entries of
-   * its core form when it has one (`Effect.forEach`, `Effect.catchTags`, ...), else none.
-   */
   private plainCall(call: NodeRecord, callee: unknown): string | undefined {
     const memo = this.boundMemo(callee);
     if (memo !== undefined) return this.memoCall(memo, call);
     const text = (node: NodeRecord): string => this.text(node);
     const known = this.knownCallee(callee, text);
-    if (known === 'pending') return this.waitOn(call);
-    if (known !== undefined) return this.useErrors(call, known);
+    if (known?.kind === 'pending') return this.waitOn(call, known.name);
+    if (known !== undefined) return this.useErrors(call, known.errors);
     const spec = callSpecOf(call, this.combinatorOf, text, this.body, this.hoisted);
-    return spec === undefined ? undefined : this.use(call, spec.error, spec.deps);
+    if (spec === undefined) return undefined;
+    const out = this.use(call, spec.error, spec.deps);
+    const rethrown = spec.error === '' ? undefined : this.rethrownError(call);
+    if (rethrown !== undefined) {
+      this.state.refs.push({ error: rethrown, deps: undefined, operand: undefined });
+    }
+    return out;
   }
 
-  /**
-   * The entries of `yield* name(...)` for a callee name that is not an op: its declared error union written out
-   * (`R` is `never`), `'pending'` when nothing is known yet, or undefined for the usual type query (T-1580).
-   */
+  private rethrownError(call: NodeRecord): string | undefined {
+    const used = effectMemberOf(call['callee'], this.env.bindings);
+    if (!isMember(used, 'Effect', 'catchTag') && !isMember(used, 'Effect', 'catchTags')) {
+      return undefined;
+    }
+    const [operand] = nodesOf(call['arguments']);
+    if (operand === undefined || !this.env.raisesOneErrorClass(operand)) return undefined;
+    const query = queryOf(operand, this.combinatorOf, (node) => this.text(node));
+    return query === undefined ? undefined : `ErrorOf<${query}>`;
+  }
+
   private knownCallee(
     callee: unknown,
     text: (node: NodeRecord) => string,
-  ): readonly string[] | 'pending' | undefined {
+  ): KnownCallee | undefined {
     const name = identifierName(callee);
     if (name === undefined) return undefined;
     const found = classifyCallee(
@@ -305,24 +311,21 @@ export class Renderer {
       text,
     );
     if (found.kind === 'query') return undefined;
-    return found.kind === 'pending' ? 'pending' : found.errors;
+    return found.kind === 'pending' ? { kind: 'pending', name } : found;
   }
 
-  /** A use whose errors are written out one by one, so a class the body also fails with is listed once. */
   private useErrors(call: NodeRecord, errors: readonly string[]): string {
     const [first = '', ...rest] = errors;
     const out = this.use(call, first, undefined);
-    for (const error of rest) this.state.refs.push({ error, deps: undefined, operand: undefined });
+    for (const error of rest) this.state.refs.push({ error, deps: undefined, operand: call });
     return out;
   }
 
-  /** Marks the site as waiting; the text stays as it is. */
-  private waitOn(call: NodeRecord): string {
-    this.calleePending = true;
+  private waitOn(call: NodeRecord, name: string): string {
+    this.waitingCallees.add(name);
     return this.text(call);
   }
 
-  /** A call of a memo-bound local (`cache(key)` or `Cache.get(cache, key)`) is typed from the memo (T-1261, T-1275). */
   private memoCall(memo: string, call: NodeRecord): string {
     const subject = `ReturnType<typeof ${memo}>`;
     return this.use(call, `ErrorOf<${subject}>`, `Deps<${subject}>`);
@@ -339,7 +342,6 @@ export class Renderer {
     return wrap ? `(${text})` : text;
   }
 
-  /** `yield* <path>` is typed from the path; a path rooted at a body local is used with no entry (T-1395). */
   private query(operand: NodeRecord, target: unknown): string | undefined {
     const path = entityPath(target);
     if (path === undefined) return undefined;

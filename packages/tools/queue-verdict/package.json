@@ -1,0 +1,29 @@
+{
+  "name": "@better-effect/tools-queue-verdict",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "The queue verdict: one code verdict for a pull request or a merge group.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./queue-verdict": {
+      "@better-effect/source": "./src/queue-verdict.ts",
+      "types": "./src/queue-verdict.ts",
+      "import": "./src/queue-verdict.ts",
+      "default": "./src/queue-verdict.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@better-effect/core": "workspace:*",
+    "@better-effect/kernel": "workspace:*",
+    "@better-effect/tools-io": "workspace:*"
+  },
+  "devDependencies": {
+    "@better-effect/tools-test-support": "workspace:*"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

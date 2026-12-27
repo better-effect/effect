@@ -12,6 +12,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -64,9 +65,11 @@ interface Migrated {
 async function migrate(source: string): Promise<Migrated> {
   const dir = await makeProject({ 'src/sample.ts': source });
   const plugin = await loadRealPlugin();
-  const first = await runCodemod({ cwd: dir, files: ['src/sample.ts'], plugin }, realPorts);
+  const first = await valueOfOp(
+    runCodemod({ cwd: dir, files: ['src/sample.ts'], plugin }, realPorts),
+  );
   const text = await readFileText(dir, 'src/sample.ts');
-  await runCodemod({ cwd: dir, files: ['src/sample.ts'], plugin }, realPorts);
+  await valueOfOp(runCodemod({ cwd: dir, files: ['src/sample.ts'], plugin }, realPorts));
   return { errors: first.errors, text, second: await readFileText(dir, 'src/sample.ts'), dir };
 }
 
@@ -83,7 +86,7 @@ describe('codemod emitted name aliases', () => {
     '[T-1339] the migrated file imports map, op and wire under aliases and calls them',
     async () => {
       const { errors, text } = await migrate(WITH_LOCALS);
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(text).toContain('map as mapOp');
       expect(text).toContain('op as opOp');
       expect(text).toContain('wire as wireOp');
@@ -120,7 +123,7 @@ describe('codemod emitted name aliases', () => {
     '[T-1339] a file without the clash keeps the plain names and runs',
     async () => {
       const { errors, text, dir } = await migrate(WITHOUT_LOCALS);
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(text).not.toContain(' as mapOp');
       expect(text).not.toContain('Op(');
       expect(text).toContain('wire(');

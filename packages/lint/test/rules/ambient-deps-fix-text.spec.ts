@@ -34,7 +34,7 @@ function messageFor(name: string): string {
 describe('lint/ambient-deps-fix-text', () => {
   it('[ambient-deps-fix-text:1] a module-level client read in an op is reported with the deps.ts fix', () => {
     const found = reportedDiagnostics('no-ambient-deps', noAmbientDepsRule, AMBIENT, 'src/load.js');
-    expect(found).toEqual([
+    expect(found).toStrictEqual([
       {
         ruleId: 'h/no-ambient-deps',
         message: messageFor('client'),
@@ -50,21 +50,21 @@ describe('lint/ambient-deps-fix-text', () => {
   it('[ambient-deps-fix-text:2] the same client read through deps is not reported', () => {
     expect(
       reportedDiagnostics('no-ambient-deps', noAmbientDepsRule, VIA_DEPS, 'src/load.js'),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it('[ambient-deps-fix-text:3] a process.env read in an op under the default globals gets the same deps.ts fix', () => {
-    expect(reportedDiagnostics('no-ambient-deps', noAmbientDepsRule, ENV, 'src/db-url.js')).toEqual(
-      [
-        {
-          ruleId: 'h/no-ambient-deps',
-          message: messageFor('process'),
-          line: 3,
-          column: 10,
-          endLine: 3,
-          endColumn: 17,
-        },
-      ],
-    );
+    expect(
+      reportedDiagnostics('no-ambient-deps', noAmbientDepsRule, ENV, 'src/db-url.js'),
+    ).toStrictEqual([
+      {
+        ruleId: 'h/no-ambient-deps',
+        message: messageFor('process'),
+        line: 3,
+        column: 10,
+        endLine: 3,
+        endColumn: 17,
+      },
+    ]);
   });
 });

@@ -20,9 +20,9 @@ const invalid: InvalidCase[] = [
     code: withHeader(
       'Effect.catchTags(fanOut(e), { Missing: () => reply(400), Rejected: ({ reason }) => reply(401, reason) });',
     ),
-    errors: [reportAt('autoRecover', 2, 1)],
+    errors: [reportAt('autoRecoverFail', 2, 1)],
     output: withHeader(
-      'recover(fanOut(e), { Missing: () => reply(400), Rejected: ({ reason }) => reply(401, reason) });',
+      "orElse(fanOut(e), (e) => e.name === 'Missing' ? (() => reply(400))() : e.name === 'Rejected' ? (({ reason }) => reply(401, reason))(e) : op<{ errors: typeof e }>('rethrow')(async ({ fail }) => fail(e)));",
     ),
   },
   {
@@ -34,8 +34,10 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-error-handling] succeed in handlers of catchTags is unwrapped per handler',
     code: withHeader('Effect.catchTags(x, { A: () => Effect.succeed(1), B: (e) => handle(e) });'),
-    errors: [report('autoRecover')],
-    output: withHeader('recover(x, { A: () => 1, B: (e) => handle(e) });'),
+    errors: [report('autoRecoverFail')],
+    output: withHeader(
+      "orElse(x, (e) => e.name === 'A' ? (() => Effect.succeed(1))() : e.name === 'B' ? ((e) => handle(e))(e) : op<{ errors: typeof e }>('rethrow')(async ({ fail }) => fail(e)));",
+    ),
   },
   {
     name: '[migrate-error-handling] mapError',
@@ -70,16 +72,20 @@ const invalid: InvalidCase[] = [
     output: withHeader('recover(x, handlers);'),
   },
   {
-    name: '[migrate-error-handling] handler key quoting is preserved',
+    name: '[migrate-error-handling] a quoted handler key is compared as written',
     code: withHeader("Effect.catchTags(x, { 'A-B': h });"),
-    errors: [report('autoRecover')],
-    output: withHeader("recover(x, { 'A-B': h });"),
+    errors: [report('autoRecoverFail')],
+    output: withHeader(
+      "orElse(x, (e) => e.name === 'A-B' ? h(e) : op<{ errors: typeof e }>('rethrow')(async ({ fail }) => fail(e)));",
+    ),
   },
   {
     name: '[migrate-error-handling] a computed tag expression becomes a computed key',
     code: withHeader('Effect.catchTag(x, TAG, h);'),
-    errors: [report('autoRecover')],
-    output: withHeader('recover(x, { [TAG]: h });'),
+    errors: [report('autoRecoverFail')],
+    output: withHeader(
+      "orElse(x, (e) => e.name === TAG ? h(e) : op<{ errors: typeof e }>('rethrow')(async ({ fail }) => fail(e)));",
+    ),
   },
   {
     name: '[migrate-error-handling] an aliased and a namespace-imported Effect are recognised',
@@ -90,15 +96,17 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-error-handling] variadic catchTag tags share the handler',
     code: withHeader("Effect.catchTag(x, 'A', 'B', h);"),
-    errors: [report('autoRecover')],
-    output: withHeader('recover(x, { A: h, B: h });'),
+    errors: [report('autoRecoverFail')],
+    output: withHeader(
+      "orElse(x, (e) => e.name === 'A' || e.name === 'B' ? h(e) : op<{ errors: typeof e }>('rethrow')(async ({ fail }) => fail(e)));",
+    ),
   },
   {
     name: '[migrate-error-handling] a handler that returns Effect.fail becomes a failing op',
     code: withHeader("Effect.catchTag(x, 'A', () => Effect.fail(new B()));"),
     errors: [report('autoRecoverFail')],
     output: withHeader(
-      "recover(x, { A: () => op<{ errors: B }>('A')(async ({ fail }) => fail(new B())) });",
+      "orElse(x, (e) => e.name === 'A' ? (() => Effect.fail(new B()))() : op<{ errors: typeof e }>('rethrow')(async ({ fail }) => fail(e)));",
     ),
   },
   {
@@ -121,7 +129,7 @@ const invalid: InvalidCase[] = [
         '  const o = await use(settle(write));',
         "  if (o.kind === 'ok') return o.value;",
         "  if (o.kind === 'aborted') throw o.reason;",
-        "  const error = o.kind === 'defect' ? o.defect : o.error;",
+        '  const error = causeOf(o);',
         '  return fail(new SeedFailed({ cause: error }));',
         '});',
       ),
@@ -144,7 +152,7 @@ const invalid: InvalidCase[] = [
         '  const o = await use(settle(write));',
         "  if (o.kind === 'ok') return o.value;",
         "  if (o.kind === 'aborted') throw o.reason;",
-        "  return (o.kind === 'defect' ? o.defect : o.error) + '!';",
+        "  return causeOf(o) + '!';",
         '});',
       ),
     ),
@@ -167,7 +175,7 @@ const invalid: InvalidCase[] = [
         '  const o = await use(settle(write));',
         "  if (o.kind === 'ok') return o.value;",
         "  if (o.kind === 'aborted') throw o.reason;",
-        "  const error = o.kind === 'defect' ? o.defect : o.error;",
+        '  const error = causeOf(o);',
         '  return fail(new SeedFailed({ cause: error }));',
         '});',
       ),
@@ -184,7 +192,7 @@ const invalid: InvalidCase[] = [
         "const described = op('described')(async ({ use }) => {",
         '  const o = await use(settle(x));',
         "  if (o.kind === 'ok') return o.value;",
-        "  return describe(o.kind === 'aborted' ? o.reason : o.kind === 'defect' ? o.defect : o.error);",
+        '  return describe(causeOf(o));',
         '});',
       ),
     ),
@@ -204,7 +212,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const probe = op()(async ({ use }) => {',
         '  const exit = await use(settle(x));',
-        "  if (exit.kind !== 'ok') report(exit.kind === 'aborted' ? exit.reason : exit.kind === 'defect' ? exit.defect : exit.error);",
+        "  if (exit.kind !== 'ok') report(causeOf(exit));",
         '});',
       ),
     ),
@@ -226,28 +234,28 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
-    name: '[migrate-error-handling] a failing handler op is named by its key',
+    name: '[migrate-error-handling] a failing handler of catchTags becomes an orElse branch',
     code: withHeader('Effect.catchTags(x, { Missing: () => Effect.fail(new Gone()) });'),
     errors: [report('autoRecoverFail')],
     output: withHeader(
-      "recover(x, { Missing: () => op<{ errors: Gone }>('Missing')(async ({ fail }) => fail(new Gone())) });",
+      "orElse(x, (e) => e.name === 'Missing' ? (() => Effect.fail(new Gone()))() : op<{ errors: typeof e }>('rethrow')(async ({ fail }) => fail(e)));",
     ),
   },
   {
-    name: '[migrate-error-handling] a key that the body also mentions gets the Op suffix',
+    name: '[migrate-error-handling] a key that the body also mentions is compared as a string',
     code: withHeader('Effect.catchTags(x, { Gone: () => Effect.fail(new Gone()) });'),
     errors: [report('autoRecoverFail')],
     output: withHeader(
-      "recover(x, { Gone: () => op<{ errors: Gone }>('GoneOp')(async ({ fail }) => fail(new Gone())) });",
+      "orElse(x, (e) => e.name === 'Gone' ? (() => Effect.fail(new Gone()))() : op<{ errors: typeof e }>('rethrow')(async ({ fail }) => fail(e)));",
     ),
   },
   {
-    name: '[migrate-error-handling] a key that is not an identifier falls back to the site name',
+    name: '[migrate-error-handling] a key that is not an identifier is compared as written',
     filename: 'src/sample.ts',
     code: withHeader("Effect.catchTags(x, { 'A-B': () => Effect.fail(new Gone()) });"),
     errors: [report('autoRecoverFail')],
     output: withHeader(
-      "recover(x, { 'A-B': () => op<{ errors: Gone }>('sample_L2')(async ({ fail }) => fail(new Gone())) });",
+      "orElse(x, (e) => e.name === 'A-B' ? (() => Effect.fail(new Gone()))() : op<{ errors: typeof e }>('rethrow')(async ({ fail }) => fail(e)));",
     ),
   },
   {
@@ -274,7 +282,7 @@ const invalid: InvalidCase[] = [
         "const rollback = op('rollback')(async ({ use }) => {",
         '  const o = await use(settle(write));',
         "  if (o.kind === 'ok') return o.value;",
-        "  this.report(o.kind === 'aborted' ? o.reason : o.kind === 'defect' ? o.defect : o.error);",
+        '  this.report(causeOf(o));',
         '  return 0;',
         '});',
       ),
@@ -294,8 +302,69 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-error-handling] inside a generator, only whole calls in a yield operand are rewritten',
     code: withHeader('Effect.gen(function* () { return yield* Effect.catchTags(x, { A: h }); });'),
+    errors: [report('autoRecoverFail')],
+    output: withHeader(
+      "Effect.gen(function* () { return yield* orElse(x, (e) => e.name === 'A' ? h(e) : op<{ errors: typeof e }>('rethrow')(async ({ fail }) => fail(e))); });",
+    ),
+  },
+  {
+    name: '[migrate-error-handling] [regression] a catchTags of value handlers only stays recover',
+    code: withHeader(
+      'Effect.catchTags(x, { A: () => Effect.succeed(1), B: (e) => Effect.succeed(e.n) });',
+    ),
     errors: [report('autoRecover')],
-    output: withHeader('Effect.gen(function* () { return yield* recover(x, { A: h }); });'),
+    output: withHeader('recover(x, { A: () => 1, B: (e) => e.n });'),
+  },
+  {
+    name: '[migrate-error-handling] a catchTags of one value and one effect handler becomes one orElse',
+    code: withHeader('Effect.catchTags(x, { A: () => Effect.succeed(1), B: onB });'),
+    errors: [report('autoRecoverFail')],
+    output: withHeader(
+      "orElse(x, (e) => e.name === 'A' ? (() => Effect.succeed(1))() : e.name === 'B' ? onB(e) : op<{ errors: typeof e }>('rethrow')(async ({ fail }) => fail(e)));",
+    ),
+  },
+  {
+    name: '[migrate-error-handling] the error parameter takes the next free name when e is in scope',
+    code: withHeader(lines('const e = 1;', "Effect.catchTag(x, 'A', onA);")),
+    errors: [reportAt('autoRecoverFail', 3, 1)],
+    output: withHeader(
+      lines(
+        'const e = 1;',
+        "orElse(x, (e2) => e2.name === 'A' ? onA(e2) : op<{ errors: typeof e2 }>('rethrow')(async ({ fail }) => fail(e2)));",
+      ),
+    ),
+  },
+  {
+    name: '[migrate-error-handling] the error parameter skips every name in scope',
+    code: withHeader(lines('const e = 1;', 'const e2 = 2;', "Effect.catchTag(x, 'A', onA);")),
+    errors: [reportAt('autoRecoverFail', 4, 1)],
+    output: withHeader(
+      lines(
+        'const e = 1;',
+        'const e2 = 2;',
+        "orElse(x, (e3) => e3.name === 'A' ? onA(e3) : op<{ errors: typeof e3 }>('rethrow')(async ({ fail }) => fail(e3)));",
+      ),
+    ),
+  },
+  {
+    name: '[migrate-error-handling] a member-path handler is called with the error',
+    code: withHeader("Effect.catchTag(x, 'A', handlers.onA);"),
+    errors: [report('autoRecoverFail')],
+    output: withHeader(
+      "orElse(x, (e) => e.name === 'A' ? handlers.onA(e) : op<{ errors: typeof e }>('rethrow')(async ({ fail }) => fail(e)));",
+    ),
+  },
+  {
+    name: '[migrate-error-handling] [regression] a computed handler key keeps the handlers object and swaps the callee',
+    code: withHeader('Effect.catchTags(x, { [k]: h });'),
+    errors: [report('autoRecover')],
+    output: withHeader('recover(x, { [k]: h });'),
+  },
+  {
+    name: '[migrate-error-handling] [regression] a method shorthand handler keeps the handlers object and swaps the callee',
+    code: withHeader('Effect.catchTags(x, { A(e) { return h(e); } });'),
+    errors: [report('autoRecover')],
+    output: withHeader('recover(x, { A(e) { return h(e); } });'),
   },
 ];
 

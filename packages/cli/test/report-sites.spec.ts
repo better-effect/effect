@@ -7,10 +7,11 @@ import { UNMAPPED_GROUP, resolveSite } from '../src/report-sites.ts';
 import type { GeneratedNameRow } from '../src/report-sites.ts';
 import type { SiteDraft } from '../src/types.ts';
 import { parts } from './support/report-fixtures.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const DRAFT: SiteDraft = {
   rule: 'migrate-run',
-  messageId: 'direct',
+  messageID: 'direct',
   file: 'src/a.ts',
   line: 3,
   column: 7,
@@ -60,13 +61,13 @@ const GENERATED: readonly GeneratedNameRow[] = [
 describe('[report sites from mapping rows] (T-1002)', () => {
   it('[report-sites] a site takes group, outcome, confidence and target from the row of its key', () => {
     const { site, row } = resolveSite(DRAFT, 'applied', TABLE, GENERATED);
-    expect(row).toEqual(ROW_RUN);
+    expect(row).toStrictEqual(ROW_RUN);
     expect(row.group).not.toBe(UNMAPPED_GROUP);
     expect(site.key).toBe('Effect.runPromise');
     expect(site.from.module).toBe('Effect.runPromise');
-    expect(site.to).toEqual({ kind: 'better-effect', module: '@better-effect/core' });
+    expect(site.to).toStrictEqual({ kind: 'better-effect', module: '@better-effect/core' });
     expect(site.fallback).toBeUndefined();
-    expect([site.file, site.line, site.column]).toEqual(['src/a.ts', 3, 7]);
+    expect([site.file, site.line, site.column]).toStrictEqual(['src/a.ts', 3, 7]);
   });
 
   it('[report-sites] a row with target platform becomes a native site', () => {
@@ -77,7 +78,7 @@ describe('[report sites from mapping rows] (T-1002)', () => {
   it('[report-sites] a site that introduces a generated name is a generated target and is counted', () => {
     const draft: SiteDraft = { ...DRAFT, rule: 'migrate-logging', key: 'Logger.layer' };
     const { site, row } = resolveSite(draft, 'applied', TABLE, GENERATED);
-    expect(site.to).toEqual({
+    expect(site.to).toStrictEqual({
       kind: 'generated',
       module: 'src/migrated/log.ts',
       name: 'consoleLogger',
@@ -89,7 +90,7 @@ describe('[report sites from mapping rows] (T-1002)', () => {
       files: [{ file: 'src/a.ts', sha256Before: 'a', sha256After: 'b' }],
     });
     expect(report.summary.byTarget.generated).toBe(1);
-    expect(report.summary.byGroup).toEqual({ 'MG-16': 1 });
+    expect(report.summary.byGroup).toStrictEqual({ 'MG-16': 1 });
   });
 
   it('[report-sites] a name no generated module provides keeps the package target', () => {
@@ -105,7 +106,7 @@ describe('[report sites from mapping rows] (T-1002)', () => {
     const { site, row } = resolveSite(DRAFT, 'residual', TABLE, GENERATED);
     expect(row.group).toBe('MG-01');
     expect(site.to.module).toBe('@better-effect/core');
-    expect(site.fallback).toEqual({ kind: 'F3', reason: DRAFT.message });
+    expect(site.fallback).toStrictEqual({ kind: 'F3', reason: DRAFT.message });
   });
 
   it('[report-sites] a draft with no row is unmapped (invalid)', () => {
@@ -124,7 +125,7 @@ describe('[report sites from mapping rows] (T-1002)', () => {
   it('[report-sites] a malformed draft never throws and yields a valid unmapped site (exceptional)', () => {
     const draft: SiteDraft = {
       rule: '',
-      messageId: '',
+      messageID: '',
       file: 'src/a.ts',
       line: 0,
       column: 0,
@@ -141,11 +142,11 @@ describe('[report sites from mapping rows] (T-1002)', () => {
       mapping: { [site.key]: row },
       files: [{ file: 'src/a.ts', sha256Before: 'a', sha256After: 'b' }],
     });
-    expect(validateReport(report)).toEqual([]);
+    expect(validateReport(report)).toStrictEqual([]);
   });
 
   it('[report-sites] the lint table reaches the report with target and introduces', async () => {
-    const table = await loadMappingTable();
+    const table = await valueOfOp(loadMappingTable());
     expect(table.rows.get('Effect.runPromise')?.target).toBe('@better-effect/core');
     expect(table.rows.get('Effect.runPromise')?.introduces).toContain('run');
     expect(table.rows.get('Function.pipe')?.target).toBe('platform');

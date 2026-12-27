@@ -433,7 +433,11 @@ describe('the NodeDns recipe example', () => {
   });
 
   it('[DN-04] the abort listener is gone once the query has settled', () => {
-    expect(report().settled).toEqual({ kind: 'ok', value: ['mx.example.test'], cancelCalls: 0 });
+    expect(report().settled).toStrictEqual({
+      kind: 'ok',
+      value: ['mx.example.test'],
+      cancelCalls: 0,
+    });
   });
 
   it('[DN-05] a query cancelled from outside while the op signal is active fails with an Unknown DnsError', () => {
@@ -510,7 +514,7 @@ describe('the rendered DNS pages', () => {
 
     it(`[DN-06] [regression] ${name} keeps its operations and dispositions`, () => {
       const expected = AFFECTED_PAGES.find(([page]) => page === name)?.[1];
-      expect(dispositionCounts(pageOf(name))).toEqual(expected);
+      expect(dispositionCounts(pageOf(name))).toStrictEqual(expected);
     });
   }
 
@@ -543,5 +547,25 @@ describe('the rendered DNS pages', () => {
         name,
       ).toBe(false);
     }
+  });
+
+  it('[DN-07] the NodeDns page says after the sample that queryDns needs one Resolver per op', () => {
+    const page = readPage(CANONICAL_PAGE);
+    const afterSample = page.slice(page.lastIndexOf('\n```\n'));
+    expect(afterSample).toContain('`queryDns` needs one `Resolver` per op');
+    expect(afterSample).toContain('`resolver.cancel()` drops every pending query on that resolver');
+  });
+
+  it('[DN-08] the Bun page wires a function that makes a resolver, not one shared resolver', () => {
+    const page = pageOf('platform/bun/BunDns');
+    expect(page).not.toMatch(/\bresolver: \(/);
+    expect(page).toContain('newResolver: () => () => new Resolver()');
+    expect(page).toContain('newResolver: ({ settings }: { settings: Settings }) => () =>');
+  });
+
+  it('[DN-09] the Node page makes the resolver inside the op that passes it to queryDns', () => {
+    expect(pageOf('platform/node/NodeDns')).toContain(
+      'const r = new Resolver(); return queryDns(r, signal, () => r.resolve4(name));',
+    );
   });
 });

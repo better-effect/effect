@@ -1,9 +1,10 @@
 import { isAbsolute, join, posix, relative, sep } from 'node:path';
-import { NamedError } from '@better-effect/core';
-import ts from 'typescript';
+import { causeOf, NamedError, op, panic } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
+import ts, { createSourceFile } from 'typescript';
 import { attempt } from './airlocks/attempt.ts';
-import { refuse } from './airlocks/refuse.ts';
 import type { Fs } from './ports.ts';
+import { isArray, propertyOf } from '@better-effect/kernel/guards';
 
 export const NO_TOP_LEVEL_AWAIT_ID = 'be/no-top-level-await';
 export const SIDE_EFFECTS_ID = 'be/side-effects';
@@ -99,7 +100,7 @@ function isUsing(node: ts.Node): boolean {
 
 function parse(file: string, text: string): ts.SourceFile {
   const kind = file.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS;
-  return ts.createSourceFile(file, `${text}${MODULE_MARKER}`, ts.ScriptTarget.Latest, true, kind);
+  return createSourceFile(file, `${text}${MODULE_MARKER}`, ts.ScriptTarget.Latest, true, kind);
 }
 
 function findingAt(source: ts.SourceFile, node: ts.Node, message: string): DistFinding {
@@ -115,17 +116,19 @@ export function scanBuiltText(file: string, text: string): readonly DistFinding[
   return [
     ...awaits.map((node) => findingAt(source, node, AWAIT_MESSAGE)),
     ...usings.map((node) => findingAt(source, node, USING_MESSAGE)),
-  ].sort((left, right) => left.line - right.line);
+  ].toSorted((left, right) => left.line - right.line);
 }
 
 function sideEffectsFinding(file: string, message: string): DistFinding {
   return { id: SIDE_EFFECTS_ID, file, line: 1, message };
 }
 
-function declaredSideEffects(manifest: unknown): unknown {
-  return typeof manifest === 'object' && manifest !== null && 'sideEffects' in manifest
-    ? manifest.sideEffects
-    : undefined;
+function isSideEffectsShape(candidate: unknown): candidate is false | readonly unknown[] {
+  return candidate === false || isArray(candidate);
+}
+
+function declaredSideEffects(manifest: unknown): false | readonly unknown[] | undefined {
+  return propertyOf(manifest, 'sideEffects', isSideEffectsShape);
 }
 
 function isPackageRelative(entry: string): boolean {
@@ -149,11 +152,12 @@ export function checkSideEffects(file: string, manifest: unknown): readonly Dist
   return [sideEffectsFinding(file, SHAPE_MESSAGE)];
 }
 
-async function orRefuse<Value>(call: () => Promise<Value>, failure: string): Promise<Value> {
-  const outcome = await attempt(call);
-  if (outcome.ok) return outcome.value;
-  return refuse(new DistScanError({ message: `dist scan: ${failure}`, cause: outcome.error }));
-}
+const orRefuse = <Value>(call: () => Promise<Value>, failure: string) =>
+  op('orRefuse')(async (): Promise<Value> => {
+    const outcome = await attempt(call);
+    if (outcome.kind === 'ok') return outcome.value;
+    return panic(new DistScanError({ message: `dist scan: ${failure}`, cause: causeOf(outcome) }));
+  });
 
 interface Place {
   readonly path: string;
@@ -169,90 +173,103 @@ function childOf(folder: Place, name: string): Place {
   };
 }
 
-async function refuseLink(place: Place, fs: DistFs): Promise<void> {
-  const actual = await orRefuse(() => fs.realpath(place.path), `cannot inspect ${place.shown}`);
-  if (actual !== place.resolved) {
-    refuse(
-      new DistScanError({
-        message: `dist scan: ${place.shown} is a symbolic link; replace it with the real file or folder`,
-      }),
+const refuseLink = (place: Place, fs: DistFs) =>
+  op('refuseLink')(async (ctx): Promise<void> => {
+    const actual = await ctx.use(
+      orRefuse(async () => await fs.realpath(place.path), `cannot inspect ${place.shown}`),
     );
-  }
-}
+    if (actual !== place.resolved) {
+      panic(
+        new DistScanError({
+          message: `dist scan: ${place.shown} is a symbolic link; replace it with the real file or folder`,
+        }),
+      );
+    }
+  });
 
-async function scanFile(file: Place, fs: DistFs): Promise<readonly DistFinding[]> {
-  await refuseLink(file, fs);
-  const text = await orRefuse(() => fs.readText(file.path), `cannot read ${file.shown}`);
-  return scanBuiltText(file.shown, text);
-}
-
-async function walkFolder(folder: Place, fs: DistFs): Promise<readonly DistFinding[]> {
-  const names = await orRefuse(() => fs.list(folder.path), `cannot list ${folder.shown}`);
-  const findings: DistFinding[] = [];
-  for (const name of names) {
-    findings.push(...(await scanEntry(childOf(folder, name), fs)));
-  }
-  return findings;
-}
-
-async function scanEntry(entry: Place, fs: DistFs): Promise<readonly DistFinding[]> {
-  const kind = await orRefuse(() => fs.entryKind(entry.path), `cannot inspect ${entry.shown}`);
-  if (kind === 'missing') {
-    return refuse(
-      new DistScanError({ message: `dist scan: ${entry.shown} disappeared during the scan` }),
+const scanFile = (file: Place, fs: DistFs) =>
+  op('scanFile')(async (ctx): Promise<readonly DistFinding[]> => {
+    await ctx.use(refuseLink(file, fs));
+    const text = await ctx.use(
+      orRefuse(async () => await fs.readText(file.path), `cannot read ${file.shown}`),
     );
-  }
-  if (kind === 'directory') {
-    await refuseLink(entry, fs);
-    return walkFolder(entry, fs);
-  }
-  const isScript = JAVASCRIPT_SUFFIXES.some((suffix) => entry.shown.endsWith(suffix));
-  return kind === 'file' && isScript ? scanFile(entry, fs) : [];
-}
+    return scanBuiltText(file.shown, text);
+  });
+
+const walkFolder = (folder: Place, fs: DistFs) =>
+  op('walkFolder')(async (ctx): Promise<readonly DistFinding[]> => {
+    const names = await ctx.use(
+      orRefuse(async () => await fs.list(folder.path), `cannot list ${folder.shown}`),
+    );
+    const findings: DistFinding[] = [];
+    for (const name of names) {
+      findings.push(...(await ctx.use(scanEntry(childOf(folder, name), fs))));
+    }
+    return findings;
+  });
+
+const scanEntry = (entry: Place, fs: DistFs) =>
+  op('scanEntry')(async (ctx): Promise<readonly DistFinding[]> => {
+    const kind = await ctx.use(
+      orRefuse(async () => await fs.entryKind(entry.path), `cannot inspect ${entry.shown}`),
+    );
+    if (kind === 'missing') {
+      return panic(
+        new DistScanError({ message: `dist scan: ${entry.shown} disappeared during the scan` }),
+      );
+    }
+    if (kind === 'directory') {
+      await ctx.use(refuseLink(entry, fs));
+      return ctx.use(walkFolder(entry, fs));
+    }
+    const isScript = JAVASCRIPT_SUFFIXES.some((suffix) => entry.shown.endsWith(suffix));
+    return kind === 'file' && isScript ? ctx.use(scanFile(entry, fs)) : [];
+  });
 
 function isOutside(realPackage: string, realTarget: string): boolean {
   const inside = relative(realPackage, realTarget);
   return isAbsolute(inside) || inside.split(sep)[0] === '..';
 }
 
-async function checkNamedFile(
-  packageDir: string,
-  entry: string,
-  fs: DistFs,
-): Promise<readonly DistFinding[]> {
-  const refused = (why: string): readonly DistFinding[] => [
-    sideEffectsFinding(MANIFEST_FILE, `sideEffects lists ${entry}, ${why}`),
-  ];
-  const failure = `cannot inspect ${entry}`;
-  const target = join(packageDir, entry);
-  const kind = await orRefuse(() => fs.entryKind(target), failure);
-  if (kind !== 'file') return refused(NOT_A_FILE[kind]);
-  const realTarget = await orRefuse(() => fs.realpath(target), failure);
-  const realPackage = await orRefuse(() => fs.realpath(packageDir), failure);
-  return isOutside(realPackage, realTarget) ? refused('which resolves outside the package') : [];
-}
+const checkNamedFile = (packageDir: string, entry: string, fs: DistFs) =>
+  op('checkNamedFile')(async (ctx): Promise<readonly DistFinding[]> => {
+    const refused = (why: string): readonly DistFinding[] => [
+      sideEffectsFinding(MANIFEST_FILE, `sideEffects lists ${entry}, ${why}`),
+    ];
+    const failure = `cannot inspect ${entry}`;
+    const target = join(packageDir, entry);
+    const kind = await ctx.use(orRefuse(async () => await fs.entryKind(target), failure));
+    if (kind !== 'file') return refused(NOT_A_FILE[kind]);
+    const realTarget = await ctx.use(orRefuse(async () => await fs.realpath(target), failure));
+    const realPackage = await ctx.use(orRefuse(async () => await fs.realpath(packageDir), failure));
+    return isOutside(realPackage, realTarget) ? refused('which resolves outside the package') : [];
+  });
 
-async function checkManifestFile(packageDir: string, fs: DistFs): Promise<readonly DistFinding[]> {
-  const manifest = await orRefuse(async (): Promise<unknown> => {
-    return JSON.parse(await fs.readText(join(packageDir, MANIFEST_FILE)));
-  }, `cannot read ${MANIFEST_FILE}`);
-  const entry = namedFile(declaredSideEffects(manifest));
-  return entry === undefined
-    ? checkSideEffects(MANIFEST_FILE, manifest)
-    : checkNamedFile(packageDir, entry, fs);
-}
+const checkManifestFile = (packageDir: string, fs: DistFs) =>
+  op('checkManifestFile')(async (ctx): Promise<readonly DistFinding[]> => {
+    const manifest = await ctx.use(
+      orRefuse(async (): Promise<unknown> => {
+        return JSON.parse(await fs.readText(join(packageDir, MANIFEST_FILE)));
+      }, `cannot read ${MANIFEST_FILE}`),
+    );
+    const entry = namedFile(declaredSideEffects(manifest));
+    return entry === undefined
+      ? checkSideEffects(MANIFEST_FILE, manifest)
+      : await ctx.use(checkNamedFile(packageDir, entry, fs));
+  });
 
 function noDist(message: string): DistFinding {
   return { id: NO_DIST_ID, file: DIST_DIR, line: 1, message };
 }
 
-export async function scanDist(packageDir: string, fs: DistFs): Promise<readonly DistFinding[]> {
-  const path = join(packageDir, DIST_DIR);
-  const failure = `cannot inspect ${DIST_DIR}`;
-  const kind = await orRefuse(() => fs.entryKind(path), failure);
-  if (kind === 'missing') return [noDist('no dist folder; build the package first')];
-  if (kind !== 'directory') return [noDist('dist is not a folder; build the package first')];
-  const resolved = await orRefuse(() => fs.realpath(path), failure);
-  const built = await walkFolder({ path, resolved, shown: DIST_DIR }, fs);
-  return [...built, ...(await checkManifestFile(packageDir, fs))];
-}
+export const scanDist = (packageDir: string, fs: DistFs): Op<readonly DistFinding[]> =>
+  op('scanDist')(async (ctx): Promise<readonly DistFinding[]> => {
+    const path = join(packageDir, DIST_DIR);
+    const failure = `cannot inspect ${DIST_DIR}`;
+    const kind = await ctx.use(orRefuse(async () => await fs.entryKind(path), failure));
+    if (kind === 'missing') return [noDist('no dist folder; build the package first')];
+    if (kind !== 'directory') return [noDist('dist is not a folder; build the package first')];
+    const resolved = await ctx.use(orRefuse(async () => await fs.realpath(path), failure));
+    const built = await ctx.use(walkFolder({ path, resolved, shown: DIST_DIR }, fs));
+    return [...built, ...(await ctx.use(checkManifestFile(packageDir, fs)))];
+  });

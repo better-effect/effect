@@ -1,11 +1,17 @@
 import { join, posix } from 'node:path';
 import { durationTemplate } from './templates/duration.ts';
 import { flipTemplate } from './templates/flip.ts';
+import { fsTemplate } from './templates/fs.ts';
+import { httpTemplate } from './templates/http.ts';
 import { lambdaTemplate } from './templates/lambda.ts';
 import { logTemplate } from './templates/log.ts';
 import { mainTemplate } from './templates/main.ts';
 import { sqlTemplate } from './templates/sql.ts';
+import { transactionTemplate } from './templates/transaction.ts';
 import { unknownTemplate } from './templates/unknown.ts';
+import { hashRingTemplate } from './templates/hash-ring.ts';
+import { eventLogTemplate } from './templates/event-log.ts';
+import { withVersionLine } from './template-version.ts';
 import type { Ports } from './ports.ts';
 import type {
   GeneratedFile,
@@ -17,7 +23,10 @@ import type {
 
 export interface Template {
   readonly path: GeneratedModuleId;
-  text(options: { readonly importStyle: ImportStyle; readonly extension: ImportExtension }): string;
+  text: (options: {
+    readonly importStyle: ImportStyle;
+    readonly extension: ImportExtension;
+  }) => string;
 }
 
 export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.freeze({
@@ -25,17 +34,23 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.f
   'src/migrated/flip.ts': flipTemplate,
   'src/migrated/duration.ts': durationTemplate,
   'src/migrated/log.ts': logTemplate,
+  'src/migrated/hash-ring.ts': hashRingTemplate,
+  'src/migrated/event-log.ts': eventLogTemplate,
   'airlocks/lambda.ts': lambdaTemplate,
   'airlocks/main.ts': mainTemplate,
+  'airlocks/http.ts': httpTemplate,
   'airlocks/sql-failures.ts': Object.freeze(sqlTemplate('sql-failures')),
   'airlocks/pg.ts': Object.freeze(sqlTemplate('pg')),
   'airlocks/mysql.ts': Object.freeze(sqlTemplate('mysql')),
   'airlocks/sqlite.ts': Object.freeze(sqlTemplate('sqlite')),
+  'airlocks/kysely.ts': Object.freeze(transactionTemplate('kysely')),
+  'airlocks/drizzle.ts': Object.freeze(transactionTemplate('drizzle')),
+  'airlocks/fs.ts': fsTemplate,
 });
 
 const SOURCE_EXTENSION = Object.freeze(/\.(?:ts|mts|js|mjs)$/);
 
-function templateIds(): readonly GeneratedModuleId[] {
+function templateIDs(): readonly GeneratedModuleId[] {
   const ids: GeneratedModuleId[] = [];
   for (const template of Object.values(TEMPLATES)) ids.push(template.path);
   return ids;
@@ -56,14 +71,14 @@ function textOfModule(id: GeneratedModuleId, project: ProjectInfo): string {
   return TEMPLATES[id].text({ importStyle: project.importStyle, extension: project.extension });
 }
 
-function isModuleId(path: string): path is GeneratedModuleId {
+function isModuleID(path: string): path is GeneratedModuleId {
   return Object.hasOwn(TEMPLATES, path);
 }
 
 function addTemplateImports(wanted: Set<GeneratedModuleId>, project: ProjectInfo): void {
   for (const id of wanted) {
     for (const path of importedPaths(id, textOfModule(id, project))) {
-      if (isModuleId(path)) wanted.add(path);
+      if (isModuleID(path)) wanted.add(path);
     }
   }
 }
@@ -77,19 +92,20 @@ export async function generateModules(
   for (const file of migratedFiles) {
     const text = await ports.fs.readText(join(project.cwd, file));
     for (const path of importedPaths(file, text)) {
-      if (isModuleId(path)) wanted.add(path);
+      if (isModuleID(path)) wanted.add(path);
     }
   }
   addTemplateImports(wanted, project);
   const result: GeneratedFile[] = [];
-  for (const id of templateIds()) {
+  for (const id of templateIDs()) {
     if (!wanted.has(id)) continue;
     const target = join(project.cwd, id);
     if (await ports.fs.exists(target)) {
       result.push({ module: id, path: id, status: 'present' });
       continue;
     }
-    await ports.fs.writeText(target, textOfModule(id, project));
+    const text = textOfModule(id, project);
+    await ports.fs.writeText(target, id.startsWith('airlocks/') ? withVersionLine(id, text) : text);
     result.push({ module: id, path: id, status: 'written' });
   }
   return result;

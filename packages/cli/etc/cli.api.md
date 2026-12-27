@@ -4,16 +4,19 @@
 
 ```ts
 
-import { ESLint } from 'eslint';
+import type { ESLint } from 'eslint';
 import type { FixMessagePlugin } from '@better-effect/lint';
-import type { NamedErrorConstructor } from '@better-effect/core';
+import { NamedErrorConstructor } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import type { Program } from 'typescript';
+import type { RunContext } from '@better-effect/core';
+import type { ValueOf } from '@better-effect/core';
 
-// @public
+// @public (undocumented)
 export type AirlockTransientSemantics = 'preserve' | 'enable';
 
-// @public
-export function applyDependencies(project: ProjectInfo, plan: DependencyPlan, ports: Ports): Promise<DependencyOutcome>;
+// @public (undocumented)
+export const applyDependencies: (project: ProjectInfo, plan: DependencyPlan, ports: Ports) => Op<DependencyOutcome>;
 
 // @public (undocumented)
 export interface AssertionChange {
@@ -38,13 +41,13 @@ export interface AssertionDiff {
 // @public (undocumented)
 export function assertionsUnchanged(beforeFiles: Readonly<Record<string, string>>, afterFiles: Readonly<Record<string, string>>): AssertionDiff;
 
-// @public
+// @public (undocumented)
 export function batchOf(result: CheckResult, size?: number): PolishBatch;
 
-// Warning: (ae-forgotten-export) The symbol "BenchBase" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "BenchError_base" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export class BenchError extends BenchBase<{
+export class BenchError extends BenchError_base<{
     readonly code: string;
     readonly exitCode: 2 | 4 | 7;
     readonly message: string;
@@ -55,25 +58,15 @@ export class BenchError extends BenchBase<{
 }
 
 // @public (undocumented)
-export interface BenchOptions {
-    // (undocumented)
-    readonly entry?: string;
-    // (undocumented)
-    readonly gate: boolean;
-    // (undocumented)
-    readonly runs: number;
-}
-
-// @public (undocumented)
 export const BROTLI_QUALITY = 11;
 
 // @public (undocumented)
 export function brotliSize(bytes: Uint8Array): number;
 
-// @public
+// @public (undocumented)
 export function buildGraph(program: Program, entry: string): FactoryGraph;
 
-// @public
+// @public (undocumented)
 export function buildReport(parts: ReportParts): MigrationReport;
 
 // @public (undocumented)
@@ -94,7 +87,7 @@ export interface BundleSize {
 export type BundleSizes = Readonly<Record<string, BundleSize>>;
 
 // @public (undocumented)
-export function check(project: ProjectInfo, options: CheckOptions, ports: Ports, plugin?: FixMessagePlugin): Promise<CheckResult>;
+export const check: (project: ProjectInfo, options: CheckOptions, ports: Ports, plugin?: FixMessagePlugin) => Op<CheckResult>;
 
 // @public (undocumented)
 export interface CheckCommandOutcome {
@@ -133,10 +126,15 @@ export interface CheckOptions {
     // (undocumented)
     readonly json: boolean;
     // (undocumented)
+    readonly presets?: readonly CheckPreset[];
+    // (undocumented)
     readonly strict: boolean;
     // (undocumented)
     readonly yes?: boolean;
 }
+
+// @public (undocumented)
+export type CheckPreset = 'migrate-from-effect' | 'strict';
 
 // @public (undocumented)
 export interface CheckResult {
@@ -149,6 +147,8 @@ export interface CheckResult {
     // (undocumented)
     readonly notes?: readonly CheckFinding[];
     // (undocumented)
+    readonly presets?: readonly CheckPreset[];
+    // (undocumented)
     readonly progress: {
         readonly files: number;
         readonly filesWithEffect: number;
@@ -157,16 +157,10 @@ export interface CheckResult {
     readonly warnings: readonly CheckFinding[];
 }
 
-// @public
+// @public (undocumented)
 export const CLI_VERSION = "0.1.0-alpha.0";
 
 // @public (undocumented)
-export interface Clock {
-    // (undocumented)
-    nowMs(): number;
-}
-
-// @public
 export interface CodemodOptions {
     // (undocumented)
     readonly cwd: string;
@@ -174,31 +168,41 @@ export interface CodemodOptions {
     readonly files: readonly string[];
     // (undocumented)
     readonly maxPasses?: number;
+    // (undocumented)
     readonly only?: string;
+    // (undocumented)
     readonly plugin?: ESLint.Plugin;
+    // (undocumented)
     readonly ruleOptions?: Readonly<Record<string, unknown>>;
 }
 
-// @public
+// @public (undocumented)
 export interface CodemodResult {
+    // (undocumented)
     readonly applied?: readonly SiteDraft[];
     // (undocumented)
     readonly changedFiles: readonly string[];
     // (undocumented)
     readonly errors: readonly CodemodWriteError[];
+    // (undocumented)
     readonly formatError?: string;
     // Warning: (ae-forgotten-export) The symbol "FormatterName" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
     readonly formatter?: FormatterName;
     // Warning: (ae-forgotten-export) The symbol "IdempotentMark" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
     readonly idempotentMarks?: readonly IdempotentMark[];
     // (undocumented)
     readonly maxPassesReached: boolean;
+    // (undocumented)
     readonly passes: number;
     // (undocumented)
     readonly residual: readonly SiteDraft[];
 }
 
-// @public
+// @public (undocumented)
 export interface CodemodWriteError {
     // (undocumented)
     readonly file: string;
@@ -207,7 +211,7 @@ export interface CodemodWriteError {
 }
 
 // @public (undocumented)
-export function coldStart(entry: RuntimeEntry, event: unknown, runs: number, ports: Ports): Promise<Series>;
+export function coldStart(entry: RuntimeEntry, value: unknown, runs: number, ports: Ports): Promise<Series>;
 
 // @public (undocumented)
 export const COMMANDS: readonly string[];
@@ -215,10 +219,10 @@ export const COMMANDS: readonly string[];
 // @public (undocumented)
 export function compareTests(before: TestRun, after: TestRun): TestComparison;
 
-// @public
-export function compose(project: ProjectInfo, ports: Ports): Promise<ComposeResult>;
+// @public (undocumented)
+export const compose: (project: ProjectInfo, ports: Ports) => Op<ComposeResult>;
 
-// @public
+// @public (undocumented)
 export interface ComposeFallback {
     // (undocumented)
     readonly detail: string;
@@ -228,7 +232,7 @@ export interface ComposeFallback {
     readonly reason: 'cycle' | 'unrecognised';
 }
 
-// @public
+// @public (undocumented)
 export interface ComposeResult {
     // (undocumented)
     readonly changedFiles: readonly string[];
@@ -242,16 +246,16 @@ export interface ComposeResult {
     readonly fallbacks: readonly ComposeFallback[];
 }
 
-// @public
+// @public (undocumented)
 export type Confidence = 'high' | 'medium' | 'low';
 
-// @public
+// @public (undocumented)
 export const DEFAULT_HARNESS_RUNS = 3;
 
-// @public
+// @public (undocumented)
 export const DEFAULT_MAX_PASSES = 10;
 
-// @public
+// @public (undocumented)
 export const DEFAULT_STAGES: UpgradeStages;
 
 // @public (undocumented)
@@ -266,33 +270,45 @@ export interface DependencyChange {
     readonly spec: string;
 }
 
-// @public
+// @public (undocumented)
 export interface DependencyOutcome {
     // (undocumented)
     readonly changes: readonly DependencyChange[];
+    // (undocumented)
     readonly exitCode: 0 | 7;
+    // (undocumented)
     readonly installCode: number | undefined;
+    // (undocumented)
     readonly installOutput: string;
     // Warning: (ae-forgotten-export) The symbol "ToolingChange" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
     readonly tooling?: readonly ToolingChange[];
 }
 
-// @public
+// @public (undocumented)
 export interface DependencyPlan {
     // (undocumented)
     readonly changes: readonly DependencyChange[];
     // (undocumented)
     readonly install: boolean;
+    // (undocumented)
     readonly kept?: readonly string[];
+    // (undocumented)
     readonly notes?: readonly string[];
+    // (undocumented)
     readonly packageJsonPath: string;
+    // (undocumented)
     readonly removedTooling?: readonly string[];
     // Warning: (ae-forgotten-export) The symbol "ScriptEdit" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
     readonly scriptEdits?: readonly ScriptEdit[];
+    // (undocumented)
     readonly tooling?: readonly ToolingChange[];
 }
 
-// @public
+// @public (undocumented)
 export interface DependencyRecord {
     // (undocumented)
     readonly area: string;
@@ -314,7 +330,7 @@ export interface DependencyRecord {
     readonly version: string;
 }
 
-// @public
+// @public (undocumented)
 export type DepSource = {
     readonly kind: 'registry';
 } | {
@@ -323,13 +339,13 @@ export type DepSource = {
     readonly files: readonly string[];
 };
 
-// @public
+// @public (undocumented)
 export type DetectEnv = Readonly<Record<string, string | undefined>>;
 
-// @public
-export function detectHarness(ports: Ports, env: DetectEnv): Promise<HarnessName | undefined>;
+// @public (undocumented)
+export const detectHarness: (ports: Ports, env: DetectEnv) => Op<HarnessName | undefined>;
 
-// @public
+// @public (undocumented)
 export type DraftFate = 'applied' | 'residual';
 
 // @public (undocumented)
@@ -347,34 +363,39 @@ export interface DriveResult {
     // (undocumented)
     readonly completed: number;
     // (undocumented)
-    readonly elapsedMs: number;
+    readonly elapsed: number;
     // (undocumented)
     readonly failures: number;
     // (undocumented)
-    readonly latenciesMs: readonly number[];
+    readonly latencies: readonly number[];
     // (undocumented)
     readonly maxInFlight: number;
 }
 
-// @public
+// @public (undocumented)
 export type EntryKind = 'lambda' | 'main' | 'library';
 
 // @public (undocumented)
 export type EntryMap = Readonly<Record<string, string>>;
 
-// @public
+// @public (undocumented)
 export interface EntryPoint {
+    // (undocumented)
     readonly file: string;
+    // (undocumented)
     readonly origins: readonly ('main' | 'bin' | 'exports' | 'bundler')[];
 }
 
 // @public (undocumented)
 export interface Exec {
     // (undocumented)
-    run(command: string, args: readonly string[], cwd: string): Promise<ExecResult>;
+    run: (command: string, args: readonly string[], cwd: string, options?: {
+        readonly maxBuffer?: number;
+        readonly signal?: AbortSignal;
+    }) => Promise<ExecResult>;
 }
 
-// @public
+// @public (undocumented)
 export function execPolishGit(ports: Ports): PolishGit;
 
 // @public (undocumented)
@@ -387,7 +408,7 @@ export interface ExecResult {
     readonly stdout: string;
 }
 
-// @public
+// @public (undocumented)
 export const EXIT_PRIORITY: readonly ExitCode[];
 
 // @public (undocumented)
@@ -397,7 +418,6 @@ export const ExitCode: {
     readonly USAGE: 2;
     readonly TYPE_ERRORS: 3;
     readonly TESTS_DIFFER: 4;
-    readonly GATE: 5;
     readonly NOT_REPRODUCIBLE: 6;
     readonly INTERNAL: 7;
 };
@@ -405,11 +425,12 @@ export const ExitCode: {
 // @public (undocumented)
 export type ExitCode = (typeof ExitCode)[keyof typeof ExitCode];
 
-// @public
+// @public (undocumented)
 export function exitCodeOf(results: readonly ExitCode[]): ExitCode;
 
-// @public
+// @public (undocumented)
 export interface FactoryGraph {
+    // (undocumented)
     readonly cycle: readonly string[];
     // (undocumented)
     readonly entry: string;
@@ -417,7 +438,7 @@ export interface FactoryGraph {
     readonly factories: readonly FactoryNode[];
 }
 
-// @public
+// @public (undocumented)
 export interface FactoryNode {
     // (undocumented)
     readonly file: string;
@@ -432,10 +453,10 @@ export type FakeUpstreams = AsyncDisposable & {
     readonly url: string;
 };
 
-// @public
+// @public (undocumented)
 export function fenceCheck(changes: readonly FileChange[], marked: ReadonlySet<string>, reportDir: string): FenceReport;
 
-// @public
+// @public (undocumented)
 export interface FenceReport {
     // (undocumented)
     readonly assertionsRemoved: boolean;
@@ -445,7 +466,7 @@ export interface FenceReport {
     readonly violations: readonly string[];
 }
 
-// @public
+// @public (undocumented)
 export interface FileChange {
     // (undocumented)
     readonly after?: string | undefined;
@@ -455,7 +476,7 @@ export interface FileChange {
     readonly file: string;
 }
 
-// @public
+// @public (undocumented)
 export interface FileRecord {
     // (undocumented)
     readonly changed: boolean;
@@ -469,37 +490,39 @@ export interface FileRecord {
     readonly sites: readonly SiteRecord[];
 }
 
-// @public
+// @public (undocumented)
 export function findEntries(project: ProjectInfo): readonly EntryPoint[];
 
-// @public
+// @public (undocumented)
 export function formatFinding(finding: CheckFinding): string;
 
 // @public (undocumented)
 export interface Fs {
     // (undocumented)
+    readonly createDir?: ((path: string) => Promise<boolean>) | undefined;
+    // (undocumented)
     readonly createText?: ((path: string, content: string) => Promise<void>) | undefined;
     // (undocumented)
     readonly entryExists?: ((path: string) => Promise<boolean>) | undefined;
     // (undocumented)
-    exists(path: string): Promise<boolean>;
+    exists: (path: string) => Promise<boolean>;
     // (undocumented)
     readonly link?: ((target: string, path: string) => Promise<void>) | undefined;
     // (undocumented)
-    list(dir: string): Promise<readonly string[]>;
+    list: (dir: string) => Promise<readonly string[]>;
     // (undocumented)
-    readText(path: string): Promise<string>;
+    readText: (path: string) => Promise<string>;
     // (undocumented)
     readonly realpath?: ((path: string) => Promise<string>) | undefined;
     // (undocumented)
-    remove(path: string): Promise<void>;
+    remove: (path: string) => Promise<void>;
     // (undocumented)
-    rename(from: string, to: string): Promise<void>;
+    rename: (from: string, to: string) => Promise<void>;
     // (undocumented)
-    writeText(path: string, content: string): Promise<void>;
+    writeText: (path: string, content: string) => Promise<void>;
 }
 
-// @public
+// @public (undocumented)
 export const GATE_LIMITS: {
     readonly bundle: 1;
     readonly throughput: 0.9;
@@ -509,16 +532,19 @@ export const GATE_LIMITS: {
     readonly coldStart: 1.1;
 };
 
-// @public
+// @public (undocumented)
 export interface GateMiss {
     // (undocumented)
     readonly after: number;
     // (undocumented)
     readonly before: number;
+    // (undocumented)
     readonly entry?: string;
+    // (undocumented)
     readonly gate: string;
     // (undocumented)
     readonly limit: number;
+    // (undocumented)
     readonly measure?: 'min' | 'minGzip';
 }
 
@@ -533,9 +559,9 @@ export interface GeneratedFile {
 }
 
 // @public (undocumented)
-export type GeneratedModuleId = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts' | 'airlocks/lambda.ts' | 'airlocks/main.ts' | 'airlocks/sql-failures.ts' | 'airlocks/pg.ts' | 'airlocks/mysql.ts' | 'airlocks/sqlite.ts';
+export type GeneratedModuleId = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts' | 'src/migrated/hash-ring.ts' | 'src/migrated/event-log.ts' | 'airlocks/lambda.ts' | 'airlocks/main.ts' | 'airlocks/http.ts' | 'airlocks/sql-failures.ts' | 'airlocks/pg.ts' | 'airlocks/mysql.ts' | 'airlocks/sqlite.ts' | 'airlocks/kysely.ts' | 'airlocks/drizzle.ts' | 'airlocks/fs.ts';
 
-// @public
+// @public (undocumented)
 export interface GeneratedNameRow {
     // (undocumented)
     readonly module: string;
@@ -551,9 +577,13 @@ export function generateModules(project: ProjectInfo, migratedFiles: readonly st
 // @public (undocumented)
 export interface Git {
     // (undocumented)
-    headSha(cwd: string): Promise<string>;
+    headSha: (cwd: string, options?: {
+        readonly signal?: AbortSignal;
+    }) => Promise<string>;
     // (undocumented)
-    isClean(cwd: string): Promise<boolean>;
+    isClean: (cwd: string, options?: {
+        readonly signal?: AbortSignal;
+    }) => Promise<boolean>;
 }
 
 // @public (undocumented)
@@ -562,13 +592,13 @@ export const GZIP_LEVEL = 9;
 // @public (undocumented)
 export function gzipSize(bytes: Uint8Array): number;
 
-// @public
+// @public (undocumented)
 export const HARNESS_ORDER: readonly HarnessName[];
 
-// @public
+// @public (undocumented)
 export const HARNESS_PROGRAM: Readonly<Record<HarnessName, string>>;
 
-// @public
+// @public (undocumented)
 export interface HarnessChoice {
     // (undocumented)
     readonly harness?: PolishHarness;
@@ -576,7 +606,7 @@ export interface HarnessChoice {
     readonly report?: string;
 }
 
-// @public
+// @public (undocumented)
 export interface HarnessMeasures {
     // (undocumented)
     readonly measureBundles: typeof measureBundles;
@@ -590,20 +620,20 @@ export interface HarnessMeasures {
     readonly runTests: typeof runTests;
 }
 
-// @public
+// @public (undocumented)
 export type HarnessName = 'claude-code' | 'codex' | 'cursor' | 'gemini';
 
-// @public
+// @public (undocumented)
 export interface HarnessOptions {
-    readonly gate: boolean;
     // (undocumented)
     readonly measures?: Partial<HarnessMeasures>;
+    // (undocumented)
     readonly runs: number;
     // (undocumented)
     readonly runtime?: RuntimeOptions;
 }
 
-// @public
+// @public (undocumented)
 export interface HarnessResult {
     // (undocumented)
     readonly bundle: {
@@ -612,7 +642,9 @@ export interface HarnessResult {
     };
     // (undocumented)
     readonly entries: EntryMap;
-    readonly exitCode: 0 | 4 | 5;
+    // (undocumented)
+    readonly exitCode: 0 | 4;
+    // (undocumented)
     readonly gateMisses: readonly GateMiss[];
     // (undocumented)
     readonly machine: MachineInfo;
@@ -648,8 +680,6 @@ export interface Io {
     // (undocumented)
     readonly ask?: (question: string) => Promise<string>;
     // (undocumented)
-    readonly clock: Clock;
-    // (undocumented)
     readonly cwd: string;
     // (undocumented)
     readonly env?: Readonly<Record<string, string | undefined>> | undefined;
@@ -667,13 +697,13 @@ export interface Io {
     readonly out: (text: string) => void;
 }
 
-// @public
+// @public (undocumented)
 export function launcherFor(name: HarnessName, ports: Ports): PolishHarness;
 
-// @public
+// @public (undocumented)
 export const LOCKFILE_NAMES: readonly string[];
 
-// @public
+// @public (undocumented)
 export interface MachineInfo {
     // (undocumented)
     readonly arch: string;
@@ -696,9 +726,9 @@ export interface MachineInfo {
 }
 
 // @public (undocumented)
-export function main(args: readonly string[], io: Io): Promise<ExitCode>;
+export const main: (args: readonly string[], io: Io) => Op<ExitCode>;
 
-// @public
+// @public (undocumented)
 export interface MappingRow {
     // (undocumented)
     readonly confidence: Confidence;
@@ -706,22 +736,25 @@ export interface MappingRow {
     readonly decisions: readonly string[];
     // (undocumented)
     readonly group: string;
+    // (undocumented)
     readonly introduces?: readonly string[];
     // (undocumented)
     readonly outcome: SiteOutcome;
+    // (undocumented)
     readonly row: {
         readonly id: string;
         readonly ref: string;
     };
     // (undocumented)
     readonly semantics: readonly string[];
+    // (undocumented)
     readonly target?: string;
 }
 
-// @public
+// @public (undocumented)
 export const MAPPINGS_HASH_UNAVAILABLE = "unavailable";
 
-// @public
+// @public (undocumented)
 export const MAX_REPAIR_ROUNDS = 5;
 
 // @public (undocumented)
@@ -730,20 +763,20 @@ export const MAX_RERUNS = 2;
 // Warning: (ae-forgotten-export) The symbol "BundleOptions" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export function measureBundles(side: Worktree, entries: EntryMap, ports: Ports, options?: BundleOptions): Promise<BundleSizes>;
+export const measureBundles: (side: Worktree, entries: EntryMap, ports: Ports, options?: BundleOptions) => Op<BundleSizes>;
 
 // @public (undocumented)
-export function measureRuntime(side: Worktree, entry: RuntimeEntry, fixtures: readonly RuntimeFixture[], ports: Ports, options?: RuntimeOptions): Promise<RuntimeSeries>;
+export const measureRuntime: (side: Worktree, entry: RuntimeEntry, fixtures: readonly RuntimeFixture[], ports: Ports, options?: RuntimeOptions) => Op<RuntimeSeries>;
 
 // @public (undocumented)
 export function measureTypecheck(side: Worktree, runs: number, ports: Ports): Promise<TypecheckSeries>;
 
-// @public
+// @public (undocumented)
 export const MIGRATION_DEFAULTS: Readonly<{
     readonly polishStallLimit: number;
 }>;
 
-// @public
+// @public (undocumented)
 export interface MigrationReport {
     // (undocumented)
     readonly check: CheckResult;
@@ -764,6 +797,7 @@ export interface MigrationReport {
         readonly kept?: readonly string[];
         readonly tooling?: readonly ToolingChange[];
     };
+    // (undocumented)
     readonly exitCode: number;
     // (undocumented)
     readonly files: readonly FileRecord[];
@@ -775,11 +809,15 @@ export interface MigrationReport {
         readonly helpers: readonly string[];
         readonly policies?: string;
     };
+    // (undocumented)
     readonly harness?: Readonly<Record<string, unknown>>;
+    // (undocumented)
     readonly idempotentMarks: readonly IdempotentMark[];
     // (undocumented)
     readonly mode: 'default' | 'byo';
+    // (undocumented)
     readonly polish?: PolishResult;
+    // (undocumented)
     readonly problems: readonly string[];
     // (undocumented)
     readonly project: {
@@ -788,6 +826,7 @@ export interface MigrationReport {
         readonly gitBefore: string;
         readonly gitAfter?: string;
     };
+    // (undocumented)
     readonly repairNote?: string;
     // (undocumented)
     readonly schemaVersion: 1;
@@ -807,6 +846,7 @@ export interface MigrationReport {
         readonly semantics: Readonly<Record<string, number>>;
         readonly repairRounds: number;
     };
+    // (undocumented)
     readonly testsRewritten?: readonly TestRewrite[];
     // (undocumented)
     readonly tool: {
@@ -815,9 +855,6 @@ export interface MigrationReport {
         readonly mappingsHash: string;
     };
 }
-
-// @public (undocumented)
-export const nodeClock: Clock;
 
 // @public (undocumented)
 export const nodeExec: Exec;
@@ -835,19 +872,7 @@ export function nodeIo(cwd: string): Io;
 export const NOISE_CV = 0.05;
 
 // @public (undocumented)
-export function parseBenchArgs(args: readonly string[]): ParsedBenchArgs;
-
-// @public (undocumented)
 export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs;
-
-// @public (undocumented)
-export type ParsedBenchArgs = {
-    readonly ok: true;
-    readonly options: BenchOptions;
-} | {
-    readonly ok: false;
-    readonly message: string;
-};
 
 // @public (undocumented)
 export type ParsedCheckArgs = {
@@ -858,10 +883,12 @@ export type ParsedCheckArgs = {
     readonly message: string;
 };
 
-// @public
+// @public (undocumented)
 export type ParsedUpgradeArgs = {
     readonly ok: true;
-    readonly options: Omit<UpgradeOptions, 'cwd' | 'stages' | 'nodeVersion'>;
+    readonly options: Omit<UpgradeOptions, 'cwd' | 'stages' | 'nodeVersion' | 'polish' | 'polishUnavailable'> & {
+        readonly polishHarness?: 'auto' | HarnessName;
+    };
 } | {
     readonly ok: false;
     readonly message: string;
@@ -870,20 +897,20 @@ export type ParsedUpgradeArgs = {
 // @public (undocumented)
 export function parseExtendedDiagnostics(text: string): TypecheckStats;
 
-// @public
+// @public (undocumented)
 export function parseTscOutput(text: string): readonly TsDiagnostic[];
 
-// @public
+// @public (undocumented)
 export function parseUpgradeArgs(args: readonly string[]): ParsedUpgradeArgs;
 
-// @public
+// @public (undocumented)
 export function planDependencies(project: ProjectInfo, usedImports: readonly UsedImport[], source: DepSource, options?: {
     readonly install?: boolean;
     readonly stillImported?: readonly string[];
     readonly projectImports?: readonly UsedImport[];
 }): DependencyPlan;
 
-// @public
+// @public (undocumented)
 export interface PolishBatch {
     // (undocumented)
     readonly text: string;
@@ -891,32 +918,34 @@ export interface PolishBatch {
     readonly total: number;
 }
 
-// @public
+// @public (undocumented)
 export interface PolishDeps {
     // (undocumented)
-    batch(): Promise<PolishBatch>;
+    batch: () => Promise<PolishBatch>;
     // (undocumented)
     readonly git: PolishGit;
     // (undocumented)
     readonly harness: PolishHarness;
+    // (undocumented)
     readonly markedTests?: ReadonlySet<string>;
 }
 
-// @public
+// @public (undocumented)
 export interface PolishGit {
     // (undocumented)
-    changes(cwd: string): Promise<readonly FileChange[]>;
+    changes: (cwd: string) => Promise<readonly FileChange[]>;
     // (undocumented)
-    commit(cwd: string, message: string): Promise<string>;
+    commit: (cwd: string, message: string) => Promise<string>;
     // (undocumented)
-    discard(cwd: string): Promise<void>;
+    discard: (cwd: string) => Promise<void>;
     // (undocumented)
-    head(cwd: string): Promise<string>;
+    head: (cwd: string) => Promise<string>;
 }
 
-// @public
+// @public (undocumented)
 export interface PolishHarness {
-    fix(request: PolishRequest): Promise<void>;
+    // (undocumented)
+    fix: (request: PolishRequest) => Promise<void>;
     // (undocumented)
     readonly name: HarnessName;
     // (undocumented)
@@ -924,10 +953,10 @@ export interface PolishHarness {
     // (undocumented)
     readonly promptHash: string;
     // (undocumented)
-    version(): Promise<string>;
+    version: () => Promise<string>;
 }
 
-// @public
+// @public (undocumented)
 export interface PolishOptions {
     // (undocumented)
     readonly cwd: string;
@@ -937,7 +966,7 @@ export interface PolishOptions {
     readonly reportDir?: string;
 }
 
-// @public
+// @public (undocumented)
 export interface PolishOutcome {
     // (undocumented)
     readonly exitCode: 0 | 1 | 3 | 4;
@@ -949,7 +978,7 @@ export interface PolishOutcome {
     readonly violations: readonly string[];
 }
 
-// @public
+// @public (undocumented)
 export interface PolishRequest {
     // (undocumented)
     readonly batch: string;
@@ -957,9 +986,11 @@ export interface PolishRequest {
     readonly repo: string;
     // (undocumented)
     readonly round: number;
+    // (undocumented)
+    readonly signal?: AbortSignal;
 }
 
-// @public
+// @public (undocumented)
 export interface PolishResult {
     // (undocumented)
     readonly assertionsUnchanged: boolean;
@@ -979,7 +1010,7 @@ export interface PolishResult {
     readonly stoppedBecause: 'zero-findings' | 'no-progress' | 'harness-failed' | 'fence-violated';
 }
 
-// @public
+// @public (undocumented)
 export interface PolishRound {
     // (undocumented)
     readonly filesChanged: readonly string[];
@@ -992,22 +1023,26 @@ export interface PolishRound {
 }
 
 // @public (undocumented)
-export type Ports = Pick<Io, 'exec' | 'fs' | 'git' | 'clock' | 'env'>;
+export type Ports = Pick<Io, 'exec' | 'fs' | 'git' | 'env'>;
 
-// @public
-export function preflight(project: ProjectInfo, ports: Ports, options?: PreflightOptions): Promise<PreflightResult>;
+// @public (undocumented)
+export const preflight: (project: ProjectInfo, ports: Ports, options?: PreflightOptions) => Op<PreflightResult>;
 
-// @public
+// @public (undocumented)
 export interface PreflightOptions {
+    // (undocumented)
     readonly allowNodeMismatch?: boolean;
+    // (undocumented)
     readonly nodeVersion?: string;
 }
 
-// @public
+// @public (undocumented)
 export interface PreflightResult {
     // (undocumented)
     readonly exitCode: 0 | 6;
+    // (undocumented)
     readonly gitSha: string;
+    // (undocumented)
     readonly node: {
         readonly version: string;
         readonly engines: string | undefined;
@@ -1016,6 +1051,7 @@ export interface PreflightResult {
     };
     // (undocumented)
     readonly ok: boolean;
+    // (undocumented)
     readonly problems: readonly string[];
 }
 
@@ -1033,41 +1069,46 @@ export interface ProjectInfo {
     // (undocumented)
     readonly importStyle: ImportStyle;
     // (undocumented)
-    readonly packageJson: Readonly<Record<string, unknown>>;
+    readonly packageJSON: Readonly<Record<string, unknown>>;
     // (undocumented)
     readonly tsconfig: string;
 }
 
 // @public (undocumented)
-export function readEntries(side: Worktree, ports: Ports): Promise<EntryMap>;
+export const readEntries: (side: Worktree, ports: Ports) => Op<EntryMap>;
 
-// @public
+// @public (undocumented)
 export const RELEASE_VERSIONS: Readonly<Record<string, string>>;
 
-// @public
+// @public (undocumented)
 export function renderMarkdown(report: MigrationReport): string;
 
-// @public
-export function repairLoop(project: ProjectInfo, ports: Ports, options?: {
+// @public (undocumented)
+export const repairLoop: (project: ProjectInfo, ports: Ports, options?: {
     readonly maxRounds?: number;
-}): Promise<RepairResult>;
+}) => Op<RepairResult>;
 
-// @public
+// @public (undocumented)
 export interface RepairResult {
+    // (undocumented)
     readonly changedFiles: readonly string[];
+    // (undocumented)
     readonly exitCode: 0 | 3;
+    // (undocumented)
     readonly remaining: readonly TsDiagnostic[];
+    // (undocumented)
     readonly rounds: number;
+    // (undocumented)
     readonly unknownFailureSites: readonly {
         readonly file: string;
         readonly line: number;
     }[];
 }
 
-// @public
+// @public (undocumented)
 export const REPORT_DIR = "be-migration";
 
-// @public
+// @public (undocumented)
 export interface ReportParts {
     // (undocumented)
     readonly check: CheckResult;
@@ -1075,6 +1116,7 @@ export interface ReportParts {
     readonly configHash: string;
     // (undocumented)
     readonly dependencies: MigrationReport['dependencies'];
+    // (undocumented)
     readonly files: readonly {
         readonly file: string;
         readonly sha256Before: string;
@@ -1086,7 +1128,9 @@ export interface ReportParts {
     readonly generated: MigrationReport['generated'];
     // (undocumented)
     readonly harness?: Readonly<Record<string, unknown>>;
+    // (undocumented)
     readonly idempotentMarks?: readonly IdempotentMark[];
+    // (undocumented)
     readonly mapping: Readonly<Record<string, MappingRow>>;
     // (undocumented)
     readonly mode: 'default' | 'byo';
@@ -1113,7 +1157,7 @@ export interface ReportParts {
     };
 }
 
-// @public
+// @public (undocumented)
 export interface ResolvedSite {
     // (undocumented)
     readonly row: MappingRow;
@@ -1121,39 +1165,36 @@ export interface ResolvedSite {
     readonly site: SiteInput;
 }
 
-// @public
-export function resolveHarness(choice: 'off' | 'auto' | HarnessName, ports: Ports, env: DetectEnv): Promise<HarnessChoice>;
+// @public (undocumented)
+export const resolveHarness: (choice: "off" | "auto" | HarnessName, ports: Ports, env: DetectEnv) => Op<HarnessChoice>;
 
 // Warning: (ae-forgotten-export) The symbol "MappingTable" needs to be exported by the entry point index.d.ts
 //
-// @public
-export function resolveSite(draft: SiteDraft, fate: DraftFate, table: MappingTable, generated: readonly GeneratedNameRow[]): ResolvedSite;
-
 // @public (undocumented)
-export function runBenchCommand(args: readonly string[], io: Io): Promise<ExitCode>;
+export function resolveSite(draft: SiteDraft, fate: DraftFate, table: MappingTable, generated: readonly GeneratedNameRow[]): ResolvedSite;
 
 // Warning: (ae-forgotten-export) The symbol "CheckAgentHooks" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export function runCheckCommand(args: readonly string[], project: ProjectInfo, ports: Ports, hooks?: CheckAgentHooks): Promise<CheckCommandOutcome>;
-
-// @public
-export function runCodemod(options: CodemodOptions, ports: Ports): Promise<CodemodResult>;
-
-// @public
-export function runHarness(before: Worktree, after: Worktree, options: HarnessOptions, ports: Ports): Promise<HarnessResult>;
+export const runCheckCommand: (args: readonly string[], project: ProjectInfo, ports: Ports, hooks?: CheckAgentHooks) => Op<CheckCommandOutcome>;
 
 // @public (undocumented)
-export function runInvocations(invoke: Invoke, event: unknown, plan: DrivePlan, clock: Clock): Promise<DriveResult>;
+export const runCodemod: (options: CodemodOptions, ports: Ports) => Op<CodemodResult>;
+
+// @public (undocumented)
+export const runHarness: (before: Worktree, after: Worktree, options: HarnessOptions, ports: Ports) => Op<HarnessResult>;
+
+// @public (undocumented)
+export function runInvocations(invoke: Invoke, value: unknown, plan: DrivePlan, context?: RunContext): Promise<DriveResult>;
 
 // @public (undocumented)
 export type RunnerName = 'rstest' | 'vitest' | 'jest' | 'node-test' | 'mocha';
 
-// @public
-export function runPolish(options: PolishOptions, deps: PolishDeps): Promise<PolishOutcome | undefined>;
+// @public (undocumented)
+export const runPolish: (options: PolishOptions, deps: PolishDeps) => Op<PolishOutcome | undefined>;
 
 // @public (undocumented)
-export function runTests(side: Worktree, runs: number, ports: Ports): Promise<TestRun>;
+export const runTests: (side: Worktree, runs: number, ports: Ports) => Op<TestRun>;
 
 // @public (undocumented)
 export const RUNTIME_DEFAULTS: RuntimeOptions;
@@ -1183,7 +1224,7 @@ export interface RuntimeOptions {
     // (undocumented)
     readonly invocations: number;
     // (undocumented)
-    readonly latencyMs: number;
+    readonly latency: number;
     // (undocumented)
     readonly loopIterations: number;
     // (undocumented)
@@ -1219,7 +1260,7 @@ export interface RuntimeSeries {
     readonly proxy: boolean;
 }
 
-// @public
+// @public (undocumented)
 export function satisfiesRange(version: string, range: string): boolean;
 
 // @public (undocumented)
@@ -1256,15 +1297,16 @@ export interface SiteDraft {
     // (undocumented)
     readonly message: string;
     // (undocumented)
-    readonly messageId: string;
+    readonly messageID: string;
     // (undocumented)
     readonly rule: string;
 }
 
-// @public
+// @public (undocumented)
 export interface SiteInput {
     // (undocumented)
     readonly column: number;
+    // (undocumented)
     readonly fallback?: {
         readonly kind: 'F1' | 'F2' | 'F3';
         readonly reason: string;
@@ -1276,6 +1318,7 @@ export interface SiteInput {
         readonly module: string;
         readonly name: string;
     };
+    // (undocumented)
     readonly key: string;
     // (undocumented)
     readonly line: number;
@@ -1287,10 +1330,10 @@ export interface SiteInput {
     };
 }
 
-// @public
+// @public (undocumented)
 export type SiteOutcome = 'exact' | 'inferred' | 'defaulted' | 'fallback';
 
-// @public
+// @public (undocumented)
 export interface SiteRecord extends Pick<SiteInput, 'line' | 'column' | 'from' | 'to'> {
     // (undocumented)
     readonly confidence: Confidence;
@@ -1303,6 +1346,7 @@ export interface SiteRecord extends Pick<SiteInput, 'line' | 'column' | 'from' |
     };
     // (undocumented)
     readonly group: string;
+    // (undocumented)
     readonly id: string;
     // (undocumented)
     readonly outcome: SiteOutcome;
@@ -1316,9 +1360,9 @@ export interface SiteRecord extends Pick<SiteInput, 'line' | 'column' | 'from' |
 }
 
 // @public (undocumented)
-export function startFakeUpstreams(latencyMs: number): Promise<FakeUpstreams>;
+export function startFakeUpstreams(latency: number): Promise<FakeUpstreams>;
 
-// @public
+// @public (undocumented)
 export type TargetKind = 'native' | 'better-effect' | 'added-package' | 'byo-package' | 'airlock' | 'generated' | 'deleted';
 
 // @public (undocumented)
@@ -1326,10 +1370,10 @@ export interface Template {
     // (undocumented)
     readonly path: GeneratedModuleId;
     // (undocumented)
-    text(options: {
+    text: (options: {
         readonly importStyle: ImportStyle;
         readonly extension: ImportExtension;
-    }): string;
+    }) => string;
 }
 
 // @public (undocumented)
@@ -1338,7 +1382,7 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>>;
 // @public (undocumented)
 export interface TestCase {
     // (undocumented)
-    readonly durationMs: number;
+    readonly duration: number;
     // (undocumented)
     readonly id: string;
     // (undocumented)
@@ -1369,7 +1413,7 @@ export interface TestDifference {
     readonly kind: 'status' | 'missing' | 'added';
 }
 
-// @public
+// @public (undocumented)
 export interface TestRewrite {
     // (undocumented)
     readonly file: string;
@@ -1400,7 +1444,7 @@ export interface TestRun {
 // @public (undocumented)
 export type TestStatus = 'passed' | 'failed' | 'skipped';
 
-// @public
+// @public (undocumented)
 export type TimeoutSemantics = 'wait-for-cleanup' | 'deadline';
 
 // @public (undocumented)
@@ -1438,7 +1482,7 @@ export interface TypecheckSeries {
 // @public (undocumented)
 export interface TypecheckStats {
     // (undocumented)
-    readonly checkTimeMs: number;
+    readonly checkTime: number;
     // (undocumented)
     readonly files: number;
     // (undocumented)
@@ -1446,44 +1490,61 @@ export interface TypecheckStats {
     // (undocumented)
     readonly memoryKb: number;
     // (undocumented)
-    readonly totalTimeMs: number;
+    readonly totalTime: number;
     // (undocumented)
     readonly types: number;
 }
 
-// @public
+// @public (undocumented)
 export const UNKNOWN_GROUP = "unknown";
 
-// @public
+// @public (undocumented)
 export const UNMAPPED_GROUP = "unmapped";
 
-// @public
-export function upgrade(options: UpgradeOptions, ports: Ports): Promise<ExitCode>;
+// @public (undocumented)
+export const upgrade: (options: UpgradeOptions, ports: Ports, context?: RunContext) => Op<ExitCode>;
 
-// @public
+// @public (undocumented)
 export interface UpgradeOptions {
+    // (undocumented)
     readonly airlockTransient?: AirlockTransientSemantics;
+    // (undocumented)
     readonly allowNodeMismatch: boolean;
+    // (undocumented)
     readonly bench: boolean;
+    // (undocumented)
     readonly cwd: string;
+    // (undocumented)
     readonly depsFrom?: string;
-    readonly gate: boolean;
+    // (undocumented)
     readonly importStyle: ImportStyle;
+    // (undocumented)
     readonly install: boolean;
+    // (undocumented)
     readonly nodeVersion?: string;
+    // (undocumented)
     readonly only?: string;
     // Warning: (ae-forgotten-export) The symbol "UpgradePolish" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
     readonly polish?: UpgradePolish;
+    // (undocumented)
+    readonly polishUnavailable?: string;
+    // (undocumented)
     readonly reportDir: string;
+    // (undocumented)
     readonly stages?: Partial<UpgradeStages>;
+    // (undocumented)
     readonly timeout: TimeoutSemantics;
 }
 
-// @public
+// @public (undocumented)
 export interface UpgradeRecord {
     // (undocumented)
     readonly exitCode: number;
+    // (undocumented)
     readonly filesRewritten: boolean;
+    // (undocumented)
     readonly harness?: HarnessResult;
     // (undocumented)
     readonly node: {
@@ -1492,53 +1553,63 @@ export interface UpgradeRecord {
         readonly mismatch: boolean;
         readonly allowed: boolean;
     };
+    // (undocumented)
     readonly notes: readonly string[];
+    // (undocumented)
     readonly polish?: PolishOutcome['result'];
+    // (undocumented)
     readonly stages: readonly string[];
 }
 
-// @public
+// @public (undocumented)
 export interface UpgradeStages {
     // (undocumented)
-    readonly applyDependencies: typeof applyDependencies;
+    readonly applyDependencies: Promised<typeof applyDependencies>;
     // (undocumented)
     readonly buildReport: typeof buildReport;
     // (undocumented)
-    readonly check: typeof check;
+    readonly check: Promised<typeof check>;
     // (undocumented)
-    readonly codemod: typeof runCodemod;
+    readonly codemod: Promised<typeof runCodemod>;
     // (undocumented)
-    readonly compose: typeof compose;
+    readonly compose: Promised<typeof compose>;
     // (undocumented)
     readonly generate: typeof generateModules;
     // (undocumented)
-    readonly harness: typeof runHarness;
+    readonly harness: Promised<typeof runHarness>;
+    // Warning: (ae-forgotten-export) The symbol "runInit" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
+    readonly init: Promised<typeof runInit>;
     // (undocumented)
     readonly planDependencies: typeof planDependencies;
     // (undocumented)
-    readonly polish: typeof runPolish;
+    readonly polish: Promised<typeof runPolish>;
+    // Warning: (ae-forgotten-export) The symbol "Promised" needs to be exported by the entry point index.d.ts
+    //
     // (undocumented)
-    readonly preflight: typeof preflight;
+    readonly preflight: Promised<typeof preflight>;
     // (undocumented)
-    readonly repair: typeof repairLoop;
+    readonly repair: Promised<typeof repairLoop>;
     // (undocumented)
-    readonly writeReport: typeof writeReport;
+    readonly writeReport: Promised<typeof writeReport>;
 }
 
 // @public (undocumented)
-export const UPSTREAM_LATENCY_MS = 5;
+export const UPSTREAM_LATENCY = 5;
 
 // @public (undocumented)
-export const USAGE = "Usage: better-effect <command> [options]\n\nCommands:\n  upgrade   migrate Effect code to better-effect\n  check     verify a migrated tree\n  bench     run the benchmark harness\n  report    print the migration report\n\nOptions:\n  --help    show this text\n";
+export const USAGE = "Usage: better-effect <command> [options]\n\nCommands:\n  upgrade   migrate Effect code to better-effect\n              [--only <glob>] [--no-bench] [--report-dir <dir>]\n  check     verify a migrated tree\n              [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]]\n\nOptions:\n  --help    show this text\n";
 
-// @public
+// @public (undocumented)
 export interface UsedImport {
     // (undocumented)
     readonly production: boolean;
+    // (undocumented)
     readonly specifier: string;
 }
 
-// @public
+// @public (undocumented)
 export function validateReport(report: MigrationReport): readonly string[];
 
 // @public (undocumented)
@@ -1549,8 +1620,11 @@ export interface Worktree {
     readonly path: string;
 }
 
-// @public
-export function writeReport(dir: string, report: MigrationReport, ports: Ports): Promise<{
+// @public (undocumented)
+export const writeReport: (dir: string, report: MigrationReport, ports: Ports, scrub?: {
+    readonly json: (text: string) => string;
+    readonly markdown: (text: string) => string;
+}) => Op<{
     readonly json: string;
     readonly markdown: string;
 }>;

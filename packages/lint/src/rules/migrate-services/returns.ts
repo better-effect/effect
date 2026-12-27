@@ -28,9 +28,9 @@ export function bodyReplacement(
   text: string,
 ): { readonly range: readonly [number, number]; readonly text: string } {
   const parent = parentOf(call);
-  const isBody =
-    parent !== undefined && parent['type'] === 'ArrowFunctionExpression' && parent['body'] === call;
-  if (!isBody || !text.startsWith('{')) return { range, text };
+  const isBody = parent?.['type'] === 'ArrowFunctionExpression' && parent['body'] === call;
+  const isStatement = parent?.['type'] === 'ExpressionStatement';
+  if (!(isBody || isStatement) || !text.startsWith('{')) return { range, text };
   const wrapped = /\(\s*$/.test(source.slice(0, range[0])) && /^\s*\)/.test(source.slice(range[1]));
   return { range, text: wrapped ? text : `(${text})` };
 }

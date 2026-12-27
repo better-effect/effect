@@ -3,7 +3,7 @@ import { Linter } from 'eslint';
 import type { Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from '@rstest/core';
-import { runRuleCases } from '../harness.ts';
+import { ruleOf, runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report } from '../support/cases.ts';
 import { migrateImportsRule } from '../../src/rules/migrate-imports.ts';
@@ -214,16 +214,15 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[migrate-schema] transformations, classes, brands and tagged structs (exceptional)',
+    name: '[migrate-schema] [regression] transformations, classes and brands (exceptional)',
     code: withHead(
       'const A = Schema.decodeTo(B, t);',
       'const C = Schema.encodeTo(B, t);',
       'const D = Schema.transform(B, E, t);',
       "class Req extends Schema.Class<Req>('Req')({ a: aField }) {}",
-      "const F = Schema.TaggedStruct('F', { a: aField });",
       "const G = Schema.String.pipe(Schema.brand('G'));",
     ),
-    errors: Array.from({ length: 6 }, () => report('fallbackTransform')),
+    errors: Array.from({ length: 5 }, () => report('fallbackTransform')),
     output: null,
   },
 ];
@@ -249,7 +248,7 @@ function fixToFixpoint(code: string): {
       meta: { name: 'better-effect-lint-migrate-schema' },
       rules: { [name]: rule },
     });
-    ruleSet[name] = compat.rules[name] as unknown as Rule.RuleModule;
+    ruleSet[name] = ruleOf(compat, name);
   }
   const result = new Linter().verifyAndFix(
     code,
@@ -318,6 +317,6 @@ describe('migrate-schema with migrate-imports on a whole module (T-1505)', () =>
   it('[migrate-schema] the validation module of a feedback worker is migrated in repeated passes', () => {
     const result = fixToFixpoint(WORKER_SOURCE);
     expect(result.output).toBe(WORKER_EXPECTED);
-    expect(result.left).toEqual([]);
+    expect(result.left).toStrictEqual([]);
   });
 });

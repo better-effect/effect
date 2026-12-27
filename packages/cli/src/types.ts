@@ -5,7 +5,7 @@ export type ImportExtension = '.ts' | '.js' | '';
 export interface ProjectInfo {
   readonly cwd: string;
   readonly tsconfig: string;
-  readonly packageJson: Readonly<Record<string, unknown>>;
+  readonly packageJSON: Readonly<Record<string, unknown>>;
   readonly bundlerEntries: readonly string[];
   readonly importStyle: ImportStyle;
   readonly extension: ImportExtension;
@@ -13,7 +13,7 @@ export interface ProjectInfo {
 
 export interface SiteDraft {
   readonly rule: string;
-  readonly messageId: string;
+  readonly messageID: string;
   readonly file: string;
   readonly line: number;
   readonly column: number;
@@ -33,12 +33,18 @@ export type GeneratedModuleId =
   | 'src/migrated/flip.ts'
   | 'src/migrated/duration.ts'
   | 'src/migrated/log.ts'
+  | 'src/migrated/hash-ring.ts'
+  | 'src/migrated/event-log.ts'
   | 'airlocks/lambda.ts'
   | 'airlocks/main.ts'
+  | 'airlocks/http.ts'
   | 'airlocks/sql-failures.ts'
   | 'airlocks/pg.ts'
   | 'airlocks/mysql.ts'
-  | 'airlocks/sqlite.ts';
+  | 'airlocks/sqlite.ts'
+  | 'airlocks/kysely.ts'
+  | 'airlocks/drizzle.ts'
+  | 'airlocks/fs.ts';
 
 export interface GeneratedFile {
   readonly module: GeneratedModuleId;
@@ -84,10 +90,13 @@ export interface CheckFinding {
   readonly message: string;
 }
 
+export type CheckPreset = 'migrate-from-effect' | 'strict';
+
 export interface CheckResult {
   readonly findings: readonly CheckFinding[];
   readonly warnings: readonly CheckFinding[];
   readonly notes?: readonly CheckFinding[];
+  readonly presets?: readonly CheckPreset[];
   readonly clean: boolean;
   readonly progress: { readonly files: number; readonly filesWithEffect: number };
   readonly exitCode: 0 | 1;

@@ -360,7 +360,7 @@ describe('migrate-schedule output under no-suspicious-duration', () => {
     expect(result.output).toBe(
       'retry(x, { times: 2, delay: 10 /* ms */, retryOnError: () => true });',
     );
-    expect(result.findings).toEqual([]);
+    expect(result.findings).toStrictEqual([]);
   });
 
   it('[T-1051] a bare small number has no unit, so no-suspicious-duration still reports the output', () => {
@@ -368,6 +368,6 @@ describe('migrate-schedule output under no-suspicious-duration', () => {
       'Effect.retry(x, { times: 2, schedule: Schedule.spaced(10) });',
     );
     expect(result.output).toBe('retry(x, { times: 2, delay: 10, retryOnError: () => true });');
-    expect(result.findings).toEqual(['suspiciousDuration']);
+    expect(result.findings).toStrictEqual(['suspiciousDuration']);
   });
 });

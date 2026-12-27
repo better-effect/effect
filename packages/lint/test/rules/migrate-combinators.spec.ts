@@ -81,7 +81,12 @@ const invalid: InvalidCase[] = [
     name: '[migrate-combinators] ignore and orDie',
     code: withHeader(lines('Effect.ignore(rm);', 'Effect.orDie(x);')),
     errors: [report('autoCombinator'), report('autoCombinator')],
-    output: withHeader(lines('orElse(rm, () => undefined);', 'orElse(x, (e) => { throw e; });')),
+    output: withHeader(
+      lines(
+        'orElse(rm, () => op()(async () => undefined));',
+        'orElse(x, (e) => op()(async () => { throw e; }));',
+      ),
+    ),
   },
   {
     name: '[migrate-combinators] andThen with a function that returns a plain value',

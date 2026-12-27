@@ -10,6 +10,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -79,10 +80,10 @@ async function migrate(): Promise<Migrated> {
   const dir = await makeProject({ 'src/a.ts': SOURCE, 'package.json': '{"type":"module"}' });
   await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
   const options = { cwd: dir, files: ['src/a.ts'], plugin: await loadRealPlugin() };
-  const run = await runCodemod(options, realPorts);
+  const run = await valueOfOp(runCodemod(options, realPorts));
   const first = await readFileText(dir, 'src/a.ts');
   const tsc = await tscOf(dir);
-  await runCodemod(options, realPorts);
+  await valueOfOp(runCodemod(options, realPorts));
   return { errors: run.errors, first, second: await readFileText(dir, 'src/a.ts'), tsc };
 }
 
@@ -103,7 +104,7 @@ describe('codemod over ops whose context members are renamed or aliased', () => 
     "[T-1402] the nested op's rewrites are written through its renamed members (valid)",
     async () => {
       const { errors, first } = await migrated();
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(first).not.toContain('Effect.catchCause');
       expect(first).not.toContain('Effect.acquireRelease');
       const outer = exportText(first, 'outer');

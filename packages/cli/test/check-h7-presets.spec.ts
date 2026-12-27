@@ -8,6 +8,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const CLEAN_PACKAGE = JSON.stringify({
   name: 'fixture',
@@ -79,7 +80,7 @@ const NO_FLAGS = { strict: false, json: false } as const;
 
 async function run(files: Readonly<Record<string, string>>): Promise<CheckResult> {
   const dir = await makeProject({ ...files, 'package.json': CLEAN_PACKAGE });
-  return check(await projectInfo(dir), NO_FLAGS, realPorts);
+  return valueOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
 }
 
 function rulesOf(result: CheckResult, file: string): string[] {
@@ -93,7 +94,7 @@ describe('check H7 presets', () => {
     '[T-1139][DL-58] a `_tag` read on a failure is a no-underscore-tag finding',
     async () => {
       const result = await run({ 'src/tag.ts': TAG_SOURCE });
-      expect(rulesOf(result, 'src/tag.ts')).toEqual(['@better-effect/no-underscore-tag']);
+      expect(rulesOf(result, 'src/tag.ts')).toStrictEqual(['@better-effect/no-underscore-tag']);
       expect(result.exitCode).toBe(1);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -103,7 +104,7 @@ describe('check H7 presets', () => {
     '[T-1139][DL-62] an `unwrap` of a use inside an op is an unwrap-at-edges finding',
     async () => {
       const result = await run({ 'src/unwrap.ts': UNWRAP_SOURCE });
-      expect(rulesOf(result, 'src/unwrap.ts')).toEqual(['@better-effect/unwrap-at-edges']);
+      expect(rulesOf(result, 'src/unwrap.ts')).toStrictEqual(['@better-effect/unwrap-at-edges']);
       expect(result.exitCode).toBe(1);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -113,7 +114,7 @@ describe('check H7 presets', () => {
     '[T-1139][G8-EA-07] an op that declares a dep its body never reads is a no-unused-deps finding',
     async () => {
       const result = await run({ 'src/deps.ts': DEPS_SOURCE });
-      expect(rulesOf(result, 'src/deps.ts')).toEqual(['@better-effect/no-unused-deps']);
+      expect(rulesOf(result, 'src/deps.ts')).toStrictEqual(['@better-effect/no-unused-deps']);
       expect(result.exitCode).toBe(1);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -122,8 +123,8 @@ describe('check H7 presets', () => {
   it(
     '[T-1139][DV-11] a `race` of ops is a race-semantics finding',
     async () => {
-      const result = await run({ 'src/race.ts': RACE_SOURCE });
-      expect(rulesOf(result, 'src/race.ts')).toEqual(['@better-effect/race-semantics']);
+      const result = await run({ 'src/race.ts': RACE_SOURCE, 'src/late.ts': LATE_SOURCE });
+      expect(rulesOf(result, 'src/race.ts')).toStrictEqual(['@better-effect/race-semantics']);
       expect(result.exitCode).toBe(1);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -133,7 +134,7 @@ describe('check H7 presets', () => {
     '[T-1139] the compliant forms are clean',
     async () => {
       const result = await run({ 'src/ok.ts': COMPLIANT_SOURCE });
-      expect(result.findings).toEqual([]);
+      expect(result.findings).toStrictEqual([]);
       expect(result.exitCode).toBe(0);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -146,8 +147,8 @@ describe('check H7 presets', () => {
         'src/late.ts': LATE_SOURCE,
         'src/tag.ts': TAG_SOURCE,
       });
-      expect(rulesOf(result, 'src/late.ts')).toEqual(['@better-effect/no-effect-import']);
-      expect(rulesOf(result, 'src/tag.ts')).toEqual(['@better-effect/no-underscore-tag']);
+      expect(rulesOf(result, 'src/late.ts')).toStrictEqual(['@better-effect/no-effect-import']);
+      expect(rulesOf(result, 'src/tag.ts')).toStrictEqual(['@better-effect/no-underscore-tag']);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

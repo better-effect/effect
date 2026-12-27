@@ -1,15 +1,18 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
+import { asRecord, isRecord } from '../../src/kit/ast.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import { isStringLiteral, memberName, someOutsideFunctions } from '../../src/kit/scan.ts';
 import { nodeOf, parse } from '../support/parse.ts';
 
 function rootOf(code: string, type: string): NodeRecord {
-  return nodeOf(parse(code), type) as unknown as NodeRecord;
+  return asRecord(nodeOf(parse(code), type));
 }
 
 function expressionOf(code: string): NodeRecord {
-  const statement = nodeOf(parse(code), 'ExpressionStatement') as unknown as NodeRecord;
-  return statement['expression'] as NodeRecord;
+  const expression = asRecord(nodeOf(parse(code), 'ExpressionStatement'))['expression'];
+  assert(isRecord(expression), 'the statement has no expression');
+  return expression;
 }
 
 describe('someOutsideFunctions', () => {

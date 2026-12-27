@@ -3,6 +3,7 @@ import { run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import { deferred, flushAll } from './support/async.ts';
 import { defectOf, valueOf } from './support/outcomes.ts';
+import { tolerate } from './support/provisional-log.ts';
 import { acquire } from './support/resources.ts';
 
 const INVALID_INPUT_MESSAGE = 'wire: factories must be functions';
@@ -37,7 +38,7 @@ describe('wire/conversion', () => {
       a: ({ b }: { readonly b: string }) => b,
       b: ({ a }: { readonly a: string }) => a,
     });
-    const defect = defectOf(await run(app.deps));
+    const defect = defectOf(await run(app));
     expect(defect).toBeInstanceOf(Error);
     const message = defect instanceof Error ? defect.message : '';
     expect(message).toMatch(/^wire: cycle (a -> b -> a|b -> a -> b)$/);
@@ -48,7 +49,7 @@ describe('wire/conversion', () => {
       a: ({ b }: { readonly b: string }) => b,
       b: ({ a }: { readonly a: string }) => a,
     });
-    const defect = defectOf(await run(app.deps));
+    const defect = defectOf(await run(app));
     expect(defect).toMatchObject({ name: 'WireCycleError' });
     const path: unknown = Reflect.get(Object(defect), 'path');
     expect(path).toHaveLength(3);
@@ -56,21 +57,20 @@ describe('wire/conversion', () => {
 
   it('[wire-conv:4] [regression] a value that arrives after the build closed and fails to dispose does not leak a rejection', async () => {
     const answer = deferred<AsyncDisposable>();
-    const reads: Array<string | undefined> = [];
     const boom = new Error('boom');
     const stubborn: AsyncDisposable = {
       [Symbol.asyncDispose]: async () => Promise.reject(new Error('release failed')),
     };
     const app = wire({
       consumer: async (deps: { readonly config: string }) => {
-        reads.push(deps.config);
+        await tolerate(() => deps.config);
         return answer.promise;
       },
       config: () => 'https://x',
       boom: async (): Promise<never> => Promise.reject(boom),
     });
     const seen = await unhandledDuring(async () => {
-      const outcome = await run(app.deps);
+      const outcome = await run(app);
       expect(defectOf(outcome)).toBe(boom);
       answer.resolve(stubborn);
       await flushAll();
@@ -82,7 +82,7 @@ describe('wire/conversion', () => {
   it('[wire-conv:5] [regression] a value whose dispose member is not callable ends the build in a TypeError defect', async () => {
     const broken = { [Symbol.asyncDispose]: 1 };
     const app = wire({ broken: () => broken });
-    expect(defectOf(await run(app.deps))).toBeInstanceOf(TypeError);
+    expect(defectOf(await run(app))).toBeInstanceOf(TypeError);
   });
 
   it('[wire-conv:6] [regression] the build signal stays unaborted after a successful build and after disposal', async () => {
@@ -94,7 +94,7 @@ describe('wire/conversion', () => {
         return acquire(log, 'a');
       },
     });
-    valueOf(await run(app.deps));
+    valueOf(await run(app));
     expect(seen[0]?.aborted).toBe(false);
     await app[Symbol.asyncDispose]();
     expect(log).toEqual(['acquire a', 'release a']);

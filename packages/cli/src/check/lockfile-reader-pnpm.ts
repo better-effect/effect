@@ -11,10 +11,13 @@ import { firstProblem, indentOf, OPTIONAL_DEPENDENCIES, onContent } from './lock
 import { child, parseYaml, splitMapping } from './lockfile-yaml.ts';
 import type { YamlNode } from './lockfile-yaml.ts';
 
-const PNPM_BOOT_SECTIONS: readonly string[] = ['configDependencies', 'packageManagerDependencies'];
-const PNPM_ENTRY_MAPS: readonly string[] = ['packages', 'snapshots'];
-const PNPM_MAJORS: readonly string[] = ['5', '6', '9'];
-const PNPM_BLOCK_HEADER = /: [|>][1-9+-]{0,2}$/;
+const PNPM_BOOT_SECTIONS: readonly string[] = Object.freeze([
+  'configDependencies',
+  'packageManagerDependencies',
+]);
+const PNPM_ENTRY_MAPS: readonly string[] = Object.freeze(['packages', 'snapshots']);
+const PNPM_MAJORS: readonly string[] = Object.freeze(['5', '6', '9']);
+const PNPM_BLOCK_HEADER = Object.freeze(/: [|>][1-9+-]{0,2}$/);
 
 interface PnpmLine {
   readonly line: number;

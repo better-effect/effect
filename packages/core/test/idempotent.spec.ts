@@ -33,11 +33,11 @@ describe('core/idempotent', () => {
   });
 
   it('[DL-48] the marked op behaves exactly like the original', async () => {
-    expect(await run(settle(idempotent(fetchRow)), {})).toEqual({
+    expect(await run(settle(idempotent(fetchRow)), {})).toStrictEqual({
       kind: 'ok',
       value: { kind: 'ok', value: 1 },
     });
-    expect(await run(settle(idempotent(failsWith)), {})).toEqual({
+    expect(await run(settle(idempotent(failsWith)), {})).toStrictEqual({
       kind: 'ok',
       value: { kind: 'failure', error: 'nope' },
     });
@@ -78,7 +78,7 @@ describe('core/idempotent', () => {
   it('[DL-48] marking twice is harmless', async () => {
     const twice = idempotent(idempotent(fetchRow));
     expect(twice.idempotent).toBe(true);
-    expect(await twice({})).toEqual({ kind: 'ok', value: 1 });
+    expect(await twice({})).toStrictEqual({ kind: 'ok', value: 1 });
   });
 
   it('[DL-48] a defect of the original passes through the mark', async () => {
@@ -145,12 +145,16 @@ describe('core/idempotent', () => {
     '[DL-48 D-H7-10] other combinators drop the mark (%s)',
     (name) => {
       const marked = idempotent(failsWith);
-      const dropped =
-        name === 'map'
-          ? map(marked, (value) => value)
-          : name === 'tap'
-            ? tap(marked, () => undefined)
-            : mapError(marked, (error) => error);
+      const dropWith = () => {
+        if (name === 'map') {
+          return map(marked, (value) => value);
+        }
+        if (name === 'tap') {
+          return tap(marked, () => undefined);
+        }
+        return mapError(marked, (error) => error);
+      };
+      const dropped = dropWith();
       expect('idempotent' in dropped).toBe(false);
       expectNotAssignable<Idempotent, typeof dropped>();
     },

@@ -24,11 +24,11 @@ describe('listOf', () => {
   it('[NG-1] listOf returns the list it is given', () => {
     const list = [1, 'two', null];
     expect(listOf(list)).toBe(list);
-    expect(listOf([])).toEqual([]);
+    expect(listOf([])).toStrictEqual([]);
   });
 
   it('[NG-2] listOf gives an empty list for undefined, null, a string and an object', () => {
-    for (const value of NOT_LISTS) expect(listOf(value)).toEqual([]);
+    for (const value of NOT_LISTS) expect(listOf(value)).toStrictEqual([]);
   });
 
   it('[NG-3] listOf keeps the null holes of an array pattern', () => {
@@ -77,7 +77,7 @@ describe('isCallNode', () => {
     expect(isCallNode(call)).toBe(true);
     if (isCallNode(call)) {
       expect(call.callee['name']).toBe('f');
-      expect(call.arguments.map((argument) => argument['name'])).toEqual(['a', 'b']);
+      expect(call.arguments.map((argument) => argument['name'])).toStrictEqual(['a', 'b']);
     }
   });
 
@@ -125,12 +125,12 @@ describe('declaredVariablesAt', () => {
     const names = declaredVariablesAt(parsed.sourceCode, nodeOf(parsed, 'VariableDeclaration')).map(
       (variable) => variable.name,
     );
-    expect(names).toEqual(['a', 'b']);
+    expect(names).toStrictEqual(['a', 'b']);
   });
 
   it('[NG-13] declaredVariablesAt gives no variable for a record that is no host node', () => {
     const { sourceCode } = parse('const a = 1;');
-    expect(declaredVariablesAt(sourceCode, UNHOSTED)).toEqual([]);
-    expect(declaredVariablesAt(sourceCode, undefined)).toEqual([]);
+    expect(declaredVariablesAt(sourceCode, UNHOSTED)).toStrictEqual([]);
+    expect(declaredVariablesAt(sourceCode, undefined)).toStrictEqual([]);
   });
 });

@@ -10,8 +10,9 @@ const RULE = 'no-undeclared-use';
 const PLUGIN = 'spec';
 const FIXTURE_DIR = path.resolve(import.meta.dirname, '../fixtures/typed-core');
 const FIXTURE_FILE = path.join(FIXTURE_DIR, 'file.ts');
-const ERROR_MESSAGE = "use: error not declared: DbError. Fix: declare it in the op's spec";
-const DEP_MESSAGE = "use: dep not declared: db. Fix: declare it in the op's spec";
+const ERROR_MESSAGE =
+  "use: error not declared: DbError. Fix: declare it in the `errors` of the op's spec";
+const DEP_MESSAGE = "use: dep not declared: db. Fix: declare it in the `deps` of the op's spec";
 
 const lines = (...rows: string[]): string => rows.join('\n');
 
@@ -37,7 +38,7 @@ const rulesOf = (): Readonly<Record<string, Rule.RuleModule>> => {
 
 const PRELUDE = lines(
   "import { op } from '@better-effect/core';",
-  "import type { Op } from '@better-effect/core';",
+  "import type { Op, OpContext } from '@better-effect/core';",
   "interface DbError { readonly name: 'DbError' }",
   "interface NetError { readonly name: 'NetError' }",
   'interface Db { readonly query: (sql: string) => number }',
@@ -88,7 +89,7 @@ describe('[no-undeclared-use][DL-309] the rule reports a use() whose sub-op need
       '  return 1;',
       '});',
     );
-    expect(reportsOf(lint(body, true))).toEqual([
+    expect(reportsOf(lint(body, true))).toStrictEqual([
       {
         ruleId: `${PLUGIN}/${RULE}`,
         messageId: 'undeclaredError',
@@ -105,7 +106,7 @@ describe('[no-undeclared-use][DL-309] the rule reports a use() whose sub-op need
       '  return 1;',
       '});',
     );
-    expect(reportsOf(lint(body, true))).toEqual([
+    expect(reportsOf(lint(body, true))).toStrictEqual([
       {
         ruleId: `${PLUGIN}/${RULE}`,
         messageId: 'undeclaredDep',
@@ -123,7 +124,7 @@ describe('[no-undeclared-use][DL-309] the rule reports a use() whose sub-op need
       '  return 1;',
       '});',
     );
-    expect(lint(body, true)).toEqual([]);
+    expect(lint(body, true)).toStrictEqual([]);
   });
 
   it('[no-undeclared-use][NU-03] a use that @ts-expect-error covers is not reported', () => {
@@ -134,7 +135,7 @@ describe('[no-undeclared-use][DL-309] the rule reports a use() whose sub-op need
       '  return 1;',
       '});',
     );
-    expect(lint(body, true)).toEqual([]);
+    expect(lint(body, true)).toStrictEqual([]);
   });
 
   it('[no-undeclared-use][NU-04] a run without type information reports nothing and does not throw', () => {
@@ -145,6 +146,39 @@ describe('[no-undeclared-use][DL-309] the rule reports a use() whose sub-op need
       '});',
     );
     expect(() => lint(body, false)).not.toThrow();
-    expect(lint(body, false)).toEqual([]);
+    expect(lint(body, false)).toStrictEqual([]);
+  });
+
+  it('[no-undeclared-use][NU-05] an undeclared failure in a helper that takes an OpContext is reported on the argument of use', () => {
+    const body = lines(
+      'export async function save(ctx: OpContext<NetError, {}>): Promise<number> {',
+      '  return ctx.use(failsDb);',
+      '}',
+    );
+    expect(reportsOf(lint(body, true))).toStrictEqual([
+      {
+        ruleId: `${PLUGIN}/${RULE}`,
+        messageId: 'undeclaredError',
+        message: ERROR_MESSAGE,
+        ...locationOf(body, 'failsDb);'),
+      },
+    ]);
+  });
+
+  it('[no-undeclared-use][NU-06] an undeclared dep of a sub-op in waitUntil is reported on the argument of waitUntil', () => {
+    const body = lines(
+      "export const parent = op<{ deps: { cache: Cache } }>('parent')(async (ctx) => {",
+      '  ctx.waitUntil(needsDb);',
+      '  return 1;',
+      '});',
+    );
+    expect(reportsOf(lint(body, true))).toStrictEqual([
+      {
+        ruleId: `${PLUGIN}/${RULE}`,
+        messageId: 'undeclaredDep',
+        message: DEP_MESSAGE,
+        ...locationOf(body, 'needsDb);'),
+      },
+    ]);
   });
 });

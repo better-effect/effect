@@ -1,7 +1,11 @@
 import { NamedError } from './named-error.ts';
+import type { NamedErrorConstructor } from './named-error.ts';
+import { panic } from './panic.ts';
 
-const NotImplemented = NamedError('NotImplemented');
+const NotImplemented: NamedErrorConstructor<'NotImplemented'> = Object.freeze(
+  NamedError('NotImplemented'),
+);
 
 export function notImplemented(): never {
-  throw new NotImplemented({ message: 'not implemented (RED placeholder)' });
+  return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
 }

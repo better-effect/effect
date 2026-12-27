@@ -36,7 +36,10 @@ const SYNC_NOTE = '> Synced from Google Drive';
 export const failure = (message: string): Err<ExportMigrationError> =>
   err(new ExportMigrationError({ message }));
 
-export const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+export const byText = (a: string, b: string): number => {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+};
 
 export function splitRow(line: string): readonly string[] {
   const inner = line.trim().replace(/^\|/, '').replace(/\|$/, '');
@@ -54,7 +57,7 @@ function mergeRows(rows: readonly ExportRow[]): readonly ExportRow[] {
       key,
       found === undefined
         ? row
-        : { ...found, kinds: [...new Set([...found.kinds, ...row.kinds])].sort(byText) },
+        : { ...found, kinds: [...new Set([...found.kinds, ...row.kinds])].toSorted(byText) },
     );
   }
   return [...merged.values()];
@@ -181,7 +184,7 @@ export function groupTable(
 ): string[] {
   const rows = doc.rows
     .filter((r) => group.dispositions.includes(r.disposition))
-    .sort((a, b) => {
+    .toSorted((a, b) => {
       const byName = byText(a.name, b.name);
       return byName === 0 ? byText(a.instead, b.instead) : byName;
     });

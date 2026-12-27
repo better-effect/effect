@@ -1,15 +1,17 @@
-import type { RuleFix, RuleNeeds } from './catalogue.ts';
-import type { RuleLevel } from './presets.ts';
+import type { RuleFix, RuleNeeds } from './catalogue/row-types.ts';
 
-export type { RuleNeeds };
-
+/**
+ * The name of a rule that the plugin ships, without the plugin prefix.
+ * @see https://better-effect.dev/api/lint/RuleName
+ */
 export type RuleName =
   | 'no-unsafe-transient'
   | 'core-mcwa-only'
   | 'explicit-return-type'
   | 'explicit-scope-exit'
+  | 'fallible-returns-result'
   | 'forward-signal'
-  | 'loop-checks-signal'
+  | 'check-signal-in-loops'
   | 'max-wrapper-depth'
   | 'migrate-cache'
   | 'migrate-combinators'
@@ -18,6 +20,7 @@ export type RuleName =
   | 'migrate-gen'
   | 'migrate-imports'
   | 'migrate-logging'
+  | 'migrate-option'
   | 'migrate-pipe'
   | 'migrate-promise-interop'
   | 'migrate-resources'
@@ -32,17 +35,21 @@ export type RuleName =
   | 'no-ambient-deps'
   | 'no-catch-all-in-op'
   | 'no-comments'
+  | 'no-wildcard-module-syntax'
   | 'no-detached-work'
   | 'no-duration-string'
   | 'no-dynamic-span-name'
+  | 'no-traced-single-op'
   | 'no-effect-data-shape'
   | 'no-effect-import'
   | 'no-escaping-lease-value'
   | 'no-fail-without-return'
   | 'no-floating-op'
+  | 'no-foreign-fail'
   | 'no-floating-spawn'
   | 'no-generator-ops'
   | 'no-generic-error'
+  | 'no-hand-rolled-cache'
   | 'no-handle-in-op-body'
   | 'no-ignored-outcome'
   | 'no-instanceof-failure'
@@ -51,13 +58,16 @@ export type RuleName =
   | 'no-leaky-failure-body'
   | 'no-magic-option-values'
   | 'no-manual-release'
+  | 'no-mixed-breakers'
+  | 'no-mixed-rate-limiters'
   | 'no-nested-run'
   | 'no-nonexhaustive-switch'
   | 'no-orphan-promise'
   | 'no-pipe-chains'
   | 'no-platform-duplicate'
   | 'no-promise-all-in-op'
-  | 'no-raw-throwing-call'
+  | 'no-raw-library-call'
+  | 'no-raw-throw'
   | 'no-renamed-api'
   | 'no-result-in-factory'
   | 'no-retry-if'
@@ -72,6 +82,8 @@ export type RuleName =
   | 'no-throwing-parse'
   | 'no-top-level-await'
   | 'kernel-boundary'
+  | 'no-io-outside-op'
+  | 'no-repo-paths'
   | 'no-weakmap-side-table'
   | 'no-unannotated-factory'
   | 'no-unbounded-capacity'
@@ -81,19 +93,36 @@ export type RuleName =
   | 'no-unlisted-secret'
   | 'no-undeclared-use'
   | 'no-unmapped-failure'
+  | 'no-untyped-failure'
   | 'no-unused-deps'
+  | 'no-unwrap-as-throw'
   | 'no-use-in-stream-callback'
+  | 'no-wire-deps'
   | 'race-semantics'
-  | 'require-abandon-after'
-  | 'require-using'
+  | 'bound-hard-deadlines'
+  | 'no-undisposed-handle'
+  | 'see-link-resolves'
   | 'suggest-extract'
   | 'no-duplicate-error-name'
-  | 'unwrap-at-edges';
+  | 'unwrap-at-edges'
+  | 'transient-flag';
 
+/**
+ * The name of a rule with the plugin prefix, as a lint config writes it.
+ * @see https://better-effect.dev/api/lint/QualifiedRuleName
+ */
 export type QualifiedRuleName = `@better-effect/${RuleName}`;
 
-export type Severity = RuleLevel;
+/**
+ * The level at which a config reports a rule.
+ * @see https://better-effect.dev/api/lint/Severity
+ */
+export type Severity = 'error' | 'warn' | 'off';
 
+/**
+ * The facts about one rule: its tier, severity, needs and fix.
+ * @see https://better-effect.dev/api/lint/RuleMeta
+ */
 export interface RuleMeta {
   readonly id: RuleName;
   readonly tier: 1 | 2;
@@ -105,17 +134,33 @@ export interface RuleMeta {
   readonly only?: 'migrate-from-effect';
 }
 
+/**
+ * The options of each rule that takes options.
+ * @see https://better-effect.dev/api/lint/RuleOptions
+ */
 export interface RuleOptions {
   'airlock-at-edges': {
-    readonly borderDirs?: readonly string[];
+    readonly airlockDirs?: readonly string[];
     readonly allowDirs?: readonly string[];
     readonly airlockModules?: readonly string[];
   };
+  'fallible-returns-result': {
+    readonly airlockDirs?: readonly string[];
+    readonly airlockModules?: readonly string[];
+  };
   'no-suspicious-duration': {
-    readonly minMs?: number;
+    readonly minimum?: number;
   };
   'no-ambient-clock': {
-    readonly sources?: readonly ('Date.now' | 'new Date' | 'setTimeout' | 'Math.random')[];
+    readonly sources?: readonly (
+      | 'Date.now'
+      | 'new Date'
+      | 'setTimeout'
+      | 'setInterval'
+      | 'Math.random'
+      | 'crypto.randomUUID'
+      | 'crypto.getRandomValues'
+    )[];
   };
   'no-handle-in-op-body': {
     readonly names?: readonly string[];
@@ -139,11 +184,12 @@ export interface RuleOptions {
   'no-duplicate-error-name': {
     readonly scope?: 'package' | 'workspace';
     readonly platformNames?: 'errors' | 'all';
+    readonly namedErrorModules?: readonly string[];
   };
   'unwrap-at-edges': {
     readonly edgeDirs?: readonly string[];
     readonly anywhere?: boolean;
-    readonly borderDirs?: readonly string[];
+    readonly airlockDirs?: readonly string[];
     readonly allowDirs?: readonly string[];
     readonly unwrapModules?: readonly string[];
   };
@@ -152,6 +198,10 @@ export interface RuleOptions {
   };
 }
 
+/**
+ * A lint rule in the form that a lint host loads.
+ * @see https://better-effect.dev/api/lint/RuleModule
+ */
 export interface RuleModule {
   readonly meta: {
     readonly type: 'problem' | 'suggestion';
@@ -159,32 +209,34 @@ export interface RuleModule {
     readonly fixable?: 'code';
     readonly hasSuggestions?: boolean;
     readonly schema: readonly object[];
-    readonly messages: { readonly [messageId: string]: string };
+    readonly messages: Readonly<Record<string, string>>;
   };
-  readonly create: (context: unknown) => {
-    readonly [selector: string]: (node: never) => void;
-  };
+  readonly create: (context: unknown) => Readonly<Record<string, (node: never) => void>>;
 }
 
 export interface BetterEffectConfigEntry {
   readonly name?: string;
   readonly files?: readonly string[];
-  readonly plugins?: { readonly [namespace: string]: BetterEffectLintPlugin };
-  readonly rules?: {
-    readonly [qualified: string]: Severity | readonly [Severity, ...unknown[]];
-  };
+  readonly plugins?: Readonly<Record<string, BetterEffectLintPlugin>>;
+  readonly rules?: Readonly<Record<string, Severity | readonly [Severity, ...unknown[]]>>;
 }
 
+/**
+ * The shape of the lint plugin, with its rules and preset configs.
+ * @see https://better-effect.dev/api/lint/BetterEffectLintPlugin
+ */
 export interface BetterEffectLintPlugin {
   readonly meta: {
     readonly name: '@better-effect/lint';
     readonly version: string;
   };
-  readonly rules: { readonly [K in RuleName]: RuleModule };
+  readonly rules: Readonly<Record<RuleName, RuleModule>>;
   readonly configs: {
     readonly recommended: readonly BetterEffectConfigEntry[];
-    readonly all: readonly BetterEffectConfigEntry[];
+    readonly 'recommended-type-checked': readonly BetterEffectConfigEntry[];
     readonly strict: readonly BetterEffectConfigEntry[];
+    readonly 'strict-type-checked': readonly BetterEffectConfigEntry[];
     readonly 'migrate-from-effect': readonly BetterEffectConfigEntry[];
+    readonly adopt: readonly BetterEffectConfigEntry[];
   };
 }

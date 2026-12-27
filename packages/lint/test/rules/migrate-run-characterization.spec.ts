@@ -160,9 +160,18 @@ const invalid: InvalidCase[] = [
       lines(
         'const exit = await run(p, {});',
         "const ok = !(exit.kind === 'ok');",
-        "const why = [(exit.kind === 'aborted' ? exit.reason : exit.kind === 'defect' ? exit.defect : exit.error)];",
+        'const why = [causeOf(exit)];',
       ),
     ),
+  },
+  {
+    name: '[ACL-14] Cause.squash(e.cause) of an exit becomes causeOf(e)',
+    code: withHeader(
+      lines('const exit = await Effect.runPromiseExit(p);', 'report(Cause.squash(exit.cause));'),
+    ),
+    filename: 'src/sample.ts',
+    errors: [reportAt('autoRunExit', 2, 20)],
+    output: withHeader(lines('const exit = await run(p, {});', 'report(causeOf(exit));')),
   },
   {
     name: '[migrate-run][T-1251] run of a provided op keeps its options',

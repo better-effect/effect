@@ -10,6 +10,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -84,14 +85,16 @@ interface Migrated {
 }
 
 async function codemod(dir: string, file: string): Promise<CodemodResult> {
-  return runCodemod({ cwd: dir, files: [file], plugin: await loadRealPlugin() }, realPorts);
+  return valueOfOp(
+    runCodemod({ cwd: dir, files: [file], plugin: await loadRealPlugin() }, realPorts),
+  );
 }
 
 async function migrate(file: string, source: string): Promise<Migrated> {
   const dir = await makeProject({ [file]: source, 'package.json': '{"type":"module"}' });
   await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
   const result = await codemod(dir, file);
-  expect(result.errors).toEqual([]);
+  expect(result.errors).toStrictEqual([]);
   return { dir, text: await readFileText(dir, file), result };
 }
 
@@ -106,7 +109,7 @@ async function typecheck(dir: string): Promise<{ code: number; output: string }>
 
 async function expectStable(dir: string, file: string, text: string): Promise<void> {
   const again = await codemod(dir, file);
-  expect(again.changedFiles).toEqual([]);
+  expect(again.changedFiles).toStrictEqual([]);
   expect(await readFileText(dir, file)).toBe(text);
 }
 
@@ -122,7 +125,7 @@ function opLine(text: string, name: string): string {
   return line ?? '';
 }
 
-const NOT_DECLARED = 'use: error not declared';
+const USE_GAP = 'error TS2345';
 
 describe('codemod over the cache lookup leftovers (T-1414)', () => {
   it('[T-1414] a generator reading body-local caches declares the lookup failure and type-checks', async () => {
@@ -163,7 +166,7 @@ describe('codemod over the cache lookup leftovers (T-1414)', () => {
     const { dir, text, result } = await migrate('src/unnameable.ts', UNNAMEABLE);
     expect(text).toContain("Cache.make({ lookup: loads['a'], capacity: 4 })");
     expect(text).not.toContain('memo(');
-    const residual = result.residual.map((site) => `${site.rule}:${site.messageId}`);
+    const residual = result.residual.map((site) => `${site.rule}:${site.messageID}`);
     expect(residual).toContain('migrate-cache:fallbackCacheShape');
     await expectStable(dir, 'src/unnameable.ts', text);
   }, 120_000);
@@ -174,7 +177,7 @@ describe('codemod over the cache lookup leftovers (T-1414)', () => {
     expect(text).not.toContain('errors: ErrorOf');
     const checked = await typecheck(dir);
     expect(checked.code).not.toBe(0);
-    expect(checked.output).toContain(NOT_DECLARED);
+    expect(checked.output).toContain(USE_GAP);
     await expectStable(dir, 'src/handler.ts', text);
   }, 120_000);
 });

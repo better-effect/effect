@@ -1,2 +1,2 @@
 import { op } from '@better-effect/core';
-export const one = op()(async () => 1);
+export const one = op('one')(async () => 1);

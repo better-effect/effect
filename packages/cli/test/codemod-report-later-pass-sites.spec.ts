@@ -14,6 +14,8 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { isNumberMap, isRecord } from './support/json-read.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -28,12 +30,6 @@ interface SiteReport {
   };
   readonly files: readonly { readonly file: string; readonly sites: readonly ReportSite[] }[];
 }
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null;
-
-const isCounts = (value: unknown): value is Readonly<Record<string, number>> =>
-  isRecord(value) && Object.values(value).every((item: unknown) => typeof item === 'number');
 
 const isSite = (value: unknown): value is ReportSite =>
   isRecord(value) && typeof value['outcome'] === 'string';
@@ -53,7 +49,7 @@ function reportOf(text: string): SiteReport {
     !isRecord(summary) ||
     typeof summary['sites'] !== 'number' ||
     !isRecord(byOutcome) ||
-    !isCounts(byOutcome) ||
+    !isNumberMap(byOutcome) ||
     !Array.isArray(files) ||
     !files.every(isFileEntry)
   ) {
@@ -107,8 +103,10 @@ async function projectWith(files: Readonly<Record<string, string>>): Promise<str
 }
 
 async function codemodOf(dir: string, files: readonly string[]): Promise<CodemodResult> {
-  const result = await runCodemod({ cwd: dir, files, plugin: await loadRealPlugin() }, realPorts);
-  expect(result.errors).toEqual([]);
+  const result = await valueOfOp(
+    runCodemod({ cwd: dir, files, plugin: await loadRealPlugin() }, realPorts),
+  );
+  expect(result.errors).toStrictEqual([]);
   return result;
 }
 
@@ -126,12 +124,12 @@ describe('the report accounts for a site fixed in any pass', () => {
     });
     const result = await codemodOf(dir, FILES);
     const later = applied(result).filter(inFile('src/key.test.ts'));
-    expect(later.map((site) => [site.rule, site.messageId, site.key])).toEqual([
+    expect(later.map((site) => [site.rule, site.messageID, site.key])).toStrictEqual([
       ['migrate-run', 'autoRun', 'Effect.runSync'],
       ['migrate-run', 'autoRun', 'Effect.runSync'],
       ['migrate-run', 'autoRun', 'Effect.runSync'],
     ]);
-    expect(result.residual.filter(inFile('src/key.test.ts'))).toEqual([]);
+    expect(result.residual.filter(inFile('src/key.test.ts'))).toStrictEqual([]);
     expect(await readFileText(dir, 'src/key.test.ts')).not.toContain('Effect.runSync');
   }, 90_000);
 
@@ -155,15 +153,14 @@ describe('the report accounts for a site fixed in any pass', () => {
       cwd: dir,
       install: false,
       bench: false,
-      gate: false,
       reportDir: 'be-migration',
       timeout: 'wait-for-cleanup',
       importStyle: 'packages',
       allowNodeMismatch: false,
       nodeVersion: 'v24.0.0',
-      stages: { codemod: async (opts, p) => runCodemod({ ...opts, plugin }, p) },
+      stages: { codemod: async (opts, p) => valueOfOp(runCodemod({ ...opts, plugin }, p)) },
     };
-    await upgrade(options, ports);
+    await valueOfOp(upgrade(options, ports));
     const report = reportOf(await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'));
     expect(report.summary.sites).toBe(6);
     expect(report.summary.byOutcome['fallback']).toBe(1);
@@ -172,7 +169,7 @@ describe('the report accounts for a site fixed in any pass', () => {
     const rewritten = sitesOf('src/key.test.ts');
     expect(rewritten).toHaveLength(3);
     expect(rewritten.every((site) => site.outcome !== 'fallback')).toBe(true);
-    expect(sitesOf('src/legacy.ts').map((site) => site.outcome)).toEqual(['fallback']);
+    expect(sitesOf('src/legacy.ts').map((site) => site.outcome)).toStrictEqual(['fallback']);
   }, 120_000);
 
   it('[T-1412] a site fixed in pass 1 and a site left as residual count once each', async () => {
@@ -185,20 +182,23 @@ describe('the report accounts for a site fixed in any pass', () => {
     expect(
       applied(result)
         .filter(inFile('src/key.ts'))
-        .map((site) => site.messageId),
-    ).toEqual(['autoTaggedError', 'autoGen']);
-    expect(result.residual.map((site) => [site.file, site.messageId])).toEqual([
+        .map((site) => site.messageID),
+    ).toStrictEqual(['autoTaggedError', 'autoGen']);
+    expect(result.residual.map((site) => [site.file, site.messageID])).toStrictEqual([
       ['src/legacy.ts', 'fallbackRunSync'],
     ]);
-    expect(applied(result).filter(inFile('src/legacy.ts'))).toEqual([]);
+    expect(applied(result).filter(inFile('src/legacy.ts'))).toStrictEqual([]);
     expect(applied(result)).toHaveLength(5);
   }, 90_000);
 
   it('[T-1412] a single-pass project is unchanged', async () => {
     const dir = await projectWith({ 'src/key.ts': KEY });
     const result = await codemodOf(dir, ['src/key.ts']);
-    expect(applied(result).map((site) => site.messageId)).toEqual(['autoTaggedError', 'autoGen']);
-    expect(result.residual).toEqual([]);
+    expect(applied(result).map((site) => site.messageID)).toStrictEqual([
+      'autoTaggedError',
+      'autoGen',
+    ]);
+    expect(result.residual).toStrictEqual([]);
   }, 90_000);
 
   it('[T-1412] a second run reports the same totals and changes nothing (idempotent)', async () => {
@@ -210,11 +210,13 @@ describe('the report accounts for a site fixed in any pass', () => {
     const first = await codemodOf(dir, FILES);
     const before = await Promise.all(FILES.map(async (file) => readFileText(dir, file)));
     const second = await codemodOf(dir, FILES);
-    expect(await Promise.all(FILES.map(async (file) => readFileText(dir, file)))).toEqual(before);
-    expect(second.changedFiles).toEqual([]);
-    expect(applied(second)).toEqual([]);
-    expect(second.residual.map((site) => [site.file, site.messageId])).toEqual(
-      first.residual.map((site) => [site.file, site.messageId]),
+    expect(await Promise.all(FILES.map(async (file) => readFileText(dir, file)))).toStrictEqual(
+      before,
+    );
+    expect(second.changedFiles).toStrictEqual([]);
+    expect(applied(second)).toStrictEqual([]);
+    expect(second.residual.map((site) => [site.file, site.messageID])).toStrictEqual(
+      first.residual.map((site) => [site.file, site.messageID]),
     );
   }, 90_000);
 

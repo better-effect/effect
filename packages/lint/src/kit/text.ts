@@ -1,3 +1,4 @@
+import { isArray } from '@better-effect/kernel/guards';
 import type { Node, SourceCode } from '@oxlint/plugins';
 import { asRecord, isRecord, isNode, nodesOf, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
@@ -36,7 +37,7 @@ export function lineIndent(sourceCode: SourceCode, node: NodeRecord): string {
 export function paramsText(source: string, fn: NodeRecord): string {
   const params = nodesOf(fn['params']);
   const first = params[0];
-  const last = params[params.length - 1];
+  const last = params.at(-1);
   if (first === undefined || last === undefined) return '()';
   return `(${source.slice(rangeOf(first)[0], rangeOf(last)[1])})`;
 }
@@ -60,7 +61,7 @@ export function superTypeArgs(node: Node): readonly Node[] {
   const record = asRecord(node);
   for (const key of ['superTypeArguments', 'superTypeParameters']) {
     const holder = record[key];
-    if (isRecord(holder) && Array.isArray(holder['params'])) {
+    if (isRecord(holder) && isArray(holder['params'])) {
       return holder['params'].filter(isTypeArgument);
     }
   }

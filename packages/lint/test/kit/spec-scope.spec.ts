@@ -10,14 +10,14 @@ function recordOf(source: string, type: string, text?: string): NodeRecord {
 
 describe('typeofRoots', () => {
   it('[T-1395] lists the root after each typeof in order', () => {
-    expect(typeofRoots('ErrorOf<ReturnType<typeof svc.load>> | Deps<typeof job>')).toEqual([
+    expect(typeofRoots('ErrorOf<ReturnType<typeof svc.load>> | Deps<typeof job>')).toStrictEqual([
       'svc',
       'job',
     ]);
   });
 
   it('[T-1395] finds no root in a text without typeof', () => {
-    expect(typeofRoots('Op<unknown, Boom, {}>')).toEqual([]);
+    expect(typeofRoots('Op<unknown, Boom, {}>')).toStrictEqual([]);
   });
 });
 

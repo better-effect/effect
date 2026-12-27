@@ -1,17 +1,11 @@
 import { describe, expect, it } from '@rstest/core';
+import { panic } from '@better-effect/kernel';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import type { ExpectedReport } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
 import { noThrowingParseRule } from '../../src/rules/no-throwing-parse.ts';
 
-// The rule never autofixes (`output: null`); the one editor suggestion `useDecode` is asserted per report with
-// the complete suggested output (the `suggestions` key is omitted when the feature says none is offered). The
-// feature shows each source without imports (stated in the Background): every case prepends a head and the
-// positions below are the feature's positions shifted by the head length. Dormant branch (`decode`) uses the
-// documented module name `@better-effect/schema`. Each expected report names the text it covers; `invalid1`
-// checks that text at the position, so a wrong column fails at load. Syntax only, so no typed table. The harness
-// adds no idempotency case for suggestions, so the second-pass scenario is a valid case with the suggested output.
 const lines = (...rows: string[]): string => rows.join('\n');
 const NAME = 'no-throwing-parse';
 
@@ -44,7 +38,6 @@ const DECODE = "import { decode } from '@better-effect/schema';";
 const BASE = [OP, V, ...DECLS];
 const WITH_DECODE = [OP, V, DECODE, ...DECLS];
 
-/** One expected report: position, covered text, and the suggested body when a suggestion is offered. */
 type Hit = readonly [line: number, column: number, covering: string, fixed?: readonly string[]];
 
 function reports(
@@ -55,7 +48,7 @@ function reports(
   return hits.map(([line, column, covering, fixed]) => {
     const row = body[line - 1] ?? '';
     if (!row.startsWith(covering, column - 1)) {
-      throw new Error(`bad position ${String(line)}:${String(column)} "${covering}"`);
+      panic(new Error(`bad position ${String(line)}:${String(column)} "${covering}"`));
     }
     const base = { messageId: 'throwingParse', line: head.length + line, column };
     if (fixed === undefined) return base;

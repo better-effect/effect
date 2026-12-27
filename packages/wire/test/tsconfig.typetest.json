@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "noEmit": true,
+    "composite": false,
+    "incremental": false,
+    "declaration": false,
+    "emitDeclarationOnly": false,
+    "isolatedDeclarations": false,
+    "rewriteRelativeImportExtensions": false,
+    "types": ["node"]
+  }
+}

@@ -1,8 +1,10 @@
-import { err, ok, op, scope, settle } from '@better-effect/kernel';
+import { causeOf, err, ok, op, panic, scope, settle } from '@better-effect/kernel';
+import { isPositiveSafeInteger } from '@better-effect/kernel/guards';
 import { endWith, invoke, isAborted, reportEnding } from '@better-effect/kernel/internal';
 import type { EndingKind, ObservedEnding } from '@better-effect/kernel/internal';
 import type {
   AllOptions,
+  AnyOp,
   DepsOfAll,
   ErrorOf,
   MemberOf,
@@ -12,19 +14,23 @@ import type {
   ResultsOf,
   Result,
   RunContext,
+  RunnableOp,
   Scope,
   SpawnOptions,
   Task,
   ValuesOf,
 } from '@better-effect/kernel';
-import { refuseInvalidConcurrency } from './airlocks/all.ts';
 
-export { INVALID_CONCURRENCY_MESSAGE } from './airlocks/all.ts';
+export const INVALID_CONCURRENCY_MESSAGE =
+  "concurrency must be 'unbounded' or a positive safe integer";
 
-export const UNBOUNDED_CONCURRENCY = 'unbounded';
+/**
+ * The default `concurrency` of `all` and `allSettled`: every op starts at once.
+ * @see https://better-effect.dev/api/core/DEFAULT_CONCURRENCY
+ */
+export const DEFAULT_CONCURRENCY = 'unbounded';
 
-type AnyRun = Op<unknown, unknown, unknown>;
-type OpInput = Iterable<AnyRun> | { readonly [key: PropertyKey]: AnyRun };
+type OpInput = Iterable<RunnableOp> | Readonly<Record<PropertyKey, RunnableOp>>;
 type Mode = 'all' | 'settled';
 type Racers = Scope<never, unknown>;
 type Racer = Task<Result<unknown, unknown>, never>;
@@ -34,11 +40,11 @@ type Slot = OpResult<unknown, unknown> | undefined;
 interface Entry {
   readonly index: number;
   readonly key: PropertyKey | undefined;
-  readonly op: AnyRun;
+  readonly op: RunnableOp;
 }
 
 interface Source {
-  next(): Entry | undefined;
+  next: () => Entry | undefined;
   readonly keys: PropertyKey[] | undefined;
 }
 
@@ -50,22 +56,24 @@ interface Plan {
   readonly caller: AbortSignal | undefined;
 }
 
-function limitOf(options: AllOptions | undefined): number {
-  const wanted: unknown = options?.concurrency;
-  if (wanted === undefined || wanted === UNBOUNDED_CONCURRENCY) {
+function limitOf(wanted: unknown): number {
+  if (wanted === undefined || wanted === DEFAULT_CONCURRENCY) {
     return Number.POSITIVE_INFINITY;
   }
-  if (typeof wanted === 'number' && Number.isSafeInteger(wanted) && wanted > 0) {
+  if (isPositiveSafeInteger(wanted)) {
     return wanted;
   }
-  return refuseInvalidConcurrency();
+  return panic(new RangeError(INVALID_CONCURRENCY_MESSAGE));
 }
 
-function isIterable(input: OpInput): input is Iterable<AnyRun> {
+function isIterable(input: OpInput): input is Iterable<RunnableOp> {
   return typeof Reflect.get(input, Symbol.iterator) === 'function';
 }
 
-function listSource(ops: readonly (AnyRun | undefined)[], keys: PropertyKey[] | undefined): Source {
+function listSource(
+  ops: readonly (RunnableOp | undefined)[],
+  keys: PropertyKey[] | undefined,
+): Source {
   let position = 0;
   return {
     keys,
@@ -119,31 +127,16 @@ function shapeOf(
     if (settled) {
       return slot;
     }
-    return slot !== undefined && slot.kind === 'ok' ? slot.value : undefined;
+    return slot?.kind === 'ok' ? slot.value : undefined;
   });
   if (keys === undefined) {
     return values;
   }
   const shaped: Record<PropertyKey, unknown> = {};
-  keys.forEach((key, i) => {
+  for (const [i, key] of keys.entries()) {
     shaped[key] = values[i];
-  });
-  return shaped;
-}
-
-function endingValue(ended: Result<unknown, unknown>): unknown {
-  switch (ended.kind) {
-    case 'ok':
-      return ended.value;
-    case 'failure':
-      return ended.error;
-    case 'defect':
-      return ended.defect;
-    case 'aborted':
-      return ended.reason;
-    default:
-      return ended satisfies never;
   }
+  return shaped;
 }
 
 function lostOf(ended: Result<unknown, unknown>): readonly unknown[] {
@@ -218,7 +211,7 @@ async function runGroup(racers: Racers, plan: Plan): Promise<Verdict> {
   };
   const onEnded = (entry: Entry, ended: Result<unknown, unknown>): void => {
     if (ended.kind === 'defect' || ended.kind === 'aborted') {
-      onThrown(endingValue(ended), lostOf(ended));
+      onThrown(causeOf(ended), lostOf(ended));
       return;
     }
     finished += 1;
@@ -256,8 +249,8 @@ async function runGroup(racers: Racers, plan: Plan): Promise<Verdict> {
     const filled = await invoke(settle(input), {}, {});
     const ended = filled.kind === 'ok' ? filled.value : filled;
     if (ended.kind !== 'ok') {
-      producerErrors.push(endingValue(ended));
-      stop(endingValue(ended));
+      producerErrors.push(causeOf(ended));
+      stop(causeOf(ended));
     }
   };
   async function watch(racer: Racer, entry: Entry): Promise<void> {
@@ -284,15 +277,15 @@ async function runGroup(racers: Racers, plan: Plan): Promise<Verdict> {
 async function runCollection(
   mode: Mode,
   input: OpInput,
-  options: AllOptions | undefined,
+  concurrency: unknown,
   deps: unknown,
   ctx: RunContext | undefined,
 ): Promise<Verdict> {
-  const limit = limitOf(options);
+  const limit = limitOf(concurrency);
   const source = sourceOf(input);
   const settled = mode === 'settled';
   const { signal: caller, ...inner } = ctx ?? {};
-  if (source.keys !== undefined && source.keys.length === 0) {
+  if (source.keys?.length === 0) {
     return ok(shapeOf([], source.keys, settled));
   }
   caller?.throwIfAborted();
@@ -305,27 +298,46 @@ async function runCollection(
   return outcome.kind === 'ok' ? outcome.value : outcome;
 }
 
+/**
+ * Runs a list or record of ops and returns the values in the same shape, or the first failure.
+ * @see https://better-effect.dev/api/core/all
+ */
 export function all<const T extends OpCollection>(
   ops: T,
   options?: AllOptions,
 ): NoInfer<Op<ValuesOf<T>, ErrorOf<MemberOf<T>>, DepsOfAll<T>>>;
+/**
+ * Runs the ops of an iterable and returns the values in input order, or the first failure.
+ * @see https://better-effect.dev/api/core/all
+ */
 export function all<A, E, R>(
   ops: Iterable<Op<A, E, R>>,
   options?: AllOptions,
 ): NoInfer<Op<A[], E, R>>;
-export function all(ops: OpInput, options?: AllOptions): Op<unknown, unknown, never> {
-  return async (deps: unknown, ctx?: RunContext) => runCollection('all', ops, options, deps, ctx);
+export function all(ops: OpInput, options?: AllOptions): AnyOp {
+  const concurrency: unknown = options?.concurrency;
+  return async (deps: unknown, ctx?: RunContext) =>
+    runCollection('all', ops, concurrency, deps, ctx);
 }
 
+/**
+ * Runs every op of a list or record and returns each success or failure in the same shape.
+ * @see https://better-effect.dev/api/core/allSettled
+ */
 export function allSettled<const T extends OpCollection>(
   ops: T,
   options?: AllOptions,
 ): NoInfer<Op<ResultsOf<T>, never, DepsOfAll<T>>>;
+/**
+ * Runs every op of an iterable and returns each success or failure in input order.
+ * @see https://better-effect.dev/api/core/allSettled
+ */
 export function allSettled<A, E, R>(
   ops: Iterable<Op<A, E, R>>,
   options?: AllOptions,
 ): NoInfer<Op<Result<A, E>[], never, R>>;
-export function allSettled(ops: OpInput, options?: AllOptions): Op<unknown, unknown, never> {
+export function allSettled(ops: OpInput, options?: AllOptions): AnyOp {
+  const concurrency: unknown = options?.concurrency;
   return async (deps: unknown, ctx?: RunContext) =>
-    runCollection('settled', ops, options, deps, ctx);
+    runCollection('settled', ops, concurrency, deps, ctx);
 }

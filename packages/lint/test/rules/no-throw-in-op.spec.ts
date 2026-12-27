@@ -1,7 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
-import type { ESLint } from 'eslint';
-import { runRuleCases } from '../harness.ts';
+import { eslintPluginOf, runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { lines, rule, thrown } from '../support/no-throw-in-op.ts';
 import { plugin } from '../../src/presets.ts';
@@ -327,7 +326,7 @@ describe('[no-throw-in-op] registry', () => {
   it('[no-throw-in-op] a config that names the old id finds no rule (exceptional)', () => {
     const config: Linter.Config[] = [
       {
-        plugins: { '@better-effect': plugin as unknown as ESLint.Plugin },
+        plugins: { '@better-effect': eslintPluginOf(plugin) },
         rules: { '@better-effect/no-throw-failure': 'error' },
       },
     ];

@@ -154,8 +154,15 @@ runRuleCases(
 
 describe('no-effect-data-shape options', () => {
   it('[no-effect-data-shape] the exported constants are the documented ones', () => {
-    expect(EFFECT_SHAPE_TAGS).toEqual(['Some', 'None', 'Left', 'Right', 'Success', 'Failure']);
-    expect(DEFAULT_ALLOW_TAGS).toEqual([]);
+    expect(EFFECT_SHAPE_TAGS).toStrictEqual([
+      'Some',
+      'None',
+      'Left',
+      'Right',
+      'Success',
+      'Failure',
+    ]);
+    expect(DEFAULT_ALLOW_TAGS).toStrictEqual([]);
   });
 
   it('[no-effect-data-shape] a valid option value is accepted', () => {

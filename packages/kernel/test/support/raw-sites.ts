@@ -168,7 +168,9 @@ export function groupSites(sites: readonly RawSite[]): readonly RawGroup[] {
     const known = counts.get(key);
     counts.set(key, { ...site, count: (known?.count ?? 0) + 1 });
   }
-  return [...counts.values()].sort((left, right) => groupKey(left).localeCompare(groupKey(right)));
+  return [...counts.values()].toSorted((left, right) =>
+    groupKey(left).localeCompare(groupKey(right)),
+  );
 }
 
 function cellsOf(line: string): readonly string[] {

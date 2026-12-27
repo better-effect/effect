@@ -94,7 +94,7 @@ Target: new better-effect page "Coming from fp-ts" (migration and comparison sec
 | `Built-in caching` | package | `memo` in `@better-effect/cache` |  |
 | `Built-in batching` | package | `batch(loader)` in `@better-effect/cache` |  |
 | `Metrics` | standard | `@opentelemetry/api` metrics |  |
-| `Tracing` | standard | `traced("name", op)` plus the OTel SDK |  |
+| `Tracing` | standard | `traced("loadUser", op)` plus the OTel SDK |  |
 | `Configuration` | package | `config()` in `@better-effect/config` |  |
 | `Immutable data structures (Chunk, HashSet, HashMap)` | platform | `ReadonlyArray`, `ReadonlySet`, `ReadonlyMap`, `Object.freeze`, `structuredClone` | optional `immutable` if you need persistent structures |
 | `Stream processing` | package | `@better-effect/stream` on async iterables / Web Streams |  |
@@ -423,7 +423,7 @@ Target: new better-effect page "AI: models, tools and structured output" (recipe
 | `Generating text` | new-in-be | `await use(generate({ prompt }))` | N-C07-02 helper over `generateText` |
 | `Generating embeddings` | new-in-be | `await use(embed(values))` | N-C07-02 |
 | `Streaming` | new-in-be | `for await (const part of await use(stream({ prompt }))) …` | N-C07-05; failure typing needs Q-C08-10 |
-| `Tool calling` | new-in-be | `opTool({ description, inputSchema, op }, { deps, failures })` | N-C07-04 |
+| `Tool calling` | new-in-be | `toTool({ description, inputSchema, op }, { deps, failures })` | N-C07-04 |
 
 ## Use these instead
 
@@ -515,7 +515,7 @@ const resilient = fallback(primary, [secondary]);
 
 Upstream page: content/docs/v3/ai/tool-use.mdx
 
-v4 equivalent: none (Tool / Toolkit mapped in API batches: Tool.make -> `opTool`, N-C07-04)
+v4 equivalent: none (Tool / Toolkit mapped in API batches: Tool.make -> `toTool`, N-C07-04)
 
 What it teaches:
 - Tool use lets the model call application functions; the app runs them and returns results
@@ -525,11 +525,11 @@ What it teaches:
 
 Page disposition: merge: section "Tools (upstream: Tool.make, Toolkit.make, toLayer, handlers)" in better-effect page "AI: models, tools and structured output" (recipes over the AI SDK, proposed the AI recipe (`airlocks/ai.ts`), N-C07-01)
 
-Target: section "Tools (upstream: Tool.make, Toolkit.make, toLayer, handlers)" in better-effect page "AI: models, tools and structured output" (recipes over the AI SDK, proposed the AI recipe (`airlocks/ai.ts`), N-C07-01). Reason: Tools are an object of AI SDK tool definitions; `opTool` (N-C07-04) exposes an Op as a tool, with typed failures rendered by an exhaustive record. A toolkit is an object literal and a handler layer is the deps already in the op
+Target: section "Tools (upstream: Tool.make, Toolkit.make, toLayer, handlers)" in better-effect page "AI: models, tools and structured output" (recipes over the AI SDK, proposed the AI recipe (`airlocks/ai.ts`), N-C07-01). Reason: Tools are an object of AI SDK tool definitions; `toTool` (N-C07-04) exposes an Op as a tool, with typed failures rendered by an exhaustive record. A toolkit is an object literal and a handler layer is the deps already in the op
 
 ## better-effect page outline
 
-- Define: `opTool({ description, inputSchema: z.object({ searchTerm: z.string() }), op: searchJokes }, { deps, failures })`
+- Define: `toTool({ description, inputSchema: z.object({ searchTerm: z.string() }), op: searchJokes }, { deps, failures })`
 - Toolkit: an object `{ getDadJoke }`
 - Handlers read deps like any op; tests pass fake deps
 - Give tools to the model: `generate({ prompt, tools })`
@@ -538,7 +538,7 @@ Target: section "Tools (upstream: Tool.make, Toolkit.make, toLayer, handlers)" i
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
 ```ts
-const getDadJoke = opTool({
+const getDadJoke = toTool({
   description: "Search for a dad joke",
   inputSchema: z.object({ searchTerm: z.string() }),
   op: ({ searchTerm }) => searchJokes(searchTerm),
@@ -551,9 +551,9 @@ const r = await use(generate({ prompt: "Tell me a joke about cats", tools }));
 
 | Upstream API | Disposition | better-effect equivalent | Note |
 |---|---|---|---|
-| `Tool.make` | new-in-be | `opTool({ description, inputSchema, op }, { deps, failures })` | N-C07-04 |
+| `Tool.make` | new-in-be | `toTool({ description, inputSchema, op }, { deps, failures })` | N-C07-04 |
 | `Toolkit.make` | platform | `{ getDadJoke, other }` object literal; the key is the tool name |  |
-| `Toolkit.toLayer / .handle("GetDadJoke", ...)` | not-needed | the `op` passed to `opTool`; deps captured by the `deps` argument |  |
+| `Toolkit.toLayer / .handle("GetDadJoke", ...)` | not-needed | the `op` passed to `toTool`; deps captured by the `deps` argument |  |
 | `tool parameters / success / failure schemas` | standard | Standard Schema validator with JSON Schema (valibot `z.object`, zod) | Q-C11-08 jsonSchema() |
 | `Tool failure mode (return vs error)` | open | `failures` record by `name`; defect handling is Q-C07-04 |  |
 | `Layer for handlers in tests` | platform | `fakeDeps({ jokes: stubJokes })` from `@better-effect/test` |  |
@@ -563,7 +563,7 @@ const r = await use(generate({ prompt: "Tell me a joke about cats", tools }));
 
 
 
-- [`ai`](https://www.npmjs.com/package/ai) (7.0.184): tool() helper and tool loop. the tool format `opTool` produces; Apache-2.0
+- [`ai`](https://www.npmjs.com/package/ai) (7.0.184): tool() helper and tool loop. the tool format `toTool` produces; Apache-2.0
 - [`@modelcontextprotocol/sdk`](https://www.npmjs.com/package/@modelcontextprotocol/sdk) (1.32.2): expose the same ops as MCP tools. one Op, two protocols; MIT
 - [`valibot`](https://www.npmjs.com/package/valibot) (1.5.0): input schemas that carry JSON Schema via `@valibot/to-json-schema`. Standard Schema, tiny; MIT
 
@@ -806,7 +806,7 @@ Target: better-effect page "Batching and caching" (`@better-effect/cache`), sect
 | `Effect.once` | package | `lazy(() => build())` or `memo` with constant key |  |
 | `Effect.repeatN` | package | `repeat(op, { times: n })` (Q-P03-07) |  |
 | `Effect.cached` | package | `memo(sub, { key: () => 'only' })` from `@better-effect/cache`; for deps built once per container: `lazy()` from `@better-effect/wire` |  |
-| `Effect.cachedWithTTL` | package | `memo(sub, { key: () => 'only', ttl: () => 60_000, shareInFlight: true })` | B-02 |
+| `Effect.cachedWithTTL` | package | `memo(sub, { key: () => 'only', ttl: () => 60_000, inFlight: 'share' })` | B-02 |
 | `Effect.cachedInvalidateWithTTL` | package | `const cached = memo(sub, { key: () => 'only', ttl: () => 60_000 }); cached.invalidate('only')` | `invalidate` is proposal N-C08-01 (Cache module) |
 | `Effect.andThen` | core | `const a = await use(first); const b = await use(next(a))` | `flatMap` is banned vocabulary (CC-08) |
 | `Effect.promise` | platform | `await doThing(signal)` inside an op body | A rejection is a defect, exactly as upstream |
@@ -2268,7 +2268,7 @@ Target: better-effect page "Errors" (`@better-effect/core`). Reason: Same page a
 - Short-circuit rule: first `fail` ends the body
 - Catch all: `orElse(op, handler)`; both outcomes: `settle`
 - Catch some: `recover(op, { Tag: handler })`; by predicate: `orElse(op, (e) => isX(e) ? … : fail(e))`
-- Named, traced ops: `traced("name", op)` replaces `Effect.fn` span export
+- Named, traced ops: `traced("loadUser", op)` replaces `Effect.fn` span export
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
@@ -2874,7 +2874,7 @@ Target: better-effect page "Tooling" (`@better-effect/lint`, `@better-effect/cli
 |---|---|---|---|
 | `@effect/language-service (tsconfig plugin)` | tooling | not needed; `@better-effect/lint` for the few semantic checks | CC-10 |
 | `DevTools.layer / VS Code extension tracer` | standard | `@opentelemetry/sdk-node` with a local OTLP viewer | see Observability page |
-| `Effect.withSpan` | package | `traced("name", op)` |  |
+| `Effect.withSpan` | package | `traced("loadUser", op)` |  |
 | `Effect.Service / Context.Tag` | not-needed | a plain deps type: `deps: { db: Db }`; implementation is any object | no tag class, CC-03 / C-07 |
 | `Effect.gen` | core | `op<{ errors: E; deps: R }>('loadUser')(async ({ use, fail, deps, signal, now }) => { … })` | `await use(sub)` replaces `yield*` |
 | `Effect.delay` | core | `await sleep(250); return use(sub)` | Ambient `sleep` (CC-04) |
@@ -3299,7 +3299,7 @@ Target: better-effect page "Observability with OpenTelemetry" (`@better-effect/o
 | `Effect.withLogSpan` | package | `traced('step', sub)` from `@better-effect/opentelemetry` | Durations belong on spans |
 | `Logger.make` | not-needed | `const log: Log = { info: (m, f) => console.log(JSON.stringify({ level: 'info', m, ...f })) }` | Nothing to construct |
 | `Logger.defaultLogger` | not-needed | `console` (nothing logs unless your code does) | No default logger; nothing logs unless the app does |
-| `ManagedRuntime.make` | package | `const app = wire({ config: () => config(AppConfig, envSource(process.env)), db: ({ config }: { config: Config }) => openDb(config.url) }, { retryFailedBuild: false })` | Built on first call, kept while warm, not retried after a failed build because the migrated `wire` sets `{ retryFailedBuild: false }` (RT-04) |
+| `ManagedRuntime.make` | package | `const app = wire({ config: () => config(AppConfig, envSource(process.env)), db: ({ config }: { config: Config }) => openDb(config.url) }, { onBuildFailure: 'keep' })` | Built on first call, kept while warm, not retried after a failed build because the migrated `wire` sets `{ onBuildFailure: 'keep' }` (RT-04) |
 | `Effect.provide` | core | `provide(sub, { db })` | Narrows `R` (G2 5.2) |
 | `Effect.scoped` | core | `await use(scope(async (group) => { await using conn = await open(); … }, { onExit: 'abort' }))` | LIFO disposal on success, failure and abort (CC-05) |
 | `Cause.die` | platform | `throw new Error(message, { cause })` | Defects stay native throws (DL-27) |
@@ -3462,7 +3462,7 @@ What it teaches:
 
 Page disposition: keep: better-effect page "Observability with OpenTelemetry" (`@better-effect/opentelemetry`)
 
-Target: better-effect page "Observability with OpenTelemetry" (`@better-effect/opentelemetry`). Reason: Same page as v4. `traced("name", op)`; SDK at the composition root (C24)
+Target: better-effect page "Observability with OpenTelemetry" (`@better-effect/opentelemetry`). Reason: Same page as v4. `traced("loadUser", op)`; SDK at the composition root (C24)
 
 ## better-effect page outline
 
@@ -3743,13 +3743,13 @@ What it teaches:
 - Two built-in layers: in-memory and file-system
 - SchemaStore stores typed values by encoding to JSON and decoding with a schema
 
-Page disposition: platform-note: better-effect page "Files, paths and terminals: use the runtime", section "Key-value storage (upstream: KeyValueStore, KeyValueStore.layerMemory, layerFileSystem, forSchema)": a `Kv` port in deps, with Keyv as the library
+Page disposition: platform-note: better-effect page "Files, paths and terminals: use the runtime", section "Key-value storage (upstream: KeyValueStore, KeyValueStore.layerMemory, layerFileSystem, forSchema)": a `KeyValueStore` port in deps, with Keyv as the library
 
-Target: better-effect page "Files, paths and terminals: use the runtime", section "Key-value storage (upstream: KeyValueStore, KeyValueStore.layerMemory, layerFileSystem, forSchema)": a `Kv` port in deps, with Keyv as the library. Reason: C25 convention: KV is an app-owned port in deps (`Kv { get, set(key, value, ttlMs?), delete }`) or a Keyv instance; Q-C25-01 asks whether the port type is exported
+Target: better-effect page "Files, paths and terminals: use the runtime", section "Key-value storage (upstream: KeyValueStore, KeyValueStore.layerMemory, layerFileSystem, forSchema)": a `KeyValueStore` port in deps, with Keyv as the library. Reason: C25 convention: KV is an app-owned port in deps (`KeyValueStore { get, set(key, value, ttlMs?), delete }`) or a Keyv instance; Q-C25-01 asks whether the port type is exported
 
 ## better-effect page outline
 
-- Port: `type Kv = { get(key): Promise<string | undefined>; set(key, value, ttlMs?): Promise<void>; delete(key): Promise<void> }`
+- Port: `type KeyValueStore = { get(key): Promise<string | undefined>; set(key, value, ttlMs?): Promise<void>; delete(key): Promise<void> }`
 - In-memory store for tests: a `Map` wrapper
 - File store: Keyv with a file recipe, or `node:fs/promises` JSON
 - Typed values: `decode(schema)(JSON.parse(raw))` wrapper, Q-C25-01
@@ -3758,7 +3758,7 @@ Target: better-effect page "Files, paths and terminals: use the runtime", sectio
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
 ```ts
-const memoryKv = (): Kv => {
+const memoryKeyValueStore = (): KeyValueStore => {
   const m = new Map<string, string>();
   return { get: async (k) => m.get(k), set: async (k, v) => { m.set(k, v); }, delete: async (k) => { m.delete(k); } };
 };
@@ -3768,15 +3768,15 @@ const memoryKv = (): Kv => {
 
 | Upstream API | Disposition | better-effect equivalent | Note |
 |---|---|---|---|
-| `KeyValueStore.KeyValueStore (service)` | platform | `deps: { kv: Kv }` |  |
-| `get / getUint8Array` | platform | `await kv.get(key)`; bytes via base64 or a binary store | Uint8Array: Buffer spelling per C17 note |
-| `set` | platform | `await kv.set(key, value)` |  |
-| `remove` | platform | `await kv.delete(key)` |  |
+| `KeyValueStore.KeyValueStore (service)` | platform | `deps: { store: KeyValueStore }` |  |
+| `get / getUint8Array` | platform | `await store.get(key)`; bytes via base64 or a binary store | Uint8Array: Buffer spelling per C17 note |
+| `set` | platform | `await store.set(key, value)` |  |
+| `remove` | platform | `await store.delete(key)` |  |
 | `clear / size / isEmpty` | platform | Keyv `clear()`; size by key listing in the backing store | not in the minimal port |
-| `has` | platform | `(await kv.get(key)) !== undefined` |  |
-| `modify / modifyUint8Array` | platform | `const g = semaphore(1); await using _ = await g.acquire(); await kv.set(k, f(await kv.get(k)))` | `semaphore` from `@better-effect/sync` |
-| `forSchema / SchemaStore` | standard | `const raw = await kv.get(k); raw === undefined ? undefined : await use(decode(UserSchema)(JSON.parse(raw)))` | Q-C11-09 for typed store failures |
-| `layerMemory` | platform | `memoryKv()` in `wire` and `fakeDeps` |  |
+| `has` | platform | `(await store.get(key)) !== undefined` |  |
+| `modify / modifyUint8Array` | platform | `const g = semaphore(1); await using _ = await g.acquire(); await store.set(k, f(await store.get(k)))` | `semaphore` from `@better-effect/sync` |
+| `forSchema / SchemaStore` | standard | `const raw = await store.get(k); raw === undefined ? undefined : await use(decode(UserSchema)(JSON.parse(raw)))` | Q-C11-09 for typed store failures |
+| `layerMemory` | platform | `memoryKeyValueStore()` in `wire` and `fakeDeps` |  |
 | `layerFileSystem` | out-of-scope | Keyv with `keyv-file`-style recipe or a JSON file store | pick after checking licences; recipe: airlocks/ (recipe name open; no row in recipes-plan §2) (Q-P3-18 open: disposition word) |
 | `Effect.gen` | core | `op<{ errors: E; deps: R }>('loadUser')(async ({ use, fail, deps, signal, now }) => { … })` | `await use(sub)` replaces `yield*` |
 | `Effect.provide` | core | `provide(sub, { db })` | Narrows `R` (G2 5.2) |
@@ -3785,13 +3785,13 @@ const memoryKv = (): Kv => {
 
 
 
-- [`keyv`](https://www.npmjs.com/package/keyv) (6.1.0): uniform key-value interface with many stores. tiny API matches the `Kv` port; MIT
+- [`keyv`](https://www.npmjs.com/package/keyv) (6.1.0): uniform key-value interface with many stores. tiny API matches the `KeyValueStore` port; MIT
 - [`ioredis`](https://www.npmjs.com/package/ioredis) (6.1.0): Redis client when the store is Redis. plain promises; MIT
 - [`immer`](https://www.npmjs.com/package/immer) (11.2.13): not for KV, for modify-style updates on plain objects. `produce` replaces update callbacks; MIT
 
 ## Open questions
 
-- Q-C25-01 (reused): export a general `Kv` port type (the same shape as the memo store port, Q-C11-03)?
+- Q-C25-01 (reused): export a general `KeyValueStore` port type (the same shape as the memo store port, Q-C11-03)?
 
 ## Notes and gaps
 
@@ -4309,7 +4309,7 @@ Target: better-effect page "Running ops" (`@better-effect/core`), section "There
 | `Logger.replace / remove` | standard | different logger in deps |  |
 | `Effect.Tag` | not-needed | `deps.x` |  |
 | `Effect.fork` | core | `const child = group.spawn(op)` inside `scope(async s => …, { onExit: 'abort' })` | v4 name: forkChild; children abort with the scope |
-| `ManagedRuntime.make` | package | `const app = wire({ config: () => config(AppConfig, envSource(process.env)), db: ({ config }: { config: Config }) => openDb(config.url) }, { retryFailedBuild: false })` | Built on first call, kept while warm, not retried after a failed build because the migrated `wire` sets `{ retryFailedBuild: false }` (RT-04) |
+| `ManagedRuntime.make` | package | `const app = wire({ config: () => config(AppConfig, envSource(process.env)), db: ({ config }: { config: Config }) => openDb(config.url) }, { onBuildFailure: 'keep' })` | Built on first call, kept while warm, not retried after a failed build because the migrated `wire` sets `{ onBuildFailure: 'keep' }` (RT-04) |
 | `Effect.runSync` | not-needed | `await run(op, deps)`; for a synchronous value call a plain function instead of an op | An op is async by definition (DL-01); see notes |
 | `Effect.runPromise` | core | `const r = await run(op, deps)` | Never rejects: `r.kind` is `ok`, `failure`, `defect` or `aborted` (DL-27) |
 | `Effect.runFork` | core | `const controller = new AbortController(); const done = run(op, deps, { signal: controller.signal })` | The promise is the handle; detached lifetime: Q-C08-04 |

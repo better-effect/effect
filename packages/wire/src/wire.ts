@@ -1,30 +1,58 @@
-import { NamedError, err, ok, unreachable } from '@better-effect/core';
+import { NamedError, causeOf, err, ok, panic, unreachable } from '@better-effect/core';
 import type { Op, Result, RunContext } from '@better-effect/core';
-import { raise, refuseFactories, valueOrRaise } from './airlocks/raise.ts';
-import { cancellation } from './cancellation.ts';
+import { cancellation } from '@better-effect/kernel/internal';
 import { CAPTURE_TURNS, captured, thrownOf, turns } from './captured.ts';
 import type { Captured } from './captured.ts';
 
-export interface FactoryContext<E = never> {
-  readonly signal: AbortSignal;
-  readonly fail: { bivariant(error: E): never }['bivariant'];
-  readonly use: { bivariant<A>(sub: Op<A, E>): Promise<A> }['bivariant'];
+declare class Bivariant<E> {
+  fail(error: E): never;
+  use<A>(sub: Op<A, E>): Promise<A>;
 }
 
+/**
+ * The second argument of a factory: the abort signal of the build, `fail` for a typed failure and `use` to run an op.
+ * @see https://better-effect.dev/api/wire/FactoryContext
+ */
+export interface FactoryContext<E = never> {
+  readonly signal: AbortSignal;
+  readonly fail: Bivariant<E>['fail'];
+  readonly use: Bivariant<E>['use'];
+}
+
+/**
+ * A record with one factory for each dependency of `D`, where each factory receives all of `D`.
+ * @see https://better-effect.dev/api/wire/Factories
+ */
 export type Factories<D, E = never> = {
   readonly [K in keyof D]: (deps: D, context: FactoryContext<E>) => D[K] | PromiseLike<D[K]>;
 };
 
-export type FactoryRecord = {
-  readonly [key: string]: (deps: never, context: FactoryContext) => unknown;
-};
+/**
+ * The widest type of the factories that `wire` accepts.
+ * @see https://better-effect.dev/api/wire/FactoryRecord
+ */
+export type FactoryRecord = Readonly<
+  Record<string, (deps: never, context: FactoryContext) => unknown>
+>;
 
+/**
+ * The type of the dependencies that a factory reads.
+ * @see https://better-effect.dev/api/wire/InputOf
+ */
 export type InputOf<Fn> = Fn extends (deps: infer In, ...rest: never[]) => unknown ? In : never;
 
+/**
+ * The dependencies that a record of factories builds, each with the awaited type of its factory.
+ * @see https://better-effect.dev/api/wire/WiredDeps
+ */
 export type WiredDeps<F> = {
   readonly [K in keyof F]: F[K] extends (...args: never[]) => infer R ? Awaited<R> : never;
 };
 
+/**
+ * The error type that a factory declares through its context.
+ * @see https://better-effect.dev/api/wire/FactoryError
+ */
 export type FactoryError<Fn> = Fn extends (deps: never, context: infer C) => unknown
   ? unknown extends C
     ? never
@@ -33,13 +61,31 @@ export type FactoryError<Fn> = Fn extends (deps: never, context: infer C) => unk
       : never
   : never;
 
+/**
+ * The union of the error types that the factories of a record declare.
+ * @see https://better-effect.dev/api/wire/WireErrors
+ */
 export type WireErrors<F> = F extends unknown
   ? { [K in keyof F]-?: FactoryError<F[K]> }[keyof F]
   : never;
 
-export type BadInputs<F> = {
-  [K in keyof F]: WiredDeps<F> extends InputOf<F[K]> ? never : K;
-}[keyof F];
+type LiteralKey<K> = string extends K ? never : number extends K ? never : K;
+
+type LiteralKeyMembers<F> = {
+  [K in keyof F as LiteralKey<K>]: F[K];
+};
+
+type UnsatisfiedLiteralKeys<F> = {
+  [K in keyof F as LiteralKey<K>]-?: WiredDeps<F> extends InputOf<F[K]> ? never : K;
+};
+
+/**
+ * The keys of the factories whose input the built dependencies do not match.
+ * @see https://better-effect.dev/api/wire/BadInputs
+ */
+export type BadInputs<F> =
+  | { [K in keyof F]: WiredDeps<F> extends InputOf<F[K]> ? never : K }[keyof F]
+  | UnsatisfiedLiteralKeys<F>[keyof UnsatisfiedLiteralKeys<F>];
 
 type RejectsInput<D, Fn> = Fn extends (...args: never[]) => unknown
   ? [D] extends [InputOf<Fn>]
@@ -47,10 +93,13 @@ type RejectsInput<D, Fn> = Fn extends (...args: never[]) => unknown
     : true
   : never;
 
+type RefusedKeys<M, D> = {
+  [K in keyof M]: true extends RejectsInput<D, M[K]> ? K : never;
+}[keyof M];
+
 type MapProblems<F> =
-  | {
-      [K in keyof F]: true extends RejectsInput<WiredDeps<F>, F[K]> ? K : never;
-    }[keyof F]
+  | RefusedKeys<F, WiredDeps<F>>
+  | RefusedKeys<LiteralKeyMembers<F>, WiredDeps<F>>
   | Extract<keyof F, 'background'>;
 
 type WireProblems<F> = F extends unknown
@@ -59,28 +108,57 @@ type WireProblems<F> = F extends unknown
       | (F extends { readonly background: unknown } ? 'background' : never)
   : never;
 
+/**
+ * The type that `wire` returns in place of a wiring when the factories `K` do not fit together.
+ * @see https://better-effect.dev/api/wire/WireInputError
+ */
 export interface WireInputError<K> {
   readonly "wire: these factories read a missing dep, a dep of the wrong type, or the reserved key 'background'": K;
 }
 
+/**
+ * The return type of `wire`: a `Wiring`, or a `WireInputError` that names the factories with a problem.
+ * @see https://better-effect.dev/api/wire/WireResult
+ */
 export type WireResult<F> = [WireProblems<F>] extends [never]
-  ? Wired<WiredDeps<F>, WireErrors<F>>
+  ? Wiring<F>
   : WireInputError<WireProblems<F>>;
 
+/**
+ * The options of `wire`: a signal that aborts the build, what happens after a failed build, and an eager start.
+ * @see https://better-effect.dev/api/wire/WireOptions
+ */
 export interface WireOptions {
   readonly signal?: AbortSignal;
-  readonly retryFailedBuild?: boolean;
+  readonly onBuildFailure?: 'retry' | 'keep';
+  readonly eager?: boolean;
 }
 
-export const WIRE_DEFAULTS: { readonly retryFailedBuild: true } = Object.freeze({
-  retryFailedBuild: true,
-});
+/**
+ * The values that `wire` uses for `eager` and `onBuildFailure` when the options leave them out.
+ * @see https://better-effect.dev/api/wire/WIRE_DEFAULTS
+ */
+export const WIRE_DEFAULTS: { readonly eager: false; readonly onBuildFailure: 'retry' } =
+  Object.freeze({
+    eager: false,
+    onBuildFailure: 'retry',
+  });
 
-export interface Wired<D, E = never> extends AsyncDisposable {
-  readonly deps: Op<D, E>;
+/**
+ * An op that returns the built dependencies, and a handle that disposes them.
+ * @see https://better-effect.dev/api/wire/Wiring
+ */
+export interface Wiring<F> extends Op<WiredDeps<F>, WireErrors<F>>, AsyncDisposable {
+  readonly built: boolean;
 }
 
 export const DISPOSED_MESSAGE = 'wire: disposed';
+
+export const INVALID_INPUT_MESSAGE = 'wire: factories must be functions';
+
+export const INVALID_ON_BUILD_FAILURE_MESSAGE =
+  "wire: onBuildFailure must be 'retry' or 'keep', got ";
+
 const CLOSED_WITHOUT_ENDING = 'wire: a closed build has no ending';
 
 const ENDING_SINK = Symbol.for('@better-effect/core/ending');
@@ -105,11 +183,15 @@ interface Settled {
   readonly stack?: AsyncDisposableStack;
 }
 type Final = Settled & ({ readonly kind: 'ok'; readonly value: DepsRecord } | Ending);
-interface Build {
+interface Started {
   readonly result: Promise<Final>;
   readonly settled: Promise<void>;
   readonly abort: (reason: unknown) => void;
+}
+interface Build extends Started {
+  readonly eager: boolean;
   waiters: number;
+  final?: Final;
 }
 type Factory = (deps: object, context: FactoryContext<unknown>) => unknown;
 
@@ -117,14 +199,15 @@ function startBuild(
   factories: Readonly<Record<string, Factory>>,
   outer: AbortSignal | undefined,
   starter: RunContext | undefined,
-): Build {
-  const { signal, cancel } = cancellation();
+): Started {
+  const { signal, abort: cancel } = cancellation();
   const stack = new AsyncDisposableStack();
   const built = new Map<string, unknown>();
-  const started = new Set<string>();
   const waits = new Map<string, string>();
   const endings: Ending[] = [];
   const state = { closed: false, finished: false };
+  const dropped = new Set<object>();
+  const registeredDisposables = new Set<object>();
   let shut = (): void => undefined;
   const shutSignal = new Promise<void>((resolve) => {
     shut = resolve;
@@ -161,29 +244,44 @@ function startBuild(
   };
   const contextFor = (touched: readonly string[]): FactoryContext<unknown> => {
     const fail = (error: unknown): never => {
-      if (touched.length > 0) raise(PARK);
+      if (touched.length > 0) panic(PARK);
       close({ kind: 'failure', value: error });
-      return raise(signal.reason);
+      return panic(signal.reason);
     };
     const use = async <A>(sub: Op<A, unknown>): Promise<A> => {
       const result = await sub({}, { ...starter, signal });
       await turns(CAPTURE_TURNS);
-      return result.kind === 'failure' ? fail(result.error) : valueOrRaise(result);
+      if (result.kind === 'failure') return fail(result.error);
+      return result.kind === 'ok' ? result.value : panic(causeOf(result));
     };
     return { signal, fail, use };
   };
   const release = async (value: unknown, alone: boolean): Promise<void> => {
     const held: object = new Object(value);
-    if (!isDisposable(held)) return;
+    if (registeredDisposables.has(held) || !isDisposable(held)) return;
     const owner = alone ? new AsyncDisposableStack() : stack;
     owner.use(held);
+    registeredDisposables.add(held);
     if (alone) await owner.disposeAsync();
+  };
+  const keepForLater = (value: unknown): void => {
+    const held: object = new Object(value);
+    if (!state.closed && isDisposable(held)) dropped.add(held);
+  };
+  const releaseDropped = async (): Promise<void> => {
+    const values = [...dropped];
+    dropped.clear();
+    for (const value of values) {
+      const [released] = await captured(async () => release(value, true));
+      if (released.status === 'rejected' && !state.closed) {
+        close({ kind: 'defect', value: released.reason });
+      }
+    }
   };
   const abandon = async (attempt: Captured<unknown>): Promise<void> => {
     if (attempt.status === 'fulfilled') await captured(async () => release(attempt.value, true));
   };
   const entry = async (key: string, factory: Factory): Promise<void> => {
-    started.add(key);
     for (;;) {
       const touched: string[] = [];
       const deps = new Proxy(
@@ -193,13 +291,13 @@ function startBuild(
             if (typeof name !== 'string' || !Object.hasOwn(factories, name)) return undefined;
             if (built.has(name)) return built.get(name);
             touched.push(name);
-            if (started.has(name)) raise(PARK);
-            return undefined;
+            return panic(PARK);
           },
         },
       );
       const [attempt] = await captured(() => factory(deps, contextFor(touched)));
       if (touched.length > 0) {
+        if (attempt.status === 'fulfilled') keepForLater(attempt.value);
         const cycle = await park(
           key,
           touched.find((name) => !built.has(name)),
@@ -228,7 +326,10 @@ function startBuild(
   for (const [key, factory] of Object.entries(factories)) {
     running.set(key, entry(key, factory));
   }
-  const settled = Promise.all(running.values()).then(() => undefined);
+  const settled = (async (): Promise<void> => {
+    await Promise.all(running.values());
+    await releaseDropped();
+  })();
   const result = (async (): Promise<Final> => {
     await Promise.race([settled, shutSignal]);
     state.finished = true;
@@ -266,7 +367,7 @@ function startBuild(
       { once: true },
     );
   }
-  return { result, settled, abort, waiters: 0 };
+  return { result, settled, abort };
 }
 
 function isDisposable(candidate: object): candidate is Disposable | AsyncDisposable {
@@ -282,19 +383,40 @@ function conclude(ctx: RunContext | undefined, final: Final): Result<DepsRecord,
   const sink: unknown = ctx === undefined ? undefined : Reflect.get(ctx, ENDING_SINK);
   if (isEndingSink(sink)) sink(final);
   if (final.kind === 'failure') return err(final.value);
-  return raise(final.value);
+  return panic(final.value);
 }
 
+function keepsFailedBuild(value: unknown): boolean {
+  if (value === undefined || value === WIRE_DEFAULTS.onBuildFailure) return false;
+  if (value === 'keep') return true;
+  return panic(
+    new TypeError(`${INVALID_ON_BUILD_FAILURE_MESSAGE}${describeOnBuildFailure(value)}`),
+  );
+}
+
+function describeOnBuildFailure(value: unknown): string {
+  if (typeof value === 'string') return `'${value}'`;
+  if (typeof value === 'number') return String(value);
+  if (value === null) return 'null';
+  return typeof value;
+}
+
+/**
+ * Builds a record of dependencies from factories that can read each other, and shares one build between callers.
+ * @see https://better-effect.dev/api/wire/wire
+ */
 export function wire<const F extends FactoryRecord>(
   factories: F,
   options?: WireOptions,
 ): WireResult<F>;
 export function wire(factories: Readonly<Record<string, Factory>>, options?: WireOptions): unknown {
   for (const factory of Object.values(factories)) {
-    if (typeof factory !== 'function') refuseFactories();
+    if (typeof factory !== 'function') panic(new TypeError(INVALID_INPUT_MESSAGE));
   }
-  const retryFailedBuild = options?.retryFailedBuild ?? WIRE_DEFAULTS.retryFailedBuild;
-  const lingering: Array<Promise<void>> = [];
+  const keepFailedBuild = keepsFailedBuild(options?.onBuildFailure);
+  const eager = options?.eager ?? WIRE_DEFAULTS.eager;
+  const buildSignal = options?.signal;
+  const lingering: Promise<void>[] = [];
   let current: Build | undefined;
   let disposed = false;
   let disposing: Promise<void> | undefined;
@@ -304,12 +426,40 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
       build.abort(reason);
       await build.result;
     }
-    return raise(reason);
+    return panic(reason);
+  };
+
+  const forget = (build: Build): void => {
+    if (current === build) current = undefined;
+  };
+
+  const settle = (build: Build, final: Final): void => {
+    build.final = final;
+    if (build.eager) build.waiters -= 1;
+    const retried = final.kind !== 'ok' && !keepFailedBuild && !build.eager;
+    if (retried || final.kind === 'aborted') forget(build);
+  };
+
+  const receive = (build: Build, final: Final): void => {
+    if (build.eager && !keepFailedBuild && final.kind !== 'ok') forget(build);
+  };
+
+  const begin = (starter: RunContext | undefined, held: boolean): Build => {
+    const started = startBuild(factories, buildSignal, starter);
+    const fresh: Build = { ...started, eager: held, waiters: held ? 1 : 0 };
+    current = fresh;
+    lingering.push(
+      fresh.settled,
+      (async (): Promise<void> => {
+        settle(fresh, await fresh.result);
+      })(),
+    );
+    return fresh;
   };
 
   const deps = async (_deps: object, ctx?: RunContext): Promise<Result<DepsRecord, unknown>> => {
     const signal = ctx?.signal;
-    if (signal?.aborted === true) return raise(signal.reason);
+    if (signal?.aborted === true) return panic(signal.reason);
     if (disposed) {
       return conclude(ctx, {
         kind: 'aborted',
@@ -317,18 +467,7 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
         errors: [],
       });
     }
-    if (current === undefined) {
-      const fresh = startBuild(factories, options?.signal, ctx);
-      current = fresh;
-      lingering.push(
-        fresh.settled,
-        fresh.result.then((final) => {
-          if (final.kind === 'ok' || current !== fresh) return;
-          if (retryFailedBuild || final.kind === 'aborted') current = undefined;
-        }),
-      );
-    }
-    const build = current;
+    const build = current ?? begin(ctx, false);
     build.waiters += 1;
     let stopListening = (): void => undefined;
     const left = new Promise<typeof CALLER_LEFT>((resolve) => {
@@ -344,24 +483,33 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
     stopListening();
     build.waiters -= 1;
     if (first === CALLER_LEFT) return leave(build, signal?.reason);
+    receive(build, first);
     return conclude(ctx, first);
   };
 
-  const wiring: Wired<DepsRecord, unknown> = {
-    deps,
-    [Symbol.asyncDispose]: async () => {
-      const build = current;
-      if (build === undefined) return disposing ?? Promise.all(lingering).then(() => undefined);
-      disposed = true;
-      current = undefined;
-      build.abort(new WireDisposedError({ message: DISPOSED_MESSAGE }));
-      disposing = (async (): Promise<void> => {
-        const final = await build.result;
-        await Promise.all(lingering);
-        if (final.kind === 'ok') await final.stack?.disposeAsync();
-      })();
-      return disposing;
-    },
+  const drain = async (): Promise<void> => {
+    await Promise.all(lingering);
   };
-  return wiring;
+
+  const release = async (build: Build): Promise<void> => {
+    build.abort(new WireDisposedError({ message: DISPOSED_MESSAGE }));
+    const final = await build.result;
+    await Promise.all(lingering);
+    if (final.kind === 'ok') await final.stack?.disposeAsync();
+  };
+
+  const dispose = async (): Promise<void> => {
+    const build = current;
+    disposed = true;
+    current = undefined;
+    disposing ??= build === undefined ? drain() : release(build);
+    return disposing;
+  };
+
+  if (eager) begin(undefined, true);
+  const wiring = Object.assign(deps, { [Symbol.asyncDispose]: dispose });
+  return Object.defineProperty(wiring, 'built', {
+    get: () => !disposed && current?.final?.kind === 'ok',
+    enumerable: false,
+  });
 }

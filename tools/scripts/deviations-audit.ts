@@ -1,8 +1,8 @@
 import { lintRuleNames, registeredRuleNames } from './deviations-lint-rules.ts';
 
 export const DEVIATIONS_DIRECTORY = 'docs/architecture/arc42';
-export const DEVIATIONS_FILE_PATTERN: RegExp = /^effect-deviations(?:-part\d+)?\.md$/u;
-export const DEVIATION_ROW_ID: RegExp = /^DV-\d+$/u;
+export const DEVIATIONS_FILE_PATTERN = /^effect-deviations(?:-part\d+)?\.md$/u;
+export const DEVIATION_ROW_ID = /^DV-\d+$/u;
 export const REASON_HEADERS: readonly string[] = ['reason', 'why'];
 export const ENFORCED_BY_HEADER = 'enforced by';
 export const PLACEHOLDER_CELLS: readonly string[] = ['', '-', '—', '–', '?', 'tbd', 'todo', 'n/a'];
@@ -179,7 +179,7 @@ function tableBlocks(lines: readonly string[]): readonly TableBlock[] {
 function normalised(cell: string): string {
   return cell
     .trim()
-    .replace(/^[*_]+|[*_]+$/gu, '')
+    .replaceAll(/^[*_]+|[*_]+$/gu, '')
     .toLowerCase();
 }
 
@@ -344,7 +344,7 @@ function deviationSources(reader: DeviationsReader): readonly DeviationSource[] 
   return reader
     .listFiles(DEVIATIONS_DIRECTORY)
     .filter((name) => DEVIATIONS_FILE_PATTERN.test(name))
-    .sort()
+    .toSorted()
     .map((name) => {
       const file = `${DEVIATIONS_DIRECTORY}/${name}`;
       return { file, text: reader.readFile(file) };

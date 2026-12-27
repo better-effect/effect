@@ -2,6 +2,7 @@ import path from 'node:path';
 import ts from 'typescript';
 import type { Program, SourceFile } from 'typescript';
 import type { UndeclaredUse } from '../../src/internal/index.ts';
+import { sourceFileOf } from './airlocks/source-file.ts';
 
 export interface CoreProgram {
   readonly program: Program;
@@ -12,7 +13,7 @@ export interface UseSummary {
   readonly kind: UndeclaredUse['kind'];
   readonly name: string;
   readonly argument: string;
-  readonly builder: string;
+  readonly builder: string | undefined;
 }
 
 const FIXTURE_DIR = path.resolve(import.meta.dirname, '../fixtures/typed-core');
@@ -29,12 +30,7 @@ const readOptions = (): ts.CompilerOptions => {
 export function coreProgram(source: string): CoreProgram {
   const options = readOptions();
   const host = ts.createCompilerHost(options, true);
-  const virtual = ts.createSourceFile(
-    VIRTUAL_FILE,
-    source,
-    options.target ?? ts.ScriptTarget.Latest,
-    true,
-  );
+  const virtual = sourceFileOf(VIRTUAL_FILE, source, options.target, true);
   const sharedGetSourceFile = host.getSourceFile.bind(host);
   host.getSourceFile = (fileName, languageVersionOrOptions, ...rest) => {
     if (fileName === VIRTUAL_FILE) {
@@ -62,6 +58,6 @@ export function summarize(
     kind: item.kind,
     name: item.name,
     argument: item.callNode.arguments[0]?.getText(file) ?? '',
-    builder: item.opNode.expression.getText(file),
+    builder: item.opNode?.expression.getText(file),
   }));
 }

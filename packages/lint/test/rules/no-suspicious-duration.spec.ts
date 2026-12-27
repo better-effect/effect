@@ -1,19 +1,11 @@
 import { describe, expect, it } from '@rstest/core';
+import { panic } from '@better-effect/kernel';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import type { ExpectedReport } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
 import { noSuspiciousDurationRule } from '../../src/rules/no-suspicious-duration.ts';
 
-// The header is the feature text verbatim except that every `*/` is written `*\/`, because a block comment
-// cannot contain its own terminator (the unit comment `/* ms */` of T-1184).
-// The rule never autofixes (`output: null`); the editor suggestions `toMilliseconds` (when the thousandfold is
-// whole) and `markMilliseconds` (always, second) are asserted per report. The feature shows each source without
-// imports (stated in the Background): every case prepends a head and the positions below are the feature's
-// positions shifted by the head length. A hit names its covered text and the replacement the suggestion writes;
-// the suggested output is the source with exactly that text replaced, so the position is checked too (a wrong
-// column fails at load). Syntax only, so no typed table. The harness adds no idempotency case for suggestions, so
-// the second-pass scenario is a valid case with the suggested output.
 const lines = (...rows: string[]): string => rows.join('\n');
 const NAME = 'no-suspicious-duration';
 
@@ -37,7 +29,6 @@ const IMPORTS = [
 ];
 const HEAD = [...IMPORTS, ...DECLS];
 
-/** One expected report: position, covered text, and the text toMilliseconds writes (omitted: not offered). */
 type Hit = readonly [line: number, column: number, covering: string, replacement?: string];
 
 function reports(
@@ -48,7 +39,7 @@ function reports(
   return hits.map(([line, column, covering, replacement]) => {
     const row = body[line - 1] ?? '';
     if (!row.startsWith(covering, column - 1)) {
-      throw new Error(`bad position ${String(line)}:${String(column)} "${covering}"`);
+      panic(new Error(`bad position ${String(line)}:${String(column)} "${covering}"`));
     }
     const base = { messageId: 'suspiciousDuration', line: head.length + line, column };
     const rewrite = (written: string): string =>
@@ -110,7 +101,7 @@ const valid: ValidCase[] = [
     'timeout(load, seconds * 1000)',
   ]),
   valid1('minMs of zero accepts every number', ['timeout(load, 1)'], {
-    options: [{ minMs: 0 }],
+    options: [{ minimum: 0 }],
   }),
   valid1('a timeout of another library is valid', ['timeout(fn, 30)', 'other({ delay: 5 })'], {
     head: [
@@ -193,7 +184,7 @@ const invalid: InvalidCase[] = [
     'the minMs option lowers the threshold',
     ['timeout(a, 30)', 'timeout(b, 5)'],
     [[2, 12, '5', '5_000']],
-    { options: [{ minMs: 10 }] },
+    { options: [{ minimum: 10 }] },
   ),
   invalid1(
     'identical reports on all hosts, no type information',
@@ -245,12 +236,12 @@ runRuleCases(NAME, noSuspiciousDurationRule, { valid, invalid }, { hosts: ['esli
 describe('no-suspicious-duration options', () => {
   it('[no-suspicious-duration] accepts no option and a non-negative minMs', () => {
     expect(acceptsOptions(NAME, noSuspiciousDurationRule, [])).toBe(true);
-    expect(acceptsOptions(NAME, noSuspiciousDurationRule, [{ minMs: 10 }])).toBe(true);
-    expect(acceptsOptions(NAME, noSuspiciousDurationRule, [{ minMs: 0 }])).toBe(true);
+    expect(acceptsOptions(NAME, noSuspiciousDurationRule, [{ minimum: 10 }])).toBe(true);
+    expect(acceptsOptions(NAME, noSuspiciousDurationRule, [{ minimum: 0 }])).toBe(true);
   });
   it('[no-suspicious-duration] rejects a negative number, a string and an unknown key', () => {
-    expect(acceptsOptions(NAME, noSuspiciousDurationRule, [{ minMs: -1 }])).toBe(false);
-    expect(acceptsOptions(NAME, noSuspiciousDurationRule, [{ minMs: '50' }])).toBe(false);
+    expect(acceptsOptions(NAME, noSuspiciousDurationRule, [{ minimum: -1 }])).toBe(false);
+    expect(acceptsOptions(NAME, noSuspiciousDurationRule, [{ minimum: '50' }])).toBe(false);
     expect(acceptsOptions(NAME, noSuspiciousDurationRule, [{ max: 50 }])).toBe(false);
   });
 });

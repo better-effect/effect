@@ -1,6 +1,7 @@
 import type { NodeRecord } from '../../kit/ast.ts';
-import { entityPath, isRecord } from '../../kit/ast.ts';
+import { entityPath, isRecord, nodesOf } from '../../kit/ast.ts';
 import type { CoreCallee } from '../../kit/core-callee.ts';
+import { listOf } from '../../kit/node-guards.ts';
 import { isModuleName, typeofRoots } from '../../kit/spec-scope.ts';
 import {
   COMBINATORS,
@@ -29,9 +30,9 @@ function memberQueries(
 ): readonly string[] | undefined {
   let members: readonly unknown[];
   if (literal['type'] === 'ArrayExpression') {
-    members = literal['elements'] as readonly unknown[];
+    members = listOf(literal['elements']);
   } else if (allowObject && literal['type'] === 'ObjectExpression') {
-    const properties = literal['properties'] as readonly NodeRecord[];
+    const properties = nodesOf(literal['properties']);
     if (properties.some((property) => property['type'] !== 'Property')) return undefined;
     members = properties.map((property) => property['value']);
   } else {
@@ -75,7 +76,7 @@ function memberQuery(
 
 function mappedQuery(node: NodeRecord, coreOf: CoreCallee, text?: TextOf): string | undefined {
   if (node['type'] !== 'CallExpression' || !isMapMember(node['callee'])) return undefined;
-  const args = node['arguments'] as Args;
+  const args = nodesOf(node['arguments']);
   return args.length === 1 ? memberQuery(args[0], coreOf, text) : undefined;
 }
 
@@ -207,7 +208,7 @@ function objectHandlers(
 ): HandlerQueries | undefined {
   if (handlers['type'] !== 'ObjectExpression') return undefined;
   const entries: (readonly [string, string])[] = [];
-  for (const property of handlers['properties'] as readonly NodeRecord[]) {
+  for (const property of nodesOf(handlers['properties'])) {
     const tag = literalKeyText(property);
     const query = tag === undefined ? undefined : handlerQuery(property['value'], coreOf, text);
     if (tag === undefined || query === undefined) return undefined;
@@ -234,6 +235,18 @@ function recoverHandlers(
     : undefined;
 }
 
+function recoverKeys(args: Args): HandlerQueries | undefined {
+  const [, second] = args;
+  if (args.length !== 2 || second?.['type'] !== 'ObjectExpression') return undefined;
+  const keys: (readonly [string, string])[] = [];
+  for (const property of nodesOf(second['properties'])) {
+    const tag = property['method'] === true ? undefined : literalKeyText(property);
+    if (tag === undefined) return undefined;
+    keys.push([tag, '']);
+  }
+  return keys.length === 0 ? undefined : keys;
+}
+
 export function recoveredParts(
   core: string,
   args: Args,
@@ -241,15 +254,18 @@ export function recoveredParts(
   text?: TextOf,
 ): CallSpecParts | undefined {
   const inner = innerQuery(args, coreOf, text);
-  const handlers = inner === undefined ? undefined : recoverHandlers(core, args, coreOf, text);
-  if (inner === undefined || handlers === undefined) return undefined;
+  if (inner === undefined) return undefined;
+  const handlers =
+    core === 'recover' ? recoverKeys(args) : recoverHandlers(core, args, coreOf, text);
+  if (handlers === undefined) return undefined;
   const tags = handlers.map(([tag]) => tag).join(' | ');
+  const returned = core === 'recover' ? [] : handlers;
   return {
     error: [
       `Exclude<ErrorOf<${inner}>, { readonly name: ${tags} }>`,
-      ...handlers.map(([, query]) => `ErrorOf<${query}>`),
+      ...returned.map(([, query]) => `ErrorOf<${query}>`),
     ].join(' | '),
-    deps: [`Deps<${inner}>`, ...handlers.map(([, query]) => `ReturnedDeps<${query}>`)].join(' & '),
+    deps: [`Deps<${inner}>`, ...returned.map(([, query]) => `Deps<${query}>`)].join(' & '),
   };
 }
 
@@ -259,7 +275,7 @@ export function readQuery(node: NodeRecord, coreOf: CoreCallee, text?: TextOf): 
     if (migrated !== undefined) return migrated;
     const core = coreOf(node['callee']);
     if (core !== undefined && COMBINATORS.has(core)) {
-      return readableCombinatorQuery(core, node['arguments'] as Args, coreOf, text);
+      return readableCombinatorQuery(core, nodesOf(node['arguments']), coreOf, text);
     }
     const path = entityPath(node['callee']);
     return path === undefined ? undefined : `ReturnType<typeof ${path}>`;

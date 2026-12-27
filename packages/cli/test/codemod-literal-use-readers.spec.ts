@@ -10,6 +10,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -69,10 +70,10 @@ async function migrate(): Promise<Migrated> {
   const dir = await makeProject({ 'src/a.ts': SOURCE, 'package.json': '{"type":"module"}' });
   await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
   const options = { cwd: dir, files: ['src/a.ts'], plugin: await loadRealPlugin() };
-  const run = await runCodemod(options, realPorts);
+  const run = await valueOfOp(runCodemod(options, realPorts));
   const first = await readFileText(dir, 'src/a.ts');
   const tsc = await tscOf(dir);
-  await runCodemod(options, realPorts);
+  await valueOfOp(runCodemod(options, realPorts));
   return { errors: run.errors, first, second: await readFileText(dir, 'src/a.ts'), tsc };
 }
 
@@ -92,7 +93,7 @@ describe('codemod over ops whose use is aliased or renamed (T-1413)', () => {
     '[T-1413] the nested op and the aliased op are migrated through their own names (valid)',
     async () => {
       const { errors, first } = await migrated();
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(nestedText(first)).toContain('{ use: use2 }');
       expect(nestedText(first)).toContain('const exit = await use2(settle(poll));');
       expect(first).toContain('const exit = await step(settle(poll));');

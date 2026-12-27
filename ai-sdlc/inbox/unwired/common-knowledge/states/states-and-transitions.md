@@ -1,0 +1,44 @@
+# States and transitions
+
+An issue is always in one state, and the state says which role acts next. On the tracker a state is a label: `stage:<name>` for the work states, and `wait:owner` on top of any state when a person must act. The issue, PR and agent tables below give the exact event, action and next state of every transition.
+
+- **Backlog**
+  - Label: none
+  - Next states: Plan
+  - Moved on by: sweep
+- **Plan**
+  - Label: `stage:plan`
+  - Next states: Plan review
+  - Moved on by: planner
+- **Plan review**
+  - Label: `stage:plan-review`
+  - Next states: Test writing, Implementation, Plan
+  - Moved on by: plan reviewer, sweep
+- **Test writing**
+  - Label: `stage:red`
+  - Next states: Test review, Implementation
+  - Moved on by: test writer
+- **Test review**
+  - Label: `stage:red-review`
+  - Next states: Implementation, Test writing
+  - Moved on by: test reviewer, sweep
+- **Implementation**
+  - Label: `stage:green`
+  - Next states: Code review, Test writing, Plan
+  - Moved on by: implementer
+- **Code review**
+  - Label: `stage:code-review`
+  - Next states: Merge, Implementation, Plan
+  - Moved on by: code reviewer
+- **Merge**
+  - Label: `stage:merge`
+  - Next states: Closed, Implementation, Code review
+  - Moved on by: merge queue, code reviewer, sweep
+- **Waiting on person**
+  - Label: `wait:owner`, on any state
+  - Next states: the state a person's answer names
+  - Moved on by: person, then person desk
+- **Closed**
+  - Label: none (the issue is closed)
+  - Next states: none
+  - Moved on by: the tracker, when the PR merges

@@ -1,0 +1,3 @@
+# Work order
+
+, for every stage and in every wake message: `priority:hotfix` before all. A hotfix is work that a person names, or that breaks `main` or CI, or that blocks every agent. Then open PRs first (review, fix conflicts, queue the merge-ready ones). Then `priority:P0` → `P1` → `P2` → `P3`. Within a level, `Depends on` order, then age. P0 is dogfood #855 and its whole `Depends on` chain (#1421, #1062, #843, #980, then the #855 children) plus anything that breaks `main` or CI. Never let a stage idle while a P0 or P1 item is pickable for it. Never wake anyone for a P3 item (parked by a person). The scheduled prompt only points at this runbook. Every standing instruction lives here and in `docs/process.md`.

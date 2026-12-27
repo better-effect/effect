@@ -12,6 +12,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -54,9 +55,11 @@ interface Migrated {
 async function migrate(source: string): Promise<Migrated> {
   const dir = await makeProject({ 'src/sample.ts': source });
   const plugin = await loadRealPlugin();
-  const first = await runCodemod({ cwd: dir, files: ['src/sample.ts'], plugin }, realPorts);
+  const first = await valueOfOp(
+    runCodemod({ cwd: dir, files: ['src/sample.ts'], plugin }, realPorts),
+  );
   const text = await readFileText(dir, 'src/sample.ts');
-  await runCodemod({ cwd: dir, files: ['src/sample.ts'], plugin }, realPorts);
+  await valueOfOp(runCodemod({ cwd: dir, files: ['src/sample.ts'], plugin }, realPorts));
   return { errors: first.errors, text, second: await readFileText(dir, 'src/sample.ts'), dir };
 }
 
@@ -73,7 +76,7 @@ describe('codemod import name clash', () => {
     '[T-1337] the migrated file imports run under an alias and calls it',
     async () => {
       const { errors, text } = await migrate(LOCAL_RUN);
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(text).toContain('run as runOp');
       expect(text).toContain('runOp(');
       expect(text).not.toMatch(/=> run\(/);
@@ -104,7 +107,7 @@ describe('codemod import name clash', () => {
     '[T-1337] a local unwrap is aliased as well and keeps its meaning',
     async () => {
       const { errors, text, dir } = await migrate(LOCAL_UNWRAP);
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(text).toContain('unwrap as unwrapOp');
       const { stdout } = await execute(dir);
       expect(stdout).toBe('result=42 local=2\n');

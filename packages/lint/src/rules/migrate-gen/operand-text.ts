@@ -1,15 +1,15 @@
-import { asNode, identifierName, isRecord } from '../../kit/ast.ts';
+import { identifierName, isRecord, nodesOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { commentFreeText } from '../../kit/comment-free-text.ts';
 import type { SourceCode } from '@oxlint/plugins';
 
 function memberTypeText(source: SourceCode, node: unknown): string | undefined {
   if (!isRecord(node)) return undefined;
   const annotation = node['typeAnnotation'];
   const inner = isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
-  return isRecord(inner) ? source.getText(asNode(inner)) : undefined;
+  return isRecord(inner) ? commentFreeText(source, rangeOf(inner)) : undefined;
 }
 
-/** The type literal given as the first type argument of `inner` (`op<{ ... }>`), or undefined. */
 function typeLiteralArgument(inner: unknown): NodeRecord | undefined {
   if (!isRecord(inner)) return undefined;
   const holder = inner['typeArguments'] ?? inner['typeParameters'];
@@ -18,7 +18,6 @@ function typeLiteralArgument(inner: unknown): NodeRecord | undefined {
   return isRecord(literal) && literal['type'] === 'TSTypeLiteral' ? literal : undefined;
 }
 
-/** Spec members declared by the type argument of an inline `op<S>()(...)` operand. */
 export function inlineOpSpec(
   source: SourceCode,
   operand: NodeRecord,
@@ -26,7 +25,7 @@ export function inlineOpSpec(
   const literal = typeLiteralArgument(operand['callee']);
   if (literal === undefined) return {};
   const spec: { errors?: string; deps?: string } = {};
-  for (const member of literal['members'] as readonly NodeRecord[]) {
+  for (const member of nodesOf(literal['members'])) {
     const key = identifierName(member['key']);
     const text = memberTypeText(source, member);
     if (text !== undefined && (key === 'errors' || key === 'deps')) spec[key] = text;
@@ -34,7 +33,6 @@ export function inlineOpSpec(
   return spec;
 }
 
-/** `text` (the source of `node`) called with no arguments: bare for a name or a member, else parenthesised. */
 export function calledText(node: NodeRecord, text: string): string {
   return node['type'] === 'Identifier' || node['type'] === 'MemberExpression'
     ? `${text}()`

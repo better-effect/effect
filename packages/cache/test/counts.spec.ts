@@ -1,5 +1,5 @@
 import { run } from '@better-effect/core';
-import { expectOk } from '@better-effect/test';
+import { assertOk } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
 import { DEFAULT_MEMO_CAPACITY, memo } from '../src/index.ts';
 import { always, loader, succeed } from './support/ops.ts';
@@ -7,7 +7,7 @@ import { always, loader, succeed } from './support/ops.ts';
 const isCount = (value: unknown): value is number =>
   typeof value === 'number' || typeof value === 'bigint';
 
-const asCount = (value: unknown): number => [value].filter(isCount)[0] ?? 0;
+const asCount = (value: unknown): number => [value].find(isCount) ?? 0;
 
 const BAD_CAPACITIES: readonly (readonly [string, unknown])[] = Object.freeze([
   ['0', 0],
@@ -33,9 +33,9 @@ async function loadsAfterRevisit(capacity: number | undefined): Promise<number> 
   const options = capacity === undefined ? { key: byId } : { key: byId, capacity };
   const memoized = memo(source.factory, options);
   for (let id = 0; id <= DEFAULT_MEMO_CAPACITY; id += 1) {
-    expectOk(await run(memoized(id)));
+    assertOk(await run(memoized(id)));
   }
-  expectOk(await run(memoized(0)));
+  assertOk(await run(memoized(0)));
   return source.loads.length;
 }
 
@@ -49,14 +49,14 @@ describe('[cache] memo capacity bounds', () => {
   it('[PC-042:5] [regression] memo accepts capacity 1 and loads once', async () => {
     const source = loader<number, number, never>(always(succeed(1)));
     const memoized = memo(source.factory, { key: byId, capacity: 1 });
-    expect(expectOk(await run(memoized(7)))).toBe(1);
+    expect(assertOk(await run(memoized(7)))).toBe(1);
     expect(source.loads).toStrictEqual([7]);
   });
 
   it('[PC-042:6] memo accepts capacity Infinity and loads once', async () => {
     const source = loader<number, number, never>(always(succeed(1)));
     const memoized = memo(source.factory, { key: byId, capacity: Number.POSITIVE_INFINITY });
-    expect(expectOk(await run(memoized(7)))).toBe(1);
+    expect(assertOk(await run(memoized(7)))).toBe(1);
     expect(source.loads).toStrictEqual([7]);
   });
 

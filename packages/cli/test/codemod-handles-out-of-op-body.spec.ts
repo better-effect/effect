@@ -10,6 +10,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -72,13 +73,15 @@ async function migrate(source: string): Promise<{
   });
   const plugin = await loadRealPlugin();
   const options = { cwd: dir, files: ['src/a.ts'], plugin };
-  const one = await runCodemod(options, realPorts);
-  expect(one.errors).toEqual([]);
+  const one = await valueOfOp(runCodemod(options, realPorts));
+  expect(one.errors).toStrictEqual([]);
   const first = await readFileText(dir, 'src/a.ts');
-  const two = await runCodemod(options, realPorts);
-  expect(two.errors).toEqual([]);
+  const two = await valueOfOp(runCodemod(options, realPorts));
+  expect(two.errors).toStrictEqual([]);
   const second = await readFileText(dir, 'src/a.ts');
-  const result = await check(await projectInfo(dir), { strict: false, json: false }, realPorts);
+  const result = await valueOfOp(
+    check(await projectInfo(dir), { strict: false, json: false }, realPorts),
+  );
   const handles = result.findings.filter((finding) => finding.rule === HANDLE_RULE).length;
   return { first, second, handles };
 }
@@ -101,7 +104,7 @@ describe('codemod keeps handles out of op bodies', () => {
       const { first } = await migrate(LAYER_AND_RUN);
       expect(first).toContain('const plainLoggerWiring = wire(plainLogger');
       expect(first.indexOf('const plainLoggerWiring')).toBeLessThan(first.indexOf('await run('));
-      expect(first).toContain('plainLoggerWiring.deps');
+      expect(first).toContain('await use(plainLoggerWiring)');
       expect(first).not.toContain('use(wire(');
     },
     PIPELINE_TEST_TIMEOUT_MS,

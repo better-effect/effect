@@ -25,7 +25,7 @@ Target: better-effect page "Batching and caching" (`@better-effect/cache`), sect
 - Using the batched Op with `all(items.map(...), { concurrency })`
 - Batch options: max size, collection window, grouping key
 - Loaders that need deps (declared `deps` on the loader Op)
-- De-duplication and caching: `memo(op, { key, ttl, shareInFlight })`
+- De-duplication and caching: `memo(op, { key, ttl, inFlight })`
 - Typed failures per key with `NamedError` errors
 
 ## Upstream APIs mentioned → better-effect
@@ -232,7 +232,7 @@ Target: better-effect page "Batching and caching" (`@better-effect/cache`), sect
 
 ## better-effect page outline
 
-- `memo(op, { key, ttl(result), shareInFlight, capacity })`
+- `memo(op, { key, ttl(result), inFlight, capacity })`
 - In-flight sharing under concurrency
 - Capacity and eviction
 - TTL by result: do not cache failures or empty values
@@ -243,7 +243,7 @@ Target: better-effect page "Batching and caching" (`@better-effect/cache`), sect
 
 | Upstream API | Disposition | better-effect equivalent | Note |
 |---|---|---|---|
-| `Cache.make` | package | `@better-effect/cache` `memo(op, { key, ttl, capacity, shareInFlight })` |  |
+| `Cache.make` | package | `@better-effect/cache` `memo(op, { key, ttl, capacity, inFlight })` |  |
 | `Cache.get` | package | call the memoised Op: `await use(cached(key))` |  |
 | `Cache.refresh` | new-in-be | N-C08-01: `memoised.refresh(key)` → `Op` that reloads and replaces the entry | N-C08-01; aligned to API ledger packages/effect/Cache#refresh (R-B) |
 | `Cache.invalidate` | new-in-be | N-C08-01: `memoised.invalidate(key)` | N-C08-01; aligned to API ledger packages/effect/Cache#invalidate (R-B) |
@@ -1275,7 +1275,7 @@ await use(sem.with(task, { permits: 2 }));          // released on success, fail
 
 - `Semaphore.make(n)` → `semaphore(n)`; `withPermits(k)(op)` → `sem.with(op, { permits: k })`; `Semaphore.take` → `await using` permit
 - A one-permit semaphore is a mutex: `semaphore(1)`
-- `Effect.withLogSpan` → `traced("name", op)` (spans, not log spans); `Effect.log` → app logger dep, Q-C09-06
+- `Effect.withLogSpan` → `traced("loadUser", op)` (spans, not log spans); `Effect.log` → app logger dep, Q-C09-06
 - Partitioned permits → N-C10-01; resize → Q-C11-06
 
 ## Use these instead
@@ -2423,17 +2423,15 @@ Target: better-effect page "Errors" (`@better-effect/core`), section "Both outco
 
 ```ts
 const r = await use(settle(op));
-switch (r.kind) {
-  case "ok": return render(r.value);
-  case "failure": return renderError(r.error);
-  case "defect": throw r.defect;
-  case "aborted": return undefined;
-}
+if (r.kind === "ok") return render(r.value);
+if (r.kind === "failure") return renderError(r.error);
+if (r.kind === "defect") throw r.defect;
+return undefined; // aborted
 ```
 
 - `Effect.match(op, { onFailure, onSuccess })` → `settle` then `if` / `switch` (typed failure only)
 - `Effect.matchEffect` → same, branches may `await use(...)`
-- `Effect.matchCause / matchCauseEffect` → the `defect` and `aborted` branches of the switch
+- `Effect.matchCause / matchCauseEffect` → the `defect` and `aborted` branches
 - `Effect.ignore` → `await use(settle(op))` and carry on for typed failures only (`if (r.kind === "defect") throw r.defect`)
 - `Effect.ignoreCause` → `await use(settle(op))`; discards everything, so it is greppable on purpose
 - `Cause.hasDies` → `r.kind === "defect"`

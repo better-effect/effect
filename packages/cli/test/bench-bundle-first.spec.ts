@@ -1,3 +1,4 @@
+import { op } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import { gzipSize, measureBundles } from '../src/bench/bundle.ts';
 import type { BundleSize } from '../src/bench/bundle.ts';
@@ -9,6 +10,7 @@ import type { Worktree } from '../src/bench/types.ts';
 import { runHarness } from '../src/harness.ts';
 import type { HarnessMeasures } from '../src/harness.ts';
 import { fakeWorld } from './support/fake-ports.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const BEFORE: Worktree = { path: '/tmp/before', gitSha: 'aaa1111' };
 const AFTER: Worktree = { path: '/work/app', gitSha: 'bbb2222' };
@@ -23,7 +25,7 @@ function testRun(status: 'passed' | 'failed'): TestRun {
   return {
     runner: 'rstest',
     runs: 1,
-    cases: [{ id: 'lambda.test.ts > reads dist/lambda.mjs', status, durationMs: 1 }],
+    cases: [{ id: 'lambda.test.ts > reads dist/lambda.mjs', status, duration: 1 }],
     flaky: [],
     total: 1,
     passed: status === 'passed' ? 1 : 0,
@@ -47,7 +49,6 @@ function typecheck(): TypecheckSeries {
   };
 }
 
-/** Fake measures that log `<side>:<measure>` and fail a side's test while that side has no bundle. */
 function recording(bundleError?: BenchError): {
   readonly log: string[];
   readonly measures: Partial<HarnessMeasures>;
@@ -57,27 +58,30 @@ function recording(bundleError?: BenchError): {
   return {
     log,
     measures: {
-      readEntries: () => Promise.resolve({ lambda: 'src/lambda.ts' }),
-      measureBundles: (side) => {
-        log.push(`${sideName(side)}:bundle`);
-        if (bundleError !== undefined) return Promise.reject(bundleError);
-        built.add(sideName(side));
-        return Promise.resolve({ lambda: size() });
-      },
-      runTests: (side) => {
-        log.push(`${sideName(side)}:tests`);
-        return Promise.resolve(testRun(built.has(sideName(side)) ? 'passed' : 'failed'));
-      },
-      measureTypecheck: (side) => {
+      readEntries: () =>
+        op('fake-read-entries')(async () => Promise.resolve({ lambda: 'src/lambda.ts' })),
+      measureBundles: (side) =>
+        op('fake-measure-bundles')(async () => {
+          log.push(`${sideName(side)}:bundle`);
+          if (bundleError !== undefined) return Promise.reject(bundleError);
+          built.add(sideName(side));
+          return Promise.resolve({ lambda: size() });
+        }),
+      runTests: (side) =>
+        op('fake-run-tests')(async () => {
+          log.push(`${sideName(side)}:tests`);
+          return Promise.resolve(testRun(built.has(sideName(side)) ? 'passed' : 'failed'));
+        }),
+      measureTypecheck: async (side) => {
         log.push(`${sideName(side)}:typecheck`);
         return Promise.resolve(typecheck());
       },
-      measureRuntime: (_side, entry) => Promise.resolve({ entry: entry.name, proxy: true }),
+      measureRuntime: (_side, entry) =>
+        op('fake-measure-runtime')(async () => Promise.resolve({ entry: entry.name, proxy: true })),
     },
   };
 }
 
-/** Ports whose `rslib build` writes the next queued output to `/w/dist/lambda.mjs`. */
 function building(config: string, outputs: readonly string[]) {
   const queue = [...outputs];
   const files = new Map<string, string>([['/w/rslib.config.ts', config]]);
@@ -91,17 +95,17 @@ function building(config: string, outputs: readonly string[]) {
     ...w.ports,
     fs: {
       ...w.ports.fs,
-      readText: (path: string) => {
+      readText: async (path: string) => {
         const text = files.get(path);
         return text === undefined ? w.ports.fs.readText(path) : Promise.resolve(text);
       },
-      exists: (path: string) =>
+      exists: async (path: string) =>
         Promise.resolve(
           files.has(path) ||
             [...files.keys()].some((key) => key.startsWith(`${path}/`)) ||
             w.files.has(path),
         ),
-      list: (dir: string) =>
+      list: async (dir: string) =>
         Promise.resolve(
           [...files.keys()]
             .filter((key) => key.startsWith(`${dir}/`))
@@ -115,11 +119,8 @@ function building(config: string, outputs: readonly string[]) {
 describe('[bench-bundle-first]', () => {
   it('[bench-bundle-first] on each side the bundle is built before the tests run', async () => {
     const r = recording();
-    await runHarness(
-      BEFORE,
-      AFTER,
-      { runs: 1, gate: false, measures: r.measures },
-      fakeWorld().ports,
+    await valueOfOp(
+      runHarness(BEFORE, AFTER, { runs: 1, measures: r.measures }, fakeWorld().ports),
     );
     expect(r.log).toEqual([
       'before:bundle',
@@ -133,11 +134,8 @@ describe('[bench-bundle-first]', () => {
 
   it('[bench-bundle-first] a test that reads the bundle passes on a fresh before side', async () => {
     const r = recording();
-    const result = await runHarness(
-      BEFORE,
-      AFTER,
-      { runs: 1, gate: false, measures: r.measures },
-      fakeWorld().ports,
+    const result = await valueOfOp(
+      runHarness(BEFORE, AFTER, { runs: 1, measures: r.measures }, fakeWorld().ports),
     );
     expect(result.tests.before.passed).toBe(1);
     expect(result.tests.after.passed).toBe(1);
@@ -149,21 +147,21 @@ describe('[bench-bundle-first]', () => {
     const error = new BenchError('build/failed', 7, 'the build exited with code 1: boom');
     const r = recording(error);
     await expect(
-      runHarness(BEFORE, AFTER, { runs: 1, gate: false, measures: r.measures }, fakeWorld().ports),
+      runHarness(BEFORE, AFTER, { runs: 1, measures: r.measures }, fakeWorld().ports),
     ).rejects.toBe(error);
     expect(r.log.some((line) => line.endsWith(':tests'))).toBe(false);
   });
 
   it('[bench-bundle-first] the raw output of a project that does not minify records its gzip-9 size', async () => {
     const ports = building('export default {};', [RAW_TEXT, MIN_TEXT]);
-    const sizes = await measureBundles(SIDE, { lambda: 'src/lambda.ts' }, ports);
+    const sizes = await valueOfOp(measureBundles(SIDE, { lambda: 'src/lambda.ts' }, ports));
     expect(sizes['lambda']?.rawGzip).toBe(gzipSize(bytes(RAW_TEXT)));
     expect(sizes['lambda']?.minGzip).toBe(gzipSize(bytes(MIN_TEXT)));
   });
 
   it('[bench-bundle-first] a project that already minifies records rawGzip equal to minGzip', async () => {
     const ports = building('export default { output: { minify: true } };', [MIN_TEXT]);
-    const sizes = await measureBundles(SIDE, { lambda: 'src/lambda.ts' }, ports);
+    const sizes = await valueOfOp(measureBundles(SIDE, { lambda: 'src/lambda.ts' }, ports));
     expect(sizes['lambda']?.rawGzip).toBe(sizes['lambda']?.minGzip);
     expect(sizes['lambda']?.rawGzip).toBe(gzipSize(bytes(MIN_TEXT)));
   });

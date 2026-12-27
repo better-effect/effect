@@ -1,6 +1,7 @@
+import { ok } from 'node:assert/strict';
 import type { StandardSchema } from '../../src/index.ts';
 
-export type Family = 'zod' | 'zod-mini';
+export type Family = 'zod' | 'zod-mini' | 'valibot';
 export type ChildFamily = Family | 'codegen-fixture';
 
 export interface CaseSummary {
@@ -16,6 +17,74 @@ export interface ChildReport {
   readonly codegen: 'allowed' | 'blocked';
   readonly jitless: boolean;
   readonly summaries: readonly CaseSummary[];
+}
+
+export interface Manifest {
+  readonly devDependencies: { readonly zod: string };
+}
+
+export const VALIBOT_VERSION = '1.5.0';
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export function readSection(text: string, name: string): Readonly<Record<string, unknown>> {
+  const parsed: unknown = JSON.parse(text);
+  if (!isRecord(parsed)) return {};
+  const section = parsed[name];
+  return isRecord(section) ? section : {};
+}
+
+const KINDS: readonly unknown[] = ['ok', 'failure', 'defect', 'aborted'];
+
+function isSummary(value: unknown): value is CaseSummary {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'id' in value &&
+    typeof value.id === 'string' &&
+    'kind' in value &&
+    KINDS.includes(value.kind)
+  );
+}
+
+export function isChildReport(value: unknown): value is ChildReport {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'codegen' in value &&
+    (value.codegen === 'allowed' || value.codegen === 'blocked') &&
+    'jitless' in value &&
+    typeof value.jitless === 'boolean' &&
+    'summaries' in value &&
+    Array.isArray(value.summaries) &&
+    value.summaries.every(isSummary)
+  );
+}
+
+export function readReport(text: string): ChildReport {
+  const report: unknown = JSON.parse(text);
+  ok(isChildReport(report), `not a child report: ${text}`);
+  return report;
+}
+
+function isManifest(value: unknown): value is Manifest {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'devDependencies' in value &&
+    typeof value.devDependencies === 'object' &&
+    value.devDependencies !== null &&
+    'zod' in value.devDependencies &&
+    typeof value.devDependencies.zod === 'string'
+  );
+}
+
+export function readManifest(text: string): Manifest {
+  const manifest: unknown = JSON.parse(text);
+  ok(isManifest(manifest), 'package.json lists no zod devDependency');
+  return manifest;
 }
 
 export const PASSWORD_MIN_LENGTH = 8;
@@ -90,4 +159,20 @@ export const EXPECTED: readonly CaseSummary[] = [
     kind: 'ok',
     checks: { runKeepsThenable: true, settledKeepsThenable: true, thenNotCalled: true },
   },
+];
+
+export const VALIBOT_OVERRIDES: readonly CaseSummary[] = [
+  { id: 'K15', kind: 'defect', errorName: 'TypeError' },
+];
+
+export const VALIBOT_V01: CaseSummary = {
+  id: 'V01',
+  kind: 'failure',
+  errorName: 'ParseError',
+  issuePaths: [['value']],
+};
+
+export const VALIBOT_EXPECTED: readonly CaseSummary[] = [
+  ...EXPECTED.map((entry) => VALIBOT_OVERRIDES.find((over) => over.id === entry.id) ?? entry),
+  VALIBOT_V01,
 ];

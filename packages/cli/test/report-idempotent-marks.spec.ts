@@ -18,6 +18,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -84,7 +85,7 @@ function sectionOf(report: MigrationReport): readonly string[] {
 describe('[report idempotent marks] report', () => {
   it('[SP-17] two marks give two entries in JSON and in Markdown', () => {
     const report = buildReport(parts([FETCH_MARK, OTHER_MARK]));
-    expect(report.idempotentMarks).toEqual([OTHER_MARK, FETCH_MARK]);
+    expect(report.idempotentMarks).toStrictEqual([OTHER_MARK, FETCH_MARK]);
     const lines = sectionOf(report);
     expect(lines).toHaveLength(2);
     expect(lines[0]).toContain('src/a.ts:4');
@@ -97,8 +98,8 @@ describe('[report idempotent marks] report', () => {
 
   it('[SP-17] no marks keep the section with a dash', () => {
     for (const report of [buildReport(parts([])), buildReport(parts())]) {
-      expect(report.idempotentMarks).toEqual([]);
-      expect(sectionOf(report)).toEqual(['-']);
+      expect(report.idempotentMarks).toStrictEqual([]);
+      expect(sectionOf(report)).toStrictEqual(['-']);
     }
   });
 
@@ -137,7 +138,7 @@ async function migrate(source: string): Promise<{
 }> {
   const dir = await makeProject({ 'src/a.ts': source });
   const plugin = await loadRealPlugin();
-  const result = await runCodemod({ cwd: dir, files: ['src/a.ts'], plugin }, realPorts);
+  const result = await valueOfOp(runCodemod({ cwd: dir, files: ['src/a.ts'], plugin }, realPorts));
   return { marks: result.idempotentMarks ?? [], text: await readFileText(dir, 'src/a.ts') };
 }
 
@@ -146,7 +147,7 @@ describe('[report idempotent marks] codemod', () => {
     '[SP-17] the real codemod reports each mark it wrote although the retry is rewritten in a later pass',
     async () => {
       const { marks, text } = await migrate(RETRIES);
-      expect(marks.map((mark) => mark.op)).toEqual(['fetchUser', 'other']);
+      expect(marks.map((mark) => mark.op)).toStrictEqual(['fetchUser', 'other']);
       const lines = text.split('\n');
       for (const mark of marks) {
         expect(mark.file).toBe('src/a.ts');
@@ -165,7 +166,7 @@ describe('[report idempotent marks] codemod', () => {
     '[SP-17] a project with no retry has no marks',
     async () => {
       const { marks } = await migrate(NO_RETRY);
-      expect(marks).toEqual([]);
+      expect(marks).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -173,7 +174,7 @@ describe('[report idempotent marks] codemod', () => {
 
 describe('[report idempotent marks] idempotentCalls', () => {
   it('[SP-17] text that is not valid code has no idempotent calls', () => {
-    expect(idempotentCalls('const = idempotent((')).toEqual([]);
+    expect(idempotentCalls('const = idempotent((')).toStrictEqual([]);
   });
 
   it('[SP-17] the op name is the nearest enclosing op, else the enclosing binding, else a dash', () => {
@@ -187,7 +188,7 @@ describe('[report idempotent marks] idempotentCalls', () => {
       'retry(idempotent(timeout(pong(), 50)), { times: 2 });',
       '',
     ].join('\n');
-    expect(idempotentCalls(text)).toEqual([
+    expect(idempotentCalls(text)).toStrictEqual([
       { line: 2, op: 'fetchUser' },
       { line: 5, op: 'other' },
       { line: 7, op: '-' },
@@ -199,7 +200,6 @@ const BASE: UpgradeOptions = {
   cwd: '',
   install: false,
   bench: false,
-  gate: false,
   reportDir: 'be-migration',
   timeout: 'wait-for-cleanup',
   importStyle: 'packages',
@@ -230,13 +230,17 @@ describe('[report idempotent marks] upgrade', () => {
           headSha: async () => Promise.resolve('abc1234'),
         },
       };
-      await upgrade(
-        {
-          ...BASE,
-          cwd: dir,
-          stages: { codemod: async (options, p) => runCodemod({ ...options, plugin }, p) },
-        },
-        ports,
+      await valueOfOp(
+        upgrade(
+          {
+            ...BASE,
+            cwd: dir,
+            stages: {
+              codemod: async (options, p) => valueOfOp(runCodemod({ ...options, plugin }, p)),
+            },
+          },
+          ports,
+        ),
       );
       const written: unknown = JSON.parse(
         await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'),
@@ -248,7 +252,7 @@ describe('[report idempotent marks] upgrade', () => {
       if (!Array.isArray(marks) || !marks.every(isMark)) {
         return unreachable('report.json has no idempotentMarks list');
       }
-      expect(marks.map((mark) => [mark.file, mark.op])).toEqual([
+      expect(marks.map((mark) => [mark.file, mark.op])).toStrictEqual([
         ['src/index.ts', 'fetchUser'],
         ['src/index.ts', 'other'],
       ]);

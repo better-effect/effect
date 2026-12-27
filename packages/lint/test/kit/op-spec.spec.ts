@@ -39,8 +39,8 @@ describe('typeArgsOf', () => {
   it('[kit-op-spec] typeArgsOf reads the type arguments of a parsed call and a parsed type reference in order', () => {
     const call = parsedNode("op<{ errors: Gone }, Extra>('find');", 'CallExpression');
     const reference = parsedNode('type Pair = Map<Db, Log>;', 'TSTypeReference');
-    expect(kinds(typeArgsOf(call.node))).toEqual(['TSTypeLiteral', 'TSTypeReference']);
-    expect(kinds(typeArgsOf(reference.node))).toEqual(['TSTypeReference', 'TSTypeReference']);
+    expect(kinds(typeArgsOf(call.node))).toStrictEqual(['TSTypeLiteral', 'TSTypeReference']);
+    expect(kinds(typeArgsOf(reference.node))).toStrictEqual(['TSTypeReference', 'TSTypeReference']);
   });
 
   it('[kit-op-spec] typeArgsOf reads the older typeParameters spelling and keeps only objects', () => {
@@ -57,8 +57,8 @@ describe('typeArgsOf', () => {
 
   it('[kit-op-spec] typeArgsOf gives an empty list when there is nothing to read (invalid)', () => {
     const call = parsedNode("op('find');", 'CallExpression');
-    expect(typeArgsOf(call.node)).toEqual([]);
-    expect(typeArgsOf({ typeArguments: 'Gone' })).toEqual([]);
+    expect(typeArgsOf(call.node)).toStrictEqual([]);
+    expect(typeArgsOf({ typeArguments: 'Gone' })).toStrictEqual([]);
   });
 });
 
@@ -67,7 +67,7 @@ describe('memberInsertEdits', () => {
     const filled = parsedNode("op<{ deps: Db }>('find');", 'TSTypeLiteral');
     const open = rangeOf(filled.node)[0] + 1;
     const edits = memberInsertEdits(filled.node, ' errors: Gone;');
-    expect(edits).toEqual([{ range: [open, open], text: ' errors: Gone;' }]);
+    expect(edits).toStrictEqual([{ range: [open, open], text: ' errors: Gone;' }]);
     expect(applied(filled.parsed, edits)).toBe("op<{ errors: Gone; deps: Db }>('find');");
     const empty = parsedNode("op<{}>('find');", 'TSTypeLiteral');
     expect(applied(empty.parsed, memberInsertEdits(empty.node, ' errors: Gone;'))).toBe(
@@ -81,12 +81,12 @@ describe('memberAppendEdits', () => {
     const union = parsedNode("op<{ errors: Gone | Lost }>('find');", 'TSUnionType');
     const [, unionEnd] = rangeOf(union.node);
     const plain = memberAppendEdits(union.node, ' | Late', false);
-    expect(plain).toEqual([{ range: [unionEnd, unionEnd], text: ' | Late' }]);
+    expect(plain).toStrictEqual([{ range: [unionEnd, unionEnd], text: ' | Late' }]);
     expect(applied(union.parsed, plain)).toBe("op<{ errors: Gone | Lost | Late }>('find');");
     const func = parsedNode("op<{ errors: () => Gone }>('find');", 'TSFunctionType');
     const [start, end] = rangeOf(func.node);
     const wrapped = memberAppendEdits(func.node, ' | Late', true);
-    expect(wrapped).toEqual([
+    expect(wrapped).toStrictEqual([
       { range: [start, start], text: '(' },
       { range: [end, end], text: ') | Late' },
     ]);
@@ -127,7 +127,7 @@ describe('specMemberEdits', () => {
     expect(specEdited('errors: NotFoundError', 'errors', ['NotFound', 'Gone']).text).toBe(
       '{ errors: NotFoundError | Gone }',
     );
-    expect(specEdited('errors: Gone | Lost', 'errors', ['Gone', 'Lost']).edits).toEqual([]);
+    expect(specEdited('errors: Gone | Lost', 'errors', ['Gone', 'Lost']).edits).toStrictEqual([]);
   });
 
   it('[kit-op-spec] specMemberEdits counts only an identifier key with a type annotation as the member (exceptional)', () => {

@@ -1,10 +1,20 @@
 import type { MessageTable } from './catalogue-constants.ts';
 
 export const MESSAGE_CONTRACTS_B: MessageTable = {
+  'no-foreign-fail': {
+    foreignFail: [
+      "this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect",
+      "use this op's own `fail` and declare the error in this op's spec",
+    ],
+    foreignUse: [
+      "this `use(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so a failure of its sub-op ends the run as a defect",
+      "use this op's own `use` and declare the errors and deps of the sub-op in this op's spec",
+    ],
+  },
   'no-result-in-factory': {
     resultInFactory: [
       'A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself',
-      'Return the value, or raise a typed failure through the factory context `fail`',
+      'Use `fail` of the factory context to raise the failure instead of returning a `Result`',
     ],
     opInFactory: [
       'A `wire` factory returns an op, which would be stored as the dependency and never run',
@@ -14,23 +24,27 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
   'no-magic-option-values': {
     magicOptionValue: [
       'The option `{{name}}` is set to an inline number, so nobody can find or tune it in one place',
-      'move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline',
+      'move the number into a named `const` next to the use and pass the `const`; 0 and 1 may stay inline',
     ],
     magicTimeout: [
       'The deadline of `timeout` is an inline number, so nobody can find or tune it in one place',
-      'move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline',
+      'move the number into a named `const` next to the use and pass the `const`; 0 and 1 may stay inline',
     ],
   },
   'airlock-at-edges': {
     airlockOutsideEdge: [
-      '`airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
-      'move the call into a file under `{{borders}}`, export the op from there and import it where it is used',
+      '`airlock(...)` or `airlockSync(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
+      'move the call into a file under `{{borders}}`, export the function that holds the call from there and import it where it is used',
+    ],
+    borderConfigUnreadable: [
+      '`airlock(...)` or `airlockSync(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
+      'make `{{config}}` valid JSON; comments are allowed in it',
     ],
   },
   'no-runtime-sniffing': {
     runtimeSniffing: [
       '`{{name}}` reads the name or version of the runtime, so the code depends on which runtime runs it instead of on what the runtime can do',
-      "check for the feature itself, for example `typeof Uint8Array.fromBase64 === 'function'`, or import the entry point that provides it",
+      "check for the feature itself, as in `typeof Uint8Array.fromBase64 === 'function'`",
     ],
   },
   'no-retry-if': {
@@ -40,7 +54,7 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     ],
     retryIfDoesNotFitRetryOnError: [
       '`retryIf` decides on the returned value, but the types show this predicate takes the error, and as written it does not fit `retryOnError`',
-      'Move the predicate to `retryOnError`, widen its parameter to every error of the op and return a boolean or a promise of one',
+      'Move the predicate to `retryOnError`, widen its parameter to every error of the op and return a `boolean`',
     ],
     retryOnErrorAlreadySet: [
       '`retryIf` decides on the returned value, but the types show this predicate takes the error, and `retryOnError` is already set',
@@ -50,17 +64,17 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
   'no-shared-op-state': {
     sharedOpState: [
       'An op writes to state that outlives one run, so a retry or a memo re-run sees half-finished data',
-      'keep the state inside the op body, or put it in a handle created in a `wire` factory',
+      'keep the state in a `const` inside the op body',
     ],
   },
   'no-signal-swallow': {
     abortSwallowed: [
       'This catch or ignored result eats an abort, so a cancelled run carries on as if nothing happened',
-      'Rethrow the abort, or move the recovery into `recover` or `orElse`',
+      'Rethrow the abort in the handler with `if (signal.aborted) throw error;`',
     ],
     rethrowAbort: [
       'Rethrow the abort before the catch block handles the error',
-      'Add a check of the run signal that rethrows the error as the first statement of the catch block',
+      'Add `if (signal.aborted) throw error;` as the first statement of the catch block',
     ],
   },
   'no-suspicious-duration': {
@@ -100,6 +114,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       'A thrown `Error` marks a branch that cannot happen',
       'Call `return unreachable(...)` to end it as a defect on purpose',
     ],
+    panicInOp: [
+      'A `panic` of a failure that the op declares ends the run as a defect, so `recover` and `retryOnError` never see it',
+      'Return it with `return ctx.fail(new X(...))`',
+    ],
   },
   'no-throwing-parse': {
     throwingParse: [
@@ -114,7 +132,7 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
   'no-top-level-await': {
     topLevelAwait: [
       '`await` or `for await` runs at module top level in a package we publish, which breaks `require()` of our ESM on Node 22.12 and later',
-      'move the work into a function that the caller awaits',
+      'move the `await` into a function that the caller awaits',
     ],
   },
   'no-unannotated-factory': {
@@ -130,13 +148,13 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
   'no-unbounded-capacity': {
     unboundedCapacity: [
       '`Infinity` capacity on a channel, topic or semaphore hides a memory risk',
-      'Write a number, or justify `Infinity` in a comment',
+      'Replace `Infinity` with a number',
     ],
   },
   'no-unbounded-repeat': {
     unboundedRepeat: [
       '`repeat` has no `times` and no `until`, so only the signal can end it',
-      'Add a bound, or run it with a signal',
+      'Add `times` to the repeat options',
     ],
   },
   'no-underscore-tag': {
@@ -165,7 +183,13 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
   'no-unmapped-failure': {
     widenedFailures: [
       '`failures` was widened (`as any`, `Record<string, ...>`), which switches off the one-entry-per-tag check',
-      'remove the cast and add the missing tag entry',
+      'remove the `as any` cast and add the missing tag entry to `failures`',
+    ],
+  },
+  'no-untyped-failure': {
+    untypedFailure: [
+      "The op '{{name}}' declares its failures as `{{declared}}`, so callers cannot handle each failure by name",
+      'Replace `{{declared}}` with a union of failure classes in the op spec, written as `errors: NotFound | Timeout`. Guide: https://github.com/better-effect/effect/blob/main/docs/rules/lint-rules.md#no-untyped-failure',
     ],
   },
   'no-use-in-stream-callback': {
@@ -174,13 +198,27 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       'return the op instead of calling `use`',
     ],
   },
+  'no-wire-deps': {
+    wireDepsRun: [
+      'The wiring is the op, so a `wire()` result has no `.deps` (DL-221)',
+      'Replace `run(app.deps)` with `run(app)`',
+    ],
+    wireDepsUse: [
+      'The wiring is the op, so a `wire()` result has no `.deps` (DL-221)',
+      'Replace `use(app.deps)` with `use(app)`',
+    ],
+    wireDepsRead: [
+      'The wiring is the op, so a `wire()` result has no `.deps` (DL-221)',
+      'Replace `app.deps` with `app`',
+    ],
+  },
   'race-semantics': {
     raceSemantics: [
       '`race` here means the first to settle; in code that came from Effect it meant the first to succeed',
       'Use `any` for the first success; keep `race` only where the first to settle is meant',
     ],
   },
-  'require-abandon-after': {
+  'bound-hard-deadlines': {
     missingAbandonAfter: [
       'A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it',
       'Pass `{ abandonAfter: <ms> }` as the last argument, as the recipe does',
@@ -190,10 +228,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       'Add `abandonAfter` with the suggested milliseconds to the scope options',
     ],
   },
-  'no-raw-throwing-call': {
-    rawThrowingCall: [
-      'A third-party call inside an op does not go through an airlock, so its errors arrive untyped',
-      "Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`",
+  'no-raw-library-call': {
+    rawLibraryCall: [
+      'Inside an op, a promise from an npm package is awaited directly, so its errors are untyped and the signal is not passed',
+      "Wrap it in the library's airlock so errors are typed and the signal is passed: create `airlocks/<lib>.ts` from the recipe in the agent guide",
     ],
   },
   'suggest-extract': {
@@ -203,7 +241,7 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     ],
     repeatedRawCall: [
       'The library call `{{callee}}` appears {{count}} times outside an airlock',
-      'create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock',
+      'create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted',
     ],
   },
   'no-duplicate-error-name': {
@@ -217,22 +255,30 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       '`unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost',
       'write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test',
     ],
+    unwrapInAirlock: [
+      '`unwrap(...)` is called inside the callback of `{{door}}`; it throws the failure, and `{{door}}` takes each throw as an error of the wrapped call, so the typed failure is lost',
+      'check `result.kind` outside the callback of `{{door}}`, where the failure keeps its type, and keep only the third-party call inside it',
+    ],
     unwrapOutsideEdge: [
       '`unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border',
-      'return the result to the caller, or move the call into a file under `{{borders}}` and export that function from there',
+      'move the call into a file under `{{borders}}` and export that function from there',
+    ],
+    borderConfigUnreadable: [
+      '`unwrap(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
+      'make `{{config}}` valid JSON; comments are allowed in it',
     ],
     useUse: ['This `unwrap` wraps `await run(...)` inside an op', 'write `await use(sub)` instead'],
   },
   'no-unused-deps': {
     unusedDep: [
       'The spec of this op declares a dep that its body never reads, so every caller has to provide something the op does not use',
-      'remove the dep from the spec, or read it from `deps`',
+      'remove the dep from the `deps` of the spec',
     ],
   },
   'no-name-class-mismatch': {
     tagMismatch: [
       'The class name and the string given to `NamedError` differ, so logs and `name` disagree',
-      'make the two equal',
+      'make the string given to `NamedError` equal to the class name',
     ],
     extendsError: [
       'A failure class extends an error class directly',
@@ -244,7 +290,7 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     ],
     renameTag: [
       'The string given to `NamedError` differs from the class name',
-      'Replace the string with the class name',
+      'Replace the string given to `NamedError` with the class name',
     ],
     extendTagged: [
       'The class does not extend `NamedError`',
@@ -252,13 +298,75 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     ],
   },
   'no-unsafe-transient': {
-    transientUnjustified: [
-      'The `transient` list names an error class that does not carry the `transient` flag, or a deadlock or serialization error on an airlock that wraps one SQL statement, so a retry could repeat a side effect or one statement of a lost transaction',
-      'list only classes declared with the `transient` flag; retry a deadlock by listing it on the airlock that wraps the whole transaction; or remove the entry',
+    retryAll: [
+      '`retryOnError` accepts every failure, so it also retries failures whose class declares `transient = false`',
+      'remove `retryOnError` to retry only the failures `isTransient` accepts',
     ],
-    transientNotLiteral: [
-      '`transient` is not a literal list, so the rule cannot check each error',
-      'Write the errors out in an array literal of classes declared with the `transient` flag',
+    retryNotTransient: [
+      '`retryOnError` can retry `{{name}}`, which declares `transient = false`, so a retry could repeat a side effect that is not safe to run twice',
+      'name only classes that declare `transient = true`',
+    ],
+    retryDeadlock: [
+      '`retryOnError` retries the deadlock or serialization failure `{{name}}` on an airlock that wraps one SQL statement, so a retry could repeat one statement of a lost transaction',
+      'move the retry of `{{name}}` to the airlock that wraps the whole transaction',
+    ],
+  },
+  'transient-flag': {
+    transientUndeclared: [
+      '`{{name}}` can be returned by an airlock `classify` and does not declare `transient`, so nobody has decided whether the call may be repeated',
+      'Declare `readonly transient = true` in the class when a repeat is safe and may succeed, else `readonly transient = false`',
+    ],
+    transientDeadlock: [
+      'The deadlock or serialization failure `{{name}}` has `transient = true`, so each airlock that classifies into it retries it by default, and an airlock that wraps one SQL statement would repeat one statement of a lost transaction',
+      "Declare `readonly transient = false` in `{{name}}`, and name it in the `retryOnError` of the airlock that wraps the whole transaction, as in `retryOnError: ['{{name}}']`",
+    ],
+  },
+  'no-mixed-breakers': {
+    mixedBreakers: [
+      'This package imports the breaker of `{{found}}` and also the breaker of `{{other}}` at {{where}}, so two breakers can trip on the same calls with different rules',
+      'remove the import of `{{found}}` and wrap these calls with the breaker of `{{other}}`, so the package keeps one breaker',
+    ],
+  },
+  'no-mixed-rate-limiters': {
+    mixedRateLimiters: [
+      'This package imports the rate limiter of `{{found}}` and also the rate limiter of `{{other}}` at {{where}}, so the same calls can be limited twice with different rules',
+      'remove the import of `{{found}}` and limit these calls with the rate limiter of `{{other}}`, so the package keeps one rate limiter',
+    ],
+  },
+  'no-hand-rolled-cache': {
+    handRolledCache: [
+      '`{{entry}}` is returned only while its stored time `{{time}}` is younger than the clock, so this op holds a hand-written time-to-live cache, which only a cache that other processes share (a file store) may keep, with an inline disable that gives the reason (DL-368)',
+      'move the load into an op factory and wrap it in `memo` from `@better-effect/cache`: `const loadUser = memo((id: string) => fetchUser(id), { key: (id) => id, ttl: 60_000 })`, where `fetchUser` returns an op',
+    ],
+  },
+  'fallible-returns-result': {
+    fallibleNotResult: [
+      'The exported function `{{fn}}` can fail ({{reason}}), but its return type is not a `Result` or an op, so a caller cannot see the failure in the signature',
+      'declare `Result<T, E>` as the return type of `{{fn}}`, return `ok(...)` for a value and `err(...)` for a failure, and keep `panic` for a defect',
+    ],
+    airlockNotResult: [
+      'The function `{{fn}}` is in an airlock file, but its return type is not a `Result` or an op, so a failure can leave the border as a throw',
+      'declare `Result<T, E>` as the return type of `{{fn}}`',
+    ],
+    airlockWrapper: [
+      'The function `{{fn}}` only passes its parameters on to `{{callee}}`, so it adds a name and no behaviour',
+      'call `{{callee}}` directly and delete `{{fn}}`',
+    ],
+  },
+  'no-io-outside-op': {
+    ioOutsideOp: [
+      'The function `{{fn}}` does I/O outside an op, so no cancellation, timeout or retry can reach `{{call}}`',
+      "make `{{fn}}` an op: `op('<name>')(async ({ signal }) => { … {{call}} … })`, and start it with `run(<op>)` at the edge (`runMain` at program start)",
+    ],
+  },
+  'no-unwrap-as-throw': {
+    unwrapAsThrow: [
+      '`unwrap` is called on a failed `Result` built in place, which is a throw that `no-raw-throw` cannot see',
+      'call `panic(<error>)` with the value itself',
+    ],
+    callPanic: [
+      '`unwrap` wraps a failure that is not an `Error` in `UnwrapError`, and `panic` throws it as it is',
+      'replace the call with `panic(<value>)`',
     ],
   },
 };

@@ -1,4 +1,5 @@
 import type { CheckFinding } from '../types.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 const DEPENDENCY_FIELDS: readonly string[] = Object.freeze([
   'dependencies',
@@ -11,10 +12,6 @@ const DEPENDENCY_FIELDS: readonly string[] = Object.freeze([
 
 export function isEffectPackage(name: string): boolean {
   return name === 'effect' || name.startsWith('@effect/');
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function nameOfKey(key: string): string {

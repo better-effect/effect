@@ -1,23 +1,21 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
+import { isStringLiteral, sourceFileOf } from './support/airlocks/source-file.ts';
 import { typescriptFilesUnder } from './support/files.ts';
 
 const KERNEL_SPECIFIER = '@better-effect/kernel';
 const INTERNAL_SPECIFIER = '@better-effect/kernel/internal';
 
 const PLUMBING_RUNTIME: readonly string[] = [
-  'DEFAULT_DETACH_GRACE_MS',
-  'DEFAULT_RANDOM',
   'ENDING_SINK',
   'FailSignal',
   'HOST_TIMER_LIMIT',
   'JOIN_LIST',
   'MAX_SYNC_DEPTH',
-  'NEVER_ABORTED_SIGNAL',
   'NO_ENDINGS_MESSAGE',
-  'REAL_CLOCK',
+  'cancellation',
   'checkMs',
   'combineEndings',
   'detachedSignalOf',
@@ -31,13 +29,16 @@ const PLUMBING_RUNTIME: readonly string[] = [
   'reportEnding',
   'resolveContext',
   'restOfWait',
+  'retryAfterOf',
   'rethrowDefect',
-  'runReturned',
   'sinkOf',
+  'startAbandonable',
   'withSink',
 ];
 
 const PLUMBING_TYPES: readonly string[] = [
+  'Abandonable',
+  'Cancellation',
   'CombinedEnding',
   'EndingContext',
   'EndingKind',
@@ -48,7 +49,19 @@ const PLUMBING_TYPES: readonly string[] = [
   'Work',
 ];
 
+const KERNEL_DEFAULTS: readonly string[] = [
+  'DEFAULT_ATTEMPT',
+  'DEFAULT_CLOCK',
+  'DEFAULT_DETACH_GRACE',
+  'DEFAULT_RANDOM',
+  'DEFAULT_SIGNAL',
+];
+
 const PLUMBING: readonly string[] = [...PLUMBING_RUNTIME, ...PLUMBING_TYPES];
+
+const ALSO_ON_ROOT: readonly string[] = ['Work'];
+
+const ROOT_FORBIDDEN: readonly string[] = PLUMBING.filter((name) => !ALSO_ON_ROOT.includes(name));
 
 const ROOT_RUNTIME_KEPT: readonly string[] = [
   'AIRLOCK_RETRY_BASE',
@@ -65,6 +78,7 @@ const ROOT_RUNTIME_KEPT: readonly string[] = [
   'TimeoutLimitError',
   'airlock',
   'asResult',
+  'causeOf',
   'err',
   'fakeClock',
   'isTransient',
@@ -124,7 +138,6 @@ const ROOT_TYPES_KEPT: readonly string[] = [
   'Task',
   'TimeoutOptions',
   'UnknownTags',
-  'UseArg',
   'ValueOf',
   'ValuesOf',
 ];
@@ -132,11 +145,11 @@ const ROOT_TYPES_KEPT: readonly string[] = [
 const CORE_REMAINING: readonly (readonly [string, readonly string[]])[] = [
   ['all', ['endWith', 'isAborted', 'reportEnding', 'EndingKind', 'ObservedEnding']],
   ['race-any', ['endWith', 'isAborted', 'reportEnding', 'EndingKind', 'ObservedEnding']],
-  ['recover', ['runReturned']],
-  ['resource', ['NEVER_ABORTED_SIGNAL', 'checkMs', 'isAborted', 'reportEnding', 'resolveContext']],
-  ['shield', ['NEVER_ABORTED_SIGNAL', 'reportEnding']],
-  ['timeout', ['checkMs', 'endWith', 'reportEnding', 'resolveContext', 'runReturned']],
-  ['transform', ['runReturned']],
+  ['recover', ['invoke']],
+  ['resource', ['checkMs', 'isAborted', 'reportEnding', 'resolveContext']],
+  ['shield', ['reportEnding']],
+  ['timeout', ['checkMs', 'endWith', 'invoke', 'reportEnding', 'resolveContext']],
+  ['transform', ['invoke']],
 ];
 
 const EXPECTED_ROOT_MAP = {
@@ -163,7 +176,7 @@ const KERNEL_FOLDER = new URL('../', import.meta.url);
 
 function readSource(url: URL): ts.SourceFile {
   const text = readFileSync(url, 'utf8');
-  return ts.createSourceFile(fileURLToPath(url), text, ts.ScriptTarget.Latest, true);
+  return sourceFileOf(fileURLToPath(url), text);
 }
 
 function exportedNames(source: ts.SourceFile, typeOnly: boolean): string[] {
@@ -178,7 +191,7 @@ function exportedNames(source: ts.SourceFile, typeOnly: boolean): string[] {
         .filter((element) => (statement.isTypeOnly || element.isTypeOnly) === typeOnly)
         .map((element) => element.name.text);
     })
-    .sort();
+    .toSorted();
 }
 
 function importedFrom(source: ts.SourceFile, specifier: string): string[] {
@@ -186,8 +199,7 @@ function importedFrom(source: ts.SourceFile, specifier: string): string[] {
     .filter(ts.isImportDeclaration)
     .filter(
       (statement) =>
-        ts.isStringLiteral(statement.moduleSpecifier) &&
-        statement.moduleSpecifier.text === specifier,
+        isStringLiteral(statement.moduleSpecifier) && statement.moduleSpecifier.text === specifier,
     )
     .flatMap((statement) => {
       const bindings = statement.importClause?.namedBindings;
@@ -196,7 +208,7 @@ function importedFrom(source: ts.SourceFile, specifier: string): string[] {
       }
       return bindings.elements.map((element) => (element.propertyName ?? element.name).text);
     })
-    .sort();
+    .toSorted();
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -222,11 +234,7 @@ function packageSources(): string[] {
     .filter((entry) => entry.isDirectory())
     .flatMap((entry) => {
       const folder = fileURLToPath(new URL(`${entry.name}/src`, packages));
-      try {
-        return typescriptFilesUnder(folder);
-      } catch {
-        return [];
-      }
+      return existsSync(folder) ? typescriptFilesUnder(folder) : [];
     });
 }
 
@@ -235,16 +243,16 @@ function missingFrom(expected: readonly string[], actual: readonly string[]): st
 }
 
 function sorted(names: readonly string[]): string[] {
-  return [...names].sort();
+  return [...names].toSorted();
 }
 
 describe('kernel/entry-points', () => {
-  it('[new] the root entry exports none of the 35 plumbing names', async () => {
+  it('[regression] the root entry exports none of the 34 plumbing names', async () => {
     const root = readSource(new URL('src/index.ts', KERNEL_FOLDER));
     const declared = [...exportedNames(root, false), ...exportedNames(root, true)];
     const runtime = Object.keys(await import('../src/index.ts'));
     const present = new Set([...declared, ...runtime]);
-    expect(PLUMBING.filter((name) => present.has(name))).toEqual([]);
+    expect(ROOT_FORBIDDEN.filter((name) => present.has(name))).toEqual([]);
   });
 
   it('[new] the root entry has no re-export from a file under internal', () => {
@@ -252,20 +260,27 @@ describe('kernel/entry-points', () => {
     const fromInternal = root.statements
       .filter(ts.isExportDeclaration)
       .map((statement) => statement.moduleSpecifier)
-      .filter((specifier) => specifier !== undefined && ts.isStringLiteral(specifier))
+      .filter((specifier) => specifier !== undefined && isStringLiteral(specifier))
       .map((specifier) => specifier.text)
       .filter((text) => text.includes('/internal/') || text.endsWith('/invoke.ts'));
     expect(fromInternal).toEqual([]);
   });
 
-  it('[new] the internal entry exports exactly the 27 runtime and 8 type names', async () => {
+  it('[KEX-01] [regression] the internal entry exports exactly the 25 runtime and 10 type names', async () => {
     const internal = readSource(new URL('src/internal/index.ts', KERNEL_FOLDER));
     expect(sorted(Object.keys(await import('../src/internal/index.ts')))).toEqual(
       sorted(PLUMBING_RUNTIME),
     );
     expect(exportedNames(internal, true)).toEqual(sorted(PLUMBING_TYPES));
-    expect(PLUMBING_RUNTIME).toHaveLength(27);
-    expect(PLUMBING_TYPES).toHaveLength(8);
+    expect(PLUMBING_RUNTIME).toHaveLength(25);
+    expect(PLUMBING_TYPES).toHaveLength(10);
+  });
+
+  it('[DF-09] the root entry exports the five kernel defaults', async () => {
+    const root = await import('../src/index.ts');
+    for (const name of KERNEL_DEFAULTS) {
+      expect(Object.keys(root)).toContain(name);
+    }
   });
 
   it('[regression] no internal name is exported by both entries', async () => {
@@ -279,7 +294,9 @@ describe('kernel/entry-points', () => {
       ...Object.keys(await import('../src/internal/index.ts')),
       ...exportedNames(internal, true),
     ];
-    expect(internalNames.filter((name) => rootNames.includes(name))).toEqual([]);
+    expect(
+      internalNames.filter((name) => rootNames.includes(name) && !ALSO_ON_ROOT.includes(name)),
+    ).toEqual([]);
   });
 
   it('[regression] every non-plumbing root export from the base remains in the root', async () => {

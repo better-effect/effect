@@ -23,7 +23,7 @@ export const REGISTER_MODIFIERS: readonly string[] = ['only', 'concurrent'];
 export const FOCUS_MODIFIER = 'only';
 
 /** What a rule id looks like. */
-export const RULE_ID_PATTERN: RegExp = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+export const RULE_ID_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
 /** The value of a property that the syntax of the file does not settle. */
 export const UNKNOWN = 'unknown';

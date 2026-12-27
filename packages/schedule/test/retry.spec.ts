@@ -74,7 +74,7 @@ describe('schedule/retry', () => {
       clock,
       run(
         retry(asynchronous.op, {
-          retryOnError: (e) => Promise.resolve(decide(e)),
+          retryOnError: async (e) => Promise.resolve(decide(e)),
           policy: () => 0,
         }),
         {},
@@ -138,7 +138,7 @@ describe('schedule/retry', () => {
     const rejected = await run(
       retry(rejecting.op, {
         times: 3,
-        retryOnError: () => Promise.reject(boom),
+        retryOnError: async () => Promise.reject(boom),
       }),
     );
     expect(rejecting.runs()).toBe(1);

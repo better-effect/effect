@@ -15,7 +15,7 @@ function nested(
   head: readonly string[],
   line: number,
   column: number,
-  fixes: ReadonlyArray<readonly [SuggestionId, readonly string[]]> = [],
+  fixes: readonly (readonly [SuggestionId, readonly string[]])[] = [],
 ): ExpectedReport {
   return {
     messageId: 'nestedRun',
@@ -273,7 +273,7 @@ runRuleCases('no-nested-run', noNestedRunRule, { valid, invalid }, { hosts: ['es
 
 describe('no-nested-run options', () => {
   it('[no-nested-run] the exported default is the documented folder name', () => {
-    expect(DEFAULT_AIRLOCK_DIRS).toEqual(['airlocks']);
+    expect(DEFAULT_AIRLOCK_DIRS).toStrictEqual(['airlocks']);
   });
 
   it('[no-nested-run] a valid option value is accepted', () => {

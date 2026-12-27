@@ -1,5 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { asNode, isRecord } from '../../kit/ast.ts';
+import { asNode, isRecord, nodesOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { calleeOfCall } from '../../kit/call-shapes.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
@@ -9,7 +9,6 @@ import { typedEntry } from './layers.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
-/** Static layer member of a service class: its name, the layer constructor and the value that builds the service. */
 interface StaticLayer {
   readonly name: string;
   readonly member: string;
@@ -23,7 +22,6 @@ function layerMember(node: unknown, bindings: Bindings): string | undefined {
   return use?.module === 'Layer' ? use.member : undefined;
 }
 
-/** True for a static class property whose initializer is a `Layer.*` call. */
 export function isStaticLayerMember(member: NodeRecord, bindings: Bindings): boolean {
   return (
     member['type'] === 'PropertyDefinition' &&
@@ -32,7 +30,6 @@ export function isStaticLayerMember(member: NodeRecord, bindings: Bindings): boo
   );
 }
 
-/** Name of a non-computed identifier-keyed class property, or undefined. */
 function propertyName(member: NodeRecord): string | undefined {
   const key = member['key'];
   if (member['computed'] === true || !isRecord(key) || key['type'] !== 'Identifier') {
@@ -46,7 +43,7 @@ function staticLayerOf(member: NodeRecord, bindings: Bindings): StaticLayer | un
   const kind = layerMember(call, bindings);
   const name = propertyName(member);
   if (!isRecord(call) || kind === undefined || name === undefined) return undefined;
-  const args = call['arguments'] as readonly NodeRecord[];
+  const args = nodesOf(call['arguments']);
   const [target, value] = args;
   if (
     args.length !== 2 ||
@@ -59,12 +56,10 @@ function staticLayerOf(member: NodeRecord, bindings: Bindings): StaticLayer | un
   return { name, member: kind, value };
 }
 
-/** Name of the exported factory constant of a static layer member (`Delivery` and `alb` give `deliveryAlb`). */
 export function factoryConstName(className: string, member: string): string {
   return `${depKey(className)}${member.charAt(0).toUpperCase()}${member.slice(1)}`;
 }
 
-/** Names of the static layer members of a class whose members all become factory constants; undefined for any other class. */
 export function staticLayerNames(
   sourceCode: SourceCode,
   className: string,
@@ -81,10 +76,6 @@ export function staticLayerNames(
   });
 }
 
-/**
- * Text of one exported factory constant per static layer member (`export const deliveryAlb = { delivery: () => ... };`),
- * one per line, or undefined when a member has another shape. The effect text is copied as it is (migrate-gen owns it).
- */
 export function factoryConstants(
   sourceCode: SourceCode,
   className: string,

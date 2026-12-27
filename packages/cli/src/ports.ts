@@ -5,29 +5,31 @@ export interface ExecResult {
 }
 
 export interface Exec {
-  run(command: string, args: readonly string[], cwd: string): Promise<ExecResult>;
+  run: (
+    command: string,
+    args: readonly string[],
+    cwd: string,
+    options?: { readonly maxBuffer?: number; readonly signal?: AbortSignal },
+  ) => Promise<ExecResult>;
 }
 
 export interface Fs {
-  readText(path: string): Promise<string>;
-  writeText(path: string, content: string): Promise<void>;
-  exists(path: string): Promise<boolean>;
-  list(dir: string): Promise<readonly string[]>;
-  rename(from: string, to: string): Promise<void>;
-  remove(path: string): Promise<void>;
+  readText: (path: string) => Promise<string>;
+  writeText: (path: string, content: string) => Promise<void>;
+  exists: (path: string) => Promise<boolean>;
+  list: (dir: string) => Promise<readonly string[]>;
+  rename: (from: string, to: string) => Promise<void>;
+  remove: (path: string) => Promise<void>;
   readonly realpath?: ((path: string) => Promise<string>) | undefined;
   readonly createText?: ((path: string, content: string) => Promise<void>) | undefined;
   readonly entryExists?: ((path: string) => Promise<boolean>) | undefined;
   readonly link?: ((target: string, path: string) => Promise<void>) | undefined;
+  readonly createDir?: ((path: string) => Promise<boolean>) | undefined;
 }
 
 export interface Git {
-  isClean(cwd: string): Promise<boolean>;
-  headSha(cwd: string): Promise<string>;
-}
-
-export interface Clock {
-  nowMs(): number;
+  isClean: (cwd: string, options?: { readonly signal?: AbortSignal }) => Promise<boolean>;
+  headSha: (cwd: string, options?: { readonly signal?: AbortSignal }) => Promise<string>;
 }
 
 export interface Io {
@@ -37,10 +39,9 @@ export interface Io {
   readonly exec: Exec;
   readonly fs: Fs;
   readonly git: Git;
-  readonly clock: Clock;
   readonly env?: Readonly<Record<string, string | undefined>> | undefined;
   readonly interactive?: boolean;
   readonly ask?: (question: string) => Promise<string>;
 }
 
-export type Ports = Pick<Io, 'exec' | 'fs' | 'git' | 'clock' | 'env'>;
+export type Ports = Pick<Io, 'exec' | 'fs' | 'git' | 'env'>;

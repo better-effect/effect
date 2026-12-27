@@ -4,7 +4,8 @@ import { pathToFileURL } from 'node:url';
 import { err, ok } from '@better-effect/core';
 import type { Err, Result } from '@better-effect/core';
 import { MigrationGuideError } from './migration-guide-error.ts';
-import { isUnknownList } from './unknown-list.ts';
+import { isUnknownList } from '@better-effect/tools-io/unknown-list';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export interface GuideMappingEntry {
   readonly key: string;
@@ -46,10 +47,6 @@ export const MAPPING_SOURCE = 'packages/lint/src/mapping.ts';
 
 export const failure = (message: string): Err<MigrationGuideError> =>
   err(new MigrationGuideError({ message }));
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 async function loadExport(
   root: string,

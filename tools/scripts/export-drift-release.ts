@@ -1,4 +1,8 @@
+import { err, ok } from '@better-effect/core';
+import type { Result } from '@better-effect/core';
 import ts from 'typescript';
+import { parseSource } from '@better-effect/tools-io/typescript-source';
+import type { TreeError } from './export-drift-error.ts';
 import type { ModuleFile, PinnedTree } from './export-drift-tree.ts';
 
 export interface ModuleExports {
@@ -23,11 +27,12 @@ interface Surface {
 
 type Locals = ReadonlyMap<string, Source>;
 
-type Resolution = Binding | 'ambiguous' | undefined;
+type Resolution = Binding | 'ambiguous' | 'outside' | undefined;
 
 interface Release {
   readonly tree: PinnedTree;
   readonly surfaceOf: (file: string) => Surface;
+  readonly refusals: TreeError[];
 }
 
 const DEFAULT = 'default';
@@ -161,7 +166,7 @@ function starOf(statement: ts.Statement): readonly string[] {
 }
 
 function surface(file: string, text: string): Surface {
-  const { statements } = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const { statements } = parseSource(file, text);
   const locals: Locals = new Map([
     ...statements.flatMap(imported),
     ...declarations(file, statements),
@@ -174,9 +179,16 @@ function surface(file: string, text: string): Surface {
   return { explicit: new Map(explicit), stars: statements.flatMap(starOf) };
 }
 
+function targetOf(release: Release, file: string, specifier: string): string | undefined {
+  const target = release.tree.resolveSpecifier(file, specifier);
+  if (target.kind === 'ok') return target.value;
+  if (target.kind === 'failure') release.refusals.push(target.error);
+  return undefined;
+}
+
 function follow(release: Release, file: string, source: Source, seen: Set<string>): Resolution {
   if (source.kind === 'own') return source.binding;
-  const target = release.tree.resolveSpecifier(file, source.specifier);
+  const target = targetOf(release, file, source.specifier);
   if (source.kind === 'namespace') {
     return { id: `namespace of ${target ?? source.specifier}`, internal: false };
   }
@@ -187,11 +199,12 @@ function follow(release: Release, file: string, source: Source, seen: Set<string
 function combined(results: readonly Resolution[]): Resolution {
   if (results.includes('ambiguous')) return 'ambiguous';
   const found = results.filter((result) => typeof result === 'object');
+  if (found.length === 0) return results.find((result) => result === 'outside');
   return new Set(found.map((binding) => binding.id)).size > 1 ? 'ambiguous' : found[0];
 }
 
 function starTargets(release: Release, file: string): readonly (string | undefined)[] {
-  return release.surfaceOf(file).stars.map((star) => release.tree.resolveSpecifier(file, star));
+  return release.surfaceOf(file).stars.map((star) => targetOf(release, file, star));
 }
 
 function resolveExport(
@@ -207,9 +220,9 @@ function resolveExport(
   if (source !== undefined) return follow(release, file, source, seen);
   if (name === DEFAULT) return undefined;
   return combined(
-    starTargets(release, file)
-      .filter((target) => target !== undefined)
-      .map((target) => resolveExport(release, target, name, seen)),
+    starTargets(release, file).map((target) =>
+      target === undefined ? 'outside' : resolveExport(release, target, name, seen),
+    ),
   );
 }
 
@@ -225,24 +238,37 @@ function candidates(release: Release, file: string, visited: Set<string>): reado
   ];
 }
 
+function reachesOutside(release: Release, file: string, visited: Set<string>): boolean {
+  if (visited.has(file)) return false;
+  visited.add(file);
+  return starTargets(release, file).some(
+    (target) => target === undefined || reachesOutside(release, target, visited),
+  );
+}
+
 function exportsOf(release: Release, file: string): ModuleExports {
   const names = new Set(candidates(release, file, new Set()));
   const resolved = [...names].flatMap((name) => {
     const result = resolveExport(release, file, name, new Set());
+    if (result === 'outside') return [[name, false] as const];
     return typeof result === 'object' ? [[name, result.internal] as const] : [];
   });
-  return { names: new Map(resolved), outside: starTargets(release, file).includes(undefined) };
+  return { names: new Map(resolved), outside: reachesOutside(release, file, new Set()) };
 }
 
-export function releaseExports(tree: PinnedTree): ReadonlyMap<string, ModuleExports> {
+export function releaseExports(
+  tree: PinnedTree,
+): Result<ReadonlyMap<string, ModuleExports>, TreeError> {
   const parsed = new Map<string, Surface>();
   const surfaceOf = (file: string): Surface => {
     const found = parsed.get(file) ?? surface(file, tree.textOf(file));
     parsed.set(file, found);
     return found;
   };
-  const release: Release = { tree, surfaceOf };
-  return new Map(
+  const release: Release = { tree, surfaceOf, refusals: [] };
+  const exports = new Map(
     tree.modules.map((module: ModuleFile) => [module.id, exportsOf(release, module.path)]),
   );
+  const [first] = release.refusals;
+  return first === undefined ? ok(exports) : err(first);
 }

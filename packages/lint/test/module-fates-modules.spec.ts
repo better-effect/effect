@@ -50,7 +50,7 @@ describe('module fate modules', () => {
   });
 
   it('[regression] finds each row by its module name and nothing for an unknown name', () => {
-    expect(MODULE_FATES.filter((fate) => fateOf(fate.module) !== fate)).toEqual([]);
+    expect(MODULE_FATES.filter((fate) => fateOf(fate.module) !== fate)).toStrictEqual([]);
     expect(fateOf('NoSuchModule')).toBeUndefined();
     expect(fateOf('__proto__')).toBeUndefined();
   });

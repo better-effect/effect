@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
+import lint from '@better-effect/lint';
 import { diskReader } from '../deviations-audit-disk.ts';
 import { audit, formatFinding, plannedRows } from '../deviations-audit.ts';
 import type { PlannedRow, RuleRuns } from '../deviations-audit.ts';
@@ -40,6 +41,25 @@ const registryOf = (names: readonly string[]): string =>
     ...names.map((name) => `  '${name}': rule,`),
     '};',
   ].join('\n');
+
+const KEEPING_MAP = '.map(([name, value]) => [name, value])';
+const DROPPING_FILTER = ".filter(([name]) => name !== 'a-rule')";
+
+const registryThrough = (transform: string): string =>
+  [
+    "const written = Object.freeze({ 'b-rule': rule, 'a-rule': rule });",
+    `export const rules = Object.freeze(Object.fromEntries(Object.entries(written)${transform}));`,
+  ].join('\n');
+
+const UNSUPPORTED: readonly (readonly [title: string, transform: string])[] = [
+  ['a filter', DROPPING_FILTER],
+  ['a filter before a map', `${DROPPING_FILTER}${KEEPING_MAP}`],
+  ['a filter after a map', `${KEEPING_MAP}${DROPPING_FILTER}`],
+  ['a map that changes the key', '.map(([name, value]) => [`old-${name}`, value])'],
+  ['a map that returns another value as the key', '.map(([name, value]) => [value, name])'],
+  ['a map with a named callback', '.map(renamed)'],
+  ['a map with a block body', '.map(([name, value]) => { return [name, value]; })'],
+];
 
 const filesOf = (...paths: readonly string[]): Readonly<Record<string, string>> =>
   Object.fromEntries(paths.map((file) => [file, '']));
@@ -114,7 +134,7 @@ describe('deviations-audit enforcement planned', () => {
   it('[DA-13] a row whose lint rules all run has no planned row', () => {
     const text = part1('Lint `no-raw-abort`, `no-signal-swallow`');
 
-    expect(plannedRows(text, FILE, BUILT_ONLY)).toEqual([]);
+    expect(plannedRows(text, FILE, BUILT_ONLY)).toStrictEqual([]);
   });
 
   it('[DA-14] each rule that does not run is listed with its file, line, row and name', () => {
@@ -125,7 +145,7 @@ describe('deviations-audit enforcement planned', () => {
 
     const planned = plannedRows(text, FILE, BUILT_ONLY);
 
-    expect(planned.map(brief)).toEqual([
+    expect(planned.map(brief)).toStrictEqual([
       { file: FILE, line: 3, row: 'DV-91', rule: 'no-missing-one' },
       { file: FILE, line: 3, row: 'DV-91', rule: 'no-missing-two' },
       { file: FILE, line: 4, row: 'DV-92', rule: 'no-missing-two' },
@@ -137,7 +157,7 @@ describe('deviations-audit enforcement planned', () => {
 
   for (const [title, cell, names] of CELLS) {
     it(`[DA-15] ${title}`, () => {
-      expect(lintRuleNames(cell)).toEqual(names);
+      expect(lintRuleNames(cell)).toStrictEqual(names);
     });
   }
 
@@ -150,7 +170,7 @@ describe('deviations-audit enforcement planned', () => {
       ...builtFiles('both'),
     });
 
-    expect(audit(reader).planned.map((item) => item.rule)).toEqual([
+    expect(audit(reader).planned.map((item) => item.rule)).toStrictEqual([
       'only-module',
       'only-spec',
       'unregistered',
@@ -160,7 +180,7 @@ describe('deviations-audit enforcement planned', () => {
   it('[DA-16] without a registry file a rule with a module and a spec stays planned', () => {
     const reader = memoryReader({ [FILE]: part1('Lint `both`'), ...builtFiles('both') });
 
-    expect(audit(reader).planned.map((item) => item.rule)).toEqual(['both']);
+    expect(audit(reader).planned.map((item) => item.rule)).toStrictEqual(['both']);
   });
 
   it('[DA-17] planned rows are no findings and come in file order, then row order', () => {
@@ -171,8 +191,8 @@ describe('deviations-audit enforcement planned', () => {
 
     const report = audit(reader);
 
-    expect(report.findings).toEqual([]);
-    expect(report.planned.map(brief)).toEqual([
+    expect(report.findings).toStrictEqual([]);
+    expect(report.planned.map(brief)).toStrictEqual([
       { file: PART2_FILE, line: 3, row: 'DV-93', rule: 'c-rule' },
       { file: FILE, line: 3, row: 'DV-91', rule: 'b-rule' },
       { file: FILE, line: 4, row: 'DV-92', rule: 'a-rule' },
@@ -181,8 +201,8 @@ describe('deviations-audit enforcement planned', () => {
 
   for (const [title, files] of WITHOUT_PLANNED) {
     it(`[DA-18] there is no planned row for ${title}`, () => {
-      expect(audit(memoryReader(files)).planned).toEqual([]);
-      expect(plannedRows(files[FILE] ?? '', FILE, () => false)).toEqual([]);
+      expect(audit(memoryReader(files)).planned).toStrictEqual([]);
+      expect(plannedRows(files[FILE] ?? '', FILE, () => false)).toStrictEqual([]);
     });
   }
 
@@ -192,7 +212,7 @@ describe('deviations-audit enforcement planned', () => {
 
     const report = audit(reader);
 
-    expect(report.findings.map(formatFinding)).toEqual([]);
+    expect(report.findings.map(formatFinding)).toStrictEqual([]);
     for (const item of report.planned) {
       expect(item.row).toMatch(/^DV-\d+$/u);
       expect(
@@ -212,12 +232,15 @@ describe('deviations-audit enforcement planned', () => {
   });
 
   it('[DA-21] the registry keys are read in order and quoted keys outside it are ignored', () => {
-    expect(registeredRuleNames(registryOf(['b-rule', 'a-rule']))).toEqual(['b-rule', 'a-rule']);
+    expect(registeredRuleNames(registryOf(['b-rule', 'a-rule']))).toStrictEqual([
+      'b-rule',
+      'a-rule',
+    ]);
   });
 
   it('[DA-21] an empty registry and a text without one give no name', () => {
-    expect(registeredRuleNames(registryOf([]))).toEqual([]);
-    expect(registeredRuleNames("const shadow = { 'not-a-rule': 1 };")).toEqual([]);
+    expect(registeredRuleNames(registryOf([]))).toStrictEqual([]);
+    expect(registeredRuleNames("const shadow = { 'not-a-rule': 1 };")).toStrictEqual([]);
   });
 
   it('[DA-22] every rule of the real registry has a module and a spec', () => {
@@ -228,6 +251,32 @@ describe('deviations-audit enforcement planned', () => {
     expect(names.length).toBeGreaterThan(0);
     expect(
       names.filter((name) => !reader.exists(moduleOf(name)) || !reader.exists(specOf(name))),
-    ).toEqual([]);
+    ).toStrictEqual([]);
+  });
+
+  for (const [title, transform] of UNSUPPORTED) {
+    it(`[DA-23] a registry through ${title} gives no name`, () => {
+      expect(registeredRuleNames(registryThrough(transform))).toStrictEqual([]);
+    });
+  }
+
+  it('[DA-24] a filtered-out rule with a module and a spec stays planned', () => {
+    const reader = memoryReader({
+      [FILE]: part1('Lint `a-rule`'),
+      [REGISTRY]: registryThrough(DROPPING_FILTER),
+      ...builtFiles('a-rule'),
+    });
+
+    expect(audit(reader).planned.map((item) => item.rule)).toStrictEqual(['a-rule']);
+  });
+
+  it('[DA-25] [regression] a map that returns the bound key keeps every key in source order', () => {
+    expect(registeredRuleNames(registryThrough(KEEPING_MAP))).toStrictEqual(['b-rule', 'a-rule']);
+  });
+
+  it('[DA-26] [regression] the real registry gives its run-time keys in source order', () => {
+    const names = registeredRuleNames(diskReader(REPO_ROOT).readFile(REGISTRY));
+
+    expect(names).toStrictEqual(Object.keys(lint.rules));
   });
 });

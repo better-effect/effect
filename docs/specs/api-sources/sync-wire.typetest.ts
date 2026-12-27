@@ -143,7 +143,7 @@ async function wiring() {
     users: usersRepo,
     mailer: async (_: unknown, { signal }) => ({ send: async (to: string, s: AbortSignal) => void [to, s, signal] }) as Mailer,
   });
-  expectType<boolean>()(app.isBuilt);
+  expectType<boolean>()(app.built);
   // the wiring is an op: the first run builds, later runs share the built deps
   const built = await run(app, {}, { signal });
   if (built.kind !== "ok") return;
@@ -253,9 +253,9 @@ async function lazies() {
   lazy(({ fail }) => fail(new TokenDenied({ status: 403 })));
 
   // eager build for servers, and the failed-build policy (DL-61)
-  const eager = wire({ db: () => openDb("x") }, { eager: true, retryFailedBuild: false });
+  const eager = wire({ db: () => openDb("x") }, { eager: true, onBuildFailure: "keep" });
   expectType<Wiring<{ readonly db: () => Db & AsyncDisposable }>>()(eager);
-  expectType<false>()(WIRE_DEFAULTS.eager); expectType<true>()(WIRE_DEFAULTS.retryFailedBuild);
+  expectType<false>()(WIRE_DEFAULTS.eager); expectType<"retry">()(WIRE_DEFAULTS.onBuildFailure);
   // @ts-expect-error eager is a boolean
   wire({ db: () => openDb("x") }, { eager: "yes" });
 }

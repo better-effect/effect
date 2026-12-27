@@ -1,11 +1,11 @@
-// ParseError and formatIssues.
-import { NamedError } from '@better-effect/core';
-import type { NamedErrorConstructor } from '@better-effect/core';
+import { NamedError, settleSync } from '@better-effect/core';
 import type { FormatIssuesOptions, Issue } from './types.ts';
 
-const ParseErrorBase: NamedErrorConstructor<'ParseError'> = NamedError('ParseError');
-
-export class ParseError extends ParseErrorBase<{
+/**
+ * The failure of `decode` and `encode`: it holds the list of issues that the validator found.
+ * @see https://better-effect.dev/api/schema/ParseError
+ */
+export class ParseError extends NamedError('ParseError')<{
   readonly issues: readonly Issue[];
   readonly message: string;
 }> {}
@@ -13,21 +13,18 @@ export class ParseError extends ParseErrorBase<{
 const MAX_SHOWN = 80;
 const UNREADABLE = '<unreadable>';
 
-function show(value: unknown): string {
-  if (typeof value === 'string') {
-    const text = value.length > MAX_SHOWN ? `${value.slice(0, MAX_SHOWN)}…` : value;
-    return `'${text}'`;
-  }
-  let text: string;
-  try {
-    text = typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value);
-  } catch {
-    return UNREADABLE;
-  }
+function shorten(text: string): string {
   return text.length > MAX_SHOWN ? `${text.slice(0, MAX_SHOWN)}…` : text;
 }
 
-/** The value at `path`, own properties only; `undefined` when the path leads nowhere. */
+function show(value: unknown): string {
+  if (typeof value === 'string') return `'${shorten(value)}'`;
+  const text = settleSync<unknown>(() =>
+    typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value),
+  );
+  return text.kind === 'ok' && typeof text.value === 'string' ? shorten(text.value) : UNREADABLE;
+}
+
 function found(
   input: unknown,
   path: readonly PropertyKey[],
@@ -37,15 +34,18 @@ function found(
     if (typeof current !== 'object' || current === null || !Object.hasOwn(current, key)) {
       return undefined;
     }
-    try {
-      current = Reflect.get(current, key);
-    } catch {
-      return { text: UNREADABLE };
-    }
+    const holder = current;
+    const step = settleSync<unknown>(() => Reflect.get(holder, key));
+    if (step.kind !== 'ok') return { text: UNREADABLE };
+    current = step.value;
   }
   return { text: show(current) };
 }
 
+/**
+ * Writes a list of issues as text, one line for each issue with its path and message.
+ * @see https://better-effect.dev/api/schema/formatIssues
+ */
 export function formatIssues(issues: readonly Issue[], options?: FormatIssuesOptions): string {
   return issues
     .map((issue) => {

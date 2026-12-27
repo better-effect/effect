@@ -25,8 +25,8 @@ const WITH_CLOCK = [
 describe('scanClockRuntimeFactories', () => {
   it('[T-1360] lists the factory and the module that calls it beside a clock layer', () => {
     const found = scanClockRuntimeFactories(sourcesOf(WITH_CLOCK));
-    expect(found.exports.get('/p/handler.ts')).toEqual(['makeHandler']);
-    expect(found.imports.get('/p/fixtures.ts')).toEqual(['makeHandler']);
+    expect(found.exports.get('/p/handler.ts')).toStrictEqual(['makeHandler']);
+    expect(found.imports.get('/p/fixtures.ts')).toStrictEqual(['makeHandler']);
   });
 
   it('[T-1360] lists the local alias of the import', () => {
@@ -38,7 +38,7 @@ describe('scanClockRuntimeFactories', () => {
         ),
       ),
     );
-    expect(found.imports.get('/p/fixtures.ts')).toEqual(['build']);
+    expect(found.imports.get('/p/fixtures.ts')).toStrictEqual(['build']);
   });
 
   it('[T-1360] an importer without a clock is not hinted (invalid input)', () => {

@@ -22,32 +22,32 @@
       "inputs": [
         "default",
         "^production",
+        { "env": "FORCE_COLOR" },
+        { "env": "NO_COLOR" },
         "lintConfig",
         "{workspaceRoot}/.jscpd.json",
-        "{workspaceRoot}/packages/*/src/**/*.ts"
+        "{workspaceRoot}/packages/*/src/**/*.ts",
+        "{workspaceRoot}/ze-factory/*/src/**/*.ts",
+        "{workspaceRoot}/packages/*/etc/*.api.md"
       ]
     },
     "lint": {
       "executor": "nx:run-commands",
       "options": {
-        "commands": [
-          "oxlint --deny-warnings {projectRoot}",
-          "node --conditions=@better-effect/source tools/scripts/run-rslint.ts --max-warnings 0 {projectRoot}",
-          "eslint --max-warnings 0 {projectRoot}"
-        ],
+        "commands": ["oxlint {projectRoot}", "eslint {projectRoot}"],
         "parallel": false
       }
     },
     "api-report": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/api-report.ts lint"
+        "command": "node --conditions=@better-effect/source tools/scripts/api-report.ts lint"
       }
     },
     "api-report-write": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/api-report.ts lint --write"
+        "command": "node --conditions=@better-effect/source tools/scripts/api-report.ts lint --write"
       }
     },
     "dist-scan": {

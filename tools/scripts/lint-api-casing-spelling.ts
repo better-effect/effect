@@ -1,7 +1,6 @@
 export const INITIALISMS: ReadonlySet<string> = new Set([
   'ai',
   'http',
-  'id',
   'json',
   'mcp',
   'rpc',
@@ -10,13 +9,13 @@ export const INITIALISMS: ReadonlySet<string> = new Set([
   'url',
 ]);
 
-export const PLURAL_INITIALISMS: ReadonlySet<string> = new Set(['id', 'rpc', 'sdk', 'url']);
+export const PLURAL_INITIALISMS: ReadonlySet<string> = new Set(['rpc', 'sdk', 'url']);
 
-export const PASCAL_CASE: RegExp = /^[A-Z][A-Za-z0-9]*$/;
+export const PASCAL_CASE = /^[A-Z][A-Za-z0-9]*$/;
 
-export const CAMEL_CASE: RegExp = /^[a-z][A-Za-z0-9]*$/;
+export const CAMEL_CASE = /^[a-z][A-Za-z0-9]*$/;
 
-export const UPPER_SNAKE_CASE: RegExp = /^\$?[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/;
+export const UPPER_SNAKE_CASE = /^\$?[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/;
 
 const WORDS = /[A-Z]{2,}s(?![a-z])|[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|[0-9]+/g;
 

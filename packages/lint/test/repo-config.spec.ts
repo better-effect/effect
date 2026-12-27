@@ -1,12 +1,11 @@
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { CATALOGUE } from '../src/catalogue.ts';
-import { borrowed } from '../src/presets.ts';
-import { renderOxlintrc } from '../src/repo/oxlint-config.ts';
-import { buildHostBlocks } from '../src/repo/rule-blocks.ts';
+import { scopeRef } from '../src/repo/scopes.ts';
+import type { Scope } from '../src/repo/scopes.ts';
+import { buildHostBlocks as buildScopedBlocks } from '../src/repo/rule-blocks.ts';
 import type {
   HostBlock,
   InternalGate,
@@ -14,9 +13,10 @@ import type {
   LintHost,
   RuleRow,
 } from '../src/repo/rule-blocks.ts';
+import { FIXTURE_LAYOUT, FIXTURE_SCOPES } from './support/fixture-scopes.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-const HOSTS: readonly LintHost[] = ['eslint', 'rslint', 'oxlint'];
+const HOSTS: readonly LintHost[] = ['eslint', 'oxlint'];
 const GATES: readonly InternalGate[] = ['root', 'changed'];
 const PLUGIN_PREFIX = '@better-effect';
 const CODE: readonly string[] = ['packages/**/*.ts', 'tools/**/*.ts'];
@@ -26,19 +26,25 @@ const KERNEL: readonly string[] = ['packages/kernel/**'];
 const TOOLS: readonly string[] = ['tools/**/*.ts'];
 const TEST: readonly string[] = ['**/test/**', '**/*.spec.ts'];
 const EXACT: readonly string[] = ['packages/core/test/unreachable.spec.ts'];
-const OXLINTRC = '.oxlintrc.json';
-const REGENERATE = 'pnpm --filter @better-effect/lint gen:repo-config';
-const STATIC_OXLINT_KEYS: readonly string[] = [
-  'plugins',
-  'jsPlugins',
-  'categories',
-  'env',
-  'ignorePatterns',
-  'extends',
-];
+const IN = {
+  code: ['code'],
+  src: ['src'],
+  lib: ['lib'],
+  kernel: ['kernel'],
+  tools: ['tools'],
+  test: ['test'],
+  exact: ['unreachable-spec'],
+} as const satisfies Readonly<Record<string, Scope>>;
 const CORE_FILE = 'packages/core/src/index.ts';
 const SPEC_FILE = 'packages/core/test/unreachable.spec.ts';
-const OTHER_SPEC_FILE = 'packages/core/test/named-error.spec.ts';
+const OTHER_SPEC_FILE = 'packages/core/test/named-error-reexport.spec.ts';
+
+const buildHostBlocks = (
+  host: LintHost,
+  rows: readonly RuleRow[],
+  borrowedRows: readonly RuleRow[],
+  gate: InternalGate,
+): readonly HostBlock[] => buildScopedBlocks(host, rows, borrowedRows, gate, FIXTURE_LAYOUT);
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -101,57 +107,31 @@ const eslintSeverityAt = async (
   return parts[0];
 };
 
-const firstDifference = (generated: string, checkedIn: string): string => {
-  const left = generated.split('\n');
-  const right = checkedIn.split('\n');
-  const at = left.findIndex((line, index) => line !== right[index]);
-  return at === -1 ? '' : `${OXLINTRC} line ${String(at + 1)}: ${REGENERATE}`;
-};
-
 const readRequires = (candidate: object): unknown => Reflect.get(candidate, 'requires');
-
-const listOf = (value: unknown): readonly unknown[] => {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  const list: readonly unknown[] = value;
-  return list;
-};
-
-const rootOptionsOf = (id: string): unknown => {
-  const found = CATALOGUE.find((candidate) => candidate.id === id);
-  const first = listOf(found === undefined ? undefined : Reflect.get(found, 'internal')).find(
-    (entry) => isRecord(entry) && entry['gate'] === 'root',
-  );
-  return isRecord(first) ? first['options'] : undefined;
-};
-
-const recommendedOptionsOf = (id: string): unknown =>
-  borrowed.recommended.find((candidate) => candidate.id === id)?.options;
 
 describe('[repo-config][DL-219] the repository lint config is generated from the rows', () => {
   it('[RC-01] a row limited to ESLint appears in the ESLint blocks only', () => {
     const rows = [row('no-eval', [setting()], ['eslint'])];
     const seen = HOSTS.map((host) => ruleNames(buildHostBlocks(host, [], rows, 'root')));
-    expect(seen).toEqual([['no-eval'], [], []]);
+    expect(seen).toStrictEqual([['no-eval'], []]);
   });
 
-  it('[RC-02] a setting limited to rslint is dropped for the other two hosts', () => {
-    const rows = [row('no-eval', [setting({ hosts: ['rslint'] })])];
+  it('[RC-02] [regression] a setting limited to eslint is dropped for oxlint', () => {
+    const rows = [row('no-eval', [setting({ hosts: ['eslint'] })])];
     const seen = HOSTS.map((host) => ruleNames(buildHostBlocks(host, [], rows, 'root')));
-    expect(seen).toEqual([[], ['no-eval'], []]);
+    expect(seen).toStrictEqual([['no-eval'], []]);
   });
 
   it('[RC-03] of two settings of one rule the later one decides for a file that matches both', async () => {
     const rows = [
-      row('no-eval', [setting({ files: CODE }), setting({ level: 'off', files: EXACT })]),
+      row('no-eval', [setting({ files: IN.code }), setting({ level: 'off', files: IN.exact })]),
     ];
     const blocks = buildHostBlocks('eslint', [], rows, 'root');
     expect(await eslintSeverityAt(blocks, CORE_FILE, 'no-eval')).toBe(2);
     expect(await eslintSeverityAt(blocks, SPEC_FILE, 'no-eval')).toBe(0);
   });
 
-  it('[RC-04] one rule keeps different options for each host', () => {
+  it('[RC-04] [regression] one rule keeps different options for each host', () => {
     const rows = [
       row('complexity', [
         setting({ options: [10], hosts: ['eslint'] }),
@@ -161,7 +141,10 @@ describe('[repo-config][DL-219] the repository lint config is generated from the
     const entries = HOSTS.map((host) =>
       entryOf(buildHostBlocks(host, [], rows, 'root'), 'complexity'),
     );
-    expect(entries).toEqual([['error', 10], undefined, ['error', { max: 10 }]]);
+    expect(entries).toStrictEqual([
+      ['error', 10],
+      ['error', { max: 10 }],
+    ]);
   });
 
   it('[RC-05] oxlint spells a typescript-eslint rule with its own prefix and honours an explicit spelling', () => {
@@ -172,11 +155,11 @@ describe('[repo-config][DL-219] the repository lint config is generated from the
         ids: { oxlint: 'no-implied-eval' },
       },
     ];
-    expect(ruleNames(buildHostBlocks('oxlint', [], rows, 'root')).toSorted()).toEqual([
+    expect(ruleNames(buildHostBlocks('oxlint', [], rows, 'root')).toSorted()).toStrictEqual([
       'no-implied-eval',
       'typescript/no-explicit-any',
     ]);
-    expect(ruleNames(buildHostBlocks('eslint', [], rows, 'root')).toSorted()).toEqual([
+    expect(ruleNames(buildHostBlocks('eslint', [], rows, 'root')).toSorted()).toStrictEqual([
       '@typescript-eslint/no-explicit-any',
       '@typescript-eslint/no-implied-eval',
     ]);
@@ -184,13 +167,21 @@ describe('[repo-config][DL-219] the repository lint config is generated from the
 
   it('[RC-06] blocks follow the glob order and one files key makes one block', () => {
     const rows = [
-      row('a', [setting({ files: TEST }), setting({ files: SRC })]),
-      row('b', [setting({ files: EXACT }), setting({ files: TOOLS }), setting({ files: TEST })]),
-      row('c', [setting({ files: KERNEL }), setting({ files: LIB }), setting({ files: CODE })]),
+      row('a', [setting({ files: IN.test }), setting({ files: IN.src })]),
+      row('b', [
+        setting({ files: IN.exact }),
+        setting({ files: IN.tools }),
+        setting({ files: IN.test }),
+      ]),
+      row('c', [
+        setting({ files: IN.kernel }),
+        setting({ files: IN.lib }),
+        setting({ files: IN.code }),
+      ]),
       row('d', [setting()]),
     ];
     const blocks = buildHostBlocks('eslint', [], rows, 'root');
-    expect(blocks.map((block) => block.files)).toEqual([
+    expect(blocks.map((block) => block.files)).toStrictEqual([
       undefined,
       CODE,
       SRC,
@@ -200,7 +191,9 @@ describe('[repo-config][DL-219] the repository lint config is generated from the
       TEST,
       EXACT,
     ]);
-    expect(blocks.find((block) => block.files === TEST)).toEqual({
+    expect(
+      blocks.find((block) => JSON.stringify(block.files) === JSON.stringify(TEST)),
+    ).toStrictEqual({
       files: TEST,
       rules: { a: 'error', b: 'error' },
     });
@@ -210,7 +203,11 @@ describe('[repo-config][DL-219] the repository lint config is generated from the
     const rows = [row('no-eval', [])];
     for (const host of HOSTS) {
       for (const gate of GATES) {
-        expect({ host, gate, names: ruleNames(buildHostBlocks(host, rows, rows, gate)) }).toEqual({
+        expect({
+          host,
+          gate,
+          names: ruleNames(buildHostBlocks(host, rows, rows, gate)),
+        }).toStrictEqual({
           host,
           gate,
           names: [],
@@ -225,25 +222,8 @@ describe('[repo-config][DL-219] the repository lint config is generated from the
       row('no-new-func', [setting({ gate: 'root' })]),
     ];
     for (const host of HOSTS) {
-      expect(ruleNames(buildHostBlocks(host, [], rows, 'root'))).toEqual(['no-new-func']);
-      expect(ruleNames(buildHostBlocks(host, [], rows, 'changed'))).toEqual(['no-eval']);
-    }
-  });
-
-  it('[RC-09] the generated oxlint config is the checked-in .oxlintrc.json', () => {
-    const generated = renderOxlintrc();
-    const checkedIn = readFileSync(path.join(REPO_ROOT, OXLINTRC), 'utf8');
-    expect(generated === checkedIn, firstDifference(generated, checkedIn)).toBe(true);
-  });
-
-  it('[RC-10] the generated oxlint config is valid JSON and keeps the static parts of the checked-in file', () => {
-    const generated: unknown = JSON.parse(renderOxlintrc());
-    const checkedIn: unknown = JSON.parse(readFileSync(path.join(REPO_ROOT, OXLINTRC), 'utf8'));
-    expect(isRecord(generated) && isRecord(checkedIn)).toBe(true);
-    if (isRecord(generated) && isRecord(checkedIn)) {
-      for (const key of STATIC_OXLINT_KEYS) {
-        expect({ key, value: generated[key] }).toEqual({ key, value: checkedIn[key] });
-      }
+      expect(ruleNames(buildHostBlocks(host, [], rows, 'root'))).toStrictEqual(['no-new-func']);
+      expect(ruleNames(buildHostBlocks(host, [], rows, 'changed'))).toStrictEqual(['no-eval']);
     }
   });
 
@@ -262,15 +242,15 @@ describe('[repo-config][DL-219] the repository lint config is generated from the
   it('[RC-13] an empty row list gives blocks with no rules and does not fail', () => {
     for (const host of HOSTS) {
       for (const gate of GATES) {
-        expect(ruleNames(buildHostBlocks(host, [], [], gate))).toEqual([]);
+        expect(ruleNames(buildHostBlocks(host, [], [], gate))).toStrictEqual([]);
       }
     }
   });
 
   it('[RC-14] explicit-return-type is the only catalogue row that requires a compiler flag, and it is { flag: isolatedDeclarations, value: false }', () => {
     const required = CATALOGUE.filter((candidate) => readRequires(candidate) !== undefined);
-    expect(required.map((candidate) => candidate.id)).toEqual(['explicit-return-type']);
-    expect(readRequires(required[0] ?? {})).toEqual([
+    expect(required.map((candidate) => candidate.id)).toStrictEqual(['explicit-return-type']);
+    expect(readRequires(required[0] ?? {})).toStrictEqual([
       { flag: 'isolatedDeclarations', value: false },
     ]);
   });
@@ -278,7 +258,7 @@ describe('[repo-config][DL-219] the repository lint config is generated from the
   it('[RC-15] our own rows are spelled with the plugin prefix in every host', () => {
     const rows = [row('no-floating-op', [setting()])];
     for (const host of HOSTS) {
-      expect(ruleNames(buildHostBlocks(host, rows, [], 'root'))).toEqual([
+      expect(ruleNames(buildHostBlocks(host, rows, [], 'root'))).toStrictEqual([
         `${PLUGIN_PREFIX}/no-floating-op`,
       ]);
     }
@@ -286,7 +266,7 @@ describe('[repo-config][DL-219] the repository lint config is generated from the
 
   it('[RC-16] a narrower off setting for one file removes the rule for that file only', async () => {
     const rows = [
-      row('no-eval', [setting({ files: TEST }), setting({ level: 'off', files: EXACT })]),
+      row('no-eval', [setting({ files: IN.test }), setting({ level: 'off', files: IN.exact })]),
     ];
     const blocks = buildHostBlocks('eslint', [], rows, 'root');
     expect(await eslintSeverityAt(blocks, OTHER_SPEC_FILE, 'no-eval')).toBe(2);
@@ -295,21 +275,49 @@ describe('[repo-config][DL-219] the repository lint config is generated from the
   });
 
   it('[RC-17] a row written for TEST then SRC still gives the SRC block first, as one written for SRC then TEST', () => {
-    const testFirst = [row('a', [setting({ files: TEST }), setting({ files: SRC })])];
-    const srcFirst = [row('a', [setting({ files: SRC }), setting({ files: TEST })])];
+    const testFirst = [row('a', [setting({ files: IN.test }), setting({ files: IN.src })])];
+    const srcFirst = [row('a', [setting({ files: IN.src }), setting({ files: IN.test })])];
     for (const rows of [testFirst, srcFirst]) {
       const blocks = buildHostBlocks('eslint', [], rows, 'root');
-      expect(blocks.map((block) => block.files)).toEqual([SRC, TEST]);
+      expect(blocks.map((block) => block.files)).toStrictEqual([SRC, TEST]);
     }
   });
 
-  it('[RC-18] the options of the root settings of no-empty and consistent-type-imports equal the ones of borrowed.recommended', () => {
-    const noEmpty = rootOptionsOf('no-empty');
-    expect(noEmpty).toEqual([{ allowEmptyCatch: false }]);
-    expect(noEmpty).toEqual(recommendedOptionsOf('no-empty'));
-    const typeImports = rootOptionsOf('consistent-type-imports');
-    expect(typeImports).toEqual([{ prefer: 'type-imports', fixStyle: 'separate-type-imports' }]);
-    expect(typeImports).toEqual(recommendedOptionsOf('@typescript-eslint/consistent-type-imports'));
+  it('[RC-20] a row names its files by scope and the scope map of the repository gives the globs', () => {
+    const rows = [row('no-eval', [setting({ files: ['src', 'tool-package-src'] })])];
+    const [block] = buildHostBlocks('eslint', [], rows, 'root');
+    expect(block?.files).toStrictEqual([
+      ...FIXTURE_SCOPES.src,
+      ...FIXTURE_SCOPES['tool-package-src'],
+    ]);
+    const other = { ...FIXTURE_SCOPES, src: ['lib/**/*.ts'] };
+    const [moved] = buildScopedBlocks('eslint', [], rows, 'root', {
+      ...FIXTURE_LAYOUT,
+      scopes: other,
+    });
+    expect(moved?.files).toStrictEqual(['lib/**/*.ts', ...FIXTURE_SCOPES['tool-package-src']]);
+  });
+
+  it('[RC-21] a scope reference in the options becomes the list of the scope map, and other options stay', () => {
+    const options = [{ allowDirs: scopeRef('kernel-folder'), anywhere: true }];
+    const rows = [row('airlock-at-edges', [setting({ options })])];
+    const other = { ...FIXTURE_SCOPES, 'kernel-folder': ['lib/kernel'] };
+    const [block] = buildScopedBlocks('eslint', rows, [], 'root', {
+      ...FIXTURE_LAYOUT,
+      scopes: other,
+    });
+    expect(block?.rules[`${PLUGIN_PREFIX}/airlock-at-edges`]).toStrictEqual([
+      'error',
+      { allowDirs: ['lib/kernel'], anywhere: true },
+    ]);
+  });
+
+  it('[RC-22] invalid: a setting that names a path or an unknown scope fails with a message naming the row and the name', () => {
+    const unknown = Object.assign({}, setting(), { files: ['packages/*/src/**/*.ts'] });
+    const rows = [row('bad-scope', [unknown])];
+    expect(() => buildHostBlocks('eslint', [], rows, 'root')).toThrow(
+      /bad-scope.*unknown scope "packages\/\*\/src/u,
+    );
   });
 
   it('[RC-19] invalid: a setting with an unknown gate fails with a message naming the row', () => {

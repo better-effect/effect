@@ -8,6 +8,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -26,7 +27,9 @@ const TYPE_USE = ['export type Reader = Clock;', ''].join('\n');
 async function convert(source: string): Promise<{ errors: readonly unknown[]; text: string }> {
   const dir = await makeProject({ 'src/clock.ts': source });
   const plugin = await loadRealPlugin();
-  const result = await runCodemod({ cwd: dir, files: ['src/clock.ts'], plugin }, realPorts);
+  const result = await valueOfOp(
+    runCodemod({ cwd: dir, files: ['src/clock.ts'], plugin }, realPorts),
+  );
   return { errors: result.errors, text: await readFileText(dir, 'src/clock.ts') };
 }
 
@@ -35,7 +38,7 @@ describe('codemod clock import', () => {
     '[T-1320] a clock read with no import of Clock becomes now() and Clock is never imported',
     async () => {
       const { errors, text } = await convert(UNBOUND);
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(text).toContain('now()');
       expect(text).not.toContain('Clock');
       expect(text).not.toContain('Effect');
@@ -48,7 +51,7 @@ describe('codemod clock import', () => {
     '[T-1320] the same read with Clock and Effect imported from effect leaves no import of Clock',
     async () => {
       const { errors, text } = await convert(BOUND);
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(text).toContain('now()');
       expect(text).not.toContain('Clock');
       expect(text).not.toContain("from 'effect'");
@@ -60,7 +63,7 @@ describe('codemod clock import', () => {
     '[T-1320] a file that uses Clock as a type keeps a Clock type import (exceptional)',
     async () => {
       const { errors, text } = await convert(TYPE_USE);
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(text).toContain("import type { Clock } from '@better-effect/core';");
     },
     PIPELINE_TEST_TIMEOUT_MS,

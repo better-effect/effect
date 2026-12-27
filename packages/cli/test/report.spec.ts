@@ -11,6 +11,7 @@ import type { MigrationReport, SiteInput } from '../src/report.ts';
 import type { Fs, Ports } from '../src/ports.ts';
 import { realPorts } from './support/project.ts';
 import { FORK, SLEEP, TIMEOUT, parts } from './support/report-fixtures.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const EXPECTED_MARKDOWN = [
   '# be-codemod migration report',
@@ -57,20 +58,20 @@ function memoryFs(failWrites = false): { fs: Fs; files: Map<string, string> } {
   const files = new Map<string, string>();
   const missing = (path: string): Error => new Error(`missing: ${path}`);
   const fs: Fs = {
-    readText: (path) => {
+    readText: async (path) => {
       const text = files.get(path);
       return text === undefined ? Promise.reject(missing(path)) : Promise.resolve(text);
     },
-    writeText: (path, content) => {
+    writeText: async (path, content) => {
       if (failWrites) {
         return Promise.reject(new Error('disk full'));
       }
       files.set(path, content);
       return Promise.resolve();
     },
-    exists: (path) => Promise.resolve(files.has(path)),
-    list: () => Promise.resolve([]),
-    rename: (from, to) => {
+    exists: async (path) => Promise.resolve(files.has(path)),
+    list: async () => Promise.resolve([]),
+    rename: async (from, to) => {
       const text = files.get(from);
       if (text === undefined) {
         return Promise.reject(missing(from));
@@ -79,7 +80,7 @@ function memoryFs(failWrites = false): { fs: Fs; files: Map<string, string> } {
       files.set(to, text);
       return Promise.resolve();
     },
-    remove: (path) => {
+    remove: async (path) => {
       files.delete(path);
       return Promise.resolve();
     },
@@ -117,6 +118,29 @@ describe('report', () => {
     const one = buildReport(parts({ sites: [SLEEP, TIMEOUT, FORK] }));
     const two = buildReport(parts({ sites: [FORK, TIMEOUT, SLEEP] }));
     expect(two).toEqual(one);
+  });
+
+  it('[SLN-11] a second row at the same position gets its own id', () => {
+    const report = buildReport(parts({ sites: [TIMEOUT, SLEEP, { ...SLEEP }] }));
+    const ids = report.files.flatMap((file) => file.sites.map((site) => site.id));
+    expect(ids).toStrictEqual(['src/a.ts:3:5', 'src/a.ts:3:5#2', 'src/a.ts:9:1']);
+    expect(validateReport(report)).toStrictEqual([]);
+  });
+
+  it('[SLN-12] the rows at one position are counted up, for each file on its own', () => {
+    const other: SiteInput = { ...FORK, line: 3, column: 5 };
+    const report = buildReport(parts({ sites: [other, SLEEP, { ...SLEEP }, { ...SLEEP }] }));
+    const ids = report.files.flatMap((file) => file.sites.map((site) => site.id));
+    expect(ids).toStrictEqual(['src/a.ts:3:5', 'src/a.ts:3:5#2', 'src/a.ts:3:5#3', 'src/b.ts:3:5']);
+  });
+
+  it('[SLN-13] a problem line names the one row that it is about', () => {
+    const lost: SiteInput = { ...SLEEP, key: 'Effect.noSuchThing' };
+    const report = buildReport(parts({ sites: [lost, { ...lost }] }));
+    expect(report.problems).toStrictEqual([
+      'site src/a.ts:3:5: no mapping entry for `Effect.noSuchThing`',
+      'site src/a.ts:3:5#2: no mapping entry for `Effect.noSuchThing`',
+    ]);
   });
 
   it('[report] the summary counts by outcome, confidence, target kind, group and rule', () => {
@@ -219,13 +243,30 @@ describe('report', () => {
   it('[report] writing the report puts the JSON and the Markdown below be-migration', async () => {
     const report = buildReport(parts());
     const { fs, files } = memoryFs();
-    const written = await writeReport('/p', report, portsWith(fs));
+    const written = await valueOfOp(writeReport('/p', report, portsWith(fs)));
     expect(written).toEqual({
       json: `/p/${REPORT_DIR}/report.json`,
       markdown: `/p/${REPORT_DIR}/report.md`,
     });
     expect(JSON.parse(files.get(written.json) ?? 'null')).toEqual(report);
     expect(files.get(written.markdown)).toBe(renderMarkdown(report));
+  });
+
+  it('[report] writing the report applies each text filter to its own file', async () => {
+    const report = buildReport(parts());
+    const { fs, files } = memoryFs();
+    const written = await valueOfOp(
+      writeReport('/p', report, portsWith(fs), {
+        json: (text) => text.replaceAll('src/a.ts', 'JSON'),
+        markdown: (text) => text.replaceAll('src/a.ts', 'MD'),
+      }),
+    );
+    const jsonText = files.get(written.json) ?? '';
+    const markdownText = files.get(written.markdown) ?? '';
+    expect(jsonText).toContain('JSON');
+    expect(jsonText).not.toContain('src/a.ts');
+    expect(markdownText).toContain('MD');
+    expect(markdownText).not.toContain('src/a.ts');
   });
 
   it('[report] a write failure rejects with the cause', async () => {

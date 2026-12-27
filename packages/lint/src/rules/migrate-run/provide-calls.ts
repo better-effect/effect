@@ -3,6 +3,7 @@ import { asNode, identifierName, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { effectMemberOf } from '../../kit/call-shapes.ts';
 import { coreCalleeOf } from '../../kit/core-callee.ts';
+import { applyEdits } from '../../kit/edits.ts';
 import { siteNameOf, withOpName } from '../../kit/op-naming.ts';
 import { hasPendingInnerUse } from '../../kit/ownership.ts';
 import { wireCall } from '../../kit/wire-options.ts';
@@ -17,7 +18,9 @@ import type { WrapperSpec } from './wrapper-spec.ts';
 
 function isEmptyObject(node: NodeRecord | undefined): boolean {
   return (
-    node?.['type'] === 'ObjectExpression' && (node['properties'] as readonly unknown[]).length === 0
+    node?.['type'] === 'ObjectExpression' &&
+    Array.isArray(node['properties']) &&
+    node['properties'].length === 0
   );
 }
 
@@ -85,7 +88,7 @@ export function provideCheck(env: RunEnv): (record: NodeRecord) => boolean {
   ): string => {
     const line = context.sourceCode.getLocFromIndex(rangeOf(record)[0]).line;
     return withOpName(
-      `${emitted('op')}${spec}()(async ({ use }) => use(${emitted('provide')}(${textOf(operand)}, await use(${wiring}.deps))))`,
+      `${emitted('op')}${spec}()(async ({ use }) => use(${emitted('provide')}(${textOf(operand)}, await use(${wiring}))))`,
       siteNameOf(context.filename, line),
     );
   };
@@ -109,9 +112,10 @@ export function provideCheck(env: RunEnv): (record: NodeRecord) => boolean {
     const call = `${runName()}(${wrappedOp(record, operand, wiring, specSource)}, {}${optionsTail(options)})`;
     if (plan === undefined) return { range: rangeOf(record), text: call };
     const [from, to] = rangeOf(record);
+    const rewritten = applyEdits(code, [plan.anchor, to], [{ range: [from, to], text: call }]);
     return {
       range: [plan.anchor, to],
-      text: `const ${plan.name} = ${wireCall(map, wireName)};\n${code.text.slice(plan.anchor, from)}${call}`,
+      text: `const ${plan.name} = ${wireCall(map, wireName)};\n${rewritten}`,
     };
   };
 

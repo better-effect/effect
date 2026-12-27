@@ -1,14 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
+import { PUBLIC_ENTRIES } from '../config/lint/public-entries.ts';
 
 export type PublicExports = Readonly<Record<string, readonly string[]>>;
-
-export const PUBLIC_ENTRIES: readonly string[] = Object.freeze([
-  'packages/kernel/src/index.ts',
-  'packages/kernel/src/internal/index.ts',
-  'packages/schema/src/index.ts',
-]);
 
 export const NO_PUBLIC_EXPORTS: PublicExports = Object.freeze({});
 

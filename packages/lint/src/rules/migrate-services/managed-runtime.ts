@@ -1,6 +1,13 @@
 import { emittedName } from '../../kit/emitted-names.ts';
 import type { SourceCode } from '@oxlint/plugins';
-import { identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import {
+  declaratorsOf,
+  identifierName,
+  isRecord,
+  nodesOf,
+  parentOf,
+  rangeOf,
+} from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { WIRE_OPTIONS } from '../../kit/wire-options.ts';
 import { clockRuntimePlan } from './clock-runtime.ts';
@@ -11,8 +18,12 @@ import { NO_PLAIN_DEPS, WIRE_NAME } from './layers.ts';
 import type { Bindings, PlainDeps } from './layers.ts';
 import { layerValueText } from './layer-maps.ts';
 import { programOf, runtimeUseEdits } from './runtime-uses.ts';
+import type { RuntimeFile } from './runtime-uses.ts';
 
-type RuntimeFix = { readonly range: readonly [number, number]; readonly text: string };
+interface RuntimeFix {
+  readonly range: readonly [number, number];
+  readonly text: string;
+}
 
 function managedLayerText(
   sourceCode: SourceCode,
@@ -20,7 +31,7 @@ function managedLayerText(
   bindings: Bindings,
   plain: PlainDeps,
 ): string | undefined {
-  const makeArgs = make['arguments'] as readonly NodeRecord[];
+  const makeArgs = nodesOf(make['arguments']);
   const layer = makeArgs[0];
   return layer === undefined || layer['type'] === 'SpreadElement' || makeArgs.length !== 1
     ? undefined
@@ -28,12 +39,12 @@ function managedLayerText(
 }
 
 function heldRuntimeFix(
-  sourceCode: SourceCode,
-  filename: string,
+  file: RuntimeFile,
   program: NodeRecord,
   make: NodeRecord,
   wireEdit: Edit,
 ): RuntimeFix | undefined {
+  const { sourceCode } = file;
   const holders = factoryConsumers(program, make);
   if (holders.length === 0) return { range: rangeOf(make), text: wireEdit.text };
   const edits: Edit[] = [wireEdit];
@@ -47,37 +58,30 @@ function heldRuntimeFix(
         .filter((candidate) => identifierName(candidate['id']) === holderName)
         .map((candidate) => candidate['id']),
     );
-    const used = runtimeUseEdits(sourceCode, filename, program, holderName, own);
+    const used = runtimeUseEdits(file, program, holderName, own);
     if (used !== undefined) edits.push(...used);
   }
   return spanningReplacement(sourceCode.text, edits);
 }
 
 function declaredRuntimeFix(
-  sourceCode: SourceCode,
-  filename: string,
+  file: RuntimeFile,
   program: NodeRecord,
   declarator: NodeRecord,
   wireEdit: Edit,
   clock?: ClockRuntimePlan,
 ): RuntimeFix | undefined {
+  const { sourceCode } = file;
   const declaration = parentOf(declarator);
   const name = identifierName(declarator['id']);
   if (
     declaration?.['type'] !== 'VariableDeclaration' ||
-    (declaration['declarations'] as readonly unknown[]).length !== 1 ||
+    declaratorsOf(declaration).length !== 1 ||
     name === undefined
   ) {
     return undefined;
   }
-  const used = runtimeUseEdits(
-    sourceCode,
-    filename,
-    program,
-    name,
-    new Set([declarator['id']]),
-    clock?.name,
-  );
+  const used = runtimeUseEdits(file, program, name, new Set([declarator['id']]), clock?.name);
   return used === undefined
     ? undefined
     : spanningReplacement(sourceCode.text, [
@@ -88,13 +92,13 @@ function declaredRuntimeFix(
 }
 
 export function managedRuntimeFix(
-  sourceCode: SourceCode,
-  filename: string,
+  file: RuntimeFile,
   make: NodeRecord,
   bindings: Bindings,
   plain: PlainDeps = NO_PLAIN_DEPS,
   clockExports: ReadonlySet<string> = new Set(),
 ): RuntimeFix | undefined {
+  const { sourceCode } = file;
   const declarator = parentOf(make);
   const layerText = managedLayerText(sourceCode, make, bindings, plain);
   if (layerText === undefined) return undefined;
@@ -105,11 +109,10 @@ export function managedRuntimeFix(
   const program = programOf(make);
   if (program === undefined) return undefined;
   if (declarator?.['type'] !== 'VariableDeclarator' || declarator['init'] !== make) {
-    return heldRuntimeFix(sourceCode, filename, program, make, wireEdit);
+    return heldRuntimeFix(file, program, make, wireEdit);
   }
   return declaredRuntimeFix(
-    sourceCode,
-    filename,
+    file,
     program,
     declarator,
     wireEdit,
@@ -127,7 +130,7 @@ function declaredRuntime(
     declarator?.['type'] !== 'VariableDeclarator' ||
     declarator['init'] !== init ||
     declaration?.['type'] !== 'VariableDeclaration' ||
-    (declaration['declarations'] as readonly unknown[]).length !== 1 ||
+    declaratorsOf(declaration).length !== 1 ||
     name === undefined
   ) {
     return undefined;
@@ -136,14 +139,14 @@ function declaredRuntime(
 }
 
 function importsRelative(program: NodeRecord, factory: string): boolean {
-  return (program['body'] as readonly NodeRecord[]).some((statement) => {
+  return nodesOf(program['body']).some((statement) => {
     const source = statement['source'];
     return (
       statement['type'] === 'ImportDeclaration' &&
       isRecord(source) &&
       typeof source['value'] === 'string' &&
       source['value'].startsWith('.') &&
-      (statement['specifiers'] as readonly NodeRecord[]).some(
+      nodesOf(statement['specifiers']).some(
         (specifier) => identifierName(specifier['local']) === factory,
       )
     );
@@ -165,15 +168,15 @@ function methodCalls(program: NodeRecord, name: string, method: string): readonl
 function firstRunCall(program: NodeRecord, name: string): NodeRecord | undefined {
   const first = methodCalls(program, name, 'runPromise')[0];
   const call = first === undefined ? undefined : parentOf(parentOf(first) ?? first);
-  if (call === undefined || call['type'] !== 'CallExpression') return undefined;
+  if (call?.['type'] !== 'CallExpression') return undefined;
   return methodCalls(program, name, 'dispose').length === 0 ? undefined : call;
 }
 
 export function importedRuntimeFix(
-  sourceCode: SourceCode,
-  filename: string,
+  file: RuntimeFile,
   init: NodeRecord,
 ): (RuntimeFix & { readonly node: NodeRecord }) | undefined {
+  const { sourceCode } = file;
   const declared = declaredRuntime(init);
   const factory = identifierName(init['callee']);
   const program = programOf(init);
@@ -181,13 +184,7 @@ export function importedRuntimeFix(
   if (!importsRelative(program, factory)) return undefined;
   const call = firstRunCall(program, declared.name);
   if (call === undefined) return undefined;
-  const edits = runtimeUseEdits(
-    sourceCode,
-    filename,
-    program,
-    declared.name,
-    new Set([declared.id]),
-  );
+  const edits = runtimeUseEdits(file, program, declared.name, new Set([declared.id]));
   const spanned = edits === undefined ? undefined : spanningReplacement(sourceCode.text, edits);
   return spanned === undefined ? undefined : { node: call, ...spanned };
 }
@@ -198,12 +195,11 @@ function factoryConsumers(program: NodeRecord, make: NodeRecord): readonly NodeR
   const returned = fn['body'] === make || isSoleReturn(fn, make);
   if (!returned) return [];
   const holder = parentOf(fn);
-  const fnName =
-    fn['type'] === 'FunctionDeclaration'
-      ? identifierName(fn['id'])
-      : holder?.['type'] === 'VariableDeclarator' && holder['init'] === fn
-        ? identifierName(holder['id'])
-        : undefined;
+  const held =
+    holder?.['type'] === 'VariableDeclarator' && holder['init'] === fn
+      ? identifierName(holder['id'])
+      : undefined;
+  const fnName = fn['type'] === 'FunctionDeclaration' ? identifierName(fn['id']) : held;
   if (fnName === undefined) return [];
   return descendantsOf(program).filter((node) => {
     const init = node['init'];
@@ -215,7 +211,7 @@ function factoryConsumers(program: NodeRecord, make: NodeRecord): readonly NodeR
       identifierName(callee) === fnName &&
       identifierName(node['id']) !== undefined &&
       parent?.['type'] === 'VariableDeclaration' &&
-      (parent['declarations'] as readonly unknown[]).length === 1
+      declaratorsOf(parent).length === 1
     );
   });
 }

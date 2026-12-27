@@ -1,6 +1,12 @@
+import { isArray } from '@better-effect/kernel/guards';
 import type { ESTree, Node } from '@oxlint/plugins';
 
-export type NodeRecord = { readonly [key: string]: unknown };
+/**
+ * A syntax tree node, read as a record of unknown properties.
+ *
+ * @see https://better-effect.dev/api/lint/NodeRecord
+ */
+export type NodeRecord = Readonly<Record<string, unknown>>;
 
 const RANGE_LENGTH = 2;
 
@@ -14,6 +20,7 @@ const SKIPPED_KEYS: ReadonlySet<string> = new Set([
   'end',
 ]);
 
+// oxlint-disable-next-line local/no-guard-copy -- kit contract: arrays pass here, unlike the shared isRecord
 export function isRecord(value: unknown): value is NodeRecord {
   return typeof value === 'object' && value !== null;
 }
@@ -67,16 +74,16 @@ export function childNodes(node: NodeRecord): readonly NodeRecord[] {
   );
 }
 
+export function pushChildNodes(stack: NodeRecord[], node: NodeRecord): void {
+  for (const child of childNodes(node)) stack.push(child);
+}
+
 export function nodesOf(list: unknown): readonly NodeRecord[] {
   return Array.isArray(list) ? list.filter(isRecord) : [];
 }
 
-function isList(value: unknown): value is readonly unknown[] {
-  return Array.isArray(value);
-}
-
 function nodesIn(value: unknown): readonly NodeRecord[] {
-  if (isList(value)) return value.filter(isNode);
+  if (isArray(value)) return value.filter(isNode);
   return isNode(value) ? [value] : [];
 }
 
@@ -115,19 +122,19 @@ export function descendantNodes(root: NodeRecord): readonly NodeRecord[] {
     const current = stack.pop();
     if (current === undefined) break;
     found.push(current);
-    for (const child of childNodes(current)) stack.push(child);
+    pushChildNodes(stack, current);
   }
   return found;
 }
 
 export function descendantsInOrder(root: NodeRecord): readonly NodeRecord[] {
   const found: NodeRecord[] = [];
-  const stack: NodeRecord[] = [...childNodes(root)].reverse();
+  const stack: NodeRecord[] = [...childNodes(root)].toReversed();
   while (stack.length > 0) {
     const current = stack.pop();
     if (current === undefined) break;
     found.push(current);
-    for (const child of [...childNodes(current)].reverse()) stack.push(child);
+    for (const child of [...childNodes(current)].toReversed()) stack.push(child);
   }
   return found;
 }
@@ -143,7 +150,7 @@ export function variableDeclarationOf(statement: unknown): NodeRecord | undefine
 
 export function declaratorsOf(statement: unknown): readonly unknown[] {
   const declarations = variableDeclarationOf(statement)?.['declarations'];
-  return isList(declarations) ? declarations : [];
+  return isArray(declarations) ? declarations : [];
 }
 
 export function isInside(node: NodeRecord, outer: NodeRecord): boolean {
@@ -224,6 +231,11 @@ export function nameOrValueOf(node: unknown): string | undefined {
   return typeof node['value'] === 'string' ? node['value'] : undefined;
 }
 
+export function keyTextOf(member: NodeRecord): string | undefined {
+  const key = member['key'];
+  return member['computed'] === true ? stringTextOf(key) : nameOrValueOf(key);
+}
+
 export function rootIdentifier(node: unknown): NodeRecord | undefined {
   let current = node;
   while (isRecord(current)) {
@@ -233,4 +245,23 @@ export function rootIdentifier(node: unknown): NodeRecord | undefined {
     else return undefined;
   }
   return undefined;
+}
+
+export function enclosing(
+  node: NodeRecord,
+  test: (ancestor: NodeRecord) => boolean,
+): NodeRecord | undefined {
+  let current = parentOf(node);
+  while (current !== undefined && !test(current)) current = parentOf(current);
+  return current;
+}
+
+export function programOf(node: NodeRecord): NodeRecord | undefined {
+  return node['type'] === 'Program'
+    ? node
+    : enclosing(node, (ancestor) => ancestor['type'] === 'Program');
+}
+
+export function firstOf(list: unknown): unknown {
+  return isArray(list) ? list.at(0) : undefined;
 }

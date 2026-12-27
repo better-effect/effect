@@ -48,6 +48,11 @@ export const CACHE_TO_IMPORTS_CASES: readonly SiteCase[] = [
   },
   {
     rule: 'migrate-combinators',
+    messageId: 'autoShield',
+    code: "import { Effect } from 'effect';\nEffect.uninterruptible(commit);",
+  },
+  {
+    rule: 'migrate-combinators',
     messageId: 'autoOp',
     code: "import { Effect } from 'effect';\nrun(Effect.succeed(1));",
     filename: 'src/sample.ts',

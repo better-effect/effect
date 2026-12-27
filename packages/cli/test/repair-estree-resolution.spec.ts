@@ -18,6 +18,9 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { widenSpecsForUses } from '../src/repair-use-fixes.ts';
+import { parsedSource, useItem } from './support/use-items.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -334,7 +337,7 @@ async function repair(
   const dir = await makeProject({ ...files, 'package.json': '{"type":"module"}' });
   await linkWorkspace(dir, ['core']);
   const options = maxRounds === undefined ? undefined : { maxRounds };
-  const result = await repairLoop(await projectInfo(dir), ports, options);
+  const result = await valueOfOp(repairLoop(await projectInfo(dir), ports, options));
   return { dir, result, text: await readFileText(dir, 'src/a.ts') };
 }
 
@@ -349,20 +352,6 @@ function once(files: Readonly<Record<string, string>>): () => Promise<Repaired> 
 const namespaced = once({ 'src/a.ts': NAMESPACE, 'src/check.ts': NAMESPACE_CONSUMER });
 const shadowing = once({ 'src/a.ts': SHADOW, 'src/check.ts': SHADOW_CONSUMER });
 
-function scriptedCompiler(): Ports {
-  const lines = MISSING.split('\n');
-  const line = lines.indexOf(BROKEN_SITE) + 1;
-  const column = BROKEN_SITE.indexOf('deliver.(') + 1;
-  const stdout =
-    `src/a.ts(${String(line)},${String(column)}): error TS2345: Argument of type ` +
-    `'Op<string, Boom, { db: Db; }>' is not assignable to parameter of type ` +
-    `'"use: error not declared: Boom"'.`;
-  return {
-    ...nativePorts,
-    exec: { run: async () => await Promise.resolve({ code: 2, stdout, stderr: '' }) },
-  };
-}
-
 describe('repair loop: call-site resolution end to end', () => {
   it(
     '[T-1379] repair writes the operand query for a namespace combinator (valid)',
@@ -376,7 +365,7 @@ describe('repair loop: call-site resolution end to end', () => {
       expect(result.remaining).toEqual([]);
       expect(result.exitCode).toBe(0);
 
-      const again = await repairLoop(await projectInfo(dir), nativePorts);
+      const again = await valueOfOp(repairLoop(await projectInfo(dir), nativePorts));
       expect(again.rounds).toBe(0);
       expect(again.changedFiles).toEqual([]);
       expect(await readFileText(dir, 'src/a.ts')).toBe(text);
@@ -412,9 +401,14 @@ describe('repair loop: call-site resolution end to end', () => {
       ]);
       expect(real.result.exitCode).toBe(3);
 
-      const scripted = await repair({ 'src/a.ts': MISSING }, scriptedCompiler(), 1);
-      expect(scripted.text).toContain("op<{ errors: Boom }>('broken')");
-      expect(scripted.text).not.toContain('typeof deliver.');
+      const source = parsedSource(MISSING);
+      const written = widenSpecsForUses(source, [useItem(source, 'deliver.', 'error', 'Boom')], {
+        file: 'src/a.ts',
+        importStyle: 'packages',
+        extension: '.ts',
+      });
+      expect(written).toContain("op<{ errors: Boom }>('broken')");
+      expect(written).not.toContain('typeof deliver.');
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

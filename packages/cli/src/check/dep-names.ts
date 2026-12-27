@@ -1,5 +1,6 @@
 import { dirname, join, relative, sep } from 'node:path';
 import {
+  ObjectFlags,
   TypeFlags,
   TypeFormatFlags,
   createProgram,
@@ -11,13 +12,25 @@ import {
   readConfigFile,
   sys,
 } from 'typescript';
-import type { Node, Program, SourceFile, Symbol, Type, TypeChecker } from 'typescript';
+import type {
+  Node,
+  Program,
+  SourceFile,
+  Symbol,
+  Type,
+  TypeChecker,
+  TypeReference,
+} from 'typescript';
+import { findConflictingDepNames } from '@better-effect/lint/internal';
+import type { DepDeclaration } from '@better-effect/lint/internal';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, ProjectInfo } from '../types.ts';
 
 export const DEP_NAMES_RULE = '@better-effect/no-conflicting-dep-names';
 
 const OP_BUILDER = 'op';
+
+const MAX_GENERIC_DEPTH = 4;
 
 interface Declared {
   readonly type: Type;
@@ -41,8 +54,19 @@ function isResolved(type: Type): boolean {
   return (type.flags & (TypeFlags.Any | TypeFlags.Unknown)) === 0;
 }
 
-function same(checker: TypeChecker, a: Type, b: Type): boolean {
-  return checker.isTypeAssignableTo(a, b) && checker.isTypeAssignableTo(b, a);
+function isTypeReference(type: Type): type is TypeReference {
+  if ((type.flags & TypeFlags.Object) === 0 || !('objectFlags' in type)) return false;
+  return typeof type.objectFlags === 'number' && (type.objectFlags & ObjectFlags.Reference) !== 0;
+}
+
+function isGeneric(checker: TypeChecker, type: Type, depth = 0): boolean {
+  if ((type.flags & TypeFlags.Instantiable) !== 0) return true;
+  if (depth >= MAX_GENERIC_DEPTH) return false;
+  if (type.isUnionOrIntersection()) {
+    return type.types.some((member) => isGeneric(checker, member, depth + 1));
+  }
+  if (!isTypeReference(type)) return false;
+  return checker.getTypeArguments(type).some((argument) => isGeneric(checker, argument, depth + 1));
 }
 
 function declaredDep(
@@ -53,7 +77,7 @@ function declaredDep(
   cwd: string,
 ): readonly [string, Declared] | undefined {
   const type = checker.getTypeOfSymbolAtLocation(property, argument);
-  if (!isResolved(type)) return undefined;
+  if (!isResolved(type) || isGeneric(checker, type)) return undefined;
   const declaration = property.declarations?.[0];
   const origin =
     declaration !== undefined && !declaration.getSourceFile().isDeclarationFile
@@ -72,6 +96,22 @@ function declaredDep(
   ];
 }
 
+function declaredDepsOfMember(
+  program: Program,
+  checker: TypeChecker,
+  member: Type,
+  argument: Node,
+  cwd: string,
+): readonly (readonly [string, Declared])[] {
+  if (isGeneric(checker, member)) return [];
+  const found: (readonly [string, Declared])[] = [];
+  for (const property of member.getProperties()) {
+    const entry = declaredDep(program, checker, property, argument, cwd);
+    if (entry !== undefined) found.push(entry);
+  }
+  return found;
+}
+
 function declaredDeps(
   program: Program,
   checker: TypeChecker,
@@ -81,14 +121,13 @@ function declaredDeps(
   if (!isCallExpression(call)) return [];
   const argument = call.typeArguments?.[0];
   if (argument === undefined) return [];
-  const deps = checker.getTypeFromTypeNode(argument).getProperty('deps');
+  const spec = checker.getTypeFromTypeNode(argument);
+  if (isGeneric(checker, spec)) return [];
+  const deps = spec.getProperty('deps');
   if (deps === undefined) return [];
-  const found: (readonly [string, Declared])[] = [];
-  for (const property of checker.getTypeOfSymbolAtLocation(deps, argument).getProperties()) {
-    const entry = declaredDep(program, checker, property, argument, cwd);
-    if (entry !== undefined) found.push(entry);
-  }
-  return found;
+  const depsType = checker.getTypeOfSymbolAtLocation(deps, argument);
+  const members = depsType.isIntersection() ? depsType.types : [depsType];
+  return members.flatMap((member) => declaredDepsOfMember(program, checker, member, argument, cwd));
 }
 
 async function packageDirOf(
@@ -115,23 +154,6 @@ async function packageDirOf(
   return result;
 }
 
-function conflictFinding(name: string, places: readonly Declared[]): CheckFinding | undefined {
-  const sorted = [...places].sort((a, b) =>
-    a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1,
-  );
-  const first = sorted[0];
-  if (first === undefined) return undefined;
-  const where = sorted.map((p) => `\`${p.text}\` at ${p.file}:${String(p.line)}`).join(', ');
-  return {
-    rule: DEP_NAMES_RULE,
-    file: first.file,
-    line: first.line,
-    message: `The dep \`${name}\` is declared with different types in one package: ${where}. One wire map cannot serve all of them; give the deps different names, or declare the same type in every op.`,
-  };
-}
-
-type DeclaredTable = Map<string, Map<string, Declared[]>>;
-
 function isProjectSource(program: Program, source: SourceFile): boolean {
   if (source.isDeclarationFile || program.isSourceFileFromExternalLibrary(source)) return false;
   return !source.fileName.split('/').includes('node_modules');
@@ -142,19 +164,17 @@ interface CollectContext {
   readonly checker: TypeChecker;
   readonly project: ProjectInfo;
   readonly ports: Ports;
-  readonly packages: DeclaredTable;
+  readonly found: DepDeclaration[];
   readonly dirCache: Map<string, string>;
 }
 
 async function collectDeclared(root: Node, context: CollectContext): Promise<void> {
-  const { program, checker, project, ports, packages, dirCache } = context;
+  const { program, checker, project, ports, found, dirCache } = context;
   const visit = async (node: Node): Promise<void> => {
     if (isOpBuilder(node)) {
       for (const [name, declared] of declaredDeps(program, checker, node, project.cwd)) {
-        const pkg = await packageDirOf(project.cwd, declared.file, ports, dirCache);
-        const table = packages.get(pkg) ?? new Map<string, Declared[]>();
-        table.set(name, [...(table.get(name) ?? []), declared]);
-        packages.set(pkg, table);
+        const packageDir = await packageDirOf(project.cwd, declared.file, ports, dirCache);
+        found.push({ ...declared, name, packageDir });
       }
     }
     const children: Node[] = [];
@@ -164,19 +184,6 @@ async function collectDeclared(root: Node, context: CollectContext): Promise<voi
     for (const child of children) await visit(child);
   };
   await visit(root);
-}
-
-function conflictsOf(checker: TypeChecker, packages: DeclaredTable): readonly CheckFinding[] {
-  const findings: CheckFinding[] = [];
-  for (const table of packages.values()) {
-    for (const [name, places] of table) {
-      const [head, ...rest] = places;
-      if (head === undefined || rest.every((p) => same(checker, head.type, p.type))) continue;
-      const finding = conflictFinding(name, places);
-      if (finding !== undefined) findings.push(finding);
-    }
-  }
-  return findings;
 }
 
 export async function checkDepNames(
@@ -189,17 +196,22 @@ export async function checkDepNames(
   const parsed = parseJsonConfigFileContent(config.config ?? {}, sys, project.cwd);
   const program = createProgram({ rootNames: parsed.fileNames, options: parsed.options });
   const checker = program.getTypeChecker();
-  const packages: DeclaredTable = new Map();
+  const found: DepDeclaration[] = [];
   const context: CollectContext = {
     program,
     checker,
     project,
     ports,
-    packages,
+    found,
     dirCache: new Map<string, string>(),
   };
   for (const source of program.getSourceFiles()) {
     if (isProjectSource(program, source)) await collectDeclared(source, context);
   }
-  return conflictsOf(checker, packages);
+  return findConflictingDepNames(checker, found).map((conflict) => ({
+    rule: DEP_NAMES_RULE,
+    file: conflict.file,
+    line: conflict.line,
+    message: conflict.message,
+  }));
 }

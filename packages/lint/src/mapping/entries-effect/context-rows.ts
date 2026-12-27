@@ -219,7 +219,7 @@ export const CONTEXT_ROWS: readonly EffectRow[] = Object.freeze([
     member: 'cachedWithTTL',
     type: false,
     core: false,
-    replacement: "`memo(sub, { key: () => 'only', ttl: () => 60_000, shareInFlight: true })`",
+    replacement: "`memo(sub, { key: () => 'only', ttl: () => 60_000, inFlight: 'share' })`",
     line: 2621,
   }),
   Object.freeze({
@@ -251,13 +251,6 @@ export const CONTEXT_ROWS: readonly EffectRow[] = Object.freeze([
     replacement:
       "`signal.addEventListener('abort', () => cleanup(signal.reason), { once: true })`; after the fact: `settle` kind `'aborted'`",
     line: 2625,
-  }),
-  Object.freeze({
-    member: 'uninterruptible',
-    type: false,
-    core: false,
-    replacement: 'N-C08-02: `await use(shield(commit))` in `@better-effect/core`',
-    line: 2626,
   }),
   Object.freeze({
     member: 'uninterruptibleMask',

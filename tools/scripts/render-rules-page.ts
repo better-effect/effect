@@ -2,10 +2,23 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
+import { rowOf } from '@better-effect/lint';
+import type { CatalogueRow } from '@better-effect/lint';
+import type { InternalSetting } from '@better-effect/lint/internal';
+import { isRecord } from '@better-effect/kernel/guards';
+import { repoLint } from '@better-effect/tools-lint-config';
+import { LINT_CONFIG } from '../config/lint/index.ts';
 
 export interface RulesPageMessage {
   readonly what: string;
   readonly fix: string;
+}
+
+export interface RulesPageInternal {
+  readonly gate: string;
+  readonly level: string;
+  readonly files?: readonly string[];
+  readonly reason?: string;
 }
 
 export interface RulesPageRow {
@@ -16,14 +29,22 @@ export interface RulesPageRow {
   readonly presets: readonly string[];
   readonly status: string;
   readonly messages: Readonly<Record<string, RulesPageMessage>>;
+  readonly internal?: readonly RulesPageInternal[];
+}
+
+export type RepositoryRow = Pick<RulesPageRow, 'id' | 'internal'>;
+
+interface OffAtRoot {
+  readonly id: string;
+  readonly reason: string;
 }
 
 export type RulesPage =
   | { readonly kind: 'page'; readonly text: string }
   | { readonly kind: 'incomplete'; readonly ids: readonly string[] };
 
-export const RULES_PAGE_FILE: string = 'docs/rules/lint-rules.md';
-export const RULES_CATALOGUE_SOURCE: string = 'packages/lint/src/catalogue.ts';
+export const RULES_PAGE_FILE = 'docs/rules/lint-rules.md';
+export const RULES_CATALOGUE_SOURCE = 'packages/lint/src/catalogue.ts';
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../..');
 const WRITE_COMMAND = 'node tools/scripts/render-rules-page.ts --write';
@@ -35,6 +56,8 @@ const AUTOFIXES: ReadonlyMap<string, string> = new Map([
   ['suggestion', 'editor suggestion'],
 ]);
 const NO_AUTOFIX = 'none';
+const OFF_AT_ROOT_TITLE = '## Rules that warn at the repository root';
+const OFF_AT_ROOT_HEADER = ['| Rule | Reason |', '| --- | --- |'];
 const RUN_COMMANDS = [
   'eslint --max-warnings 0 .',
   'oxlint --max-warnings 0 .',
@@ -42,6 +65,10 @@ const RUN_COMMANDS = [
 ].join('\n');
 const QUIET_WARNING =
   'Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.';
+const SPEC_RULES_NOTE =
+  'The test files of this repository also run eight `jest/*` rules on `@rstest/core` tests: `jest/` is the name of the lint plugin, not of the test runner.';
+const PRESETS_NOTE =
+  'The `Presets:` line of a rule names the presets that list it. `recommended-type-checked` also runs every rule of `recommended`, `strict-type-checked` also runs every rule of `strict`, and `adopt` runs every rule of `strict` as a warning.';
 const CODE_SPAN = /(`[^`]*`)/;
 const FAILED = 1;
 const MISUSED = 2;
@@ -88,41 +115,117 @@ function introOf(count: number): string {
     '---\ntitle: Lint rules\n---',
     `This page lists the ${String(count)} rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run \`${WRITE_COMMAND}\`.`,
     QUIET_WARNING,
+    SPEC_RULES_NOTE,
+    PRESETS_NOTE,
     `\`\`\`sh\n${RUN_COMMANDS}\n\`\`\``,
   ].join('\n\n');
 }
 
-function byId(left: RulesPageRow, right: RulesPageRow): number {
+function byID(left: RepositoryRow, right: RepositoryRow): number {
   if (left.id === right.id) return 0;
   return left.id < right.id ? -1 : 1;
 }
 
-export function renderRulesPage(rows: readonly RulesPageRow[]): RulesPage {
-  const built = rows.filter((row) => row.status === BUILT).toSorted(byId);
-  const incomplete = built.filter(isIncomplete).map((row) => row.id);
-  if (incomplete.length > 0) return { kind: 'incomplete', ids: incomplete };
-  const blocks = [introOf(built.length), ...built.map(sectionOf)];
-  return { kind: 'page', text: `${blocks.join('\n\n')}\n` };
+function reasonOf(setting: RulesPageInternal): string {
+  const files = setting.files ?? [];
+  const where = files.length === 0 ? '' : `; in ${files.map((file) => `\`${file}\``).join(', ')}`;
+  return `${setting.reason ?? ''}${where}`;
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+function warnAtRootOf(row: RepositoryRow): readonly OffAtRoot[] {
+  return (row.internal ?? [])
+    .filter(
+      (candidate) =>
+        candidate.gate === 'root' &&
+        candidate.level === 'warn' &&
+        candidate.reason !== undefined &&
+        candidate.reason !== '',
+    )
+    .map((setting) => ({ id: row.id, reason: reasonOf(setting) }));
+}
+
+function warnAtRootTable(entries: readonly OffAtRoot[]): string {
+  const lines = entries.map(
+    ({ id, reason }) => `| \`${id}\` | ${readable(reason).replaceAll('|', '\\|')} |`,
+  );
+  return [OFF_AT_ROOT_TITLE, '', ...OFF_AT_ROOT_HEADER, ...lines].join('\n');
+}
+
+const TABLE_CELL_SPLIT = /(?<!\\)\|/;
+const SEPARATOR_CELL = /^-+$/;
+
+function cellsOf(line: string): readonly string[] {
+  return line
+    .slice(1, -1)
+    .split(TABLE_CELL_SPLIT)
+    .map((cell) => cell.trim());
+}
+
+function alignedTable(lines: readonly string[]): readonly string[] {
+  const rows = lines.map(cellsOf);
+  const widths = (rows[0] ?? []).map((_, column) =>
+    Math.max(3, ...rows.map((cells) => (cells[column] ?? '').length)),
+  );
+  return rows.map((cells) => {
+    const padded = widths.map((width, column) => {
+      const cell = cells[column] ?? '';
+      return SEPARATOR_CELL.test(cell) ? '-'.repeat(width) : cell.padEnd(width);
+    });
+    return `| ${padded.join(' | ')} |`;
+  });
+}
+
+function alignTables(text: string): string {
+  const out: string[] = [];
+  let table: string[] = [];
+  const flush = (): void => {
+    out.push(...alignedTable(table));
+    table = [];
+  };
+  for (const line of text.split('\n')) {
+    if (line.startsWith('|')) {
+      table.push(line);
+    } else {
+      if (table.length > 0) flush();
+      out.push(line);
+    }
+  }
+  if (table.length > 0) flush();
+  return out.join('\n');
+}
+
+export function renderRulesPage(
+  rows: readonly RulesPageRow[],
+  repositoryRows: readonly RepositoryRow[] = [],
+): RulesPage {
+  const built = rows.filter((row) => row.status === BUILT).toSorted(byID);
+  const incomplete = built.filter(isIncomplete).map((row) => row.id);
+  if (incomplete.length > 0) return { kind: 'incomplete', ids: incomplete };
+  const offAtRoot = [...built, ...repositoryRows].toSorted(byID).flatMap(warnAtRootOf);
+  const offBlocks = offAtRoot.length === 0 ? [] : [warnAtRootTable(offAtRoot)];
+  const blocks = [introOf(built.length), ...offBlocks, ...built.map(sectionOf)];
+  return { kind: 'page', text: `${blocks.join('\n\n')}\n` };
 }
 
 function isMessage(value: unknown): boolean {
   return isRecord(value) && typeof value['what'] === 'string' && typeof value['fix'] === 'string';
 }
 
+function isInternal(value: unknown): boolean {
+  return isRecord(value) && typeof value['gate'] === 'string' && typeof value['level'] === 'string';
+}
+
 function isRow(value: unknown): value is RulesPageRow {
   if (!isRecord(value)) return false;
   const texts = ['id', 'kind', 'severity', 'fix', 'status'];
-  const { presets, messages } = value;
+  const { presets, messages, internal } = value;
   return (
     texts.every((key) => typeof value[key] === 'string') &&
     Array.isArray(presets) &&
     presets.every((preset) => typeof preset === 'string') &&
     isRecord(messages) &&
-    Object.values(messages).every(isMessage)
+    Object.values(messages).every(isMessage) &&
+    (internal === undefined || (Array.isArray(internal) && internal.every(isInternal)))
   );
 }
 
@@ -132,6 +235,16 @@ async function catalogueRows(source: string): Promise<readonly RulesPageRow[] | 
   const rows: unknown = isRecord(loaded) ? loaded['CATALOGUE'] : undefined;
   return Array.isArray(rows) && rows.every(isRow) ? rows : undefined;
 }
+
+type SettingsOf = (row: CatalogueRow) => readonly InternalSetting[];
+
+const withRepoSettings =
+  (settingsOf: SettingsOf) =>
+  (row: RulesPageRow): RulesPageRow => {
+    if (row.internal !== undefined) return row;
+    const found = rowOf(row.id);
+    return { ...row, internal: found === undefined ? [] : settingsOf(found) };
+  };
 
 function isMode(value: string | undefined): value is Mode {
   return value === '--check' || value === '--write';
@@ -170,7 +283,10 @@ export async function runRulesPage(
   if (command === undefined) return report(USAGE, MISUSED);
   const rows = await catalogueRows(source);
   if (rows === undefined) return report(`${source} has no usable CATALOGUE array`, FAILED);
-  const page = renderRulesPage(rows);
+  const page = renderRulesPage(
+    rows.map(withRepoSettings(repoLint(REPOSITORY_ROOT, LINT_CONFIG).settingsOf)),
+    LINT_CONFIG.borrowed,
+  );
   if (page.kind === 'incomplete') {
     return report(`rules without a message or a fix: ${page.ids.join(', ')}`, FAILED);
   }
@@ -178,7 +294,7 @@ export async function runRulesPage(
     command.file === undefined
       ? path.join(REPOSITORY_ROOT, RULES_PAGE_FILE)
       : path.resolve(command.file);
-  return apply(command.mode, target, page.text);
+  return apply(command.mode, target, alignTables(page.text));
 }
 
 if (process.argv[1] === import.meta.filename) {

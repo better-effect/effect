@@ -6,17 +6,17 @@
  * Clean room (ST-46): written from the better-effect design docs and behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 32 (budget QG-01: 60; DL-79: development-only exports such as `liveOps` do not count).
+ * Runtime exports: 34 (budget QG-01: 60; DL-79: development-only exports such as `liveOps` do not count).
  * Cap rule decided 1 Dec (DL-90, Q-P3-47): the cap counts runtime exports plus hand-written types
  * (about 52 together); the inferred helper types move to the subpath `@better-effect/core/types`
  * (re-exported by `core-types.d.ts`; 26 helper types, 21 hand-written types stay on the main entry).
  *
  * Voice decisions of 1 Dec 2026 (D1 DL-84 to DL-125), applied in this file:
  * - `Tagged` is renamed `NamedError` (DL-123); the instance type is `NamedError<'X'>`.
- * - `settle` is dropped; `settle` is the one way to observe an outcome (DL-91, D-01 / DL-113).
+ * - `asResult` is kept (DL-153 reverses DL-91); `settle` reports all four kinds (D-01 / DL-113).
  * - The op context carries `attempt` (DL-108) and `waitUntil(op)` (DL-102); `random()` is
  *   decided (DL-105).
- * - A bare `timeout` adds `TimeoutError { ms }` (DL-114).
+ * - A bare `timeout` adds `TimeoutLimitError { ms }` (DL-114).
  * - Leases hand back the resource itself: `scope()` gives a `Lease`, `lease.adopt(resource(…))`
  *   gives the value; there is no `.value` (DL-110).
  * - `unreachable()` for impossible branches (DL-122, lint `no-throw-in-op`).
@@ -45,6 +45,7 @@
  *   first use (DL-62).
  * Count: 26 − the removed error class + `unwrap` + `idempotent` + 4 airlock constants = 31.
  * Voice decisions of 30 Nov afternoon: + `yieldNow` (DL-19, listed in G2, missing here until now) = 32 (DL-79).
+ * Decisions of 2 Dec: + `asResult` (DL-153) + `isTransient` (DL-169) = 34.
  */
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -106,7 +107,8 @@ export declare function err<E>(error: E): Err<E>;
  *     queryFn: async ({ signal }) => unwrap(await run(loadUser(id), deps, { signal }))
  *
  * - `failure`: throws the failure itself when it is an `Error` (every `NamedError` instance is one);
- *   any other value is thrown as an `Error` whose `cause` is that value.
+ *   any other value is thrown as an `UnwrapError` with message `unwrap: typed failure` and the
+ *   failure as its `cause`.
  * - `defect`: throws the defect, same object. `aborted`: throws `reason`, same object.
  * - The thrown object is never modified; a result's `errors` list is not attached to it.
  * - Edges only: lint `unwrap-at-edges` (error) rejects it inside an op body, where `use` is the
@@ -151,7 +153,7 @@ export interface Clock {
  *   (D-11, G2 §3.2); this spec uses the `clock` object. See core.md §8, Q-API-core-02.
  * ⚑ D-09 / Q-C10-05 (`random`; recommended, not decided).
  */
-export interface RunContext {
+export interface RunOptions {
   readonly signal?: AbortSignal;
   readonly clock?: Clock;
   readonly random?: () => number;
@@ -176,7 +178,7 @@ export interface RunContext {
  * `deps` is required exactly when the op declares dependencies. `now`, `sleep` and `random` of the
  * D-36 text live in `clock` / `random` here (see Q-P3-54: does `run` follow the same shape).
  */
-export interface CallOptions<R> extends RunContext {
+export interface CallOptions<R> extends RunOptions {
   readonly deps?: R;
 }
 
@@ -269,13 +271,15 @@ export interface OpContext<E, R> {
   /**
    * Which try this is, counted from 1 (tries made so far). The same number appears in spans.
    * Under `retry({ times: n })` the body sees 1 to n + 1 (`times` = extra tries).
+   * Nested work keeps it: an op started with `use` or `waitUntil` sees the attempt of its caller,
+   * and an inner `retry` counts its own tries from 1 (DL-210).
    * D-12 decided 1 Dec (DL-108), like p-retry's `attemptNumber`.
    */
   readonly attempt: number;
 
   /**
    * Hands detached work to the app's long-lived scope (from `wire`): it outlives this run,
-   * its errors go to spans, and shutdown gives it a deadline (`WIRE_DEFAULTS.detachedDeadlineMs`).
+   * its errors go to spans, and shutdown gives it a deadline (`WIRE_DEFAULTS.backgroundDeadline`).
    * Takes an op only; passing a promise is a compile error ("wrap it in an op"). On Workers and
    * Lambda the recipes hand it to the platform's own `waitUntil`.
    * D-05 decided 1 Dec (DL-102); replaces `deps.background.spawn`; lint `no-detached-work` points here.
@@ -292,7 +296,7 @@ export interface OpContext<E, R> {
  *
  * - The name is required. It becomes the `name` of the returned function and feeds the span
  *   (`@better-effect/opentelemetry`), the stack frame and the list of live ops; lint `name-your-ops`
- *   (error) rejects an empty or computed name. `traced('name', x)` is only for extra spans.
+ *   (error) rejects an empty or computed name. `withSpan('name', x)` is only for extra spans.
  * - `op('ping')` with no type argument declares no failures and no deps.
  * - The body is a native async function: breakpoints, stacks and `await` are the platform's (DL-01).
  * - The body's return value becomes `{ kind: "ok", value }`. A value thrown by the body is a
@@ -309,7 +313,7 @@ export declare function op<Spec extends OpSpec = {}>(name: string): <A>(
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Arguments of `run` after the op: deps may be omitted when none are required. */
-export type RunArgs<R> = {} extends R ? [deps?: R, ctx?: RunContext] : [deps: R, ctx?: RunContext];
+export type RunArgs<R> = {} extends R ? [deps?: R, ctx?: RunOptions] : [deps: R, ctx?: RunOptions];
 
 /**
  * Runs an op: `run(op, deps, { signal })`. The only runner (DL-27, one way per task).
@@ -323,7 +327,7 @@ export type RunArgs<R> = {} extends R ? [deps?: R, ctx?: RunContext] : [deps: R,
  *     aborted on entry, the body is never called.
  * - At an edge: `const r = await run(x, deps); if (r.kind !== 'ok') …`, or
  *   `unwrap(await run(x, deps))` when the edge has to throw. In tests:
- *   `expectOk(await run(x, deps))` from `@better-effect/test`.
+ *   `assertOk(await run(x, deps))` from `@better-effect/test`.
  * - An edge that wants the platform's error channel to see a defect (a Lambda log, Sentry)
  *   reports or rethrows `r.defect` itself; `run` does not.
  * - Extra keys in `deps` are accepted (structural typing).
@@ -332,8 +336,8 @@ export type RunArgs<R> = {} extends R ? [deps?: R, ctx?: RunContext] : [deps: R,
  * D-01 decided 1 Dec (DL-113): `settle` is a combinator; `run` and `settle` report the same four kinds.
  * Q-P3-31 decided 30 Nov (DL-62): one result type; field names as in `Result`.
  */
-export declare function run<A, E>(op: Op<A, E>, deps?: object, ctx?: RunContext): Promise<Result<A, E>>;
-export declare function run<A, E, R>(op: Op<A, E, R>, deps: R, ctx?: RunContext): Promise<Result<A, E>>;
+export declare function run<A, E>(op: Op<A, E>, deps?: object, ctx?: RunOptions): Promise<Result<A, E>>;
+export declare function run<A, E, R>(op: Op<A, E, R>, deps: R, ctx?: RunOptions): Promise<Result<A, E>>;
 
 /** A class whose instances an airlock can classify into (any `NamedError` class qualifies). */
 export type FailureClass = abstract new (...args: any[]) => unknown;
@@ -358,6 +362,9 @@ export declare const AIRLOCK_RETRY_BASE_MS: 100;
 export declare const AIRLOCK_RETRY_FACTOR: 2;
 /** Upper bound of one wait, in ms (DL-54). */
 export declare const AIRLOCK_RETRY_MAX_DELAY_MS: 2000;
+
+/** Tells whether a failure carries the flag `transient: true` (DL-169). */
+export declare const isTransient: (failure: unknown) => boolean;
 
 /**
  * How an airlock retries its transient failures. Every field has a named default. Each wait is
@@ -392,27 +399,27 @@ export interface AirlockOptions<C> {
 export interface TransientAirlockOptions<C, T extends readonly TransientClass[]> extends AirlockOptions<C> {
   /**
    * Classes of classified errors that are safe to repeat. A call that ends in one of them is
-   * tried again, and these classes are removed from the returned op's failure type (DL-16).
+   * tried again (DL-16). These classes stay in the returned op's failure type.
    * Only classes whose instances carry `transient: true` are accepted (compile error otherwise);
    * lint `no-unsafe-transient` (error) checks the call sites. A SQL deadlock or serialization
    * failure is transient only on the airlock that wraps the whole transaction, never on a
    * statement-level one (DL-54, Q-P3-19 closed).
-   * ⚑ Q-API-core-13 (open): how the op ends when the tries are used up. The classes are gone
-   *   from `E`, so this spec reports the last transient error as a defect (the original
-   *   classified object); a typed "exhausted" failure is the alternative.
+   * When the retries run out, the op returns the last classified failure as a typed failure
+   * (`err(last)`), exactly like `retry()`: no defect and no wrapper.
+   * Decided: DL-201 (Q-API-core-13 closed).
    */
   readonly transient: T;
   /**
    * How the transient classes are retried. Default: on, with the `AIRLOCK_RETRY_*` constants
    * (3 extra tries, 100 ms base, ×2 with jitter, cap 2 s; DL-54, Q-P3-08 closed).
-   * `false` turns retry off: the listed classes then stay in the failure type, as if no list
+   * `false` turns retry off: the first classified failure is the result, as if no list
    * were given. Code migrated from Effect is written with `retry: false` (DL-56), because
    * Effect's promise wrapper does not retry.
    */
   readonly retry?: AirlockRetry;
 }
 
-/** The same list with retry switched off: nothing is repeated and nothing leaves the failure type. */
+/** The same list with retry switched off: nothing is repeated. */
 export interface NoRetryAirlockOptions<C, T extends readonly TransientClass[]> extends AirlockOptions<C> {
   readonly transient: T;
   readonly retry: false;
@@ -457,7 +464,7 @@ export declare function airlock<C, const T extends readonly TransientClass[]>(
 ): Airlock<C>;
 export declare function airlock<C, const T extends readonly TransientClass[]>(
   options: TransientAirlockOptions<C, T>,
-): Airlock<Exclude<C, InstanceType<T[number]>>>;
+): Airlock<C>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 5. NamedError failures
@@ -468,27 +475,27 @@ export declare function airlock<C, const T extends readonly TransientClass[]>(
  * failures are told apart by the platform field `name`; there is no second discriminant field).
  * `stack` is captured at construction (⚑ D-61 / Q-B-coreother02-04; recommended, not decided).
  */
-export interface NamedError<Tag extends string> extends Error {
-  readonly name: Tag;
+export interface NamedError<Name extends string> extends Error {
+  readonly name: Name;
   /**
    * Wire form: `{ name, ...fields }`. No `stack` and no `cause` unless `cause` is a declared field;
    * the W3C trace id travels instead (a dev-mode opt-in may add the stack locally, never in
    * production). Migrated apps keep `_tag` on the wire through a `@deprecated` mapping.
    * D-24 decided 1 Dec (DL-115, Q-MIG-21 / DL-96).
    */
-  toJSON(): { readonly name: Tag; readonly [field: string]: unknown };
+  toJSON(): { readonly name: Name; readonly [field: string]: unknown };
 }
 
 /**
- * Constructor returned by `NamedError(tag)`. The type argument is the fields object. It cannot
+ * Constructor returned by `NamedError(name)`. The type argument is the fields object. It cannot
  * declare a field called `name` (that is the discriminant): such a class cannot be constructed.
  */
-export interface NamedErrorConstructor<Tag extends string> {
+export interface NamedErrorConstructor<Name extends string> {
   new <Fields extends object = {}>(
     ...args: "name" extends keyof Fields
       ? [fieldsCannotDeclareName: never]
       : {} extends Fields ? [fields?: Fields] : [fields: Fields]
-  ): NamedError<Tag> & Readonly<Fields>;
+  ): NamedError<Name> & Readonly<Fields>;
 }
 
 /**
@@ -503,24 +510,25 @@ export interface NamedErrorConstructor<Tag extends string> {
  * - For failures only: data unions use `kind`; matching is `switch` + `satisfies never` (D-29, DL-118). No metadata such as
  *   exit codes or telemetry levels (⚑ D-35). The one flag core reads is `transient` (DL-54).
  */
-export declare function NamedError<Tag extends string>(tag: Tag): NamedErrorConstructor<Tag>;
+export declare function NamedError<Name extends string>(name: Name): NamedErrorConstructor<Name>;
 
 /**
  * The failure `timeout(op, ms)` adds when no `orElse` is given. `ms` is the configured
- * limit; the message names it. The name is the platform's: `AbortSignal.timeout` aborts with a
- * `DOMException` named `TimeoutError` too. `timeout` returns at the deadline after aborting the
+ * limit; the message names it. The name is not the platform's: `AbortSignal.timeout` aborts with a
+ * `DOMException` named `TimeoutError`. `timeout` returns at the deadline after aborting the
  * signal; it does not wait for code that ignores the signal (like `tokio::time::timeout`).
  * D-03 decided 1 Dec (DL-114); migration maps Effect's timeout failure to this class.
  */
-export declare class TimeoutError extends Error implements NamedError<"TimeoutError"> {
+export declare class TimeoutLimitError extends Error implements NamedError<"TimeoutLimitError"> {
   constructor(fields: { readonly ms: number });
-  readonly name: "TimeoutError";
+  readonly name: "TimeoutLimitError";
   readonly ms: number;
-  toJSON(): { readonly name: "TimeoutError"; readonly [field: string]: unknown };
+  toJSON(): { readonly name: "TimeoutLimitError"; readonly [field: string]: unknown };
 }
 
 /**
- * Marks a branch that cannot happen, like Rust's `panic!`: throws a defect with the message.
+ * Marks a branch that cannot happen, like Rust's `panic!`: throws an `UnreachableError` defect
+ * with the message.
  * The lint `no-throw-in-op` (DL-122) bans `throw` in op bodies; this is the one sanctioned way.
  */
 export declare function unreachable(message?: string): never;
@@ -530,15 +538,15 @@ export declare function unreachable(message?: string): never;
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * What a recovery callback returned, read as "a plain value, or an op to run next".
- * The callback's result is awaited. A function is then run as an op with the same deps and
- * context; anything else is the value. To end in a new typed failure, return an op that fails.
+ * What an `orElse` handler or a `timeout` `orElse` option returned: an op, run next with the same
+ * deps and context. This reads the value of that op, or the awaited value of any other type.
+ * To end in a new typed failure, use `mapError`, or return an op that fails.
  * ⚑ Q-API-core-01 (new; recommended here, not decided).
  */
 export type ReturnedValue<X> = X extends AnyOp ? ValueOf<X> : Awaited<X>;
-/** Typed failures a recovery callback can introduce (through the op it returns). */
+/** Typed failures an `orElse` handler can introduce (through the op it returns). */
 export type ReturnedError<X> = X extends AnyOp ? ErrorOf<X> : never;
-/** Deps a recovery callback can introduce (through the op it returns). */
+/** Deps an `orElse` handler can introduce (through the op it returns). */
 export type ReturnedDeps<X> = Intersect<X extends AnyOp ? Deps<X> : {}>;
 
 /**
@@ -561,11 +569,11 @@ export declare function mapError<A, E, R, E2>(op: Op<A, E, R>, f: (error: E) => 
 export declare function tap<A, E, R>(op: Op<A, E, R>, f: (value: A) => unknown): Op<A, E, R>;
 
 /**
- * Replaces any typed failure. `handler` is called only for a typed failure. It returns a
- * plain value (the op then ends `ok` with it) or an op (run next; its value, failures and
- * deps join the result type). Never called for a defect or an abort.
+ * Replaces any typed failure. `handler` is called only for a typed failure. It returns an op
+ * (run next; its value, failures and deps join the result type); a plain value is a compile
+ * error (DL-337). Never called for a defect or an abort.
  */
-export declare function orElse<A, E, R, X>(
+export declare function orElse<A, E, R, X extends AnyOp>(
   op: Op<A, E, R>,
   handler: (error: E) => X,
 ): Op<A | ReturnedValue<X>, ReturnedError<X>, R & ReturnedDeps<X>>;
@@ -592,8 +600,20 @@ export type UnknownTags<E, H> = unknown extends E
     ? []
     : [unknownTag: Exclude<keyof H, NameOf<E>>];
 
-/** Union of what the given handlers return. */
-export type HandlerReturn<H> = { [K in keyof H]: H[K] extends (error: never) => infer X ? X : never }[keyof H];
+/**
+ * Maps a handler whose result is an op (or a promise of one) to a message literal type, so that
+ * the handler is a compile error. `recover` handlers return values only (DL-337).
+ */
+export type ValueHandlers<H> = {
+  readonly [K in keyof H]: H[K] extends (error: never) => infer X
+    ? [Extract<Awaited<X>, AnyOp>] extends [never]
+      ? H[K]
+      : "recover handler returns an op; use orElse for an op or mapError for a new failure"
+    : H[K];
+};
+
+/** Union of the awaited values the given handlers return. */
+export type HandlerReturn<H> = { [K in keyof H]: H[K] extends (error: never) => infer X ? Awaited<X> : never }[keyof H];
 
 /**
  * Handles failures by `name` and removes the handled classes from `E` (G4 "recover"; DL-58).
@@ -601,25 +621,26 @@ export type HandlerReturn<H> = { [K in keyof H]: H[K] extends (error: never) => 
  *
  * - Only the handler whose key equals the failure's `name` runs, with that failure.
  * - A failure with another name, or with none, passes through unchanged.
- * - A handler returns a plain value or an op, as in `orElse`.
+ * - A handler returns a value (or a promise of one). A function it returns is the value and is never run.
+ * - A handler that returns an op is a compile error: use `orElse` for an op, `mapError` for a new failure.
  * - A key that is not a failure name of `E` is a type error (reported as a missing argument named `unknownTag`).
  * - Never called for a defect or an abort.
  */
 export declare function recover<A, E, R, H extends Handlers<E>>(
   op: Op<A, E, R>,
-  handlers: H,
+  handlers: H & ValueHandlers<H>,
   ...unknownTags: UnknownTags<E, H>
 ): NoInfer<Recovered<Op<A, E, R>, H>>;
 
 /**
- * Result of `recover`: the op with the handled tags removed from its failures, plus whatever
+ * Result of `recover`: the op with the handled tags removed from its failures, plus the values
  * the handlers return. Written over the op type `O` so that inference stays stable when
  * `recover` wraps another generic call inside `use(…)`.
  */
 export type Recovered<O, H> = Op<
-  ValueOf<O> | ReturnedValue<HandlerReturn<H>>,
-  Exclude<ErrorOf<O>, { readonly name: keyof H }> | ReturnedError<HandlerReturn<H>>,
-  Deps<O> & ReturnedDeps<HandlerReturn<H>>
+  ValueOf<O> | HandlerReturn<H>,
+  Exclude<ErrorOf<O>, { readonly name: keyof H }>,
+  Deps<O>
 >;
 
 /**
@@ -641,10 +662,18 @@ export declare function provide<A, E, R, P extends Partial<R>>(op: Op<A, E, R>, 
  * four kinds, so no `settle` is needed there (DL-27).
  * After observing an `aborted` outcome the caller should stop or re-check `signal.aborted`.
  *
- * D-01 decided 1 Dec (DL-113): combinator form, `await use(settle(sub))`. `settle` was dropped
- * (DL-91, Q-P3-39; D-02 closed): `settle` covers it.
+ * D-01 decided 1 Dec (DL-113): combinator form, `await use(settle(sub))`. When only the typed
+ * failure matters, use `asResult` (DL-153).
  */
 export declare function settle<A, E, R>(op: Op<A, E, R>): Op<Result<A, E>, never, R>;
+
+/**
+ * Turns the typed failure of an op into a value. The returned op resolves `ok` with a `Result` of
+ * kind `ok` or `failure`; a defect or an abort of the wrapped op still rejects.
+ *
+ * In a body: `const r = await use(asResult(sub))`. Use `settle` to get all four kinds (DL-153).
+ */
+export declare function asResult<A, E, R>(op: Op<A, E, R>): Op<Result<A, E>, never, R>;
 
 /**
  * Lets an op finish even if the caller is aborted (N-C08-02). Inside, `signal` never aborts.
@@ -818,17 +847,26 @@ export declare function allSettled<A, E, R>(
   options?: AllOptions,
 ): Op<Result<A, E>[], never, R>;
 
+export interface RaceOptions {
+  readonly startLazily?: boolean;
+}
+
 /**
  * First to settle wins, success or typed failure, like `Promise.race` (decided 30 Nov, DL-59:
  * `race` keeps the JavaScript meaning and `any` is exported next to it). The losers are
- * aborted and awaited before `race` ends. Ops are started in order; once the race is
- * decided, ops not yet started never start. An empty input is a defect (`RangeError`).
+ * aborted and awaited before `race` ends. Ops are started in order, an array in one
+ * synchronous pass; a race that the caller aborts during the start pass starts no further
+ * op. An empty input is a defect (`RangeError`).
  * Effect's `race` waits for the first success: the migration writes `any` for it (DL-56).
  */
 export declare function race<const T extends readonly AnyOp[]>(
   ops: T,
+  options?: RaceOptions,
 ): Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>;
-export declare function race<A, E, R>(ops: Iterable<Op<A, E, R>>): Op<A, E, R>;
+export declare function race<A, E, R>(
+  ops: Iterable<Op<A, E, R>>,
+  options?: RaceOptions,
+): Op<A, E, R>;
 
 /**
  * First success wins, like `Promise.any`; a typed failure does not end the race. The losers
@@ -855,21 +893,21 @@ export interface Idempotent {
  * idempotency key (PT-34), or for any read. Returns the same behaviour with the marker set.
  *
  * - `timeout` keeps the marker; `retry` and `fallback` (`@better-effect/schedule`) require it
- *   when the op can fail with `TimeoutError`: retrying a timed-out call that is not idempotent does
+ *   when the op can fail with `TimeoutLimitError`: retrying a timed-out call that is not idempotent does
  *   not compile.
  * - Other combinators return an unmarked op. Mark the op that is retried:
  *   `retry(idempotent(timeout(map(x, f), 2_000)))`.
  * - The marker is a promise by the author; nothing checks it at run time.
- * ⚑ Q-API-core-16 (new, open): should `map`, `tap`, `provide`, `traced` and the other
+ * ⚑ Q-API-core-16 (new, open): should `map`, `tap`, `provide`, `withSpan` and the other
  *   pass-through combinators keep the marker?
  */
 export declare function idempotent<O extends AnyOp>(op: O): O & Idempotent;
 
 /** Options of `timeout`. */
-export interface TimeoutOptions<X> {
+export interface TimeoutOptions<X extends AnyOp> {
   /**
-   * Called once, after the deadline, with the op already aborted. Returns the fallback:
-   * a plain value or an op (run with the caller's deps and signal). A throw is a defect.
+   * Called once, after the deadline, with the op already aborted. Returns the fallback op
+   * (run with the caller's deps and signal). A plain value is a compile error. A throw is a defect.
    */
   readonly orElse: () => X;
 }
@@ -879,7 +917,7 @@ export interface TimeoutOptions<X> {
  *
  * - The op finishes first: its result passes through and the timer is cleared.
  * - The deadline passes first: the op's signal is aborted (reason: a `TimeoutError`), and
- *   `timeout` ends at once with the typed failure `TimeoutError { ms }`, or with `orElse()` when
+ *   `timeout` ends at once with the typed failure `TimeoutLimitError { ms }`, or with `orElse()` when
  *   given. A late result is discarded (⚑ D-03 / Q-U-P02-02: it does not wait for a body
  *   that ignores its signal).
  * - An op that can complete without waiting wins over a deadline of `0`.
@@ -887,16 +925,16 @@ export interface TimeoutOptions<X> {
  *
  * - Idempotency (DL-48): a timed-out call may still be running on the other side. The result
  *   keeps the `Idempotent` marker only when the op had it; `retry` and `fallback` of
- *   `@better-effect/schedule` do not compile around an op that can fail with `TimeoutError` and has
+ *   `@better-effect/schedule` do not compile around an op that can fail with `TimeoutLimitError` and has
  *   no marker.
  *
- * D-03 decided 1 Dec (DL-114): `TimeoutError` in `E`. D-11 decided 1 Dec (DL-107): `timeout` uses the
+ * D-03 decided 1 Dec (DL-114): `TimeoutLimitError` in `E`. D-11 decided 1 Dec (DL-107): `timeout` uses the
  * op clock; in production that is real timers / native `AbortSignal.timeout`; it follows `fakeClock`
  * only when a test passes one to `run`.
  */
-export declare function timeout<A, E, R>(op: Op<A, E, R> & Idempotent, ms: number): NoInfer<Op<A, E | TimeoutError, R> & Idempotent>;
-export declare function timeout<A, E, R>(op: Op<A, E, R>, ms: number): NoInfer<Op<A, E | TimeoutError, R>>;
-export declare function timeout<A, E, R, X>(
+export declare function timeout<A, E, R>(op: Op<A, E, R> & Idempotent, ms: number): NoInfer<Op<A, E | TimeoutLimitError, R> & Idempotent>;
+export declare function timeout<A, E, R>(op: Op<A, E, R>, ms: number): NoInfer<Op<A, E | TimeoutLimitError, R>>;
+export declare function timeout<A, E, R, X extends AnyOp>(
   op: Op<A, E, R>,
   ms: number,
   options: TimeoutOptions<X>,
@@ -953,7 +991,8 @@ export declare const DEFAULT_RELEASE_DEADLINE_MS: 30000;
  *   only the value (⚑ D-39 / Q-U-P02-38). A throw or rejection from `release` is a defect.
  * - `acquire` and `release` are shielded from the caller's abort: an acquisition in
  *   flight finishes and is then released; the using code does not run (⚑ D-39 / Q-B-coreconc01-05).
- * - `release` is bounded by `releaseDeadline`; exceeding it is a defect.
+ * - `release` is bounded by `releaseDeadline`; exceeding it is a defect named
+ *   `ResourceReleaseTimeoutError`.
  */
 export declare function resource<T, E, R>(
   acquire: Op<T, E, R>,

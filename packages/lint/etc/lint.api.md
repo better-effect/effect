@@ -6,14 +6,16 @@
 
 import type { Rule } from '@oxlint/plugins';
 
-// @public (undocumented)
+// @public
 export interface BetterEffectLintPlugin {
     // (undocumented)
     readonly configs: {
         readonly recommended: readonly BetterEffectConfigEntry[];
-        readonly all: readonly BetterEffectConfigEntry[];
+        readonly 'recommended-type-checked': readonly BetterEffectConfigEntry[];
         readonly strict: readonly BetterEffectConfigEntry[];
+        readonly 'strict-type-checked': readonly BetterEffectConfigEntry[];
         readonly 'migrate-from-effect': readonly BetterEffectConfigEntry[];
+        readonly adopt: readonly BetterEffectConfigEntry[];
     };
     // (undocumented)
     readonly meta: {
@@ -21,39 +23,8 @@ export interface BetterEffectLintPlugin {
         readonly version: string;
     };
     // (undocumented)
-    readonly rules: {
-        readonly [K in RuleName]: RuleModule;
-    };
+    readonly rules: Readonly<Record<RuleName, RuleModule>>;
 }
-
-// @public (undocumented)
-export interface Borrowed {
-    // (undocumented)
-    readonly recommended: readonly BorrowedRule[];
-    // (undocumented)
-    readonly typed: readonly BorrowedRule[];
-}
-
-// @public (undocumented)
-export const borrowed: Borrowed;
-
-// @public (undocumented)
-export const BORROWED_TYPESCRIPT_FILES: readonly string[];
-
-// @public (undocumented)
-export interface BorrowedRule {
-    // (undocumented)
-    readonly id: string;
-    // (undocumented)
-    readonly level: RuleLevel;
-    // (undocumented)
-    readonly note: string;
-    // (undocumented)
-    readonly options: readonly unknown[];
-}
-
-// @public (undocumented)
-export function buildPresets(catalogue: readonly CatalogueRow[]): Presets;
 
 // @public (undocumented)
 export interface CallSpec {
@@ -66,48 +37,42 @@ export interface CallSpec {
 // @public (undocumented)
 export function callSpecOf(node: NodeRecord, coreOf: CoreCallee, text?: TextOf, site?: NodeRecord, hoisted?: ReadonlySet<string>): CallSpec | undefined;
 
-// @public (undocumented)
+// @public
 export interface CatalogueRow {
     // (undocumented)
     readonly docRow: string;
-    // Warning: (ae-forgotten-export) The symbol "RuleEngine" needs to be exported by the entry point index.d.ts
+    // Warning: (ae-forgotten-export) The symbol "RuleEngine" needs to be exported by the entry point lint.plugin.d.ts
     //
     // (undocumented)
     readonly engine: RuleEngine;
-    // Warning: (ae-forgotten-export) The symbol "RuleFix" needs to be exported by the entry point index.d.ts
+    // Warning: (ae-forgotten-export) The symbol "RuleFix" needs to be exported by the entry point lint.plugin.d.ts
     //
     // (undocumented)
     readonly fix: RuleFix;
     // (undocumented)
     readonly goal: string;
-    // Warning: (ae-forgotten-export) The symbol "LintHost" needs to be exported by the entry point index.d.ts
+    // Warning: (ae-forgotten-export) The symbol "LintHost" needs to be exported by the entry point lint.plugin.d.ts
     //
     // (undocumented)
     readonly host: readonly LintHost[];
     // (undocumented)
     readonly id: string;
-    // Warning: (ae-forgotten-export) The symbol "InternalSetting" needs to be exported by the entry point index.d.ts
-    //
-    // (undocumented)
-    readonly internal: readonly InternalSetting[];
-    // Warning: (ae-forgotten-export) The symbol "RuleKind" needs to be exported by the entry point index.d.ts
+    // Warning: (ae-forgotten-export) The symbol "RuleKind" needs to be exported by the entry point lint.plugin.d.ts
     //
     // (undocumented)
     readonly kind: RuleKind;
-    // Warning: (ae-forgotten-export) The symbol "CatalogueMessage" needs to be exported by the entry point index.d.ts
+    // Warning: (ae-forgotten-export) The symbol "CatalogueMessage" needs to be exported by the entry point lint.plugin.d.ts
     //
     // (undocumented)
     readonly messages: Readonly<Record<string, CatalogueMessage>>;
     // (undocumented)
     readonly needs: RuleNeeds;
-    // Warning: (ae-forgotten-export) The symbol "PresetName" needs to be exported by the entry point index.d.ts
+    // Warning: (ae-forgotten-export) The symbol "PresetName" needs to be exported by the entry point lint.plugin.d.ts
     //
     // (undocumented)
     readonly presets: readonly PresetName[];
     // (undocumented)
     readonly renamedFrom?: string;
-    // Warning: (ae-forgotten-export) The symbol "CompilerFlagNeed" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     readonly requires?: readonly CompilerFlagNeed[];
     // (undocumented)
@@ -116,47 +81,71 @@ export interface CatalogueRow {
     readonly status: 'built' | 'backlog';
 }
 
+// Warning: (ae-forgotten-export) The symbol "CheckDefaults" needs to be exported by the entry point lint.plugin.d.ts
+//
 // @public (undocumented)
 export const CHECK_DEFAULTS: CheckDefaults;
 
 // @public
-export interface CheckDefaults {
-    readonly agentBatchSize: number;
-    readonly duplicateMinLines: number;
-    readonly duplicateMinTokens: number;
+export type CompilerFlag = 'isolatedDeclarations' | 'strictNullChecks';
+
+// @public
+export interface CompilerFlagNeed {
+    // (undocumented)
+    readonly flag: CompilerFlag;
+    // (undocumented)
+    readonly value: boolean;
 }
 
-// @public (undocumented)
-export function checkFixMessages(plugin: FixMessagePlugin): readonly FixMessageFinding[];
+// @public
+export type CompilerFlags = Readonly<Partial<Record<CompilerFlag, boolean>>>;
 
 // @public
 export type Confidence = 'high' | 'medium' | 'low';
 
-// @public (undocumented)
-export const configs: Readonly<Record<PresetName, readonly FlatConfigEntry[]>>;
-
-// @public (undocumented)
+// @public
 export type CoreCallee = (callee: unknown) => string | undefined;
 
-// @public (undocumented)
+// @public
+export const DEFAULT_RECOMMENDED_COMPLEXITY = 15;
+
+// @public
+export const DEFAULT_RECOMMENDED_MAX_DEPTH = 4;
+
+// @public
+export const DEFAULT_RECOMMENDED_MAX_LINES_PER_FUNCTION = 600;
+
+// @public
+export const DEFAULT_STRICT_COMPLEXITY = 10;
+
+// @public
+export const DEFAULT_STRICT_MAX_DEPTH = 3;
+
+// @public
+export const DEFAULT_STRICT_MAX_LINES_PER_FUNCTION = 400;
+
+// @public
+export function filterByCompilerFlags(entries: readonly FlatConfigEntry[], flags: CompilerFlags, rows?: readonly CatalogueRow[]): FlagFilteredEntries;
+
+// @public
 export const FIX_MESSAGE_MISSING = "better-effect/fix-message-missing";
 
 // @public
 export type FixKind = 'auto' | 'suggest' | 'manual';
 
-// @public (undocumented)
+// @public
 export interface FixMessageFinding {
     // (undocumented)
     readonly id: typeof FIX_MESSAGE_MISSING;
     // (undocumented)
     readonly message: string;
     // (undocumented)
-    readonly messageId: string;
+    readonly messageID: string;
     // (undocumented)
     readonly rule: string;
 }
 
-// @public (undocumented)
+// @public
 export interface FixMessagePlugin {
     // (undocumented)
     readonly rules: Readonly<Record<string, {
@@ -166,7 +155,15 @@ export interface FixMessagePlugin {
     }>>;
 }
 
-// @public (undocumented)
+// @public
+export interface FlagFilteredEntries {
+    // (undocumented)
+    readonly entries: readonly FlatConfigEntry[];
+    // (undocumented)
+    readonly leftOut: readonly LeftOutRule[];
+}
+
+// @public
 export interface FlatConfigEntry {
     // (undocumented)
     readonly files?: readonly string[];
@@ -174,27 +171,27 @@ export interface FlatConfigEntry {
     readonly name: string;
     // (undocumented)
     readonly plugins: Readonly<Record<string, YagniPlugin>>;
-    // Warning: (ae-forgotten-export) The symbol "RuleEntry" needs to be exported by the entry point index.d.ts
+    // Warning: (ae-forgotten-export) The symbol "RuleEntry" needs to be exported by the entry point lint.plugin.d.ts
     //
     // (undocumented)
     readonly rules: Readonly<Record<string, RuleEntry>>;
 }
 
 // @public
-export const GENERATED_NAMES: readonly GeneratedName[];
-
-// @public
-export type GeneratedModuleId = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts';
+export type GeneratedModuleID = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts';
 
 // @public
 export interface GeneratedName {
-    readonly module: GeneratedModuleId;
+    // (undocumented)
+    readonly module: GeneratedModuleID;
+    // (undocumented)
     readonly name: string;
+    // (undocumented)
     readonly typeOnly: boolean;
 }
 
 // @public
-export type GroupId = `MG-${string}` | `OQ:D-${string}` | `OS-${string}` | `TL-${string}` | 'IL';
+export type GroupID = `MG-${string}` | `OQ:D-${string}` | `OS-${string}` | `TL-${string}` | 'IL';
 
 // @public
 export type GuideAnchor = 'workflow' | 'hosts' | 'imports' | 'tagged-errors' | 'generators' | 'combinators' | 'flip' | 'pipe' | 'recover' | 'promise-interop' | 'error-handling' | 'compensation-settle' | 'time' | 'concurrency' | 'timeout' | 'retry' | 'retry-on-value' | 'cache-memo' | 'services-wire' | 'runtime-lazy' | 'running' | 'resources' | 'logging' | 'pr55-worked-example' | 'offline-install' | 'not-yet-covered' | `rule-${string}`;
@@ -204,82 +201,79 @@ export const KNOWN_NAMES: readonly KnownName[];
 
 // @public
 export interface KnownName {
+    // (undocumented)
     readonly from: Exclude<TargetPackage, 'platform'>;
+    // (undocumented)
     readonly name: string;
+    // (undocumented)
     readonly typeOnly: boolean;
 }
 
 // @public
-export const MAPPING: readonly MappingEntry[];
-
-// @public
-export const MAPPING_HASH: string;
+export interface LeftOutRule {
+    // (undocumented)
+    readonly flag: CompilerFlag;
+    // (undocumented)
+    readonly line: string;
+    // (undocumented)
+    readonly rule: string;
+}
 
 // @public
 export interface MappingEntry {
+    // (undocumented)
     readonly anchor: GuideAnchor;
+    // (undocumented)
     readonly confidence: Confidence;
+    // (undocumented)
     readonly decisions: readonly string[];
+    // (undocumented)
     readonly deviations: readonly string[];
+    // (undocumented)
     readonly dual: boolean;
+    // (undocumented)
     readonly fix: FixKind;
-    readonly group: GroupId;
+    // (undocumented)
+    readonly group: GroupID;
+    // (undocumented)
     readonly introduces: readonly string[];
+    // (undocumented)
     readonly key: string;
+    // (undocumented)
     readonly kind: 'value' | 'type';
+    // (undocumented)
     readonly member: string;
+    // (undocumented)
     readonly module: string;
+    // (undocumented)
     readonly outcome: SiteOutcome;
+    // (undocumented)
     readonly ownsCallbackReturns: boolean;
+    // (undocumented)
     readonly replacement: string;
-    readonly rule: RuleId;
+    // (undocumented)
+    readonly rule: RuleID;
+    // (undocumented)
     readonly semantics: readonly string[];
+    // (undocumented)
     readonly source: string;
+    // (undocumented)
     readonly target: TargetPackage;
+    // (undocumented)
     readonly testOnlyIntroduces: readonly string[];
 }
 
 // @public
-export const MESSAGE_KEY_WINS: ReadonlySet<string>;
+export type NodeRecord = Readonly<Record<string, unknown>>;
 
 // @public
-export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>>;
-
-// @public (undocumented)
-export type NodeRecord = {
-    readonly [key: string]: unknown;
-};
-
-// @public (undocumented)
-export const OXLINT_PRESET_FILES: readonly PresetName[];
-
-// @public (undocumented)
 const plugin: YagniPlugin;
 export default plugin;
-export { plugin }
 
-// @public (undocumented)
-export const PLUGIN_PREFIX = "@better-effect";
-
-// @public (undocumented)
-export function presetRowIds(name: PresetName): readonly string[];
-
-// @public (undocumented)
-export type PresetRules = Readonly<Record<string, RuleLevel>>;
-
-// @public (undocumented)
-export type Presets = Readonly<Record<PresetName, PresetRules>>;
-
-// @public (undocumented)
-export const presets: Presets;
-
-// @public (undocumented)
+// @public
 export type QualifiedRuleName = `@better-effect/${RuleName}`;
 
-// @public (undocumented)
-export function renderOxlintPreset(name: PresetName): string;
-
-// @public (undocumented)
+// @public
 export function rowOf(id: string): CatalogueRow | undefined;
 
 // @public
@@ -289,12 +283,9 @@ export interface RuleHints {
 }
 
 // @public
-export type RuleId = 'migrate-imports' | 'migrate-pipe' | 'migrate-tagged-error' | 'migrate-gen' | 'migrate-promise-interop' | 'migrate-combinators' | 'migrate-error-handling' | 'migrate-time' | 'migrate-concurrency' | 'migrate-schedule' | 'migrate-cache' | 'migrate-services' | 'migrate-run' | 'migrate-resources' | 'migrate-logging' | 'migrate-schema';
+export type RuleID = 'migrate-imports' | 'migrate-pipe' | 'migrate-tagged-error' | 'migrate-gen' | 'migrate-promise-interop' | 'migrate-combinators' | 'migrate-error-handling' | 'migrate-time' | 'migrate-concurrency' | 'migrate-schedule' | 'migrate-cache' | 'migrate-services' | 'migrate-run' | 'migrate-resources' | 'migrate-logging' | 'migrate-option' | 'migrate-schema';
 
-// @public (undocumented)
-export type RuleLevel = 'error' | 'warn' | 'off';
-
-// @public (undocumented)
+// @public
 export interface RuleMeta {
     // (undocumented)
     readonly cites: readonly string[];
@@ -314,12 +305,10 @@ export interface RuleMeta {
     readonly tier: 1 | 2;
 }
 
-// @public (undocumented)
+// @public
 export interface RuleModule {
     // (undocumented)
-    readonly create: (context: unknown) => {
-        readonly [selector: string]: (node: never) => void;
-    };
+    readonly create: (context: unknown) => Readonly<Record<string, (node: never) => void>>;
     // (undocumented)
     readonly meta: {
         readonly type: 'problem' | 'suggestion';
@@ -330,23 +319,21 @@ export interface RuleModule {
         readonly fixable?: 'code';
         readonly hasSuggestions?: boolean;
         readonly schema: readonly object[];
-        readonly messages: {
-            readonly [messageId: string]: string;
-        };
+        readonly messages: Readonly<Record<string, string>>;
     };
 }
 
-// @public (undocumented)
-export type RuleName = 'no-unsafe-transient' | 'core-mcwa-only' | 'explicit-return-type' | 'explicit-scope-exit' | 'forward-signal' | 'loop-checks-signal' | 'max-wrapper-depth' | 'migrate-cache' | 'migrate-combinators' | 'migrate-concurrency' | 'migrate-error-handling' | 'migrate-gen' | 'migrate-imports' | 'migrate-logging' | 'migrate-pipe' | 'migrate-promise-interop' | 'migrate-resources' | 'migrate-run' | 'migrate-schedule' | 'migrate-schema' | 'migrate-services' | 'migrate-tagged-error' | 'migrate-time' | 'name-your-ops' | 'no-ambient-clock' | 'no-ambient-deps' | 'no-catch-all-in-op' | 'no-comments' | 'no-detached-work' | 'no-duration-string' | 'no-dynamic-span-name' | 'no-effect-data-shape' | 'no-effect-import' | 'no-escaping-lease-value' | 'no-fail-without-return' | 'no-floating-op' | 'no-floating-spawn' | 'no-generator-ops' | 'no-generic-error' | 'no-handle-in-op-body' | 'no-ignored-outcome' | 'no-instanceof-failure' | 'no-instant-network-retry' | 'no-leaked-secret' | 'no-leaky-failure-body' | 'no-magic-option-values' | 'no-manual-release' | 'no-nested-run' | 'no-nonexhaustive-switch' | 'no-orphan-promise' | 'no-pipe-chains' | 'no-platform-duplicate' | 'no-promise-all-in-op' | 'no-raw-throwing-call' | 'no-renamed-api' | 'no-result-in-factory' | 'no-retry-if' | 'no-runtime-sniffing' | 'airlock-at-edges' | 'no-shared-op-state' | 'no-signal-swallow' | 'no-suspicious-duration' | 'no-name-class-mismatch' | 'no-tag-on-data' | 'no-throw-in-op' | 'no-throwing-parse' | 'no-top-level-await' | 'kernel-boundary' | 'no-weakmap-side-table' | 'no-unannotated-factory' | 'no-unbounded-capacity' | 'no-unbounded-repeat' | 'no-underscore-tag' | 'no-unfiltered-retry' | 'no-unlisted-secret' | 'no-undeclared-use' | 'no-unmapped-failure' | 'no-unused-deps' | 'no-use-in-stream-callback' | 'race-semantics' | 'require-abandon-after' | 'require-using' | 'suggest-extract' | 'no-duplicate-error-name' | 'unwrap-at-edges';
+// @public
+export type RuleName = 'no-unsafe-transient' | 'core-mcwa-only' | 'explicit-return-type' | 'explicit-scope-exit' | 'fallible-returns-result' | 'forward-signal' | 'check-signal-in-loops' | 'max-wrapper-depth' | 'migrate-cache' | 'migrate-combinators' | 'migrate-concurrency' | 'migrate-error-handling' | 'migrate-gen' | 'migrate-imports' | 'migrate-logging' | 'migrate-option' | 'migrate-pipe' | 'migrate-promise-interop' | 'migrate-resources' | 'migrate-run' | 'migrate-schedule' | 'migrate-schema' | 'migrate-services' | 'migrate-tagged-error' | 'migrate-time' | 'name-your-ops' | 'no-ambient-clock' | 'no-ambient-deps' | 'no-catch-all-in-op' | 'no-comments' | 'no-wildcard-module-syntax' | 'no-detached-work' | 'no-duration-string' | 'no-dynamic-span-name' | 'no-traced-single-op' | 'no-effect-data-shape' | 'no-effect-import' | 'no-escaping-lease-value' | 'no-fail-without-return' | 'no-floating-op' | 'no-foreign-fail' | 'no-floating-spawn' | 'no-generator-ops' | 'no-generic-error' | 'no-hand-rolled-cache' | 'no-handle-in-op-body' | 'no-ignored-outcome' | 'no-instanceof-failure' | 'no-instant-network-retry' | 'no-leaked-secret' | 'no-leaky-failure-body' | 'no-magic-option-values' | 'no-manual-release' | 'no-mixed-breakers' | 'no-mixed-rate-limiters' | 'no-nested-run' | 'no-nonexhaustive-switch' | 'no-orphan-promise' | 'no-pipe-chains' | 'no-platform-duplicate' | 'no-promise-all-in-op' | 'no-raw-library-call' | 'no-raw-throw' | 'no-renamed-api' | 'no-result-in-factory' | 'no-retry-if' | 'no-runtime-sniffing' | 'airlock-at-edges' | 'no-shared-op-state' | 'no-signal-swallow' | 'no-suspicious-duration' | 'no-name-class-mismatch' | 'no-tag-on-data' | 'no-throw-in-op' | 'no-throwing-parse' | 'no-top-level-await' | 'kernel-boundary' | 'no-io-outside-op' | 'no-repo-paths' | 'no-weakmap-side-table' | 'no-unannotated-factory' | 'no-unbounded-capacity' | 'no-unbounded-repeat' | 'no-underscore-tag' | 'no-unfiltered-retry' | 'no-unlisted-secret' | 'no-undeclared-use' | 'no-unmapped-failure' | 'no-untyped-failure' | 'no-unused-deps' | 'no-unwrap-as-throw' | 'no-use-in-stream-callback' | 'no-wire-deps' | 'race-semantics' | 'bound-hard-deadlines' | 'no-undisposed-handle' | 'see-link-resolves' | 'suggest-extract' | 'no-duplicate-error-name' | 'unwrap-at-edges' | 'transient-flag';
 
-// @public (undocumented)
+// @public
 export type RuleNeeds = 'syntax' | 'syntax-subset' | 'types';
 
-// @public (undocumented)
+// @public
 export interface RuleOptions {
     // (undocumented)
     'airlock-at-edges': {
-        readonly borderDirs?: readonly string[];
+        readonly airlockDirs?: readonly string[];
         readonly allowDirs?: readonly string[];
         readonly airlockModules?: readonly string[];
     };
@@ -355,13 +342,19 @@ export interface RuleOptions {
         readonly fixWith?: 'abort' | 'join';
     };
     // (undocumented)
+    'fallible-returns-result': {
+        readonly airlockDirs?: readonly string[];
+        readonly airlockModules?: readonly string[];
+    };
+    // (undocumented)
     'no-ambient-clock': {
-        readonly sources?: readonly ('Date.now' | 'new Date' | 'setTimeout' | 'Math.random')[];
+        readonly sources?: readonly ('Date.now' | 'new Date' | 'setTimeout' | 'setInterval' | 'Math.random' | 'crypto.randomUUID' | 'crypto.getRandomValues')[];
     };
     // (undocumented)
     'no-duplicate-error-name': {
         readonly scope?: 'package' | 'workspace';
         readonly platformNames?: 'errors' | 'all';
+        readonly namedErrorModules?: readonly string[];
     };
     // (undocumented)
     'no-handle-in-op-body': {
@@ -382,7 +375,7 @@ export interface RuleOptions {
     };
     // (undocumented)
     'no-suspicious-duration': {
-        readonly minMs?: number;
+        readonly minimum?: number;
     };
     // (undocumented)
     'no-unbounded-capacity': {
@@ -396,14 +389,14 @@ export interface RuleOptions {
     'unwrap-at-edges': {
         readonly edgeDirs?: readonly string[];
         readonly anywhere?: boolean;
-        readonly borderDirs?: readonly string[];
+        readonly airlockDirs?: readonly string[];
         readonly allowDirs?: readonly string[];
         readonly unwrapModules?: readonly string[];
     };
 }
 
-// @public (undocumented)
-export type Severity = RuleLevel;
+// @public
+export type Severity = 'error' | 'warn' | 'off';
 
 // @public
 export type SiteOutcome = 'exact' | 'inferred' | 'defaulted' | 'fallback';
@@ -414,8 +407,10 @@ export type TargetPackage = '@better-effect/core' | '@better-effect/schedule' | 
 // @public (undocumented)
 export type TextOf = (node: NodeRecord) => string;
 
-// @public (undocumented)
+// @public
 export interface YagniPlugin {
+    // Warning: (ae-forgotten-export) The symbol "Borrowed" needs to be exported by the entry point lint.plugin.d.ts
+    //
     // (undocumented)
     readonly borrowed: Borrowed;
     // (undocumented)
@@ -425,7 +420,7 @@ export interface YagniPlugin {
         readonly name: string;
         readonly version: string;
     };
-    // Warning: (ae-forgotten-export) The symbol "YagniRule" needs to be exported by the entry point index.d.ts
+    // Warning: (ae-forgotten-export) The symbol "YagniRule" needs to be exported by the entry point lint.plugin.d.ts
     //
     // (undocumented)
     readonly rules: Readonly<Record<string, YagniRule>>;
@@ -433,7 +428,7 @@ export interface YagniPlugin {
 
 // Warnings were encountered during analysis:
 //
-// dist/types.d.ts:100:9 - (ae-forgotten-export) The symbol "BetterEffectConfigEntry" needs to be exported by the entry point index.d.ts
+// dist/types.d.ts:121:9 - (ae-forgotten-export) The symbol "BetterEffectConfigEntry" needs to be exported by the entry point lint.plugin.d.ts
 
 // (No @packageDocumentation comment for this package)
 

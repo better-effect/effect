@@ -1,4 +1,3 @@
-import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Node } from '@oxlint/plugins';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -51,11 +50,4 @@ const createNoUndeclaredUseRule = (): YagniRule =>
     }),
   });
 
-const withEslintCreate = (rule: YagniRule): YagniRule => {
-  eslintCompatPlugin({ rules: { 'no-undeclared-use': rule } });
-  return rule;
-};
-
-export const noUndeclaredUseRule: YagniRule = Object.freeze(
-  withEslintCreate(createNoUndeclaredUseRule()),
-);
+export const noUndeclaredUseRule: YagniRule = Object.freeze(createNoUndeclaredUseRule());

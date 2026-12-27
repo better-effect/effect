@@ -63,7 +63,8 @@ async function reportedFor(code: string, file = SOURCE_FILE): Promise<readonly R
 }
 
 async function expectRows(rows: readonly Row[]): Promise<void> {
-  for (const row of rows) expect(await reportedFor(row.code), row.title).toEqual(row.reported);
+  for (const row of rows)
+    expect(await reportedFor(row.code), row.title).toStrictEqual(row.reported);
 }
 
 const REPORTED_DIRECTIVES: readonly Row[] = [
@@ -208,7 +209,7 @@ describe('side-table-disables', () => {
     async () => {
       await expectRows(IGNORED_DIRECTIVES);
       const multiline = lines(`/* eslint-disable-line`, `   ${GUARDED_RULE} */`, TABLE);
-      expect(await reportedFor(multiline)).toEqual([own(3)]);
+      expect(await reportedFor(multiline)).toStrictEqual([own(3)]);
       const diagnostic = (await resultOf(multiline, SOURCE_FILE)).messages.find(
         ({ ruleId, line }) => ruleId === null && line === 1,
       );
@@ -221,7 +222,7 @@ describe('side-table-disables', () => {
     '[UD-04][regression] a next-line directive without an id gets only the report of the rule',
     async () => {
       const code = withTable(`// eslint-disable-next-line ${GUARDED_RULE}`);
-      expect(await reportedFor(code)).toEqual([[COVERED, 1, 1]]);
+      expect(await reportedFor(code)).toStrictEqual([[COVERED, 1, 1]]);
     },
     LINT_TIMEOUT_MS,
   );
@@ -234,7 +235,7 @@ describe('side-table-disables', () => {
         `// eslint-disable-next-line ${GUARDED_RULE}`,
         TABLE,
       );
-      expect(await reportedFor(code)).toEqual([undecided(2)]);
+      expect(await reportedFor(code)).toStrictEqual([undecided(2)]);
     },
     LINT_TIMEOUT_MS,
   );
@@ -244,7 +245,7 @@ describe('side-table-disables', () => {
     async () => {
       expect(
         await reportedFor(withTable(`/* eslint-disable ${GUARDED_RULE} */`), TEST_FILE),
-      ).toEqual([]);
+      ).toStrictEqual([]);
     },
     LINT_TIMEOUT_MS,
   );
@@ -255,7 +256,7 @@ describe('side-table-disables', () => {
       const reported = await reportedFor(
         lines(`/* eslint-disable ${GUARDED_RULE} */`, 'const = ;'),
       );
-      expect(reported.map(([name]) => name)).toEqual([FATAL]);
+      expect(reported.map(([name]) => name)).toStrictEqual([FATAL]);
     },
     LINT_TIMEOUT_MS,
   );
@@ -274,7 +275,10 @@ describe('side-table-disables', () => {
     async () => {
       const first = `/* eslint-disable-next-line ${GUARDED_RULE} */`;
       const code = lines(`${first} /* eslint-disable-next-line "${GUARDED_RULE}"`, ' */', TABLE);
-      expect(await reportedFor(code)).toEqual([[COVERED, 1, 1], undecided(1, first.length + 2)]);
+      expect(await reportedFor(code)).toStrictEqual([
+        [COVERED, 1, 1],
+        undecided(1, first.length + 2),
+      ]);
     },
     LINT_TIMEOUT_MS,
   );

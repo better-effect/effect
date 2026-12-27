@@ -1,11 +1,11 @@
+import { causeOf, op, panic } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { randomUUID } from 'node:crypto';
+import { attempt } from './airlocks/attempt.ts';
 import type { Ports } from './ports.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export const ATOMIC_TEMP_SUFFIX = '.be-tmp-';
-
-function messageOf(value: unknown): string {
-  return value instanceof Error ? value.message : String(value);
-}
 
 export function incompleteFileError(
   path: string,
@@ -14,29 +14,26 @@ export function incompleteFileError(
 ): AggregateError {
   return new AggregateError(
     [cause, removal],
-    `${messageOf(cause)}; the incomplete file ${path} could not be removed: ${messageOf(removal)}; delete it by hand`,
+    `${errorMessage(cause)}; the incomplete file ${path} could not be removed: ${errorMessage(removal)}; delete it by hand`,
   );
 }
 
-export async function writeAtomic(ports: Ports, path: string, content: string): Promise<void> {
-  const { fs } = ports;
-  const temp = `${path}${ATOMIC_TEMP_SUFFIX}${randomUUID()}`;
-  let owned = fs.createText === undefined;
-  try {
-    if (fs.createText === undefined) {
-      await fs.writeText(temp, content);
-    } else {
-      await fs.createText(temp, content);
-      owned = true;
-    }
-    await fs.rename(temp, path);
-  } catch (cause) {
-    if (!owned) throw cause;
-    try {
-      await fs.remove(temp);
-    } catch (removal) {
-      throw incompleteFileError(temp, cause, removal);
-    }
-    throw cause;
-  }
-}
+export const writeAtomic = (ports: Ports, path: string, content: string): Op<void> =>
+  op('writeAtomic')(async (): Promise<void> => {
+    const { fs } = ports;
+    const hasCreate = fs.createText !== undefined;
+    const temp = `${path}${ATOMIC_TEMP_SUFFIX}${randomUUID()}`;
+    const created = await attempt(async () =>
+      fs.createText === undefined ? fs.writeText(temp, content) : fs.createText(temp, content),
+    );
+    if (created.kind !== 'ok' && hasCreate) return panic(causeOf(created));
+    const renamed =
+      created.kind === 'ok' ? await attempt(async () => fs.rename(temp, path)) : created;
+    if (renamed.kind === 'ok') return;
+    const removed = await attempt(async () => fs.remove(temp));
+    return panic(
+      removed.kind === 'ok'
+        ? causeOf(renamed)
+        : incompleteFileError(temp, causeOf(renamed), causeOf(removed)),
+    );
+  });

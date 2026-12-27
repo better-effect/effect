@@ -1,7 +1,8 @@
 import { isEmitted } from '../../kit/emitted-names.ts';
-import { asNode, isRecord, parentOf, stringTextOf } from '../../kit/ast.ts';
+import { asNode, isRecord, nodesOf, parentOf, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { coreNames, enclosingFunction, localNameOf } from '../../kit/core-ops.ts';
+import { childOf, listOf } from '../../kit/node-guards.ts';
 
 export function programOf(node: NodeRecord): NodeRecord | undefined {
   let current: NodeRecord | undefined = node;
@@ -12,7 +13,7 @@ export function programOf(node: NodeRecord): NodeRecord | undefined {
 function calledName(callee: NodeRecord): unknown {
   if (callee['type'] === 'Identifier') return callee['name'];
   if (callee['type'] !== 'MemberExpression') return undefined;
-  const property = callee['property'] as NodeRecord | undefined;
+  const property = childOf(callee, 'property');
   return callee['computed'] === true ? stringTextOf(property) : property?.['name'];
 }
 
@@ -50,7 +51,7 @@ function isUnresolvedUse(call: NodeRecord): boolean {
 export function useWrapperOf(call: NodeRecord): NodeRecord | undefined {
   const outer = parentOf(call);
   if (outer?.['type'] !== 'CallExpression') return undefined;
-  const args = outer['arguments'] as readonly NodeRecord[];
+  const args = nodesOf(outer['arguments']);
   const callee = outer['callee'];
   if (args.length !== 1 || args[0] !== call || !isRecord(callee)) return undefined;
   if (!isUseCallee(callee, call)) return undefined;
@@ -65,7 +66,7 @@ function reachesUse(call: NodeRecord): boolean {
   if (outer?.['type'] !== 'CallExpression' || !isRecord(callee) || !isUseLike(callee, call)) {
     return false;
   }
-  const args = outer['arguments'] as readonly NodeRecord[];
+  const args = nodesOf(outer['arguments']);
   return args.includes(call) && useWrapperOf(call) === undefined;
 }
 
@@ -84,7 +85,7 @@ function reachesRun(call: NodeRecord): boolean {
   const outer = parentOf(call);
   const callee = outer?.['callee'];
   if (outer?.['type'] !== 'CallExpression' || !isRecord(callee)) return false;
-  const args = outer['arguments'] as readonly NodeRecord[];
+  const args = nodesOf(outer['arguments']);
   return args.includes(call) && isCoreMember(callee, programOf(call), 'run');
 }
 
@@ -92,7 +93,7 @@ export function isProvidedOp(call: NodeRecord): boolean {
   const outer = parentOf(call);
   const callee = outer?.['callee'];
   if (outer?.['type'] !== 'CallExpression' || !isRecord(callee)) return false;
-  const first = (outer['arguments'] as readonly unknown[])[0];
+  const first = listOf(outer['arguments'])[0];
   return first === call && isCoreMember(callee, programOf(call), 'provide');
 }
 

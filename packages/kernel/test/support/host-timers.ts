@@ -1,5 +1,19 @@
+import { deferred } from './deferred.ts';
+
 export async function nextTask(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0));
+  const fired = deferred<undefined>();
+  setTimeout(() => {
+    fired.resolve(undefined);
+  }, 0);
+  return fired.promise;
+}
+
+export async function hostWait(ms: number): Promise<void> {
+  const fired = deferred<undefined>();
+  setTimeout(() => {
+    fired.resolve(undefined);
+  }, ms);
+  return fired.promise;
 }
 
 export function afterTask(run: () => void): void {
@@ -42,4 +56,16 @@ export function trackTimers(): TimerTracker {
       globalThis.clearTimeout = realClear;
     },
   };
+}
+
+export async function deadline<T>(pending: Promise<T>, ms: number): Promise<T | undefined> {
+  const expired = deferred<undefined>();
+  const timer = setTimeout(() => {
+    expired.resolve(undefined);
+  }, ms);
+  try {
+    return await Promise.race([pending, expired.promise]);
+  } finally {
+    clearTimeout(timer);
+  }
 }

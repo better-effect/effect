@@ -7,17 +7,13 @@ import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { rowOf } from '../src/catalogue.ts';
-import type { PresetName } from '../src/catalogue.ts';
+import type { PresetName } from '../src/catalogue/row-types.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import { configs, presets, renderOxlintPreset } from '../src/presets.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
 const RECOMMENDED_JSON = path.join(PACKAGE_ROOT, 'presets/oxlint/recommended.json');
-const FIXTURE = path.join(
-  REPO_ROOT,
-  'tools/fixtures/lint-parity/recommended/src/nonexhaustive-tag-switch.ts',
-);
 const CHILD_TIMEOUT_MS = 30_000;
 const RULE = 'no-nonexhaustive-switch';
 const FULL_ID = `@better-effect/${RULE}`;
@@ -28,7 +24,21 @@ const TSCONFIG = {
   include: ['*.ts'],
 };
 
-const INVALID = readFileSync(FIXTURE, 'utf8');
+const INVALID = [
+  "type NotFound = { readonly _tag: 'NotFound'; readonly id: string };",
+  "type Gone = { readonly _tag: 'Gone'; readonly id: string };",
+  'type Failure = NotFound | Gone;',
+  '',
+  'export function label(e: Failure): string {',
+  '  switch (e._tag) {',
+  "    case 'NotFound':",
+  '      return `missing ${e.id}`;',
+  "    case 'Gone':",
+  '      return `gone ${e.id}`;',
+  '  }',
+  '}',
+  '',
+].join('\n');
 const VALID = INVALID.replace(
   '      return `gone ${e.id}`;\n',
   '      return `gone ${e.id}`;\n    default:\n      return e satisfies never;\n',
@@ -97,7 +107,7 @@ function rslintSeverities(stdout: string): readonly unknown[] {
 }
 
 function rslintFiles(): Readonly<Record<string, string>> {
-  const entry = pathToFileURL(path.join(PACKAGE_ROOT, 'src/index.ts')).href;
+  const entry = pathToFileURL(path.join(PACKAGE_ROOT, 'src/lint.plugin.ts')).href;
   return {
     'invalid.ts': INVALID,
     'valid.ts': VALID,
@@ -139,14 +149,14 @@ describe('no-nonexhaustive-switch severity', () => {
   it('[NX-04] ESLint reports a tag switch without default at severity 2 with the recommended preset', () => {
     const linter = new Linter({ configType: 'flat' });
     const reports = ruleReports(linter.verify(INVALID, recommendedConfig(), { filename: 'a.ts' }));
-    expect(reports.map((report) => report.severity)).toEqual([2]);
-    expect(reports.map((report) => [report.line, report.column])).toEqual([[6, 3]]);
+    expect(reports.map((report) => report.severity)).toStrictEqual([2]);
+    expect(reports.map((report) => [report.line, report.column])).toStrictEqual([[6, 3]]);
   });
 
   it('[NX-05] rslint reports the same switch with severity error', () => {
     inScratch(rslintFiles(), (folder) => {
       const run = runLinter('rslint', ['--format', 'jsonline', 'invalid.ts'], folder);
-      expect(rslintSeverities(run.stdout), run.stdout).toEqual(['error']);
+      expect(rslintSeverities(run.stdout), run.stdout).toStrictEqual(['error']);
       expect(run.status).toBe(1);
     });
   });
@@ -158,7 +168,7 @@ describe('no-nonexhaustive-switch severity', () => {
         ['-c', RECOMMENDED_JSON, '--format=json', 'invalid.ts'],
         folder,
       );
-      expect(oxlintSeverities(run.stdout), run.stdout).toEqual(['error']);
+      expect(oxlintSeverities(run.stdout), run.stdout).toStrictEqual(['error']);
       expect(run.status).toBe(1);
     });
   });
@@ -166,12 +176,12 @@ describe('no-nonexhaustive-switch severity', () => {
   it('[NX-07][regression] a switch that ends in default return satisfies never is not reported by any host (valid)', () => {
     expect(VALID).toContain('default:');
     const linter = new Linter({ configType: 'flat' });
-    expect(ruleReports(linter.verify(VALID, recommendedConfig(), { filename: 'a.ts' }))).toEqual(
-      [],
-    );
+    expect(
+      ruleReports(linter.verify(VALID, recommendedConfig(), { filename: 'a.ts' })),
+    ).toStrictEqual([]);
     inScratch(rslintFiles(), (folder) => {
       const run = runLinter('rslint', ['--format', 'jsonline', 'valid.ts'], folder);
-      expect(rslintSeverities(run.stdout), run.stdout).toEqual([]);
+      expect(rslintSeverities(run.stdout), run.stdout).toStrictEqual([]);
     });
     inScratch({ 'valid.ts': VALID }, (folder) => {
       const run = runLinter(
@@ -179,7 +189,7 @@ describe('no-nonexhaustive-switch severity', () => {
         ['-c', RECOMMENDED_JSON, '--format=json', 'valid.ts'],
         folder,
       );
-      expect(oxlintSeverities(run.stdout), run.stdout).toEqual([]);
+      expect(oxlintSeverities(run.stdout), run.stdout).toStrictEqual([]);
     });
   });
 

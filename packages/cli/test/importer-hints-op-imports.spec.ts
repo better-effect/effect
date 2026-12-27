@@ -26,7 +26,7 @@ describe('scanOpImports', () => {
   it(
     '[T-1410] lists an imported function that returns op(...)(...)',
     () => {
-      expect(scanOpImports(sources(OP_KEY)).get('/p/key.test.ts')).toEqual(['requireKey']);
+      expect(scanOpImports(sources(OP_KEY)).get('/p/key.test.ts')).toStrictEqual(['requireKey']);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -46,7 +46,7 @@ describe('scanOpImports', () => {
       "import { declared, block as renamed } from './key.ts';",
       "export const a = [declared('x'), renamed('y')];",
     ].join('\n');
-    expect(scanOpImports(sources(key, importer)).get('/p/key.test.ts')).toEqual([
+    expect(scanOpImports(sources(key, importer)).get('/p/key.test.ts')).toStrictEqual([
       'declared',
       'renamed',
     ]);
@@ -93,8 +93,8 @@ describe('scanOpImports', () => {
       ],
     ]);
     const found = scanOpImports(all);
-    expect([...found.keys()]).toEqual(['/p/via-index.test.ts']);
-    expect(found.get('/p/via-index.test.ts')).toEqual(['requireKey']);
+    expect([...found.keys()]).toStrictEqual(['/p/via-index.test.ts']);
+    expect(found.get('/p/via-index.test.ts')).toStrictEqual(['requireKey']);
   });
 
   it('[T-1410] reads the current text, so a migrated definition is found on the next scan', () => {

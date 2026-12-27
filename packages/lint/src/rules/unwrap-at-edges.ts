@@ -1,15 +1,19 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
-import type { Node } from '@oxlint/plugins';
+import type { Node, SourceCode } from '@oxlint/plugins';
+import { AIRLOCK_DIRS_DESCRIPTION, borderReport, isInBorder } from '../kit/airlock-border.ts';
+import { causeOf, panic } from '@better-effect/kernel';
+import { findBorder } from '../airlocks/border-search.ts';
+import type { Border } from '../kit/airlock-border.ts';
 import { asRecord, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { coreCalleeOf, visibleVariable } from '../kit/core-callee.ts';
+import { coreCalleeOf } from '../kit/core-callee.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import {
-  airlockWrappers,
   coreExportOf,
   coreNames,
   isAirlockCallback,
+  isAirlockSyncCallback,
   isFunctionNode,
   isOpBody,
   opBodyAt,
@@ -21,12 +25,13 @@ import { exportCallees } from '../kit/export-calls.ts';
 import { scopeOf } from '../kit/imports.ts';
 import { isTestFile } from '../kit/test-file.ts';
 import { messagesOf } from '../catalogue.ts';
-import { DEFAULT_BORDER_DIRS } from './airlock-at-edges.ts';
+import { visibleVariable } from '../kit/node-guards.ts';
+import { DEFAULT_AIRLOCK_DIRS } from './airlock-at-edges.ts';
 
 export interface UnwrapAtEdgesOptions {
   readonly edgeDirs: readonly string[];
   readonly anywhere: boolean;
-  readonly borderDirs: readonly string[];
+  readonly airlockDirs: readonly string[];
   readonly allowDirs: readonly string[];
   readonly unwrapModules: readonly string[];
 }
@@ -35,15 +40,12 @@ export const DEFAULT_UNWRAP_ANYWHERE = false;
 
 export const DEFAULT_UNWRAP_ALLOW_DIRS: readonly string[] = Object.freeze([]);
 
-export const DEFAULT_UNWRAP_MODULES: readonly string[] = Object.freeze([
-  'packages/core/src/result',
-  'packages/core/src/index',
-]);
+export const DEFAULT_UNWRAP_MODULES: readonly string[] = Object.freeze([]);
 
 export const DEFAULT_UNWRAP_AT_EDGES_OPTIONS: UnwrapAtEdgesOptions = Object.freeze({
   edgeDirs: DEFAULT_EDGE_DIRS,
   anywhere: DEFAULT_UNWRAP_ANYWHERE,
-  borderDirs: DEFAULT_BORDER_DIRS,
+  airlockDirs: DEFAULT_AIRLOCK_DIRS,
   allowDirs: DEFAULT_UNWRAP_ALLOW_DIRS,
   unwrapModules: DEFAULT_UNWRAP_MODULES,
 });
@@ -132,6 +134,32 @@ function readsMemberOnly(identifier: unknown): boolean {
   );
 }
 
+type UnwrapPlace = 'op' | 'airlock' | 'airlockSync';
+
+function placeOfFunction(
+  sourceCode: SourceCode,
+  fn: NodeRecord,
+  names: CoreNames,
+): UnwrapPlace | undefined {
+  if (isOpBody(fn, names)) return 'op';
+  if (isAirlockCallback(sourceCode, fn, names)) return 'airlock';
+  return isAirlockSyncCallback(sourceCode, fn, names) ? 'airlockSync' : undefined;
+}
+
+function unwrapPlaceAt(
+  sourceCode: SourceCode,
+  call: NodeRecord,
+  names: CoreNames,
+): UnwrapPlace | undefined {
+  let current = call['parent'];
+  while (isRecord(current)) {
+    const place = isFunctionNode(current) ? placeOfFunction(sourceCode, current, names) : undefined;
+    if (place !== undefined) return place;
+    current = current['parent'];
+  }
+  return undefined;
+}
+
 function unwrapAtEdges(): YagniRule {
   const rule = defineYagniRule({
     name: 'unwrap-at-edges',
@@ -144,7 +172,10 @@ function unwrapAtEdges(): YagniRule {
           properties: {
             edgeDirs: { type: 'array', items: { type: 'string', minLength: 1 } },
             anywhere: { type: 'boolean' },
-            borderDirs: { ...STRING_ITEMS, minItems: 1 },
+            airlockDirs: {
+              ...STRING_ITEMS,
+              description: AIRLOCK_DIRS_DESCRIPTION,
+            },
             allowDirs: STRING_ITEMS,
             unwrapModules: STRING_ITEMS,
           },
@@ -158,22 +189,12 @@ function unwrapAtEdges(): YagniRule {
     createOnce: (context) => {
       let options = DEFAULT_UNWRAP_AT_EDGES_OPTIONS;
       let names: CoreNames = new Map();
-      let wrappers: ReadonlySet<string> = new Set();
       let exempt = false;
       let isUnwrap: (callee: unknown) => boolean = () => false;
-
-      const insideOpOrAirlock = (call: NodeRecord): boolean => {
-        let current = call['parent'];
-        while (isRecord(current)) {
-          if (
-            isFunctionNode(current) &&
-            (isOpBody(current, names) || isAirlockCallback(current, names, wrappers))
-          ) {
-            return true;
-          }
-          current = current['parent'];
-        }
-        return false;
+      let border: Border | undefined;
+      const borderOfFile = (): Border => {
+        const found = findBorder(context.filename, context.cwd, options.airlockDirs);
+        return found.kind === 'ok' ? found.value : panic(causeOf(found));
       };
 
       const awaitedRun = (call: NodeRecord): NodeRecord | undefined => {
@@ -219,7 +240,11 @@ function unwrapAtEdges(): YagniRule {
         (!options.anywhere || dropsNothing(call, inner)) &&
         bindsAsBefore(call, target);
 
-      const report = (node: Node, call: NodeRecord): void => {
+      const report = (node: Node, call: NodeRecord, place: UnwrapPlace): void => {
+        if (place !== 'op') {
+          context.report({ node, messageId: 'unwrapInAirlock', data: { door: place } });
+          return;
+        }
         const inner = awaitedRun(call);
         const target = targetOf(inner);
         const access = opContextAt(call, names);
@@ -255,12 +280,12 @@ function unwrapAtEdges(): YagniRule {
           ]);
           const { filename, cwd } = context;
           exempt = options.anywhere
-            ? isUnderRootDir(filename, cwd, [...options.borderDirs, ...options.allowDirs])
+            ? isUnderRootDir(filename, cwd, options.allowDirs)
             : isTestFile(filename) || isEdgeFile(filename, cwd, options.edgeDirs);
+          border = undefined;
         },
         Program(program: Node): void {
           names = coreNames(program);
-          wrappers = airlockWrappers(program, names);
           isUnwrap = options.anywhere
             ? exportCallees(context, program, { name: 'unwrap', modules: options.unwrapModules })
             : (callee) =>
@@ -271,17 +296,20 @@ function unwrapAtEdges(): YagniRule {
           if (exempt) return;
           const call = asRecord(node);
           if (!isUnwrap(call['callee'])) return;
-          if (insideOpOrAirlock(call)) {
-            report(node, call);
+          if (options.anywhere) {
+            border ??= borderOfFile();
+            if (isInBorder(context.filename, context.cwd, border)) return;
+          }
+          const place =
+            border?.unreadable === undefined
+              ? unwrapPlaceAt(context.sourceCode, call, names)
+              : undefined;
+          if (place !== undefined) {
+            report(node, call, place);
             return;
           }
-          if (options.anywhere) {
-            context.report({
-              node,
-              messageId: 'unwrapOutsideEdge',
-              data: { borders: options.borderDirs.join(', ') },
-            });
-          }
+          if (border === undefined) return;
+          context.report({ node, ...borderReport(border, 'unwrapOutsideEdge') });
         },
       };
     },

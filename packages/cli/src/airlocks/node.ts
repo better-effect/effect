@@ -1,0 +1,192 @@
+import { execFile } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
+import {
+  access,
+  lstat,
+  open,
+  mkdir,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
+import type { FileHandle } from 'node:fs/promises';
+import { airlock, causeOf, err, NamedError, ok, panic } from '@better-effect/core';
+import type { Op, Result } from '@better-effect/core';
+import type { EntryKind } from '../dist-scan.ts';
+import { incompleteFileError } from '../atomic-write.ts';
+import { isMissingPath, kindOf, makeParent } from '../node-support.ts';
+import type { Exec, ExecResult } from '../ports.ts';
+import { attempt } from './attempt.ts';
+import { errorCode, errorMessage } from '@better-effect/kernel/guards';
+
+export class NodeFsError extends NamedError('NodeFsError')<{
+  readonly message: string;
+  readonly operation: string;
+  readonly path: string;
+  readonly code: string | undefined;
+  readonly cause: unknown;
+}> {
+  readonly transient = false;
+}
+
+export class NodeProcessError extends NamedError('NodeProcessError')<{
+  readonly message: string;
+  readonly command: string;
+  readonly cause: unknown;
+}> {
+  readonly transient = false;
+}
+
+function fsOp<Value>(
+  operation: string,
+  path: string,
+  call: () => Promise<Value>,
+): Op<Value, NodeFsError> {
+  return airlock({
+    classify: (thrown: unknown) =>
+      new NodeFsError({
+        message: `${operation} ${path} failed: ${errorMessage(thrown)}`,
+        operation,
+        path,
+        code: errorCode(thrown),
+        cause: thrown,
+      }),
+    retryOnError: false,
+  })(call);
+}
+
+export const readTextOp = (path: string): Op<string, NodeFsError> =>
+  fsOp('readText', path, async () => readFile(path, 'utf8'));
+
+export const writeTextOp = (path: string, content: string): Op<void, NodeFsError> =>
+  fsOp('writeText', path, async () => {
+    await makeParent(path);
+    await writeFile(path, content, 'utf8');
+  });
+
+export const listOp = (dir: string): Op<readonly string[], NodeFsError> =>
+  fsOp('list', dir, async () => readdir(dir));
+
+export const renameOp = (from: string, to: string): Op<void, NodeFsError> =>
+  fsOp('rename', from, async () => rename(from, to));
+
+export const removeOp = (path: string): Op<void, NodeFsError> =>
+  fsOp('remove', path, async () => rm(path, { force: true, recursive: true }));
+
+export const realpathOp = (path: string): Op<string, NodeFsError> =>
+  fsOp('realpath', path, async () => realpath(path));
+
+export const existsOp = (path: string): Op<boolean, NodeFsError> =>
+  fsOp('exists', path, async () => {
+    const found = await attempt(async () => access(path));
+    if (found.kind === 'ok') return true;
+    return isMissingPath(causeOf(found)) ? false : panic(causeOf(found));
+  });
+
+export const entryExistsOp = (path: string): Op<boolean, NodeFsError> =>
+  fsOp('entryExists', path, async () => {
+    const found = await attempt(async () => lstat(path));
+    if (found.kind === 'ok') return true;
+    return isMissingPath(causeOf(found)) ? false : panic(causeOf(found));
+  });
+
+export interface ExclusiveWriteSteps {
+  readonly writeContent: (handle: FileHandle, content: string) => Promise<void>;
+  readonly remove: (path: string) => Promise<void>;
+}
+
+export const EXCLUSIVE_WRITE_STEPS: ExclusiveWriteSteps = Object.freeze<ExclusiveWriteSteps>({
+  writeContent: async (handle, content) => handle.writeFile(content, 'utf8'),
+  remove: async (path) => rm(path, { force: true }),
+});
+
+export async function writeExclusive(
+  path: string,
+  content: string,
+  steps: Partial<ExclusiveWriteSteps> = {},
+): Promise<Result<void, unknown>> {
+  const { writeContent, remove } = { ...EXCLUSIVE_WRITE_STEPS, ...steps };
+  const opened = await attempt(async () => open(path, 'wx'));
+  if (opened.kind !== 'ok') return opened;
+  const handle = opened.value;
+  const written = await attempt(async () => {
+    await writeContent(handle, content);
+    await handle.close();
+  });
+  if (written.kind === 'ok') return ok(undefined);
+  await attempt(async () => handle.close());
+  const removed = await attempt(async () => remove(path));
+  return err(
+    removed.kind === 'ok'
+      ? causeOf(written)
+      : incompleteFileError(path, causeOf(written), causeOf(removed)),
+  );
+}
+
+export const createTextOp = (path: string, content: string): Op<void, NodeFsError> =>
+  fsOp('createText', path, async () => {
+    await makeParent(path);
+    const written = await writeExclusive(path, content);
+    if (written.kind === 'failure') panic(written.error);
+  });
+
+export const linkOp = (target: string, path: string): Op<void, NodeFsError> =>
+  fsOp('link', path, async () => {
+    await makeParent(path);
+    await symlink(target, path, 'dir');
+  });
+
+export const createDirOp = (path: string): Op<boolean, NodeFsError> =>
+  fsOp('createDir', path, async () => {
+    const made = await attempt(async () => mkdir(path));
+    if (made.kind === 'ok') return true;
+    return errorCode(causeOf(made)) === 'EEXIST' ? false : panic(causeOf(made));
+  });
+
+export const entryKindOp = (path: string): Op<EntryKind, NodeFsError> =>
+  fsOp('entryKind', path, async () => {
+    const found = await attempt(async () => stat(path));
+    if (found.kind === 'ok') return kindOf(found.value);
+    return isMissingPath(causeOf(found)) ? 'missing' : panic(causeOf(found));
+  });
+
+export const execOp = (
+  command: string,
+  args: readonly string[],
+  cwd: string,
+  options?: Parameters<Exec['run']>[3],
+): Op<ExecResult, NodeProcessError> =>
+  airlock({
+    classify: (thrown: unknown) =>
+      new NodeProcessError({
+        message: `${command} did not start: ${errorMessage(thrown)}`,
+        command,
+        cause: thrown,
+      }),
+    retryOnError: false,
+  })(
+    async () =>
+      new Promise<ExecResult>((resolve) => {
+        const child: ChildProcess = execFile(
+          command,
+          [...args],
+          { cwd, ...options },
+          (error, stdout, stderr) => {
+            const failure = typeof error?.code === 'number' ? error.code : 1;
+            const code = error === null ? 0 : failure;
+            const settle = (): void => {
+              resolve({ code, stdout, stderr });
+            };
+            const running =
+              child.pid !== undefined && child.exitCode === null && child.signalCode === null;
+            if (running && options?.signal?.aborted === true) child.once('exit', settle);
+            else settle();
+          },
+        );
+      }),
+  );

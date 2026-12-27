@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { isTransient } from '../src/airlock.ts';
 import { NamedError } from '../src/named-error.ts';
+import { panic } from '../src/panic.ts';
 
 class ConnectionLost extends NamedError('ConnectionLost')<{ cause: unknown }> {
   readonly transient = true as const;
@@ -16,13 +17,13 @@ const inherited: unknown = Object.create({
   },
 });
 
-const TRANSIENT: ReadonlyArray<readonly [string, unknown]> = [
+const TRANSIENT: readonly (readonly [string, unknown])[] = [
   ['an instance of a flagged class', new ConnectionLost({ cause: 'down' })],
   ['an object { transient: true }', { transient: true }],
   ['an object whose prototype getter returns true', inherited],
 ];
 
-const OTHERS: ReadonlyArray<readonly [string, unknown]> = [
+const OTHERS: readonly (readonly [string, unknown])[] = [
   ['a class flagged false', new Refused({ cause: 'no' })],
   ['a class without a flag', new QueryFailed({ cause: 'bad' })],
   ["{ transient: 'true' }", { transient: 'true' }],
@@ -35,22 +36,23 @@ const OTHERS: ReadonlyArray<readonly [string, unknown]> = [
 ];
 
 describe('core/is-transient', () => {
-  it.each(TRANSIENT)(
-    '[IT-01] a failure whose transient property reads true is transient (%s)',
-    (_label, value) => {
+  for (const [label, value] of TRANSIENT) {
+    it(`[IT-01] a failure whose transient property reads true is transient (${label})`, () => {
       expect(isTransient(value)).toBe(true);
-    },
-  );
+    });
+  }
 
-  it.each(OTHERS)('[IT-02] anything else is not transient (%s)', (_label, value) => {
-    expect(isTransient(value)).toBe(false);
-  });
+  for (const [label, value] of OTHERS) {
+    it(`[IT-02] anything else is not transient (${label})`, () => {
+      expect(isTransient(value)).toBe(false);
+    });
+  }
 
   it('[IT-03] a getter that throws is not swallowed', () => {
     const k = new Error('getter broke');
     const failure = {
       get transient(): boolean {
-        throw k;
+        return panic(k);
       },
     };
     let thrown: unknown;

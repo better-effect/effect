@@ -11,6 +11,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -79,9 +80,9 @@ async function migrate(): Promise<{
     Object.fromEntries(
       await Promise.all(FILES.map(async (file) => [file, await readFileText(dir, file)] as const)),
     );
-  expect((await runCodemod(options, realPorts)).errors).toEqual([]);
+  expect((await valueOfOp(runCodemod(options, realPorts))).errors).toStrictEqual([]);
   const first = await read();
-  expect((await runCodemod(options, realPorts)).errors).toEqual([]);
+  expect((await valueOfOp(runCodemod(options, realPorts))).errors).toStrictEqual([]);
   return { dir, first, second: await read() };
 }
 
@@ -105,7 +106,7 @@ describe('codemod over a command whose op provides two of three services', () =>
 
   it('[T-1372] a second run changes nothing', async () => {
     const { first, second } = await migrate();
-    expect(second).toEqual(first);
+    expect(second).toStrictEqual(first);
   }, 90_000);
 
   it('[T-1372] the specs name the operand, never a generic combinator (exceptional)', async () => {

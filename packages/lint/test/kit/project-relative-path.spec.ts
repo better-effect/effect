@@ -1,10 +1,10 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
-import type { ESLint } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { projectRelativePath, sourceRelativePath } from '../../src/kit/generated.ts';
 import { migrateImportsRule } from '../../src/rules/migrate-imports.ts';
+import { eslintPluginOf } from '../harness.ts';
 
 type PathRow = readonly [file: string, root: string, expected: string];
 
@@ -49,10 +49,12 @@ const SOURCE = 'export const r = flip(write);\n';
 const FIXED = `import { flip } from '../migrated/flip.ts';\n${SOURCE}`;
 
 function fixImports(cwd: string, filename: string): { output: string; left: readonly string[] } {
-  const plugin = eslintCompatPlugin({
-    meta: { name: 'project-relative-path' },
-    rules: { 'migrate-imports': migrateImportsRule },
-  }) as unknown as ESLint.Plugin;
+  const plugin = eslintPluginOf(
+    eslintCompatPlugin({
+      meta: { name: 'project-relative-path' },
+      rules: { 'migrate-imports': migrateImportsRule },
+    }),
+  );
   const result = new Linter({ cwd }).verifyAndFix(
     SOURCE,
     [
@@ -77,24 +79,24 @@ function read(
 
 describe('projectRelativePath', () => {
   it('[PR-01] a Windows file below the root is relative', () => {
-    expect(read(WINDOWS_BELOW_ROOT, projectRelativePath)).toEqual(WINDOWS_BELOW_ROOT);
+    expect(read(WINDOWS_BELOW_ROOT, projectRelativePath)).toStrictEqual(WINDOWS_BELOW_ROOT);
   });
 
   it('[PR-02] [regression] a Windows file outside the root stays absolute', () => {
-    expect(read(WINDOWS_OUTSIDE_ROOT, projectRelativePath)).toEqual(WINDOWS_OUTSIDE_ROOT);
+    expect(read(WINDOWS_OUTSIDE_ROOT, projectRelativePath)).toStrictEqual(WINDOWS_OUTSIDE_ROOT);
   });
 
   it('[PR-03] a Windows file gets its source path', () => {
-    expect(read(WINDOWS_SOURCE_FILES, sourceRelativePath)).toEqual(WINDOWS_SOURCE_FILES);
+    expect(read(WINDOWS_SOURCE_FILES, sourceRelativePath)).toStrictEqual(WINDOWS_SOURCE_FILES);
   });
 
   it('[PR-04] migrate-imports writes the same helper specifier for a Windows file as for a POSIX file', () => {
     const results = PROJECTS.map(([cwd, filename]) => fixImports(cwd, filename));
 
-    expect(results).toEqual(PROJECTS.map(() => ({ output: FIXED, left: [] })));
+    expect(results).toStrictEqual(PROJECTS.map(() => ({ output: FIXED, left: [] })));
   });
 
   it('[PR-05] [regression] the other path forms read as before', () => {
-    expect(read(UNCHANGED_FORMS, projectRelativePath)).toEqual(UNCHANGED_FORMS);
+    expect(read(UNCHANGED_FORMS, projectRelativePath)).toStrictEqual(UNCHANGED_FORMS);
   });
 });

@@ -1,11 +1,10 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { asNode, isRecord } from '../../kit/ast.ts';
+import { isRecord, nodesOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isFunctionNode } from '../../kit/core-ops.ts';
 import { descendantsOf } from '../migrate-services/edits.ts';
 import { enclosingFunction, findVariable } from './run-sync.ts';
-
-type ScopeArgument = Parameters<SourceCode['getScope']>[0];
+import { scopeAt } from '../../kit/node-guards.ts';
 
 const MAX_FACTORY_DEPTH = 4;
 
@@ -19,7 +18,7 @@ export function declarationOf(
   from: NodeRecord,
   name: string,
 ): NodeRecord | undefined {
-  const scope = sourceCode.getScope(asNode(from) as unknown as ScopeArgument);
+  const scope = scopeAt(sourceCode, from);
   const variable = findVariable(scope, name);
   const definition: unknown = variable?.defs.at(0)?.node;
   return variable?.defs.length === 1 && isRecord(definition) ? definition : undefined;
@@ -28,7 +27,7 @@ export function declarationOf(
 function isFactoryMapType(annotation: unknown): boolean {
   const type = isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
   if (!isRecord(type) || type['type'] !== 'TSTypeLiteral') return false;
-  const members = type['members'] as readonly NodeRecord[];
+  const members = nodesOf(type['members']);
   return members.length > 0 && members.every(isFunctionTypedProperty);
 }
 
@@ -69,7 +68,7 @@ function isFactoryProperty(property: NodeRecord, env: FactoryEnv, depth: number)
 }
 
 function isFactoryObject(node: NodeRecord, env: FactoryEnv, depth: number): boolean {
-  const properties = node['properties'] as readonly NodeRecord[];
+  const properties = nodesOf(node['properties']);
   return (
     properties.length > 0 && properties.every((property) => isFactoryProperty(property, env, depth))
   );
@@ -109,5 +108,5 @@ const FACTORY_CHECKS: ReadonlyMap<string, FactoryCheck> = new Map([
 export function isFactoryDeps(node: NodeRecord, env: FactoryEnv, depth = 0): boolean {
   if (depth > MAX_FACTORY_DEPTH) return false;
   const check = FACTORY_CHECKS.get(String(node['type']));
-  return check !== undefined && check(node, env, depth);
+  return check?.(node, env, depth) === true;
 }

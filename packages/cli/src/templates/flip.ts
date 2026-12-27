@@ -1,8 +1,7 @@
 import type { Template } from '../generate.ts';
 import { importLines } from './imports.ts';
 
-/** `src/migrated/flip.ts`: swaps the typed failure and the success value of an op. */
-export const flipTemplate: Template = {
+export const flipTemplate: Template = Object.freeze<Template>({
   path: 'src/migrated/flip.ts',
   text: ({ importStyle }) =>
     [
@@ -21,4 +20,4 @@ export const flipTemplate: Template = {
       '}',
       '',
     ].join('\n'),
-};
+});

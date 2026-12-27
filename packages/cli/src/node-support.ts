@@ -1,0 +1,25 @@
+import type { Stats } from 'node:fs';
+import { mkdir } from 'node:fs/promises';
+import { dirname } from 'node:path';
+import { errorCode } from '@better-effect/kernel/guards';
+import type { EntryKind } from './dist-scan.ts';
+
+const MISSING_PATH_CODES: readonly string[] = Object.freeze(['ENOENT', 'ENOTDIR']);
+
+export function isMissingPath(thrown: unknown): boolean {
+  const code = errorCode(thrown);
+  return code !== undefined && MISSING_PATH_CODES.includes(code);
+}
+
+export function isNotDirectory(thrown: unknown): boolean {
+  return errorCode(thrown) === 'ENOTDIR';
+}
+
+export async function makeParent(path: string): Promise<void> {
+  await mkdir(dirname(path), { recursive: true });
+}
+
+export function kindOf(stats: Stats): EntryKind {
+  if (stats.isFile()) return 'file';
+  return stats.isDirectory() ? 'directory' : 'other';
+}

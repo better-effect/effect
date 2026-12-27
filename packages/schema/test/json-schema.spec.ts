@@ -1,34 +1,22 @@
-/* rslint-disable import/no-namespace -- project convention: zod/mini is imported as `z` */
-/* eslint-disable no-restricted-syntax -- project convention: zod/mini is imported as `z` */
-/* oxlint-disable import/no-namespace -- project convention: zod/mini is imported as `z` */
+import { ok } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/core';
-import * as z from 'zod/mini';
 import { decode, jsonSchema } from '../src/index.ts';
 import type { Decoder } from '../src/index.ts';
 import type { JSONSchemaDocument } from '../src/types.ts';
 import { expectMutual, typeOnly } from './support/expect-type.ts';
-import { valueOf } from './support/outcomes.ts';
+import { throwNow, valueOf } from '../../kernel/test/support/ops.ts';
+import { thrownBy } from '../../kernel/test/support/thrown-by.ts';
 import { withConverter } from './support/validators.ts';
+import { Plain } from './airlocks/zod-fixtures.ts';
 
 const DRAFT_2020_12 = 'https://json-schema.org/draft/2020-12/schema';
 const DRAFT_07 = 'http://json-schema.org/draft-07/schema#';
 
 const personShape = { type: 'object', properties: { name: { type: 'string' } } };
 
-/** The target the converter saw on its first call. */
 function calls0(person: { readonly calls: readonly Record<string, unknown>[] }): unknown {
   return Reflect.get(person.calls[0] ?? {}, 'target');
-}
-
-/** What a call throws, or undefined when it returns. */
-function thrownBy(call: () => unknown): unknown {
-  try {
-    call();
-  } catch (thrown) {
-    return thrown;
-  }
-  return undefined;
 }
 
 describe('schema/json-schema', () => {
@@ -90,39 +78,35 @@ describe('schema/json-schema', () => {
   });
 
   it('[D-33] a check the converter cannot express is left out by default', () => {
-    const person = withConverter(() => {
-      throw new Error('cannot express refine');
-    });
+    const person = withConverter(() => throwNow(new Error('cannot express refine')));
     expect(jsonSchema(person)).toEqual({ $schema: DRAFT_2020_12 });
   });
 
-  it("[D-33] strict mode rethrows the converter's own error", () => {
+  it("[D-33] strict mode rethrows the converter's own error", async () => {
     const boom = new Error('cannot express refine');
-    const person = withConverter(() => {
-      throw boom;
-    });
-    expect(thrownBy(() => jsonSchema(person, { strict: true }))).toBe(boom);
+    const person = withConverter(() => throwNow(boom));
+    expect(await thrownBy(() => jsonSchema(person, { strict: true }))).toBe(boom);
     expect(jsonSchema(person, { strict: false })).toEqual({ $schema: DRAFT_2020_12 });
   });
 
-  it('[D-33] a validator without the JSON Schema interface is a TypeError naming its vendor', () => {
-    const plain = z.string();
+  it('[D-33] a validator without the JSON Schema interface is a TypeError naming its vendor', async () => {
     for (const options of [undefined, { strict: true }]) {
-      const thrown = thrownBy(() => jsonSchema(plain as never, options));
-      expect(thrown).toBeInstanceOf(TypeError);
-      expect(String(Reflect.get(thrown as object, 'message'))).toContain('zod');
+      // @ts-expect-error -- no JSON Schema interface, on purpose
+      const thrown = await thrownBy(() => jsonSchema(Plain, options));
+      ok(thrown instanceof TypeError);
+      expect(thrown.message).toContain('zod');
     }
     typeOnly(() => {
       // @ts-expect-error -- zod/mini does not implement the Standard JSON Schema interface
-      jsonSchema(plain);
+      jsonSchema(Plain);
     });
   });
 
-  it('[D-33] an unsupported target at run time is a TypeError', () => {
+  it('[D-33] an unsupported target at run time is a TypeError', async () => {
     const person = withConverter(() => ({ ...personShape }));
-    expect(thrownBy(() => jsonSchema(person, { target: 'draft-04' as never }))).toBeInstanceOf(
-      TypeError,
-    );
+    // @ts-expect-error -- draft-04 is not a target, on purpose
+    const thrown = await thrownBy(() => jsonSchema(person, { target: 'draft-04' }));
+    expect(thrown).toBeInstanceOf(TypeError);
     expect(person.calls).toHaveLength(0);
   });
 

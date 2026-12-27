@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { commitAll, fixtureGit } from './support/isolated-git.ts';
+import { commitAll, fixtureGit } from '@better-effect/tools-test-support/isolated-git';
 import {
   BASE_REF,
   CONFIG,
@@ -10,7 +10,9 @@ import {
   NO_KERNEL,
   NO_MERGE_BASE,
   PROCESS_TIMEOUT_MS,
+  STARTUP_WARNING,
   THROWING_CONFIG,
+  WARNING_LINE,
   createFixtures,
   expectFindings,
   expectNotEnforced,
@@ -29,9 +31,9 @@ describe('[changed-lint] the full rule set on the changed files', () => {
     '[CL-3] no change and a docs-only change lint nothing',
     () => {
       const fixture = repository({ 'packages/cache/src/old.ts': FINDING });
-      expectPass(run(fixture), 'changed-lint: 0 files');
+      expectPass(run(fixture), 'changed-lint: 0 files, 0 findings');
       commitAll(fixture.root, { 'docs/note.md': 'note\n' }, fixture.environment);
-      expectPass(run(fixture), 'changed-lint: 0 files');
+      expectPass(run(fixture), 'changed-lint: 0 files, 0 findings');
     },
     PROCESS_TIMEOUT_MS,
   );
@@ -41,8 +43,8 @@ describe('[changed-lint] the full rule set on the changed files', () => {
     () => {
       const fixture = changed({ [MEMO]: FINDING });
       fixtureGit(fixture.root, ['update-ref', 'refs/heads/reviewed', 'HEAD'], fixture.environment);
-      expectPass(run(fixture, '--base', 'reviewed'), 'changed-lint: 0 files');
-      expect(pathsOf(expectFindings(run(fixture), 1))).toEqual([MEMO]);
+      expectPass(run(fixture, '--base', 'reviewed'), 'changed-lint: 0 files, 0 findings');
+      expect(pathsOf(expectFindings(run(fixture), 1))).toStrictEqual([MEMO]);
     },
     PROCESS_TIMEOUT_MS,
   );
@@ -58,6 +60,26 @@ describe('[changed-lint] the full rule set on the changed files', () => {
       expectNotEnforced(run(fixture));
       commitAll(fixture.root, { [MEMO]: FINDING }, fixture.environment);
       expectNotEnforced(run(fixture));
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-23] [regression] a Node startup warning in the child does not fail the not-enforced gate',
+    () => {
+      const created = repository({}, THROWING_CONFIG, NO_KERNEL);
+      const fixture: Fixture = {
+        ...created,
+        environment: {
+          ...created.environment,
+          FORCE_COLOR: undefined,
+          NO_COLOR: undefined,
+          NODE_OPTIONS: STARTUP_WARNING,
+        },
+      };
+      const result = run(fixture);
+      expect(result.stderr).toMatch(WARNING_LINE);
+      expectNotEnforced(result);
     },
     PROCESS_TIMEOUT_MS,
   );

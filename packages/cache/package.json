@@ -5,6 +5,7 @@
   "license": "MIT",
   "files": [
     "dist",
+    "docs",
     "README.md"
   ],
   "type": "module",
@@ -30,6 +31,7 @@
   },
   "devDependencies": {
     "@better-effect/core": "workspace:*",
+    "@better-effect/kernel": "workspace:*",
     "@better-effect/test": "workspace:*"
   },
   "peerDependencies": {

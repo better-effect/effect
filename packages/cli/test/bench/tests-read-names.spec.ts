@@ -4,24 +4,25 @@ import { runTests } from '../../src/bench/tests.ts';
 import type { Worktree } from '../../src/bench/types.ts';
 import type { Exec, ExecResult, Ports } from '../../src/ports.ts';
 import { cleanupProjects, makeProject, realPorts } from '../support/project.ts';
+import { valueOfOp } from '../support/op-value.ts';
 
 afterAll(cleanupProjects);
 
 function reporting(report: unknown): Ports {
   const stdout = JSON.stringify(report);
   const exec: Exec = {
-    run: (): Promise<ExecResult> => Promise.resolve({ code: 0, stdout, stderr: '' }),
+    run: async (): Promise<ExecResult> => Promise.resolve({ code: 0, stdout, stderr: '' }),
   };
   return { ...realPorts, exec };
 }
 
-function packageRoot(script: string): Promise<string> {
+async function packageRoot(script: string): Promise<string> {
   return makeProject({ 'package.json': JSON.stringify({ scripts: { test: script } }) });
 }
 
 async function idsOf(root: string, report: unknown): Promise<readonly string[]> {
   const side: Worktree = { path: root, gitSha: 'aaa111' };
-  const run = await runTests(side, 1, reporting(report));
+  const run = await valueOfOp(runTests(side, 1, reporting(report)));
   return run.cases.map(({ id }) => id);
 }
 

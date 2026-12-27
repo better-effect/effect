@@ -1,5 +1,6 @@
 import path from 'node:path';
 import ts from 'typescript';
+import type { ApiEntry } from './lint-api-types.ts';
 
 export function relativeFile(root: string, file: string): string {
   return path.relative(root, file).split(path.sep).join('/');
@@ -92,4 +93,42 @@ export function isValueExport(
   name: string,
 ): boolean {
   return givesValue(checker, moduleSymbol, name, new Set());
+}
+
+export interface EntryExport {
+  readonly name: string;
+  readonly written: ts.Symbol;
+  readonly target: ts.Symbol;
+  readonly value: boolean;
+}
+
+export function entryExports(
+  program: ts.Program,
+  entry: { readonly file: string },
+): readonly EntryExport[] {
+  const checker = program.getTypeChecker();
+  const source = program.getSourceFile(entry.file);
+  const moduleSymbol = source === undefined ? undefined : checker.getSymbolAtLocation(source);
+  if (moduleSymbol === undefined) return [];
+  return checker.getExportsOfModule(moduleSymbol).map((exported) => ({
+    name: exported.name,
+    written: exported,
+    target:
+      (exported.flags & ts.SymbolFlags.Alias) === 0 ? exported : checker.getAliasedSymbol(exported),
+    value: isValueExport(checker, moduleSymbol, exported.name),
+  }));
+}
+
+export interface PublicEntryExport {
+  readonly entry: ApiEntry;
+  readonly exported: EntryExport;
+}
+
+export function publicEntryExports(
+  program: ts.Program,
+  entries: readonly ApiEntry[],
+): readonly PublicEntryExport[] {
+  return entries.flatMap((entry) =>
+    entryExports(program, entry).map((exported) => ({ entry, exported })),
+  );
 }

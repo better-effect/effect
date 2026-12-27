@@ -1,0 +1,3 @@
+// Effect-style sketch (not compiled).
+// Nothing says whether a second call is safe after the first one ran out of time.
+const row = Effect.retry(Effect.timeout(read, '50 millis'), { times: 1 });

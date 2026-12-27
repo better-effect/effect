@@ -6,6 +6,8 @@ import type { Exec, Ports } from '../src/ports.ts';
 import { buildReport, renderMarkdown } from '../src/report.ts';
 import type { ReportParts } from '../src/report.ts';
 import type { ToolingChange } from '../src/types.ts';
+import { isManifest, readJson } from './support/json-read.ts';
+import { containing } from './support/matchers.ts';
 import {
   cleanupProjects,
   makeProject,
@@ -13,6 +15,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -31,7 +34,7 @@ function manifest(scripts: Readonly<Record<string, string>> | undefined, withLs 
   )}\n`;
 }
 
-const okExec: Exec = { run: () => Promise.resolve({ code: 0, stdout: '', stderr: '' }) };
+const okExec: Exec = { run: async () => Promise.resolve({ code: 0, stdout: '', stderr: '' }) };
 const portsWith = (exec: Exec): Ports => ({ ...realPorts, exec });
 
 async function upgradeDeps(
@@ -41,14 +44,13 @@ async function upgradeDeps(
   const dir = await makeProject(files);
   const project = await projectInfo(dir);
   const plan = planDependencies(project, [], { kind: 'registry' }, { install: false });
-  const outcome = await applyDependencies(project, plan, portsWith(exec));
+  const outcome = await valueOfOp(applyDependencies(project, plan, portsWith(exec)));
   return { dir, outcome };
 }
 
 async function scriptsOf(dir: string): Promise<Record<string, string> | undefined> {
   const text = await readFileText(dir, 'package.json');
-  const parsed = JSON.parse(text) as { scripts?: Record<string, string> };
-  return parsed.scripts;
+  return readJson(text, isManifest, 'package.json').scripts;
 }
 
 const toolingOf = (outcome: DependencyOutcome): readonly ToolingChange[] => outcome.tooling ?? [];
@@ -73,7 +75,7 @@ describe('upgrade tooling cleanup', () => {
     });
     expect(await scriptsOf(dir)).toEqual({ test: 'vitest run' });
     expect(toolingOf(outcome)).toContainEqual(
-      expect.objectContaining({ kind: 'script-removed', name: 'prepare', file: 'package.json' }),
+      containing({ kind: 'script-removed', name: 'prepare', file: 'package.json' }),
     );
   });
 
@@ -90,7 +92,7 @@ describe('upgrade tooling cleanup', () => {
     });
     expect(await scriptsOf(dir)).toEqual({ prepare: 'husky' });
     expect(toolingOf(outcome)).toContainEqual(
-      expect.objectContaining({
+      containing({
         kind: 'script-changed',
         name: 'prepare',
         before: 'husky && effect-language-service patch',
@@ -104,9 +106,7 @@ describe('upgrade tooling cleanup', () => {
       'package.json': manifest({ prepare: 'effect-language-service patch || true' }),
     });
     expect(await scriptsOf(dir)).toEqual({ prepare: 'effect-language-service patch || true' });
-    expect(toolingOf(outcome)).toContainEqual(
-      expect.objectContaining({ kind: 'script-left', name: 'prepare' }),
-    );
+    expect(toolingOf(outcome)).toContainEqual(containing({ kind: 'script-left', name: 'prepare' }));
   });
 
   it('[tooling] an empty scripts map is dropped', async () => {
@@ -127,7 +127,7 @@ describe('upgrade tooling cleanup', () => {
     expect(text).toContain('{ "name": "other" }');
     expect(text).toContain('"strict": true,');
     expect(toolingOf(outcome)).toContainEqual(
-      expect.objectContaining({ kind: 'tsconfig-plugin-removed', name: LS, file: 'tsconfig.json' }),
+      containing({ kind: 'tsconfig-plugin-removed', name: LS, file: 'tsconfig.json' }),
     );
   });
 
@@ -165,7 +165,7 @@ describe('upgrade tooling cleanup', () => {
     };
     const project = await projectInfo(dir);
     const plan = planDependencies(project, [], { kind: 'registry' }, { install: true });
-    await applyDependencies(project, plan, portsWith(exec));
+    await valueOfOp(applyDependencies(project, plan, portsWith(exec)));
     expect(seen).toBeDefined();
     expect(seen).not.toContain('effect-language-service');
     expect(join(dir, 'package.json')).toContain(dir);

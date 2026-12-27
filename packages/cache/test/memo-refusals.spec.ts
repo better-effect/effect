@@ -14,6 +14,16 @@ function id<K extends string>(key: K): K {
   return key;
 }
 
+function withInFlight(value: unknown): { key: typeof id } {
+  const options = { key: id };
+  Reflect.set(options, 'inFlight', value);
+  return options;
+}
+
+function refusedInFlight(got: string): TypeError {
+  return new TypeError(`memo: inFlight must be 'share' or 'separate', got ${got}`);
+}
+
 describe('cache/memo-refusals', () => {
   it('[s2-only] [regression] a bad capacity is refused with the capacity in the message', () => {
     const source = loader<string, number, never>(always(succeed(1)));
@@ -26,6 +36,52 @@ describe('cache/memo-refusals', () => {
     expect(() => memo(source.factory, { key: id, capacity: Number.NaN })).toThrow(
       new RangeError('memo: capacity must be a positive integer, got NaN'),
     );
+  });
+
+  it('[V-16] an inFlight value outside the union is a TypeError that names it', () => {
+    const source = loader<string, number, never>(always(succeed(1)));
+    const rows: readonly (readonly [unknown, string])[] = [
+      ['both', "'both'"],
+      ['', "''"],
+      ['Share', "'Share'"],
+      [42, '42'],
+      [true, 'boolean'],
+      [null, 'null'],
+      [{}, 'object'],
+      [() => 'share', 'function'],
+      [Symbol('x'), 'symbol'],
+      [1n, 'bigint'],
+    ];
+    for (const [value, got] of rows) {
+      const build = (): unknown => memo(source.factory, withInFlight(value));
+      expect(build).toThrow(TypeError);
+      expect(build).toThrow(refusedInFlight(got));
+    }
+    expect(source.loads).toStrictEqual([]);
+  });
+
+  it('[V-16] an inFlight object whose toString or toPrimitive throws still gives the same TypeError', () => {
+    const source = loader<string, number, never>(always(succeed(1)));
+    const hostile: readonly object[] = [
+      { toString: () => throwNow(new Error('toString ran')) },
+      { [Symbol.toPrimitive]: () => throwNow(new Error('toPrimitive ran')) },
+    ];
+    for (const value of hostile) {
+      const build = (): unknown => memo(source.factory, withInFlight(value));
+      expect(build).toThrow(TypeError);
+      expect(build).toThrow(refusedInFlight('object'));
+    }
+  });
+
+  it('[V-16] [regression] an undefined inFlight is the default share', async () => {
+    const clock = fakeClock();
+    const source = loader<string, number, never>(always(succeed(1, HOUR_MS)));
+    const memoized = memo(source.factory, withInFlight(undefined));
+    const both = [call(memoized('k'), { clock }), call(memoized('k'), { clock })];
+    await flush();
+    expect(source.loads).toHaveLength(1);
+    await clock.advance(HOUR_MS);
+    await Promise.all(both);
   });
 
   it('[s2-only] [regression] a call with an aborted signal ends aborted with that reason and loads nothing', async () => {
@@ -41,13 +97,13 @@ describe('cache/memo-refusals', () => {
   it('[s2-only] [regression] a factory that throws before it returns an op ends every call as that defect', async () => {
     const boom = new Error('factory boom');
     let calls = 0;
-    for (const shareInFlight of [true, false]) {
+    for (const inFlight of ['share', 'separate'] as const) {
       const memoized = memo(
         (): Op<number> => {
           calls += 1;
           return throwNow(boom);
         },
-        { shareInFlight },
+        { inFlight },
       );
       for (const outcome of [await call(memoized()), await call(memoized())]) {
         expect(outcome.kind === 'defect' ? outcome.defect : undefined).toBe(boom);
@@ -61,7 +117,7 @@ describe('cache/memo-refusals', () => {
     const source = loader<string, number, never>(always(succeed(1)));
     const memoized = memo(source.factory, {
       key: id,
-      shareInFlight: false,
+      inFlight: 'separate',
       ttl: () => throwNow(boom),
     });
     const outcome = await call(memoized('k'));
@@ -73,14 +129,14 @@ describe('cache/memo-refusals', () => {
   it('[s2-only] [regression] a shared load runs on its own attempt and the starter random; an unshared one keeps the caller attempt', async () => {
     const seen: (readonly [number, number])[] = [];
     const reading = (): Op<string> =>
-      op('reading')((ctx) => {
+      op('reading')(async (ctx) => {
         seen.push([ctx.attempt, ctx.random()]);
         return Promise.resolve('read');
       });
     const caller: RunContext = { attempt: CALLER_ATTEMPT, random: () => CALLER_RANDOM };
     const read = { kind: 'ok', value: 'read' };
     expect(await run(memo(reading)(), {}, caller)).toEqual(read);
-    expect(await run(memo(reading, { shareInFlight: false })(), {}, caller)).toEqual(read);
+    expect(await run(memo(reading, { inFlight: 'separate' })(), {}, caller)).toEqual(read);
     expect(seen).toStrictEqual([
       [1, CALLER_RANDOM],
       [CALLER_ATTEMPT, CALLER_RANDOM],
@@ -128,7 +184,7 @@ describe('cache/memo-refusals', () => {
   it('[s2-only] [regression] an unshared call aborted while it loads ends aborted and stores nothing', async () => {
     const clock = fakeClock();
     const source = loader<string, string, never>(always(succeed('slow', HOUR_MS)));
-    const memoized = memo(source.factory, { key: id, shareInFlight: false });
+    const memoized = memo(source.factory, { key: id, inFlight: 'separate' });
     const aborted = await run(
       scope(
         async (s) => {
@@ -156,7 +212,7 @@ describe('cache/memo-refusals', () => {
     const watched: AbortSignal[] = [];
     const watching =
       (key: string): Op<number> =>
-      (deps: object, ctx?: RunContext): Promise<Result<number, never>> => {
+      async (deps: object, ctx?: RunContext): Promise<Result<number, never>> => {
         if (ctx?.signal !== undefined) watched.push(ctx.signal);
         return memoized(key)(deps, ctx);
       };

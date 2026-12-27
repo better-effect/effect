@@ -100,8 +100,13 @@ const transient = Object.fromEntries([
 
 async function attempts(guarded: Airlock<DatabaseFailure>, error: unknown) {
   let calls = 0;
-  const outcome = await run(guarded(() => { calls += 1; return Promise.reject(error); }));
-  return { calls, kind: outcome.kind, name: outcome.kind === 'failure' ? outcome.error.name : undefined };
+  const waits: number[] = [];
+  const clock = {
+    now: () => 0,
+    sleep: async (ms: number): Promise<void> => { waits.push(ms); },
+  };
+  const outcome = await run(guarded(() => { calls += 1; return Promise.reject(error); }), {}, { clock, random: () => 1 });
+  return { calls, waits, kind: outcome.kind, name: outcome.kind === 'failure' ? outcome.error.name : undefined };
 }
 
 const pgLost = { code: '08006', message: 'connection lost' };
@@ -144,6 +149,7 @@ interface Described {
 
 export interface Attempt {
   readonly calls: number;
+  readonly waits: readonly number[];
   readonly kind: string;
   readonly name?: string;
 }
@@ -238,7 +244,7 @@ export function expectSameAsPlain(rows: readonly Described[], id: string): void 
   const plain = rowOf(rows, id);
   const explicit = rowOf(rows, falseId(id));
   expect(plain.name, id).not.toBe('CommitOutcomeUnknown');
-  expect(factsOf(explicit), id).toEqual(factsOf(plain));
+  expect(factsOf(explicit), id).toStrictEqual(factsOf(plain));
   expect(explicit.causeSame, id).toBe(true);
 }
 
@@ -258,7 +264,7 @@ export async function described(id: string): Promise<Described> {
   return found;
 }
 
-export function check(found: Described, expected: Expected): void {
+export function expectDescribed(found: Described, expected: Expected): void {
   expect(found.name).toBe(expected.name);
   if (expected.code !== undefined) expect(found.code).toBe(expected.code);
   if (expected.codeIn !== undefined) expect(expected.codeIn).toContain(found.code);
@@ -277,7 +283,7 @@ export function eachCase(tag: string, family: string, cases: readonly Case[]): v
     it(
       title,
       async () => {
-        check(await described(entry.row.id), entry.expected);
+        expectDescribed(await described(entry.row.id), entry.expected);
       },
       FIXTURE_TIMEOUT_MS,
     );

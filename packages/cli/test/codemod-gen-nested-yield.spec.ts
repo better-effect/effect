@@ -8,6 +8,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -37,7 +38,9 @@ const PLAIN = ['export const answer = 42;', ''].join('\n');
 async function convert(source: string): Promise<{ errors: readonly unknown[]; text: string }> {
   const dir = await makeProject({ 'src/handler.ts': source });
   const plugin = await loadRealPlugin();
-  const result = await runCodemod({ cwd: dir, files: ['src/handler.ts'], plugin }, realPorts);
+  const result = await valueOfOp(
+    runCodemod({ cwd: dir, files: ['src/handler.ts'], plugin }, realPorts),
+  );
   return { errors: result.errors, text: await readFileText(dir, 'src/handler.ts') };
 }
 
@@ -46,7 +49,7 @@ describe('codemod nested yield', () => {
     '[T-1330] a fan-out body with a clock read inside a logged object is converted in one run',
     async () => {
       const { errors, text } = await convert(FAN_OUT);
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(text).not.toContain('yield*');
       expect(text).not.toContain('function*');
       expect(text).toContain('await use(log.emit({');
@@ -61,10 +64,12 @@ describe('codemod nested yield', () => {
     async () => {
       const dir = await makeProject({ 'src/handler.ts': FAN_OUT });
       const plugin = await loadRealPlugin();
-      await runCodemod({ cwd: dir, files: ['src/handler.ts'], plugin }, realPorts);
+      await valueOfOp(runCodemod({ cwd: dir, files: ['src/handler.ts'], plugin }, realPorts));
       const first = await readFileText(dir, 'src/handler.ts');
-      const second = await runCodemod({ cwd: dir, files: ['src/handler.ts'], plugin }, realPorts);
-      expect(second.errors).toEqual([]);
+      const second = await valueOfOp(
+        runCodemod({ cwd: dir, files: ['src/handler.ts'], plugin }, realPorts),
+      );
+      expect(second.errors).toStrictEqual([]);
       expect(await readFileText(dir, 'src/handler.ts')).toBe(first);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -74,7 +79,7 @@ describe('codemod nested yield', () => {
     '[T-1330] a failure inside the operand of another yield is not converted and the generator stays',
     async () => {
       const { errors, text } = await convert(FAILURE_IN_OPERAND);
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(text).toContain('yield* foo(yield* new Expired())');
       expect(text).toContain('function*');
     },
@@ -85,7 +90,7 @@ describe('codemod nested yield', () => {
     '[T-1330] a file with no generator is left alone (exceptional)',
     async () => {
       const { errors, text } = await convert(PLAIN);
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(text).toBe(PLAIN);
     },
     PIPELINE_TEST_TIMEOUT_MS,

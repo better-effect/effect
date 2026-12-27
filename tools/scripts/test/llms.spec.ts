@@ -13,13 +13,19 @@ import path from 'node:path';
 import { execPath } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
-import ts from 'typescript';
-import { SOURCE_CONDITION, publicEntries } from '../lint-api.ts';
+import { panic, settleSync } from '@better-effect/kernel';
+import { SOURCE_CONDITION } from '../lint-api.ts';
 import type { ApiEntry } from '../lint-api.ts';
-import { ManifestError, buildManifest, main, renderLlms } from '../llms.ts';
+import { ManifestError, buildManifest, main, renderLlms, renderNameTable } from '../llms.ts';
+import { baseCompilerOptions, programOf } from '@better-effect/tools-io/typescript-source';
 import type { ApiManifest, ManifestExport } from '../llms.ts';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
-import type { FixturePackage } from './support/lint-api-root.ts';
+import { entriesOk } from './support/lint-api-entries.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
+import type { FixturePackage } from '@better-effect/tools-test-support/lint-api-root';
+import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const GUIDE = 'docs/agent-guide/llms-migration.txt';
@@ -30,8 +36,16 @@ const LOAD_VALUES = [
   'process.stdout.write(JSON.stringify(names.map((name) => JSON.stringify(loaded[name]) ?? null)));',
 ].join('\n');
 const GUIDE_TEXT = '# Migrating\r\nkeep every byte: é\n';
-const RELEASE_FILES = ['api-manifest.json', 'llms-migration.txt', 'llms.txt'];
+const RELEASE_FILES = [
+  'anti-hallucination-table.md',
+  'api-manifest.json',
+  'llms-migration.txt',
+  'llms.txt',
+];
 const DEFAULT_OUT = 'dist/llms';
+const KERNEL = '@better-effect/kernel';
+const KERNEL_SOURCE = 'export const DEFAULT_HOOKS = { run: (): number => 1 };\n';
+const NO_LISTED_PACKAGE = `llms: no published package is left to list; the internal packages (${KERNEL}) are left out`;
 const SUMMARY =
   'Typed errors, typed dependencies, structured concurrency and cancellation on native async/await.';
 const NOTE =
@@ -130,6 +144,40 @@ Every package is published under \`@better-effect/*\` and shares one version. \`
 - [Migrating from Effect](llms-migration.txt): the upgrade and check commands, their exit codes and the migrate-from-effect rules
 `;
 
+const TABLE_EXAMPLE: ApiManifest = {
+  ...EXAMPLE,
+  packages: [
+    ...EXAMPLE.packages,
+    {
+      name: '@better-effect/aaa',
+      version: '0.1.0',
+      description: '',
+      entries: [
+        {
+          subpath: '.',
+          exports: [
+            { name: 'all', kind: 'function', summary: 'Waits for each one.' },
+            { name: 'retry', kind: 'type', summary: '' },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+const TABLE_TEXT = `# Anti-hallucination table
+
+Every public name of release 0.1.0, generated from \`api-manifest.json\`. A name that is not in this table is not an export of this release: do not import it.
+
+| Name | Kind | Import from |
+| --- | --- | --- |
+| \`Extra\` | class | \`@better-effect/alpha/extra\` |
+| \`Mode\` | type | \`@better-effect/beta\` |
+| \`all\` | function | \`@better-effect/aaa\` |
+| \`retry\` | type | \`@better-effect/aaa\` |
+| \`retry\` | function | \`@better-effect/alpha\` |
+`;
+
 const tempDirs: string[] = [];
 
 afterEach(() => {
@@ -138,13 +186,9 @@ afterEach(() => {
   rs.restoreAllMocks();
 });
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
-}
-
 function readRecord(file: string): Readonly<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
-  if (!isRecord(parsed)) throw new Error(`${file} is not a JSON object`);
+  if (!isRecord(parsed)) return panic(new TypeError(`${file} is not a JSON object`));
   return parsed;
 }
 
@@ -200,24 +244,20 @@ function valueRoot(limit = 10): string {
 }
 
 function errorOf(run: () => unknown): unknown {
-  try {
-    run();
-  } catch (error) {
-    return error;
-  }
-  return undefined;
+  const settled = settleSync(run);
+  return settled.kind === 'defect' ? settled.defect : undefined;
 }
 
 function captureConsole(): { readonly out: () => string[]; readonly all: () => string } {
   const out: string[] = [];
   const all: string[] = [];
-  rs.spyOn(console, 'log').mockImplementation((...parts: unknown[]) => {
-    out.push(parts.join(' '));
-    all.push(parts.join(' '));
-  });
-  rs.spyOn(console, 'error').mockImplementation((...parts: unknown[]) => {
-    all.push(parts.join(' '));
-  });
+  const capture = (method: 'log' | 'error', targets: readonly string[][]): void => {
+    rs.spyOn(console, method).mockImplementation((...parts: unknown[]) => {
+      for (const target of targets) target.push(parts.join(' '));
+    });
+  };
+  capture('log', [out, all]);
+  capture('error', [all]);
   return { out: () => out.join('\n').split('\n'), all: () => all.join('\n') };
 }
 
@@ -236,15 +276,9 @@ function valuesOf(manifest: ApiManifest): Readonly<Record<string, unknown>> {
 }
 
 function checkerNames(entries: readonly ApiEntry[]): ReadonlyMap<string, readonly string[]> {
-  const read = ts.readConfigFile(path.join(REPO_ROOT, 'tsconfig.base.json'), (file) =>
-    ts.sys.readFile(file),
-  );
-  const config: unknown = read.config;
-  const raw = isRecord(config) ? config['compilerOptions'] : undefined;
-  const { options } = ts.convertCompilerOptionsFromJson(raw, REPO_ROOT);
-  const program = ts.createProgram(
+  const program = programOf(
     entries.map((entry) => entry.file),
-    options,
+    baseCompilerOptions(REPO_ROOT) ?? {},
   );
   const checker = program.getTypeChecker();
   return new Map(
@@ -328,7 +362,7 @@ describe('llms manifest', () => {
     const root = createFixtureRoot({
       gamma: {
         files: { 'src/index.ts': ONE },
-        packageJson: {
+        manifest: {
           name: '@better-effect/gamma',
           private: true,
           exports: { '.': './src/index.ts' },
@@ -362,9 +396,8 @@ describe('llms manifest', () => {
     expect(buildManifest(alphaAt('0.1.0-alpha.3')).release).toBe('0.1.0-alpha.3');
   });
 
-  it.each(BAD_VERSIONS)(
-    '[LL-03] one release has one valid version (valid and invalid): alpha %s',
-    (_label, version, found) => {
+  for (const [label, version, found] of BAD_VERSIONS) {
+    it(`[LL-03] one release has one valid version (valid and invalid): alpha ${label}`, () => {
       const root = alphaAt(version);
       const thrown = errorOf(() => buildManifest(root));
       expect(thrown).toBeInstanceOf(ManifestError);
@@ -372,8 +405,8 @@ describe('llms manifest', () => {
         name: 'ManifestError',
         message: `@better-effect/alpha: package.json has no valid release version (found ${found}); write MAJOR.MINOR.PATCH with an optional -prerelease, for example 0.1.0-alpha.3`,
       });
-    },
-  );
+    });
+  }
 
   it('[LL-03] one release has one valid version (valid and invalid): two versions', () => {
     const root = clashRoot();
@@ -384,6 +417,10 @@ describe('llms manifest', () => {
 
   it('[LL-04] llms.txt lists every package and export with no heading in its body (valid)', () => {
     expect(renderLlms(EXAMPLE)).toBe(EXAMPLE_TEXT);
+  });
+
+  it('[LL-849-1] the name table has one row for each name and import path, sorted by name and then by path (valid) [CC-12] [PC-049]', () => {
+    expect(renderNameTable(TABLE_EXAMPLE)).toBe(TABLE_TEXT);
   });
 
   it('[LL-05] the output is the same for every run and for any order of declarations (valid) [PC-049]', () => {
@@ -400,10 +437,42 @@ describe('llms manifest', () => {
       expect(renderLlms(manifest)).toBe(text);
     }
   });
+
+  it('[LL-13] the internal kernel is left out of the manifest, llms.txt and the printed lines (valid)', () => {
+    const withKernel = writeGuide(
+      createFixtureRoot({
+        alpha: versioned(ONE, '0.1.0'),
+        kernel: versioned(KERNEL_SOURCE, '0.1.0'),
+      }),
+    );
+    const manifest = buildManifest(withKernel);
+    expect(manifest.packages).toEqual(
+      buildManifest(createFixtureRoot({ alpha: versioned(ONE, '0.1.0') })).packages,
+    );
+    expect(renderLlms(manifest)).not.toContain(KERNEL);
+    const out = outFolder();
+    const printed = captureConsole();
+    expect(main(['--out', out], { root: withKernel })).toBe(0);
+    for (const file of ['api-manifest.json', 'llms.txt']) {
+      expect(readFileSync(path.join(out, '0.1.0', file), 'utf8')).not.toContain('kernel');
+    }
+    expect(printed.all()).not.toContain('kernel');
+  });
+
+  it('[LL-14] [regression] a package whose name only starts with kernel stays listed (valid)', () => {
+    const root = createFixtureRoot({
+      alpha: versioned(ONE, '0.1.0'),
+      'kernel-tools': versioned(ONE, '0.1.0'),
+    });
+    expect(buildManifest(root).packages.map((found) => found.name)).toEqual([
+      '@better-effect/alpha',
+      '@better-effect/kernel-tools',
+    ]);
+  });
 });
 
 describe('llms command', () => {
-  it('[LL-06] the command writes the three files of a release and prints their paths (valid)', () => {
+  it('[LL-06] the command writes the four files of a release and prints their paths (valid)', () => {
     const root = writeGuide(valueRoot());
     const out = outFolder();
     const printed = captureConsole();
@@ -414,13 +483,30 @@ describe('llms command', () => {
     expect(readRecord(path.join(folder, 'api-manifest.json'))).toEqual(manifest);
     expect(readFileSync(path.join(folder, 'llms.txt'), 'utf8')).toBe(renderLlms(manifest));
     expect(readFileSync(path.join(folder, 'llms-migration.txt'), 'utf8')).toBe(GUIDE_TEXT);
+    expect(readFileSync(path.join(folder, 'anti-hallucination-table.md'), 'utf8')).toBe(
+      renderNameTable(manifest),
+    );
     const lines = printed.out();
-    expect(lines.slice(0, 3).toSorted()).toEqual(
+    expect(lines.slice(0, RELEASE_FILES.length).toSorted()).toEqual(
       RELEASE_FILES.map((file) => path.join(folder, file)),
     );
-    expect(lines.slice(3)).toEqual([NOTE]);
+    expect(lines.slice(RELEASE_FILES.length)).toEqual([NOTE]);
     expect(main([], { root })).toBe(0);
     expect(readdirSync(path.join(root, DEFAULT_OUT, '0.1.0')).toSorted()).toEqual(RELEASE_FILES);
+  });
+
+  it('[LL-849-2] a second run of the command writes the same bytes of the name table (valid) [PC-049]', () => {
+    const root = writeGuide(mainRoot());
+    const out = outFolder();
+    const table = path.join(out, '0.1.0', 'anti-hallucination-table.md');
+    captureConsole();
+    expect(main(['--out', out], { root })).toBe(0);
+    expect(existsSync(table)).toBe(true);
+    const first = readFileSync(table);
+    rmSync(table);
+    expect(main(['--out', out], { root })).toBe(0);
+    expect(existsSync(table)).toBe(true);
+    expect(readFileSync(table)).toStrictEqual(first);
   });
 
   const usable = (): string => writeGuide(alphaAt('0.1.0'));
@@ -451,9 +537,8 @@ describe('llms command', () => {
     ],
   ];
 
-  it.each(refused)(
-    '[LL-07] a wrong argument or version writes nothing (invalid): %s',
-    (_label, build, args, fragments) => {
+  for (const [label, build, args, fragments] of refused) {
+    it(`[LL-07] a wrong argument or version writes nothing (invalid): ${label}`, () => {
       const root = build();
       const out = outFolder();
       const printed = captureConsole();
@@ -461,8 +546,8 @@ describe('llms command', () => {
       for (const fragment of fragments) expect(printed.all()).toContain(fragment);
       expect(existsSync(out)).toBe(false);
       expect(existsSync(path.join(root, 'dist'))).toBe(false);
-    },
-  );
+    });
+  }
 
   it('[LL-08] a missing migration guide writes nothing (exceptional)', () => {
     const root = alphaAt('0.1.0');
@@ -472,12 +557,28 @@ describe('llms command', () => {
     expect(printed.all()).toContain(GUIDE_MISSING);
     expect(existsSync(out)).toBe(false);
   });
+
+  it('[LL-15] a root whose only published package is the kernel fails and writes nothing (exceptional)', () => {
+    const root = writeGuide(createFixtureRoot({ kernel: versioned(KERNEL_SOURCE, '0.1.0') }));
+    const error = errorOf(() => buildManifest(root));
+    expect(error).toBeInstanceOf(ManifestError);
+    expect(error).toMatchObject({ message: NO_LISTED_PACKAGE });
+    const out = outFolder();
+    const printed = captureConsole();
+    expect(main(['--out', out], { root })).toBe(2);
+    expect(printed.all()).toContain(NO_LISTED_PACKAGE);
+    expect(existsSync(out)).toBe(false);
+    expect(existsSync(path.join(root, 'dist'))).toBe(false);
+  });
 });
 
 describe('llms on the repository', () => {
-  it('[LL-09] on the repository the manifest lists the whole public surface with the shipped values (valid) [CC-15]', () => {
+  it('[LL-09] on the repository the manifest lists the whole public surface except the internal kernel, with the shipped values (valid) [CC-15]', () => {
     const manifest = buildManifest(REPO_ROOT);
-    const entries = publicEntries(REPO_ROOT);
+    const published = entriesOk(REPO_ROOT);
+    expect(published.some((entry) => entry.packageName === KERNEL)).toBe(true);
+    expect(manifest.packages.map((found) => found.name)).not.toContain(KERNEL);
+    const entries = published.filter((entry) => entry.packageName !== KERNEL);
     expect(manifest.packages.map((found) => found.name)).toEqual(
       [...new Set(entries.map((entry) => entry.packageName))].toSorted(),
     );
@@ -510,6 +611,26 @@ describe('llms on the repository', () => {
     const stages = exportsOf(manifest, '@better-effect/cli').get('DEFAULT_STAGES');
     expect(stages?.computed).toBe(true);
     expect(stages?.value).toBeUndefined();
+  });
+
+  it('[LL-849-3] on the repository the name table has a row for each export of the manifest and none for a retired name (valid and invalid) [CC-12]', () => {
+    const manifest = buildManifest(REPO_ROOT);
+    const expected = manifest.packages.flatMap((found) =>
+      found.entries.flatMap((entry) =>
+        entry.exports.map(
+          (item) =>
+            `| \`${item.name}\` | ${item.kind} | \`${found.name}${entry.subpath.slice(1)}\` |`,
+        ),
+      ),
+    );
+    const [, , ...rows] = renderNameTable(manifest)
+      .split('\n')
+      .filter((line) => line.startsWith('|'));
+    expect(rows.toSorted()).toEqual(expected.toSorted());
+    const listed = ['run', 'runOrThrow', 'fromPromise', 'OpFailure'].filter((name) =>
+      rows.some((row) => row.startsWith(`| \`${name}\` |`)),
+    );
+    expect(listed).toEqual(['run']);
   });
 
   it('[LL-10] the generator is a release step and not a gate (valid)', () => {

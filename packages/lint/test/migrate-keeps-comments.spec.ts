@@ -3,12 +3,14 @@ import { defineRule, eslintCompatPlugin } from '@oxlint/plugins';
 import { Linter } from 'eslint';
 import type { ESLint, Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
-import { plugin } from '../src/index.ts';
+import plugin from '../src/lint.plugin.ts';
+import { rulesOf } from './harness.ts';
 
 interface Fixture {
   readonly rule: string;
   readonly code: string;
   readonly options?: readonly unknown[];
+  readonly filename?: string;
 }
 
 interface Failure {
@@ -24,7 +26,7 @@ type Marked = (marker: string) => string;
 type Rules = NonNullable<ESLint.Plugin['rules']>;
 
 interface Parsed {
-  readonly comments: ReadonlyArray<{ readonly value: string }>;
+  readonly comments: readonly { readonly value: string }[];
   readonly tokenStarts: readonly number[];
 }
 
@@ -62,6 +64,10 @@ const FIXTURES: readonly Fixture[] = [
     code: "import { Effect, Logger } from 'effect';\nconst note = Effect.log('hello');",
   },
   {
+    rule: 'migrate-option',
+    code: "import { Option } from 'effect';\ndeclare const a: Option.Option<string>;",
+  },
+  {
     rule: 'migrate-pipe',
     code: "import * as Effect from 'effect/Effect';\nx.pipe(Effect.map(f));",
   },
@@ -94,6 +100,18 @@ const FIXTURES: readonly Fixture[] = [
   },
 ];
 
+const RUN_BESIDE_REGEX: Fixture = {
+  rule: 'migrate-run',
+  code: "import { Effect } from 'effect';\nit('refuses', () => {\n  expect(() => Effect.runSync(requireKey(k))).toThrow(/test-mode key/);\n});",
+  options: [{ opImports: ['requireKey'] }],
+  filename: 'src/sample.test.ts',
+};
+
+const SCHEMA_BESIDE_DIVISION: Fixture = {
+  rule: 'migrate-schema',
+  code: "import { Schema } from 'effect';\nconst check = Schema.makeFilter<string>((value) => 1n / 0n === 1n || 'invalid');",
+};
+
 function linted(
   plugins: Record<string, ESLint.Plugin>,
   rules: Linter.RulesRecord,
@@ -125,7 +143,19 @@ function gapsOf(code: string): number[] {
 function rewrite(rules: Rules, fixture: Fixture, code: string): string {
   const id = `be/${fixture.rule}`;
   const config = linted({ be: { rules } }, { [id]: ['error', ...(fixture.options ?? [])] });
-  return new Linter().verifyAndFix(code, config, FILENAME).output;
+  return new Linter().verifyAndFix(code, config, fixture.filename ?? FILENAME).output;
+}
+
+function unfixed(rules: Rules, fixture: Fixture, comment: Marked): number[] {
+  const { code } = fixture;
+  return gapsOf(code).filter((gap, index) => {
+    const marker = `kept${String(index)}`;
+    const marked = `${code.slice(0, gap)}${comment(marker)}${code.slice(gap)}`;
+    if (parsed(marked) === undefined) return false;
+    const output = rewrite(rules, fixture, marked);
+    const kept = parsed(output)?.comments.filter((found) => found.value.trim() === marker);
+    return output === marked || kept?.length !== 1;
+  });
 }
 
 function sweep(rules: Rules, fixture: Fixture, comment: Marked): Failure[] {
@@ -153,23 +183,23 @@ function sweep(rules: Rules, fixture: Fixture, comment: Marked): Failure[] {
   return failures;
 }
 
-const sweptRules = plugin.rules as unknown as Rules;
+const sweptRules = rulesOf(plugin);
 
 describe('migrate rules keep comments', () => {
   it('[MK-01] [regression] has a fixture for every migrate rule of the plugin', () => {
     const migrating = Object.keys(plugin.rules).filter((name) => name.startsWith(MIGRATE));
-    expect(FIXTURES.map((fixture) => fixture.rule).toSorted()).toEqual(migrating.toSorted());
+    expect(FIXTURES.map((fixture) => fixture.rule).toSorted()).toStrictEqual(migrating.toSorted());
   });
 
   for (const fixture of FIXTURES) {
     it(`[MK-02] ${fixture.rule} keeps a block comment from every position`, () => {
-      expect(sweep(sweptRules, fixture, blockComment)).toEqual([]);
+      expect(sweep(sweptRules, fixture, blockComment)).toStrictEqual([]);
     });
   }
 
   for (const fixture of FIXTURES) {
     it(`[MK-03] ${fixture.rule} keeps a line comment from every position`, () => {
-      expect(sweep(sweptRules, fixture, lineComment)).toEqual([]);
+      expect(sweep(sweptRules, fixture, lineComment)).toStrictEqual([]);
     });
   }
 
@@ -189,13 +219,27 @@ describe('migrate rules keep comments', () => {
       }),
     });
     const compat = eslintCompatPlugin({ meta: { name: 'be' }, rules: { [rule]: probe } });
-    const failures = sweep(
-      compat.rules as unknown as Rules,
-      { rule, code: 'old(a);' },
-      blockComment,
-    );
-    expect(failures.map((failure) => `${failure.rule} ${failure.kind} ${failure.comment}`)).toEqual(
-      ['migrate-probe dropped kept1', 'migrate-probe dropped kept2', 'migrate-probe dropped kept3'],
-    );
+    const failures = sweep(rulesOf(compat), { rule, code: 'old(a);' }, blockComment);
+    expect(
+      failures.map((failure) => `${failure.rule} ${failure.kind} ${failure.comment}`),
+    ).toStrictEqual([
+      'migrate-probe dropped kept1',
+      'migrate-probe dropped kept2',
+      'migrate-probe dropped kept3',
+    ]);
+  });
+
+  it('[MK-05] migrate-run keeps its fix and the comment beside a regular expression', () => {
+    expect([
+      unfixed(sweptRules, RUN_BESIDE_REGEX, blockComment),
+      unfixed(sweptRules, RUN_BESIDE_REGEX, lineComment),
+    ]).toStrictEqual([[], []]);
+  });
+
+  it('[MK-06] migrate-schema keeps its fix and the comment beside a division', () => {
+    expect([
+      unfixed(sweptRules, SCHEMA_BESIDE_DIVISION, blockComment),
+      unfixed(sweptRules, SCHEMA_BESIDE_DIVISION, lineComment),
+    ]).toStrictEqual([[], []]);
   });
 });

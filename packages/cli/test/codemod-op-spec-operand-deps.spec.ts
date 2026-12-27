@@ -10,6 +10,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -29,7 +30,7 @@ const SOURCE = [
   'export const route = (targets: readonly string[]) =>',
   '  Effect.gen(function* () {',
   "    const sent = yield* all(targets.map((t) => deliver(t)), { concurrency: 'unbounded' });",
-  "    const fanned = yield* recover(fanOut('x'), { Boom: () => Effect.succeed([1]) });",
+  "    const fanned = yield* recover(fanOut('x'), { Boom: () => [1] });",
   '    return [sent, fanned];',
   '  });',
   '',
@@ -60,9 +61,9 @@ async function migrate(): Promise<{
   });
   await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
   const options = { cwd: dir, files: ['src/a.ts'], plugin: await loadRealPlugin() };
-  const one = await runCodemod(options, realPorts);
+  const one = await valueOfOp(runCodemod(options, realPorts));
   const first = await readFileText(dir, 'src/a.ts');
-  await runCodemod(options, realPorts);
+  await valueOfOp(runCodemod(options, realPorts));
   const second = await readFileText(dir, 'src/a.ts');
   const checked = await realPorts.exec.run(
     process.execPath,
@@ -74,10 +75,10 @@ async function migrate(): Promise<{
 
 describe('codemod over a generator yielding generic core combinator calls', () => {
   it(
-    '[T-1362] the spec reads the operand ops and the consumer type-checks',
+    '[T-1362] [regression] the spec reads the operand ops and the consumer type-checks',
     async () => {
       const { first, errors, tsc } = await migrate();
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(first).not.toContain('typeof all');
       expect(first).not.toContain('typeof recover');
       expect(tsc).toBe('');
@@ -86,7 +87,7 @@ describe('codemod over a generator yielding generic core combinator calls', () =
   );
 
   it(
-    '[T-1362] a second run changes nothing',
+    '[T-1362] [regression] a second run changes nothing',
     async () => {
       const { first, second } = await migrate();
       expect(second).toBe(first);

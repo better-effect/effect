@@ -4,7 +4,7 @@
 
 ```ts
 
-// @public (undocumented)
+// @public
 export class AbandonedWork extends Error {
     constructor(fields: {
         readonly names: readonly string[];
@@ -18,37 +18,38 @@ export class AbandonedWork extends Error {
     readonly names: readonly string[];
 }
 
-// @public (undocumented)
+// @public
 export type Airlock<E> = <A>(call: (signal: AbortSignal) => PromiseLike<A> | A) => Op<A, E>;
 
-// @public (undocumented)
+// @public
 export function airlock<E>(options: AirlockOptions<E>): Airlock<E>;
 
-// @public (undocumented)
+// @public
 export const AIRLOCK_RETRY_BASE = 100;
 
-// @public (undocumented)
+// @public
 export const AIRLOCK_RETRY_FACTOR = 2;
 
-// @public (undocumented)
+// @public
 export const AIRLOCK_RETRY_MAX_DELAY = 2000;
 
-// @public (undocumented)
+// @public
 export const AIRLOCK_RETRY_TIMES = 3;
 
-// @public (undocumented)
+// @public
 export interface AirlockBaseOptions<E> {
     // (undocumented)
     readonly classify: (thrown: unknown) => E;
 }
 
-// Warning: (ae-forgotten-export) The symbol "AirlockSpacing" needs to be exported by the entry point index.d.ts
-//
-// @public (undocumented)
+// @public
 export type AirlockOptions<E> = AirlockBaseOptions<E> & {
-    readonly retryOnError?: RetryChoice<NoInfer<E>>;
+    readonly retryOnError?: RetryOnError<NoInfer<E>> | false;
     readonly times?: number;
-} & AirlockSpacing<NoInfer<E>>;
+} & RetryDelay<NoInfer<E>>;
+
+// @public (undocumented)
+export function airlockSync<A, E>(call: () => A, toFailure: (thrown: unknown) => E | undefined): SyncResult<A, E>;
 
 // @public (undocumented)
 export interface AllOptions {
@@ -63,28 +64,46 @@ export type AnyOp = Op<unknown, unknown, never>;
 export function asResult<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>>;
 
 // @public (undocumented)
-export interface Clock {
-    // (undocumented)
-    monotonic?(): number;
-    // (undocumented)
-    now(): number;
-    // (undocumented)
-    sleep(ms: number, options?: SleepOptions): Promise<void>;
-}
+export function causeOf(result: Exclude<Result<unknown, unknown>, Ok<unknown>>): unknown;
 
 // @public (undocumented)
+export interface Clock {
+    // (undocumented)
+    readonly monotonic?: () => number;
+    // (undocumented)
+    readonly now: () => number;
+    // (undocumented)
+    readonly sleep: (ms: number, options?: SleepOptions) => Promise<void>;
+}
+
+// @public
 export const DEFAULT_ABANDON_AFTER: number;
 
 // @public (undocumented)
+export const DEFAULT_ATTEMPT = 1;
+
+// @public (undocumented)
+export const DEFAULT_CLOCK: Clock;
+
+// @public (undocumented)
+export const DEFAULT_DETACH_GRACE = 30000;
+
+// @public
 export const DEFAULT_EXIT_TIMEOUT = 10000;
 
-// @public (undocumented)
+// @public
 export const DEFAULT_FAKE_CLOCK_START = 0;
 
-// @public (undocumented)
+// @public
 export const DEFAULT_ON_EXIT = "abort";
 
 // @public (undocumented)
+export const DEFAULT_RANDOM: () => number;
+
+// @public (undocumented)
+export const DEFAULT_SIGNAL: AbortSignal;
+
+// @public
 export const DEFAULT_SIGNALS: readonly MainSignal[];
 
 // @public (undocumented)
@@ -94,11 +113,14 @@ export type Deps<O> = O extends Op<unknown, unknown, infer R> ? R : never;
 export type DepsOfAll<T> = Intersect<Deps<MemberOf<T>>>;
 
 // @public (undocumented)
-export type Err<E> = {
-    readonly kind: 'failure';
+export interface Err<E> {
+    // (undocumented)
     readonly error: E;
+    // (undocumented)
     readonly errors?: readonly unknown[];
-};
+    // (undocumented)
+    readonly kind: 'failure';
+}
 
 // @public (undocumented)
 export function err<E>(error: E): Err<E>;
@@ -106,25 +128,25 @@ export function err<E>(error: E): Err<E>;
 // @public (undocumented)
 export type ErrorOf<O> = O extends Op<unknown, infer E, never> ? E : never;
 
-// @public (undocumented)
+// @public
 export type FailureClass = abstract new (...args: never[]) => unknown;
 
-// @public (undocumented)
+// @public
 export interface FakeClock extends Clock {
     // (undocumented)
-    advance(ms: number): Promise<void>;
+    readonly advance: (ms: number) => Promise<void>;
     // (undocumented)
-    monotonic(): number;
+    readonly monotonic: () => number;
     // (undocumented)
     readonly pending: readonly number[];
     // (undocumented)
-    set(time: number): Promise<void>;
+    readonly setTime: (time: number) => Promise<void>;
 }
 
-// @public (undocumented)
+// @public
 export function fakeClock(options?: FakeClockOptions): FakeClock;
 
-// @public (undocumented)
+// @public
 export interface FakeClockOptions {
     // (undocumented)
     readonly now?: number;
@@ -134,7 +156,7 @@ export interface FakeClockOptions {
 
 // @public (undocumented)
 export type HandlerReturn<H> = {
-    [K in keyof H]: H[K] extends (error: never) => infer X ? X : never;
+    [K in keyof H]: H[K] extends (error: never) => infer X ? Awaited<X> : never;
 }[keyof H];
 
 // @public (undocumented)
@@ -145,24 +167,32 @@ export type Handlers<E> = {
 };
 
 // @public (undocumented)
+export type HookFields = Omit<RunContext, 'runHook' | 'signal' | 'shutdown' | 'waitUntil' | 'detachGraceMs'>;
+
+// @public (undocumented)
 export type Intersect<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void ? I : never;
 
-// @public (undocumented)
+// @public
 export const INVALID_ABANDON_AFTER_MESSAGE = "abandonAfter must be a positive number of milliseconds, or Infinity";
 
-// @public (undocumented)
+// @public
 export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
 
-// @public (undocumented)
+// @public
 export const isTransient: (failure: unknown) => boolean;
 
-// @public (undocumented)
+// @public
 export type MainArgs<A, E, R> = {} extends R ? [options?: MainOptions<A, E, R>] : [options: MainOptions<A, E, R> & {
     readonly deps: R;
 }];
 
-// @public (undocumented)
+// @public
+export type MainContext = Omit<RunContext, 'signal' | 'shutdown' | 'waitUntil' | 'detachGraceMs'>;
+
+// @public
 export interface MainOptions<A, E, R> {
+    // (undocumented)
+    readonly context?: MainContext;
     // (undocumented)
     readonly deps?: R;
     // (undocumented)
@@ -177,31 +207,28 @@ export interface MainOptions<A, E, R> {
     readonly signals?: readonly MainSignal[];
 }
 
-// @public (undocumented)
+// @public
 export type MainSignal = 'SIGINT' | 'SIGTERM' | 'SIGHUP' | 'SIGQUIT' | 'SIGBREAK';
 
 // @public (undocumented)
 export type MemberOf<T> = T extends readonly AnyOp[] ? T[number] : T[keyof T];
 
 // @public (undocumented)
-export function NamedError<Tag extends string>(tag: Tag): NamedErrorConstructor<Tag>;
+export function NamedError<Name extends string>(name: Name): NamedErrorConstructor<Name>;
 
 // @public (undocumented)
-export interface NamedError<Tag extends string> extends Error {
+export interface NamedError<Name extends string> extends Error {
     // (undocumented)
-    readonly name: Tag;
+    readonly name: Name;
     // (undocumented)
     toJSON(): {
-        readonly name: Tag;
+        readonly name: Name;
         readonly [field: string]: unknown;
     };
 }
 
 // @public (undocumented)
-export interface NamedErrorConstructor<Tag extends string> {
-    // (undocumented)
-    new <Fields extends object = {}>(...args: 'name' extends keyof Fields ? [fieldsCannotDeclareName: never] : {} extends Fields ? [fields?: Fields] : [fields: Fields]): NamedError<Tag> & Readonly<Fields>;
-}
+export type NamedErrorConstructor<Name extends string> = new <Fields extends object = {}>(...args: 'name' extends keyof Fields ? [fieldsCannotDeclareName: never] : {} extends Fields ? [fields?: Fields] : [fields: Fields]) => NamedError<Name> & Readonly<Fields>;
 
 // @public (undocumented)
 export type NameOf<E> = E extends {
@@ -212,27 +239,24 @@ export type NameOf<E> = E extends {
 export function notImplemented(): never;
 
 // @public (undocumented)
-export type Ok<A> = {
+export interface Ok<A> {
+    // (undocumented)
     readonly kind: 'ok';
+    // (undocumented)
     readonly value: A;
-};
+}
 
 // @public (undocumented)
 export function ok<A>(value: A): Ok<A>;
 
 // @public (undocumented)
-export interface Op<A, E = never, R = {}> {
-    // (undocumented)
-    (deps: R, ctx?: RunContext): Promise<Result<A, E>>;
-}
+export type Op<A, E = never, R = {}> = (deps: R, ctx?: RunContext) => Promise<Result<A, E>>;
 
 // @public (undocumented)
 export function op<Spec extends OpSpec = {}>(name: string): <A>(body: (ctx: OpContext<SpecErrors<Spec>, SpecDeps<Spec>>) => Promise<A>) => Op<A, SpecErrors<Spec>, SpecDeps<Spec>>;
 
 // @public (undocumented)
-export type OpCollection = readonly AnyOp[] | {
-    readonly [key: string | symbol]: AnyOp;
-};
+export type OpCollection = readonly AnyOp[] | Readonly<Record<string | symbol, AnyOp>>;
 
 // @public (undocumented)
 export interface OpContext<E, R> {
@@ -241,19 +265,19 @@ export interface OpContext<E, R> {
     // (undocumented)
     readonly deps: R;
     // (undocumented)
-    fail(error: E): never;
+    readonly fail: (error: E) => never;
     // (undocumented)
-    now(): number;
+    readonly now: () => number;
     // (undocumented)
-    random(): number;
+    readonly random: () => number;
     // (undocumented)
     readonly signal: AbortSignal;
     // (undocumented)
-    sleep(ms: number, options?: SleepOptions): Promise<void>;
+    readonly sleep: (ms: number, options?: SleepOptions) => Promise<void>;
     // (undocumented)
-    use<A, E2, R2>(sub: UseArg<A, E2, R2, E, R>): Promise<A>;
+    readonly use: <A>(sub: Op<A, E, R>) => Promise<A>;
     // (undocumented)
-    waitUntil(sub: Op<unknown, unknown, R>): void;
+    readonly waitUntil: (sub: Op<unknown, unknown, R>) => void;
 }
 
 // @public (undocumented)
@@ -268,9 +292,31 @@ export interface OpSpec {
 }
 
 // @public (undocumented)
-export type Recovered<O, H> = Op<ValueOf<O> | ReturnedValue<HandlerReturn<H>>, Exclude<ErrorOf<O>, {
+export function panic(thrown: unknown): never;
+
+// @public (undocumented)
+export type Policy<E = unknown, A = unknown> = (info: PolicyInfo<E, A>) => number | undefined;
+
+// @public (undocumented)
+export interface PolicyInfo<E = unknown, A = unknown> {
+    // (undocumented)
+    readonly attempt: number;
+    // (undocumented)
+    readonly elapsed: number;
+    // (undocumented)
+    readonly error?: E;
+    // (undocumented)
+    readonly random: () => number;
+    // (undocumented)
+    readonly startedAt: number;
+    // (undocumented)
+    readonly value?: A;
+}
+
+// @public (undocumented)
+export type Recovered<O, H> = Op<ValueOf<O> | HandlerReturn<H>, Exclude<ErrorOf<O>, {
     readonly name: keyof H;
-}> | ReturnedError<HandlerReturn<H>>, Deps<O> & ReturnedDeps<HandlerReturn<H>>>;
+}>, Deps<O>>;
 
 // @public (undocumented)
 export interface Resource<T> extends AsyncDisposable {
@@ -301,6 +347,18 @@ export type ResultsOf<T> = {
 };
 
 // @public (undocumented)
+export type RetryDelay<E> = {
+    readonly delay?: number;
+    readonly policy?: never;
+} | {
+    readonly delay?: never;
+    readonly policy?: Policy<E>;
+};
+
+// @public (undocumented)
+export type RetryOnError<E> = NameOf<E> | readonly NameOf<E>[] | ((error: E) => boolean | PromiseLike<boolean>);
+
+// @public (undocumented)
 export type ReturnedDeps<X> = Intersect<X extends AnyOp ? Deps<X> : {}>;
 
 // @public (undocumented)
@@ -329,32 +387,40 @@ export interface RunContext {
     // (undocumented)
     readonly random?: () => number;
     // (undocumented)
+    readonly runHook?: RunHook;
+    // (undocumented)
     readonly shutdown?: AbortSignal;
     // (undocumented)
     readonly signal?: AbortSignal;
     // (undocumented)
-    readonly waitUntil?: (work: Promise<Result<unknown, unknown>>) => void;
+    readonly waitUntil?: (work: Work) => void;
 }
 
 // @public (undocumented)
+export type RunHook = <A, E, R>(name: string, deps: R, ctx: RunContext, next: (deps: R, fields?: HookFields) => Promise<Ok<A> | Err<E>>) => Promise<Ok<A> | Err<E>>;
+
+// @public
 export function runMain<A, E, R>(main: Op<A, E, R>, ...args: MainArgs<A, E, R>): void;
+
+// @public (undocumented)
+export type RunnableOp = Op<unknown, unknown, unknown>;
 
 // @public (undocumented)
 export interface Scope<E, R> {
     // (undocumented)
-    abort(reason?: unknown): Promise<void>;
+    readonly abort: (reason?: unknown) => Promise<void>;
     // (undocumented)
     readonly signal: AbortSignal;
     // (undocumented)
     readonly size: number;
     // (undocumented)
-    spawn<A>(op: Op<A, E, R>, options?: SpawnOptions): Task<A, E>;
+    readonly spawn: <A>(op: Op<A, E, R>, options?: SpawnOptions) => Task<A, E>;
 }
 
-// @public (undocumented)
+// @public
 export function scope<A, E = never, R = {}>(body: (s: Scope<E, R>) => Promise<A>, options?: ScopeOptions): Op<A, E, R>;
 
-// @public (undocumented)
+// @public
 export interface ScopeOptions {
     // (undocumented)
     readonly abandonAfter?: number;
@@ -364,6 +430,12 @@ export interface ScopeOptions {
 
 // @public (undocumented)
 export function settle<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>>;
+
+// @public (undocumented)
+export function settleSync<A>(call: () => A): Ok<A> | {
+    readonly kind: 'defect';
+    readonly defect: unknown;
+};
 
 // @public (undocumented)
 export interface SleepOptions {
@@ -390,9 +462,14 @@ export type SpecErrors<S> = S extends {
 } ? E : never;
 
 // @public (undocumented)
+export type SyncResult<A, E> = Exclude<Result<A, E>, {
+    readonly kind: 'aborted';
+}>;
+
+// @public (undocumented)
 export interface Task<A, E> {
     // (undocumented)
-    abort(reason?: unknown): void;
+    readonly abort: (reason?: unknown) => void;
     // (undocumented)
     readonly done: Promise<Result<A, E>>;
 }
@@ -406,7 +483,7 @@ export class TimeoutLimitError extends TimeoutBase<{
 }
 
 // @public (undocumented)
-export interface TimeoutOptions<X> {
+export interface TimeoutOptions<X extends AnyOp> {
     // (undocumented)
     readonly orElse: () => X;
 }
@@ -421,7 +498,9 @@ export function unreachable(message?: string): never;
 export function unwrap<A, E>(result: Result<A, E>): A;
 
 // @public (undocumented)
-export type UseArg<A, E2, R2, E, R> = [Exclude<E2, E>] extends [never] ? [R] extends [R2] ? Op<A, E2, R2> : `use: dep not declared: ${Exclude<keyof R2, keyof R> & string}` : `use: error not declared: ${NameOf<Exclude<E2, E>>}`;
+export type ValueHandlers<H> = {
+    readonly [K in keyof H]: H[K] extends (error: never) => infer X ? [Extract<Awaited<X>, AnyOp>] extends [never] ? H[K] : 'recover handler returns an op; use orElse for an op or mapError for a new failure' : H[K];
+};
 
 // @public (undocumented)
 export type ValueOf<O> = O extends Op<infer A, unknown, never> ? A : never;
@@ -432,11 +511,10 @@ export type ValuesOf<T> = {
 };
 
 // @public (undocumented)
-export function yieldNow(): Promise<void>;
+export type Work = Promise<Result<unknown, unknown>>;
 
-// Warnings were encountered during analysis:
-//
-// dist/airlock.d.ts:26:5 - (ae-forgotten-export) The symbol "RetryChoice" needs to be exported by the entry point index.d.ts
+// @public (undocumented)
+export function yieldNow(): Promise<void>;
 
 // (No @packageDocumentation comment for this package)
 

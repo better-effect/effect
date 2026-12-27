@@ -1,22 +1,27 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
+import { NamedError, panic, settleSync } from '@better-effect/kernel';
+import type { Result } from '@better-effect/kernel';
 import ts from 'typescript';
 import { publicEntries, readPublicApi } from './lint-api.ts';
 import type { ApiEntry } from './lint-api.ts';
 import { isTypeOnly } from './lint-api-symbols.ts';
+import { errorMessage, isArray, isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 
 export const MANIFEST_FORMAT = 1;
 export const MANIFEST_FILE = 'api-manifest.json';
 export const LLMS_FILE = 'llms.txt';
+export const NAME_TABLE_FILE = 'anti-hallucination-table.md';
 export const DEFAULT_OUT_DIR = 'dist/llms';
 export const MIGRATION_GUIDE = 'docs/agent-guide/llms-migration.txt';
 export const LLMS_TITLE = 'better-effect';
 export const LLMS_SUMMARY =
   'Typed errors, typed dependencies, structured concurrency and cancellation on native async/await.';
-export const DEFAULT_NAME: RegExp = /(^|_)DEFAULTS?(_|$)/;
+export const DEFAULT_NAME = /(^|_)DEFAULTS?(_|$)/;
+const INTERNAL_PACKAGES: readonly string[] = ['@better-effect/kernel'];
 export const WRITE_TRAPS: readonly string[] = ['set', 'defineProperty', 'deleteProperty'];
-export const RELEASE_VERSION: RegExp =
+export const RELEASE_VERSION =
   /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?$/;
 export const USAGE = 'node tools/scripts/llms.ts [--out <dir>]';
 export const EXIT_OK = 0;
@@ -50,20 +55,18 @@ export interface ApiManifest {
   readonly packages: readonly ManifestPackage[];
 }
 
-export class ManifestError extends Error {
-  override readonly name = 'ManifestError';
-}
+export class ManifestError extends NamedError('ManifestError')<{ readonly message: string }> {}
 
-type JsonValue =
+type DataValue =
   | null
   | boolean
   | number
   | string
-  | readonly JsonValue[]
-  | { readonly [key: string]: JsonValue };
+  | readonly DataValue[]
+  | { readonly [key: string]: DataValue };
 
 const NOT_STATIC: unique symbol = Symbol('not static');
-type Static = JsonValue | typeof NOT_STATIC;
+type Static = DataValue | typeof NOT_STATIC;
 
 interface Context {
   readonly program: ts.Program;
@@ -76,16 +79,13 @@ function compareText(left: string, right: string): number {
   return left < right ? -1 : 1;
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+// oxlint-disable-next-line local/no-guard-copy -- narrows a data value to an object type
+function isObjectValue(value: DataValue): value is Readonly<Record<string, DataValue>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isJsonObject(value: JsonValue): value is { readonly [key: string]: JsonValue } {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isJsonArray(value: JsonValue): value is readonly JsonValue[] {
-  return Array.isArray(value);
+function isArrayValue(value: DataValue): value is readonly DataValue[] {
+  return isArray(value);
 }
 
 function stripWrappers(node: ts.Expression): ts.Expression {
@@ -146,13 +146,13 @@ function readLiteral(node: ts.Expression): Static {
 }
 
 function readElements(context: Context, elements: readonly ts.Expression[]): Static {
-  const items: JsonValue[] = [];
+  const items: DataValue[] = [];
   for (const element of elements) {
     const spread = ts.isSpreadElement(element);
     const value = readStatic(context, spread ? element.expression : element);
     if (value === NOT_STATIC) return NOT_STATIC;
     if (!spread) items.push(value);
-    else if (isJsonArray(value)) items.push(...value);
+    else if (isArrayValue(value)) items.push(...value);
     else return NOT_STATIC;
   }
   return items;
@@ -175,7 +175,7 @@ function readMember(context: Context, member: ts.ObjectLiteralElementLike): Stat
 }
 
 function readObject(context: Context, node: ts.ObjectLiteralExpression): Static {
-  const entries: [string, JsonValue][] = [];
+  const entries: [string, DataValue][] = [];
   for (const member of node.properties) {
     const key = ts.isSpreadAssignment(member) ? undefined : propertyName(member.name);
     const value = key === undefined ? NOT_STATIC : readMember(context, member);
@@ -200,7 +200,7 @@ function readDeclaration(context: Context, symbol: ts.Symbol | undefined): Stati
 
 function readProperty(context: Context, node: ts.PropertyAccessExpression): Static {
   const owner = readStatic(context, node.expression);
-  if (owner === NOT_STATIC || !isJsonObject(owner)) return NOT_STATIC;
+  if (owner === NOT_STATIC || !isObjectValue(owner)) return NOT_STATIC;
   const found = Object.entries(owner).find(([key]) => key === node.name.text);
   return found === undefined ? NOT_STATIC : found[1];
 }
@@ -271,7 +271,7 @@ function summaryOf(context: Context, symbol: ts.Symbol): string {
   const [firstLine = ''] = text.split(/\r?\n/);
   const stop = firstLine.indexOf('. ');
   const sentence = stop === -1 ? firstLine : firstLine.slice(0, stop + 1);
-  return sentence.replace(/\s+/g, ' ').trim();
+  return sentence.replaceAll(/\s+/g, ' ').trim();
 }
 
 function exportOf(context: Context, exported: ts.Symbol): ManifestExport {
@@ -300,7 +300,7 @@ function entryOf(context: Context, entry: ApiEntry): ManifestEntry {
   };
 }
 
-function readManifestJson(root: string, entry: ApiEntry): Readonly<Record<string, unknown>> {
+function readPackageManifest(root: string, entry: ApiEntry): Readonly<Record<string, unknown>> {
   const packages = path.join(root, 'packages');
   const [folder = ''] = path.relative(packages, entry.file).split(path.sep);
   const parsed: unknown = JSON.parse(
@@ -313,8 +313,10 @@ function versionOf(name: string, manifest: Readonly<Record<string, unknown>>): s
   const version = manifest['version'];
   if (typeof version === 'string' && RELEASE_VERSION.test(version)) return version;
   const found = version === undefined ? 'none' : JSON.stringify(version);
-  throw new ManifestError(
-    `${name}: package.json has no valid release version (found ${found}); write MAJOR.MINOR.PATCH with an optional -prerelease, for example 0.1.0-alpha.3`,
+  return panic(
+    new ManifestError({
+      message: `${name}: package.json has no valid release version (found ${found}); write MAJOR.MINOR.PATCH with an optional -prerelease, for example 0.1.0-alpha.3`,
+    }),
   );
 }
 
@@ -323,8 +325,10 @@ function releaseOf(packages: readonly ManifestPackage[]): string {
   const versions = new Set(packages.map((found) => found.version));
   if (first === undefined || versions.size === 1) return first?.version ?? '';
   const listed = packages.map((found) => `${found.name} ${found.version}`).join(', ');
-  throw new ManifestError(
-    `published packages have different versions: ${listed}; one release has one version (Q93.2)`,
+  return panic(
+    new ManifestError({
+      message: `published packages have different versions: ${listed}; one release has one version (Q93.2)`,
+    }),
   );
 }
 
@@ -335,7 +339,7 @@ function packageOf(
   entries: readonly ApiEntry[],
 ): ManifestPackage {
   const [first] = entries;
-  const manifest = first === undefined ? {} : readManifestJson(root, first);
+  const manifest = first === undefined ? {} : readPackageManifest(root, first);
   const description = manifest['description'];
   return {
     name,
@@ -347,9 +351,25 @@ function packageOf(
   };
 }
 
+function apiFailure(result: Result<unknown, { readonly message: string }>): never {
+  return panic(new ManifestError({ message: outcomeMessage(result) }));
+}
+
 export function buildManifest(root: string): ApiManifest {
-  const entries = publicEntries(root);
-  const { program } = readPublicApi(root, entries);
+  const found = publicEntries(root);
+  if (found.kind !== 'ok') return apiFailure(found);
+  const entries = found.value.filter((entry) => !INTERNAL_PACKAGES.includes(entry.packageName));
+  if (entries.length === 0) {
+    return panic(
+      new ManifestError({
+        message:
+          'llms: no published package is left to list; the internal packages (@better-effect/kernel) are left out',
+      }),
+    );
+  }
+  const api = readPublicApi(root, entries);
+  if (api.kind !== 'ok') return apiFailure(api);
+  const { program } = api.value;
   const context: Context = { program, checker: program.getTypeChecker(), active: new Set() };
   const byPackage = Map.groupBy(entries, (entry) => entry.packageName);
   const packages = [...byPackage]
@@ -388,14 +408,41 @@ export function renderLlms(manifest: ApiManifest): string {
   return `${blocks.join('\n\n')}\n`;
 }
 
+function tableRows(manifest: ApiManifest): readonly string[] {
+  return manifest.packages
+    .flatMap((found) =>
+      found.entries.flatMap((entry) =>
+        entry.exports.map((item) => ({
+          name: item.name,
+          kind: item.kind,
+          from: importPath(found.name, entry.subpath),
+        })),
+      ),
+    )
+    .toSorted((left, right) => compareText(left.from, right.from))
+    .toSorted((left, right) => compareText(left.name, right.name))
+    .map((row) => `| \`${row.name}\` | ${row.kind} | \`${row.from}\` |`);
+}
+
+export function renderNameTable(manifest: ApiManifest): string {
+  const blocks = [
+    '# Anti-hallucination table',
+    `Every public name of release ${manifest.release}, generated from \`${MANIFEST_FILE}\`. A name that is not in this table is not an export of this release: do not import it.`,
+    ['| Name | Kind | Import from |', '| --- | --- | --- |', ...tableRows(manifest)].join('\n'),
+  ];
+  return `${blocks.join('\n\n')}\n`;
+}
+
 function parseOut(args: readonly string[]): string | undefined {
   const [flag, value, ...rest] = args;
   if (flag === undefined) return undefined;
   if (flag !== '--out') {
-    throw new ManifestError(`llms: unknown argument ${flag}; usage: ${USAGE}`);
+    return panic(new ManifestError({ message: `llms: unknown argument ${flag}; usage: ${USAGE}` }));
   }
   if (value === undefined || rest.length > 0) {
-    throw new ManifestError(`llms: --out takes one directory; usage: ${USAGE}`);
+    return panic(
+      new ManifestError({ message: `llms: --out takes one directory; usage: ${USAGE}` }),
+    );
   }
   return value;
 }
@@ -414,11 +461,10 @@ function defaultNotes(manifest: ApiManifest): readonly string[] {
 }
 
 function readGuide(root: string): Buffer {
-  try {
-    return readFileSync(path.join(root, MIGRATION_GUIDE));
-  } catch {
-    throw new ManifestError(`${MIGRATION_GUIDE} not found: llms.txt links to it`);
-  }
+  const read = settleSync(() => readFileSync(path.join(root, MIGRATION_GUIDE)));
+  return read.kind === 'ok'
+    ? read.value
+    : panic(new ManifestError({ message: `${MIGRATION_GUIDE} not found: llms.txt links to it` }));
 }
 
 function generate(args: readonly string[], root: string): void {
@@ -433,6 +479,7 @@ function generate(args: readonly string[], root: string): void {
   const files: readonly (readonly [string, string | Buffer])[] = [
     [MANIFEST_FILE, `${JSON.stringify(manifest, null, 2)}\n`],
     [LLMS_FILE, renderLlms(manifest)],
+    [NAME_TABLE_FILE, renderNameTable(manifest)],
     [path.basename(MIGRATION_GUIDE), guide],
   ];
   for (const [file, content] of files) {
@@ -443,13 +490,12 @@ function generate(args: readonly string[], root: string): void {
 }
 
 export function main(args: readonly string[], options?: { readonly root?: string }): number {
-  try {
+  const settled = settleSync(() => {
     generate(args, options?.root ?? process.cwd());
-    return EXIT_OK;
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    return EXIT_ERROR;
-  }
+  });
+  if (settled.kind === 'ok') return EXIT_OK;
+  console.error(errorMessage(settled.defect));
+  return EXIT_ERROR;
 }
 
 if (argv[1] === import.meta.filename) {

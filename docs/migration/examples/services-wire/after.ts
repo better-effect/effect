@@ -27,7 +27,7 @@ export async function scenario(): Promise<readonly string[]> {
       },
     }),
   });
-  const built = await run(app.deps);
+  const built = await run(app);
   if (built.kind === 'ok') log.push(`handler:${String(built.value.handler.answer())}`);
   // Disposal runs in the reverse of the build order.
   await app[Symbol.asyncDispose]();

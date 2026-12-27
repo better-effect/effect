@@ -1,6 +1,6 @@
-export const HTTPS_PROTOCOL: string = 'https:';
+export const HTTPS_PROTOCOL = 'https:';
 
-export const MIN_HOST_LABELS: number = 2;
+export const MIN_HOST_LABELS = 2;
 
 export function isHttpsLink(token: string): boolean {
   if (/\s/.test(token) || !URL.canParse(token)) return false;

@@ -1,6 +1,7 @@
 import { child, parseYaml, unquote } from './lockfile-yaml.ts';
 import type { YamlNode } from './lockfile-yaml.ts';
 import { isEffectPackage } from './package-json.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export const LOCKFILES: readonly string[] = Object.freeze([
   'pnpm-lock.yaml',
@@ -35,9 +36,8 @@ function parentMap(graph: Graph): ReadonlyMap<string, string | undefined> {
     queue.push(id);
   };
   for (const root of graph.roots) reach(root, undefined);
-  for (let index = 0; index < queue.length; index += 1) {
-    const id = queue[index] ?? '';
-    for (const child of graph.nodes.get(id)?.children ?? []) reach(child, id);
+  for (const id of queue) {
+    for (const dependency of graph.nodes.get(id)?.children ?? []) reach(dependency, id);
   }
   return parent;
 }
@@ -59,7 +59,7 @@ function chainTo(
 
 function uniqueByChain(items: readonly EffectChain[]): readonly EffectChain[] {
   const found = new Map(items.map((item) => [item.chain, item]));
-  return [...found.keys()].sort().flatMap((chain) => found.get(chain) ?? []);
+  return [...found.keys()].toSorted().flatMap((chain) => found.get(chain) ?? []);
 }
 
 function effectChains(graph: Graph): readonly EffectChain[] {
@@ -79,19 +79,23 @@ export const DEP_SECTIONS: readonly string[] = Object.freeze([
   'optionalDependencies',
 ]);
 
+const PNPM_V5_NAME = Object.freeze(/^\/(?:@[^/@]+\/)?[^/@]+(?=\/)/);
+const PNPM_V5_VERSION = Object.freeze(/^[^/_(]/);
+
 export function pnpmId(key: string): string {
-  const bare = key.startsWith('/') ? key.slice(1) : key;
-  if (bare.indexOf('@', 1) > 0 || !key.startsWith('/')) return bare;
-  const slash = bare.lastIndexOf('/');
-  return slash > 0 ? `${bare.slice(0, slash)}@${bare.slice(slash + 1)}` : bare;
+  const name = PNPM_V5_NAME.exec(key)?.[0];
+  if (name === undefined) return key.startsWith('/') ? key.slice(1) : key;
+  const version = key.slice(name.length + 1);
+  return PNPM_V5_VERSION.test(version) ? `${name.slice(1)}@${version}` : name.slice(1);
 }
+
+const PNPM_NODE_VERSION = Object.freeze(/^(?:\d+\.\d+\.\d+[^_(]*|[^(]*)/);
 
 export function nodeOf(id: string, children: readonly string[]): GraphNode {
   const at = id.indexOf('@', 1);
   const name = at > 0 ? id.slice(0, at) : id;
   const rest = at > 0 ? id.slice(at + 1) : '';
-  const paren = rest.indexOf('(');
-  return { name, version: paren >= 0 ? rest.slice(0, paren) : rest, children };
+  return { name, version: PNPM_NODE_VERSION.exec(rest)?.[0] ?? '', children };
 }
 
 const PNPM_ALIAS = Object.freeze(/^(?!\d+\.\d+\.\d+)[^:(]+@/);
@@ -118,7 +122,7 @@ export function pnpmDocuments(text: string): readonly string[] {
   const documents: string[][] = [[]];
   for (const line of text.split(/\r?\n/)) {
     if (isDocumentMarker(line)) documents.push([]);
-    else documents[documents.length - 1]?.push(line);
+    else documents.at(-1)?.push(line);
   }
   return documents
     .filter((lines) => lines.some((line) => line.trim() !== '' && !line.trim().startsWith('#')))
@@ -140,10 +144,6 @@ export function pnpmGraph(text: string): Graph {
   const roots: string[] = [...pnpmDeps({ key: '', value: '', children: [...tree] })];
   for (const importer of top('importers')?.children ?? []) roots.push(...pnpmDeps(importer));
   return { nodes, roots };
-}
-
-export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 export const MODULES = 'node_modules/';

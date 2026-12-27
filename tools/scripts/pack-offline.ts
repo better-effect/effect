@@ -2,11 +2,15 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
-import { err, NamedError, ok, op, run, unreachable } from '@better-effect/core';
+import { causeOf, err, NamedError, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
-import { parseJson, readBytes, runCommand } from './airlocks/script-io.ts';
-import type { ScriptIoError } from './script-io-error.ts';
-import { isUnknownList } from './unknown-list.ts';
+import { parseJson, readBytes, runCommand } from '@better-effect/tools-io/script-io';
+import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
+import { isUnknownList } from '@better-effect/tools-io/unknown-list';
+import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
+import { DOCS_FOLDER } from './doc-pages-model.ts';
+import type { Page } from './doc-pages-model.ts';
+import { pagesOfEntry } from './doc-pages.ts';
 
 export const DEFAULT_OUT_DIR = 'artifacts';
 
@@ -19,10 +23,6 @@ export const SOURCE_CONDITION = '@better-effect/source';
 export interface PackageDir {
   readonly dir: string;
   readonly name: string;
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 export function listPublishable(packagesRoot: string): readonly PackageDir[] {
@@ -44,7 +44,7 @@ export function listPublishable(packagesRoot: string): readonly PackageDir[] {
       });
     }
   }
-  return found.sort((a, b) => a.name.localeCompare(b.name));
+  return found.toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
 function exportTargets(value: unknown, out: string[]): void {
@@ -72,7 +72,7 @@ function hasSourceCondition(value: unknown): boolean {
 }
 
 function globToRegExp(pattern: string): RegExp {
-  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.+');
+  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.+');
   return new RegExp(`^${escaped}$`);
 }
 
@@ -85,10 +85,10 @@ function missingExports(
   exportTargets(record['exports'], targets);
   const problems: string[] = [];
   for (const target of targets) {
-    const path = target.replace(/^\.\//, '');
-    const present = path.includes('*')
-      ? files.some((file) => globToRegExp(path).test(file))
-      : known.has(path);
+    const relativePath = target.replace(/^\.\//, '');
+    const present = relativePath.includes('*')
+      ? files.some((file) => globToRegExp(relativePath).test(file))
+      : known.has(relativePath);
     if (!present) {
       problems.push(`exported file ${target} is not in the tarball`);
     }
@@ -125,14 +125,64 @@ export function validatePacked(manifest: unknown, files: readonly string[]): rea
   return problems;
 }
 
+function shipsPages(packageDir: string, manifest: unknown): boolean {
+  if (existsSync(path.join(packageDir, DOCS_FOLDER))) {
+    return true;
+  }
+  const files = isRecord(manifest) ? manifest['files'] : undefined;
+  return isUnknownList(files) && files.includes(DOCS_FOLDER);
+}
+
+function missingPages(
+  folder: string,
+  pages: readonly Page[],
+  packed: readonly string[],
+): readonly string[] {
+  const fix = `write it with pnpm nx run tools:doc-pages -- --package ${folder} and list "${DOCS_FOLDER}" in "files"`;
+  return pages.flatMap((page) => {
+    const file = `${DOCS_FOLDER}/${page.fileName}`;
+    return packed.includes(file)
+      ? []
+      : page.specs.map((spec) => `export ${spec.name} has no page ${file} in the tarball; ${fix}`);
+  });
+}
+
+function strayPages(pages: readonly Page[], packed: readonly string[]): readonly string[] {
+  const known = new Set(pages.map((page) => `${DOCS_FOLDER}/${page.fileName}`));
+  return packed
+    .filter((file) => file.startsWith(`${DOCS_FOLDER}/`) && !known.has(file))
+    .map((file) => `${file} is no page of a public export; delete it or export its name again`);
+}
+
+export function packedDocsProblems(
+  packageDir: string,
+  manifest: unknown,
+  packed: readonly string[],
+): readonly string[] {
+  if (!shipsPages(packageDir, manifest)) {
+    return [];
+  }
+  const folder = path.basename(packageDir);
+  const pages = pagesOfEntry(folder, packageDir);
+  if (!pages.ok) {
+    return pages.problems.map((problem) => problem.message);
+  }
+  return [...missingPages(folder, pages.value, packed), ...strayPages(pages.value, packed)];
+}
+
 export interface SumEntry {
   readonly file: string;
   readonly sha256: string;
 }
 
+function byName(a: string, b: string): number {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+}
+
 export function formatSums(entries: readonly SumEntry[]): string {
   return [...entries]
-    .sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0))
+    .toSorted((a, b) => byName(a.file, b.file))
     .map((entry) => `${entry.sha256}  ${entry.file}\n`)
     .join('');
 }
@@ -231,7 +281,10 @@ async function packOne(pkg: PackageDir, out: string): Promise<Result<PackedOne, 
   const tarball = path.isAbsolute(filename) ? filename : path.join(out, filename);
   const manifest = await packedManifest(tarball);
   if (manifest.kind !== 'ok') return manifest;
-  const problems = validatePacked(manifest.value, files);
+  const problems = [
+    ...validatePacked(manifest.value, files),
+    ...packedDocsProblems(pkg.dir, manifest.value, files),
+  ];
   for (const problem of problems) {
     console.error(`${pkg.name}: ${problem}`);
   }
@@ -255,7 +308,7 @@ async function packAll(
   for (const pkg of packages) {
     const result = await packOne(pkg, out);
     if (result.kind !== 'ok') return result;
-    clean = clean && result.value.clean;
+    clean &&= result.value.clean;
     sums.push(result.value.sum);
   }
   return ok({ sums, clean });
@@ -281,28 +334,13 @@ const program = (args: readonly string[], cwd: string): Op<number, PackFailure> 
   op<{ errors: PackFailure }>('pack-offline')(async (ctx) => {
     const result = await execute(args, cwd);
     if (result.kind === 'ok') return result.value;
-    return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
+    return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
   });
-
-function describe(outcome: Result<number, PackFailure>): string {
-  switch (outcome.kind) {
-    case 'ok':
-      return '';
-    case 'failure':
-      return outcome.error.message;
-    case 'defect':
-      return outcome.defect instanceof Error ? outcome.defect.message : String(outcome.defect);
-    case 'aborted':
-      return outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason);
-    default:
-      return outcome satisfies never;
-  }
-}
 
 export async function main(args: readonly string[], cwd: string): Promise<number> {
   const outcome = await run(program(args, cwd));
   if (outcome.kind === 'ok') return outcome.value;
-  console.error(describe(outcome));
+  console.error(outcomeMessage(outcome));
   return outcome.kind === 'failure' ? EXIT_FAILED : EXIT_DEFECT;
 }
 

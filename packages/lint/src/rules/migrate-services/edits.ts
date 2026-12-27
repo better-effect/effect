@@ -1,5 +1,6 @@
 import { descendantNodes, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { separateWords } from '../../kit/separate-words.ts';
 
 export interface Edit {
   readonly range: readonly [number, number];
@@ -10,7 +11,9 @@ export function spanningReplacement(
   source: string,
   edits: readonly Edit[],
 ): { readonly range: readonly [number, number]; readonly text: string } | undefined {
-  const sorted = [...edits].sort((leftEdit, rightEdit) => leftEdit.range[0] - rightEdit.range[0]);
+  const sorted = separateWords(source, edits).toSorted(
+    (leftEdit, rightEdit) => leftEdit.range[0] - rightEdit.range[0],
+  );
   const first = sorted[0];
   if (first === undefined) return undefined;
   const start = first.range[0];
@@ -25,7 +28,7 @@ export function spanningReplacement(
 }
 
 export function descendantsOf(root: NodeRecord): readonly NodeRecord[] {
-  return [...descendantNodes(root)].sort(
+  return [...descendantNodes(root)].toSorted(
     (leftNode, rightNode) => rangeOf(leftNode)[0] - rangeOf(rightNode)[0],
   );
 }

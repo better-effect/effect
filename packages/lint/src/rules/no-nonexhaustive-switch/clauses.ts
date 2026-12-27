@@ -42,13 +42,13 @@ export function isSideEffectFree(node: NodeRecord): boolean {
 
 function lastOf(body: unknown): NodeRecord | undefined {
   if (!Array.isArray(body) || body.length === 0) return undefined;
-  const last: unknown = body[body.length - 1];
+  const last: unknown = body.at(-1);
   return isRecord(last) ? last : undefined;
 }
 
 function lastStatement(clause: NodeRecord): NodeRecord | undefined {
   let last = lastOf(clause['consequent']);
-  while (last !== undefined && last['type'] === 'BlockStatement') last = lastOf(last['body']);
+  while (last?.['type'] === 'BlockStatement') last = lastOf(last['body']);
   return last;
 }
 

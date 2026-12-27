@@ -1,7 +1,7 @@
 import type { Fixer } from '@oxlint/plugins';
 import { asNode, identifierName, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { effectMemberOf, isMember } from '../../kit/call-shapes.ts';
+import { calleeOfCall, effectMemberOf, isMember } from '../../kit/call-shapes.ts';
 import { reportExitRewrite } from '../../kit/exit-report.ts';
 import { quoteString } from '../../kit/text.ts';
 import { declaratorOfAwaitedRun, exitUsage } from './exit-usage.ts';
@@ -54,7 +54,7 @@ export function runnerChecks(env: RunEnv): ReadonlyMap<string, (record: NodeReco
     const read =
       tag === undefined
         ? `await ${text}.then((r) => (r.kind === 'failure' ? r.error : ${unwrapName()}(r)))`
-        : `${emitted('expectFailure')}(await ${text}, ${quoteString(tag)})`;
+        : `${emitted('assertFailure')}(await ${text}, ${quoteString(tag)})`;
     const renames =
       declarator?.['type'] === 'VariableDeclarator'
         ? flippedTagEdits(declarator, context.sourceCode.text)
@@ -64,7 +64,9 @@ export function runnerChecks(env: RunEnv): ReadonlyMap<string, (record: NodeReco
       messageId: 'autoRun',
       fix: (fixer: Fixer) => [
         fixer.replaceTextRange([...rangeOf(awaited)], read),
-        ...renames.map(([start, end, text]) => fixer.replaceTextRange([start, end], text)),
+        ...renames.map(([start, end, replacement]) =>
+          fixer.replaceTextRange([start, end], replacement),
+        ),
       ],
     });
   };
@@ -115,7 +117,7 @@ export function runnerChecks(env: RunEnv): ReadonlyMap<string, (record: NodeReco
 
   const runPromiseFix = (call: NodeRecord, awaited: NodeRecord | undefined, text: string) => {
     if (state.testFile && isExpectSubject(awaited ?? call)) {
-      return replaceFix(rangeOf(call), `${text}.then(${emitted('expectOk')})`);
+      return replaceFix(rangeOf(call), `${text}.then(${emitted('assertOk')})`);
     }
     return awaited === undefined
       ? replaceFix(rangeOf(call), `${text}.then(${unwrapName()})`)
@@ -126,8 +128,24 @@ export function runnerChecks(env: RunEnv): ReadonlyMap<string, (record: NodeReco
     operand['type'] === 'CallExpression' &&
     isMember(effectMemberOf(operand['callee'], state.bindings), 'Effect', 'match');
 
+  const endsInMatchStep = (operand: NodeRecord): boolean => {
+    const callee = calleeOfCall(operand);
+    const lastStep = argumentsOf(operand).at(-1);
+    return (
+      callee?.['type'] === 'MemberExpression' &&
+      callee['computed'] !== true &&
+      identifierName(callee['property']) === 'pipe' &&
+      lastStep !== undefined &&
+      isMatchCall(lastStep)
+    );
+  };
+
   const checkMatchRun = (call: NodeRecord, operand: NodeRecord): void => {
-    const rewrite = matchEdgeRewrite(call, operand, { sourceCode: context.sourceCode, runOf });
+    const rewrite = matchEdgeRewrite(call, operand, {
+      sourceCode: context.sourceCode,
+      runOf,
+      emitted,
+    });
     const node = asNode(awaitedOf(call) ?? call);
     context.report({
       node,
@@ -143,7 +161,7 @@ export function runnerChecks(env: RunEnv): ReadonlyMap<string, (record: NodeReco
       return;
     }
     const node = asNode(awaited ?? call);
-    if (pendingIn(call)) {
+    if (pendingIn(call) || endsInMatchStep(operand)) {
       context.report({ node, messageId: 'autoRun' });
       return;
     }
@@ -178,8 +196,9 @@ export function runnerChecks(env: RunEnv): ReadonlyMap<string, (record: NodeReco
         ? undefined
         : exitUsage(context.sourceCode, declarator, state.bindings);
     const edits = usage?.edits ?? [];
+    const [callStart, callEnd] = rangeOf(call);
     const fix = (fixer: Fixer): ReturnType<Fixer['replaceTextRange']>[] => [
-      fixer.replaceTextRange([...rangeOf(call)] as [number, number], text),
+      fixer.replaceTextRange([callStart, callEnd], text),
       ...edits.map((edit) => fixer.replaceTextRange([edit.range[0], edit.range[1]], edit.text)),
     ];
     const unrecognised = usage === undefined ? [call] : usage.unrecognised;

@@ -30,6 +30,7 @@ const MIGRATE_IDS: readonly string[] = Object.freeze([
   'migrate-resources',
   'migrate-logging',
   'migrate-imports',
+  'migrate-option',
   'migrate-pipe',
   'migrate-schema',
 ]);
@@ -64,6 +65,6 @@ describe('catalogue row modules', () => {
   });
 
   it('[regression] keeps the migrate rows first and in their order', () => {
-    expect(CATALOGUE.slice(0, MIGRATE_IDS.length).map((row) => row.id)).toEqual(MIGRATE_IDS);
+    expect(CATALOGUE.slice(0, MIGRATE_IDS.length).map((row) => row.id)).toStrictEqual(MIGRATE_IDS);
   });
 });

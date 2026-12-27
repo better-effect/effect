@@ -55,6 +55,18 @@ const valid: ValidCase[] = [
 
 const invalid: InvalidCase[] = [
   {
+    name: '[migrate-imports] an unbound panic and causeOf from a migrated match edge are imported from core',
+    code: 'export const f = (r: unknown) => panic(causeOf(r));',
+    errors: [
+      report('autoAddImport', { name: 'panic', source: '@better-effect/core' }),
+      report('autoAddImport', { name: 'causeOf', source: '@better-effect/core' }),
+    ],
+    output: lines(
+      "import { causeOf, panic } from '@better-effect/core';",
+      'export const f = (r: unknown) => panic(causeOf(r));',
+    ),
+  },
+  {
     name: '[migrate-imports] an unbound Clock used as a type is still imported',
     code: 'export type Reader = Clock;',
     errors: [report('autoAddImport', { name: 'Clock', source: '@better-effect/core' })],
@@ -122,7 +134,7 @@ const invalid: InvalidCase[] = [
       'export const b = memo(load, { key: (id: string) => id });',
       'export const c = wire(factories);',
       'export const d = fakeClock();',
-      'export const e = expectOk(await run(job, {}));',
+      'export const e = assertOk(await run(job, {}));',
       'export const f = airlock({ classify })((signal) => call(signal));',
       'export const g = any([a1, a2]);',
     ),
@@ -142,7 +154,7 @@ const invalid: InvalidCase[] = [
         source: '@better-effect/test',
       }),
       report('autoAddImport', {
-        name: 'expectOk',
+        name: 'assertOk',
         source: '@better-effect/test',
       }),
       report('autoAddImport', { name: 'run', source: '@better-effect/core' }),
@@ -157,12 +169,12 @@ const invalid: InvalidCase[] = [
       "import { exponential, retry } from '@better-effect/schedule';",
       "import { memo } from '@better-effect/cache';",
       "import { wire } from '@better-effect/wire';",
-      "import { expectOk, fakeClock } from '@better-effect/test';",
+      "import { assertOk, fakeClock } from '@better-effect/test';",
       'export const a = retry(job, { times: 2, policy: exponential({ base: 100, factor: 2 }) });',
       'export const b = memo(load, { key: (id: string) => id });',
       'export const c = wire(factories);',
       'export const d = fakeClock();',
-      'export const e = expectOk(await run(job, {}));',
+      'export const e = assertOk(await run(job, {}));',
       'export const f = airlock({ classify })((signal) => call(signal));',
       'export const g = any([a1, a2]);',
     ),
@@ -277,6 +289,23 @@ const invalid: InvalidCase[] = [
       '// load helpers',
       "import { op } from '@better-effect/core';",
       'export const k = op()(async () => 6);',
+    ),
+  },
+  {
+    name: '[migrate-imports] [FG-08] [regression] F6: a dead import between blank lines leaves one blank line',
+    code: lines(
+      "import { readFile } from 'node:fs/promises';",
+      '',
+      "import { Effect } from 'effect';",
+      '',
+      '',
+      'export const read = readFile;',
+    ),
+    errors: [report('autoRemoveSpecifier', { name: 'Effect' })],
+    output: lines(
+      "import { readFile } from 'node:fs/promises';",
+      '',
+      'export const read = readFile;',
     ),
   },
 ];

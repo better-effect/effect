@@ -1,8 +1,10 @@
 import { join } from 'node:path';
+import assert from 'node:assert/strict';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { applyDependencies, planDependencies, RELEASE_VERSIONS } from '../src/deps.ts';
 import type { DepSource, UsedImport } from '../src/deps.ts';
 import { usedImports } from '../src/upgrade/files.ts';
+import { isManifest, readJson } from './support/json-read.ts';
 import {
   cleanupProjects,
   makeProject,
@@ -10,6 +12,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const REGISTRY: DepSource = { kind: 'registry' };
 const TARBALL_FILES = ['core', 'wire', 'cache', 'schedule', 'test'].map(
@@ -24,7 +27,7 @@ function manifest(fields: Readonly<Record<string, Readonly<Record<string, string
 
 function releaseVersionOf(name: string): string {
   const version = RELEASE_VERSIONS[name];
-  if (version === undefined) throw new Error(`no release version for ${name}`);
+  assert(version !== undefined, `no release version for ${name}`);
   return version;
 }
 
@@ -90,20 +93,17 @@ describe('upgrade-test-package-devdep', () => {
       { kind: 'tarballs', dir: join(dir, 'vendor/better-effect'), files: TARBALL_FILES },
       { install: false },
     );
-    const outcome = await applyDependencies(await projectInfo(dir), plan, realPorts);
+    const outcome = await valueOfOp(applyDependencies(await projectInfo(dir), plan, realPorts));
     expect(outcome.changes.filter((change) => change.action === 'removed')).toHaveLength(1);
     expect(outcome.changes.filter((change) => change.action === 'added')).toHaveLength(1);
-    const after = JSON.parse(await readFileText(dir, 'package.json')) as Record<
-      string,
-      Record<string, string>
-    >;
-    expect(Object.keys(after['dependencies'] ?? {})).toEqual([
+    const after = readJson(await readFileText(dir, 'package.json'), isManifest, 'package.json');
+    expect(Object.keys(after.dependencies ?? {})).toEqual([
       '@better-effect/cache',
       '@better-effect/core',
       '@better-effect/schedule',
       '@better-effect/wire',
     ]);
-    expect(after['devDependencies']).toEqual({
+    expect(after.devDependencies).toEqual({
       '@better-effect/test': tarball('test'),
       typescript: '5.9.3',
     });
@@ -128,7 +128,7 @@ describe('upgrade-test-package-devdep', () => {
     });
     const used: readonly UsedImport[] = [{ specifier: '@better-effect/test', production: false }];
     const first = planDependencies(await projectInfo(dir), used, REGISTRY, { install: false });
-    await applyDependencies(await projectInfo(dir), first, realPorts);
+    await valueOfOp(applyDependencies(await projectInfo(dir), first, realPorts));
     expect(first.changes).not.toEqual([]);
     const second = planDependencies(await projectInfo(dir), used, REGISTRY, { install: false });
     expect(second.changes).toEqual([]);
@@ -147,7 +147,7 @@ describe('upgrade-test-package-devdep', () => {
       files.map((file, index) => [file, `import { a } from '@better-effect/p${String(index)}';\n`]),
     );
     const dir = await makeProject(tree);
-    const found = await usedImports(dir, files, realPorts);
+    const found = await valueOfOp(usedImports(dir, files, realPorts));
     expect(found).toEqual(
       files.map((_, index) => ({
         specifier: `@better-effect/p${String(index)}`,
@@ -162,7 +162,7 @@ describe('upgrade-test-package-devdep', () => {
       files.map((file, index) => [file, `import { a } from '@better-effect/q${String(index)}';\n`]),
     );
     const dir = await makeProject(tree);
-    const found = await usedImports(dir, files, realPorts);
+    const found = await valueOfOp(usedImports(dir, files, realPorts));
     expect(found).toEqual(
       files.map((_, index) => ({
         specifier: `@better-effect/q${String(index)}`,

@@ -155,8 +155,8 @@ const invalid: InvalidCase[] = [
     errors: [report('autoManagedRuntime')],
     output: withHeader(
       lines(
-        'const rt = wire(layer, { retryFailedBuild: false });',
-        "export const handler = (e: Ev) => run(op('sample_L3')(async ({ use }) => use(provide(route(e), await use(rt.deps)))), {}).then(unwrap);",
+        "const rt = wire(layer, { onBuildFailure: 'keep' });",
+        "export const handler = (e: Ev) => run(op('sample_L3')(async ({ use }) => use(provide(route(e), await use(rt)))), {}).then(unwrap);",
       ),
     ),
   },
@@ -173,7 +173,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoManagedRuntime')],
     output: withHeader(
       lines(
-        'const rt = wire(layer, { retryFailedBuild: false });',
+        "const rt = wire(layer, { onBuildFailure: 'keep' });",
         'export async function shutdown() {',
         '  await rt[Symbol.asyncDispose]();',
         '}',
@@ -308,9 +308,9 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoManagedRuntime', 2, 12)],
     output: withHeader(
       lines(
-        'const rt = wire(layer, { retryFailedBuild: false });',
+        "const rt = wire(layer, { onBuildFailure: 'keep' });",
         'export async function check(ids: string[]) {',
-        "  const out = unwrap(await run(op('sample_L4')(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {}));",
+        "  const out = unwrap(await run(op('sample_L4')(async ({ use }) => use(provide(handler(ids), await use(rt)))), {}));",
         '  await rt[Symbol.asyncDispose]();',
         '  return out;',
         '}',

@@ -6,10 +6,12 @@ import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 
 class NotFound extends NamedError('NotFound') {}
 
+const returns = <A>(value: A): Op<A> => op('returns')(async () => Promise.resolve(value));
+
 async function kernelSignal(): Promise<AbortSignal> {
   const seen = deferred<AbortSignal>();
   await run(
-    op('call-through-signal')((ctx) => {
+    op('call-through-signal')(async (ctx) => {
       seen.resolve(ctx.signal);
       return Promise.resolve();
     }),
@@ -18,7 +20,9 @@ async function kernelSignal(): Promise<AbortSignal> {
   return seen.promise;
 }
 
-type Wiring = { readonly tag: string };
+interface Wiring {
+  readonly tag: string;
+}
 
 interface Row {
   readonly name: string;
@@ -32,7 +36,7 @@ const ROWS: readonly Row[] = [
   { name: 'map', fails: false, wrap: (inner) => map(inner, (value) => value + 1) },
   { name: 'mapError', fails: true, wrap: (inner) => mapError(inner, (error) => error) },
   { name: 'tap', fails: false, wrap: (inner) => tap(inner, () => undefined) },
-  { name: 'orElse', fails: true, wrap: (inner) => orElse(inner, () => 0) },
+  { name: 'orElse', fails: true, wrap: (inner) => orElse(inner, () => returns(0)) },
   { name: 'recover', fails: true, wrap: (inner) => recover(inner, { NotFound: () => 0 }) },
 ];
 
@@ -41,7 +45,7 @@ describe('core/call-through', () => {
     "[regression] $name hands its caller's deps and context to the inner op unchanged",
     async (row) => {
       const seen: { deps: Wiring; ctx: RunContext | undefined }[] = [];
-      const inner = (deps: Wiring, ctx?: RunContext): Promise<Result<number, NotFound>> => {
+      const inner = async (deps: Wiring, ctx?: RunContext): Promise<Result<number, NotFound>> => {
         seen.push({ deps, ctx });
         return Promise.resolve(row.fails ? err(new NotFound()) : ok(1));
       };

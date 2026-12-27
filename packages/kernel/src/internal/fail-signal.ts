@@ -1,10 +1,10 @@
-// Internal sentinel carrying a typed failure out of a body. Deliberately not an Error: no stack is captured.
+export class FailSignal<E = unknown> {
+  readonly error: E;
+  readonly opName: string;
 
-export class FailSignal {
-  readonly error: unknown;
-
-  constructor(error: unknown) {
+  constructor(error: E, opName: string) {
     this.error = error;
+    this.opName = opName;
   }
 }
 

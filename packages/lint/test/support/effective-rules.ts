@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 
-export type HostName = 'eslint' | 'rslint' | 'oxlint';
+export type HostName = 'eslint' | 'oxlint';
 
 export type EffectiveRules = Readonly<Record<string, unknown>>;
 
@@ -20,7 +20,7 @@ export interface ConfigBlock {
 }
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
-export const HOST_NAMES: readonly HostName[] = ['eslint', 'rslint', 'oxlint'];
+export const HOST_NAMES: readonly HostName[] = ['eslint', 'oxlint'];
 
 const DIGEST_LENGTH = 16;
 const OFF = 'off';
@@ -68,7 +68,7 @@ export function normalizeRules(rules: Readonly<Record<string, unknown>>): Effect
       kept.push([name, normalized]);
     }
   }
-  return Object.fromEntries(kept.sort(([left], [right]) => left.localeCompare(right)));
+  return Object.fromEntries(kept.toSorted(([left], [right]) => left.localeCompare(right)));
 }
 
 export function fingerprint(rules: EffectiveRules): Fingerprint {
@@ -113,6 +113,46 @@ export function rulesFromBlocks(blocks: readonly ConfigBlock[], file: string): E
   return normalizeRules(merged);
 }
 
+const ANY_SEGMENT = 'a';
+const SAMPLE_ROOT = 'a.ts';
+const TRAILING_RECURSIVE = /\/\*\*$/u;
+const LEADING_RECURSIVE = /\*\*\//gu;
+const STAR = /\*/gu;
+
+export function sampleFileOf(pattern: string): string {
+  return pattern
+    .replace(TRAILING_RECURSIVE, `/${SAMPLE_ROOT}`)
+    .replaceAll(LEADING_RECURSIVE, `${ANY_SEGMENT}/`)
+    .replaceAll(STAR, ANY_SEGMENT);
+}
+
+export function sampleFilesOf(blocks: readonly ConfigBlock[]): readonly string[] {
+  const patterns = blocks.flatMap((block) => block.files ?? []);
+  return [...new Set([SAMPLE_ROOT, ...patterns.map(sampleFileOf)])];
+}
+
+function levelOf(entry: unknown): string | undefined {
+  const head = Array.isArray(entry) ? asList(entry)[0] : entry;
+  return typeof head === 'string' ? head : undefined;
+}
+
+export function missingRules(
+  host: HostName,
+  file: string,
+  expected: EffectiveRules,
+  actual: EffectiveRules,
+): readonly string[] {
+  const found = normalizeRules(actual);
+  return Object.entries(normalizeRules(expected)).flatMap(([name, entry]) => {
+    const wanted = levelOf(entry);
+    const level = levelOf(found[name]);
+    if (level === undefined) return [`row ${name} is missing in ${host} for ${file}`];
+    return level === wanted
+      ? []
+      : [`row ${name} is ${level} in ${host} for ${file}, the generator says ${wanted ?? ''}`];
+  });
+}
+
 function toBlock(entry: unknown): ConfigBlock[] {
   if (!isRecord(entry)) {
     return [];
@@ -144,11 +184,6 @@ async function eslintRules(file: string): Promise<EffectiveRules> {
   return normalizeRules(isRecord(rules) ? rules : {});
 }
 
-async function rslintRules(file: string): Promise<EffectiveRules> {
-  const blocks = (await loadDefaultList('rslint.config.ts')).flatMap(toBlock);
-  return rulesFromBlocks(blocks, file);
-}
-
 function readJsonFile(file: string): Readonly<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(readFileSync(path.join(REPO_ROOT, file), 'utf8'));
   return isRecord(parsed) ? parsed : {};
@@ -175,8 +210,6 @@ export async function effectiveRules(host: HostName, file: string): Promise<Effe
   switch (host) {
     case 'eslint':
       return eslintRules(file);
-    case 'rslint':
-      return rslintRules(file);
     case 'oxlint':
       return oxlintRules(file);
   }

@@ -1,0 +1,35 @@
+{
+  "name": "tools-release-version",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "packages/tools/release-version/src",
+  "tags": ["scope:tooling"],
+  "implicitDependencies": ["!tools"],
+  "targets": {
+    "run": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["^build"],
+      "options": {
+        "command": "node packages/tools/release-version/src/main.ts --packages packages --packages packages/tools --site packages/cli/src/deps.ts:RELEASE_VERSIONS:record --site packages/cli/src/upgrade/run.ts:CLI_VERSION:single --site packages/lint/src/presets.ts:PLUGIN_VERSION:single --site tools/scripts/new-package.ts:SCAFFOLD_VERSION:single",
+        "cwd": "{workspaceRoot}"
+      }
+    },
+    "release-record": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["^build"],
+      "options": {
+        "command": "node packages/tools/release-version/src/record-main.ts --packages packages --packages packages/tools --template docs/release/record-template.md --records docs/release/records",
+        "cwd": "{workspaceRoot}"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": ["oxlint {projectRoot}", "eslint {projectRoot}"],
+        "parallel": false
+      }
+    }
+  }
+}

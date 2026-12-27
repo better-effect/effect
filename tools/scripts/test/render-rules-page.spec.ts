@@ -7,6 +7,16 @@ import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { renderRulesPage, runRulesPage } from '../render-rules-page.ts';
 import type { RulesPage, RulesPageMessage, RulesPageRow } from '../render-rules-page.ts';
 
+interface PageInternal {
+  readonly gate: string;
+  readonly level: string;
+  readonly files?: readonly string[];
+  readonly reason?: string;
+}
+
+interface PageRow extends RulesPageRow {
+  readonly internal?: readonly PageInternal[];
+}
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const SCRIPT = path.join(REPO_ROOT, 'tools/scripts/render-rules-page.ts');
 const PAGE = path.join(REPO_ROOT, 'docs/rules/lint-rules.md');
@@ -14,6 +24,7 @@ const SPAWN_TIMEOUT_MS = 30_000;
 const THIRD_PARTY = 'A configured third-party rule.';
 const FRONT_MATTER = /^---\ntitle: Lint rules\n(?:.*\n)*?---\n/;
 const SECTION_START = /^## /m;
+const OFF_AT_ROOT = 'Rules that warn at the repository root';
 const USAGE = /usage:/i;
 const FENCE = /```[^\n]*\n([\s\S]*?)```/g;
 const QUIET_FLAG = /--quiet/g;
@@ -23,7 +34,7 @@ const tempDirs: string[] = [];
 
 const message = (what: string, fix: string): RulesPageMessage => ({ what, fix });
 
-function row(id: string, fields: Partial<RulesPageRow> = {}): RulesPageRow {
+function row(id: string, fields: Partial<PageRow> = {}): PageRow {
   return {
     id,
     kind: 'enforce',
@@ -32,6 +43,7 @@ function row(id: string, fields: Partial<RulesPageRow> = {}): RulesPageRow {
     presets: ['recommended'],
     status: 'built',
     messages: { main: message(`${id} is reported`, `rewrite ${id}`) },
+    internal: [],
     ...fields,
   };
 }
@@ -43,7 +55,7 @@ const introOf = (text: string): string => text.split(SECTION_START)[0] ?? '';
 const fencedBlocksOf = (text: string): readonly string[] =>
   [...text.matchAll(FENCE)].map((match) => match[1] ?? '');
 
-const withoutBlocksOf = (text: string): string => text.replace(FENCE, '');
+const withoutBlocksOf = (text: string): string => text.replaceAll(FENCE, '');
 
 const sectionsOf = (text: string): readonly (readonly string[])[] =>
   text
@@ -58,6 +70,9 @@ const sectionOf = (text: string, id: string): readonly string[] =>
   sectionsOf(text).find((lines) => lines[0] === id) ?? [];
 
 const factsOf = (text: string, id: string): string => sectionOf(text, id)[1] ?? '';
+
+const tableLinesOf = (text: string): readonly string[] =>
+  sectionOf(text, OFF_AT_ROOT).filter((line) => line.startsWith('|'));
 
 function temporaryFolder(): string {
   const folder = mkdtempSync(path.join(tmpdir(), 'rules-page-'));
@@ -154,7 +169,7 @@ describe('render-rules-page text', () => {
   it('[RP-03] sections are sorted by id in code unit order whatever the row order', () => {
     const rows = ['ab-rule', 'a-z', 'Zed', 'a-b'].map((id) => row(id));
     const first = textOf(renderRulesPage(rows));
-    const second = textOf(renderRulesPage([...rows].reverse()));
+    const second = textOf(renderRulesPage([...rows].toReversed()));
     expect(idsOf(first)).toEqual(['Zed', 'a-b', 'a-z', 'ab-rule']);
     expect(second).toBe(first);
   });
@@ -179,7 +194,7 @@ describe('render-rules-page text', () => {
       row('later-rule', { status: 'backlog', messages: {} }),
     ]);
     expect(page.kind).toBe('incomplete');
-    expect(page.kind === 'incomplete' ? [...page.ids].sort() : []).toEqual([
+    expect(page.kind === 'incomplete' ? [...page.ids].toSorted() : []).toEqual([
       'blank-fix-rule',
       'empty-fix-rule',
       'silent-rule',
@@ -204,6 +219,94 @@ describe('render-rules-page text', () => {
     const prose = withoutBlocksOf(introOf(text));
     expect(prose.match(QUIET_FLAG)).toHaveLength(1);
     expect(prose).toMatch(WARNING_WORD);
+  });
+
+  it('[RP-17] the intro says which presets also run the rules of a base preset', () => {
+    const prose = withoutBlocksOf(introOf(textOf(renderRulesPage([row('own-rule')]))));
+    expect(prose).toContain(
+      '`recommended-type-checked` also runs every rule of `recommended`, `strict-type-checked` also runs every rule of `strict`',
+    );
+    expect(prose).toContain('`adopt` runs every rule of `strict` as a warning');
+  });
+
+  it('[RP-13] each built row that warns at the root for the whole repo gets one table row with its reason, sorted by id', () => {
+    const text = textOf(
+      renderRulesPage([
+        row('later-rule', { status: 'backlog' }),
+        row('foreign-rule', { kind: 'borrowed' }),
+        row('z-kept-rule', {
+          internal: [
+            { gate: 'root', level: 'warn', reason: 'findings on main; turns on in #3128' },
+          ],
+        }),
+        row('a-kept-rule', {
+          internal: [
+            { gate: 'root', level: 'warn', reason: 'findings on main; turns on in #3127' },
+          ],
+        }),
+        row('plain-rule'),
+      ]),
+    );
+    expect(tableLinesOf(text)).toEqual([
+      '| Rule | Reason |',
+      '| --- | --- |',
+      '| `a-kept-rule` | findings on main; turns on in #3127 |',
+      '| `z-kept-rule` | findings on main; turns on in #3128 |',
+    ]);
+  });
+
+  it('[RP-14] [regression] the warn-at-root table is absent when no built row warns at the root', () => {
+    const text = textOf(
+      renderRulesPage([
+        row('changed-only', { internal: [{ gate: 'changed', level: 'error' }] }),
+        row('plain-rule'),
+      ]),
+    );
+    expect(sectionOf(text, OFF_AT_ROOT)).toEqual([]);
+  });
+
+  it('[RP-15] [regression] a row that warns at the root for a file list is in the table with its scopes', () => {
+    const text = textOf(
+      renderRulesPage([
+        row('filed-off', {
+          internal: [
+            {
+              gate: 'root',
+              level: 'warn',
+              files: ['packages/kernel/**'],
+              reason: 'turns on in #3126',
+            },
+          ],
+        }),
+        row('whole-off', {
+          internal: [
+            { gate: 'root', level: 'warn', reason: 'findings on main; turns on in #3128' },
+          ],
+        }),
+      ]),
+    );
+    expect(sectionOf(text, 'filed-off').length).toBeGreaterThan(0);
+    expect(tableLinesOf(text)).toContain(
+      '| `filed-off` | turns on in #3126; in `packages/kernel/**` |',
+    );
+  });
+
+  it('[RP-16] a pipe in a reason is escaped so the table keeps its columns', () => {
+    const text = textOf(
+      renderRulesPage([
+        row('piped-rule', {
+          internal: [
+            { gate: 'root', level: 'warn', reason: 'findings on main | more; turns on in #3127' },
+          ],
+        }),
+      ]),
+    );
+    const table = tableLinesOf(text);
+    expect(
+      table.some(
+        (line) => line.includes('piped-rule') && line.includes('findings on main \\| more'),
+      ),
+    ).toBe(true);
   });
 });
 
@@ -265,6 +368,17 @@ describe('render-rules-page command', () => {
     expect(await runRulesPage(write, noFix)).toBe(1);
     expect(existsSync(target)).toBe(false);
     expect(await runRulesPage(write, usable)).toBe(0);
-    expect(idsOf(readFileSync(target, 'utf8'))).toEqual(['usable-rule']);
+    expect(idsOf(readFileSync(target, 'utf8'))).toEqual([OFF_AT_ROOT, 'usable-rule']);
+  });
+
+  it('[RP-20] the page has a table row for a repository rule that warns at the root, with its scopes', async () => {
+    const folder = temporaryFolder();
+    const target = path.join(folder, 'page.md');
+    const usable = catalogueModule(folder, 'usable.mjs', catalogueOf([row('usable-rule')]));
+    expect(await runRulesPage(['--write', '--file', target], usable)).toBe(0);
+    const tableRow = tableLinesOf(readFileSync(target, 'utf8')).find((line) =>
+      line.startsWith('| `local/no-reflect-get` '),
+    );
+    expect(tableRow ?? '').toContain('in `tool-package-src`, `tool-scripts`');
   });
 });

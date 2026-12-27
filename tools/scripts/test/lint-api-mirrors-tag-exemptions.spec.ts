@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { formatFinding, publicEntries, readPublicApi } from '../lint-api.ts';
+import { formatFinding } from '../lint-api.ts';
 import type { ApiFinding } from '../lint-api.ts';
 import { mirrorsTag } from '../lint-api/mirrors-tag.ts';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
 import { SOURCES } from './support/lint-api-sources.ts';
 import {
   CHECK_TIMEOUT_MS,
@@ -21,6 +24,7 @@ import {
   probe,
 } from './support/lint-api-mirrors-tag.ts';
 import type { ProbeEntry } from './support/lint-api-mirrors-tag.ts';
+import { apiOk } from './support/lint-api-entries.ts';
 
 const OTHER_PACKAGE = '@better-effect/other';
 
@@ -222,7 +226,7 @@ describe('lint:api/mirrors-tag', () => {
         '}',
         'export type { Local as "Kv.extra" };',
       );
-      const { signatures } = readPublicApi(root, publicEntries(root), SOURCES);
+      const { signatures } = apiOk(root, SOURCES);
       expect(signatures).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ name: 'Kv.set', exportName: 'Kv', subpath: '.' }),

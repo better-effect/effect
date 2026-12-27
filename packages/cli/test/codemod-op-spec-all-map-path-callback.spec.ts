@@ -13,6 +13,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -119,16 +120,16 @@ async function project(files: Readonly<Record<string, string>>): Promise<string>
 async function migrate(): Promise<Migrated> {
   const dir = await project({ 'src/a.ts': SOURCE.join('\n'), 'src/check.ts': CHECK.join('\n') });
   const options = { cwd: dir, files: ['src/a.ts'], plugin: await loadRealPlugin() };
-  const one = await runCodemod(options, realPorts);
+  const one = await valueOfOp(runCodemod(options, realPorts));
   const first = await readFileText(dir, 'src/a.ts');
   const checked = await realPorts.exec.run(
     process.execPath,
     [tscPath, '--noEmit', '-p', 'tsconfig.json'],
     dir,
   );
-  await runCodemod(options, realPorts);
+  await valueOfOp(runCodemod(options, realPorts));
   const second = await readFileText(dir, 'src/a.ts');
-  const repaired = await repairLoop(await projectInfo(dir), realPorts);
+  const repaired = await valueOfOp(repairLoop(await projectInfo(dir), realPorts));
   const afterRepair = await readFileText(dir, 'src/a.ts');
   return {
     first,
@@ -150,7 +151,7 @@ async function repairMigrated(): Promise<Repaired> {
     'src/a.ts': MIGRATED.join('\n'),
     'src/check.ts': MIGRATED_CHECK.join('\n'),
   });
-  const result = await repairLoop(await projectInfo(dir), realPorts);
+  const result = await valueOfOp(repairLoop(await projectInfo(dir), realPorts));
   return { result, text: await readFileText(dir, 'src/a.ts') };
 }
 
@@ -169,7 +170,7 @@ describe('codemod over generators yielding core all over a list mapped by a path
     '[T-1382] the multi-pass codemod writes the mapped entries and the file type-checks',
     async () => {
       const { first, errors, tsc } = await migrated();
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(first).not.toContain('typeof all');
       expect(tsc).toBe('');
     },
@@ -186,7 +187,7 @@ describe('codemod over generators yielding core all over a list mapped by a path
   it('[T-1382] the repair stage has nothing left to add', async () => {
     const { first, repaired, afterRepair } = await migrated();
     expect(repaired.rounds).toBe(0);
-    expect(repaired.changedFiles).toEqual([]);
+    expect(repaired.changedFiles).toStrictEqual([]);
     expect(afterRepair).toBe(first);
   });
 
@@ -201,7 +202,7 @@ describe('codemod over generators yielding core all over a list mapped by a path
       const { result, text } = await repairMigrated();
       expect(specOf(text, 'fan_out')).toBe(mappedSpec('deliver'));
       expect(text).not.toContain('typeof all');
-      expect(result.remaining).toEqual([]);
+      expect(result.remaining).toStrictEqual([]);
       expect(result.exitCode).toBe(0);
     },
     PIPELINE_TEST_TIMEOUT_MS,

@@ -2,25 +2,59 @@ import type { MessageTable } from './catalogue-constants.ts';
 
 export const MESSAGE_CONTRACTS_A: MessageTable = {
   'kernel-boundary': {
-    rawThrow: [
-      'a `throw` is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
-      'return the failure with `fail` in an op, call `unreachable()` for a bug, or move a public argument check behind `unwrap` in `src/airlocks/`',
-    ],
     rawCatch: [
       'a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
-      'read the outcome with `settle`, recover with `recover` or `orElse`, or put the throwing third-party call behind an `airlock` in `src/airlocks/`',
+      'read the outcome with `settle`',
+    ],
+    rawCatchSync: [
+      'a `catch` clause around a synchronous call is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
+      'move the call into a file under `airlocks/`, wrap it there in `airlockSync(call, toFailure)`, and rethrow through `panic()`, never with `throw`. Guide: https://better-effect.dev/api/core/airlockSync',
     ],
     promiseCatch: [
       '`.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)',
       'remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option',
     ],
+    cancellationController: [
+      '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
+      'call `cancellation()` from `@better-effect/kernel/internal` and pass its `signal` to the work',
+    ],
     cancellationGraph: [
       '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
-      'use `ctx.signal`, or bound the work with `timeout`',
+      'use `ctx.signal` from the op context',
+    ],
+    cancellationTimeout: [
+      '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
+      'use `timeout` from `@better-effect/core` to bound the work',
     ],
     hostScheduler: [
       '`{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)',
-      'use `ctx.sleep`, `yieldNow` or `timeout`, so that the clock can be replaced in tests',
+      'use `ctx.sleep` so that the clock can be replaced in tests',
+    ],
+    hostYield: [
+      '`{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)',
+      'use `yieldNow` from `@better-effect/core`',
+    ],
+    promiseConstructor: [
+      '`{{name}}` makes a raw promise, which only `@better-effect/kernel` may do (DL-191)',
+      'take `promise`, `resolve` and `reject` from `Promise.withResolvers()`',
+    ],
+    promiseThen: [
+      '`.{{name}}(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191)',
+      'move the callback into an `async` function that awaits the promise, and call that function in place of the chain',
+    ],
+    promiseFinally: [
+      '`.{{name}}(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191)',
+      'move the callback into the `finally` block of an `async` function that awaits the promise in its `try` block, and call that function in place of the chain',
+    ],
+    abortListener: [
+      '`{{name}}` on an abort signal is raw cancellation code, which only `@better-effect/kernel` may hold (DL-191 reason b)',
+      'pass `signal` in the options of the call that waits, so that the call ends on abort',
+    ],
+  },
+  'no-raw-throw': {
+    rawThrow: [
+      'a `throw` statement is banned: `panic` is the one place that throws, so every throw is easy to find',
+      'return the failure with `fail` in an op',
     ],
   },
   'no-weakmap-side-table': {
@@ -30,29 +64,29 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
     ],
     disableWithoutDecision: [
       'this directive turns `no-weakmap-side-table` off without an owner decision id',
-      'add after `--` the `DL-<n>` decision that needs the value to stay invisible, or use a `Symbol.for` property',
+      'add after `--` the `DL-<n>` decision that needs the value to stay invisible',
     ],
   },
   'no-conflicting-dep-names': {
-    inconsistentDepName: [
-      'The same dependency is read under different names in different ops, so a reader cannot tell it is one thing',
-      'Use one name for the dependency in every op',
+    conflictingDepName: [
+      'The dep `{{name}}` is declared with different types in one package: {{places}}, so one `wire` map cannot serve all of them and a reader cannot trust the name',
+      'rename one of the deps in its `deps` object so each name has one type',
     ],
   },
   'core-mcwa-only': {
     nonMcwaGlobal: [
       '`{{name}}` is a global that is not in the WinterTC Minimum Common Web API, so core would fail on runtimes that lack it',
-      'use the listed web API, or move the code out of core',
+      'replace `{{name}}` with the listed web API',
     ],
     nonMcwaImport: [
       '`{{source}}` is a Node module, which core must not import',
-      'use a web API, or move the code out of core',
+      'replace `{{source}}` with a web API',
     ],
   },
-  'loop-checks-signal': {
+  'check-signal-in-loops': {
     loopIgnoresSignal: [
       'A loop in an op never awaits and never checks the signal, so a cancel cannot interrupt it',
-      'Add `signal.throwIfAborted()` in the loop body, or `await yieldNow()` in a long CPU loop',
+      'Add `signal.throwIfAborted()` in the loop body',
     ],
     throwIfAborted: [
       'Check the run signal at the start of each pass',
@@ -62,7 +96,7 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
   'max-wrapper-depth': {
     wrapperTooDeep: [
       'Wrappers are nested {{depth}} deep, more than the limit of {{max}}',
-      'name the inner step as a constant, then wrap that constant',
+      'name the inner step as a `const`, then wrap that `const`',
     ],
     extractInner: [
       'The inner wrappers can be a constant of their own',
@@ -82,7 +116,15 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
   'no-ambient-clock': {
     ambientClock: [
       '`Date.now`, `new Date`, `setTimeout`, `setInterval` or `Math.random` inside an op cannot be controlled in tests',
-      'Use `now()`, `await sleep(ms)` or `random()` from the op context',
+      'Replace the ambient call with `now()` for the time, `await sleep(ms)` for a wait and `random()` for a random number, all from the op context',
+    ],
+    ambientUUID: [
+      '`crypto.randomUUID` inside an op makes an ID that tests cannot predict',
+      'Declare `deps: { ids: IdSource }` on the op with `IdSource` from `@better-effect/core`, call `deps.ids.randomUUID()`, wire `cryptoIds` from `@better-effect/core` in the app, pass `fakeIds({ seed: 1 })` from `@better-effect/test` in tests, and do not write your own ID wrapper; see `#rule-no-ambient-clock`',
+    ],
+    ambientRandomBytes: [
+      '`crypto.getRandomValues` inside an op makes random bytes that tests cannot predict',
+      'Declare `deps: { ids: IdSource }` on the op with `IdSource` from `@better-effect/core`, call `deps.ids.randomBytes(length)` for a new `Uint8Array`, wire `cryptoIds` from `@better-effect/core` in the app, pass `fakeIds({ seed: 1 })` from `@better-effect/test` in tests, and do not write your own ID wrapper; see `#rule-no-ambient-clock`',
     ],
     useNow: [
       'The op context has a clock that tests can control',
@@ -109,7 +151,7 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
   'no-detached-work': {
     detachedWork: [
       'Work is started outside the structured scope (`queueMicrotask`, `setTimeout` or `setImmediate` callbacks that call ops, `void run(...)`), so nobody waits for it or cancels it',
-      'Use `s.spawn` inside a scope',
+      'Use `waitUntil(op)` on the op context so the app owns the work; where no op context exists, give `run` a `waitUntil` sink',
     ],
   },
   'no-dynamic-span-name': {
@@ -121,13 +163,13 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
   'no-empty': {
     found: [
       'A block is empty; an empty `catch` swallows the error and the outcome is lost',
-      'Handle the error (convert it with `recover`, keyed by error `name`), or rethrow it; a comment inside the block counts as handled',
+      'Handle the error: convert it with `recover`, keyed by error `name`',
     ],
   },
   'no-escaping-lease-value': {
     escapingLeaseValue: [
       '`lease.value` is stored or returned past the lease block, so it may be disposed when used',
-      'Keep every use inside the lease block',
+      'Keep every use of `lease.value` inside the lease block',
     ],
   },
   'no-floating-spawn': {
@@ -139,45 +181,69 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
   'no-generic-error': {
     genericError: [
       'A bare `new Error(...)` in app code has no name to recover by and no typed fields',
-      "Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt",
+      "Declare `class X extends NamedError('X')<{ ... }> {}` in the same file, under a short name that says what went wrong, and `fail(new X(...))`; `new TypeError(...)` / `new AggregateError(...)` stay allowed, and tests are exempt",
+    ],
+    platformErrorSubclass: [
+      '`class {{name}} extends {{base}}` has no literal `name` and no typed fields, so callers cannot match it exhaustively',
+      "Replace `extends {{base}}` with `extends NamedError('{{name}}')<{ ... }>` and put the class fields in the type argument. Import `NamedError` from `@better-effect/core`",
     ],
   },
   'no-comments': {
     comment: [
       'This comment is not a workaround link or a tool directive, and our code carries no other comments',
-      'Delete it and say the same in a name, a type or a test title; keep only a "// workaround: <https URL or #issue>" line for a known bug',
+      'Delete the comment and put what it says into a name, as in `const retryDelay = 100`',
     ],
     workaroundTarget: [
       'This workaround comment is not exactly "workaround: <https URL or #issue>"',
-      'Write "// workaround: <https URL or #issue>" and nothing else on the line',
+      'Write `// workaround: #<issue>` and nothing else on the line',
     ],
     directiveReason: [
       'This tool directive gives no reason',
-      'Add " -- <why the rule or the type error does not apply here>" after it, or remove the directive',
+      'Add `-- <why the directive applies here>` after it',
     ],
     docNotPublic: [
       'This doc comment is not on an exported declaration of the public entry',
-      'Delete it; internal code, members and bodies carry no doc comments (DL-217)',
+      'Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)',
     ],
     docShape: [
       'This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}',
-      'Write one summary sentence and "@see <https link to the doc page>"; move examples and other prose to the doc page',
+      'Write one summary sentence and `@see <https link to the doc page>`; move examples and other prose to the doc page',
+    ],
+  },
+  'no-wildcard-module-syntax': {
+    wildcardImport: [
+      "`{{kind}} ... from '{{source}}'` takes a whole module under one name, so a reader cannot see which names this file uses",
+      "Import the names you use, as in `import { name } from '{{source}}'`, for example `import { z } from 'zod/mini'`",
+    ],
+    wildcardReExport: [
+      "`{{kind}} from '{{source}}'` re-exports a whole module, so a reader cannot see which names this file exports",
+      "Replace the wildcard with the names you mean, as in `export { name } from '{{source}}'`",
+    ],
+  },
+  'see-link-resolves': {
+    seeLinkMalformed: [
+      'This @see link is not a page URL of the docs site: {{link}}',
+      'Write `@see {{origin}}/api/<package>/<export>` with https, that origin, no query, no fragment and no trailing slash',
+    ],
+    seeLinkDead: [
+      'This @see link points to a doc page that does not exist: {{link}}',
+      'Create the page with `pnpm nx run tools:doc-pages -- --package <folder>`',
     ],
   },
   'no-handle-in-op-body': {
     handleInOpBody: [
       '`memo`, `batch`, `lazy`, `resourceMap` or `wire` is created inside an op, so every run builds a new cache',
-      'Create it once in a `wire` factory or at module level',
+      'Create it once in a `wire` factory',
     ],
   },
   'no-ignored-outcome': {
     ignoredOutcome: [
       'The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost',
-      'check `kind`, pass the result to `unwrap` or another function, or in a test wrap it in `expectOk`',
+      'check `kind` of the result before you use the value',
     ],
-    expectOk: [
+    assertOk: [
       'A test drops the result of `run` or `settle`',
-      'wrap the awaited call in `expectOk(...)`',
+      'wrap the awaited call in `assertOk(...)`',
     ],
   },
   'no-instanceof-failure': {
@@ -193,23 +259,23 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
     ],
     revealOutsideBoundary: [
       '`reveal(...)` is called in a file that is not listed in `allowRevealIn`',
-      'move the call into one of the boundary modules',
+      'move the `reveal(...)` call into a file listed in `allowRevealIn`',
     ],
   },
   'no-leaky-failure-body': {
     leakyFailureBody: [
       'A numeric status shorthand sends every field of `{{tag}}`, which has the sensitive field `{{field}}`',
-      'write a mapper that picks the public fields',
+      'write a mapper that picks only the public fields of `{{tag}}`',
     ],
   },
   'no-manual-release': {
     manualRelease: [
       '`release()`, `dispose()` or `[Symbol.dispose]()` is called by hand on a lease, permit or resource, so cleanup may run twice or be skipped',
-      'Declare it with `using` or `await using` and let the scope release it',
+      'Declare it with `await using` and let the scope release it',
     ],
     removeManualRelease: [
       'The block that declares the binding already releases it',
-      'Delete the manual call',
+      'Delete the manual `release()` call',
     ],
   },
   'no-nonexhaustive-switch': {
@@ -221,7 +287,7 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
   'no-orphan-promise': {
     orphanPromise: [
       'A promise is started inside an op and not awaited, returned or given to a scope, so cancel cannot reach it (`void p` and `.catch(() => {})` do not count)',
-      'Await it, or wrap it in an airlock op and give that op to `s.spawn(...)` so the scope waits for it',
+      'Put `await` in front of it',
     ],
   },
   'no-platform-duplicate': {
@@ -233,7 +299,7 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
   'no-promise-all-in-op': {
     promiseCombinator: [
       '`Promise.all`, `allSettled`, `race` or `any` inside an op leaves losers running and loses typed failures',
-      'Use `await use(all([...]))` (or `allSettled`, `race`, `any`)',
+      'Use `await use(all([...]))`',
     ],
     useCombinator: [
       'Run the ops through the core combinator instead of the `Promise` one',
