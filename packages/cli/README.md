@@ -47,14 +47,6 @@ Skips the benchmark. Without this flag, the run compares the tests, the bundle s
 pnpm exec better-effect upgrade --no-bench
 ```
 
-### `--report-dir <dir>`
-
-Writes the report to this folder of the project. The default is `be-migration`. The folder holds `report.md`, `report.json` and `upgrade.json`, and `harness.json` when the benchmark finished. The check command reads an earlier report only from `be-migration`.
-
-```sh
-pnpm exec better-effect upgrade --report-dir reports/migration
-```
-
 ### Bundle size of a Worker
 
 Cloudflare receives the bundle of wrangler, not the bundle of rslib. The bench of `upgrade` therefore measures both when a tree, before or after the migration, has a `wrangler.json`, `wrangler.jsonc` or `wrangler.toml` in its folder. In that tree it starts wrangler through `pnpm exec` and does these steps:
@@ -68,6 +60,21 @@ Nothing is deployed, and the temporary folder is removed. The CLI does not depen
 The `## Bundle size` section of `report.md` names the minified size and the gzip size of each rslib entry and each Workers entry, before and after. `harness.json` also holds the unminified sizes of the Worker. A Workers entry is a `.js` or `.mjs` file at the top of the output folder, named by its base name. When two such files share a base name, such as `chat.js` and `chat.mjs`, each entry has the whole file name. Folders, source maps, WebAssembly and other files are not counted.
 
 When wrangler does not run, the dry run fails or it leaves no module, the report holds a note in place of the Workers numbers. For a project without wrangler the note says `pnpm add -D wrangler`. No limit applies to the Workers sizes, and they do not change the exit code.
+
+### `--report-dir <dir>`
+
+Writes the report to this folder of the project. The default is `be-migration`. The folder holds `report.md`, `report.json` and `upgrade.json`, and `harness.json` when the benchmark finished. The check command reads an earlier report only from `be-migration`.
+
+```sh
+pnpm exec better-effect upgrade --report-dir reports/migration
+```
+
+## upgrade: the lines of the migration report
+
+1. The line and the column of a site row refer to the file as it is when the report is written. This holds for each codemod pass and for sites that are left in place.
+2. A rewritten site points at the text that replaced it.
+3. When a later edit deleted the text of a site, the row points at the text that follows that place, or at the last line with text when nothing follows.
+4. The id of a row is `<file>:<line>:<column>`. The second row at the same position ends with `#2`, the third with `#3`.
 
 ## check
 
