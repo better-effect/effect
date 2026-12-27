@@ -293,6 +293,7 @@ export function knownKeys(): KeyTable {
         maxOpenPrs: 'value',
         softOpenPrs: 'value',
         planBuffer: 'value',
+        readyPlansPerPriority: 'value',
         latestFirst: 'value',
         startedFirst: 'value',
       },
