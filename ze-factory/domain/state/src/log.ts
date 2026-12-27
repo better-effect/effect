@@ -17,15 +17,19 @@ export interface FlushableLog extends Log {
   flush: () => Op<void>;
 }
 
+function maskedField(value: string | undefined): string | undefined {
+  return value === undefined ? undefined : maskedText(value);
+}
+
 export function eventLine(at: string, event: LogEvent): string {
   return JSON.stringify({
     at,
     v: EVENT_VERSION,
-    slot: event.slot,
-    runId: event.runId,
+    slot: maskedField(event.slot),
+    runId: maskedField(event.runId),
     issue: event.issue,
-    state: event.state,
-    event: event.event,
+    state: maskedField(event.state),
+    event: maskedText(event.event),
     detail: event.detail === undefined ? undefined : maskedRecord(event.detail),
   });
 }
@@ -37,7 +41,7 @@ export function makeLog(input: LogInput): FlushableLog {
     const written = await run(input.append(line));
     if (written.kind === 'ok') return;
     const why = written.kind === 'failure' ? written.error.message : written.kind;
-    input.err(`contribute: the event log was not written: ${why}`);
+    input.err(maskedText(`contribute: the event log was not written: ${why}`));
   };
   const event = (logged: LogEvent): void => {
     tail = appendAfter(tail, eventLine(isoOf(input.clock.now()), logged));
