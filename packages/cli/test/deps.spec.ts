@@ -87,7 +87,8 @@ async function rejectionOf(run: Promise<unknown>): Promise<Error | undefined> {
 }
 
 async function thrownBy(run: () => unknown): Promise<Error | undefined> {
-  return await rejectionOf(Promise.resolve().then(run));
+  const settle = async (): Promise<unknown> => await run();
+  return await rejectionOf(settle());
 }
 
 async function planUnknownPackage(): Promise<() => unknown> {

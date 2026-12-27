@@ -136,9 +136,8 @@ describe('repair', () => {
       run: async () => Promise.resolve({ code: 127, stdout: '', stderr: 'spawn tsc ENOENT' }),
     };
     const project = await projectInfo(dir);
-    await expect(
-      Promise.resolve().then(async () => valueOfOp(repairLoop(project, { ...realPorts, exec }))),
-    ).rejects.toThrow(/ENOENT/);
+    const run = async () => await valueOfOp(repairLoop(project, { ...realPorts, exec }));
+    await expect(run()).rejects.toThrow(/ENOENT/);
   });
 
   it('[repair] parseTscOutput reads plain, multi-line and Windows-path diagnostics and ignores the summary', () => {
