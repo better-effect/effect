@@ -44,12 +44,12 @@ const manifestOf = (): Readonly<Record<string, unknown>> =>
   readObject(path.join(PACKAGE_DIR, 'package.json'));
 
 describe('sql-pg/package', () => {
-  it('[SPS-01] [regression] each file of the package skeleton exists', () => {
+  it('[SPS-423-01] [regression] each file of the package skeleton exists', () => {
     const missing = PACKAGE_FILES.filter((file) => !existsSync(path.join(PACKAGE_DIR, file)));
     expect(missing).toStrictEqual([]);
   });
 
-  it('[SPS-02] [regression] the export map has the source entry, and the published one does not', () => {
+  it('[SPS-423-02] [regression] the export map has the source entry, and the published one does not', () => {
     const manifest = manifestOf();
     expect(manifest['name']).toBe('@better-effect/sql-pg');
     expect(manifest['exports']).toStrictEqual({
@@ -62,17 +62,17 @@ describe('sql-pg/package', () => {
     });
   });
 
-  it('[SPS-03] [regression] core is a peer dependency and a dev dependency', () => {
+  it('[SPS-423-03] [regression] core is a peer dependency and a dev dependency', () => {
     const manifest = manifestOf();
     expect(record(manifest['peerDependencies'])['@better-effect/core']).toBe('workspace:^');
     expect(record(manifest['devDependencies'])['@better-effect/core']).toBe('workspace:*');
   });
 
-  it('[SPS-04] [regression] the published files hold the build, the README, the doc pages and the airlock sources', () => {
+  it('[SPS-423-04] [regression] the published files hold the build, the README, the doc pages and the airlock sources', () => {
     expect(manifestOf()['files']).toStrictEqual(['dist', 'README.md', 'docs', 'src/airlock']);
   });
 
-  it('[SPS-05] [regression] the size gate knows the package and its kit subpath', () => {
+  it('[SPS-423-05] [regression] the size gate knows the package and its kit subpath', () => {
     const budgets = readObject(path.join(ROOT, 'tools/scripts/size-budgets.json'));
     expect(budgets['sql-pg']).toStrictEqual({ entry: 'packages/sql-pg/dist/index.js' });
     expect(budgets['kit/sql-pg']).toStrictEqual({
@@ -81,19 +81,19 @@ describe('sql-pg/package', () => {
     });
   });
 
-  it('[SPS-06] [regression] the package tsconfig references its library and its spec project', () => {
+  it('[SPS-423-06] [regression] the package tsconfig references its library and its spec project', () => {
     expect(readObject(path.join(PACKAGE_DIR, 'tsconfig.json'))['references']).toStrictEqual([
       { path: './tsconfig.lib.json' },
       { path: './tsconfig.spec.json' },
     ]);
   });
 
-  it('[SPS-07] [regression] the public entry has named exports only', () => {
+  it('[SPS-423-07] [regression] the public entry has named exports only', () => {
     const entry = readFileSync(path.join(PACKAGE_DIR, 'src/index.ts'), 'utf8');
     expect(entry).not.toMatch(/export\s+(?:type\s+)?\*/u);
   });
 
-  it('[SPS-08] [regression] the package name resolves to the source entry', () => {
+  it('[SPS-423-08] [regression] the package name resolves to the source entry', () => {
     const script = "process.stdout.write(import.meta.resolve('@better-effect/sql-pg'));";
     const child = spawnSync(
       process.execPath,
