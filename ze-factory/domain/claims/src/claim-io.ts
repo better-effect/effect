@@ -181,14 +181,6 @@ export function repairDependencyGap(
   });
 }
 
-export function byAge(
-  a: { readonly createdAt: string; readonly id: number },
-  b: { readonly createdAt: string; readonly id: number },
-): number {
-  const gap = Date.parse(a.createdAt) - Date.parse(b.createdAt);
-  return gap === 0 ? a.id - b.id : gap;
-}
-
 export interface ClaimInput {
   readonly slot: string;
   readonly worker: SlotWorker;
