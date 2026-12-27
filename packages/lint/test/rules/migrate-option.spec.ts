@@ -1435,6 +1435,215 @@ const throwSyntaxCases: InvalidCase[] = [
   ),
 ];
 
+const VOID_GUARD = "if (a === void 0) throw new Error('a is missing');";
+const HIDING_HEAD = "export function read(undefined = '')";
+const MAYBE = 'Option.Option<string | undefined>';
+const MAYBE_UNION = unionOf('string | undefined');
+const ABSENT_A = `const a: ${MAYBE} = Option.none<string | undefined>();`;
+const HELD_NONE = ['autoType', 'autoConstruct', 'fallbackShape'];
+
+const throwHiddenUndefinedCases: InvalidCase[] = [
+  throwCase(
+    '[OP-60] a parameter named undefined does not change what a statement guard tests',
+    PLAIN,
+    `${HIDING_HEAD} { Option.getOrThrow(a); }`,
+    `${HIDING_HEAD} { ${VOID_GUARD} }`,
+  ),
+  throwCase(
+    '[OP-3434-54] OP-60 a const under a parameter named undefined is guarded with void 0',
+    PLAIN,
+    `${HIDING_HEAD} { const v = Option.getOrThrow(a); return v; }`,
+    `${HIDING_HEAD} { ${VOID_GUARD} const v = a; return v; }`,
+  ),
+  throwCase(
+    '[OP-3434-55] OP-60 a let under a parameter named undefined is guarded with void 0',
+    PLAIN,
+    `${HIDING_HEAD} { let v = Option.getOrThrow(a); return v; }`,
+    `${HIDING_HEAD} { ${VOID_GUARD} let v = a; return v; }`,
+  ),
+  throwCase(
+    '[OP-3434-56] OP-60 a return under a parameter named undefined is guarded with void 0',
+    PLAIN,
+    `${HIDING_HEAD} { return Option.getOrThrow(a); }`,
+    `${HIDING_HEAD} { ${VOID_GUARD} return a; }`,
+  ),
+  throwCase(
+    '[OP-3434-57] OP-60 getOrThrowWith with a thunk under a parameter named undefined',
+    PLAIN,
+    `${HIDING_HEAD} { return Option.getOrThrowWith(a, ${THROW_M}); }`,
+    `${HIDING_HEAD} { if (a === void 0) throw new Error('m'); return a; }`,
+  ),
+  throwCase(
+    '[OP-3434-58] OP-60 getOrThrowWith with a named handler under a parameter named undefined',
+    PLAIN,
+    lines(ON_NONE, `${HIDING_HEAD} { return Option.getOrThrowWith(a, onNone); }`),
+    lines(ON_NONE, `${HIDING_HEAD} { if (a === void 0) throw onNone(); return a; }`),
+  ),
+  throwCase(
+    '[OP-3434-59] OP-60 a constant named undefined in an outer block hides the global name',
+    PLAIN,
+    "{ const undefined = ''; { const v = Option.getOrThrow(a); } }",
+    `{ const undefined = ''; { ${VOID_GUARD} const v = a; } }`,
+  ),
+  throwCase(
+    '[OP-3434-60] OP-60 the declared name itself is undefined',
+    PLAIN,
+    '{ const undefined = Option.getOrThrow(a); }',
+    `{ ${VOID_GUARD} const undefined = a; }`,
+  ),
+  throwCase(
+    '[OP-3434-61] [regression] OP-60 the tagged guard does not read the name undefined',
+    UNION,
+    `${HIDING_HEAD} { return Option.getOrThrow(u); }`,
+    `${HIDING_HEAD} { ${GUARD_U} return u.value; }`,
+  ),
+  throwCase(
+    '[OP-3434-62] [regression] OP-60 a local undefined of another scope keeps the plain guard',
+    PLAIN,
+    lines(`${HIDING_HEAD} { return undefined; }`, DECLARED_V),
+    lines(`${HIDING_HEAD} { return undefined; }`, GUARD_A, 'const v = a;'),
+  ),
+];
+
+const GENERIC_THUNK = '<T>() => new Set<T>()';
+const TYPED_THUNK = '(): ((s: string) => string) => (s) => s.trim()';
+
+const throwTypedThunkCases: InvalidCase[] = [
+  throwCase(
+    '[OP-61] a generic thunk is kept whole and called in the guard',
+    PLAIN,
+    `const v = Option.getOrThrowWith(a, ${GENERIC_THUNK});`,
+    lines(`if (a === undefined) throw (${GENERIC_THUNK})();`, 'const v = a;'),
+  ),
+  throwCase(
+    '[OP-3434-63] OP-61 a thunk with a return type is kept whole on a union option',
+    UNION,
+    `export function f() { return Option.getOrThrowWith(u, ${TYPED_THUNK}); }`,
+    `export function f() { if (u.kind !== 'some') throw (${TYPED_THUNK})(); return u.value; }`,
+  ),
+  throwCase(
+    '[OP-3434-64] OP-61 a statement call with a typed thunk becomes the guard alone',
+    PLAIN,
+    `Option.getOrThrowWith(a, ${TYPED_THUNK});`,
+    `if (a === undefined) throw (${TYPED_THUNK})();`,
+  ),
+  throwCase(
+    '[OP-3434-65] OP-61 a comment inside a typed thunk is copied with it',
+    PLAIN,
+    'Option.getOrThrowWith(a, (): Error => /* keep */ new Error());',
+    'if (a === undefined) throw ((): Error => /* keep */ new Error())();',
+  ),
+  badShapeCase(
+    '[OP-3434-66] [regression] OP-61 a typed thunk with a block body has no rewrite',
+    'Option.getOrThrowWith(a, (): Error => { return new Error(); });',
+  ),
+];
+
+const throwAbsentCases: InvalidCase[] = [
+  noFixCase(
+    '[OP-62] a tagged option that starts as none keeps its type, constructor and call',
+    lines(ABSENT_A, DECLARED_V),
+    HELD_NONE,
+  ),
+  noFixCase(
+    '[OP-3434-67] OP-62 getOrThrowWith with a thunk on an option that starts as none',
+    lines(ABSENT_A, `const v = Option.getOrThrowWith(a, ${THROW_M});`),
+    HELD_NONE,
+  ),
+  noFixCase(
+    '[OP-3434-68] OP-62 getOrThrowWith with a named handler on an option that starts as none',
+    lines(ON_NONE, ABSENT_A, 'const v = Option.getOrThrowWith(a, onNone);'),
+    HELD_NONE,
+  ),
+  noFixCase(
+    '[OP-3434-69] OP-62 a plain option that starts as none is held too',
+    lines('const a: Option.Option<string> = Option.none();', DECLARED_V),
+    HELD_NONE,
+  ),
+  noFixCase(
+    '[OP-3434-70] OP-62 a none with no annotation on its variable is held',
+    lines('const a = Option.none<string | undefined>();', DECLARED_V),
+    ['autoConstruct', 'fallbackShape'],
+  ),
+  noFixCase(
+    '[OP-3434-71] OP-62 a variable that takes the value of a none variable is held',
+    lines(
+      `const b: ${MAYBE} = Option.none<string | undefined>();`,
+      `const a: ${MAYBE} = b;`,
+      DECLARED_V,
+    ),
+    ['autoType', 'autoConstruct', 'autoType', 'fallbackShape'],
+  ),
+  noFixCase(
+    '[OP-3434-72] OP-62 a call in a branch where isNone holds keeps the whole file',
+    lines(UNION[0], 'if (Option.isNone(u)) { Option.getOrThrow(u); }'),
+    ['autoType', 'autoTest', 'fallbackShape'],
+  ),
+  noFixCase(
+    '[OP-3434-73] OP-62 a none that is converted already keeps the call',
+    lines(`const a: ${MAYBE_UNION} = { kind: 'none' as const };`, DECLARED_V),
+    ['fallbackShape'],
+  ),
+  noFixCase(
+    '[OP-3434-74] OP-62 a satisfies around the none does not hide it',
+    lines(`const a = Option.none<string | undefined>() satisfies ${MAYBE};`, DECLARED_V),
+    ['autoConstruct', 'autoType', 'fallbackShape'],
+  ),
+  noFixCase(
+    '[OP-3434-75] OP-62 another option of the same file keeps its form with the held call',
+    lines(ABSENT_A, DECLARED_V, NULLABLE[0], 'const w = Option.getOrThrow(n);'),
+    [...HELD_NONE, 'autoType', 'autoGetOrThrow'],
+  ),
+  {
+    name: '[OP-3434-76] [regression] OP-62 an option that starts as some is rewritten',
+    code: withHeader(lines(`const a: ${MAYBE} = Option.some('x');`, DECLARED_V)),
+    errors: [report('autoType'), report('autoConstruct'), report('autoGetOrThrow')],
+    output: withHeader(
+      lines(
+        `const a: ${MAYBE_UNION} = { kind: 'some' as const, value: 'x' };`,
+        "if (a.kind !== 'some') throw new Error('a is missing');",
+        'const v = a.value;',
+      ),
+    ),
+  },
+  {
+    name: '[OP-3434-77] [regression] OP-62 a parameter with a none default is rewritten',
+    code: withHeader(
+      `export function f(a: ${MAYBE} = Option.none()) { return Option.getOrThrow(a); }`,
+    ),
+    errors: [report('autoType'), report('autoConstruct'), report('autoGetOrThrow')],
+    output: withHeader(
+      `export function f(a: ${MAYBE_UNION} = { kind: 'none' as const }) { if (a.kind !== 'some') throw new Error('a is missing'); return a.value; }`,
+    ),
+  },
+  {
+    name: '[OP-3434-78] [regression] OP-62 a copy of a variable that is assigned again is rewritten',
+    code: withHeader(
+      lines(
+        'let b: Option.Option<string> = Option.none();',
+        "if (1 > 0) b = Option.some('x');",
+        'const a = b;',
+        DECLARED_V,
+      ),
+    ),
+    errors: [
+      report('autoType'),
+      report('autoConstruct'),
+      report('autoConstruct'),
+      report('autoGetOrThrow'),
+    ],
+    output: withHeader(
+      lines(
+        'let b: string | undefined = undefined;',
+        "if (1 > 0) b = 'x';",
+        'const a = b;',
+        GUARD_A,
+        'const v = a;',
+      ),
+    ),
+  },
+];
+
 const typedValid: ValidCase[] = [
   {
     name: '[OP-31] [regression] a local Option object with the new member names is left alone',
@@ -1477,6 +1686,9 @@ const typedInvalid: InvalidCase[] = [
   ...throwShapeCases,
   ...throwCommentCases,
   ...throwSyntaxCases,
+  ...throwHiddenUndefinedCases,
+  ...throwTypedThunkCases,
+  ...throwAbsentCases,
   ...typeCases,
   ...constructCases,
   ...testCases,
