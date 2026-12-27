@@ -5,6 +5,7 @@ import {
   NO_LIMIT,
   TEAM_STOP_READ_EVERY_MS,
   holdPolicyOf,
+  oldestFirst,
 } from '@better-effect/zf-model';
 import type {
   StateError,
@@ -14,7 +15,7 @@ import type {
   TrackerComment,
 } from '@better-effect/zf-model';
 import { mayOf } from '@better-effect/zf-ports';
-import type { IssueTrackerPort } from '@better-effect/zf-ports';
+import type { IssueTrackerPort, StopFilePort } from '@better-effect/zf-ports';
 import { resolvePending } from '@better-effect/zf-claims';
 import { finishStopped } from './stop-release.ts';
 import {
@@ -58,12 +59,11 @@ export {
   teamStopLine,
 } from './stop-policy.ts';
 
-function byAge(
-  a: { readonly createdAt: string; readonly id: number },
-  b: { readonly createdAt: string; readonly id: number },
-): number {
-  const age = a.createdAt.localeCompare(b.createdAt);
-  return age === 0 ? a.id - b.id : age;
+export function requestStop(
+  files: StopFilePort,
+  word: 'drain' | 'resume' | 'now',
+): Op<void, StateError> {
+  return files.write(`${word} flag\n`);
 }
 
 const FULL_READ_EVERY_MS = 3_600_000;
@@ -132,7 +132,7 @@ export function readTeamStop(
     memory.lastTeamReadAt = input.now;
     memory.teamReadSince = newestUpdate(fetched.comments, whole ? undefined : memory.teamReadSince);
     const found = teamStopLine(
-      [{ body: fetched.body, trusted: true }, ...fetched.comments.toSorted(byAge)],
+      [{ body: fetched.body, trusted: true }, ...fetched.comments.toSorted(oldestFirst)],
       ports.state.get().prefix,
       ports.markerHeads,
     );
