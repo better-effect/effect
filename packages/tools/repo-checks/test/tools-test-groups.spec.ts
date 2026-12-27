@@ -18,6 +18,7 @@ const PICK_SUITES: readonly string[] = [
   'author-trust',
   'choose-started',
   'decide-rule',
+  'lease-end',
   'limits-file',
   'model-family',
   'pick',
