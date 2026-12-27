@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-4@20261227T143838Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Approved red review round 7. Round 6 LVR-07 key order is fixed at live-registry.spec.ts:173. Director report: 13 kernel failures, 4 core failures, MS-04 on the missing registry path. Tests frozen at 30fef8a48b1e84070058aba14c3e4ee186f62201.",
+  "verification": "Read packages/kernel/test/live-registry.spec.ts, live-probe.ts, packages/core/test/live-registry-combinators.spec.ts, live-combinators-probe.ts, tools/scripts/test/module-state-root.spec.ts, kernel package.json exports, and invoke.ts:7-8. inputs/test-report.md at 30fef8a48b1e84070058aba14c3e4ee186f62201: kernel 13 failed AssertionError (12 with ERR_PACKAGE_IMPORT_NOT_DEFINED status 1; LVR-07 undefined import); core 4 failed ERR_MODULE_NOT_FOUND; tools MS-04 AssertionError file list [invoke.ts] vs [invoke.ts, live-registry.ts], 3 passed. Last body edit 2026-12-26T00:16:14Z precedes plan approval 2026-12-26T03:30:43Z. 0 behind ffaa206. AC1 waiting outer and running inner: LVR-01/08. AC2 five empty endings: LVR-02. AC3 distinct slow ids: LVR-03. AC4 settling stop: LVR-04. AC5 spawns under outer: LVR-05. AC6 default empty and off module: LVR-06. AC7 development-then-default pack: LVR-07. AC8 frozen stable snapshots: LVR-08. AC9 single hook entry: LVR-09. AC10 pre-abort excluded: LVR-10. AC11 hostile getters contained: LVR-11. AC12 reason copied once: LVR-12. AC13 unchanged callers and API: GREEN suites. AC14 two next-line disables: MS-04. AC15 bundles and dist-scan: GREEN. AC16 pnpm check: CI. AC17 owner merge: code review. AC18 detached parent kept: LVR-13. AC19 combinator children: LVR-14 to LVR-17.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/pipeline/test-repair.md",
+      "ai-sdlc/common-knowledge/pipeline/cleanup-repair.md",
+      "ai-sdlc/common-knowledge/pipeline/rename-repair.md",
+      "ai-sdlc/common-knowledge/pipeline/one-line-additions.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/responsibilities/red/write-failing-tests.md",
+      "ai-sdlc/common-knowledge/scope/green-never-edits-frozen-paths.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md"
+    ],
+    "offPath": []
+  }
+}
