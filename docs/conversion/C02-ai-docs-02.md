@@ -1198,7 +1198,7 @@ The service itself:
 ```ts
 export const answer = (question: string) =>
   op<{ errors: AiFailure; deps: { model: LanguageModel; tools: typeof productTools } }>('answer')(async ({ use, deps }) => {
-    // tools: the SDK tool map; build each entry from deps.tools with opTool (C07, N-C07-04)
+    // tools: the SDK tool map; build each entry from deps.tools with toTool (C07, N-C07-04)
     const res = await use(generate({ prompt: question, tools: toSdkTools(deps.tools), toolChoice: 'required' }));
     for (const call of res.toolCalls) console.info(`Tool call: ${call.toolName} id=${call.toolCallId}`);
     for (const r of res.toolResults) console.info(`Tool result: ${r.toolName} id=${r.toolCallId}`);
