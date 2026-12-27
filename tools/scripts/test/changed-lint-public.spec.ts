@@ -181,6 +181,28 @@ describe('[repo-public-exports] the public exports of the package entries', () =
   });
 
   it.each([
+    ['a named default function', RUN_DEFAULT, ['default', 'run']],
+    ['an anonymous default function', 'export default function (): void {}\n', ['default']],
+    ['a named default class', 'export default class Runner {}\n', ['Runner', 'default']],
+    ['an anonymous default class', 'export default class {}\n', ['default']],
+    ['a default expression', 'export default 1;\n', ['default']],
+    ['a default expression in parentheses', 'const run = 1;\nexport default (run);\n', ['default']],
+    ['a default export of a local name', 'const run = 1;\nexport default run;\n', ['run']],
+    [
+      'a default expression beside a named export',
+      'export const keep = 1;\nexport default 1;\n',
+      ['default', 'keep'],
+    ],
+  ] as const)(
+    '[RPE-24] %s in the entry is listed under the entry (valid)',
+    (_what, entry, names) => {
+      expect(publicExportsOf(implRoot(entry, ''))).toStrictEqual({
+        'packages/a/src/index.ts': names,
+      });
+    },
+  );
+
+  it.each([
     ['a shorthand property', 'export const { run } = { run: 1 };\n'],
     ['a renamed property', 'export const { a: run } = { a: 1 };\n'],
     ['an array element after a hole', 'export const [, run] = [1, 2];\n'],
@@ -211,6 +233,20 @@ describe('[repo-public-exports] the public exports of the package entries', () =
   it('[RPE-21] conditions at the root of exports are one target, with the source first (valid)', () => {
     expect(publicExportsOf(conditionRoot(CONDITIONS))).toStrictEqual(KEPT);
   });
+
+  it.each([
+    ['another condition before the source', { node: './src/impl.ts', ...CONDITIONS }],
+    ['another condition before the default', { node: './src/impl.ts', default: './src/index.ts' }],
+    [
+      'the default before the source',
+      { default: './src/impl.ts', '@better-effect/source': './src/index.ts' },
+    ],
+  ] as const)(
+    '[RPE-25] root conditions with %s give the same one target (valid)',
+    (_what, exported) => {
+      expect(publicExportsOf(conditionRoot(exported))).toStrictEqual(KEPT);
+    },
+  );
 
   it.each([
     ['the same conditions under a subpath', { '.': CONDITIONS }],
