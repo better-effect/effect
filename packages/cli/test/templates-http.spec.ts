@@ -397,7 +397,7 @@ describe('templates-http: airlocks/http.ts', () => {
 
   it('[HTR-01] a retried Request with a body sends the same body on the second attempt @DL-243', async () => {
     const { resent } = await probe();
-    expect(resent).toEqual({
+    expect(resent).toStrictEqual({
       kind: 'ok',
       hinted: false,
       bodies: ['payload', 'payload'],
@@ -407,7 +407,7 @@ describe('templates-http: airlocks/http.ts', () => {
 
   it('[HTR-02] [regression] a Request whose body was already read fails with HTTPNoResponse @DL-243', async () => {
     const { reused } = await probe();
-    expect(reused).toEqual({
+    expect(reused).toStrictEqual({
       kind: 'failure',
       name: 'HTTPNoResponse',
       transient: true,
@@ -418,12 +418,12 @@ describe('templates-http: airlocks/http.ts', () => {
   it('[HTR-03] [regression] a used Request with a new init.body sends that body on each attempt @DL-243', async () => {
     const { replaced } = await probe();
     const sentTwice = (body: string) => ({ kind: 'ok', hinted: false, bodies: [body, body] });
-    expect(replaced).toEqual({ other: sentTwice('other'), empty: sentTwice('') });
+    expect(replaced).toStrictEqual({ other: sentTwice('other'), empty: sentTwice('') });
   });
 
   it('[HTR-04] a retried Request with a null init.body sends its own body on each attempt @DL-243', async () => {
     const { nullBody } = await probe();
-    expect(nullBody).toEqual({ kind: 'ok', hinted: false, bodies: ['payload', 'payload'] });
+    expect(nullBody).toStrictEqual({ kind: 'ok', hinted: false, bodies: ['payload', 'payload'] });
   });
 
   it('[RP-01] the template names its transient statuses and holds no retry number, no platform error name and no comment', () => {
