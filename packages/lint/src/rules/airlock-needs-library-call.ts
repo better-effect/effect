@@ -1,4 +1,4 @@
-import type { Node } from '@oxlint/plugins';
+import type { Context, Node } from '@oxlint/plugins';
 import { causeOf, panic } from '@better-effect/kernel';
 import { findBorder } from '../airlocks/border-search.ts';
 import { messagesOf } from '../catalogue.ts';
@@ -11,7 +11,8 @@ import { exportCallees } from '../kit/export-calls.ts';
 import type { ExportOrigin } from '../kit/export-calls.ts';
 import { keyName } from '../kit/failure-provenance.ts';
 import { importDeclarations } from '../kit/imports.ts';
-import { globalRoots, memberOn, unwrapped } from '../kit/platform-globals.ts';
+import { localBindingOf, unwrapped } from '../kit/local-binding.ts';
+import { ERASED_WRAPPERS, globalRoots } from '../kit/platform-globals.ts';
 import type { GlobalRoot } from '../kit/platform-globals.ts';
 
 const RULE_NAME = 'airlock-needs-library-call';
@@ -36,6 +37,13 @@ const OUT_DOOR: ExportOrigin = Object.freeze({ name: 'unwrap', modules: Object.f
 
 const OWN_SPECIFIER = Object.freeze(/^(?:\.{1,2}(?:\/|$)|[#~]|@\/|@better-effect\/)/);
 
+const CALLEE_WRAPPERS: ReadonlySet<string> = new Set([
+  ...ERASED_WRAPPERS,
+  'ChainExpression',
+  'ParenthesizedExpression',
+  'TSInstantiationExpression',
+]);
+
 const AIRLOCK_DIRS_SCHEMA = Object.freeze({
   type: 'array',
   items: Object.freeze({ type: 'string', minLength: 1 }),
@@ -49,7 +57,7 @@ interface Options {
 const DEFAULT_OPTIONS: Options = Object.freeze({ airlockDirs: Object.freeze([]) });
 
 function isForeign(source: unknown): boolean {
-  const specifier = literalOf(source);
+  const specifier = literalOf(unwrapped(source));
   return specifier !== undefined && !OWN_SPECIFIER.test(specifier);
 }
 
@@ -61,23 +69,61 @@ function importsValue(statement: NodeRecord): boolean {
   );
 }
 
-function callTypeOn(node: NodeRecord): string | undefined {
-  const target = unwrapped(node);
-  const parent = parentOf(target);
-  return parent?.['callee'] === target ? String(parent['type']) : undefined;
+function outermostOf(node: NodeRecord): NodeRecord {
+  let current = node;
+  let parent = parentOf(current);
+  while (parent !== undefined && CALLEE_WRAPPERS.has(String(parent['type']))) {
+    current = parent;
+    parent = parentOf(current);
+  }
+  return current;
 }
 
-function isCalled(member: NodeRecord): boolean {
-  const next = memberOn(member);
-  return callTypeOn(member) !== undefined || (next !== undefined && isCalled(next));
+function callTypeOf(callee: NodeRecord): string | undefined {
+  const parent = parentOf(callee);
+  return parent?.['callee'] === callee ? String(parent['type']) : undefined;
+}
+
+function memberAbove(holder: NodeRecord): NodeRecord | undefined {
+  const parent = parentOf(holder);
+  if (parent?.['type'] !== 'MemberExpression') return undefined;
+  return parent['object'] === holder ? parent : undefined;
+}
+
+function chainEndOf(member: NodeRecord): NodeRecord {
+  const holder = outermostOf(member);
+  const next = memberAbove(holder);
+  return next === undefined ? holder : chainEndOf(next);
 }
 
 function callForms({ node, global }: GlobalRoot): readonly string[] {
-  const type = callTypeOn(node);
+  const root = outermostOf(node);
+  const type = callTypeOf(root);
   if (type !== undefined) return [type === 'NewExpression' ? `new ${global}` : global];
-  const member = memberOn(node);
-  if (member === undefined || !isCalled(member)) return [];
-  return [`${global}.${keyName(member) ?? ''}`, `${global}.*`];
+  const member = memberAbove(root);
+  if (member === undefined) return [];
+  const callee = chainEndOf(member);
+  if (callTypeOf(callee) !== 'CallExpression') return [];
+  const anyMember = `${global}.*`;
+  return callee === outermostOf(member)
+    ? [`${global}.${keyName(member) ?? ''}`, anyMember]
+    : [anyMember];
+}
+
+function bareOf(node: unknown): NodeRecord | undefined {
+  const target = unwrapped(node);
+  return target?.['type'] === 'ChainExpression' ? bareOf(target['expression']) : target;
+}
+
+function aliasedCallee(
+  context: Context,
+  callee: unknown,
+  seen: ReadonlySet<NodeRecord>,
+): NodeRecord | undefined {
+  const target = bareOf(callee);
+  const binding = localBindingOf(context, target);
+  if (binding === undefined || seen.has(binding.owner)) return target;
+  return aliasedCallee(context, binding.value, new Set([...seen, binding.owner]));
 }
 
 function createRule(): YagniRule {
@@ -112,7 +158,8 @@ function createRule(): YagniRule {
           belongsInBorder ||= isForeign(asRecord(node)['source']);
         },
         CallExpression(node: Node): void {
-          belongsInBorder ||= isOutDoor(asRecord(node)['callee']);
+          const callee = aliasedCallee(context, asRecord(node)['callee'], new Set());
+          belongsInBorder ||= isOutDoor(callee);
         },
         'Program:exit'(program: Node): void {
           if (belongsInBorder) return;
