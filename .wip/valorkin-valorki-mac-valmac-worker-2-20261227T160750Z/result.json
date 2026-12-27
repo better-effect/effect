@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20261227T160750Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "Fixes the four code review round 2 findings in the kernel shim, removes the temporary probe spec and hands the item to code review.",
+  "verification": "Read inputs/test-report-r1.md, run on the worktree with the fix before commit e275ee8: shim.spec.ts 15 tests 0 failed (frozen; scenarios of criteria 1, 2, 3, 5, 7), raw-sites.spec.ts 68 tests 0 failed, temporary probe 2 tests 0 failed (join order, deep chain, private linking, live owner). Read the kernel typecheck log (exit 0), kernel lint log (0 errors, 7 warnings in other files) and changed-lint log (9 files, 0 findings). This change only deletes the probe spec, which did not exist at the RED commit.",
+  "change": {
+    "base": "e275ee83448d5d60c820f2ab8ff3e58ef850bfa6",
+    "message": "test(core): remove the temporary probe spec of the shim review",
+    "remove": ["packages/core/test/zz-probe-468.spec.ts"]
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "reply-thread", "pr": 5192, "thread": "PRRT_kwDOV_i25c7JVeDf", "bodyFile": "bodies/reply-follow.md" },
+    { "kind": "resolve-thread", "pr": 5192, "thread": "PRRT_kwDOV_i25c7JVeDf" },
+    { "kind": "reply-thread", "pr": 5192, "thread": "PRRT_kwDOV_i25c7JVeDi", "bodyFile": "bodies/reply-deep.md" },
+    { "kind": "resolve-thread", "pr": 5192, "thread": "PRRT_kwDOV_i25c7JVeDi" },
+    { "kind": "reply-thread", "pr": 5192, "thread": "PRRT_kwDOV_i25c7JVeDj", "bodyFile": "bodies/reply-host.md" },
+    { "kind": "resolve-thread", "pr": 5192, "thread": "PRRT_kwDOV_i25c7JVeDj" },
+    { "kind": "reply-thread", "pr": 5192, "thread": "PRRT_kwDOV_i25c7JVeDk", "bodyFile": "bodies/reply-owner.md" },
+    { "kind": "resolve-thread", "pr": 5192, "thread": "PRRT_kwDOV_i25c7JVeDk" },
+    { "kind": "reply-thread", "pr": 5192, "thread": "PRRT_kwDOV_i25c7JNtPd", "bodyFile": "bodies/reply-any.md" },
+    { "kind": "resolve-thread", "pr": 5192, "thread": "PRRT_kwDOV_i25c7JNtPd" },
+    { "kind": "comment", "on": "issue", "marker": "implementation-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/responsibilities/green/hand-off-an-implementation.md"],
+    "offPath": []
+  }
+}

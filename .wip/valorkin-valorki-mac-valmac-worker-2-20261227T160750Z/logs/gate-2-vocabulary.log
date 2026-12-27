@@ -1,0 +1,73 @@
+
+ NX   Running target vocabulary for project tools and 4 tasks it depends on:
+
+- tools
+
+
+
+> nx run kernel:typecheck  [local cache]
+
+> node node_modules/typescript-7/bin/tsc --build packages/kernel --emitDeclarationOnly
+
+
+> nx run kernel:build  [local cache]
+
+> rslib build
+
+Rslib v1.0.7
+
+info    build started...
+ready   built in 0.14s
+start   generating declaration files... (esm)
+ready   declaration files generated in 0.85 s (esm)
+
+34 files generated in dist, total: 63.3 kB (esm)
+
+
+> nx run core:typecheck  [local cache]
+
+> node node_modules/typescript-7/bin/tsc --build packages/core --emitDeclarationOnly
+
+
+> nx run core:build  [local cache]
+
+> rslib build
+
+Rslib v1.0.7
+
+info    build started...
+start   generating declaration files... (esm)
+ready   built in 0.35s
+ready   declaration files generated in 1.03 s (esm)
+
+13 files generated in dist, total: 26.0 kB (esm)
+
+
+> nx run tools:vocabulary
+
+> node tools/scripts/vocabulary-check.ts
+
+14140 names, 3 entries are review only
+warning: docs/architecture/plans/migration-automatic.md:538: vocabulary ttlMs: use a unit-free name (timeout, detachGrace, retryAfter, idle) (DL-168)
+warning: docs/conversion/C01-ai-docs-01.md:1093: vocabulary windowMs: use a unit-free name (timeout, detachGrace, retryAfter, idle) (DL-168)
+warning: docs/conversion/C29-effect-sql-01.md:430: vocabulary traced: use withSpan (Q53, Q99)
+warning: docs/conversion/P02-docs-v4.md:1268: vocabulary traced: use withSpan (Q53, Q99)
+warning: docs/conversion/P03-docs-v4.md:35: vocabulary retryAfterMs: use a unit-free name (timeout, detachGrace, retryAfter, idle) (DL-168)
+warning: docs/conversion/P03-docs-v4.md:56: vocabulary delayMs: use a unit-free name (timeout, detachGrace, retryAfter, idle) (DL-168)
+warning: docs/conversion/P03-docs-v4.md:61: vocabulary delayMs: use a unit-free name (timeout, detachGrace, retryAfter, idle) (DL-168)
+warning: docs/migration/exports/effect/sql/SqlModel.md:43: vocabulary traced: use withSpan (Q53, Q99)
+warning: packages/kernel/src/types.ts:21: vocabulary RunContext: use RunOptions (Q59)
+warning: packages/kernel/src/types.ts:28: vocabulary detachGraceMs: use a unit-free name (timeout, detachGrace, retryAfter, idle) (DL-168)
+vocabulary: 10 warnings in untouched files, 0 findings in touched files
+notice: G4 has no "### Vocabulary table" yet: paste docs/naming/vocabulary-table.md into Drive G4 (#829)
+
+
+
+ NX   Successfully ran target vocabulary for project tools and 4 tasks it depends on
+
+Nx read the output from the cache instead of running the command for 4 out of 5 tasks.
+
+  Run duration:      11.5s
+  Cache:             4/5 hit (80%)
+  Critical path:     11.5s (4 tasks)
+  Recoverable time:  <1ms

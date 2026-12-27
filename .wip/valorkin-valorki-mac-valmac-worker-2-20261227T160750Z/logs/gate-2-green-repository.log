@@ -1,0 +1,205 @@
+
+ NX   Running targets jscpd, behaviour-coverage, banned-words, generated-paths, lint-rule-rows, docs-samples for project tools and 4 tasks it depends on:
+
+- tools
+
+
+
+> nx run kernel:typecheck  [local cache]
+
+> node node_modules/typescript-7/bin/tsc --build packages/kernel --emitDeclarationOnly
+
+
+> nx run kernel:build  [local cache]
+
+> rslib build
+
+Rslib v1.0.7
+
+info    build started...
+ready   built in 0.14s
+start   generating declaration files... (esm)
+ready   declaration files generated in 0.85 s (esm)
+
+34 files generated in dist, total: 63.3 kB (esm)
+
+
+> nx run core:typecheck  [local cache]
+
+> node node_modules/typescript-7/bin/tsc --build packages/core --emitDeclarationOnly
+
+
+> nx run core:build  [local cache]
+
+> rslib build
+
+Rslib v1.0.7
+
+info    build started...
+start   generating declaration files... (esm)
+ready   built in 0.35s
+ready   declaration files generated in 1.03 s (esm)
+
+13 files generated in dist, total: 26.0 kB (esm)
+
+
+> nx run tools:generated-paths
+
+> node --conditions=@better-effect/source tools/scripts/generated-paths.ts
+
+generated-paths: every generated pattern has a generator and a gate
+
+> nx run tools:docs-samples
+
+> node tools/scripts/docs-samples.ts
+
+warning: docs/conversion/C01-ai-docs-01.md:184 wildcard-module-syntax: a wildcard import or export hides what the sample takes (DL-264): name each import and export, for example import { z } from 'zod/mini'
+warning: docs/conversion/C29-effect-sql-01.md:593 wildcard-module-syntax: a wildcard import or export hides what the sample takes (DL-264): name each import and export, for example import { z } from 'zod/mini'
+warning: docs/conversion/C37-sql-02.md:60 wildcard-module-syntax: a wildcard import or export hides what the sample takes (DL-264): name each import and export, for example import { z } from 'zod/mini'
+warning: docs/conversion/C37-sql-02.md:689 wildcard-module-syntax: a wildcard import or export hides what the sample takes (DL-264): name each import and export, for example import { z } from 'zod/mini'
+warning: docs/conversion/P03-docs-v4.md:2216 wildcard-module-syntax: a wildcard import or export hides what the sample takes (DL-264): name each import and export, for example import { z } from 'zod/mini'
+warning: docs/migration/exports/effect/sql/SqlSchema.md:40 wildcard-module-syntax: a wildcard import or export hides what the sample takes (DL-264): name each import and export, for example import { z } from 'zod/mini'
+warning: docs/migration/exports/sql/sqlite-do/SqliteClient.md:72 wildcard-module-syntax: a wildcard import or export hides what the sample takes (DL-264): name each import and export, for example import { z } from 'zod/mini'
+warning: docs/migration/exports/sql/sqlite-wasm/SqliteClient.md:93 wildcard-module-syntax: a wildcard import or export hides what the sample takes (DL-264): name each import and export, for example import { z } from 'zod/mini'
+warning: docs/specs/api-sources/config.typetest.ts:7 wildcard-module-syntax: a wildcard import or export hides what the sample takes (DL-264): name each import and export, for example import { z } from 'zod/mini'
+warning: docs/specs/api-sources/otel-test.examples.ts:11 wildcard-module-syntax: a wildcard import or export hides what the sample takes (DL-264): name each import and export, for example import { z } from 'zod/mini'
+warning: docs/specs/api-sources/recipe-http.typetest.ts:10 wildcard-module-syntax: a wildcard import or export hides what the sample takes (DL-264): name each import and export, for example import { z } from 'zod/mini'
+warning: docs/specs/api-sources/recipe-sql.typetest.ts:22 wildcard-module-syntax: a wildcard import or export hides what the sample takes (DL-264): name each import and export, for example import { z } from 'zod/mini'
+warning: docs/specs/api-sources/recipe-sql.typetest.ts:23 wildcard-module-syntax: a wildcard import or export hides what the sample takes (DL-264): name each import and export, for example import { z } from 'zod/mini'
+warning: docs/specs/api-sources/stream.examples.ts:12 wildcard-module-syntax: a wildcard import or export hides what the sample takes (DL-264): name each import and export, for example import { z } from 'zod/mini'
+docs samples: 14 warnings in untouched files, 0 findings in touched files
+
+> nx run tools:behaviour-coverage
+
+> nx run tools-behaviour-coverage:run --excludeTaskDependencies --output-style=static
+
+
+> nx run tools-behaviour-coverage:run
+
+> node packages/tools/behaviour-coverage/src/main.ts --rows ai-plans/rows --ledger docs/specs/behaviour-ledger-all.jsonl --packages-root packages --base origin/main
+
+cache: 22/35 spec rows covered, 29 open, 0 na
+core: 116/116 spec rows covered, 41 open, 0 na
+schedule: 12/28 spec rows covered, 27 open, 0 na
+test: 11/12 spec rows covered, 20 open, 27 na
+wire: 18/43 spec rows covered, 20 open, 0 na
+warning: cache: spec row B-Cache-coreconc01-08 waits for the export Memoized.set, Memoized.refresh
+warning: cache: spec row B-Cache-coreconc01-10 waits for the export Memoized.invalidate
+warning: cache: spec row B-Cache-coreconc01-14 waits for the export Memoized.set
+warning: cache: spec row B-Cache-coreconc01-16 waits for the export Memoized.invalidate, Memoized.clear, Memoized.peek
+warning: cache: spec row B-Cache-coreconc01-17 waits for the export Memoized.peek, Memoized.invalidate
+warning: cache: spec row B-Cache-coreconc01-18 waits for the export Memoized.refresh
+warning: cache: spec row B-Cache-coreconc01-19 waits for the export Memoized.refresh
+warning: cache: spec row B-Cache-coreconc01-20 waits for the export Memoized.refresh, Memoized.peek
+warning: cache: spec row B-Effect-coreconc01-94 waits for the export Memoized.invalidate
+warning: cache: spec row B-Request-coreother04-10 waits for the export batch
+warning: cache: spec row B-Request-coreother04-12 waits for the export batch
+warning: cache: spec row B-Request-coreother04-15 waits for the export batch
+warning: cache: spec row B-Request-coreother04-23 waits for the export batch
+warning: schedule: spec row B-Effect-coreconc01-35 waits for the export repeat
+warning: schedule: spec row B-Effect-coreconc01-36 waits for the export repeat
+warning: schedule: spec row B-Effect-coreconc01-57 waits for the export repeat
+warning: schedule: spec row B-Schedule-coreconc03-05 waits for the export repeat
+warning: schedule: spec row B-Schedule-coreconc03-08 waits for the export repeat
+warning: schedule: spec row B-ExecutionPlan-coreother02-01 waits for the export fallback
+warning: schedule: spec row B-ExecutionPlan-coreother02-02 waits for the export fallback
+warning: schedule: spec row B-ExecutionPlan-coreother02-04 waits for the export fallback
+warning: schedule: spec row B-ExecutionPlan-coreother02-05 waits for the export fallback
+warning: schedule: spec row B-ExecutionPlan-coreother02-08 waits for the export fallback
+warning: schedule: spec row B-ExecutionPlan-coreother02-09 waits for the export fallback
+warning: schedule: spec row B-ExecutionPlan-coreother02-10 waits for the export fallback
+warning: schedule: spec row B-Resource-coreother04-01 waits for the export wire#lazy
+warning: schedule: spec row B-Resource-coreother04-02 waits for the export repeat, wire#lazy
+warning: schedule: spec row B-Resource-coreother04-04 waits for the export repeat, wire#lazy
+warning: schedule: spec row B-Resource-coreother04-05 waits for the export repeat, wire#lazy
+warning: test: spec row B-Layer-coreconc02-10 waits for the export fakeDeps
+warning: wire: spec row B-LayerRef-coreconc02-03 waits for the export lazy
+warning: wire: spec row B-LayerRef-coreconc02-05 waits for the export lazy
+warning: wire: spec row B-LayerMap-coreconc02-01 waits for the export resourceMap
+warning: wire: spec row B-LayerMap-coreconc02-05 waits for the export resourceMap
+warning: wire: spec row B-LayerRef-coreconc02-06 waits for the export lazy
+warning: wire: spec row B-LayerRef-coreconc02-07 waits for the export lazy
+warning: wire: spec row B-LayerRef-coreconc02-08 waits for the export lazy
+warning: wire: spec row B-RcRef-coreconc03-02 waits for the export lazy
+warning: wire: spec row B-RcRef-coreconc03-07 waits for the export lazy
+warning: wire: spec row B-RcRef-coreconc03-08 waits for the export lazy
+warning: wire: spec row B-RcRef-coreconc03-09 waits for the export lazy
+warning: wire: spec row B-RcRef-coreconc03-10 waits for the export lazy
+warning: wire: spec row B-RcRef-coreconc03-11 waits for the export lazy
+warning: wire: spec row B-RcRef-coreconc03-12 waits for the export lazy
+warning: wire: spec row B-RcRef-coreconc03-13 waits for the export lazy
+warning: wire: spec row B-ScopedRef-coreconc04-01 waits for the export lazy
+warning: wire: spec row B-ScopedRef-coreconc04-02 waits for the export lazy
+warning: wire: spec row B-ScopedRef-coreconc04-03 waits for the export lazy
+warning: wire: spec row B-ScopedRef-coreconc04-04 waits for the export lazy
+warning: wire: spec row B-ScopedRef-coreconc04-05 waits for the export lazy
+warning: wire: spec row B-ScopedRef-coreconc04-07 waits for the export lazy
+warning: wire: spec row B-Resource-coreother04-01 waits for the export lazy
+warning: wire: spec row B-Resource-coreother04-02 waits for the export lazy, schedule#repeat
+warning: wire: spec row B-Resource-coreother04-04 waits for the export lazy, schedule#repeat
+warning: wire: spec row B-Resource-coreother04-05 waits for the export lazy, schedule#repeat
+behaviour-coverage: 0 warnings in untouched packages, 0 findings in touched packages, 55 rows wait for an export
+
+
+
+ NX   Successfully ran target run for project tools-behaviour-coverage
+
+
+  Run duration:      2.2s
+  Cache:             0/1 hit (0%)
+  Critical path:     2.2s (1 task)
+  Recoverable time:  <1ms
+
+> nx run tools:lint-rule-rows
+
+> node --conditions=@better-effect/source tools/scripts/check-lint-rule-rows.ts
+
+lint-rule-rows: rules checked: 271, every enabled rule has a catalogue row
+
+> nx run tools:banned-words
+
+> nx run tools-banned-words:run --excludeTaskDependencies --output-style=static
+
+
+> nx run tools-banned-words:run
+
+> node packages/tools/banned-words/src/main.ts --packages packages --mapping packages/lint/src/mapping --docs docs/migration --docs docs/agent-guide --docs docs/rules --docs docs/specs/api-sources --generated docs/migration/exports --api-reports packages --exceptions-file tools/scripts/banned-words-exceptions.json
+
+banned words: 0 findings
+
+
+
+ NX   Successfully ran target run for project tools-banned-words
+
+
+  Run duration:      1.1s
+  Cache:             0/1 hit (0%)
+  Critical path:     1.1s (1 task)
+  Recoverable time:  <1ms
+
+> nx run tools:jscpd
+
+> jscpd --config .jscpd.json || { echo 'jscpd gate failed. A [NEW] clone can also be an edit inside a clone that origin/main already has: remove that duplication (extract a shared helper) instead of working around it. Baseline clean-up: #669, #687-#690.' >&2; exit 1; }
+
+Using config from .jscpd.json
+[90mNo duplicates found.[39m
+[90m┌────────────┬────────────────┬─────────────┬──────────────┬──────────────┬──────────────────┬───────────────────┐[39m
+[90m│[39m[31m Format     [39m[90m│[39m[31m Files analyzed [39m[90m│[39m[31m Total lines [39m[90m│[39m[31m Total tokens [39m[90m│[39m[31m Clones found [39m[90m│[39m[31m Duplicated lines [39m[90m│[39m[31m Duplicated tokens [39m[90m│[39m
+[90m├────────────┼────────────────┼─────────────┼──────────────┼──────────────┼──────────────────┼───────────────────┤[39m
+[90m│[39m typescript [90m│[39m 2126           [90m│[39m 251909      [90m│[39m 1880913      [90m│[39m 0            [90m│[39m 0 (0.00%)        [90m│[39m 0 (0.00%)         [90m│[39m
+[90m├────────────┼────────────────┼─────────────┼──────────────┼──────────────┼──────────────────┼───────────────────┤[39m
+[90m│[39m [1mTotal:[22m     [90m│[39m 2126           [90m│[39m 251909      [90m│[39m 1880913      [90m│[39m 0            [90m│[39m 0 (0.00%)        [90m│[39m 0 (0.00%)         [90m│[39m
+[90m└────────────┴────────────────┴─────────────┴──────────────┴──────────────┴──────────────────┴───────────────────┘[39m
+[90mFound 0 clones.[39m
+[90mtime: 3.67s[39m
+
+
+
+ NX   Successfully ran targets jscpd, behaviour-coverage, banned-words, generated-paths, lint-rule-rows, docs-samples for project tools and 4 tasks it depends on
+
+Nx read the output from the cache instead of running the command for 4 out of 10 tasks.
+
+  Run duration:      5.1s
+  Cache:             4/10 hit (40%)
+  Critical path:     5.0s (1 task)
+  Recoverable time:  108ms (2% of the run)
