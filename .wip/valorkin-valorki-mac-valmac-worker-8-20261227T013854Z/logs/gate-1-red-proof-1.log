@@ -1,0 +1,872 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-27T01:45:44.276Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-5051/tools"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 2,
+    "failedFiles": 2,
+    "tests": 50,
+    "failedTests": 13,
+    "passedTests": 37,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 96273,
+    "build": 50,
+    "tests": 96223
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] scripts/test/check-red-scope-plan.spec.ts :: check-red-scope under an approved plan with no RED files (DL-423) > [RSG-17] a refactor commit that changes source before the first test commit counts as GREEN, and the plan is read once (valid)
+
+repro:
+
+```bash
+pnpm exec rstest 'scripts/test/check-red-scope-plan.spec.ts' --testNamePattern 'check-red-scope under an approved plan with no RED files \(DL-423\) > \[RSG-17\] a refactor commit that changes source before the first test commit counts as GREEN, and the plan is read once \(valid\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "scripts/test/check-red-scope-plan.spec.ts",
+  "project": "rstest",
+  "fullName": "check-red-scope under an approved plan with no RED files (DL-423) > [RSG-17] a refactor commit that changes source before the first test commit counts as GREEN, and the plan is read once (valid)",
+  "status": "fail",
+  "duration": 1070,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 1 to be +0 // Object.is equality",
+      "topFrame": {
+        "file": "scripts/test/check-red-scope-plan.spec.ts",
+        "line": 340,
+        "column": 28,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "scripts/test/check-red-scope-plan.spec.ts",
+      "line": 340
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 0
++ 1
+```
+
+codeFrame (error 1):
+
+```text
+338 |   it('[RSG-17] a refactor commit that changes source before the first test commit counts as GREEN, and the plan is read once (valid)', async () => {
+339 |     const outcome = await gate(renameRepo, NO_RED_PLAN);
+340 |     expect(outcome.status).toBe(0);
+    |                            ^
+341 |     expect(outcome.lines).toStrictEqual([
+342 |       skippedLine(1),
+```
+
+### [F02] scripts/test/check-red-scope-plan.spec.ts :: check-red-scope under an approved plan with no RED files (DL-423) > [RSG-18] files outside RED scope that only implementation commits changed are not listed, and each such commit is counted (valid)
+
+repro:
+
+```bash
+pnpm exec rstest 'scripts/test/check-red-scope-plan.spec.ts' --testNamePattern 'check-red-scope under an approved plan with no RED files \(DL-423\) > \[RSG-18\] files outside RED scope that only implementation commits changed are not listed, and each such commit is counted \(valid\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "scripts/test/check-red-scope-plan.spec.ts",
+  "project": "rstest",
+  "fullName": "check-red-scope under an approved plan with no RED files (DL-423) > [RSG-18] files outside RED scope that only implementation commits changed are not listed, and each such commit is counted (valid)",
+  "status": "fail",
+  "duration": 4576,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 1 to be +0 // Object.is equality",
+      "topFrame": {
+        "file": "scripts/test/check-red-scope-plan.spec.ts",
+        "line": 356,
+        "column": 28,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "scripts/test/check-red-scope-plan.spec.ts",
+      "line": 356
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 0
++ 1
+```
+
+codeFrame (error 1):
+
+```text
+354 |     ]);
+355 |     const outcome = await gate(repo, NO_RED_PLAN);
+356 |     expect(outcome.status).toBe(0);
+    |                            ^
+357 |     expect(outcome.lines).toStrictEqual([
+358 |       skippedLine(2),
+```
+
+### [F03] scripts/test/check-red-scope-plan.spec.ts :: check-red-scope under an approved plan with no RED files (DL-423) > [RSG-19] files outside RED scope that the test commit changed are listed, also one that the refactor commit changed before (invalid)
+
+repro:
+
+```bash
+pnpm exec rstest 'scripts/test/check-red-scope-plan.spec.ts' --testNamePattern 'check-red-scope under an approved plan with no RED files \(DL-423\) > \[RSG-19\] files outside RED scope that the test commit changed are listed, also one that the refactor commit changed before \(invalid\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "scripts/test/check-red-scope-plan.spec.ts",
+  "project": "rstest",
+  "fullName": "check-red-scope under an approved plan with no RED files (DL-423) > [RSG-19] files outside RED scope that the test commit changed are listed, also one that the refactor commit changed before (invalid)",
+  "status": "fail",
+  "duration": 6011,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'docs/rename.md', …(2) ] to strictly equal [ 'docs/repair.md', 'docs/shared.md' ]",
+      "topFrame": {
+        "file": "scripts/test/check-red-scope-plan.spec.ts",
+        "line": 374,
+        "column": 34,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "scripts/test/check-red-scope-plan.spec.ts",
+      "line": 374
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
++   "docs/rename.md",
+    "docs/repair.md",
+    "docs/shared.md",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+372 |     const outcome = await gate(repo, NO_RED_PLAN);
+373 |     expect(outcome.status).toBe(1);
+374 |     expect(listedFiles(outcome)).toStrictEqual([REPAIR_NOTES, SHARED_NOTES]);
+    |                                  ^
+375 |     expect(outcome.lines).toContain(headerLine(repo.redSha));
+376 |     expect(outcome.lines).toContain(skippedLine(1));
+```
+
+### [F04] scripts/test/check-red-scope-plan.spec.ts :: check-red-scope under an approved plan with no RED files (DL-423) > [RSG-22] a plan that cannot be read gives the note with the cause and keeps the stub findings (exceptional)
+
+repro:
+
+```bash
+pnpm exec rstest 'scripts/test/check-red-scope-plan.spec.ts' --testNamePattern 'check-red-scope under an approved plan with no RED files \(DL-423\) > \[RSG-22\] a plan that cannot be read gives the note with the cause and keeps the stub findings \(exceptional\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "scripts/test/check-red-scope-plan.spec.ts",
+  "project": "rstest",
+  "fullName": "check-red-scope under an approved plan with no RED files (DL-423) > [RSG-22] a plan that cannot be read gives the note with the cause and keeps the stub findings (exceptional)",
+  "status": "fail",
+  "duration": 2978,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected '' to be 'RED scope (DL-423): the approved red-…' // Object.is equality",
+      "topFrame": {
+        "file": "scripts/test/check-red-scope-plan.spec.ts",
+        "line": 400,
+        "column": 66,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "scripts/test/check-red-scope-plan.spec.ts",
+      "line": 400
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- RED scope (DL-423): the approved red-files list was not read: GET http://host/repos/better-effect/effect/issues/2759/comments?per_page=100&page=1: HTTP 500
+```
+
+codeFrame (error 1):
+
+```text
+398 |     const outcome = await gate(renameRepo, NO_RED_PLAN, undefined, {}, { status: 500 });
+399 |     expect(outcome.status).toBe(1);
+400 |     expect(noteOf(outcome).replace(/127\.0\.0\.1:\d+/u, 'host')).toBe(
+    |                                                                  ^
+401 |       `${NOTE_PREFIX}GET http://host${COMMENTS_PATH}: HTTP 500`,
+402 |     );
+```
+
+### [F05] scripts/test/check-red-scope-plan.spec.ts :: check-red-scope under an approved plan with no RED files (DL-423) > [RSG-23] a plan comment edited after the verdict gives the edit note and keeps the stub findings (invalid)
+
+repro:
+
+```bash
+pnpm exec rstest 'scripts/test/check-red-scope-plan.spec.ts' --testNamePattern 'check-red-scope under an approved plan with no RED files \(DL-423\) > \[RSG-23\] a plan comment edited after the verdict gives the edit note and keeps the stub findings \(invalid\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "scripts/test/check-red-scope-plan.spec.ts",
+  "project": "rstest",
+  "fullName": "check-red-scope under an approved plan with no RED files (DL-423) > [RSG-23] a plan comment edited after the verdict gives the edit note and keeps the stub findings (invalid)",
+  "status": "fail",
+  "duration": 5581,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected '' to be 'RED scope (DL-423): the approved red-…' // Object.is equality",
+      "topFrame": {
+        "file": "scripts/test/check-red-scope-plan.spec.ts",
+        "line": 414,
+        "column": 29,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "scripts/test/check-red-scope-plan.spec.ts",
+      "line": 414
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- RED scope (DL-423): the approved red-files list was not read: plan comment 100 was edited at 2026-12-10T05:00:00Z, after the approving verdict at 2026-12-10T03:16:00Z
+```
+
+codeFrame (error 1):
+
+```text
+412 |     ]);
+413 |     expect(outcome.status).toBe(1);
+414 |     expect(noteOf(outcome)).toBe(`${NOTE_PREFIX}${editedReason(100, EDITED_AT, VERDICT_AT)}`);
+    |                             ^
+415 |     expect(outcome.lines.slice(-STUB_FINDING.length)).toStrictEqual(STUB_FINDING);
+416 |     expect(outcome.lines).not.toContain(skippedLine(1));
+```
+
+### [F06] scripts/test/check-red-scope-plan.spec.ts :: check-red-scope under an approved plan with no RED files (DL-423) > [RSG-25] a file outside RED scope that only the refactor commit changed is not listed when there is no stub finding, and the plan is read once (valid)
+
+repro:
+
+```bash
+pnpm exec rstest 'scripts/test/check-red-scope-plan.spec.ts' --testNamePattern 'check-red-scope under an approved plan with no RED files \(DL-423\) > \[RSG-25\] a file outside RED scope that only the refactor commit changed is not listed when there is no stub finding, and the plan is read once \(valid\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "scripts/test/check-red-scope-plan.spec.ts",
+  "project": "rstest",
+  "fullName": "check-red-scope under an approved plan with no RED files (DL-423) > [RSG-25] a file outside RED scope that only the refactor commit changed is not listed when there is no stub finding, and the plan is read once (valid)",
+  "status": "fail",
+  "duration": 6859,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 1 to be +0 // Object.is equality",
+      "topFrame": {
+        "file": "scripts/test/check-red-scope-plan.spec.ts",
+        "line": 450,
+        "column": 28,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "scripts/test/check-red-scope-plan.spec.ts",
+      "line": 450
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 0
++ 1
+```
+
+codeFrame (error 1):
+
+```text
+448 |     ]);
+449 |     const outcome = await gate(repo, NO_RED_PLAN);
+450 |     expect(outcome.status).toBe(0);
+    |                            ^
+451 |     expect(outcome.lines).toStrictEqual([
+452 |       skippedLine(1),
+```
+
+### [F07] scripts/test/check-red-scope-plan.spec.ts :: check-red-scope under an approved plan with no RED files (DL-423) > [RSG-26] with no stub finding, only the files outside RED scope that the test commit changed are listed, and the plan is read once (invalid)
+
+repro:
+
+```bash
+pnpm exec rstest 'scripts/test/check-red-scope-plan.spec.ts' --testNamePattern 'check-red-scope under an approved plan with no RED files \(DL-423\) > \[RSG-26\] with no stub finding, only the files outside RED scope that the test commit changed are listed, and the plan is read once \(invalid\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "scripts/test/check-red-scope-plan.spec.ts",
+  "project": "rstest",
+  "fullName": "check-red-scope under an approved plan with no RED files (DL-423) > [RSG-26] with no stub finding, only the files outside RED scope that the test commit changed are listed, and the plan is read once (invalid)",
+  "status": "fail",
+  "duration": 8831,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'docs/rename.md', …(2) ] to strictly equal [ 'docs/repair.md', 'docs/shared.md' ]",
+      "topFrame": {
+        "file": "scripts/test/check-red-scope-plan.spec.ts",
+        "line": 466,
+        "column": 34,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "scripts/test/check-red-scope-plan.spec.ts",
+      "line": 466
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
++   "docs/rename.md",
+    "docs/repair.md",
+    "docs/shared.md",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+464 |     const outcome = await gate(repo, NO_RED_PLAN);
+465 |     expect(outcome.status).toBe(1);
+466 |     expect(listedFiles(outcome)).toStrictEqual([REPAIR_NOTES, SHARED_NOTES]);
+    |                                  ^
+467 |     expect(outcome.lines).toContain(skippedLine(1));
+468 |     expect(outcome.requests).toStrictEqual([COMMENTS_PATH]);
+```
+
+### [F08] scripts/test/red-scope-plan.spec.ts :: red-scope-plan: the approved plan > [RSP-10] approvedRedFiles returns the files of the newest PLAN READY before the newest APPROVED verdict (valid)
+
+repro:
+
+```bash
+pnpm exec rstest 'scripts/test/red-scope-plan.spec.ts' --testNamePattern 'red-scope-plan: the approved plan > \[RSP-10\] approvedRedFiles returns the files of the newest PLAN READY before the newest APPROVED verdict \(valid\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "scripts/test/red-scope-plan.spec.ts",
+  "project": "rstest",
+  "fullName": "red-scope-plan: the approved plan > [RSP-10] approvedRedFiles returns the files of the newest PLAN READY before the newest APPROVED verdict (valid)",
+  "status": "fail",
+  "duration": 7,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { issue: 2759, commentId: 101, …(1) } to deeply equal { issue: 2759, commentId: 101, …(2) }",
+      "topFrame": {
+        "file": "scripts/test/red-scope-plan.spec.ts",
+        "line": 186,
+        "column": 20,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "scripts/test/red-scope-plan.spec.ts",
+      "line": 186
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -3,7 +3,6 @@
+    "files": [
+      "tools/scripts/b.json",
+      "docs/c.md",
+    ],
+    "issue": 2759,
+-   "noRedFiles": false,
+  }
+```
+
+codeFrame (error 1):
+
+```text
+184 |       ];
+185 |       const plan = okValue(await approved(comments));
+186 |       expect(plan).toEqual({
+    |                    ^
+187 |         issue: ISSUE,
+188 |         commentId: 101,
+```
+
+### [F09] scripts/test/red-scope-plan.spec.ts :: red-scope-plan: the approved plan > [RSP-11] a verdict with a PLAN READY that has no block gives an empty list (valid)
+
+repro:
+
+```bash
+pnpm exec rstest 'scripts/test/red-scope-plan.spec.ts' --testNamePattern 'red-scope-plan: the approved plan > \[RSP-11\] a verdict with a PLAN READY that has no block gives an empty list \(valid\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "scripts/test/red-scope-plan.spec.ts",
+  "project": "rstest",
+  "fullName": "red-scope-plan: the approved plan > [RSP-11] a verdict with a PLAN READY that has no block gives an empty list (valid)",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { issue: 2759, commentId: 100, …(1) } to deeply equal { issue: 2759, commentId: 100, …(2) }",
+      "topFrame": {
+        "file": "scripts/test/red-scope-plan.spec.ts",
+        "line": 197,
+        "column": 18,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "scripts/test/red-scope-plan.spec.ts",
+      "line": 197
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  {
+    "commentId": 100,
+    "files": [],
+    "issue": 2759,
+-   "noRedFiles": false,
+  }
+```
+
+codeFrame (error 1):
+
+```text
+195 |   it('[RSP-11] a verdict with a PLAN READY that has no block gives an empty list (valid)', async () => {
+196 |     const plan = okValue(await approved([planReadyComment(undefined), verdictComment()]));
+197 |     expect(plan).toEqual({ issue: ISSUE, commentId: 100, files: [], noRedFiles: false });
+    |                  ^
+198 |   });
+199 | 
+```
+
+### [F10] scripts/test/red-scope-plan.spec.ts :: red-scope-plan: the approved plan > [RSP-24] a plan that says it has no RED files, as a whole line or a whole sentence and with no listed path, is read as such (valid)
+
+repro:
+
+```bash
+pnpm exec rstest 'scripts/test/red-scope-plan.spec.ts' --testNamePattern 'red-scope-plan: the approved plan > \[RSP-24\] a plan that says it has no RED files, as a whole line or a whole sentence and with no listed path, is read as such \(valid\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "scripts/test/red-scope-plan.spec.ts",
+  "project": "rstest",
+  "fullName": "red-scope-plan: the approved plan > [RSP-24] a plan that says it has no RED files, as a whole line or a whole sentence and with no listed path, is read as such (valid)",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'RED files: none', …(1) ] to deeply equal [ 'RED files: none', …(1) ]",
+      "topFrame": {
+        "file": "scripts/test/red-scope-plan.spec.ts",
+        "line": 203,
+        "column": 28,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "scripts/test/red-scope-plan.spec.ts",
+      "line": 203
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -2,8 +2,7 @@
+    "RED files: none",
+    {
+      "commentId": 100,
+      "files": [],
+      "issue": 2759,
+-     "noRedFiles": true,
+    },
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+201 |     for (const text of STATING_TEXTS) {
+202 |       const plan = okValue(await approved([planTextComment(text), verdictComment()]));
+203 |       expect([text, plan]).toEqual([
+    |                            ^
+204 |         text,
+205 |         { issue: ISSUE, commentId: 100, files: [], noRedFiles: true },
+```
+
+### [F11] scripts/test/red-scope-plan.spec.ts :: red-scope-plan: the approved plan > [RSP-25] a plan that lists a path, that has the words in another form, or that follows a plan with the words, is not read as one with no RED files (invalid)
+
+repro:
+
+```bash
+pnpm exec rstest 'scripts/test/red-scope-plan.spec.ts' --testNamePattern 'red-scope-plan: the approved plan > \[RSP-25\] a plan that lists a path, that has the words in another form, or that follows a plan with the words, is not read as one with no RED files \(invalid\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "scripts/test/red-scope-plan.spec.ts",
+  "project": "rstest",
+  "fullName": "red-scope-plan: the approved plan > [RSP-25] a plan that lists a path, that has the words in another form, or that follows a plan with the words, is not read as one with no RED files (invalid)",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ …(2) ] to deeply equal [ …(2) ]",
+      "topFrame": {
+        "file": "scripts/test/red-scope-plan.spec.ts",
+        "line": 213,
+        "column": 28,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "scripts/test/red-scope-plan.spec.ts",
+      "line": 213
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -8,8 +8,7 @@
+      "commentId": 100,
+      "files": [
+        "tools/scripts/a.json",
+      ],
+      "issue": 2759,
+-     "noRedFiles": false,
+    },
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+211 |     for (const [text, files] of OTHER_TEXTS) {
+212 |       const plan = okValue(await approved([planTextComment(text), verdictComment()]));
+213 |       expect([text, plan]).toEqual([
+    |                            ^
+214 |         text,
+215 |         { issue: ISSUE, commentId: 100, files, noRedFiles: false },
+```
+
+### [F12] scripts/test/red-scope-plan.spec.ts :: red-scope-plan: the approved plan > [RSP-13] a PLAN READY from a non-collaborator is ignored and the earlier one is used (invalid)
+
+repro:
+
+```bash
+pnpm exec rstest 'scripts/test/red-scope-plan.spec.ts' --testNamePattern 'red-scope-plan: the approved plan > \[RSP-13\] a PLAN READY from a non-collaborator is ignored and the earlier one is used \(invalid\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "scripts/test/red-scope-plan.spec.ts",
+  "project": "rstest",
+  "fullName": "red-scope-plan: the approved plan > [RSP-13] a PLAN READY from a non-collaborator is ignored and the earlier one is used (invalid)",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { issue: 2759, commentId: 100, …(1) } to deeply equal { issue: 2759, commentId: 100, …(2) }",
+      "topFrame": {
+        "file": "scripts/test/red-scope-plan.spec.ts",
+        "line": 264,
+        "column": 47,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "scripts/test/red-scope-plan.spec.ts",
+      "line": 264
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -2,7 +2,6 @@
+    "commentId": 100,
+    "files": [
+      "tools/scripts/a.json",
+    ],
+    "issue": 2759,
+-   "noRedFiles": false,
+  }
+```
+
+codeFrame (error 1):
+
+```text
+262 |       verdictComment(),
+263 |     ];
+264 |     expect(okValue(await approved(comments))).toEqual({
+    |                                               ^
+265 |       issue: ISSUE,
+266 |       commentId: 100,
+```
+
+### [F13] scripts/test/red-scope-plan.spec.ts :: red-scope-plan: the approved plan > [RSP-16] a plan comment edited before the verdict is used (valid)
+
+repro:
+
+```bash
+pnpm exec rstest 'scripts/test/red-scope-plan.spec.ts' --testNamePattern 'red-scope-plan: the approved plan > \[RSP-16\] a plan comment edited before the verdict is used \(valid\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "scripts/test/red-scope-plan.spec.ts",
+  "project": "rstest",
+  "fullName": "red-scope-plan: the approved plan > [RSP-16] a plan comment edited before the verdict is used (valid)",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { issue: 2759, commentId: 100, …(1) } to deeply equal { issue: 2759, commentId: 100, …(2) }",
+      "topFrame": {
+        "file": "scripts/test/red-scope-plan.spec.ts",
+        "line": 303,
+        "column": 30,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "scripts/test/red-scope-plan.spec.ts",
+      "line": 303
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -2,7 +2,6 @@
+    "commentId": 100,
+    "files": [
+      "tools/scripts/a.json",
+    ],
+    "issue": 2759,
+-   "noRedFiles": false,
+  }
+```
+
+codeFrame (error 1):
+
+```text
+301 |       verdictComment({ id: 900 }),
+302 |     ]);
+303 |     expect(okValue(outcome)).toEqual({
+    |                              ^
+304 |       issue: ISSUE,
+305 |       commentId: 100,
+```
+

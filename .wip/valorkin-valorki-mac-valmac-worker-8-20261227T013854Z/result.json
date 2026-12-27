@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261227T013854Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "Both red-review findings fixed in e18b35e5: added [RSG-25] and [RSG-26], typed the approved helper with ApprovedPlan. 13 cases fail on assertions until the fix; hand-off to red review.",
+  "verification": "Bug #5051: under an approved plan with 'RED files: none', a refactor commit that changes source before the first test commit makes check-red-scope exit 1 (expected 0); [RSG-17] reproduces it. I read the three source files of the check and the director's test report r1-4, run on the worktree at 5207907f with the edits that are now in e18b35e5: check-red-scope-plan.spec.ts 26 cases, 7 AssertionError failures ([RSG-17], [RSG-18], [RSG-25] exit 1 for 0; [RSG-19], [RSG-26] also list docs/rename.md; [RSG-22], [RSG-23] no note); red-scope-plan.spec.ts 24 cases, 6 AssertionError failures ([RSP-10], [RSP-11], [RSP-13], [RSP-16], [RSP-24], [RSP-25], missing noRedFiles). Logs of the same edits: tools:typecheck and tools:lint exit 0, changed-lint 3 files 0 findings. The follow-up of the director says that the required checks passed at e18b35e5. Not run by me: the specs with a fix in place, so 'passes after the fix' is left to GREEN.",
+  "expectedRedFailures": true,
+  "effects": [
+    { "kind": "push" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/answer.md" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr.md" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/responsibilities/red/hand-off-failing-tests.md"],
+    "offPath": []
+  }
+}
