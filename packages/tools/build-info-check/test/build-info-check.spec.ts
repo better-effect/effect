@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execPath } from 'node:process';
 import { pathToFileURL } from 'node:url';
-import { afterAll, describe, expect, it } from '@rstest/core';
+import { afterAll, describe, expect, it, rs } from '@rstest/core';
 import { dropIncompleteBuildInfo } from '../src/build-info-check.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
@@ -285,7 +285,16 @@ describe('[build-info-check] a lost declaration file', () => {
       fileNames: ['../src/one.ts', '../src/hand.d.ts', '../../pong/src/two.ts'],
     });
     put(ws, infoOf('pong'), { fileNames: ['../src/two.ts'] });
-    expect(notes(ws, ['--build', 'ping'])).toStrictEqual([
+    const configs = pairs.map(([name]) =>
+      readFileSync(path.join(ws, `${name}/tsconfig.json`), 'utf8'),
+    );
+    const parse = rs.spyOn(JSON, 'parse');
+    const found = notes(ws, ['--build', 'ping']);
+    const parsed = parse.mock.calls.map(([text]) => text);
+    parse.mockRestore();
+    const reads = configs.map((read) => parsed.filter((text) => text === read).length);
+    expect(reads).toStrictEqual([1, 1]);
+    expect(found).toStrictEqual([
       incomplete(infoOf('ping'), 1, 'ping/out-tsc/one.d.ts'),
       incomplete(infoOf('pong'), 1, 'pong/out-tsc/two.d.ts'),
     ]);
@@ -380,8 +389,11 @@ function expectRepair(ws: string, info: string, types: string): void {
   built(ws, 'dep');
   const infos = [info, infoOf('dep')];
   const before = stateOf(ws, infos);
-  expect(compile(ws, 'dep', CHECKED), info).toStrictEqual({ status: 0, stdout: '', stderr: '' });
-  expect(stateOf(ws, infos)).toStrictEqual(before);
+  for (const project of ['lib', 'dep']) {
+    const whole = compile(ws, project, CHECKED);
+    expect(whole, `${info} ${project}`).toStrictEqual({ status: 0, stdout: '', stderr: '' });
+    expect(stateOf(ws, infos), `${info} ${project}`).toStrictEqual(before);
+  }
   const lost = `${types}/files.d.ts`;
   const repaired = { status: 0, stdout: '', stderr: `${incomplete(info, 1, lost)}\n` };
   lose(ws, lost);
@@ -390,9 +402,11 @@ function expectRepair(ws: string, info: string, types: string): void {
   lose(ws, 'dep/out-tsc');
   expect(compile(ws, 'dep', CHECKED)).toStrictEqual(repaired);
   expect(has(ws, lost)).toBe(true);
-  put(ws, info, '{');
-  expect(notes(ws, ['--build', 'lib'])).toStrictEqual([unreadable(info)]);
-  expect(has(ws, info)).toBe(false);
+  for (const project of ['lib', 'dep']) {
+    put(ws, info, '{');
+    expect(notes(ws, ['--build', project]), project).toStrictEqual([unreadable(info)]);
+    expect(has(ws, info), project).toBe(false);
+  }
 }
 
 describe('[build-info-check] the folders of the declaration files and of the build info file', () => {
@@ -406,9 +420,9 @@ describe('[build-info-check] the folders of the declaration files and of the bui
     const ws = layoutWorkspace({}, { extends: '../shared/tsconfig.types.json' });
     put(ws, 'shared/tsconfig.types.json', {
       extends: '../tsconfig.base.json',
-      compilerOptions: { declarationDir: '../lib/out-tsc/types' },
+      compilerOptions: { declarationDir: './types' },
     });
-    expectRepair(ws, LAYOUT_INFO, 'lib/out-tsc/types');
+    expectRepair(ws, LAYOUT_INFO, 'shared/types');
   });
 
   it('[LDF-14] a build info file beside the output folder is checked and removed', () => {
