@@ -6,7 +6,7 @@
  * Clean room (ST-46): written from the better-effect design docs and behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 13 (no export limit, DL-356). Type-only exports: 19.
+ * Runtime exports: 9 (DL-356; no export budget). Type-only exports: 16.
  *
  * Propagation pass, 29 Nov 2026 evening (DL-33, retry defaults match Effect): `times` counts
  * extra tries; there is no wait between tries unless `delay` or `policy` is given (PT-20

@@ -9646,7 +9646,7 @@ flowchart TD
 
 ## 2. Public surface
 
-### 2.1 Exports (13 runtime, 19 type-only)
+### 2.1 Exports (14 runtime, 20 type-only)
 
 | Export | Kind | Contract | Stability (CC-11) | Upstream rows it replaces | S rules | B-ids |
 |---|---|---|---|---|---|---|
@@ -9661,7 +9661,7 @@ flowchart TD
 | `Policy` | type | `(info) => delayMs \| undefined`, generic in the op's failure and value | stable | 14 (C01:118, C07:46, C08:493, C08:518, C11:221, C11:231, … (+8)) | S-schedule-03 | 3 |
 | `PolicyInfo` | type | `{ attempt, elapsed, startedAt, error?, value?, random() }` | stable | 2 (C11:222, C11:223) | S-schedule-03 | 3 |
 | `ExponentialOptions` | type | `{ base, factor?, maxDelay? }` | stable | 0 | S-schedule-05 | 3 |
-| `RetryOptions` | type | `{ times?, delay? \| policy?, retryOnError?, retryIf?, retryAfter?, onAttempt? }` | stable | 2 (C08:1146, C22:149) | S-schedule-01, S-schedule-06 | 6 |
+| `RetryOptions` | type | `{ times?, delay? \| policy?, retryOnError?, retryIf?, onAttempt? }` | stable | 2 (C08:1146, C22:149) | S-schedule-01, S-schedule-06 | 6 |
 | `RetryOnError` | type | A tag, a list of tags, or an error predicate | stable | 0 | S-schedule-06 | 2 |
 | `Spacing` | type | `delay` or `policy`, never both | stable | 0 | S-schedule-04 | 4 |
 | `RepeatOptions` | type | `{ times?, delay? \| policy?, until?, onAttempt? }` | stable | 1 (C08:1220) | S-schedule-02, S-schedule-09 | 5 |
@@ -9680,11 +9680,11 @@ Every row of the conversion ledgers that this package replaces is listed in §7 
 
 | Measure | Budget | This spec | Result |
 |---|---|---|---|
-| Runtime exports | no limit (DL-356) | 13 | counted; DL-356 removed every export limit (was ≤ 12, Q-API-schedule-04) |
-| Type-only exports | not counted (as ⚑ D-36 for core) | 19 | — |
+| Runtime exports | no limit (DL-356; replaces the proposed cap of Q-API-schedule-04) | 14 | — |
+| Type-only exports | no limit (DL-356) | 20 | — |
 | Size | no budget for S2 packages (QG-08 covers core) | not measurable from a spec | open until implemented |
 
-- Runtime list: `exponential`, `jitter`, `maxElapsed`, `DEFAULT_RETRY_AFTER`, `retry`, `repeat`, `StepUnavailable`, `fallback`, `BREAKER_DEFAULTS`, `CircuitOpen`, `breaker`, `RateLimitExceeded`, `limiter`.
+- Runtime list: `DEFAULT_EXPONENTIAL_FACTOR`, `DEFAULT_EXPONENTIAL_MAX_DELAY`, `exponential`, `jitter`, `maxElapsed`, `retry`, `repeat`, `StepUnavailable`, `fallback`, `BREAKER_DEFAULTS`, `CircuitOpen`, `breaker`, `RateLimitExceeded`, `limiter`.
 - Each function has its own subpath (`@better-effect/schedule/exponential`, ⚑ D-26), so an app pays only for what it imports.
 
 ## 3. Signatures
@@ -9700,7 +9700,7 @@ The declarations below are `phase2/api/schedule.d.ts` verbatim. They import `Op`
  * Clean room (ST-46): written from the better-effect design docs and behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 13 (no export limit, DL-356). Type-only exports: 19.
+ * Runtime exports: 9 (DL-356; no export budget). Type-only exports: 16.
  *
  * Propagation pass, 29 Nov 2026 evening (DL-33, retry defaults match Effect): `times` counts
  * extra tries; there is no wait between tries unless `delay` or `policy` is given (PT-20
