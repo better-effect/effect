@@ -461,6 +461,16 @@ function branchOf(ws: Workspace): Props | undefined {
 
 function branchProps(patch: Props = {}): Props {
   return {
+    role:
+      patch['stage'] === 'merge'
+        ? {
+            actor: 'Merge reviewer',
+            goal: 'Compare the latest commit with the approved version. Check readiness again. The merge queue tests the change alongside other changes before it can land.',
+          }
+        : {
+            actor: 'Code reviewer',
+            goal: 'Check for conflicts first, then failed checks. While checks run, stay here. Once they finish, verify the latest code against the plan and the approved tests.',
+          },
     stage: 'code-review',
     flow: 'Delivery',
     signal: '',
