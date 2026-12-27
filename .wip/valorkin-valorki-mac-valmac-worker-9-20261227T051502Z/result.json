@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261227T051502Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "return-a-pr-that-failed-to-merge",
+  "summary": "The queue removed PR #3999 for merge_conflict at approved head 1e7f9c3967. Return #2125 to green for the author to resolve the conflict.",
+  "verification": "The trusted code approval in inputs/pr-comments.json (PR comment 8099961173) names 1e7f9c39674ec3b6405fe6cdb2125bb573999686, matching inputs/pr.json and inputs/queue-state.json. All 16 head checks in inputs/pr-checks.json succeeded, including CI and review/verdict. inputs/pr-threads.json reports zero threads. After approval, the queue added the PR at 2026-12-26T23:01:20Z and removed it at 2026-12-27T05:11:54Z for merge_conflict. The queue entry is null. The merge group run was unavailable, but inputs/pr.json independently shows the open PR is dirty and unmergeable. The conflict requires merge-return under inputs/transitions.md.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "conflict",
+      "bodyFile": "bodies/conflict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "merge",
+      "to": "green",
+      "row": "merge-return"
+    }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/common-knowledge/review/queue-state.md"],
+    "offPath": []
+  }
+}
