@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-5@20261227T153750Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested on PR #5192 at d6473f3. Four critical findings cover unrestricted linking to DEFAULT_SIGNAL, stack overflow during cancellation, lost or misordered host joins, and premature owner cleanup. Eight of 16 scratch cases failed. All fixes fit GREEN.",
+  "verification": "Reviewed all 20 files in inputs/diff.patch at d6473f3 against #468, body-history, branch and frozen-diff. Last edit preceded approval. No frozen changes. inputs/pr-checks.json shows Unit tests, Static checks, Gates, CLI, tools shards and Runtime smoke passed. GREEN READY reports 15 shim and 40 core index tests passed. inputs/test-report-r1-2.md and its full log show 8/16 scratch failures.\n1. Missing any should preserve classes and use the first real reason. SHIM-02/14, R202/204 pass. kernel/src/shim.ts loses cancellation or reasons in R203/205/206/208/210.\n2. Complete host and reload should retain all six members. SHIM-03/11 and install's guarded writes agree.\n3. Missing features should give actionable TypeErrors. SHIM-04/05/12/13 cover requireFeature in defaults, scope and join.\n4. PR gates and generated output should pass. inputs/gate-logs/index.md lists lint/types, changed-lint (0 on 8), format, vocabulary, clean-room (0), repository gates and API report (kernel unchanged). inputs/test-report-r1.md confirms doc-pages-current 8/8.\n5. Without globals a scope should stop a sleeping child. SHIM-01/06/07/10/15 cover the installed family. R208/209 expose stack overflow and unrelated cancellation.\n6. Existing Node users should see unchanged root behavior and globals. core/test/index.spec.ts, root imports and built-globals in Gates support this.\n7. Live listeners should run once despite other throws, removed listeners stay silent. SHIM-08/09 and R201 pass. R208/211 lose callbacks. Checked both prior threads in inputs/pr-threads.json.",
+  "effects": [
+    {
+      "kind": "review",
+      "file": "bodies/review.json"
+    },
+    {
+      "kind": "resolve-thread",
+      "pr": 5192,
+      "thread": "PRRT_kwDOV_i25c7JNtPb"
+    },
+    {
+      "kind": "reopen-thread",
+      "pr": 5192,
+      "thread": "PRRT_kwDOV_i25c7JNtPd"
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "verdict-status",
+      "state": "failure",
+      "description": "CHANGES REQUESTED round 2 by gpt-6.3-astra"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "green",
+      "row": "code-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/security.md",
+      "ai-sdlc/common-knowledge/review/performance.md",
+      "ai-sdlc/common-knowledge/review/bugs.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/responsibilities/any-stage/request-changes.md"
+    ],
+    "offPath": []
+  }
+}
