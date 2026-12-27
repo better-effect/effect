@@ -197,7 +197,7 @@ function nodeStatus(
   version: string,
   options: PreflightOptions | undefined,
 ): PreflightResult['node'] & { readonly problem: string | undefined } {
-  const engines = enginesNode(project.packageJson);
+  const engines = enginesNode(project.packageJSON);
   const mismatch = engines !== undefined && !satisfiesRange(version, engines);
   const allowed = mismatch && options?.allowNodeMismatch === true;
   const problem =
