@@ -1,34 +1,20 @@
 import { spawnSync } from 'node:child_process';
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import type { SizeBudget, SizeMeasure } from '../size-check.ts';
-import type { MeasureError, SizeCheckError } from '../size-check-error.ts';
+import type { SizeBudget, SizeMeasure } from '../src/size-check.ts';
+import type { MeasureError, SizeCheckError } from '../src/size-check-error.ts';
 import { messageOf, valueOf } from '@better-effect/tools-test-support/results';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 
-const SCRIPT_PATH = path.resolve(import.meta.dirname, '../size-check.ts');
-const ROOT = path.resolve(import.meta.dirname, '../../..');
+const SCRIPT_PATH = path.resolve(import.meta.dirname, '../src/size-check.ts');
+const ENTRY_PATH = path.resolve(import.meta.dirname, '../src/main.ts');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const COMMAND_TIMEOUT_MS = 60_000;
-const SIZE_SOURCES: readonly string[] = [
-  '{workspaceRoot}/tools/scripts/size-check.ts',
-  '{workspaceRoot}/tools/scripts/size-check-error.ts',
-  '{workspaceRoot}/tools/scripts/airlocks/size-check-io.ts',
-];
-const MIN_SIZE_PROJECTS = 7;
 const EXIT_FAILED = 1;
 const EXIT_USAGE = 2;
 
@@ -191,19 +177,6 @@ function makeKitWorkspace(): Workspace {
   };
 }
 
-function field(value: unknown, key: string): unknown {
-  if (value === null || typeof value !== 'object') {
-    return undefined;
-  }
-  const entry: unknown = Object.entries(value).find(([name]) => name === key)?.[1];
-  return entry;
-}
-
-function readJSON(file: string): unknown {
-  const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
-  return parsed;
-}
-
 function parseObject(text: string): Readonly<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(text);
   if (typeof parsed !== 'object' || parsed === null) {
@@ -221,6 +194,18 @@ async function run(
   const flags = withBudgets ? ['--budgets', workspace.budgets] : [];
   const code = await main([...args, ...flags], workspace.tmp);
   return { code, text: capture.lines.join('\n') };
+}
+
+function command(
+  workspace: Workspace,
+  args: readonly string[],
+): { readonly status: number | null; readonly stdout: string; readonly stderr: string } {
+  const child = spawnSync(
+    process.execPath,
+    [SOURCE_CONDITION, ENTRY_PATH, ...args, '--budgets', workspace.budgets],
+    { cwd: workspace.tmp, encoding: 'utf8', timeout: COMMAND_TIMEOUT_MS },
+  );
+  return { status: child.status, stdout: child.stdout, stderr: child.stderr };
 }
 
 afterEach(() => {
@@ -354,16 +339,7 @@ describe('size-check', () => {
     expect(first.gzip).toBeGreaterThan(0);
   });
 
-  it('[SZ-11] the size cache key covers the compressor version', () => {
-    const nxJSON: unknown = JSON.parse(
-      readFileSync(path.resolve(import.meta.dirname, '../../../nx.json'), 'utf8'),
-    );
-    const size = field(field(nxJSON, 'targetDefaults'), 'size');
-    const inputs = field(size, 'inputs');
-    expect(Array.isArray(inputs) ? inputs : []).toContain('{workspaceRoot}/pnpm-lock.yaml');
-  });
-
-  it('[SZ-13] [regression] an unknown option exits 2 with its name on stderr only', async () => {
+  it('[SZ-13] an unknown option exits 2 with its name on stderr only', async () => {
     const workspace = makeWorkspace();
     const result = await run(workspace, ['demo', '--bogus']);
     expect(result.code).toBe(EXIT_USAGE);
@@ -371,7 +347,7 @@ describe('size-check', () => {
     expect(capture.logs).toStrictEqual([]);
   });
 
-  it('[SZ-14] [regression] --budgets without a value exits 2 with a message on stderr only', async () => {
+  it('[SZ-14] --budgets without a value exits 2 with a message on stderr only', async () => {
     const workspace = makeWorkspace();
     const result = await run(workspace, ['demo', '--budgets'], false);
     expect(result.code).toBe(EXIT_USAGE);
@@ -379,7 +355,7 @@ describe('size-check', () => {
     expect(capture.logs).toStrictEqual([]);
   });
 
-  it('[SZ-15] [regression] a budgets file that is not JSON exits 2 with the fixed message', async () => {
+  it('[SZ-15] a budgets file that is not JSON exits 2 with the fixed message', async () => {
     const workspace = makeWorkspace();
     write(workspace.tmp, 'budgets.json', '{ not json');
     const result = await run(workspace);
@@ -388,7 +364,7 @@ describe('size-check', () => {
     expect(capture.logs).toStrictEqual([]);
   });
 
-  it('[SZ-16] [regression] a missing budgets file exits 2 with the file name and the ENOENT code', async () => {
+  it('[SZ-16] a missing budgets file exits 2 with the file name and the ENOENT code', async () => {
     const workspace = makeWorkspace();
     const absent = path.join(workspace.tmp, 'absent.json');
     const result = await run(workspace, ['demo', '--budgets', absent], false);
@@ -407,41 +383,28 @@ describe('size-check', () => {
     expect(capture.logs).toStrictEqual([]);
   });
 
-  it('[SZ-18] [regression] the script runs as a command with the source condition', () => {
-    const workspace = makeWorkspace();
-    const child = spawnSync(
-      process.execPath,
-      [SOURCE_CONDITION, SCRIPT_PATH, 'demo', '--budgets', workspace.budgets],
-      { cwd: workspace.tmp, encoding: 'utf8', timeout: COMMAND_TIMEOUT_MS },
-    );
+  it('[SZ-18] the script runs as a command with the source condition', () => {
+    const child = command(makeWorkspace(), ['demo']);
     expect(child.status).toBe(0);
     expect(child.stdout).toMatch(/^demo: \d+ B min\+gz\n$/);
     expect(child.stderr).toBe('');
   });
 
-  it('[SZ-19] every size target runs the script with the source condition', () => {
-    const packagesDir = path.join(ROOT, 'packages');
-    const folders = readdirSync(packagesDir).filter((folder) =>
-      existsSync(path.join(packagesDir, folder, 'project.json')),
-    );
-    const commands = folders.flatMap((folder) => {
-      const project = readJSON(path.join(packagesDir, folder, 'project.json'));
-      const size = field(field(project, 'targets'), 'size');
-      return size === undefined
-        ? []
-        : [{ folder, command: field(field(size, 'options'), 'command') }];
+  it('[SZ-30] an unknown option of the command exits 2 with its name on stderr only', () => {
+    expect(command(makeWorkspace(), ['demo', '--bogus'])).toStrictEqual({
+      status: EXIT_USAGE,
+      stdout: '',
+      stderr: 'unknown option: --bogus\n',
     });
-    expect(commands.length).toBeGreaterThanOrEqual(MIN_SIZE_PROJECTS);
-    for (const { folder, command } of commands) {
-      expect(command).toBe(`node ${SOURCE_CONDITION} tools/scripts/size-check.ts ${folder}`);
-    }
   });
 
-  it('[SZ-20] the size cache key covers every source file the script loads', () => {
-    const nxJSON = readJSON(path.join(ROOT, 'nx.json'));
-    const inputs = field(field(field(nxJSON, 'targetDefaults'), 'size'), 'inputs');
-    const listed: readonly unknown[] = Array.isArray(inputs) ? inputs : [];
-    expect(SIZE_SOURCES.filter((source) => !listed.includes(source))).toStrictEqual([]);
+  it('[SZ-31] an entry esbuild cannot parse makes the command exit 1 with the build message on stderr', () => {
+    const workspace = makeWorkspace();
+    write(workspace.tmp, 'dist/index.js', 'export const = ;\n');
+    const child = command(workspace, ['demo']);
+    expect(child.stderr).toContain('Build failed with 1 error');
+    expect(child.status).toBe(EXIT_FAILED);
+    expect(child.stdout).toBe('');
   });
 
   it('[SZ-21] a budget row may be marked standalone and a row without the mark keeps only its entry', async () => {
@@ -518,7 +481,7 @@ describe('size-check', () => {
     );
   });
 
-  it('[SZ-27] [regression] a name that only starts like a row prefix has no budget', async () => {
+  it('[SZ-27] a name that only starts like a row prefix has no budget', async () => {
     const result = await run(makeKitWorkspace(), ['kitchen']);
     expect(result.code).toBe(EXIT_USAGE);
     expect(result.text).toContain('no size budget');

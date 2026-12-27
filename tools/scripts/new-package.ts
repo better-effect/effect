@@ -150,15 +150,15 @@ function project(options: PackageOptions): string {
     ? {
         executor: 'nx:run-commands',
         options: {
-          command: `node --conditions=@better-effect/source tools/scripts/size-check.ts ${options.name}`,
+          command: `node packages/tools/release-checks/src/main.ts ${options.name}`,
         },
-        dependsOn: ['build', '^build'],
+        dependsOn: ['build', '^build', { projects: ['core', 'kernel'], target: 'build' }],
         inputs: ['production', '^production'],
       }
     : {
         executor: 'nx:run-commands',
         options: {
-          command: `node --conditions=@better-effect/source tools/scripts/size-check.ts ${options.name}`,
+          command: `node packages/tools/release-checks/src/main.ts ${options.name}`,
         },
       };
   const apiReport = `node --conditions=@better-effect/source tools/scripts/api-report.ts ${options.name}`;

@@ -49,6 +49,16 @@ const DELETED_FILES: readonly string[] = Object.freeze([
   'tools/scripts/frozen-rename.ts',
   'tools/scripts/test/support/rename-repair.ts',
 ]);
+const SIZE_CHECK_GROUP: readonly string[] = Object.freeze([
+  'tools/scripts/airlocks/size-check-io.ts',
+  'tools/scripts/size-budgets.json',
+  'tools/scripts/size-check-error.ts',
+  'tools/scripts/size-check.ts',
+  'tools/scripts/test/dist-scan-gate.spec.ts',
+  'tools/scripts/test/size-check-airlocks.spec.ts',
+  'tools/scripts/test/size-check.spec.ts',
+  'tools/scripts/test/sync-package.spec.ts',
+]);
 const CHANGED_FILES_GROUP: readonly string[] = Object.freeze([
   'tools/scripts/changed-lint-files.ts',
   'tools/scripts/touched-gate.ts',
@@ -205,6 +215,12 @@ describe('ze-factory and tools/scripts: unit tests generated from this BDD descr
     const entries = Array.isArray(folders) ? folders.filter(isRecord) : [];
     expect(entries.map((entry) => entry['folder'])).toStrictEqual(['tools/scripts/']);
     expect(entries.map((entry) => entry['instead']).join(' ')).toContain('packages/tools/');
+  });
+
+  it('[ZNS-10] no file of the size check is at its old path under tools/scripts (invalid) @DL-580', () => {
+    expect(
+      SIZE_CHECK_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
+    ).toStrictEqual([]);
   });
 
   it('[ZNS-07] no deleted file is back under tools/scripts (invalid) @DL-580', () => {

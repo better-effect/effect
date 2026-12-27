@@ -214,7 +214,7 @@ describe('new-package', () => {
     ]);
     expectReportTargets(targets, 'core');
     expect(child(targets, 'size')['options']).toStrictEqual({
-      command: 'node --conditions=@better-effect/source tools/scripts/size-check.ts core',
+      command: 'node packages/tools/release-checks/src/main.ts core',
     });
     expect(child(targets, 'dist-scan')).toStrictEqual(distScanTarget('core'));
   });
@@ -429,9 +429,9 @@ describe('new-package', () => {
     expect(child(targets, 'size')).toMatchObject({
       executor: 'nx:run-commands',
       options: {
-        command: `node ${SOURCE_CONDITION} tools/scripts/size-check.ts kit`,
+        command: 'node packages/tools/release-checks/src/main.ts kit',
       },
-      dependsOn: ['build', '^build'],
+      dependsOn: ['build', '^build', { projects: ['core', 'kernel'], target: 'build' }],
       inputs: ['production', '^production'],
     });
   });

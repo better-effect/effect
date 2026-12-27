@@ -852,6 +852,7 @@
         "packages/tools/pr-size/src/**/*.ts",
         "packages/tools/preflight/src/**/*.ts",
         "packages/tools/queue-verdict/src/**/*.ts",
+        "packages/tools/release-checks/src/**/*.ts",
         "packages/tools/release-version/src/**/*.ts",
         "packages/tools/test-support/src/**/*.ts",
         "packages/wire/src/**/*.ts",
