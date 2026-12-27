@@ -113,7 +113,7 @@ const cycleOp: Op<'cycle'> = async () => Promise.resolve(ok('cycle' as const));
 
 const PICK: ResultEffect = { kind: 'comment', on: 'issue', marker: 'pick', bodyFile: 'b.md' };
 
-describe('read-backs: unit tests generated from this BDD description: Given a write whose answer was lost, When the effect reads the tracker back, Then a verdict status is found by its state on the head, an own pick comment is found by its run even when the body was changed, and a dependency write tells added, exists or cycle; a review is found by the login, the body, the commit and the time after the claim, and a comment that an earlier effect of the run wrote is never taken as the read-back of a later equal comment', () => {
+describe('reading a lost write back', () => {
   it('[ADBK-01] a verdict status of the same state on the same head is found (valid)', async () => {
     const job = jobOf(
       { state: 'code-review', pulls: [pullOf([verdictStatus('success')])] },
@@ -290,7 +290,7 @@ const MADE_ISSUE = sampleIssue({
   createdAt: '2026-12-18T10:00:00Z',
 });
 
-describe('file-issue read-back: unit tests generated from this BDD description: Given a file-issue whose answer was lost, When the runner reads back, Then the issue that the login created since the claim and that has the exact title and the written or signed body is the read-back (FIR-05), even when the search does not list it yet (FIR-01), an issue with the same title by another login is not (FIR-02), and a write that landed with a lost answer is never filed twice (FIR-03)', () => {
+describe('reading a lost file-issue back', () => {
   it('[FIR-01] an issue of the login with the exact title, created after the claim, is found with no search hit (exceptional)', async () => {
     const job = jobOf(
       { state: 'plan', otherIssues: [MADE_ISSUE], authors: { [MADE_NUMBER]: LOGIN } },

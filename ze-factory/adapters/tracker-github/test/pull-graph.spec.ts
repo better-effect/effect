@@ -213,7 +213,7 @@ async function settled<A>(operation: Op<A, TrackerError>): Promise<A | string> {
 
 const context = (run: GhRun) => ({ run, repository: REPOSITORY, trust: NO_TRUSTED_LOGINS });
 
-describe('the pull read in one GraphQL query: unit tests generated from this BDD description: Given a pull request with a review, a review comment, a work commit, a merge commit, a check run and a commit status, When the adapter reads it through GraphQL, Then it gives the same snapshot as the six REST reads, the work model comes from the newest commits, a null check rollup with no error is no checks, and a failed, partial, cut or stale answer falls back to the REST reads, also an answer with an error at, above or inside the pull, an error with no path, or a null node in the checks, the reviews or the review comments', () => {
+describe('the pull read in one GraphQL query', () => {
   it('[GQP-01] the GraphQL answer maps to the same snapshot as the REST reads of the same pull (valid)', async () => {
     const graph = graphPullOf(graphAnswer(graphRow()), NO_TRUSTED_LOGINS);
     const rest = await settled(restPull(context(runOf(undefined).run))(9));

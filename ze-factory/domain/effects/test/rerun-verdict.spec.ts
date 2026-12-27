@@ -82,13 +82,26 @@ const NEW_JOBS = [
   checkOf('Verdict', 'success', AFTER),
   checkOf('Verdict', 'failure', AFTER),
 ];
-const BARE_SUCCESS: PullCheck = {
-  name: 'review/verdict',
-  status: 'success',
-  link: 'https://x/runs/55',
-  runId: 55,
-  at: APPROVED_AT,
-};
+function bareOf(name: string, status: string, at: string): PullCheck {
+  return { name, status, link: 'https://x/runs/55', runId: 55, at };
+}
+
+function sourced(check: PullCheck, source: 'job' | 'status'): PullCheck {
+  return { ...check, source };
+}
+
+const BARE_SUCCESS = bareOf('review/verdict', 'success', APPROVED_AT);
+const BARE_RED = bareOf('Verdict', 'failure', BEFORE);
+const BARE_GREEN = bareOf('Verdict', 'success', AFTER);
+const FALSE_RECEIPTS: readonly PullSnapshot['checks'][] = [
+  [BARE_RED, CI, SUCCESS],
+  [sourced(BARE_RED, 'status'), CI, SUCCESS],
+  [BARE_GREEN, CI, SUCCESS],
+  [sourced(BARE_GREEN, 'status'), CI, SUCCESS],
+  [RED_JOB, CI, BARE_SUCCESS],
+  [RED_JOB, CI, sourced(BARE_SUCCESS, 'job')],
+  [],
+];
 
 type Change = (pull: PullSnapshot) => PullSnapshot | TrackerError;
 
@@ -388,6 +401,14 @@ describe('rerun-verdict after a push, a lost answer or a name collision', () => 
     expect(writes(bench)).toStrictEqual(['rerunVerdict']);
   });
 
+  it('[RVD-35] [regression] a stale status write is sent again, and the pair is written (valid)', async () => {
+    const bench = pairOf();
+    bench.tracker.failNext('setVerdictStatus', 'stale');
+    const end = await endOf(bench, { ...bench.deps, budgets: DEFAULT_RETRY });
+    expect(end).toMatchObject({ kind: 'done' });
+    expect(writes(bench)).toStrictEqual(['setVerdictStatus', 'setVerdictStatus', 'rerunVerdict']);
+  });
+
   it('[RVD-19] a check run named review/verdict, a commit status named Verdict and a check with no source prove nothing (invalid)', async () => {
     const run: PullCheck = { ...SUCCESS, source: 'job' };
     const pending = checkOf('review/verdict', 'pending', BEFORE);
@@ -400,7 +421,9 @@ describe('rerun-verdict after a push, a lost answer or a name collision', () => 
       expect(await refusalOf(bench)).toBe('the head has no success of review/verdict');
     }
     expect(await refusalOf(noJob)).toBe('the job Verdict is not red');
-    expect([...benches, noJob].flatMap((bench) => writes(bench))).toStrictEqual([]);
+    const bareJob = benchOf({}, { checks: [BARE_RED, SUCCESS] });
+    expect(await refusalOf(bareJob)).toBe('the job Verdict is not red');
+    expect([...benches, noJob, bareJob].flatMap((bench) => writes(bench))).toStrictEqual([]);
   });
 
   it('[RVD-20] a check run named review/verdict, or a check with no source, is not the read-back of a lost success status (invalid)', async () => {
@@ -410,6 +433,18 @@ describe('rerun-verdict after a push, a lost answer or a name collision', () => 
       bench.tracker.failNext('setVerdictStatus', 'ambiguous-write');
       expect(await endOf(bench)).toMatchObject({ kind: 'done' });
       expect(writes(bench)).toStrictEqual(['setVerdictStatus', 'setVerdictStatus', 'rerunVerdict']);
+    }
+  });
+
+  it('[RVD-34] a check with the wrong source or with none is no receipt of a lost re-run (invalid)', async () => {
+    for (const checks of FALSE_RECEIPTS) {
+      const bench = queueOf();
+      bench.tracker.failNext('rerunVerdict', 'ambiguous-write', { applied: true });
+      const after = () => countOf(bench) > 0;
+      const deps = changing(bench, after, (pull) => ({ ...pull, checks }));
+      const end = await endOf(bench, { ...deps, budgets: DEFAULT_RETRY });
+      expect(end).toMatchObject({ kind: 'failed', index: 0, cause: 'snapshot-unreadable' });
+      expect(writes(bench)).toStrictEqual(['rerunVerdict']);
     }
   });
 
@@ -431,15 +466,21 @@ describe('the head of a pair, a head that moves in the read-back and a state tha
     const end = await endOf(bench, approvedAgain(moved, after));
     expect(end).toMatchObject({ kind: 'failed', index: 1, cause: 'stale' });
     expect(writes(bench)).toStrictEqual(['setVerdictStatus']);
+    const still = pairOf();
+    const later = () => writes(still).includes('setVerdictStatus');
+    const approved = await endOf(still, approvedAgain(still.deps, later));
+    expect(approved).toMatchObject({ kind: 'failed', index: 1, cause: 'stale' });
+    expect(writes(still)).toStrictEqual(['setVerdictStatus']);
   });
 
   it('[RVD-23] a newer approval of another head never moves a pair that resumes, with an intent and with none (exceptional)', async () => {
     const comments = [approval(SAMPLE_SHA), newerApproval(FRESH)];
-    for (const lines of PAIR_LEDGERS) {
-      const seeded = pairOf({ ...HALF_DONE, comments }, { headSha: FRESH });
-      const bench = await resumed(seeded, lines);
-      expect(await endOf(bench)).toMatchObject({ kind: 'failed', index: 1, cause: 'stale' });
-      expect(writes(bench)).toStrictEqual([]);
+    for (const pull of [{ headSha: FRESH }, {}]) {
+      for (const lines of PAIR_LEDGERS) {
+        const bench = await resumed(pairOf({ ...HALF_DONE, comments }, pull), lines);
+        expect(await endOf(bench)).toMatchObject({ kind: 'failed', index: 1, cause: 'stale' });
+        expect(writes(bench)).toStrictEqual([]);
+      }
     }
   });
 

@@ -18,7 +18,7 @@ async function rerunAt(head: string) {
   return { result: await port.rerunVerdict(9, CHECKED)({}), seen };
 }
 
-describe('rerunVerdict of the GitHub adapter', () => {
+describe('rerunning the GitHub Verdict job', () => {
   it('[ADTG-4103-1] [regression] a head that did not move re-runs the failed jobs of the CI run of that commit (valid)', async () => {
     const { result, seen } = await rerunAt(CHECKED);
     expect(result.kind).toBe('ok');

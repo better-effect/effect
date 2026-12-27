@@ -90,7 +90,7 @@ function verbOf(args: readonly string[]): readonly string[] {
   return args.filter((arg) => !arg.includes(lab.folder));
 }
 
-describe('the calls that the user token takes over: unit tests generated from this BDD description: Given a runner with an App, When GitHub refuses a write to the App, Then the same write goes out once more with the user token, for each kind of write and for both clients, and a refusal of another kind stays the answer', () => {
+describe('the calls that the user token takes over', () => {
   it('[GHU-01] each kind of write that GitHub refuses to an App is sent once with the user token (valid)', async () => {
     for (const [name, write] of Object.entries(WRITES)) {
       const { port, sent } = rigOf(stderrOf(`gh: ${REFUSED} (HTTP 403)`));
