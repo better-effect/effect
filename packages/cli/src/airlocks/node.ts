@@ -172,22 +172,22 @@ export const execOp = (
   })(async () => {
     const limits: ExecOptions = { ...options };
     const killSignal = limits.timeout === undefined ? 'SIGTERM' : 'SIGKILL';
-    return new Promise<ExecResult>((resolve) => {
-      const child: ChildProcess = execFile(
-        command,
-        [...args],
-        { cwd, ...limits, killSignal },
-        (error, stdout, stderr) => {
-          const failure = typeof error?.code === 'number' ? error.code : 1;
-          const code = error === null ? 0 : failure;
-          const settle = (): void => {
-            resolve({ code, stdout, stderr, ...stoppedBy(error) });
-          };
-          const running =
-            child.pid !== undefined && child.exitCode === null && child.signalCode === null;
-          if (running && limits.signal?.aborted === true) child.once('exit', settle);
-          else settle();
-        },
-      );
-    });
+    const { promise, resolve } = Promise.withResolvers<ExecResult>();
+    const child: ChildProcess = execFile(
+      command,
+      [...args],
+      { cwd, ...limits, killSignal },
+      (error, stdout, stderr) => {
+        const failure = typeof error?.code === 'number' ? error.code : 1;
+        const code = error === null ? 0 : failure;
+        const settle = (): void => {
+          resolve({ code, stdout, stderr, ...stoppedBy(error) });
+        };
+        const running =
+          child.pid !== undefined && child.exitCode === null && child.signalCode === null;
+        if (running && limits.signal?.aborted === true) child.once('exit', settle);
+        else settle();
+      },
+    );
+    return promise;
   });
