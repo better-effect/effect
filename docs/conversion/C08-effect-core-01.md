@@ -2485,7 +2485,7 @@ Package fate: kept as `@better-effect/core` plus the S2–S4 packages of G2; the
 | `head` | const | `platform` | `const [first] = await use(sub); if (first === undefined) return fail(new Empty())` |  |
 | `whileLoop` | const | `platform` | `while (cond()) { await use(step) }` | The keyword still works |
 | `promise` | const | `platform` | `await doThing(signal)` inside an op body | A rejection is a defect, exactly as upstream |
-| `tryPromise` | const | `core` | `airlock({ classify: (cause) => new AwsCallFailed({ cause }), retry: false })((signal) => client.send(cmd, { abortSignal: signal }))` (`retry: false` keeps Effect's no-retry behaviour; new code gets the airlock default retry only for errors flagged `transient`, DL-54) | R3 mapping |
+| `tryPromise` | const | `core` | `airlock({ classify: (cause) => new AwsCallFailed({ cause }), retryOnError: false })((signal) => client.send(cmd, { abortSignal: signal }))` (`retryOnError: false` keeps Effect's no-retry behaviour; new code gets the airlock default retry only for errors flagged `transient`, DL-54) | R3 mapping |
 | `succeed` | const | `platform` | `return value` |  |
 | `succeedNone` | const | `platform` | `return undefined` | No Option |
 | `succeedSome` | const | `platform` | `return value` | No Option |
@@ -2817,7 +2817,7 @@ The control-flow half of this module ships with every JavaScript engine.
 - `runSync` has no counterpart: an op is an async function (DL-01). Code that needs a synchronous value (module-level config, React render) computes it without an op or awaits at the composition root. R3 used `runSync` three times, all in tests and config reads, all trivially awaitable.
 - Logging rows map to the application's logger port or `console`; better-effect ships no logger (CC-07). Log annotations become logger child bindings or span attributes.
 - Software transactional memory (`tx`, `txRetry`, `Transaction`) is not carried over: JavaScript runs one callback at a time, so a synchronous block between two `await`s is already atomic; cross-`await` exclusion is `semaphore(1)` from `@better-effect/sync`.
-- Named ops and spans: `Effect.fn('name')` gives a traced, named function. G2 says "named ops get spans automatically" but does not say how an op gets its name; rows below use `traced('name', op)` from `@better-effect/opentelemetry`. Worth one line in G2.
+- Named ops and spans: `Effect.fn('name')` gives a traced, named function. G2 says "named ops get spans automatically" but does not say how an op gets its name; rows below use `traced('loadUser', op)` from `@better-effect/opentelemetry`. Worth one line in G2.
 - In the snippets, `sub` is another op, and `use`, `fail`, `deps`, `signal`, `now`, `sleep` come from the body context.
 
 ---
