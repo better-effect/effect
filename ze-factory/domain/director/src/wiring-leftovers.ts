@@ -17,6 +17,7 @@ import {
 } from '@better-effect/zf-worktrees';
 import type {
   AsidePrune,
+  EarlierRule,
   MergedRule,
   PatchSink,
   ScratchPruneEnd,
@@ -36,6 +37,7 @@ export interface StartPruneInput {
   readonly log: Log;
   readonly state: DirectorState;
   readonly instance: string;
+  readonly earlier?: EarlierRule;
   readonly standing: StandingOf;
   readonly root: string;
   readonly legacyRoot: string;

@@ -88,12 +88,16 @@ async function cleanupRunOf(
   holder = false,
   over: Pick<NonNullable<Parameters<typeof started>[2]>, 'world'> & {
     readonly texts?: Readonly<Record<string, string>>;
+    readonly ended?: readonly string[];
   } = {},
 ): Promise<Started> {
   const files = filesOf(over.texts);
   await finished(files.state.write(sampleState({ slots: [] })));
-  const folder = runFolderOf(`${SAMPLE_MAIN_CLONE}/.git`, sampleConfig().scratchFolder, RUN);
-  await finished(files.runs.write(folder, RUN_FILES.ended, endedText(RUN, '2026-12-21T11:00:00Z')));
+  for (const each of [RUN, ...(over.ended ?? [])]) {
+    const folder = runFolderOf(`${SAMPLE_MAIN_CLONE}/.git`, sampleConfig().scratchFolder, each);
+    const text = endedText(each, '2026-12-21T11:00:00Z');
+    await finished(files.runs.write(folder, RUN_FILES.ended, text));
+  }
   if (holder) await finished(files.state.lock());
   return started([...WITH_CONFIG, ...args], [], {
     files,
@@ -199,5 +203,19 @@ describe('cleanup flag: unit tests generated from this BDD description: Given pn
     expect(cleanupLine({ path: 'p', name: 'p', outcome: 'removed', why: 'w' }, false)).toBe(
       'would remove\tp\tw',
     );
+  });
+
+  it('[ADCF-5271-1] --cleanup says that it would remove the empty worktree of a quiet earlier machine name (valid)', async () => {
+    const earlier = 'octo/old-mac/w-1@20261201T100000Z';
+    const git = fakeGit({
+      commonDir: `${SAMPLE_MAIN_CLONE}/.git`,
+      worktrees: [{ path: CLEAN, head: HEAD, branch: 'issue-1' }],
+      marks: { [CLEAN]: earlier },
+      instances: { [CLEAN]: 'inst-old' },
+      ranges: { [`${CLEAN} origin/main..HEAD`]: 0 },
+    });
+    const found = await cleanupRunOf(['--cleanup'], git, false, { ended: [earlier] });
+    expect(found.prompter.said.join('\n')).toContain(`would remove\t${CLEAN}`);
+    expect(removals(git)).toStrictEqual([]);
   });
 });
