@@ -17,12 +17,22 @@ function maskedValue(value: JSONValue): JSONValue {
   return isRecord(value) ? maskedRecord(value) : value;
 }
 
+function maskedName(name: string, taken: Set<string>): string {
+  const masked = maskedText(name);
+  if (masked === name) return name;
+  let free = masked;
+  for (let count = 2; taken.has(free); count += 1) free = `${masked} (${String(count)})`;
+  taken.add(free);
+  return free;
+}
+
 export function maskedRecord(
   record: Readonly<Record<string, JSONValue>>,
 ): Readonly<Record<string, JSONValue>> {
+  const taken = new Set(Object.keys(record));
   return Object.fromEntries(
     Object.entries(record).map(([key, value]) => [
-      key,
+      maskedName(key, taken),
       SECRET_KEY.test(key) ? MASK : maskedValue(value),
     ]),
   );
