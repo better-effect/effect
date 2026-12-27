@@ -640,7 +640,7 @@ Target: better-effect site template "Docs page". Reason: The docs shell is neede
 - Layout: sidebar (from the Docs sidebar config), article, ToC for h2–h3, prev/next
 - Header actions: 'Copy as Markdown' and 'Open .md' (the machine-readable twin, CC-12), 'Edit on GitHub'
 - An `UpstreamNote` callout on migrated pages: the upstream concept name and the better-effect replacement side by side (user rule 'Show everything')
-- All code blocks type-checked with Twoslash; snippets use valibot-style `v.`, curried `decode(schema)(input)`, `settle(op)` → `{ kind }`, `withSpan('name', op)`
+- All code blocks type-checked with Twoslash; snippets use valibot-style `v.`, curried `decode(schema)(input)`, `settle(op)` → `{ kind }`, `traced('loadUser', op)`
 - Mermaid diagrams rendered at build time (ST-18)
 - Version menu: see Q-P04-08
 - URL scheme and redirects (upstream: legacy /docs/api/<version> redirects): `/docs/<page>` and `/api/<package>/<entry>`; redirects only when a published URL moves, as `_redirects` lines on the static host
@@ -1566,7 +1566,7 @@ export const openExample = (title: string, code: string) =>
 | Upstream API or feature | Disposition | better-effect equivalent | Note |
 |---|---|---|---|
 | CodeEditor with live terminal | open | StackBlitz project per example (assumed) | Q-P04-05 |
-| trace viewer | standard | `withSpan('name', op)` + OpenTelemetry console exporter in the example | CC-07 |
+| trace viewer | standard | `traced('loadUser', op)` + OpenTelemetry console exporter in the example | CC-07 |
 | version toggle | not-needed | the example's package.json pins the version |  |
 | shareable links | platform | code in the URL hash (see shortener pages) |  |
 | COEP / COOP headers | not-needed | no self-hosted WebContainer |  |
@@ -1575,7 +1575,7 @@ export const openExample = (title: string, code: string) =>
 
 Open standards:
 
-- trace viewer → `withSpan('name', op)` + OpenTelemetry console exporter in the example (CC-07)
+- trace viewer → `traced('loadUser', op)` + OpenTelemetry console exporter in the example (CC-07)
 
 Gone by design:
 

@@ -8,7 +8,7 @@
 
 Upstream purpose: Three layers that switch on upstream's devtools integration: they replace the current tracer with one that mirrors every span to a devtools server over a socket, either an existing socket, a WebSocket to a given URL, or a WebSocket built from the global constructor (default `ws://localhost:34437`).
 
-Module disposition: tooling → an OTLP exporter registered in a dev-only `instrumentation.ts`, pointed at any OpenTelemetry viewer; `withSpan('name', op)` from `@better-effect/opentelemetry` produces the spans
+Module disposition: tooling → an OTLP exporter registered in a dev-only `instrumentation.ts`, pointed at any OpenTelemetry viewer; `traced('loadUser', op)` from `@better-effect/opentelemetry` produces the spans
 
 Package fate: see package summary (`devtools/index`)
 
@@ -42,7 +42,7 @@ A private protocol, a private socket and a private viewer, so that spans can be 
 ## Notes and gaps
 
 - Suggested docs section: "Looking at spans locally" inside the page "Observability with OpenTelemetry", naming upstream's DevTools and showing the three lines above next to a local viewer.
-- Nothing in `@better-effect/opentelemetry` changes: `withSpan('name', op)` emits through the globally registered provider (CC-06 Observability, DL-03). Without a registered provider the calls are no-ops, which is the production-safe default.
+- Nothing in `@better-effect/opentelemetry` changes: `traced('loadUser', op)` emits through the globally registered provider (CC-06 Observability, DL-03). Without a registered provider the calls are no-ops, which is the production-safe default.
 - Upstream's editor extension is the consumer of this protocol. better-effect has no extension and none is proposed here; whether `@better-effect/lint` or another package should ever ship editor tooling is outside this batch (see `devtools/index`).
 
 ---

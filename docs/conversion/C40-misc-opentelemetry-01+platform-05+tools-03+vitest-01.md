@@ -160,8 +160,8 @@ Package fate: see package summary (`opentelemetry/index`): not needed
 | `layerWithoutOtelTracer` | const | `not-needed` | Nothing: no bridge to install, no separate tracer service to leave out | The bridge without the tracer service, for callers who supply their own |
 | `layer` | const | `not-needed` | Nothing: register a provider once with `new NodeSDK({ spanProcessors }).start()` and call `withSpan` | Bridge plus a tracer from a given provider. Provider setup is the SDK's job |
 | `currentOtelSpan` | const | `standard` | `trace.getActiveSpan()?.setAttribute('order.id', id)` | Upstream fails with a no-such-element error when there is no span. The API returns `undefined`, so a missing span is an optional chain, not a failure type |
-| `withSpanContext` | const | `open` | Today: `await context.with(trace.setSpanContext(context.active(), spanContext), async () => unwrap(await run(op, deps)))`; from headers: `context.with(propagation.extract(context.active(), headers), () => run(op, deps))` | Q-C40-01: does `withSpan` take an explicit remote parent (for example `withSpan('handle', op, { parent: spanContext })`, tied to Q-C12-02 span options), or is `context.with` the only supported spelling? The `context.with` form needs a context manager that survives `await` (AsyncLocalStorage on Node; see Q-C40-02 for browsers) R6: becomes `package` once ⚑ D-42 (recommended, not decided) is confirmed. |
-| `OtelSpan` | class | `not-needed` | Nothing: a span in better-effect already is an OTel span; read it with `trace.getActiveSpan()` or hold the one you started with `tracer.startActiveSpan('name', (span) => …)` | A class that wraps an OTel span so it satisfies upstream's span interface and records its status. No second span interface exists here |
+| `withSpanContext` | const | `open` | Today: `await context.with(trace.setSpanContext(context.active(), spanContext), async () => unwrap(await run(op, deps)))`; from headers: `context.with(propagation.extract(context.active(), headers), () => run(op, deps))` | Q-C40-01: does `traced` take an explicit remote parent (for example `traced('handle', op, { parent: spanContext })`, tied to Q-C12-02 span options), or is `context.with` the only supported spelling? The `context.with` form needs a context manager that survives `await` (AsyncLocalStorage on Node; see Q-C40-02 for browsers) R6: becomes `package` once ⚑ D-42 (recommended, not decided) is confirmed. |
+| `OtelSpan` | class | `not-needed` | Nothing: a span in better-effect already is an OTel span; read it with `trace.getActiveSpan()` or hold the one you started with `tracer.startActiveSpan('loadUser', (span) => …)` | A class that wraps an OTel span so it satisfies upstream's span interface and records its status. No second span interface exists here |
 | `populateContext` | const | `standard` | `const ctx = trace.setSpan(context.active(), span)`; for a remote parent `trace.setSpanContext(context.active(), spanContext)` | Builds the OTel context that makes a span the parent. Both calls are in the API |
 
 ## You already have this
@@ -184,8 +184,8 @@ Package fate: see package summary (`opentelemetry/index`): not needed
 - `OtelTracer.make` → Nothing to build: `withSpan('charge', chargeOp)` from `@better-effect/opentelemetry` starts an OTel span, runs the op with it active and ends it with the right status
 - `OtelTracer.layerGlobal` → Nothing to install: `import { withSpan } from '@better-effect/opentelemetry'`; `withSpan` uses the global API unless told otherwise
 - `OtelTracer.layerWithoutOtelTracer` → Nothing: no bridge to install, no separate tracer service to leave out
-- `OtelTracer.layer` → Nothing: register a provider once with `new NodeSDK({ spanProcessors }).start()` and call `withSpan`
-- `OtelTracer.OtelSpan` → Nothing: a span in better-effect already is an OTel span; read it with `trace.getActiveSpan()` or hold the one you started with `tracer.startActiveSpan('name', (span) => …)`
+- `OtelTracer.layer` → Nothing: register a provider once with `new NodeSDK({ spanProcessors }).start()` and call `traced`
+- `OtelTracer.OtelSpan` → Nothing: a span in better-effect already is an OTel span; read it with `trace.getActiveSpan()` or hold the one you started with `tracer.startActiveSpan('loadUser', (span) => …)`
 
 **Open; today's spelling shown, decision recorded (`open`)** (1)
 

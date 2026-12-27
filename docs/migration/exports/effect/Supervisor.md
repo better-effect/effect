@@ -35,7 +35,7 @@ A babysitter for fibers. The children were replaced by promises, who mostly look
 What people use supervisors for is "what is running and for how long". That is a tracing question.
 
 - Nothing to install: `scope(async (group) => { group.spawn(a); group.spawn(b); }, { onExit: 'join' })`; Node `async_hooks` / `diagnostics_channel` for engine-level task tracking
-- [@opentelemetry/api](https://www.npmjs.com/package/@opentelemetry/api): spans around ops (start, end, status) through `withSpan("name", op)`. Fits because: the one observability contract better-effect uses (CC-07); Apache-2.0.
+- [@opentelemetry/api](https://www.npmjs.com/package/@opentelemetry/api): spans around ops (start, end, status) through `traced("loadUser", op)`. Fits because: the one observability contract better-effect uses (CC-07); Apache-2.0.
 - [@opentelemetry/sdk-trace](https://www.npmjs.com/package/@opentelemetry/sdk-trace): a `SpanProcessor` with `onStart` / `onEnd` callbacks. Fits because: the standard place to hook "something started / ended" without a library-specific supervisor; Apache-2.0.
 
 ## Notes and gaps

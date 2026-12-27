@@ -2838,7 +2838,7 @@ The name pattern above is the usual lower-case-with-hyphens rule; check it again
 
 Upstream purpose: Upstream's typing of the OpenTelemetry GenAI semantic conventions: interfaces for the `gen_ai.*` attribute groups (provider, operation, output type, token usage, request settings, response), unions of the well-known values, a helper that writes those attributes onto a span with the right prefixes and snake_case names, and a service through which an application can add its own attributes to every model-call span.
 
-Module disposition: standard → the OpenTelemetry GenAI semantic conventions as published: constants from `@opentelemetry/semantic-conventions/incubating`, spans emitted by the AI SDK's OpenTelemetry integration (`registerTelemetry(new OpenTelemetry({ tracer }))` from `@ai-sdk/otel`), parent span from `withSpan('name', op)` (`@better-effect/opentelemetry`). Ownership and span options are Q-C07-05
+Module disposition: standard → the OpenTelemetry GenAI semantic conventions as published: constants from `@opentelemetry/semantic-conventions/incubating`, spans emitted by the AI SDK's OpenTelemetry integration (`registerTelemetry(new OpenTelemetry({ tracer }))` from `@ai-sdk/otel`), parent span from `traced('generateAnswer', op)` (`@better-effect/opentelemetry`). Ownership and span options are Q-C07-05
 
 Package fate: see package summary (`ai/index`): the `effect/unstable/ai` subpath becomes the AI recipe (`airlocks/ai.ts`) over the Vercel AI SDK (proposed, N-C07-01) and the MCP recipes (`airlocks/mcp-client.ts`, `airlocks/mcp-server.ts`) over the official MCP SDK (proposed, N-C07-06); AG-UI, tokenizers and agent frameworks are out of scope. There is no `@better-effect/ai` (DL-05)
 
