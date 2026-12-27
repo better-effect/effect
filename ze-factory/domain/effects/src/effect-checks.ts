@@ -385,6 +385,8 @@ export function checkNewIssue(
   asker?: AskerCheck,
 ): string | undefined {
   if (openTitles.includes(e.title)) return `an open issue has the title ${e.title}`;
+  if (e.labels.some((label) => label.includes(',')))
+    return 'a label holds a comma: give one label name in each entry of labels';
   const bad = labelsToCheck(e).find((label) => !LABEL_SHAPES.some((shape) => shape.test(label)));
   if (bad !== undefined)
     return `${bad} is not a label of a new issue. A new issue takes only ${LABELS_ALLOWED}`;
