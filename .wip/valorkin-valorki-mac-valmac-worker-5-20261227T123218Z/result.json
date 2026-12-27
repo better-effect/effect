@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-5@20261227T123218Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Plan review round 2 of #1458 requests changes with seven critical findings. Both lint hosts reproduced the kit retry type loss and an unrelated send import. The mapping hash and RED backbone passed. Recorded agreement on AC1–4.",
+  "verification": "Read the original and revised #1458, prior verdict and reply, #3803, #473 owner answer DL-592, D1, S-codemod and B-HttpClient-http01-18. Checked the template, generate.ts, bindings, scan, renderer, mapping, tests and doc examples on e0f2df53. inputs/plan-base-check.txt exited 1 with 17 changed files, no displaced edit. inputs/changed-lint.txt exited 1 with 6 findings across 39 files. inputs/plan-proof.md was none. Rebuilt the backbone and partial GREEN. inputs/target-runs/r2-1-lint-typecheck.log exited 0 on the unions and typed registry. inputs/test-report-r2-2.md and its logs show mapping-frozen 8/8, migrate-gen-spec-callee 30/32, migrate-imports 80/82. AC1 plain/checked verbs should call sendAnyStatus/send and generate once (MH-01–06,21–22,38 planned, old recipe missing helper). AC2 checked 429 should preserve send deps and wait 2s (MH-39 kit failed on both hosts, MH-23 timing not rerun). AC3 res.json should remain with one report and no pending parent (MH-10–16,27–37,40–43 planned, incomplete binding checks). AC4 export pages should name three HTTP classes and gates pass (MH-24/EM-13 planned, lint fails and generated-module-id example lacks HTTP). AC5 unchecked 503 returns unread once, rejection fails and abort ends aborted (MH-17–20 planned). AC6 second pass and unrelated calls should stay unchanged (MH-25 ambient send failed both hosts, MH-26 not rerun). No full suite claimed.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "criterion-reworded",
+      "bodyFile": "bodies/criteria.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/tasks/work-a-work-order.md",
+      "ai-sdlc/responsibilities/work/read-your-work-order.md",
+      "ai-sdlc/common-knowledge/claiming/what-you-may-work.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/responsibilities/work/write-the-result.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/planning/names-an-agent-can-read.md",
+      "ai-sdlc/repository/knowledge/code.md"
+    ],
+    "offPath": []
+  }
+}
