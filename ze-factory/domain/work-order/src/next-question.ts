@@ -144,23 +144,29 @@ const PLAIN_ID: Readonly<RegExp> = Object.freeze(/^Q\d+$/u);
 const FALLBACK_ID: Readonly<RegExp> = Object.freeze(/^Q#\d+(?:-\d+)?$/u);
 const CARRIED_ID: Readonly<RegExp> = Object.freeze(/^[ \t:]+(Q(?:\d+|#\d+(?:-\d+)?))(?![\w-])/u);
 
+function renamed(text: string, written: string, id: string): string {
+  if (FALLBACK_ID.test(written)) {
+    return text.replaceAll(new RegExp(`\\b${written}(?!\\w|-\\d)`, 'gu'), id);
+  }
+  return PLAIN_ID.test(written)
+    ? text.replaceAll(new RegExp(`\\b${written}\\b`, 'gu'), id)
+    : text.replaceAll(`${written}:`, `${id}:`);
+}
+
 function bareMarked(body: string, id: string): string {
-  return body.replace(BARE_WORD, (word: string, at: number) =>
-    CARRIED_ID.exec(body.slice(at + word.length))?.[1] === id ? word : `${word} ${id}`,
-  );
+  const word = BARE_WORD.exec(body);
+  if (word === null) return body;
+  const end = word.index + word[0].length;
+  const carried = CARRIED_ID.exec(body.slice(end))?.[1];
+  return carried === undefined
+    ? `${body.slice(0, end)} ${id}${body.slice(end)}`
+    : renamed(body, carried, id);
 }
 
 export function withQuestionId(body: string, id: string): string {
   const written = TITLE_ID.exec(body)?.[1];
   const placed = body.replaceAll(QUESTION_ID_PLACE, id);
-  if (written === undefined) {
-    return body.includes(QUESTION_ID_PLACE) ? placed : bareMarked(body, id);
-  }
+  if (written === undefined) return bareMarked(placed, id);
   if (written === QUESTION_ID_PLACE || written === id) return placed;
-  if (FALLBACK_ID.test(written)) {
-    return placed.replaceAll(new RegExp(`\\b${written}(?!\\w|-\\d)`, 'gu'), id);
-  }
-  return PLAIN_ID.test(written)
-    ? placed.replaceAll(new RegExp(`\\b${written}\\b`, 'gu'), id)
-    : placed.replaceAll(`${written}:`, `${id}:`);
+  return renamed(placed, written, id);
 }
