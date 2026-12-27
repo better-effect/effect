@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20261227T021358Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "API specs follow the decided names: the timeout abort reason is TimeoutLimitError (DL-144) and ParseError is declared with its own members, with no ParseErrorBase (DL-379). Both copies in api-spec-all.md match.",
+  "verification": "Criteria 1-3: inputs/test-report-r1.md shows api-source-exports 10 tests, 0 failed, including the frozen [ASE-589-1..3]. Criterion 4: the same report shows api-spec-copies 5, upgrade-names-repo 4, vocabulary-check 25, banned-words 20, each 0 failed. inputs/target-runs/r1-2-tools-changed-lint.log: 1 file, 0 findings. A search of api-spec-all.md and api-sources found no ParseErrorBase. Criterion 5 (full check) is not shown by these runs. Only docs/specs files were edited.",
+  "change": {
+    "base": "98e13f851e9baa3bee1d3a1227d6d1595e31d473",
+    "message": "docs(spec): name TimeoutLimitError as the timeout abort reason and declare ParseError with no Base constant"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "mark-pr-ready" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr.md" },
+    { "kind": "comment", "on": "issue", "marker": "implementation-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/repository/knowledge/tracker.md"
+    ],
+    "offPath": []
+  }
+}
