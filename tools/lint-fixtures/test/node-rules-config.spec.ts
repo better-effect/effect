@@ -27,6 +27,7 @@ const PACKAGES: readonly string[] = [
   'lint',
   'schedule',
   'schema',
+  'sql-pg',
   'sync',
   'test',
   'wire',
