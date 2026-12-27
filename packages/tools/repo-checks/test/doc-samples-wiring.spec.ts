@@ -59,6 +59,17 @@ describe('doc sample gate: wiring', () => {
     });
   });
 
+  it('[DX-43] [regression] the test target of tools-doc-samples depends on the build of core and of every package', () => {
+    const project: unknown = JSON.parse(readRepoFile('packages/tools/doc-samples/project.json'));
+    const targets = isRecord(project) ? project['targets'] : undefined;
+    expect(isRecord(targets) ? targets['test'] : undefined).toMatchObject({
+      dependsOn: [
+        { projects: ['core'], target: 'build' },
+        { projects: ['packages/*'], target: 'build' },
+      ],
+    });
+  });
+
   it('[DX-33] [regression] the check script of the root package.json runs doc-samples', () => {
     expect(checkScript().split(/[\s,]+/u)).toContain('doc-samples');
   });

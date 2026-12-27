@@ -20,7 +20,13 @@ const COMMANDS = [
 ] as const;
 
 const CHECK = { pages: ['one/*.md', 'two/*.md'], sources: ['three/*.ts', 'four/*.ts'] };
-const RUN = { pages: ['five/*.md', 'six/*.md'], packagesFolder: 'libs', baseConfig: 'base.json' };
+const RUN = {
+  pages: ['five/*.md', 'six/*.md'],
+  packagesFolder: 'libs',
+  baseConfig: 'base.json',
+  dependencies: ['seven', 'eight'],
+  dependencyHost: 'libs/host',
+};
 const VALID = { check: CHECK, run: RUN };
 
 const folderWith = (text: string): string => pageRootWith({ [FILE]: [text] });
@@ -97,10 +103,18 @@ const WRONG_SHAPES: readonly (readonly [string, unknown])[] = [
     check: CHECK,
     run: { ...RUN, baseConfig },
   })),
+  ...fieldForms('run.dependencies', listForms(RUN.dependencies), (dependencies) => ({
+    check: CHECK,
+    run: { ...RUN, dependencies },
+  })),
+  ...fieldForms('run.dependencyHost', textForms, (dependencyHost) => ({
+    check: CHECK,
+    run: { ...RUN, dependencyHost },
+  })),
 ];
 
 describe('doc sample settings: the settings file', () => {
-  it('[DX-37] the settings file of this repository gives its globs and folders, and a relative path is read from the given folder (valid)', () => {
+  it('[DX-4076-1] the settings file of this repository gives its globs and folders, and a relative path is read from the given folder (valid)', () => {
     expect(docSampleSettingsOf(SETTINGS_FILE, folderWith(''))).toStrictEqual(SETTINGS);
     expect(read(JSON.stringify(VALID))).toStrictEqual(VALID);
     expect(docSampleSettingsOf(path.relative(WORKSPACE, SETTINGS_FILE), WORKSPACE)).toStrictEqual(
@@ -109,7 +123,7 @@ describe('doc sample settings: the settings file', () => {
   });
 
   it(
-    '[DX-38] no --config, a form without a value, a second --config, a missing file and bad JSON print the usage and exit 2 in both commands (invalid)',
+    '[DX-4076-2] [regression] no --config, a form without a value, a second --config, a missing file and bad JSON print the usage and exit 2 in both commands (invalid)',
     () => {
       const folder = pageRootWith({
         [FILE]: [JSON.stringify(VALID)],
@@ -138,7 +152,7 @@ describe('doc sample settings: the settings file', () => {
   );
 
   it(
-    '[DX-39] a wrong shape, an empty list and an empty string are refused and print the usage, and an extra field is ignored (invalid, valid)',
+    '[DX-4076-3] a wrong shape, an empty list and an empty string are refused and print the usage, and an extra field is ignored (invalid, valid)',
     () => {
       expect(
         Object.fromEntries(

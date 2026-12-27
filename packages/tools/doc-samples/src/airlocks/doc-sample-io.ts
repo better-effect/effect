@@ -4,7 +4,6 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -13,12 +12,7 @@ import path from 'node:path';
 import { airlockSync } from '@better-effect/core';
 import type { SyncResult } from '@better-effect/core';
 import { isRecord, isString } from '@better-effect/kernel/guards';
-import {
-  ioFailureOf,
-  SAMPLE_DEPENDENCIES,
-  SAMPLE_DEPENDENCY_HOST,
-  SCRATCH_DIR,
-} from '../doc-sample-model.ts';
+import { ioFailureOf, SCRATCH_DIR } from '../doc-sample-model.ts';
 import type { DocSample, SampleRun } from '../doc-sample-model.ts';
 import { sampleFileName } from '../doc-sample-report.ts';
 import type { SampleRunSettings } from '../settings.ts';
@@ -78,16 +72,6 @@ export function withScratch<T>(
         }
       }
 
-      function linkDependencies(): void {
-        const host = path.join(workspace, SAMPLE_DEPENDENCY_HOST, 'node_modules');
-        for (const name of SAMPLE_DEPENDENCIES) {
-          const link = path.join(folder, 'node_modules', name);
-          const installed = realpathSync(path.join(host, name));
-          mkdirSync(path.dirname(link), { recursive: true });
-          symlinkSync(installed, link, 'dir');
-        }
-      }
-
       function writeScratch(): void {
         const json = (value: unknown): string => `${JSON.stringify(value, null, JSON_INDENT)}\n`;
         writeFileSync(path.join(folder, 'package.json'), json({ type: 'module' }));
@@ -113,7 +97,6 @@ export function withScratch<T>(
           writeFileSync(path.join(folder, sampleFileName(index)), code);
         }
         linkPackages();
-        linkDependencies();
       }
       writeScratch();
       return body({ folder, workspace });

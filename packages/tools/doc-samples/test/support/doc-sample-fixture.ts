@@ -14,9 +14,16 @@ export const SETTINGS: DocSampleSettings = {
     sources: ['docs/**/*.ts', 'docs/**/*.tsx'],
   },
   run: {
-    pages: ['packages/*/docs/*.md', 'docs/recipes/**/*.md'],
+    pages: [
+      'packages/*/docs/*.md',
+      'docs/recipes/**/*.md',
+      'docs/agent-guide/*.md',
+      'docs/migration/exports/effect/schema/Model.md',
+    ],
     packagesFolder: 'packages',
     baseConfig: 'tsconfig.base.json',
+    dependencies: ['zod', 'drizzle-orm', 'drizzle-zod'],
+    dependencyHost: 'packages/schema',
   },
 };
 

@@ -230,7 +230,7 @@ describe('docs sample check: the command', () => {
   );
 
   it(
-    '[DX-40] without a root the command reads the current folder, with the globs of a relative --config (invalid)',
+    '[DX-4076-4] [regression] without a root the command reads the current folder, with the globs of a relative --config (invalid)',
     () => {
       const check = { pages: ['guide/*.md'], sources: ['guide/*.ts'] };
       const root = fixtureRoot({

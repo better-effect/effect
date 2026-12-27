@@ -1,5 +1,6 @@
 import { errorCode, errorMessage } from '@better-effect/kernel/guards';
 import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
+import type { SampleRunSettings } from './settings.ts';
 
 export type SampleMode = 'run' | 'fragment';
 
@@ -34,6 +35,7 @@ export interface SampleRun {
 export interface DocSampleOptions {
   readonly pageRoot: string;
   readonly workspace: string;
+  readonly settings: SampleRunSettings;
   readonly timeoutMs?: number;
 }
 
@@ -43,20 +45,19 @@ export interface DocSampleReport {
   readonly problems: readonly SampleProblem[];
 }
 
-export const SAMPLE_PAGE_GLOBS: readonly string[] = [
-  'packages/*/docs/*.md',
-  'docs/recipes/**/*.md',
-  'docs/agent-guide/*.md',
-  'docs/migration/exports/effect/schema/Model.md',
-];
+export const RUN_LANGUAGES: readonly string[] = Object.freeze(['ts', 'typescript', 'mts']);
 
-export const RUN_LANGUAGES: readonly string[] = ['ts', 'typescript', 'mts'];
-
-export const FOREIGN_LANGUAGES: readonly string[] = ['tsx', 'jsx', 'js', 'mjs', 'javascript'];
+export const FOREIGN_LANGUAGES: readonly string[] = Object.freeze([
+  'tsx',
+  'jsx',
+  'js',
+  'mjs',
+  'javascript',
+]);
 
 export const FRAGMENT_MARKER = 'fragment';
 
-export const EXIT_MARKER_PATTERN = /^exit=(\d+)$/u;
+export const EXIT_MARKER_PATTERN: Readonly<RegExp> = Object.freeze(/^exit=(\d+)$/u);
 
 export const MIN_EXIT_CODE = 1;
 
@@ -72,17 +73,15 @@ export const NETWORK_MARKER = 'doc-sample-guard: network connection refused';
 
 export const STDERR_LINES = 5;
 
-export const NODE_NOISE_PATTERN = /^(\(node:|ExperimentalWarning)/u;
+export const NODE_NOISE_PATTERN: Readonly<RegExp> = Object.freeze(
+  /^(\(node:|ExperimentalWarning)/u,
+);
 
 export const SCRATCH_DIR = '.nx/doc-samples';
 
-export const SAMPLE_DEPENDENCIES: readonly string[] = ['zod', 'drizzle-orm', 'drizzle-zod'];
-
-export const SAMPLE_DEPENDENCY_HOST = 'packages/schema';
-
 export const SETUP_FILE = 'doc-samples';
 
-export const USAGE = 'usage: node tools/scripts/doc-sample-run.ts [--pages <dir>]';
+export const USAGE = 'usage: doc-sample-run --config <file> [--pages <dir>]';
 
 export const markerMessage = (word: string): string =>
   `unknown word "${word}"; use "fragment" or "exit=<${String(MIN_EXIT_CODE)} to ${String(MAX_EXIT_CODE)}>", one of them at most`;

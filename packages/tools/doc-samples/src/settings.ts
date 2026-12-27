@@ -11,6 +11,8 @@ export interface SampleRunSettings {
   readonly pages: readonly string[];
   readonly packagesFolder: string;
   readonly baseConfig: string;
+  readonly dependencies: readonly string[];
+  readonly dependencyHost: string;
 }
 
 export interface DocSampleSettings {
@@ -47,7 +49,7 @@ function runSettingsOf(value: unknown): SampleRunSettings | undefined {
   if (pages === undefined || packagesFolder === undefined || baseConfig === undefined) {
     return undefined;
   }
-  return { pages, packagesFolder, baseConfig };
+  return { pages, packagesFolder, baseConfig, dependencies: [], dependencyHost: '' };
 }
 
 export function docSampleSettingsOf(
