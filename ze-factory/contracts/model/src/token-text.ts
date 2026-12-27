@@ -10,8 +10,31 @@ function gitHubTokenStart(): string {
   return String.raw`(?:(?<!\p{L})|${afterColourCodeOrEscapedBreak()})gh[pousr]_`;
 }
 
+function anyCase(word: string): string {
+  return word.replaceAll(/[a-z]/gu, (letter) => `[${letter}${letter.toUpperCase()}]`);
+}
+
+function secretHeaderName(): string {
+  const suffix = `(?:${anyCase('key')}|${anyCase('token')}|${anyCase('secret')})`;
+  const xName = `(?<!://)${tokenStart()}${anyCase('x')}-[A-Za-z-]{0,128}${suffix}`;
+  return `(?:${anyCase('authorization')}|${xName}):`;
+}
+
+function headerBlank(): string {
+  return String.raw`(?:[ \t]|\\+t)`;
+}
+
+function authorizationScheme(): string {
+  const schemes = ['basic', 'bearer', 'token', 'digest', 'apikey', 'oauth', 'negotiate', 'ntlm'];
+  return `(?:${schemes.map(anyCase).join('|')})${headerBlank()}+`;
+}
+
+function headerBeforeCredential(): string {
+  return `${secretHeaderName()}${headerBlank()}*(?:${authorizationScheme()})?`;
+}
+
 function splitBeforeMoreOfTheToken(): string {
-  const startOfAnotherSecret = String.raw`[Bb]earer |(?:authorization|Authorization|AUTHORIZATION):|[Xx]-[A-Za-z-]{0,128}:|[A-Za-z0-9_.-]*(?:=|://)`;
+  const startOfAnotherSecret = String.raw`[Bb]earer |${secretHeaderName()}|[A-Za-z0-9_.-]*(?:=|://)`;
   return String.raw`\p{Cc}+(?!${startOfAnotherSecret})`;
 }
 
@@ -28,8 +51,8 @@ function jwt(): string {
   const mostHeaderSplitsThatStayFastOnHostileText = '16';
   const header = `eyJ${atLeastEight}${part}{0,${longestHeaderLineThatStaysFastOnHostileText}}(?:${split}${part}{1,${longestHeaderLineThatStaysFastOnHostileText}}){0,${mostHeaderSplitsThatStayFastOnHostileText}}`;
   const payload = `${atLeastEight}${part}*(?:${split}${part}+)*`;
-  const signature = String.raw`(?=\p{Cc}*${part})${part}*(?:${split}(?!eyJ)${part}+)*`;
   const dot = String.raw`\p{Cc}*\.`;
+  const signature = String.raw`(?=\p{Cc}*${part})${part}*(?:${split}(?!${header}${dot})${part}+)*`;
   return `${tokenStart()}${header}${dot}${payload}${dot}${signature}`;
 }
 
@@ -64,14 +87,16 @@ function withoutTokenShapes(text: string, mask: string): string {
 export function withoutTokens(text: string, mask: string): string {
   const start = tokenStart();
   const secretName = String.raw`(?:[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD)|TOKEN|SECRET|PASSWORD)`;
+  const jsonBlank = String.raw`(?:[ \t\n\r]|\\+[nrt])*`;
   const quoted = new RegExp(
-    String.raw`((?:${start}${secretName}=|["'](?:[A-Za-z][\w-]*(?:KEY|[Kk]ey)|[\w-]*(?:TOKEN|[Tt]oken|SECRET|[Ss]ecret|PASSWORD|[Pp]assword)|[Aa]uthorization)\\?["'] *: *)\\?(["']))(?:(?<!\\["'])(?:\\[\s\S]|(?!\2)[^\\])+|(?<=\\["'])(?:\\\\(?:\\[\s\S]|[^\\])|\\(?!\\|\2)|(?!\2)[^\\])+)`,
+    String.raw`((?:${start}${secretName}=|["'](?:[A-Za-z][\w-]*(?:KEY|[Kk]ey)|[\w-]*(?:TOKEN|[Tt]oken|SECRET|[Ss]ecret|PASSWORD|[Pp]assword)|[Aa]uthorization)\\?["']${jsonBlank}:${jsonBlank}|${headerBeforeCredential()})\\?(["']))(?:(?<!\\["'])(?:\\[\s\S]|(?!\2)[^\\])+|(?<=\\["'])(?:\\\\(?:\\[\s\S]|[^\\])|\\(?!\\|\2)|(?!\2)[^\\])+)`,
     'gu',
   );
-  const header = new RegExp(
-    String.raw`(authorization: *(?:[a-z]+ +)?|(?<!://)${start}x-[a-z-]{0,128}(?:key|token|secret): *)[^\s"'\\]+`,
-    'giu',
+  const unknownScheme = new RegExp(
+    String.raw`(${anyCase('authorization')}:${headerBlank()}*)(?!${authorizationScheme()})[^\s"'\\]+${headerBlank()}+[^\s"'\\]{16,}`,
+    'gu',
   );
+  const header = new RegExp(String.raw`(${headerBeforeCredential()})[^\s"'\\]+`, 'gu');
   const named = new RegExp(
     String.raw`([Bb]earer +(?=\S{16})|${start}${secretName}=(?!\$\())[^\s"'\\]+`,
     'gu',
@@ -81,6 +106,7 @@ export function withoutTokens(text: string, mask: string): string {
   return withoutTokenShapes(text, mask)
     .replaceAll(quoted, keepName)
     .replaceAll(inLink, keepName)
+    .replaceAll(unknownScheme, keepName)
     .replaceAll(header, keepName)
     .replaceAll(named, keepName);
 }
