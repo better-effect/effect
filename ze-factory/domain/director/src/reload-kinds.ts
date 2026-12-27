@@ -40,6 +40,7 @@ export const IN_PLACE_KEYS: readonly (keyof DirectorConfig)[] = Object.freeze([
   'breakers',
   'claimWalk',
   'cleanup',
+  'stateFile',
   'cloneCare',
   'disk',
   'faults',
@@ -57,6 +58,7 @@ export const IN_PLACE_KEYS: readonly (keyof DirectorConfig)[] = Object.freeze([
   'start',
   'startChecks',
   'warmStart',
+  'wipPush',
 ]);
 
 export function outOfPlaceKeysIn(keys: readonly string[]): readonly string[] {

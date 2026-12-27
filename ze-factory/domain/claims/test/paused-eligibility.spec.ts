@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { panic } from '@better-effect/kernel';
 import { claimForFreeSlots } from '../src/candidates.ts';
-import { continueOutcome, continueRun } from '../src/continue-run.ts';
+import { continueOutcome } from '../src/continue-run.ts';
 import { pausedAnswer } from '../src/paused-eligibility.ts';
 import { gapUsage } from '@better-effect/zf-model';
 import { traceText } from '@better-effect/zf-process-rules';
@@ -19,7 +19,6 @@ import { candidateRig, redIssue } from '../src/testkit/candidate-rig.ts';
 import {
   SAMPLE_AGENT,
   SAMPLE_MODEL,
-  SAMPLE_SLOT,
   sampleRun,
   sampleSlot,
   sampleSnapshot,
@@ -80,7 +79,7 @@ function walkRig(plan: string) {
   });
 }
 
-describe('paused eligibility: unit tests generated from this BDD description: Given a paused claim of the slot that continues in a state with an independence rule, When the walk of the candidates or the finish continues it, Then the eligibility check of the work model applies again, a review keeps its real independence level, and a slot that may not work the item any more is refused', () => {
+describe('paused eligibility', () => {
   it('[ADPE-01] a review by another vendor than the plan author is a go with cross-vendor (valid)', () => {
     const answer = pausedAnswer(
       snapshotOf(PLAN_OF_OTHER),
@@ -128,50 +127,62 @@ describe('paused eligibility: unit tests generated from this BDD description: Gi
     expect(r.log.events.some((event) => event.event === 'line-skipped')).toBe(true);
   });
 
-  it('[ADPE-07] the finish continuation gives the claimed run the real level (valid)', async () => {
+  it('[ADPE-07] [regression] the finish continuation gives the claimed run the real level (valid)', async () => {
     const r = walkRig(PLAN_OF_OTHER);
     const record = sampleSlot({
       run: sampleRun({ issue: ISSUE, state: 'plan-review', runId: OLD_RUN, claimRef: REF }),
     });
-    const result = await continueRun(r.ports, {
+    const result = await continueOutcome(r.ports, {
       record,
       run: record.run ?? panic(new Error('no run')),
       state: 'plan-review',
       policy: sampleVendorPolicy(),
     })({});
-    expect(result.kind === 'ok' ? result.value.independence : 'failed').toBe('cross-vendor');
+    expect(
+      result.kind === 'ok' && result.value.kind === 'continued'
+        ? result.value.claimed.independence
+        : 'failed',
+    ).toBe('cross-vendor');
   });
 
-  it('[ADPE-08] the finish continuation of a review that the slot may not do is refused and posts nothing (invalid)', async () => {
+  it('[ADPE-08] [regression] the finish continuation of a review that the slot may not do is refused and posts nothing (invalid)', async () => {
     const r = walkRig(PLAN_OF_SELF);
     const record = sampleSlot({
       run: sampleRun({ issue: ISSUE, state: 'plan-review', runId: OLD_RUN, claimRef: REF }),
     });
-    const result = await continueRun(r.ports, {
+    const result = await continueOutcome(r.ports, {
       record,
       run: record.run ?? panic(new Error('no run')),
       state: 'plan-review',
       policy: sampleVendorPolicy(),
     })({});
-    expect(result.kind).toBe('failure');
-    expect(result.kind === 'failure' ? result.error.message : '').toContain(
-      `cannot continue ${SAMPLE_SLOT}`,
-    );
+    expect(result).toStrictEqual({
+      kind: 'ok',
+      value: {
+        kind: 'refused',
+        why: 'not eligible: contributor',
+        held: 'paused-run',
+        side: 'item',
+      },
+    });
     expect(r.tracker.calls.map((call) => call.method)).not.toContain('postComment');
   });
 
-  it('[ADPE-09] the finish continuation of a run whose claim is gone is refused (exceptional)', async () => {
+  it('[ADPE-09] [regression] the finish continuation of a run whose claim is gone is refused (exceptional)', async () => {
     const r = candidateRig({ issues: [redIssue(ISSUE, ['stage:plan-review'])], refs: [REF] });
     const record = sampleSlot({
       run: sampleRun({ issue: ISSUE, state: 'plan-review', runId: OTHER_RUN, claimRef: REF }),
     });
-    const result = await continueRun(r.ports, {
+    const result = await continueOutcome(r.ports, {
       record,
       run: record.run ?? panic(new Error('no run')),
       state: 'plan-review',
       policy: sampleVendorPolicy(),
     })({});
-    expect(result.kind === 'failure' ? result.error.message : '').toContain('own claim not found');
+    expect(result).toStrictEqual({
+      kind: 'ok',
+      value: { kind: 'refused', why: 'own claim not found', held: 'paused-run', side: 'item' },
+    });
   });
 
   it('[ADPE-10] a paused run that may not continue skips with the code of the refusal, and an answer that cannot tell skips with unknown (valid, exceptional)', async () => {
@@ -182,7 +193,9 @@ describe('paused eligibility: unit tests generated from this BDD description: Gi
     })({});
     expect(result.kind === 'ok' && result.value.claimed).toStrictEqual([]);
     expect(
-      refused.log.events.filter((e) => e.event === 'line-skipped').map((e) => e.detail),
+      refused.log.events
+        .filter((event) => event.event === 'line-skipped')
+        .map((event) => event.detail),
     ).toStrictEqual([
       { issue: ISSUE, why: 'paused run not eligible: contributor', code: 'not-pickable' },
     ]);
@@ -199,9 +212,9 @@ describe('paused eligibility: unit tests generated from this BDD description: Gi
       run: sampleRun({ issue: ISSUE, state: 'plan-review', runId: OLD_RUN, claimRef: REF }),
     });
 
-  const outcomeOf = async (r: ReturnType<typeof walkRig>) => {
+  const outcomeOf = async (rig: ReturnType<typeof walkRig>) => {
     const record = recordOf();
-    return continueOutcome(r.ports, {
+    return continueOutcome(rig.ports, {
       record,
       run: record.run ?? panic(new Error('no run')),
       state: 'plan-review',
