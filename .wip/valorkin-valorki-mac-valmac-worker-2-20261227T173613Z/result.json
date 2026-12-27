@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20261227T173613Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "accept-a-test-dispute",
+  "summary": "Dispute accepted: FM-08 now pins the mapping hash of main with the two throwing Option rows. No case fails, because GREEN is on the branch. Handed to red review.",
+  "verification": "OP-43. Scenario: the two throwing Option members get MAPPING rows. Expected: FM-08 pins the hash of main with these rows. Evidence: logs/gate-2-red-proof-2.log lists [FM-08] of packages/lint/test/mapping-frozen.spec.ts as passed, with 0 failed tests, at 42482ec4. The value equals the one that the dispute measured on main 5ea12141 with only the two rows. The pin of main at 697ac0e5 (inputs/main-side copy) is the same as main's pin in the dispute. No new case.",
+  "effects": [
+    { "kind": "push" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "dispute-accepted",
+      "bodyFile": "bodies/dispute-accepted.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    { "kind": "convert-pr-to-draft" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "dispute-accept" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
