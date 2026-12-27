@@ -37,7 +37,7 @@ function notify(listener: AbortListener, event: AbortNotice): void {
   }
 }
 
-function protectedListen(source: AbortSignal, listener: () => void): void {
+function protectedListen(source: AbortSignal, listener: (event: unknown) => void): void {
   const host: unknown = Reflect.get(globalThis, 'process');
   if (typeof host !== 'object' || host === null) return;
   const load: unknown = Reflect.get(host, 'getBuiltinModule');
@@ -48,17 +48,44 @@ function protectedListen(source: AbortSignal, listener: () => void): void {
   if (typeof add === 'function') Reflect.apply(add, events, [source, listener]);
 }
 
-function subscribe(source: AbortSignal, heard: () => void, until: AbortSignal): void {
-  const backup = (): void => {
-    heard();
-  };
-  source.addEventListener('abort', heard);
-  protectedListen(source, backup);
-  until.addEventListener('abort', () => {
-    source.removeEventListener('abort', heard);
-    source.removeEventListener('abort', backup);
-  });
+interface Guard {
+  readonly hearers: Set<() => void>;
+  readonly backup: (event: unknown) => void;
 }
+
+function createSubscribe(): (source: AbortSignal, heard: () => void, until: AbortSignal) => void {
+  const guards = new WeakMap<AbortSignal, Guard>();
+  const guardOf = (source: AbortSignal): Guard => {
+    const known = guards.get(source);
+    if (known !== undefined) return known;
+    const hearers = new Set<() => void>();
+    let seen: unknown;
+    const backup = (event: unknown): void => {
+      const fresh = event !== seen;
+      seen = event;
+      if (fresh) for (const heard of hearers) heard();
+      if (!source.aborted) protectedListen(source, backup);
+    };
+    const guard = { hearers, backup };
+    guards.set(source, guard);
+    protectedListen(source, backup);
+    return guard;
+  };
+  return (source, heard, until) => {
+    source.addEventListener('abort', heard);
+    const guard = guardOf(source);
+    guard.hearers.add(heard);
+    until.addEventListener('abort', () => {
+      source.removeEventListener('abort', heard);
+      guard.hearers.delete(heard);
+      if (guard.hearers.size > 0) return;
+      source.removeEventListener('abort', guard.backup);
+      guards.delete(source);
+    });
+  };
+}
+
+const subscribe = Object.freeze(createSubscribe());
 
 function watch(sources: ReadonlySet<AbortSignal>, abort: Abort): () => void {
   const cleanup = new AbortController();
@@ -182,8 +209,17 @@ class ShimAbortSignal {
     if (this.#aborted) return;
     const targets = [this, ...this.#dependents];
     this.#dependents.clear();
-    for (const signal of targets) signal.#commit(reason);
-    for (const signal of targets) signal.#fire();
+    const committed = targets.filter((signal) => {
+      const ahead = signal === this ? [] : signal.#abortedForeignRoots();
+      if (ahead.length > 1) return false;
+      signal.#commit(ahead[0] === undefined ? reason : ahead[0].reason);
+      return true;
+    });
+    for (const signal of committed) signal.#fire();
+  }
+
+  #abortedForeignRoots(): readonly AbortSignal[] {
+    return [...this.#roots].filter((root) => !(root instanceof ShimAbortSignal) && root.aborted);
   }
 
   #commit(reason: unknown): void {
