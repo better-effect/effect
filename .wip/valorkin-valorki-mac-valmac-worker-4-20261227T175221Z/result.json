@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-4@20261227T175221Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Approve the dispute repair of [FM-08] at 42482ec4120bcb4d6eb127b807c9a54f86df6e13. The pin is the measured hash, the frozen spec otherwise matches main, and the five specs pass (430, 10, 8, 10, 51 tests, 0 failed). Tests frozen. No new follow-up.",
+  "verification": "Reviewed RED READY 42482ec4120bcb4d6eb127b807c9a54f86df6e13. The repair sets MAPPING_HASH_ON_MAIN in mapping-frozen.spec.ts:8 to 0ab9afe412ab0fefea581023567bda0a845becac20da169b9ce8060074fb3628. diff.patch and red-commit.patch change only that line. mapping.ts:212 hashes the table; seed-module-entries.ts:190 includes both members. The branch is 0 behind origin/main 697ac0e56c0b4c7537c75c12faaa091a460cca62 and [FM-08] passes, so the pin matches this table. test-report.md at that sha, exit 0: codemod-option-throws 10/0, mapping-frozen 8/0 ([FM-08] in test-runs/2), mapping-table 10/0 ([OP-43]), migrate-bare-member 51/0, migrate-option 430/0. OP-38 declaration gets a guard then the value (OP-38, OP-3434-1 to 6 and 42 to 48). OP-39 return or statement gets a guard (OP-39, OP-3434-7 to 12). OP-40 unsafe or undecidable is only reported (OP-40, OP-3434-13 to 35). OP-41 a note stays (OP-41, OP-3434-36 to 41). OP-42 no checker reports needsTypes (OP-42). OP-43 two automatic rows and this hash (OP-43, FM-08, BMU-02). OP-44 other reports stay (OP-44 in the 430; pnpm check is for GREEN and CI). OP-45 the codemod type-checks and the second run is stable (OP-45, OP-3434-52, 53; 10 tests). OP-60 local undefined uses void 0 (OP-60, OP-3434-54 to 62, 79). OP-61 a typed thunk is called whole (OP-61, OP-3434-63 to 66, 80). OP-62 a known none gets fallbackShape and no fix (OP-62, OP-3434-67 to 78, 81 to 85). pr-checks.json: Verdict failed until code review; four pending; no other failure. Body last edited 2026-12-26T22:13:23Z, before the plan verdict.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/scope/green-never-edits-frozen-paths.md",
+      "ai-sdlc/common-knowledge/pipeline/one-line-additions.md",
+      "ai-sdlc/repository/knowledge/code.md"
+    ],
+    "offPath": []
+  }
+}
