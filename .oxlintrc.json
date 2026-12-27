@@ -441,6 +441,7 @@
     "@better-effect/no-mixed-breakers": "error",
     "@better-effect/no-mixed-rate-limiters": "error",
     "@better-effect/no-raw-throw": "error",
+    "@better-effect/no-unwrap-as-throw": "error",
     "oxc/no-accumulating-spread": "error",
     "unicorn/no-abusive-eslint-disable": "error",
     "oxc/bad-array-method-on-arguments": "error",
