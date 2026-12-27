@@ -25,8 +25,13 @@ interface DeclaredPlace {
 
 interface ImportedBinding {
   readonly local: string;
-  readonly name: string;
+  readonly name: string | undefined;
   readonly specifier: ts.Expression;
+}
+
+interface PackageManifest {
+  readonly folder: string;
+  readonly value: unknown;
 }
 
 const isSubpath = (key: string): boolean => key.startsWith('.');
@@ -36,7 +41,7 @@ function targetOf(value: unknown): unknown {
 }
 
 function targetsOf(manifest: unknown): readonly string[] {
-  if (!isRecord(manifest) || manifest['bin'] !== undefined) return [];
+  if (!isRecord(manifest)) return [];
   const exported = manifest['exports'];
   const subpaths = isRecord(exported) && Object.keys(exported).some(isSubpath);
   const values = subpaths ? Object.values(exported) : [exported];
@@ -46,14 +51,20 @@ function targetsOf(manifest: unknown): readonly string[] {
     .filter((target) => target.endsWith('.ts') && !target.includes('*'));
 }
 
-function publicEntriesOf(root: string, folder: string): readonly string[] {
+function manifestsOf(root: string, folder: string): readonly PackageManifest[] {
   const manifest = `packages/${folder}/package.json`;
   const read = readJsonFile(path.join(root, manifest));
-  if (read.kind === 'ok') {
-    return targetsOf(read.value).map((target) => path.posix.join('packages', folder, target));
-  }
+  if (read.kind === 'ok') return [{ folder, value: read.value }];
   if (read.kind === 'failure' && read.error.code === MISSING_CODE) return [];
   return panic(new TypeError(`${manifest}: ${outcomeMessage(read)}`));
+}
+
+function isCommand({ value }: PackageManifest): boolean {
+  return isRecord(value) && value['bin'] !== undefined;
+}
+
+function entriesOf({ folder, value }: PackageManifest): readonly string[] {
+  return targetsOf(value).map((target) => path.posix.join('packages', folder, target));
 }
 
 function sourcesOf(root: string): SourceOf {
@@ -133,8 +144,10 @@ function importsOf(statement: ts.Statement): readonly ImportedBinding[] {
   const bindings = importClause?.namedBindings;
   const named = bindings !== undefined && ts.isNamedImports(bindings) ? bindings.elements : [];
   const whole = importClause?.name;
+  const namespace = bindings !== undefined && ts.isNamespaceImport(bindings) ? [bindings] : [];
   return [
     ...(whole === undefined ? [] : [{ local: whole.text, name: DEFAULT_NAME, specifier }]),
+    ...namespace.map((one) => ({ local: one.name.text, name: undefined, specifier })),
     ...named.map((one) => ({
       local: one.name.text,
       name: (one.propertyName ?? one.name).text,
@@ -163,8 +176,18 @@ function resolveLocal(
   const declaring = source.statements.find((one) => declaredNames(one).includes(name));
   if (declaring !== undefined) return { file, names: listedNames(declaring, name) };
   const bound = source.statements.flatMap(importsOf).find((one) => one.local === name);
-  if (bound === undefined) return undefined;
+  if (bound?.name === undefined) return undefined;
   return resolveThrough(sourceOf, { file, name: bound.name }, bound.specifier, steps);
+}
+
+function moduleNames(statement: ts.Statement): readonly string[] {
+  return [...declaredNames(statement), ...importsOf(statement).map(({ local }) => local)];
+}
+
+function defaultBindingOf(source: ts.SourceFile, statement: ts.Statement): string | undefined {
+  if (!ts.isExportAssignment(statement) || !ts.isIdentifier(statement.expression)) return undefined;
+  const { text } = statement.expression;
+  return source.statements.flatMap(moduleNames).includes(text) ? text : undefined;
 }
 
 function resolveIn(
@@ -176,12 +199,12 @@ function resolveIn(
   const source = steps > MAX_REEXPORT_STEPS ? undefined : sourceOf(file);
   if (source === undefined) return undefined;
   const declaring = source.statements.find((one) => exportedNames(one).includes(name));
-  if (declaring !== undefined && ts.isExportAssignment(declaring)) {
-    return ts.isIdentifier(declaring.expression)
-      ? resolveLocal(sourceOf, source, { file, name: declaring.expression.text }, steps)
-      : { file, names: [DEFAULT_NAME] };
+  if (declaring !== undefined) {
+    const local = defaultBindingOf(source, declaring);
+    return local === undefined
+      ? { file, names: listedNames(declaring, name) }
+      : resolveLocal(sourceOf, source, { file, name: local }, steps);
   }
-  if (declaring !== undefined) return { file, names: listedNames(declaring, name) };
   const listed = source.statements.flatMap(exportListOf).find((one) => one.name.text === name);
   if (listed === undefined) return undefined;
   const inner = { file, name: (listed.propertyName ?? listed.name).text };
@@ -209,12 +232,17 @@ function entryNames(source: ts.SourceFile | undefined): ReadonlySet<string> {
 }
 
 export function publicExportsOf(root: string): PublicExports {
+  const manifests = packageFolders(root).flatMap((folder) => manifestsOf(root, folder));
+  const commandFolders = manifests.filter(isCommand).map(({ folder }) => `packages/${folder}/`);
+  const isCommandFile = (file: string): boolean =>
+    commandFolders.some((folder) => file.startsWith(folder));
+  const entries = manifests.filter((one) => !isCommand(one)).flatMap(entriesOf);
   const sourceOf = sourcesOf(root);
   const names = new Map<string, Set<string>>();
-  for (const entry of packageFolders(root).flatMap((folder) => publicEntriesOf(root, folder))) {
+  for (const entry of entries) {
     for (const name of entryNames(sourceOf(entry))) {
       const place = resolveIn(sourceOf, { file: entry, name }, 0);
-      if (place === undefined) continue;
+      if (place === undefined || isCommandFile(place.file)) continue;
       const known = names.get(place.file) ?? new Set<string>();
       for (const one of place.names) known.add(one);
       names.set(place.file, known);
