@@ -53,8 +53,11 @@ async function expectWritten(library: 'kysely' | 'drizzle'): Promise<void> {
 
   expect(statuses(result)).toStrictEqual({ [FAILURES_ID]: 'written', [id]: 'written' });
   expect(await readFileText(dir, id)).toBe(
-    `// better-effect template ${CLI_VERSION}\n${textOf(library)}`,
+    `// better-effect template ${id} ${CLI_VERSION}\n${textOf(library)}`,
   );
+  const failures = await readFileText(dir, FAILURES_ID);
+  expect(failures.split('\n')[0]).toBe(`// better-effect template ${FAILURES_ID} ${CLI_VERSION}`);
+  expect(failures).toContain('\nexport type DatabaseFailure =');
 }
 
 const fences = (text: string): readonly string[] =>
@@ -100,7 +103,7 @@ describe('cli/templates-transaction: what is written', () => {
 
 describe('cli/templates-transaction: types', () => {
   it(
-    '[TX-04] the files compile without the libraries and refuse a missing or too narrow db',
+    '[TX-04] [regression] S-drizzle-01 the files compile without the libraries and refuse a missing or too narrow db',
     TIMEOUT,
     async () => {
       const { tsc } = await fixture();
@@ -111,7 +114,7 @@ describe('cli/templates-transaction: types', () => {
   );
 
   it(
-    '[TX-16] a synchronous Drizzle driver is a compile error that names the reason (invalid)',
+    '[TX-16] [regression] S-drizzle-02 a synchronous Drizzle driver is a compile error that names the reason (invalid)',
     TIMEOUT,
     async () => {
       const { synchronous } = await fixture();
@@ -125,7 +128,7 @@ describe('cli/templates-transaction: types', () => {
 for (const library of LIBRARIES) {
   describe(`cli/templates-transaction: ${library} at run time`, () => {
     it(
-      `[TX-05] ${library}: a value is committed and the body sees the transaction handle (valid)`,
+      `[TX-05] [regression] [B-transaction-misc02-01] S-sql-01 ${library}: a value is committed and the body sees the transaction handle (valid)`,
       TIMEOUT,
       async () => {
         const run = await played(library, 'value');
@@ -137,7 +140,7 @@ for (const library of LIBRARIES) {
     );
 
     it(
-      `[TX-06] ${library}: a typed failure rolls back and comes back unchanged (invalid)`,
+      `[TX-06] [regression] [B-transaction-misc02-03] S-sql-03 ${library}: a typed failure rolls back and comes back unchanged (invalid)`,
       TIMEOUT,
       async () => {
         const run = await played(library, 'typedFailure');
@@ -177,7 +180,7 @@ for (const library of LIBRARIES) {
     );
 
     it(
-      `[TX-10] ${library}: a lost connection at begin is ConnectionFailed and runs no body (invalid)`,
+      `[TX-10] [regression] [B-transaction-misc02-02] S-sql-02 ${library}: a lost connection at begin is ConnectionFailed and runs no body (invalid)`,
       TIMEOUT,
       async () => {
         const run = await played(library, 'beginFails');
@@ -192,7 +195,7 @@ for (const library of LIBRARIES) {
     );
 
     it(
-      `[TX-11] ${library}: an abort before COMMIT rolls back a value (exceptional)`,
+      `[TX-11] [regression] S-sql-04 ${library}: an abort before COMMIT rolls back a value (exceptional)`,
       TIMEOUT,
       async () => {
         const run = await played(library, 'abortThenValue');
@@ -212,7 +215,7 @@ for (const library of LIBRARIES) {
     );
 
     it(
-      `[TX-13] ${library}: a lost connection at COMMIT is CommitOutcomeUnknown, aborted or not (exceptional)`,
+      `[TX-13] [regression] S-sql-05 ${library}: a lost connection at COMMIT is CommitOutcomeUnknown, aborted or not (exceptional)`,
       TIMEOUT,
       async () => {
         const unknown = {
@@ -229,7 +232,7 @@ for (const library of LIBRARIES) {
     );
 
     it(
-      `[TX-14] ${library}: a serialization error at every COMMIT is tried 3 more times, then stays SerializationFailure (invalid)`,
+      `[TX-14] [regression] [B-transaction-misc02-04] ${library}: a serialization error at every COMMIT is tried 3 more times, then stays SerializationFailure (invalid)`,
       TIMEOUT,
       async () => {
         const run = await played(library, 'commitConflict');

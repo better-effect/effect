@@ -1,4 +1,4 @@
-import { MAPPING } from '@better-effect/lint';
+import { MAPPING } from '@better-effect/lint/internal';
 import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { join } from 'node:path';
