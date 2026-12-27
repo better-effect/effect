@@ -20,9 +20,10 @@ import type { Step } from './support/ci-workflow-test-support.ts';
 
 const PROCESS_FILE = 'ai-sdlc/repository/setup/upstream.md';
 
-const CLONE = /^git clone(?: --[\w-]+(?:=\S+)?)* (\S+) ai-plans\/upstream\/effect-src$/;
+const CLONE = /^git clone(?: --[\w-]+(?:=[^\s;|&]+)?)* (\S+) ai-plans\/upstream\/effect-src$/;
 
-const REFERENCE = /git clone(?: --[\w-]+(?:=\S+)?)* (\S+) ai-plans\/upstream\/effect-src\b/;
+const REFERENCE =
+  /git clone(?: --[\w-]+(?:=[^\s;|&]+)?)* ([^\s;|&]+) ai-plans\/upstream\/effect-src\b/;
 
 const CHECKOUT = /^git -C ai-plans\/upstream\/effect-src checkout ([0-9a-f]{40})$/;
 
