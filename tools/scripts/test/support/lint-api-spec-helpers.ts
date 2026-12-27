@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { settleSync, unreachable } from '@better-effect/core';
+import { unreachable } from '@better-effect/core';
 import ts from 'typescript';
 import type {
   ApiCheckReport,
@@ -148,14 +148,6 @@ export function reporting(rule: string, name: string, message: string): ApiRule 
           message,
         })),
   };
-}
-
-export function thrownBy(act: () => unknown): Error {
-  const settled = settleSync(act);
-  if (settled.kind !== 'defect') return unreachable('expected a throw, but a value came back');
-  return settled.defect instanceof Error
-    ? settled.defect
-    : unreachable('something that is not an Error was thrown');
 }
 
 export const sourceShape = (file: string): Readonly<Record<string, string>> => ({

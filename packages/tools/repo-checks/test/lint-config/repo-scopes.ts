@@ -5,14 +5,13 @@ import { BORROWED_ROWS } from '../../../../../tools/config/lint/borrowed.ts';
 import {
   gateBlocks,
   renderOxlintrc,
-  repoConfigs,
   rootBlocks,
   SCOPES,
   settingsOf,
 } from '../support/repo-lint.ts';
 import type { RepoScopes } from '../../../../../tools/config/lint/scope-names.ts';
 
-export { renderOxlintrc, repoConfigs };
+export { renderOxlintrc };
 
 export const REPO_ROOT: string = path.resolve(import.meta.dirname, '../../../../..');
 

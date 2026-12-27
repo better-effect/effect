@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import { applyDependencies, planDependencies, RELEASE_VERSIONS } from '../src/deps.ts';
 import type { DepSource, UsedImport } from '../src/deps.ts';
 import { usedImports } from '../src/upgrade/files.ts';
-import { isManifest, readJson } from './support/json-read.ts';
+import { isManifest, readJSON } from './support/json-read.ts';
 import {
   cleanupProjects,
   makeProject,
@@ -96,7 +96,7 @@ describe('upgrade-test-package-devdep', () => {
     const outcome = await valueOfOp(applyDependencies(await projectInfo(dir), plan, realPorts));
     expect(outcome.changes.filter((change) => change.action === 'removed')).toHaveLength(1);
     expect(outcome.changes.filter((change) => change.action === 'added')).toHaveLength(1);
-    const after = readJson(await readFileText(dir, 'package.json'), isManifest, 'package.json');
+    const after = readJSON(await readFileText(dir, 'package.json'), isManifest, 'package.json');
     expect(Object.keys(after.dependencies ?? {})).toEqual([
       '@better-effect/cache',
       '@better-effect/core',

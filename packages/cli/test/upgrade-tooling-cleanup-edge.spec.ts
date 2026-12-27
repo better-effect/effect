@@ -7,7 +7,7 @@ import type { CheckResult, ToolingChange } from '../src/types.ts';
 import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeOptions, UpgradeStages } from '../src/upgrade.ts';
 import { fakeWorld } from './support/fake-ports.ts';
-import { hasFields, isListOf, isManifest, isRecord, readJson } from './support/json-read.ts';
+import { hasFields, isListOf, isManifest, isRecord, readJSON } from './support/json-read.ts';
 import { containing } from './support/matchers.ts';
 import {
   cleanupProjects,
@@ -124,7 +124,7 @@ describe('[tooling-edge] quoted scripts', () => {
       setup: "echo 'a' && effect-language-service patch",
     };
     const { dir, outcome } = await applyTo({ 'package.json': manifestWith(scripts) });
-    const written = readJson(await readFileText(dir, 'package.json'), isManifest, 'package.json');
+    const written = readJSON(await readFileText(dir, 'package.json'), isManifest, 'package.json');
     expect(written.scripts).toEqual(scripts);
     for (const name of ['prepare', 'setup']) {
       expect(outcome.tooling).toContainEqual(containing({ kind: 'script-left', name }));
@@ -245,7 +245,7 @@ describe('[tooling-edge] report on disk', () => {
       upgrade({ ...BASE, cwd: dir, stages: stagesWith(tooling) }, ports),
     );
     expect(code).toBe(0);
-    const report = readJson(
+    const report = readJSON(
       await readFileText(dir, 'be-migration/report.json'),
       hasFields({ dependencies: hasFields({ tooling: isListOf(isRecord) }) }),
       'report.json',

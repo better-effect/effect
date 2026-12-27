@@ -9,7 +9,7 @@ import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeOptions, UpgradeStages } from '../src/upgrade.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import type { ExecCall, FakeWorld } from './support/fake-ports.ts';
-import { hasFields, isStringList, readJson } from './support/json-read.ts';
+import { hasFields, isStringList, readJSON } from './support/json-read.ts';
 import type { Guarded } from './support/json-read.ts';
 import {
   OXFMT_WRAPPER,
@@ -143,10 +143,10 @@ const isNotes = hasFields({ notes: isStringList });
 function record(w: FakeWorld, dir = 'be-migration'): Guarded<typeof isNotes> {
   const text = w.files.get(`${CWD}/${dir}/upgrade.json`);
   assert(text !== undefined, 'no upgrade.json written');
-  return readJson(text, isNotes, 'upgrade.json');
+  return readJSON(text, isNotes, 'upgrade.json');
 }
 
-function isPlainJson(text: string | undefined): boolean {
+function isPlainJSON(text: string | undefined): boolean {
   if (text === undefined) return false;
   return text === `${JSON.stringify(JSON.parse(text), null, 2)}\n`;
 }
@@ -213,7 +213,7 @@ describe('[upgrade-format] with fake ports', () => {
       ),
     ).toBe(0);
     expect(formatterCalls(w)).toEqual([]);
-    expect(isPlainJson(w.files.get(`${CWD}/be-migration/report.json`))).toBe(true);
+    expect(isPlainJSON(w.files.get(`${CWD}/be-migration/report.json`))).toBe(true);
   });
 
   it('[upgrade-format] notes a failing formatter, keeps the text and keeps the exit code', async () => {
@@ -227,7 +227,7 @@ describe('[upgrade-format] with fake ports', () => {
     const notes = record(w).notes.join('\n');
     expect(notes).toContain('oxfmt');
     expect(notes).toContain('boom');
-    expect(isPlainJson(w.files.get(`${CWD}/be-migration/report.json`))).toBe(true);
+    expect(isPlainJSON(w.files.get(`${CWD}/be-migration/report.json`))).toBe(true);
   });
 
   it('[upgrade-format] formats only the report files when no stage changed a source file', async () => {

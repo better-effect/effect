@@ -14,6 +14,7 @@ export const PRESET_NAMES: readonly PresetName[] = [
   'adopt',
 ];
 export const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..', '..');
+export const MISSING_COMMAND = 'be-no-such-command-712';
 
 export function fullId(id: string): string {
   return `${PLUGIN_PREFIX}/${id}`;

@@ -9,9 +9,9 @@ import { removeTemporaryFolders, temporaryFolder } from './temporary-folders.ts'
 
 export const NODE_ARGS: readonly string[] = Object.freeze(['--conditions=@better-effect/source']);
 
-export const SOURCE = 'src/a.ts';
+const SOURCE = 'src/a.ts';
 
-export const BASE_SPEC = 'other/test/x.spec.ts';
+const BASE_SPEC = 'other/test/x.spec.ts';
 
 export const RED_SPEC = 'pkg/test/a.spec.ts';
 
