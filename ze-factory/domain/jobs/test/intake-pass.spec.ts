@@ -198,4 +198,38 @@ describe('intake pass: a model reads an unchanged deferred issue once, and the p
       ).toStrictEqual([1, 0, 1, 0]);
     }
   });
+
+  it('[KPS-11] a wait and a stage of an event in plan go only with both keys on (invalid, valid)', async () => {
+    const body = '## Check command\n\n```sh\ngh pr view 5006\n```';
+    const labels = ['priority:P2', 'stage:plan', 'wait:owner'];
+    const event = { number: 7, labels, body, title: 'event: it ends' };
+    const kept = [...labels, 'kind:tracking'];
+    const rows = [
+      { keys: { setsKinds: true }, after: kept },
+      { keys: { setsKinds: true, clearsEvents: false }, after: kept },
+      { keys: { setsKinds: true, clearsEvents: true }, after: ['priority:P2', 'kind:tracking'] },
+      { keys: { clearsEvents: true }, after: labels },
+    ];
+    for (const { keys, after } of rows) {
+      const config = { ...OFF, intake: { ...OFF.intake, ...keys } };
+      const { world, node, rig } = rigOf([sampleIssue(event)], config);
+      await pass(node, rig, [boardIssue(7, labels, { title: event.title, body })]);
+      expect(world.tracker.labelsOf(7)).toStrictEqual(after);
+    }
+  });
+
+  it('[KPS-12] an issue that did not fit into the list is not taken as read (valid)', async () => {
+    const { node, rig } = rigOf();
+    const limits = { limit: 1, perPlanner: 1, perPass: 1 };
+    const narrow = { ...rig, ports: { ...rig.ports, intake: kitPorts(rig.sim.board, limits) } };
+    const both = [deferred(), deferred({ number: 6, createdAt: '2026-12-02T00:00:00Z' })];
+    const seen: (readonly number[])[] = [];
+    const sends: number[] = [];
+    for (let at = 0; at < 3; at += 1) {
+      sends.push(await pass(node, narrow, both));
+      seen.push(lastDeferred(node));
+    }
+    expect(sends).toStrictEqual([1, 1, 0]);
+    expect(seen.slice(0, 2)).toStrictEqual([[5], [6]]);
+  });
 });

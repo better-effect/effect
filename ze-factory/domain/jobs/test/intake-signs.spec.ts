@@ -114,7 +114,10 @@ describe('intake signs: the texts of an issue that name its kind label, the chec
       targetOf('Issue 1', ['stage:red'], SENTENCE),
       targetOf('Issue 1', ['epic'], SENTENCE),
       targetOf('Issue 1', ['release'], SENTENCE),
-    ]).toStrictEqual([PERSON, undefined, undefined, undefined, undefined]);
+      targetOf('Issue 1', ['wait:owner'], SENTENCE),
+      targetOf('Issue 1', ['kind:decision'], SENTENCE),
+      targetOf('Issue 1', ['blocked'], SENTENCE),
+    ]).toStrictEqual([PERSON, ...Array.from({ length: 7 }, () => undefined)]);
   });
 
   it('[KSI-06] the check blocks of #5086, #5129, #5213 and #5214, and each allowed start of a command, are check commands (valid)', () => {
@@ -153,6 +156,10 @@ describe('intake signs: the texts of an issue that name its kind label, the chec
       'gh api --field title=x repos/octo/repo/issues',
       'gh api --raw-field title=x repos/octo/repo/issues',
       'gh api --input body.json repos/octo/repo/issues',
+      'gh api -XDELETE repos/octo/repo',
+      'gh api --method=DELETE repos/octo/repo',
+      'gh api --field=title=x repos/octo/repo/issues',
+      'gh api --input=body.json repos/octo/repo/issues',
       'gh pr view 1 && gh pr close 1',
       'gh pr view 1; gh pr close 1',
       'gh pr view 1 | sh',

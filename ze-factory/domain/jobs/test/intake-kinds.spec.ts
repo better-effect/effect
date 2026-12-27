@@ -1,9 +1,10 @@
 import { describe, expect, it } from '@rstest/core';
-import { fakeClock, run } from '@better-effect/kernel';
+import { fakeClock, op, run } from '@better-effect/kernel';
 import { cancellation } from '@better-effect/kernel/internal';
 import { claimRef } from '@better-effect/tools-pick';
 import { isoOf } from '@better-effect/zf-model';
-import type { Board, IssueSnapshot, TrackerComment } from '@better-effect/zf-model';
+import type { Board, IssueSnapshot, TrackerComment, TrackerError } from '@better-effect/zf-model';
+import type { HeldItem } from '@better-effect/zf-ports';
 import {
   SAMPLE_REPOSITORY,
   SAMPLE_TIME,
@@ -12,7 +13,7 @@ import {
   sampleIssue,
 } from '@better-effect/zf-testkit';
 import { setKinds } from '../src/intake-kinds.ts';
-import type { KindInput } from '../src/intake-kinds.ts';
+import type { KindInput, KindPorts } from '../src/intake-kinds.ts';
 import { boardIssue, boardPull, inMinutes, value } from '../src/testkit/index.ts';
 
 const CHECK = '## Check command\n\n```sh\ngh pr view 5006\n```';
@@ -161,7 +162,7 @@ describe('intake kinds: the pass sets the kind label that the text of an issue a
 
   it('[KLA-06] an open PR, a claim ref and a live claim each stop all writes on an event in plan, and an expired or released claim does not (invalid)', async () => {
     const found = rig(
-      [1, 2, 3, 4, 5].map((number) => eventOf(number, IN_PLAN, CHECK)),
+      range(6).map((number) => eventOf(number, IN_PLAN, CHECK)),
       {
         3: [commentOf(claimLine(inMinutes(10)))],
         4: [commentOf(claimLine(inMinutes(-10)), 40)],
@@ -176,16 +177,17 @@ describe('intake kinds: the pass sets the kind label that the text of an issue a
     const set = await apply(found, {
       board: found.boardNow({
         pulls: [boardPull(50, 1)],
-        claimRefs: new Set([claimRef('plan', 2)]),
+        claimRefs: new Set([claimRef('plan', 2), claimRef('red', 6)]),
       }),
     });
     expect(numbersAdded(found.tracker)).toStrictEqual([4, 5]);
-    expect([1, 2, 3].map((number) => found.tracker.labelsOf(number))).toStrictEqual([
+    expect([1, 2, 3, 6].map((number) => found.tracker.labelsOf(number))).toStrictEqual([
+      IN_PLAN,
       IN_PLAN,
       IN_PLAN,
       IN_PLAN,
     ]);
-    expect(signedOf(set.signed)).toStrictEqual([1, 2, 3, 4, 5]);
+    expect(signedOf(set.signed)).toStrictEqual(range(6));
     expect(set.labelled).toBe(2);
   });
 
@@ -286,6 +288,10 @@ describe('intake kinds: the pass sets the kind label that the text of an issue a
     expect(numbersAdded(many.tracker)).toStrictEqual(range(20));
     expect(signedOf(set.signed)).toStrictEqual(range(21));
     expect(set.labelled).toBe(20);
+    const held = rig([...range(21).map((number) => eventOf(number, IN_PLAN, CHECK)), personOf(22)]);
+    const pulls = range(21).map((number) => boardPull(50 + number, number));
+    await apply(held, { board: held.boardNow({ pulls }) });
+    expect(numbersAdded(held.tracker)).toStrictEqual([22]);
   });
 
   it('[KLA-12] one failed write does not stop the walk, and two in a row end it (exceptional)', async () => {
@@ -335,5 +341,62 @@ describe('intake kinds: the pass sets the kind label that the text of an issue a
     expect(eventsOf(found.log, 'kind-failed')).toStrictEqual([{ issue: 8, why: 'read-back' }]);
     expect(eventsOf(found.log, 'kind-set')).toStrictEqual([]);
     expect(set.labelled).toBe(0);
+    const back = rig([eventOf(5, IN_PLAN, CHECK)]);
+    back.tracker.before('issue', () => {});
+    back.tracker.before('issue', () => {
+      back.tracker.setLabels(5, ['priority:P2', 'stage:plan', 'kind:tracking']);
+    });
+    const stayed = await apply(back);
+    expect(eventsOf(back.log, 'kind-failed')).toStrictEqual([{ issue: 5, why: 'read-back' }]);
+    expect(eventsOf(back.log, 'kind-set')).toStrictEqual([]);
+    expect(stayed.labelled).toBe(0);
+  });
+
+  it('[KLA-15] a batch item with no comments is read alone, so a live claim or a read that fails stops the writes (exceptional)', async () => {
+    for (const fails of [false, true]) {
+      const found = rig([eventOf(5, IN_PLAN, CHECK)], {
+        5: [commentOf(claimLine(inMinutes(10)))],
+      });
+      const batches: (readonly number[])[] = [];
+      const heldItems: NonNullable<KindPorts['tracker']['heldItems']> = (numbers) =>
+        op<{ errors: TrackerError }>('test-held-items')(async () => {
+          batches.push(numbers);
+          const issue = found.tracker.issueOf(5);
+          const items = new Map<number, HeldItem>();
+          if (issue !== undefined) items.set(5, { issue, comments: undefined, blockers: [] });
+          return Promise.resolve(items);
+        });
+      if (fails) found.tracker.failNext('comments', 'outage');
+      const tracker = { ...found.tracker, heldItems };
+      await value(setKinds({ tracker, log: found.log }, found.input({ batch: 10 })));
+      expect(batches).toStrictEqual([[5]]);
+      expect(writesOf(found.tracker)).toStrictEqual([]);
+      expect(eventsOf(found.log, 'kind-failed')).toStrictEqual(
+        fails ? [{ issue: 5, why: 'fake comments failed: outage' }] : [],
+      );
+    }
+  });
+
+  it('[KLA-16] with the removal off an open PR, a claim ref and a live claim still stop the label on an event in plan (invalid)', async () => {
+    const found = rig(
+      [1, 2, 3, 4].map((number) => eventOf(number, IN_PLAN, CHECK)),
+      { 3: [commentOf(claimLine(inMinutes(10)))] },
+    );
+    await apply(found, {
+      clears: false,
+      board: found.boardNow({
+        pulls: [boardPull(50, 1)],
+        claimRefs: new Set([claimRef('plan', 2)]),
+      }),
+    });
+    expect(writesOf(found.tracker)).toStrictEqual([['addLabel', 4, 'kind:tracking']]);
+  });
+
+  it('[KLA-17] the check command is read from the fresh issue, so a command that left the body keeps the wait for the owner (invalid)', async () => {
+    const found = rig([eventOf(5, IN_PLAN, CHECK)]);
+    const stale = found.boardNow();
+    await value(found.tracker.editIssueBody(5, 'No command here.'));
+    await apply(found, { board: stale });
+    expect(found.tracker.labelsOf(5)).toStrictEqual(['priority:P2', 'wait:owner', 'kind:tracking']);
   });
 });
