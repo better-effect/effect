@@ -5,7 +5,6 @@ import type { RuleFix, RuleNeeds } from './catalogue/row-types.ts';
  * @see https://better-effect.dev/api/lint/RuleName
  */
 export type RuleName =
-  | 'airlock-needs-library-call'
   | 'no-unsafe-transient'
   | 'core-mcwa-only'
   | 'explicit-return-type'
