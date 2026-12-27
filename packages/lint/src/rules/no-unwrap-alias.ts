@@ -88,7 +88,7 @@ export const noUnwrapAliasRule: YagniRule = Object.freeze(
             isUnwrap: exportCallees(context, program, {
               name: UNWRAP,
               modules,
-              throughChains: true,
+              followsRuntimeValue: true,
             }),
             exportsUnwrap: exportSourceTest(context, modules),
           };
