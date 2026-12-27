@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261227T095948Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "send-a-decision-to-a-person",
+  "summary": "Owner decision required on #5251 under weakens-a-check. Option 1 relaxes the current-run SHA requirement and option 2 skips the dispute acceptance marker. No pick was made. Leave #589 unchanged.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "models-disagree",
+      "bodyFile": "bodies/owner.md"
+    },
+    {
+      "kind": "add-label",
+      "label": "wait:owner"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ze-factory/docs/runner/effects-and-writes.md",
+      "ai-sdlc/common-knowledge/decisions/model-decisions.md"
+    ],
+    "offPath": []
+  }
+}
