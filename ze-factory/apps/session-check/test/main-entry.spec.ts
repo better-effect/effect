@@ -1,10 +1,11 @@
 import { spawn } from 'node:child_process';
-import type { ChildProcess } from 'node:child_process';
+import type { ChildProcess, ChildProcessByStdio } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execPath } from 'node:process';
+import type { Readable } from 'node:stream';
 import { text } from 'node:stream/consumers';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { DEFAULT_CLOCK } from '@better-effect/kernel';
@@ -54,10 +55,16 @@ function started(): Started {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   children.push(child);
-  const ended = Promise.all([text(child.stdout), text(child.stderr), once(child, 'close')]).then(
-    ([stdout, stderr]) => ({ status: child.exitCode, stdout, stderr }),
-  );
-  return { child, folder, ended };
+  return { child, folder, ended: endedOf(child) };
+}
+
+async function endedOf(child: ChildProcessByStdio<null, Readable, Readable>): Promise<Ended> {
+  const [stdout, stderr] = await Promise.all([
+    text(child.stdout),
+    text(child.stderr),
+    once(child, 'close'),
+  ]);
+  return { status: child.exitCode, stdout, stderr };
 }
 
 async function requested(folder: string): Promise<boolean> {
