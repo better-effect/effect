@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-4@20261227T173801Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "write-the-plan-verdict",
+  "summary": "Approved plan review round 4. No critical finding. The export, z, and kept-decode fixes still hold. The plan gap, the MCL-24 dispute, and the kept tagged schema are in the plan. Two notes, no follow-up.",
+  "verification": "Read inputs/issue.md (Base 697ac0e56), inputs/plan-base-check.txt exit 0 (no listed file changed), inputs/changed-lint.txt exit 1 (2 findings, both doc comments on packages/lint/src/mapping/site-keys.ts, which the plan deletes), inputs/plan-proof.md (10 specs, 0 failed, on ad286d5e5 with inputs/plan-proof.patch), and CI 51928735268 (toEqual in MCL-24 only). On main 697ac0e56 I read the catalogue row, site-keys.ts, migrate-schema.ts, isInsideKept, the guide Model.Class paragraph, DL-134, D-34, SP-37, DV-50 and C28. Criterion 1: a plain Model.Class becomes User, UserInsert, UserUpdate, UserJson and type User; proof counts 124, 48 and 2. Criterion 2: a class that must stay, including a decode inside a kept tagged schema, is reported and unchanged; those specs plus tagged 62 and codemod-tagged 4, all 0 failed. Criterion 3: pnpm check is the named command and did not run; the known gate failure is the toEqual the plan changes to toStrictEqual.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "red",
+      "row": "plan-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/tasks/work-a-work-order.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/routes/in-plan.md",
+      "ai-sdlc/routes/in-plan-review.md",
+      "ai-sdlc/humans-readme/state-diagram.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/commands/merge-main.md",
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/gates/gates.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/inbox/unwired/common-knowledge/states/plan.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/responsibilities/red-review/check-the-form.md",
+      "ai-sdlc/responsibilities/green/report-a-lint-plan-gap.md",
+      "ai-sdlc/inbox/unwired/common-knowledge/states/implementation.md",
+      "ai-sdlc/repository/setup/build.md",
+      "ai-sdlc/responsibilities/plan/answer-plan-findings.md",
+      "ai-sdlc/inbox/unwired/common-knowledge/code-structure/conversion-of-our-own-code.md",
+      "ai-sdlc/responsibilities/plan/list-the-files.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/responsibilities/work/write-the-result.md"
+    ],
+    "offPath": []
+  }
+}
