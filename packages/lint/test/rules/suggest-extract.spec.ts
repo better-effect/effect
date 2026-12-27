@@ -2,9 +2,19 @@ import { join } from 'node:path';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
+import { hiddenSpanCases } from '../support/hidden-span.ts';
 import { createSuggestExtractRule } from '../../src/rules/suggest-extract.ts';
 
 const lines = (...rows: string[]): string => rows.join('\n');
+
+const spanCopies = (...calls: string[]): string =>
+  lines(
+    "import { op } from '@better-effect/core';",
+    "import { withSpan } from '@better-effect/opentelemetry';",
+    "import { retry } from '@better-effect/schedule';",
+    "const a = op('loadA')(async () => 1);",
+    ...calls.map((call, index) => `export const copy${String(index)} = ${call};`),
+  );
 
 const CASE_DIR = join(import.meta.dirname, 'suggest-extract-cases');
 const CASE_FILE = join(CASE_DIR, 'case.ts');
@@ -201,6 +211,67 @@ const valid: ValidCase[] = [
       "export const three = traced('load', a);",
     ),
   },
+  ...hiddenSpanCases(
+    { parameter: 'SPW-28', constant: 'SPW-29', namespace: 'SPW-30', nestedVar: 'SPW-31' },
+    ['declare const base: never;'],
+    (span) => [`${span}('load', base);`, `${span}('load', base);`, `${span}('load', base);`],
+  ),
+  {
+    name: '[SPW-32] valid, span names that differ only in spaces are different combinations',
+    code: spanCopies(
+      "withSpan('load one', a)",
+      "withSpan('loadone', a)",
+      "withSpan('load  one', a)",
+    ),
+  },
+  {
+    name: '[SPW-33] valid, template span names that differ only in spaces are different combinations',
+    code: spanCopies(
+      'withSpan(`load one`, a)',
+      'withSpan(`loadone`, a)',
+      'withSpan(`load  one`, a)',
+    ),
+  },
+  {
+    name: '[SPW-34] valid, an underscore between digits is a part of the span name',
+    code: spanCopies("withSpan('job1_0', a)", "withSpan('job10', a)", "withSpan('job1_0', a)"),
+  },
+  {
+    name: '[SPW-35] valid, retries of spans whose names differ only in spaces are different combinations',
+    code: spanCopies(
+      "retry(withSpan('load one', a), { times: 2 })",
+      "retry(withSpan('loadone', a), { times: 2 })",
+      "retry(withSpan('load  one', a), { times: 2 })",
+    ),
+  },
+  {
+    name: '[SPW-36] valid, retries of spans whose template names differ only in spaces are different combinations',
+    code: spanCopies(
+      'retry(withSpan(`load one`, a), { times: 2 })',
+      'retry(withSpan(`loadone`, a), { times: 2 })',
+      'retry(withSpan(`load  one`, a), { times: 2 })',
+    ),
+  },
+  {
+    name: '[SPW-37] valid, retries of spans whose names differ in an underscore between digits are different combinations',
+    code: spanCopies(
+      "retry(withSpan('job1_0', a), { times: 2 })",
+      "retry(withSpan('job10', a), { times: 2 })",
+      "retry(withSpan('job1_0', a), { times: 2 })",
+    ),
+  },
+  {
+    name: '[SPW-38] valid, an underscore between digits is a part of an option key',
+    code: spanCopies(
+      "withSpan('load', a, { attributes: { job1_0: 1 } })",
+      "withSpan('load', a, { attributes: { job10: 1 } })",
+      "withSpan('load', a, { attributes: { job1_0: 1 } })",
+    ),
+  },
+  {
+    name: '[SPW-45] [regression] valid, an underscore between letters is a part of the span name',
+    code: spanCopies("withSpan('job_a', a)", "withSpan('joba', a)", "withSpan('job_a', a)"),
+  },
 ];
 
 const invalid: InvalidCase[] = [
@@ -354,6 +425,71 @@ const invalid: InvalidCase[] = [
       "export const three = withSpan('load', a);",
     ),
     errors: [reportAt('repeatedPolicy', 6, 22, { combination: "withSpan('load',·)", count: 3 })],
+    output: null,
+  },
+  {
+    name: '[SPW-39] spaces between tokens and separators in numbers do not make a combination different',
+    code: spanCopies(
+      "withSpan('load one', a, { attributes: { size: 1_000 } })",
+      "withSpan( 'load one' , a, {attributes:{size:1000}})",
+      "withSpan('load one', a, { attributes: { size: 1000 } })",
+    ),
+    errors: [
+      reportAt('repeatedPolicy', 7, 22, {
+        combination: "withSpan('load one',·,{attributes:{size:1000}})",
+        count: 3,
+      }),
+    ],
+    output: null,
+  },
+  {
+    name: '[SPW-40] a separator between hexadecimal letters does not make a combination different',
+    code: spanCopies(
+      "withSpan('load', a, { attributes: { size: 0xA_B } })",
+      "withSpan('load', a, { attributes: { size: 0xAB } })",
+      "withSpan('load', a, { attributes: { size: 0xA_B } })",
+    ),
+    errors: [
+      reportAt('repeatedPolicy', 7, 22, {
+        combination: "withSpan('load',·,{attributes:{size:0xAB}})",
+        count: 3,
+      }),
+    ],
+    output: null,
+  },
+  {
+    name: '[SPW-41] a separator beside one hexadecimal letter does not make a combination different',
+    code: spanCopies(
+      "withSpan('load', a, { attributes: { low: 0x1_A, high: 0xA_1 } })",
+      "withSpan('load', a, { attributes: { low: 0x1A, high: 0xA1 } })",
+      "withSpan('load', a, { attributes: { low: 0x1_A, high: 0xA_1 } })",
+    ),
+    errors: [
+      reportAt('repeatedPolicy', 7, 22, {
+        combination: "withSpan('load',·,{attributes:{low:0x1A,high:0xA1}})",
+        count: 3,
+      }),
+    ],
+    output: null,
+  },
+  {
+    name: '[SPW-60] [regression] a default uses the import before a const of the body',
+    code: lines(
+      "import { withSpan } from '@better-effect/opentelemetry';",
+      'declare const work: never;',
+      "function go(x = [withSpan('load', work), withSpan('load', work), withSpan('load', work)]) { const withSpan = 0; }",
+    ),
+    errors: [reportAt('repeatedPolicy', 3, 66, { combination: "withSpan('load',·)", count: 3 })],
+    output: null,
+  },
+  {
+    name: '[SPW-61] [regression] a default uses the import before a const of another name',
+    code: lines(
+      "import { withSpan } from '@better-effect/opentelemetry';",
+      'declare const work: never;',
+      "function go(x = [withSpan('load', work), withSpan('load', work), withSpan('load', work)]) { const other = 0; }",
+    ),
+    errors: [reportAt('repeatedPolicy', 3, 66, { combination: "withSpan('load',·)", count: 3 })],
     output: null,
   },
 ];

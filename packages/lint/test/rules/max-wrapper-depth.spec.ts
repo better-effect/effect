@@ -3,6 +3,7 @@ import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
+import { hiddenSpanCases } from '../support/hidden-span.ts';
 import type { ExpectedReport, ExpectedSuggestion } from '../support/cases.ts';
 import { maxWrapperDepthRule } from '../../src/rules/max-wrapper-depth.ts';
 
@@ -35,6 +36,25 @@ const valid: ValidCase[] = [
       'const base = op()(async () => 1);',
       'export const a = retry(timeout(retry(timeout(base))));',
       'export const b = custom(custom(custom(base)));',
+    ),
+  },
+  ...hiddenSpanCases(
+    { parameter: 'SPW-23', constant: 'SPW-24', namespace: 'SPW-25', nestedVar: 'SPW-26' },
+    [
+      "import { timeout } from '@better-effect/core';",
+      "import { retry } from '@better-effect/schedule';",
+      'declare const base: never;',
+    ],
+    (span) => [`return retry(timeout(${span}('load', base), 500), { times: 2 });`],
+  ),
+  {
+    name: '[SPW-27] valid, a parameter named `retry` hides the import',
+    code: lines(
+      "import { shield, timeout } from '@better-effect/core';",
+      "import { retry } from '@better-effect/schedule';",
+      'declare const base: never;',
+      'type Local = (value: unknown) => unknown;',
+      'export const go = (retry: Local) => retry(timeout(shield(base), 500));',
     ),
   },
 ];
@@ -242,6 +262,30 @@ const invalid: InvalidCase[] = [
         },
       ]),
     ],
+    output: null,
+  },
+  {
+    name: '[SPW-58] [regression] a default uses the import before a const of the body',
+    code: lines(
+      "import { withSpan } from '@better-effect/opentelemetry';",
+      "import { retry } from '@better-effect/schedule';",
+      "import { timeout } from '@better-effect/core';",
+      'declare const work: never;',
+      "function go(x = retry(timeout(withSpan('load', work), 500), { times: 2 })) { const withSpan = 0; }",
+    ),
+    errors: [reportAt('wrapperTooDeep', 5, 17, { depth: 3, max: 2 })],
+    output: null,
+  },
+  {
+    name: '[SPW-59] [regression] a default uses the import before a const of another name',
+    code: lines(
+      "import { withSpan } from '@better-effect/opentelemetry';",
+      "import { retry } from '@better-effect/schedule';",
+      "import { timeout } from '@better-effect/core';",
+      'declare const work: never;',
+      "function go(x = retry(timeout(withSpan('load', work), 500), { times: 2 })) { const other = 0; }",
+    ),
+    errors: [reportAt('wrapperTooDeep', 5, 17, { depth: 3, max: 2 })],
     output: null,
   },
 ];

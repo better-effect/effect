@@ -107,6 +107,25 @@ describe('isImportedCallee', () => {
     expect(isImportedCallee(context, calleeOf(parsed, 'f'))).toBe(false);
   });
 
+  it('[SPW-64] is true for a call in a parameter default when the body declares the name', () => {
+    const parsed = parse(
+      `import { f } from 'lib';\nfunction inner(a = f()) { const f = 0; return [a, f]; }`,
+    );
+    expect(isImportedCallee(contextOf(parsed), calleeOf(parsed, 'f'))).toBe(true);
+  });
+
+  it('[SPW-65] is false for a local alias of the same name', () => {
+    const parsed = parse(
+      `import { f } from 'lib';\nnamespace N { export const g = () => 0; }\nnamespace M { import f = N.g; f(); }`,
+    );
+    expect(isImportedCallee(contextOf(parsed), calleeOf(parsed, 'f'))).toBe(false);
+  });
+
+  it('[SPW-66] [regression] is true beside a local type of the same name', () => {
+    const parsed = parse(`import { f } from 'lib';\nfunction inner() { type f = string; f(); }`);
+    expect(isImportedCallee(contextOf(parsed), calleeOf(parsed, 'f'))).toBe(true);
+  });
+
   it('is false for callees without an identifier root (exceptional)', () => {
     const parsed = parse(`import { f } from 'lib';\nf()();\n(0, f)();\nobj.a.b();`);
     const context = contextOf(parsed);

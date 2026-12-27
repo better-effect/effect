@@ -4,6 +4,7 @@ import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import type { ExpectedReport } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
+import { hiddenSpanCases } from '../support/hidden-span.ts';
 import { noLeakedSecretRule } from '../../src/rules/no-leaked-secret.ts';
 
 const NAME = 'no-leaked-secret';
@@ -179,6 +180,15 @@ const valid: ValidCase[] = [
       "export const run = (key: Redacted<string>) => traced('load', load, { attributes: { key: reveal(key) } });",
     ),
   },
+  ...hiddenSpanCases(
+    { parameter: 'SPW-19', constant: 'SPW-20', namespace: 'SPW-21', nestedVar: 'SPW-22' },
+    [
+      "import { reveal } from '@better-effect/config';",
+      'declare const base: unknown;',
+      'declare const key: never;',
+    ],
+    (span) => [`return ${span}('load', base, { attributes: { key: reveal(key) } });`],
+  ),
 ];
 
 const invalid: InvalidCase[] = [
@@ -378,6 +388,30 @@ const invalid: InvalidCase[] = [
       'export const header = (apiKey: Redacted<string>): string => `Bearer ${reveal(apiKey)}`;',
     ),
     [at('leakedSecret', 3, 71, 'reveal(apiKey)', undefined)],
+    null,
+    {},
+  ),
+  invalid1(
+    '[SPW-56] [regression] a default uses the import before a const of the body',
+    lines(
+      "import { withSpan } from '@better-effect/opentelemetry';",
+      "import { reveal } from '@better-effect/config';",
+      'declare const key: never, work: never;',
+      "function go(x = withSpan('load', work, { attributes: { id: reveal(key) } })) { const withSpan = 0; }",
+    ),
+    [at('leakedSecret', 4, 60, 'reveal(key)', undefined)],
+    null,
+    {},
+  ),
+  invalid1(
+    '[SPW-57] [regression] a default uses the import before a const of another name',
+    lines(
+      "import { withSpan } from '@better-effect/opentelemetry';",
+      "import { reveal } from '@better-effect/config';",
+      'declare const key: never, work: never;',
+      "function go(x = withSpan('load', work, { attributes: { id: reveal(key) } })) { const other = 0; }",
+    ),
+    [at('leakedSecret', 4, 60, 'reveal(key)', undefined)],
     null,
     {},
   ),
