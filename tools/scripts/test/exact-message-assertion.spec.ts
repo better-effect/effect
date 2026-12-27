@@ -109,4 +109,36 @@ describe('exact-message-assertion', () => {
       existsSync(path.resolve(ROOT, 'ai-sdlc/responsibilities/red-review/check-the-failure.md')),
     ).toBe(true);
   });
+
+  it('[EMA-10] one line of a message and the joined lines of a message are reported', () => {
+    expectPartial("expect(p.message[0]).toContain('How');", 'expect(p.message[0])');
+    expectPartial("expect(all[0]?.message[0]).toContain('How');", 'expect(all[0]?.message[0])');
+    expectPartial("expect(p.message?.[1]).toMatch('How');", 'expect(p.message?.[1])');
+    expectPartial('expect(p.message.at(-1)).toMatch(/How/);', 'expect(p.message.at(-1))');
+    expectPartial("expect(p.message.join(' ')).toContain('How');", "expect(p.message.join(' '))");
+    expectPartial("expect(p?.message?.join('')).toContain('How');", "expect(p?.message?.join(''))");
+    expectPartial("expect((p?.message)[0]).toContain('How');", 'expect((p?.message)[0])');
+  });
+
+  it('[EMA-11] the goal of a lint row is a text, so a partial assertion of it is reported', () => {
+    expectPartial("expect(row?.goal).toContain('`airlockSync`');", 'expect(row?.goal)');
+    expectPartial("expect(row['goal']).toMatch(/border/);", "expect(row['goal'])");
+  });
+
+  it('[EMA-12] [regression] whole asserts of these reads, and an index or a join of another value, are silent', () => {
+    expectSilent(
+      "expect(p.message).toStrictEqual(['How to fix it', 'Use op.']);",
+      "expect(p.message[0]).toBe('How to fix it');",
+      "expect(p.message.join(' ')).toMatch(/^How to fix it$/);",
+      "expect(row?.goal).toBe('Only a border folder holds an airlock.');",
+      "expect(outcome.lines.join('\\n')).toContain('usage');",
+      "expect(lines[0]).toContain('usage');",
+      "expect(goal).toContain('usage');",
+      "expect(p.message[key]).toContain('usage');",
+      "expect(p.message.split(' ')).toContain('usage');",
+      "expect(p.goal[0]).toContain('usage');",
+      "expect(read(p.message)).toContain('usage');",
+      "expect(p.message[0].code).toContain('usage');",
+    );
+  });
 });

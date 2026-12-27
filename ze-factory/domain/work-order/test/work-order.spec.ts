@@ -2,7 +2,13 @@ import { unreachable } from '@better-effect/core';
 import { fakeClock, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { WORK_STATE_NAMES, attemptGit, serialLock, valueOp } from '@better-effect/zf-model';
+import {
+  WORK_STATE_NAMES,
+  attemptGit,
+  opMeter,
+  serialLock,
+  valueOp,
+} from '@better-effect/zf-model';
 import type { ExecError } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
 import type { PullCheck, QueueState, TrackerComment, WorkState } from '@better-effect/zf-model';
@@ -1515,5 +1521,39 @@ describe('work-order inputs beside the prepare: unit tests generated from this B
       { newest: 0, next: 1 },
       { newest: 0, next: 2 },
     ]);
+  });
+
+  it('[ADWO-119] with wip on and a branch wip/<issue> on the remote the order lists the input that names the fetched branch, and with wip off it reads nothing of it (valid, invalid)', async () => {
+    const git = { remote: { 'origin/main': HEAD, [`wip/${String(ISSUE)}`]: SAMPLE_SHA } };
+    for (const wip of [true, false]) {
+      const b = bed({ state: 'red', comments: PLAN_OK, git });
+      const out = valueOf(await run(prepareOrder({ ...b.context, wip }, b.claimed)));
+      const names = out.kind === 'ordered' ? out.order.inputs.map((input) => input.name) : [];
+      expect(names.includes('wip-branch.md')).toBe(wip);
+      const text = b.files.texts.get(`${SAMPLE_RUN_DIR}/inputs/wip-branch.md`) ?? '';
+      expect(text.includes(`origin/wip/${String(ISSUE)}`)).toBe(wip);
+      const fetched = b.git.calls.filter((call) => call.args.includes(`wip/${String(ISSUE)}`));
+      expect(fetched.map((call) => call.method)).toStrictEqual(wip ? ['remoteHead', 'fetch'] : []);
+    }
+  });
+
+  it('[ORDT-01] an order with a meter has the place of its snapshot, its steps, its tree, its inputs and its write, and one that stops early has only the first (valid, exceptional)', async () => {
+    const meter = opMeter(() => SAMPLE_TIME);
+    const b = bed({ state: 'red', comments: PLAN_OK });
+    const made = valueOf(await run(prepareOrder({ ...b.context, meter }, b.claimed)));
+    expect(made.kind).toBe('ordered');
+    expect(meter.spans().map(([name]) => name)).toStrictEqual([
+      'order:snapshot',
+      'order:steps',
+      'order:tree',
+      'order:inputs',
+      'order:write',
+    ]);
+    expect(meter.steps()).toStrictEqual({});
+    const early = opMeter(() => SAMPLE_TIME);
+    const stopped = bed({ state: 'red', comments: PLAN_OK });
+    stopped.controller.abort();
+    valueOf(await run(prepareOrder({ ...stopped.context, meter: early }, stopped.claimed)));
+    expect(early.spans().map(([name]) => name)).toStrictEqual(['order:snapshot']);
   });
 });

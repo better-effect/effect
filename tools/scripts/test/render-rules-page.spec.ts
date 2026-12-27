@@ -221,6 +221,14 @@ describe('render-rules-page text', () => {
     expect(prose).toMatch(WARNING_WORD);
   });
 
+  it('[RP-17] the intro says which presets also run the rules of a base preset', () => {
+    const prose = withoutBlocksOf(introOf(textOf(renderRulesPage([row('own-rule')]))));
+    expect(prose).toContain(
+      '`recommended-type-checked` also runs every rule of `recommended`, `strict-type-checked` also runs every rule of `strict`',
+    );
+    expect(prose).toContain('`adopt` runs every rule of `strict` as a warning');
+  });
+
   it('[RP-13] each built row that warns at the root for the whole repo gets one table row with its reason, sorted by id', () => {
     const text = textOf(
       renderRulesPage([
@@ -360,6 +368,17 @@ describe('render-rules-page command', () => {
     expect(await runRulesPage(write, noFix)).toBe(1);
     expect(existsSync(target)).toBe(false);
     expect(await runRulesPage(write, usable)).toBe(0);
-    expect(idsOf(readFileSync(target, 'utf8'))).toEqual(['usable-rule']);
+    expect(idsOf(readFileSync(target, 'utf8'))).toEqual([OFF_AT_ROOT, 'usable-rule']);
+  });
+
+  it('[RP-20] the page has a table row for a repository rule that warns at the root, with its scopes', async () => {
+    const folder = temporaryFolder();
+    const target = path.join(folder, 'page.md');
+    const usable = catalogueModule(folder, 'usable.mjs', catalogueOf([row('usable-rule')]));
+    expect(await runRulesPage(['--write', '--file', target], usable)).toBe(0);
+    const tableRow = tableLinesOf(readFileSync(target, 'utf8')).find((line) =>
+      line.startsWith('| `local/no-reflect-get` '),
+    );
+    expect(tableRow ?? '').toContain('in `tool-package-src`, `tool-scripts`');
   });
 });

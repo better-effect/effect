@@ -2,15 +2,7 @@ import path from 'node:path';
 import { NAMING_OPTIONS } from '@better-effect/lint/internal';
 import type { InternalSetting } from '@better-effect/lint/internal';
 import { publicExportsOf } from '../../scripts/changed-lint-public.ts';
-import {
-  CHANGED_SOURCES,
-  KERNEL,
-  PACKAGE_SRC,
-  SRC,
-  THROW_FIXTURES,
-  TS,
-  ref,
-} from './scope-names.ts';
+import { CHANGED_SOURCES, KERNEL, PACKAGE_SRC, SRC, TS, ref } from './scope-names.ts';
 import {
   CHANGED_ON,
   ROOT_ERROR,
@@ -20,7 +12,7 @@ import {
   on,
   rootOff,
 } from '@better-effect/tools-lint-config';
-import { RUNTIME_SOURCES_ONLY, SOURCES_ONLY, THROW_FIXTURES_REASON } from './settings.ts';
+import { RUNTIME_SOURCES_ONLY, SOURCES_ONLY, WARN_REASON } from './settings.ts';
 
 const BORDER = ref('kernel-folder');
 
@@ -51,16 +43,18 @@ const TYPE_IMPORT_OPTIONS = Object.freeze({
   prefer: 'type-imports',
   fixStyle: 'separate-type-imports',
 });
-const WARN_REASON = 'warn for the repository; enforced on touched files';
 const ROOT_WARN_ALL: InternalSetting = Object.freeze({ ...ROOT_WARN, reason: WARN_REASON });
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-const PUBLIC_EXPORTS_OPTIONS = Object.freeze([
+export const PUBLIC_EXPORTS_OPTIONS: readonly unknown[] = Object.freeze([
   Object.freeze({ publicExports: publicExportsOf(REPO_ROOT) }),
 ]);
 
 const BAN_EVERYWHERE: readonly InternalSetting[] = Object.freeze([on(TS), CHANGED_ON]);
 const REPO_PATHS_OPTIONS = Object.freeze([
   Object.freeze({ folders: ref('top-level-folders'), files: ref('root-files') }),
+]);
+const LINE_LIMIT_OPTIONS = Object.freeze([
+  Object.freeze({ max: 600, skipBlankLines: true, skipComments: true }),
 ]);
 
 export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>> = Object.freeze({
@@ -92,11 +86,8 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
     CHANGED_ON,
     { gate: 'changed', level: 'off', files: KERNEL },
   ],
-  'no-raw-throw': [
-    on(TS),
-    rootOff(THROW_FIXTURES, THROW_FIXTURES_REASON),
-    { gate: 'changed', level: 'off', files: THROW_FIXTURES },
-  ],
+  'no-raw-throw': [on(TS)],
+  'no-unwrap-as-throw': [on(TS)],
   'no-weakmap-side-table': bothGates(SOURCES_ONLY),
   'airlock-at-edges': bothGates([
     changedError({
@@ -133,6 +124,10 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
   'no-async-promise-executor': BAN_EVERYWHERE,
   'no-promise-executor-return': BAN_EVERYWHERE,
   'preserve-caught-error': BAN_EVERYWHERE,
+  'max-lines-per-function': [
+    { gate: 'root', level: 'warn', files: TS, options: LINE_LIMIT_OPTIONS, reason: WARN_REASON },
+    { gate: 'changed', level: 'error', files: TS, options: LINE_LIMIT_OPTIONS },
+  ],
   'consistent-type-assertions': [on(TS, [{ assertionStyle: 'never' }])],
   'naming-convention': [
     { gate: 'root', level: 'warn', files: TS, options: REPO_NAMING_OPTIONS, reason: WARN_REASON },
@@ -146,7 +141,7 @@ export const RULE_OVERRIDES: Readonly<Record<string, readonly InternalSetting[]>
     { gate: 'changed', level: 'off' },
     { gate: 'changed', level: 'error', files: CHANGED_SOURCES },
     { gate: 'changed', level: 'off', files: KERNEL },
-    { ...ROOT_WARN_ALL, files: CHANGED_SOURCES },
+    on(CHANGED_SOURCES),
     rootOff(KERNEL, 'the kernel implements the ops that the rule asks for'),
   ],
   'no-repo-paths': [

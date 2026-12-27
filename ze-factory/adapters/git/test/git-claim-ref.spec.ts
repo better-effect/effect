@@ -110,6 +110,10 @@ describe('git claim ref: unit tests generated from this BDD description: Given a
       expect(said(await run(port.createRemoteRef({ ref: gate, sha: world.first })))).toBe(
         'created',
       );
+      const tests = 'refs/heads/zf-tests/ze/worker/one/2/issue-7';
+      expect(said(await run(port.createRemoteRef({ ref: tests, sha: world.first })))).toBe(
+        'created',
+      );
     },
     LAB_TEST_MS,
   );

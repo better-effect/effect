@@ -1,15 +1,17 @@
+import type { RunFiles } from '@better-effect/zf-state';
+import type { Exec, GitPort } from '@better-effect/zf-ports';
+import { attemptGit } from '@better-effect/zf-model';
+import type { SerialLock, StateError } from '@better-effect/zf-model';
 import { recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attemptGit, valueOp } from '@better-effect/zf-model';
-import type { SerialLock, StateError } from '@better-effect/zf-model';
-import type { Exec, GitPort, WorktreeEntry } from '@better-effect/zf-ports';
-import type { RunFiles } from '@better-effect/zf-state';
 import { aheadProblem } from './ahead-take.ts';
 import { issueOfName } from './leftover.ts';
 import { prepareWorktree } from './prepare.ts';
 import type { PrepareTimes, StopSignal } from './prepare.ts';
 import { makeRoom } from './room.ts';
+import { cloneRoom, entryAt } from './room-clone.ts';
+import type { PoolSeed } from './room-clone.ts';
 import { modulesHashOf } from './room-reuse.ts';
 import {
   GRAPH_FILE,
@@ -41,13 +43,19 @@ export interface PoolRoomInput {
   readonly signal: StopSignal;
   readonly times: PrepareTimes | undefined;
   readonly at: string;
+  readonly seed?: PoolSeed | undefined;
 }
 export interface PoolRefresh {
   readonly note: PoolNote | undefined;
   readonly main: string;
 }
 export type PoolRoomMade =
-  | { readonly kind: 'ready'; readonly note: PoolNote; readonly ran: number }
+  | {
+      readonly kind: 'ready';
+      readonly note: PoolNote;
+      readonly ran: number;
+      readonly cloned?: true;
+    }
   | { readonly kind: 'failed'; readonly why: string }
   | { readonly kind: 'stopped' };
 export interface PoolFound {
@@ -68,13 +76,6 @@ export function poolRootOf(worktreesRoot: string): string {
 
 export function poolRoomPathOf(worktreesRoot: string, mark: string): string {
   return `${poolRootOf(worktreesRoot)}/room-${mark.slice(mark.lastIndexOf('@') + 1)}`;
-}
-
-export function entryAt(git: GitPort, path: string): Op<WorktreeEntry | undefined> {
-  return op('pool-entry-at')(async (ctx) => {
-    const trees = await ctx.use(attemptGit(git.worktrees()));
-    return trees.ok ? trees.value.find((tree) => tree.path === path) : undefined;
-  });
 }
 
 export function roomStepsReady(git: GitPort, note: PoolNote, head: string): Op<readonly string[]> {
@@ -108,15 +109,30 @@ function noteOf(
   });
 }
 
+function clonedSteps(
+  deps: PoolDeps,
+  input: PoolRoomInput,
+  head: string | undefined,
+): Op<readonly string[] | undefined> {
+  const { seed } = input;
+  return op('pool-cloned-steps')(async (ctx) => {
+    if (seed === undefined || head === undefined) return undefined;
+    const cloned = await ctx.use(cloneRoom(deps, seed, input));
+    return cloned ? ctx.use(roomStepsReady(deps.git, seed.note, head)) : undefined;
+  });
+}
+
 function preparedRoom(
   deps: PoolDeps,
   input: PoolRoomInput,
-  skip: readonly string[],
+  from: { readonly skip?: readonly string[]; readonly head?: string | undefined },
 ): Op<PoolRoomMade> {
   const { path } = input;
   return op('pool-prepare-room')(async (ctx) => {
     const cleared = await ctx.use(attemptGit(deps.git.writeGitFile(path, POOL_FILE, '')));
     if (!cleared.ok) return { kind: 'failed', why: cleared.detail };
+    const cloned = await ctx.use(clonedSteps(deps, input, from.head));
+    const skip = cloned ?? from.skip ?? [];
     let ran = 0;
     const done = await ctx.use(
       prepareWorktree(
@@ -142,7 +158,12 @@ function preparedRoom(
     const written = await ctx.use(noteOf(deps, input));
     return 'why' in written
       ? { kind: 'failed', why: written.why }
-      : { kind: 'ready', note: written.note, ran };
+      : {
+          kind: 'ready',
+          note: written.note,
+          ran,
+          ...(cloned === undefined ? {} : { cloned: true }),
+        };
   });
 }
 
@@ -151,7 +172,8 @@ export function makePoolRoom(deps: PoolDeps, input: PoolRoomInput): Op<PoolRoomM
     const { path, mark, instance } = input;
     const made = await ctx.use(makeRoom(deps.git, deps.lock, { path, runID: mark, instance }));
     if (made.kind === 'failed') return { kind: 'failed', why: made.detail };
-    return ctx.use(preparedRoom(deps, input, []));
+    const entry = await ctx.use(entryAt(deps.git, path));
+    return ctx.use(preparedRoom(deps, input, { head: entry?.head }));
   });
 }
 
@@ -167,10 +189,9 @@ export function refreshPoolRoom(
     if (problem !== undefined) return { kind: 'failed', why: problem };
     const moved = await ctx.use(attemptGit(lock.run(git.checkoutDetached(path, from.main))));
     if (!moved.ok) return { kind: 'failed', why: moved.detail };
-    const skip = await ctx.use(
-      from.note === undefined ? valueOp([]) : roomStepsReady(git, from.note, from.main),
-    );
-    return ctx.use(preparedRoom(deps, input, skip));
+    if (from.note === undefined) return ctx.use(preparedRoom(deps, input, { head: from.main }));
+    const skip = await ctx.use(roomStepsReady(git, from.note, from.main));
+    return ctx.use(preparedRoom(deps, input, { skip }));
   });
 }
 

@@ -6,13 +6,8 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { changedSet } from '../changed-lint-rules.ts';
-import { repoLint } from '@better-effect/tools-lint-config';
-import { LINT_CONFIG } from '../../config/lint/index.ts';
-import type { RuleEntry } from '../../../packages/lint/src/presets.ts';
-import type { ChangedBlock } from '../changed-lint-rules.ts';
 import { writeTree } from '@better-effect/tools-test-support/isolated-git';
-
-const { gateBlocks } = repoLint(path.resolve(import.meta.dirname, '../../..'), LINT_CONFIG);
+import { rootBlocksFor } from './support/changed-lint.ts';
 
 const RULE = '@typescript-eslint/strict-boolean-expressions';
 const CASE_TIMEOUT_MS = 120_000;
@@ -92,23 +87,6 @@ interface Report {
   readonly line: number;
 }
 
-function changedEntry(entry: RuleEntry): Linter.RuleEntry {
-  if (typeof entry !== 'object') return entry;
-  const [level, ...ruleOptions] = entry;
-  return [level, ...ruleOptions];
-}
-
-function conditionBlocks(): readonly ChangedBlock[] {
-  return gateBlocks('eslint', 'root', []).map((block) => ({
-    ...block,
-    rules: Object.fromEntries(
-      Object.entries(block.rules)
-        .filter(([id]) => id === RULE)
-        .map(([id, entry]) => [id, changedEntry(entry)]),
-    ),
-  }));
-}
-
 async function reportsOn(file: string): Promise<readonly Report[]> {
   const eslint = new ESLint({
     cwd: FOLDER,
@@ -118,7 +96,7 @@ async function reportsOn(file: string): Promise<readonly Report[]> {
       ...changedSet({
         ours: { rules: {} },
         local: { rules: {} },
-        blocks: conditionBlocks(),
+        blocks: rootBlocksFor([RULE]),
       }),
     ],
   });

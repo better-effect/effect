@@ -141,6 +141,23 @@ function builtRuleAnchors(input: GuideInput): readonly string[] {
     .map((row) => `rule-${row.id}`);
 }
 
+const DEVIATION_EXAMPLES: readonly (readonly [string, string])[] = [
+  ['dv-14', 'airlock-no-retry'],
+  ['dv-34', 'build-failure'],
+  ['dv-35', 'error-name'],
+  ['dv-36', 'unwrap-edge'],
+  ['dv-37', 'named-op'],
+  ['dv-38', 'idempotent-retry'],
+];
+
+function deviationsSection(guide: string): string {
+  return guide.split('\n## deviations-touched\n')[1]?.split('\n## retired\n')[0] ?? '';
+}
+
+function ruleSection(guide: string, id: string): string {
+  return guide.split(`\n### rule-${id}\n`)[1]?.split('\n### ')[0] ?? '';
+}
+
 describe('migration guide', () => {
   it('[MG-01] the guide file exists', () => {
     expect(existsSync(guidePath)).toBe(true);
@@ -347,5 +364,44 @@ describe('migration guide', () => {
         [],
       );
     }
+  });
+
+  it('[MG-17] the deviations block has one row for each of DV-34 to DV-38', () => {
+    const rows = deviationsSection(readOrEmpty(guidePath)).split('\n');
+    const ids = rows.flatMap((row) => /^\| (DV-3[4-8]) \|/.exec(row)?.[1] ?? []);
+    expect(ids).toStrictEqual(['DV-34', 'DV-35', 'DV-36', 'DV-37', 'DV-38']);
+  });
+
+  it('[MG-18] each example of a deviation stands under the heading of its id', () => {
+    const section = deviationsSection(readOrEmpty(guidePath));
+    for (const [id, topic] of DEVIATION_EXAMPLES) {
+      const part = section.split(`\n### ${id}\n`)[1]?.split('\n### ')[0] ?? '';
+      expect(part, id).toContain(`docs/migration/examples/${topic}/after.ts`);
+    }
+  });
+
+  it('[MG-19] the text beside the table gives the current option names', () => {
+    const section = deviationsSection(readOrEmpty(guidePath));
+    const text = section.split('<!-- /generated:deviations -->')[1] ?? '';
+    expect(text).toContain('`retryOnError: false`');
+    expect(text).toContain("`onBuildFailure: 'keep'`");
+    expect(text).toContain('a timeout alone always compiles');
+    expect(text).not.toContain('retryFailedBuild');
+    expect(text).not.toMatch(/\bretry: false/);
+  });
+
+  it('[MG-3762-1] the no-raw-library-call section tells the reader to give allow to forward-signal too', () => {
+    const section = ruleSection(readOrEmpty(guidePath), 'no-raw-library-call');
+    expect(section).toContain('`allow`');
+    expect(section).toContain('give the same value to `forward-signal` as `noRawLibraryCall`');
+  });
+
+  it('[MG-3762-2][regression] the guide names noRawLibraryCall for forward-signal only while it names allow', () => {
+    const guide = readOrEmpty(guidePath);
+    const forwardSignal = ruleSection(guide, 'forward-signal');
+    const rawLibraryCall = ruleSection(guide, 'no-raw-library-call');
+    expect(forwardSignal).not.toBe('');
+    expect(rawLibraryCall).not.toBe('');
+    expect(forwardSignal.includes('`noRawLibraryCall`')).toBe(rawLibraryCall.includes('`allow`'));
   });
 });

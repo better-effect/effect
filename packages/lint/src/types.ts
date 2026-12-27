@@ -95,6 +95,7 @@ export type RuleName =
   | 'no-unmapped-failure'
   | 'no-untyped-failure'
   | 'no-unused-deps'
+  | 'no-unwrap-as-throw'
   | 'no-use-in-stream-callback'
   | 'no-wire-deps'
   | 'race-semantics'
@@ -151,7 +152,15 @@ export interface RuleOptions {
     readonly minimum?: number;
   };
   'no-ambient-clock': {
-    readonly sources?: readonly ('Date.now' | 'new Date' | 'setTimeout' | 'Math.random')[];
+    readonly sources?: readonly (
+      | 'Date.now'
+      | 'new Date'
+      | 'setTimeout'
+      | 'setInterval'
+      | 'Math.random'
+      | 'crypto.randomUUID'
+      | 'crypto.getRandomValues'
+    )[];
   };
   'no-handle-in-op-body': {
     readonly names?: readonly string[];

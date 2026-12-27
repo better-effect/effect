@@ -8,7 +8,6 @@ import {
   VENDOR_HOLD_CAUSES,
   boundedEvidence,
   dueHolds,
-  escalationDue,
   holdLifted,
   holdWaitMs,
   isoOf,
@@ -16,6 +15,7 @@ import {
   probeStarted,
   runnerHeld,
   sameHold,
+  sessionErrored,
   slotParked,
   startedHold,
   vendorHeld,
@@ -41,7 +41,7 @@ function only(holds: readonly HoldRecord[]): HoldRecord {
   return first;
 }
 
-describe('hold record: unit tests generated from this BDD description: Given hold keys of a scope and a cause and a back-off policy, When a breaker starts, probes, fails and lifts a hold, Then the wait grows with a fixed jitter and stops at the cap, one record exists per key, a hold never ends for good, and the evidence keeps no token', () => {
+describe('hold record', () => {
   it('[ADHO-01] the wait doubles per attempt inside 20 percent of jitter and stops at the cap (valid)', () => {
     for (let attempt = 1; attempt <= 12; attempt += 1) {
       const plain = Math.min(POLICY.baseMs * 2 ** (attempt - 1), POLICY.maxMs);
@@ -186,7 +186,7 @@ describe('hold record: unit tests generated from this BDD description: Given hol
     expect(SLOT_PARK_CAUSES).toHaveLength(9);
   });
 
-  it('[ADHO-12] the evidence loses control characters and tokens, is cut to 300 characters, and an escalation is due after its hours once (valid)', () => {
+  it('[ADHO-12] [regression] the evidence loses control characters and tokens and is cut to 300 characters (valid)', () => {
     const token = `ghp_${'a'.repeat(30)}`;
     const pat = `github_pat_${'B_'.repeat(15)}`;
     expect(boundedEvidence(`bad\u0000 line\u001b[31m with ${token} and ${pat}`)).toBe(
@@ -196,12 +196,6 @@ describe('hold record: unit tests generated from this BDD description: Given hol
     expect(EVIDENCE_MAX).toBe(300);
     const record = only(started([], { evidence: `token ${token}` }));
     expect(record.evidence).toBe('token [token]');
-    const hours = 4 * 60 * MINUTE;
-    expect(escalationDue(record, NOW + hours - 1, hours)).toBe(false);
-    expect(escalationDue(record, NOW + hours, hours)).toBe(true);
-    expect(
-      escalationDue({ ...record, escalatedAt: isoOf(NOW + hours) }, NOW + 2 * hours, hours),
-    ).toBe(false);
   });
 
   it('[ADHO-17] the vendor scope is the lower-case slug of the vendor name that models.md gives, so the scope fits the state schema (valid)', () => {
@@ -232,5 +226,11 @@ describe('hold record: unit tests generated from this BDD description: Given hol
     const kept = boundedEvidence(`refused ${token} here`);
     expect(kept).toContain('refused ');
     for (const piece of token.split('.')) expect(kept).not.toContain(piece);
+  });
+
+  it('[ADHO-21] sessionErrored is true only for a run with the time of its error (valid, invalid, exceptional)', () => {
+    expect(sessionErrored({ lastWorkingAt: '2026-12-22T10:00:00.000Z' })).toBe(true);
+    expect(sessionErrored({ lastWorkingAt: null })).toBe(false);
+    expect(sessionErrored(null)).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { chooseWhole } from '@better-effect/tools-pick';
-import type { Pick } from '@better-effect/tools-pick';
+import type { Pick, Progress } from '@better-effect/tools-pick';
 import { DEFAULT_CLAIM_WALK, isoOf, runIDOf } from '@better-effect/zf-model';
 import type { SlotRecord, StateError } from '@better-effect/zf-model';
 import { PICK_LIMIT, heldLimitsOf, missingFirst, orderLines } from './candidate-order.ts';
@@ -18,6 +18,7 @@ import { pickRefusals } from './pick-refusals.ts';
 import { noteNewWork } from './pr-lines.ts';
 import { readBudget } from './tick-reads.ts';
 import { beginPass, countSkip, endPass } from './slot-pass.ts';
+import { runnerOf, splitShare } from './claim-share.ts';
 
 export const PAGE_GROWTH = 2;
 
@@ -66,6 +67,7 @@ interface PagedWalk {
   readonly reasons: ReadonlyMap<string, number>;
   readonly byIssue: ReadonlyMap<number, string>;
   readonly ordered: readonly Pick[];
+  readonly progress: ReadonlyMap<number, Progress>;
 }
 
 function noteStops(
@@ -90,6 +92,36 @@ function endsPages(walked: SlotWalk): boolean {
   return walked.kind !== 'none' || isCapped(walked);
 }
 
+function sharedOut(
+  ports: CandidatePorts,
+  shared: Shared,
+  slot: SlotRecord,
+  lines: readonly Pick[],
+): ReturnType<typeof splitShare> {
+  if (ports.shareNewWork !== true) return { own: lines, later: [] };
+  return splitShare(lines, {
+    me: runnerOf(slot.agentId),
+    peers: ports.memory.peers,
+    now: shared.now,
+    wanted: firstLinesOf(ports),
+  });
+}
+
+function walkShared(
+  ports: CandidatePorts,
+  shared: Shared,
+  input: Parameters<typeof walkLines>[2],
+  rest: { readonly later: Pick[]; readonly isLast: boolean },
+): Op<SlotWalk, StateError> {
+  return op<{ errors: StateError }>('candidate-walk-shared')(async (ctx) => {
+    const { own, later } = sharedOut(ports, shared, input.slot, input.lines);
+    rest.later.push(...later);
+    const walked = await ctx.use(walkLines(ports, shared, { ...input, lines: own }));
+    if (!rest.isLast || endsPages(walked) || rest.later.length === 0) return walked;
+    return ctx.use(walkLines(ports, shared, { ...input, lines: rest.later }));
+  });
+}
+
 function walkPages(
   ports: CandidatePorts,
   shared: Shared,
@@ -102,12 +134,23 @@ function walkPages(
     const held = heldLimitsOf(shared.wip);
     const budget = readBudget(ports, shared.reads, capOf(ports));
     const seen = new Set<string>();
+    const later: Pick[] = [];
     let limit = ports.first.length === 0 ? PICK_LIMIT : Number.MAX_SAFE_INTEGER;
     for (;;) {
       const page = flowPage(shared.board, worker, shared.flow, limit);
-      const { counts, byIssue, trace } = pickRefusals();
+      const { counts, byIssue, progress, trace } = pickRefusals();
       const chosen = await ctx.use(
-        chooseWhole(page.board, worker, shared.details, page.limit, trace, undefined, held),
+        chooseWhole(
+          page.board,
+          worker,
+          shared.details,
+          page.limit,
+          trace,
+          undefined,
+          held,
+          ports.warmWidth,
+          shared.flow.config.startedFirst,
+        ),
       );
       if (shared.keepGoing?.() === false) {
         return {
@@ -117,6 +160,7 @@ function walkPages(
           reasons: counts,
           byIssue,
           ordered: [],
+          progress,
         };
       }
       const picks = chosen.filter((pick) => wanted(pick));
@@ -124,8 +168,11 @@ function walkPages(
         (pick) => !seen.has(keyOf(pick)),
       );
       noteMissing(ports, slot.slot, picks);
-      const walked = await ctx.use(walkLines(ports, shared, { slot, lines, runID, budget }));
-      if (chosen.length < page.limit || endsPages(walked)) {
+      const isLast = chosen.length < page.limit;
+      const walked = await ctx.use(
+        walkShared(ports, shared, { slot, lines, runID, budget }, { later, isLast }),
+      );
+      if (isLast || endsPages(walked)) {
         const stopped = page.stopped.filter(({ line }) => wanted(line) && !seen.has(keyOf(line)));
         noteStops(ports, shared, slot, walked.kind === 'none' ? stopped : []);
         return {
@@ -135,6 +182,7 @@ function walkPages(
           reasons: counts,
           byIssue,
           ordered: lines,
+          progress,
         };
       }
       for (const line of lines) seen.add(keyOf(line));
@@ -176,6 +224,7 @@ export function serveSlot(
         claimed: walked.claimed,
         lines: paged.ordered,
         byIssue: paged.byIssue,
+        progress: paged.progress,
         takes: (line) => quickSkip(ports, shared, slot, line) === undefined,
       });
     }

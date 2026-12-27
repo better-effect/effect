@@ -1,10 +1,10 @@
-import { isBoolean, isRecord } from '@better-effect/kernel/guards';
+import { isBoolean, isNumber, isRecord } from '@better-effect/kernel/guards';
 import { DEFAULT_INTAKE } from '@better-effect/zf-model';
 import type { IntakeConfig } from '@better-effect/zf-model';
 
 function flagIn(
   section: Record<string, unknown>,
-  key: keyof IntakeConfig,
+  key: 'runnerTakes' | 'skipIdlePass',
   problems: string[],
 ): boolean {
   if (!Object.hasOwn(section, key)) return DEFAULT_INTAKE[key];
@@ -12,6 +12,17 @@ function flagIn(
   if (isBoolean(found)) return found;
   problems.push(`intake.${key}`);
   return DEFAULT_INTAKE[key];
+}
+
+function batchIn(
+  section: Record<string, unknown>,
+  problems: string[],
+): { readonly batch?: number } {
+  if (!Object.hasOwn(section, 'batch')) return {};
+  const { batch } = section;
+  if (isNumber(batch) && Number.isInteger(batch) && batch >= 0) return { batch };
+  problems.push('intake.batch');
+  return {};
 }
 
 export function intakeConfigOf(root: unknown, problems: string[]): IntakeConfig {
@@ -24,5 +35,6 @@ export function intakeConfigOf(root: unknown, problems: string[]): IntakeConfig 
   return {
     runnerTakes: flagIn(section, 'runnerTakes', problems),
     skipIdlePass: flagIn(section, 'skipIdlePass', problems),
+    ...batchIn(section, problems),
   };
 }

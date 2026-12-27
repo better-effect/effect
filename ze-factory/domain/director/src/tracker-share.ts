@@ -1,6 +1,6 @@
 import { ok, op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { ChangeFeedConfig, TrackerError } from '@better-effect/zf-model';
+import type { ChangeFeedConfig, ItemReads, TrackerError } from '@better-effect/zf-model';
 import type { HeldItems, TrackerMethods, TrackerPort } from '@better-effect/zf-ports';
 import { changeFeed } from './change-feed.ts';
 import type { FeedReport } from './change-feed.ts';
@@ -24,6 +24,7 @@ export interface ShareOptions {
   readonly shareMs: number;
   readonly heldEveryMs?: number;
   readonly feed?: ChangeFeedConfig;
+  readonly itemReads?: ItemReads;
 }
 
 export interface TrackerShare {
@@ -128,8 +129,9 @@ function refreshOf(
 
 function stateOf(port: TrackerPort, options: ShareOptions): State {
   const { feed: config, now } = options;
-  const { changes } = port;
+  const { changes, heldItems } = port;
   return {
+    ...(options.itemReads === 'graphql' && heldItems !== undefined ? { items: heldItems } : {}),
     ...(config?.enabled === true && changes !== undefined
       ? { feed: changeFeed({ port: changes, config, now }) }
       : {}),
@@ -152,13 +154,14 @@ function stateOf(port: TrackerPort, options: ShareOptions): State {
 
 function unsharedOf(
   port: TrackerPort,
-): Pick<TrackerPort, 'pausedUntil' | 'pauseUntil' | 'ciRuns' | 'ghRead'> {
-  const { pausedUntil, pauseUntil, ciRuns, ghRead } = port;
+): Pick<TrackerPort, 'pausedUntil' | 'pauseUntil' | 'ciRuns' | 'ciTexts' | 'ghRead'> {
+  const { pausedUntil, pauseUntil, ciRuns, ciTexts, ghRead } = port;
   return {
     ...(ghRead === undefined ? {} : { ghRead }),
     ...(pausedUntil === undefined ? {} : { pausedUntil }),
     ...(pauseUntil === undefined ? {} : { pauseUntil }),
     ...(ciRuns === undefined ? {} : { ciRuns }),
+    ...(ciTexts === undefined ? {} : { ciTexts }),
   };
 }
 

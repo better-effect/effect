@@ -99,12 +99,19 @@ describe('run report gather: unit tests generated from this BDD description: Giv
     expect(read.acceptedAt).toBe(T0 + 32 * MIN);
   });
 
-  it('[ADRR-42] the target of the state swap in the accepted result comes out, and an accepted result with no swap has none (valid, invalid)', async () => {
-    const swap = { kind: 'swap-state-label', from: 'red-review', to: 'green' };
+  it('[ADRR-42] the target, the row and the summary of the state swap in the accepted result come out, and an accepted result with no swap has none (valid, invalid)', async () => {
+    const swap = {
+      kind: 'swap-state-label',
+      from: 'red-review',
+      to: 'green',
+      row: 'tests-approve',
+    };
     const read = await facts(
-      memoryFolder({ [`${DIR}/result-accepted.json`]: JSON.stringify({ effects: [swap] }) }),
+      memoryFolder({
+        [`${DIR}/result-accepted.json`]: JSON.stringify({ effects: [swap], summary: 'x' }),
+      }),
     );
-    expect(read.swapTo).toBe('green');
+    expect(read).toMatchObject({ swapTo: 'green', swapRow: 'tests-approve', summary: 'x' });
     expect((await facts(seeded())).swapTo).toBeUndefined();
   });
 
