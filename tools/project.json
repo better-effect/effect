@@ -246,8 +246,9 @@
         "toolsBase",
         "toolsShared",
         "toolsRepo",
-        "{projectRoot}/scripts/new-package*.ts",
         "{projectRoot}/scripts/pack-offline.ts",
+        "{projectRoot}/scripts/doc-pages*.ts",
+        "{projectRoot}/scripts/package-exports.ts",
         "{projectRoot}/scripts/runtime-smoke*.ts",
         "{projectRoot}/scripts/size-check*.ts",
         "{projectRoot}/scripts/size-budgets.json",
@@ -258,9 +259,7 @@
         "{projectRoot}/scripts/test/kernel-publish*",
         "{projectRoot}/scripts/test/pack-offline*",
         "{projectRoot}/scripts/test/package-check*",
-        "{projectRoot}/scripts/test/new-package*",
         "{projectRoot}/scripts/test/sync-package*",
-        "{projectRoot}/scripts/test/lowered-using*",
         "{projectRoot}/scripts/test/size-check*",
         "{projectRoot}/scripts/test/runtime-smoke-staging*",
         "{projectRoot}/scripts/test/runtime-smoke.spec.ts",
@@ -275,7 +274,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/release-versions scripts/test/kernel-publish scripts/test/pack-offline scripts/test/package-check scripts/test/new-package scripts/test/sync-package scripts/test/lowered-using scripts/test/size-check scripts/test/runtime-smoke-staging scripts/test/runtime-smoke.spec scripts/test/dist-scan-gate scripts/test/tested-reuse scripts/test/toolchain-pins scripts/test/typescript-pins",
+        "command": "rstest run scripts/test/release-versions scripts/test/kernel-publish scripts/test/pack-offline scripts/test/package-check scripts/test/sync-package scripts/test/size-check scripts/test/runtime-smoke-staging scripts/test/runtime-smoke.spec scripts/test/dist-scan-gate scripts/test/tested-reuse scripts/test/toolchain-pins scripts/test/typescript-pins",
         "cwd": "tools"
       }
     },
@@ -329,7 +328,10 @@
       }
     },
     "test-docs": {
-      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "dependsOn": [
+        { "projects": ["core"], "target": "build" },
+        { "projects": ["packages/*"], "target": "build" }
+      ],
       "inputs": [
         "toolsBase",
         "toolsShared",
@@ -651,7 +653,11 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node --conditions=@better-effect/source tools/scripts/check-lint-rule-rows.ts"
+        "command": "node --conditions=@better-effect/source tools/scripts/check-lint-rule-rows.ts",
+        "env": {
+          "ESLINT_FLAGS": "unstable_native_nodejs_ts_config",
+          "NODE_OPTIONS": "--conditions=@better-effect/source"
+        }
       }
     },
     "built-globals": {
