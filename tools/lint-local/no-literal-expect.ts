@@ -28,16 +28,16 @@ const SAME_VALUE_MATCHER = 'toBe';
 const TEST_NAMES: readonly string[] = Object.freeze(['it', 'test']);
 const COUNT_NAMES: readonly string[] = Object.freeze(['expect.assertions', 'expect.hasAssertions']);
 const HELPER_NAME: Readonly<RegExp> = Object.freeze(/^(?:expect[A-Za-z\d]+|typeOnly)$/u);
-// The names that the option of `jest/expect-expect` accepts, as they are written at the call.
-const RECOGNIZED_NAME: Readonly<RegExp> = Object.freeze(/^(?:expect[A-Za-z\d]*|typeOnly)$/u);
+const WRITTEN_ASSERT_FUNCTION_NAME: Readonly<RegExp> = Object.freeze(
+  /^(?:expect[A-Za-z\d]*|typeOnly)$/u,
+);
 const HELPER_BINDINGS: readonly string[] = Object.freeze(['FunctionName', 'ImportBinding']);
 const FUNCTION_TYPES: readonly string[] = Object.freeze([
   'ArrowFunctionExpression',
   'FunctionDeclaration',
   'FunctionExpression',
 ]);
-// The code in one of these does not run where it stands.
-const DEFERRED_TYPES: readonly string[] = Object.freeze([
+const DEFERRED_RUN_TYPES: readonly string[] = Object.freeze([
   ...FUNCTION_TYPES,
   'AccessorProperty',
   'PropertyDefinition',
@@ -78,20 +78,25 @@ function constDeclarator({ node, parent }: Definition): ESTree.VariableDeclarato
   return parent?.type === 'VariableDeclaration' && parent.kind === 'const' ? node : undefined;
 }
 
-function propertyName({ computed, key }: ESTree.BindingProperty): string | undefined {
+function propertyName({
+  computed,
+  key,
+}: {
+  readonly computed: boolean;
+  readonly key: ESTree.Node;
+}): string | undefined {
   if (!computed && key.type === 'Identifier') return key.name;
   return key.type === 'Literal' && typeof key.value === 'string' ? key.value : undefined;
 }
 
-// The keys that a destructuring pattern reads to bind `name`: none for a plain `const name`.
-function keysTo(pattern: ESTree.Node, name: string): readonly string[] | undefined {
+function destructuredKeysTo(pattern: ESTree.Node, name: string): readonly string[] | undefined {
   if (pattern.type === 'Identifier') return pattern.name === name ? [] : undefined;
-  if (pattern.type === 'AssignmentPattern') return keysTo(pattern.left, name);
+  if (pattern.type === 'AssignmentPattern') return destructuredKeysTo(pattern.left, name);
   if (pattern.type !== 'ObjectPattern') return undefined;
   for (const property of pattern.properties) {
     if (property.type !== 'Property') continue;
     const key = propertyName(property);
-    const rest = keysTo(property.value, name);
+    const rest = destructuredKeysTo(property.value, name);
     if (key !== undefined && rest !== undefined) return [key, ...rest];
   }
   return undefined;
@@ -103,8 +108,24 @@ function memberName(owner: string | undefined, key: string | undefined): string 
   return owner === EXPECT_NAME ? `${EXPECT_NAME}.${key}` : undefined;
 }
 
-// An alias can stand after its use in the text, as with a hook that runs later.
-// `seen` stops a cycle of aliases.
+function aliasName(
+  context: Context,
+  definition: Definition,
+  name: string,
+  seen: Set<ESTree.Node>,
+): string | undefined {
+  const declarator = constDeclarator(definition);
+  if (declarator === undefined || declarator.init === null || seen.has(declarator)) {
+    return undefined;
+  }
+  seen.add(declarator);
+  const keys = destructuredKeysTo(declarator.id, name);
+  if (keys === undefined) return undefined;
+  let api = apiNameOf(context, declarator.init, seen);
+  for (const key of keys) api = memberName(api, key);
+  return api;
+}
+
 function apiNameOf(
   context: Context,
   node: ESTree.Node,
@@ -118,16 +139,7 @@ function apiNameOf(
   const definition = definitionOf(context, target, target.name);
   if (definition === undefined) return target.name;
   if (definition.type === 'ImportBinding') return importedName(definition);
-  const declarator = constDeclarator(definition);
-  if (declarator === undefined || declarator.init === null || seen.has(declarator)) {
-    return undefined;
-  }
-  seen.add(declarator);
-  const keys = keysTo(declarator.id, target.name);
-  if (keys === undefined) return undefined;
-  let name = apiNameOf(context, declarator.init, seen);
-  for (const key of keys) name = memberName(name, key);
-  return name;
+  return aliasName(context, definition, target.name, seen);
 }
 
 function innerCallee(
@@ -166,7 +178,7 @@ function isExpectCall(context: Context, { callee }: ESTree.CallExpression): bool
 
 function isRecognized(callee: ESTree.Node): boolean {
   if (callee.type === 'MemberExpression') return !callee.computed && isRecognized(callee.object);
-  return callee.type === 'Identifier' && RECOGNIZED_NAME.test(callee.name);
+  return callee.type === 'Identifier' && WRITTEN_ASSERT_FUNCTION_NAME.test(callee.name);
 }
 
 function hasMatcher(node: ESTree.CallExpression): boolean {
@@ -208,15 +220,12 @@ function isInTestOrHelper(context: Context, node: ESTree.Node): boolean {
   return false;
 }
 
-// The function, or the class field, whose run runs this node.
-function ownerOf(node: ESTree.Node): ESTree.Node | undefined {
+function runningOwnerOf(node: ESTree.Node): ESTree.Node | undefined {
   let current: ESTree.Node | null = node.parent;
-  while (current !== null && !DEFERRED_TYPES.includes(current.type)) current = current.parent;
+  while (current !== null && !DEFERRED_RUN_TYPES.includes(current.type)) current = current.parent;
   return current ?? undefined;
 }
 
-// The callback is the last function among the arguments of a test call. A call such as
-// `it.skipIf(…)` only builds the test function, so its arguments are no callback.
 function isTestCallback(context: Context, node: ESTree.Node): boolean {
   const call = node.parent;
   if (call?.type !== 'CallExpression') return false;
@@ -239,7 +248,6 @@ function redundantLine(
   node: ESTree.CallExpression,
 ): ESTree.ExpressionStatement | undefined {
   const member = node.parent;
-  // Only a plain call: a wrapper such as `expect!` or `(expect as T)` gets no fix.
   if (node.callee.type !== 'Identifier' || node.optional) return undefined;
   if (apiNameOf(context, node.callee) !== EXPECT_NAME || member.type !== 'MemberExpression') {
     return undefined;
@@ -276,20 +284,19 @@ export const noLiteralExpect: CreateOnceRule = {
     schema: [],
   },
   createOnce(context) {
-    // The functions that run a check which `jest/expect-expect` recognizes.
-    const checked = new Set<ESTree.Node>();
+    const checkedByWrittenName = new Set<ESTree.Node>();
     const literals: ESTree.CallExpression[] = [];
     let hasCount = false;
 
     function removable(node: ESTree.CallExpression): ESTree.ExpressionStatement | undefined {
-      const owner = ownerOf(node);
-      if (hasCount || owner === undefined || !checked.has(owner)) return undefined;
+      const owner = runningOwnerOf(node);
+      if (hasCount || owner === undefined || !checkedByWrittenName.has(owner)) return undefined;
       return isTestCallback(context, owner) ? redundantLine(context, node) : undefined;
     }
 
     function markCheck(node: ESTree.CallExpression): void {
-      const owner = ownerOf(node);
-      if (owner !== undefined && isRecognized(node.callee)) checked.add(owner);
+      const owner = runningOwnerOf(node);
+      if (owner !== undefined && isRecognized(node.callee)) checkedByWrittenName.add(owner);
     }
 
     function rangeToRemove(
@@ -309,7 +316,7 @@ export const noLiteralExpect: CreateOnceRule = {
 
     return {
       before(): void {
-        checked.clear();
+        checkedByWrittenName.clear();
         literals.length = 0;
         hasCount = false;
       },
