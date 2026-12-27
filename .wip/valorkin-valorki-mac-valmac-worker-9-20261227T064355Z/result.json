@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261227T064355Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "return-a-pr-with-a-conflict",
+  "summary": "PR #5136 conflicts with main. Return issue #768 to green for conflict resolution without a review verdict.",
+  "verification": "inputs/pr.json reports mergeable=false and mergeState=dirty for PR #5136. inputs/branch.md places head 83debdeb91 one commit behind origin/main at 2f1115e11e. In inputs/diff.patch, .oxlintrc.json replaces no-traced-single-op with no-redundant-span at the same warning level. The changeset documents the switch from matching traced to withSpan. inputs/pr-checks.json reports successful tests and gates with only Verdict and CI failing. The code-conflict row in inputs/transitions.md ends review before a full behavior or public interface assessment.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "conflict",
+      "bodyFile": "bodies/conflict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "green",
+      "row": "code-conflict"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
