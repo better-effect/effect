@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-5@20261227T141720Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "CHANGES_REQUESTED, round 3. Three critical findings from 19 failed probes. Live bindings can run the wrong effect, wrapped or branching factories can leave old methods on wire handles, and unnamed runtimes lose member findings. The only merge conflict, packages/lint/test/mapping-frozen.spec.ts, has a verified resolution in the plan.",
+  "verification": "Read #1906, #1905, D1, prior verdicts, frozen specs, mapping rows and the four migrate-services files. inputs/plan-base-check.txt exit 0. Only merge conflict was mapping-frozen.spec.ts. inputs/test-report-r1-2.md on main with proposed mapping edits passed 8 mapping-frozen, 8 internal-entry and 14 exports cases. inputs/plan-proof.md shows 44/74 lint and 11/11 CLI failures before edits. Discarded first runtime rebuild (missing function). Corrected inputs/test-report-r2.md on 90b2d2b9 passed 74 and 11 safety, 96 lint calls, 78 layer, 5 module, 6 CLI calls and 24 shapes. Additional CLI probe failed 19/29.\nAC1 both runs and disposal compile, run and repeat unchanged, RTC-20/21 passed.\nAC2 four documented rejections, RTC-21/22 passed on migrated side.\nAC3 auto rows, RTC-30 inspected and FM-08 passed.\nAC4 one finding per unmapped call, RTC-93/120 passed but direct and factory calls failed F10–19.\nAC5 report unsupported exit reads, RTC-10/11 passed.\nAC6 named failing effect compiles, RTC-20/25 passed.\nAC7 existing callers retain behavior, layer and shape cases passed, cache edits inspected.\nAC8 all gates expected in GREEN/CI, not run. inputs/changed-lint.txt exit 1, two site-keys comments addressed by plan.\nAC9 unsafe operands kept and reported, RTC-13/42–45 passed.\nAC10 keep blocked factory unchanged, RTC-113–117 passed but F05–09 failed.\nAC11 read before options, RTC-110 passed but F01–04 gave [4,4] instead of [1,1].\nAC12 unrelated clients unchanged, RTC-118 passed.\nAC13 hidden names compile, RTC-111/112/119 passed.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md"
+    ],
+    "offPath": []
+  }
+}
