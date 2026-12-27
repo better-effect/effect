@@ -79,6 +79,7 @@ Rules of the migrate-from-effect preset:
 - no-signal-swallow
 - no-suspicious-duration
 - no-throw-in-op
+- no-throw-in-op
 - no-throwing-parse
 - no-traced-single-op
 - no-unannotated-factory
