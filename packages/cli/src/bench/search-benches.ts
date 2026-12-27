@@ -60,7 +60,8 @@ const enterFolder = (walk: Walk, relative: string): Op<void> =>
     if (!isInside(real.value, walk.realRoot) || walk.visited.has(real.value)) return;
     if (isInSkippedFolder(walk.realRoot, real.value)) return;
     walk.visited.add(real.value);
-    await ctx.use(searchFolder(walk, relative));
+    const ownPath = relativePath(walk.realRoot, real.value).split(sep).join(posix.sep);
+    await ctx.use(searchFolder(walk, ownPath));
   });
 
 const addListedFile = (walk: Walk, relative: string): Op<void> =>

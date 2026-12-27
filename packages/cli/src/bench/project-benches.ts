@@ -151,12 +151,11 @@ function rowOf(value: unknown): Row | undefined {
 
 function keyedRows(rows: readonly Row[]): readonly KeyedRow[] {
   const counts = new Map<string, number>();
-  return rows.map((row) => {
-    const name = oneLine(row.name);
+  return rows.map(({ name, latency }) => {
     const occurrence = (counts.get(name) ?? 0) + 1;
     counts.set(name, occurrence);
     const key = JSON.stringify([name, occurrence]);
-    return { key, name, occurrence, latency: row.latency };
+    return { key, name, occurrence, latency };
   });
 }
 
@@ -260,15 +259,26 @@ function comparisonOf(
 }
 
 function displayNames(tasks: ReadonlyMap<string, TaskIdentity>): ReadonlyMap<string, string> {
-  const taken = new Set(
-    [...tasks.values()].filter((task) => task.occurrence === 1).map((task) => task.name),
-  );
+  const taken = new Set<string>();
+  const unsuffixed = new Map<string, string>();
+  const isAltered = ({ name }: TaskIdentity): number => Number(name !== oneLine(name));
+  const firsts = [...tasks]
+    .filter(([, task]) => task.occurrence === 1)
+    .toSorted(([, left], [, right]) => isAltered(left) - isAltered(right));
+  for (const [key, { name }] of firsts) {
+    const line = oneLine(name);
+    if (taken.has(line)) continue;
+    taken.add(line);
+    unsuffixed.set(key, line);
+  }
   return new Map(
-    [...tasks].map(([key, { name, occurrence }]) => {
-      if (occurrence === 1) return [key, name];
-      let suffix = occurrence;
-      while (taken.has(`${name} (${String(suffix)})`)) suffix += 1;
-      const shown = `${name} (${String(suffix)})`;
+    [...tasks].map(([key, { name }]) => {
+      const own = unsuffixed.get(key);
+      if (own !== undefined) return [key, own];
+      const line = oneLine(name);
+      let suffix = 2;
+      while (taken.has(`${line} (${String(suffix)})`)) suffix += 1;
+      const shown = `${line} (${String(suffix)})`;
       taken.add(shown);
       return [key, shown];
     }),
