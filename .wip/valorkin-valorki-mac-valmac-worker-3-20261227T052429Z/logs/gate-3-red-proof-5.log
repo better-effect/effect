@@ -1,0 +1,60 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-27T05:42:42.158Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-2125-2/packages/tools/docs-nav"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 0,
+    "tests": 11,
+    "failedTests": 0,
+    "passedTests": 11,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 285,
+    "build": 30,
+    "tests": 255
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/docs-nav.spec.ts :: tools/docs-nav > [NV-01] writeNav writes the pages in the order of the section slugs, twice the same bytes
+- test/docs-nav.spec.ts :: tools/docs-nav > [NV-02] checkNav after a write reports no findings and the check exits 0
+- test/docs-nav.spec.ts :: tools/docs-nav > [NV-14] [regression] a guide file that lacks a page or holds a page with no row is stale
+- test/docs-nav.spec.ts :: tools/docs-nav > [NV-03] a page whose slug is missing from the order table fails and writes nothing
+- test/docs-nav.spec.ts :: tools/docs-nav > [NV-04] an order-table slug that no page has fails and writes nothing
+- test/docs-nav.spec.ts :: tools/docs-nav > [NV-05] a root without the conversion directory returns 2 and names it
+- test/docs-nav.spec.ts :: tools/docs-nav > [NV-06] a blog row without a path fails naming the bundle and the row
+- test/docs-nav.spec.ts :: tools/docs-nav > [NV-07] two rows of one bundle with one slug fail naming both sources and write nothing
+- test/docs-nav.spec.ts :: tools/docs-nav > [NV-09] the title comes from the heading, the override table wins, and the body text stays out
+- test/docs-nav.spec.ts :: tools/docs-nav > [NV-10] one row of each bundle form yields the fields of the table
+- test/docs-nav.spec.ts :: tools/docs-nav > [NV-13] a missing folder option or an unknown word returns 2 and prints the usage line
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

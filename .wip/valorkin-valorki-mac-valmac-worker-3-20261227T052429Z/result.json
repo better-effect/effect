@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-3@20261227T052429Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "accept-a-test-dispute",
+  "summary": "Dispute accepted. Main is merged, the conditional expects of the two disputed specs and one new site are fixed, kernel-boundary findings in 4 touched specs are repaired, and the temporary measurement spec is removed. No new case fails: the rule rows are on the branch.",
+  "verification": "Test reports r2 and r3 on the worktree at 5ad71b7c9 with the repair: cli.spec 62/62, kernel run.spec 23/23, generate 15/15, wire-disposal 11/11, spool-files 8/8, github-io 7/7, view-branches 9/9, rstest.spec 40/40 pass. The measurement printed MEASURE-2125 files=2575 sites=0 (report r3). The disputed sites of both specs are now unconditional, which meets criterion 3 with no assertion removed. The measurement spec that the change removes is no part of the requirement.",
+  "change": {
+    "base": "dbd0b2796691411a88512440a3886f4171eb93ff",
+    "message": "test(tools): remove the temporary measurement spec (#2125)",
+    "remove": ["tools/lint-fixtures/test/hosts/measure-2125.spec.ts"]
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "comment", "on": "issue", "marker": "dispute-accepted", "bodyFile": "bodies/dispute-accepted.md" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "convert-pr-to-draft" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "dispute-accept" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/red/accept-a-test-dispute.md",
+        "missing": "main-conflicts.md says to write the text of main first. For a renamed and a restructured file, this run restored the merge-base text instead, so that git takes the side of main in the merge."
+      }
+    ]
+  }
+}

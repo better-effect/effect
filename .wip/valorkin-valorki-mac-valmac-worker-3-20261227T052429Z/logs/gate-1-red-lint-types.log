@@ -1,0 +1,303 @@
+
+ NX   Running targets lint, typecheck for 74 projects and 1 task they depend on:
+
+- cache
+- cli
+- core
+- kernel
+- kit
+- lint
+- schedule
+- schema
+- sync
+- test
+- tools-banned-words
+- tools-behaviour-coverage
+- tools-changed-files
+- tools-check-boundaries
+- tools-clean-room
+- tools-dependencies-migration
+- tools-docs-nav
+- tools-entry
+- tools-global-changes
+- tools-hooks
+- tools-io
+- tools-lint-config
+- tools-lint-parity
+- tools-otel-report
+- tools-package-check
+- tools-pick
+- tools-plan-base-check
+- tools-plan-readers
+- tools-plan-shape
+- tools-pr-size
+- tools-preflight
+- tools-process-docs
+- tools-queue-verdict
+- tools-release-version
+- tools-repo-checks
+- tools-test-support
+- tools-worker-report
+- tools
+- website
+- wire
+- zf-claims
+- zf-cli
+- zf-director
+- zf-effects
+- zf-eligibility
+- zf-factory-board
+- zf-gates
+- zf-git
+- zf-harness-claude
+- zf-harness-codex
+- zf-harness-contract
+- zf-harness-grok
+- zf-harness-opencode
+- zf-heavy-queue
+- zf-host-node
+- zf-jobs
+- zf-model
+- zf-otel-setup
+- zf-ports
+- zf-pricing
+- zf-process-rules
+- zf-registry
+- zf-run-report
+- zf-session-check
+- zf-session-host-contract
+- zf-session-host-herdr
+- zf-sessions
+- zf-state
+- zf-tap-bridge
+- zf-testkit
+- zf-tracing
+- zf-tracker-github
+- zf-work-order
+- zf-worktrees
+
+
+✔  nx run kernel:typecheck  [local cache]
+✔  nx run core:typecheck  [local cache]
+✔  nx run lint:typecheck  [local cache]
+✔  nx run zf-pricing:typecheck
+✔  nx run tools-test-support:typecheck
+✔  nx run test:typecheck
+✔  nx run tools-io:typecheck
+✔  nx run sync:typecheck
+✔  nx run schedule:typecheck
+✔  nx run cache:typecheck
+✔  nx run tools-changed-files:typecheck
+✔  nx run cli:typecheck
+✔  nx run zf-model:typecheck
+✔  nx run tools-check-boundaries:typecheck
+✔  nx run tools-pick:typecheck
+✔  nx run tools-lint-config:typecheck
+✔  nx run zf-ports:typecheck
+✔  nx run tools-hooks:typecheck
+✔  nx run tools-process-docs:typecheck
+✔  nx run zf-eligibility:typecheck
+✔  nx run zf-session-host-contract:typecheck
+✔  nx run zf-harness-contract:typecheck
+✔  nx run tools-pr-size:typecheck
+✔  nx run zf-git:typecheck
+✔  nx run tools-plan-readers:typecheck
+✔  nx run tools-entry:typecheck
+✔  nx run tools-preflight:typecheck
+✔  nx run zf-testkit:typecheck
+✔  nx run tools-global-changes:typecheck
+✔  nx run tools-lint-parity:typecheck
+✔  nx run tools-plan-base-check:typecheck
+✔  nx run zf-state:typecheck
+✔  nx run zf-process-rules:typecheck
+✔  nx run zf-harness-claude:typecheck
+✔  nx run zf-gates:typecheck
+✔  nx run zf-sessions:typecheck
+✔  nx run zf-worktrees:typecheck
+✔  nx run zf-claims:typecheck
+✔  nx run zf-host-node:typecheck
+✔  nx run zf-harness-codex:typecheck
+✔  nx run zf-session-host-herdr:typecheck
+✔  nx run zf-harness-opencode:typecheck
+✔  nx run zf-harness-grok:typecheck
+✔  nx run zf-tracker-github:typecheck
+✔  nx run zf-registry:typecheck
+✔  nx run zf-work-order:typecheck
+✔  nx run tools-otel-report:typecheck
+✔  nx run schema:typecheck
+✔  nx run zf-heavy-queue:typecheck
+✔  nx run wire:typecheck
+✔  nx run zf-jobs:typecheck
+✔  nx run tools-banned-words:typecheck
+✔  nx run zf-effects:typecheck
+✔  nx run tools-clean-room:typecheck
+✔  nx run tools-repo-checks:typecheck
+✔  nx run tools-package-check:typecheck
+✔  nx run tools-release-version:typecheck
+✔  nx run tools-queue-verdict:typecheck
+✔  nx run tools-dependencies-migration:typecheck
+✔  nx run tools-behaviour-coverage:typecheck
+✔  nx run zf-tracing:typecheck
+✔  nx run tools-worker-report:typecheck
+✔  nx run zf-run-report:typecheck
+✔  nx run zf-otel-setup:typecheck
+✔  nx run zf-director:typecheck
+✔  nx run website:sync
+✔  nx run tools-test-support:lint
+✔  nx run tools-io:lint
+
+> nx run kernel:lint
+
+> oxlint packages/kernel
+
+> eslint packages/kernel
+
+
+<clone>/.worktrees/red-2125-2/packages/kernel/src/named-error.ts
+  71:17  warning  Function name `NamedError` must match one of the following formats: camelCase  @typescript-eslint/naming-convention
+  72:17  warning  Function name `NamedError` must match one of the following formats: camelCase  @typescript-eslint/naming-convention
+
+<clone>/.worktrees/red-2125-2/packages/kernel/test/airlock-reuse.spec.ts
+  67:11  warning  Variable name `fakeHttp` must not match the RegExp: /(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk)s?(?=[A-Z0-9_]|$)/u  @typescript-eslint/naming-convention
+
+<clone>/.worktrees/red-2125-2/packages/kernel/test/run.spec.ts
+  136:7  error  Avoid calling `expect` conditionally`  jest/no-conditional-expect
+  137:7  error  Avoid calling `expect` conditionally`  jest/no-conditional-expect
+  138:7  error  Avoid calling `expect` conditionally`  jest/no-conditional-expect
+  140:7  error  Avoid calling `expect` conditionally`  jest/no-conditional-expect
+
+<clone>/.worktrees/red-2125-2/packages/kernel/test/support/files.ts
+   5:13  warning  Type Alias name `JsonObject` must not match the RegExp: /(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk)s?(?=[A-Z0-9_]|$)/u     @typescript-eslint/naming-convention
+   7:10  warning  Function name `isJsonObject` must not match the RegExp: /(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk)s?(?=[A-Z0-9_]|$)/u     @typescript-eslint/naming-convention
+  15:17  warning  Function name `parseJsonObject` must not match the RegExp: /(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk)s?(?=[A-Z0-9_]|$)/u  @typescript-eslint/naming-convention
+  21:17  warning  Function name `readJson` must not match the RegExp: /(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk)s?(?=[A-Z0-9_]|$)/u         @typescript-eslint/naming-convention
+
+✖ 11 problems (4 errors, 7 warnings)
+
+Warning: command "eslint packages/kernel" exited with non-zero status code
+✔  nx run test:lint
+✔  nx run core:lint
+✔  nx run schedule:lint
+✔  nx run cache:lint
+✔  nx run zf-ports:lint
+✔  nx run zf-model:lint
+✔  nx run tools-pick:lint
+✔  nx run zf-session-host-contract:lint
+✔  nx run zf-testkit:lint
+✔  nx run zf-state:lint
+✔  nx run zf-harness-contract:lint
+
+> nx run zf-eligibility:lint
+
+> oxlint ze-factory/domain/eligibility
+
+> eslint ze-factory/domain/eligibility
+
+Warning: command "eslint ze-factory/domain/eligibility" exited with non-zero status code
+> nx run zf-claims:lint
+
+> oxlint ze-factory/domain/claims
+
+Warning: command "oxlint ze-factory/domain/claims" exited with non-zero status code
+> nx run zf-worktrees:lint
+
+> oxlint ze-factory/domain/worktrees
+
+Warning: command "oxlint ze-factory/domain/worktrees" exited with non-zero status code
+> nx run zf-process-rules:lint
+
+> oxlint ze-factory/domain/process-rules
+
+> eslint ze-factory/domain/process-rules
+
+Warning: command "eslint ze-factory/domain/process-rules" exited with non-zero status code
+
+
+ NX   Running targets lint, typecheck for 74 projects and 1 task they depend on failed
+
+Tasks not run because their dependencies failed, --nx-bail=true, or their batch ended before reaching them:
+
+- cli:lint
+- kit:lint
+- kit:typecheck
+- lint:lint
+- schema:lint
+- sync:lint
+- tools-banned-words:lint
+- tools-behaviour-coverage:lint
+- tools-changed-files:lint
+- tools-check-boundaries:lint
+- tools-clean-room:lint
+- tools-dependencies-migration:lint
+- tools-docs-nav:lint
+- tools-docs-nav:typecheck
+- tools-entry:lint
+- tools-global-changes:lint
+- tools-hooks:lint
+- tools-lint-config:lint
+- tools-lint-parity:lint
+- tools-otel-report:lint
+- tools-package-check:lint
+- tools-plan-base-check:lint
+- tools-plan-readers:lint
+- tools-plan-shape:lint
+- tools-plan-shape:typecheck
+- tools-pr-size:lint
+- tools-preflight:lint
+- tools-process-docs:lint
+- tools-queue-verdict:lint
+- tools-release-version:lint
+- tools-repo-checks:lint
+- tools-worker-report:lint
+- tools:lint
+- tools:typecheck
+- website:lint
+- wire:lint
+- zf-cli:lint
+- zf-cli:typecheck
+- zf-director:lint
+- zf-effects:lint
+- zf-factory-board:lint
+- zf-factory-board:typecheck
+- zf-gates:lint
+- zf-git:lint
+- zf-harness-claude:lint
+- zf-harness-codex:lint
+- zf-harness-grok:lint
+- zf-harness-opencode:lint
+- zf-heavy-queue:lint
+- zf-host-node:lint
+- zf-jobs:lint
+- zf-otel-setup:lint
+- zf-pricing:lint
+- zf-registry:lint
+- zf-run-report:lint
+- zf-session-check:lint
+- zf-session-check:typecheck
+- zf-session-host-herdr:lint
+- zf-sessions:lint
+- zf-tap-bridge:lint
+- zf-tap-bridge:typecheck
+- zf-tracing:lint
+- zf-tracker-github:lint
+- zf-work-order:lint
+
+Tasks stopped before they finished:
+
+- zf-eligibility:lint
+- zf-claims:lint
+- zf-worktrees:lint
+- zf-process-rules:lint
+
+Failed tasks:
+
+- kernel:lint
+
+Output of 79 successful tasks and 4 stopped tasks were not shown. Run with --verbose or --output-style=static to see it.
+
+  Run duration:      45.1s
+  Cache:             3/79 hit (4%)
+  Critical path:     14.3s (1 task)
+  Recoverable time:  30.8s (68% of the run)
+
+  Recommendation: Increase parallelism to recover up to 30.8s → https://nx.dev/docs/concepts/ci-concepts/parallelization-distribution?utm_source=nx-cli&utm_medium=cli&utm_campaign=performance-report&utm_content=parallelization.

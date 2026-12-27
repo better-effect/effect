@@ -1,0 +1,56 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-27T05:43:15.704Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-2125-2/ze-factory/adapters/tracker-github"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 0,
+    "tests": 7,
+    "failedTests": 0,
+    "passedTests": 7,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 200,
+    "build": 51,
+    "tests": 149
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/github-ci-runs.spec.ts :: github ci runs: unit tests generated from this BDD description: Given the workflow runs of a commit on GitHub, When the runs and the jobs are read, Then each row keeps the sha, the workflow, the branch, the repository and the state of each step (GCR-01, GCR-02), a row with a missing field makes the read fail (GCR-03), a job that waits has no steps (GCR-04), the log of a job loses the job name, the time and the colors (GCR-05), and the reads of the tracker wait when the budget is low (GCR-06), and the must reads of the same port go on until the last part of the budget (GCR-07) > [GCR-01] the runs of a commit are read with its sha (valid)
+- test/github-ci-runs.spec.ts :: github ci runs: unit tests generated from this BDD description: Given the workflow runs of a commit on GitHub, When the runs and the jobs are read, Then each row keeps the sha, the workflow, the branch, the repository and the state of each step (GCR-01, GCR-02), a row with a missing field makes the read fail (GCR-03), a job that waits has no steps (GCR-04), the log of a job loses the job name, the time and the colors (GCR-05), and the reads of the tracker wait when the budget is low (GCR-06), and the must reads of the same port go on until the last part of the budget (GCR-07) > [GCR-02] the steps of a job keep their state and conclusion (valid)
+- test/github-ci-runs.spec.ts :: github ci runs: unit tests generated from this BDD description: Given the workflow runs of a commit on GitHub, When the runs and the jobs are read, Then each row keeps the sha, the workflow, the branch, the repository and the state of each step (GCR-01, GCR-02), a row with a missing field makes the read fail (GCR-03), a job that waits has no steps (GCR-04), the log of a job loses the job name, the time and the colors (GCR-05), and the reads of the tracker wait when the budget is low (GCR-06), and the must reads of the same port go on until the last part of the budget (GCR-07) > [GCR-03] a run with no sha and a job with a broken step fail the read (invalid)
+- test/github-ci-runs.spec.ts :: github ci runs: unit tests generated from this BDD description: Given the workflow runs of a commit on GitHub, When the runs and the jobs are read, Then each row keeps the sha, the workflow, the branch, the repository and the state of each step (GCR-01, GCR-02), a row with a missing field makes the read fail (GCR-03), a job that waits has no steps (GCR-04), the log of a job loses the job name, the time and the colors (GCR-05), and the reads of the tracker wait when the budget is low (GCR-06), and the must reads of the same port go on until the last part of the budget (GCR-07) > [GCR-04] a job that waits for a machine has no steps, and a fork that is gone has no repository (exceptional)
+- test/github-ci-runs.spec.ts :: github ci runs: unit tests generated from this BDD description: Given the workflow runs of a commit on GitHub, When the runs and the jobs are read, Then each row keeps the sha, the workflow, the branch, the repository and the state of each step (GCR-01, GCR-02), a row with a missing field makes the read fail (GCR-03), a job that waits has no steps (GCR-04), the log of a job loses the job name, the time and the colors (GCR-05), and the reads of the tracker wait when the budget is low (GCR-06), and the must reads of the same port go on until the last part of the budget (GCR-07) > [GCR-05] the log of a job holds only the text of each line (valid)
+- test/github-ci-runs.spec.ts :: github ci runs: unit tests generated from this BDD description: Given the workflow runs of a commit on GitHub, When the runs and the jobs are read, Then each row keeps the sha, the workflow, the branch, the repository and the state of each step (GCR-01, GCR-02), a row with a missing field makes the read fail (GCR-03), a job that waits has no steps (GCR-04), the log of a job loses the job name, the time and the colors (GCR-05), and the reads of the tracker wait when the budget is low (GCR-06), and the must reads of the same port go on until the last part of the budget (GCR-07) > [GCR-06] the reads are of low value, so they are refused with no call while the budget is low (exceptional)
+- test/github-ci-runs.spec.ts :: github ci runs: unit tests generated from this BDD description: Given the workflow runs of a commit on GitHub, When the runs and the jobs are read, Then each row keeps the sha, the workflow, the branch, the repository and the state of each step (GCR-01, GCR-02), a row with a missing field makes the read fail (GCR-03), a job that waits has no steps (GCR-04), the log of a job loses the job name, the time and the colors (GCR-05), and the reads of the tracker wait when the budget is low (GCR-06), and the must reads of the same port go on until the last part of the budget (GCR-07) > [GCR-07] a must read goes on under the reserve, and it too is refused in the last part of the budget (valid, exceptional)
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

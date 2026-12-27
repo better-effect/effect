@@ -1,0 +1,57 @@
+ad-start: line 0: cd: /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/ad-launch-1iEqBg/dir with space and 'quote' and $HOME/nowhere: No such file or directory
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-27T05:40:39.469Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-2125-2/ze-factory/domain/sessions"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 0,
+    "tests": 7,
+    "failedTests": 0,
+    "passedTests": 7,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 380,
+    "build": 27,
+    "tests": 353
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/launch-line.spec.ts :: launch line: unit tests generated from this BDD description: Given a harness command and the root of the folder that the director prepared, When the launch line is made for a posix or a fish shell, Then the line starts the command in the root through a neutral /bin/sh that changes into the root and executes the command, every word is quoted so that spaces, single quotes and dollar signs stay one word, and the environment that the slot shell exported reaches the command > [ADLN-01] the line is the neutral launcher, the quoted root and each quoted word of the command, for posix and for fish (valid)
+- test/launch-line.spec.ts :: launch line: unit tests generated from this BDD description: Given a harness command and the root of the folder that the director prepared, When the launch line is made for a posix or a fish shell, Then the line starts the command in the root through a neutral /bin/sh that changes into the root and executes the command, every word is quoted so that spaces, single quotes and dollar signs stay one word, and the environment that the slot shell exported reaches the command > [ADLN-02] a path with a space, a single quote and a dollar sign is one word in posix and in fish quoting (valid, exceptional)
+- test/launch-line.spec.ts :: launch line: unit tests generated from this BDD description: Given a harness command and the root of the folder that the director prepared, When the launch line is made for a posix or a fish shell, Then the line starts the command in the root through a neutral /bin/sh that changes into the root and executes the command, every word is quoted so that spaces, single quotes and dollar signs stay one word, and the environment that the slot shell exported reaches the command > [ADLN-03] a real /bin/sh runs the command in the root with an awkward name and keeps the words of the command (valid)
+- test/launch-line.spec.ts :: launch line: unit tests generated from this BDD description: Given a harness command and the root of the folder that the director prepared, When the launch line is made for a posix or a fish shell, Then the line starts the command in the root through a neutral /bin/sh that changes into the root and executes the command, every word is quoted so that spaces, single quotes and dollar signs stay one word, and the environment that the slot shell exported reaches the command > [ADLN-04] the environment that the env line exported reaches the command that the launcher executes (valid)
+- test/launch-line.spec.ts :: launch line: unit tests generated from this BDD description: Given a harness command and the root of the folder that the director prepared, When the launch line is made for a posix or a fish shell, Then the line starts the command in the root through a neutral /bin/sh that changes into the root and executes the command, every word is quoted so that spaces, single quotes and dollar signs stay one word, and the environment that the slot shell exported reaches the command > [ADLN-05] a root that does not exist makes the launcher fail and run nothing (invalid)
+- test/launch-line.spec.ts :: refused follow-up line: unit tests generated from this BDD description: Given a follow-up of the kind refused, When the follow-up line is made, Then the line names the work order, the round and the file, asks for a repair, and passes the line check of the launch > [ADLN-20] the follow-up line of a refused result names the run, the round and the file and asks for a repair (valid)
+- test/launch-line.spec.ts :: refused follow-up line: unit tests generated from this BDD description: Given a follow-up of the kind refused, When the follow-up line is made, Then the line names the work order, the round and the file, asks for a repair, and passes the line check of the launch > [ADLN-21] a refused follow-up line with a quote in the file name is not sent and names the quote as unsafe (exceptional, invalid)
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

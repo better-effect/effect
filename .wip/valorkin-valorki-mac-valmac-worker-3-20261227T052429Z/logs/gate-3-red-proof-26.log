@@ -1,0 +1,56 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-27T05:44:07.426Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-2125-2/ze-factory/harnesses/opencode"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 0,
+    "tests": 7,
+    "failedTests": 0,
+    "passedTests": 7,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 148,
+    "build": 30,
+    "tests": 118
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/opencode-otel.spec.ts :: opencode otel: unit tests generated from this BDD description: Given the OpenCode trace reader, the usage sources and the setup target, When a trace line, an env or a config file goes in, Then the usage, the sources and the printed lines match what the adapter gave before the move, and a line of another service, an empty span or an unreadable database gives nothing (OCO-01, OCO-02, OCO-03, OCO-04, OCO-05, OCO-06, OCO-07) > [OCO-01] the entry names the harness, its vendor and its trace service, and has no log reader (valid)
+- test/opencode-otel.spec.ts :: opencode otel: unit tests generated from this BDD description: Given the OpenCode trace reader, the usage sources and the setup target, When a trace line, an env or a config file goes in, Then the usage, the sources and the printed lines match what the adapter gave before the move, and a line of another service, an empty span or an unreadable database gives nothing (OCO-01, OCO-02, OCO-03, OCO-04, OCO-05, OCO-06, OCO-07) > [OCO-02] a span with usage attributes gives one usage event whose input leaves out the cached tokens (valid)
+- test/opencode-otel.spec.ts :: opencode otel: unit tests generated from this BDD description: Given the OpenCode trace reader, the usage sources and the setup target, When a trace line, an env or a config file goes in, Then the usage, the sources and the printed lines match what the adapter gave before the move, and a line of another service, an empty span or an unreadable database gives nothing (OCO-01, OCO-02, OCO-03, OCO-04, OCO-05, OCO-06, OCO-07) > [OCO-03] a line that is not a record, a span without a session or without any usage, and empty rows give nothing (invalid, exceptional)
+- test/opencode-otel.spec.ts :: opencode otel: unit tests generated from this BDD description: Given the OpenCode trace reader, the usage sources and the setup target, When a trace line, an env or a config file goes in, Then the usage, the sources and the printed lines match what the adapter gave before the move, and a line of another service, an empty span or an unreadable database gives nothing (OCO-01, OCO-02, OCO-03, OCO-04, OCO-05, OCO-06, OCO-07) > [OCO-04] the usage source reads the named database or the one under the home, and an unreadable database gives no event (valid, exceptional)
+- test/opencode-otel.spec.ts :: opencode otel: unit tests generated from this BDD description: Given the OpenCode trace reader, the usage sources and the setup target, When a trace line, an env or a config file goes in, Then the usage, the sources and the printed lines match what the adapter gave before the move, and a line of another service, an empty span or an unreadable database gives nothing (OCO-01, OCO-02, OCO-03, OCO-04, OCO-05, OCO-06, OCO-07) > [OCO-05] enable then check passes, a second enable writes nothing, disable gives the seeded file back, and a home without OpenCode prints the SKIP line (valid, invalid)
+- test/opencode-otel.spec.ts :: opencode otel: unit tests generated from this BDD description: Given the OpenCode trace reader, the usage sources and the setup target, When a trace line, an env or a config file goes in, Then the usage, the sources and the printed lines match what the adapter gave before the move, and a line of another service, an empty span or an unreadable database gives nothing (OCO-01, OCO-02, OCO-03, OCO-04, OCO-05, OCO-06, OCO-07) > [OCO-06] a store row with tokens_cached gives a model-end event with the three counts, and the query asks for the cached column (valid)
+- test/opencode-otel.spec.ts :: opencode otel: unit tests generated from this BDD description: Given the OpenCode trace reader, the usage sources and the setup target, When a trace line, an env or a config file goes in, Then the usage, the sources and the printed lines match what the adapter gave before the move, and a line of another service, an empty span or an unreadable database gives nothing (OCO-01, OCO-02, OCO-03, OCO-04, OCO-05, OCO-06, OCO-07) > [OCO-07] the entry declares that it reports no tokens, because the recorded rows hold no assistant row with token counts (valid)
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

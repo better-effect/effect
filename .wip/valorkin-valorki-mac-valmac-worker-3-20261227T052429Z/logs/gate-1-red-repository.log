@@ -1,0 +1,44 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 190ms on 6571 files using 16 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+packages/cli/test/generate.spec.ts:151:12 @better-effect/kernel-boundary `.then(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191). Fix: move the callback into an `async` function that awaits the promise, and call that function in place of the chain
+packages/tools/io/test/github-io.spec.ts:33:9 @better-effect/kernel-boundary `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+packages/tools/io/test/github-io.spec.ts:52:9 @better-effect/kernel-boundary `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+packages/wire/test/wire-disposal.spec.ts:181:36 @better-effect/kernel-boundary `.then(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191). Fix: move the callback into an `async` function that awaits the promise, and call that function in place of the chain
+packages/wire/test/wire-disposal.spec.ts:277:16 @better-effect/kernel-boundary `addEventListener` on an abort signal is raw cancellation code, which only `@better-effect/kernel` may hold (DL-191 reason b). Fix: pass `signal` in the options of the call that waits, so that the call ends on abort
+ze-factory/apps/tap-bridge/test/spool-files.spec.ts:39:29 @better-effect/kernel-boundary `.then(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191). Fix: move the callback into an `async` function that awaits the promise, and call that function in place of the chain
+changed-lint: 70 files, 6 findings
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      45.5s
+  Cache:             0/1 hit (0%)
+  Critical path:     45.5s (1 task)
+  Recoverable time:  <1ms
+
+  Recommendations:
+    - Speed up or split the longest tasks on the critical path:
+        tools:changed-lint    45.5s

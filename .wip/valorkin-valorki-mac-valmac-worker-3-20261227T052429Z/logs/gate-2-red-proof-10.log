@@ -1,0 +1,108 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-27T05:40:10.678Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-2125-2/tools"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 9,
+    "failedFiles": 1,
+    "tests": 176,
+    "failedTests": 1,
+    "passedTests": 175,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 18222,
+    "build": 53,
+    "tests": 18169
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] lint-fixtures/test/hosts/measure-2125.spec.ts :: measure 2125 > [MX-2125] lists each site of the two rules
+
+repro:
+
+```bash
+pnpm exec rstest 'lint-fixtures/test/hosts/measure-2125.spec.ts' --testNamePattern 'measure 2125 > \[MX-2125\] lists each site of the two rules'
+```
+
+details:
+
+```json
+{
+  "testPath": "lint-fixtures/test/hosts/measure-2125.spec.ts",
+  "project": "rstest",
+  "fullName": "measure 2125 > [MX-2125] lists each site of the two rules",
+  "status": "fail",
+  "duration": 11363,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'MEASURE-2125 files=2575 sites=0' ] to deeply equal []",
+      "topFrame": {
+        "file": "lint-fixtures/test/hosts/measure-2125.spec.ts",
+        "line": 39,
+        "column": 30,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "lint-fixtures/test/hosts/measure-2125.spec.ts",
+      "line": 39
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "MEASURE-2125 files=2575 sites=0",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+37 |     const head = `MEASURE-2125 files=${String(results.length)} sites=${String(sites.length)}`;
+38 |     console.log([head, ...sites].join('\n'));
+39 |     expect([head, ...sites]).toEqual([]);
+   |                              ^
+40 |   }, 1_800_000);
+41 | });
+```
+
+console:
+
+```text
+[stdout] log: MEASURE-2125 files=2575 sites=0
+```
+
