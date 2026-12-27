@@ -358,7 +358,7 @@ describe('[repo-public-exports] the public exports of the package entries', () =
     expect(publicExportsOf(root)).toStrictEqual({ 'packages/command-line/src/index.ts': ['ok'] });
   });
 
-  it('[RPE-13]the keys are sorted when the entry names its files in reverse order (valid)', () => {
+  it('[RPE-13] the keys are sorted when the entry names its files in reverse order (valid)', () => {
     const root = rootWith({
       'packages/a/package.json': packageManifest({ '.': './src/index.ts' }),
       'packages/a/src/index.ts': "export { z } from './z.ts';\nexport { a } from './a.ts';\n",
