@@ -32,10 +32,10 @@ const heard = rs.hoisted((): string[] => []);
 
 rs.mock('node:fs', () => {
   const actual = rs.requireActual<{ readonly watch: Watch }>('node:fs');
-  const watch: Watch = (folder, options, listener) =>
-    actual.watch(folder, options, (event, name) => {
+  const watch: Watch = (watchedFolder, options, listener) =>
+    actual.watch(watchedFolder, options, (event, name) => {
       listener(event, name);
-      heard.push(path.join(String(folder), String(name)));
+      heard.push(path.join(String(watchedFolder), String(name)));
     });
   const observed = { ...actual, watch };
   return { ...observed, default: observed };
@@ -81,6 +81,12 @@ async function delivered(file: string, change: () => void): Promise<boolean> {
   return false;
 }
 
+function writing(file: string): () => void {
+  return () => {
+    writeFileSync(file, '{}');
+  };
+}
+
 async function watched(scenario: string): Promise<{ readonly spool: string; readonly bell: Bell }> {
   const spool = folder();
   const opened = await spoolBell(spool)({});
@@ -89,7 +95,7 @@ async function watched(scenario: string): Promise<{ readonly spool: string; read
   onTestFinished(bell.close);
   const probe = path.join(spool, 'probe.tmp');
   ok(
-    await delivered(probe, () => writeFileSync(probe, '{}')),
+    await delivered(probe, writing(probe)),
     `${scenario}: the watch reported no write of probe.tmp`,
   );
   return { spool, bell };
@@ -164,29 +170,20 @@ describe('files of the spool', () => {
     const during = await watched('during');
     const live = path.join(during.spool, 'b.json');
     const waiting = rings(during.bell, LATE_MS);
-    ok(
-      await delivered(live, () => writeFileSync(live, '{}')),
-      'during: the watch reported no write of b.json',
-    );
+    ok(await delivered(live, writing(live)), 'during: the watch reported no write of b.json');
     expect(await waiting).toBe(true);
     const removal = await watched('removal');
     const gone = path.join(removal.spool, 'a.json');
-    ok(
-      await delivered(gone, () => writeFileSync(gone, '{}')),
-      'removal: the watch reported no write of a.json',
-    );
+    ok(await delivered(gone, writing(gone)), 'removal: the watch reported no write of a.json');
     ok(await drained(removal.bell), 'removal: the bell is not quiet');
-    ok(
-      await delivered(gone, () => rmSync(gone, { force: true })),
-      'removal: the watch reported no removal of a.json',
-    );
+    const remove = (): void => {
+      rmSync(gone, { force: true });
+    };
+    ok(await delivered(gone, remove), 'removal: the watch reported no removal of a.json');
     expect(await rings(removal.bell, QUIET_MS)).toBe(false);
     const earlier = await watched('earlier');
     const kept = path.join(earlier.spool, 'b.json');
-    ok(
-      await delivered(kept, () => writeFileSync(kept, '{}')),
-      'earlier: the watch reported no write of b.json',
-    );
+    ok(await delivered(kept, writing(kept)), 'earlier: the watch reported no write of b.json');
     expect(await rings(earlier.bell, QUIET_MS)).toBe(true);
   }, 180_000);
 
