@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import { describe, expect, it } from '@rstest/core';
 import { op, run, settle } from '@better-effect/kernel';
 import type { BeatHandle } from '@better-effect/zf-claims';
@@ -119,12 +120,8 @@ const eventsOf = (parts: TestDeps, name: string) =>
 
 function hanging(seen: Seen, name: string): ReturnType<Steps['readTeamStop']> {
   return op('hangs')(async (task) => {
-    await new Promise<void>((resolve) => {
-      task.signal.addEventListener('abort', () => {
-        seen.calls.push(`aborted ${name}`);
-        resolve();
-      });
-    });
+    await once(task.signal, 'abort');
+    seen.calls.push(`aborted ${name}`);
     return undefined;
   });
 }
@@ -256,11 +253,7 @@ describe('loop resume stop: unit tests generated from this BDD description: Give
       watchSlot: () =>
         op('hangs')(async (task) => {
           watched += 1;
-          await new Promise<void>((resolve) => {
-            task.signal.addEventListener('abort', () => {
-              resolve();
-            });
-          });
+          await once(task.signal, 'abort');
           return { kind: 'keep' as const, memory: WATCH_MEMORY, lastActivityAt: 0 };
         }),
     };

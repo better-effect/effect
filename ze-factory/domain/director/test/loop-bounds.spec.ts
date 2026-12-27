@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import { describe, expect, it } from '@rstest/core';
 import { op } from '@better-effect/kernel';
 import { BEAT_EVERY_MS, KILL_GRACE_MS } from '@better-effect/zf-model';
@@ -8,9 +9,6 @@ import { build, drive } from './support/drive.ts';
 import { done } from './support/quiet-steps.ts';
 
 const ordered = (): SlotRecord => sampleSlot({ phase: 'ordered', run: sampleRun() });
-function never(): void {
-  return undefined;
-}
 
 const END_WAIT_MS = KILL_GRACE_MS + 600;
 
@@ -20,7 +18,7 @@ describe('loop bounds: unit tests generated from this BDD description: Given tas
     let stoppedAt = 0;
     const parts = build(
       {
-        sendOrder: () => op('stuck-send')(async () => new Promise<never>(never)),
+        sendOrder: () => op('stuck-send')(async () => Promise.withResolvers<never>().promise),
         stopNow: () => {
           stoppedAt = parts.clock.now();
           return done({ exit: undefined, live: [] });
@@ -59,11 +57,7 @@ describe('loop bounds: unit tests generated from this BDD description: Given tas
       beatStartLine: () =>
         op('beat-in-flight')(async (task) => {
           order.push('beat-start');
-          await new Promise<void>((resolve) => {
-            task.signal.addEventListener('abort', () => {
-              resolve();
-            });
-          });
+          await once(task.signal, 'abort');
           order.push('beat-aborted');
           return { kind: 'skipped' as const, why: 'no-start-comment' };
         }),

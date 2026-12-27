@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import { describe, expect, it } from '@rstest/core';
 import { op, panic, run } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
@@ -705,11 +706,7 @@ describe('stop: the status line of a drain, the stop-now and the end of the runn
     const r = stopRig();
     const stuck = (): Op<EndLineResult, StateError> =>
       op<{ errors: StateError }>('stuck-end-line')(async (task) => {
-        await new Promise<void>((resolve) => {
-          task.signal.addEventListener('abort', () => {
-            resolve();
-          });
-        });
+        await once(task.signal, 'abort');
         return { kind: 'refused' as const, line: 'cut' };
       });
     let result: Result<EndReport, unknown> | undefined;

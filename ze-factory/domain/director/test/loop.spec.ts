@@ -345,10 +345,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
   });
 
   it('[ADLP-07] a slow task of one slot does not delay another slot', async () => {
-    let release: () => void = () => undefined;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise: gate, resolve: release } = Promise.withResolvers<null>();
     const sentFor: string[] = [];
     const parts: TestDeps = build(
       {
@@ -367,7 +364,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     const driven = drive(parts);
     expect(await driven.until(() => sentFor.includes(SECOND))).toBe(true);
     expect(sentFor).toStrictEqual([SECOND]);
-    release();
+    release(null);
     expect(await driven.until(() => sentFor.includes('mbp-worker-1'))).toBe(true);
     parts.signals.send('SIGINT');
     await driven.until(() => driven.end() !== undefined);

@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import { describe, expect, it } from '@rstest/core';
 import { op } from '@better-effect/kernel';
 import type { EndReport } from '../src/steps.ts';
@@ -22,11 +23,7 @@ describe('loop hurry: unit tests generated from this BDD description: Given a st
         endAll: (input) => {
           hurried.push(input.hurry);
           return op('stuck-end')(async (task) => {
-            await new Promise<void>((resolve) => {
-              task.signal.addEventListener('abort', () => {
-                resolve();
-              });
-            });
+            await once(task.signal, 'abort');
             return { exit: 0, lines: [] } satisfies EndReport;
           });
         },
