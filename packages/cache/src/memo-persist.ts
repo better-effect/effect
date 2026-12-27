@@ -1,4 +1,4 @@
-import { err, ok, panic, settle } from '@better-effect/core';
+import { DEFAULT_CLOCK, causeOf, err, ok, panic, scope, settle } from '@better-effect/core';
 import type { Err, KeyValueStore, Ok } from '@better-effect/core';
 import type { MemoKey } from './memo.ts';
 
@@ -148,18 +148,10 @@ export async function waitOrAbort<T>(
   signal: AbortSignal | undefined,
 ): Promise<T> {
   if (signal === undefined) return await work;
-  let onAbort = (): void => undefined;
-  const gone = new Promise<void>((resolve) => {
-    onAbort = (): void => {
-      resolve();
-    };
-    if (signal.aborted) resolve();
-    else signal.addEventListener('abort', onAbort, { once: true });
+  const waiting = scope(async (waiter) => {
+    await Promise.race([work, DEFAULT_CLOCK.sleep(Infinity, { signal: waiter.signal })]);
+    return await work;
   });
-  try {
-    await Promise.race([work, gone]);
-    return signal.aborted ? panic(signal.reason) : await work;
-  } finally {
-    signal.removeEventListener('abort', onAbort);
-  }
+  const done = await waiting({}, { signal });
+  return done.kind === 'ok' ? done.value : panic(causeOf(done));
 }

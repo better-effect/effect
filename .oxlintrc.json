@@ -516,7 +516,6 @@
           {
             "publicExports": {
               "packages/cache/src/memo-persist.ts": [
-                "KeyValueStore",
                 "MemoPersistOptions",
                 "StandardSchemaLike",
                 "StoredEntry"
@@ -604,6 +603,7 @@
                 "sinkOf"
               ],
               "packages/kernel/src/internal/retry-after.ts": ["retryAfterOf"],
+              "packages/kernel/src/key-value-store.ts": ["KeyValueStore"],
               "packages/kernel/src/named-error.ts": [
                 "NamedError",
                 "NamedErrorConstructor",
@@ -771,6 +771,13 @@
                 "RuleName",
                 "RuleOptions",
                 "Severity"
+              ],
+              "packages/schedule/src/breaker-record.ts": ["BreakerRecord"],
+              "packages/schedule/src/breaker.ts": [
+                "BREAKER_DEFAULTS",
+                "BreakerOptions",
+                "CircuitOpen",
+                "breaker"
               ],
               "packages/schedule/src/retry.ts": [
                 "DEFAULT_RETRY_AFTER",

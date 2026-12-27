@@ -1,4 +1,4 @@
-import { ok, panic, settle, timeout } from '@better-effect/core';
+import { DEFAULT_CLOCK, causeOf, ok, panic, scope, settle, timeout } from '@better-effect/core';
 import type { KeyValueStore, Op, RunContext } from '@better-effect/core';
 import { FRESH_RECORD, admit, afterEnding, recordOf } from './breaker-record.ts';
 import type { Admission, BreakerRecord, Ending, Limits, Ticket } from './breaker-record.ts';
@@ -60,18 +60,14 @@ async function unlessAborted<T>(
   step: () => Promise<T>,
   signal: AbortSignal | undefined,
 ): Promise<T> {
-  const stopped = Promise.withResolvers<undefined>();
-  const stop = (): void => {
-    stopped.resolve(undefined);
-  };
-  signal?.addEventListener('abort', stop, { once: true });
-  try {
+  if (signal === undefined) return await step();
+  const waiting = scope(async (waiter) => {
     const work = step();
-    await Promise.race([work, stopped.promise]);
-    return signal?.aborted === true ? panic(signal.reason) : await work;
-  } finally {
-    signal?.removeEventListener('abort', stop);
-  }
+    await Promise.race([work, DEFAULT_CLOCK.sleep(Infinity, { signal: waiter.signal })]);
+    return await work;
+  });
+  const done = await waiting({}, { signal });
+  return done.kind === 'ok' ? done.value : panic(causeOf(done));
 }
 
 async function answerOf<T>(
