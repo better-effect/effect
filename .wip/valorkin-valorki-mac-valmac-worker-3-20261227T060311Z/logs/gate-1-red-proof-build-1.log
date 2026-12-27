@@ -1,0 +1,51 @@
+
+ NX   Running target build for 11 projects and 11 tasks they depend on:
+
+- core
+- schedule
+- kernel
+- schema
+- cache
+- lint
+- sync
+- test
+- wire
+- cli
+- kit
+
+
+✔  nx run kernel:typecheck  [local cache]
+✔  nx run kernel:build  [local cache]
+✔  nx run core:typecheck  [local cache]
+✔  nx run lint:typecheck  [local cache]
+✔  nx run core:build  [local cache]
+✔  nx run lint:build  [local cache]
+✔  nx run sync:typecheck
+✔  nx run wire:typecheck
+✔  nx run test:typecheck
+✔  nx run schema:typecheck
+✔  nx run schedule:typecheck
+✔  nx run cli:typecheck
+✔  nx run sync:build
+✔  nx run test:build
+✔  nx run cache:typecheck
+✔  nx run wire:build
+✔  nx run kit:typecheck
+✔  nx run schedule:build
+✔  nx run schema:build
+✔  nx run cache:build
+✔  nx run kit:build
+✔  nx run cli:build
+
+
+
+ NX   Successfully ran target build for 11 projects and 11 tasks they depend on
+
+Nx read the output from the cache instead of running the command for 6 out of 22 tasks.
+
+Output of 22 successful tasks were not shown. Run with --verbose or --output-style=static to see it.
+
+  Run duration:      6.2s
+  Cache:             6/22 hit (27%)
+  Critical path:     4.1s (4 tasks)
+  Recoverable time:  1.9s (31% of the run)

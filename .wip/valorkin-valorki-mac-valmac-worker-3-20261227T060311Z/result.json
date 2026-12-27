@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-3@20261227T060311Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "GREEN round 2 of #768: the four span rules resolve withSpan through the host scope, isImportedCallee reads the resolved reference, suggest-extract keeps literal text as written, changeset extended. variableNamed keeps `accepts` for no-detached-work.ts.",
+  "verification": "Read the plan, its round 3 to 5 source diffs and the edited sources. Before and after: the table in the PR body; public API: no changed name found in packages/lint/etc for the changed kit functions. Reports on the edited worktree at 2d1c24fc: lint:test 15614 tests 0 failed (answers SPW-11 to SPW-66); cli:test 2318 tests 0 failed; render-export-migration.spec 21/0; docs-samples-conversion.spec 3/0; lint:typecheck and lint:lint exit 0; tools:changed-lint 41 files 0 findings.",
+  "change": {
+    "base": "2d1c24fc9a84192781a696bafd3e03ac347cb881",
+    "message": "fix(lint): resolve the span helper through host scope and keep literal text in suggest-extract"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr-body.md" },
+    { "kind": "reply-thread", "pr": 5136, "thread": "PRRT_kwDOV_i25c7JLG_N", "bodyFile": "bodies/reply-scope.md" },
+    { "kind": "resolve-thread", "pr": 5136, "thread": "PRRT_kwDOV_i25c7JLG_N" },
+    { "kind": "reply-thread", "pr": 5136, "thread": "PRRT_kwDOV_i25c7JLG_Q", "bodyFile": "bodies/reply-literal.md" },
+    { "kind": "resolve-thread", "pr": 5136, "thread": "PRRT_kwDOV_i25c7JLG_Q" },
+    { "kind": "mark-pr-ready" },
+    { "kind": "comment", "on": "issue", "marker": "implementation-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/responsibilities/any-stage/answer-review-findings.md",
+      "ai-sdlc/repository/knowledge/tracker.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/green/implement-a-change.md",
+        "missing": "what to do when a plan block removes a parameter that a caller outside the plan still passes; kept the parameter in the listed file"
+      }
+    ]
+  }
+}

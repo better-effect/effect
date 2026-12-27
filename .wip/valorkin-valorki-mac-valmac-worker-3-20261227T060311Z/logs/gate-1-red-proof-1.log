@@ -1,0 +1,82 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-27T06:11:58.401Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/green-768/packages/cli"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 0,
+    "tests": 33,
+    "failedTests": 0,
+    "passedTests": 33,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 13328,
+    "build": 154,
+    "tests": 13174
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-01] a project without Effect imports runs strict and reports a strict-only finding
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-01] a plain project with no violation reports presets strict and no findings
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-01] a race of ops in a project without Effect is not a race-semantics finding
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-02] a project with an effect/Schedule import runs both presets, strict listed second
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-02] a race of ops next to an Effect import is a race-semantics finding
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-02] an @effect/platform import counts
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-02] an export from effect counts
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-02] a dynamic import counts
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-03] a string, effect-utils, @effects/x, node_modules, dist and a .d.ts file do not count
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-03] effect in package.json dependencies without an import runs strict only
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-04] a scoped plain file in an Effect project gets strict only
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-04] a scoped Effect file, or its folder, gets both presets
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-04] check --fix --yes on a plain file applies a shared autofix and prints presets: strict
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-04] scopeOf turns the file arguments into project-relative posix paths
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-04] choosePresets uses both presets only when an Effect file is in scope
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-04] detectPresets picks both presets for the whole project and strict for a plain file scope
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-05] stricterLevel keeps error over warn over off, in both orders
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-05] mergedLevels lists a rule that is in both presets once, at the stricter level
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-05] a preset that the plugin has no config for adds no rules
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-05] mergedLevels reads the real plugin: 60 shared plugin rules, none with different levels, nine strict-only rules
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-06] --format=json prints presets and findings as one object, also with no findings
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-07] the text report has one presets line before the progress line
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-07] [regression] be-check.jsonl holds only findings
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-08] the DOGFOOD line names the presets of the final run, after the agent removed the last Effect import
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-09] a plain file with a finding does not count as a file that uses Effect
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-10] options.presets wins over the scan and is reported
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-10] [regression] the preset constants name the strict, both and upgrade choices
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-10] upgrade passes migrate-from-effect to its check stage
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-11] [regression] --format=agent output and the exit codes are unchanged
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-11] [regression] a project that imports Effect still reports no-effect-import
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-12] an Effect import in a .js, .mjs or .jsx file counts
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-12] require('effect') in a .cjs file counts
+- test/check-presets.spec.ts :: check: presets by Effect in scope > [CP-13] [regression] a preset name that is not migrate-from-effect or strict does not compile
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

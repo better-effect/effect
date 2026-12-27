@@ -1,0 +1,66 @@
+
+ NX   Running target vocabulary for project tools and 4 tasks it depends on:
+
+- tools
+
+
+
+> nx run kernel:typecheck  [local cache]
+
+> node node_modules/typescript-7/bin/tsc --build packages/kernel --emitDeclarationOnly
+
+
+> nx run kernel:build  [local cache]
+
+> rslib build
+
+Rslib v1.0.7
+
+info    build started...
+ready   built in 0.08s
+start   generating declaration files... (esm)
+ready   declaration files generated in 0.48 s (esm)
+
+32 files generated in dist, total: 53.7 kB (esm)
+
+
+> nx run core:typecheck  [local cache]
+
+> node node_modules/typescript-7/bin/tsc --build packages/core --emitDeclarationOnly
+
+
+> nx run core:build  [local cache]
+
+> rslib build
+
+Rslib v1.0.7
+
+info    build started...
+ready   built in 0.05s
+start   generating declaration files... (esm)
+ready   declaration files generated in 0.42 s (esm)
+
+12 files generated in dist, total: 26.0 kB (esm)
+
+
+> nx run tools:vocabulary
+
+> node tools/scripts/vocabulary-check.ts
+
+13978 names, 3 entries are review only
+warning: docs/architecture/plans/migration-automatic.md:538: vocabulary ttlMs: use a unit-free name (timeout, detachGrace, retryAfter, idle) (DL-168)
+warning: packages/kernel/src/types.ts:21: vocabulary RunContext: use RunOptions (Q59)
+warning: packages/kernel/src/types.ts:28: vocabulary detachGraceMs: use a unit-free name (timeout, detachGrace, retryAfter, idle) (DL-168)
+vocabulary: 3 warnings in untouched files, 0 findings in touched files
+notice: G4 has no "### Vocabulary table" yet: paste docs/naming/vocabulary-table.md into Drive G4 (#829)
+
+
+
+ NX   Successfully ran target vocabulary for project tools and 4 tasks it depends on
+
+Nx read the output from the cache instead of running the command for 4 out of 5 tasks.
+
+  Run duration:      11.7s
+  Cache:             4/5 hit (80%)
+  Critical path:     11.7s (4 tasks)
+  Recoverable time:  <1ms
