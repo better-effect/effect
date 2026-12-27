@@ -11,7 +11,7 @@ import {
   redFilesOf,
   targetOf,
 } from '../red-scope-plan.ts';
-import type { PlanTarget } from '../red-scope-plan.ts';
+import type { ApprovedPlan, PlanTarget } from '../red-scope-plan.ts';
 import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 import {
   EDITED_AT,
@@ -86,12 +86,7 @@ function failureOf<Value>(result: Result<Value, PlanEvidenceError>): PlanEvidenc
 async function approved(
   comments: readonly FakeComment[],
   calls: Call[] = [],
-): Promise<
-  Result<
-    { readonly issue: number; readonly commentId: number; readonly files: readonly string[] },
-    PlanEvidenceError
-  >
-> {
+): Promise<Result<ApprovedPlan, PlanEvidenceError>> {
   return await approvedRedFiles(readerOf(pagesOf(comments, COMMENT_PAGE_SIZE), calls), TARGET);
 }
 
