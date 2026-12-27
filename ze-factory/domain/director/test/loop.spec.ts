@@ -173,7 +173,7 @@ function stepOf(
   return typeof step === 'string' ? step : '';
 }
 
-describe('loop: unit tests generated from this BDD description: Given slots and fake hooks, When ticks run, Then the hooks are called in the order of §A14, slots never wait for each other, every state change goes through the cell, and every stop ends with endAll', () => {
+describe('loop', () => {
   it('[ADLP-01] a free slot is claimed, gets a beat, a work order and its order is sent', async () => {
     const parts = build({ claimForFreeSlots: claimOnce(sampleClaimed()) });
     const driven = drive(parts);
@@ -183,7 +183,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
       calls.findIndex((call) => call === name),
     );
     expect(order.every((at) => at >= 0)).toBe(true);
-    expect([...order].toSorted((a, b) => a - b)).toStrictEqual(order);
+    expect([...order].toSorted((left, right) => left - right)).toStrictEqual(order);
     parts.signals.send('SIGINT');
     expect(await driven.until(() => driven.end() !== undefined)).toBe(true);
     expect(driven.end()?.reason).toBe('drain');
@@ -345,10 +345,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
   });
 
   it('[ADLP-07] a slow task of one slot does not delay another slot', async () => {
-    let release: () => void = () => undefined;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise: gate, resolve: release } = Promise.withResolvers<null>();
     const sentFor: string[] = [];
     const parts: TestDeps = build(
       {
@@ -367,7 +364,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     const driven = drive(parts);
     expect(await driven.until(() => sentFor.includes(SECOND))).toBe(true);
     expect(sentFor).toStrictEqual([SECOND]);
-    release();
+    release(null);
     expect(await driven.until(() => sentFor.includes('mbp-worker-1'))).toBe(true);
     parts.signals.send('SIGINT');
     await driven.until(() => driven.end() !== undefined);

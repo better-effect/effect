@@ -124,23 +124,23 @@ async function setup(input: {
   return { r, ports, cleared, continued };
 }
 
-async function all(s: Setup): Promise<readonly RecoverAction[]> {
-  const result = await recoverAll(s.ports, { now: s.r.clock.now() })({});
+async function all(recovery: Setup): Promise<readonly RecoverAction[]> {
+  const result = await recoverAll(recovery.ports, { now: recovery.r.clock.now() })({});
   return result.kind === 'ok' ? result.value : [];
 }
 
-async function resolve(s: Setup): Promise<RecoverAction | undefined> {
-  const slot = s.r.cell.get().slots[0];
+async function resolve(recovery: Setup): Promise<RecoverAction | undefined> {
+  const slot = recovery.r.cell.get().slots[0];
   if (slot === undefined) return undefined;
-  const result = await resolvePending(s.ports, slot)({});
+  const result = await resolvePending(recovery.ports, slot)({});
   return result.kind === 'ok' ? result.value : undefined;
 }
 
-function count(s: Setup, method: string): number {
-  return s.r.tracker.calls.filter((call) => call.method === method).length;
+function count(recovery: Setup, method: string): number {
+  return recovery.r.tracker.calls.filter((call) => call.method === method).length;
 }
 
-describe('recover: unit tests generated from this BDD description: Given the state file of an earlier life of the agent-director, When recoverAll runs at the start, Then each recorded run continues, finishes or is dropped by the facts of the tracker and herdr-core, and an unclear read changes nothing', () => {
+describe('recover', () => {
   it('[ADRC-01] a live recorded claim in phase ordered continues with one beat and no new claim marker', async () => {
     const s = await setup({ slot: slotOf('ordered', {}) });
     expect(await all(s)).toStrictEqual([{ kind: 'continue', slot: SAMPLE_SLOT, phase: 'ordered' }]);
@@ -595,15 +595,15 @@ describe('recover: unit tests generated from this BDD description: Given the sta
   });
 });
 
-describe('the shared view of the recovery: unit tests generated from this BDD description: Given a tracker port with a shared view that answers from the snapshot of the held items taken just before the recovery, When recoverAll reads the markers of a recorded run, Then it reads them through the shared view, and the late beat and a port with no view keep their reads', () => {
+describe('the shared view of the recovery', () => {
   it('[SHR-14] the markers of a recorded run come from the shared view (valid)', async () => {
     const s = await setup({ slot: slotOf('ordered', {}) });
     let viewReads = 0;
     const shared = {
       ...s.r.tracker,
-      comments: (n: number, since?: string) => {
+      comments: (issueNumber: number, since?: string) => {
         viewReads += 1;
-        return s.r.tracker.comments(n, since);
+        return s.r.tracker.comments(issueNumber, since);
       },
     };
     const tracker = { ...s.r.tracker, shared };

@@ -61,12 +61,12 @@ async function valueOf<A, E>(operation: Op<A, E>): Promise<A> {
   return result.kind === 'ok' ? result.value : panic(new Error(`op ended as ${result.kind}`));
 }
 
-function logBodies(t: ReturnType<typeof contextOf>): readonly string[] {
-  return t.base.tracker.commentsOf(SAMPLE_SWEEP_LOG).map((comment) => comment.body);
+function logBodies(context: ReturnType<typeof contextOf>): readonly string[] {
+  return context.base.tracker.commentsOf(SAMPLE_SWEEP_LOG).map((comment) => comment.body);
 }
 
-function notPosted(t: ReturnType<typeof contextOf>) {
-  return t.base.log.events.filter((event) => event.event === 'end-line-not-posted');
+function notPosted(context: ReturnType<typeof contextOf>) {
+  return context.base.log.events.filter((event) => event.event === 'end-line-not-posted');
 }
 
 describe('the end line of the runner goes from the end step to the sweep log', () => {

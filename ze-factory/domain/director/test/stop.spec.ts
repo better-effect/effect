@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import { describe, expect, it } from '@rstest/core';
 import { op, panic, run } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
@@ -66,22 +67,22 @@ async function value<A, E>(operation: Op<A, E>): Promise<A> {
   return result.value;
 }
 
-function calls(r: StopRig): readonly string[] {
-  return r.core.calls.map((call) => call.method);
+function calls(rig: StopRig): readonly string[] {
+  return rig.core.calls.map((call) => call.method);
 }
 
-function noBannedCalls(r: StopRig): void {
-  expect(calls(r)).not.toContain('open');
-  const keys = r.core.calls.filter((call) => call.method === 'keys').flatMap((call) => call.args);
+function noBannedCalls(rig: StopRig): void {
+  expect(calls(rig)).not.toContain('open');
+  const keys = rig.core.calls.filter((call) => call.method === 'keys').flatMap((call) => call.args);
   expect(JSON.stringify(keys)).not.toContain('ctrl+c');
 }
 
-function notPosted(r: StopRig): boolean {
-  return r.log.events.some((event) => event.event === 'end-line-not-posted');
+function notPosted(rig: StopRig): boolean {
+  return rig.log.events.some((event) => event.event === 'end-line-not-posted');
 }
 
-function slotOf(r: StopRig, name: string): SlotRecord | undefined {
-  return r.cell.get().slots.find((each) => each.slot === name);
+function slotOf(rig: StopRig, name: string): SlotRecord | undefined {
+  return rig.cell.get().slots.find((each) => each.slot === name);
 }
 
 function jobStopRig(
@@ -148,17 +149,17 @@ async function keptRig(): Promise<StopRig> {
   return r;
 }
 
-function staysKept(r: StopRig): void {
-  expect(r.finished).toStrictEqual([]);
-  expect(r.ended.map((each) => each.liveClaims)).toStrictEqual([[]]);
-  expect(slotOf(r, 'mbp-worker-1')).toMatchObject({ phase: 'free', run: { claimRef: KEPT_REF } });
+function staysKept(rig: StopRig): void {
+  expect(rig.finished).toStrictEqual([]);
+  expect(rig.ended.map((each) => each.liveClaims)).toStrictEqual([[]]);
+  expect(slotOf(rig, 'mbp-worker-1')).toMatchObject({ phase: 'free', run: { claimRef: KEPT_REF } });
 }
 
 function twoRunning(): readonly SlotRecord[] {
   return [runningSlot('mbp-worker-1', 7), runningSlot('mbp-worker-2', 8)];
 }
 
-describe('stop: unit tests generated from this BDD description: Given the signals, the stop file, the sweep log and the caps of a start, When the stop functions run, Then one signal drains and a second stops for a resume, a stop holds until a person lifts it, a drain ends every run by itself, a stop-now releases each claim within two minutes or names it, the end line is posted once, no session closes and ctrl+c is never sent', () => {
+describe('stop', () => {
   it('[ADST-01] no signal, no file, no team stop and no once gives none', () => {
     expect(kind()).toStrictEqual(NO_STOP);
   });
@@ -683,7 +684,7 @@ describe('stop: the status line of a drain, the stop-now and the end of the runn
     expect(report.live).toHaveLength(1);
     expect(report.live[0]).toMatchObject({ issue: 7, ref: 'claim/red-7' });
     expect(r.log.lines.some((text) => text.includes('the claim of #7 stays live'))).toBe(true);
-    expect(r.log.events.some((e) => e.event === 'claim-left-live')).toBe(true);
+    expect(r.log.events.some((event) => event.event === 'claim-left-live')).toBe(true);
     expect(slotOf(r, 'mbp-worker-1')?.run).not.toBeNull();
     expect(r.finished.length).toBeGreaterThan(1);
   });
@@ -705,11 +706,7 @@ describe('stop: the status line of a drain, the stop-now and the end of the runn
     const r = stopRig();
     const stuck = (): Op<EndLineResult, StateError> =>
       op<{ errors: StateError }>('stuck-end-line')(async (task) => {
-        await new Promise<void>((resolve) => {
-          task.signal.addEventListener('abort', () => {
-            resolve();
-          });
-        });
+        await once(task.signal, 'abort');
         return { kind: 'refused' as const, line: 'cut' };
       });
     let result: Result<EndReport, unknown> | undefined;

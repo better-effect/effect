@@ -79,7 +79,7 @@ function walkRig(plan: string) {
   });
 }
 
-describe('paused eligibility: unit tests generated from this BDD description: Given a paused claim of the slot that continues in a state with an independence rule, When the walk of the candidates or the finish continues it, Then the eligibility check of the work model applies again, a review keeps its real independence level, and a slot that may not work the item any more is refused', () => {
+describe('paused eligibility', () => {
   it('[ADPE-01] a review by another vendor than the plan author is a go with cross-vendor (valid)', () => {
     const answer = pausedAnswer(
       snapshotOf(PLAN_OF_OTHER),
@@ -193,7 +193,9 @@ describe('paused eligibility: unit tests generated from this BDD description: Gi
     })({});
     expect(result.kind === 'ok' && result.value.claimed).toStrictEqual([]);
     expect(
-      refused.log.events.filter((e) => e.event === 'line-skipped').map((e) => e.detail),
+      refused.log.events
+        .filter((event) => event.event === 'line-skipped')
+        .map((event) => event.detail),
     ).toStrictEqual([
       { issue: ISSUE, why: 'paused run not eligible: contributor', code: 'not-pickable' },
     ]);
@@ -210,9 +212,9 @@ describe('paused eligibility: unit tests generated from this BDD description: Gi
       run: sampleRun({ issue: ISSUE, state: 'plan-review', runId: OLD_RUN, claimRef: REF }),
     });
 
-  const outcomeOf = async (r: ReturnType<typeof walkRig>) => {
+  const outcomeOf = async (rig: ReturnType<typeof walkRig>) => {
     const record = recordOf();
-    return continueOutcome(r.ports, {
+    return continueOutcome(rig.ports, {
       record,
       run: record.run ?? panic(new Error('no run')),
       state: 'plan-review',

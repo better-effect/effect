@@ -41,7 +41,7 @@ function only(holds: readonly HoldRecord[]): HoldRecord {
   return first;
 }
 
-describe('hold record: unit tests generated from this BDD description: Given hold keys of a scope and a cause and a back-off policy, When a breaker starts, probes, fails and lifts a hold, Then the wait grows with a fixed jitter and stops at the cap, one record exists per key, a hold never ends for good, and the evidence keeps no token', () => {
+describe('hold record', () => {
   it('[ADHO-01] the wait doubles per attempt inside 20 percent of jitter and stops at the cap (valid)', () => {
     for (let attempt = 1; attempt <= 12; attempt += 1) {
       const plain = Math.min(POLICY.baseMs * 2 ** (attempt - 1), POLICY.maxMs);
