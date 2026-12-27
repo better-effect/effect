@@ -22,8 +22,10 @@ function importedLocal(sourceCode: SourceCode, name: string): string | undefined
 }
 
 export function emittedName(sourceCode: SourceCode, name: string): string {
-  const local = importedLocal(sourceCode, name);
-  if (local !== undefined) return local;
+  return importedLocal(sourceCode, name) ?? freeName(sourceCode, name);
+}
+
+export function freeName(sourceCode: SourceCode, name: string): string {
   const declared = declaredNames(sourceCode);
   if (!declared.has(name)) return name;
   let alias = `${name}${ALIAS_SUFFIX}`;
