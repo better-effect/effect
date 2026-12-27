@@ -167,17 +167,11 @@ describe('the shared reads of one tick: unit tests generated from this BDD descr
   it('[TSH-10] a read in flight while a write ends is not used after the write (exceptional)', async () => {
     const rig = rigOf();
     const shared = sharedOf(rig.share.port);
-    let release: () => void = () => undefined;
-    rig.fake.before(
-      'comments',
-      async () =>
-        new Promise<void>((resolve) => {
-          release = resolve;
-        }),
-    );
+    const pending = Promise.withResolvers<void>();
+    rig.fake.before('comments', async () => pending.promise);
     const early = value(shared.comments(12));
     await value(rig.share.port.addLabel(12, 'stage:code'));
-    release();
+    pending.resolve();
     await early;
     await value(shared.comments(12));
     expect(rig.count('comments')).toBe(2);
