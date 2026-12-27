@@ -98,29 +98,6 @@ const tidyChanged = (
     return ctx.use(formatFiles(cwd, tidied, ports));
   });
 
-const textOrEmpty = (path: string, ports: Ports) =>
-  op('textOrEmpty')(async (): Promise<string> => {
-    const read = await attempt(async () => ports.fs.readText(path));
-    return read.kind === 'ok' ? read.value : '';
-  });
-
-const readMarks = (
-  cwd: string,
-  before: ReadonlyMap<string, string>,
-  changed: ReadonlySet<string>,
-  ports: Ports,
-) =>
-  op('readMarks')(async (ctx): Promise<readonly IdempotentMark[]> => {
-    const marks: IdempotentMark[] = [];
-    for (const file of [...changed].toSorted()) {
-      const text = await ctx.use(textOrEmpty(resolve(cwd, file), ports));
-      for (const call of addedIdempotentCalls(before.get(file) ?? '', text)) {
-        marks.push({ file, ...call });
-      }
-    }
-    return marks;
-  });
-
 interface CodemodRun {
   readonly cwd: string;
   readonly ports: Ports;
@@ -146,6 +123,10 @@ const passConfigs = (run: CodemodRun) =>
     return [...run.perFile, ...late];
   });
 
+function fileKey(cwd: string, file: string): string {
+  return toRelative(cwd, resolve(cwd, file));
+}
+
 function failFile(run: CodemodRun, file: string, cause: unknown): void {
   run.errors.set(file, { file, message: errorMessage(cause) });
 }
@@ -158,16 +139,49 @@ async function activeFiles(
   const active: string[] = [];
   for (const file of files) {
     if (only !== undefined && !matchesGlob(file, only)) continue;
-    if (await run.ports.fs.exists(resolve(run.cwd, file))) active.push(file);
-    else failFile(run, file, new ListedFileMissingError({ message: `file not found: ${file}` }));
+    const key = fileKey(run.cwd, file);
+    if (await run.ports.fs.exists(resolve(run.cwd, key))) active.push(key);
+    else failFile(run, key, new ListedFileMissingError({ message: `file not found: ${file}` }));
   }
   return active;
 }
 
 const readOrEmpty = (run: CodemodRun, file: string) =>
-  op('readOrEmpty')(async (ctx): Promise<string> =>
-    ctx.use(textOrEmpty(resolve(run.cwd, file), run.ports)),
-  );
+  op('readOrEmpty')(async (): Promise<string> => {
+    const read = await attempt(async () => run.ports.fs.readText(resolve(run.cwd, file)));
+    return read.kind === 'ok' ? read.value : '';
+  });
+
+const readSource = (run: CodemodRun, file: string) =>
+  op('readSource')(async (): Promise<string | undefined> => {
+    const read = await attempt(async () => run.ports.fs.readText(resolve(run.cwd, file)));
+    if (read.kind === 'ok') return read.value;
+    failFile(run, file, causeOf(read));
+    return undefined;
+  });
+
+const readSources = (run: CodemodRun, files: readonly string[]) =>
+  op('readSources')(async (ctx): Promise<ReadonlyMap<string, string>> => {
+    const sources = new Map<string, string>();
+    for (const file of files) {
+      const text = await ctx.use(readSource(run, file));
+      if (text !== undefined) sources.set(file, text);
+    }
+    return sources;
+  });
+
+const readMarks = (run: CodemodRun, before: ReadonlyMap<string, string>) =>
+  op('readMarks')(async (ctx): Promise<readonly IdempotentMark[]> => {
+    const marks: IdempotentMark[] = [];
+    for (const file of [...run.changed].toSorted()) {
+      const text = await ctx.use(readSource(run, file));
+      if (text === undefined) continue;
+      for (const call of addedIdempotentCalls(before.get(file) ?? '', text)) {
+        marks.push({ file, ...call });
+      }
+    }
+    return marks;
+  });
 
 function coveredText(text: string, message: Linter.LintMessage): string {
   const start = offsetOf(text, message.line, message.column);
@@ -354,11 +368,10 @@ export const runCodemod = (options: CodemodOptions, ports: Ports): Op<CodemodRes
       applied: [],
     };
     const active = await activeFiles(run, options.files, options.only);
-    const before = new Map<string, string>();
-    for (const file of active) before.set(file, await ctx.use(readOrEmpty(run, file)));
+    const before = await ctx.use(readSources(run, active));
 
     const { passes, residual, maxPassesReached } = await ctx.use(
-      fixToFixpoint(run, active, options.maxPasses ?? DEFAULT_MAX_PASSES),
+      fixToFixpoint(run, [...before.keys()], options.maxPasses ?? DEFAULT_MAX_PASSES),
     );
 
     const { formatter, formatError } = await ctx.use(
@@ -366,7 +379,8 @@ export const runCodemod = (options: CodemodOptions, ports: Ports): Op<CodemodRes
         failFile(run, file, cause);
       }),
     );
-    const idempotentMarks = await ctx.use(readMarks(cwd, before, run.changed, ports));
+    const idempotentMarks = await ctx.use(readMarks(run, before));
+    const listed = new Set(options.files.map((file) => fileKey(cwd, file)));
 
     return {
       passes,
@@ -376,11 +390,11 @@ export const runCodemod = (options: CodemodOptions, ports: Ports): Op<CodemodRes
         [...before].map(([file, text]) => [file, idempotentCalls(text).length]),
       ),
       ...(formatError === undefined ? {} : { formatError }),
-      changedFiles: options.files.filter((file) => run.changed.has(file)),
+      changedFiles: options.files.filter((file) => run.changed.has(fileKey(cwd, file))),
       residual,
       applied: run.applied.filter((draft) => run.changed.has(draft.file)),
       maxPassesReached,
-      errors: options.files.flatMap((file) => {
+      errors: [...listed].flatMap((file) => {
         const error = run.errors.get(file);
         return error === undefined ? [] : [error];
       }),
