@@ -2,14 +2,15 @@ import path from 'node:path';
 import { ok } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import { isArray, isRecord, isString } from '@better-effect/kernel/guards';
-import { pathExists, readJsonFile, removePath } from '@better-effect/tools-io';
+import { entryKind, pathExists, readJsonFile, realPath, removePath } from '@better-effect/tools-io';
 import type { ToolIoError } from '@better-effect/tools-io';
 
 const BUILD_FLAG = '--build';
 const CONFIG_FILE = 'tsconfig.json';
 const SOURCE_FILE: Readonly<RegExp> = Object.freeze(/\.(?:[cm]?ts|tsx)$/);
-const DECLARATION_FILE: Readonly<RegExp> = Object.freeze(/\.d\.[cm]?ts$/);
+const DECLARATION_FILE: Readonly<RegExp> = Object.freeze(/\.d\.(?:[cm]ts|(?:[^/\\]*\.)?ts)$/);
 const SOURCE_EXTENSION: Readonly<RegExp> = Object.freeze(/\.([cm]?)tsx?$/);
+const BUILD_INFO_SUFFIX = '.tsbuildinfo';
 const EXTERNAL_FOLDER = 'node_modules';
 
 interface Output {
@@ -80,8 +81,25 @@ function isThere(file: string): boolean {
   return there.kind === 'ok' && there.value;
 }
 
-function listingOf(info: string): Listing {
-  if (!isThere(info)) return 'absent';
+function isUnlinked(cwd: string, file: string): boolean {
+  const root = realPath(cwd);
+  const real = realPath(file);
+  if (root.kind !== 'ok' || real.kind !== 'ok') return false;
+  return real.value === path.join(root.value, path.relative(cwd, file));
+}
+
+function isBuildInfo(cwd: string, output: Output): boolean {
+  const { info, outDir } = output;
+  if (!info.endsWith(BUILD_INFO_SUFFIX) || !isUnder(outDir, info) || !isUnder(cwd, info)) {
+    return false;
+  }
+  const entry = entryKind(info);
+  return entry.kind === 'ok' && entry.value === 'file' && isUnlinked(cwd, info);
+}
+
+function listingOf(cwd: string, output: Output): Listing {
+  const { info } = output;
+  if (!isBuildInfo(cwd, output)) return 'absent';
   const read = readJsonFile(info);
   if (read.kind !== 'ok' || !isRecord(read.value)) return 'unreadable';
   const { fileNames } = read.value;
@@ -137,11 +155,11 @@ function noteOf(cwd: string, info: string, reason: string): Finding {
   return { info, note };
 }
 
-function ownersOf(projects: ReadonlyMap<string, Project>): ReadonlyMap<string, Owner> {
+function ownersOf(cwd: string, projects: ReadonlyMap<string, Project>): ReadonlyMap<string, Owner> {
   const owners = new Map<string, Owner>();
   for (const [config, { output }] of projects) {
     if (output !== undefined) {
-      owners.set(config, { rootDir: output.rootDir, listing: listingOf(output.info) });
+      owners.set(config, { rootDir: output.rootDir, listing: listingOf(cwd, output) });
     }
   }
   return owners;
@@ -162,7 +180,7 @@ function lossOf(
 }
 
 function findingsOf(cwd: string, projects: ReadonlyMap<string, Project>): readonly Finding[] {
-  const owners = ownersOf(projects);
+  const owners = ownersOf(cwd, projects);
   return [...projects].flatMap(([config, { output }]) => {
     const listing = owners.get(config)?.listing;
     if (output === undefined || listing === undefined || listing === 'absent') return [];
