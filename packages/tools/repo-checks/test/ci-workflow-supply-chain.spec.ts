@@ -142,34 +142,43 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
     expect(others).toStrictEqual([[], []]);
   });
 
-  it('[CI-709-3] a clone that a shell separator ends early is no fetch of the reference', () => {
-    const setup = readRepoFile(PROCESS_FILE);
-    const withOptions = (text: string, options: string): string =>
-      text.replaceAll(`${FILTER} `, options);
-    const stepsWith = (options: string): readonly Step[] =>
-      setupStepsOf(withOptions(setupAction(), options));
+  it('[CI-709-3] [regression] a clone that a shell separator ends early is no fetch of the reference', () => {
+    const checkout = `git -C ai-plans/upstream/effect-src checkout ${OTHER_SHA}`;
+    const cloneWith = (options: string, url: string = referenceURL()): string =>
+      `git clone ${options}${url} ai-plans/upstream/effect-src`;
+    const stepsWith = (clone: string): readonly Step[] =>
+      stepsOf(sampleJob([sampleStep('fetch', [`${clone} && ${checkout}`])]));
 
-    const valid = ['', '--quiet ', `${FILTER} --no-checkout `, '--filter=blob:limit=1m '];
-    expect(valid.map((options) => fetchTimeline(stepsWith(options)))).toStrictEqual(
-      valid.map(() => ['clone', 'checkout']),
-    );
-    expect(valid.map((options) => referenceURL(withOptions(setup, options)))).toStrictEqual(
-      valid.map(() => referenceURL()),
-    );
-
-    const ended = [';', '|', ';echo', '|echo', '||', '&', '; --quiet'].map(
-      (tail) => `${FILTER}${tail} `,
-    );
+    const validOptions = [
+      '',
+      '--quiet ',
+      `${FILTER} `,
+      '--filter=blob:limit=1m ',
+      '--quiet --no-checkout ',
+    ];
+    const valid = validOptions.map((options) => cloneWith(options));
     expect({
-      timelines: ended.map((options) => fetchTimeline(stepsWith(options))),
-      pins: ended.map((options) => fetchedPins(stepsWith(options))),
-      urls: ended.map((options) => referenceURL(withOptions(setup, options))),
-      endedURL: referenceURL(setup.replaceAll(referenceURL(), `${referenceURL()};`)),
+      timelines: valid.map((clone) => fetchTimeline(stepsWith(clone))),
+      pins: valid.map((clone) => fetchedPins(stepsWith(clone))),
+      urls: valid.map((clone) => referenceURL(clone)),
     }).toStrictEqual({
-      timelines: ended.map(() => []),
-      pins: ended.map(() => []),
-      urls: ended.map(() => ''),
-      endedURL: '',
+      timelines: valid.map(() => ['clone', 'checkout']),
+      pins: valid.map(() => [OTHER_SHA]),
+      urls: valid.map(() => referenceURL()),
+    });
+
+    const ended = [';', '|', ';echo', '|echo', '||', '&', '; --quiet'].map((tail) =>
+      cloneWith(`${FILTER}${tail} `),
+    );
+    const broken = [...ended, cloneWith('', `${referenceURL()};`)];
+    expect({
+      timelines: broken.map((clone) => fetchTimeline(stepsWith(clone))),
+      pins: broken.map((clone) => fetchedPins(stepsWith(clone))),
+      urls: broken.map((clone) => referenceURL(clone)),
+    }).toStrictEqual({
+      timelines: broken.map(() => []),
+      pins: broken.map(() => []),
+      urls: broken.map(() => ''),
     });
   });
 
