@@ -7,6 +7,7 @@ import { noIoOutsideOpRule } from '../src/rules/no-io-outside-op.ts';
 import { noForeignFailRule } from '../src/rules/no-foreign-fail.ts';
 import { noWeakmapSideTableRule } from '../src/rules/no-weakmap-side-table.ts';
 import { rules as registry } from '../src/rules/index.ts';
+import type { RuleName } from '../src/types.ts';
 
 const ENTRY = '../src/lint.plugin.ts';
 const ENTRY_PATH = new URL(ENTRY, import.meta.url);
@@ -61,7 +62,7 @@ const RUNTIME_EXPORTS: readonly string[] = [
   'rowOf',
 ];
 
-const REGISTERED: Readonly<Record<string, true>> = {
+const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-unsafe-transient': true,
   'core-mcwa-only': true,
   'explicit-return-type': true,
