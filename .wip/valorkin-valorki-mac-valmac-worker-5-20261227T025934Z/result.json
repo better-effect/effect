@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-5@20261227T025934Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "PR #5200, code review round 1 at d45730382. Changes requested for two critical findings. Quoted examples can grant the no-RED exemption and a later plan in the approval second can replace the approved one. Both fixes fit GREEN in tools/scripts/red-scope-plan.ts.",
+  "verification": "Reviewed inputs/body-history.json, issue.md, approved plan and RED verdict, branch.md, diff.patch and all seven files at d45730382a5b7f7ca610e8e7251e4c8aa7211bb7. The four tools/scripts sources are check-red-scope.ts, red-scope-history.ts, red-scope-plan.ts and red-scope-stubs.ts. The tests are check-red-scope-plan.spec.ts, red-scope-plan.spec.ts and support/red-scope-plan.ts. inputs/frozen-diff.md shows no changes after e18b35e5 to frozen paths. RSG-17 changes a function in a refactor, then repairs a test with an approved RED files: none statement. At the test commit expect 0, one GREEN commit, skipped stubs and one plan lookup. inputs/pr-comments.json records exit 1 at RED. inputs/issue-comments.json records 126 passing cases at GREEN. inputs/pr-checks.json run 52042812826 shows all four Tools shards, static checks and Gates passed. inputs/gate-logs/index.md says no local logs. inputs/test-report-r1.md and inputs/test-runs/r1-1-check-red-scope-plan.spec.ts.log confirm all 26 submitted gate cases including RSG-17 passed at head. Of 19 scratch cases, five quoted examples and two later plans tied with the verdict gave 0 instead of 1. A tied replacement listing a path gave 1 instead of 0. No earlier threads in inputs/pr-threads.json.",
+  "effects": [
+    {"kind":"review","file":"bodies/review.json"},
+    {"kind":"comment","on":"pr","marker":"verdict-changes-requested","bodyFile":"bodies/verdict.md"},
+    {"kind":"verdict-status","state":"failure","description":"CHANGES REQUESTED round 1 by gpt-6.3-astra"},
+    {"kind":"swap-state-label","from":"code-review","to":"green","row":"code-changes"}
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/security.md",
+      "ai-sdlc/common-knowledge/review/performance.md",
+      "ai-sdlc/common-knowledge/review/bugs.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/commands/verdict-status.md",
+      "ai-sdlc/responsibilities/any-stage/request-changes.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": []
+  }
+}
