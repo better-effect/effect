@@ -1,4 +1,10 @@
-import { parseYarnBlocks, yarnDepTarget, yarnDescriptors, yarnToken } from './lockfile.ts';
+import {
+  parseYarnBlocks,
+  yarnDepTarget,
+  yarnDescriptors,
+  yarnName,
+  yarnToken,
+} from './lockfile.ts';
 import { firstProblem, OPTIONAL_DEPENDENCIES, onContent } from './lockfile-checks.ts';
 
 const YARN_METADATA_VERSIONS: readonly string[] = Object.freeze(['4', '5', '6', '7', '8']);
@@ -91,9 +97,12 @@ export function yarnProblem(text: string): string | undefined {
   const scope: YarnScope = { classic, block: false, key: undefined, section: false, sub: false };
   const problem = firstProblem(lines, (raw, index) => yarnLineProblem(scope, raw, index + 1));
   if (problem !== undefined) return problem;
-  return firstProblem(parseYarnBlocks(text), ({ descriptors, version }) => {
-    const [first = ''] = descriptors;
-    return first === YARN_METADATA || version !== '' ? undefined : `block ${first} has no version`;
+  return firstProblem(parseYarnBlocks(text), (block) => {
+    const [first = ''] = block.descriptors;
+    if (first === YARN_METADATA) return undefined;
+    if (block.version === '') return `block ${first} has no version`;
+    if (yarnName(block) !== undefined) return undefined;
+    return `block ${first} has no package name in its resolution`;
   });
 }
 
@@ -104,8 +113,10 @@ export function yarnGapProblem(text: string): string | undefined {
       descriptors.map((descriptor) => [descriptor, descriptors[0] ?? ''] as const),
     ),
   );
-  return firstProblem(blocks, ({ descriptors, deps }) => {
-    const gap = deps.find((dep) => !dep.optional && yarnDepTarget(byDescriptor, dep) === undefined);
+  return firstProblem(blocks, ({ descriptors, resolution, deps }) => {
+    const gap = deps.find(
+      (dep) => !dep.optional && yarnDepTarget(byDescriptor, resolution, dep) === undefined,
+    );
     if (gap === undefined) return undefined;
     return `block ${descriptors[0] ?? ''} depends on ${gap.name}@${gap.range}, which no block provides`;
   });
