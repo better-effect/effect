@@ -22,9 +22,10 @@ import { intentSignOf, keptEnd, signatureOf } from './effect-applied.ts';
 import { bodySigOf } from './effect-normalize.ts';
 import { prepare } from './effect-prepare.ts';
 import { detailOf } from './effect-detail.ts';
+import { pairProblem, rerunHeadOf } from './effect-failed-check.ts';
 import { retryLine, writeRetrying } from './effect-retry.ts';
 import type { Backed, EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
-import { lookBack } from './effect-look-back.ts';
+import { isFinalStale, lookResumed } from './effect-look-back.ts';
 import type { Unread } from './effect-look-back.ts';
 import { followOn } from './effect-follow.ts';
 import { withParent } from './effect-link.ts';
@@ -284,6 +285,9 @@ function usedUp(
 }
 
 function unreadEnd(s: Step, read: Unread): EffectEnd {
+  if (isFinalStale(s.effect, read.unreadable)) {
+    return { ...failedEnd(s.index, 'stale'), ...detailed(read.detail) };
+  }
   const end = unreadableEnd(s.d, s.index, read, true);
   if (end.kind !== 'kept') return end;
   const budget = s.d.budgets[read.unreadable];
@@ -313,7 +317,8 @@ function givenOf(s: Step): ResultEffect {
   return s.i.result.effects[s.index] ?? s.effect;
 }
 
-function intentReceiptOf(s: Step): Receipt {
+function intentReceiptOf(s: Step, prHead: string | undefined): Receipt {
+  if (s.effect.kind === 'verdict-status') return prHead === undefined ? {} : { head: prHead };
   const plan = s.i.push;
   return s.effect.kind === 'push' && plan?.kind === 'gated' ? { head: plan.sha } : {};
 }
@@ -337,7 +342,7 @@ function writeStep(
         phase: 'intent',
         kind: effect.kind,
         at,
-        receipt: intentReceiptOf(s),
+        receipt: intentReceiptOf(s, job.prHead),
         sig,
         ...(bodySig === undefined ? {} : { bodySig }),
       }),
@@ -398,6 +403,7 @@ function jobOf(
     refs,
     pull: s.run.pull ?? g.snapshot.pull?.number,
     prHead: g.snapshot.pull?.headSha,
+    rerunHead: rerunHeadOf(g.markers, s.i.result.effects.slice(0, s.index), s.ledger),
     claimAt: claimAtOf(g, s.run),
     signed,
     backed: s.backed,
@@ -422,14 +428,19 @@ export function landedEntry(s: Step, receipt: Receipt, fresh: boolean): Op<void,
   });
 }
 
-function afterIntent(s: Step, job: WriteJob, wrote: boolean): Op<Stop | 'open', StateError> {
+function afterIntent(
+  s: Step,
+  job: WriteJob,
+  g: Gathered,
+  wrote: boolean,
+): Op<Stop | 'open', StateError> {
   return op<{ errors: StateError }>('effect-after-intent')(async (ctx) => {
     if (!wrote) return 'open';
     const signed = intentSignOf(s.ledger, s.index);
     if (signed !== undefined && signed !== (await ctx.use(signatureOf(s.d, s.i, givenOf(s))))) {
       return { end: keptEnd(s.index) };
     }
-    const looked = await ctx.use(lookBack(job));
+    const looked = await ctx.use(lookResumed(job, g.snapshot.pull));
     if (looked.kind === 'unread') return { end: unreadEnd(s, looked) };
     if (looked.receipt === undefined) return 'open';
     const receipt = withParent(s.effect, looked.receipt);
@@ -445,7 +456,13 @@ function swapUnswept(s: Step, g: Gathered, wrote: boolean): boolean {
   return swapLanded(g.facts.labels, effect);
 }
 
+function pairEnd(s: Step, g: Gathered): EffectEnd | undefined {
+  const why = pairProblem(g, s.i.result.effects.slice(0, s.index), s.ledger);
+  return why === undefined ? undefined : { ...failedEnd(s.index, 'stale'), ...detailed(why) };
+}
+
 function guardStep(s: Step, g: Gathered, first: FirstRun): EffectEnd | undefined {
+  if (s.effect.kind === 'rerun-verdict') return pairEnd(s, g);
   if (!isGuarded(s.effect) || first.guarded) return undefined;
   first.guarded = true;
   const cause = guardOf(s.d, s.i, s.run, g, s.ledger);
@@ -509,7 +526,7 @@ export function oneEffect(s: Step, first: FirstRun): Op<Stop, StateError> {
     const t: Step = { ...s, effect: prepared.effect };
     const signed = [bodySigOf(raw), bodySigOf(body), ...bodySigsIn(s.ledger, s.index)];
     const job = jobOf(t, g, body, refs, signed);
-    const resumed = await ctx.use(afterIntent(s, job, mine.intent));
+    const resumed = await ctx.use(afterIntent(s, job, g, mine.intent));
     if (resumed !== 'open') return resumed;
     if (prepared.notes.length > 0) {
       s.d.log.event({

@@ -1,6 +1,7 @@
-import { checkStateOf } from '@better-effect/zf-model';
-import type { PullCheck, WorkState } from '@better-effect/zf-model';
+import { checkStateOf, knownCheckWord } from '@better-effect/zf-model';
+import type { PullCheck, ResultEffect, WorkState } from '@better-effect/zf-model';
 import { approvedVerdict } from '@better-effect/zf-process-rules';
+import type { LedgerEntry } from '@better-effect/zf-state';
 import { VERDICT_CHECK } from '@better-effect/zf-work-order';
 import type { Gathered } from './effect-gather.ts';
 
@@ -34,19 +35,74 @@ function timeOf(check: PullCheck, unread: number): number {
   return Number.isFinite(at) ? at : unread;
 }
 
-function newestOf(checks: readonly PullCheck[], name: string): PullCheck | undefined {
-  const named = checks.filter((check) => check.name === name);
+function newestOf(
+  checks: readonly PullCheck[],
+  name: string,
+  source: NonNullable<PullCheck['source']>,
+): PullCheck | undefined {
+  const named = checks.filter((check) => check.name === name && check.source === source);
   return named.toSorted((a, b) => timeOf(a, LATEST) - timeOf(b, LATEST)).at(-1);
 }
 
 function checksProblem(checks: readonly PullCheck[]): string | undefined {
-  const status = newestOf(checks, VERDICT_CHECK);
+  const status = newestOf(checks, VERDICT_CHECK, 'status');
   if (status === undefined || checkStateOf(status) !== 'success') {
     return 'the head has no success of review/verdict';
   }
-  const job = newestOf(checks, VERDICT_JOB);
+  const job = newestOf(checks, VERDICT_JOB, 'job');
   if (job === undefined || checkStateOf(job) !== 'failure') return 'the job Verdict is not red';
   return timeOf(job, LATEST) < timeOf(status, EARLIEST) ? undefined : UNPROVEN_WHY;
+}
+
+export function rerunSeen(checks: readonly PullCheck[]): 'landed' | 'open' | 'unproven' {
+  const job = newestOf(checks, VERDICT_JOB, 'job');
+  if (job === undefined || !knownCheckWord(job.status.toLowerCase())) return 'unproven';
+  if (checkStateOf(job) !== 'failure') return 'landed';
+  const status = newestOf(checks, VERDICT_CHECK, 'status');
+  if (status === undefined || checkStateOf(status) !== 'success') return 'unproven';
+  const started = timeOf(job, Number.NaN);
+  const approved = timeOf(status, Number.NaN);
+  if (Number.isNaN(started) || Number.isNaN(approved)) return 'unproven';
+  return started < approved ? 'open' : 'landed';
+}
+
+export function approvedHeadOf(markers: Gathered['markers']): string | undefined {
+  return approvedVerdict(markers, 'code-review')?.fields.get('sha');
+}
+
+function followsSuccess(before: readonly ResultEffect[]): boolean {
+  const last = before.at(-1);
+  return last?.kind === 'verdict-status' && last.state === 'success';
+}
+
+function writtenHeadOf(
+  before: readonly ResultEffect[],
+  ledger: readonly LedgerEntry[],
+): string | undefined {
+  const index = before.length - 1;
+  const intent = ledger.findLast((entry) => entry.index === index && entry.phase === 'intent');
+  return intent?.receipt.head;
+}
+
+export function rerunHeadOf(
+  markers: Gathered['markers'],
+  before: readonly ResultEffect[],
+  ledger: readonly LedgerEntry[],
+): string | undefined {
+  return followsSuccess(before) ? writtenHeadOf(before, ledger) : approvedHeadOf(markers);
+}
+
+export function pairProblem(
+  gathered: Pick<Gathered, 'snapshot' | 'markers'>,
+  before: readonly ResultEffect[],
+  ledger: readonly LedgerEntry[],
+): string | undefined {
+  if (!followsSuccess(before)) return undefined;
+  const written = writtenHeadOf(before, ledger);
+  const heads = [gathered.snapshot.pull?.headSha, approvedHeadOf(gathered.markers)];
+  if (written !== undefined && heads.every((head) => head === written)) return undefined;
+  const [head = 'none', approved = 'none'] = heads;
+  return `the success was written for ${written ?? 'no recorded head'}, the head is ${head} and the approval names ${approved}: nothing was re-run`;
 }
 
 export function verdictRerunProblem(
@@ -54,7 +110,7 @@ export function verdictRerunProblem(
 ): string | undefined {
   const { pull } = gathered.snapshot;
   if (pull === undefined) return 'the item has no pull request';
-  const approved = approvedVerdict(gathered.markers, 'code-review')?.fields.get('sha');
+  const approved = approvedHeadOf(gathered.markers);
   if (approved !== pull.headSha) {
     return 'rerun-verdict follows a success status, or needs an approved head';
   }

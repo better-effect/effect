@@ -3,7 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { isRecord, isString } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import { isoOf } from '@better-effect/zf-model';
-import type { TrackerError, TrackerReview } from '@better-effect/zf-model';
+import type { PullCheck, TrackerError, TrackerReview } from '@better-effect/zf-model';
 import type { WriteJob } from './effect-types.ts';
 import {
   backWithPull,
@@ -118,7 +118,7 @@ function backPull(
     readonly body: string;
     readonly mergeState: string;
     readonly headSha: string;
-    readonly checks: readonly { readonly name: string; readonly status: string }[];
+    readonly checks: readonly Pick<PullCheck, 'name' | 'status' | 'source'>[];
     readonly reviews: readonly TrackerReview[];
   }) => boolean,
 ): Back {
@@ -205,7 +205,12 @@ function backPullA(job: WriteJob, e: PullA): Back {
           pr,
           (pull) =>
             pull.headSha === job.prHead &&
-            pull.checks.some((check) => check.name === VERDICT_CHECK && check.status === e.state),
+            pull.checks.some(
+              (check) =>
+                check.name === VERDICT_CHECK &&
+                check.source === 'status' &&
+                check.status === e.state,
+            ),
         ),
       );
     default:

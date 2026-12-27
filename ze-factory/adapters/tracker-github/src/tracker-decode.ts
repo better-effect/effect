@@ -248,6 +248,7 @@ function toCheck(row: unknown): PullCheck | undefined {
     link,
     runId: run === undefined ? null : Number(run),
     ...timeOf(row, 'started_at'),
+    source: 'job',
   };
 }
 
@@ -264,6 +265,7 @@ function toStatus(row: unknown): PullCheck | undefined {
     link,
     runId: run === undefined ? null : Number(run),
     ...timeOf(row, 'created_at'),
+    source: 'status',
   };
 }
 

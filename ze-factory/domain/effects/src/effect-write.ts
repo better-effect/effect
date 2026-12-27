@@ -223,7 +223,7 @@ function pullB(job: WriteJob, e: PullB): Out {
   const { tracker } = job.d;
   switch (e.kind) {
     case 'rerun-verdict':
-      return withPull(job, (pr) => unit(tracker.rerunVerdict(pr, job.prHead ?? '')));
+      return withPull(job, (pr) => unit(tracker.rerunVerdict(pr, job.rerunHead ?? '')));
     case 'rerun-failed-jobs':
       return unit(tracker.rerunFailedJobs(e.run));
     case 'dismiss-review':

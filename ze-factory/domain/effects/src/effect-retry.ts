@@ -5,7 +5,7 @@ import type { Receipt } from '@better-effect/zf-state';
 import type { EffectOf, WriteFailure, WriteJob } from './effect-types.ts';
 import { detailOf } from './effect-detail.ts';
 import { STAGE } from './effect-kinds.ts';
-import { lookBack } from './effect-look-back.ts';
+import { isFinalStale, lookBack } from './effect-look-back.ts';
 import type { Unread } from './effect-look-back.ts';
 import { ownershipGate, unknownCauseOf } from './effect-own.ts';
 import { ownerNow } from './effect-recheck.ts';
@@ -81,8 +81,11 @@ function sentCount(job: WriteJob, action: string, error: WriteFailure): Op<numbe
   return isUnsent(error) ? attempts.read(issue, action) : attempts.count(issue, action);
 }
 
-function earlyEnd(error: WriteFailure, sent: number): Written | undefined {
+function earlyEnd(job: WriteJob, error: WriteFailure, sent: number): Written | undefined {
   if (isLeftStage(error)) return { kind: 'used-up', cls: 'stale', attempts: sent };
+  if (isFinalStale(job.effect, classOf(error))) {
+    return { kind: 'used-up', cls: 'stale', attempts: sent, detail: detailOf(error) };
+  }
   const why = contentWhy(error);
   if (why !== undefined) return { kind: 'content-refused', why };
   const defect = defectOfFailure(error);
@@ -178,6 +181,20 @@ function swapMoved(job: WriteJob, sent: number): Op<SwapState> {
   });
 }
 
+function rerunMoved(job: WriteJob): Op<SwapState> {
+  return op('retry-rerun-look')(async (ctx) => {
+    const looked = await ctx.use(lookBack(job));
+    if (looked.kind === 'unread') return looked;
+    return looked.receipt === undefined
+      ? await ctx.use(stopOf(job, false))
+      : { kind: 'ok', receipt: looked.receipt };
+  });
+}
+
+function beforeRetry(job: WriteJob, sent: number): Op<SwapState> {
+  return job.effect.kind === 'rerun-verdict' ? rerunMoved(job) : swapMoved(job, sent);
+}
+
 function targetLabel(job: WriteJob): Op<Receipt, WriteFailure> {
   return op<{ errors: WriteFailure }>('write-target-label')(async (ctx) => {
     const { effect, d, i } = job;
@@ -193,7 +210,7 @@ type NextWrite =
 
 function nextWrite(job: WriteJob, first: boolean, sent: number): Op<NextWrite> {
   return op('retry-next-write')(async (ctx) => {
-    const state = first ? await ctx.use(stopOf(job, true)) : await ctx.use(swapMoved(job, sent));
+    const state = first ? await ctx.use(stopOf(job, true)) : await ctx.use(beforeRetry(job, sent));
     if (state === undefined) return { write: writeEffect };
     return state === 'add-target' ? { write: targetLabel } : { end: state };
   });
@@ -210,7 +227,7 @@ export function writeRetrying(job: WriteJob, action: string): Op<Written, StateE
       if (tried.kind === 'ok') return { kind: 'ok', receipt: tried.value };
       errors.push(tried.error);
       sent = await ctx.use(sentCount(job, action, tried.error));
-      const early = earlyEnd(tried.error, sent);
+      const early = earlyEnd(job, tried.error, sent);
       if (early !== undefined) return early;
       const cls = classOf(tried.error);
       const settled =
