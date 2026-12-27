@@ -7723,7 +7723,7 @@ export interface TimeoutOptions<X extends AnyOp> {
  * Gives an op a deadline of `ms` milliseconds on the run's clock.
  *
  * - The op finishes first: its result passes through and the timer is cleared.
- * - The deadline passes first: the op's signal is aborted (reason: a `TimeoutError`), and
+ * - The deadline passes first: the op's signal is aborted (reason: a `TimeoutLimitError`), and
  *   `timeout` ends at once with the typed failure `TimeoutLimitError { ms }`, or with `orElse()` when
  *   given. A late result is discarded (⚑ D-03 / Q-U-P02-02: it does not wait for a body
  *   that ignores its signal).
@@ -8205,7 +8205,7 @@ Core adds no other typed failure. Every other failure in an op's `E` is declared
 
 | Reason given to the aborted work | Set by |
 |---|---|
-| A `TimeoutError` instance | `timeout`, on the op it stops |
+| A `TimeoutLimitError` instance | `timeout`, on the op it stops |
 | The failure or thrown value that ended the scope | `scope` and `all`, on the remaining children (⚑ D-38 / Q-B-coreconc03-10) |
 | A `DOMException` named `AbortError` | `race` and `any` on losers; `group.spawn` with a `key` on the replaced child |
 | The caller's own reason | passed down unchanged |
@@ -10633,7 +10633,7 @@ Notes on the generated columns:
 
 ## 3. Signatures
 
-The block below is `phase2/api/schema.d.ts`, verbatim. Contracts (inputs, outputs, typed failures, defects, cancellation, cleanup, timing) are in the doc comments; §4 states the same rules as numbered, testable statements. Imported from core (closed, not edited): `Op`, `NamedErrorConstructor`.
+The block below is `phase2/api/schema.d.ts`, verbatim. Contracts (inputs, outputs, typed failures, defects, cancellation, cleanup, timing) are in the doc comments; §4 states the same rules as numbered, testable statements. Imported from core (closed, not edited): `Op`, `NamedError`.
 
 Cleanup and timing in one place: `decode` holds no resource and starts no timer; its only wait is the validator's promise, raced against the run's signal. `jsonSchema` is synchronous and holds nothing. Neither registers anything with a scope.
 
@@ -10655,7 +10655,7 @@ Cleanup and timing in one place: `decode` holds no resource and starts no timer;
  * validator and never builds, compiles, introspects or encodes schemas.
  */
 
-import type { Op, NamedErrorConstructor } from "./core.js";
+import type { Op, NamedError } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. The Standard Schema contract, as far as this package reads it
@@ -10743,8 +10743,6 @@ export interface Issue {
   readonly path: readonly PropertyKey[];
 }
 
-declare const ParseErrorBase: NamedErrorConstructor<"ParseError">;
-
 /**
  * The typed failure of `decode`: `{ name: 'ParseError', issues, message }`.
  *
@@ -10759,10 +10757,13 @@ declare const ParseErrorBase: NamedErrorConstructor<"ParseError">;
  *
  * ⚑ D-32 / Q-RB-01 (name and fields; decided 1 Dec late, DL-132; rejected input never appears in issues or messages by default, `formatIssues(issues, { includeInput: true })` opts in; a validator that throws is a defect).
  */
-export declare class ParseError extends ParseErrorBase<{
+export declare class ParseError extends Error implements NamedError<"ParseError"> {
+  constructor(fields: { readonly issues: readonly Issue[]; readonly message: string });
+  readonly name: "ParseError";
   readonly issues: readonly Issue[];
   readonly message: string;
-}> {}
+  toJSON(): { readonly name: "ParseError"; readonly [field: string]: unknown };
+}
 
 /** Options of `formatIssues`. Showing input needs the input: `includeInput: true` requires `input`. */
 export type FormatIssuesOptions =
@@ -11389,7 +11390,7 @@ Questions of the behaviour batches that R5 does not cover and that this spec ans
 | `@better-effect/cache` | S-schema-31 wire rules | `memo` `store: KeyValueStore` (⚑ D-23) serialises values and failures as `{ name, ...fields }` (⚑ user-owned D-24) |
 | `@better-effect/schedule` | `ParseError` | Nothing to retry: a `ParseError` is deterministic; `retry` options should not list it (docs note) |
 | `@better-effect/sync`, `@better-effect/wire` | — | None |
-| `@better-effect/core` | `Op`, `NamedErrorConstructor`, `NamedError` rules, `run` → `Result` with four kinds (DL-27) | Core's examples now import this `schema.d.ts` itself (the stub `stubs/be-schema.d.ts` was removed in the consistency pass, 29 Nov) |
+| `@better-effect/core` | `Op`, `NamedError` and its rules, `run` → `Result` with four kinds (DL-27) | Core's examples now import this `schema.d.ts` itself (the stub `stubs/be-schema.d.ts` was removed in the consistency pass, 29 Nov) |
 | Recipes (HTTP, AI, MCP) | `ParseError`, `jsonSchema` | ⚑ D-54 failure records; tool inputs and OpenAPI bodies through `jsonSchema` (Q-API-schema-08, Q-API-schema-01) |
 
 ## 9. Best practices and caveats (to discuss)
