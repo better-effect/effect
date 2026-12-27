@@ -35,11 +35,11 @@ function said(text: string): string {
 
 async function rings(bell: Bell, ms: number): Promise<boolean> {
   let slept = false;
-  await bell.rest(
-    DEFAULT_CLOCK.sleep(ms).then(() => {
-      slept = true;
-    }),
-  );
+  async function sleep(): Promise<void> {
+    await DEFAULT_CLOCK.sleep(ms);
+    slept = true;
+  }
+  await bell.rest(sleep());
   return !slept;
 }
 

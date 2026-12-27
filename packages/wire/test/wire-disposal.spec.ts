@@ -176,13 +176,11 @@ describe('wire/build', () => {
     });
     valueOf(await run(app));
     const first = early(Promise.resolve(app[Symbol.asyncDispose]()));
-    const second = early(
-      Promise.resolve(
-        app[Symbol.asyncDispose]().then(() => {
-          log.push('second dispose done');
-        }),
-      ),
-    );
+    async function disposeSecond(): Promise<void> {
+      await app[Symbol.asyncDispose]();
+      log.push('second dispose done');
+    }
+    const second = early(disposeSecond());
     await flushAll();
     expect(log).toEqual([]);
     release.resolve();
@@ -270,13 +268,11 @@ describe('wire/build', () => {
   it('[B-RcRef-coreconc03-04] disposing during the first build', async () => {
     const log: string[] = [];
     const buildGate = gate();
-    let sawAbort = false;
+    let factorySignal: AbortSignal | undefined;
     const app = wire({
       r: async (deps: unknown, { signal }: { readonly signal: AbortSignal }) => {
         ok(deps !== undefined);
-        signal.addEventListener('abort', () => {
-          sawAbort = true;
-        });
+        factorySignal = signal;
         await buildGate.promise;
         return acquire(log, 'late');
       },
@@ -286,7 +282,7 @@ describe('wire/build', () => {
     await flushAll();
     const disposing = early(Promise.resolve(app[Symbol.asyncDispose]()));
     await flushAll();
-    expect(sawAbort).toBe(true);
+    expect(factorySignal?.aborted).toBe(true);
     buildGate.resolve();
     await disposing;
     expect((await starting).kind).toBe('aborted');

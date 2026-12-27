@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -166,7 +167,8 @@ function flagAndFlowCases(): void {
     ]) {
       const result = flagsOf(args);
       expect(result.kind).toBe('failure');
-      if (result.kind === 'failure') expect(result.error).toBeInstanceOf(UsageError);
+      assert(result.kind === 'failure');
+      expect(result.error).toBeInstanceOf(UsageError);
     }
   });
 
@@ -312,7 +314,8 @@ function flagAndFlowCases(): void {
     });
     const error = errorOf(found);
     expect(error).toBeInstanceOf(DirectorRunning);
-    if (error instanceof DirectorRunning) expect(error.pid).toBe(777);
+    assert(error instanceof DirectorRunning);
+    expect(error.pid).toBe(777);
     expect(found.w.core.calls).toStrictEqual([]);
     expect(found.w.tracker.calls).toStrictEqual([]);
   });
@@ -361,7 +364,8 @@ function flagAndFlowCases(): void {
     const second = await started([...WITH_CONFIG, '--dry-run'], REPLIES, { files });
     const error = errorOf(second);
     expect(error).toBeInstanceOf(DirectorRunning);
-    if (error instanceof DirectorRunning) expect(error.pid).toBe(FAKE_PID);
+    assert(error instanceof DirectorRunning);
+    expect(error.pid).toBe(FAKE_PID);
   });
 
   it('[AD-CLI-39] the lock removes a stop file of an earlier runner, so the new start works and is not stopped at once (exceptional)', async () => {
@@ -471,10 +475,9 @@ function flagAndFlowCases(): void {
     );
     if (result.kind !== 'failure') return unreachable('expected a failure');
     expect(result.error).toBeInstanceOf(CheckFailed);
-    if (result.error instanceof CheckFailed) {
-      expect(result.error.message).toBe('herdr-core installed: hc is not installed');
-      expect(result.error.fix).toBe('install herdr-core (the hc command)');
-    }
+    assert(result.error instanceof CheckFailed);
+    expect(result.error.message).toBe('herdr-core installed: hc is not installed');
+    expect(result.error.fix).toBe('install herdr-core (the hc command)');
     expect(prompter.said).toContain(
       'FAIL herdr-core installed: hc is not installed. Fix: install herdr-core (the hc command)',
     );
@@ -514,8 +517,8 @@ function flagAndFlowCases(): void {
     const found = await started([], []);
     const error = errorOf(found);
     expect(error).toBeInstanceOf(UsageError);
-    if (error instanceof UsageError)
-      expect(error.message).toBe('--config is missing: run pnpm contribute');
+    assert(error instanceof UsageError);
+    expect(error.message).toBe('--config is missing: run pnpm contribute');
     const missing = await started(['--config', '/nope.json'], []);
     expect(errorOf(missing)).toBeInstanceOf(UsageError);
     const bad = await started(WITH_CONFIG, [], {
@@ -525,9 +528,8 @@ function flagAndFlowCases(): void {
     });
     const badError = errorOf(bad);
     expect(badError).toBeInstanceOf(UsageError);
-    if (badError instanceof UsageError) {
-      expect(badError.message).toBe('the config file has no valid repositoryFile');
-    }
+    assert(badError instanceof UsageError);
+    expect(badError.message).toBe('the config file has no valid repositoryFile');
   });
 
   it('[AD-CLI-14] decodeConfig accepts the sample config and refuses a text that is no object (valid, invalid)', () => {
@@ -782,7 +784,8 @@ function configAndStartCases(): void {
       expect(found.kind === 'failure' ? found.error.message : 'ok').toBe(
         'the config file has no valid sandboxWorkOrders',
       );
-      if (found.kind === 'failure') expect(found.error).toBeInstanceOf(UsageError);
+      assert(found.kind === 'failure');
+      expect(found.error).toBeInstanceOf(UsageError);
     }
   });
 
@@ -819,8 +822,8 @@ function configAndStartCases(): void {
     );
     if (result.kind !== 'failure') return unreachable('expected a failure');
     expect(result.error).toBeInstanceOf(CheckFailed);
-    if (result.error instanceof CheckFailed)
-      expect(result.error.message).toBe('not inside the repository');
+    assert(result.error instanceof CheckFailed);
+    expect(result.error.message).toBe('not inside the repository');
     return undefined;
   });
 
@@ -1156,7 +1159,8 @@ function configAndStartCases(): void {
     const found = await started([...WITH_CONFIG, '--dry-run'], REPLIES, { files });
     const error = errorOf(found);
     expect(error).toBeInstanceOf(DirectorRunning);
-    if (error instanceof DirectorRunning) expect(error.pid).toBe(777);
+    assert(error instanceof DirectorRunning);
+    expect(error.pid).toBe(777);
     expect(found.prompter.asked).toStrictEqual([]);
     const again = await started([...WITH_CONFIG, '--dry-run'], REPLIES, { files });
     expect(errorOf(again)).toBeInstanceOf(DirectorRunning);

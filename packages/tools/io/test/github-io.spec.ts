@@ -1,4 +1,5 @@
 import { ok } from 'node:assert/strict';
+import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } from 'node:http';
 import { describe, expect, it } from '@rstest/core';
@@ -30,12 +31,10 @@ function headerOf(headers: IncomingHttpHeaders, name: string): string | undefine
 }
 
 async function closeServer(server: Server): Promise<void> {
-  await new Promise<void>((resolve) => {
-    server.closeAllConnections();
-    server.close(() => {
-      resolve();
-    });
-  });
+  const closed = once(server, 'close');
+  server.closeAllConnections();
+  server.close();
+  await closed;
 }
 
 async function start(handler: Handler): Promise<Harness> {
@@ -49,9 +48,9 @@ async function start(handler: Handler): Promise<Harness> {
     });
     handler(request, response);
   });
-  await new Promise<void>((resolve) => {
-    server.listen(0, '127.0.0.1', resolve);
-  });
+  const listening = once(server, 'listening');
+  server.listen(0, '127.0.0.1');
+  await listening;
   const address = server.address();
   const port = typeof address === 'object' && address !== null ? address.port : 0;
   return {

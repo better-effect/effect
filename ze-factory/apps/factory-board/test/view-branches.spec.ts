@@ -363,8 +363,8 @@ describe('stages', () => {
     for (const [signal, sentence, markers] of votes) {
       const html = forks('decide', 'Decision', signal, '', undefined, advanced);
       expect(html).toContain(`${sentence}${markers}`);
-      for (const [other, foreign] of votes)
-        if (other !== signal) expect(html).not.toContain(foreign);
+      for (const [, foreign] of votes.filter(([other]) => other !== signal))
+        expect(html).not.toContain(foreign);
     }
     expect(forks('merge', 'Delivery', 'merge-return', '', undefined, advanced)).toContain(
       '<div>Required comment markers (any one) · <code>merge-check-failed</code><code>conflict</code><code>queue-ejected</code></div>',
