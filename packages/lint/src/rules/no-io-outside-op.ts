@@ -21,7 +21,6 @@ import { importedNames, resolvesToImport, scopeOf, variableNamed } from '../kit/
 import type { ImportedName } from '../kit/imports.ts';
 import { isPureNodeCall } from '../kit/pure-node.ts';
 import { isTestFile } from '../kit/test-file.ts';
-import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { messagesOf } from '../catalogue.ts';
 
 const RULE_NAME = 'no-io-outside-op';
@@ -246,6 +245,4 @@ function createRule(): YagniRule {
   });
 }
 
-export const noIoOutsideOpRule: YagniRule = Object.freeze(
-  withEslintCreate(RULE_NAME, createRule()),
-);
+export const noIoOutsideOpRule: YagniRule = Object.freeze(createRule());
