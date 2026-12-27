@@ -187,6 +187,10 @@ function moduleEntries(): readonly MappingEntry[] {
         'fromNullOr',
         'getOrUndefined',
         'getOrNull',
+        'all',
+        'product',
+        'zipWith',
+        'firstSomeOf',
       ],
       {
         replacement: 'T | undefined or a tagged some/none data union, based on the type of T',
