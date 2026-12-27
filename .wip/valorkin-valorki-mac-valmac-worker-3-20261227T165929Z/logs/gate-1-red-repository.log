@@ -1,0 +1,37 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 183ms on 6710 files using 16 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+packages/lint/src/mapping/site-keys.ts:3:1 @better-effect/no-comments This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+packages/lint/src/mapping/site-keys.ts:62:1 @better-effect/no-comments This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+packages/lint/test/rules/migrate-schema.spec.ts:345:25 jest/prefer-strict-equal Use `toStrictEqual()` instead
+changed-lint: 7 files, 3 findings
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      6.8s
+  Cache:             0/1 hit (0%)
+  Critical path:     6.8s (1 task)
+  Recoverable time:  <1ms
