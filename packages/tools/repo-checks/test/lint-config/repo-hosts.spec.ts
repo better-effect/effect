@@ -38,6 +38,8 @@ const OXLINT_BORROWED = new Set([
   'local/no-reflect-get',
   'unicorn/no-abusive-eslint-disable',
   'local/no-guard-copy',
+  'local/no-constant-copy',
+  'local/no-literal-expect',
   'local/no-file-wide-disable',
   'local/exact-message-assertion',
   'local/no-constant-restatement',
@@ -142,7 +144,7 @@ describe('repository lint rule hosts', () => {
     expect(mismatches.map((row) => row.id)).toEqual([]);
   });
 
-  it('[RH-03] borrowed rules go to ESLint except the rules reserved for oxlint', () => {
+  it('[RH-03] [regression] borrowed rules go to ESLint except the rules reserved for oxlint', () => {
     expect(staleHosts(BORROWED_ROWS, OXLINT_BORROWED)).toEqual([]);
     expect(
       BORROWED_ROWS.filter((row) => REMOVED_BORROWED.some((id) => id === row.id)).map(

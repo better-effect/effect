@@ -337,6 +337,24 @@
             "StandardResult",
             "StandardSchema"
           ],
+          "packages/sql-pg/src/airlock/classify.ts": ["toDatabaseFailure"],
+          "packages/sql-pg/src/airlock/failures.ts": [
+            "ClassifyOptions",
+            "CommitOutcomeUnknown",
+            "ConnectionFailed",
+            "ConstraintFields",
+            "ConstraintKind",
+            "ConstraintViolation",
+            "ConstraintViolationFields",
+            "DatabaseError",
+            "DatabaseFailure",
+            "DatabaseFailureFields",
+            "DatabaseFailureJSON",
+            "DatabaseTimeout",
+            "Deadlock",
+            "SerializationFailure",
+            "UniqueViolation"
+          ],
           "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
           "packages/test/src/fake-clock.ts": [
             "DEFAULT_FAKE_CLOCK_START",
@@ -473,7 +491,8 @@
         "@better-effect/no-runtime-sniffing": "error",
         "@better-effect/no-weakmap-side-table": "error",
         "@better-effect/no-io-outside-op": "error",
-        "local/no-guard-copy": "error"
+        "local/no-guard-copy": "error",
+        "local/no-constant-copy": "warn"
       }
     },
     {
@@ -493,6 +512,7 @@
     {
       "files": ["packages/*/test/**", "tools/**/test/**", "**/*.spec.ts"],
       "rules": {
+        "local/no-literal-expect": "error",
         "local/no-constant-restatement": [
           "warn",
           {
@@ -769,6 +789,24 @@
                 "StandardResult",
                 "StandardSchema"
               ],
+              "packages/sql-pg/src/airlock/classify.ts": ["toDatabaseFailure"],
+              "packages/sql-pg/src/airlock/failures.ts": [
+                "ClassifyOptions",
+                "CommitOutcomeUnknown",
+                "ConnectionFailed",
+                "ConstraintFields",
+                "ConstraintKind",
+                "ConstraintViolation",
+                "ConstraintViolationFields",
+                "DatabaseError",
+                "DatabaseFailure",
+                "DatabaseFailureFields",
+                "DatabaseFailureJSON",
+                "DatabaseTimeout",
+                "Deadlock",
+                "SerializationFailure",
+                "UniqueViolation"
+              ],
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-clock.ts": [
                 "DEFAULT_FAKE_CLOCK_START",
@@ -808,6 +846,7 @@
         "packages/lint/src/**/*.ts",
         "packages/schedule/src/**/*.ts",
         "packages/schema/src/**/*.ts",
+        "packages/sql-pg/src/**/*.ts",
         "packages/sync/src/**/*.ts",
         "packages/test/src/**/*.ts",
         "packages/tools/banned-words/src/**/*.ts",
@@ -823,6 +862,7 @@
         "packages/tools/io/src/**/*.ts",
         "packages/tools/lint-config/src/**/*.ts",
         "packages/tools/lint-parity/src/**/*.ts",
+        "packages/tools/new-package/src/**/*.ts",
         "packages/tools/package-check/src/**/*.ts",
         "packages/tools/plan-base-check/src/**/*.ts",
         "packages/tools/plan-readers/src/**/*.ts",

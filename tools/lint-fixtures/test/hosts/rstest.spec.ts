@@ -96,6 +96,15 @@ const ONE_WAY: readonly string[] = [
   '});',
 ];
 
+const TYPE_ONLY_CASE: readonly string[] = [
+  "import { it } from '@rstest/core';",
+  "import { typeOnly } from './support/expect-type.ts';",
+  '',
+  "it('checks types only', () => {",
+  '  typeOnly(() => [run(42)]);',
+  '});',
+];
+
 const HELPER_CASE: readonly string[] = [
   "import { describe, expect, it } from '@rstest/core';",
   '',
@@ -785,6 +794,14 @@ describe('lint hosts', () => {
     '[LH-1796-13][regression] an expect helper with a message counts as the assertion (valid)',
     async () => {
       expect(await findingsIn(HELPER_CASE)).toEqual([]);
+    },
+    LINT_TIMEOUT_MS,
+  );
+
+  it(
+    '[LH-4607-1] [regression] a test whose only check is typeOnly has an assertion (valid)',
+    async () => {
+      expect(await linesWith(TYPE_ONLY_CASE, 'jest/expect-expect')).toEqual([]);
     },
     LINT_TIMEOUT_MS,
   );

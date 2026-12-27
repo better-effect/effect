@@ -2,7 +2,7 @@ import { map, recover } from '@better-effect/core';
 import { op, run, scope, settleSync } from '@better-effect/kernel';
 import type { Clock, Op, Result } from '@better-effect/kernel';
 import { valueOp } from '@better-effect/zf-model';
-import type { CpuTargetConfig, CpuTimes, JSONValue } from '@better-effect/zf-model';
+import type { CpuTargetConfig, CpuTimes, JSONValue, UpkeepLane } from '@better-effect/zf-model';
 import type { HeavyKind, HeavyLanes, LaneHolder, LaneTaken, Log } from '@better-effect/zf-ports';
 import {
   aheadOf,
@@ -20,14 +20,17 @@ import {
   placed,
   queuedDetail,
   runningIn,
+  slowIDs,
   slowLine,
   start,
+  startableIDs,
   startedDetail,
   told,
   unclaim,
   waitingSinceOf,
   withAged,
 } from './queue-state.ts';
+import { turnLook } from './queue-look.ts';
 import { turnWake } from './queue-wake.ts';
 import { followWindow } from './queue-follow.ts';
 import { DEFAULT_SEQUENCE_GAP_MS, sequences } from './queue-sequence.ts';
@@ -84,6 +87,8 @@ export interface HeavyQueueOptions {
   };
   readonly cpuTarget?: CpuTargetConfig;
   readonly backgroundAgeMs?: number;
+  readonly sharedLook?: boolean;
+  readonly upkeepLane?: UpkeepLane;
   readonly keepPlacesMs?: number;
 }
 export type Queued<A> =
@@ -115,6 +120,11 @@ type Take =
   | { readonly kind: 'busy' }
   | { readonly kind: 'broken'; readonly text: string };
 type Turn = { readonly kind: 'turn'; readonly taken: LaneTaken } | { readonly kind: 'dropped' };
+
+interface Ask {
+  readonly job: HeavyJob;
+  readonly cancelled: () => boolean;
+}
 
 const DROPPED: { readonly kind: 'dropped' } = Object.freeze({ kind: 'dropped' });
 
@@ -151,9 +161,11 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   const { clock, log } = deps;
   const longGates = options.longGates ?? DEFAULT_LONG_GATES;
   const groups = laneGroups(deps, options);
-  const groupOf = (request: Pick<HeavyRequest, 'gate' | 'kind'>): HeavyGroup => {
-    if (request.gate !== undefined && longGates.includes(request.gate)) return 'long';
-    return request.kind === 'prepare' ? groups.prepareGroup : 'short';
+  const groupOf = (request: Pick<HeavyRequest, 'gate' | 'kind' | 'background'>): HeavyGroup => {
+    const { gate, kind, background } = request;
+    if (gate !== undefined && longGates.includes(gate)) return 'long';
+    const isApart = kind === 'upkeep' && options.upkeepLane === 'prepare' && background !== true;
+    return kind === 'prepare' || isApart ? groups.prepareGroup : 'short';
   };
   const lanesOf = (group: HeavyGroup): HeavyLanes => groups.lanes[group];
   const poll = options.pollMs ?? DEFAULT_POLL_MS;
@@ -168,7 +180,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   const turns = turnWake(clock);
   const windows = followWindow(options.followWindowMs ?? 0);
   const chains = sequences(DEFAULT_SEQUENCE_GAP_MS);
-  const book = placeBook(options.keepPlacesMs ?? 0);
+  const book = placeBook(options.keepPlacesMs);
   const openedAt = clock.now();
   const life = `${openedAt.toString(LIFE_RADIX)}-${String(deps.pid)}`;
   const rule: GuardRule = {
@@ -356,30 +368,71 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     return false;
   };
 
-  const step = (job: HeavyJob, cancelled: () => boolean): Op<Turn | undefined> =>
+  const decide = (ask: Ask): Op<Turn | undefined> | undefined => {
+    const { job, cancelled } = ask;
+    const now = clock.now();
+    if (cancelled()) return valueOp(giveUp(job, now));
+    if (backgroundAgeMs !== undefined) state = withAged(state, now, backgroundAgeMs);
+    if (!mayRun(job, now)) return undefined;
+    stoodBack.delete(job.id);
+    return holds(job, now) ? undefined : attempt(job, now);
+  };
+  const asksOf = (asks: readonly Ask[]): readonly Ask[] => {
+    const now = clock.now();
+    const slow = new Set(slowIDs(state, now, options.slowWaitMs));
+    for (const { job } of asks) if (slow.has(job.id)) tellSlow(job, now);
+    if (backgroundAgeMs !== undefined) state = withAged(state, now, backgroundAgeMs);
+    const dropped = new Set(asks.filter(({ cancelled }) => cancelled()));
+    let rest = state;
+    for (const { job } of dropped) rest = drop(rest, job.id);
+    const startable = new Map(
+      GROUPS.map((group) => [
+        group,
+        hasWaiting(rest, group)
+          ? startableIDs(rest, group, widthOf(group), windows.slots(group, now))
+          : [],
+      ]),
+    );
+    const isOpen = ({ job }: Pick<Ask, 'job'>): boolean =>
+      (startable.get(job.group) ?? []).length > 0;
+    for (const { job } of asks) if (!isOpen({ job })) stoodBack.delete(job.id);
+    const line = [...[...startable.values()].flat(), ...rest.waiting.map(({ id }) => id)];
+    const turnOf = new Map([...new Set(line)].map((id, index) => [id, index]));
+    const others = asks
+      .filter((ask) => !dropped.has(ask) && isOpen(ask))
+      .toSorted((a, b) => (turnOf.get(a.job.id) ?? 0) - (turnOf.get(b.job.id) ?? 0));
+    return [...dropped, ...others];
+  };
+  const looks =
+    options.sharedLook === true ? turnLook(clock, turns, poll, { asksOf, decide }) : undefined;
+
+  const step = (ask: Ask): Op<Turn | undefined> =>
     op('heavy-step')(async (ctx) => {
-      const now = clock.now();
-      if (cancelled()) return giveUp(job, now);
-      if (backgroundAgeMs !== undefined) state = withAged(state, now, backgroundAgeMs);
-      if (!mayRun(job, now)) return undefined;
-      stoodBack.delete(job.id);
-      if (holds(job, now)) return undefined;
-      return ctx.use(attempt(job, now));
+      const decision = decide(ask);
+      return decision === undefined ? undefined : ctx.use(decision);
+    });
+  const nextStep = (ask: Ask): Op<Turn | undefined> =>
+    op('heavy-next-step')(async (ctx) => {
+      if (looks !== undefined) return ctx.use(await ctx.use(looks.wait(ask)));
+      await ctx.use(turns.nap(poll));
+      return ctx.use(step(ask));
     });
 
   const waitTurn = (job: HeavyJob, cancelled: () => boolean): Op<Turn> =>
     op('heavy-wait-turn')(async (ctx) => {
+      const ask = { job, cancelled };
       try {
-        for (;;) {
-          const turn = await ctx.use(step(job, cancelled));
-          if (turn !== undefined) return turn;
+        const joins = looks?.isInRound() === true;
+        let turn = joins ? undefined : await ctx.use(step(ask));
+        while (turn === undefined) {
           tellSlow(job, clock.now());
-          await ctx.use(turns.nap(poll));
+          turn = await ctx.use(nextStep(ask));
         }
+        return turn;
       } finally {
         held.delete(job.id);
         stoodBack.delete(job.id);
-        state = drop(state, job.id);
+        state = drop(unclaim(state, job.id), job.id);
       }
     });
 
@@ -418,7 +471,8 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     chains.touch(job.sequence, clock.now());
     if (result === 'ok') reserve(job, clock.now());
     yieldUntil[job.group] = hasWaiting(state, job.group) ? clock.now() + poll : 0;
-    turns.wake();
+    if (looks === undefined) turns.wake();
+    else looks.wake();
   };
 
   const depthOf = (group: HeavyGroup): GroupDepth => {
