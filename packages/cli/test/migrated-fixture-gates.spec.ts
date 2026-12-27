@@ -11,6 +11,7 @@ import { isRecord } from './support/json-read.ts';
 
 const CORE_SPECIFIER = "'@better-effect/core'";
 const KIT_SPECIFIER = "'@better-effect/kit'";
+const KIT_CORE = "'@better-effect/kit/core'";
 const EXPECTED_GLOB = '{workspaceRoot}/tools/fixtures/lint-parity/migrate/expected/**/*';
 const EXPECTED_DIR = join(
   PACKAGES_DIR,
@@ -117,7 +118,7 @@ async function makeGate(cwd: string): Promise<ESLint> {
 }
 
 function readKitAsCore(text: string): string {
-  return text.replaceAll(KIT_SPECIFIER, CORE_SPECIFIER);
+  return text.replaceAll(KIT_CORE, CORE_SPECIFIER).replaceAll(KIT_SPECIFIER, CORE_SPECIFIER);
 }
 
 async function messagesFor(
