@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-6@20261227T050134Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 7 requests changes for one AC5 bug. With a fractional clock start, waiting the advertised 1000 ms still returns a 1 ms rejection in both algorithms and storage modes. Both round 6 findings are fixed.",
+  "verification": "Compared #268 with the original request, owner answers, D1, G8, earlier verdicts and replies, PR #5080 at b2646f4d42, frozen specs, and the four test files in inputs/plan-proof.patch. inputs/plan-base-check.txt exited 0 on ae74a84413. inputs/changed-lint.txt exited 1 with two findings in cache/src/memo-persist.ts, covered by the conversion. inputs/plan-proof.md shows 4 of 22 limiter and 12 of 32 store cases failed before GREEN, 25 of 25 memo-persist passed. Reconstructed schedule/src/limiter.ts and cache/src/memo-persist.ts from the plan. On merged scratch dd5d00782c, inputs/test-report-r1.md shows 22 limiter, 32 store, 12 options, 7 wait and 25, 19, 6, 13 cache cases passed (136 total). inputs/target-runs/r1-2-tools-changed-lint.log shows 18 files, 0 findings. r1-3-schedule-typecheck.log and r1-4-cache-typecheck.log exited 0. inputs/test-report-r1-5.md shows four failures in eight timing probes. Both algorithms in memory and with a Map refused the retry after fakeClock advanced 1000 ms from 1000.1. All four integer controls passed. bodies/verdict.md maps AC1–15 to scenarios, expected results and evidence. Full pnpm check was not run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
