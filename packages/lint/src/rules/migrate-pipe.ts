@@ -11,9 +11,9 @@ import {
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { effectBindingsOf, resolveEffectMember } from '../kit/effect-bindings.ts';
+import { effectBindingsOf, isEffectBinding, resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
-import { scopeAt } from '../kit/node-guards.ts';
+import { scopeAt, visibleVariable } from '../kit/node-guards.ts';
 import { guideURL } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
 
@@ -64,13 +64,8 @@ function isOptionalChain(node: NodeRecord): boolean {
 }
 
 function isImported(context: Context, node: NodeRecord, name: string): boolean {
-  let scope = scopeAt(context.sourceCode, node);
-  while (scope !== null) {
-    const variable = scope.set.get(name);
-    if (variable !== undefined) return variable.defs.some((def) => def.type === 'ImportBinding');
-    scope = scope.upper;
-  }
-  return false;
+  const variable = visibleVariable(scopeAt(context.sourceCode, node), name);
+  return variable?.defs.some((def) => def.type === 'ImportBinding') === true;
 }
 
 function isEffectPipeIdentifier(context: Context, callee: NodeRecord, bindings: Bindings): boolean {
@@ -125,6 +120,10 @@ function splitPipeCall(
   return isEffectPipeFunction(context, callee, bindings) ? functionForm : undefined;
 }
 
+function hasEffectBinding(bindings: Bindings): boolean {
+  return [...bindings.values()].some((binding) => isEffectBinding(binding));
+}
+
 function isRecognisedPipe(
   split: PipeSplit & { readonly receiver: NodeRecord },
   bindings: Bindings,
@@ -135,7 +134,7 @@ function isRecognisedPipe(
     (arg) => arg['type'] !== 'SpreadElement' && isOperator(arg, bindings),
   ).length;
   if (operatorCount > 0) return true;
-  if (rest.length === 0 && bindings.size > 0) return true;
+  if (rest.length === 0 && hasEffectBinding(bindings)) return true;
   const receiverIsEffectCall =
     isOperator(receiver, bindings) && receiver['type'] === 'CallExpression';
   return receiverIsEffectCall && rest.some((arg) => arg['type'] === 'SpreadElement');

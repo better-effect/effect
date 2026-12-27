@@ -436,7 +436,12 @@ export function prepareContextOf(
     ...openPlansOf(c),
     ...orderConfigOf(c),
     wip: wipPushOf(c.plan.config),
-    ...takeRoomOf(c),
+    ...takeRoomOf(c, {
+      slot: input.claimed.slot,
+      issue: input.claimed.issue,
+      follows: false,
+      noteWait: waitNoted(c, input.claimed.slot),
+    }),
     privateDir: privateDirOf(c, input.claimed.runId),
     record: patchOf(c, input.claimed.slot),
     ...(adopt === undefined ? {} : { adopt }),
@@ -452,6 +457,8 @@ function requestExecOf(c: WiringContext, slot: string): Exec {
       issue: recordOf(c, slot)?.run?.issue ?? 0,
       cancelled: () => false,
       beside: runsParallel(c),
+      endsWithRunner: true,
+      stepsApart: c.plan.config.heavyQueue.prepareStepsApart === true,
       noteWait: waitNoted(c, slot),
     },
     c.deps.exec,
@@ -486,7 +493,12 @@ export function requestContextOf(
     record: patchOf(c, slot),
     ...orderTimesOf(c),
     ...orderConfigOf(c),
-    ...takeRoomOf(c),
+    ...takeRoomOf(c, {
+      slot,
+      issue: run?.issue ?? 0,
+      follows: true,
+      noteWait: waitNoted(c, slot),
+    }),
     ...requestExecutorOf(c),
   };
 }

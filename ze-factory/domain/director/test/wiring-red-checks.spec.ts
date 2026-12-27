@@ -126,11 +126,18 @@ async function kindOf(
   const main = { mainSha: SAMPLE_SHA, dirty: [], newerSelf: false };
   const { signal } = stopper();
   const ended: string[] = [];
-  const work = run(
-    orderWithRedChecks(c, prepareContextOf(c, { claimed, base: main, signal }), claimed),
-  ).finally(() => {
-    ended.push('ended');
-  });
+  const order = orderWithRedChecks(
+    c,
+    prepareContextOf(c, { claimed, base: main, signal }),
+    claimed,
+  );
+  const work = (async () => {
+    try {
+      return await run(order);
+    } finally {
+      ended.push('ended');
+    }
+  })();
   while (ended.length === 0) {
     for (let turn = 0; turn < TURNS; turn += 1) await Promise.resolve();
     await base.clock.advance(STEP_MS);

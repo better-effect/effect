@@ -185,6 +185,7 @@ The beat budget: the beat is the proof that the runner still owns the claim. Whe
   - A job of the same slot, issue and kind gets the oldest place of its run. It stands before each job that is new after the start, and before the jobs that stood behind it before the stop. No lane waits for a job that did not come back yet.
   - The own label uses the place up. Another label only borrows it, because a run can install its worktree again before it comes to the job that waited.
   - A place ends the given minutes after its stop. A place that nobody took goes on to the next resume stop with its old time. Background work has no place.
+  - A prepare step that a request runs, and a step of a room that is cloned for an ask, are prepare jobs that run on the plain exec. They end with the runner, so such a running job keeps its place too (`endsWithRunner` in `ze-factory/domain/heavy-queue/src/queue-places.ts`, HVQ-207, WRA-05).
   - A running gate or prepare step that goes on detached needs no place. A running command of a request ends with the runner: its tree is made ready again after the start, so a job that goes on in it could give a wrong result. It gets the first place of the queue.
   - The answers of a request that were ready before the stop are not asked again (`ze-factory/domain/work-order/src/requests-done.ts`).
   - The places change the order only. They save no run time: the jobs that are new after the start wait longer.

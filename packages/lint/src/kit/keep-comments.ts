@@ -35,6 +35,7 @@ const TEXT_NODES: ReadonlySet<string> = new Set(['Literal', 'TemplateElement']);
 const TEMPLATE_NODE = 'TemplateLiteral';
 const MARKUP_NODES: ReadonlySet<string> = new Set(['JSXElement', 'JSXFragment', 'JSXText']);
 const CODE_CONTAINER = 'JSXExpressionContainer';
+const CALL_MARK = Object.freeze(/[@#]__(?:PURE|INLINE|NOINLINE)__/u);
 const NOTHING_READ: ReadComments = Object.freeze({ comments: Object.freeze([]), complete: false });
 
 type TypedNode = NodeRecord & { readonly type: string };
@@ -275,12 +276,15 @@ function withInsertions(fixes: readonly Fix[], placed: ReadonlyMap<number, strin
   return result.toSorted(byRange);
 }
 
+const isCallMark = ({ value }: Remark): boolean => CALL_MARK.test(value);
+
 function keptFixes(file: File, fixes: Fix[]): Fix[] | null {
   const replaced = file.remarks.flatMap((remark): readonly Replaced[] => {
     const owner = fixes.find(({ range }) => covers(range, remark.span));
     return owner === undefined ? [] : [{ remark, from: owner.range[0] }];
   });
   if (replaced.length === 0) return fixes;
+  if (replaced.some(({ remark }) => isCallMark(remark))) return null;
   const edits = fixes.map((fix) => editOf(file, fix));
   if (isUnsettled(file, edits)) return null;
   const missing = missingFrom(file, replaced, edits);
@@ -335,18 +339,23 @@ function withSourceLineBreaks(source: string, fixes: readonly Fix[]): Fix[] {
   }));
 }
 
+function keptFixesOf(source: SourceCode, wanted: readonly Fix[]): Fix[] | null {
+  const fixes = separateWords(source.text, wanted);
+  if (fixes.length === 0) return fixes;
+  if (writesShadowedName(source, fixes)) return null;
+  const file = fileOf(source);
+  const kept = keptFixes(file, fixes);
+  const unsafe = kept === null || activatesDirective(file.text, kept) || movesDirective(file, kept);
+  return unsafe ? null : withSourceLineBreaks(file.text, kept);
+}
+
+export const keepsFix = (source: SourceCode, fix: Fix): boolean =>
+  keptFixesOf(source, [fix]) !== null;
+
 const keeping =
   (host: Context, fix: FixFn): FixFn =>
-  (fixer) => {
-    const fixes = separateWords(host.sourceCode.text, listed(fix(fixer)));
-    if (fixes.length === 0) return fixes;
-    if (writesShadowedName(host.sourceCode, fixes)) return null;
-    const file = fileOf(host.sourceCode);
-    const kept = keptFixes(file, fixes);
-    const unsafe =
-      kept === null || activatesDirective(file.text, kept) || movesDirective(file, kept);
-    return unsafe ? null : withSourceLineBreaks(file.text, kept);
-  };
+  (fixer) =>
+    keptFixesOf(host.sourceCode, listed(fix(fixer)));
 
 function keptDiagnostic(host: Context, diagnostic: Diagnostic): Diagnostic {
   const { fix, suggest } = diagnostic;

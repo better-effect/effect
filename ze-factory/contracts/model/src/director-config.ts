@@ -62,6 +62,7 @@ export interface HeavyQueueConfig {
   readonly machineLoadPerCore?: number;
   readonly cpuTarget?: CpuTargetConfig;
   readonly backgroundAgeSeconds?: number;
+  readonly prepareStepsApart?: boolean;
   readonly keepPlacesMinutes?: number;
 }
 export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
@@ -338,6 +339,7 @@ export interface DirectorConfig extends RunnerTuning, ReturnChecksConfig {
   readonly roomPool?: RoomPoolSetting;
   readonly leanPnpm?: boolean;
   readonly dropEmptyHooks?: boolean;
+  readonly skipMatchedInstall?: boolean;
   readonly readyBuffer?: ReadyBufferConfig;
   readonly orderSpeed?: OrderSpeedConfig;
   readonly flow?: FlowConfig;

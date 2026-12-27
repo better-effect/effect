@@ -1,5 +1,4 @@
-import { any } from '@better-effect/core';
-import { op, settle } from '@better-effect/kernel';
+import { op, scope, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { failLine, messageOf } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
@@ -58,24 +57,10 @@ function stopAsked(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | u
 
 function napUntilSignal(context: LoopContext, ms: number): Op<void> {
   const { clock, signals } = context.deps;
-  return any([
-    op('ensure-slots-timer')(async (task) => clock.sleep(ms, { signal: task.signal })),
-    op('ensure-slots-arrival')(async (task) => {
-      await Promise.race([
-        signals.arrival(),
-        new Promise<void>((resolve) => {
-          if (task.signal.aborted) resolve();
-          task.signal.addEventListener(
-            'abort',
-            () => {
-              resolve();
-            },
-            { once: true },
-          );
-        }),
-      ]);
-    }),
-  ]);
+  const timer = op('ensure-slots-timer')(async (task) => clock.sleep(ms, { signal: task.signal }));
+  return scope(async ({ spawn }) => {
+    await Promise.race([signals.arrival(), spawn(timer).done]);
+  });
 }
 
 function drainedEnd(): DirectorEnd {

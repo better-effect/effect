@@ -43,7 +43,7 @@ describe('templates-main', () => {
       const result = await generateModules(await projectInfo(dir), ['src/a.ts'], realPorts);
       expect(result).toEqual([{ module: MAIN_ID, path: MAIN_ID, status: 'written' }]);
       expect(await readFileText(dir, MAIN_ID)).toBe(
-        `// better-effect template ${CLI_VERSION}\n${mainTemplate().text(PACKAGES_STYLE)}`,
+        `// better-effect template ${MAIN_ID} ${CLI_VERSION}\n${mainTemplate().text(PACKAGES_STYLE)}`,
       );
       const mine = await makeProject({ 'src/a.ts': IMPORT, [MAIN_ID]: '// mine\n' });
       const again = await generateModules(await projectInfo(mine), ['src/a.ts'], realPorts);

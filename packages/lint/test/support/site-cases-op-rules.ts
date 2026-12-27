@@ -149,6 +149,14 @@ export const OP_RULE_CASES: readonly SiteCase[] = [
     ),
   },
   {
+    rule: 'no-unwrap-as-throw',
+    messageId: 'unwrapAsThrow',
+    code: lines(
+      "import { err, unwrap } from '@better-effect/kernel';",
+      "export const value = unwrap(err(new RangeError('x')));",
+    ),
+  },
+  {
     rule: 'no-use-in-stream-callback',
     messageId: 'useInStreamCallback',
     code: lines(

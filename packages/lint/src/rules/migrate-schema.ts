@@ -27,6 +27,9 @@ import {
   singleStringProperty,
 } from './migrate-schema/model.ts';
 import type { Bindings } from './migrate-schema/model.ts';
+import { isInsideKept, isKeptName, planTagged } from './migrate-schema/tagged.ts';
+import { isTaggedMember } from './migrate-schema/tagged-shape.ts';
+import type { SchemaFile, TaggedMember } from './migrate-schema/tagged-shape.ts';
 import { childOf, isProgramNode, listOf } from '../kit/node-guards.ts';
 
 export const migrateSchemaRule: YagniRule = Object.freeze(
@@ -48,6 +51,7 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
       let bindings: Bindings = new Map();
       let formatters: ReadonlyMap<string, Formatter> = new Map();
       const source = (): string => context.sourceCode.text;
+      const taggedFile = (): SchemaFile => ({ sourceCode: context.sourceCode, bindings });
       const fixRange = (
         node: Node | NodeRecord,
         messageId: string,
@@ -55,6 +59,7 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
         replacement: string,
       ): void => {
         if (!isHostNode(node) || isInsideModelClass(asRecord(node), bindings)) return;
+        if (isInsideKept(taggedFile(), asRecord(node))) return;
         context.report({
           node,
           messageId,
@@ -171,6 +176,21 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
         } else if (SYNC_DECODE_MEMBERS.has(member)) note(call, 'fallbackDecodeSync');
       };
 
+      const visitTagged = (member: NodeRecord, used: TaggedMember): void => {
+        const plan = planTagged(taggedFile(), member, used);
+        if (plan === undefined) return;
+        if (plan.kind === 'report') note(member, plan.messageId);
+        else fixRange(member, plan.messageId, plan.range, plan.text);
+      };
+      const convertedName = (place: NodeRecord, name: unknown): string | undefined => {
+        const base = nameOf(name);
+        const isConverted =
+          base !== undefined &&
+          isSchemaConst(context, place, base, bindings) &&
+          !isKeptName(taggedFile(), name);
+        return isConverted ? base : undefined;
+      };
+
       const visitFormatterUse = (call: NodeRecord): void => {
         const callee = nameOf(call['callee']);
         const args = listOf(call['arguments']);
@@ -243,6 +263,7 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
           const member = asRecord(node);
           const used = schemaMember(member, bindings, 'Schema');
           if (used === 'String') visitHead(member, false);
+          else if (isTaggedMember(used)) visitTagged(member, used);
           else if (used !== undefined && TRANSFORM_MEMBERS.has(used))
             note(member, 'fallbackTransform');
           else if (isModelClass(member, bindings)) noteModelClass(member);
@@ -258,9 +279,9 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
           const query = asRecord(node);
           const target = query['exprName'];
           if (!isRecord(target) || target['type'] !== 'TSQualifiedName') return;
-          const base = nameOf(target['left']);
+          const base = convertedName(target, target['left']);
           const kind = nameOf(target['right']);
-          if (base === undefined || !isSchemaConst(context, target, base, bindings)) return;
+          if (base === undefined) return;
           if (kind !== 'Type' && kind !== 'Encoded') return;
           const helper = kind === 'Type' ? 'infer' : 'input';
           fixRange(query, 'autoSchemaType', rangeOf(query), `z.${helper}<typeof ${base}>`);

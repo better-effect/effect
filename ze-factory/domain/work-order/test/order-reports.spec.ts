@@ -161,7 +161,18 @@ describe('reported inputs of an order: unit tests generated from this BDD descri
     expect(FROZEN_DIFF_STATES).toStrictEqual(['code-review']);
   });
 
-  it('[ADOR-04] the report states are red review, code review and green (valid)', () => {
+  it('[ADOR-04] the report states are red review, code review and green, each gets the index of the gate logs, and only a red review gets a test report (valid)', async () => {
+    const withIndex: string[] = [];
+    const withReport: string[] = [];
+    for (const state of REPORT_STATES) {
+      const facts = { tree: TREE, list: [], markers: [] };
+      const out = valueOf(await run(reportedInputs(context(), target(state), facts)));
+      const names = out.kind === 'measured' ? out.refs.map((ref) => ref.name) : [];
+      if (names.includes('gate-logs/index.md')) withIndex.push(state);
+      if (names.includes('test-report.md')) withReport.push(state);
+    }
+    expect(withIndex).toStrictEqual(REPORT_STATES);
+    expect(withReport).toStrictEqual(SPEC_REPORT_STATES);
     expect(SPEC_REPORT_STATES).toStrictEqual(['red-review']);
     expect(GATE_LOG_STATES).toStrictEqual(['code-review', 'green']);
     expect(REPORT_STATES).toStrictEqual(['red-review', 'code-review', 'green']);

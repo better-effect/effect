@@ -16,7 +16,14 @@ import {
 } from '../../kernel/test/support/ops.ts';
 import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
 import { shield } from '../src/shield.ts';
-import { failingAs, sleeper, started, stubborn, thrownByChild, watcher } from './support/scope.ts';
+import {
+  failingAs,
+  sleeper,
+  started,
+  stubborn,
+  thrownByChild,
+  watcher,
+} from '../../kernel/test/support/scope.ts';
 
 describe('core/scope behaviour rows', () => {
   it('[B-Effect-coreconc01-03] an abort right after the scope is entered closes it once and the child still sees the deps', async () => {
@@ -145,7 +152,10 @@ describe('core/scope behaviour rows', () => {
   it('[B-Effect-coreconc01-68] aborting a run or leaving the scope aborts the running children and runs both abort listeners', async () => {
     const log: string[] = [];
     const controller = abortController();
-    controller.signal.addEventListener('abort', () => log.push('parent'), { once: true });
+    const parent = (async () => {
+      await rejectionOf(untilAborted(controller.signal));
+      log.push('parent');
+    })();
     const waiting = await started(
       scope(async (s) => {
         s.spawn(watcher('child', log));
@@ -156,6 +166,7 @@ describe('core/scope behaviour rows', () => {
     );
     controller.abort('halt');
     await waiting.pending;
+    await parent;
     expect(log).toStrictEqual(['parent', 'child:aborted']);
     const left: string[] = [];
     await settledPlain(
