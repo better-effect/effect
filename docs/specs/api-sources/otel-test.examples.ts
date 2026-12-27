@@ -8,7 +8,7 @@ import { withSpan } from "./otel.js";
 import { runMain } from "./recipe-node.js";
 import { fakeClock, seeded, fakeDeps, Unimplemented, assertOk, assertFailure } from "./test.js";
 import { decode } from "./schema.js";
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 import { SpanKind, ROOT_CONTEXT, propagation, trace, metrics } from "@opentelemetry/api";
 import type { Histogram } from "@opentelemetry/api";
 
