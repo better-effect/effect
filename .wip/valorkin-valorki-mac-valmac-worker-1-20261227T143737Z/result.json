@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261227T143737Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "The plan is amended for the three findings of plan review round 3: operands that are no const of the file are captured before the options, a factory is rewritten only when its result is proved and no consumer is blocked, and unmapped members on make(...) or build() keep their finding. The specs and the source edits stand in two linked comments. The full lint and cli test targets pass on the branch.",
+  "verification": "User scenario: a team runs `better-effect upgrade` on a module-level ManagedRuntime. Expected: runPromise, runPromiseExit and dispose are rewritten and type-check; a runtime that cannot be rewritten stays whole, with a finding at each call. The plan maps each of the 14 criteria to its cases. Read: the issue, the round 3 verdict, inputs/plan-base-check.txt (exit code 0, no listed file changed in a way that the plan must follow). Reports of this run, all on 90b2d2b9. Specs without the source edits (test-report-r2.md): lint safety 98 tests, 76 failed; capture 52, 24 failed; runtime-calls 96, 4 failed (RTC-03/04); cli safety 11, 10 failed; cli kept 22, 22 failed. Final edits with the specs: lint:test 15651 tests, 0 failed (r4-1); cli:test 2342 tests, 0 failed (r4-2). Final edits alone: changed-lint 21 files, 0 findings (r3-1); lint:typecheck exit code 0 (r3-2). New evidence for the findings: AC 11 RTC-145 to 154, AC 10 RTC-121 to 131 and 155 to 159, AC 4 RTC-134 to 144 and 161 to 170, AC 14 RTC-132 and 160. AC 8 waits for GREEN and CI. Not run: tests and generators on the merge with main, a typecheck of the new spec files, changed-lint of the rule files on main. The plan says so.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/specs.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/source.md" },
+    { "kind": "edit-issue-body", "bodyFile": "bodies/plan.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/answers.md" },
+    { "kind": "comment", "on": "issue", "marker": "plan-ready", "bodyFile": "bodies/plan-ready.md" },
+    { "kind": "swap-state-label", "from": "plan", "to": "plan-review", "row": "plan-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md",
+      "ai-sdlc/common-knowledge/limits.md"
+    ],
+    "offPath": []
+  }
+}
