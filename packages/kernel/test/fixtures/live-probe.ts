@@ -1,4 +1,4 @@
-import { op, run, scope } from '../../src/index.ts';
+import { op, panic, run, scope } from '../../src/index.ts';
 import type { RunHook } from '../../src/types.ts';
 import { abortController } from '../support/abort-controller.ts';
 import { deferred } from '../support/deferred.ts';
@@ -31,7 +31,7 @@ function isRegistry(value: unknown): value is Registry {
 
 async function records(): Promise<readonly unknown[]> {
   const loaded: unknown = await import(REGISTRY_SPECIFIER);
-  if (!isRegistry(loaded)) throw new TypeError('registry has no liveRecords function');
+  if (!isRegistry(loaded)) return panic(new TypeError('registry has no liveRecords function'));
   return loaded.liveRecords();
 }
 
@@ -92,7 +92,7 @@ async function endings(): Promise<unknown> {
   snapshots.push(await snapshot('failed'));
   const defect = op('defect')(async () => {
     await Promise.resolve();
-    throw new Error('defect');
+    return panic(new Error('defect'));
   });
   results.push(await run(defect));
   snapshots.push(await snapshot('defect'));
@@ -111,9 +111,7 @@ async function endings(): Promise<unknown> {
   blocked.resolve(undefined);
   results.push(await pending);
   snapshots.push(await snapshot('aborted'));
-  const synchronous = op('synchronous')(() => {
-    throw new Error('synchronous');
-  });
+  const synchronous = op('synchronous')(() => panic(new Error('synchronous')));
   results.push(await run(synchronous));
   snapshots.push(await snapshot('synchronous'));
   return { snapshots, results };
@@ -266,12 +264,12 @@ async function hostile(mode: 'throws' | 'changes'): Promise<unknown> {
     get(target, key) {
       if (armed && key === 'aborted') {
         abortedReads += 1;
-        if (phase === 'aborted-throws') throw new Error('aborted getter');
+        if (phase === 'aborted-throws') return panic(new Error('aborted getter'));
         return true;
       }
       if (armed && key === 'reason') {
         reasonReads += 1;
-        if (phase === 'reason-throws') throw new Error('reason getter');
+        if (phase === 'reason-throws') return panic(new Error('reason getter'));
         reasonNumber += 1;
         return `reason-${String(reasonNumber)}`;
       }
@@ -350,7 +348,8 @@ const scenario = process.argv[2];
 let result: unknown;
 switch (scenario) {
   case undefined:
-    throw new TypeError('missing scenario');
+    result = panic(new TypeError('missing scenario'));
+    break;
   case '01':
   case '06':
     result = await nested();
@@ -386,7 +385,7 @@ switch (scenario) {
     result = await detached();
     break;
   default:
-    throw new TypeError(`unknown scenario: ${scenario}`);
+    result = panic(new TypeError(`unknown scenario: ${scenario}`));
 }
 process.stdout.write(
   `${JSON.stringify({ resolved: import.meta.resolve(REGISTRY_SPECIFIER), ...(typeof result === 'object' && result !== null ? result : {}) })}\n`,

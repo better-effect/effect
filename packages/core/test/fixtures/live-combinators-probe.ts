@@ -1,4 +1,4 @@
-import { op, run } from '../../../kernel/src/index.ts';
+import { op, panic, run } from '../../../kernel/src/index.ts';
 import { settle } from '../../../kernel/src/outcome.ts';
 import { deferred } from '../../../kernel/test/support/deferred.ts';
 import { all } from '../../src/index.ts';
@@ -21,7 +21,7 @@ function isRegistry(value: unknown): value is Registry {
 
 async function records(): Promise<readonly unknown[]> {
   const loaded: unknown = await import(REGISTRY_URL);
-  if (!isRegistry(loaded)) throw new TypeError('registry has no liveRecords function');
+  if (!isRegistry(loaded)) return panic(new TypeError('registry has no liveRecords function'));
   return loaded.liveRecords();
 }
 
@@ -48,7 +48,7 @@ const outer = op('outer')(async (ctx) => {
   if (scenario === 'all') return ctx.use(all([first, second]));
   if (scenario === 'race') return ctx.use(race([first, second]));
   if (scenario === 'any') return ctx.use(any([first, second]));
-  throw new TypeError(`unknown scenario: ${String(scenario)}`);
+  return panic(new TypeError(`unknown scenario: ${String(scenario)}`));
 });
 
 const running = run(outer);
