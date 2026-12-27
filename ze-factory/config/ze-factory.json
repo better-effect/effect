@@ -208,7 +208,10 @@
     "limitMinutes": 20,
     "pollSeconds": 40,
     "readPriority": "must",
-    "shareReads": true
+    "shareReads": true,
+    "startNeedsJob": true,
+    "cancelLostRuns": true,
+    "backOffMinutes": 30
   },
   "sessionChecks": {
     "enabled": false,
