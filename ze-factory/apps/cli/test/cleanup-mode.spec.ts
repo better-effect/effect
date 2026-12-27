@@ -218,4 +218,21 @@ describe('cleanup flag: unit tests generated from this BDD description: Given pn
     expect(found.prompter.said.join('\n')).toContain(`would remove\t${CLEAN}`);
     expect(removals(git)).toStrictEqual([]);
   });
+
+  it('[ADCF-5271-2] [regression] a name with a run one day before the clock keeps its worktree, with --cleanup and with --cleanup --apply (invalid)', async () => {
+    const earlier = 'octo/old-mac/w-1@20261201T100000Z';
+    const recent = 'octo/old-mac/w-2@20261217T100000Z';
+    for (const args of [['--cleanup'], ['--cleanup', '--apply']]) {
+      const git = fakeGit({
+        commonDir: `${SAMPLE_MAIN_CLONE}/.git`,
+        worktrees: [{ path: CLEAN, head: HEAD, branch: 'issue-1' }],
+        marks: { [CLEAN]: earlier },
+        instances: { [CLEAN]: 'inst-old' },
+        ranges: { [`${CLEAN} origin/main..HEAD`]: 0 },
+      });
+      const found = await cleanupRunOf(args, git, false, { ended: [earlier, recent] });
+      expect(found.prompter.said.join('\n')).toContain(`kept-not-owned\t${CLEAN}`);
+      expect(removals(git)).toStrictEqual([]);
+    }
+  });
 });

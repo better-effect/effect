@@ -102,6 +102,11 @@ describe('earlier names: unit tests generated from this BDD description: Given t
     );
     expect(await quietAt(files, LAST + EARLIER_QUIET_MS)).toBe(true);
     expect(await quietAt(files, LAST + EARLIER_QUIET_MS - 1)).toBe(false);
+    const second = memoryFolder(
+      seedOf(`${RUNS}/${OWNER}w-2@20261220T100000Z`, `${OLD_RUNS}/${MARK}`),
+    );
+    expect(await quietAt(second, LAST + EARLIER_QUIET_MS)).toBe(true);
+    expect(await quietAt(second, LAST + EARLIER_QUIET_MS - 1)).toBe(false);
   });
 
   it('[EAN-02] a name with no run folder, only folders without a time, or a run from the future is not quiet, and a folder without a time beside a run does not count (near miss)', async () => {
@@ -193,7 +198,12 @@ describe('earlier names: unit tests generated from this BDD description: Given t
     expect(without).toMatchObject({ kind: 'ok', value: { worktrees: 0 } });
     expect(notes.map((note) => note.why)).toStrictEqual([WHY, WHY]);
     notes.length = 0;
-    const counts = await run(pruneAtStart({ ...base, earlier: { isQuiet: () => answer(true) } }));
+    const quiet: EarlierRule = { isQuiet: () => answer(true) };
+    const held = await run(pruneAtStart({ ...base, earlier: quiet, extraKeep: new Set([clean]) }));
+    expect(held).toMatchObject({ kind: 'ok', value: { worktrees: 0 } });
+    expect(git.calls.filter((call) => call.method === 'removeWorktree')).toStrictEqual([]);
+    notes.length = 0;
+    const counts = await run(pruneAtStart({ ...base, earlier: quiet }));
     expect(counts).toMatchObject({ kind: 'ok', value: { worktrees: 1, scratch: 0 } });
     expect(notes.map((note) => [note.path, note.outcome])).toStrictEqual([
       [dirty, 'kept-dirty'],
