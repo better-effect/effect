@@ -319,18 +319,12 @@
           ],
           "packages/lint/src/mapping/site-keys.ts": ["MESSAGE_KEYS", "MESSAGE_KEY_WINS"],
           "packages/lint/src/presets.ts": [
-            "BORROWED_TYPESCRIPT_FILES",
             "FlatConfigEntry",
-            "OXLINT_PRESET_FILES",
             "PLUGIN_PREFIX",
             "PresetRules",
             "YagniPlugin",
-            "buildPresets",
-            "configs",
             "plugin",
-            "presetRowIds",
-            "presets",
-            "renderOxlintPreset"
+            "presets"
           ],
           "packages/lint/src/presets/borrowed.ts": ["BorrowedRule", "borrowed"],
           "packages/lint/src/repo/repo-configs.ts": [
@@ -371,6 +365,15 @@
             "RuleOptions",
             "Severity"
           ],
+          "packages/schedule/src/policies.ts": [
+            "DEFAULT_EXPONENTIAL_FACTOR",
+            "DEFAULT_EXPONENTIAL_MAX_DELAY",
+            "ExponentialOptions",
+            "JitterRange",
+            "exponential",
+            "jitter",
+            "maxElapsed"
+          ],
           "packages/schedule/src/retry.ts": [
             "DEFAULT_RETRY_AFTER",
             "RetryOptions",
@@ -397,6 +400,24 @@
             "StandardPathSegment",
             "StandardResult",
             "StandardSchema"
+          ],
+          "packages/sql-pg/src/airlock/classify.ts": ["toDatabaseFailure"],
+          "packages/sql-pg/src/airlock/failures.ts": [
+            "ClassifyOptions",
+            "CommitOutcomeUnknown",
+            "ConnectionFailed",
+            "ConstraintFields",
+            "ConstraintKind",
+            "ConstraintViolation",
+            "ConstraintViolationFields",
+            "DatabaseError",
+            "DatabaseFailure",
+            "DatabaseFailureFields",
+            "DatabaseFailureJSON",
+            "DatabaseTimeout",
+            "Deadlock",
+            "SerializationFailure",
+            "UniqueViolation"
           ],
           "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
           "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
@@ -483,6 +504,7 @@
     "@better-effect/no-hand-rolled-cache": "error",
     "@better-effect/no-mixed-breakers": "error",
     "@better-effect/no-mixed-rate-limiters": "error",
+    "@better-effect/no-ok-flag-union": "warn",
     "@better-effect/no-raw-throw": "error",
     "@better-effect/no-unwrap-as-throw": "error",
     "oxc/no-accumulating-spread": "error",
@@ -771,18 +793,12 @@
               ],
               "packages/lint/src/mapping/site-keys.ts": ["MESSAGE_KEYS", "MESSAGE_KEY_WINS"],
               "packages/lint/src/presets.ts": [
-                "BORROWED_TYPESCRIPT_FILES",
                 "FlatConfigEntry",
-                "OXLINT_PRESET_FILES",
                 "PLUGIN_PREFIX",
                 "PresetRules",
                 "YagniPlugin",
-                "buildPresets",
-                "configs",
                 "plugin",
-                "presetRowIds",
-                "presets",
-                "renderOxlintPreset"
+                "presets"
               ],
               "packages/lint/src/presets/borrowed.ts": ["BorrowedRule", "borrowed"],
               "packages/lint/src/repo/repo-configs.ts": [
@@ -823,6 +839,15 @@
                 "RuleOptions",
                 "Severity"
               ],
+              "packages/schedule/src/policies.ts": [
+                "DEFAULT_EXPONENTIAL_FACTOR",
+                "DEFAULT_EXPONENTIAL_MAX_DELAY",
+                "ExponentialOptions",
+                "JitterRange",
+                "exponential",
+                "jitter",
+                "maxElapsed"
+              ],
               "packages/schedule/src/retry.ts": [
                 "DEFAULT_RETRY_AFTER",
                 "RetryOptions",
@@ -849,6 +874,24 @@
                 "StandardPathSegment",
                 "StandardResult",
                 "StandardSchema"
+              ],
+              "packages/sql-pg/src/airlock/classify.ts": ["toDatabaseFailure"],
+              "packages/sql-pg/src/airlock/failures.ts": [
+                "ClassifyOptions",
+                "CommitOutcomeUnknown",
+                "ConnectionFailed",
+                "ConstraintFields",
+                "ConstraintKind",
+                "ConstraintViolation",
+                "ConstraintViolationFields",
+                "DatabaseError",
+                "DatabaseFailure",
+                "DatabaseFailureFields",
+                "DatabaseFailureJSON",
+                "DatabaseTimeout",
+                "Deadlock",
+                "SerializationFailure",
+                "UniqueViolation"
               ],
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
@@ -885,7 +928,8 @@
         "@better-effect/no-runtime-sniffing": "error",
         "@better-effect/no-weakmap-side-table": "error",
         "@better-effect/no-io-outside-op": "error",
-        "local/no-guard-copy": "error"
+        "local/no-guard-copy": "error",
+        "local/no-constant-copy": "warn"
       }
     },
     {
@@ -905,6 +949,7 @@
     {
       "files": ["packages/*/test/**", "tools/**/test/**", "**/*.spec.ts"],
       "rules": {
+        "local/no-literal-expect": "error",
         "local/no-constant-restatement": [
           "warn",
           {
@@ -1163,18 +1208,12 @@
               ],
               "packages/lint/src/mapping/site-keys.ts": ["MESSAGE_KEYS", "MESSAGE_KEY_WINS"],
               "packages/lint/src/presets.ts": [
-                "BORROWED_TYPESCRIPT_FILES",
                 "FlatConfigEntry",
-                "OXLINT_PRESET_FILES",
                 "PLUGIN_PREFIX",
                 "PresetRules",
                 "YagniPlugin",
-                "buildPresets",
-                "configs",
                 "plugin",
-                "presetRowIds",
-                "presets",
-                "renderOxlintPreset"
+                "presets"
               ],
               "packages/lint/src/presets/borrowed.ts": ["BorrowedRule", "borrowed"],
               "packages/lint/src/repo/repo-configs.ts": [
@@ -1215,6 +1254,15 @@
                 "RuleOptions",
                 "Severity"
               ],
+              "packages/schedule/src/policies.ts": [
+                "DEFAULT_EXPONENTIAL_FACTOR",
+                "DEFAULT_EXPONENTIAL_MAX_DELAY",
+                "ExponentialOptions",
+                "JitterRange",
+                "exponential",
+                "jitter",
+                "maxElapsed"
+              ],
               "packages/schedule/src/retry.ts": [
                 "DEFAULT_RETRY_AFTER",
                 "RetryOptions",
@@ -1241,6 +1289,24 @@
                 "StandardPathSegment",
                 "StandardResult",
                 "StandardSchema"
+              ],
+              "packages/sql-pg/src/airlock/classify.ts": ["toDatabaseFailure"],
+              "packages/sql-pg/src/airlock/failures.ts": [
+                "ClassifyOptions",
+                "CommitOutcomeUnknown",
+                "ConnectionFailed",
+                "ConstraintFields",
+                "ConstraintKind",
+                "ConstraintViolation",
+                "ConstraintViolationFields",
+                "DatabaseError",
+                "DatabaseFailure",
+                "DatabaseFailureFields",
+                "DatabaseFailureJSON",
+                "DatabaseTimeout",
+                "Deadlock",
+                "SerializationFailure",
+                "UniqueViolation"
               ],
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
@@ -1275,10 +1341,12 @@
         "packages/lint/src/**/*.ts",
         "packages/schedule/src/**/*.ts",
         "packages/schema/src/**/*.ts",
+        "packages/sql-pg/src/**/*.ts",
         "packages/sync/src/**/*.ts",
         "packages/test/src/**/*.ts",
         "packages/tools/banned-words/src/**/*.ts",
         "packages/tools/behaviour-coverage/src/**/*.ts",
+        "packages/tools/build-info-check/src/**/*.ts",
         "packages/tools/changed-files/src/**/*.ts",
         "packages/tools/check-boundaries/src/**/*.ts",
         "packages/tools/clean-room/src/**/*.ts",
@@ -1290,6 +1358,7 @@
         "packages/tools/io/src/**/*.ts",
         "packages/tools/lint-config/src/**/*.ts",
         "packages/tools/lint-parity/src/**/*.ts",
+        "packages/tools/new-package/src/**/*.ts",
         "packages/tools/package-check/src/**/*.ts",
         "packages/tools/plan-base-check/src/**/*.ts",
         "packages/tools/plan-readers/src/**/*.ts",
@@ -1353,6 +1422,16 @@
       "files": ["tools/scripts/**/*.ts"],
       "rules": {
         "local/no-guard-copy": "error"
+      }
+    },
+    {
+      "files": [
+        "packages/tools/*/src/**/*.ts",
+        "ze-factory/*/*/src/**/*.ts",
+        "tools/scripts/**/*.ts"
+      ],
+      "rules": {
+        "local/no-reflect-get": "warn"
       }
     },
     {

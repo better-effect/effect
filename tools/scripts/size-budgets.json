@@ -14,6 +14,9 @@
   "schema": {
     "entry": "packages/schema/dist/index.js"
   },
+  "sql-pg": {
+    "entry": "packages/sql-pg/dist/index.js"
+  },
   "sync": {
     "entry": "packages/sync/dist/index.js"
   },
@@ -34,6 +37,10 @@
   },
   "kit/schema": {
     "entry": "packages/kit/dist/schema.js",
+    "standalone": true
+  },
+  "kit/sql-pg": {
+    "entry": "packages/kit/dist/sql-pg.js",
     "standalone": true
   },
   "kit/sync": {

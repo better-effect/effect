@@ -14,6 +14,7 @@ const CORE_ENTRY = 'packages/core/src/index.ts';
 const LINT_ENTRY = 'packages/lint/src/lint.plugin.ts';
 const SCHEDULE_ENTRY = 'packages/schedule/src/index.ts';
 const SCHEMA_ENTRY = 'packages/schema/src/index.ts';
+const SQL_PG_ENTRY = 'packages/sql-pg/src/index.ts';
 const SYNC_ENTRY = 'packages/sync/src/index.ts';
 const TEST_ENTRY = 'packages/test/src/index.ts';
 const WIRE_ENTRY = 'packages/wire/src/index.ts';
@@ -23,18 +24,12 @@ const RETRY_FILE = 'packages/schedule/src/retry.ts';
 const RETRY_NAMES = ['DEFAULT_RETRY_AFTER', 'RetryOptions', 'RetrySafe', 'retry'];
 const LINT_PRESETS_FILE = 'packages/lint/src/presets.ts';
 const LINT_PRESETS_NAMES = [
-  'BORROWED_TYPESCRIPT_FILES',
   'FlatConfigEntry',
-  'OXLINT_PRESET_FILES',
   'PLUGIN_PREFIX',
   'PresetRules',
   'YagniPlugin',
-  'buildPresets',
-  'configs',
   'plugin',
-  'presetRowIds',
   'presets',
-  'renderOxlintPreset',
 ];
 const REPOSITORY = path.resolve(import.meta.dirname, '../../..');
 const MIRROR_TYPES = [
@@ -497,7 +492,7 @@ describe('[repo-public-exports] the public exports of the package entries', () =
 });
 
 describe('[changed-lint-public] the public exports of this repository', () => {
-  it('[CLP-5] [regression] the default entries are the package entries of cache, core, kernel, kernel internal, lint, schedule, schema, sync, test and wire, and a root without them lists nothing', () => {
+  it('[CLP-5] [regression] the default entries are the package entries of cache, core, kernel, kernel internal, lint, schedule, schema, sql-pg, sync, test and wire, and a root without them lists nothing', () => {
     expect(PUBLIC_ENTRIES).toEqual([
       CACHE_ENTRY,
       CORE_ENTRY,
@@ -506,6 +501,7 @@ describe('[changed-lint-public] the public exports of this repository', () => {
       LINT_ENTRY,
       SCHEDULE_ENTRY,
       SCHEMA_ENTRY,
+      SQL_PG_ENTRY,
       SYNC_ENTRY,
       TEST_ENTRY,
       WIRE_ENTRY,
@@ -519,7 +515,7 @@ describe('[changed-lint-public] the public exports of this repository', () => {
     );
   });
 
-  it('[CLP-13] the preset module of the lint package lists each name that its entry exports [regression]', () => {
+  it('[CLP-13] the preset module of the lint package lists each name that its entry exports', () => {
     expect(publicExportsOf(REPOSITORY)[LINT_PRESETS_FILE]).toEqual(LINT_PRESETS_NAMES);
   });
 
@@ -541,7 +537,7 @@ describe('[changed-lint-public] the public exports of this repository', () => {
     }
   });
 
-  it('[CLP-12] [regression] the lint presets and the borrowed rules of this repository are public exports', () => {
+  it('[CLP-12] the lint presets and the borrowed rules of this repository are public exports', () => {
     const found = publicExportsOf(REPOSITORY);
     expect(found['packages/lint/src/presets.ts']).toContain('plugin');
     expect(found['packages/lint/src/presets/borrowed.ts']).toEqual(['BorrowedRule', 'borrowed']);

@@ -12,7 +12,8 @@ import {
   repoRootBlocks as rootBlocks,
 } from './repo-scopes.ts';
 import { sameFiles } from '../../../../lint/src/repo/rule-blocks.ts';
-import { PLUGIN_PREFIX, rowOf } from '@better-effect/lint';
+import { PLUGIN_PREFIX } from '../../../../lint/src/presets.ts';
+import { rowOf } from '@better-effect/lint';
 import { publicExportsOf } from '../../../../../tools/scripts/changed-lint-public.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../../..');
@@ -39,8 +40,11 @@ const OXC_RULES = [
 ] as const;
 const OXLINT_BORROWED = new Set([
   ...OXC_RULES,
+  'local/no-reflect-get',
   'unicorn/no-abusive-eslint-disable',
   'local/no-guard-copy',
+  'local/no-constant-copy',
+  'local/no-literal-expect',
   'local/no-file-wide-disable',
   'local/exact-message-assertion',
   'local/no-constant-restatement',
@@ -145,7 +149,7 @@ describe('repository lint rule hosts', () => {
     expect(mismatches.map((row) => row.id)).toEqual([]);
   });
 
-  it('[RH-03] borrowed rules go to ESLint except the rules reserved for oxlint', () => {
+  it('[RH-03] [regression] borrowed rules go to ESLint except the rules reserved for oxlint', () => {
     expect(staleHosts(BORROWED_ROWS, OXLINT_BORROWED)).toEqual([]);
     expect(
       BORROWED_ROWS.filter((row) => REMOVED_BORROWED.some((id) => id === row.id)).map(
