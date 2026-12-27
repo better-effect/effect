@@ -250,6 +250,7 @@ export interface RunRecord {
     readonly digest: string;
     readonly verified: boolean;
     readonly commits?: number;
+    readonly handoff?: string;
   };
   readonly runId: string;
   readonly issue: number;
