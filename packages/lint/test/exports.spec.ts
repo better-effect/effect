@@ -145,6 +145,7 @@ const REGISTERED: Readonly<Record<string, true>> = {
   'no-unannotated-factory': true,
   'no-unbounded-capacity': true,
   'no-unbounded-repeat': true,
+  'no-unbounded-retry': true,
   'no-underscore-tag': true,
   'no-unfiltered-retry': true,
   'no-unlisted-secret': true,

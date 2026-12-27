@@ -46,7 +46,7 @@ const TYPE_IMPORT_OPTIONS = Object.freeze({
 const WARN_REASON = 'warn for the repository; enforced on touched files';
 const ROOT_WARN_ALL: InternalSetting = Object.freeze({ ...ROOT_WARN, reason: WARN_REASON });
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-const PUBLIC_EXPORTS_OPTIONS = Object.freeze([
+export const PUBLIC_EXPORTS_OPTIONS: readonly unknown[] = Object.freeze([
   Object.freeze({ publicExports: publicExportsOf(REPO_ROOT) }),
 ]);
 
@@ -65,6 +65,7 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
   ],
   'no-tag-on-data': [ROOT_WARN, CHANGED_ON],
   'no-unbounded-capacity': [ROOT_WARN, CHANGED_ON],
+  'no-unbounded-retry': [ROOT_WARN, CHANGED_ON],
   'no-unlisted-secret': [ROOT_WARN, CHANGED_ON],
   'no-dynamic-span-name': [ROOT_WARN, CHANGED_ON],
   'no-untyped-failure': [ROOT_ERROR],

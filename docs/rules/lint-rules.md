@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 191 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 192 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -1320,6 +1320,13 @@ Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect
 
 - `repeat` has no `times` and no `until`, so only the signal can end it
   - Fix: Add `times` to the repeat options
+
+## no-unbounded-retry
+
+Severity: warn. Autofix: none. Presets: strict.
+
+- `times: Infinity` retries without end
+  - Fix: Replace `times: Infinity` with a finite count, for example `times: 5`. Guide: https://github.com/better-effect/effect/blob/main/docs/rules/lint-rules.md#no-unbounded-retry
 
 ## no-undeclared-use
 
