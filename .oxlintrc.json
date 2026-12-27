@@ -138,6 +138,7 @@
             "isAborted",
             "linkAbort",
             "monotonicNow",
+            "onAborted",
             "resolveContext"
           ],
           "packages/kernel/src/internal/ending.ts": [
@@ -583,6 +584,7 @@
                 "isAborted",
                 "linkAbort",
                 "monotonicNow",
+                "onAborted",
                 "resolveContext"
               ],
               "packages/kernel/src/internal/ending.ts": [
