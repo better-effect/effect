@@ -813,7 +813,7 @@ Package fate: see package summary (`packages/platform/cloudflare/index`): out of
 
 Upstream purpose: A tracer that records the library's spans into the trace Cloudflare already collects for each Worker invocation, using the runtime's custom-span API. Runtime-created spans for `fetch` and binding calls then nest under the application span that made them, and Cloudflare exports the trace, so there is no exporter or flush. It needs `AsyncLocalStorage`, cannot honour explicit parents or root spans, drops span events, and stops recording spans that outlive their invocation.
 
-Module disposition: open → Q-C24-02 (existing). Today: `traced('handleRequest', op)` from `@better-effect/opentelemetry` over `@opentelemetry/api`, with Workers' built-in tracing switched on in `wrangler.jsonc`; which provider is registered on Workers is the open part Verified 29 Nov: `tracing` from `cloudflare:workers` and `ctx.tracing` exist (beta); see Q-API-adapter-workers-05.
+Module disposition: open → Q-C24-02 (existing). Today: `withSpan('handleRequest', op)` from `@better-effect/opentelemetry` over `@opentelemetry/api`, with Workers' built-in tracing switched on in `wrangler.jsonc`; which provider is registered on Workers is the open part Verified 29 Nov: `tracing` from `cloudflare:workers` and `ctx.tracing` exist (beta); see Q-API-adapter-workers-05.
 
 Package fate: see package summary (`packages/platform/cloudflare/index`): out of scope; Cloudflare's own primitives are the durable platform
 
@@ -906,7 +906,7 @@ Package fate: out of scope. Despite the name, this package is not "the platform 
 | `CloudflareDurableObjectPrograms` | namespace-re-export | `out-of-scope` | method bodies: `return unwrap(await run(add(n), this.deps))` | See `CloudflareDurableObjectPrograms` |
 | `CloudflareDurableObjects` | namespace-re-export | `out-of-scope` | your own classes exported from the Worker entry; init via `lazy(() => wire(env))` from `@better-effect/wire` | See `CloudflareDurableObjects` (`setInitializer` → `@better-effect/wire`) |
 | `CloudflarePersistedQueue` | namespace-re-export | `out-of-scope` | `await env.JOBS.send(job)` and `async queue(batch, env) { … msg.ack() }` | See `CloudflarePersistedQueue`; C25 |
-| `CloudflareTracer` | namespace-re-export | `open` | Q-C24-02. Today: `traced('handleRequest', op)` plus `"observability": { "traces": { "enabled": true } }` | See `CloudflareTracer` |
+| `CloudflareTracer` | namespace-re-export | `open` | Q-C24-02. Today: `withSpan('handleRequest', op)` plus `"observability": { "traces": { "enabled": true } }` | See `CloudflareTracer` |
 | `CloudflareWorkflowEngine` | namespace-re-export | `out-of-scope` | `await env.ORDER_WF.create({ id, params })` against a `WorkflowEntrypoint` class | See `CloudflareWorkflowEngine`; C31, Q-C31-01 |
 
 ## You already have this
@@ -921,7 +921,7 @@ Package fate: out of scope. Despite the name, this package is not "the platform 
 
 **Still open; what you write today (`open`)** (1)
 
-- `CloudflareTracer` → Q-C24-02. Today: `traced('handleRequest', op)` plus `"observability": { "traces": { "enabled": true } }`
+- `CloudflareTracer` → Q-C24-02. Today: `withSpan('handleRequest', op)` plus `"observability": { "traces": { "enabled": true } }`
 
 ## Use these instead
 
