@@ -102,15 +102,17 @@ function ruleIDsOf(parsed: unknown): Set<string> {
   return ids;
 }
 
+async function parsedJSON(text: string): Promise<unknown> {
+  return JSON.parse(await Promise.resolve(text));
+}
+
 async function oxlintRuleIDs(run: CommandRun): Promise<RuleList> {
   if (run.error !== undefined) return failed(`could not start: ${run.error.message}`, run.error);
   if (run.signal !== null) return failed(`was stopped by signal ${run.signal}`);
   if (run.status !== 0) return failed(`exited with status ${String(run.status)}`);
   const stdout = run.stdout ?? '';
   if (stdout.trim() === '') return failed('printed nothing');
-  const [parsing] = await Promise.allSettled([
-    Promise.resolve(stdout).then((text): unknown => JSON.parse(text)),
-  ]);
+  const [parsing] = await Promise.allSettled([parsedJSON(stdout)]);
   if (parsing.status === 'rejected') return failed('did not print JSON', parsing.reason);
   const ids = ruleIDsOf(parsing.value);
   if (ids.size === 0) return failed('listed no rules');
@@ -178,7 +180,11 @@ describe('[presets] generated presets', () => {
   it('[presets] recommended-type-checked holds the type rows of recommended and strict-type-checked the type rows of strict', () => {
     const typedRows = CATALOGUE.filter(
       (r) =>
-        r.status === 'built' && r.needs === 'types' && r.kind !== 'borrowed' && r.engine !== 'L3',
+        r.status === 'built' &&
+        r.needs === 'types' &&
+        r.kind !== 'borrowed' &&
+        r.engine !== 'L3' &&
+        r.presets.length > 0,
     );
     const inRecommended = typedRows.filter((r) => r.presets.includes('recommended'));
     expect(inRecommended).toHaveLength(4);

@@ -1522,6 +1522,29 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
+      id: 'no-unreachable-rethrow',
+      goal: 'A result that is not ok is rethrown with its cause, not with `unreachable` (#2697)',
+      severity: 'error',
+      needs: 'types',
+      fix: 'suggestion',
+      engine: 'L2',
+      letter: 'flag',
+      docRow: '#2697',
+      messages: {
+        unreachableRethrow: [
+          '`unreachable(...)` runs here for a result of kind {{kinds}}, so the real cause is replaced by an `UnreachableError`',
+          'call `panic(causeOf({{result}}))` to throw the original value',
+        ],
+        panicWithCause: [
+          'The call throws an `UnreachableError` in place of the cause of the result',
+          'replace it with `panic(causeOf({{result}}))`',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
       id: 'no-weakmap-side-table',
       goal: 'Data a module attaches to objects lives under a `Symbol.for` property, not in a module-level side table (DL-226)',
       severity: 'error',
