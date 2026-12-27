@@ -1,11 +1,10 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { RUN_FILES, tried } from '@better-effect/zf-model';
+import { MINUTE_MS, RUN_FILES, tried } from '@better-effect/zf-model';
 import type { ResultInvalid, StateError, RunRecord } from '@better-effect/zf-model';
 import {
   BLOCKED_PASS_MS,
   MAX_JOB_NUDGES,
-  MINUTE_MS,
   RESULT_PROBLEMS_FILE,
   passLimitMs,
   passStartOf,
@@ -132,7 +131,7 @@ function endTurn(ports: JobPorts, input: PassInput, run: RunRecord): Op<void, St
   });
 }
 
-function overLimit(ports: JobPorts, run: RunRecord, minutes: number): boolean {
+function overLimit(ports: JobPorts, run: RunRecord, minutes: number | undefined): boolean {
   const start = passStartOf(run.runId);
   return start !== undefined && ports.clock.now() - start >= passLimitMs(minutes);
 }

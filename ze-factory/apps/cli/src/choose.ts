@@ -29,6 +29,7 @@ export {
   jobChoiceOf,
   mergeJobLines,
   vendorClash,
+  vendorSay,
 } from './choose-jobs.ts';
 
 export const MACHINE_LENGTH = 16;

@@ -1,6 +1,6 @@
+import { notImplemented } from '@better-effect/kernel';
 import { RUN_FILES } from '@better-effect/zf-model';
 import type { JobName } from '@better-effect/zf-model';
-import { TEST_REQUEST, unsafeOf } from '@better-effect/zf-sessions';
 import type { Line } from '@better-effect/zf-sessions';
 import { INTAKE_FILE } from './job-intake.ts';
 import type { IntakeMention } from './job-intake.ts';
@@ -96,14 +96,11 @@ export function jobOrderText(
   ].join('\n');
 }
 
-export function jobLine(input: {
+export const jobLine: (input: {
   readonly job: JobName;
   readonly agentId: string;
   readonly model: string;
   readonly runId: string;
   readonly orderFile: string;
-}): Line {
-  const line = `You are ${input.job} ${input.agentId}, model ${input.model}. Job order ${input.runId}, ${JOB_PHRASE[input.job]}: read the file ${input.orderFile} and do exactly what it says. ${TEST_REQUEST}`;
-  const unsafe = unsafeOf(line);
-  return unsafe.length > 0 ? { unsafe } : { line, proof: `Job order ${input.runId}` };
-}
+  readonly phrase?: string;
+}) => Line = notImplemented;

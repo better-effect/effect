@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type {
   Usage,
@@ -18,10 +19,10 @@ import type {
   SendOutcome,
   EndOutcome,
 } from '@better-effect/zf-sessions';
-import { leaseUntilOf, startedAtOf } from '@better-effect/zf-model';
+import { MINUTE_MS, leaseUntilOf, startedAtOf } from '@better-effect/zf-model';
+import type { JobPlugin } from '@better-effect/zf-job-contract';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
 
-export const MINUTE_MS = 60_000;
 export const MIN_PASS_MS = 1_800_000;
 export const DRAIN_PASS_MS = 1_800_000;
 export const BLOCKED_PASS_MS = 600_000;
@@ -53,6 +54,7 @@ export interface JobIntervals {
 export interface JobPorts extends LeasePorts, Omit<JobOrderPorts, 'tracker'> {
   readonly core: SessionHost;
   readonly intake: IntakePorts;
+  readonly plugins?: readonly JobPlugin[];
   readonly intervals: JobIntervals;
   readonly parkPolicy: HoldPolicy;
   readonly failedPasses: number;
@@ -151,9 +153,9 @@ export function passStartOf(runID: string): number | undefined {
   return startedAtOf(runID);
 }
 
-export function passLimitMs(minutes: number): number {
-  return Math.max(PASS_FACTOR * minutes * MINUTE_MS, MIN_PASS_MS);
-}
+export const minutesOf: (intervals: JobIntervals, job: JobName) => number = notImplemented;
+
+export const passLimitMs: (minutes: number | undefined) => number = notImplemented;
 
 export function nextPickAfter(start: number, minutes: number): string {
   return leaseUntilOf(start, minutes * MINUTE_MS);

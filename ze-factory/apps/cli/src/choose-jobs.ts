@@ -1,13 +1,12 @@
-import { op } from '@better-effect/kernel';
+import { notImplemented, op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
-import { SETUP_FIX, answerFailure, ask, choiceParser } from './ask-kit.ts';
 import type { AskDeps } from './ask-kit.ts';
 import type { UsableHarness } from './checks.ts';
 import { CheckFailed, isHarnessID, isoOf, JOB_NAMES } from '@better-effect/zf-model';
 import type { StateError, Answer, JobChoice, JobLine, JobName } from '@better-effect/zf-model';
+import type { VendorPair } from '@better-effect/zf-job-contract';
 import { VENDOR_LINE } from '@better-effect/zf-jobs';
-import { offeredModel } from '@better-effect/zf-eligibility';
 import { JOB_NOT_OFFERED } from './jobs-to-start.ts';
 
 export const JOB_VENDOR_SAY =
@@ -51,23 +50,13 @@ export function decodeJobLines(raw: unknown): readonly JobLine[] {
   return lines;
 }
 
-export function jobChoiceOf(
+export const jobChoiceOf: (
   line: JobLine,
   usable: readonly UsableHarness[],
   minutes: Readonly<Record<JobName, number>>,
-): JobChoice | undefined {
-  const found = usable.find((item) => item.harness.id === line.harness);
-  const offered = found === undefined ? undefined : offeredModel(found.offer, line.model);
-  return offered === undefined
-    ? undefined
-    : {
-        job: line.job,
-        harness: line.harness,
-        model: line.model,
-        everyMinutes: minutes[line.job],
-        vendor: offered.vendor,
-      };
-}
+) => JobChoice | undefined = notImplemented;
+
+export const vendorSay: (pair: VendorPair) => string = notImplemented;
 
 export function vendorClash(choices: readonly JobChoice[]): boolean {
   const sweep = choices.find((choice) => choice.job === 'sweep');
@@ -96,46 +85,11 @@ export function mergeJobLines(
   });
 }
 
-function askOne(
+const askOne: (
   job: JobName,
   input: Pick<JobsInput, 'usable' | 'minutes'>,
   deps: AskDeps,
-): Op<JobChoice, CheckFailed> {
-  return op<{ errors: CheckFailed }>('ask-job')(async (ctx) => {
-    const kinds = input.usable.map((item) => item.harness.id);
-    const kind = await ctx.use(
-      ask(
-        deps.prompter,
-        `Harness for the ${job} job (${kinds.join(', ')}):`,
-        (text) => kinds.find((known) => known === text),
-        kinds.join(', '),
-      ),
-    );
-    const models = input.usable.find((item) => item.harness.id === kind)?.offer.kept ?? [];
-    for (const [at, offered] of models.entries()) {
-      deps.prompter.say(`  ${String(at + 1)}. ${offered.model} (${offered.vendor})`);
-    }
-    const at = await ctx.use(
-      ask(
-        deps.prompter,
-        `Which model for the ${job} job? (number):`,
-        choiceParser(models.length),
-        `a number from 1 to ${String(models.length)}`,
-      ),
-    );
-    const chosen = models[at];
-    if (chosen === undefined) {
-      return ctx.fail(answerFailure('no valid answer', SETUP_FIX));
-    }
-    return {
-      job,
-      harness: kind,
-      model: chosen.model,
-      everyMinutes: input.minutes[job],
-      vendor: chosen.vendor,
-    };
-  });
-}
+) => Op<JobChoice, CheckFailed> = notImplemented;
 
 function savedChoice(input: JobsInput, job: JobName): JobChoice | undefined {
   const line = input.answer.jobs.find((each) => each.job === job);

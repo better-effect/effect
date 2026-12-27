@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { FAILURE_CLASSES, JOB_NAMES, WORK_STATE_NAMES } from './constants.ts';
+import type { FAILURE_CLASSES, WORK_STATE_NAMES } from './constants.ts';
 import { HARNESS_ID_PATTERN, HOME_FILES, HOME_FOLDER, HOME_VARIABLE } from './constants.ts';
 import type { CpuTimes } from './cpu-target-config.ts';
 import type { Cooldown, Hold, SweepLogRecord } from './cooldown.ts';
@@ -59,8 +59,8 @@ export function isHarnessID(text: unknown): text is HarnessID {
   return typeof text === 'string' && HARNESS_ID_PATTERN.test(text);
 }
 
-export type JobName = (typeof JOB_NAMES)[number];
-export type SlotRole = 'worker' | JobName;
+export type JobName = string;
+export type SlotRole = string;
 export type WorkState = (typeof WORK_STATE_NAMES)[number];
 export type RunState = WorkState | 'job';
 export type SessionState = 'not-started' | 'ready' | 'cleared' | 'used' | 'needs-person' | 'lost';

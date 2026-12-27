@@ -1,18 +1,12 @@
 import { allSettled } from '@better-effect/core';
-import { op } from '@better-effect/kernel';
+import { notImplemented, op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { HEAL_EVERY_MS, POLISH_EVERY_MS, JOB_NAMES, runnerHeld } from '@better-effect/zf-model';
+import { MINUTE_MS, runnerHeld } from '@better-effect/zf-model';
 import { messageOf } from '@better-effect/zf-model';
 import type { StateError, DirectorState, JobName, SlotRecord } from '@better-effect/zf-model';
+import type { JobPlugin } from '@better-effect/zf-job-contract';
 import { beatLease, releaseLease } from './job-beat.ts';
-import {
-  DRAIN_PASS_MS,
-  MAX_INTERVAL_MINUTES,
-  MINUTE_MS,
-  holdsLease,
-  isJobSlot,
-  recordOf,
-} from './job-kit.ts';
+import { DRAIN_PASS_MS, MAX_INTERVAL_MINUTES, holdsLease, isJobSlot, recordOf } from './job-kit.ts';
 import type { JobIntervals, JobMemory, JobPorts, JobTraceState, OwedTrace } from './job-kit.ts';
 import {
   LEASE_BEAT_MS,
@@ -35,14 +29,6 @@ export { isJobSlot, nextPickAfter, passLimitMs, passStartOf } from './job-kit.ts
 export type { JobIntervals, JobMemory, JobPorts, PassCause, PassView } from './job-kit.ts';
 export { abandonPass } from './job-pass.ts';
 export { runJob } from './job-run.ts';
-
-export const JOB_FALLBACK_MINUTES: Readonly<Record<JobName, number>> = Object.freeze({
-  sweep: 5,
-  watch: 15,
-  heal: HEAL_EVERY_MS / MINUTE_MS,
-  polish: POLISH_EVERY_MS / MINUTE_MS,
-  triage: 10,
-});
 
 type Mode = 'normal' | 'pass-only';
 interface TickInput {
@@ -76,20 +62,8 @@ export function jobIntervalOf(limitsText: string, job: JobName): number | undefi
     : undefined;
 }
 
-export function jobIntervals(limitsText: string): JobIntervals {
-  const read = (job: JobName): number =>
-    jobIntervalOf(limitsText, job) ?? JOB_FALLBACK_MINUTES[job];
-  return {
-    minutes: {
-      sweep: read('sweep'),
-      watch: read('watch'),
-      polish: read('polish'),
-      heal: read('heal'),
-      triage: read('triage'),
-    },
-    missing: JOB_NAMES.filter((job) => jobIntervalOf(limitsText, job) === undefined),
-  };
-}
+export const jobIntervals: (limitsText: string, plugins?: readonly JobPlugin[]) => JobIntervals =
+  notImplemented;
 
 function scheduled(slot: SlotRecord, now: number): boolean {
   return slot.nextPickAt === null || Date.parse(slot.nextPickAt) <= now;

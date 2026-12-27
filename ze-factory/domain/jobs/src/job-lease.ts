@@ -2,6 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import { leaseEndOf } from '@better-effect/tools-pick/lease';
 import { blankRun } from '@better-effect/zf-claims';
+import type { VendorPair } from '@better-effect/zf-job-contract';
 import { LEASE_MS, leaseUntilOf, oldestFirst } from '@better-effect/zf-model';
 import type {
   TrackerComment,
@@ -54,6 +55,7 @@ export interface LeaseSelf {
   readonly agentId: string;
   readonly model: string;
   readonly vendor: string;
+  readonly pair?: VendorPair | undefined;
 }
 export interface SlotLeaseMemory {
   lastBeatAt: number | undefined;
