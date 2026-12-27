@@ -12,7 +12,7 @@ import {
   repoRootBlocks as rootBlocks,
 } from './repo-scopes.ts';
 import { sameFiles } from '../../../../lint/src/repo/rule-blocks.ts';
-import { PLUGIN_PREFIX } from '@better-effect/lint';
+import { PLUGIN_PREFIX } from '../../../../lint/src/presets.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../../..');
 const KNOWN_HOSTS = ['eslint', 'oxlint'] as const;
@@ -35,6 +35,7 @@ const OXC_RULES = [
 ] as const;
 const OXLINT_BORROWED = new Set([
   ...OXC_RULES,
+  'local/no-reflect-get',
   'unicorn/no-abusive-eslint-disable',
   'local/no-guard-copy',
   'local/no-file-wide-disable',

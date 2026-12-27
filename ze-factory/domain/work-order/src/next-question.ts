@@ -1,7 +1,7 @@
 import { timeout } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { isRecord } from '@better-effect/kernel/guards';
+import { isRecord, propertyOf } from '@better-effect/kernel/guards';
 import { errorText, readOf, valueOp } from '@better-effect/zf-model';
 import type { Read } from '@better-effect/zf-model';
 import type { IssueTrackerPort } from '@better-effect/zf-ports';
@@ -54,8 +54,8 @@ function isHeld(value: unknown): value is Held {
 }
 
 function heldOf(tracker: object): Held | undefined {
-  const found: unknown = Reflect.get(tracker, HELD_KEY);
-  if (isHeld(found)) return found;
+  const found = propertyOf(tracker, HELD_KEY, isHeld);
+  if (found !== undefined) return found;
   if (!Object.isExtensible(tracker)) return undefined;
   const rows = new Map<number, Entry>();
   const made: Held = Object.freeze({
@@ -86,7 +86,7 @@ export function questionWaitOf(context: Pick<OrderTuning, 'orderSpeed'>): {
 
 type Newest = Read<number> | { readonly ok: 'late' };
 
-function newestIn(tracker: IssueTrackerPort, queue: number, waitMs: number): Op<Newest> {
+export function newestIn(tracker: IssueTrackerPort, queue: number, waitMs: number): Op<Newest> {
   const read = readOf(tracker.newestQuestion(queue));
   return waitMs > 0
     ? timeout(read, waitMs, { orElse: () => valueOp<Newest>({ ok: 'late' }) })
@@ -138,37 +138,35 @@ export interface QuestionNumbers {
   readonly take: () => Op<number | undefined>;
 }
 
-export function questionNumbersOf(
-  tracker: IssueTrackerPort,
-  queue: number,
-  waitMs: number,
-): QuestionNumbers {
-  let last = 0;
-  return Object.freeze({
-    take: () =>
-      op('question-number')(async (ctx): Promise<number | undefined> => {
-        const read = await ctx.use(newestIn(tracker, queue, waitMs));
-        if (read.ok !== true) return undefined;
-        last = Math.max(last, read.value) + 1;
-        return last;
-      }),
-  });
-}
-
 const TITLE_ID: Readonly<RegExp> = Object.freeze(/^##[ \t]+(Q[^\s:]+):/mu);
 const BARE_WORD: Readonly<RegExp> = Object.freeze(/^QUESTION(?=\r?$|[ \t:])/mu);
 const PLAIN_ID: Readonly<RegExp> = Object.freeze(/^Q\d+$/u);
+const FALLBACK_ID: Readonly<RegExp> = Object.freeze(/^Q#\d+(?:-\d+)?$/u);
+const CARRIED_ID: Readonly<RegExp> = Object.freeze(/^[ \t:]+(Q(?:\d+|#\d+(?:-\d+)?))(?![\w-])/u);
+
+function renamed(text: string, written: string, id: string): string {
+  if (FALLBACK_ID.test(written)) {
+    return text.replaceAll(new RegExp(`\\b${written}(?!\\w|-\\d)`, 'gu'), id);
+  }
+  return PLAIN_ID.test(written)
+    ? text.replaceAll(new RegExp(`\\b${written}\\b`, 'gu'), id)
+    : text.replaceAll(`${written}:`, `${id}:`);
+}
+
+function bareMarked(body: string, id: string): string {
+  const word = BARE_WORD.exec(body);
+  if (word === null) return body;
+  const end = word.index + word[0].length;
+  const carried = CARRIED_ID.exec(body.slice(end))?.[1];
+  return carried === undefined
+    ? `${body.slice(0, end)} ${id}${body.slice(end)}`
+    : renamed(body, carried, id);
+}
 
 export function withQuestionId(body: string, id: string): string {
   const written = TITLE_ID.exec(body)?.[1];
   const placed = body.replaceAll(QUESTION_ID_PLACE, id);
-  if (written === undefined) {
-    return body.includes(QUESTION_ID_PLACE)
-      ? placed
-      : body.replace(BARE_WORD, (word) => `${word} ${id}`);
-  }
+  if (written === undefined) return bareMarked(placed, id);
   if (written === QUESTION_ID_PLACE || written === id) return placed;
-  return PLAIN_ID.test(written)
-    ? placed.replaceAll(new RegExp(`\\b${written}\\b`, 'gu'), id)
-    : placed.replaceAll(`${written}:`, `${id}:`);
+  return renamed(placed, written, id);
 }

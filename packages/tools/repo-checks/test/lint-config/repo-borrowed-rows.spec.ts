@@ -40,6 +40,8 @@ const STRICT_BOOLEAN_ROOT_FILES: readonly string[] = [
   'tools/rstest.config.ts',
 ];
 const TOOLS: readonly string[] = ['tools/**/*.ts'];
+const REFLECT_FILES: readonly string[] = [...TOOL_PACKAGE_SRC, 'tools/scripts/**/*.ts'];
+const NO_REFLECT_GET = 'local/no-reflect-get';
 const ZE_FACTORY_FILES = 'ze-factory/**/*.ts';
 const STRICT_BOOLEAN_OPTIONS = {
   allowString: false,
@@ -142,6 +144,16 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.internal).toMatchObject([
       { gate: 'root', level: 'error', files: [...SRC, ...TOOL_PACKAGE_SRC] },
       { gate: 'changed', level: 'error', files: [...SRC, ...TOOL_PACKAGE_SRC] },
+    ]);
+    expect(found?.internal).toHaveLength(2);
+  });
+
+  it('[BR-4600-1] local/no-reflect-get is an oxlint-only row with a root warning and a changed error for the tool sources and scripts', () => {
+    const found = rowOf(NO_REFLECT_GET);
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'warn', files: REFLECT_FILES },
+      { gate: 'changed', level: 'error', files: REFLECT_FILES },
     ]);
     expect(found?.internal).toHaveLength(2);
   });

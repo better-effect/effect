@@ -103,10 +103,6 @@ export const RETIRED_NAMES: readonly string[] = Object.freeze([
   'lazy',
 ]);
 
-/**
- * The names that the generated migration modules export.
- * @see https://better-effect.dev/api/lint/GENERATED_NAMES
- */
 export const GENERATED_NAMES: readonly GeneratedName[] = Object.freeze([
   Object.freeze({ name: 'UnknownFailure', module: 'airlocks/unknown.ts', typeOnly: false }),
   Object.freeze({ name: 'flip', module: 'src/migrated/flip.ts', typeOnly: false }),
@@ -193,10 +189,6 @@ export const BARE_IMPORT_MODULES: ReadonlySet<string> = new Set(
   bareImportEntries.map((entry) => entry.module),
 );
 
-/**
- * The table that maps each known Effect export to its replacement.
- * @see https://better-effect.dev/api/lint/MAPPING
- */
 export const MAPPING: readonly MappingEntry[] = Object.freeze([
   ...SEED_ENTRIES,
   ...effectEntries,
@@ -205,10 +197,6 @@ export const MAPPING: readonly MappingEntry[] = Object.freeze([
   ...runSiteEntries,
 ]);
 
-/**
- * The SHA-256 hash of the mapping table.
- * @see https://better-effect.dev/api/lint/MAPPING_HASH
- */
 export const MAPPING_HASH: string = Object.freeze(
   createHash('sha256').update(JSON.stringify(MAPPING)).digest('hex'),
 );

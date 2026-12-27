@@ -18,13 +18,14 @@ rslint --max-warnings 0 .
 
 ## Rules that warn at the repository root
 
-| Rule                     | Reason                                                      |
-| ------------------------ | ----------------------------------------------------------- |
-| `kernel-boundary`        | warn for the repository; enforced on touched files          |
-| `max-lines-per-function` | warn for the repository; enforced on touched files; in `ts` |
-| `naming-convention`      | warn for the repository; enforced on touched files; in `ts` |
-| `no-comments`            | warn for the repository; enforced on touched files          |
-| `suggest-extract`        | warn for the repository; enforced on touched files          |
+| Rule                     | Reason                                                                                    |
+| ------------------------ | ----------------------------------------------------------------------------------------- |
+| `kernel-boundary`        | warn for the repository; enforced on touched files                                        |
+| `local/no-reflect-get`   | warn for the repository; enforced on touched files; in `tool-package-src`, `tool-scripts` |
+| `max-lines-per-function` | warn for the repository; enforced on touched files; in `ts`                               |
+| `naming-convention`      | warn for the repository; enforced on touched files; in `ts`                               |
+| `no-comments`            | warn for the repository; enforced on touched files                                        |
+| `suggest-extract`        | warn for the repository; enforced on touched files                                        |
 
 ## airlock-at-edges
 
@@ -316,6 +317,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Remove `{{name}}` from the import
 - `{{api}}` has no automatic migration
   - Fix: Rewrite `{{api}}` by hand; see `#{{anchor}}`
+- `{{api}}` is used as a value, and only a call of it migrates automatically
+  - Fix: Write an arrow function that calls `{{api}}` with all its arguments, then run `better-effect check --fix` again; see `#{{anchor}}`
 - `{{api}}` has no automatic migration
   - Fix: Rewrite `{{api}}` by hand with the replacement of `{{module}}`: {{replacement}}; see `#{{anchor}}`
 - `{{api}}` has no automatic migration
