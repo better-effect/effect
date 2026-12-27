@@ -251,10 +251,16 @@ describe('kernel/fake-clock', () => {
     const clock = fakeClock();
     await clock.sleep(0, { signal: abortController().signal });
     expect(clock.pending()).toEqual([]);
+    const reason = new Error('stop');
+    const before = abortController();
+    before.abort(reason);
+    await expect(clock.sleep(0, { signal: before.signal })).rejects.toBe(reason);
+    expect(clock.pending()).toEqual([]);
     const controller = abortController();
     const sleeping = early(clock.sleep(0, { signal: controller.signal }));
-    controller.abort(new Error('stop'));
-    await expect(sleeping).rejects.toThrow('stop');
+    expect(clock.pending()).toEqual([]);
+    controller.abort(reason);
+    await expect(sleeping).rejects.toBe(reason);
     expect(clock.pending()).toEqual([]);
   });
 

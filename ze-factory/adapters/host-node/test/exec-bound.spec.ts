@@ -125,7 +125,7 @@ function readsOf(bench: Bench, plan: readonly Read[]) {
   return { bench: { ...bench, host }, limits, pids, now };
 }
 
-describe('exec bound: unit tests generated from this BDD description: Given a command that is told to end, When it does not exit, because the runner may not signal it or because no signal ends it, Then the exec returns its failure when the kill grace and the pipe grace are over, closes the pipes, frees the captured output and keeps the group in the live list until the exit, a command that exits earlier ends the exec earlier, and a slow or failed read of the process list takes its time from the same bound and signals no process that it did not list', () => {
+describe('exec bound', () => {
   it('[ADX-34] a command that may not be signalled and never exits fails as timeout exactly when the kill grace and the pipe grace are over, and its late exit frees its group with no signal (exceptional)', async () => {
     const bench = benchOf('gone');
     const { running, state } = await started(bench, { ...INPUT, gate: 'preflight' });

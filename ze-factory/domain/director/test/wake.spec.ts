@@ -34,7 +34,7 @@ function rig(withWake: boolean) {
   return { clock, signals, wake, seen, done, sleeps };
 }
 
-describe('wake of the tick: unit tests generated from this BDD description: Given a loop that naps between two ticks, When something calls wake, Then the next tick starts at once, but at least one second after the last one (WKE-01, WKE-02); When wake was called before the nap, Then it is not lost (WKE-03); When nothing wakes the loop, Then the tick comes after 15 seconds (WKE-04); When the loop rests after failures, Then a wake does not cut the rest (WKE-05); When a signal comes, Then the nap ends at once (WKE-06); When a wake comes more than one second after the last tick, Then the loop asks the clock for no sleep of 0 ms, and a wake inside the second still sleeps for the rest of it (WKE-07, WKE-08)', () => {
+describe('wake of the tick', () => {
   it('[WKE-01] a wake in the middle of the nap starts the tick at that moment (valid)', async () => {
     const { clock, wake, seen, done } = rig(true);
     await clock.advance(4000);

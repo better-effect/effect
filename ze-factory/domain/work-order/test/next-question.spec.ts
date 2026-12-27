@@ -39,7 +39,7 @@ async function textOf(
   return parsed;
 }
 
-describe('next-question: unit tests generated from this BDD description: Given a tracker with a newest question number, When the next question number is read for an order with no cache or with a cache that has a time to live, Then no cache reads the tracker on every call, a cache reads it once in its time and hands out a free number to each order, an expired entry is read again, a failed read is shown as an error and is never kept, and the cache of one tracker or queue is never used for another (ADNQ-01 to ADNQ-07), and with a wait an order never stands longer than that time on a slow scan and says so, while a wait of 0 waits for the end (ADNQ-08 to ADNQ-10), and with decide.numberQuestions the order gets the place Q<n> and the runner takes each number once (ADNQ-20 to ADNQ-23)', () => {
+describe('next-question', () => {
   it('[ADNQ-01] with no cache, or a time to live of 0, every call reads the tracker and gives newest and newest plus one (valid, regression)', async () => {
     const tracker = trackerOf();
     expect(await textOf(tracker)).toStrictEqual({ newest: 41, next: 42 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { fakeClock, run, scope } from '@better-effect/kernel';
 import { turnWake } from '../src/queue-wake.ts';
 
-describe('wake of the heavy queue: unit tests generated from this BDD description: Given waiters that nap between two looks at the line, When a job ends, Then each waiter looks at once (HQW-01); When no job ends, Then a waiter looks after its poll (HQW-02); When a wake came before the nap, Then it does not cut the nap (HQW-03); When the waiter is aborted, Then the nap ends as aborted (HQW-04)', () => {
+describe('wake of the heavy queue', () => {
   it('[HQW-01] a wake ends every nap at once and leaves no timer (valid)', async () => {
     const clock = fakeClock();
     const turns = turnWake(clock);

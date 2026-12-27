@@ -142,26 +142,30 @@ export function clockContract(driver: ClockDriver): void {
       },
     );
 
-    it(title(6, 'a zero sleep aborted before its host turn rejects with the reason'), async () => {
-      const clock = await clockSeenBy(driver.context());
-      const controller = abortController();
-      const reason = new Error('stopped before the timer turn');
-      const {
-        result: sleeping,
-        created,
-        live,
-      } = countHostTimers(() => {
-        const zero = observe(clock.sleep(0, { signal: controller.signal }));
-        controller.abort(reason);
-        return zero;
-      });
-      expect(created).toBe(driver.zeroSleepHostTimers);
-      expect(live).toBe(0);
-      await hostTimerTurn();
-      expect(sleeping.isDone()).toBe(true);
-      const outcome = await sleeping.outcome;
-      expect(outcome.rejected).toBe(true);
-      expect(outcome.reason).toBe(reason);
-    });
+    const zeroSleepTag = driver.zeroSleepHostTimers === 0 ? '' : ' [regression]';
+    it(
+      title(6, 'a zero sleep aborted before its host turn rejects with the reason', zeroSleepTag),
+      async () => {
+        const clock = await clockSeenBy(driver.context());
+        const controller = abortController();
+        const reason = new Error('stopped before the timer turn');
+        const {
+          result: sleeping,
+          created,
+          live,
+        } = countHostTimers(() => {
+          const zero = observe(clock.sleep(0, { signal: controller.signal }));
+          controller.abort(reason);
+          return zero;
+        });
+        expect(created).toBe(driver.zeroSleepHostTimers);
+        expect(live).toBe(0);
+        await hostTimerTurn();
+        expect(sleeping.isDone()).toBe(true);
+        const outcome = await sleeping.outcome;
+        expect(outcome.rejected).toBe(true);
+        expect(outcome.reason).toBe(reason);
+      },
+    );
   });
 }
