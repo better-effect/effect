@@ -2485,7 +2485,7 @@ Package fate: kept as `@better-effect/core` plus the S2–S4 packages of G2; the
 | `head` | const | `platform` | `const [first] = await use(sub); if (first === undefined) return fail(new Empty())` |  |
 | `whileLoop` | const | `platform` | `while (cond()) { await use(step) }` | The keyword still works |
 | `promise` | const | `platform` | `await doThing(signal)` inside an op body | A rejection is a defect, exactly as upstream |
-| `tryPromise` | const | `core` | `airlock({ classify: (cause) => new AwsCallFailed({ cause }), retry: false })((signal) => client.send(cmd, { abortSignal: signal }))` (`retry: false` keeps Effect's no-retry behaviour; new code gets the airlock default retry only for errors flagged `transient`, DL-54) | R3 mapping |
+| `tryPromise` | const | `core` | `airlock({ classify: (cause) => new AwsCallFailed({ cause }), retryOnError: false })((signal) => client.send(cmd, { abortSignal: signal }))` (`retryOnError: false` keeps Effect's no-retry behaviour; new code gets the airlock default retry only for errors flagged `transient`, DL-54) | R3 mapping |
 | `succeed` | const | `platform` | `return value` |  |
 | `succeedNone` | const | `platform` | `return undefined` | No Option |
 | `succeedSome` | const | `platform` | `return value` | No Option |
