@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-3@20261227T110851Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "commit-the-tests",
+  "summary": "The RED tests are committed locally (13e27ead9b), not pushed. The commit also holds six generated apps/website/.astro files that the director formatted; its formatter undoes a restore. A person must act.",
+  "cause": "gate not mine: red-scope: the director committed six generated apps/website/.astro files with the RED change, and its formatter reverts the restore of their text on origin/main",
+  "effects": [
+    {"kind": "comment", "on": "issue", "marker": "question", "bodyFile": "bodies/question.md"},
+    {"kind": "add-label", "label": "wait:owner", "issue": 1825}
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/commit-messages.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/common-knowledge/tracker/outside-events.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md"
+    ],
+    "offPath": [{"kind": "stop", "file": "work-order.md", "missing": "a way to set back a generated file that the director's formatter rewrote and committed"}]
+  }
+}

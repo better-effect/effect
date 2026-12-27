@@ -1,0 +1,15 @@
+RED scope (Q42, Q43): files outside RED scope since 13e27ea:
+apps/website/.astro/collections/docs.schema.json
+apps/website/.astro/collections/rules.schema.json
+apps/website/.astro/content-assets.mjs
+apps/website/.astro/content-modules.mjs
+apps/website/.astro/content.d.ts
+apps/website/.astro/types.d.ts
+A stub belongs in tools/scripts/*.ts, packages/*/src, packages/tools/*/src or ze-factory/<group>/<name>/src; a generated file needs generator= and gate= in .gitattributes on main; move any other file to GREEN, or ask for the plan to list it.
+apps/website/.astro/collections/docs.schema.json is not in the approved red-files list of #1825; add it to the plan or move it to GREEN
+apps/website/.astro/collections/rules.schema.json is not in the approved red-files list of #1825; add it to the plan or move it to GREEN
+apps/website/.astro/content-assets.mjs is not in the approved red-files list of #1825; add it to the plan or move it to GREEN
+apps/website/.astro/content-modules.mjs is not in the approved red-files list of #1825; add it to the plan or move it to GREEN
+apps/website/.astro/content.d.ts is not in the approved red-files list of #1825; add it to the plan or move it to GREEN
+apps/website/.astro/types.d.ts is not in the approved red-files list of #1825; add it to the plan or move it to GREEN
+[ELIFECYCLE] Command failed with exit code 1.
