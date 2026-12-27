@@ -13,7 +13,7 @@ import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { effectBindingsOf, isEffectBinding, resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
-import { scopeAt } from '../kit/node-guards.ts';
+import { scopeAt, visibleVariable } from '../kit/node-guards.ts';
 import { guideURL } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
 
@@ -64,13 +64,8 @@ function isOptionalChain(node: NodeRecord): boolean {
 }
 
 function isImported(context: Context, node: NodeRecord, name: string): boolean {
-  let scope = scopeAt(context.sourceCode, node);
-  while (scope !== null) {
-    const variable = scope.set.get(name);
-    if (variable !== undefined) return variable.defs.some((def) => def.type === 'ImportBinding');
-    scope = scope.upper;
-  }
-  return false;
+  const variable = visibleVariable(scopeAt(context.sourceCode, node), name);
+  return variable?.defs.some((def) => def.type === 'ImportBinding') === true;
 }
 
 function isEffectPipeIdentifier(context: Context, callee: NodeRecord, bindings: Bindings): boolean {

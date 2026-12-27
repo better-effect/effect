@@ -115,7 +115,14 @@ export function gatherPull(
         input(
           fifth,
           `Each check of the head of ${label}.`,
-          json(checks.map((c) => ({ name: c.name, state: checkStateOf(c), link: c.link }))),
+          json(
+            checks.map((c) => ({
+              name: c.name,
+              state: checkStateOf(c),
+              link: c.link,
+              runId: c.runId,
+            })),
+          ),
         ),
       ],
       failed: [],

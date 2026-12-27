@@ -131,6 +131,11 @@ function shaOf({ f, pushBefore, headLater, line }: Ask): string | undefined {
   return head ?? (headLater ? (own ?? 'none') : undefined);
 }
 
+function acceptedShaOf(ask: Ask): string | undefined {
+  const own = spanOf(ask.line, 'sha')?.value;
+  return own !== undefined && ask.f.runCommits.includes(own) ? undefined : shaOf(ask);
+}
+
 function readySpec(word: MarkerWord): SpecOf {
   return (ask) => ({
     word,
@@ -166,10 +171,10 @@ const SPECS: Readonly<Partial<Record<MarkerKey, SpecOf>>> = Object.freeze({
     order: ['round', 'worker', 'model'],
     wants: { round: roundOf(f, 'DISPUTE'), worker: f.agentId, model: f.model },
   }),
-  'dispute-accepted': ({ f }) => ({
+  'dispute-accepted': (ask) => ({
     word: 'DISPUTE ACCEPTED',
     order: READY_ORDER,
-    wants: answerWants(f),
+    wants: { ...answerWants(ask.f), sha: acceptedShaOf(ask) },
   }),
   'dispute-rejected': ({ f }) => ({
     word: 'DISPUTE REJECTED',
@@ -271,15 +276,35 @@ export function replacedLines(replaced: readonly Replacement[]): readonly string
   return replaced.map((item) => `${item.field}: ${item.was ?? 'missing'} -> ${item.now}`);
 }
 
+const HEAD_WORD = '<head>';
+const HEAD_ELEMENT: Readonly<RegExp> = Object.freeze(
+  /<\/head>|<head>`?\s+(?:element|section|tag)\b/iu,
+);
+
+function withHead(body: string, f: CheckFacts, ctx: NormalizeCtx): Normalized {
+  const head = f.pushedHead ?? f.remoteHead;
+  const open = ctx.pushBefore && !ctx.headLater && body.includes(HEAD_WORD);
+  return !open || head === undefined || HEAD_ELEMENT.test(body)
+    ? { body, replaced: [] }
+    : {
+        body: body.replaceAll(HEAD_WORD, head),
+        replaced: [{ field: 'head', was: HEAD_WORD, now: head }],
+      };
+}
+
 export function normalizeEffectBody(
   effect: ResultEffect,
   body: string,
   f: CheckFacts,
   ctx: NormalizeCtx,
 ): Normalized {
-  if (effect.kind !== 'comment') return { body, replaced: [] };
+  if (effect.kind !== 'comment' && effect.kind !== 'reply-thread') return { body, replaced: [] };
+  const named = withHead(body, f, ctx);
+  if (effect.kind === 'reply-thread') return named;
   const key = effect.marker === 'none' ? 'none' : markerKeyNamed(effect.marker);
-  return key === undefined ? { body, replaced: [] } : normalizeBody(key, body, f, ctx);
+  if (key === undefined) return named;
+  const line = normalizeBody(key, named.body, f, ctx);
+  return { body: line.body, replaced: [...named.replaced, ...line.replaced] };
 }
 
 export function bodySigOf(body: string): string {

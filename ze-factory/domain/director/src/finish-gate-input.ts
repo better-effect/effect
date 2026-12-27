@@ -20,6 +20,15 @@ export function gateStateOf(state: WorkOrder['state']): 'red' | 'green' | undefi
   return state === 'red' || state === 'green' ? state : undefined;
 }
 
+const ACCEPTED = 'dispute-accepted';
+
+function disputeOf(result: ResultFile): Pick<GateInput, 'disputeAccepted'> {
+  const accepted = result.effects.some(
+    (effect) => effect.kind === 'comment' && effect.marker === ACCEPTED,
+  );
+  return accepted ? { disputeAccepted: true } : {};
+}
+
 export function gateInputOf(
   d: FinishDeps,
   result: ResultFile,
@@ -43,6 +52,7 @@ export function gateInputOf(
     ...(d.faults?.testsAfterMain === true && result.outcome !== 'needs-input'
       ? { testsAfterMain: true }
       : {}),
+    ...disputeOf(result),
     ...(result.expectedRedFailures === undefined ? { redFlagUnset: true } : {}),
     ...(d.localGates?.[state] === undefined ? {} : { localGates: d.localGates[state] }),
     repository: d.repository,

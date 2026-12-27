@@ -94,6 +94,12 @@ The rows of code review are in the order of the route. The first row whose guard
   - Event: <fact>tracker.markers:verdict-changes-requested</fact> on the PR.
   - To: green.
   - After: the verdict status of the head is failure.
+- `code-changes-swap-repair`: code review to green.
+  - From: code review.
+  - Entry: none. The runner does this move with no session.
+  - Evidence: the newest stage marker is <fact>tracker.markers:verdict-changes-requested</fact> of code review, and its `sha=` is the head of the PR.
+  - Event: none. No second verdict.
+  - To: green.
 
 ## Rows: merge
 

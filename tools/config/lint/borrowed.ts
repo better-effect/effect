@@ -7,6 +7,7 @@ import {
   CONSOLE_SCOPE,
   DEPENDENCY_SCOPE,
   LIB,
+  LINT_RULE_SOURCES,
   SPEC_FILES,
   SRC,
   STRICT_BOOLEAN_SCOPE,
@@ -250,6 +251,11 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       id: 'local/exact-message-assertion',
       host: OXLINT,
       internal: [{ ...CHANGED_ON, files: SPEC_FILES }],
+    },
+    {
+      id: 'local/no-own-scope-walk',
+      host: OXLINT,
+      internal: [{ ...CHANGED_ON, files: LINT_RULE_SOURCES }],
     },
     {
       id: 'local/no-constant-restatement',

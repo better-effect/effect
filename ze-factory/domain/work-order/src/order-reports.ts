@@ -5,7 +5,7 @@ import { frozenOf } from '@better-effect/zf-process-rules';
 import type { Marker } from '@better-effect/zf-process-rules';
 import { FROZEN_DIFF_STATES, frozenDiffInput } from './frozen-diff.ts';
 import { gateLogInputs } from './gate-log-inputs.ts';
-import { redCommitInput } from './red-commit.ts';
+import { redCommitInput, redRoundsInput } from './red-commit.ts';
 import { writeInputs } from './inputs.ts';
 import type { InputFile } from './inputs.ts';
 import type { Measured } from './plan-measures.ts';
@@ -71,7 +71,8 @@ export function reportedInputs(
     );
     if (reports.kind === 'stopped') return { kind: 'stopped' };
     const commit = await ctx.use(redCommitInput(context, facts.markers));
-    const list = [...reports.files, ...copies, commit];
+    const rounds = await ctx.use(redRoundsInput(context, facts.markers));
+    const list = [...reports.files, ...copies, commit, rounds];
     const refs = await ctx.use(writeInputs(context.files, target.runDir, list));
     return { kind: 'measured', refs: [...upfront.refs, ...refs] };
   });

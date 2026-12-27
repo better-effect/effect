@@ -49,6 +49,8 @@ describe('config key planBase: unit tests generated from this BDD description: G
       'docs/architecture/arc42/D1.md',
       '--workspace',
       'nx.json',
+      '--allow',
+      'ze-factory/config/ze-factory.json',
       '--file',
     ]);
   });

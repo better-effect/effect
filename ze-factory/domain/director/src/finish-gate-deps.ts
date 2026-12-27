@@ -1,8 +1,11 @@
 import path from 'node:path';
 import { runFilesOf } from '@better-effect/zf-state';
-import { withWait } from '@better-effect/zf-model';
-import type { EarlyDeps, GateDeps } from '@better-effect/zf-gates';
+import { op } from '@better-effect/kernel';
+import { attempt, withWait } from '@better-effect/zf-model';
+import type { EarlyDeps, GateDeps, TrialTree } from '@better-effect/zf-gates';
+import { queuedExec } from '@better-effect/zf-heavy-queue';
 import { refreshMainConflicts } from '@better-effect/zf-work-order';
+import { dropEarlyTree, earlyTreePathOf, makeEarlyTree } from '@better-effect/zf-worktrees';
 import { patchRun, timed } from './finish-common.ts';
 import type { Held } from './finish-common.ts';
 import type { ActInput } from './finish-stage.ts';
@@ -39,6 +42,53 @@ export function ownDepsOf(d: FinishDeps, runner: string | undefined): Omit<Early
   };
 }
 
+const TRIAL_SLOT_END = '-trial';
+const TRIAL_FOLDER = 'trial';
+
+export function trialTreeOf(d: FinishDeps, held: Held): TrialTree | undefined {
+  const { gitLock: lock, git, mainClone, worktreesFolder } = d;
+  const { slot } = held.slot;
+  const { issue, runDir, runId, worktree } = held.run;
+  if (d.commands.redGreenTrial !== true || lock === undefined || worktree === null)
+    return undefined;
+  const place = { mainClone, worktreesFolder, slot: `${slot}${TRIAL_SLOT_END}` };
+  const owner = {
+    kind: 'prepare' as const,
+    slot,
+    issue,
+    cancelled: () => d.stopped(slot),
+    beside: true,
+  };
+  const deps = {
+    git,
+    lock,
+    files: runFilesOf(d.files),
+    exec: queuedExec(d.gating.queue, owner, d.exec),
+  };
+  return {
+    make: (sha) =>
+      op('trial-tree-make')(async (ctx) => {
+        const instance = await ctx.use(attempt(git.readWorktreeInstance(worktree.path)));
+        if (instance.kind === 'failed' || instance.value === undefined) return undefined;
+        return ctx.use(
+          makeEarlyTree(deps, {
+            ...place,
+            sha,
+            from: worktree.path,
+            runId,
+            instance: instance.value,
+            nxCacheFolder: d.commands.cacheFolder,
+            runDir: `${runDir}/${TRIAL_FOLDER}`,
+          }),
+        );
+      }),
+    drop: (sha) =>
+      op('trial-tree-drop')(async (ctx) => {
+        await ctx.use(dropEarlyTree(deps, earlyTreePathOf(place, sha)));
+      }),
+  };
+}
+
 export function gateDepsOf(
   a: ActInput,
   held: Held,
@@ -48,6 +98,7 @@ export function gateDepsOf(
   const slot = held.slot.slot;
   const { runner, tally } = input;
   const early = d.earlyGates?.passes();
+  const trialTree = trialTreeOf(d, held);
   const beside = d.gating.lanes !== undefined || d.gating.lintParts?.beside === true;
   return {
     ...ownDepsOf(d, runner),
@@ -82,6 +133,7 @@ export function gateDepsOf(
       ),
     passes: d.gating.passes,
     ...(early === undefined ? {} : { early }),
+    ...(trialTree === undefined ? {} : { trialTree }),
     ...(d.gating.executor === undefined
       ? {}
       : {

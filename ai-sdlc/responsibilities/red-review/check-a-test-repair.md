@@ -17,7 +17,7 @@
 - Check that the new case of the first commit fails for the right reason. Ask for a run at that commit with a `run-tests` request and `at` set to it: the director runs the spec in a scratch worktree detached at that commit and writes the report.
 - Check in `inputs/test-report.md` that every case passes at the last commit.
 - Check that the fix is the planned one.
-- Or check that the one commit has the evidence that the plan names.
+- Or check that the one commit has the evidence that the plan names. Send a broken source as the `patch` of a `run-tests` request.
 - The runner pushed only after its lint gate passed on the last commit. `inputs/gate-logs/` holds the log when that run was on this machine. Do not ask for it when it is missing.
 
 </do>

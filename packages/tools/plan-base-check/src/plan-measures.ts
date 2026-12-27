@@ -4,13 +4,24 @@ import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import { parsePlan, readersOfText } from '@better-effect/tools-plan-readers';
+import type { Plan } from '@better-effect/tools-plan-readers';
 import { measureLines, plannedIdsOf } from './measures.ts';
 import type { MainFacts } from './measures.ts';
-import { filesWithIds, textOnMain, trackedOnMain } from './repository.ts';
+import { issueOf, lockedPackages, pointLines, redFilesOf } from './plan-points.ts';
+import type { PointFacts } from './plan-points.ts';
+import {
+  filesWithIds,
+  generatedAmong,
+  packageNamesOnMain,
+  textOnMain,
+  trackedOnMain,
+} from './repository.ts';
 
 export const MEASURE_PREFIX = 'plan-measures:';
 export const READER_LIMIT = 60;
 const PROJECT_FILE = 'project.json';
+const LOCK_FILE = 'pnpm-lock.yaml';
+const ALLOW_KEY = 'commitAllow';
 const BUILT_IN_TARGETS: readonly string[] = Object.freeze(['typecheck']);
 const NX_COMMANDS: readonly string[] = Object.freeze(['sync:check']);
 const READER_LINE = '  ';
@@ -23,6 +34,8 @@ export interface MeasureSite {
   readonly guide: string;
   readonly decisions: string | undefined;
   readonly workspace: string | undefined;
+  readonly allow: string | undefined;
+  readonly issue: number | undefined;
 }
 
 function recordOf(value: unknown): Readonly<Record<string, unknown>> {
@@ -70,6 +83,27 @@ export function mainFactsOf(site: MeasureSite, text: string): MainFacts {
   };
 }
 
+function allowedFor(cwd: string, file: string, issue: number): readonly string[] {
+  const entries = jsonOnMain(cwd, file)[ALLOW_KEY];
+  return (Array.isArray(entries) ? entries : [])
+    .map((entry: unknown) => recordOf(entry))
+    .flatMap((entry) =>
+      entry['issue'] === issue && typeof entry['path'] === 'string' ? [entry['path']] : [],
+    );
+}
+
+function pointFactsOf(site: MeasureSite, text: string, plan: Plan): PointFacts {
+  const { cwd, allow } = site;
+  const issue = site.issue ?? issueOf(text);
+  return {
+    generated: generatedAmong(cwd, redFilesOf(text, plan)),
+    issue,
+    allowed: allow === undefined || issue === undefined ? undefined : allowedFor(cwd, allow, issue),
+    locked: lockedPackages(textOnMain(cwd, LOCK_FILE)),
+    ownPackages: packageNamesOnMain(cwd),
+  };
+}
+
 function rankOf(line: string): number {
   if (line.includes(PAGE)) return 3;
   if (line.includes(SCANS)) return 2;
@@ -100,7 +134,11 @@ export function planMeasures(text: string, site: MeasureSite): Op<readonly strin
   return op('plan-measures')(async (ctx) => {
     const facts = mainFactsOf(site, text);
     if (facts.tracked.size === 0) return [`${MEASURE_PREFIX} not run: origin/main cannot be read.`];
-    const points = measureLines(text, parsePlan(text, facts.tracked), facts);
+    const plan = parsePlan(text, facts.tracked);
+    const points = [
+      ...measureLines(text, plan, facts),
+      ...pointLines(text, plan, pointFactsOf(site, text, plan)),
+    ];
     const count = `${String(points.length)} ${points.length === 1 ? 'point' : 'points'}`;
     return [
       `${MEASURE_PREFIX} ${count} to look at. A point refuses nothing: check it, then correct the plan or leave it.`,

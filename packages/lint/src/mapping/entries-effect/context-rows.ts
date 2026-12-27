@@ -160,7 +160,7 @@ export const CONTEXT_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const o = await settle(sub); if (o.kind === 'failure' || o.kind === 'defect') await cleanup(o)`",
+      "`const o = await use(settle(sub)); if (o.kind === 'failure' || o.kind === 'defect') await cleanup(o)`",
     line: 2613,
   }),
   Object.freeze({
@@ -168,7 +168,7 @@ export const CONTEXT_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const o = await settle(sub); if (o.kind === 'failure' || o.kind === 'defect') await cleanup(o)`",
+      "`const o = await use(settle(sub)); if (o.kind === 'failure' || o.kind === 'defect') await cleanup(o)`",
     line: 2614,
   }),
   Object.freeze({
@@ -176,35 +176,35 @@ export const CONTEXT_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const o = await settle(sub); if (o.kind === 'failure' || o.kind === 'defect') await cleanup(o)`",
+      "`const o = await use(settle(sub)); if (o.kind === 'failure' || o.kind === 'defect') await cleanup(o)`",
     line: 2615,
   }),
   Object.freeze({
     member: 'onExitPrimitive',
     type: false,
     core: true,
-    replacement: '`const o = await settle(sub); await report(o)` then continue with `o`',
+    replacement: '`const o = await use(settle(sub)); await report(o)` then continue with `o`',
     line: 2616,
   }),
   Object.freeze({
     member: 'onExit',
     type: false,
     core: true,
-    replacement: '`const o = await settle(sub); await report(o)` then continue with `o`',
+    replacement: '`const o = await use(settle(sub)); await report(o)` then continue with `o`',
     line: 2605,
   }),
   Object.freeze({
     member: 'onExitIf',
     type: false,
     core: true,
-    replacement: '`const o = await settle(sub); await report(o)` then continue with `o`',
+    replacement: '`const o = await use(settle(sub)); await report(o)` then continue with `o`',
     line: 2618,
   }),
   Object.freeze({
     member: 'onExitFilter',
     type: false,
     core: true,
-    replacement: '`const o = await settle(sub); await report(o)` then continue with `o`',
+    replacement: '`const o = await use(settle(sub)); await report(o)` then continue with `o`',
     line: 2619,
   }),
   Object.freeze({
@@ -212,14 +212,14 @@ export const CONTEXT_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      "`memo(sub, { key: () => 'only' })` from `@better-effect/cache`; for deps built once per container: `lazy()` from `@better-effect/wire`",
+      "`memo(() => sub, { key: () => 'only' })` from `@better-effect/cache`; for deps built once per container: `lazy()` from `@better-effect/wire`",
     line: 2620,
   }),
   Object.freeze({
     member: 'cachedWithTTL',
     type: false,
     core: false,
-    replacement: "`memo(sub, { key: () => 'only', ttl: () => 60_000, inFlight: 'share' })`",
+    replacement: "`memo(() => sub, { key: () => 'only', ttl: () => 60_000, inFlight: 'share' })`",
     line: 2621,
   }),
   Object.freeze({
@@ -227,7 +227,7 @@ export const CONTEXT_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      "`const cached = memo(sub, { key: () => 'only', ttl: () => 60_000 }); cached.invalidate('only')`",
+      "`const cached = memo(() => sub, { key: () => 'only', ttl: () => 60_000 }); cached.invalidate('only')`",
     line: 2622,
   }),
   Object.freeze({

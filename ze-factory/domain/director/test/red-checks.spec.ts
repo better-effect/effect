@@ -1,4 +1,4 @@
-import { run } from '@better-effect/kernel';
+import { ok, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import type { PullCheck, WorkOrder } from '@better-effect/zf-model';
 import { runFilesOf } from '@better-effect/zf-state';
@@ -51,6 +51,7 @@ interface Inputs {
   readonly log?: string;
   readonly checks?: string;
   readonly comments?: string;
+  readonly onMain?: readonly string[];
 }
 
 async function returned(prepared: Prepared, inputs: Inputs = {}) {
@@ -67,7 +68,10 @@ async function returned(prepared: Prepared, inputs: Inputs = {}) {
     await run(port.writeText(`${SAMPLE_RUN_DIR}/inputs/${name}`, text));
   }
   const log = fakeLog();
-  const made = valueOf(await run(withRedChecks({ files: port, log }, prepared)));
+  const { onMain } = inputs;
+  const main =
+    onMain === undefined ? {} : { mainRed: () => async () => Promise.resolve(ok(onMain)) };
+  const made = valueOf(await run(withRedChecks({ files: port, log, ...main }, prepared)));
   const body = async (name: string): Promise<string> =>
     valueOf(await run(port.readText(`${SAMPLE_RUN_DIR}/bodies/${name}`))) ?? '';
   return { made, body, events: log.events.map((event) => event.event) };
@@ -195,6 +199,14 @@ describe('a PR with red checks in code review: unit tests generated from this BD
       expect(made).toBe(prepared);
       expect(events).toStrictEqual([]);
     }
+  });
+
+  it('[RDCK-09] a check that fails on main too does not return the PR, and a check that fails only in the PR does (valid, invalid)', async () => {
+    const waits = await returned(orderedOf(), { log: FAILED_LOG, onMain: ['Tests'] });
+    expect(waits.made).toMatchObject({ result: { releaseReason: 'waiting', effects: [] } });
+    expect(await waits.body('ci-red.md')).toBe('');
+    const own = await returned(orderedOf(), { log: FAILED_LOG, onMain: [] });
+    expect(own.made).toMatchObject({ result: { releaseReason: 'handoff' } });
   });
 
   it('[RDCK-07] the finish posts the marker and moves the label to green (valid)', async () => {

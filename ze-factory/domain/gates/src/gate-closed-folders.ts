@@ -4,12 +4,14 @@ import type { Op } from '@better-effect/kernel';
 import { isArray, isRecord, isString } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import { attempt } from '@better-effect/zf-model';
+import type { GateFinding } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { changedFilesOf } from './gate-affected.ts';
 import { findingOf, findingsFollowUp } from './gate-findings.ts';
 import { namesOf } from './gate-remote.ts';
 import type { Gate } from './gate-run.ts';
 import type { Step } from './gate-types.ts';
+import { plannedFilesOf } from './planned-files.ts';
 
 const MAIN = 'origin/main';
 const GATE = 'closed-folders';
@@ -41,6 +43,13 @@ export function closedFoldersIn(text: string): readonly ClosedFolder[] | undefin
     return good ? [{ folder, instead }] : [];
   });
   return folders.length === listed.length ? folders : undefined;
+}
+
+export function processPathListIn(text: string): readonly string[] {
+  const parsed = parseJson(text);
+  const root = parsed.kind === 'ok' ? parsed.value : undefined;
+  const listed = isRecord(root) ? root['processPaths'] : undefined;
+  return isArray(listed) ? listed.filter(isString).filter((entry) => entry !== '') : [];
 }
 
 const NEW: Readonly<RegExp> = Object.freeze(/\(new\b/iu);
@@ -84,10 +93,10 @@ export function plannedIn(text: string, folders: readonly ClosedFolder[]): reado
   return [...new Set(found)];
 }
 
-function foldersOn(git: GitPort, file: string): Op<readonly ClosedFolder[] | undefined> {
+function listOn(git: GitPort, file: string): Op<string | undefined> {
   return op('gate-closed-folders-list')(async (ctx) => {
     const read = await ctx.use(attempt(git.showFile(MAIN, file)));
-    return read.kind === 'ok' && read.value !== undefined ? closedFoldersIn(read.value) : undefined;
+    return read.kind === 'ok' ? read.value : undefined;
   });
 }
 
@@ -129,19 +138,59 @@ export interface ClosedPlan {
   readonly git: GitPort;
   readonly file: string | undefined;
   readonly text: string;
+  readonly labels?: readonly string[];
+}
+
+const PERSON_LINK: Readonly<RegExp> = Object.freeze(/#issuecomment-\d+/u);
+const SYSTEM_CHANGE = 'system-change';
+const PROCESS_EXIT =
+  'Move it to its own process change, or link the comment of the person that allows it in the block of the file.';
+
+function processPath(file: string, paths: readonly string[]): boolean {
+  return paths.some((entry) => (entry.endsWith('/') ? file.startsWith(entry) : file === entry));
+}
+
+export function processPathsIn(
+  text: string,
+  labels: readonly string[],
+  paths: readonly string[],
+): readonly string[] {
+  if (labels.includes(SYSTEM_CHANGE)) return [];
+  const { files, redFiles } = plannedFilesOf(text);
+  const own = files.filter((file) => processPath(file.path, paths));
+  const allowed = own.filter((file) => PERSON_LINK.test(file.text)).map((file) => file.path);
+  const listed = redFiles.filter((file) => processPath(file, paths));
+  const named = [...own.map((file) => file.path), ...listed];
+  return [...new Set(named)].filter((file) => !allowed.includes(file));
+}
+
+function planFindings(
+  process: readonly string[],
+  added: readonly string[],
+  folders: readonly ClosedFolder[],
+): readonly GateFinding[] {
+  const listed = `The plan of a product change lists a process path: ${namesOf(process)}.`;
+  const closed = `The plan lists a new file in a closed folder: ${namesOf(added)}. ${placesOf(added, folders)}`;
+  return [
+    ...(process.length === 0 ? [] : [findingOf(listed, [], PROCESS_EXIT)]),
+    ...(added.length === 0 ? [] : [findingOf(closed, [], PLAN_EXIT)]),
+  ];
 }
 
 export function closedFoldersInPlan(input: ClosedPlan): Op<Step> {
   return op('gate-closed-folders-plan')(async (ctx) => {
     if (input.file === undefined) return { kind: 'ok' };
-    const folders = await ctx.use(foldersOn(input.git, input.file));
-    if (folders === undefined) return unjudged(`the list ${input.file} cannot be read on ${MAIN}`);
+    const list = await ctx.use(listOn(input.git, input.file));
+    const folders = list === undefined ? undefined : closedFoldersIn(list);
+    if (list === undefined || folders === undefined) {
+      return unjudged(`the list ${input.file} cannot be read on ${MAIN}`);
+    }
+    const process = processPathsIn(input.text, input.labels ?? [], processPathListIn(list));
     const planned = plannedIn(input.text, folders);
     const added = await ctx.use(absentAt(input.git, MAIN, planned));
-    if (added === undefined) return unjudged('git could not read a planned file');
-    if (added.length === 0) return { kind: 'ok' };
-    const what = `The plan lists a new file in a closed folder: ${namesOf(added)}. ${placesOf(added, folders)}`;
-    return findingsFollowUp(GATE, [findingOf(what, [], PLAN_EXIT)]);
+    const found = planFindings(process, added ?? [], folders);
+    if (found.length > 0) return findingsFollowUp(GATE, found);
+    return added === undefined ? unjudged('git could not read a planned file') : { kind: 'ok' };
   });
 }
 
@@ -160,7 +209,8 @@ export function closedFolders(g: Gate): Op<Step> {
     const { git } = g.d;
     const { closedFolders: file } = g.i.commands;
     if (file === undefined) return { kind: 'ok' };
-    const folders = await ctx.use(foldersOn(git, file));
+    const list = await ctx.use(listOn(git, file));
+    const folders = list === undefined ? undefined : closedFoldersIn(list);
     if (folders === undefined) return unjudged(`the list ${file} cannot be read on ${MAIN}`);
     const changed = await ctx.use(changedFilesOf(g));
     const fork = await ctx.use(attempt(git.mergeBase(g.i.worktree, MAIN)));

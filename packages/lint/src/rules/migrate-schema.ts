@@ -20,9 +20,9 @@ import {
   TRANSFORM_MEMBERS,
   containsTransform,
   isCheckArgument,
+  isSchemaConst,
   isSchemaErrorParam,
   nameOf,
-  schemaConsts,
   schemaMember,
   singleStringProperty,
 } from './migrate-schema/model.ts';
@@ -31,8 +31,6 @@ import { isInsideKept, isKeptName, planTagged } from './migrate-schema/tagged.ts
 import { isTaggedMember } from './migrate-schema/tagged-shape.ts';
 import type { SchemaFile, TaggedMember } from './migrate-schema/tagged-shape.ts';
 import { childOf, isProgramNode, listOf } from '../kit/node-guards.ts';
-
-const ISSUE_COMMENT = '/* may expose rejected input, e.g. secrets */';
 
 export const migrateSchemaRule: YagniRule = Object.freeze(
   defineYagniRule({
@@ -51,7 +49,6 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
     defaultOptions: [],
     createOnce: (context) => {
       let bindings: Bindings = new Map();
-      let consts: ReadonlySet<string> = new Set();
       let formatters: ReadonlyMap<string, Formatter> = new Map();
       const source = (): string => context.sourceCode.text;
       const taggedFile = (): SchemaFile => ({ sourceCode: context.sourceCode, bindings });
@@ -185,10 +182,12 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
         if (plan.kind === 'report') note(member, plan.messageId);
         else fixRange(member, plan.messageId, plan.range, plan.text);
       };
-      const convertedName = (name: unknown): string | undefined => {
+      const convertedName = (place: NodeRecord, name: unknown): string | undefined => {
         const base = nameOf(name);
         const isConverted =
-          base !== undefined && consts.has(base) && !isKeptName(taggedFile(), name);
+          base !== undefined &&
+          isSchemaConst(context, place, base, bindings) &&
+          !isKeptName(taggedFile(), name);
         return isConverted ? base : undefined;
       };
 
@@ -212,8 +211,7 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
           return;
         }
         const format = emittedName(context.sourceCode, 'formatIssues');
-        const text = `${format}(${issues}, { includeInput: true }) ${ISSUE_COMMENT}`;
-        fixRange(call, 'autoIssueFormat', rangeOf(call), text);
+        fixRange(call, 'autoIssueFormat', rangeOf(call), `${format}(${issues})`);
       };
       const visitIssueRead = (member: NodeRecord): void => {
         const object = member['object'];
@@ -232,7 +230,6 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
           const root = asRecord(program);
           if (!isProgramNode(program)) return;
           bindings = collectBindingsWithGlobals(context.sourceCode, program);
-          consts = schemaConsts(root, bindings);
           formatters = collectFormatters(context.sourceCode, root, bindings);
           for (const formatter of formatters.values()) {
             const [start, end] = rangeOf(formatter.declaration);
@@ -282,7 +279,7 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
           const query = asRecord(node);
           const target = query['exprName'];
           if (!isRecord(target) || target['type'] !== 'TSQualifiedName') return;
-          const base = convertedName(target['left']);
+          const base = convertedName(target, target['left']);
           const kind = nameOf(target['right']);
           if (base === undefined) return;
           if (kind !== 'Type' && kind !== 'Encoded') return;

@@ -11,7 +11,7 @@ function decoded(patch: Record<string, unknown>) {
   return decodeConfig(JSON.stringify({ ...sampleConfig(), ...patch }));
 }
 
-describe('the generators key of the config: unit tests generated from this BDD description: Given a config with or without the key generators, When the config is decoded, Then a good list is kept and an empty list turns the step off (CGN-01), a config with no key has no generators (CGN-02), the repository config writes the API report and the doc pages of a changed package and the oxlint config (CGN-03), and a key that is no list, a bad pattern, an absolute output and an empty command are refused by their place in the list (CGN-04), each source that the generator of the oxlint config reads starts it (CGN-05), and the sources of the export pages, of the migration guide and of the rules page start their own generators (CGN-06), a list of outputs is kept (CGN-07) and a wrong one is refused (CGN-08), and two sources of one page write it once, while a page or another document writes no page (CGN-09)', () => {
+describe('the generators key of the config: unit tests generated from this BDD description: Given a config with or without the key generators, When the config is decoded, Then a good list is kept and an empty list turns the step off (CGN-01), a config with no key has no generators (CGN-02), the repository config writes the API report and the doc pages of a changed package and the oxlint config (CGN-03), and a key that is no list, a bad pattern, an absolute output and an empty command are refused by their place in the list (CGN-04), each source that the generator of the oxlint config reads starts it (CGN-05), and the sources of the export pages, of the migration guide and of the rules page start their own generators (CGN-06), a list of outputs is kept (CGN-07) and a wrong one is refused (CGN-08), and two sources of one page write it once, while a page or another document writes no page (CGN-09), and the sources of the catalogue, the presets, the vocabulary table and the navigation of the site each start their own output (CGN-10)', () => {
   it('[CGN-01] a good list is kept as it is, and an empty list stays empty (valid)', () => {
     for (const generators of [[GOOD], [{ ...GOOD, repairs: '^a:b$' }], []]) {
       const found = decoded({ generators });
@@ -133,5 +133,36 @@ describe('the generators key of the config: unit tests generated from this BDD d
     expect(pagesOf('docs/rules/lint-rules.md', 'docs/architecture/arc42/index.md')).toStrictEqual(
       [],
     );
+  });
+
+  it('[CGN-10] the catalogue, the presets, the vocabulary table and the navigation of the site are written after a change of their sources, the catalogue before the presets, and another file writes none of them (valid, invalid)', () => {
+    const found = decodeConfig(readFileSync(REPO_CONFIG, 'utf8'));
+    const generators = found.kind === 'ok' ? (found.value.generators ?? []) : [];
+    const own = [
+      'packages/lint/src/catalogue/generated.ts',
+      'packages/lint/presets/',
+      'docs/naming/vocabulary-table.md',
+      'docs/site/nav/',
+    ];
+    const writtenOf = (file: string): readonly string[] =>
+      generatorRunsOf(generators, [file])
+        .flatMap((run) => run.writes)
+        .filter((writes) => own.includes(writes));
+    const [catalogue, presets, vocabulary, nav] = own;
+    expect(writtenOf('packages/lint/src/rules/a-rule/row.ts')).toStrictEqual([catalogue, presets]);
+    expect(writtenOf('packages/lint/src/catalogue/rows.ts')).toStrictEqual([catalogue, presets]);
+    expect(writtenOf('packages/lint/src/rules/a-rule/rule.ts')).toStrictEqual([presets]);
+    expect(writtenOf('any/folder/vocabulary.json')).toStrictEqual([vocabulary]);
+    expect(writtenOf('docs/conversion/P04-site-pages.md')).toStrictEqual([nav]);
+    expect(writtenOf('docs/site/nav-order.json')).toStrictEqual([nav]);
+    for (const file of [
+      'docs/conversion/C05-atom-01.md',
+      'docs/site/nav/site.json',
+      'packages/lint/test/presets.spec.ts',
+      'packages/kernel/src/scope.ts',
+      'any/folder/my-vocabulary.json',
+    ]) {
+      expect(writtenOf(file)).toStrictEqual([]);
+    }
   });
 });

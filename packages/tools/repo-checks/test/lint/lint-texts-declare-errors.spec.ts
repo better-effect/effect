@@ -2,7 +2,7 @@ import { globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { REPOSITORY_ROOT } from '../../src/index.ts';
-import { textAtBase } from '../support/branch-base.ts';
+import { branchBase } from '../support/branch-base.ts';
 import { undeclaredErrorSnippets } from '../support/undeclared-errors.ts';
 
 const FILE = 'rows.ts';
@@ -38,10 +38,11 @@ describe('the code that lint messages and replacements print', () => {
   it('[UDE-03] each catalogue and mapping file that this branch changes prints only ops that declare their errors', () => {
     const files = globSync([...TEXT_SOURCES], { cwd: REPOSITORY_ROOT });
     expect(files).toContain('packages/lint/src/catalogue/rows/migrate/composition.ts');
+    const main = branchBase();
     const problems = files.flatMap((file) => {
       const text = readFileSync(path.join(REPOSITORY_ROOT, file), 'utf8');
       const found = undeclaredErrorSnippets(file, text);
-      const base = found.length === 0 ? undefined : textAtBase(file);
+      const base = found.length === 0 ? undefined : main.textOf(file);
       return base?.kind === 'text' && base.text === text ? [] : found;
     });
     expect(problems).toStrictEqual([]);

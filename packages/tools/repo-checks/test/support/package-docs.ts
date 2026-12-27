@@ -23,15 +23,3 @@ export function docsProblem({ folder, manifest, pages }: PackageDocs): string | 
     ? undefined
     : `${folder}/package.json: "files" has no "docs" entry, so the npm package has none of the pages in ${folder}/docs (DL-217). Add "docs" to "files"`;
 }
-
-export function newDocsProblems(
-  now: readonly PackageDocs[],
-  before: (folder: string) => PackageDocs | undefined,
-): readonly string[] {
-  return now.flatMap((entry) => {
-    const old = before(entry.folder);
-    const problem = docsProblem(entry);
-    const known = old !== undefined && docsProblem(old) !== undefined;
-    return problem === undefined || known ? [] : [problem];
-  });
-}

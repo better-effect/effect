@@ -148,13 +148,13 @@ describe('effect normalize: unit tests generated from this BDD description: Give
     expect(normalized('dispute', accepted)).toBe(accepted);
   });
 
-  it('[NRM-10] DISPUTE ACCEPTED and REJECTED take the round of the newest dispute and keep the sha (valid)', () => {
+  it('[NRM-10] DISPUTE ACCEPTED and REJECTED take the round of the newest dispute, and with a push before it the sha is the pushed head (valid)', () => {
     const markers = [marker('dispute', { round: '2' })];
     expect(
       normalized('dispute-accepted', 'DISPUTE ACCEPTED round=1 worker=x model=y sha=zz', {
         markers,
       }),
-    ).toBe(`DISPUTE ACCEPTED round=2 ${WHO} sha=zz`);
+    ).toBe(`DISPUTE ACCEPTED round=2 ${WHO} sha=${HEAD}`);
     expect(
       normalized('dispute-rejected', 'DISPUTE REJECTED round=1 worker=x model=y', { markers }),
     ).toBe(`DISPUTE REJECTED round=2 ${WHO}`);
@@ -330,5 +330,41 @@ describe('effect normalize: unit tests generated from this BDD description: Give
     expect(normalizeStatus(shape, factsOf(), undefined).effect).toBe(shape);
     const push = { kind: 'push' } as const;
     expect(normalizeStatus(push, factsOf(), 2).effect).toBe(push);
+  });
+
+  it('[NRM-28] DISPUTE ACCEPTED keeps a commit of the run, and with no push it keeps a written sha (valid, invalid)', () => {
+    const markers = [marker('dispute', { round: '1' })];
+    const line = `DISPUTE ACCEPTED round=1 ${WHO} sha=${OTHER}`;
+    expect(normalized('dispute-accepted', line, { markers, runCommits: [OTHER] })).toBe(line);
+    expect(normalized('dispute-accepted', line, { markers }, NO_PUSH)).toBe(line);
+    expect(
+      normalized('dispute-accepted', `DISPUTE ACCEPTED round=1 ${WHO}`, { markers }, NO_PUSH),
+    ).toBe(`DISPUTE ACCEPTED round=1 ${WHO} sha=${HEAD}`);
+  });
+
+  it('[NRM-29] the word <head> in a reply or a comment becomes the pushed head (valid)', () => {
+    const reply = { kind: 'reply-thread', pr: 1, thread: 't', bodyFile: 'b.md' } as const;
+    const got = normalizeEffectBody(reply, 'Fixed in `<head>`, see <head>.', factsOf(), PUSHED);
+    expect(got.body).toBe(`Fixed in \`${HEAD}\`, see ${HEAD}.`);
+    expect(replacedLines(got.replaced)).toStrictEqual([`head: <head> -> ${HEAD}`]);
+    const note = { kind: 'comment', on: 'issue', marker: 'none', bodyFile: 'b.md' } as const;
+    expect(normalizeEffectBody(note, 'At <head>', factsOf(), PUSHED).body).toBe(`At ${HEAD}`);
+    const red = { ...note, marker: 'tests-ready' } as const;
+    expect(
+      normalizeEffectBody(red, 'RED READY sha=<head>\nat <head>', factsOf(), PUSHED).body,
+    ).toBe(`RED READY round=1 ${WHO} sha=${HEAD}\nat ${HEAD}`);
+  });
+
+  it('[NRM-30] <head> stays with no push before it, with a push still to come, with no head, in HTML text and in another effect (invalid, exceptional)', () => {
+    const note = { kind: 'comment', on: 'issue', marker: 'none', bodyFile: 'b.md' } as const;
+    const kept = (body: string, ctx = PUSHED, patch: Partial<CheckFacts> = {}): boolean =>
+      normalizeEffectBody(note, body, factsOf(patch), ctx).body === body;
+    expect(kept('at <head>', NO_PUSH)).toBe(true);
+    expect(kept('at <head>', LATER)).toBe(true);
+    expect(kept('at <head>', PUSHED, { pushedHead: undefined })).toBe(true);
+    expect(kept('<head><title>x</title></head>')).toBe(true);
+    expect(kept('put it in the `<head>` element')).toBe(true);
+    const review = { kind: 'review', file: 'review.json' } as const;
+    expect(normalizeEffectBody(review, 'at <head>', factsOf(), PUSHED).body).toBe('at <head>');
   });
 });

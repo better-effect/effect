@@ -112,13 +112,13 @@ export const LOGGING_TO_SERVICES_CASES: readonly SiteCase[] = [
   {
     rule: 'migrate-resources',
     messageId: 'autoFinalizer',
-    code: "import { Effect, Exit } from 'effect';\nconst job = Effect.scoped(op<{ errors: ErrorOf<typeof open>; deps: Deps<typeof open> }>()(async ({ use }) => {\n  const conn = await use(Effect.acquireRelease(open, (c) => Effect.sync(() => c.end())));\n  await use(Effect.addFinalizer(() => Effect.sync(() => audit(conn))));\n  return await use(query(conn));\n}));",
+    code: "import { Effect, Exit } from 'effect';\nconst job = Effect.scoped(op<{ errors: ErrorOf<typeof openFile>; deps: Deps<typeof openFile> }>('job')(async ({ use }) => {\n  const conn = await use(Effect.acquireRelease(openFile, (c) => Effect.sync(() => c.end())));\n  await use(Effect.addFinalizer(() => Effect.sync(() => audit(conn))));\n  return await use(query(conn));\n}));",
     filename: 'src/sample.ts',
   },
   {
     rule: 'migrate-resources',
     messageId: 'autoResource',
-    code: "import { Effect, Exit } from 'effect';\nEffect.acquireUseRelease(open, use, (f) => Effect.sync(() => f.close()));",
+    code: "import { Effect, Exit } from 'effect';\nEffect.acquireUseRelease(openFile, use, (f) => Effect.sync(() => f.close()));",
     filename: 'src/sample.ts',
   },
   {
@@ -218,7 +218,7 @@ export const LOGGING_TO_SERVICES_CASES: readonly SiteCase[] = [
   {
     rule: 'migrate-schedule',
     messageId: 'suggestRetryOnValue',
-    code: "import { Duration, Effect, Schedule } from 'effect';\nconst attempt = op<{ errors: Retryable }>()(async ({ fail }) => {\n  const last = await send();\n  if (isRetryable(last)) return fail(new Retryable({ outcome: last }));\n  return last;\n});\nexport const out = recover(retry(attempt, { times: 1, delay: 250, retryOnError: () => true }), { Retryable: (e) => e.outcome });",
+    code: "import { Duration, Effect, Schedule } from 'effect';\nconst attempt = op<{ errors: Retryable }>('attempt')(async ({ fail }) => {\n  const last = await send();\n  if (isRetryable(last)) return fail(new Retryable({ outcome: last }));\n  return last;\n});\nexport const out = recover(retry(attempt, { times: 1, delay: 250, retryOnError: () => true }), { Retryable: (e) => e.outcome });",
     options: [{ modernize: true }],
   },
   {

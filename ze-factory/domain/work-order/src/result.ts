@@ -25,6 +25,7 @@ import {
 } from './result-files.ts';
 import type { FactReader, FileFact } from './result-files.ts';
 import { runRequestProblemsOf } from './run-rules.ts';
+import { runTargetsOf } from './order-targets.ts';
 import { changeBodyProblems, changeScopeProblems, changeShapeProblems } from './result-change.ts';
 import { isResultFile, resultProblems, withDefaultEffects, withStepName } from './result-schema.ts';
 
@@ -45,6 +46,7 @@ export interface ResultContext {
   readonly prefixes?: readonly string[];
   readonly name?: string;
   readonly facts: ReadonlyMap<string, FileFact>;
+  readonly runTargets?: readonly string[] | undefined;
 }
 export type ReadResult =
   | { readonly kind: 'ok'; readonly result: ResultFile }
@@ -167,9 +169,9 @@ function noEffectsMessage(result: ResultFile, ctx: ResultContext): string {
     : `${result.outcome} carries no effects`;
 }
 
-function requestProblems(result: ResultFile): readonly ResultProblem[] {
+function requestProblems(result: ResultFile, ctx: ResultContext): readonly ResultProblem[] {
   const count = (result.requests ?? []).length;
-  const own = runRequestProblemsOf(result.requests ?? []);
+  const own = runRequestProblemsOf(result.requests ?? [], ctx.runTargets);
   if (own.length > 0) return own;
   if (result.change !== undefined) return changeShapeProblems(result, count);
   if (result.outcome === 'needs-input' && count === 0) {
@@ -203,7 +205,7 @@ function notAllowedText(kind: EffectKind, state: WorkState): string {
 }
 
 function effectListProblems(result: ResultFile, ctx: ResultContext): readonly ResultProblem[] {
-  const problems: ResultProblem[] = [...requestProblems(result)];
+  const problems: ResultProblem[] = [...requestProblems(result, ctx)];
   const first = isFirstDecide(result, ctx);
   if (NO_EFFECT_OUTCOMES.includes(result.outcome) && result.effects.length > 0 && !first) {
     problems.push({ path: '/effects', message: noEffectsMessage(result, ctx) });
@@ -388,7 +390,8 @@ export function readResult(
           : { kind: 'missing' },
       );
     }
-    const problems = checkResult(result, { ...ctx, facts });
+    const runTargets = await task.use(runTargetsOf(files, ctx.runDir, result));
+    const problems = checkResult(result, { ...ctx, runTargets, facts });
     return problems.length === 0 ? { kind: 'ok', result } : { kind: 'invalid', problems };
   });
 }

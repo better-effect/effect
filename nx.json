@@ -63,7 +63,14 @@
     },
     "test": {
       "cache": true,
-      "inputs": ["default", "^production", { "env": "FORCE_COLOR" }, { "env": "NO_COLOR" }]
+      "inputs": [
+        "default",
+        "^production",
+        { "env": "FORCE_COLOR" },
+        { "env": "NO_COLOR" },
+        "{workspaceRoot}/packages/kernel/test/support/**/*",
+        "{workspaceRoot}/tsconfig.json"
+      ]
     },
     "lint": {
       "cache": true,

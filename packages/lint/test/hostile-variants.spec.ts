@@ -1,27 +1,24 @@
 import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
-import { Linter } from 'eslint';
-import tseslint from 'typescript-eslint';
-import plugin from '../src/lint.plugin.ts';
 import { rules } from '../src/rules/index.ts';
-import { rulesOf } from './harness.ts';
+import { checked } from './support/hostile-lint.ts';
 import {
+  afterOpenLine,
+  followedByOpenLines,
   hiddenByParameters,
+  insideClassField,
+  insideDecoratedMethod,
   parenthesizedModules,
   splitSample,
   withByteOrderMark,
+  withCommentInGaps,
   withWindowsLines,
 } from './support/hostile-variants.ts';
-import { SITE_CASES } from './support/site-cases.ts';
-import type { SiteCase } from './support/site-cases.ts';
+import { keyOf } from './support/site-case.ts';
+import type { SiteCase } from './support/site-case.ts';
+import { OP_RULE_CASES } from './support/site-cases-op-rules.ts';
+import { FIX_CASES } from './support/site-cases.ts';
 
-interface Checked {
-  readonly reports: readonly string[];
-  readonly output: string;
-  readonly fatal: readonly string[];
-}
-
-const FILENAME = 'src/sample.ts';
 const BYTE_ORDER_MARK = '\uFEFF';
 const LONE_LINE_FEED = /(?<!\r)\n/u;
 
@@ -52,45 +49,60 @@ const REPORTED_WITHOUT_THE_IMPORT: Readonly<Record<string, readonly string[]>> =
   'migrate-schedule/suggestRetryOnValue': ['suggestRetryOnValue'],
 };
 
+const REPORTED_WITH_ANY_NAME: Readonly<Record<string, readonly string[]>> = {
+  'no-comments/comment': ['comment'],
+  'no-renamed-api/renamedApi': ['renamedApi'],
+  'no-underscore-tag/underscoreTag': ['underscoreTag'],
+};
+
 const REPORTED_BEHIND_A_PARAMETER: Readonly<Record<string, readonly string[]>> = {
   ...REPORTED_ON_THE_IMPORT_LINE,
   ...REPORTED_IN_A_TYPE,
   ...REPORTED_WITHOUT_THE_IMPORT,
+  ...REPORTED_WITH_ANY_NAME,
 };
 
-const keyOf = ({ rule, messageId }: SiteCase): string => `${rule}/${messageId}`;
+const SCHEMA_FORMATTER_IN_A_CLASS: readonly string[] = ['autoSchemaError', 'autoErrorIssues'];
 
-function checked({ rule, options = [], filename = FILENAME }: SiteCase, code: string): Checked {
-  const config: Linter.Config[] = [
-    {
-      files: ['**/*.ts'],
-      languageOptions: { parser: tseslint.parser },
-      plugins: { be: { rules: rulesOf(plugin) } },
-      rules: { [`be/${rule}`]: ['error', ...options] },
-    },
-  ];
-  const linter = new Linter();
-  const reports = linter.verify(code, config, { filename });
-  const { output, messages } = linter.verifyAndFix(code, config, filename);
-  return {
-    reports: reports.map((message) => message.messageId ?? message.message),
-    output,
-    fatal: messages.filter((message) => message.fatal === true).map(({ message }) => message),
-  };
-}
+const REPORTED_IN_A_CLASS: Readonly<Record<string, readonly string[]>> = {
+  'explicit-return-type/missingReturnType': [],
+  'migrate-schema/autoIssueFormat': SCHEMA_FORMATTER_IN_A_CLASS,
+  'migrate-schema/autoIssueFormatter': SCHEMA_FORMATTER_IN_A_CLASS,
+  'migrate-schema/autoIssueRead': SCHEMA_FORMATTER_IN_A_CLASS,
+  'migrate-tagged-error/autoErrorTagRead': [],
+  'migrate-tagged-error/noteErrorWire': [],
+};
 
-describe('migrate rules on hostile sources', () => {
-  it('[HOS-01] [regression] every migrate rule that writes a fix has a sample', () => {
+const CLASS_PLACES = [
+  { place: 'a decorated method', wrap: insideDecoratedMethod },
+  { place: 'a class field', wrap: insideClassField },
+] as const;
+
+const COMMENTS: readonly string[] = ['/* kept */', '// kept\n'];
+const KEPT = 'kept';
+const RE_EXPORT = 'migrate-imports/fallbackReExport';
+const COMMENT_REMOVER = 'no-comments';
+
+const withoutLineNames = (output: string): string => output.replaceAll(/_L\d+/gu, '_L');
+
+const sampleOf = (rule: string): SiteCase => {
+  const found = OP_RULE_CASES.find((sample) => sample.rule === rule);
+  assert(found !== undefined);
+  return found;
+};
+
+describe('fixing rules on hostile sources', () => {
+  it('[HOS-01] [regression] every rule that writes a fix has a sample', () => {
     const fixing = Object.entries(rules)
-      .filter(([name, rule]) => name.startsWith('migrate-') && rule.meta?.fixable !== undefined)
+      .filter(([, rule]) => rule.meta?.fixable !== undefined)
       .map(([name]) => name);
-    const sampled = new Set(SITE_CASES.map(({ rule }) => rule));
+    const sampled = new Set(FIX_CASES.map(({ rule }) => rule));
 
     expect(fixing.length).toBeGreaterThan(0);
     expect(fixing.filter((name) => !sampled.has(name))).toStrictEqual([]);
   });
 
-  for (const sample of SITE_CASES) {
+  for (const sample of FIX_CASES) {
     const key = keyOf(sample);
     const { code } = sample;
 
@@ -111,7 +123,7 @@ describe('migrate rules on hostile sources', () => {
     });
   }
 
-  for (const sample of SITE_CASES.filter(({ code }) => code.includes('\n'))) {
+  for (const sample of FIX_CASES.filter(({ code }) => code.includes('\n'))) {
     const { code } = sample;
 
     it(`[HOS-04] ${keyOf(sample)}: a file with Windows line ends keeps them on every line`, () => {
@@ -123,7 +135,7 @@ describe('migrate rules on hostile sources', () => {
   }
 
   it('[HOS-07] a file that mixes line ends gets the text of the fix as the rule wrote it (exceptional)', () => {
-    const [first] = SITE_CASES.filter(({ messageId }) => messageId === 'autoFlip');
+    const [first] = FIX_CASES.filter(({ messageId }) => messageId === 'autoFlip');
     assert(first !== undefined);
     const plain = checked(first, first.code).output;
     const mixed = checked(first, `${first.code}\nconst a = 1;\r\n`).output;
@@ -131,7 +143,7 @@ describe('migrate rules on hostile sources', () => {
     expect(mixed).toBe(`${plain}\nconst a = 1;\r\n`);
   });
 
-  for (const sample of SITE_CASES.filter(({ code }) => splitSample(code).locals.length > 0)) {
+  for (const sample of FIX_CASES.filter(({ code }) => splitSample(code).locals.length > 0)) {
     const key = keyOf(sample);
     const { code } = sample;
 
@@ -147,4 +159,71 @@ describe('migrate rules on hostile sources', () => {
       );
     });
   }
+
+  for (const { place, wrap } of CLASS_PLACES) {
+    for (const sample of FIX_CASES.filter((found) => keyOf(found) !== RE_EXPORT)) {
+      const key = keyOf(sample);
+
+      it(`[HOS-08] ${key}: inside ${place} the fix parses, is stable and reports the same`, () => {
+        const { reports, output, fatal } = checked(sample, wrap(sample.code));
+
+        expect(reports).toStrictEqual(
+          REPORTED_IN_A_CLASS[key] ?? checked(sample, sample.code).reports,
+        );
+        expect(fatal).toStrictEqual([]);
+        expect(checked(sample, output).output).toBe(output);
+      });
+    }
+  }
+
+  for (const sample of FIX_CASES) {
+    const { code } = sample;
+
+    it(`[HOS-09] ${keyOf(sample)}: a next line that starts with a bracket stays a statement of its own`, () => {
+      const plain = checked(sample, code).output;
+
+      expect(followedByOpenLines.map((wrap) => checked(sample, wrap(code)).output)).toStrictEqual(
+        followedByOpenLines.map((wrap) => wrap(plain)),
+      );
+    });
+  }
+
+  for (const sample of FIX_CASES.filter(({ code }) => splitSample(code).imports !== '')) {
+    it(`[HOS-10] ${keyOf(sample)}: a line before the code that ends with no semicolon stays a statement of its own`, () => {
+      const { output, fatal } = checked(sample, afterOpenLine(sample.code));
+
+      expect(fatal).toStrictEqual([]);
+      expect(withoutLineNames(output)).toBe(
+        withoutLineNames(afterOpenLine(checked(sample, sample.code).output)),
+      );
+    });
+  }
+
+  for (const sample of OP_RULE_CASES.filter(({ rule }) => rule !== COMMENT_REMOVER)) {
+    it(`[HOS-11] [regression] ${keyOf(sample)}: a comment at any place of the code is written once`, () => {
+      const outputs = COMMENTS.flatMap((comment) => withCommentInGaps(sample.code, comment))
+        .map((code) => checked(sample, code))
+        .filter(({ fatal }) => fatal.length === 0)
+        .map(({ output }) => output);
+
+      expect(outputs.length).toBeGreaterThan(0);
+      expect(outputs.filter((output) => output.split(KEPT).length !== 2)).toStrictEqual([]);
+    });
+  }
+
+  it('[HOS-12] a comment next to the replaced code moves in front of the statement', () => {
+    const sample = sampleOf('no-traced-single-op');
+    const code = sample.code.replace("op('charge')", "/* kept */ op('charge')");
+
+    expect(checked(sample, code).output).toContain(
+      "/* kept */ export const work = op('charge')(async () => 1);",
+    );
+  });
+
+  it('[HOS-13] a directive inside the replaced code withholds the fix (exceptional)', () => {
+    const sample = sampleOf('no-traced-single-op');
+    const code = sample.code.replace("op('charge')", "\n// @ts-expect-error\nop('charge')");
+
+    expect(checked(sample, code).output).toBe(code);
+  });
 });

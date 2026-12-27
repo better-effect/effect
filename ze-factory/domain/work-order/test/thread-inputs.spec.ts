@@ -90,6 +90,7 @@ function failing(method: 'reviewThreads' | 'bodyHistory'): TrackerPort {
     fakeClock({ now: SAMPLE_TIME, sleep: 'virtual' }),
   );
   tracker.failNext(method, 'outage');
+  tracker.failNext(method, 'outage');
   return tracker;
 }
 

@@ -47,6 +47,7 @@ import {
   siteLinter,
   siteOfRule,
   sourceFilesOf,
+  terminatorAt,
 } from './fix-sites.ts';
 import type { FixPlanRecord, LeftPlan, TextEdit } from './fix-sites.ts';
 
@@ -67,8 +68,6 @@ const RECORDER_RULE = `${RECORDER_PLUGIN}/type-assertions`;
 const AS_WORD = Object.freeze(/\bas\b/u);
 
 const WORD_CHARACTER = Object.freeze(/[$\p{ID_Continue}]/u);
-
-const JOINING_TOKEN = Object.freeze(/^[([`]/u);
 
 function isProgram(value: unknown): value is Program {
   return (
@@ -171,11 +170,6 @@ function onceOf(read: () => boolean): () => boolean {
     known ??= read();
     return known;
   };
-}
-
-function terminatorAt(sourceCode: SourceCode, end: number): string {
-  const next = sourceCode.ast.tokens.find((token) => token.range[0] >= end);
-  return next !== undefined && JOINING_TOKEN.test(next.value) ? ';' : '';
 }
 
 function editOf(node: AsExpression, sourceCode: SourceCode): TextEdit {

@@ -14,7 +14,7 @@ import { checkLabel } from './effect-labels.ts';
 import { markerKeyNamed, postedKeys, swapFactsOf } from './effect-gather.ts';
 import type { Gathered } from './effect-gather.ts';
 import { draftHandOffProblem } from './effect-draft.ts';
-import { reviewOnlyFailure } from './effect-failed-check.ts';
+import { rerunVerdictProblem, reviewOnlyFailure } from './effect-failed-check.ts';
 import { reviewProblem } from './effect-review.ts';
 import { threadProblem } from './effect-thread.ts';
 import type { ThreadRead } from './effect-thread.ts';
@@ -28,6 +28,7 @@ import {
   eventMarkersOf,
 } from '@better-effect/zf-process-rules';
 import type { TransitionTable } from '@better-effect/zf-process-rules';
+import { verdictFormProblem } from './verdict-form.ts';
 import { checkClose, checkSwap, swapStart } from './transitions.ts';
 import type { RowCheck } from './transitions.ts';
 
@@ -47,6 +48,7 @@ export interface CheckExtras {
   readonly review: ReviewRead | undefined;
   readonly threads?: ThreadRead | undefined;
   readonly checkAsker?: boolean;
+  readonly verdictForm?: boolean;
 }
 export interface PlannedVerdict {
   readonly approved: boolean;
@@ -161,10 +163,16 @@ function verdictIndex(env: CheckEnv): number | undefined {
   return at < 0 ? undefined : at;
 }
 
+function closeComment(e: EffectOf<'close-issue'>, env: CheckEnv): Verdict {
+  const settled =
+    env.state === 'plan' ? swapFactsOf(env.g, []).evidence.approvedEnd?.url : undefined;
+  return refuse(checkCloseComment(e, verdictIndex(env), settled));
+}
+
 function checkCloseIssue(e: EffectOf<'close-issue'>, env: CheckEnv): Verdict {
   const facts = swapFactsOf(env.g, postedKeys(env.before));
   const row = checkClose(e, env.state, env.table, facts);
-  return fromRow(row) ?? refuse(checkCloseComment(e, verdictIndex(env)));
+  return fromRow(row) ?? closeComment(e, env);
 }
 
 function queueBlock(env: CheckEnv): string | undefined {
@@ -302,9 +310,7 @@ const CHECKS: Readonly<Partial<Record<EffectKind, Check>>> = Object.freeze({
         )
       : undefined,
   'rerun-verdict': (_e, env) =>
-    lastIs(env, 'verdict-status', 'success')
-      ? undefined
-      : refuse('rerun-verdict follows a success status'),
+    refuse(rerunVerdictProblem(lastIs(env, 'verdict-status', 'success'), env.state, env.g)),
   'dismiss-review': (e, env) => (e.kind === 'dismiss-review' ? checkDismiss(e, env) : undefined),
   'update-branch': (_e, env) =>
     checkPull(env, (pull) =>
@@ -322,8 +328,14 @@ const CHECKS: Readonly<Partial<Record<EffectKind, Check>>> = Object.freeze({
   'close-issue': (e, env) => (e.kind === 'close-issue' ? checkCloseIssue(e, env) : undefined),
 });
 
+function formOf(effect: ResultEffect, env: CheckEnv): Verdict {
+  return env.extras.verdictForm === true
+    ? refuse(verdictFormProblem(effect, env.body, env.all ?? env.before))
+    : undefined;
+}
+
 export function checkEffect(effect: ResultEffect, env: CheckEnv): Verdict {
-  return CHECKS[effect.kind]?.(effect, env);
+  return CHECKS[effect.kind]?.(effect, env) ?? formOf(effect, env);
 }
 
 const EARLY_KINDS: readonly EffectKind[] = Object.freeze([
@@ -341,12 +353,12 @@ const EARLY_KINDS: readonly EffectKind[] = Object.freeze([
 ]);
 
 function checkEarlyStatic(effect: ResultEffect, env: CheckEnv): Verdict {
-  if (effect.kind === 'comment') return checkComment(effect, env, false);
+  if (effect.kind === 'comment') return checkComment(effect, env, false) ?? formOf(effect, env);
   if (effect.kind === 'swap-state-label') {
     const row = swapStart(effect, env.state, env.table, swapFactsOf(env.g, []));
     return noPullWhy(effect, env) ?? ('kind' in row ? fromRow(row) : undefined);
   }
-  if (effect.kind === 'close-issue') return refuse(checkCloseComment(effect, verdictIndex(env)));
+  if (effect.kind === 'close-issue') return closeComment(effect, env);
   return EARLY_KINDS.includes(effect.kind) ? checkEffect(effect, env) : undefined;
 }
 

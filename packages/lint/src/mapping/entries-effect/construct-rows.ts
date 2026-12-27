@@ -92,7 +92,7 @@ export const CONSTRUCT_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const rs = await use(allSettled(xs.map(f))); const ok = rs.flatMap((r) => (r.kind === 'ok' ? [r.value] : [])); const failed = rs.flatMap((r) => (r.kind === 'ok' ? [] : [r.error]))`",
+      "`const rs = await use(allSettled(xs.map(f))); const ok = rs.flatMap((r) => (r.kind === 'ok' ? [r.value] : [])); const failed = rs.flatMap((r) => (r.kind === 'ok' ? [] : [causeOf(r)]))`",
     line: 2479,
   }),
   Object.freeze({
@@ -107,7 +107,7 @@ export const CONSTRUCT_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const rs = await use(allSettled(items.map(check), { concurrency: 1 })); const errors = rs.flatMap((r) => (r.kind === 'ok' ? [] : [r.error])); if (errors.length) return fail(new Invalid({ errors }))`",
+      "`const rs = await use(allSettled(items.map(check), { concurrency: 1 })); const errors = rs.flatMap((r) => (r.kind === 'ok' ? [] : [causeOf(r)])); if (errors.length) return fail(new Invalid({ errors }))`",
     line: 2481,
   }),
   Object.freeze({
@@ -137,14 +137,14 @@ export const CONSTRUCT_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      '`const [first] = await use(sub); if (first === undefined) return fail(new Empty())`',
+      '`const [first] = await use(rows); if (first === undefined) return fail(new Empty())`',
     line: 2485,
   }),
   Object.freeze({
     member: 'whileLoop',
     type: false,
     core: false,
-    replacement: '`while (cond()) { await use(step) }`',
+    replacement: '`while (ready()) { await use(sub) }`',
     line: 2486,
   }),
   Object.freeze({
@@ -254,7 +254,7 @@ export const CONSTRUCT_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      '`op<{ errors: E; deps: R }>()(async ({ use, fail, deps, signal, now }) => { … })`',
+      "`op<{ errors: E; deps: R }>('loadUser')(async ({ use, fail, deps, signal, now }) => { … })`",
     line: 2502,
   }),
   Object.freeze({

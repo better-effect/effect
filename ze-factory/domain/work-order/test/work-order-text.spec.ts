@@ -523,9 +523,10 @@ describe('work-order-text, the answer part: unit tests generated from this BDD d
     }
   });
 
-  it('[ADWX-22] decide has no swap example and an order that allows no swap names none', () => {
-    expect(swapExampleOf('decide')).toBeUndefined();
-    expect(orderWith({ state: 'decide' })).not.toContain('Example of a swap effect');
+  it('[ADWX-22] the swap example of decide is the agreed pick, and an order that allows no swap names none', () => {
+    expect(orderWith({ state: 'decide' })).toContain(
+      '{"kind":"swap-state-label","from":"decide","to":"approval","row":"agreed-pick"}',
+    );
     expect(orderWith({ allowedEffects: ['comment'] })).not.toContain('Example of a swap effect');
   });
 

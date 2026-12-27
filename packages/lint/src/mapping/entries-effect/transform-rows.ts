@@ -77,7 +77,7 @@ export const TRANSFORM_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const outcome = await settle(sub)` → `kind: 'ok' | 'failure' | 'defect' | 'aborted'`",
+      "`const outcome = await use(settle(sub))` → `kind: 'ok' | 'failure' | 'defect' | 'aborted'`",
     line: 2524,
   }),
   Object.freeze({
@@ -113,7 +113,7 @@ export const TRANSFORM_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      "`const o = await settle(sub); if (o.kind === 'ok') return fail(new Unexpected({ value: o.value })); if (o.kind === 'failure') return o.error`",
+      "`const o = await use(settle(sub)); if (o.kind === 'ok') return fail(new Unexpected({ value: o.value })); if (o.kind === 'failure') return o.error`",
     line: 2529,
   }),
   Object.freeze({
@@ -158,7 +158,7 @@ export const TRANSFORM_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      "`orElse(sub, (e) => e.name === 'AiError' && e.reason.name === 'RateLimit' ? retryLater() : op<{ errors: E }>()(async ({ fail }) => fail(e)))`",
+      "`orElse(sub, (e) => e.name === 'AiError' && e.reason.name === 'RateLimit' ? retryLater() : op<{ errors: E }>('failAgain')(async ({ fail }) => fail(e)))`",
     line: 2535,
   }),
   Object.freeze({
@@ -166,7 +166,7 @@ export const TRANSFORM_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      "`orElse(sub, (e) => e.name === 'AiError' && e.reason.name === 'RateLimit' ? retryLater() : op<{ errors: E }>()(async ({ fail }) => fail(e)))`",
+      "`orElse(sub, (e) => e.name === 'AiError' && e.reason.name === 'RateLimit' ? retryLater() : op<{ errors: E }>('failAgain')(async ({ fail }) => fail(e)))`",
     line: 2536,
   }),
   Object.freeze({
@@ -181,7 +181,7 @@ export const TRANSFORM_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      "`orElse(sub, (e) => e.name === 'AiError' && e.reason.name === 'RateLimit' ? retryLater() : op<{ errors: E }>()(async ({ fail }) => fail(e)))`",
+      "`orElse(sub, (e) => e.name === 'AiError' && e.reason.name === 'RateLimit' ? retryLater() : op<{ errors: E }>('failAgain')(async ({ fail }) => fail(e)))`",
     line: 2538,
   }),
   Object.freeze({
@@ -189,7 +189,7 @@ export const TRANSFORM_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const o = await settle(sub); if (o.kind !== 'ok' && o.kind !== 'aborted') await use(compensate)`",
+      "`const o = await use(settle(sub)); if (o.kind !== 'ok' && o.kind !== 'aborted') await use(compensate)`",
     line: 2539,
   }),
   Object.freeze({
@@ -203,14 +203,16 @@ export const TRANSFORM_ROWS: readonly EffectRow[] = Object.freeze([
     member: 'catchIf',
     type: false,
     core: true,
-    replacement: '`orElse(sub, (e) => (isTransient(e) ? fallback : fail(e)))`',
+    replacement:
+      "`orElse(sub, (e) => (isTransient(e) ? fallback(e) : op<{ errors: E }>('failAgain')(async ({ fail }) => fail(e))))`",
     line: 2541,
   }),
   Object.freeze({
     member: 'catchFilter',
     type: false,
     core: true,
-    replacement: '`orElse(sub, (e) => (isTransient(e) ? fallback : fail(e)))`',
+    replacement:
+      "`orElse(sub, (e) => (isTransient(e) ? fallback(e) : op<{ errors: E }>('failAgain')(async ({ fail }) => fail(e))))`",
     line: 2542,
   }),
   Object.freeze({
@@ -225,7 +227,7 @@ export const TRANSFORM_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const o = await settle(sub); if (o.kind !== 'ok' && o.kind !== 'aborted') await use(compensate)`",
+      "`const o = await use(settle(sub)); if (o.kind !== 'ok' && o.kind !== 'aborted') await use(compensate)`",
     line: 2544,
   }),
   Object.freeze({
@@ -233,7 +235,7 @@ export const TRANSFORM_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const o = await settle(sub); if (o.kind !== 'ok' && o.kind !== 'aborted') await use(compensate)`",
+      "`const o = await use(settle(sub)); if (o.kind !== 'ok' && o.kind !== 'aborted') await use(compensate)`",
     line: 2545,
   }),
   Object.freeze({
@@ -255,7 +257,7 @@ export const TRANSFORM_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`orElse(sub, (e) => op()(async () => { throw new Error('unexpected', { cause: e }) }))`",
+      "`orElse(sub, (e) => op('stopOnFailure')(async () => { throw new Error('unexpected', { cause: e }) }))`",
     line: 2548,
   }),
   Object.freeze({
@@ -277,7 +279,7 @@ export const TRANSFORM_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const o = await settle(sub); if (o.kind === 'defect') deps.log.error(o.defect)` then continue with `o`",
+      "`const o = await use(settle(sub)); if (o.kind === 'defect') deps.log.error(o.defect)` then continue with `o`",
     line: 2551,
   }),
   Object.freeze({
@@ -285,7 +287,7 @@ export const TRANSFORM_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const o = await settle(sub); if (o.kind === 'defect') deps.log.error(o.defect)` then continue with `o`",
+      "`const o = await use(settle(sub)); if (o.kind === 'defect') deps.log.error(o.defect)` then continue with `o`",
     line: 2552,
   }),
   Object.freeze({
@@ -293,7 +295,7 @@ export const TRANSFORM_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const o = await settle(sub); if (o.kind === 'defect') deps.log.error(o.defect)` then continue with `o`",
+      "`const o = await use(settle(sub)); if (o.kind === 'defect') deps.log.error(o.defect)` then continue with `o`",
     line: 2553,
   }),
 ]);

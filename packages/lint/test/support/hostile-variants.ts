@@ -55,3 +55,39 @@ export function withByteOrderMark(code: string): string {
 export function withWindowsLines(code: string): string {
   return code.replaceAll('\n', '\r\n');
 }
+
+const NEXT_LINES: readonly string[] = ['[first].map(String);', '(first)();'];
+const OPEN_LINE = 'const before = first';
+
+export type Wrap = (code: string) => string;
+
+function insideClass(member: (body: string) => string): Wrap {
+  return (code) => {
+    const { imports, rest } = splitSample(code);
+    return `${imports}\n${member(rest.replaceAll(/^export /gmu, ''))}`;
+  };
+}
+
+export const insideDecoratedMethod: Wrap = insideClass(
+  (body) => `@registered\nclass Host {\n  @bound async run() {${body}\n  }\n}`,
+);
+
+export const insideClassField: Wrap = insideClass(
+  (body) => `class Host {\n  readonly run = async () => {${body}\n  };\n}`,
+);
+
+export const followedByOpenLines: readonly Wrap[] = NEXT_LINES.map(
+  (next): Wrap =>
+    (code) =>
+      `${code}\n${next}`,
+);
+
+export function afterOpenLine(code: string): string {
+  const { imports, rest } = splitSample(code);
+  return `${imports}\n${OPEN_LINE}${rest}`;
+}
+
+export function withCommentInGaps(code: string, comment: string): readonly string[] {
+  const starts = nodesOf(asRecord(parse(code).program)['tokens']).map((token) => rangeOf(token)[0]);
+  return starts.map((start) => `${code.slice(0, start)}${comment}${code.slice(start)}`);
+}

@@ -32,7 +32,7 @@ export const COLLECTION_NAMES: readonly string[] = Object.freeze([
 export const ANNOTATABLE_COLLECTION_NAMES: readonly string[] = Object.freeze(['Map', 'Set']);
 
 export const FIX_COMMAND =
-  '. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>';
+  '. Write that edit by hand. A person can also run `pnpm nx run tools:module-state -- --fix <file>`';
 
 export const HAND_REPAIR =
   '. No mechanical fix applies here. If nothing changes the value, wrap it by hand. If this module changes it, create it inside the function, op or scope that changes it';

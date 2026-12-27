@@ -1,5 +1,5 @@
 import { runRuleCases } from '../harness.ts';
-import type { InvalidCase } from '../harness.ts';
+import type { InvalidCase, ValidCase } from '../harness.ts';
 import {
   ADD_FAIL,
   CLASSES,
@@ -43,6 +43,21 @@ const WITH_LOCAL: readonly string[] = [
 ];
 
 const WITH_OTHER: readonly string[] = [...CLASSES, 'declare const other: never;'];
+
+const localBuilders: ValidCase[] = [
+  {
+    name: '[no-throw-in-op][DL-119] a parameter with the name op builds no op, so its throw is no finding',
+    code: [
+      ...CLASSES,
+      'type LocalBuilder = (name: string) => (body: () => Promise<void>) => void;',
+      'export function build(op: LocalBuilder) {',
+      "  return op('j')(async () => {",
+      '    throw new NotFound({ id });',
+      '  });',
+      '}',
+    ].join('\n'),
+  },
+];
 
 const keeping: InvalidCase[] = [
   {
@@ -166,26 +181,6 @@ const keeping: InvalidCase[] = [
     ),
   },
   {
-    name: '[no-throw-in-op][DL-119][regression] a builder that is a parameter keeps returnFail',
-    ...throwingOps(
-      [...CLASSES, 'type LocalBuilder = (name: string) => (body: () => Promise<void>) => void;'],
-      [
-        rewrite(
-          [
-            'export function build(op: LocalBuilder) {',
-            "  return op('j')(async () => {",
-            '    throw new NotFound({ id });',
-            '  });',
-            '}',
-          ],
-          'fail',
-          ADD_FAIL,
-        ),
-      ],
-      thrown,
-    ),
-  },
-  {
     name: '[no-throw-in-op][DL-119] a new fail parameter that would capture an outer fail is not offered',
     ...throwingOps(
       WITH_FAIL,
@@ -285,6 +280,6 @@ const keeping: InvalidCase[] = [
 runRuleCases(
   'no-throw-in-op',
   rule,
-  { valid: [], invalid: keeping },
+  { valid: localBuilders, invalid: keeping },
   { hosts: ['eslint', 'oxlint'] },
 );

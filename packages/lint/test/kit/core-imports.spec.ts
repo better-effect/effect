@@ -96,9 +96,10 @@ describe('createCoreImports', () => {
     expect(core.memberOf(foreign)).toBeUndefined();
     expect(core.isImported(foreign, 'run')).toBe(false);
     expect([core.memberOf(shadowed), core.memberOf(shadowedMember)]).toStrictEqual([
-      'race',
-      'scope',
+      undefined,
+      undefined,
     ]);
+    expect(core.memberOf(plain)).toBe('race');
     expect(core.isImported(shadowed, 'race')).toBe(false);
     expect(core.isImported(shadowedMember, 'scope')).toBe(false);
     expect([core.isImported(plain, 'race'), core.isImported(plain, 'scope')]).toStrictEqual([

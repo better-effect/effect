@@ -10,6 +10,7 @@ import type {
 } from '@better-effect/zf-model';
 import { pickFieldsOf, sameWorkerID } from '@better-effect/tools-pick';
 import { WORK_STATE_NAMES, sameSha } from '@better-effect/zf-model';
+import { codeReturnOf } from './code-return.ts';
 import { checksOfState, checkStateOf } from './snapshot.ts';
 import {
   approvedShaOf,
@@ -245,6 +246,8 @@ function codeReviewRoute(input: RouteInput): RouteResult {
       L.failed,
     );
   }
+  const back = codeReturnOf(input);
+  if (back !== undefined) return { kind: 'no-model', result: back };
   const running = checksOfState(pull, 'pending').filter((name) => !RUNNING_EXCLUDED.includes(name));
   if (running.length > 0) return noModel('waiting', L.running);
   return approvedHeadOf(input)

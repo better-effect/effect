@@ -47,9 +47,27 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-error-handling] orElseSucceed',
-    code: withHeader('Effect.orElseSucceed(x, () => 0);'),
+    code: withHeader('const safe = Effect.orElseSucceed(x, () => 0);'),
     errors: [report('autoOrElse')],
-    output: withHeader('orElse(x, () => 0);'),
+    output: withHeader("const safe = orElse(x, () => op('safe')(async () => 0));"),
+  },
+  {
+    name: '[migrate-error-handling] orElseSucceed with an object, a named thunk and a function expression',
+    code: withHeader(
+      lines(
+        'const a = Effect.orElseSucceed(x, () => ({ ok: true }));',
+        'const b = Effect.orElseSucceed(x, /* kept */ makeDefault);',
+        'const c = Effect.orElseSucceed(x, function () { return 0; });',
+      ),
+    ),
+    errors: [report('autoOrElse'), report('autoOrElse'), report('autoOrElse')],
+    output: withHeader(
+      lines(
+        "const a = orElse(x, () => op('a')(async () => ({ ok: true })));",
+        "const b = orElse(x, /* kept */ () => op('b')(async () => makeDefault()));",
+        "const c = orElse(x, () => op('c')(async () => (function () { return 0; })()));",
+      ),
+    ),
   },
   {
     name: '[migrate-error-handling] catch and catchAll are both recognised as the catch-all',

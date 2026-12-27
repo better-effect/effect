@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { REPOSITORY_ROOT } from '../src/index.ts';
-import { textAtBase } from './support/branch-base.ts';
+import { branchBase } from './support/branch-base.ts';
 import type { BaseText } from './support/branch-base.ts';
 import { copyProblem, sectionsOf, touchedCopyProblems } from './support/spec-copies.ts';
 import type { SpecCopy } from './support/spec-copies.ts';
@@ -61,14 +61,15 @@ describe('the two copies of an API spec', () => {
   });
 
   it('[SPCO-05] each API spec that this branch changes has the same text in both files', () => {
-    const base = textAtBase(AGGREGATE);
+    const main = branchBase();
+    const base = main.textOf(AGGREGATE);
     expect(base.kind).toBe('text');
     const old = sectionsOf(orEmpty(base));
     const copies = currentCopies();
     expect(copies.map(({ name }) => name)).toContain('schedule');
     const problems = touchedCopyProblems(copies, (name) => {
       const section = old.get(name);
-      const source = textAtBase(sourceOf(name));
+      const source = main.textOf(sourceOf(name));
       return section === undefined || source.kind !== 'text'
         ? undefined
         : { name, section, source: source.text };

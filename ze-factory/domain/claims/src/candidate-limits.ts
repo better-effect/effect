@@ -1,4 +1,4 @@
-import type { SlotRecord } from '@better-effect/zf-model';
+import type { ClaimChecksConfig, SlotRecord } from '@better-effect/zf-model';
 import { noteOnce } from './candidate-skip.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
 import { escalationLimitsOf } from './escalation.ts';
@@ -8,6 +8,7 @@ import { orphanWaitOf } from './orphan-wait.ts';
 export interface CheckLimits {
   readonly escalation: EscalationLimits;
   readonly orphanWaitMs?: number;
+  readonly checks?: ClaimChecksConfig;
 }
 
 export function checkLimitsOf(ports: CandidatePorts, slot: SlotRecord): CheckLimits {
@@ -18,5 +19,10 @@ export function checkLimitsOf(ports: CandidatePorts, slot: SlotRecord): CheckLim
     });
   }
   const orphan = orphanWaitOf(ports.limitsText);
-  return orphan === undefined ? { escalation } : { escalation, orphanWaitMs: orphan };
+  const { claimChecks } = ports;
+  return {
+    escalation,
+    ...(orphan === undefined ? {} : { orphanWaitMs: orphan }),
+    ...(claimChecks === undefined ? {} : { checks: claimChecks }),
+  };
 }

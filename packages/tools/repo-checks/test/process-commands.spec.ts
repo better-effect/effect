@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { isRecord } from '@better-effect/kernel/guards';
 import { REPOSITORY_ROOT } from '../src/index.ts';
-import { textAtBase } from './support/branch-base.ts';
+import { branchBase } from './support/branch-base.ts';
 import { commandProblems, toolCommandOf } from './support/process-commands.ts';
 import type { CommandPlaces, ToolCommand } from './support/process-commands.ts';
 
@@ -84,13 +84,14 @@ describe('the commands in the process files', () => {
   });
 
   it('[PCMD-05] each process file that this branch changes names commands that exist, with the arguments of their targets', () => {
-    expect(textAtBase('AGENTS.md').kind).toBe('text');
+    const main = branchBase();
+    expect(main.textOf('AGENTS.md').kind).toBe('text');
     const places = repositoryPlaces();
     expect(places.targets.get('tools')).toContain('changed-lint');
     const files = globSync('ai-sdlc/**/*.md', { cwd: REPOSITORY_ROOT });
     const problems = files.flatMap((file) => {
       const found = commandProblems(file, read(file), places);
-      const base = found.length === 0 ? undefined : textAtBase(file);
+      const base = found.length === 0 ? undefined : main.textOf(file);
       return base?.kind === 'text' && base.text === read(file) ? [] : found;
     });
     expect(problems).toStrictEqual([]);

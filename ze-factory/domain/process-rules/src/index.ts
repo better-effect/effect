@@ -103,8 +103,16 @@ export {
 export type { Marker, MarkerText, ProcessLayout, PullEnd } from './route-facts.ts';
 export { L, PICK, REQUIRED_INPUTS, ROUTE_LINES, routeSteps, conditionOf } from './route-lines.ts';
 export type { RequiredInput, RouteFile, RouteLine } from './route-lines.ts';
-export { NO_EVIDENCE, evidenceOf, listsNoRedFiles, swapEvidenceProblem } from './swap-evidence.ts';
-export type { EvidenceFacts } from './swap-evidence.ts';
+export {
+  NO_EVIDENCE,
+  closeEvidenceProblem,
+  evidenceOf,
+  listsNoRedFiles,
+  saysNotNeeded,
+  statesNoRedFiles,
+  swapEvidenceProblem,
+} from './swap-evidence.ts';
+export type { ApprovedEnd, EvidenceFacts } from './swap-evidence.ts';
 export {
   TRANSITION_CHECK,
   checkMirror,

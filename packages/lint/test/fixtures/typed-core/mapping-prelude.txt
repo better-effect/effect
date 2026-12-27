@@ -1,0 +1,152 @@
+import {
+  NamedError,
+  airlock,
+  all,
+  allSettled,
+  any,
+  asResult,
+  causeOf,
+  isTransient,
+  map,
+  mapError,
+  op,
+  orElse,
+  provide,
+  race,
+  recover,
+  resource,
+  run,
+  scope,
+  settle,
+  shield,
+  tap,
+  timeout,
+} from '@better-effect/core';
+import type { Clock, Err, Ok, Op, OpContext, Policy, Result } from '@better-effect/core';
+import { retry } from '@better-effect/schedule';
+import { memo } from '@better-effect/cache';
+import { wire } from '@better-effect/wire';
+
+class NotFound extends NamedError('NotFound')<{ readonly id?: string }> {}
+class Invalid extends NamedError('Invalid')<{
+  readonly errors?: readonly unknown[];
+  readonly a?: unknown;
+}> {}
+class FsError extends NamedError('FsError')<{ readonly cause: unknown }> {}
+class AiError extends NamedError('AiError')<{ readonly reason: { readonly name: string } }> {}
+class Unexpected extends NamedError('Unexpected')<{ readonly value: unknown }> {}
+class Tag extends NamedError('Tag') {}
+class Empty extends NamedError('Empty') {}
+class Missing extends NamedError('Missing') {}
+type E = NotFound | Invalid | FsError | AiError | Unexpected | Tag | Empty | Missing;
+
+interface Log {
+  readonly warn: (text: unknown) => void;
+  readonly error: (text: unknown) => void;
+  readonly child: (fields: object) => Log;
+}
+interface R {
+  readonly db: string;
+  readonly key: string;
+  readonly log: Log;
+}
+interface Spec {
+  readonly errors: E;
+  readonly deps: R;
+}
+type Sub = Op<number, E, R>;
+
+declare const { deps, use, fail, signal, sleep, now, waitUntil }: OpContext<E, R>;
+
+declare const sub: Sub;
+declare const x: Sub;
+declare const y: Sub;
+declare const a: Sub;
+declare const b: Sub;
+declare const c: Sub;
+declare const inner: Sub;
+declare const critical: Sub;
+declare const abortablePart: Sub;
+declare const compensate: Sub;
+declare const transfer: Sub;
+declare const maybe: Sub | undefined;
+declare const connect: Op<string, E, R>;
+declare const outer: Op<Sub, E, R>;
+declare const rows: Op<readonly number[], E, R>;
+declare const f: (value: E | number, other?: number) => Sub;
+declare const step: (...values: readonly number[]) => Sub;
+declare const check: (item: number) => Op<boolean, E, R>;
+declare const other: (value: number) => Sub;
+declare const handler: (error: E) => Sub;
+declare const fallback: (error: E) => Sub;
+declare const onFailure: (error: E) => Sub;
+declare const retryLater: () => Sub;
+declare const factory: (id: string) => Sub;
+
+declare const e: E;
+declare const error: E;
+declare const r: Err<E> | Ok<number>;
+declare const outcome: Exclude<Result<number, E>, Ok<number>>;
+declare const value: number;
+declare const defaultValue: number;
+declare const init: number;
+declare const v: number;
+declare const n: number;
+declare const ms: number;
+declare const id: string;
+declare const requestId: string;
+declare const xs: readonly number[];
+declare const items: readonly number[];
+declare const cond: boolean;
+declare const isValid: (value: number) => boolean;
+declare const valid: (value: number) => boolean;
+declare const ready: () => boolean;
+
+declare const onError: (error: E) => NotFound;
+declare const onSuccess: (value: number) => string;
+declare const onValue: (value: number) => string;
+declare const onDone: (value: unknown) => void;
+declare const report: (value: unknown) => Promise<void>;
+declare const cleanup: (value: unknown) => Promise<void>;
+
+declare const concurrency: number;
+declare const times: number;
+declare const delay: number;
+declare const options: { readonly times: number };
+declare const policy: Policy<E, number>;
+declare const retryOnError: (error: E) => boolean;
+declare const classify: (cause: unknown) => NotFound;
+declare const call: Promise<number>;
+declare const key: (id: string) => string;
+declare const ttl: number;
+declare const clock: Clock;
+declare const acquire: Op<string, E, R>;
+declare const release: (value: string) => Promise<void>;
+declare const open: () => Promise<AsyncDisposable>;
+declare const mutex: {
+  readonly acquire: (options: { readonly signal: AbortSignal }) => Promise<Disposable>;
+};
+declare const changed: { readonly wait: Sub };
+
+declare const impl: string;
+declare const db: string;
+declare const child: Log;
+declare const testLog: Log;
+declare const primary: Partial<R>;
+declare const backup: Partial<R>;
+declare const factories: { readonly db: () => string };
+declare const factoryMap: { readonly db: () => string };
+declare const withPrefix: (log: Log, prefix: string) => Log;
+
+declare const counter: { readonly add: (count: number, fields: object) => void };
+declare const histogram: { readonly record: (value: number) => void };
+declare const context: {
+  readonly active: () => object;
+  readonly with: <T>(at: object, body: () => T) => T;
+};
+declare const trace: { readonly setSpan: (at: object, span: object) => object };
+declare const parent: object;
+declare const fs: { readonly readFile: (path: string) => void };
+declare const promisify: (call: unknown) => (path: string) => Promise<string>;
+declare const batch: (load: (ids: string[]) => Promise<readonly number[]>) => (id: string) => Sub;
+declare const fetchUsers: (ids: string[]) => Promise<readonly number[]>;

@@ -456,18 +456,20 @@ describe('issue stage recovery before the worker shortlist', () => {
   });
   it('does not reopen terminal plans or guess through a malformed handoff', () => {
     const plan = comment(1, OLD_ISO, 'PLAN READY round=1 planner=foo model=claude');
-    for (const body of [
-      'VERDICT: APPROVED\nROUND: 1\nstage=plan-review',
-      'GREEN READY malformed',
-    ]) {
-      expect(
-        historyStage(
-          sampleSnapshot({
-            issue: { ...hotfix, body: '## Conclusion\nNot needed' },
-            issueComments: [plan, comment(2, '2026-12-17T11:00:00Z', body)],
-          }),
-        ),
-      ).toBeUndefined();
+    for (const conclusion of ['Not needed', '**Not needed**']) {
+      for (const body of [
+        'VERDICT: APPROVED\nROUND: 1\nstage=plan-review',
+        'GREEN READY malformed',
+      ]) {
+        expect(
+          historyStage(
+            sampleSnapshot({
+              issue: { ...hotfix, body: `## Conclusion\n${conclusion}` },
+              issueComments: [plan, comment(2, '2026-12-17T11:00:00Z', body)],
+            }),
+          ),
+        ).toBeUndefined();
+      }
     }
   });
   it('follows explicit owner answers while ignoring markers for another issue', () => {

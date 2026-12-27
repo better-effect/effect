@@ -18,7 +18,9 @@ import { markersOf, refIsIn, repairDependencyGap } from './claim-io.ts';
 import { DEFAULT_LIMITS, conflictCheck, escalationCheck } from './escalation.ts';
 import type { EscalateCheck, EscalationLimits } from './escalation.ts';
 import type { ClaimPorts } from './claim-io.ts';
+import { claimStartCheck } from './claim-checks.ts';
 import type {
+  ClaimChecksConfig,
   ItemSnapshot,
   Independence,
   Skip,
@@ -80,6 +82,7 @@ export interface CheckInput {
   readonly repository: string;
   readonly escalation?: EscalationLimits;
   readonly orphanWaitMs?: number;
+  readonly checks?: ClaimChecksConfig;
   readonly isGraceOver?: Details['checksDone'];
 }
 
@@ -344,6 +347,10 @@ export function checkLine(ports: ClaimPorts, input: CheckInput): Op<LineCheck> {
       return { kind: 'skip', code: 'blocker', why: 'dependency added from the Depends on line' };
     }
     if (repaired === 'unknown') return { kind: 'unknown', why: 'dependency repair failed' };
+    const refused = await ctx.use(
+      claimStartCheck(ports, { snapshot: input.snapshot, state, checks: input.checks ?? {} }),
+    );
+    if (refused !== undefined) return refused;
     const fresh = await ctx.use(freshCheck(input, state));
     if (fresh.kind !== 'go') return fresh;
     return refCheck(input, state, markers, fresh.independence);

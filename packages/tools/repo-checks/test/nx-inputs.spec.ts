@@ -12,7 +12,8 @@ const ACTION_FILE = '.github/actions/setup/action.yml';
 const GROUP_PREFIX = 'test-';
 const NO_PACKAGES_GROUPS: readonly string[] = ['test-pr-process'];
 const EVERY_GROUP: readonly string[] = [
-  '{projectRoot}/**/*',
+  '{projectRoot}/*',
+  '{projectRoot}/config/**/*',
   '{workspaceRoot}/nx.json',
   '{workspaceRoot}/pnpm-lock.yaml',
   '{workspaceRoot}/.husky/*',
@@ -98,6 +99,15 @@ describe('[nx-inputs] tools test group cache inputs', () => {
       .filter((name) => !NO_PACKAGES_GROUPS.includes(name))
       .filter((name) => !effective(name).includes(PACKAGES));
     expect(lacking).toStrictEqual([]);
+  });
+
+  it('[nx-inputs] [regression] no test group has a negated input, because it wins over the later lines that name a script', () => {
+    const negated = groupNames.flatMap((name) =>
+      effective(name)
+        .filter((entry) => typeof entry === 'string' && entry.startsWith('!'))
+        .map((entry) => `${name}: ${String(entry)}`),
+    );
+    expect(negated).toStrictEqual([]);
   });
 
   it('[nx-inputs] every name a group input uses is a named input that exists', () => {

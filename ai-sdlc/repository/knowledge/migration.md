@@ -28,7 +28,7 @@ A dogfood child that converts a source file (`packages/*/src` or `tools/scripts`
 
 ## Every new lint rule or feature lands with a sweep issue under its epic
 
-Every new lint rule or feature lands with a sweep issue under its epic. The sweep converts existing code later. Work that touches old files is never blocked by it.
+Every new lint rule or feature lands with a sweep issue under its epic. The sweep converts existing code later. A rule that has no finding on main needs no sweep issue: the plan names the run that shows it. Work that touches old files is never blocked by it.
 
 ## Migration in a plan
 

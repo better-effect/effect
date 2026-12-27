@@ -62,7 +62,7 @@ function moduleEntries(): readonly MappingEntry[] {
       source: 'C08:2337-2349',
     }),
     build(E, 'retry', {
-      replacement: 'retry(op, { times, delay | policy, retryOnError })',
+      replacement: 'retry(op, { times, delay, retryOnError }), or `policy` in place of `delay`',
       target: '@better-effect/schedule',
       introduces: ['retry'],
       fix: 'auto',

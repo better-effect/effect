@@ -8,7 +8,7 @@ const WILDCARDS: ReadonlyMap<string, string> = new Map([
 const WILDCARD_SPLIT = /(\*\*\/|\*\*|\*)/u;
 const REGEXP_SYNTAX = /[$()+.?[\\\]^{|}]/gu;
 
-function matchesGlob(file: string, glob: string): boolean {
+export function matchesGlob(file: string, glob: string): boolean {
   const source = glob
     .split(WILDCARD_SPLIT)
     .map((part) => WILDCARDS.get(part) ?? part.replaceAll(REGEXP_SYNTAX, String.raw`\$&`))

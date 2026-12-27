@@ -27,7 +27,27 @@ export type OrderConfig = Pick<
   | 'mergeInRun'
   | 'commitAllow'
   | 'publicEntries'
+  | 'publishPlanProof'
+  | 'planVocabulary'
+  | 'samePlanFiles'
+  | 'mergeNeedsThreads'
+  | 'runTargets'
 >;
+
+function planChecksOf(
+  config: WiringContext['plan']['config'],
+): Pick<
+  OrderConfig,
+  'publishPlanProof' | 'planVocabulary' | 'samePlanFiles' | 'mergeNeedsThreads' | 'runTargets'
+> {
+  return {
+    ...(config.publishPlanProof === true ? { publishPlanProof: true } : {}),
+    ...(config.planVocabulary === true ? { planVocabulary: true } : {}),
+    ...(config.samePlanFiles === true ? { samePlanFiles: true } : {}),
+    ...(config.mergeNeedsThreads === true ? { mergeNeedsThreads: true } : {}),
+    ...(config.runTargets === undefined ? {} : { runTargets: config.runTargets }),
+  };
+}
 
 export function wipPushOf(config: Pick<DirectorConfig, 'wipPush'>): boolean {
   return config.wipPush ?? DEFAULT_WIP_PUSH;
@@ -46,6 +66,7 @@ export function orderConfigOf(c: Pick<WiringContext, 'plan'>): OrderConfig {
       ? { sessionCheckCommand: config.sessionChecks.command }
       : {}),
     ...(config.publicEntries === undefined ? {} : { publicEntries: config.publicEntries }),
+    ...planChecksOf(config),
     ...(config.commitAllow === undefined ? {} : { commitAllow: config.commitAllow }),
     ...(vendorPolicy.topModels === undefined ? {} : { topModels: vendorPolicy.topModels }),
   };

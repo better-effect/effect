@@ -147,6 +147,7 @@ describe('linked-issues: unit tests generated from this BDD description: Given a
     const tracker = trackerWith([sampleIssue({ number: 30, title: 'first' })]);
     tracker.before('comments', () => {
       tracker.failNext('comments', 'outage');
+      tracker.failNext('comments', 'outage');
     });
     const snapshot = sampleSnapshot({ issue: sampleIssue({ number: OWN, body: '#30' }) });
     const rows = rowsOf(valueOf(await run(linkedIssuesText(tracker, MARKER_TEXTS, snapshot))));

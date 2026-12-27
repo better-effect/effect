@@ -1,6 +1,6 @@
 # Route: in code review, by the condition of the PR
 
-The runner takes this route from data. A session reads it only when its order names it.
+The runner takes this route from data. A session reads it only when its order names it. When the newest verdict asks for changes on the current head, the runner does the row `code-changes-swap-repair` and starts no session.
 
 <switch>
 

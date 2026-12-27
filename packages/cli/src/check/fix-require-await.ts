@@ -6,6 +6,7 @@ import {
   LEFT_NOT_ALLOW_LISTED,
   LEFT_NOT_AN_ARROW,
   LEFT_NOT_A_SINGLE_RETURN,
+  LEFT_PROMISE_HIDDEN,
   REQUIRE_AWAIT_RULE,
   editFilesOf,
   hasCommentIn,
@@ -14,6 +15,7 @@ import {
   resolveVariable,
   siteLinter,
   siteOfRule,
+  terminatorAt,
   testFilesOf,
 } from './fix-sites.ts';
 import type { FixPlanRecord, LeftPlan, SitePosition, TextEdit } from './fix-sites.ts';
@@ -36,7 +38,9 @@ const RECORDER_RULE = `${RECORDER_PLUGIN}/arrows`;
 
 const ARROW_TOKEN = '=>';
 
-const PROMISE_RESOLVE = 'Promise.resolve';
+const PROMISE = 'Promise';
+
+const PROMISE_RESOLVE = `${PROMISE}.resolve`;
 
 const UNDEFINED_NAME = 'undefined';
 
@@ -98,10 +102,16 @@ function planOf(node: ArrowNode, arrow: AST.Token, sourceCode: SourceCode): Arro
   if (value !== undefined && !isAllowed(value, sourceCode)) {
     return leftPlan(LEFT_NOT_ALLOW_LISTED);
   }
+  const promise = resolveVariable(sourceCode.getScope(node), PROMISE);
+  if (promise !== undefined && promise.defs.length > 0) return leftPlan(LEFT_PROMISE_HIDDEN);
   const argument = value === undefined ? '' : sourceCode.getText(value);
   return {
     kind: 'rewrite',
-    edit: { start: arrow.range[1], end, text: ` ${PROMISE_RESOLVE}(${argument})` },
+    edit: {
+      start: arrow.range[1],
+      end,
+      text: ` ${PROMISE_RESOLVE}(${argument})${terminatorAt(sourceCode, end, true)}`,
+    },
   };
 }
 

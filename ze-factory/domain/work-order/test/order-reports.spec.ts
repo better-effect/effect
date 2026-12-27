@@ -64,7 +64,7 @@ function context(files = memoryFolder()): ScratchContext {
   };
 }
 
-describe('reported inputs of an order: unit tests generated from this BDD description: Given a red review, a code review or a green order, When the director builds its inputs before the session, Then a red review gets its scratch worktree note and the test report with the logs, the gate logs of the RED run and the diff of the RED commit (ADOR-01), a code review and a green order get the gate logs of the last hand-off run or the none index and run no spec (ADOR-02, ADOR-03), a code review also gets the frozen diff of the local clone (ADOR-05), and the states are the three that need reports (ADOR-04)', () => {
+describe('reported inputs of an order: unit tests generated from this BDD description: Given a red review, a code review or a green order, When the director builds its inputs before the session, Then a red review gets its scratch worktree note and the test report with the logs, the gate logs of the RED run the diff of the RED commit and the diff since the last RED round (ADOR-01), a code review and a green order get the gate logs of the last hand-off run or the none index and run no spec (ADOR-02, ADOR-03), a code review also gets the frozen diff of the local clone (ADOR-05), and the states are the three that need reports (ADOR-04)', () => {
   it('[ADOR-01] a red review gets the scratch note, the test report and the log of the spec (valid)', async () => {
     const files = memoryFolder({
       [`${TREE}/${SPEC}`]: 'spec',
@@ -101,6 +101,9 @@ describe('reported inputs of an order: unit tests generated from this BDD descri
     expect(names).toContain('gate-logs/index.md');
     expect(files.texts.get(`${SAMPLE_RUN_DIR}/inputs/red-commit.patch`)).toContain(
       'none: no RED READY marker is on record',
+    );
+    expect(files.texts.get(`${SAMPLE_RUN_DIR}/inputs/diff-since-last-red.patch`)).toContain(
+      'none: this is the first RED round',
     );
     expect(files.texts.get(`${SAMPLE_RUN_DIR}/inputs/test-report.md`)).toContain(SPEC);
   });
@@ -158,7 +161,18 @@ describe('reported inputs of an order: unit tests generated from this BDD descri
     expect(FROZEN_DIFF_STATES).toStrictEqual(['code-review']);
   });
 
-  it('[ADOR-04] the report states are red review, code review and green (valid)', () => {
+  it('[ADOR-04] the report states are red review, code review and green, each gets the index of the gate logs, and only a red review gets a test report (valid)', async () => {
+    const withIndex: string[] = [];
+    const withReport: string[] = [];
+    for (const state of REPORT_STATES) {
+      const facts = { tree: TREE, list: [], markers: [] };
+      const out = valueOf(await run(reportedInputs(context(), target(state), facts)));
+      const names = out.kind === 'measured' ? out.refs.map((ref) => ref.name) : [];
+      if (names.includes('gate-logs/index.md')) withIndex.push(state);
+      if (names.includes('test-report.md')) withReport.push(state);
+    }
+    expect(withIndex).toStrictEqual(REPORT_STATES);
+    expect(withReport).toStrictEqual(SPEC_REPORT_STATES);
     expect(SPEC_REPORT_STATES).toStrictEqual(['red-review']);
     expect(GATE_LOG_STATES).toStrictEqual(['code-review', 'green']);
     expect(REPORT_STATES).toStrictEqual(['red-review', 'code-review', 'green']);

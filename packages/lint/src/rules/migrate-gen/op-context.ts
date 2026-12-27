@@ -16,6 +16,7 @@ import type { CoreNames } from '../../kit/core-ops.ts';
 import { isEffectBinding } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import type { Edit } from '../../kit/edits.ts';
+import { variableNamed } from '../../kit/imports.ts';
 import { descendantsOf } from '../migrate-services/edits.ts';
 import { declaredVariablesAt, scopeAt } from '../../kit/node-guards.ts';
 
@@ -108,15 +109,10 @@ function isDroppedMember(variable: Variable, env: TidyEnv): boolean {
 }
 
 function hidesOuterName(fn: NodeRecord, name: string, env: TidyEnv): boolean {
-  const own = scopeAt(env.sourceCode, fn);
-  if (own === null) return false;
-  let scope = own.upper;
-  while (scope !== null) {
-    const found = scope.set.get(name);
-    if (found !== undefined && found.defs.length > 0 && !isDroppedMember(found, env)) return true;
-    scope = scope.upper;
-  }
-  return false;
+  const outer = scopeAt(env.sourceCode, fn)?.upper ?? null;
+  const isHidden = (found: Variable): boolean =>
+    found.defs.length > 0 && !isDroppedMember(found, env);
+  return variableNamed(outer, name, isHidden) !== undefined;
 }
 
 function takenNames(sourceCode: SourceCode): Set<string> {

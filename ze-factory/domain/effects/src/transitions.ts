@@ -7,7 +7,11 @@ import type {
   TransitionTable,
 } from '@better-effect/zf-process-rules';
 import type { ResultProblem } from '@better-effect/zf-work-order';
-import { swapEvidenceProblem, notWorkerRows } from '@better-effect/zf-process-rules';
+import {
+  closeEvidenceProblem,
+  swapEvidenceProblem,
+  notWorkerRows,
+} from '@better-effect/zf-process-rules';
 import { outcomeProblems } from './outcome-rules.ts';
 
 export {
@@ -170,6 +174,7 @@ export function checkSwap(
 
 function closeReason(row: RowRule, state: WorkState, f: SwapFacts): string | undefined {
   if (!row.from.some((stage) => stage === state)) return `${row.key} does not start in ${state}`;
+  if (row.settledFrom?.includes(state) === true) return closeEvidenceProblem(row, f.evidence);
   return eventsProblem(row, f.postedMarkers) ?? evidenceProblem(row, f);
 }
 

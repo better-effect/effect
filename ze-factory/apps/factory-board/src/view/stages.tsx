@@ -15,6 +15,7 @@ const repairs: Readonly<Record<string, string>> = Object.freeze({
   'red-handoff-swap-repair': 'Restore test handoff',
   'approval-swap-repair': 'Restore approval',
   'green-handoff-swap-repair': 'Restore code handoff',
+  'code-changes-swap-repair': 'Restore change request',
 });
 const goals: Readonly<Record<string, string>> = Object.freeze({
   plan: 'Read the request, identify the files and describe how to prove the result. A reviewer needs enough detail to catch a bad plan before anyone writes code.',
@@ -118,6 +119,8 @@ const reasons: Readonly<Record<string, string>> = Object.freeze({
     'Review comments remain unresolved. The developer must respond before the change can move on.',
   'code-changes':
     'The reviewer found a problem. The developer fixes it and requests another review.',
+  'code-changes-swap-repair':
+    'The reviewer asked for changes but the stage did not change. Restore the return.',
   'merge-new-head':
     'Someone pushed new code after approval. The previous approval no longer covers this version.',
   'merge-not-ready': 'A requirement for merging is no longer met. The developer must fix it.',

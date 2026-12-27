@@ -48,7 +48,7 @@ export function swapExampleOfState(state: WorkState): SwapExample | undefined {
     case 'merge':
       return { to: 'green', row: 'merge-return' };
     case 'decide':
-      return undefined;
+      return { to: 'approval', row: 'agreed-pick' };
     default:
       return state satisfies never;
   }

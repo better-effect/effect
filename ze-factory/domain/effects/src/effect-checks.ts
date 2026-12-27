@@ -167,9 +167,10 @@ function checkDisputeAnswer(
 
 function checkAcceptedSha(fields: ReadonlyMap<string, string>, f: CheckFacts): string | undefined {
   const sha = fields.get('sha');
-  return sha !== undefined && f.runCommits.includes(sha)
+  const head = f.pushedHead ?? f.remoteHead;
+  return sha !== undefined && (f.runCommits.includes(sha) || sha === head)
     ? undefined
-    : 'sha= must be a commit of this run';
+    : 'sha= must be a commit of this run or the head of the branch';
 }
 
 function checkFrozen(fields: ReadonlyMap<string, string>, f: CheckFacts): string | undefined {
@@ -354,12 +355,13 @@ export function checkVerdictStatus(
 export function checkCloseComment(
   e: Extract<ResultEffect, { kind: 'close-issue' }>,
   verdictIndex: number | undefined,
+  settledURL?: string,
 ): string | undefined {
-  if (verdictIndex === undefined) return 'no approving verdict comment is in the list';
+  const link = verdictIndex === undefined ? settledURL : `{{url:${String(verdictIndex)}}}`;
+  if (link === undefined) return 'no approving verdict comment is in the list';
   const word = e.reason === 'completed' ? 'Verified' : 'Not needed';
-  return e.comment === `${word}: {{url:${String(verdictIndex)}}}`
-    ? undefined
-    : `the comment must be "${word}: {{url:${String(verdictIndex)}}}"`;
+  const wanted = `${word}: ${link}`;
+  return e.comment === wanted ? undefined : `the comment must be "${wanted}"`;
 }
 
 export interface AskerCheck {

@@ -1,8 +1,8 @@
-import { all, map, recover } from '@better-effect/core';
+import { all, map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attemptGit } from '@better-effect/zf-model';
-import type { ItemSnapshot, QueueState, TrackerError, WorkState } from '@better-effect/zf-model';
+import { attemptGit, errorText } from '@better-effect/zf-model';
+import type { ItemSnapshot, QueueState, WorkState } from '@better-effect/zf-model';
 import type {
   GitPort,
   IssueTrackerPort,
@@ -24,6 +24,7 @@ import { groupFacts, removedAtOf } from './queue-group.ts';
 import type { GroupFacts } from './queue-group.ts';
 import { fromKit } from './order-kit.ts';
 import type { DiffAndBranch, KitAsk, LinkedFacts, LogFacts, OrderKit } from './order-kit.ts';
+import { readTwice } from './read-twice.ts';
 import { planChangesText, wantsPlanChanges } from './plan-changes.ts';
 import { historyText, threadsText, wantsHistory, wantsThreads } from './thread-inputs.ts';
 
@@ -49,12 +50,8 @@ export interface CollectInput {
 }
 
 function readLog(tracker: PullRequestPort, run: number): Op<string> {
-  return recover(
-    map(tracker.failedLog(run), (text) => logTail(text)),
-    {
-      TrackerError: (error: TrackerError): string =>
-        `${LOG_FAILED}${error.class}: ${error.message}\n`,
-    },
+  return map(readTwice(tracker.failedLog(run)), (read) =>
+    read.ok ? logTail(read.value) : `${LOG_FAILED}${errorText(read.error)}\n`,
   );
 }
 

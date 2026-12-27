@@ -152,7 +152,10 @@ describe('core/scope behaviour rows', () => {
   it('[B-Effect-coreconc01-68] aborting a run or leaving the scope aborts the running children and runs both abort listeners', async () => {
     const log: string[] = [];
     const controller = abortController();
-    controller.signal.addEventListener('abort', () => log.push('parent'), { once: true });
+    const parent = (async () => {
+      await rejectionOf(untilAborted(controller.signal));
+      log.push('parent');
+    })();
     const waiting = await started(
       scope(async (s) => {
         s.spawn(watcher('child', log));
@@ -163,6 +166,7 @@ describe('core/scope behaviour rows', () => {
     );
     controller.abort('halt');
     await waiting.pending;
+    await parent;
     expect(log).toStrictEqual(['parent', 'child:aborted']);
     const left: string[] = [];
     await settledPlain(

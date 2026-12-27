@@ -8,10 +8,10 @@
 
 <do>
 
-- Estimate the added lines. Deleted lines are free. Do not count lines of test spec files.
+- Estimate the added lines, without deleted lines and lines of test spec files.
 - Count formatter-only re-indentation without whitespace. Plan it as its own commit.
 - Do not count a commit that only renames names.
-- When you have the planned edits as a patch, count the added lines of the patch. Do not estimate.
+- When you have the planned edits as a patch, count its added lines.
 - Over the hard limit, split the issue. Do not ask for an exception.
 
 </do>

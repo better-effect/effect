@@ -10,7 +10,7 @@
   - Red: the event is the tests ready marker. The row is `red-handoff-swap-repair`. A plan verdict that approves a plan with no RED files gives `red-no-red-files-repair`.
   - Red review: the event is a test verdict that approves the `sha=` of the newest tests ready marker. The row is `tests-approve`, with no event.
   - Green: the event is the implementation ready marker for the head of the PR. The row is `green-handoff-swap-repair`. A code verdict that approves after it gives `approval-swap-repair`.
-  - Code review: the event is a code verdict that approves the current head. The row is `code-approve`, with no event.
+  - Code review: the event is a code verdict that approves the current head. The row is `code-approve`, with no event. A code verdict that asks for changes on the current head gives `code-changes-swap-repair`: the runner does that move with no session.
   - Merge: the event is the queued marker, or the queue request. The recovery of the row `merge-queue` applies.
 - The claim of a repair follows the rules of claiming work. The repair holds the claim of the label state, and the row ends with the release of the row.
 

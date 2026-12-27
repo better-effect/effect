@@ -10,10 +10,13 @@ function authorOf(row: Row): string {
   return user === undefined ? '' : textOrEmpty(user, 'login');
 }
 
+function associationOf(row: Row): string {
+  return textField(row, 'author_association') ?? 'NONE';
+}
+
 export function trustedOf(row: unknown, trust: AuthorTrust): boolean {
   if (!isRecord(row)) return false;
-  const association = textField(row, 'author_association') ?? 'NONE';
-  return isTrustedAuthor({ login: authorOf(row), association }, trust);
+  return isTrustedAuthor({ login: authorOf(row), association: associationOf(row) }, trust);
 }
 
 export function toComment(row: unknown, trust: AuthorTrust): TrackerComment | undefined {
@@ -29,6 +32,7 @@ export function toComment(row: unknown, trust: AuthorTrust): TrackerComment | un
     updatedAt: textField(row, 'updated_at') ?? created,
     body: textOrEmpty(row, 'body'),
     trusted: trustedOf(row, trust),
+    association: associationOf(row),
   };
 }
 
@@ -45,5 +49,6 @@ export function toReview(row: unknown, trust: AuthorTrust): TrackerReview | unde
     submittedAt: textOrEmpty(row, 'submitted_at'),
     url: textOrEmpty(row, 'html_url'),
     trusted: trustedOf(row, trust),
+    association: associationOf(row),
   };
 }

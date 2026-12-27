@@ -1,5 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { asNode, isRecord, nodesOf } from '../../kit/ast.ts';
+import { asNode, isRecord, nodesOf, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { calleeOfCall } from '../../kit/call-shapes.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
@@ -56,6 +56,17 @@ function staticLayerOf(member: NodeRecord, bindings: Bindings): StaticLayer | un
   return { name, member: kind, value };
 }
 
+export type ConstHead = 'export const' | 'const';
+
+const EXPORTED_CONST: ConstHead = 'export const';
+
+export function constHeadAt(declaration: NodeRecord): ConstHead {
+  const parent = parentOf(declaration)?.['type'];
+  return parent === 'BlockStatement' || parent === 'StaticBlock' || parent === 'SwitchCase'
+    ? 'const'
+    : EXPORTED_CONST;
+}
+
 export function factoryConstName(className: string, member: string): string {
   return `${depKey(className)}${member.charAt(0).toUpperCase()}${member.slice(1)}`;
 }
@@ -81,6 +92,7 @@ export function factoryConstants(
   className: string,
   members: readonly NodeRecord[],
   bindings: Bindings,
+  head: ConstHead = EXPORTED_CONST,
 ): string | undefined {
   const key = depKey(className);
   const lines: string[] = [];
@@ -90,7 +102,7 @@ export function factoryConstants(
     const entry = typedEntry(sourceCode, layer.member, key, layer.value, className);
     if (entry === undefined) return undefined;
     const constant = factoryConstName(className, layer.name);
-    lines.push(`export const ${constant} = {\n  ${entry},\n};`);
+    lines.push(`${head} ${constant} = {\n  ${entry},\n};`);
   }
   return lines.join('\n');
 }

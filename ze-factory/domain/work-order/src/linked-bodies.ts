@@ -1,7 +1,8 @@
 import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { errorText, readOf } from '@better-effect/zf-model';
+import { errorText } from '@better-effect/zf-model';
+import { readTwice } from './read-twice.ts';
 import type { ItemSnapshot } from '@better-effect/zf-model';
 import { watchedOf } from '@better-effect/zf-ports';
 import type { IssueTrackerPort } from '@better-effect/zf-ports';
@@ -34,7 +35,7 @@ export function linkedBodyWhat(body: LinkedBody): string {
 
 function bodyOf(tracker: IssueTrackerPort, ref: LinkedRef): Op<LinkedBody> {
   return op('read-linked-body')(async (ctx) => {
-    const issue = await ctx.use(readOf(watchedOf(tracker).issue(ref.number)));
+    const issue = await ctx.use(readTwice(watchedOf(tracker).issue(ref.number)));
     if (!issue.ok) return { ...ref, read: false, text: `not read: ${errorText(issue.error)}\n` };
     const { title, url, state, labels, body } = issue.value;
     return {

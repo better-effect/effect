@@ -6,7 +6,12 @@ import { parseEndLine, parseStartLine } from '@better-effect/zf-process-rules';
 import { stateCell } from '@better-effect/zf-state';
 import type { SlotReport, SlotPlan } from '@better-effect/zf-sessions';
 import { postEndLine, postStartLine } from '../src/sweep-lines.ts';
-import { checkSlotNames, takenNames } from '../src/sweep-log.ts';
+import {
+  checkSlotNames,
+  SWEEP_LOG_FIX,
+  SWEEP_LOG_LIMIT_FIX,
+  takenNames,
+} from '../src/sweep-log.ts';
 import type { SweepDeps } from '../src/sweep-log.ts';
 import {
   fakeFiles,
@@ -222,15 +227,26 @@ describe('sweep log: unit tests generated from this BDD description: Given the s
     const first = rigOf(sampleState());
     first.tracker.failNext('comments', 'outage');
     const comments = await checkSlotNames(first.deps, { plans: PLANS, self: SELF })({});
-    expect(comments.kind === 'failure' ? comments.error.message : undefined).toBe(
-      'the sweep log does not load',
+    expect(comments.kind === 'failure' ? comments.error.message : undefined).toMatch(
+      new RegExp(
+        `^the comments of the sweep log #${String(SAMPLE_SWEEP_LOG)} do not load: .+`,
+        'u',
+      ),
     );
     const second = rigOf(sampleState());
     second.tracker.failNext('sweepLog', 'outage');
     const number = await checkSlotNames(second.deps, { plans: PLANS, self: SELF })({});
-    expect(number.kind === 'failure' ? number.error.message : undefined).toBe(
-      'the sweep log does not load',
+    expect(number.kind === 'failure' ? number.error.message : undefined).toMatch(
+      /^the sweep log does not load: .+/u,
     );
+    expect(failedCheck(number).fix).toBe(SWEEP_LOG_FIX);
+  });
+
+  it('[ADSW-61] a comment read that the GitHub budget holds back says to wait and asks no person (exceptional)', async () => {
+    const rig = rigOf(sampleState());
+    rig.tracker.failNext('comments', 'rate-limited');
+    const result = await checkSlotNames(rig.deps, { plans: PLANS, self: SELF })({});
+    expect(failedCheck(result)).toMatchObject({ check: 'sweep-log', fix: SWEEP_LOG_LIMIT_FIX });
   });
 
   it('[ADSW-10] the crash end line of the earlier start comes before the new start line', async () => {

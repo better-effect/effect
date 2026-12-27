@@ -1,7 +1,7 @@
 import { timeout } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { isRecord } from '@better-effect/kernel/guards';
+import { isRecord, propertyOf } from '@better-effect/kernel/guards';
 import { errorText, readOf, valueOp } from '@better-effect/zf-model';
 import type { Read } from '@better-effect/zf-model';
 import type { IssueTrackerPort } from '@better-effect/zf-ports';
@@ -54,8 +54,8 @@ function isHeld(value: unknown): value is Held {
 }
 
 function heldOf(tracker: object): Held | undefined {
-  const found: unknown = Reflect.get(tracker, HELD_KEY);
-  if (isHeld(found)) return found;
+  const found = propertyOf(tracker, HELD_KEY, isHeld);
+  if (found !== undefined) return found;
   if (!Object.isExtensible(tracker)) return undefined;
   const rows = new Map<number, Entry>();
   const made: Held = Object.freeze({

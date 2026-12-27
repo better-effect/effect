@@ -31,6 +31,7 @@
     "../../../tools/scripts/doc-sample-blocks.ts",
     "../../../tools/scripts/doc-sample-model.ts",
     "../../../tools/scripts/docs-samples.ts",
+    "../../../tools/scripts/frozen-diff.ts",
     "../../../tools/scripts/lint-api.ts",
     "../../../tools/scripts/lint-api-casing-names.ts",
     "../../../tools/scripts/lint-api-casing-spelling.ts",

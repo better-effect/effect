@@ -7,9 +7,9 @@ export const RUN_TARGETS: readonly string[] = Object.freeze([
   'build',
   'changed-lint',
 ]);
-export const RUN_TARGET_WORDS =
-  '^(?:test|typecheck|lint|build|changed-lint|test-[a-z][a-z0-9-]{0,60})$';
+export const RUN_TARGET_WORDS = '^[a-z][a-z0-9-]{0,65}$';
 const TARGET_PATTERN: Readonly<RegExp> = Object.freeze(new RegExp(RUN_TARGET_WORDS, 'u'));
+const TEST_GROUP: Readonly<RegExp> = Object.freeze(/^test-[a-z][a-z0-9-]{0,60}$/u);
 export const MAX_RUN_SPECS = 10;
 export const PATCH_MAX = 262_144;
 const SPEC_PATTERN: Readonly<RegExp> = Object.freeze(/^[\w@][\w@.-]*(?:\/[\w@.-]+)*\.spec\.ts$/u);
@@ -17,7 +17,20 @@ const PROJECT_PATTERN: Readonly<RegExp> = Object.freeze(/^[a-z][a-z0-9._-]{0,99}
 const AT_PATTERN: Readonly<RegExp> = Object.freeze(/^[0-9a-f]{7,40}$/u);
 
 export const RUN_TESTS_ALLOWED = `\`run-tests\` names 1 to ${String(MAX_RUN_SPECS)} spec paths, each relative to the root of the repository, each ending in \`.spec.ts\`, with no \`..\`, no absolute path and no word that starts with \`-\`. The optional \`at\` is a commit of the branch, written as 7 to 40 hex characters. The optional \`patch\` is a git unified diff of at most ${String(PATCH_MAX)} bytes: the agent-director applies it in a scratch worktree before the run.`;
-export const RUN_TARGET_ALLOWED = `\`run-target\` names one \`target\` of ${RUN_TARGETS.join(', ')}, or a test group \`test-<name>\`, and one \`project\` that Nx lists (\`pnpm nx show projects\`). The optional \`base\` and \`patch\` are those of \`run-tests\`.`;
+
+function targetAllowed(targets: readonly string[]): string {
+  return `\`run-target\` names one \`target\` of ${targets.join(', ')}, or a test group \`test-<name>\`, and one \`project\` that Nx lists (\`pnpm nx show projects\`${pairNote(targets)}). The optional \`base\` and \`patch\` are those of \`run-tests\`.`;
+}
+
+export function pairNote(targets: readonly string[] = RUN_TARGETS): string {
+  return targets.some((entry) => entry.includes(':'))
+    ? '; an entry `a:b` allows the target `b` of the project `a` only'
+    : '';
+}
+
+export function targetNamesText(targets: readonly string[] = RUN_TARGETS): string {
+  return `${targets.map((entry) => `\`${entry}\``).join(', ')} or a test group \`test-<name>\``;
+}
 
 export function specProblem(spec: string): string | undefined {
   if (spec.startsWith('/') || /^[A-Za-z]:/u.test(spec)) return `${spec}: an absolute path`;
@@ -39,10 +52,15 @@ export function projectProblem(project: string): string | undefined {
   return PROJECT_PATTERN.test(project) ? undefined : `${project}: not a project name`;
 }
 
-export function targetProblem(target: string): string | undefined {
-  return TARGET_PATTERN.test(target)
+export function targetProblem(
+  target: string,
+  project: string,
+  targets: readonly string[] = RUN_TARGETS,
+): string | undefined {
+  const isListed = targets.includes(target) || targets.includes(`${project}:${target}`);
+  return TEST_GROUP.test(target) || (TARGET_PATTERN.test(target) && isListed)
     ? undefined
-    : `${target}: not one of ${RUN_TARGETS.join(', ')} or a test group test-<name>`;
+    : `${target}: not one of ${targets.join(', ')} or a test group test-<name>`;
 }
 
 export interface RunTestsFields {
@@ -75,13 +93,16 @@ export function runTestsProblems(request: RunTestsFields): readonly string[] {
   return own.length === 0 ? [] : [`${own.join('; ')}. ${RUN_TESTS_ALLOWED}`];
 }
 
-export function runTargetProblems(request: RunTargetFields): readonly string[] {
+export function runTargetProblems(
+  request: RunTargetFields,
+  targets: readonly string[] = RUN_TARGETS,
+): readonly string[] {
   const own = [
-    targetProblem(request.target),
+    targetProblem(request.target, request.project, targets),
     projectProblem(request.project),
     request.patch === '' ? 'the patch is empty' : undefined,
   ].filter((item): item is string => item !== undefined);
-  return own.length === 0 ? [] : [`${own.join('; ')}. ${RUN_TARGET_ALLOWED}`];
+  return own.length === 0 ? [] : [`${own.join('; ')}. ${targetAllowed(targets)}`];
 }
 
 export interface ReportNames {
@@ -106,15 +127,22 @@ export function targetLogName(
   return `target-runs/r${String(round)}-${String(ordinal)}-${project}-${target}.log`;
 }
 
-function problemsOfRequest(request: ResultRequest): readonly string[] {
+function problemsOfRequest(
+  request: ResultRequest,
+  targets: readonly string[] | undefined,
+): readonly string[] {
   if (request.kind === 'run-tests') return runTestsProblems(request);
-  return request.kind === 'run-target' ? runTargetProblems(request) : [];
+  return request.kind === 'run-target' ? runTargetProblems(request, targets) : [];
 }
 
 export function runRequestProblemsOf(
   requests: readonly ResultRequest[],
+  targets?: readonly string[],
 ): readonly { readonly path: string; readonly message: string }[] {
   return requests.flatMap((request, index) =>
-    problemsOfRequest(request).map((message) => ({ path: `/requests/${String(index)}`, message })),
+    problemsOfRequest(request, targets).map((message) => ({
+      path: `/requests/${String(index)}`,
+      message,
+    })),
   );
 }

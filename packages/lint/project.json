@@ -25,6 +25,8 @@
         { "env": "FORCE_COLOR" },
         { "env": "NO_COLOR" },
         "lintConfig",
+        "{workspaceRoot}/package.json",
+        "{workspaceRoot}/tsconfig.json",
         "{workspaceRoot}/.jscpd.json",
         "{workspaceRoot}/packages/*/src/**/*.ts",
         "{workspaceRoot}/ze-factory/*/src/**/*.ts",

@@ -1,6 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { errorText, readOf } from '@better-effect/zf-model';
+import { errorText } from '@better-effect/zf-model';
+import { readTwice } from './read-twice.ts';
 import type { WorkState } from '@better-effect/zf-model';
 import { boundHistory, boundThreads } from './input-bounds.ts';
 import type { IssueTrackerPort, PullRequestPort } from '@better-effect/zf-ports';
@@ -35,7 +36,7 @@ function textOf(body: unknown): string {
 
 export function threadsText(tracker: PullRequestPort, pull: number): Op<string> {
   return op('pr-threads')(async (ctx) => {
-    const read = await ctx.use(readOf(tracker.reviewThreads(pull)));
+    const read = await ctx.use(readTwice(tracker.reviewThreads(pull)));
     return textOf(
       read.ok
         ? { pull, ...boundThreads(read.value), error: null }
@@ -46,7 +47,7 @@ export function threadsText(tracker: PullRequestPort, pull: number): Op<string> 
 
 export function historyText(tracker: IssueTrackerPort, issue: number): Op<string> {
   return op('body-history')(async (ctx) => {
-    const read = await ctx.use(readOf(tracker.bodyHistory(issue)));
+    const read = await ctx.use(readTwice(tracker.bodyHistory(issue)));
     return textOf(
       read.ok
         ? { issue, ...boundHistory(read.value.totalCount, read.value.edits), error: null }
