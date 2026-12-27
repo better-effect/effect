@@ -12858,8 +12858,8 @@ export interface TaskSlot<E, R> extends Disposable {
   readonly current: Task<unknown, E> | undefined;
   /** Aborts the current child; resolves when that child has ended (a newer child is not affected). */
   abort(reason?: unknown): Promise<void>;
-  /** Resolves when the slot holds no running child. Abort rejects only this wait. */
-  idle(signal?: AbortSignal): Promise<void>;
+  /** Resolves once no child is running, children started after the call included. Abort rejects only this wait. */
+  whenEmpty(signal?: AbortSignal): Promise<void>;
   /** Aborts the current child without waiting (the scope still awaits its cleanup before it ends). */
   [Symbol.dispose](): void;
 }
@@ -12878,8 +12878,8 @@ export interface TaskMap<E, R> extends Disposable {
   readonly size: number;
   /** Aborts every running child; resolves when they have all ended. */
   abort(reason?: unknown): Promise<void>;
-  /** Resolves when no child is running. Abort rejects only this wait. */
-  idle(signal?: AbortSignal): Promise<void>;
+  /** Resolves once no child is running, children started after the call included. Abort rejects only this wait. */
+  whenEmpty(signal?: AbortSignal): Promise<void>;
   /** Aborts every running child without waiting (the scope still awaits their cleanup before it ends). */
   [Symbol.dispose](): void;
 }
@@ -13006,7 +13006,7 @@ Rules are numbered S-sync-nn. "Tested by" lists the behaviour statements (B-ids)
 - **S-sync-32** **Failures.** An abort that the slot or map itself caused (replace, `abort`, dispose) is never reported as a failure. A child aborted from outside (its handle, its own signal) is ignored. A child's typed failure or defect fails the owning scope, which aborts its siblings (RT-02); a child that may fail is wrapped with `settle`.
   - ⚑ D-38 / Q-B-coreconc02-05, Q-B-coreconc02-01 (recommended, not decided).
   - Tested by: B-FiberHandle-coreconc02-{06, 08}. Of these, written as open (assumed answer, matches this rule): B-FiberHandle-coreconc02-{06, 08}.
-- **S-sync-33** **`abort` and `idle`.** `abort()` aborts the running child (or children) and resolves when those have ended, even if a newer child was installed meanwhile (the newer one is not touched). `idle(signal)` resolves when nothing is running; aborting its signal rejects only that wait. After the owning scope has ended, `size` is 0.
+- **S-sync-33** **`abort` and `whenEmpty`.** `abort()` aborts the running child (or children) and resolves when those have ended, even if a newer child was installed meanwhile (the newer one is not touched). `whenEmpty(signal)` resolves when nothing is running, children started after the call included; aborting its signal rejects only that wait. After the owning scope has ended, `size` is 0.
   - Tested by: B-FiberHandle-coreconc02-{07, 09}; B-FiberMap-coreconc02-08.
   - Re-based in the behaviour final pass (29 Nov): B-FiberMap-coreconc02-06 (written for another answer; see "Statements re-based in the behaviour final pass").
 
@@ -13050,7 +13050,7 @@ This package has **no typed failures**: nothing here adds to an op's `E`.
 | What | Raised by | Kind | When |
 |---|---|---|---|
 | `RangeError` | `channel`, `topic`, `semaphore`, `drain`, `acquire`, `tryAcquire` | defect, thrown synchronously | Size or count NaN, negative, fractional, or out of range; `permits` above `capacity` (⚑ D-48 / Q-B-coreconc03-01, Q-B-coreconc04-02) |
-| `signal.reason` | every wait (`send`, `receive`, `publish`, `acquire`, `gate.wait`, `idle`) | abort (rejection) | The caller's signal aborted; the waiter is removed and nothing is lost |
+| `signal.reason` | every wait (`send`, `receive`, `publish`, `acquire`, `gate.wait`, `whenEmpty`) | abort (rejection) | The caller's signal aborted; the waiter is removed and nothing is lost |
 | `AbortError` `DOMException` | `taskSlot` / `taskMap` | abort reason given to a replaced child | `ifBusy: 'replace'`, `abort()`, disposal of the slot or map |
 | (none) | `send`/`publish` refused, channel ended | values: `false`, `undefined` | Closed, dropped, ended (⚑ D-06) |
 
