@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-5@20261227T041844Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "return-a-pr-that-failed-to-merge",
+  "summary": "Return #2697 to green. The merge queue ejected PR #5096 after Gates failed tools:changed-lint in packages/lint/test/presets.spec.ts, a file in the PR diff. The approved head is unchanged.",
+  "verification": "inputs/pr-comments.json records test approval 8097844161 at frozen 5e58c9db before implementation and code approval 8100858878 at c95697a52759971db381311729cb750ca183f5c8, matching pr.json and queue-state.json. pr-checks.json shows 16/16 successful head checks, pr-threads.json zero threads. The code review reports 255 passing cases across 14 specs. Evidence for inputs/issue.md criteria follows.\n1. For a typed non-ok Result, unreachable(r.kind) reports the remaining kinds and r once (NUR-01–08, 22, 30).\n2. Accepting the suggestion gives panic(causeOf(r)) with missing imports once and no autofix (NUR-09–11).\n3. Handling every kind first leaves never and no report (NUR-12, 13, 20).\n4. Without types, lint stays silent and does not throw (NUR-18).\n5. Unproven values, unrelated callees and excluded guards stay silent (NUR-14–17, 19, 21, 23–29).\n6. Maintainers get one registered, typed, repository-only suggestion rule with root warn and changed error (catalogue, exports, repo-rule-settings and baseline specs, rule-settings.ts in diff.patch).\n7. Upgrading preserves preset membership and existing messages (presets, presets-members, repo-scopes and catalogue-contracts specs).\n8. Maintainers expect all gates green. Head runner checks passed, but queue-state.json shows removal for failed_checks after enrollment. failed-logs/52053973923.log reports Gates failed tools:changed-lint on @better-effect/kernel-boundary at packages/lint/test/presets.spec.ts:112:29. files-changed.txt and diff.patch show this file changed near line 178, ruling out an external retry.",
+  "effects": [
+    {"kind":"comment","on":"issue","marker":"queue-ejected","bodyFile":"bodies/queue-ejected.md"},
+    {"kind":"swap-state-label","from":"merge","to":"green","row":"merge-return"}
+  ],
+  "trace": {
+    "read": ["ai-sdlc/common-knowledge/review/queue-state.md"],
+    "offPath": []
+  }
+}
