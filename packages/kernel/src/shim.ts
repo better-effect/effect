@@ -37,19 +37,85 @@ function notify(listener: AbortListener, event: AbortNotice): void {
   }
 }
 
+function protectedListen(source: AbortSignal, listener: () => void): void {
+  const host: unknown = Reflect.get(globalThis, 'process');
+  if (typeof host !== 'object' || host === null) return;
+  const load: unknown = Reflect.get(host, 'getBuiltinModule');
+  if (typeof load !== 'function') return;
+  const events: unknown = Reflect.apply(load, host, ['node:events']);
+  if (typeof events !== 'function') return;
+  const add: unknown = Reflect.get(events, 'addAbortListener');
+  if (typeof add === 'function') Reflect.apply(add, events, [source, listener]);
+}
+
+function subscribe(source: AbortSignal, heard: () => void, until: AbortSignal): void {
+  const backup = (): void => {
+    heard();
+  };
+  source.addEventListener('abort', heard);
+  protectedListen(source, backup);
+  until.addEventListener('abort', () => {
+    source.removeEventListener('abort', heard);
+    source.removeEventListener('abort', backup);
+  });
+}
+
+function watch(sources: ReadonlySet<AbortSignal>, abort: Abort): () => void {
+  const cleanup = new AbortController();
+  const reported = new Set<AbortSignal>();
+  const settle = (reason: unknown): void => {
+    if (cleanup.signal.aborted) return;
+    cleanup.abort();
+    abort(reason);
+  };
+  for (const source of sources) {
+    const heard = (): void => {
+      if (!source.aborted) return;
+      reported.add(source);
+      const pending = [...sources].find((peer) => peer.aborted && !reported.has(peer));
+      if (pending === undefined) settle(source.reason);
+      else
+        queueMicrotask(() => {
+          settle(pending.reason);
+        });
+    };
+    subscribe(source, heard, cleanup.signal);
+  }
+  return () => {
+    cleanup.abort();
+  };
+}
+
 class ShimAbortSignal {
   onabort: AbortHandler | null = null;
   #aborted = false;
   #reason: unknown;
   #listeners: readonly Registration[] = [];
-  #sources: readonly ShimAbortSignal[] = [];
-  #dependents: readonly ShimAbortSignal[] = [];
+  #release: () => void = () => undefined;
+  readonly #roots = new Set<AbortSignal>();
+  readonly #dependents = new Set<ShimAbortSignal>();
 
-  static follow(source: AbortSignal, joined: AbortSignal): boolean {
-    if (!(source instanceof ShimAbortSignal && joined instanceof ShimAbortSignal)) return false;
-    source.#dependents = [...source.#dependents, joined];
-    joined.#sources = [...joined.#sources, source];
-    return true;
+  static any(signals: Iterable<AbortSignal>): ShimAbortSignal {
+    let abort: Abort = () => undefined;
+    const joined = new ShimAbortSignal((own) => {
+      abort = own;
+    });
+    const sources = new Set<AbortSignal>();
+    for (const signal of signals) {
+      if (signal.aborted) {
+        sources.add(signal);
+        break;
+      }
+      for (const root of ShimAbortSignal.#rootsOf(signal)) sources.add(root);
+    }
+    const done = [...sources].find((source) => source.aborted);
+    if (done === undefined) joined.#follow(sources, abort);
+    else abort(done.reason);
+    return joined;
+  }
+
+  static #rootsOf(signal: AbortSignal): Iterable<AbortSignal> {
+    return signal instanceof ShimAbortSignal && signal.#roots.size > 0 ? signal.#roots : [signal];
   }
 
   constructor(start: (abort: Abort) => void) {
@@ -94,11 +160,11 @@ class ShimAbortSignal {
       listener,
       owner,
       expire: () => {
-        this.#drop(registration);
+        if (owner?.aborted === true) this.#drop(registration);
       },
     };
     this.#listeners = [...this.#listeners, registration];
-    owner?.addEventListener('abort', registration.expire, { once: true });
+    owner?.addEventListener('abort', registration.expire);
   }
 
   #drop(registration: Registration): void {
@@ -106,21 +172,32 @@ class ShimAbortSignal {
     registration.owner?.removeEventListener('abort', registration.expire);
   }
 
-  #abort(reason: unknown = reasonNamed('AbortError', 'the operation was aborted')): void {
-    for (const signal of this.#commit(reason)) signal.#fire();
+  #follow(sources: ReadonlySet<AbortSignal>, abort: Abort): void {
+    const foreign = new Set<AbortSignal>();
+    for (const source of sources) {
+      this.#roots.add(source);
+      if (source instanceof ShimAbortSignal) source.#dependents.add(this);
+      else foreign.add(source);
+    }
+    if (foreign.size > 0) this.#release = watch(foreign, abort);
   }
 
-  #commit(reason: unknown): readonly ShimAbortSignal[] {
-    if (this.#aborted) return [];
+  #abort(reason: unknown = reasonNamed('AbortError', 'the operation was aborted')): void {
+    if (this.#aborted) return;
+    const targets = [this, ...this.#dependents];
+    this.#dependents.clear();
+    for (const signal of targets) signal.#commit(reason);
+    for (const signal of targets) signal.#fire();
+  }
+
+  #commit(reason: unknown): void {
     this.#aborted = true;
     this.#reason = reason;
-    for (const source of this.#sources) {
-      source.#dependents = source.#dependents.filter((known) => known !== this);
+    for (const root of this.#roots) {
+      if (root instanceof ShimAbortSignal) root.#dependents.delete(this);
     }
-    this.#sources = [];
-    const dependents = this.#dependents;
-    this.#dependents = [];
-    return [this, ...dependents.flatMap((dependent) => dependent.#commit(reason))];
+    this.#roots.clear();
+    this.#release();
   }
 
   #fire(): void {
@@ -162,27 +239,27 @@ function abortedSignal(reason?: unknown): AbortSignal {
   return controller.signal;
 }
 
-function anySignal(signals: Iterable<AbortSignal>): AbortSignal {
-  const controller = new AbortController();
-  const sources: AbortSignal[] = [];
-  for (const source of signals) {
-    if (source.aborted) {
-      controller.abort(source.reason);
-      break;
+function createAny(): (signals: Iterable<AbortSignal>) => AbortSignal {
+  const joins = new WeakMap<AbortSignal, ReadonlySet<AbortSignal>>();
+  return (signals) => {
+    const controller = new AbortController();
+    const sources = new Set<AbortSignal>();
+    for (const signal of signals) {
+      if (signal.aborted) {
+        sources.add(signal);
+        break;
+      }
+      for (const root of joins.get(signal) ?? [signal]) sources.add(root);
     }
-    sources.push(source);
-    if (ShimAbortSignal.follow(source, controller.signal)) continue;
-    source.addEventListener(
-      'abort',
-      () => {
-        if (!source.aborted) return;
-        const earlier = sources.find((peer) => peer !== source && peer.aborted) ?? source;
-        controller.abort(earlier.reason);
-      },
-      { signal: controller.signal },
-    );
-  }
-  return controller.signal;
+    const done = [...sources].find((source) => source.aborted);
+    if (done === undefined) {
+      watch(sources, (reason) => {
+        controller.abort(reason);
+      });
+      joins.set(controller.signal, sources);
+    } else controller.abort(done.reason);
+    return controller.signal;
+  };
 }
 
 function timeoutSignal(ms: number): AbortSignal {
@@ -217,7 +294,7 @@ function install(): void {
   }
   fill(globalThis, 'AbortSignal', new AbortController().signal.constructor);
   fill(AbortSignal, 'abort', abortedSignal);
-  fill(AbortSignal, 'any', anySignal);
+  fill(AbortSignal, 'any', createAny());
   fill(AbortSignal, 'timeout', timeoutSignal);
   fill(AbortSignal.prototype, 'throwIfAborted', throwIfAborted);
 }
