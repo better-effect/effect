@@ -21,19 +21,79 @@ The upgrade command migrates Effect code and writes a migration report.
 
 The check command verifies a migrated tree.
 
-## upgrade: bundle size of a Worker
+## upgrade
 
-Cloudflare receives the bundle of wrangler, not the bundle of rslib. The bench of `upgrade` therefore measures both when a tree, before or after the migration, has a `wrangler.json`, `wrangler.jsonc` or `wrangler.toml` in its folder. In that tree it starts wrangler through `pnpm exec` and does these steps:
+Run it in the root folder of the project. It rewrites the Effect code, installs the packages, repairs type errors, checks the result and writes a report.
 
-1. It asks the wrangler of your project for its version.
-2. It runs the `deploy` command of wrangler as a dry run into a temporary folder.
-3. It does the same dry run again with minified output.
+```sh
+pnpm exec better-effect upgrade
+```
 
-Nothing is deployed, and the temporary folder is removed. The CLI does not depend on wrangler: the command is the wrangler of your project.
+It starts only with a clean git tree, a `package.json`, a lockfile and a Node version that `engines.node` allows. Otherwise it stops with exit code 6 and changes no file.
 
-The `## Bundle size` section of `report.md` names the minified size and the gzip size of each rslib entry and each Workers entry, before and after. `harness.json` also holds the unminified sizes of the Worker. A Workers entry is a `.js` or `.mjs` file at the top of the output folder, named by its base name. When two such files share a base name, such as `chat.js` and `chat.mjs`, each entry has the whole file name. Folders, source maps, WebAssembly and other files are not counted.
+### `--only <glob>`
 
-When wrangler does not run, the dry run fails or it leaves no module, the report holds a note in place of the Workers numbers. For a project without wrangler the note says `pnpm add -D wrangler`. No limit applies to the Workers sizes, and they do not change the exit code.
+The rewrite step changes only the files whose path matches the glob. The path starts at the project root, for example `src/orders/load.ts`. The other steps still work on the whole project: they can change an entry file or repair a type error outside the glob, and the check also reports Effect code there.
+
+```sh
+pnpm exec better-effect upgrade --only 'src/orders/**'
+```
+
+### `--no-bench`
+
+Skips the benchmark. Without this flag, the run compares the tests, the bundle size, the type check time and the speed before and after the migration. A missed benchmark limit is in the report and does not change the exit code. When the test results differ, the exit code is 4, unless findings, type errors or an internal failure give their own code.
+
+```sh
+pnpm exec better-effect upgrade --no-bench
+```
+
+### `--report-dir <dir>`
+
+Writes the report to this folder of the project. The default is `be-migration`. The folder holds `report.md`, `report.json` and `upgrade.json`, and `harness.json` when the benchmark finished. The check command reads an earlier report only from `be-migration`.
+
+```sh
+pnpm exec better-effect upgrade --report-dir reports/migration
+```
+
+## check
+
+Run it in the root folder of the project. It looks for Effect code that is left and for lint findings. The exit code is 0 with no finding and 1 with findings. It writes every finding to `be-check.jsonl`.
+
+```sh
+pnpm exec better-effect check
+```
+
+### `--format=text|json|agent`
+
+Sets the form of the output. `text` is the default and prints up to 200 findings with a summary. `json` prints one object for a program. `agent` prints a small batch of findings and the next command to run.
+
+```sh
+pnpm exec better-effect check --format=json
+```
+
+### `--batch-size <n>`
+
+Sets how many findings `--format=agent` prints. The default is 10. The flag needs `--format=agent`.
+
+```sh
+pnpm exec better-effect check --format=agent --batch-size 5
+```
+
+### `--fix`
+
+Applies the mechanical fixes, then checks the project. Add file names to limit the fixes to these files. In a terminal, it asks before it writes, and it can ask to hand the rest to an installed AI agent. It works with the `text` format only.
+
+```sh
+pnpm exec better-effect check --fix src/orders/load.ts
+```
+
+### `--yes`
+
+Applies the mechanical fixes without the question. The flag needs `--fix`.
+
+```sh
+pnpm exec better-effect check --fix --yes
+```
 
 ## check: which presets run
 
@@ -59,7 +119,7 @@ The detection reads the files that the lint run covers (`.ts`, `.tsx`, `.mts`, `
 
 ## check: airlocks and their templates
 
-The generator writes one version line at the top of each airlock that it creates. The line is a `//` comment with the words `better-effect` and `template`, then the version of the CLI that wrote the file. A helper under `src/migrated/` has no such line.
+The generator writes one version line at the top of each airlock that it creates. The line is a `//` comment with the words `better-effect` and `template`, then the id of the template, such as `airlocks/http.ts`, then the version of the CLI that wrote the file. A helper under `src/migrated/` has no such line.
 
 `better-effect check` compares the code of each airlock that has this line with the latest template. A difference is one warning, `be/airlock-differs-from-template`. It names the file, the version it came from, the latest version, and a command that prints the difference. The warning does not change the exit code. The file is yours: check never overwrites it with the template.
 
