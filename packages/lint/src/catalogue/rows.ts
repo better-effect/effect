@@ -1044,6 +1044,68 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
+      id: 'kernel-boundary',
+      goal: 'Raw catch, promise callbacks, hand-made promises, the cancellation graph and host schedulers are used only in `@better-effect/kernel` (DL-191)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'flag',
+      docRow: 'D1 DL-191',
+      messages: {
+        rawCatch: [
+          'a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
+          'read the outcome with `settle`',
+        ],
+        rawCatchSync: [
+          'a `catch` clause around a synchronous call is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
+          'move the call into a file under `airlocks/`, wrap it there in `airlockSync(call, toFailure)`, and rethrow through `panic()`, never with `throw`. Guide: https://better-effect.dev/api/core/airlockSync',
+        ],
+        promiseCatch: [
+          '`.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)',
+          'remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option',
+        ],
+        cancellationController: [
+          '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
+          'call `cancellation()` from `@better-effect/kernel/internal` and pass its `signal` to the work',
+        ],
+        cancellationGraph: [
+          '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
+          'use `ctx.signal` from the op context',
+        ],
+        cancellationTimeout: [
+          '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
+          'use `timeout` from `@better-effect/core` to bound the work',
+        ],
+        hostScheduler: [
+          '`{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)',
+          'use `ctx.sleep` so that the clock can be replaced in tests',
+        ],
+        hostYield: [
+          '`{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)',
+          'use `yieldNow` from `@better-effect/core`',
+        ],
+        promiseConstructor: [
+          '`{{name}}` makes a raw promise, which only `@better-effect/kernel` may do (DL-191)',
+          'take `promise`, `resolve` and `reject` from `Promise.withResolvers()`',
+        ],
+        promiseThen: [
+          '`.{{name}}(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191)',
+          'move the callback into an `async` function that awaits the promise, and call that function in place of the chain',
+        ],
+        promiseFinally: [
+          '`.{{name}}(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191)',
+          'move the callback into the `finally` block of an `async` function that awaits the promise in its `try` block, and call that function in place of the chain',
+        ],
+        abortListener: [
+          '`{{name}}` on an abort signal is raw cancellation code, which only `@better-effect/kernel` may hold (DL-191 reason b)',
+          'pass `signal` in the options of the call that waits, so that the call ends on abort',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
       id: 'no-raw-throw',
       goal: 'Only the kernel function `panic` throws; every other throw calls it (#2593)',
       severity: 'error',
