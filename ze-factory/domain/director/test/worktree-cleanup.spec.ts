@@ -448,4 +448,61 @@ describe('worktree cleanup: unit tests generated from this BDD description: Give
     expect(rig.printed).toStrictEqual([]);
     expect(rig.tidied.map((input) => input.slice)).toStrictEqual([[a], [a]]);
   });
+
+  function boundRig(outcome: TidyOutcome, count: number, stepMs: number, young: string[] = []) {
+    const clock = { at: 0 };
+    const paths = pathsOf(count);
+    const judged: string[][] = [];
+    const rig = rigOf(
+      paths,
+      {},
+      {
+        bound: {
+          passMs: 100,
+          now: () => clock.at,
+          recent: (open) => done(new Set(open.filter((path) => young.includes(path)))),
+        },
+        tidy: ({ slice, note, bound }) => {
+          const seen: string[] = [];
+          for (const path of slice) {
+            if (bound?.skips(path) === true) continue;
+            clock.at += stepMs;
+            seen.push(path);
+            note({ path, name: 'x', outcome, why: 'why' });
+          }
+          judged.push(seen);
+          return done({ worktrees: 0, scratch: 0 });
+        },
+      },
+    );
+    return { rig, paths, judged, step: worktreeCleanupOf(rig.ports, newCleanupMemory()) };
+  }
+
+  it('[ADWC-22] with a time bound a pass stops at its end, and the next pass goes on with the worktrees that got no look (valid)', async () => {
+    const { rig, paths, judged, step } = boundRig('kept-in-use', 6, 50);
+    for (const now of [0, 1, 2]) await run(step({ now, limit: 50 }));
+    expect(judged).toStrictEqual([paths.slice(0, 2), paths.slice(2, 4), paths.slice(4, 6)]);
+    expect(detailOf(rig)).toMatchObject({ examined: 2, notJudged: 0, waiting: 4 });
+  });
+
+  it('[ADWC-23] one look that is longer than the bound still judges one worktree in each pass (exceptional)', async () => {
+    const { paths, judged, step } = boundRig('kept-in-use', 2, 1000);
+    await run(step({ now: 0, limit: 50 }));
+    await run(step({ now: 1, limit: 50 }));
+    expect(judged).toStrictEqual([[paths[0]], [paths[1]]]);
+  });
+
+  it('[ADWC-24] a low disk gives the pass more time in step with its larger slice (valid)', async () => {
+    const { judged, step } = boundRig('kept-in-use', 20, 50);
+    await run(step({ now: 0, limit: 200 }));
+    expect(judged[0]).toHaveLength(8);
+  });
+
+  it('[ADWC-25] with a time bound a young worktree takes no place in the slice and is counted as recent (valid, invalid)', async () => {
+    const young = pathsOf(3).slice(0, 2);
+    const { rig, paths, judged, step } = boundRig('kept-dirty', 3, 1, [...young]);
+    await run(step({ now: 0, limit: 1 }));
+    expect(judged).toStrictEqual([[paths[2]]]);
+    expect(detailOf(rig)).toMatchObject({ examined: 1, keptRecent: 2, waiting: 0 });
+  });
 });

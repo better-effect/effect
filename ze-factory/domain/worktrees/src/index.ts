@@ -45,6 +45,7 @@ export {
   aheadMarkOf,
   aheadNoteText,
   isAheadMark,
+  isManifest,
   parseAheadNote,
 } from './ahead-text.ts';
 export type { AheadNote } from './ahead-text.ts';
@@ -120,6 +121,8 @@ export { operationReason } from './operation.ts';
 export { isTidyCandidate, sliceFrom } from './tidy-slice.ts';
 export type { TidyShape, TidySlice } from './tidy-slice.ts';
 export type { AsidePrune } from './leftover-aside-prune.ts';
+export { boundOf } from './tidy-bound.ts';
+export type { TidyBound } from './tidy-bound.ts';
 export { noteTidy } from './tidy-note.ts';
 export type { BranchPull, MergedRule } from './merged-proof.ts';
 export { mergedProof } from './merged-proof.ts';
@@ -135,11 +138,12 @@ export {
   GRAPH_FILE,
   POOL_FILE,
   POOL_SLOT,
-  isManifest,
   isPoolMark,
   parsePoolNote,
   poolMarkOf,
+  poolInputsOf,
   poolNoteText,
+  readySteps,
 } from './room-pool-text.ts';
 export type { PoolNote } from './room-pool-text.ts';
 export {
@@ -153,3 +157,4 @@ export type { PoolDeps, PoolFound, PoolRoomInput, PoolRoomMade } from './room-po
 export type { PoolSeed } from './room-clone.ts';
 export { takePoolRoom } from './room-pool-take.ts';
 export type { PoolTaken, PoolTakeInput, TakeRoom, TakeRoomAsk } from './room-pool-take.ts';
+export { builtThere } from './room-reuse.ts';
