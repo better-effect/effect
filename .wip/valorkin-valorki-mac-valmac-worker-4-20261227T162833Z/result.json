@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-4@20261227T162833Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "return-a-pr-with-a-conflict",
+  "summary": "PR #4414 is dirty against origin/main 341696c0 (mergeable false, 166 commits behind). MERGE CONFLICT is on the issue and the stage moves to green. No verdict.",
+  "verification": "inputs/pr.json shows PR #4414 mergeable false and mergeState dirty at head bd7119620560dfa78497de5653ca0794899fdfef. inputs/branch.md shows that head 14 commits ahead of and 166 behind origin/main 341696c0199aa6f935d17e12a7950593ed14ca48. inputs/transitions.md row code-conflict moves code-review to green on MERGE CONFLICT on the issue and posts no verdict. inputs/pr-checks.json lists failed Verdict, Static checks, Gates and CI on run 51928735268; the conflict route wins over those checks, so this run does not judge acceptance criteria.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "conflict",
+      "bodyFile": "bodies/conflict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "green",
+      "row": "code-conflict"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
