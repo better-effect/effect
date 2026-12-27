@@ -26,36 +26,6 @@ export interface BetterEffectLintPlugin {
     readonly rules: Readonly<Record<RuleName, RuleModule>>;
 }
 
-// Warning: (ae-forgotten-export) The symbol "Borrowed" needs to be exported by the entry point lint.plugin.d.ts
-//
-// @public
-export const borrowed: Borrowed;
-
-// @public
-export const BORROWED_TYPESCRIPT_FILES: readonly string[];
-
-// @public
-export interface BorrowedRule {
-    // (undocumented)
-    readonly id: string;
-    // (undocumented)
-    readonly level: Severity;
-    // (undocumented)
-    readonly note: string;
-    // (undocumented)
-    readonly options: readonly unknown[];
-    // (undocumented)
-    readonly strict?: {
-        readonly level: Severity;
-        readonly options: readonly unknown[];
-    };
-}
-
-// Warning: (ae-forgotten-export) The symbol "Presets" needs to be exported by the entry point lint.plugin.d.ts
-//
-// @public
-export function buildPresets(catalogue: readonly CatalogueRow[]): Presets;
-
 // @public (undocumented)
 export interface CallSpec {
     // (undocumented)
@@ -117,9 +87,6 @@ export interface CatalogueRow {
 export const CHECK_DEFAULTS: CheckDefaults;
 
 // @public
-export function checkFixMessages(plugin: FixMessagePlugin): readonly FixMessageFinding[];
-
-// @public
 export type CompilerFlag = 'isolatedDeclarations' | 'strictNullChecks';
 
 // @public
@@ -135,9 +102,6 @@ export type CompilerFlags = Readonly<Partial<Record<CompilerFlag, boolean>>>;
 
 // @public
 export type Confidence = 'high' | 'medium' | 'low';
-
-// @public
-export const configs: Readonly<Record<PresetName, readonly FlatConfigEntry[]>>;
 
 // @public
 export type CoreCallee = (callee: unknown) => string | undefined;
@@ -214,9 +178,6 @@ export interface FlatConfigEntry {
 }
 
 // @public
-export const GENERATED_NAMES: readonly GeneratedName[];
-
-// @public
 export type GeneratedModuleID = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts';
 
 // @public
@@ -257,12 +218,6 @@ export interface LeftOutRule {
     // (undocumented)
     readonly rule: string;
 }
-
-// @public
-export const MAPPING: readonly MappingEntry[];
-
-// @public
-export const MAPPING_HASH: string;
 
 // @public
 export interface MappingEntry {
@@ -309,38 +264,14 @@ export interface MappingEntry {
 }
 
 // @public
-export const MESSAGE_KEY_WINS: ReadonlySet<string>;
-
-// @public
-export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>>;
-
-// @public
 export type NodeRecord = Readonly<Record<string, unknown>>;
-
-// @public
-export const OXLINT_PRESET_FILES: readonly PresetName[];
 
 // @public
 const plugin: YagniPlugin;
 export default plugin;
 
 // @public
-export const PLUGIN_PREFIX = "@better-effect";
-
-// @public
-export function presetRowIds(name: PresetName): readonly string[];
-
-// @public
-export type PresetRules = Readonly<Record<string, Severity>>;
-
-// @public
-export const presets: Presets;
-
-// @public
 export type QualifiedRuleName = `@better-effect/${RuleName}`;
-
-// @public
-export function renderOxlintPreset(name: PresetName): string;
 
 // @public
 export function rowOf(id: string): CatalogueRow | undefined;
@@ -478,6 +409,8 @@ export type TextOf = (node: NodeRecord) => string;
 
 // @public
 export interface YagniPlugin {
+    // Warning: (ae-forgotten-export) The symbol "Borrowed" needs to be exported by the entry point lint.plugin.d.ts
+    //
     // (undocumented)
     readonly borrowed: Borrowed;
     // (undocumented)

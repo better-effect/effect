@@ -23,20 +23,7 @@ const SOURCE_CONDITION = '@better-effect/source';
 const RETRY_FILE = 'packages/schedule/src/retry.ts';
 const RETRY_NAMES = ['DEFAULT_RETRY_AFTER', 'RetryOptions', 'RetrySafe', 'retry'];
 const LINT_PRESETS_FILE = 'packages/lint/src/presets.ts';
-const LINT_PRESETS_NAMES = [
-  'BORROWED_TYPESCRIPT_FILES',
-  'FlatConfigEntry',
-  'OXLINT_PRESET_FILES',
-  'PLUGIN_PREFIX',
-  'PresetRules',
-  'YagniPlugin',
-  'buildPresets',
-  'configs',
-  'plugin',
-  'presetRowIds',
-  'presets',
-  'renderOxlintPreset',
-];
+const LINT_PRESETS_NAMES = ['FlatConfigEntry', 'YagniPlugin', 'plugin'];
 const REPOSITORY = path.resolve(import.meta.dirname, '../../..');
 const MIRROR_TYPES = [
   'StandardPathSegment',
@@ -157,7 +144,7 @@ describe('[changed-lint-public] the public exports of an entry', () => {
     );
   });
 
-  it('[CLP-13] the preset module of the lint package lists each name that its entry exports [regression]', () => {
+  it('[CLP-13] the preset module of the lint package lists each name that its entry exports', () => {
     expect(publicExportsOf(REPOSITORY)[LINT_PRESETS_FILE]).toEqual(LINT_PRESETS_NAMES);
   });
 
@@ -179,10 +166,10 @@ describe('[changed-lint-public] the public exports of an entry', () => {
     }
   });
 
-  it('[CLP-12] the lint presets and the borrowed rules of this repository are public exports', () => {
+  it('[CLP-12] the lint plugin of this repository is a public export and the borrowed rules are not', () => {
     const found = publicExportsOf(REPOSITORY);
     expect(found['packages/lint/src/presets.ts']).toContain('plugin');
-    expect(found['packages/lint/src/presets/borrowed.ts']).toEqual(['BorrowedRule', 'borrowed']);
+    expect(found['packages/lint/src/presets/borrowed.ts']).toBeUndefined();
   });
 
   it('[CLP-10] no default entry belongs to the cli package [regression] @DL-268', () => {
