@@ -94,7 +94,7 @@ function planRemovals(
   const changes: DependencyChange[] = [];
   const fields: readonly DependencyField[] = [...TOP_LEVEL_FIELDS, 'pnpm.overrides'];
   for (const field of fields) {
-    for (const [name, spec] of entriesOf(project.packageJson, field)) {
+    for (const [name, spec] of entriesOf(project.packageJSON, field)) {
       if (!isEffectPackage(name)) continue;
       if (stillImported.has(name)) kept.add(name);
       else changes.push({ name, field, action: 'removed', spec });
@@ -183,7 +183,7 @@ function planZod(
   const zodImports = usedImports.filter((used) => isZodSpecifier(used.specifier));
   if (zodImports.length === 0) return { changes: [], notes: [] };
   const existing = ZOD_DECLARING_FIELDS.flatMap((field) =>
-    entriesOf(project.packageJson, field).filter(([name]) => name === 'zod'),
+    entriesOf(project.packageJSON, field).filter(([name]) => name === 'zod'),
   );
   const first = existing[0];
   if (first !== undefined) {
@@ -191,7 +191,7 @@ function planZod(
     const notes =
       major !== undefined && major < 4
         ? [
-            `deps: zod ${first[1]} is kept, but \`zod/mini\` needs zod >= 4.1; upgrade zod (the migrated schemas import \`zod/mini\`)`,
+            `deps: zod ${first[1]} is kept, but the migrated schemas need zod ^4.1.0 (the peer range of \`@better-effect/schema\`); upgrade zod`,
           ]
         : [];
     return { changes: [], notes };
@@ -206,8 +206,8 @@ function packageAdditions(
   production: ReadonlyMap<string, boolean>,
 ): DependencyChange[] {
   const current = {
-    dependencies: new Map(entriesOf(project.packageJson, 'dependencies')),
-    devDependencies: new Map(entriesOf(project.packageJson, 'devDependencies')),
+    dependencies: new Map(entriesOf(project.packageJSON, 'dependencies')),
+    devDependencies: new Map(entriesOf(project.packageJSON, 'devDependencies')),
   };
   return [...production.keys()].toSorted().flatMap((name) => {
     const field = production.get(name) === true ? 'dependencies' : 'devDependencies';
@@ -256,7 +256,7 @@ function planToolingCleanup(
   ].toSorted();
   if (removedTooling.length === 0) return {};
   const binaries = removedTooling.flatMap((name) => TOOLING_BINARIES[name] ?? []);
-  const scripts = project.packageJson['scripts'];
+  const scripts = project.packageJSON['scripts'];
   const edits: ScriptEdit[] = [];
   const tooling: ToolingChange[] = [];
   const names = removedTooling.join(', ');

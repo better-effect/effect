@@ -72,6 +72,25 @@ function overflowIn(
   };
 }
 
+function slowCiIn(
+  section: Record<string, unknown>,
+  problems: string[],
+): Pick<GateExecutorConfig, 'startNeedsJob' | 'cancelLostRuns' | 'backOffMinutes'> {
+  const startNeedsJob = propertyOf(section, 'startNeedsJob', isBoolean);
+  const cancelLostRuns = propertyOf(section, 'cancelLostRuns', isBoolean);
+  const backOffMinutes = Object.hasOwn(section, 'backOffMinutes')
+    ? wholeIn(section, 'backOffMinutes', 0, 0)
+    : undefined;
+  for (const [key, found] of Object.entries({ startNeedsJob, cancelLostRuns, backOffMinutes })) {
+    if (found === undefined && Object.hasOwn(section, key)) problems.push(`${KEY}.${key}`);
+  }
+  return {
+    ...(startNeedsJob === undefined ? {} : { startNeedsJob }),
+    ...(cancelLostRuns === undefined ? {} : { cancelLostRuns }),
+    ...(backOffMinutes === undefined ? {} : { backOffMinutes }),
+  };
+}
+
 export function gateExecutorIn(
   root: unknown,
   problems: string[],
@@ -103,6 +122,7 @@ export function gateExecutorIn(
       limitMinutes: whole('limitMinutes', 1),
       pollSeconds: whole('pollSeconds', GATE_POLL_MIN_SECONDS),
       ...readsIn(section, problems),
+      ...slowCiIn(section, problems),
       ...overflowIn(section, problems),
     },
   };

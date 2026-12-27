@@ -27,7 +27,6 @@ import type { StateCell } from '@better-effect/zf-state';
 import type { Claimed, MainHeadMemory } from './claim-types.ts';
 
 export const CLAIM_STEP = 'claim-an-item';
-export const CLAIM_WAIT_MS = 2000;
 const REF_PREFIX = 'refs/heads/';
 
 export interface ClaimPorts {
@@ -179,14 +178,6 @@ export function repairDependencyGap(
     }
     return added ? 'added' : 'none';
   });
-}
-
-export function byAge(
-  a: { readonly createdAt: string; readonly id: number },
-  b: { readonly createdAt: string; readonly id: number },
-): number {
-  const gap = Date.parse(a.createdAt) - Date.parse(b.createdAt);
-  return gap === 0 ? a.id - b.id : gap;
 }
 
 export interface ClaimInput {
