@@ -1,7 +1,7 @@
 export { COMMANDS, USAGE, main } from './main.ts';
 export { EXIT_PRIORITY, ExitCode } from './exit-codes.ts';
 export { nodeExec, nodeFs, nodeGit, nodeIo } from './node-host.ts';
-export type { Exec, ExecOptions, ExecResult, Fs, Git, Io } from './ports.ts';
+export type { Exec, ExecResult, Fs, Git, Io } from './ports.ts';
 export { DEFAULT_MAX_PASSES, runCodemod } from './codemod.ts';
 export type { CodemodOptions, CodemodResult, CodemodWriteError } from './codemod.ts';
 export { TEMPLATES, generateModules } from './generate.ts';

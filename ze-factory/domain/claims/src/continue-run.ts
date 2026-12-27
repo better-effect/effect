@@ -4,15 +4,18 @@ import { readSnapshot } from './candidate-snapshot.ts';
 import { continuePaused } from './claim.ts';
 import { markersOf } from './claim-io.ts';
 import type { ClaimPorts } from './claim-io.ts';
-import type {
-  StateError,
-  RunRecord,
-  SlotRecord,
-  VendorPolicy,
-  WorkState,
-} from '@better-effect/zf-model';
+import { StateError } from '@better-effect/zf-model';
+import type { RunRecord, SlotRecord, VendorPolicy, WorkState } from '@better-effect/zf-model';
 import { pausedAnswer } from './paused-eligibility.ts';
 import type { Claimed } from './claim-types.ts';
+
+export function refusal(slot: string, why: string): StateError {
+  return new StateError({
+    message: `cannot continue ${slot}: ${why}`,
+    file: slot,
+    problems: [why],
+  });
+}
 
 export interface ContinueInput {
   readonly record: SlotRecord;
@@ -74,5 +77,14 @@ export function continueOutcome(
     );
     if (claim.kind === 'claimed') return { kind: 'continued', claimed: claim.claimed };
     return refused(claim.kind, 'new-claim', claim.kind === 'pending' ? 'director' : 'item');
+  });
+}
+
+export function continueRun(ports: ClaimPorts, input: ContinueInput): Op<Claimed, StateError> {
+  return op<{ errors: StateError }>('continue-run')(async (ctx): Promise<Claimed> => {
+    const result = await ctx.use(continueOutcome(ports, input));
+    return result.kind === 'continued'
+      ? result.claimed
+      : ctx.fail(refusal(input.record.slot, result.why));
   });
 }

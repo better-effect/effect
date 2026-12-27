@@ -1,6 +1,4 @@
-import { createHash } from 'node:crypto';
 import { describe, expect, it } from '@rstest/core';
-import type { ResultFile } from '@better-effect/zf-model';
 import { sampleResult } from '@better-effect/zf-testkit';
 import {
   changeBodyProblems,
@@ -11,7 +9,7 @@ import {
 
 const change = { base: 'a'.repeat(40), message: 'Update x', patch: 'diff --git a/x b/x\n' };
 
-describe('result-change: unit tests generated from this BDD description: Given a result with a proposed change, When the scope and the shape of the change are checked, Then a red or green run with no done effect may propose a patch (RCH-01), another stage or a run with a done effect may not (RCH-02), a result with no change has no scope problem (RCH-03), a patch goes alone with needs-input, no effects and no requests (RCH-04, RCH-05), and a change with no patch is the same change with the same scope and shape rules, while an empty patch is refused (RCH-06, RCH-07), and a change may go with the whole hand-off in one result, and with no part of one (RCH-08, RCH-09), also when it is read again after its own commit was verified (RCH-10), and with a settled digest only the same change is settled (RCH-11)', () => {
+describe('result-change: unit tests generated from this BDD description: Given a result with a proposed change, When the scope and the shape of the change are checked, Then a red or green run with no done effect may propose a patch (RCH-01), another stage or a run with a done effect may not (RCH-02), a result with no change has no scope problem (RCH-03), a patch goes alone with needs-input, no effects and no requests (RCH-04, RCH-05), and a change with no patch is the same change with the same scope and shape rules, while an empty patch is refused (RCH-06, RCH-07), and a change may go with the whole hand-off in one result, and with no part of one (RCH-08, RCH-09), also when it is read again after its own commit was verified (RCH-10)', () => {
   it('[RCH-01] a green run with no done effect may propose a patch (valid)', () => {
     const result = sampleResult({ outcome: 'needs-input', effects: [], change });
     expect(changeScopeProblems(result, { done: [], state: 'green' })).toStrictEqual([]);
@@ -114,22 +112,5 @@ describe('result-change: unit tests generated from this BDD description: Given a
     expect(changeScopeProblems(other, { done, state: 'green', settledBase })).toHaveLength(1);
     const alone = sampleResult({ outcome: 'needs-input', effects: [], change });
     expect(changeScopeProblems(alone, { done, state: 'green', settledBase })).toHaveLength(1);
-  });
-
-  it('[RCH-11] with a settled digest only the same change is the settled hand-off (valid, invalid)', () => {
-    const text = JSON.stringify([change.base, change.message, change.patch, []]);
-    const settledDigest = createHash('sha256').update(text).digest('hex');
-    const ctx = { done: [{}], state: 'green', settledDigest } as const;
-    expect(changeScopeProblems(whole, ctx)).toStrictEqual([]);
-    const others: readonly NonNullable<ResultFile['change']>[] = [
-      { ...change, base: 'c'.repeat(40) },
-      { ...change, message: 'Update y' },
-      { ...change, patch: 'diff --git a/y b/y\n' },
-      { ...change, remove: ['y'] },
-    ];
-    for (const other of others) {
-      const result = { ...whole, change: other };
-      expect(changeScopeProblems(result, ctx)).toHaveLength(1);
-    }
   });
 });

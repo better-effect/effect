@@ -96,7 +96,6 @@ describe('the generators key of the config: unit tests generated from this BDD d
       ['packages/lint/src/mapping/effect.ts', [pages, guide, rules]],
       ['packages/lint/src/rules/a.ts', [guide, rules]],
       ['docs/architecture/arc42/effect-deviations.md', [guide]],
-      ['docs/architecture/arc42/effect-deviations-part2.md', [guide]],
       ['tools/config/lint/index.ts', [rules]],
       ['packages/tools/lint-config/src/discover.ts', [rules]],
       ['packages/kernel/src/scope.ts', []],

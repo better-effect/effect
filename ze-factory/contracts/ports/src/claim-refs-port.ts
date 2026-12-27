@@ -7,7 +7,6 @@ export interface ClaimRefReads {
 
 export interface ClaimRefsPort {
   claimRefs: () => Op<readonly string[], TrackerError>;
-  questionRefs: () => Op<readonly string[], TrackerError>;
   createRef: (
     ref: string,
     sha: string,

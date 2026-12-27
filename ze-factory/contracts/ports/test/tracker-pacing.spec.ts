@@ -1,6 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { heldAtOf, heldOf, isPacingMember, mayOf, sharedOf, watchedOf } from '../src/index.ts';
-import type { TrackerPacing } from '../src/index.ts';
+import { heldAtOf, heldOf, mayOf, sharedOf, watchedOf } from '../src/index.ts';
 
 interface Reads {
   readonly issue: () => string;
@@ -121,47 +120,5 @@ describe('the watched view of a tracker port: unit tests generated from this BDD
   it('[SHR-23] a port with no view gives itself (exceptional)', () => {
     const port = reads('must');
     expect(watchedOf(port)).toBe(port);
-  });
-});
-
-const PACING: Readonly<Record<keyof TrackerPacing, true>> = {
-  may: true,
-  first: true,
-  shared: true,
-  watched: true,
-  held: true,
-  heldAt: true,
-  budget: true,
-  laneReport: true,
-  heldItems: true,
-  prefetch: true,
-  flush: true,
-  ghRead: true,
-  pausedUntil: true,
-  pauseUntil: true,
-  ciRuns: true,
-  ciTexts: true,
-  changes: true,
-};
-
-describe('the names of the optional members of a tracker port', () => {
-  it('[GHP-06] every optional member of the port is a pacing member (valid)', () => {
-    const names = Object.keys(PACING);
-    expect(names.filter((name) => isPacingMember(name))).toStrictEqual(names);
-  });
-
-  it('[GHP-07] a method, an unknown name and a name that every object has are no pacing members (invalid)', () => {
-    const names = [
-      'issue',
-      'heldIssue',
-      'comments',
-      'Flush',
-      'unknown',
-      '',
-      'toString',
-      'constructor',
-      '__proto__',
-    ];
-    expect(names.filter((name) => isPacingMember(name))).toStrictEqual([]);
   });
 });

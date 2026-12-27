@@ -29,10 +29,8 @@ function abortableExec(exec: Exec, signal: AbortSignal): Exec {
   return {
     run: async (command, args, cwd, options) => {
       const maxBuffer = options?.maxBuffer;
-      const timeout = options?.timeout;
       const given: Parameters<Exec['run']>[3] = {
         ...(maxBuffer === undefined ? {} : { maxBuffer }),
-        ...(timeout === undefined ? {} : { timeout }),
         signal,
       };
       return checkedAround(signal, async () => exec.run(command, args, cwd, given));

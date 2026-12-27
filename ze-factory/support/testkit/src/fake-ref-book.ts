@@ -2,13 +2,11 @@ export interface RefBook {
   readonly create: (ref: string) => 'created' | 'exists';
   readonly remove: (ref: string) => 'deleted' | 'gone';
   readonly claims: () => readonly string[];
-  readonly questions: () => readonly string[];
   readonly given: () => readonly string[];
 }
 
 const HEADS = 'refs/heads/';
 const CLAIMS = `${HEADS}claim/`;
-const QUESTIONS = `${HEADS}question/`;
 
 export function fullRef(ref: string): string {
   return ref.startsWith('refs/') ? ref : `${HEADS}${ref}`;
@@ -26,7 +24,6 @@ export function refBook(seed: readonly string[]): RefBook {
     },
     remove: (ref) => (held.delete(fullRef(ref)) ? 'deleted' : 'gone'),
     claims: () => [...held.keys()].filter((full) => full.startsWith(CLAIMS)),
-    questions: () => [...held.keys()].filter((full) => full.startsWith(QUESTIONS)),
     given: () => [...held.values()],
   };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { serialLock } from '@better-effect/zf-model';
-import type { CommitAllowEntry, WorkOrder, WorkState } from '@better-effect/zf-model';
+import type { CommitAllowEntry, WorkState } from '@better-effect/zf-model';
 import { sampleClaimed } from '@better-effect/zf-claims/testkit';
 import { fakeClock, op } from '@better-effect/kernel';
 import {
@@ -15,13 +15,11 @@ import { memoryFolder, recorded } from '@better-effect/zf-state/testkit';
 import { commitAllowRulesOf } from '../src/commit-allow-rule.ts';
 import { orderOf } from '../src/order-build.ts';
 import type { PrepareContext } from '../src/order-build.ts';
-import { attributesRulesOf } from '../src/planned-attributes.ts';
 
 const CI = '.github/workflows/ci.yml';
 const LINES = ['      - name: Docs', '        run: pnpm docs'];
 const ISSUE = itemOf({}).issue.number;
 const ENTRY: CommitAllowEntry = { issue: ISSUE, path: CI, addsOnly: LINES };
-const PLAN = '## How\n\n### .gitattributes\n';
 
 function contextOf(commitAllow: PrepareContext['commitAllow']): PrepareContext {
   return {
@@ -54,16 +52,11 @@ function contextOf(commitAllow: PrepareContext['commitAllow']): PrepareContext {
   };
 }
 
-function orderFor(
-  state: WorkState,
-  commitAllow?: readonly CommitAllowEntry[],
-  body = '',
-): WorkOrder {
-  const snapshot = itemOf({});
+function rulesOf(state: WorkState, commitAllow?: readonly CommitAllowEntry[]): readonly string[] {
   return orderOf({
     context: contextOf(commitAllow),
     claimed: sampleClaimed({ state, issue: ISSUE }),
-    snapshot: { ...snapshot, issue: { ...snapshot.issue, body } },
+    snapshot: itemOf({}),
     queue: undefined,
     markers: [],
     entry: { kind: 'route', path: 'routes/x.md', line: 'x' },
@@ -79,11 +72,7 @@ function orderFor(
       baseSha: 'a'.repeat(40),
     },
     inputs: [],
-  });
-}
-
-function rulesOf(state: WorkState, commitAllow?: readonly CommitAllowEntry[]): readonly string[] {
-  return orderFor(state, commitAllow).rules;
+  }).rules;
 }
 
 describe('the rule of an allowed file: unit tests generated from this BDD description: Given the list commitAllow of the config, When the order of an issue is built, Then the red and the green order of the listed issue get one more line that names the file and each line to add (CAW-01, CAW-02), the orders of another issue, of a review and of a list with no entry keep their rules (CAW-03, CAW-04), and an entry with no lines or with a guarded path is safe (CAW-05)', () => {
@@ -123,22 +112,5 @@ describe('the rule of an allowed file: unit tests generated from this BDD descri
     expect(commitAllowRulesOf([{ issue: ISSUE, path: '.git/config' }], ISSUE, true)).toStrictEqual(
       [],
     );
-  });
-
-  it('[CAW-06] a red and a green order of a plan that lists .gitattributes hold the flag and one more rule (valid)', () => {
-    for (const state of ['red', 'green'] as const) {
-      const order = orderFor(state, undefined, PLAN);
-      expect(order.attributesPlanned).toBe(true);
-      expect(order.rules).toStrictEqual([...attributesRulesOf(true), ...rulesOf(state)]);
-    }
-  });
-
-  it('[CAW-07] [regression] a review order and a plan without the file have neither (invalid)', () => {
-    const review = orderFor('code-review', undefined, PLAN);
-    expect('attributesPlanned' in review).toBe(false);
-    expect(review.rules).toStrictEqual(rulesOf('code-review'));
-    const plain = orderFor('green');
-    expect('attributesPlanned' in plain).toBe(false);
-    expect(plain.rules.some((rule) => rule.startsWith('The plan of this issue lists'))).toBe(false);
   });
 });

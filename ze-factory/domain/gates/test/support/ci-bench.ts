@@ -1,4 +1,4 @@
-import { err, ok, op } from '@better-effect/kernel';
+import { ok, op } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import { DEFAULT_GATE_EXECUTOR, TrackerError } from '@better-effect/zf-model';
 import type { GateExecutorConfig } from '@better-effect/zf-model';
@@ -10,7 +10,7 @@ import type {
   GateAsk,
   GateExecutor,
 } from '@better-effect/zf-ports';
-import { FAKE_SHA, SAMPLE_REPOSITORY, fakeGit, fakeLog } from '@better-effect/zf-testkit';
+import { FAKE_SHA, SAMPLE_REPOSITORY, fakeGit } from '@better-effect/zf-testkit';
 import type { FakeGit, GitSeed } from '@better-effect/zf-testkit';
 import { ciExecutor } from '../../src/ci-executor.ts';
 import { gateBranchOf } from '../../src/ci-trust.ts';
@@ -58,7 +58,7 @@ export function stepRow(name: string, conclusion = 'success'): CiStep {
 }
 
 export function jobRow(steps: readonly CiStep[], patch: Partial<CiJob> = {}): CiJob {
-  return { id: 7, headSha: FAKE_SHA, started: true, done: true, steps, ...patch };
+  return { id: 7, headSha: FAKE_SHA, done: true, steps, ...patch };
 }
 
 export function trackerFault(patch: Partial<TrackerError> = {}): TrackerError {
@@ -83,7 +83,6 @@ export interface CiSeed {
   readonly holdsWorkflow?: boolean;
   readonly workflowText?: string;
   readonly tweak?: (git: FakeGit) => void;
-  readonly cancel?: 'fails' | 'absent';
 }
 
 function replied<A>(replies: readonly Reply<A>[], at: number, none: A): Op<A, TrackerError> {
@@ -112,8 +111,6 @@ export interface CiBench {
   readonly calls: readonly string[];
   readonly git: FakeGit;
   readonly deleted: readonly string[];
-  readonly cancelled: readonly number[];
-  readonly log: ReturnType<typeof fakeLog>;
   readonly clock: ReturnType<typeof movingClock>;
 }
 
@@ -146,12 +143,6 @@ export function ciBench(seed: CiSeed = {}): CiBench {
   });
   seed.tweak?.(git);
   const deleted: string[] = [];
-  const cancelled: number[] = [];
-  const log = fakeLog();
-  const cancelRun: CiRunsPort['cancelRun'] = (runID) => async () => {
-    cancelled.push(runID);
-    return Promise.resolve(seed.cancel === 'fails' ? err(trackerFault()) : ok(undefined));
-  };
   const executor = ciExecutor({
     ci,
     git,
@@ -159,12 +150,10 @@ export function ciBench(seed: CiSeed = {}): CiBench {
       deleted.push(ref);
       return Promise.resolve(ok('deleted' as const));
     },
-    cancelRun: seed.cancel === 'absent' ? undefined : cancelRun,
-    log,
     repository: SAMPLE_REPOSITORY,
     config,
   });
-  return { executor, calls, git, deleted, cancelled, log, clock: movingClock() };
+  return { executor, calls, git, deleted, clock: movingClock() };
 }
 
 export function askOf(patch: Partial<GateAsk> = {}): GateAsk {

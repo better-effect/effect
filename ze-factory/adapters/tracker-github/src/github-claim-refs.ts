@@ -21,7 +21,6 @@ export interface ClaimRefsContext extends GhContext {
 }
 
 export const CLAIM_PATTERN = 'refs/heads/claim/*';
-export const QUESTION_PATTERN = 'refs/heads/question/*';
 
 const UNPROCESSABLE = 422;
 const REF_EXISTS: Readonly<RegExp> = Object.freeze(/\bReference already exists\b/iu);
@@ -138,16 +137,14 @@ export function githubClaimRefs(context: ClaimRefsContext): ClaimRefsPort & Clai
       );
       return found.find((each) => each.ref === ref)?.sha;
     });
-  const listed = (pattern: string): Op<readonly string[], TrackerError> =>
-    op<{ errors: TrackerError }>('claim-refs')(async (ctx) => {
-      const read = await ctx.use(asResult(context.remoteRefs(pattern)));
-      if (read.kind === 'ok') return read.value;
-      return read.kind === 'failure' ? ctx.fail(lostRead(read.error)) : panic(causeOf(read));
-    });
   return {
     ...(writer.createsByAPI ? { refSha } : {}),
-    claimRefs: () => listed(CLAIM_PATTERN),
-    questionRefs: () => listed(QUESTION_PATTERN),
+    claimRefs: () =>
+      op<{ errors: TrackerError }>('claim-refs')(async (ctx) => {
+        const read = await ctx.use(asResult(context.remoteRefs(CLAIM_PATTERN)));
+        if (read.kind === 'ok') return read.value;
+        return read.kind === 'failure' ? ctx.fail(lostRead(read.error)) : panic(causeOf(read));
+      }),
     createRef: (short, sha, createsAfter) => {
       const ref = refOf(short);
       const args = ['api', `${api}/git/refs`, '-f', `ref=${ref}`, '-f', `sha=${sha}`];

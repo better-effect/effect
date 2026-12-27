@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { panic, settleSync } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
@@ -53,5 +54,12 @@ describe('compiler flag filter on tsconfig fixtures', () => {
 
   it('[RQ-16] a tsconfig file with no isolatedDeclarations key gives one finding (a missing key means off)', () => {
     expect(findingsFor('isolated-declarations-missing.tsconfig.json')).toHaveLength(1);
+  });
+
+  it('[RQ-17] [regression] an invalid tsconfig (not JSON) makes the helper throw a message that names the file', () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'compiler-flags-'));
+    const file = path.join(folder, 'broken.tsconfig.json');
+    writeFileSync(file, '{ "compilerOptions": ');
+    expect(() => flagsFromFile(file)).toThrow(file);
   });
 });

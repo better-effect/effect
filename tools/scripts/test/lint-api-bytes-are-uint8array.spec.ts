@@ -24,10 +24,6 @@ const demoRoot = (...rows: readonly string[]): string =>
 
 const sorted = (...rows: readonly string[]): readonly string[] => rows.toSorted();
 
-const CROWD = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j']
-  .map((low) => `[name: \`\${string}${low}\${string}${low.toUpperCase()}\${string}\`]: string`)
-  .join('; ');
-
 function check(root: string): readonly ApiFinding[] {
   const { findings } = reportOk(root, [bytesAreUint8Array], SOURCES);
   expect(findings.map(({ rule }) => rule)).toStrictEqual(findings.map(() => RULE_ID));
@@ -474,7 +470,6 @@ describe('lint:api/bytes-are-uint8array', () => {
           'multi@1 gives out ArrayBuffer (return)',
           'numbered@2 gives out SharedArrayBuffer (return)',
           'sized@3 gives out DataView (return)',
-          'wide@7 gives out ArrayBuffer (return)',
           'loose@6 gives out ArrayBuffer (return)',
           'indexed@9 gives out ArrayBuffer (return)',
         ),
@@ -624,40 +619,6 @@ describe('lint:api/bytes-are-uint8array', () => {
   );
 
   it(
-    '[BA-30] a numeric template key reads a number index signature before a plain string one (invalid, valid)',
-    () => {
-      const root = demoRoot(
-        'export declare function quiet<T extends { [index: number]: never; [name: string]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
-        'export declare function ranked<T extends { [index: number]: ArrayBuffer; [name: string]: unknown }, K extends keyof T & `${number}`>(key: K): T[K];',
-        'export declare function lone<T extends { [index: number]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
-      );
-      expect(headlinesOf(root)).toStrictEqual(
-        sorted('ranked@2 gives out ArrayBuffer (return)', 'lone@3 gives out ArrayBuffer (return)'),
-      );
-    },
-    CHECK_TIMEOUT_MS,
-  );
-
-  it(
-    '[BA-31] [regression] a number index signature leaves the other numeric template results as they are (invalid)',
-    () => {
-      const root = demoRoot(
-        'export declare function both<T extends { [index: number]: unknown; [name: `${number}`]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
-        'export declare function prefixed<T extends { [index: number]: never; [name: string]: ArrayBuffer }, K extends keyof T & `1${number}`>(key: K): T[K];',
-        'export declare function named<T extends { [name: string]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
-      );
-      expect(headlinesOf(root)).toStrictEqual(
-        sorted(
-          'both@1 gives out ArrayBuffer (return)',
-          'prefixed@2 gives out ArrayBuffer (return)',
-          'named@3 gives out ArrayBuffer (return)',
-        ),
-      );
-    },
-    CHECK_TIMEOUT_MS,
-  );
-
-  it(
     '[BA-28] [regression] an exported type that only the base of an output names is still read (invalid)',
     () => {
       const dropped = demoRoot(
@@ -695,67 +656,6 @@ describe('lint:api/bytes-are-uint8array', () => {
         'export declare function prefixed<T extends { [name: string]: string | ArrayBuffer; [name: `prefix-${string}`]: string }, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
       );
       expect(placesOf(root)).toStrictEqual([]);
-    },
-    CHECK_TIMEOUT_MS,
-  );
-});
-
-describe('lint:api/bytes-are-uint8array, the overlap of template keys', () => {
-  afterEach(removeFixtureRoots);
-
-  it(
-    '[BA-30] an overlap beyond three text placeholders is found, and only when a key proves it (invalid, valid, exceptional)',
-    () => {
-      const root = demoRoot(
-        'export declare function mapped<T extends { [name: `id-${Uppercase<string>}`]: ArrayBuffer }, K extends keyof T & `i${string}-A${string}`>(key: K): T[K];',
-        'export declare function loosened<T extends { [name: `${any}-raw`]: ArrayBuffer }, K extends keyof T & `raw${string}w`>(key: K): T[K];',
-        'export declare function digits<T extends { [name: `v${number}`]: ArrayBuffer }, K extends keyof T & `${string}1${string}2${string}3${string}`>(key: K): T[K];',
-        'export declare function pointed<T extends { [name: `${number}`]: ArrayBuffer }, K extends keyof T & `${string}.${string}`>(key: K): T[K];',
-        'export declare function ordered<T extends { [name: `${string}a${string}b${string}c${string}`]: ArrayBuffer; [name: `${string}a${string}d${string}`]: string }, K extends keyof T & `${string}d${string}e${string}f${string}`>(key: K): T[K];',
-        'export declare function shut<T extends { [name: `${string}a${string}b${string}c${string}`]: ArrayBuffer; [name: `z${string}`]: never }, K extends keyof T & `z${string}d${string}e${string}f${string}`>(key: K): T[K];',
-        'export declare function worded<T extends { [name: `v${number}`]: ArrayBuffer }, K extends keyof T & `${string}y${string}z${string}w${string}`>(key: K): T[K];',
-        'export declare function cased<T extends { [name: `id-${Uppercase<string>}`]: ArrayBuffer }, K extends keyof T & `id-a${string}`>(key: K): T[K];',
-        'export declare function named<T extends { [name: `n${bigint}`]: ArrayBuffer; n1: never }, K extends keyof T & `${string}1`>(key: K): T[K];',
-        'export declare function binary<T extends { [name: `${number}`]: ArrayBuffer }, K extends keyof T & `0b${string}`>(key: K): T[K];',
-        'export declare function octal<T extends { [name: `${number}`]: ArrayBuffer }, K extends keyof T & `0o${string}`>(key: K): T[K];',
-        'export declare function coded<T extends { [name: `n${bigint}`]: ArrayBuffer }, K extends keyof T & `n0b${string}`>(key: K): T[K];',
-        `export declare function thronged<T extends { [name: \`\${string}1\${string}2\${string}3\${string}\`]: ArrayBuffer; ${CROWD} }, K extends keyof T & \`\${string}4\${string}5\${string}6\${string}\`>(key: K): T[K];`,
-        'export declare function padded<T extends { [name: `${number}-${Uppercase<string>}`]: ArrayBuffer }, K extends keyof T & ` ${string}1${string}2${string}A${string}`>(key: K): T[K];',
-      );
-      expect(headlinesOf(root)).toStrictEqual(
-        sorted(
-          'mapped@1 gives out ArrayBuffer (return)',
-          'loosened@2 gives out ArrayBuffer (return)',
-          'digits@3 gives out ArrayBuffer (return)',
-          'pointed@4 gives out ArrayBuffer (return)',
-          'ordered@5 gives out ArrayBuffer (return)',
-          'named@9 gives out ArrayBuffer (return)',
-          'binary@10 gives out ArrayBuffer (return)',
-          'octal@11 gives out ArrayBuffer (return)',
-          'coded@12 gives out ArrayBuffer (return)',
-          'thronged@13 gives out ArrayBuffer (return)',
-          'padded@14 gives out ArrayBuffer (return)',
-        ),
-      );
-    },
-    CHECK_TIMEOUT_MS,
-  );
-
-  it(
-    '[BA-31] [regression] an overlap next to ten other signatures, with a space as the number, or with an intersection as the signature stays found (invalid)',
-    () => {
-      const root = demoRoot(
-        `export declare function crowded<T extends { [name: \`\${string}-suffix\`]: ArrayBuffer; ${CROWD} }, K extends keyof T & \`prefix-\${string}\`>(key: K): T[K];`,
-        'export declare function spaced<T extends { [name: `${number}px`]: ArrayBuffer }, K extends keyof T & ` ${string}`>(key: K): T[K];',
-        'export declare function crossed<T extends { [name: `x${string}` & `${string}x`]: ArrayBuffer }, K extends keyof T & `${string}-${string}`>(key: K): T[K];',
-      );
-      expect(headlinesOf(root)).toStrictEqual(
-        sorted(
-          'crowded@1 gives out ArrayBuffer (return)',
-          'spaced@2 gives out ArrayBuffer (return)',
-          'crossed@3 gives out ArrayBuffer (return)',
-        ),
-      );
     },
     CHECK_TIMEOUT_MS,
   );

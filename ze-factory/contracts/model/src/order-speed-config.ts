@@ -8,7 +8,6 @@ export interface OrderSpeedConfig {
   readonly prepareSteps?: Readonly<Record<string, readonly string[]>>;
   readonly parallelRuns?: boolean;
   readonly requestSteps?: readonly string[];
-  readonly keepUntouchedBuild?: boolean;
 }
 
 export const DEFAULT_ORDER_SPEED: OrderSpeedConfig = Object.freeze({

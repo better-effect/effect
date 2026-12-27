@@ -317,20 +317,6 @@ describe('render-rules-page command', () => {
     expect(idsOf(committedPage())).toContain('core-mcwa-only');
   });
 
-  it('[RP-19] the page lists a borrowed rule that warns at the root with its reason and its scopes', () => {
-    const rows = tableLinesOf(committedPage())
-      .filter((line) => line.startsWith('| `local/no-constant-copy`'))
-      .map((line) => line.split('|').map((cell) => cell.trim()));
-    expect(rows).toStrictEqual([
-      [
-        '',
-        '`local/no-constant-copy`',
-        'warn for the repository; enforced on touched files; in `src`, `tool-package-src`',
-        '',
-      ],
-    ]);
-  });
-
   it('[RP-07] a page edited by hand fails the check and is left as it is', () => {
     const edited = `${committedPage()}A line added by hand.\n`;
     const folder = temporaryFolder();
@@ -382,17 +368,6 @@ describe('render-rules-page command', () => {
     expect(await runRulesPage(write, noFix)).toBe(1);
     expect(existsSync(target)).toBe(false);
     expect(await runRulesPage(write, usable)).toBe(0);
-    expect(idsOf(readFileSync(target, 'utf8'))).toEqual([OFF_AT_ROOT, 'usable-rule']);
-  });
-
-  it('[RP-20] the page has a table row for a repository rule that warns at the root, with its scopes', async () => {
-    const folder = temporaryFolder();
-    const target = path.join(folder, 'page.md');
-    const usable = catalogueModule(folder, 'usable.mjs', catalogueOf([row('usable-rule')]));
-    expect(await runRulesPage(['--write', '--file', target], usable)).toBe(0);
-    const tableRow = tableLinesOf(readFileSync(target, 'utf8')).find((line) =>
-      line.startsWith('| `local/no-reflect-get` '),
-    );
-    expect(tableRow ?? '').toContain('in `tool-package-src`, `tool-scripts`');
+    expect(idsOf(readFileSync(target, 'utf8'))).toEqual(['usable-rule']);
   });
 });

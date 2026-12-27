@@ -86,7 +86,7 @@ describe('cache/memo ttl at completion', () => {
     expect(slow.loads).toHaveLength(2);
   });
 
-  it('[MTC-01] [regression] B-Effect-coreconc01-93: the ttl counts from the moment that the value is there', async () => {
+  it('[B-Effect-coreconc01-93] [regression] the ttl counts from the moment that the value is there', async () => {
     const clock = fakeClock();
     const l = loader<string, number, never>(always(succeed(1, 2 * SECOND)));
     const m = memo(l.factory, { key: id, ttl: () => SECOND, clock });

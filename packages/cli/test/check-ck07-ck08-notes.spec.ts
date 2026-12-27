@@ -1,5 +1,5 @@
 import type { ValueOf } from '@better-effect/core';
-import { MAPPING } from '@better-effect/lint/internal';
+import { MAPPING } from '@better-effect/lint';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { check, runCheckCommand } from '../src/check.ts';
 import { readReport } from '../src/check/migration-report.ts';
@@ -212,7 +212,6 @@ describe('check notes', () => {
   it(
     '[CN-03] each markdown line that names a retired API is one CK-08 note',
     async () => {
-      expect(MAPPING).toBeDefined();
       const keys = new Set(MAPPING.map((row) => row.key));
       expect(['Effect.tryPromise', 'Effect.gen'].filter((key) => !keys.has(key))).toStrictEqual([]);
       const result = await checked({ ...MENTIONS, 'docs/names.md': NO_MENTIONS });
@@ -232,7 +231,6 @@ describe('check notes', () => {
   it(
     '[CN-03] the note names the longest mapping key that matches',
     async () => {
-      expect(MAPPING).toBeDefined();
       const keys = new Set(MAPPING.map((row) => row.key));
       expect(['pipe', 'Function.pipe'].filter((key) => !keys.has(key))).toStrictEqual([]);
       const result = await checked({ 'NOTES.md': 'Replace Function.pipe by hand.\n' });

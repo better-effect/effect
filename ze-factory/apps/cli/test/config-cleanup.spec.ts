@@ -43,20 +43,6 @@ describe('config key cleanup: unit tests generated from this BDD description: Gi
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind === 'ok' ? found.value.cleanup : undefined).toStrictEqual({
       removeMerged: true,
-      passSeconds: 120,
     });
-  });
-
-  it('[CCLN-04] passSeconds is kept as a whole number, 0 is the old pass with no bound, and another value is refused by name (valid, invalid)', () => {
-    expect(cleanupOf({ cleanup: { passSeconds: 30 } })).toStrictEqual({
-      removeMerged: true,
-      passSeconds: 30,
-    });
-    expect(cleanupOf({ cleanup: { passSeconds: 0 } })).toStrictEqual({ removeMerged: true });
-    for (const passSeconds of [-1, 1.5, '30', null]) {
-      expect(messageOf({ cleanup: { passSeconds } })).toBe(
-        'the config file has no valid cleanup.passSeconds',
-      );
-    }
   });
 });

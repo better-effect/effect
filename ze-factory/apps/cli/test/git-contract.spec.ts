@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -6,9 +7,26 @@ import { execOf } from '@better-effect/zf-host-node';
 import { gitPort } from '@better-effect/zf-git';
 import { gitContractCases } from '@better-effect/zf-testkit';
 import type { GitContractRig } from '@better-effect/zf-testkit';
-import { GIT_ENVIRONMENT, sh } from './support/git-fixture.ts';
 
+const ENVIRONMENT = Object.freeze({
+  ...process.env,
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_SYSTEM: '/dev/null',
+  GIT_AUTHOR_NAME: 'Test',
+  GIT_AUTHOR_EMAIL: 'test@example.test',
+  GIT_COMMITTER_NAME: 'Test',
+  GIT_COMMITTER_EMAIL: 'test@example.test',
+});
 const CASE_MS = 180_000;
+
+function sh(cwd: string, ...args: string[]): string {
+  return execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    env: ENVIRONMENT,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
+}
 
 function commitFile(cwd: string, file: string, text: string): string {
   writeFileSync(path.join(cwd, file), text);
@@ -41,7 +59,7 @@ function realRig(root: string): GitContractRig {
   sh(main, 'push', '-q', 'origin', `${own}:refs/heads/issue-1`);
   const git = gitPort({
     mainClone: main,
-    exec: execOf(GIT_ENVIRONMENT),
+    exec: execOf(ENVIRONMENT),
     network: { kind: 'url', url: remote },
   });
   return { git, world: { cwd: main, base, own, mainTip, merge, mergeTree } };

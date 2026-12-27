@@ -54,11 +54,11 @@ export const TELEMETRY_REPLACEMENTS: ReadonlyMap<string, string> = new Map([
   ],
   [
     'NodeSdk',
-    '`new NodeSDK({ resource, spanProcessors, metricReaders, logRecordProcessors }).start()` from `@opentelemetry/sdk-node`, shut down with `await sdk.shutdown()`',
+    'standard → `new NodeSDK({ resource, spanProcessors, metricReaders, logRecordProcessors }).start()` from `@opentelemetry/sdk-node`, shut down with `await sdk.shutdown()` (C24)',
   ],
   [
     'WebSdk',
-    '`new TracerProvider({ resource, spanProcessors })` from `@opentelemetry/sdk-trace`, registered with `trace.setGlobalTracerProvider(provider)`; `MeterProvider` and `LoggerProvider` for the other signals',
+    'standard → `new TracerProvider({ resource, spanProcessors })` from `@opentelemetry/sdk-trace`, registered with `trace.setGlobalTracerProvider(provider)`; `MeterProvider` and `LoggerProvider` for the other signals',
   ],
 ]);
 

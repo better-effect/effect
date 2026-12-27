@@ -22,7 +22,7 @@ const ROOT_MANIFEST = JSON.stringify({
 const PROJECT: ProjectInfo = {
   cwd: ROOT,
   tsconfig: 'tsconfig.json',
-  packageJSON: {},
+  packageJson: {},
   bundlerEntries: [],
   importStyle: 'packages',
   extension: '.ts',

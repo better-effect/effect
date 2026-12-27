@@ -36,9 +36,6 @@ export const CHOICE_WORDS = /\b(?:or|either|otherwise)\b/i;
 export const CODE_SPAN = /`([^`]*)`/g;
 export const GUIDE_LINK_SPAN = /^#\S*$/;
 export const GUIDE_LINK_TAIL = /; see `#[^\s`]*`$/;
-export const GUIDE_ADDRESS = /(?<=\bGuide: (?:https?:\/\/[^\s`]*Guide: )*)https?:\/\/[^\s`]*/g;
-export const GUIDE_ADDRESS_TAIL =
-  /(?<=\bGuide: (?:https?:\/\/[^\s`]*Guide: )*)(?=https?:\/\/(?:[^\s`/?#]*@)?[^\s`/?#:@][^\s`/?#@]*(?:[/?#]|$))https?:\/\/[^\s`]*[^\s`.,;:!?]$/;
 export const PACKAGE_SPAN = /^@better-effect\/([a-z0-9-]+)$/;
 export const IMPORT_SPAN = /^import\s*\{([^}]*)\}\s*from\s*['"]@better-effect\/([a-z0-9-]+)['"]/;
 export const FROM_JOINER = ' from ';
@@ -80,12 +77,8 @@ function isGuideLink(span: Span): boolean {
   return GUIDE_LINK_SPAN.test(span.text);
 }
 
-function withoutCode(fix: string): string {
-  return fix.replaceAll(CODE_SPAN, '`');
-}
-
 function offersChoice(fix: string): boolean {
-  return CHOICE_WORDS.test(withoutCode(fix).replaceAll(GUIDE_ADDRESS, ' '));
+  return CHOICE_WORDS.test(fix.replaceAll(CODE_SPAN, ' '));
 }
 
 function hasCode(spans: readonly Span[]): boolean {
@@ -93,11 +86,8 @@ function hasCode(spans: readonly Span[]): boolean {
 }
 
 function guideFormOk(fix: string, spans: readonly Span[]): boolean {
-  const prose = withoutCode(fix);
-  const anchors = spans.filter(isGuideLink).length;
-  const links = anchors + [...prose.matchAll(GUIDE_ADDRESS)].length;
-  if (links !== 1) return links === 0;
-  return anchors === 1 ? GUIDE_LINK_TAIL.test(fix) : GUIDE_ADDRESS_TAIL.test(prose);
+  const links = spans.filter(isGuideLink).length;
+  return links === 0 || (links === 1 && GUIDE_LINK_TAIL.test(fix));
 }
 
 function namesInSpan(text: string): readonly string[] {

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -8,10 +9,27 @@ import type { GateStep } from '@better-effect/zf-gates';
 import { gitPort } from '@better-effect/zf-git';
 import { execOf } from '@better-effect/zf-host-node';
 import { DEFAULT_FROZEN_PATHS } from '@better-effect/zf-model';
-import { GIT_ENVIRONMENT, sh } from './support/git-fixture.ts';
 
+const ENVIRONMENT = Object.freeze({
+  ...process.env,
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_SYSTEM: '/dev/null',
+  GIT_AUTHOR_NAME: 'Test',
+  GIT_AUTHOR_EMAIL: 'test@example.test',
+  GIT_COMMITTER_NAME: 'Test',
+  GIT_COMMITTER_EMAIL: 'test@example.test',
+});
 const SPEC = 'tools/test/x.spec.ts';
 const CASE_MS = 180_000;
+
+function sh(cwd: string, ...args: string[]): string {
+  return execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    env: ENVIRONMENT,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
+}
 
 function put(cwd: string, file: string, text: string): void {
   mkdirSync(path.dirname(path.join(cwd, file)), { recursive: true });
@@ -55,7 +73,7 @@ function mainMoves(w: World, file: string, text: string): void {
 }
 
 async function frozen(w: World): Promise<GateStep> {
-  const git = gitPort({ mainClone: w.main, exec: execOf(GIT_ENVIRONMENT) });
+  const git = gitPort({ mainClone: w.main, exec: execOf(ENVIRONMENT) });
   const site = {
     d: { git },
     i: {

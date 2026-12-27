@@ -34,7 +34,6 @@ export const ISSUE_TRACKER_METHODS: Readonly<Record<keyof IssueTrackerPort, true
 
 export const CLAIM_REFS_METHODS: Readonly<Record<keyof ClaimRefsPort, true>> = Object.freeze({
   claimRefs: true,
-  questionRefs: true,
   createRef: true,
   deleteRef: true,
 });

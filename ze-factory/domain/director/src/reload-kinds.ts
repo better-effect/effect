@@ -40,7 +40,6 @@ export const IN_PLACE_KEYS: readonly (keyof DirectorConfig)[] = Object.freeze([
   'breakers',
   'claimWalk',
   'cleanup',
-  'stateFile',
   'cloneCare',
   'disk',
   'faults',

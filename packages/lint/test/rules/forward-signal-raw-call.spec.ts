@@ -1,9 +1,7 @@
-import { describe, expect, it } from '@rstest/core';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
 import type { ExpectedReport } from '../support/cases.ts';
-import { acceptsOptions } from '../support/options.ts';
 import { forwardSignalRule } from '../../src/rules/forward-signal.ts';
 import { noRawLibraryCallRule } from '../../src/rules/no-raw-library-call.ts';
 import { lines, missing } from '../support/forward-signal.ts';
@@ -248,38 +246,3 @@ runRuleCases(
   { valid: [], invalid: typedInvalid },
   { hosts: ['eslint'], typed: true },
 );
-
-const OPTION_VALUES: readonly unknown[] = [
-  {},
-  { allow: ['zod'] },
-  { airlockDirs: ['gateways'] },
-  { allow: 'zod' },
-  { airlockDirs: 'gateways' },
-  { unknown: true },
-];
-
-const takenByForwardSignal = (value: unknown): boolean =>
-  acceptsOptions('forward-signal', forwardSignalRule, [{ noRawLibraryCall: value }]);
-
-const takenByRawLibraryCall = (value: unknown): boolean =>
-  acceptsOptions('no-raw-library-call', noRawLibraryCallRule, [value]);
-
-describe('forward-signal (the values of noRawLibraryCall)', () => {
-  it('[FSR-3762-1][regression] an unknown key is rejected by the schema', () => {
-    expect(takenByForwardSignal({ unknown: true })).toBe(false);
-  });
-
-  it('[FSR-3762-2][regression] allow as a string is rejected by the schema', () => {
-    expect(takenByForwardSignal({ allow: '@aws-sdk/client-dynamodb' })).toBe(false);
-  });
-
-  it('[FSR-3762-3][regression] lists of packages and folders are accepted', () => {
-    expect(takenByForwardSignal({ allow: ['zod'], airlockDirs: ['gateways'] })).toBe(true);
-  });
-
-  it('[FSR-3762-4][regression] noRawLibraryCall takes the same values as the options of no-raw-library-call', () => {
-    expect(OPTION_VALUES.map(takenByForwardSignal)).toStrictEqual(
-      OPTION_VALUES.map(takenByRawLibraryCall),
-    );
-  });
-});

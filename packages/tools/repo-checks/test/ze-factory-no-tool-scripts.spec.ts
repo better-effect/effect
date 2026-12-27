@@ -29,12 +29,8 @@ import {
 import { removeWorkspaces, workspaceWith } from './support/ze-factory-workspace.ts';
 
 const MOVED_FILES: readonly string[] = Object.freeze([
-  'tools/scripts/new-package-templates.ts',
-  'tools/scripts/new-package.ts',
   'tools/scripts/setup-otel.sh',
   'tools/scripts/test/check-boundaries-zf.spec.ts',
-  'tools/scripts/test/lowered-using.spec.ts',
-  'tools/scripts/test/new-package.spec.ts',
   'tools/scripts/test/otel-report-compare.spec.ts',
   'tools/scripts/test/otel-report-entries.spec.ts',
   'tools/scripts/test/otel-report-harness.spec.ts',
@@ -115,7 +111,7 @@ function repositoryWith(
   return { root, environment };
 }
 
-describe('ze-factory and tools/scripts', () => {
+describe('ze-factory and tools/scripts: unit tests generated from this BDD description: Given the files of ze-factory and the folder tools/scripts of this repository, When they are scanned and compared with origin/main, Then no source, config or doc of ze-factory names a path under tools/scripts and its tests name one only in the listed sample files (ZNS-01), no file was added under tools/scripts and no moved spec or script stays at its old path (ZNS-02), a synthetic workspace with a source, a config, a doc, an unlisted test and a listed sample is reported file by file (ZNS-03), a synthetic repository reports each committed and each untracked new file under tools/scripts and nothing else (ZNS-04), a missing origin/main ref and an unreadable file are reported and never skipped (ZNS-05), and the runner config names only entries and root scripts that exist (ZNS-06), and the list of closed folders that the runner reads before a hand-off holds the folder of ZNS-02 (ZNS-08)', () => {
   it('[ZNS-01] no file of ze-factory names a path under tools/scripts, except the listed sample files of the tests (valid)', () => {
     expect(filesOf().length).toBeGreaterThan(MIN_FILES);
     expect(toolScriptProblems()).toStrictEqual([]);

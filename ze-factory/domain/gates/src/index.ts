@@ -14,8 +14,6 @@ export { frozenChangesOf, frozenPaths, OWN_COMMIT_LIMIT } from './gate-frozen.ts
 export type { FrozenChanges, FrozenRange, FrozenRead, FrozenSite } from './gate-frozen.ts';
 export { overflowExecutor } from './overflow-executor.ts';
 export type { OverflowInput } from './overflow-executor.ts';
-export { backOffExecutor, isBackedOff, newCiBackOff } from './ci-back-off.ts';
-export type { BackOffInput, CiBackOff } from './ci-back-off.ts';
 export { ciExecutor } from './ci-executor.ts';
 export type { CiExecutorInput } from './ci-executor.ts';
 export { closedFoldersInPlan } from './gate-closed-folders.ts';

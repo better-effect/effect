@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -8,13 +9,16 @@ import { gitPort } from '@better-effect/zf-git';
 import { execOf } from '@better-effect/zf-host-node';
 import { serialLock } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
-import { gitEnvironmentOf, gitOutput } from './support/git-fixture.ts';
 
-const ENVIRONMENT = gitEnvironmentOf(process.env);
+const ENVIRONMENT = Object.freeze({
+  ...process.env,
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_SYSTEM: '/dev/null',
+});
 const CASE_MS = 60_000;
 
 function sh(cwd: string, ...args: string[]): string {
-  return gitOutput(ENVIRONMENT, cwd, ...args);
+  return execFileSync('git', args, { cwd, encoding: 'utf8', env: ENVIRONMENT });
 }
 
 function withoutPnpm(ran: string[]): Exec {

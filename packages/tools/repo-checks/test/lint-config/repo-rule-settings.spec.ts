@@ -2,7 +2,7 @@ import { fail } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, rowOf } from '../../../../lint/src/catalogue.ts';
 import type { CatalogueRow } from '@better-effect/lint';
-import { borrowed } from '../../../../lint/src/presets.ts';
+import { borrowed } from '@better-effect/lint';
 import { REPO_ONLY_IDS } from '../../../../lint/test/support/catalogue-constants.ts';
 import type { HostBlock, InternalSetting } from '@better-effect/lint/internal';
 import { scopeRef } from '../../../../lint/src/repo/scopes.ts';
@@ -218,13 +218,6 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     expect(settingsOfID('no-repo-paths')).toStrictEqual([
       { gate: 'root', level: 'error', files: PACKAGE_SRC, options },
       { gate: 'changed', level: 'error', files: PACKAGE_SRC, options },
-    ]);
-  });
-
-  it('[NUAT-20] no-unwrap-as-throw is an error at both gates and has no off setting', () => {
-    expect(settingsOfID('no-unwrap-as-throw')).toStrictEqual([
-      { gate: 'changed', level: 'error' },
-      { gate: 'root', level: 'error', files: ['ts'] },
     ]);
   });
 

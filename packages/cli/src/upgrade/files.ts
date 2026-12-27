@@ -43,17 +43,6 @@ export const usedImports = (
     }));
   });
 
-export const textsOf = (
-  cwd: string,
-  files: readonly string[],
-  ports: Ports,
-): Op<ReadonlyMap<string, string>> =>
-  op('textsOf')(async (ctx): Promise<ReadonlyMap<string, string>> => {
-    const texts = new Map<string, string>();
-    for (const file of files) texts.set(file, await ctx.use(readOr(ports, join(cwd, file), '')));
-    return texts;
-  });
-
 export const hashes = (
   cwd: string,
   files: readonly string[],

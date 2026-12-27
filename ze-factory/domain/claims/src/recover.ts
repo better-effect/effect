@@ -67,9 +67,9 @@ const OUTAGE_CLASSES: readonly FailureClass[] = Object.freeze([
 ]);
 const CONTINUING: readonly string[] = Object.freeze(['free', 'claimed', 'ordered']);
 
-function ownClaim(markers: readonly ParsedMarker[], runId: string): ClaimMarker | undefined {
+function ownClaim(markers: readonly ParsedMarker[], runID: string): ClaimMarker | undefined {
   return markers.find(
-    (marker): marker is ClaimMarker => marker.kind === 'claim' && marker.run === runId,
+    (marker): marker is ClaimMarker => marker.kind === 'claim' && marker.run === runID,
   );
 }
 
@@ -134,17 +134,17 @@ function ownPlan(slot: SlotRecord, facts: RecoverFacts): RecoverPlan {
 
 function closingOf(
   markers: readonly ParsedMarker[],
-  runId: string,
+  runID: string,
 ): Extract<ParsedMarker, { readonly kind: 'released' | 'trace' }> | undefined {
   return markers.find(
     (marker): marker is Extract<ParsedMarker, { readonly kind: 'released' | 'trace' }> =>
-      (marker.kind === 'released' || marker.kind === 'trace') && marker.run === runId,
+      (marker.kind === 'released' || marker.kind === 'trace') && marker.run === runID,
   );
 }
 
-function isOwned(markers: readonly ParsedMarker[], runId: string): boolean {
+function isOwned(markers: readonly ParsedMarker[], runID: string): boolean {
   const newest = newestOf(markers);
-  return newest?.kind === 'claim' && newest.run === runId;
+  return newest?.kind === 'claim' && newest.run === runID;
 }
 
 function lostPlan(slot: SlotRecord): RecoverPlan {
@@ -181,6 +181,14 @@ export function recoverPlan(slot: SlotRecord, run: RunRecord, facts: RecoverFact
     return { action: { kind: 'finish', slot: slot.slot, outcome, cause: 'already-closed' } };
   }
   return isOwned(facts.markers, run.runId) ? ownPlan(slot, facts) : lostPlan(slot);
+}
+
+export function recoverDecision(
+  slot: SlotRecord,
+  run: RunRecord,
+  facts: RecoverFacts,
+): RecoverAction {
+  return recoverPlan(slot, run, facts).action;
 }
 
 function stateOf(run: RunRecord): WorkState {

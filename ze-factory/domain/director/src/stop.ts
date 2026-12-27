@@ -15,7 +15,7 @@ import type {
   TrackerComment,
 } from '@better-effect/zf-model';
 import { mayOf } from '@better-effect/zf-ports';
-import type { IssueTrackerPort } from '@better-effect/zf-ports';
+import type { IssueTrackerPort, StopFilePort } from '@better-effect/zf-ports';
 import { resolvePending } from '@better-effect/zf-claims';
 import { finishStopped } from './stop-release.ts';
 import {
@@ -58,6 +58,13 @@ export {
   drainingLine,
   teamStopLine,
 } from './stop-policy.ts';
+
+export function requestStop(
+  files: StopFilePort,
+  word: 'drain' | 'resume' | 'now',
+): Op<void, StateError> {
+  return files.write(`${word} flag\n`);
+}
 
 const FULL_READ_EVERY_MS = 3_600_000;
 

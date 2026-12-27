@@ -369,7 +369,6 @@ describe('housekeeping job: unit tests generated from this BDD description: Give
     expect(detailOf(probe)).toMatchObject({
       failed: ['worktree-cleanup'],
       ms: 900,
-      problems: { 'worktree-cleanup': 'Error: lsof hung' },
       steps: { disk: 0, cleanup: 900 },
     });
   });
@@ -395,34 +394,6 @@ describe('housekeeping job: unit tests generated from this BDD description: Give
     const step = housekeepingStepOf(probe.ports, { fullAt: undefined });
     await run(step({ now: 0 }));
     expect(ran).toStrictEqual(['branches']);
-    expect(detailOf(probe)).toMatchObject({
-      failed: ['worktree-cleanup'],
-      problems: { 'worktree-cleanup': 'git broke' },
-      steps: { cleanup: 40 },
-    });
-  });
-
-  it('[ADHK-54] a pass that the stop of the runner cut says so, and not that git failed (exceptional)', async () => {
-    const cut = op('cleanup-stopped')(async (task) => {
-      task.signal.throwIfAborted();
-      return Promise.resolve(NO_CLEANUP);
-    });
-    const probe = probeOf({
-      cleanup: () => async () => run(cut, {}, { signal: AbortSignal.abort('stop resume') }),
-    });
-    await run(housekeepingStepOf(probe.ports, { fullAt: undefined })({ now: 0 }));
-    expect(detailOf(probe)).toMatchObject({
-      failed: ['worktree-cleanup'],
-      problems: { 'worktree-cleanup': 'stopped: stop resume' },
-    });
-  });
-
-  it('[ADHK-53] a pass with no failed step has no field problems, and a long problem is cut (valid, exceptional)', async () => {
-    const calm = probeOf({});
-    await run(housekeepingStepOf(calm.ports, { fullAt: undefined })({ now: 0 }));
-    expect(detailOf(calm)).not.toHaveProperty('problems');
-    const loud = probeOf({ cleanup: () => failing('x'.repeat(1000)) });
-    await run(housekeepingStepOf(loud.ports, { fullAt: undefined })({ now: 0 }));
-    expect(detailOf(loud)).toMatchObject({ problems: { 'worktree-cleanup': 'x'.repeat(300) } });
+    expect(detailOf(probe)).toMatchObject({ failed: ['worktree-cleanup'], steps: { cleanup: 40 } });
   });
 });

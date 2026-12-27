@@ -12,11 +12,6 @@ import {
   writeTree,
 } from '@better-effect/tools-test-support/isolated-git';
 import type { GitEnvironment } from '@better-effect/tools-test-support/isolated-git';
-import type { Linter } from 'eslint';
-import { repoLint } from '@better-effect/tools-lint-config';
-import type { RuleEntry } from '../../../../packages/lint/src/presets.ts';
-import { LINT_CONFIG } from '../../../config/lint/index.ts';
-import type { ChangedBlock } from '../../changed-lint-rules.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
 
@@ -204,24 +199,6 @@ export function spawnChangedLint(
   const failure = result.error === undefined ? '' : result.error.message;
   expect(failure, `${command} (deadline ${String(timeoutMs)} ms)\n${failure}`).toBe('');
   return result;
-}
-
-function changedEntry(entry: RuleEntry): Linter.RuleEntry {
-  if (typeof entry !== 'object') return entry;
-  const [level, ...ruleOptions] = entry;
-  return [level, ...ruleOptions];
-}
-
-export function rootBlocksFor(ids: readonly string[]): readonly ChangedBlock[] {
-  const { gateBlocks } = repoLint(ROOT, LINT_CONFIG);
-  return gateBlocks('eslint', 'root', []).map((block) => ({
-    ...block,
-    rules: Object.fromEntries(
-      Object.entries(block.rules)
-        .filter(([id]) => ids.includes(id))
-        .map(([id, entry]) => [id, changedEntry(entry)]),
-    ),
-  }));
 }
 
 interface FixtureSet {

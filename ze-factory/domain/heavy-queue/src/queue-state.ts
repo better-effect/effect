@@ -14,7 +14,6 @@ export interface HeavyRequest {
   readonly follows?: boolean;
   readonly background?: boolean;
   readonly beside?: boolean;
-  readonly endsWithRunner?: boolean;
   readonly sequence?: object;
   readonly claimedAt?: number;
 }
@@ -218,21 +217,6 @@ export function mayStart(
 ): boolean {
   const job = state.waiting.find((candidate) => candidate.id === id);
   return job !== undefined && startable(state, job.group, width, reserved).includes(job);
-}
-
-export function startableIDs(
-  state: QueueState,
-  group: HeavyGroup,
-  width: number,
-  reserved: readonly string[] = [],
-): readonly number[] {
-  return startable(state, group, width, reserved).map((job) => job.id);
-}
-
-export function slowIDs(state: QueueState, now: number, thresholdMs: number): readonly number[] {
-  return state.waiting
-    .filter((job) => !job.told && now - job.queuedAt >= thresholdMs)
-    .map((job) => job.id);
 }
 
 export function hasWaiting(state: QueueState, group: HeavyGroup): boolean {

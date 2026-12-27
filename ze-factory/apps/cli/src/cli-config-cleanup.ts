@@ -1,7 +1,6 @@
 import { isBoolean, isRecord } from '@better-effect/kernel/guards';
 import { DEFAULT_CLEANUP } from '@better-effect/zf-model';
 import type { CleanupConfig } from '@better-effect/zf-model';
-import { wholeIn } from './cli-config-tuning.ts';
 
 export function cleanupIn(
   root: Record<string, unknown>,
@@ -13,10 +12,11 @@ export function cleanupIn(
     problems.push('cleanup');
     return {};
   }
-  const { removeMerged = DEFAULT_CLEANUP.removeMerged } = section;
-  const passSeconds = wholeIn(section, 'passSeconds', 0, 0);
-  if (!isBoolean(removeMerged)) problems.push('cleanup.removeMerged');
-  if (passSeconds === undefined) problems.push('cleanup.passSeconds');
-  if (!isBoolean(removeMerged) || passSeconds === undefined) return {};
-  return { cleanup: { removeMerged, ...(passSeconds === 0 ? {} : { passSeconds }) } };
+  if (!Object.hasOwn(section, 'removeMerged')) return { cleanup: DEFAULT_CLEANUP };
+  const removeMerged = section['removeMerged'];
+  if (!isBoolean(removeMerged)) {
+    problems.push('cleanup.removeMerged');
+    return {};
+  }
+  return { cleanup: { removeMerged } };
 }

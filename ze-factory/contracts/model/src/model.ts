@@ -5,7 +5,6 @@ import type { CpuTimes } from './cpu-target-config.ts';
 import type { Cooldown, Hold, SweepLogRecord } from './cooldown.ts';
 import type { DirectorConfig } from './director-config.ts';
 import type { HoldRecord } from './hold-record.ts';
-import { RUN_ID_TIME_PATTERN } from './run-id-time.ts';
 import type { RunTiming } from './run-timing.ts';
 
 export {
@@ -132,7 +131,7 @@ export function runIDOfFolder(folder: string): string | undefined {
 }
 
 export function startedAtOf(runID: string): number | undefined {
-  const found = RUN_ID_TIME_PATTERN.exec(runID);
+  const found = /@(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/u.exec(runID);
   if (found === null) return undefined;
   const [, year, month, day, hour, minute, second] = found.map(Number);
   return Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1, hour ?? 0, minute ?? 0, second ?? 0);
@@ -250,7 +249,6 @@ export interface RunRecord {
     readonly digest: string;
     readonly verified: boolean;
     readonly commits?: number;
-    readonly handoff?: string;
   };
   readonly runId: string;
   readonly issue: number;

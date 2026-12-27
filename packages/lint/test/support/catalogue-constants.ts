@@ -68,7 +68,6 @@ export const IMPERATIVE_VERBS: readonly string[] = [
   'spawn',
   'state',
   'switch',
-  'take',
   'throw',
   'update',
   'use',
@@ -187,7 +186,6 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-runtime-sniffing': 'G8-platform-conventions PC-011',
   'kernel-boundary': 'D1 DL-191',
   'no-raw-throw': '#2593',
-  'no-unwrap-as-throw': '#2701',
   'airlock-at-edges': 'D1 DL-196',
   'no-foreign-fail': 'D1 DL-333',
   'no-magic-option-values': 'lint-and-tooling-plan §3.2 #65',
@@ -198,8 +196,6 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-hand-rolled-cache': 'D1 DL-34',
   'fallible-returns-result': 'D1 DL-557 and #3528',
   'no-io-outside-op': 'D1 DL-484 and #3123',
-  'no-ok-flag-union': 'D1 DL-62 and #2702',
-  'no-unwrap-alias': '#2699 and #4408',
 };
 
 export function textsOf(id: string): readonly string[] {
@@ -220,11 +216,9 @@ export const REPO_ONLY_IDS: readonly string[] = [
   'no-runtime-sniffing',
   'kernel-boundary',
   'no-raw-throw',
-  'no-unwrap-as-throw',
   'no-magic-option-values',
   'no-weakmap-side-table',
   'no-io-outside-op',
-  'no-ok-flag-union',
 ];
 
 export type MessageTable = Readonly<

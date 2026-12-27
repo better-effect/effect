@@ -1275,7 +1275,7 @@ await use(sem.with(task, { permits: 2 }));          // released on success, fail
 
 - `Semaphore.make(n)` → `semaphore(n)`; `withPermits(k)(op)` → `sem.with(op, { permits: k })`; `Semaphore.take` → `await using` permit
 - A one-permit semaphore is a mutex: `semaphore(1)`
-- `Effect.withLogSpan` → `traced("loadUser", op)` (spans, not log spans); `Effect.log` → app logger dep, Q-C09-06
+- `Effect.withLogSpan` → `traced("name", op)` (spans, not log spans); `Effect.log` → app logger dep, Q-C09-06
 - Partitioned permits → N-C10-01; resize → Q-C11-06
 
 ## Use these instead
@@ -2423,15 +2423,17 @@ Target: better-effect page "Errors" (`@better-effect/core`), section "Both outco
 
 ```ts
 const r = await use(settle(op));
-if (r.kind === "ok") return render(r.value);
-if (r.kind === "failure") return renderError(r.error);
-if (r.kind === "defect") throw r.defect;
-return undefined; // aborted
+switch (r.kind) {
+  case "ok": return render(r.value);
+  case "failure": return renderError(r.error);
+  case "defect": throw r.defect;
+  case "aborted": return undefined;
+}
 ```
 
 - `Effect.match(op, { onFailure, onSuccess })` → `settle` then `if` / `switch` (typed failure only)
 - `Effect.matchEffect` → same, branches may `await use(...)`
-- `Effect.matchCause / matchCauseEffect` → the `defect` and `aborted` branches
+- `Effect.matchCause / matchCauseEffect` → the `defect` and `aborted` branches of the switch
 - `Effect.ignore` → `await use(settle(op))` and carry on for typed failures only (`if (r.kind === "defect") throw r.defect`)
 - `Effect.ignoreCause` → `await use(settle(op))`; discards everything, so it is greppable on purpose
 - `Cause.hasDies` → `r.kind === "defect"`

@@ -1,13 +1,9 @@
 import { isBoolean, isRecord } from '@better-effect/kernel/guards';
 import type { DirectorConfig } from '@better-effect/zf-model';
 
-type Starts = Pick<DirectorConfig, 'dropEmptyHooks' | 'leanPnpm' | 'skipMatchedInstall'>;
+type Starts = Pick<DirectorConfig, 'dropEmptyHooks' | 'leanPnpm'>;
 
-const KEYS: readonly (keyof Starts)[] = Object.freeze([
-  'leanPnpm',
-  'dropEmptyHooks',
-  'skipMatchedInstall',
-]);
+const KEYS: readonly (keyof Starts)[] = Object.freeze(['leanPnpm', 'dropEmptyHooks']);
 
 export function startsIn(root: unknown, problems: string[]): Starts {
   const found: Partial<Record<keyof Starts, boolean>> = {};

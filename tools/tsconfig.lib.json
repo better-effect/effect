@@ -11,9 +11,6 @@
   "exclude": ["scripts/test/**", "out-tsc/**"],
   "references": [
     {
-      "path": "../packages/tools/new-package/tsconfig.lib.json"
-    },
-    {
       "path": "../packages/tools/release-version/tsconfig.lib.json"
     },
     {
@@ -62,13 +59,13 @@
       "path": "../packages/tools/queue-verdict/tsconfig.lib.json"
     },
     {
-      "path": "../packages/tools/io/tsconfig.lib.json"
+      "path": "../packages/kernel/tsconfig.lib.json"
     },
     {
       "path": "../packages/core/tsconfig.lib.json"
     },
     {
-      "path": "../packages/kernel/tsconfig.lib.json"
+      "path": "../packages/tools/io/tsconfig.lib.json"
     },
     {
       "path": "../packages/tools/lint-config/tsconfig.lib.json"

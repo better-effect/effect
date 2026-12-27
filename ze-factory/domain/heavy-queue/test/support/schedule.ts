@@ -70,7 +70,7 @@ function lanesOf(w: World, group: HeavyGroup): HeavyLanes & { readonly raw: Heav
   return { raw, take };
 }
 
-function rigOf(w: World, sharedLook: boolean) {
+function rigOf(w: World) {
   const lanes = {
     long: lanesOf(w, 'long'),
     short: lanesOf(w, 'short'),
@@ -99,7 +99,6 @@ function rigOf(w: World, sharedLook: boolean) {
       loadLimit: rules.loadLimit,
       staggerMs: rules.staggerMs,
       followWindowMs: rules.windowMs,
-      sharedLook,
     },
   );
   return { queue, lanes };
@@ -213,9 +212,9 @@ async function takeTurn(
   else await foreignTurn(w, rig);
 }
 
-export async function searchSchedule(seed: number, sharedLook = false): Promise<ScheduleFacts> {
+export async function searchSchedule(seed: number): Promise<ScheduleFacts> {
   const w = worldOf(seed);
-  const rig = rigOf(w, sharedLook);
+  const rig = rigOf(w);
   const runs: Promise<void>[] = [];
   for (let step = 0; step < (w.rules.brisk ? 3 * STEPS : STEPS); step += 1) {
     await takeTurn(w, rig, runs);

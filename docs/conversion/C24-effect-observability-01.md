@@ -385,7 +385,7 @@ Dependency injection for the choice between two import paths.
 
 Upstream purpose: Creates a tracer for upstream's tracing system whose spans, when they end and are sampled, are converted to OTLP spans (ids, parent, kind, timestamps, attributes, events, links, status from the exit value) and pushed to the batch exporter. Supports a ratio sampler (optionally parent-based, decided from the trace id), a hook to run code with the span installed in a foreign context, and configuration from `OTEL_*` variables including `OTEL_TRACES_SAMPLER`.
 
-Module disposition: standard → the OpenTelemetry trace SDK: `BatchSpanProcessor` + `OTLPTraceExporter` + a `Sampler`; spans are created by `traced('loadUser', op)` from `@better-effect/opentelemetry` or directly with `@opentelemetry/api` (CC-07, ST-16, ST-17; C12 `Tracer`)
+Module disposition: standard → the OpenTelemetry trace SDK: `BatchSpanProcessor` + `OTLPTraceExporter` + a `Sampler`; spans are created by `traced('name', op)` from `@better-effect/opentelemetry` or directly with `@opentelemetry/api` (CC-07, ST-16, ST-17; C12 `Tracer`)
 
 Package fate: see package summary (`observability/index`)
 

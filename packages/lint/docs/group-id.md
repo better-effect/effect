@@ -10,10 +10,11 @@ export type GroupID = `MG-${string}` | `OQ:D-${string}` | `OS-${string}` | `TL-$
 
 ```ts
 import { strict as assert } from 'node:assert';
+import { MAPPING } from '@better-effect/lint';
 import type { GroupID } from '@better-effect/lint';
 
-const groups: readonly GroupID[] = ['MG-5', 'TL-1', 'IL'];
-const numbered = groups.filter((group) => group !== 'IL');
+const group: GroupID = 'IL';
+const entries = MAPPING.filter((entry) => entry.group === group);
 
-assert.deepEqual(numbered, ['MG-5', 'TL-1']);
+assert.ok(entries.length > 0);
 ```

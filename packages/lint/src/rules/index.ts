@@ -59,7 +59,6 @@ import { noMixedBreakersRule } from './no-mixed-breakers.ts';
 import { noMixedRateLimitersRule } from './no-mixed-rate-limiters.ts';
 import { noNestedRunRule } from './no-nested-run.ts';
 import { noNonexhaustiveSwitchRule } from './no-nonexhaustive-switch.ts';
-import { noOkFlagUnionRule } from './no-ok-flag-union.ts';
 import { noOrphanPromiseRule } from './no-orphan-promise.ts';
 import { noPipeChainsRule } from './no-pipe-chains.ts';
 import { noPlatformDuplicateRule } from './no-platform-duplicate.ts';
@@ -91,7 +90,6 @@ import { noUnlistedSecretRule } from './no-unlisted-secret.ts';
 import { noUnmappedFailureRule } from './no-unmapped-failure.ts';
 import { noUntypedFailureRule } from './no-untyped-failure.ts';
 import { noUnusedDepsRule } from './no-unused-deps.ts';
-import { noUnwrapAsThrowRule } from './no-unwrap-as-throw.ts';
 import { noUseInStreamCallbackRule } from './no-use-in-stream-callback.ts';
 import { noUnwrapAliasRule } from './no-unwrap-alias.ts';
 import { noWeakmapSideTableRule } from './no-weakmap-side-table.ts';
@@ -163,7 +161,6 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-mixed-rate-limiters': noMixedRateLimitersRule,
   'no-nested-run': noNestedRunRule,
   'no-nonexhaustive-switch': noNonexhaustiveSwitchRule,
-  'no-ok-flag-union': noOkFlagUnionRule,
   'no-orphan-promise': noOrphanPromiseRule,
   'no-pipe-chains': noPipeChainsRule,
   'no-platform-duplicate': noPlatformDuplicateRule,
@@ -195,7 +192,6 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-unmapped-failure': noUnmappedFailureRule,
   'no-untyped-failure': noUntypedFailureRule,
   'no-unused-deps': noUnusedDepsRule,
-  'no-unwrap-as-throw': noUnwrapAsThrowRule,
   'no-use-in-stream-callback': noUseInStreamCallbackRule,
   'no-unwrap-alias': noUnwrapAliasRule,
   'no-weakmap-side-table': noWeakmapSideTableRule,

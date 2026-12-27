@@ -28,7 +28,6 @@ import {
 } from '@better-effect/zf-process-rules';
 import type { Claimed } from '@better-effect/zf-claims';
 import { PACK_PROBLEM } from '../src/order-pack.ts';
-import { newQuestionRows } from '../src/question-rows.ts';
 import { prepareOrder } from '../src/work-order.ts';
 import { nextFollowUpIndex, writeFollowUp } from '../src/order-write.ts';
 import type { PrepareContext, Prepared } from '../src/work-order.ts';
@@ -1506,19 +1505,13 @@ describe('work-order inputs beside the prepare: unit tests generated from this B
     expect(out.kind === 'ordered' ? out.order.worktree : null).not.toHaveProperty('steps');
   });
 
-  it('[ADWO-115] with orderSpeed.nextQuestionCacheMs the second order of the same loop reads no question number and gets the next free one (valid)', async () => {
+  it('[ADWO-115] with orderSpeed.nextQuestionCacheMs the second order of the same tracker reads no question number and gets the next free one (valid)', async () => {
     const first = bed({ state: 'plan' });
     const second = bed({ state: 'plan' });
     const speed = { nextQuestionCacheMs: 60_000, upfrontScratch: true };
-    const questionRows = newQuestionRows();
     const numbers: unknown[] = [];
     for (const one of [first, second]) {
-      const context: PrepareContext = {
-        ...one.context,
-        tracker: first.tracker,
-        orderSpeed: speed,
-        questionRows,
-      };
+      const context: PrepareContext = { ...one.context, tracker: first.tracker, orderSpeed: speed };
       await run(prepareOrder(context, one.claimed));
       const text = one.files.texts.get(`${SAMPLE_RUN_DIR}/inputs/next-question.json`) ?? '{}';
       numbers.push(JSON.parse(text));

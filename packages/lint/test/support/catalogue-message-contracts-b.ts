@@ -359,26 +359,4 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       "make `{{fn}}` an op: `op('<name>')(async ({ signal }) => { … {{call}} … })`, and start it with `run(<op>)` at the edge (`runMain` at program start)",
     ],
   },
-  'no-unwrap-as-throw': {
-    unwrapAsThrow: [
-      '`unwrap` is called on a failed `Result` built in place, which is a throw that `no-raw-throw` cannot see',
-      'call `panic(<error>)` with the value itself',
-    ],
-    callPanic: [
-      '`unwrap` wraps a failure that is not an `Error` in `UnwrapError`, and `panic` throws it as it is',
-      'replace the call with `panic(<value>)`',
-    ],
-  },
-  'no-ok-flag-union': {
-    okFlagUnion: [
-      'The type `{{name}}` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`',
-      'use `Result` from `@better-effect/core`',
-    ],
-  },
-  'no-unwrap-alias': {
-    unwrapAlias: [
-      '`unwrap` is exported under the name `{{name}}`, so a call of `{{name}}` in another file throws the typed failure and `unwrap-at-edges` does not see it',
-      'delete the export `{{name}}` and call `unwrap` from `@better-effect/core` in a border file',
-    ],
-  },
 };

@@ -14,9 +14,6 @@ import type { HeavyGroup, QueueState } from '../src/queue-state.ts';
 import { searchSchedule } from './support/schedule.ts';
 
 const SEEDS_EACH = 100;
-const SHARED_LOOK_SEEDS = [
-  54, 389, 747, 1328, 2869, 6475, 8072, 9937, 9937, 13_804, 13_969, 15_367, 15_813, 23_094,
-] as const;
 const SLOW_MS = 60_000;
 
 function added(state: QueueState, slot: string, group: HeavyGroup, follows = false) {
@@ -40,25 +37,6 @@ describe('schedules of the heavy queue: unit tests generated from this BDD descr
       expect(facts.some((one) => one.refused > 0)).toBe(true);
       expect(facts.some((one) => one.mostPassed > 1)).toBe(true);
       expect(facts.some((one) => one.freshInWindow > 0)).toBe(true);
-    },
-    SLOW_MS,
-  );
-
-  it(
-    '[HVQ-199] with sharedLook the same random schedules keep every rule of the queue, and so do the schedules in which a decision and a refusal met (valid, invalid, exceptional)',
-    async () => {
-      const seeds = [
-        ...Array.from({ length: SEEDS_EACH }, (_, at) => at + 1),
-        ...SHARED_LOOK_SEEDS,
-      ];
-      const facts = [];
-      for (const seed of seeds) facts.push(await searchSchedule(seed, true));
-      expect(facts.flatMap((one) => (one.fault === undefined ? [] : [one.fault]))).toStrictEqual(
-        [],
-      );
-      expect(facts.some((one) => one.dropped > 0)).toBe(true);
-      expect(facts.some((one) => one.refused > 0)).toBe(true);
-      expect(facts.some((one) => one.mostPassed > 1)).toBe(true);
     },
     SLOW_MS,
   );

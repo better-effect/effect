@@ -10,14 +10,11 @@ export type GeneratedModuleID = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' |
 
 ```ts
 import { strict as assert } from 'node:assert';
+import { GENERATED_NAMES } from '@better-effect/lint';
 import type { GeneratedModuleID } from '@better-effect/lint';
 
-const contents: Readonly<Record<GeneratedModuleID, string>> = {
-  'airlocks/unknown.ts': 'the error for an unknown failure',
-  'src/migrated/flip.ts': 'the flip helper',
-  'src/migrated/duration.ts': 'the duration parser',
-  'src/migrated/log.ts': 'the console logger',
-};
+const id: GeneratedModuleID = 'airlocks/unknown.ts';
+const names = GENERATED_NAMES.filter((entry) => entry.module === id).map((entry) => entry.name);
 
-assert.equal(contents['src/migrated/flip.ts'], 'the flip helper');
+assert.deepEqual(names, ['UnknownFailure']);
 ```

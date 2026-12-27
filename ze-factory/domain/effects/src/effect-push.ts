@@ -1,11 +1,11 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, GitError, PUSH_TRACKING_FAILED } from '@better-effect/zf-model';
+import { attempt, GitError } from '@better-effect/zf-model';
 import type { Out } from './effect-kinds.ts';
 import type { Receipt } from '@better-effect/zf-state';
 import type { WriteJob } from './effect-types.ts';
 import { pushBranchOf } from './effect-push-plan.ts';
-import { defectOf, isGitWord } from './git-words.ts';
+import { defectOf, isGitWord, TRACKING_WORD } from './git-words.ts';
 
 const MOVED = Object.freeze(/^! \[rejected\].*\((non-fast-forward|fetch first)\)/mu);
 const REFUSED = Object.freeze(/^! \[remote rejected\]/mu);
@@ -51,7 +51,7 @@ function pushedOf(
   tried: { readonly kind: 'ok' } | { readonly kind: 'failed'; readonly error: GitError },
 ): Pushed {
   if (tried.kind === 'ok') return { kind: 'ok' };
-  return tried.error.message === PUSH_TRACKING_FAILED
+  return tried.error.message === TRACKING_WORD
     ? { kind: 'landed' }
     : { kind: 'failed', error: tried.error };
 }

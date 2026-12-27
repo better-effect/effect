@@ -209,9 +209,9 @@ describe('[push-checks-red] a RED push runs check-red-scope before the build', (
     expect(absent[TOKEN_VARIABLE]).toBeUndefined();
   });
 
-  it('[PC-RED-07] [regression] only a subject of the RED form is a RED subject (valid, invalid)', () => {
+  it('[PC-RED-07] only a subject of the RED form is a RED subject (valid, invalid)', () => {
     expect(isRedSubject(RED_SUBJECT)).toBe(true);
-    expect(isRedSubject('test(tools)!: x red')).toBe(true);
+    expect(isRedSubject('test: x red')).toBe(true);
     expect(isRedSubject('test(tools): split spec')).toBe(false);
     expect(isRedSubject('feat(tools): x red')).toBe(false);
   });
@@ -228,11 +228,5 @@ describe('[push-checks-red] a RED push runs check-red-scope before the build', (
     expect(
       await redCommitOfPush(repo.cwd, environmentFor(), pushedRef('refs/heads/issue-12', feat)),
     ).toBeUndefined();
-  });
-
-  it('[PC-RED-3083-1] a subject with no scope or an empty scope is not a RED subject (invalid)', () => {
-    expect(isRedSubject('test: x red')).toBe(false);
-    expect(isRedSubject('test!: x red')).toBe(false);
-    expect(isRedSubject('test(): x red')).toBe(false);
   });
 });

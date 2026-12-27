@@ -83,7 +83,7 @@ describe('cache/memo token exchange recipe', () => {
     expect(sent).toHaveLength(1);
   });
 
-  it('[MTE-01] [regression] B-WorkloadIdentity-ai04-05: a token URL without https is refused before any request', () => {
+  it('[B-WorkloadIdentity-ai04-05] [regression] a token URL without https is refused before any request', () => {
     const { sent, transport } = endpoint(() => returning(new Response('token')));
     expect(() =>
       authFetch({

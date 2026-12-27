@@ -151,7 +151,7 @@ function existingPages(
   return names.ok ? textsOf(folder, docs, names.value) : names;
 }
 
-export function pagesOfEntry(folder: string, dir: string): Read<readonly Page[]> {
+function pagesOfEntry(folder: string, dir: string): Read<readonly Page[]> {
   const entry = resolveMainEntry(dir, '.');
   if (entry.file === undefined) return bad([failure(`${folder}: ${entry.absent ?? ''}`)]);
   const read = settle(readEntry(dir, entry.file));

@@ -110,7 +110,7 @@ for (const library of LIBRARIES) {
 
   describe(`cli/templates-transaction-retry: ${library}`, () => {
     it(
-      `[TX-19] [regression] S-sql-12 ${library}: a deadlock in statement 2 runs statements 1 and 2 again in a new transaction (valid)`,
+      `[TX-19] ${library}: a deadlock in statement 2 runs statements 1 and 2 again in a new transaction (valid)`,
       TIMEOUT,
       async () => {
         expect(await row('deadlockOnce')).toMatchObject({

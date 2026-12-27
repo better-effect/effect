@@ -12,7 +12,7 @@ const OTEL_TRACER =
 const OTLP_TRACER =
   "`new NodeSDK({ spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter({ url }))], sampler })`; spans come from `traced('charge', op)`";
 const NODE_SDK =
-  '`new NodeSDK({ resource, spanProcessors, metricReaders, logRecordProcessors }).start()` from `@opentelemetry/sdk-node`, shut down with `await sdk.shutdown()`';
+  'standard → `new NodeSDK({ resource, spanProcessors, metricReaders, logRecordProcessors }).start()` from `@opentelemetry/sdk-node`, shut down with `await sdk.shutdown()` (C24)';
 
 const otelTracerData = {
   api: 'opentelemetry.OtelTracer',
@@ -78,7 +78,7 @@ const SETUP_MODULES: Replacements = [
   ['NodeSdk', NODE_SDK],
   [
     'WebSdk',
-    '`new TracerProvider({ resource, spanProcessors })` from `@opentelemetry/sdk-trace`, registered with `trace.setGlobalTracerProvider(provider)`; `MeterProvider` and `LoggerProvider` for the other signals',
+    'standard → `new TracerProvider({ resource, spanProcessors })` from `@opentelemetry/sdk-trace`, registered with `trace.setGlobalTracerProvider(provider)`; `MeterProvider` and `LoggerProvider` for the other signals',
   ],
 ];
 

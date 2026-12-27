@@ -246,6 +246,7 @@
             "FIX_MESSAGE_MISSING",
             "FixMessageFinding",
             "FixMessagePlugin",
+            "checkFixMessages",
             "rowOf"
           ],
           "packages/lint/src/catalogue/row-types.ts": [
@@ -272,7 +273,12 @@
             "DEFAULT_STRICT_MAX_DEPTH",
             "DEFAULT_STRICT_MAX_LINES_PER_FUNCTION"
           ],
-          "packages/lint/src/mapping.ts": ["KNOWN_NAMES"],
+          "packages/lint/src/mapping.ts": [
+            "GENERATED_NAMES",
+            "KNOWN_NAMES",
+            "MAPPING",
+            "MAPPING_HASH"
+          ],
           "packages/lint/src/mapping/entry-types.ts": [
             "Confidence",
             "FixKind",
@@ -286,7 +292,22 @@
             "SiteOutcome",
             "TargetPackage"
           ],
-          "packages/lint/src/presets.ts": ["FlatConfigEntry", "YagniPlugin", "plugin"],
+          "packages/lint/src/mapping/site-keys.ts": ["MESSAGE_KEYS", "MESSAGE_KEY_WINS"],
+          "packages/lint/src/presets.ts": [
+            "BORROWED_TYPESCRIPT_FILES",
+            "FlatConfigEntry",
+            "OXLINT_PRESET_FILES",
+            "PLUGIN_PREFIX",
+            "PresetRules",
+            "YagniPlugin",
+            "buildPresets",
+            "configs",
+            "plugin",
+            "presetRowIds",
+            "presets",
+            "renderOxlintPreset"
+          ],
+          "packages/lint/src/presets/borrowed.ts": ["BorrowedRule", "borrowed"],
           "packages/lint/src/rules/migrate-combinators/suggest.ts": [
             "CallSpec",
             "TextOf",
@@ -300,15 +321,6 @@
             "RuleName",
             "RuleOptions",
             "Severity"
-          ],
-          "packages/schedule/src/policies.ts": [
-            "DEFAULT_EXPONENTIAL_FACTOR",
-            "DEFAULT_EXPONENTIAL_MAX_DELAY",
-            "ExponentialOptions",
-            "JitterRange",
-            "exponential",
-            "jitter",
-            "maxElapsed"
           ],
           "packages/schedule/src/retry.ts": [
             "DEFAULT_RETRY_AFTER",
@@ -336,24 +348,6 @@
             "StandardPathSegment",
             "StandardResult",
             "StandardSchema"
-          ],
-          "packages/sql-pg/src/airlock/classify.ts": ["toDatabaseFailure"],
-          "packages/sql-pg/src/airlock/failures.ts": [
-            "ClassifyOptions",
-            "CommitOutcomeUnknown",
-            "ConnectionFailed",
-            "ConstraintFields",
-            "ConstraintKind",
-            "ConstraintViolation",
-            "ConstraintViolationFields",
-            "DatabaseError",
-            "DatabaseFailure",
-            "DatabaseFailureFields",
-            "DatabaseFailureJSON",
-            "DatabaseTimeout",
-            "Deadlock",
-            "SerializationFailure",
-            "UniqueViolation"
           ],
           "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
           "packages/test/src/fake-clock.ts": [
@@ -446,19 +440,7 @@
     "@better-effect/no-hand-rolled-cache": "error",
     "@better-effect/no-mixed-breakers": "error",
     "@better-effect/no-mixed-rate-limiters": "error",
-    "@better-effect/no-ok-flag-union": "warn",
-    "@better-effect/no-unwrap-alias": [
-      "error",
-      {
-        "unwrapModules": [
-          "packages/kernel/src/result",
-          "packages/kernel/src/index",
-          "packages/core/src/index"
-        ]
-      }
-    ],
     "@better-effect/no-raw-throw": "error",
-    "@better-effect/no-unwrap-as-throw": "error",
     "oxc/no-accumulating-spread": "error",
     "unicorn/no-abusive-eslint-disable": "error",
     "oxc/bad-array-method-on-arguments": "error",
@@ -501,8 +483,7 @@
         "@better-effect/no-runtime-sniffing": "error",
         "@better-effect/no-weakmap-side-table": "error",
         "@better-effect/no-io-outside-op": "error",
-        "local/no-guard-copy": "error",
-        "local/no-constant-copy": "warn"
+        "local/no-guard-copy": "error"
       }
     },
     {
@@ -522,7 +503,6 @@
     {
       "files": ["packages/*/test/**", "tools/**/test/**", "**/*.spec.ts"],
       "rules": {
-        "local/no-literal-expect": "error",
         "local/no-constant-restatement": [
           "warn",
           {
@@ -708,6 +688,7 @@
                 "FIX_MESSAGE_MISSING",
                 "FixMessageFinding",
                 "FixMessagePlugin",
+                "checkFixMessages",
                 "rowOf"
               ],
               "packages/lint/src/catalogue/row-types.ts": [
@@ -734,7 +715,12 @@
                 "DEFAULT_STRICT_MAX_DEPTH",
                 "DEFAULT_STRICT_MAX_LINES_PER_FUNCTION"
               ],
-              "packages/lint/src/mapping.ts": ["KNOWN_NAMES"],
+              "packages/lint/src/mapping.ts": [
+                "GENERATED_NAMES",
+                "KNOWN_NAMES",
+                "MAPPING",
+                "MAPPING_HASH"
+              ],
               "packages/lint/src/mapping/entry-types.ts": [
                 "Confidence",
                 "FixKind",
@@ -748,7 +734,22 @@
                 "SiteOutcome",
                 "TargetPackage"
               ],
-              "packages/lint/src/presets.ts": ["FlatConfigEntry", "YagniPlugin", "plugin"],
+              "packages/lint/src/mapping/site-keys.ts": ["MESSAGE_KEYS", "MESSAGE_KEY_WINS"],
+              "packages/lint/src/presets.ts": [
+                "BORROWED_TYPESCRIPT_FILES",
+                "FlatConfigEntry",
+                "OXLINT_PRESET_FILES",
+                "PLUGIN_PREFIX",
+                "PresetRules",
+                "YagniPlugin",
+                "buildPresets",
+                "configs",
+                "plugin",
+                "presetRowIds",
+                "presets",
+                "renderOxlintPreset"
+              ],
+              "packages/lint/src/presets/borrowed.ts": ["BorrowedRule", "borrowed"],
               "packages/lint/src/rules/migrate-combinators/suggest.ts": [
                 "CallSpec",
                 "TextOf",
@@ -762,15 +763,6 @@
                 "RuleName",
                 "RuleOptions",
                 "Severity"
-              ],
-              "packages/schedule/src/policies.ts": [
-                "DEFAULT_EXPONENTIAL_FACTOR",
-                "DEFAULT_EXPONENTIAL_MAX_DELAY",
-                "ExponentialOptions",
-                "JitterRange",
-                "exponential",
-                "jitter",
-                "maxElapsed"
               ],
               "packages/schedule/src/retry.ts": [
                 "DEFAULT_RETRY_AFTER",
@@ -798,24 +790,6 @@
                 "StandardPathSegment",
                 "StandardResult",
                 "StandardSchema"
-              ],
-              "packages/sql-pg/src/airlock/classify.ts": ["toDatabaseFailure"],
-              "packages/sql-pg/src/airlock/failures.ts": [
-                "ClassifyOptions",
-                "CommitOutcomeUnknown",
-                "ConnectionFailed",
-                "ConstraintFields",
-                "ConstraintKind",
-                "ConstraintViolation",
-                "ConstraintViolationFields",
-                "DatabaseError",
-                "DatabaseFailure",
-                "DatabaseFailureFields",
-                "DatabaseFailureJSON",
-                "DatabaseTimeout",
-                "Deadlock",
-                "SerializationFailure",
-                "UniqueViolation"
               ],
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-clock.ts": [
@@ -856,7 +830,6 @@
         "packages/lint/src/**/*.ts",
         "packages/schedule/src/**/*.ts",
         "packages/schema/src/**/*.ts",
-        "packages/sql-pg/src/**/*.ts",
         "packages/sync/src/**/*.ts",
         "packages/test/src/**/*.ts",
         "packages/tools/banned-words/src/**/*.ts",
@@ -872,7 +845,6 @@
         "packages/tools/io/src/**/*.ts",
         "packages/tools/lint-config/src/**/*.ts",
         "packages/tools/lint-parity/src/**/*.ts",
-        "packages/tools/new-package/src/**/*.ts",
         "packages/tools/package-check/src/**/*.ts",
         "packages/tools/plan-base-check/src/**/*.ts",
         "packages/tools/plan-readers/src/**/*.ts",
@@ -936,16 +908,6 @@
       "files": ["tools/scripts/**/*.ts"],
       "rules": {
         "local/no-guard-copy": "error"
-      }
-    },
-    {
-      "files": [
-        "packages/tools/*/src/**/*.ts",
-        "ze-factory/*/*/src/**/*.ts",
-        "tools/scripts/**/*.ts"
-      ],
-      "rules": {
-        "local/no-reflect-get": "warn"
       }
     },
     {

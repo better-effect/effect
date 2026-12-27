@@ -10,7 +10,6 @@ import { sqlTemplate } from './templates/sql.ts';
 import { transactionTemplate } from './templates/transaction.ts';
 import { unknownTemplate } from './templates/unknown.ts';
 import { hashRingTemplate } from './templates/hash-ring.ts';
-import { eventLogTemplate } from './templates/event-log.ts';
 import { withVersionLine } from './template-version.ts';
 import type { Ports } from './ports.ts';
 import type {
@@ -35,7 +34,6 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.f
   'src/migrated/duration.ts': durationTemplate,
   'src/migrated/log.ts': logTemplate,
   'src/migrated/hash-ring.ts': hashRingTemplate,
-  'src/migrated/event-log.ts': eventLogTemplate,
   'airlocks/lambda.ts': lambdaTemplate,
   'airlocks/main.ts': mainTemplate,
   'airlocks/http.ts': httpTemplate,
@@ -105,7 +103,7 @@ export async function generateModules(
       continue;
     }
     const text = textOfModule(id, project);
-    await ports.fs.writeText(target, id.startsWith('airlocks/') ? withVersionLine(id, text) : text);
+    await ports.fs.writeText(target, id.startsWith('airlocks/') ? withVersionLine(text) : text);
     result.push({ module: id, path: id, status: 'written' });
   }
   return result;

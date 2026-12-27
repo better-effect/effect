@@ -35,13 +35,11 @@ export const nodeExec: Exec = Object.freeze<Exec>({
   run: async (command, args, cwd, options) => {
     const signal = options?.signal;
     const maxBuffer = options?.maxBuffer;
-    const timeout = options?.timeout;
     checkSignal(signal);
     const ended = await run(
       execOp(command, args, cwd, {
         ...(maxBuffer === undefined ? {} : { maxBuffer }),
         ...(signal === undefined ? {} : { signal }),
-        ...(timeout === undefined ? {} : { timeout }),
       }),
     );
     checkSignal(signal);

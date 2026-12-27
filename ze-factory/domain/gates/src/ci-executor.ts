@@ -12,8 +12,6 @@ import type {
   GitPort,
   TrackerMethods,
 } from '@better-effect/zf-ports';
-import { lossOf, runCancelled } from './ci-lost.ts';
-import type { CancelInput, Fallback, Loss } from './ci-lost.ts';
 import {
   GATE_STEP_PREFIX,
   changesWorkflows,
@@ -35,7 +33,7 @@ const FRESH_PART = 0.5;
 const WHY_LIMIT = 300;
 const BRANCH_MOVED = 'remote-moved';
 
-export interface CiExecutorInput extends CancelInput {
+export interface CiExecutorInput {
   readonly ci: CiRunReads;
   readonly git: Pick<GitPort, 'diff' | 'head' | 'pushSha' | 'showFile'>;
   readonly deleteRef: TrackerMethods['deleteRef'];
@@ -55,8 +53,7 @@ interface Stand {
   readonly deadline: number;
   readonly reads: SerialLock;
   run: CiRun | undefined;
-  jobs: readonly CiJob[] | undefined;
-  lost: Loss | undefined;
+  lost: string | undefined;
   seen: Seen | undefined;
 }
 
@@ -65,9 +62,11 @@ interface Item {
   readonly opened: Map<string, Opened>;
 }
 
-type Opened = { readonly kind: 'stand'; readonly stand: Stand } | Fallback;
+type Opened =
+  | { readonly kind: 'stand'; readonly stand: Stand }
+  | { readonly kind: 'fallback'; readonly why: string };
 
-function fallback(why: string): Fallback {
+function fallback(why: string): { readonly kind: 'fallback'; readonly why: string } {
   return { kind: 'fallback', why: why.slice(0, WHY_LIMIT) };
 }
 
@@ -128,7 +127,6 @@ function opened(input: CiExecutorInput, ask: GateAsk, sha: string): Op<Opened> {
         deadline: now + config.limitMinutes * MINUTE_MS,
         reads: serialLock(),
         run,
-        jobs: undefined,
         lost: undefined,
         seen: undefined,
       },
@@ -226,25 +224,17 @@ function looked(input: CiExecutorInput, ask: GateAsk, stand: Stand): Op<Look> {
     }
     const jobs = await ctx.use(jobsRead(input, stand, stand.run));
     if (jobs.kind === 'failed') return { kind: 'unread', error: jobs.error };
-    stand.jobs = jobs.value;
     return { kind: 'read', answer: await ctx.use(judged(input, ask, stand, jobs.value)) };
   });
 }
 
-function lateChecked(input: CiExecutorInput, ask: GateAsk, stand: Stand): Op<void> {
-  return op('ci-gate-late')(async (ctx) => {
-    const { startNeedsJob = false, cancelLostRuns = false } = input.config;
-    const loss = stand.lost === undefined ? lossOf(stand, startNeedsJob, ctx.now()) : undefined;
-    if (loss === undefined) return;
-    stand.lost = loss;
-    if (!cancelLostRuns || stand.source === 'reused' || stand.run === undefined) return;
-    await ctx.use(runCancelled(input, ask, stand.run.id, loss.why));
-  });
+function lateWhy(stand: Stand, now: number): string | undefined {
+  if (stand.run === undefined && now >= stand.startBy) return 'no workflow run started in time';
+  return now >= stand.deadline ? 'the workflow run is late' : undefined;
 }
 
 function waited(input: CiExecutorInput, ask: GateAsk, stand: Stand): Op<GateAnswer> {
   return op('ci-gate-wait')(async (ctx) => {
-    if (stand.lost !== undefined) return fallback(stand.lost.why);
     let failures = 0;
     while (stand.lost === undefined) {
       if (ask.stopped()) return fallback('the run is stopped');
@@ -255,13 +245,13 @@ function waited(input: CiExecutorInput, ask: GateAsk, stand: Stand): Op<GateAnsw
       } else {
         failures += 1;
         if (refusedNow(look.error) || failures >= READ_FAILURES_MAX) {
-          stand.lost = { why: `the run cannot be read: ${look.error.message}` };
+          stand.lost = `the run cannot be read: ${look.error.message}`;
         }
       }
-      await ctx.use(lateChecked(input, ask, stand));
+      stand.lost ??= lateWhy(stand, ctx.now());
       if (stand.lost === undefined) await ctx.sleep(input.config.pollSeconds * SECOND_MS);
     }
-    return { ...stand.lost, ...fallback(stand.lost.why) };
+    return fallback(stand.lost);
   });
 }
 

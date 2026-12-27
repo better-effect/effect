@@ -210,7 +210,6 @@ export interface WorkOrder {
   readonly markerRows?: readonly OrderMarkerRow[];
   readonly pack?: readonly OrderPackSource[];
   readonly pointers?: readonly OrderPointer[];
-  readonly attributesPlanned?: boolean;
   readonly issue: { readonly number: number; readonly title: string; readonly url: string };
   readonly state: WorkState;
   readonly round: number | null;

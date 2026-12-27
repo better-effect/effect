@@ -4,7 +4,6 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import {
   GENERATED_BLOCKS,
-  GUIDE_FILE,
   RETIRED_NAMES,
   checkDrift,
   renderGuide,
@@ -19,7 +18,6 @@ import type {
 } from '../render-migration-guide.ts';
 import { messageOf, valueOf } from '@better-effect/tools-test-support/results';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
-import { readOrEmpty } from './support/migration-guide.ts';
 
 function entry(
   over: Partial<GuideMappingEntry> & Pick<GuideMappingEntry, 'module' | 'member'>,
@@ -376,52 +374,6 @@ describe('render-migration-guide', () => {
   });
 });
 
-const PART_1 = 'docs/architecture/arc42/effect-deviations.md';
-const PART_2 = 'docs/architecture/arc42/effect-deviations-part2.md';
-
-function deviationTable(id: string): string {
-  return [
-    '| ID | Effect default | better-effect default | What the migration writes |',
-    '|---|---|---|---|',
-    `| ${id} | their ${id} | our ${id} | migration of ${id} |`,
-    '',
-  ].join('\n');
-}
-
-async function runInRoot(
-  flag: '--check' | '--write',
-  files: Readonly<Record<string, string>>,
-): Promise<{ readonly code: number; readonly guide: string }> {
-  const root = mkdtempSync(path.join(tmpdir(), 'migration-guide-'));
-  for (const [file, text] of Object.entries(files)) {
-    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-    writeFileSync(path.join(root, file), text);
-  }
-  const previous = process.cwd();
-  process.chdir(root);
-  try {
-    const code = await runCli([flag]);
-    return { code, guide: readOrEmpty(path.join(root, GUIDE_FILE)) };
-  } finally {
-    process.chdir(previous);
-    rmSync(root, { recursive: true, force: true });
-  }
-}
-
-function guideFiles(
-  deviation: string,
-  tables: Readonly<Record<string, string>>,
-): Readonly<Record<string, string>> {
-  const row = entry({ module: 'Checks', member: 'canThrow', deviations: [deviation] });
-  const blocks = Object.fromEntries(GENERATED_BLOCKS.map((name) => [name, '']));
-  return {
-    'packages/lint/src/mapping.ts': `export const MAPPING = ${JSON.stringify([row])};\n`,
-    'packages/lint/src/catalogue.ts': 'export const CATALOGUE = [];\n',
-    [GUIDE_FILE]: `${markers(blocks)}\n`,
-    ...tables,
-  };
-}
-
 describe('runCli', () => {
   const capture = useConsoleCapture();
 
@@ -432,57 +384,26 @@ describe('runCli', () => {
   });
 
   it('[RMG-28] [regression] a missing guide file is exit code 1 with the marker message', async () => {
-    const { code } = await runInRoot('--check', {
+    const root = mkdtempSync(path.join(tmpdir(), 'migration-guide-'));
+    const lintSources: Readonly<Record<string, string>> = {
       'packages/lint/src/mapping.ts': 'export const MAPPING = [];\n',
       'packages/lint/src/catalogue.ts': 'export const CATALOGUE = [];\n',
-      [PART_1]: '',
-      [PART_2]: '',
-    });
-    expect(code).toBe(1);
+      'docs/architecture/arc42/effect-deviations.md': '',
+    };
+    for (const [file, text] of Object.entries(lintSources)) {
+      mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      writeFileSync(path.join(root, file), text);
+    }
+    const previous = process.cwd();
+    process.chdir(root);
+    try {
+      expect(await runCli(['--check'])).toBe(1);
+    } finally {
+      process.chdir(previous);
+      rmSync(root, { recursive: true, force: true });
+    }
     expect(capture.errors).toStrictEqual([
       'docs/migration/effect-to-better-effect.md does not exist: the generated block markers are missing',
     ]);
-  });
-
-  it('[RMG-1235-1] a mapping row may name a deviation that only part 2 holds', async () => {
-    const tables = { [PART_1]: deviationTable('DV-05'), [PART_2]: deviationTable('DV-47') };
-    const { code, guide } = await runInRoot('--write', guideFiles('DV-47', tables));
-    expect(capture.errors).toStrictEqual([]);
-    expect(code).toBe(0);
-    const block = guide
-      .split('<!-- generated:deviations -->\n')[1]
-      ?.split('\n<!-- /generated:deviations -->')[0];
-    expect(block).toBe(
-      [
-        '| Deviation | Effect default | better-effect default | What the migration writes |',
-        '|---|---|---|---|',
-        '| DV-47 | their DV-47 | our DV-47 | migration of DV-47 |',
-      ].join('\n'),
-    );
-  });
-
-  it('[RMG-1235-2] [regression] an id that neither part holds is still an unknown deviation', async () => {
-    const tables = { [PART_1]: deviationTable('DV-05'), [PART_2]: deviationTable('DV-47') };
-    const { code } = await runInRoot('--write', guideFiles('DV-99', tables));
-    expect(code).toBe(1);
-    expect(capture.errors).toStrictEqual([
-      'mapping entry Checks.canThrow references unknown deviation DV-99',
-    ]);
-  });
-
-  it('[RMG-1235-3] an id that both parts hold is refused with the id and both files', async () => {
-    const tables = { [PART_1]: deviationTable('DV-05'), [PART_2]: deviationTable('DV-05') };
-    const { code } = await runInRoot('--write', guideFiles('DV-05', tables));
-    expect(code).toBe(1);
-    expect(capture.errors).toStrictEqual([
-      `deviation DV-05 is in ${PART_1} and in ${PART_2}: keep one row`,
-    ]);
-  });
-
-  it('[RMG-1235-4] a missing part 2 is refused by its name, not read as an empty table', async () => {
-    const tables = { [PART_1]: deviationTable('DV-05') };
-    const { code } = await runInRoot('--write', guideFiles('DV-05', tables));
-    expect(code).toBe(1);
-    expect(capture.errors).toStrictEqual([expect.stringContaining('effect-deviations-part2.md')]);
   });
 });

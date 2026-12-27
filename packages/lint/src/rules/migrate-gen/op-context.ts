@@ -13,7 +13,6 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import { isImportedOpBody } from '../../kit/core-callee.ts';
 import { isFunctionNode, isOpBody } from '../../kit/core-ops.ts';
 import type { CoreNames } from '../../kit/core-ops.ts';
-import { isEffectBinding } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import type { Edit } from '../../kit/edits.ts';
 import { descendantsOf } from '../migrate-services/edits.ts';
@@ -83,11 +82,10 @@ function isNameOnly(node: NodeRecord): boolean {
 }
 
 function readsEffect(root: NodeRecord, bindings: Bindings): boolean {
-  return descendantsOf(root).some((node) => {
-    if (node['type'] !== 'Identifier' || isNameOnly(node)) return false;
-    const binding = bindings.get(String(node['name']));
-    return binding !== undefined && isEffectBinding(binding);
-  });
+  return descendantsOf(root).some(
+    (node) =>
+      node['type'] === 'Identifier' && bindings.has(String(node['name'])) && !isNameOnly(node),
+  );
 }
 
 function outermostOpBody(fn: NodeRecord, names: CoreNames): NodeRecord {

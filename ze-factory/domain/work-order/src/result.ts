@@ -42,7 +42,6 @@ export interface ResultContext {
   readonly done: readonly ResultEffect[];
   readonly pickPosted: boolean;
   readonly settledBase?: string | undefined;
-  readonly settledDigest?: string | undefined;
   readonly prefixes?: readonly string[];
   readonly name?: string;
   readonly facts: ReadonlyMap<string, FileFact>;

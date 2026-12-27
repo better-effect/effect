@@ -61,8 +61,7 @@
     "parallel": 4,
     "trees": 3,
     "everySeconds": 15,
-    "maxAgeMinutes": 20,
-    "keepForRun": true
+    "maxAgeMinutes": 20
   },
   "roomPool": {
     "size": "auto",
@@ -74,12 +73,10 @@
     "loadPerCore": 2,
     "minFreeMemoryPercent": 10,
     "mendFirst": true,
-    "clone": true,
-    "cloneOnAsk": true
+    "clone": true
   },
   "leanPnpm": true,
   "dropEmptyHooks": true,
-  "skipMatchedInstall": true,
   "prepareAhead": {
     "count": 0,
     "states": ["red", "green"],
@@ -146,9 +143,6 @@
       "eventEverySeconds": 60
     },
     "backgroundAgeSeconds": 600,
-    "sharedLook": true,
-    "upkeepLane": "prepare",
-    "prepareStepsApart": true,
     "keepPlacesMinutes": 30,
     "staggerSeconds": 15,
     "followWindowSeconds": 0
@@ -215,10 +209,7 @@
     "limitMinutes": 20,
     "pollSeconds": 40,
     "readPriority": "must",
-    "shareReads": true,
-    "startNeedsJob": true,
-    "cancelLostRuns": true,
-    "backOffMinutes": 30
+    "shareReads": true
   },
   "sessionChecks": {
     "enabled": false,
@@ -274,7 +265,7 @@
       "command": ["pnpm", "nx", "run", "tools:export-migration"]
     },
     {
-      "when": "^(?:packages/lint/src/|docs/architecture/arc42/effect-deviations(?:-part2)?\\.md$)",
+      "when": "^(?:packages/lint/src/|docs/architecture/arc42/effect-deviations\\.md$)",
       "writes": [
         "docs/migration/effect-to-better-effect.md",
         "docs/agent-guide/llms-migration.txt"
@@ -344,8 +335,7 @@
     "lazyRoomHarnesses": ["claude", "grok"],
     "prepareSteps": { "code-review": [], "red-review": ["install", "build-lint"] },
     "parallelRuns": true,
-    "requestSteps": ["install", "build-lint"],
-    "keepUntouchedBuild": true
+    "requestSteps": ["install", "build-lint"]
   },
   "warmStart": { "enabled": true, "harnesses": ["claude", "grok"], "reviewTrees": true },
   "profiles": { "harnesses": [] },
@@ -396,8 +386,7 @@
     "mergeMainInRun": true,
     "testsAfterMain": true
   },
-  "cleanup": { "removeMerged": true, "passSeconds": 120 },
-  "stateFile": { "offLoop": true },
+  "cleanup": { "removeMerged": true },
   "start": {
     "claimFirst": true,
     "claimOnReady": true,

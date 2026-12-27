@@ -14,7 +14,6 @@ export interface ExecInput {
   readonly heavy?: boolean;
   readonly gate?: string;
   readonly follows?: boolean;
-  readonly prepares?: boolean;
   readonly hang?: { readonly checkMs: number };
 }
 export interface ExecOutput {

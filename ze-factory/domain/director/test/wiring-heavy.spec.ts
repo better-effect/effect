@@ -490,45 +490,6 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
     expect(askedOf(false)).toStrictEqual(['long 2', 'short 4', 'prepare 3']);
   });
 
-  it('[ADWH-31] sharedLook gives the waiting jobs one timer and upkeepLane gives an upkeep job a prepare lane, and with no key both stay as before (valid, invalid)', async () => {
-    for (const [keys, timers, prepares] of [
-      [{ sharedLook: true, upkeepLane: 'prepare' }, 1, 1],
-      [{}, 3, 0],
-    ] as const) {
-      const base = testDeps();
-      const clock = fakeClock();
-      const heavy = { ...base.plan.config.heavyQueue, shortWidth: 1, prepareWidth: 1, ...keys };
-      const lanes = (width: number): HeavyLanes => memoryLanes(width);
-      const queue = heavyQueueOf(
-        { ...base.plan.config, heavyQueue: heavy },
-        { ...base.deps, clock, lanes },
-      );
-      const stay = Promise.withResolvers<undefined>();
-      const ask = async (slot: string, kind: 'request' | 'upkeep') =>
-        run(
-          queue.run(
-            { kind, slot, issue: 1, label: 'x' },
-            () => false,
-            op('stays')(async () => stay.promise),
-          ),
-        );
-      const first = ask('busy', 'request');
-      await clock.advance(0);
-      const looks = (): number => clock.pending.filter(Number.isFinite).length;
-      const atStart = looks();
-      const others = ['a', 'b', 'c'].map(async (slot) => ask(slot, 'request'));
-      await clock.advance(0);
-      expect(looks() - atStart).toBe(timers);
-      const upkeep = ask('up', 'upkeep');
-      await clock.advance(0);
-      const depths = queue.depths?.() ?? [];
-      expect(depths.find(({ group }) => group === 'prepare')?.running).toBe(prepares);
-      stay.resolve(undefined);
-      for (let polls = 0; polls < 12; polls += 1) await clock.advance(500);
-      await Promise.all([first, ...others, upkeep]);
-    }
-  });
-
   it('[ADWH-17] with parallelRuns two commands of one answer run at the same time, and with no key one after the other (valid, invalid)', async () => {
     for (const [parallelRuns, peak] of [
       [true, 2],

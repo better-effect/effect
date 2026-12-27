@@ -14,7 +14,7 @@ import type { CheckResult, ProjectInfo } from '../types.ts';
 import type { UpgradePolish, UpgradeStages } from '../upgrade.ts';
 import { addBeforeWorktree } from '../worktree.ts';
 import { abortablePolish } from './abort.ts';
-import { depSource, hashes, textsOf, usedImports } from './files.ts';
+import { depSource, hashes, usedImports } from './files.ts';
 import {
   formatChanged,
   formatPolished,
@@ -101,11 +101,6 @@ async function codemodStage(run: Run, files: readonly string[]): Promise<Codemod
     );
   }
   return codemod;
-}
-
-function siteFilesOf(codemod: CodemodResult): readonly string[] {
-  const sites = [...(codemod.applied ?? []), ...codemod.residual];
-  return [...new Set(sites.map((site) => site.file))];
 }
 
 async function composeStage(run: Run, project: ProjectInfo): Promise<void> {
@@ -340,7 +335,6 @@ export const runPipeline = (run: Run): Op<ExitCode> =>
     const sourceBefore = await ctx.use(listSourceFiles(cwd, ports));
     const hashBefore = await ctx.use(hashes(cwd, sourceBefore, ports));
     const codemod = await codemodStage(run, sourceBefore);
-    const codemodTexts = await ctx.use(textsOf(cwd, siteFilesOf(codemod), ports));
     await composeStage(run, preflighted.project);
     const firstGenerated = await generateStage(run, preflighted.project);
     const deps = await ctx.use(depsStage(run, preflighted.project));
@@ -361,7 +355,6 @@ export const runPipeline = (run: Run): Op<ExitCode> =>
         sourceAfter,
         hashAfter,
         codemod,
-        codemodTexts,
         used: deps.used,
         plan: deps.plan,
         outcome: deps.outcome,

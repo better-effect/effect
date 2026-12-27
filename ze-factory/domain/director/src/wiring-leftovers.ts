@@ -21,7 +21,6 @@ import type {
   PatchSink,
   ScratchPruneEnd,
   StandingOf,
-  TidyBound,
   TidyNoter,
   WorkedFolders,
 } from '@better-effect/zf-worktrees';
@@ -47,7 +46,6 @@ export interface StartPruneInput {
   readonly merged?: MergedRule;
   readonly worked?: WorkedFolders;
   readonly keepChanges?: ReadonlySet<string>;
-  readonly bound?: TidyBound | undefined;
 }
 
 export function liveWorktreePaths(state: DirectorState): ReadonlySet<string> {
@@ -84,13 +82,10 @@ export function pruneAtStart(input: StartPruneInput): Op<PruneCounts> {
         root: input.root,
         keep,
         worked: input.worked,
-        bound: input.bound,
         ...(input.aside === undefined ? {} : { aside: input.aside }),
       }),
     );
-    const rooms = await ctx.use(
-      pruneRooms(input.git, scope, { root: input.root, keep, bound: input.bound }),
-    );
+    const rooms = await ctx.use(pruneRooms(input.git, scope, { root: input.root, keep }));
     const scratches = await ctx.use(
       pruneScratches(input.git, scope, {
         root: input.root,
@@ -99,7 +94,6 @@ export function pruneAtStart(input: StartPruneInput): Op<PruneCounts> {
         sinkOf: input.sinkOf,
         worked: input.worked,
         keepChanges: input.keepChanges,
-        bound: input.bound,
       }),
     );
     for (const each of [...issues, ...rooms]) {

@@ -8,7 +8,8 @@ import type {
   UsageEvent,
 } from '@better-effect/zf-harness-contract/otel';
 import { logRecordsOf } from './otlp.ts';
-import { scanWindow } from './scan.ts';
+import { traceFilesSince } from './airlocks/otel-files.ts';
+import { scanMarkedLines, scanWindow } from './scan.ts';
 
 export function logUsageMarks(entries: readonly HarnessTelemetry[]): readonly string[] {
   return entries.flatMap((entry) => entry.logs?.marks ?? []);
@@ -37,6 +38,28 @@ export function usageOfLine(
 }
 
 const byTime = (first: UsageEvent, second: UsageEvent): number => first.time - second.time;
+
+export const traceUsageEvents = (
+  entries: readonly HarnessTelemetry[],
+  directory: string,
+  since: number,
+): Op<readonly UsageEvent[]> =>
+  op('trace-usage-events')(async (ctx) => {
+    const found: UsageEvent[] = [];
+    const traces = traceFilesSince(directory, since);
+    await ctx.use(
+      scanMarkedLines(
+        traces.kind === 'ok' ? traces.value : [],
+        traceUsageMarks(entries),
+        (line) => {
+          for (const event of usageOfLine(entries, parseLine(line))) {
+            if (event.time >= since) found.push(event);
+          }
+        },
+      ),
+    );
+    return found.toSorted(byTime);
+  });
 
 export function mergedUsage(
   logs: readonly UsageEvent[],

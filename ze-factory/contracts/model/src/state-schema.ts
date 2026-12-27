@@ -1,4 +1,3 @@
-import { isArray, isRecord, propertyOf } from '@better-effect/kernel/guards';
 import { HARNESS_ID_PATTERN, JOB_NAMES, STATE_VERSION, WORK_STATE_NAMES } from './constants.ts';
 import { checkSchema } from './json-schema.ts';
 import { RUNNER_HOLD_CAUSES, SLOT_PARK_CAUSES, VENDOR_HOLD_CAUSES } from './hold-record.ts';
@@ -170,9 +169,8 @@ const RUN = Object.freeze(
           digest: text(),
           verified: { type: 'boolean' },
           commits: whole(),
-          handoff: text(),
         },
-        ['commits', 'handoff'],
+        ['commits'],
       ),
       pausedRounds: whole(),
       dialogAnswers: whole(),
@@ -356,7 +354,9 @@ export interface HoldRepair {
 }
 
 function holdListOf(value: unknown): readonly unknown[] | undefined {
-  return isRecord(value) ? propertyOf(value, 'holds', isArray) : undefined;
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const holds: unknown = Reflect.get(value, 'holds');
+  return Array.isArray(holds) ? holds : undefined;
 }
 
 export function withoutBadHolds(value: unknown): HoldRepair {

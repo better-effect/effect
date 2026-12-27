@@ -12,12 +12,10 @@ export type Severity = 'error' | 'warn' | 'off';
 
 ```ts
 import { strict as assert } from 'node:assert';
-import plugin from '@better-effect/lint';
+import { presets } from '@better-effect/lint';
 import type { Severity } from '@better-effect/lint';
 
-const levels: readonly Severity[] = plugin.configs.recommended
-  .flatMap((entry) => Object.values(entry.rules))
-  .map((level) => (typeof level === 'string' ? level : level[0]));
+const levels: readonly Severity[] = Object.values(presets.recommended);
 
 assert.ok(levels.length > 0);
 assert.ok(levels.every((level) => level === 'error' || level === 'warn' || level === 'off'));

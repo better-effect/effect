@@ -27,7 +27,7 @@ import {
   writeRoundFollowUp,
   parseWorkOrder,
   RUNNER_FILE_MAX,
-  reservedNumbersOf,
+  questionNumbersOf,
 } from '@better-effect/zf-work-order';
 import { continueOf } from './wiring-continue.ts';
 import { gatingOf } from './wiring-gating.ts';
@@ -141,9 +141,7 @@ function questionNumbersIn(c: WiringContext): Pick<FinishDeps, 'questionNumbers'
   const { decide, orderSpeed, questionQueue } = c.plan.config;
   if (decide.numberQuestions !== true) return {};
   const waitMs = orderSpeed?.nextQuestionWaitMs ?? 0;
-  const tracker = c.urgent ?? c.tracker;
-  const desk = { tracker, git: c.git, queue: questionQueue, waitMs };
-  return { questionNumbers: reservedNumbersOf(desk) };
+  return { questionNumbers: questionNumbersOf(c.urgent ?? c.tracker, questionQueue, waitMs) };
 }
 
 export function finishDepsOf(

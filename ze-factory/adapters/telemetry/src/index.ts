@@ -83,6 +83,7 @@ export type { SlowExtras, SlowSpan, StallMark } from './slow.ts';
 export {
   logUsageMarks,
   mergedUsage,
+  traceUsageEvents,
   traceUsageMarks,
   usageEvents,
   usageMarks,

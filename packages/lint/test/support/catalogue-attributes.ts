@@ -17,7 +17,7 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     engine: 'L1',
     status: 'built',
     presets: [],
-    goal: 'Raw catch, promise callbacks, hand-made promises, the cancellation graph and host schedulers are used only in `@better-effect/kernel` (DL-191)',
+    goal: 'Raw catch, rejection handlers, the cancellation graph and host schedulers are used only in `@better-effect/kernel` (DL-191)',
   },
   'no-raw-throw': {
     severity: 'error',
@@ -27,15 +27,6 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'built',
     presets: [],
     goal: 'Only the kernel function `panic` throws; every other throw calls it (#2593)',
-  },
-  'no-unwrap-as-throw': {
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'fix',
-    engine: 'L1',
-    status: 'built',
-    presets: [],
-    goal: 'A throw is written as `panic`, never as `unwrap` of a failed `Result` built in place (#2593)',
   },
   'no-foreign-fail': {
     severity: 'error',
@@ -252,26 +243,6 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'built',
     presets: [],
     goal: 'A function that does I/O is an op, started by `run` (DL-484)',
-  },
-  'no-ok-flag-union': {
-    kind: 'enforce',
-    severity: 'warn',
-    needs: 'syntax',
-    fix: 'none',
-    engine: 'L1',
-    status: 'built',
-    presets: [],
-    goal: 'A result is the `Result` of core, never a local union on an `ok` flag (DL-62)',
-  },
-  'no-unwrap-alias': {
-    kind: 'enforce',
-    severity: 'error',
-    needs: 'syntax-subset',
-    fix: 'none',
-    engine: 'L1',
-    status: 'built',
-    presets: ['recommended', 'strict', 'migrate-from-effect'],
-    goal: '`unwrap` keeps its name, so `unwrap-at-edges` sees every call of it (#2699)',
   },
 };
 

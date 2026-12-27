@@ -54,38 +54,32 @@ const MOVING: readonly EffectKind[] = Object.freeze([
 ]);
 
 export function lostEnding(
-  deps: FinishDeps,
+  d: FinishDeps,
   held: Held,
   holder: string | undefined,
 ): Op<Step, StateError> {
   return op<{ errors: StateError }>('finish-lost')(async (ctx) => {
-    deps.beatOf(held.slot.slot)?.stop();
+    d.beatOf(held.slot.slot)?.stop();
     if (holder !== undefined && holder !== held.run.state) {
-      await ctx.use(attempt(deps.tracker.deleteRef(held.run.claimRef)));
+      await ctx.use(attempt(d.tracker.deleteRef(held.run.claimRef)));
     }
     return { kind: 'ending', ending: endingOf({ outcome: 'ownership-lost' }) };
   });
 }
 
-const ownership: Stage = (actInput, held) =>
+const ownership: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-ownership')(async (ctx) => {
-    const beat = actInput.d.beatOf(held.slot.slot);
-    const deps = {
-      ...actInput.d,
-      proof: () => beat?.proof?.(),
-      standing: () => beat?.standing?.(),
-    };
+    const beat = a.d.beatOf(held.slot.slot);
+    const deps = { ...a.d, proof: () => beat?.proof?.(), standing: () => beat?.standing?.() };
     const proven = ownerProven(deps, held.run);
-    const gate: Gate = proven
-      ? { kind: 'verified' }
-      : await ctx.use(ownershipGate(actInput.d, held.run));
-    if (gate.kind === 'lost') return ctx.use(lostEnding(actInput.d, held, gate.holderState));
+    const gate: Gate = proven ? { kind: 'verified' } : await ctx.use(ownershipGate(a.d, held.run));
+    if (gate.kind === 'lost') return ctx.use(lostEnding(a.d, held, gate.holderState));
     if (gate.kind === 'verified') {
-      await ctx.use(settleLinks(actInput.d, { slot: held.slot.slot, run: held.run }));
+      await ctx.use(settleLinks(a.d, { slot: held.slot.slot, run: held.run }));
       return GO;
     }
     return (
-      ownerWait(actInput, gate) ?? {
+      ownerWait(a, gate) ?? {
         kind: 'ending',
         ending: endingOf({
           outcome: 'failed',
@@ -98,12 +92,12 @@ const ownership: Stage = (actInput, held) =>
     );
   });
 
-function runnerPushed(actInput: ActInput, held: Held, sha: string): Op<boolean, StateError> {
+function runnerPushed(a: ActInput, held: Held, sha: string): Op<boolean, StateError> {
   return op<{ errors: StateError }>('finish-runner-pushed')(async (ctx) => {
-    const ledger = await ctx.use(readLedger(actInput.d.files, held.run.runDir));
+    const ledger = await ctx.use(readLedger(a.d.files, held.run.runDir));
     const own = ledger.some((entry) => entry.kind === 'push' && entry.receipt.head === sha);
     if (own) {
-      actInput.d.log.event({
+      a.d.log.event({
         slot: held.slot.slot,
         runId: held.run.runId,
         event: 'own-push-found',
@@ -114,13 +108,13 @@ function runnerPushed(actInput: ActInput, held: Held, sha: string): Op<boolean, 
   });
 }
 
-const sessionPush: Stage = (actInput, held) =>
+const sessionPush: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-session-push')(async (ctx) => {
     const worktree = held.run.worktree?.path;
-    const base = actInput.order.worktree?.baseSha;
-    if (actInput.r.from !== 'result' || worktree === undefined || base === undefined) return GO;
+    const base = a.order.worktree?.baseSha;
+    if (a.r.from !== 'result' || worktree === undefined || base === undefined) return GO;
     const sha = await ctx.use(
-      sessionPushCheck(actInput.d.git, {
+      sessionPushCheck(a.d.git, {
         issue: held.run.issue,
         branch: held.run.targetBranch,
         worktree,
@@ -128,24 +122,20 @@ const sessionPush: Stage = (actInput, held) =>
         directorHead: held.run.head,
       }),
     );
-    if (sha === undefined || (await ctx.use(runnerPushed(actInput, held, sha)))) return GO;
+    if (sha === undefined || (await ctx.use(runnerPushed(a, held, sha)))) return GO;
     const scope: HoldScope = `slot:${held.slot.slot}`;
     await ctx.use(
-      parkSlot(actInput.d.state, {
+      parkSlot(a.d.state, {
         slot: held.slot.slot,
         cause: 'session-pushed',
         evidence: sha,
-        now: actInput.d.clock.now(),
-        policy: holdPolicyOf(actInput.d.breakers, scope, 'session-pushed'),
+        now: a.d.clock.now(),
+        policy: holdPolicyOf(a.d.breakers, scope, 'session-pushed'),
       }),
     );
-    actInput.d.log.warn(
-      `agent-director: ${held.slot.slot}: the session pushed ${sha}. The slot rests.`,
-    );
+    a.d.log.warn(`agent-director: ${held.slot.slot}: the session pushed ${sha}. The slot rests.`);
     await ctx.use(
-      attempt(
-        actInput.d.core.label(held.slot.slot, { [CORE_LABELS.summary]: 'parked: session-pushed' }),
-      ),
+      attempt(a.d.core.label(held.slot.slot, { [CORE_LABELS.summary]: 'parked: session-pushed' })),
     );
     return {
       kind: 'ending',
@@ -158,44 +148,38 @@ const sessionPush: Stage = (actInput, held) =>
     };
   });
 
-const prCap: Stage = (actInput, held) =>
+const prCap: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-pr-cap')(async () =>
-    Promise.resolve(capReached(actInput, held) ? capEnding() : GO),
+    Promise.resolve(capReached(a, held) ? capEnding() : GO),
   );
 
 const RELEASED: readonly ReleaseOutcome[] = Object.freeze(['released', 'already']);
 
 function releaseEarly(
-  actInput: ActInput,
+  a: ActInput,
   held: Held,
   reason: ReleaseReason,
 ): Op<ReleaseOutcome, StateError> {
   return op<{ errors: StateError }>('finish-release-early')(async (ctx) => {
     const outcome = await ctx.use(
-      releaseClaim(
-        actInput.d,
-        held.slot.slot,
-        held.run,
-        reason,
-        dirtyHandoff(actInput.result.effects),
-      ),
+      releaseClaim(a.d, held.slot.slot, held.run, reason, dirtyHandoff(a.result.effects)),
     );
-    if (RELEASED.includes(outcome) && actInput.r.stopping !== 'now') actInput.d.early?.start();
+    if (RELEASED.includes(outcome) && a.r.stopping !== 'now') a.d.early?.start();
     return outcome;
   });
 }
 
-function effectDeps(actInput: ActInput, held: Held): EffectDeps {
-  const { d: deps } = actInput;
+function effectDeps(a: ActInput, held: Held): EffectDeps {
+  const { d } = a;
   return {
-    ...deps,
-    meter: deps.meterOf?.(held.slot.slot),
-    proof: () => deps.beatOf(held.slot.slot)?.proof?.(),
-    standing: () => deps.beatOf(held.slot.slot)?.standing?.(),
-    scratchBases: (run) => scratchBasesOf(deps, run, held.slot.slot),
-    release: (reason) => releaseEarly(actInput, held, reason),
+    ...d,
+    meter: d.meterOf?.(held.slot.slot),
+    proof: () => d.beatOf(held.slot.slot)?.proof?.(),
+    standing: () => d.beatOf(held.slot.slot)?.standing?.(),
+    scratchBases: (run) => scratchBasesOf(d, run, held.slot.slot),
+    release: (reason) => releaseEarly(a, held, reason),
     beatNow: () => {
-      const beat = deps.beatOf(held.slot.slot);
+      const beat = d.beatOf(held.slot.slot);
       return beat === undefined
         ? async () => Promise.resolve({ kind: 'ok', value: undefined })
         : beat.beatNow();
@@ -203,21 +187,21 @@ function effectDeps(actInput: ActInput, held: Held): EffectDeps {
   };
 }
 
-function ask(actInput: ActInput, held: Held, cause: string): Op<void> {
+function ask(a: ActInput, held: Held, cause: string): Op<void> {
   return op('finish-ask')(async (ctx) => {
     const text = `QUESTION: the tracker refused a write of run ${held.run.runId} (${cause}). A person must look at the permissions.`;
-    await ctx.use(attempt(actInput.d.tracker.postComment(held.run.issue, text)));
-    await ctx.use(attempt(actInput.d.tracker.addLabel(held.run.issue, 'wait:owner')));
+    await ctx.use(attempt(a.d.tracker.postComment(held.run.issue, text)));
+    await ctx.use(attempt(a.d.tracker.addLabel(held.run.issue, 'wait:owner')));
   });
 }
 
 function refusedStep(
-  actInput: ActInput,
+  a: ActInput,
   held: Held,
   end: Extract<EffectEnd, { readonly kind: 'refused' }>,
 ): Op<Step, StateError> {
   return op<{ errors: StateError }>('finish-effect-refused')(async (ctx) => {
-    if ((heldOf(actInput.d, held.slot.slot) ?? held).run.finish.released) {
+    if ((heldOf(a.d, held.slot.slot) ?? held).run.finish.released) {
       return {
         kind: 'ending',
         ending: endingOf({
@@ -230,10 +214,10 @@ function refusedStep(
       };
     }
     return ctx.use(
-      roundOrFail(actInput.d, held.slot.slot, held.run, {
+      roundOrFail(a.d, held.slot.slot, held.run, {
         cause: 'effect-refused',
         lines: [
-          `effect ${String(end.index)} (${actInput.result.effects[end.index]?.kind ?? 'unknown'}) was refused: ${end.why}.`,
+          `effect ${String(end.index)} (${a.result.effects[end.index]?.kind ?? 'unknown'}) was refused: ${end.why}.`,
         ],
         files: [],
         effectsDone: end.index,
@@ -247,18 +231,18 @@ function movedBefore(effects: readonly ResultEffect[], index: number): boolean {
 }
 
 function endOf(
-  actInput: ActInput,
+  a: ActInput,
   held: Held,
   end: Exclude<EffectEnd, { readonly kind: 'done' }>,
 ): Op<Step, StateError> {
   return op<{ errors: StateError }>('finish-effect-end')(async (ctx) => {
     switch (end.kind) {
       case 'refused':
-        return ctx.use(refusedStep(actInput, held, end));
+        return ctx.use(refusedStep(a, held, end));
       case 'ownership-lost':
-        return ctx.use(lostEnding(actInput.d, held, end.holderState));
+        return ctx.use(lostEnding(a.d, held, end.holderState));
       case 'blocked':
-        if (end.cause === 'permission-denied') await ctx.use(ask(actInput, held, end.cause));
+        if (end.cause === 'permission-denied') await ctx.use(ask(a, held, end.cause));
         return {
           kind: 'ending',
           ending: endingOf({
@@ -267,7 +251,7 @@ function endOf(
             cause: end.cause,
             retry: end.retry,
             reason: end.detail,
-            moved: movedBefore(actInput.result.effects, end.index),
+            moved: movedBefore(a.result.effects, end.index),
           }),
         };
       case 'kept':
@@ -279,7 +263,7 @@ function endOf(
             retry: end.retry,
             kept: true,
             reason: end.detail,
-            moved: movedBefore(actInput.result.effects, end.index),
+            moved: movedBefore(a.result.effects, end.index),
           }),
         };
       case 'failed':
@@ -288,7 +272,7 @@ function endOf(
         return {
           kind: 'ending',
           ending: endingOf({
-            moved: movedBefore(actInput.result.effects, end.index),
+            moved: movedBefore(a.result.effects, end.index),
             outcome: 'failed',
             releaseReason: 'stopped',
             cause: end.cause,
@@ -305,32 +289,32 @@ function endOf(
   });
 }
 
-function waitOfEnd(actInput: ActInput, end: EffectEnd): Step | undefined {
-  if (end.kind === 'kept') return limitWait(actInput, end);
-  return end.kind === 'failed-no-write' ? ownerWaitOfCause(actInput, end.cause) : undefined;
+function waitOfEnd(a: ActInput, end: EffectEnd): Step | undefined {
+  if (end.kind === 'kept') return limitWait(a, end);
+  return end.kind === 'failed-no-write' ? ownerWaitOfCause(a, end.cause) : undefined;
 }
 
-const effects: Stage = (actInput, held) =>
+const effects: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-effects')(async (ctx) => {
-    const plan = releasePlan(actInput.result.effects, actInput.d.table, actInput.result);
+    const plan = releasePlan(a.result.effects, a.d.table, a.result);
     const end = await ctx.use(
-      runEffects(effectDeps(actInput, held), {
+      runEffects(effectDeps(a, held), {
         slot: held.slot.slot,
         run: held.run,
-        order: actInput.order,
-        result: actInput.result,
+        order: a.order,
+        result: a.result,
         plan,
-        ...(actInput.push === undefined ? {} : { push: actInput.push }),
+        ...(a.push === undefined ? {} : { push: a.push }),
       }),
     );
     if (end.kind === 'done') return GO;
-    const waiting = waitOfEnd(actInput, end);
-    return waiting ?? ctx.use(endOf(actInput, held, end));
+    const waiting = waitOfEnd(a, end);
+    return waiting ?? ctx.use(endOf(a, held, end));
   });
 
-const wipStage: Stage = (actInput, held) =>
+const wipStage: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-wip')(async (ctx) => {
-    await ctx.use(pushWork(actInput.d, held.slot.slot, held.run));
+    await ctx.use(pushWork(a.d, held.slot.slot, held.run));
     return GO;
   });
 
@@ -349,13 +333,11 @@ const STAGES: readonly (readonly [string, Stage])[] = Object.freeze([
   Object.freeze(['effects', effects] as const),
 ]);
 
-function closing(actInput: ActInput, notes: readonly string[]): Op<Step, StateError> {
+function closing(a: ActInput, notes: readonly string[]): Op<Step, StateError> {
   return op<{ errors: StateError }>('finish-closing')(async (ctx) => {
-    const { result } = actInput;
+    const { result } = a;
     if (result.outcome === 'needs-input') {
-      await ctx.use(
-        patchSlot(actInput.d.state, actInput.r.slot, (record) => ({ ...record, phase: 'running' })),
-      );
+      await ctx.use(patchSlot(a.d.state, a.r.slot, (record) => ({ ...record, phase: 'running' })));
       const pickPosted = result.effects.some(
         (effect) => effect.kind === 'comment' && effect.marker === 'pick',
       );
@@ -371,27 +353,27 @@ function closing(actInput: ActInput, notes: readonly string[]): Op<Step, StateEr
         releaseReason: result.releaseReason ?? RELEASE_REASON_OF[result.outcome],
         cause: result.cause,
         modelCause: result.cause !== undefined,
-        routeLine: actInput.r.made?.routeLine,
-        made: actInput.r.from === 'made',
+        routeLine: a.r.made?.routeLine,
+        made: a.r.from === 'made',
         moved: result.effects.some((effect) => MOVING.includes(effect.kind)),
         toPlan: dirtyHandoff(result.effects),
-        keepWorktree: actInput.r.keepWorktree ?? false,
-        extra: [...notes],
+        keepWorktree: a.r.keepWorktree ?? false,
+        extra: [...(a.r.traceExtra ?? []), ...notes],
         read: result.trace.read,
         offPath: result.trace.offPath,
-        summary: actInput.r.from === 'made' ? undefined : result.summary,
+        summary: a.r.from === 'made' ? undefined : result.summary,
       }),
     };
   });
 }
 
-function withResultTrace(actInput: ActInput, ending: Ending): Ending {
-  const { result } = actInput;
+function withResultTrace(a: ActInput, ending: Ending): Ending {
+  const { result } = a;
   return {
     ...ending,
     read: ending.read.length > 0 ? ending.read : result.trace.read,
     offPath: ending.offPath.length > 0 ? ending.offPath : result.trace.offPath,
-    summary: ending.summary ?? (actInput.r.from === 'made' ? undefined : result.summary),
+    summary: ending.summary ?? (a.r.from === 'made' ? undefined : result.summary),
   };
 }
 
@@ -401,27 +383,25 @@ export function act(input: ActInput): Op<Step, StateError> {
 
 function acted(input: ActInput): Op<Step, StateError> {
   return op<{ errors: StateError }>('finish-act')(async (ctx) => {
-    const actInput = settledHandoff(input);
+    const a = settledHandoff(input);
     const notes: string[] = [];
     let push: PushPlan | undefined;
     for (const [name, stage] of STAGES) {
-      const held = heldOf(actInput.d, actInput.r.slot);
+      const held = heldOf(a.d, a.r.slot);
       if (held === undefined) return { kind: 'out', value: { kind: 'no-run' } };
       const work = stage(
-        { ...actInput, notes: [...notes], ...(push === undefined ? {} : { push }) },
+        { ...a, notes: [...notes], ...(push === undefined ? {} : { push }) },
         held,
       );
-      const raw = await ctx.use(
-        timedBy(actInput.d.meterOf?.(actInput.r.slot), `finish:${name}`, work),
-      );
-      const seen = actInput.d.hostWatch?.take();
-      const step = await ctx.use(settledFault(actInput, { stage: name, step: raw, seen }));
+      const raw = await ctx.use(timedBy(a.d.meterOf?.(a.r.slot), `finish:${name}`, work));
+      const seen = a.d.hostWatch?.take();
+      const step = await ctx.use(settledFault(a, { stage: name, step: raw, seen }));
       if (step.kind === 'ending')
-        return { kind: 'ending', ending: withResultTrace(actInput, step.ending) };
+        return { kind: 'ending', ending: withResultTrace(a, step.ending) };
       if (step.kind !== 'go') return step;
       notes.push(...(step.extra ?? []));
       push = step.push ?? push;
     }
-    return ctx.use(closing(actInput, notes));
+    return ctx.use(closing(a, notes));
   });
 }

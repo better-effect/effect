@@ -114,18 +114,14 @@ export interface Board {
   readonly now: number;
 }
 
-interface BlockerReads {
-  readonly blockers: (issue: number) => Op<readonly Blocker[]>;
-  readonly confirmBlockers?: (issue: number) => Op<readonly Blocker[] | undefined>;
-}
-
-export interface Details extends BlockerReads {
+export interface Details {
   readonly comments: (
     issue: number,
     pull: number | undefined,
     fresh?: boolean,
   ) => Op<readonly Comment[]>;
   readonly checksDone: (sha: string) => Op<boolean>;
+  readonly blockers: (issue: number) => Op<readonly Blocker[]>;
   readonly knownBlockers?: (issue: number) => readonly Blocker[] | undefined;
   readonly conflicted?: (pull: PullRequest) => Op<boolean>;
 }

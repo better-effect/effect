@@ -1,13 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import {
-  attempt,
-  GitError,
-  isUnsent,
-  PUSH_CONTENT_REFUSED,
-  TrackerError,
-  withBudget,
-} from '@better-effect/zf-model';
+import { attempt, GitError, isUnsent, TrackerError, withBudget } from '@better-effect/zf-model';
 import type { Receipt } from '@better-effect/zf-state';
 import type { EffectOf, WriteFailure, WriteJob } from './effect-types.ts';
 import { detailOf } from './effect-detail.ts';
@@ -17,7 +10,7 @@ import type { Unread } from './effect-look-back.ts';
 import { ownershipGate, unknownCauseOf } from './effect-own.ts';
 import { ownerNow } from './effect-recheck.ts';
 import { isLeftStage, writeEffect } from './effect-write.ts';
-import { defectOf, GIT_CLASS } from './git-words.ts';
+import { CONTENT_REFUSED_WORD, defectOf, GIT_CLASS } from './git-words.ts';
 
 import type { StateError, FailureClass, WorkState } from '@better-effect/zf-model';
 
@@ -65,7 +58,7 @@ const CONTENT_LINE: Readonly<RegExp> = Object.freeze(/^.*\bGH(?:013|001)\b.*$/mu
 const CONTENT_LINE_LIMIT = 200;
 
 function contentWhy(error: WriteFailure): string | undefined {
-  if (!(error instanceof GitError) || error.message !== PUSH_CONTENT_REFUSED) return undefined;
+  if (!(error instanceof GitError) || error.message !== CONTENT_REFUSED_WORD) return undefined;
   const line = CONTENT_LINE.exec(error.stderr)?.[0] ?? '';
   return line
     .replace(/^remote:\s*/u, '')

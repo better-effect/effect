@@ -1,6 +1,6 @@
 import { deepFreeze } from '@better-effect/lint/internal';
 import type { LintHost } from '@better-effect/lint/internal';
-import { on, presetRow, rowBuilders } from '@better-effect/tools-lint-config';
+import { presetRow, rowBuilders } from '@better-effect/tools-lint-config';
 import type { BorrowedRow, PresetSource } from '@better-effect/tools-lint-config';
 import { CODE, LIB, SPEC_FILES, TS } from './scope-names.ts';
 
@@ -11,14 +11,6 @@ const OXLINT_HOST: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
 
 const presetRule = presetRow;
 const rootRule = rowBuilders({ ts: TS, code: CODE, lib: LIB, specFiles: SPEC_FILES }).plain;
-const TEMPLATE_OPTIONS = Object.freeze({
-  allowAny: false,
-  allowBoolean: false,
-  allowNever: false,
-  allowNullish: false,
-  allowNumber: true,
-  allowRegExp: false,
-});
 
 export const PRESET_ROWS: readonly BorrowedRow[] = Object.freeze(
   deepFreeze<BorrowedRow[]>([
@@ -143,14 +135,11 @@ export const PRESET_ROWS: readonly BorrowedRow[] = Object.freeze(
     presetRule('@typescript-eslint/prefer-return-this-type', STRICT_TYPE_CHECKED, ESLINT_HOST),
     presetRule('@typescript-eslint/related-getter-setter-pairs', STRICT_TYPE_CHECKED, ESLINT_HOST),
     presetRule('@typescript-eslint/restrict-plus-operands', STRICT_TYPE_CHECKED, ESLINT_HOST),
-    {
-      ...presetRule(
-        '@typescript-eslint/restrict-template-expressions',
-        STRICT_TYPE_CHECKED,
-        ESLINT_HOST,
-      ),
-      internal: [on(TS, [TEMPLATE_OPTIONS])],
-    },
+    presetRule(
+      '@typescript-eslint/restrict-template-expressions',
+      STRICT_TYPE_CHECKED,
+      ESLINT_HOST,
+    ),
     presetRule('@typescript-eslint/return-await', STRICT_TYPE_CHECKED, ESLINT_HOST),
     presetRule('@typescript-eslint/triple-slash-reference', STRICT_TYPE_CHECKED, ESLINT_HOST),
     presetRule('@typescript-eslint/unbound-method', STRICT_TYPE_CHECKED, ESLINT_HOST),

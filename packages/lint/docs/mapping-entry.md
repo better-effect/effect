@@ -31,17 +31,11 @@ export interface MappingEntry {
 
 ```ts
 import { strict as assert } from 'node:assert';
+import { MAPPING } from '@better-effect/lint';
 import type { MappingEntry } from '@better-effect/lint';
 
-type Replacement = Pick<MappingEntry, 'key' | 'replacement' | 'target'>;
+const entry: MappingEntry | undefined = MAPPING.find(({ key }) => key === 'Effect.mapError');
 
-const entry: Replacement = {
-  key: 'Effect.mapError',
-  replacement: 'mapError(op, f)',
-  target: '@better-effect/core',
-};
-const labelOf = ({ key, replacement, target }: Replacement): string =>
-  `${key}: ${replacement} from ${target}`;
-
-assert.equal(labelOf(entry), 'Effect.mapError: mapError(op, f) from @better-effect/core');
+assert.equal(entry?.replacement, 'mapError(op, f)');
+assert.equal(entry?.target, '@better-effect/core');
 ```
