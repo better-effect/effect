@@ -9,6 +9,7 @@ import type {
 } from '@better-effect/zf-model';
 import type { PrepareTimes, TakeRoom } from '@better-effect/zf-worktrees';
 import type { OrderKit } from './order-kit.ts';
+import type { QuestionRows } from './question-rows.ts';
 
 export interface OrderTuning {
   readonly measureMs?: number;
@@ -21,10 +22,12 @@ export interface OrderTuning {
   readonly mergeInRun?: boolean;
   readonly orderSpeed?: OrderSpeedConfig;
   readonly numberQuestions?: boolean;
+  readonly questionRows?: QuestionRows;
   readonly sessionCheckCommand?: Command;
   readonly snapshotRetry?: SnapshotRetry;
   readonly takeRoom?: TakeRoom;
   readonly kit?: OrderKit;
+  readonly wip?: boolean;
   readonly topModels?: readonly string[];
   readonly commitAllow?: readonly CommitAllowEntry[];
 }

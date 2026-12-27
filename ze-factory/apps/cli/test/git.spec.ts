@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import {
   chmodSync,
   cpSync,
@@ -26,29 +25,41 @@ import { GitError } from '@better-effect/zf-model';
 import type { Command } from '@better-effect/zf-model';
 import type { Exec, ExecInput, GitPort } from '@better-effect/zf-ports';
 import { writeStubCommand } from '@better-effect/zf-testkit';
+import { GIT_ENVIRONMENT, sh } from './support/git-fixture.ts';
 import { mainPin, scriptedOn, verbsOf } from './support/git-scripted.ts';
 
-const ENVIRONMENT = Object.freeze({
-  ...process.env,
-  GIT_CONFIG_GLOBAL: '/dev/null',
-  GIT_CONFIG_SYSTEM: '/dev/null',
-  GIT_AUTHOR_NAME: 'Test',
-  GIT_AUTHOR_EMAIL: 'test@example.test',
-  GIT_COMMITTER_NAME: 'Test',
-  GIT_COMMITTER_EMAIL: 'test@example.test',
-});
 const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 const SHA: Readonly<RegExp> = Object.freeze(/^[0-9a-f]{40}$/u);
 const LOCK_SCRIPT =
   "const fs=require('node:fs');if(process.argv.includes('--git-common-dir')){process.stdout.write(process.argv[3]+'\\n');process.exit(0);}if(!process.argv.includes('fetch')){process.exit(0);}const c=process.argv[1];fs.appendFileSync(c,'x');if(fs.readFileSync(c,'utf8').length<=Number(process.argv[2])){process.stderr.write('error: cannot lock ref refs/remotes/origin/main');process.exit(1);}";
 
-function sh(cwd: string, ...args: string[]): string {
-  return execFileSync('git', args, {
-    cwd,
-    encoding: 'utf8',
-    env: ENVIRONMENT,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  }).trim();
+interface LabFolders {
+  readonly root: string;
+  readonly main: string;
+  readonly origin: string;
+}
+
+function templateLab(): string {
+  const template = realpathSync(mkdtempSync(path.join(tmpdir(), 'ad-git-template-')));
+  const templateOrigin = path.join(template, 'origin.git');
+  const templateMain = path.join(template, 'main');
+  sh(template, 'init', '--bare', '-b', 'main', templateOrigin);
+  sh(template, 'init', '-b', 'main', templateMain);
+  writeFileSync(path.join(templateMain, 'file.txt'), 'one\n');
+  sh(templateMain, 'add', 'file.txt');
+  sh(templateMain, 'commit', '-m', 'first');
+  sh(templateMain, 'remote', 'add', 'origin', templateOrigin);
+  sh(templateMain, 'push', '-u', 'origin', 'main');
+  return template;
+}
+
+function labFrom(template: string): LabFolders {
+  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'ad-git-')));
+  const origin = path.join(root, 'origin.git');
+  const main = path.join(root, 'main');
+  cpSync(template, root, { recursive: true });
+  sh(main, 'remote', 'set-url', 'origin', origin);
+  return { root, main, origin };
 }
 
 function valueOf<A>(result: Result<A, GitError>): A {
@@ -72,7 +83,7 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
   ): GitPort =>
     gitPort({
       mainClone: main,
-      exec: execOf(ENVIRONMENT),
+      exec: execOf(GIT_ENVIRONMENT),
       network: { kind: 'url', url: origin },
       ...options,
     });
@@ -80,16 +91,7 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
   let template = '';
 
   beforeAll(() => {
-    template = realpathSync(mkdtempSync(path.join(tmpdir(), 'ad-git-template-')));
-    const templateOrigin = path.join(template, 'origin.git');
-    const templateMain = path.join(template, 'main');
-    sh(template, 'init', '--bare', '-b', 'main', templateOrigin);
-    sh(template, 'init', '-b', 'main', templateMain);
-    writeFileSync(path.join(templateMain, 'file.txt'), 'one\n');
-    sh(templateMain, 'add', 'file.txt');
-    sh(templateMain, 'commit', '-m', 'first');
-    sh(templateMain, 'remote', 'add', 'origin', templateOrigin);
-    sh(templateMain, 'push', '-u', 'origin', 'main');
+    template = templateLab();
   });
 
   afterAll(() => {
@@ -97,11 +99,7 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
   });
 
   beforeEach(() => {
-    root = realpathSync(mkdtempSync(path.join(tmpdir(), 'ad-git-')));
-    origin = path.join(root, 'origin.git');
-    main = path.join(root, 'main');
-    cpSync(template, root, { recursive: true });
-    sh(main, 'remote', 'set-url', 'origin', origin);
+    ({ root, main, origin } = labFrom(template));
     git = portOn();
   });
 
@@ -324,7 +322,7 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
   it('[ADG-11] mainCloneOf finds the main clone from a linked worktree', async () => {
     const wt = path.join(root, 'wt-r');
     valueOf(await git.addWorktree({ kind: 'detached', path: wt, commitish: 'origin/main' })({}));
-    expect(valueOf(await mainCloneOf({ cwd: wt, exec: execOf(ENVIRONMENT) })({}))).toBe(main);
+    expect(valueOf(await mainCloneOf({ cwd: wt, exec: execOf(GIT_ENVIRONMENT) })({}))).toBe(main);
   });
 
   it('[ADG-12] a worktree on a taken path fails with a GitError', async () => {
@@ -605,6 +603,42 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
     mkdirSync(outside);
     expect(failureOf(await git.operationIn(outside)({}))).toBeInstanceOf(GitError);
   });
+});
+
+describe('git airlock, the staged copy and the trusted git folder: unit tests generated from this BDD description: Given a repository, a remote and a linked scratch worktree, When the runner stages, saves, checks and reads the work of the scratch, Then the real index stays as it was, the patch gives the work back byte for byte, and a forged git folder is never trusted', () => {
+  let root = '';
+  let main = '';
+  let origin = '';
+  let git: GitPort;
+
+  const portOn = (
+    options: { readonly command?: Command; readonly lsof?: Command; readonly ps?: Command } = {},
+  ): GitPort =>
+    gitPort({
+      mainClone: main,
+      exec: execOf(GIT_ENVIRONMENT),
+      network: { kind: 'url', url: origin },
+      ...options,
+    });
+
+  let template = '';
+
+  beforeAll(() => {
+    template = templateLab();
+  });
+
+  afterAll(() => {
+    rmSync(template, { recursive: true, force: true });
+  });
+
+  beforeEach(() => {
+    ({ root, main, origin } = labFrom(template));
+    git = portOn();
+  });
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
 
   const stagedScratch = async (name: string): Promise<string> => {
     const scratch = path.join(root, name);
@@ -616,7 +650,7 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
 
   const recorded = (): { readonly exec: Exec; readonly calls: ExecInput[] } => {
     const calls: ExecInput[] = [];
-    const real = execOf(ENVIRONMENT);
+    const real = execOf(GIT_ENVIRONMENT);
     return {
       calls,
       exec: (input) => {
@@ -968,12 +1002,11 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
   });
 
   it('[ADG-47] a gitdir pointer that is relative is resolved against the folder of the pointer file and not the working folder of the process, so adminDir still trusts such a worktree (valid)', async () => {
-    sh(main, 'config', 'worktree.useRelativePaths', 'true');
     const scratch = await stagedScratch('scratch-relative');
-    const pointer = readFileSync(
-      path.join(sh(scratch, 'rev-parse', '--absolute-git-dir'), 'gitdir'),
-      'utf8',
-    ).trim();
+    const admin = sh(scratch, 'rev-parse', '--absolute-git-dir');
+    const pointerFile = path.join(admin, 'gitdir');
+    writeFileSync(pointerFile, `${path.relative(admin, path.join(scratch, '.git'))}\n`);
+    const pointer = readFileSync(pointerFile, 'utf8').trim();
     expect(path.isAbsolute(pointer)).toBe(false);
     expect(valueOf(await git.adminDir(scratch)({}))).toBe(
       sh(scratch, 'rev-parse', '--absolute-git-dir'),
