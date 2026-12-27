@@ -153,6 +153,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-unmapped-failure': true,
   'no-untyped-failure': true,
   'no-unused-deps': true,
+  'no-unwrap-as-throw': true,
   'no-use-in-stream-callback': true,
   'no-wire-deps': true,
   'race-semantics': true,
