@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-6@20261227T022935Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested on PR #5182 with three critical findings and one note. Return #2410 to planning because the frozen scope spec now lives under kernel, outside the approved RED file list. Cover abort for explicit undefined and virtual sleep for explicit virtual mode.",
+  "verification": "Reviewed 5937e6c3a203e059a45dce9edf4ee3ddbf34956e against the approved issue, diff, test files, source declarations, API report and CI log 51995727932. In inputs/test-report.md, running the four changed specs individually reproduced 10 failures in 50 cases. Scope validation had 3/10 AssertionErrors from RangeError without the received value. Fake clock had 3/19 AssertionErrors because sleep fast with now NaN raised the time RangeError and the hostile object and getter threw nothing. Both APIs should reject these inputs synchronously with a TypeError naming the value. Describe-received had 4/4 NotImplemented failures and entry-points passed 17/17. In inputs/test-report-r1.md the same specs passed 50/50 with the planned runtime patch on the branch. inputs/test-report-r1-2.md and its log show the nine original scope cases passing under kernel on main 0ba7b76ed2. inputs/test-report-r1-3.md confirms the merge stopped at packages/kernel/test/scope-validation.spec.ts. No merged test result exists. SX-04 checks construction only and FK-05 does not exercise a positive virtual sleep.",
+  "effects": [
+    {"kind":"comment","on":"pr","marker":"verdict-changes-requested","bodyFile":"bodies/verdict.md"},
+    {"kind":"comment","on":"issue","marker":"plan-gap","bodyFile":"bodies/plan-gap.md"},
+    {"kind":"swap-state-label","from":"red-review","to":"plan","row":"review-plan-gap"}
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/responsibilities/red-review/check-a-changed-api-report.md",
+      "ai-sdlc/common-knowledge/scope/green-never-edits-frozen-paths.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/pipeline/one-line-additions.md",
+      "ai-sdlc/responsibilities/red/actualize-the-plan.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md"
+    ],
+    "offPath": []
+  }
+}
