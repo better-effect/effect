@@ -2,6 +2,7 @@ import path from 'node:path';
 import {
   emptyDoProblems,
   flowTagProblems,
+  isPlaceholder,
   nameProblems,
   pathProblems,
   routeTitleProblems,
@@ -384,7 +385,7 @@ function brokenLinks(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
         .split('\n')
         .flatMap((line, index) =>
           linksIn(line, p)
-            .filter((named) => !docs.has(named))
+            .filter((named) => !docs.has(named) && !isPlaceholder(named))
             .map((named) => `${file}:${String(index + 1)} names ${named}`),
         ),
     );
