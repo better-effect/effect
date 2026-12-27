@@ -5,9 +5,6 @@ import ts from 'typescript';
 import { SCAN_ROOT, parsed } from './support/source-scan.ts';
 
 const SPEC_TEXT = readFileSync(path.join(SCAN_ROOT, 'docs/specs/api-spec-all.md'), 'utf8');
-const RESULT_DROPPED = /(?:asResult|settle)`? (?:is|was) dropped/u;
-const TRANSIENT_DROPPED =
-  /`isTransient`(?: and its parameter type `MaybeTagged`)? (?:(?:was|were) )?(?:dropped|no longer exists)/u;
 const PARSE_ERROR_CLASS = `export declare class ParseError extends Error implements NamedError<"ParseError"> {
   constructor(fields: { readonly issues: readonly Issue[]; readonly message: string });
   readonly name: "ParseError";
@@ -21,6 +18,12 @@ const ABORT_TABLE_HEAD = `
 | Reason given to the aborted work | Set by |
 |---|---|
 `;
+const RESULT_DROPPED = /(?:asResult|settle)`? (?:is|was) dropped/u;
+const TRANSIENT_DROPPED =
+  /`isTransient`(?: and its parameter type `MaybeTagged`)? (?:(?:was|were) )?(?:dropped|no longer exists)/u;
+const CORE_SOURCE = 'docs/specs/api-sources/core.d.ts';
+const AIRLOCK_ENDING = /\bQ-API-core-13\b/u;
+const AIRLOCK_ROW = '| Q-API-core-13 ';
 
 function declaredNames(statement: ts.Statement): readonly string[] {
   if (ts.isFunctionDeclaration(statement)) {
@@ -30,16 +33,6 @@ function declaredNames(statement: ts.Statement): readonly string[] {
   return statement.declarationList.declarations.flatMap(({ name }) =>
     ts.isIdentifier(name) ? [name.text] : [],
   );
-}
-
-function documented(file: string, name: string): string {
-  const source = parsed(`docs/specs/api-sources/${file}`);
-  const found = source.statements.find((statement) => declaredNames(statement).includes(name));
-  return found === undefined ? '' : source.text.slice(found.getStart(source, true), found.end);
-}
-
-function staleLines(dropped: RegExp, decision: string): readonly string[] {
-  return SPEC_TEXT.split('\n').filter((line) => dropped.test(line) && !line.includes(decision));
 }
 
 function abortReasonRows(setBy: string): readonly string[] {
@@ -66,6 +59,25 @@ function locallyExported(file: string): readonly string[] {
     if (exportClause === undefined || !ts.isNamedExports(exportClause)) return [];
     return exportClause.elements.map(({ name, propertyName }) => (propertyName ?? name).text);
   });
+}
+
+function documented(file: string, name: string): string {
+  const source = parsed(`docs/specs/api-sources/${file}`);
+  const found = source.statements.find((statement) => declaredNames(statement).includes(name));
+  return found === undefined ? '' : source.text.slice(found.getStart(source, true), found.end);
+}
+
+function staleLines(dropped: RegExp, decision: string): readonly string[] {
+  return SPEC_TEXT.split('\n').filter((line) => dropped.test(line) && !line.includes(decision));
+}
+
+function airlockReturns(): readonly string[] {
+  const source = parsed(CORE_SOURCE);
+  return source.statements.flatMap((statement) =>
+    ts.isFunctionDeclaration(statement) && statement.name?.text === 'airlock'
+      ? [statement.type?.getText(source) ?? '']
+      : [],
+  );
 }
 
 describe('the API specs list the shipped exports of the decision', () => {
@@ -104,14 +116,6 @@ describe('the API specs list the shipped exports of the decision', () => {
     expect(SPEC_TEXT).toContain(text);
   });
 
-  it('[ASE-06] no line says that asResult was dropped @DL-153', () => {
-    expect(staleLines(RESULT_DROPPED, 'DL-153')).toStrictEqual([]);
-  });
-
-  it('[ASE-07] a line on the dropped SQL isTransient names the one of core @DL-169', () => {
-    expect(staleLines(TRANSIENT_DROPPED, 'DL-169')).toStrictEqual([]);
-  });
-
   it('[ASE-589-1] schema declares ParseError with no Base constant @DL-379', () => {
     const { text } = parsed('docs/specs/api-sources/schema.d.ts');
     expect(declaredClass('schema.d.ts', 'ParseError')).toBe(PARSE_ERROR_CLASS);
@@ -137,5 +141,31 @@ describe('the API specs list the shipped exports of the decision', () => {
     );
     expect(locallyExported('config.d.ts')).not.toContain('secretType');
     expect(locallyExported('core.d.ts')).not.toContain('resourceBrand');
+  });
+
+  it('[ASE-06] no line says that asResult was dropped @DL-153', () => {
+    expect(staleLines(RESULT_DROPPED, 'DL-153')).toStrictEqual([]);
+  });
+
+  it('[ASE-07] a line on the dropped SQL isTransient names the one of core @DL-169', () => {
+    expect(staleLines(TRANSIENT_DROPPED, 'DL-169')).toStrictEqual([]);
+  });
+
+  it('[ASE-08] each line on the airlock ending names its decision, also the row of the question @DL-201', () => {
+    const rows = SPEC_TEXT.split('\n').filter((line) => line.startsWith(AIRLOCK_ROW));
+    expect(rows).toHaveLength(1);
+    expect(staleLines(AIRLOCK_ENDING, 'DL-201')).toStrictEqual([]);
+  });
+
+  it('[ASE-09] each airlock overload keeps every classified failure in its failure type @DL-201', () => {
+    expect(airlockReturns()).toStrictEqual(['Airlock<C>', 'Airlock<C>', 'Airlock<C>']);
+  });
+
+  it('[ASE-10] core states the typed ending of an airlock and its decision @DL-201', () => {
+    const { text } = parsed(CORE_SOURCE);
+    const named = text.split('\n').filter((line) => AIRLOCK_ENDING.test(line));
+    expect(named.map((line) => line.includes('DL-201'))).toStrictEqual([true]);
+    expect(named.filter((line) => line.includes('(open)'))).toStrictEqual([]);
+    expect(text).toContain('(`err(last)`)');
   });
 });
