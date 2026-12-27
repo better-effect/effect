@@ -1,4 +1,4 @@
-import type { Context } from '@oxlint/plugins';
+import type { Context, Variable } from '@oxlint/plugins';
 import {
   childNodes,
   descendantsInOrder,
@@ -121,9 +121,12 @@ function groupFilter(cases: readonly NodeRecord[], clause: NodeRecord): KindFilt
 function caseGuard(clause: NodeRecord, child: NodeRecord): Guard | undefined {
   const statement = parentOf(clause);
   const result = kindObjectOf(statement?.['discriminant']);
-  const body = statementsOf(clause);
-  if (result === undefined || !body.includes(child)) return undefined;
-  return { result, filter: groupFilter(nodesOf(statement?.['cases']), clause), body };
+  const statements = statementsOf(clause);
+  if (result === undefined || !statements.includes(child)) return undefined;
+  const cases = nodesOf(statement?.['cases']);
+  const earlierTests = nodesOf(cases.slice(0, cases.indexOf(clause)).map((one) => one['test']));
+  const body = [...earlierTests, ...statements];
+  return { result, filter: groupFilter(cases, clause), body };
 }
 
 function guardAt(parent: NodeRecord, child: NodeRecord): Guard | undefined {
@@ -132,10 +135,19 @@ function guardAt(parent: NodeRecord, child: NodeRecord): Guard | undefined {
   return branches ? branchGuard(parent, child) : undefined;
 }
 
+function visibleRootOf(
+  context: Context,
+  result: NodeRecord,
+  call: NodeRecord,
+): Variable | undefined {
+  const variable = rootVariableOf(context, result);
+  if (variable === undefined) return undefined;
+  return visibleVariable(scopeOf(context, call), variable.name) === variable ? variable : undefined;
+}
+
 function canDiffer(context: Context, guard: Guard, call: NodeRecord): boolean {
-  const variable = rootVariableOf(context, guard.result);
+  const variable = visibleRootOf(context, guard.result, call);
   if (variable === undefined) return true;
-  if (visibleVariable(scopeOf(context, call), variable.name) !== variable) return true;
   return touchesBefore(context, guard.body, variable, rangeOf(call)[0]);
 }
 
@@ -185,12 +197,19 @@ function fromGuardOf(
   reads: readonly NodeRecord[],
 ): GuardedResult | undefined {
   const guarded = fromGuard(context, call);
-  const path = entityPath(guarded?.result);
-  return reads.some((read) => entityPath(read['object']) === path) ? guarded : undefined;
+  if (guarded === undefined) return undefined;
+  const path = entityPath(guarded.result);
+  const variable = rootVariableOf(context, guarded.result);
+  const isSame = reads.some((read) => {
+    const object = read['object'];
+    if (!isRecord(object) || entityPath(object) !== path) return false;
+    return rootVariableOf(context, object) === variable;
+  });
+  return isSame ? guarded : undefined;
 }
 
 function isSettled(context: Context, call: NodeRecord, result: NodeRecord): boolean {
-  const variable = rootVariableOf(context, result);
+  const variable = visibleRootOf(context, result, call);
   if (variable === undefined) return false;
   return !touchesBefore(context, nodesOf(call['arguments']), variable, rangeOf(result)[0]);
 }
