@@ -115,6 +115,31 @@ describe('deviations-audit', () => {
     expect(cells[6]).toBe('a | b');
   });
 
+  it('[DA-1200-1] [regression] a pipe inside a double-backtick code span stays in its cell (valid)', () => {
+    const line = deviationRow('DV-90', { betterEffect: "``'abort' | 'join'``" });
+
+    const report = auditText(table(PART1_HEADER, [line]), FILE);
+    const cells = splitRow(line);
+
+    expect(report.rows).toBe(1);
+    expect(report.findings).toEqual([]);
+    expect(cells).toHaveLength(7);
+    expect(cells[2]).toBe("``'abort' | 'join'``");
+  });
+
+  it('[DA-1200-2] [regression] a single backtick does not close a double-backtick code span (valid)', () => {
+    const span = '``a ` | b``';
+    const line = deviationRow('DV-90', { betterEffect: span });
+
+    const report = auditText(table(PART1_HEADER, [line]), FILE);
+    const cells = splitRow(line);
+
+    expect(report.rows).toBe(1);
+    expect(report.findings).toEqual([]);
+    expect(cells).toHaveLength(7);
+    expect(cells[2]).toBe(span);
+  });
+
   it('[DA-07] a row with more cells than its header is reported as malformed only (invalid)', () => {
     const text = table(PART1_HEADER, [
       deviationRow('DV-94', { reason: 'abort | join', enforcedBy: '—' }),
