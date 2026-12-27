@@ -46,7 +46,7 @@ describe('lint:api/no-node-builtins-in-root', () => {
     ['last', ['type:core', 'scope:lib']],
     ['between other tags', ['type:core', 'scope:lib', 'layer:base']],
     ['repeated', ['scope:lib', 'scope:lib']],
-  ])('[NBR-01] a library with its tag %s gives one finding (invalid)', (_place, tags) => {
+  ])('[NBR-1214-1] a library with its tag %s gives one finding (invalid)', (_place, tags) => {
     const root = demoRoot({
       'project.json': JSON.stringify({ tags }),
       'src/index.ts': READS_FILES,
@@ -111,7 +111,7 @@ describe('lint:api/no-node-builtins-in-root', () => {
       'an import with require',
       lines("import inner = require('./inner.ts');", 'export type Use = inner.Shape;'),
     ],
-  ])('[NBR-04] a relative module behind %s is followed (invalid)', (_form, index) => {
+  ])('[NBR-1214-2] a relative module behind %s is followed (invalid)', (_form, index) => {
     const root = demoRoot({
       'src/index.ts': index,
       'src/inner.ts': lines("import 'node:fs';", 'export interface Shape { readonly ok: boolean }'),
@@ -147,7 +147,7 @@ describe('lint:api/no-node-builtins-in-root', () => {
     expect(places(root)).toStrictEqual([]);
   });
 
-  it('[NBR-07] each library of a mixed repository is checked, and no other package (invalid)', () => {
+  it('[NBR-1214-3] each library of a mixed repository is checked, and no other package (invalid)', () => {
     const library = { 'project.json': LIBRARY, 'src/index.ts': READS_FILES };
     const root = createFixtureRoot({
       alpha: { files: library },
