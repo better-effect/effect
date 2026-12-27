@@ -68,8 +68,8 @@ describe('sql-pg/package', () => {
     expect(record(manifest['devDependencies'])['@better-effect/core']).toBe('workspace:*');
   });
 
-  it('[SPS-04] [regression] the published files hold the build, the README and the airlock sources', () => {
-    expect(manifestOf()['files']).toStrictEqual(['dist', 'README.md', 'src/airlock']);
+  it('[SPS-04] [regression] the published files hold the build, the README, the doc pages and the airlock sources', () => {
+    expect(manifestOf()['files']).toStrictEqual(['dist', 'README.md', 'docs', 'src/airlock']);
   });
 
   it('[SPS-05] [regression] the size gate knows the package and its kit subpath', () => {
