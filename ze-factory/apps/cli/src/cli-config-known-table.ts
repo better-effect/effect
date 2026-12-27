@@ -322,6 +322,7 @@ export function knownKeys(): KeyTable {
     prLines: { keys: { everyMinutes: 'value' } },
     sessionChecks: { keys: { enabled: 'value', width: 'value', command: 'value' } },
     trustedLogins: 'value',
+    wipPush: 'value',
     preflight: 'value',
     planBase: 'value',
     closedFolders: 'value',

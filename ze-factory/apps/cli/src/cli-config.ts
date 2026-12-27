@@ -389,7 +389,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ),
   };
   const harnesses = slugs(root, 'harnesses');
-  problems.push(...unknownKeysIn(root));
+  for (const problem of unknownKeysIn(root)) problems.push(problem);
   return problems.length === 0
     ? ok(harnesses === undefined ? config : { ...config, harnesses })
     : err(new UsageError({ message: `the config file has no valid ${problems.join(', ')}` }));

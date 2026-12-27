@@ -81,7 +81,7 @@ function actsForIn(
     ...unknown.map(([bot]) => `${ACTS_FOR}.${bot} (an unknown key)`),
     ...(fine ? [] : [ACTS_FOR]),
   ];
-  problems.push(...wrong);
+  for (const problem of wrong) problems.push(problem);
   if (wrong.length > 0) return {};
   return { actsFor: Object.fromEntries(pairs.map(([bot, login]) => [bot, String(login)])) };
 }

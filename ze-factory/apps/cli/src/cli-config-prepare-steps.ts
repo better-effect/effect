@@ -34,7 +34,7 @@ export function prepareStepsOf(
     if (steps !== undefined) entries.push([state, steps]);
     else wrong.add(needed === undefined ? `${at}.${state} (an unknown key)` : at);
   }
-  problems.push(...wrong);
+  for (const problem of wrong) problems.push(problem);
   return wrong.size === 0 ? Object.fromEntries(entries) : undefined;
 }
 
