@@ -21,6 +21,8 @@ export interface RecentRule {
   readonly now: number;
 }
 
+const AGES_PER_TURN = 50;
+
 function ageOf(rule: RecentRule, path: string): Op<WorktreeAge> {
   return op('worktree-tidy-age')(async (task) => {
     const read = await task.use(settle(rule.modifiedAt(path)));
@@ -39,6 +41,17 @@ function keepsOf(rule: RecentRule, entries: readonly WorktreeEntry[]): Op<TidyKe
     for (const entry of entries) ages.push(await task.use(ageOf(rule, entry.path)));
     const recent = recentWorktrees(ages, { ...rule, scratchMarks: [SLOT_ROOM_MARK] });
     return { recent, changes: recentWorktrees(ages, rule) };
+  });
+}
+
+export function recentPaths(rule: RecentRule, paths: readonly string[]): Op<ReadonlySet<string>> {
+  return op('worktree-tidy-recent')(async (task) => {
+    const ages: WorktreeAge[] = [];
+    for (const [at, path] of paths.entries()) {
+      if (at > 0 && at % AGES_PER_TURN === 0) await task.sleep(0);
+      ages.push(await task.use(ageOf(rule, path)));
+    }
+    return recentWorktrees(ages, { ...rule, scratchMarks: [SLOT_ROOM_MARK] });
   });
 }
 
