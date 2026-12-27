@@ -5,6 +5,7 @@ export { worktreeStamp } from './tree-stamp.ts';
 export { answerRequests } from './input-requests.ts';
 export type { PrepareContext } from './order-build.ts';
 export { isWorkOrder, jobResultProblems } from './order-schema.ts';
+export { ATTRIBUTES_FILE } from './planned-attributes.ts';
 export { askedOf, requestFilesOf } from './request-kinds.ts';
 export type { Answered, InputRequest, RequestContext, RequestRun } from './request-kinds.ts';
 export { checkResult, decodeResult, problemsText, readResult } from './result.ts';
