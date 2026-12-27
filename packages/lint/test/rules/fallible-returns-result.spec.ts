@@ -32,6 +32,7 @@ const BEHAVIOURS = {
   'FR-14': 'the airlock file parts do not judge a file outside a border folder',
   'FR-15': 'airlockDirs adds border folders to the detected one',
   'FR-16': 'a function of a file that is not exported and is not in a border folder is not judged',
+  'FR-17': 'a forwarder of unwrap in an airlock file is reported as a wrapper',
 } as const;
 
 type Behaviour = keyof typeof BEHAVIOURS;
@@ -364,6 +365,18 @@ const invalid: readonly InvalidCase[] = [
     [inBorder('a')],
     GATEWAY_FILE,
   ),
+  {
+    ...reported(
+      'FR-17',
+      lines(
+        CORE,
+        'export function valueOrThrow(result: never): unknown { return unwrap(result); }',
+      ),
+      [wrapper('valueOrThrow', 'unwrap')],
+      BORDER_FILE,
+    ),
+    name: `[FR-17][regression] ${BEHAVIOURS['FR-17']} (invalid)`,
+  },
 ].map((entry) =>
   entry.filename === GATEWAY_FILE ? { ...entry, options: GATEWAY_OPTIONS } : entry,
 );

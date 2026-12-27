@@ -62,6 +62,7 @@
     "@better-effect/no-hand-rolled-cache": "error",
     "@better-effect/no-mixed-breakers": "error",
     "@better-effect/no-mixed-rate-limiters": "error",
+    "@better-effect/no-unwrap-alias": "error",
     "no-empty": [
       "error",
       {

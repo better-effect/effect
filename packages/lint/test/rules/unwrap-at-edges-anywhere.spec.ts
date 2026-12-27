@@ -59,6 +59,7 @@ const BEHAVIOURS = {
   'UE-16': 'a project whose configuration cannot be read is reported with the reason',
   'UE-17': 'without anywhere an unreadable configuration changes nothing',
   'UE-27': 'inside an op an unreadable configuration is reported in place of the op report',
+  'UE-28': 'a forwarder of unwrap outside a border folder is reported',
 } as const;
 
 type Behaviour = keyof typeof BEHAVIOURS;
@@ -187,6 +188,13 @@ const AIRLOCK_CALL = lines(
 
 const places: readonly InvalidCase[] = [
   reported('UE-01', FILE, TOP, [outside(2, 22)]),
+  pinned(
+    'UE-28',
+    reported('UE-28', FILE, lines(CORE, 'export const open = (result: R) => unwrap(result);'), [
+      outside(2, 36),
+    ]),
+    BEHAVIOURS['UE-28'],
+  ),
   reported('UE-02', 'test/policy.spec.ts', TOP, [outside(2, 22)]),
   reported('UE-02', 'test/airlocks/policy.spec.ts', TOP, [outside(2, 22)]),
   reported('UE-02', 'src/airlocks/../policy.ts', TOP, [outside(2, 22)]),
