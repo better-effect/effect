@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20261227T065736Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "Masks quoted and code examples with an escape-aware scan, so only the author's own words can state 'RED files: none'. Removes the temporary probe spec that the first commit of this round added.",
+  "verification": "Reproduction: the round 4 verdict ran ten inputs on the RSG-17 branch at ef024a98: eight examples exited 0 (expected 1) and two statements exited 1 (expected 0). After the last source edit, inputs/test-report-r2-4.md shows 0 failures: a temporary spec asserting noRedFiles for those ten inputs and ten more (2 tests), red-scope-plan.spec.ts (24) and check-red-scope-plan.spec.ts (26, with RSG-17). The temporary spec reads the parsed plan, not the gate exit, did not run on the old code, and this change removes it. inputs/target-runs/r2-1 to r2-3: typecheck, lint and changed-lint of tools exited 0 (changed-lint 8 files, 0 findings).",
+  "change": {
+    "base": "ba7a26f35e53ee3f9f8a43e9f805907408b6ae33",
+    "message": "fix(tools): remove the temporary probe spec from the scripts folder",
+    "remove": ["tools/scripts/test/tmp-probe.spec.ts"]
+  },
+  "effects": [
+    { "kind": "push" },
+    {
+      "kind": "reply-thread",
+      "pr": 5200,
+      "thread": "PRRT_kwDOV_i25c7JQm9-",
+      "bodyFile": "bodies/reply.md"
+    },
+    { "kind": "resolve-thread", "pr": 5200, "thread": "PRRT_kwDOV_i25c7JQm9-" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "implementation-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": { "read": [], "offPath": [] }
+}
