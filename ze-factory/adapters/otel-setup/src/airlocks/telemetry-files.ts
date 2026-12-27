@@ -1,6 +1,9 @@
+import { unlinkSync } from 'node:fs';
+import path from 'node:path';
 import { notImplemented } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import type { SetupError } from '@better-effect/zf-harness-contract/otel';
+import { attempt } from './setup-system.ts';
 
 export interface FoundFile {
   readonly name: string;
@@ -16,5 +19,8 @@ export interface FolderSystem {
 export const FOLDER_SYSTEM: FolderSystem = Object.freeze({
   names: notImplemented,
   look: notImplemented,
-  remove: notImplemented,
+  remove: (folder: string, name: string) =>
+    attempt(() => {
+      unlinkSync(path.join(folder, name));
+    }),
 });
