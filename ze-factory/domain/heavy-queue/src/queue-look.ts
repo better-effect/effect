@@ -1,4 +1,4 @@
-import { op } from '@better-effect/kernel';
+import { op, scope } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import type { TurnWake } from './queue-wake.ts';
 
@@ -62,6 +62,15 @@ export function turnLook<T, D>(
       }
       round = undefined;
     });
+  const parked = (told: Promise<undefined>): Op<undefined> => {
+    const untilAborted = op('heavy-parked')(async (ctx) => {
+      await clock.sleep(Infinity, { signal: ctx.signal });
+    });
+    return scope<undefined, never, object>(async (tasks) => {
+      await Promise.race([tasks.spawn(untilAborted).done, told]);
+      return undefined;
+    });
+  };
   const leave = (item: T): void => {
     const isAborted = !decided.delete(item);
     waiters.delete(item);
@@ -81,25 +90,22 @@ export function turnLook<T, D>(
     wait: (item) =>
       op('heavy-nap')(async (ctx) => {
         let told = Promise.withResolvers<undefined>();
-        const go = (): void => {
+        waiters.set(item, () => {
           told.resolve(undefined);
-        };
-        waiters.set(item, go);
+        });
         leader ??= item;
-        ctx.signal.addEventListener('abort', go, { once: true });
         try {
           for (;;) {
             const decision = decided.get(item);
             if (decision !== undefined) return decision;
             if (leader === item) await ctx.use(lead(item));
             else {
-              await told.promise;
+              await ctx.use(parked(told.promise));
               told = Promise.withResolvers<undefined>();
             }
             ctx.signal.throwIfAborted();
           }
         } finally {
-          ctx.signal.removeEventListener('abort', go);
           leave(item);
         }
       }),

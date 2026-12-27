@@ -79,7 +79,7 @@ describe('shared look of the heavy queue: unit tests generated from this BDD des
     const { clock, asked, open, told, wait } = lookOf();
     const jobs = ['a', 'b', 'c'].map(wait);
     await clock.advance(0);
-    expect(clock.pending).toStrictEqual([POLL]);
+    expect(clock.pending.filter(Number.isFinite)).toStrictEqual([POLL]);
     await clock.advance(POLL);
     expect(asked).toStrictEqual([['a', 'b', 'c']]);
     for (const item of ['a', 'b', 'c']) open.add(item);

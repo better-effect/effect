@@ -261,9 +261,14 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
       slotsOf,
     };
     try {
-      const end: ContributeEnd = await ctx
-        .use(mapError(contribute(argv.slice(2), deps), toExit))
-        .finally(prompter.close);
+      const asked = async (): Promise<ContributeEnd> => {
+        try {
+          return await ctx.use(mapError(contribute(argv.slice(2), deps), toExit));
+        } finally {
+          prompter.close();
+        }
+      };
+      const end = await asked();
       if (end.kind === 'done') {
         return end.code === 0 ? 0 : ctx.fail(new ContributeExit({ code: end.code, line: '' }));
       }

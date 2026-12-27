@@ -75,6 +75,9 @@
     },
     {
       "path": "../packages/tools/changed-files/tsconfig.lib.json"
+    },
+    {
+      "path": "../packages/tools/pr-size/tsconfig.lib.json"
     }
   ]
 }

@@ -35,6 +35,9 @@ import { recentPaths, tidyPass } from './worktree-tidy.ts';
 import type { RecentRule } from './worktree-tidy.ts';
 import { newCleanupMemory, worktreeCleanupOf } from './worktree-cleanup.ts';
 import type { CleanupPorts, TidyInput } from './worktree-cleanup.ts';
+import { wipSweepOf } from './wip-sweep.ts';
+import type { WipSweepMemory } from './wip-sweep.ts';
+import { wipPushOf } from './wiring-order-tuning.ts';
 import { keptFor } from './kept.ts';
 import type { DailyMemory } from './daily-checks.ts';
 import type { HousekeepingMemory } from './housekeeping-steps.ts';
@@ -46,6 +49,8 @@ const housekeepingMemoryFor = Object.freeze(
 );
 
 const cloneCareMemoryFor = Object.freeze(keptFor((): CloneCareMemory => ({ dueAt: undefined })));
+
+const wipSweepMemoryFor = Object.freeze(keptFor((): WipSweepMemory => ({ after: 0 })));
 
 const MARK_FILE = 'run-id';
 const MS_PER_SECOND = 1000;
@@ -226,6 +231,14 @@ function runFoldersOf(c: WiringContext, now: number): Op<number, StateError> {
   });
 }
 
+function wipSweepPart(c: WiringContext): Pick<HousekeepingPorts, 'wipSweep'> {
+  if (!wipPushOf(c.plan.config)) return {};
+  const live = (): readonly number[] =>
+    c.cell.get().slots.flatMap(({ run }) => (run === null ? [] : [run.issue]));
+  const ports = { git: c.git, tracker: c.tracker, log: c.deps.log, live };
+  return { wipSweep: wipSweepOf(ports, wipSweepMemoryFor(c.memory)) };
+}
+
 export function housekeepingPortsOf(c: WiringContext, files: RunFiles): HousekeepingPorts {
   return {
     log: c.deps.log,
@@ -249,6 +262,7 @@ export function housekeepingPortsOf(c: WiringContext, files: RunFiles): Housekee
             cloneCareMemoryFor(c.memory),
           ),
         }),
+    ...wipSweepPart(c),
     freeBytes: () => c.deps.files.freeBytes(c.plan.mainClone),
     minFreeGb: c.plan.config.disk.minFreeGb,
     holdDiskLow: (evidence) =>
