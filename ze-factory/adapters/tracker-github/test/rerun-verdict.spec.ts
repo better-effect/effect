@@ -29,7 +29,7 @@ describe('rerunning the GitHub Verdict job', () => {
     ]);
   });
 
-  it('[ADTG-120] a head that moved after the check is stale, and no run is looked up or re-run (exceptional)', async () => {
+  it('[ADTG-120] [regression] a head that moved after the check is stale, and no run is looked up or re-run (exceptional)', async () => {
     const { result, seen } = await rerunAt(MOVED);
     expect(result).toMatchObject({
       kind: 'failure',

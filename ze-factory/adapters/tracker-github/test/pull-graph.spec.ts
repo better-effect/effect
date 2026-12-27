@@ -377,7 +377,7 @@ describe('the pull read in one GraphQL query', () => {
     }
   });
 
-  it('[GQP-11] a check run gives the time of its start and a status the time of its creation, the same through GraphQL and REST (valid)', async () => {
+  it('[GQP-11] [regression] a check run gives the time of its start and a status the time of its creation, the same through GraphQL and REST (valid)', async () => {
     const link = 'https://github.com/octo/repo/actions/runs/51/job/158';
     const later = '2026-12-23T17:20:00Z';
     const nodes = [
