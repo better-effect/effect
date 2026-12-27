@@ -11,7 +11,7 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import { importedNames, resolvesToImport, scopeOf } from '../../kit/imports.ts';
 import type { ImportedName } from '../../kit/imports.ts';
 import { unwrapped } from '../../kit/local-binding.ts';
-import { visibleVariable } from '../../kit/node-guards.ts';
+import { listOf, visibleVariable } from '../../kit/node-guards.ts';
 import { globalRoots } from '../../kit/platform-globals.ts';
 
 export interface FileReading {
@@ -182,6 +182,105 @@ export function aliasOf(reading: FileReading, node: unknown): NodeRecord | undef
     target = bare(constant.declarator['init']);
   }
   return target;
+}
+
+const INDEX = Object.freeze(/^-?(?:0|[1-9]\d*)$/u);
+
+export function isIndex(key: unknown): key is string {
+  return typeof key === 'string' && INDEX.test(key);
+}
+
+export function indexKey(reading: FileReading, node: unknown): string | undefined {
+  const target = unwrapped(node);
+  if (target?.['type'] !== 'Identifier') return staticKey(target);
+  const constant = constantOf(reading, target);
+  if (constant === undefined || constant.declarator['id'] !== constant.name) return undefined;
+  const key = staticKey(constant.declarator['init']);
+  return isIndex(key) ? key : undefined;
+}
+
+export function argumentIndex(reading: FileReading, node: unknown): string | undefined {
+  const target = unwrapped(node);
+  if (target?.['type'] !== 'UnaryExpression' || target['operator'] !== '-') {
+    return indexKey(reading, target);
+  }
+  const size = indexKey(reading, target['argument']);
+  return size === undefined ? undefined : `-${size}`;
+}
+
+function arrayOf(reading: FileReading, node: unknown): NodeRecord | undefined {
+  const target = aliasOf(reading, node);
+  return target?.['type'] === 'ArrayExpression' ? target : undefined;
+}
+
+export interface Slots {
+  readonly items: readonly unknown[];
+  readonly isComplete: boolean;
+}
+
+export function slotsOf(reading: FileReading, array: NodeRecord, seen: Set<NodeRecord>): Slots {
+  seen.add(array);
+  const items: unknown[] = [];
+  for (const element of listOf(array['elements'])) {
+    if (!isRecord(element) || element['type'] !== 'SpreadElement') {
+      items.push(element);
+      continue;
+    }
+    const inner = arrayOf(reading, element['argument']);
+    if (inner === undefined || seen.has(inner)) return { items, isComplete: false };
+    const spread = slotsOf(reading, inner, seen);
+    items.push(...spread.items);
+    if (!spread.isComplete) return { items, isComplete: false };
+  }
+  seen.delete(array);
+  return { items, isComplete: true };
+}
+
+export interface Selected {
+  readonly element: unknown;
+}
+
+export function elementOf(reading: FileReading, node: unknown, key: unknown): Selected | undefined {
+  if (!isIndex(key)) return undefined;
+  const array = arrayOf(reading, node);
+  if (array === undefined) return undefined;
+  const { items, isComplete } = slotsOf(reading, array, new Set());
+  const position = Number(key);
+  const isKnown = isComplete || (position >= 0 && position < items.length);
+  return isKnown ? { element: items.at(position) } : undefined;
+}
+
+export function propertyOf(
+  reading: FileReading,
+  node: unknown,
+  key: unknown,
+): Selected | undefined {
+  const object = aliasOf(reading, node);
+  if (object?.['type'] !== 'ObjectExpression' || typeof key !== 'string') return undefined;
+  for (const property of nodesOf(object['properties']).toReversed()) {
+    const name = property['type'] === 'Property' ? keyName(property) : undefined;
+    if (name === undefined) return undefined;
+    if (name === key) return { element: property['value'] };
+  }
+  return undefined;
+}
+
+const URL_MODULES: ReadonlySet<string> = new Set(['node:url', 'url']);
+
+const URL_CLASS = 'URL';
+
+const URL_GLOBAL: ReadonlySet<string> = new Set([URL_CLASS]);
+
+export function isURLClass(reading: FileReading, callee: unknown): boolean {
+  const target = bare(callee);
+  if (isGlobalNamed(reading, target, URL_GLOBAL)) return true;
+  if (target?.['type'] !== 'MemberExpression') {
+    const named = importOf(reading, target);
+    return named?.imported === URL_CLASS && URL_MODULES.has(named.source);
+  }
+  const holder = importOf(reading, target['object']);
+  if (holder === undefined || memberName(target) !== URL_CLASS) return false;
+  return MODULE_HOLDERS.has(holder.imported) && URL_MODULES.has(holder.source);
 }
 
 interface Origin {

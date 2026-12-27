@@ -3,7 +3,6 @@ import { asNode, asRecord } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { messagesOf } from '../catalogue.ts';
 import { pathArgumentsOf } from './no-unchecked-path/fs-calls.ts';
 import { readingOf } from './no-unchecked-path/user-sources.ts';
@@ -27,28 +26,25 @@ function check(reading: FileReading, call: NodeRecord): void {
 }
 
 export const noUncheckedPathRule: YagniRule = Object.freeze(
-  withEslintCreate(
-    RULE_NAME,
-    defineYagniRule({
-      name: RULE_NAME,
-      meta: {
-        type: 'problem',
-        schema: [],
-        docs: { description: 'Report a user-supplied value that reaches a path argument of fs.' },
-        messages: messagesOf(RULE_NAME),
-      },
-      defaultOptions: [],
-      createOnce: (context) => {
-        let reading: FileReading | undefined;
-        return {
-          Program(program: Node): void {
-            reading = readingOf(context, program);
-          },
-          CallExpression(node: Node): void {
-            if (reading !== undefined) check(reading, asRecord(node));
-          },
-        };
-      },
-    }),
-  ),
+  defineYagniRule({
+    name: RULE_NAME,
+    meta: {
+      type: 'problem',
+      schema: [],
+      docs: { description: 'Report a user-supplied value that reaches a path argument of fs.' },
+      messages: messagesOf(RULE_NAME),
+    },
+    defaultOptions: [],
+    createOnce: (context) => {
+      let reading: FileReading | undefined;
+      return {
+        Program(program: Node): void {
+          reading = readingOf(context, program);
+        },
+        CallExpression(node: Node): void {
+          if (reading !== undefined) check(reading, asRecord(node));
+        },
+      };
+    },
+  }),
 );

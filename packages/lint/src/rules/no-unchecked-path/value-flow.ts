@@ -6,17 +6,23 @@ import { listOf } from '../../kit/node-guards.ts';
 import {
   aliasOf,
   ARGUMENT_VECTOR,
+  argumentIndex,
   bare,
   constantOf,
+  elementOf,
   importOf,
+  indexKey,
   isArgumentVector,
   isGlobalNamed,
+  isIndex,
   isSourcePart,
+  isURLClass,
   keyName,
   memberName,
   MODULE_HOLDERS,
   patternProperty,
-  staticKey,
+  propertyOf,
+  slotsOf,
   textOf,
   userSourceOf,
 } from './user-sources.ts';
@@ -28,11 +34,12 @@ interface Walk {
   readonly active: Set<NodeRecord>;
 }
 
-interface Offset {
+interface Span {
   readonly from: number;
+  readonly to: number;
 }
 
-type Selector = string | Offset | undefined;
+type Selector = string | Span | undefined;
 
 type Keys = readonly Selector[];
 
@@ -46,11 +53,6 @@ interface Fallback {
 interface Binding {
   readonly keys: Keys;
   readonly fallbacks: readonly Fallback[];
-}
-
-interface Slots {
-  readonly items: readonly unknown[];
-  readonly isComplete: boolean;
 }
 
 const NO_KEYS: Keys = Object.freeze([]);
@@ -81,21 +83,13 @@ const PATH_MODULES: ReadonlySet<string> = new Set(['node:path', 'path']);
 
 const PLATFORM_PATHS: ReadonlySet<string> = new Set(['posix', 'win32']);
 
-const URL_MODULES: ReadonlySet<string> = new Set(['node:url', 'url']);
-
-const URL_CLASS = 'URL';
-
-const URL_GLOBAL: ReadonlySet<string> = new Set([URL_CLASS]);
-
 const GLOBAL_FUNCTIONS: ReadonlySet<string> = new Set([
   'String',
   'decodeURI',
   'decodeURIComponent',
 ]);
 
-const SCRIPT_ENTRIES: ReadonlySet<Selector> = new Set(['0', '1']);
-
-const INDEX = Object.freeze(/^-?(?:0|[1-9]\d*)$/u);
+const SCRIPT_END = 2;
 
 const ENTRY_METHOD = 'at';
 
@@ -103,33 +97,34 @@ const SLICE_METHOD = 'slice';
 
 const CLEAN_MEMBER = 'length';
 
-function isOffset(key: Selector): key is Offset {
+function isSpan(key: Selector): key is Span {
   return typeof key === 'object';
 }
 
-function isIndex(key: Selector): key is string {
-  return typeof key === 'string' && INDEX.test(key);
-}
-
-function joined(first: Selector, rest: Keys): Keys {
-  const [second, ...tail] = rest;
-  if (!isOffset(first) || first.from < 0) return [first, ...rest];
-  if (isOffset(second)) {
-    return second.from < 0 ? rest : [{ from: first.from + second.from }, ...tail];
+function isScriptSelection(keys: Keys): boolean {
+  let start = 0;
+  let end = Number.POSITIVE_INFINITY;
+  let at = 0;
+  let key = keys[at];
+  while (isSpan(key)) {
+    if (key.from < 0 || key.to < 0) return false;
+    end = Math.min(end, start + key.to);
+    start += key.from;
+    at += 1;
+    key = keys[at];
   }
-  if (!isIndex(second)) return [first, ...rest];
-  return [second.startsWith('-') ? second : String(first.from + Number(second)), ...tail];
+  if (end <= SCRIPT_END) return true;
+  if (!isIndex(key) || Number(key) < 0) return false;
+  const position = start + Number(key);
+  return position < SCRIPT_END || position >= end;
 }
 
-function composed(keys: Keys): Keys {
-  if (keys.length === 0) return keys;
-  const [first, ...rest] = keys;
-  return joined(first, composed(rest));
-}
-
-function isScriptRead(reading: FileReading, node: NodeRecord, [key, next]: Keys): boolean {
-  if (SCRIPT_ENTRIES.has(key)) return isArgumentVector(reading, node);
-  return key === ARGUMENT_VECTOR && SCRIPT_ENTRIES.has(next) && isSourcePart(reading, node, key);
+function isScriptRead(reading: FileReading, node: NodeRecord, keys: Keys): boolean {
+  const [key, ...rest] = keys;
+  if (key === ARGUMENT_VECTOR) {
+    return isScriptSelection(rest) && isSourcePart(reading, node, key);
+  }
+  return isScriptSelection(keys) && isArgumentVector(reading, node);
 }
 
 function isFirstVisit(walk: Walk, node: NodeRecord, keys: Keys): boolean {
@@ -149,13 +144,12 @@ function partSourceOf(reading: FileReading, node: NodeRecord, [key]: Keys): stri
 function follow(walk: Walk, node: unknown, keys: Keys = NO_KEYS): string | undefined {
   const target = unwrapped(node);
   if (target === undefined) return undefined;
-  const path = composed(keys);
-  if (path.includes(CLEAN_MEMBER) || isScriptRead(walk.reading, target, path)) return undefined;
-  if (!isFirstVisit(walk, target, path)) return undefined;
+  if (keys.includes(CLEAN_MEMBER) || isScriptRead(walk.reading, target, keys)) return undefined;
+  if (!isFirstVisit(walk, target, keys)) return undefined;
   return (
     userSourceOf(walk.reading, target) ??
-    partSourceOf(walk.reading, target, path) ??
-    STEPS.get(String(target['type']))?.(walk, target, path)
+    partSourceOf(walk.reading, target, keys) ??
+    STEPS.get(String(target['type']))?.(walk, target, keys)
   );
 }
 
@@ -171,43 +165,6 @@ function firstSource(
   return undefined;
 }
 
-function arrayOf(reading: FileReading, node: unknown): NodeRecord | undefined {
-  const target = aliasOf(reading, node);
-  return target?.['type'] === 'ArrayExpression' ? target : undefined;
-}
-
-function slotsOf(reading: FileReading, array: NodeRecord, seen: Set<NodeRecord>): Slots {
-  seen.add(array);
-  const items: unknown[] = [];
-  for (const element of listOf(array['elements'])) {
-    if (!isRecord(element) || element['type'] !== 'SpreadElement') {
-      items.push(element);
-      continue;
-    }
-    const inner = arrayOf(reading, element['argument']);
-    if (inner === undefined || seen.has(inner)) return { items, isComplete: false };
-    const spread = slotsOf(reading, inner, seen);
-    items.push(...spread.items);
-    if (!spread.isComplete) return { items, isComplete: false };
-  }
-  seen.delete(array);
-  return { items, isComplete: true };
-}
-
-function elementOf(
-  reading: FileReading,
-  node: unknown,
-  key: Selector,
-): { readonly element: unknown } | undefined {
-  if (!isIndex(key)) return undefined;
-  const array = arrayOf(reading, node);
-  if (array === undefined) return undefined;
-  const { items, isComplete } = slotsOf(reading, array, new Set());
-  const position = Number(key);
-  const isKnown = isComplete || (position >= 0 && position < items.length);
-  return isKnown ? { element: items.at(position) } : undefined;
-}
-
 const DEFINED_TYPES: ReadonlySet<string> = new Set([
   'Literal',
   'TemplateLiteral',
@@ -218,12 +175,19 @@ const DEFINED_TYPES: ReadonlySet<string> = new Set([
 
 function isDefined(reading: FileReading, value: unknown, keys: Keys): boolean {
   let current = value;
-  for (const key of composed(keys)) {
-    const found = elementOf(reading, current, key);
+  let skipped = 0;
+  for (const key of keys) {
+    if (isSpan(key)) {
+      skipped += key.from;
+      continue;
+    }
+    const position = isIndex(key) ? String(skipped + Number(key)) : key;
+    const found = elementOf(reading, current, position) ?? propertyOf(reading, current, position);
     if (found === undefined) return false;
     current = found.element;
+    skipped = 0;
   }
-  return DEFINED_TYPES.has(String(unwrapped(current)?.['type']));
+  return DEFINED_TYPES.has(String(aliasOf(reading, current)?.['type']));
 }
 
 function stepInto(key: Selector, inner: Binding): Binding {
@@ -246,7 +210,7 @@ function entryBinding(pattern: NodeRecord, name: NodeRecord): Binding {
   const entry = entries[index];
   if (!isRecord(entry)) return UNCHANGED;
   return entry['type'] === 'RestElement'
-    ? stepInto({ from: index }, bindingOf(entry['argument'], name))
+    ? stepInto({ from: index, to: Number.POSITIVE_INFINITY }, bindingOf(entry['argument'], name))
     : stepInto(String(index), bindingOf(entry, name));
 }
 
@@ -303,24 +267,6 @@ function followName(walk: Walk, node: NodeRecord, keys: Keys): string | undefine
   return source;
 }
 
-function indexKey(reading: FileReading, node: unknown): string | undefined {
-  const target = unwrapped(node);
-  if (target?.['type'] !== 'Identifier') return staticKey(target);
-  const constant = constantOf(reading, target);
-  if (constant === undefined || constant.declarator['id'] !== constant.name) return undefined;
-  const value = unwrapped(constant.declarator['init']);
-  return typeof value?.['value'] === 'number' ? staticKey(value) : undefined;
-}
-
-function argumentIndex(reading: FileReading, node: unknown): string | undefined {
-  const target = unwrapped(node);
-  if (target?.['type'] !== 'UnaryExpression' || target['operator'] !== '-') {
-    return indexKey(reading, target);
-  }
-  const size = indexKey(reading, target['argument']);
-  return size === undefined ? undefined : `-${size}`;
-}
-
 function followMember(walk: Walk, member: NodeRecord, keys: Keys): string | undefined {
   const key =
     member['computed'] === true ? indexKey(walk.reading, member['property']) : memberName(member);
@@ -328,17 +274,24 @@ function followMember(walk: Walk, member: NodeRecord, keys: Keys): string | unde
 }
 
 function followSliced(walk: Walk, array: NodeRecord, keys: Keys): string | undefined {
-  const [offset, index, ...rest] = keys;
   const { items, isComplete } = slotsOf(walk.reading, array, new Set());
-  if (!isOffset(offset) || !isComplete) return firstSource(walk, listOf(array['elements']));
-  const kept = items.slice(offset.from);
-  if (isIndex(index)) return follow(walk, kept.at(Number(index)), rest);
-  return firstSource(walk, kept, index === undefined ? rest : NO_KEYS);
+  if (!isComplete) return firstSource(walk, listOf(array['elements']));
+  let kept = items;
+  let at = 0;
+  let key = keys[at];
+  while (isSpan(key)) {
+    kept = kept.slice(key.from, key.to);
+    at += 1;
+    key = keys[at];
+  }
+  const rest = keys.slice(at + 1);
+  if (isIndex(key)) return follow(walk, kept.at(Number(key)), rest);
+  return firstSource(walk, kept, key === undefined ? rest : NO_KEYS);
 }
 
 function followArray(walk: Walk, array: NodeRecord, keys: Keys): string | undefined {
   const [key, ...rest] = keys;
-  if (isOffset(key)) return followSliced(walk, array, keys);
+  if (isSpan(key)) return followSliced(walk, array, keys);
   const selected = elementOf(walk.reading, array, key);
   if (selected !== undefined) return follow(walk, selected.element, rest);
   const isAnyEntry = key === undefined || isIndex(key);
@@ -367,14 +320,21 @@ function isModuleFunction(reading: FileReading, callee: NodeRecord): boolean {
   return name !== undefined && MODULE_FUNCTIONS.get(entry.source)?.has(name) === true;
 }
 
+function boundOf(reading: FileReading, node: unknown, omitted: number): number | undefined {
+  if (node === undefined) return omitted;
+  const index = argumentIndex(reading, node);
+  return isIndex(index) ? Number(index) : undefined;
+}
+
 function selectionOf(reading: FileReading, call: NodeRecord, keys: Keys): Keys {
   const callee = bare(call['callee']);
   const method = callee === undefined ? undefined : memberName(callee);
-  const [first] = listOf(call['arguments']);
+  const [first, second] = listOf(call['arguments']);
   if (method === ENTRY_METHOD) return [argumentIndex(reading, first), ...keys];
   if (method !== SLICE_METHOD) return NO_KEYS;
-  const from = first === undefined ? '0' : argumentIndex(reading, first);
-  return isIndex(from) ? [{ from: Number(from) }, ...keys] : NO_KEYS;
+  const from = boundOf(reading, first, 0);
+  const to = boundOf(reading, second, Number.POSITIVE_INFINITY);
+  return from === undefined || to === undefined ? NO_KEYS : [{ from, to }, ...keys];
 }
 
 function followCall(walk: Walk, call: NodeRecord, keys: Keys): string | undefined {
@@ -388,18 +348,6 @@ function followCall(walk: Walk, call: NodeRecord, keys: Keys): string | undefine
     userSourceOf(walk.reading, callee) ??
     follow(walk, callee['object'], selectionOf(walk.reading, call, keys))
   );
-}
-
-function isURLClass(reading: FileReading, callee: unknown): boolean {
-  const target = bare(callee);
-  if (isGlobalNamed(reading, target, URL_GLOBAL)) return true;
-  if (target?.['type'] !== 'MemberExpression') {
-    const named = importOf(reading, target);
-    return named?.imported === URL_CLASS && URL_MODULES.has(named.source);
-  }
-  const holder = importOf(reading, target['object']);
-  if (holder === undefined || memberName(target) !== URL_CLASS) return false;
-  return MODULE_HOLDERS.has(holder.imported) && URL_MODULES.has(holder.source);
 }
 
 function followNew(walk: Walk, node: NodeRecord): string | undefined {
