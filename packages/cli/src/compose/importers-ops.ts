@@ -12,11 +12,8 @@ import {
   isImportDeclaration,
   isNamedExports,
   isNamedImports,
-  isPropertyAccessExpression,
-  isQualifiedName,
   isReturnStatement,
   isStringLiteral,
-  isTypeReferenceNode,
 } from 'typescript';
 import type {
   ArrowFunction,
@@ -28,6 +25,7 @@ import type {
   Node,
   Statement,
 } from 'typescript';
+import { effectImportsOf, isEffectCall, isEffectType } from './effect-imports.ts';
 import { resolveSpecifier, unwrap } from './importers-modules.ts';
 import type { ModuleInfo } from './importers-modules.ts';
 import { definingTargetOfImport, namesByImporter } from './importers-collect.ts';
@@ -144,27 +142,11 @@ function defaultOfExportList(
     : functionNamed(module, (element.propertyName ?? element.name).text);
 }
 
-function isEffectMemberCall(node: Expression): boolean {
-  const value = unwrap(node);
-  return (
-    isCallExpression(value) &&
-    isPropertyAccessExpression(value.expression) &&
-    isIdentifier(value.expression.expression) &&
-    value.expression.expression.text === 'Effect'
-  );
-}
-
 function isWaitingFunction(fn: FunctionNode): boolean {
   if (fn.asteriskToken !== undefined) return false;
-  const type = fn.type;
-  if (type !== undefined) {
-    return (
-      isTypeReferenceNode(type) &&
-      isQualifiedName(type.typeName) &&
-      type.typeName.right.text === 'Effect'
-    );
-  }
-  return returnedExpressions(fn).some(isEffectMemberCall);
+  const imports = effectImportsOf(fn.getSourceFile());
+  if (fn.type !== undefined) return isEffectType(fn.type, imports);
+  return returnedExpressions(fn).some((value) => isEffectCall(value, imports));
 }
 
 function relativeImportClauses(

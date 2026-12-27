@@ -51,7 +51,7 @@ describe('the times of the calls: unit tests generated from this BDD description
     const { clock, calls } = rig();
     const error = new ExecError({ message: 'no', command: ['git'], reason: 'failed' });
     const failing: Exec = () => async () => {
-      await clock.set(10);
+      await clock.setTime(10);
       return err(error);
     };
     const wrapped = calls.wrap(failing, () => 'git.push');
