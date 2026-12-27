@@ -23,7 +23,10 @@ const PNPM_BLOCK_HEADER = Object.freeze(/: [|>][1-9+-]{0,2}$/);
 
 interface PnpmFormat {
   version: string;
+  readonly names: Map<string, string>;
 }
+
+const newFormat = (): PnpmFormat => ({ version: '', names: new Map() });
 
 interface PnpmLine {
   readonly format: PnpmFormat;
@@ -85,7 +88,7 @@ function pnpmLine(scope: PnpmScope, raw: string, line: number): PnpmLine | strin
   if (isBlockText(scope, raw)) return undefined;
   scope.textBelow = undefined;
   if (!isDocumentMarker(raw)) return pnpmContent(scope, raw, line);
-  Object.assign(scope, { format: { version: '' }, open: [], keys: new Set() });
+  Object.assign(scope, { format: newFormat(), open: [], keys: new Set() });
   return undefined;
 }
 
@@ -95,8 +98,12 @@ function noteFormat({ format }: PnpmScope, { path, value }: PnpmLine): void {
 
 function pnpmLines(text: string): readonly PnpmLine[] | string {
   const lines: PnpmLine[] = [];
-  const format = { version: '' };
-  const scope: PnpmScope = { format, open: [], keys: new Set(), textBelow: undefined };
+  const scope: PnpmScope = {
+    format: newFormat(),
+    open: [],
+    keys: new Set(),
+    textBelow: undefined,
+  };
   for (const [index, raw] of text.split(/\r?\n/).entries()) {
     const found = pnpmLine(scope, raw, index + 1);
     if (typeof found === 'string') return found;
@@ -141,6 +148,14 @@ function pnpmDependencyProblem(entry: PnpmLine): string | undefined {
 const isNotMap = ({ path, value, block }: PnpmLine): boolean =>
   isPnpmMap(path) && (block || (value !== '' && value !== '{}'));
 
+function pnpmNameConflict(entry: PnpmLine, key: string, name: string): string | undefined {
+  const { names } = entry.format;
+  const known = names.get(key) ?? name;
+  names.set(key, known);
+  if (known === name) return undefined;
+  return `line ${String(entry.line)}: package key ${key} is named ${known} and ${name}`;
+}
+
 function pnpmKeyProblem(entry: PnpmLine): string | undefined {
   const key = entry.path.at(-1) ?? '';
   const at = `line ${String(entry.line)}: package key ${key}`;
@@ -148,7 +163,7 @@ function pnpmKeyProblem(entry: PnpmLine): string | undefined {
     return nodeOf(pnpmId(key), []).version === '' ? `${at} has no version` : undefined;
   }
   const name = entry.children.find((line) => line.path.at(-1) === 'name')?.value ?? '';
-  return isPackageName(name) ? undefined : `${at} has no name`;
+  return isPackageName(name) ? pnpmNameConflict(entry, key, name) : `${at} has no name`;
 }
 
 function pnpmShapeProblem(entry: PnpmLine): string | undefined {

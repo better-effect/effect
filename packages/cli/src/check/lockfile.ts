@@ -261,6 +261,7 @@ interface YarnBlock {
   readonly descriptors: string[];
   version: string;
   resolution: string;
+  resolutionCount: number;
   readonly deps: { name: string; range: string; optional: boolean }[];
 }
 
@@ -269,10 +270,12 @@ const yarnValue = (rest: string): string => unquote(rest.replace(/^:?\s*/, '').t
 const isDepsHeader = (token: string, rest: string): boolean =>
   (token === 'dependencies' || token === 'optionalDependencies') && rest.trim() === ':';
 
+const YARN_SEPARATOR = Object.freeze(/,\s+/);
+
 export function yarnDescriptors(header: string): string[] {
   return header
     .replace(/:$/, '')
-    .split(',')
+    .split(YARN_SEPARATOR)
     .map((part) => part.trim().replace(/^["']/, '').replace(/["']$/, ''));
 }
 
@@ -287,16 +290,19 @@ function yarnBlockName(descriptor: string): string {
 
 const YARN_LOCATOR = '::locator=';
 
+export const isBoundDescriptor = (descriptor: string): boolean => descriptor.includes(YARN_LOCATOR);
+
 export function yarnName({ descriptors, resolution }: YarnBlock): string | undefined {
-  const bound = descriptors.some((descriptor) => descriptor.includes(YARN_LOCATOR));
-  if (!bound) return yarnBlockName(descriptors[0] ?? '');
+  if (!descriptors.some(isBoundDescriptor)) return yarnBlockName(descriptors[0] ?? '');
   const name = /^(@?[^@]+)@/.exec(resolution)?.[1] ?? '';
   return isPackageName(name) ? name : undefined;
 }
 
 function readYarnField(block: YarnBlock, token: string, rest: string): void {
   if (token === 'version') block.version = yarnValue(rest);
-  if (token === 'resolution') block.resolution = yarnValue(rest);
+  if (token !== 'resolution') return;
+  block.resolution = yarnValue(rest);
+  block.resolutionCount += 1;
 }
 
 export function parseYarnBlocks(text: string): readonly YarnBlock[] {
@@ -309,7 +315,8 @@ export function parseYarnBlocks(text: string): readonly YarnBlock[] {
     const indent = raw.length - raw.trimStart().length;
     const body = raw.trim();
     if (indent === 0) {
-      current = { descriptors: yarnDescriptors(body), version: '', resolution: '', deps: [] };
+      const descriptors = yarnDescriptors(body);
+      current = { descriptors, version: '', resolution: '', resolutionCount: 0, deps: [] };
       blocks.push(current);
       inDeps = false;
       continue;
@@ -333,12 +340,10 @@ export function yarnDepTarget(
   dep: { readonly name: string; readonly range: string },
 ): string | undefined {
   const own = `${dep.name}@${dep.range}`;
-  const locator = encodeURIComponent(resolution.toWellFormed());
-  return (
-    byDescriptor.get(own) ??
-    byDescriptor.get(`${dep.name}@npm:${dep.range}`) ??
-    byDescriptor.get(`${own}${YARN_LOCATOR}${locator}`)
-  );
+  const unbound = byDescriptor.get(own) ?? byDescriptor.get(`${dep.name}@npm:${dep.range}`);
+  if (unbound !== undefined) return unbound;
+  if (resolution === '' || !resolution.isWellFormed()) return undefined;
+  return byDescriptor.get(`${own}${YARN_LOCATOR}${encodeURIComponent(resolution)}`);
 }
 
 function yarnGraph(text: string): Graph {
