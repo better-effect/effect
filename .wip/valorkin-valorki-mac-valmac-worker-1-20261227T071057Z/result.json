@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261227T071057Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Round 14 answers plan review round 11. The lint resolver takes op as the kit builder only from the exact source @better-effect/kit, so @better-effect/kit/kit keeps the nested text. RED gains [T-494-27] to [T-494-29]. Base is 751bf150.",
+  "verification": "Reproduction: the review report (plan review round 11, probes on both hosts) shows that import { op } from '@better-effect/kit/kit' gets the declared parts with the round 13 edits; expected is the nested ErrorOf<Q> and Deps<Q>. I read packageOfSource in better-effect-imports.ts, which maps both specifiers to kit, and importSources in imports.ts. Before the fix: inputs/test-report-r1.md, tests only on the issue branch merged with main at 8673183b, 49 tests, 13 failed, all AssertionError: [T-494-21] once and [T-494-24] to [T-494-29] on eslint and oxlint. After, with every open lint edit: inputs/target-runs/r1-2-lint-test.log exit 0, 15638 passed, 0 failed; r1-3-lint-typecheck.log exit 0; r1-4-tools-changed-lint.log exit 0, 22 files, 0 findings. inputs/plan-base-check.txt exit 0: no listed file changed in a way that the plan must follow, three generated files noted. The cli cases ([UF-21] to [UF-28], [T-494-18], [T-494-19]) were not run again in this round: their results come from round 12 and from the review run of all round 13 edits (79 of 79). Not run: pnpm check, and the whole cli test target with the exact source check.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/trial-edits.md" },
+    { "kind": "edit-issue-body", "bodyFile": "bodies/plan.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/answers.md" },
+    { "kind": "comment", "on": "issue", "marker": "plan-ready", "bodyFile": "bodies/plan-ready.md" },
+    { "kind": "swap-state-label", "from": "plan", "to": "plan-review", "row": "plan-handoff" }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/common-knowledge/planning/plan-sections.md"],
+    "offPath": []
+  }
+}
