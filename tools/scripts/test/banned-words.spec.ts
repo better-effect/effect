@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { run as runOp } from '@better-effect/core';
+import { isString, propertyOf } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import {
   BANNED_WORDS,
@@ -51,7 +52,7 @@ async function run(root: string, args: readonly string[] = []): Promise<Output> 
 async function thrownCode(root: string): Promise<unknown> {
   capture.lines.splice(0);
   const outcome = await runOp(checkBannedWords, { args: BANNED_ARGS, cwd: root });
-  return outcome.kind === 'defect' ? Reflect.get(Object(outcome.defect), 'code') : outcome.kind;
+  return outcome.kind === 'defect' ? propertyOf(outcome.defect, 'code', isString) : outcome.kind;
 }
 
 describe('banned-words', () => {
