@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20261227T165708Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "report-a-plan-gap",
+  "summary": "Plan gap: changed-lint reports no-ok-flag-union in pr-size-claims.ts. The fix also needs pr-size.ts and package.json, which the plan does not list. No file edited, nothing pushed; PR #4829 goes to draft.",
+  "verification": "Read: logs/gate-1-lint-types-repository.log (changed-lint: 3 files, 1 finding, pr-size-claims.ts:22:13), pr-size-claims.ts, the rule packages/lint/src/rules/no-ok-flag-union.ts, packages/tools/pr-size/package.json (no @better-effect/core), and a search of pr-size.ts that shows its imports and uses of Result, succeed and refuse. The plan in inputs/issue.md lists pr-size-claims and pr-size-rename as GREEN files and says pr-size stays as it is.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "plan-gap", "bodyFile": "bodies/plan-gap.md" },
+    { "kind": "convert-pr-to-draft" },
+    { "kind": "swap-state-label", "from": "green", "to": "plan", "row": "green-plan-gap" }
+  ],
+  "trace": { "read": [], "offPath": [] }
+}
