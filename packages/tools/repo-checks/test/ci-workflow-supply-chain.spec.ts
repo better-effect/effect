@@ -40,6 +40,8 @@ const OTHER_SHA = '0'.repeat(40);
 
 const OTHER_URL = 'https://example.invalid/reference.git';
 
+const FILTER = '--filter=blob:none';
+
 const CHECKOUT_ACTION = 'actions/checkout@';
 
 const checkoutStep = (keys: readonly string[] = []): readonly string[] => [
@@ -51,8 +53,8 @@ function pinOf(text: string): string | undefined {
   return PIN.exec(text)?.[1];
 }
 
-function referenceURL(): string {
-  return REFERENCE.exec(readRepoFile(PROCESS_FILE))?.[1] ?? '';
+function referenceURL(text: string = readRepoFile(PROCESS_FILE)): string {
+  return REFERENCE.exec(text)?.[1] ?? '';
 }
 
 function checkoutsOf(text: string): readonly Step[] {
@@ -137,6 +139,37 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
       fetchTimeline(setupStepsOf(action.replaceAll(referenceURL(), url))),
     );
     expect(others).toStrictEqual([[], []]);
+  });
+
+  it('[CI-709-3] a clone that a shell separator ends early is no fetch of the reference', () => {
+    const setup = readRepoFile(PROCESS_FILE);
+    const withOptions = (text: string, options: string): string =>
+      text.replaceAll(`${FILTER} `, options);
+    const stepsWith = (options: string): readonly Step[] =>
+      setupStepsOf(withOptions(setupAction(), options));
+
+    const valid = ['', '--quiet ', `${FILTER} --no-checkout `, '--filter=blob:limit=1m '];
+    expect(valid.map((options) => fetchTimeline(stepsWith(options)))).toStrictEqual(
+      valid.map(() => ['clone', 'checkout']),
+    );
+    expect(valid.map((options) => referenceURL(withOptions(setup, options)))).toStrictEqual(
+      valid.map(() => referenceURL()),
+    );
+
+    const ended = [';', '|', ';echo', '|echo', '||', '&', '; --quiet'].map(
+      (tail) => `${FILTER}${tail} `,
+    );
+    expect({
+      timelines: ended.map((options) => fetchTimeline(stepsWith(options))),
+      pins: ended.map((options) => fetchedPins(stepsWith(options))),
+      urls: ended.map((options) => referenceURL(withOptions(setup, options))),
+      endedURL: referenceURL(setup.replaceAll(referenceURL(), `${referenceURL()};`)),
+    }).toStrictEqual({
+      timelines: ended.map(() => []),
+      pins: ended.map(() => []),
+      urls: ended.map(() => ''),
+      endedURL: '',
+    });
   });
 
   it('[CI-06] every action is pinned to a commit and names its version', () => {
