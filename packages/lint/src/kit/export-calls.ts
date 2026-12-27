@@ -1,12 +1,14 @@
 import type { Context, Node } from '@oxlint/plugins';
-import { identifierName, isRecord, nameOrValueOf } from './ast.ts';
+import { identifierName, isRecord, nameOrValueOf, stringTextOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { visibleVariable } from './node-guards.ts';
 import type { ScopeVariable } from './core-callee.ts';
 import { importsModule } from './edges.ts';
 import { keyName } from './failure-provenance.ts';
 import { importDeclarations, scopeOf } from './imports.ts';
+import { unwrapped } from './local-binding.ts';
 import { propertyKeyName } from './options.ts';
+import { ERASED_WRAPPERS } from './platform-globals.ts';
 import { listOf } from './node-guards.ts';
 
 export const BORDER_EXPORT_SOURCES: readonly string[] = Object.freeze([
@@ -17,24 +19,14 @@ export const BORDER_EXPORT_SOURCES: readonly string[] = Object.freeze([
 export interface ExportOrigin {
   readonly name: string;
   readonly modules: readonly string[];
-  readonly throughChains?: boolean;
+  readonly followsRuntimeValue?: boolean;
 }
-
-const TYPE_WRAPPERS: ReadonlySet<string> = new Set([
-  'TSAsExpression',
-  'TSInstantiationExpression',
-  'TSNonNullExpression',
-  'TSSatisfiesExpression',
-  'TSTypeAssertion',
-]);
-
-const TYPE_AND_CHAIN_WRAPPERS: ReadonlySet<string> = new Set([...TYPE_WRAPPERS, 'ChainExpression']);
 
 type Meaning = 'export' | 'module';
 
 interface FileReading {
   readonly context: Context;
-  readonly wrappers: ReadonlySet<string>;
+  readonly followsRuntimeValue: boolean;
   readonly exportName: string;
   readonly imports: ReadonlyMap<string, Meaning>;
 }
@@ -82,15 +74,31 @@ function boundName(value: unknown): string | undefined {
   return identifierName(value);
 }
 
-function takesExport(pattern: NodeRecord, name: string, exportName: string): boolean {
+function staticKey(
+  file: FileReading,
+  holder: NodeRecord,
+  key: unknown,
+  writtenName: (holder: NodeRecord) => string | undefined,
+): string | undefined {
+  if (file.followsRuntimeValue && holder['computed'] === true) return stringTextOf(unwrapped(key));
+  return writtenName(holder);
+}
+
+function takesExport(file: FileReading, pattern: NodeRecord, name: string): boolean {
   const properties = pattern['properties'];
   if (pattern['type'] !== 'ObjectPattern' || !Array.isArray(properties)) return false;
   return listOf(properties)
     .filter(isRecord)
     .some(
       (property) =>
-        propertyKeyName(property) === exportName && boundName(property['value']) === name,
+        staticKey(file, property, property['key'], propertyKeyName) === file.exportName &&
+        boundName(property['value']) === name,
     );
+}
+
+function isLookedThrough(file: FileReading, type: string): boolean {
+  if (type === 'ChainExpression') return file.followsRuntimeValue;
+  return type === 'TSInstantiationExpression' || ERASED_WRAPPERS.has(type);
 }
 
 function constantMeaning(
@@ -105,7 +113,7 @@ function constantMeaning(
   if (!isRecord(target)) return undefined;
   const meaning = meaningOf(file, node['init'], open);
   if (target['type'] === 'Identifier') return meaning;
-  return meaning === 'module' && takesExport(target, name, file.exportName) ? 'export' : undefined;
+  return meaning === 'module' && takesExport(file, target, name) ? 'export' : undefined;
 }
 
 function nameMeaning(
@@ -131,9 +139,12 @@ function meaningOf(
 ): Meaning | undefined {
   if (!isRecord(expression)) return undefined;
   const type = String(expression['type']);
-  if (file.wrappers.has(type)) return meaningOf(file, expression['expression'], open);
+  if (isLookedThrough(file, type)) return meaningOf(file, expression['expression'], open);
   if (type === 'Identifier') return nameMeaning(file, expression, open);
-  if (type !== 'MemberExpression' || keyName(expression) !== file.exportName) return undefined;
+  if (type !== 'MemberExpression') return undefined;
+  if (staticKey(file, expression, expression['property'], keyName) !== file.exportName) {
+    return undefined;
+  }
   return meaningOf(file, expression['object'], open) === 'module' ? 'export' : undefined;
 }
 
@@ -152,7 +163,7 @@ export function exportCallees(
   origin: ExportOrigin,
 ): (callee: unknown) => boolean {
   const imports = exportImports(program, origin.name, exportSourceTest(context, origin.modules));
-  const wrappers = origin.throughChains === true ? TYPE_AND_CHAIN_WRAPPERS : TYPE_WRAPPERS;
-  const file: FileReading = { context, wrappers, exportName: origin.name, imports };
+  const followsRuntimeValue = origin.followsRuntimeValue === true;
+  const file: FileReading = { context, followsRuntimeValue, exportName: origin.name, imports };
   return (callee) => meaningOf(file, callee, new Set()) === 'export';
 }
