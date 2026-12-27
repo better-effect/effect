@@ -79,7 +79,7 @@ export const noLeakedSecretRule: YagniRule = Object.freeze(
           revealLocals = locals;
           const tagged = taggedClassNames(program, names, namespaces);
           const loggerMethods = new Set([...LOGGER_METHODS, ...options.sinks]);
-          sink = { names, namespaces, taggedClassNames: tagged, loggerMethods };
+          sink = { host: context, names, namespaces, taggedClassNames: tagged, loggerMethods };
         },
         CallExpression(node: Node): void {
           if (sink === undefined) return;

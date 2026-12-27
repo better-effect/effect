@@ -56,7 +56,7 @@ export const maxWrapperDepthRule: YagniRule = Object.freeze(
       let max = DEFAULT_MAX_WRAPPER_DEPTH;
 
       const chainOf = (call: NodeRecord): readonly WrapperLink[] =>
-        wrapperChain(call, names, namespaces);
+        wrapperChain(call, names, namespaces, context);
 
       const isInnerLink = (call: NodeRecord): boolean => {
         const parent = call['parent'];
