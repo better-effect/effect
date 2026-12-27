@@ -21,22 +21,79 @@ The upgrade command migrates Effect code and writes a migration report.
 
 The check command verifies a migrated tree.
 
-## upgrade: project benches
+## upgrade
 
-The benchmark step of `upgrade` also runs the project's own `*.bench.ts`, `*.bench.mts` and `*.bench.cts` files that use a tinybench `Bench`. It uses the tinybench of the project. This step runs your code, so a side effect of a bench happens in each round. `--no-bench` switches it off with the rest of the benchmark.
+Run it in the root folder of the project. It rewrites the Effect code, installs the packages, repairs type errors, checks the result and writes a report.
 
-Each file runs 5 rounds on the tree before the migration and 5 rounds on the migrated tree, in turns, each round in a new process. When the variation of a task is above 5 %, the file runs again at most twice, so one file can run up to 30 times. A task that still varies is marked `noisy`.
+```sh
+pnpm exec better-effect upgrade
+```
 
-The section `## Project benches` of `report.md` shows the median time, the variation and the ratio (after divided by before) of each task. `harness.json` holds the same data. The terminal prints one line with the counts. No gate and no exit code reads the result.
+It starts only with a clean git tree, a `package.json`, a lockfile and a Node version that `engines.node` allows. Otherwise it stops with exit code 6 and changes no file.
 
-A file or a folder that is `not measured` is named with the side and the reason. This is the result for a file that fails, for example a Vitest `bench` file or a project without tinybench, and for a folder that cannot be listed.
+### `--only <glob>`
 
-Limits:
+The rewrite step changes only the files whose path matches the glob. The path starts at the project root, for example `src/orders/load.ts`. The other steps still work on the whole project: they can change an entry file or repair a type error outside the glob, and the check also reports Effect code there.
 
-- Bench files in a folder with a dot in its name, or in `node_modules`, `dist`, `build`, `out`, `coverage` or `be-migration`, are left out with no message.
-- `*.bench.tsx` and `*.bench.js` files are left out.
-- Node runs each file with type stripping. A file with an import without an extension, or with syntax that needs a transform, is not measured.
-- There is no timeout. A bench that never ends blocks the step.
+```sh
+pnpm exec better-effect upgrade --only 'src/orders/**'
+```
+
+### `--no-bench`
+
+Skips the benchmark. Without this flag, the run compares the tests, the bundle size, the type check time and the speed before and after the migration. A missed benchmark limit is in the report and does not change the exit code. When the test results differ, the exit code is 4, unless findings, type errors or an internal failure give their own code.
+
+```sh
+pnpm exec better-effect upgrade --no-bench
+```
+
+### `--report-dir <dir>`
+
+Writes the report to this folder of the project. The default is `be-migration`. The folder holds `report.md`, `report.json` and `upgrade.json`, and `harness.json` when the benchmark finished. The check command reads an earlier report only from `be-migration`.
+
+```sh
+pnpm exec better-effect upgrade --report-dir reports/migration
+```
+
+## check
+
+Run it in the root folder of the project. It looks for Effect code that is left and for lint findings. The exit code is 0 with no finding and 1 with findings. It writes every finding to `be-check.jsonl`.
+
+```sh
+pnpm exec better-effect check
+```
+
+### `--format=text|json|agent`
+
+Sets the form of the output. `text` is the default and prints up to 200 findings with a summary. `json` prints one object for a program. `agent` prints a small batch of findings and the next command to run.
+
+```sh
+pnpm exec better-effect check --format=json
+```
+
+### `--batch-size <n>`
+
+Sets how many findings `--format=agent` prints. The default is 10. The flag needs `--format=agent`.
+
+```sh
+pnpm exec better-effect check --format=agent --batch-size 5
+```
+
+### `--fix`
+
+Applies the mechanical fixes, then checks the project. Add file names to limit the fixes to these files. In a terminal, it asks before it writes, and it can ask to hand the rest to an installed AI agent. It works with the `text` format only.
+
+```sh
+pnpm exec better-effect check --fix src/orders/load.ts
+```
+
+### `--yes`
+
+Applies the mechanical fixes without the question. The flag needs `--fix`.
+
+```sh
+pnpm exec better-effect check --fix --yes
+```
 
 ## check: which presets run
 
@@ -138,3 +195,20 @@ A type error in the file, or in a project file that it imports, stops the edit, 
 ### Assertions on JSON.parse in tests
 
 The rule is `@typescript-eslint/consistent-type-assertions` for a type assertion directly on `JSON.parse(...)` in a test file. The tool never rewrites the site. It is left for the agent: declare the result as `unknown`, and check its shape with a type guard before use. A chain such as `as unknown as T` is one line, and a call on a local variable named `JSON` is not a site.
+
+## upgrade: project benches
+
+The benchmark step of `upgrade` also runs the project's own `*.bench.ts`, `*.bench.mts` and `*.bench.cts` files that use a tinybench `Bench`. It uses the tinybench of the project. This step runs your code, so a side effect of a bench happens in each round. `--no-bench` switches it off with the rest of the benchmark.
+
+Each file runs 5 rounds on the tree before the migration and 5 rounds on the migrated tree, in turns, each round in a new process. When the variation of a task is above 5 %, the file runs again at most twice, so one file can run up to 30 times. A task that still varies is marked `noisy`.
+
+The section `## Project benches` of `report.md` shows the median time, the variation and the ratio (after divided by before) of each task. `harness.json` holds the same data. The terminal prints one line with the counts. No gate and no exit code reads the result.
+
+A file or a folder that is `not measured` is named with the side and the reason. This is the result for a file that fails, for example a Vitest `bench` file or a project without tinybench, and for a folder that cannot be listed.
+
+Limits:
+
+- Bench files in a folder with a dot in its name, or in `node_modules`, `dist`, `build`, `out`, `coverage` or `be-migration`, are left out with no message.
+- `*.bench.tsx` and `*.bench.js` files are left out.
+- Node runs each file with type stripping. A file with an import without an extension, or with syntax that needs a transform, is not measured.
+- There is no timeout. A bench that never ends blocks the step.
