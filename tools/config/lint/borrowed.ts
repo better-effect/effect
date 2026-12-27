@@ -11,6 +11,7 @@ import {
   SRC,
   STRICT_BOOLEAN_SCOPE,
   STRICT_EQUAL_SPECS,
+  TOOL_PACKAGE_SRC,
   TOOL_SCRIPTS,
   TOOLS,
   TS,
@@ -20,11 +21,12 @@ import { PRESET_ROWS } from './borrowed-presets.ts';
 import { CHANGED_ON, ROOT_WARN, on, rootOff, rowBuilders } from '@better-effect/tools-lint-config';
 import { PUBLIC_EXPORTS_OPTIONS } from './rule-settings.ts';
 import type { BorrowedRow, RowBuilders } from '@better-effect/tools-lint-config';
-import { testOff } from './settings.ts';
+import { WARN_REASON, testOff } from './settings.ts';
 
 const ESLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
 const OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
 const FILE_WIDE_SCOPE: Scope = Object.freeze([...SRC, ...TOOLS, 'ai-sdlc-tool-files'] as const);
+const REFLECT_SCOPE: Scope = Object.freeze([...TOOL_PACKAGE_SRC, ...TOOL_SCRIPTS]);
 const ARRAY_TYPE_OPTIONS = Object.freeze({ default: 'array' });
 const INFERRABLE_TYPE_OPTIONS = Object.freeze({ ignoreParameters: true });
 const MEMBER_ACCESS_OPTIONS = Object.freeze({ accessibility: 'no-public' });
@@ -156,6 +158,14 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       id: 'local/no-module-state',
       host: ESLINT,
       internal: [on(CHANGED_SOURCES), { ...CHANGED_ON, files: CHANGED_SOURCES }],
+    },
+    {
+      id: 'local/no-reflect-get',
+      host: OXLINT,
+      internal: [
+        { ...ROOT_WARN, files: REFLECT_SCOPE, reason: WARN_REASON },
+        { ...CHANGED_ON, files: REFLECT_SCOPE },
+      ],
     },
     {
       id: '@typescript-eslint/strict-boolean-expressions',

@@ -248,6 +248,8 @@
         "toolsRepo",
         "{projectRoot}/scripts/new-package*.ts",
         "{projectRoot}/scripts/pack-offline.ts",
+        "{projectRoot}/scripts/doc-pages*.ts",
+        "{projectRoot}/scripts/package-exports.ts",
         "{projectRoot}/scripts/runtime-smoke*.ts",
         "{projectRoot}/scripts/size-check*.ts",
         "{projectRoot}/scripts/size-budgets.json",
@@ -654,7 +656,11 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node --conditions=@better-effect/source tools/scripts/check-lint-rule-rows.ts"
+        "command": "node --conditions=@better-effect/source tools/scripts/check-lint-rule-rows.ts",
+        "env": {
+          "ESLINT_FLAGS": "unstable_native_nodejs_ts_config",
+          "NODE_OPTIONS": "--conditions=@better-effect/source"
+        }
       }
     },
     "built-globals": {
