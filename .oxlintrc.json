@@ -482,7 +482,7 @@
         "@better-effect/no-top-level-await": "error",
         "@better-effect/no-runtime-sniffing": "error",
         "@better-effect/no-weakmap-side-table": "error",
-        "@better-effect/no-io-outside-op": "warn",
+        "@better-effect/no-io-outside-op": "error",
         "local/no-guard-copy": "error"
       }
     },
