@@ -47,7 +47,14 @@ const JOINS_LINE_BEFORE: Readonly<RegExp> = Object.freeze(/^[([`+\-/<]/u);
 
 function bare(node: ESTree.Node): ESTree.Node {
   const target = unwrap(node);
-  return target.type === 'TSNonNullExpression' ? bare(target.expression) : target;
+  if (
+    target.type !== 'ChainExpression' &&
+    target.type !== 'TSInstantiationExpression' &&
+    target.type !== 'TSNonNullExpression'
+  ) {
+    return target;
+  }
+  return bare(target.expression);
 }
 
 function definitionOf(
@@ -78,7 +85,14 @@ function constDeclarator({ node, parent }: Definition): ESTree.VariableDeclarato
   return parent?.type === 'VariableDeclaration' && parent.kind === 'const' ? node : undefined;
 }
 
-function propertyName({
+function staticString(node: ESTree.Node): string | undefined {
+  const value = bare(node);
+  if (value.type === 'Literal') return typeof value.value === 'string' ? value.value : undefined;
+  if (value.type !== 'TemplateLiteral' || value.expressions.length > 0) return undefined;
+  return value.quasis[0]?.value.cooked ?? undefined;
+}
+
+function staticKey({
   computed,
   key,
 }: {
@@ -86,7 +100,7 @@ function propertyName({
   readonly key: ESTree.Node;
 }): string | undefined {
   if (!computed && key.type === 'Identifier') return key.name;
-  return key.type === 'Literal' && typeof key.value === 'string' ? key.value : undefined;
+  return staticString(key);
 }
 
 function destructuredKeysTo(pattern: ESTree.Node, name: string): readonly string[] | undefined {
@@ -95,7 +109,7 @@ function destructuredKeysTo(pattern: ESTree.Node, name: string): readonly string
   if (pattern.type !== 'ObjectPattern') return undefined;
   for (const property of pattern.properties) {
     if (property.type !== 'Property') continue;
-    const key = propertyName(property);
+    const key = staticKey(property);
     const rest = destructuredKeysTo(property.value, name);
     if (key !== undefined && rest !== undefined) return [key, ...rest];
   }
@@ -133,7 +147,8 @@ function apiNameOf(
 ): string | undefined {
   const target = bare(node);
   if (target.type === 'MemberExpression') {
-    return memberName(apiNameOf(context, target.object, seen), keyOf(target));
+    const key = staticKey({ computed: target.computed, key: target.property });
+    return memberName(apiNameOf(context, target.object, seen), key);
   }
   if (target.type !== 'Identifier') return undefined;
   const definition = definitionOf(context, target, target.name);
