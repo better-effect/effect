@@ -1,4 +1,3 @@
-import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Context, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord } from '../kit/ast.ts';
 import { exportedCandidates, nodesOf } from '../kit/exported-functions.ts';
@@ -76,11 +75,4 @@ const createExplicitReturnTypeRule = (): YagniRule =>
     },
   });
 
-const withEslintCreate = (rule: YagniRule): YagniRule => {
-  eslintCompatPlugin({ rules: { [RULE_NAME]: rule } });
-  return rule;
-};
-
-export const explicitReturnTypeRule: YagniRule = Object.freeze(
-  withEslintCreate(createExplicitReturnTypeRule()),
-);
+export const explicitReturnTypeRule: YagniRule = Object.freeze(createExplicitReturnTypeRule());

@@ -88,6 +88,7 @@
     "maxOpenPrs": 0,
     "softOpenPrs": 0,
     "planBuffer": 0,
+    "readyPlansPerPriority": 5,
     "latestFirst": true,
     "startedFirst": true
   },
@@ -142,6 +143,7 @@
       "eventEverySeconds": 60
     },
     "backgroundAgeSeconds": 600,
+    "keepPlacesMinutes": 30,
     "staggerSeconds": 15,
     "followWindowSeconds": 0
   },
@@ -190,9 +192,17 @@
     "nxFile": "nx.json"
   },
   "gateExecutor": {
-    "kind": "overflow",
+    "kind": "local",
     "maxLocalWaitSeconds": 300,
-    "ciGates": ["vocabulary", "lint-types", "red-lint-types", "red-repository", "api-report"],
+    "alwaysCi": ["clean-room"],
+    "ciGates": [
+      "vocabulary",
+      "lint-types",
+      "red-lint-types",
+      "red-repository",
+      "api-report",
+      "clean-room"
+    ],
     "workflow": ".github/workflows/runner-gates.yml",
     "reuseWorkflows": [".github/workflows/ci.yml"],
     "startSeconds": 90,
@@ -317,6 +327,7 @@
   "codeReview": { "redChecks": "runner" },
   "redCaseJudge": { "sharedIds": ["^packages/lint/test/(?:rules|kit)/"] },
   "healMainClone": false,
+  "wipPush": true,
   "sandboxWorkOrders": false,
   "permissionPrompts": { "graceSeconds": 0 },
   "orderSpeed": {
@@ -343,7 +354,10 @@
     "findPull": true,
     "warmWidth": 25,
     "stopOnLimit": true,
-    "listSlots": true
+    "listSlots": true,
+    "writeWidth": 3,
+    "laneWaitSeconds": 60,
+    "shareNewWork": true
   },
   "claims": { "refsBy": "git", "createBy": "api" },
   "github": {
@@ -492,7 +506,7 @@
     "mergedBranches": [],
     "mergedBranchDays": 7
   },
-  "intake": { "runnerTakes": true, "skipIdlePass": true },
+  "intake": { "runnerTakes": true, "skipIdlePass": true, "batch": 10 },
   "jobs": { "fromAnswer": true },
   "chatBridge": {
     "pollSeconds": 3,

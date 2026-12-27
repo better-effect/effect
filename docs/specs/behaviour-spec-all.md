@@ -909,7 +909,7 @@ Model used throughout: an `Op` is `(deps, ctx) => Promise<Result>`; `settle(op)`
 
 **B-Cache-coreconc01-03** (spec) Given a loader that fails with a typed error, the failure is cached like a value: later calls within the TTL settle with the same typed failure without running the loader again (loader count stays 1). — upstream: Cache#get; tests: Cache.test.ts:379, Cache.test.ts:1702, Cache.test.ts:1717
 
-**B-Cache-coreconc01-04** (spec) Given `memo(make, { ttl: () => 3_600_000, clock: fakeClock })`, an entry is served from cache at 30 and 59 minutes, and a call after 61 minutes runs the loader again; with no `ttl` (or `ttl` returning `Infinity`) an entry never expires, even after 1000 hours; `fakeClock.set(t)` and `advance(ms)` both drive expiry because the memo reads time from its own `clock` option (entries outlive the run that created them), and each entry's TTL counts from its own load. — upstream: Cache#make, Cache#get; tests: Cache.test.ts:46, Cache.test.ts:59, Cache.test.ts:358, Cache.test.ts:1553, Cache.test.ts:1569, Cache.test.ts:1586, Cache.test.ts:1652, Cache.test.ts:1779, Cache.test.ts:1801 — re-based (final pass): Q-API-cache-06 (cache S-cache-06): expiry reads the memo's own `clock` option
+**B-Cache-coreconc01-04** (spec) Given `memo(make, { ttl: () => 3_600_000, clock: fakeClock })`, an entry is served from cache at 30 and 59 minutes, and a call after 61 minutes runs the loader again; with no `ttl` (or `ttl` returning `Infinity`) an entry never expires, even after 1000 hours; `fakeClock.setTime(t)` and `advance(ms)` both drive expiry because the memo reads time from its own `clock` option (entries outlive the run that created them), and each entry's TTL counts from its own load. — upstream: Cache#make, Cache#get; tests: Cache.test.ts:46, Cache.test.ts:59, Cache.test.ts:358, Cache.test.ts:1553, Cache.test.ts:1569, Cache.test.ts:1586, Cache.test.ts:1652, Cache.test.ts:1779, Cache.test.ts:1801 — re-based (final pass): Q-API-cache-06 (cache S-cache-06): expiry reads the memo's own `clock` option
 
 **B-Cache-coreconc01-05** (spec) Given `ttl: (result, key) => ms` (key as second argument: assumed), the function is called once per completed load with the stored result (`{ kind: 'ok', value }` or `{ kind: 'failure', error }`) and the key, so TTL can differ by success vs typed failure, by key and by value (e.g. failures 1 s, key 'short' 1 min, others 1 h), and each entry expires on its own schedule. — upstream: Cache#makeWith; tests: Cache.test.ts:133, Cache.test.ts:165, Cache.test.ts:1601, Cache.test.ts:1619, Cache.test.ts:1634 — ledger fix applied (pass 4): DL-62: the stored entry is the one result type
 
@@ -1652,7 +1652,7 @@ Totals: 62 spec, 42 open, 20 n/a (before pass 4: 61 / 43 / 20) rows; case covera
 
 #### @better-effect/sync taskSlot child failure
 
-**B-FiberHandle-coreconc02-06** (open) Assumed answer: given a slot (or a task map) whose first child is replaced (aborted by the slot) and whose second child fails with typed `'fail'`, then the replacement abort is never reported as a failure, while the typed failure surfaces as the owning scope's failure (leaving `scope(...)` settles `failure` with `'fail'`, siblings aborted as in RT-02); a later `run` on the same slot only works in a new scope. — upstream: FiberHandle#join; tests: FiberHandle.test.ts:160, FiberMap.test.ts:187; differs: Upstream reports the first child error through a join call without aborting siblings, and the container keeps accepting runs (later failures are ignored); under RT-02 a child failure fails its scope.; Q: Q-B-coreconc02-05 (new): does a typed failure of a `taskSlot`/`taskMap` child fail the owning scope (assumed, RT-02) or is it only recorded and reported by `idle()`/join while the container keeps accepting runs?
+**B-FiberHandle-coreconc02-06** (open) Assumed answer: given a slot (or a task map) whose first child is replaced (aborted by the slot) and whose second child fails with typed `'fail'`, then the replacement abort is never reported as a failure, while the typed failure surfaces as the owning scope's failure (leaving `scope(...)` settles `failure` with `'fail'`, siblings aborted as in RT-02); a later `run` on the same slot only works in a new scope. — upstream: FiberHandle#join; tests: FiberHandle.test.ts:160, FiberMap.test.ts:187; differs: Upstream reports the first child error through a join call without aborting siblings, and the container keeps accepting runs (later failures are ignored); under RT-02 a child failure fails its scope.; Q: Q-B-coreconc02-05 (new): does a typed failure of a `taskSlot`/`taskMap` child fail the owning scope (assumed, RT-02) or is it only recorded and reported by `whenEmpty()`/join while the container keeps accepting runs?
 
 
 #### @better-effect/sync taskSlot.abort(reason)
@@ -1665,9 +1665,9 @@ Totals: 62 spec, 42 open, 20 n/a (before pass 4: 61 / 43 / 20) rows; case covera
 **B-FiberHandle-coreconc02-08** (open) Assumed answer (as Q-B-coreconc02-01): given a slot child aborted from outside the slot (its own handle / caller signal), then by default the slot records nothing and the scope continues; with the propagate opt-in the abort becomes the owning scope's outcome (`aborted`). — upstream: FiberHandle#run, FiberHandle#join; tests: FiberHandle.test.ts:250, FiberHandle.test.ts:261, FiberMap.test.ts:263, FiberMap.test.ts:274; Q: Q-B-coreconc02-01
 
 
-#### @better-effect/sync taskSlot.idle(signal)
+#### @better-effect/sync taskSlot.whenEmpty(signal)
 
-**B-FiberHandle-coreconc02-09** (spec) Given a slot running a child that sleeps 1000 ms under `fakeClock`, when `slot.idle(signal)` is awaited, then it is still pending after advancing 500 ms and resolves once 1000 ms have elapsed and the child finished; aborting `signal` rejects only the wait with the signal's reason. — upstream: FiberHandle#awaitEmpty; tests: FiberHandle.test.ts:276
+**B-FiberHandle-coreconc02-09** (spec) Given a slot running a child that sleeps 1000 ms under `fakeClock`, when `slot.whenEmpty(signal)` is awaited, then it is still pending after advancing 500 ms and resolves once 1000 ms have elapsed and the child finished; aborting `signal` rejects only the wait with the signal's reason. — upstream: FiberHandle#awaitEmpty; tests: FiberHandle.test.ts:276
 
 
 #### @better-effect/sync taskMap.run (replace waits for cleanup at exit) (N-C09-02)
@@ -1705,9 +1705,9 @@ Totals: 62 spec, 42 open, 20 n/a (before pass 4: 61 / 43 / 20) rows; case covera
 **B-FiberMap-coreconc02-07** (spec) Given key 'a' holding a running child, when `tasks.run('a', op, { ifBusy: 'skip' })` is called twice, then both returned handles settle `aborted` without their ops starting, and the original child under 'a' is still running and still returned by `tasks.get('a')`; other keys are unaffected. — upstream: FiberMap#run, FiberMap#makeRuntime; tests: FiberMap.test.ts:211, FiberMap.test.ts:251
 
 
-#### @better-effect/sync taskMap.idle(signal)
+#### @better-effect/sync taskMap.whenEmpty(signal)
 
-**B-FiberMap-coreconc02-08** (spec) Given four children under keys a..d that each sleep 1000 ms under `fakeClock`, when `tasks.idle(signal)` is awaited, then it is pending after 500 ms and resolves once all four finished at 1000 ms (map empty). — upstream: FiberMap#awaitEmpty; tests: FiberMap.test.ts:291
+**B-FiberMap-coreconc02-08** (spec) Given four children under keys a..d that each sleep 1000 ms under `fakeClock`, when `tasks.whenEmpty(signal)` is awaited, then it is pending after 500 ms and resolves once all four finished at 1000 ms (map empty). — upstream: FiberMap#awaitEmpty; tests: FiberMap.test.ts:291
 
 
 #### @better-effect/sync gate().pulse() (N-C09-03)
@@ -1981,7 +1981,7 @@ Totals: 62 spec, 42 open, 20 n/a (before pass 4: 61 / 43 / 20) rows; case covera
 - **Q-B-coreconc02-02** When abort cleanup (`finally`, async disposer) throws, does `settle` report `defect` with the abort reason attached (assumed) or `aborted` with the defect attached? Related Q-P01-06, Q-C08-12.
 - **Q-B-coreconc02-03** If the run's signal aborts while the body is running and the body still returns normally without awaiting anything abort-aware, is the outcome `ok` (assumed, cooperative cancellation) or `aborted`?
 - **Q-B-coreconc02-04** Does `s.spawn` (and `slot.run` / `tasks.run`) run the child body synchronously up to its first `await` before returning (assumed), or start it on the next microtask; is a deferred-start option needed?
-- **Q-B-coreconc02-05** Does a typed failure of a `taskSlot` / `taskMap` child fail the owning scope and abort siblings (assumed, consistent with RT-02), or is it only recorded and reported by `idle()` / a join while the container keeps accepting runs (upstream behaviour)?
+- **Q-B-coreconc02-05** Does a typed failure of a `taskSlot` / `taskMap` child fail the owning scope and abort siblings (assumed, consistent with RT-02), or is it only recorded and reported by `whenEmpty()` / a join while the container keeps accepting runs (upstream behaviour)?
 - **Q-B-coreconc02-06** Does `wire` take an `AbortSignal` (cold-start deadline) and pass a per-factory signal, and does a failing or aborted build stop waiting for factories that never settle (assumed yes to all)?
 - **Q-B-coreconc02-07** Does a caller's abort only cancel its own wait for a shared `lazy` / `keyed` build (assumed), or can the last waiter's abort cancel the build itself?
 - **Q-B-coreconc02-08** Do `lazy` and `keyed` take a `preload` option (eager build at creation, making creation async and failing on a build error), or is preloading the caller's `await h()` at startup?
@@ -3043,7 +3043,7 @@ Source: 15 test files under packages/effect/test (SubscriptionRef, SynchronizedR
 
 Totals: 130 rows: 59 spec, 26 open, 45 n/a (before the propagation pass: 63 / 26 / 41; four `deferred` rows became n/a, DL-34). Case coverage is 379/379 (100.0%).
 
-Model: an `Op` is `(deps, ctx) => Promise<Result>`, and `settle(op)` gives `{ kind: 'ok' | 'failure' | 'defect' | 'aborted' }` (its call shape is still Q-C08-12). Cancellation is an `AbortSignal`. Time is `fakeClock` from `@better-effect/test`, with `advance(ms)` / `set(date)` / `pending` as read under Q-P03-05. `Result` values are `{ ok: true, value } | { ok: false, error }`.
+Model: an `Op` is `(deps, ctx) => Promise<Result>`, and `settle(op)` gives `{ kind: 'ok' | 'failure' | 'defect' | 'aborted' }` (its call shape is still Q-C08-12). Cancellation is an `AbortSignal`. Time is `fakeClock` from `@better-effect/test`, with `advance(ms)` / `setTime(date)` / `pending` as read under Q-P03-05. `Result` values are `{ ok: true, value } | { ok: false, error }`.
 
 Dispositions come from the conversion ledgers C09 and C12:
 - SynchronizedRef is a `{ current }` holder plus `semaphore(1)` (package).
@@ -3277,15 +3277,15 @@ Assumptions reused from earlier batches, not asked again:
 
 **B-TestClock-coreconc05-08** (spec) A sleep's deadline is computed when each run starts, not when the op value is created: with the clock already advanced by 5 s, running the same 1 s sleep op twice in turn leaves each run pending after `advance(999)` and settled after one more `advance(1)`. — upstream: TestClock#adjust (sleep reuse); tests: TestClock.test.ts:187
 
-**B-TestClock-coreconc05-09** (spec) `await clock.set(new Date(start + 11h))` wakes work delayed by 10 hours: it has run by the time `set` resolves. — upstream: TestClock#setTime; tests: TestClock.test.ts:201
+**B-TestClock-coreconc05-09** (spec) `await clock.setTime(new Date(start + 11h))` wakes work delayed by 10 hours: it has run by the time `setTime` resolves. — upstream: TestClock#setTime; tests: TestClock.test.ts:201
 
 **B-TestClock-coreconc05-10** (spec) `fakeClock` methods do not depend on `this`: `const { advance } = clock; await advance(1000)` works, and so do calls through a spread copy or an object that inherits from the clock; all three move the same clock, which reads start + 3000 afterwards. — upstream: TestClock#adjust (detached methods); tests: TestClock.test.ts:227
 
-**B-TestClock-coreconc05-12** (open) Assumed: `advance(ms)` and `set` validate their argument and throw `RangeError` for NaN, negative or non-finite values (the clock is unchanged); upstream instead accepts infinite durations and keeps every reading well-typed. — upstream: TestClock#adjust (infinite durations); tests: TestClock.test.ts:256; differs: Misuse is a defect for us (DL-27 (supersedes DL-07)), matching the count-validation stance of Q-B-coreconc03-01.; Q: Q-P03-05 — ledger fix applied (propagation pass): DL-27 supersedes DL-07 (citation only)
+**B-TestClock-coreconc05-12** (open) Assumed: `advance(ms)` and `setTime` validate their argument and throw `RangeError` for NaN, negative or non-finite values (the clock is unchanged); upstream instead accepts infinite durations and keeps every reading well-typed. — upstream: TestClock#adjust (infinite durations); tests: TestClock.test.ts:256; differs: Misuse is a defect for us (DL-27 (supersedes DL-07)), matching the count-validation stance of Q-B-coreconc03-01.; Q: Q-P03-05 — ledger fix applied (propagation pass): DL-27 supersedes DL-07 (citation only)
 
 **B-TestClock-coreconc05-13** (spec) `advance` steps through deadlines one by one: a sleeper of 1 s woken during `advance(2000)` reads `now()` = start + 1000 at the moment it resumes, and the clock reads start + 2000 when `advance` resolves. — upstream: TestClock#adjust (intermediate deadlines); tests: TestClock.test.ts:287
 
-**B-TestClock-coreconc05-14** (spec) Sleeps registered by woken code while the clock is moving are honoured within the same move: a loop that sleeps 1 s, counts, and yields (or spawns and awaits a child) counts exactly 5 after `advance(5000)` and exactly 5 after `set(start + 5000)`. — upstream: TestClock#adjust, TestClock#setTime (sleeps registered while advancing); tests: TestClock.test.ts:300, TestClock.test.ts:316
+**B-TestClock-coreconc05-14** (spec) Sleeps registered by woken code while the clock is moving are honoured within the same move: a loop that sleeps 1 s, counts, and yields (or spawns and awaits a child) counts exactly 5 after `advance(5000)` and exactly 5 after `setTime(start + 5000)`. — upstream: TestClock#adjust, TestClock#setTime (sleeps registered while advancing); tests: TestClock.test.ts:300, TestClock.test.ts:316
 
 **B-TestClock-coreconc05-15** (open) `advance(5000)` resolves even when a task woken at 1 s keeps running forever (yielding to the macrotask queue in a loop), and a second sleeper due at 2 s has run by then: `advance` waits for woken code to reach its next await, not for it to finish. — upstream: TestClock#adjust (busy woken task); tests: TestClock.test.ts:332; Q: Q-P03-05
 
@@ -3293,7 +3293,7 @@ Assumptions reused from earlier batches, not asked again:
 
 ### fakeClock (monotonic reading)
 
-**B-TestClock-coreconc05-11** (open) `advance(1000)` moves both `now()` and the monotonic reading by 1000 ms; `set` to an earlier time moves `now()` back (2000 → 500) but leaves the monotonic reading where it was, and a later forward `set` (500 → 1000) advances the monotonic reading only by the forward step (2000 → 2500). — upstream: TestClock#adjust, Clock#monotonicTimeNanos; tests: TestClock.test.ts:238, TestClock.test.ts:265; Q: Q-C08-05
+**B-TestClock-coreconc05-11** (open) `advance(1000)` moves both `now()` and the monotonic reading by 1000 ms; `setTime` to an earlier time moves `now()` back (2000 → 500) but leaves the monotonic reading where it was, and a later forward `setTime` (500 → 1000) advances the monotonic reading only by the forward step (2000 → 2500). — upstream: TestClock#adjust, Clock#monotonicTimeNanos; tests: TestClock.test.ts:238, TestClock.test.ts:265; Q: Q-C08-05
 
 ### fakeClock + @better-effect/core#run (cleanup after abort)
 
@@ -3309,7 +3309,7 @@ Assumptions reused from earlier batches, not asked again:
 - **B-SynchronizedRef-coreconc05-na01** Reading the value, and a synchronous conditional update returning the old value (1 → 2). Reason: Ledger platform: `ref.current` and `const old = ref.current; ref.current = f(old) ?? old`; no library behaviour. — upstream: SynchronizedRef#get, SynchronizedRef#getAndUpdateSome; tests: SynchronizedRef.test.ts:32, SynchronizedRef.test.ts:105
 - **B-SynchronizedRef-coreconc05-na02** Curried callback-first call form. Reason: Not-needed: no data-first/data-last pairs (CC-08); the recipe is inline code. The modify behaviour itself is a spec row. — upstream: SynchronizedRef#modifySomeEffect (data-last form); tests: SynchronizedRef.modifySomeEffect.test.ts:5
 - **B-TestClock-coreconc05-na01** A supervisor installed by the test never sees the clock's internal warning timer. Reason: Not-needed: no supervisors or runtime-internal fibers (DL-01); `fakeClock` starts no background work. — upstream: TestClock#TestClock (supervisor); tests: TestClock.test.ts:42
-- **B-TestClock-coreconc05-na02** Nanosecond readings are floored for fractional milliseconds, exact for large timestamps and far-future steps, and exact for nanosecond steps beyond the safe-integer range. Reason: Platform: nanosecond readings are `BigInt(now()) * 1_000_000n` (ledger Clock#currentTimeNanos); `set` takes a `Date` (integer ms) and `advance` takes ms, so there is no sub-ms state to keep. — upstream: TestClock#setTime, TestClock#adjust (nanosecond precision); tests: TestClock.test.ts:212, TestClock.test.ts:219, TestClock.test.ts:247, TestClock.test.ts:277
+- **B-TestClock-coreconc05-na02** Nanosecond readings are floored for fractional milliseconds, exact for large timestamps and far-future steps, and exact for nanosecond steps beyond the safe-integer range. Reason: Platform: nanosecond readings are `BigInt(now()) * 1_000_000n` (ledger Clock#currentTimeNanos); `setTime` takes a `Date` (integer ms) and `advance` takes ms, so there is no sub-ms state to keep. — upstream: TestClock#setTime, TestClock#adjust (nanosecond precision); tests: TestClock.test.ts:212, TestClock.test.ts:219, TestClock.test.ts:247, TestClock.test.ts:277
 - **B-TestClock-coreconc05-na03** A service context holding the test clock (or a copy) can be JSON-serialised and reflects the advanced time. Reason: Not-needed: no service context; `fakeClock()` is a plain object passed to `run` (ledger TestClock#layer). — upstream: TestClock#layer (serialisable context); tests: TestClock.test.ts:349
 - **B-TestClock-coreconc05-na04** The clock layer can be provided and advanced without an ambient scope. Reason: Not-needed: `fakeClock()` needs no scope and nothing to dispose (ledger TestClock#make). — upstream: TestClock#layer (no ambient scope); tests: TestClock.test.ts:379
 - **B-TxChunk-coreconc05-na01** Transactional array: construction, read, replace, append/prepend, size and emptiness. Reason: Ledger not-needed: a plain array in a variable (`items.push`, `items.unshift`, `items.length`). — upstream: TxChunk#make, TxChunk#empty, TxChunk#fromIterable, TxChunk#get, TxChunk#set, TxChunk#append, TxChunk#prepend, TxChunk#size, TxChunk#isEmpty, TxChunk#isNonEmpty; tests: TxChunk.test.ts:6, TxChunk.test.ts:18, TxChunk.test.ts:29, TxChunk.test.ts:42, TxChunk.test.ts:53, TxChunk.test.ts:68, TxChunk.test.ts:82, TxChunk.test.ts:96, TxChunk.test.ts:107, TxChunk.test.ts:118, TxChunk.test.ts:129, TxChunk.test.ts:140

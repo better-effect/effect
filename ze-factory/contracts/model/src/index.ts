@@ -142,7 +142,7 @@ export type {
   SessionCheckVerdict,
   SessionChecksConfig,
 } from './session-check.ts';
-export { DEFAULT_FLOW } from './flow-config.ts';
+export { DEFAULT_FLOW, DEFAULT_READY_PLANS } from './flow-config.ts';
 export type { FlowConfig } from './flow-config.ts';
 export { DEFAULT_GAUGES, DEFAULT_OTEL, tracesURLOf } from './otel-config.ts';
 export type { GaugesConfig, OtelConfig } from './otel-config.ts';
@@ -200,6 +200,7 @@ export { DEFAULT_GATE_REUSE, GATE_REUSE_KEYS, GATE_REUSE_UNITS } from './gate-re
 export type { GateReuseConfig, GateReuseKey } from './gate-reuse-config.ts';
 export {
   CI_EXECUTOR_GATES,
+  CI_JUDGED_GATES,
   DEFAULT_GATE_EXECUTOR,
   GATE_EXECUTOR_KINDS,
   GATE_READ_PRIORITIES,
@@ -224,6 +225,13 @@ export {
 export type { RequestExecutorConfig, RequestExecutorKind } from './request-executor-config.ts';
 export { DEFAULT_CLEANUP } from './cleanup-config.ts';
 export type { CleanupConfig } from './cleanup-config.ts';
+export {
+  DEFAULT_WIP_PUSH,
+  issueOfWipRef,
+  WIP_BRANCHES,
+  WIP_BRANCH_WORDS,
+  wipBranchOf,
+} from './wip-config.ts';
 export { DEFAULT_FINISH_TAIL } from './finish-tail-config.ts';
 export type { FinishTailConfig } from './finish-tail-config.ts';
 export {
@@ -394,6 +402,8 @@ export {
   withWait,
 } from './run-timing.ts';
 export type { RunTiming, StepMark, StepSpan } from './run-timing.ts';
+export { spansLength, withSpan } from './wait-spans.ts';
+export type { WaitSpan } from './wait-spans.ts';
 export type { BodyEdit, BodyHistory, ReviewThread, ThreadComment } from './review-thread.ts';
 export { PR_CAP_CAUSE, TRACE_CLASSES, traceClassOf } from './trace-class.ts';
 export type { CauseSource, TraceClass } from './trace-class.ts';
@@ -516,6 +526,7 @@ export { insideBy, opMeter, opTimesOf, STEP_SPANS_MAX, timedBy } from './op-time
 export type { OpMeter, OpTimes, TimedSpan } from './op-times.ts';
 export { attemptGit, serialLock } from './serial-lock.ts';
 export type { Attempt, SerialLock } from './serial-lock.ts';
+export { oldestFirst } from './oldest-first.ts';
 export { sameSha } from './sha.ts';
 export { SKIP_CODES, isSkipCode, skipOf } from './skip-code.ts';
 export type { Skip, SkipCode } from './skip-code.ts';

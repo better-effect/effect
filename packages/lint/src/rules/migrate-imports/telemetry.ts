@@ -1,7 +1,9 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { asRecord, isHostNode, nodesOf } from '../../kit/ast.ts';
+import { asNode, asRecord, isHostNode, nodesOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { declaredVariablesAt } from '../../kit/node-guards.ts';
+import type { Finding } from './support.ts';
 
 export const TELEMETRY_REPLACEMENTS: ReadonlyMap<string, string> = new Map([
   [
@@ -69,7 +71,7 @@ export function isTelemetrySource(source: string): boolean {
   );
 }
 
-function telemetryKey(module: string, member: string): string | undefined {
+function telemetryKey(module: string, member?: string): string | undefined {
   if (module === 'opentelemetry' || module === 'unstable/observability') return member;
   if (module.startsWith('opentelemetry/') || module.startsWith('unstable/observability/')) {
     return module.slice(module.lastIndexOf('/') + 1);
@@ -77,7 +79,7 @@ function telemetryKey(module: string, member: string): string | undefined {
   return undefined;
 }
 
-export function telemetryReplacement(module: string, member: string): string | undefined {
+export function telemetryReplacement(module: string, member?: string): string | undefined {
   const key = telemetryKey(module, member);
   return key === undefined ? undefined : TELEMETRY_REPLACEMENTS.get(key);
 }
@@ -103,4 +105,23 @@ export function telemetryReferences(
   for (const specifier of nodesOf(statement['specifiers'])) {
     specifierReferences(sourceCode, specifier, into);
   }
+}
+
+export function telemetryModuleFindings(
+  identifier: NodeRecord,
+  bindings: ReadonlyMap<string, EffectBinding>,
+): readonly Finding[] {
+  const binding = bindings.get(String(identifier['name']));
+  if (binding === undefined || binding.shape === 'named') return [];
+  if (!isTelemetrySource(binding.source)) return [];
+  const { module } = binding;
+  const replacement = telemetryReplacement(module);
+  return [
+    {
+      node: asNode(identifier),
+      position: rangeOf(identifier)[0],
+      messageId: replacement === undefined ? 'fallbackMember' : 'fallbackTelemetry',
+      data: { api: module, anchor: 'not-yet-covered', module, replacement: replacement ?? '' },
+    },
+  ];
 }

@@ -42,6 +42,7 @@ export interface ClaimPorts {
   readonly waitOf: (failure: TrackerError, attempt: number) => number;
   readonly mainHead?: MainHeadMemory;
   readonly login?: string;
+  readonly createsAfter?: number;
 }
 
 export type Got<A> =
@@ -178,14 +179,6 @@ export function repairDependencyGap(
     }
     return added ? 'added' : 'none';
   });
-}
-
-export function byAge(
-  a: { readonly createdAt: string; readonly id: number },
-  b: { readonly createdAt: string; readonly id: number },
-): number {
-  const gap = Date.parse(a.createdAt) - Date.parse(b.createdAt);
-  return gap === 0 ? a.id - b.id : gap;
 }
 
 export interface ClaimInput {

@@ -61,6 +61,7 @@ export interface HeavyQueueConfig {
   readonly machineLoadPerCore?: number;
   readonly cpuTarget?: CpuTargetConfig;
   readonly backgroundAgeSeconds?: number;
+  readonly keepPlacesMinutes?: number;
 }
 export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
   width: 1,
@@ -320,6 +321,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly stageViews?: StageViewsConfig;
   readonly claims?: ClaimsConfig;
   readonly finishTail?: FinishTailConfig;
+  readonly wipPush?: boolean;
   readonly finish?: FinishPoolConfig;
   readonly faults?: FaultsConfig;
   readonly cleanup?: CleanupConfig;
