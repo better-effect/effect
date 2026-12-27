@@ -56,7 +56,6 @@ function partOf(text: string, start: string, end: string): string {
   return to === -1 ? rest : rest.slice(0, to);
 }
 
-/** The data rows of the table under `header`, each after a line break; empty with no such table. */
 function tableRows(text: string, header: string): string {
   const lines = text.split('\n');
   const at = lines.findIndex(
