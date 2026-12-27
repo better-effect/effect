@@ -114,7 +114,7 @@ test("gives up after 30 s", async () => {
   const clock = fakeClock();
   const p = run(timeout(loadUser("u1"), 30_000), { db: slowDb }, { clock });
   await clock.advance(29_999);
-  expect(clock.pending).toEqual([30_000]);
+  expect(clock.pending()).toEqual([30_000]);
   await clock.advance(1);
   expect(assertFailure(await p, "TimeoutLimitError").ms).toBe(30_000);
 });

@@ -13449,7 +13449,7 @@ Clean room (C-05, ST-46): every statement is written in our own words from the b
 
 | Area | Exports | Design source |
 |---|---|---|
-| Fake time for a run | `fakeClock({ now? })` with `advance`, `setTime`, `pending` | G2 §5.1, CC-04 Time, DL-08, ⚑ D-53 / Q-P03-05, ⚑ D-11 |
+| Fake time for a run | `fakeClock({ now? })` with `advance`, `setTime`, `pending()` | G2 §5.1, CC-04 Time, DL-08, ⚑ D-53 / Q-P03-05, ⚑ D-11 |
 | Repeatable randomness for a run | `seeded(seed)` | ⚑ D-09 / Q-C10-05 (user-owned), Q-B-coreother04-08 |
 | Fake deps | `fakeDeps<D>(partial)`, `Unimplemented` | G2 §5.1, CONVENTIONS ("throws on an unscripted member") |
 | Narrowing assertions | `assertOk(await run(x, deps))`, `assertFailure(await run(x, deps), name?)`: they take a `Result` (the one result type, four kinds, DL-62) | G2 §5.1, DL-27, ⚑ D-53 / Q-C40-03 |
@@ -13499,7 +13499,7 @@ Stability per CC-11: `stable` = frozen at 1.0; `beta` = shape depends on a ⚑ d
 | Export | Kind | Contract | Stability | Upstream rows replaced (count: top modules) | B-ids |
 |---|---|---|---|---|---|
 | `DEFAULT_FAKE_CLOCK_START` | const | Named default start of a `fakeClock`: epoch ms `0` (CC-15) | beta | 0 | none |
-| `fakeClock` | function | A core `Clock` that moves only on `advance` / `setTime`; `pending` deadlines ⚑ D-53 | beta | 7: testing/TestClock (3), testing/index (2), Clock (1), … | 22: B-DateTime-coreother02-{01, 02}; B-Metric-coreother03-02; B-TestClock-coreconc05-{01–16}; B-fakeClock-misc02-{01–03} |
+| `fakeClock` | function | A core `Clock` that moves only on `advance` / `setTime`; `pending()` deadlines ⚑ D-53 | beta | 7: testing/TestClock (3), testing/index (2), Clock (1), … | 22: B-DateTime-coreother02-{01, 02}; B-Metric-coreother03-02; B-TestClock-coreconc05-{01–16}; B-fakeClock-misc02-{01–03} |
 | `seeded` | function | `() => number` in [0, 1), same seed same sequence ⚑ D-09 | beta | 0 direct; 3 open rows resolved by ⚑ D-09 (C10:585, C10:586, C10:594, §7) | 3: B-Random-coreother04-{01–03} |
 | `fakeDeps` | function | Full deps from scripted parts; unscripted members throw `Unimplemented` | stable | 14: FileSystem (2), Layer (2), chat/ChatTest (2), … | 1: B-Layer-coreconc02-10 |
 | `Unimplemented` | class (defect) | Thrown by a stand-in; `path` names the member ⚑ Q-API-test-04 | beta | 0 | B-Layer-coreconc02-10 |
@@ -13575,9 +13575,10 @@ export interface FakeClockOptions {
  * third-party libraries) are not affected.
  *
  * Every member is an own property and none uses `this`: destructuring, spreading or inheriting
- * the object keeps working (`pending` on a spread copy is the value at the time of the spread).
+ * the object keeps working (`pending()` on a spread copy reads the live timers of the clock).
  *
- * ⚑ D-53 / Q-P03-05 (`advance`, `setTime`, `pending`; no stall warning; recommended, not decided).
+ * ⚑ D-53 / Q-P03-05 (`advance`, `setTime`, `pending`; no stall warning; recommended, not decided;
+ * DL-250 decided `pending` and `sleep(0)`).
  */
 export interface FakeClock extends Clock {
   /** Current wall time in epoch ms. Starts at `options.now`; moved by `advance` and `setTime`. */
@@ -13588,17 +13589,18 @@ export interface FakeClock extends Clock {
    */
   monotonic(): number;
   /**
-   * Registers a sleeper with deadline `monotonic() + ms`. Resolves when a move of the clock
-   * reaches the deadline. `ms <= 0` (or `NaN`) resolves on its own at the next microtask, without
-   * a move. Rejects at once with `signal.reason` when `signal` is already aborted or aborts
-   * later; an aborted sleeper is removed and never stops a later move.
+   * Registers a sleeper with deadline `now() + ms` when `ms` is positive. Resolves when a move
+   * of the clock reaches the deadline. `ms === 0` resolves on the next settle turn (`setImmediate`,
+   * else a `MessageChannel` task), without a move, a virtual timer or `setTimeout`. `ms < 0` and
+   * `NaN` resolve on a host timer turn. Rejects at once with `signal.reason` when `signal` is
+   * already aborted or aborts later; an aborted sleeper is removed and never stops a later move.
    */
   sleep(ms: number, signal?: AbortSignal): Promise<void>;
   /**
    * Moves the clock forward by `ms`, stepping through each due deadline in order: at each step
-   * `now()` and `monotonic()` read the deadline, the sleepers due then are resolved in the order
-   * they were registered, and woken code runs until it next waits (microtasks drained, one host
-   * macrotask turn). Sleepers registered by woken code during the move are honoured if their
+   * `now()` reads the absolute deadline and `monotonic()` has increased by the elapsed forward
+   * step, the sleepers due then are resolved in the order they were registered, and woken code
+   * runs until it next waits (microtasks drained, one host macrotask turn). Sleepers registered by woken code during the move are honoured if their
    * deadline falls inside it. Resolves when the clock reads the target.
    *
    * Throws `RangeError` synchronously, changing nothing, when `ms` is negative, `NaN` or not finite.
@@ -13612,10 +13614,11 @@ export interface FakeClock extends Clock {
    */
   setTime(time: Date | number): Promise<void>;
   /**
-   * Deadlines of the sleepers still waiting, as `monotonic()` readings (offsets from the clock's
-   * creation), soonest first; ties in registration order. A fresh snapshot on each read.
+   * Deadlines of the sleepers still waiting, as absolute `now()` readings in epoch ms, soonest
+   * first; ties in registration order. Each call returns a new array that later moves of the
+   * clock do not change (DL-250).
    */
-  readonly pending: readonly number[];
+  readonly pending: () => number[];
 }
 
 /**
@@ -13741,7 +13744,7 @@ export declare function assertFailure<E, T extends NameOf<E>>(
 
 `otel-test.typetest.ts` sections 9 to 13:
 
-- `fakeClock()` is assignable to core's `Clock` and goes in the `clock` run option; `pending` is read-only; durations are numbers (⚑ D-21, user-owned).
+- `fakeClock()` is assignable to core's `Clock` and goes in the `clock` run option; `pending` is a read-only function property; durations are numbers (⚑ D-21, user-owned).
 - `seeded(…)` fits the `random` run option; a seed is a string or a number.
 - `fakeDeps<D>(…)` returns `D`; a scripted member must have the port's type; an unknown dep key and a primitive dep of the wrong type are errors; without a type argument the type comes from the call site (`run(op, fakeDeps({ … }))`).
 - `assertOk` returns the value type; `assertFailure(r, name)` narrows to the class with that `name`; a name that is not in the failure union is an error; passing a promise (a missing `await`) is an error.
@@ -13755,22 +13758,22 @@ Rules are numbered S-test-nn. "Tested by" lists behaviour statements whose `beTa
 - **S-test-01** **Start and isolation.** `fakeClock()` reads epoch 0 (1970-01-01T00:00:00Z) until moved; `fakeClock({ now })` starts at that instant, so `new Date(now())` inside an op is that `Date` and stays there until the clock is moved (advancing 1000 ms gives one second later). Each call creates an independent clock: moving one never moves another, so a test that creates its own clock always starts from the same reading. `monotonic()` starts at 0 for every clock, whatever the start time.
   - ⚑ D-53 / Q-B-coreother02-05 (recommended, not decided).
   - Tested by: B-DateTime-coreother02-01, B-DateTime-coreother02-02, B-fakeClock-misc02-03.
-- **S-test-02** **Waiting needs a move.** A `sleep(ms)` on the clock (directly, through the op context's `sleep`, through `timeout`, through `@better-effect/schedule` delays or a dep that sleeps on the run's clock) stays pending, with no real time passing, until `advance` or `setTime` reaches its deadline; then it resolves and the run continues. A run that has not reached its deadline has no outcome yet.
+- **S-test-02** **Waiting needs a move.** A virtual `sleep(0)` resolves on the next settle turn without `advance` or `setTime`. A positive `sleep(ms)` on the clock (directly, through the op context's `sleep`, through `timeout`, through `@better-effect/schedule` delays or a dep that sleeps on the run's clock) stays pending, with no real time passing, until `advance` or `setTime` reaches its deadline; then it resolves and the run continues. A run that has not reached its deadline has no outcome yet.
   - Tested by: B-TestClock-coreconc05-05, B-fakeClock-misc02-01.
-- **S-test-03** **Deadlines.** A sleeper's deadline is `monotonic() + ms` at the moment `sleep` is called, so the same op run twice computes two deadlines from the clock as it then reads. `advance(ms)` steps through every deadline it passes in order (ties in registration order): at each step `now()` and `monotonic()` read that deadline, the sleepers due are woken, and their code runs to its next wait before the next step. Sleepers registered by woken code during the move are woken in the same move when their deadline falls inside it. When `advance` resolves the clock reads exactly the target.
+- **S-test-03** **Deadlines.** A sleeper's deadline is `now() + ms` at the moment `sleep` is called, so the same op run twice computes two deadlines from the clock as it then reads. `advance(ms)` steps through every deadline it passes in order (ties in registration order): at each step `now()` reads that absolute deadline and `monotonic()` has increased by the elapsed forward step, the sleepers due are woken, and their code runs to its next wait before the next step. For example, on a clock that starts at 5 000, sleeps of 1 and 2 minutes wake at `now()` 65 000 and 125 000, with `monotonic()` 60 000 and 120 000. Sleepers registered by woken code during the move are woken in the same move when their deadline falls inside it. When `advance` resolves the clock reads exactly the target.
   - Tested by: B-TestClock-coreconc05-07, B-TestClock-coreconc05-08, B-TestClock-coreconc05-13, B-TestClock-coreconc05-14.
 - **S-test-04** **Aborts and cleared timers leave no trace.** A sleeper whose signal aborts is rejected with the signal's reason and removed at once, so a later move never stops at its deadline and code observing `now()` during the move never sees that value. The same holds for any timer its owner clears through the signal (for example the deadline of a `timeout` whose op finished first).
   - ⚑ D-11 / Q-P03-04 (`timeout` waits on the run's clock; user-owned).
   - Tested by: B-TestClock-coreconc05-03, B-TestClock-coreconc05-04.
-- **S-test-05** **`pending`.** `pending` lists the deadlines of the sleepers still waiting, as `monotonic()` readings (that is, offsets from the clock's creation), soonest first. Two sleeps of 2 minutes and 1 minute started on a fresh clock give `[60_000, 120_000]`. It is a fresh array on every read.
-  - ⚑ D-53 / Q-P03-05; ⚑ Q-API-test-05 (offsets, not wall times; new).
+- **S-test-05** **`pending`.** `pending()` returns a fresh snapshot of the deadlines of the sleepers still waiting, as absolute readings on the `now()` scale in ms, soonest first. On a clock that starts at 5 000, sleeps of 2 minutes and then 1 minute give `[65_000, 125_000]`.
+  - ⚑ D-53 / Q-P03-05; DL-250.
   - Tested by: B-TestClock-coreconc05-01.
 - **S-test-06** **`setTime` and the monotonic reading.** `setTime(time)` forward behaves as `advance(time - now())` and ends with `now()` exactly at `time`; it wakes every sleeper due on the way (a 10-hour sleep has run when `setTime(start + 11 h)` resolves). `setTime` backward moves `now()` back but not `monotonic()`, and wakes nothing; a later forward `setTime` moves `monotonic()` by the forward step only (`advance(2000)`, `setTime(500)`, `setTime(1000)` gives `monotonic()` 2000 then 2000 then 2500). A duration measured with `monotonic()` is therefore unaffected by wall-clock jumps (a one-hour sleep released by `advance(3_600_000)` measures exactly 3 600 000 ms).
   - ⚑ D-11 / Q-C08-05 (monotonic reading on the clock override; user-owned).
   - Tested by: B-TestClock-coreconc05-09, B-TestClock-coreconc05-11, B-DateTime-coreother02-01, B-Metric-coreother03-02.
-- **S-test-07** **No `this`.** Every member is an own property and none reads `this`: `const { advance } = clock`, a spread copy and an object that inherits from the clock all move the same clock (three `advance(1000)` calls through the three give start + 3000). `pending` on a spread copy is the snapshot taken by the spread.
+- **S-test-07** **No `this`.** Every member is an own property and none reads `this`: `const { advance } = clock`, a spread copy and an object that inherits from the clock all move the same clock (three `advance(1000)` calls through the three give start + 3000). `pending()` on a spread copy reads the live timers of the clock.
   - Tested by: B-TestClock-coreconc05-10.
-- **S-test-08** **Misuse is a defect.** `advance(ms)` with a negative, `NaN` or non-finite `ms`, and `setTime(time)` with an invalid `Date` or a non-finite number, throw `RangeError` synchronously and change nothing (DL-27). `sleep(ms)` with `ms <= 0` or `NaN` resolves at the next microtask without a move (⚑ Q-API-test-06).
+- **S-test-08** **Misuse is a defect.** `advance(ms)` with a negative, `NaN` or non-finite `ms`, and `setTime(time)` with an invalid `Date` or a non-finite number, throw `RangeError` synchronously and change nothing (DL-27). Only `sleep(0)` resolves on the next settle turn without a move; `sleep(ms)` with a negative or `NaN` `ms` resolves on a host timer turn (DL-250, Q-API-test-06).
   - ⚑ D-53 / Q-P03-05 (recommended, not decided).
   - Tested by: B-TestClock-coreconc05-12.
 - **S-test-09** **What a move waits for.** After waking the sleepers of a step, `advance` and `setTime` let the microtask queue drain and then yield one host macrotask turn before the next step, using the host timer captured when the module was loaded (so a runner's fake timers, `vi.useFakeTimers()`, cannot stall it). Woken code that keeps awaiting settled promises has finished when the move resolves. Woken code that yields to the macrotask queue (`setTimeout(0)`, `scheduler.yield()`) or never ends is not waited for: the move resolves anyway, and other sleepers due inside the move still run. Concurrent `advance` / `setTime` calls are queued and run one after the other.
@@ -13872,7 +13875,7 @@ test("gives up after 30 s", async () => {
   const clock = fakeClock();
   const p = run(timeout(loadUser("u1"), 30_000), { db: slowDb }, { clock });
   await clock.advance(29_999);
-  expect(clock.pending).toEqual([30_000]);
+  expect(clock.pending()).toEqual([30_000]);
   await clock.advance(1);
   expect(assertFailure(await p, "TimeoutLimitError").ms).toBe(30_000);
 });
@@ -13965,7 +13968,7 @@ Generated from the conversion ledgers: every row whose disposition is `core`, `p
 | C30:299 | `testing/index` | package | `@better-effect/test`: `fakeClock` passed as the `clock` run option, `fakeDeps` for everything else; the test runner's own `expect` and spies |
 | C30:300 | `testing/index#TestClock` | package | `const clock = fakeClock(); const p = run(op, deps, { clock }); await clock.advance(60_000); const r = await p` |
 | C30:303 | `testing/TestClock` | package | `fakeClock()` from `@better-effect/test`, passed per run: `run(op, deps, { clock })`; `clock.advance(ms)` and `clock.setTime(time)` (surface to confirm: Q-P03-05) |
-| C30:304 | `testing/TestClock#TestClock` | package | `const clock = fakeClock()`: `clock.advance(ms)`, `clock.setTime(time)`, `clock.pending` |
+| C30:304 | `testing/TestClock#TestClock` | package | `const clock = fakeClock()`: `clock.advance(ms)`, `clock.setTime(time)`, `clock.pending()` |
 | C30:306 | `testing/TestClock#make` | package | `const clock = fakeClock()` |
 | C40:86 | `vitest/index#effect` | package | `it('retries', async () => { const clock = fakeClock(); const p = run(charge, deps, { clock }); await clock.advance(2_000); expect(await p).toEqual({ kind: 'ok', value: receipt }) })` (`fak… |
 | C40:88 | `vitest/index#layer` | package | `let deps: Deps; beforeAll(async () => { deps = await buildDeps() }); afterAll(async () => { await deps.db[Symbol.asyncDispose]() })`; per test: `await using deps = await buildDeps()`; fake… |
@@ -13976,7 +13979,7 @@ Generated from the conversion ledgers: every row whose disposition is `core`, `p
 
 | Ledger row | Upstream export | Disposition now | Question | With the recommended answer |
 |---|---|---|---|---|
-| C30:305 | `testing/TestClock#TestClock` | open | ⚑ D-53 / Q-P03-05 | `package`: `fakeClock({ now? })` with `advance`, `setTime`, `pending` |
+| C30:305 | `testing/TestClock#TestClock` | open | ⚑ D-53 / Q-P03-05 | `package`: `fakeClock({ now? })` with `advance`, `setTime`, `pending()` |
 | C10:585 | `Random#Random` | open | ⚑ D-09 / Q-C10-05 (user-owned) | `core` + `package`: ambient `random()`; tests pass `{ random: seeded(seed) }` as a run option, not as a dep |
 | C10:586 | `Random#Random` | open | ⚑ D-09 / Q-C10-05 (user-owned) | `core`: `run(op, deps, { random: Math.random })` is the default; tests `{ random: seeded(seed) }` |
 | C10:594 | `Random#withSeed` | open | ⚑ D-09 / Q-C10-05 (user-owned) | `package`: `run(op, deps, { random: seeded(42) })` (the ledger snippet spreads it into deps) |
@@ -14000,7 +14003,7 @@ Rows of the same upstream areas that need nothing from this package (counts by d
 
 | ⚑ | Question | Answer used in this spec | If the user decides otherwise |
 |---|---|---|---|
-| D-53 / Q-P03-05, Q-C40-03, Q-C40-05, Q-B-coreother02-05 | `fakeClock` surface, assertions, shared deps | `fakeClock({ now? })` at epoch 0 with `advance`, `setTime`, `pending`; no stall warning; `assertOk`, `assertFailure(result, name)`; suite deps by hand; runner-neutral | (b) `runAll`, a stall warning and vitest-aware suite helpers: +3 or more exports and a runner peer; S-test-10 and S-test-20 change. (c) No assertions: `assertOk` / `assertFailure` go and tests use `toMatchObject` |
+| D-53 / Q-P03-05, Q-C40-03, Q-C40-05, Q-B-coreother02-05 | `fakeClock` surface, assertions, shared deps | `fakeClock({ now? })` at epoch 0 with `advance`, `setTime`, `pending()`; no stall warning; `assertOk`, `assertFailure(result, name)`; suite deps by hand; runner-neutral | (b) `runAll`, a stall warning and vitest-aware suite helpers: +3 or more exports and a runner peer; S-test-10 and S-test-20 change. (c) No assertions: `assertOk` / `assertFailure` go and tests use `toMatchObject` |
 | D-09 / Q-C10-05, Q-U-P03-02 (user-owned) | Ambient `random()` | On the run context; `seeded` here | Random as a declared dep: `seeded` stays, but is passed as `deps.random`; core S-core-31 moves here |
 | D-11 / Q-P03-04, Q-C08-05 (user-owned) | Clock for timeouts; monotonic reading | `timeout` and schedule delays wait on the run's clock; `monotonic()` on the fake | `AbortSignal.timeout` kept: `timeout` cannot be tested with `fakeClock` (S-test-04 second half goes); without `monotonic`, S-test-06 shrinks to wall time |
 | D-41 / Q-C09-06 | Logger | No `fakeLogger`; an array-backed fake through `fakeDeps` | (b) ambient logger: a `fakeLogger()` export here (+1), B-TestConsole-coreother04-01 holds as written |
@@ -14027,8 +14030,8 @@ Batch questions used that R5 does not cover:
 | Q-API-test-02 | What exactly does a move wait for between steps? | Microtasks drained plus one host macrotask turn per step, on a timer captured at module load | Microtasks only: faster, but woken code that crosses one I/O callback is not finished. Or a configurable `drain` hook |
 | Q-API-test-03 | Is the `seeded` sequence a public contract? | Yes, fixed within a major version (snapshots stay stable); number seeds read through `String` | Free to change in minors: tests may only compare runs with each other, never with literals |
 | Q-API-test-04 | Name and shape of the defect of an unscripted member, and which values `fakeDeps` wraps | `Unimplemented` class (runtime export) with `path`; plain-object ports wrapped, deeper stand-ins, `then` and symbols read `undefined` | Type-only name check (−1 export); or throw on read instead of on call (simpler, but breaks `expect` printing and `await`) |
-| Q-API-test-05 | Unit of `pending` | `monotonic()` readings (offsets from creation) | Wall-clock deadlines (`now()` scale): change after a backward `setTime` |
-| Q-API-test-06 | `sleep(0)` on the fake | Resolves without a move | Needs `advance(0)`: zero-delay retries would hang tests |
+| Q-API-test-05 | Unit of `pending` | Decided by DL-250: absolute deadlines in ms on the `now()` scale | `monotonic()` readings (offsets from creation) |
+| Q-API-test-06 | `sleep(0)` on the fake | Decided by DL-250: resolves on the next settle turn without a move | Needs `advance(0)`: zero-delay retries would hang tests |
 | Q-API-test-07 | Export the assertion error class? | No; `name === 'AssertionError'` (runner-neutral) | Export a class (+1); or use `node:assert`'s (not in browsers) |
 | Q-API-test-08 | New, propagation pass: since DL-27 `run` reports four kinds. Are `expectDefect` and `expectAborted` wanted next to `assertOk` and `assertFailure`? | No (as Q-B-misc02-13 assumed): `expect(await run(x)).toMatchObject({ kind: 'defect' })` is one line, and `assertOk` already shows a defect with its original stack as `cause` | +2 exports; S-test-17 changes |
 | Q-API-test-09 | New, pass 4: `unwrap` exists in core (DL-62). Is `assertOk` still needed beside it? | Yes: `assertOk` throws a `TestAssertionError` that names the failure and keeps the argument as `actual`; `unwrap` throws the failure itself. Tests use `assertOk`, edges use `unwrap` | Drop `assertOk` and let tests call `unwrap` (one export less, poorer messages) |
