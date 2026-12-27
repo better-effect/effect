@@ -15,7 +15,7 @@ import {
   type CallToolResult,
 } from "@modelcontextprotocol/server";
 import type { Client } from "@modelcontextprotocol/client";
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 import { NamedError, airlock, ok, op, recover, run, scope, unwrap } from "./core.js";
 import { retry } from "./schedule.js";
 import { batch } from "./cache.js";
@@ -23,7 +23,7 @@ import { decode } from "./schema.js";
 import { withSpan } from "./otel.js";
 import { lazy } from "./wire.js";
 import { embed, generate, toTool, stream, toAiFailure, type AiFailure, type ModelDeps } from "./recipe-ai.js";
-import { McpToolError, toMcpTool, toMcpFailure, type McpFailure } from "./recipe-ai.mcp.js";
+import { McpToolError, toMCPTool, toMcpFailure, type McpFailure } from "./recipe-ai.mcp.js";
 
 // ── Example 1: structured output, retry by tag, history checked on the way in ──
 // Composition root, once: `registerTelemetry(new OpenTelemetry())` (GenAI spans, ⚑ D-58 / Q-C07-05).
@@ -116,7 +116,7 @@ const buildServer = (billing: Billing) => {
   server.registerTool(
     "get_invoice",
     { description: "Look up one invoice by id", inputSchema: z.toJSONSchema(z.object({ id: z.string() })) },
-    toMcpTool((input: { id: string }) => getInvoice(input.id), {
+    toMCPTool((input: { id: string }) => getInvoice(input.id), {
       deps: { billing },
       failures: { InvoiceNotFound: (e) => "No invoice " + e.id },
       name: "get_invoice",

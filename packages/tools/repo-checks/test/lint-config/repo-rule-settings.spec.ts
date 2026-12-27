@@ -223,6 +223,13 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
+  it('[NUAT-20] no-unwrap-as-throw is an error at both gates and has no off setting', () => {
+    expect(settingsOfID('no-unwrap-as-throw')).toStrictEqual([
+      { gate: 'changed', level: 'error' },
+      { gate: 'root', level: 'error', files: ['ts'] },
+    ]);
+  });
+
   it('[RC-18] the options of the root settings of no-empty and consistent-type-imports equal the ones of borrowed.recommended', () => {
     const noEmpty = rootOptionsOf('no-empty');
     expect(noEmpty).toStrictEqual([{ allowEmptyCatch: false }]);
