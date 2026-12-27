@@ -37,7 +37,7 @@ const CONFIG = 'handbook/repository/config/models.md';
 const BUILD = 'handbook/repository/setup/build.md';
 const SWITCH = `<switch>\n\n- When the prompt asks for a run: read \`${TASK}\`.\n- Otherwise: read \`${TASK}\`.\n\n</switch>\n`;
 const WORK_TEXT = `# Do\n\n<when>\n\n- Always.\n\n</when>\n\n<do>\n\n- Work.\n\n</do>\n\n<then>\n\n- Go back to your task.\n\n</then>\n\n<knowledge>\n\n- \`${FACT}\`\n\n</knowledge>\n`;
-const ROUTE_TEXT = `# Route\n\n<switch>\n\n- When the item is a rename: read \`${WORK}\`.\n- Otherwise: read \`${WORK}\`.\n\n</switch>\n`;
+const ROUTE_TEXT = `# Route: the kind of work\n\n<switch>\n\n- When the item is a rename: read \`${WORK}\`.\n- Otherwise: read \`${WORK}\`.\n\n</switch>\n`;
 const stepsFile = (steps: readonly string[]): string =>
   `# Task: do the steps of this repository\n\n<steps>\n\n${steps.map((step, index) => `${String(index + 1)}. \`${step}\``).join('\n')}\n\n</steps>\n`;
 const EXTENSIONS: Readonly<Record<string, string>> = Object.fromEntries(
@@ -131,7 +131,7 @@ describe('process-doc: unit tests generated from this BDD description: Given a t
       failuresWith({
         [TASK]: '# Task: run\n\n<steps>\n\n1. `handbook/tasks/gone.md`\n\n</steps>\n',
       })['links'],
-    ).toStrictEqual([`${TASK} names handbook/tasks/gone.md`]);
+    ).toStrictEqual([`${TASK}:5 names handbook/tasks/gone.md`]);
   });
 
   it('[PD-06] a file that no link reaches is reported as dead', () => {
@@ -387,7 +387,7 @@ describe('process-doc: unit tests generated from this BDD description: Given a t
         [WORK]: withKnowledge(RULES),
         [RULES]: '# Rules\n\n- Read `handbook/repository/knowledge/gone.md`.\n',
       })['links'],
-    ).toStrictEqual([`${RULES} names handbook/repository/knowledge/gone.md`]);
+    ).toStrictEqual([`${RULES}:3 names handbook/repository/knowledge/gone.md`]);
     expect(failuresWith({ 'handbook/repository/config/alone.md': '# Alone\n' })).toStrictEqual({
       'dead-files': ['handbook/repository/config/alone.md is dead'],
     });
@@ -538,5 +538,62 @@ describe('process-doc: unit tests generated from this BDD description: Given a t
       'w.md: unknown changes kind: run-stop',
       'w.md: unknown outputs kind: run-stop',
     ]);
+  });
+
+  it('[PD-5272-1] a responsibility, a route or a task that only a knowledge section names is on no flow (invalid)', () => {
+    const alone = 'handbook/responsibilities/work/alone.md';
+
+    expect(failuresWith({ [WORK]: withKnowledge(alone), [alone]: WORK_TEXT })).toStrictEqual({
+      'off-flow': [`${alone} is on no flow from ${ENTRY}`],
+    });
+    for (const [file, text] of [
+      ['handbook/routes/alone.md', ROUTE_TEXT],
+      ['handbook/tasks/alone.md', SAMPLE[TASK] ?? ''],
+    ] as const) {
+      expect(failuresWith({ [WORK]: withKnowledge(file), [file]: text })['off-flow']).toStrictEqual(
+        [`${file} is on no flow from ${ENTRY}`],
+      );
+    }
+  });
+
+  it('[PD-5272-2] a table, a flow tag, a gone path and a second title are reported in each kind of file they stand in, and the inbox is not read (invalid, valid)', () => {
+    const faults = '\n| a | b |\n\n<do>\n\n- x\n\n</do>\n\n- See `handbook/gone`.\n';
+
+    expect(failuresWith({ [FACT]: `${SAMPLE[FACT] ?? ''}${faults}` })).toStrictEqual({
+      form: [`${FACT}:11 is a table row`],
+      knowledge: [`${FACT}: a knowledge file has do tags`],
+      paths: [`${FACT}:19 names handbook/gone`],
+    });
+    expect(failuresWith({ 'handbook/inbox/Note_1.md': `# Note\n${faults}` })).toStrictEqual({});
+
+    const work = failuresWith({
+      [WORK]: WORK_TEXT.replace('- Work.', '- Work.\n- See `handbook/gone`.\n| a | b |\n# Again'),
+    });
+    expect(work['paths']).toStrictEqual([`${WORK}:12 names handbook/gone`]);
+    expect([...(work['form'] ?? [])].toSorted()).toStrictEqual(
+      [`${WORK}:13 is a table row`, `${WORK}:14 is a second title`].toSorted(),
+    );
+    expect(
+      failuresWith({ [WORK]: withKnowledge(RULES), [RULES]: '# Rules\n\n<do>\n\n- x\n\n</do>\n' }),
+    ).toStrictEqual({ knowledge: [`${RULES}: a knowledge file has do tags`] });
+  });
+
+  it('[PD-5272-3] the check reports a wrong route title, a wrong step number, an empty do section, a second title and a wrong file name (invalid)', () => {
+    const route = 'handbook/routes/in-red-review-by-kind-of-work.md';
+    const name = 'handbook/common-knowledge/a--b.md';
+    const failures = failuresWith({
+      [route]: ROUTE_TEXT.replace('# Route: the kind of work', '# Routes: x'),
+      [TASK]: (SAMPLE[TASK] ?? '').replace('\n2. ', '\n7. '),
+      [WORK]: WORK_TEXT.replace('- Work.', 'Work.'),
+      [FACT]: `${SAMPLE[FACT] ?? ''}\n# Again\n\n- See \`${name}\`.\n`,
+      [name]: '# A\n',
+    });
+
+    expect(failures['routes']).toStrictEqual([`${route}:1 does not start with "Route:"`]);
+    expect(failures['tasks']).toStrictEqual([`${TASK}: step 2 has the number 7`]);
+    expect(failures['responsibilities']).toStrictEqual([`${WORK}: the do section has no step`]);
+    expect([...(failures['form'] ?? [])].toSorted()).toStrictEqual(
+      [`${name} is not in lower case with hyphens`, `${FACT}:11 is a second title`].toSorted(),
+    );
   });
 });
