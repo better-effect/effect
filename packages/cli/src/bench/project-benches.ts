@@ -50,19 +50,32 @@ const ERROR_LINE = Object.freeze(/^(?:[A-Z][A-Za-z]*)?Error\b/);
 const NO_ERROR_OUTPUT =
   'the process gave no error output: it was stopped, or it printed more than 1 MiB';
 
-const CHILD_PROGRAM = `const { Bench } = await import('tinybench');
-const { writeSync } = await import('node:fs');
+const CHILD_PROGRAM = `const { writeSync } = await import('node:fs');
+const { createRequire } = await import('node:module');
 const { EOL } = await import('node:os');
 const { pathToFileURL } = await import('node:url');
 const [file, root] = process.argv.slice(1);
+const prototypes = new Set();
+const errors = [];
+for (const load of [() => import('tinybench'), () => createRequire(file)('tinybench')]) {
+  try {
+    const { Bench } = await load();
+    if (Bench !== undefined) prototypes.add(Bench.prototype);
+  } catch (error) {
+    errors.push(error);
+  }
+}
+if (prototypes.size === 0) throw errors[0] ?? new Error('tinybench exports no Bench');
 const seen = new Set();
-for (const name of ['run', 'runSync']) {
-  const original = Bench.prototype[name];
-  if (typeof original !== 'function') continue;
-  Bench.prototype[name] = function (...args) {
-    seen.add(this);
-    return Reflect.apply(original, this, args);
-  };
+for (const prototype of prototypes) {
+  for (const name of ['run', 'runSync']) {
+    const original = prototype[name];
+    if (typeof original !== 'function') continue;
+    prototype[name] = function (...args) {
+      seen.add(this);
+      return Reflect.apply(original, this, args);
+    };
+  }
 }
 process.on('exit', () => {
   const tasks = [...seen].flatMap((bench) => [...bench.tasks]);

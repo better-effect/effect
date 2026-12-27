@@ -1,8 +1,9 @@
-import { join, posix } from 'node:path';
+import { dirname, join, posix, relative as relativePath, sep } from 'node:path';
 import { causeOf, op, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
+import { errorCode } from '@better-effect/kernel/guards';
 import { attempt } from '../airlocks/attempt.ts';
-import { isMissingPath } from '../node-support.ts';
+import { isMissingPath, isNotDirectory } from '../node-support.ts';
 import type { Ports } from '../ports.ts';
 import { SKIPPED_DIRECTORIES } from '../project.ts';
 import { isInside } from '../upgrade/guarded-ports.ts';
@@ -30,10 +31,21 @@ interface Walk {
 const BENCH_FILE = Object.freeze(/\.bench\.(?:ts|mts|cts)$/);
 const UNLISTED = 'the folder cannot be listed';
 const UNRESOLVED = 'the path cannot be resolved';
+const UNREADABLE = 'the file cannot be read';
 
-function isKnownMissing(cause: unknown): boolean {
-  const missing = settleSync(() => isMissingPath(cause));
-  return missing.kind === 'ok' && missing.value;
+function holds(check: () => boolean): boolean {
+  const checked = settleSync(check);
+  return checked.kind === 'ok' && checked.value;
+}
+
+const isKnownMissing = (cause: unknown): boolean => holds(() => isMissingPath(cause));
+
+const isSkippedFolder = (name: string): boolean =>
+  name.includes('.') || SKIPPED_DIRECTORIES.has(name);
+
+function isInSkippedFolder(realRoot: string, realFolder: string): boolean {
+  const within = relativePath(realRoot, realFolder);
+  return within !== '' && within.split(sep).some(isSkippedFolder);
 }
 
 const enterFolder = (walk: Walk, relative: string): Op<void> =>
@@ -46,19 +58,47 @@ const enterFolder = (walk: Walk, relative: string): Op<void> =>
       return;
     }
     if (!isInside(real.value, walk.realRoot) || walk.visited.has(real.value)) return;
+    if (isInSkippedFolder(walk.realRoot, real.value)) return;
     walk.visited.add(real.value);
     await ctx.use(searchFolder(walk, relative));
   });
 
+const addListedFile = (walk: Walk, relative: string): Op<void> =>
+  op('addListedFile')(async (): Promise<void> => {
+    const read = await attempt(async () => walk.ports.fs.readText(join(walk.root, relative)));
+    if (read.kind === 'ok') {
+      walk.files.push(relative);
+      return;
+    }
+    const cause = causeOf(read);
+    if (!holds(() => errorCode(cause) === 'EISDIR')) {
+      walk.unread.push({ path: relative, problem: UNREADABLE, cause });
+    }
+  });
+
+const addFile = (walk: Walk, relative: string): Op<void> =>
+  op('addFile')(async (ctx): Promise<void> => {
+    const listed = await attempt(async () => walk.ports.fs.list(join(walk.root, relative)));
+    if (listed.kind === 'ok') {
+      if (listed.value.length === 0) await ctx.use(addListedFile(walk, relative));
+      return;
+    }
+    const cause = causeOf(listed);
+    if (holds(() => isNotDirectory(cause))) walk.files.push(relative);
+    else if (!isKnownMissing(cause)) walk.unread.push({ path: relative, problem: UNLISTED, cause });
+  });
+
 const addBench = (walk: Walk, relative: string): Op<void> =>
-  op('addBench')(async (): Promise<void> => {
+  op('addBench')(async (ctx): Promise<void> => {
     const path = join(walk.root, relative);
     const real = await attempt(async () => (await walk.ports.fs.realpath?.(path)) ?? path);
     if (real.kind !== 'ok') {
       walk.unread.push({ path: relative, problem: UNRESOLVED, cause: causeOf(real) });
-    } else if (isInside(real.value, walk.realRoot)) {
-      walk.files.push(relative);
+      return;
     }
+    if (!isInside(real.value, walk.realRoot)) return;
+    if (isInSkippedFolder(walk.realRoot, dirname(real.value))) return;
+    await ctx.use(addFile(walk, relative));
   });
 
 const searchFolder = (walk: Walk, relative: string): Op<void> =>

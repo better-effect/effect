@@ -217,6 +217,6 @@ Limits:
 
 - Bench files in a folder with a dot in its name, or in `node_modules`, `dist`, `build`, `out`, `coverage` or `be-migration`, are left out with no message.
 - `*.bench.tsx` and `*.bench.js` files are left out.
-- A link that leads out of the tree is left out with no message.
+- A link that leads out of the tree, or into a folder that is left out, is left out with no message.
 - Node runs each file with type stripping. A file with an import without an extension, or with syntax that needs a transform, is not measured.
 - There is no timeout. A bench that never ends blocks the step.
