@@ -71,7 +71,6 @@
       {
         "publicExports": {
           "packages/cache/src/memo-persist.ts": [
-            "KeyValueStore",
             "MemoPersistOptions",
             "StandardSchemaLike",
             "StoredEntry"
@@ -159,6 +158,7 @@
             "sinkOf"
           ],
           "packages/kernel/src/internal/retry-after.ts": ["retryAfterOf"],
+          "packages/kernel/src/key-value-store.ts": ["KeyValueStore"],
           "packages/kernel/src/named-error.ts": [
             "NamedError",
             "NamedErrorConstructor",
@@ -322,6 +322,14 @@
             "RuleOptions",
             "Severity"
           ],
+          "packages/schedule/src/limiter.ts": [
+            "DEFAULT_LIMITER_ALGORITHM",
+            "DEFAULT_LIMITER_WAIT",
+            "LimiterAlgorithm",
+            "LimiterOptions",
+            "RateLimitExceeded",
+            "limiter"
+          ],
           "packages/schedule/src/retry.ts": [
             "DEFAULT_RETRY_AFTER",
             "RetryOptions",
@@ -441,6 +449,7 @@
     "@better-effect/no-mixed-breakers": "error",
     "@better-effect/no-mixed-rate-limiters": "error",
     "@better-effect/no-raw-throw": "error",
+    "@better-effect/no-unwrap-as-throw": "error",
     "oxc/no-accumulating-spread": "error",
     "unicorn/no-abusive-eslint-disable": "error",
     "oxc/bad-array-method-on-arguments": "error",
@@ -482,7 +491,7 @@
         "@better-effect/no-top-level-await": "error",
         "@better-effect/no-runtime-sniffing": "error",
         "@better-effect/no-weakmap-side-table": "error",
-        "@better-effect/no-io-outside-op": "warn",
+        "@better-effect/no-io-outside-op": "error",
         "local/no-guard-copy": "error"
       }
     },
@@ -508,7 +517,6 @@
           {
             "publicExports": {
               "packages/cache/src/memo-persist.ts": [
-                "KeyValueStore",
                 "MemoPersistOptions",
                 "StandardSchemaLike",
                 "StoredEntry"
@@ -596,6 +604,7 @@
                 "sinkOf"
               ],
               "packages/kernel/src/internal/retry-after.ts": ["retryAfterOf"],
+              "packages/kernel/src/key-value-store.ts": ["KeyValueStore"],
               "packages/kernel/src/named-error.ts": [
                 "NamedError",
                 "NamedErrorConstructor",
@@ -763,6 +772,14 @@
                 "RuleName",
                 "RuleOptions",
                 "Severity"
+              ],
+              "packages/schedule/src/limiter.ts": [
+                "DEFAULT_LIMITER_ALGORITHM",
+                "DEFAULT_LIMITER_WAIT",
+                "LimiterAlgorithm",
+                "LimiterOptions",
+                "RateLimitExceeded",
+                "limiter"
               ],
               "packages/schedule/src/retry.ts": [
                 "DEFAULT_RETRY_AFTER",

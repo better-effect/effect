@@ -7,9 +7,5 @@ export type {
   MemoOptions,
   Memoized,
 } from './memo.ts';
-export type {
-  KeyValueStore,
-  MemoPersistOptions,
-  StandardSchemaLike,
-  StoredEntry,
-} from './memo-persist.ts';
+export type { KeyValueStore } from '@better-effect/core';
+export type { MemoPersistOptions, StandardSchemaLike, StoredEntry } from './memo-persist.ts';
