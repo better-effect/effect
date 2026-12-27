@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-3@20261227T011812Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "answer-review-findings",
+  "summary": "no-unwrap-alias reads a computed key through type wrappers and plain templates, so those aliases of unwrap are reported. Removes the temporary spec that the frozen-paths gate named.",
+  "verification": "Read the reports of the run on the fix at 702ddace, before the latest merge of main: temporary key spec 98/0 failed, no-unwrap-alias 33/0, unwrap-at-edges-anywhere 149/0, fallible-returns-result 76/0, namespace-visibility-modules 6/0, lint:test 15334/0, lint:typecheck and lint:lint exit 0, changed-lint 20 files 0 findings. No report read for the merged head 994973a. Scenario: export const open = be['unwrap' as const] gives one unwrapAlias on open.",
+  "change": {
+    "base": "994973a5a43033d31f6aa4e5dcf4c8e42a99b6ed",
+    "message": "chore(lint): remove the temporary spec of the computed key cases",
+    "remove": ["packages/lint/test/rules/zz-temp-unwrap-alias-keys.spec.ts"]
+  },
+  "effects": [
+    { "kind": "push" },
+    {
+      "kind": "reply-thread",
+      "pr": 5065,
+      "thread": "PRRT_kwDOV_i25c7JN-x1",
+      "bodyFile": "bodies/reply.md"
+    },
+    { "kind": "resolve-thread", "pr": 5065, "thread": "PRRT_kwDOV_i25c7JN-x1" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "implementation-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
