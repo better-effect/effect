@@ -59,6 +59,7 @@ import { noMixedBreakersRule } from './no-mixed-breakers.ts';
 import { noMixedRateLimitersRule } from './no-mixed-rate-limiters.ts';
 import { noNestedRunRule } from './no-nested-run.ts';
 import { noNonexhaustiveSwitchRule } from './no-nonexhaustive-switch.ts';
+import { noOkFlagUnionRule } from './no-ok-flag-union.ts';
 import { noOrphanPromiseRule } from './no-orphan-promise.ts';
 import { noPipeChainsRule } from './no-pipe-chains.ts';
 import { noPlatformDuplicateRule } from './no-platform-duplicate.ts';
@@ -162,6 +163,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-mixed-rate-limiters': noMixedRateLimitersRule,
   'no-nested-run': noNestedRunRule,
   'no-nonexhaustive-switch': noNonexhaustiveSwitchRule,
+  'no-ok-flag-union': noOkFlagUnionRule,
   'no-orphan-promise': noOrphanPromiseRule,
   'no-pipe-chains': noPipeChainsRule,
   'no-platform-duplicate': noPlatformDuplicateRule,

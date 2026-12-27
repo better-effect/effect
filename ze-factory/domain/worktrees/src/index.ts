@@ -121,6 +121,8 @@ export { operationReason } from './operation.ts';
 export { isTidyCandidate, sliceFrom } from './tidy-slice.ts';
 export type { TidyShape, TidySlice } from './tidy-slice.ts';
 export type { AsidePrune } from './leftover-aside-prune.ts';
+export { boundOf } from './tidy-bound.ts';
+export type { TidyBound } from './tidy-bound.ts';
 export { noteTidy } from './tidy-note.ts';
 export type { BranchPull, MergedRule } from './merged-proof.ts';
 export { mergedProof } from './merged-proof.ts';
