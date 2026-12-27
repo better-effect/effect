@@ -43,6 +43,7 @@ const OXLINT_BORROWED = new Set([
   'local/no-guard-copy',
   'local/no-file-wide-disable',
   'local/exact-message-assertion',
+  'local/no-constant-restatement',
 ]);
 const REMOVED_BORROWED = [
   'local/no-export-all',

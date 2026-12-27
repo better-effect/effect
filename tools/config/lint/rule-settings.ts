@@ -46,7 +46,7 @@ const TYPE_IMPORT_OPTIONS = Object.freeze({
 const WARN_REASON = 'warn for the repository; enforced on touched files';
 const ROOT_WARN_ALL: InternalSetting = Object.freeze({ ...ROOT_WARN, reason: WARN_REASON });
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-const PUBLIC_EXPORTS_OPTIONS = Object.freeze([
+export const PUBLIC_EXPORTS_OPTIONS: readonly unknown[] = Object.freeze([
   Object.freeze({ publicExports: publicExportsOf(REPO_ROOT) }),
 ]);
 
@@ -145,7 +145,7 @@ export const RULE_OVERRIDES: Readonly<Record<string, readonly InternalSetting[]>
     { gate: 'changed', level: 'off' },
     { gate: 'changed', level: 'error', files: CHANGED_SOURCES },
     { gate: 'changed', level: 'off', files: KERNEL },
-    { ...ROOT_WARN_ALL, files: CHANGED_SOURCES },
+    on(CHANGED_SOURCES),
     rootOff(KERNEL, 'the kernel implements the ops that the rule asks for'),
   ],
   'no-repo-paths': [
