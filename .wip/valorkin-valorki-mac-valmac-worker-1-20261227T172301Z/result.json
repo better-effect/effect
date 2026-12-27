@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261227T172301Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Round 4 closes the plan gap: the red-files block lists the migration guide, and the plan says how RED resolves the conflict with main. [MCL-24] uses toStrictEqual. From the refresh against main: a class that a kept tagged schema decodes stays too ([MCL-28]). New regression cases pin the forms that code review found.",
+  "verification": "Read: the issue, its comments, the PR verdicts, the branch diff, the failed CI log, the red-scope logs of run valmac-worker-3@20261227T165929Z and the changed files on main. inputs/plan-base-check.txt has exit code 1 and lists 7 files (#4955, #5253); each was read on main and its block updated. inputs/test-report-r1.md, at ad286d5e5 with the patch, 0 failed in each spec: model-siblings 48 tests, model-class 124, migrate-schema 86, migrate-schema-tagged 62, site-keys 10, site-key-guard 8, catalogue 16, catalogue-fix-format-repo 6, cli codemod-model-class 2, cli codemod-tagged-schema 4. At 697ac0e56: inputs/target-runs/r2-1-tools-changed-lint.log has exit 0, 10 files and 0 findings; r2-2-lint-typecheck.log has exit 0 with only model-siblings.ts in the patch. Criterion 1: a person migrates a plain model and gets four schemas and the type; MCL-09, 20 to 22, 24, 27, 29 to 31 and MCC-01 show it. Criterion 2: a model or a use that would break, and other schema code, stay as before; MCL-23, 25, 26, 28, 32, MCC-02 and the two existing schema specs show it. Criterion 3: a contributor runs pnpm check and every gate passes; not run, CI shows it. Not measured: MCL-28 without its source change (it fails by reading), the merged branch, the whole lint and cli targets, the docs gates and the format check.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md",
+        "missing": "whether a case that failed at the first RED and passes at a second RED on the same PR needs the [regression] mark"
+      }
+    ]
+  }
+}
