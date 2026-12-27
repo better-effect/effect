@@ -72,12 +72,8 @@ function watch(sources: ReadonlySet<AbortSignal>, abort: Abort): () => void {
     const heard = (): void => {
       if (!source.aborted) return;
       reported.add(source);
-      const pending = [...sources].find((peer) => peer.aborted && !reported.has(peer));
-      if (pending === undefined) settle(source.reason);
-      else
-        queueMicrotask(() => {
-          settle(pending.reason);
-        });
+      const missing = [...sources].filter((peer) => peer.aborted && !reported.has(peer));
+      if (missing.length <= 1) settle((missing[0] ?? source).reason);
     };
     subscribe(source, heard, cleanup.signal);
   }

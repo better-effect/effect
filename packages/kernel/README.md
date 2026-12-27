@@ -124,7 +124,6 @@ One row for each group of raw primitives in `src`: the file, the outermost decla
 | `src/shim.ts`                  | `subscribe`        | `.addEventListener`     | 2     | b      | hears the abort of a source, and unsubscribes when the private cleanup signal aborts                      |
 | `src/shim.ts`                  | `subscribe`        | `.removeEventListener`  | 2     | b      | releases the two listeners of a source once the joined signal has its reason                              |
 | `src/shim.ts`                  | `watch`            | `new AbortController`   | 1     | b      | the private cleanup signal, which no holder of the joined signal can reach                                |
-| `src/shim.ts`                  | `watch`            | `queueMicrotask`        | 1     | c      | settles after the running dispatch when an aborted source never reports                                   |
 | `src/shim.ts`                  | `timeoutSignal`    | `new AbortController`   | 1     | b      | the controller behind the signal of the missing `AbortSignal.timeout`                                     |
 | `src/shim.ts`                  | `timeoutSignal`    | `setTimeout`            | 1     | c      | the host timer that aborts that signal; no kernel clock exists for a platform member                      |
 | `src/shim.ts`                  | `install`          | `new AbortController`   | 1     | b      | reads the signal class of the host from one of its own controllers                                        |
