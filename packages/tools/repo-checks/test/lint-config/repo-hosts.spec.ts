@@ -12,7 +12,7 @@ import {
   repoRootBlocks as rootBlocks,
 } from './repo-scopes.ts';
 import { sameFiles } from '../../../../lint/src/repo/rule-blocks.ts';
-import { PLUGIN_PREFIX } from '@better-effect/lint';
+import { PLUGIN_PREFIX } from '../../../../lint/src/presets.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../../..');
 const KNOWN_HOSTS = ['eslint', 'oxlint'] as const;
