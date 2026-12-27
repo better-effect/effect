@@ -96,6 +96,7 @@ export type RuleName =
   | 'no-unreachable-rethrow'
   | 'no-untyped-failure'
   | 'no-unused-deps'
+  | 'no-unwrap-as-throw'
   | 'no-use-in-stream-callback'
   | 'no-wire-deps'
   | 'race-semantics'

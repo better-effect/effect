@@ -59,8 +59,8 @@ const idbStore = <T>(namespace: string, database = "app-cache") => {
       if (e.expires !== undefined && e.expires <= now) { await del(key, store); return undefined; }
       return e.value;
     },
-    set: (key: string, value: T, now: number, ttlMs?: number) =>
-      set(key, { value, expires: ttlMs === undefined ? undefined : now + ttlMs } satisfies Entry<T>, store),
+    set: (key: string, value: T, now: number, ttl?: number) =>
+      set(key, { value, expires: ttl === undefined ? undefined : now + ttl } satisfies Entry<T>, store),
     delete: (key: string) => del(key, store),
     clear: () => clear(store),
   };

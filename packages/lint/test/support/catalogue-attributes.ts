@@ -28,14 +28,14 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     presets: [],
     goal: 'Only the kernel function `panic` throws; every other throw calls it (#2593)',
   },
-  'no-unreachable-rethrow': {
+  'no-unwrap-as-throw': {
     severity: 'error',
-    needs: 'types',
-    fix: 'suggestion',
-    engine: 'L2',
+    needs: 'syntax',
+    fix: 'fix',
+    engine: 'L1',
     status: 'built',
     presets: [],
-    goal: 'A result that is not ok is rethrown with its cause, not with `unreachable` (#2697)',
+    goal: 'A throw is written as `panic`, never as `unwrap` of a failed `Result` built in place (#2593)',
   },
   'no-foreign-fail': {
     severity: 'error',

@@ -12,6 +12,7 @@ import { errorMessage, isArray, isRecord, outcomeMessage } from '@better-effect/
 export const MANIFEST_FORMAT = 1;
 export const MANIFEST_FILE = 'api-manifest.json';
 export const LLMS_FILE = 'llms.txt';
+export const NAME_TABLE_FILE = 'anti-hallucination-table.md';
 export const DEFAULT_OUT_DIR = 'dist/llms';
 export const MIGRATION_GUIDE = 'docs/agent-guide/llms-migration.txt';
 export const LLMS_TITLE = 'better-effect';
@@ -407,6 +408,31 @@ export function renderLlms(manifest: ApiManifest): string {
   return `${blocks.join('\n\n')}\n`;
 }
 
+function tableRows(manifest: ApiManifest): readonly string[] {
+  return manifest.packages
+    .flatMap((found) =>
+      found.entries.flatMap((entry) =>
+        entry.exports.map((item) => ({
+          name: item.name,
+          kind: item.kind,
+          from: importPath(found.name, entry.subpath),
+        })),
+      ),
+    )
+    .toSorted((left, right) => compareText(left.from, right.from))
+    .toSorted((left, right) => compareText(left.name, right.name))
+    .map((row) => `| \`${row.name}\` | ${row.kind} | \`${row.from}\` |`);
+}
+
+export function renderNameTable(manifest: ApiManifest): string {
+  const blocks = [
+    '# Anti-hallucination table',
+    `Every public name of release ${manifest.release}, generated from \`${MANIFEST_FILE}\`. A name that is not in this table is not an export of this release: do not import it.`,
+    ['| Name | Kind | Import from |', '| --- | --- | --- |', ...tableRows(manifest)].join('\n'),
+  ];
+  return `${blocks.join('\n\n')}\n`;
+}
+
 function parseOut(args: readonly string[]): string | undefined {
   const [flag, value, ...rest] = args;
   if (flag === undefined) return undefined;
@@ -453,6 +479,7 @@ function generate(args: readonly string[], root: string): void {
   const files: readonly (readonly [string, string | Buffer])[] = [
     [MANIFEST_FILE, `${JSON.stringify(manifest, null, 2)}\n`],
     [LLMS_FILE, renderLlms(manifest)],
+    [NAME_TABLE_FILE, renderNameTable(manifest)],
     [path.basename(MIGRATION_GUIDE), guide],
   ];
   for (const [file, content] of files) {

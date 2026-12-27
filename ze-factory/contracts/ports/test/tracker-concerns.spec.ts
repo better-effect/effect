@@ -8,7 +8,7 @@ import {
   TRACKER_METHODS,
 } from '../src/index.ts';
 
-const EXPECTED_TOTAL = 53;
+const EXPECTED_TOTAL = 54;
 
 function owners(method: string): readonly string[] {
   return Object.entries(TRACKER_CONCERNS)
@@ -48,7 +48,12 @@ describe('tracker concerns: unit tests generated from this BDD description: Give
   });
 
   it('[ADTP-05] each concern keeps its own methods and no method of another concern (exceptional)', () => {
-    expect(TRACKER_CONCERNS.claimRefs).toStrictEqual(['claimRefs', 'createRef', 'deleteRef']);
+    expect(TRACKER_CONCERNS.claimRefs).toStrictEqual([
+      'claimRefs',
+      'questionRefs',
+      'createRef',
+      'deleteRef',
+    ]);
     expect(TRACKER_CONCERNS.mergeQueue).toStrictEqual([
       'queueState',
       'groupRuns',
