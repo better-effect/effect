@@ -219,8 +219,8 @@ export const REPO_ONLY_IDS: readonly string[] = [
   'no-raw-throw',
   'no-magic-option-values',
   'no-weakmap-side-table',
-  'no-io-outside-op',
   'airlock-needs-library-call',
+  'no-io-outside-op',
 ];
 
 export type MessageTable = Readonly<
