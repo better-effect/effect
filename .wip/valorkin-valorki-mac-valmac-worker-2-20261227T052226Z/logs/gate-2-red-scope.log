@@ -1,5 +1,0 @@
-RED scope (Q42, Q43): GREEN commits on the branch: 5
-RED scope (DL-423): allowed by the approved red-files list of #768:
-packages/tools/repo-checks/tsconfig.spec.json
-RED scope (Q42, Q43): all files changed since 02186d5 are in scope
-red-scope: the stub shape is not checked: the branch has GREEN commits before 02186d57.
