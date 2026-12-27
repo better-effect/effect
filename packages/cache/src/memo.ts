@@ -208,6 +208,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     key: MemoKey,
     signal: AbortSignal | undefined,
   ): Promise<Done<A, E>> | undefined => {
+    table.sweep(key);
     const hit = hitAfterClock(key);
     if (hit !== undefined) return Promise.resolve(hit);
     if (!share) return undefined;

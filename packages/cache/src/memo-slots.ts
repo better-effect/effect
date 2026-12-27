@@ -63,6 +63,7 @@ export interface SlotTable<A, E> {
   readonly untrack: (load: Load<A, E>) => void;
   readonly isCurrent: (load: Load<A, E>) => boolean;
   readonly isCancelled: (load: Load<A, E>) => boolean;
+  readonly sweep: (key: MemoKey) => void;
   readonly outdate: (key: MemoKey) => void;
   readonly remove: (key: MemoKey) => void;
   readonly removeAll: () => readonly MemoKey[];
@@ -78,19 +79,11 @@ export function slotTable<A, E>(capacity: number): SlotTable<A, E> {
   const refreshing = new Map<MemoKey, PendingSlot<A, E>>();
   const open = new Map<MemoKey, Set<Load<A, E>>>();
 
-  const put = (key: MemoKey, slot: Slot<A, E>): void => {
-    slots.delete(key);
-    slots.set(key, slot);
-    while (slots.size > capacity) {
-      for (const oldest of slots.keys()) {
-        slots.delete(oldest);
-        break;
-      }
-    }
-  };
-
   const track = (load: Load<A, E>): void => {
     const loads = open.get(load.key) ?? new Set<Load<A, E>>();
+    for (const other of loads) {
+      if (other.cancelled) other.outdated = true;
+    }
     loads.add(load);
     open.set(load.key, loads);
   };
@@ -119,6 +112,26 @@ export function slotTable<A, E>(capacity: number): SlotTable<A, E> {
     return load.cancelled;
   };
 
+  const sweep = (key: MemoKey): void => {
+    for (const load of [...(open.get(key) ?? [])]) isCancelled(load);
+  };
+
+  const sweepAll = (): void => {
+    for (const key of [...open.keys()]) sweep(key);
+  };
+
+  const put = (key: MemoKey, slot: Slot<A, E>): void => {
+    slots.delete(key);
+    slots.set(key, slot);
+    if (slots.size > capacity) sweepAll();
+    while (slots.size > capacity) {
+      for (const oldest of slots.keys()) {
+        slots.delete(oldest);
+        break;
+      }
+    }
+  };
+
   const isCurrent = (load: Load<A, E>): boolean => {
     const cancelled = isCancelled(load);
     if (load.outdated) return false;
@@ -143,6 +156,7 @@ export function slotTable<A, E>(capacity: number): SlotTable<A, E> {
   };
 
   const removeAll = (): readonly MemoKey[] => {
+    sweepAll();
     const held = [...new Set([...slots.keys(), ...refreshing.keys()])];
     for (const loads of open.values()) {
       for (const load of loads) load.outdated = true;
@@ -189,6 +203,7 @@ export function slotTable<A, E>(capacity: number): SlotTable<A, E> {
     untrack,
     isCurrent,
     isCancelled,
+    sweep,
     outdate,
     remove,
     removeAll,
