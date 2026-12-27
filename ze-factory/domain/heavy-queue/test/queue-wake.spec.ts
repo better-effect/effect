@@ -17,9 +17,11 @@ describe('wake of the heavy queue', () => {
   it('[HQW-02] with no wake the nap takes the poll time (valid)', async () => {
     const clock = fakeClock();
     let ended = false;
-    const nap = run(turnWake(clock).nap(500)).then(() => {
+    async function napToEnd(): Promise<void> {
+      await run(turnWake(clock).nap(500));
       ended = true;
-    });
+    }
+    const nap = napToEnd();
     await clock.advance(499);
     expect(ended).toBe(false);
     await clock.advance(1);

@@ -531,9 +531,14 @@ async function hungMs(rig: Rig, request: Partial<FinishRequest>): Promise<number
   const from = clock.now();
   const ask = { slot: rig.bench.input.slot, from: 'result', stopping: 'none', ...request } as const;
   const ended = { done: false };
-  const work = run(finishRun(deps, ask), {}, { clock }).finally(() => {
-    ended.done = true;
-  });
+  async function finish() {
+    try {
+      return await run(finishRun(deps, ask), {}, { clock });
+    } finally {
+      ended.done = true;
+    }
+  }
+  const work = finish();
   while (!ended.done) await clock.advance(Math.max(0, (clock.pending()[0] ?? from) - clock.now()));
   expect((await work).kind).toBe('ok');
   return clock.now() - from;
