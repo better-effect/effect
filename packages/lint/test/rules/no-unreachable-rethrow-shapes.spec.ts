@@ -188,11 +188,13 @@ describe('[no-unreachable-rethrow] the shape of the call does not change the res
 
   it('[NUR-92] [regression] two calls in one statement are both reported', () => {
     const code = sample(
-      "if (r.kind !== 'ok') return flag ? unreachable(r.kind) : unreachable(r.kind);",
+      "if (r.kind !== 'ok') return flag ? unreachable(r.kind) : unreachable(String(r.kind));",
       'return 0;',
     );
-    const report = reportOf('unreachable(r.kind)', ALL_KINDS);
-    expect(reportsOf(code)).toStrictEqual([report, report]);
+    expect(reportsOf(code)).toStrictEqual([
+      reportOf('unreachable(r.kind)', ALL_KINDS),
+      reportOf('unreachable(String(r.kind))', ALL_KINDS),
+    ]);
   });
 
   it('[NUR-93] [regression] a call inside the message of another call is reported too', () => {

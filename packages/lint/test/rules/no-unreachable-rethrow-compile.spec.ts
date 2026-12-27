@@ -6,6 +6,7 @@ import {
   expectNoSuggestion,
   expectRepaired,
   expectSilent,
+  importsOf,
   inRead,
   lines,
   sample,
@@ -87,6 +88,20 @@ describe('[no-unreachable-rethrow] a name that holds a part of the result can na
     expectRepaired(sample(`if (r.kind !== 'ok') return ${call};`, 'return 0;'), call);
   });
 
+  it('[NUR-106] a read behind a test of another result does not use the guard', () => {
+    expectSilent(
+      sample(
+        "if (r.kind !== 'ok') return unreachable(isLost(other) ? other.kind : 'x');",
+        'return 0;',
+      ),
+    );
+  });
+
+  it('[NUR-107] the first settled read counts, not the first read', () => {
+    const call = "unreachable((isLost(other) ? other.kind : 'x') + lost.kind)";
+    expectRepaired(sample(`return ${call};`), call, { result: 'lost' });
+  });
+
   it('[NUR-70] [regression] a result behind an optional chain is not reported', () => {
     expectSilent(
       sample(
@@ -142,7 +157,7 @@ describe('[no-unreachable-rethrow] the suggestion compiles where unused names ar
         guarded('unreachable(r.kind)'),
       ),
       'unreachable(r.kind)',
-      strict,
+      { ...strict, panic: 'panicOp' },
     );
     expect(output).toContain(
       "import { panic as panicOp, causeOf, type panic } from '@better-effect/core';",
@@ -177,7 +192,10 @@ describe('[no-unreachable-rethrow] the suggestion compiles where unused names ar
       'unreachable(r.kind)',
       strict,
     );
-    expect(output).not.toContain('unreachable');
+    expect(importsOf(output)).toStrictEqual([
+      "import { causeOf, panic } from '@better-effect/kernel';",
+      "import type { Result } from '@better-effect/core';",
+    ]);
   });
 
   it('[NUR-76] [regression] a second use of unreachable keeps the import', () => {
@@ -202,7 +220,7 @@ describe('[no-unreachable-rethrow] the suggestion compiles where unused names ar
         guarded('ns.unreachable(r.kind)'),
       ),
       'ns.unreachable(r.kind)',
-      strict,
+      { ...strict, panic: 'ns.panic', causeOf: 'ns.causeOf' },
     );
     expect(output).toContain('return ns.panic(ns.causeOf(r));');
   });

@@ -6,6 +6,7 @@ import {
   expectNoSuggestion,
   expectRepaired,
   expectSilent,
+  importsOf,
   lines,
   sample,
 } from '../support/result-lint.ts';
@@ -176,10 +177,13 @@ describe('[no-unreachable-rethrow] the suggestion imports helpers that hold a va
   const withImports = (...headers: string[]): string =>
     lines(...headers, DECLARATIONS, NOT_OK_GUARD);
 
+  const RESULT_TYPE = "import type { Result } from '@better-effect/core';";
+
   it('[NUR-49] an inline type import of panic is kept and the value gets an alias', () => {
     const output = expectRepaired(
       withImports("import { unreachable, type panic } from '@better-effect/core';"),
       'unreachable(r.kind)',
+      { panic: 'panicOp' },
     );
     expect(output).toContain('return panicOp(causeOf(r));');
     expect(coreImports(output)).toStrictEqual([
@@ -194,8 +198,13 @@ describe('[no-unreachable-rethrow] the suggestion imports helpers that hold a va
     const output = expectRepaired(
       withImports("import { unreachable, type causeOf } from '@better-effect/core';"),
       'unreachable(r.kind)',
+      { causeOf: 'causeOfOp' },
     );
     expect(output).toContain('return panic(causeOfOp(r));');
+    expect(importsOf(output)).toStrictEqual([
+      "import { causeOf as causeOfOp, panic, type causeOf, unreachable } from '@better-effect/core';",
+      RESULT_TYPE,
+    ]);
   });
 
   it('[NUR-51] a separate type import of panic is kept and the value gets an alias', () => {
@@ -205,8 +214,14 @@ describe('[no-unreachable-rethrow] the suggestion imports helpers that hold a va
         "import type { panic } from '@better-effect/core';",
       ),
       'unreachable(r.kind)',
+      { panic: 'panicOp' },
     );
     expect(output).toContain('return panicOp(causeOf(r));');
+    expect(importsOf(output)).toStrictEqual([
+      "import { causeOf, panic as panicOp, unreachable } from '@better-effect/core';",
+      "import type { panic } from '@better-effect/core';",
+      RESULT_TYPE,
+    ]);
   });
 
   it('[NUR-52] a renamed type import of panic is not used as a value', () => {
@@ -218,6 +233,11 @@ describe('[no-unreachable-rethrow] the suggestion imports helpers that hold a va
       'unreachable(r.kind)',
     );
     expect(output).toContain('return panic(causeOf(r));');
+    expect(importsOf(output)).toStrictEqual([
+      "import { causeOf, panic, unreachable } from '@better-effect/core';",
+      "import type { panic as crash } from '@better-effect/core';",
+      RESULT_TYPE,
+    ]);
   });
 
   it('[NUR-53] [regression] a local value named panic is kept and the import gets an alias', () => {
@@ -227,6 +247,7 @@ describe('[no-unreachable-rethrow] the suggestion imports helpers that hold a va
         'declare const panic: number;',
       ),
       'unreachable(r.kind)',
+      { panic: 'panicOp' },
     );
     expect(output).toContain('return panicOp(causeOf(r));');
   });
@@ -259,6 +280,15 @@ describe('[no-unreachable-rethrow] an excluded inner branch ends the search for 
 
   it('[NUR-57] an inner test joined with or is not judged by the outer guard', () => {
     expectSilent(underGuard("  if (other.kind !== 'ok' || flag) return unreachable('x');"));
+  });
+
+  it('[NUR-105] an inner test joined with a nullish fallback is not judged by the outer guard', () => {
+    expectSilent(
+      underGuard(
+        '  const choice = flag ? true : undefined;',
+        "  if (choice ?? busy()) return unreachable('x');",
+      ),
+    );
   });
 
   it('[NUR-58] [regression] a plain inner test that does not name the result is reported', () => {
