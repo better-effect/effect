@@ -33,6 +33,9 @@ function row(label: string): string {
 const DECISION = row('kind:decision');
 const FEATURE = row('kind:feature');
 const NOW_KEY = 'o/r/blockers-now-1';
+const CATEGORIES: readonly string[] = ['facts', 'criteria', 'standards', 'design'].map(
+  (category) => `plan-review:${category}`,
+);
 
 function line(number: number, state: string, blockedBy = 0): Issue {
   return { ...issue(number, [`stage:${state}`]), blockedBy };
@@ -102,7 +105,12 @@ describe('pick command: the blockers are read again before a line is listed', ()
   });
 
   it('[PKCB-04] [regression] nothing is read again with the option off or absent (invalid)', async () => {
-    const off: (DetailsOptions | undefined)[] = [undefined, {}, { confirmBlockers: false }];
+    const off: (DetailsOptions | undefined)[] = [
+      undefined,
+      {},
+      { confirmBlockers: false },
+      { rereadLeftBlockers: true },
+    ];
     for (const options of off) {
       const found = await listed({ board: board([line(1, 'plan')]), live: FEATURE }, options);
       expect(numbersOf(found)).toStrictEqual([1]);
@@ -129,17 +137,25 @@ describe('pick command: the blockers are read again before a line is listed', ()
     expect(found.asked.map(({ key }) => key)).toStrictEqual([NOW_KEY]);
   });
 
-  it('[PKCB-08] a new blocker takes the open categories off the list and keeps the own claim (valid)', async () => {
-    const found = await listed(
-      {
-        board: board([line(1, 'plan-review')], [], ['claim/plan-review-facts-1']),
-        live: FEATURE,
-        comments: claimRow('plan-review:facts'),
-      },
-      PICK_DETAILS,
-    );
-    expect(statesOf(found)).toStrictEqual(['plan-review:facts']);
-    expect(found.skipped).toStrictEqual([]);
+  it('[PKCB-08] a line with the own claim and open categories is read once: a new blocker keeps only the own claim, no blocker and a failed read keep all (valid, exceptional)', async () => {
+    const answers: readonly (readonly [string | undefined, readonly string[]])[] = [
+      [FEATURE, ['plan-review:facts']],
+      ['', CATEGORIES],
+      [undefined, CATEGORIES],
+    ];
+    for (const [live, states] of answers) {
+      const found = await listed(
+        {
+          board: board([line(1, 'plan-review')], [], ['claim/plan-review-facts-1']),
+          live,
+          comments: claimRow('plan-review:facts'),
+        },
+        PICK_DETAILS,
+      );
+      expect(statesOf(found)).toStrictEqual(states);
+      expect(found.asked).toStrictEqual([{ key: NOW_KEY, maxAge: BOARD_MAX_AGE }]);
+      expect(found.skipped).toStrictEqual([]);
+    }
   });
 
   it('[PKCB-09] [regression] a line with only the own claim is not read again and stays (valid)', async () => {
@@ -157,5 +173,17 @@ describe('pick command: the blockers are read again before a line is listed', ()
       expect(found.picks.map(({ hint }) => hint)).toStrictEqual([OWN_HINT]);
       expect(found.asked).toStrictEqual([]);
     }
+  });
+
+  it('[PKCB-10] the new read gives an empty list for an empty answer and no value for a failed read (valid, exceptional)', async () => {
+    const found = board([line(1, 'plan')]);
+    const given: unknown[] = [];
+    for (const live of ['', undefined]) {
+      const cache = cacheOf({ board: found, live }, []);
+      const details = trackerDetails('o/r', cache, 'token', found, NO_TRUSTED_LOGINS, PICK_DETAILS);
+      const read = details.confirmBlockers?.(1);
+      given.push(read === undefined ? 'no read' : valueOf(await runOp(read)));
+    }
+    expect(given).toStrictEqual([[], undefined]);
   });
 });
