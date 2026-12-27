@@ -19,6 +19,8 @@ export {
   taskProblems,
 } from './model.ts';
 export type { Check, ProcessDocs, ProcessLayout, ProcessPlaces } from './model.ts';
+export { isProcessPath, isTaskPage, jobPageKind, processLayoutOf, processRoots } from './layout.ts';
+export type { JobPageKind, ProcessConfig } from './layout.ts';
 export { processPathsIn } from './paths.ts';
 export { section } from './sections.ts';
 export {

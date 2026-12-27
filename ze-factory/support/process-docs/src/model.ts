@@ -15,6 +15,7 @@ import { section } from './sections.ts';
 export interface ProcessLayout {
   readonly folder: string;
   readonly entry: string;
+  readonly jobs?: string;
 }
 
 export interface ProcessPlaces extends ProcessLayout {

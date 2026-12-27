@@ -8,6 +8,7 @@ export interface FollowInput {
   readonly follow: boolean;
   readonly mayMove: boolean;
   readonly pages: readonly string[];
+  readonly isPage?: (path: string) => boolean;
   readonly watched: readonly string[];
   readonly ignored: (path: string) => boolean;
 }
