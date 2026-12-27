@@ -1,8 +1,11 @@
+import { VIEWER_OTLP } from './viewer-texts.ts';
+
 export const OTELCOL_VERSION = '0.167.0';
 export const LABEL = 'dev.better-effect.otelcol';
 export const SYSTEMD_UNIT = 'better-effect-otelcol.service';
 export const GRPC = '127.0.0.1:4317';
 export const HTTP = '127.0.0.1:4318';
+export const DIRECTOR_SERVICE = 'zf-director';
 export const DEFAULT_MIN_SPAN_NANOS = '100000000';
 export const COLLECTOR_LOG_LIMIT_BYTES = 10_485_760;
 export const RELEASES =
@@ -18,14 +21,28 @@ export const OTELCOL_SHA256: Readonly<Record<string, string>> = Object.freeze({
 export const SETUP_USAGE = `setup-otel: one local OpenTelemetry Collector per machine, and every agent harness sends to it.
 
   pnpm setup-otel             install or update (idempotent)
-  pnpm setup-otel --check     check only, change nothing
-  pnpm setup-otel --uninstall remove the service, the binary and the harness settings
+  pnpm setup-otel --viewer    install or update the collector and the local trace viewer (Jaeger),
+                              and leave the harness settings as they are
+  pnpm setup-otel --check     check only, change nothing (with --viewer, a viewer problem fails too)
+  pnpm setup-otel --uninstall remove the services, the binaries and the harness settings
   --skip=<harness>            leave the config of that harness as it is (not with --uninstall)
 
-Nothing leaves the machine: the collector listens on 127.0.0.1 only and writes JSON lines
-to ~/.better-effect/otel/. The tool never prints, stores or passes a token.`;
+Nothing leaves the machine: the collector and the viewer listen on 127.0.0.1 only. The
+collector writes JSON lines to ~/.better-effect/otel/. The viewer keeps traces in memory.
+The tool never prints, stores or passes a token.`;
 
-export function collectorConfig(base: string, minSpanNanos: string): string {
+const VIEWER_EXPORTER = `
+  otlp_grpc/viewer:
+    endpoint: ${VIEWER_OTLP}
+    tls: { insecure: true }
+    timeout: 5s
+    retry_on_failure: { enabled: false }
+    sending_queue: { queue_size: 200 }`;
+
+export function collectorConfig(base: string, minSpanNanos: string, viewer: boolean): string {
+  const directorExporters = viewer
+    ? 'file/director-traces, otlp_grpc/viewer'
+    : 'file/director-traces';
   return `# Written by setup-otel (pnpm setup-otel). Loopback only. Nothing leaves this machine.
 receivers:
   otlp:
@@ -40,6 +57,14 @@ processors:
     traces:
       span:
         - (end_time_unix_nano - start_time_unix_nano) < ${minSpanNanos} and status.code != STATUS_CODE_ERROR
+connectors:
+  routing/director:
+    error_mode: ignore
+    default_pipelines: [traces]
+    table:
+      - context: resource
+        condition: attributes["service.name"] == "${DIRECTOR_SERVICE}"
+        pipelines: [traces/director]
 exporters:
   file/logs:
     path: ${base}/logs.jsonl
@@ -53,6 +78,10 @@ exporters:
     path: ${base}/traces.jsonl
     flush_interval: 1s
     rotation: { max_megabytes: 100, max_days: 7, max_backups: 30 }
+  file/director-traces:
+    path: ${base}/director-traces.jsonl
+    flush_interval: 1s
+    rotation: { max_megabytes: 100, max_days: 7, max_backups: 10 }${viewer ? VIEWER_EXPORTER : ''}
 service:
   telemetry:
     logs:
@@ -62,34 +91,44 @@ service:
   pipelines:
     logs: { receivers: [otlp], exporters: [file/logs] }
     metrics: { receivers: [otlp], exporters: [file/metrics] }
-    traces: { receivers: [otlp], processors: [filter/short-spans], exporters: [file/traces] }`;
+    traces/in: { receivers: [otlp], exporters: [routing/director] }
+    traces/director: { receivers: [routing/director], exporters: [${directorExporters}] }
+    traces: { receivers: [routing/director], processors: [filter/short-spans], exporters: [file/traces] }`;
 }
 
-export function launchdPlist(bin: string, conf: string, base: string): string {
+export interface ServiceText {
+  readonly about: string;
+  readonly label: string;
+  readonly bin: string;
+  readonly conf: string;
+  readonly log: string;
+}
+
+export function launchdPlist({ label, bin, conf, log }: ServiceText): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>${LABEL}</string>
+  <key>Label</key><string>${label}</string>
   <key>ProgramArguments</key>
   <array><string>${bin}</string><string>--config</string><string>${conf}</string></array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>ProcessType</key><string>Background</string>
-  <key>StandardOutPath</key><string>${base}/collector.log</string>
-  <key>StandardErrorPath</key><string>${base}/collector.log</string>
+  <key>StandardOutPath</key><string>${log}</string>
+  <key>StandardErrorPath</key><string>${log}</string>
 </dict>
 </plist>`;
 }
 
-export function systemdUnit(bin: string, conf: string, base: string): string {
+export function systemdUnit({ about, bin, conf, log }: ServiceText): string {
   return `[Unit]
-Description=better-effect local OpenTelemetry Collector (loopback only)
+Description=${about}
 [Service]
 ExecStart=${bin} --config ${conf}
 Restart=always
-StandardOutput=append:${base}/collector.log
-StandardError=append:${base}/collector.log
+StandardOutput=append:${log}
+StandardError=append:${log}
 [Install]
 WantedBy=default.target`;
 }

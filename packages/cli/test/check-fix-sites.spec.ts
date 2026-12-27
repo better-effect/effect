@@ -171,7 +171,7 @@ describe('check --fix: site lines and agent step', () => {
     );
     expect(await readFileText(dir, FILE)).toContain('Promise.resolve(1)');
     expect(readBeforeAnswer.some((path) => path.endsWith('a.spec.ts'))).toBe(true);
-    expect(readBeforeAnswer.filter((path) => path.endsWith('other.spec.ts'))).toHaveLength(1);
+    expect(readBeforeAnswer.filter((path) => path.endsWith('other.spec.ts'))).toStrictEqual([]);
     expect(outcome.lines).toStrictEqual([
       `fixed: ${FILE} (require-await)`,
       siteAt(13, MECHANICAL),

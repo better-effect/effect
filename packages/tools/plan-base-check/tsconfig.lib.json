@@ -9,6 +9,9 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
+      "path": "../plan-readers/tsconfig.lib.json"
+    },
+    {
       "path": "../../../ze-factory/support/pick/tsconfig.lib.json"
     },
     {
@@ -16,6 +19,9 @@
     },
     {
       "path": "../../kernel/tsconfig.lib.json"
+    },
+    {
+      "path": "../test-support/tsconfig.lib.json"
     }
   ]
 }

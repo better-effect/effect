@@ -1,6 +1,7 @@
 import path from 'node:path';
 import type { FAILURE_CLASSES, JOB_NAMES, WORK_STATE_NAMES } from './constants.ts';
 import { HARNESS_ID_PATTERN, HOME_FILES, HOME_FOLDER, HOME_VARIABLE } from './constants.ts';
+import type { CpuTimes } from './cpu-target-config.ts';
 import type { Cooldown, Hold, SweepLogRecord } from './cooldown.ts';
 import type { DirectorConfig } from './director-config.ts';
 import type { HoldRecord } from './hold-record.ts';
@@ -248,6 +249,7 @@ export interface RunRecord {
     readonly digest: string;
     readonly verified: boolean;
     readonly commits?: number;
+    readonly handoff?: string;
   };
   readonly runId: string;
   readonly issue: number;
@@ -373,6 +375,8 @@ export interface Flags {
   readonly json?: boolean;
   readonly otlp?: boolean;
   readonly otlpFile?: string;
+  readonly otlpAll?: boolean;
+  readonly otel?: boolean;
   readonly first: readonly number[];
   readonly only: readonly number[] | undefined;
   readonly states: readonly WorkState[] | undefined;
@@ -423,6 +427,7 @@ export interface HostInfo {
   readonly load?: () => number;
   readonly cores?: number;
   readonly freeMemory?: () => number;
+  readonly cpuTimes?: () => CpuTimes;
 }
 export interface Limits {
   readonly lease: number;

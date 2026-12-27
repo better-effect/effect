@@ -11,6 +11,7 @@ export const START_KEYS: readonly (keyof DirectorConfig)[] = Object.freeze([
   'detachedJobs',
   'earlierScratchFolders',
   'finish',
+  'gauges',
   'ghBudget',
   'git',
   'github',
@@ -19,6 +20,7 @@ export const START_KEYS: readonly (keyof DirectorConfig)[] = Object.freeze([
   'jobs',
   'modelsFile',
   'nxCacheFolder',
+  'otel',
   'processEntry',
   'processFolder',
   'repositoryFile',
@@ -38,6 +40,7 @@ export const IN_PLACE_KEYS: readonly (keyof DirectorConfig)[] = Object.freeze([
   'breakers',
   'claimWalk',
   'cleanup',
+  'stateFile',
   'cloneCare',
   'disk',
   'faults',
@@ -49,11 +52,13 @@ export const IN_PLACE_KEYS: readonly (keyof DirectorConfig)[] = Object.freeze([
   'orderSpeed',
   'permissionPrompts',
   'prepareAhead',
+  'publicEntries',
   'questionQueue',
   'roomPool',
   'start',
   'startChecks',
   'warmStart',
+  'wipPush',
 ]);
 
 export function outOfPlaceKeysIn(keys: readonly string[]): readonly string[] {

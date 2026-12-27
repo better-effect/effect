@@ -1,21 +1,24 @@
 import { causeOf, panic, run } from '@better-effect/core';
 import type { Rule, Scope, SourceCode } from 'eslint';
 import { plugin as typescriptPlugin } from 'typescript-eslint';
-import type { FileEdit, FixGenerator, FixSite } from './fix.ts';
+import type { FixGenerator } from './fix.ts';
 import {
-  EMPTY_ASSERTION_RULE,
   LEFT_EMPTY_MUTABLE,
   LEFT_EMPTY_NOT_ARRAY_TYPE,
   LEFT_EMPTY_POSITION,
   LEFT_EMPTY_UNSAFE_HOIST,
   SOURCE_FILE_PATTERNS,
-  editFileOf,
+  TYPE_ASSERTION_RULE,
+  editFilesOf,
   hasCommentIn,
+  leftPlan,
+  planAt,
   resolveVariable,
   siteLinter,
+  siteOfRule,
   sourceFilesOf,
 } from './fix-sites.ts';
-import type { FixPlanRecord, TextEdit } from './fix-sites.ts';
+import type { FixPlanRecord, LeftPlan, TextEdit } from './fix-sites.ts';
 
 type Range = readonly [number, number];
 
@@ -54,9 +57,7 @@ interface AssertionNode extends Node {
   readonly loc: Location;
 }
 
-type Plan =
-  | { readonly kind: 'rewrite'; readonly edits: readonly TextEdit[] }
-  | { readonly kind: 'left'; readonly suggestion: string };
+type Plan = { readonly kind: 'rewrite'; readonly edits: readonly TextEdit[] } | LeftPlan;
 
 type RecordOfSite = FixPlanRecord<Plan>;
 
@@ -238,16 +239,16 @@ function hoistPlan(
   namesByList: Map<Node, Set<string>>,
 ): Plan {
   const found = statementOf(node);
-  if (found === undefined) return left(LEFT_EMPTY_UNSAFE_HOIST);
+  if (found === undefined) return leftPlan(LEFT_EMPTY_UNSAFE_HOIST);
   const { statement, list } = found;
   const name = `empty${propertyKey[0]?.toUpperCase() ?? ''}${propertyKey.slice(1)}`;
   const used = namesByList.get(list) ?? new Set<string>();
   const indent = statementIndent(sourceCode, statement);
   if (!safeToHoist(node, statement, found, name, sourceCode, used) || indent === undefined) {
-    return left(LEFT_EMPTY_UNSAFE_HOIST);
+    return leftPlan(LEFT_EMPTY_UNSAFE_HOIST);
   }
   const range = statement.range;
-  if (range === undefined) return left(LEFT_EMPTY_UNSAFE_HOIST);
+  if (range === undefined) return leftPlan(LEFT_EMPTY_UNSAFE_HOIST);
   const newline = newlineAt(sourceCode.text, range[0]);
   used.add(name);
   namesByList.set(list, used);
@@ -268,7 +269,7 @@ function declaratorPlan(node: AssertionNode, parent: Node, typeText: string): Pl
   const id = parent.id;
   if (!isNode(id) || id.type !== 'Identifier' || id.typeAnnotation != null) return undefined;
   const idRange = id.range;
-  if (idRange === undefined) return left(LEFT_EMPTY_POSITION);
+  if (idRange === undefined) return leftPlan(LEFT_EMPTY_POSITION);
   return {
     kind: 'rewrite',
     edits: [
@@ -286,7 +287,7 @@ function propertyPlan(
   sourceCode: SourceCode,
   namesByList: Map<Node, Set<string>>,
 ): Plan {
-  if (parent.value !== node) return left(LEFT_EMPTY_POSITION);
+  if (parent.value !== node) return leftPlan(LEFT_EMPTY_POSITION);
   const key = parent.key;
   if (
     !isNode(key) ||
@@ -295,9 +296,9 @@ function propertyPlan(
     parent.shorthand === true ||
     key.name === undefined
   ) {
-    return left(LEFT_EMPTY_UNSAFE_HOIST);
+    return leftPlan(LEFT_EMPTY_UNSAFE_HOIST);
   }
-  if (!arrayType.readonly) return left(LEFT_EMPTY_MUTABLE);
+  if (!arrayType.readonly) return leftPlan(LEFT_EMPTY_MUTABLE);
   return hoistPlan(node, typeText, key.name, sourceCode, namesByList);
 }
 
@@ -311,16 +312,18 @@ function planOf(
     node.typeAnnotation.range?.[1],
   );
   const arrayType = arrayTypeOf(node.typeAnnotation);
-  if (arrayType === undefined) return left(LEFT_EMPTY_NOT_ARRAY_TYPE);
+  if (arrayType === undefined) return leftPlan(LEFT_EMPTY_NOT_ARRAY_TYPE);
   const parent = node.parent;
   if (parent?.type === 'VariableDeclarator') {
     const declarator = declaratorPlan(node, parent, typeText);
     const commented = hasCommentIn(sourceCode, node.range[0], node.range[1]);
-    if (declarator !== undefined) return commented ? left(LEFT_EMPTY_UNSAFE_HOIST) : declarator;
+    if (declarator !== undefined) {
+      return commented ? leftPlan(LEFT_EMPTY_UNSAFE_HOIST) : declarator;
+    }
   }
   return parent?.type === 'Property'
     ? propertyPlan(node, parent, typeText, arrayType, sourceCode, namesByList)
-    : left(LEFT_EMPTY_POSITION);
+    : leftPlan(LEFT_EMPTY_POSITION);
 }
 
 function recorderRule(records: RecordOfSite[]): Rule.RuleModule {
@@ -342,25 +345,6 @@ function recorderRule(records: RecordOfSite[]): Rule.RuleModule {
   };
 }
 
-function planFor(
-  records: readonly RecordOfSite[],
-  message: { readonly line: number; readonly column: number },
-): Plan | undefined {
-  return records.find((record) => record.line === message.line && record.column === message.column)
-    ?.plan;
-}
-
-function left(suggestion: string): Plan {
-  return { kind: 'left', suggestion };
-}
-
-function siteOf(file: string, line: number, plan: Plan): FixSite {
-  const base = { file, line, rule: EMPTY_ASSERTION_RULE };
-  return plan.kind === 'rewrite'
-    ? { ...base, outcome: 'mechanical' }
-    : { ...base, outcome: 'left', suggestion: plan.suggestion };
-}
-
 export const emptyAssertionFixes: FixGenerator = Object.freeze<FixGenerator>({
   id: 'empty-assertion',
   generate: async (context) => {
@@ -376,25 +360,18 @@ export const emptyAssertionFixes: FixGenerator = Object.freeze<FixGenerator>({
         [RECORDER_PLUGIN]: { rules: { 'empty-assertions': recorderRule(records) } },
       },
       rules: {
-        [EMPTY_ASSERTION_RULE]: ['error', { assertionStyle: 'never' }],
+        [TYPE_ASSERTION_RULE]: ['error', { assertionStyle: 'never' }],
         [RECORDER_RULE]: 'error',
       },
       typed: false,
     });
-    const edits: FileEdit[] = [];
-    for (const file of files) {
-      const edit = await editFileOf(
-        context,
-        eslint,
-        records,
-        file,
-        EMPTY_ASSERTION_RULE,
-        planFor,
-        siteOf,
-        (plan) => (plan.kind === 'rewrite' ? plan.edits : []),
-      );
-      if (edit !== undefined) edits.push(edit);
-    }
-    return edits;
+    return editFilesOf(context, files, {
+      eslint,
+      records,
+      rule: TYPE_ASSERTION_RULE,
+      planFor: planAt,
+      siteOf: siteOfRule(TYPE_ASSERTION_RULE),
+      editsOf: (plan) => (plan.kind === 'rewrite' ? plan.edits : []),
+    });
   },
 });

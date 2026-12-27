@@ -1,7 +1,7 @@
 export {
   DEFAULT_FAKE_CLOCK_START,
-  expectFailure,
-  expectOk,
+  assertFailure,
+  assertOk,
   fakeClock,
   fakeIds,
 } from '@better-effect/test';

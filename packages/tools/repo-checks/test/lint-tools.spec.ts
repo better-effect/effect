@@ -49,39 +49,43 @@ function projectFiles(folder: string): readonly string[] {
   return entries.map((entry) => path.join(ROOT, entry));
 }
 
+function commandText(entry: unknown): string {
+  const text: unknown = typeof entry === 'string' ? entry : child(entry, 'command');
+  return typeof text === 'string' ? text : '';
+}
+
+function breaksLintOrder(file: string): boolean {
+  const project = parseJSON(readFileSync(file, 'utf8'));
+  const options = child(child(child(project, 'targets'), 'lint'), 'options');
+  const listed: unknown = child(options, 'commands');
+  const commands = Array.isArray(listed) ? listed.map((entry) => commandText(entry)) : [];
+  const isKnown = commands.every(
+    (command) => /^(?:oxlint|eslint) /.test(command) && !command.includes('rslint'),
+  );
+  const isOrdered =
+    commands[0]?.startsWith('oxlint ') === true &&
+    commands.some((command) => command.startsWith('eslint '));
+  const isSerial = child(options, 'parallel') === false && child(options, 'command') === undefined;
+  return !(isKnown && isOrdered && isSerial);
+}
+
 describe('[lint-tools][DL-366] lint targets use ESLint and oxlint', () => {
   it('[LT-01] every file removed by GREEN is absent', () => {
     expect(DELETED_FILES.filter((file) => existsSync(path.join(ROOT, file)))).toEqual([]);
   });
 
-  it('[LT-02] every project lint target runs oxlint and ESLint without rslint', () => {
+  it('[LT-02] [regression] every project lint target runs oxlint and then ESLint without rslint', () => {
     const files = [
       ...projectFiles('packages'),
       ...projectFiles('tools'),
       ...projectFiles('ze-factory'),
     ];
-    const results = files.map((file) => {
-      const project = parseJSON(readFileSync(file, 'utf8'));
-      const lint = parseObject(child(child(project, 'targets'), 'lint'));
-      const options = parseObject(child(lint, 'options'));
-      const commandList: unknown = child(options, 'commands');
-      const commands: string[] = [];
-      const command: unknown = child(options, 'command');
-      if (typeof command === 'string') commands.push(command);
-      if (Array.isArray(commandList)) {
-        for (const item of commandList) {
-          if (typeof item === 'string') commands.push(item);
-        }
-      }
-      return commands.join('\n');
-    });
-    expect(results.length).toBeGreaterThan(0);
-    expect(results.every((command) => command.includes('oxlint'))).toBe(true);
-    expect(results.every((command) => command.includes('eslint'))).toBe(true);
-    expect(results.some((command) => command.includes('rslint'))).toBe(false);
+    expect(files.length).toBeGreaterThan(0);
+    const broken = files.filter(breaksLintOrder).map((file) => path.relative(ROOT, file));
+    expect(broken).toStrictEqual([]);
   });
 
-  it('[LT-03] every lintConfig input names an existing file or path', () => {
+  it('[LT-03] [regression] every lintConfig input names an existing file or path', () => {
     const nx = jsonFile('nx.json');
     const inputs: unknown = child(child(nx, 'namedInputs'), 'lintConfig');
     const patterns = Array.isArray(inputs)

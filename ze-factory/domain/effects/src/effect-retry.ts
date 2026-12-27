@@ -5,7 +5,8 @@ import type { Receipt } from '@better-effect/zf-state';
 import type { EffectOf, WriteFailure, WriteJob } from './effect-types.ts';
 import { detailOf } from './effect-detail.ts';
 import { STAGE } from './effect-kinds.ts';
-import { readBack } from './effect-back.ts';
+import { lookBack } from './effect-look-back.ts';
+import type { Unread } from './effect-look-back.ts';
 import { ownershipGate, unknownCauseOf } from './effect-own.ts';
 import { ownerNow } from './effect-recheck.ts';
 import { isLeftStage, writeEffect } from './effect-write.ts';
@@ -19,6 +20,7 @@ export type Written =
   | { readonly kind: 'defect'; readonly cause: string }
   | { readonly kind: 'unowned'; readonly cause: string; readonly unwritten?: boolean }
   | { readonly kind: 'content-refused'; readonly why: string }
+  | Unread
   | {
       readonly kind: 'used-up';
       readonly cls: FailureClass;
@@ -99,8 +101,9 @@ function stopOf(job: WriteJob, first: boolean): Op<Written | undefined> {
 
 function ambiguousEnd(job: WriteJob, count: number): Op<Written | undefined> {
   return op('write-ambiguous-end')(async (ctx) => {
-    const back = await ctx.use(attempt(readBack(job)));
-    if (back.kind === 'ok' && back.value !== undefined) return { kind: 'ok', receipt: back.value };
+    const looked = await ctx.use(lookBack(job));
+    if (looked.kind === 'unread') return looked;
+    if (looked.receipt !== undefined) return { kind: 'ok', receipt: looked.receipt };
     const gate = await ctx.use(ownershipGate(job.d, job.i.run));
     if (gate.kind === 'lost') return { kind: 'lost', holderState: gate.holderState };
     return gate.kind === 'unknown-used-up'

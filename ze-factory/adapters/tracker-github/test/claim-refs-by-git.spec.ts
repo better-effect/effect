@@ -212,12 +212,13 @@ describe('claim refs by git: unit tests generated from this BDD description: Giv
     expect(await rig.done(rig.port.createRef(REF, SHA))).toBe('ok:created');
   });
 
-  it('[CRG-09] a gate branch goes through git, and any other branch goes to the API (valid, invalid)', async () => {
+  it('[CRG-09] a gate branch and a test branch go through git, and any other branch goes to the API (valid, invalid)', async () => {
     const rig = rigOf(folder);
     expect(await rig.done(rig.port.deleteRef('zf-gates/red/issue-7'))).toBe('ok:deleted');
+    expect(await rig.done(rig.port.deleteRef('zf-tests/ze/w/one/1/issue-7'))).toBe('ok:deleted');
     expect(rig.spawned).toStrictEqual([]);
     expect(await rig.done(rig.port.deleteRef('issue-7'))).toBe('ok:deleted');
-    expect(rig.asked).toHaveLength(1);
+    expect(rig.asked).toHaveLength(2);
     expect(rig.spawned).toHaveLength(1);
   });
 

@@ -113,6 +113,7 @@ export function trackerInputOf(
     readonly remoteRefs: TrackerInput['remoteRefs'];
     readonly claimRefs?: TrackerInput['claimRefs'];
     readonly restAssign?: boolean;
+    readonly questionScan?: TrackerInput['questionScan'];
   },
   repository: string,
   trustedLogins: readonly string[],
@@ -128,6 +129,12 @@ export function trackerInputOf(
     ...(parts.restAssign === undefined ? {} : { restAssign: parts.restAssign }),
     bodyFolder: path.join(parts.home, HOME_FILES.bodies),
     etagFile: path.join(parts.home, HOME_FILES.etags),
+    ...(parts.questionScan === undefined
+      ? {}
+      : {
+          questionScan: parts.questionScan,
+          questionFile: path.join(parts.home, HOME_FILES.questionScan),
+        }),
     exec: parts.exec,
     ...(timeoutMs === undefined ? {} : { timeout: timeoutMs }),
     ...(budget === undefined ? {} : { budget }),

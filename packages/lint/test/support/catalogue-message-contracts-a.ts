@@ -34,6 +34,22 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
       '`{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)',
       'use `yieldNow` from `@better-effect/core`',
     ],
+    promiseConstructor: [
+      '`{{name}}` makes a raw promise, which only `@better-effect/kernel` may do (DL-191)',
+      'take `promise`, `resolve` and `reject` from `Promise.withResolvers()`',
+    ],
+    promiseThen: [
+      '`.{{name}}(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191)',
+      'move the callback into an `async` function that awaits the promise, and call that function in place of the chain',
+    ],
+    promiseFinally: [
+      '`.{{name}}(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191)',
+      'move the callback into the `finally` block of an `async` function that awaits the promise in its `try` block, and call that function in place of the chain',
+    ],
+    abortListener: [
+      '`{{name}}` on an abort signal is raw cancellation code, which only `@better-effect/kernel` may hold (DL-191 reason b)',
+      'pass `signal` in the options of the call that waits, so that the call ends on abort',
+    ],
   },
   'no-raw-throw': {
     rawThrow: [
@@ -101,6 +117,14 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
     ambientClock: [
       '`Date.now`, `new Date`, `setTimeout`, `setInterval` or `Math.random` inside an op cannot be controlled in tests',
       'Replace the ambient call with `now()` for the time, `await sleep(ms)` for a wait and `random()` for a random number, all from the op context',
+    ],
+    ambientUUID: [
+      '`crypto.randomUUID` inside an op makes an ID that tests cannot predict',
+      'Declare `deps: { ids: IdSource }` on the op with `IdSource` from `@better-effect/core`, call `deps.ids.randomUUID()`, wire `cryptoIds` from `@better-effect/core` in the app, pass `fakeIds({ seed: 1 })` from `@better-effect/test` in tests, and do not write your own ID wrapper; see `#rule-no-ambient-clock`',
+    ],
+    ambientRandomBytes: [
+      '`crypto.getRandomValues` inside an op makes random bytes that tests cannot predict',
+      'Declare `deps: { ids: IdSource }` on the op with `IdSource` from `@better-effect/core`, call `deps.ids.randomBytes(length)` for a new `Uint8Array`, wire `cryptoIds` from `@better-effect/core` in the app, pass `fakeIds({ seed: 1 })` from `@better-effect/test` in tests, and do not write your own ID wrapper; see `#rule-no-ambient-clock`',
     ],
     useNow: [
       'The op context has a clock that tests can control',
@@ -217,9 +241,9 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
       'The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost',
       'check `kind` of the result before you use the value',
     ],
-    expectOk: [
+    assertOk: [
       'A test drops the result of `run` or `settle`',
-      'wrap the awaited call in `expectOk(...)`',
+      'wrap the awaited call in `assertOk(...)`',
     ],
   },
   'no-instanceof-failure': {

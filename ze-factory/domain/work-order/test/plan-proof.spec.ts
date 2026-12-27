@@ -5,7 +5,9 @@ import type { Marker } from '@better-effect/zf-process-rules';
 import { valueOf } from '@better-effect/zf-process-rules/testkit';
 import { memoryFolder } from '@better-effect/zf-state/testkit';
 import { sampleResult } from '@better-effect/zf-testkit';
+import { targetLogName } from '../src/run-rules.ts';
 import {
+  measuresOnly,
   namedPatch,
   PATCH_APPLIED,
   patchAsksOf,
@@ -80,13 +82,13 @@ function folder(
 async function proofOf(
   files: ReturnType<typeof memoryFolder>,
   markers: readonly Marker[] = MARKERS,
-  state: 'plan-review' | 'red-review' | 'green' = 'plan-review',
+  state: 'plan' | 'plan-review' | 'red-review' | 'green' = 'plan-review',
 ) {
   const site = { files, runDir: SITE_DIR, runId: CURRENT };
   return valueOf(await run(planProofInputs(site, state, markers)));
 }
 
-describe('the proof patch of the plan: unit tests generated from this BDD description: Given the markers of an item and the run folders of this machine, When the order of a plan review or a red review is built, Then the last patch that the director ran for the plan run that handed off, and the report of that run, are inputs (ADPP-01, ADPP-02), each patch is paired with the report of its own round and place (ADPP-03), a later patch that did not run is passed over and named (ADPP-04), no run, no folder, no patch and no patch that ran each give one file that says why (ADPP-05), a large patch, a broken result file and a failed read never stop the order (ADPP-06), another state gets nothing (ADPP-07), and a request can name the patch by its path (ADPP-08)', () => {
+describe('the proof patch of the plan: unit tests generated from this BDD description: Given the markers of an item and the run folders of this machine, When the order of a plan review or a red review is built, Then the last patch that the director ran for the plan run that handed off, and the report of that run, are inputs (ADPP-01, ADPP-02), each patch is paired with the report of its own round and place (ADPP-03), a later patch that did not run is passed over and named (ADPP-04), no run, no folder, no patch and no patch that ran each give one file that says why (ADPP-05), a large patch, a broken result file and a failed read never stop the order (ADPP-06), another state gets nothing (ADPP-07), a request can name the patch by its path (ADPP-08), a `run-target` patch is the proof only when no `run-tests` patch ran and it changes more than empty lines (ADPP-09), and a later plan round gets the proof while a first one gets no file (ADPP-10), and a patch that the plan run named by its path is read from its folder (ADPP-11)', () => {
   it('[ADPP-01] a plan run with two patched requests carries the last patch, the specs and the report (valid)', async () => {
     const files = folder([asking(tests(FIRST)), asking(tests(LAST))], {
       'test-report-r1.md': REPORT,
@@ -166,6 +168,49 @@ describe('the proof patch of the plan: unit tests generated from this BDD descri
   it('[ADPP-07] an order of another state gets no such input (invalid)', async () => {
     const files = folder([asking(tests(LAST))], { 'test-report-r1.md': REPORT });
     expect(await proofOf(files, MARKERS, 'green')).toStrictEqual([]);
+  });
+
+  it('[ADPP-09] a patch of run-target is the proof when no spec ran with a patch, and an empty-line measurement or a target that did not start is none (valid, invalid, exceptional)', async () => {
+    const target = (patch: string): ResultRequest => ({
+      kind: 'run-target',
+      target: 'typecheck',
+      project: 'core',
+      patch,
+    });
+    const real = '--- a/x.ts\n+++ b/x.ts\n@@ -1 +1,2 @@\n a\n+const b = 1;\n';
+    const blank = '--- a/x.ts\n+++ b/x.ts\n@@ -1 +1,2 @@\n a\n+\n';
+    const name = targetLogName(1, 1, 'core', 'typecheck');
+    const ran = `$ nx\nran on: a tree, ${PATCH_APPLIED}\nexit code: 0\n`;
+    const good = await proofOf(folder([asking(target(real))], { [name]: ran }));
+    expect(good[1]?.text).toBe(real);
+    expect(good[0]?.text).toContain('The target: `core:typecheck`.');
+    const measured = await proofOf(folder([asking(target(blank))], { [name]: ran }));
+    expect(measured).toHaveLength(1);
+    const unstarted = ran.replace('exit code: 0', 'exit code: none');
+    expect(await proofOf(folder([asking(target(real))], { [name]: unstarted }))).toHaveLength(1);
+    const both = folder([asking(tests(FIRST)), asking(target(real))], {
+      'test-report-r1.md': REPORT,
+      [targetLogName(2, 1, 'core', 'typecheck')]: ran,
+    });
+    expect((await proofOf(both))[1]?.text).toBe(FIRST);
+    expect(measuresOnly(blank)).toBe(true);
+    expect(measuresOnly('-gone\n')).toBe(false);
+  });
+
+  it('[ADPP-10] a plan order after an earlier plan hand-off gets the proof, and a first plan order gets no file (valid, invalid)', async () => {
+    const files = folder([asking(tests(LAST))], { 'test-report-r1.md': REPORT });
+    expect((await proofOf(files, MARKERS, 'plan'))[1]?.text).toBe(LAST);
+    expect(await proofOf(files, [], 'plan')).toStrictEqual([]);
+  });
+
+  it('[ADPP-11] a plan run that named the patch of an earlier round by its path gives the text of that patch, and a path with no file is no proof (valid, invalid)', async () => {
+    const named = folder([asking(tests(PLAN_PROOF_REF))], {
+      'test-report-r1.md': REPORT,
+      'plan-proof.patch': FIRST,
+    });
+    expect((await proofOf(named))[1]?.text).toBe(FIRST);
+    const lost = folder([asking(tests(PLAN_PROOF_REF))], { 'test-report-r1.md': REPORT });
+    expect(await proofOf(lost)).toHaveLength(1);
   });
 
   it('[ADPP-08] a request that names the path of the patch gets its text, any other patch stays, and a name with no file is refused (valid, invalid)', async () => {

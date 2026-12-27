@@ -11,25 +11,22 @@ import {
   SRC,
   STRICT_BOOLEAN_SCOPE,
   STRICT_EQUAL_SPECS,
+  TOOL_PACKAGE_SRC,
   TOOL_SCRIPTS,
   TOOLS,
   TS,
 } from './scope-names.ts';
 import type { Scope } from './scope-names.ts';
 import { PRESET_ROWS } from './borrowed-presets.ts';
-import {
-  CHANGED_ON,
-  changedError,
-  on,
-  rootOff,
-  rowBuilders,
-} from '@better-effect/tools-lint-config';
+import { CHANGED_ON, ROOT_WARN, on, rootOff, rowBuilders } from '@better-effect/tools-lint-config';
+import { PUBLIC_EXPORTS_OPTIONS } from './rule-settings.ts';
 import type { BorrowedRow, RowBuilders } from '@better-effect/tools-lint-config';
-import { testOff } from './settings.ts';
+import { WARN_REASON, testOff } from './settings.ts';
 
 const ESLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
 const OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
 const FILE_WIDE_SCOPE: Scope = Object.freeze([...SRC, ...TOOLS, 'ai-sdlc-tool-files'] as const);
+const REFLECT_SCOPE: Scope = Object.freeze([...TOOL_PACKAGE_SRC, ...TOOL_SCRIPTS]);
 const ARRAY_TYPE_OPTIONS = Object.freeze({ default: 'array' });
 const INFERRABLE_TYPE_OPTIONS = Object.freeze({ ignoreParameters: true });
 const MEMBER_ACCESS_OPTIONS = Object.freeze({ accessibility: 'no-public' });
@@ -44,6 +41,16 @@ const SHADOW_OPTIONS = Object.freeze({
   ignoreFunctionTypeParameterNameValueShadow: true,
 });
 const TEMPLATE_TEXT_REASON = 'test code writes placeholder text in plain strings on purpose';
+const TITLE_OPTIONS = Object.freeze({
+  ignoreTypeOfDescribeName: true,
+  ignoreTypeOfTestName: true,
+  mustNotMatch: Object.freeze({
+    it: Object.freeze([
+      String.raw`^\[[^\]]+\][^ \[]`,
+      "Put one space between the id and the text of the title. Fix: it('[CS-01] reads the file', …).",
+    ]),
+  }),
+});
 const COMPLEXITY_LIMIT = 10;
 const LIBRARY_COMPLEXITY_LIMIT = 8;
 const DEPTH_LIMIT = 3;
@@ -71,9 +78,9 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     {
       id: '@typescript-eslint/no-shadow',
       host: ESLINT,
-      internal: [changedError(SHADOW_OPTIONS)],
+      internal: [on(TS, [SHADOW_OPTIONS])],
     },
-    { id: '@typescript-eslint/prefer-optional-chain', host: ESLINT, internal: [CHANGED_ON] },
+    plain('@typescript-eslint/prefer-optional-chain', ESLINT),
     {
       id: '@typescript-eslint/require-array-sort-compare',
       host: ESLINT,
@@ -153,6 +160,14 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       internal: [on(CHANGED_SOURCES), { ...CHANGED_ON, files: CHANGED_SOURCES }],
     },
     {
+      id: 'local/no-reflect-get',
+      host: OXLINT,
+      internal: [
+        { ...ROOT_WARN, files: REFLECT_SCOPE, reason: WARN_REASON },
+        { ...CHANGED_ON, files: REFLECT_SCOPE },
+      ],
+    },
+    {
       id: '@typescript-eslint/strict-boolean-expressions',
       host: ESLINT,
       internal: [on(STRICT_BOOLEAN_SCOPE, [STRICT_BOOLEAN_OPTIONS])],
@@ -170,6 +185,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     plain('unicorn/prefer-module', ESLINT),
     plain('unicorn/prefer-structured-clone', ESLINT),
     plain('unicorn/prefer-node-protocol', ESLINT),
+    plain('unicorn/throw-new-error', ESLINT),
     plain('promise/no-nesting', ESLINT),
     plain('promise/no-return-wrap', ESLINT),
     { id: 'unicorn/catch-error-name', host: ESLINT, internal: [on(TS, [CATCH_NAME_OPTIONS])] },
@@ -231,9 +247,22 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     plain('unicorn/no-abusive-eslint-disable', OXLINT),
     { id: 'local/no-file-wide-disable', host: OXLINT, internal: [on(FILE_WIDE_SCOPE)] },
     {
+      id: 'local/no-literal-expect',
+      host: OXLINT,
+      internal: [on(SPEC_FILES), { ...CHANGED_ON, files: SPEC_FILES }],
+    },
+    {
       id: 'local/exact-message-assertion',
       host: OXLINT,
       internal: [{ ...CHANGED_ON, files: SPEC_FILES }],
+    },
+    {
+      id: 'local/no-constant-restatement',
+      host: OXLINT,
+      internal: [
+        { ...ROOT_WARN, files: SPEC_FILES, options: PUBLIC_EXPORTS_OPTIONS },
+        { ...CHANGED_ON, files: SPEC_FILES },
+      ],
     },
     { id: 'unicorn/no-array-sort', host: ESLINT, internal: [on(TS, [IN_PLACE_OPTIONS])] },
     { id: 'unicorn/no-array-reverse', host: ESLINT, internal: [on(TS, [IN_PLACE_OPTIONS])] },
@@ -257,7 +286,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       internal: [on(DEPENDENCY_SCOPE)],
     },
     { id: 'no-console', host: ESLINT, internal: [on(CONSOLE_SCOPE)] },
-    specRule('jest/expect-expect', [{ assertFunctionNames: ['expect', 'expect*'] }]),
+    specRule('jest/expect-expect', [{ assertFunctionNames: ['expect', 'expect*', 'typeOnly'] }]),
     specRule('jest/valid-expect', [{ maxArgs: 2 }]),
     specRule('jest/no-commented-out-tests'),
     specRule('jest/no-disabled-tests'),
@@ -271,7 +300,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     { id: 'jest/prefer-strict-equal', host: ESLINT, internal: [on(STRICT_EQUAL_SPECS)] },
     specRule('jest/prefer-to-be'),
     specRule('jest/prefer-to-have-length'),
-    specRule('jest/valid-title', [{ ignoreTypeOfDescribeName: true, ignoreTypeOfTestName: true }]),
+    specRule('jest/valid-title', [TITLE_OPTIONS]),
     ...PRESET_ROWS,
   ]),
 );

@@ -24,7 +24,8 @@ import { prepare } from './effect-prepare.ts';
 import { detailOf } from './effect-detail.ts';
 import { retryLine, writeRetrying } from './effect-retry.ts';
 import type { Backed, EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
-import { readBack } from './effect-back.ts';
+import { lookBack } from './effect-look-back.ts';
+import type { Unread } from './effect-look-back.ts';
 import { followOn } from './effect-follow.ts';
 import { withParent } from './effect-link.ts';
 import { pushProblem } from './effect-push-plan.ts';
@@ -282,6 +283,14 @@ function usedUp(
   });
 }
 
+function unreadEnd(s: Step, read: Unread): EffectEnd {
+  const end = unreadableEnd(s.d, s.index, read, true);
+  if (end.kind !== 'kept') return end;
+  const budget = s.d.budgets[read.unreadable];
+  const retry = retryLine(read.unreadable, 'read-back', budget, budget);
+  return { ...end, cause: read.unreadable, retry };
+}
+
 function contentBlocked(s: Step, why: string): Op<EffectEnd> {
   return op('effect-content-blocked')(async (ctx) => {
     const gate = await ctx.use(ownershipGate(s.d, s.run));
@@ -353,6 +362,7 @@ function writeStep(
     if (done.kind === 'defect') return failedEnd(index, done.cause);
     if (done.kind === 'content-refused') return ctx.use(contentBlocked(s, done.why));
     if (done.kind === 'used-up') return ctx.use(usedUp(s, done));
+    if (done.kind === 'unread') return unreadEnd(s, done);
     const receipt = withParent(effect, done.receipt);
     await ctx.use(
       appendLedger(d.files, i.run.runDir, {
@@ -419,9 +429,10 @@ function afterIntent(s: Step, job: WriteJob, wrote: boolean): Op<Stop | 'open', 
     if (signed !== undefined && signed !== (await ctx.use(signatureOf(s.d, s.i, givenOf(s))))) {
       return { end: keptEnd(s.index) };
     }
-    const back = await ctx.use(attempt(readBack(job)));
-    if (back.kind !== 'ok' || back.value === undefined) return 'open';
-    const receipt = withParent(s.effect, back.value);
+    const looked = await ctx.use(lookBack(job));
+    if (looked.kind === 'unread') return { end: unreadEnd(s, looked) };
+    if (looked.receipt === undefined) return 'open';
+    const receipt = withParent(s.effect, looked.receipt);
     await ctx.use(landedEntry(s, receipt, true));
     await ctx.use(followOn(job, receipt));
     return undefined;
