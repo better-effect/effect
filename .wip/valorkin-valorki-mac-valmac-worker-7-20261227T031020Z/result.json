@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261227T031020Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 4 answers both findings of plan review round 3: a RED block resolves the tsconfig.spec.json conflict with all five entries, and suggest-extract ignores separators in hexadecimal numbers. It adds SPW-40 to SPW-45, the syntax-shapes table and a new Base. The tree merged with main could not be measured; RED checks it after the merge.",
+  "verification": "Read: the issue, the verdict, the round 3 answers and proof, the sources on origin/main and the merged scratch tree. inputs/plan-base-check.txt: exit code 1, 15 changed files; the merge stops only at packages/tools/repo-checks/tsconfig.spec.json, and the plan covers the change of suggest-extract.ts (#4939). Behaviour before and after: the table in the plan covers the public rule id and types (break, as before) and the reports of the four rules; this round adds one row, numbers such as 0xA_B and 0xAB become one combination. Reports: test-report-r1-2.md, tests only on e3e8653e: 55/16, 63/8, 34/10 and 80/28 tests/failed, 62 failed cases, all new. r1-3-lint-test.log, tests and sources: 434 files, 15235 tests, 0 failed. r3-1-lint-typecheck.log, all new tests: exit 0. r3-2-tools-changed-lint.log: 34 files, 0 findings. r1-1-tools-repo-checks-typecheck.log, the five tsconfig entries on main cdcd9c18: exit 0. Old-name search: 163 lines in 36 files on the branch and on the merged tree. Not verified: any run on the tree merged with main (r2-1 and r2-2 were refused because of the conflict), cli:test with the new sources, the full pnpm check.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/repository/knowledge/code.md"
+    ],
+    "offPath": []
+  }
+}
