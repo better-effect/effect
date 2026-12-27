@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-5@20261227T131903Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "return-a-pr-that-failed-to-merge",
+  "summary": "The queue removed PR #5096 for merge_conflict at 13:17:44 UTC. The approved head is unchanged and GitHub reports a dirty merge state. Return #2697 to green for conflict resolution.",
+  "verification": "inputs/pr-comments.json records test approval #8118784048 for RED-SHA f5f45de and code approval #8119720721 at 11:56:32Z for faa167b2fa9b7a82df7fc03d89728be5c708ada1, matching inputs/pr.json. All four threads in inputs/pr-threads.json are resolved. inputs/pr-checks.json shows 13/13 successful, including CI and review/verdict. inputs/queue-state.json shows enrollment at 12:05:00Z, removal for merge_conflict at 13:17:44Z and no active entry. Group logs were unavailable. inputs/pr.json confirms dirty and mergeable=false.\nEvidence from inputs/issue.md, diff.patch, the code verdict and GREEN READY round 3 in inputs/issue-comments.json (107 rule tests passed) follows.\nAC1 After excluding ok and failure, unreachable(flag ? r.kind : 'x') reports r with defect and aborted (NUR-64).\nAC2 A safe edit suggests panic(causeOf(r)) with valid imports. A sole private read prevents the edit under noUnusedLocals (NUR-09–11, 49–54, 71–80, 85–90, 100–104).\nAC3 Exhaustive stored tests leave never and no report (NUR-63).\nAC4 Untyped lint stays silent without throwing (NUR-18).\nAC5 Failure alone, argument-only proof, shadowing and incompatible Result members stay silent (NUR-61, 31–36, 42–47, 81–82).\nAC6 Maintainers see one typed repository rule with root warn and changed error (catalogue, exports and repo-rule-settings specs passed).\nAC7 Upgrading retains preset membership (presets.spec.ts passed).\nAC8 Maintainers expect all gates to pass. CI run 52100294078 passed static checks, unit, CLI, e2e, four tools shards, Gates and smoke. GREEN READY explicitly reports no full local pnpm check.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "conflict",
+      "bodyFile": "bodies/conflict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "merge",
+      "to": "green",
+      "row": "merge-return"
+    }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/common-knowledge/review/queue-state.md"],
+    "offPath": []
+  }
+}
