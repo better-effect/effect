@@ -10,4 +10,10 @@ export const JOBS: readonly JobPlugin[] = Object.freeze([
   triageJob,
 ]);
 
-export const JOB_NAMES: readonly JobName[] = Object.freeze(JOBS.map((job) => job.name));
+export const JOB_NAMES: readonly JobName[] = Object.freeze([
+  'sweep',
+  'watch',
+  'polish',
+  'heal',
+  'triage',
+]);
