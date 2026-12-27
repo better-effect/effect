@@ -585,7 +585,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - A pinned clock layer is a fake clock passed to the run
   - Fix: Use `fakeClock({ now, sleep: 'real' })` and `run(op, deps, { clock })`; see `#time`
 - TestClock moves with async mover calls
-  - Fix: Write `await clock.advance(ms)` to move by a delta and `await clock.set(time)` to move to a time; see `#time`
+  - Fix: Write `await clock.advance(ms)` to move by a delta and `await clock.setTime(time)` to move to a time; see `#time`
 - This duration text is not a plain literal of the duration grammar
   - Fix: Wrap it in `parseDurationMs(text)` from the generated duration helper; see `#time`
 - This duration has no automatic rewrite

@@ -1,6 +1,11 @@
 import { asResult, causeOf, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { GitError, PROOF_BRANCH_WORDS, REQUEST_BRANCH_WORDS } from '@better-effect/zf-model';
+import {
+  GitError,
+  PROOF_BRANCH_WORDS,
+  REQUEST_BRANCH_WORDS,
+  WIP_BRANCH_WORDS,
+} from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { TIMED_OUT } from './git-call.ts';
 import type { GitOut, GitRaw } from './git-call.ts';
@@ -22,6 +27,7 @@ const GATE_BRANCH: Readonly<RegExp> = Object.freeze(
     'u',
   ),
 );
+const WIP_BRANCH: Readonly<RegExp> = Object.freeze(new RegExp(`^${WIP_BRANCH_WORDS}$`, 'u'));
 const AUTH_TEXTS: readonly string[] = Object.freeze([
   'Permission denied',
   'Authentication failed',
@@ -59,7 +65,8 @@ export function pushWord(text: string): string {
 }
 
 function pushable(branch: string, adopted: string | undefined): boolean {
-  return ISSUE_BRANCH.test(branch) || GATE_BRANCH.test(branch) || branch === adopted;
+  const forms = [ISSUE_BRANCH, GATE_BRANCH, WIP_BRANCH];
+  return forms.some((form) => form.test(branch)) || branch === adopted;
 }
 
 function tracked(input: PushInput, sha: string, branch: string): Op<void, GitError> {

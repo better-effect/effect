@@ -1,6 +1,11 @@
 import { asResult, causeOf, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { GitError, PROOF_BRANCH_WORDS, REQUEST_BRANCH_WORDS } from '@better-effect/zf-model';
+import {
+  GitError,
+  PROOF_BRANCH_WORDS,
+  REQUEST_BRANCH_WORDS,
+  WIP_BRANCH_WORDS,
+} from '@better-effect/zf-model';
 import { CLAIM_REF_UNCLEAR } from '@better-effect/zf-ports';
 import type { ExecOutput, GitPort, RemoteRefMake } from '@better-effect/zf-ports';
 import { GIT_FETCH_LIMIT_MS } from './git-fetch.ts';
@@ -16,7 +21,7 @@ const DETAIL_LIMIT = 4096;
 const SHA_FORM: Readonly<RegExp> = Object.freeze(/^[0-9a-f]{40}$/u);
 const RUNNER_REF: Readonly<RegExp> = Object.freeze(
   new RegExp(
-    `^refs/heads/(?:claim/[a-z0-9]+(?:-[a-z0-9]+)*|zf-gates/(?:red|green)/issue-[0-9]+|${REQUEST_BRANCH_WORDS}|${PROOF_BRANCH_WORDS})$`,
+    `^refs/heads/(?:claim/[a-z0-9]+(?:-[a-z0-9]+)*|zf-gates/(?:red|green)/issue-[0-9]+|${REQUEST_BRANCH_WORDS}|${PROOF_BRANCH_WORDS}|${WIP_BRANCH_WORDS})$`,
     'u',
   ),
 );
@@ -68,7 +73,7 @@ export function claimRefMethods(
         return ctx.fail(
           failure(
             CLAIM_REF_INVALID,
-            'the ref is no claim ref, no gate branch, no test branch and no proof branch',
+            'the ref is no claim ref, no gate branch, no test branch, no proof branch and no wip branch',
           ),
         );
       }

@@ -35,7 +35,7 @@ import {
 import { timed } from './finish-common.ts';
 import { poolPlanOf } from './pool-plan.ts';
 import { graceOf } from './wiring-grace.ts';
-import { orderConfigOf, orderTimesOf } from './wiring-order-tuning.ts';
+import { orderConfigOf, orderTimesOf, wipPushOf } from './wiring-order-tuning.ts';
 import { startRefusalOf } from './wiring-gate-start.ts';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import { markerPrefixesOf } from '@better-effect/zf-process-rules';
@@ -59,7 +59,6 @@ import { adoptOf } from './wiring-ahead.ts';
 import { takeRoomOf } from './wiring-pool.ts';
 import { requestExecutorOf } from './wiring-requests.ts';
 import { keptFor } from './kept.ts';
-import { waitUnion } from './wait-union.ts';
 
 const launchMemoryFor = Object.freeze(keptFor(launchMemory));
 const stopMemoryFor = Object.freeze(keptFor(createStopMemory));
@@ -341,16 +340,22 @@ function patchOf(c: WiringContext, slot: string): (patch: RunPatch) => Op<void, 
     );
 }
 
-function waitNoted(c: WiringContext, slot: string): (waitMs: number) => Op<void, StateError> {
-  return (waitMs) =>
-    map(
+function waitNoted(
+  c: WiringContext,
+  slot: string,
+): (waitMs: number, runMs: number) => Op<void, StateError> {
+  return (waitMs, runMs) => {
+    const to = c.deps.clock.now() - runMs;
+    const wait = { from: to - waitMs, to };
+    return map(
       patchSlot(c.cell, slot, (record) =>
         record.run === null
           ? record
-          : { ...record, run: timed(record.run, withWait(record.run.timing, waitMs)) },
+          : { ...record, run: timed(record.run, withWait(record.run.timing, wait)) },
       ),
       () => undefined,
     );
+  };
 }
 
 export function privateDirOf(c: WiringContext, runID: string): string {
@@ -430,6 +435,7 @@ export function prepareContextOf(
     ...orderTimesOf(c),
     ...openPlansOf(c),
     ...orderConfigOf(c),
+    wip: wipPushOf(c.plan.config),
     ...takeRoomOf(c),
     privateDir: privateDirOf(c, input.claimed.runId),
     record: patchOf(c, input.claimed.slot),
@@ -438,9 +444,6 @@ export function prepareContextOf(
 }
 
 function requestExecOf(c: WiringContext, slot: string): Exec {
-  const beside = runsParallel(c);
-  const note = waitNoted(c, slot);
-  const added = waitUnion();
   const queued = queuedExec(
     c.heavy,
     {
@@ -448,11 +451,8 @@ function requestExecOf(c: WiringContext, slot: string): Exec {
       slot,
       issue: recordOf(c, slot)?.run?.issue ?? 0,
       cancelled: () => false,
-      beside,
-      noteWait: (waitMs, runMs) => {
-        const to = c.deps.clock.now() - runMs;
-        return note(beside ? added(to - waitMs, to) : waitMs);
-      },
+      beside: runsParallel(c),
+      noteWait: waitNoted(c, slot),
     },
     c.deps.exec,
   );
