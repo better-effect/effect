@@ -22,8 +22,10 @@ const NEXT = 'c'.repeat(40);
 const PATCH = 'diff --git a/x.ts b/x.ts\n--- a/x.ts\n+++ b/x.ts\n@@ -1 +1 @@\n-old\n+new\n';
 const CHANGE: Change = { base: HEAD, message: 'Repair the helper' };
 const OTHER: Change = { base: HEAD, message: 'Add the next case' };
+const OLDER: Change = { ...CHANGE, base: 'a'.repeat(40) };
 const ALONE = { base: HEAD, head: HEAD, digest: 'd', verified: true, commits: 1 };
 const HANDED = { ...ALONE, handoff: digestOf(CHANGE) };
+const REPORTED = { ...ALONE, head: NEXT, handoff: digestOf(OLDER) };
 const PASSING: readonly ExecRule[] = [
   { match: ['git', 'rev-list'] },
   { match: ['node', 'clean-room'], output: { stdout: 'clean-room: 0 shared lines' } },
@@ -51,6 +53,7 @@ interface Script {
   readonly effectsDone?: number;
   readonly status?: readonly string[];
   readonly rules?: readonly ExecRule[];
+  readonly head?: string;
 }
 
 function digestOf(change: Change): string {
@@ -61,7 +64,7 @@ function digestOf(change: Change): string {
 }
 
 async function finished(script: Script) {
-  const { change, proposal, effectsDone = 0, status = [], rules = PASSING } = script;
+  const { change, proposal, effectsDone = 0, status = [], rules = PASSING, head = HEAD } = script;
   const seed: FinishSeed = {
     state: 'green',
     orderPatch: {
@@ -72,7 +75,7 @@ async function finished(script: Script) {
     run: { effectsDone, ...(proposal === undefined ? {} : { proposal }) },
     result: { outcome: 'handed-off', releaseReason: 'handoff' },
     rules,
-    git: { head: HEAD, status },
+    git: { head, status },
   };
   const bench = finishBench(seed);
   const resultText = JSON.stringify({ ...bench.input.result, change, verification: 'the report' });
@@ -88,7 +91,7 @@ async function finished(script: Script) {
       ...git,
       status: (cwd: string) =>
         count('commitStaged') > 0 ? async () => Promise.resolve(ok([])) : git.status(cwd),
-      head: () => async () => Promise.resolve(ok(count('commitStaged') > 0 ? NEXT : HEAD)),
+      head: () => async () => Promise.resolve(ok(count('commitStaged') > 0 ? NEXT : head)),
       countCommits: (cwd: string, range: string) =>
         range.includes('..origin/issue-')
           ? async () => Promise.resolve(ok(0))
@@ -173,5 +176,27 @@ describe('a hand-off with a change on a verified head', () => {
   it('[HRE-09] a stored run with a recorded hand-off is a valid state (valid)', () => {
     const slot = { ...sampleSlot({ phase: 'ordered' }), run: { ...sampleRun(), proposal: HANDED } };
     expect(stateProblems({ ...sampleState(), slots: [slot] })).toStrictEqual([]);
+  });
+
+  it('[HRE-10] a hand-off with an older base that took resumed work is settled by its own record before and after its push (valid)', async () => {
+    const first = await finished({ change: OLDER });
+    const [proposal] = first.atPush;
+    expect(proposal).toMatchObject({ base: HEAD, head: HEAD, handoff: digestOf(OLDER) });
+    for (const effectsDone of [0, 1]) {
+      const recorded = proposal === undefined ? {} : { proposal };
+      const seen = await finished({ change: OLDER, effectsDone, ...recorded });
+      expect(seen.end).toMatchObject(HANDED_OFF);
+      expect(seen.count('commitStaged')).toBe(0);
+      expect(seen.pushed).toStrictEqual(effectsDone === 0 ? [HEAD] : []);
+    }
+  });
+
+  it('[HRE-11] the same hand-off is settled when the director added a commit after it took the resumed work (valid)', async () => {
+    for (const effectsDone of [0, 1]) {
+      const seen = await finished({ change: OLDER, proposal: REPORTED, effectsDone, head: NEXT });
+      expect(seen.end).toMatchObject(HANDED_OFF);
+      expect(seen.count('commitStaged')).toBe(0);
+      expect(seen.pushed).toStrictEqual(effectsDone === 0 ? [NEXT] : []);
+    }
   });
 });

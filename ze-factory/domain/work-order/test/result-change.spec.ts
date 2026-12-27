@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from '@rstest/core';
+import type { ResultFile } from '@better-effect/zf-model';
 import { sampleResult } from '@better-effect/zf-testkit';
 import {
   changeBodyProblems,
@@ -118,9 +119,17 @@ describe('result-change: unit tests generated from this BDD description: Given a
   it('[RCH-11] with a settled digest only the same change is the settled hand-off (valid, invalid)', () => {
     const text = JSON.stringify([change.base, change.message, change.patch, []]);
     const settledDigest = createHash('sha256').update(text).digest('hex');
-    const ctx = { done: [{}], state: 'green', settledBase: change.base, settledDigest } as const;
+    const ctx = { done: [{}], state: 'green', settledDigest } as const;
     expect(changeScopeProblems(whole, ctx)).toStrictEqual([]);
-    const other = { ...whole, change: { ...change, message: 'Update y' } };
-    expect(changeScopeProblems(other, ctx)).toHaveLength(1);
+    const others: readonly NonNullable<ResultFile['change']>[] = [
+      { ...change, base: 'c'.repeat(40) },
+      { ...change, message: 'Update y' },
+      { ...change, patch: 'diff --git a/y b/y\n' },
+      { ...change, remove: ['y'] },
+    ];
+    for (const other of others) {
+      const result = { ...whole, change: other };
+      expect(changeScopeProblems(result, ctx)).toHaveLength(1);
+    }
   });
 });
