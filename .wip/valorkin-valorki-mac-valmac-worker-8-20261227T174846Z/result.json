@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261227T174846Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "no-unwrap-alias now follows a plain assignment and an await, which closes the code review round 4 finding. The migration guide section rule-no-unwrap-alias is restored.",
+  "verification": "Scenario: an agent exports unwrap as open from an airlock; expected one unwrapAlias on open. Reports read: lint:test 15663/0 failed (holds NUA-01..17, FR-17, UE-28); temporary spec on ESLint and Oxlint, source patch on 3827e318: 72/0 failed; migration-guide.spec.ts 22/0; lint:typecheck exit 0; lint:lint 0 errors; changed-lint 19 files, 0 findings. Criteria 1-7, 11: NUA, FR, UE cases in lint:test, plus the temporary spec for assigned and awaited values under 2 and 4. Criterion 8: full check not run here; other tools groups and cli not run this round. Criterion 9: catalogue and preset specs in lint:test. Criterion 10: migration-guide.spec.ts; generated files are the director's. Criterion 12: changed-lint; rule-settings.ts not changed this round. No frozen file edited.",
+  "change": {
+    "base": "edea23a300c6c7e1371296d7184c258e2a643428",
+    "message": "fix(lint): no-unwrap-alias follows an assigned or awaited value and has its migration section"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "mark-pr-ready" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr.md" },
+    { "kind": "reply-thread", "pr": 5065, "thread": "PRRT_kwDOV_i25c7JO847", "bodyFile": "bodies/reply.md" },
+    { "kind": "resolve-thread", "pr": 5065, "thread": "PRRT_kwDOV_i25c7JO847" },
+    { "kind": "comment", "on": "issue", "marker": "implementation-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
