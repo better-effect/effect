@@ -147,4 +147,11 @@ describe('each published package loads with only its declared dependencies', () 
     expect(sectionOf('lint', 'devDependencies')).toMatchObject({ typescript: CATALOG });
     expect(dependenciesOf('lint')).not.toHaveProperty('typescript');
   });
+
+  it('[DD-1825-1] declares the two ESLint plugins whose rules the presets of the lint package name', () => {
+    expect(dependenciesOf('lint')).toMatchObject({
+      'eslint-plugin-promise': CATALOG,
+      'eslint-plugin-unicorn': CATALOG,
+    });
+  });
 });

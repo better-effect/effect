@@ -163,12 +163,14 @@ describe('catalogue and the registered rules', () => {
     for (const row of built) expect(isRegisteredByRow(row)).toBe(true);
   });
 
-  it('[catalogue] every built borrowed row with a user preset has its third-party id in borrowed.recommended or borrowed.typed', () => {
+  it('[catalogue] every built borrowed row with a user preset has its third-party id in a borrowed list', () => {
     const lists: Readonly<Record<string, readonly { readonly id: string }[] | undefined>> = {
       ...borrowed,
     };
     const listed = new Set(
-      [...(lists['recommended'] ?? []), ...(lists['typed'] ?? [])].map((rule) => rule.id),
+      [...(lists['recommended'] ?? []), ...(lists['typed'] ?? []), ...(lists['unicorn'] ?? [])].map(
+        (rule) => rule.id,
+      ),
     );
     const builtBorrowed = CATALOGUE.filter(
       (row) => row.kind === 'borrowed' && row.status === 'built',
@@ -187,8 +189,10 @@ describe('catalogue and the registered rules', () => {
       'no-floating-promises',
       'no-implied-eval',
       'no-misused-promises',
+      'no-multiple-resolved',
       'no-namespace',
       'no-new-func',
+      'no-thenable',
       'no-promise-executor-return',
       'no-unsafe-finally',
       'no-unsafe-type-assertion',
@@ -201,7 +205,7 @@ describe('catalogue and the registered rules', () => {
       'use-unknown-in-catch-callback-variable',
       ...STRICT_TYPE_CHECKED_EXPECTED.map((rule) => rule.id),
     ];
-    expect(expected).toHaveLength(90);
+    expect(expected).toHaveLength(92);
     expect(builtBorrowed.map((row) => row.id).toSorted()).toStrictEqual(expected.toSorted());
     const CORE_IDS: ReadonlySet<string> = new Set([
       'complexity',
@@ -215,8 +219,12 @@ describe('catalogue and the registered rules', () => {
       'no-unsafe-finally',
       'preserve-caught-error',
     ]);
+    const OTHER_NAMESPACES: Readonly<Record<string, string>> = {
+      'no-thenable': 'unicorn/no-thenable',
+      'no-multiple-resolved': 'promise/no-multiple-resolved',
+    };
     const thirdPartyId = (id: string): string =>
-      CORE_IDS.has(id) ? id : `@typescript-eslint/${id}`;
+      CORE_IDS.has(id) ? id : (OTHER_NAMESPACES[id] ?? `@typescript-eslint/${id}`);
     for (const row of builtBorrowed.filter((candidate) => candidate.presets.length > 0)) {
       expect(listed.has(thirdPartyId(row.id)), row.id).toBe(true);
     }
