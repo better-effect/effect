@@ -10,7 +10,7 @@ const HEADER = lines(
 );
 const q = (name: string): string => `ReturnType<typeof ${name}>`;
 const entries = (query: string): string => `<{ errors: ErrorOf<${query}>; deps: Deps<${query}> }>`;
-const mapped = (query: string): string => entries(`Op<unknown, ErrorOf<${query}>, Deps<${query}>>`);
+const mapped = (query: string): string => entries(query);
 
 type BodyLine = readonly [source: string, migrated: string];
 

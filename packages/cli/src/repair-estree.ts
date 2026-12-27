@@ -7,7 +7,10 @@ import {
   isBlock,
   isCallExpression,
   isComputedPropertyName,
+  isConditionalTypeNode,
+  isConstructorTypeNode,
   isElementAccessExpression,
+  isFunctionTypeNode,
   isIdentifier,
   isImportDeclaration,
   isImportSpecifier,
@@ -16,12 +19,16 @@ import {
   isNumericLiteral,
   isObjectLiteralExpression,
   isParenthesizedExpression,
+  isParenthesizedTypeNode,
   isPropertyAccessExpression,
   isPropertyAssignment,
+  isPropertySignature,
   isShorthandPropertyAssignment,
   isSpreadAssignment,
   isSpreadElement,
   isStringLiteral,
+  isTypeLiteralNode,
+  isUnionTypeNode,
 } from 'typescript';
 import type {
   CallExpression,
@@ -34,6 +41,7 @@ import type {
   ObjectLiteralElementLike,
   PropertyAccessExpression,
   PropertyName,
+  PropertySignature,
   SourceFile,
   Statement,
   TypeChecker,
@@ -101,6 +109,26 @@ function memberOf(
   };
 }
 
+function signatureOf(node: PropertySignature, convert: Convert): NodeRecord {
+  return {
+    type: 'TSPropertySignature',
+    computed: isComputedPropertyName(node.name),
+    optional: node.questionToken !== undefined,
+    key: keyOf(node.name, convert),
+    typeAnnotation:
+      node.type === undefined
+        ? undefined
+        : { type: 'TSTypeAnnotation', typeAnnotation: convert(node.type) },
+  };
+}
+
+function groupedTypeOf(node: Node): NodeRecord | undefined {
+  if (isUnionTypeNode(node)) return { type: 'TSUnionType' };
+  if (isConditionalTypeNode(node)) return { type: 'TSConditionalType' };
+  if (isFunctionTypeNode(node)) return { type: 'TSFunctionType' };
+  return isConstructorTypeNode(node) ? { type: 'TSConstructorType' } : undefined;
+}
+
 const CONVERTERS: readonly Converter[] = Object.freeze([
   (node) => (isIdentifier(node) ? { type: 'Identifier', name: node.text } : undefined),
   (node, convert) => (isParenthesizedExpression(node) ? convert(node.expression) : undefined),
@@ -128,6 +156,13 @@ const CONVERTERS: readonly Converter[] = Object.freeze([
           body: isBlock(node.body) ? { type: 'BlockStatement' } : convert(node.body),
         }
       : undefined,
+  (node, convert) => (isParenthesizedTypeNode(node) ? convert(node.type) : undefined),
+  (node, convert) =>
+    isTypeLiteralNode(node)
+      ? { type: 'TSTypeLiteral', members: node.members.map(convert) }
+      : undefined,
+  (node, convert) => (isPropertySignature(node) ? signatureOf(node, convert) : undefined),
+  (node) => groupedTypeOf(node),
 ]);
 
 const ORIGIN: unique symbol = Symbol.for('@better-effect/cli/repair-origin');

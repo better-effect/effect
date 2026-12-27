@@ -19,7 +19,7 @@ import { isEmitted } from '../../kit/emitted-names.ts';
 import { depKey } from '../../kit/names.ts';
 import { inScopeAt } from '../../kit/spec-scope.ts';
 import type { ContextMember } from '../../kit/text.ts';
-import { callSpecOf, effectFormOf, queryOf } from '../migrate-combinators/suggest.ts';
+import { callSpecOf, effectFormOf } from '../migrate-combinators/suggest.ts';
 import type { BodyEnv } from './body-env.ts';
 import { CONTEXT_NAMES, bodyLocals, capitalised } from './body-locals.ts';
 import { topYields } from './body-walk.ts';
@@ -287,8 +287,7 @@ export class Renderer {
     }
     const [operand] = nodesOf(call['arguments']);
     if (operand === undefined || !this.env.raisesOneErrorClass(operand)) return undefined;
-    const query = queryOf(operand, this.combinatorOf, (node) => this.text(node));
-    return query === undefined ? undefined : `ErrorOf<${query}>`;
+    return callSpecOf(operand, this.combinatorOf, (node) => this.text(node))?.error;
   }
 
   private knownCallee(

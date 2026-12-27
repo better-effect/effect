@@ -12,14 +12,16 @@ import {
   SPEC_PRESERVING,
   SPEC_UNKNOWN,
 } from './combinator-keys.ts';
-import type { Args, CallSpecParts, TextOf } from './query-parts.ts';
+import type { Args, CallSpecParts, Query, TextOf } from './query-parts.ts';
 import {
   isMapMember,
   literalKeyText,
   migratedOpQuery,
+  opQuery,
   opText,
   providedKeys,
   quoted,
+  typeQuery,
 } from './query-parts.ts';
 
 function memberQueries(
@@ -27,7 +29,7 @@ function memberQueries(
   coreOf: CoreCallee,
   allowObject: boolean,
   text?: TextOf,
-): readonly string[] | undefined {
+): readonly Query[] | undefined {
   let members: readonly unknown[];
   if (literal['type'] === 'ArrayExpression') {
     members = listOf(literal['elements']);
@@ -39,7 +41,7 @@ function memberQueries(
     return undefined;
   }
   if (members.length === 0) return undefined;
-  const queries: string[] = [];
+  const queries: Query[] = [];
   for (const member of members) {
     if (!isRecord(member) || member['type'] === 'SpreadElement') return undefined;
     const query = readQuery(member, coreOf, text);
@@ -49,67 +51,86 @@ function memberQueries(
   return queries;
 }
 
-function arrowQuery(mapper: NodeRecord, coreOf: CoreCallee, text?: TextOf): string | undefined {
+function arrowQuery(mapper: NodeRecord, coreOf: CoreCallee, text?: TextOf): Query | undefined {
   const body = mapper['type'] === 'ArrowFunctionExpression' ? mapper['body'] : undefined;
   return isRecord(body) && body['type'] !== 'BlockStatement'
     ? readQuery(body, coreOf, text)
     : undefined;
 }
 
-function pathCallQuery(mapper: NodeRecord, coreOf: CoreCallee): string | undefined {
+function pathCallQuery(mapper: NodeRecord, coreOf: CoreCallee): Query | undefined {
   const path = entityPath(mapper);
   const core = coreOf(mapper);
   return path === undefined || (core !== undefined && COMBINATORS.has(core))
     ? undefined
-    : `ReturnType<typeof ${path}>`;
+    : typeQuery(`ReturnType<typeof ${path}>`);
 }
 
 function memberQuery(
   mapper: NodeRecord | undefined,
   coreOf: CoreCallee,
   text?: TextOf,
-): string | undefined {
+): Query | undefined {
   return mapper === undefined
     ? undefined
     : (arrowQuery(mapper, coreOf, text) ?? pathCallQuery(mapper, coreOf));
 }
 
-function mappedQuery(node: NodeRecord, coreOf: CoreCallee, text?: TextOf): string | undefined {
+function mappedQuery(node: NodeRecord, coreOf: CoreCallee, text?: TextOf): Query | undefined {
   if (node['type'] !== 'CallExpression' || !isMapMember(node['callee'])) return undefined;
   const args = nodesOf(node['arguments']);
   return args.length === 1 ? memberQuery(args[0], coreOf, text) : undefined;
 }
 
-function forEachQuery(args: Args, coreOf: CoreCallee, text?: TextOf): string | undefined {
-  const query = memberQuery(args[1], coreOf, text);
-  return query === undefined ? undefined : opText(`ErrorOf<${query}>`, `Deps<${query}>`);
+function wrappedQuery(query: Query): Query {
+  return opQuery(opText(`ErrorOf<${query.text}>`, `Deps<${query.text}>`), {
+    error: query.error,
+    deps: query.deps,
+  });
 }
 
-export function innerQuery(args: Args, coreOf: CoreCallee, text?: TextOf): string | undefined {
+function forEachQuery(args: Args, coreOf: CoreCallee, text?: TextOf): Query | undefined {
+  const query = memberQuery(args[1], coreOf, text);
+  return query === undefined ? undefined : wrappedQuery(query);
+}
+
+export function innerQuery(args: Args, coreOf: CoreCallee, text?: TextOf): Query | undefined {
   const [operand] = args;
   return operand === undefined || operand['type'] === 'SpreadElement'
     ? undefined
     : readQuery(operand, coreOf, text);
 }
 
-function settleQuery(args: Args, coreOf: CoreCallee, text?: TextOf): string | undefined {
+function settleQuery(args: Args, coreOf: CoreCallee, text?: TextOf): Query | undefined {
   const inner = innerQuery(args, coreOf, text);
-  return inner === undefined ? undefined : opText('never', `Deps<${inner}>`);
+  return inner === undefined
+    ? undefined
+    : opQuery(opText('never', `Deps<${inner.text}>`), { error: 'never', deps: inner.deps });
 }
 
-function timeoutQuery(args: Args, coreOf: CoreCallee, text?: TextOf): string | undefined {
+function timeoutQuery(args: Args, coreOf: CoreCallee, text?: TextOf): Query | undefined {
   const inner = args.length === 2 ? innerQuery(args, coreOf, text) : undefined;
   return inner === undefined
     ? undefined
-    : opText(`ErrorOf<${inner}> | TimeoutLimitError`, `Deps<${inner}>`);
+    : opQuery(opText(`ErrorOf<${inner.text}> | TimeoutLimitError`, `Deps<${inner.text}>`), {
+        error: `${inner.error} | TimeoutLimitError`,
+        deps: inner.deps,
+      });
 }
 
-function provideQuery(args: Args, coreOf: CoreCallee, text?: TextOf): string | undefined {
+function provideQuery(args: Args, coreOf: CoreCallee, text?: TextOf): Query | undefined {
   const inner = args.length === 2 ? innerQuery(args, coreOf, text) : undefined;
   const keys = args[1] === undefined ? undefined : providedKeys(args[1]);
   return inner === undefined || keys === undefined
     ? undefined
-    : opText(`ErrorOf<${inner}>`, `Omit<Deps<${inner}>, ${keys}>`);
+    : opQuery(opText(`ErrorOf<${inner.text}>`, `Omit<Deps<${inner.text}>, ${keys}>`), {
+        error: inner.error,
+        deps: `Omit<${inner.deps}, ${keys}>`,
+      });
+}
+
+function joined(parts: readonly string[], separator: string): string {
+  return parts.join(separator);
 }
 
 function collectionQuery(
@@ -117,17 +138,35 @@ function collectionQuery(
   args: Args,
   coreOf: CoreCallee,
   text?: TextOf,
-): string | undefined {
+): Query | undefined {
   const [literal] = args;
   if (literal === undefined || (name !== 'all' && args.length !== 1)) return undefined;
   const mapped = mappedQuery(literal, coreOf, text);
-  if (mapped !== undefined) return opText(`ErrorOf<${mapped}>`, `Deps<${mapped}>`);
+  if (mapped !== undefined) return wrappedQuery(mapped);
   const queries = memberQueries(literal, coreOf, name === 'all', text);
   return queries === undefined
     ? undefined
-    : opText(
-        queries.map((query) => `ErrorOf<${query}>`).join(' | '),
-        queries.map((query) => `Deps<${query}>`).join(' & '),
+    : opQuery(
+        opText(
+          joined(
+            queries.map((query) => `ErrorOf<${query.text}>`),
+            ' | ',
+          ),
+          joined(
+            queries.map((query) => `Deps<${query.text}>`),
+            ' & ',
+          ),
+        ),
+        {
+          error: joined(
+            queries.map((query) => query.error),
+            ' | ',
+          ),
+          deps: joined(
+            queries.map((query) => query.deps),
+            ' & ',
+          ),
+        },
       );
 }
 
@@ -136,7 +175,7 @@ function preservingQuery(
   args: Args,
   coreOf: CoreCallee,
   text?: TextOf,
-): string | undefined {
+): Query | undefined {
   return EFFECT_PRESERVING.has(name) && args.length !== 2
     ? undefined
     : innerQuery(args, coreOf, text);
@@ -147,7 +186,7 @@ function combinatorQuery(
   args: Args,
   coreOf: CoreCallee,
   text?: TextOf,
-): string | undefined {
+): Query | undefined {
   if (SPEC_PRESERVING.has(name) || EFFECT_PRESERVING.has(name)) {
     return preservingQuery(name, args, coreOf, text);
   }
@@ -174,11 +213,8 @@ function readableCombinatorQuery(
   args: Args,
   coreOf: CoreCallee,
   text?: TextOf,
-): string | undefined {
-  if (RECOVERING.has(core)) {
-    const parts = recoveredParts(core, args, coreOf, text);
-    return parts === undefined ? undefined : opText(parts.error, parts.deps);
-  }
+): Query | undefined {
+  if (RECOVERING.has(core)) return recoveryQuery(core, args, coreOf, text);
   return SPEC_UNKNOWN.has(core) ? undefined : combinatorQuery(core, args, coreOf, text);
 }
 
@@ -191,14 +227,17 @@ function inlineHandlerQuery(
 ): string | undefined {
   const query = handler['async'] === true ? undefined : arrowQuery(handler, coreOf, text);
   if (query === undefined) return undefined;
-  return typeofRoots(query).every((root) => isModuleName(handler, root)) ? query : undefined;
+  return typeofRoots(query.text).every((root) => isModuleName(handler, root))
+    ? query.text
+    : undefined;
 }
 
 function handlerQuery(handler: unknown, coreOf: CoreCallee, text?: TextOf): string | undefined {
   if (!isRecord(handler)) return undefined;
-  return handler['type'] === 'ArrowFunctionExpression'
-    ? inlineHandlerQuery(handler, coreOf, text)
-    : pathCallQuery(handler, coreOf);
+  if (handler['type'] === 'ArrowFunctionExpression')
+    return inlineHandlerQuery(handler, coreOf, text);
+  const query = pathCallQuery(handler, coreOf);
+  return query === undefined ? undefined : query.text;
 }
 
 function objectHandlers(
@@ -247,29 +286,56 @@ function recoverKeys(args: Args): HandlerQueries | undefined {
   return keys.length === 0 ? undefined : keys;
 }
 
+function withHandlers(head: string, handlers: readonly string[], separator: string): string {
+  return [head, ...handlers].join(separator);
+}
+
+function recoveryQuery(
+  core: string,
+  args: Args,
+  coreOf: CoreCallee,
+  text?: TextOf,
+): Query | undefined {
+  const inner = innerQuery(args, coreOf, text);
+  if (inner === undefined) return undefined;
+  const handlers =
+    core === 'recover' ? recoverKeys(args) : recoverHandlers(core, args, coreOf, text);
+  if (handlers === undefined) return undefined;
+  const returned = core === 'recover' ? [] : handlers;
+  const tags = handlers.map(([tag]) => tag).join(' | ');
+  const handlerErrors = returned.map(([, query]) => `ErrorOf<${query}>`);
+  const handlerDeps = returned.map(([, query]) => `Deps<${query}>`);
+  return opQuery(
+    opText(
+      withHandlers(
+        `Exclude<ErrorOf<${inner.text}>, { readonly name: ${tags} }>`,
+        handlerErrors,
+        ' | ',
+      ),
+      withHandlers(`Deps<${inner.text}>`, handlerDeps, ' & '),
+    ),
+    {
+      error: withHandlers(
+        `Exclude<${inner.error}, { readonly name: ${tags} }>`,
+        handlerErrors,
+        ' | ',
+      ),
+      deps: withHandlers(inner.deps, handlerDeps, ' & '),
+    },
+  );
+}
+
 export function recoveredParts(
   core: string,
   args: Args,
   coreOf: CoreCallee,
   text?: TextOf,
 ): CallSpecParts | undefined {
-  const inner = innerQuery(args, coreOf, text);
-  if (inner === undefined) return undefined;
-  const handlers =
-    core === 'recover' ? recoverKeys(args) : recoverHandlers(core, args, coreOf, text);
-  if (handlers === undefined) return undefined;
-  const tags = handlers.map(([tag]) => tag).join(' | ');
-  const returned = core === 'recover' ? [] : handlers;
-  return {
-    error: [
-      `Exclude<ErrorOf<${inner}>, { readonly name: ${tags} }>`,
-      ...returned.map(([, query]) => `ErrorOf<${query}>`),
-    ].join(' | '),
-    deps: [`Deps<${inner}>`, ...returned.map(([, query]) => `Deps<${query}>`)].join(' & '),
-  };
+  const query = recoveryQuery(core, args, coreOf, text);
+  return query === undefined ? undefined : { error: query.error, deps: query.deps };
 }
 
-export function readQuery(node: NodeRecord, coreOf: CoreCallee, text?: TextOf): string | undefined {
+export function readQuery(node: NodeRecord, coreOf: CoreCallee, text?: TextOf): Query | undefined {
   if (node['type'] === 'CallExpression') {
     const migrated = text === undefined ? undefined : migratedOpQuery(node, text);
     if (migrated !== undefined) return migrated;
@@ -278,8 +344,8 @@ export function readQuery(node: NodeRecord, coreOf: CoreCallee, text?: TextOf): 
       return readableCombinatorQuery(core, nodesOf(node['arguments']), coreOf, text);
     }
     const path = entityPath(node['callee']);
-    return path === undefined ? undefined : `ReturnType<typeof ${path}>`;
+    return path === undefined ? undefined : typeQuery(`ReturnType<typeof ${path}>`);
   }
   const path = entityPath(node);
-  return path === undefined ? undefined : `typeof ${path}`;
+  return path === undefined ? undefined : typeQuery(`typeof ${path}`);
 }

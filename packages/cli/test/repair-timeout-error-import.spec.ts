@@ -66,7 +66,7 @@ describe('cli/repair-timeout-error-import', () => {
       expect(text).toContain('op<{ errors:');
       expect(text).toContain('TimeoutLimitError');
       expect(text).not.toMatch(/\bTimeout\b/);
-      expect(typeImports(text)).toStrictEqual(['Deps', 'ErrorOf', 'Op', 'TimeoutLimitError']);
+      expect(typeImports(text)).toStrictEqual(['Deps', 'ErrorOf', 'TimeoutLimitError']);
       expect(result.remaining).toStrictEqual([]);
       expect(result.exitCode).toBe(0);
     },
