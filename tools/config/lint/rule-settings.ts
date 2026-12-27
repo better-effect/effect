@@ -92,6 +92,7 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
     { gate: 'changed', level: 'off', files: KERNEL },
   ],
   'no-raw-throw': [on(TS)],
+  'no-unwrap-as-throw': [on(TS)],
   'no-weakmap-side-table': bothGates(SOURCES_ONLY),
   'airlock-at-edges': bothGates([
     changedError({
