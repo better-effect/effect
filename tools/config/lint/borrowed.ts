@@ -27,6 +27,11 @@ const ESLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
 const OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
 const FILE_WIDE_SCOPE: Scope = Object.freeze([...SRC, ...TOOLS, 'ai-sdlc-tool-files'] as const);
 const REFLECT_SCOPE: Scope = Object.freeze([...TOOL_PACKAGE_SRC, ...TOOL_SCRIPTS]);
+const SHARED_COPY_SCOPE: Scope = Object.freeze([
+  ...CHANGED_SOURCES,
+  ...TOOL_SCRIPTS,
+  ...SPEC_FILES,
+]);
 const ARRAY_TYPE_OPTIONS = Object.freeze({ default: 'array' });
 const INFERRABLE_TYPE_OPTIONS = Object.freeze({ ignoreParameters: true });
 const MEMBER_ACCESS_OPTIONS = Object.freeze({ accessibility: 'no-public' });
@@ -152,6 +157,14 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
         on(CHANGED_SOURCES),
         on(TOOL_SCRIPTS),
         { ...CHANGED_ON, files: [...CHANGED_SOURCES, ...TOOL_SCRIPTS] },
+      ],
+    },
+    {
+      id: 'local/no-shared-copy',
+      host: OXLINT,
+      internal: [
+        { ...ROOT_WARN, files: SHARED_COPY_SCOPE, reason: WARN_REASON },
+        { ...CHANGED_ON, files: SHARED_COPY_SCOPE },
       ],
     },
     {

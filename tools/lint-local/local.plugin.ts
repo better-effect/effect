@@ -7,6 +7,7 @@ import { noGuardCopy } from './no-guard-copy.ts';
 import { noLiteralExpect } from './no-literal-expect.ts';
 import { noModuleState } from './no-module-state.ts';
 import { noReflectGet } from './no-reflect-get.ts';
+import { noSharedCopy } from './no-shared-copy.ts';
 
 export default eslintCompatPlugin({
   meta: { name: 'local' },
@@ -19,5 +20,6 @@ export default eslintCompatPlugin({
     'no-literal-expect': noLiteralExpect,
     'no-module-state': noModuleState,
     'no-reflect-get': noReflectGet,
+    'no-shared-copy': noSharedCopy,
   },
 });
