@@ -1,3 +1,5 @@
+import { expect, it } from '@rstest/core';
+import { rowOf } from '../../src/catalogue.ts';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import type { ExpectedReport } from '../support/cases.ts';
@@ -7,6 +9,7 @@ const PRELUDE: readonly string[] = [...CLASSES, "import { panic } from '@better-
 
 const OPEN = 'export const find = op<{ errors: NotFound }>()(async () => {';
 const OPEN_WITH_FAIL = 'export const find = op<{ errors: NotFound }>()(async ({ fail }) => {';
+const LOCAL_BUILDER = 'type LocalBuilder = <Spec>() => (body: () => Promise<Spec>) => void;';
 
 function panicked(line: number, column: number, output?: string): ExpectedReport {
   return {
@@ -74,6 +77,39 @@ const valid: ValidCase[] = [
       'type Spec = { errors: NotFound };',
       'export const named = op<Spec>()(async () => panic(new NotFound({ id })));',
       'export const empty = op<{ errors: NotFound }>()(async () => panic());',
+    ),
+  },
+  {
+    name: '[PDP-13][no-throw-in-op][DL-122] a panic in a body passed to a parameter that hides the imported `op` is accepted',
+    code: lines(
+      ...PRELUDE,
+      LOCAL_BUILDER,
+      'export const build = (op: LocalBuilder) =>',
+      '  op<{ errors: NotFound }>()(async () => panic(new NotFound({ id })));',
+    ),
+  },
+  {
+    name: '[PDP-14][no-throw-in-op][DL-122] a panic in a body passed to a local constant that hides the imported `op` is accepted',
+    code: lines(
+      ...PRELUDE,
+      LOCAL_BUILDER,
+      'declare const local: { readonly build: LocalBuilder };',
+      'export const build = () => {',
+      '  const op = local.build;',
+      '  return op<{ errors: NotFound }>()(async () => panic(new NotFound({ id })));',
+      '};',
+    ),
+  },
+  {
+    name: '[PDP-15][no-throw-in-op][DL-122] a panic in a body passed to the `op` of a parameter that hides the core namespace is accepted',
+    code: lines(
+      "import * as core from '@better-effect/core';",
+      "import { panic } from '@better-effect/core';",
+      "class NotFound extends core.NamedError('NotFound')<{ id: string }> {}",
+      'declare const id: string;',
+      LOCAL_BUILDER,
+      'export const build = (core: { readonly op: LocalBuilder }) =>',
+      '  core.op<{ errors: NotFound }>()(async () => panic(new NotFound({ id })));',
     ),
   },
 ];
@@ -224,3 +260,14 @@ const invalid: InvalidCase[] = [
 ];
 
 runRuleCases('no-throw-in-op', rule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
+
+it('[PDP-16][no-throw-in-op][DL-122] the goal and the description name a panic of a declared failure next to a throw', () => {
+  expect({
+    goal: rowOf('no-throw-in-op')?.goal,
+    description: rule.meta?.docs?.description,
+  }).toStrictEqual({
+    goal: 'A throw in an op body is returned with fail, or ended with unreachable; a panic of a declared failure is returned with fail (G1, DL-122)',
+    description:
+      'Report a throw, or a panic of a declared failure, in an op body; return the failure with fail or call unreachable.',
+  });
+});
