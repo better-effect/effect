@@ -392,9 +392,9 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     });
 
   const withBeat = <A, E>(taken: LaneTaken, work: Op<A, E>): Op<A, E> => {
-    const beaten = scope<Result<A, E>, E>(async (s) => {
-      s.spawn(beatLoop(taken));
-      return s.spawn(work).done;
+    const beaten = scope<Result<A, E>, E>(async (group) => {
+      group.spawn(beatLoop(taken));
+      return group.spawn(work).done;
     });
     return async (given, ctx) => {
       const outer = await beaten(given, ctx);

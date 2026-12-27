@@ -102,8 +102,8 @@ export function holdWaitMs(policy: HoldPolicy, attempt: number, scope: HoldScope
   return Math.max(WAIT_FLOOR_MS, Math.min(wait, Math.round(policy.maxMs * (1 + JITTER_SPAN))));
 }
 
-export function sameHold(a: HoldKey, b: HoldKey): boolean {
-  return a.scope === b.scope && a.cause === b.cause;
+export function sameHold(left: HoldKey, right: HoldKey): boolean {
+  return left.scope === right.scope && left.cause === right.cause;
 }
 
 interface StartInput extends HoldKey {
