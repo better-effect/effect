@@ -5,6 +5,7 @@ import tseslint from 'typescript-eslint';
 import { STATIC_SCOPES } from '../config/lint/scopes.ts';
 import {
   isTypeGuard,
+  localName,
   MODULE_ALIASES,
   moduleExports,
   moduleFunctions,
@@ -76,11 +77,11 @@ function aliasesOf(
   const exported = new Map(modules.map(({ file, program }) => [file, moduleExports(program)]));
   return new Map(
     entries.flatMap(({ home, importPath }) => {
-      const declared = MODULE_ALIASES.get(home) ?? home;
-      return [...(exported.get(home) ?? [])].flatMap(([name, local]) =>
-        [importPath, declared].map((from): [string, string] => [
+      const own = exported.get(home) ?? new Map<string, string>();
+      return [...own].flatMap(([name, local]) =>
+        [importPath, MODULE_ALIASES.get(home) ?? home].map((from): [string, string] => [
           `${from}#${name}`,
-          `${declared}#${local}`,
+          localName(home, local, own),
         ]),
       );
     }),

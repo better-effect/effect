@@ -85,6 +85,7 @@ const NAME_KEYS: ReadonlySet<string> = new Set(['key', 'property']);
 
 interface Reader {
   readonly file: string;
+  readonly exported: ReadonlyMap<string, string>;
   readonly aliases: NameAliases;
   readonly self: ModuleFunction;
   readonly bindings: ReadonlyMap<unknown, Binding | null>;
@@ -180,13 +181,24 @@ function importedNameOf({ node, parent }: BindingDefinition, file: string): stri
   }
 }
 
-function outerName(binding: Binding, { file, aliases }: Reader): string {
+export function localName(
+  file: string,
+  name: string,
+  exported: ReadonlyMap<string, string>,
+): string {
+  const shared = MODULE_ALIASES.get(file);
+  return shared !== undefined && exported.get(name) === name
+    ? `module:${shared}#${name}`
+    : `declared:${file}#${name}`;
+}
+
+function outerName(binding: Binding, { file, exported, aliases }: Reader): string {
   const [definition] = binding.defs;
   if (definition === undefined) return `global:${binding.name}`;
   const imported =
     definition.type === 'ImportBinding' ? importedNameOf(definition, file) : undefined;
-  if (imported !== undefined) return `module:${aliases.get(imported) ?? imported}`;
-  return `module:${MODULE_ALIASES.get(file) ?? file}#${binding.name}`;
+  if (imported !== undefined) return aliases.get(imported) ?? `module:${imported}`;
+  return localName(file, binding.name, exported);
 }
 
 function identifierShape(node: UnknownRecord, reader: Reader): string {
@@ -280,15 +292,6 @@ function shapeOf(value: unknown, reader: Reader): string {
   return isRecord(node) ? nodeShape(node, reader) : JSON.stringify(node);
 }
 
-export function shapeReader(
-  { file, scopeManager }: SourceModule,
-  aliases: NameAliases,
-): (found: ModuleFunction) => string {
-  const bindings = bindingsOf(scopeManager);
-  return (self) =>
-    functionText(self.node, '', { file, aliases, self, bindings, locals: new Map() });
-}
-
 function isFunctionRecord(value: unknown): value is UnknownRecord {
   return isRecord(value) && FUNCTION_TYPES.has(typeOf(value)) && isRecord(value['body']);
 }
@@ -329,8 +332,18 @@ function declaredNames(declaration: unknown): readonly string[] {
     .filter((name) => name !== '');
 }
 
+function defaultFunctionExport(declaration: unknown): readonly (readonly [string, string])[] {
+  if (!isRecord(declaration) || typeOf(declaration) !== 'FunctionDeclaration') return [];
+  const name = nameOf(declaration['id']);
+  return name === '' ? [] : [['default', name]];
+}
+
 function valueExportsOf(statement: unknown): readonly (readonly [string, string])[] {
-  if (!isRecord(statement) || typeOf(statement) !== 'ExportNamedDeclaration') return [];
+  if (!isRecord(statement)) return [];
+  if (typeOf(statement) === 'ExportDefaultDeclaration') {
+    return defaultFunctionExport(statement['declaration']);
+  }
+  if (typeOf(statement) !== 'ExportNamedDeclaration') return [];
   const { declaration, specifiers, source, exportKind } = statement;
   if (exportKind === 'type') return [];
   if (isRecord(declaration)) return declaredNames(declaration).map((name) => [name, name]);
@@ -344,6 +357,16 @@ function valueExportsOf(statement: unknown): readonly (readonly [string, string]
 export function moduleExports(program: unknown): ReadonlyMap<string, string> {
   const body = isRecord(program) ? program['body'] : undefined;
   return new Map(isArray(body) ? body.flatMap(valueExportsOf) : []);
+}
+
+export function shapeReader(
+  { file, program, scopeManager }: SourceModule,
+  aliases: NameAliases,
+): (found: ModuleFunction) => string {
+  const bindings = bindingsOf(scopeManager);
+  const exported = moduleExports(program);
+  return (self) =>
+    functionText(self.node, '', { file, exported, aliases, self, bindings, locals: new Map() });
 }
 
 export function isTypeGuard(node: UnknownRecord): boolean {
