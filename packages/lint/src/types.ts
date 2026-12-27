@@ -62,6 +62,7 @@ export type RuleName =
   | 'no-mixed-rate-limiters'
   | 'no-nested-run'
   | 'no-nonexhaustive-switch'
+  | 'no-ok-flag-union'
   | 'no-orphan-promise'
   | 'no-pipe-chains'
   | 'no-platform-duplicate'
@@ -95,8 +96,8 @@ export type RuleName =
   | 'no-unmapped-failure'
   | 'no-untyped-failure'
   | 'no-unused-deps'
+  | 'no-unwrap-as-throw'
   | 'no-use-in-stream-callback'
-  | 'no-unwrap-alias'
   | 'no-wire-deps'
   | 'race-semantics'
   | 'bound-hard-deadlines'
@@ -191,9 +192,6 @@ export interface RuleOptions {
     readonly anywhere?: boolean;
     readonly airlockDirs?: readonly string[];
     readonly allowDirs?: readonly string[];
-    readonly unwrapModules?: readonly string[];
-  };
-  'no-unwrap-alias': {
     readonly unwrapModules?: readonly string[];
   };
   'no-unused-deps': {

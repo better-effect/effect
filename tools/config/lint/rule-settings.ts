@@ -12,7 +12,7 @@ import {
   on,
   rootOff,
 } from '@better-effect/tools-lint-config';
-import { RUNTIME_SOURCES_ONLY, SOURCES_ONLY } from './settings.ts';
+import { RUNTIME_SOURCES_ONLY, SOURCES_ONLY, WARN_REASON } from './settings.ts';
 
 const BORDER = ref('kernel-folder');
 
@@ -43,7 +43,6 @@ const TYPE_IMPORT_OPTIONS = Object.freeze({
   prefer: 'type-imports',
   fixStyle: 'separate-type-imports',
 });
-const WARN_REASON = 'warn for the repository; enforced on touched files';
 const ROOT_WARN_ALL: InternalSetting = Object.freeze({ ...ROOT_WARN, reason: WARN_REASON });
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 export const PUBLIC_EXPORTS_OPTIONS: readonly unknown[] = Object.freeze([
@@ -81,6 +80,7 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
   'no-top-level-await': bothGates(SOURCES_ONLY),
   'no-runtime-sniffing': bothGates(RUNTIME_SOURCES_ONLY),
   'no-magic-option-values': [ROOT_WARN, CHANGED_ON],
+  'no-ok-flag-union': [ROOT_WARN, CHANGED_ON],
   'kernel-boundary': [
     ROOT_WARN_ALL,
     rootOff(KERNEL, 'the kernel is the one folder that may use raw primitives (DL-191)'),
@@ -88,6 +88,7 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
     { gate: 'changed', level: 'off', files: KERNEL },
   ],
   'no-raw-throw': [on(TS)],
+  'no-unwrap-as-throw': [on(TS)],
   'no-weakmap-side-table': bothGates(SOURCES_ONLY),
   'airlock-at-edges': bothGates([
     changedError({
@@ -110,7 +111,6 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
     }),
     { gate: 'root', level: 'error', options: [{ unwrapModules: ref('unwrap-modules') }] },
   ],
-  'no-unwrap-alias': bothGates([changedError({ unwrapModules: ref('unwrap-modules') })]),
   'no-floating-promises': [
     on(TS, [{ ignoreVoid: false, ignoreIIFE: false }]),
     changedError({ ignoreVoid: false, ignoreIIFE: false }),

@@ -50,9 +50,6 @@ export interface RuleOptions {
         readonly allowDirs?: readonly string[];
         readonly unwrapModules?: readonly string[];
     };
-    'no-unwrap-alias': {
-        readonly unwrapModules?: readonly string[];
-    };
     'no-unused-deps': {
         readonly allow?: readonly string[];
     };

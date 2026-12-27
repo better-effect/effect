@@ -17,6 +17,9 @@
       "path": "../sync/tsconfig.lib.json"
     },
     {
+      "path": "../sql-pg/tsconfig.lib.json"
+    },
+    {
       "path": "../schema/tsconfig.lib.json"
     },
     {

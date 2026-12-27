@@ -68,6 +68,8 @@ import type { ReloadedRules, ReloadMemory, ReloadPort } from './reload-types.ts'
 import type { AheadMemory } from './ahead-state.ts';
 import { newPoolMemory } from './pool-state.ts';
 import type { PoolMemory } from './pool-state.ts';
+import { newQuestionRows } from '@better-effect/zf-work-order';
+import type { QuestionRows } from '@better-effect/zf-work-order';
 
 export interface ToolEntries {
   readonly otel: string;
@@ -224,6 +226,7 @@ export interface LoopMemory {
   readonly ahead: AheadMemory;
   readonly pool: PoolMemory;
   readonly ready: ReadyMemory;
+  readonly questionRows: QuestionRows;
   readonly startBeat: StartBeatMemory;
   ledger: RunSummary[];
   tick: number;
@@ -254,7 +257,6 @@ export interface LoopMemory {
   claimTask: Task<void, never> | undefined;
   missedTicks: number;
   coreDownSince: number | undefined;
-  silentSaid: boolean;
   releaseSaid: Set<string>;
   releaseBy: Map<string, string>;
   finishRetry: Map<string, { readonly at: number; readonly wait: number }>;
@@ -341,6 +343,7 @@ export function newMemory(): LoopMemory {
     ahead: newAheadMemory(),
     pool: newPoolMemory(),
     ready: newReadyMemory(),
+    questionRows: newQuestionRows(),
     startBeat: {
       fields: undefined,
       gone: false,
@@ -376,7 +379,6 @@ export function newMemory(): LoopMemory {
     claimTask: undefined,
     missedTicks: 0,
     coreDownSince: undefined,
-    silentSaid: false,
     releaseSaid: new Set(),
     releaseBy: new Map(),
     finishRetry: new Map(),
