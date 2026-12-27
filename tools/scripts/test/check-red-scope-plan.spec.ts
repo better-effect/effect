@@ -440,4 +440,31 @@ describe('check-red-scope under an approved plan with no RED files (DL-423)', ()
     expect(before.lines).toStrictEqual([passedLine(nothingFound.redSha)]);
     expect(before.requests).toStrictEqual([]);
   });
+
+  it('[RSG-25] a file outside RED scope that only the refactor commit changed is not listed when there is no stub finding, and the plan is read once (valid)', async () => {
+    const repo = branchOf([
+      ['refactor(core): rename', { [RENAME_NOTES]: 'rename\n' }],
+      ['test(core): repair', { [RED_SPEC]: 'repair a\n' }],
+    ]);
+    const outcome = await gate(repo, NO_RED_PLAN);
+    expect(outcome.status).toBe(0);
+    expect(outcome.lines).toStrictEqual([
+      skippedLine(1),
+      passedLine(repo.redSha),
+      stubsNotCheckedLine(repo.redSha),
+    ]);
+    expect(outcome.requests).toStrictEqual([COMMENTS_PATH]);
+  });
+
+  it('[RSG-26] with no stub finding, only the files outside RED scope that the test commit changed are listed, and the plan is read once (invalid)', async () => {
+    const repo = branchOf([
+      ['refactor(core): rename', { [RENAME_NOTES]: 'rename\n', [SHARED_NOTES]: 'shared\n' }],
+      ['test(core): repair', { [SHARED_NOTES]: 'shared repair\n', [REPAIR_NOTES]: 'repair\n' }],
+    ]);
+    const outcome = await gate(repo, NO_RED_PLAN);
+    expect(outcome.status).toBe(1);
+    expect(listedFiles(outcome)).toStrictEqual([REPAIR_NOTES, SHARED_NOTES]);
+    expect(outcome.lines).toContain(skippedLine(1));
+    expect(outcome.requests).toStrictEqual([COMMENTS_PATH]);
+  });
 });
