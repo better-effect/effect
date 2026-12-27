@@ -108,12 +108,30 @@ export const applied = (code: string, dir = FIXTURE_DIR): string => {
   return `${code.slice(0, fix.range[0])}${fix.text}${code.slice(fix.range[1])}`;
 };
 
+const namesIn = (list: string): readonly string[] =>
+  list
+    .split(',')
+    .map((name) => name.trim())
+    .filter((name) => name !== '');
+
 export const coreImports = (code: string): readonly string[] =>
   [...code.matchAll(/import \{([^}]*)\} from '@better-effect\/core';/g)]
-    .flatMap((found) => (found[1] ?? '').split(','))
-    .map((name) => name.trim())
-    .filter((name) => name !== '')
+    .flatMap((found) => namesIn(found[1] ?? ''))
     .toSorted();
+
+export const importsOf = (code: string): readonly string[] =>
+  code
+    .split('\n')
+    .filter((line) => line.startsWith('import '))
+    .map((line) =>
+      line.replace(
+        /\{([^}]*)\}/,
+        (_, list: string) => `{ ${namesIn(list).toSorted().join(', ')} }`,
+      ),
+    );
+
+const bodyOf = (code: string): readonly string[] =>
+  code.split('\n').filter((line) => line !== '' && !line.startsWith('import '));
 
 export const ALL_KINDS = 'failure, defect, aborted';
 export const LOST_KINDS = 'defect, aborted';
@@ -144,12 +162,18 @@ export const expectSilent = (code: string): void => {
 export const expectRepaired = (
   code: string,
   call: string,
-  { kinds = ALL_KINDS, dir = FIXTURE_DIR, result = 'r' } = {},
+  { kinds = ALL_KINDS, dir = FIXTURE_DIR, result = 'r', panic = 'panic', causeOf = 'causeOf' } = {},
 ): string => {
   expect(compileErrorsOf(code, dir)).toStrictEqual([]);
   expect(reportsOf(code, dir)).toStrictEqual([reportOf(call, kinds, result)]);
+  const [found] = lint(code, true, dir);
+  expect(found?.fix).toBeUndefined();
+  expect(found?.suggestions?.map(({ messageId }) => messageId)).toStrictEqual(['panicWithCause']);
   const output = applied(code, dir);
   expect(output).not.toBe(code);
+  expect(bodyOf(output)).toStrictEqual(
+    bodyOf(code.replace(call, `${panic}(${causeOf}(${result}))`)),
+  );
   expect(compileErrorsOf(output, dir)).toStrictEqual([]);
   expect(lint(output, true, dir)).toStrictEqual([]);
   return output;
@@ -158,5 +182,7 @@ export const expectRepaired = (
 export const expectNoSuggestion = (code: string, call: string, dir = FIXTURE_DIR): void => {
   expect(compileErrorsOf(code, dir)).toStrictEqual([]);
   expect(reportsOf(code, dir)).toStrictEqual([reportOf(call, ALL_KINDS)]);
-  expect(lint(code, true, dir)[0]?.suggestions ?? []).toStrictEqual([]);
+  const [found] = lint(code, true, dir);
+  expect(found?.fix).toBeUndefined();
+  expect(found?.suggestions ?? []).toStrictEqual([]);
 };
