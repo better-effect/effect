@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261227T164800Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "ask-a-question",
+  "summary": "Review of PR #5062 at 0b9df808b found no behavior or public interface changes. All eight doc-page checks passed. Criterion 3 remains unverified. Only the owner may accept the author's proposed narrower checks in place of the required full workspace run.",
+  "cause": "The approved plan requires a passing root pnpm check before handoff. The PR confirms it has not run and no worker request starts it. In round 2 the author proposed affected-project CI plus targeted runs. Accepting that substitution would reduce coverage and requires an owner decision under weakens-a-check.",
+  "verification": "Compared inputs/body-history.json, inputs/issue.md and inputs/diff.patch against all four planned files at 0b9df808bd96745420f447945a9f5808f6c0048c. In packages/kernel/src/op.ts:148, result replaces r in the same Settled expression. Success, typed failure, defect handling and sink registration before invocation are unchanged. No spec changed. packages/kernel/etc/kernel.api.md changes only the documentation marker above op. The signature, OpContext, RunContext and core re-export are unchanged. packages/core/docs/op.md and .changeset/kernel-op-doc-block.md match the approved plan. The API gate reports kernel.api.md unchanged, changed-lint reports 0 findings and clean-room reports 0 shared lines. inputs/test-report-r1.md and the detailed log show 8 passed including DP-15 and DP-24. inputs/pr.json reports matching before/after counts of 841 kernel and 755 core passes. inputs/pr-checks.json confirms static, unit, CLI, tools, gates and runtime jobs succeeded. package.json:18 and .github/workflows/ci.yml:64,80 differ in project scope. No full pnpm check result is available. The supplied searches found no exception for this head.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "question",
+      "bodyFile": "bodies/question.md"
+    },
+    {
+      "kind": "add-label",
+      "issue": 1666,
+      "label": "wait:owner"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/merge-ready.md",
+      "ai-sdlc/common-knowledge/review/security.md",
+      "ai-sdlc/common-knowledge/review/performance.md",
+      "ai-sdlc/common-knowledge/review/bugs.md",
+      "ai-sdlc/responsibilities/any-stage/request-changes.md",
+      "ai-sdlc/responsibilities/decide/file-a-model-decision.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/decisions/model-decisions.md",
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/responsibilities/any-stage/ask-a-question.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/repository/knowledge/questions.md",
+      "ai-sdlc/common-knowledge/questions/ai-first.md"
+    ],
+    "offPath": []
+  }
+}
