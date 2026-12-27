@@ -6,7 +6,7 @@ const SIZE_CHECK_FLAG = '--size-check';
 const API_REPORT_FLAG = '--api-report';
 const DIST_SCAN_FLAG = '--dist-scan';
 const LOWERED_USING_FLAG = '--lowered-using';
-const LAYOUT_FLAGS: readonly string[] = Object.freeze([
+export const LAYOUT_FLAGS: readonly string[] = Object.freeze([
   PACKAGES_FLAG,
   SIZE_CHECK_FLAG,
   API_REPORT_FLAG,

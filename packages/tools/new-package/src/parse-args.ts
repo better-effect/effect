@@ -1,12 +1,17 @@
 import { err, NamedError, ok } from '@better-effect/core';
 import type { Err, Result } from '@better-effect/core';
-import { LAYOUT_USAGE, layoutArgs } from './layout-args.ts';
+import { LAYOUT_FLAGS, LAYOUT_USAGE, layoutArgs } from './layout-args.ts';
 import { npmName } from './package-options.ts';
 import type { PackageKind, PackageOptions } from './package-options.ts';
 
 export class UsageError extends NamedError('UsageError')<{ readonly message: string }> {}
 
 export type ParsedArgs = PackageOptions & { readonly dryRun: boolean };
+
+interface SeparatedArgs {
+  readonly layoutTokens: readonly string[];
+  readonly packageTokens: readonly string[];
+}
 
 interface RawFlags {
   readonly values: ReadonlyMap<string, string>;
@@ -23,6 +28,21 @@ function isKind(value: string): value is PackageKind {
 }
 
 export const usageError = (message: string): Err<UsageError> => err(new UsageError({ message }));
+
+// A token after a flag that takes a value is that value, also when it names a layout flag.
+function separateArgs(args: readonly string[]): SeparatedArgs {
+  const layoutTokens: string[] = [];
+  const packageTokens: string[] = [];
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index] ?? '';
+    const isLayout = LAYOUT_FLAGS.includes(arg);
+    const width = isLayout || VALUE_FLAGS.has(arg) ? 2 : 1;
+    const target = isLayout ? layoutTokens : packageTokens;
+    target.push(...args.slice(index, index + width));
+    index += width - 1;
+  }
+  return { layoutTokens, packageTokens };
+}
 
 function readFlags(args: readonly string[]): Result<RawFlags, UsageError> {
   const values = new Map<string, string>();
@@ -70,9 +90,10 @@ function parsePeersOf(
 }
 
 export function parseArgs(args: readonly string[]): Result<ParsedArgs, UsageError> {
-  const located = layoutArgs(args);
+  const { layoutTokens, packageTokens } = separateArgs(args);
+  const located = layoutArgs(layoutTokens);
   if (located === undefined) return usageError(USAGE);
-  const flags = readFlags(located.rest);
+  const flags = readFlags(packageTokens);
   if (flags.kind !== 'ok') return flags;
   const { values, dryRun } = flags.value;
   const name = values.get('--name');
