@@ -1,5 +1,6 @@
 import {
   existsSync,
+  globSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -14,6 +15,7 @@ import { execPath } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
 import { panic, settleSync } from '@better-effect/kernel';
+import { pagePathsOf } from '../changed-lint-pages.ts';
 import { SOURCE_CONDITION } from '../lint-api.ts';
 import type { ApiEntry } from '../lint-api.ts';
 import { ManifestError, buildManifest, main, renderLlms, renderNameTable } from '../llms.ts';
@@ -678,5 +680,153 @@ describe('llms values', () => {
     expect(renderLlms(EXAMPLE).split('\n')[2]).toBe(
       `> ${String(core['description'])} Release 0.1.0.`,
     );
+  });
+});
+
+const SHARED_PAGE = [
+  '# op',
+  '',
+  '## `op`',
+  '',
+  'Runs an op.',
+  '',
+  '```dts',
+  'export declare const op: number;',
+  '```',
+  '',
+  '## `Op`',
+  '',
+  'The type of an op.',
+  '',
+  '```dts',
+  'export type Op = number;',
+  '```',
+  '',
+  '## Examples',
+  '',
+  'No examples yet.',
+  '',
+].join('\n');
+
+const sampledPage = (name: string): string =>
+  [
+    `# ${name}`,
+    '',
+    `Runs ${name}.`,
+    '',
+    '```dts',
+    `export declare const ${name}: number;`,
+    '```',
+    '',
+    '## Examples',
+    '',
+    'No examples yet.',
+    '',
+    '```ts',
+    `${name};`,
+    '```',
+    '',
+  ].join('\n');
+
+const ZED_LINE = '- [alpha Zed](https://better-effect.website/api/alpha/Zed.md)';
+const OP_LINE =
+  '- [alpha op](https://better-effect.website/api/alpha/op.md): placeholder, no examples yet';
+const RUN_LINE = '- [beta run](https://better-effect.website/api/beta/run.md)';
+const PAGE_LINK =
+  /^- \[[^\]]+\]\(https:\/\/better-effect\.website(\/api\/[^)]+)\.md\)(?:: [^\n]*)?$/gm;
+
+function pagedRoot(): string {
+  return writeGuide(
+    createFixtureRoot({
+      alpha: {
+        files: {
+          'src/index.ts': ONE,
+          'docs/op.md': SHARED_PAGE,
+          'docs/zed.md': sampledPage('Zed'),
+        },
+        fields: { version: '0.1.0' },
+      },
+      beta: {
+        files: { 'src/index.ts': ONE, 'docs/run.md': sampledPage('run') },
+        fields: { version: '0.1.0' },
+      },
+      kernel: {
+        files: { 'src/index.ts': KERNEL_SOURCE, 'docs/hidden.md': sampledPage('hidden') },
+        fields: { version: '0.1.0' },
+      },
+    }),
+  );
+}
+
+function withDocPages(root: string, lines: readonly string[]): string {
+  const section = ['## Doc pages', '', ...lines].join('\n');
+  return renderLlms(buildManifest(root)).replace(
+    '\n## Optional\n',
+    `\n${section}\n\n## Optional\n`,
+  );
+}
+
+function writtenLlms(root: string, out: string): string {
+  expect(main(['--out', out], { root })).toBe(0);
+  return readFileSync(path.join(out, '0.1.0', 'llms.txt'), 'utf8');
+}
+
+describe('llms doc pages', () => {
+  it('[LL-1125-1] each listed page has one line under its title, in code-unit order of its URL, and a placeholder is marked (valid and edge) [DL-217] [DL-265]', () => {
+    const root = pagedRoot();
+    const out = outFolder();
+    captureConsole();
+    const first = writtenLlms(root, out);
+    const second = writtenLlms(root, out);
+    const expected = withDocPages(root, [ZED_LINE, OP_LINE, RUN_LINE]);
+    expect([first, second]).toStrictEqual([expected, expected]);
+  });
+
+  it('[LL-1125-2] a removed page is no longer listed and its neighbour stays (invalid)', () => {
+    const root = pagedRoot();
+    const out = outFolder();
+    captureConsole();
+    const before = writtenLlms(root, out);
+    rmSync(path.join(root, 'packages/alpha/docs/zed.md'));
+    const after = writtenLlms(root, out);
+    expect([before, after]).toStrictEqual([
+      withDocPages(root, [ZED_LINE, OP_LINE, RUN_LINE]),
+      withDocPages(root, [OP_LINE, RUN_LINE]),
+    ]);
+  });
+
+  const unreadablePages: readonly (readonly [string, readonly string[]])[] = [
+    ['no title line', ['Runs zed.', '', '## Examples', '', 'No examples yet.', '']],
+    ['no Examples heading', ['# zed', '', 'Runs zed.', '']],
+  ];
+
+  for (const [label, lines] of unreadablePages) {
+    it(`[LL-1125-3] a page that cannot be listed is named and nothing is written (exceptional): ${label}`, () => {
+      const file = 'packages/alpha/docs/zed.md';
+      const root = pagedRoot();
+      writeFileSync(path.join(root, file), lines.join('\n'));
+      const out = outFolder();
+      const printed = captureConsole();
+      expect(main(['--out', out], { root })).toBe(2);
+      expect(printed.all()).toContain(file);
+      expect(existsSync(out)).toBe(false);
+    });
+  }
+
+  it('[LL-1125-4] on the repository each committed page is linked once, at a path of its page (valid)', () => {
+    const out = outFolder();
+    captureConsole();
+    expect(main(['--out', out], { root: REPO_ROOT })).toBe(0);
+    const [release = ''] = readdirSync(out);
+    const text = readFileSync(path.join(out, release, 'llms.txt'), 'utf8');
+    const links = [...text.matchAll(PAGE_LINK)].map(([, link]) => link ?? '');
+    const committed = globSync('packages/*/docs/*.md', { cwd: REPO_ROOT }).length;
+    const known = new Set(pagePathsOf(REPO_ROOT));
+    expect(committed).toBeGreaterThan(0);
+    expect({
+      links: links.length,
+      distinct: new Set(links).size,
+      unknown: links.filter((link) => !known.has(link)),
+    }).toStrictEqual({ links: committed, distinct: committed, unknown: [] });
   });
 });
