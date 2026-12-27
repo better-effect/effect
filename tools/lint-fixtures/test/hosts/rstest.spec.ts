@@ -256,6 +256,10 @@ const CONDITIONAL_CASE: readonly string[] = [
   STANDALONE_EXPECT,
 ];
 
+const CONDITIONAL_TEST_CASE: readonly string[] = CONDITIONAL_CASE.map((line) =>
+  line.replace('it }', 'test }').replace('it.', 'test.'),
+);
+
 const FOREIGN_ASSERTION = '  expect(1).toBe(1);';
 
 const FOREIGN_CASE: readonly string[] = [
@@ -264,6 +268,7 @@ const FOREIGN_CASE: readonly string[] = [
   '',
   'const skippedIt = it.skipIf(false);',
   '',
+  "skippedIt('asserts nothing in another runner', () => {});",
   "skippedIt('belongs to another runner', () => {",
   FOREIGN_ASSERTION,
   '});',
@@ -421,6 +426,34 @@ describe('lint hosts', () => {
       expect(await linesWith(CONDITIONAL_CASE, 'jest/expect-expect')).toEqual(
         EMPTY_CONDITIONAL_CASES.map((line) => CONDITIONAL_CASE.indexOf(line) + 1),
       );
+    },
+    LINT_TIMEOUT_MS,
+  );
+
+  it(
+    '[LH-4246-1] [regression] an expect inside a conditional test case or an alias of one is not standalone (valid)',
+    async () => {
+      expect(await linesWith(CONDITIONAL_TEST_CASE, 'jest/no-standalone-expect')).toEqual([
+        CONDITIONAL_TEST_CASE.indexOf(STANDALONE_EXPECT) + 1,
+      ]);
+    },
+    LINT_TIMEOUT_MS,
+  );
+
+  it(
+    '[LH-4246-2] [regression] a conditional test case or an alias of one with no assertion is reported once (invalid)',
+    async () => {
+      expect(await linesWith(CONDITIONAL_TEST_CASE, 'jest/expect-expect')).toEqual(
+        EMPTY_CONDITIONAL_CASES.map((line) => CONDITIONAL_CASE.indexOf(line) + 1),
+      );
+    },
+    LINT_TIMEOUT_MS,
+  );
+
+  it(
+    '[LH-4246-3] [regression] an empty case through an alias of another runner is not reported (valid)',
+    async () => {
+      expect(await linesWith(FOREIGN_CASE, 'jest/expect-expect')).toEqual([]);
     },
     LINT_TIMEOUT_MS,
   );
