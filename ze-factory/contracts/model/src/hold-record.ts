@@ -1,5 +1,6 @@
 import { isoOf } from './model.ts';
 import type { RunRecord } from './model.ts';
+import { withoutTokens } from './token-text.ts';
 
 export const RUNNER_HOLD_CAUSES = Object.freeze([
   'tracker-down',
@@ -72,18 +73,25 @@ const JITTER_STEPS = 4001;
 const FNV_OFFSET = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
 
-function printable(text: string): string {
+function withoutControls(text: string, kept: string): string {
   return Array.from(text)
     .filter((char) => {
       const code = char.codePointAt(0) ?? 0;
-      return code >= 32 && code !== 127;
+      return (code >= 32 && code !== 127) || kept.includes(char);
     })
     .join('');
 }
 
+function printable(text: string): string {
+  const maskedWithLinesAndColourCodes = withoutTokens(
+    withoutControls(text, '\t\n\r\u001b'),
+    '[token]',
+  );
+  return withoutTokens(withoutControls(maskedWithLinesAndColourCodes, ''), '[token]');
+}
+
 export function boundedEvidence(text: string): string {
-  const tokens = /gh[a-z]_[A-Za-z0-9_.-]{20,}|github_pat_[A-Za-z0-9_]{20,}/gu;
-  return printable(text).replaceAll(tokens, '[token]').slice(0, EVIDENCE_MAX);
+  return printable(text).slice(0, EVIDENCE_MAX);
 }
 
 function fnv1a(text: string): number {
@@ -102,8 +110,8 @@ export function holdWaitMs(policy: HoldPolicy, attempt: number, scope: HoldScope
   return Math.max(WAIT_FLOOR_MS, Math.min(wait, Math.round(policy.maxMs * (1 + JITTER_SPAN))));
 }
 
-export function sameHold(a: HoldKey, b: HoldKey): boolean {
-  return a.scope === b.scope && a.cause === b.cause;
+export function sameHold(left: HoldKey, right: HoldKey): boolean {
+  return left.scope === right.scope && left.cause === right.cause;
 }
 
 interface StartInput extends HoldKey {
@@ -235,10 +243,4 @@ export function vendorHeld(holds: readonly HoldRecord[], vendor: string): boolea
 
 export function sessionErrored(run: Pick<RunRecord, 'lastWorkingAt'> | null): boolean {
   return run !== null && run.lastWorkingAt !== null;
-}
-
-export function escalationDue(record: HoldRecord, now: number, escalateMs: number): boolean {
-  if (record.escalatedAt !== null) return false;
-  const since = Date.parse(record.since);
-  return !Number.isNaN(since) && now - since >= escalateMs;
 }
