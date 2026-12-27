@@ -303,8 +303,8 @@ export interface TaskSlot<E, R> extends Disposable {
   readonly current: Task<unknown, E> | undefined;
   /** Aborts the current child; resolves when that child has ended (a newer child is not affected). */
   abort(reason?: unknown): Promise<void>;
-  /** Resolves when the slot holds no running child. Abort rejects only this wait. */
-  idle(signal?: AbortSignal): Promise<void>;
+  /** Resolves once no child is running, children started after the call included. Abort rejects only this wait. */
+  whenEmpty(signal?: AbortSignal): Promise<void>;
   /** Aborts the current child without waiting (the scope still awaits its cleanup before it ends). */
   [Symbol.dispose](): void;
 }
@@ -323,8 +323,8 @@ export interface TaskMap<E, R> extends Disposable {
   readonly size: number;
   /** Aborts every running child; resolves when they have all ended. */
   abort(reason?: unknown): Promise<void>;
-  /** Resolves when no child is running. Abort rejects only this wait. */
-  idle(signal?: AbortSignal): Promise<void>;
+  /** Resolves once no child is running, children started after the call included. Abort rejects only this wait. */
+  whenEmpty(signal?: AbortSignal): Promise<void>;
   /** Aborts every running child without waiting (the scope still awaits their cleanup before it ends). */
   [Symbol.dispose](): void;
 }
