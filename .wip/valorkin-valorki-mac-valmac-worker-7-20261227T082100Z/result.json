@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261227T082100Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 9 answers the three findings of code review round 2. A queue keeps its charges after a clock that went back, an aborted call takes no token from the memory, and the token bucket counts from one fixed reading. RED adds nine cases and changes two rows of LMS-09. GREEN changes only limiter.ts.",
+  "verification": "Read: the issue, the code review round 2 verdict and its threads, the plan gap, the diff of the branch at 5795deff0a, and the kernel op, scope and fake clock. inputs/plan-base-check.txt: exit code 0, no listed file changed on main in a way that the plan must follow. inputs/test-report-r1.md, on 9c39176343 with tests and draft: 29 + 34 + 10 + 12 = 85 cases, 0 failed. inputs/test-report-r1-3.md, tests only: LMR-24, LMR-26, LMS-32, LMW-08, LMW-09 and LMW-10 failed on assertions; LMR-25, LMR-27 and LMS-33 passed and are marked as regression cases. inputs/target-runs/r1-2-tools-changed-lint.log: 18 files, 0 findings. The plan has a table with a user scenario, the expected result and the evidence for each of the 15 criteria. After the runs only the title of LMR-25 changed. Not run with this draft: schedule:typecheck, the temporary spec of the code review (73 cases), and the whole pnpm check. The plan and the answer comment say so.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/tests.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/round-number.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/responsibilities/plan/answer-plan-findings.md",
+        "missing": "whether the patch of a request can name a file of the run folder: it takes only the text or inputs/plan-proof.patch"
+      }
+    ]
+  }
+}
