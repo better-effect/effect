@@ -39,7 +39,6 @@ export {
   countsOf,
   directorExpired,
   directorFailuresAfter,
-  GATE_FAULT_LIMIT,
   isDirectorSideCause,
   isGateFaultCause,
   isRunnerFaultCause,
@@ -97,6 +96,7 @@ export type {
   GitExtras,
   GitTimes,
   HeavyQueueConfig,
+  UpkeepLane,
   ShortByCoresConfig,
   PermissionPromptsConfig,
   RedCaseJudgeConfig,
@@ -107,6 +107,8 @@ export type {
 } from './director-config.ts';
 export { CAP_STOP_CAUSE, SELF_UPDATE_CUT_CAUSE, stopCauseOf } from './stop-cause.ts';
 export type { StopSource } from './stop-cause.ts';
+export { DEFAULT_STATE_FILE } from './state-file-config.ts';
+export type { StateFileConfig } from './state-file-config.ts';
 export { FAULTS_OFF } from './faults-config.ts';
 export type { FaultsConfig } from './faults-config.ts';
 export {
@@ -142,7 +144,7 @@ export type {
   SessionCheckVerdict,
   SessionChecksConfig,
 } from './session-check.ts';
-export { DEFAULT_FLOW } from './flow-config.ts';
+export { DEFAULT_FLOW, DEFAULT_READY_PLANS } from './flow-config.ts';
 export type { FlowConfig } from './flow-config.ts';
 export { DEFAULT_GAUGES, DEFAULT_OTEL, tracesURLOf } from './otel-config.ts';
 export type { GaugesConfig, OtelConfig } from './otel-config.ts';
@@ -242,7 +244,6 @@ export {
   VENDOR_HOLD_CAUSES,
   boundedEvidence,
   dueHolds,
-  escalationDue,
   holdLifted,
   holdWaitMs,
   probeFailed,
@@ -526,6 +527,7 @@ export { insideBy, opMeter, opTimesOf, STEP_SPANS_MAX, timedBy } from './op-time
 export type { OpMeter, OpTimes, TimedSpan } from './op-times.ts';
 export { attemptGit, serialLock } from './serial-lock.ts';
 export type { Attempt, SerialLock } from './serial-lock.ts';
+export { oldestFirst } from './oldest-first.ts';
 export { sameSha } from './sha.ts';
 export { SKIP_CODES, isSkipCode, skipOf } from './skip-code.ts';
 export type { Skip, SkipCode } from './skip-code.ts';
