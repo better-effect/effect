@@ -48,9 +48,14 @@ interface CommittedPage {
   readonly names: readonly string[];
 }
 
+const FULL_PATTERN = /packages\/\*\/docs\/\*\.md(?!\w)/;
+
 const copies = createSiteCopies('api-');
 let pages: readonly CommittedPage[] = [];
+let differing: readonly string[] = [];
+let removedText = '';
 let keptText = '';
+let removedBefore: string | undefined;
 let outDir = '';
 
 const capturesOf = (pattern: RegExp, text: string): readonly string[] =>
@@ -75,17 +80,28 @@ const servedOf = (folder: string, name: string): string | undefined => {
   return existsSync(file) ? readFileSync(file, 'utf8') : undefined;
 };
 
+const differingPaths = (): readonly string[] =>
+  pages.flatMap((page) =>
+    page.names
+      .filter((name) => servedOf(page.folder, name) !== page.text)
+      .map((name) => urlPathOf(page.folder, name)),
+  );
+
 beforeAll(async () => {
   const { root, packagesDir } = copies.copy();
+  removedText = readFileSync(path.join(packagesDir, REMOVED_PAGE), 'utf8');
   keptText = readFileSync(path.join(packagesDir, KEPT_PAGE), 'utf8');
-  rmSync(path.join(packagesDir, REMOVED_PAGE));
   pages = committedPages(packagesDir);
   const probe = path.join(packagesDir, PROBE_PAGE);
   mkdirSync(path.dirname(probe), { recursive: true });
   writeFileSync(probe, PROBE_TEXT);
   outDir = path.join(root, 'dist');
   await buildSite(root, outDir);
-}, BUILD_TIMEOUT_MS);
+  differing = differingPaths();
+  removedBefore = servedOf('cache', REMOVED_NAME);
+  rmSync(path.join(packagesDir, REMOVED_PAGE));
+  await buildSite(root, outDir);
+}, 2 * BUILD_TIMEOUT_MS);
 
 afterAll(() => {
   copies.removeAll();
@@ -93,11 +109,6 @@ afterAll(() => {
 
 describe('website doc pages as markdown', () => {
   it('[AM-01] every export name of every committed page serves the text of its page (valid) [DL-217]', () => {
-    const differing = pages.flatMap((page) =>
-      page.names
-        .filter((name) => servedOf(page.folder, name) !== page.text)
-        .map((name) => urlPathOf(page.folder, name)),
-    );
     expect(pages.length).toBeGreaterThan(0);
     expect(differing).toStrictEqual([]);
   });
@@ -115,19 +126,36 @@ describe('website doc pages as markdown', () => {
   });
 
   it('[AM-03] a removed page is not served and another page of its package is (invalid)', () => {
-    expect([servedOf('cache', REMOVED_NAME), servedOf('cache', KEPT_NAME)]).toStrictEqual([
-      undefined,
-      keptText,
-    ]);
+    const served = [removedBefore, servedOf('cache', REMOVED_NAME), servedOf('cache', KEPT_NAME)];
+    expect(served).toStrictEqual([removedText, undefined, keptText]);
   });
 
-  it(
-    '[AM-04] a site with no doc page fails its build and names the pattern (exceptional)',
-    async () => {
-      const { root, packagesDir } = copies.copy();
-      rmSync(packagesDir, { recursive: true });
-      await expect(buildSite(root, path.join(root, 'dist'))).rejects.toThrow(/packages\/\*\/docs/);
-    },
-    BUILD_TIMEOUT_MS,
-  );
+  const emptied: readonly (readonly [string, (packagesDir: string) => void])[] = [
+    [
+      'no packages folder',
+      (packagesDir) => {
+        rmSync(packagesDir, { recursive: true });
+      },
+    ],
+    [
+      'no page file in the packages folder',
+      (packagesDir) => {
+        for (const file of globSync(PAGES, { cwd: packagesDir })) {
+          rmSync(path.join(packagesDir, file));
+        }
+      },
+    ],
+  ];
+
+  for (const [label, empty] of emptied) {
+    it(
+      `[AM-04] a site with no doc page fails its build and names the pattern (exceptional): ${label}`,
+      async () => {
+        const { root, packagesDir } = copies.copy();
+        empty(packagesDir);
+        await expect(buildSite(root, path.join(root, 'dist'))).rejects.toThrow(FULL_PATTERN);
+      },
+      BUILD_TIMEOUT_MS,
+    );
+  }
 });

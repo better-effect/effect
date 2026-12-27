@@ -683,32 +683,39 @@ describe('llms values', () => {
   });
 });
 
-const SHARED_PAGE = [
-  '# op',
+const sampleOf = (name: string): readonly string[] => ['```ts', `${name};`, '```', ''];
+
+const sharedLines = (
+  name: string,
+  typeName: string,
+  sample: readonly string[],
+): readonly string[] => [
+  `# ${name}`,
   '',
-  '## `op`',
+  `## \`${name}\``,
   '',
-  'Runs an op.',
+  `Runs ${name}.`,
   '',
   '```dts',
-  'export declare const op: number;',
+  `export declare const ${name}: number;`,
   '```',
   '',
-  '## `Op`',
+  `## \`${typeName}\``,
   '',
-  'The type of an op.',
+  `The type of ${name}.`,
   '',
   '```dts',
-  'export type Op = number;',
+  `export type ${typeName} = number;`,
   '```',
   '',
   '## Examples',
   '',
   'No examples yet.',
   '',
-].join('\n');
+  ...sample,
+];
 
-const sampledPage = (name: string): string =>
+const singlePage = (name: string, sample: readonly string[]): string =>
   [
     `# ${name}`,
     '',
@@ -722,18 +729,24 @@ const sampledPage = (name: string): string =>
     '',
     'No examples yet.',
     '',
-    '```ts',
-    `${name};`,
-    '```',
-    '',
+    ...sample,
   ].join('\n');
+
+const sampledPage = (name: string): string => singlePage(name, sampleOf(name));
+
+const TITLELESS_SHARED = sharedLines('op', 'Op', []).slice(1);
 
 const ZED_LINE = '- [alpha Zed](https://better-effect.website/api/alpha/Zed.md)';
 const OP_LINE =
   '- [alpha op](https://better-effect.website/api/alpha/op.md): placeholder, no examples yet';
 const RUN_LINE = '- [beta run](https://better-effect.website/api/beta/run.md)';
+const STOP_LINE =
+  '- [beta stop](https://better-effect.website/api/beta/stop.md): placeholder, no examples yet';
+const USE_LINE = '- [beta use](https://better-effect.website/api/beta/use.md)';
+const ALL_LINES: readonly string[] = [ZED_LINE, OP_LINE, RUN_LINE, STOP_LINE, USE_LINE];
 const PAGE_LINK =
   /^- \[[^\]]+\]\(https:\/\/better-effect\.website(\/api\/[^)]+)\.md\)(?:: [^\n]*)?$/gm;
+const TITLE_LINE = /^# (.+)$/m;
 
 function pagedRoot(): string {
   return writeGuide(
@@ -741,13 +754,18 @@ function pagedRoot(): string {
       alpha: {
         files: {
           'src/index.ts': ONE,
-          'docs/op.md': SHARED_PAGE,
+          'docs/op.md': sharedLines('op', 'Op', []).join('\n'),
           'docs/zed.md': sampledPage('Zed'),
         },
         fields: { version: '0.1.0' },
       },
       beta: {
-        files: { 'src/index.ts': ONE, 'docs/run.md': sampledPage('run') },
+        files: {
+          'src/index.ts': ONE,
+          'docs/run.md': sampledPage('run'),
+          'docs/stop.md': singlePage('stop', []),
+          'docs/use.md': sharedLines('use', 'Use', sampleOf('use')).join('\n'),
+        },
         fields: { version: '0.1.0' },
       },
       kernel: {
@@ -771,6 +789,27 @@ function writtenLlms(root: string, out: string): string {
   return readFileSync(path.join(out, '0.1.0', 'llms.txt'), 'utf8');
 }
 
+function listedFolders(manifestFile: string): readonly string[] {
+  const packages = readRecord(manifestFile)['packages'];
+  if (!Array.isArray(packages)) return panic(new TypeError(`${manifestFile} lists no package`));
+  return packages.map((entry: unknown) => {
+    const name: unknown = isRecord(entry) ? Reflect.get(entry, 'name') : undefined;
+    if (typeof name !== 'string') return panic(new TypeError(`${manifestFile} has no name`));
+    return path.basename(name);
+  });
+}
+
+function titlePathsOf(folders: readonly string[]): readonly string[] {
+  return globSync('packages/*/docs/*.md', { cwd: REPO_ROOT })
+    .flatMap((file) => {
+      const folder = path.basename(path.dirname(path.dirname(file)));
+      const text = readFileSync(path.join(REPO_ROOT, file), 'utf8');
+      const [, title = ''] = TITLE_LINE.exec(text) ?? [];
+      return folders.includes(folder) ? [`/api/${folder}/${title}`] : [];
+    })
+    .toSorted();
+}
+
 describe('llms doc pages', () => {
   it('[LL-1125-1] each listed page has one line under its title, in code-unit order of its URL, and a placeholder is marked (valid and edge) [DL-217] [DL-265]', () => {
     const root = pagedRoot();
@@ -778,7 +817,7 @@ describe('llms doc pages', () => {
     captureConsole();
     const first = writtenLlms(root, out);
     const second = writtenLlms(root, out);
-    const expected = withDocPages(root, [ZED_LINE, OP_LINE, RUN_LINE]);
+    const expected = withDocPages(root, ALL_LINES);
     expect([first, second]).toStrictEqual([expected, expected]);
   });
 
@@ -790,19 +829,21 @@ describe('llms doc pages', () => {
     rmSync(path.join(root, 'packages/alpha/docs/zed.md'));
     const after = writtenLlms(root, out);
     expect([before, after]).toStrictEqual([
-      withDocPages(root, [ZED_LINE, OP_LINE, RUN_LINE]),
-      withDocPages(root, [OP_LINE, RUN_LINE]),
+      withDocPages(root, ALL_LINES),
+      withDocPages(root, [OP_LINE, RUN_LINE, STOP_LINE, USE_LINE]),
     ]);
   });
 
-  const unreadablePages: readonly (readonly [string, readonly string[]])[] = [
-    ['no title line', ['Runs zed.', '', '## Examples', '', 'No examples yet.', '']],
-    ['no Examples heading', ['# zed', '', 'Runs zed.', '']],
+  const unreadablePages: readonly (readonly [string, string, readonly string[]])[] = [
+    ['no title line', 'zed', ['Runs zed.', '', '## Examples', '', 'No examples yet.', '']],
+    ['no Examples heading', 'zed', ['# zed', '', 'Runs zed.', '']],
+    ['no title line, shared page', 'op', TITLELESS_SHARED],
+    ['prose in place of the title, shared page', 'op', ['Runs an op.', ...TITLELESS_SHARED]],
   ];
 
-  for (const [label, lines] of unreadablePages) {
+  for (const [label, page, lines] of unreadablePages) {
     it(`[LL-1125-3] a page that cannot be listed is named and nothing is written (exceptional): ${label}`, () => {
-      const file = 'packages/alpha/docs/zed.md';
+      const file = `packages/alpha/docs/${page}.md`;
       const root = pagedRoot();
       writeFileSync(path.join(root, file), lines.join('\n'));
       const out = outFolder();
@@ -820,13 +861,13 @@ describe('llms doc pages', () => {
     const [release = ''] = readdirSync(out);
     const text = readFileSync(path.join(out, release, 'llms.txt'), 'utf8');
     const links = [...text.matchAll(PAGE_LINK)].map(([, link]) => link ?? '');
-    const committed = globSync('packages/*/docs/*.md', { cwd: REPO_ROOT }).length;
+    const expected = titlePathsOf(listedFolders(path.join(out, release, 'api-manifest.json')));
     const known = new Set(pagePathsOf(REPO_ROOT));
-    expect(committed).toBeGreaterThan(0);
+    expect(expected.length).toBeGreaterThan(0);
     expect({
-      links: links.length,
+      links,
       distinct: new Set(links).size,
       unknown: links.filter((link) => !known.has(link)),
-    }).toStrictEqual({ links: committed, distinct: committed, unknown: [] });
+    }).toStrictEqual({ links: expected, distinct: expected.length, unknown: [] });
   });
 });
