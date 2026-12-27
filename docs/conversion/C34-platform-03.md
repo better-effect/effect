@@ -239,7 +239,7 @@ Package fate: see package summary (`index`)
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `stream` | const | `out-of-scope` | `for await (const part of parseMultipartRequest(request, { maxFileSize })) { if (part.isFile) await save(part); else fields[part.name!] = part.text }` from `@remix-run/multipart-parser`; small forms: `const form = await request.formData()` | A multipart parser is not ours to ship (C22 `http/MultipartParser` → out-of-scope). Size-limit and malformed-body errors from the parser become a `NamedError` `BadUpload` through `airlock` |
+| `stream` | const | `out-of-scope` | `for await (const part of parseMultipartRequest(request, { maxFileSize })) { if (part.isFile) await save(part); else fields[part.name!] = part.text }` from `@remix-run/multipart-parser`; small forms: `const form = await request.formData()` | A multipart parser is not ours to ship (C22 `http/MultipartParser` → out-of-scope). Size-limit and malformed-body errors from the parser become a `NamedError` `MultipartError` with its `kind` through `airlock` |
 | `persisted` | const | `out-of-scope` | `const dir = await Deno.makeTempDir({ prefix: 'upload-' }); await using _ = { [Symbol.asyncDispose]: () => Deno.remove(dir, { recursive: true }) }; for await (const part of parseMultipartRequest(request)) if (part.isFile) await Deno.writeFile(dir + '/' + crypto.randomUUID(), part.bytes)` | Same shape as C22 `Multipart.toPersisted`, with Deno's file calls. The directory goes away when the block exits (CC-05). Never use the client's file name as a path |
 
 ## You already have this
