@@ -136,4 +136,4 @@ function createRule(): YagniRule {
   });
 }
 
-export const airlockNeedsLibraryCallRule: YagniRule = createRule();
+export const airlockNeedsLibraryCallRule: YagniRule = Object.freeze(createRule());
