@@ -14,6 +14,20 @@ export const TRUSTED_ASSOCIATIONS: readonly string[] = ['MEMBER', 'OWNER'];
 
 const RED_FILES_BLOCK = /<!--\s*red-files\b([\s\S]*?)-->/u;
 const NO_RED_FILES = /(?:^|[.!?][ \t]+)RED files: none(?:\.(?=\s|$)|[ \t]*$)/mu;
+const FENCED_BLOCK =
+  /^[ \t]*(?<fence>`{3,}|~{3,})[^\n]*(?:\n(?![ \t]*\k<fence>)[^\n]*)*(?:\n[^\n]*)?/u;
+const BLOCK_QUOTE = /^[ \t]*>[^\n]*(?:\n(?![ \t]*$)[^\n]*)*/u;
+const CODE_SPAN = /(?<!`)(?<ticks>`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\k<ticks>(?!`)/u;
+const DOUBLE_QUOTED = /"(?:(?!\n[ \t]*\n)[^"])*"|“(?:(?!\n[ \t]*\n)[^”])*”/u;
+const SINGLE_QUOTED =
+  /(?<![\p{L}\p{N}])['‘](?=\S)(?:(?!\n[ \t]*\n)[\s\S])*?(?<=\S)['’](?![\p{L}\p{N}])/u;
+const QUOTED_TEXT = new RegExp(
+  [FENCED_BLOCK, BLOCK_QUOTE, CODE_SPAN, DOUBLE_QUOTED, SINGLE_QUOTED]
+    .map((pattern) => pattern.source)
+    .join('|'),
+  'gmu',
+);
+const QUOTE_MARK = '_';
 const CLOSES_LINE = /^Closes #(\d+)\b/gmu;
 const BRANCH_PATTERN = /^issue-(\d+)$/u;
 const VERDICT_START = /^VERDICT: (APPROVED|CHANGES_REQUESTED)\b/u;
@@ -69,7 +83,9 @@ export function redFilesOf(text: string): readonly string[] {
 }
 
 function statesNoRedFiles(text: string): boolean {
-  return redFilesOf(text).length === 0 && NO_RED_FILES.test(text);
+  if (redFilesOf(text).length > 0) return false;
+  const ownWords = text.replaceAll('\r\n', '\n').replaceAll(QUOTED_TEXT, QUOTE_MARK);
+  return NO_RED_FILES.test(ownWords);
 }
 
 function issueNumbersOf(body: string): readonly number[] {
@@ -181,7 +197,7 @@ function newestPlanBefore(comments: readonly Comment[], verdict: Comment): Comme
   return comments
     .filter(
       (comment) =>
-        PLAN_READY_START.test(comment.body.trimStart()) && comment.created <= verdict.created,
+        PLAN_READY_START.test(comment.body.trimStart()) && newestFirst(comment, verdict) > 0,
     )
     .toSorted(newestFirst)[0];
 }
