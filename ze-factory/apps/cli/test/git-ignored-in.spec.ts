@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -9,26 +8,13 @@ import { HARDENED_WORDS, gitPort } from '@better-effect/zf-git';
 import { execOf } from '@better-effect/zf-host-node';
 import { GitError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
+import { GIT_ENVIRONMENT, gitOutput } from './support/git-fixture.ts';
 import { mainPin, scriptedOn, verbsOf } from './support/git-scripted.ts';
 
-const ENVIRONMENT = Object.freeze({
-  ...process.env,
-  GIT_CONFIG_GLOBAL: '/dev/null',
-  GIT_CONFIG_SYSTEM: '/dev/null',
-  GIT_AUTHOR_NAME: 'Test',
-  GIT_AUTHOR_EMAIL: 'test@example.test',
-  GIT_COMMITTER_NAME: 'Test',
-  GIT_COMMITTER_EMAIL: 'test@example.test',
-});
 const CASE_MS = 60_000;
 
 function sh(cwd: string, ...args: string[]): string {
-  return execFileSync('git', args, {
-    cwd,
-    encoding: 'utf8',
-    env: ENVIRONMENT,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  return gitOutput(GIT_ENVIRONMENT, cwd, ...args);
 }
 
 function valueOf<A>(result: Result<A, GitError>): A {
@@ -52,7 +38,7 @@ describe('git ignoredIn: unit tests generated from this BDD description: Given a
     put(main, '.gitignore', '*.log\nbuild/\n');
     sh(main, 'add', '.');
     sh(main, 'commit', '-q', '-m', 'first');
-    git = gitPort({ mainClone: main, exec: execOf(ENVIRONMENT) });
+    git = gitPort({ mainClone: main, exec: execOf(GIT_ENVIRONMENT) });
   });
   afterEach(() => {
     rmSync(root, { recursive: true, force: true });
