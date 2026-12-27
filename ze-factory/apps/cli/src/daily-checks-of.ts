@@ -20,6 +20,7 @@ export interface DailyChecksInput {
   readonly config: DirectorConfig;
   readonly mainClone: string;
   readonly tracker: Pick<TrackerPort, 'login'>;
+  readonly telemetryFolder?: string;
 }
 
 function versionOf(plugin: HarnessPlugin): Op<readonly [string, string] | undefined> {

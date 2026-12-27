@@ -219,4 +219,40 @@ describe('daily checks: unit tests generated from this BDD description: Given th
     await run(parksDueNow({ cell: empty, now: () => 5 * DAY }, 'grok'));
     expect(holdsOf(empty.get())).toStrictEqual([]);
   });
+
+  it('[ADDC-5282-1] old telemetry files give one event and one line, with the hint only when none was removed (valid)', async () => {
+    const found = {
+      folder: '/t',
+      files: 69,
+      bytes: 5_242_880,
+      oldest: '2026-12-14',
+      names: ['a'],
+      unremoved: 0,
+      unread: 0,
+    };
+    const saidWith = async (removed: number): Promise<string> => {
+      const telemetryFiles = { ...found, removed };
+      const probe = probeOf(() => done(reportOf({ telemetryFiles })));
+      await run(dailyChecksStepOf(probe.ports, { versions: undefined })());
+      expect(probe.log.events).toStrictEqual([
+        { event: 'telemetry-files-old', detail: telemetryFiles },
+      ]);
+      expect(probe.log.said).toHaveLength(1);
+      return probe.log.said.join('');
+    };
+    const kept = await saidWith(0);
+    expect(kept).toContain('69 old telemetry files (5 MB, the oldest of 2026-12-14) are in /t.');
+    expect(kept).toContain('otel.removeFilesAfterDays');
+    const gone = await saidWith(3);
+    expect(gone).toContain('The runner removed 3 of them.');
+    expect(gone).not.toContain('otel.removeFilesAfterDays');
+  });
+
+  it('[ADDC-5282-2] a folder that cannot be read gives its own event, and the login check still runs (exceptional)', async () => {
+    const telemetryFiles = { folder: '/t', problem: 'no' };
+    const probe = probeOf(() => done(reportOf({ telemetryFiles, login: 'other' })));
+    await run(dailyChecksStepOf(probe.ports, { versions: undefined })());
+    expect(eventsOf(probe)).toStrictEqual(['telemetry-files-unread', 'login-changed']);
+    expect(probe.log.said).toStrictEqual([]);
+  });
 });

@@ -236,6 +236,7 @@ export interface DailyWiringInput {
   readonly now: () => number;
   readonly exec: Exec;
   readonly tracker: (repository: string, trustedLogins: readonly string[]) => TrackerPort;
+  readonly env?: Environment;
 }
 
 export function dailyChecksFor(input: DailyWiringInput): () => Op<DailyReport> {
