@@ -8,6 +8,7 @@ import type { FactoryContext } from '../src/index.ts';
 import { early, flushAll, untilAborted } from './support/async.ts';
 import { virtualClock } from './support/clock.ts';
 import { defectOf, failureOf, reasonOf, valueOf } from './support/outcomes.ts';
+import { tolerate } from './support/provisional-log.ts';
 import { acquire } from './support/resources.ts';
 import {
   ConfigInvalid,
@@ -17,8 +18,6 @@ import {
 } from './support/typed-failures.ts';
 import type { Url } from './support/typed-failures.ts';
 import { expectMutual } from './support/types.ts';
-
-const isMissing = (value: unknown): boolean => value === undefined;
 
 describe('wire/typed-failures', () => {
   it('[DL-32] fail on the factory context ends the run of deps with that failure', async () => {
@@ -135,14 +134,15 @@ describe('wire/typed-failures', () => {
     expect(valueOf(await run(build('https://x'))).client).toBe('client');
   });
 
-  it('[DL-32] a fail in an attempt that read an unbuilt dep parks it and does not end the build', async () => {
+  it('[DL-32] [regression] a fail in an attempt that read an unbuilt dep parks it and does not end the build', async () => {
     const clock = virtualClock();
     const offered: string[] = [];
     const app = wire({
-      client: ({ config }: { readonly config: Url }, { fail }: FactoryContext<ConfigInvalid>) => {
+      client: async (deps: { readonly config: Url }, { fail }: FactoryContext<ConfigInvalid>) => {
         offered.push(typeof fail);
-        if (isMissing(config)) return fail(new ConfigInvalid({ field: 'config' }));
-        return `client of ${config.url}`;
+        await tolerate(() => deps.config);
+        if (offered.length === 1) return fail(new ConfigInvalid({ field: 'config' }));
+        return `client of ${deps.config.url}`;
       },
       config: async () => {
         await clock.sleep(5);

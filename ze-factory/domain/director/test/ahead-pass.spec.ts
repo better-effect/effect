@@ -2,7 +2,12 @@ import { op, run } from '@better-effect/kernel';
 import type { Exec } from '@better-effect/zf-ports';
 import { describe, expect, it } from '@rstest/core';
 import { GhRateLimitError, PickError } from '@better-effect/tools-pick';
-import { DEFAULT_PREPARE_AHEAD, serialLock, valueOp } from '@better-effect/zf-model';
+import {
+  DEFAULT_PREPARE_AHEAD,
+  DEFAULT_READY_BUFFER,
+  serialLock,
+  valueOp,
+} from '@better-effect/zf-model';
 import type { PrepareAheadConfig, WorktreeRecord } from '@better-effect/zf-model';
 import { candidateRig, redIssue, twoSlots } from '@better-effect/zf-claims/testkit';
 import type { CandidateRig } from '@better-effect/zf-claims/testkit';
@@ -19,7 +24,7 @@ import {
 import { adoptFor } from '../src/ahead-adopt.ts';
 import { aheadPass } from '../src/ahead-pass.ts';
 import type { AheadPorts } from '../src/ahead-pass.ts';
-import { aheadPaths, newAheadMemory } from '../src/ahead-state.ts';
+import { aheadPaths, aheadPlanOf, newAheadMemory } from '../src/ahead-state.ts';
 
 const ROOT = '/main/.worktrees';
 const INSTANCE = 'inst-a';
@@ -413,5 +418,43 @@ describe('ahead pass: unit tests generated from this BDD description: Given a pr
       .map((call) => JSON.stringify(call.args));
     expect(added.some((text) => text.includes('red-7'))).toBe(false);
     expect(second.memory.entries.get(8)?.status).toBe('ready');
+  });
+
+  it('[ADAD-19] a pass with a parallel of 2 makes two trees in one pass, each with its own mark, and never more than the count (valid)', async () => {
+    const rig = rigOf();
+    const { report, memory } = await pass({ ...rig, ports: { ...rig.ports, parallel: 3 } });
+    expect(report.made).toBe(2);
+    const entries = [...memory.entries.values()];
+    expect(entries.map((entry) => entry.status)).toStrictEqual(['ready', 'ready']);
+    expect(new Set(entries.map((entry) => entry.mark)).size).toBe(2);
+    expect(entries.map((entry) => entry.room?.sha)).toStrictEqual([MAIN, MAIN]);
+  });
+
+  it('[ADAD-20] an adopted tree brings the room note, so the claim can skip the steps that are still valid (valid)', async () => {
+    const rig = rigOf();
+    const { memory } = await pass(rig);
+    const taken = valueOf(await run(adoptFor(rig.ports, memory)(askOf(7))));
+    expect(taken.kind === 'made' ? taken.made.room?.sha : undefined).toBe(MAIN);
+  });
+
+  it('[ADAD-21] the ready buffer turns the ahead trees on, a size of 0 or a larger prepareAhead count keeps the old behaviour (valid, invalid)', () => {
+    const readyBuffer = { ...DEFAULT_READY_BUFFER, size: 10, trees: 3 };
+    expect(aheadPlanOf({ readyBuffer })).toMatchObject({
+      config: { count: 3 },
+      parallel: readyBuffer.parallel,
+      fromPool: true,
+    });
+    expect(aheadPlanOf({})).toStrictEqual({
+      config: DEFAULT_PREPARE_AHEAD,
+      parallel: 1,
+      fromPool: false,
+    });
+    expect(aheadPlanOf({ readyBuffer: { ...readyBuffer, size: 0 } }).config.count).toBe(0);
+    const prepareAhead = { ...ON, count: 5 };
+    expect(aheadPlanOf({ readyBuffer, prepareAhead })).toStrictEqual({
+      config: prepareAhead,
+      parallel: 1,
+      fromPool: false,
+    });
   });
 });

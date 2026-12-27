@@ -210,6 +210,17 @@ describe('lint host runner', () => {
     expect(result.crash).toBe('no exit status');
     expect([calls, lines]).toStrictEqual([1, []]);
   });
+
+  it.each([
+    ['[LR-31]', 'signal SIGBUS', killed('SIGBUS')],
+    ['[LR-32]', 'signal SIGABRT', killed('SIGABRT')],
+    ['[LR-33]', 'spawn ENOMEM', unspawned('ENOMEM')],
+  ] as const)('%s [regression] %s is retried once and logged', (_id, crash, first) => {
+    const { result, calls, lines } = runWith(first, attempt());
+    expect(result).toMatchObject({ status: 0, attempts: 2, crash: undefined });
+    expect(calls).toBe(2);
+    expect(lines).toStrictEqual([retried(crash, '(empty)')]);
+  });
 });
 
 describe('host run verdicts', () => {
@@ -266,5 +277,18 @@ describe('host run verdicts', () => {
     expect(hostRunProblems(overflow.result, expected)).toStrictEqual(['crashed: spawn ENOBUFS']);
     expect(completed.result.crash).toBeUndefined();
     expect(hostRunProblems(completed.result, expected)).toStrictEqual([]);
+  });
+
+  it('[LR-34] [regression] a retry with an exit status and a spawn error is a crash', () => {
+    const expected: HostExpectation = { status: 1, diagnostic: /no-restricted-syntax/ };
+    const overflow = attempt({ status: 1, stdout: FINDING, errorCode: 'ENOBUFS' });
+    const { result, calls, lines } = runWith(killed('SIGSEGV'), overflow);
+    expect(result).toStrictEqual({ ...overflow, attempts: 2, crash: 'spawn ENOBUFS' });
+    expect(calls).toBe(2);
+    expect(lines).toStrictEqual([
+      retried('signal SIGSEGV', '(empty)'),
+      givenUp('spawn ENOBUFS', '(empty)'),
+    ]);
+    expect(hostRunProblems(result, expected)).toStrictEqual(['crashed: spawn ENOBUFS']);
   });
 });

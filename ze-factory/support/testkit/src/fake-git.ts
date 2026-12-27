@@ -1,9 +1,10 @@
 import { basename, dirname, join } from 'node:path';
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
-import { GitError } from '@better-effect/zf-model';
+import { GitError, REQUEST_BRANCH_WORDS, WIP_BRANCH_WORDS } from '@better-effect/zf-model';
 import type {
   ChangedPath,
+  CommitFacts,
   CommitRange,
   ConfigFinding,
   GitPort,
@@ -12,6 +13,7 @@ import type {
   MergeCheck,
   MergeMode,
   MergedCommit,
+  TreeCommit,
   RemovedBranch,
   ProcessEntry,
   ShaPush,
@@ -23,6 +25,8 @@ import type { Call } from './fake-bench.ts';
 
 export const FAKE_SHA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 export const FAKE_TREE = 'cccccccccccccccccccccccccccccccccccccccc';
+export const FAKE_KEPT = 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+export const FAKE_SNAPSHOT = 'dddddddddddddddddddddddddddddddddddddddd';
 
 export interface GitSeed {
   readonly head?: string;
@@ -67,6 +71,10 @@ export interface GitSeed {
   readonly gitFiles?: Readonly<Record<string, string>>;
   readonly mergeChecks?: Readonly<Record<string, MergeCheck>>;
   readonly mergedCommits?: Readonly<Record<string, MergedCommit>>;
+  readonly treeCommit?: TreeCommit;
+  readonly kept?: readonly string[];
+  readonly snapshot?: CommitFacts;
+  readonly commitFacts?: Readonly<Record<string, CommitFacts>>;
   readonly branchCounts?: Readonly<Record<string, BranchCount>>;
   readonly mergedBranches?: readonly RemovedBranch[];
   readonly commitLists?: Readonly<Record<string, readonly string[]>>;
@@ -103,6 +111,15 @@ export interface FakeGit extends GitPort {
 }
 
 const NOT_A_COMMIT = Object.freeze(/\^\{(?!commit\})[a-z]*\}$/u);
+const RUNNER_REF: Readonly<RegExp> = Object.freeze(
+  new RegExp(
+    `^refs/heads/(claim/[a-z0-9]+(?:-[a-z0-9]+)*|zf-gates/(?:red|green)/issue-[0-9]+|${REQUEST_BRANCH_WORDS}|${WIP_BRANCH_WORDS})$`,
+    'u',
+  ),
+);
+function branchOfRef(ref: string): string | undefined {
+  return RUNNER_REF.exec(ref)?.[1];
+}
 const REF_PATTERN = Object.freeze(/^refs\/[\w./*-]+$/u);
 const PARENT_REF = Object.freeze(/^(.+)\^([1-9])$/u);
 
@@ -134,9 +151,11 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
   const marks = new Map<string, string>(Object.entries(seed.marks ?? {}));
   const instances = new Map<string, string>(Object.entries(seed.instances ?? {}));
   let head = seed.head ?? FAKE_SHA;
+  let snapshot: CommitFacts | undefined;
   let trees: readonly WorktreeEntry[] = seed.worktrees ?? [];
   const inv = b.invoke;
   let strayReads = 0;
+  let keptCommits = 0;
   const diffReads = { cached: 0, working: 0 };
   const diffText = (
     seeded: string | readonly string[] | undefined,
@@ -357,6 +376,26 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
             .toSorted(),
         );
       }),
+    createRemoteRef: ({ ref, sha }) =>
+      inv('createRemoteRef', [{ ref, sha }], () => {
+        const branch = branchOfRef(ref);
+        if (branch === undefined || !SHA_FORM.test(sha)) {
+          return refused('claim-ref-input-invalid', [ref]);
+        }
+        if (remote.has(branch)) return ok('exists');
+        remote.set(branch, sha);
+        return ok('created');
+      }),
+    deleteRemoteRef: ({ ref, sha }) =>
+      inv('deleteRemoteRef', [{ ref, sha: sha ?? null }], () => {
+        const branch = branchOfRef(ref);
+        if (branch === undefined) return refused('claim-ref-input-invalid', [ref]);
+        const found = remote.get(branch);
+        if (found === undefined) return ok('gone');
+        if (sha !== undefined && sha !== found) return ok('moved');
+        remote.delete(branch);
+        return ok('deleted');
+      }),
     localBranch: (branch) => inv('localBranch', [branch], () => ok(seed.branches?.[branch])),
     worktrees: () => inv('worktrees', [], () => ok(trees)),
     addWorktree: (input) =>
@@ -434,6 +473,34 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
           ? refused('ref-invalid', [ours, theirs])
           : ok(seed.mergeChecks?.[`${ours}|${theirs}`] ?? { kind: 'clean', tree: FAKE_TREE }),
       ),
+    snapshotCommit: (cwd, message) =>
+      inv('snapshotCommit', [cwd, message], () => {
+        const made = { sha: FAKE_SNAPSHOT, tree: FAKE_TREE, parents: [FAKE_SHA], message };
+        snapshot = seed.snapshot ?? made;
+        return ok(snapshot);
+      }),
+    commitFacts: (cwd, sha) =>
+      inv('commitFacts', [cwd, sha], () =>
+        ok(
+          seed.commitFacts?.[sha] ?? {
+            sha,
+            tree: snapshot?.tree ?? FAKE_TREE,
+            parents: snapshot?.parents ?? [FAKE_SHA],
+            message: snapshot?.message ?? '',
+          },
+        ),
+      ),
+    treeCommit: (ask) =>
+      inv('treeCommit', [{ ...ask }], () =>
+        ok(seed.treeCommit ?? { kind: 'made', sha: FAKE_SHA, ours: FAKE_SHA, theirs: undefined }),
+      ),
+    keptCommit: (ask) =>
+      inv('keptCommit', [{ ...ask, files: ask.files.map((file) => ({ ...file })) }], () => {
+        const list = seed.kept ?? [FAKE_KEPT];
+        const sha = list[Math.min(keptCommits, list.length - 1)] ?? FAKE_KEPT;
+        keptCommits += 1;
+        return ok(sha);
+      }),
     mergedCommit: (ours, theirs, message) =>
       inv('mergedCommit', [ours, theirs, message], () =>
         ok(seed.mergedCommits?.[`${ours}|${theirs}`] ?? { sha: FAKE_SHA, conflicts: [] }),

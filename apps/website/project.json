@@ -46,7 +46,7 @@
     },
     "lint": {
       "executor": "nx:run-commands",
-      "dependsOn": ["^typecheck", "sync"],
+      "dependsOn": ["sync"],
       "options": {
         "commands": [
           "oxlint {projectRoot}",

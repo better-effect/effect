@@ -1,9 +1,10 @@
 import { isArray, isRecord, isString } from '@better-effect/kernel/guards';
 import { PREPARE_STEPS } from '@better-effect/zf-worktrees';
 
+const BUILT: readonly string[] = Object.freeze(['install', 'build-lint']);
 const NEEDED: ReadonlyMap<string, readonly string[]> = new Map([
   ['code-review', []],
-  ['red-review', ['install', 'build-lint']],
+  ['red-review', BUILT],
 ]);
 const FIRST_STEP = 'install';
 
@@ -28,4 +29,8 @@ export function prepareStepsOf(
     entries.push([state, steps]);
   }
   return Object.fromEntries(entries);
+}
+
+export function requestStepsOf(found: unknown): readonly string[] | undefined {
+  return stepListOf(found, BUILT);
 }

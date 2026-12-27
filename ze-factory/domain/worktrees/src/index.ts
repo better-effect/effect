@@ -24,10 +24,11 @@ export {
   MAIN_REF,
   SCRATCH_SUBFOLDER,
   scratchPlan,
+  reviewTreePathOf,
   scratchRootOf,
   worktreePlan,
 } from './worktree-plan.ts';
-export type { PullHead, WorktreeFacts } from './worktree-plan.ts';
+export type { PullHead, WorktreeFacts, WorktreeMade } from './worktree-plan.ts';
 export { isSamePath, worktreesRootOf } from './worktrees-root.ts';
 export { factsReadOf } from './facts-read.ts';
 export type { FactsRead } from './facts-read.ts';
@@ -109,6 +110,8 @@ export type {
   RoomPrepare,
   RoomPrepared,
 } from './room-reuse.ts';
+export { dropEarlyTree, earlyTreePathOf, makeEarlyTree } from './early-tree.ts';
+export type { EarlyTreeDeps, EarlyTreeInput, EarlyTreePlace } from './early-tree.ts';
 export { LEGACY_SCRATCH_FOLDER, pruneScratches } from './scratch-prune.ts';
 export type { ScratchPruneEnd, ScratchPruneInput } from './scratch-prune.ts';
 export { saveThenRemoveScratch } from './scratch-save.ts';
@@ -123,7 +126,8 @@ export { mergedProof } from './merged-proof.ts';
 export { foreignReason } from './leftover-owner.ts';
 export type { WorkedFolders } from './leftover-owner.ts';
 export type { TidyNote, TidyNoter, TidyOutcome } from './tidy-note.ts';
-export { headIsOnlyMainMerge } from './main-merge.ts';
+export { headIsOnlyMainMerge, tryMerge } from './main-merge.ts';
+export type { MergeTry } from './main-merge.ts';
 export { unpushedCount } from './unpushed.ts';
 export type { Unpushed } from './unpushed.ts';
 export { hiddenReason, nestedGitReason } from './scratch-keep.ts';
@@ -131,6 +135,7 @@ export {
   GRAPH_FILE,
   POOL_FILE,
   POOL_SLOT,
+  isManifest,
   isPoolMark,
   parsePoolNote,
   poolMarkOf,
@@ -145,5 +150,6 @@ export {
   scanPool,
 } from './room-pool.ts';
 export type { PoolDeps, PoolFound, PoolRoomInput, PoolRoomMade } from './room-pool.ts';
+export type { PoolSeed } from './room-clone.ts';
 export { takePoolRoom } from './room-pool-take.ts';
 export type { PoolTaken, PoolTakeInput, TakeRoom, TakeRoomAsk } from './room-pool-take.ts';

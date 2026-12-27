@@ -126,6 +126,8 @@ export function pushWrite(job: WriteJob): Out {
 
 function headOf(job: WriteJob, wt: string): Op<string> {
   return op('push-head')(async (ctx) => {
+    const plan = job.i.push;
+    if (plan?.kind === 'gated') return plan.sha;
     const head = await ctx.use(attempt(job.d.git.head(wt)));
     return head.kind === 'ok' ? head.value : '';
   });

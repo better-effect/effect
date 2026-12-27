@@ -43,7 +43,7 @@ function orderWith(patch: Parameters<typeof sampleOrder>[0] = {}): string {
   );
 }
 
-describe('work-order-text: unit tests generated from this BDD description: Given a work order, When it is rendered, Then six parts stand in order, the worktree, the entry in the main clone, each input, the rules and the answer are named, a read-only run says so and gets a first rule that changes no file of the repository, the size cap of a body file and a swap example with bare stage names are named, no null or undefined is printed, an order with no push effect has no push sentence in its answer part (ADWX-26B), and a follow-up names what was asked, each file or failure, and where to go on, and an order of a code stage tells the model to edit the files of the worktree and to send change with base and message with no patch (ADWX-70, ADWX-71), and its gate follow-up names the edit exit (ADWX-72), and the change line says that a new package needs no lockfile edit and no sync from the model and that a new external dependency is refused (ADWX-73), and a code order offers the change and its hand-off in one result while another order does not (ADWX-74)', () => {
+describe('work-order-text: unit tests generated from this BDD description: Given a work order, When it is rendered, Then six parts stand in order, the worktree, the entry in the main clone, each input and the rules are named, a read-only run says so, no null or undefined is printed, and a follow-up names what was asked, each file or failure, and where to go on', () => {
   it('[ADWX-01] the six headings stand in the order of the template', () => {
     const text = orderWith();
     const at = HEADINGS.map((heading) => text.indexOf(heading));
@@ -415,6 +415,9 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     });
     expect(text).toContain('No effect is done');
   });
+});
+
+describe('work-order-text, the answer part: unit tests generated from this BDD description: Given a work order, When its answer part is rendered, Then a read-only run gets a first rule that changes no file of the repository, the size cap of a body file and a swap example with bare stage names are named, an order with no push effect has no push sentence in its answer part (ADWX-26B), and an order of a code stage tells the model to edit the files of the worktree and to send change with base and message with no patch (ADWX-70, ADWX-71), and its gate follow-up names the edit exit (ADWX-72), and the change line says that a new package needs no lockfile edit and no sync from the model and that a new external dependency is refused (ADWX-73), and a code order offers the change and its hand-off in one result while another order does not (ADWX-74)', () => {
   it('[ADWX-13] the answer part names the relative body file and prints the text of each marker of the state, a key with no text says so (valid, invalid)', () => {
     const text = orderWith({
       state: 'plan',
@@ -464,7 +467,9 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(text).toContain(
       'No worktree of your own: this run is read only. Read the code in the main clone',
     );
-    expect(text).toContain('`/run/inputs/measurements.md` names the worktree.');
+    expect(text).toContain(
+      '`/run/inputs/measurements.md` names the worktree and its commit of `origin/main`.',
+    );
     expect(text.split('\n')).toContain(
       'The director ran these measurements. Read the supplied reports. Ask for missing inputs instead of running checks.',
     );
@@ -724,7 +729,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
       expect(text).toContain('Send no patch.');
       expect(text).toContain('- `change`, with no requests:');
       expect(text).toContain(
-        `{"outcome":"needs-input","effects":[],"change":{"base":"${CODE_BASE}","message":"Add the parser for the plan file"}}`,
+        `{"outcome":"needs-input",${state === 'red' ? '"expectedRedFailures":true,' : ''}"effects":[],"change":{"base":"${CODE_BASE}","message":"Add the parser for the plan file"}}`,
       );
       expect(text).toContain(`1. ${CODE_FIRST_RULE}`);
       expect(text).not.toContain('unified diff');

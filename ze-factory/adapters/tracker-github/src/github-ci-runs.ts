@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import type { TrackerError } from '@better-effect/zf-model';
-import type { CiJob, CiRun, CiRunsPort, CiStep } from '@better-effect/zf-ports';
+import type { CiJob, CiRun, CiRunReads, CiStep } from '@better-effect/zf-ports';
 import { logLineOf } from './failed-log.ts';
 import { ghTools } from './gh-tools.ts';
 import type { GhContext } from './gh-tools.ts';
@@ -47,7 +47,7 @@ function toCiJob(row: unknown): CiJob | undefined {
   return { id, headSha, done: status === COMPLETED, steps };
 }
 
-export function githubCiRuns(context: GhContext): CiRunsPort {
+export function githubCiRuns(context: GhContext): CiRunReads {
   const { api, read, rows } = ghTools(context);
   const { repository } = context;
   return {

@@ -1,6 +1,16 @@
 import type { ESTree, Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, nameOrValueOf, nodesOf, parentOf } from './ast.ts';
+import {
+  asNode,
+  asRecord,
+  childNodes,
+  identifierName,
+  isRecord,
+  nameOrValueOf,
+  nodesOf,
+  parentOf,
+} from './ast.ts';
 import type { NodeRecord } from './ast.ts';
+import { isTypeOnlyNamespace } from './namespace-visibility.ts';
 
 type Program = ESTree.Program;
 
@@ -162,13 +172,101 @@ export function declaredBy(scopeNode: NodeRecord): ReadonlySet<string> {
   return names;
 }
 
-function isShadowed(from: NodeRecord, name: string): boolean {
+function isVarBoundary(node: NodeRecord): boolean {
+  const type = String(node['type']);
+  return isFunctionScope(type) || type === 'StaticBlock' || type === 'TSModuleBlock';
+}
+
+function hoistsVar(node: NodeRecord, name: string): boolean {
+  if (node['type'] === 'VariableDeclaration' && node['kind'] === 'var') {
+    const names = new Set<string>();
+    declarationNames(node, names);
+    if (names.has(name)) return true;
+  }
+  return childNodes(node).some((child) => !isVarBoundary(child) && hoistsVar(child, name));
+}
+
+const TS_VALUE_DECLARATIONS: ReadonlySet<string> = new Set([
+  'TSDeclareFunction',
+  'TSEnumDeclaration',
+  'TSImportEqualsDeclaration',
+  'TSModuleDeclaration',
+]);
+
+function rootNameOf(id: unknown): string | undefined {
+  return isRecord(id) && id['type'] === 'TSQualifiedName'
+    ? rootNameOf(id['left'])
+    : identifierName(id);
+}
+
+const TS_NAMESPACE_DECLARATIONS: ReadonlySet<string> = new Set([
+  'TSEnumDeclaration',
+  'TSImportEqualsDeclaration',
+  'TSModuleDeclaration',
+]);
+
+function declaresTsNamespace(statement: NodeRecord, name: string): boolean {
+  const { declaration } = statement;
+  if (isRecord(declaration)) return declaresTsNamespace(declaration, name);
+  return (
+    TS_NAMESPACE_DECLARATIONS.has(String(statement['type'])) && rootNameOf(statement['id']) === name
+  );
+}
+
+function declaresTsValue(statement: NodeRecord, name: string): boolean {
+  const { declaration } = statement;
+  if (isRecord(declaration)) return declaresTsValue(declaration, name);
+  if (!TS_VALUE_DECLARATIONS.has(String(statement['type']))) return false;
+  const isErased = statement['type'] === 'TSModuleDeclaration' && isTypeOnlyNamespace(statement);
+  return !isErased && rootNameOf(statement['id']) === name;
+}
+
+function statementsOf(scopeNode: NodeRecord): readonly NodeRecord[] {
+  const inCases = nodesOf(scopeNode['cases']).flatMap((item) => nodesOf(item['consequent']));
+  return [...nodesOf(scopeNode['body']), ...inCases];
+}
+
+function bindsFor(scopeNode: NodeRecord, child: NodeRecord, name: string): boolean {
+  if (scopeNode['discriminant'] === child) return false;
+  if (declaredBy(scopeNode).has(name)) return true;
+  if (statementsOf(scopeNode).some((item) => declaresTsValue(item, name))) return true;
+  const isOutsideBody = isFunctionScope(String(scopeNode['type'])) && scopeNode['body'] !== child;
+  return isVarBoundary(scopeNode) && !isOutsideBody && hoistsVar(scopeNode, name);
+}
+
+function bindsNamespaceFor(scopeNode: NodeRecord, name: string): boolean {
+  return statementsOf(scopeNode).some((item) => declaresTsNamespace(item, name));
+}
+
+function isTypeQualifier(identifier: NodeRecord): boolean {
+  let child = identifier;
+  let current = parentOf(identifier);
+  while (current?.['type'] === 'TSQualifiedName') {
+    child = current;
+    current = parentOf(current);
+  }
+  return child !== identifier && current?.['type'] !== 'TSTypeQuery';
+}
+
+function hiddenUpTo(from: NodeRecord, name: string, end: NodeRecord | undefined): boolean {
+  const isQualifier = isTypeQualifier(from);
+  let child = from;
   let current = parentOf(from);
-  while (current !== undefined) {
-    if (declaredBy(current).has(name)) return true;
+  while (current !== undefined && current !== end) {
+    const binds = isQualifier ? bindsNamespaceFor(current, name) : bindsFor(current, child, name);
+    if (binds) return true;
+    child = current;
     current = parentOf(current);
   }
   return false;
+}
+
+function isShadowed(from: NodeRecord, name: string): boolean {
+  return hiddenUpTo(from, name, undefined);
+}
+
+export function isHiddenInModule(from: NodeRecord, name: string): boolean {
+  return hiddenUpTo(from, name, rootProgram(from));
 }
 
 function rootProgram(node: NodeRecord): NodeRecord | undefined {

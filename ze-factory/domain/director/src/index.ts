@@ -7,7 +7,7 @@ export { runDirector } from './loop.ts';
 export { capsReached } from './stop-policy.ts';
 export { checkNewCode } from './self-update-check.ts';
 export { watchedPaths } from './watched-paths.ts';
-export type { ReloadPort } from './reload-types.ts';
+export type { JobsPlan, LeftOutJob, ReloadPort } from './reload-types.ts';
 export { stepsOf } from './wiring.ts';
 export { instanceHomeOf } from './wiring-leftovers.ts';
 export { liveRunDirs, removeOldRunFolders } from './housekeeping-runs.ts';

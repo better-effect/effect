@@ -63,11 +63,12 @@ export function prefetchItems(
   port: object,
   numbers: readonly number[],
   blockers: readonly number[] = [],
+  watched = false,
 ): Op<void> {
   return op('prefetch-items')(async (ctx) => {
     const fetch: unknown = Reflect.get(port, 'prefetch');
     if (!isPrefetch(fetch) || numbers.length === 0) return;
-    await ctx.use(settle(fetch(numbers, { blockers })));
+    await ctx.use(settle(fetch(numbers, watched ? { blockers, watched } : { blockers })));
   });
 }
 

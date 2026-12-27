@@ -58,6 +58,7 @@ const BEHAVIOURS = {
   'UE-15': 'use is offered only where the new text binds the same way',
   'UE-16': 'a project whose configuration cannot be read is reported with the reason',
   'UE-17': 'without anywhere an unreadable configuration changes nothing',
+  'UE-27': 'inside an op an unreadable configuration is reported in place of the op report',
 } as const;
 
 type Behaviour = keyof typeof BEHAVIOURS;
@@ -173,7 +174,10 @@ const OFFERED_AT: ExpectedReport = {
   suggestions: [{ messageId: 'useUse', output: withUse.replace(OP_CALL, 'await use(g())') }],
 };
 
-const AIRLOCK_AT: ExpectedReport = { ...reportAt(IN_OP, 4, 40), suggestions: [] };
+const AIRLOCK_AT: ExpectedReport = {
+  ...reportAt('unwrapInAirlock', 4, 40, { door: 'airlock' }),
+  suggestions: [],
+};
 const AIRLOCK_CALL = lines(
   "import { airlock, op, run, unwrap } from '@better-effect/core';",
   'const job = op()(async () => 1);',
@@ -196,6 +200,11 @@ const places: readonly InvalidCase[] = [
   ),
   reported('UE-16', projects.at('broken', 'src/x.ts'), TOP, [reportAt(UNREADABLE, 2, 22)]),
   reported('UE-16', projects.at('unreadable', 'src/x.ts'), TOP, [reportAt(UNREADABLE, 2, 22)]),
+  pinned(
+    'UE-27',
+    reported('UE-27', projects.at('broken', 'src/x.ts'), withUse, [reportAt(UNREADABLE, 2, 42)]),
+    'a call inside an op of a broken project',
+  ),
   reported(
     'UE-05',
     FILE,
@@ -239,11 +248,10 @@ const places: readonly InvalidCase[] = [
     REPO_MODULES,
   ),
   reported('UE-08', OP_FILE, withUse, [OFFERED_AT]),
-  pinned(
-    'UE-08',
-    reported('UE-08', FILE, AIRLOCK_CALL, [AIRLOCK_AT]),
-    'unwrap inside an airlock callback is reported with no suggestion',
-  ),
+  {
+    ...reported('UE-08', FILE, AIRLOCK_CALL, [AIRLOCK_AT]),
+    name: '[UE-08] unwrap inside an airlock callback is reported with no suggestion (invalid)',
+  },
 ];
 
 const names: readonly InvalidCase[] = [
@@ -342,8 +350,10 @@ runRuleCases(
 );
 
 describe(`${NAME} anywhere catalogue and options`, () => {
-  it('[UE-10] the catalogue goal of the rule names DL-196', () => {
-    expect(rowOf(NAME)?.goal).toContain('DL-196');
+  it('[UE-10][regression] the catalogue goal of the rule names DL-196', () => {
+    expect(rowOf(NAME)?.goal).toBe(
+      '`unwrap` is for edges, never inside an op (⚑ LB-02, DL-62); with `anywhere`, only a border folder or the kernel calls it (DL-196)',
+    );
   });
 
   it('[UE-11] ESLint validates the new options', () => {

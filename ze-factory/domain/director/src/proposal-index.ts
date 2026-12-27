@@ -4,10 +4,13 @@ import { attempt } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import type { ActInput } from './finish-stage.ts';
 import type { Held, Step } from './finish-common.ts';
-import { commitRecorded, stop } from './proposal-common.ts';
+import { allowedDiffStep } from './proposal-allowed.ts';
+import { commitRecorded, retry, stop } from './proposal-common.ts';
 import type { CommitInput } from './proposal-common.ts';
 
 const LISTED_FILES = 10;
+const NOTHING_LEFT_TEXT =
+  'Your files and the generators of the director left no change to commit: the files hold the text of the last commit again. A generator writes its file from the sources, so an edit of that file by hand does not stay. Change a source, or go on with no `change`.';
 
 export interface CheckedCommit extends CommitInput {
   readonly allowed: readonly string[];
@@ -36,11 +39,26 @@ function indexProblem(a: ActInput, held: Held, input: CheckedCommit): Op<Step | 
   });
 }
 
+function nothingStaged(a: ActInput, path: string): Op<boolean> {
+  return op('nothing-staged')(async (inner) => {
+    if (a.d.faults?.keepMainOutputs !== true) return false;
+    const staged = await inner.use(attempt(a.d.git.stagedPaths(path)));
+    return staged.kind === 'ok' && staged.value.length === 0;
+  });
+}
+
 export function commitChecked(a: ActInput, held: Held, input: CheckedCommit): Op<Step, StateError> {
   return op<{ errors: StateError }>('commit-checked')(async (inner) => {
     const problem = await inner.use(indexProblem(a, held, input));
     if (problem !== undefined) return problem;
+    const refused = await inner.use(allowedDiffStep(a, held, input.path));
+    if (refused !== undefined) return refused;
     const step = await inner.use(commitRecorded(a, held, input));
-    return step.kind === 'go' ? { ...step, extra: input.notes } : step;
+    if (step.kind === 'go') return { ...step, extra: input.notes };
+    const at = await inner.use(attempt(a.d.git.head(input.path)));
+    const unmoved = at.kind === 'ok' && at.value === input.head;
+    return unmoved && (await inner.use(nothingStaged(a, input.path)))
+      ? inner.use(retry(a, held, [NOTHING_LEFT_TEXT, ...input.notes].join(' ')))
+      : step;
   });
 }

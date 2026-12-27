@@ -34,6 +34,10 @@ function reported(
   return { name, code, errors, filename };
 }
 
+function controller(line: number, column: number): ExpectedReport {
+  return reportAt('cancellationController', line, column, { name: 'new AbortController()' });
+}
+
 function graph(line: number, column: number, name: string): ExpectedReport {
   return reportAt('cancellationGraph', line, column, { name });
 }
@@ -151,7 +155,7 @@ const invalid: InvalidCase[] = [
   reported(
     '[KB-01] a new AbortController, bare or through globalThis, builds the cancellation graph',
     source(STOP, 'export const other = new globalThis.AbortController();'),
-    [graph(1, 21, 'new AbortController()'), graph(2, 22, 'new AbortController()')],
+    [controller(1, 21), controller(2, 22)],
   ),
   reported(
     '[KB-02] reading AbortSignal.any builds the cancellation graph and AbortSignal.timeout is bounded by timeout',
@@ -186,15 +190,22 @@ const invalid: InvalidCase[] = [
     ],
   ),
   reported(
-    '[KB-04] a value import of a timer module is reported and a type import is not',
+    '[KB-04] [regression] a value import of each timer module is reported and a type import is not',
     source(
       "import { setTimeout as sleep } from 'node:timers/promises';",
       "import type { Immediate } from 'node:timers';",
       "import * as timers from 'timers';",
-      'export { sleep, timers };',
+      "import { setInterval } from 'node:timers';",
+      "import { scheduler } from 'timers/promises';",
+      'export { sleep, timers, setInterval, scheduler };',
       'export type Handle = Immediate;',
     ),
-    [scheduler(1, 1, 'node:timers/promises'), scheduler(3, 1, 'timers')],
+    [
+      scheduler(1, 1, 'node:timers/promises'),
+      scheduler(3, 1, 'timers'),
+      scheduler(4, 1, 'node:timers'),
+      scheduler(5, 1, 'timers/promises'),
+    ],
   ),
   reported(
     '[KB-06] a catch clause and a rejection handler are reported, a throw, finally and then are not',
@@ -211,7 +222,7 @@ const invalid: InvalidCase[] = [
       'void pending.then(load);',
       'void pending.finally(load);',
     ),
-    [reportAt('rawCatch', 4, 19), rejection(8, 14, 'catch'), rejection(9, 14, 'then')],
+    [reportAt('rawCatchSync', 4, 19), rejection(8, 14, 'catch'), rejection(9, 14, 'then')],
   ),
   reported(
     '[KB-09] a rethrow in an op body keeps the catch finding, and no-raw-throw reports the throw',
@@ -225,7 +236,7 @@ const invalid: InvalidCase[] = [
       '  }',
       '});',
     ),
-    [reportAt('rawCatch', 5, 5)],
+    [reportAt('rawCatchSync', 5, 5)],
   ),
   reported(
     '[KB-09] a swallowing catch clause without a binding in an op body is reported',
@@ -239,20 +250,15 @@ const invalid: InvalidCase[] = [
       '  }',
       '});',
     ),
-    [reportAt('rawCatch', 5, 5)],
+    [reportAt('rawCatchSync', 5, 5)],
   ),
   reported(
     '[KB-11] the rule itself does not exempt the kernel folder',
     STOP,
-    [graph(1, 21, 'new AbortController()')],
+    [controller(1, 21)],
     'packages/kernel/src/x.ts',
   ),
-  reported(
-    '[KB-13] a test file is not exempt',
-    STOP,
-    [graph(1, 21, 'new AbortController()')],
-    'test/memo.spec.ts',
-  ),
+  reported('[KB-13] a test file is not exempt', STOP, [controller(1, 21)], 'test/memo.spec.ts'),
   reported(
     '[KB-17] a compound assignment and a plain read of a scheduler global are reads',
     source(
@@ -272,21 +278,12 @@ const invalid: InvalidCase[] = [
       'export const give = () => scheduler.yield();',
     ),
     [
-      graph(1, 20, 'new AbortController()'),
+      controller(1, 20),
       graph(2, 48, 'AbortSignal.any'),
       timeoutGraph(3, 30, 'AbortSignal.timeout'),
       scheduler(4, 27, 'scheduler.wait'),
       yielded(5, 27, 'scheduler.yield'),
     ],
-  ),
-  reported(
-    '[KB-24] [regression] the other timer modules and their promise forms are reported as a host scheduler',
-    source(
-      "import { setInterval } from 'node:timers';",
-      "import { scheduler } from 'timers/promises';",
-      'export { setInterval, scheduler };',
-    ),
-    [scheduler(1, 1, 'node:timers'), scheduler(2, 1, 'timers/promises')],
   ),
   reported(
     '[KB-19] a rejection handler in a border folder is reported',
@@ -372,17 +369,17 @@ describe('kernel-boundary in an ESLint configuration', () => {
         TYPESCRIPT,
       );
 
-      expect(messages.map((message) => message.ruleId)).toEqual([ruleId]);
+      expect(messages.map((message) => message.ruleId)).toStrictEqual([ruleId]);
     });
   }
 
   it('[KB-12] a files override switches the rule off for the kernel folder only', () => {
-    expect(messagesUnderKernelOverride('packages/kernel/src/x.ts')).toEqual([]);
+    expect(messagesUnderKernelOverride('packages/kernel/src/x.ts')).toStrictEqual([]);
     expect(
       messagesUnderKernelOverride('packages/kernel-tools/src/x.ts').map(
         (message) => message.messageId,
       ),
-    ).toEqual(['cancellationGraph']);
+    ).toStrictEqual(['cancellationController']);
   });
 
   it('[KB-14] ambient declarations in a declaration file are not reported', () => {
@@ -392,13 +389,13 @@ describe('kernel-boundary in an ESLint configuration', () => {
       'export declare class Failure extends Error {}',
     );
 
-    expect(boundaryMessages(declarations, 'src/api.d.ts')).toEqual([]);
+    expect(boundaryMessages(declarations, 'src/api.d.ts')).toStrictEqual([]);
   });
 
   it('[KB-15] [regression] a file that does not parse gets only the parse error', () => {
     const messages = boundaryMessages('export const = ;', 'src/broken.ts');
 
-    expect(messages.map(({ fatal, ruleId }) => ({ fatal, ruleId }))).toEqual([
+    expect(messages.map(({ fatal, ruleId }) => ({ fatal, ruleId }))).toStrictEqual([
       { fatal: true, ruleId: null },
     ]);
   });

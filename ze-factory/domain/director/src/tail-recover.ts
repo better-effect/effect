@@ -6,6 +6,7 @@ import { attempt, isUnsent, RUN_FILES, withBudget } from '@better-effect/zf-mode
 import type { StateError } from '@better-effect/zf-model';
 import { parseMarker } from '@better-effect/zf-process-rules';
 import type { EndedFacts } from './finish-ended.ts';
+import { endCommit, traceComment } from './wip-end.ts';
 import { keepUnposted, tracePostedEvent } from './finish-post.ts';
 import type { PostDeps } from './finish-post.ts';
 import {
@@ -22,6 +23,7 @@ import type { TailAt, TailRecord } from './finish-tail.ts';
 
 export const TAIL_MAX_BYTES = 16_384;
 export const PENDING_MAX_BYTES = 262_144;
+export const TAILS_PER_TURN = 50;
 const TEXT_KEYS = Object.freeze(['slot', 'runId', 'outcome', 'at', 'state', 'harness', 'model']);
 const NULLABLE_KEYS = Object.freeze(['cause', 'reason']);
 const NUMBER_KEYS = Object.freeze(['issue', 'minutes']);
@@ -127,12 +129,15 @@ function postPending(d: PostDeps, at: TailAt, record: TailRecord): Op<string> {
   return op('tail-recover-post')(async (ctx) => {
     const text = await ctx.use(pendingText(d, at.runDir));
     if (text === undefined || !isTraceOf(text, at.runId)) return ctx.use(refused(d, at, 'text'));
-    const { issue } = record.facts;
+    const { issue, state, outcome } = record.facts;
     const marks = await ctx.use(marksOf(d, issue, at.runId, !record.noWrite));
     if (marks.kind === 'unreadable') return 'unreadable';
     if (marks.trace) return 'present';
     if (!marks.claim) return ctx.use(refused(d, at, 'no-claim'));
-    const posted = await ctx.use(attempt(d.tracker.postComment(issue, text)));
+    const ask = { ...at, issue, state, outcome, text };
+    const end = await ctx.use(endCommit(d, ask));
+    const body = traceComment(ask, end, text);
+    const posted = await ctx.use(attempt(d.tracker.postComment(issue, body)));
     if (posted.kind === 'ok') return 'posted';
     await ctx.use(keepUnposted(d, at, posted.error.class, text));
     return isUnsent(posted.error) ? 'owed' : 'kept';
@@ -180,9 +185,12 @@ export function recoverTails(d: PostDeps, input: RecoverTailsInput): Op<number> 
   return op('tail-recover')(async (ctx) => {
     let count = 0;
     for (const root of input.roots) {
-      const rows = await ctx.use(settle(d.files.listRuns(root)));
-      if (rows.kind !== 'ok') continue;
-      for (const row of rows.value) count += await ctx.use(recoverOne(d, input, row.dir));
+      const dirs = await ctx.use(settle(d.files.runDirs(root)));
+      if (dirs.kind !== 'ok') continue;
+      for (const [index, dir] of dirs.value.entries()) {
+        if (index > 0 && index % TAILS_PER_TURN === 0) await ctx.sleep(0);
+        count += await ctx.use(recoverOne(d, input, dir));
+      }
     }
     d.log.event({ event: 'tails-recovered', detail: { count } });
     return count;

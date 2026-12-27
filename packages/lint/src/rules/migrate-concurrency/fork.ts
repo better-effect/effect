@@ -4,11 +4,11 @@ import type { SourceCode } from '@oxlint/plugins';
 import {
   asNode,
   asRecord,
-  childNodes,
   isHostNode,
   isRecord,
   nodesOf,
   parentOf,
+  pushChildNodes,
   rangeOf,
 } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
@@ -104,7 +104,7 @@ function returnsValue(nodes: readonly NodeRecord[]): boolean {
     const current = stack.pop();
     if (current === undefined) break;
     if (current['type'] === 'ReturnStatement' && current['argument'] !== null) return true;
-    if (!isFunctionNode(current)) stack.push(...childNodes(current));
+    if (!isFunctionNode(current)) pushChildNodes(stack, current);
   }
   return false;
 }
@@ -281,6 +281,20 @@ function isSupportedFiberUse(
   return callArgs.length === 1 && callArgs[0] === identifier && enclosingFunction(fiberCall) === fn;
 }
 
+function isInStatementList(statement: NodeRecord): boolean {
+  const holderType = parentOf(statement)?.['type'];
+  return holderType === 'BlockStatement' || holderType === 'SwitchCase';
+}
+
+function abortText(sourceCode: SourceCode, statement: NodeRecord, name: string): string {
+  const indent = indentBefore(sourceCode, statement);
+  if (isInStatementList(statement)) return `${name}.abort();\n${indent}await ${name}.done;`;
+  const [start] = rangeOf(statement);
+  const gap = /[a-z]/u.test(sourceCode.text.charAt(start - 1)) ? ' ' : '';
+  const inner = `${indent}  `;
+  return `${gap}{\n${inner}${name}.abort();\n${inner}await ${name}.done;\n${indent}}`;
+}
+
 function fiberEdits(
   env: ForkEnv,
   fiberCall: NodeRecord,
@@ -294,15 +308,9 @@ function fiberEdits(
   const holder = awaited === undefined ? undefined : holderOf(awaited);
   if (holder === undefined) return undefined;
   const name = String(identifier['name']);
-  const indent = indentBefore(sourceCode, holder.statement);
   if (member === 'Fiber.interrupt') {
     return holder.kind === 'bare'
-      ? [
-          {
-            range: rangeOf(holder.statement),
-            text: `${name}.abort();\n${indent}await ${name}.done;`,
-          },
-        ]
+      ? [{ range: rangeOf(holder.statement), text: abortText(sourceCode, holder.statement, name) }]
       : undefined;
   }
   return [

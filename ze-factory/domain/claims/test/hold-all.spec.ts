@@ -8,6 +8,7 @@ import { recoverAll } from '../src/recover.ts';
 import type { RecoverPorts } from '../src/recover.ts';
 import { OTHER_AGENT, claimBody, comment } from '../src/testkit/claim-rig.ts';
 import {
+  MIN,
   NEW_LEASE,
   OLD_LEASE,
   countOf,
@@ -57,7 +58,7 @@ function metered(world: RecoverWorld): {
   return { ports, peak: () => peak };
 }
 
-describe('hold of the claims at start: unit tests generated from this BDD description: Given the claims of the state file of an earlier runner, When the start holds them, Then each own claim gets a new lease and a beat loop at most 6 at a time and the recovery does not beat it again (RSM-27); When a claim is lost, has no comment or belongs to an ended run, Then the hold writes nothing and sends no key (RSM-28); When the tracker hangs, Then the hold ends at its deadline (RSM-29); When the write of one slot fails, Then the recovery of the other slots still happens and the fault comes back (RSM-30)', () => {
+describe('hold of the claims at start: unit tests generated from this BDD description: Given the claims of the state file of an earlier runner, When the start holds them, Then each own claim gets a new lease and a beat loop at most 6 at a time and the recovery does not beat it again (RSM-27); When a claim is lost, has no comment or belongs to an ended run, Then the hold writes nothing and sends no key (RSM-28); When the tracker hangs, Then the hold ends at its deadline (RSM-29); When the write of one slot fails, Then the recovery of the other slots still happens and the fault comes back (RSM-30); When the start may keep a claim whose lease has enough time left, Then such a claim is held with its beat loop and no write, and a claim with a short lease or a broken time still gets its write (CLF-10, CLF-11)', () => {
   it('[RSM-27] nine own claims are held at the same time up to the width, and the recovery beats none of them again (valid)', async () => {
     const world = recoverWorld({ slots: slots(COUNT) });
     const meter = metered(world);
@@ -147,5 +148,25 @@ describe('hold of the claims at start: unit tests generated from this BDD descri
       slotName(2),
       slotName(3),
     ]);
+  });
+
+  it('[CLF-10] a claim with enough lease left is held with no read and no write, and the recovery takes it as held (valid)', async () => {
+    const world = recoverWorld({ slots: slots(COUNT) });
+    const done = await run(holdAll(world.ports, { keepMs: 5 * MIN }), {}, { clock: world.r.clock });
+    const held = done.kind === 'ok' ? done.value : new Set<string>();
+    expect(held.size).toBe(COUNT);
+    expect(world.r.tracker.calls).toStrictEqual([]);
+    expect(world.continued).toHaveLength(COUNT);
+    expect(world.r.cell.get().slots.every((slot) => slot.run?.leaseUntil === OLD_LEASE)).toBe(true);
+    expect(detailOf(world, 'claims-held')).toMatchObject({ held: COUNT, kept: COUNT });
+  });
+
+  it('[CLF-11] a short lease and a lease time that cannot be read are beaten as before (invalid, exceptional)', async () => {
+    const world = recoverWorld({
+      slots: [slotWith(1, 'claimed'), slotWith(2, 'claimed', { leaseUntil: 'none' })],
+    });
+    await run(holdAll(world.ports, { keepMs: 60 * MIN }), {}, { clock: world.r.clock });
+    expect(countOf(world, 'editComment')).toBe(2);
+    expect(detailOf(world, 'claims-held')).toMatchObject({ claims: 2, kept: 0 });
   });
 });

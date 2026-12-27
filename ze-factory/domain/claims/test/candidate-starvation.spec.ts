@@ -148,7 +148,7 @@ async function nextPass(r: CandidateRig, ms = PICK_WAIT_MS + 1): Promise<ClaimTi
   return tick(r);
 }
 
-describe('candidate starvation: unit tests generated from this BDD description: Given free slots and a pick list whose first lines are held by a slot or in their cooldown, When claimForFreeSlots runs, Then each free slot claims its own line behind them, also when the usable lines stand behind the first page of the list; a slot that ends its pick with nothing writes one event with the count of the lines and the count of each skip code; the same skip of an item is written once; and a refusal that only a change of the item can lift is kept until the item changes or its time ends, and is told once to a person', () => {
+describe('candidate starvation: unit tests generated from this BDD description: Given free slots and a pick list whose first lines are held by a slot or in their cooldown, When claimForFreeSlots runs, Then each free slot claims its own line behind them, also when the usable lines stand behind the first page of the list; a slot that ends its pick with nothing writes one event with the count of the lines and the count of each skip code; the same skip of an item is written once; a cap of 0 new reads is no cap; and a refusal that only a change of the item can lift is kept until the item changes or its time ends, and is told once to a person', () => {
   it('[ADCA-108] twelve free slots behind one held item and a page of items in their cooldown claim twelve different items of the second page in one tick (valid)', async () => {
     const cooling = numbersFrom(100, PICK_LIMIT - 1);
     const open = numbersFrom(200, FREE_SLOTS);
@@ -298,6 +298,14 @@ describe('candidate starvation: unit tests generated from this BDD description: 
     expect(claimedBy(await tick(r))).toStrictEqual([]);
     expect(issueReads(r)).toBe(cap);
     expect(claimedBy(await nextPass(r))).toStrictEqual([400]);
+  });
+
+  it('[ADCA-152] a cap of 0 is off: one tick reads past more lines than the default cap and reaches the line behind them (valid)', async () => {
+    const count = DEFAULT_CLAIM_WALK.freshReads + 5;
+    const r = refusedThenOpen(numbersFrom(300, count), 1, 0);
+    expect(claimedBy(await tick(r))).toStrictEqual([400]);
+    expect(issueReads(r)).toBeGreaterThan(count);
+    expect(detailsOf(r, 'pick-empty')).toStrictEqual([]);
   });
 
   it('[ADCA-140] a kept refusal of an item with a pull request ends when only the time or only the head of the pull request changes, and holds while both stay (valid, invalid)', async () => {

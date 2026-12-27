@@ -166,6 +166,9 @@ describe('effects: unit tests generated from this BDD description: Given the eff
     expect(bench.tracker.calls.filter((call) => call.method === 'openPull')).toHaveLength(1);
     expect(bench.cell.get().counters.prsOpened).toBe(1);
     expect(runOf(bench)?.pull).not.toBeNull();
+    expect(bench.log.events.filter((event) => event.event === 'pr-opened')).toMatchObject([
+      { runId: runOf(bench)?.runId, detail: { pull: runOf(bench)?.pull } },
+    ]);
   });
 
   it('[EFX-09] files an issue with a parent and resolves a later fromEffect', async () => {

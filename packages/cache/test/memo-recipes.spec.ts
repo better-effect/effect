@@ -46,20 +46,21 @@ describe('cache/memo', () => {
       capacity: 1,
       ttl: (r: Result<string, SecretUnavailable>) =>
         r.kind === 'ok' && r.value !== '' ? SECRET_CACHE_MS : 0,
+      clock,
     });
-    await call(m('arn'), { clock });
+    await call(m('arn'));
     await clock.advance(SECRET_CACHE_MS - 1);
-    await call(m('arn'), { clock });
+    await call(m('arn'));
     expect(l.loads).toHaveLength(1);
     await clock.advance(2);
-    await call(m('arn'), { clock });
+    await call(m('arn'));
     expect(l.loads).toHaveLength(2);
     await clock.advance(SECRET_CACHE_MS + 1);
-    await call(m('arn'), { clock });
-    await call(m('arn'), { clock });
+    await call(m('arn'));
+    await call(m('arn'));
     expect(l.loads).toHaveLength(4);
-    const failed = await call(m('arn'), { clock });
-    await call(m('arn'), { clock });
+    const failed = await call(m('arn'));
+    await call(m('arn'));
     expect(failed.kind).toBe('failure');
     expect(l.loads).toHaveLength(6);
   });
@@ -76,14 +77,15 @@ describe('cache/memo', () => {
         keys.push(key);
         return result.kind === 'ok' ? DISCOVERY_CACHE_MS : 0;
       },
+      clock,
     });
-    await call(m(), { clock });
-    await call(m(), { clock });
+    await call(m());
+    await call(m());
     expect(l.loads).toHaveLength(1);
     await clock.advance(DISCOVERY_CACHE_MS + 1);
-    const failed = await call(m(), { clock });
+    const failed = await call(m());
     expect(failed.kind).toBe('failure');
-    const next = await call(m(), { clock });
+    const next = await call(m());
     expect(next).toEqual({ kind: 'ok', value: ['item'] });
     expect(l.loads).toHaveLength(3);
     expect(keys.every((key) => key === undefined)).toBe(true);
@@ -98,13 +100,14 @@ describe('cache/memo', () => {
     const m = memo(l.factory, {
       key: id,
       ttl: (r: Result<Token, never>) => (r.kind === 'ok' ? r.value.expiresInMs - MINUTE : 0),
+      clock,
     });
-    const first = await call(m('k'), { clock });
+    const first = await call(m('k'));
     await clock.advance(3539 * SECOND);
-    const second = await call(m('k'), { clock });
+    const second = await call(m('k'));
     expect(first.kind === 'ok' && first.value).toBe(second.kind === 'ok' && second.value);
     await clock.advance(2 * SECOND);
-    const third = await call(m('k'), { clock });
+    const third = await call(m('k'));
     expect(l.loads).toHaveLength(2);
     expect(third.kind === 'ok' && third.value).not.toBe(first.kind === 'ok' && first.value);
   });

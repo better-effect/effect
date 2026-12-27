@@ -17,8 +17,13 @@ function isPlainRateLimit(error: GhFailure): boolean {
 
 function wantsRetry(error: GhFailure): boolean {
   return (
-    isPlainRateLimit(error) || (!(error instanceof GhRateLimitError) && error.transient === true)
+    (isPlainRateLimit(error) && !knownWait(error)) ||
+    (!(error instanceof GhRateLimitError) && error.transient === true)
   );
+}
+
+function knownWait(error: GhFailure): boolean {
+  return error instanceof GhRateLimitError && error.retryAfter !== undefined;
 }
 
 function delayOf(info: PolicyInfo<GhFailure>): number | undefined {

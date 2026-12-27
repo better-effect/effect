@@ -1,6 +1,6 @@
 # GENERATED_NAMES
 
-No summary yet.
+The names that the generated migration modules export.
 
 ```dts
 export declare const GENERATED_NAMES: readonly GeneratedName[];

@@ -1,6 +1,10 @@
-import type { RuleId } from '../mapping.ts';
+import type { RuleID } from './entry-types.ts';
 
-export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = Object.freeze({
+/**
+ * The mapping entry that each migration rule message belongs to.
+ * @see https://better-effect.dev/api/lint/MESSAGE_KEYS
+ */
+export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>> = Object.freeze({
   'migrate-imports/autoAddImport': 'Imports.add',
   'migrate-imports/autoRemoveSpecifier': 'Imports.remove',
   'migrate-gen/autoOpContext': 'Effect.gen',
@@ -52,6 +56,10 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = Obj
   'migrate-schema/fallbackFilterThrows': 'Checks.canThrow',
 });
 
+/**
+ * The messages whose entry in `MESSAGE_KEYS` wins over the mapping entry of the call that they report.
+ * @see https://better-effect.dev/api/lint/MESSAGE_KEY_WINS
+ */
 export const MESSAGE_KEY_WINS: ReadonlySet<string> = new Set([
   'migrate-run/autoRunProvide',
   'migrate-run/autoRunFactoryDeps',

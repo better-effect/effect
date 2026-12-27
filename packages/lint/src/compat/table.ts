@@ -1,4 +1,4 @@
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
 
 export interface CompatPiece {
   readonly id: string;
@@ -17,7 +17,7 @@ const DEPRECATED_TEXT = 'kept for Effect behaviour; remove when no longer needed
 
 const piece = (input: PieceInput): CompatPiece => {
   const ruleId = `no-legacy-${input.id}`;
-  return { ...input, ruleId, docPage: guideUrl(`rule-${ruleId}`) };
+  return { ...input, ruleId, docPage: guideURL(`rule-${ruleId}`) };
 };
 
 const ROWS: readonly CompatPiece[] = Object.freeze([

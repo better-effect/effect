@@ -11,6 +11,7 @@ import {
   realPorts,
   writeTree,
 } from './support/project.ts';
+import { isRecord } from './support/json-read.ts';
 import { valueOfOp } from './support/op-value.ts';
 
 const SEMVER = /^\d+\.\d+\.\d+(?:-[\w.]+)?$/;
@@ -67,10 +68,6 @@ function portsWith(exec: Exec): Ports {
   return { ...realPorts, exec };
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function objectOf(value: unknown): Readonly<Record<string, unknown>> {
   return isRecord(value) ? value : {};
 }
@@ -100,16 +97,23 @@ async function planUnknownPackage(): Promise<() => unknown> {
     planDependencies(project, [{ specifier: '@better-effect/nope', production: true }], REGISTRY);
 }
 
-async function planMissingTarball(): Promise<() => unknown> {
+async function planMissingTarball(): Promise<{
+  readonly vendor: string;
+  readonly plan: () => unknown;
+}> {
   const dir = await makeProject({ 'package.json': ORIGINAL });
+  const vendor = join(dir, 'vendor');
   const source: DepSource = {
     kind: 'tarballs',
-    dir: join(dir, 'vendor'),
+    dir: vendor,
     files: ['better-effect-core-0.0.0.tgz'],
   };
   const project = await projectInfo(dir);
-  return () =>
-    planDependencies(project, [{ specifier: '@better-effect/cache', production: true }], source);
+  return {
+    vendor,
+    plan: () =>
+      planDependencies(project, [{ specifier: '@better-effect/cache', production: true }], source),
+  };
 }
 
 async function applyToArrayManifest(): Promise<{
@@ -220,11 +224,20 @@ describe('deps', () => {
   });
 
   it('[deps] a missing tarball throws an error that names the package', async () => {
-    expect(await planMissingTarball()).toThrow(/@better-effect\/cache/);
+    const { plan } = await planMissingTarball();
+    expect(plan).toThrow(/@better-effect\/cache/);
   });
 
   it('[deps] a missing tarball is refused with a MissingTarballError', async () => {
-    expect((await thrownBy(await planMissingTarball()))?.name).toBe('MissingTarballError');
+    const { plan } = await planMissingTarball();
+    expect((await thrownBy(plan))?.name).toBe('MissingTarballError');
+  });
+
+  it('[DEPS-01] [regression] a missing tarball message names the package, the folder and the expected file', async () => {
+    const { vendor, plan } = await planMissingTarball();
+    expect((await thrownBy(plan))?.message).toBe(
+      `no tarball for @better-effect/cache in ${vendor} (expected better-effect-cache-<version>.tgz)`,
+    );
   });
 
   it('[deps] [regression] planning for a package without a release version throws at once with that message', async () => {

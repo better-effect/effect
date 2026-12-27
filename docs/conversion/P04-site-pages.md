@@ -294,14 +294,14 @@ export async function shareUrl(code: string): Promise<string> {
   return '#code=' + Buffer.from(bytes).toString('base64url'); // Uint8Array.toBase64 where available
 }
 
-// If you really want a store: an op with a Kv port in deps.
+// If you really want a store: an op with a KeyValueStore port in deps.
 class ShortenFailed extends NamedError('ShortenFailed')<{ reason: 'TooLarge' | 'Unknown' }> {}
 const shorten = (text: string) =>
-  op<{ errors: ShortenFailed; deps: { kv: Kv } }>('shorten')(async ({ deps, fail }) => {
+  op<{ errors: ShortenFailed; deps: { store: KeyValueStore } }>('shorten')(async ({ deps, fail }) => {
     if (text.length > 128 * 1024) return fail(new ShortenFailed({ reason: 'TooLarge' }));
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
     const hash = Buffer.from(digest).toString('hex').slice(0, 12);
-    await deps.kv.set('shorten/' + hash, text);
+    await deps.store.set('shorten/' + hash, text);
     return hash;
   });
 ```
@@ -316,8 +316,8 @@ const shorten = (text: string) =>
 | process.on('SIGINT', () => dispose()) | platform | `process.once('SIGINT', () => deps[Symbol.asyncDispose]())`, or `runMain` from the process-main recipe (`airlocks/main.ts`) | CC-05 |
 | export const prerender = false (request-time route) | tooling | a static build has no request-time routes; see the page's own replacement |  |
 | HttpApiBuilder.group(ShortenApi, 'shorten', …) | out-of-scope | a Hono route with `opRoute`, or an oRPC procedure | Q-C21-01; recipe: airlocks/orpc-server.ts (Q-P3-18 open: disposition word) |
-| Context.Service Shorten | core | an op with `deps: { kv: Kv }` | CC-03 |
-| KeyValueStore.prefix(kvs, 'shorten/') | package | key prefix in the op, Kv port in deps (C25 convention, Q-C25-01) |  |
+| Context.Service Shorten | core | an op with `deps: { store: KeyValueStore }` | CC-03 |
+| KeyValueStore.prefix(kvs, 'shorten/') | package | key prefix in the op, KeyValueStore port in deps (C25 convention, Q-C25-01) |  |
 | Crypto.createHash('sha256') | platform | `crypto.subtle.digest('SHA-256', bytes)` |  |
 | ShortenError({ reason, method }) | core | `class ShortenFailed extends NamedError('ShortenFailed')<{ reason }>` |  |
 | Effect.catchIf(non-ShortenError → Unknown) | core | `airlock({ classify: (cause) => new ShortenFailed({ reason: 'Unknown' }) })(...)` |  |

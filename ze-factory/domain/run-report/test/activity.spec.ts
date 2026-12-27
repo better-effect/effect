@@ -52,6 +52,10 @@ function pick(clock: string, slot: string, skips: Readonly<Record<string, number
   return { at: at(clock), event: 'pick-empty', slot, detail: { lines: 9, skips } };
 }
 
+function unstaffed(clock: string, detail: Readonly<Record<string, unknown>>): EventSeed {
+  return { at: at(clock), event: 'decide-unstaffed', detail };
+}
+
 function beat(clock: string, slots: number): EventSeed {
   return { at: at(clock), event: 'start-beat', detail: { comment: 1, slots } };
 }
@@ -237,6 +241,30 @@ describe('activity of the director: unit tests generated from this BDD descripti
     ]);
   });
 
+  it('[ACT-14] the last word on the open decisions with no slot is an anomaly with its issues and the reason of each vendor (valid)', () => {
+    const vendors = { claude: { 'asker vendor': 2 }, gpt: { 'no slot lists decide': 2 } };
+    const activity = activityOf([
+      unstaffed('10:01:00', { open: 9, unstaffed: 9 }),
+      unstaffed('10:31:00', { open: 3, unstaffed: 2, issues: [7, 9], vendors }),
+    ]);
+    expect(activity.anomalies).toStrictEqual([
+      {
+        kind: 'decide-unstaffed',
+        text: '2 of 3 open decision issues have no slot that may pick (#7, #9); claude: asker vendor 2; gpt: no slot lists decide 2',
+      },
+    ]);
+  });
+
+  it('[ACT-15] a gap that is closed again is no anomaly, and a detail with wrong types gives what it holds (invalid, exceptional)', () => {
+    const first = unstaffed('10:01:00', { open: 1, unstaffed: 1 });
+    const closed = unstaffed('10:31:00', { open: 1, unstaffed: 0, issues: [], vendors: {} });
+    expect(activityOf([first, closed]).anomalies).toStrictEqual([]);
+    const broken = unstaffed('10:31:00', { unstaffed: 1, issues: 'x', vendors: { gpt: 1 } });
+    expect(activityOf([broken]).anomalies.map((each) => each.text)).toStrictEqual([
+      '1 of 1 open decision issues have no slot that may pick; gpt: no reason in the log',
+    ]);
+  });
+
   it('[ACT-13] an old run whose gate ran in two rounds says that the log does not name the tree (valid)', () => {
     const twice = activityOf(OLD_RUN).anomalies.filter((each) => each.kind === 'gate-twice');
     expect(twice).toHaveLength(1);
@@ -245,9 +273,9 @@ describe('activity of the director: unit tests generated from this BDD descripti
 });
 
 describe('activity text: unit tests generated from this BDD description: Given an activity, When it is printed, Then the runs, the director, the health and the anomalies have a part each, a broken line is skipped and counted, and an empty window is one clear line', () => {
-  it('[ACT-20] the text has the four parts and the sums (valid)', () => {
+  it('[ACT-20] the text has the five parts and the sums (valid)', () => {
     const lines = renderActivity(activityOf(OLD_RUN));
-    for (const part of ['Runs, in minutes', 'Director', 'Health', 'Anomalies']) {
+    for (const part of ['Runs, in minutes', 'Director', 'Why idle', 'Health', 'Anomalies']) {
       expect(lines).toContain(part);
     }
     const [row] = lines.filter((line) => line.startsWith('#7'));

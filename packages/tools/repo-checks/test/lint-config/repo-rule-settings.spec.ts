@@ -103,7 +103,15 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
-  it('[NCB-3] naming-convention is a warning at the root and an error on the changed files, for every TypeScript file, with the exact options', () => {
+  it('[RRS-07] kernel-boundary is off at the root gate for the kernel folder and a warning for every other file', () => {
+    const root = settingsOfID('kernel-boundary').filter((setting) => setting.gate === 'root');
+    expect(root.map(({ level, files }) => ({ level, files }))).toStrictEqual([
+      { level: 'warn', files: undefined },
+      { level: 'off', files: ['kernel'] },
+    ]);
+  });
+
+  it('[NCB-11] naming-convention is a warning at the root and an error on the changed files, for every TypeScript file, with the exact options', () => {
     expect(settingsOfID(NAMING_ROW)).toStrictEqual([
       {
         gate: 'root',
@@ -116,7 +124,14 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
-  it('[NCB-4] the root ESLint blocks carry naming-convention at warn and the changed ESLint blocks at error, both with the options; the oxlint root blocks carry no entry for it', () => {
+  it('[RRS-08] no-raw-throw is an error at both gates and has no off setting', () => {
+    expect(settingsOfID('no-raw-throw')).toStrictEqual([
+      { gate: 'changed', level: 'error' },
+      { gate: 'root', level: 'error', files: ['ts'] },
+    ]);
+  });
+
+  it('[NCB-12] the root ESLint blocks carry naming-convention at warn and the changed ESLint blocks at error, both with the options; the oxlint root blocks carry no entry for it', () => {
     expect(entryOf(gateBlocks('eslint', 'root', []), NAMING_RULE)).toEqual([
       'warn',
       ...REPO_NAMING_OPTIONS,

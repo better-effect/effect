@@ -19,7 +19,7 @@ import { isEmitted } from '../../kit/emitted-names.ts';
 import { depKey } from '../../kit/names.ts';
 import { inScopeAt } from '../../kit/spec-scope.ts';
 import type { ContextMember } from '../../kit/text.ts';
-import { callSpecOf, effectFormOf } from '../migrate-combinators/suggest.ts';
+import { callSpecOf, effectFormOf, queryOf } from '../migrate-combinators/suggest.ts';
 import type { BodyEnv } from './body-env.ts';
 import { CONTEXT_NAMES, bodyLocals, capitalised } from './body-locals.ts';
 import { topYields } from './body-walk.ts';
@@ -34,6 +34,10 @@ import { serviceMember, serviceOperand } from './yield-shapes.ts';
 import { childOf } from '../../kit/node-guards.ts';
 
 type EffectLeaf = (value: NodeRecord, parent: NodeRecord | undefined) => string | undefined;
+
+type KnownCallee =
+  | { readonly kind: 'errors'; readonly errors: readonly string[] }
+  | { readonly kind: 'pending'; readonly name: string };
 
 export class Renderer {
   readonly state: SpecState = newState();
@@ -264,16 +268,33 @@ export class Renderer {
     if (memo !== undefined) return this.memoCall(memo, call);
     const text = (node: NodeRecord): string => this.text(node);
     const known = this.knownCallee(callee, text);
-    if (known === 'pending') return this.waitOn(call);
-    if (known !== undefined) return this.useErrors(call, known);
+    if (known?.kind === 'pending') return this.waitOn(call, known.name);
+    if (known !== undefined) return this.useErrors(call, known.errors);
     const spec = callSpecOf(call, this.combinatorOf, text, this.body, this.hoisted);
-    return spec === undefined ? undefined : this.use(call, spec.error, spec.deps);
+    if (spec === undefined) return undefined;
+    const out = this.use(call, spec.error, spec.deps);
+    const rethrown = spec.error === '' ? undefined : this.rethrownError(call);
+    if (rethrown !== undefined) {
+      this.state.refs.push({ error: rethrown, deps: undefined, operand: undefined });
+    }
+    return out;
+  }
+
+  private rethrownError(call: NodeRecord): string | undefined {
+    const used = effectMemberOf(call['callee'], this.env.bindings);
+    if (!isMember(used, 'Effect', 'catchTag') && !isMember(used, 'Effect', 'catchTags')) {
+      return undefined;
+    }
+    const [operand] = nodesOf(call['arguments']);
+    if (operand === undefined || !this.env.raisesOneErrorClass(operand)) return undefined;
+    const query = queryOf(operand, this.combinatorOf, (node) => this.text(node));
+    return query === undefined ? undefined : `ErrorOf<${query}>`;
   }
 
   private knownCallee(
     callee: unknown,
     text: (node: NodeRecord) => string,
-  ): readonly string[] | 'pending' | undefined {
+  ): KnownCallee | undefined {
     const name = identifierName(callee);
     if (name === undefined) return undefined;
     const found = classifyCallee(
@@ -290,18 +311,18 @@ export class Renderer {
       text,
     );
     if (found.kind === 'query') return undefined;
-    return found.kind === 'pending' ? 'pending' : found.errors;
+    return found.kind === 'pending' ? { kind: 'pending', name } : found;
   }
 
   private useErrors(call: NodeRecord, errors: readonly string[]): string {
     const [first = '', ...rest] = errors;
     const out = this.use(call, first, undefined);
-    for (const error of rest) this.state.refs.push({ error, deps: undefined, operand: undefined });
+    for (const error of rest) this.state.refs.push({ error, deps: undefined, operand: call });
     return out;
   }
 
-  private waitOn(call: NodeRecord): string {
-    this.waitingCallees.add(identifierName(call['callee']) ?? this.text(call));
+  private waitOn(call: NodeRecord, name: string): string {
+    this.waitingCallees.add(name);
     return this.text(call);
   }
 

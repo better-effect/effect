@@ -20,8 +20,11 @@ import { ManifestError, buildManifest, main, renderLlms } from '../llms.ts';
 import { baseCompilerOptions, programOf } from '@better-effect/tools-io/typescript-source';
 import type { ApiManifest, ManifestExport } from '../llms.ts';
 import { entriesOk } from './support/lint-api-entries.ts';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
-import type { FixturePackage } from './support/lint-api-root.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
+import type { FixturePackage } from '@better-effect/tools-test-support/lint-api-root';
 import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');

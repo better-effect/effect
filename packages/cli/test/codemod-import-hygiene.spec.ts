@@ -12,6 +12,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { isRecord } from './support/json-read.ts';
 import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
@@ -115,9 +116,6 @@ const FILES: Readonly<Record<string, string>> = {
     '',
   ].join('\n'),
 };
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null;
 
 const fieldOf = (value: unknown, key: string): unknown =>
   isRecord(value) ? value[key] : undefined;

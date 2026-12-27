@@ -1,6 +1,6 @@
 # JSONSchemaDocument
 
-No summary yet.
+The JSON Schema document that `jsonSchema` returns, with its `$schema` address.
 
 ```dts
 export interface JSONSchemaDocument {

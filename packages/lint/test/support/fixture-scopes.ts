@@ -1,4 +1,4 @@
-import type { CatalogueRow } from '../../src/catalogue.ts';
+import type { CatalogueRow } from '../../src/catalogue/row-types.ts';
 import type { RepoSettings } from '../../src/repo/repo-configs.ts';
 import type { InternalSetting } from '../../src/repo/rule-blocks.ts';
 import type { RepoLayout, Scope, Scopes } from '../../src/repo/scopes.ts';

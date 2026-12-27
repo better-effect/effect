@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { generateModules, TEMPLATES } from '../src/generate.ts';
+import { CLI_VERSION } from '../src/upgrade/run.ts';
 import {
   cleanupProjects,
   FIXTURE_TSCONFIG,
@@ -195,7 +196,7 @@ describe('generate', () => {
     ]);
     expect(result.every((f) => f.status === 'written')).toBe(true);
     expect(await readFileText(dir, 'airlocks/unknown.ts')).toBe(
-      TEMPLATES['airlocks/unknown.ts'].text(PACKAGES_STYLE),
+      `// better-effect template ${CLI_VERSION}\n${TEMPLATES['airlocks/unknown.ts'].text(PACKAGES_STYLE)}`,
     );
   });
 

@@ -43,3 +43,30 @@ export function builtOrderTree(
     return { kind: 'refused', why: `${UNINSTALLED_FAULT}: ${done.cause}; see ${done.log}` };
   });
 }
+
+export function mergedTreePrepared(
+  context: RequestContext,
+  input: { readonly path: string; readonly runDir: string; readonly head: string },
+): Op<string | undefined, StateError> {
+  return op<{ errors: StateError }>('merged-tree-prepared')(async (ctx) => {
+    const { path, runDir, head } = input;
+    const steps = await ctx.use(readTreeSteps(context.files, runDir));
+    const done = await ctx.use(
+      prepareWorktree(context.exec, context.files, {
+        git: context.git,
+        worktree: path,
+        mainClone: context.mainClone,
+        nxCacheFolder: context.nxCacheFolder,
+        runDir,
+        privateDir: context.privateDir,
+        head,
+        signal: context.signal,
+        times: context.prepare,
+        changed: await ctx.use(branchChangesOf(context.git, path)),
+        ...(steps === undefined ? {} : { steps }),
+      }),
+    );
+    if (done.kind === 'ready') return done.branchFault;
+    return done.kind === 'stopped' ? 'the prepare was stopped' : `${done.cause}; see ${done.log}`;
+  });
+}

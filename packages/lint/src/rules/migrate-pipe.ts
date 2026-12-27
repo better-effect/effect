@@ -1,12 +1,20 @@
 import type { Context, Fixer, Node, SourceCode } from '@oxlint/plugins';
-import { asNode, asRecord, childNodes, isRecord, nodesOf, rangeOf } from '../kit/ast.ts';
+import {
+  asNode,
+  asRecord,
+  childNodes,
+  isRecord,
+  nodesOf,
+  pushChildNodes,
+  rangeOf,
+} from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { effectBindingsOf, resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { scopeAt } from '../kit/node-guards.ts';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -169,7 +177,7 @@ function hasPipelineBelow(context: Context, root: NodeRecord, bindings: Bindings
     ) {
       return true;
     }
-    stack.push(...childNodes(current));
+    pushChildNodes(stack, current);
   }
   return false;
 }
@@ -234,7 +242,7 @@ function migratePipe(): YagniRule {
       schema: [],
       docs: {
         description: 'Replace Effect pipelines with nested data-first calls.',
-        url: guideUrl('pipe'),
+        url: guideURL('pipe'),
       },
       messages: messagesOf('migrate-pipe'),
     },

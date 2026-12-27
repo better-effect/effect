@@ -78,8 +78,8 @@ async function settled<A>(operation: Op<A, TrackerError>): Promise<A | string> {
 describe('the held items read in one GraphQL query: unit tests generated from this BDD description: Given the numbers of the items that slots hold, When the adapter reads them, Then one GraphQL query with one alias per item gives the issue and its last 100 comments in the REST shapes, a bot author keeps its [bot] login, an item with more than 100 comments has no comment list, a missing or odd answer fails as unreadable, an item whose labels or assignees are cut, have no count or have a null node, or that an error of the answer touches, is left out while the other items stay, a blocker whose labels are cut drops only the blocker list, and the lease edit of a comment whose node id is known goes through GraphQL with a REST fallback', () => {
   it('[GQH-01] the query names one alias per item with the last 100 comments (valid)', () => {
     const query = heldQuery([12, 13]);
-    expect(query).toContain('i12:issue(number:12)');
-    expect(query).toContain('i13:issue(number:13)');
+    expect(query).toContain('i12:issueOrPullRequest(number:12)');
+    expect(query).toContain('i13:issueOrPullRequest(number:13)');
     expect(query).toContain(`comments(last:${String(HELD_COMMENTS)})`);
     expect(query.startsWith('query($o:String!,$r:String!)')).toBe(true);
   });
@@ -274,7 +274,7 @@ describe('the held items read in one GraphQL query: unit tests generated from th
 
   it('[GQH-07] the query asks the count of the labels and the assignees of each item and of each blocker (valid)', () => {
     const query = heldQuery([12], [12]);
-    expect(query.match(/labels\(first:50\)\{totalCount nodes\{name\}\}/gu)?.length).toBe(2);
+    expect(query.match(/labels\(first:(?:50|20)\)\{totalCount nodes\{name\}\}/gu)?.length).toBe(3);
     expect(query).toContain('assignees(first:20){totalCount nodes{login}}');
   });
 

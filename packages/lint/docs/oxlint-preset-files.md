@@ -1,6 +1,6 @@
 # OXLINT_PRESET_FILES
 
-No summary yet.
+The presets that ship as an oxlint config file.
 
 ```dts
 export declare const OXLINT_PRESET_FILES: readonly PresetName[];

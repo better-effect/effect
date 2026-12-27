@@ -7,15 +7,17 @@ const KEY = 'startChecks';
 
 function sectionOf(source: Record<string, unknown>, problems: string[]): StartChecksConfig {
   const whole = (key: keyof StartChecksConfig, min: number): number => {
-    const found = wholeIn(source, key, DEFAULT_START_CHECKS[key], min);
+    const fallback = DEFAULT_START_CHECKS[key] ?? min;
+    const found = wholeIn(source, key, fallback, min);
     if (found === undefined) problems.push(`${KEY}.${key}`);
-    return found ?? DEFAULT_START_CHECKS[key];
+    return found ?? fallback;
   };
   return {
     limitSeconds: whole('limitSeconds', 1),
     fetchSeconds: whole('fetchSeconds', 1),
     telemetrySeconds: whole('telemetrySeconds', 1),
     retries: whole('retries', 0),
+    rateLimitMinutes: whole('rateLimitMinutes', 0),
   };
 }
 

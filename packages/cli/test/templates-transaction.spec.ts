@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { generateModules, TEMPLATES } from '../src/generate.ts';
 import type { GeneratedFile } from '../src/types.ts';
+import { CLI_VERSION } from '../src/upgrade/run.ts';
 import {
   cleanupProjects,
   makeProject,
@@ -26,6 +27,10 @@ const FAILURES_ID = 'airlocks/sql-failures.ts';
 const KEPT = '// mine\n';
 const COMMITTED = ['begin', 'body', 'commit'];
 const ROLLED_BACK = ['begin', 'body', 'rollback'];
+const FAILED_COMMIT = Object.freeze({
+  kysely: ['begin', 'body', 'commit', 'rollback'],
+  drizzle: COMMITTED,
+});
 
 const importOf = (library: string): string =>
   `import { transaction as ${library} } from '../airlocks/${library}.ts';\nexport const ${library}Used = ${library};\n`;
@@ -47,7 +52,9 @@ async function expectWritten(library: 'kysely' | 'drizzle'): Promise<void> {
   const { dir, result } = await generated({ 'src/a.ts': importOf(library) });
 
   expect(statuses(result)).toStrictEqual({ [FAILURES_ID]: 'written', [id]: 'written' });
-  expect(await readFileText(dir, id)).toBe(textOf(library));
+  expect(await readFileText(dir, id)).toBe(
+    `// better-effect template ${CLI_VERSION}\n${textOf(library)}`,
+  );
 }
 
 const fences = (text: string): readonly string[] =>
@@ -209,7 +216,7 @@ for (const library of LIBRARIES) {
       TIMEOUT,
       async () => {
         const unknown = {
-          log: COMMITTED,
+          log: FAILED_COMMIT[library],
           kind: 'failure',
           name: 'CommitOutcomeUnknown',
           sameCause: true,
@@ -226,9 +233,10 @@ for (const library of LIBRARIES) {
       TIMEOUT,
       async () => {
         const run = await played(library, 'commitConflict');
+        const round = FAILED_COMMIT[library];
 
         expect(run).toMatchObject({
-          log: [...COMMITTED, ...COMMITTED, ...COMMITTED, ...COMMITTED],
+          log: [...round, ...round, ...round, ...round],
           waits: [100, 200, 400],
           kind: 'failure',
           name: 'SerializationFailure',

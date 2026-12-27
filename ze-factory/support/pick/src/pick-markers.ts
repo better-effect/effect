@@ -1,8 +1,10 @@
 import type { Comment } from './model.ts';
+import { pickFieldsOf } from './decide-rule.ts';
+import type { PickFields } from './decide-rule.ts';
 
 const ROUND_PATTERN: Readonly<RegExp> = Object.freeze(/^ROUND: (\d+)/mu);
 const WORD_PATTERN: Readonly<RegExp> = Object.freeze(
-  /^(PLAN READY|RED READY|GREEN READY|MERGE WITHDRAWN|CLAIM|RELEASED)\b/u,
+  /^(PLAN READY|RED READY|GREEN READY|MERGE WITHDRAWN|CLAIM|RELEASED|PICK)\b/u,
 );
 const VERDICT_PREFIX = 'VERDICT:';
 const APPROVED_WORD = 'APPROVED';
@@ -67,7 +69,7 @@ export function markerOf(comment: Comment): Marker {
   const round = ROUND_PATTERN.exec(comment.body)?.[1];
   const word = wordOf(firstLine);
   const head = word === 'VERDICT' ? comment.body.split('\n', 3).join('\n') : firstLine;
-  const fields = fieldsOfLine(head);
+  const fields = pickFieldsOf(firstLine) ?? fieldsOfLine(head);
   return {
     ...base,
     word,
@@ -92,6 +94,10 @@ export function markersOf(comments: readonly Comment[]): readonly Marker[] {
     if (marker.word !== '') found.push({ ...marker, stage: stageBefore(marker, found) });
   }
   return found;
+}
+
+export function pickMarkersOf(markers: readonly Marker[]): readonly PickFields[] {
+  return markers.filter((marker) => marker.word === 'PICK').map((marker) => marker.fields);
 }
 
 export function newest(

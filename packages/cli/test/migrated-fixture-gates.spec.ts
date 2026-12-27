@@ -7,6 +7,7 @@ import { PLUGIN_PREFIX, presets } from '@better-effect/lint';
 import { parser } from 'typescript-eslint';
 import { TEMPLATES } from '../src/generate.ts';
 import { cleanupProjects, loadRealPlugin, makeProject, PACKAGES_DIR } from './support/project.ts';
+import { isRecord } from './support/json-read.ts';
 
 const CORE_SPECIFIER = "'@better-effect/core'";
 const KIT_SPECIFIER = "'@better-effect/kit'";
@@ -147,10 +148,6 @@ async function fixtureFiles(directory: string, prefix = ''): Promise<readonly st
     }),
   );
   return nested.flat().toSorted();
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function hasExpectedGlob(project: unknown): boolean {

@@ -2,7 +2,16 @@ import { all } from '@better-effect/core';
 import { err, ok, op } from '@better-effect/kernel';
 import type { Clock, Op, OpResult } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
-import { RUN_FILES, ResultInvalid, HOME_FILES, isoOf, tried } from '@better-effect/zf-model';
+import {
+  RUN_FILES,
+  ResultInvalid,
+  HOME_FILES,
+  LEASE_MS,
+  NO_LIMIT,
+  isoOf,
+  oldestFirst,
+  tried,
+} from '@better-effect/zf-model';
 import type {
   JobResult,
   TrackerComment,
@@ -12,7 +21,13 @@ import type {
   JobName,
 } from '@better-effect/zf-model';
 import { jobResultProblems } from '@better-effect/zf-work-order';
-import type { DirectorFiles, Exec, IssueTrackerPort, Log } from '@better-effect/zf-ports';
+import type {
+  DirectorFiles,
+  Exec,
+  IssueTrackerPort,
+  Log,
+  TrackerPacing,
+} from '@better-effect/zf-ports';
 import type { StateCell } from '@better-effect/zf-state';
 import { JOB_LEASE_WORD, START_WORDS, END_WORDS } from '@better-effect/zf-process-rules';
 import { INTAKE_FILE, applyTake, logMissing, readIntake } from './job-intake.ts';
@@ -65,6 +80,7 @@ export interface JobConfig {
 export interface IntakePolicy {
   readonly runnerTakes: boolean;
   readonly skipIdlePass: boolean;
+  readonly batch?: number;
 }
 export type ReportOut =
   | { readonly ok: true; readonly text: string; readonly json: unknown }
@@ -91,7 +107,7 @@ export interface TeamState {
 export interface JobOrderPorts {
   readonly exec: Exec;
   readonly files: Pick<DirectorFiles, 'runs' | 'readText'>;
-  readonly tracker: IssueTrackerPort;
+  readonly tracker: IssueTrackerPort & Pick<TrackerPacing, 'heldItems' | 'budget'>;
   readonly intake?: IntakePorts;
   readonly state: StateCell;
   readonly config: JobConfig;
@@ -133,16 +149,11 @@ function isTeamLine(line: string): boolean {
   return LOG_PREFIXES.some((prefix) => line.startsWith(prefix));
 }
 
-function byAge(a: TrackerComment, b: TrackerComment): number {
-  const gap = Date.parse(a.createdAt) - Date.parse(b.createdAt);
-  return gap === 0 ? a.id - b.id : gap;
-}
-
 export function logLines(comments: readonly TrackerComment[], now: number): readonly LogLine[] {
   return comments
     .filter((comment) => Date.parse(comment.updatedAt) >= now - TEAM_WINDOW_MS)
     .filter((comment) => isTeamLine(firstLineOf(comment)))
-    .toSorted(byAge)
+    .toSorted(oldestFirst)
     .map((comment) => ({
       at: comment.createdAt,
       author: comment.author,
@@ -218,6 +229,7 @@ function readLog(
 }
 
 const NO_INTAKE: IntakeOutcome = Object.freeze({ mention: 'none', idle: false, takenCount: 0 });
+const TAKE_LIMIT_MS = LEASE_MS / 3;
 const NO_POLICY: IntakePolicy = Object.freeze({ runnerTakes: false, skipIdlePass: false });
 
 function finishIntake(
@@ -227,10 +239,16 @@ function finishIntake(
   return op('job-intake-take')(async (ctx) => {
     const policy = ports.config.intake ?? NO_POLICY;
     if (!policy.runnerTakes) return { file: read.file, idle: false };
+    const start = ports.clock.now();
     const take = await ctx.use(
       takeIntake(
         { tracker: ports.tracker, log: ports.log },
-        { pool: read.pool, room: read.file.room },
+        {
+          pool: read.pool,
+          room: read.file.room ?? NO_LIMIT,
+          mayGoOn: () => ports.clock.now() - start < TAKE_LIMIT_MS,
+          batch: policy.batch ?? 0,
+        },
       ),
     );
     const file = applyTake(read.file, take);

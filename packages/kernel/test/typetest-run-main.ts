@@ -2,7 +2,11 @@
 import { NamedError } from '../src/named-error.ts';
 import { op } from '../src/op.ts';
 import { runMain } from '../src/run-main.ts';
+import type { MainContext, MainOptions } from '../src/run-main.ts';
+import type { RunHook } from '../src/types.ts';
 import { expectEqual, typeOnly } from './support/expect-type.ts';
+
+declare const runHook: RunHook;
 
 class NotFound extends NamedError('NotFound')<{ id: string }> {}
 class Gone extends NamedError('Gone')<{ id: string }> {}
@@ -76,4 +80,24 @@ typeOnly(() => {
 
 typeOnly(() => {
   expectEqual<ReturnType<typeof runMain>, void>();
+});
+
+typeOnly(() => {
+  runMain(single, {
+    context: {
+      runHook,
+      clock: { now: () => 0, sleep: async () => Promise.resolve() },
+      random: () => 0,
+      attempt: 1,
+    },
+  });
+  // @ts-expect-error -- signal stays with runMain
+  runMain(single, { context: { signal: AbortSignal.abort() } });
+  // @ts-expect-error -- shutdown stays with runMain
+  runMain(single, { context: { shutdown: AbortSignal.abort() } });
+  // @ts-expect-error -- waitUntil stays with runMain
+  runMain(single, { context: { waitUntil: () => undefined } });
+  // @ts-expect-error -- detachGraceMs stays with runMain
+  runMain(single, { context: { detachGraceMs: 1 } });
+  expectEqual<MainOptions<never, never, object>['context'], MainContext | undefined>();
 });

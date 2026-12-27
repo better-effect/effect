@@ -1,13 +1,13 @@
 import type {
   Confidence,
   FixKind,
-  GroupId,
+  GroupID,
   GuideAnchor,
   MappingEntry,
-  RuleId,
+  RuleID,
   SiteOutcome,
   TargetPackage,
-} from '../mapping.ts';
+} from './entry-types.ts';
 import { deepFreeze } from '../catalogue/freeze.ts';
 
 export interface EffectRow {
@@ -23,7 +23,7 @@ interface Spec {
   readonly target?: TargetPackage;
   readonly introduces?: readonly string[];
   readonly fix: FixKind;
-  readonly rule: RuleId;
+  readonly rule: RuleID;
   readonly anchor: GuideAnchor;
   readonly type?: boolean;
   readonly owns?: boolean;
@@ -70,7 +70,7 @@ const OWNS_CALLBACKS: ReadonlySet<string> = new Set([
 ]);
 
 interface Meta {
-  readonly group: GroupId;
+  readonly group: GroupID;
   readonly outcome: SiteOutcome;
   readonly confidence: Confidence;
   readonly deviations?: readonly string[];
@@ -81,7 +81,7 @@ interface Meta {
 
 const CORE: Meta = Object.freeze({ group: 'MG-01', outcome: 'exact', confidence: 'high' });
 
-function ruleMetaTable(): Readonly<Partial<Record<RuleId, Meta>>> {
+function ruleMetaTable(): Readonly<Partial<Record<RuleID, Meta>>> {
   return {
     'migrate-gen': {
       ...CORE,
@@ -142,7 +142,7 @@ function ruleMetaTable(): Readonly<Partial<Record<RuleId, Meta>>> {
       ...CORE,
       deviations: ['DV-01', 'DV-03'],
       decisions: ['DL-27'],
-      testOnly: ['expectOk'],
+      testOnly: ['assertOk'],
     },
     'migrate-resources': {
       ...CORE,
@@ -166,7 +166,7 @@ function ruleMetaTable(): Readonly<Partial<Record<RuleId, Meta>>> {
   };
 }
 
-const RULE_META: Readonly<Partial<Record<RuleId, Meta>>> = Object.freeze(
+const RULE_META: Readonly<Partial<Record<RuleID, Meta>>> = Object.freeze(
   deepFreeze(ruleMetaTable()),
 );
 
@@ -210,19 +210,24 @@ function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
       decisions: ['D-03'],
       deviations: [],
     },
-    'Effect.runPromise': { deviations: ['DV-01', 'DV-03'], testOnly: ['expectOk'] },
-    'Effect.runPromiseExit': { deviations: ['DV-01', 'DV-02', 'DV-03'], testOnly: ['expectOk'] },
+    'Effect.fn': { deviations: ['DV-12', 'DV-13', 'DV-37'] },
+    'Effect.runPromise': { deviations: ['DV-01', 'DV-03', 'DV-36'], testOnly: ['assertOk'] },
+    'Effect.runPromiseExit': { deviations: ['DV-01', 'DV-02', 'DV-03'], testOnly: ['assertOk'] },
     'Effect.runSync': { deviations: ['DV-01'], testOnly: [] },
     'Effect.runSyncExit': { deviations: ['DV-01'], testOnly: [] },
     'Effect.runFork': { deviations: ['DV-01'], testOnly: [] },
     'Exit.isSuccess': { deviations: ['DV-02'], testOnly: [] },
     'Exit.isFailure': { deviations: ['DV-02'], testOnly: [] },
-    'ManagedRuntime.make': { decisions: ['D-40', 'D-08', 'DL-32'], testOnly: [] },
+    'ManagedRuntime.make': {
+      deviations: ['DV-18', 'DV-19', 'DV-34'],
+      decisions: ['D-40', 'D-08', 'DL-32'],
+      testOnly: [],
+    },
     TestClock: { group: 'MG-19', decisions: ['D-53'], deviations: ['DV-20', 'DV-32'] },
     'Effect.sleep': { deviations: ['DV-20'], semantics: [] },
     'Clock.currentTimeMillis': { deviations: ['DV-20'], semantics: [] },
     'Clock.Clock': { deviations: ['DV-20'], semantics: [] },
-    'Effect.retry': { decisions: ['D-12', 'D-52'] },
+    'Effect.retry': { deviations: ['DV-15', 'DV-17', 'DV-38'], decisions: ['D-12', 'D-52'] },
     'Effect.repeat': { outcome: 'inferred', confidence: 'medium' },
     'Schedule.fixed': { outcome: 'inferred', confidence: 'medium' },
     'Effect.fork': { group: 'MG-01', confidence: 'medium' },
@@ -235,6 +240,7 @@ function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
     'Effect.andThen': { outcome: 'inferred' },
     'Effect.flatMap': { outcome: 'inferred' },
     'Effect.filterOrFail': { outcome: 'inferred' },
+    'Data.TaggedError': { deviations: ['DV-19', 'DV-35'] },
     'Data.TaggedClass': { outcome: 'defaulted', confidence: 'medium', semantics: ['SP-07'] },
     'Data.Class': { outcome: 'defaulted', confidence: 'medium', semantics: ['SP-07'] },
     'Context.Tag': { outcome: 'inferred', confidence: 'medium' },

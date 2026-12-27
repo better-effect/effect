@@ -1,5 +1,7 @@
 export { writeRoundFollowUp } from './follow-up-write.ts';
-export { refreshMainConflicts } from './main-conflict.ts';
+export { MAIN_CLEARED_CAUSE, MAIN_CONFLICT_PATH, refreshMainConflicts } from './main-conflict.ts';
+export { mergedTreePrepared } from './order-tree-build.ts';
+export { worktreeStamp } from './tree-stamp.ts';
 export { answerRequests } from './input-requests.ts';
 export type { PrepareContext } from './order-build.ts';
 export { isWorkOrder, jobResultProblems } from './order-schema.ts';
@@ -22,10 +24,14 @@ export {
   NEVER_IDS,
   QUORUM_BODY_FILE,
   QUORUM_ISSUE_ID,
+  isDecisionIssue,
   neverLineOf,
+  optionsProblemOf,
   questionOf,
   quorumRewriteOf,
 } from './question-to-quorum.ts';
+export { questionNumbersOf, withQuestionId } from './next-question.ts';
+export type { QuestionNumbers } from './next-question.ts';
 export type { QuestionAt, QuorumInput, QuorumKeep, QuorumRewrite } from './question-to-quorum.ts';
 export { EVIDENCE_EFFECTS, exampleBodiesOf, exampleResultOf } from './result-example.ts';
 export { REQUIRED_INPUTS, ROUTE_LINES, VERDICT_CHECK } from './route.ts';
@@ -38,3 +44,7 @@ export { SESSION_CHECK_LIMIT_MS } from './session-check-tools.ts';
 export type { SessionCheckContext, SessionCheckRun } from './session-check.ts';
 export { prepareOrder } from './work-order.ts';
 export type { Prepared } from './work-order.ts';
+export { fillKit } from './kit-fill.ts';
+export type { FillAsk, FillContext, Filled } from './kit-fill.ts';
+export { newKit, savedMsOf } from './order-kit.ts';
+export type { KitUse, OrderKit } from './order-kit.ts';

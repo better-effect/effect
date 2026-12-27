@@ -47,7 +47,7 @@ function benchOf(lane: WriteLane): Bench {
   return { clock, entries, turns, enter };
 }
 
-describe('write lane: unit tests generated from this BDD description: Given one lane for all writes to the tracker, When many writes ask to go at once, Then they go in their order with the gap between them, creates also stay below the budget of the rolling hour while other writes pass, a hold stops every write for the named time or for a time that doubles, a write never sleeps on a hold or on a full hour but is refused at once with its wait, the queue for the gap is at most a short time long, an aborted write leaves the queue, a write that the gate stops or that was never sent uses no place of the hour, and a step whose sequence ends with a create is refused while that create has no place, and a write that was never sent also gives back its place in the gap and its count (WLN-14, WLN-15)', () => {
+describe('write lane: unit tests generated from this BDD description: Given one lane for all writes to the tracker, When many writes ask to go at once, Then they go in their order with the gap between them, creates also stay below the budget of the rolling hour while other writes pass, a hold stops every write for the named time or for a time that doubles, a write never sleeps on a hold or on a full hour but is refused at once with its wait, the queue for the gap is at most a short time long, an aborted write leaves the queue, a write that the gate stops or that was never sent uses no place of the hour, and a step whose sequence ends with a create is refused while that create has no place, and a write that was never sent also gives back its place in the gap and its count (WLN-14, WLN-15), and the lane tells how long it stays shut with no refusal in its count (WLN-16)', () => {
   it('[WLN-01] three writes that ask at once go in their order with the gap between them (valid)', async () => {
     const bench = benchOf(writeLane({ gapMs: 1000, createsPerHour: 0 }));
     const all = Promise.all([
@@ -251,5 +251,18 @@ describe('write lane: unit tests generated from this BDD description: Given one 
     expect(await next).toBe('go');
     expect(bench.entries.at(-1)).toStrictEqual({ name: 'c', at: 2000 });
     expect(lane.report(2000)).toMatchObject({ writes: 1, createsInHour: 0 });
+  });
+
+  it('[WLN-16] the lane tells how long it stays shut for a number of creates and counts no refusal for the question (valid, invalid, exceptional)', async () => {
+    const lane = writeLane({ gapMs: 0, createsPerHour: 3 });
+    const bench = benchOf(lane);
+    expect(lane.shut(3, 0)).toBe(0);
+    await bench.enter('one', { creates: true });
+    expect(lane.shut(2, 1000)).toBe(0);
+    expect(lane.shut(3, 1000)).toBe(HOUR_MS - 1000);
+    expect(lane.hold(1000, 5000)).toBe(5000);
+    expect(lane.shut(0, 2000)).toBe(4000);
+    expect(lane.shut(0, 6000)).toBe(0);
+    expect(lane.report(6000)).toMatchObject({ writes: 1, refused: 0 });
   });
 });

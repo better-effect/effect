@@ -5,7 +5,7 @@ import type { DirectorConfig, DirectorState, StartPlan } from '@better-effect/zf
 import { sampleConfig, SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
 import type { BaseStand } from '@better-effect/zf-worktrees';
 import type { LoopDeps, WiringContext } from '../../src/loop-context.ts';
-import type { ReloadPort } from '../../src/reload-types.ts';
+import type { LeftOutJob, ReloadPort } from '../../src/reload-types.ts';
 import { selfUpdateSignal } from '../../src/self-update.ts';
 import type { Steps } from '../../src/steps.ts';
 import { stopKind } from '../../src/stop.ts';
@@ -52,7 +52,7 @@ export function pendingOn(paths: readonly string[], sha = NEW): BaseStand {
 
 export type NamedConfigs = Readonly<Record<string, Partial<DirectorConfig>>>;
 
-function reloadOf(configs: NamedConfigs): ReloadPort {
+function reloadOf(configs: NamedConfigs, leftOut: readonly LeftOutJob[]): ReloadPort {
   return {
     configPath: CONFIG_PATH,
     configOf: (text) => {
@@ -66,6 +66,14 @@ function reloadOf(configs: NamedConfigs): ReloadPort {
       return parsed.kind === 'ok' && isAnswer(parsed.value)
         ? ok(parsed.value)
         : err(new CheckFailed({ message: 'answer.json is not JSON', check: 'answer', fix: '' }));
+    },
+    jobsOf: (answer) => {
+      const named = answer.jobs.map((line) => line.job);
+      const left = leftOut.filter(({ job }) => named.includes(job));
+      return {
+        jobs: named.filter((job) => !left.some((each) => each.job === job)),
+        leftOut: left,
+      };
     },
   };
 }
@@ -84,6 +92,7 @@ export interface ReloadWorldInput {
   readonly state?: DirectorState;
   readonly files?: Texts;
   readonly configs?: NamedConfigs;
+  readonly leftOutJobs?: readonly LeftOutJob[];
   readonly status?: readonly string[];
   readonly steps?: (c: WiringContext) => Partial<Steps>;
 }
@@ -124,7 +133,7 @@ export function reloadWorld(input: ReloadWorldInput): ReloadWorld {
     ...parts.deps,
     files,
     steps,
-    reload: reloadOf(input.configs ?? {}),
+    reload: reloadOf(input.configs ?? {}, input.leftOutJobs ?? []),
   };
   const live: TestDeps = { ...parts, deps };
   return Object.assign(ref, { parts: live, driven: drive(live), wirings });

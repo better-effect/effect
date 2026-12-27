@@ -9,6 +9,7 @@ import type { JobLease } from '@better-effect/zf-jobs';
 import type {
   Answer,
   AnswerLine,
+  DecideQuorumName,
   DirectorState,
   Flags,
   HarnessID,
@@ -63,6 +64,10 @@ export interface SummaryInput {
   readonly placement: string | undefined;
   readonly notices: readonly HarnessNotice[];
   readonly noDecision?: readonly string[];
+  readonly decideQuorum?: {
+    readonly name: DecideQuorumName | undefined;
+    readonly topModels: readonly string[] | undefined;
+  };
 }
 
 export function checkLine(line: CheckLine): string {
@@ -118,8 +123,24 @@ function capLines(flags: Flags): readonly string[] {
   return caps.length === 0 ? [NO_CAP] : caps.map((cap) => `Cap: ${cap}`);
 }
 
-function decideLines(models: readonly string[]): readonly string[] {
-  return models.length === 0 ? [] : [`Decide: these models take no decision: ${models.join(', ')}`];
+function quorumLines({ decideQuorum }: SummaryInput): readonly string[] {
+  if (decideQuorum?.name !== 'top-models') return [];
+  const { topModels } = decideQuorum;
+  return topModels === undefined
+    ? [
+        'Decide: models.md names no top model, so the quorum is two picks of two vendors, none of them the vendor of the asker',
+      ]
+    : [
+        `Decide: the quorum is two picks of two workers on top models, not the asker: ${topModels.join(', ')}`,
+      ];
+}
+
+function decideLines(input: SummaryInput): readonly string[] {
+  const models = input.noDecision ?? [];
+  return [
+    ...(models.length === 0 ? [] : [`Decide: these models take no decision: ${models.join(', ')}`]),
+    ...quorumLines(input),
+  ];
 }
 
 function leaseLine(input: JobSummaryInput, choice: JobChoice): string {
@@ -223,7 +244,7 @@ export function summaryLines(input: SummaryInput): readonly string[] {
       : [`Only: ${flags.only.map((n) => `#${String(n)}`).join(', ')}`]),
     ...noticesOf(answer, input.notices),
     ...(flags.states === undefined ? [] : [`States: ${flags.states.join(', ')}`]),
-    ...decideLines(input.noDecision ?? []),
+    ...decideLines(input),
     ...capLines(flags),
     `This run writes to ${input.repository} as ${answer.login}.`,
     ...(flags.dryRun ? ['Dry run: nothing is written to the tracker and no session starts.'] : []),

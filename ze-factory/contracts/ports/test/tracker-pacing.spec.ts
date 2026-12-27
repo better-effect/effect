@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { heldAtOf, heldOf, mayOf, sharedOf } from '../src/index.ts';
+import { heldAtOf, heldOf, mayOf, sharedOf, watchedOf } from '../src/index.ts';
 
 interface Reads {
   readonly issue: () => string;
@@ -102,5 +102,23 @@ describe('the held view of a tracker port: unit tests generated from this BDD de
     expect(heldOf(port).comments()).toBe('held-comments');
     expect(heldAtOf(reads('must'), 21)).toBeUndefined();
     expect(heldAtOf({ heldAt: 7 }, 21)).toBeUndefined();
+  });
+});
+
+describe('the watched view of a tracker port: unit tests generated from this BDD description: Given a port that may carry a watched view of the change feed, When a reader that may take an unchanged answer asks for it, Then it gets the watched view, or the shared view when there is none or it lacks a method, or the port itself', () => {
+  it('[SHR-21] a port with a full watched view gives it (valid)', () => {
+    const port = { ...reads('must'), shared: reads('shared'), watched: reads('watched') };
+    expect(watchedOf(port).issue()).toBe('watched-issue');
+    expect(sharedOf(port).issue()).toBe('shared-issue');
+  });
+
+  it('[SHR-22] a watched view that lacks a method gives the shared view (invalid)', () => {
+    const port = { ...reads('must'), shared: reads('shared'), watched: { issue: () => 'x' } };
+    expect(watchedOf(port).issue()).toBe('shared-issue');
+  });
+
+  it('[SHR-23] a port with no view gives itself (exceptional)', () => {
+    const port = reads('must');
+    expect(watchedOf(port)).toBe(port);
   });
 });
