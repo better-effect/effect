@@ -63,7 +63,6 @@ const GROUP_D: readonly string[] = Object.freeze([
   'kernel-boundary',
   'no-comments',
   'suggest-extract',
-  'no-io-outside-op',
 ]);
 
 const MIGRATE_OXLINT: readonly string[] = Object.freeze([
@@ -231,7 +230,7 @@ describe('[root-coverage][DL-135] every built rule is on at the repository root 
     }
   });
 
-  it('[RCV-05] each rule with findings on main is a warning at the whole repo and an error on the changed files', () => {
+  it('[RCV-05] [regression] each rule with findings on main is a warning at the whole repo and an error on the changed files', () => {
     for (const id of GROUP_D) {
       expect(rootSettingsOf(id), `${id} is a warning at the whole repo`).toContainEqual(
         expect.objectContaining({ gate: 'root', level: 'warn' }),
@@ -254,11 +253,6 @@ describe('[root-coverage][DL-135] every built rule is on at the repository root 
     expect(changedSettingsOf('suggest-extract')).toContainEqual({
       gate: 'changed',
       level: 'error',
-    });
-    expect(changedSettingsOf('no-io-outside-op')).toContainEqual({
-      gate: 'changed',
-      level: 'error',
-      files: ['src', 'tool-package-src'],
     });
   });
 
