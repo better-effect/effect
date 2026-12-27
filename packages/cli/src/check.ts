@@ -115,14 +115,12 @@ const migrationChecks = (project: ProjectInfo, files: readonly string[], ports: 
       readonly findings: readonly CheckFinding[];
       readonly notes: readonly CheckFinding[];
     }> => {
-      const findings = await removedExportFindings(project.cwd, files, ports);
-      const fallbacks = fallbackNotes(await ctx.use(readReport(project.cwd, ports)));
+      const removed = await removedExportFindings(project.cwd, files, ports);
+      const report = await ctx.use(readReport(project.cwd, ports));
+      const unlisted = await ctx.use(unlistedMarkFindings(project.cwd, files, report, ports));
       return {
-        findings: [
-          ...findings,
-          ...(await ctx.use(unlistedMarkFindings(project.cwd, files, ports))),
-        ],
-        notes: [...fallbacks, ...(await ctx.use(docMentions(project.cwd, ports)))],
+        findings: [...removed, ...unlisted],
+        notes: [...fallbackNotes(report), ...(await ctx.use(docMentions(project.cwd, ports)))],
       };
     },
   );

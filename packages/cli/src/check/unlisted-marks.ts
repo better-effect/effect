@@ -8,61 +8,7 @@ import type { Ports } from '../ports.ts';
 import { REPORT_DIR } from '../report.ts';
 import type { CheckFinding } from '../types.ts';
 import { sha256 } from '../upgrade/files.ts';
-import { isArray, isRecord } from '@better-effect/kernel/guards';
-
-interface MarkedCall {
-  readonly line: number;
-  readonly op: string;
-}
-
-interface MarkedFile {
-  readonly file: string;
-  readonly sha256After: string;
-  readonly callsBefore: number;
-  readonly marks: readonly MarkedCall[];
-}
-
-interface FileMark extends MarkedCall {
-  readonly file: string;
-}
-
-function markOf(entry: unknown): readonly FileMark[] {
-  if (!isRecord(entry)) return [];
-  const { file, line, op: name } = entry;
-  return typeof file === 'string' && typeof line === 'number' && typeof name === 'string'
-    ? [{ file, line, op: name }]
-    : [];
-}
-
-function allUsableMarksOf(value: unknown): readonly FileMark[] | undefined {
-  if (!isArray(value)) return undefined;
-  const marks = value.flatMap(markOf);
-  return marks.length === value.length ? marks : undefined;
-}
-
-function markedFileOf(record: unknown, marks: readonly FileMark[]): readonly MarkedFile[] {
-  if (!isRecord(record)) return [];
-  const { file, sha256After, idempotentCallsBefore: callsBefore } = record;
-  if (typeof file !== 'string' || typeof sha256After !== 'string') return [];
-  if (typeof callsBefore !== 'number') return [];
-  return [{ file, sha256After, callsBefore, marks: marks.filter((mark) => mark.file === file) }];
-}
-
-function markedFilesOf(report: unknown): readonly MarkedFile[] {
-  if (!isRecord(report)) return [];
-  const { files, idempotentMarks } = report;
-  const marks = allUsableMarksOf(idempotentMarks);
-  if (marks === undefined || !isArray(files)) return [];
-  return files.flatMap((record) => markedFileOf(record, marks));
-}
-
-const readMarkedFiles = (cwd: string, ports: Ports): Op<readonly MarkedFile[]> =>
-  op('readMarkedFiles')(async (): Promise<readonly MarkedFile[]> => {
-    const read = await attempt(async (): Promise<unknown> =>
-      JSON.parse(await ports.fs.readText(join(cwd, REPORT_DIR, 'report.json'))),
-    );
-    return read.kind === 'ok' ? markedFilesOf(read.value) : [];
-  });
+import type { MarkedCall, MarkedFile, ReportFacts } from './migration-report.ts';
 
 type Matches = (call: IdempotentCall, mark: MarkedCall) => boolean;
 
@@ -100,12 +46,13 @@ function messageOf(name: string): string {
 export const unlistedMarkFindings = (
   cwd: string,
   files: readonly string[],
+  report: ReportFacts | undefined,
   ports: Ports,
 ): Op<readonly CheckFinding[]> =>
-  op('unlistedMarkFindings')(async (ctx): Promise<readonly CheckFinding[]> => {
+  op('unlistedMarkFindings')(async (): Promise<readonly CheckFinding[]> => {
     const listed = new Set(files);
     const found: CheckFinding[] = [];
-    for (const marked of await ctx.use(readMarkedFiles(cwd, ports))) {
+    for (const marked of report?.markedFiles ?? []) {
       if (!listed.has(marked.file)) continue;
       const read = await attempt(async () => ports.fs.readText(join(cwd, marked.file)));
       if (read.kind !== 'ok' || sha256(read.value) !== marked.sha256After) continue;
