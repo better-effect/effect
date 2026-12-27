@@ -103,6 +103,10 @@ const valid: ValidCase[] = [
       "((e) => e._tag === 'A')(value); orElse(load, (e) => ((x) => x._tag === 'A')(value)); other.orElse(load, (e) => ((x) => x._tag === 'A')(e));",
     ),
   ),
+  left(
+    '[TEH-18] a parameter that hides the core orElse makes no failure handler',
+    lines(CORE, "const f = (orElse: Local) => orElse(load, (e) => ((e) => e._tag === 'A')(e));"),
+  ),
 ];
 
 runRuleCases(

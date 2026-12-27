@@ -20,7 +20,7 @@ export type GateAnswer =
       readonly source: 'started' | 'reused';
     }
   | { readonly kind: 'not-asked' }
-  | { readonly kind: 'fallback'; readonly why: string };
+  | { readonly kind: 'fallback'; readonly why: string; readonly queued?: true };
 
 export interface GateExecutor {
   readonly run: (ask: GateAsk) => Op<GateAnswer>;
@@ -45,6 +45,7 @@ export interface CiStep {
 export interface CiJob {
   readonly id: number;
   readonly headSha: string;
+  readonly started: boolean;
   readonly done: boolean;
   readonly steps: readonly CiStep[];
 }
@@ -57,4 +58,5 @@ export interface CiRunReads {
 
 export interface CiRunsPort extends CiRunReads {
   readonly must?: CiRunReads;
+  readonly cancelRun?: (runId: number) => Op<void, TrackerError>;
 }

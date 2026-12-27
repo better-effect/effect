@@ -3,7 +3,7 @@
 // Clean room (ST-46): written for better-effect.
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2, SQSEvent, SQSBatchResponse } from "aws-lambda";
 import { TracerProvider } from "@opentelemetry/sdk-trace";
-import { NamedError, allSettled, op, run, type Op } from "./core.js";
+import { NamedError, allSettled, op, run, unwrap, type Op } from "./core.js";
 import { wire } from "./wire.js";
 import { lambdaHandler } from "./recipe-lambda.js";
 
@@ -34,9 +34,7 @@ declare const sendReceipt: (id: string) => Op<void, never, { db: Db }>;
 
 // DL-32: the wiring is lazy and is an op. This recipe draft runs it and hands the built deps on.
 const buildDeps = async (signal: AbortSignal) => {
-  const built = await run(wire({ db: () => openDb(process.env.DB_URL ?? "") }), {}, { signal });
-  if (built.kind !== "ok") throw built.kind === "defect" ? built.defect : new Error(`deps build ended: ${built.kind}`);
-  return built.value;
+  return unwrap(await run(wire({ db: () => openDb(process.env.DB_URL ?? "") }), {}, { signal }));
 };
 
 export const handler = lambdaHandler({

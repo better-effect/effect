@@ -12,11 +12,15 @@ import type {
   GitPort,
   TrackerMethods,
 } from '@better-effect/zf-ports';
+import { lossOf, runCancelled } from './ci-lost.ts';
+import type { CancelInput, Fallback, Loss } from './ci-lost.ts';
 import {
   GATE_STEP_PREFIX,
   changesWorkflows,
   covers,
   gateBranchOf,
+  holdsStep,
+  onlyOwnStep,
   reusedRunOf,
   sectionOf,
   startedRunOf,
@@ -31,7 +35,7 @@ const FRESH_PART = 0.5;
 const WHY_LIMIT = 300;
 const BRANCH_MOVED = 'remote-moved';
 
-export interface CiExecutorInput {
+export interface CiExecutorInput extends CancelInput {
   readonly ci: CiRunReads;
   readonly git: Pick<GitPort, 'diff' | 'head' | 'pushSha' | 'showFile'>;
   readonly deleteRef: TrackerMethods['deleteRef'];
@@ -51,7 +55,8 @@ interface Stand {
   readonly deadline: number;
   readonly reads: SerialLock;
   run: CiRun | undefined;
-  lost: string | undefined;
+  jobs: readonly CiJob[] | undefined;
+  lost: Loss | undefined;
   seen: Seen | undefined;
 }
 
@@ -60,11 +65,9 @@ interface Item {
   readonly opened: Map<string, Opened>;
 }
 
-type Opened =
-  | { readonly kind: 'stand'; readonly stand: Stand }
-  | { readonly kind: 'fallback'; readonly why: string };
+type Opened = { readonly kind: 'stand'; readonly stand: Stand } | Fallback;
 
-function fallback(why: string): { readonly kind: 'fallback'; readonly why: string } {
+function fallback(why: string): Fallback {
   return { kind: 'fallback', why: why.slice(0, WHY_LIMIT) };
 }
 
@@ -125,6 +128,7 @@ function opened(input: CiExecutorInput, ask: GateAsk, sha: string): Op<Opened> {
         deadline: now + config.limitMinutes * MINUTE_MS,
         reads: serialLock(),
         run,
+        jobs: undefined,
         lost: undefined,
         seen: undefined,
       },
@@ -222,17 +226,25 @@ function looked(input: CiExecutorInput, ask: GateAsk, stand: Stand): Op<Look> {
     }
     const jobs = await ctx.use(jobsRead(input, stand, stand.run));
     if (jobs.kind === 'failed') return { kind: 'unread', error: jobs.error };
+    stand.jobs = jobs.value;
     return { kind: 'read', answer: await ctx.use(judged(input, ask, stand, jobs.value)) };
   });
 }
 
-function lateWhy(stand: Stand, now: number): string | undefined {
-  if (stand.run === undefined && now >= stand.startBy) return 'no workflow run started in time';
-  return now >= stand.deadline ? 'the workflow run is late' : undefined;
+function lateChecked(input: CiExecutorInput, ask: GateAsk, stand: Stand): Op<void> {
+  return op('ci-gate-late')(async (ctx) => {
+    const { startNeedsJob = false, cancelLostRuns = false } = input.config;
+    const loss = stand.lost === undefined ? lossOf(stand, startNeedsJob, ctx.now()) : undefined;
+    if (loss === undefined) return;
+    stand.lost = loss;
+    if (!cancelLostRuns || stand.source === 'reused' || stand.run === undefined) return;
+    await ctx.use(runCancelled(input, ask, stand.run.id, loss.why));
+  });
 }
 
 function waited(input: CiExecutorInput, ask: GateAsk, stand: Stand): Op<GateAnswer> {
   return op('ci-gate-wait')(async (ctx) => {
+    if (stand.lost !== undefined) return fallback(stand.lost.why);
     let failures = 0;
     while (stand.lost === undefined) {
       if (ask.stopped()) return fallback('the run is stopped');
@@ -243,13 +255,13 @@ function waited(input: CiExecutorInput, ask: GateAsk, stand: Stand): Op<GateAnsw
       } else {
         failures += 1;
         if (refusedNow(look.error) || failures >= READ_FAILURES_MAX) {
-          stand.lost = `the run cannot be read: ${look.error.message}`;
+          stand.lost = { why: `the run cannot be read: ${look.error.message}` };
         }
       }
-      stand.lost ??= lateWhy(stand, ctx.now());
+      await ctx.use(lateChecked(input, ask, stand));
       if (stand.lost === undefined) await ctx.sleep(input.config.pollSeconds * SECOND_MS);
     }
-    return fallback(stand.lost);
+    return { ...stand.lost, ...fallback(stand.lost.why) };
   });
 }
 
@@ -261,6 +273,31 @@ function openedOnce(input: CiExecutorInput, ask: GateAsk, sha: string, item: Ite
       return found;
     }),
   );
+}
+
+function noOwnStep(input: CiExecutorInput, ask: GateAsk, sha: string): Op<string | undefined> {
+  return op('ci-gate-own-step')(async (ctx) => {
+    const { workflow } = input.config;
+    const held = await ctx.use(attempt(input.git.showFile(sha, workflow)));
+    if (held.kind === 'failed' || held.value === undefined) return undefined;
+    return holdsStep(held.value, ask.step)
+      ? undefined
+      : `the ${workflow} of the commit has no step for ${ask.step}`;
+  });
+}
+
+function answered(input: CiExecutorInput, ask: GateAsk, sha: string, item: Item): Op<GateAnswer> {
+  return op('ci-gate-answered')(async (ctx) => {
+    const own = onlyOwnStep(ask.command);
+    const lacking = own ? await ctx.use(noOwnStep(input, ask, sha)) : undefined;
+    if (lacking !== undefined) return fallback(lacking);
+    const found = await ctx.use(openedOnce(input, ask, sha, item));
+    if (found.kind === 'fallback') return found;
+    if (own && found.stand.source === 'reused') {
+      return fallback(`the run of the PR has no step that answers ${ask.step}`);
+    }
+    return ctx.use(waited(input, ask, found.stand));
+  });
 }
 
 export function ciExecutor(input: CiExecutorInput): GateExecutor {
@@ -275,8 +312,7 @@ export function ciExecutor(input: CiExecutorInput): GateExecutor {
         if (head.kind === 'failed') return fallback(`the head is unread: ${head.error.message}`);
         const item = items.get(keyOf(ask)) ?? { lock: serialLock(), opened: new Map() };
         items.set(keyOf(ask), item);
-        const found = await ctx.use(openedOnce(input, ask, head.value, item));
-        return found.kind === 'fallback' ? found : ctx.use(waited(input, ask, found.stand));
+        return ctx.use(answered(input, ask, head.value, item));
       }),
     close: (item) =>
       op('ci-gate-close')(async (ctx) => {

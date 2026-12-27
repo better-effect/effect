@@ -39,6 +39,7 @@ import type { Exec, GateExecutor, HeavyJobs } from '@better-effect/zf-ports';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { EndOutcome } from '@better-effect/zf-sessions';
 import type { BeatHandle, Claimed, ContinueResult } from '@better-effect/zf-claims';
+import type { QuestionNumbers } from '@better-effect/zf-work-order';
 import type { GeneratorMemory } from './generate-memory.ts';
 import type { RunSummary } from './steps.ts';
 import type { HostWatch } from './steady-git.ts';
@@ -67,7 +68,6 @@ export interface FinishRequest {
   readonly made?: MadeResult;
   readonly keepWorktree?: boolean;
   readonly stopping: Stopping;
-  readonly traceExtra?: readonly string[];
 }
 export type FinishResult =
   | {
@@ -123,6 +123,10 @@ export interface EarlyEnd {
   readonly start: () => void;
   readonly ended: () => Promise<SessionEnd | undefined>;
 }
+export interface WipMemory {
+  readonly faults: Map<string, string>;
+  readonly spent: Map<string, number>;
+}
 export interface FinishDeps extends Omit<
   EffectDeps,
   'release' | 'beatNow' | 'scratchBases' | 'meter'
@@ -147,6 +151,7 @@ export interface FinishDeps extends Omit<
   readonly localGates?: LocalGatesConfig;
   readonly generators?: readonly GeneratorConfig[];
   readonly commitAllow?: readonly CommitAllowEntry[];
+  readonly wip?: WipMemory;
   readonly later: (key: string, work: Op<void, StateError>) => void;
   readonly detachTail?: boolean;
   readonly pool?: { readonly entered: () => void };
@@ -172,8 +177,10 @@ export interface FinishDeps extends Omit<
   readonly releaseBy: Map<string, string>;
   readonly mainClone: string;
   readonly questionsToQuorum?: boolean;
+  readonly checkQuestions?: boolean;
+  readonly questionNumbers?: QuestionNumbers;
   readonly worktreesFolder: string;
-  readonly privateDirOf?: (runID: string) => string;
+  readonly privateDirOf?: (runId: string) => string;
   readonly cooldownMs: number;
   readonly failureWindowMs: number;
   readonly pausedRounds: number;
