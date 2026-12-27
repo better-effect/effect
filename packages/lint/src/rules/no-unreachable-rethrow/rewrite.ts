@@ -94,7 +94,24 @@ function dropsLastRead({ context, services, options, call, result }: Rewrite): b
   return options.noUnusedLocals === true && strandsPrivateMember(services, call, result);
 }
 
-function withoutCallee(declaration: NodeRecord, name: string, added: string): Fix {
+const CONTINUATION: Readonly<RegExp> = Object.freeze(/^[(+\-/<[`]/u);
+
+function separatorFor({ sourceCode }: Context, declaration: NodeRecord): string {
+  const statements = nodesOf(asRecord(sourceCode.ast)['body']);
+  const at = statements.indexOf(declaration);
+  const previous = statements[at - 1];
+  const next = statements[at + 1];
+  if (previous === undefined || next === undefined) return '';
+  const isOpen = !sourceCode.getText(asNode(previous)).endsWith(';');
+  return isOpen && CONTINUATION.test(sourceCode.getText(asNode(next))) ? ';' : '';
+}
+
+function withoutCallee(
+  context: Context,
+  declaration: NodeRecord,
+  name: string,
+  added: string,
+): Fix {
   const specifiers = nodesOf(declaration['specifiers']);
   const at = specifiers.findIndex((entry) => identifierName(entry['local']) === name);
   const [start, end] = span(specifiers[at] ?? declaration);
@@ -103,7 +120,7 @@ function withoutCallee(declaration: NodeRecord, name: string, added: string): Fi
   if (next !== undefined) return { range: [start, rangeOf(next)[0]], text: '' };
   const previous = specifiers[at - 1];
   if (previous !== undefined) return { range: [rangeOf(previous)[1], end], text: '' };
-  return { range: span(declaration), text: '' };
+  return { range: span(declaration), text: separatorFor(context, declaration) };
 }
 
 function importFixes(
@@ -121,7 +138,7 @@ function importFixes(
   const variable = variableOf(context, callee);
   const isLastUse =
     options.noUnusedLocals === true && variable !== undefined && !isReadOutside(variable, call);
-  if (isLastUse) return [withoutCallee(declaration, variable.name, added)];
+  if (isLastUse) return [withoutCallee(context, declaration, variable.name, added)];
   const [, end] = span(last);
   return added === '' ? [] : [{ range: [end, end], text: `, ${added}` }];
 }

@@ -10,6 +10,7 @@ import type { BeName } from '../kit/better-effect-imports.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { writesShadowedName } from '../kit/shadowed-names.ts';
+import { importDeclarations, importedLocalNames } from '../kit/imports.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import type { TypedServices } from '../kit/typed.ts';
 import { guardedResultOf } from './no-unreachable-rethrow/guard.ts';
@@ -23,6 +24,20 @@ import { importOf, rewriteFixes } from './no-unreachable-rethrow/rewrite.ts';
 import { messagesOf } from '../catalogue.ts';
 
 const PACKAGES: readonly string[] = Object.freeze(['core', 'kernel']);
+
+const SOURCES: ReadonlySet<string> = new Set(PACKAGES.map((name) => `@better-effect/${name}`));
+
+function directOnly<Value>(
+  program: Node,
+  found: ReadonlyMap<string, Value>,
+): ReadonlyMap<string, Value> {
+  const direct = new Set(
+    importDeclarations(program)
+      .filter(({ source }) => isRecord(source) && SOURCES.has(String(source['value'])))
+      .flatMap(importedLocalNames),
+  );
+  return new Map([...found].filter(([local]) => direct.has(local)));
+}
 
 interface Finding {
   readonly result: NodeRecord;
@@ -83,8 +98,8 @@ export const noUnreachableRethrowRule: YagniRule = Object.freeze(
 
       return {
         Program(program: Node): void {
-          names = importedNames(program, PACKAGES);
-          namespaces = importedNamespaces(program, PACKAGES);
+          names = directOnly(program, importedNames(program, PACKAGES));
+          namespaces = directOnly(program, importedNamespaces(program, PACKAGES));
           services = getTypedServices(context);
         },
         CallExpression(node: Node): void {
