@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-6@20261227T092001Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested on PR #5248 at 8361d869c7. Seven critical findings and one diagnostic note. Return #3435 to plan because the approved rules allow unsafe direct calls and require rewrites that flatten promise payloads. The other five fixes fit the planned GREEN scope.",
+  "verification": "Reviewed #5248 at 8361d869c7 against #3435 round 5. inputs/body-history.json predates approval. inputs/diff.patch matches 25 planned paths, frozen-diff.md shows no changes. inputs/pr-checks.json has passing Unit, CLI, e2e, Static, Tools 1–4, Gates and smoke. inputs/gate-logs shows lint/typecheck, 20 changed files clean, clean-room 0, API and vocabulary passed. No standalone local pnpm check reported.\nChecked migrate-option-combine specs against the source. Combine covers OP-38 names to tuples, calls or ??, OP-39 tagged inputs to kind checks, OP-40 optional returns to tags, OP-41 null preserved, OP-42 declared lists mutable, OP-43 unsafe shapes and OP-44 uncertain types withheld, OP-45 untyped hosts need types, OP-46 parentheses or truthiness suppression, OP-47 comments retained. Shapes covers OP-48 unsafe sites skipped, OP-49 imports resolved and shadows ignored. OP-50 one owner and matching docs in BMU, FM-08, site-key-guard and Tools 3–4. OP-51 existing OP-01–37 unchanged in Unit. Shapes/Parameters cover OP-52 readers withheld and OP-53 generic form agreement. Declared covers OP-54 operand origins, OP-55 outer results and OP-56 explicit reader agreement. Joins/Parameters cover OP-57 shared cells, OP-58 mixed joins and OP-59 optional operands withheld. CLI codemod-option-combine covers COM-01 compiling output, COM-02 stable rerun and COM-03 retained pipe.\ninputs/test-report-r1.md and test-runs/r1-1-review-option-combine-3435.spec.ts.log show six failing groups. F01–02 mixed joins broke reader agreement, F03 unsafe direct calls, F04 promise flattening, F05 wrong type references, alias forms and stack overflows, F06 wrapped or shadowed pipe misclassified. See verdict table for each criterion.",
+  "effects": [
+    {
+      "kind": "review",
+      "file": "bodies/review.json"
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "verdict-status",
+      "state": "failure",
+      "description": "CHANGES REQUESTED round 1 by gpt-6.3-astra"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-gap",
+      "bodyFile": "bodies/plan-gap.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "plan",
+      "row": "review-plan-gap"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/responsibilities/any-stage/request-changes.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/review/reviews.md"
+    ],
+    "offPath": []
+  }
+}
