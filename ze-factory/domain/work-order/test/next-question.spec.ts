@@ -1,16 +1,16 @@
 import { fakeClock, op, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { fakeTracker, SAMPLE_REPOSITORY, SAMPLE_TIME } from '@better-effect/zf-testkit';
+import { fakeGit, fakeTracker, SAMPLE_REPOSITORY, SAMPLE_TIME } from '@better-effect/zf-testkit';
 import { valueOf } from '@better-effect/zf-process-rules/testkit';
+import { newQuestionRows } from '../src/question-rows.ts';
 import {
   lateText,
   nextQuestionText,
   questionCacheOf,
-  questionNumbersOf,
   questionWaitOf,
   withQuestionId,
 } from '../src/next-question.ts';
-import { newQuestionRows } from '../src/question-rows.ts';
+import { reservedNumbersOf } from '../src/question-reserve.ts';
 
 const QUEUE = 730;
 const TTL = 600_000;
@@ -207,7 +207,8 @@ describe('next-question: unit tests generated from this BDD description: Given a
 
   it('[ADNQ-21] each take gives a new number while the tracker still shows the old one, and a failed read gives none and loses none (valid, exceptional)', async () => {
     const tracker = trackerOf();
-    const numbers = questionNumbersOf(tracker, QUEUE, 0);
+    const git = fakeGit({ remote: { main: 'a'.repeat(40) } });
+    const numbers = reservedNumbersOf({ tracker, git, queue: QUEUE, waitMs: 0 });
     const take = async (): Promise<number | undefined> => valueOf(await run(numbers.take()));
     expect([await take(), await take()]).toStrictEqual([42, 43]);
     tracker.failNext('newestQuestion', 'outage');
