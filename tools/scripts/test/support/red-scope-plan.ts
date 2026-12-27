@@ -146,10 +146,10 @@ export function pagesOf(comments: readonly FakeComment[], size: number): (page: 
 }
 
 async function closeServer(server: Server): Promise<void> {
-  const { promise, resolve } = Promise.withResolvers<void>();
+  const { promise, resolve } = Promise.withResolvers<undefined>();
   server.closeAllConnections();
   server.close(() => {
-    resolve();
+    resolve(undefined);
   });
   await promise;
 }
@@ -181,8 +181,10 @@ export async function startGithubFake(
     requests.push({ path: request.url ?? '', authorization: request.headers.authorization });
     answer(comments, options.status ?? 200, request, response);
   });
-  const { promise, resolve } = Promise.withResolvers<void>();
-  server.listen(0, '127.0.0.1', resolve);
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  server.listen(0, '127.0.0.1', () => {
+    resolve(undefined);
+  });
   await promise;
   const address = server.address();
   const port = typeof address === 'object' && address !== null ? address.port : 0;
