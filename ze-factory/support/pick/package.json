@@ -24,6 +24,7 @@
     "@better-effect/core": "workspace:*",
     "@better-effect/kernel": "workspace:*",
     "@better-effect/schedule": "workspace:*",
+    "@better-effect/tools-entry": "workspace:*",
     "@better-effect/tools-io": "workspace:*"
   },
   "engines": {
