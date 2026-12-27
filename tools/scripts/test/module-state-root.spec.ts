@@ -13,8 +13,8 @@ const KERNEL_INVOKE = 'packages/kernel/src/internal/invoke.ts';
 const DEPTH_LINE = 'let depth = 0;';
 const LIVE_REGISTRY = 'packages/kernel/src/internal/live-registry.ts';
 const TRACKER_START = 'const tracker: ';
-const REASON_SEPARATOR = ' -- ';
 const DIRECTIVE = /eslint-disable(?:-next-line|-line)?\s[^\n]*local\/no-module-state/u;
+const ALLOWED_DIRECTIVE = /^\s*\/\/ eslint-disable-next-line local\/no-module-state -- \S/u;
 const ERROR_LEVELS: readonly unknown[] = ['error', 2];
 const TIMEOUT_MS = 60_000;
 const IN_SCOPE: readonly string[] = [
@@ -79,10 +79,6 @@ function directivesIn(folder: string): readonly Directive[] {
     });
 }
 
-function reasonOf(hit: Directive): string {
-  return hit.text.split(REASON_SEPARATOR).slice(1).join(REASON_SEPARATOR).trim();
-}
-
 describe('module-state at the root gate', () => {
   it(
     '[MS-01] the root ESLint config turns the rule on for package sources (valid)',
@@ -132,7 +128,7 @@ describe('module-state at the root gate', () => {
       const [depthHit, trackerHit] = hits;
       expect(depthHit?.next).toBe(DEPTH_LINE);
       expect(trackerHit?.next.startsWith(TRACKER_START)).toBe(true);
-      expect(hits.map((hit) => reasonOf(hit).length > 0)).toStrictEqual([true, true]);
+      expect(hits.map((hit) => ALLOWED_DIRECTIVE.test(hit.text))).toStrictEqual([true, true]);
     },
     TIMEOUT_MS,
   );
