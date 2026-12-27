@@ -96,6 +96,29 @@ describe('lint:api/no-node-builtins-in-root', () => {
     ]);
   });
 
+  it.each([
+    [
+      'a type-only import',
+      lines("import type { Shape } from './inner.ts';", 'export type Use = Shape;'),
+    ],
+    ['a type-only re-export', lines("export type { Shape } from './inner.ts';")],
+    [
+      'a dynamic import',
+      lines("export const load = (): Promise<unknown> => import('./inner.ts');"),
+    ],
+    ['an import type', lines("export type Use = import('./inner.ts').Shape;")],
+    [
+      'an import with require',
+      lines("import inner = require('./inner.ts');", 'export type Use = inner.Shape;'),
+    ],
+  ])('[NBR-04] a relative module behind %s is followed (invalid)', (_form, index) => {
+    const root = demoRoot({
+      'src/index.ts': index,
+      'src/inner.ts': lines("import 'node:fs';", 'export interface Shape { readonly ok: boolean }'),
+    });
+    expect(places(root)).toStrictEqual(['packages/demo/src/inner.ts:1 node:fs']);
+  });
+
   it('[NBR-05] a builtin that only a subpath entry reaches is no finding (valid)', () => {
     const files = { 'src/index.ts': lines('export const one = 1;'), 'src/fs.ts': READS_FILES };
     expect(places(demoRoot(files, { exports: TWO_ENTRIES }))).toStrictEqual([]);
@@ -122,6 +145,21 @@ describe('lint:api/no-node-builtins-in-root', () => {
       bare: { files: { 'src/index.ts': READS_FILES } },
     });
     expect(places(root)).toStrictEqual([]);
+  });
+
+  it('[NBR-07] each library of a mixed repository is checked, and no other package (invalid)', () => {
+    const library = { 'project.json': LIBRARY, 'src/index.ts': READS_FILES };
+    const root = createFixtureRoot({
+      alpha: { files: library },
+      middle: {
+        files: { 'project.json': '{ "tags": ["scope:tooling"] }', 'src/index.ts': READS_FILES },
+      },
+      omega: { files: library },
+    });
+    expect(places(root)).toStrictEqual([
+      'packages/alpha/src/index.ts:1 node:fs',
+      'packages/omega/src/index.ts:1 node:fs',
+    ]);
   });
 
   it('[NBR-08] own modules, imports maps, packages and plain text are no finding (valid)', () => {
