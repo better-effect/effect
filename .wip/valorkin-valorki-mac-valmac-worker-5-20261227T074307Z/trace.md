@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-5 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-5@20261227T074307Z outcome=handed-off off-path=0 tokens=2578318 tokens-in=117260 tokens-cached=2451797 tokens-out=9261 cost=2.2738 price=2026-12-24 usage=reported issue=268 stage=code-review round=2 harness=codex stage-since=2026-12-27T07:13:06Z claimed=2026-12-27T07:44:25Z ended=2026-12-27T07:50:09Z agent-s=193 gates-s=0 heavy-wait-s=0 class=none gate=none
+read: repository/knowledge/review.md common-knowledge/review/findings.md common-knowledge/review/critical-and-non-critical-findings.md repository/knowledge/code.md responsibilities/any-stage/request-changes.md common-knowledge/review/reviews-and-verdicts.md common-knowledge/pipeline/5w1h.md
+steps: claim-an-item:33,review-code:312
+self-check: clean
+summary: Changes requested on #5080 at 5795deff0a. Three critical findings from 20 failures in 73 temporary cases. A future window defeats the parallel cap, local cancellation consumes a token and fractional admissions lose refill credit. Return #268 to planning to revise the overlap and refill rules.
