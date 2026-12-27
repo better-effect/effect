@@ -166,6 +166,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
       ),
     dependencies: (n) => inv('dependencies', [n], () => ok(blockers.get(n) ?? [])),
     claimRefs: () => inv('claimRefs', [], () => ok(refs.claims())),
+    questionRefs: () => inv('questionRefs', [], () => ok(refs.questions())),
     createRef: (ref, sha, after) =>
       inv('createRef', after === undefined ? [ref, sha] : [ref, sha, after], () =>
         ok(refs.create(ref)),

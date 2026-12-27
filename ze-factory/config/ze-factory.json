@@ -61,7 +61,8 @@
     "parallel": 4,
     "trees": 3,
     "everySeconds": 15,
-    "maxAgeMinutes": 20
+    "maxAgeMinutes": 20,
+    "keepForRun": true
   },
   "roomPool": {
     "size": "auto",
@@ -73,10 +74,12 @@
     "loadPerCore": 2,
     "minFreeMemoryPercent": 10,
     "mendFirst": true,
-    "clone": true
+    "clone": true,
+    "cloneOnAsk": true
   },
   "leanPnpm": true,
   "dropEmptyHooks": true,
+  "skipMatchedInstall": true,
   "prepareAhead": {
     "count": 0,
     "states": ["red", "green"],
@@ -88,6 +91,7 @@
     "maxOpenPrs": 0,
     "softOpenPrs": 0,
     "planBuffer": 0,
+    "readyPlansPerPriority": 5,
     "latestFirst": true,
     "startedFirst": true
   },
@@ -142,6 +146,7 @@
       "eventEverySeconds": 60
     },
     "backgroundAgeSeconds": 600,
+    "prepareStepsApart": true,
     "keepPlacesMinutes": 30,
     "staggerSeconds": 15,
     "followWindowSeconds": 0
@@ -191,7 +196,7 @@
     "nxFile": "nx.json"
   },
   "gateExecutor": {
-    "kind": "overflow",
+    "kind": "local",
     "maxLocalWaitSeconds": 300,
     "alwaysCi": ["clean-room"],
     "ciGates": [
@@ -208,7 +213,10 @@
     "limitMinutes": 20,
     "pollSeconds": 40,
     "readPriority": "must",
-    "shareReads": true
+    "shareReads": true,
+    "startNeedsJob": true,
+    "cancelLostRuns": true,
+    "backOffMinutes": 30
   },
   "sessionChecks": {
     "enabled": false,
@@ -326,6 +334,7 @@
   "codeReview": { "redChecks": "runner" },
   "redCaseJudge": { "sharedIds": ["^packages/lint/test/(?:rules|kit)/"] },
   "healMainClone": false,
+  "wipPush": true,
   "sandboxWorkOrders": false,
   "permissionPrompts": { "graceSeconds": 0 },
   "orderSpeed": {
@@ -333,7 +342,8 @@
     "lazyRoomHarnesses": ["claude", "grok"],
     "prepareSteps": { "code-review": [], "red-review": ["install", "build-lint"] },
     "parallelRuns": true,
-    "requestSteps": ["install", "build-lint"]
+    "requestSteps": ["install", "build-lint"],
+    "keepUntouchedBuild": true
   },
   "warmStart": { "enabled": true, "harnesses": ["claude", "grok"], "reviewTrees": true },
   "profiles": { "harnesses": [] },
