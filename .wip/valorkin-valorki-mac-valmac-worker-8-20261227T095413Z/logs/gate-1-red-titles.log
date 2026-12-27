@@ -1,0 +1,4 @@
+HEAD:packages/lint/test/rules/no-unreachable-rethrow-compile.spec.ts
+HEAD:packages/lint/test/rules/no-unreachable-rethrow-replacement.spec.ts
+HEAD:packages/lint/test/rules/no-unreachable-rethrow-shapes.spec.ts
+HEAD:packages/lint/test/rules/no-unreachable-rethrow.spec.ts

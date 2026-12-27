@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261227T095413Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "answer-review-findings",
+  "summary": "Red review round 3 findings are fixed with NUR-105 to NUR-107 and stricter assertions. 48 of 107 rule cases fail on assertions before GREEN. NUR-01 to NUR-30 now carry [regression], as the red-proof gate asked.",
+  "verification": "Read inputs/test-report-r1-4.md, run before the title edit: original spec 30 cases, 0 failed; replacement 30, 20 failed; compile 27, 17 failed; shapes 20, 11 failed. Each failure is an AssertionError: unwanted reports (NUR-105, NUR-106), the wrong result named (NUR-107), unwanted suggestions, or an edit that differs or leaves compile errors. Criteria 1 to 5: the scenarios, expected results and cases are in the table of the ready marker. No GREEN implementation was run against the new assertions.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "bcd47883c1bd1cb9fc02626033bba492e8b4f9df",
+    "message": "test(lint): mark the passing cases of no-unreachable-rethrow as regression (#2697)"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/answer.md" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr.md" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": { "read": [], "offPath": [] }
+}

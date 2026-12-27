@@ -1,0 +1,3538 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-27T10:05:01.006Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-2697/packages/lint"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 6,
+    "failedFiles": 3,
+    "tests": 149,
+    "failedTests": 48,
+    "passedTests": 101,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 10443,
+    "build": 201,
+    "tests": 10242
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/rules/no-unreachable-rethrow-compile.spec.ts :: [no-unreachable-rethrow] a name that holds a part of the result can narrow it > [NUR-61] a stored failure test before a plain message is not reported
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-compile.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] a name that holds a part of the result can narrow it > \[NUR-61\] a stored failure test before a plain message is not reported'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] a name that holds a part of the result can narrow it > [NUR-61] a stored failure test before a plain message is not reported",
+  "status": "fail",
+  "duration": 45,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+      "line": 26
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable('x')",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F02] test/rules/no-unreachable-rethrow-compile.spec.ts :: [no-unreachable-rethrow] a name that holds a part of the result can narrow it > [NUR-62] a test of a destructured kind before a plain message is not reported
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-compile.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] a name that holds a part of the result can narrow it > \[NUR-62\] a test of a destructured kind before a plain message is not reported'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] a name that holds a part of the result can narrow it > [NUR-62] a test of a destructured kind before a plain message is not reported",
+  "status": "fail",
+  "duration": 26,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+      "line": 30
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable('x')",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F03] test/rules/no-unreachable-rethrow-compile.spec.ts :: [no-unreachable-rethrow] a name that holds a part of the result can narrow it > [NUR-63] stored tests that handle every kind leave nothing to report
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-compile.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] a name that holds a part of the result can narrow it > \[NUR-63\] stored tests that handle every kind leave nothing to report'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] a name that holds a part of the result can narrow it > [NUR-63] stored tests that handle every kind leave nothing to report",
+  "status": "fail",
+  "duration": 25,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+      "line": 36
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable(String(r satisfies never))",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F04] test/rules/no-unreachable-rethrow-compile.spec.ts :: [no-unreachable-rethrow] a name that holds a part of the result can narrow it > [NUR-65] a return on a stored test before a plain message is not reported
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-compile.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] a name that holds a part of the result can narrow it > \[NUR-65\] a return on a stored test before a plain message is not reported'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] a name that holds a part of the result can narrow it > [NUR-65] a return on a stored test before a plain message is not reported",
+  "status": "fail",
+  "duration": 20,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+      "line": 55
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable('x')",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F05] test/rules/no-unreachable-rethrow-compile.spec.ts :: [no-unreachable-rethrow] a name that holds a part of the result can narrow it > [NUR-66] a test that is stored in two steps is not reported
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-compile.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] a name that holds a part of the result can narrow it > \[NUR-66\] a test that is stored in two steps is not reported'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] a name that holds a part of the result can narrow it > [NUR-66] a test that is stored in two steps is not reported",
+  "status": "fail",
+  "duration": 23,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+      "line": 59
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable('x')",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F06] test/rules/no-unreachable-rethrow-compile.spec.ts :: [no-unreachable-rethrow] a name that holds a part of the result can narrow it > [NUR-67] a name that is destructured beside the result is not reported
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-compile.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] a name that holds a part of the result can narrow it > \[NUR-67\] a name that is destructured beside the result is not reported'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] a name that holds a part of the result can narrow it > [NUR-67] a name that is destructured beside the result is not reported",
+  "status": "fail",
+  "duration": 32,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+      "line": 68
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable('x')",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(held))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F07] test/rules/no-unreachable-rethrow-compile.spec.ts :: [no-unreachable-rethrow] a name that holds a part of the result can narrow it > [NUR-106] a read behind a test of another result does not use the guard
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-compile.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] a name that holds a part of the result can narrow it > \[NUR-106\] a read behind a test of another result does not use the guard'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] a name that holds a part of the result can narrow it > [NUR-106] a read behind a test of another result does not use the guard",
+  "status": "fail",
+  "duration": 23,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+      "line": 92
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable(isLost(other) ? other.kind : 'x')",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(other))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F08] test/rules/no-unreachable-rethrow-compile.spec.ts :: [no-unreachable-rethrow] a name that holds a part of the result can narrow it > [NUR-107] the first settled read counts, not the first read
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-compile.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] a name that holds a part of the result can narrow it > \[NUR-107\] the first settled read counts, not the first read'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] a name that holds a part of the result can narrow it > [NUR-107] the first settled read counts, not the first read",
+  "status": "fail",
+  "duration": 24,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal [ { …(3) } ]",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 168,
+        "column": 32,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 168
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+      "line": 102
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    {
+      "at": "unreachable((isLost(other) ? other.kind : 'x') + lost.kind)",
+-     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(lost))` to throw the original value",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(other))` to throw the original value",
+      "messageId": "unreachableRethrow",
+    },
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+166 | ): string => {
+167 |   expect(compileErrorsOf(code, dir)).toStrictEqual([]);
+168 |   expect(reportsOf(code, dir)).toStrictEqual([reportOf(call, kinds, result)]);
+    |                                ^
+169 |   const [found] = lint(code, true, dir);
+170 |   expect(found?.fix).toBeUndefined();
+```
+
+### [F09] test/rules/no-unreachable-rethrow-compile.spec.ts :: [no-unreachable-rethrow] the suggestion compiles where unused names are errors > [NUR-71] the last use of unreachable takes its import away
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-compile.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the suggestion compiles where unused names are errors > \[NUR-71\] the last use of unreachable takes its import away'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the suggestion compiles where unused names are errors > [NUR-71] the last use of unreachable takes its import away",
+  "status": "fail",
+  "duration": 102,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'TS6133' ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 177,
+        "column": 40,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 177
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+      "line": 130
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "TS6133",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+175 |     bodyOf(code.replace(call, `${panic}(${causeOf}(${result}))`)),
+176 |   );
+177 |   expect(compileErrorsOf(output, dir)).toStrictEqual([]);
+    |                                        ^
+178 |   expect(lint(output, true, dir)).toStrictEqual([]);
+179 |   return output;
+```
+
+### [F10] test/rules/no-unreachable-rethrow-compile.spec.ts :: [no-unreachable-rethrow] the suggestion compiles where unused names are errors > [NUR-72] the last use of a renamed kernel import takes its import away
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-compile.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the suggestion compiles where unused names are errors > \[NUR-72\] the last use of a renamed kernel import takes its import away'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the suggestion compiles where unused names are errors > [NUR-72] the last use of a renamed kernel import takes its import away",
+  "status": "fail",
+  "duration": 79,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'TS6133' ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 177,
+        "column": 40,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 177
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+      "line": 139
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "TS6133",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+175 |     bodyOf(code.replace(call, `${panic}(${causeOf}(${result}))`)),
+176 |   );
+177 |   expect(compileErrorsOf(output, dir)).toStrictEqual([]);
+    |                                        ^
+178 |   expect(lint(output, true, dir)).toStrictEqual([]);
+179 |   return output;
+```
+
+### [F11] test/rules/no-unreachable-rethrow-compile.spec.ts :: [no-unreachable-rethrow] the suggestion compiles where unused names are errors > [NUR-73] a type import beside the removed import stays
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-compile.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the suggestion compiles where unused names are errors > \[NUR-73\] a type import beside the removed import stays'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the suggestion compiles where unused names are errors > [NUR-73] a type import beside the removed import stays",
+  "status": "fail",
+  "duration": 28,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ …(6) ] to strictly equal [ …(6) ]",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 174,
+        "column": 26,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 174
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+      "line": 152
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    "export declare const r: Result<number, string>;",
+    "export type Crash = typeof panic;",
+    "export const read = () => {",
+-   "if (r.kind !== 'ok') return panicOp(causeOf(r));",
++   "if (r.kind !== 'ok') return panic(causeOf(r));",
+    "return r.value;",
+    "};",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+172 |   const output = applied(code, dir);
+173 |   expect(output).not.toBe(code);
+174 |   expect(bodyOf(output)).toStrictEqual(
+    |                          ^
+175 |     bodyOf(code.replace(call, `${panic}(${causeOf}(${result}))`)),
+176 |   );
+```
+
+### [F12] test/rules/no-unreachable-rethrow-compile.spec.ts :: [no-unreachable-rethrow] the suggestion compiles where unused names are errors > [NUR-74] the import goes away when both helpers are imported beside it
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-compile.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the suggestion compiles where unused names are errors > \[NUR-74\] the import goes away when both helpers are imported beside it'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the suggestion compiles where unused names are errors > [NUR-74] the import goes away when both helpers are imported beside it",
+  "status": "fail",
+  "duration": 42,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'TS6133' ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 177,
+        "column": 40,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 177
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+      "line": 169
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "TS6133",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+175 |     bodyOf(code.replace(call, `${panic}(${causeOf}(${result}))`)),
+176 |   );
+177 |   expect(compileErrorsOf(output, dir)).toStrictEqual([]);
+    |                                        ^
+178 |   expect(lint(output, true, dir)).toStrictEqual([]);
+179 |   return output;
+```
+
+### [F13] test/rules/no-unreachable-rethrow-compile.spec.ts :: [no-unreachable-rethrow] the suggestion compiles where unused names are errors > [NUR-75] an import statement that only gave unreachable goes away
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-compile.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the suggestion compiles where unused names are errors > \[NUR-75\] an import statement that only gave unreachable goes away'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the suggestion compiles where unused names are errors > [NUR-75] an import statement that only gave unreachable goes away",
+  "status": "fail",
+  "duration": 41,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'TS6133' ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 177,
+        "column": 40,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 177
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+      "line": 184
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "TS6133",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+175 |     bodyOf(code.replace(call, `${panic}(${causeOf}(${result}))`)),
+176 |   );
+177 |   expect(compileErrorsOf(output, dir)).toStrictEqual([]);
+    |                                        ^
+178 |   expect(lint(output, true, dir)).toStrictEqual([]);
+179 |   return output;
+```
+
+### [F14] test/rules/no-unreachable-rethrow-compile.spec.ts :: [no-unreachable-rethrow] the suggestion compiles where unused names are errors > [NUR-78] no suggestion when the message holds the only read of a parameter
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-compile.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the suggestion compiles where unused names are errors > \[NUR-78\] no suggestion when the message holds the only read of a parameter'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the suggestion compiles where unused names are errors > [NUR-78] no suggestion when the message holds the only read of a parameter",
+  "status": "fail",
+  "duration": 22,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(4) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 187,
+        "column": 36,
+        "method": "expectNoSuggestion"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 187
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+      "line": 238
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "data": {
++       "kinds": "failure, defect, aborted",
++       "result": "r",
++     },
++     "desc": "The call throws an `UnreachableError` in place of the cause of the result. Fix: replace it with `panic(causeOf(r))`",
++     "fix": {
++       "range": [
++         20,
++         248,
++       ],
++       "text": ", panic, causeOf } from '@better-effect/core';
++ import type { Result } from '@better-effect/core';
++ export declare const r: Result<number, string>;
++ export const read = (label: string) => {
++   if (r.kind !== 'ok') return panic(causeOf(r))",
++     },
++     "messageId": "panicWithCause",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+185 |   const [found] = lint(code, true, dir);
+186 |   expect(found?.fix).toBeUndefined();
+187 |   expect(found?.suggestions ?? []).toStrictEqual([]);
+    |                                    ^
+188 | };
+189 | 
+```
+
+### [F15] test/rules/no-unreachable-rethrow-compile.spec.ts :: [no-unreachable-rethrow] the suggestion compiles where unused names are errors > [NUR-79] no suggestion when the message holds the only read of a local
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-compile.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the suggestion compiles where unused names are errors > \[NUR-79\] no suggestion when the message holds the only read of a local'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the suggestion compiles where unused names are errors > [NUR-79] no suggestion when the message holds the only read of a local",
+  "status": "fail",
+  "duration": 18,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(4) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 187,
+        "column": 36,
+        "method": "expectNoSuggestion"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 187
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+      "line": 244
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "data": {
++       "kinds": "failure, defect, aborted",
++       "result": "r",
++     },
++     "desc": "The call throws an `UnreachableError` in place of the cause of the result. Fix: replace it with `panic(causeOf(r))`",
++     "fix": {
++       "range": [
++         20,
++         252,
++       ],
++       "text": ", panic, causeOf } from '@better-effect/core';
++ import type { Result } from '@better-effect/core';
++ export declare const r: Result<number, string>;
++ const label = 'x';
++ export const read = () => {
++ if (r.kind !== 'ok') return panic(causeOf(r))",
++     },
++     "messageId": "panicWithCause",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+185 |   const [found] = lint(code, true, dir);
+186 |   expect(found?.fix).toBeUndefined();
+187 |   expect(found?.suggestions ?? []).toStrictEqual([]);
+    |                                    ^
+188 | };
+189 | 
+```
+
+### [F16] test/rules/no-unreachable-rethrow-compile.spec.ts :: [no-unreachable-rethrow] the suggestion compiles where unused names are errors > [NUR-80] a local of the message that is read elsewhere does not stop the suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-compile.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the suggestion compiles where unused names are errors > \[NUR-80\] a local of the message that is read elsewhere does not stop the suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the suggestion compiles where unused names are errors > [NUR-80] a local of the message that is read elsewhere does not stop the suggestion",
+  "status": "fail",
+  "duration": 39,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'TS6133' ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 177,
+        "column": 40,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 177
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "TS6133",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+175 |     bodyOf(code.replace(call, `${panic}(${causeOf}(${result}))`)),
+176 |   );
+177 |   expect(compileErrorsOf(output, dir)).toStrictEqual([]);
+    |                                        ^
+178 |   expect(lint(output, true, dir)).toStrictEqual([]);
+179 |   return output;
+```
+
+### [F17] test/rules/no-unreachable-rethrow-compile.spec.ts :: [no-unreachable-rethrow] causeOf accepts every kind that is left > [NUR-81] a member that causeOf does not accept is not reported
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-compile.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] causeOf accepts every kind that is left > \[NUR-81\] a member that causeOf does not accept is not reported'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] causeOf accepts every kind that is left > [NUR-81] a member that causeOf does not accept is not reported",
+  "status": "fail",
+  "duration": 23,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-compile.spec.ts",
+      "line": 274
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable(r.kind)",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F18] test/rules/no-unreachable-rethrow-replacement.spec.ts :: [no-unreachable-rethrow] the proof holds without the discarded argument > [NUR-31] a computed comparison inside the argument is no proof
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-replacement.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the proof holds without the discarded argument > \[NUR-31\] a computed comparison inside the argument is no proof'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the proof holds without the discarded argument > [NUR-31] a computed comparison inside the argument is no proof",
+  "status": "fail",
+  "duration": 522,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+      "line": 16
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable(r['kind'] !== 'ok' ? r.kind : 'ok')",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F19] test/rules/no-unreachable-rethrow-replacement.spec.ts :: [no-unreachable-rethrow] the proof holds without the discarded argument > [NUR-32] a type predicate inside the argument is no proof
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-replacement.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the proof holds without the discarded argument > \[NUR-32\] a type predicate inside the argument is no proof'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the proof holds without the discarded argument > [NUR-32] a type predicate inside the argument is no proof",
+  "status": "fail",
+  "duration": 37,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+      "line": 20
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable(isLost(r) ? r.kind : 'ok')",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F20] test/rules/no-unreachable-rethrow-replacement.spec.ts :: [no-unreachable-rethrow] the proof holds without the discarded argument > [NUR-33] a short circuit inside the argument is no proof
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-replacement.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the proof holds without the discarded argument > \[NUR-33\] a short circuit inside the argument is no proof'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the proof holds without the discarded argument > [NUR-33] a short circuit inside the argument is no proof",
+  "status": "fail",
+  "duration": 21,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+      "line": 24
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable((r['kind'] !== 'ok' && r.kind) || 'ok')",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F21] test/rules/no-unreachable-rethrow-replacement.spec.ts :: [no-unreachable-rethrow] the proof holds without the discarded argument > [NUR-34] a test of a member chain inside the argument is no proof
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-replacement.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the proof holds without the discarded argument > \[NUR-34\] a test of a member chain inside the argument is no proof'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the proof holds without the discarded argument > [NUR-34] a test of a member chain inside the argument is no proof",
+  "status": "fail",
+  "duration": 25,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+      "line": 28
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable(outcome.result['kind'] !== 'ok' ? outcome.result.kind : 'ok')",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(outcome.result))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F22] test/rules/no-unreachable-rethrow-replacement.spec.ts :: [no-unreachable-rethrow] the proof holds without the discarded argument > [NUR-35] an assignment inside the argument is no proof
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-replacement.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the proof holds without the discarded argument > \[NUR-35\] an assignment inside the argument is no proof'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the proof holds without the discarded argument > [NUR-35] an assignment inside the argument is no proof",
+  "status": "fail",
+  "duration": 24,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+      "line": 34
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable(String((held = lost)).concat(held.kind))",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(held))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F23] test/rules/no-unreachable-rethrow-replacement.spec.ts :: [no-unreachable-rethrow] the proof holds without the discarded argument > [NUR-36] a stored condition that the argument tests is no proof
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-replacement.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the proof holds without the discarded argument > \[NUR-36\] a stored condition that the argument tests is no proof'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the proof holds without the discarded argument > [NUR-36] a stored condition that the argument tests is no proof",
+  "status": "fail",
+  "duration": 21,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+      "line": 40
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable(bad ? r.kind : 'ok')",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F24] test/rules/no-unreachable-rethrow-replacement.spec.ts :: [no-unreachable-rethrow] the guarded result is visible at the call > [NUR-42] a block declaration before the call hides the result
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-replacement.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the guarded result is visible at the call > \[NUR-42\] a block declaration before the call hides the result'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the guarded result is visible at the call > [NUR-42] a block declaration before the call hides the result",
+  "status": "fail",
+  "duration": 25,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+      "line": 77
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable('x')",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F25] test/rules/no-unreachable-rethrow-replacement.spec.ts :: [no-unreachable-rethrow] the guarded result is visible at the call > [NUR-43] a block declaration after the call hides the result
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-replacement.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the guarded result is visible at the call > \[NUR-43\] a block declaration after the call hides the result'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the guarded result is visible at the call > [NUR-43] a block declaration after the call hides the result",
+  "status": "fail",
+  "duration": 25,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+      "line": 90
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable('x')",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F26] test/rules/no-unreachable-rethrow-replacement.spec.ts :: [no-unreachable-rethrow] the guarded result is visible at the call > [NUR-44] a catch parameter hides the result
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-replacement.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the guarded result is visible at the call > \[NUR-44\] a catch parameter hides the result'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the guarded result is visible at the call > [NUR-44] a catch parameter hides the result",
+  "status": "fail",
+  "duration": 28,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+      "line": 103
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable('x')",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F27] test/rules/no-unreachable-rethrow-replacement.spec.ts :: [no-unreachable-rethrow] the guarded result is visible at the call > [NUR-45] a later declaration in a switch body hides the result of the switch
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-replacement.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the guarded result is visible at the call > \[NUR-45\] a later declaration in a switch body hides the result of the switch'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the guarded result is visible at the call > [NUR-45] a later declaration in a switch body hides the result of the switch",
+  "status": "fail",
+  "duration": 21,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+      "line": 119
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable('x')",
++     "message": "`unreachable(...)` runs here for a result of kind defect, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F28] test/rules/no-unreachable-rethrow-replacement.spec.ts :: [no-unreachable-rethrow] the guarded result is visible at the call > [NUR-46] a declaration in an else block hides the result
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-replacement.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the guarded result is visible at the call > \[NUR-46\] a declaration in an else block hides the result'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the guarded result is visible at the call > [NUR-46] a declaration in an else block hides the result",
+  "status": "fail",
+  "duration": 15,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+      "line": 135
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable('x')",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F29] test/rules/no-unreachable-rethrow-replacement.spec.ts :: [no-unreachable-rethrow] the guarded result is visible at the call > [NUR-47] a declaration that hides the root of a member chain hides the result
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-replacement.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the guarded result is visible at the call > \[NUR-47\] a declaration that hides the root of a member chain hides the result'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the guarded result is visible at the call > [NUR-47] a declaration that hides the root of a member chain hides the result",
+  "status": "fail",
+  "duration": 17,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+      "line": 149
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable('x')",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(outcome.result))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F30] test/rules/no-unreachable-rethrow-replacement.spec.ts :: [no-unreachable-rethrow] the suggestion imports helpers that hold a value > [NUR-49] an inline type import of panic is kept and the value gets an alias
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-replacement.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the suggestion imports helpers that hold a value > \[NUR-49\] an inline type import of panic is kept and the value gets an alias'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the suggestion imports helpers that hold a value > [NUR-49] an inline type import of panic is kept and the value gets an alias",
+  "status": "fail",
+  "duration": 56,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ …(6) ] to strictly equal [ …(6) ]",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 174,
+        "column": 26,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 174
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+      "line": 183
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    "declare const r: Result<number, string>;",
+    "declare const fail: (error: string) => number;",
+    "export const read = () => {",
+-   "if (r.kind !== 'ok') return panicOp(causeOf(r));",
++   "if (r.kind !== 'ok') return panic(causeOf(r));",
+    "return r.value;",
+    "};",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+172 |   const output = applied(code, dir);
+173 |   expect(output).not.toBe(code);
+174 |   expect(bodyOf(output)).toStrictEqual(
+    |                          ^
+175 |     bodyOf(code.replace(call, `${panic}(${causeOf}(${result}))`)),
+176 |   );
+```
+
+### [F31] test/rules/no-unreachable-rethrow-replacement.spec.ts :: [no-unreachable-rethrow] the suggestion imports helpers that hold a value > [NUR-50] an inline type import of causeOf is kept and the value gets an alias
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-replacement.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the suggestion imports helpers that hold a value > \[NUR-50\] an inline type import of causeOf is kept and the value gets an alias'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the suggestion imports helpers that hold a value > [NUR-50] an inline type import of causeOf is kept and the value gets an alias",
+  "status": "fail",
+  "duration": 24,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ …(6) ] to strictly equal [ …(6) ]",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 174,
+        "column": 26,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 174
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+      "line": 198
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    "declare const r: Result<number, string>;",
+    "declare const fail: (error: string) => number;",
+    "export const read = () => {",
+-   "if (r.kind !== 'ok') return panic(causeOfOp(r));",
++   "if (r.kind !== 'ok') return panic(causeOf(r));",
+    "return r.value;",
+    "};",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+172 |   const output = applied(code, dir);
+173 |   expect(output).not.toBe(code);
+174 |   expect(bodyOf(output)).toStrictEqual(
+    |                          ^
+175 |     bodyOf(code.replace(call, `${panic}(${causeOf}(${result}))`)),
+176 |   );
+```
+
+### [F32] test/rules/no-unreachable-rethrow-replacement.spec.ts :: [no-unreachable-rethrow] the suggestion imports helpers that hold a value > [NUR-51] a separate type import of panic is kept and the value gets an alias
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-replacement.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the suggestion imports helpers that hold a value > \[NUR-51\] a separate type import of panic is kept and the value gets an alias'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the suggestion imports helpers that hold a value > [NUR-51] a separate type import of panic is kept and the value gets an alias",
+  "status": "fail",
+  "duration": 20,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ …(6) ] to strictly equal [ …(6) ]",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 174,
+        "column": 26,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 174
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+      "line": 211
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    "declare const r: Result<number, string>;",
+    "declare const fail: (error: string) => number;",
+    "export const read = () => {",
+-   "if (r.kind !== 'ok') return panicOp(causeOf(r));",
++   "if (r.kind !== 'ok') return panic(causeOf(r));",
+    "return r.value;",
+    "};",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+172 |   const output = applied(code, dir);
+173 |   expect(output).not.toBe(code);
+174 |   expect(bodyOf(output)).toStrictEqual(
+    |                          ^
+175 |     bodyOf(code.replace(call, `${panic}(${causeOf}(${result}))`)),
+176 |   );
+```
+
+### [F33] test/rules/no-unreachable-rethrow-replacement.spec.ts :: [no-unreachable-rethrow] the suggestion imports helpers that hold a value > [NUR-52] a renamed type import of panic is not used as a value
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-replacement.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the suggestion imports helpers that hold a value > \[NUR-52\] a renamed type import of panic is not used as a value'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the suggestion imports helpers that hold a value > [NUR-52] a renamed type import of panic is not used as a value",
+  "status": "fail",
+  "duration": 20,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ …(6) ] to strictly equal [ …(6) ]",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 174,
+        "column": 26,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 174
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+      "line": 228
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    "declare const r: Result<number, string>;",
+    "declare const fail: (error: string) => number;",
+    "export const read = () => {",
+-   "if (r.kind !== 'ok') return panic(causeOf(r));",
++   "if (r.kind !== 'ok') return crash(causeOf(r));",
+    "return r.value;",
+    "};",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+172 |   const output = applied(code, dir);
+173 |   expect(output).not.toBe(code);
+174 |   expect(bodyOf(output)).toStrictEqual(
+    |                          ^
+175 |     bodyOf(code.replace(call, `${panic}(${causeOf}(${result}))`)),
+176 |   );
+```
+
+### [F34] test/rules/no-unreachable-rethrow-replacement.spec.ts :: [no-unreachable-rethrow] an excluded inner branch ends the search for a guard > [NUR-55] a default clause of another switch is not judged by the outer guard
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-replacement.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] an excluded inner branch ends the search for a guard > \[NUR-55\] a default clause of another switch is not judged by the outer guard'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] an excluded inner branch ends the search for a guard > [NUR-55] a default clause of another switch is not judged by the outer guard",
+  "status": "fail",
+  "duration": 20,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+      "line": 274
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable('x')",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F35] test/rules/no-unreachable-rethrow-replacement.spec.ts :: [no-unreachable-rethrow] an excluded inner branch ends the search for a guard > [NUR-56] an inner test joined with and is not judged by the outer guard
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-replacement.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] an excluded inner branch ends the search for a guard > \[NUR-56\] an inner test joined with and is not judged by the outer guard'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] an excluded inner branch ends the search for a guard > [NUR-56] an inner test joined with and is not judged by the outer guard",
+  "status": "fail",
+  "duration": 19,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+      "line": 278
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable('x')",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F36] test/rules/no-unreachable-rethrow-replacement.spec.ts :: [no-unreachable-rethrow] an excluded inner branch ends the search for a guard > [NUR-57] an inner test joined with or is not judged by the outer guard
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-replacement.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] an excluded inner branch ends the search for a guard > \[NUR-57\] an inner test joined with or is not judged by the outer guard'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] an excluded inner branch ends the search for a guard > [NUR-57] an inner test joined with or is not judged by the outer guard",
+  "status": "fail",
+  "duration": 20,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+      "line": 282
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable('x')",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F37] test/rules/no-unreachable-rethrow-replacement.spec.ts :: [no-unreachable-rethrow] an excluded inner branch ends the search for a guard > [NUR-105] an inner test joined with a nullish fallback is not judged by the outer guard
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-replacement.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] an excluded inner branch ends the search for a guard > \[NUR-105\] an inner test joined with a nullish fallback is not judged by the outer guard'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] an excluded inner branch ends the search for a guard > [NUR-105] an inner test joined with a nullish fallback is not judged by the outer guard",
+  "status": "fail",
+  "duration": 19,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-replacement.spec.ts",
+      "line": 286
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable('x')",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F38] test/rules/no-unreachable-rethrow-shapes.spec.ts :: [no-unreachable-rethrow] the suggestion strands no private member > [NUR-85] no suggestion when the message holds the only read of a private member
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-shapes.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the suggestion strands no private member > \[NUR-85\] no suggestion when the message holds the only read of a private member'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the suggestion strands no private member > [NUR-85] no suggestion when the message holds the only read of a private member",
+  "status": "fail",
+  "duration": 541,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(4) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 187,
+        "column": 36,
+        "method": "expectNoSuggestion"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 187
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-shapes.spec.ts",
+      "line": 73
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "data": {
++       "kinds": "failure, defect, aborted",
++       "result": "r",
++     },
++     "desc": "The call throws an `UnreachableError` in place of the cause of the result. Fix: replace it with `panic(causeOf(r))`",
++     "fix": {
++       "range": [
++         20,
++         269,
++       ],
++       "text": ", panic, causeOf } from '@better-effect/core';
++ import type { Result } from '@better-effect/core';
++ export declare const r: Result<number, string>;
++ export class Reader {
++ readonly #label = 'lost ';
++ read() {
++ if (r.kind !== 'ok') return panic(causeOf(r))",
++     },
++     "messageId": "panicWithCause",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+185 |   const [found] = lint(code, true, dir);
+186 |   expect(found?.fix).toBeUndefined();
+187 |   expect(found?.suggestions ?? []).toStrictEqual([]);
+    |                                    ^
+188 | };
+189 | 
+```
+
+### [F39] test/rules/no-unreachable-rethrow-shapes.spec.ts :: [no-unreachable-rethrow] the suggestion strands no private member > [NUR-86] a private member that is read elsewhere does not stop the suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-shapes.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the suggestion strands no private member > \[NUR-86\] a private member that is read elsewhere does not stop the suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the suggestion strands no private member > [NUR-86] a private member that is read elsewhere does not stop the suggestion",
+  "status": "fail",
+  "duration": 45,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'TS6133' ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 177,
+        "column": 40,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 177
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-shapes.spec.ts",
+      "line": 85
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "TS6133",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+175 |     bodyOf(code.replace(call, `${panic}(${causeOf}(${result}))`)),
+176 |   );
+177 |   expect(compileErrorsOf(output, dir)).toStrictEqual([]);
+    |                                        ^
+178 |   expect(lint(output, true, dir)).toStrictEqual([]);
+179 |   return output;
+```
+
+### [F40] test/rules/no-unreachable-rethrow-shapes.spec.ts :: [no-unreachable-rethrow] the suggestion strands no private member > [NUR-87] a write and a call of a member by itself are no other read
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-shapes.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the suggestion strands no private member > \[NUR-87\] a write and a call of a member by itself are no other read'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the suggestion strands no private member > [NUR-87] a write and a call of a member by itself are no other read",
+  "status": "fail",
+  "duration": 27,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(4) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 187,
+        "column": 36,
+        "method": "expectNoSuggestion"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 187
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-shapes.spec.ts",
+      "line": 95
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "data": {
++       "kinds": "failure, defect, aborted",
++       "result": "r",
++     },
++     "desc": "The call throws an `UnreachableError` in place of the cause of the result. Fix: replace it with `panic(causeOf(r))`",
++     "fix": {
++       "range": [
++         20,
++         290,
++       ],
++       "text": ", panic, causeOf } from '@better-effect/core';
++ import type { Result } from '@better-effect/core';
++ export declare const r: Result<number, string>;
++ export class Reader {
++ #label = 'lost ';
++ reset() { this.#label = ''; }
++ read() {
++ if (r.kind !== 'ok') return panic(causeOf(r))",
++     },
++     "messageId": "panicWithCause",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+185 |   const [found] = lint(code, true, dir);
+186 |   expect(found?.fix).toBeUndefined();
+187 |   expect(found?.suggestions ?? []).toStrictEqual([]);
+    |                                    ^
+188 | };
+189 | 
+```
+
+### [F41] test/rules/no-unreachable-rethrow-shapes.spec.ts :: [no-unreachable-rethrow] the suggestion strands no private member > [NUR-88] a call of a function by itself is no other read
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-shapes.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the suggestion strands no private member > \[NUR-88\] a call of a function by itself is no other read'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the suggestion strands no private member > [NUR-88] a call of a function by itself is no other read",
+  "status": "fail",
+  "duration": 24,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(4) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 187,
+        "column": 36,
+        "method": "expectNoSuggestion"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 187
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-shapes.spec.ts",
+      "line": 107
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "data": {
++       "kinds": "failure, defect, aborted",
++       "result": "r",
++     },
++     "desc": "The call throws an `UnreachableError` in place of the cause of the result. Fix: replace it with `panic(causeOf(r))`",
++     "fix": {
++       "range": [
++         20,
++         317,
++       ],
++       "text": ", panic, causeOf } from '@better-effect/core';
++ import type { Result } from '@better-effect/core';
++ export declare const r: Result<number, string>;
++ function label(left: number): string { return left > 0 ? label(left - 1) : ''; }
++ export const read = () => {
++ if (r.kind !== 'ok') return panic(causeOf(r))",
++     },
++     "messageId": "panicWithCause",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+185 |   const [found] = lint(code, true, dir);
+186 |   expect(found?.fix).toBeUndefined();
+187 |   expect(found?.suggestions ?? []).toStrictEqual([]);
+    |                                    ^
+188 | };
+189 | 
+```
+
+### [F42] test/rules/no-unreachable-rethrow-shapes.spec.ts :: [no-unreachable-rethrow] the suggestion strands no private member > [NUR-89] a private member that holds the result is still read by the suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-shapes.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the suggestion strands no private member > \[NUR-89\] a private member that holds the result is still read by the suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the suggestion strands no private member > [NUR-89] a private member that holds the result is still read by the suggestion",
+  "status": "fail",
+  "duration": 46,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'TS6133' ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 177,
+        "column": 40,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 177
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-shapes.spec.ts",
+      "line": 121
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "TS6133",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+175 |     bodyOf(code.replace(call, `${panic}(${causeOf}(${result}))`)),
+176 |   );
+177 |   expect(compileErrorsOf(output, dir)).toStrictEqual([]);
+    |                                        ^
+178 |   expect(lint(output, true, dir)).toStrictEqual([]);
+179 |   return output;
+```
+
+### [F43] test/rules/no-unreachable-rethrow-shapes.spec.ts :: [no-unreachable-rethrow] the suggestion strands no private member > [NUR-90] a public member that only the message reads does not stop the suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-shapes.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the suggestion strands no private member > \[NUR-90\] a public member that only the message reads does not stop the suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the suggestion strands no private member > [NUR-90] a public member that only the message reads does not stop the suggestion",
+  "status": "fail",
+  "duration": 53,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'TS6133' ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 177,
+        "column": 40,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 177
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-shapes.spec.ts",
+      "line": 126
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "TS6133",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+175 |     bodyOf(code.replace(call, `${panic}(${causeOf}(${result}))`)),
+176 |   );
+177 |   expect(compileErrorsOf(output, dir)).toStrictEqual([]);
+    |                                        ^
+178 |   expect(lint(output, true, dir)).toStrictEqual([]);
+179 |   return output;
+```
+
+### [F44] test/rules/no-unreachable-rethrow-shapes.spec.ts :: [no-unreachable-rethrow] the suggestion strands no private member > [NUR-100] no suggestion when a destructuring assignment of the message is the only read
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-shapes.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the suggestion strands no private member > \[NUR-100\] no suggestion when a destructuring assignment of the message is the only read'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the suggestion strands no private member > [NUR-100] no suggestion when a destructuring assignment of the message is the only read",
+  "status": "fail",
+  "duration": 31,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(4) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 187,
+        "column": 36,
+        "method": "expectNoSuggestion"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-unreachable-rethrow-shapes.spec.ts",
+      "line": 42
+    },
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 187
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "data": {
++       "kinds": "failure, defect, aborted",
++       "result": "r",
++     },
++     "desc": "The call throws an `UnreachableError` in place of the cause of the result. Fix: replace it with `panic(causeOf(r))`",
++     "fix": {
++       "range": [
++         20,
++         317,
++       ],
++       "text": ", panic, causeOf } from '@better-effect/core';
++ import type { Result } from '@better-effect/core';
++ export declare const r: Result<number, string>;
++ export class Reader {
++ private label: string = 'lost ';
++ text = '';
++ read() {
++ if (r.kind !== 'ok') return panic(causeOf(r))",
++     },
++     "messageId": "panicWithCause",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+185 |   const [found] = lint(code, true, dir);
+186 |   expect(found?.fix).toBeUndefined();
+187 |   expect(found?.suggestions ?? []).toStrictEqual([]);
+    |                                    ^
+188 | };
+189 | 
+```
+
+### [F45] test/rules/no-unreachable-rethrow-shapes.spec.ts :: [no-unreachable-rethrow] the suggestion strands no private member > [NUR-101] no suggestion when a computed key of the message is the only read
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-shapes.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the suggestion strands no private member > \[NUR-101\] no suggestion when a computed key of the message is the only read'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the suggestion strands no private member > [NUR-101] no suggestion when a computed key of the message is the only read",
+  "status": "fail",
+  "duration": 24,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(4) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 187,
+        "column": 36,
+        "method": "expectNoSuggestion"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-unreachable-rethrow-shapes.spec.ts",
+      "line": 42
+    },
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 187
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "data": {
++       "kinds": "failure, defect, aborted",
++       "result": "r",
++     },
++     "desc": "The call throws an `UnreachableError` in place of the cause of the result. Fix: replace it with `panic(causeOf(r))`",
++     "fix": {
++       "range": [
++         20,
++         259,
++       ],
++       "text": ", panic, causeOf } from '@better-effect/core';
++ import type { Result } from '@better-effect/core';
++ export declare const r: Result<number, string>;
++ export class Reader {
++ private 0 = 'lost ';
++ read() {
++ if (r.kind !== 'ok') return panic(causeOf(r))",
++     },
++     "messageId": "panicWithCause",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+185 |   const [found] = lint(code, true, dir);
+186 |   expect(found?.fix).toBeUndefined();
+187 |   expect(found?.suggestions ?? []).toStrictEqual([]);
+    |                                    ^
+188 | };
+189 | 
+```
+
+### [F46] test/rules/no-unreachable-rethrow-shapes.spec.ts :: [no-unreachable-rethrow] the suggestion strands no private member > [NUR-102] no suggestion when the message holds the only use of a private accessor
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-shapes.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the suggestion strands no private member > \[NUR-102\] no suggestion when the message holds the only use of a private accessor'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the suggestion strands no private member > [NUR-102] no suggestion when the message holds the only use of a private accessor",
+  "status": "fail",
+  "duration": 26,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(4) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 187,
+        "column": 36,
+        "method": "expectNoSuggestion"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-unreachable-rethrow-shapes.spec.ts",
+      "line": 42
+    },
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 187
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "data": {
++       "kinds": "failure, defect, aborted",
++       "result": "r",
++     },
++     "desc": "The call throws an `UnreachableError` in place of the cause of the result. Fix: replace it with `panic(causeOf(r))`",
++     "fix": {
++       "range": [
++         20,
++         292,
++       ],
++       "text": ", panic, causeOf } from '@better-effect/core';
++ import type { Result } from '@better-effect/core';
++ export declare const r: Result<number, string>;
++ export class Reader {
++ private set label(value: string) { void value; }
++ read() {
++ if (r.kind !== 'ok') return panic(causeOf(r))",
++     },
++     "messageId": "panicWithCause",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+185 |   const [found] = lint(code, true, dir);
+186 |   expect(found?.fix).toBeUndefined();
+187 |   expect(found?.suggestions ?? []).toStrictEqual([]);
+    |                                    ^
+188 | };
+189 | 
+```
+
+### [F47] test/rules/no-unreachable-rethrow-shapes.spec.ts :: [no-unreachable-rethrow] the suggestion strands no private member > [NUR-103] a private member that another form still uses does not stop the suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-shapes.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the suggestion strands no private member > \[NUR-103\] a private member that another form still uses does not stop the suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the suggestion strands no private member > [NUR-103] a private member that another form still uses does not stop the suggestion",
+  "status": "fail",
+  "duration": 45,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'TS6133' ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 177,
+        "column": 40,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-unreachable-rethrow-shapes.spec.ts",
+      "line": 48
+    },
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 177
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "TS6133",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+175 |     bodyOf(code.replace(call, `${panic}(${causeOf}(${result}))`)),
+176 |   );
+177 |   expect(compileErrorsOf(output, dir)).toStrictEqual([]);
+    |                                        ^
+178 |   expect(lint(output, true, dir)).toStrictEqual([]);
+179 |   return output;
+```
+
+### [F48] test/rules/no-unreachable-rethrow-shapes.spec.ts :: [no-unreachable-rethrow] the suggestion strands no private member > [NUR-104] a private member that the message cannot reach does not stop the suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-shapes.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the suggestion strands no private member > \[NUR-104\] a private member that the message cannot reach does not stop the suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the suggestion strands no private member > [NUR-104] a private member that the message cannot reach does not stop the suggestion",
+  "status": "fail",
+  "duration": 48,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'TS6133' ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 177,
+        "column": 40,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-unreachable-rethrow-shapes.spec.ts",
+      "line": 48
+    },
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 177
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "TS6133",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+175 |     bodyOf(code.replace(call, `${panic}(${causeOf}(${result}))`)),
+176 |   );
+177 |   expect(compileErrorsOf(output, dir)).toStrictEqual([]);
+    |                                        ^
+178 |   expect(lint(output, true, dir)).toStrictEqual([]);
+179 |   return output;
+```
+
