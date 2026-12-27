@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261227T045641Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "The plan now resolves the 39 merge conflicts with main: the descriptive names of #4987 stay, with the helper withSpan. A table gives the final call for all 31 lines. The new docs-samples-conversion spec looks for withSpan. Criteria 10 and 11 are new, and the Base is f2176ad2. The lint edits do not change.",
+  "verification": "Read: the verdict of plan review round 5, the issue body, the comments of rounds 4 and 5, and both sides of the conflicting bundles in the scratch worktrees at f2176ad2 (main) and e3e8653e (branch). Behaviour before and after, with the public names RuleName and QualifiedRuleName, is in the plan section 'Behaviour before and after'; this round changes no public interface. inputs/plan-base-check.txt: exit code 1 on the old Base 7632169e, one listed file (packages/tools/repo-checks/tsconfig.spec.json, #4987); its block and the Base are updated. inputs/changed-lint.txt: exit code 0, 15 files, 0 findings on main. inputs/test-report-r2.md: DSC-01 and DSC-02 with the new pattern on e3e8653e, 2 tests, 2 failed (31 and 29 placeholder lines), as expected before the merge. inputs/test-report-r2-2.md: the spec with the new pattern on main, 3 tests, 0 failed. The lint runs are from rounds 4 and 5 and were not repeated: the base check lists no lint file of groups A and B as changed. Not measured: the branch merged with main, because the merge has conflicts; the list of the 39 files comes from plan review round 5. cli:test with the planned sources and the full pnpm check were not run.",
+  "effects": [
+    { "kind": "edit-issue-body", "bodyFile": "bodies/plan.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/answers.md" },
+    { "kind": "comment", "on": "issue", "marker": "plan-ready", "bodyFile": "bodies/plan-ready.md" },
+    { "kind": "swap-state-label", "from": "plan", "to": "plan-review", "row": "plan-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": []
+  }
+}
