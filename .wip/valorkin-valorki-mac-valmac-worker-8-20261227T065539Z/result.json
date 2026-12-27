@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261227T065539Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "Implements plan round 8: the limiter now shares one budget across queued calls, reads time after the store read, honors aborts, and survives large or fractional times. The persisted memo wait uses a core scope.",
+  "verification": "Read the plan (inputs/issue.md), the RED approval on the PR for e2434baab2, limiter.ts and memo-persist.ts. Only those two files are edited. Reports in inputs/target-runs/, run on the uncommitted worktree at 26adf17f50: r1-1 and r1-2 typecheck of schedule and cache exit 0; r1-3 and r1-4 lint exit 0; r1-6 schedule:test 17 files, 166 passed, 0 failed; r1-7 cache:test 13 files, 125 passed, 0 failed; r1-5 changed-lint exit 1 with 6 no-comments findings in limiter.ts and no other finding. After these runs I removed those six comment lines and changed no code line; nothing was rerun since. Scenario and frozen cases for each of AC 1 to 15 are in the PR body (bodies/pr-body.md). pnpm check was not run by me.",
+  "change": {
+    "base": "26adf17f5092499c1073ecd2f66b6426b85b0a59",
+    "message": "fix(schedule): repair limiter fallback, abort, timing and overflow, and convert the persisted memo wait"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "mark-pr-ready" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr-body.md" },
+    { "kind": "reply-thread", "pr": 5080, "thread": "PRRT_kwDOV_i25c7JNYcw", "bodyFile": "bodies/reply-overlap.md" },
+    { "kind": "reply-thread", "pr": 5080, "thread": "PRRT_kwDOV_i25c7JNYcy", "bodyFile": "bodies/reply-slow-read.md" },
+    { "kind": "reply-thread", "pr": 5080, "thread": "PRRT_kwDOV_i25c7JNYcz", "bodyFile": "bodies/reply-abort.md" },
+    { "kind": "reply-thread", "pr": 5080, "thread": "PRRT_kwDOV_i25c7JNYc1", "bodyFile": "bodies/reply-window.md" },
+    { "kind": "reply-thread", "pr": 5080, "thread": "PRRT_kwDOV_i25c7JNYc2", "bodyFile": "bodies/reply-jump.md" },
+    { "kind": "comment", "on": "issue", "marker": "implementation-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/repository/knowledge/tracker.md"
+    ],
+    "offPath": []
+  }
+}
