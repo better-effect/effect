@@ -97,9 +97,11 @@ describe('[no-unreachable-rethrow] a name that holds a part of the result can na
     );
   });
 
-  it('[NUR-107] the first settled read counts, not the first read', () => {
-    const call = "unreachable((isLost(other) ? other.kind : 'x') + lost.kind)";
-    expectRepaired(sample(`return ${call};`), call, { result: 'lost' });
+  it('[NUR-107] the first settled read counts, not the first or the last read', () => {
+    const call = "unreachable((isLost(other) ? other.kind : 'x') + r.kind + lost.kind)";
+    expectRepaired(sample("if (r.kind !== 'aborted') return 0;", `return ${call};`), call, {
+      kinds: 'aborted',
+    });
   });
 
   it('[NUR-70] [regression] a result behind an optional chain is not reported', () => {
@@ -213,15 +215,17 @@ describe('[no-unreachable-rethrow] the suggestion compiles where unused names ar
   });
 
   it('[NUR-77] [regression] a namespace import stays', () => {
-    const output = expectRepaired(
-      lines(
-        "import * as ns from '@better-effect/core';",
-        RESULT,
-        guarded('ns.unreachable(r.kind)'),
-      ),
-      'ns.unreachable(r.kind)',
-      { ...strict, panic: 'ns.panic', causeOf: 'ns.causeOf' },
+    const code = lines(
+      "import * as ns from '@better-effect/core';",
+      RESULT,
+      guarded('ns.unreachable(r.kind)'),
     );
+    const output = expectRepaired(code, 'ns.unreachable(r.kind)', {
+      ...strict,
+      panic: 'ns.panic',
+      causeOf: 'ns.causeOf',
+    });
+    expect(importsOf(output)).toStrictEqual(importsOf(code));
     expect(output).toContain('return ns.panic(ns.causeOf(r));');
   });
 
