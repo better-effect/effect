@@ -200,7 +200,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-throw-in-op',
-      goal: 'A throw in an op body is returned with fail, or ended with unreachable (G1, DL-122)',
+      goal: 'A throw in an op body is returned with fail, or ended with unreachable; a panic of a declared failure is returned with fail (G1, DL-122)',
       severity: 'error',
       needs: 'syntax-subset',
       fix: 'suggestion',
