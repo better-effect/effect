@@ -47,6 +47,7 @@ const COUNT_SITES: readonly CountSite[] = Object.freeze([
 const NO_COUNT_PACKAGES: readonly string[] = Object.freeze([
   'config',
   'schema',
+  'sql-pg',
   'sync',
   'test',
   'wire',
