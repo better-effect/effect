@@ -37,7 +37,7 @@ function waitDuring(latch: Gate, action: () => void, options?: GateWaitOptions):
 }
 
 describe('sync/gate', () => {
-  it('[B-Latch-coreconc02-02] a new gate is closed and open works at once', () => {
+  it('[B-Latch-coreconc02-02] [regression] a new gate is closed and open works at once', () => {
     const latch = gate();
     expect(latch.closed).toBe(true);
     latch.open();
@@ -79,7 +79,7 @@ describe('sync/gate', () => {
     await expect(latch.wait()).resolves.toBeUndefined();
   });
 
-  it('[B-Latch-coreconc02-03] open then close releases only the earlier wait', async () => {
+  it('[B-Latch-coreconc02-03] [regression] open then close releases only the earlier wait', async () => {
     const latch = gate();
     const before = settledProbe(latch.wait());
     latch.open();
@@ -89,7 +89,7 @@ describe('sync/gate', () => {
     expect([before.isDone(), after.isDone(), latch.closed]).toStrictEqual([true, false, true]);
   });
 
-  it('[B-Latch-coreconc02-01] pulse releases only the earlier wait', async () => {
+  it('[B-Latch-coreconc02-01] [regression] pulse releases only the earlier wait', async () => {
     const latch = gate();
     const before = settledProbe(latch.wait());
     latch.pulse();
@@ -98,7 +98,7 @@ describe('sync/gate', () => {
     expect([before.isDone(), after.isDone(), latch.closed]).toStrictEqual([true, false, true]);
   });
 
-  it('[B-Latch-coreconc02-04] two pulses release two waits once each', async () => {
+  it('[B-Latch-coreconc02-04] [regression] two pulses release two waits once each', async () => {
     const latch = gate();
     const order: number[] = [];
     const first = note(order, 1, latch.wait());
@@ -111,7 +111,7 @@ describe('sync/gate', () => {
     expect(latch.closed).toBe(true);
   });
 
-  it('[B-Latch-coreconc02-05] a wake-up does not leak into a wait after a close', async () => {
+  it('[B-Latch-coreconc02-05] [regression] a wake-up does not leak into a wait after a close', async () => {
     const latch = gate();
     const later: { readonly isDone: () => boolean }[] = [];
     const resumed = async (): Promise<void> => {
@@ -128,7 +128,7 @@ describe('sync/gate', () => {
     expect(latch.closed).toBe(true);
   });
 
-  it('[B-Latch-coreconc02-06] an abort removes the waiter and its listener', async () => {
+  it('[B-Latch-coreconc02-06] [regression] an abort removes the waiter and its listener', async () => {
     const latch = gate();
     const aborted = abortController();
     const released = abortController();
