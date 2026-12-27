@@ -12,6 +12,10 @@ const ERASED_TYPES: readonly string[] = Object.freeze([
   'TSSatisfiesExpression',
   'TSTypeAssertion',
 ]);
+const FUNCTION_TYPES: readonly string[] = Object.freeze([
+  'ArrowFunctionExpression',
+  'FunctionExpression',
+]);
 
 interface RulePlugin {
   readonly rules: Readonly<Record<string, Rule.RuleModule>>;
@@ -129,22 +133,47 @@ function ownUses(node: unknown, variables: readonly Scope.Variable[]): readonly 
   return usesOf(variables.filter(({ defs }) => defs.some(isOwn)));
 }
 
+function functionUses({ sourceCode }: Rule.RuleContext): ReadonlySet<unknown> {
+  const variables = sourceCode.scopeManager.scopes.flatMap((scope) => scope.variables);
+  const isNamed = ({ defs }: Scope.Variable): boolean =>
+    defs.some(({ type }) => type === 'FunctionName');
+  return new Set<unknown>(usesOf(variables.filter(isNamed)));
+}
+
+function bodyCandidates(call: unknown, functions: ReadonlySet<unknown>): readonly unknown[] {
+  const written: unknown = isRecord(call) ? call['arguments'] : undefined;
+  const parts: readonly unknown[] = Array.isArray(written) ? written.slice(1) : [];
+  const values = parts.map((part) => withoutTypes(part));
+  const isFunctionValue = (value: unknown): boolean =>
+    functions.has(value) ||
+    (isRecord(value) && FUNCTION_TYPES.some((type) => type === value['type']));
+  const at = values.findIndex(isFunctionValue);
+  return at === -1 ? values : values.slice(at, at + 1);
+}
+
+function withBodyUses(variable: Scope.Variable, functions: ReadonlySet<unknown>): Scope.Variable {
+  const isBodyUse = ({ identifier }: Scope.Reference): boolean => {
+    const use: unknown = identifier;
+    return isRecord(use) && bodyCandidates(use['parent'], functions).includes(use);
+  };
+  return { ...variable, references: variable.references.filter(isBodyUse) };
+}
+
 function assertedBodyContext(
   context: Rule.RuleContext,
   links: readonly PlainLink[],
 ): Rule.RuleContext {
   const { sourceCode } = context;
   const bodies = new Set<unknown>();
+  const functions = functionUses(context);
   const getDeclaredVariables: typeof sourceCode.getDeclaredVariables = (node) => {
     const variables = sourceCode.getDeclaredVariables(node);
     for (const use of ownUses(node, variables)) bodies.add(use);
-    return variables;
+    return variables.map((variable) => withBodyUses(variable, functions));
   };
   const report = (descriptor: Rule.ReportDescriptor): void => {
     const call = 'node' in descriptor ? caseOf(descriptor.node, links) : undefined;
-    const written: unknown = isRecord(call) ? call['arguments'] : undefined;
-    const parts: readonly unknown[] = Array.isArray(written) ? written.slice(1) : [];
-    if (parts.some((part) => bodies.has(withoutTypes(part)))) return;
+    if (bodyCandidates(call, functions).some((part) => bodies.has(part))) return;
     context.report(descriptor);
   };
   const recording: unknown = Object.create(sourceCode, {
