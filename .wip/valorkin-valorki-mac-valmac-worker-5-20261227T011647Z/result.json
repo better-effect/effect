@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-5@20261227T011647Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "approve-code",
+  "summary": "PR #5010 has a trusted approval for head 4bee5073, all 16 checks passed, and all six review threads are resolved. Hand off #3144 to merge using the existing verdict.",
+  "verification": "I compared the approved plan in inputs/issue.md with inputs/diff.patch. targets.ts reads lint paths from project commands. rule-findings.ts runs oxlint per rule and ESLint per path, counts each file once across responses and sorts each rule's file counts. hosts.ts validates host output and rule loading. rule-findings-io.ts protects leading dashes with ./ and removes temporary configs after the host settles. The spec covers both hosts, errors and abort cleanup. inputs/frozen-diff.md shows no frozen edits. GREEN round 3 reports 26 cases passed before the final inline move of the path prefix. The trusted round 2 approval in inputs/pr-comments.json matches the head 4bee5073ca49815094c797d6f08a53e901b8e380 in inputs/pr.json. It reports 11 config tests passed and the documented action exited 0 with 173 ESLint and 186 oxlint findings matching the file lines. It records one failed scratch replay for --version and explains that the fixture omitted the repository's oxlint category setting. The six logs in inputs/gate-logs/index.md show successful lint/typecheck, format/changed-lint, repository, API and vocabulary gates and zero shared lines. All 16 head checks in inputs/pr-checks.json succeeded, including all four Tools test shards, review/verdict, Verdict and CI. The PR is open, ready and clean. inputs/pr-threads.json is complete with null error and six resolved threads with replies. All seven reviews in inputs/pr-reviews.json are COMMENTED. No unanswered request remains. The existing verdict satisfies code-approve in inputs/transitions.md.",
+  "effects": [
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "merge",
+      "row": "code-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/merge-ready.md"
+    ],
+    "offPath": []
+  }
+}
