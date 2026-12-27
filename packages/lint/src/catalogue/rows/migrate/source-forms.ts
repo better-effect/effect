@@ -249,6 +249,10 @@ export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
           'This Option extractor has a direct value form',
           'Use the value itself for `getOrUndefined` and `value ?? null` for `getOrNull` on a plain value; read `value` after a `kind` test for a tagged value; see `#rule-migrate-option`',
         ],
+        autoGetOrThrow: [
+          'This throwing Option extractor has a direct guard form',
+          "Throw in an `if (value === undefined)` guard before the statement and use the narrowed value; test `kind !== 'some'` for a tagged value; see `#rule-migrate-option`",
+        ],
         fallbackShape: [
           'This Option use has a shape without a safe automatic rewrite',
           'Rewrite `Option.match(subject, handlers)` by hand; see `#rule-migrate-option`',
