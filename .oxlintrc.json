@@ -349,6 +349,24 @@
             "StandardResult",
             "StandardSchema"
           ],
+          "packages/sql-pg/src/airlock/classify.ts": ["toDatabaseFailure"],
+          "packages/sql-pg/src/airlock/failures.ts": [
+            "ClassifyOptions",
+            "CommitOutcomeUnknown",
+            "ConnectionFailed",
+            "ConstraintFields",
+            "ConstraintKind",
+            "ConstraintViolation",
+            "ConstraintViolationFields",
+            "DatabaseError",
+            "DatabaseFailure",
+            "DatabaseFailureFields",
+            "DatabaseFailureJSON",
+            "DatabaseTimeout",
+            "Deadlock",
+            "SerializationFailure",
+            "UniqueViolation"
+          ],
           "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
           "packages/test/src/fake-clock.ts": [
             "DEFAULT_FAKE_CLOCK_START",
@@ -790,6 +808,24 @@
                 "StandardPathSegment",
                 "StandardResult",
                 "StandardSchema"
+              ],
+              "packages/sql-pg/src/airlock/classify.ts": ["toDatabaseFailure"],
+              "packages/sql-pg/src/airlock/failures.ts": [
+                "ClassifyOptions",
+                "CommitOutcomeUnknown",
+                "ConnectionFailed",
+                "ConstraintFields",
+                "ConstraintKind",
+                "ConstraintViolation",
+                "ConstraintViolationFields",
+                "DatabaseError",
+                "DatabaseFailure",
+                "DatabaseFailureFields",
+                "DatabaseFailureJSON",
+                "DatabaseTimeout",
+                "Deadlock",
+                "SerializationFailure",
+                "UniqueViolation"
               ],
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-clock.ts": [

@@ -10,7 +10,6 @@ const SOURCE_FILES: readonly string[] = Object.freeze([
   'src/airlock/classify.ts',
 ]);
 const IMPORT_START = 'import ';
-const SEE_LINK = / @see \S+/gu;
 
 function packageText(path: string): string {
   const read = readPackageText(PACKAGE_NAME, path, import.meta.url);
@@ -28,11 +27,12 @@ function packageVersion(): string {
 }
 
 function bodyOf(source: string): string {
+  const seeLink = / @see \S+/gu;
   return source
     .split('\n')
     .filter((line) => !line.startsWith(IMPORT_START))
     .join('\n')
-    .replaceAll(SEE_LINK, '')
+    .replaceAll(seeLink, '')
     .trim();
 }
 

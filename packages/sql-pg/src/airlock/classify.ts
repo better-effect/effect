@@ -158,9 +158,9 @@ const EXACT_MESSAGES: ReadonlyMap<string, Rule> = new Map<string, Rule>([
   ['database table is locked', TIMEOUT],
 ]);
 const MESSAGE_PREFIXES: readonly (readonly [string, Rule])[] = Object.freeze([
-  [UNIQUE_MESSAGE_PREFIX, UNIQUE],
-  ['NOT NULL constraint failed: ', NOT_NULL],
-  ['CHECK constraint failed: ', CHECK],
+  Object.freeze<[string, Rule]>([UNIQUE_MESSAGE_PREFIX, UNIQUE]),
+  Object.freeze<[string, Rule]>(['NOT NULL constraint failed: ', NOT_NULL]),
+  Object.freeze<[string, Rule]>(['CHECK constraint failed: ', CHECK]),
 ]);
 
 function ownValue(source: unknown, key: string): unknown {
