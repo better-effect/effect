@@ -246,7 +246,6 @@
             "FIX_MESSAGE_MISSING",
             "FixMessageFinding",
             "FixMessagePlugin",
-            "checkFixMessages",
             "rowOf"
           ],
           "packages/lint/src/catalogue/row-types.ts": [
@@ -273,12 +272,7 @@
             "DEFAULT_STRICT_MAX_DEPTH",
             "DEFAULT_STRICT_MAX_LINES_PER_FUNCTION"
           ],
-          "packages/lint/src/mapping.ts": [
-            "GENERATED_NAMES",
-            "KNOWN_NAMES",
-            "MAPPING",
-            "MAPPING_HASH"
-          ],
+          "packages/lint/src/mapping.ts": ["KNOWN_NAMES"],
           "packages/lint/src/mapping/entry-types.ts": [
             "Confidence",
             "FixKind",
@@ -292,22 +286,7 @@
             "SiteOutcome",
             "TargetPackage"
           ],
-          "packages/lint/src/mapping/site-keys.ts": ["MESSAGE_KEYS", "MESSAGE_KEY_WINS"],
-          "packages/lint/src/presets.ts": [
-            "BORROWED_TYPESCRIPT_FILES",
-            "FlatConfigEntry",
-            "OXLINT_PRESET_FILES",
-            "PLUGIN_PREFIX",
-            "PresetRules",
-            "YagniPlugin",
-            "buildPresets",
-            "configs",
-            "plugin",
-            "presetRowIds",
-            "presets",
-            "renderOxlintPreset"
-          ],
-          "packages/lint/src/presets/borrowed.ts": ["BorrowedRule", "borrowed"],
+          "packages/lint/src/presets.ts": ["FlatConfigEntry", "YagniPlugin", "plugin"],
           "packages/lint/src/rules/migrate-combinators/suggest.ts": [
             "CallSpec",
             "TextOf",
@@ -441,6 +420,7 @@
     "@better-effect/no-mixed-breakers": "error",
     "@better-effect/no-mixed-rate-limiters": "error",
     "@better-effect/no-raw-throw": "error",
+    "@better-effect/no-unwrap-as-throw": "error",
     "oxc/no-accumulating-spread": "error",
     "unicorn/no-abusive-eslint-disable": "error",
     "oxc/bad-array-method-on-arguments": "error",
@@ -688,7 +668,6 @@
                 "FIX_MESSAGE_MISSING",
                 "FixMessageFinding",
                 "FixMessagePlugin",
-                "checkFixMessages",
                 "rowOf"
               ],
               "packages/lint/src/catalogue/row-types.ts": [
@@ -715,12 +694,7 @@
                 "DEFAULT_STRICT_MAX_DEPTH",
                 "DEFAULT_STRICT_MAX_LINES_PER_FUNCTION"
               ],
-              "packages/lint/src/mapping.ts": [
-                "GENERATED_NAMES",
-                "KNOWN_NAMES",
-                "MAPPING",
-                "MAPPING_HASH"
-              ],
+              "packages/lint/src/mapping.ts": ["KNOWN_NAMES"],
               "packages/lint/src/mapping/entry-types.ts": [
                 "Confidence",
                 "FixKind",
@@ -734,22 +708,7 @@
                 "SiteOutcome",
                 "TargetPackage"
               ],
-              "packages/lint/src/mapping/site-keys.ts": ["MESSAGE_KEYS", "MESSAGE_KEY_WINS"],
-              "packages/lint/src/presets.ts": [
-                "BORROWED_TYPESCRIPT_FILES",
-                "FlatConfigEntry",
-                "OXLINT_PRESET_FILES",
-                "PLUGIN_PREFIX",
-                "PresetRules",
-                "YagniPlugin",
-                "buildPresets",
-                "configs",
-                "plugin",
-                "presetRowIds",
-                "presets",
-                "renderOxlintPreset"
-              ],
-              "packages/lint/src/presets/borrowed.ts": ["BorrowedRule", "borrowed"],
+              "packages/lint/src/presets.ts": ["FlatConfigEntry", "YagniPlugin", "plugin"],
               "packages/lint/src/rules/migrate-combinators/suggest.ts": [
                 "CallSpec",
                 "TextOf",
@@ -909,6 +868,16 @@
       "files": ["tools/scripts/**/*.ts"],
       "rules": {
         "local/no-guard-copy": "error"
+      }
+    },
+    {
+      "files": [
+        "packages/tools/*/src/**/*.ts",
+        "ze-factory/*/*/src/**/*.ts",
+        "tools/scripts/**/*.ts"
+      ],
+      "rules": {
+        "local/no-reflect-get": "warn"
       }
     },
     {
