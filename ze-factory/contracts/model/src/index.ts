@@ -142,7 +142,7 @@ export type {
   SessionCheckVerdict,
   SessionChecksConfig,
 } from './session-check.ts';
-export { DEFAULT_FLOW } from './flow-config.ts';
+export { DEFAULT_FLOW, DEFAULT_READY_PLANS } from './flow-config.ts';
 export type { FlowConfig } from './flow-config.ts';
 export { DEFAULT_GAUGES, DEFAULT_OTEL, tracesURLOf } from './otel-config.ts';
 export type { GaugesConfig, OtelConfig } from './otel-config.ts';
@@ -526,6 +526,7 @@ export { insideBy, opMeter, opTimesOf, STEP_SPANS_MAX, timedBy } from './op-time
 export type { OpMeter, OpTimes, TimedSpan } from './op-times.ts';
 export { attemptGit, serialLock } from './serial-lock.ts';
 export type { Attempt, SerialLock } from './serial-lock.ts';
+export { oldestFirst } from './oldest-first.ts';
 export { sameSha } from './sha.ts';
 export { SKIP_CODES, isSkipCode, skipOf } from './skip-code.ts';
 export type { Skip, SkipCode } from './skip-code.ts';

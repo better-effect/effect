@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -20,25 +19,7 @@ import { gitPort } from '@better-effect/zf-git';
 import type { PatchSink, ScratchSaved } from '@better-effect/zf-worktrees';
 import { nestedGitReason, saveThenRemoveScratch } from '@better-effect/zf-worktrees';
 import type { GitPort } from '@better-effect/zf-ports';
-
-const ENVIRONMENT = Object.freeze({
-  ...process.env,
-  GIT_CONFIG_GLOBAL: '/dev/null',
-  GIT_CONFIG_SYSTEM: '/dev/null',
-  GIT_AUTHOR_NAME: 'Test',
-  GIT_AUTHOR_EMAIL: 'test@example.test',
-  GIT_COMMITTER_NAME: 'Test',
-  GIT_COMMITTER_EMAIL: 'test@example.test',
-});
-
-function sh(cwd: string, ...args: string[]): string {
-  return execFileSync('git', args, {
-    cwd,
-    encoding: 'utf8',
-    env: ENVIRONMENT,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  }).trim();
-}
+import { GIT_ENVIRONMENT, sh } from './support/git-fixture.ts';
 
 describe('scratch save on real git, round three: unit tests generated from this BDD description. Given a main clone with its own attributes and config and a detached scratch worktree with real git. When the runner saves the changes of the scratch and removes it with force. Then the patch holds the raw bytes of the disk, so any path that a restore in a fresh worktree would convert again keeps the scratch whole: an eol, ident, filter or working-tree-encoding attribute, a text rule beside core.eol=crlf, and core.autocrlf set to true, while input converts only into the index and keeps nothing. A path with no such rule is removed and comes back byte for byte after git apply --whitespace=nowarn at the base. A forced removal that fails never drops the placed patch or its side file, because it may have deleted files already. A nested repository below an ignored build folder keeps the scratch, only the pnpm virtual store is skipped, and old stage folders are removed at the start of a save.', () => {
   let root = '';
@@ -107,7 +88,7 @@ describe('scratch save on real git, round three: unit tests generated from this 
     sh(root, 'init', '-b', 'main', main);
     writeFileSync(path.join(main, 'tracked.txt'), 'a\nb\nc\n');
     commitMain('first');
-    git = gitPort({ mainClone: main, exec: execOf(ENVIRONMENT) });
+    git = gitPort({ mainClone: main, exec: execOf(GIT_ENVIRONMENT) });
   });
 
   afterEach(() => {
