@@ -56,6 +56,19 @@ function partOf(text: string, start: string, end: string): string {
   return to === -1 ? rest : rest.slice(0, to);
 }
 
+/** The data rows of the table under `header`, each after a line break; empty with no such table. */
+function tableRows(text: string, header: string): string {
+  const lines = text.split('\n');
+  const at = lines.findIndex(
+    (line, index) => line.startsWith(header) && /^\|[-:| ]+\|$/u.test(lines[index + 1] ?? ''),
+  );
+  if (at === -1) return '';
+  const below = lines.slice(at + 2);
+  const end = below.findIndex((line) => !line.startsWith('|'));
+  const rows = end === -1 ? below : below.slice(0, end);
+  return rows.map((row) => `\n${row}`).join('');
+}
+
 describe('the API specs list the shipped exports of the decision', () => {
   it('[ASE-01] cache declares DEFAULT_MEMO_CAPACITY with a doc line @DL-233', () => {
     const text = documented('cache.d.ts', 'DEFAULT_MEMO_CAPACITY');
@@ -118,10 +131,10 @@ describe('the API specs list the shipped exports of the decision', () => {
   it('[ASE-958-3] the schedule surface counts DEFAULT_RETRY_AFTER and has no export limit @DL-356', () => {
     const section = partOf(SPEC_TEXT, '<!-- file: phase2/api/schedule.md -->', '<!-- file: ');
     expect(section).toContain('\n### 2.1 Exports (13 runtime, 19 type-only)\n');
-    expect(partOf(section, '\n### 2.1 ', '\n### ')).toContain(
-      '\n| `DEFAULT_RETRY_AFTER` | const |',
-    );
-    expect(partOf(section, '\n### 2.2 Export budget\n', '\n## ')).toContain(
+    const exportsPart = partOf(section, '\n### 2.1 ', '\n### ');
+    expect(tableRows(exportsPart, '| Export |')).toContain('\n| `DEFAULT_RETRY_AFTER` | const |');
+    const budgetPart = partOf(section, '\n### 2.2 Export budget\n', '\n## ');
+    expect(tableRows(budgetPart, '| Measure |')).toContain(
       '\n| Runtime exports | no limit (DL-356) | 13 |',
     );
     expect(partOf(section, '\n## Self-check', '\n## ')).toContain(
