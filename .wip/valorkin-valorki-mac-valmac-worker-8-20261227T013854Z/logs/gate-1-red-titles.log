@@ -1,8 +1,0 @@
-HEAD:tools/scripts/test/check-red-scope-plan.spec.ts
-HEAD:tools/scripts/test/red-scope-plan.spec.ts
-HEAD:ze-factory/apps/cli/test/report-spans.spec.ts
-HEAD:ze-factory/domain/gates/test/gate-spec-parse.spec.ts
-origin/main:tools/scripts/test/check-red-scope-plan.spec.ts
-origin/main:tools/scripts/test/red-scope-plan.spec.ts
-origin/main:ze-factory/apps/cli/test/report-spans.spec.ts
-origin/main:ze-factory/domain/gates/test/gate-spec-parse.spec.ts

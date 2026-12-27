@@ -21,6 +21,7 @@ export interface Commit {
   readonly sha: string;
   readonly merge: boolean;
   readonly green: boolean;
+  readonly implementation: boolean;
 }
 
 export interface Ownership {
@@ -45,11 +46,21 @@ function parseCommits(output: string): readonly Commit[] {
     const [sha = '', parents = '', ...subject] = record.trim().split('\t');
     const title = subject.join('\t');
     const merge = parents.includes(' ');
-    const green = !merge && seenTest && GREEN_SUBJECT.test(title);
+    const implementation = !merge && GREEN_SUBJECT.test(title);
+    const green = seenTest && implementation;
     if (!merge && TEST_SUBJECT.test(title)) seenTest = true;
-    commits.push({ sha, merge, green });
+    commits.push({ sha, merge, green, implementation });
   }
   return commits;
+}
+
+export function withoutRedPhase(commits: readonly Commit[]): readonly Commit[] {
+  return commits.map(({ sha, merge, implementation }) => ({
+    sha,
+    merge,
+    green: implementation,
+    implementation,
+  }));
 }
 
 export async function branchCommits(

@@ -330,16 +330,17 @@ function compareFindings(left: StubShapeFinding, right: StubShapeFinding): numbe
   return placeOf(left) - placeOf(right);
 }
 
+export function stubShapeSkipped(red: string): string {
+  return `${NOT_CHECKED} ${red.slice(0, SHORT_SHA)}.`;
+}
+
 export async function stubShapeFindings(
   cwd: string,
   fork: string,
   red: string,
   commits: readonly Commit[],
 ): Promise<Result<readonly StubShapeFinding[], GateFailure>> {
-  if (commits.some((entry) => entry.green)) {
-    console.log(`${NOT_CHECKED} ${red.slice(0, SHORT_SHA)}.`);
-    return ok([]);
-  }
+  if (commits.some((entry) => entry.green)) return ok([]);
   const listed = await git(cwd, [
     'diff',
     '-z',
