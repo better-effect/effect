@@ -21,6 +21,7 @@ rslint --max-warnings 0 .
 | Rule                     | Reason                                                                                    |
 | ------------------------ | ----------------------------------------------------------------------------------------- |
 | `kernel-boundary`        | warn for the repository; enforced on touched files                                        |
+| `local/no-constant-copy` | warn for the repository; enforced on touched files; in `src`, `tool-package-src`          |
 | `local/no-reflect-get`   | warn for the repository; enforced on touched files; in `tool-package-src`, `tool-scripts` |
 | `max-lines-per-function` | warn for the repository; enforced on touched files; in `ts`                               |
 | `naming-convention`      | warn for the repository; enforced on touched files; in `ts`                               |
