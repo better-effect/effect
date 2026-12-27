@@ -1,0 +1,35 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 174ms on 6710 files using 16 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+packages/lint/test/rules/migrate-schema.spec.ts:345:25 jest/prefer-strict-equal Use `toStrictEqual()` instead
+changed-lint: 8 files, 1 findings
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      5.6s
+  Cache:             0/1 hit (0%)
+  Critical path:     5.6s (1 task)
+  Recoverable time:  <1ms
