@@ -12,6 +12,7 @@ import type {
   ParameterDeclaration,
   SourceFile,
   Statement,
+  TypeNode,
   VariableDeclaration,
   VariableStatement,
 } from 'typescript';
@@ -37,6 +38,7 @@ import {
   isModuleDeclaration,
   isNamedExports,
   isNamedImports,
+  isNamedTupleMember,
   isArrayTypeNode,
   isOptionalTypeNode,
   isTupleTypeNode,
@@ -47,6 +49,7 @@ import {
   isTypeReferenceNode,
   isVariableDeclaration,
   isVariableStatement,
+  transpileModule,
 } from 'typescript';
 
 type HelperFunction = ArrowFunction | FunctionDeclaration | FunctionExpression;
@@ -191,36 +194,56 @@ function exportedHelper(file: SourceFile): HelperFunction | undefined {
   return found.length === 1 ? found[0] : undefined;
 }
 
-function isClassifierParameter(parameter: ParameterDeclaration | undefined): boolean {
-  if (parameter === undefined || parameter.dotDotDotToken !== undefined) return false;
-  if (!isIdentifier(parameter.name) || parameter.name.text === 'this') return false;
-  return parameter.type === undefined || isFunctionTypeNode(parameter.type);
+const isPositional = (parameter: ParameterDeclaration): boolean =>
+  parameter.dotDotDotToken === undefined &&
+  isIdentifier(parameter.name) &&
+  parameter.name.text !== 'this';
+
+const isOpenType = (type: TypeNode | undefined): boolean =>
+  type === undefined ||
+  type.kind === SyntaxKind.UnknownKeyword ||
+  type.kind === SyntaxKind.AnyKeyword;
+
+function takesAnyResult(result: TypeNode, helper: HelperFunction): boolean {
+  if (isOpenType(result)) return true;
+  if (!isTypeReferenceNode(result) || !isIdentifier(result.typeName)) return false;
+  const { text } = result.typeName;
+  const generics = helper.typeParameters ?? [];
+  return generics.some(({ name, constraint }) => name.text === text && constraint === undefined);
 }
 
-function restAllowsEmpty(parameter: ParameterDeclaration): boolean {
-  const type = parameter.type;
-  if (type === undefined) return false;
+function takesGeneratedClassifier(type: TypeNode, helper: HelperFunction): boolean {
+  if (!isFunctionTypeNode(type) || type.typeParameters !== undefined) return false;
+  const [cause] = type.parameters;
+  if (cause === undefined || !isPositional(cause)) return false;
+  return isOpenType(cause.type) && takesAnyResult(type.type, helper);
+}
+
+function isClassifierParameter(helper: HelperFunction): boolean {
+  const [parameter] = helper.parameters;
+  if (parameter === undefined || !isPositional(parameter)) return false;
+  return parameter.type === undefined || takesGeneratedClassifier(parameter.type, helper);
+}
+
+function isArrayLike(type: TypeNode): boolean {
   if (isArrayTypeNode(type)) return true;
-  if (
-    isTypeReferenceNode(type) &&
-    isIdentifier(type.typeName) &&
-    (type.typeName.text === 'Array' || type.typeName.text === 'ReadonlyArray') &&
-    type.typeArguments?.length === 1
-  ) {
-    return true;
+  if (!isTypeReferenceNode(type) || !isIdentifier(type.typeName)) return false;
+  const { text } = type.typeName;
+  return (text === 'Array' || text === 'ReadonlyArray') && type.typeArguments?.length === 1;
+}
+
+function mayBeAbsent(element: TypeNode): boolean {
+  if (isNamedTupleMember(element)) {
+    const isArrayRest = element.dotDotDotToken !== undefined && isArrayLike(element.type);
+    return element.questionToken !== undefined || isArrayRest;
   }
-  if (!isTupleTypeNode(type)) return false;
-  return type.elements.every(
-    (element) =>
-      isOptionalTypeNode(element) ||
-      (isRestTypeNode(element) &&
-        (isArrayTypeNode(element.type) ||
-          (isTypeReferenceNode(element.type) &&
-            isIdentifier(element.type.typeName) &&
-            (element.type.typeName.text === 'Array' ||
-              element.type.typeName.text === 'ReadonlyArray') &&
-            element.type.typeArguments?.length === 1))),
-  );
+  return isOptionalTypeNode(element) || (isRestTypeNode(element) && isArrayLike(element.type));
+}
+
+function restAllowsEmpty({ type }: ParameterDeclaration): boolean {
+  if (type === undefined) return false;
+  if (isTupleTypeNode(type)) return type.elements.every(mayBeAbsent);
+  return isArrayLike(type);
 }
 
 const isOptional = (parameter: ParameterDeclaration): boolean =>
@@ -228,8 +251,8 @@ const isOptional = (parameter: ParameterDeclaration): boolean =>
   parameter.initializer !== undefined ||
   (parameter.dotDotDotToken !== undefined && restAllowsEmpty(parameter));
 
-function takesOneClassifier({ parameters }: HelperFunction): boolean {
-  return isClassifierParameter(parameters[0]) && parameters.slice(1).every(isOptional);
+function takesOneClassifier(helper: HelperFunction): boolean {
+  return isClassifierParameter(helper) && helper.parameters.slice(1).every(isOptional);
 }
 
 function isPlainFunction(helper: HelperFunction): boolean {
@@ -270,6 +293,8 @@ function givesAirlock(file: SourceFile, helper: HelperFunction, body: Node): boo
   if (type !== undefined) {
     if (!isTypeReferenceNode(type) || !isIdentifier(type.typeName)) return false;
     const typeName = type.typeName.text;
+    const isHidden = helper.typeParameters?.some(({ name }) => name.text === typeName) === true;
+    if (isHidden) return false;
     return fromCore('Airlock').some(({ local }) => local === typeName);
   }
   const declared = declaredNames(file);
@@ -279,7 +304,13 @@ function givesAirlock(file: SourceFile, helper: HelperFunction, body: Node): boo
   return returnsCallOf(body, new Set(callees));
 }
 
+function hasSyntaxError(text: string): boolean {
+  const options = { fileName: NO_RETRY_FILE, reportDiagnostics: true };
+  return (transpileModule(text, options).diagnostics?.length ?? 0) > 0;
+}
+
 export function isUsableHelper(text: string): boolean {
+  if (hasSyntaxError(text)) return false;
   const file = createSourceFile(NO_RETRY_FILE, text, ScriptTarget.Latest, true);
   const helper = exportedHelper(file);
   if (helper?.body === undefined) return false;

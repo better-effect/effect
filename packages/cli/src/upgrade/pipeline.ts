@@ -114,6 +114,7 @@ async function codemodStage(run: Run, files: readonly string[]): Promise<Migrate
     run.ports,
   );
   for (const file of codemod.changedFiles) run.changed.add(file);
+  const placement = placementOf(run, codemod);
   if (codemod.errors.length > 0) {
     return panic(
       new StageFailure({
@@ -121,7 +122,7 @@ async function codemodStage(run: Run, files: readonly string[]): Promise<Migrate
       }),
     );
   }
-  return { codemod, placement: placementOf(run, codemod) };
+  return { codemod, placement };
 }
 
 function siteFilesOf(codemod: CodemodResult): readonly string[] {
