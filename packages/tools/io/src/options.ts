@@ -1,5 +1,3 @@
-import { notImplemented } from '@better-effect/kernel';
-
 export interface TakenOption {
   readonly value: string | undefined;
   readonly rest: readonly string[];
@@ -16,7 +14,22 @@ export interface TakenFlags {
   readonly rest: readonly string[];
 }
 
-export const takeFlags: (
+export function takeFlags(
   args: readonly string[],
   flags: readonly string[],
-) => TakenFlags | undefined = notImplemented;
+): TakenFlags | undefined {
+  const values = new Map<string, string>();
+  const rest: string[] = [];
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index] ?? '';
+    if (!flags.includes(arg)) {
+      rest.push(arg);
+      continue;
+    }
+    const value = args[index + 1];
+    if (value === undefined || value === '' || values.has(arg)) return undefined;
+    values.set(arg, value);
+    index += 1;
+  }
+  return { values, rest };
+}

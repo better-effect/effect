@@ -1,3 +1,4 @@
+import { takeFlags } from '@better-effect/tools-io/options';
 import type { WorkspaceLayout } from './package-options.ts';
 
 const PACKAGES_FLAG = '--packages';
@@ -20,28 +21,6 @@ export interface LayoutArgs {
   readonly rest: readonly string[];
 }
 
-interface SplitArgs {
-  readonly values: ReadonlyMap<string, string>;
-  readonly rest: readonly string[];
-}
-
-function splitArgs(args: readonly string[]): SplitArgs | undefined {
-  const values = new Map<string, string>();
-  const rest: string[] = [];
-  for (let index = 0; index < args.length; index += 1) {
-    const arg = args[index] ?? '';
-    if (!LAYOUT_FLAGS.includes(arg)) {
-      rest.push(arg);
-      continue;
-    }
-    const value = args[index + 1];
-    if (value === undefined || value === '' || values.has(arg)) return undefined;
-    values.set(arg, value);
-    index += 1;
-  }
-  return { values, rest };
-}
-
 function layoutOf(values: ReadonlyMap<string, string>): WorkspaceLayout | undefined {
   const packagesFolder = values.get(PACKAGES_FLAG);
   const sizeCheckScript = values.get(SIZE_CHECK_FLAG);
@@ -61,8 +40,8 @@ function layoutOf(values: ReadonlyMap<string, string>): WorkspaceLayout | undefi
 }
 
 export function layoutArgs(args: readonly string[]): LayoutArgs | undefined {
-  const split = splitArgs(args);
-  if (split === undefined) return undefined;
-  const layout = layoutOf(split.values);
-  return layout === undefined ? undefined : { layout, rest: split.rest };
+  const taken = takeFlags(args, LAYOUT_FLAGS);
+  if (taken === undefined) return undefined;
+  const layout = layoutOf(taken.values);
+  return layout === undefined ? undefined : { layout, rest: taken.rest };
 }
