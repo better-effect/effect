@@ -35,11 +35,12 @@ const OXC_RULES = [
 ] as const;
 const OXLINT_BORROWED = new Set([
   ...OXC_RULES,
+  'local/no-reflect-get',
   'unicorn/no-abusive-eslint-disable',
   'local/no-guard-copy',
   'local/no-file-wide-disable',
   'local/exact-message-assertion',
-  'local/no-reflect-get',
+  'local/no-constant-restatement',
 ]);
 const REMOVED_BORROWED = [
   'local/no-export-all',
