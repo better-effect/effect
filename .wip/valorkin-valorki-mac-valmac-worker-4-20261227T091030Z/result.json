@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-4@20261227T091030Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "write-the-plan-verdict",
+  "summary": "Approved plan review round 6. Round 5's private-member finding is fixed: a suggestion needs a proved use after the edit, covered by NUR-100 to NUR-104. The merged trial passes 104 rule cases. Before GREEN, 11 of 20 shape cases fail, as the plan says. No critical finding.",
+  "verification": "Read the plan, rounds 1-5, the round 6 trial, plan-base-check.txt (exit 0, no listed file changed since 7cbe4a58), changed-lint.txt (exit 0, 5 files, 0 findings), and plan-proof.md (shapes before GREEN: 20 tests, 11 failed, 9 passed). The planner-run reports it names: merged trial at 7cbe4a58 passes rule specs 30, 29, 25, 20 (shapes log passedTests 20), catalogue 16, contracts 24, presets 28, exports 14, no-clones-kit 7, repo-rule-settings 18; changed-lint 1 file and 16 files, 0 findings; lint:typecheck exit 0. The proof patch matches the RED test-file step. AC1: after a stored failure return the author passes the kind. Expected: one report naming defect, aborted and the result. Evidence: NUR-64 and the other AC1 cases pass (30, 29, 25, 20; 0 failed). AC2: the message is the only read of a private member, or another method still reads it. Expected: no suggestion, or one suggestion that compiles. Evidence: NUR-85-90 and NUR-100-104 pass on the trial, and those 11 fail before GREEN. AC3: stored tests handle every kind, then unreachable(String(r satisfies never)). Expected: no report. Evidence: NUR-12, 13, 20, 63 pass. AC4: no type information. Expected: no report and no throw. Evidence: NUR-18 passes. AC5: a stored failure test, then unreachable('x'). Expected: no report. Evidence: NUR-61 and the other AC5 cases pass. AC6: a maintainer reads the catalogue after #5077. Expected: one repository-only row, root warn, changed error, and no-unwrap-as-throw remains. Evidence: catalogue 16, contracts 24, exports 14, repo-rule-settings 18 pass. AC7: a preset user upgrades. Expected: no rule added or removed. Evidence: presets 28 pass. AC8: pnpm check. Expected: every gate passes. Evidence: not run on the trial; the plan runs it after GREEN. changed-lint has 0 findings and lint:typecheck exits 0.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "red",
+      "row": "plan-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/tasks/work-a-work-order.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "docs/architecture/arc42/G0.md",
+      "docs/architecture/arc42/G8-platform-conventions.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/review/findings.md"
+    ],
+    "offPath": []
+  }
+}
