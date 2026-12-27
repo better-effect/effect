@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { lockfileChains } from '../src/check/lockfile.ts';
+import { locked, resolved, v6, v9 } from './support/lockfile-samples.ts';
 
 const text = (...rows: readonly string[]): string => rows.join('\n');
 
@@ -104,6 +105,78 @@ const ALIASES_AWAY_FROM_EFFECT: readonly (readonly [string, string, string])[] =
     'yarn.lock',
     text('# yarn lockfile v1', '', '"effect@npm:lodash@^4.17.21":', '  version "4.17.21"', ''),
   ],
+];
+
+const v5 = (roots: readonly string[], ...packages: readonly (readonly string[])[]): string =>
+  text(
+    'lockfileVersion: 5.4',
+    'dependencies:',
+    ...roots.map((root) => `  ${root}`),
+    'packages:',
+    ...packages.flat(),
+  );
+
+const onEffect = (key: string, version: string): readonly string[] => [
+  ...resolved(key),
+  '    dependencies:',
+  `      effect: ${version}`,
+];
+
+const v6Foo = (name: string, version: string): string =>
+  v6(
+    'dependencies:',
+    ...locked(name, '1.0.0', version),
+    'packages:',
+    ...onEffect(`/${name.replaceAll("'", '')}@${version}`, '3.10.0'),
+    ...resolved('/effect@3.10.0'),
+  );
+
+const v9Foo = (name: string, version: string): string =>
+  v9(
+    'importers:',
+    '  .:',
+    '    dependencies:',
+    ...locked(name, '1.0.0', version),
+    'packages:',
+    ...resolved('effect@3.10.0'),
+    'snapshots:',
+    `  ${name.replaceAll("'", '')}@${version}:`,
+    '    dependencies:',
+    '      effect: 3.10.0',
+    '  effect@3.10.0: {}',
+  );
+
+const V5_PEER_SUFFIXES: readonly (readonly [string, string, string, string])[] = [
+  ['one peer', 'foo: 1.0.0_bar@2.0.0', '/foo/1.0.0_bar@2.0.0', 'foo@1.0.0'],
+  [
+    'a scoped name',
+    "'@scope/foo': 1.0.0_bar@2.0.0",
+    '/@scope/foo/1.0.0_bar@2.0.0',
+    '@scope/foo@1.0.0',
+  ],
+  [
+    'a scoped peer and a second peer',
+    'foo: 1.0.0_@babel+core@7.0.0+bar@2.0.0',
+    '/foo/1.0.0_@babel+core@7.0.0+bar@2.0.0',
+    'foo@1.0.0',
+  ],
+  ['a hash', 'foo: 1.0.0_biqbaboplf', '/foo/1.0.0_biqbaboplf', 'foo@1.0.0'],
+  ['a prerelease', 'foo: 1.0.0-rc.1_bar@2.0.0', '/foo/1.0.0-rc.1_bar@2.0.0', 'foo@1.0.0-rc.1'],
+  [
+    'a name with an underscore',
+    'string_decoder: 1.3.0_bar@2.0.0',
+    '/string_decoder/1.3.0_bar@2.0.0',
+    'string_decoder@1.3.0',
+  ],
+  ['an alias', 'my-foo: /foo/1.0.0_bar@2.0.0', '/foo/1.0.0_bar@2.0.0', 'foo@1.0.0'],
+];
+
+const V6_V9_KEYS: readonly (readonly [string, string, string])[] = [
+  ['v6', v6Foo('foo', '1.0.0(bar@2.0.0)'), 'foo@1.0.0'],
+  ['v9', v9Foo('foo', '1.0.0(bar@2.0.0)'), 'foo@1.0.0'],
+  ['v6, scoped', v6Foo("'@scope/foo'", '1.0.0(@scope/a_b@2.0.0)'), '@scope/foo@1.0.0'],
+  ['v9, scoped', v9Foo("'@scope/foo'", '1.0.0(@scope/a_b@2.0.0)'), '@scope/foo@1.0.0'],
+  ['v9, a folder with an underscore', v9Foo('foo', 'file:../foo_bar'), 'foo@file:../foo_bar'],
 ];
 
 describe('lockfile walk', () => {
@@ -231,4 +304,40 @@ describe('lockfile walk', () => {
     expect(() => lockfileChains('package-lock.json', '{')).toThrow(SyntaxError);
     expect(lockfileChains('package-lock.json', '[]')).toEqual([]);
   });
+
+  for (const [shape, root, key, parent] of V5_PEER_SUFFIXES) {
+    it(`[LW-12] a pnpm v5 package with a peer suffix has its own name, version and edge (${shape})`, () => {
+      const lock = v5([root], onEffect(key, '3.10.0'), resolved('/effect/3.10.0'));
+      expect(lockfileChains('pnpm-lock.yaml', lock)).toStrictEqual([`${parent} > effect@3.10.0`]);
+    });
+  }
+
+  it('[LW-13] an Effect package with a peer suffix is reported under its own name', () => {
+    const lock = v5(
+      ["'@effect/platform': 0.70.0_effect@3.10.0"],
+      resolved('/@effect/platform/0.70.0_effect@3.10.0'),
+    );
+    expect(lockfileChains('pnpm-lock.yaml', lock)).toStrictEqual(['@effect/platform@0.70.0']);
+  });
+
+  it('[LW-14] two peer variants of one pnpm v5 package keep their own edges', () => {
+    const lock = v5(
+      ['foo: 1.0.0_bar@1.0.0', 'baz: 1.0.0'],
+      onEffect('/foo/1.0.0_bar@1.0.0', '3.10.0'),
+      onEffect('/foo/1.0.0_bar@2.0.0', '3.9.0'),
+      [...resolved('/baz/1.0.0'), '    dependencies:', '      foo: 1.0.0_bar@2.0.0'],
+      resolved('/effect/3.10.0'),
+      resolved('/effect/3.9.0'),
+    );
+    expect(lockfileChains('pnpm-lock.yaml', lock)).toStrictEqual([
+      'baz@1.0.0 > foo@1.0.0 > effect@3.9.0',
+      'foo@1.0.0 > effect@3.10.0',
+    ]);
+  });
+
+  for (const [shape, lock, parent] of V6_V9_KEYS) {
+    it(`[LW-15] [regression] a pnpm v6 or v9 key is read as before (${shape})`, () => {
+      expect(lockfileChains('pnpm-lock.yaml', lock)).toStrictEqual([`${parent} > effect@3.10.0`]);
+    });
+  }
 });
