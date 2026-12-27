@@ -1,0 +1,10 @@
+HEAD:packages/cli/test/airlock-lift.spec.ts
+HEAD:packages/cli/test/airlock-placement-files.spec.ts
+HEAD:packages/cli/test/codemod-strict-airlock.spec.ts
+HEAD:packages/cli/test/repair-lifted-airlock.spec.ts
+HEAD:packages/cli/test/report-airlock-clashes.spec.ts
+HEAD:packages/lint/test/internal-entry.spec.ts
+HEAD:packages/lint/test/rules/migrate-promise-interop-created-mark.spec.ts
+HEAD:packages/tools/repo-checks/test/lint/internal-entry-repo.spec.ts
+origin/main:packages/lint/test/internal-entry.spec.ts
+origin/main:packages/tools/repo-checks/test/lint/internal-entry-repo.spec.ts
